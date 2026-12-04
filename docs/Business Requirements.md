@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.343, for review                                            |
+| **Document status** | Draft v1.344, for review                                            |
 | **Date**            | 2026-11-24                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -296,6 +296,7 @@
 | v1.341  | 2026-11-26 | D-2672…D-2676: slice MM3 follow-up from 0.8.0 feedback (fold control on the node's edge, `+` past it, spider ↑/↓ on one side, E edits; bug #170) |
 | v1.342  | 2026-11-26 | D-2677: an icon on every row of the `/` menu (bug #171) |
 | v1.343  | 2026-11-26 | D-2560…D-2572: slice AND-3's last device test points and its build decisions |
+| v1.344  | 2026-12-04 | D-2678…D-2683: grouping by a date per day, week, month or year, from the owner's `Views` board comments (H3, P1…P5) and answers; ACs `docs/acceptance/views.md` part six (draft, AP-2134…AP-2141 open) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2519,6 +2520,12 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2675 | E edits a node (owner, 2026-11-26: "allow \"e\" to edit nodes same as double click") | On a focused node of an editable map, E (`e` or `E`, without ⌘, ⌃ or ⌥) opens the node's field as F2 and a double-click do (R95a, D-2605); on a synthesized root, in the read view and in a read-only note it does nothing. |
 | D-2676 | Geometry of D-2672 and D-2673 | The layout contains every fold control and the `+` of every node with children (centre ± 8 px; a control left of 0 shifts the drawing right, as D-2618); the `+` of a leaf may still overhang the outer edge by 8 px as before. Golden values in `docs/acceptance/mindmap.md` part four (R234). |
 | D-2677 | An icon on every row of the `/` menu (owner, 2026-11-26: "some of the items in the menu are missing icons, e.g. code, mindmap etc..."; bug #171) | Every static row of R234 shows the icon board `ObjectMenu` draws for it, before its label and `aria-hidden` (`Mindmap` in the teal type colour, the others `muted`, the selected row `text`); the heading rows keep `H1`…`H3` and the New rows their type's icon (D-2628). |
+| D-2678 | Grouping by a date per period (owner, 2026-12-04; board `Views` H3, P1…P5, and answer "Five periods") | A date attribute (Date, Date-time, `created`, `modified`) groups per `Schedule` (D-1776's lanes, unchanged), `Day`, `Week`, `Month` or `Year`, in every display. Amends D-2180 and D-1770. ACs `docs/acceptance/views.md` part six |
+| D-2679 | How the period is stored (owner, 2026-12-04; board `Views` H3, P1…P5, answer "Extend the map") | `group_by: { <key>: day | week | month | year }`, the same map as `{ <key>: period }`; no new key. A plain `group_by: <date key>` reads as per month (it was a broken key) |
+| D-2680 | Where a week starts (owner, 2026-12-04, answer "Follow the setting") | Week groups start on Settings › Date & time › `First day of week` (D-566, per Mac), as the `This week` filter does |
+| D-2681 | No drops on period groups (owner, 2026-12-04, answer "No drops") | A card can't be dragged to another Day, Week, Month or Year lane and those groups can't be reordered; `lane_order` doesn't apply to them |
+| D-2682 | The current period (owner, 2026-12-04; board `Views` H3, P1…P5: "I expect that CURRENT is always highlighted") | Today, this week, this month or this year is always shown, also with 0 objects or folded, with an accent tint, a bar on the left and a badge (`Today`, `This week`, `This month`, `This year`). Other periods show only when they have objects; `No <Name>` comes last. Amends D-2184 for that group |
+| D-2683 | Several date attributes (owner, 2026-12-04; board `Views` H3, P1…P5: "what if the object has multiple date fields?") | Each date is its own entry under `Dates` in the Group menu; a view groups by one date at a time and keeps the period when another date is chosen. No nested grouping |
 
 ---
 
@@ -2818,7 +2825,7 @@ In `Meetings/2026-10-07 Weekly Sync.md` the original paragraph becomes `![[Send 
 | FR-QRY-02 | Operators per attribute type: is/is not, contains, is empty/not empty, before/after/between, relative dates (today, this week, next N days, overdue), any-of/all-of for multi-select, *links to / linked from* for relations. | M        |
 | FR-QRY-03 | **Context-aware filters**: "links to *this note*", "source is *this note*", "created on *this daily note's date*". This makes queries useful in templates.                                                                    | M        |
 | FR-QRY-04 | **Cross-type queries** through relations, one level deep: e.g. *Tasks whose source is a Meeting where attendees contains [[Petra]]*.                                                                                          | M        |
-| FR-QRY-05 | Displays: **Table** (editable cells write to frontmatter), **List**, **Wall** (the type's cards; D-2172). Any display can be grouped by a select, status, multi-select, tags, relation or a date period: lanes as columns or rows on a Wall, group headers in a Table or List (D-1769, D-1770, D-2173). Display and grouping are set per usage (D-2174). No Calendar view (D-1778). | M        |
+| FR-QRY-05 | Displays: **Table** (editable cells write to frontmatter), **List**, **Wall** (the type's cards; D-2172). Any display can be grouped by a select, status, multi-select, tags, relation, or a date per Schedule, day, week, month or year (D-2678): lanes as columns or rows on a Wall, group headers in a Table or List (D-1769, D-1770, D-2173). Display and grouping are set per usage (D-2174). No Calendar view (D-1778). | M        |
 | FR-QRY-06 | Queries can be **embedded in any note** as a block (FR-FMT-06), or **saved** as a named query shown in the sidebar/Home.                                                                                                      | M        |
 | FR-QRY-07 | Each type has default views (FR-TYP-09); users can add more views per type (e.g. Books: "Currently reading" board, "Read in 2026" table). A view is a saved query listed in the type file's `views:` (D-1762).                                                                                     | M        |
 | FR-QRY-08 | Creating an object from within a query view pre-fills the attributes that match the filters (e.g. a new card in the "In progress" column gets status = In progress).                                                          | S        |
