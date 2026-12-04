@@ -19,6 +19,11 @@ import type { ViewsStatus } from '../shell/commands';
 import { allDef, defGrouping, groupChoices, type Display } from './display';
 import type { GroupPerDto } from '../ipc/queries';
 
+import { keepRow } from './tagFilter';
+import { allViewOf, setAllView } from './uiState';
+
+const nfc = (s: string) => s.normalize('NFC');
+
 /** FR-TYP-09 AC-39 (D-2679): the grouping, Schedule and period kept on this Mac. */
 function withGroup(av: AllViewDto, c: { key: string | null; period: boolean; per?: GroupPerDto | null }): AllViewDto {
   const { groupPer: _old, ...rest } = av;
@@ -26,10 +31,6 @@ function withGroup(av: AllViewDto, c: { key: string | null; period: boolean; per
   const per = c.key !== null && !groupPeriod ? (c.per ?? null) : null;
   return { ...rest, groupBy: c.key, groupPeriod, ...(per ? { groupPer: per } : {}) };
 }
-import { keepRow } from './tagFilter';
-import { allViewOf, setAllView } from './uiState';
-
-const nfc = (s: string) => s.normalize('NFC');
 const fold = (s: string) => nfc(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
 
 export type AllDisplay = {
