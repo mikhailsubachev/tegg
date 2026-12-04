@@ -12,7 +12,7 @@ import { openQueryEditor } from '../queries/editorHost';
 import { refreshQueries, useQueries } from '../queries/store';
 import { restoreDefaultViews, restoreState } from './defaultViews';
 import { nameKey, viewTabs, viewsAfterDrop, viewsAfterMove, viewsAfterRemove } from './model';
-import { groupChoices, viewKindText } from './display';
+import { checkedChoiceId, groupChoices, viewKindText } from './display';
 import { sortKeyName } from '../queries/SortPopover';
 import './views.css';
 
@@ -71,7 +71,9 @@ export function ViewsSection({ type, send, reload, onAddView }: {
   // A tab's `ts-view-kind` waits for its query's read (a few ms), so it never shows without its grouping; the section
   // itself always shows (also when `queries_list` fails, and while a new view's query is read).
   const kindRead = (tab: (typeof tabs)[number]) => !tab.summary || tab.summary.name in defs;
-  const choiceIds = new Set(groupChoices(type, [type.key]).map((c) => c.id));
+  const choices = groupChoices(type, [type.key]);
+  // R239: a date key is one entry under `Dates` (Schedule and Day…Year alike); `checkedChoiceId` names it.
+  const valid = (g: { key: string; period: boolean }) => { const id = checkedChoiceId(g, choices); return choices.some((c) => c.id === id) && (!g.period || id.startsWith('date:')); };
   const kindText = (tab: (typeof tabs)[number]) => {
     if (!tab.kind) return null;
     const item = (type.viewItems ?? []).find((i) => nameKey(i.name) === tab.key);
@@ -79,8 +81,8 @@ export function ViewsSection({ type, send, reload, onAddView }: {
     let grouping: { key: string; period: boolean } | null = fileDef?.groupBy ? { key: nfc(fileDef.groupBy), period: fileDef.groupPeriod } : null;
     const own = item?.group ?? null;
     if (own && own.none) grouping = null;
-    else if (own && !own.none && choiceIds.has(own.period ? `period:${nfc(own.key)}` : nfc(own.key))) grouping = { key: nfc(own.key), period: own.period };
-    if (grouping && !choiceIds.has(grouping.period ? `period:${grouping.key}` : grouping.key)) grouping = null;
+    else if (own && !own.none && valid({ key: nfc(own.key), period: own.period })) grouping = { key: nfc(own.key), period: own.period };
+    if (grouping && !valid(grouping)) grouping = null;
     return viewKindText(tab.kind, grouping ? sortKeyName(grouping.key, type).label : null);
   };
 

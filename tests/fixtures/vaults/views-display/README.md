@@ -35,7 +35,7 @@ Synthetic overlay for `docs/acceptance/views.md` **part five** (slice Q3, R220�
 | --- | --- | --- | --- |
 | 1 | 10…14 | `saved: Přečtené 2026`, `view: wall`, `group_by: none` | plan §3.3's example: an own display; `none` equal to an ungrouped default stays own |
 | 2 | 18…23 | `saved: Rozečtené`, `view: table`, `lane_order: [To read]`, `widths: { title: 240 }` | a grouped Table from the query's grouping, an own group order (only groups with rows: no `Read`, D-2184), own widths in a fence |
-| 3 | 27…31 | `saved: Seskupeno podle data`, `view: list`, `group_by: { finished: period }` | a period grouping in a List (flat groups, D-2181); the query's own broken `group_by: finished` is not used, so no notice |
+| 3 | 27…31 | `saved: Seskupeno podle data`, `view: list`, `group_by: { finished: period }` | a period grouping in a List (flat groups, D-2181); the query's own `group_by: finished` (per month since D-2679) is not used |
 | 4 | 35…38 | `saved: Celá zeď`, `group_by: status` | a usage groups an ungrouped wall; the query's `lanes: horizontal` then applies (rows) |
 | 5 | 42…49 | `saved: Výborné knihy`, `# ruční pokus`, `view: kanban`, `group_by: finished`, `lanes: diagonal`, `widths: široké` | the Broken shape of R194 for the new keys: the query's value, a notice per used key, nothing rewritten; the comment kept |
 | 6 | 52…54 | `> ```query`, `> saved: Výborné knihy`, `> ``` ` inside the callout `> [!tip] Na zeď` (line 51) | a nested fence: new keys get the `> ` prefix |

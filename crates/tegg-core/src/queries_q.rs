@@ -15,6 +15,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, TimeZone};
 use serde_json::{json, Value};
 use tegg_format::nfc;
+/// Part five §49.1 (D-2678).
+pub use tegg_format::usage::GroupPer;
 use tegg_index::QueryObject;
 use tegg_jobs::host::QueryPatch;
 use tegg_vault::{VaultError, WriteOutcome};
@@ -224,6 +226,9 @@ pub struct QueryDef {
     /// Q3 (v1-views §34.1; D-2191, CP-32, D-2197): the file says `group_by: none`. Always false when `group_by` is
     /// Some. In a commit, `group_by: None` with `group_none: true` removes a valid `group_by` line (§34.3).
     pub group_none: bool,
+    /// Part five §49.1 (D-2679): `Some` only for `{ <key>: day | week | month | year }`; a plain date `group_by` is
+    /// None and groups per month.
+    pub group_per: Option<GroupPer>,
 }
 
 /// v1-views §24.1 (Q2-T, R201): `within_days` 1…366; a missing `folded` reads as false.
@@ -368,6 +373,8 @@ pub struct UsageRun {
     pub lanes: Lanes,
     pub lane_order: Option<Vec<String>>,
     pub widths: Vec<(String, u32)>,
+    /// Part five §49.1: the effective `group_per` (the usage's own, else the def's).
+    pub group_per: Option<GroupPer>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -437,6 +444,8 @@ pub enum LaneKind {
     /// Q2-T (v1-views §24.1): the period lanes `period:today|week|later` and the done lane `done`.
     Period,
     Done,
+    /// Part five §49.1 (R240): a Day, Week, Month or Year group.
+    Date,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaneCard {
@@ -459,6 +468,8 @@ pub struct Lane {
     pub days: Vec<DayGroup>,
     /// Q2-T: Some(n) on the done lane and on each Done-state option lane that `done_lane` limits (R201); else None.
     pub done_within: Option<u32>,
+    /// Part five §49.1 (D-2682): the current period's lane of a date grouping; false on every other lane.
+    pub current: bool,
 }
 /// v1-views §24.1 (Q2-T, R203): one day of the `week` lane.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -474,6 +485,8 @@ pub enum GroupKind {
     Relation { multiple: bool },
     /// Q2-T (v1-views §24.4): a period grouping; `date_time` for a Date-time attribute, `created` or `modified`.
     Period { date_time: bool },
+    /// Part five §49.1 (R240): a Day, Week, Month or Year grouping.
+    Date { per: GroupPer, date_time: bool },
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grouping {
@@ -600,6 +613,7 @@ fn default_def(title: &str, columns: Vec<String>) -> QueryDef {
         columns,
         group_period: false,
         done_lane: None,
+        group_per: None,
         group_none: false,
     }
 }
@@ -1014,9 +1028,10 @@ fn read_text(text: &str) -> QueryFile {
         match v {
             Yaml::String(s) if s == "none" => def.group_none = true,
             _ => match group_by_of(v) {
-                Some((key, period)) => {
+                Some((key, period, per)) => {
                     def.group_by = Some(key);
                     def.group_period = period;
+                    def.group_per = per;
                 }
                 None => bad_key("group_by"),
             },
@@ -1072,11 +1087,13 @@ fn read_text(text: &str) -> QueryFile {
 
 /// v1-views §24.2 (R201): a non-blank string → (key, false); a mapping with exactly one entry `<non-blank key>: period`
 /// → (key, true); None for every other value.
-fn group_by_of(v: &Yaml) -> Option<(String, bool)> {
+/// (key, Schedule, period): part five §49.1 (D-2679) adds `{ <key>: day | week | month | year }`.
+fn group_by_of(v: &Yaml) -> Option<(String, bool, Option<GroupPer>)> {
     match v {
-        Yaml::String(s) if !trim_ws(s).is_empty() => Some((nfc(trim_ws(s)), false)),
+        Yaml::String(s) if !trim_ws(s).is_empty() => Some((nfc(trim_ws(s)), false, None)),
         Yaml::Hash(h) if h.len() == 1 => match h.iter().next() {
-            Some((Yaml::String(k), Yaml::String(p))) if !trim_ws(k).is_empty() && p == "period" => Some((nfc(trim_ws(k)), true)),
+            Some((Yaml::String(k), Yaml::String(p))) if !trim_ws(k).is_empty() && p == "period" => Some((nfc(trim_ws(k)), true, None)),
+            Some((Yaml::String(k), Yaml::String(p))) if !trim_ws(k).is_empty() => GroupPer::from_word(p).map(|per| (nfc(trim_ws(k)), false, Some(per))),
             _ => None,
         },
         _ => None,
@@ -1209,7 +1226,15 @@ fn key_lines(k: &str, def: &QueryDef) -> Vec<String> {
     match k {
         "sort" => sort_lines(&def.sort),
         // v1-views §24.3 (R201): a period grouping is one flow mapping `group_by: { <key>: period }`.
-        "group_by" => def.group_by.iter().map(|g| if def.group_period { format!("group_by: {{ {}: period }}", scalar_in(g, true)) } else { format!("group_by: {}", scalar_in(g, false)) }).collect(),
+        "group_by" => def
+            .group_by
+            .iter()
+            .map(|g| match (def.group_period, def.group_per) {
+                (true, _) => format!("group_by: {{ {}: period }}", scalar_in(g, true)),
+                (false, Some(per)) => format!("group_by: {{ {}: {} }}", scalar_in(g, true), per.word()),
+                (false, None) => format!("group_by: {}", scalar_in(g, false)),
+            })
+            .collect(),
         "lanes" => vec![format!("lanes: {}", def.lanes.as_str())],
         "lane_order" => def.lane_order.iter().map(|o| format!("lane_order: {}", flow_list(o))).collect(),
         // v1-views §24.3: one flow line, both keys always written; None writes no line (the key is removed).
@@ -1256,7 +1281,8 @@ fn effective(def: &QueryDef, k: &str, keep_raw: bool) -> Value {
         "limit" => json!(def.limit),
         "view" => json!(def.view.as_str()),
         // v1-views §24.3: the effective value is `(group_by, group_period)`.
-        "group_by" => json!(def.group_by.as_ref().map(|g| (nfc(trim_ws(g)), def.group_period))),
+        // Part five §49.2: and the period; a plain date key and `month` stay distinct spellings (the file differs).
+        "group_by" => json!(def.group_by.as_ref().map(|g| (nfc(trim_ws(g)), def.group_period, def.group_per.map(GroupPer::word)))),
         "done_lane" => json!(def.done_lane.map(|d| (d.within_days, d.folded))),
         "lanes" => json!(def.lanes.as_str()),
         "lane_order" => json!(def.lane_order.as_ref().map(|o| o.iter().map(|x| nfc(x)).collect::<Vec<_>>())),
@@ -2396,8 +2422,89 @@ fn group_ok(key: &str, period: bool, chosen: &[String], defs: &Defs) -> bool {
     if period {
         period_attr(key, chosen, defs).is_some()
     } else {
-        group_attr(key, chosen, defs).is_some()
+        // Part five §49.1 (D-2679): a plain date key groups per month.
+        group_attr(key, chosen, defs).is_some() || date_attr(key, chosen, defs).is_some()
     }
+}
+
+/// Part five §49.1: a date grouping's key is `period_attr`'s (a Date or Date-time of every chosen type, `created`,
+/// `modified`).
+fn date_attr(group_by: &str, chosen: &[String], defs: &Defs) -> Option<(String, bool, String)> {
+    if group_by.is_empty() {
+        return None;
+    }
+    period_attr(group_by, chosen, defs)
+}
+
+/// The first day of `d`'s period (week: back to `week_start`, D-2680).
+fn period_start(d: NaiveDate, per: GroupPer, week_start: chrono::Weekday) -> NaiveDate {
+    match per {
+        GroupPer::Day => d,
+        GroupPer::Week => {
+            let back = (d.weekday().num_days_from_monday() as i64 - week_start.num_days_from_monday() as i64).rem_euclid(7);
+            d - Duration::days(back)
+        }
+        GroupPer::Month => NaiveDate::from_ymd_opt(d.year(), d.month(), 1).expect("the first of a month"),
+        GroupPer::Year => NaiveDate::from_ymd_opt(d.year(), 1, 1).expect("1 January"),
+    }
+}
+
+/// R240: a period's lane id (`day:YYYY-MM-DD`, `week:<first day>`, `month:YYYY-MM`, `year:YYYY`).
+fn period_id(start: NaiveDate, per: GroupPer) -> String {
+    match per {
+        GroupPer::Day => format!("day:{}", start.format("%Y-%m-%d")),
+        GroupPer::Week => format!("week:{}", start.format("%Y-%m-%d")),
+        GroupPer::Month => format!("month:{}", start.format("%Y-%m")),
+        GroupPer::Year => format!("year:{}", start.format("%Y")),
+    }
+}
+
+/// Part five §49.1 (R240; D-2678…D-2684): one lane per period that has rows, plus the current period (D-2682), newest
+/// first unless the sort's first level on the key is ascending (D-2684), then `none` when it has rows. Cards in `rows`
+/// order. No drops (D-2681); `lane_order` is not applied (D-2684).
+fn group_dates(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx) -> Option<Grouping> {
+    let (key, date_time, name) = date_attr(def.group_by.as_deref()?, chosen, ctx.defs)?;
+    let per = def.group_per.unwrap_or(GroupPer::Month);
+    let env = ctx.env;
+    let ascending = def.sort.iter().find(|s| nfc(trim_ws(&s.by)) == key).is_some_and(|s| s.order == Order::Asc);
+    let lane = |start: NaiveDate| Lane {
+        id: period_id(start, per),
+        kind: LaneKind::Date,
+        value: Some(start.format("%Y-%m-%d").to_string()),
+        label: String::new(),
+        color: None,
+        target: None,
+        excluded: false,
+        drop_target: false,
+        cards: Vec::new(),
+        days: Vec::new(),
+        done_within: None,
+        current: false,
+    };
+    let current = period_start(env.today, per, env.week_start);
+    let mut periods: BTreeMap<NaiveDate, Lane> = BTreeMap::new();
+    periods.insert(current, Lane { current: true, ..lane(current) });
+    let mut none = Lane { id: "none".into(), kind: LaneKind::None, value: None, ..lane(current) };
+    for (row, &oi) in hits.iter().enumerate() {
+        let card = LaneCard { row, raw: Vec::new() };
+        let v = ctx.objs[oi].attributes.get(key.as_str());
+        let date = if date_time { instant_date(v, &env.tz) } else { strict_date(v) };
+        match date {
+            None => none.cards.push(card),
+            Some(d) => {
+                let start = period_start(d, per, env.week_start);
+                periods.entry(start).or_insert_with(|| lane(start)).cards.push(card);
+            }
+        }
+    }
+    let mut lanes: Vec<Lane> = periods.into_values().collect();
+    if !ascending {
+        lanes.reverse();
+    }
+    if !none.cards.is_empty() {
+        lanes.push(none);
+    }
+    Some(Grouping { key, kind: GroupKind::Date { per, date_time }, name, lanes })
 }
 
 /// v1-views §17.1, §17.2, §34.4 (R194, R220; D-1853, D-1854): a usage's own values against the query's def: the broken
@@ -2454,6 +2561,8 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
                 UsageGroupBy::None => true,
                 UsageGroupBy::Key(k) => group_ok(k, false, &chosen, defs),
                 UsageGroupBy::Period(k) => group_ok(k, true, &chosen, defs),
+                // Part five §49.1: a period needs a date key.
+                UsageGroupBy::Per(k, _) => date_attr(k, chosen.as_slice(), defs).is_some(),
             };
             if ok {
                 Some(g.clone())
@@ -2475,7 +2584,13 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
         Some(UsageGroupBy::None) => (None, false),
         Some(UsageGroupBy::Key(k)) => (Some(k.clone()), false),
         Some(UsageGroupBy::Period(k)) => (Some(k.clone()), true),
+        Some(UsageGroupBy::Per(k, _)) => (Some(k.clone()), false),
         None => (def.group_by.clone(), def.group_period),
+    };
+    let group_per = match &own_group {
+        Some(UsageGroupBy::Per(_, p)) => Some(*p),
+        Some(_) => None,
+        None => def.group_per,
     };
     // CP-33 (D-2198): a query file without `columns` shown as a List or Table takes the create default.
     let query_columns = if !columns_set && def.view == View::Wall && view != View::Wall { columns_default(defs, &def.types) } else { def.columns.clone() };
@@ -2489,6 +2604,7 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
         lanes: own_lanes.unwrap_or(def.lanes),
         lane_order: own_lane_order.clone().or_else(|| def.lane_order.clone()),
         widths: own_widths.clone().unwrap_or_default(),
+        group_per,
         own: UsageSettings { sort: own_sort, columns: own_columns, view: own_view, group_by: own_group, lanes: own_lanes, lane_order: own_lane_order, widths: own_widths },
         broken,
     }
@@ -2682,7 +2798,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
         drop_target: true,
         cards: Vec::new(),
         days: Vec::new(),
-        done_within: None,
+        done_within: None, current: false,
     };
     for (i, (label, color)) in g.options.iter().enumerate() {
         if index.contains_key(&format!("option:{label}")) {
@@ -2726,7 +2842,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                         put(
                             format!("unknown:{t}"),
                             &|| Pending {
-                                lane: Lane { id: format!("unknown:{tt}"), kind: LaneKind::Unknown, value: Some(tt.clone()), label: tt.clone(), color: None, target: None, excluded: false, drop_target: false, cards: Vec::new(), days: Vec::new(), done_within: None },
+                                lane: Lane { id: format!("unknown:{tt}"), kind: LaneKind::Unknown, value: Some(tt.clone()), label: tt.clone(), color: None, target: None, excluded: false, drop_target: false, cards: Vec::new(), days: Vec::new(), done_within: None, current: false },
                                 rank: (1, 0, tt.clone()),
                             },
                             n,
@@ -2756,7 +2872,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                     placed.push((
                         format!("tag:{k}"),
                         Some(Pending {
-                            lane: Lane { id: format!("tag:{kk}"), kind: LaneKind::Tag, value: Some(kk.clone()), label: kk.clone(), color: None, target: None, excluded: false, drop_target: true, cards: Vec::new(), days: Vec::new(), done_within: None },
+                            lane: Lane { id: format!("tag:{kk}"), kind: LaneKind::Tag, value: Some(kk.clone()), label: kk.clone(), color: None, target: None, excluded: false, drop_target: true, cards: Vec::new(), days: Vec::new(), done_within: None, current: false },
                             rank: (1, 0, kk.clone()),
                         }),
                         raws,
@@ -2791,7 +2907,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                             put(
                                 format!("relation:{p}"),
                                 &|| Pending {
-                                    lane: Lane { id: format!("relation:{pp}"), kind: LaneKind::Relation, value: Some(value.clone()), label: nfc(&title), color: None, target: Some(pp.clone()), excluded: false, drop_target: true, cards: Vec::new(), days: Vec::new(), done_within: None },
+                                    lane: Lane { id: format!("relation:{pp}"), kind: LaneKind::Relation, value: Some(value.clone()), label: nfc(&title), color: None, target: Some(pp.clone()), excluded: false, drop_target: true, cards: Vec::new(), days: Vec::new(), done_within: None, current: false },
                                     rank: (1, 0, nfc(&title)),
                                 },
                                 n,
@@ -2803,7 +2919,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                             put(
                                 format!("unresolved:{text}"),
                                 &|| Pending {
-                                    lane: Lane { id: format!("unresolved:{tt}"), kind: LaneKind::Unresolved, value: Some(format!("[[{tt}]]")), label: tt.clone(), color: None, target: None, excluded: false, drop_target: false, cards: Vec::new(), days: Vec::new(), done_within: None },
+                                    lane: Lane { id: format!("unresolved:{tt}"), kind: LaneKind::Unresolved, value: Some(format!("[[{tt}]]")), label: tt.clone(), color: None, target: None, excluded: false, drop_target: false, cards: Vec::new(), days: Vec::new(), done_within: None, current: false },
                                     rank: (2, 0, tt.clone()),
                                 },
                                 n,
@@ -2814,7 +2930,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                 }
             }
             // Period groupings are `group_period`'s.
-            GroupKind::Period { .. } => {}
+            GroupKind::Period { .. } | GroupKind::Date { .. } => {}
         }
         if placed.is_empty() {
             none.push(LaneCard { row, raw: Vec::new() });
@@ -2856,7 +2972,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                     resolve(&t).map(|p| nfc(&p)) == l.target || l.value.as_deref() == Some(e.as_str())
                 }
                 LaneKind::Unresolved => l.value.as_deref() == Some(e.as_str()),
-                LaneKind::None | LaneKind::Period | LaneKind::Done => false,
+                LaneKind::None | LaneKind::Period | LaneKind::Done | LaneKind::Date => false,
             });
             if let Some(i) = pos {
                 front.push(out.remove(i));
@@ -2866,7 +2982,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
         out = front;
     }
     if !none.is_empty() {
-        out.push(Lane { id: "none".into(), kind: LaneKind::None, value: None, label: String::new(), color: None, target: None, excluded: false, drop_target: false, cards: none, days: Vec::new(), done_within: None });
+        out.push(Lane { id: "none".into(), kind: LaneKind::None, value: None, label: String::new(), color: None, target: None, excluded: false, drop_target: false, cards: none, days: Vec::new(), done_within: None, current: false });
     }
     // Q2-T (§24.4): hidden state lanes leave the board (an unknown value counts as `open`); a valid done lane limits
     // the Done-state option lanes of a board grouped by `status`.
@@ -2942,7 +3058,7 @@ fn group_period(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, do
         drop_target,
         cards: Vec::new(),
         days: Vec::new(),
-        done_within: None,
+        done_within: None, current: false,
     };
     let mut today_l = lane("period:today", LaneKind::Period, Some("today"), drop);
     let mut week = (today != last).then(|| {
@@ -3188,8 +3304,19 @@ fn evaluate(objs: &[QueryObject], resolve: &dyn Fn(&str) -> Option<String>, defs
     // a broken part and the results are drawn ungrouped. Q2-T: a period grouping (§24.4). No grouping (absent or
     // `none`): ungrouped, no notice.
     let group = if def.group_by.is_some() {
-        let g = if def.group_period { group_period(&hits, def, &chosen, &ctx, done, &done_rows) } else { group_rows(&hits, def, &chosen, &ctx, &active, resolve, done) };
-        if g.is_some() && def.group_period {
+        let g = if def.group_period {
+            group_period(&hits, def, &chosen, &ctx, done, &done_rows)
+        } else if date_attr(def.group_by.as_deref().unwrap_or(""), &chosen, ctx.defs).is_some() {
+            // Part five §49.1 (D-2678, D-2679): a date key groups per day, week, month or year (plain: month).
+            group_dates(&hits, def, &chosen, &ctx)
+        } else if def.group_per.is_some() {
+            // `{ <key>: day | week | month | year }` on a key that isn't a date: broken (AC-56).
+            None
+        } else {
+            group_rows(&hits, def, &chosen, &ctx, &active, resolve, done)
+        };
+        // Q2-T's period lanes and part five's current period depend on today.
+        if g.as_ref().is_some_and(|g| matches!(g.kind, GroupKind::Period { .. } | GroupKind::Date { .. })) {
             relative = true;
         }
         if g.is_none() && !broken.iter().any(|b| b.key == "group_by" && b.at.is_none()) {
@@ -3466,6 +3593,7 @@ impl QCore<'_> {
                     group_none: u.group_by.is_none() && (def.group_none || matches!(u.own.group_by, Some(UsageGroupBy::None))),
                     group_by: u.group_by.clone(),
                     group_period: u.group_period,
+                    group_per: u.group_per,
                     lanes: u.lanes,
                     lane_order: u.lane_order.clone(),
                     ..def.clone()

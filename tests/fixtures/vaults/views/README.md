@@ -53,7 +53,7 @@ Key order: `id, type, title, <attributes>, tags, created, modified`. Ids are `01
 | `Výborné knihy.yml` | 2026-10-05 | 3rd | Table with the **single-mapping** `sort` (R138); ⇧-click turns it into a list, removing the level turns it back (D-1768) |
 | `Podle žánru.yml` | 2026-10-10 | — | board by **multi-select** `genres`, `lanes: horizontal`, no `lane_order`; comments (top, trailing on `sort:` and `lanes:`, between keys) and the unknown key `x-barva` for FR-FMT-07 AC-32 |
 | `Podle autora.yml` | 2026-10-12 | — | board by **relation** `author`, **no `lanes` key** (reads vertical) |
-| `Seskupeno podle data.yml` | 2026-10-14 | — | `group_by: finished` (a date): broken key, shown as List with a notice (D-1770) |
+| `Seskupeno podle data.yml` | 2026-10-14 | — | `group_by: finished` (a date): broken key until D-2679 (D-1770); since then grouped per month |
 | `Autoři.yml` | 2026-09-15 | — | `types: [autor]`: greyed on Books (`Shows Autor, not Book`), offered on Autoři |
 | `Knihy a autoři.yml` | 2026-09-20 | — | two types: greyed everywhere (D-1763) |
 | `Knihy odkazované odsud.yml` | 2026-09-25 | — | `linked_from: this`: greyed (`Needs the note it is used on`); in Čtení 2026 lists Mapa bez severu, Noční vlak |

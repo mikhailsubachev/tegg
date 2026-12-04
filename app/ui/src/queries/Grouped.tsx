@@ -18,6 +18,8 @@ import { announceView, ensureViewsLive } from '../views/live';
 import { foldedOf, setFolded } from '../views/uiState';
 import { laneLabelKey } from './board/period';
 import { queryNav } from './nav';
+import { queryEnv } from './env';
+import { groupHeader, rowDateText } from '../views/dateGroups';
 import { ResultChip } from './QueryBlock';
 
 const nfc = (s: string) => s.normalize('NFC');
@@ -47,6 +49,8 @@ export type Grouped = {
   /** A header element's attributes (class, ids, drop indicator). */
   attrs: (g: GroupView) => Record<string, string | undefined>;
   rootRef: MutableRefObject<HTMLElement | null>;
+  /** R240 (D-2684): a Day grouping on a date-time shows the time in its column; null otherwise. */
+  rowDate: { key: string; text: (row: QueryRowDto) => string | null } | null;
 };
 
 export function useGrouped({ on, result, def, keep, foldKey, display, types, grips, disabled, onLaneOrder, controlRef }: {
@@ -80,7 +84,7 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
   const groups = all.map((g) => {
     const kept = keep ? g.rows.filter((i) => rows[i] && keep(rows[i]!)) : g.rows;
     return { ...g, rows: kept, count: kept.length };
-  }).filter((g) => g.count > 0);
+  }).filter((g) => g.count > 0 || g.current);
   const laneIds = group ? group.lanes.map((l) => nfc(l.id)) : [];
   // Q2-T (§29.4, D-2188): the done lane (and a board by status's limited Done lanes) folds at first; `!<id>` records
   // that the user unfolded one of them. One list per usage, shared with its wall.
@@ -97,11 +101,17 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
 
   // ---- labels and counts (part one's lane words; R203's period labels).
   const isPeriod = group?.kind === 'period';
+  // Part five (R240): a date grouping's headers in words, the current period with its badge.
+  const per = group?.kind === 'date' ? (group.per ?? 'month') : null;
+  const env = queryEnv();
+  const dateHead = (g: GroupView) => (per && g.kind === 'date' ? groupHeader({ id: g.id, value: g.value, current: g.current }, per, env) : null);
   const isTaskDue = isPeriod && !!def && nfc(group!.key) === 'due' && def.types.length > 0 && def.types.every((x) => nfc(x) === 'task');
   const single = def && def.types.length === 1 ? types.find((x) => nfc(x.key) === nfc(def.types[0]!)) : undefined;
   const labelOf = (g: GroupView) => {
     const attribute = group?.name ?? '';
     if (isPeriod && (g.kind === 'period' || g.kind === 'none')) return t(laneLabelKey(g.id, isTaskDue), { attribute });
+    const dh = dateHead(g);
+    if (dh) return dh.text;
     if (g.kind === 'done') return t('board.done');
     if (g.kind === 'none') return t('board.none', { attribute });
     return g.label;
@@ -260,7 +270,7 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
     }
     if (g.kind === 'tag') return <span className="group-value group-tag" data-user-content>{`#${label.replace(/^#/, '')}`}</span>;
     const colored = (g.kind === 'option' || g.kind === 'done') && g.color;
-    const user = !(g.kind === 'none' || g.kind === 'period' || g.kind === 'done');
+    const user = !(g.kind === 'none' || g.kind === 'period' || g.kind === 'done' || g.kind === 'date');
     return (
       <span className="group-value" data-color={colored ? g.color! : undefined} style={colored ? { color: `var(--type-${g.color})` } : undefined}>
         <span data-user-content={user ? '' : undefined}>{label}</span>
@@ -270,13 +280,15 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
   const parts = (g: GroupView) => {
     const label = labelOf(g);
     const isFolded = folded.has(g.id);
+    const badge = dateHead(g)?.badge ?? null;
     return (
       <>
         <button type="button" tabIndex={0} className="icon-button small group-chevron" aria-expanded={!isFolded}
-          aria-label={t('a11y.nameCount', { name: label, count: countText(g.count) })} data-command="group.toggle"
+          aria-label={t('a11y.nameCount', { name: badge ? `${badge}, ${label}` : label, count: countText(g.count) })} data-command="group.toggle"
           onClick={(e) => onFold(g.id, e.altKey)}>
           <Icon name={isFolded ? 'chevron-right' : 'chevron-down'} size={13} />
         </button>
+        {badge && <span className="group-badge">{badge}</span>}
         {value(g, label)}
         <span className="count" aria-hidden="true">{g.count}</span>
         {grips && g.grip && (
@@ -292,11 +304,20 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
   const attrs = (g: GroupView): Record<string, string | undefined> => {
     const over = drag?.over && drag.over.id === g.id && drag.id !== g.id ? (drag.over.before ? 'before' : 'after') : null;
     return {
-      className: ['group-header', over ? `group-drop-${over}` : '', drag?.id === g.id ? 'group-dragging' : ''].filter(Boolean).join(' '),
+      className: ['group-header', g.current ? 'group-current' : '', over ? `group-drop-${over}` : '', drag?.id === g.id ? 'group-dragging' : ''].filter(Boolean).join(' '),
       'data-group-id': g.id, 'data-lane-kind': g.kind, 'data-folded': folded.has(g.id) ? '' : undefined,
+      'data-current': g.current ? '' : undefined, 'aria-current': g.current ? 'date' : undefined,
     };
   };
-  return { groups, folded, items, parts, attrs, rootRef };
+  const rowDate = per === 'day' && group?.dateTime ? {
+    key: nfc(group.key),
+    text: (r: QueryRowDto) => {
+      const k = nfc(group.key);
+      const v = k === 'modified' ? r.modified : k === 'created' ? r.created : r.values[k];
+      return typeof v === 'string' ? rowDateText(v, 'day', true, env.zone) : null;
+    },
+  } : null;
+  return { groups, folded, items, parts, attrs, rootRef, rowDate };
 }
 
 /** A grouped List (§42.1): per group a `div[role=group]` labelled by its header, the rows as R141's chips. */

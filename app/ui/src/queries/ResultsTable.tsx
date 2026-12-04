@@ -191,6 +191,8 @@ export function ResultsTable({ def: fileDef, rows, types, typeOf, typeName, titl
                       </span>
                     ) : c.key === 'type' ? (
                       <span className="cell-type"><Icon name={typeIconName(r.type, rt?.icon)} dataIcon={chipIcon(r.type).def} size={13} /><span data-user-content>{typeName(r.type)}</span></span>
+                    ) : grouped?.rowDate && grouped.rowDate.key === c.key && grouped.rowDate.text(r) !== null ? (
+                      <span className="cell-date-time" data-row-date="">{grouped.rowDate.text(r)}</span>
                     ) : (
                       <Cell row={r} col={c} type={rt} types={types} />
                     )}

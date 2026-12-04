@@ -16,7 +16,7 @@ pub use views::{relink_view_lane_orders, rename_view, views_source};
 pub mod card;
 pub use card::{card_list, card_list_undefined, default_card, CardList, CARD_BUILT_INS, CARD_FALLBACK};
 pub mod icons;
-pub use tegg_format::usage::{UsageGroupBy, UsageLanes, UsageOrder, UsageSort, UsageValue, UsageView};
+pub use tegg_format::usage::{GroupPer, UsageGroupBy, UsageLanes, UsageOrder, UsageSort, UsageValue, UsageView};
 
 /// D-96 / D-239: NFC, trim, lower case, each whitespace run as `-` (`Quick Note` → `quick-note`).
 pub use tegg_format::type_key;

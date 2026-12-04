@@ -116,6 +116,6 @@ export function setAllView(typeKey: string, v: AllViewDto): void {
   if (!impl) return;
   const k = nfc(typeKey);
   const cur = allViewOf(k);
-  if (cur.view === v.view && cur.groupBy === v.groupBy && cur.groupPeriod === v.groupPeriod && cur.lanes === v.lanes && impl.get()?.allView?.[k]) return;
-  impl.update((u) => ({ ...u, allView: { ...(u.allView ?? {}), [k]: { view: v.view, groupBy: v.groupBy === null ? null : nfc(v.groupBy), groupPeriod: v.groupBy !== null && v.groupPeriod, lanes: v.lanes } } }));
+  if (cur.view === v.view && cur.groupBy === v.groupBy && cur.groupPeriod === v.groupPeriod && (cur.groupPer ?? null) === (v.groupPer ?? null) && cur.lanes === v.lanes && impl.get()?.allView?.[k]) return;
+  impl.update((u) => ({ ...u, allView: { ...(u.allView ?? {}), [k]: { view: v.view, groupBy: v.groupBy === null ? null : nfc(v.groupBy), groupPeriod: v.groupBy !== null && v.groupPeriod, ...(v.groupBy !== null && !v.groupPeriod && v.groupPer ? { groupPer: v.groupPer } : {}), lanes: v.lanes } } }));
 }

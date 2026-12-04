@@ -3229,3 +3229,43 @@ Raised by the test author with the red tests (b98eac33) and accepted as recommen
 | RT-5 → D-2208 | CP-36's 4E move case has no L4 test: a type move keeps the stem, so the D-184 link text in a `lane_order` doesn't change. |
 | RT-6 → D-2209 | `Show a saved query` adds the name as a plain item at the end of `views:` (`book-overlay-readded-podle-zanru.yml`). |
 | D-2210 | Five tests outside the part-five change table change with Q3: `ac_views_writes.rs` `nfr_por_01_ac6_view_files_are_plain` (`lanes: rows`), `queries_editor.ac.test.ts` `fr_qry_01_ac5_editor_commits_once` and `fr_qry_01_ac5_editor_from_the_query_page` (the commit is a Limit change), `views_a11y.ac.test.ts` `fr_ux_03_ac50_view_commands` (the display switch and `Group` are Tab stops, no `Vertical`), `bug_qa1_fr_syn_03_query_undo_keeps_external_change` (the commit is a Limit change). |
+
+---
+
+# Part five: grouping by a date per day, week, month or year (ACs `docs/acceptance/views.md` part six; D-2678…D-2684)
+
+## 49. Model
+
+### 49.1 Core (`tegg-core` `queries_q.rs`)
+
+- `pub enum GroupPer { Day, Week, Month, Year }` (serde words `day`, `week`, `month`, `year`).
+- `QueryDef` gains `pub group_per: Option<GroupPer>`: `Some` only for the map form `{ <key>: day|week|month|year }`; `None` for a plain `group_by` and for `{ <key>: period }` (`group_period: true`, unchanged).
+- `group_by_of` reads `{ <key>: period|day|week|month|year }`; any other word, or a non-string value, is a broken `group_by` (part four's notice and fallback).
+- A date grouping is: `group_by` names a Date or Date-time attribute of every chosen type with the same kind (as `period_attr`), `created` or `modified`; `group_period` false. Its effective period is `group_per.unwrap_or(Month)`. A plain date `group_by` stops being broken (D-2679, D-2684).
+- The usage parser (`tegg-format` `usage.rs`) gains `UsageGroupBy::Per(key, GroupPer)`; `UsageRun` gains `group_per: Option<GroupPer>` with the usage's or the def's value (part four §34.4's rules).
+- `GroupKind::Date { per: GroupPer, date_time: bool }`; `LaneKind::Date`; `Lane` gains `pub current: bool` (false on every other lane).
+- `fn group_dates(hits, def, chosen, ctx) -> Option<Grouping>` (R240): the day of each row (`strict_date` / `instant_date` in `env.tz`), the period start (week: back to `env.week_start`), one lane per period with rows plus the current period, sorted newest first unless `def.sort[0]` (or the first level whose `by` is the key) is ascending on the key; then `none` when it has rows. Lane `id` per R240, `value` the period's first day `YYYY-MM-DD`, `label` empty (the UI words it), `drop_target` false, `days` empty. `lane_order` is not applied.
+
+### 49.2 IPC (`app/src-tauri/src/shellq.rs`, `dto.rs`, `app/ui/src/ipc/queries.ts`, generated `types.ts`)
+
+- `QueryDefDto.groupPer`, `UsageRunDto.groupPer`, `AllViewDto.groupPer`: `'day' | 'week' | 'month' | 'year' | null` (`#[serde(default)]` on `AllViewDto`; an old `ui-state.json` reads as null).
+- `UsageGroupDto` = `{ none: true } | { none: false; key; period: boolean; per: GroupPerDto | null }`.
+- `LaneKindDto` adds `'date'`; `LaneDto.current: boolean`. `GroupingDto.kind` adds `'date'` and `GroupingDto.per: GroupPerDto | null` (null unless `date`).
+- Commits: `groupPer` non-null with a date `groupBy` writes `group_by: { <key>: <per> }`; null with `groupPeriod` false writes the plain key. Writing the same effective value writes nothing (§41's rule).
+
+## 50. UI
+
+- `views/display.ts`: `Grouping = { key; period: boolean; per: GroupPer | null } | null`; `GroupChoice` gains `per` and `date: boolean`. `groupChoices` returns the non-date choices, then the date keys (`periodChoices` order) with `date: true`, `per: null`. `effectiveGrouping` reads `per`; a date key with `period` false and `per` null has effective `per` `'month'`. `groupName`: `<Name> · Schedule` or `<Name> · <Period>`.
+- New pure module `views/dateGroups.ts`: `groupHeader(lane: { id; value; current }, per, opts: { today: string; weekStart: number }) → { badge: string | null; text: string }` (R240's words, `en-GB` Intl in UTC for names, ISO week of the Monday for numbers); `rowDateText(value, per, dateTime)` → the time for Day on a date-time, else null (keep the cell's own text).
+- The Group menu (`GroupMenu` in `views/`): heading `Dates` (`role="presentation"`, `.menu-heading`); each date `menuitemradio` with `data-group-key`; when the effective grouping is a date, a `role="group"` named `<Name> by` holding `menuitemradio`s with `data-per` = `period|day|week|month|year` (text `Schedule`, `Day`, `Week`, `Month`, `Year`). A date choice keeps the current `per` (else `month`); `Schedule` sets `period: true`.
+- Toolbar `button[data-command="group.open"] .group-text`: the period word; `title` and `aria-label` per R239.
+- Table / List headers (`queries/Grouped.tsx`): a date lane's header gets `data-lane-kind="date"`, and when `current` the class `group-current`, `aria-current="date"` and a `span.group-badge` before `.group-value`; no grip. The chevron's accessible name starts with the badge.
+- Wall (`queries/board/QueryBoard.tsx`, `WallGrid.tsx`): lane `[data-lane-id]` with `data-current` on the current lane, same badge and class, the existing hatched empty lane when it has no cards; `dropTarget` false so no drop or keyboard move; no lane grip.
+- `All <plural>` (`views/AllDisplay.tsx`, `uiState.ts`): `groupPer` kept in `allView`.
+- Strings (`i18n/catalog.ts`): `group.dates` `Dates`; `group.perHeading` `{attribute} by`; `group.per.period` `Schedule`, `group.per.day` `Day`, `group.per.week` `Week`, `group.per.month` `Month`, `group.per.year` `Year`; `group.perTitle` `Group by {attribute}, per {period}` (period lower-case); `group.scheduleTitle` `Group by {attribute}, Schedule`; `group.nameSchedule` `{attribute} · Schedule`, `group.namePer` `{attribute} · {period}`; `group.badge.day` `Today`, `.week` `This week`, `.month` `This month`, `.year` `This year`; `group.weekNumber` `week {n}`. `group.byPeriod` is removed.
+- CSS: `.group-current` tint `var(--link-bg)`, inset 3 px `var(--link)` bar; `.group-badge` accent text; no colour literals (FR-UX-05).
+
+## 51. Fake core and tests
+
+- The fake core (`app/webkit/fake-core` / `app/test` harness) groups dates with a TS twin of §49.1 in `views/dateGroups.ts` (`dateLanes(rows, per, dateTime, env, ascending)`, D-2687), tied to the core by the L3 corpus `tests/fixtures/queries-files/expected-date-groups.json` (R241's groups, written by the test author).
+- Clock, zone and region per the ACs; `First day of week` via `ui_state_set` `dateTime.week`.

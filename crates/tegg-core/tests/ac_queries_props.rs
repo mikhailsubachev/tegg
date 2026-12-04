@@ -528,6 +528,7 @@ fn evaluator_seed(seed: u64, runs: usize) -> Vec<String> {
                 group_period: false,
                 done_lane: None,
                 group_none: false,
+                group_per: None,
             };
             let today = format!("2026-11-{:02}", 5 + rng.below(11));
             let ws = if rng.chance(50) { Weekday::Mon } else { Weekday::Sun };
@@ -661,7 +662,7 @@ fn gen_query_file(rng: &mut Rng) -> (Vec<Line>, QueryDef) {
     if rng.chance(30) {
         push(&mut lines, "", "# konec".into());
     }
-    let d = QueryDef { title: nfc(&title), types, r#match: m, filters, sort: vec![Sort { by, order }], limit, view, group_by: None, lanes: Lanes::Columns, lane_order: None, columns: vec!["stav".into(), "modified".into()], group_period: false, done_lane: None, group_none: false };
+    let d = QueryDef { title: nfc(&title), types, r#match: m, filters, sort: vec![Sort { by, order }], limit, view, group_by: None, lanes: Lanes::Columns, lane_order: None, columns: vec!["stav".into(), "modified".into()], group_period: false, done_lane: None, group_none: false, group_per: None };
     (lines, d)
 }
 

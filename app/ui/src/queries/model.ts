@@ -263,6 +263,8 @@ function plain(items: FilterItemDto[]): unknown[] {
 export function defEquals(a: QueryDefDto, b: QueryDefDto): boolean {
   const norm = (d: QueryDefDto) => JSON.stringify([nfc(d.title), d.types.map(nfc), d.match, plain(d.filters), d.sort.map((l) => [nfc(l.by), l.order]), d.limit, d.view, d.groupBy === null ? null : nfc(d.groupBy), d.lanes, d.laneOrder === null ? null : d.laneOrder.map(nfc), d.columns.map(nfc),
     // Q2-T (§24.1): the period grouping and the done lane.
-    !!d.groupPeriod, d.doneLane ? [d.doneLane.withinDays, d.doneLane.folded] : null]);
+    !!d.groupPeriod, d.doneLane ? [d.doneLane.withinDays, d.doneLane.folded] : null,
+    // Part five §49 (D-2679): the period of a date grouping.
+    d.groupPer ?? null]);
   return norm(a) === norm(b);
 }

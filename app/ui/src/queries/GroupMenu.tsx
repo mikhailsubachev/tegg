@@ -10,7 +10,8 @@ import type { LanesDto } from '../ipc/queries';
 import type { TypeDto } from '../ipc/types';
 import { Icon } from '../shell/Icon';
 import { usePopupPlacement } from '../shell/usePopupPlacement';
-import { groupName, type Display, type GroupChoice, type Grouping } from '../views/display';
+import { checkedChoiceId, dateChoiceGrouping, GROUP_PERS, groupButtonWords, groupName, perChoiceGrouping, type Display, type GroupChoice, type Grouping } from '../views/display';
+import { sortKeyName } from './SortPopover';
 import { DisplaySwitch } from './DisplaySwitch';
 
 const nfc = (s: string) => s.normalize('NFC');
@@ -21,24 +22,28 @@ export const GroupButton = forwardRef<HTMLButtonElement, {
   grouping: Grouping; type: TypeDto | null | undefined; open: boolean; disabled: string | null; onClick: () => void;
 }>(function GroupButton({ grouping, type, open, disabled, onClick }, ref) {
   const name = grouping ? groupName(grouping, type) : null;
-  const userNamed = !!grouping && !grouping.period && !!type?.attributes.some((a) => nfc(a.key) === nfc(grouping.key));
+  // R239: a Schedule or date grouping shows its period; the tooltip and the accessible name say the attribute and period.
+  const words = groupButtonWords(grouping, type);
+  const userNamed = !words && !!grouping && !grouping.period && !!type?.attributes.some((a) => nfc(a.key) === nfc(grouping.key));
   return (
-    <button ref={ref} type="button" tabIndex={0} className="text-button group-button" aria-label={t('group.button')} aria-haspopup="menu" aria-expanded={open}
-      data-command="group.open" aria-disabled={disabled ? 'true' : undefined}
-      aria-description={disabled ?? (name ? t('group.buttonBy', { grouping: name }) : undefined)}
+    <button ref={ref} type="button" tabIndex={0} className="text-button group-button" aria-label={words ? words.title : t('group.button')} aria-haspopup="menu" aria-expanded={open}
+      data-command="group.open" aria-disabled={disabled ? 'true' : undefined} title={words ? words.title : undefined}
+      aria-description={disabled ?? (name && !words ? t('group.buttonBy', { grouping: name }) : undefined)}
       onClick={() => { if (!disabled) onClick(); }}>
       <Icon name="board" size={13} />
-      <span className="group-text" data-user-content={userNamed ? '' : undefined}>{name ?? t('group.button')}</span>
+      <span className="group-text" data-user-content={userNamed ? '' : undefined}>{words ? words.text : (name ?? t('group.button'))}</span>
     </button>
   );
 });
 
-export function GroupMenu({ anchor, scope, choices, checked, type, lanes, offerUseQuery, onChoose, onLanes, onUseQuery, onClose }: {
+export function GroupMenu({ anchor, scope, choices, checked, grouping, type, lanes, offerUseQuery, onChoose, onLanes, onUseQuery, onClose }: {
   anchor: HTMLElement | null;
   scope: GroupScope;
   choices: GroupChoice[];
   /** The checked choice's id (`none` when not grouped or broken). */
   checked: string;
+  /** The effective grouping (R239: its period part when it is a date). */
+  grouping?: Grouping;
   type: TypeDto | null | undefined;
   /** The effective lanes on a grouped wall (the `Lanes` part), else null (not drawn). */
   lanes: LanesDto | null;
@@ -60,8 +65,18 @@ export function GroupMenu({ anchor, scope, choices, checked, type, lanes, offerU
     return () => document.removeEventListener('mousedown', outside, true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { onClose(); anchor?.focus(); };
+  const dates = choices.filter((c) => c.date && c.key !== null);
+  const dateNamed = (c: GroupChoice) => !!type?.attributes.some((a) => nfc(a.key) === nfc(c.key!));
+  // R239: `<Name> by` shows only when the effective grouping is one of the listed dates.
+  const perOf = (() => {
+    if (!grouping) return null;
+    const k = nfc(grouping.key);
+    if (!dates.some((c) => nfc(c.key!) === k)) return null;
+    const now = grouping.period ? 'period' : grouping.per ?? null;
+    return now ? { key: k, now, name: sortKeyName(k, type).label } : null;
+  })();
   const act = (f: () => void) => { close(); f(); };
-  const userNamed = (c: GroupChoice) => !c.period && c.key !== null && !!type?.attributes.some((a) => nfc(a.key) === nfc(c.key!));
+  const userNamed = (c: GroupChoice) => !c.period && !c.date && c.key !== null && !!type?.attributes.some((a) => nfc(a.key) === nfc(c.key!));
   const item = (key: string, role: 'menuitemradio' | 'menuitem', label: string, run: () => void, attrs: Record<string, string | undefined>, on?: boolean) => (
     <div key={key} role={role} tabIndex={-1} className={`menu-item${on ? ' checked' : ''}`} aria-checked={role === 'menuitemradio' ? !!on : undefined} {...attrs}
       onClick={run} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); run(); } }}>
@@ -82,9 +97,21 @@ export function GroupMenu({ anchor, scope, choices, checked, type, lanes, offerU
         else if (e.key === 'Tab') e.preventDefault();
       }}>
       <div className="menu-scope" role="presentation" data-scope={scope}>{t(`group.scope.${scope}`)}</div>
-      {choices.map((c) => item(c.id, 'menuitemradio', c.id === 'none' ? t('group.none') : groupName(c, type),
+      {choices.filter((c) => !c.date).map((c) => item(c.id, 'menuitemradio', c.id === 'none' ? t('group.none') : groupName(c, type),
         () => act(() => { if (checked !== c.id) onChoose(c); }),
         { 'data-group-choice': nfc(c.id), 'data-user-content': userNamed(c) ? '' : undefined }, checked === c.id))}
+      {dates.length > 0 && <div className="menu-heading menu-group-head" role="presentation" data-heading="dates">{t('group.dates')}</div>}
+      {dates.map((c) => item(c.id, 'menuitemradio', sortKeyName(c.key!, type).label,
+        () => act(() => { if (checked !== c.id) onChoose({ ...c, ...dateChoiceGrouping(c.key!, grouping ?? null) }); }),
+        { 'data-group-choice': nfc(c.id), 'data-group-key': nfc(c.key!), 'data-user-content': dateNamed(c) ? '' : undefined }, checked === c.id))}
+      {perOf && (
+        <div role="group" aria-label={t('group.perHeading', { attribute: perOf.name })} data-group-per="">
+          <div className="menu-heading menu-group-head" aria-hidden="true">{t('group.perHeading', { attribute: perOf.name })}</div>
+          {GROUP_PERS.map((p) => item(`per:${p}`, 'menuitemradio', t(`group.per.${p}`),
+            () => act(() => { if (perOf.now !== p) onChoose({ id: checked, ...perChoiceGrouping(perOf.key, p), date: true }); }),
+            { 'data-per': p }, perOf.now === p))}
+        </div>
+      )}
       {lanes && <div role="separator" className="menu-sep" />}
       {lanes && (
         <div role="group" aria-label={t('group.lanes')}>
@@ -126,13 +153,13 @@ export function DisplayControls({ display, grouping, groupedWall, lanes, choices
   const [open, setOpen] = useState(false);
   const btn = useRef<HTMLButtonElement | null>(null);
   if (apiRef) apiRef.current = { openGroup: () => { if (!disabled) setOpen(true); } };
-  const checked = !grouping ? 'none' : grouping.period ? `period:${nfc(grouping.key)}` : nfc(grouping.key);
+  const checked = checkedChoiceId(grouping, choices);
   return (
     <>
       <DisplaySwitch value={display} disabled={disabled} onChoose={(d) => { if (d !== display) onDisplay(d); }} />
       <GroupButton ref={btn} grouping={grouping} type={type} open={open} disabled={disabled} onClick={() => setOpen((o) => !o)} />
       {open && (
-        <GroupMenu anchor={btn.current} scope={scope} choices={choices} checked={checked} type={type} lanes={groupedWall ? lanes : null}
+        <GroupMenu anchor={btn.current} scope={scope} choices={choices} checked={checked} grouping={grouping} type={type} lanes={groupedWall ? lanes : null}
           offerUseQuery={offerUseQuery} onChoose={onGroup} onLanes={onLanes} onUseQuery={onUseQuery} onClose={() => setOpen(false)} />
       )}
     </>

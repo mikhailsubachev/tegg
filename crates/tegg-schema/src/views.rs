@@ -271,6 +271,7 @@ fn group_line(g: &UsageGroupBy) -> String {
         UsageGroupBy::None => "group_by: none".into(),
         UsageGroupBy::Key(k) => format!("group_by: {}", scalar(k, false)),
         UsageGroupBy::Period(k) => format!("group_by: {{ {}: period }}", scalar(k, true)),
+        UsageGroupBy::Per(k, p) => format!("group_by: {{ {}: {} }}", scalar(k, true), p.word()),
     }
 }
 
@@ -283,6 +284,7 @@ fn nfc_group(g: &UsageGroupBy) -> UsageGroupBy {
         UsageGroupBy::None => UsageGroupBy::None,
         UsageGroupBy::Key(k) => UsageGroupBy::Key(nfc(k.trim_matches(char::is_whitespace))),
         UsageGroupBy::Period(k) => UsageGroupBy::Period(nfc(k.trim_matches(char::is_whitespace))),
+        UsageGroupBy::Per(k, p) => UsageGroupBy::Per(nfc(k.trim_matches(char::is_whitespace)), *p),
     }
 }
 

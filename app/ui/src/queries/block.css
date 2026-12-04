@@ -97,6 +97,12 @@
 div.group-header { border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 1; }
 .group-header .group-value { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .group-header .group-value.link-chip { font-weight: 500; }
+/* Part five (R240, D-2682): the current period: accent tint, a 3 px accent bar, the badge (FR-UX-05: tokens only). */
+.query-table tr.group-header.group-current, .query-table tr.group-header.group-current > td, div.group-header.group-current { background: var(--link-bg); }
+.query-table tr.group-header.group-current, div.group-header.group-current, .query-table tr.group-header.group-current > td:first-child { box-shadow: inset 3px 0 0 var(--link); }
+.group-header .group-badge, .board-lane .group-badge { color: var(--link); font-weight: 600; white-space: nowrap; }
+.group-header .group-badge::after, .board-lane .group-badge::after { content: ' ·'; color: var(--muted); font-weight: 400; }
+.query-table .cell-date-time { font-variant-numeric: tabular-nums; }
 .group-header .count { color: var(--muted); font-variant-numeric: tabular-nums; }
 .group-header .group-grip { margin-left: auto; color: var(--muted); cursor: grab; display: inline-flex; padding: 2px; border-radius: 4px; opacity: 0; }
 .group-header:hover .group-grip, .group-header .group-grip:focus-visible { opacity: 1; }

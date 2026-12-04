@@ -7,7 +7,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { t, catalogLocale } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
-import type { QueryDefDto, QueryResultDto, QueryRowDto, SortDto } from '../ipc/queries';
+import type { QueryDefDto, QueryResultDto, QueryRowDto, SortDto, GroupPerDto } from '../ipc/queries';
 import type { TypeDto, TypeRowDto } from '../ipc/types';
 import { collator } from '../i18n/collate';
 import { sortTypeRows } from './allSort';
@@ -16,7 +16,7 @@ import { TagFilterControl } from './TagFilterControl';
 import { keepRow } from './tagFilter';
 import { QueryWall, type BoardControl } from '../queries/board/QueryWall';
 import { DisplayControls, type DisplayControlsApi } from '../queries/GroupMenu';
-import { effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, type Display } from './display';
+import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, type Display } from './display';
 import { ColumnsMenu, ResultChip, noticeOf } from '../queries/QueryBlock';
 import { ResultsTable } from '../queries/ResultsTable';
 import { GroupedList, useGrouped, type GroupControl } from '../queries/Grouped';
@@ -128,17 +128,17 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
   const cur = uw.current();
   const plainRun = !!live || draft || !run.result;
   const display: Display = plainRun ? (result ? effectiveDisplay(result) : 'list') : cur.view;
-  const grouping = plainRun ? (def?.groupBy ? { key: nfc(def.groupBy), period: !!def.groupPeriod } : null) : cur.group;
+  const grouping = plainRun ? defGrouping(def, result?.group) : cur.group;
   const grouped = !!result?.group && grouping !== null && (plainRun || isGrouped(run.result!));
   // A grouping just written shows on `Group` before the next run draws it (the pending own value).
   const runGrouping = !plainRun ? effectiveGrouping(run.result!) : null;
-  const groupPending = !plainRun && !!grouping && (runGrouping?.key !== grouping.key || runGrouping?.period !== grouping.period);
+  const groupPending = !plainRun && !!grouping && !sameGrouping(runGrouping, grouping);
   const lanes = plainRun ? (def?.lanes ?? 'columns') : cur.lanes;
   const laneOrder = plainRun ? (def?.laneOrder ?? null) : cur.laneOrder;
   const own = usageRun && !plainRun ? ownKeys(run.result!) : { view: null, group: null, lanes: null, laneOrder: null, widths: null };
   const ownAttr = (v: 'own' | 'broken' | null) => (v === null ? undefined : v === 'broken' ? 'broken' : '');
   const controls = useRef<DisplayControlsApi | null>(null);
-  const groupWith = (c: { key: string | null; period: boolean }) => uw.group(c.key === null ? { none: true } : { none: false, key: c.key, period: c.period });
+  const groupWith = (c: { key: string | null; period: boolean; per?: GroupPerDto | null }) => uw.group(c.key === null ? { none: true } : { none: false, key: c.key, period: c.period, per: c.period ? null : (c.per ?? null) });
   const resetLaneOrder = () => { if (run.result) void uw.laneOrder(resetLaneOrderChange(run.result)); };
   const panelEl = useRef<HTMLDivElement | null>(null);
   const info = useRef({ uKey, name, ownSort, ownColumns, editable: !disabled, display, grouped, own });

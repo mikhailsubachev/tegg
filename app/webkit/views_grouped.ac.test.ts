@@ -200,7 +200,8 @@ test('fr_tsk_04_ac30_schedule_is_a_wall_grouped_by_due_period', async ({ page })
   await must(tab(page, 'Schedule'), 'Schedule', 8000);
   await selectTab(page, 'Schedule');
   assert.equal(await pressed(tabRoot(page)), 'wall', '(1) Wall pressed');
-  assert.equal(flat(await tabRoot(page).locator('button[data-command="group.open"] .group-text').first().innerText({ timeout: 2000 }).catch(() => '')), 'Due date · by period', '(1) Group reads Due date · by period');
+  // Part six (AC-Test-Change, D-2684; R239): the Group button shows the period, `Schedule`.
+  assert.equal(flat(await tabRoot(page).locator('button[data-command="group.open"] .group-text').first().innerText({ timeout: 2000 }).catch(() => '')), 'Schedule', '(1) Group reads Schedule');
   await click(displayButton(tabRoot(page), 'table'), '(2) Table');
   const want = expectedDisplay('types/task-schedule-view-table.yml');
   assert.equal(await fileWhen(core, TASK_YML, (t) => t === want), want, '(2) line 11 → the block list');

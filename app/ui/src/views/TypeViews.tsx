@@ -355,7 +355,8 @@ export function TypeViews({ typeKey, type, types, plural, all, tab, tabNonce, op
       const v = viewName();
       const ro = v ? panel.current?.readOnly() ?? null : null;
       const b = v ? panel.current?.board() ?? null : null;
-      return { typeKey: cur.key, tab: v, writable, viewWritable: !!v && !ro && !!panel.current?.def(), board: b ? b.status() : null, sortable: !!v && !!panel.current?.def(),
+      return { typeKey: cur.key, tab: v, writable, // `All <plural>` writes only this Mac's UI state (D-2178), so its display and grouping are always writable.
+        viewWritable: v ? !ro && !!panel.current?.def() : true, board: b ? b.status() : null, sortable: !!v && !!panel.current?.def(),
         usage: v ? panel.current?.usage() ?? null : null,
         display: v ? (() => { const d = panel.current?.display(); if (!d) return null; const { resetLaneOrder: _r, ...rest } = d; void _r; return rest; })() : all.status?.() ?? null,
         // D-2463: on the phone each tab runs its own command.

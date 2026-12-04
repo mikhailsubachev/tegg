@@ -133,5 +133,6 @@ test('fr_qry_01_ac13_group_by_choices', async () => {
   const displayPath = '../ui/src/views/display.ts';
   try { d = (await import(/* @vite-ignore */ displayPath)) as Mod; } catch { d = null; }
   assert.ok(d, 'ui/src/views/display.ts loads (v1-views §40.1)');
-  assert.deepEqual(d!.groupChoices(BOOK, ['book']).map((c: any) => c.id), ['none', 'author', 'status', 'rating', 'genres', 'tags', 'period:finished', 'period:created', 'period:modified'], 'the Group menu\'s choices');
+  // Part six (AC-Test-Change, D-2684; R239): the dates are date choices under `Dates` (shown as `date:<key>`).
+  assert.deepEqual(d!.groupChoices(BOOK, ['book']).map((c: any) => (c.date === true ? `date:${c.key}` : c.id)), ['none', 'author', 'status', 'rating', 'genres', 'tags', 'date:finished', 'date:created', 'date:modified'], 'the Group menu\'s choices');
 });

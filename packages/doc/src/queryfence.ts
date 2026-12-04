@@ -206,8 +206,9 @@ export type UsageSort = { by: string; order: 'asc' | 'desc' }
 export type UsageView = 'list' | 'table' | 'wall'
 /** v1-views §37: a usage's own lanes; `vertical` / `horizontal` read as `columns` / `rows`. */
 export type UsageLanes = 'columns' | 'rows'
-/** v1-views §37: a usage's own grouping (`group_by`): the word `none`, an attribute key, or `{ <key>: period }`. */
-export type UsageGroup = { none: true } | { none: false; key: string; period: boolean }
+/** v1-views §37: a usage's own grouping (`group_by`): the word `none`, an attribute key, `{ <key>: period }`, or (part
+ *  five §49.1) `{ <key>: day | week | month | year }`. */
+export type UsageGroup = { none: true } | { none: false; key: string; period: boolean; per?: 'day' | 'week' | 'month' | 'year' | null }
 /** v1-views §37: ordered pairs, keys NFC. */
 export type UsageWidths = [string, number][]
 /** A reference body's own values (R195, R220 with the read rules of §35, NFC). `'broken'`: the key is present but its
@@ -264,7 +265,13 @@ function usageGroupOf(v: unknown): UsageGroup | 'broken' {
   if (typeof v === 'string') return trimWs(v) === '' ? 'broken' : { none: false, key: trimWs(v).normalize('NFC'), period: false }
   if (v && typeof v === 'object' && !Array.isArray(v)) {
     const e = Object.entries(v as Record<string, unknown>)
-    if (e.length === 1 && trimWs(e[0]![0]) !== '' && e[0]![1] === 'period') return { none: false, key: trimWs(e[0]![0]).normalize('NFC'), period: true }
+    if (e.length === 1 && trimWs(e[0]![0]) !== '') {
+      const key = trimWs(e[0]![0]).normalize('NFC')
+      const w = e[0]![1]
+      if (w === 'period') return { none: false, key, period: true }
+      // Part five §49.1 (D-2679): `{ <key>: day | week | month | year }`.
+      if (w === 'day' || w === 'week' || w === 'month' || w === 'year') return { none: false, key, period: false, per: w }
+    }
   }
   return 'broken'
 }
@@ -324,7 +331,10 @@ function sortLines(sort: UsageSort[]): string[] {
 }
 const columnsLines = (columns: string[]): string[] => [`columns: ${flowList(columns.map((c) => c.normalize('NFC')))}`]
 const groupLines = (g: UsageGroup): string[] =>
-  g.none ? ['group_by: none'] : g.period ? [`group_by: { ${flowScalar(g.key)}: period }`] : [`group_by: ${formatScalar(g.key.normalize('NFC'))}`]
+  g.none ? ['group_by: none']
+    : g.period ? [`group_by: { ${flowScalar(g.key)}: period }`]
+      : g.per ? [`group_by: { ${flowScalar(g.key)}: ${g.per} }`]
+        : [`group_by: ${formatScalar(g.key.normalize('NFC'))}`]
 const widthsLines = (w: UsageWidths): string[] => [`widths: { ${w.map(([k, v]) => `${flowScalar(k)}: ${v}`).join(', ')} }`]
 
 /** The trailing comment of a key line (from the blanks before `#`, outside quotes), or ''. */
@@ -357,7 +367,8 @@ const sameWidths = (a: UsageWidths, b: UsageWidths) => {
   const s = (w: UsageWidths) => JSON.stringify([...w].map(([k, v]) => [k.normalize('NFC'), v]).sort((x, y) => (x[0]! < y[0]! ? -1 : x[0]! > y[0]! ? 1 : 0)))
   return s(a) === s(b)
 }
-const nfcGroup = (g: UsageGroup): UsageGroup => (g.none ? { none: true } : { none: false, key: trimWs(g.key).normalize('NFC'), period: g.period })
+const nfcGroup = (g: UsageGroup): UsageGroup =>
+  g.none ? { none: true } : { none: false, key: trimWs(g.key).normalize('NFC'), period: g.period, ...(g.per ? { per: g.per } : {}) }
 
 /** v1-views §13.1, §37: the fence's source with R195 / R221's rules applied; null when the source has no `saved:` line
  *  or the result equals the source. A key whose current value is valid and equals the change keeps its bytes (old

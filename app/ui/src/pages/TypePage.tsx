@@ -18,7 +18,7 @@ import { headerClick, markers, buttonText } from '../queries/sort';
 import { SortPopover, sortKeyName } from '../queries/SortPopover';
 import { levelsOf, sortTypeRows } from '../views/allSort';
 import { keepRow, tagFilterKey } from '../views/tagFilter';
-import { setTagFilter, tagFilterOf } from '../views/uiState';
+import { allViewOf, setTagFilter, tagFilterOf } from '../views/uiState';
 import { TagFilterControl } from '../views/TagFilterControl';
 import { TasksSummary } from '../views/TasksSummary';
 import { Icon, typeIconName } from '../shell/Icon';
@@ -196,7 +196,9 @@ export function TypePage({ typeKey, type, types, plural, refresh, heading, sort,
 
   // D-1246: a remembered sort on a column that isn't shown is set aside (kept in the UI state). Q2-T (D-1892, D-1907):
   // several levels, a 0.4.x single value read as one.
-  const storedLevels = levelsOf(sort as SortDto[] | undefined).filter((l: SortDto) => columns.some((c) => c.key === l.by));
+  // D-2685: a level on `All <plural>`'s grouping key is kept even when that column isn't shown (it orders the groups).
+  const allGroupKey = allViewOf(typeKey).groupBy?.normalize('NFC') ?? null;
+  const storedLevels = levelsOf(sort as SortDto[] | undefined).filter((l: SortDto) => columns.some((c) => c.key === l.by) || (allGroupKey !== null && l.by.normalize('NFC') === allGroupKey));
   const fallback = defaultSort(columns.slice(1).map((c) => c.key));
   const levels: SortDto[] = storedLevels.length ? storedLevels : [{ by: fallback.column, order: fallback.dir }];
   const current = { column: levels[0].by, dir: levels[0].order };

@@ -264,8 +264,11 @@ fn fr_qry_05_ac36_broken_values() {
     // (a) Zobrazení block 5: the query's Table; broken view, group_by, lanes, widths; nothing written.
     let before = snapshot(&root);
     let b5 = fence(&core, &root, ZOB, 5, &env());
-    assert_eq!(broken_set(&b5), strs(&["group_by", "lanes", "view", "widths"]), "(a) one broken entry per own broken key");
-    assert_eq!((b5.usage.as_ref().map(|u| u.view), b5.group.is_some()), (Some(View::Table), false), "(a) the query's Table, not grouped");
+    // Part six (AC-Test-Change, D-2684; D-2679, AP-2140): the query's `group_by: finished` is a date grouped per month now,
+    // so it is no longer broken and the query's Table is grouped by Finished.
+    assert_eq!(broken_set(&b5), strs(&["lanes", "view", "widths"]), "(a) one broken entry per own broken key");
+    assert_eq!((b5.usage.as_ref().map(|u| u.view), b5.group.as_ref().map(|g| g.key.clone())), (Some(View::Table), Some("finished".to_string())), "(a) the query's Table, grouped by Finished per month");
+    assert!(matches!(b5.group.as_ref().map(|g| &g.kind), Some(queries_q::GroupKind::Date { per: queries_q::GroupPer::Month, .. })), "(a) per month");
     assert_eq!(b5.usage.as_ref().map(|u| u.widths.clone()), Some(vec![]), "(a) R130's defaults (no widths)");
     assert_eq!(changed(&before, &snapshot(&root)), Vec::<String>::new(), "(a) nothing written");
     // (b), (c) Runtime item values on Výborné knihy.
@@ -294,10 +297,12 @@ fn fr_qry_05_ac36_broken_values() {
             assert_eq!(u.widths, vec![("neznámý".to_string(), 200)], "(c) an unknown column key kept");
         }
     }
-    // (d) A broken group_by in a query file on a wall: the ungrouped wall with the notice.
+    // (d) Part six (AC-Test-Change, D-2684; D-2679, AP-2140): `group_by: finished` in a query file on a wall is a date
+    // grouped per month, no notice.
     let d = run(&core, DATUM, &env());
-    assert_eq!((d.def.as_ref().map(|x| x.view), d.group.is_some()), (Some(View::Wall), false), "(d) Seskupeno podle data: an ungrouped wall");
-    assert_eq!(broken_set(&d), strs(&["group_by"]), "(d) the group_by notice");
+    assert_eq!((d.def.as_ref().map(|x| x.view), d.group.as_ref().map(|g| g.key.clone())), (Some(View::Wall), Some("finished".to_string())), "(d) Seskupeno podle data: a wall grouped by Finished");
+    assert!(matches!(d.group.as_ref().map(|g| &g.kind), Some(queries_q::GroupKind::Date { per: queries_q::GroupPer::Month, .. })), "(d) per month");
+    assert_eq!(broken_set(&d), Vec::<String>::new(), "(d) no notice");
     assert_eq!(d.rows.len(), 17, "(d) 17 books");
     assert!(d.rows.iter().all(|r| r.card.is_some()), "(d) wall runs carry cards");
     // (d) A runtime copy of Schedule.yml with `group_by: { due: month }`.
@@ -307,7 +312,9 @@ fn fr_qry_05_ac36_broken_values() {
     write(&troot, ".tegg/queries/Měsíce.yml", swapped(&swapped(&sched, "group_by: { due: period }", "group_by: { due: month }"), "title: Schedule", "title: Měsíce").as_bytes());
     let tcore = open(&troot, &sb2.dirs, false);
     let m = tcore.query_run(QuerySource::Saved("Měsíce".into()), None, &vts::env());
-    assert_eq!((m.group.is_some(), broken_set(&m)), (false, strs(&["group_by"])), "(d) month: an ungrouped wall with the notice");
+    // Part six (AC-Test-Change, D-2684; D-2678): `{ due: month }` is Due date per month, no notice.
+    assert!(matches!(m.group.as_ref().map(|g| &g.kind), Some(queries_q::GroupKind::Date { per: queries_q::GroupPer::Month, .. })), "(d) month: grouped by Due date per month");
+    assert_eq!(broken_set(&m), Vec::<String>::new(), "(d) month: no notice");
     assert_eq!(m.rows.len(), 17, "(d) the 17 non-Cancelled tasks");
 }
 fn lines_of(text: &str, from: usize, to: usize) -> String {
@@ -952,7 +959,7 @@ fn fr_fmt_06_ac8_fence_display_and_grouping_keys() {
         let u = tegg_format::query_fence::fence_usage(&f.body);
         let got = json!({
             "view": uv(&u.view, |v| json!(match v { V::List => "list", V::Table => "table", V::Wall => "wall" })),
-            "group": uv(&u.group_by, |g| match g { G::None => json!({ "none": true }), G::Key(k) => json!({ "none": false, "key": k, "period": false }), G::Period(k) => json!({ "none": false, "key": k, "period": true }) }),
+            "group": uv(&u.group_by, |g| match g { G::None => json!({ "none": true }), G::Key(k) => json!({ "none": false, "key": k, "period": false }), G::Period(k) => json!({ "none": false, "key": k, "period": true }), G::Per(k, p) => json!({ "none": false, "key": k, "period": false, "per": p.word() }) }),
             "lanes": uv(&u.lanes, |l| json!(match l { L::Columns => "columns", L::Rows => "rows" })),
             "laneOrder": uv(&u.lane_order, |l| json!(l)),
             "widths": uv(&u.widths, |w| Value::Array(w.iter().map(|(k, v)| json!([k, v])).collect())),

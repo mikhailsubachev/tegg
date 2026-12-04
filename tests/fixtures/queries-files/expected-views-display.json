@@ -1,5 +1,5 @@
 {
- "$comment": "Slice Q3 L3 corpus (docs/contracts/v1-views.md §43.3; docs/acceptance/views.md R220, R228). `reads`: the QueryDefDto fields of Q3 (view, groupBy, groupPeriod, groupNone, lanes, laneOrder, limit, columns; §39.2 new words, `board` → wall, `vertical` / `horizontal` → columns / rows) and the syntactic broken keys of query files (`file`) and runtime texts (`text`). `items`: the overlay book.yml's `views:` items as ViewItemDto. `fences`: every query fence of the overlay's Zobrazení and of expected/views-display/fences/*.md with what a reader gives (null absent, \"broken\", or the value; §35 shapes). `results`: R228 on the overlay (`source` view = a tab, fence = the n-th fence of `file`, saved = query/<name>): the effective `display` (and `lanes` on a grouped wall), `group` null or { key, period, lanes } with only the lanes that hold a card (excluded or empty lanes left out; compare the core's lanes after dropping empty ones), `paths` the rows in order (null where the lanes say it), `broken` the keys of the usage's (or the query's) broken entries the run reports, compared as a set. Read by crates/tegg-core/tests/ac_views_display.rs, packages/doc/test/query_usage_display.ac.test.ts and app/test/fake_views_display.contract.test.ts.",
+ "$comment": "Slice Q3 L3 corpus (docs/contracts/v1-views.md §43.3; docs/acceptance/views.md R220, R228). `reads`: the QueryDefDto fields of Q3 (view, groupBy, groupPeriod, groupNone, lanes, laneOrder, limit, columns; §39.2 new words, `board` → wall, `vertical` / `horizontal` → columns / rows) and the syntactic broken keys of query files (`file`) and runtime texts (`text`). `items`: the overlay book.yml's `views:` items as ViewItemDto. `fences`: every query fence of the overlay's Zobrazení and of expected/views-display/fences/*.md with what a reader gives (null absent, \"broken\", or the value; §35 shapes). `results`: R228 on the overlay (`source` view = a tab, fence = the n-th fence of `file`, saved = query/<name>): the effective `display` (and `lanes` on a grouped wall), `group` null or { key, period, lanes } with only the lanes that hold a card (excluded or empty lanes left out; compare the core's lanes after dropping empty ones), `paths` the rows in order (null where the lanes say it), `broken` the keys of the usage's (or the query's) broken entries the run reports, compared as a set. Read by crates/tegg-core/tests/ac_views_display.rs, packages/doc/test/query_usage_display.ac.test.ts and app/test/fake_views_display.contract.test.ts. Part six (D-2678…D-2684): a date key groups per day, week, month or year, so `group_by: finished` and `{ finished: month }` are no longer broken (`group-month`, fence 5, Seskupeno podle data); the period word itself is checked in expected-date-groups.json.",
  "reads": [
   {
    "name": "Celá zeď",
@@ -151,7 +151,7 @@
    "name": "group-month",
    "def": {
     "view": "table",
-    "groupBy": null,
+    "groupBy": "finished",
     "groupPeriod": false,
     "groupNone": false,
     "lanes": "columns",
@@ -161,9 +161,7 @@
      "author"
     ]
    },
-   "broken": [
-    "group_by"
-   ],
+   "broken": [],
    "text": "# Tegg saved query (FR-QRY-06). Edit it in Tegg: Queries › Ruční.\nversion: 1\ntitle: Ruční\ntypes: [book]\nmatch: all\nfilters: []\nsort: { by: title, order: asc }\nlimit: 50\nview: table\ngroup_by: { finished: month }\ncolumns: [author]\ncreated: 2026-11-18T20:00:00+01:00\nmodified: 2026-11-18T20:00:00+01:00\n"
   },
   {
@@ -2099,10 +2097,26 @@
     "locale": "cs"
    },
    "display": "table",
-   "group": null,
+   "group": {
+    "key": "finished",
+    "lanes": [
+     {
+      "id": "month:2026-10",
+      "paths": [
+       "Books/Mapa bez severu.md"
+      ]
+     },
+     {
+      "id": "month:2026-08",
+      "paths": [
+       "Books/Cizí přístavy.md",
+       "Books/Čarovná mapa.md"
+      ]
+     }
+    ]
+   },
    "broken": [
     "view",
-    "group_by",
     "lanes",
     "widths"
    ],
@@ -2215,10 +2229,69 @@
     "locale": "cs"
    },
    "display": "wall",
-   "group": null,
-   "broken": [
-    "group_by"
-   ],
+   "group": {
+    "key": "finished",
+    "lanes": [
+     {
+      "id": "month:2026-10",
+      "paths": [
+       "Books/Mapa bez severu.md"
+      ]
+     },
+     {
+      "id": "month:2026-09",
+      "paths": [
+       "Books/Sto zimních dní.md"
+      ]
+     },
+     {
+      "id": "month:2026-08",
+      "paths": [
+       "Books/Cizí přístavy.md",
+       "Books/Čarovná mapa.md"
+      ]
+     },
+     {
+      "id": "month:2026-06",
+      "paths": [
+       "Books/Kniha o čaji.md",
+       "Books/Šest cest k moři.md"
+      ]
+     },
+     {
+      "id": "month:2026-03",
+      "paths": [
+       "Books/Tiché město.md"
+      ]
+     },
+     {
+      "id": "month:2026-01",
+      "paths": [
+       "Books/Zahrada v dešti.md"
+      ]
+     },
+     {
+      "id": "month:2025-12",
+      "paths": [
+       "Books/Čtvrtá zima.md"
+      ]
+     },
+     {
+      "id": "none",
+      "paths": [
+       "Books/Dům u řeky.md",
+       "Books/Kniha o horách.md",
+       "Books/Noční vlak.md",
+       "Books/Ostrov bez jména.md",
+       "Books/Písně z dálky.md",
+       "Books/Světla přístavu.md",
+       "Books/Účetní ze Žižkova.md",
+       "Books/Zápisník z Tater.md"
+      ]
+     }
+    ]
+   },
+   "broken": [],
    "paths": [
     "Books/Cizí přístavy.md",
     "Books/Čarovná mapa.md",

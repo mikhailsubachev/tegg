@@ -1,0 +1,1258 @@
+{
+ "$comment": "Golden date groups (docs/acceptance/views.md part six R241; contract v1-views part five §51). Base tests/fixtures/vaults/views/ (17 books; the case with `extra` adds the overlay tests/fixtures/vaults/views-date-groups/). Clock 2026-11-19T10:00:00+01:00, Europe/Prague; weekStart as JS getDay (1 = Monday, region cs; 0 = Sunday). Each case is `All Books` grouped by `key` per `per`, sorted by `sort`. `lanes` are in order: every period with rows, the current period always (current: true), then `none` when it has rows. `value` is the period's first day; `header` is R240's words (`badge` null except on the current lane; none has no header: the UI says `No <Name>`). `paths` are the lane's rows as a set (the row order inside a lane is the run's sort; tests check it separately). Written by the test author with the red tests (D-61).",
+ "env": {
+  "now": "2026-11-19T10:00:00+01:00",
+  "today": "2026-11-19",
+  "zone": "Europe/Prague",
+  "locale": "cs"
+ },
+ "cases": [
+  {
+   "name": "finished-month-desc",
+   "key": "finished",
+   "dateTime": false,
+   "per": "month",
+   "sort": {
+    "by": "finished",
+    "order": "desc"
+   },
+   "weekStart": 1,
+   "extra": [],
+   "note": "",
+   "lanes": [
+    {
+     "id": "month:2026-11",
+     "value": "2026-11-01",
+     "current": true,
+     "header": {
+      "badge": "This month",
+      "text": "November 2026"
+     },
+     "paths": []
+    },
+    {
+     "id": "month:2026-10",
+     "value": "2026-10-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "October 2026"
+     },
+     "paths": [
+      "Books/Mapa bez severu.md"
+     ]
+    },
+    {
+     "id": "month:2026-09",
+     "value": "2026-09-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "September 2026"
+     },
+     "paths": [
+      "Books/Sto zimních dní.md"
+     ]
+    },
+    {
+     "id": "month:2026-08",
+     "value": "2026-08-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "August 2026"
+     },
+     "paths": [
+      "Books/Cizí přístavy.md",
+      "Books/Čarovná mapa.md"
+     ]
+    },
+    {
+     "id": "month:2026-06",
+     "value": "2026-06-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "June 2026"
+     },
+     "paths": [
+      "Books/Kniha o čaji.md",
+      "Books/Šest cest k moři.md"
+     ]
+    },
+    {
+     "id": "month:2026-03",
+     "value": "2026-03-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "March 2026"
+     },
+     "paths": [
+      "Books/Tiché město.md"
+     ]
+    },
+    {
+     "id": "month:2026-01",
+     "value": "2026-01-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "January 2026"
+     },
+     "paths": [
+      "Books/Zahrada v dešti.md"
+     ]
+    },
+    {
+     "id": "month:2025-12",
+     "value": "2025-12-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "December 2025"
+     },
+     "paths": [
+      "Books/Čtvrtá zima.md"
+     ]
+    },
+    {
+     "id": "none",
+     "value": null,
+     "current": false,
+     "header": null,
+     "paths": [
+      "Books/Dům u řeky.md",
+      "Books/Kniha o horách.md",
+      "Books/Noční vlak.md",
+      "Books/Ostrov bez jména.md",
+      "Books/Písně z dálky.md",
+      "Books/Světla přístavu.md",
+      "Books/Zápisník z Tater.md",
+      "Books/Účetní ze Žižkova.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "finished-year-desc",
+   "key": "finished",
+   "dateTime": false,
+   "per": "year",
+   "sort": {
+    "by": "finished",
+    "order": "desc"
+   },
+   "weekStart": 1,
+   "extra": [],
+   "note": "",
+   "lanes": [
+    {
+     "id": "year:2026",
+     "value": "2026-01-01",
+     "current": true,
+     "header": {
+      "badge": "This year",
+      "text": "2026"
+     },
+     "paths": [
+      "Books/Mapa bez severu.md",
+      "Books/Sto zimních dní.md",
+      "Books/Cizí přístavy.md",
+      "Books/Čarovná mapa.md",
+      "Books/Kniha o čaji.md",
+      "Books/Šest cest k moři.md",
+      "Books/Tiché město.md",
+      "Books/Zahrada v dešti.md"
+     ]
+    },
+    {
+     "id": "year:2025",
+     "value": "2025-01-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "2025"
+     },
+     "paths": [
+      "Books/Čtvrtá zima.md"
+     ]
+    },
+    {
+     "id": "none",
+     "value": null,
+     "current": false,
+     "header": null,
+     "paths": [
+      "Books/Dům u řeky.md",
+      "Books/Kniha o horách.md",
+      "Books/Noční vlak.md",
+      "Books/Ostrov bez jména.md",
+      "Books/Písně z dálky.md",
+      "Books/Světla přístavu.md",
+      "Books/Zápisník z Tater.md",
+      "Books/Účetní ze Žižkova.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "finished-month-asc",
+   "key": "finished",
+   "dateTime": false,
+   "per": "month",
+   "sort": {
+    "by": "finished",
+    "order": "asc"
+   },
+   "weekStart": 1,
+   "extra": [],
+   "note": "",
+   "lanes": [
+    {
+     "id": "month:2025-12",
+     "value": "2025-12-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "December 2025"
+     },
+     "paths": [
+      "Books/Čtvrtá zima.md"
+     ]
+    },
+    {
+     "id": "month:2026-01",
+     "value": "2026-01-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "January 2026"
+     },
+     "paths": [
+      "Books/Zahrada v dešti.md"
+     ]
+    },
+    {
+     "id": "month:2026-03",
+     "value": "2026-03-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "March 2026"
+     },
+     "paths": [
+      "Books/Tiché město.md"
+     ]
+    },
+    {
+     "id": "month:2026-06",
+     "value": "2026-06-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "June 2026"
+     },
+     "paths": [
+      "Books/Kniha o čaji.md",
+      "Books/Šest cest k moři.md"
+     ]
+    },
+    {
+     "id": "month:2026-08",
+     "value": "2026-08-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "August 2026"
+     },
+     "paths": [
+      "Books/Cizí přístavy.md",
+      "Books/Čarovná mapa.md"
+     ]
+    },
+    {
+     "id": "month:2026-09",
+     "value": "2026-09-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "September 2026"
+     },
+     "paths": [
+      "Books/Sto zimních dní.md"
+     ]
+    },
+    {
+     "id": "month:2026-10",
+     "value": "2026-10-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "October 2026"
+     },
+     "paths": [
+      "Books/Mapa bez severu.md"
+     ]
+    },
+    {
+     "id": "month:2026-11",
+     "value": "2026-11-01",
+     "current": true,
+     "header": {
+      "badge": "This month",
+      "text": "November 2026"
+     },
+     "paths": []
+    },
+    {
+     "id": "none",
+     "value": null,
+     "current": false,
+     "header": null,
+     "paths": [
+      "Books/Dům u řeky.md",
+      "Books/Kniha o horách.md",
+      "Books/Noční vlak.md",
+      "Books/Ostrov bez jména.md",
+      "Books/Písně z dálky.md",
+      "Books/Světla přístavu.md",
+      "Books/Zápisník z Tater.md",
+      "Books/Účetní ze Žižkova.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "modified-day-desc",
+   "key": "modified",
+   "dateTime": true,
+   "per": "day",
+   "sort": {
+    "by": "modified",
+    "order": "desc"
+   },
+   "weekStart": 1,
+   "extra": [],
+   "note": "",
+   "lanes": [
+    {
+     "id": "day:2026-11-19",
+     "value": "2026-11-19",
+     "current": true,
+     "header": {
+      "badge": "Today",
+      "text": "Thu 19 Nov"
+     },
+     "paths": []
+    },
+    {
+     "id": "day:2026-11-18",
+     "value": "2026-11-18",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Wed 18 Nov"
+     },
+     "paths": [
+      "Books/Noční vlak.md"
+     ]
+    },
+    {
+     "id": "day:2026-11-16",
+     "value": "2026-11-16",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Mon 16 Nov"
+     },
+     "paths": [
+      "Books/Účetní ze Žižkova.md",
+      "Books/Dům u řeky.md"
+     ]
+    },
+    {
+     "id": "day:2026-11-14",
+     "value": "2026-11-14",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Sat 14 Nov"
+     },
+     "paths": [
+      "Books/Světla přístavu.md"
+     ]
+    },
+    {
+     "id": "day:2026-11-10",
+     "value": "2026-11-10",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Tue 10 Nov"
+     },
+     "paths": [
+      "Books/Zápisník z Tater.md"
+     ]
+    },
+    {
+     "id": "day:2026-11-03",
+     "value": "2026-11-03",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Tue 3 Nov"
+     },
+     "paths": [
+      "Books/Kniha o horách.md"
+     ]
+    },
+    {
+     "id": "day:2026-10-30",
+     "value": "2026-10-30",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Fri 30 Oct"
+     },
+     "paths": [
+      "Books/Ostrov bez jména.md"
+     ]
+    },
+    {
+     "id": "day:2026-10-12",
+     "value": "2026-10-12",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Mon 12 Oct"
+     },
+     "paths": [
+      "Books/Mapa bez severu.md"
+     ]
+    },
+    {
+     "id": "day:2026-10-01",
+     "value": "2026-10-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Thu 1 Oct"
+     },
+     "paths": [
+      "Books/Písně z dálky.md"
+     ]
+    },
+    {
+     "id": "day:2026-09-28",
+     "value": "2026-09-28",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Mon 28 Sep"
+     },
+     "paths": [
+      "Books/Sto zimních dní.md"
+     ]
+    },
+    {
+     "id": "day:2026-08-03",
+     "value": "2026-08-03",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Mon 3 Aug"
+     },
+     "paths": [
+      "Books/Čarovná mapa.md"
+     ]
+    },
+    {
+     "id": "day:2026-08-02",
+     "value": "2026-08-02",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Sun 2 Aug"
+     },
+     "paths": [
+      "Books/Cizí přístavy.md"
+     ]
+    },
+    {
+     "id": "day:2026-06-20",
+     "value": "2026-06-20",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Sat 20 Jun"
+     },
+     "paths": [
+      "Books/Šest cest k moři.md"
+     ]
+    },
+    {
+     "id": "day:2026-06-19",
+     "value": "2026-06-19",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Fri 19 Jun"
+     },
+     "paths": [
+      "Books/Kniha o čaji.md"
+     ]
+    },
+    {
+     "id": "day:2026-03-11",
+     "value": "2026-03-11",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Wed 11 Mar"
+     },
+     "paths": [
+      "Books/Tiché město.md"
+     ]
+    },
+    {
+     "id": "day:2026-01-20",
+     "value": "2026-01-20",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Tue 20 Jan"
+     },
+     "paths": [
+      "Books/Zahrada v dešti.md"
+     ]
+    },
+    {
+     "id": "day:2025-12-02",
+     "value": "2025-12-02",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Tue 2 Dec 2025"
+     },
+     "paths": [
+      "Books/Čtvrtá zima.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "modified-week-desc",
+   "key": "modified",
+   "dateTime": true,
+   "per": "week",
+   "sort": {
+    "by": "modified",
+    "order": "desc"
+   },
+   "weekStart": 1,
+   "extra": [],
+   "note": "",
+   "lanes": [
+    {
+     "id": "week:2026-11-16",
+     "value": "2026-11-16",
+     "current": true,
+     "header": {
+      "badge": "This week",
+      "text": "16 – 22 Nov"
+     },
+     "paths": [
+      "Books/Noční vlak.md",
+      "Books/Účetní ze Žižkova.md",
+      "Books/Dům u řeky.md"
+     ]
+    },
+    {
+     "id": "week:2026-11-09",
+     "value": "2026-11-09",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "9 – 15 Nov · week 46"
+     },
+     "paths": [
+      "Books/Světla přístavu.md",
+      "Books/Zápisník z Tater.md"
+     ]
+    },
+    {
+     "id": "week:2026-11-02",
+     "value": "2026-11-02",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "2 – 8 Nov · week 45"
+     },
+     "paths": [
+      "Books/Kniha o horách.md"
+     ]
+    },
+    {
+     "id": "week:2026-10-26",
+     "value": "2026-10-26",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "26 Oct – 1 Nov · week 44"
+     },
+     "paths": [
+      "Books/Ostrov bez jména.md"
+     ]
+    },
+    {
+     "id": "week:2026-10-12",
+     "value": "2026-10-12",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "12 – 18 Oct · week 42"
+     },
+     "paths": [
+      "Books/Mapa bez severu.md"
+     ]
+    },
+    {
+     "id": "week:2026-09-28",
+     "value": "2026-09-28",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "28 Sep – 4 Oct · week 40"
+     },
+     "paths": [
+      "Books/Písně z dálky.md",
+      "Books/Sto zimních dní.md"
+     ]
+    },
+    {
+     "id": "week:2026-08-03",
+     "value": "2026-08-03",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "3 – 9 Aug · week 32"
+     },
+     "paths": [
+      "Books/Čarovná mapa.md"
+     ]
+    },
+    {
+     "id": "week:2026-07-27",
+     "value": "2026-07-27",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "27 Jul – 2 Aug · week 31"
+     },
+     "paths": [
+      "Books/Cizí přístavy.md"
+     ]
+    },
+    {
+     "id": "week:2026-06-15",
+     "value": "2026-06-15",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "15 – 21 Jun · week 25"
+     },
+     "paths": [
+      "Books/Šest cest k moři.md",
+      "Books/Kniha o čaji.md"
+     ]
+    },
+    {
+     "id": "week:2026-03-09",
+     "value": "2026-03-09",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "9 – 15 Mar · week 11"
+     },
+     "paths": [
+      "Books/Tiché město.md"
+     ]
+    },
+    {
+     "id": "week:2026-01-19",
+     "value": "2026-01-19",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "19 – 25 Jan · week 4"
+     },
+     "paths": [
+      "Books/Zahrada v dešti.md"
+     ]
+    },
+    {
+     "id": "week:2025-12-01",
+     "value": "2025-12-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "1 – 7 Dec 2025 · week 49"
+     },
+     "paths": [
+      "Books/Čtvrtá zima.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "modified-week-desc-sunday",
+   "key": "modified",
+   "dateTime": true,
+   "per": "week",
+   "sort": {
+    "by": "modified",
+    "order": "desc"
+   },
+   "weekStart": 0,
+   "extra": [],
+   "note": "",
+   "lanes": [
+    {
+     "id": "week:2026-11-15",
+     "value": "2026-11-15",
+     "current": true,
+     "header": {
+      "badge": "This week",
+      "text": "15 – 21 Nov"
+     },
+     "paths": [
+      "Books/Noční vlak.md",
+      "Books/Účetní ze Žižkova.md",
+      "Books/Dům u řeky.md"
+     ]
+    },
+    {
+     "id": "week:2026-11-08",
+     "value": "2026-11-08",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "8 – 14 Nov · week 46"
+     },
+     "paths": [
+      "Books/Světla přístavu.md",
+      "Books/Zápisník z Tater.md"
+     ]
+    },
+    {
+     "id": "week:2026-11-01",
+     "value": "2026-11-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "1 – 7 Nov · week 45"
+     },
+     "paths": [
+      "Books/Kniha o horách.md"
+     ]
+    },
+    {
+     "id": "week:2026-10-25",
+     "value": "2026-10-25",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "25 – 31 Oct · week 44"
+     },
+     "paths": [
+      "Books/Ostrov bez jména.md"
+     ]
+    },
+    {
+     "id": "week:2026-10-11",
+     "value": "2026-10-11",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "11 – 17 Oct · week 42"
+     },
+     "paths": [
+      "Books/Mapa bez severu.md"
+     ]
+    },
+    {
+     "id": "week:2026-09-27",
+     "value": "2026-09-27",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "27 Sep – 3 Oct · week 40"
+     },
+     "paths": [
+      "Books/Písně z dálky.md",
+      "Books/Sto zimních dní.md"
+     ]
+    },
+    {
+     "id": "week:2026-08-02",
+     "value": "2026-08-02",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "2 – 8 Aug · week 32"
+     },
+     "paths": [
+      "Books/Čarovná mapa.md",
+      "Books/Cizí přístavy.md"
+     ]
+    },
+    {
+     "id": "week:2026-06-14",
+     "value": "2026-06-14",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "14 – 20 Jun · week 25"
+     },
+     "paths": [
+      "Books/Šest cest k moři.md",
+      "Books/Kniha o čaji.md"
+     ]
+    },
+    {
+     "id": "week:2026-03-08",
+     "value": "2026-03-08",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "8 – 14 Mar · week 11"
+     },
+     "paths": [
+      "Books/Tiché město.md"
+     ]
+    },
+    {
+     "id": "week:2026-01-18",
+     "value": "2026-01-18",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "18 – 24 Jan · week 4"
+     },
+     "paths": [
+      "Books/Zahrada v dešti.md"
+     ]
+    },
+    {
+     "id": "week:2025-11-30",
+     "value": "2025-11-30",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "30 Nov – 6 Dec 2025 · week 49"
+     },
+     "paths": [
+      "Books/Čtvrtá zima.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "modified-month-desc",
+   "key": "modified",
+   "dateTime": true,
+   "per": "month",
+   "sort": {
+    "by": "modified",
+    "order": "desc"
+   },
+   "weekStart": 1,
+   "extra": [],
+   "note": "",
+   "lanes": [
+    {
+     "id": "month:2026-11",
+     "value": "2026-11-01",
+     "current": true,
+     "header": {
+      "badge": "This month",
+      "text": "November 2026"
+     },
+     "paths": [
+      "Books/Noční vlak.md",
+      "Books/Účetní ze Žižkova.md",
+      "Books/Dům u řeky.md",
+      "Books/Světla přístavu.md",
+      "Books/Zápisník z Tater.md",
+      "Books/Kniha o horách.md"
+     ]
+    },
+    {
+     "id": "month:2026-10",
+     "value": "2026-10-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "October 2026"
+     },
+     "paths": [
+      "Books/Ostrov bez jména.md",
+      "Books/Mapa bez severu.md",
+      "Books/Písně z dálky.md"
+     ]
+    },
+    {
+     "id": "month:2026-09",
+     "value": "2026-09-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "September 2026"
+     },
+     "paths": [
+      "Books/Sto zimních dní.md"
+     ]
+    },
+    {
+     "id": "month:2026-08",
+     "value": "2026-08-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "August 2026"
+     },
+     "paths": [
+      "Books/Čarovná mapa.md",
+      "Books/Cizí přístavy.md"
+     ]
+    },
+    {
+     "id": "month:2026-06",
+     "value": "2026-06-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "June 2026"
+     },
+     "paths": [
+      "Books/Šest cest k moři.md",
+      "Books/Kniha o čaji.md"
+     ]
+    },
+    {
+     "id": "month:2026-03",
+     "value": "2026-03-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "March 2026"
+     },
+     "paths": [
+      "Books/Tiché město.md"
+     ]
+    },
+    {
+     "id": "month:2026-01",
+     "value": "2026-01-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "January 2026"
+     },
+     "paths": [
+      "Books/Zahrada v dešti.md"
+     ]
+    },
+    {
+     "id": "month:2025-12",
+     "value": "2025-12-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "December 2025"
+     },
+     "paths": [
+      "Books/Čtvrtá zima.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "modified-year-desc",
+   "key": "modified",
+   "dateTime": true,
+   "per": "year",
+   "sort": {
+    "by": "modified",
+    "order": "desc"
+   },
+   "weekStart": 1,
+   "extra": [],
+   "note": "",
+   "lanes": [
+    {
+     "id": "year:2026",
+     "value": "2026-01-01",
+     "current": true,
+     "header": {
+      "badge": "This year",
+      "text": "2026"
+     },
+     "paths": [
+      "Books/Noční vlak.md",
+      "Books/Účetní ze Žižkova.md",
+      "Books/Dům u řeky.md",
+      "Books/Světla přístavu.md",
+      "Books/Zápisník z Tater.md",
+      "Books/Kniha o horách.md",
+      "Books/Ostrov bez jména.md",
+      "Books/Mapa bez severu.md",
+      "Books/Písně z dálky.md",
+      "Books/Sto zimních dní.md",
+      "Books/Čarovná mapa.md",
+      "Books/Cizí přístavy.md",
+      "Books/Šest cest k moři.md",
+      "Books/Kniha o čaji.md",
+      "Books/Tiché město.md",
+      "Books/Zahrada v dešti.md"
+     ]
+    },
+    {
+     "id": "year:2025",
+     "value": "2025-01-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "2025"
+     },
+     "paths": [
+      "Books/Čtvrtá zima.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "modified-day-desc-midnight",
+   "key": "modified",
+   "dateTime": true,
+   "per": "day",
+   "sort": {
+    "by": "modified",
+    "order": "desc"
+   },
+   "weekStart": 1,
+   "extra": [
+    "Books/Půlnoční vlak.md"
+   ],
+   "note": "AC-54 step 4: the overlay views-date-groups/ adds Půlnoční vlak, modified 2026-11-18T23:30:00Z (00:30 on 19 Nov in Prague)",
+   "lanes": [
+    {
+     "id": "day:2026-11-19",
+     "value": "2026-11-19",
+     "current": true,
+     "header": {
+      "badge": "Today",
+      "text": "Thu 19 Nov"
+     },
+     "paths": [
+      "Books/Půlnoční vlak.md"
+     ]
+    },
+    {
+     "id": "day:2026-11-18",
+     "value": "2026-11-18",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Wed 18 Nov"
+     },
+     "paths": [
+      "Books/Noční vlak.md"
+     ]
+    },
+    {
+     "id": "day:2026-11-16",
+     "value": "2026-11-16",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Mon 16 Nov"
+     },
+     "paths": [
+      "Books/Účetní ze Žižkova.md",
+      "Books/Dům u řeky.md"
+     ]
+    },
+    {
+     "id": "day:2026-11-14",
+     "value": "2026-11-14",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Sat 14 Nov"
+     },
+     "paths": [
+      "Books/Světla přístavu.md"
+     ]
+    },
+    {
+     "id": "day:2026-11-10",
+     "value": "2026-11-10",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Tue 10 Nov"
+     },
+     "paths": [
+      "Books/Zápisník z Tater.md"
+     ]
+    },
+    {
+     "id": "day:2026-11-03",
+     "value": "2026-11-03",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Tue 3 Nov"
+     },
+     "paths": [
+      "Books/Kniha o horách.md"
+     ]
+    },
+    {
+     "id": "day:2026-10-30",
+     "value": "2026-10-30",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Fri 30 Oct"
+     },
+     "paths": [
+      "Books/Ostrov bez jména.md"
+     ]
+    },
+    {
+     "id": "day:2026-10-12",
+     "value": "2026-10-12",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Mon 12 Oct"
+     },
+     "paths": [
+      "Books/Mapa bez severu.md"
+     ]
+    },
+    {
+     "id": "day:2026-10-01",
+     "value": "2026-10-01",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Thu 1 Oct"
+     },
+     "paths": [
+      "Books/Písně z dálky.md"
+     ]
+    },
+    {
+     "id": "day:2026-09-28",
+     "value": "2026-09-28",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Mon 28 Sep"
+     },
+     "paths": [
+      "Books/Sto zimních dní.md"
+     ]
+    },
+    {
+     "id": "day:2026-08-03",
+     "value": "2026-08-03",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Mon 3 Aug"
+     },
+     "paths": [
+      "Books/Čarovná mapa.md"
+     ]
+    },
+    {
+     "id": "day:2026-08-02",
+     "value": "2026-08-02",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Sun 2 Aug"
+     },
+     "paths": [
+      "Books/Cizí přístavy.md"
+     ]
+    },
+    {
+     "id": "day:2026-06-20",
+     "value": "2026-06-20",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Sat 20 Jun"
+     },
+     "paths": [
+      "Books/Šest cest k moři.md"
+     ]
+    },
+    {
+     "id": "day:2026-06-19",
+     "value": "2026-06-19",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Fri 19 Jun"
+     },
+     "paths": [
+      "Books/Kniha o čaji.md"
+     ]
+    },
+    {
+     "id": "day:2026-03-11",
+     "value": "2026-03-11",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Wed 11 Mar"
+     },
+     "paths": [
+      "Books/Tiché město.md"
+     ]
+    },
+    {
+     "id": "day:2026-01-20",
+     "value": "2026-01-20",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Tue 20 Jan"
+     },
+     "paths": [
+      "Books/Zahrada v dešti.md"
+     ]
+    },
+    {
+     "id": "day:2025-12-02",
+     "value": "2025-12-02",
+     "current": false,
+     "header": {
+      "badge": null,
+      "text": "Tue 2 Dec 2025"
+     },
+     "paths": [
+      "Books/Čtvrtá zima.md"
+     ]
+    }
+   ]
+  }
+ ]
+}

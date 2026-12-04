@@ -108,7 +108,12 @@ fn fr_qry_05_ac11_group_by_kinds() {
     let core = open(&root, &sb.dirs, false);
     let before = snapshot(&root);
     let d = run(&core, DATUM, &env());
-    assert!(broken_keys(&d).iter().any(|k| k == "group_by"), "group_by: finished (a date) is a broken part (D-1770): {:?}", broken_keys(&d));
+    // Part six (AC-Test-Change, D-2684; D-2679, AP-2140): a plain date key groups per month; it is no longer broken (D-1770 amended).
+    assert!(!broken_keys(&d).iter().any(|k| k == "group_by"), "group_by: finished (a date) is valid now: {:?}", broken_keys(&d));
+    assert!(
+        matches!(d.group.as_ref().map(|g| &g.kind), Some(tegg_core::queries_q::GroupKind::Date { per: tegg_core::queries_q::GroupPer::Month, .. })),
+        "group_by: finished groups per month (D-2679)"
+    );
     assert_eq!(
         paths(&d),
         bs(&["Cizí přístavy", "Čarovná mapa", "Čtvrtá zima", "Dům u řeky", "Kniha o čaji", "Kniha o horách", "Mapa bez severu", "Noční vlak", "Ostrov bez jména",
