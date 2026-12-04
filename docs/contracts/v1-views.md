@@ -3267,5 +3267,5 @@ Raised by the test author with the red tests (b98eac33) and accepted as recommen
 
 ## 51. Fake core and tests
 
-- The fake core (`app/webkit/fake-core` / `app/test` harness) groups dates with a TS twin of §49.1 in `views/dateGroups.ts` (`dateLanes(rows, key, per, env, sortAsc)`), tied to the core by the L3 corpus `tests/fixtures/queries-files/expected-date-groups.json` (R241's groups, written by the test author).
+- The fake core (`app/webkit/fake-core` / `app/test` harness) groups dates with a TS twin of §49.1 in `views/dateGroups.ts` (`dateLanes(rows, per, dateTime, env, ascending)`, D-2687), tied to the core by the L3 corpus `tests/fixtures/queries-files/expected-date-groups.json` (R241's groups, written by the test author).
 - Clock, zone and region per the ACs; `First day of week` via `ui_state_set` `dateTime.week`.

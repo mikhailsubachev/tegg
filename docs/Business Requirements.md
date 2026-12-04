@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.345, for review                                            |
+| **Document status** | Draft v1.346, for review                                            |
 | **Date**            | 2026-11-24                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -298,6 +298,7 @@
 | v1.343  | 2026-11-26 | D-2560…D-2572: slice AND-3's last device test points and its build decisions |
 | v1.344  | 2026-12-04 | D-2678…D-2683: grouping by a date per day, week, month or year, from the owner's `Views` board comments (H3, P1…P5) and answers; ACs `docs/acceptance/views.md` part six (draft, AP-2134…AP-2141 open) |
 | v1.345  | 2026-12-04 | D-2684: AP-2134…AP-2141 of the date-grouping ACs decided as proposed (owner, "Approve all"); views.md part six approved |
+| v1.346  | 2026-12-04 | D-2685…D-2687: date-grouping build points (owner): a sort level on `All <plural>`'s grouping key is kept without its column; Week…Year rows keep their cell text; stale tests of a plain date `group_by` follow D-2679; RT-1…RT-10 accepted |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2528,6 +2529,9 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2682 | The current period (owner, 2026-12-04; board `Views` H3, P1…P5: "I expect that CURRENT is always highlighted") | Today, this week, this month or this year is always shown, also with 0 objects or folded, with an accent tint, a bar on the left and a badge (`Today`, `This week`, `This month`, `This year`). Other periods show only when they have objects; `No <Name>` comes last. Amends D-2184 for that group |
 | D-2683 | Several date attributes (owner, 2026-12-04; board `Views` H3, P1…P5: "what if the object has multiple date fields?") | Each date is its own entry under `Dates` in the Group menu; a view groups by one date at a time and keeps the period when another date is chosen. No nested grouping |
 | D-2684 | Date grouping details (AP-2134…AP-2141) (owner, 2026-12-04: "Approve all"; `docs/acceptance/views.md` part six) | Sunday-start weeks take the ISO number of their Monday; headers stay in words in every Date format; without a sort level on the date, newest first; `lane_order` ignored and kept; only Day groups on a date-time change row cells (the time); the current period shows even when filters exclude it; plain date `group_by`s group per month with no migration or notice; part six's changed AC tests carry `AC-Test-Change: grouping by date per day, week, month or year (D-2678…D-2684); approved-by: owner` |
+| D-2685 | A sort on `All <plural>`'s grouping key without its column (owner, 2026-12-04, red-test point on FR-QRY-05 AC-53) | A sort level on the key `All <plural>` is grouped by is kept even when that column isn't shown; it orders the groups and the rows inside them. An exception to D-1246 for the grouping key only. |
+| D-2686 | Row cells inside Week, Month and Year groups; stale tests of a plain date `group_by` (owner, 2026-12-04) | A date-time cell keeps its own text (date and time, per the Date & time setting) inside Week, Month and Year groups; only Day groups show the time alone (amends AP-2138's wording, which assumed relative dates). The expectations that still read a plain date `group_by` or `{ due: month }` as broken follow D-2679: `expected-views-tasks.json` (`Rozvrh po měsících`, FR-QRY-01 AC-18), `expected-views.json` (`Seskupeno podle data`), and the phone tests FR-QRY-05 AC-51 and the phone frame's row heights, which now make that query's `group_by` `{ finished: quarter }` (still broken); `AC-Test-Change` and `Fixture-Change` trailers, approved by the owner. |
+| D-2687 | Red-test points RT-1…RT-10 of the date-grouping tests (owner, 2026-12-04: "Accept all") | RT-1 `dateLanes(rows, per, dateTime, env, ascending)` in the contract; RT-2 the menu selects dates by `data-group-key` and periods by `data-per` (ids are free); RT-3 `per` is left out of groupings that aren't dates; RT-4 counts read `0 Books`; RT-5 R241's Sunday-start week reads `8 – 14 Nov · week 46`; RT-6 Schedule's Group button reads `Schedule`, its name `Group by Due date, Schedule` (FR-TSK-04 AC-22's real-app check); RT-7 the old AC texts that called a plain date `group_by` broken are amended; RT-8 see D-2686; RT-9 the redraw is timed from `rows-request` to `rows-ready`; RT-10 Wall and List share fold ids per usage. |
 
 ---
 

@@ -66,7 +66,7 @@ Criteria marked **(C)** also run with region `en-US` (collation, D-122). Each cr
 | Výborné knihy | `.tegg/queries/Výborné knihy.yml` | Table, single-mapping `sort: { by: title, order: asc }` (line 8); tab 3 |
 | Podle žánru | `.tegg/queries/Podle žánru.yml` | board by `genres`, `lanes: horizontal`, comments and `x-barva`; not a tab |
 | Podle autora | `.tegg/queries/Podle autora.yml` | board by `author`, **no `lanes`**; not a tab |
-| Seskupeno podle data | `.tegg/queries/Seskupeno podle data.yml` | `group_by: finished` (broken, D-1770) |
+| Seskupeno podle data | `.tegg/queries/Seskupeno podle data.yml` | `group_by: finished` (broken, D-1770; per month since D-2679) |
 | Autoři (query) | `.tegg/queries/Autoři.yml` | `types: [autor]` |
 | Knihy a autoři | `.tegg/queries/Knihy a autoři.yml` | `types: [book, autor]` |
 | Knihy odsud | `.tegg/queries/Knihy odkazované odsud.yml` | `linked_from: this` |
@@ -2123,6 +2123,11 @@ Decisions this part carries out:
 | R223, R228 Zobrazení block 5 (part five) | Block 5's `group_by: finished` is no longer broken: it reads as per month (D-2679). The block draws a Table grouped by Finished per month: `This month · November 2026` 0, `October 2026` 1 (Mapa bez severu), `August 2026` 2 (Cizí přístavy, Čarovná mapa). Its notices drop `group_by`. |
 | Every test that reads `group.byPeriod` (`<Name> · by period`) or `groupName(…)` of a period choice | The name of a Schedule grouping becomes `<Name> · Schedule`; a Day…Year grouping `<Name> · <Period>` (R239). |
 | `views_display_model` `groupChoices` | Date choices carry `per` (R239). |
+| Part one R193 (`Seskupeno podle data` "broken, D-1770"), FR-QRY-05 AC-11 | A plain date `group_by` groups per month (D-2679): `Seskupeno podle data` draws R241's Finished month groups (newest first, the sort being by title), no notice (D-2687, RT-7). |
+| FR-QRY-01 AC-18 (`group_by: { due: month }` drawn ungrouped with the notice) | `{ due: month }` groups by Due date per month, oldest first by `due ↑`, with no `group_by` notice; the other three `group_by` mappings stay broken (D-2686). |
+| Part five FR-QRY-05 AC-36 (b), (d) | `group_by: { due: month }` is a valid own value, and `Seskupeno podle data` is grouped per month, not an ungrouped wall with the notice (D-2687, RT-7). |
+| FR-QRY-05 AC-51 (phone) and the phone frame's row heights | Their `Seskupeno podle data` gets `group_by: { finished: quarter }` in the test's vault, still broken, so they keep checking the ungrouped wall (D-2686). |
+| FR-TSK-04 AC-22 (real app) | The Schedule tab's Group button reads `Schedule`, its accessible name `Group by Due date, Schedule` (D-2687, RT-6). |
 
 ## Reference tables (part six)
 
@@ -2145,12 +2150,12 @@ Decisions this part carries out:
 | Which day | A Date's value; a Date-time's, `created`'s and `modified`'s local date in the vault's time zone (as Q2-T's `instant_date`). Invalid dates go to `No <Name>`. |
 | Periods | Day: that date. Week: the 7 days from the last `First day of week` on or before it (D-2680). Month: the calendar month. Year: the calendar year. |
 | Which groups | Every period with at least one row, plus the **current** period (the one holding today) even with 0 rows (D-2682), then `No <Name>` when it has rows. |
-| Order | By the sort's first level on the grouping key: ↓ newest first, ↑ oldest first. Without such a level: newest first. `No <Name>` last. `lane_order` is ignored for a date grouping (and kept in the file). |
+| Order | By the sort's first level on the grouping key: ↓ newest first, ↑ oldest first. Without such a level: newest first. `No <Name>` last. `lane_order` is ignored for a date grouping (and kept in the file). On `All <plural>` a sort level on the grouping key is kept even when its column isn't shown (D-2685). |
 | Lane ids (folds, DOM) | `day:YYYY-MM-DD`, `week:YYYY-MM-DD` (first day), `month:YYYY-MM`, `year:YYYY`, `none`. Folds are kept on this Mac by id, as part five's. |
 | Header text | Day: `Thu 19 Nov`; another year adds it: `Tue 2 Dec 2025`. Week: `9 – 15 Nov · week 46`; across months `26 Oct – 1 Nov · week 44`; another year adds it after the range. Month: `October 2026`. Year: `2025`. |
 | Current header | Badge `Today`, `This week`, `This month`, `This year` before the text; the week drops its number (`This week · 16 – 22 Nov`). Accent tint, a 3 px accent bar on the left, `aria-current="date"`; also when folded or empty (count `0`). |
 | Week number | Monday start: the ISO 8601 week number. Sunday start: see AP-2134. |
-| Rows | Day grouping on a Date-time, `created` or `modified`: the grouping column shows the time (`22:00`). Otherwise as today. |
+| Rows | Day grouping on a Date-time, `created` or `modified`: the grouping column shows the time (`22:00`). Otherwise the cell keeps its own text, a date-time with its time (D-2686). |
 | Wall | One lane per group, same order, header and highlight; an empty current lane draws the hatched empty lane. No drop target, no grip (D-2681). |
 | Header words | In words as above, whatever Settings › `Date format` says (AP-2135). |
 
@@ -2164,7 +2169,7 @@ Grouped by **Finished**, sort `Finished ↓`:
 Grouped by **Modified**, sort `Modified ↓`:
 - Day: `Today · Thu 19 Nov` 0; `Wed 18 Nov` 1 (Noční vlak, row time `22:00`); `Mon 16 Nov` 2 (Účetní ze Žižkova `19:00`, Dům u řeky `08:00`); `Sat 14 Nov` 1; `Tue 10 Nov` 1; `Tue 3 Nov` 1; `Fri 30 Oct` 1; `Mon 12 Oct` 1; `Thu 1 Oct` 1; `Mon 28 Sep` 1; `Mon 3 Aug` 1; `Sun 2 Aug` 1; `Sat 20 Jun` 1; `Fri 19 Jun` 1; `Wed 11 Mar` 1; `Tue 20 Jan` 1; `Tue 2 Dec 2025` 1. No `No Modified` group.
 - Week: `This week · 16 – 22 Nov` 3 (Noční vlak, Účetní ze Žižkova, Dům u řeky); `9 – 15 Nov · week 46` 2; `2 – 8 Nov · week 45` 1; `26 Oct – 1 Nov · week 44` 1; `12 – 18 Oct · week 42` 1; `28 Sep – 4 Oct · week 40` 2; `3 – 9 Aug · week 32` 1; `27 Jul – 2 Aug · week 31` 1; `15 – 21 Jun · week 25` 2; `9 – 15 Mar · week 11` 1; `19 – 25 Jan · week 4` 1; `1 – 7 Dec 2025 · week 49` 1.
-- Week with `First day of week: Sunday`: `This week · 15 – 21 Nov` 3; the next group is `8 – 14 Nov` 2 (Světla přístavu, Zápisník z Tater).
+- Week with `First day of week: Sunday`: `This week · 15 – 21 Nov` 3; the next group is `8 – 14 Nov · week 46` 2 (Světla přístavu, Zápisník z Tater; D-2687).
 - Month: `This month · November 2026` 6; `October 2026` 3; `September 2026` 1; `August 2026` 2; `June 2026` 2; `March 2026` 1; `January 2026` 1; `December 2025` 1.
 - Year: `This year · 2026` 16; `2025` 1.
 
@@ -2186,7 +2191,7 @@ Grouped by **Modified**, sort `Modified ↓`:
 - **AC-54** **Day and week groups on a date-time (R240, R241; D-2680; T2).** On the base `All Books`, sort `Modified ↓`, grouped by Modified:
   1. Per day: R241's day groups; `Today · Thu 19 Nov` is shown with 0; rows of `Wed 18 Nov` show `22:00` in the Modified column.
   2. Per week: R241's week groups; the current header reads `This week · 16 – 22 Nov`, without a number.
-  3. With Settings › Date & time › `First day of week` = `Sunday`: `This week · 15 – 21 Nov` 3, then `8 – 14 Nov` 2.
+  3. With Settings › Date & time › `First day of week` = `Sunday`: `This week · 15 – 21 Nov` 3, then `8 – 14 Nov · week 46` 2.
   4. An object whose `modified` is `2026-11-18T23:30:00Z` (00:30 on 19 Nov in Prague) is in `Today`, not `Wed 18 Nov`.
 
   *(L5; L4 for 1, 3, 4; L1 for the headers)* Test: `fr_qry_05_ac54_day_and_week_groups_on_a_date_time`
@@ -2230,7 +2235,7 @@ Grouped by **Modified**, sort `Modified ↓`:
 | AP-2135 | **Header words and Settings › Date format.** The ISO setting (D-566) would turn `October 2026` into `2026-10`. | Headers stay in words in every setting; they name periods, not dates. Row cells keep following the setting. | Follow the setting (`2026-10-19`, `2026-W47`, `2026-10`, `2026`). | R240 |
 | AP-2136 | **Group order without a sort on the date.** The board only says groups follow the sort on that date. | Newest first when the sort has no level on the grouping key. | Oldest first; follow the first sort level's direction whatever its key. | R240 |
 | AP-2137 | **`lane_order` with a date grouping.** | Ignored and kept in the file; no notice. | Removed on the next grouping write. | R240, AC-56 |
-| AP-2138 | **Rows inside a period.** The board shows the time in Day groups and the weekday inside this week. | Only the time in Day groups on a Date-time, `created` or `modified`; other cells keep today's relative dates (`today`, `Sat`, `12 Oct`), which already give the weekday inside this week. | Strip the period's part from every date cell. | R240 |
+| AP-2138 | **Rows inside a period.** The board shows the time in Day groups and the weekday inside this week. | Only the time in Day groups on a Date-time, `created` or `modified`; other cells keep their own text (D-2686: a date-time cell shows its date and time, not a relative date). | Strip the period's part from every date cell. | R240 |
 | AP-2139 | **The current period when the filters exclude it** (a view of books finished in 2025). | Still shown, empty (D-2682 says always). | Shown only when the filters could match it. | R240 |
 | AP-2140 | **Zobrazení block 5, `Seskupeno podle data.yml` and other plain date `group_by`s.** They were broken and now group per month (D-2679), so vaults that had one draw differently with no write. | Accept: no migration and no notice. | Keep a plain date `group_by` broken; only the map form groups. | AC-56, part five R228 |
 | AP-2141 | **Changed AC tests.** "Existing criteria this slice changes (part six)" lists them. | Approve them as one decision. Each changes in the commit that builds this part with `AC-Test-Change: grouping by date per day, week, month or year (D-2678…D-2683); approved-by: owner` (D-2684 adds D-2684 to the range). | Decide per test. | tests listed |
