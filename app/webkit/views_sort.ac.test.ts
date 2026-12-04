@@ -255,15 +255,16 @@ test('fr_qry_01_ac13_group_by_choices', async ({ page }) => {
   const groupTexts = async () => {
     await click(toolbar(page).locator('button[data-command="group.open"]'), 'Group');
     const m = await must(page.locator('div[role="menu"][data-popup="group"]'), 'menu Group by');
-    return (await m.locator('[role="menuitemradio"][data-group-choice]').allInnerTexts()).map(flat);
+    // Part six (AC-Test-Change, D-2684; R239): the date entries (`data-group-key`) count too; the period part doesn't.
+    return (await m.locator('[role="menuitemradio"]:not([data-per]):not([data-lanes-choice])').allInnerTexts()).map(flat);
   };
   // Q2-T (D-1929; D-1776, R201, v1-views §28.2): the date keys by period follow R189's choices.
-  assert.deepEqual(await groupTexts(), ['None', 'Author', 'Status', 'Rating', 'Genres', 'Tags', 'Finished · by period', 'Created · by period', 'Modified · by period'],
-    'Book: None, Author, Status, Rating, Genres, then Tags; Finished only by period, then Created and Modified by period');
+  assert.deepEqual(await groupTexts(), ['None', 'Author', 'Status', 'Rating', 'Genres', 'Tags', 'Finished', 'Created', 'Modified'],
+    'Book: None, Author, Status, Rating, Genres, then Tags; then the dates Finished, Created, Modified (part six, R239)');
   await page.keyboard.press('Escape');
   await runCommand(page, 'Go to type: Autoři');
   await selectTab(page, 'Autoři tabule');
-  assert.deepEqual(await groupTexts(), ['None', 'Tags', 'Created · by period', 'Modified · by period'], 'Autor: None, Tags, then Created and Modified by period (D-1929)');
+  assert.deepEqual(await groupTexts(), ['None', 'Tags', 'Created', 'Modified'], 'Autor: None, Tags, then the dates Created and Modified (D-1929; part six, R239)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-QRY-05 AC-23

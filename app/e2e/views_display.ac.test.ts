@@ -2,7 +2,9 @@
 // tests": FR-QRY-05 AC-32 (a real display click: book.yml bytes, mtime, inode), AC-42 (folds after a relaunch), AC-43 (a
 // real resize drag: one write on release; widths read on a fresh Application Support), AC-44 (0.6.0 widths), FR-TYP-09
 // AC-37 (`All Books` after a relaunch), FR-QRY-09 AC-9 (helper edits), FR-STO-07 AC-16, FR-SYN-06 AC-52 (the tour),
-// FR-UX-08 AC-27 (the accessibility tree). Always TEGG_TEST=1 with the test clock (TEGG_NOW), a temporary Application
+// FR-UX-08 AC-27 (the accessibility tree); part six (grouping by a date, D-2678…D-2684): FR-QRY-05 AC-52 steps 1…3 (a real
+// Group menu: book.yml bytes, mtime, inode) and FR-TYP-09 AC-39 (`All Books` keeps its period after a relaunch, expected
+// bytes tests/fixtures/queries-files/expected/views-date-groups/). Always TEGG_TEST=1 with the test clock (TEGG_NOW), a temporary Application
 // Support and a temporary copy of the base or the overlay views-display/ (D-62). Keys go only to Tegg (D-799): `press`
 // sends them while Tegg is frontmost. Interface docs/contracts/v1-views.md §42, §43.1. Expected bytes
 // tests/fixtures/queries-files/expected/views-display/. Written from the ACs and the contract only (D-61).
@@ -12,7 +14,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import {
-  FX, REPO, appiumDown, changedPaths, end, marks, need, press, ready, session, shown, sleep, support, testEnv, tmp, tree, waitFor, type Driver, type Env,
+  FX, REPO, appiumDown, changedPaths, end, marks, need, needInGroup, press, ready, session, shown, sleep, support, testEnv, tmp, tree, waitFor, type Driver, type Env,
 } from './helpers/capture.ts';
 
 after(appiumDown);
@@ -288,5 +290,68 @@ test('fr_ux_08_ac27_display_for_voiceover', { timeout: 300_000 }, async () => {
     }
     await selectTab(d, 'Přečtené 2026');
     assert.ok(await shown(d, 'Book: Mapa bez severu', 5000), 'wall cards by name');
+  } finally { await cleanup(c); }
+});
+
+// ------------------------------------------------------------------------------------------------ FR-QRY-05 AC-52 (part six)
+
+const expectedDates = (name: string) => readFileSync(join(REPO, 'tests/fixtures/queries-files/expected/views-date-groups', name), 'utf8');
+
+test('fr_qry_05_ac52_group_menu_dates_and_periods', { timeout: 300_000 }, async () => {
+  await ready();
+  const c = fresh('q05ac52');
+  try {
+    const before = tree(c.vault);
+    const d = await launch(c, 'type/book');
+    await selectTab(d, 'Výborné knihy');
+    // (1) The menu lists the dates under `Dates`.
+    await (await need(d, 'Group', 5000)).click();
+    await sleep(300);
+    assert.ok(await shown(d, 'Dates', 3000), '(1) the heading Dates');
+    for (const l of ['Finished', 'Created', 'Modified']) assert.ok(await needInGroup(d, 'Group by', l, 3000), `(1) ${l} in the menu`);
+    // (2) Finished: one atomic write of book.yml, only the item's line.
+    await (await needInGroup(d, 'Group by', 'Finished', 3000)).click();
+    const month = expectedDates('types/book-vyborne-group-finished-month.yml');
+    assert.equal(await waitText(c, BOOK, (t) => t === month, 5000), month, '(2) `    group_by: { finished: month }`');
+    const mid1 = tree(c.vault);
+    assert.deepEqual(changedPaths(before, mid1), [BOOK], '(2) only book.yml; every other file byte-, mtime- and inode-identical');
+    const b0 = before[BOOK], b1 = mid1[BOOK];
+    assert.ok(b0 !== 'dir' && b1 !== 'dir' && b0.ino !== b1.ino, '(2) written atomically (a new inode)');
+    // (3) `Finished by` › `Week` replaces only that line.
+    await (await need(d, 'Group by Finished, per month', 5000)).click();
+    await sleep(300);
+    await (await needInGroup(d, 'Finished by', 'Week', 3000)).click();
+    const week = expectedDates('types/book-vyborne-group-finished-week.yml');
+    assert.equal(await waitText(c, BOOK, (t) => t === week, 5000), week, '(3) `    group_by: { finished: week }`');
+    const mid2 = tree(c.vault);
+    assert.deepEqual(changedPaths(mid1, mid2), [BOOK], '(3) only book.yml again');
+  } finally { await cleanup(c); }
+});
+
+// ------------------------------------------------------------------------------------------------ FR-TYP-09 AC-39
+
+test('fr_typ_09_ac39_all_plural_keeps_the_period', { timeout: 300_000 }, async () => {
+  await ready();
+  const c = fresh('typ09ac39');
+  try {
+    const before = tree(c.vault);
+    let d = await launch(c, 'type/book');
+    await selectTab(d, 'All Books');
+    await (await need(d, 'Group', 5000)).click();
+    await sleep(300);
+    await (await needInGroup(d, 'Group by', 'Finished', 3000)).click();
+    await sleep(300);
+    await (await need(d, 'Group by Finished, per month', 5000)).click();
+    await sleep(300);
+    await (await needInGroup(d, 'Finished by', 'Year', 3000)).click();
+    const want = { view: 'table', groupBy: 'finished', groupPeriod: false, groupPer: 'year', lanes: 'columns' };
+    assert.ok(await waitFor(() => JSON.stringify(uiState(c)?.allView?.book) === JSON.stringify(want), 3000), `allView.book (${JSON.stringify(uiState(c)?.allView)})`);
+    d = await relaunch(c, 'type/book');
+    await selectTab(d, 'All Books');
+    // R241's year groups after a relaunch: the current year's header (badge first) and 2025's (FR-UX-08 AC-32 names).
+    const cur = (await shown(d, 'This year, 2026, 8 Books', 5000)) || (await shown(d, 'This year, 2026, 8 books', 500));
+    assert.ok(cur, 'This year · 2026 with 8 books after a relaunch');
+    assert.ok((await shown(d, '2025, 1 Book', 3000)) || (await shown(d, '2025, 1 book', 500)), '2025 with 1 book');
+    assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'no vault file; book.yml byte-identical');
   } finally { await cleanup(c); }
 });

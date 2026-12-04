@@ -161,7 +161,9 @@ test('fr_qry_05_ac36_broken_values', () => {
     ['saved: Výborné knihy\nview: board', { ...ABSENT, view: 'wall' }],
     ['saved: Výborné knihy\nlane_order: Reading', { ...ABSENT, laneOrder: 'broken' }],
     ['saved: Výborné knihy\nlane_order: []', { ...ABSENT, laneOrder: [] }],
-    ['saved: Výborné knihy\ngroup_by: { due: month }', { ...ABSENT, group: 'broken' }],
+    // Part six (AC-Test-Change, D-2684; D-2678 amends D-2180): `{ <key>: month }` is a valid shape; `due` isn't a Book date,
+    // which is the core's run-time check.
+    ['saved: Výborné knihy\ngroup_by: { due: month }', { ...ABSENT, group: { none: false, key: 'due', period: false, per: 'month' } }],
     ['saved: Výborné knihy\ngroup_by: { finished: period, created: period }', { ...ABSENT, group: 'broken' }],
     ['saved: Výborné knihy\ngroup_by: ""', { ...ABSENT, group: 'broken' }],
     ['saved: Výborné knihy\ngroup_by: none', { ...ABSENT, group: { none: true } }],
