@@ -118,6 +118,7 @@ fn day(r: &QueryResult, date: &str, what: &str) -> Vec<String> {
 fn kind_of(k: &GroupKind) -> (&'static str, bool) {
     match k {
         GroupKind::Period { date_time } => ("period", *date_time),
+        GroupKind::Date { date_time, .. } => ("date", *date_time),
         GroupKind::Select => ("select", false),
         GroupKind::MultiSelect => ("multiSelect", false),
         GroupKind::Tags => ("tags", false),

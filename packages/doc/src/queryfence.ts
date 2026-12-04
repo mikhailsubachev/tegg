@@ -207,7 +207,7 @@ export type UsageView = 'list' | 'table' | 'wall'
 /** v1-views §37: a usage's own lanes; `vertical` / `horizontal` read as `columns` / `rows`. */
 export type UsageLanes = 'columns' | 'rows'
 /** v1-views §37: a usage's own grouping (`group_by`): the word `none`, an attribute key, or `{ <key>: period }`. */
-export type UsageGroup = { none: true } | { none: false; key: string; period: boolean }
+export type UsageGroup = { none: true } | { none: false; key: string; period: boolean; per?: 'day' | 'week' | 'month' | 'year' | null }
 /** v1-views §37: ordered pairs, keys NFC. */
 export type UsageWidths = [string, number][]
 /** A reference body's own values (R195, R220 with the read rules of §35, NFC). `'broken'`: the key is present but its

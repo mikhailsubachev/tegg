@@ -53,6 +53,35 @@ pub enum UsageGroupBy {
     None,
     Key(String),
     Period(String),
+    /// Part five §49.1 (D-2679): `{ <key>: day | week | month | year }`.
+    Per(String, GroupPer),
+}
+/// Part five §49.1 (D-2678): the period of a date grouping other than Schedule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GroupPer {
+    Day,
+    Week,
+    Month,
+    Year,
+}
+impl GroupPer {
+    pub fn word(self) -> &'static str {
+        match self {
+            GroupPer::Day => "day",
+            GroupPer::Week => "week",
+            GroupPer::Month => "month",
+            GroupPer::Year => "year",
+        }
+    }
+    pub fn from_word(w: &str) -> Option<GroupPer> {
+        match w {
+            "day" => Some(GroupPer::Day),
+            "week" => Some(GroupPer::Week),
+            "month" => Some(GroupPer::Month),
+            "year" => Some(GroupPer::Year),
+            _ => None,
+        }
+    }
 }
 
 /// Default: every key Absent (v1-views §35).

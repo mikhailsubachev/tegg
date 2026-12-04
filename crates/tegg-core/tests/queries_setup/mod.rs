@@ -248,6 +248,7 @@ pub fn def(types: &[&str], filters: Vec<FilterItem>) -> QueryDef {
         group_period: false,
         done_lane: None,
         group_none: false,
+        group_per: None,
     }
 }
 pub fn sorted(mut d: QueryDef, by: &str, order: Order) -> QueryDef {

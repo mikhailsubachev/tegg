@@ -94,6 +94,7 @@ fn group_line(g: &UsageGroupBy) -> String {
         UsageGroupBy::None => "    group_by: none".into(),
         UsageGroupBy::Key(k) => format!("    group_by: {k}"),
         UsageGroupBy::Period(k) => format!("    group_by: {{ {k}: period }}"),
+        UsageGroupBy::Per(k, p) => format!("    group_by: {{ {k}: {} }}", p.word()),
     }
 }
 fn flow_value(s: &str) -> String {

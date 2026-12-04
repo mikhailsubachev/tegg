@@ -15,6 +15,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 use chrono::{DateTime, Datelike, Duration, FixedOffset, NaiveDate, TimeZone};
 use serde_json::{json, Value};
 use tegg_format::nfc;
+/// Part five §49.1 (D-2678).
+pub use tegg_format::usage::GroupPer;
 use tegg_index::QueryObject;
 use tegg_jobs::host::QueryPatch;
 use tegg_vault::{VaultError, WriteOutcome};
@@ -224,6 +226,9 @@ pub struct QueryDef {
     /// Q3 (v1-views §34.1; D-2191, CP-32, D-2197): the file says `group_by: none`. Always false when `group_by` is
     /// Some. In a commit, `group_by: None` with `group_none: true` removes a valid `group_by` line (§34.3).
     pub group_none: bool,
+    /// Part five §49.1 (D-2679): `Some` only for `{ <key>: day | week | month | year }`; a plain date `group_by` is
+    /// None and groups per month.
+    pub group_per: Option<GroupPer>,
 }
 
 /// v1-views §24.1 (Q2-T, R201): `within_days` 1…366; a missing `folded` reads as false.
@@ -368,6 +373,8 @@ pub struct UsageRun {
     pub lanes: Lanes,
     pub lane_order: Option<Vec<String>>,
     pub widths: Vec<(String, u32)>,
+    /// Part five §49.1: the effective `group_per` (the usage's own, else the def's).
+    pub group_per: Option<GroupPer>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -437,6 +444,8 @@ pub enum LaneKind {
     /// Q2-T (v1-views §24.1): the period lanes `period:today|week|later` and the done lane `done`.
     Period,
     Done,
+    /// Part five §49.1 (R240): a Day, Week, Month or Year group.
+    Date,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaneCard {
@@ -459,6 +468,8 @@ pub struct Lane {
     pub days: Vec<DayGroup>,
     /// Q2-T: Some(n) on the done lane and on each Done-state option lane that `done_lane` limits (R201); else None.
     pub done_within: Option<u32>,
+    /// Part five §49.1 (D-2682): the current period's lane of a date grouping; false on every other lane.
+    pub current: bool,
 }
 /// v1-views §24.1 (Q2-T, R203): one day of the `week` lane.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -474,6 +485,8 @@ pub enum GroupKind {
     Relation { multiple: bool },
     /// Q2-T (v1-views §24.4): a period grouping; `date_time` for a Date-time attribute, `created` or `modified`.
     Period { date_time: bool },
+    /// Part five §49.1 (R240): a Day, Week, Month or Year grouping.
+    Date { per: GroupPer, date_time: bool },
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grouping {
@@ -600,6 +613,7 @@ fn default_def(title: &str, columns: Vec<String>) -> QueryDef {
         columns,
         group_period: false,
         done_lane: None,
+        group_per: None,
         group_none: false,
     }
 }
@@ -2454,6 +2468,8 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
                 UsageGroupBy::None => true,
                 UsageGroupBy::Key(k) => group_ok(k, false, &chosen, defs),
                 UsageGroupBy::Period(k) => group_ok(k, true, &chosen, defs),
+                // Stub (part five §49.1): date groupings are built with the slice.
+                UsageGroupBy::Per(..) => false,
             };
             if ok {
                 Some(g.clone())
@@ -2475,6 +2491,7 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
         Some(UsageGroupBy::None) => (None, false),
         Some(UsageGroupBy::Key(k)) => (Some(k.clone()), false),
         Some(UsageGroupBy::Period(k)) => (Some(k.clone()), true),
+        Some(UsageGroupBy::Per(k, _)) => (Some(k.clone()), false),
         None => (def.group_by.clone(), def.group_period),
     };
     // CP-33 (D-2198): a query file without `columns` shown as a List or Table takes the create default.
@@ -2489,6 +2506,7 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
         lanes: own_lanes.unwrap_or(def.lanes),
         lane_order: own_lane_order.clone().or_else(|| def.lane_order.clone()),
         widths: own_widths.clone().unwrap_or_default(),
+        group_per: None,
         own: UsageSettings { sort: own_sort, columns: own_columns, view: own_view, group_by: own_group, lanes: own_lanes, lane_order: own_lane_order, widths: own_widths },
         broken,
     }
@@ -2682,7 +2700,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
         drop_target: true,
         cards: Vec::new(),
         days: Vec::new(),
-        done_within: None,
+        done_within: None, current: false,
     };
     for (i, (label, color)) in g.options.iter().enumerate() {
         if index.contains_key(&format!("option:{label}")) {
@@ -2726,7 +2744,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                         put(
                             format!("unknown:{t}"),
                             &|| Pending {
-                                lane: Lane { id: format!("unknown:{tt}"), kind: LaneKind::Unknown, value: Some(tt.clone()), label: tt.clone(), color: None, target: None, excluded: false, drop_target: false, cards: Vec::new(), days: Vec::new(), done_within: None },
+                                lane: Lane { id: format!("unknown:{tt}"), kind: LaneKind::Unknown, value: Some(tt.clone()), label: tt.clone(), color: None, target: None, excluded: false, drop_target: false, cards: Vec::new(), days: Vec::new(), done_within: None, current: false },
                                 rank: (1, 0, tt.clone()),
                             },
                             n,
@@ -2756,7 +2774,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                     placed.push((
                         format!("tag:{k}"),
                         Some(Pending {
-                            lane: Lane { id: format!("tag:{kk}"), kind: LaneKind::Tag, value: Some(kk.clone()), label: kk.clone(), color: None, target: None, excluded: false, drop_target: true, cards: Vec::new(), days: Vec::new(), done_within: None },
+                            lane: Lane { id: format!("tag:{kk}"), kind: LaneKind::Tag, value: Some(kk.clone()), label: kk.clone(), color: None, target: None, excluded: false, drop_target: true, cards: Vec::new(), days: Vec::new(), done_within: None, current: false },
                             rank: (1, 0, kk.clone()),
                         }),
                         raws,
@@ -2791,7 +2809,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                             put(
                                 format!("relation:{p}"),
                                 &|| Pending {
-                                    lane: Lane { id: format!("relation:{pp}"), kind: LaneKind::Relation, value: Some(value.clone()), label: nfc(&title), color: None, target: Some(pp.clone()), excluded: false, drop_target: true, cards: Vec::new(), days: Vec::new(), done_within: None },
+                                    lane: Lane { id: format!("relation:{pp}"), kind: LaneKind::Relation, value: Some(value.clone()), label: nfc(&title), color: None, target: Some(pp.clone()), excluded: false, drop_target: true, cards: Vec::new(), days: Vec::new(), done_within: None, current: false },
                                     rank: (1, 0, nfc(&title)),
                                 },
                                 n,
@@ -2803,7 +2821,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                             put(
                                 format!("unresolved:{text}"),
                                 &|| Pending {
-                                    lane: Lane { id: format!("unresolved:{tt}"), kind: LaneKind::Unresolved, value: Some(format!("[[{tt}]]")), label: tt.clone(), color: None, target: None, excluded: false, drop_target: false, cards: Vec::new(), days: Vec::new(), done_within: None },
+                                    lane: Lane { id: format!("unresolved:{tt}"), kind: LaneKind::Unresolved, value: Some(format!("[[{tt}]]")), label: tt.clone(), color: None, target: None, excluded: false, drop_target: false, cards: Vec::new(), days: Vec::new(), done_within: None, current: false },
                                     rank: (2, 0, tt.clone()),
                                 },
                                 n,
@@ -2814,7 +2832,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                 }
             }
             // Period groupings are `group_period`'s.
-            GroupKind::Period { .. } => {}
+            GroupKind::Period { .. } | GroupKind::Date { .. } => {}
         }
         if placed.is_empty() {
             none.push(LaneCard { row, raw: Vec::new() });
@@ -2856,7 +2874,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                     resolve(&t).map(|p| nfc(&p)) == l.target || l.value.as_deref() == Some(e.as_str())
                 }
                 LaneKind::Unresolved => l.value.as_deref() == Some(e.as_str()),
-                LaneKind::None | LaneKind::Period | LaneKind::Done => false,
+                LaneKind::None | LaneKind::Period | LaneKind::Done | LaneKind::Date => false,
             });
             if let Some(i) = pos {
                 front.push(out.remove(i));
@@ -2866,7 +2884,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
         out = front;
     }
     if !none.is_empty() {
-        out.push(Lane { id: "none".into(), kind: LaneKind::None, value: None, label: String::new(), color: None, target: None, excluded: false, drop_target: false, cards: none, days: Vec::new(), done_within: None });
+        out.push(Lane { id: "none".into(), kind: LaneKind::None, value: None, label: String::new(), color: None, target: None, excluded: false, drop_target: false, cards: none, days: Vec::new(), done_within: None, current: false });
     }
     // Q2-T (§24.4): hidden state lanes leave the board (an unknown value counts as `open`); a valid done lane limits
     // the Done-state option lanes of a board grouped by `status`.
@@ -2942,7 +2960,7 @@ fn group_period(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, do
         drop_target,
         cards: Vec::new(),
         days: Vec::new(),
-        done_within: None,
+        done_within: None, current: false,
     };
     let mut today_l = lane("period:today", LaneKind::Period, Some("today"), drop);
     let mut week = (today != last).then(|| {

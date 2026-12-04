@@ -5,7 +5,7 @@
 // groups for every display (`QueryResultDto.group`), the UI only decides what to draw and what a change writes.
 import { t } from '../i18n/catalog';
 import type { AllViewDto, TypeDto, UiStateDto } from '../ipc/types';
-import type { GroupingDto, LaneDto, LaneKindDto, LanesDto, QueryDefDto, QueryResultDto, QueryViewKind, SortDto, UsageRunDto } from '../ipc/queries';
+import type { GroupingDto, GroupPerDto, LaneDto, LaneKindDto, LanesDto, QueryDefDto, QueryResultDto, QueryViewKind, SortDto, UsageRunDto } from '../ipc/queries';
 import { laneMovable, laneOrderAfterDrop } from '../queries/board/model';
 import { sortKeyName } from '../queries/SortPopover';
 import { clampWidth } from '../tables/widths';
@@ -13,8 +13,10 @@ import { effectiveColumns } from '../types/columns';
 import { groupByChoices, periodChoices } from './model';
 
 export type Display = QueryViewKind;
-export type Grouping = { key: string; period: boolean } | null;
-export type GroupChoice = { id: string; key: string | null; period: boolean };
+/** Part five §50: `per` is the period of a date grouping (null: not a date, or Schedule with `period`). */
+export type Grouping = { key: string; period: boolean; per?: GroupPerDto | null } | null;
+/** Part five §50: `date` marks a date attribute listed under `Dates`. */
+export type GroupChoice = { id: string; key: string | null; period: boolean; per?: GroupPerDto | null; date?: boolean };
 export type GroupView = {
   id: string; kind: LaneKindDto; label: string; value: string | null; color: string | null; target: string | null;
   count: number; rows: number[]; grip: boolean;
