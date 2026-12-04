@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.344, for review                                            |
+| **Document status** | Draft v1.345, for review                                            |
 | **Date**            | 2026-11-24                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -297,6 +297,7 @@
 | v1.342  | 2026-11-26 | D-2677: an icon on every row of the `/` menu (bug #171) |
 | v1.343  | 2026-11-26 | D-2560…D-2572: slice AND-3's last device test points and its build decisions |
 | v1.344  | 2026-12-04 | D-2678…D-2683: grouping by a date per day, week, month or year, from the owner's `Views` board comments (H3, P1…P5) and answers; ACs `docs/acceptance/views.md` part six (draft, AP-2134…AP-2141 open) |
+| v1.345  | 2026-12-04 | D-2684: AP-2134…AP-2141 of the date-grouping ACs decided as proposed (owner, "Approve all"); views.md part six approved |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2526,6 +2527,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2681 | No drops on period groups (owner, 2026-12-04, answer "No drops") | A card can't be dragged to another Day, Week, Month or Year lane and those groups can't be reordered; `lane_order` doesn't apply to them |
 | D-2682 | The current period (owner, 2026-12-04; board `Views` H3, P1…P5: "I expect that CURRENT is always highlighted") | Today, this week, this month or this year is always shown, also with 0 objects or folded, with an accent tint, a bar on the left and a badge (`Today`, `This week`, `This month`, `This year`). Other periods show only when they have objects; `No <Name>` comes last. Amends D-2184 for that group |
 | D-2683 | Several date attributes (owner, 2026-12-04; board `Views` H3, P1…P5: "what if the object has multiple date fields?") | Each date is its own entry under `Dates` in the Group menu; a view groups by one date at a time and keeps the period when another date is chosen. No nested grouping |
+| D-2684 | Date grouping details (AP-2134…AP-2141) (owner, 2026-12-04: "Approve all"; `docs/acceptance/views.md` part six) | Sunday-start weeks take the ISO number of their Monday; headers stay in words in every Date format; without a sort level on the date, newest first; `lane_order` ignored and kept; only Day groups on a date-time change row cells (the time); the current period shows even when filters exclude it; plain date `group_by`s group per month with no migration or notice; part six's changed AC tests carry `AC-Test-Change: grouping by date per day, week, month or year (D-2678…D-2684); approved-by: owner` |
 
 ---
 

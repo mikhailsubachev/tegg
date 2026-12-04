@@ -2097,7 +2097,7 @@ D-2172…D-2187 set the direction; these points cover what they leave open. The 
 
 The owner's board comments of 2026-12-04 on `Views` (sections H3 and P1…P5; artifact threads "Group by", "Finisheddate", "DayWeekMonthYear") and the owner's answers the same day (D-2678…D-2683, BRD v1.344). Planned as **0.9.0**. Boards: `design/edit-note-page/Views.dc.html` H3, P1…P5 (copied from the canvas with this part). Where a board and a decision differ, the decision wins.
 
-**Status: draft, 2026-12-04.** The points at the end of this part (AP-2134…AP-2141) go to the owner.
+**Status: approved, 2026-12-04.** AP-2134…AP-2141 at the end of this part are decided as proposed: D-2684 (BRD v1.345).
 
 Decisions this part carries out:
 - **D-2678**: a date attribute groups **per period**: `Schedule` (today's `{ <date>: period }`, unchanged), `Day`, `Week`, `Month`, `Year`. Amends D-2180 (no month grouping) and D-1770 (a plain date `group_by` was a broken key).
@@ -2216,13 +2216,13 @@ Grouped by **Modified**, sort `Modified ↓`:
 - **NFR-PERF-07 AC-9** **Grouped by day on the 5,000-note vault.** `All Pages` grouped by Modified per day as a Table opens and redraws after an external edit within NFR-PERF-07's grouped-table target (part five's AC-8 numbers). *(L6, nightly)* Test: `nfr_perf_07_ac9_day_groups_on_5000_notes`
 - **FR-UX-05 AC-32** **Themes.** The current group's tint, bar and badge meet the contrast rules of part five in light and dark, on a Table header and a Wall lane. *(L5)* Test: `fr_ux_05_ac32_current_period_in_both_themes`
 - **FR-UX-08 AC-32** **Accessibility.** The current header has `aria-current="date"`; its chevron's accessible name starts with the badge (`This month, November 2026, 0 books`); the period radio group is named `Finished by` and reachable with the keyboard. *(L5)* Test: `fr_ux_08_ac32_current_period_is_announced`
-- **NFR-OTH-02 AC-30** **Strings.** The badge words, `Dates`, `<Name> by`, `Schedule`, `Day`, `Week`, `Month`, `Year`, the tooltip, `week {n}` and the month and weekday names come from the catalog. *(L1)* Test: `nfr_oth_02_ac30_date_group_strings`
+- **NFR-OTH-02 AC-30** **Strings.** The badge words, `Dates`, `<Name> by`, `Schedule`, `Day`, `Week`, `Month`, `Year`, the tooltip, `week {n}` come from the catalog; month and weekday names come from the UI language (`en-GB`, as D-574's `Long`), never from the region, so `cs` still reads `Thu 19 Nov`. *(L1)* Test: `nfr_oth_02_ac30_date_group_strings`
 
 ## Real-app tests (part six; D-382)
 
 `app/e2e/views_display.ac.test.ts` gains one step: FR-QRY-05 AC-52 1…3 on the built app (bytes, mtime, inode of `book.yml`) and FR-TYP-09 AC-39's relaunch.
 
-## Points for the owner (part six; AP-2134…AP-2141)
+## Points for the owner (part six; AP-2134…AP-2141 → D-2684, decided 2026-12-04)
 
 | # | Issue | Proposal | Alternatives | Affects |
 | --- | --- | --- | --- | --- |
@@ -2233,4 +2233,4 @@ Grouped by **Modified**, sort `Modified ↓`:
 | AP-2138 | **Rows inside a period.** The board shows the time in Day groups and the weekday inside this week. | Only the time in Day groups on a Date-time, `created` or `modified`; other cells keep today's relative dates (`today`, `Sat`, `12 Oct`), which already give the weekday inside this week. | Strip the period's part from every date cell. | R240 |
 | AP-2139 | **The current period when the filters exclude it** (a view of books finished in 2025). | Still shown, empty (D-2682 says always). | Shown only when the filters could match it. | R240 |
 | AP-2140 | **Zobrazení block 5, `Seskupeno podle data.yml` and other plain date `group_by`s.** They were broken and now group per month (D-2679), so vaults that had one draw differently with no write. | Accept: no migration and no notice. | Keep a plain date `group_by` broken; only the map form groups. | AC-56, part five R228 |
-| AP-2141 | **Changed AC tests.** "Existing criteria this slice changes (part six)" lists them. | Approve them as one decision. Each changes in the commit that builds this part with `AC-Test-Change: grouping by date per day, week, month or year (D-2678…D-2683); approved-by: owner`. | Decide per test. | tests listed |
+| AP-2141 | **Changed AC tests.** "Existing criteria this slice changes (part six)" lists them. | Approve them as one decision. Each changes in the commit that builds this part with `AC-Test-Change: grouping by date per day, week, month or year (D-2678…D-2683); approved-by: owner` (D-2684 adds D-2684 to the range). | Decide per test. | tests listed |
