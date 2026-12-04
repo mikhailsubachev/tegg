@@ -42,6 +42,8 @@ checks OC-1…OC-4 of `docs/acceptance/android-shell.md`. Record the results bel
 
 ## OC-4 Drive API (input for AND-4)
 
+Run it with the step-by-step guide `qa/manual/and-4-oc4-guide.md` (D-2700) and record the results there.
+
 - [ ] Sign-in with the full `drive` scope on the owner's own Google Cloud project; token lifetime: ___
 - [ ] The change list works for the vault folder.
 - [ ] The Mac client uploads Tegg's atomic writes as: an update of the same file / a delete and a create (circle one).
