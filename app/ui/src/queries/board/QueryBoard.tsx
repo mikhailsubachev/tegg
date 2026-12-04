@@ -17,6 +17,7 @@ import { CardMenu, type MoveTarget } from '../../tasks/CardMenu';
 import { shortDate } from '../../tasks/views';
 import { carriesStates } from '../../views/model';
 import { queryEnv, nowIso } from '../env';
+import { groupHeader } from '../../views/dateGroups';
 import { bounds as boundsOf, dayHeading, dropFor, laneLabelKey, neighbourTarget, targets, type Target } from './period';
 import { Board, type BoardLaneView } from '../../board/Board';
 import { PopupMenu, type MenuEntry } from '../../shell/Menu';
@@ -151,7 +152,12 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
   };
   const listFormat = (xs: string[]) => { try { return new Intl.ListFormat(catalogLocale(), { type: 'conjunction' }).format(xs); } catch { return xs.join(', '); } };
   const attrName = group.name;
+  // Part five (R240): a date grouping's lanes in words, the current period with its badge; no drops, no grips (D-2681).
+  const per = group.kind === 'date' ? (group.per ?? 'month') : null;
+  const dateHead = (l: LaneDto) => (per && l.kind === 'date' ? groupHeader(l, per, { today: env.today, weekStart: env.weekStart }) : null);
   const labelOf = (l: LaneDto) => {
+    const dh = dateHead(l);
+    if (dh) return dh.text;
     if (isPeriod && (l.kind === 'period' || l.kind === 'none')) return t(laneLabelKey(l.id, isTaskDue), { attribute: attrName });
     if (l.kind === 'done') return t('board.done');
     return l.kind === 'none' ? t('board.none', { attribute: attrName }) : l.label;
@@ -185,7 +191,8 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
     const hint = l.doneWithin !== null ? t(l.kind === 'done' ? 'board.doneHint' : 'board.doneStatusHint', { count: l.doneWithin }) : undefined;
     const tone = isPeriod && l.id === 'period:today' && isTaskDue ? 'danger' as const : isPeriod && l.kind === 'none' ? 'muted' as const : null;
     return {
-      id: l.id, kind: l.kind, label: labelOf(l), userLabel: !(l.kind === 'none' || l.kind === 'period' || l.kind === 'done'), color: l.color, cards, excluded: l.excluded,
+      id: l.id, kind: l.kind, label: labelOf(l), userLabel: !(l.kind === 'none' || l.kind === 'period' || l.kind === 'done' || l.kind === 'date'), color: l.color, cards, excluded: l.excluded,
+      current: !!l.current, badge: dateHead(l)?.badge ?? null,
       excludedText: def.lanes === 'rows' ? t('board.excludedLong', { values: listFormat(excludedValues(group)) }) : t('board.excluded'),
       dropTarget: l.dropTarget, grip: laneMovable(l),
       newLabel: newOk ? t('board.newIn', { type: pageType!.name, lane: labelOf(l) }) : null,

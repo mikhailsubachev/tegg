@@ -20,6 +20,8 @@ export type GroupChoice = { id: string; key: string | null; period: boolean; per
 export type GroupView = {
   id: string; kind: LaneKindDto; label: string; value: string | null; color: string | null; target: string | null;
   count: number; rows: number[]; grip: boolean;
+  /** Part five (D-2682): the current period of a date grouping, drawn also with 0 rows. */
+  current: boolean;
 };
 export type OwnState = 'own' | 'broken' | null;
 type RunLike = Pick<QueryResultDto, 'def' | 'usage'> & Partial<Pick<QueryResultDto, 'group' | 'broken'>>;
@@ -38,9 +40,42 @@ export function effectiveDisplay(r: RunLike): Display {
 /** R220: the effective grouping (null: not grouped). */
 export function effectiveGrouping(r: RunLike): Grouping {
   const u = r.usage;
-  if (u) return u.groupBy ? { key: nfc(u.groupBy), period: !!u.groupPeriod } : null;
-  const d = r.def;
-  return d && d.groupBy ? { key: nfc(d.groupBy), period: !!d.groupPeriod } : null;
+  const src = u ? { groupBy: u.groupBy, groupPeriod: u.groupPeriod, groupPer: u.groupPer } : r.def;
+  if (!src || !src.groupBy) return null;
+  const period = !!src.groupPeriod;
+  // Part five §50 (D-2679): a plain date key reads as per month; the run's date grouping says so.
+  const runPer = r.group && r.group.kind === 'date' ? (r.group.per ?? 'month') : null;
+  const per = period ? null : (src.groupPer ?? runPer ?? null);
+  return per ? { key: nfc(src.groupBy), period, per } : { key: nfc(src.groupBy), period };
+}
+
+/** The grouping a query def sets (the query page, a live preview); `group` (the run's) gives a plain date key its month. */
+export function defGrouping(d: Pick<QueryDefDto, 'groupBy' | 'groupPeriod' | 'groupPer'> | null | undefined, group?: GroupingDto | null): Grouping {
+  if (!d || !d.groupBy) return null;
+  const key = nfc(d.groupBy);
+  const period = !!d.groupPeriod;
+  const runPer = group && group.kind === 'date' && nfc(group.key) === key ? (group.per ?? 'month') : null;
+  const per = period ? null : (d.groupPer ?? runPer ?? null);
+  return per ? { key, period, per } : { key, period };
+}
+
+/** Two groupings name the same grouping (key, Schedule, period). */
+export function sameGrouping(a: Grouping, b: Grouping): boolean {
+  if (!a || !b) return a === b;
+  return nfc(a.key) === nfc(b.key) && a.period === b.period && (a.period || (a.per ?? null) === (b.per ?? null));
+}
+
+/** The Group menu's checked choice id for a grouping (R239: a date's entry under `Dates`). */
+export function checkedChoiceId(g: Grouping, choices: readonly GroupChoice[]): string {
+  if (!g) return 'none';
+  const k = nfc(g.key);
+  const date = choices.find((c) => c.date && c.key !== null && nfc(c.key) === k);
+  return date ? date.id : k;
+}
+
+/** Part five §50: a date grouping (Day…Year) as opposed to Schedule or an attribute grouping. */
+export function isDateGrouping(g: Grouping): g is { key: string; period: boolean; per: GroupPerDto } {
+  return !!g && !g.period && !!g.per;
 }
 
 /** Grouped: a valid effective grouping the core resolved (`group` is Some, §41.2). */
@@ -87,15 +122,40 @@ export function groupChoices(type: TypeDto | null | undefined, queryTypes: reado
   const keys = one ? groupByChoices(type) : ['tags'];
   const periods = one ? periodChoices(type) : ['created', 'modified'];
   for (const k of keys) if (k !== 'none') out.push({ id: k, key: k, period: false });
-  for (const k of periods) if (k !== 'none') out.push({ id: `period:${k}`, key: k, period: true });
+  // R239 (D-2683): each date is one entry under `Dates`; the period is picked in the `<Name> by` part.
+  for (const k of periods) if (k !== 'none') out.push({ id: `date:${k}`, key: k, period: false, date: true });
   return out;
 }
 
-/** A choice's (or grouping's) name: `None`, an attribute's Name, `Tags`, `<Name> · by period`. */
-export function groupName(choice: { key: string | null; period: boolean } | null, type: TypeDto | null | undefined): string {
+export const GROUP_PERS: readonly ('period' | GroupPerDto)[] = ['period', 'day', 'week', 'month', 'year'];
+
+/** R239: the grouping a date choice writes: the current period carries over (D-2683), Schedule included, else month. */
+export function dateChoiceGrouping(key: string, current: Grouping): { key: string; period: boolean; per: GroupPerDto | null } {
+  if (current && current.period) return { key: nfc(key), period: true, per: null };
+  return { key: nfc(key), period: false, per: current?.per ?? 'month' };
+}
+
+/** R239: the grouping a `<Name> by` radio writes. */
+export function perChoiceGrouping(key: string, per: 'period' | GroupPerDto): { key: string; period: boolean; per: GroupPerDto | null } {
+  return per === 'period' ? { key: nfc(key), period: true, per: null } : { key: nfc(key), period: false, per };
+}
+
+/** R239: the toolbar `Group` button's text and title for a Schedule or date grouping (null: not a date). */
+export function groupButtonWords(g: Grouping, type: TypeDto | null | undefined): { text: string; title: string } | null {
+  if (!g) return null;
+  const name = sortKeyName(g.key, type).label;
+  if (g.period) return { text: t('group.per.period'), title: t('group.scheduleTitle', { attribute: name }) };
+  if (!g.per) return null;
+  const word = t(`group.per.${g.per}`);
+  return { text: word, title: t('group.perTitle', { attribute: name, period: word.toLowerCase() }) };
+}
+
+/** A choice's (or grouping's) name: `None`, an attribute's Name, `Tags`, `<Name> · Schedule`, `<Name> · <Period>` (R239). */
+export function groupName(choice: { key: string | null; period: boolean; per?: GroupPerDto | null } | null, type: TypeDto | null | undefined): string {
   if (!choice || choice.key === null) return t('group.none');
   const name = sortKeyName(choice.key, type).label;
-  return choice.period ? t('group.byPeriod', { attribute: name }) : name;
+  if (choice.period) return t('group.nameSchedule', { attribute: name });
+  return choice.per ? t('group.namePer', { attribute: name, period: t(`group.per.${choice.per}`) }) : name;
 }
 
 /** R225: the groups a grouped Table or List draws: the core's lanes with ≥ 1 row (D-2184), in group order; periods
@@ -109,10 +169,11 @@ export function groupModel(r: Pick<QueryResultDto, 'group'>, _display: Display):
     if (l.excluded) continue;
     const rows: number[] = [];
     for (const c of l.cards) if (!rows.includes(c.row)) rows.push(c.row);
-    if (rows.length === 0) continue;
+    // D-2682: the current period is drawn also with 0 rows.
+    if (rows.length === 0 && !l.current) continue;
     out.push({
       id: nfc(l.id), kind: l.kind, label: nfc(l.label), value: l.value === null ? null : nfc(l.value), color: l.color, target: l.target === null ? null : nfc(l.target),
-      count: rows.length, rows, grip: laneMovable(l),
+      count: rows.length, rows, grip: laneMovable(l), current: !!l.current,
     });
   }
   return out;
@@ -198,19 +259,23 @@ export function orderWidths(map: Map<string, number>, order: readonly string[], 
 }
 
 const ALL_DEFAULT: AllViewDto = { view: 'table', groupBy: null, groupPeriod: false, lanes: 'columns' };
+const asPer = (v: unknown): GroupPerDto | null => (v === 'day' || v === 'week' || v === 'month' || v === 'year' ? v : null);
 
 /** D-2178: `All <plural>`'s display and grouping on this Mac (missing: a Table, not grouped). */
 export function allViewOf(ui: Pick<UiStateDto, 'allView'> | null | undefined, typeKey: string): AllViewDto {
   const v = ui?.allView?.[nfc(typeKey)];
   if (!v) return { ...ALL_DEFAULT };
-  return { view: asDisplay(v.view), groupBy: v.groupBy ? nfc(v.groupBy) : null, groupPeriod: !!v.groupBy && !!v.groupPeriod, lanes: asLanes(v.lanes) };
+  const groupPeriod = !!v.groupBy && !!v.groupPeriod;
+  const per = v.groupBy && !groupPeriod ? asPer(v.groupPer) : null;
+  return { view: asDisplay(v.view), groupBy: v.groupBy ? nfc(v.groupBy) : null, groupPeriod, ...(per ? { groupPer: per } : {}), lanes: asLanes(v.lanes) };
 }
 
 /** CP-34, D-2199: the def `All <plural>` runs when it isn't an ungrouped Table. */
 export function allDef(type: TypeDto, allView: AllViewDto, typeSort: SortDto[]): QueryDefDto {
   return {
     title: type.plural || type.name, types: [nfc(type.key)], match: 'all', filters: [], sort: typeSort, limit: 50,
-    view: asDisplay(allView.view), groupBy: allView.groupBy, groupPeriod: !!allView.groupBy && allView.groupPeriod, groupNone: false,
+    view: asDisplay(allView.view), groupBy: allView.groupBy, groupPeriod: !!allView.groupBy && allView.groupPeriod,
+    groupPer: allView.groupBy && !allView.groupPeriod ? asPer(allView.groupPer) : null, groupNone: false,
     lanes: asLanes(allView.lanes), laneOrder: null, columns: effectiveColumns(type), doneLane: null,
   };
 }

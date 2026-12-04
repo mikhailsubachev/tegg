@@ -12,6 +12,7 @@ import { listTypes, renameView, type TypeDto } from './fake-schema';
 import { objectsWith, resolver, type Obj } from './fake-links';
 import { excerpt, taskList } from './fake-tasks';
 import { cardsFor } from './fake-cards';
+import { dateLanes } from '../src/views/dateGroups';
 import { bounds as periodBounds, completedWithin, dateOf as periodDateOf, periodOf } from '../src/queries/board/period';
 
 // ------------------------------------------------------------------------------------------------ DTOs (contract §2)
@@ -34,7 +35,9 @@ export type SortDto = { by: string; order: 'asc' | 'desc' };
 /** Slice Q3 (v1-views §39.2): `wall` replaces `board`; the old words are read (and accepted in a def) as the new ones. */
 export type QueryViewKind = 'list' | 'table' | 'wall';
 export type LanesDto = 'columns' | 'rows';
-export type UsageGroupDto = { none: true } | { none: false; key: string; period: boolean };
+export type GroupPerDto = 'day' | 'week' | 'month' | 'year';
+const GROUP_PERS: readonly GroupPerDto[] = ['day', 'week', 'month', 'year'];
+export type UsageGroupDto = { none: true } | { none: false; key: string; period: boolean; per?: GroupPerDto | null };
 export type QueryDefDto = {
   title: string; types: string[]; match: 'all' | 'any'; filters: FilterItemDto[];
   /** Input also accepts the old words `board`, `vertical`, `horizontal` (v1-views §39.1); outputs use the new ones. */
@@ -45,6 +48,8 @@ export type QueryDefDto = {
   groupNone?: boolean;
   /** Slice Q2-T (§24.1, CP-23): `group_by` was `{ <key>: period }`; false when `groupBy` is null. Missing = false. */
   groupPeriod?: boolean;
+  /** Part five §49.2 (D-2679): `group_by: { <key>: day | week | month | year }`; null otherwise. Missing = null. */
+  groupPer?: GroupPerDto | null;
   /** Slice Q2-T: null = absent or broken. Missing = null. */
   doneLane?: DoneLaneDto | null;
 };
@@ -52,15 +57,17 @@ export type QueryDefDto = {
 export type LaneCardDto = { row: number; raw: string[] };
 export type DayGroupDto = { date: string; cards: LaneCardDto[] };
 export type LaneDto = {
-  id: string; kind: 'option' | 'unknown' | 'tag' | 'relation' | 'unresolved' | 'none' | 'period' | 'done';
+  id: string; kind: 'option' | 'unknown' | 'tag' | 'relation' | 'unresolved' | 'none' | 'period' | 'done' | 'date';
   value: string | null; label: string; color: string | null; target: string | null;
   excluded: boolean; dropTarget: boolean; cards: LaneCardDto[];
   /** Slice Q2-T (§24.1): the `period:week` lane's day groups; [] otherwise. */
   days: DayGroupDto[];
   /** Slice Q2-T: the done lane's and the limited Done-state option lanes' `within_days`; null otherwise. */
   doneWithin: number | null;
+  /** Part five §49.2 (D-2682): the current period's lane of a date grouping. */
+  current?: boolean;
 };
-export type GroupingDto = { key: string; kind: 'select' | 'multiSelect' | 'tags' | 'relation' | 'period'; multiple: boolean; name: string; lanes: LaneDto[]; dateTime: boolean };
+export type GroupingDto = { key: string; kind: 'select' | 'multiSelect' | 'tags' | 'relation' | 'period' | 'date'; multiple: boolean; name: string; lanes: LaneDto[]; dateTime: boolean; per?: GroupPerDto | null };
 export type ViewUsageDto = { type: string; path: string };
 export type BrokenReason = 'badValue' | 'shape' | 'operator' | 'nestedGroup' | 'notAttribute' | 'operatorKind' | 'value' | 'noType';
 export type BrokenDto = { reason: BrokenReason; at: number[] | null; key: string; type: string | null };
@@ -114,6 +121,8 @@ export type UsageRunDto = {
   broken: BrokenDto[]; sort: SortDto[]; columns: string[];
   /** Slice Q3 effective values (v1-views §39.2). */
   view: QueryViewKind; groupBy: string | null; groupPeriod: boolean; lanes: LanesDto; laneOrder: string[] | null; widths: [string, number][];
+  /** Part five §49.2: the effective period of a Day…Year grouping (the usage's or the def's). */
+  groupPer?: GroupPerDto | null;
 };
 export type QueryUsageDto = { path: string; title: string; type: string | null; template: boolean };
 /** §1.8 `QueryPatch` (only `objectMoved` has an emitter in this slice, D-1469). */
@@ -404,6 +413,8 @@ export function queryRead(text: string | null, utf8 = true, name = '', colsFor: 
     if (g === 'none') def.groupNone = true;
     else if (typeof g === 'string' && trimWs(g) !== '') def.groupBy = nfc(trimWs(g));
     else if (ents && ents.length === 1 && trimWs(ents[0][0]) !== '' && ents[0][1] === 'period' && isMapKeyString(top.get('group_by', true))) { def.groupBy = nfc(trimWs(ents[0][0])); def.groupPeriod = true; }
+    // Part five §49.1 (D-2679): `{ <key>: day | week | month | year }`.
+    else if (ents && ents.length === 1 && trimWs(ents[0][0]) !== '' && GROUP_PERS.includes(ents[0][1] as GroupPerDto) && isMapKeyString(top.get('group_by', true))) { def.groupBy = nfc(trimWs(ents[0][0])); def.groupPer = ents[0][1] as GroupPerDto; }
     else badKey('group_by');
   }
   if (has('lanes')) { if (y.lanes === 'columns' || y.lanes === 'vertical') def.lanes = 'columns'; else if (y.lanes === 'rows' || y.lanes === 'horizontal') def.lanes = 'rows'; else badKey('lanes'); }
@@ -500,7 +511,7 @@ const topLine = (k: string, def: QueryDefDto): string[] | null => {
     }
     case 'limit': return [`limit: ${def.limit}`];
     case 'view': return [`view: ${def.view}`];
-    case 'group_by': return def.groupBy === null ? null : def.groupPeriod ? [`group_by: { ${scalar(def.groupBy, true)}: period }`] : [`group_by: ${scalar(def.groupBy)}`];
+    case 'group_by': return def.groupBy === null ? null : def.groupPeriod ? [`group_by: { ${scalar(def.groupBy, true)}: period }`] : def.groupPer ? [`group_by: { ${scalar(def.groupBy, true)}: ${def.groupPer} }`] : [`group_by: ${scalar(def.groupBy)}`];
     case 'lanes': return [`lanes: ${def.lanes}`];
     case 'lane_order': return def.laneOrder === null ? null : [`lane_order: ${flowList(def.laneOrder)}`];
     case 'done_lane': return def.doneLane ? [`done_lane: { within_days: ${def.doneLane.withinDays}, folded: ${def.doneLane.folded ? 'true' : 'false'} }`] : null;
@@ -522,7 +533,7 @@ function effective(def: QueryDefDto, k: string, keepRawSrc = true): string {
     case 'sort': return json(def.sort.map((l) => [nfc(l.by), l.order]));
     case 'limit': return String(def.limit);
     case 'view': return def.view;
-    case 'group_by': return def.groupBy === null ? '' : `${def.groupPeriod ? 'period:' : ''}${nfc(def.groupBy)}`;
+    case 'group_by': return def.groupBy === null ? '' : `${def.groupPeriod ? 'period:' : def.groupPer ? `${def.groupPer}:` : ''}${nfc(def.groupBy)}`;
     case 'lanes': return def.lanes;
     case 'lane_order': return def.laneOrder === null ? 'null' : json(def.laneOrder.map(nfc));
     case 'done_lane': return def.doneLane ? json([def.doneLane.withinDays, !!def.doneLane.folded]) : 'null';
@@ -611,7 +622,8 @@ export function queryPatch(text: string, read: QueryReadTwin, def: QueryDefDto, 
   const next = joinLines(out);
   // Read-back check (D-1458): the new text must read as exactly `def` (the title aside).
   const back = queryRead(next, true, read.def.title);
-  const want = { ...def, title: read.def.title, groupBy: def.groupBy ?? (removeGroup ? null : read.def.groupBy), groupPeriod: def.groupBy === null ? (removeGroup ? false : read.def.groupPeriod) : def.groupPeriod };
+  const want = { ...def, title: read.def.title, groupBy: def.groupBy ?? (removeGroup ? null : read.def.groupBy), groupPeriod: def.groupBy === null ? (removeGroup ? false : read.def.groupPeriod) : def.groupPeriod,
+    groupPer: def.groupBy === null ? (removeGroup ? null : read.def.groupPer ?? null) : def.groupPeriod ? null : def.groupPer ?? null };
   const keys = COMMIT_KEYS.filter((k) => (k !== 'columns' || back.present.includes('columns')) && (k !== 'group_by' || want.groupBy !== null));
   const ok = back.state === 'ok' && keys.every((k) => effective(back.def, k, false) === effective(want, k, false));
   if (!ok) return { error: { kind: 'Unreadable', message: 'fake: the written file would not read back as the query' } };
@@ -1273,6 +1285,13 @@ export async function evaluate(def: QueryDefDto, host: string | null, env: Query
     if (def.groupPeriod) {
       group = periodGrouping(def, sorted, chosen, ctx, broken, done);
       if (group) relative = true;
+    } else if (dateAttr(nfc(def.groupBy), chosen, ctx)) {
+      // Part five §49.1 (R240): a date per day, week, month or year (a plain date key: month).
+      group = dateGrouping(def, sorted, chosen, ctx);
+      relative = true;
+    } else if (def.groupPer) {
+      // `{ <key>: day | week | month | year }` on a key that isn't a date: broken (AC-56).
+      broken.push({ reason: 'badValue', at: null, key: 'group_by', type: null });
     } else group = grouping(def, sorted, chosen, active, ctx, broken, spell, done);
   }
   const wall = def.view === 'wall';
@@ -1324,6 +1343,34 @@ export function tagKeysOf(o: Obj): string[] {
   const fm = strs(o.attributes?.tags);
   const keys = [...fm, ...((o.tags ?? []) as unknown[]).map((t) => String(t))].map(tagKeyOf).filter((k) => k !== '');
   return [...new Set(keys)].sort(byBytes);
+}
+
+/** Part five §49.1: the grouping key as a date (Date or Date-time of every chosen type with one kind, `created`,
+ *  `modified`): its name and whether it is a date-time; null otherwise. */
+function dateAttr(key: string, chosen: string[], ctx: Ctx): { name: string; dateTime: boolean } | null {
+  if (key === 'created') return { name: 'Created', dateTime: true };
+  if (key === 'modified') return { name: 'Modified', dateTime: true };
+  if (!chosen.length) return null;
+  let kind: string | null = null;
+  let name = key;
+  for (const t of chosen) {
+    const a = ((ctx.types.find((x) => x.key === t)?.attributes ?? []) as any[]).find((x) => nfc(String(x.key)) === key);
+    if (!a || (a.type !== 'date' && a.type !== 'date-time')) return null;
+    if (kind && kind !== a.type) return null;
+    if (!kind) { kind = a.type; name = nfc(String(a.name ?? key)); }
+  }
+  return { name, dateTime: kind === 'date-time' };
+}
+
+/** Part five §49.1, §51 (R240): date lanes by `views/dateGroups.ts` `dateLanes`, the core's twin. */
+function dateGrouping(def: QueryDefDto, rows: Obj[], chosen: string[], ctx: Ctx): GroupingDto {
+  const key = nfc(def.groupBy ?? '');
+  const attr = dateAttr(key, chosen, ctx)!;
+  const per = def.groupPer ?? 'month';
+  const level = def.sort.find((s) => nfc(trimWs(s.by)) === key);
+  const lanes = dateLanes(rows.map((o, row) => ({ row, value: valueOf(o, key) })), per, attr.dateTime,
+    { today: ctx.env.today, zone: ctx.env.zone, weekStart: ctx.env.weekStart }, level?.order === 'asc') as LaneDto[];
+  return { key, kind: 'date', multiple: false, name: attr.name, dateTime: attr.dateTime, per, lanes };
 }
 
 /** Q2-T (§24.4, AP-1536; CP-22): a period board's lanes by `queries/board/period.ts`, or null with `group_by` broken. */
@@ -1543,7 +1590,7 @@ export async function queryRun(source: QuerySourceDto, host: string | null, env:
     def = normDef(def);
     const usage = own ? usageRun(own, def, tys, columnsSet ? null : cols) : null;
     const evalDef: QueryDefDto = usage
-      ? { ...def, sort: usage.sort, columns: usage.columns, view: usage.view, groupBy: usage.groupBy, groupPeriod: usage.groupPeriod, lanes: usage.lanes, laneOrder: usage.laneOrder }
+      ? { ...def, sort: usage.sort, columns: usage.columns, view: usage.view, groupBy: usage.groupBy, groupPeriod: usage.groupPeriod, groupPer: usage.groupPer ?? null, lanes: usage.lanes, laneOrder: usage.laneOrder }
       : def;
     // §34.4 (R220): a query's syntactic broken entry that a valid own value replaces is dropped in that usage's run.
     if (usage) {
@@ -1618,9 +1665,12 @@ type B<T> = T | 'broken' | null;
 type Own = { kind: 'tab' | 'block'; sort: B<SortDto[]>; columns: B<string[]>; view: B<QueryViewKind>; group: B<UsageGroupDto>; lanes: B<LanesDto>; laneOrder: B<string[]>; widths: B<[string, number][]> };
 
 /** §34.4: whether a grouping resolves for the chosen types (the evaluator's rules). */
-function groupOk(key: string, period: boolean, types: string[], tys: TypeDto[]): boolean {
+function groupOk(key: string, period: boolean, types: string[], tys: TypeDto[], per: GroupPerDto | null = null): boolean {
   const k = nfc(trimWs(key));
   const chosen = types.map(nfc);
+  // Part five §49.1: a Day…Year grouping is a date's, as Schedule is; a plain key may be a date too (month).
+  if (per) return groupOk(key, true, types, tys);
+  if (!period && groupOk(key, true, types, tys)) return true;
   if (period && (k === 'created' || k === 'modified')) return true;
   if (!period && k === 'tags') return true;
   if (!chosen.length) return false;
@@ -1650,7 +1700,7 @@ function usageRun(own: Own, def: QueryDefDto, tys: TypeDto[], defaultCols: ((typ
   let group: UsageGroupDto | null = null;
   if (own.group === 'broken') bad('group_by');
   else if (own.group !== null) {
-    if (own.group.none || groupOk(own.group.key, own.group.period, def.types, tys)) group = own.group.none ? { none: true } : { none: false, key: nfc(own.group.key), period: own.group.period };
+    if (own.group.none || groupOk(own.group.key, own.group.period, def.types, tys, own.group.period ? null : own.group.per ?? null)) group = own.group.none ? { none: true } : { none: false, key: nfc(own.group.key), period: own.group.period, per: own.group.period ? null : own.group.per ?? null };
     else bad('group_by');
   }
   const lanes = shape(own.lanes, 'lanes');
@@ -1658,11 +1708,11 @@ function usageRun(own: Own, def: QueryDefDto, tys: TypeDto[], defaultCols: ((typ
   const widths = shape(own.widths, 'widths')?.map(([k, w]) => [nfc(k), w] as [string, number]) ?? null;
   const querySort = sortValid(def.sort, def.types, tys) ? def.sort : [{ ...DEFAULT_SORT }];
   const eView = view ?? def.view;
-  const [groupBy, groupPeriod] = group ? (group.none ? [null, false] : [group.key, group.period]) : [def.groupBy, !!def.groupPeriod];
+  const [groupBy, groupPeriod, groupPer] = group ? (group.none ? [null, false, null] : [group.key, group.period, group.per ?? null]) : [def.groupBy, !!def.groupPeriod, def.groupPer ?? null];
   const queryCols = defaultCols && def.view === 'wall' && eView !== 'wall' ? defaultCols(def.types) : def.columns;
   return {
     kind: own.kind, own: { sort, columns, view, group, lanes, laneOrder, widths }, broken, sort: sort ?? querySort, columns: columns ?? queryCols,
-    view: eView as QueryViewKind, groupBy, groupPeriod, lanes: (lanes ?? def.lanes) as LanesDto, laneOrder: laneOrder ?? def.laneOrder, widths: widths ?? [],
+    view: eView as QueryViewKind, groupBy, groupPeriod, groupPer, lanes: (lanes ?? def.lanes) as LanesDto, laneOrder: laneOrder ?? def.laneOrder, widths: widths ?? [],
   };
 }
 

@@ -16,7 +16,16 @@ import { headerClick } from '../queries/sort';
 import { queryNav } from '../queries/nav';
 import { useQueryRun } from '../queries/useQueryRun';
 import type { ViewsStatus } from '../shell/commands';
-import { allDef, groupChoices, type Display } from './display';
+import { allDef, defGrouping, groupChoices, type Display } from './display';
+import type { GroupPerDto } from '../ipc/queries';
+
+/** FR-TYP-09 AC-39 (D-2679): the grouping, Schedule and period kept on this Mac. */
+function withGroup(av: AllViewDto, c: { key: string | null; period: boolean; per?: GroupPerDto | null }): AllViewDto {
+  const { groupPer: _old, ...rest } = av;
+  const groupPeriod = c.key !== null && c.period;
+  const per = c.key !== null && !groupPeriod ? (c.per ?? null) : null;
+  return { ...rest, groupBy: c.key, groupPeriod, ...(per ? { groupPer: per } : {}) };
+}
 import { keepRow } from './tagFilter';
 import { allViewOf, setAllView } from './uiState';
 
@@ -45,10 +54,10 @@ export function useAllDisplay({ type, typeKey, plural, sort, filterText, tags, t
 }): AllDisplay {
   const [av, setAv] = useState<AllViewDto>(() => allViewOf(typeKey));
   const write = (next: AllViewDto) => { setAv(next); setAllView(typeKey, next); };
-  const grouping = av.groupBy ? { key: nfc(av.groupBy), period: av.groupPeriod } : null;
-  const needsRun = on && !!type && (av.view !== 'table' || grouping !== null);
+  const needsRun = on && !!type && (av.view !== 'table' || !!av.groupBy);
   const run = useQueryRun(needsRun && type ? { kind: 'def', def: allDef(type, av, sort), name: null } : null, null);
   const result = needsRun ? run.result : null;
+  const grouping = defGrouping({ groupBy: av.groupBy, groupPeriod: av.groupPeriod, groupPer: av.groupPer ?? null }, result?.group);
   const grouped = grouping !== null && !!result?.group;
   const controls = useRef<DisplayControlsApi | null>(null);
   const board = useRef<BoardControl | null>(null);
@@ -94,7 +103,7 @@ export function useAllDisplay({ type, typeKey, plural, sort, filterText, tags, t
     <DisplayControls display={display} grouping={grouping} groupedWall={display === 'wall' && grouping !== null} lanes={av.lanes} choices={choices} type={type}
       scope="thisMac" disabled={null} offerUseQuery={{ grouping: false, display: false }} apiRef={controls}
       onDisplay={(d) => write({ ...av, view: d })}
-      onGroup={(c) => write({ ...av, groupBy: c.key, groupPeriod: c.key !== null && c.period })}
+      onGroup={(c) => write(withGroup(av, c))}
       onLanes={(l) => write({ ...av, lanes: l })}
       onUseQuery={() => {}} />
   );
@@ -107,7 +116,7 @@ export function useAllDisplay({ type, typeKey, plural, sort, filterText, tags, t
       switch (id) {
         case 'display.list': case 'display.table': case 'display.wall': write({ ...av, view: id.slice(8) as Display }); return true;
         case 'group.open': controls.current?.openGroup(); return true;
-        case 'group.remove': write({ ...av, groupBy: null, groupPeriod: false }); return true;
+        case 'group.remove': write(withGroup(av, { key: null, period: false })); return true;
         case 'board.switchLanes': if (display === 'wall' && grouping) write({ ...av, lanes: av.lanes === 'rows' ? 'columns' : 'rows' }); return true;
         default: return board.current?.run(id) ?? false;
       }
