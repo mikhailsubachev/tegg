@@ -16,7 +16,7 @@ import {
   FRAME, INSETS, KEYBOARD, LANDSCAPE, NOW, PH, RA9_ROUTES, SMALL, TODAY, appBar, assertZeroWrites, barButton, bottomBar, controls, drawer, eventually,
   fileStateOf, firstVisibleBlock, flat, hitArea, keyboard, loadVault, mainName, moreButton, moreMenu, must, nfc, openDrawer, pageHeading, phonePage,
   rect, scrollBlockToTop, seen, sheet, sidewaysOverflow, sleep, startPhone, systemBack, verticalScrollers, type PhoneOptions, type Size,
-  tap,
+  phoneVault, tap,
 } from './phone-helpers';
 
 const layoutAttr = (page: Page) => page.evaluate(() => document.documentElement.getAttribute('data-layout'));
@@ -265,12 +265,13 @@ test('fr_ux_04_ac5_touch_targets', async ({ browser }) => {
   const rowsOf: [string, string][] = [
     ['inbox', 'main li'], ['queries', 'main [data-query-row]'], ['tags', 'main [role="row"]:has([role="cell"]), main li'],
     // Slice Q3 (main's D-2179): a broken group_by draws an ungrouped wall; its cards are the rows here (AC-Test-Change,
-    // approved by the owner, D-2480).
+    // approved by the owner, D-2480). Its `group_by` is made `{ finished: quarter }`, still broken (D-2679, D-2686).
     ['query/Seskupeno podle data', 'main [data-board-card]'],
   ];
+  const brokenGroup = phoneVault((f) => { const k = '.tegg/queries/Seskupeno podle data.yml'; f[k] = f[k]!.replace('group_by: finished', 'group_by: { finished: quarter }'); });
   for (const [route, sel] of rowsOf) {
     const page = await phonePage(browser);
-    await startPhone(page, { route, viewport: SMALL });
+    await startPhone(page, { route, viewport: SMALL, ...(route.startsWith('query/') ? { vault: brokenGroup } : {}) });
     await must(page.locator(sel), `${route}: list rows (${sel})`, 5000);
     const hs = await page.locator(sel).evaluateAll((els) => els.map((e) => (e.closest('li, tr, [role="row"]') ?? e).getBoundingClientRect().height));
     assert.ok(hs.length > 0 && hs.every((h) => h >= 56 - 0.5), `${route}: every row is at least 56 px high (${hs.map(Math.round).join(', ')})`);

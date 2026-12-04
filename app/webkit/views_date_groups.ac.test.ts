@@ -228,7 +228,8 @@ test('fr_qry_05_ac54_day_and_week_groups_on_a_date_time', async ({ page }) => {
   const w = golden('modified-week-desc');
   assert.deepEqual(headerProblems(await headersAre(tabRoot(page), (x) => x.length === w.length), w), [], '(2) R241: This week · 16 – 22 Nov, 9 – 15 Nov · week 46 …');
   assert.deepEqual(await hookCounts(page), countsOf(w), '(2) the counts');
-  assert.doesNotMatch(await rowText(tabRoot(page), 'Books/Noční vlak.md'), /\b22:00\b/, '(2) per week the row keeps its relative date (AP-2138)');
+  // D-2686: a Week, Month or Year group keeps the cell's own date-time text (the time too); only Day shows the time alone.
+  assert.match(await rowText(tabRoot(page), 'Books/Noční vlak.md'), /18\. 11\. 2026/, '(2) per week the row keeps its own date-time text');
   // (3) First day of week: Sunday.
   await page.goto('about:blank');
   await openAll(page, { ui: allUi('modified', 'week', { extra: { dateTime: { date: 'region', time: 'region', week: 'sunday' } } }) });
