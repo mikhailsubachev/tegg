@@ -10,6 +10,7 @@
 //
 //   node tools/oc4/drive-check.mjs signin [--desktop]
 //   node tools/oc4/drive-check.mjs refresh
+//   node tools/oc4/drive-check.mjs folder    --name Tegg-OC4
 //   node tools/oc4/drive-check.mjs audit     --folder <id>
 //   node tools/oc4/drive-check.mjs mark
 //   node tools/oc4/drive-check.mjs changes   --folder <id>
@@ -269,7 +270,14 @@ async function signout() {
   console.log('Signed out: the token is revoked and deleted.');
 }
 
-const commands = { signin, refresh, audit, mark, changes, revisions, dup, signout };
+async function folder() {
+  const name = arg('--name') ?? die('--name is needed');
+  const b = await api('/files', { q: `'root' in parents and name='${name.replace(/'/g, "\\'")}' and mimeType='${FOLDER}' and trashed=false`, fields: 'files(id,name)' });
+  if (b.files.length === 0) die(`no folder "${name}" in My Drive yet`);
+  for (const f of b.files) console.log(`${f.id}  ${f.name}`);
+}
+
+const commands = { signin, refresh, folder, audit, mark, changes, revisions, dup, signout };
 const cmd = commands[process.argv[2]];
 if (!cmd) die(`commands: ${Object.keys(commands).join(', ')}`);
 await cmd().catch((e) => die(e.message));

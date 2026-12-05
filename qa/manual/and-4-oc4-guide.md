@@ -1,7 +1,7 @@
 # OC-4: the Drive API check before slice AND-4
 
 slice: AND-4 (prerequisite, D-2700; AND-1's `qa/manual/and-1-checklist.md` OC-4)
-checked by: owner (steps A and B done 2026-12-05; C…H not yet run)
+checked by: owner (steps A, B and C done 2026-12-05; D…H not yet run)
 
 This check answers D-2700's nine questions about Google Drive before the AND-4 contract and red tests are written. It
 needs your Google account, your Mac with Google Drive for desktop, and about an hour, plus one more minute 8 days later.
@@ -164,7 +164,7 @@ project, the Android client and `~/.config/tegg/google-oauth.properties`: AND-4'
 
 ## Results
 
-Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: ___
+Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: **yes**, `.tegg/` uploaded (2026-12-05: a 541-file vault, `--seed 4 --notes 300 --images 20 --small-images`, fully on Drive in about 1.5 minutes: 16 folders, 541 files)
 
 1. **OAuth client type and redirect on Android** (D-2702): Android client, custom URI scheme box present: **yes**
    (under Advanced settings, marked "not recommended for Android clients"; enabled); sign-in route worked: **yes**
@@ -177,7 +177,7 @@ Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: ___
 
 5. **A Tegg save on the Mac as Drive sees it** (D1, D2 tables; update / delete + create / temp file renamed):
 
-6. **`.tegg-tmp` files uploaded by the Mac client:** ___
+6. **`.tegg-tmp` files uploaded by the Mac client:** at rest after generating: **0** (Tegg's own saves: see D1…D4)
 7. **Two Drive files with one name, as the Mac shows them:** ___
 8. **`revisions.list` on `.md` files:** works: yes / no; revisions listed: ___
-9. **`md5Checksum` on every `.md`:** `.md` without it: ___ of ___
+9. **`md5Checksum` on every `.md`:** `.md` without it: **0 of 520**
