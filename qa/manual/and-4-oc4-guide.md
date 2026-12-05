@@ -175,7 +175,17 @@ Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: **yes**, `
 3. **Access token lifetime** (`expires_in`): **3599** s
 4. **Change list** (D3…D6 tables: how trashes, moves and renames appear):
 
+   - **D4, a title rename in Tegg** (2026-12-05; done as the first edit: `Articles/Jídlo rozpočet kůň.md` → `… kůň 1.md`,
+     with 6 backlinks rewritten): the renamed note appears as **a new Drive file** (new id, `createdTime` of the rename)
+     **plus the old file trashed** (`trashed: true`, old id), not as a move; the create was listed 3 s before the trash.
+     The 6 notes whose links were rewritten appear as **updates in place** (same id, original `createdTime`, new md5).
+     The three parent folders appear as changes too (no md5). The local `.DS_Store` never reached Drive.
+
 5. **A Tegg save on the Mac as Drive sees it** (D1, D2 tables; update / delete + create / temp file renamed):
+
+   - From D4's rewritten backlinks: a Tegg save of an existing note (temp file renamed over it) is **an update in
+     place**: same id, new md5, `version` raised. No `.tegg-tmp` name appeared in the change list. D1 (a body edit) still
+     to confirm.
 
 6. **`.tegg-tmp` files uploaded by the Mac client:** at rest after generating: **0** (Tegg's own saves: see D1…D4)
 7. **Two Drive files with one name, as the Mac shows them:** ___
