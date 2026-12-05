@@ -88,9 +88,12 @@ async function signin() {
   else {
     console.log('If Google shows an error page instead of the consent screen, copy its error text into the guide (item 1) and stop here.');
     const rl = createInterface({ input: process.stdin, output: process.stdout });
-    const pasted = (await rl.question('Paste the app.tegg.preview:/oauth2redirect?… address (guide step B3): ')).trim();
+    const pasted = (await rl.question('Paste the app.tegg.preview:/oauth2redirect?… address, or just its code (guide step B3): ')).trim();
     rl.close();
-    back = new URL(pasted.replace(/^app\.tegg\.preview:\//, 'https://redirect.invalid/'));
+    // Accept the whole address, a copied `location:` header line, or the bare code (`4/0A…`).
+    const q = pasted.includes('?') ? pasted.slice(pasted.indexOf('?') + 1) : pasted.includes('code=') ? pasted : `code=${encodeURIComponent(pasted)}&state=${state}`;
+    back = new URL(`https://redirect.invalid/?${q.replace(/["'\s]/g, '')}`);
+    if (!back.searchParams.get('code') && !back.searchParams.get('error')) die('no code= found in what was pasted');
   }
   server?.close();
   if (back.searchParams.get('error')) die(`Google answered error=${back.searchParams.get('error')}`);

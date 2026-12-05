@@ -1,7 +1,7 @@
 # OC-4: the Drive API check before slice AND-4
 
 slice: AND-4 (prerequisite, D-2700; AND-1's `qa/manual/and-1-checklist.md` OC-4)
-checked by: owner (not yet run)
+checked by: owner (steps A and B done 2026-12-05; C…H not yet run)
 
 This check answers D-2700's nine questions about Google Drive before the AND-4 contract and red tests are written. It
 needs your Google account, your Mac with Google Drive for desktop, and about an hour, plus one more minute 8 days later.
@@ -166,11 +166,13 @@ project, the Android client and `~/.config/tegg/google-oauth.properties`: AND-4'
 
 Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: ___
 
-1. **OAuth client type and redirect on Android** (D-2702): Android client, custom URI scheme box present: ___; sign-in
-   route worked: yes / no; error text if not: ___
-2. **Consent screen status and refresh-token lifetime:** Testing: `refresh_token_expires_in` ___, `refresh` after 8 days: ___;
+1. **OAuth client type and redirect on Android** (D-2702): Android client, custom URI scheme box present: **yes**
+   (under Advanced settings, marked "not recommended for Android clients"; enabled); sign-in route worked: **yes**
+   (2026-12-05, PKCE, redirect `app.tegg.preview:/oauth2redirect`, scope `drive` granted, refresh token received). On
+   the Mac, Chrome lands on google.com after the consent; the code is read from the redirect in the developer tools.
+2. **Consent screen status and refresh-token lifetime:** Testing: `refresh_token_expires_in` **604799** (7 days), `refresh` after 8 days: ___;
    In production: `refresh` after 8 days: ___
-3. **Access token lifetime** (`expires_in`): ___ s
+3. **Access token lifetime** (`expires_in`): **3599** s
 4. **Change list** (D3…D6 tables: how trashes, moves and renames appear):
 
 5. **A Tegg save on the Mac as Drive sees it** (D1, D2 tables; update / delete + create / temp file renamed):
