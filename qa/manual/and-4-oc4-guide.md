@@ -184,10 +184,12 @@ Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: **yes**, `
 5. **A Tegg save on the Mac as Drive sees it** (D1, D2 tables; update / delete + create / temp file renamed):
 
    - From D4's rewritten backlinks: a Tegg save of an existing note (temp file renamed over it) is **an update in
-     place**: same id, new md5, `version` raised. No `.tegg-tmp` name appeared in the change list. D1 (a body edit) still
-     to confirm.
+     place**: same id, new md5, `version` raised. No `.tegg-tmp` name appeared in the change list.
+   - **D1, a body edit in Tegg** (2026-12-05, `Articles/Jídlo rozpočet kůň 1.md`): confirmed, **an update in place**
+     (same id, new md5); the only other change is its folder (no md5). Two autosaves 10 s apart became two Drive
+     revisions, listed in the change list as one change.
 
 6. **`.tegg-tmp` files uploaded by the Mac client:** at rest after generating: **0** (Tegg's own saves: see D1…D4)
 7. **Two Drive files with one name, as the Mac shows them:** ___
-8. **`revisions.list` on `.md` files:** works: yes / no; revisions listed: ___
+8. **`revisions.list` on `.md` files:** works: **yes**; after D1, 3 revisions of `Articles/Jídlo rozpočet kůň 1.md`, each with its own `md5Checksum` (so D-2720's check can tell which revision is whose)
 9. **`md5Checksum` on every `.md`:** `.md` without it: **0 of 520**
