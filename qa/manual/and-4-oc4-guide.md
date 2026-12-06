@@ -1,7 +1,7 @@
 # OC-4: the Drive API check before slice AND-4
 
 slice: AND-4 (prerequisite, D-2700; AND-1's `qa/manual/and-1-checklist.md` OC-4)
-checked by: owner (steps A, B and C done 2026-12-05; D…H not yet run)
+checked by: owner (steps A…F done 2026-12-05/06; G and H not yet run)
 
 This check answers D-2700's nine questions about Google Drive before the AND-4 contract and red tests are written. It
 needs your Google account, your Mac with Google Drive for desktop, and about an hour, plus one more minute 8 days later.
@@ -186,6 +186,9 @@ Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: **yes**, `
      and the content change together (D4).
    - **D5, a Finder move** (2026-12-06, `Pages/Budget book school.md` → `Ideas/`): **a move of the same Drive file**
      (same id, same md5, original `createdTime`), plus both folders as changes.
+   - **D6, Move to trash on drive.google.com** (2026-12-06, `Pages/Ďábelské na.md`): **the same file with `trashed: true`**
+     (same id, same md5, parent still `Pages/`), not `removed`. On the Mac the file is simply gone from `Pages/`; it is
+     not moved into the vault's `.trash/`.
 
 5. **A Tegg save on the Mac as Drive sees it** (D1, D2 tables; update / delete + create / temp file renamed):
 
