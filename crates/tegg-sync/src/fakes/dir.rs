@@ -128,6 +128,22 @@ impl DirRemote {
         r
     }
 
+    /// The path under My Drive of `id` (contract §9.3's `path`), when it resolves.
+    fn rel_of(&self, id: &RemoteId) -> Option<String> {
+        self.item(id).ok().map(|it| it.path.strip_prefix("drive/").unwrap_or(&it.path).to_string())
+    }
+
+    /// The path under My Drive of `name` in `folder`.
+    fn rel_in(&self, folder: &RemoteId, name: &str) -> String {
+        match self.folder_path(folder) {
+            Ok(dir) => {
+                let dir = dir.strip_prefix("drive").unwrap_or(&dir).trim_start_matches('/').to_string();
+                if dir.is_empty() { name.to_string() } else { format!("{dir}/{name}") }
+            }
+            Err(_) => name.to_string(),
+        }
+    }
+
     fn log_bytes(&self, op: RemoteOp, id: &RemoteId, path: &str, n: usize, started: Instant) {
         let line = json!({"op": op_name(op), "id": id.0, "path": path, "bytes": n, "ms": started.elapsed().as_millis() as u64});
         let _ = append_local_file(&self.dir.join("requests.jsonl"), line.to_string().as_bytes());
@@ -352,7 +368,8 @@ impl Remote for DirRemote {
         let started = Instant::now();
         let it = {
             let _g = self.guard();
-            self.enter(RemoteOp::Download, Some(id), None)?;
+            let rel = self.rel_of(id);
+            self.enter(RemoteOp::Download, Some(id), rel.as_deref())?;
             self.item(id)?
         };
         // `holdDownload`: the download waits while ctl.json names its path (at most two minutes).
@@ -368,7 +385,8 @@ impl Remote for DirRemote {
     }
     fn create(&self, parent: &RemoteId, name: &str, bytes: &[u8]) -> Result<RemoteEntry, RemoteError> {
         let _g = self.guard();
-        self.enter(RemoteOp::Create, Some(parent), Some(name))?;
+        let rel = self.rel_in(parent, name);
+        self.enter(RemoteOp::Create, Some(parent), Some(&rel))?;
         let dir = self.folder_path(parent)?;
         let path = format!("{dir}/{name}");
         self.fs.create_new(&path, bytes).map_err(Self::io)?;
@@ -377,7 +395,8 @@ impl Remote for DirRemote {
     }
     fn update(&self, id: &RemoteId, bytes: &[u8]) -> Result<RemoteEntry, RemoteError> {
         let _g = self.guard();
-        self.enter(RemoteOp::Update, Some(id), None)?;
+        let rel = self.rel_of(id);
+        self.enter(RemoteOp::Update, Some(id), rel.as_deref())?;
         let it = self.item(id)?;
         let (old, _) = self.fs.read(&it.path).map_err(Self::io)?;
         let revs = self.dir.join("revisions").join(&id.0);
@@ -401,7 +420,8 @@ impl Remote for DirRemote {
     }
     fn create_folder(&self, parent: &RemoteId, name: &str) -> Result<RemoteEntry, RemoteError> {
         let _g = self.guard();
-        self.enter(RemoteOp::CreateFolder, Some(parent), Some(name))?;
+        let rel = self.rel_in(parent, name);
+        self.enter(RemoteOp::CreateFolder, Some(parent), Some(&rel))?;
         let path = format!("{}/{name}", self.folder_path(parent)?);
         self.fs.create_dir_new(&path).map_err(Self::io)?;
         let id = self.id_of(&path).ok_or(RemoteError::NotFound)?;
@@ -409,7 +429,8 @@ impl Remote for DirRemote {
     }
     fn move_to(&self, id: &RemoteId, _from: &RemoteId, to: &RemoteId, name: &str) -> Result<RemoteEntry, RemoteError> {
         let _g = self.guard();
-        self.enter(RemoteOp::Move, Some(id), Some(name))?;
+        let rel = self.rel_in(to, name);
+        self.enter(RemoteOp::Move, Some(id), Some(&rel))?;
         let it = self.item(id)?;
         let to_path = format!("{}/{name}", self.folder_path(to)?);
         self.fs.rename_no_replace(&it.path, &to_path).map_err(Self::io)?;
@@ -417,7 +438,8 @@ impl Remote for DirRemote {
     }
     fn trash(&self, id: &RemoteId) -> Result<RemoteEntry, RemoteError> {
         let _g = self.guard();
-        self.enter(RemoteOp::Trash, Some(id), None)?;
+        let rel = self.rel_of(id);
+        self.enter(RemoteOp::Trash, Some(id), rel.as_deref())?;
         let it = self.item(id)?;
         if !it.trashed {
             self.fs.rename_no_replace(&it.path, &format!("trash/{}", id.0)).map_err(Self::io)?;
