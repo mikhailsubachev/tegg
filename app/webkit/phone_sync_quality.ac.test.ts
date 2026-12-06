@@ -70,7 +70,7 @@ async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Pr
     await sleep(300);
   });
   // D-2785: mapa.png's fetch is held from the first load, so the placeholder stays.
-  await open('the status line and the placeholder', { vault: mediaVault(), route: `note/${P.vylet}`, sync: syncFake({ status: 'syncing', remaining: 12, remoteOnly: [{ path: P.png, size: 41_000 }], holdFetch: [P.png] }) }, ['[data-command="sync.open"]', 'figure[aria-label="mapa.png, not downloaded"]']);
+  await open('the status line and the placeholder', { vault: mediaVault(), route: `note/${P.vylet}`, sync: syncFake({ status: 'syncing', remaining: 12, remoteOnly: [{ path: P.png, size: 41_000 }], holdFetch: [P.png] }) }, ['[data-command="sync.open"]', 'figure[aria-label*="mapa.png"]']); // D-2788: the label is translated under the pseudo-locale
   await open('conflicts', { vault: mediaVault(), route: 'conflicts', sync: syncFake({ conflicts: CONFLICTS }) }, ['[data-command^="phone.conflict.keepFile:"]']);
 }
 

@@ -43,7 +43,7 @@ test('fr_att_01_ac18_not_downloaded_image_on_the_phone', async ({ page }) => {
     assert.equal(flat(await dl.innerText()), T.download, `${where}: the button reads Download`);
     const [f, col] = [await rect(fig), await rect(main(page).first())];
     assert.ok(f && col && f.width <= col.width + 0.5, `${where}: never wider than the column (${f?.width} ≤ ${col?.width})`);
-    const broken = await page.evaluate(() => [...document.querySelectorAll('img')].filter((i) => i.getClientRects().length > 0 && i.complete && i.naturalWidth === 0).length);
+    const broken = await page.evaluate(() => [...document.querySelectorAll('img')].filter((i) => !!i.getAttribute('src') && i.getClientRects().length > 0 && i.complete && i.naturalWidth === 0).length); // D-2788: an img without src (ProseMirror's separator) isn't an image
     assert.equal(broken, 0, `${where}: no broken image`);
     assert.equal(await page.getByText(/can.t be found|not found|missing/i).count(), 0, `${where}: no broken-media placeholder (R77)`);
   }
