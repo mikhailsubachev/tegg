@@ -2,9 +2,6 @@
 //! a vault folder and a remote folder together, file by file, behind the `Remote` trait (AR-04 AC-5, D-2707), with
 //! Google Drive as the first adapter (`drive`). No network code: requests go through a `Transport` the shell supplies
 //! (D-2705).
-//!
-//! COMPILE-ONLY STUBS (red tests, D-61): every item has the contract's signature and no behaviour. Bodies return empty
-//! or wrong values, never panic, so the AC tests fail on their assertions (TS-I1, tools/qa/CONTRACT.md §5.2).
 
 mod adapter;
 mod clock;

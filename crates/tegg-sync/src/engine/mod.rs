@@ -1,15 +1,26 @@
-//! §5: the run. Stubs: no behaviour; a run reports `NotPaired` and does nothing.
+//! §5: the engine. One run at a time brings the vault folder and the remote folder together, file by file: the remote's
+//! view (`scan`), the local scan (`scan`), the decision table (`plan`), the steps in their order (`exec`), conflict
+//! copies, groups and the revisions check (`copies`), and the statuses, retries and progress (`status`).
 
+mod copies;
+mod exec;
+mod plan;
+mod scan;
+mod status;
+
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use tegg_vault::{AppDirs, LocalFs, Vault, VaultError};
+use serde_json::{json, Value};
+use tegg_vault::{create_local_dir, read_local_file, AppDirs, LocalFs, Vault, VaultError};
 
 use crate::clock::Clock;
 use crate::overlay::SyncedFs;
-use crate::remote::Remote;
-use crate::rules::SkippedKind;
-use crate::state::{Pairing, SyncSettings};
+use crate::remote::{Remote, RemoteId};
+use crate::rules::{classify, PathClass, SkippedKind};
+use crate::state::{Class, Pairing, Record, Snapshot, StateStore, SyncSettings, STATE_SCHEMA};
+
 
 pub struct EngineOptions {
     pub remote: Arc<dyn Remote>,
@@ -148,77 +159,354 @@ pub trait Hooks: Send + Sync {
     fn at(&self, p: HookPoint<'_>) -> Result<(), Crash>;
 }
 
+/// §5.10: the largest file a fetch or `allAttachments` downloads without a tap.
+pub(crate) const FETCH_MAX: u64 = 100_000_000;
+
+type Sink = Box<dyn Fn(Vec<String>) + Send + Sync>;
+
+/// What the engine keeps between runs, besides the records.
+pub(crate) struct Shared {
+    pub pairing: Option<Pairing>,
+    pub settings: SyncSettings,
+    pub snap: Snapshot,
+    pub conflicts: Vec<SyncConflict>,
+    /// Keyed by the remote id, so a change list can update it (§5.2).
+    pub skipped: BTreeMap<RemoteId, SkippedItem>,
+    pub status: SyncStatus,
+    /// `DriveFull` until an upload succeeds (§5.11).
+    pub full: bool,
+}
+
 pub struct Engine {
-    _opts: EngineOptions,
+    pub(crate) opts: EngineOptions,
+    pub(crate) store: StateStore,
+    pub(crate) shared: Mutex<Shared>,
+    /// One run, fetch or keep at a time (§5.1).
+    run_lock: Mutex<()>,
+    /// The overlay's Drive-only files: path → size (§5.10).
+    pub(crate) remote_only: Arc<Mutex<BTreeMap<String, u64>>>,
+    sinks: Mutex<Vec<Sink>>,
 }
 
-fn nothing() -> RunReport {
-    RunReport { outcome: RunOutcome::Stopped(SyncStatus::NotPaired), transfers: Transfers::default(), written: Vec::new(), new_conflicts: Vec::new() }
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-fn not_implemented() -> std::io::Error {
-    std::io::Error::new(std::io::ErrorKind::Unsupported, "tegg-sync: not implemented (stub)")
+fn kind_name(k: ConflictKind) -> &'static str {
+    match k {
+        ConflictKind::Both => "both",
+        ConflictKind::DeletedElsewhere => "deletedElsewhere",
+        ConflictKind::DeletedHere => "deletedHere",
+        ConflictKind::Settings => "settings",
+    }
+}
+
+fn kind_of(s: &str) -> Option<ConflictKind> {
+    Some(match s {
+        "both" => ConflictKind::Both,
+        "deletedElsewhere" => ConflictKind::DeletedElsewhere,
+        "deletedHere" => ConflictKind::DeletedHere,
+        "settings" => ConflictKind::Settings,
+        _ => return None,
+    })
+}
+
+fn skipped_name(k: SkippedKind) -> &'static str {
+    match k {
+        SkippedKind::Doc => "doc",
+        SkippedKind::Sheet => "sheet",
+        SkippedKind::Slides => "slides",
+        SkippedKind::Form => "form",
+        SkippedKind::Drawing => "drawing",
+        SkippedKind::Shortcut => "shortcut",
+        SkippedKind::GoogleOther => "googleOther",
+        SkippedKind::Name => "name",
+    }
+}
+
+fn skipped_of(s: &str) -> Option<SkippedKind> {
+    Some(match s {
+        "doc" => SkippedKind::Doc,
+        "sheet" => SkippedKind::Sheet,
+        "slides" => SkippedKind::Slides,
+        "form" => SkippedKind::Form,
+        "drawing" => SkippedKind::Drawing,
+        "shortcut" => SkippedKind::Shortcut,
+        "googleOther" => SkippedKind::GoogleOther,
+        "name" => SkippedKind::Name,
+        _ => return None,
+    })
+}
+
+pub(crate) fn status_name(s: &SyncStatus) -> &'static str {
+    match s {
+        SyncStatus::UpToDate | SyncStatus::Syncing { .. } => "upToDate",
+        SyncStatus::Offline => "offline",
+        SyncStatus::Retrying => "retrying",
+        SyncStatus::Paused => "paused",
+        SyncStatus::NeedsSignIn => "needsSignIn",
+        SyncStatus::FolderGone => "folderGone",
+        SyncStatus::DriveFull => "driveFull",
+        SyncStatus::SignedOut => "signedOut",
+        SyncStatus::NotPaired => "notPaired",
+    }
+}
+
+fn status_of(s: &str) -> SyncStatus {
+    match s {
+        "offline" => SyncStatus::Offline,
+        "retrying" => SyncStatus::Retrying,
+        "paused" => SyncStatus::Paused,
+        "needsSignIn" => SyncStatus::NeedsSignIn,
+        "folderGone" => SyncStatus::FolderGone,
+        "driveFull" => SyncStatus::DriveFull,
+        "signedOut" => SyncStatus::SignedOut,
+        _ => SyncStatus::UpToDate,
+    }
+}
+
+/// The `FileVersion` a record stands for (size and BLAKE3; `same_content` ignores the mtime).
+pub(crate) fn record_version(r: &Record) -> Option<tegg_vault::FileVersion> {
+    let h = r.hash.as_deref()?;
+    let mut hash = [0u8; 32];
+    if h.len() != 64 {
+        return None;
+    }
+    for (i, b) in hash.iter_mut().enumerate() {
+        *b = u8::from_str_radix(&h[2 * i..2 * i + 2], 16).ok()?;
+    }
+    Some(tegg_vault::FileVersion { mtime_ns: r.mtime.unwrap_or(0) as i128, size: r.size, hash })
+}
+
+pub(crate) fn class_of(path: &str) -> Class {
+    match classify(path) {
+        PathClass::Full | PathClass::Ignored => Class::Full,
+        PathClass::OnDemand => Class::OnDemand,
+        PathClass::NeverDownloaded => Class::Never,
+    }
 }
 
 impl Engine {
     /// Loads §6; a bad state is "lost" (§6.3).
     pub fn open(opts: EngineOptions) -> Result<Engine, std::io::Error> {
-        Ok(Engine { _opts: opts })
+        let store = StateStore::new(&opts.state_dir);
+        let pairing = store.pairing();
+        let snap = match store.load() {
+            Some(s) => s,
+            // A first run that didn't finish keeps its finished downloads (§5.8); any other lost state starts over.
+            None if pairing.as_ref().is_some_and(|p| !p.first_run_done) => store.journal_only(),
+            None => {
+                store.discard_journal();
+                Snapshot { schema: STATE_SCHEMA, ..Snapshot::default() }
+            }
+        };
+        let settings = store.settings();
+        let conflicts = store
+            .read_json("conflicts.json")
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|c| {
+                Some(SyncConflict {
+                    kind: kind_of(c["kind"].as_str()?)?,
+                    path: c["path"].as_str()?.to_string(),
+                    copy: c["copy"].as_str().map(String::from),
+                    found_at: c["foundAt"].as_str().unwrap_or("").to_string(),
+                })
+            })
+            .collect();
+        let skipped = store
+            .read_json("skipped.json")
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|c| {
+                Some((
+                    RemoteId(c["id"].as_str()?.to_string()),
+                    SkippedItem { name: c["name"].as_str()?.to_string(), path: c["path"].as_str().unwrap_or("").to_string(), kind: skipped_of(c["kind"].as_str()?)? },
+                ))
+            })
+            .collect();
+        let st = store.read_json("status.json");
+        let full = st.as_ref().and_then(|v| v["full"].as_bool()).unwrap_or(false);
+        let status = match (&pairing, &st) {
+            (None, _) => SyncStatus::NotPaired,
+            (Some(_), Some(v)) => status_of(v["status"].as_str().unwrap_or("")),
+            (Some(_), None) => SyncStatus::UpToDate,
+        };
+        let engine = Engine {
+            opts,
+            store,
+            shared: Mutex::new(Shared { pairing, settings, snap, conflicts, skipped, status, full }),
+            run_lock: Mutex::new(()),
+            remote_only: Arc::new(Mutex::new(BTreeMap::new())),
+            sinks: Mutex::new(Vec::new()),
+        };
+        engine.refresh_overlay();
+        Ok(engine)
     }
-    /// Writes pairing.json (§6.1).
-    pub fn pair(&self, _p: Pairing) -> std::io::Result<()> {
-        Err(not_implemented())
+
+    /// The `SyncedFs` over the vault's `LocalFs` that this engine keeps up to date (§5.10; D-2761).
+    pub fn overlay(&self, inner: LocalFs) -> SyncedFs {
+        SyncedFs::new(inner, self.remote_only.clone())
     }
+
+    /// Writes pairing.json (§6.1), and settings.json and conflicts.json when they don't exist yet.
+    pub fn pair(&self, p: Pairing) -> std::io::Result<()> {
+        self.store.save_pairing(&p)?;
+        if !self.store.exists("settings.json") {
+            self.store.save_settings(&SyncSettings::default())?;
+        }
+        if !self.store.exists("conflicts.json") {
+            self.store.write_json("conflicts.json", &json!([]))?;
+        }
+        let mut s = lock(&self.shared);
+        s.pairing = Some(p);
+        if s.status == SyncStatus::NotPaired {
+            s.status = SyncStatus::UpToDate;
+        }
+        Ok(())
+    }
+
     /// FR-VLT-01 AC-30, AC-31 (§5.8).
-    pub fn first_run(&self, _root: &Path, _dirs: &AppDirs) -> RunReport {
-        nothing()
+    pub fn first_run(&self, root: &Path, dirs: &AppDirs) -> RunReport {
+        let _g = lock(&self.run_lock);
+        self.first_run_locked(root, dirs)
     }
+
     /// One at a time; a second call waits.
-    pub fn run(&self, _vault: &Vault, _mode: RunMode) -> RunReport {
-        nothing()
+    pub fn run(&self, vault: &Vault, mode: RunMode) -> RunReport {
+        let _g = lock(&self.run_lock);
+        exec::run(self, vault, mode, None)
     }
+
     /// §5.10.
-    pub fn fetch(&self, _vault: &Vault, _path: &str, _tap: bool) -> Result<(), FetchError> {
-        Err(FetchError::Offline)
+    pub fn fetch(&self, vault: &Vault, path: &str, tap: bool) -> Result<(), FetchError> {
+        let _g = lock(&self.run_lock);
+        exec::fetch(self, vault, path, tap)
     }
+
     /// Stat only, hashes only what moved (RA23).
-    pub fn pending(&self, _vault: &Vault) -> usize {
-        0
+    pub fn pending(&self, vault: &Vault) -> usize {
+        let records = lock(&self.shared).snap.records.clone();
+        scan::pending(vault, &records)
     }
+
     pub fn status(&self) -> SyncStatus {
-        SyncStatus::NotPaired
+        lock(&self.shared).status.clone()
     }
+
     pub fn conflicts(&self) -> Vec<SyncConflict> {
-        Vec::new()
+        lock(&self.shared).conflicts.clone()
     }
+
     /// §5.7.
-    pub fn keep(&self, _vault: &Vault, _path: &str, _keep: Keep) -> Result<(), VaultError> {
-        Err(VaultError::NotImplemented)
+    pub fn keep(&self, vault: &Vault, path: &str, keep: Keep) -> Result<(), VaultError> {
+        let _g = lock(&self.run_lock);
+        copies::keep(self, vault, path, keep)
     }
+
     pub fn skipped(&self) -> Vec<SkippedItem> {
-        Vec::new()
+        lock(&self.shared).skipped.values().cloned().collect()
     }
+
     /// { path, size }.
     pub fn remote_only(&self) -> Vec<RemoteOnly> {
-        Vec::new()
+        lock(&self.remote_only).iter().map(|(p, s)| RemoteOnly { path: p.clone(), size: *s }).collect()
     }
-    /// RA23's `{count} files`.
+
+    /// RA23's `{count} files`: the files in step with the remote.
     pub fn files_in_step(&self) -> usize {
-        0
+        lock(&self.shared).snap.records.len()
     }
+
     /// RFC 3339 with offset.
     pub fn last_synced(&self) -> Option<String> {
-        None
+        lock(&self.shared).snap.last_synced.clone()
     }
+
     pub fn settings(&self) -> SyncSettings {
-        SyncSettings { auto: false, all_attachments: false }
+        lock(&self.shared).settings.clone()
     }
-    pub fn set_settings(&self, _s: SyncSettings) -> std::io::Result<()> {
-        Err(not_implemented())
+
+    pub fn set_settings(&self, s: SyncSettings) -> std::io::Result<()> {
+        self.store.save_settings(&s)?;
+        lock(&self.shared).settings = s;
+        Ok(())
     }
-    /// Red-test reading (RT): the `SyncedFs` over the vault's `LocalFs` that this engine keeps up to date (§5.10); the
-    /// shell passes it to `Vault::open_on` / `Core::open_on`. Stub: a plain pass-through.
-    pub fn overlay(&self, inner: LocalFs) -> SyncedFs {
-        SyncedFs::wrap(inner)
+
+    /// `DriveSync::start`: a sink the engine calls with every vault path it writes (§5.1).
+    pub(crate) fn add_sink(&self, sink: Sink) {
+        lock(&self.sinks).push(sink);
+    }
+
+    /// The paths a step wrote, renamed or deleted: to `EngineOptions::report` and every sink (AR-04 AC-3).
+    pub(crate) fn report(&self, paths: Vec<String>) {
+        if paths.is_empty() {
+            return;
+        }
+        if let Some(r) = &self.opts.report {
+            r(paths.clone());
+        }
+        for s in lock(&self.sinks).iter() {
+            s(paths.clone());
+        }
+    }
+
+    /// The overlay's set from the records: every file the phone doesn't hold (§5.10).
+    pub(crate) fn refresh_overlay(&self) {
+        let set: BTreeMap<String, u64> =
+            lock(&self.shared).snap.records.iter().filter(|(_, r)| r.hash.is_none() && r.class != Class::Full).map(|(p, r)| (p.clone(), r.size)).collect();
+        *lock(&self.remote_only) = set;
+    }
+
+    pub(crate) fn save_conflicts(&self) {
+        let rows: Vec<Value> = lock(&self.shared)
+            .conflicts
+            .iter()
+            .map(|c| json!({"kind": kind_name(c.kind), "path": c.path, "copy": c.copy, "foundAt": c.found_at}))
+            .collect();
+        let _ = self.store.write_json("conflicts.json", &Value::Array(rows));
+    }
+
+    pub(crate) fn save_skipped(&self) {
+        let rows: Vec<Value> = lock(&self.shared)
+            .skipped
+            .iter()
+            .map(|(id, s)| json!({"id": id.0, "name": s.name, "path": s.path, "kind": skipped_name(s.kind)}))
+            .collect();
+        let _ = self.store.write_json("skipped.json", &Value::Array(rows));
+    }
+
+    pub(crate) fn save_status(&self) {
+        let (status, full) = {
+            let s = lock(&self.shared);
+            (s.status.clone(), s.full)
+        };
+        let _ = self.store.write_json("status.json", &json!({"status": status_name(&status), "full": full}));
+    }
+
+    fn first_run_locked(&self, root: &Path, dirs: &AppDirs) -> RunReport {
+        let Some(pairing) = lock(&self.shared).pairing.clone() else {
+            return status::report_of(RunOutcome::Stopped(SyncStatus::NotPaired));
+        };
+        let _ = pairing;
+        if !root.is_dir() && create_local_dir(root).is_err() {
+            return status::report_of(RunOutcome::Stopped(SyncStatus::Retrying));
+        }
+        // `.tegg/vault.yml` first, on the bare folder, so the vault can be opened (§5.8).
+        let mut pre = None;
+        if read_local_file(&root.join(".tegg/vault.yml")).is_none() {
+            match exec::first_vault_yml(self, root) {
+                Ok(view) => pre = Some(view),
+                Err(out) => return out,
+            }
+        }
+        let fs = self.overlay(LocalFs::new(root));
+        let vault = match Vault::open_on(root, Box::new(fs), dirs) {
+            Ok(v) => v,
+            Err(_) => return status::report_of(RunOutcome::Stopped(SyncStatus::FolderGone)),
+        };
+        exec::run(self, &vault, RunMode::FirstRun, pre)
     }
 }

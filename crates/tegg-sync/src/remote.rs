@@ -1,4 +1,4 @@
-//! §3: the `Remote` trait, the engine's only view of Drive (D-2707). Stubs: types only.
+//! §3: the `Remote` trait, the engine's only view of Drive (D-2707).
 
 use serde::{Deserialize, Serialize};
 
@@ -132,8 +132,8 @@ pub enum RemoteOp {
 }
 
 impl RemoteOp {
-    /// Download, Create, Update, Trash, Move, CreateFolder, DownloadRevision. Stub: false.
+    /// Download, Create, Update, Trash, Move, CreateFolder, DownloadRevision.
     pub fn is_transfer(self) -> bool {
-        false
+        matches!(self, RemoteOp::Download | RemoteOp::Create | RemoteOp::Update | RemoteOp::Trash | RemoteOp::Move | RemoteOp::CreateFolder | RemoteOp::DownloadRevision)
     }
 }

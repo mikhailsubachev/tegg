@@ -6,8 +6,9 @@ publish.workspace = true
 description = "Tegg core: the sync engine behind a remote interface, Google Drive first (docs/contracts/android-sync.md)"
 
 # Platform-neutral (AR-03 AC-16, D-2705): no Tauri, no Android, no HTTP, TLS or socket crate. Vault files go through
-# tegg-vault only (AR-04 AC-6). The build adds the contract's md-5, sha2, base64 and url (§2.1); the compile-only stubs
-# need none of them yet.
+# tegg-vault only (AR-04 AC-6). §2.1's list: md-5 (Drive's checksums), sha2 (PKCE), base64, url (parsing only). BLAKE3
+# (the record's hash, the multipart boundary; D-2770) comes through tegg-vault's `FileVersion`, so the direct list
+# stays the one `tests/ac_static.rs` checks.
 [dependencies]
 tegg-format = { path = "../tegg-format" }
 tegg-vault = { path = "../tegg-vault" }
@@ -15,6 +16,10 @@ chrono.workspace = true
 chrono-tz.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
+md-5 = "0.10"
+sha2 = "0.10"
+base64 = "0.22"
+url = "2"
 
 [features]
 # §2.1, §9: MemRemote, StubTransport, DirRemote, FakeClock (tests; the app on Android under not(preview), CP-17).

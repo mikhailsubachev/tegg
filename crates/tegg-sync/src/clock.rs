@@ -1,4 +1,4 @@
-//! §9.4: the engine's clock.
+//! §9.4: the engine's clock (the copy names' time, `foundAt`, `lastSynced`, the retry waits of §5.11).
 
 use std::time::Duration;
 
@@ -9,12 +9,14 @@ pub trait Clock: Send + Sync {
     fn sleep(&self, d: Duration);
 }
 
-/// The real clock. Stub: the Unix epoch, and no sleep.
+/// The real clock: the local time with its offset, and a real sleep.
 pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> DateTime<FixedOffset> {
-        DateTime::from_timestamp(0, 0).unwrap_or_default().fixed_offset()
+        chrono::Local::now().fixed_offset()
     }
-    fn sleep(&self, _d: Duration) {}
+    fn sleep(&self, d: Duration) {
+        std::thread::sleep(d);
+    }
 }

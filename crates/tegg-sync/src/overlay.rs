@@ -1,33 +1,96 @@
-//! §5.10: `SyncedFs`, the `VaultFs` that lists Drive-only files as placeholders. Stub: passes everything through to the
-//! inner `LocalFs` and lists no Drive-only file.
+//! §5.10: `SyncedFs`, the `VaultFs` that lists Drive-only files as placeholders (D-2712, D-2713). It wraps the vault's
+//! `LocalFs`; the engine keeps its set of Drive-only files (path → size) up to date after each run and fetch.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
+use std::sync::{Arc, Mutex};
 
-use tegg_vault::{FileVersion, FsEntry, LocalFs, VaultFs};
+use tegg_vault::{fold_name, FileVersion, FsEntry, LocalFs, VaultFs};
 
 pub struct SyncedFs {
     inner: LocalFs,
+    remote: Arc<Mutex<BTreeMap<String, u64>>>,
 }
 
 impl SyncedFs {
-    /// Red-test reading (RT): the contract names no constructor; the engine makes it (`Engine::overlay`), so the engine
-    /// can update its set of Drive-only files after each run and fetch.
-    pub(crate) fn wrap(inner: LocalFs) -> SyncedFs {
-        SyncedFs { inner }
+    /// Made by `Engine::overlay`, which shares its set of Drive-only files with it.
+    pub(crate) fn new(inner: LocalFs, remote: Arc<Mutex<BTreeMap<String, u64>>>) -> SyncedFs {
+        SyncedFs { inner, remote }
+    }
+
+    fn remote(&self) -> BTreeMap<String, u64> {
+        self.remote.lock().map(|g| g.clone()).unwrap_or_else(|e| e.into_inner().clone())
+    }
+
+    /// The size of a Drive-only file at `path` (key-compared) that isn't on disk.
+    fn placeholder(&self, path: &str) -> Option<u64> {
+        let k = fold_name(path.trim_matches('/'));
+        let set = self.remote();
+        let size = set.iter().find(|(p, _)| fold_name(p) == k).map(|(_, s)| *s)?;
+        match self.inner.stat(path) {
+            Ok(Some(_)) => None,
+            _ => Some(size),
+        }
+    }
+
+    /// Adds the Drive-only files (and their folders) under `dir` (`None`: everywhere) that the listing lacks.
+    fn add(&self, mut out: Vec<FsEntry>, dir: Option<&str>) -> Vec<FsEntry> {
+        let set = self.remote();
+        if set.is_empty() {
+            return out;
+        }
+        let mut have: BTreeSet<String> = out.iter().map(|e| match e {
+            FsEntry::File { path } | FsEntry::Dir { path } => fold_name(path),
+        }).collect();
+        for p in set.keys() {
+            let parts: Vec<&str> = p.split('/').collect();
+            match dir {
+                None => {
+                    for i in 1..parts.len() {
+                        let d = parts[..i].join("/");
+                        if have.insert(fold_name(&d)) {
+                            out.push(FsEntry::Dir { path: d });
+                        }
+                    }
+                    if have.insert(fold_name(p)) {
+                        out.push(FsEntry::File { path: p.clone() });
+                    }
+                }
+                Some(dir) => {
+                    let dir = dir.trim_matches('/');
+                    let rest = if dir.is_empty() { Some(p.as_str()) } else { p.strip_prefix(&format!("{dir}/")) };
+                    let Some(rest) = rest else { continue };
+                    let (entry, is_dir) = match rest.split_once('/') {
+                        Some((first, _)) => (if dir.is_empty() { first.to_string() } else { format!("{dir}/{first}") }, true),
+                        None => (p.clone(), false),
+                    };
+                    if have.insert(fold_name(&entry)) {
+                        out.push(if is_dir { FsEntry::Dir { path: entry } } else { FsEntry::File { path: entry } });
+                    }
+                }
+            }
+        }
+        out
     }
 }
 
 impl VaultFs for SyncedFs {
     fn list(&self) -> io::Result<Vec<FsEntry>> {
-        self.inner.list()
+        Ok(self.add(self.inner.list()?, None))
     }
     fn list_dir(&self, dir: &str) -> io::Result<Vec<FsEntry>> {
-        self.inner.list_dir(dir)
+        Ok(self.add(self.inner.list_dir(dir)?, Some(dir)))
     }
     fn read(&self, path: &str) -> io::Result<(Vec<u8>, FileVersion)> {
+        if self.placeholder(path).is_some() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, format!("{path}: only on Google Drive")));
+        }
         self.inner.read(path)
     }
     fn version(&self, path: &str) -> io::Result<Option<FileVersion>> {
+        if self.placeholder(path).is_some() {
+            return Ok(None);
+        }
         self.inner.version(path)
     }
     fn replace(&self, path: &str, bytes: &[u8]) -> io::Result<FileVersion> {
@@ -52,9 +115,18 @@ impl VaultFs for SyncedFs {
         self.inner.remove_empty_dir(path)
     }
     fn is_placeholder(&self, path: &str) -> io::Result<bool> {
-        self.inner.is_placeholder(path)
+        if self.placeholder(path).is_some() {
+            return Ok(true);
+        }
+        match self.inner.is_placeholder(path) {
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(false),
+            other => other,
+        }
     }
     fn stat(&self, path: &str) -> io::Result<Option<(i128, u64)>> {
+        if let Some(size) = self.placeholder(path) {
+            return Ok(Some((0, size)));
+        }
         self.inner.stat(path)
     }
     fn watch(&self, sink: tegg_vault::ChangeSink) -> io::Result<Option<tegg_vault::WatchGuard>> {
@@ -76,9 +148,16 @@ impl VaultFs for SyncedFs {
         self.inner.create_dir_new(path)
     }
     fn is_dir(&self, path: &str) -> io::Result<bool> {
-        self.inner.is_dir(path)
+        if self.inner.is_dir(path)? {
+            return Ok(true);
+        }
+        let k = format!("{}/", fold_name(path.trim_matches('/')));
+        Ok(self.remote().keys().any(|p| fold_name(p).starts_with(&k)))
     }
     fn nfd_name(&self, path: &str) -> io::Result<bool> {
         self.inner.nfd_name(path)
+    }
+    fn rename_over(&self, from: &str, to: &str) -> io::Result<()> {
+        self.inner.rename_over(from, to)
     }
 }
