@@ -23,6 +23,7 @@ fakes = []
 [dev-dependencies]
 tegg-sync = { path = ".", features = ["fakes"] }
 tegg-core = { path = "../tegg-core" }
+gen-vault = { path = "../../tools/gen-vault" }
 tegg-vault = { path = "../tegg-vault" }
 tegg-format = { path = "../tegg-format" }
 tempfile.workspace = true

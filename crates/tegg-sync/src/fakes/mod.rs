@@ -133,6 +133,8 @@ impl MemRemote {
     /// Call k and every call after it fail.
     pub fn fail_from(&self, _k: usize, _e: RemoteError) {}
     pub fn fail_op(&self, _op: RemoteOp, _times: usize, _e: RemoteError) {}
+    /// Red-test reading (RT): ends every fault set by `fail_call`, `fail_from` and `fail_op` (a cut run's next run).
+    pub fn heal(&self) {}
     /// Runs before call k is served (FR-SYN-20 AC-10).
     pub fn on_call(&self, _k: usize, _f: Box<dyn FnOnce() + Send>) {}
     pub fn offline(&self, _on: bool) {}
