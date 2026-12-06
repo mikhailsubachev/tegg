@@ -31,8 +31,8 @@ const fetches = async (core: Awaited<ReturnType<typeof startSyncPhone>>, path: s
 // ------------------------------------------------------------------------------------------------ FR-ATT-01 AC-18
 
 test('fr_att_01_ac18_not_downloaded_image_on_the_phone', async ({ page }) => {
-  const core = await startSyncPhone(page, { vault: vault(), route: `note/${P.vylet}`, sync: syncFake({ remoteOnly: remote }) });
-  await core.holdFetch(P.png);
+  // D-2785: mapa.png's fetch is held from the first load, so the placeholder stays while it is checked.
+  const core = await startSyncPhone(page, { vault: vault(), route: `note/${P.vylet}`, sync: syncFake({ remoteOnly: remote, holdFetch: [P.png] }) });
   const before = await fileStateOf(core);
   assert.ok(await h1Is(page, 'Výlet', 5000), 'Výlet opens');
   for (const [where, route] of [['Výlet', null], ['the Image page', `note/${P.mapa}`]] as const) {
@@ -81,6 +81,8 @@ test('fr_vlt_03_ac7_opening_a_note_fetches_what_it_shows', async ({ page }) => {
   assert.deepEqual(await fetches(core, BIG), [], 'a 120 MB file isn\'t fetched by showing it');
   const b = await must(big.locator('[data-command^="attachment.download:"]'), 'its Download button');
   assert.equal(flat(await b.innerText()), T.downloadSize('120 MB'), `the button reads "${T.downloadSize('120 MB')}"`);
+  // D-2785: the download is held, so the placeholder is still there for the offline check below.
+  await core.holdFetch(BIG);
   await b.click();
   assert.deepEqual(await eventually(() => fetches(core, BIG), (x) => x.length > 0, 2000), [{ path: BIG, tap: true }], 'the tap downloads it');
   // offline: Available when online, no error

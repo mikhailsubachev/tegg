@@ -69,9 +69,8 @@ async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Pr
     await page.locator('[data-command="sync.useFolder"]').first().click().catch(() => undefined);
     await sleep(300);
   });
-  await open('the status line and the placeholder', { vault: mediaVault(), route: `note/${P.vylet}`, sync: syncFake({ status: 'syncing', remaining: 12, remoteOnly: [{ path: P.png, size: 41_000 }] }) }, ['[data-command="sync.open"]', 'figure[aria-label="mapa.png, not downloaded"]'], async (_page, core) => {
-    await core.holdFetch(P.png);
-  });
+  // D-2785: mapa.png's fetch is held from the first load, so the placeholder stays.
+  await open('the status line and the placeholder', { vault: mediaVault(), route: `note/${P.vylet}`, sync: syncFake({ status: 'syncing', remaining: 12, remoteOnly: [{ path: P.png, size: 41_000 }], holdFetch: [P.png] }) }, ['[data-command="sync.open"]', 'figure[aria-label="mapa.png, not downloaded"]']);
   await open('conflicts', { vault: mediaVault(), route: 'conflicts', sync: syncFake({ conflicts: CONFLICTS }) }, ['[data-command^="phone.conflict.keepFile:"]']);
 }
 
@@ -128,8 +127,7 @@ test('fr_ux_08_ac32_talkback_and_sync', async ({ page, browser }) => {
   assert.equal(await line.getAttribute('aria-live'), 'polite', 'polite');
   assert.equal(flat(await line.innerText()), T.syncing(5), 'the status carries its text');
   const media = await phonePage(browser);
-  const m = await startSyncPhone(media, { vault: syncVault((_f, bin) => { delete bin[P.png]; }), route: `note/${P.vylet}`, sync: syncFake({ remoteOnly: [{ path: P.png, size: 41_000 }] }) });
-  await m.holdFetch(P.png);
+  await startSyncPhone(media, { vault: syncVault((_f, bin) => { delete bin[P.png]; }), route: `note/${P.vylet}`, sync: syncFake({ remoteOnly: [{ path: P.png, size: 41_000 }], holdFetch: [P.png] }) });
   await must(media.getByRole('figure', { name: 'mapa.png, not downloaded' }), 'the figure "mapa.png, not downloaded"', 5000);
   await media.close();
   const setup = await phonePage(browser);

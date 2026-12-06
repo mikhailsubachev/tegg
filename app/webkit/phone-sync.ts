@@ -36,8 +36,10 @@ export type SyncFakeOptions = Partial<Omit<SyncStateDto, 'conflicts' | 'skippedI
   preview?: Record<string, { name: string; files: number }>;
   /** Milliseconds `sync_pair` takes (the first run). */
   pairMs?: number;
+  /** Paths whose `sync_fetch` is held from the page's first load until `releaseFetch(path)` (D-2785). */
+  holdFetch?: string[];
 };
-export type SyncFake = { init: SyncStateDto; signedIn: boolean; drive: DriveTree; preview: Record<string, { name: string; files: number }>; pairMs: number };
+export type SyncFake = { init: SyncStateDto; signedIn: boolean; drive: DriveTree; preview: Record<string, { name: string; files: number }>; pairMs: number; holdFetch: string[] };
 
 export const ACCOUNT = 'test@example.invalid';
 export const FOLDER = 'My Drive/Tegg/sync';
@@ -72,7 +74,7 @@ export function syncFake(o: SyncFakeOptions = {}): SyncFake {
     auto: o.auto ?? true, allAttachments: o.allAttachments ?? false, conflicts: o.conflicts ?? [], skippedItems, remoteOnly,
   };
   if (init.route === 'shared') Object.assign(init, { status: 'signedOut', account: null, folderPath: null, files: 0, lastSynced: null });
-  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300 };
+  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300, holdFetch: o.holdFetch ?? [] };
 }
 
 /** In-page (serialized): the sync commands of §10.1 on the fake core. */
@@ -82,7 +84,7 @@ function installSync(cfg: SyncFake) {
   if (!x) return;
   const clone = (v: unknown) => JSON.parse(JSON.stringify(v));
   const s = (w.__teggSync = {
-    state: clone(cfg.init), signedIn: cfg.signedIn, held: {} as Record<string, (() => void)[]>, heldPaths: [] as string[], fetched: [] as string[],
+    state: clone(cfg.init), signedIn: cfg.signedIn, held: {} as Record<string, (() => void)[]>, heldPaths: [...cfg.holdFetch] as string[], fetched: [] as string[],
     flushed: [] as number[], runId: 0, signals: [] as unknown[],
   });
   const emitStatus = () => x.emit('sync:status', { status: s.state.status, remaining: s.state.remaining });
@@ -140,7 +142,14 @@ function installSync(cfg: SyncFake) {
       s.state.status = 'upToDate';
       s.state.files = cfg.preview[a?.folderId]?.files ?? 0;
       emitStatus();
-      resolve(h.vault_current({}));
+      // D-2785: the first run leaves the new vault open, as the Android shell does: the vault in
+      // `files/synced/<name>/` (startSyncPhone offers `syncVault()` there), then `vault:start` with state `open`.
+      const path = `/data/user/0/app.tegg.desktop/files/synced/${String(a?.name ?? 'sync')}`;
+      Promise.resolve()
+        .then(() => (h.vault_current({}) ? null : h.vault_open({ path })))
+        .catch(() => null)
+        .then(() => { if (w.__teggAndroidSet) w.__teggAndroidSet({ state: 'open' }); })
+        .then(() => resolve(h.vault_current({})));
     };
     setTimeout(tick, step);
   });
@@ -211,6 +220,8 @@ export async function startSyncPhone(page: Page, o: PhoneOptions & { sync?: Sync
     vault: o.vault === undefined ? syncVault() : o.vault,
     vaultPath: shared ? '/storage/emulated/0/Documents/sync' : SYNCED_PATH,
     ...o,
+    // D-2785: the folder `sync_pair` opens when a test starts without a vault.
+    dirs: { [SYNCED_PATH]: syncVault(), ...o.dirs },
     beforeGoto: async () => {
       await page.addInitScript(installSync, sync);
       await o.beforeGoto?.();

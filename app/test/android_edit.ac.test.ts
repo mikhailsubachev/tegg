@@ -103,10 +103,11 @@ test('ar_03_ac15_platform_layer_after_and3', async () => {
   for (const c of ONLY) assert.ok(!excluded.includes(c), `${c} is not refused on Android`);
   assert.ok(existsSync(COMMANDS_JSON), `${COMMANDS_JSON} exists (the Rust AR-03 AC-9 test writes it)`);
   const lists = JSON.parse(readFileSync(COMMANDS_JSON, 'utf8')) as { DESKTOP: string[]; ANDROID: string[]; ANDROID_ONLY: string[] };
-  assert.deepEqual(lists.ANDROID_ONLY, ONLY, 'ANDROID_ONLY is AND-2\'s six plus §2.2\'s four, in order');
+  // D-2785: later slices (AND-4) append their own Android-only commands, so AND-2's six and AND-3's four come first, in order.
+  assert.deepEqual(lists.ANDROID_ONLY.slice(0, ONLY.length), ONLY, 'ANDROID_ONLY starts with AND-2\'s six plus §2.2\'s four, in order');
   const at = lists.ANDROID.indexOf('trash_restore');
   assert.ok(at > 0 && lists.ANDROID[at - 1] === 'object_trash', `ANDROID has trash_restore right after object_trash: ${lists.ANDROID.slice(Math.max(0, at - 2), at + 2).join(', ')}`);
-  assert.deepEqual(lists.ANDROID.slice(-ONLY.length), ONLY, 'ANDROID ends with the ten ANDROID_ONLY commands');
+  assert.deepEqual(lists.ANDROID.slice(-lists.ANDROID_ONLY.length), lists.ANDROID_ONLY, 'ANDROID ends with the ANDROID_ONLY commands');
   const pw = await load('../ui/test/phone-writes.ts');
   const R = (pw?.READ_COMMANDS ?? []) as string[];
   for (const c of ['android_recovery_put', 'android_recovery_get', 'android_recovery_drop', 'android_ime']) assert.ok(R.includes(c), `READ_COMMANDS lists ${c} (§2.5)`);
