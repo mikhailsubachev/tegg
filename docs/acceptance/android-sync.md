@@ -8,14 +8,14 @@ See [README](README.md) for conventions. Slice **AND-4 "Built-in Google Drive sy
 - attachments on demand, Settings › Sync, a status line, the Conflicts view's sync rows (board `Mobile` section 4, Y1…Y3);
 - network calls as the second allowed exception to NFR-SEC-01: opt-in, Google's API hosts only (D-2002).
 
-**Status: approved, 2026-12-04** (owner: "Approve all"). AP-2200…AP-2232 (end of this file) are decided as proposed (D-2700…D-2732, BRD v1.350): AP-22nn is D-27nn, the same last two digits. A criterion that names an AP follows its **proposal**, which is now that decision. The names used here (`tegg-sync`, `Remote`, `Transport`, `MemRemote`, `DirRemote`, `StubTransport`, the `sync_*` commands, the `sync.*` ids and keys, `settings/sync`, `TEGG_TEST_REMOTE`, `google-oauth.properties`) are proposals for the contract `docs/contracts/android-sync.md`, written after approval.
+**Status: approved, 2026-12-04** (owner: "Approve all"). AP-2200…AP-2232 (end of this file) are decided as proposed (D-2700…D-2732, BRD v1.350): AP-22nn is D-27nn, the same last two digits. A criterion that names an AP follows its **proposal**, which is now that decision. The names used here (`tegg-sync`, `Remote`, `Transport`, `MemRemote`, `DirRemote`, `StubTransport`, the `sync_*` commands, the `sync.*` ids and keys, `settings/sync`, `TEGG_TEST_REMOTE`, `google-oauth.properties`) were proposals for the contract `docs/contracts/android-sync.md`, now accepted (2026-12-06, CP-1…CP-24 → D-2733…D-2756, BRD v1.351). **AC fixes after the contract (D-2733…D-2756)** are applied in place; the list is at the end of "Changes that follow the approval".
 
 **Sources of the screens.** The owner's board `Mobile` (and `MobileDark`), section 4 "Sync (AND-4)": Y1 Settings › Sync, Y2 Conflicts, Y3 the syncing status line. There is no Y4…Y6. Board text is design input only; all its content is invented.
 
 ## Prerequisites
 
 Found while writing these criteria. Each blocks a later step, not the approval of this file.
-- **OC-4 never ran (AP-2200).** `qa/manual/and-1-checklist.md` OC-4 is unchecked and spike AND-0 item 7 is open (`spikes/android/FINDINGS.md`). Nothing about the Drive API in this file was checked against Google. OC-4 must run before the contract's Drive section and before the red tests, as OC-2 did for AND-3 (D-2500, D-2526). It runs on a test Drive folder holding a copy of a generated vault, never the real vault (D-62). AP-2200 lists what it must record.
+- **OC-4 ran on 2026-12-05/06, steps A…G** (`qa/manual/and-4-oc4-guide.md` § Results); step H, the 8-day sign-in check, is still open (D-2752). The text below is the state before it: **OC-4 never ran (AP-2200).** `qa/manual/and-1-checklist.md` OC-4 is unchecked and spike AND-0 item 7 is open (`spikes/android/FINDINGS.md`). Nothing about the Drive API in this file was checked against Google. OC-4 must run before the contract's Drive section and before the red tests, as OC-2 did for AND-3 (D-2500, D-2526). It runs on a test Drive folder holding a copy of a generated vault, never the real vault (D-62). AP-2200 lists what it must record.
 - **The owner's Google Cloud project and OAuth client don't exist yet.** An Android OAuth client is bound to the package name and the signing certificate, so it needs the release keystore (D-2021) first. The client ID is kept outside the repository (AP-2201).
 - **AND-1's OC-1 never ran.** There are still no phone timings for D-2010, so AND-4's speed criteria are report-only bounds (AP-2227).
 - **AND-2's owner checks aren't recorded:** there is still no `qa/manual/and-2.md` (OC-5…OC-7, FR-UX-01 AC-9).
@@ -116,8 +116,8 @@ One run at a time per vault. A trigger during a run queues exactly one more run.
 | D5 | changed | changed, other bytes | **both changed:** the phone's version stays in place; Drive's version is written beside it as `<stem> (conflict <YYYY-MM-DD HH-mm>).<ext>` (AP-2214; under `.tegg/`, AP-2215); the copy is uploaded first, then the phone's version updates Drive's file; listed in Conflicts; the open note shows the banner (AP-2219) |
 | D6 | deleted | unchanged | the Drive file is trashed (`trashed: true`, never a permanent delete; AP-2216) |
 | D7 | deleted | changed | Drive's version is downloaded back to the path; listed `Changed elsewhere, deleted on this phone` |
-| D8 | unchanged | deleted | the local file is deleted. Like D9, this waits for a run that starts at least 2 minutes after the delete was first seen, with the path still missing on Drive (AP-2217) |
-| D9 | changed | deleted | after the same 2 minutes: the phone's file stays and is uploaded as a new Drive file at the same path; listed `Deleted elsewhere, changed on this phone`. If a Drive file appears at the path meanwhile, D5 applies instead |
+| D8 | unchanged | deleted | the local file is deleted in the run that sees the delete, after that run's downloads (D-2735: no wait) |
+| D9 | changed | deleted | in the run that sees the delete: the phone's file stays and is uploaded as a new Drive file at the same path; listed `Deleted elsewhere, changed on this phone`. If that run also sees a Drive file at the path, D5 applies instead (D-2735) |
 | D10 | deleted | deleted | the record is dropped |
 | D11 | new | absent | upload as a new Drive file, after checking the Drive folder for a file of that name (a create cut short may have made it) |
 | D12 | absent | new | download (Full class) or a record only (On demand, Never downloaded) |
@@ -127,7 +127,7 @@ One run at a time per vault. A trigger during a run queues exactly one more run.
 | D16 | no record (first run of a pairing, state lost) | both present | same bytes: a record; other bytes: as D5 |
 | D17 | no record | only one side | copied to the other side; **nothing is deleted or trashed anywhere** |
 
-A file that disappears at one path while the same bytes appear at another in the same run is a move (AP-2221): a local rename or a Drive move of the same file, with zero bytes transferred.
+A move transfers zero bytes (AP-2221, D-2737): a Drive move or rename of a recorded file ID is a local rename, whatever its bytes (the content rules then apply at the new path); on the phone, a file that disappears at one path while the same bytes appear at another in the same run is a Drive move of the same file ID.
 
 ### RA23. Settings › Sync (board Y1; FR-SET-01 AC-15, AC-16; AP-2226, AP-2228)
 
@@ -180,7 +180,7 @@ No text names a device (D-2510). `{time}` is when the phone found the conflict. 
 ### RA26. Routes, commands and controls (proposals for the contract)
 
 - **Routes (Android only):** `settings/sync`, `settings/sync/skipped`, `sync/setup` (FR-VLT-01 AC-30).
-- **IPC (Android only):** `sync_state` → the status, counts, account, folder, switches; event `sync:status`; `sync_now`; `sync_sign_in` (opens the browser, AP-2202); `sync_folders { parent? }` → Drive folders, each with `isVault`; `sync_pair { folderId, name }`; `sync_settings_set`; `sync_sign_out`; `sync_fetch { path }` (an attachment now); `sync_remove_vault`; `sync_conflict_keep { path }`. None is registered on the desktop (AR-03 AC-9's lists).
+- **IPC (Android only):** `sync_state` → the status, counts, account, folder, switches; event `sync:status`; `sync_now`; `sync_sign_in` (opens the browser, AP-2202); `sync_folders { parent? }` → Drive folders, each with `isVault`; `sync_pair { folderId, name }`; `sync_settings_set`; `sync_sign_out`; `sync_fetch { path }` (an attachment now); `sync_remove_vault`; `sync_conflict_keep { path, version? }`; `sync_signal { signal }` and `sync_preview { folderId }` (D-2747). None is registered on the desktop (AR-03 AC-9's lists).
 - **Control ids (FR-UX-03 AC-58's rule):** `sync.now`, `sync.signIn`, `sync.signOut`, `sync.auto`, `sync.allAttachments`, `sync.skipped`, `sync.remove`, `sync.open` (the status line), `sync.setup` (the chooser), `sync.useFolder`, `sync.start`, `attachment.download:<n>`, `phone.conflict.keepFile:<n>`, `phone.conflict.trashFile:<n>`.
 
 ### RA27. Strings (catalog keys, English text; NFR-OTH-02)
@@ -219,22 +219,22 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   *(L4s)* Test: `fr_syn_20_ac2_both_changed_keeps_both`
 - **AC-3** **Deletes on either side (RA22 D6…D10; AP-2216; T1).**
   - Rozpočet výletu unlinked on the phone (the test's own delete, unchanged on Drive): Drive's file gets `trashed: true`. No request in any test of this file is a permanent delete (`files.delete`, `emptyTrash`), and the Drive adapter has no code path that sends one (L1d, over every request the adapter can build).
-  - Drive trashes `Pages/Bez id.md`, unchanged on the phone: the first run after it keeps the local file; a run that starts 2 minutes (fake clock) after the trash was first seen deletes it (AP-2217). Nothing else changes.
-  - Drive trashes it, but the phone changed it: after the same 2 minutes, the phone's file stays and is uploaded as a new Drive file `Pages/Bez id.md`; `conflicts` lists `Deleted elsewhere, changed on this phone · kept`. When a Drive file appears at the path within the 2 minutes, D5 applies instead.
+  - Drive trashes `Pages/Bez id.md`, unchanged on the phone: the next run deletes it (D-2735). Nothing else changes.
+  - Drive trashes it, but the phone changed it: the next run keeps the phone's file and uploads it as a new Drive file `Pages/Bez id.md`; `conflicts` lists `Deleted elsewhere, changed on this phone · kept`. When that run also sees a new Drive file at the path, D5 applies instead.
   - The phone deletes it, but Drive changed it: Drive's version is downloaded back to `Pages/Bez id.md`; `conflicts` lists `Changed elsewhere, deleted on this phone · kept`.
   - Gone on both sides: the record is dropped, zero transfers.
   - Every local delete goes through the vault with the record's version as base: a file changed meanwhile is not deleted (D9 applies).
 
   *(L4s; L1d)* Test: `fr_syn_20_ac3_deletes_on_either_side`
-- **AC-4** **One save on the Mac is one change (AP-2217; OC-4; T1, T2).** Drive reports one Mac save of `Pages/Výlet.md` in each of these shapes (fixtures `tests/fixtures/sync/drive/`):
+- **AC-4** **One save on the Mac is one change (AP-2217; OC-4; D-2735, D-2739; T1, T2).** Drive reports one Mac save of `Pages/Výlet.md` in each of these shapes (fixtures `tests/fixtures/sync/drive/`; OC-4 saw only (a) for a save and (e) for a title rename):
   - (a) an update of the same file ID;
   - (b) the old file trashed and a new file ID with the same name, in one change page;
-  - (c) the same, but the trash in one change page and the new file in a page read 30 s later by a second run;
-  - (d) a new file `.Výlet.md.tegg-tmp`, then renamed to `Výlet.md`, with the old `Výlet.md` trashed.
+  - (d) a new file `.Výlet.md.tegg-tmp`, then renamed to `Výlet.md`, with the old `Výlet.md` trashed;
+  - (e) a title rename on the Mac: a new file ID at `Pages/Výlet 2.md` and the old `Pages/Výlet.md` trashed, the create listed first, once in one change page and once split over two runs.
 
   In each:
-  - the phone ends with one `Pages/Výlet.md` holding the new bytes, replaced by one rename; it is never deleted and created again, and there is no conflict copy;
-  - in (c) the first run doesn't delete the local file (the 2-minute rule), and the second run downloads the new bytes;
+  - in (a), (b) and (d) the phone ends with one `Pages/Výlet.md` holding the new bytes, replaced by one rename; it is never deleted and created again, and there is no conflict copy;
+  - in (e) the phone ends with `Pages/Výlet 2.md` and without `Pages/Výlet.md`; the new file is down before the old one is deleted (in the split case, a run may end with both until the next run); no conflict copy; an open Výlet follows by `id` (AND-3 FR-SYN-03 AC-43);
   - when the new bytes equal the phone's, nothing is downloaded;
   - the record points to the new file ID, so the phone's next edit updates that file, never the trashed one;
   - the temp file is never downloaded (RA20).
@@ -246,7 +246,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - `Poznámka.md` named once in NFC and once in NFD bytes: the same rule (names are compared in NFC);
   - `Plán.md` and `plán.md`: the same rule (names are compared case-folded, so the vault still opens on macOS);
   - two folders `Projekty` in one parent are read as one folder; a new phone file goes into the older one; Tegg merges, renames and trashes neither;
-  - resolving the pair in `conflicts` by keeping `Pages/Zápis.md` trashes B on Drive (`trashed: true`) in the next run.
+  - resolving the pair in `conflicts` by keeping `Pages/Zápis.md` moves the copy into `.trash/`; the next run moves B into Drive's `.trash/Pages/` (the same file ID, not `trashed: true`; D-2745).
 
   *(L4s)* Test: `fr_syn_20_ac5_two_files_with_one_name_on_drive`
 - **AC-6** **An interrupted run finishes later (T1).** A run with 40 transfers (20 downloads, 15 uploads, 3 trashes, 2 conflict copies) is cut, in turn, at each of its N remote calls (the fake fails call k and every call after it) and at each of its local writes. A full run follows each cut.
@@ -256,7 +256,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - After the next vault open, no `.tegg-tmp` file is left (FR-SYN-02 AC-4).
 
   *(L4s)* Test: `fr_syn_20_ac6_interrupted_run_finishes_later`
-- **AC-7** **Rebuilding the sync state by comparing both sides (RA22 D16, D17; T1).** After a settled run, the test deletes the sync state; in a second case it truncates the state file, and in a third it gives it an unknown schema version. Then: Výlet differs between the sides, `Pages/Jen tady.md` is only on the phone, `Pages/Jen na Drive.md` only on Drive, Rozpočet výletu is the same on both, and `mapa.png` is not downloaded. The next run:
+- **AC-7** **Rebuilding the sync state by comparing both sides (RA22 D16, D17; T1).** After a settled run, the test deletes the sync state's records (`state.json` and its journal; the pairing stays, D-2740); in a second case it truncates the state file, and in a third it gives it an unknown schema version. Then: Výlet differs between the sides, `Pages/Jen tady.md` is only on the phone, `Pages/Jen na Drive.md` only on Drive, Rozpočet výletu is the same on both, and `mapa.png` is not downloaded. The next run:
   - rebuilds the state, reading the phone's files to hash them;
   - transfers nothing for Rozpočet výletu and the other identical files;
   - copies Jen tady to Drive and Jen na Drive to the phone;
@@ -286,7 +286,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   *(L4s; L5p for the list)* Test: `fr_syn_20_ac11_what_tegg_does_not_sync`
 - **AC-12** **Offline, busy, full, gone (AP-2222, AP-2230; T1).** With a fake clock:
   - **No network:** the run ends within 10 s with `Offline`. Nothing on the phone changes; saving goes on (FR-SYN-07 AC-4); the first trigger after the network is back uploads the pending files.
-  - **Busy** (429, 403 `rateLimitExceeded` or 500 on one request): the request is retried after 1, 2, 4, 8 and 16 s. Success on the third try completes the run. After five failures the run ends with `Google Drive is busy. Tegg will try again.`, and what it already transferred stays done.
+  - **Busy** (429, 403 `rateLimitExceeded` or 500 on one request): the request is retried after 1, 2, 4, 8 and 16 s. Success on the third try completes the run. After six failed tries (the first and five retries, D-2746) the run ends with `Google Drive is busy. Tegg will try again.`, and what it already transferred stays done.
   - **Full** (403 `storageQuotaExceeded` on an upload): uploads stop, downloads go on, and the status is `Google Drive is full`. No local file changes because of it.
   - **Folder gone** (404 for the vault's folder, or it is trashed): sync stops with `The vault's Drive folder can't be found`, and nothing on the phone is deleted. A folder renamed or moved within My Drive keeps syncing, by its ID.
 
@@ -303,7 +303,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - both sides hold the same synced paths with the same bytes (RA20's ignored and not-downloaded files aside);
   - one more run makes zero transfers.
 
-  A failing case prints its seed and the shortest history that still fails. *(L2; L4s)* Test: `fr_syn_20_ac14_property_nothing_lost_both_sides_agree`
+  A failing case prints its seed and the shortest history that still fails. *(L2; L4s; in `ac_engine_prop.rs`, D-2756)* Test: `fr_syn_20_ac14_property_nothing_lost_both_sides_agree`
 - **AC-15** **An expired or revoked token (AP-2223; T1).**
   - An access token that has expired (401) is refreshed once, and the request is repeated; the run completes.
   - A refresh answered with `invalid_grant` stops the run. The status is `Sign in to Google again` (status line and Settings), and no request is sent until the owner signs in. Editing and saving go on. Nothing is deleted on either side.
@@ -315,7 +315,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
 
 - **AC-1** **Built-in sync only for vaults in Tegg's own storage (AP-2208).**
   - For a vault in shared storage, `settings/sync` shows only `Built-in sync works for vaults that Tegg keeps in its own storage. Set one up from Google Drive in the vault chooser.` `sync_pair` for a shared-storage vault is refused with `Unsupported`, and no request is sent.
-  - A synced vault's folder is under the app's private files dir (`files/vaults/<name>/`, AP-2208).
+  - A synced vault's folder is under the app's private files dir (`files/synced/<name>/`, AP-2208, D-2734).
   - A paired vault can't be paired again: `sync_pair` on it is refused.
   - The Mac is unchanged: none of RA26's IPC commands is registered on the desktop.
 
@@ -400,7 +400,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
     - `Keep theirs` writes the copy's text into Výlet (base: its version) and moves the copy to `.trash/`.
     - `Keep both` closes the banner, and the pair stays in `conflicts`.
     - `Compare` is AND-3's.
-  - Drive deletes it while it is open with an unsaved edit: the flush makes it D9, so after the 2-minute rule the note stays, is uploaded again, and is listed `Deleted elsewhere, changed on this phone · kept`. The local file is never deleted, and AND-3's deleted alert doesn't show.
+  - Drive deletes it while it is open with an unsaved edit: the flush makes it D9, so the run keeps the note, uploads it again, and is listed `Deleted elsewhere, changed on this phone · kept`. The local file is never deleted, and AND-3's deleted alert doesn't show.
 
   *(L5p; L4s)* Test: `fr_syn_03_ac47_open_note_when_both_changed`
 - **AC-48** **The index follows a run within 2 s (AR-04 AC-3; T2).** Each path a run writes is reported to the core through the sync adapter. Within 2 s of each write, `index_search`, the type counts and backlinks show it, with the watcher turned off in the test. The engine's own writes are never taken as phone changes (FR-SYN-06 AC-60). *(L4s)* Test: `fr_syn_03_ac48_index_follows_a_run`
@@ -414,9 +414,9 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
 
   On every platform, a file named `<stem> (conflict <YYYY-MM-DD HH-mm>).md` with ≥ 90 % equal lines and no shared `id` is listed as a possible copy of `<stem>.md` (FR-SYN-04 AC-2's hint list gains Tegg's own pattern, AP-2214; the Mac's core included). *(L4s; L5p; L4 for the pattern)* Test: `fr_syn_04_ac17_every_sync_pair_is_listed`
 - **AC-18** **Resolving sync conflicts (T1).**
-  - Both-changed pairs use AND-3's actions (FR-SYN-04 AC-14, AC-15). The next run trashes the dropped file on Drive (`trashed: true`) and leaves the kept one in step.
+  - Both-changed pairs use AND-3's actions (FR-SYN-04 AC-14, AC-15). The dropped file goes to `.trash/` (AND-3's actions), and the next run moves it into Drive's `.trash/` (the same file ID, D-2745) and leaves the kept one in step.
   - D7 and D9 rows: `Keep` removes the row, and the file stays on both sides. `Move to trash` calls `object_trash` with the file's version as base; the next run moves it on Drive.
-  - The Settings-file row: `Compare` shows both versions. `Keep this version` on the copy writes its bytes into `.tegg/pinned.yml` (base check) and moves the copy's folder to `.trash/`; on the file, it moves the copy's folder only.
+  - The Settings-file row: `Compare` shows both versions. `Keep this version` on the copy writes its bytes into `.tegg/pinned.yml` (base check) and moves the copy to `.trash/`; on the file, it moves the copy only. The stamp folder `.tegg/conflicts/<stamp>/` goes when it is empty (D-2744).
   - A file changed meanwhile refuses the action as editor FR-SYN-04 AC-11 says.
 
   *(L5p; L4s)* Test: `fr_syn_04_ac18_resolving_sync_conflicts`
@@ -476,7 +476,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - The sync state lives under the private files dir (`files/sync/<vault key>/`): the records, the change token, the pairing (account, Drive folder ID), the switches, the not-syncable list and the conflict rows.
   - None of it is in the vault folder or on Drive: the vault's listing equals Drive's synced listing, and `.tegg/` holds no sync file.
   - AND-1's backup exclusion (FR-STO-07 AC-14) covers it.
-  - Deleting it gives FR-SYN-20 AC-7.
+  - Deleting the records (`state.json` and its journal) gives FR-SYN-20 AC-7; the pairing, the switches and the conflict rows are separate files and stay. Deleting the whole folder unpairs the vault (D-2740).
 
   *(LA; L4s)* Test: `fr_sto_07_ac18_sync_state_is_machine_local`
 
@@ -550,7 +550,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   *(L5p; LA once)* Test: `fr_set_01_ac15_settings_sync`
 - **AC-16** **Sign out, and remove from this phone (AP-2223, AP-2228; T1).**
   - `Sign out of Google` asks `Sign out of Google? This phone keeps the vault. Sync stops until you sign in again.`; confirmed, the status is `Signed out` and no request follows. Signing in again with the same account resumes with only the pending changes.
-  - `Remove from this phone` with pending uploads or open conflicts is refused with `3 changes aren't on Google Drive yet. Sync first.` and removes nothing.
+  - `Remove from this phone` with pending uploads or open conflicts is refused with `3 changes aren't on Google Drive yet. Sync first.` (the count is the pending changes plus the open conflict rows, D-2754) and removes nothing.
   - With none, it asks `Remove “sync” from this phone? The vault stays on Google Drive.`; confirmed, it deletes the private vault folder, its index and its sync state, sends no request, and shows the chooser.
 
   *(L5p; L4s; LA once)* Test: `fr_set_01_ac16_sign_out_and_remove`
@@ -620,7 +620,7 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 
 ## Real-app tests (D-382)
 
-- `crates/tegg-sync/tests/`: `ac_engine.rs` (FR-SYN-20 AC-1…AC-15, FR-SYN-02 AC-18, AC-19, FR-SYN-03 AC-46, AC-48, FR-SYN-04 AC-17…AC-19, FR-SYN-06 AC-60, FR-SYN-07 AC-4, FR-FMT-07 AC-42, FR-FMT-12 AC-20, FR-VLT-01 AC-31, FR-VLT-03 AC-6, AR-04 AC-5), `ac_drive.rs` (the L1d parts), `prop_engine.rs` (FR-SYN-20 AC-14).
+- `crates/tegg-sync/tests/`: `ac_engine.rs` (FR-SYN-20 AC-1…AC-15, FR-SYN-02 AC-18, AC-19, FR-SYN-03 AC-46, AC-48, FR-SYN-04 AC-17…AC-19, FR-SYN-06 AC-60, FR-SYN-07 AC-4, FR-FMT-07 AC-42, FR-FMT-12 AC-20, FR-VLT-01 AC-31, FR-VLT-03 AC-6, AR-04 AC-5), `ac_drive.rs` (the L1d parts), `ac_engine_prop.rs` (FR-SYN-20 AC-14; D-2756).
 - `app/e2e-android/android_sync.ac.test.ts`: FR-SYN-21 AC-1, AC-2; FR-VLT-01 AC-30…AC-32; FR-VLT-03 AC-7; FR-SYN-06 AC-61; FR-SYN-07 AC-4; FR-STO-07 AC-18; FR-SET-01 AC-15, AC-16; FR-UX-07 AC-19; FR-UX-08 AC-32; FR-SYN-20 AC-13; NFR-SEC-01 AC-7, AC-8; AR-08 AC-9.
 - `app/e2e-android/nightly_android_sync.ac.test.ts`: FR-SYN-02 AC-19 (device part); NFR-PERF-08 AC-3.
 - The L5p tests are `app/webkit/phone_sync_*.ac.test.ts`, on WebKit and Chromium (D-2009). The APK checks are in `tools/qa/test/apk_check.ac.test.ts`; AR-08 AC-8's L1 part is in `app/test/release_plan.ac.test.ts`.
@@ -661,7 +661,8 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 - **android-phone.md (`AC-Test-Change`, still to do):** FR-SET-01 AC-14 (`Sync` is listed), RA9 (new routes), RA10 (`Conflicts` counts sync rows).
 - **android-edit.md:** none of its criteria changes; FR-SYN-04 AC-16 and OC-9 keep the separate app's case for shared-storage vaults.
 - **test-strategy (still to do):** layers L4s and L1d; `qa.config.json` gains `tegg-sync`'s tests (push) and its property test (nightly).
-- **Contract (still to do, after OC-4, D-2700):** `docs/contracts/android-sync.md`: the `Remote` and `Transport` traits, the record and state format, the fakes, the commands and events of RA26, the token store, the sign-in route, the perf marks.
+- **Contract:** done, `docs/contracts/android-sync.md`, accepted 2026-12-06 (CP-1…CP-24 → D-2733…D-2756, BRD v1.351), written after OC-4 steps A…G.
+- **AC fixes after the contract (D-2733…D-2756),** applied in this file (no tests existed yet, so no `AC-Test-Change`): (1) RA22 D8, D9, FR-SYN-20 AC-3, FR-SYN-03 AC-47: no 2-minute wait (D-2735). (2) FR-SYN-20 AC-4: shapes (a), (b), (d) and the title rename (e); (c) dropped (D-2739). (3) RA22's move sentence: Drive moves by file ID (D-2737). (4) FR-SYN-20 AC-5 and FR-SYN-04 AC-18: a resolved pair's dropped file is a Drive move into `.trash/`, not `trashed: true` (D-2745). (5) FR-SYN-04 AC-18: only the kept settings copy moves, the empty stamp folder goes (D-2744). (6) FR-SYN-20 AC-12: six tries (D-2746). (7) FR-SYN-21 AC-1: `files/synced/<name>/` (D-2734). (8) FR-SYN-20 AC-7, FR-STO-07 AC-18: the records are the state; the pairing stays (D-2740). (9) FR-SET-01 AC-16: the refusal's count (D-2754). (10) RA26: `sync_signal`, `sync_preview`, `sync_conflict_keep`'s `version` (D-2747). (11) FR-SYN-20 AC-14's file `ac_engine_prop.rs` (D-2756). (12) Prerequisites: OC-4 ran (steps A…G).
 
 ---
 
