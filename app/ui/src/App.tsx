@@ -524,19 +524,24 @@ export function App() {
   // Slice I2 (QA): an import writes the vault in batches, each a `vault:changed`; every one re-read the whole frame (types,
   // counts, the page's lists), and on a large vault those reads queued behind each other. While a run is live the
   // frame re-reads at most every 500 ms (the first change at once, the last one always), well within NFR-PERF-08.
+  // D-2802 (#189): a job writes file by file, one `vault:changed` each (ms4-jobs §1), so the same holds for every change
+  // at most every 100 ms: a single change is read at once as before, a burst once more at its end, not once per file
+  // (a tag rename of 6 notes queued ~45 reads ahead of the one that opens the renamed tag).
   const importBump = useRef<{ timer: ReturnType<typeof setTimeout> | null; pending: boolean }>({ timer: null, pending: false });
-  const bumpDuringImport = useCallback(() => {
-    const b = importBump.current;
+  const changeBump = useRef<{ timer: ReturnType<typeof setTimeout> | null; pending: boolean }>({ timer: null, pending: false });
+  const bumpThrottled = useCallback((b: { timer: ReturnType<typeof setTimeout> | null; pending: boolean }, ms: number) => {
     if (b.timer) { b.pending = true; return; }
     setRefresh((n) => n + 1);
     const tick = () => {
       if (!b.pending) { b.timer = null; return; }
       b.pending = false;
       setRefresh((n) => n + 1);
-      b.timer = setTimeout(tick, 500);
+      b.timer = setTimeout(tick, ms);
     };
-    b.timer = setTimeout(tick, 500);
+    b.timer = setTimeout(tick, ms);
   }, []);
+  const bumpDuringImport = useCallback(() => bumpThrottled(importBump.current, 500), [bumpThrottled]);
+  const bumpOnChange = useCallback(() => bumpThrottled(changeBump.current, 100), [bumpThrottled]);
   useEffect(() => {
     // A result after the cleanup is dropped: StrictMode runs this effect twice, and two `opened` calls would load the
     // landing page twice (NFR-PERF-05 AC-3: one link_resolve, one note_read).
@@ -573,7 +578,7 @@ export function App() {
       // The end of indexing changes what every page reads (a page opened while it ran saw part of the vault), but the
       // core sends no `vault:changed` for it: pages read again as after a change (bug v0.70, tag page; FR-UX-07).
       events.progress((p) => { setProgress(p); if (p.state === 'done') setRefresh((n) => n + 1); }),
-      events.changed(() => { if (importRunning()) bumpDuringImport(); else setRefresh((n) => n + 1); }),
+      events.changed(() => { if (importRunning()) bumpDuringImport(); else bumpOnChange(); }),
       // 5B (ms5-capture §1.4, §2.2): `Settings…` in the status menu and the Saved panel's `Open`.
       events.shellRoute((r) => { const parsed = parseRoute(r); if (parsed) void goRef.current?.(parsed); }),
     ];
