@@ -101,7 +101,8 @@ async function cold(env: Record<string, string> = {}, access: 'allow' | 'deny' =
   return launch({ keepPrivate: true, env, access });
 }
 const ok = <X>(r: { ok: boolean; v?: X; e?: unknown }, what: string): X => { assert.ok(r?.ok, `${what}: ${JSON.stringify(r?.e)}`); return r.v as X; };
-const bodyHas = (v: WebView, t: string) => v.eval<boolean>(`document.body.innerText.normalize('NFC').includes(${JSON.stringify(t.normalize('NFC'))})`);
+// D-2799: right after a cold start the document may still be loading (no body yet).
+const bodyHas = (v: WebView, t: string) => v.eval<boolean>(`(document.body?.innerText ?? '').normalize('NFC').includes(${JSON.stringify(t.normalize('NFC'))})`);
 const waitText = async (v: WebView, t: string, ms = 5000) => eventually(() => bodyHas(v, t), (x) => x, ms, 150);
 const fileExists = (p: string) => runAs(TEST_ID, `test -e ${quote(p)} && echo yes || echo no`, false).trim() === 'yes';
 const changedKeys = <X>(a: Record<string, X>, b: Record<string, X>) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
@@ -114,7 +115,9 @@ async function openNote(v: WebView, title: string) {
   assert.ok(await v.waitFor(`${FRAME} [data-command="goto.search"]`, 10_000), `${title}: the Search button`);
   await v.click(`${FRAME} [data-command="goto.search"]`);
   assert.ok(await v.waitFor(SEARCH_INPUT, 5000), `${title}: the Search query`);
-  await v.eval(`(() => { const i = document.querySelector('${SEARCH_INPUT}'); i.focus(); i.select(); return true; })()`);
+  // D-2799: the search field is replaced once while the vault settles, so the focus step is retried for up to 3 s.
+  const focused = await eventually(() => v.eval<boolean>(`(() => { const i = document.querySelector('${SEARCH_INPUT}'); if (!i) return false; i.focus(); i.select(); return true; })()`), (x) => x, 3000, 150);
+  assert.equal(focused, true, `${title}: the Search query takes the focus`);
   await v.type(title);
   const want = JSON.stringify(title.normalize('NFC'));
   const row = `[...document.querySelectorAll('main [aria-label="Search results"] a')].find((a) => (a.innerText ?? '').split('\\n')[0].trim().normalize('NFC') === ${want})`;
