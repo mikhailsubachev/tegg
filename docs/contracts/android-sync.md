@@ -3,7 +3,9 @@
 **Status: accepted, 2026-12-06** (owner: "Approve all"; CP-1…CP-24 → D-2733…D-2756, CP-n → D-(2732+n), BRD v1.351;
 the AC fixes they need are in `docs/acceptance/android-sync.md`). Written after OC-4 steps A…G
 (`qa/manual/and-4-oc4-guide.md` § Results, 2026-12-05/06), as D-2700 asks. Step H (the 8-day sign-in check, item 2) is
-still open; §18 lists what depends on it. §19 holds the points (CP-1…CP-24), now decided as proposed.
+still open; §18 lists what depends on it. §19 holds the points (CP-1…CP-24), now decided as proposed. **Amended
+2026-12-06** (BRD v1.352) by CP-1's TLS spike (D-2757…D-2759, `spikes/android-tls/FINDINGS.md`) and the red-test
+decisions D-2760…D-2784 (§21).
 
 Public interfaces of slice AND-4, for the test author (D-61) and the build. ACs: `docs/acceptance/android-sync.md`
 (approved 2026-12-04; RA20…RA27; FR-SYN-20 AC-1…AC-15, FR-SYN-21 AC-1, AC-2, FR-VLT-01 AC-30…AC-32, FR-VLT-03 AC-6, AC-7,
@@ -72,7 +74,7 @@ vault's own name rule (§5.9).
 ### 2.1 Dependencies and rules
 
 - Normal dependencies: `tegg-vault`, `tegg-format`, `serde`, `serde_json`, `chrono`, `chrono-tz`, `md-5`, `sha2` (PKCE),
-  `base64`, `url` (parsing only). No `tauri*`, `android*`, `jni`, `reqwest`, `hyper`, `rustls`, `native-tls`, `tokio`,
+  `blake3` (the record's `hash`, the multipart boundary; D-2770), `base64`, `url` (parsing only). No `tauri*`, `android*`, `jni`, `reqwest`, `hyper`, `rustls`, `native-tls`, `tokio`,
   `ureq`, socket or TLS crate (AR-03 AC-16; the check is `cargo tree -p tegg-sync -e normal,build`).
 - No `std::fs` and no `std::net` in `crates/tegg-sync/src/` (AR-04 AC-6, AR-04 AC-1's existing check extended to the crate).
   Vault files go through `tegg_vault::Vault` / `VaultFs`; machine-local files through `tegg_vault::{write_local_file,
@@ -190,7 +192,8 @@ pub trait Transport: Send + Sync {
 ```
 
 `drive::allowed_url(url: &str) -> bool` (pure, in `src/drive/hosts.rs`): true only for `https:` URLs whose host is
-exactly `www.googleapis.com` or `oauth2.googleapis.com`, with no user info, no explicit port and no IP literal. Every
+exactly `www.googleapis.com` or `oauth2.googleapis.com` (compared lower-cased), with no user info, no port other than
+the default (`:443` is the URL without a port, as the URL parser reads it) and no IP literal (D-2757). Every
 implementation calls it before anything else and answers `Refused` when false (NFR-SEC-01 AC-7). Redirects are never
 followed: a 3xx is returned as a response, and the adapter maps it to `Other`. No implementation logs headers or bodies
 (NFR-SEC-01 AC-8).
@@ -213,6 +216,7 @@ pub enum RunMode { Full, UploadOnly, FirstRun }
 
 impl Engine {
     pub fn open(opts: EngineOptions) -> Result<Engine, std::io::Error>;          // loads §6; a bad state is "lost" (§6.3)
+    pub fn overlay(&self, inner: LocalFs) -> SyncedFs;                            // the vault's VaultFs (§5.10; D-2761)
     pub fn pair(&self, p: Pairing) -> std::io::Result<()>;                        // writes pairing.json (§6.1)
     pub fn first_run(&self, root: &Path, dirs: &AppDirs) -> RunReport;            // FR-VLT-01 AC-30, AC-31 (§5.8)
     pub fn run(&self, vault: &Vault, mode: RunMode) -> RunReport;                 // one at a time; a second call waits
@@ -333,7 +337,8 @@ update, trash, move or folder create (FR-VLT-01 AC-31).
   `conflict_copy_path(path, stamp, taken)`; (2) `create()` it on Drive beside the original; (3) only then `update()` the
   original with the local bytes. The copy is Drive's bytes exactly, its `id` included. Its record points to its own new
   Drive file. A conflict row `Both` is added (§5.7). A second run makes no second copy: after step 3 both sides agree.
-- `rules::stamp(now)` is `YYYY-MM-DD HH-mm` in `EngineOptions::tz` at the moment the run found the conflict.
+- `rules::stamp(now: &DateTime<FixedOffset>, tz: Tz) -> String` is `YYYY-MM-DD HH-mm` in `tz` (the engine passes
+  `EngineOptions::tz`) at the moment the run found the conflict (D-2762).
   `conflict_copy_path("Pages/Výlet.md", "2026-10-14 12-00", taken)` = `Pages/Výlet (conflict 2026-10-14 12-00).md`, or
   ` (2)`, ` (3)`, … before the extension when taken (key-compared). A name without an extension gets the suffix at the
   end. Under `.tegg/` (D-2715) it is `.tegg/conflicts/<stamp>/<path below .tegg>`, with ` (2)` on the stamp folder when
@@ -484,6 +489,10 @@ is in the vault or on Drive; `.tegg/` holds no sync file. AND-1's backup exclusi
 "mtime" (ns) | null, "class": "full" | "onDemand" | "never" }`. `hash`/`mtime` are `null` while the file isn't on the
 phone.
 
+`StateStore::new(dir: &Path)` opens `files/sync/<vault key>/` (created on the first write). `Pairing` is
+`{ root: PathBuf, name, account_id, email, folder_id: RemoteId, folder_path, ancestors: Vec<RemoteId>, paired_at,
+first_run_done: bool }`, `pairing.json`'s fields in Rust (D-2762).
+
 ### 6.2 Writing
 
 - After each applied step the engine appends one journal line (synced) before it reports the path or starts the next
@@ -551,7 +560,9 @@ it gets an explicit skip.
 `DriveRemote::new(auth: Arc<DriveAuth>, transport: Arc<dyn Transport>)`. `API` = `https://www.googleapis.com/drive/v3`,
 `UPLOAD` = `https://www.googleapis.com/upload/drive/v3`. `FIELDS` = `id,name,mimeType,md5Checksum,size,parents,trashed,
 createdTime,modifiedTime` (the fields OC-4 read; item 9: every `.md` had `md5Checksum`). Every Drive request has
-`Authorization: Bearer <access token>`. Query values are percent-encoded; names inside `q` escape `\` and `'` with `\`.
+`Authorization: Bearer <access token>`. Query values are percent-encoded as `encodeURIComponent` does (a space is
+`%20`); names inside `q` escape `\` and `'` with `\`. Query parameters are written in the table's order, so a
+`StubTransport` route's prefix, query included, matches (D-2769).
 
 | `Remote` call | Request |
 | --- | --- |
@@ -681,6 +692,7 @@ impl MemRemote {
     pub fn calls(&self) -> usize;
     pub fn fail_call(&self, k: usize, e: RemoteError);          // the k-th call from now (1-based) fails
     pub fn fail_from(&self, k: usize, e: RemoteError);          // call k and every call after it fail
+    pub fn heal(&self);                                         // ends fail_from and fail_op (D-2762)
     pub fn fail_op(&self, op: RemoteOp, times: usize, e: RemoteError);
     pub fn on_call(&self, k: usize, f: Box<dyn FnOnce() + Send>);   // runs before call k is served (FR-SYN-20 AC-10)
     pub fn offline(&self, on: bool);  pub fn full(&self, on: bool);  pub fn revoked(&self, on: bool);
@@ -718,7 +730,7 @@ A folder in the app's private storage, so tests change "Drive" with `run-as` (D-
 | `revisions/<id>/<n>` | earlier bytes of updated files |
 | `snap/<n>.json` | the tree as of cursor `n`; `changes()` diffs the tree against it |
 | `ctl.json` | test control: `{ "offline": bool, "full": bool, "revoked": bool, "folderGone": bool, "fail": [{ "op", "status", "times" }], "holdDownload": "<path>" \| null }` |
-| `requests.jsonl` | one line per call: `{ "op", "id", "path", "bytes", "ms" }` (no token) |
+| `requests.jsonl` | one line per call: `{ "op", "id", "path", "bytes", "ms" }` (no token); `op` is `RemoteOp`'s name in camelCase (`account`, `children`, `changes`, `download`, `create`, `update`, `createFolder`, `move`, `trash`, …); the writes are `create`, `update`, `createFolder`, `move`, `trash` (D-2774) |
 
 File I/O goes through `tegg_vault::LocalFs` and the local-file functions (§2.1). The account is `test@example.invalid`.
 Its sign-in is instant and stores the fixture's fake refresh token `1//TEST-REFRESH` through the real token store
@@ -751,12 +763,12 @@ the desktop.
 | Command | Arguments | Returns, does |
 | --- | --- | --- |
 | `sync_state` | — | `SyncStateDto` (§10.2) for the open vault |
-| `sync_now` | — | `()`; RA21's `Sync now` (`Trigger::Manual`); refused `NotSignedIn` when signed out |
+| `sync_now` | — | `()`; RA21's `Sync now` (`Trigger::Manual`); refused `NotSignedIn` when signed out; offline it returns `()` and the run ends `Offline`, which the page reads from `sync_state` and `sync:status` (D-2781) |
 | `sync_signal` | `{ signal: 'flushed' \| 'hidden' \| 'visible' \| 'wrote', runId?: number }` | `()`; the page's part of RA21 and the flush (§10.5; **CP-15**) |
 | `sync_sign_in` | — | `{ email }` after the browser comes back (§11.1); `Cancelled`, `Offline` |
 | `sync_folders` | `{ parent?: string }` | `SyncFoldersDto` (My Drive when no parent) |
 | `sync_preview` | `{ folderId }` | `{ name, files }`: the sanitised name with ` (2)` when taken, and the Full file count (**CP-15**) |
-| `sync_pair` | `{ folderId, name }` | `VaultInfo` once the vault opens; starts the first run (§10.4) |
+| `sync_pair` | `{ folderId, name }` | `VaultInfo` once the vault opens; starts the first run (§10.4). A shared-storage vault is named by its path, which holds `/`: `Unsupported`, no request (D-2776) |
 | `sync_settings_set` | `{ auto?: boolean, allAttachments?: boolean }` | `()` |
 | `sync_sign_out` | — | `()`; §10.7 |
 | `sync_fetch` | `{ path, tap: boolean }` | `()` when queued; `TooLarge`, `NotRemoteOnly`, `Offline` |
@@ -845,6 +857,8 @@ backend, checked with `cargo tree -e features -i reqwest --target aarch64-linux-
 - `sync_sign_in`: random 32-byte verifier and 16-byte state (base64url), `sign_in_url`, the plugin's `signIn(url)`
   (§11.1), then `exchange`, then `account()` (the email, and `accountId` stored in `account.json` beside the token).
   The page never sees the URL with the code.
+- Before any sign-in the status is `NeedsSignIn` and the worker sends zero requests; after `sync_sign_out` it is
+  `SignedOut` (D-2772).
 - `sync_sign_out` (FR-SET-01 AC-16): `DriveAuth::sign_out` (one revoke), `tokenDrop` (file and Keystore key), status
   `SignedOut` for every pairing; the vault and the sync state stay. Signing in again with the same account resumes with
   only the pending changes; another account finds no folder (`FolderGone`).
@@ -907,7 +921,8 @@ plugin bridge doesn't log invoke payloads in a release build (NFR-SEC-01 AC-8).
 - `statusView(s: SyncStateDto): { title: string; text: string | null; line: string | null; action: 'signIn' | null }`:
   RA24's card title, its extra text (`sync.offlineText`, `sync.fullText`), the status line's text or `null` (only
   `syncing` with `remaining > 0`, `needsSignIn`, `folderGone`, `driveFull`), and the card's button.
-- `phoneConflictRows(index: Conflict[], sync: SyncConflictDto[]): ConflictRow[]`: the engine's rows first, in `foundAt`
+- `phoneConflictRows(index: Conflict[], sync: SyncConflictDto[]): ConflictRow[]` (a row is identified by its paths,
+  which the tests compare; D-2762): the engine's rows first, in `foundAt`
   order; then the index's pairs, without any whose files are all in one engine row (a conflict copy keeps the `id`, so
   the index also sees it as `duplicateId`). The drawer's count and the app bar's `{count} notes need a choice` use this
   list (FR-SYN-04 AC-17).
@@ -979,7 +994,9 @@ RA27's keys with RA27's texts, plus: `sync.kind.doc` `Google Doc`, `sync.kind.sh
 `Google Slides`, `sync.kind.form` `Google Form`, `sync.kind.drawing` `Google Drawing`, `sync.kind.shortcut` `Shortcut`,
 `sync.kind.googleOther` `Google Drive item`, `sync.kind.name` `Name not allowed on the phone`, `sync.mark` `Google Drive`
 (the Recent vaults mark). `Opening <name>…` and `This folder isn't a Tegg vault.` reuse AND-1's keys. The `{count}`
-messages use plural forms (D-133).
+messages use plural forms (D-133); English `one` forms: `Syncing 1 file…`, `1 file`, `1 attachment not downloaded`,
+`1 item Tegg doesn't sync`, `1 change isn't on Google Drive yet` (and `1 change isn't on Google Drive yet. Sync first.`),
+`1 note needs a choice` (D-2771).
 
 ## 13. Test hooks
 
@@ -990,8 +1007,8 @@ messages use plural forms (D-133).
 
 ### 13.2 L5p (`app/webkit/phone-sync.ts`)
 
-The fake core (AND-2 §14.1) answers the sync commands from `SyncFake`: `startPhone(page, { sync })` with `sync =
-syncFake({ route, status, account, folderPath, files, remoteOnly, conflicts, skipped, pending })`. Methods: `set(patch)`
+The fake core (AND-2 §14.1) answers the sync commands from `SyncFake`: `startSyncPhone(page, { sync, …startPhone's
+options })` (a wrapper over `startPhone`, D-2764) with `sync = syncFake({ route, status, account, folderPath, files, remoteOnly, conflicts, skipped, pending })`. Methods: `set(patch)`
 (then emits `sync:status`), `emit(event, payload)`, `holdFetch(path)` / `releaseFetch(path)` (emits `sync:fetched`),
 `calls()` (each sync command with its arguments), `run(start, plan)` (emits a run's `sync:status` sequence). The fake
 counts `note_write` before a run when the page answers `sync:flush` (FR-SYN-03 AC-47).
@@ -1046,7 +1063,8 @@ for media. Ids are `TEST-<name>`; all names synthetic. After OC-4 (**CP-7** for 
 `clientId`, or lies inside the repository. The plan gains `check-oauth` before `build-app` (only with the APK). `build-apk`
 gets `TEGG_GOOGLE_CLIENT_ID=<id>` in its environment and `-Ptegg.internet=true`; the shell reads it with
 `env!("TEGG_GOOGLE_CLIENT_ID")` under `cfg(all(target_os = "android", feature = "preview"))`, so a release can't build
-without it and the test APK holds none. `--no-apk` needs no client ID.
+without it and the test APK holds none. `--no-apk` needs no client ID. `releasePlan({ …, oauth })` takes
+`oauthConfig`'s result (D-2762).
 
 ### 15.2 Test APK
 
@@ -1066,8 +1084,9 @@ test in `test-env.json`.
 
 ### 15.4 L0 checks
 
-- AR-08 AC-8: no tracked file contains `.apps.googleusercontent.com` or `GOCSPX-` (`git grep -I`); in
-  `app/test/release_plan.ac.test.ts`, and a commit-level step `oauth-id-check` running the same grep.
+- AR-08 AC-8: no tracked file contains a client ID or secret, `git grep -I -E
+  '[0-9]+-[a-z0-9]{32}[.]apps[.]googleusercontent[.]com|GOCSPX-[A-Za-z0-9_-]{20,}'` (docs may name the suffixes, D-2767);
+  in `app/test/release_plan_oauth.ac.test.ts` (D-2768), and a commit-level step `oauth-id-check` running the same grep.
 - AR-04 AC-5 and AC-6, AR-03 AC-16: in `crates/tegg-sync/tests/ac_static.rs` (the forbidden words outside `src/drive/`,
   no `std::fs` / `std::net`, `cargo tree -p tegg-sync`).
 - NFR-SEC-01 AC-7: `app/src-tauri/tests/ac_android_network.rs` runs `cargo tree --target aarch64-linux-android -e
@@ -1098,9 +1117,11 @@ test in `test-env.json`.
   `phone_sync_conflicts.ac.test.ts` (FR-SYN-03 AC-47, FR-SYN-04 AC-17, AC-18, FR-SYN-20 AC-4's reload),
   `phone_sync_quality.ac.test.ts` (FR-UX-03 AC-63, FR-UX-08 AC-32, FR-UX-05 AC-32, NFR-OTH-02 AC-30, FR-SYN-07 AC-4,
   NFR-SEC-01 AC-7's L5p part).
-- **L1**: `app/test/android_sync.ac.test.ts` (§12.1's functions, the lists, the catalog), `app/test/release_plan.ac.test.ts`
-  (AR-08 AC-8), `tools/qa/test/apk_check.ac.test.ts` (NFR-SEC-01 AC-6, FR-SYN-20 AC-13's APK part).
-- **LA**: the ACs' `app/e2e-android/android_sync.ac.test.ts`, `nightly_android_sync.ac.test.ts`.
+- **L1**: `app/test/android_sync.ac.test.ts` (§12.1's functions, the lists, the catalog), `app/test/release_plan_oauth.ac.test.ts`
+  (AR-08 AC-8), `tools/qa/test/apk_check_sync.ac.test.ts` (NFR-SEC-01 AC-6, FR-SYN-20 AC-13's APK part, AR-08 AC-8, AC-9;
+  D-2768).
+- **LA**: the ACs' `app/e2e-android/android_sync.ac.test.ts`, `nightly_android_sync.ac.test.ts` (FR-SYN-02 AC-19, NFR-PERF-08
+  AC-3, FR-SYN-20 AC-13's 10 minutes, D-2778); helpers `app/e2e-android/helpers/drive.ts`.
 
 ## 17. Edits other files need (for the owner)
 
@@ -1194,3 +1215,19 @@ Drive's published shapes, and OC-12 records what differs.
   Mac's renamed file. Nothing is lost; the owner chooses.
 - **A Mac title rename across two runs** (the create in one, the trash in the next) leaves a short-lived `duplicateId`
   pair in Conflicts until the next run deletes the old file.
+
+## 21. Amendments after the red tests (2026-12-06, BRD v1.352)
+
+- **TLS (D-2757…D-2759).** CP-1's spike is GO: `rustls-platform-verifier` 0.7.1 (one copy, `cargo tree -d` in NFR-SEC-01
+  AC-2's test), `reqwest` `rustls-no-provider`, `rustls` with `ring`, Kotlin `TeggTls.init(context)` first in the storage
+  plugin's `load`, R8 keeps `org.rustls.platformverifier.**` and `TeggTls`'s native methods. The verifier's AAR is
+  committed with a pinned SHA-256 (no build-time download). Android's revocation checks reach `c.pki.goog` and
+  `o.pki.goog` over HTTP below `allowed_url`; NFR-SEC-01's Android exception names them. `allowed_url` accepts `:443`
+  and compares hosts lower-cased (§4). `ring` stays until rustls 0.24.
+- **Red-test decisions (D-2760…D-2784).** Stubs return wrong values (D-2760); `Engine::overlay` (§5.1, D-2761); the
+  signatures of §5.6, §6.1, §9.1, §12.1, §15.1 (D-2762); the L5p wrapper `startSyncPhone` (§13.2, D-2764); the OAuth
+  grep (§15.4, D-2767); the L1 test files and `ApkFacts`' `receivers`, `libHasClientId`, `libHasTestRemote` (§15.3,
+  D-2768); the query order (§8.1, D-2769); `blake3` (§2.1, D-2770); `one` forms (§12.9, D-2771); `NeedsSignIn` before a
+  sign-in (§10.7, D-2772); `requests.jsonl`'s `op` names (§9.3, D-2774); `sync_pair` with a path (§10.1, D-2776);
+  `sync_now` offline (§10.1, D-2781). The AC fixes are FR-SET-01 AC-15's 26 files (D-2765), FR-SYN-06 AC-61's
+  `mapa.png` (D-2777) and FR-SYN-20 AC-13's LA part in the nightly file (D-2778). §17's edits are done (D-2784).

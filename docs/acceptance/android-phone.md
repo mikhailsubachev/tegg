@@ -98,6 +98,7 @@ The layout is chosen by `layoutFor({ platform, width })`: `'phone'` for `android
 | `note/<path>` | the read view (AP-2051) | rows, cards, chips, links, pins |
 | `conflicts` | read-only (AP-2046) | drawer `Conflicts` while conflicts exist |
 | `settings` (new, Android only), `settings/appearance`, `settings/date-time`, `settings/vault`, `settings/storage` (new, Android only) | AP-2047 | drawer `Settings`; the version button's `Settings…` |
+| `settings/sync`, `settings/sync/skipped`, `sync/setup` (AND-4, Android only; android-sync.md RA23, FR-VLT-01 AC-30; D-2784) | Settings › Sync, the not-synced list, the setup flow | `settings`' `Sync` row; the status line; the chooser and the permission screen |
 | `chooser` and the start screens | AND-1 (RA3…RA5) | start; `Open folder as vault…` |
 | **Not offered:** `new/<type>`, `home`, `graph`, `graph/<path>`, `trash`, `type-settings/<key>`, `help/shortcuts`, `settings/shortcuts`, `settings/menu-bar`, `settings/trash-history`, `settings/previews`, `settings/backups` | land as an unknown route does (FR-UX-02's not-found rule); no control links to them | — |
 
@@ -105,7 +106,7 @@ The layout is chosen by `layoutFor({ platform, width })`: `'phone'` for `android
 
 Top to bottom:
 1. **Header:** the vault switcher `button` `Vault: <name>. Switch vault` (D-219's menu `Vaults`, FR-VLT-01 AC-29).
-2. **Entries:** `Inbox` (count), `Today`, `Tasks` (count), `Conflicts` (count, only while conflicts exist).
+2. **Entries:** `Inbox` (count), `Today`, `Tasks` (count), `Conflicts` (count, only while conflicts exist; from AND-4 it counts `phoneConflictRows`, the sync engine's rows first, then the index's pairs, android-sync.md FR-SYN-04 AC-17, D-2784).
 3. **`Pinned` section** (D-1429, D-1430), read-only (FR-HOM-02 AC-32).
 4. **`Types` section:** the desktop's Types list (FR-UX-02 AC-4 as changed by D-516), with counts and the same collation; no `New type`.
 5. **Entries:** `Tags`, `Queries` (count), `Settings`.
@@ -512,11 +513,11 @@ Proposals for the contract:
 
 ### FR-SET-01 Settings on the phone (adds to AC-1…AC-13)
 
-- **AC-14** **The phone's Settings (AP-2047).** Drawer `Settings` opens `settings`: the rows `Appearance`, `Date & time`, `Vault`, `Storage access`, and the footer `Tegg dev · Android`.
+- **AC-14** **The phone's Settings (AP-2047).** Drawer `Settings` opens `settings`: the rows `Appearance`, `Date & time`, `Vault`, from AND-4 `Sync` (android-sync.md FR-SET-01 AC-15, D-2784), `Storage access`, and the footer `Tegg dev · Android`.
   - **Vault:** the vault's name and path (user content), the default type as text (no control), and `Switch vault…` (→ the menu of FR-VLT-01 AC-29).
   - **Storage access:** `On` and `Open settings`, which calls `storage_access_settings` (LA: the foreground package becomes `com.android.settings`).
   - **Date & time:** changing `Date format` to `Long` changes the Inbox's dates within 1 s, stored per machine (D-566).
-  - **Not listed:** `Shortcuts`, `Menu bar and startup`, `Trash and history`, `Previews`, `Backups`, `Page width`, outline, Sync.
+  - **Not listed:** `Shortcuts`, `Menu bar and startup`, `Trash and history`, `Previews`, `Backups`, `Page width`, outline.
 
   `.tegg/vault.yml` and every other vault file stay untouched. *(L5p; LA for `Open settings`)* Test: `fr_set_01_ac14_settings_on_the_phone`
 

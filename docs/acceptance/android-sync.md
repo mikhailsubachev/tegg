@@ -294,9 +294,9 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
 - **AC-13** **When sync runs, and when it doesn't (RA21; AP-2224).**
   - **L4s and L5p:** each trigger of RA21 starts a run as its row says; with the switch off only `Sync now` does; a trigger during a run queues exactly one more run; `hidden` with uploads pending starts a run that downloads nothing.
   - **APK:** the release and test APKs declare none of `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE` (or its typed forms), `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`; no `receiver` for `BOOT_COMPLETED`; no `service` of Tegg's own code (`app.tegg.*`; the test input method lives in its own APK, D-2519); no `androidx.work` classes in the dex files.
-  - **LA:** after HOME and 10 minutes, `DirRemote`'s request log has no request after the upload-only run ended.
+  - **LA nightly:** after HOME and 10 minutes, `DirRemote`'s request log has no request after the upload-only run ended (D-2778).
 
-  *(L4s; L5p; APK; LA)* Test: `fr_syn_20_ac13_when_sync_runs`
+  *(L4s; L5p; APK; LA nightly)* Test: `fr_syn_20_ac13_when_sync_runs`
 - **AC-14** **Nothing is lost, both sides agree: a property (TS-L2; T1).** Random histories on both sides, up to 30 operations each: create, edit, trash, delete, move, a Drive save in each shape of AC-4, a second Drive file with the same name. Runs happen at random points, and some are cut at a random call (AC-6). Each push runs 200 cases with a fixed seed and one new seed; nightly runs 5,000. After a last uncut run:
   - every byte sequence that was the content of a path on either side when any run started still exists: in place, as a conflict copy, in `.trash/`, or in Drive's trash or revisions;
   - no file that was changed since its last sync was deleted on either side;
@@ -438,7 +438,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
 
   *(L4s)* Test: `fr_syn_06_ac60_unchanged_files_never_uploaded_or_rewritten`
 - **AC-61** **A sync tour on the device (T1).** On the test APK with `DirRemote` and the `sync/` vault paired: open five notes, type in two, background and return, `Sync now`, turn the switches on and off, open Settings › Sync, cold start.
-  - The vault files that changed are exactly the two edited notes and the files the test changed on "Drive".
+  - The vault files that changed are exactly the two edited notes and the files the test changed on "Drive"; `_attachments/mapa.png` may also appear, downloaded by `Download all attachments`, when its bytes equal Drive's (D-2777).
   - `DirRemote`'s log has exactly two updates and no other write request.
   - No file in shared storage was created or changed.
 
@@ -536,7 +536,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
 ### FR-SET-01 Settings › Sync (adds to AC-1…AC-14)
 
 - **AC-15** **The page (RA23, RA24; board Y1; AP-2226).** On a vault paired with `DirRemote`, `settings` lists `Sync` after `Vault`, and `settings/sync` shows RA23's parts in order:
-  - the card `Up to date`, `Last synced at 11:58 · 23 files`, `Sync now`;
+  - the card `Up to date`, `Last synced at 11:58 · 26 files` (the `sync/` vault's Full files, D-2765), `Sync now`;
   - `Google Drive` `test@example.invalid`; `Drive folder` `My Drive/Tegg/sync`;
   - both switches; the text; `Sign out of Google`; `Remove from this phone`.
 
