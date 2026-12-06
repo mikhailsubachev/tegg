@@ -645,7 +645,7 @@ fn open_worker(app: &AppHandle) -> Result<Arc<Worker>, IpcError> {
 // ---------------------------------------------------------------- Drive folders (setup, §12.4)
 
 fn folder_path(remote: &dyn Remote, root: &RemoteId, id: &RemoteId) -> Result<(String, Option<RemoteId>, Vec<RemoteId>), RemoteError> {
-    // `My Drive/a/b`, the parent's id, and the ancestors from My Drive down to the parent.
+    // `My Drive/a/b`, the parent's id, and the ancestors nearest first, My Drive last (contract §6.1, BT-6).
     if id == root {
         return Ok(("My Drive".into(), None, Vec::new()));
     }
@@ -672,7 +672,6 @@ fn folder_path(remote: &dyn Remote, root: &RemoteId, id: &RemoteId) -> Result<(S
     }
     names.push("My Drive".into());
     names.reverse();
-    chain.reverse();
     Ok((names.join("/"), parent, chain))
 }
 
@@ -1058,28 +1057,12 @@ pub(crate) async fn sync_remove_vault(app: AppHandle) -> Result<(), IpcError> {
         let _ = tegg_vault::remove_local_path(&index_dir);
         let _ = tegg_vault::remove_local_path(&state_dir);
         let _ = crate::phone::recovery::remove_vault(&crate::mobile::files_dir(&app).join("recovery"), &vault_path);
-        forget_recent(&app.state::<AppState>().dirs, &root);
+        // BT-4: one implementation of D-219's recent list, in tegg-vault.
+        let _ = tegg_vault::Vault::forget(&app.state::<AppState>().dirs, &root);
         crate::mobile::set_state(&app, StartStateDto::None);
         Ok(())
     })
     .await?
-}
-
-/// Drops `root` from the recent-vaults list and, when it names it, the last opened vault (machine-local files of
-/// `AppDirs`, one path per line; D-219).
-fn forget_recent(dirs: &AppDirs, root: &Path) {
-    let me = nfc_path(root);
-    let recent = dirs.root.join("recent-vaults");
-    if let Some(b) = tegg_vault::read_local_file(&recent) {
-        let kept: Vec<String> = String::from_utf8_lossy(&b).lines().filter(|l| tegg_format::nfc(l.trim_end()) != me).map(String::from).collect();
-        let _ = tegg_vault::write_local_file(&recent, kept.join("\n").as_bytes());
-    }
-    let last = dirs.root.join("last-vault");
-    if let Some(b) = tegg_vault::read_local_file(&last) {
-        if tegg_format::nfc(String::from_utf8_lossy(&b).trim_end_matches('\n')) == me {
-            let _ = tegg_vault::remove_local_path(&last);
-        }
-    }
 }
 
 /// §5.7: `Keep` on a D7/D9 row; `Keep this version` (`file` / `copy`) on a settings row.
