@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Slice AND-4 (docs/contracts/android-sync.md §11.3; D-2704, CP-6 → D-2738): the release APK's only network permission,
      for opt-in built-in Google Drive sync (NFR-SEC-01's Android exception). build.gradle.kts makes this the release
-     source set's manifest only when the Gradle property `tegg.internet=true` is set (`npm run app:release`,
-     `npm run app:android-test -- --release`); the test APK never has it. -->
+     source set's manifest only when the Gradle property `tegg.internet=true` is set (`npm run app:release`, and
+     `npm run app:android-test` with its release option; an XML comment can't hold two hyphens in a row); the test APK never has it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" tools:node="replace" />
