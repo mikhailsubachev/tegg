@@ -52,7 +52,7 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
     const count = s.pending + s.conflicts.length;
     if (count > 0) { setAsk(refused(count)); return; }
     setAsk({
-      title: t('sync.remove'), body: t('sync.removeConfirm', { name: vaultName }), ok: t('sync.remove'),
+      title: t('sync.remove'), body: t('sync.removeConfirm', { name: vaultName }), ok: t('sync.removeButton'),
       run: async () => {
         try { await syncIpc.removeVault(); } catch (e) {
           if (errorKind(e) === 'NotSynced') setAsk(refused(Number((e as { message?: string }).message) || 1));
@@ -61,7 +61,7 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
     });
   };
   const signOut = () => setAsk({
-    title: t('sync.signOut'), body: t('sync.signOutConfirm'), ok: t('sync.signOut'),
+    title: t('sync.signOut'), body: t('sync.signOutConfirm'), ok: t('sync.signOutButton'),
     run: async () => { try { await syncIpc.signOut(); } catch { /* the state says what is true */ } await refreshSync(); },
   });
   const lastLine = s.lastSynced ? `${t('sync.last', { time: syncTime(s.lastSynced, dateTimeSetting()) })} · ` : '';
