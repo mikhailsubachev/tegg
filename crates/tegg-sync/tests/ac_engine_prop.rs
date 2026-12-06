@@ -5,10 +5,13 @@
 //! delete, move; on Drive create, edit, trash (a delete on Drive is a trash, OC-4 D6), move, a Mac save in each shape of
 //! AC-4 ((a) an update, (b) trash and a new id, (d) a temp file renamed, (e) a title rename), a second file with the same
 //! name. Runs happen at random points; some are cut at a random remote call (AC-6). After a last uncut run:
-//! (1) every byte sequence that was the content of a path on either side when any run started still exists: in place,
-//!     as a conflict copy, in `.trash/`, or in Drive's trash or revisions;
+//! (1) every byte sequence that was the content of a path on either side when an uncut run started still exists: in
+//!     place, as a conflict copy, in `.trash/`, or in Drive's trash or revisions (D-2789: phone-only content the user
+//!     deleted or overwrote before any run could upload it isn't counted; a cut run may stop before it uploads);
 //! (2) no file changed since its last sync was deleted on either side: what a run saw as changed on one side is still a
-//!     live file somewhere (either side, any path) when that run ends;
+//!     live file somewhere (either side, any path) when that run ends. D-2789 (RA22): "since its last sync" is measured
+//!     against the file's own sync record, kept per Drive id: a file whose Drive bytes and phone bytes at its path agree
+//!     after a run (cut or not) is in step, as a cut run saves the records of the files it finished;
 //! (3) both sides hold the same synced files with the same bytes (as multisets: Drive keeps same-named files, the phone
 //!     holds them as conflict copies; RA20's ignored and not-downloaded files aside);
 //! (4) one more run makes zero transfers.
@@ -198,6 +201,43 @@ fn world() -> Result<World, String> {
 }
 
 impl World {
+    /// D-2789: the sync records after a run: a Drive file is in step with the phone file holding the same bytes at its
+    /// path, or at a name the phone gives it there (a same-named Drive file is held as a conflict copy, a ` (2)` name:
+    /// the same folder, its stem followed by ` (`). Keyed by the Drive id, and for the phone side by the phone's path.
+    fn observe_records(&self, by_id: &mut BTreeMap<RemoteId, Vec<u8>>, by_path: &mut BTreeMap<String, Vec<u8>>) {
+        let lt = local_tree(&self.root);
+        let held_as = |q: &str, p: &str| -> bool {
+            if q == p {
+                return true;
+            }
+            let (pd, pn) = p.rsplit_once('/').unwrap_or(("", p));
+            let (qd, qn) = q.rsplit_once('/').unwrap_or(("", q));
+            let stem = pn.rsplit_once('.').map(|(s, _)| s).unwrap_or(pn);
+            pd == qd && qn.starts_with(&format!("{stem} ("))
+        };
+        for p in self.remote.tree(&self.folder).into_keys().filter(|p| synced(p)) {
+            for id in self.remote.ids_at(&self.folder, &p) {
+                let b = self.remote.bytes(&id);
+                for (q, here) in lt.iter().filter(|(q, here)| **here == b && held_as(q, &p)) {
+                    by_id.insert(id.clone(), here.clone());
+                    by_path.insert(q.clone(), here.clone());
+                }
+            }
+        }
+    }
+    /// D-2789: what changed since its own record, on either side, at this moment.
+    fn changed_since_record(&self, by_id: &BTreeMap<RemoteId, Vec<u8>>, by_path: &BTreeMap<String, Vec<u8>>) -> Vec<Vec<u8>> {
+        let mut out: Vec<Vec<u8>> = local_tree(&self.root).into_iter().filter(|(p, b)| synced(p) && by_path.get(p) != Some(b)).map(|(_, b)| b).collect();
+        for p in self.remote.tree(&self.folder).into_keys().filter(|p| synced(p)) {
+            for id in self.remote.ids_at(&self.folder, &p) {
+                let b = self.remote.bytes(&id);
+                if by_id.get(&id) != Some(&b) {
+                    out.push(b);
+                }
+            }
+        }
+        out
+    }
     fn drive_live(&self) -> Vec<Vec<u8>> {
         self.remote.tree(&self.folder).into_iter().filter(|(p, _)| synced(p)).flat_map(|(_, v)| v).collect()
     }
@@ -308,8 +348,8 @@ impl World {
 fn check(ops: &[Op]) -> Result<(), String> {
     let mut w = world()?;
     let mut seen: BTreeSet<Vec<u8>> = BTreeSet::new();
-    let mut last_local = local_tree(&w.root);
-    let mut last_drive: BTreeMap<String, Vec<Vec<u8>>> = w.remote.tree(&w.folder);
+    let (mut rec_id, mut rec_path) = (BTreeMap::new(), BTreeMap::new());
+    w.observe_records(&mut rec_id, &mut rec_path);
     for (n, op) in ops.iter().enumerate() {
         w.apply(op);
         let cut = match op {
@@ -317,14 +357,13 @@ fn check(ops: &[Op]) -> Result<(), String> {
             Op::CutRun(k) => Some(*k),
             _ => continue,
         };
-        // (1) contents when a run starts.
-        let lt = local_tree(&w.root);
-        let dt = w.remote.tree(&w.folder);
-        seen.extend(lt.values().cloned());
-        seen.extend(dt.values().flatten().cloned());
-        // (2) what changed since the last sync on either side.
-        let mut changed: Vec<Vec<u8>> = lt.iter().filter(|(p, b)| synced(p) && last_local.get(*p) != Some(*b)).map(|(_, b)| b.clone()).collect();
-        changed.extend(dt.iter().filter(|(p, v)| synced(p) && last_drive.get(*p) != Some(*v)).flat_map(|(_, v)| v.clone()));
+        // (1) contents when an uncut run starts (D-2789).
+        if cut.is_none() {
+            seen.extend(local_tree(&w.root).into_values());
+            seen.extend(w.remote.tree(&w.folder).into_values().flatten());
+        }
+        // (2) what changed since its own sync record, on either side (D-2789).
+        let changed = w.changed_since_record(&rec_id, &rec_path);
         if let Some(k) = cut {
             w.remote.fail_from(k, RemoteError::Offline);
         }
@@ -340,11 +379,11 @@ fn check(ops: &[Op]) -> Result<(), String> {
                 return Err(format!("step {n}: a file changed since its last sync was deleted: {:?}", String::from_utf8_lossy(b)));
             }
         }
-        if r.outcome == RunOutcome::Settled {
-            last_local = local_tree(&w.root);
-            last_drive = w.remote.tree(&w.folder);
-        }
+        w.observe_records(&mut rec_id, &mut rec_path);
     }
+    // The last run is uncut: its start counts for (1).
+    seen.extend(local_tree(&w.root).into_values());
+    seen.extend(w.remote.tree(&w.folder).into_values().flatten());
     let r = w.engine.run(&w.vault, RunMode::Full);
     if r.outcome != RunOutcome::Settled {
         return Err(format!("the last run doesn't settle: {:?}", r.outcome));

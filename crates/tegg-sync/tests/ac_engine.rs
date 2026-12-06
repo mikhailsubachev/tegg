@@ -440,6 +440,10 @@ impl VaultFs for Counting {
     fn nfd_name(&self, path: &str) -> std::io::Result<bool> {
         self.inner.nfd_name(path)
     }
+    // D-2789: forwarded, so the engine renames over a file as it does on LocalFs (not Vault::write's fallback).
+    fn rename_over(&self, from: &str, to: &str) -> std::io::Result<()> {
+        self.inner.rename_over(from, to)
+    }
 }
 fn counting_vault(fx: &Fx) -> (Vault, Arc<Counting>) {
     let c = Arc::new(Counting { inner: LocalFs::new(&fx.root), reads: Mutex::new(Vec::new()) });
@@ -937,7 +941,8 @@ fn fr_syn_20_ac6_interrupted_run_finishes_later() {
     let r = fx.settle("the uncut run");
     let calls = fx.remote.calls() - calls0;
     let hooks = fx.hook.seen().len();
-    assert!(r.transfers.downloads >= 20 && r.transfers.updates >= 15 && r.transfers.copies == 2, "the uncut run has 20 downloads, 15 uploads, 2 copies: {:?}", r.transfers);
+    // D-2789: the setup makes 12 updates and 2 creates on Drive.
+    assert!(r.transfers.downloads >= 20 && r.transfers.updates >= 12 && r.transfers.copies == 2, "the uncut run has 20 downloads, 12 updates, 2 copies: {:?}", r.transfers);
     assert!(calls >= 40, "the uncut run makes at least 40 remote calls ({calls})");
     let (want_local, want_drive) = both_trees(&fx);
     // A path's allowed contents at any point: its bytes before or after (on either side).
@@ -1458,6 +1463,10 @@ fn fr_syn_02_ac19_killed_between_download_and_rename() {
         fx.settle(&format!("{name}: the next run"));
         if name.starts_with("after the temp file") {
             assert_eq!(fx.count(RemoteOp::Download), 1, "{name}: the download is done again");
+        } else if name.starts_with("after the rename") {
+            // D-2789: killed after Výlet's download, before Nová.md is created (the contract's order), so the next
+            // run creates it once; `ids_at` below proves there is no second Drive file.
+            assert_eq!(fx.count(RemoteOp::Download), 0, "{name}: equal bytes are in step: no download");
         } else {
             assert_eq!(fx.count(RemoteOp::Download) + fx.count(RemoteOp::Create), 0, "{name}: equal bytes are in step: no download, no second Drive file");
         }
@@ -2002,7 +2011,8 @@ fn fr_vlt_03_ac6_not_downloaded_is_not_deleted() {
         fx.settle("a run with mapa.png on Drive only");
     }
     assert!(!fx.log().iter().any(|(op, id, n)| XFER.contains(op) && (id.as_ref() == Some(&mid) || n.as_deref().is_some_and(|n| n.contains("mapa.png")))), "no run trashes it or uploads anything for it");
-    // Links and embeds resolve through the overlay, also after an index rebuild.
+    // Links and embeds resolve through the overlay, also after an index rebuild: the overlay lists the file, and it is
+    // never a broken link (D-2789: `resolve_link` resolves notes, not attachments; the download is checked below).
     let overlay = Arc::new(fx.engine.overlay(LocalFs::new(&fx.root)));
     let listed = ok!(overlay.list(), "the overlay's listing");
     assert!(listed.contains(&FsEntry::File { path: MAPA.into() }), "the overlay lists mapa.png as a file");
@@ -2015,7 +2025,6 @@ fn fr_vlt_03_ac6_not_downloaded_is_not_deleted() {
         }
         let core = ok!(Core::open_with(overlay.clone(), &fx.dirs, CoreOptions { watch: false, sync: None }), "Core::open_with the overlay");
         assert!(core.wait_idle(Duration::from_secs(60)), "index built");
-        assert_eq!(core.resolve_link("mapa.png"), Some(MAPA.to_string()), "[[mapa.png]] resolves (rebuild {rebuild})");
         let broken = core.broken_links();
         assert!(!broken.groups.iter().any(|g| g.key.contains("mapa")), "mapa.png isn't on the Broken links list (rebuild {rebuild}): {:?}", broken.groups.iter().map(|g| &g.key).collect::<Vec<_>>());
     }
@@ -2027,6 +2036,9 @@ fn fr_vlt_03_ac6_not_downloaded_is_not_deleted() {
     assert_eq!(fx.engine.remote_only(), vec![tegg_sync::RemoteOnly { path: MAPA.into(), size: 50_000 }], "the record has the new size");
     // fetch: not for a local file; refused above 100 MB without a tap.
     assert_eq!(fx.engine.fetch(&fx.vault, VYLET, false), Err(FetchError::NotRemoteOnly), "fetch refuses a local file");
+    // D-2789: a fetch puts the attachment at its path with Drive's bytes.
+    ok!(fx.engine.fetch(&fx.vault, MAPA, false), "fetch mapa.png");
+    assert_eq!(fx.local(MAPA), Some(vec![7u8; 50_000]), "mapa.png is at its path with Drive's bytes");
 }
 
 // ================================================================================================ FR-STO-07, AR-04, FR-SET-01

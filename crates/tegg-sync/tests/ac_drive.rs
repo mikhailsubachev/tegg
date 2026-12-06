@@ -86,9 +86,14 @@ struct Fx {
 
 /// A signed-in adapter (the store holds the refresh token; the token endpoint answers `token-refresh`).
 fn signed_in() -> Fx {
+    signed_in_with(fx("token-refresh"))
+}
+
+/// Signed in, with `token` as the token endpoint's first reply (the stub answers a route's replies in order, D-2789).
+fn signed_in_with(token: Reply) -> Fx {
     let clock = Arc::new(FakeClock::new(NOW));
     let stub = StubTransport::new();
-    stub.on(Method::Post, TOKEN_URL, fx("token-refresh"));
+    stub.on(Method::Post, TOKEN_URL, token);
     let store = Arc::new(MemStore::default());
     ok!(store.put(REFRESH), "store");
     let auth = Arc::new(DriveAuth::new(CLIENT.into(), REDIRECT.into(), stub.clone(), store.clone(), clock.clone()));
@@ -533,8 +538,8 @@ fn fr_syn_20_ac15_refresh_once_then_sign_in() {
     assert!(matches!(r, Err(RemoteError::NeedsSignIn)), "401 after one refresh → NeedsSignIn: {r:?}");
     assert_eq!(drive_requests(&g.stub).len(), 2, "exactly one repeat");
     // invalid_grant → NeedsSignIn, and no Drive request.
-    let h = signed_in();
-    h.stub.on(Method::Post, TOKEN_URL, fx("error-invalid-grant"));
+    // D-2789: invalid_grant is the token endpoint's first (and repeated) reply.
+    let h = signed_in_with(fx("error-invalid-grant"));
     h.stub.on(Method::Get, &format!("{API}/about"), fx("about"));
     let r = h.drive.account();
     assert!(matches!(r, Err(RemoteError::NeedsSignIn)), "invalid_grant → NeedsSignIn: {r:?}");
