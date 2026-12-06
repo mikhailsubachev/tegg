@@ -941,7 +941,7 @@ html[data-layout="phone"] .phone-strip .review-check { min-height: 48px; min-wid
   background: var(--hover);
   border-bottom: 1px solid var(--border);
 }
-.phone-sync-status-needsSignIn, .phone-sync-status-folderGone, .phone-sync-status-driveFull { color: var(--danger); background: var(--bg); }
+.phone-sync-status-needsSignIn, .phone-sync-status-folderGone, .phone-sync-status-driveFull, .phone-sync-status-deletionsHeld { color: var(--danger); background: var(--bg); }
 /* §12.3: Settings › Sync (board Y1). */
 .phone-sync-card {
   display: flex;

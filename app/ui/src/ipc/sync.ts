@@ -5,7 +5,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { invoke } from './android';
 import type { VaultInfo } from './types';
 
-export type SyncStatus = 'upToDate' | 'syncing' | 'offline' | 'retrying' | 'paused' | 'needsSignIn' | 'folderGone' | 'driveFull' | 'signedOut';
+export type SyncStatus = 'upToDate' | 'syncing' | 'offline' | 'retrying' | 'paused' | 'needsSignIn' | 'folderGone' | 'driveFull' | 'signedOut' | 'deletionsHeld';
 export type SyncConflictDto = { kind: 'both' | 'deletedElsewhere' | 'deletedHere' | 'settings'; path: string; copy: string | null; foundAt: string };
 export type SkippedItemDto = { name: string; path: string; kind: 'doc' | 'sheet' | 'slides' | 'form' | 'drawing' | 'shortcut' | 'googleOther' | 'name' };
 export type RemoteFileDto = { path: string; size: number };
@@ -17,6 +17,8 @@ export type SyncStateDto = {
   account: string | null; folderPath: string | null;
   auto: boolean; allAttachments: boolean;
   conflicts: SyncConflictDto[]; skippedItems: SkippedItemDto[]; remoteOnly: RemoteFileDto[];
+  /** §23.1 (D-2792): the held deletions, 0 when nothing is held. */
+  held: number;
 };
 export type DriveFolderDto = { id: string; name: string; isVault: boolean };
 export type SyncFoldersDto = { path: string; parentId: string | null; folders: DriveFolderDto[] };
@@ -34,6 +36,8 @@ export const syncIpc = {
   signOut: () => invoke<void>('sync_sign_out'),
   fetch: (path: string, tap: boolean) => invoke<void>('sync_fetch', { path, tap }),
   removeVault: () => invoke<void>('sync_remove_vault'),
+  /** §23.1 (D-2792): the owner's answer to held deletions; the core starts the run. */
+  held: (choice: 'trash' | 'download') => invoke<void>('sync_held', { choice }),
   conflictKeep: (path: string, version?: 'file' | 'copy') => invoke<void>('sync_conflict_keep', version === undefined ? { path } : { path, version }),
 };
 

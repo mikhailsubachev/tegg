@@ -1,8 +1,8 @@
 // Slice AND-1 (docs/contracts/android-shell.md §10.1; AR-08 AC-1…AC-3, AC-6; D-2011, D-2021, D-2022; RA7): the pure
 // parts of `npm run app:release`: the version code, the signing config and the ordered steps. release.mjs runs them.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 /** RA7: MAJOR·10⁶ + MINOR·10³ + PATCH; MINOR and PATCH at most 999. */
 export function versionCode(v) {
@@ -73,12 +73,25 @@ export function defaultOauthPath(env = process.env) {
   return env.TEGG_GOOGLE_OAUTH || join(homedir(), '.config/tegg/google-oauth.properties');
 }
 
-/** Reads `clientId=` from the OAuth file; throws a one-line Error naming the file when it is missing, has no client ID
- * or lies inside the repository. The value is never printed. */
+/** `p` with symlinks resolved; for a path that doesn't exist, its nearest existing parent's real path plus the rest. */
+function realPath(p) {
+  const abs = resolve(p);
+  try { return realpathSync(abs); } catch {
+    const up = dirname(abs);
+    return up === abs ? abs : join(realPath(up), basename(abs));
+  }
+}
+
+/** Reads `clientId=` from the OAuth file; throws a one-line Error naming the file when it is missing, has no client ID,
+ * lies inside the repository (symlinks resolved) or can be read by anyone but its owner (mode 600; AR-08 AC-8, D-2796).
+ * The value is never printed. */
 export function oauthConfig(path, repo) {
-  const rel = path ? relative(resolve(repo), resolve(path)) : '..';
+  const rel = path ? relative(realPath(repo), realPath(path)) : '..';
   if (!rel.startsWith('..') && !isAbsolute(rel)) throw new Error(`release: the OAuth config ${path} is inside the repository (D-2701)`);
   if (!path || !existsSync(path)) throw new Error(`release: no Google OAuth config at ${path} (D-2701)`);
+  if (process.platform !== 'win32' && (statSync(path).mode & 0o077) !== 0) {
+    throw new Error(`release: the OAuth config ${path} can be read by others; run chmod 600 on it (D-2701)`);
+  }
   let clientId = '';
   for (const line of readFileSync(path, 'utf8').split('\n')) {
     const m = /^\s*clientId\s*=\s*(.*?)\s*$/.exec(line);

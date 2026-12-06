@@ -17,7 +17,7 @@ type Ask = { title: string; body: string; ok: string | null; run?: () => Promise
 
 const ICONS: Record<SyncStateDto['status'], string> = {
   upToDate: 'check', syncing: 'refresh', offline: 'cloud-off', retrying: 'refresh', paused: 'cloud', needsSignIn: 'warning',
-  folderGone: 'warning', driveFull: 'warning', signedOut: 'cloud-off',
+  folderGone: 'warning', driveFull: 'warning', signedOut: 'cloud-off', deletionsHeld: 'warning',
 };
 
 function Switch({ on, label, command, onFlip }: { on: boolean; label: string; command: string; onFlip: () => void }) {
@@ -44,6 +44,8 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
   }
   const v = statusView(s);
   const signIn = () => { void syncIpc.signIn().then(() => refreshSync(), () => {}); };
+  // FR-SYN-20 AC-16 (D-2792): the owner's answer to held deletions.
+  const held = (choice: 'trash' | 'download') => { void syncIpc.held(choice).then(() => refreshSync(), () => refreshSync()); };
   const flip = (patch: { auto?: boolean; allAttachments?: boolean }) => {
     void syncIpc.settingsSet(patch).then(() => refreshSync(), () => refreshSync());
   };
@@ -58,6 +60,8 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
       run: async () => {
         try { await syncIpc.removeVault(); } catch (e) {
           if (errorKind(e) === 'NotSynced') setAsk(refused(Number((e as { message?: string }).message) || 1));
+          // §23.3 (D-2796): the core can't read the pending count, so nothing was removed.
+          else if (errorKind(e) === 'CantCheck') setAsk({ title: t('sync.remove'), body: t('sync.removeCantCheck'), ok: null });
         }
       },
     });
@@ -83,6 +87,12 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
         <div className="phone-sync-actions">
           {v.action === 'signIn' && (
             <button type="button" className="phone-button primary" data-command="sync.signIn" onClick={signIn}>{t('sync.signInAction')}</button>
+          )}
+          {v.action === 'held' && (
+            <>
+              <button type="button" className="phone-button danger" data-command="sync.heldTrash" onClick={() => held('trash')}>{t('sync.heldTrash')}</button>
+              <button type="button" className="phone-button primary" data-command="sync.heldDownload" onClick={() => held('download')}>{t('sync.heldDownload')}</button>
+            </>
           )}
           <button type="button" className="phone-button" data-command="sync.now" onClick={() => { void syncIpc.now().then(() => refreshSync(), () => refreshSync()); }}>
             {t('sync.now')}

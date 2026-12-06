@@ -6,10 +6,10 @@ import { formatDateTime, type DateTimeSetting } from '../i18n/dates';
 import type { ConflictRowDto } from '../ipc/types';
 import type { SyncConflictDto, SyncStateDto } from '../ipc/sync';
 
-export type StatusView = { title: string; text: string | null; line: string | null; action: 'signIn' | null };
+export type StatusView = { title: string; text: string | null; line: string | null; action: 'signIn' | 'held' | null };
 
 /** RA24: the card's title and extra text, the status line's text (null: no line) and the card's button. */
-export function statusView(s: Pick<SyncStateDto, 'status' | 'remaining'>): StatusView {
+export function statusView(s: Pick<SyncStateDto, 'status' | 'remaining'> & { held?: number }): StatusView {
   switch (s.status) {
     case 'syncing': {
       const line = t('sync.syncing', { count: s.remaining });
@@ -22,6 +22,11 @@ export function statusView(s: Pick<SyncStateDto, 'status' | 'remaining'>): Statu
     case 'folderGone': return { title: t('sync.folderGone'), text: null, line: t('sync.folderGone'), action: null };
     case 'driveFull': return { title: t('sync.full'), text: t('sync.fullText'), line: t('sync.full'), action: null };
     case 'signedOut': return { title: t('sync.signedOut'), text: null, line: null, action: 'signIn' };
+    // FR-SYN-20 AC-16 (D-2792): the card and the status line until the owner chooses.
+    case 'deletionsHeld': {
+      const line = t('sync.deletionsHeld', { count: s.held ?? 0 });
+      return { title: line, text: null, line, action: 'held' };
+    }
     default: return { title: t('sync.upToDate'), text: null, line: null, action: null };
   }
 }

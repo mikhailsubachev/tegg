@@ -56,6 +56,7 @@ const a = (c: ShellContext) => c.actions;
 const SYNC_COMMANDS: readonly [string, boolean][] = [
   ['sync.now', true], ['sync.signIn', false], ['sync.signOut', true], ['sync.auto', true], ['sync.allAttachments', true], ['sync.skipped', true],
   ['sync.remove', true], ['sync.open', true], ['sync.setup', false], ['sync.useFolder', false], ['sync.start', false],
+  ['sync.heldTrash', true], ['sync.heldDownload', true],
 ];
 const NUMBERED: readonly [string, string][] = [
   ['attachment.download', 'cmd.attachment.download'], ['phone.conflict.keepFile', 'cmd.conflict.keepFile'], ['phone.conflict.trashFile', 'cmd.conflict.trashFile'],
