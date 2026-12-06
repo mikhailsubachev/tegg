@@ -48,8 +48,10 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
     void syncIpc.settingsSet(patch).then(() => refreshSync(), () => refreshSync());
   };
   const refused = (count: number): Ask => ({ title: t('sync.remove'), body: t('sync.removeRefused', { count }), ok: null });
-  const remove = () => {
-    const count = s.pending + s.conflicts.length;
+  const remove = async () => {
+    // A fresh read: the page's copy may predate the last save (FR-SET-01 AC-16), and the refusal must count it.
+    const now = await syncIpc.state().catch(() => s);
+    const count = now.pending + now.conflicts.length;
     if (count > 0) { setAsk(refused(count)); return; }
     setAsk({
       title: t('sync.remove'), body: t('sync.removeConfirm', { name: vaultName }), ok: t('sync.removeButton'),
@@ -115,7 +117,7 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
       <p className="muted">{t('sync.privateNote')}</p>
       <div className="phone-sync-account">
         <button type="button" className="phone-button" data-command="sync.signOut" onClick={signOut}>{t('sync.signOut')}</button>
-        <button type="button" className="phone-button danger" data-command="sync.remove" onClick={remove}>{t('sync.remove')}</button>
+        <button type="button" className="phone-button danger" data-command="sync.remove" onClick={() => void remove()}>{t('sync.remove')}</button>
       </div>
       {ask && (
         <Sheet title={ask.title} onClose={() => setAsk(null)}>
