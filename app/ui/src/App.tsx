@@ -301,6 +301,9 @@ export function App() {
   const [indexConflicts, setIndexConflicts] = useState<ConflictRowDto[]>([]);
   /** Slice AND-4 (android-sync §12.4): `Sync a vault from Google Drive` before a vault is open shows the setup. */
   const [syncSetup, setSyncSetup] = useState(false);
+  // A vault that opens ends the setup, also when `vault:start` unmounted the setup before its own `onOpened` (the
+  // pairing's open): otherwise closing the vault later (Remove from this phone) shows the setup, not the chooser.
+  useEffect(() => { if (start?.state === 'open') setSyncSetup(false); }, [start?.state]);
   const sync = useSyncState();
   // Slice AND-2 (android-phone §8): the phone's drawer, its `More actions` menu and the notice.
   const [drawerOpen, setDrawerOpen] = useState(false);
