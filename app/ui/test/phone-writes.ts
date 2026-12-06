@@ -14,6 +14,9 @@ export const WRITE_COMMANDS: readonly string[] = [
   'tag_delete', 'merge_start', 'type_move', 'tidy_now', 'value_remove_start', 'type_delete_start', 'inbox_bulk', 'backup_restore',
   'job_undo', 'job_redo', 'job_confirm', 'job_retry', 'job_cancel', 'job_resolve_interrupted', 'job_transform_result', 'import_start',
   'graph_presets_apply',
+  // Slice AND-4 (docs/contracts/android-sync.md §10.1): the sync commands that change the vault or its files (a run, the
+  // pairing's first run, an attachment's download, removing the vault, keeping a conflict row's file).
+  'sync_now', 'sync_pair', 'sync_fetch', 'sync_remove_vault', 'sync_conflict_keep',
 ];
 
 export const READ_COMMANDS: readonly string[] = [
@@ -36,6 +39,9 @@ export const READ_COMMANDS: readonly string[] = [
   // Slice AND-3 (docs/contracts/android-edit.md §2.2, §2.5): private storage and the keyboard, allowed writers like
   // `ui_state_set` (AC-Test-Change, approved by the owner with the contract, D-2541).
   'android_recovery_put', 'android_recovery_get', 'android_recovery_drop', 'android_ime',
+  // Slice AND-4 (docs/contracts/android-sync.md §10.1): reading the sync state and Drive's folders, the page's signals,
+  // the machine-local switches, signing in and out.
+  'sync_state', 'sync_folders', 'sync_preview', 'sync_signal', 'sync_settings_set', 'sync_sign_in', 'sync_sign_out',
 ];
 
 export const isWrite = (cmd: string) => WRITE_COMMANDS.includes(cmd);

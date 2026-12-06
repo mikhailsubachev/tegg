@@ -182,6 +182,10 @@ const PATHS: Record<string, string> = {
   plane: 'M2 13l8-2 4-8 2 1-2 7 6 2 2-2 1 1-2 4-4 1-1 5-2 1-1-6-6 2z',
   warning: 'M12 3l9 16H3zM12 10v4M12 17h.01',
   x: 'M6 6l12 12M18 6L6 18',
+  // Slice AND-4 (board Mobile Y1): the sync card's status icons.
+  cloud: 'M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z',
+  'cloud-off': 'M3 3l18 18M17.5 19H9a7 7 0 0 1-5.2-11.7M10 5.1A7 7 0 0 1 15.7 10h1.8a4.5 4.5 0 0 1 3.6 7.2',
+  refresh: 'M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4',
   // Slice P (board ObjectPreview): the popover's resize corner.
   resize: 'M20 12l-8 8M20 17l-3 3',
   // Slice Q2 (boards Views, ViewsApp): the view kinds and the sort button.

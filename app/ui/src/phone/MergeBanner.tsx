@@ -9,7 +9,9 @@ import { Compare } from '../edit/Compare';
 import { Icon } from '../shell/Icon';
 import { pushLayer } from './back';
 
-export type BannerMerge = { mine: string; theirs: string; compare: boolean; recovered?: string | null };
+export type BannerMerge = { mine: string; theirs: string; compare: boolean; recovered?: string | null;
+  /** Slice AND-4 (android-sync §12.7): a sync run kept both versions (`phone.conflict.syncText`). */
+  sync?: boolean };
 
 export function MergeBanner({ merge, onCompare, onCloseCompare, onMine, onTheirs, onBoth }: {
   merge: BannerMerge;
@@ -34,7 +36,7 @@ export function MergeBanner({ merge, onCompare, onCloseCompare, onMine, onTheirs
         <strong>{t('phone.conflict.title')}</strong>
         {merge.recovered != null
           ? <p data-user-content>{t('phone.recovered', { title: merge.recovered })}</p>
-          : <p>{t('phone.conflict.text')}</p>}
+          : <p>{t(merge.sync ? 'phone.conflict.syncText' : 'phone.conflict.text')}</p>}
         {buttons('banner')}
       </div>
       {merge.compare && <CompareDialog merge={merge} onClose={onCloseCompare}>{buttons('compare')}</CompareDialog>}

@@ -18,6 +18,8 @@ import { typeMatch } from '@tegg/schema';
 import type { TeggEditor } from '@tegg/editor';
 import { t } from '../i18n/catalog';
 import { errorKind, events, ipc } from '../ipc/client';
+import { syncEvents } from '../ipc/sync';
+import { isAndroid } from '../platform';
 import type { LinkTargetDto, TypeDefDto, VersionDto } from '../ipc/types';
 import { Saver, type ConflictInfo, type Failure, type SaveState } from '../edit/autosave';
 import { Compare } from '../edit/Compare';
@@ -112,7 +114,9 @@ type Mode = 'edit' | 'invalidFrontmatter' | 'utf8' | 'editorFailed' | 'readView'
 type Loaded = { text: string; version: VersionDto; mode: Mode; links: Map<string, LinkTargetDto>; nfd?: boolean };
 export type Merge = { mine: string; theirs: string; theirsVersion: VersionDto; compare: boolean;
   /** Slice AND-3 (§10.6): the title of a recovery copy this merge offers (its text is `mine`). */
-  recovered?: string };
+  recovered?: string;
+  /** Slice AND-4 (android-sync §12.7, FR-SYN-03 AC-47): the conflict copy a sync run made of this note (`theirs`). */
+  syncCopy?: { path: string; version: VersionDto } };
 
 export type NotePageApi = {
   flush: () => Promise<void>;
@@ -789,6 +793,23 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
     return () => mo.disconnect();
   }, [readOnlyReason]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Slice AND-4 (android-sync §10.3, §12.7; FR-SYN-03 AC-47): a sync run that kept both versions of the open note shows
+  // the merge banner, the note as `Your version` and the copy as the other.
+  useEffect(() => {
+    if (!isAndroid() || !isPhone()) return;
+    let on = true;
+    const un = syncEvents.conflict((p) => {
+      if (p.kind !== 'both' || !p.copy || p.path.normalize('NFC') !== live.current.path.normalize('NFC')) return;
+      const copy = p.copy;
+      void ipc.noteRead(copy).then((n) => {
+        const ed = edRef.current;
+        if (!on || !ed || live.current.merge) return;
+        setMerge({ mine: ed.text(), theirs: n.text, theirsVersion: n.version, compare: false, syncCopy: { path: copy, version: n.version } });
+      }, () => {});
+    });
+    return () => { on = false; void un.then((f) => f()); };
+  }, []);
+
   // The editor takes no input while the merge dialog or the deleted alert is open (FR-SYN-03 AC-13).
   useEffect(() => {
     edRef.current?.editor.setEditable(!merge);
@@ -800,6 +821,13 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
   const keepMine = async () => {
     const m = merge, ed = edRef.current, s = saver.current;
     if (!m || !ed || !s) return;
+    // Slice AND-4 (§12.7): the note is already this version; the sync copy goes to the trash.
+    if (m.syncCopy) {
+      const c = m.syncCopy;
+      setMerge(null);
+      await ipc.objectTrash(c.path, c.version).catch(() => {});
+      return;
+    }
     // A recovered copy (§10.6): its text is `mine`, written with the disk version as base.
     const text = m.recovered !== undefined ? m.mine : (await ed.save()) ?? ed.text();
     try {
@@ -818,6 +846,25 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
   const keepTheirs = () => {
     const m = merge, ed = edRef.current, s = saver.current;
     if (!m || !ed || !s) return;
+    // Slice AND-4 (§12.7): the copy's text into the note (base: the note's version), then the copy to the trash.
+    if (m.syncCopy) {
+      const c = m.syncCopy;
+      void (async () => {
+        try {
+          const r = await ipc.noteWrite(live.current.path, m.theirs, s.base);
+          ed.reload(m.theirs);
+          ed.markSaved(m.theirs);
+          setDiskText(m.theirs);
+          syncHead();
+          setMerge(null);
+          s.resume(r.version);
+        } catch {
+          return;
+        }
+        await ipc.objectTrash(c.path, c.version).catch(() => {});
+      })();
+      return;
+    }
     ed.reload(m.theirs);
     setDiskText(m.theirs);
     syncHead();
@@ -828,6 +875,8 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
   const keepBoth = async () => {
     const m = merge, ed = edRef.current, s = saver.current;
     if (!m || !ed || !s) return;
+    // Slice AND-4 (§12.7): both versions stay as they are (the note and its sync copy).
+    if (m.syncCopy) { setMerge(null); return; }
     const mine = m.recovered !== undefined ? m.mine : (await ed.save()) ?? ed.text();
     if (isPhone()) void dropRecovery(live.current.path);
     const p = live.current.path;
@@ -1469,7 +1518,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
   return (
     <div ref={root} className="note-root" data-focus-target={focusTarget ?? undefined} onKeyDownCapture={onRenameKey}>
       {merge && phone && (
-        <MergeBanner merge={merge}
+        <MergeBanner merge={{ ...merge, sync: !!merge.syncCopy }}
           onCompare={() => setMerge({ ...merge, compare: true })} onCloseCompare={() => setMerge({ ...merge, compare: false })}
           onMine={() => void keepMine()} onTheirs={keepTheirs} onBoth={() => void keepBoth()} />
       )}

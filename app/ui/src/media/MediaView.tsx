@@ -7,11 +7,22 @@ import { Icon } from '../shell/Icon';
 import { isImageFile, isPdfFile } from './format';
 import { MediaFigure } from './MediaFigure';
 import { PdfCard } from './PdfCard';
+import { isAndroid } from '../platform';
+import { AttachmentPlaceholder, remoteOnlyFile } from '../phone/AttachmentPlaceholder';
+import { fetchedPath, useSyncState } from '../phone/syncStore';
 
 export type MediaInfo = Pick<LinkTargetDto, 'kind' | 'path' | 'title' | 'type'> & { object?: string | null };
 
 export function MediaView({ target, info, onOpen }: { target: string; info: MediaInfo | null | undefined; onOpen?: (p: string) => void }) {
   const name = target.split('/').pop() ?? target;
+  // Slice AND-4 (android-sync §12.6): on the phone a file that is on Google Drive only shows the placeholder, never the
+  // missing-file state; once it is down it shows as the image.
+  const sync = useSyncState();
+  const remote = isAndroid() && info?.kind !== 'trashed' && (isImageFile(target) || isPdfFile(target) || info?.kind === 'media')
+    ? remoteOnlyFile(sync?.remoteOnly, target, info?.kind === 'media' ? info.path : null) : null;
+  if (remote) return <AttachmentPlaceholder file={remote} />;
+  const fetched = isAndroid() && (!info || info.kind !== 'media') && isImageFile(target) ? fetchedPath(target) : null;
+  if (fetched) return <MediaFigure path={fetched} title={name} object={null} onOpen={onOpen} />;
   if (info?.kind === 'trashed') {
     const title = info.title ?? name;
     return (

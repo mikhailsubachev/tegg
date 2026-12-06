@@ -14,7 +14,7 @@ import { registerWidthsStore, widthsChanged } from './tables/widths';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { t } from './i18n/catalog';
 import { events, ipc } from './ipc/client';
-import type { ProgressDto, StartStateDto, SwitcherItemDto, TypeDefDto, UiStateDto, VaultInfo } from './ipc/types';
+import type { ConflictRowDto, ProgressDto, StartStateDto, SwitcherItemDto, TypeDefDto, UiStateDto, VaultInfo } from './ipc/types';
 import { Chooser } from './pages/Chooser';
 import { AndroidChooser } from './pages/AndroidChooser';
 import { AccessScreen, OpeningScreen } from './pages/AndroidStart';
@@ -121,6 +121,12 @@ import { PhoneFrame, PhoneStartInsets } from './phone/PhoneFrame';
 import { PinsAlert } from './phone/PinsAlert';
 import { Drawer } from './phone/Drawer';
 import { PhoneSettingsList, PhoneStorageSettings, PhoneVaultSettings } from './phone/PhoneSettings';
+import { SyncSettings, SyncSkipped } from './phone/SyncSettings';
+import { SyncSetup } from './phone/SyncSetup';
+import { SyncStatusLine } from './phone/SyncStatusLine';
+import { builtIn, startSync, useSyncState } from './phone/syncStore';
+import { phoneConflictRows } from './phone/sync';
+import { syncEvents, syncIpc } from './ipc/sync';
 import { installTestHooks, nativeState, onNative, syncWindow } from './phone/native';
 import { phoneRouteOffered } from './phone/routes';
 import { onResolved, setSystemDark, resolve as resolveTheme } from './theme/apply';
@@ -291,6 +297,11 @@ export function App() {
   metaRef.current = meta;
   const [sourceToggle, setSourceToggle] = useState(0);
   const [conflicts, setConflicts] = useState(0);
+  /** Slice AND-4 (android-sync §12.7, FR-SYN-04 AC-17): the index's rows, counted on the phone with the engine's. */
+  const [indexConflicts, setIndexConflicts] = useState<ConflictRowDto[]>([]);
+  /** Slice AND-4 (android-sync §12.4): `Sync a vault from Google Drive` before a vault is open shows the setup. */
+  const [syncSetup, setSyncSetup] = useState(false);
+  const sync = useSyncState();
   // Slice AND-2 (android-phone §8): the phone's drawer, its `More actions` menu and the notice.
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [phoneMore, setPhoneMore] = useState<HTMLElement | null>(null);
@@ -319,14 +330,26 @@ export function App() {
       if (now - at < 50) return; // `pagehide` right after `visibilitychange` runs the same flush once
       at = now;
       const api = noteApi.current;
-      if (api?.flushHidden) void api.flushHidden().catch(() => {});
-      else void flushNote();
+      const flushed = api?.flushHidden ? api.flushHidden().catch(() => {}) : flushNote();
+      // Slice AND-4 (android-sync §10.5): the upload-only run of `hidden` starts after the flush.
+      if (builtIn()) void flushed.then(() => syncIpc.signal('hidden')).catch(() => {});
     };
-    const f = () => { if (document.visibilityState === 'hidden') hidden(); };
+    const f = () => {
+      if (document.visibilityState === 'hidden') hidden();
+      else if (document.visibilityState === 'visible' && builtIn()) void syncIpc.signal('visible').catch(() => {});
+    };
     document.addEventListener('visibilitychange', f);
     window.addEventListener('pagehide', hidden);
     return () => { document.removeEventListener('visibilitychange', f); window.removeEventListener('pagehide', hidden); };
   }, [flushNote]);
+  // Slice AND-4 (android-sync §10.3, §10.5, §12): the open vault's sync state, and the page's part of a run: before each
+  // run but `hidden`'s the shell sends `sync:flush { runId }`; the open note is saved, then `sync_signal flushed`.
+  useEffect(() => {
+    if (!isAndroid() || !vault) return;
+    const stop = startSync();
+    const un = syncEvents.flush((p) => { void flushNote().then(() => syncIpc.signal('flushed', p.runId)).catch(() => {}); });
+    return () => { stop(); void un.then((f) => f()); };
+  }, [vault?.path, flushNote]); // eslint-disable-line react-hooks/exhaustive-deps
   // Slice AND-2 (android-phone §8.2): on the phone the refusal is the notice, not AND-1's alert.
   useEffect(() => onUnsupported(() => { if (isPhone()) setPhoneNotice(t('error.unsupported')); else setUnsupported((n) => n + 1); }), []);
   // Back/forward (FR-NAV-03, D-165): in memory, one per window; `histTick` re-renders the title-bar buttons.
@@ -422,7 +445,7 @@ export function App() {
   /** The types the phone's type sheet read ahead (type_get, type_template), by key; cleared when the types reload. */
   const preparedAhead = useRef(new Map<string, Prepared>());
   const loadTypes = useCallback((): Promise<unknown> => {
-    ipc.conflicts().then((c) => setConflicts(c.length), () => setConflicts(0));
+    ipc.conflicts().then((c) => { setConflicts(c.length); setIndexConflicts(c); }, () => { setConflicts(0); setIndexConflicts([]); });
     preparedAhead.current.clear();
     if (isPhone()) {
       void ipc.switcher('?', 0).then((items) => items.find((i) => i.kind === 'create')?.type ?? null, () => undefined)
@@ -1271,6 +1294,8 @@ export function App() {
   useEffect(() => onNewObjectDialog(() => setNewObjectTick((n) => n + 1)), []);
   const list = useMemo(() => commands(ctx), [types, counts, vault, actions, routeKey, graphView, panelView, noteDaily?.path, noteDaily?.date, dailyFile, tagList, meta?.type, meta?.review, meta?.hasFrontmatter, showPanel, panelTab, showLinked, newObjectTick, dialog /* slice PIN: ⌥⌘↑/↓ listed when opened from a pinned row */]);
   const chooserShown = vault === null || chooser !== null;
+  // Slice AND-4 (android-sync §12.1, FR-SYN-04 AC-17): on Android the drawer counts the engine's rows with the index's pairs.
+  const phoneConflicts = isAndroid() ? phoneConflictRows(indexConflicts, sync?.conflicts ?? []).length : conflicts;
   const available_commands = useMemo(() => (chooserShown ? list.filter((c) => !c.needsVault) : list), [list, chooserShown]);
 
   const run = useCallback((c: Command) => {
@@ -1581,17 +1606,22 @@ export function App() {
     const palette = dialog === 'palette' && <Palette list={noVault} onRun={(c) => { closeDialog(); run(c); }} onClose={closeDialog} />;
     // D-2468: the start screens get the insets and the keyboard rule (§8.2, §8.6) before any PhoneFrame mounts.
     const insets = isPhone() ? <PhoneStartInsets /> : null;
-    if (start.state === 'needsAccess') return <>{insets}<AccessScreen path={start.path} rechecks={rechecks} /></>;
+    // Slice AND-4 (android-sync §12.4): the setup of a synced vault needs no storage access and no open vault.
+    if (syncSetup && start.state !== 'opening') {
+      return <>{insets}<SyncSetup startScreen onOpened={(v) => { setSyncSetup(false); openedHere(v); }} onLeave={() => setSyncSetup(false)} /></>;
+    }
+    if (start.state === 'needsAccess') return <>{insets}<AccessScreen path={start.path} rechecks={rechecks} onSyncSetup={() => setSyncSetup(true)} /></>;
     if (start.state === 'opening') return <>{insets}{<OpeningScreen name={start.name} />}{palette}</>;
     if (start.state === 'open') return null;
-    return <>{insets}<AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} failed={start.state === 'failed' ? start : null} startWithForm={chooser?.form ?? false} />{palette}</>;
+    return <>{insets}<AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} failed={start.state === 'failed' ? start : null} startWithForm={chooser?.form ?? false} onSyncSetup={() => setSyncSetup(true)} />{palette}</>;
   }
   if (vault === undefined) return withImport(null);
 
   if (chooserShown && isAndroid()) {
+    if (syncSetup) return <SyncSetup startScreen onOpened={(v) => { setSyncSetup(false); openedHere(v); }} onLeave={() => setSyncSetup(false)} />;
     return (
       <>
-        <AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} startWithForm={chooser?.form ?? false} />
+        <AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} startWithForm={chooser?.form ?? false} onSyncSetup={() => setSyncSetup(true)} />
         {dialog === 'palette' && <Palette list={available_commands} onRun={(c) => { closeDialog(); run(c); }} onClose={closeDialog} />}
       </>
     );
@@ -1801,7 +1831,7 @@ export function App() {
   } else if (route?.id === 'help/shortcuts') {
     body = <ShortcutsPage heading={heading} commandTitle={(id) => { const c = list.find((x) => x.id === id); return c ? t(c.title, c.vars ?? {}) : null; }} />;
   } else if (route?.id === 'conflicts') {
-    body = <ConflictsPage heading={heading} onCount={setConflicts} types={types} />;
+    body = <ConflictsPage heading={heading} onCount={setConflicts} onRows={setIndexConflicts} types={types} />;
   } else if (route?.id === 'search') {
     body = <SearchPage key={route.param ?? ''} refresh={refresh} heading={heading} inputRef={searchInput} onOpen={openNote}
       onCreate={(i, p) => { createFrom(i, p); }}
@@ -1812,6 +1842,12 @@ export function App() {
     body = <PhoneSettingsList heading={heading} onGo={(id) => { void go({ id }); }} />;
   } else if (phone && route?.id === 'settings/storage') {
     body = <PhoneStorageSettings heading={heading} />;
+  } else if (phone && isAndroid() && route?.id === 'settings/sync' && vault) {
+    body = <SyncSettings heading={heading} vaultName={vault.name} onGo={(id) => { void go({ id }); }} />;
+  } else if (phone && isAndroid() && route?.id === 'settings/sync/skipped') {
+    body = <SyncSkipped heading={heading} />;
+  } else if (phone && isAndroid() && route?.id === 'sync/setup') {
+    body = <SyncSetup heading={heading} startScreen={false} onOpened={openedHere} onLeave={() => { void actions.back(); }} />;
   } else if (phone && route?.id === 'settings/vault' && vault) {
     body = <PhoneVaultSettings heading={heading} vault={vault} types={types}
       switcher={<VaultSwitcher label={t('phone.settings.switchVault')} vault={vault} onOpenPath={openVaultPath} onOpenFolder={actions.openFolder} onCreate={() => actions.openChooser(true)} onSettings={() => { void go({ id: 'settings/vault' }); }} />} />;
@@ -1878,6 +1914,7 @@ export function App() {
           notice={phoneNotice}
           mainName={(route?.id === 'note/<path>' || isDaily) && !noteShown ? undefined : pageName}
           mainClass={route?.id === 'note/<path>' || isDaily ? 'note-main' : ''}
+          syncLine={isAndroid() ? <SyncStatusLine onOpen={() => { void go({ id: 'settings/sync' }); }} /> : null}
           overlays={(
             <>
               <Drawer open={drawerOpen} onClose={closeDrawer}>
@@ -1891,7 +1928,7 @@ export function App() {
                   onNewObject={() => {}}
                   onNewType={() => {}}
                   onAbout={() => {}}
-                  conflicts={conflicts}
+                  conflicts={phoneConflicts}
                   taskCount={taskBadge}
                   inboxCount={inboxCount}
                   onTasks={() => { setDrawerOpen(false); const r: Route = { id: 'type/<type>', param: 'task' }; if (route && sameRoute(r, route)) heading.current?.focus(); else void go(r); }}
