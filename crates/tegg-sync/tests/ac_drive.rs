@@ -1022,6 +1022,10 @@ fn nfr_sec_01_ac7_google_api_hosts_only() {
         "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=TEST-UPLOAD",
         "https://oauth2.googleapis.com/token",
         "https://oauth2.googleapis.com/revoke",
+        // D-2757 (the TLS spike's readings; AC-Test-Change D-2784, approved by the owner): the default port is the URL
+        // without one, and host names compare lower-cased.
+        "https://www.googleapis.com:443/drive/v3/about",
+        "https://WWW.GoogleAPIs.com/drive/v3/about",
     ] {
         assert!(allowed_url(url), "allowed: {url}");
     }
@@ -1036,8 +1040,8 @@ fn nfr_sec_01_ac7_google_api_hosts_only() {
         "https://xwww.googleapis.com/drive/v3/about",
         "https://142.250.74.10/drive/v3/about",
         "https://[2a00:1450:4001:82b::200a]/drive/v3/about",
-        "https://www.googleapis.com:443/drive/v3/about",
         "https://www.googleapis.com:8443/drive/v3/about",
+        "https://www.googleapis.com:80/drive/v3/about",
         "https://www.googleapis.com@evil.example/",
         "https://user@www.googleapis.com/drive/v3/about",
         "https://user:pass@oauth2.googleapis.com/token",

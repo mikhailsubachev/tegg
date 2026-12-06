@@ -67,12 +67,12 @@ export function syncFake(o: SyncFakeOptions = {}): SyncFake {
   const remoteOnly = o.remoteOnly ?? [];
   const init: SyncStateDto = {
     route: o.route ?? 'builtIn', status: o.status ?? 'upToDate', remaining: o.remaining ?? 0, lastSynced: o.lastSynced === undefined ? LAST : o.lastSynced,
-    files: o.files ?? 23, notDownloaded: o.notDownloaded ?? remoteOnly.length, skipped: typeof o.skipped === 'number' ? o.skipped : skippedItems.length, pending: o.pending ?? 0,
+    files: o.files ?? 26, notDownloaded: o.notDownloaded ?? remoteOnly.length, skipped: typeof o.skipped === 'number' ? o.skipped : skippedItems.length, pending: o.pending ?? 0,
     account: o.account === undefined ? ACCOUNT : o.account, folderPath: o.folderPath === undefined ? FOLDER : o.folderPath,
     auto: o.auto ?? true, allAttachments: o.allAttachments ?? false, conflicts: o.conflicts ?? [], skippedItems, remoteOnly,
   };
   if (init.route === 'shared') Object.assign(init, { status: 'signedOut', account: null, folderPath: null, files: 0, lastSynced: null });
-  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 23 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300 };
+  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300 };
 }
 
 /** In-page (serialized): the sync commands of §10.1 on the fake core. */

@@ -78,10 +78,12 @@ export const PH = {
 } as const;
 export const B = (title: string) => `Books/${nfc(title)}.md`;
 
-/** RA9's routes on `views/` + `phone/` (one concrete instance of each pattern). */
+/** RA9's routes on `views/` + `phone/` (one concrete instance of each pattern). Slice AND-4 (docs/contracts/android-sync.md
+ *  §12.2; D-2784, approved by the owner): `settings/sync`, `settings/sync/skipped`, `sync/setup`. */
 export const RA9_ROUTES = [
   'inbox', 'today', 'daily/2026-10-21', 'type/book', 'type/task', 'queries', 'query/Rozečtené', 'tags', 'tag/čtení', 'search',
   `note/${PH.mapa}`, 'conflicts', 'settings', 'settings/appearance', 'settings/date-time', 'settings/vault', 'settings/storage',
+  'settings/sync', 'settings/sync/skipped', 'sync/setup',
 ];
 /** RA9's "Not offered" routes (and CP-9's two). Slice AND-3 (docs/contracts/android-edit.md §13.1, §20): `new/<type>` is
  *  offered now (AC-Test-Change, approved by the owner with the contract, D-2541). */

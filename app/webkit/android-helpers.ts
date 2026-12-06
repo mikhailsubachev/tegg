@@ -104,6 +104,15 @@ export async function startAndroid(page: Page, o: AndroidOptions = {}): Promise<
     };
     h.storage_access = () => ({ granted: !!cfg.granted, sharedRoot: '/storage/emulated/0' });
     h.storage_access_settings = () => { a.settings++; return null; };
+    // Slice AND-4 (docs/contracts/android-sync.md §10.1, §10.2; D-2784): a vault in shared storage has no built-in sync,
+    // so `sync_state` answers route `shared` with the rest empty, and `sync_signal` is accepted. Tests of the sync
+    // surfaces replace both (app/webkit/phone-sync.ts).
+    for (const c of ['sync_state', 'sync_signal']) x.reads.add(c);
+    h.sync_state = () => ({
+      route: 'shared', status: 'upToDate', remaining: 0, lastSynced: null, files: 0, notDownloaded: 0, skipped: 0, pending: 0,
+      account: null, folderPath: null, auto: false, allAttachments: false, conflicts: [], skippedItems: [], remoteOnly: [],
+    });
+    h.sync_signal = () => null;
   }, { platform: o.platform ?? 'android', start, holdStartMs: o.holdStartMs ?? 0, found: o.found ?? [], findHoldMs: o.findHoldMs ?? 0, granted: o.granted ?? true, layout: o.layout === undefined ? 'desktop' : o.layout });
   if (o.beforeGoto) await o.beforeGoto();
   await page.goto('/');

@@ -6,8 +6,8 @@
 // - FR-SYN-20 AC-11 (L5p: the list of items Tegg doesn't sync, names and kinds);
 // - FR-SYN-20 AC-13 (L5p: the page's part of RA21: `visible`/`hidden` signals, the flush before a run, the switch).
 // Contract docs/contracts/android-sync.md §10.1…§10.5, §12.2, §12.3, §13.2; fixture tests/fixtures/vaults/sync/ over
-// shell/ + new-empty/.tegg/. Red-test reading (reported): `{count} files` is the fake's 23 (the AC's number), not
-// counted from the fixture. Written from the ACs and the contract only (D-61).
+// shell/ + new-empty/.tegg/. `{count} files` is the fake's 26, the fixture's Full files (D-2765; AC-Test-Change
+// D-2784, approved by the owner). Written from the ACs and the contract only (D-61).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { assertZeroWrites, eventually, fileStateOf, flat, h1Is, main, must, nfc, sleep } from './phone-helpers';
@@ -36,7 +36,7 @@ test('fr_set_01_ac15_settings_sync', async ({ page }) => {
   assert.ok(vault >= 0 && links[vault + 1] === T.title, `settings lists Sync right after Vault: ${links.join(', ')}`);
   await main(page).getByRole('link', { name: T.title, exact: true }).click();
   assert.ok(await h1Is(page, T.title), 'settings/sync opens with the title Sync');
-  await inOrder(page, [T.upToDate, `${T.last('11:58')} · ${T.files(23)}`, T.now, T.account, 'test@example.invalid', T.folder, 'My Drive/Tegg/sync', T.auto, T.allAttachments, T.explain, T.privateNote, T.signOut, T.remove], 'RA23\'s parts');
+  await inOrder(page, [T.upToDate, `${T.last('11:58')} · ${T.files(26)}`, T.now, T.account, 'test@example.invalid', T.folder, 'My Drive/Tegg/sync', T.auto, T.allAttachments, T.explain, T.privateNote, T.signOut, T.remove], 'RA23\'s parts');
   for (const user of ['test@example.invalid', 'My Drive/Tegg/sync']) {
     const el = await must(main(page).getByText(user, { exact: true }), user);
     assert.equal(await el.evaluate((e) => !!e.closest('[data-user-content]')), true, `${user} is user content`);

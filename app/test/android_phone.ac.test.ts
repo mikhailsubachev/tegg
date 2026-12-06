@@ -167,6 +167,8 @@ const RA9: Record<string, unknown>[] = [
   { id: 'type/<type>', param: 'task' }, { id: 'queries' }, { id: 'query/<name>', param: 'Rozečtené' }, { id: 'tags' }, { id: 'tag/<key>', param: 'čtení', key: 'čtení' },
   { id: 'search' }, { id: 'note/<path>', param: 'Pages/Mapa výletu.md', path: 'Pages/Mapa výletu.md', type: 'page' }, { id: 'conflicts' }, { id: 'settings' },
   { id: 'settings/appearance' }, { id: 'settings/date-time' }, { id: 'settings/vault' }, { id: 'settings/storage' },
+  // Slice AND-4 (contract android-sync §12.2; AC-Test-Change D-2784, approved by the owner)
+  { id: 'settings/sync' }, { id: 'settings/sync/skipped' }, { id: 'sync/setup' },
 ];
 const ALWAYS = ['nav.back', 'object.new', 'phone.menu', 'goto.inbox', 'goto.search', 'goto.settings', 'goto.settings/appearance', 'goto.settings/date-time', 'goto.settings/vault', 'goto.settings/storage', 'daily.today', 'tasks.go', 'tags.go', 'queries.go', 'vault.switch', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system', 'theme.light', 'theme.dark', 'android.openSettings', 'goto.type:book', 'goto.type:page'];
 
@@ -187,7 +189,9 @@ test('ar_03_ac13_phone_offers_no_excluded_action', async () => {
   assert.equal(typeof pc!.phoneCommands, 'function', 'phoneCommands(list) is exported');
   const pr = await load('../ui/src/phone/routes.ts');
   assert.ok(pr, 'app/ui/src/phone/routes.ts loads (contract §7)');
-  assert.deepEqual(sorted((pr!.PHONE_ROUTES ?? []).map((r: { id: string }) => r.id)), ['settings', 'settings/storage'], 'PHONE_ROUTES adds settings and settings/storage');
+  // Slice AND-4 (docs/contracts/android-sync.md §12.2; AC-Test-Change D-2784, approved by the owner): PHONE_ROUTES gains
+  // settings/sync, settings/sync/skipped and sync/setup.
+  assert.deepEqual(sorted((pr!.PHONE_ROUTES ?? []).map((r: { id: string }) => r.id)), sorted(['settings', 'settings/storage', 'settings/sync', 'settings/sync/skipped', 'sync/setup']), 'PHONE_ROUTES adds settings, settings/storage and AND-4\'s settings/sync, settings/sync/skipped, sync/setup');
   assert.deepEqual(sorted(pr!.PHONE_NOT_OFFERED ?? []), sorted(NOT_OFFERED_TABLE), 'PHONE_NOT_OFFERED equals RA9\'s "Not offered" and CP-9');
   for (const id of NOT_OFFERED_TABLE) assert.equal(pr!.phoneRouteOffered(id), false, `phoneRouteOffered(${id}) is false`);
   for (const r of RA9) assert.equal(pr!.phoneRouteOffered((r as { id: string }).id), true, `phoneRouteOffered(${(r as { id: string }).id}) is true`);

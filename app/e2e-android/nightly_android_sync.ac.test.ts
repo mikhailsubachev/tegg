@@ -4,7 +4,9 @@
 //   files; after each, every vault file equals its Drive bytes or its previous bytes; the final state equals Drive;
 // - NFR-PERF-08 AC-3 (report-only bounds, D-2010): on the generated vault (`tools/gen-vault --seed 1 --small-images`,
 //   attachments on demand) `sync-run` with no change p95 ≤ 2,000 ms over 10 runs; `sync-uploaded` p95 ≤ 7,000 ms over
-//   10 saves; `sync-paired` ≤ 600 s; CPU in 60 s idle in the foreground ≤ 3 s.
+//   10 saves; `sync-paired` ≤ 600 s; CPU in 60 s idle in the foreground ≤ 3 s;
+// - FR-SYN-20 AC-13 (LA nightly part, D-2778; moved from android_sync.ac.test.ts, AC-Test-Change D-2784, approved by
+//   the owner): HOME with an upload pending uploads and downloads nothing, then no request for 10 minutes.
 // Every test starts with `ready()` (requireDevice): without an emulator it fails, never skips. The kill moments come
 // from a seeded generator (seed printed). Red-test readings (reported): each cycle's run is the start's `Opened` run after
 // every one of the 200 files was rewritten on "Drive"; the generated vault is the Drive folder `Tegg/Generovaný`.
@@ -16,11 +18,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  adbRoot, appops, clearPrivate, cpuTicks, eventually, forceStop, install, perfMarks, REPO, requireDevice, runAs, sh, sleep, start, TEST_APK, TEST_ID,
+  adbRoot, appops, clearPrivate, cpuTicks, eventually, forceStop, home, install, perfMarks, REPO, requireDevice, runAs, sh, sleep, start, TEST_APK, TEST_ID,
   webview, writeTestEnv, type Mark, type WebView,
 } from './helpers/device.ts';
 import { caretIn, FRAME, ipcLogPath, ipcWrites, titleIs } from './helpers/phone.ts';
-import { driveInit, pairVault, REMOTE, REMOTE_ABS, shaTree, SYNC_FIXTURE, waitSynced } from './helpers/drive.ts';
+import { driveInit, driveRequests, pairVault, REMOTE, REMOTE_ABS, shaTree, SYNC_FIXTURE, waitSynced, writeRequests } from './helpers/drive.ts';
 
 const views: WebView[] = [];
 let installed = false;
@@ -146,4 +148,34 @@ test('nightly_nfr_perf_08_ac3_sync_on_the_emulator', { timeout: 3_600_000 }, asy
   assert.ok(runs.length >= 10 && p95(runs) <= 2000, `sync-run with no change p95 ≤ 2,000 ms (${p95(runs)} over ${runs.length})`);
   assert.ok(uploads.length >= 10 && p95(uploads) <= 7000, `sync-uploaded p95 ≤ 7,000 ms (${p95(uploads)} over ${uploads.length})`);
   assert.ok(cpu <= 3, `CPU in 60 s idle ≤ 3 s (${cpu.toFixed(2)} s)`);
+});
+
+// ------------------------------------------------------------------------------------------------ FR-SYN-20 AC-13 (LA nightly)
+
+test('fr_syn_20_ac13_when_sync_runs', { timeout: 1_200_000 }, async () => {
+  ready();
+  const { v } = await launch();
+  assert.ok(await v.waitFor(CHOOSER, 30_000), 'the chooser');
+  await pairVault(v);
+  await waitSynced(v);
+  await v.click(`${FRAME} [data-command="goto.search"]`);
+  await v.eval(`(() => { const i = document.querySelector('header[role="banner"] [role="search"] input'); i.focus(); i.select(); return true; })()`);
+  await v.type('Výlet');
+  await sleep(700);
+  await v.key('Enter');
+  assert.equal((await titleIs(v, 'Výlet', 5000)).normalize('NFC'), 'Výlet', 'Výlet opens');
+  const w = ipcWrites().length;
+  await caretIn(v, 'Plán cesty.', 'end');
+  await v.type(' Před odchodem.');
+  assert.ok((await eventually(() => ipcWrites().length, (x) => x > w, 8000)) > w, 'the edit saves');
+  const n = driveRequests().length;
+  home();
+  const since = () => driveRequests().slice(n);
+  const up = await eventually(() => writeRequests(since()), (x) => x.some((r) => /^update/i.test(r.op)), 30_000, 500);
+  assert.ok(up.some((r) => /^update/i.test(r.op)), 'HOME with an upload pending: the upload-only run uploads Výlet');
+  assert.deepEqual(since().filter((r) => /^download/i.test(r.op)), [], 'and downloads nothing');
+  await sleep(5000);
+  const m = driveRequests().length;
+  await sleep(600_000);
+  assert.deepEqual(driveRequests().slice(m), [], 'after HOME and 10 minutes, no request after the upload-only run ended');
 });

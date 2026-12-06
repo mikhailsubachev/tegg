@@ -55,7 +55,7 @@ test('fr_vlt_01_ac30_set_up_a_synced_vault', async ({ page }) => {
   assert.ok(await stepIs(page, T.vaultName), `step 3: "${T.vaultName}"`);
   const name = await must(page.getByRole('textbox', { name: T.vaultName }), `the field "${T.vaultName}"`);
   assert.equal(await name.inputValue(), 'sync', 'the Drive folder\'s name (sync_preview)');
-  assert.ok(await eventually(async () => flat(await page.getByRole('main').innerText()), (t) => t.includes(T.firstRun(23)), 3000).then((t) => t.includes(T.firstRun(23))), `"${T.firstRun(23)}"`);
+  assert.ok(await eventually(async () => flat(await page.getByRole('main').innerText()), (t) => t.includes(T.firstRun(26)), 3000).then((t) => t.includes(T.firstRun(26))), `"${T.firstRun(26)}"`);
   assert.deepEqual((await core.syncCalls()).filter((c) => c.cmd === 'sync_pair'), [], 'nothing is created before Sync');
   // Back before Sync creates nothing
   await systemBack(page);

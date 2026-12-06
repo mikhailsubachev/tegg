@@ -7,6 +7,11 @@
 //   hold no `INTERNET` permission (a `tools:node="remove"` entry is allowed); `cargo tree --target aarch64-linux-android`
 //   has none of `tauri-plugin-http`, `tauri-plugin-updater`, `reqwest`, `ureq`; the Android capability grants no `http:`
 //   or `shell:` permission.
+//   Slice AND-4 (D-2704, D-2705, D-2757; AC-Test-Change D-2784, approved by the owner): the release-only manifest overlay
+//   that the Gradle property `tegg.internet` adds (CP-6) may declare `INTERNET` (its source set is named in
+//   `build.gradle.kts` next to `tegg.internet`); the main manifest keeps it removed. `reqwest` is Tauri's and the shell
+//   transport's (`tegg-app`) only, with CP-1's TLS (`rustls` with `ring`, one `rustls-platform-verifier`) and no other
+//   TLS stack.
 // - AR-03 AC-12 "The macOS app is unchanged", parts (a) and (b) (the L0 check; (c) is the gates, (d) the Rust
 //   fr_sto_07_ac15 test). Red-test readings (reported): (a) "the AND-1 branch" is the commits after `7ff0fc0b` that
 //   name the Android track (`AND-` or a decision D-2000…D-2999), so later slices' approved AC-test changes don't count;
@@ -113,12 +118,17 @@ test('nfr_sec_01_ac2_android_sources_ask_for_no_network', () => {
   assert.ok(existsSync(main), 'app/src-tauri/gen/android/app/src/main/AndroidManifest.xml is committed (D-2018)');
   const files = manifests(SHELL).filter((f) => !relative(SHELL, f).split('/').includes('debug'));
   assert.ok(files.includes(main), 'the main manifest is checked');
+  const gradle = readFileSync(join(SHELL, 'gen/android/app/build.gradle.kts'), 'utf8');
   for (const f of files) {
     const xml = readFileSync(f, 'utf8');
     const asks = (xml.match(INTERNET) ?? []).filter((e) => !/tools:node\s*=\s*"remove"/.test(e));
-    assert.deepEqual(asks, [], `${relative(REPO, f)} asks for no INTERNET permission`);
+    const set = relative(join(SHELL, 'gen/android/app/src'), f).split('/')[0];
+    // AND-4 (D-2704, CP-6): the release-only overlay, added only with `tegg.internet`
+    const overlay = f !== main && !set.startsWith('..') && /tegg\.internet/.test(gradle) && gradle.includes(`src/${set}`);
+    if (!overlay) assert.deepEqual(asks, [], `${relative(REPO, f)} asks for no INTERNET permission`);
   }
   const mainXml = readFileSync(main, 'utf8');
+  assert.match(mainXml, /<uses-permission\b[^>]*android\.permission\.INTERNET[^>]*tools:node\s*=\s*"remove"/, 'the main manifest keeps INTERNET removed (tools:node="remove", D-2704)');
   assert.match(mainXml, /android\.permission\.MANAGE_EXTERNAL_STORAGE/, 'the main manifest asks for MANAGE_EXTERNAL_STORAGE');
 
   const caps = readdirSync(join(SHELL, 'capabilities')).filter((f) => f.endsWith('.json'));
@@ -135,13 +145,19 @@ test('nfr_sec_01_ac2_android_sources_ask_for_no_network', () => {
   assert.equal(tree.status, 0, `cargo tree --target aarch64-linux-android runs: ${tree.stderr?.slice(-400)}`);
   const crates = new Set(tree.stdout.split('\n').map((l) => l.trim().split(' ')[0]).filter(Boolean));
   for (const c of ['tauri-plugin-http', 'tauri-plugin-updater', 'ureq']) assert.ok(!crates.has(c), `the Android build has no ${c}`);
-  // D-2046: reqwest only as Tauri's own dependency (its dev-server proxy).
-  if (crates.has('reqwest')) {
-    const inv = spawnSync('cargo', ['tree', '--offline', '--target', 'aarch64-linux-android', '-e', 'normal', '-i', 'reqwest', '--depth', '1', '--prefix', 'none', '--format', '{p}'], { cwd: SHELL, encoding: 'utf8' });
-    assert.equal(inv.status, 0, `cargo tree -i reqwest runs: ${inv.stderr?.slice(-400)}`);
-    const users = [...new Set(inv.stdout.split('\n').map((l) => l.trim().split(' ')[0]).filter((n) => n && n !== 'reqwest'))];
-    assert.deepEqual(users, ['tauri'], `reqwest is only Tauri's dependency: ${users.join(', ')}`);
-  }
+  // D-2046, amended by D-2705: reqwest only as Tauri's own dependency (its dev-server proxy) and the shell transport's.
+  assert.ok(crates.has('reqwest'), 'the Android build has reqwest (the shell transport, D-2705)');
+  const inv = spawnSync('cargo', ['tree', '--offline', '--target', 'aarch64-linux-android', '-e', 'normal', '-i', 'reqwest', '--depth', '1', '--prefix', 'none', '--format', '{p}'], { cwd: SHELL, encoding: 'utf8' });
+  assert.equal(inv.status, 0, `cargo tree -i reqwest runs: ${inv.stderr?.slice(-400)}`);
+  const users = [...new Set(inv.stdout.split('\n').map((l) => l.trim().split(' ')[0]).filter((n) => n && n !== 'reqwest'))].sort();
+  assert.deepEqual(users, ['tauri', 'tegg-app'], `reqwest is only Tauri's and the shell transport's dependency: ${users.join(', ')}`);
+  // CP-1 (D-2757): rustls with ring and Android's verifier; no other TLS stack
+  for (const c of ['rustls', 'ring', 'rustls-platform-verifier']) assert.ok(crates.has(c), `the Android build has ${c} (CP-1, D-2757)`);
+  for (const c of ['native-tls', 'openssl', 'openssl-sys', 'aws-lc-rs', 'aws-lc-sys', 'hyper-tls']) assert.ok(!crates.has(c), `the Android build has no ${c}`);
+  const dup = spawnSync('cargo', ['tree', '--offline', '--target', 'aarch64-linux-android', '-e', 'normal', '-d', '--prefix', 'none', '--format', '{p}'], { cwd: SHELL, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  assert.equal(dup.status, 0, `cargo tree -d runs: ${dup.stderr?.slice(-400)}`);
+  const verifiers = new Set(dup.stdout.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('rustls-platform-verifier ')).map((l) => l.split(' ')[1]));
+  assert.ok(verifiers.size <= 1, `exactly one rustls-platform-verifier resolves (D-2757): ${[...verifiers].join(', ')}`);
 });
 
 // ------------------------------------------------------------------------------------------------ AR-03 AC-12

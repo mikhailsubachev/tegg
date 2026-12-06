@@ -12,7 +12,8 @@
 //   resyncs with zero transfers; deleting the folder unpairs);
 // - FR-SET-01 AC-15, AC-16 (LA once), FR-UX-07 AC-19 (LA once), FR-UX-08 AC-32 (uiautomator), FR-SYN-20 AC-13 (no
 //   request in 10 minutes after HOME), NFR-SEC-01 AC-7 (no socket of the app's uid), AC-8 (no token outside the store),
-//   AR-08 AC-9 (the release build ignores `TEGG_TEST_REMOTE`).
+//   AR-08 AC-9 (the release build ignores `TEGG_TEST_REMOTE`). FR-SYN-20 AC-13's 10 minutes run in
+//   nightly_android_sync.ac.test.ts (D-2778; AC-Test-Change D-2784, approved by the owner).
 // Every test starts with `ready()` (requireDevice): without an emulator it fails, never skips. "Drive" is changed only
 // through `run-as` (helpers/drive.ts). No test touches the network or a Google account (D-60, D-62).
 // Red-test readings (reported): Drive's write requests are `requests.jsonl` lines whose `op` is a create, update, move
@@ -352,7 +353,7 @@ test('fr_syn_06_ac61_sync_tour_on_the_device', async () => {
   assert.ok(await c.v.waitFor(FRAME, 30_000), 'the cold start opens the vault');
   await waitSynced(c.v);
   const after = privateState(SYNCED);
-  // Red-test reading (reported): turning `Download all attachments` on downloads mapa.png; it is allowed as Drive's bytes.
+  // D-2777: turning `Download all attachments` on may download mapa.png; it is allowed with Drive's bytes.
   const changed = changedKeys(before, after).filter((p) => !(p === PNG && after[p]?.sha256 === driveTree('Tegg/sync')[PNG]));
   assert.deepEqual(changed, [BEZ_ID, ROZPOCET, VYLET].sort(), 'only the two edited notes and the file changed on Drive');
   const writes = writeRequests(since(n));
@@ -526,24 +527,6 @@ test('fr_ux_08_ac32_talkback_and_sync', async () => {
     assert.match(n, /checkable="true"/, `"${name}" is a checkable node`);
     assert.match(n, new RegExp(`checked="${checked}"`), `"${name}" is checked=${checked}`);
   }
-});
-
-// ------------------------------------------------------------------------------------------------ FR-SYN-20 AC-13 (LA)
-
-test('fr_syn_20_ac13_when_sync_runs', { timeout: 1_200_000 }, async () => {
-  ready();
-  const { v } = await paired();
-  await openNote(v, 'Výlet');
-  await typeIn(v, 'Plán cesty.', ' Před odchodem.');
-  const n = driveRequests().length;
-  home();
-  const up = await eventually(() => writeRequests(since(n)), (x) => x.some((r) => /^update/i.test(r.op)), 30_000, 500);
-  assert.ok(up.some((r) => /^update/i.test(r.op)), 'HOME with an upload pending: the upload-only run uploads Výlet');
-  assert.deepEqual(downloadsOf(since(n), ''), [], 'and downloads nothing');
-  await sleep(5000);
-  const m = driveRequests().length;
-  await sleep(600_000);
-  assert.deepEqual(since(m), [], 'after HOME and 10 minutes, no request after the upload-only run ended');
 });
 
 // ------------------------------------------------------------------------------------------------ NFR-SEC-01 AC-7 (LA)
