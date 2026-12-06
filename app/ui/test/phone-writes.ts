@@ -41,8 +41,8 @@ export const READ_COMMANDS: readonly string[] = [
   'android_recovery_put', 'android_recovery_get', 'android_recovery_drop', 'android_ime',
   // Slice AND-4 (docs/contracts/android-sync.md §10.1): reading the sync state and Drive's folders, the page's signals,
   // the machine-local switches, signing in and out; `Sync now` only asks for a run (D-2791: the page's request is not a
-  // write by the page; the run's own writes are the shell's).
-  'sync_now', 'sync_state', 'sync_folders', 'sync_preview', 'sync_signal', 'sync_settings_set', 'sync_sign_in', 'sync_sign_out',
+  // write by the page; the run's own writes are the shell's). `sync_held` likewise (contract §23.1, D-2792).
+  'sync_now', 'sync_held', 'sync_state', 'sync_folders', 'sync_preview', 'sync_signal', 'sync_settings_set', 'sync_sign_in', 'sync_sign_out',
 ];
 
 export const isWrite = (cmd: string) => WRITE_COMMANDS.includes(cmd);

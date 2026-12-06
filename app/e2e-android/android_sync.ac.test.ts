@@ -488,6 +488,17 @@ test('fr_set_01_ac16_sign_out_and_remove', async () => {
   const ups = writeRequests(since(n)).map((r) => r.op.toLowerCase());
   assert.deepEqual(ups.filter((o) => !o.startsWith('update')), [], 'signing in again resumes with only the pending updates');
   assert.equal(downloadsOf(since(n), '.md').length, 0, 'with no full download');
+  // D-2794: recovery copies of unsaved edits count in Remove's refusal (two copies, nothing else pending).
+  const here = ok(await v.invoke<{ ok: boolean; v?: { path: string } }>('vault_current'), 'vault_current') as { path: string };
+  const copies: [string, string][] = [[VYLET, 'Výlet'], [ROZPOCET, 'Rozpočet výletu']];
+  for (const [path, title] of copies) {
+    ok(await v.invoke<{ ok: boolean; e?: unknown }>('android_recovery_put', { copy: { vault: here.path, path, id: null, title, text: 'Neuložená úprava: žluťoučký kůň.', base: null, savedAt: '2026-10-14T12:00:00+02:00' } }), `android_recovery_put ${path}`);
+  }
+  await settingsSync(v);
+  await v.click('[data-command="sync.remove"]');
+  assert.ok(await waitText(v, T.removeRefused(2)), `two recovery copies: "${T.removeRefused(2)}"`);
+  assert.ok(fileExists(`${SYNCED}/.tegg/vault.yml`), 'and nothing is removed');
+  for (const [path] of copies) ok(await v.invoke<{ ok: boolean; e?: unknown }>('android_recovery_drop', { path }), `android_recovery_drop ${path}`);
   // remove from this phone
   const m = driveRequests().length;
   await v.click('[data-command="sync.remove"]');

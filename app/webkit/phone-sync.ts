@@ -13,7 +13,7 @@ import type { Locator, Page } from '@playwright/test';
 import { loadVault, must, rx, startPhone, type PhoneHandle, type PhoneOptions } from './phone-helpers';
 import type { FakeVault } from '../ui/test/fake-core';
 
-export type SyncStatus = 'upToDate' | 'syncing' | 'offline' | 'retrying' | 'paused' | 'needsSignIn' | 'folderGone' | 'driveFull' | 'signedOut';
+export type SyncStatus = 'upToDate' | 'syncing' | 'offline' | 'retrying' | 'paused' | 'needsSignIn' | 'folderGone' | 'driveFull' | 'signedOut' | 'deletionsHeld';
 export type SyncConflictDto = { kind: 'both' | 'deletedElsewhere' | 'deletedHere' | 'settings'; path: string; copy: string | null; foundAt: string };
 export type SkippedItemDto = { name: string; path: string; kind: 'doc' | 'sheet' | 'slides' | 'form' | 'drawing' | 'shortcut' | 'googleOther' | 'name' };
 export type RemoteFileDto = { path: string; size: number };
@@ -22,6 +22,8 @@ export type SyncStateDto = {
   files: number; notDownloaded: number; skipped: number; pending: number;
   account: string | null; folderPath: string | null; auto: boolean; allAttachments: boolean;
   conflicts: SyncConflictDto[]; skippedItems: SkippedItemDto[]; remoteOnly: RemoteFileDto[];
+  /** §23.1 (D-2792): the held deletions, 0 when nothing is held. */
+  held: number;
 };
 export type DriveFolderDto = { id: string; name: string; isVault: boolean };
 /** My Drive as `sync_folders` lists it: parent id (`root` for My Drive) → its folders, with each folder's path. */
@@ -38,8 +40,10 @@ export type SyncFakeOptions = Partial<Omit<SyncStateDto, 'conflicts' | 'skippedI
   pairMs?: number;
   /** Paths whose `sync_fetch` is held from the page's first load until `releaseFetch(path)` (D-2785). */
   holdFetch?: string[];
+  /** §23.3 (D-2796): `sync_remove_vault` can't read the pending count and refuses with `CantCheck`. */
+  cantCheck?: boolean;
 };
-export type SyncFake = { init: SyncStateDto; signedIn: boolean; drive: DriveTree; preview: Record<string, { name: string; files: number }>; pairMs: number; holdFetch: string[] };
+export type SyncFake = { init: SyncStateDto; signedIn: boolean; drive: DriveTree; preview: Record<string, { name: string; files: number }>; pairMs: number; holdFetch: string[]; cantCheck: boolean };
 
 export const ACCOUNT = 'test@example.invalid';
 export const FOLDER = 'My Drive/Tegg/sync';
@@ -72,9 +76,10 @@ export function syncFake(o: SyncFakeOptions = {}): SyncFake {
     files: o.files ?? 26, notDownloaded: o.notDownloaded ?? remoteOnly.length, skipped: typeof o.skipped === 'number' ? o.skipped : skippedItems.length, pending: o.pending ?? 0,
     account: o.account === undefined ? ACCOUNT : o.account, folderPath: o.folderPath === undefined ? FOLDER : o.folderPath,
     auto: o.auto ?? true, allAttachments: o.allAttachments ?? false, conflicts: o.conflicts ?? [], skippedItems, remoteOnly,
+    held: o.held ?? 0,
   };
   if (init.route === 'shared') Object.assign(init, { status: 'signedOut', account: null, folderPath: null, files: 0, lastSynced: null });
-  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300, holdFetch: o.holdFetch ?? [] };
+  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300, holdFetch: o.holdFetch ?? [], cantCheck: o.cantCheck ?? false };
 }
 
 /** In-page (serialized): the sync commands of §10.1 on the fake core. */
@@ -89,7 +94,7 @@ function installSync(cfg: SyncFake) {
   });
   const emitStatus = () => x.emit('sync:status', { status: s.state.status, remaining: s.state.remaining });
   w.__teggSyncSet = (patch: any) => { Object.assign(s.state, patch); return emitStatus(); };
-  for (const c of ['sync_state', 'sync_folders', 'sync_preview', 'sync_signal', 'sync_settings_set', 'sync_sign_in', 'sync_sign_out']) x.reads.add(c);
+  for (const c of ['sync_state', 'sync_folders', 'sync_preview', 'sync_signal', 'sync_settings_set', 'sync_sign_in', 'sync_sign_out', 'sync_held']) x.reads.add(c);
   const h = x.handlers as Record<string, (a: any) => unknown>;
   const refuse = (kind: string, message = '') => { throw { kind, message }; };
   h.sync_state = () => clone(s.state);
@@ -182,7 +187,16 @@ function installSync(cfg: SyncFake) {
     for (const f of s.held[path] ?? []) f();
     delete s.held[path];
   };
+  // §23.1 (D-2792): the owner's choice for held deletions; the fake resolves them at once.
+  h.sync_held = (a: any) => {
+    if (a?.choice !== 'trash' && a?.choice !== 'download') refuse('BadChoice');
+    s.state.held = 0;
+    if (s.state.status === 'deletionsHeld') s.state.status = 'upToDate';
+    emitStatus();
+    return null;
+  };
   h.sync_remove_vault = () => {
+    if (cfg.cantCheck) refuse('CantCheck');
     const count = (s.state.pending ?? 0) + (s.state.conflicts?.length ?? 0);
     if (count > 0) refuse('NotSynced', String(count));
     w.__teggSync.removed = true;
@@ -286,6 +300,9 @@ export const T = {
   signOut: 'Sign out of Google', signOutConfirm: 'Sign out of Google? This phone keeps the vault. Sync stops until you sign in again.',
   remove: 'Remove from this phone', removeConfirm: (name: string) => `Remove “${name}” from this phone? The vault stays on Google Drive.`,
   removeRefused: (n: number) => `${n} changes aren't on Google Drive yet. Sync first.`,
+  removeCantCheck: "Tegg can't check this vault's changes. Nothing was removed.",
+  deletionsHeld: (n: number) => (n === 1 ? "1 file would go to Drive's trash" : `${n} files would go to Drive's trash`),
+  heldTrash: "Move to Drive's trash", heldDownload: 'Download them again',
   sharedVault: 'Built-in sync works for vaults that Tegg keeps in its own storage. Set one up from Google Drive in the vault chooser.',
   privateNote: "This vault lives in Tegg's own storage. Uninstalling Tegg or clearing its data removes it from this phone.",
   notDownloadedLine: (name: string, size: string) => `${name} · ${size} · Not downloaded`, download: 'Download', downloadSize: (size: string) => `Download (${size})`, offlineMedia: 'Available when online',

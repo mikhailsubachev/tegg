@@ -4,7 +4,9 @@
 // - FR-SET-01 AC-16 (Sign out of Google, Remove from this phone: the confirmations, the refusal with the count);
 // - FR-SYN-21 AC-1 (L5p: a vault in shared storage shows only `sync.sharedVault`);
 // - FR-SYN-20 AC-11 (L5p: the list of items Tegg doesn't sync, names and kinds);
-// - FR-SYN-20 AC-13 (L5p: the page's part of RA21: `visible`/`hidden` signals, the flush before a run, the switch).
+// - FR-SYN-20 AC-13 (L5p: the page's part of RA21: `visible`/`hidden` signals, the flush before a run, the switch);
+// - after the QA review (contract §23, D-2792, D-2796): FR-SYN-20 AC-16 (L5p: `Deletions held` on the card and the
+//   status line, `Move to Drive's trash`, `Download them again`), FR-SET-01 AC-16 (`Remove` refused with `CantCheck`).
 // Contract docs/contracts/android-sync.md §10.1…§10.5, §12.2, §12.3, §13.2; fixture tests/fixtures/vaults/sync/ over
 // shell/ + new-empty/.tegg/. `{count} files` is the fake's 26, the fixture's Full files (D-2765; AC-Test-Change
 // D-2784, approved by the owner). Written from the ACs and the contract only (D-61).
@@ -12,7 +14,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { assertZeroWrites, eventually, fileStateOf, flat, h1Is, main, must, nfc, sleep } from './phone-helpers';
 import { chooser } from './android-helpers';
-import { needCommand, P, startSyncPhone, switchNamed, syncFake, T, type SyncStatus } from './phone-sync';
+import { needCommand, P, startSyncPhone, statusLine, switchNamed, syncFake, T, type SyncStatus } from './phone-sync';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
@@ -114,6 +116,56 @@ test('fr_set_01_ac16_sign_out_and_remove', async ({ page }) => {
   await confirm.getByRole('button', { name: T.remove }).or(confirm.getByRole('button', { name: /remove/i })).first().click();
   assert.ok(await eventually(async () => (await core.syncCalls()).some((c) => c.cmd === 'sync_remove_vault' && c.ok), (v) => v, 2000), 'sync_remove_vault is called and succeeds');
   await must(chooser(page), 'the chooser shows', 5000);
+});
+
+// §23.3 (D-2796): a pending count that can't be read refuses Remove with `CantCheck`.
+test('fr_set_01_ac16_remove_refused_when_it_cant_check', async ({ page }) => {
+  const core = await startSyncPhone(page, { route: 'settings/sync', sync: syncFake({ pending: 0, cantCheck: true }) });
+  assert.ok(await h1Is(page, T.title), 'settings/sync');
+  await (await needCommand(main(page), 'sync.remove', T.remove)).click();
+  // The page may confirm first (nothing pending in its state); the core then refuses.
+  const confirm = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: T.removeConfirm('sync') });
+  if (await confirm.first().isVisible().catch(() => false) || (await eventually(() => confirm.count(), (n) => n > 0, 1000)) > 0) {
+    await confirm.first().getByRole('button', { name: T.remove }).or(confirm.first().getByRole('button', { name: /remove/i })).first().click();
+  }
+  assert.ok(await eventually(async () => (await core.syncCalls()).some((c) => c.cmd === 'sync_remove_vault' && c.ok === false), (v) => v, 3000), 'sync_remove_vault is asked and refuses (CantCheck)');
+  const shown = await eventually(async () => flat(await page.locator('body').innerText()), (t) => t.includes(T.removeCantCheck), 3000);
+  assert.ok(shown.includes(T.removeCantCheck), `refused: "${T.removeCantCheck}"`);
+  await sleep(500);
+  assert.equal(await core.seenChooser(), false, 'nothing removed: no chooser');
+});
+
+// ------------------------------------------------------------------------------------------------ FR-SYN-20 AC-16 (L5p)
+
+test('fr_syn_20_ac16_brake_on_mass_deletes', async ({ page }) => {
+  // The card on Settings › Sync, and `Move to Drive's trash`.
+  const core = await startSyncPhone(page, { route: 'settings/sync', sync: syncFake({ status: 'deletionsHeld', held: 21 }) });
+  assert.ok(await h1Is(page, T.title), 'settings/sync');
+  assert.ok(await settled(page, T.deletionsHeld(21)), `the card: "${T.deletionsHeld(21)}"`);
+  const trash = await needCommand(main(page), 'sync.heldTrash', T.heldTrash);
+  assert.equal(flat(await trash.innerText()), T.heldTrash, `the button reads "${T.heldTrash}"`);
+  const download = await needCommand(main(page), 'sync.heldDownload', T.heldDownload);
+  assert.equal(flat(await download.innerText()), T.heldDownload, `the button reads "${T.heldDownload}"`);
+  await trash.click();
+  const held = await eventually(async () => (await core.syncCalls()).filter((c) => c.cmd === 'sync_held').map((c) => c.args), (x) => x.length > 0, 2000);
+  assert.deepEqual(held, [{ choice: 'trash' }], 'Move to Drive\'s trash: sync_held { choice: "trash" }, once');
+  assert.ok(await settled(page, T.upToDate), 'then the card is Up to date');
+  assert.equal(await page.locator('[data-command="sync.heldTrash"], [data-command="sync.heldDownload"]').count(), 0, 'and the buttons are gone');
+  // The status line on a note, until resolved; a tap opens Settings › Sync; `Download them again`.
+  const other = await page.context().newPage();
+  const c2 = await startSyncPhone(other, { route: `note/${P.vylet}`, sync: syncFake({ status: 'deletionsHeld', held: 21 }) });
+  assert.ok(await h1Is(other, 'Výlet', 5000), 'Výlet opens');
+  const line = await eventually(async () => flat(await statusLine(other).first().innerText().catch(() => '')), (t) => t.includes(T.deletionsHeld(21)), 3000);
+  assert.ok(line.includes(T.deletionsHeld(21)), `the status line: "${T.deletionsHeld(21)}" (got "${line}")`);
+  await sleep(1200);
+  assert.ok(flat(await statusLine(other).first().innerText().catch(() => '')).includes(T.deletionsHeld(21)), 'it stays until resolved');
+  await (await needCommand(other, 'sync.open', 'the status line')).click();
+  assert.ok(await h1Is(other, T.title), 'a tap on the line opens settings/sync');
+  await (await needCommand(main(other), 'sync.heldDownload', T.heldDownload)).click();
+  const held2 = await eventually(async () => (await c2.syncCalls()).filter((c) => c.cmd === 'sync_held').map((c) => c.args), (x) => x.length > 0, 2000);
+  assert.deepEqual(held2, [{ choice: 'download' }], 'Download them again: sync_held { choice: "download" }, once');
+  assert.equal(await eventually(() => statusLine(other).count(), (n) => n === 0, 2000), 0, 'the status line goes once resolved');
+  await other.close();
 });
 
 // ------------------------------------------------------------------------------------------------ FR-SYN-21 AC-1 (L5p)

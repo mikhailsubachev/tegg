@@ -6,6 +6,8 @@
 //! Criteria: FR-SYN-20 AC-1…AC-13, AC-15 (the engine parts), FR-SYN-02 AC-18, AC-19, FR-SYN-03 AC-46…AC-48, FR-SYN-04
 //! AC-17…AC-19 (the engine parts), FR-SYN-06 AC-60, FR-SYN-07 AC-4, FR-FMT-07 AC-42, FR-FMT-12 AC-20, FR-VLT-01 AC-31,
 //! FR-VLT-03 AC-6, FR-STO-07 AC-18, AR-04 AC-5, FR-SET-01 AC-16 (the engine part).
+//! After the QA review (contract §23, D-2792…D-2796): FR-SYN-20 AC-16 (the brake on mass deletes), FR-VLT-01 AC-31's
+//! D14 in an unfinished first run, FR-SET-01 AC-16's unreadable pending count.
 //!
 //! Red-test readings (reported as RT points): "zero transfers" is counted from the fake's log with this file's own list
 //! of transfer ops (Download, Create, Update, Trash, Move, CreateFolder, DownloadRevision), not with
@@ -22,7 +24,7 @@ use std::time::{Duration, SystemTime};
 use tegg_core::{Core, CoreOptions, SearchQuery};
 use tegg_sync::fakes::{FakeClock, MemRemote};
 use tegg_sync::{
-    ConflictKind, Crash, DriveSync, Engine, EngineOptions, FetchError, HookPoint, Hooks, Keep, Pairing, RemoteError, RemoteId, RemoteOp, RunMode,
+    ConflictKind, Crash, DriveSync, Engine, EngineOptions, FetchError, HeldChoice, HookPoint, Hooks, Keep, Pairing, RemoteError, RemoteId, RemoteOp, RunMode,
     RunOutcome, RunReport, SkippedKind, SyncConflict, SyncSettings, SyncStatus,
 };
 use tegg_vault::{AppDirs, FileVersion, FsEntry, LocalFs, SyncAdapter, Vault, VaultError, VaultFs};
@@ -2099,4 +2101,334 @@ fn fr_set_01_ac16_engine_pending_and_resume() {
     ops.sort_by_key(|o| format!("{o:?}"));
     assert_eq!(ops, vec![RemoteOp::Update, RemoteOp::Update], "only the pending changes");
     assert_eq!(fx.engine.pending(&fx.vault).ok(), Some(0), "nothing pending");
+}
+
+// ================================================================================================ after the QA review (§23)
+
+/// A `LocalFs` whose listing, or whose `stat` of one path, fails on demand (contract §23.3, §23.4).
+struct Faulty {
+    inner: LocalFs,
+    fail_list: std::sync::atomic::AtomicBool,
+    fail_stat: Mutex<Option<String>>,
+}
+impl Faulty {
+    fn new(root: &Path) -> Faulty {
+        Faulty { inner: LocalFs::new(root), fail_list: std::sync::atomic::AtomicBool::new(false), fail_stat: Mutex::new(None) }
+    }
+    fn listing_fails(&self) -> bool {
+        self.fail_list.load(std::sync::atomic::Ordering::SeqCst)
+    }
+    fn stat_fails(&self, path: &str) -> bool {
+        self.fail_stat.lock().map(|g| g.as_deref().is_some_and(|p| nfc(p) == nfc(path.trim_start_matches('/')))).unwrap_or(false)
+    }
+}
+fn io_err() -> std::io::Error {
+    std::io::Error::other("the test's injected I/O error")
+}
+impl VaultFs for Faulty {
+    fn list(&self) -> std::io::Result<Vec<FsEntry>> {
+        if self.listing_fails() {
+            return Err(io_err());
+        }
+        self.inner.list()
+    }
+    fn list_dir(&self, dir: &str) -> std::io::Result<Vec<FsEntry>> {
+        if self.listing_fails() {
+            return Err(io_err());
+        }
+        self.inner.list_dir(dir)
+    }
+    fn read(&self, path: &str) -> std::io::Result<(Vec<u8>, FileVersion)> {
+        self.inner.read(path)
+    }
+    fn version(&self, path: &str) -> std::io::Result<Option<FileVersion>> {
+        self.inner.version(path)
+    }
+    fn replace(&self, path: &str, bytes: &[u8]) -> std::io::Result<FileVersion> {
+        self.inner.replace(path, bytes)
+    }
+    fn create_new(&self, path: &str, bytes: &[u8]) -> std::io::Result<FileVersion> {
+        self.inner.create_new(path, bytes)
+    }
+    fn rename_no_replace(&self, from: &str, to: &str) -> std::io::Result<()> {
+        self.inner.rename_no_replace(from, to)
+    }
+    fn rename_case(&self, from: &str, to: &str) -> std::io::Result<()> {
+        self.inner.rename_case(from, to)
+    }
+    fn create_dir_all(&self, path: &str) -> std::io::Result<()> {
+        self.inner.create_dir_all(path)
+    }
+    fn remove_file(&self, path: &str) -> std::io::Result<()> {
+        self.inner.remove_file(path)
+    }
+    fn remove_empty_dir(&self, path: &str) -> std::io::Result<()> {
+        self.inner.remove_empty_dir(path)
+    }
+    fn is_placeholder(&self, path: &str) -> std::io::Result<bool> {
+        self.inner.is_placeholder(path)
+    }
+    fn stat(&self, path: &str) -> std::io::Result<Option<(i128, u64)>> {
+        if self.stat_fails(path) {
+            return Err(io_err());
+        }
+        self.inner.stat(path)
+    }
+    fn changed_ns(&self, path: &str) -> std::io::Result<Option<i128>> {
+        if self.stat_fails(path) {
+            return Err(io_err());
+        }
+        self.inner.changed_ns(path)
+    }
+    fn write_temp_new(&self, path: &str, tag: &str, src: &mut dyn std::io::Read) -> std::io::Result<(String, FileVersion, u64)> {
+        self.inner.write_temp_new(path, tag, src)
+    }
+    fn file_id(&self, path: &str) -> std::io::Result<Option<u64>> {
+        self.inner.file_id(path)
+    }
+    fn replace_with(&self, path: &str, bytes: &[u8], before: &dyn Fn() -> std::io::Result<()>) -> std::io::Result<FileVersion> {
+        self.inner.replace_with(path, bytes, before)
+    }
+    fn create_dir_new(&self, path: &str) -> std::io::Result<()> {
+        self.inner.create_dir_new(path)
+    }
+    fn is_dir(&self, path: &str) -> std::io::Result<bool> {
+        self.inner.is_dir(path)
+    }
+    fn nfd_name(&self, path: &str) -> std::io::Result<bool> {
+        self.inner.nfd_name(path)
+    }
+    fn rename_over(&self, from: &str, to: &str) -> std::io::Result<()> {
+        self.inner.rename_over(from, to)
+    }
+}
+fn faulty_vault(fx: &Fx) -> (Vault, Arc<Faulty>) {
+    let f = Arc::new(Faulty::new(&fx.root));
+    let v = ok!(Vault::open_with(Box::new(f.clone()), &fx.dirs), "Vault::open_with over the faulty LocalFs");
+    (v, f)
+}
+
+// ------------------------------------------------------------------------------------------------ FR-SYN-20 AC-16
+
+/// The sync fixture plus `n` notes `Pages/Hromada NNN.md`, so the pairing has `n` more records.
+fn pile_tree(n: usize) -> BTreeMap<String, Vec<u8>> {
+    let mut t = fixture_tree();
+    for i in 1..=n {
+        t.insert(pile(i), format!("Hromada číslo {i}: žluťoučký kůň.\n").into_bytes());
+    }
+    t
+}
+fn pile(i: usize) -> String {
+    format!("Pages/Hromada {i:03}.md")
+}
+/// `files/sync/<key>/held.json`'s `paths` (§23.1), or `None` when the file isn't there.
+fn held_json(fx: &Fx) -> Option<Vec<String>> {
+    let b = std::fs::read(fx.state.join("held.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_slice(&b).ok()?;
+    Some(v["paths"].as_array()?.iter().filter_map(|x| x.as_str().map(String::from)).collect())
+}
+fn live_on_drive(fx: &Fx, path: &str) -> bool {
+    fx.remote.id_at(&fx.folder, path).is_some_and(|id| !fx.remote.entry(&id).trashed)
+}
+
+/// The thresholds (D-2792): 20 trashes, or 21 that are 10 % or less of the records, run without the brake.
+fn ac16_thresholds() {
+    // 20 trashes run without the brake, however few the records.
+    {
+        let fx = setup_with(&pile_tree(30), |_, _, _| {});
+        for i in 1..=20 {
+            fx.unlink(&pile(i));
+        }
+        fx.settle("20 phone deletes");
+        assert_eq!(fx.count(RemoteOp::Trash), 20, "20 trashes are sent");
+        assert_eq!(fx.engine.held(), Vec::<String>::new(), "nothing held");
+        assert_eq!(held_json(&fx), None, "no held.json");
+    }
+    // 21 trashes that are 10 % or less of the records run without the brake.
+    {
+        let fx = setup_with(&pile_tree(230), |_, _, _| {});
+        assert!(fx.engine.files_in_step() >= 210, "setup: at least 210 records ({})", fx.engine.files_in_step());
+        for i in 1..=21 {
+            fx.unlink(&pile(i));
+        }
+        fx.settle("21 phone deletes of at least 210 records");
+        assert_eq!(fx.count(RemoteOp::Trash), 21, "21 trashes are sent");
+        assert_eq!(fx.engine.held(), Vec::<String>::new(), "nothing held");
+    }
+}
+
+#[test]
+fn fr_syn_20_ac16_brake_on_mass_deletes() {
+    ac16_thresholds();
+    let mut fx = setup_with(&pile_tree(30), |_, _, _| {});
+    let drive_vylet = vylet_with("Plán cesty autem.");
+    let phone_roz = text(ROZ).replace("Vlak 400 Kč.", "Vlak 430 Kč.").into_bytes();
+    // 21 phone deletes of about 60 records: more than 20 and more than 10 %.
+    let mut gone: Vec<String> = (1..=21).map(pile).collect();
+    for p in &gone {
+        fx.unlink(p);
+    }
+    fx.save(ROZ, &phone_roz);
+    fx.remote.edit(&fx.id(VYLET), &drive_vylet);
+    let r = fx.run();
+    assert_eq!(r.outcome, RunOutcome::Stopped(SyncStatus::DeletionsHeld { count: 21 }), "the run holds the 21 trashes: {r:?}");
+    assert_eq!(fx.count(RemoteOp::Trash), 0, "no trash request");
+    assert!(gone.iter().all(|p| live_on_drive(&fx, p)), "every held file is still live on Drive");
+    // Its other steps still run.
+    assert_eq!(fx.drive(ROZ), Some(phone_roz.clone()), "the upload of Rozpočet výletu still runs");
+    assert_eq!(fx.local(VYLET), Some(drive_vylet.clone()), "the download of Výlet still runs");
+    assert_eq!(fx.engine.status(), SyncStatus::DeletionsHeld { count: 21 }, "the status is Deletions held with the count");
+    gone.sort();
+    assert_eq!(fx.engine.held(), gone, "held() lists the held paths, sorted");
+    assert_eq!(held_json(&fx), Some(gone.clone()), "files/sync/<key>/held.json holds the paths, NFC, sorted");
+    // While held.json exists every run ends so, and newly planned trashes join it.
+    fx.remote.clear_log();
+    let r = fx.run();
+    assert_eq!(r.outcome, RunOutcome::Stopped(SyncStatus::DeletionsHeld { count: 21 }), "the next run is held too: {r:?}");
+    assert_eq!(fx.count(RemoteOp::Trash), 0, "still no trash request");
+    fx.unlink(&pile(22));
+    gone.push(pile(22));
+    gone.sort();
+    let r = fx.run();
+    assert_eq!(r.outcome, RunOutcome::Stopped(SyncStatus::DeletionsHeld { count: 22 }), "a newly planned trash joins: {r:?}");
+    assert_eq!(fx.engine.held(), gone, "22 held paths");
+    // Holding survives a cold start.
+    fx.reopen();
+    assert_eq!(fx.engine.held(), gone, "held() after a cold start");
+    fx.remote.clear_log();
+    let r = fx.run();
+    assert_eq!(r.outcome, RunOutcome::Stopped(SyncStatus::DeletionsHeld { count: 22 }), "held after a cold start: {r:?}");
+    assert_eq!(fx.count(RemoteOp::Trash), 0, "no trash after a cold start");
+    // `Move to Drive's trash`: exactly the held trashes; a path changed on Drive since then is planned afresh.
+    let changed = pile(1);
+    fx.remote.edit(&fx.id(&changed), "Hromada 1 změněná na Macu.\n".as_bytes());
+    let trashed_ids: BTreeSet<RemoteId> = gone.iter().filter(|p| **p != changed).map(|p| fx.id(p)).collect();
+    fx.remote.clear_log();
+    let r = fx.engine.resolve_held(&fx.vault, HeldChoice::Trash);
+    assert_eq!(r.outcome, RunOutcome::Settled, "Move to Drive's trash settles: {r:?}");
+    let sent: BTreeSet<RemoteId> = fx.log().into_iter().filter(|(op, _, _)| *op == RemoteOp::Trash).filter_map(|(_, id, _)| id).collect();
+    assert_eq!(sent, trashed_ids, "exactly the held trashes, without the path changed on Drive since");
+    assert_eq!(fx.count(RemoteOp::Trash), 21, "21 trash requests");
+    assert!(live_on_drive(&fx, &changed), "the file changed on Drive since is planned afresh, not trashed");
+    assert_eq!(fx.engine.held(), Vec::<String>::new(), "nothing held");
+    assert_eq!(held_json(&fx), None, "held.json is removed");
+    assert!(!matches!(fx.engine.status(), SyncStatus::DeletionsHeld { .. }), "no more brake for them: {:?}", fx.engine.status());
+    fx.quiet("after Move to Drive's trash");
+}
+
+#[test]
+fn fr_syn_20_ac16_download_them_again() {
+    let fx = setup_with(&pile_tree(30), |_, _, _| {});
+    let in_step = fx.engine.files_in_step();
+    let gone: Vec<String> = (1..=21).map(pile).collect();
+    let want: BTreeMap<String, Vec<u8>> = gone.iter().map(|p| (p.clone(), some!(fx.local(p), format!("local {p}")))).collect();
+    for p in &gone {
+        fx.unlink(p);
+    }
+    let r = fx.run();
+    assert_eq!(r.outcome, RunOutcome::Stopped(SyncStatus::DeletionsHeld { count: 21 }), "held: {r:?}");
+    fx.remote.clear_log();
+    let r = fx.engine.resolve_held(&fx.vault, HeldChoice::Download);
+    assert_eq!(r.outcome, RunOutcome::Settled, "Download them again settles: {r:?}");
+    assert_eq!(fx.count(RemoteOp::Trash), 0, "trashes nothing");
+    let downloaded: BTreeSet<String> = fx.log().into_iter().filter(|(op, _, _)| *op == RemoteOp::Download).filter_map(|(_, id, _)| id).map(|id| some!(gone.iter().find(|p| fx.remote.id_at(&fx.folder, p) == Some(id.clone())), format!("a held path for the download {id:?}")).clone()).collect();
+    assert_eq!(downloaded, gone.iter().cloned().collect::<BTreeSet<_>>(), "each held path is downloaded");
+    for (p, b) in &want {
+        assert_eq!(fx.local(p).as_ref(), Some(b), "{p} is back in its path with Drive's bytes");
+    }
+    assert_eq!(fx.engine.files_in_step(), in_step, "the records stay");
+    assert_eq!(fx.engine.held(), Vec::<String>::new(), "nothing held");
+    assert_eq!(held_json(&fx), None, "held.json is removed");
+    fx.quiet("after Download them again");
+}
+
+// ------------------------------------------------------------------------------------------------ FR-VLT-01 AC-31 (D14)
+
+#[test]
+fn fr_vlt_01_ac31_d14_during_an_unfinished_first_run() {
+    let tree = fixture_tree();
+    let clock = Arc::new(FakeClock::new(NOW));
+    let remote = MemRemote::new(clock.clone());
+    let my = remote.my_drive();
+    let tegg = remote.mkdir(&my, "Tegg");
+    let folder = remote.mkdir(&tegg, "sync");
+    for (p, b) in &tree {
+        remote.put_path(&folder, p, b);
+    }
+    let tmp = ok!(tempfile::tempdir(), "tempdir");
+    let files = tmp.path().join("files");
+    let root = files.join("synced/sync");
+    let state = files.join("sync/0000000000000000");
+    let dirs = AppDirs { root: files.clone() };
+    let hook = Arc::new(Hook::default());
+    let reported = Arc::new(Mutex::new(Vec::new()));
+    let engine = open_engine(&remote, &clock, &state, &hook, &reported);
+    ok!(
+        engine.pair(Pairing {
+            root: root.clone(),
+            name: "sync".into(),
+            account_id: "TEST-PERM".into(),
+            email: "test@example.invalid".into(),
+            folder_id: folder.clone(),
+            folder_path: "My Drive/Tegg/sync".into(),
+            ancestors: vec![tegg.clone(), my.clone()],
+            paired_at: NOW.into(),
+            first_run_done: false,
+        }),
+        "pair"
+    );
+    let n = Arc::new(Mutex::new(0usize));
+    let n2 = n.clone();
+    hook.arm(Box::new(move |p| {
+        if let HookPoint::AfterRename(_) = p {
+            let mut g = n2.lock().map_err(|_| Crash)?;
+            *g += 1;
+            if *g == 3 {
+                return Err(Crash);
+            }
+        }
+        Ok(())
+    }));
+    let r = engine.first_run(&root, &dirs);
+    assert_eq!(r.outcome, RunOutcome::Crashed, "setup: the first run is killed");
+    hook.disarm();
+    // D14 while the first run is unfinished: a path new on both sides with other bytes.
+    const NEW: &str = "Pages/Nápad z cesty.md";
+    let phone = "Nápad z telefonu: jet přes Šumavu.\n".as_bytes().to_vec();
+    let drive = "Nápad z Macu: jet přes Krkonoše.\n".as_bytes().to_vec();
+    ok!(std::fs::create_dir_all(root.join("Pages")), "Pages on the phone");
+    ok!(std::fs::write(root.join(NEW), &phone), "the phone's new file");
+    remote.put_path(&folder, NEW, &drive);
+    remote.clear_log();
+    let engine = open_engine(&remote, &clock, &state, &hook, &reported);
+    let r = engine.first_run(&root, &dirs);
+    assert_eq!(r.outcome, RunOutcome::Settled, "the first run completes: {r:?}");
+    let writes: Vec<_> = remote.log().into_iter().filter(|(op, _, _)| matches!(op, RemoteOp::Create | RemoteOp::Update | RemoteOp::Trash | RemoteOp::Move | RemoteOp::CreateFolder)).collect();
+    assert_eq!(writes, vec![], "the first run still sends zero write requests to Drive");
+    let local = local_tree(&root);
+    assert_eq!(local.get(&copy_of(NEW)), Some(&drive), "Drive's version is written on the phone as a conflict copy (`(conflict <stamp>)`)");
+    assert_eq!(local.get(NEW), Some(&phone), "the phone's file stays");
+    assert!(engine.conflicts().iter().any(|c| c.kind == ConflictKind::Both && c.path == NEW), "a Both conflict row: {:?}", engine.conflicts());
+    // After the first run the phone's file is uploaded as new.
+    let vault = ok!(Vault::open(&root, &dirs), "Vault::open");
+    remote.clear_log();
+    let r = engine.run(&vault, RunMode::Full);
+    assert_eq!(r.outcome, RunOutcome::Settled, "the next run settles: {r:?}");
+    let creates: Vec<String> = remote.log().into_iter().filter(|(op, _, _)| *op == RemoteOp::Create).filter_map(|(_, _, n)| n).map(|n| nfc(&n)).collect();
+    assert_eq!(creates, vec![nfc("Nápad z cesty.md")], "the phone's file is uploaded as a new Drive file, once");
+    assert!(remote.ids_at(&folder, NEW).iter().any(|id| remote.bytes(id) == phone), "Drive holds the phone's bytes");
+    assert!(remote.ids_at(&folder, NEW).iter().chain(remote.ids_at(&folder, &copy_of(NEW)).iter()).any(|id| remote.bytes(id) == drive), "Drive's own version stays on Drive");
+}
+
+// ------------------------------------------------------------------------------------------------ FR-SET-01 AC-16 (§23.3)
+
+#[test]
+fn fr_set_01_ac16_engine_pending_cant_check() {
+    let fx = setup();
+    let (v, f) = faulty_vault(&fx);
+    fx.save(ROZ, b"Vlak 403 K\xc4\x8d.\n");
+    assert_eq!(fx.engine.pending(&v).ok(), Some(1), "positive control: the count reads through the faulty file system");
+    f.fail_list.store(true, std::sync::atomic::Ordering::SeqCst);
+    let r = fx.engine.pending(&v);
+    assert!(r.is_err(), "a failing local listing is Err, never a count: {r:?}");
 }
