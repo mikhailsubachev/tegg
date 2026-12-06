@@ -144,11 +144,14 @@ function TextSetting({ label, value, disabled, desc, descAsText, multiline, chec
 function useTypeWriter(key: string, setType: (t: TypeDto) => void, latest: React.MutableRefObject<TypeDto | null>) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
+  /** Writes sent so far: a read started before one of them is older than what the page shows (D-2805). */
+  const sent = useRef(0);
   const [save, setSave] = useState<Save>('saved');
   const [conflict, setConflict] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const send = useCallback((ops: TypeOpDto[], field: string, fieldId: string = field): Promise<boolean> => {
     pending.current++;
+    sent.current++;
     setSave('saving');
     const run = queue.current.then(async () => {
       const cur = latest.current;
@@ -179,7 +182,7 @@ function useTypeWriter(key: string, setType: (t: TypeDto) => void, latest: React
     queue.current = run.catch(() => false);
     return run;
   }, [key]);
-  return { send, save, setSave, conflict, setConflict, errors, setErrors, pending };
+  return { send, save, setSave, conflict, setConflict, errors, setErrors, pending, sent };
 }
 
 export function TypeSettingsPage({ typeKey, types, refresh, heading, onDeleted, onOpenTrash, request, onAddView }: {
@@ -202,7 +205,9 @@ export function TypeSettingsPage({ typeKey, types, refresh, heading, onDeleted, 
   const setType = useCallback((x: TypeDto) => { latest.current = x; setTypeState(x); }, []);
   const w = useTypeWriter(typeKey, setType, latest);
   const reload = useCallback(() => {
-    ipc.typeGet(typeKey).then((x) => { if (w.pending.current) return; latest.current = x; setTypeState(x); }, () => setTypeState(null));
+    // D-2805, issue 189: a read answered after a write that was sent while it ran is older than that write's answer.
+    const at = w.sent.current;
+    ipc.typeGet(typeKey).then((x) => { if (w.pending.current || w.sent.current !== at) return; latest.current = x; setTypeState(x); }, () => setTypeState(null));
     ipc.typeUsage(typeKey).then(setUsage, () => setUsage(null));
   }, [typeKey]);
   useEffect(() => { reload(); }, [refresh]);
