@@ -4,6 +4,8 @@
 // insets and the keyboard, system Back, the bar icons, night mode and the font size, and links opened in other apps.
 // Slice AND-3 (docs/contracts/android-edit.md §6; CP-3 → D-2529, CP-5 → D-2531): the soft keyboard on request, and a
 // renderer that dies no longer takes the app with it.
+// Slice AND-4 (docs/contracts/android-sync.md §11; D-2702, D-2703, D-2757): TLS for the sync transport (`TeggTls`), the
+// Google sign-in in a Custom Tab with the `<applicationId>:/oauth2redirect` redirect, and the token store.
 package app.tegg.android
 
 import android.app.Activity
@@ -15,6 +17,8 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Environment
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Log
 import android.view.View
@@ -27,6 +31,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.OnBackPressedCallback
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -54,6 +59,16 @@ class OpenUrlArgs {
 @InvokeArg
 class ImeArgs {
     var show: Boolean = false
+}
+
+@InvokeArg
+class SignInArgs {
+    var url: String = ""
+}
+
+@InvokeArg
+class TokenArgs {
+    var value: String = ""
 }
 
 /**
@@ -92,9 +107,17 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
 
     private data class Insets(val top: Int, val bottom: Int, val left: Int, val right: Int)
 
+    // android-sync §11.1: the pending `signIn` invoke, and whether the activity has left the screen since it began.
+    private var signIn: Invoke? = null
+    private var signInLeft = false
+    private val main = Handler(Looper.getMainLooper())
+    private val tokens by lazy { TeggTokenStore(activity.applicationContext) }
+
     override fun load(webView: WebView) {
         super.load(webView)
         this.webView = webView
+        // android-sync §21 (D-2757): rustls-platform-verifier's JNI init first, on this (main, app class loader) thread.
+        TeggTls.init(activity.applicationContext)
         // The test APK is debuggable (CP-6 → D-2041); the LA layer drives its page over DevTools (CP-4 → D-2039).
         // The release APK is not debuggable, so this never runs there.
         if ((activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
@@ -267,5 +290,94 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
         } catch (e: ActivityNotFoundException) {
             invoke.reject("no app opens this link", "NoHandler")
         }
+    }
+
+    // ------------------------------------------------------------ android-sync §11.1 sign-in (D-2702, CP-4)
+
+    /** The application id; the redirect is `<id>:/oauth2redirect`. */
+    @Command
+    fun appId(invoke: Invoke) {
+        val ret = JSObject()
+        ret.put("id", activity.packageName)
+        invoke.resolve(ret)
+    }
+
+    /**
+     * Opens Google's sign-in page in a Custom Tab (the system browser when no browser supports Custom Tabs); the WebView
+     * never loads it. Resolves `{ redirect }` when the redirect comes back through the manifest filter, or
+     * `{ cancelled: true }` when the activity returns without one for 1,500 ms. The URL is never logged.
+     */
+    @Command
+    fun signIn(invoke: Invoke) {
+        val url = invoke.parseArgs(SignInArgs::class.java).url
+        activity.runOnUiThread {
+            finishSignIn(null)
+            signIn = invoke
+            signInLeft = false
+            val uri = Uri.parse(url)
+            try {
+                CustomTabsIntent.Builder().build().launchUrl(activity, uri)
+            } catch (e: ActivityNotFoundException) {
+                try {
+                    activity.startActivity(Intent(Intent.ACTION_VIEW, uri))
+                } catch (e2: ActivityNotFoundException) {
+                    signIn = null
+                    invoke.reject("no browser", "NoBrowser")
+                }
+            }
+        }
+    }
+
+    /** Resolves the pending sign-in with the redirect, or as cancelled when `redirect` is null. */
+    private fun finishSignIn(redirect: String?) {
+        val pending = signIn ?: return
+        signIn = null
+        val ret = JSObject()
+        if (redirect != null) ret.put("redirect", redirect) else ret.put("cancelled", true)
+        pending.resolve(ret)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        val data = intent.data ?: return
+        if (data.scheme == activity.packageName && data.path == "/oauth2redirect") {
+            activity.runOnUiThread { finishSignIn(data.toString()) }
+        }
+    }
+
+    override fun onPause() {
+        if (signIn != null) signInLeft = true
+    }
+
+    override fun onResume() {
+        val pending = signIn ?: return
+        if (!signInLeft) return
+        main.postDelayed({ if (signIn === pending) finishSignIn(null) }, 1500)
+    }
+
+    // ------------------------------------------------------------ android-sync §11.2 the token store (D-2703)
+
+    /** Arguments and results of these three are never logged (NFR-SEC-01 AC-8). */
+    @Command
+    fun tokenPut(invoke: Invoke) {
+        val value = invoke.parseArgs(TokenArgs::class.java).value
+        try {
+            tokens.put(value)
+            invoke.resolve(JSObject())
+        } catch (e: Exception) {
+            invoke.reject("token store unavailable", "Io")
+        }
+    }
+
+    @Command
+    fun tokenGet(invoke: Invoke) {
+        val ret = JSObject()
+        tokens.get()?.let { ret.put("value", it) } // absent: no token
+        invoke.resolve(ret)
+    }
+
+    @Command
+    fun tokenDrop(invoke: Invoke) {
+        tokens.drop()
+        invoke.resolve(JSObject())
     }
 }

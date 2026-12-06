@@ -630,6 +630,9 @@ pub struct RecentVaultDto {
     pub name: String,
     pub path: String,
     pub exists: bool,
+    /// android-sync §10.2, §10.4: a vault Tegg keeps in its own storage and syncs with Google Drive (the `Google Drive`
+    /// mark); always false on the desktop.
+    pub synced: bool,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]
@@ -1953,3 +1956,82 @@ mod ui_state_vaults_tests {
         assert_eq!(back["outlineRail"], serde_json::json!(false), "outlineRail survives a save");
     }
 }
+
+// ---------------------------------------------------------------- android-sync §10.2 (slice AND-4, Android only)
+// The page's own types are in app/ui/src/ipc/sync.ts (the contract's shapes); these are not exported to types.ts.
+
+/// `sync_state` for the open vault.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncStateDto {
+    /// `builtIn`, or `shared` when the open vault is in shared storage (FR-SYN-21 AC-1; the rest is then empty).
+    pub route: String,
+    /// `upToDate`, `syncing`, `offline`, `retrying`, `paused`, `needsSignIn`, `folderGone`, `driveFull`, `signedOut`.
+    pub status: String,
+    pub remaining: u32,
+    pub last_synced: Option<String>,
+    pub files: u32,
+    pub not_downloaded: u32,
+    pub skipped: u32,
+    pub pending: u32,
+    pub account: Option<String>,
+    pub folder_path: Option<String>,
+    pub auto: bool,
+    pub all_attachments: bool,
+    pub conflicts: Vec<SyncConflictDto>,
+    pub skipped_items: Vec<SkippedItemDto>,
+    pub remote_only: Vec<RemoteFileDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncConflictDto {
+    /// `both`, `deletedElsewhere`, `deletedHere`, `settings`.
+    pub kind: String,
+    pub path: String,
+    pub copy: Option<String>,
+    pub found_at: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SkippedItemDto {
+    pub name: String,
+    pub path: String,
+    /// `doc`, `sheet`, `slides`, `form`, `drawing`, `shortcut`, `googleOther`, `name`.
+    pub kind: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct RemoteFileDto {
+    pub path: String,
+    pub size: u64,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DriveFolderDto {
+    pub id: String,
+    pub name: String,
+    pub is_vault: bool,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncFoldersDto {
+    /// `My Drive/…`.
+    pub path: String,
+    pub parent_id: Option<String>,
+    pub folders: Vec<DriveFolderDto>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SyncPreviewDto {
+    pub name: String,
+    pub files: u32,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct SignedInDto {
+    pub email: String,
+}
+

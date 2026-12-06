@@ -30,11 +30,22 @@ export type ApkFacts = {
   dexClasses?: string[];
   /** Slice AND-3 (D-2547): the manifest's services with their intent-filter actions. */
   services?: { name: string; actions: string[] }[];
+  /** Slice AND-4 (D-2768): the manifest's receivers with their intent-filter actions. */
+  receivers?: { name: string; actions: string[] }[];
+  /** Slice AND-4 (D-2768, AR-08 AC-8): a `.apps.googleusercontent.com` string is in lib/arm64-v8a/libtegg_app_lib.so. */
+  libHasClientId?: boolean;
+  /** Slice AND-4 (D-2768, AR-08 AC-9): the bytes `TEGG_TEST_REMOTE` are in lib/arm64-v8a/libtegg_app_lib.so. */
+  libHasTestRemote?: boolean;
 };
 
 export type ApkExpect = { kind: 'release' | 'test'; version?: string; signerSha256?: string };
 
-const NETWORK = ['INTERNET', 'ACCESS_NETWORK_STATE', 'ACCESS_WIFI_STATE', 'CHANGE_NETWORK_STATE'].map((p) => `android.permission.${p}`);
+const INTERNET = 'android.permission.INTERNET';
+/** NFR-SEC-01 AC-6 (contract android-sync §15.3): never in either APK. */
+const NETWORK = ['ACCESS_NETWORK_STATE', 'ACCESS_WIFI_STATE', 'CHANGE_NETWORK_STATE', 'GET_ACCOUNTS', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACCESS_BACKGROUND_LOCATION'].map((p) => `android.permission.${p}`);
+/** FR-SYN-20 AC-13 (contract android-sync §15.3): nothing runs while the app is closed. */
+const BACKGROUND = ['RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM'].map((p) => `android.permission.${p}`);
+const isBackground = (p: string) => BACKGROUND.includes(p) || p.startsWith('android.permission.FOREGROUND_SERVICE');
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
 const ID = { release: 'app.tegg.preview', test: 'app.tegg.desktop' } as const;
 
@@ -52,12 +63,31 @@ export function checkApk(f: ApkFacts, e: ApkExpect): string[] {
   const out: string[] = [];
   const id = ID[e.kind];
   if (f.package !== id) out.push(`package is ${f.package}, expected ${id} (RA1)`);
-  // NFR-SEC-01 AC-1: exactly MANAGE_EXTERNAL_STORAGE and the app's own namespace.
+  // NFR-SEC-01 AC-1, AC-6: exactly MANAGE_EXTERNAL_STORAGE, the app's own namespace and, in the release APK only,
+  // INTERNET (built-in Google Drive sync, D-2704).
   for (const p of f.permissions) {
-    if (NETWORK.includes(p)) out.push(`network permission ${p} (NFR-SEC-01, D-2002)`);
+    if (p === INTERNET) { if (e.kind !== 'release') out.push(`network permission ${p} in the test APK (NFR-SEC-01 AC-6, D-2704)`); }
+    else if (NETWORK.includes(p)) out.push(`network permission ${p} (NFR-SEC-01 AC-6, D-2002)`);
+    else if (isBackground(p)) out.push(`background permission ${p}: nothing runs while Tegg is closed (FR-SYN-20 AC-13)`);
     else if (p !== 'android.permission.MANAGE_EXTERNAL_STORAGE' && !p.startsWith(`${id}.`)) out.push(`unexpected permission ${p}`);
   }
   if (!f.permissions.includes('android.permission.MANAGE_EXTERNAL_STORAGE')) out.push('missing permission android.permission.MANAGE_EXTERNAL_STORAGE (D-2003)');
+  if (e.kind === 'release' && !f.permissions.includes(INTERNET)) out.push(`missing permission ${INTERNET} in the release APK (NFR-SEC-01 AC-6, D-2704)`);
+  // FR-SYN-20 AC-13: no boot receiver, no service of Tegg's own, no WorkManager.
+  for (const r of f.receivers ?? []) {
+    if (r.actions.includes('android.intent.action.BOOT_COMPLETED')) out.push(`the manifest declares the receiver ${r.name} for BOOT_COMPLETED (FR-SYN-20 AC-13)`);
+  }
+  for (const s of f.services ?? []) if (s.name.startsWith('app.tegg.')) out.push(`the manifest declares Tegg's service ${s.name} (FR-SYN-20 AC-13)`);
+  if ((f.dexClasses ?? []).some((c) => c.startsWith('androidx/work/'))) out.push('the dex files hold WorkManager classes under androidx/work/ (FR-SYN-20 AC-13)');
+  // AR-08 AC-8, AC-9: the OAuth client ID only in the release, the fake remote only in the test APK.
+  if (f.libHasClientId !== undefined) {
+    if (e.kind === 'release' && !f.libHasClientId) out.push('the release library holds no OAuth client ID (.apps.googleusercontent.com, AR-08 AC-8)');
+    if (e.kind === 'test' && f.libHasClientId) out.push('the test library holds an OAuth client ID (.apps.googleusercontent.com, AR-08 AC-8)');
+  }
+  if (f.libHasTestRemote !== undefined) {
+    if (e.kind === 'release' && f.libHasTestRemote) out.push('the release library holds TEGG_TEST_REMOTE (the fake remote, AR-08 AC-9)');
+    if (e.kind === 'test' && !f.libHasTestRemote) out.push('the test library lacks TEGG_TEST_REMOTE (the fake remote, AR-08 AC-9)');
+  }
   // FR-STO-07 AC-14.
   if (f.allowBackup !== false) out.push(`android:allowBackup is ${f.allowBackup === null ? 'not set (on by default)' : 'true'}, expected false (D-2030)`);
   if (!f.dataExtractionRules) out.push('no dataExtractionRules (D-2030)');
@@ -146,12 +176,21 @@ export function dexClassNames(dex: Buffer): string[] {
 
 /** android-edit §16.3: the `service` elements of an `aapt2 dump xmltree` manifest, with their intent-filter actions. */
 export function manifestServices(tree: string): { name: string; actions: string[] }[] {
+  return manifestComponents(tree, 'service');
+}
+
+/** android-sync §15.3: the `receiver` elements, with their intent-filter actions. */
+export function manifestReceivers(tree: string): { name: string; actions: string[] }[] {
+  return manifestComponents(tree, 'receiver');
+}
+
+function manifestComponents(tree: string, tag: string): { name: string; actions: string[] }[] {
   const lines = tree.split('\n');
   const indent = (l: string) => l.length - l.trimStart().length;
   const nameOf = (l: string) => /:name\([^)]*\)="([^"]*)"/.exec(l)?.[1];
   const out: { name: string; actions: string[] }[] = [];
   for (let i = 0; i < lines.length; i++) {
-    if (!/^\s*E: service\b/.test(lines[i])) continue;
+    if (!new RegExp(`^\\s*E: ${tag}\\b`).test(lines[i])) continue;
     const base = indent(lines[i]);
     const svc = { name: '', actions: [] as string[] };
     let inAction = -1;
@@ -194,7 +233,10 @@ export function readApk(apk: string): ApkFacts {
   const schemes = [...verify.matchAll(/Verified using v(\d+(?:\.\d+)?) scheme \(APK Signature Scheme v\d+(?:\.\d+)?\): true/g)].map((m) => Math.floor(Number(m[1])));
   const signers = [...verify.matchAll(/Signer #\d+ certificate DN: (.+)\nSigner #\d+ certificate SHA-256 digest: ([0-9a-f]+)/g)].map((m) => ({ subject: m[1].trim(), sha256: m[2] }));
   const lib = 'lib/arm64-v8a/libtegg_app_lib.so';
-  const libHasTestEnv = entries.includes(lib) && execFileSync('unzip', ['-p', apk, lib], { maxBuffer: 512 * 1024 * 1024 }).includes(Buffer.from('test-env.json'));
+  const libBytes = entries.includes(lib) ? execFileSync('unzip', ['-p', apk, lib], { maxBuffer: 512 * 1024 * 1024 }) : Buffer.alloc(0);
+  const libHasTestEnv = libBytes.includes(Buffer.from('test-env.json'));
+  const libHasClientId = libBytes.includes(Buffer.from('.apps.googleusercontent.com'));
+  const libHasTestRemote = libBytes.includes(Buffer.from('TEGG_TEST_REMOTE'));
   const dexClasses = entries.filter((x) => /^classes\d*\.dex$/.test(x)).flatMap((x) => dexClassNames(execFileSync('unzip', ['-p', apk, x], { maxBuffer: 512 * 1024 * 1024 })));
   return {
     package: pick(/package: name='([^']+)'/),
@@ -213,6 +255,9 @@ export function readApk(apk: string): ApkFacts {
     libHasTestEnv,
     dexClasses,
     services: manifestServices(manifest),
+    receivers: manifestReceivers(manifest),
+    libHasClientId,
+    libHasTestRemote,
   };
 }
 

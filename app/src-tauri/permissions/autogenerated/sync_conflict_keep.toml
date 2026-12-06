@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-conflict-keep"
+description = "Enables the sync_conflict_keep command without any pre-configured scope."
+commands.allow = ["sync_conflict_keep"]
+
+[[permission]]
+identifier = "deny-sync-conflict-keep"
+description = "Denies the sync_conflict_keep command without any pre-configured scope."
+commands.deny = ["sync_conflict_keep"]

@@ -1,4 +1,5 @@
-//! docs/contracts/android-shell.md §6 (D-2018): the Kotlin side of the Android shell. On other targets the plugin
+//! docs/contracts/android-shell.md §6 (D-2018): the Kotlin side of the Android shell; android-sync.md §11 (AND-4): the
+//! Google sign-in in a Custom Tab and the token store. On other targets the plugin
 //! registers nothing and `TeggAndroid` is never managed.
 
 use tauri::plugin::{Builder, TauriPlugin};
@@ -74,6 +75,50 @@ mod android {
         pub fn window(&self, dark: bool) -> Result<WindowState, String> {
             self.0.run_mobile_plugin::<WindowState>("window", serde_json::json!({ "dark": dark })).map_err(|e| e.to_string())
         }
+        /// android-sync §8.5 (D-2702): the application id, for the redirect `<id>:/oauth2redirect`.
+        pub fn app_id(&self) -> Result<String, String> {
+            self.0.run_mobile_plugin::<AppIdResp>("appId", ()).map(|r| r.id).map_err(|e| e.to_string())
+        }
+        /// android-sync §11.1 (D-2702, CP-4): opens `url` in a Custom Tab and waits for the redirect (`Ok(Some(uri))`)
+        /// or for the activity to come back without one (`Ok(None)`, cancelled).
+        pub fn sign_in(&self, url: &str) -> Result<Option<String>, String> {
+            self.0
+                .run_mobile_plugin::<SignInResp>("signIn", serde_json::json!({ "url": url }))
+                .map(|r| if r.cancelled { None } else { r.redirect })
+                .map_err(|_| "signIn failed".to_string())
+        }
+        /// android-sync §11.2 (D-2703): the refresh token, encrypted with a Keystore key. Errors never carry the value.
+        pub fn token_put(&self, value: &str) -> Result<(), String> {
+            self.0.run_mobile_plugin::<Empty>("tokenPut", serde_json::json!({ "value": value })).map(|_| ()).map_err(|_| "tokenPut failed".to_string())
+        }
+        /// The stored token; `None` when there is none or the key can't open it.
+        pub fn token_get(&self) -> Option<String> {
+            self.0.run_mobile_plugin::<TokenResp>("tokenGet", ()).ok().and_then(|r| r.value)
+        }
+        /// Deletes the file and the Keystore key.
+        pub fn token_drop(&self) -> Result<(), String> {
+            self.0.run_mobile_plugin::<Empty>("tokenDrop", ()).map(|_| ()).map_err(|_| "tokenDrop failed".to_string())
+        }
+    }
+
+    #[derive(Deserialize)]
+    struct AppIdResp {
+        id: String,
+    }
+
+    #[derive(Deserialize)]
+    struct SignInResp {
+        #[serde(default)]
+        redirect: Option<String>,
+        #[serde(default)]
+        cancelled: bool,
+    }
+
+    /// No `Debug`: the value is a token (NFR-SEC-01 AC-8).
+    #[derive(Deserialize)]
+    struct TokenResp {
+        #[serde(default)]
+        value: Option<String>,
     }
 }
 

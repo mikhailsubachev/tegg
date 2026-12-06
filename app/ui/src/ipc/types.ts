@@ -304,7 +304,12 @@ reason: string, folder?: string, };
 export type StarterPlanDto = { add: Array<string>, skip: Array<StarterSkipDto>, skipTemplates: Array<string>, };
 export type ObjectRowDto = { path: string, id: string | null, title: string, type: string, modified: string | null, };
 export type LastOpenedDto = { path: string, id: string | null, };
-export type RecentVaultDto = { name: string, path: string, exists: boolean, };
+export type RecentVaultDto = { name: string, path: string, exists: boolean, 
+/**
+ * android-sync §10.2, §10.4: a vault Tegg keeps in its own storage and syncs with Google Drive (the `Google Drive`
+ * mark); always false on the desktop.
+ */
+synced: boolean, };
 export type RightPanelDto = { open: boolean, 
 /**
  * `backlinks`, `related` or `graph` (a stored `outline`, from before D-1675, shows Backlinks).

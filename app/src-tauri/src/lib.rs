@@ -9,6 +9,11 @@
 mod dto;
 #[cfg(mobile)]
 mod mobile;
+// docs/contracts/android-sync.md §1, §10 (slice AND-4): built-in Google Drive sync and its transport, Android only.
+#[cfg(mobile)]
+mod mobilesync;
+#[cfg(target_os = "android")]
+mod transport;
 // docs/contracts/android-shell.md §1: compiled on every target, host-tested.
 pub mod commands;
 pub mod platform;
@@ -366,6 +371,17 @@ fn rule_err(r: RuleError) -> IpcError {
 }
 
 pub(crate) fn open_vault(app: &AppHandle, path: PathBuf) -> Result<VaultInfo, IpcError> {
+    let extras = || tegg_core::OpenExtras { bulk_jobs: cfg!(desktop) };
+    open_vault_with(app, path, &|path, dirs| Core::open_ext(path, dirs, CoreOptions { watch: true, sync: None }, extras()))
+}
+
+/// `open_vault` with the `Core` made by `open`: android-sync §10.4 opens a synced vault with `Core::open_on` over the
+/// engine's overlay and `DriveSync` (D-2025: no bulk jobs on the phone either way).
+pub(crate) fn open_vault_with(
+    app: &AppHandle,
+    path: PathBuf,
+    open: &dyn Fn(&std::path::Path, &AppDirs) -> Result<Core, CoreError>,
+) -> Result<VaultInfo, IpcError> {
     let state = app.state::<AppState>();
     // FR-VLT-01 AC-4/AC-5, D-91: a folder that isn't a Tegg vault is refused before anything else (zero writes).
     let probe = match Vault::open(&path, &state.dirs) {
@@ -406,9 +422,8 @@ pub(crate) fn open_vault(app: &AppHandle, path: PathBuf) -> Result<VaultInfo, Ip
             core
         }
         None => {
-            // D-2025: no tidy job and no bulk job on the phone.
-            let extras = tegg_core::OpenExtras { bulk_jobs: cfg!(desktop) };
-            let core = Arc::new(Core::open_ext(&path, &state.dirs, CoreOptions { watch: true, sync: None }, extras).map_err(core_err)?);
+            // D-2025: no tidy job and no bulk job on the phone (`open_vault`'s extras).
+            let core = Arc::new(open(&path, &state.dirs).map_err(core_err)?);
             forward_events(app.clone(), &core);
             // v1-views §25.2 (R202, CP-27, D-1919): the default task views, once per newly opened core, before
             // `VaultInfo` is returned (`vault_create` comes through here too). Never alerts; the outcome is only logged.
@@ -892,10 +907,20 @@ async fn vault_last(state: State<'_, AppState>) -> Result<Option<LastOpenedDto>,
 
 /// D-219: the recently opened vaults, most recent first (ms3-shell §12.5).
 #[tauri::command]
-async fn vault_recent(state: State<'_, AppState>) -> Result<Vec<RecentVaultDto>, IpcError> {
+async fn vault_recent(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<RecentVaultDto>, IpcError> {
     Ok(Vault::recent(&state.dirs)
         .into_iter()
-        .map(|r| RecentVaultDto { name: r.name, path: r.path.to_string_lossy().into_owned(), exists: r.exists })
+        .map(|r| {
+            // android-sync §10.4: synced vaults carry the `Google Drive` mark; none on the desktop.
+            #[cfg(mobile)]
+            let synced = mobilesync::is_synced_root(&app, &r.path);
+            #[cfg(desktop)]
+            let synced = {
+                let _ = &app;
+                false
+            };
+            RecentVaultDto { name: r.name, path: r.path.to_string_lossy().into_owned(), exists: r.exists, synced }
+        })
         .collect())
 }
 
@@ -2154,10 +2179,15 @@ fn mobile_run() {
                 shellcards::type_card_example, shellq::queries_list, shellq::query_get, shellq::query_run, shellq::query_usages,
                 shellq::query_view_usages, mobile::vault_start, mobile::vault_find, mobile::storage_access,
                 mobile::storage_access_settings, mobile::android_open_url, mobile::android_window, mobile::android_recovery_put,
-                mobile::android_recovery_get, mobile::android_recovery_drop, mobile::android_ime
+                mobile::android_recovery_get, mobile::android_recovery_drop, mobile::android_ime, mobilesync::sync_state,
+                mobilesync::sync_now, mobilesync::sync_signal, mobilesync::sync_sign_in, mobilesync::sync_folders,
+                mobilesync::sync_preview, mobilesync::sync_pair, mobilesync::sync_settings_set, mobilesync::sync_sign_out,
+                mobilesync::sync_fetch, mobilesync::sync_remove_vault, mobilesync::sync_conflict_keep
             ]);
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| -> bool {
                 mobile::ipc_log(invoke.message.command());
+                // android-sync §10.5 (RA21): a vault write (android-phone §2.3) is the worker's `Wrote` trigger.
+                mobilesync::on_invoke(&invoke);
                 handler(invoke)
             }
         })
