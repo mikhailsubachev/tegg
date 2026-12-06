@@ -1,8 +1,8 @@
 // Slice AND-1 (docs/contracts/android-shell.md §10.1; AR-08 AC-1…AC-3, AC-6; D-2011, D-2021, D-2022; RA7): the pure
 // parts of `npm run app:release`: the version code, the signing config and the ordered steps. release.mjs runs them.
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 
 /** RA7: MAJOR·10⁶ + MINOR·10³ + PATCH; MINOR and PATCH at most 999. */
 export function versionCode(v) {
@@ -65,15 +65,68 @@ export function signingConfig(path, repo) {
   return { ...props, storeFile: store };
 }
 
+/**
+ * Slice AND-4 (docs/contracts/android-sync.md §15.1; AR-08 AC-8, D-2701): the OAuth client ID's file,
+ * `~/.config/tegg/google-oauth.properties` unless `TEGG_GOOGLE_OAUTH` names another. Never in the repository.
+ */
+export function defaultOauthPath(env = process.env) {
+  return env.TEGG_GOOGLE_OAUTH || join(homedir(), '.config/tegg/google-oauth.properties');
+}
+
+/** `p` with symlinks resolved; for a path that doesn't exist, its nearest existing parent's real path plus the rest. */
+function realPath(p) {
+  const abs = resolve(p);
+  try { return realpathSync(abs); } catch {
+    const up = dirname(abs);
+    return up === abs ? abs : join(realPath(up), basename(abs));
+  }
+}
+
+/** Reads `clientId=` from the OAuth file; throws a one-line Error naming the file when it is missing, has no client ID,
+ * lies inside the repository (symlinks resolved) or can be read by anyone but its owner (mode 600; AR-08 AC-8, D-2796).
+ * The value is never printed. */
+export function oauthConfig(path, repo) {
+  const rel = path ? relative(realPath(repo), realPath(path)) : '..';
+  if (!rel.startsWith('..') && !isAbsolute(rel)) throw new Error(`release: the OAuth config ${path} is inside the repository (D-2701)`);
+  if (!path || !existsSync(path)) throw new Error(`release: no Google OAuth config at ${path} (D-2701)`);
+  if (process.platform !== 'win32' && (statSync(path).mode & 0o077) !== 0) {
+    throw new Error(`release: the OAuth config ${path} can be read by others; run chmod 600 on it (D-2701)`);
+  }
+  let clientId = '';
+  for (const line of readFileSync(path, 'utf8').split('\n')) {
+    const m = /^\s*clientId\s*=\s*(.*?)\s*$/.exec(line);
+    if (m) clientId = m[1];
+  }
+  if (!clientId) throw new Error(`release: clientId is missing in ${path} (D-2701)`);
+  return { clientId };
+}
+
+/**
+ * CP-6 (D-2705): Gradle project properties (`-Pname=value`) as the environment Gradle reads them
+ * (`ORG_GRADLE_PROJECT_name=value`): `tauri android build` passes its trailing arguments to Cargo, not to Gradle.
+ */
+export function gradleEnv(gradleArgs = []) {
+  const env = {};
+  for (const a of gradleArgs) {
+    const m = /^-P([^=]+)=(.*)$/.exec(a);
+    if (!m) throw new RangeError(`not a Gradle project property: ${a}`);
+    env[`ORG_GRADLE_PROJECT_${m[1]}`] = m[2];
+  }
+  return env;
+}
+
 /** The ordered steps of a release. `apk: false` is `--no-apk` (the Mac app only, as before AND-1). */
-export function releasePlan({ version, apk = true, signing, repo }) {
+export function releasePlan({ version, apk = true, signing, oauth = defaultOauthPath(), repo }) {
   versionCode(version);
+  // AR-08 AC-8 (§15.1): without the client ID the release stops before building anything.
+  const clientId = apk ? oauthConfig(oauth, repo).clientId : null;
   const app = join(repo, 'app');
   const bundle = join(app, 'src-tauri/target/release/bundle');
   const out = join(bundle, 'release');
   const apkOut = join(out, `Tegg-${version}.apk`);
   const steps = [];
   if (apk) steps.push({ id: 'check-signing', cmd: 'node', args: ['-e', 'check-signing', signing], env: {} });
+  if (apk) steps.push({ id: 'check-oauth', cmd: 'node', args: ['-e', 'check-oauth', oauth], env: {} });
   steps.push({
     id: 'build-app', cmd: 'npx',
     args: ['tauri', 'build', '--bundles', 'app,dmg', '--features', 'preview', '--config', 'src-tauri/tauri.preview.conf.json', '--config', JSON.stringify({ version })],
@@ -85,7 +138,9 @@ export function releasePlan({ version, apk = true, signing, repo }) {
     steps.push({
       id: 'build-apk', cmd: 'npx',
       args: ['tauri', 'android', 'build', '--apk', '--target', 'aarch64', '--features', 'preview', '--config', JSON.stringify({ version })],
-      env: { TEGG_VERSION: version, TEGG_ANDROID_SIGNING: signing, TEGG_ANDROID_APP_ID: 'app.tegg.preview' },
+      // §15.1, CP-6: the client ID is compiled into the release (`env!`), and only the release declares INTERNET.
+      gradleArgs: ['-Ptegg.internet=true'],
+      env: { TEGG_VERSION: version, TEGG_ANDROID_SIGNING: signing, TEGG_ANDROID_APP_ID: 'app.tegg.preview', TEGG_GOOGLE_CLIENT_ID: clientId },
     });
   }
   steps.push({ id: 'copy-mac', cmd: 'copy', args: [join(bundle, 'dmg'), join(out, `Tegg-${version}.dmg`), join(out, `Tegg-${version}.zip`)], env: {} });

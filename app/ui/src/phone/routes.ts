@@ -5,6 +5,10 @@ import type { RouteDef } from '../shell/registry';
 export const PHONE_ROUTES: RouteDef[] = [
   { id: 'settings', name: 'phone.settings', purpose: 'purpose.phone.settings', status: { built: true }, reqs: ['FR-SET-01'], design: 'Mobile2 N20' },
   { id: 'settings/storage', name: 'phone.settings.storage', purpose: 'purpose.phone.settingsStorage', status: { built: true }, reqs: ['FR-SET-01', 'FR-VLT-01'], design: 'Mobile2 N20' },
+  // Slice AND-4 (docs/contracts/android-sync.md §12.2): Settings › Sync, its list of skipped items, and the setup.
+  { id: 'settings/sync', name: 'sync.title', purpose: 'purpose.phone.settingsSync', status: { built: true }, reqs: ['FR-SET-01', 'FR-SYN-20', 'FR-SYN-21'], design: 'Mobile Y1' },
+  { id: 'settings/sync/skipped', name: 'sync.skippedTitle', purpose: 'purpose.phone.syncSkipped', status: { built: true }, reqs: ['FR-SYN-20'], design: 'Mobile Y1' },
+  { id: 'sync/setup', name: 'sync.setup', purpose: 'purpose.phone.syncSetup', status: { built: true }, reqs: ['FR-VLT-01', 'FR-SYN-20'], design: 'Mobile Y1' },
 ];
 
 export const PHONE_NOT_OFFERED: readonly string[] = [

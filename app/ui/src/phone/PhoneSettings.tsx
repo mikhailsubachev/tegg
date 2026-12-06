@@ -1,10 +1,11 @@
 // Slice AND-2 (docs/contracts/android-phone.md §9.10; FR-SET-01 AC-14, D-2411): Settings on the phone. `settings` is a
-// list of four sections and the version; `settings/vault` shows the vault read-only; `settings/storage` shows whether
+// list of the sections (AND-4 adds `Sync` after `Vault`) and the version; `settings/vault` shows the vault read-only; `settings/storage` shows whether
 // "All files access" is on, with a way to the system setting. Nothing here writes the vault.
 import { useEffect, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import type { TypeDefDto, VaultInfo, VaultSettingsDto } from '../ipc/types';
+import { isAndroid } from '../platform';
 import { Icon } from '../shell/Icon';
 import { PageHeading } from './PageHeading';
 
@@ -14,6 +15,8 @@ const SECTIONS: [string, string][] = [
   ['settings/appearance', 'settings.appearance'],
   ['settings/date-time', 'settings.dateTime'],
   ['settings/vault', 'settings.vault'],
+  // Slice AND-4 (android-sync §12.2; FR-SET-01 AC-15): `Sync` after `Vault`, on Android.
+  ['settings/sync', 'sync.title'],
   ['settings/storage', 'phone.settings.storage'],
 ];
 
@@ -22,7 +25,7 @@ export function PhoneSettingsList({ heading, onGo }: { heading: React.RefObject<
     <div className="page-column phone-settings">
       <PageHeading ref={heading} tabIndex={-1}>{t('phone.settings')}</PageHeading>
       <ul className="phone-list">
-        {SECTIONS.map(([id, key]) => (
+        {SECTIONS.filter(([id]) => id !== 'settings/sync' || isAndroid()).map(([id, key]) => (
           <li key={id}>
             <a href="#" className="phone-row" data-command={`goto.${id}`} onClick={(e) => { e.preventDefault(); onGo(id); }}>
               <span>{t(key)}</span>

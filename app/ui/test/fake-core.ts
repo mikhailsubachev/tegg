@@ -414,7 +414,14 @@ export async function installFakeCore(page: Page, vault: FakeVault | null, opts:
       if (!f) return null;
       if (p.startsWith('stage/')) return f.stagedBytes?.[p.slice('stage/'.length)] ?? null;
       if (p.startsWith('.tegg/')) return null;
-      return f.bin?.[p] ?? null;
+      if (f.bin?.[p] !== undefined) return f.bin[p];
+      // Bytes a test wrote with `setFile(path, Uint8Array)` that aren't UTF-8 (an image) are kept in `invalid`: the real
+      // core serves a file's bytes however they were written (slice AND-4, FR-VLT-03 AC-7).
+      const raw = f.invalid?.[p] as number[] | undefined;
+      if (!raw) return null;
+      let bin = '';
+      for (const b of raw) bin += String.fromCharCode(b);
+      return btoa(bin);
     }, rel).catch(() => null);
     const bytes = b64 === null ? null : Buffer.from(b64, 'base64');
     const type = bytes ? sniff(bytes) : null;

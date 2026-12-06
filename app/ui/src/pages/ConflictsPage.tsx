@@ -11,11 +11,26 @@ import { ulid } from '../newNote';
 import { PageHeading } from '../phone/PageHeading';
 import { isPhone } from '../phone/layout';
 import { ConflictResolve, KeepThis } from '../phone/ConflictResolve';
+import { createPortal } from 'react-dom';
+import { isAndroid } from '../platform';
+import { dateTimeSetting } from '../i18n/dates';
+import { syncIpc } from '../ipc/sync';
+import { useStatusSlot } from '../phone/PageHeading';
+import { phoneConflictRows, syncTime, type ConflictRow } from '../phone/sync';
+import { refreshSync, useSyncState } from '../phone/syncStore';
 
 type Open = { row: ConflictRowDto; other: string; left: { text: string; v: VersionDto }; right: { text: string; v: VersionDto } };
 type Confirm = { title: string; body: string; ok: string; run: () => Promise<void> } | null;
 
-export function ConflictsPage({ heading, onCount, types = [] }: { heading: React.RefObject<HTMLHeadingElement | null>; onCount?: (n: number) => void; types?: TypeDefDto[] }) {
+/** Slice AND-4 (android-sync §12.7): an open settings-file row: the two versions' texts when they could be read. */
+type SettingsOpen = { path: string; copy: string; texts: { left: string; right: string } | null; compare: boolean };
+
+export function ConflictsPage({ heading, onCount, onRows, types = [] }: {
+  heading: React.RefObject<HTMLHeadingElement | null>; onCount?: (n: number) => void;
+  /** Slice AND-4: the index's rows, for the phone's count with the engine's (FR-SYN-04 AC-17). */
+  onRows?: (rows: ConflictRowDto[]) => void;
+  types?: TypeDefDto[];
+}) {
   const [rows, setRows] = useState<ConflictRowDto[] | null>(null);
   const [open, setOpen] = useState<Open | null>(null);
   const [draft, setDraft] = useState<string | null>(null);
@@ -23,13 +38,21 @@ export function ConflictsPage({ heading, onCount, types = [] }: { heading: React
   /** Slice AND-3 (android-edit §10.8): the version a phone `Keep this version` chose, while its sheet asks. */
   const [keepAsk, setKeepAsk] = useState<1 | 2 | null>(null);
   const phone = isPhone();
+  // Slice AND-4 (android-sync §12.7; RA25, FR-SYN-04 AC-17, AC-18): on Android the engine's rows come first.
+  const withSync = phone && isAndroid();
+  const sync = useSyncState();
+  const statusSlot = useStatusSlot();
+  const [settingsOpen, setSettingsOpen] = useState<SettingsOpen | null>(null);
+  const list: ConflictRow[] | null = withSync && rows !== null ? phoneConflictRows(rows, sync?.conflicts ?? []) : null;
+  useEffect(() => { if (list) onCount?.(list.length); }, [list?.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useRef(open);
   live.current = open;
 
   const reload = useCallback(async () => {
     const r = await ipc.conflicts().catch(() => [] as ConflictRowDto[]);
     setRows(r);
-    onCount?.(r.length);
+    onRows?.(r);
+    if (!(isPhone() && isAndroid())) onCount?.(r.length);
     const o = live.current;
     if (o) {
       const still = r.find((x) => x.primary === o.row.primary && x.others.includes(o.other));
@@ -81,11 +104,111 @@ export function ConflictsPage({ heading, onCount, types = [] }: { heading: React
   const kindText = (k: string) => t(`conflicts.kind.${k}`);
   const base = (p: string) => p.split('/').pop()!;
 
+  // Slice AND-4 (§12.7): `Keep` keeps a deleted-elsewhere or deleted-here file and drops the row; `Move to trash` trashes
+  // it with its version; a settings copy's `Keep this version` keeps one version.
+  const keepFile = (path: string) => { void syncIpc.conflictKeep(path).then(() => refreshSync(), () => refreshSync()); };
+  const trashFile = async (path: string) => {
+    try {
+      const n = await ipc.noteRead(path);
+      await ipc.objectTrash(path, n.version);
+    } catch { /* the row stays; the list reloads */ }
+    await refreshSync();
+    await reload();
+  };
+  const openSettings = async (path: string, copy: string) => {
+    setOpen(null);
+    setSettingsOpen({ path, copy, texts: null, compare: false });
+    try {
+      const [l, r] = await Promise.all([ipc.noteRead(path), ipc.noteRead(copy)]);
+      setSettingsOpen((o) => (o && o.path === path && o.copy === copy ? { ...o, texts: { left: l.text, right: r.text } } : o));
+    } catch { /* Compare shows nothing to compare */ }
+  };
+  const keepSettings = (o: SettingsOpen, version: 'file' | 'copy') => {
+    setSettingsOpen(null);
+    void syncIpc.conflictKeep(o.copy, version).then(() => refreshSync(), () => refreshSync());
+  };
+  let keepN = 0;
+  let trashN = 0;
+  const syncRow = (r: Extract<ConflictRow, { source: 'sync' }>) => {
+    const second = r.kind === 'both' ? t('conflicts.sync.both', { time: syncTime(r.foundAt, dateTimeSetting()) })
+      : r.kind === 'settings' ? t('conflicts.sync.settings') : t(`conflicts.sync.${r.kind}`);
+    const names = (
+      <>
+        <span data-user-content>{base(r.path)}</span>
+        {r.copy && <><span aria-hidden="true">·</span><span data-user-content>{base(r.copy)}</span></>}
+      </>
+    );
+    if (r.kind === 'both' || r.kind === 'settings') {
+      const copy = r.copy ?? r.path;
+      const current = r.kind === 'both' ? open?.row.primary === r.path && open.other === copy : settingsOpen?.path === r.path && settingsOpen.copy === copy;
+      return (
+        <li key={`sync|${r.path}|${copy}`} className="conflict-sync-row">
+          <a href="#" className={current ? 'current' : ''} onClick={(e) => {
+            e.preventDefault();
+            setDraft(null);
+            if (r.kind === 'both') { setSettingsOpen(null); void show({ kind: 'both', primary: r.path, others: [copy], versions: {} }, copy); }
+            else void openSettings(r.path, copy);
+          }}>
+            <span className="conflict-names">{names}</span>
+            <span className="kind">{second}</span>
+          </a>
+        </li>
+      );
+    }
+    const k = ++keepN;
+    const tr = ++trashN;
+    return (
+      <li key={`sync|${r.path}|${r.kind}`} className="conflict-sync-row">
+        <div className="conflict-sync-file">
+          <span className="conflict-names">{names}</span>
+          <span className="kind">{second}</span>
+        </div>
+        <div className="phone-conflict-actions">
+          <button type="button" data-command={`phone.conflict.keepFile:${k}`} onClick={() => keepFile(r.path)}>{t('conflicts.keep')}</button>
+          <button type="button" data-command={`phone.conflict.trashFile:${tr}`} onClick={() => void trashFile(r.path)}>{t('conflicts.trash')}</button>
+        </div>
+      </li>
+    );
+  };
+
   return (
     <div className="page-column conflicts-page">
       <PageHeading ref={heading} tabIndex={-1}>{t('route.conflicts')}</PageHeading>
-      {rows !== null && rows.length === 0 && <p className="empty-state">{t('conflicts.empty')}</p>}
-      {rows !== null && rows.length > 0 && (
+      {list && list.length > 0 && statusSlot && createPortal(<span className="phone-appbar-sub">{t('conflicts.count', { count: list.length })}</span>, statusSlot)}
+      {list && list.length === 0 && <p className="empty-state">{t('conflicts.empty')}</p>}
+      {list && list.length > 0 && (
+        <ul role="list" aria-label={t('conflicts.list')} className="conflict-list">
+          {list.map((r) => (r.source === 'sync' ? syncRow(r) : (
+            <li key={`${r.primary}|${r.other}`}>
+              <a href="#" className={open?.row.primary === r.primary && open.other === r.other ? 'current' : ''}
+                onClick={(e) => { e.preventDefault(); setDraft(null); setSettingsOpen(null); void show(r.row, r.other); }}>
+                <span className="kind">{kindText(r.kind)}</span>
+                <span data-user-content>{base(r.primary)}</span>
+                <span aria-hidden="true">·</span>
+                <span data-user-content>{base(r.other)}</span>
+              </a>
+            </li>
+          )))}
+        </ul>
+      )}
+      {list && list.length > 0 && <p className="muted conflicts-footer">{t('conflicts.footer')}</p>}
+      {settingsOpen && (
+        <div className="conflict-detail">
+          <div className="phone-conflict-actions">
+            <button type="button" data-command="phone.conflict.compare" aria-pressed={settingsOpen.compare}
+              onClick={() => setSettingsOpen((o) => (o ? { ...o, compare: !o.compare } : o))}>{t('merge.compare')}</button>
+          </div>
+          {settingsOpen.compare && settingsOpen.texts && (
+            <Compare left={settingsOpen.texts.left} right={settingsOpen.texts.right} leftLabel={settingsOpen.path} rightLabel={settingsOpen.copy} />
+          )}
+          <button type="button" className="phone-keep-this" aria-description={settingsOpen.path} data-command="phone.conflict.keep:1"
+            onClick={() => keepSettings(settingsOpen, 'file')}>{t('phone.keepThis')}</button>
+          <button type="button" className="phone-keep-this" aria-description={settingsOpen.copy} data-command="phone.conflict.keep:2"
+            onClick={() => keepSettings(settingsOpen, 'copy')}>{t('phone.keepThis')}</button>
+        </div>
+      )}
+      {!list && rows !== null && rows.length === 0 && <p className="empty-state">{t('conflicts.empty')}</p>}
+      {!list && rows !== null && rows.length > 0 && (
         // An explicit `list` role, as the sidebar's Types list: `list-style: none` drops the implicit one in WebKit, and
         // the phone's LA tests find the list by it (android-edit §10.8, FR-SYN-04 AC-14, AC-16).
         <ul role="list" aria-label={t('conflicts.list')} className="conflict-list">

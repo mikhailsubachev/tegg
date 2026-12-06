@@ -19,3 +19,7 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+# Slice AND-4 (docs/contracts/android-sync.md §21, D-2757): R8 can't see JNI use. rustls-platform-verifier's Kotlin
+# classes (called from Rust) and the native method of TeggTls (called from the storage plugin).
+-keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }
+-keepclasseswithmembernames class app.tegg.android.TeggTls { native <methods>; }

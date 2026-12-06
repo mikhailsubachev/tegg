@@ -187,6 +187,10 @@ test('fr_vlt_01_ac20_no_vault_without_all_files_access', async ({ browser }) => 
     await must(screen.getByRole('heading', { name: S.accessTitle }), `${how}: the heading`);
     assert.ok(await seen(screen.getByText(S.accessBody, { exact: true }), 500), `${how}: the body text`);
     await must(screen.getByRole('button', { name: S.openSettings }), `${how}: button "${S.openSettings}"`);
+    // Slice AND-4 (android-sync.md FR-VLT-01 AC-30, contract §12.4; AC-Test-Change D-2784, approved by the owner): the
+    // permission screen also offers `Sync a vault from Google Drive`, which needs no storage access.
+    const setup = await must(screen.locator('[data-command="sync.setup"]'), `${how}: "Sync a vault from Google Drive" (sync.setup)`);
+    assert.equal((await setup.innerText()).trim(), 'Sync a vault from Google Drive', `${how}: its text`);
     const vaultLine = screen.getByText(`Vault: ${SHELL_PATH}`, { exact: true });
     if (remembered) assert.ok(await seen(vaultLine, 500), `${how}: "Vault: ${SHELL_PATH}"`);
     else assert.equal(await screen.getByText(/^Vault: /).count(), 0, `${how}: no Vault: line`);
@@ -276,6 +280,9 @@ test('fr_vlt_01_ac23_android_chooser', async ({ browser }) => {
   const open = await must(c.locator('[data-command="vault.openPath"]'), `button "${S.openPath}"`);
   assert.equal((await open.innerText()).trim(), S.openPath, 'the Open button');
   await must(c.locator('[data-command="vault.new"]'), 'Create new vault');
+  // Slice AND-4 (android-sync.md FR-VLT-01 AC-30, contract §12.4; AC-Test-Change D-2784, approved by the owner)
+  const setup = await must(c.locator('[data-command="sync.setup"]'), 'Sync a vault from Google Drive (sync.setup)');
+  assert.equal((await setup.innerText()).trim(), 'Sync a vault from Google Drive', 'the chooser offers Sync a vault from Google Drive');
   assert.equal(await c.locator('[data-command="import.open"], [data-command="vault.pickDir"]').count(), 0, 'no Import… and no Choose…');
   assert.equal(await c.getByRole('button', { name: /^Import…$|^Choose…$/ }).count(), 0, 'no Import… or Choose… button');
   const missing = await c.locator('button, input, select, textarea, a[href]').evaluateAll((els) => els.filter((e) => !e.hasAttribute('data-command') && !(e as HTMLElement).closest('[data-command]')).map((e) => (e as HTMLElement).outerHTML.slice(0, 80)));

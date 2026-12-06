@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- D-2034: only the debug build (tauri android dev) reaches the Vite dev server on the Mac; release and test APKs have no
-     INTERNET permission. -->
+<!-- D-2034: only the debug build (tauri android dev) reaches the Vite dev server on the Mac over plain HTTP; the test APK
+     has no INTERNET permission, the release APK only for Google Drive sync (src/internet/, D-2704). AND-4: the network
+     security config of rustls-platform-verifier's AAR (cleartext only to certificate revocation hosts) would block the
+     dev server, so the debug build drops it. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET" tools:node="replace" />
+    <application tools:remove="android:networkSecurityConfig" />
 </manifest>

@@ -6,12 +6,13 @@
 // then installs `/Applications/Tegg.app` (D-2227; removing the old `Tegg Preview.app` and an earlier copy in
 // `~/Applications`) and leaves `Tegg-<v>.dmg`, `Tegg-<v>.zip` and `Tegg-<v>.apk` in
 // `src-tauri/target/release/bundle/release/`. At the end it prints the `gh release create` command for the owner's
-// release step (CP-11 → D-2537); it doesn't run it. The steps are planned in release-plan.mjs.
+// release step (CP-11 → D-2537); it doesn't run it. The APK needs the Google OAuth client ID from
+// `~/.config/tegg/google-oauth.properties` (`TEGG_GOOGLE_OAUTH`; AR-08 AC-8, D-2701). The steps are planned in release-plan.mjs.
 import { execFileSync, execSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { defaultSigningPath, githubRelease, parseReleaseArgs, releasePlan, signingConfig } from './release-plan.mjs';
+import { defaultOauthPath, defaultSigningPath, githubRelease, gradleEnv, oauthConfig, parseReleaseArgs, releasePlan, signingConfig } from './release-plan.mjs';
 
 // android-edit §16.1 (D-2522): the APK by default, `--no-apk` skips it, `--apk` is a no-op.
 const parsed = parseReleaseArgs(process.argv.slice(2));
@@ -24,7 +25,15 @@ const { version, apk } = parsed;
 const app = resolve(import.meta.dirname, '..');
 const repo = resolve(app, '..');
 const signing = defaultSigningPath();
-const plan = releasePlan({ version, apk, signing, repo });
+const oauth = defaultOauthPath();
+let plan;
+try {
+  plan = releasePlan({ version, apk, signing, oauth, repo });
+} catch (e) {
+  // AR-08 AC-8: no OAuth file, no client ID or a file in the repository stops the release before any build.
+  console.error(e instanceof Error ? e.message : String(e));
+  process.exit(1);
+}
 const bundle = join(app, 'src-tauri/target/release/bundle');
 const out = join(bundle, 'release');
 const apkOut = join(out, `Tegg-${version}.apk`);
@@ -36,6 +45,8 @@ for (const step of plan.steps) {
     if (step.id === 'check-signing') {
       signingConfig(signing, repo); // a missing config or an in-repo key stops the release before any build
       env = androidEnv();
+    } else if (step.id === 'check-oauth') {
+      oauthConfig(oauth, repo);
     } else if (step.id === 'copy-mac') {
       rmSync(out, { recursive: true, force: true });
       mkdirSync(out, { recursive: true });
@@ -53,7 +64,7 @@ for (const step of plan.steps) {
       }
       execFileSync('ditto', step.args, { stdio: 'inherit' });
     } else {
-      execFileSync(step.cmd, step.args, { cwd: app, stdio: 'inherit', env: { ...env, ...step.env } });
+      execFileSync(step.cmd, step.args, { cwd: app, stdio: 'inherit', env: { ...env, ...step.env, ...gradleEnv(step.gradleArgs) } });
     }
   } catch (e) {
     // AR-08 AC-1, AC-6: a failed APK build or check leaves no APK and installs nothing.

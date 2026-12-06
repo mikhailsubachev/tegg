@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-signal"
+description = "Enables the sync_signal command without any pre-configured scope."
+commands.allow = ["sync_signal"]
+
+[[permission]]
+identifier = "deny-sync-signal"
+description = "Denies the sync_signal command without any pre-configured scope."
+commands.deny = ["sync_signal"]

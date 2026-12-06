@@ -1,0 +1,19 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "id": "TEST-rozpocet",
+    "name": "Rozpočet výletu.md",
+    "mimeType": "text/markdown",
+    "md5Checksum": "39a1c73705773b20a6aaf28d11647f99",
+    "size": "160",
+    "parents": [
+      "TEST-pages"
+    ],
+    "trashed": false,
+    "createdTime": "2026-10-14T07:00:00.000Z",
+    "modifiedTime": "2026-10-14T10:00:00.000Z"
+  }
+}

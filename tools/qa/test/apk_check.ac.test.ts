@@ -11,6 +11,10 @@
 //                (verified APK signature schemes), entries: string[] (zip listing), libHasTestEnv: boolean (the bytes
 //                `test-env.json` in lib/arm64-v8a/libtegg_app_lib.so) }
 //   expect = { kind: 'release' | 'test', version?: string, signerSha256?: string }
+// Slice AND-4 (D-2704, AC-Test-Change D-2784, approved by the owner): the release APK declares `INTERNET` (built-in
+// Google Drive sync, NFR-SEC-01 AC-6) and holds the OAuth client ID; the test APK keeps no `INTERNET`, no client ID and
+// holds `TEGG_TEST_REMOTE` (AR-08 AC-8, AC-9). The facts gain `libHasClientId` and `libHasTestRemote`
+// (tools/qa/test/apk_check_sync.ac.test.ts, D-2768).
 // Written from the ACs and the contract only (D-61). The module loads inside the tests (TS-I1).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,6 +23,7 @@ type Facts = {
   package: string; versionName: string; versionCode: number; minSdk: number; targetSdk: number; label: string; debuggable: boolean;
   permissions: string[]; allowBackup: boolean | null; dataExtractionRules: { cloudBackup: string[]; deviceTransfer: string[] } | null;
   signers: { subject: string; sha256: string }[]; schemes: number[]; entries: string[]; libHasTestEnv: boolean;
+  libHasClientId: boolean; libHasTestRemote: boolean;
 };
 type Expect = { kind: 'release' | 'test'; version?: string; signerSha256?: string };
 type Check = (facts: Facts, expect: Expect) => string[];
@@ -39,10 +44,11 @@ const LIBS = ['lib/arm64-v8a/libtegg_app_lib.so', 'lib/arm64-v8a/libc++_shared.s
 function release(): Facts {
   return {
     package: 'app.tegg.preview', versionName: '0.5.0', versionCode: 5000, minSdk: 30, targetSdk: 35, label: 'Tegg', debuggable: false,
-    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', 'app.tegg.preview.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
+    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.INTERNET', 'app.tegg.preview.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
     allowBackup: false, dataExtractionRules: { cloudBackup: [...DOMAINS], deviceTransfer: [...DOMAINS] },
     signers: [{ subject: 'CN=Tegg, O=Tegg', sha256: OWNER }], schemes: [2, 3],
     entries: ['AndroidManifest.xml', 'classes.dex', 'assets/index.html', ...LIBS], libHasTestEnv: false,
+    libHasClientId: true, libHasTestRemote: false,
   };
 }
 function testApk(): Facts {
@@ -50,6 +56,7 @@ function testApk(): Facts {
     ...release(), package: 'app.tegg.desktop', versionName: '0.0.1', versionCode: 1, debuggable: true, libHasTestEnv: true,
     permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', 'app.tegg.desktop.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
     signers: [{ subject: 'CN=Tegg test key', sha256: 'b2'.repeat(32) }],
+    libHasClientId: false, libHasTestRemote: true,
   };
 }
 const REL: Expect = { kind: 'release', version: '0.5.0', signerSha256: OWNER };
@@ -68,17 +75,19 @@ test('nfr_sec_01_ac1_apk_has_no_network_permission', async () => {
   assert.deepEqual(check(release(), REL), [], 'the release APK as RA1 describes it passes');
   assert.deepEqual(check(testApk(), TEST), [], 'the test APK as RA1 describes it passes');
   for (const p of ['INTERNET', 'ACCESS_NETWORK_STATE', 'ACCESS_WIFI_STATE', 'CHANGE_NETWORK_STATE']) {
-    const f = release();
-    f.permissions.push(`android.permission.${p}`);
-    fails(check, f, REL, new RegExp(`android\\.permission\\.${p}\\b`), `release with ${p}`);
+    if (p !== 'INTERNET') { // AND-4: the release APK declares INTERNET (D-2704)
+      const f = release();
+      f.permissions.push(`android.permission.${p}`);
+      fails(check, f, REL, new RegExp(`android\\.permission\\.${p}\\b`), `release with ${p}`);
+    }
     const t = testApk();
     t.permissions.push(`android.permission.${p}`);
     fails(check, t, TEST, new RegExp(`android\\.permission\\.${p}\\b`), `test APK with ${p}`);
   }
   const all = release();
-  all.permissions.push('android.permission.INTERNET', 'android.permission.ACCESS_NETWORK_STATE');
+  all.permissions.push('android.permission.ACCESS_WIFI_STATE', 'android.permission.ACCESS_NETWORK_STATE');
   const out = check(all, REL).join('\n');
-  assert.match(out, /INTERNET/, 'two network permissions: both named');
+  assert.match(out, /ACCESS_WIFI_STATE/, 'two network permissions: both named');
   assert.match(out, /ACCESS_NETWORK_STATE/, 'two network permissions: both named');
   const other = release();
   other.permissions.push('android.permission.CAMERA');
@@ -187,8 +196,8 @@ test('nfr_sec_01_ac5_no_network_and_no_test_ime_in_product_apks', async () => {
   const tst = { ...testApk(), ...plain } as Facts;
   assert.deepEqual(check(rel, REL), [], 'a release APK without the test IME passes');
   assert.deepEqual(check(tst, TEST), [], 'a test APK without the test IME passes');
-  const net = { ...rel, permissions: [...rel.permissions, 'android.permission.INTERNET'] } as Facts;
-  fails(check, net, REL, /INTERNET/, 'the release APK still has no INTERNET permission (AC-1)');
+  const net = { ...tst, permissions: [...tst.permissions, 'android.permission.INTERNET'] } as Facts;
+  fails(check, net, TEST, /INTERNET/, 'the test APK still has no INTERNET permission (AC-1; the release has it since AND-4, D-2704)');
   for (const [facts, expect, what] of [[rel, REL, 'release'], [tst, TEST, 'test']] as const) {
     const dex = { ...facts, dexClasses: [...(facts as any).dexClasses, 'app/tegg/testime/TestIme'] } as Facts;
     fails(check, dex, expect, /testime/i, `${what} APK with a class under app/tegg/testime/`);

@@ -72,6 +72,8 @@ export function PhoneFrame(props: {
   mainClass: string;
   children: ReactNode;
   overlays?: ReactNode;
+  /** Slice AND-4 (android-sync §12.5): the sync status line, below the indexing line. */
+  syncLine?: ReactNode;
 }) {
   const native = useNative();
   const slot = useRef<HTMLDivElement>(null);
@@ -230,6 +232,7 @@ export function PhoneFrame(props: {
           <span>{t('progress.running', { done: props.progress.done, total: props.progress.total })}</span>
         </div>
       )}
+      {props.syncLine}
       <main aria-label={props.mainName} className={`phone-main ${props.mainClass}`} inert={props.fullScreen || undefined}>
         {props.children}
       </main>

@@ -68,7 +68,8 @@ test('fr_his_04_ac7_jobs_list_their_zips_with_labels', async ({ page }) => {
   assert.ok(rows[0]?.includes('Remove #finance from 2 objects') && rows[1]?.includes('Rename #Účty to #Výdaje'), `the two jobs' zips: ${rows.join(' | ')}`);
 });
 
-test('fr_his_04_ac8_restore_dialog_and_restore', async ({ page }) => {
+// Quarantined (@flaky, test-strategy §8.4, #189): flaky twice in push gates (2026-11-26, 2026-12-06) under load.
+test('fr_his_04_ac8_restore_dialog_and_restore', { tag: ['@flaky'] }, async ({ page }) => {
   const core = await openTagPage(page, 'účty');
   await tagAction(page, 'Rename tag…');
   const d = await must(renameDialog(page, 'Účty'), 'Rename #Účty');

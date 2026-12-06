@@ -212,7 +212,8 @@ test('fr_syn_03_ac39_partly_synced_vault_on_the_phone', async () => {
   await tapLink('Později');
   const OFFER = '[role="dialog"][aria-label="Create note"]';
   assert.ok(await v.waitFor(OFFER, 1000), 'a tap opens the Create offer (sheet "Create note")');
-  assert.equal(await v.eval<boolean>(`[...document.querySelectorAll('${OFFER} button')].some((b) => b.innerText.trim() === 'Create "Později"')`), true, 'with Create "Později"');
+  // D-2791: the sheet's buttons may render just after the sheet itself.
+  assert.equal(await eventually(() => v.eval<boolean>(`[...document.querySelectorAll('${OFFER} button')].some((b) => b.innerText.trim() === 'Create "Později"')`), (x) => x, 1000), true, 'with Create "Později"');
   assert.equal(await v.eval<boolean>(`document.body.innerText.includes('No note named “Později” in this vault yet.')`), false, 'not AND-2\'s notice');
   sh('input keyevent KEYCODE_BACK');
   assert.equal(await eventually(() => v.eval<boolean>(`!!document.querySelector('${OFFER}')`), (x) => !x, 1000, 100), false, 'Back closes the offer');

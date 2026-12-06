@@ -5,7 +5,8 @@
 //                                               src-tauri/target/android/Tegg-test.apk
 //   npm run app:android-test -- --release 0.5.0 a release-variant APK as the release builds it (`preview`,
 //                                               `app.tegg.preview`, debuggable for DevTools, D-2051), for FR-UX-01 AC-7 and AR-08
-//                                               AC-5 → src-tauri/target/android/Tegg-<v>-testkey.apk
+//                                               AC-5 → src-tauri/target/android/Tegg-<v>-testkey.apk; with INTERNET and a
+//                                               placeholder OAuth client ID (android-sync §15.1)
 import { execFileSync, execSync } from 'node:child_process';
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -28,7 +29,12 @@ execFileSync('npx', args, {
     TEGG_ANDROID_APP_ID: release ? 'app.tegg.preview' : 'app.tegg.desktop',
     // The LA layer reads both APKs' pages over DevTools (D-2051); only the real release is non-debuggable (AR-08 AC-4).
     ORG_GRADLE_PROJECT_teggDebuggable: 'true',
-    ...(release ? { TEGG_VERSION: release } : {}),
+    // Slice AND-4 (android-sync §15.1, CP-6): a release-variant APK as the release builds it, with INTERNET and a client
+    // ID compiled in. Never the owner's ID (D-62): a placeholder of the same shape, put together here so no tracked file
+    // holds one (the oauth-id-check grep).
+    ...(release
+      ? { TEGG_VERSION: release, 'ORG_GRADLE_PROJECT_tegg.internet': 'true', TEGG_GOOGLE_CLIENT_ID: ['000000000000', 'testkeyplaceholder'.padEnd(32, '0')].join('-') + '.apps.googleusercontent.com' }
+      : {}),
   },
 });
 const out = join(app, 'src-tauri/target/android');

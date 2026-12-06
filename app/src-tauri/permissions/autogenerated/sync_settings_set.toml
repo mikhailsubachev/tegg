@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-sync-settings-set"
+description = "Enables the sync_settings_set command without any pre-configured scope."
+commands.allow = ["sync_settings_set"]
+
+[[permission]]
+identifier = "deny-sync-settings-set"
+description = "Denies the sync_settings_set command without any pre-configured scope."
+commands.deny = ["sync_settings_set"]

@@ -1,0 +1,7 @@
+{
+  "status": 200,
+  "headers": {
+    "location": "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&upload_id=TEST-UPLOAD"
+  },
+  "body": {}
+}

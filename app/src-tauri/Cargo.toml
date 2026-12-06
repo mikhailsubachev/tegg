@@ -50,6 +50,19 @@ tauri-plugin-dialog = "2"
 # Android only (D-2018): the Kotlin side of the shell.
 [target.'cfg(target_os = "android")'.dependencies]
 tauri-plugin-tegg-android = { path = "tegg-android" }
+# Slice AND-4 (docs/contracts/android-sync.md §2.1, §10, CP-17): the sync engine, Android only (the desktop build has
+# no sync code, FR-SYN-21 AC-1). `fakes` holds DirRemote, used only under not(feature = "preview") (§10.9).
+tegg-sync = { path = "../../crates/tegg-sync", features = ["fakes"] }
+# §10.6, CP-1 → D-2733, D-2757 (spikes/android-tls/FINDINGS.md): the transport is Tauri's own reqwest with rustls, the
+# ring provider (D-2759) and Android's trust store through rustls-platform-verifier 0.7.1 (one copy; 0.6.x refuses
+# Google's certificates). jni 0.22 for the verifier's init (`TeggTls.init`).
+reqwest = { version = "0.13", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+rustls-platform-verifier = "=0.7.1"
+jni = { version = "0.22", default-features = false }
+# §10.7: the PKCE verifier and the state (32 and 16 random bytes, base64url).
+getrandom = "0.3"
+base64 = "0.22"
 
 # macOS: the mouse back/forward buttons, which WKWebView doesn't pass to the page (FR-NAV-03).
 [target.'cfg(target_os = "macos")'.dependencies]

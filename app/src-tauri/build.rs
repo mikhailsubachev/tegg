@@ -172,6 +172,20 @@ const COMMANDS: &[&str] = &[
     "android_recovery_get",
     "android_recovery_drop",
     "android_ime",
+    // android-sync §10.1 (RA26; D-2733…D-2756): AND-4's sync commands.
+    "sync_state",
+    "sync_now",
+    "sync_signal",
+    "sync_sign_in",
+    "sync_folders",
+    "sync_preview",
+    "sync_pair",
+    "sync_settings_set",
+    "sync_sign_out",
+    "sync_fetch",
+    "sync_remove_vault",
+    "sync_conflict_keep",
+    "sync_held",
 ];
 
 fn main() {

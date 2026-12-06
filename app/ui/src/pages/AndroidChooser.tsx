@@ -14,8 +14,10 @@ function refusal(kind: string): { title: string; hint?: string } {
   return { title: errorMessage(kind) };
 }
 
-export function AndroidChooser({ onOpened, failed, startWithForm = false }: {
+export function AndroidChooser({ onOpened, failed, startWithForm = false, onSyncSetup }: {
   onOpened: (v: VaultInfo) => void;
+  /** Slice AND-4 (android-sync §12.4): `Sync a vault from Google Drive` opens the setup. */
+  onSyncSetup?: () => void;
   /** RA3 `failed`: the remembered vault that couldn't be opened (FR-VLT-01 AC-7). */
   failed?: { path: string; kind: string } | null;
   startWithForm?: boolean;
@@ -64,6 +66,8 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false }: {
                     <li key={r.path}>
                       <button tabIndex={0} type="button" data-command="vault.openRecent" onClick={() => void open(r.path)}>
                         <span className="name" data-user-content>{r.name}</span>
+                        {/* Slice AND-4 (android-sync §12.9, FR-VLT-01 AC-32): a synced vault's mark. */}
+                        {(r as RecentVaultDto & { synced?: boolean }).synced && <span className="vault-mark">{t('sync.mark')}</span>}
                         <span className="path" data-user-content>{r.path}</span>
                       </button>
                     </li>
@@ -102,6 +106,9 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false }: {
               <button tabIndex={0} type="button" className="primary" data-command="vault.new" onClick={() => setForm(true)}>
                 {t('chooser.create')}
               </button>
+              {onSyncSetup && (
+                <button tabIndex={0} type="button" data-command="sync.setup" onClick={onSyncSetup}>{t('sync.setup')}</button>
+              )}
             </div>
           </>
         )}

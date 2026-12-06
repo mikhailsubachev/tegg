@@ -927,3 +927,102 @@ html[data-layout="phone"] .attr-panel-sheet input,
 html[data-layout="phone"] .attr-panel-sheet [role="textbox"] { font-size: 16px; }
 html[data-layout="phone"] .attr-type-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); text-decoration: none; }
 html[data-layout="phone"] .phone-strip .review-check { min-height: 48px; min-width: 48px; box-sizing: border-box; }
+
+/* ================================================================ slice AND-4 (docs/contracts/android-sync.md §12) */
+/* §12.5: the status line below the app bar (board Y3); it never covers the page. */
+.phone-sync-status {
+  flex: none;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 4px 16px;
+  font-size: 13px;
+  color: var(--text);
+  background: var(--hover);
+  border-bottom: 1px solid var(--border);
+}
+.phone-sync-status-needsSignIn, .phone-sync-status-folderGone, .phone-sync-status-driveFull, .phone-sync-status-deletionsHeld { color: var(--danger); background: var(--bg); }
+/* §12.3: Settings › Sync (board Y1). */
+.phone-sync-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  margin: 0 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+.phone-sync-title { display: flex; align-items: center; gap: 8px; font-size: 16px; }
+.phone-sync-text, .phone-sync-last { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.phone-sync-actions, .phone-sync-account { display: flex; flex-wrap: wrap; gap: 8px; }
+.phone-sync-account { margin: 16px 0; }
+.phone-sync .phone-button { min-height: 48px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
+.phone-sync .phone-button.primary:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.phone-sync .phone-button.danger { color: var(--danger); }
+.phone-sync-lines { margin: 0 0 16px; }
+.phone-sync-line { display: flex; align-items: center; min-height: 48px; border-bottom: 1px solid var(--border); }
+.phone-sync-row { width: 100%; text-align: left; }
+.phone-sync-switches { display: flex; flex-direction: column; margin: 8px 0; }
+.phone-switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  text-align: left;
+  color: var(--text);
+  border-bottom: 1px solid var(--border);
+}
+.phone-sync-skipped { display: flex; flex-direction: column; justify-content: center; min-height: 56px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+/* §12.4: the setup's steps, as a start screen or in the frame. */
+.phone-sync-setup .phone-sync-folders { list-style: none; margin: 8px 0 16px; padding: 0; }
+.phone-sync-setup .phone-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  height: auto;
+  min-height: 56px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+}
+.phone-sync-folder { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
+.phone-sync-mark { flex: none; font-size: 12px; color: var(--muted); }
+.phone-sync-path { overflow-wrap: anywhere; }
+.phone-sync-setup .phone-button { height: auto; min-height: 48px; padding: 0 16px; }
+.phone-sync-setup .phone-button.primary:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.phone-sync-name { display: flex; flex-direction: column; gap: 12px; }
+.phone-sync-name input { min-height: 48px; width: 100%; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); font: inherit; }
+.android-chooser .chooser-actions, .android-access .chooser-actions { flex-wrap: wrap; }
+.android-chooser .vault-mark { font-size: 12px; color: var(--muted); }
+/* §12.6: an attachment on Google Drive only, never wider than the column. */
+.phone-attachment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  box-sizing: border-box;
+  max-width: 100%;
+  margin: 8px 0;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  color: var(--muted);
+  background: var(--bg);
+}
+.phone-attachment figcaption { flex: 1 1 160px; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
+.phone-attachment .phone-button { min-height: 48px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
+/* §12.7: the sync conflict rows, the app bar's count, the footer. */
+html[data-layout="phone"] .phone-status .phone-appbar-sub { padding: 0 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.conflict-sync-row { border-bottom: 1px solid var(--border); }
+.conflict-sync-row a, .conflict-sync-file { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0; }
+.conflict-names { display: inline-flex; flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
+.conflicts-footer { margin: 16px 0; }

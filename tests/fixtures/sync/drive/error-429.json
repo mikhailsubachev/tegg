@@ -1,0 +1,19 @@
+{
+  "status": 429,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "error": {
+      "code": 429,
+      "message": "Rate Limit Exceeded",
+      "errors": [
+        {
+          "domain": "usageLimits",
+          "reason": "rateLimitExceeded",
+          "message": "Rate Limit Exceeded"
+        }
+      ]
+    }
+  }
+}

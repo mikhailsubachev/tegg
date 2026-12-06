@@ -82,7 +82,7 @@ Both APKs:
 - minSdk 30, targetSdk 35, compileSdk 36;
 - native code for `arm64-v8a` only (AP-2020);
 - app label `Tegg`;
-- no `INTERNET` permission (NFR-SEC-01 AC-1);
+- no `INTERNET` permission (NFR-SEC-01 AC-1); from AND-4 the release APK declares `INTERNET` for built-in Google Drive sync and the test APK still doesn't (D-2704, android-sync.md NFR-SEC-01 AC-6);
 - Android backup off (FR-STO-07 AC-14).
 
 `tauri android dev` (the developer's live-reload build) is the only build that may hold `INTERNET`, through the `debug` source set, to reach the Vite dev server (AP-2034). It is never installed by a gate or a release.
@@ -104,7 +104,7 @@ Both APKs:
 | V views, queries | `query_apply`, `query_revert`, `query_create`, `query_duplicate`, `query_rename`, `query_trash`, `query_restore`, `task_views_restore` | D-2006, D-2053 |
 | O not in this version | `graph_neighbourhood`, `graph_presets_get`, `graph_presets_apply`, `index_related`, `trash_restore`, `trash_delete`, `trash_empty` | plan §8 |
 
-**Android-only** (in `build.rs`'s manifest, allowed only by the Android capability, registered only on Android): `vault_start`, `vault_find`, `storage_access`, `storage_access_settings`.
+**Android-only** (in `build.rs`'s manifest, allowed only by the Android capability, registered only on Android): `vault_start`, `vault_find`, `storage_access`, `storage_access_settings`. AND-2 and AND-3 add theirs; AND-4 adds its twelve sync commands, in the order of android-sync.md RA26 and its contract §10.1 (D-2784).
 
 Every other command stays on Android, for example `vault_current`, `vault_open`, `vault_create`, `vault_recent`, `note_read`, `note_write`, `jobs_ready`, `job_*` other than undo and redo, and `nav_swipe_scroll` (answers `false`).
 
@@ -120,7 +120,7 @@ Every other command stays on Android, for example `vault_current`, `vault_open`,
 | `failed { path, kind }` | the chooser (RA4) with the FR-VLT-01 AC-7 message naming `path` | the remembered vault is missing or can't be opened |
 | `none` | the chooser (RA4) | access granted and no vault remembered |
 
-The shell decides the state. It checks access before any `Core::open` and opens the remembered vault on a background thread. On every return to the foreground (`RunEvent::Resumed`, or the activity's resume) it checks access again.
+The shell decides the state. It checks access before any `Core::open` and opens the remembered vault on a background thread. From AND-4, a remembered vault in Tegg's own storage (a synced vault, `files/synced/<name>/`) needs no access: it goes to `opening` without `needsAccess` (D-2708, android-sync.md FR-VLT-01 AC-32). On every return to the foreground (`RunEvent::Resumed`, or the activity's resume) it checks access again.
 
 ### RA4. The chooser on Android (F4; AP-2013, AP-2014, AP-2015, AP-2035)
 
@@ -131,6 +131,7 @@ The shell decides the state. It checks access before any `Core::open` and opens 
 | `Vaults on this phone` | `vault_find`'s result (RA6 rules), each a button with the name and the path relative to the shared-storage root. `Looking for vaults…` while it runs; `No vaults found in this phone's storage.` when it finds none |
 | `Folder path` | a text field (no autocorrect, no capitalisation) and the button `Open` (`data-command="vault.openPath"`) |
 | `Create new vault` | the New vault form of FR-VLT-01 AC-10, with `Location` as a text field holding `<shared root>/Documents` instead of the `Choose…` button |
+| `Sync a vault from Google Drive` | from AND-4: the button `sync.setup`, opening `sync/setup` (android-sync.md FR-VLT-01 AC-30); also on the permission screen (RA5) |
 | Absent on Android | `Import…` (`import.open`), `Choose…` (`vault.pickDir`), `Open existing folder` as a folder dialog |
 
 **Typed path rules** (`resolve_typed_path`). Leading and trailing spaces and one trailing `/` are removed. A path starting with `/sdcard/` is read as `<shared root>/`. Then:
@@ -307,7 +308,7 @@ A typed name in NFC opens a folder stored in NFD bytes and the other way round. 
   - The private files dir gets no index file for the vault, and its file listing (names, sizes) is the same before and after.
   - The vault is untouched.
 
-  With no vault remembered and access off, the start shows the same screen without the `Vault:` line, and `vault_find` is not called. *(LA; L5 for the screen from `needsAccess`)* Test: `fr_vlt_01_ac20_no_vault_without_all_files_access`
+  With no vault remembered and access off, the start shows the same screen without the `Vault:` line, and `vault_find` is not called. From AND-4 the screen also offers `Sync a vault from Google Drive` (`sync.setup`), and a remembered synced vault opens without it (D-2708; android-sync.md FR-VLT-01 AC-30, AC-32; D-2784). *(LA; L5 for the screen from `needsAccess`)* Test: `fr_vlt_01_ac20_no_vault_without_all_files_access`
 - **AC-21** **`Open settings` and the way back (AP-2016).** On the permission screen, `Open settings` opens the system's "All files access" page for this app (intent `android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` with data `package:<id>`). The foreground package becomes `com.android.settings`.
   - The test sets `appops … allow` and returns with Back. Within 2 s of the app's resume, the state moves on (`opening` then `open` with the remembered vault, else `none`). The open vault's type counts equal the fixture's (Pages 2, Quick Notes 2, Tasks 1, Schůzky 1, `recept` 1).
   - Returning without granting keeps the screen and adds `android.access.stillOff`. Nothing else happens.
@@ -323,7 +324,8 @@ A typed name in NFC opens a folder stored in NFD bytes and the other way round. 
   - `Recent vaults` with exactly the existing entry;
   - `Vaults on this phone` with the three entries in order;
   - the `Folder path` field with `Open`;
-  - `Create new vault`.
+  - `Create new vault`;
+  - from AND-4, `Sync a vault from Google Drive` (`sync.setup`, D-2784).
 
   It has no `Import…`, no `Choose…` and no folder dialog call (no `vault_pick_dir` in the fake core's log). `Looking for vaults…` shows while `vault_find` is pending (held 1 s), and `No vaults found in this phone's storage.` shows for an empty answer. Activating an entry calls `vault_open` with its path. Every control has a `data-command` (FR-UX-03 AC-8). *(L5)* Test: `fr_vlt_01_ac23_android_chooser`
 - **AC-24** **Finding vaults (RA6; AP-2013; T2).** On a temporary tree on the Mac host, `find_vaults(root)` returns exactly, in this order: `Archiv` (`Documents/Staré/Archiv`, depth 3), `Notes` (`Notes`, depth 1), `Poznámky` (`Documents/Poznámky`, stored in NFD bytes, returned with the NFC name and the NFD on-disk path) and `Tegg` (`Documents/Tegg`). The tree is:
@@ -414,12 +416,13 @@ A typed name in NFC opens a folder stored in NFD bytes and the other way round. 
 
 - **AC-1** **No network permission in the APKs (F6).** The release APK and the test APK declare exactly these `uses-permission` entries:
   - `android.permission.MANAGE_EXTERNAL_STORAGE`;
-  - permissions in the app's own namespace (`<application id>.*`, such as AndroidX's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`).
+  - permissions in the app's own namespace (`<application id>.*`, such as AndroidX's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`);
+  - from AND-4, in the release APK only, `android.permission.INTERNET` for built-in Google Drive sync (D-2704; android-sync.md NFR-SEC-01 AC-6; D-2784).
 
-  `android.permission.INTERNET`, `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` and `CHANGE_NETWORK_STATE` are named in the test's failure message when present. *(APK)* Test: `nfr_sec_01_ac1_apk_has_no_network_permission`
+  `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` and `CHANGE_NETWORK_STATE`, and `INTERNET` in the test APK, are named in the test's failure message when present. *(APK)* Test: `nfr_sec_01_ac1_apk_has_no_network_permission`
 - **AC-2** **The sources ask for none.** These are checked:
-  - The committed `app/src-tauri/gen/android/app/src/main/AndroidManifest.xml` and every other manifest outside a `debug` source set hold no `INTERNET` permission. A `tools:node="remove"` entry for it is allowed.
-  - `cargo tree --target aarch64-linux-android` for `app/src-tauri` contains none of `tauri-plugin-http`, `tauri-plugin-updater` and `ureq`, and `reqwest` only as Tauri's own dependency (D-2046).
+  - The committed `app/src-tauri/gen/android/app/src/main/AndroidManifest.xml` and every other manifest outside a `debug` source set hold no `INTERNET` permission. A `tools:node="remove"` entry for it is allowed; the main manifest keeps one. From AND-4, the release-only overlay that the Gradle property `tegg.internet` adds may declare it (D-2704, CP-6; D-2784).
+  - `cargo tree --target aarch64-linux-android` for `app/src-tauri` contains none of `tauri-plugin-http`, `tauri-plugin-updater` and `ureq`, and `reqwest` only as Tauri's own dependency (D-2046) and, from AND-4, the shell transport's (`tegg-app`, D-2705). Its TLS is `rustls` with `ring` and exactly one `rustls-platform-verifier`, with no `native-tls`, `openssl` or `aws-lc-rs` (D-2757).
   - The Android capability grants no `http:` or `shell:` permission.
 
   *(L0)* Test: `nfr_sec_01_ac2_android_sources_ask_for_no_network`

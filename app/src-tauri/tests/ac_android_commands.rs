@@ -44,9 +44,14 @@ const O: &[&str] = &["graph_neighbourhood", "graph_presets_get", "graph_presets_
 // `android_window`, so ANDROID_ONLY lists six commands (AC-Test-Change, approved by the owner with the contract).
 // Slice AND-3 (docs/contracts/android-edit.md §2.1, §2.2): then `android_recovery_put`, `android_recovery_get`,
 // `android_recovery_drop` and `android_ime`, ten in all (AC-Test-Change, approved by the owner with the contract, D-2541).
+// Slice AND-4 (docs/contracts/android-sync.md §10.1): then the twelve sync commands in §10.1's order, twenty-two in all
+// (AC-Test-Change D-2784, approved by the owner). Contract §23.1: then `sync_held`, twenty-three in all (AC-Test-Change
+// D-2797, approved by the owner).
 const ONLY: &[&str] = &[
     "vault_start", "vault_find", "storage_access", "storage_access_settings", "android_open_url", "android_window", "android_recovery_put", "android_recovery_get",
-    "android_recovery_drop", "android_ime",
+    "android_recovery_drop", "android_ime", "sync_state", "sync_now", "sync_signal", "sync_sign_in", "sync_folders", "sync_preview", "sync_pair",
+    "sync_settings_set", "sync_sign_out", "sync_fetch", "sync_remove_vault", "sync_conflict_keep",
+    "sync_held",
 ];
 
 fn excluded() -> BTreeSet<&'static str> {
@@ -175,7 +180,7 @@ fn ar_03_ac9_command_sets_per_platform() {
     assert_eq!(old_desk.len(), 1, "setup: one desktop generate_handler! at {base}");
     let old_set: BTreeSet<String> = old_desk[0].1.iter().cloned().collect();
 
-    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's ten Android-only commands in order (AND-1's four, android_open_url, android_window, then AND-3's four)");
+    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's twenty-three Android-only commands in order (AND-1's four, android_open_url, android_window, AND-3's four, then AND-4's twelve and sync_held)");
     assert!(!DESKTOP.is_empty(), "commands::DESKTOP lists the desktop commands");
 
     // (a) DESKTOP = the desktop generate_handler! (source order) = the desktop set on main at the merge-base (D-2053).

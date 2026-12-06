@@ -16,11 +16,11 @@ use crate::{err, mark_repeat, test_var, AppState};
 /// What the Android shell keeps besides `AppState`.
 pub(crate) struct Mobile {
     shared_root: PathBuf,
-    files_dir: PathBuf,
+    pub(crate) files_dir: PathBuf,
     state: Mutex<StartStateDto>,
     /// Serializes the access checks and every open (the start, a return to the app, the chooser): a second check waits
     /// for the running one, and two `Core`s never open on one vault (QA AND-1).
-    gate: Mutex<()>,
+    pub(crate) gate: Mutex<()>,
 }
 
 // ---------------------------------------------------------------- test-env.json (§7.1, D-2032)
@@ -61,7 +61,8 @@ pub(crate) fn setup(app: &mut App) -> Result<(), Box<dyn std::error::Error>> {
     let _ = std::fs::create_dir_all(&dirs.root);
     let shared_root = plugin(&handle).access().map(|a| PathBuf::from(a.shared_root)).unwrap_or_else(|_| PathBuf::from("/storage/emulated/0"));
     app.manage(AppState { dirs: dirs.clone(), core: Mutex::new(None), vault: Mutex::new(None), import: crate::shellimport::new_shared() });
-    app.manage(Mobile { shared_root, files_dir, state: Mutex::new(StartStateDto::None), gate: Mutex::new(()) });
+    app.manage(Mobile { shared_root, files_dir: files_dir.clone(), state: Mutex::new(StartStateDto::None), gate: Mutex::new(()) });
+    crate::mobilesync::setup(&handle, &files_dir);
     tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("index.html".into())).initialization_script(crate::init_script(&dirs)).build()?;
     mark_with(&handle, "setup-done", serde_json::json!({ "windows": handle.webview_windows().keys().cloned().collect::<Vec<_>>() }));
     let h = handle.clone();
@@ -105,7 +106,7 @@ fn dto(s: StartState) -> StartStateDto {
     }
 }
 
-fn set_state(app: &AppHandle, s: StartStateDto) {
+pub(crate) fn set_state(app: &AppHandle, s: StartStateDto) {
     *app.state::<Mobile>().state.lock().unwrap_or_else(|p| p.into_inner()) = s.clone();
     let _ = app.emit_to("main", "vault:start", s);
 }
@@ -114,8 +115,14 @@ fn current(app: &AppHandle) -> StartStateDto {
     app.state::<Mobile>().state.lock().unwrap_or_else(|p| p.into_inner()).clone()
 }
 
-/// Closes the open vault: the core (and its watcher) stops; nothing is written (D-2016).
-fn close_vault(app: &AppHandle) {
+/// The app's private files folder (`Context.getFilesDir()`).
+pub(crate) fn files_dir(app: &AppHandle) -> PathBuf {
+    app.state::<Mobile>().files_dir.clone()
+}
+
+/// Closes the open vault: the core (and its watcher) stops, and a synced vault's worker; nothing is written (D-2016).
+pub(crate) fn close_vault(app: &AppHandle) {
+    crate::mobilesync::detach(app);
     let state = app.state::<AppState>();
     let old = state.core.lock().unwrap_or_else(|p| p.into_inner()).take();
     *state.vault.lock().unwrap_or_else(|p| p.into_inner()) = None;
@@ -130,6 +137,27 @@ fn check(app: &AppHandle) {
     let remembered = remembered(app);
     // The guard is dropped here: `open_vault` below locks the same mutex.
     let current_vault = app.state::<AppState>().vault.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    // Slice AND-4 (FR-VLT-01 AC-32, android-sync §10.4): a vault in Tegg's own storage needs no storage access.
+    let synced = |p: &Path| crate::mobilesync::is_synced_root(app, p);
+    if let Some(v) = current_vault.as_ref().filter(|v| synced(Path::new(&v.path))) {
+        if !matches!(current(app), StartStateDto::Open { .. }) {
+            set_state(app, StartStateDto::Open { vault: v.clone() });
+        }
+        return;
+    }
+    if current_vault.is_none() {
+        if let Some(path) = remembered.as_ref().filter(|p| synced(p)) {
+            set_state(app, dto(start_state(true, Some(path), None)));
+            match crate::mobilesync::open_synced(app, path, None, None) {
+                Ok(v) => {
+                    mark_repeat("vault-opened");
+                    set_state(app, StartStateDto::Open { vault: v });
+                }
+                Err(e) => set_state(app, dto(start_state(true, Some(path), Some(Err(e.kind))))),
+            }
+            return;
+        }
+    }
     if !granted(app) {
         let open = current_vault.as_ref().map(|v| v.path.clone());
         if open.is_some() {
@@ -183,9 +211,16 @@ pub(crate) fn open(app: &AppHandle, input: &Path) -> Result<VaultInfo, IpcError>
 
 /// `open` with the gate held by the caller.
 fn open_locked(app: &AppHandle, input: &Path) -> Result<VaultInfo, IpcError> {
+    if crate::mobilesync::is_synced_root(app, input) {
+        let v = crate::mobilesync::open_synced(app, input, None, None)?;
+        mark_repeat("vault-opened");
+        set_state(app, StartStateDto::Open { vault: v.clone() });
+        return Ok(v);
+    }
     need_access(app)?;
     let m = app.state::<Mobile>();
     let path = resolve_typed_path(&input.to_string_lossy(), &m.shared_root, &m.files_dir, true).map_err(refusal)?;
+    crate::mobilesync::detach(app);
     let v = crate::open_vault(app, path)?;
     mark_repeat("vault-opened");
     set_state(app, StartStateDto::Open { vault: v.clone() });

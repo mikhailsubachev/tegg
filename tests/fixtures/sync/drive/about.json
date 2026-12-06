@@ -1,0 +1,15 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "user": {
+      "kind": "drive#user",
+      "displayName": "Test",
+      "emailAddress": "test@example.invalid",
+      "permissionId": "TEST-PERM",
+      "me": true
+    }
+  }
+}

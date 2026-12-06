@@ -1,0 +1,67 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "kind": "drive#fileList",
+    "nextPageToken": "TEST-PAGE-2",
+    "files": [
+      {
+        "id": "TEST-tegg-dir",
+        "name": ".tegg",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      },
+      {
+        "id": "TEST-trash-dir",
+        "name": ".trash",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      },
+      {
+        "id": "TEST-pages",
+        "name": "Pages",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      },
+      {
+        "id": "TEST-images",
+        "name": "Images",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      },
+      {
+        "id": "TEST-attachments",
+        "name": "_attachments",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      }
+    ]
+  }
+}

@@ -25,6 +25,8 @@ pub use local::{
 pub use local::{fs_change_of, on_disk_name, on_disk_path, OnDiskName};
 /// Slice AND-3 (docs/contracts/android-edit.md §3.2): the create check's name test.
 pub use local::name_taken;
+/// android-sync §7.1: the vault's name comparison (NFC and lower case), as `name_taken` and the sync keys use it.
+pub use local::fold_name;
 /// android-edit §2.3 (D-2512): the write refusal of an NFD-named file.
 pub use local::{is_read_only_name, ReadOnlyName};
 /// Slice AND-3 (docs/contracts/android-edit.md §3.2): the create check's test seam (L4, FR-SYN-02 AC-17) and the
@@ -184,6 +186,12 @@ pub trait VaultFs: Send + Sync {
         let want = fold(path.trim_matches('/'));
         Ok(self.list()?.into_iter().any(|e| matches!(e, FsEntry::Dir { path } if fold(&path) == want)))
     }
+    /// android-sync §7.1 (FR-SYN-02 AC-18): renames the file `from` over `to`, replacing it (one atomic rename). Only
+    /// `Vault::commit_staged` calls it, under the vault lock and after its base check. Default: unsupported.
+    fn rename_over(&self, from: &str, to: &str) -> io::Result<()> {
+        let _ = (from, to);
+        Err(io::Error::new(io::ErrorKind::Unsupported, "this file system has no rename over a file"))
+    }
 }
 
 /// What a watcher reports: vault-relative NFC paths that may have changed (event kinds are never trusted,
@@ -261,6 +269,9 @@ impl<T: VaultFs + ?Sized> VaultFs for std::sync::Arc<T> {
     }
     fn nfd_name(&self, path: &str) -> io::Result<bool> {
         (**self).nfd_name(path)
+    }
+    fn rename_over(&self, from: &str, to: &str) -> io::Result<()> {
+        (**self).rename_over(from, to)
     }
 }
 
@@ -451,6 +462,17 @@ pub struct Vault {
 
 const RECENT_MAX: usize = 9;
 
+/// FR-VLT-01 AC-7, D-98: remember the vault in Application Support, never in the vault. D-219, FR-VLT-01 AC-17: most
+/// recent first, NFC paths, no duplicates, at most 9; a failure only loses the list.
+fn remember(dirs: &AppDirs, root: &Path) -> io::Result<()> {
+    local::write_local_file(&dirs.last_vault_file(), root.to_string_lossy().as_bytes())?;
+    let me = root.to_string_lossy().into_owned();
+    let mut list: Vec<String> = vec![me.clone()];
+    list.extend(recent_paths(dirs).into_iter().filter(|p| nfc(p) != nfc(&me)).take(RECENT_MAX - 1));
+    let _ = local::write_local_file(&dirs.recent_vaults_file(), list.join("\n").as_bytes());
+    Ok(())
+}
+
 /// The recent-vaults file: one path per line as spelled on disk (D-2029), most recent first, compared after NFC
 /// (D-219, FR-VLT-01 AC-17, AC-27).
 fn recent_paths(dirs: &AppDirs) -> Vec<String> {
@@ -514,14 +536,24 @@ impl Vault {
         if !root.join(VAULT_YML).is_file() {
             return Err(OpenError::NotATeggVault);
         }
-        // FR-VLT-01 AC-7, D-98: remember it in Application Support, never in the vault.
-        local::write_local_file(&dirs.last_vault_file(), root.to_string_lossy().as_bytes()).map_err(OpenError::Io)?;
-        // D-219, FR-VLT-01 AC-17: most recent first, NFC paths, no duplicates, at most 9. A failure only loses the list.
-        let me = root.to_string_lossy().into_owned();
-        let mut list: Vec<String> = vec![me.clone()];
-        list.extend(recent_paths(dirs).into_iter().filter(|p| nfc(p) != nfc(&me)).take(RECENT_MAX - 1));
-        let _ = local::write_local_file(&dirs.recent_vaults_file(), list.join("\n").as_bytes());
+        remember(dirs, &root).map_err(OpenError::Io)?;
         Ok(Vault { fs: Box::new(LocalFs::new(&root)), local: local_dir_for(dirs, &root.to_string_lossy()), root, lock: Mutex::new(()) })
+    }
+
+    /// android-sync §7.1 (CP-16, D-2761): a vault at `root` whose files go through `fs` (the sync overlay `SyncedFs`
+    /// over the folder's `LocalFs`), remembered and keyed like `Vault::open`: its index folder is the one `open` gives.
+    pub fn open_on(root: &Path, fs: Box<dyn VaultFs>, dirs: &AppDirs) -> Result<Vault, OpenError> {
+        if !root.is_dir() {
+            return Err(OpenError::Missing);
+        }
+        let root = local::on_disk_path(&root.canonicalize().map_err(OpenError::Io)?).map_err(OpenError::Io)?;
+        match fs.version(VAULT_YML) {
+            Ok(Some(_)) => {}
+            Ok(None) => return Err(OpenError::NotATeggVault),
+            Err(e) => return Err(OpenError::Io(e)),
+        }
+        remember(dirs, &root).map_err(OpenError::Io)?;
+        Ok(Vault { fs, local: local_dir_for(dirs, &root.to_string_lossy()), root, lock: Mutex::new(()) })
     }
 
     /// Any `VaultFs` (AR-04 AC-2); such a vault has no folder on disk and isn't remembered.
@@ -556,6 +588,25 @@ impl Vault {
                 RecentVault { name, path, exists }
             })
             .collect()
+    }
+
+    /// android-sync (BT-4, D-219): forgets a vault: drops `root` from the recent-vaults list (compared after NFC) and
+    /// the last opened vault when it names it. Machine-local files only; each is written only when it changes.
+    pub fn forget(dirs: &AppDirs, root: &Path) -> io::Result<()> {
+        let me = nfc(&root.to_string_lossy());
+        if let Some(bytes) = local::read_local_file(&dirs.recent_vaults_file()) {
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            let kept: Vec<&str> = text.lines().filter(|l| nfc(l.trim_end()) != me).collect();
+            if kept.len() != text.lines().count() {
+                local::write_local_file(&dirs.recent_vaults_file(), kept.join("\n").as_bytes())?;
+            }
+        }
+        if let Some(bytes) = local::read_local_file(&dirs.last_vault_file()) {
+            if nfc(String::from_utf8_lossy(&bytes).trim_end_matches('\n')) == me {
+                local::remove_local_path(&dirs.last_vault_file())?;
+            }
+        }
+        Ok(())
     }
 
     pub fn read(&self, path: &str) -> Result<(Vec<u8>, FileVersion), VaultError> {
@@ -792,6 +843,87 @@ impl Vault {
             None => Err(VaultError::NotFound),
             Some(disk) if !disk.same_content(base) => Err(VaultError::Conflict { disk }),
             Some(_) => Ok(self.fs.remove_file(&path)?),
+        }
+    }
+
+    /// android-sync §7.1 (D-2716, CP-18): removes `path` only while it is still `base` (size and hash); `Conflict
+    /// { disk }` otherwise, `NotFound` when absent. The sync engine's only delete (Drive's trash keeps the file).
+    pub fn delete_checked(&self, path: &str, base: &FileVersion) -> Result<(), VaultError> {
+        let _guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        let path = nfc(path);
+        match self.fs.version(&path)? {
+            None => Err(VaultError::NotFound),
+            Some(disk) if !disk.same_content(base) => Err(VaultError::Conflict { disk }),
+            Some(_) => Ok(self.fs.remove_file(&path)?),
+        }
+    }
+
+    /// android-sync §7.1 (D-2721, CP-5): renames `from` to `to` (no replace; the inode and bytes stay) only while `from`
+    /// is still `base`; creates `to`'s folders. `NameTaken` when an entry of `to`'s folder has its name (NFC,
+    /// case-folded; a case-only rename of the file itself is allowed), `Conflict { disk }`, `Gone`.
+    pub fn move_checked(&self, from: &str, to: &str, base: &FileVersion) -> Result<(), VaultError> {
+        let _guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        let (from, to) = (nfc(from.trim_matches('/')), nfc(to.trim_matches('/')));
+        match self.fs.version(&from)? {
+            None => return Err(VaultError::Gone),
+            Some(disk) if !disk.same_content(base) => return Err(VaultError::Conflict { disk }),
+            Some(_) => {}
+        }
+        if from == to {
+            return Ok(());
+        }
+        let (dir, name) = to.rsplit_once('/').unwrap_or(("", &to));
+        if fold(&from) == fold(&to) {
+            return Ok(self.fs.rename_case(&from, &to)?);
+        }
+        if !dir.is_empty() {
+            self.fs.create_dir_all(dir)?;
+        }
+        if self.names_in(dir)?.contains(&fold(name)) {
+            return Err(VaultError::NameTaken);
+        }
+        match self.fs.rename_no_replace(&from, &to) {
+            Ok(()) => Ok(()),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Err(VaultError::NameTaken),
+            Err(e) => Err(e.into()),
+        }
+    }
+
+    /// android-sync §7.1, §5.6 (FR-SYN-02 AC-18, FR-SYN-03 AC-46): under the vault lock, checks that the target still
+    /// has `base` (`None`: no entry of its folder has its name), then renames the staged temp file over it. On refusal
+    /// the temp file is removed and `Conflict { disk }` (the target changed or appeared), `Gone` (the target is gone
+    /// while `base` is Some) or `NameTaken` (another spelling of the name exists) is returned.
+    pub fn commit_staged(&self, staged: Staged, base: Option<&FileVersion>) -> Result<FileVersion, VaultError> {
+        let _guard = self.lock.lock().unwrap_or_else(|p| p.into_inner());
+        let refuse = |e: VaultError| {
+            let _ = self.fs.remove_file(&staged.temp);
+            e
+        };
+        let disk = match self.fs.version(&staged.path) {
+            Ok(d) => d,
+            Err(e) => return Err(refuse(e.into())),
+        };
+        match (base, disk) {
+            (None, Some(disk)) => Err(refuse(VaultError::Conflict { disk })),
+            (Some(_), None) => Err(refuse(VaultError::Gone)),
+            (Some(b), Some(disk)) if !disk.same_content(b) => Err(refuse(VaultError::Conflict { disk })),
+            (Some(_), Some(_)) => match self.fs.rename_over(&staged.temp, &staged.path) {
+                Ok(()) => Ok(self.fs.version(&staged.path)?.unwrap_or(staged.version)),
+                Err(e) => Err(refuse(e.into())),
+            },
+            (None, None) => {
+                let (dir, name) = staged.path.rsplit_once('/').unwrap_or(("", &staged.path));
+                match self.names_in(dir) {
+                    Ok(names) if names.contains(&fold(name)) => return Err(refuse(VaultError::NameTaken)),
+                    Ok(_) => {}
+                    Err(e) => return Err(refuse(e)),
+                }
+                match self.fs.rename_no_replace(&staged.temp, &staged.path) {
+                    Ok(()) => Ok(self.fs.version(&staged.path)?.unwrap_or(staged.version)),
+                    Err(e) if e.kind() == io::ErrorKind::AlreadyExists => Err(refuse(VaultError::NameTaken)),
+                    Err(e) => Err(refuse(e.into())),
+                }
+            }
         }
     }
 
@@ -1034,6 +1166,23 @@ fn is_managed(path: &str) -> bool {
 }
 
 fn local_dir_for(dirs: &AppDirs, identity: &str) -> PathBuf {
+    dirs.root.join("vaults").join(key_of(identity))
+}
+
+fn key_of(identity: &str) -> String {
     let key = blake3::hash(identity.as_bytes()).to_hex();
-    dirs.root.join("vaults").join(&key.as_str()[..16])
+    key.as_str()[..16].to_string()
+}
+
+/// android-sync §6.1, §7.1: the 16 hex digits of the vault's index folder (`<app>/vaults/<key>/`), from its root as
+/// `Vault::open` spells it (canonical, as on disk); a root that doesn't exist is keyed as given.
+pub fn vault_key(root: &Path) -> String {
+    let spelled = root.canonicalize().ok().and_then(|r| local::on_disk_path(&r).ok()).unwrap_or_else(|| root.to_path_buf());
+    key_of(&spelled.to_string_lossy())
+}
+
+/// android-sync §7.1 (AP-2228, D-2728): removes a synced vault's folder with everything in it. Refuses a path that
+/// isn't a folder directly under `private_root` or holds no `.tegg/vault.yml` (nothing is removed then).
+pub fn remove_private_vault(root: &Path, private_root: &Path) -> io::Result<()> {
+    local::remove_private_vault(root, private_root, VAULT_YML)
 }

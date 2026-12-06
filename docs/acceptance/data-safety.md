@@ -40,13 +40,13 @@ See [README](README.md) for conventions. Fixtures live in `tests/fixtures/vaults
 ### FR-SYN-04 / FR-SYN-05 Conflict copies and duplicate ids
 
 - **AC-1** Given two files with the **same `id`** (e.g. `Note.md` and `Note (conflicted copy 2026-10-07).md`), the app lists them in the **Conflicts** view and treats only one as the object for links (the one whose name matches the title; else the older `created`; else the shorter path). (AP-3)
-- **AC-2** File names matching known patterns, Dropbox `(conflicted copy …)`, `(… conflicted copy …)`, Google Drive `Name (1).md`, iCloud `Name 2.md`, are flagged as **possible** conflicts only when they also share an `id` or have nearly identical content: at least 90% equal lines after normalizing line endings (AP-3, D-111). A Tegg duplicate-title file `Title (2).md` with its own `id` is **not** a conflict.
+- **AC-2** File names matching known patterns, Dropbox `(conflicted copy …)`, `(… conflicted copy …)`, Google Drive `Name (1).md`, iCloud `Name 2.md`, and Tegg's own sync copies `Name (conflict <stamp>).md` (D-2714, D-2784), are flagged as **possible** conflicts only when they also share an `id` or have nearly identical content: at least 90% equal lines after normalizing line endings (AP-3, D-111). A Tegg duplicate-title file `Title (2).md` with its own `id` is **not** a conflict.
 - **AC-3** [MS3] The Conflicts view offers: side-by-side compare, keep left, keep right, and merge (manual). Resolving keeps the surviving file's `id`, moves the other to `.trash/`, and never breaks a link.
 - **AC-4** Given a duplicate `id` without a conflict-copy name (e.g. a file copied in Finder), the app gives the **newer** file a new `id` after the user confirms, links to the older file keep resolving to it, and links by file name to the newer file resolve to the newer file (FR-LNK-14, D-111).
 
 ### FR-SYN-01 / FR-SYN-07 Any synced folder, offline
 
-- **AC-1** The app makes no network calls and has no code that detects or depends on a specific sync provider (except FR-VLT-03 placeholder detection).
+- **AC-1** The app makes no network calls and has no code that detects or depends on a specific sync provider (except FR-VLT-03 placeholder detection). Exception, Android only: the built-in Google Drive sync of AND-4, through the Android shell's transport to Google's API hosts (and, for Android's certificate revocation checks, Google's certificate hosts), opt-in by signing in (D-2002, D-2705, D-2757). Its engine lives in `crates/tegg-sync`, which names the provider but holds no network code; the macOS app has neither (android-sync.md NFR-SEC-01 AC-7, FR-SYN-21 AC-1; D-2784).
 - **AC-2** All features work with networking disabled.
 - **AC-3** [manual] [MS8] A vault in Dropbox, Google Drive and iCloud Drive each: create, edit, rename, and delete a note on Mac A; the change appears on Mac B, and Tegg on Mac B shows it within 2 s of the file arriving.
 

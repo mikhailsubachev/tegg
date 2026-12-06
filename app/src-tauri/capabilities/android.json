@@ -97,6 +97,19 @@
     "allow-android-recovery-put",
     "allow-android-recovery-get",
     "allow-android-recovery-drop",
-    "allow-android-ime"
+    "allow-android-ime",
+    "allow-sync-state",
+    "allow-sync-now",
+    "allow-sync-signal",
+    "allow-sync-sign-in",
+    "allow-sync-folders",
+    "allow-sync-preview",
+    "allow-sync-pair",
+    "allow-sync-settings-set",
+    "allow-sync-sign-out",
+    "allow-sync-fetch",
+    "allow-sync-remove-vault",
+    "allow-sync-conflict-keep",
+    "allow-sync-held"
   ]
 }

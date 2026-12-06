@@ -3,6 +3,7 @@
 // is listed.
 import type { Command, ShellContext } from '../shell/commands';
 import { pageCommandIds } from './contentCommands';
+import { isAndroid } from '../platform';
 
 /** The frame's commands, new or kept (`goto.type:<key>` stands for each type entry). */
 export const PHONE_FRAME_COMMANDS: readonly string[] = [
@@ -51,6 +52,22 @@ const NO_PHONE_GOTO = new Set(['goto.backlinks', 'goto.related', 'goto.graph', '
 
 const a = (c: ShellContext) => c.actions;
 
+/** Slice AND-4 (RA26): the sync controls' ids, with whether they need an open vault. */
+const SYNC_COMMANDS: readonly [string, boolean][] = [
+  ['sync.now', true], ['sync.signIn', false], ['sync.signOut', true], ['sync.auto', true], ['sync.allAttachments', true], ['sync.skipped', true],
+  ['sync.remove', true], ['sync.open', true], ['sync.setup', false], ['sync.useFolder', false], ['sync.start', false],
+  ['sync.heldTrash', true], ['sync.heldDownload', true],
+];
+const NUMBERED: readonly [string, string][] = [
+  ['attachment.download', 'cmd.attachment.download'], ['phone.conflict.keepFile', 'cmd.conflict.keepFile'], ['phone.conflict.trashFile', 'cmd.conflict.trashFile'],
+];
+/** Taps the first shown control whose command is `<id>:<n>`. */
+function firstOf(id: string): void {
+  if (typeof document === 'undefined') return;
+  const el = [...document.querySelectorAll<HTMLElement>(`[data-command^="${id}:"]`)].find((e) => e.getClientRects().length > 0);
+  el?.click();
+}
+
 /** The phone's own commands (§10), run through `actions.phone(id)` or the shared actions. */
 function own(ctx: ShellContext): Command[] {
   const p = (id: string) => (c: ShellContext) => a(c)?.phone?.(id);
@@ -63,6 +80,16 @@ function own(ctx: ShellContext): Command[] {
     { id: 'sidebar.pinned.open', title: 'pinned.section', section: 'navigate', needsVault: true, run: p('sidebar.pinned.open') },
     { id: 'goto.settings', title: 'cmd.goto.settings', section: 'navigate', needsVault: true, run: (c) => a(c)?.go({ id: 'settings' }) },
     { id: 'goto.settings/storage', title: 'cmd.goto.settings.storage', section: 'navigate', needsVault: true, run: (c) => a(c)?.go({ id: 'settings/storage' }) },
+    // Slice AND-4 (docs/contracts/android-sync.md §12.2, §12.8; RA26, FR-UX-03 AC-63): Settings › Sync and the sync
+    // surfaces' controls; each runs its control's tap. `sync.setup`, `sync.useFolder` and `sync.start` also run before a
+    // vault is open (the chooser, the permission screen and the setup).
+    ...(isAndroid() ? [
+      { id: 'goto.settings/sync', title: 'cmd.goto.settings.sync', section: 'navigate', needsVault: true, run: (c) => a(c)?.go({ id: 'settings/sync' }) } as Command,
+      ...SYNC_COMMANDS.map(([id, needsVault]): Command => ({ id, title: `cmd.${id}`, section: 'vault', needsVault, run: p(id) })),
+      // The numbered controls (`attachment.download:<n>`, `phone.conflict.keepFile:<n>`, `phone.conflict.trashFile:<n>`)
+      // are registered while shown; the bare id runs the first one.
+      ...NUMBERED.map(([id, title]): Command => ({ id, title, section: 'view', needsVault: true, run: () => firstOf(id) })),
+    ] : []),
     { id: 'vault.switch', title: 'cmd.switchVault', section: 'vault', needsVault: true, run: p('vault.switch') },
     { id: 'app.logoMenu', title: 'cmd.logoMenu', section: 'app', needsVault: false, run: p('app.logoMenu') },
     { id: 'android.openSettings', title: 'cmd.android.openSettings', section: 'app', needsVault: false, run: p('android.openSettings') },
@@ -96,6 +123,8 @@ function own(ctx: ShellContext): Command[] {
     'phone.conflict.keep:': 'phone.keepThis', 'phone.conflict.merge': 'conflicts.merge', 'phone.conflict.newId': 'conflicts.newId',
     'phone.conflict.confirm': 'conflicts.move', 'phone.conflict.cancel': 'conflicts.cancel', 'phone.conflictMerge.done': 'conflicts.done',
     'phone.conflictMerge.cancel': 'conflicts.cancel', 'phone.notice.undo': 'save.undo',
+    'attachment.download:': 'cmd.attachment.download', 'phone.conflict.keepFile:': 'cmd.conflict.keepFile', 'phone.conflict.trashFile:': 'cmd.conflict.trashFile',
+    'sync.confirm': 'cmd.sync.confirm', 'sync.cancel': 'cmd.sync.cancel',
     'read.fold:': 'cmd.phone.fold', 'read.openEmbed:': 'cmd.phone.openEmbed', 'board.openCard:': 'cmd.phone.openCard', 'board.openSource:': 'cmd.phone.openSource', 'views.tab:': 'cmd.phone.viewTab', 'board.toggleLane': 'cmd.phone.foldLane' };
   const known = new Set(list.map((c) => c.id));
   for (const id of pageCommandIds()) {

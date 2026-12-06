@@ -12,6 +12,8 @@ export const PAGE_COMMAND_PREFIXES: readonly string[] = [
   'read.fold:', 'read.openEmbed:', 'board.openCard:', 'board.openSource:', 'views.tab:', 'board.toggleLane',
   // Slice AND-3 (android-edit §13.3): per-row and per-control ids of editing on the phone.
   'task.complete:', 'note.markReviewed:', 'note.markUnreviewed:', 'phone.prop:', 'phone.prop.show:', 'phone.conflict.keep:', 'edit.blockType:',
+  // Slice AND-4 (android-sync §12.6…§12.8): the attachment placeholder's Download, the sync conflict rows' Keep and Move to trash.
+  'attachment.download:', 'phone.conflict.keepFile:', 'phone.conflict.trashFile:',
 ];
 
 /** Slice AND-3 (§13.3): the phone's own editing ids, registered while their control is shown (a `.` or `:` ending is a
@@ -21,6 +23,8 @@ const PHONE_OWN: readonly string[] = [
   'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent', 'edit.bold', 'edit.italic', 'edit.link', 'edit.undo', 'edit.redo',
   'phone.link.remove', 'phone.merge.', 'phone.deleted.', 'phone.offer.create', 'phone.offer.type', 'phone.conflict.', 'phone.conflictMerge.', 'phone.notice.undo',
   'note.markReviewed', 'note.markUnreviewed', 'daily.markReviewed', 'daily.markUnreviewed',
+  // Slice AND-4: the sync confirmations' buttons (`sync.confirm`, `sync.cancel`).
+  'sync.confirm', 'sync.cancel',
 ];
 
 function set(el: Element, id: string) {
@@ -30,6 +34,8 @@ function set(el: Element, id: string) {
 /** Numbers the fold buttons and the embed openers under `root` (the shown `main`). */
 export function numberContent(root: ParentNode): void {
   root.querySelectorAll(FOLDS).forEach((b, i) => set(b, `read.fold:${i + 1}`));
+  // Slice AND-4 (android-sync §12.6): the n-th not-downloaded attachment's Download.
+  root.querySelectorAll('[data-attachment-download]').forEach((b, i) => set(b, `attachment.download:${i + 1}`));
   root.querySelectorAll(EMBED).forEach((frame, i) => {
     const id = `read.openEmbed:${i + 1}`;
     const own = (el: Element) => el.closest(EMBED) === frame && !el.closest('[data-embed-body]') && el.getAttribute('role') !== 'checkbox';

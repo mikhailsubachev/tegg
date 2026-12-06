@@ -67,6 +67,36 @@ pub mod recovery {
         tegg_vault::remove_local_path(&file(dir, vault, path))
     }
 
+    /// android-sync §23.3 (D-2796): how many copies are kept for `vault` (unreadable files are not counted).
+    pub fn count_vault(dir: &Path, vault: &str) -> usize {
+        let Ok(entries) = std::fs::read_dir(dir) else { return 0 };
+        entries
+            .flatten()
+            .filter(|e| {
+                tegg_vault::read_local_file(&e.path())
+                    .and_then(|b| serde_json::from_slice::<RecoveryDto>(&b).ok())
+                    .map(|c| c.vault == vault)
+                    .unwrap_or(false)
+            })
+            .count()
+    }
+
+    /// android-sync §10.8 (D-2728): drops every copy kept for `vault` (`Remove from this phone`); others stay.
+    pub fn remove_vault(dir: &Path, vault: &str) -> std::io::Result<()> {
+        let Ok(entries) = std::fs::read_dir(dir) else { return Ok(()) };
+        for e in entries.flatten() {
+            let p = e.path();
+            let mine = tegg_vault::read_local_file(&p)
+                .and_then(|b| serde_json::from_slice::<RecoveryDto>(&b).ok())
+                .map(|c| c.vault == vault)
+                .unwrap_or(false);
+            if mine {
+                tegg_vault::remove_local_path(&p)?;
+            }
+        }
+        Ok(())
+    }
+
     #[cfg(test)]
     mod tests {
         use super::*;

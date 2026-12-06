@@ -247,6 +247,9 @@ fn fr_syn_04_ac2_conflict_copy_names_with_near_identical_content_are_possible_co
         ("Pages/Řeka (Mikhail's conflicted copy 2026-10-07).md", near("01JA0S0000000000000000S072")),
         ("Pages/Řeka (1).md", near("01JA0S0000000000000000S073")),
         ("Pages/Řeka 2.md", crlf),
+        // Slice AND-4 (android-sync.md FR-SYN-04 AC-17, contract §5.7; D-2714): Tegg's own sync copies
+        // `<name> (conflict <stamp>)` join the hint list (AC-Test-Change D-2784, approved by the owner).
+        ("Pages/Řeka (conflict 2026-10-07 12-00).md", near("01JA0S0000000000000000S076")),
     ];
     let mut files: Vec<(&str, &str)> = vec![("Pages/Řeka.md", original.as_str())];
     files.extend(copies.iter().map(|(p, t)| (*p, t.as_str())));

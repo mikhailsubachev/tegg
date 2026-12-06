@@ -34,7 +34,11 @@ fn fr_syn_07_ac1_core_sources_have_no_network_or_provider_specific_code() {
         "GoogleDrive", "CloudStorage", "Mobile Documents", "com~apple~CloudDocs", "OneDrive", "FileProvider",
     ];
     let mut hits = Vec::new();
+    // Slice AND-4 (D-2705, D-2784, approved by the owner): `tegg-sync` is the built-in Google Drive sync by design, so the
+    // provider's name may appear in its code; every network word still may not (its requests go through the shell's
+    // `Transport`, AR-03 AC-16).
     for d in &dirs {
+        let provider_ok = d.ends_with("tegg-sync");
         let mut files = Vec::new();
         rust_sources(&d.join("src"), &mut files);
         for f in files {
@@ -42,6 +46,9 @@ fn fr_syn_07_ac1_core_sources_have_no_network_or_provider_specific_code() {
             for (n, line) in text.lines().enumerate() {
                 let code = line.split("//").next().unwrap_or("");
                 for w in forbidden {
+                    if provider_ok && (w == "Google Drive" || w == "GoogleDrive") {
+                        continue;
+                    }
                     if code.contains(w) {
                         hits.push(format!("{}:{}: {w}", f.display(), n + 1));
                     }

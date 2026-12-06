@@ -394,9 +394,11 @@ test('fr_set_01_ac14_settings_on_the_phone', async ({ page }) => {
   await drawerEntry(page, 'Settings');
   assert.equal(await h1Is(page, 'Settings'), 'Settings', 'drawer Settings opens settings');
   const links = (await main(page).getByRole('link').allInnerTexts()).map(flat);
-  assert.deepEqual(links.filter((l) => ['Appearance', 'Date & time', 'Vault', 'Storage access'].includes(l)), ['Appearance', 'Date & time', 'Vault', 'Storage access'], 'the rows in order');
+  // Slice AND-4 (android-sync.md FR-SET-01 AC-15; AC-Test-Change D-2784, approved by the owner): `Sync` is listed right
+  // after `Vault`, no longer "Not listed".
+  assert.deepEqual(links.filter((l) => ['Appearance', 'Date & time', 'Vault', 'Sync', 'Storage access'].includes(l)), ['Appearance', 'Date & time', 'Vault', 'Sync', 'Storage access'], 'the rows in order');
   await must(main(page).getByText('Tegg dev · Android', { exact: true }), 'the footer "Tegg dev · Android"');
-  for (const name of ['Shortcuts', 'Menu bar and startup', 'Trash and history', 'Previews', 'Backups', 'Page width', 'Outline', 'Sync']) {
+  for (const name of ['Shortcuts', 'Menu bar and startup', 'Trash and history', 'Previews', 'Backups', 'Page width', 'Outline']) {
     assert.equal(await main(page).getByRole('link', { name, exact: true }).count(), 0, `not listed: ${name}`);
   }
   assert.equal(await page.getByRole('navigation', { name: 'Settings sections' }).count(), 0, 'no desktop "Settings sections"');
