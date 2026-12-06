@@ -14,7 +14,7 @@ import { colourOf, useTags } from '../tags/store';
 import { tagKey } from '../tags/keys';
 import type { PinRowDto, PinsDto } from '../ipc/pins';
 import { editReason, moveTarget, rowView, type PinTagLook, type RowView } from './model';
-import { move, setPinsAlert, unpin, usePins } from './store';
+import { move, pinsNow, setPinsAlert, unpin, usePins } from './store';
 import { startRowDrag, useDrag, type DragItem } from './drag';
 
 const sameRoute = (a: Route | null, b: Route) => !!a && a.id === b.id && (a.param ?? '').normalize('NFC') === (b.param ?? '').normalize('NFC');
@@ -37,6 +37,12 @@ export function useTagLookColour(): PinTagLook {
   };
 }
 
+/** The row (or the header) that takes the focus once the pins an action changed are drawn. D-2803 (#157): set by the
+ *  section's own moves and unpins and by ⌥⌘↑/↓, and applied in the commit that draws the new rows: a row's element is
+ *  replaced when it moves (its key holds its index), so focusing it a frame later left the focus on the page in
+ *  between, and a key pressed then (Tab, Space) went elsewhere. */
+let focusAfter: { index: number | 'header'; base: unknown } | null = null;
+
 export function PinnedSection({ route, types, onGo, collapsed, onCollapse, readOnly = false }: {
   route: Route; types: TypeEntry[]; onGo: (r: Route) => void; collapsed: boolean; onCollapse: (c: boolean) => void;
   /** Slice AND-2 (android-phone §9.8, FR-HOM-02 AC-32): rows open and the header folds; no menu, Unpin, grip or drop. */
@@ -50,7 +56,6 @@ export function PinnedSection({ route, types, onGo, collapsed, onCollapse, readO
   const [menu, setMenu] = useState<{ index: number; anchor: HTMLElement; base: PinsDto['version'] } | null>(null);
   const listRef = useRef<HTMLUListElement>(null);
   const sectionRef = useRef<HTMLDivElement>(null);
-  const focusAfter = useRef<{ index: number | 'header'; base: unknown } | null>(null);
   const rows = pins?.rows ?? [];
   const n = rows.length;
   const views = rows.map((r) => rowView(r, types, tagLook));
@@ -58,10 +63,10 @@ export function PinnedSection({ route, types, onGo, collapsed, onCollapse, readO
 
   // Focus after a move (⌥⌘↑/↓, Move up/down) or an unpin (the next row, else the previous, else the header; AC-8).
   useLayoutEffect(() => {
-    const f = focusAfter.current;
+    const f = focusAfter;
     // Only once the pins the action changed have arrived.
     if (!f || f.base === pins) return;
-    focusAfter.current = null;
+    focusAfter = null;
     const s = sectionRef.current;
     if (!s) return;
     const el = f.index === 'header' ? s.querySelector<HTMLElement>('[data-command="sidebar.pinned.toggle"]') : s.querySelector<HTMLElement>(`[data-pinned-row="${f.index}"]`);
@@ -70,13 +75,13 @@ export function PinnedSection({ route, types, onGo, collapsed, onCollapse, readO
 
   const doUnpin = (i: number, at?: { base: PinsDto['version'] }) => {
     const label = views[i]?.label;
-    focusAfter.current = { index: n - 1 > 0 ? Math.min(i, n - 2) : 'header', base: pins };
+    focusAfter = { index: n - 1 > 0 ? Math.min(i, n - 2) : 'header', base: pins };
     void unpin(i, label, at);
   };
   const doMove = (i: number, dir: -1 | 1, at?: { base: PinsDto['version'] }) => {
     const j = moveTarget(i, dir, n);
     if (j === null) return;
-    focusAfter.current = { index: j, base: pins };
+    focusAfter = { index: j, base: pins };
     void move(i, j, at);
   };
   const open = (i: number) => {
@@ -224,9 +229,9 @@ export function moveFocusedPinned(dir: -1 | 1) {
   const n = document.querySelectorAll('.sidebar-pinned [data-pin-li]').length;
   const j = moveTarget(i, dir, n);
   if (j === null) return;
-  void move(i, j).then((ok) => {
-    if (ok) requestAnimationFrame(() => document.querySelector<HTMLElement>(`.sidebar-pinned [data-pinned-row="${j}"]`)?.focus());
-  });
+  const pending = { index: j, base: pinsNow() as unknown };
+  focusAfter = pending;
+  void move(i, j).then((ok) => { if (!ok && focusAfter === pending) focusAfter = null; });
 }
 
 /** R135: the lifted row or the drag-in chip, following the pointer (portal, aria-hidden). */
