@@ -180,6 +180,10 @@ Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: **yes**, `
      **plus the old file trashed** (`trashed: true`, old id), not as a move; the create was listed 3 s before the trash.
      The 6 notes whose links were rewritten appear as **updates in place** (same id, original `createdTime`, new md5).
      The three parent folders appear as changes too (no md5). The local `.DS_Store` never reached Drive.
+   - **D3, Move to trash in Tegg** (2026-12-06, `Pages/New page.md`): **a move of the same Drive file** (same id, same
+     md5, new parent `.trash/Pages/`); the new folders `.trash/` and `.trash/Pages/` appear first. Not a Drive trash
+     (`trashed: false`). So the Mac client keeps the id when only the path changes, and makes a new file when the name
+     and the content change together (D4).
 
 5. **A Tegg save on the Mac as Drive sees it** (D1, D2 tables; update / delete + create / temp file renamed):
 
