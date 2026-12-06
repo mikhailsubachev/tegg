@@ -1,7 +1,7 @@
 # OC-4: the Drive API check before slice AND-4
 
 slice: AND-4 (prerequisite, D-2700; AND-1's `qa/manual/and-1-checklist.md` OC-4)
-checked by: owner (steps A…F done 2026-12-05/06; G and H not yet run)
+checked by: owner (steps A…G done 2026-12-05/06; H, the 8-day sign-in check, not yet run)
 
 This check answers D-2700's nine questions about Google Drive before the AND-4 contract and red tests are written. It
 needs your Google account, your Mac with Google Drive for desktop, and about an hour, plus one more minute 8 days later.
@@ -201,6 +201,6 @@ Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: **yes**, `
      create are updates of that file (one change, `version` 5). No temp file or second file appeared.
 
 6. **`.tegg-tmp` files uploaded by the Mac client:** at rest after generating: **0** (Tegg's own saves: see D1…D4)
-7. **Two Drive files with one name, as the Mac shows them:** ___
+7. **Two Drive files with one name, as the Mac shows them:** **two local files**, `Kámen hora.md` and `Kámen hora (1).md` (2026-12-06; the Mac client adds ` (1)` locally, D-757's pattern; Drive keeps both names identical)
 8. **`revisions.list` on `.md` files:** works: **yes**; after D1, 3 revisions of `Articles/Jídlo rozpočet kůň 1.md`, each with its own `md5Checksum` (so D-2720's check can tell which revision is whose)
 9. **`md5Checksum` on every `.md`:** `.md` without it: **0 of 520**
