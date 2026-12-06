@@ -1974,10 +1974,13 @@ static DROPBOX_COPY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?) \([^
 // are never a copy hint (FR-SYN-04 AC-2, FR-LNK-14 AC-5, D-757).
 static NUMBERED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?) \(1\)$").expect("regex"));
 static ICLOUD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?) (\d+)$").expect("regex"));
+/// FR-SYN-04 AC-17, D-2714 (android-sync §7.3): Tegg's own sync copies, `<stem> (conflict YYYY-MM-DD HH-mm)` with an
+/// optional ` (n)`, on every platform.
+static TEGG_CONFLICT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(.+?) \(conflict \d{4}-\d{2}-\d{2} \d{2}-\d{2}\)(?: \(\d+\))?$").expect("regex"));
 
-/// FR-SYN-04 AC-2: the original name a sync client's copy name points to (Dropbox, Google Drive, iCloud).
+/// FR-SYN-04 AC-2: the original name a sync client's copy name points to (Dropbox, Google Drive, iCloud, Tegg's sync).
 fn copy_bases(stem: &str) -> Vec<String> {
-    [&*DROPBOX_COPY, &*NUMBERED, &*ICLOUD].iter().filter_map(|re| re.captures(stem).map(|c| c[1].to_string())).collect()
+    [&*DROPBOX_COPY, &*NUMBERED, &*ICLOUD, &*TEGG_CONFLICT].iter().filter_map(|re| re.captures(stem).map(|c| c[1].to_string())).collect()
 }
 
 /// Switcher match tiers (S4): exact, prefix, word prefix, substring, letters in order.
