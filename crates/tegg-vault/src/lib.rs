@@ -590,6 +590,25 @@ impl Vault {
             .collect()
     }
 
+    /// android-sync (BT-4, D-219): forgets a vault: drops `root` from the recent-vaults list (compared after NFC) and
+    /// the last opened vault when it names it. Machine-local files only; each is written only when it changes.
+    pub fn forget(dirs: &AppDirs, root: &Path) -> io::Result<()> {
+        let me = nfc(&root.to_string_lossy());
+        if let Some(bytes) = local::read_local_file(&dirs.recent_vaults_file()) {
+            let text = String::from_utf8_lossy(&bytes).into_owned();
+            let kept: Vec<&str> = text.lines().filter(|l| nfc(l.trim_end()) != me).collect();
+            if kept.len() != text.lines().count() {
+                local::write_local_file(&dirs.recent_vaults_file(), kept.join("\n").as_bytes())?;
+            }
+        }
+        if let Some(bytes) = local::read_local_file(&dirs.last_vault_file()) {
+            if nfc(String::from_utf8_lossy(&bytes).trim_end_matches('\n')) == me {
+                local::remove_local_path(&dirs.last_vault_file())?;
+            }
+        }
+        Ok(())
+    }
+
     pub fn read(&self, path: &str) -> Result<(Vec<u8>, FileVersion), VaultError> {
         Ok(self.fs.read(&nfc(path))?)
     }

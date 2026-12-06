@@ -105,3 +105,27 @@ fn remove_private_vault_refuses_other_folders() {
     remove_private_vault(&root, &private).unwrap();
     assert!(!root.exists());
 }
+
+#[test]
+fn forget_drops_the_vault_from_recent_and_last() {
+    let t = tempfile::tempdir().unwrap();
+    let base = t.path().canonicalize().unwrap();
+    let (_, dirs) = vault_in(&base);
+    let other = base.join("Druhý");
+    std::fs::create_dir_all(other.join(".tegg")).unwrap();
+    std::fs::write(other.join(".tegg/vault.yml"), "version: 1\n").unwrap();
+    Vault::open(&other, &dirs).unwrap();
+    let mine = base.join("Trezor");
+    // Forgetting a vault that isn't last keeps last-vault.
+    Vault::forget(&dirs, &mine).unwrap();
+    let recent: Vec<_> = Vault::recent(&dirs).into_iter().map(|r| r.path).collect();
+    assert_eq!(recent, vec![other.clone()], "only the other vault is recent");
+    assert_eq!(Vault::last_opened(&dirs).map(|(p, _)| p), Some(other.clone()), "last-vault still names the other vault");
+    // An NFD spelling of the last vault forgets it too.
+    let nfd = base.join("Druhy\u{301}");
+    Vault::forget(&dirs, &nfd).unwrap();
+    assert!(Vault::recent(&dirs).is_empty(), "no recent vault left");
+    assert!(Vault::last_opened(&dirs).is_none(), "last-vault removed");
+    // Nothing to forget: fine.
+    Vault::forget(&dirs, &mine).unwrap();
+}
