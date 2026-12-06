@@ -184,6 +184,8 @@ Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: **yes**, `
      md5, new parent `.trash/Pages/`); the new folders `.trash/` and `.trash/Pages/` appear first. Not a Drive trash
      (`trashed: false`). So the Mac client keeps the id when only the path changes, and makes a new file when the name
      and the content change together (D4).
+   - **D5, a Finder move** (2026-12-06, `Pages/Budget book school.md` → `Ideas/`): **a move of the same Drive file**
+     (same id, same md5, original `createdTime`), plus both folders as changes.
 
 5. **A Tegg save on the Mac as Drive sees it** (D1, D2 tables; update / delete + create / temp file renamed):
 
