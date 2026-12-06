@@ -53,6 +53,17 @@ impl Run<'_> {
         Ok(())
     }
 
+    /// D14 in an unfinished first run (contract §23.2, D-2793): Drive's version of `path` is written as a local conflict
+    /// copy stamped now, recorded against Drive's file (as a group's copy), with a `Both` row; nothing is sent to Drive.
+    pub(crate) fn first_run_copy(&mut self, path: &str, m: &DFile) -> R<()> {
+        let Some(bytes) = self.download_bytes(m)? else { return Ok(()) };
+        self.t.downloads += 1;
+        self.tick(path);
+        let now = self.e.opts.clock.now();
+        self.make_copy(path, &bytes, Some(m), &now)?;
+        Ok(())
+    }
+
     /// Writes `bytes` as a copy of `orig` named at `when`; a group's copy (`member`) keeps pointing to that member,
     /// any other copy is created on Drive beside the original.
     fn make_copy(&mut self, orig: &str, bytes: &[u8], member: Option<&DFile>, when: &DateTime<FixedOffset>) -> R<Option<String>> {

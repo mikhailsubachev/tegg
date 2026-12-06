@@ -10,6 +10,7 @@ mod status;
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 
 use serde_json::{json, Value};
@@ -68,11 +69,11 @@ pub enum SyncStatus {
     DriveFull,
     SignedOut,
     NotPaired,
-    /// §23.1 (D-2792): a run held more trashes than the brake allows. STUB for the red tests: never produced yet.
+    /// §23.1 (D-2792): a run held more trashes than the brake allows; `held.json` lists them.
     DeletionsHeld { count: usize },
 }
 
-/// §23.1 (D-2792): the owner's choice for held deletions. STUB for the red tests.
+/// §23.1 (D-2792): the owner's choice for held deletions.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HeldChoice {
     Trash,
@@ -146,7 +147,7 @@ pub enum FetchError {
     /// Over 100,000,000 bytes without a tap.
     TooLarge,
     Offline,
-    /// §23.3 (D-2796): the engine was retired. STUB for the red tests: never produced yet.
+    /// §23.3 (D-2796): the engine was retired.
     NotPaired,
 }
 
@@ -186,6 +187,8 @@ pub(crate) struct Shared {
     pub status: SyncStatus,
     /// `DriveFull` until an upload succeeds (§5.11).
     pub full: bool,
+    /// §23.1: the held trashes' paths (`held.json`), NFC, sorted; empty when nothing is held.
+    pub held: Vec<String>,
 }
 
 pub struct Engine {
@@ -194,6 +197,8 @@ pub struct Engine {
     pub(crate) shared: Mutex<Shared>,
     /// One run, fetch or keep at a time (§5.1).
     run_lock: Mutex<()>,
+    /// §23.3: set by `retire` under the run lock; every later call answers `NotPaired`.
+    retired: AtomicBool,
     /// The overlay's Drive-only files: path → size (§5.10).
     pub(crate) remote_only: Arc<Mutex<BTreeMap<String, u64>>>,
     sinks: Mutex<Vec<Sink>>,
@@ -339,18 +344,21 @@ impl Engine {
                 ))
             })
             .collect();
+        let held = read_held(&store);
         let st = store.read_json("status.json");
         let full = st.as_ref().and_then(|v| v["full"].as_bool()).unwrap_or(false);
         let status = match (&pairing, &st) {
             (None, _) => SyncStatus::NotPaired,
+            (Some(_), _) if !held.is_empty() => SyncStatus::DeletionsHeld { count: held.len() },
             (Some(_), Some(v)) => status_of(v["status"].as_str().unwrap_or("")),
             (Some(_), None) => SyncStatus::UpToDate,
         };
         let engine = Engine {
             opts,
             store,
-            shared: Mutex::new(Shared { pairing, settings, snap, conflicts, skipped, status, full }),
+            shared: Mutex::new(Shared { pairing, settings, snap, conflicts, skipped, status, full, held }),
             run_lock: Mutex::new(()),
+            retired: AtomicBool::new(false),
             remote_only: Arc::new(Mutex::new(BTreeMap::new())),
             sinks: Mutex::new(Vec::new()),
         };
@@ -383,39 +391,73 @@ impl Engine {
     /// FR-VLT-01 AC-30, AC-31 (§5.8).
     pub fn first_run(&self, root: &Path, dirs: &AppDirs) -> RunReport {
         let _g = lock(&self.run_lock);
+        if self.is_retired() {
+            return status::report_of(RunOutcome::Stopped(SyncStatus::NotPaired));
+        }
         self.first_run_locked(root, dirs)
     }
 
     /// One at a time; a second call waits.
     pub fn run(&self, vault: &Vault, mode: RunMode) -> RunReport {
         let _g = lock(&self.run_lock);
-        exec::run(self, vault, mode, None)
+        if self.is_retired() {
+            return status::report_of(RunOutcome::Stopped(SyncStatus::NotPaired));
+        }
+        exec::run(self, vault, mode, None, None)
     }
 
     /// §5.10.
     pub fn fetch(&self, vault: &Vault, path: &str, tap: bool) -> Result<(), FetchError> {
         let _g = lock(&self.run_lock);
+        if self.is_retired() {
+            return Err(FetchError::NotPaired);
+        }
         exec::fetch(self, vault, path, tap)
     }
 
-    /// Stat only, hashes only what moved (RA23). §23.3: `Err` when the count can't be read (STUB: never `Err` yet).
+    /// Stat only, hashes only what moved (RA23). §23.3 (D-2796): `Err` when the phone's files can't be listed or
+    /// stat'ed, so `Remove from this phone` never reads an unknown count as zero.
     pub fn pending(&self, vault: &Vault) -> std::io::Result<usize> {
         let records = lock(&self.shared).snap.records.clone();
-        Ok(scan::pending(vault, &records))
+        scan::pending(vault, &records)
     }
 
-    /// §23.3 (D-2796). STUB for the red tests: does nothing yet.
-    pub fn retire(&self) {}
+    /// §23.3 (D-2796): waits for a run, fetch or keep in progress (the run lock), then retires the engine: every later
+    /// call answers `NotPaired` at once and touches neither side. `sync_remove_vault` calls it before deleting.
+    pub fn retire(&self) {
+        let _g = lock(&self.run_lock);
+        self.retired.store(true, Ordering::SeqCst);
+    }
 
-    /// §23.1 (D-2792): the held paths. STUB for the red tests: none yet.
+    fn is_retired(&self) -> bool {
+        self.retired.load(Ordering::SeqCst)
+    }
+
+    /// §23.1 (D-2792): the held trashes' paths, NFC, sorted (`held.json`).
     pub fn held(&self) -> Vec<String> {
-        Vec::new()
+        lock(&self.shared).held.clone()
     }
 
-    /// §23.1 (D-2792). STUB for the red tests: a plain run, nothing resolved yet.
+    /// §23.1 (D-2792): `Trash` sends exactly the held trashes that are still planned (a path changed on either side
+    /// since is planned afresh); `Download` downloads each held path's Drive version back into its path and trashes
+    /// none of them. Either clears `held.json`; the rest of the run is a normal run (new trashes meet the brake again).
     pub fn resolve_held(&self, vault: &Vault, choice: HeldChoice) -> RunReport {
-        let _ = choice;
-        self.run(vault, RunMode::Full)
+        let _g = lock(&self.run_lock);
+        if self.is_retired() {
+            return status::report_of(RunOutcome::Stopped(SyncStatus::NotPaired));
+        }
+        exec::run(self, vault, RunMode::Full, None, Some(choice))
+    }
+
+    /// Writes `held.json` (or removes it when `paths` is empty) and keeps the list (§23.1).
+    pub(crate) fn save_held(&self, paths: Vec<String>) -> std::io::Result<()> {
+        if paths.is_empty() {
+            tegg_vault::remove_local_path(&self.store.dir().join(HELD))?;
+        } else {
+            self.store.write_json(HELD, &json!({ "paths": paths }))?;
+        }
+        lock(&self.shared).held = paths;
+        Ok(())
     }
 
     pub fn status(&self) -> SyncStatus {
@@ -533,6 +575,22 @@ impl Engine {
             Ok(v) => v,
             Err(_) => return status::report_of(RunOutcome::Stopped(SyncStatus::FolderGone)),
         };
-        exec::run(self, &vault, RunMode::FirstRun, pre)
+        exec::run(self, &vault, RunMode::FirstRun, pre, None)
     }
+}
+
+/// §23.1: the held trashes' file in `files/sync/<key>/`.
+const HELD: &str = "held.json";
+
+fn read_held(store: &StateStore) -> Vec<String> {
+    let mut v: Vec<String> = store
+        .read_json(HELD)
+        .and_then(|v| v["paths"].as_array().cloned())
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|p| p.as_str().map(tegg_format::nfc))
+        .collect();
+    v.sort();
+    v.dedup();
+    v
 }

@@ -9,7 +9,7 @@ use tegg_vault::{commit_new_on, create_local_dir, stage_new_on, AppDirs, FileVer
 use super::plan::{new_record, CopyAct, Down, Gone, LMove, PMove, Plan, RecOp, Up, UpKind};
 use super::scan::{local_files, place, DEnt, DFile, DriveView, Paths};
 use super::status::{io_stop, report_of, Stop, R};
-use super::{class_of, lock, record_version, ConflictKind, Engine, FetchError, HookPoint, RunMode, RunOutcome, RunReport, SyncConflict, SyncStatus, Transfers, FETCH_MAX};
+use super::{class_of, lock, record_version, ConflictKind, Engine, FetchError, HeldChoice, HookPoint, RunMode, RunOutcome, RunReport, SyncConflict, SyncStatus, Transfers, FETCH_MAX};
 use crate::remote::{RemoteError, RemoteId};
 use crate::rules::{dir_of, hex, key, md5_hex, name_of};
 use crate::state::{Class, Folder, Pairing, Record, Snapshot, STATE_SCHEMA};
@@ -38,9 +38,22 @@ pub(crate) struct Run<'a> {
     pub map: BTreeMap<RemoteId, Folder>,
     pub dir_ids: BTreeMap<String, RemoteId>,
     pub made: BTreeMap<RemoteId, Folder>,
+    /// §23.1: the owner's answer to held deletions, for `resolve_held`'s run.
+    pub choice: Option<HeldChoice>,
+    /// §23.1: the number of trashes this run held (the brake), if any.
+    pub held: Option<usize>,
+    /// The pairing's records when the run planned (the brake's 10 %).
+    pub nrecs: usize,
 }
 
-pub(crate) fn run(e: &Engine, vault: &Vault, mode: RunMode, pre: Option<DriveView>) -> RunReport {
+/// §23.1 (D-2792): a run holds its trashes when there are more than 20 of them and more than 10 % of the records.
+const BRAKE_MIN: usize = 20;
+
+fn brake_trips(trashes: usize, records: usize) -> bool {
+    trashes > BRAKE_MIN && trashes * 10 > records
+}
+
+pub(crate) fn run(e: &Engine, vault: &Vault, mode: RunMode, pre: Option<DriveView>, choice: Option<HeldChoice>) -> RunReport {
     let (pairing, recs) = {
         let s = lock(&e.shared);
         match &s.pairing {
@@ -67,10 +80,14 @@ pub(crate) fn run(e: &Engine, vault: &Vault, mode: RunMode, pre: Option<DriveVie
         map: BTreeMap::new(),
         dir_ids: BTreeMap::new(),
         made: BTreeMap::new(),
+        choice,
+        held: None,
+        nrecs: 0,
     };
     let out = r.go(pre);
     let outcome = match &out {
         Ok(()) if r.full => RunOutcome::Stopped(SyncStatus::DriveFull),
+        Ok(()) if r.held.is_some() => RunOutcome::Stopped(SyncStatus::DeletionsHeld { count: r.held.unwrap_or(0) }),
         Ok(()) => RunOutcome::Settled,
         Err(Stop::Status(s)) => RunOutcome::Stopped(s.clone()),
         Err(Stop::Crash) => RunOutcome::Crashed,
@@ -144,6 +161,9 @@ pub(crate) fn first_vault_yml(e: &Engine, root: &Path) -> Result<DriveView, RunR
         map: BTreeMap::new(),
         dir_ids: BTreeMap::new(),
         made: BTreeMap::new(),
+        choice: None,
+        held: None,
+        nrecs: 0,
     };
     let fail = |s: Stop| match s {
         Stop::Status(st) => report_of(RunOutcome::Stopped(st)),
@@ -239,6 +259,7 @@ impl Run<'_> {
         self.taken = local.keys().cloned().collect();
         self.taken.extend(self.recs.keys().map(|p| key(p)));
         self.taken.extend(dents.values().map(|d| key(&d.path)));
+        self.nrecs = self.recs.len();
         let plan = self.plan(&dents, &old_paths, &new_paths, local);
         self.hook(HookPoint::Planned)?;
         self.started(plan.transfers());
@@ -295,17 +316,39 @@ impl Run<'_> {
 
     // ------------------------------------------------------------------------------------------------ writes
 
-    /// The bytes of a remote file; `None` when it is gone.
+    /// The bytes of a remote file; `None` when it is gone. Checked against the listing's `md5Checksum` before anyone
+    /// commits them (§23.4, D-2796): a mismatch while Drive's entry is unchanged since the listing is retried once, then
+    /// stops the run (`Retrying`); bytes of a file changed on Drive since the listing are taken as they are (the record
+    /// keeps their own MD5, so the next run sees the change).
     pub(crate) fn download_bytes(&mut self, d: &DFile) -> R<Option<Vec<u8>>> {
         let remote = self.e.opts.remote.clone();
         let mut buf: Vec<u8> = Vec::new();
-        match self.call(|| {
-            buf.clear();
-            remote.download(&d.id, &mut buf)
-        })? {
-            Ok(_) => Ok(Some(buf)),
-            Err(_) => Ok(None),
+        for attempt in 0..2 {
+            match self.call(|| {
+                buf.clear();
+                remote.download(&d.id, &mut buf)
+            })? {
+                Ok(_) => {}
+                Err(_) => return Ok(None),
+            }
+            let Some(want) = d.checksum.as_deref() else { return Ok(Some(buf)) };
+            if md5_hex(&buf) == want {
+                return Ok(Some(buf));
+            }
+            let id = d.id.clone();
+            let now = match self.call(|| remote.get(&id))? {
+                Ok(e) => e,
+                Err(_) => return Ok(None),
+            };
+            if now.trashed || now.checksum.as_deref() != Some(want) {
+                // Changed on Drive since the listing: these are its newer bytes.
+                return Ok(Some(buf));
+            }
+            if attempt == 1 {
+                return Err(Stop::Status(SyncStatus::Retrying));
+            }
         }
+        Ok(None)
     }
 
     /// Download (FR-SYN-02 AC-18): the bytes into `.<name>.sync.tegg-tmp`, then the checked rename over `base`.
@@ -477,6 +520,13 @@ impl Run<'_> {
         for g in groups {
             self.group_copy(&g.path, &g.member)?;
         }
+        // D14 while the first run is unfinished (D-2793): Drive's version as a local conflict copy, recorded against
+        // Drive's file, so the first run can complete; the phone's file uploads after it (contract §23.2).
+        let mut firsts = std::mem::take(&mut plan.first_copies);
+        firsts.sort_by_key(|g| key(&g.path));
+        for g in firsts {
+            self.first_run_copy(&g.path, &g.member)?;
+        }
         // 4. Uploads.
         let mut ups = std::mem::take(&mut plan.ups);
         ups.sort_by_key(|u| key(&u.path));
@@ -492,12 +542,10 @@ impl Run<'_> {
         for m in pm {
             self.remote_move(m)?;
         }
-        // 6. Trash (D6).
+        // 6. Trash (D6), behind the brake on mass deletes (§23.1, D-2792).
         let mut tr = std::mem::take(&mut plan.trashes);
         tr.sort_by_key(|g| key(&g.path));
-        for g in tr {
-            self.trash(g)?;
-        }
+        self.trashes(tr, dents, &mut plan)?;
         // 7. Local deletes (D8).
         let mut dl = std::mem::take(&mut plan.deletes);
         dl.sort_by_key(|g| key(&g.path));
@@ -679,6 +727,53 @@ impl Run<'_> {
         // The old path may already hold another file's record (a group member downloaded there this run).
         if m.from != m.to && self.recs.get(&m.from).is_some_and(|r| r.id == m.rec.id) {
             self.drop_rec(&m.from)?;
+        }
+        Ok(())
+    }
+
+    /// §23.1: the planned trashes through the brake. A `resolve_held` run first applies the owner's choice to the held
+    /// paths that are still planned for trash, and clears `held.json`; any other trashes meet the brake as usual.
+    fn trashes(&mut self, tr: Vec<Gone>, dents: &BTreeMap<RemoteId, DEnt>, plan: &mut Plan) -> R<()> {
+        let prev: BTreeSet<String> = lock(&self.e.shared).held.iter().cloned().collect();
+        let mut rest = Vec::new();
+        match self.choice {
+            Some(choice) => {
+                for g in tr {
+                    if !prev.contains(&g.path) {
+                        rest.push(g);
+                        continue;
+                    }
+                    match choice {
+                        HeldChoice::Trash => self.trash(g)?,
+                        HeldChoice::Download => {
+                            // Back into its path from Drive; the record stays (re-set from the download).
+                            let Some(de) = dents.get(&g.rec.id) else { continue };
+                            let d = de.f.clone();
+                            self.down(Down { path: g.path.clone(), d, base: None, row: None }, plan)?;
+                        }
+                    }
+                }
+                self.e.save_held(Vec::new()).map_err(io_stop)?;
+            }
+            None => rest = tr,
+        }
+        if rest.is_empty() {
+            if self.choice.is_none() && !prev.is_empty() {
+                // Nothing held is planned any more (restored, or changed on Drive): the hold ends.
+                self.e.save_held(Vec::new()).map_err(io_stop)?;
+            }
+            return Ok(());
+        }
+        let held_before = self.choice.is_none() && !prev.is_empty();
+        if held_before || brake_trips(rest.len(), self.nrecs) {
+            let mut paths: Vec<String> = rest.iter().map(|g| nfc(&g.path)).collect();
+            paths.sort();
+            paths.dedup();
+            self.held = Some(paths.len());
+            return self.e.save_held(paths).map_err(io_stop);
+        }
+        for g in rest {
+            self.trash(g)?;
         }
         Ok(())
     }

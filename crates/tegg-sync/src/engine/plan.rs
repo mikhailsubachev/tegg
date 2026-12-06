@@ -85,6 +85,8 @@ pub(crate) struct Plan {
     pub downs: Vec<Down>,
     pub copies: Vec<CopyAct>,
     pub groups: Vec<GroupAct>,
+    /// D14 while the first run is unfinished (D-2793): Drive's version becomes a local copy (no Drive writes).
+    pub first_copies: Vec<GroupAct>,
     pub ups: Vec<Up>,
     pub pmoves: Vec<PMove>,
     pub trashes: Vec<Gone>,
@@ -95,7 +97,7 @@ pub(crate) struct Plan {
 impl Plan {
     /// The planned transfers (§5.13's first `remaining`).
     pub(crate) fn transfers(&self) -> usize {
-        self.downs.len() + self.copies.iter().filter(|c| c.existing.is_none()).count() * 2 + self.groups.len() + self.ups.len() + self.pmoves.len() + self.trashes.len()
+        self.downs.len() + self.copies.iter().filter(|c| c.existing.is_none()).count() * 2 + self.groups.len() + self.first_copies.len() + self.ups.len() + self.pmoves.len() + self.trashes.len()
     }
 }
 
@@ -444,6 +446,9 @@ impl Run<'_> {
                     Some(d) => {
                         if can_down && upload_ok {
                             self.d5(&mut plan, &prec, &local, &mut cache, &p, d, None);
+                        } else if can_down && !self.pairing.first_run_done && s.rec.is_none() {
+                            // D14 in an unfinished first run (contract §23.2): a local copy now, the upload later.
+                            plan.first_copies.push(GroupAct { path: p, member: d.clone() });
                         }
                     }
                 },

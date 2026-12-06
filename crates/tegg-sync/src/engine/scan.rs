@@ -440,16 +440,27 @@ pub(crate) struct LInfo {
     pub mtime: i128,
 }
 
-/// `Vault::entries()`, filtered by `classify`, without the overlay's placeholders: key → file.
+/// `Vault::entries()`, filtered by `classify`, without the overlay's placeholders: key → file. A failing listing or
+/// `stat` stops the run (D-2796): a file that can't be read is never taken as deleted on the phone.
 pub(crate) fn local_files(vault: &Vault) -> R<BTreeMap<String, LFile>> {
+    scan_local(vault).map_err(super::status::io_stop)
+}
+
+/// `local_files` with the I/O error kept (contract §23.3).
+fn scan_local(vault: &Vault) -> Result<BTreeMap<String, LFile>, tegg_vault::VaultError> {
     let mut out = BTreeMap::new();
-    for e in vault.entries().map_err(super::status::io_stop)? {
+    for e in vault.entries()? {
         let FsEntry::File { path } = e else { continue };
         let path = nfc(&path);
         if classify(&path) == PathClass::Ignored || vault.is_placeholder(&path) {
             continue;
         }
-        let Ok(Some(stat)) = vault.stat(&path) else { continue };
+        // Gone between the listing and the stat: not there.
+        let stat = match vault.stat(&path) {
+            Ok(Some(st)) => st,
+            Ok(None) | Err(tegg_vault::VaultError::NotFound) => continue,
+            Err(e) => return Err(e),
+        };
         out.entry(key(&path)).or_insert(LFile { path, stat });
     }
     Ok(out)
@@ -466,9 +477,13 @@ pub(crate) fn stat_same(r: &Record, l: &LFile) -> bool {
     r.mtime.map(|m| m as i128) == Some(l.stat.0) && r.size == l.stat.1
 }
 
-/// RA23's count: changed, new and deleted files, by stat; only files whose stat moved are hashed.
-pub(crate) fn pending(vault: &Vault, records: &BTreeMap<String, Record>) -> usize {
-    let Ok(local) = local_files(vault) else { return 0 };
+/// RA23's count: changed, new and deleted files, by stat; only files whose stat moved are hashed. `Err` when the
+/// phone's files can't be listed or stat'ed (contract §23.3, D-2796), never a count of zero.
+pub(crate) fn pending(vault: &Vault, records: &BTreeMap<String, Record>) -> std::io::Result<usize> {
+    let local = scan_local(vault).map_err(|e| match e {
+        tegg_vault::VaultError::Io(e) => e,
+        other => std::io::Error::other(format!("{other:?}")),
+    })?;
     let by_key: BTreeMap<String, &Record> = records.iter().map(|(p, r)| (key(p), r)).collect();
     let mut n = 0;
     for (k, l) in &local {
@@ -486,5 +501,5 @@ pub(crate) fn pending(vault: &Vault, records: &BTreeMap<String, Record>) -> usiz
             n += 1;
         }
     }
-    n
+    Ok(n)
 }
