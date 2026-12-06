@@ -100,7 +100,8 @@ test('fr_ux_04_ac8_formatting_bar_on_the_keyboard', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-UX-04 AC-9
 
-test('fr_ux_04_ac9_caret_stays_in_view', async ({ page }) => {
+// Quarantined (@flaky, test-strategy §8.4, #189): flaky twice in push gates (2026-12-04, 2026-12-06) under load.
+test('fr_ux_04_ac9_caret_stays_in_view', { tag: ['@flaky'] }, async ({ page }) => {
   const core = await startPhone(page, { vault: phoneVault(), route: `note/${PH.dlouha}` });
   await needBody(page, 'Dlouhá poznámka');
   const band = async () => {
