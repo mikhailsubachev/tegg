@@ -184,8 +184,10 @@ pub(crate) fn fetch(e: &Engine, vault: &Vault, path: &str, tap: bool) -> Result<
     }
     let mut buf = Vec::new();
     e.opts.remote.download(&r.id, &mut buf).map_err(|_| FetchError::Offline)?;
+    // Always: the overlay reports a folder that holds only Drive-only files as present (§5.10), and creating an
+    // existing folder writes nothing.
     let dir = dir_of(&p);
-    if !dir.is_empty() && !vault.dir_exists(dir) {
+    if !dir.is_empty() {
         vault.create_dir(dir).map_err(|_| FetchError::Offline)?;
     }
     lock(&e.remote_only).remove(&p);
@@ -301,8 +303,9 @@ impl Run<'_> {
 
     /// Download (FR-SYN-02 AC-18): the bytes into `.<name>.sync.tegg-tmp`, then the checked rename over `base`.
     pub(crate) fn write_local(&mut self, path: &str, bytes: &[u8], base: Option<&FileVersion>) -> R<Result<FileVersion, VaultError>> {
+        // Always: through the overlay a folder of Drive-only files reads as present (§5.10).
         let dir = dir_of(path);
-        if !dir.is_empty() && !self.vault.dir_exists(dir) {
+        if !dir.is_empty() {
             self.vault.create_dir(dir).map_err(io_stop)?;
         }
         lock(&self.e.remote_only).remove(path);
