@@ -1231,3 +1231,20 @@ Drive's published shapes, and OC-12 records what differs.
   sign-in (§10.7, D-2772); `requests.jsonl`'s `op` names (§9.3, D-2774); `sync_pair` with a path (§10.1, D-2776);
   `sync_now` offline (§10.1, D-2781). The AC fixes are FR-SET-01 AC-15's 26 files (D-2765), FR-SYN-06 AC-61's
   `mapa.png` (D-2777) and FR-SYN-20 AC-13's LA part in the nightly file (D-2778). §17's edits are done (D-2784).
+
+## 22. Amendments after the build (2026-12-06, BRD v1.353)
+
+- **Write order (D-2790).** In a run, a move made on the phone is sent to Drive before a download into the moved file's
+  old path (§5.6). A group's copy takes over its member's Drive path once that path is free (§5.9).
+- **Errors and statuses (D-2790).** Drive `Denied` and `Other` map to `Retrying` (§5.11). A paired folder without
+  `.tegg/vault.yml` on the first run is `FolderGone`. `skipped.json` rows carry the Drive `id`.
+- **Shell (D-2787).** `pairing.json`'s `ancestors` are nearest parent first, My Drive last (§6.1); `folderPath` is
+  camelCase and follows renames and moves of the vault folder on Drive (D-2730). Leaving a synced vault calls
+  `tegg_vault::Vault::forget(dirs, root)`.
+- **Phone UI (D-2786).** No open vault reads as signed out; setup errors reuse the chooser's texts; ids
+  `sync.confirm` and `sync.cancel`; the "not a Tegg vault" hint also at My Drive's root; an attachment auto-downloads at
+  most once per session; the phone's Conflicts counts pairs.
+- **Fakes (D-2790).** `MemRemote`'s log names a create by the new file's id; `trashed_bytes` includes the revisions of
+  trashed files.
+- **Tests (D-2785, D-2788, D-2789).** The AC test changes of the build are listed in the BRD's decisions.
+
