@@ -1,0 +1,19 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "id": "TEST-new",
+    "name": "Nákup.md",
+    "mimeType": "text/markdown",
+    "md5Checksum": "4e8f8cd0d4779e95f62ef71a029aadfe",
+    "size": "16",
+    "parents": [
+      "TEST-quick"
+    ],
+    "trashed": false,
+    "createdTime": "2026-10-14T10:00:00.000Z",
+    "modifiedTime": "2026-10-14T10:00:00.000Z"
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "status": 403,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "error": {
+      "code": 403,
+      "message": "The user's Drive storage quota has been exceeded.",
+      "errors": [
+        {
+          "domain": "usageLimits",
+          "reason": "storageQuotaExceeded",
+          "message": "The user's Drive storage quota has been exceeded."
+        }
+      ]
+    }
+  }
+}

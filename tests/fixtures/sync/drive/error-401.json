@@ -1,0 +1,21 @@
+{
+  "status": 401,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "error": {
+      "code": 401,
+      "message": "Request had invalid authentication credentials.",
+      "errors": [
+        {
+          "domain": "global",
+          "reason": "authError",
+          "message": "Request had invalid authentication credentials.",
+          "locationType": "parameter",
+          "location": "Authorization"
+        }
+      ]
+    }
+  }
+}

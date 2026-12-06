@@ -1,0 +1,19 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "id": "TEST-big",
+    "name": "velký.bin",
+    "mimeType": "application/octet-stream",
+    "md5Checksum": "00000000000000000000000000000000",
+    "size": "6291456",
+    "parents": [
+      "TEST-attachments"
+    ],
+    "trashed": false,
+    "createdTime": "2026-10-14T10:00:00.000Z",
+    "modifiedTime": "2026-10-14T10:00:00.000Z"
+  }
+}

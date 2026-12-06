@@ -1,0 +1,66 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "kind": "drive#fileList",
+    "files": [
+      {
+        "id": "TEST-quick",
+        "name": "Quick Notes",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      },
+      {
+        "id": "TEST-tasks",
+        "name": "Tasks",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      },
+      {
+        "id": "TEST-recepty",
+        "name": "Recepty",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      },
+      {
+        "id": "TEST-schuzky",
+        "name": "Schůzky",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      },
+      {
+        "id": "TEST-templates",
+        "name": "_templates",
+        "mimeType": "application/vnd.google-apps.folder",
+        "parents": [
+          "TEST-vault"
+        ],
+        "trashed": false,
+        "createdTime": "2026-10-14T07:00:00.000Z",
+        "modifiedTime": "2026-10-14T07:00:00.000Z"
+      }
+    ]
+  }
+}

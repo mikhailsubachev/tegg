@@ -1,0 +1,10 @@
+Řádek 1.
+Řádek 2.
+Řádek 3.
+Řádek 4.
+Řádek 5.
+Řádek 6.
+Řádek 7.
+Řádek 8.
+Řádek 9.
+Řádek 10.

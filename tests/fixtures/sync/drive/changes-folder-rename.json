@@ -1,0 +1,30 @@
+{
+  "status": 200,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "kind": "drive#changeList",
+    "newStartPageToken": "101",
+    "changes": [
+      {
+        "kind": "drive#change",
+        "changeType": "file",
+        "removed": false,
+        "fileId": "TEST-pages",
+        "time": "2026-10-14T09:58:00.000Z",
+        "file": {
+          "id": "TEST-pages",
+          "name": "Stránky",
+          "mimeType": "application/vnd.google-apps.folder",
+          "parents": [
+            "TEST-vault"
+          ],
+          "trashed": false,
+          "createdTime": "2026-10-14T07:00:00.000Z",
+          "modifiedTime": "2026-10-14T09:58:00.000Z"
+        }
+      }
+    ]
+  }
+}

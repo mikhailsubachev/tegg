@@ -1,0 +1,19 @@
+{
+  "status": 500,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "error": {
+      "code": 500,
+      "message": "Backend Error",
+      "errors": [
+        {
+          "domain": "global",
+          "reason": "backendError",
+          "message": "Backend Error"
+        }
+      ]
+    }
+  }
+}

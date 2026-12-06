@@ -1,0 +1,21 @@
+{
+  "status": 404,
+  "headers": {
+    "content-type": "application/json; charset=UTF-8"
+  },
+  "body": {
+    "error": {
+      "code": 404,
+      "message": "File not found: TEST-gone.",
+      "errors": [
+        {
+          "domain": "global",
+          "reason": "notFound",
+          "message": "File not found: TEST-gone.",
+          "locationType": "parameter",
+          "location": "fileId"
+        }
+      ]
+    }
+  }
+}
