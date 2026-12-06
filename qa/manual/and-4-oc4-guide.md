@@ -188,6 +188,8 @@ Setup: My Drive mode (Stream / Mirror): ___; hidden folders on Drive: **yes**, `
    - **D1, a body edit in Tegg** (2026-12-05, `Articles/Jídlo rozpočet kůň 1.md`): confirmed, **an update in place**
      (same id, new md5); the only other change is its folder (no md5). Two autosaves 10 s apart became two Drive
      revisions, listed in the change list as one change.
+   - **D2, a new Page in Tegg** (2026-12-06, `Pages/New page.md`): **one new Drive file** (new id); the edits after the
+     create are updates of that file (one change, `version` 5). No temp file or second file appeared.
 
 6. **`.tegg-tmp` files uploaded by the Mac client:** at rest after generating: **0** (Tegg's own saves: see D1…D4)
 7. **Two Drive files with one name, as the Mac shows them:** ___
