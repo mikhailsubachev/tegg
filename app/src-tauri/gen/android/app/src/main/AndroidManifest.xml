@@ -50,5 +50,10 @@
             android:name="android.support.FILE_PROVIDER_PATHS"
             android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- NFR-SEC-01 (D-2704): the WebView loads only the bundled app. With INTERNET in the release APK, Safe Browsing
+             would connect to Google on every launch, so it is off, as are the WebView's metrics. -->
+        <meta-data android:name="android.webkit.WebView.EnableSafeBrowsing" android:value="false" />
+        <meta-data android:name="android.webkit.WebView.MetricsOptOut" android:value="true" />
     </application>
 </manifest>
