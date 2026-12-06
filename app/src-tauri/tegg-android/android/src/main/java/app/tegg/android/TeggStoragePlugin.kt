@@ -344,11 +344,11 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
         }
     }
 
-    override fun onPause() {
+    override fun onPause(activity: AppCompatActivity) {
         if (signIn != null) signInLeft = true
     }
 
-    override fun onResume() {
+    override fun onResume(activity: AppCompatActivity) {
         val pending = signIn ?: return
         if (!signInLeft) return
         main.postDelayed({ if (signIn === pending) finishSignIn(null) }, 1500)
