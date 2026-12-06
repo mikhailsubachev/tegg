@@ -109,6 +109,7 @@
     "allow-sync-sign-out",
     "allow-sync-fetch",
     "allow-sync-remove-vault",
-    "allow-sync-conflict-keep"
+    "allow-sync-conflict-keep",
+    "allow-sync-held"
   ]
 }

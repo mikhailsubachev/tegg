@@ -1985,6 +1985,8 @@ pub struct SyncStateDto {
     pub conflicts: Vec<SyncConflictDto>,
     pub skipped_items: Vec<SkippedItemDto>,
     pub remote_only: Vec<RemoteFileDto>,
+    /// §23.1 (D-2792): how many Drive trashes the brake holds; 0 when nothing is held.
+    pub held: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]

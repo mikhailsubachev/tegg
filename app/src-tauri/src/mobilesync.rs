@@ -18,7 +18,7 @@ use tauri_plugin_tegg_android::TeggAndroid;
 use tegg_core::{AppDirs, Core, CoreOptions};
 use tegg_sync::drive::{DriveAuth, DriveRemote, TokenStore};
 use tegg_sync::{
-    classify, Account, ChangePage, Clock, ConflictKind, Cursor, DriveSync, Engine, EngineOptions, EntryKind, FetchError, Keep, Pairing, PathClass,
+    classify, Account, ChangePage, Clock, ConflictKind, Cursor, DriveSync, Engine, EngineOptions, EntryKind, FetchError, HeldChoice, Keep, Pairing, PathClass,
     Progress, Remote, RemoteEntry, RemoteError, RemoteId, Revision, RunMode, RunOutcome, RunReport, Scheduler, SkippedKind, Start, SyncSettings,
     SyncStatus, SystemClock, Trigger,
 };
@@ -310,7 +310,6 @@ fn status_name(s: &SyncStatus) -> (&'static str, usize) {
         SyncStatus::FolderGone | SyncStatus::NotPaired => ("folderGone", 0),
         SyncStatus::DriveFull => ("driveFull", 0),
         SyncStatus::SignedOut => ("signedOut", 0),
-        // §23.1 STUB for the red tests (D-2792): the engine never holds yet.
         SyncStatus::DeletionsHeld { count } => ("deletionsHeld", *count),
     }
 }
@@ -537,6 +536,11 @@ fn run_once(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, start: Start, t
         Start::Full => RunMode::Full,
         Start::UploadOnly => RunMode::UploadOnly,
     };
+    run_with(app, core, w, mode, trigger, |e, v| e.run(v, mode));
+}
+
+/// One run of the engine with the page's flush first and the events after (`run_once`, `sync_held`).
+fn run_with(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, mode: RunMode, trigger: &str, go: impl FnOnce(&Engine, &tegg_vault::Vault) -> RunReport) {
     // §10.5, CP-21: the page flushes first (not before `hidden`'s upload-only run: the page flushed before it sent it).
     if mode == RunMode::Full {
         let id = w.next_run.fetch_add(1, Ordering::SeqCst);
@@ -547,7 +551,7 @@ fn run_once(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, start: Start, t
     let Some(core) = core.upgrade() else { return };
     let before: HashSet<String> = w.engine.remote_only().into_iter().map(|r| r.path).collect();
     let t0 = Instant::now();
-    let report = w.engine.run(core.vault(), mode);
+    let report = go(&w.engine, core.vault());
     perf("sync-run", serde_json::json!({ "ms": t0.elapsed().as_millis() as u64, "trigger": trigger, "transfers": transfers(&report) }));
     for c in &report.new_conflicts {
         let _ = app.emit_to("main", "sync:conflict", serde_json::json!({ "path": c.path, "copy": c.copy, "kind": conflict_kind(c.kind) }));
@@ -746,6 +750,7 @@ pub(crate) async fn sync_state(app: AppHandle) -> Result<SyncStateDto, IpcError>
             conflicts: Vec::new(),
             skipped_items: Vec::new(),
             remote_only: Vec::new(),
+            held: 0,
         };
         let Some(w) = w else {
             let (status, _) = shown_status(&sh, None);
@@ -779,6 +784,7 @@ pub(crate) async fn sync_state(app: AppHandle) -> Result<SyncStateDto, IpcError>
                 .collect(),
             skipped_items: skipped,
             remote_only,
+            held: e.held().len() as u32,
         })
     })
     .await?
@@ -1045,31 +1051,52 @@ pub(crate) async fn sync_remove_vault(app: AppHandle) -> Result<(), IpcError> {
     blocking(move || {
         let w = open_worker(&app)?;
         let core = crate::core(&app.state::<AppState>())?;
-        let count = w.engine.pending(core.vault()).unwrap_or(0) + w.engine.conflicts().len(); // §23.3 STUB: CantCheck not yet
+        let sh = shell(&app);
+        let vault_path = core.vault().root().to_string_lossy().into_owned();
+        let recovery_dir = crate::mobile::files_dir(&app).join("recovery");
+        // §23.3 (D-2794, D-2796): a listing or stat that fails refuses; recovery copies count as unsynced changes.
+        let pending = w.engine.pending(core.vault()).map_err(|e| err("CantCheck", e))?;
+        let count = pending + w.engine.conflicts().len() + crate::phone::recovery::count_vault(&recovery_dir, &vault_path);
         if count > 0 {
             return Err(IpcError { count: Some(count as u32), ..err("NotSynced", count) });
         }
-        let sh = shell(&app);
         let root = w.root.clone();
         let index_dir = core.vault().local_dir();
         let state_dir = sh.state_dir(&root);
-        let vault_path = core.vault().root().to_string_lossy().into_owned();
+        let engine = w.engine.clone();
         drop(core);
         drop(w);
         detach(&app);
+        // §23.3 (D-2794): waits for a run or fetch in progress; nothing of the engine's starts after this.
+        engine.retire();
         let m = app.state::<crate::mobile::Mobile>();
         let _gate = m.gate.lock().unwrap_or_else(|p| p.into_inner());
         crate::mobile::close_vault(&app);
         tegg_vault::remove_private_vault(&root, &sh.synced_root).map_err(|e| err("Io", e))?;
         let _ = tegg_vault::remove_local_path(&index_dir);
         let _ = tegg_vault::remove_local_path(&state_dir);
-        let _ = crate::phone::recovery::remove_vault(&crate::mobile::files_dir(&app).join("recovery"), &vault_path);
+        let _ = crate::phone::recovery::remove_vault(&recovery_dir, &vault_path);
         // BT-4: one implementation of D-219's recent list, in tegg-vault.
         let _ = tegg_vault::Vault::forget(&app.state::<AppState>().dirs, &root);
         crate::mobile::set_state(&app, StartStateDto::None);
         Ok(())
     })
     .await?
+}
+
+/// §23.1 (FR-SYN-20 AC-16, D-2792): the owner's answer to deletions the brake holds.
+#[tauri::command]
+pub(crate) async fn sync_held(app: AppHandle, choice: String) -> Result<(), IpcError> {
+    let choice = match choice.as_str() {
+        "trash" => HeldChoice::Trash,
+        "download" => HeldChoice::Download,
+        _ => return Err(err("Unsupported", "choice is trash or download")),
+    };
+    let w = open_worker(&app)?;
+    let core = crate::core(&app.state::<AppState>())?;
+    let weak = Arc::downgrade(&core);
+    drop(core);
+    blocking(move || run_with(&app, &weak, &w, RunMode::Full, "held", |e, v| e.resolve_held(v, choice))).await
 }
 
 /// §5.7: `Keep` on a D7/D9 row; `Keep this version` (`file` / `copy`) on a settings row.

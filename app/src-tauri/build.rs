@@ -185,6 +185,7 @@ const COMMANDS: &[&str] = &[
     "sync_fetch",
     "sync_remove_vault",
     "sync_conflict_keep",
+    "sync_held",
 ];
 
 fn main() {

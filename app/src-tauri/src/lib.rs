@@ -2182,7 +2182,7 @@ fn mobile_run() {
                 mobile::android_recovery_get, mobile::android_recovery_drop, mobile::android_ime, mobilesync::sync_state,
                 mobilesync::sync_now, mobilesync::sync_signal, mobilesync::sync_sign_in, mobilesync::sync_folders,
                 mobilesync::sync_preview, mobilesync::sync_pair, mobilesync::sync_settings_set, mobilesync::sync_sign_out,
-                mobilesync::sync_fetch, mobilesync::sync_remove_vault, mobilesync::sync_conflict_keep
+                mobilesync::sync_fetch, mobilesync::sync_remove_vault, mobilesync::sync_conflict_keep, mobilesync::sync_held
             ]);
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| -> bool {
                 mobile::ipc_log(invoke.message.command());
