@@ -133,8 +133,9 @@ export function SyncSetup({ heading, startScreen, onOpened, onLeave }: {
         {current.listing && <p className="muted phone-sync-path" data-user-content>{current.listing.path}</p>}
         <ul className="phone-list phone-sync-folders">
           {rows.map((f: DriveFolderDto) => (
-            <li key={f.id}>
-              <button type="button" className="phone-row" onClick={() => void open({ id: f.id, name: f.name, isVault: f.isVault, listing: null }, stack)}>
+            // The row's click is on the item, so a click on the row or its button (bubbling) opens the folder once.
+            <li key={f.id} onClick={() => void open({ id: f.id, name: f.name, isVault: f.isVault, listing: null }, stack)}>
+              <button type="button" className="phone-row">
                 <span className="phone-sync-folder"><Icon name="folder" /><span data-user-content>{f.name}</span></span>
                 {f.isVault && ' '}
                 {f.isVault && <span className="phone-sync-mark">{t('sync.teggVault')}</span>}
