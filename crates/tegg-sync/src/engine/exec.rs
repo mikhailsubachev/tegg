@@ -183,7 +183,14 @@ pub(crate) fn fetch(e: &Engine, vault: &Vault, path: &str, tap: bool) -> Result<
         return Err(FetchError::TooLarge);
     }
     let mut buf = Vec::new();
-    e.opts.remote.download(&r.id, &mut buf).map_err(|_| FetchError::Offline)?;
+    if let Err(err) = e.opts.remote.download(&r.id, &mut buf) {
+        // §5.10: a placeholder reads `Available when online` from the status, so an unreachable Drive shows as Offline
+        // until the next run settles.
+        if matches!(err, RemoteError::Offline) {
+            lock(&e.shared).status = SyncStatus::Offline;
+        }
+        return Err(FetchError::Offline);
+    }
     // Always: the overlay reports a folder that holds only Drive-only files as present (§5.10), and creating an
     // existing folder writes nothing.
     let dir = dir_of(&p);
