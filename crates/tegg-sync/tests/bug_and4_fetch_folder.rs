@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tegg_sync::fakes::{FakeClock, MemRemote};
-use tegg_sync::{Engine, EngineOptions, Pairing, RunOutcome};
+use tegg_sync::{Engine, EngineOptions, FetchError, Pairing, RunOutcome, SyncStatus};
 use tegg_vault::{AppDirs, LocalFs, Vault};
 
 const NOW: &str = "2026-10-14T12:00:00+02:00";
@@ -22,8 +22,15 @@ fn tree() -> BTreeMap<String, Vec<u8>> {
     t
 }
 
-#[test]
-fn bug_and4_fr_vlt_03_fetch_through_the_overlay_creates_the_folder() {
+struct Fx {
+    _tmp: tempfile::TempDir,
+    remote: Arc<MemRemote>,
+    root: PathBuf,
+    engine: Arc<Engine>,
+    vault: Vault,
+}
+
+fn setup() -> Fx {
     let clock = Arc::new(FakeClock::new(NOW));
     let remote = MemRemote::new(clock.clone());
     let my = remote.my_drive();
@@ -63,11 +70,28 @@ fn bug_and4_fr_vlt_03_fetch_through_the_overlay_creates_the_folder() {
         .expect("Engine::pair");
     assert_eq!(engine.first_run(&root, &dirs).outcome, RunOutcome::Settled, "the first run settles");
     assert!(!Path::new(&root.join("_attachments")).exists(), "setup: the first run leaves the On demand image's folder out");
-
     // The app's vault: the overlay over the folder (mobilesync's `open_synced`).
     let vault = Vault::open_on(&root, Box::new(engine.overlay(LocalFs::new(&root))), &dirs).expect("Vault::open_on the overlay");
-    assert!(vault.dir_exists("_attachments"), "setup: the overlay lists the Drive-only file's folder");
-    engine.fetch(&vault, "_attachments/mapa.png", false).expect("fetch mapa.png");
-    assert_eq!(std::fs::read(root.join("_attachments/mapa.png")).ok(), Some(vec![7u8; 41_000]), "mapa.png is on disk with Drive's bytes");
-    assert!(engine.remote_only().is_empty(), "and no longer Drive-only");
+    Fx { _tmp: tmp, remote, root, engine, vault }
+}
+
+#[test]
+fn bug_and4_fr_vlt_03_fetch_through_the_overlay_creates_the_folder() {
+    let fx = setup();
+    assert!(fx.vault.dir_exists("_attachments"), "setup: the overlay lists the Drive-only file's folder");
+    fx.engine.fetch(&fx.vault, "_attachments/mapa.png", false).expect("fetch mapa.png");
+    assert_eq!(std::fs::read(fx.root.join("_attachments/mapa.png")).ok(), Some(vec![7u8; 41_000]), "mapa.png is on disk with Drive's bytes");
+    assert!(fx.engine.remote_only().is_empty(), "and no longer Drive-only");
+}
+
+// FR-VLT-03 AC-7 (LA, offline): a placeholder reads `Available when online` from the status. A fetch that can't reach
+// Drive must leave the status `Offline`, not the last run's `Up to date`.
+#[test]
+fn bug_and4_fr_vlt_03_offline_fetch_sets_the_status_offline() {
+    let fx = setup();
+    assert_eq!(fx.engine.status(), SyncStatus::UpToDate, "setup: up to date after the first run");
+    fx.remote.offline(true);
+    assert_eq!(fx.engine.fetch(&fx.vault, "_attachments/mapa.png", false), Err(FetchError::Offline), "the fetch fails offline");
+    assert_eq!(fx.engine.status(), SyncStatus::Offline, "the status is Offline");
+    assert!(!fx.root.join("_attachments/mapa.png").exists(), "nothing is written");
 }
