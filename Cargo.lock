@@ -1043,6 +1043,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tegg-sync"
+version = "0.0.0"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "serde",
+ "serde_json",
+ "tegg-core",
+ "tegg-format",
+ "tegg-sync",
+ "tegg-vault",
+ "tempfile",
+]
+
+[[package]]
 name = "tegg-vault"
 version = "0.0.0"
 dependencies = [
