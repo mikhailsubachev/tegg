@@ -73,7 +73,8 @@ test('fr_tsk_04_ac22_header_tabs_and_toolbar', async ({ page }) => {
   for (const [what, loc] of [['Filter Tasks…', field], ['Filter by tag', tags], ['Display', sw], ['Group', grp], ['the sort button', sort], ['View actions', menu]] as const) await must(loc, `toolbar: ${what}`);
   assert.ok(await inDomOrder(page, [field, tags, sw, grp, sort, menu]), 'in order: `Filter Tasks…`, `Filter by tag`, the display switch, `Group`, the sort button, `View actions`');
   assert.equal(await sw.locator('button[aria-pressed="true"]').getAttribute('data-display'), 'wall', '`Wall` pressed');
-  assert.equal(flat(await textOf(grp)), 'Due date · by period', '`Group` reads `Due date · by period`');
+  // Part six (AC-Test-Change, D-2684; R239): the Group button shows the period, `Schedule`.
+  assert.equal(flat(await textOf(grp)), 'Schedule', '`Group` reads `Schedule`');
   assert.equal(await page.getByRole('radiogroup', { name: rx('Lanes') }).count(), 0, 'no `Lanes` radiogroup');
   assert.equal(flat(await textOf(sort)), 'Due date ↑ +1', 'the sort button `Due date ↑` `+1` (D-1922)');
   const g = gone(page);

@@ -24,6 +24,8 @@
 .board-lane.excluded { background-image: repeating-linear-gradient(135deg, var(--hover) 0 6px, transparent 6px 12px); }
 
 .board-lane-head { display: flex; align-items: center; gap: 6px; min-height: 24px; }
+.board-lane.group-current { background: var(--link-bg); box-shadow: inset 3px 0 0 var(--link); }
+.board-lane-head h2 .group-badge { margin-right: 4px; }
 .board-lane-head h2 { font-size: 13px; font-weight: 600; margin: 0; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .board-lane-head .count { font-size: 12px; color: var(--muted); }
 .lane-grip { display: inline-flex; color: var(--muted); cursor: grab; border-radius: 4px; padding: 2px; }

@@ -78,12 +78,12 @@ test('fr_qry_05_ac11_group_by_kinds', async ({ page }) => {
   const tl = await lanes(t);
   assert.deepEqual(tl.map((l) => [l.id, l.cards.length]), [['tag:doporučené', 2], ['tag:odloženo', 1], ['tag:večerní', 1], ['none', 13]], 'Podle štítku: four lanes, the inline #večerní included');
   await selectTab(page, Q.datum);
-  assert.ok(await seen(panelOf(page).getByText('The setting group_by can\'t be read, so its default is used.'), 3000), 'Seskupeno podle data: the notice');
-  // Slice Q3 (AC-Test-Change, D-2196; D-2179): a broken group_by on a wall draws the ungrouped wall, not a List.
-  assert.equal(await board(page).count(), 0, 'no lanes');
-  const wall = panelOf(page).locator('div[role="group"][data-wall][data-grouped="false"]');
-  await must(wall, 'the ungrouped wall', 3000);
-  assert.equal(await wall.locator('article[data-board-card]').count(), 17, 'the 17 books as cards');
+  // Part six (AC-Test-Change, D-2684; D-2679, AP-2140): `group_by: finished` (a date) is no longer broken: the wall groups
+  // per month, newest first, the current month shown; no notice. (Slice Q3 drew the ungrouped wall with the notice.)
+  const dl = await eventually(() => lanes(board(page)), (l) => l.length === 9, 3000);
+  assert.deepEqual(dl.map((l) => [l.id, l.cards.length]), [['month:2026-11', 0], ['month:2026-10', 1], ['month:2026-09', 1], ['month:2026-08', 2], ['month:2026-06', 2], ['month:2026-03', 1], ['month:2026-01', 1], ['month:2025-12', 1], ['none', 8]],
+    'Seskupeno podle data: a wall per month of the 17 books');
+  assert.equal(await panelOf(page).getByText('The setting group_by can\'t be read, so its default is used.').count(), 0, 'no notice');
   assert.deepEqual(await writeCalls(core), [], 'no file is written');
   // Slice Q3 (D-2173): group_by with view: table groups the Table, no notice.
   await core.setFile(qfile(Q.vyb), swap(original(qfile(Q.vyb)), 'view: table\n', 'view: table\ngroup_by: status\n'));

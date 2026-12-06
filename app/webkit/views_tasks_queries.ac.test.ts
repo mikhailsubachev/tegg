@@ -178,9 +178,11 @@ test('fr_qry_01_ac17_period_grouping_for_any_date', async ({ page }) => {
   await click(queriesRow(page, PROJEKTY_BOARD).locator('a').first(), `query/${PROJEKTY_BOARD}`);
   await click(main(page).locator('button[data-command="group.open"]'), 'Group');
   const gm = await must(page.locator('div[role="menu"][data-popup="group"]'), 'menu Group by');
-  const opts = (await gm.locator('[role="menuitemradio"][data-group-choice]').allInnerTexts()).map(flat);
-  assert.deepEqual(opts.slice(-3), ['Due date · by period', 'Created · by period', 'Modified · by period'], `after the attribute choices (${opts.join(', ')})`);
-  await click(gm.locator('[role="menuitemradio"][data-group-choice="period:created"]'), 'Created · by period');
+  // Part six (AC-Test-Change, D-2684; R239, D-2683): the dates are entries under `Dates`; choosing Created keeps the
+  // grouping's period (Schedule), so it writes `{ created: period }` as before.
+  const opts = (await gm.locator('[role="menuitemradio"]:not([data-per]):not([data-lanes-choice])').allInnerTexts()).map(flat);
+  assert.deepEqual(opts.slice(-3), ['Due date', 'Created', 'Modified'], `after the attribute choices (${opts.join(', ')})`);
+  await click(gm.locator('[role="menuitemradio"][data-group-key="created"]:not([data-per])'), 'Created');
   const created = expectedTasks('queries/projekty-group-created.yml');
   assert.equal(await fileWhen(core, qfile(PROJEKTY_BOARD), (x) => x === created), created, 'only `group_by: { created: period }   # podle termínu` and modified');
   await runCommand(page, 'Go to type: Projekty');

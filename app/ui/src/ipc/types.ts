@@ -435,7 +435,11 @@ tagFilter?: { [key in string]?: Array<string> },
  * Table, not grouped.
  */
 allView?: { [key in string]?: AllViewDto }, };
-export type AllViewDto = { view: "list" | "table" | "wall", groupBy: string | null, groupPeriod: boolean, lanes: "columns" | "rows", };
+export type AllViewDto = { view: "list" | "table" | "wall", groupBy: string | null, groupPeriod: boolean, lanes: "columns" | "rows", 
+/**
+ * Part five §49.2 (D-2679): the period of a date grouping; an older `ui-state.json` reads as null.
+ */
+groupPer?: "day" | "week" | "month" | "year", };
 export type LinkTargetDto = { target: string, 
 /**
  * `note`, `daily`, `date-missing` or `unresolved`.

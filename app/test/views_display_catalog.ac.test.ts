@@ -86,7 +86,7 @@ test('fr_ux_03_ac56_display_commands', async () => {
 
 const NEW: [string, Record<string, string | number>, string][] = [
   ['views.kind.wall', {}, 'Wall'], ['display.switch', {}, 'Display'], ['group.button', {}, 'Group'], ['group.buttonBy', { grouping: 'Status' }, 'Grouped by Status'],
-  ['group.menu', {}, 'Group by'], ['group.none', {}, 'None'], ['group.byPeriod', { attribute: 'Due date' }, 'Due date · by period'], ['group.lanes', {}, 'Lanes'],
+  ['group.menu', {}, 'Group by'], ['group.none', {}, 'None'], ['group.nameSchedule', { attribute: 'Due date' }, 'Due date · Schedule'] /* part six (AC-Test-Change, D-2684): group.byPeriod removed */, ['group.lanes', {}, 'Lanes'],
   ['group.columns', {}, 'Columns'], ['group.rows', {}, 'Rows'], ['group.scope.tab', {}, 'This tab\'s display and grouping'], ['group.scope.block', {}, 'This block\'s display and grouping'],
   ['group.scope.default', {}, 'Default for tabs and blocks without their own'], ['group.scope.thisMac', {}, 'Display and grouping of this page on this Mac'],
   ['group.useQuery', {}, 'Use the query\'s grouping'], ['display.useQuery', {}, 'Use the query\'s display'], ['group.drag', {}, 'Drag to move the group'],

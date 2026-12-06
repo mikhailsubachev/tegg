@@ -271,7 +271,8 @@ test('fr_nav_01_ac13_b_a_title_in_use_gets_a_suffix_and_leaves_ctvrtek_untouched
   assert.deepEqual(await core.writesTo(), ['Quick Notes/Nápad na čtvrtek (2).md'], 'exactly one create');
 });
 
-test('fr_syn_06_ac5_frame_tour_sends_no_write_commands', async ({ page }) => {
+// Quarantined (@flaky, test-strategy §8.4, #187): flaky twice in push gates (2026-11-26, 2026-12-04) under load.
+test('fr_syn_06_ac5_frame_tour_sends_no_write_commands', { tag: ['@flaky'] }, async ({ page }) => {
   test.setTimeout(240_000);
   const core = await start(page);
   for (const row of R1.filter((r) => r.goto)) { await runCommand(page, row.goto!); await onPage(page, row.page, 1000); }

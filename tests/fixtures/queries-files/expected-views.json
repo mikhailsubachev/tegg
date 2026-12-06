@@ -691,14 +691,7 @@
         "Books/Zápisník z Tater.md"
       ],
       "state": "ok",
-      "broken": [
-        {
-          "reason": "badValue",
-          "at": null,
-          "key": "group_by",
-          "type": null
-        }
-      ]
+      "broken": []
     }
   ]
 }

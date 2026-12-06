@@ -63,6 +63,10 @@ pub struct QueryDefDto {
     /// removes a valid `group_by` line. Missing reads as false.
     #[serde(default)]
     pub group_none: bool,
+    /// Part five §49.2 (D-2679): `day`, `week`, `month`, `year` for `{ <key>: <per> }`; null otherwise. Missing reads
+    /// as null.
+    #[serde(default)]
+    pub group_per: Option<String>,
 }
 
 /// Slice Q2-T (v1-views §27.2, R201).
@@ -105,6 +109,8 @@ pub struct LaneDto {
     pub days: Vec<DayGroupDto>,
     /// Slice Q2-T: the done lane's and the limited Done-state option lanes' `within_days`; else null.
     pub done_within: Option<u32>,
+    /// Part five §49.2 (D-2682): the current period's lane of a date grouping.
+    pub current: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -119,6 +125,8 @@ pub struct GroupingDto {
     pub lanes: Vec<LaneDto>,
     /// Slice Q2-T: a period grouping by a Date-time attribute, `created` or `modified` (no drops, D-1917).
     pub date_time: bool,
+    /// Part five §49.2: `day`, `week`, `month` or `year` for a `date` grouping; null otherwise.
+    pub per: Option<String>,
 }
 
 /// v1-views §2 (D-1804): a type file whose `views:` lists a query.
@@ -213,6 +221,8 @@ pub struct UsageRunDto {
     pub lanes: String,
     pub lane_order: Option<Vec<String>>,
     pub widths: Vec<(String, u32)>,
+    /// Part five §49.2: the effective `group_per`.
+    pub group_per: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -362,6 +372,7 @@ pub(crate) fn def_dto(d: QueryDef) -> QueryDefDto {
         group_period: d.group_period,
         done_lane: d.done_lane.map(|x| DoneLaneDto { within_days: x.within_days, folded: x.folded }),
         group_none: d.group_none,
+        group_per: d.group_per.map(|p| p.word().to_string()),
     }
 }
 
@@ -399,6 +410,7 @@ pub(crate) fn def_from(d: QueryDefDto) -> Result<QueryDef, IpcError> {
         // v1-views §24.3: `groupPeriod` with `groupBy`; a null `doneLane` removes the key when the file has one.
         group_period: d.group_period,
         done_lane: d.done_lane.map(|x| DoneLane { within_days: x.within_days, folded: x.folded }),
+        group_per: if d.group_period { None } else { d.group_per.as_deref().and_then(tegg_core::queries_q::GroupPer::from_word) },
     })
 }
 
@@ -436,6 +448,7 @@ pub(crate) fn usage_group_json(g: tegg_schema::UsageGroupBy) -> serde_json::Valu
         tegg_schema::UsageGroupBy::None => serde_json::json!({ "none": true }),
         tegg_schema::UsageGroupBy::Key(k) => serde_json::json!({ "none": false, "key": k, "period": false }),
         tegg_schema::UsageGroupBy::Period(k) => serde_json::json!({ "none": false, "key": k, "period": true }),
+        tegg_schema::UsageGroupBy::Per(k, p) => serde_json::json!({ "none": false, "key": k, "period": false, "per": p.word() }),
     }
 }
 pub(crate) fn usage_view_from(v: &str) -> Result<tegg_schema::UsageView, IpcError> {
@@ -458,7 +471,14 @@ pub(crate) fn usage_group_from(g: &serde_json::Value) -> Result<tegg_schema::Usa
         return Ok(tegg_schema::UsageGroupBy::None);
     }
     let Some(key) = g.get("key").and_then(serde_json::Value::as_str) else { return Err(err("Io", "a grouping without a key".to_string())) };
-    Ok(if g.get("period").and_then(serde_json::Value::as_bool) == Some(true) { tegg_schema::UsageGroupBy::Period(key.into()) } else { tegg_schema::UsageGroupBy::Key(key.into()) })
+    if g.get("period").and_then(serde_json::Value::as_bool) == Some(true) {
+        return Ok(tegg_schema::UsageGroupBy::Period(key.into()));
+    }
+    // Part five §49.2: `per` names the period of a date grouping.
+    Ok(match g.get("per").and_then(serde_json::Value::as_str).and_then(tegg_schema::GroupPer::from_word) {
+        Some(p) => tegg_schema::UsageGroupBy::Per(key.into(), p),
+        None => tegg_schema::UsageGroupBy::Key(key.into()),
+    })
 }
 
 fn lane_dto(l: Lane) -> LaneDto {
@@ -471,6 +491,7 @@ fn lane_dto(l: Lane) -> LaneDto {
         LaneKind::None => "none",
         LaneKind::Period => "period",
         LaneKind::Done => "done",
+        LaneKind::Date => "date",
     };
     LaneDto {
         id: l.id,
@@ -484,6 +505,7 @@ fn lane_dto(l: Lane) -> LaneDto {
         cards: l.cards.into_iter().map(card_dto).collect(),
         days: l.days.into_iter().map(|d: DayGroup| DayGroupDto { date: d.date.format("%Y-%m-%d").to_string(), cards: d.cards.into_iter().map(card_dto).collect() }).collect(),
         done_within: l.done_within,
+        current: l.current,
     }
 }
 
@@ -492,14 +514,15 @@ fn card_dto(c: tegg_core::queries_q::LaneCard) -> LaneCardDto {
 }
 
 fn grouping_dto(g: Grouping) -> GroupingDto {
-    let (kind, multiple, date_time) = match g.kind {
-        GroupKind::Select => ("select", false, false),
-        GroupKind::MultiSelect => ("multiSelect", false, false),
-        GroupKind::Tags => ("tags", false, false),
-        GroupKind::Relation { multiple } => ("relation", multiple, false),
-        GroupKind::Period { date_time } => ("period", false, date_time),
+    let (kind, multiple, date_time, per) = match g.kind {
+        GroupKind::Select => ("select", false, false, None),
+        GroupKind::MultiSelect => ("multiSelect", false, false, None),
+        GroupKind::Tags => ("tags", false, false, None),
+        GroupKind::Relation { multiple } => ("relation", multiple, false, None),
+        GroupKind::Period { date_time } => ("period", false, date_time, None),
+        GroupKind::Date { per, date_time } => ("date", false, date_time, Some(per.word().to_string())),
     };
-    GroupingDto { key: g.key, kind: kind.into(), multiple, name: g.name, lanes: g.lanes.into_iter().map(lane_dto).collect(), date_time }
+    GroupingDto { key: g.key, kind: kind.into(), multiple, name: g.name, lanes: g.lanes.into_iter().map(lane_dto).collect(), date_time, per }
 }
 
 fn broken_dto(b: Broken) -> BrokenDto {
@@ -643,6 +666,7 @@ fn usage_run_dto(u: UsageRun) -> UsageRunDto {
         lanes: lanes_str(u.lanes).into(),
         lane_order: u.lane_order,
         widths: u.widths,
+        group_per: u.group_per.map(|p| p.word().to_string()),
     }
 }
 

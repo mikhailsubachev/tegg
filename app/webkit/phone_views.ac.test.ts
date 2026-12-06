@@ -182,15 +182,18 @@ test('fr_qry_05_ac50_table_read_only_on_the_phone', async ({ browser }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-QRY-05 AC-51
 
+const SESKUPENO = '.tegg/queries/Seskupeno podle data.yml';
 test('fr_qry_05_ac51_ungrouped_wall_on_the_phone', async ({ page, browser }) => {
   // Slice Q3 (main's D-2179): a broken group_by draws an ungrouped wall (was a List). The phone draws only the cards in
-  // view, so they are gathered while scrolling (AC-Test-Change, approved by the owner, D-2480).
+  // view, so they are gathered while scrolling (AC-Test-Change, approved by the owner, D-2480). A plain date `group_by`
+  // groups per month since D-2679, so the query's `group_by` is made `{ finished: quarter }`, still broken (D-2686).
   const route = 'query/Seskupeno podle data';
+  const vault = phoneVault((f) => { f[SESKUPENO] = f[SESKUPENO]!.replace('group_by: finished', 'group_by: { finished: quarter }'); });
   const { page: desk, context } = await desktopPage(browser);
-  await startDesktop(desk, { route });
+  await startDesktop(desk, { route, vault });
   const want = await eventually(() => desk.getByRole('main').locator('[data-board-card]').evaluateAll((es) => es.map((e) => (e.getAttribute('data-board-card') ?? '').normalize('NFC'))), (x) => x.length === 17, 3000);
   await context.close();
-  const core = await startPhone(page, { route });
+  const core = await startPhone(page, { route, vault });
   const before = await fileStateOf(core);
   const notice = await must(main(page).getByText('The setting group_by can\'t be read, so its default is used.', { exact: true }), 'the notice');
   const cards = main(page).locator('[data-board-card]');

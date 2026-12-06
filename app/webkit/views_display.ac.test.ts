@@ -13,7 +13,7 @@
 import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  BOOK_YML, CTENI, CTENI_ID, P26_ROWS, Q, ZED, ZOB, addMenu, addView, allTab, block, blockKey, click, description, displayButton, displayFile, displaySwitch,
+  BOOK_YML, CTENI, CTENI_ID, P26_ROWS, Q, ZED, ZOB, addMenu, addView, allTab, block, blockKey, board, click, lanes, description, displayButton, displayFile, displaySwitch,
   displayVault, editor, eventually, expectedDisplay, expectedView, fileText, fileWhen, groupButton, groupChoice, groupItems, groupMenu, groupScope, groupsIn, isDisabled,
   groupChevron, lanesChoice, lanesPart, liveRegion, main, menuItem, must, nfc, noteRoute, notices, openGroup, openNote, original, pageKey, panelOf, paths, pressed, qfile, queryRoute,
   resizeHandle, runCommand, rx, seen, selectTab, sleep, sortButton, startViews, swap, tab, tabKey, tabMenu, tabs, tabsAre, toolbar, toolbarMenuButton, typeRoute, viewMenu, uiState, uiWrites, useQueryDisplay,
@@ -134,10 +134,15 @@ test('fr_qry_05_ac34_group_menu', async ({ page }) => {
   assert.equal(flat(await groupButton(tabRoot(page)).first().innerText().catch(() => '')), 'Group', '(1) `Group` reads Group');
   await openGroup(page, tabRoot(page));
   assert.equal(flat(await groupScope(page).first().innerText().catch(() => '')), 'This tab\'s display and grouping', '(1) the scope line');
-  assert.deepEqual((await groupItems(page)).map((i) => [i.text, i.checked]), [
+  // Part six (AC-Test-Change, D-2684; R239, D-2678): the date attributes under a `Dates` heading instead of
+  // `<Name> · by period`; "no month entry" goes.
+  const entries = await groupMenu(page).first().evaluate((m) => ([...m.querySelectorAll('.menu-heading, [role="menuitemradio"]')] as HTMLElement[])
+    .filter((x) => !x.hasAttribute('data-per') && !x.hasAttribute('data-lanes-choice') && !x.closest('[role="group"]'))
+    .map((x) => [(x.classList.contains('menu-heading') ? '# ' : '') + (x.innerText ?? '').replace(/\s+/g, ' ').trim(), x.classList.contains('menu-heading') ? null : x.getAttribute('aria-checked') === 'true'])).catch(() => []);
+  assert.deepEqual(entries, [
     ['None', true], ['Author', false], ['Status', false], ['Rating', false], ['Genres', false], ['Tags', false],
-    ['Finished · by period', false], ['Created · by period', false], ['Modified · by period', false],
-  ], '(1) the choices; no month entry');
+    ['# Dates', null], ['Finished', false], ['Created', false], ['Modified', false],
+  ], '(1) the choices, then the dates under `Dates`');
   assert.equal(await lanesPart(page).count(), 0, '(1) no Lanes part on a Table');
   // Esc closes, writes nothing, focuses Group.
   await page.keyboard.press('Escape');
@@ -168,7 +173,7 @@ test('fr_qry_05_ac34_group_menu', async ({ page }) => {
   await page.keyboard.press('Escape');
   await choose(page, tabRoot(page), 'status');
   assert.equal(await fileWhen(core, BOOK_YML, (t) => t === s4), s4, '(6) the direction comes back');
-  // A runtime view over Autor (only a Text attribute): None, Tags, Created · by period, Modified · by period.
+  // A runtime view over Autor (only a Text attribute): None, Tags, then the dates Created, Modified (part six).
 });
 
 test('fr_qry_05_ac34_group_menu_other_types_and_placement', async ({ page }) => {
@@ -177,7 +182,10 @@ test('fr_qry_05_ac34_group_menu_other_types_and_placement', async ({ page }) => 
   await must(tab(page, 'Knihy a autoři'), 'tab Knihy a autoři', 8000);
   await selectTab(page, 'Knihy a autoři');
   await openGroup(page, tabRoot(page));
-  assert.deepEqual((await groupItems(page)).map((i) => i.text), ['None', 'Tags', 'Created · by period', 'Modified · by period'], 'a view over [book, autor]');
+  // Part six (AC-Test-Change, D-2684; R239): the dates are entries under `Dates`.
+  const items = await groupMenu(page).first().evaluate((m) => ([...m.querySelectorAll('[role="menuitemradio"]')] as HTMLElement[])
+    .filter((x) => !x.hasAttribute('data-per') && !x.hasAttribute('data-lanes-choice')).map((x) => (x.innerText ?? '').replace(/\s+/g, ' ').trim())).catch(() => []);
+  assert.deepEqual(items, ['None', 'Tags', 'Created', 'Modified'], 'a view over [book, autor]');
   for (const [w, h] of [[1440, 900], [1024, 768], [800, 500], [2560, 1440]] as const) {
     await page.setViewportSize({ width: w, height: h });
     await page.keyboard.press('Escape');
@@ -235,21 +243,28 @@ test('fr_qry_05_ac36_broken_values', async ({ page }) => {
   const core = await startViews(page, { route: noteRoute(ZOB), vault: displayVault() });
   const b5 = block(page, Q.vyb, 0);
   await must(b5, 'Zobrazení block 5', 8000);
-  assert.deepEqual(await eventually(() => notices(b5).evaluateAll((ps) => ps.map((p) => p.getAttribute('data-usage-broken'))), (k) => k.length === 3), ['view', 'group_by', 'widths'], '(a) three notices in R221 order, no lanes notice');
+  // Part six (AC-Test-Change, D-2684; D-2679, AP-2140): block 5's plain `group_by: finished` groups per month, so its
+  // notices drop group_by and the menu checks Finished (per month).
+  assert.deepEqual(await eventually(() => notices(b5).evaluateAll((ps) => ps.map((p) => p.getAttribute('data-usage-broken'))), (k) => k.length === 2), ['view', 'widths'], '(a) two notices in R221 order, no group_by or lanes notice');
   assert.equal(flat(await notices(b5).first().innerText()), 'The setting view can\'t be read, so its default is used.', '(a) the notice text');
   assert.deepEqual(await writes(core), [], '(a) opening and drawing write nothing');
   await openGroup(page, b5);
-  assert.equal((await groupItems(page)).find((i) => i.checked)?.id, 'none', '(a) None checked (the query\'s)');
+  const checked = groupMenu(page).locator('[role="menuitemradio"][aria-checked="true"]:not([data-per]):not([data-lanes-choice])');
+  assert.equal(await checked.first().getAttribute('data-group-key', { timeout: 2000 }).catch(() => null), 'finished', '(a) Finished checked (the block\'s own, per month)');
+  assert.equal(await groupMenu(page).locator('[role="menuitemradio"][data-per="month"][aria-checked="true"]').count(), 1, '(a) Finished by: Month checked');
   assert.equal(await useQueryGrouping(page).count(), 1, '(a) Use the query\'s grouping offered');
   await click(groupChoice(page, 'author'), '(a) Author');
   const want = expectedDisplay('notes/zobrazeni-b5-group-author.md');
   assert.equal(await fileWhen(core, ZOB, (t) => t === want), want, '(a) line 46 → group_by: author');
-  assert.deepEqual(await eventually(() => notices(b5).evaluateAll((ps) => ps.map((p) => p.getAttribute('data-usage-broken'))), (k) => k.length === 2), ['view', 'widths'], '(a) that notice goes');
-  // (d) Seskupeno podle data on its query page: an ungrouped wall of 17 with the notice.
+  assert.deepEqual(await eventually(() => notices(b5).evaluateAll((ps) => ps.map((p) => p.getAttribute('data-usage-broken'))), (k) => k.length === 2), ['view', 'widths'], '(a) the notices stay');
+  // (d) Part six (AC-Test-Change, D-2684; AP-2140): Seskupeno podle data's `group_by: finished` groups its wall per month,
+  // newest first, the current month shown; no notice.
   await page.goto('about:blank');
   await startViews(page, { route: queryRoute(Q.datum) });
-  assert.equal((await eventually(() => wallCards(main(page)), (c) => c.length === 17)).length, 17, '(d) an ungrouped wall of 17 books');
-  assert.equal(await main(page).locator('p.query-notice').filter({ hasText: 'The setting group_by can\'t be read, so its default is used.' }).count(), 1, '(d) the notice');
+  const ls = await eventually(() => lanes(board(page)), (l) => l.length === 9);
+  assert.deepEqual(ls.map((l) => [l.id, l.cards.length]), [['month:2026-11', 0], ['month:2026-10', 1], ['month:2026-09', 1], ['month:2026-08', 2], ['month:2026-06', 2], ['month:2026-03', 1], ['month:2026-01', 1], ['month:2025-12', 1], ['none', 8]],
+    '(d) a wall per month of its 17 books');
+  assert.equal(await main(page).locator('p.query-notice').filter({ hasText: 'The setting group_by can\'t be read, so its default is used.' }).count(), 0, '(d) no notice');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-QRY-05 AC-43

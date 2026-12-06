@@ -22,7 +22,7 @@ export type LanesDto = 'columns' | 'rows';
 /** The board component's direction (`data-lanes` keeps `vertical` / `horizontal`, v1-views §45 choice 4). */
 export const lanesDir = (l: LanesDto): 'vertical' | 'horizontal' => (l === 'rows' ? 'horizontal' : 'vertical');
 export const lanesOf = (d: 'vertical' | 'horizontal'): LanesDto => (d === 'horizontal' ? 'rows' : 'columns');
-export type UsageGroupDto = { none: true } | { none: false; key: string; period: boolean };
+export type UsageGroupDto = { none: true } | { none: false; key: string; period: boolean; per?: GroupPerDto | null };
 export type QueryDefDto = {
   title: string; types: string[]; match: 'all' | 'any'; filters: FilterItemDto[];
   /** The levels as written (repeats kept); a missing or broken `sort` reads as `[modified desc]` (v1-views §1.2). */
@@ -37,10 +37,15 @@ export type QueryDefDto = {
   /** Slice Q3 (CP-32, D-2197): the file says `group_by: none`; a commit with a null `groupBy` and `groupNone: true`
    *  removes a valid `group_by` line. Missing reads as false. */
   groupNone?: boolean;
+  /** Part five §49.2 (D-2679): `{ <key>: day | week | month | year }`; null or missing otherwise (a plain date
+   *  `groupBy` groups per month). */
+  groupPer?: GroupPerDto | null;
 };
+/** Part five §49.2 (D-2678): the period of a date grouping other than Schedule. */
+export type GroupPerDto = 'day' | 'week' | 'month' | 'year';
 /** Slice Q2 (v1-views §2): one card of a lane; `row` indexes `QueryResultDto.rows`, `raw` the values that placed it. */
 export type LaneCardDto = { row: number; raw: string[] };
-export type LaneKindDto = 'option' | 'unknown' | 'tag' | 'relation' | 'unresolved' | 'none' | 'period' | 'done';
+export type LaneKindDto = 'option' | 'unknown' | 'tag' | 'relation' | 'unresolved' | 'none' | 'period' | 'done' | 'date';
 /** Slice Q2-T (v1-views §27.2): one day of the `period:week` lane. */
 export type DayGroupDto = { date: string; cards: LaneCardDto[] };
 export type LaneDto = {
@@ -51,9 +56,13 @@ export type LaneDto = {
   days: DayGroupDto[];
   /** Slice Q2-T: the done lane's and the limited Done-state option lanes' `within_days`; null otherwise. */
   doneWithin: number | null;
+  /** Part five §49.2 (D-2682): the current period's lane of a date grouping; missing reads as false. */
+  current?: boolean;
 };
 export type GroupingDto = {
-  key: string; kind: 'select' | 'multiSelect' | 'tags' | 'relation' | 'period'; multiple: boolean; name: string; lanes: LaneDto[];
+  key: string; kind: 'select' | 'multiSelect' | 'tags' | 'relation' | 'period' | 'date'; multiple: boolean; name: string; lanes: LaneDto[];
+  /** Part five §49.2: the period of a `date` grouping; null or missing otherwise. */
+  per?: GroupPerDto | null;
   /** Slice Q2-T: a period grouping by a Date-time attribute, `created` or `modified` (CP-25). */
   dateTime: boolean;
 };
@@ -125,6 +134,8 @@ export type UsageRunDto = {
   columns: string[];
   /** Slice Q3 effective values: `groupBy` null = not grouped; `widths` the own valid widths, else none. */
   view: QueryViewKind; groupBy: string | null; groupPeriod: boolean; lanes: LanesDto; laneOrder: string[] | null; widths: [string, number][];
+  /** Part five §49.2: the effective period of a date grouping; null or missing otherwise. */
+  groupPer?: GroupPerDto | null;
 };
 export type QueryUsageDto = { path: string; title: string; type: string | null; template: boolean };
 /** `query:stale` (§1.7): the changed objects' types before and after, and their paths. */

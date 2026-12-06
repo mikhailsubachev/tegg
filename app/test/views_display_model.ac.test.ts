@@ -88,8 +88,9 @@ const ROZ_PAGE = result({
   group: { key: 'status', kind: 'select', multiple: false, name: 'Status', lanes: [lane('option:Reading', 'option', 'Reading', [0]), lane('option:To read', 'option', 'To read', [1])] },
   rows: [row('Noční vlak'), row('Dům u řeky')],
 });
-/** Zobrazení's block 5: broken view, group_by, lanes, widths; the query's Table, not grouped. */
-const B5 = result({ def: { title: 'Výborné knihy' }, usage: usage('block', { view: 'broken', group: { none: false, key: 'finished', period: false }, lanes: 'broken', widths: 'broken' }, {}, ['view', 'group_by', 'lanes', 'widths']) });
+/** Zobrazení's block 5: broken view, lanes, widths; the query's Table. Part six (AC-Test-Change, D-2684; D-2679): its
+ *  plain `group_by: finished` is no longer broken, it groups per month. */
+const B5 = result({ def: { title: 'Výborné knihy' }, usage: usage('block', { view: 'broken', group: { none: false, key: 'finished', period: false }, lanes: 'broken', widths: 'broken' }, { groupBy: 'finished' }, ['view', 'lanes', 'widths']) });
 
 // ------------------------------------------------------------------------------------------------ FR-QRY-05 AC-32 (routing)
 
@@ -109,14 +110,18 @@ test('fr_qry_05_ac32_display_switch_on_a_tab', async () => {
 
 test('fr_qry_05_ac34_group_menu', async () => {
   const m = await display(['groupChoices', 'groupName']);
-  const ids = (cs: { id: string }[]) => cs.map((c) => c.id);
+  // Part six (AC-Test-Change, D-2684; R239, D-2678, D-2683): the dates are listed under `Dates` as date choices (`date`,
+  // `per: null`) instead of `<Name> · by period`; "no month entry" goes. A date choice's `id` isn't named by the contract,
+  // so dates show here as `date:<key>`.
+  const ids = (cs: { id: string; key: string | null; date?: boolean }[]) => cs.map((c) => (c.date === true ? `date:${c.key}` : c.id));
   assert.deepEqual(ids(m.groupChoices(BOOK, ['book'])),
-    ['none', 'author', 'status', 'rating', 'genres', 'tags', 'period:finished', 'period:created', 'period:modified'], 'Book: None, Select / multi-select / relation, Tags, periods; no month entry');
-  assert.deepEqual(ids(m.groupChoices(AUTOR, ['autor'])), ['none', 'tags', 'period:created', 'period:modified'], 'Autor (only a Text attribute)');
-  assert.deepEqual(ids(m.groupChoices(BOOK, ['book', 'autor'])), ['none', 'tags', 'period:created', 'period:modified'], 'a query over several types');
-  const choice = m.groupChoices(BOOK, ['book']).find((c: { id: string }) => c.id === 'period:finished');
-  assert.deepEqual(choice, { id: 'period:finished', key: 'finished', period: true }, 'a period choice');
-  assert.equal(m.groupName(choice, BOOK), 'Finished · by period', '`<Name> · by period`');
+    ['none', 'author', 'status', 'rating', 'genres', 'tags', 'date:finished', 'date:created', 'date:modified'], 'Book: None, Select / multi-select / relation, Tags, then Dates');
+  assert.deepEqual(ids(m.groupChoices(AUTOR, ['autor'])), ['none', 'tags', 'date:created', 'date:modified'], 'Autor (only a Text attribute)');
+  assert.deepEqual(ids(m.groupChoices(BOOK, ['book', 'autor'])), ['none', 'tags', 'date:created', 'date:modified'], 'a query over several types');
+  const choice = m.groupChoices(BOOK, ['book']).find((c: { key: string | null; date?: boolean }) => c.date === true && c.key === 'finished');
+  assert.deepEqual({ key: choice?.key, date: choice?.date, per: choice?.per ?? null }, { key: 'finished', date: true, per: null }, 'a date choice');
+  assert.equal(m.groupName({ id: choice?.id, key: 'finished', period: true, per: null, date: true }, BOOK), 'Finished · Schedule', '`<Name> · Schedule`');
+  assert.equal(m.groupName({ id: choice?.id, key: 'finished', period: false, per: 'month', date: true }, BOOK), 'Finished · Month', '`<Name> · Month`');
   assert.equal(m.groupName({ id: 'status', key: 'status', period: false }, BOOK), 'Status', 'an attribute\'s name');
   assert.equal(m.groupName({ id: 'tags', key: 'tags', period: false }, BOOK), 'Tags', 'Tags');
   // CP-37 (D-2202): an attribute keyed `none` isn't listed.
@@ -152,7 +157,8 @@ test('fr_qry_05_ac35_own_and_effective_values', async () => {
 
 test('fr_qry_05_ac36_broken_values', async () => {
   const m = await display(['noticeKeys']);
-  assert.deepEqual(m.noticeKeys(B5), ['view', 'group_by', 'widths'], 'block 5 (a Table): view, group_by, widths; no lanes notice (D-2194 (g))');
+  // Part six (AC-Test-Change, D-2684; D-2679): block 5's notices drop group_by.
+  assert.deepEqual(m.noticeKeys(B5), ['view', 'widths'], 'block 5 (a Table): view, widths; no lanes notice (D-2194 (g))');
   const wallRows = result({ def: { view: 'wall', groupBy: 'status' }, usage: usage('tab', { lanes: 'broken' }, { view: 'wall', groupBy: 'status' }, ['lanes']), group: B2.group });
   assert.deepEqual(m.noticeKeys(wallRows), ['lanes'], 'a broken lanes on a grouped wall shows');
   const ungroupedOrder = result({ usage: usage('tab', { laneOrder: 'broken' }, {}, ['lane_order']) });
@@ -299,7 +305,7 @@ test('fr_typ_01_ac29_views_section_names_displays', async () => {
   assert.equal(m.viewKindText('list', 'Genres'), 'List · by Genres', 'a grouped List');
   assert.equal(m.viewKindText('wall', null), 'Wall', 'an ungrouped wall');
   assert.equal(m.viewKindText('table', null), 'Table', 'an ungrouped Table');
-  assert.equal(m.viewKindText('wall', 'Due date · by period').includes('Board'), false, 'never `Board`');
+  assert.equal(m.viewKindText('wall', 'Due date · Schedule').includes('Board'), false, 'never `Board`'); // part six (AC-Test-Change, D-2684): R239's name
 });
 
 // ------------------------------------------------------------------------------------------------ FR-FMT-12 AC-16 (keys)

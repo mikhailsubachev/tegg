@@ -191,7 +191,7 @@
     ],
     "limit": 50,
     "view": "wall",
-    "groupBy": null,
+    "groupBy": "due",
     "groupPeriod": false,
     "lanes": "rows",
     "laneOrder": null,
@@ -200,14 +200,7 @@
      "folded": true
     }
    },
-   "broken": [
-    {
-     "reason": "badValue",
-     "at": null,
-     "key": "group_by",
-     "type": null
-    }
-   ]
+   "broken": []
   },
   {
    "name": "Rozvrh dvě období",
@@ -1676,38 +1669,59 @@
   },
   {
    "query": "Rozvrh po měsících",
-   "note": "FR-QRY-01 AC-18: drawn as an ungrouped wall of the 17 non-Cancelled tasks (slice Q3, D-2179)",
+   "note": "FR-QRY-01 AC-18: `{ due: month }` groups by Due date per month, oldest first by the sort `due ↑` (D-2679, D-2685); the done lane is not drawn on a date grouping",
    "env": {
     "today": "2026-10-14",
     "zone": "Europe/Prague",
     "weekStart": 1,
     "locale": "cs"
    },
-   "broken": [
-    "group_by"
-   ],
-   "kind": null,
+   "broken": [],
+   "kind": "date",
    "dateTime": false,
-   "key": null,
-   "lanes": null,
-   "paths": [
-    "Tasks/Zavolat Janě.md",
-    "Tasks/Poslat rozpočet.md",
-    "Tasks/Zaplatit fakturu.md",
-    "Tasks/Zalít květiny.md",
-    "Tasks/Bez stavu.md",
-    "Tasks/Koupit dárek.md",
-    "Tasks/Nákup.md",
-    "Tasks/Cizí stav.md",
-    "Tasks/Úklid garáže.md",
-    "Tasks/Příprava prezentace.md",
-    "Tasks/Obnovit pas.md",
-    "Tasks/Přečíst knihu.md",
-    "Tasks/Opravit kolo.md",
-    "Tasks/S časem.md",
-    "Tasks/Špatné datum.md",
-    "Tasks/Štítek v textu.md",
-    "Tasks/Vrátit knihy.md"
+   "key": "due",
+   "lanes": [
+    {
+     "id": "month:2026-10",
+     "dropTarget": false,
+     "doneWithin": null,
+     "paths": [
+      "Tasks/Zavolat Janě.md",
+      "Tasks/Poslat rozpočet.md",
+      "Tasks/Zaplatit fakturu.md",
+      "Tasks/Zalít květiny.md",
+      "Tasks/Bez stavu.md",
+      "Tasks/Koupit dárek.md",
+      "Tasks/Nákup.md",
+      "Tasks/Cizí stav.md",
+      "Tasks/Úklid garáže.md",
+      "Tasks/Příprava prezentace.md"
+     ],
+     "days": []
+    },
+    {
+     "id": "month:2026-12",
+     "dropTarget": false,
+     "doneWithin": null,
+     "paths": [
+      "Tasks/Obnovit pas.md"
+     ],
+     "days": []
+    },
+    {
+     "id": "none",
+     "dropTarget": false,
+     "doneWithin": null,
+     "paths": [
+      "Tasks/Přečíst knihu.md",
+      "Tasks/Opravit kolo.md",
+      "Tasks/S časem.md",
+      "Tasks/Špatné datum.md",
+      "Tasks/Štítek v textu.md",
+      "Tasks/Vrátit knihy.md"
+     ],
+     "days": []
+    }
    ]
   },
   {

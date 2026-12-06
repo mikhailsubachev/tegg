@@ -36,6 +36,10 @@ export type BoardLaneView = {
   tone?: 'danger' | 'muted' | null;
   /** Q2-T: the count part of the lane's accessible name (`board.laneCountOf`); `board.laneCount` by default. */
   countLabel?: string;
+  /** Part five (R240, D-2682): the current period of a date grouping (highlighted, shown also when empty). */
+  current?: boolean;
+  /** Part five: the current period's badge (`This month`), drawn before the label. */
+  badge?: string | null;
 };
 
 export type CardSlotProps = {
@@ -392,11 +396,12 @@ export function Board(p: BoardProps) {
           const padTop = Math.ceil(win.from / win.perRow) * h;
           const padBottom = Math.ceil((l.cards.length - win.to) / win.perRow) * h;
           return (
-            <section key={l.id} role="region" aria-label={t('a11y.nameCount', { name: l.label, count: l.countLabel ?? t('board.laneCount', { count: l.cards.length }) })}
+            <section key={l.id} role="region" aria-label={t('a11y.nameCount', { name: l.badge ? `${l.badge}, ${l.label}` : l.label, count: l.countLabel ?? t('board.laneCount', { count: l.cards.length }) })}
+              data-current={l.current ? '' : undefined} aria-current={l.current ? 'date' : undefined}
               aria-description={l.excluded ? t('board.excluded') : undefined}
               data-lane={l.id} data-lane-kind={l.kind} data-excluded={l.excluded ? '' : undefined} data-drop-target={l.dropTarget ? 'true' : 'false'}
               data-folded={isFolded ? '' : undefined} data-color={l.kind === 'done' && l.color ? l.color : undefined}
-              className={['board-lane', l.excluded ? 'excluded' : '', over !== null ? 'drop-over' : '', laneOver ? `lane-drop-${laneOver}` : '', laneDrag?.id === l.id ? 'lane-dragging' : ''].filter(Boolean).join(' ')}>
+              className={['board-lane', l.current ? 'group-current' : '', l.excluded ? 'excluded' : '', over !== null ? 'drop-over' : '', laneOver ? `lane-drop-${laneOver}` : '', laneDrag?.id === l.id ? 'lane-dragging' : ''].filter(Boolean).join(' ')}>
               <header className="board-lane-head">
                 {!vertical && (
                   <button type="button" tabIndex={0} className="icon-button small lane-fold" aria-expanded={!isFolded} data-command="board.toggleLane"
@@ -415,6 +420,7 @@ export function Board(p: BoardProps) {
                 )}
                 <h2 id={headingId} data-color={(l.kind === 'option' || l.kind === 'done') && l.color ? l.color : undefined} data-tone={l.tone ?? undefined}
                   style={(l.kind === 'option' || l.kind === 'done') && l.color ? { color: `var(--type-${l.color})` } : undefined}>
+                  {l.badge && <span className="group-badge">{l.badge}</span>}
                   <span data-user-content={l.userLabel ? '' : undefined}>{l.label}</span>
                 </h2>
                 <span className="count" aria-hidden="true">{l.cards.length}</span>

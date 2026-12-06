@@ -777,6 +777,10 @@ pub struct AllViewDto {
     pub group_period: bool,
     #[ts(type = "\"columns\" | \"rows\"")]
     pub lanes: String,
+    /// Part five §49.2 (D-2679): the period of a date grouping; an older `ui-state.json` reads as null.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional, type = "\"day\" | \"week\" | \"month\" | \"year\"")]
+    pub group_per: Option<String>,
 }
 
 /// Slice Q2 (v1-views §4.7): `typeViews` of `ui-state.json`.

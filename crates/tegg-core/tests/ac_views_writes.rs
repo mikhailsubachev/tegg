@@ -189,10 +189,11 @@ fn fr_qry_05_ac11_group_by_kinds() {
     assert_eq!(gt.lanes[2].cards.first().map(|c| c.raw.clone()), Some(vec![]), "the inline #večerní: raw is empty");
     // Slice Q3 (D-2173, D-2179): a broken group_by on a wall draws the ungrouped wall with the notice; `group_by` with
     // `view: table` groups the Table.
+    // Part six (AC-Test-Change, D-2684; D-2679, AP-2140): `group_by: finished` (a date) groups the wall per month, no notice.
     let d = run(&core, DATUM, &env());
-    assert!(d.group.is_none(), "group_by: finished (a date): no group");
-    assert!(d.broken.iter().any(|b| b.key == "group_by"), "with the group_by notice");
-    assert_eq!((d.rows.len(), d.rows.iter().all(|x| x.card.is_some())), (17, true), "17 cards on an ungrouped wall, not 17 list rows");
+    assert!(matches!(d.group.as_ref().map(|g| &g.kind), Some(GroupKind::Date { per: tegg_core::queries_q::GroupPer::Month, .. })), "group_by: finished (a date): grouped per month");
+    assert!(!d.broken.iter().any(|b| b.key == "group_by"), "no group_by notice");
+    assert_eq!((d.rows.len(), d.rows.iter().all(|x| x.card.is_some())), (17, true), "17 cards on the wall");
     write(&root, &qpath("Tabulka podle stavu"), board_query("Tabulka podle stavu", &[], &["group_by: status"]).replace("view: board", "view: table").as_bytes());
     core.notify_changed(&[qpath("Tabulka podle stavu")]);
     let _ = core.wait_idle(Duration::from_secs(30));

@@ -101,8 +101,8 @@ const KEYS: Row[] = [
   ['board.period.dropClear', { attribute: 'Due date' }, 'Drop to clear Due date'], ['board.done', {}, 'Done'],
   ['board.doneHint', { count: 7 }, 'Completed in the last 7 days'], ['board.doneStatusHint', { count: 7 }, 'Last 7 days'], ['board.dropDone', {}, 'Drop to mark done'],
   // Slice Q3 (AC-Test-Change, D-2196; R227): `query.editor.groupByPeriod`, `.groupByPeriodHint` removed; the Group menu's
-  // `group.byPeriod` names a period grouping.
-  ['group.byPeriod', { attribute: 'Due date' }, 'Due date · by period'],
+  // `group.byPeriod` named a period grouping; part six (AC-Test-Change, D-2684; R239) names it `group.nameSchedule`.
+  ['group.nameSchedule', { attribute: 'Due date' }, 'Due date · Schedule'],
   ['query.editor.doneLane', { count: 7 }, 'Done in its own lane, last 7 days'], ['query.op.state_is', {}, 'state is'], ['query.op.state_is_not', {}, 'state is not'],
   ['board.laneCountOf', { count: 4, name: 'Task', plural: 'Tasks' }, '4 Tasks'], ['board.laneCountOf', { count: 1, name: 'Task', plural: 'Tasks' }, '1 Task'],
   ['sort.scope.thisMac', {}, 'Sort of this page on this Mac'], ['typeSettings.defaultViews', {}, 'Default views'], ['typeSettings.restoreViews', {}, 'Restore default views'],

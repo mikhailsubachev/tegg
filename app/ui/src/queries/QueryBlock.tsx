@@ -9,7 +9,7 @@ import { createPortal } from 'react-dom';
 import { newQueryFence, referenceFence, savedName, withSavedName } from '@tegg/doc';
 import { t } from '../i18n/catalog';
 import { events, ipc } from '../ipc/client';
-import type { BrokenDto, FilterItemDto, QueryDefDto, QueryDto, QueryResultDto, QueryRowDto, QuerySourceDto, SortDto } from '../ipc/queries';
+import type { BrokenDto, FilterItemDto, QueryDefDto, QueryDto, QueryResultDto, QueryRowDto, QuerySourceDto, SortDto, GroupPerDto } from '../ipc/queries';
 import { buttonText, headerClick, levels, sameSort } from './sort';
 import type { TypeDto, VersionDto } from '../ipc/types';
 import { chipIcon, chipTypes, onChipTypes, typeNameOf } from '../links/icons';
@@ -23,7 +23,7 @@ import { registerUsage } from '../views/usageHook';
 import { useUsageWrite } from '../views/useUsageWrite';
 import { QueryWall, type BoardControl } from './board/QueryWall';
 import { DisplayControls, type DisplayControlsApi } from './GroupMenu';
-import { effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, type Display } from '../views/display';
+import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, type Display } from '../views/display';
 import type { WidthScope } from '../tables/widths';
 import { isPhone } from '../phone/layout';
 import { phoneSortLine } from '../phone/sortLine';
@@ -316,11 +316,11 @@ export function QueryBlock(p: QueryBlockProps) {
   const cur = uw.current();
   const fromUsage = isBlockUsage && !live && !!run.result;
   const display: Display = fromUsage ? cur.view : pageDef ? (pageDef.view === ('board' as string) ? 'wall' : pageDef.view) : result ? effectiveDisplay(result) : 'list';
-  const grouping = fromUsage ? cur.group : (() => { const d = pageDef ?? def; return d?.groupBy ? { key: nfc(d.groupBy), period: !!d.groupPeriod } : null; })();
+  const grouping = fromUsage ? cur.group : defGrouping(pageDef ?? def, result?.group);
   const grouped = !!result?.group && grouping !== null && (!fromUsage || isGrouped(run.result!));
   // A grouping just written shows on `Group` before the next run draws it (the pending own value or default).
   const runGrouping = result ? effectiveGrouping(result) : null;
-  const groupPending = !!grouping && (runGrouping?.key !== grouping.key || runGrouping?.period !== grouping.period);
+  const groupPending = !!grouping && !sameGrouping(runGrouping, grouping);
   const lanes = fromUsage ? cur.lanes : ((pageDef ?? def)?.lanes ?? 'columns');
   const laneOrder = fromUsage ? cur.laneOrder : ((pageDef ?? def)?.laneOrder ?? null);
   const own = fromUsage ? ownKeys(run.result!) : { view: null, group: null, lanes: null, laneOrder: null, widths: null };
@@ -328,7 +328,7 @@ export function QueryBlock(p: QueryBlockProps) {
   const controls = useRef<DisplayControlsApi | null>(null);
   const displayDisabled = isBlockUsage ? uw.disabled : readOnly ? t('query.block.readOnly') : null;
   const resetLaneOrder = () => { if (isBlockUsage && run.result) void uw.laneOrder(resetLaneOrderChange(run.result)); else void uw.laneOrder(null); };
-  const groupWith = (c: { key: string | null; period: boolean }) => { undo.current = null; void uw.group(c.key === null ? { none: true } : { none: false, key: c.key, period: c.period }); };
+  const groupWith = (c: { key: string | null; period: boolean; per?: GroupPerDto | null }) => { undo.current = null; void uw.group(c.key === null ? { none: true } : { none: false, key: c.key, period: c.period, per: c.period ? null : (c.per ?? null) }); };
   const usageInfo = useRef({ uKey, usage, ownSort, ownColumns, editable: !usageDisabled, display, grouped, own });
   usageInfo.current = { uKey, usage, ownSort, ownColumns, editable: !usageDisabled, display, grouped, own };
   useEffect(() => registerUsage(() => (usageInfo.current.uKey ? figure.current : null), () => {

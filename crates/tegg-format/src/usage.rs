@@ -53,6 +53,35 @@ pub enum UsageGroupBy {
     None,
     Key(String),
     Period(String),
+    /// Part five §49.1 (D-2679): `{ <key>: day | week | month | year }`.
+    Per(String, GroupPer),
+}
+/// Part five §49.1 (D-2678): the period of a date grouping other than Schedule.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum GroupPer {
+    Day,
+    Week,
+    Month,
+    Year,
+}
+impl GroupPer {
+    pub fn word(self) -> &'static str {
+        match self {
+            GroupPer::Day => "day",
+            GroupPer::Week => "week",
+            GroupPer::Month => "month",
+            GroupPer::Year => "year",
+        }
+    }
+    pub fn from_word(w: &str) -> Option<GroupPer> {
+        match w {
+            "day" => Some(GroupPer::Day),
+            "week" => Some(GroupPer::Week),
+            "month" => Some(GroupPer::Month),
+            "year" => Some(GroupPer::Year),
+            _ => None,
+        }
+    }
 }
 
 /// Default: every key Absent (v1-views §35).
@@ -90,7 +119,18 @@ pub fn group_by_value(v: &Value) -> UsageValue<UsageGroupBy> {
         Value::Object(m) if m.len() == 1 => {
             let (k, x) = m.iter().next().expect("one entry");
             let k = k.trim_matches(char::is_whitespace);
-            if !k.is_empty() && x.as_str() == Some("period") { UsageValue::Set(UsageGroupBy::Period(nfc(k))) } else { UsageValue::Broken }
+            if k.is_empty() {
+                return UsageValue::Broken;
+            }
+            // Part five §49.1 (D-2679): `{ <key>: period }` is Schedule; `day` / `week` / `month` / `year` a date period.
+            match x.as_str() {
+                Some("period") => UsageValue::Set(UsageGroupBy::Period(nfc(k))),
+                Some(w) => match GroupPer::from_word(w) {
+                    Some(p) => UsageValue::Set(UsageGroupBy::Per(nfc(k), p)),
+                    None => UsageValue::Broken,
+                },
+                None => UsageValue::Broken,
+            }
         }
         _ => UsageValue::Broken,
     }

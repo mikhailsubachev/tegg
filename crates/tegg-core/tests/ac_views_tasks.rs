@@ -118,6 +118,7 @@ fn day(r: &QueryResult, date: &str, what: &str) -> Vec<String> {
 fn kind_of(k: &GroupKind) -> (&'static str, bool) {
     match k {
         GroupKind::Period { date_time } => ("period", *date_time),
+        GroupKind::Date { date_time, .. } => ("date", *date_time),
         GroupKind::Select => ("select", false),
         GroupKind::MultiSelect => ("multiSelect", false),
         GroupKind::Tags => ("tags", false),
@@ -1005,8 +1006,9 @@ fn fr_qry_01_ac18_period_and_done_lane_read_rules() {
     let core = open(&root, &sb.dirs, false);
     let before = snapshot(&root);
     check_groups(&core, &corpus_groups(&c, "FR-QRY-01 AC-18"));
-    // Slice Q3 (D-2179): a broken group_by on a wall draws the ungrouped wall (cards), not a List.
-    for q in ["Rozvrh po měsících", "Rozvrh dvě období"] {
+    // Slice Q3 (D-2179): a broken group_by on a wall draws the ungrouped wall (cards), not a List. `{ due: month }`
+    // groups per month since D-2679 (its groups are in the corpus above).
+    for q in ["Rozvrh dvě období"] {
         let r = core.query_run(QuerySource::Saved(q.into()), None, &env());
         assert!(r.group.is_none() && !r.rows.is_empty() && r.rows.iter().all(|x| x.card.is_some()), "{q}: an ungrouped wall with the notice");
     }
