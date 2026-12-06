@@ -759,7 +759,13 @@ pub(crate) async fn sync_state(app: AppHandle) -> Result<SyncStateDto, IpcError>
         };
         let e = &w.engine;
         let (status, remaining) = shown_status(&sh, Some(e));
-        let pending = crate::core(&app.state::<AppState>()).map(|c| e.pending(c.vault()).unwrap_or(0)).unwrap_or(0);
+        // §23.3 (D-2796): unsaved edits kept as recovery copies are changes not on Drive either; Remove's refusal counts them.
+        let pending = crate::core(&app.state::<AppState>())
+            .map(|c| {
+                let root = c.vault().root().to_string_lossy().into_owned();
+                e.pending(c.vault()).unwrap_or(0) + crate::phone::recovery::count_vault(&crate::mobile::files_dir(&app).join("recovery"), &root)
+            })
+            .unwrap_or(0);
         let settings = e.settings();
         let remote_only: Vec<RemoteFileDto> = e.remote_only().into_iter().map(|r| RemoteFileDto { path: r.path, size: r.size }).collect();
         let skipped: Vec<SkippedItemDto> = e.skipped().into_iter().map(|s| SkippedItemDto { name: s.name, path: s.path, kind: skipped_kind(&s.kind).into() }).collect();
