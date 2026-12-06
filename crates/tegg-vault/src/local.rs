@@ -303,6 +303,14 @@ impl VaultFs for LocalFs {
         fs::remove_dir(self.abs_write(path)?)
     }
 
+    /// android-sync §7.1: a plain rename that replaces `to` (the caller checked `to`'s base under the vault lock).
+    fn rename_over(&self, from: &str, to: &str) -> io::Result<()> {
+        let to_abs = self.abs_write(to)?;
+        fs::rename(self.abs_write(from)?, &to_abs)?;
+        Self::sync_dir(&to_abs);
+        Ok(())
+    }
+
     /// ms6-trash-media §1.1: `st_ctime` (a rename sets it on APFS).
     fn changed_ns(&self, path: &str) -> io::Result<Option<i128>> {
         use std::os::unix::fs::MetadataExt;
@@ -680,6 +688,20 @@ fn no_marker(dir: &Path) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, format!("{}: not an import's temporary folder (no {IMPORT_MARKER})", dir.display()))
 }
 
+/// android-sync §7.1 (D-2728): removes a synced vault's folder `root` with everything in it, only when it is a real
+/// folder directly under `private_root` holding `<root>/<vault_yml>` as a file.
+pub(crate) fn remove_private_vault(root: &Path, private_root: &Path, vault_yml: &str) -> io::Result<()> {
+    let refuse = |why: &str| io::Error::new(io::ErrorKind::PermissionDenied, format!("{}: {why}", root.display()));
+    let (Ok(r), Ok(p)) = (root.canonicalize(), private_root.canonicalize()) else { return Err(refuse("not found")) };
+    if r.parent() != Some(p.as_path()) || !fs::symlink_metadata(root).is_ok_and(|m| m.is_dir()) {
+        return Err(refuse("not a folder directly under the private vaults folder"));
+    }
+    if !fs::symlink_metadata(r.join(vault_yml)).is_ok_and(|m| m.is_file()) {
+        return Err(refuse("not a Tegg vault"));
+    }
+    fs::remove_dir_all(&r)
+}
+
 /// Removes the folder `path` with everything in it (v1-import §9.5 step 6: the run's own temporary folder after a
 /// failure). **Refuses a folder without the marker `.tegg-import`**: nothing is removed then.
 pub fn remove_dir_tree(path: &Path) -> io::Result<()> {
@@ -823,7 +845,7 @@ pub fn name_taken(listing: &[String], name: &str) -> bool {
 }
 
 /// NFC, Unicode lower case, NFC again (lower-casing can leave a sequence that composes differently).
-fn fold_name(name: &str) -> String {
+pub fn fold_name(name: &str) -> String {
     tegg_format::nfc(&tegg_format::nfc(name).to_lowercase())
 }
 

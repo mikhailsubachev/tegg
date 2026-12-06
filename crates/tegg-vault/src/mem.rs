@@ -188,6 +188,29 @@ impl VaultFs for MemFs {
         }
     }
 
+    fn rename_over(&self, from: &str, to: &str) -> io::Result<()> {
+        let (to_name, f, t) = (spelled(to), fold(from), fold(to));
+        let mut nodes = self.nodes.lock().expect("nodes");
+        Self::check_parent(&nodes, &to_name)?;
+        if matches!(nodes.get(&t), Some((_, Node::Dir))) {
+            return Err(io::Error::other(format!("{to_name}: is a directory")));
+        }
+        match nodes.remove(&f) {
+            Some((_, n @ Node::File { .. })) => {
+                nodes.insert(t.clone(), (to_name, n));
+                drop(nodes);
+                let tick = self.tick();
+                self.changed.lock().expect("changed").insert(t, tick);
+                Ok(())
+            }
+            Some(entry) => {
+                nodes.insert(f, entry);
+                Err(io::Error::other("renaming folders is not supported"))
+            }
+            None => Err(not_found(from)),
+        }
+    }
+
     fn rename_case(&self, from: &str, to: &str) -> io::Result<()> {
         let (to_name, f, t) = (spelled(to), fold(from), fold(to));
         if f != t {

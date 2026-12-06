@@ -338,6 +338,13 @@ impl Core {
         let vault = Vault::open(root, dirs).map_err(|e| CoreError::Vault(VaultError::Io(std::io::Error::other(format!("{e:?}")))))?;
         Core::start(vault, opts, extras)
     }
+
+    /// android-sync §7.2 (CP-16): `open_ext` on the vault at `root` whose files go through `fs` (the sync overlay
+    /// `SyncedFs`, which watches through its inner `LocalFs`), opened with `Vault::open_on`.
+    pub fn open_on(root: &Path, fs: Arc<dyn VaultFs>, dirs: &AppDirs, opts: CoreOptions, extras: OpenExtras) -> Result<Core, CoreError> {
+        let vault = Vault::open_on(root, Box::new(fs), dirs).map_err(|e| CoreError::Vault(VaultError::Io(std::io::Error::other(format!("{e:?}")))))?;
+        Core::start(vault, opts, extras)
+    }
 }
 
 impl Core {
