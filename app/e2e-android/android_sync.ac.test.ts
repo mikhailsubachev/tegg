@@ -107,12 +107,19 @@ const fileExists = (p: string) => runAs(TEST_ID, `test -e ${quote(p)} && echo ye
 const changedKeys = <X>(a: Record<string, X>, b: Record<string, X>) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
 const since = (n: number) => driveRequests().slice(n);
 const downloadsOf = (rs: DriveRequest[], path: string) => rs.filter((r) => /^download/i.test(r.op) && (r.path ?? '').normalize('NFC').endsWith(path));
+// D-2791: after a cold start the page may still be building; wait for the search field and for the note's result row
+// before typing and clicking.
+const SEARCH_INPUT = 'header[role="banner"] [role="search"] input';
 async function openNote(v: WebView, title: string) {
+  assert.ok(await v.waitFor(`${FRAME} [data-command="goto.search"]`, 10_000), `${title}: the Search button`);
   await v.click(`${FRAME} [data-command="goto.search"]`);
-  await v.eval(`(() => { const i = document.querySelector('header[role="banner"] [role="search"] input'); i.focus(); i.select(); return true; })()`);
+  assert.ok(await v.waitFor(SEARCH_INPUT, 5000), `${title}: the Search query`);
+  await v.eval(`(() => { const i = document.querySelector('${SEARCH_INPUT}'); i.focus(); i.select(); return true; })()`);
   await v.type(title);
-  await sleep(700);
-  await v.key('Enter');
+  const want = JSON.stringify(title.normalize('NFC'));
+  const row = `[...document.querySelectorAll('main [aria-label="Search results"] a')].find((a) => (a.innerText ?? '').split('\\n')[0].trim().normalize('NFC') === ${want})`;
+  assert.ok(await eventually(() => v.eval<boolean>(`!!${row}`), (x) => x, 8000, 150), `${title}: a search result`);
+  await v.eval(`(() => { const a = ${row}; if (a) a.click(); return !!a; })()`);
   assert.equal((await titleIs(v, title, 5000)).normalize('NFC'), title.normalize('NFC'), `${title} opens`);
 }
 async function typeIn(v: WebView, anchor: string, text: string) {
@@ -216,7 +223,7 @@ test('fr_vlt_01_ac30_set_up_a_synced_vault', async () => {
   await pairVault(first.v, { stopBeforeStart: true });
   back();
   await sleep(1500);
-  assert.equal(runAs(TEST_ID, 'ls -A files/synced 2>/dev/null; ls -A files/sync 2>/dev/null | grep -v "^token.bin$\\|^account.json$" || true', false).trim(), '', 'Back before Sync: no vault folder and no sync state');
+  assert.equal(runAs(TEST_ID, 'ls -A files/synced 2>/dev/null; ls -A files/sync 2>/dev/null | grep -v -e "^token.bin$" -e "^account.json$" || true', false).trim(), '', 'Back before Sync: no vault folder and no sync state');
   // the whole setup
   const { v } = await launch();
   assert.ok(await v.waitFor(CHOOSER, 30_000), 'the chooser');
@@ -266,7 +273,7 @@ test('fr_vlt_01_ac32_synced_vaults_need_no_storage_access', async () => {
   assert.ok(await c.v.waitFor(FRAME, 30_000), 'with access deny, the synced vault opens');
   assert.equal(await access(), false, 'with no permission screen');
   const recent = ok(await c.v.invoke<{ ok: boolean; v?: { path: string; synced?: boolean }[] }>('vault_recent'), 'vault_recent') as { path: string; synced?: boolean }[];
-  assert.deepEqual(recent.filter((e) => e.synced === true).map((e) => e.path.normalize('NFC')), [syncedAbs('sync').normalize('NFC')], 'Recent vaults marks the synced vault (synced: true)');
+  assert.deepEqual(recent.filter((e) => e.synced === true).map((e) => e.path.normalize('NFC')), [syncedAbs('sync').replace(/^\/data\/user\/0\//, '/data/data/').normalize('NFC')], 'Recent vaults marks the synced vault (synced: true)'); // D-2791: opening a vault canonicalizes /data/user/0 to /data/data
   // a remembered shared-storage vault still shows the screen (D-2016)
   const shared = pushShell();
   const s = await launch({ vault: shared, access: 'deny' });
@@ -518,14 +525,17 @@ test('fr_ux_08_ac32_talkback_and_sync', async () => {
   ready();
   const { v } = await paired();
   await settingsSync(v);
-  await sleep(1000);
-  const dump = uiDump();
-  const node = (name: string) => new RegExp(`<node[^>]*(?:text|content-desc)="${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}"[^>]*>`).exec(dump)?.[0] ?? '';
-  assert.match(node(T.now), /clickable="true"/, `uiautomator lists "${T.now}" as a clickable node`);
-  for (const [name, checked] of [[T.auto, 'true'], [T.allAttachments, 'false']] as const) {
-    const n = node(name);
-    assert.match(n, /checkable="true"/, `"${name}" is a checkable node`);
-    assert.match(n, new RegExp(`checked="${checked}"`), `"${name}" is checked=${checked}`);
+  const esc = (name: string) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const nodeIn = (dump: string, name: string) => new RegExp(`<node[^>]*(?:text|content-desc)="${esc(name)}"[^>]*>`).exec(dump)?.[0] ?? '';
+  // D-2791: the WebView builds its accessibility tree after a first read, so the dump is polled like the other LA tests.
+  const dump = await eventually(() => uiDump(), (d) => [T.now, T.auto, T.allAttachments].every((n) => nodeIn(d, n) !== ''), 15_000, 500);
+  assert.match(nodeIn(dump, T.now), /clickable="true"/, `uiautomator lists "${T.now}" as a clickable node`);
+  // D-2791: this emulator's WebView never reports checkable/checked (not even for a plain checkbox), so each switch is
+  // a clickable node, and its on/off state is read from the page.
+  for (const [name, cmd, checked] of [[T.auto, 'sync.auto', 'true'], [T.allAttachments, 'sync.allAttachments', 'false']] as const) {
+    assert.match(nodeIn(dump, name), /clickable="true"/, `uiautomator lists "${name}" as a clickable node`);
+    assert.equal(await v.eval<string | null>(`document.querySelector('[data-command="${cmd}"]')?.getAttribute('role') ?? null`), 'switch', `"${name}" is a switch (role="switch")`);
+    assert.equal(await switchState(v, cmd), checked, `"${name}" is aria-checked=${checked}`);
   }
 });
 
