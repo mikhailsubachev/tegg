@@ -1248,3 +1248,49 @@ Drive's published shapes, and OC-12 records what differs.
   trashed files.
 - **Tests (D-2785, D-2788, D-2789).** The AC test changes of the build are listed in the BRD's decisions.
 
+
+## 23. After the QA review (2026-12-06, BRD v1.354; D-2792…D-2796)
+
+### 23.1 The brake on mass deletes (FR-SYN-20 AC-16, D-2792)
+
+- `SyncStatus` gains `DeletionsHeld { count: usize }` (TS `'deletionsHeld'`); `SyncStateDto` gains `held: number` (0 when
+  nothing is held).
+- A run's plan whose Drive trashes number more than 20 **and** more than 10 % of the pairing's records holds them all:
+  the run sends no `trash`, runs its other steps, saves the held paths in `files/sync/<key>/held.json`
+  (`{ "paths": [...] }`, NFC, sorted) and ends `RunOutcome::Stopped(SyncStatus::DeletionsHeld { count })`. While
+  `held.json` exists every run ends so, and paths newly planned for trash join it.
+- `pub enum HeldChoice { Trash, Download }`; `Engine::held(&self) -> Vec<String>`;
+  `Engine::resolve_held(&self, vault: &Vault, choice: HeldChoice) -> RunReport` takes the run lock, then:
+  `Trash` sends exactly the held trashes (a path changed on either side since then is planned afresh), `Download`
+  downloads each held path's Drive version into its path (staged, `commit_staged` with base `None`; the record stays)
+  and trashes nothing. Either removes `held.json` and runs a normal run after.
+- Tauri command `sync_held(choice: 'trash' | 'download') -> ()` (a READ command in `phone-writes.ts`, like `sync_now`).
+  Buttons `data-command="sync.heldTrash"` / `"sync.heldDownload"` on the Settings card and the status line's page.
+  Strings: `sync.status.deletionsHeld` = `{count} files would go to Drive's trash` (with a `one` form),
+  `sync.heldTrash` = `Move to Drive's trash`, `sync.heldDownload` = `Download them again`.
+- `DirRemote`'s `ctl.json` needs nothing new: a test removes files on the phone to trip the brake.
+
+### 23.2 D14 in an unfinished first run (FR-VLT-01 AC-31, D-2793)
+
+Before `first_run_done`, D14 (new on both sides, other bytes) downloads Drive's version to
+`conflict_copy_path(path, stamp, taken)` and records the copy against the Drive file, adds a `Both` conflict row, and
+leaves the phone's file unrecorded; after the first run completes the next run uploads it as new (D2).
+
+### 23.3 Removing a synced vault (FR-SET-01 AC-16, D-2794, D-2796)
+
+- `Engine::retire(&self)`: takes the run lock (waiting for a run or fetch), marks the engine retired; later `run`,
+  `fetch`, `resolve_held` return at once with `NotPaired` (`RunOutcome::Stopped(SyncStatus::NotPaired)` /
+  `FetchError::NotPaired`). `sync_remove_vault` calls it after `detach` and before deleting anything.
+- `Engine::pending(&self, vault) -> std::io::Result<usize>`: a failing local listing or `stat` is `Err`.
+  `sync_remove_vault` refuses with `IpcError { code: "CantCheck" }` and the string `sync.removeCantCheck` =
+  `Tegg can't check this vault's changes. Nothing was removed.`
+- The refusal count adds the vault's recovery copies (`phone::recovery`'s files for that vault).
+
+### 23.4 Other review fixes (D-2796)
+
+- A `stat` error during the local scan stops the run as an I/O error (as a listing error does); the file is not read
+  as deleted.
+- A download whose Drive entry is unchanged since listing is checked against its `md5Checksum` before `commit_staged`;
+  a mismatch is `Other` and the step is retried once (as an upload's check, §5.6).
+- `release-plan.mjs`'s `oauthConfig` resolves symlinks before its "inside the repository" test and refuses a file
+  whose mode allows group or other access.
