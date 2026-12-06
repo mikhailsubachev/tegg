@@ -19,13 +19,25 @@ function publish(next: TagRowDto[]) {
   applyColours(rows);
 }
 
-/** The newest request still out; an older one that answers later is dropped, so rows never go back in time. */
+/** The newest request still out. */
 let flight: Promise<TagRowDto[]> | null = null;
+/** Reads are numbered as they start; one that answers after a later one has been published is dropped, so rows never
+ *  go back in time. */
+let started = 0;
+let shown = 0;
 
-/** A fresh read (after a change): always asks the core. */
+/** A fresh read (after a change): always asks the core, and answers with its own read. D-2801 (#189): a read that a
+ *  later one overtakes still publishes if nothing newer has, and its caller (a job's `finished`, which then opens the
+ *  renamed tag) doesn't wait for the later read: under a burst of `vault:changed` reads each new one would otherwise
+ *  postpone it again. */
 export function refreshTags(): Promise<TagRowDto[]> {
+  const seq = ++started;
   const mine: Promise<TagRowDto[]> = ipc.tags().then(
-    (r) => { if (flight === mine) { flight = null; publish(r); return r; } return flight ?? rows; },
+    (r) => {
+      if (flight === mine) flight = null;
+      if (seq > shown) { shown = seq; publish(r); }
+      return r;
+    },
     () => { if (flight === mine) flight = null; return rows; },
   );
   flight = mine;
