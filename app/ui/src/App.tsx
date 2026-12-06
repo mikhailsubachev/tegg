@@ -524,7 +524,7 @@ export function App() {
   // Slice I2 (QA): an import writes the vault in batches, each a `vault:changed`; every one re-read the whole frame (types,
   // counts, the page's lists), and on a large vault those reads queued behind each other. While a run is live the
   // frame re-reads at most every 500 ms (the first change at once, the last one always), well within NFR-PERF-08.
-  // D-2802 (#189): a job writes file by file, one `vault:changed` each (ms4-jobs §1), so the same holds for every change
+  // D-2802, issue 189: a job writes file by file, one `vault:changed` each (ms4-jobs §1), so the same holds for every change
   // at most every 100 ms: a single change is read at once as before, a burst once more at its end, not once per file
   // (a tag rename of 6 notes queued ~45 reads ahead of the one that opens the renamed tag).
   const importBump = useRef<{ timer: ReturnType<typeof setTimeout> | null; pending: boolean }>({ timer: null, pending: false });

@@ -26,7 +26,7 @@ let flight: Promise<TagRowDto[]> | null = null;
 let started = 0;
 let shown = 0;
 
-/** A fresh read (after a change): always asks the core, and answers with its own read. D-2801 (#189): a read that a
+/** A fresh read (after a change): always asks the core, and answers with its own read. D-2801, issue 189: a read that a
  *  later one overtakes still publishes if nothing newer has, and its caller (a job's `finished`, which then opens the
  *  renamed tag) doesn't wait for the later read: under a burst of `vault:changed` reads each new one would otherwise
  *  postpone it again. */

@@ -599,7 +599,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     main?.querySelectorAll('.phone-panel, .phone-link-panel').forEach((el) => ro.observe(el));
     return () => ro.disconnect();
   }, [panelOpen]); // eslint-disable-line react-hooks/exhaustive-deps
-  // D-2800 (#189): the panel's rows arrive after it opens, so it grows. The caret is moved above it in the same commit
+  // D-2800, issue 189: the panel's rows arrive after it opens, so it grows. The caret is moved above it in the same commit
   // that adds them, before the page is drawn or read: a ResizeObserver fires only at the next rendering step, which
   // under load comes long after the taller panel is already on screen.
   useLayoutEffect(() => {

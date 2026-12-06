@@ -37,7 +37,7 @@ export function useTagLookColour(): PinTagLook {
   };
 }
 
-/** The row (or the header) that takes the focus once the pins an action changed are drawn. D-2803 (#157): set by the
+/** The row (or the header) that takes the focus once the pins an action changed are drawn. D-2803, issue 157: set by the
  *  section's own moves and unpins and by ⌥⌘↑/↓, and applied in the commit that draws the new rows: a row's element is
  *  replaced when it moves (its key holds its index), so focusing it a frame later left the focus on the page in
  *  between, and a key pressed then (Tab, Space) went elsewhere. */
