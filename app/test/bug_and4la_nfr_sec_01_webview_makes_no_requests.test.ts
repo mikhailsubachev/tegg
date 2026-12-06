@@ -16,3 +16,14 @@ test('bug_and4la_nfr_sec_01_webview_safe_browsing_is_off', () => {
 test('bug_and4la_nfr_sec_01_webview_metrics_are_off', () => {
   assert.equal(meta('android.webkit.WebView.MetricsOptOut'), 'true', 'MetricsOptOut = true in the application element');
 });
+
+// The cause the device run found (tcpdump: content-autofill.googleapis.com; gone with Chromium's
+// AutofillServerCommunication off): the WebView's autofill asks Google about the page's fields, and no WebView setting
+// turns that off. Tegg's pages never use the WebView's network (the shell serves them), so every WebView request goes
+// to a dead loopback proxy.
+test('bug_and4la_nfr_sec_01_webview_requests_go_to_a_dead_proxy', () => {
+  const kt = readFileSync(new URL('../src-tauri/gen/android/app/src/main/java/app/tegg/desktop/MainActivity.kt', import.meta.url), 'utf8');
+  assert.match(kt, /override fun onWebViewCreate\(/, 'MainActivity hooks the WebView\'s creation');
+  assert.match(kt, /ProxyController\.getInstance\(\)\.setProxyOverride\(/, 'it sets a proxy override for the WebView');
+  assert.match(kt, /addProxyRule\("http:\/\/127\.0\.0\.1:9"\)/, 'to a loopback port nothing listens on');
+});
