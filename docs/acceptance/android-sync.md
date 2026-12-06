@@ -161,6 +161,7 @@ The switches are machine-local (the sync state, FR-STO-07 AC-18); nothing on thi
 | Folder gone | `The vault's Drive folder can't be found` | the same, until resolved |
 | Drive full | `Google Drive is full` with `sync.fullText` | the same, until an upload succeeds |
 | Signed out | `Signed out` with `Sign in` | none |
+| Deletions held (D-2792) | `{count} files would go to Drive's trash` with `Move to Drive's trash` and `Download them again` | the same, until resolved |
 
 A tap on the status line opens `settings/sync`. There is no sync icon in the app bar (AP-2225).
 
@@ -310,6 +311,11 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - After signing in with the same account, the next run transfers only the pending changes, with no full download.
 
   *(L4s; L1d; L5p for the status)* Test: `fr_syn_20_ac15_expired_or_revoked_token`
+- **AC-16** **A brake on mass deletes (D-2792; T1).** A run whose plan would trash more than 20 files on Drive and more than 10 % of the pairing's records sends no trash request. Its other steps (uploads, downloads, moves) still run. The status is `Deletions held` (RA24) with the count, in the status line and Settings, until the owner chooses:
+  - `Move to Drive's trash`: the next run sends exactly those trashes, and no more brake for them;
+  - `Download them again`: the next run downloads those files from Drive into their paths (the records stay), and trashes nothing.
+
+  Holding survives a cold start. 20 trashes, or 21 that are 10 % or less of the records, run without the brake. *(L4s; L5p for the status and the buttons)* Test: `fr_syn_20_ac16_brake_on_mass_deletes`
 
 ### FR-SYN-21 One sync route per vault
 
@@ -339,6 +345,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
 - **AC-31** **A first run never writes to Drive (RA22 D17; T1).** The first run of a pairing creates the private folder, downloads every Full file, records On demand files, and sends zero write requests to Drive.
   - A kill after half of the files: the next start shows `Opening <name>…` again and resumes without downloading the finished files again.
   - The half-made folder is never read as "deleted on the phone": Drive gets no trash and no upload until the first run has completed.
+  - A path new on both sides with other bytes while the first run is unfinished (D14, D-2793): Drive's version is written on the phone as a conflict copy (`(conflict <stamp>)`, RA25) and recorded, so the first run completes; the phone's file is uploaded only after that.
 
   *(L4s; LA)* Test: `fr_vlt_01_ac31_first_run_never_writes_to_drive`
 - **AC-32** **Synced vaults need no storage access (AP-2208).**
@@ -550,9 +557,10 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   *(L5p; LA once)* Test: `fr_set_01_ac15_settings_sync`
 - **AC-16** **Sign out, and remove from this phone (AP-2223, AP-2228; T1).**
   - `Sign out of Google` asks `Sign out of Google? This phone keeps the vault. Sync stops until you sign in again.`; confirmed, the status is `Signed out` and no request follows. Signing in again with the same account resumes with only the pending changes.
-  - `Remove from this phone` with pending uploads or open conflicts is refused with `3 changes aren't on Google Drive yet. Sync first.` (the count is the pending changes plus the open conflict rows, D-2754) and removes nothing.
+  - `Remove from this phone` with pending uploads or open conflicts is refused with `3 changes aren't on Google Drive yet. Sync first.` (the count is the pending changes plus the open conflict rows, D-2754, plus the recovery copies of unsaved edits, D-2794) and removes nothing.
   - With none, it asks `Remove “sync” from this phone? The vault stays on Google Drive.`; confirmed, it deletes the private vault folder, its index and its sync state, sends no request, and shows the chooser.
 
+  - If the pending count can't be read (the local listing fails), `Remove` is refused with `Tegg can't check this vault's changes. Nothing was removed.` (D-2796).
   *(L5p; L4s; LA once)* Test: `fr_set_01_ac16_sign_out_and_remove`
 
 ### FR-UX-07 The sync status line (adds to AC-1…AC-18)
@@ -620,7 +628,7 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 
 ## Real-app tests (D-382)
 
-- `crates/tegg-sync/tests/`: `ac_engine.rs` (FR-SYN-20 AC-1…AC-15, FR-SYN-02 AC-18, AC-19, FR-SYN-03 AC-46, AC-48, FR-SYN-04 AC-17…AC-19, FR-SYN-06 AC-60, FR-SYN-07 AC-4, FR-FMT-07 AC-42, FR-FMT-12 AC-20, FR-VLT-01 AC-31, FR-VLT-03 AC-6, AR-04 AC-5), `ac_drive.rs` (the L1d parts), `ac_engine_prop.rs` (FR-SYN-20 AC-14; D-2756).
+- `crates/tegg-sync/tests/`: `ac_engine.rs` (FR-SYN-20 AC-1…AC-16, FR-SYN-02 AC-18, AC-19, FR-SYN-03 AC-46, AC-48, FR-SYN-04 AC-17…AC-19, FR-SYN-06 AC-60, FR-SYN-07 AC-4, FR-FMT-07 AC-42, FR-FMT-12 AC-20, FR-VLT-01 AC-31, FR-VLT-03 AC-6, AR-04 AC-5), `ac_drive.rs` (the L1d parts), `ac_engine_prop.rs` (FR-SYN-20 AC-14; D-2756).
 - `app/e2e-android/android_sync.ac.test.ts`: FR-SYN-21 AC-1, AC-2; FR-VLT-01 AC-30…AC-32; FR-VLT-03 AC-7; FR-SYN-06 AC-61; FR-SYN-07 AC-4; FR-STO-07 AC-18; FR-SET-01 AC-15, AC-16; FR-UX-07 AC-19; FR-UX-08 AC-32; FR-SYN-20 AC-13; NFR-SEC-01 AC-7, AC-8; AR-08 AC-9.
 - `app/e2e-android/nightly_android_sync.ac.test.ts`: FR-SYN-02 AC-19 (device part); NFR-PERF-08 AC-3.
 - The L5p tests are `app/webkit/phone_sync_*.ac.test.ts`, on WebKit and Chromium (D-2009). The APK checks are in `tools/qa/test/apk_check.ac.test.ts`; AR-08 AC-8's L1 part is in `app/test/release_plan.ac.test.ts`.
@@ -631,7 +639,7 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 
 | Requirement / rule | Criteria | Decisions (points) |
 | --- | --- | --- |
-| FR-SYN-20 | AC-1…AC-15 (15) | D-2001, D-2005, plan §3.4, §5; D-2700, D-2705, D-2706, D-2710, D-2711, D-2714, D-2716…D-2724, D-2730 (AP-2200, AP-2205, AP-2206, AP-2210, AP-2211, AP-2214, AP-2216…AP-2224, AP-2230) |
+| FR-SYN-20 | AC-1…AC-16 (16) | D-2001, D-2005, plan §3.4, §5; D-2700, D-2705, D-2706, D-2710, D-2711, D-2714, D-2716…D-2724, D-2730 (AP-2200, AP-2205, AP-2206, AP-2210, AP-2211, AP-2214, AP-2216…AP-2224, AP-2230) |
 | FR-SYN-21 | AC-1, AC-2 (2) | D-2003, D-2004; D-2708 (AP-2208) |
 | FR-VLT-01 | AC-30…AC-32 (3) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209) |
 | FR-VLT-03, FR-ATT-01 | AC-6, AC-7; AC-18 (3) | plan §3.4; D-2711…D-2713 (AP-2211…AP-2213) |
