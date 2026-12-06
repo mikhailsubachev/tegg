@@ -127,7 +127,7 @@ fn client_id() -> Option<String> {
 /// release build has no such reader: the string exists only in this cfg.
 #[cfg(not(feature = "preview"))]
 fn test_remote(files_dir: &Path) -> Option<PathBuf> {
-    crate::mobile::test_env("TEGG_TEST_REMOTE").map(PathBuf::from).filter(|p| p.starts_with(files_dir))
+    crate::mobile::test_env("TEGG_TEST_REMOTE").map(PathBuf::from).map(|p| p.canonicalize().unwrap_or(p)).filter(|p| p.starts_with(files_dir))
 }
 
 fn plugin(app: &AppHandle) -> tauri::State<'_, TeggAndroid<Wry>> {
@@ -140,6 +140,11 @@ fn shell(app: &AppHandle) -> tauri::State<'_, SyncShell> {
 
 /// Called by `mobile::setup`: the sync state of the app (no request, no thread).
 pub(crate) fn setup(app: &AppHandle, files_dir: &Path) {
+    // `Vault::open` canonicalizes a vault's root, and Android's `filesDir` (`/data/user/0/<app>/files`) is a symlink to
+    // `/data/data/<app>/files`; the shell's roots use the same spelling, or an open synced vault reads as shared and its
+    // vault key (§6.1) differs from the pairing's.
+    let canonical = files_dir.canonicalize().unwrap_or_else(|_| files_dir.to_path_buf());
+    let files_dir = canonical.as_path();
     let tokens = Arc::new(PluginTokens(app.clone()));
     let clock = clock();
     let drive = || {
