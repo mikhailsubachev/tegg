@@ -182,8 +182,7 @@ test('fr_hom_02_ac26_query_entries_are_kept_not_shown', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-SYN-03 AC-26
 
-// Quarantined (@flaky, test-strategy §8.4, #167): flaky twice in push gates (2026-11-24, 2026-11-25) under load.
-test('fr_syn_03_ac26_pins_writes_check_the_base', { tag: ['@flaky'] }, async ({ page }) => {
+test('fr_syn_03_ac26_pins_writes_check_the_base', async ({ page }) => {
   for (const op of ['pin', 'unpin', 'move'] as const) {
     const ctx = await page.context().browser()!.newContext({ timezoneId: 'Europe/Prague' });
     const p = await ctx.newPage();
@@ -207,6 +206,9 @@ test('fr_syn_03_ac26_pins_writes_check_the_base', { tag: ['@flaky'] }, async ({ 
   await click(moreBtn(page), 'More');
   await click(menuItem(moreMenu(page), PIN), PIN);
   assert.ok(String(await eventually(() => pinsText(core), (t) => !!t && t.includes('Čajovna'))).includes('Čajovna'), 'an mtime-only change isn\'t a conflict (D-175)');
+  // D-2804 (#167): the app reads the pins again 300 ms after its own write's `vault:changed` (v1-pinned §2); the silent
+  // delete comes after that read, so the app hasn't seen it when Unpin is sent.
+  await eventually(async () => { const c = (await core.calls()).map((x) => x.cmd); return c.lastIndexOf('pins_get') > c.lastIndexOf('pins_apply'); }, (v) => v, 3000);
   await core.setFile(PINS, null, { silent: true });
   await (await must(rowAt(page, 0), 'row')).hover();
   await click(section(page).getByRole('button', { name: 'Unpin Rozpočet 2027', exact: true }), 'Unpin');
