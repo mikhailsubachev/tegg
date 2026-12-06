@@ -297,3 +297,42 @@ fn bug_and4qa_fr_syn_20_stat_error_stops_the_run() {
     assert_eq!(r.outcome, RunOutcome::Settled, "without the error the run settles: {r:?}");
     assert_eq!(fx.trashes(), 0, "still zero trashes");
 }
+
+// §23.4 (D-2796): a download whose Drive entry is unchanged since listing is checked against its `md5Checksum` before
+// it is committed; a mismatch is retried once. `MemRemote::corrupt_next_download` serves other bytes once while the
+// entry keeps the right checksum.
+#[test]
+fn bug_and4qa_fr_fmt_07_download_checked_against_md5() {
+    let fx = setup();
+    let mac = "---\ntitle: Výlet\n---\nPlán cesty z Macu: Šumava.\n".as_bytes().to_vec();
+    let id = fx.remote.id_at(&fx.folder, VYLET).expect("Výlet on Drive");
+    fx.remote.edit(&id, &mac);
+    fx.remote.corrupt_next_download(&id);
+    let mut bad = mac.clone();
+    if let Some(x) = bad.last_mut() {
+        *x ^= 0x55;
+    }
+    assert_ne!(bad, mac, "setup: the corrupted bytes differ");
+    // Watch the file at its path while the run goes.
+    let stop = Arc::new(AtomicBool::new(false));
+    let (s2, path) = (stop.clone(), fx.root.join(VYLET));
+    let bad2 = bad.clone();
+    let watch = std::thread::spawn(move || {
+        let mut seen_bad = false;
+        while !s2.load(Ordering::SeqCst) {
+            if std::fs::read(&path).ok().as_deref() == Some(bad2.as_slice()) {
+                seen_bad = true;
+            }
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        seen_bad
+    });
+    let r = fx.engine.run(&fx.vault, RunMode::Full);
+    stop.store(true, Ordering::SeqCst);
+    let seen_bad = watch.join().expect("the watcher");
+    assert!(!seen_bad, "the file at its path never holds the corrupted bytes");
+    assert_eq!(r.outcome, RunOutcome::Settled, "the run settles: {r:?}");
+    let downloads = fx.remote.log().iter().filter(|(op, i, _)| *op == RemoteOp::Download && i.as_ref() == Some(&id)).count();
+    assert_eq!(downloads, 2, "the download is retried once after the checksum mismatch");
+    assert_eq!(std::fs::read(fx.root.join(VYLET)).ok(), Some(mac), "Výlet holds Drive's bytes");
+}

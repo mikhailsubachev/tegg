@@ -39,6 +39,8 @@ struct Faults {
     offline: bool,
     full: bool,
     revoked: bool,
+    /// Ids whose next download serves other bytes of the same length (contract §23.4, D-2796).
+    corrupt: Vec<String>,
 }
 
 struct Inner {
@@ -350,6 +352,11 @@ impl MemRemote {
         let at = g.calls + k;
         g.on_call.push((at, f));
     }
+    /// The next download of `id` serves corrupted bytes (the same length, one byte changed) while its entry keeps
+    /// the right `md5Checksum`: a transfer error the engine must catch (contract §23.4, D-2796). One download only.
+    pub fn corrupt_next_download(&self, id: &RemoteId) {
+        lock(&self.faults).corrupt.push(id.0.clone());
+    }
     pub fn offline(&self, on: bool) {
         lock(&self.faults).offline = on;
     }
@@ -487,6 +494,26 @@ impl Remote for MemRemote {
                 return Err(RemoteError::Other("not a file with content".into()));
             }
             n.bytes.clone()
+        };
+        let corrupt = {
+            let mut f = lock(&self.faults);
+            match f.corrupt.iter().position(|c| *c == id.0) {
+                Some(i) => {
+                    f.corrupt.remove(i);
+                    true
+                }
+                None => false,
+            }
+        };
+        let bytes = if corrupt {
+            let mut b = bytes;
+            match b.last_mut() {
+                Some(x) => *x ^= 0x55,
+                None => b.push(0x55),
+            }
+            b
+        } else {
+            bytes
         };
         out.write_all(&bytes).map_err(|e| RemoteError::Other(e.to_string()))?;
         Ok(bytes.len() as u64)

@@ -11,10 +11,10 @@ use std::path::PathBuf;
 use serde_json::Value;
 use tegg_app_lib::commands::{ANDROID, ANDROID_ONLY, DESKTOP};
 
-/// RA26, contract §10.1, in order.
+/// RA26, contract §10.1, in order; then §23.1's `sync_held` (AC-Test-Change D-2797, approved by the owner).
 const SYNC: &[&str] = &[
     "sync_state", "sync_now", "sync_signal", "sync_sign_in", "sync_folders", "sync_preview", "sync_pair", "sync_settings_set", "sync_sign_out", "sync_fetch",
-    "sync_remove_vault", "sync_conflict_keep",
+    "sync_remove_vault", "sync_conflict_keep", "sync_held",
 ];
 
 fn perm(cmd: &str) -> String {
@@ -44,7 +44,7 @@ fn capabilities() -> Vec<(String, Option<Vec<String>>, Vec<String>, BTreeSet<Str
 fn fr_syn_21_ac1_sync_commands_are_android_only() {
     let only: Vec<&str> = ANDROID_ONLY.to_vec();
     let tail: Vec<&str> = only.iter().copied().filter(|c| c.starts_with("sync_")).collect();
-    assert_eq!(tail, SYNC, "ANDROID_ONLY lists RA26's twelve sync commands in §10.1's order");
+    assert_eq!(tail, SYNC, "ANDROID_ONLY lists RA26's twelve sync commands in §10.1's order, then sync_held (§23.1)");
     let at = only.iter().position(|c| *c == "sync_state").unwrap_or(0);
     assert_eq!(&only[at..], SYNC, "they come after AND-3's commands, at the end of ANDROID_ONLY");
     for c in SYNC {

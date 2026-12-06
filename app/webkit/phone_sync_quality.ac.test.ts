@@ -40,7 +40,7 @@ const mediaVault = () => syncVault((files, bin) => {
 });
 
 /** AND-4's surfaces, each in a fresh page. */
-async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Promise<void>, o: Opts = {}) {
+async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Promise<void>, o: Opts = {}, more: { deletionsHeld?: boolean } = {}) {
   // `shows`: the surface's own controls, checked before `fn` runs (a positive control: a page without them isn't
   // that surface).
   const open = async (how: string, opts: Opts, shows: string[], then?: (page: Page, core: Awaited<ReturnType<typeof startSyncPhone>>) => Promise<void>) => {
@@ -57,6 +57,10 @@ async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Pr
   };
   for (const status of ['upToDate', 'syncing', 'offline', 'retrying', 'paused', 'needsSignIn', 'folderGone', 'driveFull', 'signedOut'] as const) {
     await open(`settings/sync (${status})`, { route: 'settings/sync', sync: syncFake({ status, remaining: status === 'syncing' ? 12 : 0, pending: 3, skipped: SKIPPED, remoteOnly: [{ path: P.png, size: 41_000 }] }) }, ['[data-command="sync.auto"]', '[data-command="sync.allAttachments"]']);
+  }
+  // RA24's Deletions held (contract §23.1; AC-Test-Change D-2797, approved by the owner): FR-UX-05 AC-32's statuses.
+  if (more.deletionsHeld) {
+    await open('settings/sync (deletionsHeld)', { route: 'settings/sync', sync: syncFake({ status: 'deletionsHeld', held: 21, pending: 3, skipped: SKIPPED, remoteOnly: [{ path: P.png, size: 41_000 }] }) }, ['[data-command="sync.heldTrash"]', '[data-command="sync.heldDownload"]']);
   }
   await open('settings/sync/skipped', { route: 'settings/sync/skipped', sync: syncFake({ skipped: SKIPPED }) }, ['main >> text=Zápis z porady']);
   await open('sync/setup: sign in', { route: 'sync/setup', sync: syncFake({ account: null, status: 'signedOut', signedIn: false }) }, ['[data-command="sync.signIn"]']);
@@ -147,7 +151,7 @@ test('fr_ux_05_ac32_contrast_on_sync_surfaces', async ({ browser }) => {
       assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), theme, `${how}: the ${theme} theme`);
       assert.deepEqual(await axeContrast(page), [], `${theme}, ${how}: axe color-contrast reports no violation`);
       if (theme === 'dark') assert.deepEqual(await colourLeaks(page, 'dark'), [], `dark, ${how}: no light colour (FR-UX-05 AC-5)`);
-    }, { uiState: ui({ theme }) });
+    }, { uiState: ui({ theme }) }, { deletionsHeld: true });
   }
 });
 
