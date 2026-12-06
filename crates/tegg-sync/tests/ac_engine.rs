@@ -1836,7 +1836,7 @@ fn fr_syn_07_ac4_everything_works_offline() {
         assert_eq!(r.outcome, RunOutcome::Stopped(SyncStatus::Offline), "{p}: the run is Offline");
         fx.reopen(); // the session ends with a kill
     }
-    assert_eq!(fx.engine.pending(&fx.vault), 3, "`3 changes aren't on Google Drive yet`");
+    assert_eq!(fx.engine.pending(&fx.vault).ok(), Some(3), "`3 changes aren't on Google Drive yet`");
     fx.remote.offline(false);
     fx.remote.clear_log();
     fx.settle("the network back");
@@ -1844,7 +1844,7 @@ fn fr_syn_07_ac4_everything_works_offline() {
     for (p, t) in edits {
         assert_eq!(fx.drive(p), Some(t.as_bytes().to_vec()), "{p} is on Drive");
     }
-    assert_eq!(fx.engine.pending(&fx.vault), 0, "nothing pending");
+    assert_eq!(fx.engine.pending(&fx.vault).ok(), Some(0), "nothing pending");
 }
 
 // ================================================================================================ FR-FMT-07, FR-FMT-12
@@ -2087,7 +2087,7 @@ fn fr_set_01_ac16_engine_pending_and_resume() {
     let fx = setup();
     fx.save(ROZ, b"Vlak 402 K\xc4\x8d.\n");
     fx.save(BEZ, b"Zm\xc4\x9bna.\n");
-    assert_eq!(fx.engine.pending(&fx.vault), 2, "two changes aren't on Google Drive yet");
+    assert_eq!(fx.engine.pending(&fx.vault).ok(), Some(2), "two changes aren't on Google Drive yet");
     // Signed out (the token revoked): the sync state stays; signing in again resumes with only the pending changes.
     fx.remote.revoked(true);
     let r = fx.run();
@@ -2098,5 +2098,5 @@ fn fr_set_01_ac16_engine_pending_and_resume() {
     let mut ops: Vec<RemoteOp> = fx.xfers().into_iter().map(|(op, _, _)| op).collect();
     ops.sort_by_key(|o| format!("{o:?}"));
     assert_eq!(ops, vec![RemoteOp::Update, RemoteOp::Update], "only the pending changes");
-    assert_eq!(fx.engine.pending(&fx.vault), 0, "nothing pending");
+    assert_eq!(fx.engine.pending(&fx.vault).ok(), Some(0), "nothing pending");
 }

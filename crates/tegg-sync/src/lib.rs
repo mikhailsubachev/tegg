@@ -16,7 +16,7 @@ mod transport;
 pub use adapter::DriveSync;
 pub use clock::{Clock, SystemClock};
 pub use engine::{
-    ConflictKind, Crash, Engine, EngineOptions, FetchError, HookPoint, Hooks, Keep, Progress, RemoteOnly, RunMode, RunOutcome, RunReport, SkippedItem,
+    ConflictKind, Crash, Engine, EngineOptions, FetchError, HeldChoice, HookPoint, Hooks, Keep, Progress, RemoteOnly, RunMode, RunOutcome, RunReport, SkippedItem,
     SyncConflict, SyncStatus, Transfers,
 };
 pub use overlay::SyncedFs;

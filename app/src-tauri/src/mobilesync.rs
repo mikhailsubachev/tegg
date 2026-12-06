@@ -310,6 +310,8 @@ fn status_name(s: &SyncStatus) -> (&'static str, usize) {
         SyncStatus::FolderGone | SyncStatus::NotPaired => ("folderGone", 0),
         SyncStatus::DriveFull => ("driveFull", 0),
         SyncStatus::SignedOut => ("signedOut", 0),
+        // §23.1 STUB for the red tests (D-2792): the engine never holds yet.
+        SyncStatus::DeletionsHeld { count } => ("deletionsHeld", *count),
     }
 }
 
@@ -752,7 +754,7 @@ pub(crate) async fn sync_state(app: AppHandle) -> Result<SyncStateDto, IpcError>
         };
         let e = &w.engine;
         let (status, remaining) = shown_status(&sh, Some(e));
-        let pending = crate::core(&app.state::<AppState>()).map(|c| e.pending(c.vault())).unwrap_or(0);
+        let pending = crate::core(&app.state::<AppState>()).map(|c| e.pending(c.vault()).unwrap_or(0)).unwrap_or(0);
         let settings = e.settings();
         let remote_only: Vec<RemoteFileDto> = e.remote_only().into_iter().map(|r| RemoteFileDto { path: r.path, size: r.size }).collect();
         let skipped: Vec<SkippedItemDto> = e.skipped().into_iter().map(|s| SkippedItemDto { name: s.name, path: s.path, kind: skipped_kind(&s.kind).into() }).collect();
@@ -807,7 +809,7 @@ pub(crate) async fn sync_signal(app: AppHandle, signal: String, run_id: Option<u
         "hidden" => {
             let pending = blocking({
                 let (app, w) = (app.clone(), w.clone());
-                move || crate::core(&app.state::<AppState>()).map(|c| w.engine.pending(c.vault()) > 0).unwrap_or(false)
+                move || crate::core(&app.state::<AppState>()).map(|c| w.engine.pending(c.vault()).map(|n| n > 0).unwrap_or(false)).unwrap_or(false)
             })
             .await?;
             w.send(Msg::Trigger(Trigger::Background { pending }, "hidden"));
@@ -1043,7 +1045,7 @@ pub(crate) async fn sync_remove_vault(app: AppHandle) -> Result<(), IpcError> {
     blocking(move || {
         let w = open_worker(&app)?;
         let core = crate::core(&app.state::<AppState>())?;
-        let count = w.engine.pending(core.vault()) + w.engine.conflicts().len();
+        let count = w.engine.pending(core.vault()).unwrap_or(0) + w.engine.conflicts().len(); // §23.3 STUB: CantCheck not yet
         if count > 0 {
             return Err(IpcError { count: Some(count as u32), ..err("NotSynced", count) });
         }
@@ -1096,5 +1098,6 @@ fn _fetch_error(e: FetchError) -> IpcError {
         FetchError::NotRemoteOnly => err("NotRemoteOnly", "the file is on this phone"),
         FetchError::TooLarge => err("TooLarge", "large files download from a tap"),
         FetchError::Offline => err("Offline", "Google Drive can't be reached"),
+        FetchError::NotPaired => err("NotPaired", "the vault isn't paired"),
     }
 }

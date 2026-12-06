@@ -68,6 +68,15 @@ pub enum SyncStatus {
     DriveFull,
     SignedOut,
     NotPaired,
+    /// §23.1 (D-2792): a run held more trashes than the brake allows. STUB for the red tests: never produced yet.
+    DeletionsHeld { count: usize },
+}
+
+/// §23.1 (D-2792): the owner's choice for held deletions. STUB for the red tests.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HeldChoice {
+    Trash,
+    Download,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -137,6 +146,8 @@ pub enum FetchError {
     /// Over 100,000,000 bytes without a tap.
     TooLarge,
     Offline,
+    /// §23.3 (D-2796): the engine was retired. STUB for the red tests: never produced yet.
+    NotPaired,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -249,6 +260,7 @@ pub(crate) fn status_name(s: &SyncStatus) -> &'static str {
         SyncStatus::DriveFull => "driveFull",
         SyncStatus::SignedOut => "signedOut",
         SyncStatus::NotPaired => "notPaired",
+        SyncStatus::DeletionsHeld { .. } => "deletionsHeld",
     }
 }
 
@@ -386,10 +398,24 @@ impl Engine {
         exec::fetch(self, vault, path, tap)
     }
 
-    /// Stat only, hashes only what moved (RA23).
-    pub fn pending(&self, vault: &Vault) -> usize {
+    /// Stat only, hashes only what moved (RA23). §23.3: `Err` when the count can't be read (STUB: never `Err` yet).
+    pub fn pending(&self, vault: &Vault) -> std::io::Result<usize> {
         let records = lock(&self.shared).snap.records.clone();
-        scan::pending(vault, &records)
+        Ok(scan::pending(vault, &records))
+    }
+
+    /// §23.3 (D-2796). STUB for the red tests: does nothing yet.
+    pub fn retire(&self) {}
+
+    /// §23.1 (D-2792): the held paths. STUB for the red tests: none yet.
+    pub fn held(&self) -> Vec<String> {
+        Vec::new()
+    }
+
+    /// §23.1 (D-2792). STUB for the red tests: a plain run, nothing resolved yet.
+    pub fn resolve_held(&self, vault: &Vault, choice: HeldChoice) -> RunReport {
+        let _ = choice;
+        self.run(vault, RunMode::Full)
     }
 
     pub fn status(&self) -> SyncStatus {
