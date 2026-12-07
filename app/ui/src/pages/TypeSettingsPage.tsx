@@ -216,7 +216,12 @@ export function TypeSettingsPage({ typeKey, types, refresh, heading, onDeleted, 
   }, [typeKey]);
   useEffect(() => { reload(); }, [refresh]);
   // R99 F2: the deleted-type view takes the focus (its heading), so Undo and Open Trash are the next Tab stops.
-  useEffect(() => { if (type === null && deletedTypes.has(nfc(typeKey))) heading.current?.focus(); }, [type]);
+  // D-2807, issue 192: the read can answer after a dialog opened (the palette): the focus stays in that dialog.
+  useEffect(() => {
+    if (type !== null || !deletedTypes.has(nfc(typeKey))) return;
+    if (document.activeElement?.closest('[role="dialog"], [role="alertdialog"]')) return;
+    heading.current?.focus();
+  }, [type]);
 
   // No heading until the type is read: the focus goes to the real heading after navigation (D-130).
   if (type === undefined) return <div className="page-column" />;
