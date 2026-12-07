@@ -204,15 +204,27 @@ test('fr_edt_01_ac19_keyboard_input_matches_the_desktop', async () => {
   assert.ok(await eventually(() => imeShown(), (s) => s, 1500), 'the keyboard');
   await sleep(300);
   // after [[Cíl]]: the text ` a ` right after the chip (the tag is its own node), as the L5p twin (D-2554, D-2568)
+  // the test IME's edits are applied after its broadcast returns: each one shows in the body before the next caret
+  // move, or it lands where that move put the caret (D-2560, D-2809)
+  // the body's elements and text: a Backspace that lifts an item out of its list changes the structure, not the text
+  const bodyText = () => v.eval<string>(`(function f(n) { return n.nodeType === 3 ? n.textContent : '<' + n.nodeName + '>' + [...n.childNodes].map(f).join('') + '</>'; })(document.querySelector('${BODY}'))`);
   for (const [text, off] of [['Konec.', 0], [' a ', 0], ['první', 0], ['chléb', 0], ['Nákup', 0]] as const) {
     await caretIn(v, text, off);
+    await sleep(100);
+    const before = await bodyText();
     if (text === 'Konec.' || text === 'první') imeDelete(1, 0); else imeKey(KEYCODE_DEL);
+    // at the start of the first block (Nákup) there is nothing to delete: the last step changes nothing
+    if (text === 'Nákup') await sleep(500);
+    else assert.ok(await eventually(bodyText, (x) => x !== before, 2000, 50) !== before, `(f) the Backspace at ${JSON.stringify(text)} shows`);
   }
   t = await waitFile(`${vault}/${PSANI}`, (x) => !x.includes('[[Cíl]]'), 4000);
   assert.ok(!t.includes('[[Cíl]]'), '(f) the chip goes as a whole');
   // (g) triggers through commitText and inside a composition open their panels
   ({ v } = await openEdit());
   await tapWord(v, 'Konec');
+  // the tap's own caret lands with the keyboard: wait for it and ~300 ms before placing the caret (D-2557, D-2809)
+  assert.ok(await eventually(() => imeShown(), (s) => s, 1500), 'the keyboard');
+  await sleep(300);
   await caretIn(v, 'Konec.', 'end');
   imeCommit(' [[');
   assert.ok(await v.waitFor('[role="listbox"][aria-label="Link suggestions"]', 1500), '(g) [[ by commitText opens Link suggestions');
@@ -325,6 +337,9 @@ test('fr_edt_06_ac13_choose_and_create_on_the_phone', async () => {
   ready();
   const { v, vault } = await openEdit();
   await tapWord(v, 'Konec');
+  // the tap's own caret lands with the keyboard: wait for it and ~300 ms before placing the caret (D-2557, D-2809)
+  assert.ok(await eventually(() => imeShown(), (s) => s, 1500), 'the keyboard');
+  await sleep(300);
   await caretIn(v, 'Konec.', 'end');
   imeCommit(' [[Nová stránka');
   assert.ok(await v.waitFor('[aria-label="Link suggestions"] [role="option"]', 2000), 'the panel');
