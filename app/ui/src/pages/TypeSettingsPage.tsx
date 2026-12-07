@@ -144,11 +144,14 @@ function TextSetting({ label, value, disabled, desc, descAsText, multiline, chec
 function useTypeWriter(key: string, setType: (t: TypeDto) => void, latest: React.MutableRefObject<TypeDto | null>) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
+  /** Writes sent so far: a read started before one of them is older than what the page shows (D-2805). */
+  const sent = useRef(0);
   const [save, setSave] = useState<Save>('saved');
   const [conflict, setConflict] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string | null>>({});
   const send = useCallback((ops: TypeOpDto[], field: string, fieldId: string = field): Promise<boolean> => {
     pending.current++;
+    sent.current++;
     setSave('saving');
     const run = queue.current.then(async () => {
       const cur = latest.current;
@@ -156,7 +159,9 @@ function useTypeWriter(key: string, setType: (t: TypeDto) => void, latest: React
       try {
         const r = await ipc.typePatch(key, cur.exists ? cur.version : null, ops);
         latest.current = r;
-        setType(r);
+        // D-2806, issue 189: the page already shows the queued writes' changes; an earlier answer drawn now would put
+        // back an older order (a second ⌥↑ would then move from it). The last write's answer is drawn.
+        if (pending.current === 1) setType(r);
         setErrors((x) => ({ ...x, [fieldId]: null }));
         setConflict(null);
         return true;
@@ -179,7 +184,7 @@ function useTypeWriter(key: string, setType: (t: TypeDto) => void, latest: React
     queue.current = run.catch(() => false);
     return run;
   }, [key]);
-  return { send, save, setSave, conflict, setConflict, errors, setErrors, pending };
+  return { send, save, setSave, conflict, setConflict, errors, setErrors, pending, sent };
 }
 
 export function TypeSettingsPage({ typeKey, types, refresh, heading, onDeleted, onOpenTrash, request, onAddView }: {
@@ -202,7 +207,11 @@ export function TypeSettingsPage({ typeKey, types, refresh, heading, onDeleted, 
   const setType = useCallback((x: TypeDto) => { latest.current = x; setTypeState(x); }, []);
   const w = useTypeWriter(typeKey, setType, latest);
   const reload = useCallback(() => {
-    ipc.typeGet(typeKey).then((x) => { if (w.pending.current) return; latest.current = x; setTypeState(x); }, () => setTypeState(null));
+    // D-2805, issue 189: a read that ran beside a write (pending when it started, sent while it ran, or pending when it
+    // answers) may hold the file from before that write; the write's own answer is drawn instead.
+    const at = w.sent.current;
+    const busy = w.pending.current > 0;
+    ipc.typeGet(typeKey).then((x) => { if (busy || w.pending.current || w.sent.current !== at) return; latest.current = x; setTypeState(x); }, () => setTypeState(null));
     ipc.typeUsage(typeKey).then(setUsage, () => setUsage(null));
   }, [typeKey]);
   useEffect(() => { reload(); }, [refresh]);

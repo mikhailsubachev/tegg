@@ -2013,14 +2013,17 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       if (typeof x.graphCancel === 'function') { const c = x.graphCancel; x.graphCancel = null; c(); }
       if (x.graphNotReady) throw err('NotReady', 'fake: the index is being built');
       const ms = Number(x.graphDelayMs ?? 0);
+      if (!state.vault) throw err('NoVault', 'fake: no vault');
+      // D-2804 (#157): the walk in Node runs while the delay runs, so `graphDelay(ms)` is the answer's time, not ms plus a
+      // round trip to Node that a loaded machine stretches past the UI's 300 ms loading threshold.
+      const walk = w.__teggGraph('graph_neighbourhood', a ?? {}, state.vault.files, Object.keys(x.bin ?? {}));
       if (ms > 0) {
         await new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => { x.graphCancel = null; resolve(); }, ms);
           x.graphCancel = () => { clearTimeout(timer); reject(err('Cancelled', 'fake: a newer graph request')); };
-        });
+        }).catch((e) => { void walk.catch(() => {}); throw e; });
       }
-      if (!state.vault) throw err('NoVault', 'fake: no vault');
-      const r = await w.__teggGraph('graph_neighbourhood', a ?? {}, state.vault.files, Object.keys(x.bin ?? {}));
+      const r = await walk;
       if (r.error) throw r.error;
       return r.result;
     },
