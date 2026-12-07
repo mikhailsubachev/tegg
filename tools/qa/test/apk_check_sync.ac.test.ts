@@ -16,9 +16,10 @@ type Facts = {
   package: string; versionName: string; versionCode: number; minSdk: number; targetSdk: number; label: string; debuggable: boolean;
   permissions: string[]; allowBackup: boolean | null; dataExtractionRules: { cloudBackup: string[]; deviceTransfer: string[] } | null;
   signers: { subject: string; sha256: string }[]; schemes: number[]; entries: string[]; libHasTestEnv: boolean;
-  dexClasses: string[]; services: { name: string; actions: string[] }[]; receivers: { name: string; actions: string[] }[];
+  dexClasses: string[]; services: Service[]; receivers: { name: string; actions: string[] }[];
   libHasClientId: boolean; libHasTestRemote: boolean;
 };
+type Service = { name: string; actions: string[]; exported?: boolean | null; foregroundServiceType?: string | null };
 type Expect = { kind: 'release' | 'test'; version?: string; signerSha256?: string };
 type Check = (facts: Facts, expect: Expect) => string[];
 
@@ -34,22 +35,25 @@ async function checker(): Promise<Check> {
 const OWNER = 'a1'.repeat(32);
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
 const LIBS = ['lib/arm64-v8a/libtegg_app_lib.so', 'lib/arm64-v8a/libc++_shared.so'];
+/** D-2810: the sync service's three permissions, in both APKs. */
+const SERVICE_PERMS = ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'POST_NOTIFICATIONS'].map((p) => `android.permission.${p}`);
+const SYNC_SERVICE = (): Service => ({ name: 'app.tegg.android.SyncService', actions: [], exported: false, foregroundServiceType: 'dataSync' });
 const DEX = ['app/tegg/preview/MainActivity', 'app/tegg/android/TeggStoragePlugin', 'androidx/browser/customtabs/CustomTabsIntent'];
 
 function release(): Facts {
   return {
     package: 'app.tegg.preview', versionName: '0.6.0', versionCode: 6000, minSdk: 30, targetSdk: 35, label: 'Tegg', debuggable: false,
-    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.INTERNET', 'app.tegg.preview.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
+    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.INTERNET', ...SERVICE_PERMS, 'app.tegg.preview.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
     allowBackup: false, dataExtractionRules: { cloudBackup: [...DOMAINS], deviceTransfer: [...DOMAINS] },
     signers: [{ subject: 'CN=Tegg, O=Tegg', sha256: OWNER }], schemes: [2, 3],
     entries: ['AndroidManifest.xml', 'classes.dex', 'assets/index.html', ...LIBS], libHasTestEnv: false,
-    dexClasses: [...DEX], services: [], receivers: [], libHasClientId: true, libHasTestRemote: false,
+    dexClasses: [...DEX], services: [SYNC_SERVICE()], receivers: [], libHasClientId: true, libHasTestRemote: false,
   };
 }
 function testApk(): Facts {
   return {
     ...release(), package: 'app.tegg.desktop', versionName: '0.0.1', versionCode: 1, debuggable: true, libHasTestEnv: true,
-    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', 'app.tegg.desktop.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
+    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', ...SERVICE_PERMS, 'app.tegg.desktop.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
     signers: [{ subject: 'CN=Tegg test key', sha256: 'b2'.repeat(32) }],
     dexClasses: DEX.map((c) => c.replace('app/tegg/preview/', 'app/tegg/desktop/')), libHasClientId: false, libHasTestRemote: true,
   };
@@ -66,8 +70,15 @@ const both = [['release', release, REL], ['test', testApk, TEST]] as const;
 
 test('nfr_sec_01_ac6_internet_only_in_the_release_apk', async () => {
   const check = await checker();
-  assert.deepEqual(check(release(), REL), [], 'the release APK: MANAGE_EXTERNAL_STORAGE, INTERNET and its own namespace pass');
-  assert.deepEqual(check(testApk(), TEST), [], 'the test APK: AND-1\'s list, no INTERNET, passes');
+  assert.deepEqual(check(release(), REL), [], 'the release APK: MANAGE_EXTERNAL_STORAGE, INTERNET, the sync service\'s three and its own namespace pass');
+  assert.deepEqual(check(testApk(), TEST), [], 'the test APK: AND-1\'s list with the sync service\'s three, no INTERNET, passes');
+  for (const [name, base, exp] of both) {
+    for (const p of SERVICE_PERMS) {
+      const f = base();
+      f.permissions = f.permissions.filter((x) => x !== p);
+      fails(check, f, exp, new RegExp(`${p.replace(/\./g, '\\.')}\\b`), `${name} without ${p} (exactly these entries, D-2810)`);
+    }
+  }
   const noNet = release();
   noNet.permissions = noNet.permissions.filter((p) => !p.endsWith('.INTERNET'));
   fails(check, noNet, REL, /INTERNET/, 'release without INTERNET (exactly these entries)');
@@ -90,7 +101,9 @@ test('nfr_sec_01_ac6_internet_only_in_the_release_apk', async () => {
 test('fr_syn_20_ac13_nothing_runs_while_closed_apk', async () => {
   const check = await checker();
   for (const [name, base, exp] of both) {
-    for (const p of ['RECEIVE_BOOT_COMPLETED', 'FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM']) {
+    assert.deepEqual(check(base(), exp), [], `${name}: the sync service (exported="false", dataSync) and its three permissions pass (D-2810)`);
+    const forbidden = ['RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM', 'WAKE_LOCK', 'FOREGROUND_SERVICE_LOCATION', 'FOREGROUND_SERVICE_SPECIAL_USE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'FOREGROUND_SERVICE_CONNECTED_DEVICE'];
+    for (const p of forbidden) {
       const f = base();
       f.permissions.push(`android.permission.${p}`);
       fails(check, f, exp, new RegExp(`android\\.permission\\.${p}\\b`), `${name} with ${p}`);
@@ -98,15 +111,31 @@ test('fr_syn_20_ac13_nothing_runs_while_closed_apk', async () => {
     const boot = base();
     boot.receivers = [{ name: 'app.tegg.android.BootReceiver', actions: ['android.intent.action.BOOT_COMPLETED'] }];
     fails(check, boot, exp, /BOOT_COMPLETED/, `${name}: a receiver for BOOT_COMPLETED`);
-    const svc = base();
-    svc.services = [{ name: 'app.tegg.android.SyncService', actions: [] }];
-    fails(check, svc, exp, /app\.tegg\.android\.SyncService/, `${name}: a service of Tegg's`);
+    const none = base();
+    none.services = [];
+    fails(check, none, exp, /app\.tegg\.android\.SyncService/, `${name}: no SyncService (exactly one service of Tegg's own code)`);
+    const second = base();
+    second.services = [...second.services, { name: 'app.tegg.android.OtherService', actions: [], exported: false, foregroundServiceType: 'dataSync' }];
+    fails(check, second, exp, /app\.tegg\.android\.OtherService/, `${name}: a second service of Tegg's own code`);
+    const renamed = base();
+    renamed.services = [{ ...SYNC_SERVICE(), name: 'app.tegg.android.SyncWorker' }];
+    fails(check, renamed, exp, /app\.tegg\.android\.SyncWorker|app\.tegg\.android\.SyncService/, `${name}: Tegg's one service under another name`);
+    for (const exported of [true, null]) {
+      const f = base();
+      f.services = [{ ...SYNC_SERVICE(), exported }];
+      fails(check, f, exp, /exported/, `${name}: SyncService with exported ${exported === null ? 'missing' : '"true"'}`);
+    }
+    for (const type of ['location', 'dataSync|location', 'specialUse', null]) {
+      const f = base();
+      f.services = [{ ...SYNC_SERVICE(), foregroundServiceType: type }];
+      fails(check, f, exp, /foregroundServiceType|dataSync/, `${name}: SyncService with foregroundServiceType ${type ?? 'missing'}`);
+    }
     const work = base();
     work.dexClasses = [...work.dexClasses, 'androidx/work/WorkManager'];
     fails(check, work, exp, /androidx\/work/, `${name}: WorkManager in the dex files`);
     const ok = base();
-    ok.services = [{ name: 'androidx.browser.customtabs.PostMessageService', actions: [] }];
-    assert.deepEqual(check(ok, exp), [], `${name}: a library's own service (not app.tegg.*) is allowed`);
+    ok.services = [...ok.services, { name: 'androidx.browser.customtabs.PostMessageService', actions: [] }];
+    assert.deepEqual(check(ok, exp), [], `${name}: a library's own service (not app.tegg.*) is allowed beside SyncService`);
   }
 });
 
