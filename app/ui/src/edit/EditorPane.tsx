@@ -72,7 +72,9 @@ export type EditAction =
   | 'turnIntoTask' | 'turnIntoObject' | 'addMedia' | 'mindmapMap' | 'mindmapList' | 'mindmapLayoutRight' | 'mindmapLayoutSpider' | 'insertQuery';
 
 export type EditorPaneApi = {
-  ed: TeggEditor | null; run: (a: EditAction) => void; focus: () => void; slashOpen: () => boolean;
+  ed: TeggEditor | null; run: (a: EditAction) => void; focus: () => void;
+  /** A typed command (`/`, `+`, a picker) or the `[[` / `@` link panel is open: the autosave waits (FR-EDT-03 AC-5, D-2808). */
+  slashOpen: () => boolean;
   /** D-247, D-255: the caret at the start of the first editable block (or of the heading `fragment`), without
    *  scrolling; false when nothing in the body is editable. Writes nothing. */
   caretToStart: (fragment?: string) => boolean;
@@ -1507,7 +1509,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     }));
     return true;
   };
-  useImperativeHandle(apiRef, () => ({ ed: edRef.current, run, focus: focusEditor, slashOpen: () => !!live.current.slash || !!pickerOpen.current || newObjOpen.current, caretToStart, caretAtLink, caretToEnd, embedBlocks, selectBlockAtTop, convertBlocked, jumpToHeading, refocus }), [run, edRef.current]);
+  useImperativeHandle(apiRef, () => ({ ed: edRef.current, run, focus: focusEditor, slashOpen: () => !!live.current.slash || live.current.suggest?.kind === 'link' || !!pickerOpen.current || newObjOpen.current, caretToStart, caretAtLink, caretToEnd, embedBlocks, selectBlockAtTop, convertBlocked, jumpToHeading, refocus }), [run, edRef.current]);
 
   // ------------------------------------------------------------------ keyboard in the editor (capture: before ProseMirror)
   const onKeyDownCapture = (e: React.KeyboardEvent) => {
