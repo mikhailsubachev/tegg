@@ -5,7 +5,7 @@
 // per call, no token). Ids are `d<inode>`. Test infrastructure only (TS-I1); written from the contract only (D-61).
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
-import { adb, eventually, quote, REPO, runAs, sleep, TEST_ID, type WebView } from './device.ts';
+import { adb, eventually, quote, REPO, runAs, sh, sleep, TEST_ID, uiDump, type WebView } from './device.ts';
 
 /** The remote's folder, relative to the app's data dir (`run-as` starts there) and absolute (for `test-env.json`). */
 export const REMOTE = 'files/drive-remote';
@@ -21,9 +21,12 @@ export const TOKENS = ['ya29.TEST-ACCESS', '1//TEST-REFRESH'];
 /** The `sync/` vault as the ACs build it: `shell/`, `new-empty/.tegg/`, `sync/` (README and `make-media.mjs` removed). */
 export const SYNC_FIXTURE = ['tests/fixtures/vaults/shell', 'tests/fixtures/vaults/new-empty/.tegg', 'tests/fixtures/vaults/sync'];
 
+/** §9.3's `ctl.json`; 0.11.1 (§24.3, D-2810): `delayMs` (each download, create and update waits that long) and a
+ *  `fail` item's `after` (the rule applies from that many calls of `op` on). */
 export type Ctl = {
   offline: boolean; full: boolean; revoked: boolean; folderGone: boolean;
-  fail: { op: string; status: number; times: number }[]; holdDownload: string | null;
+  fail: { op: string; status: number | string; times?: number; after?: number }[]; holdDownload: string | null;
+  delayMs?: number;
 };
 const CTL0: Ctl = { offline: false, full: false, revoked: false, folderGone: false, fail: [], holdDownload: null };
 
@@ -186,4 +189,52 @@ export async function pairVault(v: WebView, o: { path?: string[]; name?: string;
   await v.click('[data-command="sync.start"]');
   if (o.noWait) return;
   assert.ok(await v.waitFor('nav[aria-label="Main"]', o.openMs ?? 120_000), 'the synced vault opens (the phone frame)');
+}
+
+// ------------------------------------------------------------------------------------------------ the sync service (§24.1)
+
+export const SYNC_SERVICE = 'app.tegg.android.SyncService';
+/** `dumpsys activity services <id>`: whether `app.tegg.android.SyncService` is listed, and as a foreground service. */
+export function syncService(id = TEST_ID): { listed: boolean; foreground: boolean } {
+  const out = sh(`dumpsys activity services ${id}`, false);
+  const at = out.indexOf(SYNC_SERVICE);
+  if (at < 0) return { listed: false, foreground: false };
+  const rest = out.slice(at);
+  const next = rest.indexOf('* ServiceRecord{', 1);
+  return { listed: true, foreground: /isForeground=true/.test(next > 0 ? rest.slice(0, next) : rest) };
+}
+export type AppNotification = { channel: string; title: string };
+/** The app's posted notifications from `dumpsys notification --noredact` (its "Notification List" only): each
+ *  record's channel id and `android.title`. A red-test reading of the dump's text (reported). */
+export function appNotifications(id = TEST_ID): AppNotification[] {
+  const out = sh('dumpsys notification --noredact', false);
+  const start = out.indexOf('Notification List:');
+  if (start < 0) return [];
+  let list = out.slice(start);
+  const end = list.search(/\n\s*(Snoozed notifications|mEnqueuedNotifications|Archive|Notification history|ConditionProviders|mNotificationList)/i);
+  if (end > 0) list = list.slice(0, end);
+  return list.split('NotificationRecord(').slice(1).filter((r) => r.includes(`pkg=${id} `) || r.includes(`pkg=${id}\n`)).map((r) => ({
+    channel: /channel=([^\s)]+)/.exec(r)?.[1] ?? '',
+    title: /android\.title=\w*\s*\((.*)\)\s*$/m.exec(r)?.[1]?.trim() ?? '',
+  }));
+}
+/** The system's permission dialog (Android 13+'s `POST_NOTIFICATIONS` request) is on the screen. */
+export const permissionDialogShown = (): boolean => /com\.android\.permissioncontroller/.test(uiDump());
+/** Whether the permission dialog shows at any moment within `ms`. */
+export async function permissionDialogWithin(ms: number): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (permissionDialogShown()) return true;
+    await sleep(250);
+  }
+  return false;
+}
+/** POST_NOTIFICATIONS: `granted` (as `adb install -g` leaves it), `refused` (denied and fixed, so no dialog shows), or
+ *  `ask` (denied, flags cleared: a request shows the system dialog). Revoking a granted permission stops the app. */
+export function notificationPermission(state: 'granted' | 'refused' | 'ask', id = TEST_ID): void {
+  const p = 'android.permission.POST_NOTIFICATIONS';
+  sh(`pm clear-permission-flags ${id} ${p} user-set user-fixed`, false);
+  if (state === 'granted') { sh(`pm grant ${id} ${p}`, false); return; }
+  sh(`pm revoke ${id} ${p}`, false);
+  if (state === 'refused') sh(`pm set-permission-flags ${id} ${p} user-set user-fixed`, false);
 }

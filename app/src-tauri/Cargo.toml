@@ -64,6 +64,11 @@ jni = { version = "0.22", default-features = false }
 getrandom = "0.3"
 base64 = "0.22"
 
+# FR-SYN-20 AC-17's L4s part (contract android-sync §24.1): the host tests run the sync engine on `MemRemote` with the
+# shell's `ServiceGuard`. Tests only: the desktop build still has no sync code (FR-SYN-21 AC-1).
+[dev-dependencies]
+tegg-sync = { path = "../../crates/tegg-sync", features = ["fakes"] }
+
 # macOS: the mouse back/forward buttons, which WKWebView doesn't pass to the page (FR-NAV-03).
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"

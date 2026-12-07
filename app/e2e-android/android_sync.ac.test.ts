@@ -20,19 +20,27 @@
 // or trash (§4's `RemoteOp` names, any case); notes are opened through the Search page; the chooser is reached from an
 // open vault by the drawer's `Vault: <name>. Switch vault` → `Open folder as vault…` (AND-2 FR-VLT-01 AC-29); a
 // shared-storage vault is named to `sync_pair` by its path. Written from the ACs and the contract only (D-61).
+// 0.11.1 (D-2810, contract §24.1, §24.3; AC-Test-Change D-2810, approved by the owner): FR-SYN-20 AC-17 (a run keeps
+// going in the background under the foreground service `app.tegg.android.SyncService` with the notification
+// `Syncing {count} files…` on the channel `sync`; it stops within 2 s of the run's end, after an error too; with
+// notifications refused the run still ends in the background; the first pairing asks for notifications once).
+// Red-test readings (reported): the run's end is the moment `state.json` records every note (§6.2 writes it at the end
+// of a settled run) or `sync_state` reports `offline`; "refused" is POST_NOTIFICATIONS denied with the user-fixed flag
+// (no dialog); the dialog is the system's `com.android.permissioncontroller` window in `uiautomator dump`.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
-  adb, adbRoot, appops, back, clearPrivate, eventually, fileState, forceStop, home, install, pushShell, quote, RELEASE_ID, releaseApk,
+  adb, adbRoot, appops, back, clearPrivate, eventually, fileState, forceStop, foregroundPackage, home, install, pushShell, quote, RELEASE_ID, releaseApk,
   requireDevice, resume, runAs, sh, SHARED, sleep, socketsOf, start, TEST_APK, TEST_ID, uiDump, uidOf, webview, writeTestEnv, type WebView,
 } from './helpers/device.ts';
 import { amKill, caretIn, DRAWER, FRAME, ipcLogPath, ipcWrites, logcatMark, logcatSince, titleIs } from './helpers/phone.ts';
 import {
-  ACCOUNT, driveCtl, driveInit, driveMove, drivePut, driveRequests, driveTree, pairVault, privateState, readPrivate, REMOTE_ABS, shaTree,
-  SYNC_FIXTURE, syncedAbs, syncState, syncStateDir, TOKENS, waitSynced, writeRequests, type DriveRequest,
+  ACCOUNT, appNotifications, driveCtl, driveInit, driveMove, drivePut, driveRequests, driveTree, notificationPermission, pairVault,
+  permissionDialogWithin, privateState, readPrivate, REMOTE, REMOTE_ABS, shaTree, SYNC_FIXTURE, syncedAbs, syncService, syncState,
+  syncStateDir, TOKENS, waitSynced, writeRequests, type DriveRequest,
 } from './helpers/drive.ts';
 
 const views: WebView[] = [];
@@ -627,4 +635,158 @@ test('ar_08_ac9_fake_remote_only_in_the_test_apk', async () => {
   assert.doesNotMatch(setup, new RegExp(ACCOUNT.replace(/\./g, '\\.')), `and isn't signed in as ${ACCOUNT}`);
   assert.equal(sh(`ls -laR ${files}/drive-remote`, false), before, 'the fake remote\'s folder is untouched');
   adb(['shell', `am force-stop ${RELEASE_ID}`]);
+});
+
+// ------------------------------------------------------------------------------------------------ FR-SYN-20 AC-17 (LA)
+
+const BG = (i: number) => `Pages/Na pozadí ${String(i).padStart(2, '0')}.md`;
+const SIXTY = Array.from({ length: 60 }, (_, i) => BG(i + 1));
+/** 60 notes on Drive that the phone doesn't have (one `run-as`). */
+function driveSixty(): void {
+  const dir = `${REMOTE}/drive/Tegg/sync`;
+  runAs(TEST_ID, SIXTY.map((p, i) => `printf 'Poznámka na pozadí %s: Žluťoučký kůň úpěl ďábelské ódy.\\n' ${i + 1} > ${quote(`${dir}/${p}`)}`).join(' && '));
+}
+const SYNCING = /^Syncing \d+ files?…$/;
+/** `state.json`'s record paths (NFC). */
+function recordPaths(): string[] {
+  const dir = syncStateDir();
+  if (!dir) return [];
+  try { return Object.keys((JSON.parse(readPrivate(`${dir}/state.json`) || '{}') as { records?: Record<string, unknown> }).records ?? {}).map((p) => p.normalize('NFC')); } catch { return []; }
+}
+const recordsAll = () => { const r = new Set(recordPaths()); return SIXTY.every((p) => r.has(p)); };
+const bgDownloads = () => driveRequests().filter((r) => /^download/i.test(r.op) && /Na pozad/.test((r.path ?? '').normalize('NFC'))).length;
+type Watch = { service: boolean; foreground: boolean; titles: string[]; channels: string[] };
+/** Samples the service and the app's notifications until `done()` or `ms`; returns what it saw and when `done` held. */
+async function watchRun(done: () => boolean | Promise<boolean>, ms: number): Promise<{ seen: Watch; endedAt: number | null }> {
+  const seen: Watch = { service: false, foreground: false, titles: [], channels: [] };
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    const s = syncService();
+    seen.service ||= s.listed;
+    seen.foreground ||= s.foreground;
+    for (const n of appNotifications()) { seen.titles.push(n.title); seen.channels.push(n.channel); }
+    if (await done()) return { seen, endedAt: Date.now() };
+    await sleep(200);
+  }
+  return { seen, endedAt: null };
+}
+/** Neither the service nor a notification of the app within `ms` of `from`. */
+async function goneWithin(from: number, ms: number, what: string): Promise<void> {
+  const gone = await eventually(() => !syncService().listed && appNotifications().length === 0, (x) => x, ms + 1500, 150);
+  assert.ok(gone, `${what}: the service and the notification are gone`);
+  assert.ok(Date.now() - from <= ms + 1500, `${what}: within ${ms} ms after the run ended (${Date.now() - from} ms, sampling included)`);
+}
+function restoreNotifications() {
+  notificationPermission('granted');
+}
+
+test('fr_syn_20_ac17_run_keeps_going_in_the_background', { timeout: 600_000 }, async () => {
+  ready();
+  restoreNotifications();
+  const { v } = await paired();
+  driveSixty();
+  driveCtl({ delayMs: 250 });
+  await v.invoke('sync_now');
+  assert.ok((await eventually(bgDownloads, (n) => n >= 5, 30_000, 100)) >= 5, 'the run has made its 5th download');
+  home();
+  const tHome = Date.now();
+  const { seen, endedAt } = await watchRun(recordsAll, 60_000);
+  assert.notEqual(foregroundPackage(), TEST_ID, 'the app stayed in the background');
+  assert.ok(endedAt !== null && endedAt - tHome <= 60_000, `within 60 s after HOME the run ends in the background (records ${recordPaths().filter((p) => p.includes('Na pozad')).length}/60)`);
+  assert.ok(seen.service && seen.foreground, `while the run is going, dumpsys lists ${'app.tegg.android.SyncService'} as a foreground service (seen: ${JSON.stringify(seen)})`);
+  assert.ok(seen.channels.length > 0 && seen.channels.every((c) => c === 'sync'), `the app's notification is on the channel sync (${[...new Set(seen.channels)].join(', ')})`);
+  assert.ok(seen.titles.length > 0 && seen.titles.every((t) => SYNCING.test(t)), `its title is "Syncing {count} files…" (${[...new Set(seen.titles)].join(' | ')})`);
+  await goneWithin(endedAt!, 2000, 'after the run');
+  const local = shaTree(SYNCED);
+  const drive = driveTree('Tegg/sync');
+  assert.deepEqual(SIXTY.filter((p) => !local[p] || local[p] !== drive[p]), [], 'every note is in the vault with Drive\'s bytes');
+  assert.deepEqual(SIXTY.filter((p) => !recordPaths().includes(p)), [], 'the sync state records all 60');
+  const rs = driveRequests();
+  assert.deepEqual(SIXTY.filter((p) => downloadsOf(rs, p).length === 0), [], 'DirRemote\'s request log holds every download');
+  resume(TEST_ID);
+  const line = await eventually(() => v.eval<string | null>(`document.querySelector('[role="status"][aria-label="Sync progress"]')?.innerText.trim() ?? null`), (x) => x === null, 5000, 200);
+  assert.equal(line, null, 'back in the foreground, the status line shows nothing');
+});
+
+test('fr_syn_20_ac17_an_error_stops_the_service', { timeout: 600_000 }, async () => {
+  ready();
+  restoreNotifications();
+  const { v } = await paired();
+  driveSixty();
+  driveCtl({ delayMs: 250, fail: [{ op: 'download', status: 'offline', times: 1000, after: 3 }] });
+  await v.invoke('sync_now');
+  const ended = async () => { try { return /offline/i.test((await syncState(v)).status); } catch { return false; } };
+  const { seen, endedAt } = await watchRun(ended, 60_000);
+  assert.ok(endedAt !== null, 'the run ends with an error (offline)');
+  assert.ok(seen.service, `the service ran while the run was going (seen: ${JSON.stringify(seen)})`);
+  await goneWithin(endedAt!, 2000, 'after the error');
+  driveCtl({ delayMs: 0, fail: [] });
+});
+
+test('fr_syn_20_ac17_notifications_refused', { timeout: 600_000 }, async () => {
+  ready();
+  restoreNotifications();
+  try {
+    await paired();
+    forceStop(TEST_ID);
+    notificationPermission('refused');
+    const { v } = await cold();
+    assert.ok(await v.waitFor(FRAME, 30_000), 'the vault opens');
+    await waitSynced(v);
+    driveSixty();
+    driveCtl({ delayMs: 250 });
+    await v.invoke('sync_now');
+    assert.ok((await eventually(bgDownloads, (n) => n >= 5, 30_000, 100)) >= 5, 'the run has made its 5th download');
+    home();
+    const tHome = Date.now();
+    const { seen, endedAt } = await watchRun(recordsAll, 60_000);
+    assert.notEqual(foregroundPackage(), TEST_ID, 'the app stayed in the background');
+    assert.ok(endedAt !== null && endedAt - tHome <= 60_000, 'with notifications refused, the same run still ends in the background within 60 s');
+    assert.deepEqual(seen.titles, [], 'and no notification is posted');
+    const local = shaTree(SYNCED);
+    const drive = driveTree('Tegg/sync');
+    assert.deepEqual(SIXTY.filter((p) => local[p] !== drive[p]), [], 'every note is in the vault with Drive\'s bytes');
+  } finally {
+    forceStop(TEST_ID);
+    restoreNotifications();
+  }
+});
+
+test('fr_syn_20_ac17_asks_for_notifications_once', { timeout: 600_000 }, async () => {
+  ready();
+  assert.ok(Number(sh('getprop ro.build.version.sdk').trim()) >= 33, 'the emulator runs Android 13 or later (the POST_NOTIFICATIONS dialog)');
+  try {
+    forceStop(TEST_ID);
+    notificationPermission('ask');
+    const { v } = await launch();
+    assert.ok(await v.waitFor(CHOOSER, 30_000), 'the chooser (no vault yet)');
+    await pairVault(v, { noWait: true });
+    assert.ok(await permissionDialogWithin(15_000), 'the first Sync of a pairing asks for notifications (the system dialog)');
+    const dump = uiDump();
+    const m = /resource-id="com\.android\.permissioncontroller:id\/permission_deny_button"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(dump)
+      ?? /bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"[^>]*resource-id="com\.android\.permissioncontroller:id\/permission_deny_button"/.exec(dump);
+    assert.ok(m, 'the dialog\'s Don\'t allow button');
+    const [x1, y1, x2, y2] = m!.slice(1).map(Number);
+    sh(`input tap ${Math.round((x1 + x2) / 2)} ${Math.round((y1 + y2) / 2)}`);
+    assert.ok(await v.waitFor(FRAME, 120_000), 'the synced vault opens after the answer');
+    await waitSynced(v);
+    assert.ok(fileExists('files/sync/notifications-asked'), 'files/sync/notifications-asked is written after the dialog closes (§24.1)');
+    // From here a request would show the dialog again: Tegg must not ask.
+    notificationPermission('ask');
+    await v.invoke('sync_now');
+    assert.equal(await permissionDialogWithin(6000), false, 'Sync now doesn\'t ask again');
+    const c = await cold();
+    assert.ok(await c.v.waitFor(FRAME, 30_000), 'the vault opens after a cold start');
+    assert.equal(await permissionDialogWithin(8000), false, 'a cold start doesn\'t ask again');
+    runAs(TEST_ID, `cp -R ${REMOTE}/drive/Tegg/sync ${quote(`${REMOTE}/drive/Tegg/druhá`)}`);
+    await drawerGo(c.v, 'vault.switch');
+    const open = await eventually(() => c.v.eval<boolean>(`(() => { const m = [...document.querySelectorAll('[role="menuitem"]')].find((x) => x.innerText.trim() === 'Open folder as vault…'); if (!m) return false; m.click(); return true; })()`), (x) => x, 3000);
+    assert.ok(open, 'Vaults: Open folder as vault…');
+    await pairVault(c.v, { path: ['Tegg', 'druhá'], noWait: true });
+    assert.equal(await permissionDialogWithin(10_000), false, 'a later pairing doesn\'t ask again');
+    assert.ok(await c.v.waitFor(FRAME, 120_000), 'the second synced vault opens');
+  } finally {
+    forceStop(TEST_ID);
+    restoreNotifications();
+  }
 });
