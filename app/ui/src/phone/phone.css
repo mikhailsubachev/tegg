@@ -1026,3 +1026,71 @@ html[data-layout="phone"] .phone-status .phone-appbar-sub { padding: 0 8px; font
 .conflict-sync-row a, .conflict-sync-file { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 0; }
 .conflict-names { display: inline-flex; flex-wrap: wrap; gap: 4px; overflow-wrap: anywhere; }
 .conflicts-footer { margin: 16px 0; }
+
+/* ================================================== Drive sync setup and the chooser (board MobileSync A1…A6) */
+/* A full-screen page from the top: no card, rows edge to edge, round 48 px buttons; theme tokens only (FR-UX-05). */
+html[data-layout="phone"] .chooser.android-chooser, html[data-layout="phone"] .chooser.android-sync-setup { padding: 0; align-items: stretch; justify-content: flex-start; }
+.phone-flow { width: 100%; display: flex; flex-direction: column; padding-bottom: 24px; }
+.phone-flow > h1 { margin: 8px 0 14px; padding: 0 20px; font-size: 26px; line-height: 1.2; }
+.android-chooser .phone-flow > h1 { margin: 0; padding: 0 20px; min-height: 60px; display: flex; align-items: center; font-size: 19px; font-weight: 650; }
+.phone-flow-bar { height: 56px; display: flex; align-items: center; padding: 0 4px; }
+.phone-flow .phone-flow-back { width: 48px; height: 48px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 24px; background: none; color: var(--text); }
+.phone-sync-setup > h1:first-child { margin-top: 64px; }
+.phone-flow-text { margin: 0 0 22px; padding: 0 20px; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.phone-flow-chevron { flex: none; display: inline-flex; color: var(--faint); margin-left: auto; }
+.phone-flow .hint, .phone-flow .message { margin-left: 20px; margin-right: 20px; }
+
+/* Buttons: round, full width, 48 px; the primary is the text colour, a disabled one is the hover grey. */
+.phone-flow .phone-button, .android-chooser .chooser-actions button, .android-chooser .android-path button {
+  min-height: 48px; height: auto; border-radius: 24px; padding: 0 20px; font-size: 15px; font-weight: 600;
+  border: 1px solid var(--border); background: var(--bg); color: var(--text);
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+}
+.phone-flow .phone-button { margin: 6px 20px; width: calc(100% - 40px); box-sizing: border-box; }
+.phone-sync-setup .phone-button.primary:not(:disabled) { background: var(--text); border-color: var(--text); color: var(--bg); }
+.phone-sync-setup .phone-button.primary:disabled { background: var(--hover); border-color: var(--hover); color: var(--faint); opacity: 1; }
+
+/* The folder list (A3, A4). */
+.phone-sync-setup .phone-sync-path { margin: 0 0 6px; padding: 0 20px; font-size: 13.5px; color: var(--muted); }
+.phone-sync-setup .phone-sync-folders { margin: 0 0 8px; }
+.phone-sync-setup .phone-sync-folders .phone-row {
+  width: 100%; min-height: 56px; padding: 0 20px; display: flex; align-items: center; gap: 12px;
+  border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; color: var(--text); font-size: 15.5px; text-align: left;
+}
+.phone-sync-setup .phone-sync-folder { flex: 1; gap: 14px; }
+.phone-sync-setup .phone-sync-folder .icon { color: var(--muted); }
+.phone-sync-mark, .android-chooser .vault-mark {
+  flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 10px;
+  background: var(--link-bg); color: var(--link); font-size: 11.5px; font-weight: 600;
+}
+.phone-sync-setup > .hint { margin-top: 14px; margin-bottom: 6px; font-size: 13.5px; color: var(--muted); }
+
+/* The name step (A5). */
+.phone-sync-setup .phone-sync-name { padding: 0 20px; gap: 12px; }
+.phone-sync-setup .phone-sync-name .phone-button { margin: 6px 0; width: 100%; }
+.phone-sync-setup .phone-sync-name .hint { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.phone-sync-name input { border-radius: 10px; }
+
+/* The first run (A6). */
+.phone-sync-setup > p[role="status"] { margin: 0 20px; font-size: 15px; color: var(--muted); }
+
+/* The chooser (A1): uppercase section labels, rows with an icon, text and chevron or mark. */
+.android-chooser .phone-flow h2 { margin: 0; padding: 18px 20px 6px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.android-chooser .vault-list { gap: 0; }
+.android-chooser .vault-list button {
+  flex-direction: row; align-items: center; gap: 14px; min-height: 60px; padding: 8px 20px;
+  border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; color: var(--text);
+}
+.android-chooser .vault-icon { flex: none; display: inline-flex; color: var(--muted); }
+.android-chooser .vault-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.android-chooser .vault-text .name { font-size: 15.5px; }
+.android-chooser .vault-text .path { font-size: 12.5px; color: var(--muted); overflow-wrap: anywhere; }
+.android-chooser .phone-flow > .hint { margin: 4px 20px; }
+.android-chooser .android-path { display: flex; align-items: flex-end; gap: 8px; padding: 0 20px; margin-top: 18px; }
+.android-chooser .android-path .field { flex: 1; display: flex; flex-direction: column; gap: 6px; }
+.android-chooser .android-path .field span { font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.android-chooser .android-path input { min-height: 48px; border-radius: 10px; border: 1px solid var(--border); padding: 0 12px; background: var(--bg); color: var(--text); font: inherit; font-size: 14px; }
+.android-chooser .chooser-actions { flex-direction: column; flex-wrap: nowrap; gap: 10px; padding: 22px 20px; }
+.android-chooser .chooser-actions button { width: 100%; }
+.android-chooser .chooser-actions button.sync-setup { border-color: var(--link); color: var(--link); }
+.android-chooser .new-vault { padding: 0 20px; }
