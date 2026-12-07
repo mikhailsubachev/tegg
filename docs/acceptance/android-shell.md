@@ -417,7 +417,8 @@ A typed name in NFC opens a folder stored in NFD bytes and the other way round. 
 - **AC-1** **No network permission in the APKs (F6).** The release APK and the test APK declare exactly these `uses-permission` entries:
   - `android.permission.MANAGE_EXTERNAL_STORAGE`;
   - permissions in the app's own namespace (`<application id>.*`, such as AndroidX's `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`);
-  - from AND-4, in the release APK only, `android.permission.INTERNET` for built-in Google Drive sync (D-2704; android-sync.md NFR-SEC-01 AC-6; D-2784).
+  - from AND-4, in the release APK only, `android.permission.INTERNET` for built-in Google Drive sync (D-2704; android-sync.md NFR-SEC-01 AC-6; D-2784);
+  - from 0.11.1, in both APKs, `android.permission.FOREGROUND_SERVICE`, `android.permission.FOREGROUND_SERVICE_DATA_SYNC` and `android.permission.POST_NOTIFICATIONS` for the sync service (D-2810; android-sync.md FR-SYN-20 AC-13, AC-17).
 
   `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE` and `CHANGE_NETWORK_STATE`, and `INTERNET` in the test APK, are named in the test's failure message when present. *(APK)* Test: `nfr_sec_01_ac1_apk_has_no_network_permission`
 - **AC-2** **The sources ask for none.** These are checked:

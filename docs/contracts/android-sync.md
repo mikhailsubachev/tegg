@@ -842,7 +842,7 @@ from `sync_fetch`. Before a run (not `hidden`'s), it emits `sync:flush { runId }
 `sync_signal { signal: 'flushed', runId }`; then it runs. On `hidden` the page flushes first (AND-1 §9.4) and then
 sends `sync_signal hidden`, so the upload-only run sees the flushed text. `Background.pending` is `Engine::pending() > 0`.
 The worker sends no request while the status is `NeedsSignIn`, `SignedOut` or `FolderGone`, except after a new sign-in.
-Nothing runs while the app is closed: no service, no WorkManager, no alarm, no boot receiver (FR-SYN-20 AC-13).
+Nothing starts while the app is in the background or closed: no WorkManager, no alarm, no boot receiver (FR-SYN-20 AC-13). A run that is going holds the sync service of §24.1 until it ends (D-2810).
 
 ### 10.6 The transport (D-2705, NFR-SEC-01 AC-7)
 
@@ -1073,11 +1073,14 @@ test in `test-env.json`.
 
 ### 15.3 `apk-check` (NFR-SEC-01 AC-6, FR-SYN-20 AC-13)
 
-- `--expect release`: permissions exactly `MANAGE_EXTERNAL_STORAGE`, `INTERNET` and `<package>.*`; `--expect test`:
-  AND-1's list, no `INTERNET`. Both: none of `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_NETWORK_STATE`,
-  `GET_ACCOUNTS`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `ACCESS_BACKGROUND_LOCATION`,
-  `RECEIVE_BOOT_COMPLETED`, `FOREGROUND_SERVICE*`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`; no `receiver` for
-  `BOOT_COMPLETED`; no `service` whose class starts `app.tegg.`; no class under `androidx/work/` in the dex files.
+- `--expect release`: permissions exactly `MANAGE_EXTERNAL_STORAGE`, `INTERNET`, `FOREGROUND_SERVICE`,
+  `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` and `<package>.*`; `--expect test`: AND-1's list with the same
+  three service permissions, no `INTERNET` (D-2810, §24.1). Both: none of `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`,
+  `CHANGE_NETWORK_STATE`, `GET_ACCOUNTS`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`,
+  `ACCESS_BACKGROUND_LOCATION`, `RECEIVE_BOOT_COMPLETED`, another `FOREGROUND_SERVICE_*`, `SCHEDULE_EXACT_ALARM`,
+  `USE_EXACT_ALARM`, `WAKE_LOCK`; no `receiver` for `BOOT_COMPLETED`; exactly one `service` whose class starts
+  `app.tegg.`: `app.tegg.android.SyncService` with `exported="false"` and `foregroundServiceType="dataSync"`; no class
+  under `androidx/work/` in the dex files.
 - `--expect release`: the client ID is in `libtegg_app_lib.so` (a `.apps.googleusercontent.com` string) and
   `TEGG_TEST_REMOTE` isn't; `--expect test`: the reverse (AR-08 AC-8, AC-9).
 - Unit-tested on `ApkFacts` (`tools/qa/test/apk_check.ac.test.ts`).
@@ -1294,3 +1297,53 @@ leaves the phone's file unrecorded; after the first run completes the next run u
   a mismatch is `Other` and the step is retried once (as an upload's check, §5.6).
 - `release-plan.mjs`'s `oauthConfig` resolves symlinks before its "inside the repository" test and refuses a file
   whose mode allows group or other access.
+
+## 24. Android fixes after 0.11.0 (2026-12-07, BRD v1.357; D-2810, D-2811)
+
+### 24.1 The sync service (FR-SYN-20 AC-13, AC-17; D-2810)
+
+- **Kotlin** (`app/src-tauri/tegg-android/android/`): `app.tegg.android.SyncService`, a `Service` declared in the
+  plugin's manifest with `android:exported="false"` and `android:foregroundServiceType="dataSync"`, plus the
+  `uses-permission` entries `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`. In
+  `onStartCommand` it calls `startForeground(1, notification, FOREGROUND_SERVICE_TYPE_DATA_SYNC)` and returns
+  `START_NOT_STICKY`; `onTimeout` (Android 15's `dataSync` limit) stops it. The notification: channel id `sync`, name
+  `Sync` (importance low, no sound), small icon the app's monochrome icon, title `Syncing {count} files…` (with a `one`
+  form, the same words as `sync.status.syncing`), ongoing, silent, a tap opens `MainActivity`. Strings in the plugin's
+  `res/values/strings.xml` (NFR-OTH-02): `sync_channel_name`, `sync_notification_title` (a `plurals`).
+- **Plugin commands** (Rust → `TeggStoragePlugin`, not callable from the page): `syncService { action: "start" |
+  "update" | "stop", count?: number }`. `start` calls `ContextCompat.startForegroundService`; a
+  `ForegroundServiceStartNotAllowedException` (or any exception) is swallowed and reported as `{ started: false }`, and
+  the run goes on. `update` re-posts the notification with the new count; `stop` calls `stopService`. `askNotifications`
+  requests `POST_NOTIFICATIONS` on Android 13+ and resolves when the dialog closes (granted or not); below 13 it
+  resolves at once.
+- **Shell** (`mobilesync.rs`): `struct ServiceGuard`, created in `run_with` before `go(…)`. The progress callback calls
+  `guard.transfers(remaining)`: the first call with `remaining > 0` sends `start { count: remaining }`, later ones
+  `update { count: remaining }` (at most every 500 ms). `Drop` sends `stop` if `start` was sent, so every outcome,
+  an error and a panic stop it. A run with no transfers sends nothing. `sync_held`'s run and `sync_fetch` (one file,
+  on a tap) use no service.
+- `sync_pair` calls `askNotifications` once per install, before its first run: the flag file
+  `files/sync/notifications-asked` (empty) is written after the dialog closes; with it present nothing asks again.
+- L4s: `ServiceGuard` takes a `Box<dyn Fn(ServiceCall)>` so tests record the calls (AC-17's L4s part).
+
+### 24.2 Up to 4 transfers at once (FR-SYN-20 AC-18; D-2811)
+
+- `EngineOptions` gains `pub transfers: usize` (0 is read as 1). `Engine::open` keeps it; the shell passes 4; every
+  existing test that builds `EngineOptions` passes 1.
+- In `exec`, step 2 (downloads) and step 4 (uploads) run their items on a scoped pool of `transfers` threads
+  (`std::thread::scope`): each item does its remote call and then its own local write, record and progress, as today.
+  The run's shared state (`recs`, the plan's late additions, the counters, the store) is behind a `Mutex` held only for
+  the local part of an item, never across a remote call. Items keep their sorted order of *start*; their ends may
+  interleave. Every other step stays one at a time. A failing item stops new items from starting; items in flight end;
+  the run then ends with that error, as today.
+- `Hooks` run on the item's thread; `HookPoint::AfterUploadRead` and `BeforeRecordSaved` keep their meaning per item.
+- `MemRemote` gains `hold_transfers(bool)` and `release_one()` / `in_flight() -> usize` / `max_in_flight() -> usize`
+  for AC-18.
+- The property test (AC-14) runs its fixed seeds with `transfers: 1`, and its new seed of each push with 4 (printing
+  the seed and `transfers`); a failure with 4 is replayed with 1 to tell an ordering bug from a rule bug.
+
+### 24.3 `DirRemote` for AC-17
+
+`ctl.json` gains `"delayMs": number` (each `download`, `create` and `update` waits that long before it answers) and
+`fail` items gain `"after": number` (the rule applies from that many calls of `op` on). Test APK only, as all of
+`DirRemote`.
+
