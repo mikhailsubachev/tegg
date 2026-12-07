@@ -424,6 +424,8 @@ fn engine_for(app: &AppHandle, root: &Path, uploads: Arc<Mutex<HashMap<String, I
         hooks: None,
         report: None,
         progress: Some(progress),
+        // Stub (FR-SYN-20 AC-18 red tests): §24.2 asks for 4.
+        transfers: 1,
     };
     Engine::open(opts).map(Arc::new).map_err(|e| err("Io", e))
 }

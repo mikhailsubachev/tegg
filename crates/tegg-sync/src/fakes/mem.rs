@@ -367,6 +367,20 @@ impl MemRemote {
         lock(&self.faults).revoked = on;
     }
 
+    // §24.2 (D-2811, FR-SYN-20 AC-18): holding transfers. Stubs for the red tests: nothing is held and nothing counted.
+    /// While on, each download, create and update waits until `release_one` lets it answer.
+    pub fn hold_transfers(&self, _on: bool) {}
+    /// Lets one held transfer answer.
+    pub fn release_one(&self) {}
+    /// Transfers being served now (held or answering).
+    pub fn in_flight(&self) -> usize {
+        0
+    }
+    /// The most transfers in flight at once since `hold_transfers(true)`.
+    pub fn max_in_flight(&self) -> usize {
+        0
+    }
+
     /// Counts and logs a call, runs its `on_call` hook, then answers its fault, if any.
     fn enter(&self, op: RemoteOp, id: Option<&RemoteId>, name: Option<String>) -> Result<(), RemoteError> {
         let (n, hooks) = {

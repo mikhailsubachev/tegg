@@ -177,6 +177,7 @@ fn world() -> Result<World, String> {
         hooks: None,
         report: None,
         progress: None,
+        transfers: 1,
     })
     .map_err(|e| format!("Engine::open: {e}"))?;
     engine

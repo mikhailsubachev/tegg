@@ -935,7 +935,7 @@ fn side(through_adapter: bool) -> Side {
     let tmp = tempfile::tempdir().unwrap_or_else(|e| panic!("tempdir: {e}"));
     let files = tmp.path().join("files");
     let root = files.join("synced/sync");
-    let engine = Engine::open(EngineOptions { remote, state_dir: files.join("sync/0000000000000000"), clock, tz: chrono_tz::Europe::Prague, hooks: None, report: None, progress: None });
+    let engine = Engine::open(EngineOptions { remote, state_dir: files.join("sync/0000000000000000"), clock, tz: chrono_tz::Europe::Prague, hooks: None, report: None, progress: None, transfers: 1 });
     let engine = match engine {
         Ok(e) => e,
         Err(e) => {
