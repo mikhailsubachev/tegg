@@ -1945,8 +1945,9 @@ export function App() {
                   onPinnedCollapse={(c) => { const vp = vault.path.normalize('NFC'); updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [vp]: { ...(u.vaults?.[vp] ?? {}), sidebar: { ...((u.vaults?.[vp] as { sidebar?: object } | undefined)?.sidebar ?? {}), pinnedCollapsed: c } } } })); }}
                 />
               </Drawer>
+              {/* fit: inside the screen and the insets (android-phone §8; bug #195). */}
               {phoneMore && (
-                <PopupMenu label={t('phone.more')} anchor={phoneMore} onClose={() => setPhoneMore(null)} entries={[
+                <PopupMenu label={t('phone.more')} anchor={phoneMore} fit onClose={() => setPhoneMore(null)} entries={[
                   { kind: 'item', key: 'properties', command: 'phone.properties', content: <span className="menu-title">{t('phone.properties')}</span>,
                     onChoose: () => { setPhoneMore(null); window.dispatchEvent(new CustomEvent('tegg:phone-properties')); } },
                   { kind: 'item', key: 'source', command: 'note.toggleSource', content: <span className="menu-title">{t(sourceShown() ? 'phone.showFormatted' : 'phone.showSource')}</span>,
