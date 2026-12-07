@@ -45,7 +45,7 @@ fn fr_imp_08_ac1_default_type_mapping() {
     let cases: [(&str, &[(&str, &str, bool)]); 7] = [
         ("c02-typed-frontmatter", &[("Book", "book", true), ("Idea", "idea", true), ("Page", "page", false)]),
         ("c05-media-objects", &[("Image", "image", false), ("PDF", "pdf", false), ("Page", "page", false)]),
-        ("c06-weblinks", &[("Page", "page", false), ("Weblink", "page", false)]),
+        ("c06-weblinks", &[("Page", "page", false)]),
         ("c07-query-shells", &[("Query", "page", false)]),
         ("c12-task-dates", &[("Task", "task", false)]),
         ("c13-daily-notes", &[("DailyNote", "daily-note", false)]),
@@ -54,7 +54,11 @@ fn fr_imp_08_ac1_default_type_mapping() {
     for (fixture, want) in cases {
         let sb = sandbox();
         let run = ok!(import_fixture(&sb, fixture), format!("import {fixture}"));
-        let got: Vec<(&str, Option<&str>, bool)> = run.plan.types.iter().map(|t| (t.source_type.as_str(), t.key.as_deref(), t.new)).collect();
+        let got: Vec<(&str, Option<&str>, bool)> = run.plan.types.iter().filter(|t| t.target != tegg_import::TypeTarget::Skip).map(|t| (t.source_type.as_str(), t.key.as_deref(), t.new)).collect();
+        // D-2810: `Weblink` → Don't import.
+        for t in run.plan.types.iter().filter(|t| t.source_type == "Weblink") {
+            assert_eq!((&t.target, t.key.as_deref()), (&tegg_import::TypeTarget::Skip, None), "{fixture}: R148's default for Weblink is Don't import (D-2810)");
+        }
         assert_eq!(got, want.iter().map(|(s, k, n)| (*s, Some(*k), *n)).collect::<Vec<_>>(), "{fixture}: R148's default target per source type");
         for o in run.plan.objects.iter().filter(|o| o.outcome == ObjectOutcome::Imported && o.kind != ObjectKind::OrphanMedia) {
             let (_, key, _) = some!(want.iter().find(|(s, _, _)| Some(*s) == o.source_type.as_deref()), format!("{fixture}: {} has a known source type", o.source));
@@ -197,7 +201,7 @@ fn fr_imp_08_ac6_mapping_as_data() {
 #[test]
 fn fr_imp_08_ac7_skipped_type() {
     let sb = sandbox();
-    let run = ok!(import_with(&sb, &fixtures().join("c10-duplicate-titles"), r#"{"types":{"Person":{"to":{"kind":"skip"}}}}"#), "import c10 with Person skipped");
+    let run = ok!(import_with(&sb, &fixtures().join("c10-duplicate-titles"), r#"{"types":{"Person":{"to":{"kind":"skip"}},"Weblink":{"to":{"kind":"existing","key":"page"}}}}"#), "import c10 with Person skipped (Weblinks as Pages, D-2810)");
     assert!(!files(&run.root).iter().any(|p| p.starts_with("People/")), "no People/ file is written");
     assert!(!files(&run.root).contains(".tegg/types/person.yml"), "and no Person type");
     let tomas = some!(object(&run.plan, "People/Tomáš.md"), "Tomáš is in the plan");
@@ -281,7 +285,7 @@ fn fr_imp_08_ac9_technical_attributes_dropped_by_default() {
     const TECHNICAL: [&str; 7] = ["mimeType", "fileSize", "width", "height", "colors", "domain", "iframeUrl"];
     for (fixture, want) in [("c05-media-objects", vec![("Image", "mimeType", 2), ("Image", "fileSize", 1), ("Image", "width", 1), ("Image", "height", 1), ("PDF", "mimeType", 1)]), ("c06-weblinks", vec![("Weblink", "domain", 1)])] {
         let sb = sandbox();
-        let run = ok!(import_fixture(&sb, fixture), format!("import {fixture}"));
+        let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join(fixture)), format!("import {fixture}"));
         for p in files(&run.root).iter().filter(|p| p.ends_with(".md") && !p.starts_with('.') && **p != REPORT) {
             let keys = fm_keys(&some!(read_text(&run.root, p), p));
             for k in TECHNICAL {
@@ -293,7 +297,7 @@ fn fr_imp_08_ac9_technical_attributes_dropped_by_default() {
         }
     }
     let sb = sandbox();
-    let run = ok!(import_with(&sb, &fixtures().join("c06-weblinks"), r#"{"types":{"Weblink":{"attributes":{"domain":{"to":{"kind":"new","name":"domain","type":"text"}}}}}}"#), "import c06 keeping domain");
+    let run = ok!(import_with(&sb, &fixtures().join("c06-weblinks"), r#"{"types":{"Weblink":{"to":{"kind":"existing","key":"page"},"attributes":{"domain":{"to":{"kind":"new","name":"domain","type":"text"}}}}}}"#), "import c06 keeping domain");
     assert_eq!(fm_get(&some!(written(&run, "Weblinks/Rust book.md"), "Rust book"), "domain").as_deref(), Some("example.com"), "with a mapping that keeps `domain` as text it is written");
 }
 
@@ -595,7 +599,7 @@ fn fr_imp_21_ac4_link_values_become_select_values() {
 #[test]
 fn fr_imp_24_ac1_weblink_becomes_a_page_with_url_and_description() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c06-weblinks"), "import c06");
+    let run = ok!(import_with(&sb, &fixtures().join("c06-weblinks"), WEBLINKS_AS_PAGES), "import c06, Weblinks as Pages (D-2810)");
     let text = some!(written(&run, "Weblinks/Rust book.md"), "Rust book");
     assert_eq!(path_of(&run.plan, "Weblinks/Rust book.md").as_deref(), Some("Pages/Rust book.md"), "written in Pages/");
     assert_eq!(kv(&text), pairs(&[("type", "page"), ("title", "Rust book"), ("description", "The book"), ("url", "https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml"), ("topic", "Programming"), ("tags", "[]")]), "url and description kept; domain and iframeUrl dropped; category null omitted; topic a text attribute");
@@ -609,7 +613,7 @@ fn fr_imp_24_ac1_weblink_becomes_a_page_with_url_and_description() {
 #[test]
 fn fr_imp_24_ac2_a_missing_preview_image_is_not_a_reference() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c06-weblinks"), "import c06");
+    let run = ok!(import_with(&sb, &fixtures().join("c06-weblinks"), WEBLINKS_AS_PAGES), "import c06, Weblinks as Pages (D-2810)");
     assert!(run.plan.report.files.is_empty() && run.plan.report.unresolved.is_empty(), "`previewImage: null` reports nothing");
     let text = some!(written(&run, "Weblinks/Rust book.md"), "Rust book");
     assert!(!fm_keys(&text).iter().any(|k| k == "cover" || k == "previewImage"), "no cover and no previewImage key");
@@ -619,7 +623,7 @@ fn fr_imp_24_ac2_a_missing_preview_image_is_not_a_reference() {
 #[test]
 fn fr_imp_24_ac3_weblink_url() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c06-weblinks"), "import c06");
+    let run = ok!(import_with(&sb, &fixtures().join("c06-weblinks"), WEBLINKS_AS_PAGES), "import c06, Weblinks as Pages (D-2810)");
     let text = some!(written(&run, "Weblinks/Rust book.md"), "Rust book");
     assert!(text.contains("\nurl: https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml\n"), "the folded `>-` URL is written as one line");
     assert!(!text.contains(">-") && !text.contains("category"), "no block scalar, and `category: null` is omitted");
@@ -627,23 +631,57 @@ fn fr_imp_24_ac3_weblink_url() {
     assert!(links_of(&run.plan, "Weblinks/Rust book.md").iter().all(|l| l.written == "[[Reading list]]"), "the URL value is not a link of the plan (a bare URL in frontmatter isn't one)");
 }
 
+#[test]
+fn fr_imp_24_ac4_weblinks_are_not_imported_by_default() {
+    let sb = sandbox();
+    let run = ok!(import_fixture(&sb, "c06-weblinks"), "import c06");
+    let rust = some!(object(&run.plan, "Weblinks/Rust book.md"), "the Weblink's planned object");
+    assert_eq!((&rust.outcome, rust.path.as_deref()), (&ObjectOutcome::Skipped, None), "the Weblink is skipped and gets no file");
+    assert!(!files(&run.root).iter().any(|p| p.ends_with("Rust book.md")), "no file is written for it");
+    let page = some!(read_text(&run.root, ".tegg/types/page.yml"), "page.yml");
+    assert!(!type_attrs(&page).iter().any(|(k, _)| k == "url" || k == "topic"), "page.yml gains no `url` or `topic`");
+    assert!(run.plan.report.skipped.iter().any(|r| matches!(r, tegg_import::SkippedRow::Type { source_type, objects: 1 } if source_type == "Weblink")), "the Skipped section has the type row `Weblink · 1`");
+    let reading = some!(written(&run, "Pages/Reading list.md"), "Reading list");
+    assert_eq!(body(&reading).trim(), "[Rust book](https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml)", "the link to the Weblink becomes its URL with the link's text");
+    let l = some!(link(&run.plan, "Pages/Reading list.md", "[[Rust book]]"), "the planned link");
+    assert_eq!(l.outcome, LinkOutcome::WebUrl { url: "https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml".into(), duplicate: false }, "outcome web-url");
+    assert!(l.outcome.imported() && !run.plan.report.unresolved.iter().any(|r| r.note == "Pages/Reading list.md"), "counted as imported, not in the Unresolved list");
+    assert_eq!(tegg_import::accounting::check_vault(&run.scan.source, &run.plan, &run.root), Vec::new(), "the accounting check passes on the written vault");
+}
+
+#[test]
+fn fr_imp_24_ac5_link_pairs_keep_one_link() {
+    let sb = sandbox();
+    let run = ok!(import_fixture(&sb, "c24-weblink-pairs"), "import c24");
+    let p = "Pages/Odkazy.md";
+    assert_eq!(read_text(&run.root, p), read_text(&expected_dir("c24-weblink-pairs"), p), "{p} is byte-equal to the expected output");
+    let pairs: Vec<bool> = links_of(&run.plan, p).iter().filter_map(|l| if let LinkOutcome::WebUrl { duplicate, .. } = l.outcome { Some(duplicate) } else { None }).collect();
+    assert_eq!(pairs, [false, true, true, false, false, false], "the source value takes the URL; (a), (b) the pair's second links are removed; (c), (d), (e) take the URL");
+    let bez = some!(link(&run.plan, p, "[Bez adresy](../Weblinks/Bez%20adresy.md)"), "(f)");
+    assert_eq!(bez.outcome, LinkOutcome::TargetNotImported, "(f) a Weblink without a url: target not imported, reported");
+    assert!(run.plan.report.unresolved.iter().any(|r| r.note == p && r.written == bez.written), "(f) is in the Unresolved list");
+    assert!(run.plan.objects.iter().filter(|o| o.source.starts_with("Weblinks/")).all(|o| o.outcome == ObjectOutcome::Skipped), "no Weblink is imported, with or without a url");
+    assert_eq!(tegg_import::accounting::check_vault(&run.scan.source, &run.plan, &run.root), Vec::new(), "the accounting check passes on the written vault");
+}
+
 // ------------------------------------------------------------------------------------------------ FR-TYP-15
 
 #[test]
-fn fr_typ_15_ac1_source_becomes_source_text() {
+fn fr_typ_15_ac1_source_stays_source() {
     let sb = sandbox();
     let run = ok!(import_fixture(&sb, "c14-reserved-keys"), "import c14");
     let p = "Ideas/Feedback loops.md";
-    assert_eq!(read_text(&run.root, p), read_text(&expected_dir("c14-reserved-keys"), p), "{p} is byte-equal to the expected output: source-text: kniha, file-text: notes.txt");
-    assert!(run.plan.report.attributes.contains(&tegg_import::AttributeRow { source_type: "Idea".into(), source_key: "source".into(), change: AttrChange::Renamed { key: "source-text".into(), reason: KeyReason::Reserved } }), "listed in the report");
+    assert_eq!(read_text(&run.root, p), read_text(&expected_dir("c14-reserved-keys"), p), "{p} is byte-equal to the expected output: file-text: notes.txt, then source: kniha after tags (D-2811)");
+    assert!(!run.plan.report.attributes.iter().any(|r| r.source_key == "source"), "`source` has no Attributes row (a consumed key, D-2811)");
+    assert!(run.plan.report.attributes.contains(&tegg_import::AttributeRow { source_type: "Idea".into(), source_key: "file".into(), change: AttrChange::Renamed { key: "file-text".into(), reason: KeyReason::Reserved } }), "`file` is still renamed and listed");
     let idea = some!(read_text(&run.root, ".tegg/types/idea.yml"), "idea.yml");
-    assert_eq!(type_attrs(&idea), pairs(&[("source-text", "text"), ("file-text", "text")]), "the new type has the renamed attributes");
+    assert_eq!(type_attrs(&idea), pairs(&[("file-text", "text")]), "the new type has no source attribute");
 }
 
 #[test]
 fn fr_typ_15_ac3_every_reserved_key_is_renamed() {
     // The key list comes from the schema's reserved-key list, so a key reserved later is covered.
-    const ON_PURPOSE: [&str; 6] = ["title", "description", "aliases", "tags", "icon", "type"];
+    const ON_PURPOSE: [&str; 7] = ["title", "description", "aliases", "tags", "icon", "type", "source"];
     let extra: Vec<&str> = tegg_format::RESERVED_KEYS.iter().copied().filter(|k| !ON_PURPOSE.contains(k) && *k != "source" && *k != "file").collect();
     for k in ["id", "created", "modified", "review", "cover", "previous", "captured", "import-id"] {
         assert!(extra.contains(&k), "setup: `{k}` is a reserved key of FR-TYP-15");
@@ -654,15 +692,16 @@ fn fr_typ_15_ac3_every_reserved_key_is_renamed() {
     edit(&src, "PKM/Ideas/Feedback loops.md", "file: notes.txt\n", &format!("file: notes.txt\n{lines}"));
     let run = ok!(import_new(&sb, &src, SPACE, &Mapping::default(), &ok!(env(&sb), "env")), "import the changed c14");
     let text = some!(written(&run, "Ideas/Feedback loops.md"), "Feedback loops");
-    let mut want = vec![("type", "idea".to_string()), ("title", "Feedback loops".to_string()), ("source-text", "kniha".to_string()), ("file-text", "notes.txt".to_string())];
+    let mut want = vec![("type", "idea".to_string()), ("title", "Feedback loops".to_string()), ("file-text", "notes.txt".to_string())];
     let renamed: Vec<String> = extra.iter().map(|k| format!("{k}-text")).collect();
     for (k, r) in extra.iter().zip(&renamed) {
         want.push((r.as_str(), format!("hodnota {k}")));
     }
     want.push(("tags", "[]".to_string()));
+    want.push(("source", "kniha".to_string())); // D-2811
     assert_eq!(kv(&text), want.iter().map(|(k, v)| (k.to_string(), v.clone())).collect::<Vec<_>>(), "each reserved key is written as <key>-text with its value, at its source place");
     assert_eq!((fm_get(&text, "id"), fm_get(&text, "import-id"), fm_get(&text, "created"), fm_get(&text, "modified")), (Some(id(1)), Some("capacities:PKM/Ideas/Feedback loops.md".into()), Some("2026-05-01T13:28:04+02:00".into()), Some(NOW.into())), "the object's own id, import-id, created and modified are the ones the import sets");
-    for k in extra.iter().chain(["source", "file"].iter()) {
+    for k in extra.iter().chain(["file"].iter()) {
         assert!(run.plan.report.attributes.contains(&tegg_import::AttributeRow { source_type: "Idea".into(), source_key: k.to_string(), change: AttrChange::Renamed { key: format!("{k}-text"), reason: KeyReason::Reserved } }), "`{k}` is listed in the report's Attributes section as renamed");
     }
     for k in ON_PURPOSE {

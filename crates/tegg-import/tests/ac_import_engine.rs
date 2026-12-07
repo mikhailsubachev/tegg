@@ -74,7 +74,7 @@ fn fr_imp_03_ac1_engine_is_platform_neutral_and_offline() {
     let scan = ok!(scan_of(&src, &env), "scan");
     sample("after scan");
     let target = new_target(&sb);
-    let plan = ok!(plan_of(&scan, SPACE, &target, &Mapping::default(), &env), "plan with data only: a path, a space name, a mapping");
+    let plan = ok!(plan_of(&scan, SPACE, &target, &ok!(mapping(WEBLINKS_AS_PAGES), "mapping"), &env), "plan with data only: a path, a space name, a mapping (Weblinks as Pages, D-2810)");
     sample("after plan");
     let report = ok!(run_plan(plan.clone(), &scan, &target, &env), "the write");
     sample("after the write");
@@ -177,7 +177,9 @@ fn fr_imp_03_ac10_written_files_round_trip() {
             let tail: Vec<&str> = keys[keys.len().saturating_sub(if is_report { 2 } else { 3 })..].iter().map(String::as_str).collect();
             assert_eq!(tail, if is_report { &TAIL[1..] } else { &TAIL[..] }, "{at}: R149's order ends import-id, created, modified (the report has no import-id)");
             if let Some(i) = keys.iter().position(|k| k == "tags") {
-                assert_eq!(i, keys.len() - 4, "{at}: tags sits right before import-id");
+                // D-2811: `source` sits between tags and import-id (D-470's order).
+                let source = usize::from(keys.get(i + 1).is_some_and(|k| k == "source"));
+                assert_eq!(i + source, keys.len() - 4, "{at}: tags sits right before import-id, or before source and import-id");
             }
             for (k, i) in [("description", 3usize), ("aliases", 4)] {
                 if let Some(at_i) = keys.iter().position(|x| x == k) {

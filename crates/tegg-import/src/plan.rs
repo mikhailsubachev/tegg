@@ -31,6 +31,6 @@ impl Plan {
 impl LinkOutcome {
     /// R147: the outcomes counted as imported.
     pub fn imported(&self) -> bool {
-        matches!(self, LinkOutcome::Resolved | LinkOutcome::DateMention | LinkOutcome::Attachment | LinkOutcome::External)
+        matches!(self, LinkOutcome::Resolved | LinkOutcome::DateMention | LinkOutcome::Attachment | LinkOutcome::External | LinkOutcome::WebUrl { .. })
     }
 }

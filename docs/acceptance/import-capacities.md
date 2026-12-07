@@ -55,17 +55,19 @@ The **accounting check** recomputes the three totals from the raw entries with i
 | --- | --- | --- |
 | `Page`, `Task`, `DailyNote`, `Image`, `PDF` | Page, Task, Daily Note, Image, PDF | system types |
 | `Query` | Page, stub with an empty query block | FR-IMP-16, D-1517 |
-| `Weblink`, `AIChat` | Page | FR-IMP-24, C19 |
+| `AIChat` | Page | C19 |
+| `Weblink` | **Don't import**; a link to a Weblink becomes its URL (D-2810) | FR-IMP-24, D-2810 |
 | any other (`Book`, `Person`, …) | the vault type with the same name if one exists (AP-1318), else a **new type** | AP-1319 |
 
 | Source attribute | Target | Notes |
 | --- | --- | --- |
 | `title`, `description`, `aliases`, `tags` | the same reserved keys | FR-IMP-11, -15, -21 |
+| `source` | `source`, after `tags`, never a type attribute | D-2811 (supersedes D-75) |
 | `createdAt`, `lastUpdated` | `created`, `modified` | FR-IMP-15 AC-1 |
 | `reviewed` | `review` | AC-2 |
 | `icon`, `coverImage` | `icon`, `cover` | AC-4, D-217 |
 | Task `status`, `priority`, `deadline` / `date`, `completed` | `status`, `priority`, `due`, `completed` | FR-IMP-08 AC-4, FR-IMP-15 AC-3 |
-| a key that is reserved in Tegg with another meaning (`source`, `file`, …): any reserved key of FR-TYP-15 that the rows above don't map on purpose (D-1550) | `<key>-text` | FR-TYP-15, D-75; AP-1331; FR-TYP-15 AC-3 |
+| a key that is reserved in Tegg with another meaning (`file`, `cover`, …): any reserved key of FR-TYP-15 that the rows above don't map on purpose (D-1550) | `<key>-text` | FR-TYP-15, D-75; AP-1331; FR-TYP-15 AC-3 |
 | `mimeType`, `fileSize`, `width`, `height`, `colors`, `domain`, `iframeUrl` | dropped | D-78 |
 | any other | the target type's attribute with the same key if its kind fits (AP-1322), else a new attribute with an inferred kind (AP-1319) | FR-IMP-08 AC-2 |
 
@@ -94,7 +96,7 @@ File `Pages/Import report <YYYY-MM-DD> <space>.md`, title the same without `.md`
 | Ambiguous links | the linking object, the title, the object chosen (D-76) |
 | Links that differ only in case | the linking object, the link text, the candidate, `confirmed` or `left unresolved` (D-81) |
 | Simplified links | the linking object, the link text as written in the source, the plain text kept as the alias (formatting or an image in a link's text, D-1533; FR-IMP-10 AC-9, AC-12; a link kept as a Markdown link, D-1552, is not simplified and has no row) |
-| Attributes | renamed (`source` → `source-text`), dropped (with the count of values), new, and link values turned into select values (FR-IMP-21) |
+| Attributes | renamed (`file` → `file-text`), dropped (with the count of values), new, and link values turned into select values (FR-IMP-21) |
 | Merged values | per attribute: the variants and the spelling kept |
 | Dates | values that couldn't be read as dates (AP-1315) |
 | Files | dropped references to missing files; media no note referenced (D-77); renamed generic names; file names changed (reserved stems, cut to 200 bytes, ` (2)` suffixes) |
@@ -259,7 +261,7 @@ Numbers are formatted with the system region (`1 240` under `cs`, `1,240` under 
 
 ### FR-IMP-08 Type, attribute and value mapping
 
-- **AC-1** Default mapping: `Page` → Page, `Task` → Task, `DailyNote` → Daily Note, `Image` → Image, `PDF` → PDF, `Query` → Page (stub, FR-IMP-16), `Weblink` → Page (FR-IMP-24), every other type → a new user type with the same name. *(I1; L4; `c02`, `c05`, `c06`, `c07`, `c13`, `c19` (`AIChat` → Page))*
+- **AC-1** Default mapping: `Page` → Page, `Task` → Task, `DailyNote` → Daily Note, `Image` → Image, `PDF` → PDF, `Query` → Page (stub, FR-IMP-16), `Weblink` → not imported (FR-IMP-24, D-2810; was Page), every other type → a new user type with the same name. *(I1; L4; `c02`, `c05`, `c06`, `c07`, `c13`, `c19` (`AIChat` → Page))*
 - **AC-2** Each source attribute maps to an existing attribute, a new attribute (type inferred: date, number, checkbox, select, relation, text) or "drop" (reported). *(I1; L4; `c02`; inference rules: AP-1319)*
 - **AC-3** Select values are merged case-insensitively with a choice of the canonical spelling (`High`/`high` → `High`), shown in the preview. *(I1; L4; `c02` `ENG`/`eng`, `c21`)*
 - **AC-4** Task status values (`Not Started`, `In Progress`, `Done`, empty) map to Task statuses with semantic states (open, in progress, done, open). *(I1; L4; `c12`: written `status: To do`, `In progress`, `Done`, and `To do` for the empty one)*
@@ -316,7 +318,7 @@ Numbers are formatted with the system region (`1 240` under `cs`, `1,240` under 
 
 ### FR-IMP-14 Media
 
-- **AC-1** `Images/<x>.md` + `Images/Media/<x>.jpeg` → Image object in `Images/` with title, description, tags, `source-text` (D-75), `file: "[[<x>.jpeg]]"`, and the file in `_attachments/`. *(I1; L4; `c05`)*
+- **AC-1** `Images/<x>.md` + `Images/Media/<x>.jpeg` → Image object in `Images/` with title, description, tags, `source: upload` (D-2811; was `source-text`, D-75), `file: "[[<x>.jpeg]]"`, and the file in `_attachments/`. *(I1; L4; `c05`)*
 - **AC-2** `Media: ![Image](./Media/Mapa%20%C5%99eky.jpeg)` in a body → `![[Mapa řeky.jpeg]]`. *(I1; L4; `c05`)*
 - **AC-3** Generic names (`image (3).png`, `Untitled (44).png`) are renamed to `<owning note title> <n>.png`. *(I1; L4; `c05`)*
 - **AC-4** A reference to a missing file is dropped from the body and listed in the report. *(I1; L4; `c05` PDF preview image, `c06` `previewImage: null` is not a reference)*
@@ -366,14 +368,16 @@ Numbers are formatted with the system region (`1 240` under `cs`, `1,240` under 
 
 ### FR-IMP-24 Weblinks
 
-- **AC-1** A Weblink → object of the mapped type (default Page) with `url` and `description`; `domain`, `iframeUrl`, `category`, `topic` are mapped or dropped per the mapping. *(I1; L4; `c06`)*
-- **AC-2** A stored preview image becomes an Image object set as `cover`; a missing one is reported. *(I1; L4; `c06` (`null`: nothing reported), plus a Weblink with a stored image added at test time from `c05`'s file. Changed by D-1565 (CP-11): a cover value that isn't a stored file writes no `cover` key, and the missing file is reported. Changed by D-1570: a Weblink's `previewImage` beside a `coverImage` with a value is kept as text under `previewImage-text` (D-1563), and a bound link in it (wikilink, or Markdown link or image) is rewritten as the same link in a body (contract §8): `![](./Media/N%C3%A1hled%20webu.png)` gives `previewImage-text: "![[Náhled webu.png]]"`; unbound and external links stay as written. The fixture of the stored-preview case is `c23-stored-covers`. The text above is unchanged.)*
-- **AC-3** **The URL, whole and unfetched.** `c06-weblinks`: the folded `>-` URL is written as one line, `url: https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml`, quoted as YAML needs; `topic: Programming` becomes a text attribute and `category: null` is omitted; no request is made to the URL (FR-IMP-03 AC-1). *(I1; L4)* Test: `fr_imp_24_ac3_weblink_url`
+- **AC-1** A Weblink retargeted by the mapping to a type → object of that type with `url` and `description`; `domain`, `iframeUrl`, `category`, `topic` are mapped or dropped per the mapping. *(I1; L4; `c06` with the mapping `Weblink` → Page. Changed by D-2810: the default is Don't import, AC-4)*
+- **AC-2** A stored preview image becomes an Image object set as `cover`; a missing one is reported. *(I1; L4; `c06` (`null`: nothing reported), plus a Weblink with a stored image added at test time from `c05`'s file. Changed by D-1565 (CP-11): a cover value that isn't a stored file writes no `cover` key, and the missing file is reported. Changed by D-1570: a Weblink's `previewImage` beside a `coverImage` with a value is kept as text under `previewImage-text` (D-1563), and a bound link in it (wikilink, or Markdown link or image) is rewritten as the same link in a body (contract §8): `![](./Media/N%C3%A1hled%20webu.png)` gives `previewImage-text: "![[Náhled webu.png]]"`; unbound and external links stay as written. The fixture of the stored-preview case is `c23-stored-covers`. The text above is unchanged. Changed by D-2810: the Weblinks of these cases are retargeted to Page by the test's mapping.)*
+- **AC-3** **The URL, whole and unfetched.** `c06-weblinks`: the folded `>-` URL is written as one line, `url: https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml`, quoted as YAML needs; `topic: Programming` becomes a text attribute and `category: null` is omitted; no request is made to the URL (FR-IMP-03 AC-1). *(I1; L4; with the mapping `Weblink` → Page, D-2810)* Test: `fr_imp_24_ac3_weblink_url`
+- **AC-4** **Weblinks are not imported by default (D-2810).** `c06-weblinks` with the default mapping: `Weblinks/Rust book.md` is skipped (outcome `skipped`, no file written, no `url` or `topic` attribute added to `page.yml`), and the report's Skipped section has the type row `Weblink · 1`. `Reading list`'s `[[Rust book]]` is written as `[Rust book](https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml)`, its outcome is `web-url` (counted as imported, not in the Unresolved list), and the accounting check passes. *(L4; `c06`)* Test: `fr_imp_24_ac4_weblinks_are_not_imported_by_default`
+- **AC-5** **Capacities' link pair (D-2810).** Fixture `c24-weblink-pairs`: a Page whose body has (a) the pair `[Rust](https://example.com/rust)[Rust - The book](../Weblinks/Rust%20-%20The%20book.md)` on one line, (b) the same pair with the URL's trailing `/` only in the Weblink's `url`, (c) a Weblink link alone `[Odkaz](../Weblinks/Rust%20-%20The%20book.md)` on its own line, (d) a wikilink `[[Rust - The book|kniha]]`, (e) a link to a Weblink whose URL holds a parenthesis, and (f) a link to a Weblink without a `url`; and a `source` value that is a Markdown link to a Weblink. Written: (a) and (b) keep only their first link, the second is removed with nothing in its place; (c) `[Odkaz](https://example.com/rust)`; (d) `[kniha](https://example.com/rust)`; (e) the URL in `<…>`; (f) stays as written and is reported `target not imported`; the `source` value is the bare URL. Every Page file is byte-equal to `capacities-expected/c24-weblink-pairs/`. *(L4; `c24`)* Test: `fr_imp_24_ac5_link_pairs_keep_one_link`
 
 ### FR-TYP-15 Reserved keys on import
 
-- **AC-1** Capacities `source: kniha` (plain text) → `source-text: kniha`; listed in the report. *(I1; L4; `c14`. Its second case, `file: notes.txt`, follows AP-1331: `file-text: notes.txt`)*
-- **AC-3** **Every reserved key, not a list (T2; D-1550).** (Numbered after file-format.md's FR-TYP-15 AC-1 and AC-2.) A copy of `c14-reserved-keys` whose `Feedback loops` also has, added at test time, `id: 7`, `created: loni`, `modified: včera`, `review: později`, `cover: obal`, `previous: minule`, `captured: ne` and `import-id: abc`: each is written as `<key>-text` with its value (`created-text: loni`, `import-id-text: abc`, …) and listed in the report's Attributes section as renamed; the object's own `id`, `created`, `modified` and `import-id` are the ones the import sets (R149). The rule is "any reserved key of FR-TYP-15 that R148 doesn't map on purpose": the source keys `title`, `description`, `aliases`, `tags`, `icon` and `type` keep their R148 meaning and get no `-text`. The test takes the key list from the schema's reserved-key list, so a key reserved later is covered. *(I1; L4)* Test: `fr_typ_15_ac3_every_reserved_key_is_renamed`
+- **AC-1** Capacities `source: kniha` (plain text) → `source: kniha`, written after `tags`; no attribute is added to the type file and there is no Attributes row for it (D-2811; was `source-text: kniha`, D-75). *(I1; L4; `c14`. Its second case, `file: notes.txt`, follows AP-1331: `file-text: notes.txt`, listed in the report)* Test: `fr_typ_15_ac1_source_stays_source`
+- **AC-3** **Every reserved key, not a list (T2; D-1550).** (Numbered after file-format.md's FR-TYP-15 AC-1 and AC-2.) A copy of `c14-reserved-keys` whose `Feedback loops` also has, added at test time, `id: 7`, `created: loni`, `modified: včera`, `review: později`, `cover: obal`, `previous: minule`, `captured: ne` and `import-id: abc`: each is written as `<key>-text` with its value (`created-text: loni`, `import-id-text: abc`, …) and listed in the report's Attributes section as renamed; the object's own `id`, `created`, `modified` and `import-id` are the ones the import sets (R149). The rule is "any reserved key of FR-TYP-15 that R148 doesn't map on purpose": the source keys `title`, `description`, `aliases`, `tags`, `icon`, `type` and (D-2811) `source` keep their R148 meaning and get no `-text`. The test takes the key list from the schema's reserved-key list, so a key reserved later is covered. *(I1; L4)* Test: `fr_typ_15_ac3_every_reserved_key_is_renamed`
 
 ---
 
