@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- android-sync §24.1 (D-2810, NFR-OTH-02): the sync service's notification; the same words as `sync.status.syncing`. -->
+<resources>
+    <string name="sync_channel_name">Sync</string>
+    <plurals name="sync_notification_title">
+        <item quantity="one">Syncing %d file…</item>
+        <item quantity="other">Syncing %d files…</item>
+    </plurals>
+</resources>

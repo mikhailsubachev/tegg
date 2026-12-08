@@ -28,8 +28,13 @@ use crate::dto::{
     DriveFolderDto, IpcError, RemoteFileDto, SignedInDto, SkippedItemDto, StartStateDto, SyncConflictDto, SyncFoldersDto, SyncPreviewDto, SyncStateDto,
     VaultInfo,
 };
+use crate::syncservice::{ServiceCall, ServiceGuard};
 use crate::{err, test_var, AppState};
 
+/// §24.2 (D-2811, FR-SYN-20 AC-18): transfers in flight within a run's download and upload stages.
+const TRANSFERS: usize = 4;
+/// §24.1 (D-2810): `files/sync/notifications-asked`, written once the notifications dialog of the first pairing closed.
+const NOTIFICATIONS_ASKED: &str = "notifications-asked";
 /// RA20, §5.10: files above this size download only from a tap (100 MB as `formatSize` shows sizes, §20).
 const LARGE: u64 = 100_000_000;
 /// §10.5, CP-21: how long a run waits for the page's `flushed`.
@@ -395,6 +400,34 @@ pub(crate) struct Worker {
     blocked: AtomicBool,
     /// `sync-uploaded` (§10.10): when each path's write signal came.
     uploads: Arc<Mutex<HashMap<String, Instant>>>,
+    /// §24.1: the running run's service guard, as the engine's progress reaches it.
+    service: ServiceSlot,
+}
+
+/// §24.1 (D-2810): where an engine's progress finds the guard of the run in progress (none outside a guarded run).
+type ServiceSlot = Arc<Mutex<Weak<ServiceGuard>>>;
+
+/// An engine and the slot its progress reports to.
+pub(crate) struct SyncEngine {
+    engine: Arc<Engine>,
+    service: ServiceSlot,
+}
+
+/// §24.1: a guard for one run, its calls sent to the plugin's `syncService`, and placed in `slot` for the run's
+/// progress. A `start` Android refuses (a run that starts in the background) is reported as not started; the run goes
+/// on as before (D-2810).
+fn service_guard(app: &AppHandle, slot: &ServiceSlot) -> Arc<ServiceGuard> {
+    let h = app.clone();
+    let guard = Arc::new(ServiceGuard::new(Box::new(move |c: ServiceCall| {
+        let (action, count) = match c {
+            ServiceCall::Start { count } => ("start", Some(count)),
+            ServiceCall::Update { count } => ("update", Some(count)),
+            ServiceCall::Stop => ("stop", None),
+        };
+        let _ = plugin(&h).sync_service(action, count);
+    })));
+    *slot.lock().unwrap_or_else(|p| p.into_inner()) = Arc::downgrade(&guard);
+    guard
 }
 
 impl Worker {
@@ -404,10 +437,17 @@ impl Worker {
 }
 
 /// The engine of a vault at `root` with its progress sent as `sync:status` (§5.13, §10.3).
-fn engine_for(app: &AppHandle, root: &Path, uploads: Arc<Mutex<HashMap<String, Instant>>>) -> Result<Arc<Engine>, IpcError> {
+fn engine_for(app: &AppHandle, root: &Path, uploads: Arc<Mutex<HashMap<String, Instant>>>) -> Result<SyncEngine, IpcError> {
     let sh = shell(app);
     let h = app.clone();
+    let service: ServiceSlot = Arc::new(Mutex::new(Weak::new()));
+    let to_guard = service.clone();
     let progress: Arc<dyn Fn(Progress) + Send + Sync> = Arc::new(move |p: Progress| {
+        // §24.1: the run's guard, if the run has one (sync_held's run and fetches have none).
+        let guard = to_guard.lock().unwrap_or_else(|x| x.into_inner()).upgrade();
+        if let Some(g) = guard {
+            g.transfers(p.remaining);
+        }
         let (status, _) = status_name(&p.status);
         let _ = h.emit_to("main", "sync:status", serde_json::json!({ "status": status, "remaining": p.remaining }));
         if let Some(path) = &p.path {
@@ -424,13 +464,14 @@ fn engine_for(app: &AppHandle, root: &Path, uploads: Arc<Mutex<HashMap<String, I
         hooks: None,
         report: None,
         progress: Some(progress),
-        // Stub (FR-SYN-20 AC-18 red tests): §24.2 asks for 4.
-        transfers: 1,
+        transfers: TRANSFERS,
     };
-    Engine::open(opts).map(Arc::new).map_err(|e| err("Io", e))
+    let engine = Engine::open(opts).map(Arc::new).map_err(|e| err("Io", e))?;
+    Ok(SyncEngine { engine, service })
 }
 
-fn start_worker(app: &AppHandle, root: &Path, engine: Arc<Engine>, core: &Arc<Core>, uploads: Arc<Mutex<HashMap<String, Instant>>>) -> Arc<Worker> {
+fn start_worker(app: &AppHandle, root: &Path, se: SyncEngine, core: &Arc<Core>, uploads: Arc<Mutex<HashMap<String, Instant>>>) -> Arc<Worker> {
+    let SyncEngine { engine, service } = se;
     let (tx, rx) = channel::<Msg>();
     let (ftx, frx) = channel::<(String, bool)>();
     let sh = shell(app);
@@ -445,6 +486,7 @@ fn start_worker(app: &AppHandle, root: &Path, engine: Arc<Engine>, core: &Arc<Co
         next_run: AtomicU64::new(1),
         blocked: AtomicBool::new(blocked),
         uploads,
+        service,
     });
     // The fetch thread (§5.10): a running run serves fetches between its own steps, so they don't wait for it here.
     {
@@ -538,11 +580,12 @@ fn run_once(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, start: Start, t
         Start::Full => RunMode::Full,
         Start::UploadOnly => RunMode::UploadOnly,
     };
-    run_with(app, core, w, mode, trigger, |e, v| e.run(v, mode));
+    run_with(app, core, w, mode, trigger, true, |e, v| e.run(v, mode));
 }
 
-/// One run of the engine with the page's flush first and the events after (`run_once`, `sync_held`).
-fn run_with(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, mode: RunMode, trigger: &str, go: impl FnOnce(&Engine, &tegg_vault::Vault) -> RunReport) {
+/// One run of the engine with the page's flush first and the events after (`run_once`, `sync_held`). With `service`, the
+/// run holds the sync service while it transfers (§24.1, D-2810); `sync_held`'s run holds none.
+fn run_with(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, mode: RunMode, trigger: &str, service: bool, go: impl FnOnce(&Engine, &tegg_vault::Vault) -> RunReport) {
     // §10.5, CP-21: the page flushes first (not before `hidden`'s upload-only run: the page flushed before it sent it).
     if mode == RunMode::Full {
         let id = w.next_run.fetch_add(1, Ordering::SeqCst);
@@ -553,7 +596,10 @@ fn run_with(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, mode: RunMode, 
     let Some(core) = core.upgrade() else { return };
     let before: HashSet<String> = w.engine.remote_only().into_iter().map(|r| r.path).collect();
     let t0 = Instant::now();
+    // §24.1: made before the run; its Drop stops the service whatever the outcome, a panic included.
+    let guard = service.then(|| service_guard(app, &w.service));
     let report = go(&w.engine, core.vault());
+    drop(guard);
     perf("sync-run", serde_json::json!({ "ms": t0.elapsed().as_millis() as u64, "trigger": trigger, "transfers": transfers(&report) }));
     for c in &report.new_conflicts {
         let _ = app.emit_to("main", "sync:conflict", serde_json::json!({ "path": c.path, "copy": c.copy, "kind": conflict_kind(c.kind) }));
@@ -619,13 +665,14 @@ pub(crate) fn first_run_pending(app: &AppHandle, root: &Path) -> bool {
 
 /// Opens the synced vault at `root` (no access check: it is private storage, FR-VLT-01 AC-32), resuming its first run
 /// when it hasn't finished, then starts its worker. The caller holds the start gate. Returns the vault and the engine.
-pub(crate) fn open_synced(app: &AppHandle, root: &Path, engine: Option<Arc<Engine>>, uploads: Option<Arc<Mutex<HashMap<String, Instant>>>>) -> Result<VaultInfo, IpcError> {
+pub(crate) fn open_synced(app: &AppHandle, root: &Path, engine: Option<SyncEngine>, uploads: Option<Arc<Mutex<HashMap<String, Instant>>>>) -> Result<VaultInfo, IpcError> {
     detach(app);
     let uploads = uploads.unwrap_or_default();
-    let engine = match engine {
+    let se = match engine {
         Some(e) => e,
         None => engine_for(app, root, uploads.clone())?,
     };
+    let engine = se.engine.clone();
     if first_run_pending(app, root) {
         let dirs = app.state::<AppState>().dirs.clone();
         let report = engine.first_run(root, &dirs);
@@ -639,7 +686,7 @@ pub(crate) fn open_synced(app: &AppHandle, root: &Path, engine: Option<Arc<Engin
         Core::open_on(path, fs.clone(), dirs, CoreOptions { watch: true, sync: Some(adapter.clone()) }, tegg_core::OpenExtras { bulk_jobs: false })
     })?;
     let core = crate::core(&app.state::<AppState>())?;
-    let w = start_worker(app, root, engine, &core, uploads);
+    let w = start_worker(app, root, se, &core, uploads);
     *shell(app).worker.lock().unwrap_or_else(|p| p.into_inner()) = Some(w);
     Ok(info)
 }
@@ -956,8 +1003,15 @@ pub(crate) async fn sync_pair(app: AppHandle, folder_id: String, name: String) -
             }
         };
         let uploads: Arc<Mutex<HashMap<String, Instant>>> = Arc::default();
-        let engine = engine_for(&app, &root, uploads.clone())?;
-        engine
+        // §24.1 (D-2810): before the first run of the first pairing, Tegg asks for notifications once per install; the
+        // answer doesn't matter, and a refusal doesn't stop sync.
+        let asked = sh.sync_root.join(NOTIFICATIONS_ASKED);
+        if !asked.exists() {
+            let _ = plugin(&app).ask_notifications();
+            let _ = tegg_vault::write_local_file(&asked, b"");
+        }
+        let se = engine_for(&app, &root, uploads.clone())?;
+        se.engine
             .pair(Pairing {
                 root: root.clone(),
                 name: base.clone(),
@@ -973,7 +1027,7 @@ pub(crate) async fn sync_pair(app: AppHandle, folder_id: String, name: String) -
         let m = app.state::<crate::mobile::Mobile>();
         let _gate = m.gate.lock().unwrap_or_else(|p| p.into_inner());
         crate::mobile::set_state(&app, StartStateDto::Opening { name: base.clone(), path: root.to_string_lossy().into_owned() });
-        match open_synced(&app, &root, Some(engine), Some(uploads)) {
+        match open_synced(&app, &root, Some(se), Some(uploads)) {
             Ok(v) => {
                 crate::mark_repeat("vault-opened");
                 crate::mobile::set_state(&app, StartStateDto::Open { vault: v.clone() });
@@ -1104,7 +1158,7 @@ pub(crate) async fn sync_held(app: AppHandle, choice: String) -> Result<(), IpcE
     let core = crate::core(&app.state::<AppState>())?;
     let weak = Arc::downgrade(&core);
     drop(core);
-    blocking(move || run_with(&app, &weak, &w, RunMode::Full, "held", |e, v| e.resolve_held(v, choice))).await
+    blocking(move || run_with(&app, &weak, &w, RunMode::Full, "held", false, |e, v| e.resolve_held(v, choice))).await
 }
 
 /// §5.7: `Keep` on a D7/D9 row; `Keep this version` (`file` / `copy`) on a settings row.

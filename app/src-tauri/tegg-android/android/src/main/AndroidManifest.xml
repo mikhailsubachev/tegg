@@ -1,3 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- android-sync §24.1 (D-2810, FR-SYN-20 AC-13, AC-17): while a sync run is going, a foreground service of type
+         dataSync keeps it going in the background, with a notification. Nothing else runs in the background: no boot
+         receiver, no alarm, no WorkManager. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <service
+            android:name="app.tegg.android.SyncService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+    </application>
 </manifest>

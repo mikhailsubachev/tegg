@@ -6,8 +6,12 @@
 // renderer that dies no longer takes the app with it.
 // Slice AND-4 (docs/contracts/android-sync.md §11; D-2702, D-2703, D-2757): TLS for the sync transport (`TeggTls`), the
 // Google sign-in in a Custom Tab with the `<applicationId>:/oauth2redirect` redirect, and the token store.
+// 0.11.1 (docs/contracts/android-sync.md §24.1; D-2810): the sync service (`syncService`) and the notifications question
+// (`askNotifications`). Like every command here, the shell calls them from Rust; the page can't.
 package app.tegg.android
 
+import android.Manifest
+import android.os.Build
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.ComponentCallbacks
@@ -39,6 +43,8 @@ import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
+import app.tauri.annotation.Permission
+import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
@@ -71,6 +77,12 @@ class TokenArgs {
     var value: String = ""
 }
 
+@InvokeArg
+class SyncServiceArgs {
+    var action: String = ""
+    var count: Int = 0
+}
+
 /**
  * android-edit §6.2 (FR-EDT-08 AC-18; CP-3 → D-2529): wry's client with the renderer's death handled. The methods wry's
  * `RustWebViewClient` overrides go to it unchanged; `onRenderProcessGone` drops the dead WebView and recreates the
@@ -99,7 +111,7 @@ class TeggWebViewClient(private val inner: WebViewClient, private val activity: 
     }
 }
 
-@TauriPlugin
+@TauriPlugin(permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")])
 class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
     private var webView: WebView? = null
     private var insets = Insets(0, 0, 0, 0)
@@ -378,6 +390,47 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
     @Command
     fun tokenDrop(invoke: Invoke) {
         tokens.drop()
+        invoke.resolve(JSObject())
+    }
+
+    // ------------------------------------------------------------ android-sync §24.1 the sync service (D-2810)
+
+    /**
+     * `{ action: "start" | "update" | "stop", count }`, on the main thread, in the order the shell sends them. `start`
+     * resolves `{ started: false }` when Android refuses the service (a run that starts in the background); the run
+     * goes on.
+     */
+    @Command
+    fun syncService(invoke: Invoke) {
+        val args = invoke.parseArgs(SyncServiceArgs::class.java)
+        val ctx = activity.applicationContext
+        main.post {
+            val ret = JSObject()
+            when (args.action) {
+                "start" -> ret.put("started", SyncService.start(ctx, args.count))
+                "update" -> SyncService.update(ctx, args.count)
+                "stop" -> SyncService.stop()
+                else -> {
+                    invoke.reject("unknown action", "Unsupported")
+                    return@post
+                }
+            }
+            invoke.resolve(ret)
+        }
+    }
+
+    /** Asks for POST_NOTIFICATIONS (Android 13+); resolves when the dialog closes, granted or not. */
+    @Command
+    fun askNotifications(invoke: Invoke) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            invoke.resolve(JSObject())
+            return
+        }
+        requestPermissionForAlias("notifications", invoke, "notificationsAnswered")
+    }
+
+    @PermissionCallback
+    fun notificationsAnswered(invoke: Invoke) {
         invoke.resolve(JSObject())
     }
 }
