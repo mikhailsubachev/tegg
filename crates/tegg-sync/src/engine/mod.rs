@@ -192,6 +192,11 @@ pub(crate) struct Shared {
     pub full: bool,
     /// §23.1: the held trashes' paths (`held.json`), NFC, sorted; empty when nothing is held.
     pub held: Vec<String>,
+    /// Contract §25.3 (D-2820): the notes that iCloud stubs on Drive stand for (`stubs.json`), sorted.
+    pub stubs: Vec<String>,
+    /// The stubs' Drive files (`stub-files.json`). Never recorded (RA20), so a change list can't rebuild them; `None`
+    /// until a walk has found them, and the next run walks Drive.
+    pub stub_files: Option<BTreeMap<RemoteId, scan::DFile>>,
 }
 
 pub struct Engine {
@@ -348,6 +353,23 @@ impl Engine {
             })
             .collect();
         let held = read_held(&store);
+        let stubs: Vec<String> = store
+            .read_json("stubs.json")
+            .and_then(|v| v.as_array().cloned())
+            .unwrap_or_default()
+            .iter()
+            .filter_map(|v| v.as_str().map(String::from))
+            .collect();
+        let stub_files = store.read_json("stub-files.json").and_then(|v| v.as_array().cloned()).map(|rows| {
+            rows.iter()
+                .filter_map(|c| {
+                    let id = RemoteId(c["id"].as_str()?.to_string());
+                    let parent = RemoteId(c["parent"].as_str()?.to_string());
+                    let name = c["name"].as_str()?.to_string();
+                    Some((id.clone(), scan::DFile { id, parent, name, checksum: None, size: c["size"].as_u64().unwrap_or(0), modified: String::new(), created: String::new() }))
+                })
+                .collect::<BTreeMap<_, _>>()
+        });
         let st = store.read_json("status.json");
         let full = st.as_ref().and_then(|v| v["full"].as_bool()).unwrap_or(false);
         let status = match (&pairing, &st) {
@@ -359,7 +381,7 @@ impl Engine {
         let engine = Engine {
             opts,
             store,
-            shared: Mutex::new(Shared { pairing, settings, snap, conflicts, skipped, status, full, held }),
+            shared: Mutex::new(Shared { pairing, settings, snap, conflicts, skipped, status, full, held, stubs, stub_files }),
             run_lock: Mutex::new(()),
             retired: AtomicBool::new(false),
             remote_only: Arc::new(Mutex::new(BTreeMap::new())),
@@ -481,6 +503,11 @@ impl Engine {
         lock(&self.shared).skipped.values().cloned().collect()
     }
 
+    /// Contract §25.3 (D-2820): the notes that iCloud stubs on Drive stand for, as of the last run that listed Drive.
+    pub fn icloud_stubs(&self) -> Vec<String> {
+        lock(&self.shared).stubs.clone()
+    }
+
     /// { path, size }.
     pub fn remote_only(&self) -> Vec<RemoteOnly> {
         lock(&self.remote_only).iter().map(|(p, s)| RemoteOnly { path: p.clone(), size: *s }).collect()
@@ -538,6 +565,19 @@ impl Engine {
             .map(|c| json!({"kind": kind_name(c.kind), "path": c.path, "copy": c.copy, "foundAt": c.found_at}))
             .collect();
         let _ = self.store.write_json("conflicts.json", &Value::Array(rows));
+    }
+
+    /// Contract §25.3: `stubs.json`, a JSON array of the notes' paths.
+    pub(crate) fn save_stubs(&self) {
+        let (rows, files): (Vec<Value>, Vec<Value>) = {
+            let s = lock(&self.shared);
+            (
+                s.stubs.iter().map(|p| Value::String(p.clone())).collect(),
+                s.stub_files.iter().flatten().map(|(id, f)| json!({"id": id.0, "parent": f.parent.0, "name": f.name, "size": f.size})).collect(),
+            )
+        };
+        let _ = self.store.write_json("stubs.json", &Value::Array(rows));
+        let _ = self.store.write_json("stub-files.json", &Value::Array(files));
     }
 
     pub(crate) fn save_skipped(&self) {

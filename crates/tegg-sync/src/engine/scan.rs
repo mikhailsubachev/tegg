@@ -163,6 +163,28 @@ pub(crate) fn place(view: &DriveView, paths: &Paths, skipped: &mut BTreeMap<Remo
     out
 }
 
+/// An iCloud stub's name, `.<name>.icloud`.
+pub(crate) fn is_stub_name(name: &str) -> bool {
+    name.starts_with('.') && name.ends_with(".icloud")
+}
+
+/// Contract §25.3 (D-2820): the notes that the remote's iCloud stubs stand for: files `place` leaves out as `Ignored`
+/// whose `placeholder_note` is a note. Sorted, no duplicates. Stubs are never transferred or recorded (RA20).
+pub(crate) fn icloud_stubs(view: &DriveView, paths: &Paths) -> Vec<String> {
+    let mut out = BTreeSet::new();
+    for f in view.files.values() {
+        let Some(dir) = paths.dir(&f.parent) else { continue };
+        let path = join(dir, &nfc(&f.name));
+        if !is_stub_name(&f.name) || classify(&path) != PathClass::Ignored {
+            continue;
+        }
+        if let Some(note) = tegg_vault::placeholder_note(&path) {
+            out.insert(note);
+        }
+    }
+    out.into_iter().collect()
+}
+
 /// Whether the walk goes into a folder named `name` under `parent` (hidden folders other than `.tegg`/`.trash` at the
 /// top, and folders whose name can't be synced, are never listed).
 fn walkable(name: &str, parent: &RemoteId, root: &RemoteId) -> bool {
@@ -198,7 +220,11 @@ fn unsync_item(e: &RemoteEntry, kind: SkippedKind) -> SkippedItem {
 impl Run<'_> {
     /// §5.3: the change list from the stored cursor, or a full walk (no cursor, `CursorInvalid`).
     pub(crate) fn drive_view(&mut self) -> R<DriveView> {
-        let cursor = lock(&self.e.shared).snap.cursor.clone();
+        // Contract §25.3: without the stubs' files (a state from before this change), walk once to find them.
+        let cursor = {
+            let s = lock(&self.e.shared);
+            s.stub_files.as_ref().and(s.snap.cursor.clone())
+        };
         if let Some(c) = cursor {
             if let Some(v) = self.changes_view(Cursor(c))? {
                 return Ok(v);
@@ -304,9 +330,9 @@ impl Run<'_> {
         if latest.keys().any(|id| self.pairing.ancestors.contains(id)) && !latest.contains_key(&root) {
             self.reread_chain(&root)?;
         }
-        let (old_map, records, old_skipped) = {
+        let (old_map, records, old_skipped, stub_files) = {
             let s = lock(&self.e.shared);
-            (s.snap.folders.clone(), s.snap.records.clone(), s.skipped.clone())
+            (s.snap.folders.clone(), s.snap.records.clone(), s.skipped.clone(), s.stub_files.clone().unwrap_or_default())
         };
         let mut map = old_map.clone();
         let mut changed: BTreeMap<RemoteId, Option<DFile>> = BTreeMap::new();
@@ -350,6 +376,12 @@ impl Run<'_> {
                 if let Some(d) = DFile::of_record(r) {
                     view.files.insert(r.id.clone(), d);
                 }
+            }
+        }
+        // The stubs found before, unless the change list moved, renamed or removed them (§25.3).
+        for (id, d) in stub_files {
+            if !changed.contains_key(&id) {
+                view.files.insert(id, d);
             }
         }
         for (id, d) in changed {

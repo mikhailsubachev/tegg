@@ -1987,6 +1987,8 @@ pub struct SyncStateDto {
     pub remote_only: Vec<RemoteFileDto>,
     /// §23.1 (D-2792): how many Drive trashes the brake holds; 0 when nothing is held.
     pub held: u32,
+    /// §25.4 (D-2820): the notes that iCloud stubs on Drive stand for; 0 for a shared-storage vault.
+    pub icloud_stubs: u32,
 }
 
 #[derive(Debug, Clone, Serialize)]

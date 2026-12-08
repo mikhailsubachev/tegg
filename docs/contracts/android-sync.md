@@ -1350,3 +1350,84 @@ leaves the phone's file unrecorded; after the first run completes the next run u
 ### 24.4 Red-test readings (D-2815)
 
 `ServiceGuard` and `ServiceCall` are in `app/src-tauri/src/syncservice.rs` (`tegg_app_lib::syncservice`, every target); `mobilesync.rs` uses them. The rest of RT-1…RT-13 is in BRD D-2815.
+
+## 25. The online-only banner after 0.11.1 (2026-12-08, BRD v1.359; D-2818…D-2820)
+
+ACs: `docs/acceptance/android-sync.md` FR-VLT-03 AC-8…AC-10. Nothing here changes what is read or indexed: every
+placeholder of D-112 and D-2748 is still never read. Only what the banner counts changes.
+
+### 25.1 Which placeholder stands for a note (`tegg-vault`)
+
+- `tegg_vault::placeholder_note(path: &str) -> Option<String>` is a pure function on a vault-relative NFC path.
+  - For an iCloud stub `<dir>/.<name>.icloud` it returns `<dir>/<name>` when `<name>` ends in `.md` (case-insensitive).
+  - For any other path it returns the path itself when the path ends in `.md`.
+  - It returns `None` when a folder component starts with `.` (`.trash/`, `.tegg/`, `.obsidian/`, …), and for every
+    other file.
+  - Examples: `Pages/.Horská chata.md.icloud` → `Pages/Horská chata.md`; `Pages/Jen v cloudu.md` → itself;
+    `_attachments/.mapa.png.icloud`, `.trash/Pages/.Stará.md.icloud`, `_attachments/foto.png` → `None`.
+- `VaultFs::is_on_demand(&self, path: &str) -> io::Result<bool>` is a new trait method that defaults to `Ok(false)`.
+  `Arc<T>` forwards it. `SyncedFs` returns `true` for a Drive-only file that isn't on disk (its `placeholder(path)`).
+  `Vault::is_on_demand(path) -> bool` wraps it (`false` on an error).
+
+### 25.2 The core's count (`tegg-core`)
+
+- `Core::placeholders()` is unchanged: every placeholder found at open, kept out of the index (FR-VLT-03 AC-2, AC-3).
+- `Core::placeholder_notes() -> Vec<String>` is new. It holds the placeholders found at open for which
+  `placeholder_note` is `Some` and `Vault::is_on_demand` is `false`, as paths on disk (the stub's own path for a stub).
+- `VaultInfo.placeholders`, on the Mac and the phone, is `placeholder_notes().len()`.
+- `CoreEvent::Placeholders { count }` carries the same number and isn't sent when it is 0.
+- D-1936's views migration keeps reading `placeholders()`.
+
+### 25.3 Stubs on Drive (`tegg-sync`)
+
+- Each run that lists Drive collects the paths of the remote files that `place` leaves out as `Ignored` and for which
+  `placeholder_note` is `Some`. They are the notes the stubs stand for, sorted, without duplicates.
+- `Engine::icloud_stubs() -> Vec<String>` returns them. The engine saves them in its state folder as `stubs.json`
+  (a JSON array of strings), next to `skipped.json`, and loads them at `Engine::open`, so the count survives a
+  restart without a run. An upload-only run keeps the last list, unless the state has no stub files and its view
+  came from a walk (*QA review, D-2823*).
+- Stubs are never downloaded, uploaded, trashed or recorded. RA20 is unchanged.
+- *(Build, D-2822)* Because stubs aren't recorded, a run built from the change list can't see stubs found earlier.
+  The engine also keeps the stubs' Drive files (`stub-files.json`: `id`, `parent`, `name`, `size`) and adds them to
+  that run's view unless the change list touched them. A state without `stub-files.json`, such as a pairing made by
+  0.11.1, walks Drive once instead of reading the change list. Any run that walks for this reason, upload-only too,
+  saves the stub files, so the walk isn't repeated (*QA review, D-2823*). `crates/tegg-sync/tests/stub_files_walk.rs`
+  checks that the walk transfers and changes nothing, and covers a stub renamed in place and a stub folder moved.
+
+### 25.4 The DTO and the page
+
+- `SyncStateDto` gains `icloudStubs: number`, which is `icloud_stubs().len()`, and is 0 for `route: 'shared'`.
+- On the phone the banner region `Offline files` shows when `vault.placeholders + icloudStubs > 0`, with
+  `banner.placeholdersPhone` and that sum as `{count}`. A vault without built-in sync has an `icloudStubs` of 0. The
+  page re-reads `sync_state` after `sync:status` goes back to `upToDate`.
+- Settings › Sync shows the same text as a line in `phone-sync-lines` when `icloudStubs > 0`.
+- The Mac keeps `banner.placeholders`.
+- New catalog entry `banner.placeholdersPhone`:
+  - one: `{count} note is only an iCloud placeholder, so its content isn't on this phone. Download it on the Mac that keeps it in iCloud.`
+  - other: `{count} notes are only iCloud placeholders, so their content isn't on this phone. Download them on the Mac that keeps them in iCloud.`
+- The fake core (`app/ui/test/`) gains `icloudStubs` in its sync state, and a way for a test to set it.
+
+### 25.5 Red-test readings (D-2822)
+
+The red tests are in commit e0ae788c: `crates/tegg-core/tests/ac_sync_banner.rs`, `crates/tegg-sync/tests/ac_engine_stubs.rs`
+and `app/webkit/phone_sync_banner.ac.test.ts`. They're in new files, since adding to an existing AC file needs an
+`AC-Test-Change` trailer (TS-I3).
+
+- **`placeholder_note` beyond §25.1's examples:**
+  - `Quick Notes/.Nápad.MD.icloud` → `Quick Notes/Nápad.MD`, keeping the case.
+  - `.tegg/types/.Kniha.md.icloud` and `PDFs/.plán.pdf.icloud` → `None`.
+  - A hidden `.md` at the vault's root, such as `.x.md`, is left open.
+- **AC-8's Mac part:** the Mac keeps `banner.placeholders`, and FR-VLT-03 AC-4 covers it. "Names 2 notes" is checked
+  as `placeholder_notes().len() == 2`, the event's count and the phone banner on the fake.
+- **AC-9:**
+  - `PDFs/plán.pdf`'s file is the file at that path, on demand by RA20.
+  - "Links resolve" means no Broken links group mentions them.
+  - Its L5p part isn't in the red commit: the fake's `VaultInfo.placeholders` is whatever the test passes in, so it
+    can't fail first.
+- **AC-10:**
+  - "Replaced on Drive" means the stub is trashed and `Nápad.md` created.
+  - "Survives a restart" means `Engine::open` without a run at L4s, and a fresh start without `sync_now` at L5p.
+  - An upload-only run keeps the list.
+- **Settings › Sync's line** is found by the class `phone-sync-lines`. The banner also shows on `settings/sync`.
+- **`CountingFs`** in tegg-core's tests doesn't pass `is_on_demand` through, so overlay tests wrap their own layer.
+

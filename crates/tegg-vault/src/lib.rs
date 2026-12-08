@@ -133,6 +133,11 @@ pub trait VaultFs: Send + Sync {
     fn is_placeholder(&self, _path: &str) -> io::Result<bool> {
         Ok(false)
     }
+    /// Contract android-sync §25.1 (D-2819): a file only on Google Drive in a synced vault, listed by `SyncedFs`. It is a
+    /// placeholder for reading and indexing but never counts toward the online-only banner.
+    fn is_on_demand(&self, _path: &str) -> io::Result<bool> {
+        Ok(false)
+    }
     /// `(mtime_ns, size)` without reading the content, `None` when missing; an error for a folder.
     /// Used for the index's offline catch-up (architecture §5.1).
     fn stat(&self, path: &str) -> io::Result<Option<(i128, u64)>> {
@@ -236,6 +241,9 @@ impl<T: VaultFs + ?Sized> VaultFs for std::sync::Arc<T> {
     }
     fn is_placeholder(&self, path: &str) -> io::Result<bool> {
         (**self).is_placeholder(path)
+    }
+    fn is_on_demand(&self, path: &str) -> io::Result<bool> {
+        (**self).is_on_demand(path)
     }
     fn stat(&self, path: &str) -> io::Result<Option<(i128, u64)>> {
         (**self).stat(path)
@@ -1074,6 +1082,11 @@ impl Vault {
         (name.starts_with('.') && name.ends_with(".icloud")) || self.fs.is_placeholder(&nfc(path)).unwrap_or(false)
     }
 
+    /// Contract android-sync §25.1 (D-2819): a file only on Google Drive (`VaultFs::is_on_demand`); `false` on an error.
+    pub fn is_on_demand(&self, path: &str) -> bool {
+        self.fs.is_on_demand(&nfc(path)).unwrap_or(false)
+    }
+
     /// Starts the file system's watcher, if it has one (architecture §5.4).
     pub fn watch(&self, sink: ChangeSink) -> io::Result<Option<WatchGuard>> {
         self.fs.watch(sink)
@@ -1172,6 +1185,31 @@ fn local_dir_for(dirs: &AppDirs, identity: &str) -> PathBuf {
 fn key_of(identity: &str) -> String {
     let key = blake3::hash(identity.as_bytes()).to_hex();
     key.as_str()[..16].to_string()
+}
+
+/// Contract android-sync §25.1 (D-2818): the note a placeholder stands for, `None` when it stands for no note.
+/// A stub `<dir>/.<name>.icloud` stands for `<dir>/<name>` when that is a `.md`; any other `.md` path for itself. No
+/// folder component may start with `.` (`.trash/`, `.tegg/`, `.obsidian/`, …).
+pub fn placeholder_note(path: &str) -> Option<String> {
+    let path = path.trim_matches('/');
+    let (dir, name) = match path.rsplit_once('/') {
+        Some((d, n)) => (Some(d), n),
+        None => (None, path),
+    };
+    if dir.is_some_and(|d| d.split('/').any(|c| c.starts_with('.'))) {
+        return None;
+    }
+    let note = match name.strip_prefix('.').and_then(|n| n.strip_suffix(".icloud")) {
+        Some(inner) if !inner.is_empty() => inner,
+        _ => name,
+    };
+    if !note.to_lowercase().ends_with(".md") {
+        return None;
+    }
+    Some(match dir {
+        Some(d) => format!("{d}/{note}"),
+        None => note.to_string(),
+    })
 }
 
 /// android-sync §6.1, §7.1: the 16 hex digits of the vault's index folder (`<app>/vaults/<key>/`), from its root as

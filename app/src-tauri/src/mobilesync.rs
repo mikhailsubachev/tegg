@@ -804,6 +804,7 @@ pub(crate) async fn sync_state(app: AppHandle) -> Result<SyncStateDto, IpcError>
             skipped_items: Vec::new(),
             remote_only: Vec::new(),
             held: 0,
+            icloud_stubs: 0,
         };
         let Some(w) = w else {
             let (status, _) = shown_status(&sh, None);
@@ -844,6 +845,7 @@ pub(crate) async fn sync_state(app: AppHandle) -> Result<SyncStateDto, IpcError>
             skipped_items: skipped,
             remote_only,
             held: e.held().len() as u32,
+            icloud_stubs: e.icloud_stubs().len() as u32,
         })
     })
     .await?

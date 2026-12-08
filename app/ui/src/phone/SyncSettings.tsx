@@ -99,8 +99,9 @@ export function SyncSettings({ heading, vaultName, onGo }: { heading: Heading; v
           </button>
         </div>
       </section>
-      {(s.notDownloaded > 0 || s.skipped > 0 || s.pending > 0) && (
+      {(s.notDownloaded > 0 || s.skipped > 0 || s.pending > 0 || s.icloudStubs > 0) && (
         <ul className="phone-list phone-sync-lines">
+          {s.icloudStubs > 0 && <li className="phone-sync-line">{t('banner.placeholdersPhone', { count: s.icloudStubs })}</li>}
           {s.notDownloaded > 0 && <li className="phone-sync-line">{t('sync.notDownloaded', { count: s.notDownloaded })}</li>}
           {s.skipped > 0 && (
             <li>

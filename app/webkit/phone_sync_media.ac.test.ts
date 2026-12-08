@@ -97,3 +97,32 @@ test('fr_vlt_03_ac7_opening_a_note_fetches_what_it_shows', async ({ page }) => {
   const set = await eventually(async () => (await core.syncCalls()).filter((c) => c.cmd === 'sync_settings_set').map((c) => c.args), (x) => x.length > 0, 2000);
   assert.deepEqual(set, [{ allAttachments: true }], 'Download all attachments on: sync_settings_set { allAttachments: true }');
 });
+
+// ------------------------------------------------------------------------------------------------ FR-VLT-03 AC-9 (L5p)
+// Contract §25.2, §25.4 (D-2819): files only on Google Drive aren't online-only. The core over the overlay reports 0
+// (`VaultInfo.placeholders`, the fake core's option) and Drive holds no stubs (`icloudStubs` 0): no region `Offline
+// files`, and Settings › Sync shows `3 attachments not downloaded`. Red-test reading (reported): on the fake the count
+// is the test's own, so this test guards the page (it shows no banner for not-downloaded attachments); the count
+// itself is checked at L4s.
+
+test('fr_vlt_03_ac9_drive_only_files_are_not_online_only', async ({ page }) => {
+  const three = [{ path: P.png, size: 41_000 }, { path: '_attachments/výlet.jpg', size: 52_000 }, { path: 'PDFs/plán.pdf', size: 120_000 }];
+  const core = await startSyncPhone(page, { vault: vault(), route: 'inbox', placeholders: 0, sync: syncFake({ remoteOnly: three, icloudStubs: 0 }) });
+  const offline = page.getByRole('region', { name: 'Offline files' });
+  await sleep(800);
+  assert.equal(await offline.count(), 0, 'no region "Offline files" for files only on Drive');
+  // Settings › Sync: `3 attachments not downloaded`, and no iCloud line.
+  await drawerEntry(page, 'Settings');
+  await (await must(main(page).getByRole('link', { name: T.title, exact: true }), 'Settings lists Sync')).click();
+  assert.ok(await h1Is(page, T.title), 'settings/sync');
+  const text = await eventually(async () => flat(await main(page).first().innerText().catch(() => '')), (t) => t.includes(T.notDownloaded(3)), 3000);
+  assert.ok(text.includes(T.notDownloaded(3)), `Settings › Sync shows "${T.notDownloaded(3)}" (main: "${text.slice(0, 300)}")`);
+  assert.ok(!/iCloud placeholder/.test(text) && !T.placeholdersMac.test(text), 'no online-only line');
+  assert.equal(await offline.count(), 0, 'still no region "Offline files"');
+  // After mapa.png is downloaded, the banner stays at 0.
+  await goNote(page, 'Výlet');
+  await eventually(async () => (await core.syncState()).remoteOnly.length, (n) => n === 2, 3000);
+  assert.equal((await core.syncState()).remoteOnly.length, 2, 'mapa.png is downloaded');
+  await sleep(500);
+  assert.equal(await offline.count(), 0, 'after mapa.png is downloaded, still no region "Offline files"');
+});

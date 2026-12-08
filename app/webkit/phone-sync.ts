@@ -24,6 +24,8 @@ export type SyncStateDto = {
   conflicts: SyncConflictDto[]; skippedItems: SkippedItemDto[]; remoteOnly: RemoteFileDto[];
   /** §23.1 (D-2792): the held deletions, 0 when nothing is held. */
   held: number;
+  /** §25.4 (D-2820): the notes that iCloud stubs on Drive stand for. */
+  icloudStubs: number;
 };
 export type DriveFolderDto = { id: string; name: string; isVault: boolean };
 /** My Drive as `sync_folders` lists it: parent id (`root` for My Drive) → its folders, with each folder's path. */
@@ -77,6 +79,7 @@ export function syncFake(o: SyncFakeOptions = {}): SyncFake {
     account: o.account === undefined ? ACCOUNT : o.account, folderPath: o.folderPath === undefined ? FOLDER : o.folderPath,
     auto: o.auto ?? true, allAttachments: o.allAttachments ?? false, conflicts: o.conflicts ?? [], skippedItems, remoteOnly,
     held: o.held ?? 0,
+    icloudStubs: o.icloudStubs ?? 0,
   };
   if (init.route === 'shared') Object.assign(init, { status: 'signedOut', account: null, folderPath: null, files: 0, lastSynced: null });
   return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300, holdFetch: o.holdFetch ?? [], cantCheck: o.cantCheck ?? false };
@@ -313,4 +316,10 @@ export const T = {
   syncText: 'This note changed on this phone and elsewhere. Both versions are kept until you choose.',
   kind: { doc: 'Google Doc', sheet: 'Google Sheet', slides: 'Google Slides', form: 'Google Form', drawing: 'Google Drawing', shortcut: 'Shortcut', googleOther: 'Google Drive item', name: 'Name not allowed on the phone' },
   mark: 'Google Drive', notAVault: "This folder isn't a Tegg vault.",
+  /** §25.4 (D-2820): `banner.placeholdersPhone`, the phone's online-only banner (region `Offline files`). */
+  placeholdersPhone: (n: number) => (n === 1
+    ? `1 note is only an iCloud placeholder, so its content isn't on this phone. Download it on the Mac that keeps it in iCloud.`
+    : `${n} notes are only iCloud placeholders, so their content isn't on this phone. Download them on the Mac that keeps them in iCloud.`),
+  /** The Mac's `banner.placeholders` (FR-VLT-03 AC-4), which the phone never shows (AC-10). */
+  placeholdersMac: /online-only and not indexed|available offline in your sync app/i,
 } as const;

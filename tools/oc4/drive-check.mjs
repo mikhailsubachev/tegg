@@ -277,7 +277,35 @@ async function folder() {
   for (const f of b.files) console.log(`${f.id}  ${f.name}`);
 }
 
-const commands = { signin, refresh, folder, audit, mark, changes, revisions, dup, signout };
+// OC-5 (D-2821): the folders Drive keeps under `Computers`. Each computer's top folder is a folder the user owns that
+// isn't under My Drive; the chooser would list these. Prints each candidate's name, whether it has parents, and how
+// many folders sit directly in it.
+async function computers() {
+  const root = (await api('/files/root', { fields: 'id' })).id;
+  const out = [];
+  let pageToken;
+  do {
+    const b = await api('/files', {
+      q: `mimeType='${FOLDER}' and 'me' in owners and trashed=false`,
+      fields: 'nextPageToken,files(id,name,parents)',
+      pageSize: '1000',
+      ...(pageToken ? { pageToken } : {}),
+    });
+    out.push(...b.files);
+    pageToken = b.nextPageToken;
+  } while (pageToken);
+  const ids = new Set(out.map((f) => f.id));
+  // A top folder outside My Drive: no parents, or a parent that is neither My Drive nor one of the user's folders.
+  const tops = out.filter((f) => f.id !== root && (!f.parents?.length || !f.parents.some((p) => p === root || ids.has(p))));
+  console.log(`My Drive root: ${root.slice(0, 10)}…; folders you own: ${out.length}; top folders outside My Drive: ${tops.length}`);
+  for (const t of tops) {
+    const kids = (await children(t.id)).filter((f) => f.mimeType === FOLDER);
+    console.log(`  ${t.id}  "${t.name}"  parents: ${t.parents?.length ? t.parents.map((p) => p.slice(0, 10) + '…').join(', ') : 'none'}  folders in it: ${kids.length}`);
+    for (const k of kids) console.log(`      ${k.id}  ${k.name}`);
+  }
+}
+
+const commands = { signin, refresh, folder, audit, mark, changes, revisions, dup, signout, computers };
 const cmd = commands[process.argv[2]];
 if (!cmd) die(`commands: ${Object.keys(commands).join(', ')}`);
 await cmd().catch((e) => die(e.message));

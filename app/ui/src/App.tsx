@@ -2001,9 +2001,10 @@ export function App() {
               )}
             </>
           )}>
-          {vault.placeholders > 0 && (
+          {/* Contract android-sync §25.4 (D-2818…D-2820): notes that are only iCloud placeholders, here or on Drive. */}
+          {vault.placeholders + (sync?.icloudStubs ?? 0) > 0 && (
             <div className="banner" role="region" aria-label={t('banner.offline')}>
-              {t('banner.placeholders', { count: vault.placeholders })}
+              {t('banner.placeholdersPhone', { count: vault.placeholders + (sync?.icloudStubs ?? 0) })}
             </div>
           )}
           {body}

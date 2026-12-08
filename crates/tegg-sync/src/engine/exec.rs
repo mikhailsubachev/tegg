@@ -9,7 +9,7 @@ use tegg_format::nfc;
 use tegg_vault::{commit_new_on, create_local_dir, stage_new_on, AppDirs, FileVersion, LocalFs, MemFs, Vault, VaultError, VaultFs};
 
 use super::plan::{new_record, CopyAct, Down, Gone, LMove, PMove, Plan, RecOp, Up, UpKind};
-use super::scan::{local_files, place, DEnt, DFile, DriveView, Paths};
+use super::scan::{icloud_stubs, is_stub_name, local_files, place, DEnt, DFile, DriveView, Paths};
 use super::copies::{copy, first_run_copy, group_copy, revisions_check};
 use super::status::{call, hook, io_stop, report_of, Stop, R};
 use super::{class_of, lock, record_version, ConflictKind, Engine, FetchError, HeldChoice, HookPoint, RunMode, RunOutcome, RunReport, SyncConflict, SyncStatus, Transfers, FETCH_MAX};
@@ -269,6 +269,19 @@ impl<'a> Run<'a> {
         self.exec(plan, &dents)?;
         lock(&self.e.shared).skipped = skipped;
         self.e.save_skipped();
+        // Contract §25.3 (D-2820, D-2822): a full run replaces the stub list. An upload-only run keeps it, unless the
+        // state had no stub files: then its view came from a walk, which is complete, and is saved so the walk isn't
+        // repeated on every upload-only run.
+        if self.mode != RunMode::UploadOnly || lock(&self.e.shared).stub_files.is_none() {
+            let stubs = icloud_stubs(&view, &new_paths);
+            let files = view.files.iter().filter(|(_, f)| is_stub_name(&f.name)).map(|(id, f)| (id.clone(), f.clone())).collect();
+            {
+                let mut s = lock(&self.e.shared);
+                s.stubs = stubs;
+                s.stub_files = Some(files);
+            }
+            self.e.save_stubs();
+        }
         if self.full {
             return Ok(());
         }
