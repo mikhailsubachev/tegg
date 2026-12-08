@@ -64,21 +64,24 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false, onSync
               <section aria-label={t('chooser.android.recent')}>
                 <h2>{t('chooser.android.recent')}</h2>
                 <ul className="vault-list">
-                  {recent.map((r) => (
+                  {recent.map((r) => { const synced = (r as RecentVaultDto & { synced?: boolean }).synced; return (
                     <li key={r.path}>
                       <button tabIndex={0} type="button" data-command="vault.openRecent" onClick={() => void open(r.path)}>
                         <span className="vault-icon"><Icon name="clock" size={18} /></span>
                         <span className="vault-text">
                           <span className="name" data-user-content>{r.name}</span>
-                          <span className="path" data-user-content>{r.path}</span>
+                          {/* Board MobileSync A1: a synced vault lives in Tegg's own storage; its private path means nothing here. */}
+                          {synced
+                            ? <span className="path">{t('chooser.android.ownStorage')}</span>
+                            : <span className="path" data-user-content>{r.path}</span>}
                         </span>
                         {/* Slice AND-4 (android-sync §12.9, FR-VLT-01 AC-32): a synced vault's mark. */}
-                        {(r as RecentVaultDto & { synced?: boolean }).synced
+                        {synced
                           ? <span className="vault-mark"><Icon name="cloud" size={12} />{t('sync.mark')}</span>
                           : <span className="phone-flow-chevron"><Icon name="chevron-right" size={18} /></span>}
                       </button>
                     </li>
-                  ))}
+                  ); })}
                 </ul>
               </section>
             )}
@@ -108,7 +111,7 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false, onSync
             <form className="android-path" onSubmit={(e) => { e.preventDefault(); void open(path); }}>
               <label className="field">
                 <span>{t('chooser.android.path')}</span>
-                <input type="text" aria-label={t('chooser.android.path')} data-command="vault.path" autoComplete="off" autoCorrect="off"
+                <input type="text" aria-label={t('chooser.android.path')} data-command="vault.path" placeholder={t('chooser.android.pathPlaceholder')} autoComplete="off" autoCorrect="off"
                   autoCapitalize="off" spellCheck={false} value={path} onChange={(e) => setPath(e.target.value)} />
               </label>
               <button tabIndex={0} type="submit" data-command="vault.openPath">{t('chooser.android.openPath')}</button>

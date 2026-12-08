@@ -708,36 +708,7 @@ fn open_worker(app: &AppHandle) -> Result<Arc<Worker>, IpcError> {
 
 // ---------------------------------------------------------------- Drive folders (setup, §12.4)
 
-fn folder_path(remote: &dyn Remote, root: &RemoteId, id: &RemoteId) -> Result<(String, Option<RemoteId>, Vec<RemoteId>), RemoteError> {
-    // `My Drive/a/b`, the parent's id, and the ancestors nearest first, My Drive last (contract §6.1, BT-6).
-    if id == root {
-        return Ok(("My Drive".into(), None, Vec::new()));
-    }
-    let mut names = Vec::new();
-    let mut chain = Vec::new();
-    let first = remote.get(id)?;
-    let parent = first.parent.clone();
-    names.push(tegg_format::nfc(&first.name));
-    let mut at = first.parent;
-    for _ in 0..64 {
-        match at {
-            Some(p) if &p == root => {
-                chain.push(p);
-                break;
-            }
-            Some(p) => {
-                let e = remote.get(&p)?;
-                names.push(tegg_format::nfc(&e.name));
-                chain.push(p);
-                at = e.parent;
-            }
-            None => break,
-        }
-    }
-    names.push("My Drive".into());
-    names.reverse();
-    Ok((names.join("/"), parent, chain))
-}
+use tegg_sync::setup::folder_path;
 
 /// The folder holds `.tegg/vault.yml` (FR-VLT-01 AC-30, D-2035).
 fn is_vault(remote: &dyn Remote, folder: &RemoteId) -> Result<bool, RemoteError> {
@@ -948,7 +919,15 @@ pub(crate) async fn sync_folders(app: AppHandle, parent: Option<String>) -> Resu
             folders.push(DriveFolderDto { id: f.id.0, name: tegg_format::nfc(&f.name), is_vault: v });
         }
         folders.sort_by(|a, b| tegg_vault::fold_name(&a.name).cmp(&tegg_vault::fold_name(&b.name)).then(a.name.cmp(&b.name)));
-        Ok(SyncFoldersDto { path, parent_id: parent_id.filter(|_| id != root).map(|p| p.0), folders, computers: Vec::new() })
+        // §26.2 (D-2824): the first page also lists Drive's Computers.
+        let mut computers = Vec::new();
+        if id == root {
+            for c in remote.computers().map_err(remote_err)? {
+                computers.push(DriveFolderDto { id: c.id.0, name: tegg_format::nfc(&c.name), is_vault: false });
+            }
+            computers.sort_by(|a, b| tegg_vault::fold_name(&a.name).cmp(&tegg_vault::fold_name(&b.name)).then(a.name.cmp(&b.name)));
+        }
+        Ok(SyncFoldersDto { path, parent_id: parent_id.filter(|_| id != root).map(|p| p.0), folders, computers })
     })
     .await?
 }

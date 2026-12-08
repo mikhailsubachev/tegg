@@ -510,6 +510,8 @@ export const en: Catalog = {
   'chooser.android.searching': 'Looking for vaults…',
   'chooser.android.noneFound': "No vaults found in this phone's storage.",
   'chooser.android.path': 'Folder path',
+  'chooser.android.ownStorage': "Tegg's own storage",
+  'chooser.android.pathPlaceholder': '/storage/emulated/0/…',
   'chooser.android.openPath': 'Open',
   'chooser.android.fullPath': 'Enter the full path of the folder, starting with /storage/emulated/0/.',
   'chooser.android.outsideShared': "Tegg can open vaults in this phone's shared storage only, for example in Documents.",

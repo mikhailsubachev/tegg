@@ -1473,3 +1473,8 @@ ACs: `docs/acceptance/android-sync.md` FR-VLT-01 AC-33, AC-34. OC-5's results ar
   - one row per computer, with the icon `laptop`, the computer's name, and a chevron.
 - A tap on a computer row opens it like a folder. Rows and the path line are user content (`data-user-content`).
 - New catalog entry `sync.computers`: `Computers`.
+- Boards `MobileSync` A3b, A3c draw these pages; the section heading has the chooser's section-label style.
+- The vault chooser follows board `MobileSync` A1:
+  - a synced vault in `Recent vaults` reads `Tegg's own storage` (`chooser.android.ownStorage`) under its name instead of its private path;
+  - `Folder path` shows the placeholder `/storage/emulated/0/…`.
+- `setup::folder_path` (`tegg-sync`) is the shell's path rule, tested in `crates/tegg-sync/tests/setup_folder_path.rs`.

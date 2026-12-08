@@ -122,6 +122,7 @@ pub enum RemoteOp {
     Get,
     Children,
     Folders,
+    Computers,
     Find,
     StartCursor,
     Changes,

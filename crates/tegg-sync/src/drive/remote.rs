@@ -165,6 +165,12 @@ impl Remote for DriveRemote {
     fn folders(&self, parent: &RemoteId) -> Result<Vec<RemoteEntry>, RemoteError> {
         self.list(&format!("'{}' in parents and trashed=false and mimeType='{FOLDER_MIME}'", q_name(&parent.0)))
     }
+    /// §26.1 (D-2824): Drive's Computers are the owned folders with no parent, other than My Drive.
+    fn computers(&self) -> Result<Vec<RemoteEntry>, RemoteError> {
+        let root = self.root()?;
+        let all = self.list(&format!("mimeType='{FOLDER_MIME}' and 'me' in owners and trashed=false"))?;
+        Ok(all.into_iter().filter(|e| e.parent.is_none() && e.id != root && !e.trashed).collect())
+    }
     fn find(&self, folder: &RemoteId, name: &str) -> Result<Vec<RemoteEntry>, RemoteError> {
         let q = format!("'{}' in parents and name='{}' and trashed=false", q_name(&folder.0), q_name(name));
         let url = format!("{API}/files?q={}&fields={}&spaces=drive", enc(&q), enc(&format!("files({FIELDS})")));
@@ -177,7 +183,7 @@ impl Remote for DriveRemote {
     }
     fn changes(&self, cursor: &Cursor) -> Result<ChangePage, RemoteError> {
         let url = format!(
-            "{API}/changes?pageToken={}&spaces=drive&includeRemoved=true&restrictToMyDrive=true&pageSize=1000&fields={}",
+            "{API}/changes?pageToken={}&spaces=drive&includeRemoved=true&pageSize=1000&fields={}",
             enc(&cursor.0),
             enc(&format!("nextPageToken,newStartPageToken,changes(removed,fileId,file({FIELDS}))"))
         );

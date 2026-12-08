@@ -129,6 +129,8 @@ export function SyncSetup({ heading, startScreen, onOpened, onLeave }: {
   } else if (step.kind === 'folders' && current) {
     const coll = collator();
     const rows = [...(current.listing?.folders ?? [])].sort((a, b) => coll.compare(a.name, b.name));
+    // §26.3 (D-2824, board MobileSync A3b): Drive's Computers below My Drive's folders on the first page.
+    const computers = [...(current.listing?.computers ?? [])].sort((a, b) => coll.compare(a.name, b.name));
     body = (
       <>
         {current.listing && <p className="muted phone-sync-path" data-user-content>{current.listing.path}</p>}
@@ -145,6 +147,21 @@ export function SyncSetup({ heading, startScreen, onOpened, onLeave }: {
             </li>
           ))}
         </ul>
+        {computers.length > 0 && (
+          <>
+            <h2 className="phone-sync-section">{t('sync.computers')}</h2>
+            <ul className="phone-list phone-sync-folders phone-sync-computers">
+              {computers.map((f: DriveFolderDto) => (
+                <li key={f.id} onClick={() => void open({ id: f.id, name: f.name, isVault: false, listing: null }, stack)}>
+                  <button type="button" className="phone-row">
+                    <span className="phone-sync-folder"><Icon name="laptop" /><span data-user-content>{f.name}</span></span>
+                    <span className="phone-flow-chevron"><Icon name="chevron-right" size={18} /></span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         {!current.isVault && <p className="hint">{t('chooser.android.notAVault')}</p>}
         <button type="button" className="phone-button primary" data-command="sync.useFolder" disabled={!current.isVault} onClick={() => void useFolder()}>
           {t('sync.useFolder')}
