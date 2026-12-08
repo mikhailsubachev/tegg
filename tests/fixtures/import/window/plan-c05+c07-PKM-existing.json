@@ -198,9 +198,8 @@
             "merge": null,
             "split": null,
             "to": {
-              "kind": "new",
-              "name": "source-text",
-              "type": "text"
+              "key": "source",
+              "kind": "existing"
             },
             "values": {}
           },
@@ -278,9 +277,8 @@
             "merge": null,
             "split": null,
             "to": {
-              "kind": "new",
-              "name": "source-text",
-              "type": "text"
+              "key": "source",
+              "kind": "existing"
             },
             "values": {}
           },
@@ -422,14 +420,14 @@
           }
         ],
         [
-          "source-text",
-          "upload"
-        ],
-        [
           "tags",
           [
             "travel"
           ]
+        ],
+        [
+          "source",
+          "upload"
         ],
         [
           "import-id",
@@ -500,12 +498,12 @@
           }
         ],
         [
-          "source-text",
-          "upload"
-        ],
-        [
           "tags",
           []
+        ],
+        [
+          "source",
+          "upload"
         ],
         [
           "import-id",
@@ -539,12 +537,12 @@
           }
         ],
         [
-          "source-text",
-          "upload"
-        ],
-        [
           "tags",
           []
+        ],
+        [
+          "source",
+          "upload"
         ],
         [
           "import-id",
@@ -665,24 +663,6 @@
     "attributes": [
       {
         "change": {
-          "key": "source-text",
-          "kind": "renamed",
-          "reason": "reserved"
-        },
-        "sourceKey": "source",
-        "sourceType": "Image"
-      },
-      {
-        "change": {
-          "key": "source-text",
-          "kind": "new",
-          "type": "text"
-        },
-        "sourceKey": "source",
-        "sourceType": "Image"
-      },
-      {
-        "change": {
           "kind": "notCreated",
           "nulls": 1
         },
@@ -728,24 +708,6 @@
         },
         "sourceKey": "colors",
         "sourceType": "Image"
-      },
-      {
-        "change": {
-          "key": "source-text",
-          "kind": "renamed",
-          "reason": "reserved"
-        },
-        "sourceKey": "source",
-        "sourceType": "PDF"
-      },
-      {
-        "change": {
-          "key": "source-text",
-          "kind": "new",
-          "type": "text"
-        },
-        "sourceKey": "source",
-        "sourceType": "PDF"
       },
       {
         "change": {
@@ -1025,17 +987,17 @@
           "values": 2
         },
         {
-          "action": "new",
-          "key": "source-text",
+          "action": "consumed",
+          "key": "source",
           "merges": [],
-          "name": "source-text",
-          "needsLook": true,
+          "name": null,
+          "needsLook": false,
           "nulls": 0,
           "options": [],
           "sourceKey": "source",
           "split": null,
           "statuses": [],
-          "type": "text",
+          "type": null,
           "values": 2
         },
         {
@@ -1195,17 +1157,17 @@
           "values": 1
         },
         {
-          "action": "new",
-          "key": "source-text",
+          "action": "consumed",
+          "key": "source",
           "merges": [],
-          "name": "source-text",
-          "needsLook": true,
+          "name": null,
+          "needsLook": false,
           "nulls": 0,
           "options": [],
           "sourceKey": "source",
           "split": null,
           "statuses": [],
-          "type": "text",
+          "type": null,
           "values": 1
         },
         {

@@ -137,6 +137,9 @@ pub enum LinkOutcome {
     MissingFile,
     InSkippedNote,
     TargetNotImported,
+    /// D-2810: a link to a Weblink that is not imported: its URL takes the link's place, or (`duplicate`, the second
+    /// link of Capacities' pair `[T](url)[T - …](../Weblinks/….md)`) the link is removed.
+    WebUrl { url: String, duplicate: bool },
 }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]

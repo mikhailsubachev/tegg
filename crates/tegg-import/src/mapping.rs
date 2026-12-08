@@ -20,7 +20,7 @@ pub(crate) fn fixed_target(source_type: &str) -> Option<&'static str> {
         "DailyNote" => "daily-note",
         "Image" => "image",
         "PDF" => "pdf",
-        "Query" | "Weblink" | "AIChat" => "page",
+        "Query" | "AIChat" => "page",
         _ => return None,
     })
 }
@@ -30,6 +30,10 @@ pub(crate) const CLOSED_TARGETS: [&str; 6] = ["task", "daily-note", "image", "pd
 
 /// R148's default target of a source type among the target's types (D-1525: name, plural or key, NFC, any case).
 pub(crate) fn default_target(source_type: &str, types: &[TypeFile]) -> TypeTarget {
+    // D-2810: Weblinks are not imported by default; a link to one becomes its URL.
+    if source_type == "Weblink" {
+        return TypeTarget::Skip;
+    }
     if let Some(key) = fixed_target(source_type) {
         return TypeTarget::Existing { key: key.to_string() };
     }
@@ -54,6 +58,8 @@ pub(crate) fn consumed_key(source_type: &str, target: Option<&str>, key: &str) -
         "reviewed" => "review",
         "icon" => "icon",
         "coverImage" => "cover",
+        // D-2811 (supersedes D-75): Tegg's own free-text `source` (D-248), never `source-text`.
+        "source" => "source",
         "previewImage" if source_type == "Weblink" => "cover",
         "status" if target == Some("task") => "status",
         "priority" if target == Some("task") => "priority",

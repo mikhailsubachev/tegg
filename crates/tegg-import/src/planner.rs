@@ -362,6 +362,8 @@ enum Rule {
     /// `due` from `deadline` (true) or `date`.
     Due(bool),
     DailyDate,
+    /// D-2811: Tegg's own `source`, written after `tags`.
+    Source,
     Drop,
     Attr(AttrRule),
 }
@@ -674,6 +676,7 @@ fn plan_attrs(source_type: &str, target: Option<&str>, given: Option<&TypeMappin
                         Rule::Cover
                     }
                     ("coverImage", _) => Rule::Cover,
+                    ("source", "source") => Rule::Source,
                     _ => Rule::Own,
                 }
             }
@@ -1000,11 +1003,35 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
         bound: Bound,
         candidates: Vec<usize>,
     }
+    // D-2810: the URL of a Weblink that is not imported (one without a `url` stays `target-not-imported`).
+    let web_url = |j: usize| -> Option<String> {
+        if imported[j] || notes[j].ctype.as_deref() != Some("Weblink") {
+            return None;
+        }
+        notes[j].get("url").and_then(|v| v.scalar()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty())
+    };
+    let same_url = |a: &str, b: &str| {
+        // The scanner's target is percent-decoded (NFC): compare the decoded forms, the trailing `/` ignored.
+        let norm = |s: &str| {
+            let s = s.trim().trim_start_matches('<').trim_end_matches('>');
+            let s = percent_encoding::percent_decode_str(s).decode_utf8().map(|d| d.into_owned()).unwrap_or_else(|_| s.to_string());
+            tegg_format::nfc(s.trim_end_matches('/'))
+        };
+        norm(a) == norm(b)
+    };
     let mut resolved: Vec<Vec<Res>> = Vec::new();
     for (i, n) in notes.iter().enumerate() {
         let mut out = Vec::new();
-        for l in &n.scan.links {
+        for (k, l) in n.scan.links.iter().enumerate() {
             let res = |outcome, bound| Res { outcome, bound, candidates: Vec::new() };
+            // D-2810: a link to a not-imported Weblink. In a body, the second link of Capacities' pair (the link right
+            // before it on the same line is an external link to the same URL) is removed; any other takes the URL.
+            let not_imported = |j: Option<usize>| -> Res {
+                let Some(url) = j.and_then(|j| web_url(j)) else { return res(LinkOutcome::TargetNotImported, Bound::None) };
+                let prev = k.checked_sub(1).map(|p| &n.scan.links[p]);
+                let duplicate = l.place == LinkPlace::Body && prev.is_some_and(|p| p.place == LinkPlace::Body && p.line == l.line && p.external && p.form == LinkForm::Markdown && same_url(&p.target, &url));
+                res(LinkOutcome::WebUrl { url, duplicate }, Bound::None)
+            };
             let r = if !imported[i] {
                 res(LinkOutcome::InSkippedNote, Bound::None)
             } else if l.external {
@@ -1016,7 +1043,7 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
                     res(LinkOutcome::DateMention, Bound::None)
                 } else if let Some(hits) = by_title.get(t.as_str()) {
                     match (hits.len(), pick(hits)) {
-                        (_, None) => res(LinkOutcome::TargetNotImported, Bound::None),
+                        (_, None) => not_imported(hits.iter().copied().find(|j| web_url(*j).is_some())),
                         (1, Some(to)) => res(LinkOutcome::Resolved, Bound::Note(to)),
                         (_, Some(to)) => Res { outcome: LinkOutcome::Ambiguous, bound: Bound::Note(to), candidates: hits.clone() },
                     }
@@ -1024,7 +1051,7 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
                     let yes = confirmed(&n.source, &t);
                     match pick(hits) {
                         Some(to) => Res { outcome: LinkOutcome::CaseMismatch { confirmed: yes }, bound: if yes { Bound::Note(to) } else { Bound::None }, candidates: vec![to] },
-                        None => res(LinkOutcome::TargetNotImported, Bound::None),
+                        None => not_imported(hits.iter().copied().find(|j| web_url(*j).is_some())),
                     }
                 } else if let Some((s, _)) = other_titles.iter().find(|(_, titles)| titles.contains(&t)) {
                     res(LinkOutcome::OtherSpace { space: s.to_string() }, Bound::None)
@@ -1047,7 +1074,7 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
                         if imported[to] {
                             res(LinkOutcome::Resolved, Bound::Note(to))
                         } else {
-                            res(LinkOutcome::TargetNotImported, Bound::None)
+                            not_imported(Some(to))
                         }
                     }
                     Some(p) if l.form == LinkForm::Image || p.split('/').any(|part| part == "Media") => res(LinkOutcome::MissingFile, Bound::None),
@@ -1388,6 +1415,10 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
         let relink = |k: &str, s: &str| -> String {
             let mut out = s.to_string();
             for (l, r) in key_links(k) {
+                if let LinkOutcome::WebUrl { url, .. } = &r.outcome {
+                    out = out.replacen(&l.written, url, 1); // D-2810: the bare URL
+                    continue;
+                }
                 let to = match r.bound {
                     Bound::Note(t) => note_path[t].clone(),
                     Bound::Attachment(a) => atts[a].path.clone(),
@@ -1406,6 +1437,10 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
         let relink_text = |k: &str, s: &str| -> String {
             let mut out = s.to_string();
             for (l, r) in key_links(k) {
+                if let LinkOutcome::WebUrl { url, .. } = &r.outcome {
+                    out = out.replacen(&l.written, url, 1); // D-2810: the bare URL
+                    continue;
+                }
                 let to = match r.bound {
                     Bound::Note(t) => note_path[t].clone(),
                     Bound::Attachment(a) => atts[a].path.clone(),
@@ -1443,6 +1478,7 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
         let mut created: Option<String> = None;
         let mut modified: Option<String> = None;
         let mut cover_done = false;
+        let mut source: Option<FmValue> = None;
         for (k, v) in &n.fm {
             let unreadable_date = |rows: &mut Rows, value: &str| rows.dates.push(DateRow::Unreadable { note: n.source.clone(), key: k.clone(), value: value.to_string() });
             match (k.as_str(), tp.rule(k)) {
@@ -1522,6 +1558,25 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
                             push(&mut fm, "due", FmValue::Text(s));
                         }
                     }
+                }
+                (_, Some(Rule::Source)) => {
+                    // D-2811: the value as text (bound links rewritten as in a body, D-1570; a Weblink's link → its URL).
+                    source = match v {
+                        Val::Null => None,
+                        Val::Str(s) if s.trim().is_empty() => None,
+                        Val::Str(s) => Some(text_or_link(relink_text(k, s))),
+                        Val::Num(raw) => Some(FmValue::Text(raw.clone())),
+                        Val::Bool(b) => Some(FmValue::Text(b.to_string())),
+                        Val::List(items) => {
+                            let items: Vec<String> = items.iter().map(|s| relink_text(k, s)).collect();
+                            let all: Option<Vec<String>> = items.iter().map(|s| whole_link(s)).collect();
+                            Some(match all.filter(|l| !l.is_empty()) {
+                                Some(links) => FmValue::Links { links },
+                                None => FmValue::List(items),
+                            })
+                        }
+                        Val::Nested => Some(FmValue::AsStored { as_stored: k.clone() }),
+                    };
                 }
                 (_, Some(Rule::DailyDate)) => {
                     if let Some(day) = &days[i] {
@@ -1613,6 +1668,9 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
         }
         if let Some(t) = tags {
             fm.push(("tags".into(), FmValue::List(t)));
+        }
+        if let Some(v) = source {
+            fm.push(("source".into(), v)); // D-2811, D-470's order: tags, then source
         }
         fm.push(("import-id".into(), FmValue::Text(o.import_id.clone())));
         if created.is_none() {

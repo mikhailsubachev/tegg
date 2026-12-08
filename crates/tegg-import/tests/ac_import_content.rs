@@ -30,10 +30,10 @@ fn fr_imp_14_ac1_image_object_with_its_file() {
     let o = some!(object(&run.plan, "Images/Mapa řeky.md"), "the Image note");
     assert_eq!((o.kind.clone(), o.r#type.as_deref(), o.path.as_deref(), o.title.as_deref()), (ObjectKind::Media, Some("image"), Some("Images/Mapa řeky.md"), Some("Mapa řeky")), "an Image object in Images/");
     let text = some!(read_text(&run.root, "Images/Mapa řeky.md"), "Images/Mapa řeky.md");
-    for (k, v) in [("type", "image"), ("title", "Mapa řeky"), ("description", "Map of the river"), ("tags", "[travel]"), ("source-text", "upload"), ("file", "\"[[Mapa řeky.jpeg]]\""), ("import-id", "capacities:PKM/Images/Mapa řeky.md")] {
+    for (k, v) in [("type", "image"), ("title", "Mapa řeky"), ("description", "Map of the river"), ("tags", "[travel]"), ("source", "upload"), ("file", "\"[[Mapa řeky.jpeg]]\""), ("import-id", "capacities:PKM/Images/Mapa řeky.md")] {
         assert_eq!(fm_get(&text, k).as_deref(), Some(v), "Images/Mapa řeky.md has `{k}: {v}`");
     }
-    assert!(!fm_keys(&text).iter().any(|k| k == "source" || k == "url"), "no `source` key (D-75) and `url: null` omitted");
+    assert!(!fm_keys(&text).iter().any(|k| k == "source-text" || k == "url"), "no `source-text` key (D-2811, was D-75) and `url: null` omitted");
     assert_eq!(read_bytes(&run.root, "_attachments/Mapa řeky.jpeg"), Some(media_bytes("Images/Media/Mapa řeky.jpeg")), "the file is in _attachments/, byte for byte");
     let a = some!(attachment(&run, "Images/Media/Mapa řeky.jpeg"), "the planned attachment");
     assert_eq!((a.outcome.clone(), a.path.as_deref(), a.object.as_deref(), a.bytes, a.referenced, a.renamed_from_generic), (AttachmentOutcome::Imported, Some("_attachments/Mapa řeky.jpeg"), Some("Images/Mapa řeky.md"), 22, true, false), "planned with its object, size and name");
@@ -132,7 +132,7 @@ fn fr_imp_14_ac8_pdf_objects_and_embeds() {
     append(&src, "PKM/Pages/Trip notes.md", "\nNávod: [Manual](../PDFs/Media/Manual.pdf)\n");
     let run = ok!(import_src(&sb, &src), "import c05 with a plain link to a media file");
     let pdf = some!(read_text(&run.root, "PDFs/Manual.md"), "PDFs/Manual.md");
-    assert_eq!((fm_get(&pdf, "type").as_deref(), fm_get(&pdf, "title").as_deref(), fm_get(&pdf, "file").as_deref(), fm_get(&pdf, "source-text").as_deref()), (Some("pdf"), Some("Manual"), Some("\"[[Manual.pdf]]\""), Some("upload")), "a PDF object in PDFs/ with `file: \"[[Manual.pdf]]\"`");
+    assert_eq!((fm_get(&pdf, "type").as_deref(), fm_get(&pdf, "title").as_deref(), fm_get(&pdf, "file").as_deref(), fm_get(&pdf, "source").as_deref()), (Some("pdf"), Some("Manual"), Some("\"[[Manual.pdf]]\""), Some("upload")), "a PDF object in PDFs/ with `file: \"[[Manual.pdf]]\"`");
     assert_eq!(read_bytes(&run.root, "_attachments/Manual.pdf"), Some(media_bytes("PDFs/Media/Manual.pdf")), "the PDF file is in _attachments/");
     let trip = some!(read_text(&run.root, "Pages/Trip notes.md"), "Trip notes");
     assert_eq!(body(&trip), "\n![[Mapa řeky.jpeg]]\n\n[[Mapa řeky]]\n\nNávod: [[Manual.pdf|Manual]]\n", "image syntax → an embed of the file; the wikilink → the Image object; a plain link to a media file stays a link (D-1560)");
