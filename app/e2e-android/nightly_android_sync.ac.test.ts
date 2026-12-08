@@ -178,5 +178,5 @@ test('fr_syn_20_ac13_when_sync_runs', { timeout: 1_200_000 }, async () => {
   const m = driveRequests().length;
   await sleep(600_000);
   assert.deepEqual(driveRequests().slice(m), [], 'after HOME and 10 minutes, no request after the upload-only run ended');
-  assert.equal(syncService().listed, false, 'and no sync service (FR-SYN-20 AC-17, D-2810; RT-9 → D-2813)');
+  assert.equal(syncService().listed, false, 'and no sync service (FR-SYN-20 AC-17, D-2812; RT-9 → D-2815)');
 });

@@ -1,4 +1,4 @@
-//! The sync service guard (docs/contracts/android-sync.md §24.1; D-2810, FR-SYN-20 AC-13, AC-17).
+//! The sync service guard (docs/contracts/android-sync.md §24.1; D-2812, FR-SYN-20 AC-13, AC-17).
 //!
 //! While a sync run is going, the Android shell holds a foreground service of type `dataSync`
 //! (`app.tegg.android.SyncService`) with the notification `Syncing {count} files…`. `run_with` creates one

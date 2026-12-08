@@ -518,7 +518,7 @@ test('fr_ux_01_ac7_version_label_on_android', async () => {
   adb(['shell', `pm clear ${RELEASE_ID}`]);
   appops(RELEASE_ID, 'allow');
   sh(`am start -W -n ${RELEASE_ID}/.MainActivity`);
-  // D-2812: the chooser draws its section labels in capitals, so the label is matched case-insensitively (D-2815).
+  // D-2814: the chooser draws its section labels in capitals, so the label is matched case-insensitively (D-2817).
   const dump = await eventually(() => uiDump(), (x) => /folder path/i.test(x), 30_000, 500);
   tapText(/FOLDER PATH/.test(dump) ? 'FOLDER PATH' : 'Folder path');
   inputText(vault);

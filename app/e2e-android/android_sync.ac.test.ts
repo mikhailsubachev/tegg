@@ -20,7 +20,7 @@
 // or trash (§4's `RemoteOp` names, any case); notes are opened through the Search page; the chooser is reached from an
 // open vault by the drawer's `Vault: <name>. Switch vault` → `Open folder as vault…` (AND-2 FR-VLT-01 AC-29); a
 // shared-storage vault is named to `sync_pair` by its path. Written from the ACs and the contract only (D-61).
-// 0.11.1 (D-2810, contract §24.1, §24.3; AC-Test-Change D-2810, approved by the owner): FR-SYN-20 AC-17 (a run keeps
+// 0.11.1 (D-2812, contract §24.1, §24.3; AC-Test-Change D-2812, approved by the owner): FR-SYN-20 AC-17 (a run keeps
 // going in the background under the foreground service `app.tegg.android.SyncService` with the notification
 // `Syncing {count} files…` on the channel `sync`; it stops within 2 s of the run's end, after an error too; with
 // notifications refused the run still ends in the background; the first pairing asks for notifications once).
@@ -259,7 +259,7 @@ test('fr_vlt_01_ac31_first_run_never_writes_to_drive', async () => {
   await pairVault(v, { noWait: true });
   const total = Object.keys(driveTree('Tegg/sync')).length - 1;
   const half = await eventually(() => Object.keys(shaTree(SYNCED)).length, (x) => x >= total / 2, 120_000, 200);
-  // BT-3 (D-2814, D-2815): with 4 transfers at once the first run could end before the kill lands; from the half point each
+  // BT-3 (D-2816, D-2817): with 4 transfers at once the first run could end before the kill lands; from the half point each
   // transfer waits 200 ms (contract §24.3), so the run is still going when it is killed.
   driveCtl({ delayMs: 200 });
   assert.ok(half >= total / 2 && half < total, `the first run is half way (${half} of ${total})`);

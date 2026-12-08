@@ -31,9 +31,9 @@ use crate::dto::{
 use crate::syncservice::{ServiceCall, ServiceGuard};
 use crate::{err, test_var, AppState};
 
-/// §24.2 (D-2811, FR-SYN-20 AC-18): transfers in flight within a run's download and upload stages.
+/// §24.2 (D-2813, FR-SYN-20 AC-18): transfers in flight within a run's download and upload stages.
 const TRANSFERS: usize = 4;
-/// §24.1 (D-2810): `files/sync/notifications-asked`, written once the notifications dialog of the first pairing closed.
+/// §24.1 (D-2812): `files/sync/notifications-asked`, written once the notifications dialog of the first pairing closed.
 const NOTIFICATIONS_ASKED: &str = "notifications-asked";
 /// RA20, §5.10: files above this size download only from a tap (100 MB as `formatSize` shows sizes, §20).
 const LARGE: u64 = 100_000_000;
@@ -404,7 +404,7 @@ pub(crate) struct Worker {
     service: ServiceSlot,
 }
 
-/// §24.1 (D-2810): where an engine's progress finds the guard of the run in progress (none outside a guarded run).
+/// §24.1 (D-2812): where an engine's progress finds the guard of the run in progress (none outside a guarded run).
 type ServiceSlot = Arc<Mutex<Weak<ServiceGuard>>>;
 
 /// An engine and the slot its progress reports to.
@@ -415,7 +415,7 @@ pub(crate) struct SyncEngine {
 
 /// §24.1: a guard for one run, its calls sent to the plugin's `syncService`, and placed in `slot` for the run's
 /// progress. A `start` Android refuses (a run that starts in the background) is reported as not started; the run goes
-/// on as before (D-2810).
+/// on as before (D-2812).
 fn service_guard(app: &AppHandle, slot: &ServiceSlot) -> Arc<ServiceGuard> {
     let h = app.clone();
     let guard = Arc::new(ServiceGuard::new(Box::new(move |c: ServiceCall| {
@@ -584,7 +584,7 @@ fn run_once(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, start: Start, t
 }
 
 /// One run of the engine with the page's flush first and the events after (`run_once`, `sync_held`). With `service`, the
-/// run holds the sync service while it transfers (§24.1, D-2810); `sync_held`'s run holds none.
+/// run holds the sync service while it transfers (§24.1, D-2812); `sync_held`'s run holds none.
 fn run_with(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, mode: RunMode, trigger: &str, service: bool, go: impl FnOnce(&Engine, &tegg_vault::Vault) -> RunReport) {
     // §10.5, CP-21: the page flushes first (not before `hidden`'s upload-only run: the page flushed before it sent it).
     if mode == RunMode::Full {
@@ -675,7 +675,7 @@ pub(crate) fn open_synced(app: &AppHandle, root: &Path, engine: Option<SyncEngin
     let engine = se.engine.clone();
     if first_run_pending(app, root) {
         let dirs = app.state::<AppState>().dirs.clone();
-        // §24.1 (D-2810; BT-1): the pairing's first run, or a resumed one, is a run too: it holds the sync service while
+        // §24.1 (D-2812; BT-1): the pairing's first run, or a resumed one, is a run too: it holds the sync service while
         // it transfers, so a first sync keeps going when Tegg goes to the background.
         let guard = service_guard(app, &se.service);
         let report = engine.first_run(root, &dirs);
@@ -1007,7 +1007,7 @@ pub(crate) async fn sync_pair(app: AppHandle, folder_id: String, name: String) -
             }
         };
         let uploads: Arc<Mutex<HashMap<String, Instant>>> = Arc::default();
-        // §24.1 (D-2810): before the first run of the first pairing, Tegg asks for notifications once per install; the
+        // §24.1 (D-2812): before the first run of the first pairing, Tegg asks for notifications once per install; the
         // answer doesn't matter, and a refusal doesn't stop sync.
         let asked = sh.sync_root.join(NOTIFICATIONS_ASKED);
         if !asked.exists() {

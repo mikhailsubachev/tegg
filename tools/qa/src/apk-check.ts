@@ -28,7 +28,7 @@ export type ApkFacts = {
   libHasTestEnv: boolean;
   /** Slice AND-3 (red-test decision D-2547): the classes the dex files define, as descriptors (`app/tegg/android/X`). */
   dexClasses?: string[];
-  /** Slice AND-3 (D-2547): the manifest's services with their intent-filter actions; from 0.11.1 (D-2810, D-2813 RT-1)
+  /** Slice AND-3 (D-2547): the manifest's services with their intent-filter actions; from 0.11.1 (D-2812, D-2815 RT-1)
    *  also `exported` (null when not set) and `foregroundServiceType` by flag name (`dataSync`, `a|b`; null when not set). */
   services?: ApkService[];
   /** Slice AND-4 (D-2768): the manifest's receivers with their intent-filter actions. */
@@ -48,7 +48,7 @@ const INTERNET = 'android.permission.INTERNET';
 const NETWORK = ['ACCESS_NETWORK_STATE', 'ACCESS_WIFI_STATE', 'CHANGE_NETWORK_STATE', 'GET_ACCOUNTS', 'ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'ACCESS_BACKGROUND_LOCATION'].map((p) => `android.permission.${p}`);
 /** FR-SYN-20 AC-13 (contract android-sync §15.3): nothing runs while the app is closed. */
 const BACKGROUND = ['RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM', 'WAKE_LOCK'].map((p) => `android.permission.${p}`);
-/** D-2810 (contract android-sync §15.3, §24.1): the sync service's permissions, in both APKs. */
+/** D-2812 (contract android-sync §15.3, §24.1): the sync service's permissions, in both APKs. */
 const SERVICE_PERMS = ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'POST_NOTIFICATIONS'].map((p) => `android.permission.${p}`);
 const isBackground = (p: string) => BACKGROUND.includes(p) || p.startsWith('android.permission.FOREGROUND_SERVICE');
 const SYNC_SERVICE = 'app.tegg.android.SyncService';
@@ -69,7 +69,7 @@ export function checkApk(f: ApkFacts, e: ApkExpect): string[] {
   const out: string[] = [];
   const id = ID[e.kind];
   if (f.package !== id) out.push(`package is ${f.package}, expected ${id} (RA1)`);
-  // NFR-SEC-01 AC-1, AC-6: exactly MANAGE_EXTERNAL_STORAGE, the sync service's three (D-2810), the app's own
+  // NFR-SEC-01 AC-1, AC-6: exactly MANAGE_EXTERNAL_STORAGE, the sync service's three (D-2812), the app's own
   // namespace and, in the release APK only, INTERNET (built-in Google Drive sync, D-2704).
   for (const p of f.permissions) {
     if (p === INTERNET) { if (e.kind !== 'release') out.push(`network permission ${p} in the test APK (NFR-SEC-01 AC-6, D-2704)`); }
@@ -80,20 +80,20 @@ export function checkApk(f: ApkFacts, e: ApkExpect): string[] {
   }
   if (!f.permissions.includes('android.permission.MANAGE_EXTERNAL_STORAGE')) out.push('missing permission android.permission.MANAGE_EXTERNAL_STORAGE (D-2003)');
   if (e.kind === 'release' && !f.permissions.includes(INTERNET)) out.push(`missing permission ${INTERNET} in the release APK (NFR-SEC-01 AC-6, D-2704)`);
-  for (const p of SERVICE_PERMS) if (!f.permissions.includes(p)) out.push(`missing permission ${p} for the sync service (FR-SYN-20 AC-13, D-2810)`);
+  for (const p of SERVICE_PERMS) if (!f.permissions.includes(p)) out.push(`missing permission ${p} for the sync service (FR-SYN-20 AC-13, D-2812)`);
   // FR-SYN-20 AC-13: no boot receiver, no WorkManager; exactly one service of Tegg's own code, the sync service
-  // (exported="false", foregroundServiceType="dataSync"; D-2810).
+  // (exported="false", foregroundServiceType="dataSync"; D-2812).
   for (const r of f.receivers ?? []) {
     if (r.actions.includes('android.intent.action.BOOT_COMPLETED')) out.push(`the manifest declares the receiver ${r.name} for BOOT_COMPLETED (FR-SYN-20 AC-13)`);
   }
   if (f.services !== undefined) {
     const own = f.services.filter((s) => s.name.startsWith('app.tegg.'));
-    for (const s of own) if (s.name !== SYNC_SERVICE) out.push(`the manifest declares Tegg's service ${s.name}; only ${SYNC_SERVICE} is allowed (FR-SYN-20 AC-13, D-2810)`);
+    for (const s of own) if (s.name !== SYNC_SERVICE) out.push(`the manifest declares Tegg's service ${s.name}; only ${SYNC_SERVICE} is allowed (FR-SYN-20 AC-13, D-2812)`);
     const sync = own.filter((s) => s.name === SYNC_SERVICE);
-    if (sync.length !== 1) out.push(`the manifest declares ${sync.length} ${SYNC_SERVICE} services, expected exactly one (FR-SYN-20 AC-13, D-2810)`);
+    if (sync.length !== 1) out.push(`the manifest declares ${sync.length} ${SYNC_SERVICE} services, expected exactly one (FR-SYN-20 AC-13, D-2812)`);
     for (const s of sync) {
-      if (s.exported !== false) out.push(`${SYNC_SERVICE} has android:exported ${s.exported === true ? '"true"' : 'not set'}, expected "false" (D-2810)`);
-      if (s.foregroundServiceType !== 'dataSync') out.push(`${SYNC_SERVICE} has android:foregroundServiceType ${s.foregroundServiceType ?? 'not set'}, expected dataSync (D-2810)`);
+      if (s.exported !== false) out.push(`${SYNC_SERVICE} has android:exported ${s.exported === true ? '"true"' : 'not set'}, expected "false" (D-2812)`);
+      if (s.foregroundServiceType !== 'dataSync') out.push(`${SYNC_SERVICE} has android:foregroundServiceType ${s.foregroundServiceType ?? 'not set'}, expected dataSync (D-2812)`);
     }
   }
   if ((f.dexClasses ?? []).some((c) => c.startsWith('androidx/work/'))) out.push('the dex files hold WorkManager classes under androidx/work/ (FR-SYN-20 AC-13)');
@@ -197,7 +197,7 @@ export function manifestServices(tree: string): ApkService[] {
   return manifestComponents(tree, 'service');
 }
 
-/** android:foregroundServiceType's flags (android.R.attr), by name (D-2813 RT-1). */
+/** android:foregroundServiceType's flags (android.R.attr), by name (D-2815 RT-1). */
 const FGS_TYPES: [number, string][] = [
   [0x1, 'dataSync'], [0x2, 'mediaPlayback'], [0x4, 'phoneCall'], [0x8, 'location'], [0x10, 'connectedDevice'],
   [0x20, 'mediaProjection'], [0x40, 'camera'], [0x80, 'microphone'], [0x100, 'health'], [0x200, 'remoteMessaging'],

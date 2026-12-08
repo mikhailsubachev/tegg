@@ -1,5 +1,5 @@
 //! 0.11.1, L4s (the sync suite on the Mac host): docs/acceptance/android-sync.md FR-SYN-20 AC-18 "Up to 4 transfers at
-//! once" (D-2811), through docs/contracts/android-sync.md §24.2: `EngineOptions::transfers` (the shell passes 4), the
+//! once" (D-2813), through docs/contracts/android-sync.md §24.2: `EngineOptions::transfers` (the shell passes 4), the
 //! download stage and the upload stage run up to `transfers` items at once, every other step one at a time, and the
 //! stages keep their order (Drive moves, downloads, copies, uploads, phone moves, trash, local deletes).
 //!

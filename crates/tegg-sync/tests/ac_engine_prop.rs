@@ -437,7 +437,7 @@ fn fr_syn_20_ac14_property_nothing_lost_both_sides_agree() {
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1)
     });
     let mut failures = Vec::new();
-    // D-2811, §24.2 (RT-8 → D-2813): the fixed seed runs with transfers: 1, the fresh seed with 4; a failure with 4 is
+    // D-2813, §24.2 (RT-8 → D-2815): the fixed seed runs with transfers: 1, the fresh seed with 4; a failure with 4 is
     // replayed with 1 to tell an ordering bug from a rule bug.
     for (seed, transfers) in [(FIXED_SEED, 1usize), (extra, 4usize)] {
         println!("seed = {seed}, transfers = {transfers}");

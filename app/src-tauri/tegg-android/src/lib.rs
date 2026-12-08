@@ -99,7 +99,7 @@ mod android {
         pub fn token_drop(&self) -> Result<(), String> {
             self.0.run_mobile_plugin::<Empty>("tokenDrop", ()).map(|_| ()).map_err(|_| "tokenDrop failed".to_string())
         }
-        /// android-sync §24.1 (D-2810): `syncService { action: "start" | "update" | "stop", count? }`. `Ok(false)` when
+        /// android-sync §24.1 (D-2812): `syncService { action: "start" | "update" | "stop", count? }`. `Ok(false)` when
         /// Android refused to start the service (a run that starts in the background); the run goes on.
         pub fn sync_service(&self, action: &str, count: Option<usize>) -> Result<bool, String> {
             self.0

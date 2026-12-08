@@ -842,7 +842,7 @@ from `sync_fetch`. Before a run (not `hidden`'s), it emits `sync:flush { runId }
 `sync_signal { signal: 'flushed', runId }`; then it runs. On `hidden` the page flushes first (AND-1 §9.4) and then
 sends `sync_signal hidden`, so the upload-only run sees the flushed text. `Background.pending` is `Engine::pending() > 0`.
 The worker sends no request while the status is `NeedsSignIn`, `SignedOut` or `FolderGone`, except after a new sign-in.
-Nothing starts while the app is in the background or closed: no WorkManager, no alarm, no boot receiver (FR-SYN-20 AC-13). A run that is going holds the sync service of §24.1 until it ends (D-2810).
+Nothing starts while the app is in the background or closed: no WorkManager, no alarm, no boot receiver (FR-SYN-20 AC-13). A run that is going holds the sync service of §24.1 until it ends (D-2812).
 
 ### 10.6 The transport (D-2705, NFR-SEC-01 AC-7)
 
@@ -1075,7 +1075,7 @@ test in `test-env.json`.
 
 - `--expect release`: permissions exactly `MANAGE_EXTERNAL_STORAGE`, `INTERNET`, `FOREGROUND_SERVICE`,
   `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` and `<package>.*`; `--expect test`: AND-1's list with the same
-  three service permissions, no `INTERNET` (D-2810, §24.1). Both: none of `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`,
+  three service permissions, no `INTERNET` (D-2812, §24.1). Both: none of `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`,
   `CHANGE_NETWORK_STATE`, `GET_ACCOUNTS`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`,
   `ACCESS_BACKGROUND_LOCATION`, `RECEIVE_BOOT_COMPLETED`, another `FOREGROUND_SERVICE_*`, `SCHEDULE_EXACT_ALARM`,
   `USE_EXACT_ALARM`, `WAKE_LOCK`; no `receiver` for `BOOT_COMPLETED`; exactly one `service` whose class starts
@@ -1298,9 +1298,9 @@ leaves the phone's file unrecorded; after the first run completes the next run u
 - `release-plan.mjs`'s `oauthConfig` resolves symlinks before its "inside the repository" test and refuses a file
   whose mode allows group or other access.
 
-## 24. Android fixes after 0.11.0 (2026-12-07, BRD v1.357; D-2810, D-2811)
+## 24. Android fixes after 0.11.0 (2026-12-07, BRD v1.358; D-2812, D-2813)
 
-### 24.1 The sync service (FR-SYN-20 AC-13, AC-17; D-2810)
+### 24.1 The sync service (FR-SYN-20 AC-13, AC-17; D-2812)
 
 - **Kotlin** (`app/src-tauri/tegg-android/android/`): `app.tegg.android.SyncService`, a `Service` declared in the
   plugin's manifest with `android:exported="false"` and `android:foregroundServiceType="dataSync"`, plus the
@@ -1325,7 +1325,7 @@ leaves the phone's file unrecorded; after the first run completes the next run u
   `files/sync/notifications-asked` (empty) is written after the dialog closes; with it present nothing asks again.
 - L4s: `ServiceGuard` takes a `Box<dyn Fn(ServiceCall)>` so tests record the calls (AC-17's L4s part).
 
-### 24.2 Up to 4 transfers at once (FR-SYN-20 AC-18; D-2811)
+### 24.2 Up to 4 transfers at once (FR-SYN-20 AC-18; D-2813)
 
 - `EngineOptions` gains `pub transfers: usize` (0 is read as 1). `Engine::open` keeps it; the shell passes 4; every
   existing test that builds `EngineOptions` passes 1.
@@ -1347,6 +1347,6 @@ leaves the phone's file unrecorded; after the first run completes the next run u
 `fail` items gain `"after": number` (the rule applies from that many calls of `op` on). Test APK only, as all of
 `DirRemote`.
 
-### 24.4 Red-test readings (D-2813)
+### 24.4 Red-test readings (D-2815)
 
-`ServiceGuard` and `ServiceCall` are in `app/src-tauri/src/syncservice.rs` (`tegg_app_lib::syncservice`, every target); `mobilesync.rs` uses them. The rest of RT-1…RT-13 is in BRD D-2813.
+`ServiceGuard` and `ServiceCall` are in `app/src-tauri/src/syncservice.rs` (`tegg_app_lib::syncservice`, every target); `mobilesync.rs` uses them. The rest of RT-1…RT-13 is in BRD D-2815.

@@ -35,7 +35,7 @@ async function checker(): Promise<Check> {
 const OWNER = 'a1'.repeat(32);
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
 const LIBS = ['lib/arm64-v8a/libtegg_app_lib.so', 'lib/arm64-v8a/libc++_shared.so'];
-/** D-2810: the sync service's three permissions, in both APKs. */
+/** D-2812: the sync service's three permissions, in both APKs. */
 const SERVICE_PERMS = ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'POST_NOTIFICATIONS'].map((p) => `android.permission.${p}`);
 const SYNC_SERVICE = (): Service => ({ name: 'app.tegg.android.SyncService', actions: [], exported: false, foregroundServiceType: 'dataSync' });
 const DEX = ['app/tegg/preview/MainActivity', 'app/tegg/android/TeggStoragePlugin', 'androidx/browser/customtabs/CustomTabsIntent'];
@@ -76,7 +76,7 @@ test('nfr_sec_01_ac6_internet_only_in_the_release_apk', async () => {
     for (const p of SERVICE_PERMS) {
       const f = base();
       f.permissions = f.permissions.filter((x) => x !== p);
-      fails(check, f, exp, new RegExp(`${p.replace(/\./g, '\\.')}\\b`), `${name} without ${p} (exactly these entries, D-2810)`);
+      fails(check, f, exp, new RegExp(`${p.replace(/\./g, '\\.')}\\b`), `${name} without ${p} (exactly these entries, D-2812)`);
     }
   }
   const noNet = release();
@@ -101,7 +101,7 @@ test('nfr_sec_01_ac6_internet_only_in_the_release_apk', async () => {
 test('fr_syn_20_ac13_nothing_runs_while_closed_apk', async () => {
   const check = await checker();
   for (const [name, base, exp] of both) {
-    assert.deepEqual(check(base(), exp), [], `${name}: the sync service (exported="false", dataSync) and its three permissions pass (D-2810)`);
+    assert.deepEqual(check(base(), exp), [], `${name}: the sync service (exported="false", dataSync) and its three permissions pass (D-2812)`);
     const forbidden = ['RECEIVE_BOOT_COMPLETED', 'SCHEDULE_EXACT_ALARM', 'USE_EXACT_ALARM', 'WAKE_LOCK', 'FOREGROUND_SERVICE_LOCATION', 'FOREGROUND_SERVICE_SPECIAL_USE', 'FOREGROUND_SERVICE_MEDIA_PLAYBACK', 'FOREGROUND_SERVICE_CONNECTED_DEVICE'];
     for (const p of forbidden) {
       const f = base();

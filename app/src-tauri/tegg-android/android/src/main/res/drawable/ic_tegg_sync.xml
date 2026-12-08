@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- android-sync §24.1 (D-2810): the notification's small icon, the Tegg mark (three linked dots) in one colour. -->
+<!-- android-sync §24.1 (D-2812): the notification's small icon, the Tegg mark (three linked dots) in one colour. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"

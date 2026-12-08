@@ -15,7 +15,7 @@
 // Google Drive sync, NFR-SEC-01 AC-6) and holds the OAuth client ID; the test APK keeps no `INTERNET`, no client ID and
 // holds `TEGG_TEST_REMOTE` (AR-08 AC-8, AC-9). The facts gain `libHasClientId` and `libHasTestRemote`
 // (tools/qa/test/apk_check_sync.ac.test.ts, D-2768).
-// 0.11.1 (D-2810, android-shell.md NFR-SEC-01 AC-1 amended; AC-Test-Change D-2810, approved by the owner): both APKs
+// 0.11.1 (D-2812, android-shell.md NFR-SEC-01 AC-1 amended; AC-Test-Change D-2812, approved by the owner): both APKs
 // also declare `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` and the one sync service
 // `app.tegg.android.SyncService` (exported="false", dataSync; android-sync.md FR-SYN-20 AC-13, contract §15.3).
 // Written from the ACs and the contract only (D-61). The module loads inside the tests (TS-I1).
@@ -44,7 +44,7 @@ async function checker(): Promise<Check> {
 
 const OWNER = 'a1'.repeat(32);
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
-/** D-2810: the sync service's three permissions and the service itself, in both APKs. */
+/** D-2812: the sync service's three permissions and the service itself, in both APKs. */
 const SERVICE_PERMS = ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'POST_NOTIFICATIONS'].map((p) => `android.permission.${p}`);
 const SYNC_SERVICE = (): Service => ({ name: 'app.tegg.android.SyncService', actions: [], exported: false, foregroundServiceType: 'dataSync' });
 const LIBS = ['lib/arm64-v8a/libtegg_app_lib.so', 'lib/arm64-v8a/libc++_shared.so'];
@@ -106,7 +106,7 @@ test('nfr_sec_01_ac1_apk_has_no_network_permission', async () => {
   const none = release();
   none.permissions = none.permissions.filter((p) => !p.endsWith('MANAGE_EXTERNAL_STORAGE'));
   fails(check, none, REL, /MANAGE_EXTERNAL_STORAGE/, 'MANAGE_EXTERNAL_STORAGE missing');
-  // From 0.11.1, in both APKs, the sync service's three (D-2810): each one missing is a failure.
+  // From 0.11.1, in both APKs, the sync service's three (D-2812): each one missing is a failure.
   for (const [name, base, exp] of [['release', release, REL], ['test', testApk, TEST]] as const) {
     for (const p of SERVICE_PERMS) {
       const f = base();

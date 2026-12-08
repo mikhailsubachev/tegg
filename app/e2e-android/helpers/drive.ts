@@ -21,7 +21,7 @@ export const TOKENS = ['ya29.TEST-ACCESS', '1//TEST-REFRESH'];
 /** The `sync/` vault as the ACs build it: `shell/`, `new-empty/.tegg/`, `sync/` (README and `make-media.mjs` removed). */
 export const SYNC_FIXTURE = ['tests/fixtures/vaults/shell', 'tests/fixtures/vaults/new-empty/.tegg', 'tests/fixtures/vaults/sync'];
 
-/** §9.3's `ctl.json`; 0.11.1 (§24.3, D-2810): `delayMs` (each download, create and update waits that long) and a
+/** §9.3's `ctl.json`; 0.11.1 (§24.3, D-2812): `delayMs` (each download, create and update waits that long) and a
  *  `fail` item's `after` (the rule applies from that many calls of `op` on). */
 export type Ctl = {
   offline: boolean; full: boolean; revoked: boolean; folderGone: boolean;

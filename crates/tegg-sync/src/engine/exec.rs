@@ -366,7 +366,7 @@ impl<'a> Run<'a> {
         f(&cx)
     }
 
-    /// §24.2 (D-2811): `items`, in their order of start, on a scoped pool of `transfers` threads (0 is read as 1); with
+    /// §24.2 (D-2813): `items`, in their order of start, on a scoped pool of `transfers` threads (0 is read as 1); with
     /// one transfer, one after the other on this thread, as before. Each item makes its remote calls holding none of
     /// the run's state and locks the run only for its local parts. A failing item stops new items from starting; the
     /// items in flight end; then the stage ends with the first item's error. The items' `Some` results, in no order.
@@ -439,7 +439,7 @@ impl<'a> Run<'a> {
                 held.insert(key(&from));
             }
         }
-        // Up to `transfers` at once (§24.2, D-2811); a conflict's upload joins the plan's uploads.
+        // Up to `transfers` at once (§24.2, D-2813); a conflict's upload joins the plan's uploads.
         let downs: Vec<Down> = downs.into_iter().filter(|d| !held.contains(&key(&d.path))).collect();
         let late = self.pooled(downs, down)?;
         plan.ups.extend(late);
@@ -468,7 +468,7 @@ impl<'a> Run<'a> {
         // 4. Uploads.
         let mut ups = std::mem::take(&mut plan.ups);
         ups.sort_by_key(|u| key(&u.path));
-        // Up to `transfers` at once (§24.2, D-2811).
+        // Up to `transfers` at once (§24.2, D-2813).
         let ups: Vec<Up> = ups.into_iter().filter(|u| !no_copy.contains(&u.path)).collect();
         self.pooled(ups, |cx, u| up(cx, u).map(|()| None::<()>))?;
         // 5. Phone moves applied on Drive.
@@ -704,7 +704,7 @@ fn stem(name: &str) -> &str {
 
 // ------------------------------------------------------------------------------------------------ §24.2: the items
 
-/// §24.2 (D-2811): the run as a download or upload item sees it. The run's state is behind `run`, locked only for an
+/// §24.2 (D-2813): the run as a download or upload item sees it. The run's state is behind `run`, locked only for an
 /// item's local parts (its write, record, counters and progress), never across a remote call; `folders` is held while
 /// missing Drive folders are made, so two items never make the same folder.
 pub(crate) struct Cx<'r, 'a> {

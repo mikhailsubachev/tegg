@@ -1,5 +1,5 @@
 //! 0.11.1, L4s and L1 on the Mac host: docs/acceptance/android-sync.md FR-SYN-20 AC-17 "A run keeps going in the
-//! background" (D-2810), its L4s part, and FR-SYN-20 AC-18 "Up to 4 transfers at once" (D-2811), its L1 part, through
+//! background" (D-2812), its L4s part, and FR-SYN-20 AC-18 "Up to 4 transfers at once" (D-2813), its L1 part, through
 //! docs/contracts/android-sync.md §24.1 and §24.2.
 //!
 //! AC-17 (L4s): the shell's service guard is started before a run's first transfer and stopped when the run ends, for

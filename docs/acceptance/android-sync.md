@@ -32,7 +32,7 @@ Found while writing these criteria. Each blocks a later step, not the approval o
 Reference tables RA20…RA27 continue AND-3's RA14…RA19.
 
 **Out of scope.**
-- **Not in this version (plan §8):** sync while Tegg is closed (no scheduled work; the service of D-2810 lives only while a run that started in the app is going), built-in sync on the Mac (FR-SYN-21: the Mac keeps the Drive desktop client), Dropbox and iCloud API sync (FR-SYN-20, FR-SYN-22), peer-to-peer sync (a second adapter later), shared drives and "Shared with me" folders (AP-2209).
+- **Not in this version (plan §8):** sync while Tegg is closed (no scheduled work; the service of D-2812 lives only while a run that started in the app is going), built-in sync on the Mac (FR-SYN-21: the Mac keeps the Drive desktop client), Dropbox and iCloud API sync (FR-SYN-20, FR-SYN-22), peer-to-peer sync (a second adapter later), shared drives and "Shared with me" folders (AP-2209).
 - **Not in AND-4 (proposed):** pairing an existing local vault with Drive by uploading it (AP-2209), a Wi-Fi-only switch (AP-2229), opening Google Docs or other Drive-only items (AP-2210), selective sync of notes.
 - **Still not on the phone (D-2007, D-2006):** bulk jobs. A rename on the Mac reaches the phone as Drive's files; the phone rewrites no links.
 - **Phone performance targets** (D-2010): AND-4 reports numbers and bounds defects only (AP-2227).
@@ -98,10 +98,10 @@ Paths are vault-relative, compared in NFC and case-folded (FR-FMT-12, AP-2218).
 | The app returns to the foreground | a full run | no |
 | A vault write by the phone | a full run 5 s after the last write | no |
 | Every 5 minutes while the app is in the foreground | a full run | no |
-| The app goes to the background (`hidden`), with uploads pending | an upload-only run, after FR-EDT-08 AC-14's flush; under the service when Android allows it (D-2810) | no |
+| The app goes to the background (`hidden`), with uploads pending | an upload-only run, after FR-EDT-08 AC-14's flush; under the service when Android allows it (D-2812) | no |
 | `Sync now` (Settings › Sync, the status line's settings page) | a full run | yes |
 
-One run at a time per vault. A trigger during a run queues exactly one more run. Only the open vault syncs (AP-2232). A run that is going when the app goes to the background keeps going under a foreground service until it ends (D-2810, AC-17). Nothing starts while the app is in the background or closed: no scheduled work, no alarm, no boot receiver, and the service lives only as long as a run.
+One run at a time per vault. A trigger during a run queues exactly one more run. Only the open vault syncs (AP-2232). A run that is going when the app goes to the background keeps going under a foreground service until it ends (D-2812, AC-17). Nothing starts while the app is in the background or closed: no scheduled work, no alarm, no boot receiver, and the service lives only as long as a run.
 
 ### RA22. What a run does with a path (plan §3.4; FR-SYN-20; AP-2214…AP-2219)
 
@@ -294,7 +294,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   *(L4s; L1d for the error replies)* Test: `fr_syn_20_ac12_offline_busy_full_gone`
 - **AC-13** **When sync runs, and when it doesn't (RA21; AP-2224).**
   - **L4s and L5p:** each trigger of RA21 starts a run as its row says; with the switch off only `Sync now` does; a trigger during a run queues exactly one more run; `hidden` with uploads pending starts a run that downloads nothing.
-  - **APK (amended by D-2810):** the release and test APKs declare `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` and `POST_NOTIFICATIONS`, and exactly one `service` of Tegg's own code: `app.tegg.android.SyncService`, `android:exported="false"`, `android:foregroundServiceType="dataSync"` (the test input method lives in its own APK, D-2519). They declare none of `RECEIVE_BOOT_COMPLETED`, another typed `FOREGROUND_SERVICE_*`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `WAKE_LOCK`; no `receiver` for `BOOT_COMPLETED`; no `androidx.work` classes in the dex files.
+  - **APK (amended by D-2812):** the release and test APKs declare `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` and `POST_NOTIFICATIONS`, and exactly one `service` of Tegg's own code: `app.tegg.android.SyncService`, `android:exported="false"`, `android:foregroundServiceType="dataSync"` (the test input method lives in its own APK, D-2519). They declare none of `RECEIVE_BOOT_COMPLETED`, another typed `FOREGROUND_SERVICE_*`, `SCHEDULE_EXACT_ALARM`, `USE_EXACT_ALARM`, `WAKE_LOCK`; no `receiver` for `BOOT_COMPLETED`; no `androidx.work` classes in the dex files.
   - **LA nightly:** after HOME and 10 minutes, `DirRemote`'s request log has no request after the upload-only run ended (D-2778).
 
   *(L4s; L5p; APK; LA nightly)* Test: `fr_syn_20_ac13_when_sync_runs`
@@ -316,7 +316,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - `Download them again`: the next run downloads those files from Drive into their paths (the records stay), and trashes nothing.
 
   Holding survives a cold start. 20 trashes, or 21 that are 10 % or less of the records, run without the brake. *(L4s; L5p for the status and the buttons)* Test: `fr_syn_20_ac16_brake_on_mass_deletes`
-- **AC-17** **A run keeps going in the background (D-2810).**
+- **AC-17** **A run keeps going in the background (D-2812).**
   - **LA:** on a vault paired with `DirRemote` holding 60 notes that the phone doesn't have, with `ctl.json`'s `delayMs: 250` (each transfer waits 250 ms), `Sync now` starts a run; after its 5th download, HOME. Within 60 s, with the app still in the background, the run ends: every note is in the vault with Drive's bytes, the sync state records all 60, and `DirRemote`'s request log holds every download. While the run is going, `dumpsys activity services app.tegg` lists `app.tegg.android.SyncService` as a foreground service and `dumpsys notification` shows one notification of the app on the channel `sync` whose title is `Syncing {count} files…`. Within 2 s after the run ends neither is there. Back in the foreground, the status line shows nothing (or the next run's own count).
   - **LA:** a run that ends with an error (`ctl.json` `fail: [{ op: "download", status: "offline", after: 3 }]`) also stops the service and removes the notification within 2 s.
   - **LA:** with `POST_NOTIFICATIONS` refused (`pm revoke`), the same run still ends in the background, and no notification is posted.
@@ -325,7 +325,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - AC-13's nightly part still holds: after HOME and 10 minutes, no request after the run ended and no service.
 
   *(LA; L4s)* Test: `fr_syn_20_ac17_run_keeps_going_in_the_background`
-- **AC-18** **Up to 4 transfers at once (D-2811).** `MemRemote` with a hook that holds each download or upload until released:
+- **AC-18** **Up to 4 transfers at once (D-2813).** `MemRemote` with a hook that holds each download or upload until released:
   - a run with 40 downloads has at most 4 downloads in flight at any time and reaches 4; the same for 40 uploads (D2) and for 40 updates (D3);
   - stages stay in order: no upload starts before the last download and conflict copy of the run has ended, and no trash before the last upload and phone move;
   - with `transfers: 4` and `transfers: 1` the same histories end in the same vault bytes, the same records and the same multiset of requests;
@@ -527,7 +527,7 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
 ### NFR-SEC-01 Network only for sync (adds to AC-1…AC-5)
 
 - **AC-6** **`INTERNET` in the release APK only (AP-2204).**
-  - The release APK declares exactly `MANAGE_EXTERNAL_STORAGE`, `INTERNET`, the sync service's three (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, D-2810) and permissions in its own namespace.
+  - The release APK declares exactly `MANAGE_EXTERNAL_STORAGE`, `INTERNET`, the sync service's three (`FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS`, D-2812) and permissions in its own namespace.
   - The test APK keeps AC-1's list (with the service's three), with no `INTERNET`.
   - Neither declares `ACCESS_NETWORK_STATE`, `ACCESS_WIFI_STATE`, `CHANGE_NETWORK_STATE`, `GET_ACCOUNTS` or any location permission.
   - `apk-check --expect release` and `--expect test` check these lists.

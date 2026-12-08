@@ -6,7 +6,7 @@
 // renderer that dies no longer takes the app with it.
 // Slice AND-4 (docs/contracts/android-sync.md §11; D-2702, D-2703, D-2757): TLS for the sync transport (`TeggTls`), the
 // Google sign-in in a Custom Tab with the `<applicationId>:/oauth2redirect` redirect, and the token store.
-// 0.11.1 (docs/contracts/android-sync.md §24.1; D-2810): the sync service (`syncService`) and the notifications question
+// 0.11.1 (docs/contracts/android-sync.md §24.1; D-2812): the sync service (`syncService`) and the notifications question
 // (`askNotifications`). Like every command here, the shell calls them from Rust; the page can't.
 package app.tegg.android
 
@@ -393,7 +393,7 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
         invoke.resolve(JSObject())
     }
 
-    // ------------------------------------------------------------ android-sync §24.1 the sync service (D-2810)
+    // ------------------------------------------------------------ android-sync §24.1 the sync service (D-2812)
 
     /**
      * `{ action: "start" | "update" | "stop", count }`, on the main thread, in the order the shell sends them. `start`

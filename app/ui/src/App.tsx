@@ -460,7 +460,7 @@ export function App() {
     ]);
   }, []);
 
-  /** Bug #199 (D-2814, FR-UX-04, FR-SYN-07): counts the user's navigations (go, Back/Forward, a replaced route), so a
+  /** Bug #199 (D-2816, FR-UX-04, FR-SYN-07): counts the user's navigations (go, Back/Forward, a replaced route), so a
    *  landing that is still being read never overrides a page the user has already opened. */
   const navSeq = useRef(0);
   const land = useCallback(async (since: number) => {

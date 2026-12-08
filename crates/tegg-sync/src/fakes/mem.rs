@@ -391,7 +391,7 @@ impl MemRemote {
         lock(&self.faults).revoked = on;
     }
 
-    // §24.2 (D-2811, FR-SYN-20 AC-18): holding transfers.
+    // §24.2 (D-2813, FR-SYN-20 AC-18): holding transfers.
     /// While on, each download, create and update waits until `release_one` lets it answer. `true` also starts
     /// `max_in_flight` afresh; `false` lets every held transfer go.
     pub fn hold_transfers(&self, on: bool) {

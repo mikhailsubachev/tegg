@@ -1,4 +1,4 @@
-// android-sync §24.1 (D-2810; FR-SYN-20 AC-13, AC-17): the foreground service that keeps a sync run going while Tegg is
+// android-sync §24.1 (D-2812; FR-SYN-20 AC-13, AC-17): the foreground service that keeps a sync run going while Tegg is
 // in the background. The Rust shell starts it when a run's first transfer is planned and stops it when the run ends,
 // whatever the outcome (`ServiceGuard`); it holds nothing of the run itself: the run is the shell's thread. It never
 // restarts by itself (START_NOT_STICKY), and Android 15's dataSync time limit (`onTimeout`) stops it.
@@ -92,7 +92,7 @@ class SyncService : Service() {
                 .build()
         }
 
-        /** `start`: true when Android started the service; any refusal is false and the run goes on (D-2810). */
+        /** `start`: true when Android started the service; any refusal is false and the run goes on (D-2812). */
         fun start(ctx: Context, n: Int): Boolean {
             count = n
             wanted = true
