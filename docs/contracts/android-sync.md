@@ -1386,6 +1386,10 @@ placeholder of D-112 and D-2748 is still never read. Only what the banner counts
   (a JSON array of strings), next to `skipped.json`, and loads them at `Engine::open`, so the count survives a
   restart without a run. A run that doesn't list Drive (`UploadOnly`) keeps the last list.
 - Stubs are never downloaded, uploaded, trashed or recorded. RA20 is unchanged.
+- *(Build, D-2822)* Because stubs aren't recorded, a run built from the change list can't see stubs found earlier.
+  The engine also keeps the stubs' Drive files (`stub-files.json`: `id`, `parent`, `name`, `size`) and adds them to
+  that run's view unless the change list touched them. A state without `stub-files.json`, such as a pairing made by
+  0.11.1, walks Drive once instead of reading the change list.
 
 ### 25.4 The DTO and the page
 
@@ -1399,3 +1403,28 @@ placeholder of D-112 and D-2748 is still never read. Only what the banner counts
   - one: `{count} note is only an iCloud placeholder, so its content isn't on this phone. Download it on the Mac that keeps it in iCloud.`
   - other: `{count} notes are only iCloud placeholders, so their content isn't on this phone. Download them on the Mac that keeps them in iCloud.`
 - The fake core (`app/ui/test/`) gains `icloudStubs` in its sync state, and a way for a test to set it.
+
+### 25.5 Red-test readings (D-2822)
+
+The red tests are in commit e0ae788c: `crates/tegg-core/tests/ac_sync_banner.rs`, `crates/tegg-sync/tests/ac_engine_stubs.rs`
+and `app/webkit/phone_sync_banner.ac.test.ts`. They're in new files, since adding to an existing AC file needs an
+`AC-Test-Change` trailer (TS-I3).
+
+- **`placeholder_note` beyond §25.1's examples:**
+  - `Quick Notes/.Nápad.MD.icloud` → `Quick Notes/Nápad.MD`, keeping the case.
+  - `.tegg/types/.Kniha.md.icloud` and `PDFs/.plán.pdf.icloud` → `None`.
+  - A hidden `.md` at the vault's root, such as `.x.md`, is left open.
+- **AC-8's Mac part:** the Mac keeps `banner.placeholders`, and FR-VLT-03 AC-4 covers it. "Names 2 notes" is checked
+  as `placeholder_notes().len() == 2`, the event's count and the phone banner on the fake.
+- **AC-9:**
+  - `PDFs/plán.pdf`'s file is the file at that path, on demand by RA20.
+  - "Links resolve" means no Broken links group mentions them.
+  - Its L5p part isn't in the red commit: the fake's `VaultInfo.placeholders` is whatever the test passes in, so it
+    can't fail first.
+- **AC-10:**
+  - "Replaced on Drive" means the stub is trashed and `Nápad.md` created.
+  - "Survives a restart" means `Engine::open` without a run at L4s, and a fresh start without `sync_now` at L5p.
+  - An upload-only run keeps the list.
+- **Settings › Sync's line** is found by the class `phone-sync-lines`. The banner also shows on `settings/sync`.
+- **`CountingFs`** in tegg-core's tests doesn't pass `is_on_demand` through, so overlay tests wrap their own layer.
+
