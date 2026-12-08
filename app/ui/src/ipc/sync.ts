@@ -19,6 +19,8 @@ export type SyncStateDto = {
   conflicts: SyncConflictDto[]; skippedItems: SkippedItemDto[]; remoteOnly: RemoteFileDto[];
   /** §23.1 (D-2792): the held deletions, 0 when nothing is held. */
   held: number;
+  /** §25.4 (D-2820): the notes that iCloud stubs on Drive stand for; 0 for a shared-storage vault. */
+  icloudStubs: number;
 };
 export type DriveFolderDto = { id: string; name: string; isVault: boolean };
 export type SyncFoldersDto = { path: string; parentId: string | null; folders: DriveFolderDto[] };

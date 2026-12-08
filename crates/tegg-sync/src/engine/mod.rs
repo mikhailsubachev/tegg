@@ -481,6 +481,11 @@ impl Engine {
         lock(&self.shared).skipped.values().cloned().collect()
     }
 
+    /// Contract §25.3 (D-2820): the notes that iCloud stubs on Drive stand for. Stub: none yet (red tests first, D-61).
+    pub fn icloud_stubs(&self) -> Vec<String> {
+        Vec::new()
+    }
+
     /// { path, size }.
     pub fn remote_only(&self) -> Vec<RemoteOnly> {
         lock(&self.remote_only).iter().map(|(p, s)| RemoteOnly { path: p.clone(), size: *s }).collect()

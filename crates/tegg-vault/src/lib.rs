@@ -133,6 +133,11 @@ pub trait VaultFs: Send + Sync {
     fn is_placeholder(&self, _path: &str) -> io::Result<bool> {
         Ok(false)
     }
+    /// Contract android-sync §25.1 (D-2819): a file only on Google Drive in a synced vault, listed by `SyncedFs`. It is a
+    /// placeholder for reading and indexing but never counts toward the online-only banner.
+    fn is_on_demand(&self, _path: &str) -> io::Result<bool> {
+        Ok(false)
+    }
     /// `(mtime_ns, size)` without reading the content, `None` when missing; an error for a folder.
     /// Used for the index's offline catch-up (architecture §5.1).
     fn stat(&self, path: &str) -> io::Result<Option<(i128, u64)>> {
@@ -236,6 +241,9 @@ impl<T: VaultFs + ?Sized> VaultFs for std::sync::Arc<T> {
     }
     fn is_placeholder(&self, path: &str) -> io::Result<bool> {
         (**self).is_placeholder(path)
+    }
+    fn is_on_demand(&self, path: &str) -> io::Result<bool> {
+        (**self).is_on_demand(path)
     }
     fn stat(&self, path: &str) -> io::Result<Option<(i128, u64)>> {
         (**self).stat(path)
@@ -1074,6 +1082,11 @@ impl Vault {
         (name.starts_with('.') && name.ends_with(".icloud")) || self.fs.is_placeholder(&nfc(path)).unwrap_or(false)
     }
 
+    /// Contract android-sync §25.1 (D-2819): a file only on Google Drive (`VaultFs::is_on_demand`); `false` on an error.
+    pub fn is_on_demand(&self, path: &str) -> bool {
+        self.fs.is_on_demand(&nfc(path)).unwrap_or(false)
+    }
+
     /// Starts the file system's watcher, if it has one (architecture §5.4).
     pub fn watch(&self, sink: ChangeSink) -> io::Result<Option<WatchGuard>> {
         self.fs.watch(sink)
@@ -1176,6 +1189,12 @@ fn key_of(identity: &str) -> String {
 
 /// android-sync §6.1, §7.1: the 16 hex digits of the vault's index folder (`<app>/vaults/<key>/`), from its root as
 /// `Vault::open` spells it (canonical, as on disk); a root that doesn't exist is keyed as given.
+/// Contract android-sync §25.1 (D-2818): the note a placeholder stands for, `None` when it stands for no note.
+/// Stub: not built yet (red tests first, D-61).
+pub fn placeholder_note(_path: &str) -> Option<String> {
+    None
+}
+
 pub fn vault_key(root: &Path) -> String {
     let spelled = root.canonicalize().ok().and_then(|r| local::on_disk_path(&r).ok()).unwrap_or_else(|| root.to_path_buf());
     key_of(&spelled.to_string_lossy())

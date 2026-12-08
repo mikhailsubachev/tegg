@@ -539,6 +539,12 @@ impl Core {
         lock(&self.shared.placeholders).clone()
     }
 
+    /// Contract android-sync §25.2 (D-2818, D-2819): the placeholders the online-only banner counts.
+    /// Stub: still every placeholder (red tests first, D-61).
+    pub fn placeholder_notes(&self) -> Vec<String> {
+        self.placeholders()
+    }
+
     /// Reads through the vault and records recency in Application Support (D-105). Never writes to the vault.
     pub fn read_note(&self, path: &str, now: SystemTime) -> Result<(Vec<u8>, FileVersion), CoreError> {
         let r = self.read_note_info(path, now)?;
