@@ -72,7 +72,7 @@ My Mac). Delete the local folder.
 | --- | --- | --- |
 | 1 | Is each computer a folder with no parents, and are its synced folders inside it? | **Yes.** `computers` listed two top folders outside My Drive, `My Mac` and `My Laptop`, both with `parents: none`; `OC5 vault` was inside `My Mac`. They came from `mimeType=folder and 'me' in owners`, keeping folders with no parent other than My Drive. |
 | 2 | Does the walk (`'<id>' in parents`) work under a computer, with `md5Checksum` on `.md` files? | **Yes.** `audit` on `OC5 vault`: 15 folders, 2,211 files, 210 `.md`, none without `md5Checksum`. |
-| 3 | Do edits under a computer reach `changes.list` with the default `spaces=drive`? | **Yes.** While Drive for desktop uploaded the vault, `changes` listed its files (133, then 478) with their paths under `OC5 vault`. Whether Drive for desktop updates an edited note in place (same id) was still pending when the build started; Tegg's sync handles both an update and a delete-and-create already (RA22). |
+| 3 | Do edits under a computer reach `changes.list` with the default `spaces=drive`? | **Yes.** While Drive for desktop uploaded the vault, `changes` listed its files (133, then 478) with their paths under `OC5 vault`. The edit to `Pages/Answer fast city.md` arrived as an **update in place**: the same file (created 19:52:54), version 3, md5 `31786656` (the local file's). |
 
 When items 1…3 hold, the ACs (`docs/acceptance/android-sync.md`) and the contract (`docs/contracts/android-sync.md`)
 for D-2821 can be written. If one fails, the chooser keeps My Drive only, and the workaround stays: move the vault into

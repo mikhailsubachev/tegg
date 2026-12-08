@@ -36,6 +36,8 @@ export type SyncFakeOptions = Partial<Omit<SyncStateDto, 'conflicts' | 'skippedI
   /** Signed in to Google at start (default: `account` is set). */
   signedIn?: boolean;
   drive?: DriveTree;
+  /** §26.2: Drive's Computers on the first page; their folders are in `drive` under their ids. */
+  computers?: DriveFolderDto[];
   /** `sync_preview`'s `files` per folder id. */
   preview?: Record<string, { name: string; files: number }>;
   /** Milliseconds `sync_pair` takes (the first run). */
@@ -45,7 +47,7 @@ export type SyncFakeOptions = Partial<Omit<SyncStateDto, 'conflicts' | 'skippedI
   /** §23.3 (D-2796): `sync_remove_vault` can't read the pending count and refuses with `CantCheck`. */
   cantCheck?: boolean;
 };
-export type SyncFake = { init: SyncStateDto; signedIn: boolean; drive: DriveTree; preview: Record<string, { name: string; files: number }>; pairMs: number; holdFetch: string[]; cantCheck: boolean };
+export type SyncFake = { init: SyncStateDto; signedIn: boolean; drive: DriveTree; computers: DriveFolderDto[]; preview: Record<string, { name: string; files: number }>; pairMs: number; holdFetch: string[]; cantCheck: boolean };
 
 export const ACCOUNT = 'test@example.invalid';
 export const FOLDER = 'My Drive/Tegg/sync';
@@ -82,7 +84,7 @@ export function syncFake(o: SyncFakeOptions = {}): SyncFake {
     icloudStubs: o.icloudStubs ?? 0,
   };
   if (init.route === 'shared') Object.assign(init, { status: 'signedOut', account: null, folderPath: null, files: 0, lastSynced: null });
-  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300, holdFetch: o.holdFetch ?? [], cantCheck: o.cantCheck ?? false };
+  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, computers: o.computers ?? [], preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300, holdFetch: o.holdFetch ?? [], cantCheck: o.cantCheck ?? false };
 }
 
 /** In-page (serialized): the sync commands of §10.1 on the fake core. */
@@ -128,8 +130,8 @@ function installSync(cfg: SyncFake) {
     if (!s.signedIn) refuse('NotSignedIn');
     const id = a?.parent ?? 'root';
     const node = cfg.drive[id] ?? { path: 'My Drive', folders: [] };
-    const parentId = id === 'root' ? null : (Object.entries(cfg.drive).find(([, v]) => v.folders.some((f) => f.id === id))?.[0] ?? 'root');
-    return { path: node.path, parentId, folders: clone(node.folders) };
+    const parentId = id === 'root' || cfg.computers.some((c) => c.id === id) ? null : (Object.entries(cfg.drive).find(([, v]) => v.folders.some((f) => f.id === id))?.[0] ?? 'root');
+    return { path: node.path, parentId, folders: clone(node.folders), computers: id === 'root' ? clone(cfg.computers) : [] };
   };
   h.sync_preview = (a: any) => {
     const p = cfg.preview[a?.folderId];

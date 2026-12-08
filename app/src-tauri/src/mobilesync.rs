@@ -948,7 +948,7 @@ pub(crate) async fn sync_folders(app: AppHandle, parent: Option<String>) -> Resu
             folders.push(DriveFolderDto { id: f.id.0, name: tegg_format::nfc(&f.name), is_vault: v });
         }
         folders.sort_by(|a, b| tegg_vault::fold_name(&a.name).cmp(&tegg_vault::fold_name(&b.name)).then(a.name.cmp(&b.name)));
-        Ok(SyncFoldersDto { path, parent_id: parent_id.filter(|_| id != root).map(|p| p.0), folders })
+        Ok(SyncFoldersDto { path, parent_id: parent_id.filter(|_| id != root).map(|p| p.0), folders, computers: Vec::new() })
     })
     .await?
 }

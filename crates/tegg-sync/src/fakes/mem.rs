@@ -149,6 +149,13 @@ impl MemRemote {
         })
     }
 
+    /// §26.1: a computer under Drive's Computers: a folder with no parent, outside My Drive.
+    pub fn computer(&self, name: &str) -> RemoteId {
+        // Stub (red tests): a folder in My Drive until §26.1 is built.
+        let root = self.my_drive();
+        self.add(&root, name, EntryKind::Folder, &[])
+    }
+
     pub fn my_drive(&self) -> RemoteId {
         RemoteId(lock(&self.inner).root.clone())
     }
