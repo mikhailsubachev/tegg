@@ -573,7 +573,7 @@ createdTime,modifiedTime` (the fields OC-4 read; item 9: every `.md` had `md5Che
 | `folders` | as `children`, with `and mimeType='application/vnd.google-apps.folder'` in `q` |
 | `find` | `GET API/files?q='{id}' in parents and name='{name}' and trashed=false&fields=files(FIELDS)&spaces=drive` |
 | `start_cursor` | `GET API/changes/startPageToken` |
-| `changes` | `GET API/changes?pageToken={cursor}&spaces=drive&includeRemoved=true&restrictToMyDrive=true&pageSize=1000&fields=nextPageToken,newStartPageToken,changes(removed,fileId,file(FIELDS))` |
+| `changes` | `GET API/changes?pageToken={cursor}&spaces=drive&includeRemoved=true&pageSize=1000&fields=nextPageToken,newStartPageToken,changes(removed,fileId,file(FIELDS))` |
 | `download` | `GET API/files/{id}?alt=media`, streamed (`send_to`) |
 | `create` ≤ 5 MiB | `POST UPLOAD/files?uploadType=multipart&fields=FIELDS`, `Content-Type: multipart/related; boundary=<b>`: part 1 `application/json; charset=UTF-8` `{"name":…,"parents":[…]}`, part 2 the bytes with §8.3's type |
 | `create` > 5 MiB | `POST UPLOAD/files?uploadType=resumable&fields=FIELDS` with the JSON and `X-Upload-Content-Length`; then `PUT <Location>` in 8 MiB chunks with `Content-Range`; `308` continues from its `Range` (CP-10) |
@@ -1431,3 +1431,50 @@ and `app/webkit/phone_sync_banner.ac.test.ts`. They're in new files, since addin
 - **Settings › Sync's line** is found by the class `phone-sync-lines`. The banner also shows on `settings/sync`.
 - **`CountingFs`** in tegg-core's tests doesn't pass `is_on_demand` through, so overlay tests wrap their own layer.
 
+
+## 26. Computers in the chooser (2026-12-08, BRD v1.362; D-2821, D-2824)
+
+ACs: `docs/acceptance/android-sync.md` FR-VLT-01 AC-33, AC-34. OC-5's results are in `qa/manual/and-4-oc5-computers-guide.md`.
+
+### 26.1 The remote (`tegg-sync`)
+
+- `Remote::computers(&self) -> Result<Vec<RemoteEntry>, RemoteError>` is a new trait method. It returns the computers
+  under Drive's Computers: folders the user owns that have no parent, never My Drive itself, not trashed, in any
+  order. The default implementation returns an empty list.
+- `DriveRemote::computers` sends one `files.list` with
+  `q=mimeType='application/vnd.google-apps.folder' and 'me' in owners and trashed=false`, reading every page with
+  the adapter's usual fields. It keeps the entries without `parents` whose id isn't `root()`'s.
+- `MemRemote::computer(&self, name: &str) -> RemoteId` makes a computer: a folder with no parent, outside My Drive.
+  `MemRemote::computers` lists them. Its `folders`, `children`, `get`, `changes` and transfers work under a computer
+  as under My Drive. `DirRemote` keeps the default (no computers).
+- `changes.list` sends no `restrictToMyDrive` (D-2825, §8.1), so the feed reports changes under a computer.
+- The engine is unchanged. A pairing's `ancestors` end at the computer, and `folder_path` and the engine's re-read of
+  the chain give `<computer>/<folders>/<vault>`, for example `My Mac/Trezor`.
+
+### 26.2 The shell and the DTO
+
+- `SyncFoldersDto` gains `computers: DriveFolderDto[]`:
+  - Without `parent`, it holds the computers, sorted by name like `folders`, each with `isVault: false`.
+  - With a `parent`, it is empty.
+- `sync_folders { parent }`, with a computer's id or a folder under it, lists its folders like any folder.
+  - `path` reads from the computer: `My Mac`, `My Mac/Trezor`.
+  - `parentId` is `null` for a computer, so Back returns to the first page.
+- `folder_path` (the shell's) adds `My Drive` at the top only when the chain reaches My Drive.
+- `sync_pair` accepts a folder under a computer like a My Drive folder, with the same `.tegg/vault.yml` check
+  (D-2035's text otherwise). The pairing's `folderPath` is `My Mac/Trezor`.
+- The fakes:
+  - The WebKit fake (`app/webkit/phone-sync.ts`) gains computers in its Drive tree, so a test can set them.
+  - The fake core's `sync_folders` returns `computers`.
+
+### 26.3 The page
+
+- On the first page, below My Drive's folder rows, when `computers` isn't empty:
+  - a heading `Computers` (`sync.computers`, a level-2 heading);
+  - one row per computer, with the icon `laptop`, the computer's name, and a chevron.
+- A tap on a computer row opens it like a folder. Rows and the path line are user content (`data-user-content`).
+- New catalog entry `sync.computers`: `Computers`.
+- Boards `MobileSync` A3b, A3c draw these pages; the section heading has the chooser's section-label style.
+- The vault chooser follows board `MobileSync` A1:
+  - a synced vault in `Recent vaults` reads `Tegg's own storage` (`chooser.android.ownStorage`) under its name instead of its private path;
+  - `Folder path` shows the placeholder `/storage/emulated/0/…`.
+- `setup::folder_path` (`tegg-sync`) is the shell's path rule, tested in `crates/tegg-sync/tests/setup_folder_path.rs`.

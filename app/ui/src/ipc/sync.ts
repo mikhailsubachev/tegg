@@ -23,7 +23,7 @@ export type SyncStateDto = {
   icloudStubs: number;
 };
 export type DriveFolderDto = { id: string; name: string; isVault: boolean };
-export type SyncFoldersDto = { path: string; parentId: string | null; folders: DriveFolderDto[] };
+export type SyncFoldersDto = { path: string; parentId: string | null; folders: DriveFolderDto[]; computers: DriveFolderDto[] };
 export type SyncSignal = 'flushed' | 'hidden' | 'visible' | 'wrote';
 
 export const syncIpc = {

@@ -370,6 +370,21 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - `Recent vaults` lists synced vaults with the mark `Google Drive`. Typing a private path into `Folder path` is still refused (D-2015).
 
   *(L5p; LA)* Test: `fr_vlt_01_ac32_synced_vaults_need_no_storage_access`
+- **AC-33** **Computers in the chooser (D-2821, D-2824).** Google Drive holds a computer `My Mac` (a folder with no parent, outside My Drive) with the folders `Trezor` (a Tegg vault) and `Dokumenty`, and a second computer `My Laptop`.
+  - `Choose the vault's folder on Google Drive` lists My Drive's folders as before, then a heading `Computers` with the rows `My Laptop` and `My Mac`, sorted by name (D-122), each with a computer icon and no `Tegg vault` mark.
+  - A tap on `My Mac` shows its folders `Dokumenty` and `Trezor`, with `Trezor` marked `Tegg vault`; the path line reads `My Mac`. Back returns to the first page.
+  - In `Trezor` the path line reads `My Mac/Trezor` and `Use this folder` is enabled; on `My Mac` itself it is disabled with `This folder isn't a Tegg vault.`
+  - A folder page below My Drive, and a computer's page, show no `Computers` section.
+  - With no computer on Drive, the first page has no `Computers` heading.
+  - The Drive adapter lists computers with one `files.list` query `mimeType='application/vnd.google-apps.folder' and 'me' in owners and trashed=false` (every page), keeping folders without a parent; My Drive itself is never a computer.
+
+  *(L5p; L1d)* Test: `fr_vlt_01_ac33_computers_in_the_chooser`
+- **AC-34** **A vault under a computer syncs like one in My Drive (D-2824; T1).** `My Mac/Trezor` holds the sync fixture.
+  - Pairing it runs the first run of AC-31: every Full file down, On demand files recorded, zero writes to Drive. Settings › Sync shows the folder `My Mac/Trezor`.
+  - A note changed on Drive under `My Mac/Trezor` is downloaded by the next run; a note changed on the phone is uploaded into `My Mac/Trezor`, never into My Drive.
+  - `My Mac/Trezor` renamed to `Trezor 2` on Drive keeps syncing, and Settings › Sync shows `My Mac/Trezor 2`. `Trezor` trashed on Drive shows `The vault's Drive folder can't be found` and changes nothing on the phone (FR-SYN-20 AC-12).
+
+  *(L4s; L5p for the path line)* Test: `fr_vlt_01_ac34_vault_under_a_computer_syncs`
 
 ### FR-VLT-03 Attachments on demand (adds to AC-1…AC-5)
 
@@ -689,7 +704,7 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 | --- | --- | --- |
 | FR-SYN-20 | AC-1…AC-18 (18) | D-2001, D-2005, plan §3.4, §5; D-2700, D-2705, D-2706, D-2710, D-2711, D-2714, D-2716…D-2724, D-2730 (AP-2200, AP-2205, AP-2206, AP-2210, AP-2211, AP-2214, AP-2216…AP-2224, AP-2230) |
 | FR-SYN-21 | AC-1, AC-2 (2) | D-2003, D-2004; D-2708 (AP-2208) |
-| FR-VLT-01 | AC-30…AC-32 (3) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209) |
+| FR-VLT-01 | AC-30…AC-34 (5) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209); D-2821, D-2824 |
 | FR-VLT-03, FR-ATT-01 | AC-6, AC-7; AC-18 (3) | plan §3.4; D-2711…D-2713 (AP-2211…AP-2213) |
 | FR-VLT-03 | AC-8…AC-10 (3) | D-2818…D-2820 (0.11.1 feedback) |
 | FR-SYN-02 | AC-18, AC-19 (2) | plan §5 |

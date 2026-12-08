@@ -1075,7 +1075,7 @@ html[data-layout="phone"] .chooser.android-chooser, html[data-layout="phone"] .c
 .phone-sync-setup > p[role="status"] { margin: 0 20px; font-size: 15px; color: var(--muted); }
 
 /* The chooser (A1): uppercase section labels, rows with an icon, text and chevron or mark. */
-.android-chooser .phone-flow h2 { margin: 0; padding: 18px 20px 6px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.phone-sync-setup .phone-sync-section, .android-chooser .phone-flow h2 { margin: 0; padding: 18px 20px 6px; font-size: 12px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .android-chooser .vault-list { gap: 0; }
 .android-chooser .vault-list button {
   flex-direction: row; align-items: center; gap: 14px; min-height: 60px; padding: 8px 20px;

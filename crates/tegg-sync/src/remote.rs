@@ -94,6 +94,10 @@ pub trait Remote: Send + Sync {
     fn children(&self, folder: &RemoteId) -> Result<Vec<RemoteEntry>, RemoteError>;
     /// Child folders only (setup).
     fn folders(&self, parent: &RemoteId) -> Result<Vec<RemoteEntry>, RemoteError>;
+    /// §26.1 (D-2821, FR-VLT-01 AC-33): Drive's Computers: owned folders with no parent, never My Drive.
+    fn computers(&self) -> Result<Vec<RemoteEntry>, RemoteError> {
+        Ok(Vec::new())
+    }
     /// Exact name, not trashed.
     fn find(&self, folder: &RemoteId, name: &str) -> Result<Vec<RemoteEntry>, RemoteError>;
     fn start_cursor(&self) -> Result<Cursor, RemoteError>;
@@ -118,6 +122,7 @@ pub enum RemoteOp {
     Get,
     Children,
     Folders,
+    Computers,
     Find,
     StartCursor,
     Changes,

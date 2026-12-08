@@ -48,6 +48,7 @@ fn op_name(op: RemoteOp) -> &'static str {
         RemoteOp::Get => "get",
         RemoteOp::Children => "children",
         RemoteOp::Folders => "folders",
+        RemoteOp::Computers => "computers",
         RemoteOp::Find => "find",
         RemoteOp::StartCursor => "startCursor",
         RemoteOp::Changes => "changes",
