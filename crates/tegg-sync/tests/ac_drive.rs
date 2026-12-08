@@ -299,9 +299,11 @@ fn fr_syn_20_ac4_change_pages_parse() {
     assert_eq!(req.len(), 1, "one request for one page");
     let (base, q) = split_url(&req[0].url);
     assert_eq!((req[0].method, base.as_str()), (Method::Get, format!("{API}/changes").as_str()), "GET API/changes");
-    for (k, v) in [("pageToken", "100"), ("spaces", "drive"), ("includeRemoved", "true"), ("restrictToMyDrive", "true"), ("pageSize", "1000")] {
+    for (k, v) in [("pageToken", "100"), ("spaces", "drive"), ("includeRemoved", "true"), ("pageSize", "1000")] {
         assert_eq!(q.get(k).map(String::as_str), Some(v), "changes: {k}={v}");
     }
+    // D-2825: no `restrictToMyDrive`, so changes under Drive's Computers are reported (FR-VLT-01 AC-34).
+    assert_eq!(q.get("restrictToMyDrive"), None, "changes: no restrictToMyDrive (D-2825)");
     let fields = q.get("fields").cloned().unwrap_or_default();
     for w in ["nextPageToken", "newStartPageToken", "removed", "fileId", "md5Checksum", "parents", "trashed", "mimeType", "size", "createdTime", "modifiedTime"] {
         assert!(fields.contains(w), "changes asks for `{w}`: {fields}");

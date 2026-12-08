@@ -573,7 +573,7 @@ createdTime,modifiedTime` (the fields OC-4 read; item 9: every `.md` had `md5Che
 | `folders` | as `children`, with `and mimeType='application/vnd.google-apps.folder'` in `q` |
 | `find` | `GET API/files?q='{id}' in parents and name='{name}' and trashed=false&fields=files(FIELDS)&spaces=drive` |
 | `start_cursor` | `GET API/changes/startPageToken` |
-| `changes` | `GET API/changes?pageToken={cursor}&spaces=drive&includeRemoved=true&restrictToMyDrive=true&pageSize=1000&fields=nextPageToken,newStartPageToken,changes(removed,fileId,file(FIELDS))` |
+| `changes` | `GET API/changes?pageToken={cursor}&spaces=drive&includeRemoved=true&pageSize=1000&fields=nextPageToken,newStartPageToken,changes(removed,fileId,file(FIELDS))` |
 | `download` | `GET API/files/{id}?alt=media`, streamed (`send_to`) |
 | `create` ≤ 5 MiB | `POST UPLOAD/files?uploadType=multipart&fields=FIELDS`, `Content-Type: multipart/related; boundary=<b>`: part 1 `application/json; charset=UTF-8` `{"name":…,"parents":[…]}`, part 2 the bytes with §8.3's type |
 | `create` > 5 MiB | `POST UPLOAD/files?uploadType=resumable&fields=FIELDS` with the JSON and `X-Upload-Content-Length`; then `PUT <Location>` in 8 MiB chunks with `Content-Range`; `308` continues from its `Range` (CP-10) |
@@ -1447,6 +1447,7 @@ ACs: `docs/acceptance/android-sync.md` FR-VLT-01 AC-33, AC-34. OC-5's results ar
 - `MemRemote::computer(&self, name: &str) -> RemoteId` makes a computer: a folder with no parent, outside My Drive.
   `MemRemote::computers` lists them. Its `folders`, `children`, `get`, `changes` and transfers work under a computer
   as under My Drive. `DirRemote` keeps the default (no computers).
+- `changes.list` sends no `restrictToMyDrive` (D-2825, §8.1), so the feed reports changes under a computer.
 - The engine is unchanged. A pairing's `ancestors` end at the computer, and `folder_path` and the engine's re-read of
   the chain give `<computer>/<folders>/<vault>`, for example `My Mac/Trezor`.
 
