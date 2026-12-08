@@ -316,4 +316,10 @@ export const T = {
   syncText: 'This note changed on this phone and elsewhere. Both versions are kept until you choose.',
   kind: { doc: 'Google Doc', sheet: 'Google Sheet', slides: 'Google Slides', form: 'Google Form', drawing: 'Google Drawing', shortcut: 'Shortcut', googleOther: 'Google Drive item', name: 'Name not allowed on the phone' },
   mark: 'Google Drive', notAVault: "This folder isn't a Tegg vault.",
+  /** §25.4 (D-2820): `banner.placeholdersPhone`, the phone's online-only banner (region `Offline files`). */
+  placeholdersPhone: (n: number) => (n === 1
+    ? `1 note is only an iCloud placeholder, so its content isn't on this phone. Download it on the Mac that keeps it in iCloud.`
+    : `${n} notes are only iCloud placeholders, so their content isn't on this phone. Download them on the Mac that keeps them in iCloud.`),
+  /** The Mac's `banner.placeholders` (FR-VLT-03 AC-4), which the phone never shows (AC-10). */
+  placeholdersMac: /online-only and not indexed|available offline in your sync app/i,
 } as const;
