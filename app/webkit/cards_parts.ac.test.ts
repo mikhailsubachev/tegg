@@ -278,8 +278,8 @@ test('fr_typ_11_ac13_url_values', async ({ page }) => {
   const js = await cardWhen(objectCard(b, P.chaty), (c) => !!c?.items.some((i) => i.attribute === 'source'), 2000);
   assert.deepEqual([js?.footerLink, js?.items.find((i) => i.attribute === 'source')?.kind], [null, 'pill'], 'javascript: is a Source pill, never a link');
   await core.setFile(P.snezka, swap(original(P.snezka), 'odkaz: "https://www.example.com/trasy/snezka-z-pece?zdroj=rss#mapa"', 'odkaz: example.org'));
-  await sleep(500);
-  assert.equal(await objectCard(b, P.snezka).locator('[data-attribute="odkaz"][data-invalid]').count(), 1, 'a URL without a scheme: a pill with the invalid-value icon');
+  // Waits up to 5 s for the reload instead of a fixed 500 ms, which ran out under the gates' load (owner-approved).
+  await expect(objectCard(b, P.snezka).locator('[data-attribute="odkaz"][data-invalid]'), 'a URL without a scheme: a pill with the invalid-value icon').toHaveCount(1, { timeout: 5000 });
   // D-2140: the click on Podklady's local item opens Podklady (a click on the card), so it comes after the board's checks.
   await pod.click().catch(() => undefined);
   assert.ok(!(await core.externalOpened()).some((u) => u.startsWith('file:')), 'a file:// value is never passed to open_external');
