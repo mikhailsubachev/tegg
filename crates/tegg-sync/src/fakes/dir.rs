@@ -4,6 +4,9 @@
 //! `{ id, created, name, parent }` (ids are `d<inode>`, so a rename keeps the id); `revisions/<id>/<n>` holds earlier
 //! bytes; `snap/<n>.json` is the tree as of cursor `n` (`changes()` diffs against it); `ctl.json` is the tests' control;
 //! `requests.jsonl` logs each call without any token. File I/O goes through `LocalFs` and the machine-local store.
+//! §24.3 (FR-SYN-20 AC-17): `ctl.json`'s `delayMs` makes each download, create and update wait that long before it
+//! answers (outside the folder's lock, so transfers overlap as on Drive); a `fail` item's `after` applies the rule from
+//! that many calls of its `op` on (it counts them in its own `calls`), and its `status` may be `"offline"`.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -72,6 +75,14 @@ fn status_error(op: RemoteOp, status: u64) -> RemoteError {
     }
 }
 
+/// A `fail` item's `status`: a number, or `"offline"` (no connection; §24.3).
+fn fail_error(op: RemoteOp, status: &Value) -> RemoteError {
+    match status.as_str() {
+        Some("offline") => RemoteError::Offline,
+        _ => status_error(op, status.as_u64().unwrap_or(500)),
+    }
+}
+
 impl DirRemote {
     pub fn open(dir: &Path) -> std::io::Result<DirRemote> {
         for sub in ["drive", "trash", "revisions", "snap"] {
@@ -108,16 +119,30 @@ impl DirRemote {
             fail(RemoteError::Full)
         } else {
             let mut out = Ok(());
+            let mut changed = false;
             if let Some(list) = ctl["fail"].as_array_mut() {
                 for f in list.iter_mut() {
+                    if f["op"].as_str() != Some(op_name(op)) {
+                        continue;
+                    }
+                    // §24.3: with `after`, the rule applies from that call of `op` on (1-based).
+                    if let Some(after) = f["after"].as_u64() {
+                        let n = f["calls"].as_u64().unwrap_or(0) + 1;
+                        f["calls"] = json!(n);
+                        changed = true;
+                        if n < after {
+                            continue;
+                        }
+                    }
                     let times = f["times"].as_u64().unwrap_or(0);
-                    if f["op"].as_str() == Some(op_name(op)) && times > 0 {
+                    if times > 0 {
                         f["times"] = json!(times - 1);
-                        out = Err(status_error(op, f["status"].as_u64().unwrap_or(500)));
+                        out = Err(fail_error(op, &f["status"]));
+                        changed = true;
                         break;
                     }
                 }
-                if out.is_err() {
+                if changed {
                     let _ = self.put_json("ctl.json", &ctl);
                 }
             }
@@ -126,6 +151,14 @@ impl DirRemote {
         let line = json!({"op": op_name(op), "id": id.map(|i| i.0.clone()), "path": path, "bytes": Value::Null, "ms": 0});
         let _ = append_local_file(&self.dir.join("requests.jsonl"), line.to_string().as_bytes());
         r
+    }
+
+    /// §24.3: `ctl.json`'s `delayMs` before a download, create or update answers, holding no lock.
+    fn delay(&self) {
+        let ms = self.json("ctl.json")["delayMs"].as_u64().unwrap_or(0);
+        if ms > 0 {
+            std::thread::sleep(Duration::from_millis(ms.min(60_000)));
+        }
     }
 
     /// The path under My Drive of `id` (contract §9.3's `path`), when it resolves.
@@ -374,6 +407,7 @@ impl Remote for DirRemote {
         };
         // `holdDownload`: the download waits while ctl.json names its path (at most two minutes).
         let rel = it.path.strip_prefix("drive/").unwrap_or(&it.path).to_string();
+        self.delay();
         let deadline = Instant::now() + Duration::from_secs(120);
         while Instant::now() < deadline && self.json("ctl.json")["holdDownload"].as_str().is_some_and(|h| h == rel || h == it.path) {
             std::thread::sleep(Duration::from_millis(100));
@@ -384,6 +418,7 @@ impl Remote for DirRemote {
         Ok(bytes.len() as u64)
     }
     fn create(&self, parent: &RemoteId, name: &str, bytes: &[u8]) -> Result<RemoteEntry, RemoteError> {
+        self.delay();
         let _g = self.guard();
         let rel = self.rel_in(parent, name);
         self.enter(RemoteOp::Create, Some(parent), Some(&rel))?;
@@ -394,6 +429,7 @@ impl Remote for DirRemote {
         Ok(Self::entry(&id, &self.item(&RemoteId(id.clone()))?))
     }
     fn update(&self, id: &RemoteId, bytes: &[u8]) -> Result<RemoteEntry, RemoteError> {
+        self.delay();
         let _g = self.guard();
         let rel = self.rel_of(id);
         self.enter(RemoteOp::Update, Some(id), rel.as_deref())?;
