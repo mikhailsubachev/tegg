@@ -675,7 +675,11 @@ pub(crate) fn open_synced(app: &AppHandle, root: &Path, engine: Option<SyncEngin
     let engine = se.engine.clone();
     if first_run_pending(app, root) {
         let dirs = app.state::<AppState>().dirs.clone();
+        // §24.1 (D-2810; BT-1): the pairing's first run, or a resumed one, is a run too: it holds the sync service while
+        // it transfers, so a first sync keeps going when Tegg goes to the background.
+        let guard = service_guard(app, &se.service);
         let report = engine.first_run(root, &dirs);
+        drop(guard);
         if !matches!(report.outcome, RunOutcome::Settled) && !root.join(".tegg/vault.yml").is_file() {
             return Err(err("Offline", "the vault couldn't be downloaded"));
         }
