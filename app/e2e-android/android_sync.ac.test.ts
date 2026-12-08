@@ -713,7 +713,7 @@ test('fr_syn_20_ac17_an_error_stops_the_service', { timeout: 600_000 }, async ()
   restoreNotifications();
   const { v } = await paired();
   driveSixty();
-  driveCtl({ delayMs: 250, fail: [{ op: 'download', status: 'offline', times: 1000, after: 3 }] });
+  driveCtl({ delayMs: 250, fail: [{ op: 'download', status: 'offline', times: 1000, after: 20 }] });
   await v.invoke('sync_now');
   const ended = async () => { try { return /offline/i.test((await syncState(v)).status); } catch { return false; } };
   const { seen, endedAt } = await watchRun(ended, 60_000);
