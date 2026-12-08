@@ -62,10 +62,6 @@ Depth
 <button aria-pressed="false" style="width: 32px; height: 26px; border-radius: 6px; font-size: 13px; color: var(--muted)">3</button>
 </div>
 </div>
-<div role="group" aria-label="View" style="display: flex; padding: 3px; border-radius: 8px; background: var(--hover); gap: 2px">
-<button aria-pressed="true" style="height: 26px; padding: 0 12px; border-radius: 6px; font-size: 13px; font-weight: 600; background: var(--bg); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.08)">Graph</button>
-<button aria-pressed="false" style="height: 26px; padding: 0 12px; border-radius: 6px; font-size: 13px; color: var(--muted)">List</button>
-</div>
 <button style="display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 7px; border: 1px solid var(--border); font-size: 13px"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM12 2v3M12 19v3M2 12h3M19 12h3"></path></svg>Recenter</button>
 </div>
 
@@ -90,7 +86,7 @@ Depth
 </sc-if>
 <fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
 <legend style="display: flex; width: 100%; align-items: center; padding: 0 0 6px">
-<span style="font-size: 12px; font-weight: 600; color: var(--muted); flex: 1">Types</span>
+<span style="font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); flex: 1">Types</span>
 <button style="font-size: 12px; color: var(--link); height: 24px; padding: 0 4px">All</button>
 <button style="font-size: 12px; color: var(--link); height: 24px; padding: 0 4px">None</button>
 </legend>
@@ -100,16 +96,6 @@ Depth
 <span aria-hidden="true" style="width: {{f.w}}px; height: 22px; border-radius: 11px; background: {{f.bg}}; border: 1.5px solid {{f.color}}; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex: none"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="{{f.color}}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="{{f.d}}"></path></svg></span>
 <span style="flex: 1">{{f.label}}</span>
 <span style="font-size: 12px; color: var(--muted)">{{f.count}}</span>
-</label>
-</sc-for>
-</fieldset>
-<fieldset style="border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
-<legend style="font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 0 6px">Connections</legend>
-<sc-for list="{{edgeFilters}}" as="f" hint-placeholder-count="4">
-<label style="display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 4px">
-<input type="checkbox" checked="{{true}}" style="width: 16px; height: 16px; margin: 0; accent-color: var(--link)">
-<span style="flex: 1">{{f.label}}</span>
-<span aria-hidden="true" style="width: 26px; height: 0; border-top: {{f.border}}"></span>
 </label>
 </sc-for>
 </fieldset>
@@ -128,10 +114,10 @@ Depth
 <sc-for list="{{nodes}}" as="n" hint-placeholder-count="15">
 <sc-if value="{{n.notTag}}" hint-placeholder-val="{{ true }}">
 <div style="position: absolute; left: {{n.left}}px; top: {{n.top}}px; width: {{n.size}}px; height: {{n.size}}px; opacity: {{n.opacity}}">
-<div style="width: {{n.size}}px; height: {{n.size}}px; border-radius: 50%; background: {{n.bg}}; border: 2px solid {{n.color}}; box-sizing: border-box; display: flex; align-items: center; justify-content: center; box-shadow: {{n.ring}}">
+<div style="width: {{n.size}}px; height: {{n.size}}px; border-radius: {{n.radius}}; background: {{n.fill}}; border: {{n.bw}}px solid {{n.color}}; box-sizing: border-box; display: flex; align-items: center; justify-content: center; box-shadow: {{n.ring}}">
 <svg width="{{n.icon}}" height="{{n.icon}}" viewBox="0 0 24 24" fill="none" stroke="{{n.color}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>
 </div>
-<div style="position: absolute; top: {{n.labelTop}}px; left: 50%; width: 150px; margin-left: -75px; text-align: center; font-size: {{n.fontSize}}px; line-height: 1.3; font-weight: {{n.weight}}; color: var(--text)"><span style="background: var(--canvas); padding: 0 3px; border-radius: 3px">{{n.label}}</span></div>
+<div style="position: absolute; top: {{n.labelTop}}px; left: 50%; width: 150px; margin-left: -75px; text-align: center; font-size: {{n.fontSize}}px; line-height: 1.3; font-weight: {{n.weight}}; color: {{n.fg}}; text-shadow: 0 0 2px var(--canvas), 0 0 2px var(--canvas), 0 0 3px var(--canvas), 0 0 3px var(--canvas)">{{n.short}}</div>
 </div>
 </sc-if>
 <sc-if value="{{n.isTag}}" hint-placeholder-val="{{ false }}">
@@ -190,13 +176,13 @@ Depth
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":true},"selection":{"editor":"boolean","default":true},"depth2":{"editor":"boolean","default":false},"sizeByLinks":{"editor":"boolean","default":false},"presetModified":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":980}}'>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":true},"selection":{"editor":"boolean","default":true},"depth2":{"editor":"boolean","default":false},"sizeByLinks":{"editor":"boolean","default":true},"presetModified":{"editor":"boolean","default":false},"$preview":{"width":1440,"height":980}}'>
 class Component extends DCLogic {
 renderVals() {
 const dark = this.props.dark ?? true;
 const sel = (this.props.selection ?? true) ? 'q4' : null;
 const depth2 = this.props.depth2 ?? false;
-const sizeByLinks = this.props.sizeByLinks ?? false;
+const sizeByLinks = this.props.sizeByLinks ?? true; // on by default (owner, 2026-12-08; D-908 says off)
 const presetModified = this.props.presetModified ?? false;
 const I = {
 meet: 'M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .5 3 2.5 3 5',
@@ -249,7 +235,10 @@ if (sel) { nb.add(sel); E.forEach(([a, b]) => { if (a === sel) nb.add(b); if (b 
 const nodes = N.map((n) => {
 const t = T[n.type];
 const isTag = n.type === 'tag';
-const size = n.depth === 0 ? 68 : (sizeByLinks ? Math.round((n.depth === 2 ? 30 : 36) + Math.min(n.links, 6) * 2.5) : (n.depth === 2 ? 38 : 44));
+// Graph redesign (board GraphRedesign, owner 2026-12-08): up to 14 nodes icon tiles (28 px, centre 38 px); above 14 every node the same 10 px dot (centre 16 px).
+const many = N.length > 14;
+const step = n.links >= 20 ? 2 : n.links >= 5 ? 1 : 0;
+const size = many ? (n.depth === 0 ? 16 : (sizeByLinks ? [10, 14, 18][step] : 10)) : (n.depth === 0 ? 38 : (sizeByLinks ? [28, 32, 36][step] : 28));
 const w = isTag ? Math.round(24 + (n.label.length + 1) * 7.4) : size;
 const color = n.color || t.color, bg = n.bg || t.bg;
 const isSel = sel === n.id;
@@ -258,15 +247,19 @@ return {
 label: n.label, d: t.d, color, bg, size,
 left: n.x - (isTag ? w / 2 : size / 2), top: n.y - (isTag ? 13 : size / 2), w,
 isTag, notTag: !isTag,
-icon: Math.round(size * 0.42),
-labelTop: size + 6,
-fontSize: n.depth === 0 ? 14 : (n.depth === 2 ? 11 : 12),
-weight: n.depth === 0 || isSel ? '650' : '400',
-ring: isSel ? '0 0 0 4px var(--bg), 0 0 0 6px var(--hl)' : (n.depth === 0 ? '0 0 0 4px var(--bg), 0 0 0 5px ' + color : 'none'),
+icon: many ? 0 : Math.round(size * 0.55),
+radius: many ? '50%' : (n.depth === 0 ? '10px' : '8px'),
+fill: many ? color : 'var(--bg)', bw: many ? 0 : (n.depth === 0 ? 2 : 1.5),
+fg: n.depth <= 1 || isSel ? 'var(--text)' : 'var(--muted)',
+short: n.label.length > 22 ? n.label.slice(0, 21) + '…' : n.label,
+labelTop: size + 4,
+fontSize: n.depth === 0 ? 13 : 11.5,
+weight: n.depth === 0 || isSel ? '650' : (n.depth === 1 ? '500' : '400'),
+ring: isSel ? '0 0 0 3px var(--canvas), 0 0 0 5px var(--hl)' : (n.depth === 0 ? '0 0 0 3px var(--canvas), 0 0 0 5px ' + color : 'none'),
 opacity: dim ? '0.3' : (n.depth === 2 && !nb.has(n.id) ? '0.75' : '1')
 };
 });
-const STY = { link: '1.5px solid', rel: '1.5px dashed', embed: '3px solid', tag: '1px dotted' };
+const STY = { link: '1px solid', rel: '1px solid', embed: '1px solid', tag: '1px solid' }; // every connection drawn alike (owner, 2026-12-08)
 const edges = E.map(([a, b, k]) => {
 const p = byId[a], q = byId[b];
 const dx = q.x - p.x, dy = q.y - p.y;
@@ -277,7 +270,7 @@ x: p.x, y: p.y,
 len: Math.round(Math.sqrt(dx * dx + dy * dy)),
 angle: (Math.atan2(dy, dx) * 180 / Math.PI).toFixed(2),
 border: STY[k] + ' ' + (hl ? 'var(--hl)' : 'var(--edge)'),
-opacity: dim ? '0.35' : '1'
+opacity: hl ? '1' : dim ? '0.12' : (p.depth === 0 || q.depth === 0 ? '0.6' : '0.3')
 };
 });
 const counts = {}; N.forEach((n) => { counts[n.type] = (counts[n.type] || 0) + 1; });
