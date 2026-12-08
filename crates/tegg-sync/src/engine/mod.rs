@@ -37,7 +37,7 @@ pub struct EngineOptions {
     /// §5.13.
     pub progress: Option<Arc<dyn Fn(Progress) + Send + Sync>>,
     /// §24.2 (D-2811): transfers in flight within the download and upload stages (0 is read as 1); the shell passes 4.
-    /// Stub (FR-SYN-20 AC-18 red tests): not read yet, transfers still run one at a time.
+    /// Tests that cut a run at its k-th call pass 1, so the calls keep one order.
     pub transfers: usize,
 }
 
