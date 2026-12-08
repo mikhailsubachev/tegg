@@ -269,8 +269,10 @@ impl<'a> Run<'a> {
         self.exec(plan, &dents)?;
         lock(&self.e.shared).skipped = skipped;
         self.e.save_skipped();
-        // Contract §25.3 (D-2820): a run that listed Drive replaces the stub list; an upload-only run keeps it.
-        if self.mode != RunMode::UploadOnly {
+        // Contract §25.3 (D-2820, D-2822): a full run replaces the stub list. An upload-only run keeps it, unless the
+        // state had no stub files: then its view came from a walk, which is complete, and is saved so the walk isn't
+        // repeated on every upload-only run.
+        if self.mode != RunMode::UploadOnly || lock(&self.e.shared).stub_files.is_none() {
             let stubs = icloud_stubs(&view, &new_paths);
             let files = view.files.iter().filter(|(_, f)| is_stub_name(&f.name)).map(|(id, f)| (id.clone(), f.clone())).collect();
             {

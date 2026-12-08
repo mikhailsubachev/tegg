@@ -1384,12 +1384,15 @@ placeholder of D-112 and D-2748 is still never read. Only what the banner counts
   `placeholder_note` is `Some`. They are the notes the stubs stand for, sorted, without duplicates.
 - `Engine::icloud_stubs() -> Vec<String>` returns them. The engine saves them in its state folder as `stubs.json`
   (a JSON array of strings), next to `skipped.json`, and loads them at `Engine::open`, so the count survives a
-  restart without a run. A run that doesn't list Drive (`UploadOnly`) keeps the last list.
+  restart without a run. An upload-only run keeps the last list, unless the state has no stub files and its view
+  came from a walk (*QA review, D-2823*).
 - Stubs are never downloaded, uploaded, trashed or recorded. RA20 is unchanged.
 - *(Build, D-2822)* Because stubs aren't recorded, a run built from the change list can't see stubs found earlier.
   The engine also keeps the stubs' Drive files (`stub-files.json`: `id`, `parent`, `name`, `size`) and adds them to
   that run's view unless the change list touched them. A state without `stub-files.json`, such as a pairing made by
-  0.11.1, walks Drive once instead of reading the change list.
+  0.11.1, walks Drive once instead of reading the change list. Any run that walks for this reason, upload-only too,
+  saves the stub files, so the walk isn't repeated (*QA review, D-2823*). `crates/tegg-sync/tests/stub_files_walk.rs`
+  checks that the walk transfers and changes nothing, and covers a stub renamed in place and a stub folder moved.
 
 ### 25.4 The DTO and the page
 

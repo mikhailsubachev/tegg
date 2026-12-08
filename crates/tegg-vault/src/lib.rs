@@ -1187,8 +1187,6 @@ fn key_of(identity: &str) -> String {
     key.as_str()[..16].to_string()
 }
 
-/// android-sync §6.1, §7.1: the 16 hex digits of the vault's index folder (`<app>/vaults/<key>/`), from its root as
-/// `Vault::open` spells it (canonical, as on disk); a root that doesn't exist is keyed as given.
 /// Contract android-sync §25.1 (D-2818): the note a placeholder stands for, `None` when it stands for no note.
 /// A stub `<dir>/.<name>.icloud` stands for `<dir>/<name>` when that is a `.md`; any other `.md` path for itself. No
 /// folder component may start with `.` (`.trash/`, `.tegg/`, `.obsidian/`, …).
@@ -1214,6 +1212,8 @@ pub fn placeholder_note(path: &str) -> Option<String> {
     })
 }
 
+/// android-sync §6.1, §7.1: the 16 hex digits of the vault's index folder (`<app>/vaults/<key>/`), from its root as
+/// `Vault::open` spells it (canonical, as on disk); a root that doesn't exist is keyed as given.
 pub fn vault_key(root: &Path) -> String {
     let spelled = root.canonicalize().ok().and_then(|r| local::on_disk_path(&r).ok()).unwrap_or_else(|| root.to_path_buf());
     key_of(&spelled.to_string_lossy())
