@@ -460,12 +460,16 @@ export function App() {
     ]);
   }, []);
 
-  const land = useCallback(async () => {
+  /** Bug #199 (D-2814, FR-UX-04, FR-SYN-07): counts the user's navigations (go, Back/Forward, a replaced route), so a
+   *  landing that is still being read never overrides a page the user has already opened. */
+  const navSeq = useRef(0);
+  const land = useCallback(async (since: number) => {
     const forced = landingOverride.current ?? (window as { __TEGG_ROUTE__?: string | null }).__TEGG_ROUTE__;
     landingOverride.current = null;
     const r0 = forced ? parseRoute(forced) : null;
     const r = r0 ? resolveRoute(r0) : null;
     const landing: Route = r ?? await ipc.vaultLast().then((last) => (last ? (parseRoute(last.path)?.id === DAILY ? parseRoute(last.path)! : { id: 'note/<path>', param: last.path }) : { id: 'inbox' }), () => ({ id: 'inbox' }));
+    if (navSeq.current !== since) return; // the user navigated while the vault opened: their page stays
     history.current.clear(); // D-171: the history starts with the landing route
     history.current.push(landing);
     setHistTick((n) => n + 1);
@@ -488,7 +492,8 @@ export function App() {
     pendingFocus.current = true;
     headingFocus.current = false;
     // The landing page shows with the sidebar's types and counts (3D: the panel needs the type definitions).
-    void loadTypes().finally(() => void land());
+    const since = navSeq.current;
+    void loadTypes().finally(() => void land(since));
   }, [land, loadTypes]);
 
   /** AND-1: a vault opened from the Android chooser is the start state's `open` too (the shell also says so). */
@@ -624,6 +629,7 @@ export function App() {
   // ------------------------------------------------------------------ navigation
   const go = useCallback(async (r0: Route, o: { keepDialog?: boolean; graph?: GraphHandover; heading?: boolean } = {}) => {
     const r = r0.id === 'today' ? todayRoute() : resolveRoute(r0);
+    navSeq.current++;
     await flushNote();
     setChooser(null);
     if (!o.keepDialog) setDialog(null);
@@ -664,6 +670,7 @@ export function App() {
       noteApi.current.restorePlace(e.scrollTop, e.caret ?? null);
       return;
     }
+    navSeq.current++;
     await flushNote();
     history.current.saveScroll(centreScroll(), centreCaret());
     const e = dir === 'back' ? history.current.back() : history.current.forward();
@@ -768,6 +775,7 @@ export function App() {
   const openTag = useCallback((key: string) => { void go({ id: 'tag/<key>', param: tagKey(key) }); }, [go]);
   /** Replaces the current history entry (FR-TAG-04 AC-9: a renamed tag; D-720: a removed one). */
   const replaceRoute = useCallback((r: Route) => {
+    navSeq.current++;
     history.current.replace(r);
     setNavKey((n) => n + 1);
     setRoute(r);
