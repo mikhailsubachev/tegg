@@ -259,9 +259,9 @@ test('fr_vlt_01_ac31_first_run_never_writes_to_drive', async () => {
   await pairVault(v, { noWait: true });
   const total = Object.keys(driveTree('Tegg/sync')).length - 1;
   const half = await eventually(() => Object.keys(shaTree(SYNCED)).length, (x) => x >= total / 2, 120_000, 200);
-  // BT-3 (D-2814): with 4 transfers at once the first run could end before the kill lands; from the half point each
-  // transfer waits 50 ms (contract §24.3), so the run is still going when it is killed.
-  driveCtl({ delayMs: 50 });
+  // BT-3 (D-2814, D-2815): with 4 transfers at once the first run could end before the kill lands; from the half point each
+  // transfer waits 200 ms (contract §24.3), so the run is still going when it is killed.
+  driveCtl({ delayMs: 200 });
   assert.ok(half >= total / 2 && half < total, `the first run is half way (${half} of ${total})`);
   amKill(TEST_ID);
   const done = shaTree(SYNCED);
