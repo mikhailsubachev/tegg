@@ -13,7 +13,8 @@ source-path order; the report Page takes the last id).
 | `c02-typed-frontmatter/` | `Books/Book 1…6.md`, `Ideas/Idea.md` | FR-IMP-08 AC-8, FR-IMP-03 AC-2 |
 | `c09-unresolved-links/` | `Daily/2026-02-01.md`, `Trips/Lisbon.md`, `Trips/Oslo.md` | FR-IMP-19 AC-8, FR-IMP-10 AC-11 |
 | `c12-task-dates/` | three of the four Tasks | FR-IMP-15 AC-6 |
-| `c14-reserved-keys/` | `Ideas/Feedback loops.md` | FR-IMP-19 AC-8, FR-TYP-15 AC-1 |
+| `c14-reserved-keys/` | `Ideas/Feedback loops.md` (D-2811: `source: kniha` after `tags`, was `source-text`) | FR-IMP-19 AC-8, FR-TYP-15 AC-1 |
+| `c24-weblink-pairs/` | `Pages/Odkazy.md` (D-2810; the Weblinks are skipped, so the Page takes the first id) | FR-IMP-24 AC-5 |
 | `c15-common-attributes/` | `Pages/Garden plan.md` | FR-IMP-15 AC-6 |
 | `c22-link-shapes/` | `Pages/Cíl.md`, `Pages/Tvary odkazů.md` | FR-IMP-10 AC-9 |
 

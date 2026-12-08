@@ -16,8 +16,9 @@ use tegg_import::{FileChange, LinkForm, LinkOutcome, LinkPlace, Mapping, NameCha
 fn written(run: &Imported, source: &str) -> Option<String> {
     path_of(&run.plan, source).and_then(|p| read_text(&run.root, &p))
 }
+/// D-2810: Weblinks are retargeted to Page here; these tests use them as imported objects (covers, titles, links).
 fn import_src(sb: &Sandbox, src: &Path) -> Result<Imported, String> {
-    import_new(sb, src, SPACE, &Mapping::default(), &env(sb)?)
+    import_weblinks_as_pages(sb, src)
 }
 fn unquoted(v: Option<String>) -> Option<String> {
     v.map(|s| s.trim_matches('"').to_string())
@@ -43,7 +44,7 @@ fn fr_imp_10_ac1_wikilinks_bind_by_source_file() {
     drop(core);
     // A target whose file name differs from its title: the link follows the file (c11).
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c11-file-names"), "import c11");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c11-file-names")), "import c11");
     let stem = sanitize_file_stem("1:1 2026-03-19 Jana");
     assert_eq!(stem, "1 1 2026-03-19 Jana", "setup: the stem of the title (AP-2)");
     assert_eq!(body(&some!(written(&run, "People/Jana.md"), "Jana")), format!("\n[[{stem}|1:1 2026-03-19 Jana]]\n"), "the link names the file and keeps the title as its text (D-184)");
@@ -62,7 +63,7 @@ fn fr_imp_10_ac2_relative_markdown_links_become_wikilinks() {
     assert_eq!((l.form.clone(), l.target.as_str(), l.outcome.clone(), l.to.as_deref()), (LinkForm::Markdown, "../Tasks/Plan the release.md", LinkOutcome::Resolved, Some("Tasks/Plan the release.md")), "the destination decoded, bound to the Task");
     // Other escapes (c10): diacritics and unencoded parentheses.
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c10-duplicate-titles"), "import c10");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c10-duplicate-titles")), "import c10");
     let second = some!(path_of(&run.plan, "Meetings/Tomáš  Eva (1).md"), "the meeting exported as `… (1).md`");
     let stem = second.trim_start_matches("Meetings/").trim_end_matches(".md").to_string();
     let text = some!(written(&run, "People/Tomáš.md"), "Tomáš");
@@ -72,7 +73,7 @@ fn fr_imp_10_ac2_relative_markdown_links_become_wikilinks() {
 #[test]
 fn fr_imp_10_ac3_date_links_become_daily_note_links() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c09-unresolved-links"), "import c09");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c09-unresolved-links")), "import c09");
     let l = some!(link(&run.plan, "DailyNotes/2026-02-01.md", "[[Date/2026-02-03]]"), "the date link");
     assert_eq!(l.outcome, LinkOutcome::DateMention, "a date mention, also with no Daily Note of that date in the export");
     assert!(!run.plan.report.unresolved.iter().any(|r| r.written == "[[Date/2026-02-03]]"), "it isn't unresolved");
@@ -85,7 +86,7 @@ fn fr_imp_10_ac3_date_links_become_daily_note_links() {
 #[test]
 fn fr_imp_10_ac4_unresolvable_targets_are_kept_and_reported() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c09-unresolved-links"), "import c09");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c09-unresolved-links")), "import c09");
     let note = "DailyNotes/2026-02-01.md";
     let uuid = "[[NOTE/3f2c9a1e-0000-4000-8000-000000000001]]";
     assert_eq!(some!(link(&run.plan, note, uuid), "the NOTE link").outcome, LinkOutcome::Unresolved, "unresolved");
@@ -97,7 +98,7 @@ fn fr_imp_10_ac4_unresolvable_targets_are_kept_and_reported() {
 #[test]
 fn fr_imp_10_ac5_relation_attributes_point_at_the_imported_object() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c11-file-names"), "import c11");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c11-file-names")), "import c11");
     let meeting = some!(written(&run, "Meetings/11 2026-03-19 Jana.md"), "the meeting");
     assert_eq!(fm_get(&meeting, "peopleInvolved").as_deref(), Some("\"[[Jana]]\""), "`'[[Jana]]'` → `\"[[Jana]]\"`");
     let l = some!(link(&run.plan, "Meetings/11 2026-03-19 Jana.md", "[[Jana]]"), "the relation's link");
@@ -109,7 +110,7 @@ fn fr_imp_10_ac5_relation_attributes_point_at_the_imported_object() {
 #[test]
 fn fr_imp_10_ac6_ambiguous_and_case_only_links() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c10-duplicate-titles"), "import c10");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c10-duplicate-titles")), "import c10");
     let first = "Meetings/Tomáš  Eva (1).md"; // the first by source path ("(" sorts before ".")
     let l = some!(link(&run.plan, "People/Tomáš.md", "[[Tomáš : Eva]]"), "the title link");
     assert_eq!((l.outcome.clone(), l.to.clone()), (LinkOutcome::Ambiguous, path_of(&run.plan, first)), "ambiguous, bound to the first by source path (D-76)");
@@ -144,7 +145,7 @@ fn fr_imp_10_ac6_ambiguous_and_case_only_links() {
 #[test]
 fn fr_imp_10_ac7_parser_finds_every_link() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c22-link-shapes"), "import c22");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c22-link-shapes")), "import c22");
     let note = "Pages/Tvary odkazů.md";
     let got: Vec<(LinkForm, &LinkOutcome, Option<&str>)> = links_of(&run.plan, note).iter().map(|l| (l.form.clone(), &l.outcome, l.to.as_deref())).collect();
     let cil = Some("Pages/Cíl.md");
@@ -164,7 +165,7 @@ fn fr_imp_10_ac7_parser_finds_every_link() {
     assert_eq!(tegg_import::accounting::totals(&run.scan.source, SPACE).links, run.plan.links.len(), "…on the whole space too");
 
     let sb = sandbox();
-    let c10 = ok!(import_fixture(&sb, "c10-duplicate-titles"), "import c10");
+    let c10 = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c10-duplicate-titles")), "import c10");
     let l = some!(link(&c10.plan, "People/Tomáš.md", "[Tomáš : Eva](../Meetings/Tom%C3%A1%C5%A1%20%20Eva%20(1).md)"), "the path link with unencoded parentheses");
     assert_eq!((l.outcome.clone(), l.to.clone(), l.target.as_str()), (LinkOutcome::Resolved, path_of(&c10.plan, "Meetings/Tomáš  Eva (1).md"), "../Meetings/Tomáš  Eva (1).md"), "it resolves to the second `Tomáš : Eva` (F1)");
     let raw = std::fs::read_to_string(fixtures().join("c10-duplicate-titles/PKM/People/Tomáš.md")).expect("setup: fixture");
@@ -208,7 +209,7 @@ fn fr_imp_10_ac8_nfd_targets_resolve() {
 #[test]
 fn fr_imp_10_ac9_only_link_spans_change() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c22-link-shapes"), "import c22");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c22-link-shapes")), "import c22");
     let exp = expected_dir("c22-link-shapes");
     for p in ["Pages/Tvary odkazů.md", "Pages/Cíl.md"] {
         assert_eq!(read_text(&run.root, p), read_text(&exp, p), "{p} is byte-equal to the expected output");
@@ -238,7 +239,7 @@ fn fr_imp_10_ac9_only_link_spans_change() {
 fn fr_imp_10_ac10_written_links_resolve() {
     for fixture in FIXTURES {
         let sb = sandbox();
-        let run = ok!(import_fixture(&sb, fixture), format!("import {fixture}"));
+        let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join(fixture)), format!("import {fixture}"));
         let core = ok!(open_core(&run.root, &sb.dirs), format!("{fixture}: open the written vault"));
         for l in run.plan.links.iter().filter(|l| l.outcome == LinkOutcome::Resolved) {
             let at = format!("{fixture}: {} link {} {:?}", l.note, l.n, l.written);
@@ -279,7 +280,7 @@ fn fr_imp_10_ac10_written_links_resolve() {
 #[test]
 fn fr_imp_10_ac11_unresolved_links_kept() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c09-unresolved-links"), "import c09");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c09-unresolved-links")), "import c09");
     let exp = expected_dir("c09-unresolved-links");
     for p in ["Daily/2026-02-01.md", "Trips/Lisbon.md", "Trips/Oslo.md"] {
         assert_eq!(read_text(&run.root, p), read_text(&exp, p), "{p} is byte-equal to the expected output: the links are in the bodies byte for byte, nothing added around them");
@@ -300,7 +301,7 @@ fn fr_imp_10_ac11_unresolved_links_kept() {
 #[test]
 fn fr_imp_10_ac12_external_links_untouched() {
     let sb = sandbox();
-    let c22 = ok!(import_fixture(&sb, "c22-link-shapes"), "import c22");
+    let c22 = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c22-link-shapes")), "import c22");
     let note = "Pages/Tvary odkazů.md";
     let out = some!(read_text(&c22.root, note), "the written note");
     assert!(out.ends_with("\nWeb: [příklad](https://example.com/) zůstává.\n"), "the web link is byte-identical");
@@ -332,7 +333,7 @@ fn fr_imp_10_ac12_external_links_untouched() {
 #[test]
 fn fr_imp_11_ac1_title_comes_from_the_frontmatter() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c11-file-names"), "import c11");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c11-file-names")), "import c11");
     let o = some!(object(&run.plan, "Meetings/11 2026-03-19 Jana.md"), "the meeting");
     assert_eq!((o.title.as_deref(), o.path.as_deref()), (Some("1:1 2026-03-19 Jana"), Some("Meetings/1 1 2026-03-19 Jana.md")), "the title from `title:`, the file from the sanitized title (AP-2)");
     assert_eq!(o.name_changes, [NameChange::Characters], "the file name differs from the title: characters replaced");
@@ -346,7 +347,7 @@ fn fr_imp_11_ac1_title_comes_from_the_frontmatter() {
 #[test]
 fn fr_imp_11_ac2_trailing_spaces_in_titles_are_trimmed() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c11-file-names"), "import c11");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c11-file-names")), "import c11");
     let o = some!(object(&run.plan, "People/Jana.md"), "Jana");
     assert_eq!((o.title.as_deref(), o.path.as_deref(), o.name_changes.clone()), (Some("Jana"), Some("People/Jana.md"), Vec::new()), "`'Jana '` is trimmed");
     assert_eq!(fm_get(&some!(read_text(&run.root, "People/Jana.md"), "the file"), "title").as_deref(), Some("Jana"), "written without the space");
@@ -388,7 +389,7 @@ fn fr_imp_11_ac3_seventeen_articles() {
 #[test]
 fn fr_imp_11_ac4_reserved_and_empty_names() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c20-file-name-edges"), "import c20");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c20-file-name-edges")), "import c20");
     assert_eq!((path_of(&run.plan, "Pages/CON.md").as_deref(), path_of(&run.plan, "Pages/Otazníky.md").as_deref()), (Some("Pages/CON_.md"), Some("Pages/Untitled.md")), "CON → CON_.md, ??? → Untitled.md (D-80)");
     assert_eq!(fm_get(&some!(read_text(&run.root, "Pages/CON_.md"), "CON_.md"), "title").as_deref(), Some("CON"), "title: CON");
     assert_eq!(unquoted(fm_get(&some!(read_text(&run.root, "Pages/Untitled.md"), "Untitled.md"), "title")).as_deref(), Some("???"), "title: \"???\"");
@@ -403,7 +404,7 @@ fn fr_imp_11_ac4_reserved_and_empty_names() {
 #[test]
 fn fr_imp_11_ac5_long_and_special_titles() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c11-file-names"), "import c11");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c11-file-names")), "import c11");
     let title = "Žluťoučký kůň úpěl ďábelské ódy ".repeat(8).trim_end().to_string();
     assert_setup(title.len() > 200, "the fixture's title is over 200 bytes");
     let o = some!(object(&run.plan, "Pages/Long title.md"), "the long title");
@@ -458,7 +459,7 @@ fn fr_imp_11_ac6_daily_notes() {
 #[test]
 fn fr_imp_16_ac1_query_becomes_a_page_with_an_empty_query_fence() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c07-query-shells"), "import c07");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c07-query-shells")), "import c07");
     let open = some!(read_text(&run.root, "Pages/Open tasks.md"), "Pages/Open tasks.md");
     let head: Vec<(String, String)> = fm(&open).into_iter().filter(|(k, _)| !["id", "created", "modified", "import-id"].contains(&k.as_str())).collect();
     assert_eq!(head, [("type", "page"), ("title", "Open tasks"), ("description", "Tasks not done"), ("tags", "[needs-rebuilding]")].map(|(k, v)| (k.to_string(), v.to_string())), "a Page with its title and description and the tag needs-rebuilding");

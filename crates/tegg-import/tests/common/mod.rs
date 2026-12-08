@@ -584,6 +584,18 @@ pub fn import_into(core: &Core, root: &Path, src: &Path, space: &str, mapping: &
     let _ = core.wait_idle(Duration::from_secs(60));
     Ok(Imported { scan, plan, report, root: root.to_path_buf() })
 }
+/// D-2810: Weblinks are not imported by default; the tests of what an imported Weblink becomes retarget them to Page.
+pub const WEBLINKS_AS_PAGES: &str = r#"{"types":{"Weblink":{"to":{"kind":"existing","key":"page"}}}}"#;
+/// A fixture's space `PKM` into a new vault with the Weblinks retargeted to Page (D-2810).
+/// A source without Weblinks gets the default mapping (a mapping may not name a source type the space doesn't have).
+pub fn import_weblinks_as_pages(sb: &Sandbox, src: &Path) -> Result<Imported, String> {
+    import_new(sb, src, SPACE, &weblinks_as_pages_for(src)?, &env(sb)?)
+}
+/// [`WEBLINKS_AS_PAGES`] when `src` holds a Weblink, else the default mapping.
+pub fn weblinks_as_pages_for(src: &Path) -> Result<Mapping, String> {
+    let has = snapshot(src).keys().any(|k| k.ends_with(".md") && std::fs::read_to_string(src.join(k)).is_ok_and(|t| t.contains("type: 'Weblink'")));
+    if has { mapping(WEBLINKS_AS_PAGES) } else { Ok(Mapping::default()) }
+}
 /// A fixture's space `PKM` into a new vault with the default mapping.
 pub fn import_fixture(sb: &Sandbox, fixture: &str) -> Result<Imported, String> {
     import_new(sb, &fixtures().join(fixture), SPACE, &Mapping::default(), &env(sb)?)

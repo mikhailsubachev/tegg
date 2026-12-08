@@ -58,6 +58,9 @@ pub(crate) fn note_spec(plan: &Plan, o: &PlannedObject, scan: &ScanDto, id: &str
                 edits.push(json!({ "n": l.n, "do": "date", "date": t.strip_prefix("Date/").unwrap_or(t) }));
             }
             (LinkOutcome::MissingFile, _) => edits.push(json!({ "n": l.n, "do": "drop" })),
+            // D-2810: the second link of Capacities' pair goes; any other link to a not-imported Weblink takes its URL.
+            (LinkOutcome::WebUrl { duplicate: true, .. }, _) => edits.push(json!({ "n": l.n, "do": "drop" })),
+            (LinkOutcome::WebUrl { url, duplicate: false }, _) => edits.push(json!({ "n": l.n, "do": "text", "value": url_link(&fresh.text, url) })),
             _ => {}
         }
     }
@@ -72,6 +75,23 @@ pub(crate) fn note_spec(plan: &Plan, o: &PlannedObject, scan: &ScanDto, id: &str
         spec["stub"] = json!({ "note": strings.word("stub.note") });
     }
     Ok(spec)
+}
+
+/// D-2810: `[<text>](<url>)` for a link to a not-imported Weblink. `[`, `]`, `|` and `\` in the text are escaped (a `|`
+/// could be in a table); a URL with a space, a parenthesis or an angle bracket is written in `<…>` (angle brackets
+/// encoded). The text is the link's own (its Markdown text, a wikilink's alias or target), or the URL when it is empty.
+pub(crate) fn url_link(text: &str, url: &str) -> String {
+    let shown: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    let shown = if shown.is_empty() { url.to_string() } else { shown };
+    let mut esc = String::new();
+    for c in shown.chars() {
+        if matches!(c, '[' | ']' | '|' | '\\') {
+            esc.push('\\');
+        }
+        esc.push(c);
+    }
+    let dest = if url.contains(|c: char| c.is_whitespace() || matches!(c, '(' | ')' | '<' | '>')) { format!("<{}>", url.replace('<', "%3C").replace('>', "%3E")) } else { url.to_string() };
+    format!("[{esc}]({dest})")
 }
 
 /// `ImportNewSpec` of a made Image or PDF object (D-77).

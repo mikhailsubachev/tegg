@@ -76,7 +76,7 @@ fn fr_imp_05_ac1_plan_carries_the_preview() {
     assert_eq!(c09.report.summary.links, c09.totals.links, "the Summary's numbers are the plan's totals");
     let c14 = ok!(plan_fixture("c14-reserved-keys"), "plan c14");
     let renamed: Vec<(&str, &AttrChange)> = c14.report.attributes.iter().filter(|r| matches!(r.change, AttrChange::Renamed { .. })).map(|r| (r.source_key.as_str(), &r.change)).collect();
-    assert_eq!(renamed, [("source", &AttrChange::Renamed { key: "source-text".into(), reason: KeyReason::Reserved }), ("file", &AttrChange::Renamed { key: "file-text".into(), reason: KeyReason::Reserved })], "the renamed attributes, in source order");
+    assert_eq!(renamed, [("file", &AttrChange::Renamed { key: "file-text".into(), reason: KeyReason::Reserved })], "the renamed attributes, in source order (`source` stays `source`, D-2811)");
     // No "dates without a year" in a Capacities plan (D-1522): the plan has no such decision.
     assert!(c14.decisions.case_links.is_empty() && c14.decisions.ambiguous.is_empty() && c14.decisions.tag_like.is_empty(), "nothing to decide for c14");
 }
@@ -194,7 +194,7 @@ fn fr_imp_05_ac6_imported_plus_reported_is_total() {
 fn fr_imp_05_ac7_plan_equals_result() {
     for fixture in FIXTURES {
         let sb = sandbox();
-        let run = ok!(import_new(&sb, &fixtures().join(fixture), SPACE, &Mapping::default(), &ok!(key_env(&sb), "env")), format!("import {fixture}"));
+        let run = ok!(import_new(&sb, &fixtures().join(fixture), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join(fixture)), "mapping"), &ok!(key_env(&sb), "env")), format!("import {fixture}"));
         let plan = &run.plan;
         // The set of files: the plan's paths plus the report (and the vault's own .tegg files).
         let mut want: BTreeSet<String> = plan.objects.iter().filter_map(|o| o.path.clone()).chain(plan.attachments.iter().filter_map(|a| a.path.clone())).collect();
@@ -239,6 +239,11 @@ fn fr_imp_05_ac7_plan_equals_result() {
                     }
                 }
                 LinkOutcome::DateMention | LinkOutcome::Attachment | LinkOutcome::External | LinkOutcome::SelectValue => {}
+                LinkOutcome::WebUrl { url, .. } => {
+                    // D-2810: the URL takes the link's place, or (the pair's second link) the link before it has it.
+                    let text = some!(note_path.as_deref().and_then(|p| read_text(&run.root, p)), format!("{at}: the linking note is written"));
+                    assert!(text.contains(url.as_str()) && !text.contains(&l.written), "{at}: the written note has the URL and not the link");
+                }
                 LinkOutcome::Unresolved | LinkOutcome::OtherSpace { .. } | LinkOutcome::MissingFile | LinkOutcome::InSkippedNote | LinkOutcome::TargetNotImported => {
                     assert!(plan.report.unresolved.iter().any(|r| r.note == l.note && r.n == l.n && r.written == l.written), "{at}: it has its Unresolved row in the plan");
                     assert!(quoted("unresolved", &l.written), "{at}: and in the report's Unresolved links section, quoted");
@@ -256,11 +261,11 @@ fn fr_imp_05_ac7_plan_equals_result() {
 #[test]
 fn fr_imp_05_ac3_the_report_is_saved_as_a_page_with_links() {
     let sb = sandbox();
-    let run = ok!(import_new(&sb, &fixtures().join("c14-reserved-keys"), SPACE, &Mapping::default(), &ok!(key_env(&sb), "env")), "import c14");
+    let run = ok!(import_new(&sb, &fixtures().join("c14-reserved-keys"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c14-reserved-keys")), "mapping"), &ok!(key_env(&sb), "env")), "import c14");
     let report = some!(read_text(&run.root, REPORT), "Pages/Import report 2026-11-12 PKM.md");
     assert_eq!(fm(&report), [("id", id(2).as_str()), ("type", "page"), ("title", "Import report 2026-11-12 PKM"), ("created", NOW), ("modified", NOW)].map(|(k, v)| (k.to_string(), v.to_string())), "a Page titled as its file, with the last id and the import time");
     let attrs = rows(&report, &sec("attributes"));
-    assert!(attrs.contains(&"Idea · `source` · ⟦attr.renamed⟧ · `source-text` · ⟦key.reserved⟧".to_string()), "the renamed attribute is listed (FR-TYP-15 AC-1): {attrs:?}");
+    assert!(attrs.contains(&"Idea · `file` · ⟦attr.renamed⟧ · `file-text` · ⟦key.reserved⟧".to_string()), "the renamed attribute is listed (FR-TYP-15 AC-1; `source` stays `source`, D-2811): {attrs:?}");
     assert!(attrs.contains(&"Idea · `file` · ⟦attr.renamed⟧ · `file-text` · ⟦key.reserved⟧".to_string()), "and `file` → `file-text`: {attrs:?}");
     assert_eq!(rows(&report, &sec("types")), ["Idea · 1 · Idea · ⟦word.new⟧"], "the Types row");
     assert_eq!(rows(&report, &sec("notExported")), ["⟦notExported.queries⟧", "⟦notExported.tags⟧", "⟦notExported.comments⟧"], "the losses");
@@ -278,7 +283,7 @@ fn fr_imp_19_ac8_report_page() {
     ];
     for (fixture, present, absent) in cases {
         let sb = sandbox();
-        let run = ok!(import_new(&sb, &fixtures().join(fixture), SPACE, &Mapping::default(), &ok!(key_env(&sb), "env")), format!("import {fixture}"));
+        let run = ok!(import_new(&sb, &fixtures().join(fixture), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join(fixture)), "mapping"), &ok!(key_env(&sb), "env")), format!("import {fixture}"));
         assert_eq!(run.plan.report_path, REPORT, "{fixture}: the report's path");
         let report = some!(read_text(&run.root, REPORT), format!("{fixture}: the report file"));
         assert_eq!(fm_keys(&report), ["id", "type", "title", "created", "modified"], "{fixture}: a Page with an id and no import-id");
@@ -315,7 +320,7 @@ fn fr_imp_19_ac8_report_page() {
     }
     // Rows of c09 and c10, by key.
     let sb = sandbox();
-    let c09 = ok!(import_new(&sb, &fixtures().join("c09-unresolved-links"), SPACE, &Mapping::default(), &ok!(key_env(&sb), "env")), "import c09");
+    let c09 = ok!(import_new(&sb, &fixtures().join("c09-unresolved-links"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c09-unresolved-links")), "mapping"), &ok!(key_env(&sb), "env")), "import c09");
     let report = some!(read_text(&c09.root, REPORT), "the c09 report");
     assert_eq!(rows(&report, &sec("unresolved")), [
         "[[2026-02-01]] · `[[NOTE/3f2c9a1e-0000-4000-8000-000000000001]]` · ⟦reason.notInExport⟧",
@@ -326,7 +331,7 @@ fn fr_imp_19_ac8_report_page() {
     ], "c09's Unresolved links rows: the linking object, the link text as written, the reason; by note, then position");
     assert_eq!(rows(&report, &sec("summary"))[..3], ["⟦summary.source⟧ · `c09-unresolved-links`", "⟦summary.space⟧ · PKM", "⟦summary.date⟧ · 2026-11-12"], "the Summary starts with source, space and the import day");
     let sb = sandbox();
-    let c10 = ok!(import_new(&sb, &fixtures().join("c10-duplicate-titles"), SPACE, &Mapping::default(), &ok!(key_env(&sb), "env")), "import c10");
+    let c10 = ok!(import_new(&sb, &fixtures().join("c10-duplicate-titles"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c10-duplicate-titles")), "mapping"), &ok!(key_env(&sb), "env")), "import c10");
     let report = some!(read_text(&c10.root, REPORT), "the c10 report");
     let first = some!(path_of(&c10.plan, "Meetings/Tomáš  Eva (1).md"), "the first meeting by source path").trim_end_matches(".md").to_string();
     let amb = rows(&report, &sec("ambiguous"));
@@ -341,8 +346,8 @@ fn fr_imp_19_ac8_report_page() {
     let root = existing_vault(&sb);
     let core = ok!(open_core(&root, &sb.dirs), "open the existing vault");
     let env = ok!(key_env(&sb), "env");
-    let one = ok!(import_into(&core, &root, &fixtures().join("c09-unresolved-links"), SPACE, &Mapping::default(), &env), "first import");
-    let two = ok!(import_into(&core, &root, &fixtures().join("c09-unresolved-links"), SPACE, &Mapping::default(), &env), "second import");
+    let one = ok!(import_into(&core, &root, &fixtures().join("c09-unresolved-links"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c09-unresolved-links")), "mapping"), &env), "first import");
+    let two = ok!(import_into(&core, &root, &fixtures().join("c09-unresolved-links"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c09-unresolved-links")), "mapping"), &env), "second import");
     assert_eq!((one.plan.report_path.as_str(), two.plan.report_path.as_str()), (REPORT, "Pages/Import report 2026-11-12 PKM (2).md"), "the second report of the day");
     let second = some!(read_text(&root, "Pages/Import report 2026-11-12 PKM (2).md"), "the second report file");
     assert_eq!(fm_get(&second, "title").as_deref(), Some("Import report 2026-11-12 PKM (2)"), "its title is the file name without .md");
@@ -355,7 +360,7 @@ fn fr_imp_19_ac12_no_undo_is_said_plainly() {
     let root = existing_vault(&sb);
     let core = ok!(open_core(&root, &sb.dirs), "open the existing vault");
     let env = ok!(key_env(&sb), "env");
-    let run = ok!(import_into(&core, &root, &fixtures().join("c01-spaces"), SPACE, &Mapping::default(), &env), "import c01 into the vault");
+    let run = ok!(import_into(&core, &root, &fixtures().join("c01-spaces"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c01-spaces")), "mapping"), &env), "import c01 into the vault");
     let zip = some!(run.report.backup.clone(), "the run made a backup and names the zip");
     assert!(zip.ends_with("-import.zip"), "the zip's name: {zip}");
     let report = some!(read_text(&root, &run.plan.report_path), "the report");
@@ -368,20 +373,20 @@ fn fr_imp_19_ac12_no_undo_is_said_plainly() {
     let core = ok!(open_core(&root, &sb.dirs), "open the existing vault");
     let mut english = ok!(common::env(&sb), "env");
     english.strings = ReportStrings::english();
-    let run = ok!(import_into(&core, &root, &fixtures().join("c01-spaces"), SPACE, &Mapping::default(), &english), "import with English strings");
+    let run = ok!(import_into(&core, &root, &fixtures().join("c01-spaces"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c01-spaces")), "mapping"), &english), "import with English strings");
     let report = some!(read_text(&root, &run.plan.report_path), "the report");
     assert!(report.contains("This import can’t be undone. A backup from before it is in Settings › Backups. Restoring it brings back your earlier files and leaves the imported ones in place. `"), "R155's sentence, followed by the zip's name");
 
     // No backup: a new vault, and an existing vault with no object file.
     let sb = sandbox();
-    let new = ok!(import_new(&sb, &fixtures().join("c01-spaces"), SPACE, &Mapping::default(), &ok!(key_env(&sb), "env")), "import into a new vault");
+    let new = ok!(import_new(&sb, &fixtures().join("c01-spaces"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c01-spaces")), "mapping"), &ok!(key_env(&sb), "env")), "import into a new vault");
     assert_eq!(new.report.backup, None, "no backup for a new vault");
     assert!(!some!(read_text(&new.root, REPORT), "the report").contains("noUndo"), "a new vault's report doesn't hold the sentence");
     let sb = sandbox();
     let bare = sb.base.join("Prázdný trezor");
     copy_dir(&repo_root().join("tests/fixtures/vaults/new-empty/.tegg"), &bare.join(".tegg"), &[]);
     let core = ok!(open_core(&bare, &sb.dirs), "open the empty vault");
-    let run = ok!(import_into(&core, &bare, &fixtures().join("c01-spaces"), SPACE, &Mapping::default(), &ok!(key_env(&sb), "env")), "import into the empty vault");
+    let run = ok!(import_into(&core, &bare, &fixtures().join("c01-spaces"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c01-spaces")), "mapping"), &ok!(key_env(&sb), "env")), "import into the empty vault");
     assert_eq!(run.report.backup, None, "no backup for a vault with no object file");
     assert!(!some!(read_text(&bare, REPORT), "the report").contains("noUndo"), "and no sentence in its report");
 }
@@ -389,7 +394,7 @@ fn fr_imp_19_ac12_no_undo_is_said_plainly() {
 #[test]
 fn nfr_oth_02_ac18_report_words_come_from_the_catalog() {
     let sb = sandbox();
-    let run = ok!(import_new(&sb, &fixtures().join("c05-media-objects"), SPACE, &Mapping::default(), &ok!(key_env(&sb), "env")), "import c05 with the pseudo-locale");
+    let run = ok!(import_new(&sb, &fixtures().join("c05-media-objects"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c05-media-objects")), "mapping"), &ok!(key_env(&sb), "env")), "import c05 with the pseudo-locale");
     let report = some!(read_text(&run.root, REPORT), "the report");
     let heads = sections(&report);
     assert!(heads.len() >= 5 && heads.iter().all(|h| h.starts_with("⟦section.") && h.ends_with('⟧')), "every section name is inside ⟦ ⟧: {heads:?}");
@@ -421,7 +426,7 @@ fn nfr_oth_02_ac18_report_words_come_from_the_catalog() {
     let sb = sandbox();
     let mut bare = ok!(env(&sb), "env");
     bare.strings = ReportStrings(Default::default());
-    let run = ok!(import_new(&sb, &fixtures().join("c14-reserved-keys"), SPACE, &Mapping::default(), &bare), "import with an empty catalog");
+    let run = ok!(import_new(&sb, &fixtures().join("c14-reserved-keys"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c14-reserved-keys")), "mapping"), &bare), "import with an empty catalog");
     let report = some!(read_text(&run.root, REPORT), "the report");
     assert!(sections(&report).iter().all(|h| h.contains("section.")), "with an empty catalog a section name is its key: {:?}", sections(&report));
 }

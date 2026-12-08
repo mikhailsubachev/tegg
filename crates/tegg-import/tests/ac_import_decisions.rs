@@ -11,13 +11,14 @@ mod common;
 use std::path::Path;
 
 use common::*;
-use tegg_import::{AttrChange, FileChange, KeyReason, LinkOutcome, LinkPlace, Mapping, ObjectKind, ObjectOutcome, UnresolvedReason};
+use tegg_import::{AttrChange, FileChange, KeyReason, LinkOutcome, LinkPlace, ObjectKind, ObjectOutcome, UnresolvedReason};
 
 const C23: &str = "c23-stored-covers";
 const MISSING: &str = "![](./Media/chyb%C3%AD.png)";
 
+/// D-2810: Weblinks are retargeted to Page here; these tests use them as imported objects (covers, titles, links).
 fn import_src(sb: &Sandbox, src: &Path) -> Result<Imported, String> {
-    import_new(sb, src, SPACE, &Mapping::default(), &env(sb)?)
+    import_weblinks_as_pages(sb, src)
 }
 /// (source type, source key, change) of the Attributes rows whose source key is one of `keys`, in report order.
 fn attr_rows(run: &Imported, keys: &[&str]) -> Vec<(String, String, AttrChange)> {
@@ -35,7 +36,7 @@ fn c23_bytes(rel: &str) -> Vec<u8> {
 #[test]
 fn fr_imp_15_ac3_date_beside_deadline_is_kept_as_date_text() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c12-task-dates"), "import c12");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c12-task-dates")), "import c12");
     let p = "Tasks/Plan the release.md";
     assert_eq!(read_text(&run.root, p), read_text(&expected_dir("c12-task-dates"), p), "byte-equal to capacities-expected/c12-task-dates/{p}");
     let text = some!(read_text(&run.root, p), p);
@@ -118,7 +119,7 @@ fn fr_imp_24_ac2_preview_image_beside_cover_is_kept_as_text() {
 #[test]
 fn fr_imp_14_ac1_imported_media_objects_have_no_media_attributes() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, "c05-media-objects"), "import c05");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c05-media-objects")), "import c05");
     let media: Vec<&tegg_import::PlannedObject> = run.plan.objects.iter().filter(|o| matches!(o.r#type.as_deref(), Some("image") | Some("pdf")) && o.outcome == ObjectOutcome::Imported).collect();
     assert_eq!(media.len(), 4, "c05 writes 4 Image/PDF objects (three notes and the made `Untitled (44)` object)");
     for o in media {
@@ -140,7 +141,7 @@ fn fr_imp_14_ac6_made_media_object_has_only_its_file() {
         (C23, "Weblinks/Media/Náhled webu.png", Some("Images/Náhled webu.md"), Some("\"[[Náhled webu.png]]\"")),
     ] {
         let sb = sandbox();
-        let run = ok!(import_fixture(&sb, fixture), format!("import {fixture}"));
+        let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join(fixture)), format!("import {fixture}"));
         let o = some!(object(&run.plan, source), format!("{fixture}: the made object of {source}"));
         assert_eq!(o.kind, ObjectKind::OrphanMedia, "{fixture}: a made media object");
         if let Some(path) = path {
@@ -160,7 +161,7 @@ fn fr_imp_14_ac6_made_media_object_has_only_its_file() {
 #[test]
 fn fr_imp_15_ac4_stored_cover_becomes_cover() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, C23), "import c23");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join(C23)), "import c23");
     let text = some!(read_text(&run.root, "Pages/Zahrada.md"), "Pages/Zahrada.md");
     assert_eq!(fm_get(&text, "cover").as_deref(), Some("\"[[Obal]]\""), "`coverImage` → `cover`, a link to the Image object");
     assert!(pos(&fm_keys(&text), "coverImage").is_none(), "no `coverImage` key");
@@ -176,7 +177,7 @@ fn fr_imp_15_ac4_stored_cover_becomes_cover() {
 #[test]
 fn fr_imp_24_ac2_stored_preview_becomes_cover_and_missing_one_is_reported() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, C23), "import c23");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join(C23)), "import c23");
 
     // Stored: `cover` and a made Image object.
     let docs = some!(read_text(&run.root, "Pages/Tegg docs.md"), "Pages/Tegg docs.md");
@@ -246,7 +247,7 @@ fn fr_imp_24_ac2_other_cover_values_write_no_cover_and_are_dropped() {
 #[test]
 fn fr_imp_05_ac6_stored_covers_are_accounted() {
     let sb = sandbox();
-    let run = ok!(import_fixture(&sb, C23), "import c23");
+    let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join(C23)), "import c23");
     let t = &run.plan.totals;
     let tally = |x: &tegg_import::Tally| (x.total, x.imported, x.reported);
     assert_eq!((tally(&t.objects), tally(&t.attachments), tally(&t.links)), ((4, 4, 0), (2, 2, 0), (4, 3, 1)), "c23: 4 objects, 2 attachments, 4 links, one of them missing-file (§16.2)");
