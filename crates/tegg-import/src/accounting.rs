@@ -113,9 +113,62 @@ fn fence_close(line: &str, open: (char, usize)) -> bool {
     let t = line.trim_start_matches(' ');
     line.len() - t.len() <= 3 && t.trim_end().chars().all(|c| c == open.0) && t.trim_end().chars().count() >= open.1
 }
-fn html_start(line: &str) -> bool {
-    static HTML: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
-    re(&HTML, r"^ {0,3}(<[A-Za-z][A-Za-z0-9-]*([\s/>]|$)|</|<!--|<\?)").is_match(line)
+/// How an HTML block ends: at a blank line, or at the first line holding its end marker (on its start line too).
+#[derive(Clone, Copy)]
+enum HtmlEnd {
+    Blank,
+    Marker(&'static [&'static str]),
+}
+/// CommonMark's seven HTML block starts (bug #196). A raw-text tag, a comment, `<?`, a declaration and CDATA end at
+/// their marker; a block-level tag ends at a blank line; any other complete tag starts a block only when it is alone
+/// on its line and no paragraph is open, so `<u>text</u> [[a]]` is a paragraph.
+fn html_start(line: &str, in_paragraph: bool) -> Option<(HtmlEnd, usize)> {
+    static RAW: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static MARKED: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static BLOCK: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static ALONE: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    if let Some(m) = re(&RAW, r"(?i)^ {0,3}<(pre|script|style|textarea)(\s|>|$)").find(line) {
+        return Some((HtmlEnd::Marker(&["</pre>", "</script>", "</style>", "</textarea>"]), m.end()));
+    }
+    if let Some(m) = re(&MARKED, r"^ {0,3}(<!--|<\?|<!\[CDATA\[|<![A-Za-z])").captures(line) {
+        let open = m.get(1)?;
+        let end: &'static [&'static str] = match open.as_str() {
+            "<!--" => &["-->"],
+            "<?" => &["?>"],
+            "<![CDATA[" => &["]]>"],
+            _ => &[">"],
+        };
+        return Some((HtmlEnd::Marker(end), open.end()));
+    }
+    let block = r"(?i)^ {0,3}</?(address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul)(\s|/?>|$)";
+    if re(&BLOCK, block).is_match(line) {
+        return Some((HtmlEnd::Blank, line.len()));
+    }
+    let alone = r#"^ {0,3}(<[A-Za-z][A-Za-z0-9-]*(\s+[A-Za-z_:][A-Za-z0-9_.:-]*(\s*=\s*([^\s"'=<>`]+|'[^']*'|"[^"]*"))?)*\s*/?>|</[A-Za-z][A-Za-z0-9-]*\s*>)\s*$"#;
+    (!in_paragraph && re(&ALONE, alone).is_match(line)).then_some((HtmlEnd::Blank, line.len()))
+}
+fn html_ends(rest: &str, end: HtmlEnd) -> bool {
+    match end {
+        HtmlEnd::Blank => false,
+        HtmlEnd::Marker(m) => {
+            let lower = rest.to_ascii_lowercase();
+            m.iter().any(|x| lower.contains(x))
+        }
+    }
+}
+/// An ATX heading or a thematic break (or a setext underline under an open paragraph): a block of one line, so the
+/// paragraph ends with it and an indented line after it is code (bug #196).
+fn one_line_block(line: &str, in_paragraph: bool) -> bool {
+    static ATX: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    static SETEXT: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
+    let t = line.trim_start_matches(' ');
+    if line.len() - t.len() > 3 {
+        return false;
+    }
+    let mut marks = t.chars().filter(|c| !matches!(c, ' ' | '\t'));
+    let first = marks.clone().next();
+    let thematic = matches!(first, Some('-' | '*' | '_')) && marks.clone().count() >= 3 && marks.all(|c| Some(c) == first);
+    thematic || re(&ATX, r"^#{1,6}(\s|$)").is_match(t) || (in_paragraph && re(&SETEXT, r"^(=+|-+)\s*$").is_match(t))
 }
 fn list_item(line: &str) -> bool {
     static ITEM: std::sync::OnceLock<Regex> = std::sync::OnceLock::new();
@@ -141,7 +194,8 @@ pub fn count_links(text: &str) -> usize {
     }
     let mut paragraph = String::new();
     let mut fence: Option<(char, usize)> = None;
-    let (mut html, mut list_open) = (false, false);
+    let mut html: Option<HtmlEnd> = None;
+    let mut list_open = false;
     for line in lines {
         if let Some(open) = fence {
             if fence_close(line, open) {
@@ -149,13 +203,21 @@ pub fn count_links(text: &str) -> usize {
             }
             continue;
         }
+        if let Some(end) = html {
+            if matches!(end, HtmlEnd::Marker(_)) {
+                if html_ends(line, end) {
+                    html = None;
+                }
+                continue;
+            }
+        }
         if line.trim().is_empty() {
             count += inline(&paragraph);
             paragraph.clear();
-            html = false;
+            html = None;
             continue;
         }
-        if html {
+        if html.is_some() {
             continue;
         }
         if let Some(open) = fence_open(line) {
@@ -165,14 +227,25 @@ pub fn count_links(text: &str) -> usize {
             continue;
         }
         let indented = line.starts_with("    ") || line.starts_with('\t');
-        if paragraph.is_empty() {
-            if html_start(line) {
-                html = true;
+        if !indented || paragraph.is_empty() {
+            if let Some((end, after)) = html_start(line, !paragraph.is_empty()) {
+                count += inline(&paragraph);
+                paragraph.clear();
+                html = (!html_ends(&line[after..], end)).then_some(end);
                 continue;
             }
-            if indented && !list_open {
-                continue;
+        }
+        if paragraph.is_empty() && indented && !list_open {
+            continue;
+        }
+        if one_line_block(line, !paragraph.is_empty()) {
+            paragraph.push_str(line);
+            count += inline(&paragraph);
+            paragraph.clear();
+            if !line.starts_with([' ', '\t']) {
+                list_open = false;
             }
+            continue;
         }
         if list_item(line) {
             list_open = true;
@@ -216,6 +289,7 @@ fn inline(text: &str) -> usize {
                 i = close.unwrap_or(i + run);
             }
             '$' if i + 1 < n && c[i + 1] == '$' => i = find(i + 2, '$', '$').map(|j| j + 2).unwrap_or(n),
+            '$' => i = math(&c, i).unwrap_or(i + 1),
             '%' if i + 1 < n && c[i + 1] == '%' => i = find(i + 2, '%', '%').map(|j| j + 2).unwrap_or(n),
             '[' if i + 1 < n && c[i + 1] == '[' => {
                 // A wikilink: `]]` on the same line, no bracket inside, a non-empty target.
@@ -261,6 +335,24 @@ fn inline(text: &str) -> usize {
         }
     }
     count
+}
+
+/// Obsidian's inline `$math$` from the `$` at `at` (bug #196): one line, opened by a `$` before a non-space, closed
+/// by a `$` after a non-space that isn't a backslash and before no digit. The index after it, or None for a plain `$`.
+fn math(c: &[char], at: usize) -> Option<usize> {
+    let n = c.len();
+    if at + 1 >= n || matches!(c[at + 1], ' ' | '\t' | '\n' | '\r' | '$') {
+        return None;
+    }
+    let mut j = at + 2;
+    while j < n && c[j] != '\n' {
+        let prev = c[j - 1];
+        if c[j] == '$' && !matches!(prev, ' ' | '\t' | '\\') && !c.get(j + 1).is_some_and(|d| d.is_ascii_digit()) {
+            return Some(j + 1);
+        }
+        j += 1;
+    }
+    None
 }
 
 /// From after `](`: the index after the closing `)` when a non-empty destination (and an optional title) is there.
