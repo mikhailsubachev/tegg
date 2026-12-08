@@ -675,7 +675,7 @@
       "title": "Icon set (dark)"
     },
     "Mobile.dc.html": {
-      "h": 7480,
+      "h": 8740,
       "w": 2000,
       "x": 0,
       "y": 0,
@@ -683,7 +683,7 @@
       "title": "Android · phone screens AND-1…AND-4"
     },
     "MobileDark.dc.html": {
-      "h": 7480,
+      "h": 8740,
       "w": 2000,
       "x": 2080,
       "y": 0,
@@ -694,7 +694,7 @@
       "h": 7300,
       "w": 2000,
       "x": 0,
-      "y": 7600,
+      "y": 8860,
       "page": "page-android",
       "title": "Android · more phone screens (review)"
     },
@@ -702,7 +702,7 @@
       "h": 7300,
       "w": 2000,
       "x": 2080,
-      "y": 7600,
+      "y": 8860,
       "page": "page-android",
       "title": "Android · more phone screens (dark)"
     },
@@ -720,6 +720,22 @@
       "y": 0,
       "page": "page-mindmap",
       "title": "Mindmap · layouts, editing, fold, add and drag (dark)"
+    },
+    "MobileSync.dc.html": {
+      "h": 7500,
+      "w": 2000,
+      "x": 4160,
+      "y": 0,
+      "page": "page-android",
+      "title": "Android · Drive sync as built (AND-4)"
+    },
+    "MobileSyncDark.dc.html": {
+      "h": 7500,
+      "w": 2000,
+      "x": 6240,
+      "y": 0,
+      "page": "page-android",
+      "title": "Android · Drive sync as built (dark)"
     }
   },
   "createdOnFiles": {
@@ -814,7 +830,9 @@
     "MobileDark.dc.html",
     "Mobile2.dc.html",
     "Mobile2Dark.dc.html",
-    "ObjectMenu.dc.html"
+    "ObjectMenu.dc.html",
+    "MobileSync.dc.html",
+    "MobileSyncDark.dc.html"
   ],
   "pages": [
     {
