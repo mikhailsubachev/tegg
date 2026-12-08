@@ -1347,3 +1347,6 @@ leaves the phone's file unrecorded; after the first run completes the next run u
 `fail` items gain `"after": number` (the rule applies from that many calls of `op` on). Test APK only, as all of
 `DirRemote`.
 
+### 24.4 Red-test readings (D-2813)
+
+`ServiceGuard` and `ServiceCall` are in `app/src-tauri/src/syncservice.rs` (`tegg_app_lib::syncservice`, every target); `mobilesync.rs` uses them. The rest of RT-1…RT-13 is in BRD D-2813.
