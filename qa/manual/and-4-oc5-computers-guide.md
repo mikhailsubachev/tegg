@@ -1,7 +1,7 @@
 # OC-5: Drive's Computers section, before the chooser offers it
 
 slice: AND-4 follow-up (D-2821, BRD v1.359; prerequisite for its ACs and contract)
-checked by: owner (not run yet)
+checked by: owner, 2026-12-08 (steps A, B1…B3; B4 with Claude running the helper on the test vault)
 
 D-2821 makes the phone's Drive chooser offer the folders that Google Drive for desktop syncs from a computer: Drive's
 **Computers** section (`My Mac`, `My Laptop`). Google doesn't document how the Drive API lists them. This check finds
@@ -70,9 +70,9 @@ My Mac). Delete the local folder.
 
 | Item | Question | Result |
 | --- | --- | --- |
-| 1 | Is each computer a folder with no parents, and are its synced folders inside it? | |
-| 2 | Does the walk (`'<id>' in parents`) work under a computer, with `md5Checksum` on `.md` files? | |
-| 3 | Do edits under a computer reach `changes.list` with the default `spaces=drive`? | |
+| 1 | Is each computer a folder with no parents, and are its synced folders inside it? | **Yes.** `computers` listed two top folders outside My Drive, `My Mac` and `My Laptop`, both with `parents: none`; `OC5 vault` was inside `My Mac`. They came from `mimeType=folder and 'me' in owners`, keeping folders with no parent other than My Drive. |
+| 2 | Does the walk (`'<id>' in parents`) work under a computer, with `md5Checksum` on `.md` files? | **Yes.** `audit` on `OC5 vault`: 15 folders, 2,211 files, 210 `.md`, none without `md5Checksum`. |
+| 3 | Do edits under a computer reach `changes.list` with the default `spaces=drive`? | **Yes.** While Drive for desktop uploaded the vault, `changes` listed its files (133, then 478) with their paths under `OC5 vault`. Whether Drive for desktop updates an edited note in place (same id) was still pending when the build started; Tegg's sync handles both an update and a delete-and-create already (RA22). |
 
 When items 1…3 hold, the ACs (`docs/acceptance/android-sync.md`) and the contract (`docs/contracts/android-sync.md`)
 for D-2821 can be written. If one fails, the chooser keeps My Drive only, and the workaround stays: move the vault into
