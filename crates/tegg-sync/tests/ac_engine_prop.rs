@@ -151,7 +151,7 @@ fn synced(p: &str) -> bool {
     p.starts_with(".tegg/") || p.ends_with(".md")
 }
 
-fn world() -> Result<World, String> {
+fn world(transfers: usize) -> Result<World, String> {
     let clock = Arc::new(FakeClock::new(NOW));
     let remote = MemRemote::new(clock.clone());
     let my = remote.my_drive();
@@ -177,6 +177,7 @@ fn world() -> Result<World, String> {
         hooks: None,
         report: None,
         progress: None,
+        transfers,
     })
     .map_err(|e| format!("Engine::open: {e}"))?;
     engine
@@ -345,8 +346,8 @@ impl World {
 }
 
 /// Runs one history; Err(reason) when a property fails.
-fn check(ops: &[Op]) -> Result<(), String> {
-    let mut w = world()?;
+fn check(ops: &[Op], transfers: usize) -> Result<(), String> {
+    let mut w = world(transfers)?;
     let mut seen: BTreeSet<Vec<u8>> = BTreeSet::new();
     let (mut rec_id, mut rec_path) = (BTreeMap::new(), BTreeMap::new());
     w.observe_records(&mut rec_id, &mut rec_path);
@@ -415,12 +416,12 @@ fn check(ops: &[Op]) -> Result<(), String> {
     Ok(())
 }
 
-fn shrink(mut ops: Vec<Op>) -> Vec<Op> {
+fn shrink(mut ops: Vec<Op>, transfers: usize) -> Vec<Op> {
     let mut i = 0;
     while i < ops.len() {
         let mut shorter = ops.clone();
         shorter.remove(i);
-        if check(&shorter).is_err() {
+        if check(&shorter, transfers).is_err() {
             ops = shorter;
         } else {
             i += 1;
@@ -436,15 +437,18 @@ fn fr_syn_20_ac14_property_nothing_lost_both_sides_agree() {
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(1)
     });
     let mut failures = Vec::new();
-    for seed in [FIXED_SEED, extra] {
-        println!("seed = {seed}");
+    // D-2813, §24.2 (RT-8 → D-2815): the fixed seed runs with transfers: 1, the fresh seed with 4; a failure with 4 is
+    // replayed with 1 to tell an ordering bug from a rule bug.
+    for (seed, transfers) in [(FIXED_SEED, 1usize), (extra, 4usize)] {
+        println!("seed = {seed}, transfers = {transfers}");
         let mut rng = Rng::new(seed);
         let cases = 100 * scale;
         for case in 0..cases {
             let ops = history(&mut rng);
-            if let Err(why) = check(&ops) {
-                let short = shrink(ops);
-                failures.push(format!("seed = {seed}, case {case}: {why}\n  shortest history ({} steps): {short:?}", short.len()));
+            if let Err(why) = check(&ops, transfers) {
+                let with_one = if transfers == 1 { String::new() } else { format!("\n  replayed with transfers = 1: {:?}", check(&ops, 1)) };
+                let short = shrink(ops, transfers);
+                failures.push(format!("seed = {seed}, transfers = {transfers}, case {case}: {why}{with_one}\n  shortest history ({} steps): {short:?}", short.len()));
                 break;
             }
         }

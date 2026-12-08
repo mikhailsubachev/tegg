@@ -122,6 +122,7 @@ export function SyncSetup({ heading, startScreen, onOpened, onLeave }: {
   if (step.kind === 'signIn') {
     body = (
       <>
+        <p className="phone-flow-text">{t('sync.signInHint')}</p>
         <button type="button" className="phone-button primary" data-command="sync.signIn" onClick={() => void signIn()}>{t('sync.signIn')}</button>
       </>
     );
@@ -138,7 +139,8 @@ export function SyncSetup({ heading, startScreen, onOpened, onLeave }: {
               <button type="button" className="phone-row">
                 <span className="phone-sync-folder"><Icon name="folder" /><span data-user-content>{f.name}</span></span>
                 {f.isVault && ' '}
-                {f.isVault && <span className="phone-sync-mark">{t('sync.teggVault')}</span>}
+                {f.isVault && <span className="phone-sync-mark"><Icon name="cloud" size={12} />{t('sync.teggVault')}</span>}
+                <span className="phone-flow-chevron"><Icon name="chevron-right" size={18} /></span>
               </button>
             </li>
           ))}
@@ -171,8 +173,17 @@ export function SyncSetup({ heading, startScreen, onOpened, onLeave }: {
     );
   }
 
+  // Board MobileSync A2…A6: a full-screen page with Back at the top left on the start screen (in the phone frame the
+  // app bar has Back).
   const content = (
-    <div className={startScreen ? 'chooser-card phone-sync-setup' : 'page-column phone-sync-setup'}>
+    <div className={startScreen ? 'phone-flow phone-sync-setup' : 'page-column phone-flow phone-sync-setup'}>
+      {startScreen && step.kind !== 'opening' && (
+        <div className="phone-flow-bar">
+          <button type="button" className="icon-button phone-flow-back" aria-label={t('phone.back')} data-command="phone.back" onClick={() => systemBack()}>
+            <Icon name="arrow-left" size={22} />
+          </button>
+        </div>
+      )}
       {h}
       {body}
     </div>

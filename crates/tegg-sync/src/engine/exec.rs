@@ -2,13 +2,16 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 
 use tegg_format::nfc;
 use tegg_vault::{commit_new_on, create_local_dir, stage_new_on, AppDirs, FileVersion, LocalFs, MemFs, Vault, VaultError, VaultFs};
 
 use super::plan::{new_record, CopyAct, Down, Gone, LMove, PMove, Plan, RecOp, Up, UpKind};
 use super::scan::{local_files, place, DEnt, DFile, DriveView, Paths};
-use super::status::{io_stop, report_of, Stop, R};
+use super::copies::{copy, first_run_copy, group_copy, revisions_check};
+use super::status::{call, hook, io_stop, report_of, Stop, R};
 use super::{class_of, lock, record_version, ConflictKind, Engine, FetchError, HeldChoice, HookPoint, RunMode, RunOutcome, RunReport, SyncConflict, SyncStatus, Transfers, FETCH_MAX};
 use crate::remote::{RemoteError, RemoteId};
 use crate::rules::{dir_of, hex, key, md5_hex, name_of};
@@ -241,7 +244,7 @@ pub(crate) fn fetch(e: &Engine, vault: &Vault, path: &str, tap: bool) -> Result<
     Ok(())
 }
 
-impl Run<'_> {
+impl<'a> Run<'a> {
     fn go(&mut self, pre: Option<DriveView>) -> R<()> {
         let view = match pre {
             Some(v) => v,
@@ -316,39 +319,9 @@ impl Run<'_> {
 
     // ------------------------------------------------------------------------------------------------ writes
 
-    /// The bytes of a remote file; `None` when it is gone. Checked against the listing's `md5Checksum` before anyone
-    /// commits them (§23.4, D-2796): a mismatch while Drive's entry is unchanged since the listing is retried once, then
-    /// stops the run (`Retrying`); bytes of a file changed on Drive since the listing are taken as they are (the record
-    /// keeps their own MD5, so the next run sees the change).
+    /// The bytes of a remote file; `None` when it is gone (see `fetch_bytes`).
     pub(crate) fn download_bytes(&mut self, d: &DFile) -> R<Option<Vec<u8>>> {
-        let remote = self.e.opts.remote.clone();
-        let mut buf: Vec<u8> = Vec::new();
-        for attempt in 0..2 {
-            match self.call(|| {
-                buf.clear();
-                remote.download(&d.id, &mut buf)
-            })? {
-                Ok(_) => {}
-                Err(_) => return Ok(None),
-            }
-            let Some(want) = d.checksum.as_deref() else { return Ok(Some(buf)) };
-            if md5_hex(&buf) == want {
-                return Ok(Some(buf));
-            }
-            let id = d.id.clone();
-            let now = match self.call(|| remote.get(&id))? {
-                Ok(e) => e,
-                Err(_) => return Ok(None),
-            };
-            if now.trashed || now.checksum.as_deref() != Some(want) {
-                // Changed on Drive since the listing: these are its newer bytes.
-                return Ok(Some(buf));
-            }
-            if attempt == 1 {
-                return Err(Stop::Status(SyncStatus::Retrying));
-            }
-        }
-        Ok(None)
+        fetch_bytes(self.e, d)
     }
 
     /// Download (FR-SYN-02 AC-18): the bytes into `.<name>.sync.tegg-tmp`, then the checked rename over `base`.
@@ -384,95 +357,62 @@ impl Run<'_> {
 
     /// The remote folder for the vault folder `dir`, made with `create_folder()` when missing (§5.6).
     pub(crate) fn folder_for(&mut self, dir: &str) -> R<Option<RemoteId>> {
-        if dir.is_empty() {
-            return Ok(Some(self.pairing.folder_id.clone()));
-        }
-        if let Some(id) = self.dir_ids.get(&key(dir)) {
-            return Ok(Some(id.clone()));
-        }
-        if self.full || !self.writes {
-            return Ok(None);
-        }
-        let Some(parent) = self.folder_for(dir_of(dir))? else { return Ok(None) };
-        let name = nfc(name_of(dir));
-        let remote = self.e.opts.remote.clone();
-        match self.call(|| remote.create_folder(&parent, &name))? {
-            Ok(e) => {
-                let f = Folder { parent: Some(parent.clone()), name: e.name.clone(), created: e.created.clone() };
-                self.map.insert(e.id.clone(), f.clone());
-                self.made.insert(e.id.clone(), f);
-                self.dir_ids.insert(key(dir), e.id.clone());
-                Ok(Some(e.id))
-            }
-            Err(RemoteError::Full) => {
-                self.full = true;
-                Ok(None)
-            }
-            Err(RemoteError::NotFound) if parent == self.pairing.folder_id => Err(Stop::Status(SyncStatus::FolderGone)),
-            Err(_) => Ok(None),
-        }
+        self.seq(|cx| folder_for(cx, dir))
     }
 
-    /// `create()` of `bytes` at the vault path `path`; the response's checksum must be the bytes' MD5 (FR-FMT-07 AC-42).
-    pub(crate) fn create_file(&mut self, path: &str, bytes: &[u8]) -> R<Option<DFile>> {
-        if self.full {
-            return Ok(None);
-        }
-        let Some(parent) = self.folder_for(dir_of(path))? else { return Ok(None) };
-        let name = nfc(name_of(path));
-        let remote = self.e.opts.remote.clone();
-        let e = match self.call(|| remote.create(&parent, &name, bytes))? {
-            Ok(e) => e,
-            Err(RemoteError::Full) => {
-                self.full = true;
-                return Ok(None);
-            }
-            Err(RemoteError::NotFound) if parent == self.pairing.folder_id => return Err(Stop::Status(SyncStatus::FolderGone)),
-            Err(_) => return Ok(None),
-        };
-        self.hook(HookPoint::AfterRemoteCreate(path))?;
-        if e.checksum.as_deref() != Some(md5_hex(bytes).as_str()) {
-            return Err(Stop::Status(SyncStatus::Retrying));
-        }
-        self.t.creates += 1;
-        self.uploaded = true;
-        self.tick(path);
-        Ok(DFile::of(&e))
+    /// Runs `f` on this run as one item sees it (one at a time: the steps outside §24.2's pool).
+    pub(crate) fn seq<T>(&mut self, f: impl FnOnce(&Cx<'_, 'a>) -> T) -> T {
+        let cx = Cx::new(self);
+        f(&cx)
     }
 
-    /// `update()` of `d` with the phone's `bytes` (read as `ver`), then the revisions check and the record (§5.6, §5.8).
-    pub(crate) fn update_file(&mut self, path: &str, d: &DFile, bytes: &[u8], ver: &FileVersion, prior: Option<&Record>, seen: Option<&str>) -> R<()> {
-        if self.full {
-            return Ok(());
-        }
-        self.hook(HookPoint::BeforeUpdate(path))?;
-        let md5 = md5_hex(bytes);
-        let remote = self.e.opts.remote.clone();
-        let mut got = None;
-        for attempt in 0..2 {
-            match self.call(|| remote.update(&d.id, bytes))? {
-                Ok(e) if e.checksum.as_deref() == Some(md5.as_str()) => {
-                    got = Some(e);
-                    break;
+    /// §24.2 (D-2813): `items`, in their order of start, on a scoped pool of `transfers` threads (0 is read as 1); with
+    /// one transfer, one after the other on this thread, as before. Each item makes its remote calls holding none of
+    /// the run's state and locks the run only for its local parts. A failing item stops new items from starting; the
+    /// items in flight end; then the stage ends with the first item's error. The items' `Some` results, in no order.
+    fn pooled<I: Send, O: Send>(&mut self, items: Vec<I>, f: impl Fn(&Cx<'_, 'a>, I) -> R<Option<O>> + Sync) -> R<Vec<O>> {
+        let n = self.e.opts.transfers.max(1).min(items.len().max(1));
+        let cx = Cx::new(self);
+        if n == 1 {
+            let mut out = Vec::new();
+            for it in items {
+                if let Some(o) = f(&cx, it)? {
+                    out.push(o);
                 }
-                Ok(_) if attempt == 0 => continue,
-                Ok(_) => return Err(Stop::Status(SyncStatus::Retrying)),
-                Err(RemoteError::Full) => {
-                    self.full = true;
-                    return Ok(());
-                }
-                Err(_) => return Ok(()),
             }
+            return Ok(out);
         }
-        let Some(e) = got else { return Ok(()) };
-        self.t.updates += 1;
-        self.uploaded = true;
-        self.tick(path);
-        self.revisions_check(path, &d.id, prior, &md5, seen)?;
-        self.hook(HookPoint::BeforeRecordSaved(path))?;
-        let Some(nd) = DFile::of(&e) else { return Ok(()) };
-        let rec = new_record(&nd, path, Some((&hex(&ver.hash), ver.mtime_ns)));
-        self.put(path, rec)
+        let queue = Mutex::new(items.into_iter());
+        let stop = AtomicBool::new(false);
+        let first: Mutex<Option<Stop>> = Mutex::new(None);
+        let out: Mutex<Vec<O>> = Mutex::new(Vec::new());
+        std::thread::scope(|s| {
+            for _ in 0..n {
+                s.spawn(|| {
+                    let _p = StopOnPanic(&stop);
+                    loop {
+                        if stop.load(Ordering::SeqCst) {
+                            break;
+                        }
+                        // Taken under the queue's lock: the items start in their sorted order.
+                        let Some(it) = lock(&queue).next() else { break };
+                        match f(&cx, it) {
+                            Ok(Some(o)) => lock(&out).push(o),
+                            Ok(None) => {}
+                            Err(e) => {
+                                stop.store(true, Ordering::SeqCst);
+                                lock(&first).get_or_insert(e);
+                                break;
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        if let Some(e) = first.into_inner().unwrap_or_else(|e| e.into_inner()) {
+            return Err(e);
+        }
+        Ok(out.into_inner().unwrap_or_else(|e| e.into_inner()))
     }
 
     // ------------------------------------------------------------------------------------------------ the steps
@@ -499,43 +439,38 @@ impl Run<'_> {
                 held.insert(key(&from));
             }
         }
-        for d in downs {
-            if held.contains(&key(&d.path)) {
-                continue;
-            }
-            self.down(d, &mut plan)?;
-        }
+        // Up to `transfers` at once (§24.2, D-2813); a conflict's upload joins the plan's uploads.
+        let downs: Vec<Down> = downs.into_iter().filter(|d| !held.contains(&key(&d.path))).collect();
+        let late = self.pooled(downs, down)?;
+        plan.ups.extend(late);
         // 3. Conflict copies (D5, D14, D16), then the groups' copies (§5.9).
         let mut copies = std::mem::take(&mut plan.copies);
         copies.sort_by_key(|c| key(&c.path));
         let mut no_copy: BTreeSet<String> = BTreeSet::new();
         for c in copies {
             let p = c.path.clone();
-            if !self.copy(p.clone(), c)? {
+            if !self.seq(|cx| copy(cx, p.clone(), c))? {
                 no_copy.insert(p);
             }
         }
         let mut groups = std::mem::take(&mut plan.groups);
         groups.sort_by_key(|g| key(&g.path));
         for g in groups {
-            self.group_copy(&g.path, &g.member)?;
+            self.seq(|cx| group_copy(cx, &g.path, &g.member))?;
         }
         // D14 while the first run is unfinished (D-2793): Drive's version as a local conflict copy, recorded against
         // Drive's file, so the first run can complete; the phone's file uploads after it (contract §23.2).
         let mut firsts = std::mem::take(&mut plan.first_copies);
         firsts.sort_by_key(|g| key(&g.path));
         for g in firsts {
-            self.first_run_copy(&g.path, &g.member)?;
+            self.seq(|cx| first_run_copy(cx, &g.path, &g.member))?;
         }
         // 4. Uploads.
         let mut ups = std::mem::take(&mut plan.ups);
         ups.sort_by_key(|u| key(&u.path));
-        for u in ups {
-            if no_copy.contains(&u.path) {
-                continue;
-            }
-            self.up(u)?;
-        }
+        // Up to `transfers` at once (§24.2, D-2813).
+        let ups: Vec<Up> = ups.into_iter().filter(|u| !no_copy.contains(&u.path)).collect();
+        self.pooled(ups, |cx, u| up(cx, u).map(|()| None::<()>))?;
         // 5. Phone moves applied on Drive.
         let mut pm = std::mem::take(&mut plan.pmoves);
         pm.sort_by_key(|m| key(&m.from));
@@ -569,7 +504,7 @@ impl Run<'_> {
             for (p, r) in want {
                 let Some(de) = dents.get(&r.id) else { continue };
                 let d = de.f.clone();
-                self.down(Down { path: p, d, base: None, row: None }, &mut plan)?;
+                self.down_one(Down { path: p, d, base: None, row: None }, &mut plan)?;
             }
         }
         Ok(())
@@ -612,97 +547,12 @@ impl Run<'_> {
         }
     }
 
-    fn down(&mut self, a: Down, plan: &mut Plan) -> R<()> {
-        let Some(bytes) = self.download_bytes(&a.d)? else { return Ok(()) };
-        self.t.downloads += 1;
-        self.tick(&a.path);
-        let res = self.write_local(&a.path, &bytes, a.base.as_ref())?;
-        let mut d = a.d.clone();
-        d.checksum = Some(md5_hex(&bytes));
-        d.size = bytes.len() as u64;
-        let v = match res {
-            Ok(v) => v,
-            Err(VaultError::Conflict { disk }) if disk.same_content(&FileVersion::of(&bytes)) => disk,
-            Err(_) => {
-                // The path changed meanwhile: D5 in the same run (FR-SYN-03 AC-46).
-                if self.writes && self.mode != RunMode::UploadOnly {
-                    let prior = self.recs.get(&a.path).cloned();
-                    let c = CopyAct { path: a.path.clone(), d: a.d.clone(), existing: None, bytes: Some(bytes) };
-                    if self.copy(a.path.clone(), c)? {
-                        plan.ups.push(Up { path: a.path.clone(), kind: UpKind::Update(a.d.clone()), prior, row: None, seen: a.d.checksum.clone() });
-                    }
-                }
-                return Ok(());
-            }
-        };
-        let rec = new_record(&d, &a.path, Some((&hex(&v.hash), v.mtime_ns)));
-        self.put(&a.path, rec)?;
-        self.wrote(vec![a.path.clone()]);
-        if let Some(k) = a.row {
-            self.add_row(k, &a.path, None);
+    /// A download outside step 2 (held deletions, `allAttachments`): a conflict's upload joins the plan.
+    fn down_one(&mut self, a: Down, plan: &mut Plan) -> R<()> {
+        if let Some(u) = self.seq(|cx| down(cx, a))? {
+            plan.ups.push(u);
         }
         Ok(())
-    }
-
-    fn up(&mut self, u: Up) -> R<()> {
-        let (bytes, ver) = match self.vault.read(&u.path) {
-            Ok(x) => x,
-            Err(_) => return Ok(()),
-        };
-        self.hook(HookPoint::AfterUploadRead(&u.path))?;
-        match &u.kind {
-            UpKind::Update(d) => self.update_file(&u.path, d, &bytes, &ver, u.prior.as_ref(), u.seen.as_deref()),
-            UpKind::Create { find } => {
-                if self.full {
-                    return Ok(());
-                }
-                if *find {
-                    if let Some(done) = self.find_first(&u.path, &bytes, &ver)? {
-                        if done {
-                            return Ok(());
-                        }
-                    }
-                }
-                let Some(df) = self.create_file(&u.path, &bytes)? else { return Ok(()) };
-                self.hook(HookPoint::BeforeRecordSaved(&u.path))?;
-                let rec = new_record(&df, &u.path, Some((&hex(&ver.hash), ver.mtime_ns)));
-                self.put(&u.path, rec)?;
-                if let Some(k) = u.row {
-                    self.add_row(k, &u.path, None);
-                }
-                Ok(())
-            }
-        }
-    }
-
-    /// D11's `find()`: a remote file of that name with the same bytes is adopted; other bytes make it D14. `Some(true)`
-    /// when the path is done.
-    fn find_first(&mut self, path: &str, bytes: &[u8], ver: &FileVersion) -> R<Option<bool>> {
-        let Some(folder) = self.dir_ids.get(&key(dir_of(path))).cloned() else { return Ok(None) };
-        let name = nfc(name_of(path));
-        let remote = self.e.opts.remote.clone();
-        let found = match self.call(|| remote.find(&folder, &name))? {
-            Ok(f) => f,
-            Err(RemoteError::NotFound) if folder == self.pairing.folder_id => return Err(Stop::Status(SyncStatus::FolderGone)),
-            Err(_) => return Ok(None),
-        };
-        let known: BTreeSet<RemoteId> = self.recs.values().map(|r| r.id.clone()).collect();
-        let md5 = md5_hex(bytes);
-        let Some(d) = found.iter().filter(|e| !e.trashed && !known.contains(&e.id)).filter_map(DFile::of).next() else { return Ok(None) };
-        if d.same(&md5, bytes.len() as u64) {
-            let rec = new_record(&d, path, Some((&hex(&ver.hash), ver.mtime_ns)));
-            self.put(path, rec)?;
-            return Ok(Some(true));
-        }
-        if self.mode == RunMode::UploadOnly {
-            return Ok(Some(true));
-        }
-        let c = CopyAct { path: path.to_string(), d: d.clone(), existing: None, bytes: None };
-        if self.copy(path.to_string(), c)? {
-            let seen = d.checksum.clone();
-            self.update_file(path, &d, bytes, ver, None, seen.as_deref())?;
-        }
-        Ok(Some(true))
     }
 
     fn remote_move(&mut self, m: PMove) -> R<()> {
@@ -749,7 +599,7 @@ impl Run<'_> {
                             // Back into its path from Drive; the record stays (re-set from the download).
                             let Some(de) = dents.get(&g.rec.id) else { continue };
                             let d = de.f.clone();
-                            self.down(Down { path: g.path.clone(), d, base: None, row: None }, plan)?;
+                            self.down_one(Down { path: g.path.clone(), d, base: None, row: None }, plan)?;
                         }
                     }
                 }
@@ -803,8 +653,8 @@ impl Run<'_> {
             Err(VaultError::NotFound) => self.drop_rec(&g.path),
             Err(VaultError::Conflict { .. }) if self.writes => {
                 // Changed meanwhile: D9 (§5.5).
-                let up = Up { path: g.path.clone(), kind: UpKind::Create { find: false }, prior: Some(g.rec.clone()), row: Some(ConflictKind::DeletedElsewhere), seen: None };
-                self.up(up)
+                let u = Up { path: g.path.clone(), kind: UpKind::Create { find: false }, prior: Some(g.rec.clone()), row: Some(ConflictKind::DeletedElsewhere), seen: None };
+                self.seq(|cx| up(cx, u))
             }
             Err(_) => Ok(()),
         }
@@ -850,4 +700,296 @@ fn stem(name: &str) -> &str {
         Some((s, _)) if !s.is_empty() => s,
         _ => name,
     }
+}
+
+// ------------------------------------------------------------------------------------------------ §24.2: the items
+
+/// §24.2 (D-2813): the run as a download or upload item sees it. The run's state is behind `run`, locked only for an
+/// item's local parts (its write, record, counters and progress), never across a remote call; `folders` is held while
+/// missing Drive folders are made, so two items never make the same folder.
+pub(crate) struct Cx<'r, 'a> {
+    pub e: &'a Engine,
+    pub vault: &'a Vault,
+    run: Mutex<&'r mut Run<'a>>,
+    folders: Mutex<()>,
+}
+
+impl<'r, 'a> Cx<'r, 'a> {
+    fn new(r: &'r mut Run<'a>) -> Cx<'r, 'a> {
+        Cx { e: r.e, vault: r.vault, run: Mutex::new(r), folders: Mutex::new(()) }
+    }
+
+    /// The run's state for one local part. `f` never makes a remote call and never calls `with` again.
+    pub(crate) fn with<T>(&self, f: impl FnOnce(&mut Run<'a>) -> T) -> T {
+        let mut g = lock(&self.run);
+        f(&mut **g)
+    }
+}
+
+/// Stops the pool's new items when a worker panics (a hook's panic, §9.4); the scope then panics on.
+struct StopOnPanic<'s>(&'s AtomicBool);
+
+impl Drop for StopOnPanic<'_> {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            self.0.store(true, Ordering::SeqCst);
+        }
+    }
+}
+
+/// The bytes of a remote file; `None` when it is gone. Checked against the listing's `md5Checksum` before anyone
+/// commits them (§23.4, D-2796): a mismatch while Drive's entry is unchanged since the listing is retried once, then
+/// stops the run (`Retrying`); bytes of a file changed on Drive since the listing are taken as they are (the record
+/// keeps their own MD5, so the next run sees the change). Remote calls only: it holds none of the run's state.
+pub(crate) fn fetch_bytes(e: &Engine, d: &DFile) -> R<Option<Vec<u8>>> {
+    let remote = e.opts.remote.clone();
+    let mut buf: Vec<u8> = Vec::new();
+    for attempt in 0..2 {
+        match call(e, || {
+            buf.clear();
+            remote.download(&d.id, &mut buf)
+        })? {
+            Ok(_) => {}
+            Err(_) => return Ok(None),
+        }
+        let Some(want) = d.checksum.as_deref() else { return Ok(Some(buf)) };
+        if md5_hex(&buf) == want {
+            return Ok(Some(buf));
+        }
+        let id = d.id.clone();
+        let now = match call(e, || remote.get(&id))? {
+            Ok(x) => x,
+            Err(_) => return Ok(None),
+        };
+        if now.trashed || now.checksum.as_deref() != Some(want) {
+            // Changed on Drive since the listing: these are its newer bytes.
+            return Ok(Some(buf));
+        }
+        if attempt == 1 {
+            return Err(Stop::Status(SyncStatus::Retrying));
+        }
+    }
+    Ok(None)
+}
+
+/// The remote folder for the vault folder `dir`, made with `create_folder()` when missing (§5.6). Missing folders are
+/// made under `cx.folders`, one item at a time.
+pub(crate) fn folder_for(cx: &Cx<'_, '_>, dir: &str) -> R<Option<RemoteId>> {
+    if dir.is_empty() {
+        return Ok(Some(cx.with(|r| r.pairing.folder_id.clone())));
+    }
+    if let Some(id) = cx.with(|r| r.dir_ids.get(&key(dir)).cloned()) {
+        return Ok(Some(id));
+    }
+    let _one = lock(&cx.folders);
+    make_folder(cx, dir)
+}
+
+fn make_folder(cx: &Cx<'_, '_>, dir: &str) -> R<Option<RemoteId>> {
+    let (root, known, off) = cx.with(|r| (r.pairing.folder_id.clone(), r.dir_ids.get(&key(dir)).cloned(), r.full || !r.writes));
+    if dir.is_empty() {
+        return Ok(Some(root));
+    }
+    if let Some(id) = known {
+        return Ok(Some(id));
+    }
+    if off {
+        return Ok(None);
+    }
+    let Some(parent) = make_folder(cx, dir_of(dir))? else { return Ok(None) };
+    let name = nfc(name_of(dir));
+    let remote = cx.e.opts.remote.clone();
+    match call(cx.e, || remote.create_folder(&parent, &name))? {
+        Ok(e) => {
+            let f = Folder { parent: Some(parent.clone()), name: e.name.clone(), created: e.created.clone() };
+            cx.with(|r| {
+                r.map.insert(e.id.clone(), f.clone());
+                r.made.insert(e.id.clone(), f);
+                r.dir_ids.insert(key(dir), e.id.clone());
+            });
+            Ok(Some(e.id))
+        }
+        Err(RemoteError::Full) => {
+            cx.with(|r| r.full = true);
+            Ok(None)
+        }
+        Err(RemoteError::NotFound) if parent == root => Err(Stop::Status(SyncStatus::FolderGone)),
+        Err(_) => Ok(None),
+    }
+}
+
+/// `create()` of `bytes` at the vault path `path`; the response's checksum must be the bytes' MD5 (FR-FMT-07 AC-42).
+pub(crate) fn create_file(cx: &Cx<'_, '_>, path: &str, bytes: &[u8]) -> R<Option<DFile>> {
+    if cx.with(|r| r.full) {
+        return Ok(None);
+    }
+    let Some(parent) = folder_for(cx, dir_of(path))? else { return Ok(None) };
+    let name = nfc(name_of(path));
+    let root = cx.with(|r| r.pairing.folder_id.clone());
+    let remote = cx.e.opts.remote.clone();
+    let e = match call(cx.e, || remote.create(&parent, &name, bytes))? {
+        Ok(e) => e,
+        Err(RemoteError::Full) => {
+            cx.with(|r| r.full = true);
+            return Ok(None);
+        }
+        Err(RemoteError::NotFound) if parent == root => return Err(Stop::Status(SyncStatus::FolderGone)),
+        Err(_) => return Ok(None),
+    };
+    hook(cx.e, HookPoint::AfterRemoteCreate(path))?;
+    if e.checksum.as_deref() != Some(md5_hex(bytes).as_str()) {
+        return Err(Stop::Status(SyncStatus::Retrying));
+    }
+    cx.with(|r| {
+        r.t.creates += 1;
+        r.uploaded = true;
+        r.tick(path);
+    });
+    Ok(DFile::of(&e))
+}
+
+/// `update()` of `d` with the phone's `bytes` (read as `ver`), then the revisions check and the record (§5.6, §5.8).
+pub(crate) fn update_file(cx: &Cx<'_, '_>, path: &str, d: &DFile, bytes: &[u8], ver: &FileVersion, prior: Option<&Record>, seen: Option<&str>) -> R<()> {
+    if cx.with(|r| r.full) {
+        return Ok(());
+    }
+    hook(cx.e, HookPoint::BeforeUpdate(path))?;
+    let md5 = md5_hex(bytes);
+    let remote = cx.e.opts.remote.clone();
+    let mut got = None;
+    for attempt in 0..2 {
+        match call(cx.e, || remote.update(&d.id, bytes))? {
+            Ok(e) if e.checksum.as_deref() == Some(md5.as_str()) => {
+                got = Some(e);
+                break;
+            }
+            Ok(_) if attempt == 0 => continue,
+            Ok(_) => return Err(Stop::Status(SyncStatus::Retrying)),
+            Err(RemoteError::Full) => {
+                cx.with(|r| r.full = true);
+                return Ok(());
+            }
+            Err(_) => return Ok(()),
+        }
+    }
+    let Some(e) = got else { return Ok(()) };
+    cx.with(|r| {
+        r.t.updates += 1;
+        r.uploaded = true;
+        r.tick(path);
+    });
+    revisions_check(cx, path, &d.id, prior, &md5, seen)?;
+    hook(cx.e, HookPoint::BeforeRecordSaved(path))?;
+    let Some(nd) = DFile::of(&e) else { return Ok(()) };
+    let rec = new_record(&nd, path, Some((&hex(&ver.hash), ver.mtime_ns)));
+    cx.with(|r| r.put(path, rec))
+}
+
+/// One download (step 2): the transfer, then its local write and record. `Some(up)` when the path changed meanwhile
+/// and a conflict copy now holds Drive's version: the phone's file is to be uploaded (D5 in the same run, FR-SYN-03
+/// AC-46).
+pub(crate) fn down(cx: &Cx<'_, '_>, a: Down) -> R<Option<Up>> {
+    let Some(bytes) = fetch_bytes(cx.e, &a.d)? else { return Ok(None) };
+    let mut d = a.d.clone();
+    d.checksum = Some(md5_hex(&bytes));
+    d.size = bytes.len() as u64;
+    // The write and its record in one local part, so a kill never leaves several written files without their records
+    // (the next run would download them again, FR-VLT-01 AC-31).
+    let res = cx.with(|r| -> R<Result<(), (VaultError, Option<Record>)>> {
+        r.t.downloads += 1;
+        r.tick(&a.path);
+        let v = match r.write_local(&a.path, &bytes, a.base.as_ref())? {
+            Ok(v) => v,
+            Err(VaultError::Conflict { disk }) if disk.same_content(&FileVersion::of(&bytes)) => disk,
+            Err(e) => {
+                let go = r.writes && r.mode != RunMode::UploadOnly;
+                return Ok(Err((e, go.then(|| r.recs.get(&a.path).cloned()).flatten())));
+            }
+        };
+        let rec = new_record(&d, &a.path, Some((&hex(&v.hash), v.mtime_ns)));
+        r.put(&a.path, rec)?;
+        r.wrote(vec![a.path.clone()]);
+        if let Some(k) = a.row {
+            r.add_row(k, &a.path, None);
+        }
+        Ok(Ok(()))
+    })?;
+    let Err((_, prior)) = res else { return Ok(None) };
+    // The path changed meanwhile: D5 in the same run (FR-SYN-03 AC-46).
+    let go = cx.with(|r| r.writes && r.mode != RunMode::UploadOnly);
+    if go {
+        let c = CopyAct { path: a.path.clone(), d: a.d.clone(), existing: None, bytes: Some(bytes) };
+        if copy(cx, a.path.clone(), c)? {
+            return Ok(Some(Up { path: a.path.clone(), kind: UpKind::Update(a.d.clone()), prior, row: None, seen: a.d.checksum.clone() }));
+        }
+    }
+    Ok(None)
+}
+
+/// One upload (step 4): the phone's file read, then its `update()` or `create()`, then its record.
+pub(crate) fn up(cx: &Cx<'_, '_>, u: Up) -> R<()> {
+    let (bytes, ver) = match cx.vault.read(&u.path) {
+        Ok(x) => x,
+        Err(_) => return Ok(()),
+    };
+    hook(cx.e, HookPoint::AfterUploadRead(&u.path))?;
+    match &u.kind {
+        UpKind::Update(d) => update_file(cx, &u.path, d, &bytes, &ver, u.prior.as_ref(), u.seen.as_deref()),
+        UpKind::Create { find } => {
+            if cx.with(|r| r.full) {
+                return Ok(());
+            }
+            if *find {
+                if let Some(done) = find_first(cx, &u.path, &bytes, &ver)? {
+                    if done {
+                        return Ok(());
+                    }
+                }
+            }
+            let Some(df) = create_file(cx, &u.path, &bytes)? else { return Ok(()) };
+            hook(cx.e, HookPoint::BeforeRecordSaved(&u.path))?;
+            let rec = new_record(&df, &u.path, Some((&hex(&ver.hash), ver.mtime_ns)));
+            cx.with(|r| {
+                r.put(&u.path, rec)?;
+                if let Some(k) = u.row {
+                    r.add_row(k, &u.path, None);
+                }
+                Ok(())
+            })
+        }
+    }
+}
+
+/// D11's `find()`: a remote file of that name with the same bytes is adopted; other bytes make it D14. `Some(true)`
+/// when the path is done.
+fn find_first(cx: &Cx<'_, '_>, path: &str, bytes: &[u8], ver: &FileVersion) -> R<Option<bool>> {
+    let (folder, root) = cx.with(|r| (r.dir_ids.get(&key(dir_of(path))).cloned(), r.pairing.folder_id.clone()));
+    let Some(folder) = folder else { return Ok(None) };
+    let name = nfc(name_of(path));
+    let remote = cx.e.opts.remote.clone();
+    let found = match call(cx.e, || remote.find(&folder, &name))? {
+        Ok(f) => f,
+        Err(RemoteError::NotFound) if folder == root => return Err(Stop::Status(SyncStatus::FolderGone)),
+        Err(_) => return Ok(None),
+    };
+    let (d, mode) = cx.with(|r| {
+        let known: BTreeSet<RemoteId> = r.recs.values().map(|x| x.id.clone()).collect();
+        (found.iter().filter(|e| !e.trashed && !known.contains(&e.id)).filter_map(DFile::of).next(), r.mode)
+    });
+    let Some(d) = d else { return Ok(None) };
+    let md5 = md5_hex(bytes);
+    if d.same(&md5, bytes.len() as u64) {
+        let rec = new_record(&d, path, Some((&hex(&ver.hash), ver.mtime_ns)));
+        cx.with(|r| r.put(path, rec))?;
+        return Ok(Some(true));
+    }
+    if mode == RunMode::UploadOnly {
+        return Ok(Some(true));
+    }
+    let c = CopyAct { path: path.to_string(), d: d.clone(), existing: None, bytes: None };
+    if copy(cx, path.to_string(), c)? {
+        let seen = d.checksum.clone();
+        update_file(cx, path, &d, bytes, ver, None, seen.as_deref())?;
+    }
+    Ok(Some(true))
 }

@@ -99,6 +99,29 @@ mod android {
         pub fn token_drop(&self) -> Result<(), String> {
             self.0.run_mobile_plugin::<Empty>("tokenDrop", ()).map(|_| ()).map_err(|_| "tokenDrop failed".to_string())
         }
+        /// android-sync §24.1 (D-2812): `syncService { action: "start" | "update" | "stop", count? }`. `Ok(false)` when
+        /// Android refused to start the service (a run that starts in the background); the run goes on.
+        pub fn sync_service(&self, action: &str, count: Option<usize>) -> Result<bool, String> {
+            self.0
+                .run_mobile_plugin::<ServiceResp>("syncService", serde_json::json!({ "action": action, "count": count.unwrap_or(0) }))
+                .map(|r| r.started)
+                .map_err(|e| e.to_string())
+        }
+        /// android-sync §24.1: asks for `POST_NOTIFICATIONS` (Android 13+); returns when the dialog closes, granted or
+        /// not.
+        pub fn ask_notifications(&self) -> Result<(), String> {
+            self.0.run_mobile_plugin::<Empty>("askNotifications", ()).map(|_| ()).map_err(|e| e.to_string())
+        }
+    }
+
+    #[derive(Deserialize)]
+    struct ServiceResp {
+        #[serde(default = "yes")]
+        started: bool,
+    }
+
+    fn yes() -> bool {
+        true
     }
 
     #[derive(Deserialize)]

@@ -89,6 +89,7 @@ fn setup() -> Fx {
             hooks: Some(hook.clone()),
             report: None,
             progress: None,
+            transfers: 1,
         })
         .expect("Engine::open"),
     );

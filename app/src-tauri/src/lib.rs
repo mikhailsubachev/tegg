@@ -21,6 +21,9 @@ pub mod start;
 pub mod vaultfind;
 // docs/contracts/android-phone.md §1, §4.4: pure, compiled on every target (a red-commit stub until AND-2 is built).
 pub mod phone;
+// docs/contracts/android-sync.md §24.1 (D-2812): the sync service guard, compiled on every target so the host tests
+// record its calls (FR-SYN-20 AC-17's L4s part; a red-commit stub until the service is built).
+pub mod syncservice;
 mod shell5b;
 mod shell6a;
 mod strings;

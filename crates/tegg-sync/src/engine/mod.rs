@@ -36,6 +36,9 @@ pub struct EngineOptions {
     pub report: Option<Arc<dyn Fn(Vec<String>) + Send + Sync>>,
     /// §5.13.
     pub progress: Option<Arc<dyn Fn(Progress) + Send + Sync>>,
+    /// §24.2 (D-2813): transfers in flight within the download and upload stages (0 is read as 1); the shell passes 4.
+    /// Tests that cut a run at its k-th call pass 1, so the calls keep one order.
+    pub transfers: usize,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

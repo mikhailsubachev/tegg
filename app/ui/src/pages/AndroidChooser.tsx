@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { errorKind, ipc } from '../ipc/client';
+import { Icon } from '../shell/Icon';
 import type { FoundVaultDto, RecentVaultDto, VaultInfo } from '../ipc/types';
 import { errorMessage } from './Chooser';
 
@@ -46,7 +47,8 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false, onSync
 
   return (
     <main className="chooser android-chooser" aria-label={t('chooser.title')}>
-      <div className="chooser-card">
+      {/* Board MobileSync A1: a full-screen page, section labels, rows with an icon and a chevron, round buttons. */}
+      <div className="phone-flow">
         <h1>{t('chooser.title')}</h1>
         {form ? (
           <AndroidNewVault onCreated={onOpened} onCancel={() => setForm(false)} />
@@ -65,10 +67,15 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false, onSync
                   {recent.map((r) => (
                     <li key={r.path}>
                       <button tabIndex={0} type="button" data-command="vault.openRecent" onClick={() => void open(r.path)}>
-                        <span className="name" data-user-content>{r.name}</span>
+                        <span className="vault-icon"><Icon name="clock" size={18} /></span>
+                        <span className="vault-text">
+                          <span className="name" data-user-content>{r.name}</span>
+                          <span className="path" data-user-content>{r.path}</span>
+                        </span>
                         {/* Slice AND-4 (android-sync §12.9, FR-VLT-01 AC-32): a synced vault's mark. */}
-                        {(r as RecentVaultDto & { synced?: boolean }).synced && <span className="vault-mark">{t('sync.mark')}</span>}
-                        <span className="path" data-user-content>{r.path}</span>
+                        {(r as RecentVaultDto & { synced?: boolean }).synced
+                          ? <span className="vault-mark"><Icon name="cloud" size={12} />{t('sync.mark')}</span>
+                          : <span className="phone-flow-chevron"><Icon name="chevron-right" size={18} /></span>}
                       </button>
                     </li>
                   ))}
@@ -86,8 +93,12 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false, onSync
                   {found.map((f) => (
                     <li key={f.path}>
                       <button tabIndex={0} type="button" data-command="vault.openFound" onClick={() => void open(f.path)}>
-                        <span className="name" data-user-content>{f.name}</span>
-                        <span className="path" data-user-content>{f.rel}</span>
+                        <span className="vault-icon"><Icon name="folder" size={18} /></span>
+                        <span className="vault-text">
+                          <span className="name" data-user-content>{f.name}</span>
+                          <span className="path" data-user-content>{f.rel}</span>
+                        </span>
+                        <span className="phone-flow-chevron"><Icon name="chevron-right" size={18} /></span>
                       </button>
                     </li>
                   ))}
@@ -103,11 +114,11 @@ export function AndroidChooser({ onOpened, failed, startWithForm = false, onSync
               <button tabIndex={0} type="submit" data-command="vault.openPath">{t('chooser.android.openPath')}</button>
             </form>
             <div className="chooser-actions">
-              <button tabIndex={0} type="button" className="primary" data-command="vault.new" onClick={() => setForm(true)}>
+              <button tabIndex={0} type="button" data-command="vault.new" onClick={() => setForm(true)}>
                 {t('chooser.create')}
               </button>
               {onSyncSetup && (
-                <button tabIndex={0} type="button" data-command="sync.setup" onClick={onSyncSetup}>{t('sync.setup')}</button>
+                <button tabIndex={0} type="button" className="sync-setup" data-command="sync.setup" onClick={onSyncSetup}><Icon name="cloud" size={18} />{t('sync.setup')}</button>
               )}
             </div>
           </>

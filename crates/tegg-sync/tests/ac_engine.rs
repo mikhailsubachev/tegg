@@ -189,6 +189,7 @@ fn open_engine(remote: &Arc<MemRemote>, clock: &Arc<FakeClock>, state: &Path, ho
             }
         })),
         progress: None,
+        transfers: 1,
     };
     Arc::new(ok!(Engine::open(opts), "Engine::open"))
 }

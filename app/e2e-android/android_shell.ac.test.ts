@@ -518,8 +518,9 @@ test('fr_ux_01_ac7_version_label_on_android', async () => {
   adb(['shell', `pm clear ${RELEASE_ID}`]);
   appops(RELEASE_ID, 'allow');
   sh(`am start -W -n ${RELEASE_ID}/.MainActivity`);
-  await eventually(() => uiDump(), (x) => /Folder path/.test(x), 30_000, 500);
-  tapText('Folder path');
+  // D-2814: the chooser draws its section labels in capitals, so the label is matched case-insensitively (D-2817).
+  const dump = await eventually(() => uiDump(), (x) => /folder path/i.test(x), 30_000, 500);
+  tapText(/FOLDER PATH/.test(dump) ? 'FOLDER PATH' : 'Folder path');
   inputText(vault);
   tapText('Open');
   // D-2051: the label is read through DevTools (the LA's release-variant APK is debuggable; the real release is not).

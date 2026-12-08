@@ -3,7 +3,7 @@
 use std::time::Duration;
 
 use super::exec::Run;
-use super::{lock, HookPoint, Progress, RunOutcome, RunReport, SyncStatus, Transfers};
+use super::{lock, Engine, HookPoint, Progress, RunOutcome, RunReport, SyncStatus, Transfers};
 use crate::remote::RemoteError;
 
 /// Why a run stops before it settles.
@@ -28,27 +28,41 @@ pub(crate) fn io_stop<E>(_e: E) -> Stop {
     Stop::Status(SyncStatus::Retrying)
 }
 
+/// `Run::call` without the run (§24.2: an item's remote call holds none of the run's state). Its waits are the
+/// engine clock's.
+pub(crate) fn call<T>(e: &Engine, mut f: impl FnMut() -> Result<T, RemoteError>) -> R<Result<T, RemoteError>> {
+    let mut tries = 0;
+    loop {
+        match f() {
+            Ok(v) => return Ok(Ok(v)),
+            Err(RemoteError::Busy) => {
+                if tries >= WAITS.len() {
+                    return Err(Stop::Status(SyncStatus::Retrying));
+                }
+                e.opts.clock.sleep(Duration::from_secs(WAITS[tries]));
+                tries += 1;
+            }
+            Err(RemoteError::Offline) => return Err(Stop::Status(SyncStatus::Offline)),
+            Err(RemoteError::NeedsSignIn) => return Err(Stop::Status(SyncStatus::NeedsSignIn)),
+            Err(RemoteError::Denied(_)) | Err(RemoteError::Other(_)) => return Err(Stop::Status(SyncStatus::Retrying)),
+            Err(e) => return Ok(Err(e)),
+        }
+    }
+}
+
+/// A test hook (§9.4), on the thread of the item that reaches it (§24.2).
+pub(crate) fn hook(e: &Engine, p: HookPoint<'_>) -> R<()> {
+    match &e.opts.hooks {
+        Some(h) => h.at(p).map_err(|_| Stop::Crash),
+        None => Ok(()),
+    }
+}
+
 impl Run<'_> {
     /// One remote call with §5.11's retries. Errors that stop the run are `Err`; the others (`NotFound`, `Full`,
     /// `CursorInvalid`) come back in the inner result for the caller to decide.
-    pub(crate) fn call<T>(&mut self, mut f: impl FnMut() -> Result<T, RemoteError>) -> R<Result<T, RemoteError>> {
-        let mut tries = 0;
-        loop {
-            match f() {
-                Ok(v) => return Ok(Ok(v)),
-                Err(RemoteError::Busy) => {
-                    if tries >= WAITS.len() {
-                        return Err(Stop::Status(SyncStatus::Retrying));
-                    }
-                    self.e.opts.clock.sleep(Duration::from_secs(WAITS[tries]));
-                    tries += 1;
-                }
-                Err(RemoteError::Offline) => return Err(Stop::Status(SyncStatus::Offline)),
-                Err(RemoteError::NeedsSignIn) => return Err(Stop::Status(SyncStatus::NeedsSignIn)),
-                Err(RemoteError::Denied(_)) | Err(RemoteError::Other(_)) => return Err(Stop::Status(SyncStatus::Retrying)),
-                Err(e) => return Ok(Err(e)),
-            }
-        }
+    pub(crate) fn call<T>(&mut self, f: impl FnMut() -> Result<T, RemoteError>) -> R<Result<T, RemoteError>> {
+        call(self.e, f)
     }
 
     /// A remote call whose `NotFound`/`Full`/`CursorInvalid` the caller doesn't expect: they stop the run too.
@@ -61,10 +75,7 @@ impl Run<'_> {
     }
 
     pub(crate) fn hook(&self, p: HookPoint<'_>) -> R<()> {
-        match &self.e.opts.hooks {
-            Some(h) => h.at(p).map_err(|_| Stop::Crash),
-            None => Ok(()),
-        }
+        hook(self.e, p)
     }
 
     /// One transfer done: `remaining` counts down (§5.13).

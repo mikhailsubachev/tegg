@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use tegg_format::nfc;
 
@@ -51,10 +51,32 @@ struct Inner {
     log: Vec<(RemoteOp, Option<RemoteId>, Option<String>)>,
 }
 
+/// §24.2 (FR-SYN-20 AC-18): the transfers being served, and those held until `release_one`.
+#[derive(Default)]
+struct Hold {
+    on: bool,
+    /// Held transfers let go by `release_one` and not yet answering.
+    tokens: usize,
+    waiting: usize,
+    in_flight: usize,
+    max: usize,
+}
+
 pub struct MemRemote {
     clock: Arc<FakeClock>,
     inner: Mutex<Inner>,
     faults: Mutex<Faults>,
+    hold: Mutex<Hold>,
+    released: Condvar,
+}
+
+/// One download, create or update in flight, from its start to its answer.
+struct InFlight<'m>(&'m MemRemote);
+
+impl Drop for InFlight<'_> {
+    fn drop(&mut self) {
+        lock(&self.0.hold).in_flight -= 1;
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -122,6 +144,8 @@ impl MemRemote {
             clock,
             inner: Mutex::new(Inner { nodes, next: 0, root: "mem-root".into(), changes: Vec::new(), log: Vec::new() }),
             faults: Mutex::new(Faults::default()),
+            hold: Mutex::new(Hold::default()),
+            released: Condvar::new(),
         })
     }
 
@@ -367,8 +391,56 @@ impl MemRemote {
         lock(&self.faults).revoked = on;
     }
 
+    // §24.2 (D-2813, FR-SYN-20 AC-18): holding transfers.
+    /// While on, each download, create and update waits until `release_one` lets it answer. `true` also starts
+    /// `max_in_flight` afresh; `false` lets every held transfer go.
+    pub fn hold_transfers(&self, on: bool) {
+        let mut h = lock(&self.hold);
+        h.on = on;
+        if on {
+            h.max = h.in_flight;
+        } else {
+            h.tokens = 0;
+        }
+        self.released.notify_all();
+    }
+    /// Lets one held transfer answer; with nothing held, nothing happens.
+    pub fn release_one(&self) {
+        let mut h = lock(&self.hold);
+        if h.waiting > h.tokens {
+            h.tokens += 1;
+            self.released.notify_all();
+        }
+    }
+    /// Transfers being served now (held or answering).
+    pub fn in_flight(&self) -> usize {
+        lock(&self.hold).in_flight
+    }
+    /// The most transfers in flight at once since `hold_transfers(true)`.
+    pub fn max_in_flight(&self) -> usize {
+        lock(&self.hold).max
+    }
+
+    /// A download, create or update starts: counted in flight until the guard drops, and held while holding is on.
+    fn transfer(&self) -> InFlight<'_> {
+        let mut h = lock(&self.hold);
+        h.in_flight += 1;
+        h.max = h.max.max(h.in_flight);
+        if h.on {
+            h.waiting += 1;
+            while h.on && h.tokens == 0 {
+                h = self.released.wait(h).unwrap_or_else(|e| e.into_inner());
+            }
+            if h.tokens > 0 {
+                h.tokens -= 1;
+            }
+            h.waiting -= 1;
+        }
+        InFlight(self)
+    }
+
     /// Counts and logs a call, runs its `on_call` hook, then answers its fault, if any.
-    fn enter(&self, op: RemoteOp, id: Option<&RemoteId>, name: Option<String>) -> Result<(), RemoteError> {
+    fn enter(&self, op: RemoteOp, id: Option<&RemoteId>, name: Option<String>) -> Result<usize, RemoteError> {
         let (n, hooks) = {
             let mut f = lock(&self.faults);
             f.calls += 1;
@@ -377,7 +449,11 @@ impl MemRemote {
             f.on_call = later;
             (n, now)
         };
-        lock(&self.inner).log.push((op, id.cloned(), name));
+        let at = {
+            let mut g = lock(&self.inner);
+            g.log.push((op, id.cloned(), name));
+            g.log.len() - 1
+        };
         for (_, h) in hooks {
             h();
         }
@@ -403,13 +479,13 @@ impl MemRemote {
         if f.full && matches!(op, RemoteOp::Create | RemoteOp::Update) {
             return Err(RemoteError::Full);
         }
-        Ok(())
+        Ok(at)
     }
 
-    /// A create's log entry names the new item once it exists (the parent until then).
-    fn logged_as(&self, op: RemoteOp, id: &RemoteId) {
+    /// A create's log entry (`at`) names the new item once it exists (the parent until then).
+    fn logged_as(&self, at: usize, id: &RemoteId) {
         let mut g = lock(&self.inner);
-        if let Some(e) = g.log.iter_mut().rev().find(|e| e.0 == op) {
+        if let Some(e) = g.log.get_mut(at) {
             e.1 = Some(id.clone());
         }
     }
@@ -486,6 +562,7 @@ impl Remote for MemRemote {
         Ok(ChangePage { changes, next, new_start })
     }
     fn download(&self, id: &RemoteId, out: &mut dyn std::io::Write) -> Result<u64, RemoteError> {
+        let _t = self.transfer();
         self.enter(RemoteOp::Download, Some(id), self.name_of(id))?;
         let bytes = {
             let g = lock(&self.inner);
@@ -519,27 +596,29 @@ impl Remote for MemRemote {
         Ok(bytes.len() as u64)
     }
     fn create(&self, parent: &RemoteId, name: &str, bytes: &[u8]) -> Result<RemoteEntry, RemoteError> {
-        self.enter(RemoteOp::Create, Some(parent), Some(name.to_string()))?;
+        let _t = self.transfer();
+        let at = self.enter(RemoteOp::Create, Some(parent), Some(name.to_string()))?;
         if !lock(&self.inner).is_folder(&parent.0) {
             return Err(RemoteError::NotFound);
         }
         let id = self.put(parent, name, bytes);
-        self.logged_as(RemoteOp::Create, &id);
+        self.logged_as(at, &id);
         self.live(&id)
     }
     fn update(&self, id: &RemoteId, bytes: &[u8]) -> Result<RemoteEntry, RemoteError> {
+        let _t = self.transfer();
         self.enter(RemoteOp::Update, Some(id), self.name_of(id))?;
         self.live(id)?;
         self.edit(id, bytes);
         self.live(id)
     }
     fn create_folder(&self, parent: &RemoteId, name: &str) -> Result<RemoteEntry, RemoteError> {
-        self.enter(RemoteOp::CreateFolder, Some(parent), Some(name.to_string()))?;
+        let at = self.enter(RemoteOp::CreateFolder, Some(parent), Some(name.to_string()))?;
         if !lock(&self.inner).is_folder(&parent.0) {
             return Err(RemoteError::NotFound);
         }
         let id = self.mkdir(parent, name);
-        self.logged_as(RemoteOp::CreateFolder, &id);
+        self.logged_as(at, &id);
         self.live(&id)
     }
     fn move_to(&self, id: &RemoteId, _from: &RemoteId, to: &RemoteId, name: &str) -> Result<RemoteEntry, RemoteError> {

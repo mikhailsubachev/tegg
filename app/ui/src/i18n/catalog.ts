@@ -577,6 +577,7 @@ export const en: Catalog = {
   'sync.title': 'Sync',
   'sync.setup': 'Sync a vault from Google Drive',
   'sync.signIn': 'Sign in to Google',
+  'sync.signInHint': 'Tegg opens Google’s sign-in in the browser and comes back here. Use the account whose Drive holds the vault.',
   'sync.chooseFolder': "Choose the vault's folder on Google Drive",
   'sync.teggVault': 'Tegg vault',
   'sync.useFolder': 'Use this folder',

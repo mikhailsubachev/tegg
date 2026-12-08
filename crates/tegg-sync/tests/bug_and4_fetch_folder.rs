@@ -52,6 +52,7 @@ fn setup() -> Fx {
             hooks: None,
             report: None,
             progress: None,
+            transfers: 1,
         })
         .expect("Engine::open"),
     );

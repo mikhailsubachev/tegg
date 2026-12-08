@@ -15,6 +15,9 @@
 // Google Drive sync, NFR-SEC-01 AC-6) and holds the OAuth client ID; the test APK keeps no `INTERNET`, no client ID and
 // holds `TEGG_TEST_REMOTE` (AR-08 AC-8, AC-9). The facts gain `libHasClientId` and `libHasTestRemote`
 // (tools/qa/test/apk_check_sync.ac.test.ts, D-2768).
+// 0.11.1 (D-2812, android-shell.md NFR-SEC-01 AC-1 amended; AC-Test-Change D-2812, approved by the owner): both APKs
+// also declare `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `POST_NOTIFICATIONS` and the one sync service
+// `app.tegg.android.SyncService` (exported="false", dataSync; android-sync.md FR-SYN-20 AC-13, contract §15.3).
 // Written from the ACs and the contract only (D-61). The module loads inside the tests (TS-I1).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -24,7 +27,9 @@ type Facts = {
   permissions: string[]; allowBackup: boolean | null; dataExtractionRules: { cloudBackup: string[]; deviceTransfer: string[] } | null;
   signers: { subject: string; sha256: string }[]; schemes: number[]; entries: string[]; libHasTestEnv: boolean;
   libHasClientId: boolean; libHasTestRemote: boolean;
+  services?: Service[]; dexClasses?: string[];
 };
+type Service = { name: string; actions: string[]; exported?: boolean | null; foregroundServiceType?: string | null };
 type Expect = { kind: 'release' | 'test'; version?: string; signerSha256?: string };
 type Check = (facts: Facts, expect: Expect) => string[];
 
@@ -39,22 +44,25 @@ async function checker(): Promise<Check> {
 
 const OWNER = 'a1'.repeat(32);
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
+/** D-2812: the sync service's three permissions and the service itself, in both APKs. */
+const SERVICE_PERMS = ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'POST_NOTIFICATIONS'].map((p) => `android.permission.${p}`);
+const SYNC_SERVICE = (): Service => ({ name: 'app.tegg.android.SyncService', actions: [], exported: false, foregroundServiceType: 'dataSync' });
 const LIBS = ['lib/arm64-v8a/libtegg_app_lib.so', 'lib/arm64-v8a/libc++_shared.so'];
 
 function release(): Facts {
   return {
     package: 'app.tegg.preview', versionName: '0.5.0', versionCode: 5000, minSdk: 30, targetSdk: 35, label: 'Tegg', debuggable: false,
-    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.INTERNET', 'app.tegg.preview.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
+    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', 'android.permission.INTERNET', ...SERVICE_PERMS, 'app.tegg.preview.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
     allowBackup: false, dataExtractionRules: { cloudBackup: [...DOMAINS], deviceTransfer: [...DOMAINS] },
     signers: [{ subject: 'CN=Tegg, O=Tegg', sha256: OWNER }], schemes: [2, 3],
     entries: ['AndroidManifest.xml', 'classes.dex', 'assets/index.html', ...LIBS], libHasTestEnv: false,
-    libHasClientId: true, libHasTestRemote: false,
+    libHasClientId: true, libHasTestRemote: false, services: [SYNC_SERVICE()],
   };
 }
 function testApk(): Facts {
   return {
     ...release(), package: 'app.tegg.desktop', versionName: '0.0.1', versionCode: 1, debuggable: true, libHasTestEnv: true,
-    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', 'app.tegg.desktop.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
+    permissions: ['android.permission.MANAGE_EXTERNAL_STORAGE', ...SERVICE_PERMS, 'app.tegg.desktop.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'],
     signers: [{ subject: 'CN=Tegg test key', sha256: 'b2'.repeat(32) }],
     libHasClientId: false, libHasTestRemote: true,
   };
@@ -98,6 +106,14 @@ test('nfr_sec_01_ac1_apk_has_no_network_permission', async () => {
   const none = release();
   none.permissions = none.permissions.filter((p) => !p.endsWith('MANAGE_EXTERNAL_STORAGE'));
   fails(check, none, REL, /MANAGE_EXTERNAL_STORAGE/, 'MANAGE_EXTERNAL_STORAGE missing');
+  // From 0.11.1, in both APKs, the sync service's three (D-2812): each one missing is a failure.
+  for (const [name, base, exp] of [['release', release, REL], ['test', testApk, TEST]] as const) {
+    for (const p of SERVICE_PERMS) {
+      const f = base();
+      f.permissions = f.permissions.filter((x) => x !== p);
+      fails(check, f, exp, new RegExp(`${p.replace(/\./g, '\\.')}\\b`), `${name} without ${p}`);
+    }
+  }
 });
 
 test('fr_sto_07_ac14_android_backup_off', async () => {
@@ -191,7 +207,7 @@ test('ar_08_ac5_test_hooks_only_in_test_apk', async () => {
 
 test('nfr_sec_01_ac5_no_network_and_no_test_ime_in_product_apks', async () => {
   const check = await checker();
-  const plain = { dexClasses: ['app/tegg/desktop/MainActivity', 'app/tegg/android/TeggStoragePlugin'], services: [] as { name: string; actions: string[] }[] };
+  const plain = { dexClasses: ['app/tegg/desktop/MainActivity', 'app/tegg/android/TeggStoragePlugin'], services: [SYNC_SERVICE()] as Service[] };
   const rel = { ...release(), ...plain } as Facts;
   const tst = { ...testApk(), ...plain } as Facts;
   assert.deepEqual(check(rel, REL), [], 'a release APK without the test IME passes');
@@ -201,7 +217,7 @@ test('nfr_sec_01_ac5_no_network_and_no_test_ime_in_product_apks', async () => {
   for (const [facts, expect, what] of [[rel, REL, 'release'], [tst, TEST, 'test']] as const) {
     const dex = { ...facts, dexClasses: [...(facts as any).dexClasses, 'app/tegg/testime/TestIme'] } as Facts;
     fails(check, dex, expect, /testime/i, `${what} APK with a class under app/tegg/testime/`);
-    const svc = { ...facts, services: [{ name: 'app.tegg.testime.TestIme', actions: ['android.view.InputMethod'] }] } as Facts;
+    const svc = { ...facts, services: [SYNC_SERVICE(), { name: 'app.tegg.testime.TestIme', actions: ['android.view.InputMethod'] }] } as Facts;
     fails(check, svc, expect, /InputMethod/, `${what} APK declaring an android.view.InputMethod service`);
   }
 });
