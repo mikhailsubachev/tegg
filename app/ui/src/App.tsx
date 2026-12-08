@@ -460,7 +460,7 @@ export function App() {
     ]);
   }, []);
 
-  /** Bug #199 (D-2816, FR-UX-04, FR-SYN-07): counts the user's navigations (go, Back/Forward, a replaced route), so a
+  /** Bug 199 (D-2816, FR-UX-04, FR-SYN-07): counts the user's navigations (go, Back/Forward, a replaced route), so a
    *  landing that is still being read never overrides a page the user has already opened. */
   const navSeq = useRef(0);
   const land = useCallback(async (since: number) => {
@@ -1953,7 +1953,7 @@ export function App() {
                   onPinnedCollapse={(c) => { const vp = vault.path.normalize('NFC'); updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [vp]: { ...(u.vaults?.[vp] ?? {}), sidebar: { ...((u.vaults?.[vp] as { sidebar?: object } | undefined)?.sidebar ?? {}), pinnedCollapsed: c } } } })); }}
                 />
               </Drawer>
-              {/* fit: inside the screen and the insets (android-phone §8; bug #195). */}
+              {/* fit: inside the screen and the insets (android-phone §8; bug 195). */}
               {phoneMore && (
                 <PopupMenu label={t('phone.more')} anchor={phoneMore} fit onClose={() => setPhoneMore(null)} entries={[
                   { kind: 'item', key: 'properties', command: 'phone.properties', content: <span className="menu-title">{t('phone.properties')}</span>,
