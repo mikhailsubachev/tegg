@@ -1350,3 +1350,52 @@ leaves the phone's file unrecorded; after the first run completes the next run u
 ### 24.4 Red-test readings (D-2815)
 
 `ServiceGuard` and `ServiceCall` are in `app/src-tauri/src/syncservice.rs` (`tegg_app_lib::syncservice`, every target); `mobilesync.rs` uses them. The rest of RT-1…RT-13 is in BRD D-2815.
+
+## 25. The online-only banner after 0.11.1 (2026-12-08, BRD v1.359; D-2818…D-2820)
+
+ACs: `docs/acceptance/android-sync.md` FR-VLT-03 AC-8…AC-10. Nothing here changes what is read or indexed: every
+placeholder of D-112 and D-2748 is still never read. Only what the banner counts changes.
+
+### 25.1 Which placeholder stands for a note (`tegg-vault`)
+
+- `tegg_vault::placeholder_note(path: &str) -> Option<String>` is a pure function on a vault-relative NFC path.
+  - For an iCloud stub `<dir>/.<name>.icloud` it returns `<dir>/<name>` when `<name>` ends in `.md` (case-insensitive).
+  - For any other path it returns the path itself when the path ends in `.md`.
+  - It returns `None` when a folder component starts with `.` (`.trash/`, `.tegg/`, `.obsidian/`, …), and for every
+    other file.
+  - Examples: `Pages/.Horská chata.md.icloud` → `Pages/Horská chata.md`; `Pages/Jen v cloudu.md` → itself;
+    `_attachments/.mapa.png.icloud`, `.trash/Pages/.Stará.md.icloud`, `_attachments/foto.png` → `None`.
+- `VaultFs::is_on_demand(&self, path: &str) -> io::Result<bool>` is a new trait method that defaults to `Ok(false)`.
+  `Arc<T>` forwards it. `SyncedFs` returns `true` for a Drive-only file that isn't on disk (its `placeholder(path)`).
+  `Vault::is_on_demand(path) -> bool` wraps it (`false` on an error).
+
+### 25.2 The core's count (`tegg-core`)
+
+- `Core::placeholders()` is unchanged: every placeholder found at open, kept out of the index (FR-VLT-03 AC-2, AC-3).
+- `Core::placeholder_notes() -> Vec<String>` is new. It holds the placeholders found at open for which
+  `placeholder_note` is `Some` and `Vault::is_on_demand` is `false`, as paths on disk (the stub's own path for a stub).
+- `VaultInfo.placeholders`, on the Mac and the phone, is `placeholder_notes().len()`.
+- `CoreEvent::Placeholders { count }` carries the same number and isn't sent when it is 0.
+- D-1936's views migration keeps reading `placeholders()`.
+
+### 25.3 Stubs on Drive (`tegg-sync`)
+
+- Each run that lists Drive collects the paths of the remote files that `place` leaves out as `Ignored` and for which
+  `placeholder_note` is `Some`. They are the notes the stubs stand for, sorted, without duplicates.
+- `Engine::icloud_stubs() -> Vec<String>` returns them. The engine saves them in its state folder as `stubs.json`
+  (a JSON array of strings), next to `skipped.json`, and loads them at `Engine::open`, so the count survives a
+  restart without a run. A run that doesn't list Drive (`UploadOnly`) keeps the last list.
+- Stubs are never downloaded, uploaded, trashed or recorded. RA20 is unchanged.
+
+### 25.4 The DTO and the page
+
+- `SyncStateDto` gains `icloudStubs: number`, which is `icloud_stubs().len()`, and is 0 for `route: 'shared'`.
+- On the phone the banner region `Offline files` shows when `vault.placeholders + icloudStubs > 0`, with
+  `banner.placeholdersPhone` and that sum as `{count}`. A vault without built-in sync has an `icloudStubs` of 0. The
+  page re-reads `sync_state` after `sync:status` goes back to `upToDate`.
+- Settings › Sync shows the same text as a line in `phone-sync-lines` when `icloudStubs > 0`.
+- The Mac keeps `banner.placeholders`.
+- New catalog entry `banner.placeholdersPhone`:
+  - one: `{count} note is only an iCloud placeholder, so its content isn't on this phone. Download it on the Mac that keeps it in iCloud.`
+  - other: `{count} notes are only iCloud placeholders, so their content isn't on this phone. Download them on the Mac that keeps them in iCloud.`
+- The fake core (`app/ui/test/`) gains `icloudStubs` in its sync state, and a way for a test to set it.

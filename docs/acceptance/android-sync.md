@@ -388,6 +388,37 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
 
   *(L5p; LA)* Test: `fr_vlt_03_ac7_opening_a_note_fetches_what_it_shows`
 
+### FR-VLT-03 The online-only banner after 0.11.1 (D-2818…D-2820; adds to AC-1…AC-7)
+
+On 0.11.1 a synced vault showed `117 files are online-only and not indexed. Make the folder available offline in your sync app.` for its attachments not downloaded yet. These criteria narrow the banner to notes and give the phone its own text. Contract: `docs/contracts/android-sync.md` §25.
+
+- **AC-8** **The banner counts notes only (D-2818; Mac and phone).** A vault holds these placeholders:
+  - `Pages/.Horská chata.md.icloud` and a dataless `Pages/Jen v cloudu.md`, which stand for notes;
+  - `_attachments/.mapa.png.icloud` and a dataless `_attachments/foto.png`, which are attachments;
+  - `.trash/Pages/.Stará.md.icloud` and `.obsidian/.poznámka.md.icloud`, which are under hidden folders.
+
+  Then:
+  - Opening it reports 2 for the banner (`VaultInfo.placeholders` is 2, and the banner names 2 notes).
+  - None of the six is read, and neither note is in the index. AC-2's list of skipped files still holds all six.
+
+  *(L4; L5 for the banner on the fake)* Test: `fr_vlt_03_ac8_banner_counts_notes_only`
+- **AC-9** **Files only on Google Drive are not online-only (D-2819; T2).** A synced vault has `_attachments/mapa.png`, `_attachments/výlet.jpg` and `PDFs/plán.pdf`'s file only on Drive, and no stubs.
+  - Opening it reports 0 for the banner, and the phone shows no `Offline files` region.
+  - The three files are still never read by the indexer (AC-6), and their links resolve.
+  - Settings › Sync shows `3 attachments not downloaded` (`sync.notDownloaded`).
+  - After `mapa.png` is downloaded, the banner stays at 0.
+
+  *(L4s; L5p)* Test: `fr_vlt_03_ac9_drive_only_files_are_not_online_only`
+- **AC-10** **iCloud stubs on Google Drive (D-2820; T2).** The paired Drive folder holds `Pages/.Horská chata.md.icloud`, `Quick Notes/.Nápad.md.icloud`, `_attachments/.mapa.png.icloud` and `.trash/Pages/.Stará.md.icloud`.
+  - A run downloads, uploads and trashes nothing for any of them, and no file for them exists on the phone.
+  - The engine reports 2 stubs: `Pages/Horská chata.md` and `Quick Notes/Nápad.md`.
+  - The phone's banner (the region `Offline files`) reads `2 notes are only iCloud placeholders, so their content isn't on this phone. Download them on the Mac that keeps them in iCloud.`, and Settings › Sync shows the same line. It doesn't show the Mac's text.
+  - After `.Nápad.md.icloud` is replaced on Drive by `Nápad.md`, the next run downloads `Nápad.md`, reports 1 stub, and the banner names 1 note in the singular.
+  - The counts survive a restart of the app without a run.
+  - On a phone vault in shared storage with one local stub `Pages/.Horská chata.md.icloud`, the banner uses the same phone text naming 1 note.
+
+  *(L4s; L5p)* Test: `fr_vlt_03_ac10_icloud_stubs_on_drive`
+
 ### FR-ATT-01 A not-downloaded image on the phone (adds to AC-1…AC-17)
 
 - **AC-18** **A placeholder, never a broken image (AP-2213; T2).** While `mapa.png` isn't down (the fake holds the download), `![[mapa.png]]` in Výlet and the Image object page `Images/Mapa.md` show the `figure` `mapa.png, not downloaded` with `mapa.png · 41 KB · Not downloaded` and `Download` (`attachment.download:<n>`), at most the column's width. R77's broken-media placeholder never shows for it. `Download` starts it at once. Zero vault writes until the download's own rename. *(L5p)* Test: `fr_att_01_ac18_not_downloaded_image_on_the_phone`
@@ -660,6 +691,7 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 | FR-SYN-21 | AC-1, AC-2 (2) | D-2003, D-2004; D-2708 (AP-2208) |
 | FR-VLT-01 | AC-30…AC-32 (3) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209) |
 | FR-VLT-03, FR-ATT-01 | AC-6, AC-7; AC-18 (3) | plan §3.4; D-2711…D-2713 (AP-2211…AP-2213) |
+| FR-VLT-03 | AC-8…AC-10 (3) | D-2818…D-2820 (0.11.1 feedback) |
 | FR-SYN-02 | AC-18, AC-19 (2) | plan §5 |
 | FR-SYN-03 / NFR-REL-02 | AC-46…AC-48 (3) | D-2510; D-2707, D-2717, D-2719 (AP-2207, AP-2217, AP-2219) |
 | FR-SYN-04 | AC-17…AC-19 (3) | D-176, D-177, D-757, D-2524; D-2714…D-2716, D-2731 (AP-2214…AP-2216, AP-2231) |
