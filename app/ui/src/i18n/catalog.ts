@@ -866,6 +866,11 @@ export const en: Catalog = {
     one: '{count} file is online-only and not indexed. Make the folder available offline in your sync app.',
     other: '{count} files are online-only and not indexed. Make the folder available offline in your sync app.',
   },
+  // Contract android-sync §25.4 (D-2820): the phone's banner and Settings › Sync line.
+  'banner.placeholdersPhone': {
+    one: "{count} note is only an iCloud placeholder, so its content isn't on this phone. Download it on the Mac that keeps it in iCloud.",
+    other: "{count} notes are only iCloud placeholders, so their content isn't on this phone. Download them on the Mac that keeps them in iCloud.",
+  },
   'banner.offline': 'Offline files',
   'banner.conflict': '{path} changed on disk.',
   'banner.dismiss': 'Dismiss',

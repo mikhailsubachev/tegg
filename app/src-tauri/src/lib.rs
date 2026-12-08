@@ -486,7 +486,7 @@ fn vault_info(path: &std::path::Path, core: &Core) -> VaultInfo {
     VaultInfo {
         name: path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
         path: core.vault().root().to_string_lossy().into_owned(),
-        placeholders: core.placeholders().len() as u32,
+        placeholders: core.placeholder_notes().len() as u32,
         page_width: Some(core.vault_settings().page_width),
         interrupted: {
             let i: Vec<InterruptedDto> = core

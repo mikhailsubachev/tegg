@@ -123,6 +123,10 @@ impl VaultFs for SyncedFs {
             other => other,
         }
     }
+    /// Contract §25.1 (D-2819): a Drive-only file not on disk.
+    fn is_on_demand(&self, path: &str) -> io::Result<bool> {
+        Ok(self.placeholder(path).is_some())
+    }
     fn stat(&self, path: &str) -> io::Result<Option<(i128, u64)>> {
         if let Some(size) = self.placeholder(path) {
             return Ok(Some((0, size)));

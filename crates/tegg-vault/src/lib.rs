@@ -1190,9 +1190,28 @@ fn key_of(identity: &str) -> String {
 /// android-sync §6.1, §7.1: the 16 hex digits of the vault's index folder (`<app>/vaults/<key>/`), from its root as
 /// `Vault::open` spells it (canonical, as on disk); a root that doesn't exist is keyed as given.
 /// Contract android-sync §25.1 (D-2818): the note a placeholder stands for, `None` when it stands for no note.
-/// Stub: not built yet (red tests first, D-61).
-pub fn placeholder_note(_path: &str) -> Option<String> {
-    None
+/// A stub `<dir>/.<name>.icloud` stands for `<dir>/<name>` when that is a `.md`; any other `.md` path for itself. No
+/// folder component may start with `.` (`.trash/`, `.tegg/`, `.obsidian/`, …).
+pub fn placeholder_note(path: &str) -> Option<String> {
+    let path = path.trim_matches('/');
+    let (dir, name) = match path.rsplit_once('/') {
+        Some((d, n)) => (Some(d), n),
+        None => (None, path),
+    };
+    if dir.is_some_and(|d| d.split('/').any(|c| c.starts_with('.'))) {
+        return None;
+    }
+    let note = match name.strip_prefix('.').and_then(|n| n.strip_suffix(".icloud")) {
+        Some(inner) if !inner.is_empty() => inner,
+        _ => name,
+    };
+    if !note.to_lowercase().ends_with(".md") {
+        return None;
+    }
+    Some(match dir {
+        Some(d) => format!("{d}/{note}"),
+        None => note.to_string(),
+    })
 }
 
 pub fn vault_key(root: &Path) -> String {

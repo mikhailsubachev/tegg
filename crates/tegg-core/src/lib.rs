@@ -163,6 +163,8 @@ struct Shared {
     recency: Mutex<(HashMap<String, i64>, bool)>,
     default_type: Mutex<DefaultType>,
     placeholders: Mutex<Vec<String>>,
+    /// Contract android-sync §25.2: the placeholders the online-only banner counts.
+    placeholder_notes: Mutex<Vec<String>>,
     jobs: Mutex<Sender<Job>>,
     /// Paths whose last read wasn't valid UTF-8 (D-180).
     not_utf8: Mutex<std::collections::HashSet<String>>,
@@ -378,6 +380,7 @@ impl Core {
             recency: Mutex::new((recency, false)),
             default_type: Mutex::new(DefaultType { key: "quick-note".into(), folder: "Quick Notes".into() }),
             placeholders: Mutex::new(Vec::new()),
+            placeholder_notes: Mutex::new(Vec::new()),
             not_utf8: Mutex::new(Default::default()),
             type_defs: Mutex::new(Default::default()),
             type_cards: Mutex::new(Default::default()),
@@ -394,10 +397,18 @@ impl Core {
         // FR-VLT-03, D-112: placeholders are listed at open and never read.
         let listing = shared.vault.list_files()?;
         let placeholders: Vec<String> = listing.iter().filter(|p| shared.vault.is_placeholder(p)).cloned().collect();
-        if !placeholders.is_empty() {
-            shared.emit(CoreEvent::Placeholders { count: placeholders.len() });
+        // Contract android-sync §25.2 (D-2818, D-2819): the banner counts placeholders that stand for notes, never files
+        // that are only on Google Drive in a synced vault.
+        let notes: Vec<String> = placeholders
+            .iter()
+            .filter(|p| tegg_vault::placeholder_note(p).is_some() && !shared.vault.is_on_demand(p))
+            .cloned()
+            .collect();
+        if !notes.is_empty() {
+            shared.emit(CoreEvent::Placeholders { count: notes.len() });
         }
         *lock(&shared.placeholders) = placeholders;
+        *lock(&shared.placeholder_notes) = notes;
 
         shared.enqueue(Job::CatchUp(Some(listing)));
         let worker = {
@@ -540,9 +551,8 @@ impl Core {
     }
 
     /// Contract android-sync §25.2 (D-2818, D-2819): the placeholders the online-only banner counts.
-    /// Stub: still every placeholder (red tests first, D-61).
     pub fn placeholder_notes(&self) -> Vec<String> {
-        self.placeholders()
+        lock(&self.shared.placeholder_notes).clone()
     }
 
     /// Reads through the vault and records recency in Application Support (D-105). Never writes to the vault.
