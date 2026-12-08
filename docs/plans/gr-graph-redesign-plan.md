@@ -1,6 +1,6 @@
 # Plan: slice GR, the graph redesign and a Graph display on type-page views (FR-GRP-01…08, FR-QRY-07)
 
-Status: **proposal**. The owner drew the boards on 2026-12-08 ("I love it, apply to all graph designs") and asked on the same day to remove the graph's List view and its connection kinds, and to add a Graph display to views on type pages. Four points were answered the same day (§6, D-2830…D-2833). The open points of §7 (AP-2240…AP-2252) wait for the owner. ACs, contract and tests are not written yet.
+Status: **decided**. The owner accepted §7 on 2026-12-08 ("Accept all"): AP-2240…AP-2252 are D-2834…D-2846 (BRD v1.364). The owner drew the boards on 2026-12-08 ("I love it, apply to all graph designs") and asked on the same day to remove the graph's List view and its connection kinds, and to add a Graph display to views on type pages. Four points were answered the same day (§6, D-2830…D-2833). ACs, contract and tests are not written yet.
 
 Designs (`design/edit-note-page/`, commit d4a8bc1d):
 - `GraphRedesign` / `GraphRedesignDark`: A (Capacities, Tegg today, proposal), B (rules), C1…C3 (full view), D1 (panel).
