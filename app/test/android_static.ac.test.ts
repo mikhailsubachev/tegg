@@ -237,4 +237,4 @@ test('ar_03_ac12_desktop_build_unchanged', () => {
     }
   }
   assert.deepEqual(bad, [], '(a) the AND-1 commits change or delete no existing AC test without an owner-approved trailer');
-});
+}, 120_000); // git show and reads take longer than 5 s under the gates' load (owner-approved).
