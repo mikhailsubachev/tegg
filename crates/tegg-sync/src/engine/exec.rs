@@ -890,38 +890,39 @@ pub(crate) fn update_file(cx: &Cx<'_, '_>, path: &str, d: &DFile, bytes: &[u8], 
 /// AC-46).
 pub(crate) fn down(cx: &Cx<'_, '_>, a: Down) -> R<Option<Up>> {
     let Some(bytes) = fetch_bytes(cx.e, &a.d)? else { return Ok(None) };
-    let res = cx.with(|r| {
-        r.t.downloads += 1;
-        r.tick(&a.path);
-        r.write_local(&a.path, &bytes, a.base.as_ref())
-    })?;
     let mut d = a.d.clone();
     d.checksum = Some(md5_hex(&bytes));
     d.size = bytes.len() as u64;
-    let v = match res {
-        Ok(v) => v,
-        Err(VaultError::Conflict { disk }) if disk.same_content(&FileVersion::of(&bytes)) => disk,
-        Err(_) => {
-            // The path changed meanwhile: D5 in the same run (FR-SYN-03 AC-46).
-            let (go, prior) = cx.with(|r| (r.writes && r.mode != RunMode::UploadOnly, r.recs.get(&a.path).cloned()));
-            if go {
-                let c = CopyAct { path: a.path.clone(), d: a.d.clone(), existing: None, bytes: Some(bytes) };
-                if copy(cx, a.path.clone(), c)? {
-                    return Ok(Some(Up { path: a.path.clone(), kind: UpKind::Update(a.d.clone()), prior, row: None, seen: a.d.checksum.clone() }));
-                }
+    // The write and its record in one local part, so a kill never leaves several written files without their records
+    // (the next run would download them again, FR-VLT-01 AC-31).
+    let res = cx.with(|r| -> R<Result<(), (VaultError, Option<Record>)>> {
+        r.t.downloads += 1;
+        r.tick(&a.path);
+        let v = match r.write_local(&a.path, &bytes, a.base.as_ref())? {
+            Ok(v) => v,
+            Err(VaultError::Conflict { disk }) if disk.same_content(&FileVersion::of(&bytes)) => disk,
+            Err(e) => {
+                let go = r.writes && r.mode != RunMode::UploadOnly;
+                return Ok(Err((e, go.then(|| r.recs.get(&a.path).cloned()).flatten())));
             }
-            return Ok(None);
-        }
-    };
-    let rec = new_record(&d, &a.path, Some((&hex(&v.hash), v.mtime_ns)));
-    cx.with(|r| {
+        };
+        let rec = new_record(&d, &a.path, Some((&hex(&v.hash), v.mtime_ns)));
         r.put(&a.path, rec)?;
         r.wrote(vec![a.path.clone()]);
         if let Some(k) = a.row {
             r.add_row(k, &a.path, None);
         }
-        Ok(())
+        Ok(Ok(()))
     })?;
+    let Err((_, prior)) = res else { return Ok(None) };
+    // The path changed meanwhile: D5 in the same run (FR-SYN-03 AC-46).
+    let go = cx.with(|r| r.writes && r.mode != RunMode::UploadOnly);
+    if go {
+        let c = CopyAct { path: a.path.clone(), d: a.d.clone(), existing: None, bytes: Some(bytes) };
+        if copy(cx, a.path.clone(), c)? {
+            return Ok(Some(Up { path: a.path.clone(), kind: UpKind::Update(a.d.clone()), prior, row: None, seen: a.d.checksum.clone() }));
+        }
+    }
     Ok(None)
 }
 
