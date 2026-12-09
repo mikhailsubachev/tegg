@@ -230,10 +230,12 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - The same holds with `preview.mode` stored as `hover` and as `off` (the phone has one tap behaviour, D-2833).
 
   *(L5p)* Test: `fr_grp_03_ac11_tap_selects_and_shows_the_sheet`
-- **AC-12** **The 24 px hit rule (D-3006; D-3018; T2).** The pure rule `hitNode(point, marks, 24)` returns, for marks given as screen rectangles: the mark containing the point; else the nearest within 24 px; ties by R121 order; none beyond 24 px (L1 table: a point 20 px right of a 10 px dot → the dot; 30 px → none; between two dots 14 and 18 px away → the 14 px one; a point inside a pill 40 px from its centre → the pill; two marks at equal distance → the earlier in R121 order). On Plán's graph at depth 2, at zoom 50 %, 100 % and 250 %:
+- **AC-12** **The 24 px hit rule (D-3006; D-3018; T2).** The pure rule `hitNode(point, marks, 24)` returns, for marks given as screen rectangles: the mark containing the point; else the nearest within 24 px; ties by R121 order; none beyond 24 px (L1 table: a point 20 px right of a 10 px dot → the dot; 30 px → none; between two dots 14 and 18 px away → the 14 px one; a point inside a pill 40 px from its centre → the pill; two marks at equal distance → the earlier in R121 order). On Plán's graph at depth 2, at zoom 100 % and 250 %:
   - a tap 20 px straight below the bottom edge of Graf's mark, where no other mark is within 24 px, selects Graf;
   - a tap 30 px below it selects nothing and clears the selection;
   - a tap on a point whose nearest mark is Jana's selects Jana and never Rozpočet (the test picks the point from the DOM's rectangles).
+
+  At zoom 50 % only the nearest mark within 24 px wins *(changed by D-3037: the fixture's marks crowd Graf on every side at 50 %)*: a tap 20 px straight below the bottom edge of Graf's mark selects the mark nearest to that point among those within 24 px (none: nothing), and a tap on a point whose nearest mark is Jana's selects Jana and never Rozpočet.
 
   *(L1; L5p)* Test: `fr_grp_03_ac12_tap_hits_the_nearest_mark_within_24_px`
 - **AC-13** **Nodes never move by touch (D-3009).** On Plán's graph at depths 1 and 2, a one-finger drag of 150 px starting on each of Plán, Rozpočet and `#účty` pans the canvas (FR-GRP-01 AC-63), changes no node's layout position (± 0.01) and selects nothing. A drag that ends on another mark doesn't select it. *(L5p)* Test: `fr_grp_03_ac13_drag_pans_and_never_moves_a_node`
