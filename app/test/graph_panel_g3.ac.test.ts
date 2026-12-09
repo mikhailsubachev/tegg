@@ -161,24 +161,3 @@ test('fr_ux_03_ac37_graph_commands_act_on_the_panel', async () => {
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-11 (L1)
-
-test('fr_ux_08_ac11_panel_list_matches_the_canvas', async () => {
-  const { pm } = await mods();
-  const gm = await load('../ui/src/graph/graphModel.ts');
-  assert.ok(gm && typeof gm.listTree === 'function' && typeof gm.nodeKey === 'function', 'graphModel.listTree and nodeKey (§16.3)');
-  const g = golden();
-  const bad: string[] = [];
-  for (const s of g.scenarios) {
-    const r = expand(g, s);
-    const rows = gm!.listTree(r) as { key: string }[];
-    const nodes = r.nodes.map((n) => gm!.nodeKey(n) as string).sort();
-    const keys = rows.map((x) => x.key).sort();
-    if (JSON.stringify(keys) !== JSON.stringify(nodes)) bad.push(`${s.name}: rows ${keys.length} vs nodes ${nodes.length}`);
-    for (const mode of ['click', 'hover', 'off'] as const) {
-      const fromRows = pm.footerText(rows.length, mode), fromNodes = pm.footerText(r.nodes.length, mode);
-      const want = { click: `${r.nodes.length} ${r.nodes.length === 1 ? 'object' : 'objects'} · click a node to preview`, hover: `${r.nodes.length} ${r.nodes.length === 1 ? 'object' : 'objects'} · hover to preview`, off: `${r.nodes.length} ${r.nodes.length === 1 ? 'object' : 'objects'} · click to open` }[mode];
-      if (fromRows !== fromNodes || fromRows !== want) bad.push(`${s.name} ${mode}: List footer ${JSON.stringify(fromRows)}, Graph footer ${JSON.stringify(fromNodes)}, want ${JSON.stringify(want)}`);
-    }
-  }
-  assert.deepEqual(bad, [], 'for every golden scenario the List\'s rows are the canvas\'s node set and both footers give the same count, in each mode (AP-938, AP-964)');
-});

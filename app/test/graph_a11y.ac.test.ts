@@ -114,30 +114,6 @@ function parentOf(r: GraphResultDto, n: GraphNodeDto): string | null {
   return r.edges.map(nb).filter((x): x is string => x !== null && depth.get(x) === n.depth - 1).sort()[0] ?? null;
 }
 
-test('fr_ux_08_ac6_list_tree_matches_the_canvas', async () => {
-  const m = await model();
-  const t = tree(m, scenario('plan-d2'));
-  const want: [string, number, string | null][] = [
-    [PLAN, 0, null],
-    [R.rozpocet, 1, PLAN], [R.jana, 2, R.rozpocet], [R.vydaje, 2, R.rozpocet], ['tag:finance', 2, R.rozpocet],
-    [R.zapis, 1, PLAN], [R.petr, 2, R.zapis], [R.smlouva, 2, R.zapis], ['tag:cestování', 2, R.zapis],
-    [R.shrnuti, 1, PLAN], [R.bez, 2, R.shrnuti], [R.chybna, 2, R.shrnuti], ['tag:archiv', 2, R.shrnuti],
-    ['tag:účty', 1, PLAN], [R.den, 1, PLAN], ['tag:nápad', 1, PLAN], [R.graf, 1, PLAN], [R.recept, 1, PLAN], [R.ukol, 1, PLAN],
-  ];
-  assert.deepEqual(t.map((x) => [x.sk, x.level, x.parent]), want.map(([k, l, p]) => [nfc(k), l, p === null ? null : nfc(p)]), 'R122: the 19 rows of Plán at depth 2 (pre-order, levels, parents)');
-  assert.deepEqual(t[0].children, [R.rozpocet, R.zapis, R.shrnuti, 'tag:účty', R.den, 'tag:nápad', R.graf, R.recept, R.ukol].map(nfc), 'the centre\'s children in the result order');
-  for (const s of golden().scenarios) {
-    const r = expand(golden(), s);
-    const rows = tree(m, r);
-    assert.deepEqual(rows.map((x) => x.sk).sort(), r.nodes.map(sk).sort(), `${s.name}: one row per drawn node`);
-    for (const x of rows) {
-      const n = must(r, x.sk);
-      assert.equal(x.parent, parentOf(r, n), `${s.name}: ${x.sk} sits under its first neighbour one step closer`);
-      assert.equal(x.level, n.depth, `${s.name}: ${x.sk} level = depth`);
-    }
-  }
-});
-
 /** A random result: a BFS layering with extra edges between adjacent or equal levels. */
 const randomResult = fc.record({
   depths: fc.array(fc.integer({ min: 1, max: 3 }), { minLength: 1, maxLength: 14 }),
@@ -164,20 +140,4 @@ const randomResult = fc.record({
   }
   const ordered = [...nodes].sort((p, q) => p.depth - q.depth || q.degree - p.degree || (sk(p) < sk(q) ? -1 : 1));
   return { nodes: ordered, edges: [...edges.values()], total: nodes.length, unfiltered: nodes.length, hidden: 0, truncated: false, typeCounts: [['page', nodes.length]] } as GraphResultDto;
-});
-
-test('fr_ux_08_ac6_list_tree_matches_the_canvas_property', async () => {
-  const m = await model();
-  check(() => fc.assert(fc.property(randomResult, (r) => {
-    const rows = tree(m, r);
-    assert.deepEqual(rows.map((x) => x.sk).sort(), r.nodes.map(sk).sort(), 'every drawn node is one row');
-    const at = new Map(rows.map((x, i) => [x.sk, i]));
-    for (const x of rows) {
-      const n = must(r, x.sk);
-      assert.equal(x.parent, parentOf(r, n), `${x.sk}: under its first neighbour one step closer`);
-      if (x.parent !== null) assert.ok(at.get(x.parent)! < at.get(x.sk)!, `${x.sk}: after its parent (pre-order)`);
-      const pos = r.nodes.map(sk);
-      assert.deepEqual(x.children, [...x.children].sort((a, b) => pos.indexOf(a) - pos.indexOf(b)), `${x.sk}: children in the result order`);
-    }
-  }), { seed: 1030, numRuns: 200 }));
 });

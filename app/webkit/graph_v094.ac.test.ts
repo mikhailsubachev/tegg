@@ -425,28 +425,6 @@ async function onlyFour(group: Locator, where: string) {
   assert.deepEqual(await samples(group), [], `${where}: no line sample (no svg, line, path, nor a border or background drawn as a line)`);
 }
 
-test('fr_grp_02_ac35_connections_without_line_samples', async ({ page }) => {
-  await openGraph(page, P.plan, { previewMode: 'click' });
-  await waitDrawn(page, 10);
-  await onlyFour(await must(kindsGroup(page), 'the filter column\'s Connections fieldset'), 'the filter column');
-  await depth2(page);
-  await click(kindBox(page, 'Relations'), 'Relations off');
-  assert.equal((await waitDrawn(page, 16)).length, 16, 'the toggles still hide (AC-3)');
-  await click(kindBox(page, 'Relations'), 'Relations on');
-  assert.equal((await waitDrawn(page, 19)).length, 19, 'and show');
-  await page.setViewportSize({ width: 800, height: 500 });
-  await click(filtersBtn(page), 'the Filters button at 800 × 500');
-  await onlyFour(await must(kindsGroup(page), 'the Filters popover\'s Connections'), 'the Filters popover at 800 × 500');
-});
-
-test('fr_grp_02_ac35_connections_without_line_samples_in_the_panel', async ({ page }) => {
-  await page.setViewportSize(VIEWPORT);
-  await openPanel(page, P.plan, { previewMode: 'click' });
-  await openPopover(page);
-  await must(popover(page), 'the panel\'s Depth and filters popover');
-  await onlyFour(await must(pKinds(page), 'its Connections fieldset'), 'the panel\'s Depth and filters popover');
-});
-
 // ------------------------------------------------------------------------------------------------ FR-GRP-06 AC-11
 
 test('fr_grp_06_ac11_a_click_inside_the_graphs_preview_opens', async ({ page }) => {

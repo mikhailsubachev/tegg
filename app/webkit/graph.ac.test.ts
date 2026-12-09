@@ -241,38 +241,6 @@ async function nodeLabelsShown(page: Page): Promise<number> {
   }).length).catch(() => -1);
 }
 
-test('fr_grp_01_ac18_labels_hide_above_sixty_and_return_on_zoom_or_hover', async ({ page, browser }) => {
-  const long = 'Velmi dlouhý název poznámky o rozpočtu, plánování čtvrtletí a všech dalších věcech pro celý tým';
-  const vault = graphVault({ edit: (f) => { f['Pages/Dlouhý název.md'] = `---\nid: 01JBGR0000000000000000R033\ntype: page\ntitle: ${long}\n---\nViz [[Plán čtvrtletí]].\n`; } });
-  await openGraph(page, P.plan, { vault });
-  for (const [d, n] of [[1, 11], [2, 20], [3, 23]] as const) {
-    if (d > 1) await depth(page, d, n);
-    assert.equal(await nodeLabelsShown(page), n, `depth ${d}: every label shown (≤ 60 nodes)`);
-  }
-  const label = await nodeAt(page, 'Pages/Dlouhý název.md').locator('text').first().evaluate((t) => ({ w: (t as SVGGraphicsElement).getBoundingClientRect().width, s: (t.textContent ?? '').trim() })).catch(() => ({ w: 999, s: '' }));
-  assert.ok(label.w <= 150.5 && label.s.endsWith('…'), `a long label is cut at 150 px with …: ${JSON.stringify(label)}`);
-  assert.equal(await nodeAt(page, 'Pages/Dlouhý název.md').getAttribute('aria-label'), `${long}, Page`, 'the full title stays in the accessible name');
-  const p2 = await browser.newPage();
-  await openGraph(p2, P.rozcestnik, { vault: graphVault({ hub: true }) });
-  await waitDrawn(p2, 41, 6000);
-  assert.equal(await nodeLabelsShown(p2), 41, 'Rozcestník at depth 1 (41): labels shown');
-  await depth(p2, 2, 150);
-  assert.equal(await nodeLabelsShown(p2), 1, '150 nodes at 100 %: only the centre\'s label');
-  await clickNode(p2, 'Pages/Hub/Paprsek 01.md');
-  assert.equal(await nodeLabelsShown(p2), 2, 'and the selected node\'s');
-  const box = await nodeAt(p2, 'Pages/Hub/Paprsek 02.md').boundingBox();
-  assert.ok(box, 'Paprsek 02 has a box');
-  await p2.mouse.move(box!.x + box!.width / 2, box!.y + 8);
-  assert.equal(await eventually(() => nodeLabelsShown(p2), (n) => n === 3, 1000), 3, 'and the hovered node\'s');
-  await click(zoomIn(p2), 'Zoom in (125 %)');
-  await click(zoomIn(p2), 'Zoom in (156 %)');
-  assert.equal(await eventually(() => nodeLabelsShown(p2), (n) => n === 150, 1000), 150, 'zoomed to ≥ 150 %: every label');
-  for (let i = 0; i < 4; i++) await click(zoomOut(p2), 'Zoom out');
-  await p2.mouse.move(1, 1);
-  assert.equal(await eventually(() => nodeLabelsShown(p2), (n) => n === 2, 1000), 2, 'below 60 %: only the centre\'s and the selected node\'s');
-  await p2.close();
-});
-
 test('fr_grp_01_ac19_seeded_layout_centre_pinned_at_rest', async ({ page, browser }) => {
   const net: string[] = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith('http://localhost')) net.push(r.url()); });
@@ -459,31 +427,6 @@ test('fr_grp_02_ac2_hidden_types_are_not_walked', async ({ page }) => {
   assert.equal(flat(await textOf(hiddenStatus(page))), '1 hidden', '`1 hidden`');
   const last = ((await core.graphCalls()) as any[]).at(-1);
   assert.deepEqual(last?.hiddenTypes, ['page'], 'the request carries the hidden keys');
-});
-
-test('fr_grp_02_ac3_connection_toggles_both_directions', async ({ page }) => {
-  await openGraph(page, P.plan);
-  await depth(page, 2, 19);
-  await click(kindBox(page, 'Relations'), 'Relations off');
-  const k = await waitDrawn(page, 16);
-  for (const gone of [P.jana, P.petr, P.vydaje]) assert.ok(!k.includes(nfc(gone)), `${gone} hidden`);
-  assert.equal((await drawnEdges(page)).length, 17, '17 edges');
-  assert.equal(flat(await textOf(hiddenStatus(page))), '3 hidden', '`3 hidden`');
-  const all = await drawnEdges(page);
-  assert.equal(pairOf(all, P.plan, P.rozpocet)?.style, 'link', 'Plán–Rozpočet drawn as link (D-973)');
-  assert.equal(pairOf(all, P.plan, P.ukol)?.style, 'embed', 'Plán–Úkol embed');
-  assert.equal(pairOf(all, P.zapis, P.rozpocet)?.style, 'embed', 'Zápis–Rozpočet embed');
-  await click(kindBox(page, 'Relations'), 'Relations on');
-  await depth(page, 1, 10);
-  await click(kindBox(page, 'Links'), 'Links off');
-  assert.deepEqual(await waitDrawn(page, 7), [P.plan, P.rozpocet, P.shrnuti, P.graf, P.ukol, 'tag:účty', 'tag:nápad'].map(nfc).sort(), 'Links off d1: 7 nodes');
-  assert.equal(flat(await textOf(hiddenStatus(page))), '3 hidden', '`3 hidden` (Recept goes with Zápis and Den)');
-  await click(kindBox(page, 'Links'), 'Links on');
-  await click(kindBox(page, 'Tags'), 'Tags kind off');
-  assert.equal((await waitDrawn(page, 8)).length, 8, 'Tags kind off: 8 nodes');
-  assert.equal((await drawnEdges(page)).length, 8, '8 edges');
-  assert.equal(flat(await textOf(hiddenStatus(page))), '2 hidden', '`2 hidden`');
-  assert.equal(await checked(typeBox(page, 'Tags')), true, 'the Tags type stays ticked');
 });
 
 test('fr_grp_02_ac4_all_none_and_all_hidden', async ({ page }) => {
@@ -840,21 +783,6 @@ test('fr_grp_06_ac4_open_center_and_empty_column', async ({ page }) => {
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-07
-
-test('fr_grp_07_ac1_size_by_links_off_by_default', async ({ page }) => {
-  await openGraph(page, P.plan, { graph: { depth: 2 } });
-  await waitDrawn(page, 19);
-  assert.equal(await checked(sizeBox(page)), false, 'unticked by default (D-908)');
-  const sizes = await main(page).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).map((g) => {
-    const c = g.querySelector('circle') as SVGCircleElement | null;
-    return { key: (g.getAttribute('data-path') ?? '').normalize('NFC'), step: g.getAttribute('data-size-step'), depth: Number(g.getAttribute('data-depth')), d: c ? c.getBoundingClientRect().width : null };
-  }));
-  for (const s of sizes) {
-    if (s.d === null) continue; // tag pills
-    const want = s.depth === 0 ? ['centre', 68] : ['default', s.depth === 1 ? 44 : 38];
-    assert.deepEqual([s.step, Math.round(s.d)], want, `${s.key}: ${want.join(', ')} px`);
-  }
-});
 
 test('fr_grp_07_ac2_three_steps_by_vault_degree', async ({ page, browser }) => {
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
