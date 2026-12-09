@@ -171,6 +171,8 @@ export type FakeCoreHandle = FakeImportHandle & {
   graphDelay(ms: number): Promise<void>;
   /** While on, `graph_neighbourhood` answers `NotReady` (the vault's first index build runs, D-990). */
   graphNotReady(on: boolean): Promise<void>;
+  /** D-2903: while set, `graph_neighbourhood` and `graph_among` answer an error of this kind (`Io`, …); null clears it. */
+  graphFail(kind: string | null): Promise<void>;
   /** The `graph_neighbourhood` requests, in call order. */
   graphCalls(): Promise<unknown[]>;
   /** Slice GR-2 (v1-views §59.1, RT-5): the `graph_among` requests, in call order (`graphDelay` / `graphNotReady` apply
@@ -519,6 +521,7 @@ export async function installFakeCore(page: Page, vault: FakeVault | null, opts:
     // G1 (v1-graph §8).
     graphDelay: (ms) => page.evaluate((m) => { (window as any).__teggFake.graphDelayMs = m; }, ms),
     graphNotReady: (on) => page.evaluate((o) => { (window as any).__teggFake.graphNotReady = o; }, on),
+    graphFail: (kind) => page.evaluate((k) => { (window as any).__teggFake.graphFail = k; }, kind),
     graphCalls: () => ev(() => (window as any).__teggFake.calls.filter((c: any) => c.cmd === 'graph_neighbourhood').map((c: any) => c.args?.req ?? c.args)),
     graphAmongCalls: () => ev(() => (window as any).__teggFake.calls.filter((c: any) => c.cmd === 'graph_among').map((c: any) => c.args?.req ?? c.args)),
     delayCommand: (cmd, ms) => page.evaluate(([c, m]) => { const d = ((window as any).__teggFake.delays ??= {}); d[c] = m; }, [cmd, ms] as const).then(() => undefined),
@@ -2017,6 +2020,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     graph_neighbourhood: async (a) => {
       if (typeof x.graphCancel === 'function') { const c = x.graphCancel; x.graphCancel = null; c(); }
       if (x.graphNotReady) throw err('NotReady', 'fake: the index is being built');
+      if (typeof x.graphFail === 'string') throw err(x.graphFail, 'fake: graphFail'); // D-2903
       const ms = Number(x.graphDelayMs ?? 0);
       if (!state.vault) throw err('NoVault', 'fake: no vault');
       // D-2804 (#157): the walk in Node runs while the delay runs, so `graphDelay(ms)` is the answer's time, not ms plus a
@@ -2037,6 +2041,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     graph_among: async (a) => {
       if (typeof x.amongCancel === 'function') { const c = x.amongCancel; x.amongCancel = null; c(); }
       if (x.graphNotReady) throw err('NotReady', 'fake: the index is being built');
+      if (typeof x.graphFail === 'string') throw err(x.graphFail, 'fake: graphFail'); // D-2903
       const ms = Number(x.graphDelayMs ?? 0);
       if (!state.vault) throw err('NoVault', 'fake: no vault');
       const walk = w.__teggGraph('graph_among', a ?? {}, state.vault.files, Object.keys(x.bin ?? {}));
