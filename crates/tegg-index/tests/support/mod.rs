@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 
 pub mod hub;
+pub mod svazky;
 
 use std::collections::BTreeMap;
 use std::os::unix::fs::MetadataExt;
@@ -70,7 +71,7 @@ pub fn nfd(s: &str) -> String {
     out
 }
 
-fn copy_dir(from: &Path, to: &Path, skip: &[&str]) {
+pub fn copy_dir(from: &Path, to: &Path, skip: &[&str]) {
     std::fs::create_dir_all(to).expect("setup: create dir");
     for e in std::fs::read_dir(from).expect("setup: read_dir") {
         let e = e.expect("setup: entry");

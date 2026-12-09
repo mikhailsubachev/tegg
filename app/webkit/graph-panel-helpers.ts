@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { type UiStateDto } from '../ui/test/fake-core';
 import {
-  P, VAULT_PATH, click, escRe, eventually, flat, must, nfc, nodeOf, presetsVault, seen, startGraph, textOf, waitDrawn, type FakeCoreHandle, type GraphState,
+  P, VAULT_PATH, click, edgeInfos, edgeTier, graphLabels, markBoxes, ringCentre, escRe, eventually, flat, must, nfc, nodeOf, presetsVault, seen, startGraph, textOf, waitDrawn, type FakeCoreHandle, type GraphState,
   type Row, type StartGraph,
 } from './graph-helpers';
 import { goToQuery, mustBeOn } from './helpers';
@@ -347,3 +347,11 @@ export async function fullStored(core: FakeCoreHandle, vault = VAULT_PATH): Prom
 }
 
 export { P };
+
+// ------------------------------------------------------------------------------------------------ slice GR-1
+// Slice GR-1 (docs/contracts/v1-graph.md §19.10): the GR probes of graph-helpers.ts scoped to the panel.
+export const pMarkBoxes = (page: Page) => markBoxes(page, graphPanel(page));
+export const pLabels = (page: Page) => graphLabels(page, graphPanel(page));
+export const pEdgeInfos = (page: Page) => edgeInfos(page, graphPanel(page));
+export const pEdgeTier = (page: Page, a: string, b: string) => edgeTier(page, a, b, graphPanel(page));
+export const pRingCentre = (page: Page) => ringCentre(page, graphPanel(page));

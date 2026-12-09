@@ -1,0 +1,13 @@
+# Tegg saved query (FR-QRY-06). Edit it in Tegg: Queries › Svazky.
+version: 1
+title: Svazky
+types: [book]
+match: all
+filters:
+  - tags: { has_any_of: [svazek] }
+sort: { by: title, order: desc }
+limit: 50
+view: graph
+columns: [author, status]
+created: 2026-11-18T22:00:00+01:00
+modified: 2026-11-19T10:00:00+01:00

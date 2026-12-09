@@ -1,0 +1,1056 @@
+{
+  "about": "Golden answers of graph_among on the views-graph overlay (docs/acceptance/views.md R250; docs/contracts/v1-views.md §53, §59.1). Hand-written by the test author from the fixture files (D-61); paths NFC; `result` in the IPC DTO shape (§55.2): nodes in the given order (`index`), edges by (a, b) code points, ways by kind strength (embed, relation, link), then `from`, then `key`.",
+  "among": [
+    {
+      "name": "all-books",
+      "paths": [
+        "Books/Atlas mlhy.md",
+        "Books/Cizí přístavy.md",
+        "Books/Čarovná mapa.md",
+        "Books/Čtvrtá zima.md",
+        "Books/Dům u řeky.md",
+        "Books/Kniha o čaji.md",
+        "Books/Kniha o horách.md",
+        "Books/Mapa bez severu.md",
+        "Books/Mlhy nad Vltavou.md",
+        "Books/Noční vlak.md",
+        "Books/Ostrov bez jména.md",
+        "Books/Písně z dálky.md",
+        "Books/Sto zimních dní.md",
+        "Books/Světla přístavu.md",
+        "Books/Šest cest k moři.md",
+        "Books/Tiché město.md",
+        "Books/Účetní ze Žižkova.md",
+        "Books/Zahrada v dešti.md",
+        "Books/Zápisník z Tater.md"
+      ],
+      "cap": 150,
+      "result": {
+        "nodes": [
+          {
+            "path": "Books/Atlas mlhy.md",
+            "objectId": "01JB5V00000000000000000041",
+            "title": "Atlas mlhy",
+            "typeKey": "book",
+            "degree": 6,
+            "index": 0
+          },
+          {
+            "path": "Books/Cizí přístavy.md",
+            "objectId": "01JB5V00000000000000000013",
+            "title": "Cizí přístavy",
+            "typeKey": "book",
+            "degree": 2,
+            "index": 1
+          },
+          {
+            "path": "Books/Čarovná mapa.md",
+            "objectId": "01JB5V00000000000000000014",
+            "title": "Čarovná mapa",
+            "typeKey": "book",
+            "degree": 2,
+            "index": 2
+          },
+          {
+            "path": "Books/Čtvrtá zima.md",
+            "objectId": "01JB5V00000000000000000019",
+            "title": "Čtvrtá zima",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 3
+          },
+          {
+            "path": "Books/Dům u řeky.md",
+            "objectId": "01JB5V00000000000000000023",
+            "title": "Dům u řeky",
+            "typeKey": "book",
+            "degree": 3,
+            "index": 4
+          },
+          {
+            "path": "Books/Kniha o čaji.md",
+            "objectId": "01JB5V00000000000000000015",
+            "title": "Kniha o čaji",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 5
+          },
+          {
+            "path": "Books/Kniha o horách.md",
+            "objectId": "01JB5V00000000000000000024",
+            "title": "Kniha o horách",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 6
+          },
+          {
+            "path": "Books/Mapa bez severu.md",
+            "objectId": "01JB5V00000000000000000011",
+            "title": "Mapa bez severu",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 7
+          },
+          {
+            "path": "Books/Mlhy nad Vltavou.md",
+            "objectId": "01JB5V00000000000000000042",
+            "title": "Mlhy nad Vltavou",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 8
+          },
+          {
+            "path": "Books/Noční vlak.md",
+            "objectId": "01JB5V00000000000000000020",
+            "title": "Noční vlak",
+            "typeKey": "book",
+            "degree": 3,
+            "index": 9
+          },
+          {
+            "path": "Books/Ostrov bez jména.md",
+            "objectId": "01JB5V00000000000000000025",
+            "title": "Ostrov bez jména",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 10
+          },
+          {
+            "path": "Books/Písně z dálky.md",
+            "objectId": "01JB5V00000000000000000026",
+            "title": "Písně z dálky",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 11
+          },
+          {
+            "path": "Books/Sto zimních dní.md",
+            "objectId": "01JB5V00000000000000000012",
+            "title": "Sto zimních dní",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 12
+          },
+          {
+            "path": "Books/Světla přístavu.md",
+            "objectId": "01JB5V00000000000000000021",
+            "title": "Světla přístavu",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 13
+          },
+          {
+            "path": "Books/Šest cest k moři.md",
+            "objectId": "01JB5V00000000000000000016",
+            "title": "Šest cest k moři",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 14
+          },
+          {
+            "path": "Books/Tiché město.md",
+            "objectId": "01JB5V00000000000000000017",
+            "title": "Tiché město",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 15
+          },
+          {
+            "path": "Books/Účetní ze Žižkova.md",
+            "objectId": "01JB5V00000000000000000022",
+            "title": "Účetní ze Žižkova",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 16
+          },
+          {
+            "path": "Books/Zahrada v dešti.md",
+            "objectId": "01JB5V00000000000000000018",
+            "title": "Zahrada v dešti",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 17
+          },
+          {
+            "path": "Books/Zápisník z Tater.md",
+            "objectId": "01JB5V00000000000000000027",
+            "title": "Zápisník z Tater",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 18
+          }
+        ],
+        "edges": [
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Cizí přístavy.md"
+            },
+            "style": "relation",
+            "ways": [
+              {
+                "kind": "relation",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": "inspirace"
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Mapa bez severu.md"
+            },
+            "style": "link",
+            "ways": [
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Mlhy nad Vltavou.md"
+            },
+            "style": "embed",
+            "ways": [
+              {
+                "kind": "embed",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": null
+              },
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Noční vlak.md"
+            },
+            "style": "link",
+            "ways": [
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Čarovná mapa.md"
+            },
+            "style": "embed",
+            "ways": [
+              {
+                "kind": "embed",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Dům u řeky.md"
+            },
+            "b": {
+              "path": "Books/Mlhy nad Vltavou.md"
+            },
+            "style": "relation",
+            "ways": [
+              {
+                "kind": "relation",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": "předloha"
+              }
+            ]
+          }
+        ],
+        "total": 19,
+        "truncated": false
+      }
+    },
+    {
+      "name": "propojene-knihy",
+      "paths": [
+        "Books/Atlas mlhy.md",
+        "Books/Cizí přístavy.md",
+        "Books/Čarovná mapa.md",
+        "Books/Čtvrtá zima.md",
+        "Books/Dům u řeky.md",
+        "Books/Kniha o čaji.md",
+        "Books/Kniha o horách.md",
+        "Books/Mapa bez severu.md",
+        "Books/Mlhy nad Vltavou.md",
+        "Books/Noční vlak.md",
+        "Books/Písně z dálky.md",
+        "Books/Sto zimních dní.md",
+        "Books/Světla přístavu.md",
+        "Books/Šest cest k moři.md",
+        "Books/Tiché město.md",
+        "Books/Účetní ze Žižkova.md",
+        "Books/Zahrada v dešti.md",
+        "Books/Zápisník z Tater.md"
+      ],
+      "cap": 150,
+      "result": {
+        "nodes": [
+          {
+            "path": "Books/Atlas mlhy.md",
+            "objectId": "01JB5V00000000000000000041",
+            "title": "Atlas mlhy",
+            "typeKey": "book",
+            "degree": 6,
+            "index": 0
+          },
+          {
+            "path": "Books/Cizí přístavy.md",
+            "objectId": "01JB5V00000000000000000013",
+            "title": "Cizí přístavy",
+            "typeKey": "book",
+            "degree": 2,
+            "index": 1
+          },
+          {
+            "path": "Books/Čarovná mapa.md",
+            "objectId": "01JB5V00000000000000000014",
+            "title": "Čarovná mapa",
+            "typeKey": "book",
+            "degree": 2,
+            "index": 2
+          },
+          {
+            "path": "Books/Čtvrtá zima.md",
+            "objectId": "01JB5V00000000000000000019",
+            "title": "Čtvrtá zima",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 3
+          },
+          {
+            "path": "Books/Dům u řeky.md",
+            "objectId": "01JB5V00000000000000000023",
+            "title": "Dům u řeky",
+            "typeKey": "book",
+            "degree": 3,
+            "index": 4
+          },
+          {
+            "path": "Books/Kniha o čaji.md",
+            "objectId": "01JB5V00000000000000000015",
+            "title": "Kniha o čaji",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 5
+          },
+          {
+            "path": "Books/Kniha o horách.md",
+            "objectId": "01JB5V00000000000000000024",
+            "title": "Kniha o horách",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 6
+          },
+          {
+            "path": "Books/Mapa bez severu.md",
+            "objectId": "01JB5V00000000000000000011",
+            "title": "Mapa bez severu",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 7
+          },
+          {
+            "path": "Books/Mlhy nad Vltavou.md",
+            "objectId": "01JB5V00000000000000000042",
+            "title": "Mlhy nad Vltavou",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 8
+          },
+          {
+            "path": "Books/Noční vlak.md",
+            "objectId": "01JB5V00000000000000000020",
+            "title": "Noční vlak",
+            "typeKey": "book",
+            "degree": 3,
+            "index": 9
+          },
+          {
+            "path": "Books/Písně z dálky.md",
+            "objectId": "01JB5V00000000000000000026",
+            "title": "Písně z dálky",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 10
+          },
+          {
+            "path": "Books/Sto zimních dní.md",
+            "objectId": "01JB5V00000000000000000012",
+            "title": "Sto zimních dní",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 11
+          },
+          {
+            "path": "Books/Světla přístavu.md",
+            "objectId": "01JB5V00000000000000000021",
+            "title": "Světla přístavu",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 12
+          },
+          {
+            "path": "Books/Šest cest k moři.md",
+            "objectId": "01JB5V00000000000000000016",
+            "title": "Šest cest k moři",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 13
+          },
+          {
+            "path": "Books/Tiché město.md",
+            "objectId": "01JB5V00000000000000000017",
+            "title": "Tiché město",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 14
+          },
+          {
+            "path": "Books/Účetní ze Žižkova.md",
+            "objectId": "01JB5V00000000000000000022",
+            "title": "Účetní ze Žižkova",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 15
+          },
+          {
+            "path": "Books/Zahrada v dešti.md",
+            "objectId": "01JB5V00000000000000000018",
+            "title": "Zahrada v dešti",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 16
+          },
+          {
+            "path": "Books/Zápisník z Tater.md",
+            "objectId": "01JB5V00000000000000000027",
+            "title": "Zápisník z Tater",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 17
+          }
+        ],
+        "edges": [
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Cizí přístavy.md"
+            },
+            "style": "relation",
+            "ways": [
+              {
+                "kind": "relation",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": "inspirace"
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Mapa bez severu.md"
+            },
+            "style": "link",
+            "ways": [
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Mlhy nad Vltavou.md"
+            },
+            "style": "embed",
+            "ways": [
+              {
+                "kind": "embed",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": null
+              },
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Noční vlak.md"
+            },
+            "style": "link",
+            "ways": [
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Čarovná mapa.md"
+            },
+            "style": "embed",
+            "ways": [
+              {
+                "kind": "embed",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Dům u řeky.md"
+            },
+            "b": {
+              "path": "Books/Mlhy nad Vltavou.md"
+            },
+            "style": "relation",
+            "ways": [
+              {
+                "kind": "relation",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": "předloha"
+              }
+            ]
+          }
+        ],
+        "total": 18,
+        "truncated": false
+      }
+    },
+    {
+      "name": "rozectene",
+      "paths": [
+        "Books/Noční vlak.md",
+        "Books/Světla přístavu.md",
+        "Books/Účetní ze Žižkova.md",
+        "Books/Dům u řeky.md",
+        "Books/Kniha o horách.md",
+        "Books/Atlas mlhy.md",
+        "Books/Mlhy nad Vltavou.md"
+      ],
+      "cap": 150,
+      "result": {
+        "nodes": [
+          {
+            "path": "Books/Noční vlak.md",
+            "objectId": "01JB5V00000000000000000020",
+            "title": "Noční vlak",
+            "typeKey": "book",
+            "degree": 3,
+            "index": 0
+          },
+          {
+            "path": "Books/Světla přístavu.md",
+            "objectId": "01JB5V00000000000000000021",
+            "title": "Světla přístavu",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 1
+          },
+          {
+            "path": "Books/Účetní ze Žižkova.md",
+            "objectId": "01JB5V00000000000000000022",
+            "title": "Účetní ze Žižkova",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 2
+          },
+          {
+            "path": "Books/Dům u řeky.md",
+            "objectId": "01JB5V00000000000000000023",
+            "title": "Dům u řeky",
+            "typeKey": "book",
+            "degree": 3,
+            "index": 3
+          },
+          {
+            "path": "Books/Kniha o horách.md",
+            "objectId": "01JB5V00000000000000000024",
+            "title": "Kniha o horách",
+            "typeKey": "book",
+            "degree": 1,
+            "index": 4
+          },
+          {
+            "path": "Books/Atlas mlhy.md",
+            "objectId": "01JB5V00000000000000000041",
+            "title": "Atlas mlhy",
+            "typeKey": "book",
+            "degree": 6,
+            "index": 5
+          },
+          {
+            "path": "Books/Mlhy nad Vltavou.md",
+            "objectId": "01JB5V00000000000000000042",
+            "title": "Mlhy nad Vltavou",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 6
+          }
+        ],
+        "edges": [
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Mlhy nad Vltavou.md"
+            },
+            "style": "embed",
+            "ways": [
+              {
+                "kind": "embed",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": null
+              },
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Noční vlak.md"
+            },
+            "style": "link",
+            "ways": [
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Dům u řeky.md"
+            },
+            "b": {
+              "path": "Books/Mlhy nad Vltavou.md"
+            },
+            "style": "relation",
+            "ways": [
+              {
+                "kind": "relation",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": "předloha"
+              }
+            ]
+          }
+        ],
+        "total": 7,
+        "truncated": false
+      }
+    },
+    {
+      "name": "vyborne-knihy",
+      "paths": [
+        "Books/Mapa bez severu.md",
+        "Books/Cizí přístavy.md",
+        "Books/Čarovná mapa.md",
+        "Books/Atlas mlhy.md"
+      ],
+      "cap": 150,
+      "result": {
+        "nodes": [
+          {
+            "path": "Books/Mapa bez severu.md",
+            "objectId": "01JB5V00000000000000000011",
+            "title": "Mapa bez severu",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 0
+          },
+          {
+            "path": "Books/Cizí přístavy.md",
+            "objectId": "01JB5V00000000000000000013",
+            "title": "Cizí přístavy",
+            "typeKey": "book",
+            "degree": 2,
+            "index": 1
+          },
+          {
+            "path": "Books/Čarovná mapa.md",
+            "objectId": "01JB5V00000000000000000014",
+            "title": "Čarovná mapa",
+            "typeKey": "book",
+            "degree": 2,
+            "index": 2
+          },
+          {
+            "path": "Books/Atlas mlhy.md",
+            "objectId": "01JB5V00000000000000000041",
+            "title": "Atlas mlhy",
+            "typeKey": "book",
+            "degree": 6,
+            "index": 3
+          }
+        ],
+        "edges": [
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Cizí přístavy.md"
+            },
+            "style": "relation",
+            "ways": [
+              {
+                "kind": "relation",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": "inspirace"
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Mapa bez severu.md"
+            },
+            "style": "link",
+            "ways": [
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          },
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Čarovná mapa.md"
+            },
+            "style": "embed",
+            "ways": [
+              {
+                "kind": "embed",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          }
+        ],
+        "total": 4,
+        "truncated": false
+      }
+    },
+    {
+      "name": "filter-mlh",
+      "paths": [
+        "Books/Atlas mlhy.md",
+        "Books/Mlhy nad Vltavou.md"
+      ],
+      "cap": 150,
+      "result": {
+        "nodes": [
+          {
+            "path": "Books/Atlas mlhy.md",
+            "objectId": "01JB5V00000000000000000041",
+            "title": "Atlas mlhy",
+            "typeKey": "book",
+            "degree": 6,
+            "index": 0
+          },
+          {
+            "path": "Books/Mlhy nad Vltavou.md",
+            "objectId": "01JB5V00000000000000000042",
+            "title": "Mlhy nad Vltavou",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 1
+          }
+        ],
+        "edges": [
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Mlhy nad Vltavou.md"
+            },
+            "style": "embed",
+            "ways": [
+              {
+                "kind": "embed",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": null
+              },
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": null
+              }
+            ]
+          }
+        ],
+        "total": 2,
+        "truncated": false
+      }
+    },
+    {
+      "name": "tag-doporucene",
+      "paths": [
+        "Books/Mapa bez severu.md",
+        "Books/Dům u řeky.md",
+        "Books/Mlhy nad Vltavou.md"
+      ],
+      "cap": 150,
+      "result": {
+        "nodes": [
+          {
+            "path": "Books/Mapa bez severu.md",
+            "objectId": "01JB5V00000000000000000011",
+            "title": "Mapa bez severu",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 0
+          },
+          {
+            "path": "Books/Dům u řeky.md",
+            "objectId": "01JB5V00000000000000000023",
+            "title": "Dům u řeky",
+            "typeKey": "book",
+            "degree": 3,
+            "index": 1
+          },
+          {
+            "path": "Books/Mlhy nad Vltavou.md",
+            "objectId": "01JB5V00000000000000000042",
+            "title": "Mlhy nad Vltavou",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 2
+          }
+        ],
+        "edges": [
+          {
+            "a": {
+              "path": "Books/Dům u řeky.md"
+            },
+            "b": {
+              "path": "Books/Mlhy nad Vltavou.md"
+            },
+            "style": "relation",
+            "ways": [
+              {
+                "kind": "relation",
+                "from": {
+                  "path": "Books/Mlhy nad Vltavou.md"
+                },
+                "key": "předloha"
+              }
+            ]
+          }
+        ],
+        "total": 3,
+        "truncated": false
+      }
+    },
+    {
+      "name": "ignored-paths",
+      "paths": [
+        "Books/Atlas mlhy.md",
+        "Books/Mapa bez severu.md",
+        "Books/Atlas mlhy.md",
+        "_templates/Book/Kniha.md",
+        ".trash/Books/Smazaná kniha.md",
+        "Books/Neexistující kniha.md"
+      ],
+      "cap": 150,
+      "result": {
+        "nodes": [
+          {
+            "path": "Books/Atlas mlhy.md",
+            "objectId": "01JB5V00000000000000000041",
+            "title": "Atlas mlhy",
+            "typeKey": "book",
+            "degree": 6,
+            "index": 0
+          },
+          {
+            "path": "Books/Mapa bez severu.md",
+            "objectId": "01JB5V00000000000000000011",
+            "title": "Mapa bez severu",
+            "typeKey": "book",
+            "degree": 4,
+            "index": 1
+          }
+        ],
+        "edges": [
+          {
+            "a": {
+              "path": "Books/Atlas mlhy.md"
+            },
+            "b": {
+              "path": "Books/Mapa bez severu.md"
+            },
+            "style": "link",
+            "ways": [
+              {
+                "kind": "link",
+                "from": {
+                  "path": "Books/Atlas mlhy.md"
+                },
+                "key": null
+              }
+            ]
+          }
+        ],
+        "total": 2,
+        "truncated": false
+      }
+    }
+  ],
+  "reads": [
+    {
+      "name": "item Výborné knihy",
+      "kind": "item",
+      "type": "book",
+      "item": "Výborné knihy",
+      "view": "graph",
+      "broken": []
+    },
+    {
+      "name": "query Propojené knihy",
+      "kind": "query",
+      "query": "Propojené knihy",
+      "view": "graph",
+      "broken": []
+    },
+    {
+      "name": "query Svazky",
+      "kind": "query",
+      "query": "Svazky",
+      "view": "graph",
+      "broken": []
+    },
+    {
+      "name": "tab Propojené knihy (the query's graph)",
+      "kind": "item",
+      "type": "book",
+      "item": "Propojené knihy",
+      "view": "graph",
+      "broken": []
+    },
+    {
+      "name": "Graf v poznámce block 1 (the query's graph)",
+      "kind": "fence",
+      "note": "Pages/Graf v poznámce.md",
+      "fence": 1,
+      "view": "graph",
+      "broken": []
+    },
+    {
+      "name": "Graf v poznámce block 2 (own graph)",
+      "kind": "fence",
+      "note": "Pages/Graf v poznámce.md",
+      "fence": 2,
+      "view": "graph",
+      "broken": []
+    }
+  ]
+}
