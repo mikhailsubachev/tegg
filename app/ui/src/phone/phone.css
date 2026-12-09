@@ -1132,27 +1132,26 @@ html[data-layout="phone"] .phone-graph-controls {
   background: var(--bg);
 }
 html[data-layout="phone"] .phone-graph-depth {
+  /* board MobileGraph G2…G5 (D-3036 BP-14): a grey pill with a white selection; each segment keeps a 48 px target. */
   display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
+  border-radius: 12px;
+  background: var(--hover);
 }
 html[data-layout="phone"] .phone-graph-depth button {
   min-width: 48px;
   min-height: 48px;
+  padding: 5px;
   border: 0;
-  border-right: 1px solid var(--border);
-  background: var(--bg);
+  border-radius: 12px;
+  background: transparent;
+  background-clip: content-box;
   color: var(--text);
   font: inherit;
-  font-weight: 600;
-}
-html[data-layout="phone"] .phone-graph-depth button:last-child {
-  border-right: 0;
 }
 html[data-layout="phone"] .phone-graph-depth button[aria-pressed="true"] {
-  background: var(--accent-bg);
-  color: var(--accent);
+  background-color: var(--bg);
+  color: var(--text);
+  font-weight: 600;
 }
 html[data-layout="phone"] .phone-graph-depth button[aria-disabled="true"],
 html[data-layout="phone"] .phone-graph [aria-disabled="true"] {
@@ -1161,6 +1160,9 @@ html[data-layout="phone"] .phone-graph [aria-disabled="true"] {
 html[data-layout="phone"] .phone-graph-filters-btn {
   min-height: 48px;
   padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 html[data-layout="phone"] .phone-graph-banner {
   flex: none;
@@ -1287,12 +1289,18 @@ html[data-layout="phone"] .graph-sheet-actions .button {
   min-height: 48px;
   padding: 0 16px;
 }
-html[data-layout="phone"] .phone-graph-filters .phone-graph-depth {
+html[data-layout="phone"] .phone-graph-depth-row {
+  /* board G5: `Depth` on the left, the segment on the right (D-3036 BP-14). */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   margin: 4px 0 12px;
 }
 html[data-layout="phone"] .phone-graph-preset {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
   margin-bottom: 12px;
 }

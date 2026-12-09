@@ -36,7 +36,12 @@ export function GraphFiltersSheet(p: GraphFiltersSheetProps) {
   return (
     <Sheet title={t('graph.panel.filters')} onClose={p.onClose}>
       <div className="phone-graph-filters">
-        <DepthGroup depth={p.depth} disabled={p.disabled} onDepth={p.onDepth} />
+        {/* board MobileGraph G5 (D-3036 BP-14): a `Depth` label on the left, the segment on the right. */}
+        <div className="phone-graph-depth-row">
+          {/* The group carries the name (RA28); the visible label isn't read twice. */}
+          <span className="phone-graph-depth-label" aria-hidden="true">{t('graph.depth')}</span>
+          <DepthGroup depth={p.depth} disabled={p.disabled} onDepth={p.onDepth} />
+        </div>
         <GraphFilters {...p.filters} commandPrefix="phone.graph" preset={(
           <div className="phone-graph-preset">
             <span className="phone-graph-preset-label">{t('graph.preset.label')}</span>

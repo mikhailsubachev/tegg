@@ -288,9 +288,9 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
   useEffect(() => () => { p.commandRef.current = null; p.statusRef.current = null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // WebKit doesn't focus a clicked button: focus it, so the sheet returns the focus to it (FR-GRP-02 AC-42).
-  const filtersButton = (cls: string, ref?: React.RefObject<HTMLButtonElement | null>) => (
+  const filtersButton = (cls: string, ref?: React.RefObject<HTMLButtonElement | null>, icon = false) => (
     <button type="button" ref={ref} className={cls} data-command="phone.graph.filters" aria-haspopup="dialog" aria-expanded={filtersOpen}
-      aria-disabled={controlsOff ? 'true' : undefined} onClick={(e) => { if (controlsOff) return; e.currentTarget.focus(); setFiltersOpen(true); }}>{t('graph.filtersButton')}</button>
+      aria-disabled={controlsOff ? 'true' : undefined} onClick={(e) => { if (controlsOff) return; e.currentTarget.focus(); setFiltersOpen(true); }}>{icon && <Icon name="sliders" size={16} />}{t('graph.filtersButton')}</button>
   );
   const zoomOff = deleted ? 'true' : undefined;
 
@@ -300,7 +300,7 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
       {subtitle && p.slot && createPortal(<p className="phone-graph-subtitle" data-graph-subtitle="" data-user-content>{subtitle}</p>, p.slot)}
       <div className="phone-graph-controls">
         <DepthGroup depth={depth} disabled={controlsOff} onDepth={setDepth} />
-        {filtersButton('button phone-graph-filters-btn', filtersBtn)}
+        {filtersButton('button phone-graph-filters-btn', filtersBtn, true)}
       </div>
       {result?.truncated && !deleted && (
         <div role="status" className="phone-graph-banner" data-graph-banner="">
