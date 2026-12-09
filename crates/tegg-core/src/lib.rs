@@ -1019,6 +1019,18 @@ impl Core {
         let id = id?;
         index.objects().into_iter().find(|o| o.id.as_deref() == Some(id.as_str())).map(|o| (o.path, o.id))
     }
+
+    /// `android_last_note_set` (slice AND-5a, docs/contracts/android-graph.md §2.2, §5, §6.2; D-3030): records the
+    /// phone's last note in `last-note.json`. Stub until the build: records nothing.
+    pub fn record_last_note(&self, path: &str) {
+        let _ = path;
+    }
+
+    /// `android_last_note_get` (slice AND-5a, §2.2, §5; D-3030): the stored last note, followed by `id` after an
+    /// external rename; `None` when trashed, deleted or never set. Stub until the build: always `None`.
+    pub fn last_note(&self) -> Option<(String, Option<String>)> {
+        None
+    }
 }
 
 const LAST_FILE: &str = "last-opened.json";
