@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.363, for review                                            |
+| **Document status** | Draft v1.375, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -313,6 +313,7 @@
 | v1.361  | 2026-12-08 | D-2823: QA review of D-2818…D-2822 (`qa/reviews/drive-placeholders-banner.md`): the one-time walk is tested, and an upload-only run saves what its walk found |
 | v1.362  | 2026-12-08 | OC-5 done (owner, items 1…3 hold): D-2824, how the chooser offers Computers (D-2821; owner: "go ahead and build it"). New FR-VLT-01 AC-33, AC-34 |
 | v1.363  | 2026-12-08 | D-2825: the changes feed covers Computers (`restrictToMyDrive` dropped; owner: "Drop the flag"). Red-test reading of FR-VLT-01 AC-33, AC-34 |
+| v1.375  | 2026-12-09 | D-2910: the vault switcher marks a synced vault `Google Drive` and reads `Tegg's own storage` instead of its private path, as the chooser does (FR-VLT-01 AC-35). v1.364…v1.374 are left for slice GR |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2672,6 +2673,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2823 | QA review of the banner fix (2026-12-08; `qa/reviews/drive-placeholders-banner.md`; contract android-sync §25.3) | A walk from a state without `stub-files.json` is authoritative (T1), so `crates/tegg-sync/tests/stub_files_walk.rs` checks that it transfers and changes nothing, and covers a stub renamed in place and a stub folder moved. Any run that walks for this reason saves the stubs it found, upload-only runs included, so the walk isn't repeated. A failed write of `stub-files.json` only means the next run walks again (time, not data). |
 | D-2824 | The chooser's Computers, after OC-5 (2026-12-08; owner: "go ahead and build it"; FR-VLT-01 AC-33, AC-34; reads D-2821; contract android-sync §26) | OC-5 (`qa/manual/and-4-oc5-computers-guide.md`): each computer is a folder the user owns with no parent, the walk and the changes feed work under it. The chooser's first page keeps My Drive's folders and adds, below them, a section `Computers` with one row per computer (Drive's own name, e.g. `My Mac`), so a My Drive vault is still one tap away; D-2821's "first level offers My Drive and one entry per computer" is read this way. A computer row opens its folders like any folder. A vault under a computer is paired, synced and shown like a My Drive one; its folder path reads from the computer (`My Mac/OC5 vault`), as the engine's ancestor chain gives it. Shared drives and "Shared with me" stay out. |
 | D-2825 | The changes feed covers Computers (2026-12-08; owner: "Drop the flag"; FR-VLT-01 AC-34, FR-SYN-20 AC-4; contract android-sync §8.1, §26.1) | The red tests of AC-34 found that the adapter's `changes.list` sent `restrictToMyDrive=true`, which Google documents as limiting the feed to the My Drive hierarchy; a vault under a computer would then miss Drive's edits until a full walk. OC-5 checked the feed without the flag. `changes.list` no longer sends it: the feed covers every file the account sees, and the engine keeps only those under the pairing's folder, as before. A few more rows (shared files) are read and dropped. |
+| D-2910 | A synced vault in the vault switcher (owner, 2026-12-09: "Make sure you display the g-drive tag on that vault view as well to be consistent with folder vault selection"; FR-VLT-01 AC-35) | The vault switcher's menu (D-219, FR-VLT-01 AC-16, AC-29) shows a synced vault as `Recent vaults` does on the Android chooser (FR-VLT-01 AC-32): the mark `Google Drive` with the cloud icon, and `Tegg's own storage` under its name instead of its private path. A shared-storage vault keeps its path and has no mark |
 
 ---
 
