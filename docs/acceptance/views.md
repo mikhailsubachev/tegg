@@ -2247,7 +2247,7 @@ Grouped by **Modified**, sort `Modified ↓`:
 
 Slice **GR-2** of the graph redesign (plan `docs/plans/gr-graph-redesign-plan.md` §1.3; owner decisions D-2838…D-2846, BRD v1.364). It builds after GR-1 ([graph.md part four](graph.md#part-four-slice-gr-1-the-redesign-and-the-removals-d-2830d-2846)), whose look it reuses. Boards: `design/edit-note-page/Views.dc.html` X1 (the Graph display, after H3), B (`New view` with Graph), G (no Graph in a query block); `ViewsDark`. Where a board and a decision differ, the decision wins: board X1 calls Graph "a fifth display", the plan and D-2838 a fourth (AP-2290).
 
-**Status: draft, 2026-12-08.** AP-2272…AP-2292 at the end of this part wait for the owner. Contract: `docs/contracts/v1-views.md` part six and `docs/contracts/v1-graph.md` §19 (`graph_among`, D-2845), not written yet.
+**Status: approved, 2026-12-09.** The owner accepted AP-2272…AP-2292 (end of this part) as proposed: D-2859…D-2879 (BRD v1.365). Contract: `docs/contracts/v1-views.md` part six and `docs/contracts/v1-graph.md` §19 (`graph_among`, D-2845), not written yet.
 
 Decisions this part carries out:
 - **D-2838**: at most 150 results drawn, most connected first, D-912's banner, `Show all` up to 1,000.

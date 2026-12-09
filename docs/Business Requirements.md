@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.364, for review                                            |
+| **Document status** | Draft v1.365, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -312,6 +312,7 @@
 | v1.360  | 2026-12-08 | D-2822: red-test readings and one build point of D-2818…D-2820 (the engine keeps its stubs' Drive files, and a state without them walks Drive once). AC-9's L5p test added after the build (owner: "Approve, commit the AC-9 test") |
 | v1.361  | 2026-12-08 | D-2823: QA review of D-2818…D-2822 (`qa/reviews/drive-placeholders-banner.md`): the one-time walk is tested, and an upload-only run saves what its walk found |
 | v1.364  | 2026-12-08 | Slice GR (graph redesign, Graph display on views; boards `GraphRedesign`, `Views`, `MobileGraph`): D-2830…D-2846 (AP-2240…AP-2252 accepted); FR-GRP-02, FR-GRP-05, FR-GRP-07 and FR-QRY-07 reworded. v1.362, v1.363 are left for the Drive Computers branch |
+| v1.365  | 2026-12-09 | Slice GR ACs approved (graph.md part four, views.md part seven): AP-2260…AP-2292 → D-2847…D-2879 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2686,6 +2687,39 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2844 | Graph display state (AP-2250, owner, 2026-12-08: "Accept all"; slice GR plan, `docs/plans/gr-graph-redesign-plan.md`) | The Graph display's zoom resets when the view opens; size by links follows the full view's setting; nothing new is stored |
 | D-2845 | No kinds in the neighbourhood query (AP-2251, owner, 2026-12-08: "Accept all"; slice GR plan, `docs/plans/gr-graph-redesign-plan.md`) | `graph_neighbourhood` loses its visible-kinds argument (D-911 amended); a new `graph_among(paths, cap)` in `tegg-index` returns the edges between given objects, their degrees and a truncated flag (AR-03) |
 | D-2846 | GR slices (AP-2252, owner, 2026-12-08: "Accept all"; slice GR plan, `docs/plans/gr-graph-redesign-plan.md`) | **GR-1**: the removals and the redesign of the full view and the panel; **GR-2**: the Graph display on type-page views. Each ships its real-app tests (D-382) |
+| D-2847 | The accent and "dim to 25 %" (AP-2260, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | The accent is `--hl` (as D-1178 and the hover ring); highlighted edges `--hl`, `stroke-opacity` 0.85, 1.4 px (board C2); "25 %" is an element `opacity` of 0.25 on every dimmed node (with its label) and edge, on top of the edge's own tier opacity (so a dimmed `rest` edge shows at about 0.055, close to the board's 0.07); the centre ring is 1.5 px `--hl`. |
+| D-2848 | Labels and zoom (AP-2261, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | Labels keep 11.5 px on screen at every zoom; the overlap rule runs at the current zoom at every zoom, so zooming in reveals the labels that then fit (board C1). No separate 150 % switch. |
+| D-2849 | Rank details, the centre's cut, characters (AP-2262, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | R243's ranks: centre; selected and its neighbours; hovered or focused and its neighbours; depth 1; the rest; ties by vault-wide degree, depth, sort key. The centre cuts at 22, as depth 1 (depth 0–1 share their style). A character is a grapheme cluster of the NFC title, so `é` written in NFD counts once. |
+| D-2850 | Tag pills in the new rules (AP-2263, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | Pills stay pills at every count with R113's / R114's heights and colours; they count toward the 14; their text is part of the mark, not a label, so the label rule doesn't hide it. |
+| D-2851 | Sizes in the panel (AP-2264, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | The panel draws R242's sizes in layout units; its first-paint fit (scale ≤ 100 %, 12 px margin) stays, so a large graph is drawn smaller. R114's panel scale goes. |
+| D-2852 | The ring (AP-2265, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | R121's node order (depth, degree descending, sort key), the first at the top, clockwise, evenly spaced; deeper nodes (when the total is ≤ 14) placed by the force layout outside the ring with the ring held. A live update that adds a depth-1 node re-spaces the ring (positions change; FR-GRP-01 AC-20's "keep their positions" holds only above 14). |
+| D-2853 | Overlapping marks (AP-2266, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | No two marks closer than 2 px (a collide force in the layout). |
+| D-2854 | The hover ring on the new marks (AP-2267, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | A tile gets a rounded square 5 px outside it; a dot a circle 5 px outside it; a pill unchanged; 2.5 px `--hl` and the animation as now. |
+| D-2855 | Stored `view` and `hiddenKinds` (AP-2268, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | Ignored on read and dropped by that view's next `ui_state_set`; reading them writes nothing. |
+| D-2856 | Texts that name the List, kinds or hidden labels (AP-2269, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | `Use the arrow keys to move between nodes.`; `Saves the hidden types. Depth is not part of a preset.`; `Showing the {shown} most connected.` |
+| D-2857 | Edges between two depth-1 nodes (AP-2270, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | It is "the rest": 22 %. |
+| D-2858 | AC-test changes for GR-1 (AP-2271, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/graph.md`) | Approve them as one decision; each changes in the build commit with the trailer named there. |
+| D-2859 | "Most connected" (AP-2272, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | Vault-wide degree (D-975, the same number as the size and the preview), ties by the view's sort order. |
+| D-2860 | `limit` in Graph (AP-2273, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | Ignored, as on a wall (D-2189); the cap is the only limit. |
+| D-2861 | The text filter (AP-2274, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | `Filter <plural>…` narrows the nodes too. |
+| D-2862 | No results, and no edges (AP-2275, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | No results: the view's existing empty state of a Table. Results with no edge: drawn on the outer circle with the footer `<n> not linked to another`, no other message. |
+| D-2863 | The footer (AP-2276, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | The count with the type's name or plural as written (`1 Book`, `19 Books`; user content, not lowercased); the middle part left out at 0; the hint per preview mode (`hover to preview, click to open`, `click to open`). |
+| D-2864 | The banner (AP-2277, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | `<n> <plural> in this view.` `Showing the 150 most connected.` with `Show all`; above 1,000 `Too many to show at once: filter the view.`; after `Show all` `Showing all <n> <plural>.`; not remembered. |
+| D-2865 | The preview (AP-2278, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | Slice P's popover beside the node (the panel's), `<Type> · <n> connections`, no connection phrase, `Open` only. |
+| D-2866 | Canvas size and input (AP-2279, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | The tab's full content width (wide pages ≤ 1,600 px, D-1890) and the window's height below the toolbar minus the footer, at least 480 px, so the page doesn't scroll; zoom buttons bottom right; plain wheel pans, ⌘-wheel and pinch zoom (D-1169); no `Size nodes by links` control (D-2844). |
+| D-2867 | "At the edge" (AP-2280, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | One circle outside the linked cluster, evenly spaced, in the view's order clockwise from the top. |
+| D-2868 | Look without a centre (AP-2281, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | Every result is styled as depth 1 (`--text`, 500, cut at 22); ranks: selected and neighbours, hovered and neighbours, then vault-wide degree, then the view's order; every edge at 50 %. |
+| D-2869 | The second Esc (AP-2282, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | The focus moves to the selected view tab. |
+| D-2870 | What VoiceOver reads (AP-2283, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | Canvas `Graph of <view>: <n> <plural>`, description `Use the arrow keys to move between results.`; a node `<title>, <Type>` with `<n> connections. <i> of <N>.` |
+| D-2871 | Command and icon (AP-2284, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | `display.graph` `Display as graph`; the Lucide icon `network` for the button and the tab. |
+| D-2872 | `New view` › `Graph` bytes (AP-2285, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | As `Wall` (D-1910): `view: graph`, no `columns`, `group_by` or `lanes`. |
+| D-2873 | Type settings › Views (AP-2286, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | `Graph`, without `· by <attribute>` (grouping doesn't apply). |
+| D-2874 | A block's or the query page's switch with `view: graph` (AP-2287, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | `Table` is pressed and choosing it writes nothing; `List` / `Wall` write as usual (replacing `graph`); a block with its own `view: graph` offers `Use the query's display`. |
+| D-2875 | Which pages are type pages (AP-2288, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | Every `type/<key>` including Daily Notes and the Autoři-like user types; also the Tasks page's view tabs (the Task type's page, D-1779). |
+| D-2876 | The phone until AND-5 (AP-2289, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | The phone draws `view: graph` as a Table and keeps the key, as a block does. |
+| D-2877 | Fourth or fifth display (AP-2290, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | Fourth: `List · Table · Wall · Graph`. |
+| D-2878 | Part six's headings and IDs (AP-2291, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | An AC fix: part six's headings become `### `, its four inline IDs move to the next free numbers, their tests renamed under `AC-Test-Change`. |
+| D-2879 | AC-test changes for GR-2 (AP-2292, owner, 2026-12-09: "Accept all"; slice GR, `docs/acceptance/views.md`) | Approve as one decision with the trailer named there. |
 
 ---
 
