@@ -183,18 +183,18 @@ const GROUP_PERS = ['day', 'week', 'month', 'year'] as const;
 type GroupPer = (typeof GROUP_PERS)[number];
 export type ViewItemDto = {
   name: string; sort: UsageSort[] | null; sortBroken: boolean; columns: string[] | null; columnsBroken: boolean; plain: boolean;
-  view: 'list' | 'table' | 'wall' | null; viewBroken: boolean; group: UsageGroup | null; groupBroken: boolean;
+  view: 'list' | 'table' | 'wall' | 'graph' | null; viewBroken: boolean; group: UsageGroup | null; groupBroken: boolean;
   lanes: 'columns' | 'rows' | null; lanesBroken: boolean; laneOrder: string[] | null; laneOrderBroken: boolean;
   widths: [string, number][] | null; widthsBroken: boolean;
 };
 type Bk<T> = T | 'broken' | null;
 /** Slice Q3 (v1-views §35): a `views:` item's own display and grouping values. */
-type Q3 = { view: Bk<'list' | 'table' | 'wall'>; group: Bk<UsageGroup>; lanes: Bk<'columns' | 'rows'>; laneOrder: Bk<string[]>; widths: Bk<[string, number][]> };
+type Q3 = { view: Bk<'list' | 'table' | 'wall' | 'graph'>; group: Bk<UsageGroup>; lanes: Bk<'columns' | 'rows'>; laneOrder: Bk<string[]>; widths: Bk<[string, number][]> };
 const NO_Q3: Q3 = { view: null, group: null, lanes: null, laneOrder: null, widths: null };
 const val = <T,>(v: Bk<T>): T | null => (v === 'broken' ? null : v);
 function q3Of(x: Record<string, unknown>): Q3 {
   const has = (k: string) => Object.prototype.hasOwnProperty.call(x, k);
-  const view = (v: unknown) => (v === 'list' || v === 'table' || v === 'wall' ? v : v === 'board' ? 'wall' as const : 'broken' as const);
+  const view = (v: unknown) => (v === 'list' || v === 'table' || v === 'wall' || v === 'graph' ? v : v === 'board' ? 'wall' as const : 'broken' as const);
   const lanes = (v: unknown) => (v === 'columns' || v === 'vertical' ? 'columns' as const : v === 'rows' || v === 'horizontal' ? 'rows' as const : 'broken' as const);
   const group = (v: unknown): UsageGroup | 'broken' => {
     if (v === 'none') return { none: true };

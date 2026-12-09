@@ -350,6 +350,8 @@ export const GRAPH_YML = '.tegg/graph.yml';
 /** `tests/fixtures/graph-presets/<name>.yml` (or `expected/<name>.yml`) as text. */
 export const presetsText = (name: string) => readFileSync(join(PRESETS_FX, `${name}.yml`), 'utf8');
 export const expectedText = (name: string) => readFileSync(join(PRESETS_FX, 'expected', `${name}.yml`), 'utf8');
+/** Slice GR-1: `tests/fixtures/graph-presets/expected-gr/<name>.yml` (graph.md part four "Fixtures"). */
+export const expectedGrText = (name: string) => readFileSync(join(PRESETS_FX, 'expected-gr', `${name}.yml`), 'utf8');
 /** The graph vault with `text` as `.tegg/graph.yml` (null: no file). */
 export function presetsVault(text: string | null, edit?: (files: Record<string, string>) => void): FakeVault {
   return graphVault({ edit: (f) => { if (text !== null) f[GRAPH_YML] = text; edit?.(f); } });
@@ -540,4 +542,122 @@ export async function paletteEntry(page: Page, title: string): Promise<{ listed:
     : { disabled: false, text: '' };
   await page.keyboard.press('Escape');
   return { listed, ...out };
+}
+
+// ------------------------------------------------------------------------------------------------ slice GR-1
+// Slice GR-1 (docs/acceptance/graph.md part four R242…R245; docs/contracts/v1-graph.md §19.7, §19.10): probes of the
+// redrawn marks, labels and edges. `k` is a node key as elsewhere here (an NFC path, or `tag:<key>`). Boxes in layout
+// units divide page pixels by the canvas's current scale (the mark's screen width over its `getBBox()` width), so a zoom
+// doesn't change them. No AC assertions here except `must`-based lookups (TS-I1).
+
+export type MarkBox = { k: string; shape: string | null; step: string | null; mode: string | null; w: number; h: number; cx: number; cy: number; scale: number; icon: boolean; centreRing: boolean };
+/** Every drawn node's `[data-node-mark]`: its shape, size step, layout-unit size (`getBBox()`), centre (layout units) and icon. */
+export async function markBoxes(page: Page, at?: Scope): Promise<MarkBox[]> {
+  return within(page, at).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).map((g) => {
+    const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
+    const mark = g.querySelector('[data-node-mark]') as SVGGraphicsElement | null;
+    if (!mark) return { k, shape: g.getAttribute('data-shape'), step: g.getAttribute('data-size-step'), mode: null, w: -1, h: -1, cx: NaN, cy: NaN, scale: NaN, icon: false, centreRing: false };
+    const bb = mark.getBBox();
+    const r = mark.getBoundingClientRect();
+    const scale = bb.width > 0 ? r.width / bb.width : 1;
+    return {
+      k, shape: g.getAttribute('data-shape') ?? mark.getAttribute('data-shape'), step: g.getAttribute('data-size-step'), mode: g.getAttribute('data-mode'),
+      w: Math.round(bb.width * 100) / 100, h: Math.round(bb.height * 100) / 100, cx: (r.left + r.width / 2) / scale, cy: (r.top + r.height / 2) / scale, scale,
+      icon: !!mark.querySelector('[data-icon]') || !!g.querySelector('[data-node-mark] [data-icon], [data-node-mark] ~ [data-icon]'),
+      centreRing: !!g.querySelector('[data-centre-ring]'),
+    };
+  })).catch(() => []);
+}
+export async function markBox(page: Page, k: string, at?: Scope): Promise<MarkBox | null> {
+  return (await markBoxes(page, at)).find((b) => b.k === nfc(k)) ?? null;
+}
+/** The closest gap (layout units) between two mark boxes, and the pair. */
+export function closestGap(boxes: MarkBox[]): { gap: number; pair: string } {
+  let gap = Infinity, pair = '';
+  for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
+    const a = boxes[i], b = boxes[j];
+    const g = Math.max(Math.abs(a.cx - b.cx) - (a.w + b.w) / 2, Math.abs(a.cy - b.cy) - (a.h + b.h) / 2);
+    if (g < gap) { gap = g; pair = `${a.k} / ${b.k}`; }
+  }
+  return { gap, pair };
+}
+export type LabelInfo = {
+  k: string; shown: string | null; rank: number | null; text: string; box: { l: number; t: number; r: number; b: number } | null; fontPx: number; screenPx: number;
+  weight: string; fill: string; stroke: string; strokeWidth: string; paintOrder: string; visibility: string; icon: string | null; dimmed: boolean; opacity: number;
+};
+/** Every `[data-graph-label]` (R243) of the drawn nodes. */
+export async function graphLabels(page: Page, at?: Scope): Promise<LabelInfo[]> {
+  return within(page, at).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).flatMap((g) => {
+    const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
+    const l = g.querySelector('[data-graph-label]') as SVGGraphicsElement | null;
+    if (!l) return [];
+    const s = getComputedStyle(l);
+    const t = l.querySelector('text') as SVGGraphicsElement | null;
+    const r = (t ?? l).getBoundingClientRect();
+    const mark = g.querySelector('[data-node-mark]') as SVGGraphicsElement | null;
+    const scale = mark && mark.getBBox().width > 0 ? mark.getBoundingClientRect().width / mark.getBBox().width : 1;
+    let o = 1;
+    for (let p: Element | null = l; p && p.tagName.toLowerCase() !== 'svg'; p = p.parentElement) o *= Number(getComputedStyle(p).opacity || '1');
+    const fontPx = parseFloat(getComputedStyle(t ?? l).fontSize);
+    return [{
+      k, shown: l.getAttribute('data-label-shown'), rank: l.hasAttribute('data-label-rank') ? Number(l.getAttribute('data-label-rank')) : null,
+      text: (t?.textContent ?? '').normalize('NFC'), box: r.width > 0 ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null, fontPx, screenPx: fontPx * scale,
+      weight: s.fontWeight, fill: s.fill, stroke: s.stroke, strokeWidth: s.strokeWidth, paintOrder: s.paintOrder, visibility: getComputedStyle(t ?? l).visibility,
+      icon: l.querySelector('[data-icon]')?.getAttribute('data-icon') ?? null, dimmed: l.closest('[data-dimmed="true"]') !== null, opacity: Math.round(o * 100) / 100,
+    }];
+  })).catch(() => []);
+}
+export async function labelOf(page: Page, k: string, at?: Scope): Promise<LabelInfo | null> {
+  return (await graphLabels(page, at)).find((l) => l.k === nfc(k)) ?? null;
+}
+const hit = (a: { l: number; t: number; r: number; b: number }, b: { l: number; t: number; r: number; b: number }) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+/** FR-GRP-05 AC-10 invariants 1…3 on the drawn labels; `always` are the always-shown keys (the centre, hovered/focused). */
+export function labelInvariants(ls: LabelInfo[], always: string[]): string[] {
+  const out: string[] = [];
+  const on = ls.filter((l) => l.shown === 'true' && l.box);
+  for (const a of always) if (!ls.some((l) => l.k === nfc(a) && l.shown === 'true')) out.push(`${a}: always-shown label not shown`);
+  for (let i = 0; i < on.length; i++) for (let j = i + 1; j < on.length; j++) {
+    if (always.map(nfc).includes(on[i].k) && always.map(nfc).includes(on[j].k)) continue;
+    if (hit(on[i].box!, on[j].box!)) out.push(`shown labels overlap: ${on[i].k} / ${on[j].k}`);
+  }
+  for (const h of ls.filter((l) => l.shown !== 'true')) {
+    if (!h.box) { out.push(`${h.k}: hidden label has no box (visibility: hidden keeps it laid out)`); continue; }
+    if (!on.some((s) => hit(s.box!, h.box!) && ((s.rank ?? 1e9) < (h.rank ?? -1) || always.map(nfc).includes(s.k)))) out.push(`${h.k} (rank ${h.rank}) hidden without a higher-ranked overlap`);
+  }
+  if (!ls.length) out.push('no [data-graph-label]');
+  return out;
+}
+export type EdgeInfo = { pair: string; a: string; b: string; tier: string | null; highlighted: string | null; dimmed: string | null; stroke: string; width: number; dash: string; strokeOpacity: number; opacity: number; markers: number };
+/** Every `[data-graph-edge]` with R244's attributes and computed paint. */
+export async function edgeInfos(page: Page, at?: Scope): Promise<EdgeInfo[]> {
+  return within(page, at).evaluate((m) => ([...m.querySelectorAll('[data-graph-edge]')] as SVGElement[]).map((e) => {
+    const a = (e.getAttribute('data-a') ?? '').normalize('NFC'), b = (e.getAttribute('data-b') ?? '').normalize('NFC');
+    const s = getComputedStyle(e);
+    let o = 1;
+    for (let p: Element | null = e; p && p.tagName.toLowerCase() !== 'svg'; p = p.parentElement) o *= Number(getComputedStyle(p).opacity || '1');
+    return {
+      pair: a <= b ? `${a}|${b}` : `${b}|${a}`, a, b, tier: e.getAttribute('data-edge-tier'), highlighted: e.getAttribute('data-highlighted'), dimmed: e.getAttribute('data-dimmed'),
+      stroke: s.stroke, width: parseFloat(s.strokeWidth), dash: s.strokeDasharray, strokeOpacity: Math.round(Number(s.strokeOpacity) * 100) / 100, opacity: Math.round(o * 100) / 100,
+      markers: [s.markerStart, s.markerEnd, e.getAttribute('marker-start'), e.getAttribute('marker-end')].filter((x) => x && x !== 'none').length,
+    };
+  })).catch(() => []);
+}
+/** One edge's tier (`data-edge-tier`) between two README keys, or null. */
+export async function edgeTier(page: Page, x: string, y: string, at?: Scope): Promise<string | null> {
+  const all = await edgeInfos(page, at);
+  const alt = (k: string) => [nfc(k), k.startsWith('tag:') ? nfc(k.slice(4)) : nfc(k)];
+  const e = all.find((d) => alt(x).some((p) => alt(y).some((q) => (d.a === p && d.b === q) || (d.a === q && d.b === p))));
+  return e ? e.tier : null;
+}
+/** The centre node's mark centre (layout units). */
+export async function ringCentre(page: Page, at?: Scope): Promise<{ x: number; y: number } | null> {
+  const c = (await markBoxes(page, at)).find((b) => b.step === 'centre');
+  return c ? { x: c.cx, y: c.cy } : null;
+}
+/** The two runtime notes of graph.md part four "Fixtures" (cut lengths), written into a vault's files. */
+export const CUT = { dve: 'Pages/Dvě otázky před rozhodnutím o rozpočtu.md', kratke: 'Pages/Krátké eseje o učení a paměti.md' } as const;
+export function writeCutNotes(files: Record<string, string>, o: { nfd?: boolean } = {}) {
+  const t = (s: string) => (o.nfd ? s.normalize('NFD') : s);
+  files[nfc(CUT.dve)] = `---\ntype: page\ntitle: ${t('Dvě otázky před rozhodnutím o rozpočtu')}\n---\nSouvisí s [[Plán čtvrtletí]].\n`;
+  files[nfc(CUT.kratke)] = `---\ntype: page\ntitle: ${t('Krátké eseje o učení a paměti')}\n---\nViz [[Rozpočet 2027]].\n`;
 }

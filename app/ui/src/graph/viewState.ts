@@ -4,7 +4,7 @@
 import { region } from '../i18n/collate';
 import type { PreviewTarget } from '../preview/types';
 import type { RelationNames } from './graphModel';
-import type { EdgeKindDto, GraphNodeDto } from './types';
+import type { GraphNodeDto, GraphViewStateDto } from './types';
 
 /** D-912: Loading shows only when no answer came this long after the request. */
 export const LOADING_AFTER = 300;
@@ -12,11 +12,11 @@ export const LOADING_AFTER = 300;
 export const DEBOUNCE = 300;
 /** D-985: ⌘-scroll / pinch zoom limits and step. */
 export const ZOOM_MIN = 0.25, ZOOM_MAX = 4, ZOOM_STEP = 1.25;
-export const KIND_KEYS: EdgeKindDto[] = ['link', 'relation', 'embed', 'tag'];
 
 export const validDepth = (d: unknown): 1 | 2 | 3 => (d === 1 || d === 2 || d === 3 ? d : 1);
 export const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-export const kindsOf = (v: unknown): EdgeKindDto[] => strings(v).filter((k): k is EdgeKindDto => (KIND_KEYS as string[]).includes(k));
+/** D-2832: `Size nodes by links` is on unless the stored value is `false`. */
+export const sizeOn = (v: GraphViewStateDto | undefined): boolean => v?.sizeByLinks !== false;
 export const stemOf = (p: string) => (p.split('/').pop() ?? p).replace(/\.md$/, '');
 export const fmt = (n: number) => new Intl.NumberFormat(region() ?? 'en-US').format(n);
 export const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -38,3 +38,14 @@ export function relationNames(types: { key: string }[]): RelationNames {
 export const targetOf = (n: GraphNodeDto): PreviewTarget => (n.typeKey === 'tag'
   ? { kind: 'tag', key: n.tagKey ?? n.title, path: n.path ?? '', fragment: null }
   : { kind: 'note', path: n.path ?? '', fragment: null });
+
+/** Slice GR-1 (v1-graph §19.5, D-2855): the next stored state of one view: `prev` without `view` and `hiddenKinds`
+ *  (other unknown keys kept, §5), then `patch`. A patch key set to `undefined` removes that key (Default's `preset`). */
+export function nextGraphState(prev: Record<string, unknown> | undefined, patch: Partial<Pick<GraphViewStateDto, 'depth' | 'hiddenTypes' | 'sizeByLinks' | 'preset'>>): GraphViewStateDto {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(prev ?? {})) if (k !== 'view' && k !== 'hiddenKinds') out[k] = v;
+  for (const [k, v] of Object.entries(patch)) {
+    if (v === undefined) delete out[k]; else out[k] = v;
+  }
+  return out as GraphViewStateDto;
+}

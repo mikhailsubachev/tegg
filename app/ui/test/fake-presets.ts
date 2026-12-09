@@ -1,4 +1,5 @@
-// Fake core, slice G3 (docs/contracts/v1-graph.md §16.6): `graph_presets_get` and `graph_presets_apply` over the fake's
+// Fake core, slice G3 (docs/contracts/v1-graph.md §16.6; slice GR-1 §19.6, §19.9: no kinds in ops or listed presets,
+// every `hidden-kinds` line kept byte for byte and never added, D-2831, D-2880): `graph_presets_get` and `graph_presets_apply` over the fake's
 // `.tegg/graph.yml`, a TypeScript twin of §16.1's parser and patcher (R118 read and write rules), checked against the
 // Rust module on every tests/fixtures/graph-presets/ input and expected/ output (app/test/graph_presets.ac.test.ts and
 // crates/tegg-core/tests/ac_graph_presets.rs read the same files). Runs in Node (installFakeCore exposes it to the page
@@ -22,7 +23,6 @@ export type PresetsRead = Omit<GraphPresetsDto, 'version'>;
 
 const GRAPH_YML = '.tegg/graph.yml';
 const HEADER = '# Tegg graph filter presets (FR-GRP-02, D-906, D-907). Edit them in the graph\'s Preset menu.';
-const KINDS = ['link', 'relation', 'embed', 'tag'];
 const nfc = (s: string) => s.normalize('NFC');
 /** Unicode White_Space trim (not JS `trim`, which also strips U+FEFF), as the core. */
 const trimWs = (s: string) => s.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '');
@@ -100,8 +100,9 @@ function parsed(text: string | null, utf8 = true): Parsed {
     if (typeof o.name !== 'string' || trimWs(o.name) === '') return;
     const name = nfc(trimWs(o.name));
     if (low(name) === 'default' || listed.some((p) => low(p.name) === low(name))) return;
-    if (!isStrings(o['hidden-types']) || !isStrings(o['hidden-kinds'])) return;
-    listed.push({ name, hiddenTypes: ((o['hidden-types'] ?? []) as string[]).map(nfc), hiddenKinds: ((o['hidden-kinds'] ?? []) as string[]).map(nfc), item });
+    // D-2880 (CP-1): `hidden-kinds` is not interpreted; its shape isn't checked.
+    if (!isStrings(o['hidden-types'])) return;
+    listed.push({ name, hiddenTypes: ((o['hidden-types'] ?? []) as string[]).map(nfc), item });
   });
   const presets = listed.map(({ item: _i, ...p }) => p);
   return { read: { state: version > 1 ? 'newer' : 'ok', error: null, presets }, listed, hasVersion, value, doc: json, items };
@@ -125,7 +126,7 @@ function scalar(v: string): string {
 }
 const flowList = (vs: string[]) => `[${vs.map((v) => scalar(v)).join(', ')}]`;
 const dedupe = (vs: string[]) => [...new Set(vs.map(nfc))];
-/** Known values in `known`'s order (types: the core's type order; kinds: link, relation, embed, tag), then unknown
+/** Known values in `known`'s order (the core's type order), then unknown
  *  ones in their previous order, then new ones in the order given; NFC, deduplicated. */
 function ordered(keys: string[], known: string[], previous: string[]): string[] {
   const ks = dedupe(keys);
@@ -362,26 +363,25 @@ export function presetsPatch(text: string | null, op: PresetOpDto, typeOrder: st
     const e = validateName(name, listed, renaming);
     return e ? err(e.kind, `fake: ${e.kind}`, e.kind === 'NameTaken' ? { existing: e.existing } : {}) : null;
   };
-  const item = (d: number, k: number, name: string, ht: string[], hk: string[]) => [
-    `${' '.repeat(d)}-${' '.repeat(Math.max(1, k - d - 1))}name: ${scalar(name)}`, `${' '.repeat(d + 1 + Math.max(1, k - d - 1))}hidden-types: ${flowList(ht)}`, `${' '.repeat(d + 1 + Math.max(1, k - d - 1))}hidden-kinds: ${flowList(hk)}`,
+  const item = (d: number, k: number, name: string, ht: string[]) => [
+    `${' '.repeat(d)}-${' '.repeat(Math.max(1, k - d - 1))}name: ${scalar(name)}`, `${' '.repeat(d + 1 + Math.max(1, k - d - 1))}hidden-types: ${flowList(ht)}`,
   ];
 
   // The operation after validation: what the parse-back check expects of the `presets` list.
-  type Want = { op: 'save'; name: string; types: string[]; kinds: string[] } | { op: 'update'; raw: number; types: string[]; kinds: string[]; t: boolean; k: boolean } | { op: 'rename'; raw: number; to: string } | { op: 'delete'; raw: number };
+  type Want = { op: 'save'; name: string; types: string[] } | { op: 'update'; raw: number; types: string[] } | { op: 'rename'; raw: number; to: string } | { op: 'delete'; raw: number };
   let want: Want;
   switch (op.op) {
     case 'save': {
       const bad = named(op.name);
       if (bad) return bad;
-      want = { op: 'save', name: nfc(trimWs(op.name)), types: ordered(op.hiddenTypes, typeOrder, []), kinds: ordered(op.hiddenKinds, KINDS, []) };
+      want = { op: 'save', name: nfc(trimWs(op.name)), types: ordered(op.hiddenTypes, typeOrder, []) };
       break;
     }
     case 'update': {
       const x = find(op.name);
       if (!x) return err('NoSuchPreset', `fake: no preset ${op.name}`);
-      const t = !sameSet(op.hiddenTypes, x.hiddenTypes), k = !sameSet(op.hiddenKinds, x.hiddenKinds);
-      if (!t && !k) return done(text!); // D-1114
-      want = { op: 'update', raw: x.item, types: ordered(op.hiddenTypes, typeOrder, x.hiddenTypes), kinds: ordered(op.hiddenKinds, KINDS, x.hiddenKinds), t, k };
+      if (sameSet(op.hiddenTypes, x.hiddenTypes)) return done(text!); // D-1114, types only (§19.6)
+      want = { op: 'update', raw: x.item, types: ordered(op.hiddenTypes, typeOrder, x.hiddenTypes) };
       break;
     }
     case 'rename': {
@@ -404,7 +404,7 @@ export function presetsPatch(text: string | null, op: PresetOpDto, typeOrder: st
 
   if (text === null) {
     if (want.op !== 'save') return err('NoSuchPreset', 'fake: no presets file');
-    return done([HEADER, 'version: 1', 'presets:', ...item(2, 4, want.name, want.types, want.kinds)].join('\n') + '\n');
+    return done([HEADER, 'version: 1', 'presets:', ...item(2, 4, want.name, want.types)].join('\n') + '\n');
   }
 
   // A UTF-8 BOM stays first: the lines are patched without it.
@@ -419,7 +419,7 @@ export function presetsPatch(text: string | null, op: PresetOpDto, typeOrder: st
   switch (want.op) {
     case 'save': {
       const last = lay.items[lay.items.length - 1];
-      const add = item(last ? last.dash : 2, last ? last.keys : 4, want.name, want.types, want.kinds);
+      const add = item(last ? last.dash : 2, last ? last.keys : 4, want.name, want.types);
       if (last) insertAfter(L, last.end, add, nl);
       else if (lay.presets !== null) {
         const body = L[lay.presets].text;
@@ -439,19 +439,16 @@ export function presetsPatch(text: string | null, op: PresetOpDto, typeOrder: st
       const it = lay.items[want.raw];
       const il = L.slice(it.start, it.end + 1);
       const ilt = il.map((l) => l.text);
-      const found: [KeyAt, string][] = [];
-      const add: string[] = [];
-      for (const [key, values, changed] of [['hidden-types', want.types, want.t], ['hidden-kinds', want.kinds, want.k]] as const) {
-        const at = findKey(ilt, it.keys, key);
-        if (at) { if (changed) found.push([at, flowList(values)]); continue; }
+      // Only the `hidden-types` value range changes; every `hidden-kinds` line keeps its bytes (D-2831).
+      const at = findKey(ilt, it.keys, 'hidden-types');
+      if (at) spliceLines(il, at.line, at.end, [`${at.prefix}${flowList(want.types)}${at.tail}`], nl);
+      else {
         // YAML read the key but the scanner can't find it (the core's `old_has`): the file isn't patched.
         const raw = p.items[want.raw];
-        if (raw && typeof raw === 'object' && Object.prototype.hasOwnProperty.call(raw, key)) return unpatchable();
-        add.push(`${' '.repeat(it.keys)}${key}: ${flowList(values)}`);
+        if (raw && typeof raw === 'object' && Object.prototype.hasOwnProperty.call(raw, 'hidden-types')) return unpatchable();
+        // G3's rule as the core (GR-1 BP-1): after the item's last line.
+        insertAfter(il, il.length - 1, [`${' '.repeat(it.keys)}hidden-types: ${flowList(want.types)}`], nl);
       }
-      found.sort((a, b) => b[0].line - a[0].line);
-      for (const [at, v] of found) spliceLines(il, at.line, at.end, [`${at.prefix}${v}${at.tail}`], nl);
-      if (add.length) insertAfter(il, il.length - 1, add, nl);
       L.splice(it.start, it.end - it.start + 1, ...il);
       break;
     }
@@ -496,19 +493,32 @@ export function presetsPatch(text: string | null, op: PresetOpDto, typeOrder: st
   if (!same(nd.version, p.hasVersion ? od.version : 1)) return unpatchable();
   const expected: unknown[] = structuredClone(p.items);
   switch (want.op) {
-    case 'save': expected.push({ name: want.name, 'hidden-types': want.types, 'hidden-kinds': want.kinds }); break;
-    case 'update': {
-      const o = expected[want.raw] as Record<string, unknown>;
-      for (const [key, values, changed] of [['hidden-types', want.types, want.t], ['hidden-kinds', want.kinds, want.k]] as const) {
-        if (!(key in o) || changed) o[key] = values;
-      }
-      break;
-    }
+    case 'save': expected.push({ name: want.name, 'hidden-types': want.types }); break;
+    case 'update': (expected[want.raw] as Record<string, unknown>)['hidden-types'] = want.types; break;
     case 'rename': (expected[want.raw] as Record<string, unknown>).name = want.to; break;
     case 'delete': expected.splice(want.raw, 1); break;
   }
   if (!Array.isArray(nd.presets) || !same(nd.presets, expected)) return unpatchable();
+  // §19.6's read-back check (FR-FMT-07 AC-43): every kept item's `hidden-kinds` lines byte-identical, none added.
+  const before = kindsBlocks(text.slice(bom.length), p), after = kindsBlocks(next.slice(bom.length), back);
+  if (!before || !after) return unpatchable();
+  if (want.op === 'save') before.push(null);
+  if (want.op === 'delete') before.splice(want.raw, 1);
+  if (!same(before, after)) return unpatchable();
   return done(next);
+}
+
+/** Each raw item's `hidden-kinds` lines (the key line and its block lines), null when it has none; null when the text
+ *  can't be scanned. */
+function kindsBlocks(text: string, p: Parsed): (string | null)[] | null {
+  const lines = splitLines(text).map((l) => l.text);
+  const lay = layout(lines, p);
+  if (!lay) return null;
+  return lay.items.map((it) => {
+    const il = lines.slice(it.start, it.end + 1);
+    const at = findKey(il, it.keys, 'hidden-kinds');
+    return at ? il.slice(at.line, at.end + 1).join('\n') : null;
+  });
 }
 
 // ------------------------------------------------------------------------------------------------ the fake's entry

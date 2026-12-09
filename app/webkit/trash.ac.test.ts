@@ -295,7 +295,7 @@ test('fr_his_01_ac6_open_from_the_trash_read_only', async ({ page }) => {
   await page.keyboard.press('Meta+BracketLeft'); // the app's Back (FR-NAV-03); the browser's history isn't the app's (D-632)
   await gotoTrash(page);
   await click(trashRow(page, TM.t3).getByRole('button', { name: 'Smazaný obrázek', exact: true }), 'the image row');
-  await must(main(page).getByRole('img', { name: 'Smazaný obrázek', exact: true }), 'the image shows (R76)', 3000);
+  await must(main(page).getByRole('img', { name: 'Smazaný obrázek', exact: true }), 'the image shows (R76)', 8000); // D-2899 (BP-21): 8 s under the gate's 6 workers
 });
 
 // ------------------------------------------------------------------------------------------------ AC-7

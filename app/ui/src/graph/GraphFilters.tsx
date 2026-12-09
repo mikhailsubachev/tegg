@@ -1,7 +1,6 @@
 // Slice G1 (docs/contracts/v1-graph.md §4; graph.md R109; D-910, D-977): the filter list, which is also the legend:
-// Types (`All`, `None`, one checkbox per type in the D-977 order with its swatch, plural name and count), Connections
-// (the four kinds, a checkbox and a label each, no line sample since D-1167) and `Size nodes by links`. G3's preset
-// control sits above Types (R119).
+// Types (`All`, `None`, one checkbox per type in the D-977 order with its swatch, plural name and count) and `Size nodes
+// by links`. G3's preset control sits above Types (R119). Slice GR-1 (v1-graph §19.4.5; D-2831): no `Connections`.
 // Slice G2 (v1-graph §15.2): the `popover` variant (the right panel's `Depth and filters`) starts with the `Depth`
 // radiogroup and ends with the note `graph.panel.filtersNote`; G3's preset row goes after `Depth`.
 import { t } from '../i18n/catalog';
@@ -9,19 +8,14 @@ import { chipIcon, chipTypes } from '../links/icons';
 import { Icon } from '../shell/Icon';
 import { typeColour } from './graphModel';
 import { region } from '../i18n/collate';
-import type { EdgeKindDto } from './types';
-
-export const KINDS: [EdgeKindDto, string][] = [['link', 'graph.kind.links'], ['relation', 'graph.kind.relations'], ['embed', 'graph.kind.embeds'], ['tag', 'graph.kind.tags']];
 
 export type FilterProps = {
   typeCounts: [string, number][];
   hiddenTypes: string[];
-  hiddenKinds: EdgeKindDto[];
   sizeByLinks: boolean;
   disabled: boolean;
   onType: (key: string, visible: boolean) => void;
   onAll: (visible: boolean) => void;
-  onKind: (kind: EdgeKindDto, visible: boolean) => void;
   onSize: (on: boolean) => void;
   allRef?: React.RefObject<HTMLButtonElement | null>;
   /** G3 (R119): the preset control, first in the column. */
@@ -98,17 +92,6 @@ export function GraphFilters(p: FilterProps) {
             </label>
           );
         })}
-      </fieldset>
-      {/* D-1167: one edge style, so the kinds have a checkbox and a label, no line sample. */}
-      <fieldset className="graph-fieldset">
-        <legend>{t('graph.connections')}</legend>
-        {KINDS.map(([kind, label]) => (
-          <label key={kind} className="graph-kind-row">
-            <input type="checkbox" data-command={`graph.kind.${kind}`} checked={!p.hiddenKinds.includes(kind)} aria-disabled={off}
-              onChange={(e) => { if (p.disabled) { e.preventDefault(); return; } p.onKind(kind, e.currentTarget.checked); }} />
-            <span>{t(label)}</span>
-          </label>
-        ))}
       </fieldset>
       <label className="graph-size-row">
         <input type="checkbox" data-command="graph.sizeByLinks" checked={p.sizeByLinks} aria-disabled={off}

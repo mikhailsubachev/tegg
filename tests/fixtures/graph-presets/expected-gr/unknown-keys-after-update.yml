@@ -7,7 +7,7 @@ presets:
   - name: "Lidé: schůzky"
     poznámka: jen lidé a porady
     hidden-types: [page, task, quick-note, tag]
-    hidden-kinds: [embed, tag]   # bez vložení
+    hidden-kinds: [embed]   # bez vložení
   - name: Bez štítků
     hidden-types: [tag]
     hidden-kinds: []

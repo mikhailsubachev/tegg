@@ -43,7 +43,8 @@ fn names(p: &GraphPresets) -> Vec<String> {
     p.presets.iter().map(|x| x.name.clone()).collect()
 }
 fn preset(name: &str, t: &[&str], k: &[&str]) -> GraphPreset {
-    GraphPreset { name: nfc(name), hidden_types: strs(t), hidden_kinds: strs(k) }
+    let _ = k; // slice GR (v1-graph §19.6): kinds aren't part of a listed preset
+    GraphPreset { name: nfc(name), hidden_types: strs(t) }
 }
 fn changed(a: &BTreeMap<String, Entry>, b: &BTreeMap<String, Entry>) -> Vec<String> {
     let keys: std::collections::BTreeSet<&String> = a.keys().chain(b.keys()).collect();
@@ -111,7 +112,7 @@ fn fr_grp_02_ac14_save_as_new_creates_the_file_once() {
     assert!(disk(&root, YML).is_none(), "reading creates nothing");
     let before = snapshot(&root);
     let saved = ok!(core.graph_presets_apply(None, save("Bez štítků", &["tag"], &[])), "the first save (base none)");
-    assert_eq!(disk(&root, YML), Some(fx("expected/created.yml")), "byte-identical to expected/created.yml");
+    assert_eq!(disk(&root, YML), Some(fx("expected-gr/created.yml")), "byte-identical to expected-gr/created.yml (slice GR-1, D-2831)");
     assert_eq!(changed(&before, &snapshot(&root)), yml_only(), "exactly one file created");
     assert_eq!((saved.state.clone(), names(&saved)), (PresetsState::Ok, strs(&["Bez štítků"])), "the new state lists it");
     assert!(saved.version.is_some(), "with the new file's version");
@@ -198,7 +199,7 @@ fn fr_grp_02_ac16_delete_keeps_the_file_and_the_filters() {
     let s = ok!(core.graph_presets_apply(r.version.clone(), save("Nová", &["tag"], &[])), "a save after deleting all");
     assert_eq!(names(&s), strs(&["Nová"]), "replaces `presets: []`");
     let text = disk_s(&root, YML).unwrap_or_default();
-    assert!(text.ends_with("presets:\n  - name: Nová\n    hidden-types: [tag]\n    hidden-kinds: []\n") && !text.contains("[]\n  - name"), "the item replaces `presets: []`: {text}");
+    assert!(text.ends_with("presets:\n  - name: Nová\n    hidden-types: [tag]\n") && !text.contains("[]\n  - name"), "the item replaces `presets: []`: {text}");
 
     let sb2 = sandbox();
     let root2 = vault_fx(&sb2, "unknown-keys.yml");
@@ -238,14 +239,14 @@ fn fr_grp_02_ac18_presets_store_hidden_keys_and_keep_unknown_ones() {
     let core = open(&root, &sb.dirs);
     let valid = fxs("valid.yml");
     let r = ok!(apply_fresh(&core, update("Jen vztahy", &["recept", "kniha", "tag", "osoba", "page"], &["tag", "link"])), "update Jen vztahy");
-    let want = line_set(&line_set(&valid, 8, Some("    hidden-types: [page, osoba, tag, recept, kniha]")), 9, Some("    hidden-kinds: [link, tag]"));
-    assert_eq!(disk_s(&root, YML), Some(want), "types in the D-977 order then unknown keys as given; kinds link, relation, embed, tag (R118)");
+    let want = line_set(&valid, 8, Some("    hidden-types: [page, osoba, tag, recept, kniha]"));
+    assert_eq!(disk_s(&root, YML), Some(want), "types in the D-977 order then unknown keys as given; the kinds line keeps its bytes (slice GR-1, D-2831)");
     assert_eq!(r.presets[0], preset("Bez štítků", &["tag", "kniha"], &[]), "Bez štítků keeps `kniha`");
     assert_eq!(r.presets[2].hidden_types.last().cloned(), Some("recept".to_string()), "Lidé a schůzky keeps `recept`");
     let r = ok!(core.graph_presets_apply(r.version.clone(), save("Výběr", &["kniha", "schůzka", "daily-note", "neznámý"], &["tag", "relation"])), "save Výběr");
     let text = disk_s(&root, YML).unwrap_or_default();
     assert!(
-        text.ends_with("  - name: Výběr\n    hidden-types: [daily-note, schůzka, kniha, neznámý]\n    hidden-kinds: [relation, tag]\n"),
+        text.ends_with("  - name: Výběr\n    hidden-types: [daily-note, schůzka, kniha, neznámý]\n"),
         "save writes the keys in R118's order, unknown ones in their given order: {text}"
     );
     assert_eq!(r.presets.len(), 4, "listed last");
@@ -320,10 +321,10 @@ fn fr_grp_02_ac20_invalid_entries_are_skipped_and_kept() {
     let step1 = line_set(&entries, 4, Some("  - name: Lidé 2"));
     assert_eq!(disk_s(&root, YML), Some(step1.clone()), "only line 4 changes");
     let r = ok!(core.graph_presets_apply(r.version.clone(), update("Bez druhů", &["task", "page"], &[])), "update Bez druhů");
-    let step2 = lines_insert_after(&line_set(&step1, 25, Some("    hidden-types: [page, task]")), 25, &["    hidden-kinds: []"]);
-    assert_eq!(disk_s(&root, YML), Some(step2.clone()), "line 25 rewritten and `    hidden-kinds: []` added after the item's last line");
+    let step2 = line_set(&step1, 25, Some("    hidden-types: [page, task]"));
+    assert_eq!(disk_s(&root, YML), Some(step2.clone()), "line 25 rewritten; no `hidden-kinds` line added (slice GR-1, D-2831)");
     ok!(core.graph_presets_apply(r.version.clone(), delete("Neznámé spoje")), "delete Neznámé spoje");
-    let step3 = lines_cut(&step2, 27, 29);
+    let step3 = lines_cut(&step2, 26, 28);
     assert_eq!(disk_s(&root, YML), Some(step3.clone()), "only Neznámé spoje's lines removed");
     for kept in ["  - name: lidé\n", "  - name: Default\n", "  - name: \"   \"\n", "  - hidden-types: [task]\n", "  - name: Špatný seznam\n    hidden-types: tag\n", "  - name: 42\n"] {
         assert!(step3.contains(kept), "the skipped entry {kept:?} stays byte for byte");
@@ -488,7 +489,7 @@ fn kill_child(root: &Path, app: &Path, ready: &Path) -> ! {
     while start.elapsed() < Duration::from_secs(20) {
         i += 1;
         let t: Vec<String> = if i % 2 == 0 { strs(&["tag", "kniha"]) } else { strs(&["kniha"]) };
-        match core.graph_presets_apply(base.clone(), PresetOp::Update { name: nfc("Bez štítků"), hidden_types: t, hidden_kinds: vec![] }) {
+        match core.graph_presets_apply(base.clone(), PresetOp::Update { name: nfc("Bez štítků"), hidden_types: t }) {
             Ok(r) => base = r.version,
             Err(e) => {
                 std::fs::write(ready.with_extension("failed"), format!("{e:?}")).ok();
@@ -561,9 +562,9 @@ fn fr_syn_02_ac8_graph_yml_atomic_writes_survive_sigkill() {
 fn fr_fmt_07_ac27_graph_yml_minimal_patches() {
     let cases: [(PresetOp, &str); 4] = [
         (rename("Bez štítků", "Bez tagů"), "expected/unknown-keys-after-rename.yml"),
-        (update("Lidé: schůzky", &["page", "task", "quick-note", "tag"], &["embed", "tag"]), "expected/unknown-keys-after-update.yml"),
+        (update("Lidé: schůzky", &["page", "task", "quick-note", "tag"], &[]), "expected-gr/unknown-keys-after-update.yml"),
         (delete("Lidé: schůzky"), "expected/unknown-keys-after-delete.yml"),
-        (save("Jen vztahy", &[], &["link", "embed", "tag"]), "expected/unknown-keys-after-save.yml"),
+        (save("Jen vztahy", &[], &[]), "expected-gr/unknown-keys-after-save.yml"),
     ];
     for (op, want) in cases {
         for eol in ["LF", "CRLF"] {
@@ -597,7 +598,7 @@ fn fr_fmt_07_ac27_graph_yml_minimal_patches() {
     let core = open(&root, &sb.dirs);
     ok!(apply_fresh(&core, save("Nová", &[], &["tag"])), "no final newline: save");
     let text = disk_s(&root, YML).unwrap_or_default();
-    assert!(text.ends_with("    hidden-kinds: []\n  - name: Nová\n    hidden-types: []\n    hidden-kinds: [tag]"), "a save keeps the missing final newline missing: {text:?}");
+    assert!(text.ends_with("    hidden-kinds: []\n  - name: Nová\n    hidden-types: []"), "a save keeps the missing final newline missing: {text:?}");
 }
 
 // ------------------------------------------------------------------------------------------------ FR-FMT-12 AC-7
@@ -652,10 +653,11 @@ fn nfr_por_01_ac3_graph_yml_is_standard_yaml() {
     r = ok!(core.graph_presets_apply(r.version.clone(), update("true", &["page", "kniha"], &["link"])), "update");
     ok!(core.graph_presets_apply(r.version.clone(), delete("null")), "delete");
     let bytes = disk(&root, YML).unwrap_or_default();
-    let ours: Vec<(String, Vec<String>, Vec<String>)> = core.graph_presets().presets.into_iter().map(|p| (p.name, p.hidden_types, p.hidden_kinds)).collect();
+    let ours: Vec<(String, Vec<String>)> = core.graph_presets().presets.into_iter().map(|p| (p.name, p.hidden_types)).collect();
     assert_eq!(ours.len(), 10, "Tegg lists every saved preset (11 saved, one deleted)");
-    assert_eq!(yaml_npm(&bytes, &sb), Some(ours), "the `yaml` npm package reads the same presets Tegg lists");
-    for fixture in ["expected/created.yml", "expected/valid-after-update.yml", "expected/unknown-keys-after-save.yml"] {
+    let theirs = yaml_npm(&bytes, &sb).map(|l| l.into_iter().map(|(n, t, _)| (n, t)).collect::<Vec<_>>());
+    assert_eq!(theirs, Some(ours), "the `yaml` npm package reads the same presets Tegg lists");
+    for fixture in ["expected-gr/created.yml", "expected/valid-after-update.yml", "expected-gr/unknown-keys-after-save.yml"] {
         assert!(yaml_npm(&fx(fixture), &sb).is_some_and(|l| !l.is_empty()), "{fixture} is standard YAML");
     }
     let diff = changed(&before, &snapshot(&root));

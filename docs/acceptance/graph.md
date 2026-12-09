@@ -673,3 +673,405 @@ The graph side of the owner's v0.94 feedback ([ms6-v094-graph-previews.md](../fe
 
 **9 new criteria** (8 automated, 1 manual). Board `Graph` `STY` (edge styles) and the `Connections` samples on the boards `Graph`, `GraphPanel` B change with D-1167 (the owner's design update, not a test).
 
+---
+---
+
+# Part four: slice GR-1, the redesign and the removals (D-2830…D-2846)
+
+Slice **GR-1** of the graph redesign (plan `docs/plans/gr-graph-redesign-plan.md`; owner decisions D-2830…D-2846, BRD v1.364). D-2846 splits slice GR: **GR-1** is the new look of the local graph in the full view and in the panel, with the List view and the connection kinds removed; **GR-2** is the Graph display on type-page views ([views.md part seven](views.md#part-seven-slice-gr-2-a-graph-display-on-type-page-views-d-2838d-2844)). Boards (`design/edit-note-page/`, commit d4a8bc1d): `GraphRedesign` / `GraphRedesignDark` B (rules), C1…C3 (full view), D1 (panel); `Graph`, `GraphDetails`, `GraphPanel`, `GraphStates` (+ dark), redrawn. Where a board and a decision differ, the decision wins; where neither decides, a point goes to the owner (end of this part) and the criterion names it.
+
+**Status: approved, 2026-12-09.** The owner accepted AP-2260…AP-2271 (end of this part) as proposed: D-2847…D-2858 (BRD v1.365). Contract: `docs/contracts/v1-graph.md` §19 (approved: CP-1…CP-5 → D-2880…D-2884), which fixes the DOM attributes this part names; the contract's AC fixes AF-1…AF-3 (D-2885, BRD v1.366) are applied in R243 and FR-GRP-05 AC-10.
+
+Decisions this part carries out:
+- **D-2832**: icon tiles up to 14 drawn nodes, dots above; size by links on by default; labels by priority and overlap with a halo, cut at 22 or 18 characters; 1 px edges at 50 % or 22 %, the accent and 25 % dimming on hover and selection; no List view and no connection toggles, the walk follows every kind (D-904).
+- **D-2831**: a preset's kinds key in `.tegg/graph.yml` is ignored on read and kept byte for byte on write; new presets hold only the hidden types (amends D-907).
+- **D-2833**: no arrowheads (D-902 kept). **D-2834**: a dot never carries an icon. **D-2835**: up to 14 nodes depth 1 is on a ring; above 14 force-directed only, the centre pinned, seeded. **D-2836**: the panel uses the same label rules; the centre's label always shows. **D-2837**: no message about old kinds; tags are hidden only through the `Tags` type.
+- **D-2845**: `graph_neighbourhood` loses its kinds argument.
+
+These amend D-901, D-904, D-906, D-907, D-908, D-912, D-916, D-918, D-973, D-975, D-985 and D-1167.
+
+**Scope.** FR-GRP-01 (edges, layout, the cap's labels, the walk without kinds, the panel), FR-GRP-02 (no connection filter; presets of types only), FR-GRP-03 (the highlight), FR-GRP-05 (tiles, dots, labels), FR-GRP-07 (on by default, new sizes), FR-GRP-08 (pills among tiles and dots), FR-LNK-12 (the hover ring on tiles and dots), and GR-1's pieces of FR-SYN-06, FR-FMT-07, FR-UX-03, FR-UX-05, FR-UX-08 and NFR-OTH-02. Reference tables R242…R246.
+
+**Out of scope:** the Graph display on views (GR-2, views.md part seven); the Android graph (slice AND-5, D-2830, D-2833); the global graph (FR-GRP-04); tabs (D-970).
+
+**Risk tiers.** GR-1 still writes only `.tegg/graph.yml` (on a user's preset action) and `ui-state.json`.
+- **T1, data loss**: a preset write that drops, rewrites or adds a `hidden-kinds` line it didn't need to (D-2831), or any write to `graph.yml` because an old kinds key was read; a write when a stored `view` or `hiddenKinds` is read. Those criteria are marked **(T1)** and check bytes, mtime and inode.
+- **T2, silently wrong data**: a walk that still drops a kind (a stored `hiddenKinds` honoured), a neighbour missing from the highlight, a node at the wrong size step, a label showing a cut that hides which object it is, a preset that applies other types than it names.
+
+**Test layers, clock and fixtures** as parts one to three, with D-1164's rule (`preview.mode = click` stored unless a criterion says otherwise). "No stored state" now means **size by links on** (D-2832). The full view is Plán at depth 1 on the 820 × 640 canvas at 100 %; the panel is graph-panel.md's (288 px, canvas 260 px). New test files (proposal for the contract):
+
+| Layer | Files |
+| --- | --- |
+| L1 | `app/test/graph_gr_model.ac.test.ts` (marks and sizes, the label plan, the cut, the ring, the edge tiers, the highlight sets), `app/test/graph_gr_catalog.ac.test.ts` |
+| L2 | in `graph_gr_model.ac.test.ts`: the label-plan invariants on random positions and titles; in `crates/tegg-core/tests/ac_graph_presets_gr.rs`: the preset patcher keeps every `hidden-kinds` line |
+| L4 | `crates/tegg-index/tests/ac_graph_gr.rs` (the walk without kinds), `crates/tegg-core/tests/ac_graph_presets_gr.rs` (bytes) |
+| L5 | `app/webkit/graph_gr.ac.test.ts`, `app/webkit/graph_panel_gr.ac.test.ts` |
+| L6 | `app/e2e/graph_gr.ac.test.ts` |
+
+Fixtures:
+- `tests/fixtures/vaults/graph/` unchanged, with its short names and runtime hub.
+- Two runtime notes for the cut lengths (written into the temporary copy by the tests that name them, never committed): **Dvě otázky** `Pages/Dvě otázky před rozhodnutím o rozpočtu.md` (`type: page`, body `Souvisí s [[Plán čtvrtletí]].`; depth 1 from Plán) and **Krátké eseje** `Pages/Krátké eseje o učení a paměti.md` (`type: page`, body `Viz [[Rozpočet 2027]].`; depth 2 from Plán). With either one present Plán's counts change; only the criteria that name them use them.
+- `tests/fixtures/graph-presets/` unchanged, plus the new folder `expected-gr/` (README section "Expected outputs after slice GR"): `created.yml`, `valid-after-update-jen-vztahy.yml`, `unknown-keys-after-update.yml`, `unknown-keys-after-save.yml`, `entries-after-update-bez-druhu.yml`.
+
+Pixel and opacity rules are checked through the DOM, not screenshots: a mark's size is its `[data-node-mark]` element's `getBBox()` in the canvas's layout units (± 0.5, so the zoom doesn't change it); colours, opacities and widths are computed styles resolved against the theme's tokens; label overlap uses each label's `getBoundingClientRect()`.
+
+---
+
+## Reference tables (part four)
+
+### R242. Node marks and sizes (FR-GRP-05, FR-GRP-07, FR-GRP-08; D-2832, D-2834; boards `GraphRedesign` B, C1, C3)
+
+"Drawn nodes" is the number of `[data-graph-node]` elements the canvas draws, the centre and tag pills included (AP-2263). The same marks and sizes are drawn in the full view and in the panel (AP-2264).
+
+| | Up to 14 drawn nodes | Above 14 drawn nodes, at any depth (D-2832) |
+| --- | --- | --- |
+| Object node | `data-shape="tile"`: a rounded square, fill `--type-<c>-bg`, border `--type-<c>`, the type icon (`[data-icon]`, R109's icons) inside | `data-shape="dot"`: a circle filled with `--type-<c>`; **no** `[data-icon]` inside, at any zoom (D-2834) |
+| Sizes with `Size nodes by links` on (the default, D-2832) | `small` 28 px, `medium` 32 px, `large` 36 px (D-975's degree bands, R113) | `small` 10 px, `medium` 14 px, `large` 18 px |
+| Sizes with it off | `default` 28 px | `default` 10 px |
+| The centre | 38 px tile, `data-size-step="centre"`, with `[data-centre-ring]` in the accent (AP-2260); it doesn't grow with its degree | 16 px dot, `data-size-step="centre"`, with `[data-centre-ring]` |
+| Tag node | a pill as R113 (26 px high in the full view, 22 px in the panel, R114), its colours unchanged (AP-2263) | the same pill (AP-2263) |
+| Type in words | the tile's icon, the preview | the hover label's `[data-icon]` (R243) and the preview (D-2832) |
+
+`data-size-step` keeps R113's values (`centre`, `small`, `medium`, `large`, `default`). Every mark is centred on its node's layout position.
+
+### R243. Labels (FR-GRP-05; D-2832, D-2836; boards `GraphRedesign` B, C1, D1; AP-2261, AP-2262)
+
+| Part | Rule |
+| --- | --- |
+| Element | Each object node holds one `[data-graph-label]`, an SVG `<g>` holding the label's `<text>` (and in dot mode, on hover or focus, the type's `[data-icon]` before it; D-2885), with `data-label-shown` (`true` / `false`) and `data-label-rank` (1 = highest). The label's `font-size`, `font-weight`, `fill`, `stroke`, `stroke-width` and `paint-order` are set on `[data-graph-label]` and inherited by its `<text>` (D-2885). A hidden label is laid out but not painted (`visibility: hidden`), so its box can be measured. A tag pill's text is part of its mark and isn't a label (AP-2263). |
+| Text | The title (NFC). At depth 0 and 1: longer than 22 characters → its first 21 characters and `…` (22 in all); at depth ≥ 2: longer than 18 → its first 17 and `…` (18 in all). A character is a grapheme cluster of the NFC title (AP-2262). The node's accessible name keeps the full title (R109). |
+| Style | `font-size` 11.5 px on screen at every zoom (AP-2261); depth 0–1 `--text`, `font-weight` 500; depth ≥ 2 `--muted`, 400; a halo: `stroke` `--canvas`, `stroke-width` 3.5 px, `paint-order: stroke` (board B). Below its mark, the label box's top ≥ the mark's bottom + 4 px (FR-GRP-05 AC-3). |
+| Rank | 1 the centre; then the selected node and its neighbours; then the hovered or keyboard-focused node and its neighbours; then the other depth-1 nodes; then the rest. Within each step: vault-wide degree descending, then depth ascending, then the sort key (§1.6) (AP-2262). |
+| Rule | Walk the labels by rank; a label is shown when its on-screen box doesn't intersect the box of a label already shown; the centre's label and the hovered or keyboard-focused node's label are always shown and placed first (D-2836, D-2883, D-2885). The rule runs again on every zoom, pan end, hover, focus, selection and redraw, at the current zoom (AP-2261). No rule by count: D-985's "all labels up to 60, none above" and D-912's "labels hidden" go. |
+| Dots | In dot mode the hovered or keyboard-focused node's label is shown with its type's `[data-icon]` before the text (D-2832); no label carries an icon in tile mode. |
+| Panel | The same rules (D-2836): depth-1 labels may give way, the centre's never (board D1). R114's 96 px cut goes. |
+
+### R244. Edges and the highlight (FR-GRP-01, FR-GRP-03; D-2832, D-2833; board `GraphRedesign` B, C2; AP-2260)
+
+| Part | Rule |
+| --- | --- |
+| Every edge | One `[data-graph-edge]` per pair (D-902), `stroke` `--muted`, `stroke-width` 1 in the canvas's units, no dash, no marker, no arrowhead (D-2833); every kind and every mix of kinds alike. `data-kinds` and `data-style` stay as data (D-1177). |
+| Tiers | `data-edge-tier="spoke"` for an edge between the centre and a depth-1 node: `stroke-opacity` 0.5. Every other edge (between two depth-1 nodes, AP-2270, or reaching depth ≥ 2) `data-edge-tier="rest"`: `stroke-opacity` 0.22. |
+| Highlight | While a node N is selected, or hovered or keyboard-focused with nothing selected (R120): each edge touching N has `data-highlighted="true"` and is drawn in the accent (AP-2260); every node other than N and its neighbours, with its label, and every edge not touching N, has `data-dimmed="true"` and computed `opacity` 0.25 (AP-2260). Nothing else changes; without a highlight no element has `data-dimmed` or `data-highlighted`. |
+
+### R245. Layout (FR-GRP-01; D-913, D-2832, D-2835; boards `GraphRedesign` C1, C3, D1; AP-2265, AP-2266)
+
+| Drawn nodes | Rule |
+| --- | --- |
+| Up to 14 | The depth-1 nodes sit on a circle around the centre: equal distance from the centre (± 1 px, layout units), in the result's node order (R121) clockwise from the top (−90°), evenly spaced at 360° / n (± 1°) (AP-2265). Depth-2 and depth-3 nodes, when the total is still 14 or fewer, are placed by the force layout with the ring held, each farther from the centre than the ring's radius (AP-2265). |
+| Above 14 | Force-directed only (d3-force), the centre pinned at the canvas's centre, seeded (D-913): FR-GRP-01 AC-19's determinism and rest rules hold. The link distance and repulsion are the contract's (plan §1.1: longer links, stronger repulsion); no criterion fixes their values. |
+| Always | No two node marks overlap: every pair of `[data-node-mark]` boxes is at least 2 px apart (AP-2266). The full view fits on the first paint when the graph is larger than the canvas (D-985, unchanged); the panel keeps its first-paint fit (graph-panel.md FR-GRP-01 AC-43). |
+
+### R246. What goes, and strings (FR-GRP-02, FR-UX-03, FR-UX-08, NFR-OTH-02; D-2831, D-2832, D-2837, D-2845; AP-2268, AP-2269)
+
+| Removed | Where |
+| --- | --- |
+| The `View` switch (`Graph` / `List`) and the `tree` `Local graph as a list` | the full view (R122) and the panel (R125) |
+| The `Connections` fieldset (`Links`, `Relations`, `Embeds`, `Tags`) | the full view's filter column and its `Filters` popover (R109), the panel's `Depth and filters` popover (R114) |
+| The all-hidden-by-filters state (`All <n> linked objects are hidden by the filters.`, `Show everything`) | R110, R115 (only types can hide everything now) |
+| `Graph: Show as list`, `Graph: Show as graph` (`graph.view.list`, `graph.view.graph`) | R123, R127 |
+| `hiddenKinds` in `GraphRequestDto` (D-2845), `hiddenKinds` and `view` in `GraphViewStateDto`, the kinds of `GraphPresetDto` | contract §1, §16 |
+
+Stored state: a `view` or `hiddenKinds` key under `vaults[<path>].graph.full` or `.panel` is ignored; it is never read into the view and is dropped by that view's next `ui_state_set` (AP-2268). `sizeByLinks` missing reads as `true` (D-2832).
+
+Strings removed: `graph.connections`, `graph.kind.links`, `graph.kind.relations`, `graph.kind.embeds`, `graph.kind.tags`, `graph.allHidden.filters`, `graph.showEverything`, `graph.view`, `graph.view.graph`, `graph.view.list`, `graph.list`, `cmd.graph.showList`, `cmd.graph.showGraph`.
+
+Strings changed (AP-2269):
+- `graph.canvas.help` `Use the arrow keys to move between nodes.`
+- `graph.preset.saveNote` `Saves the hidden types. Depth is not part of a preset.`
+- `graph.tooMany.showing` `Showing the {shown} most connected.`
+
+No new key: the hover label's icon is the type icon, not text.
+
+---
+
+An error of `graph_neighbourhood` other than `Cancelled` and `NotReady` shows `graph.error` `Couldn't draw the graph. Try again.` as `role="alert"` in place of the canvas, in the full view and the panel; the key is added to the graph catalog's set (D-2903).
+
+### FR-GRP-05 Tiles, dots and labels (adds to AC-1…AC-6 above and in graph-panel.md)
+
+- **AC-7** **Icon tiles up to 14 drawn nodes (R242; D-2832; T2).** No stored state. Plán at depth 1 (10 nodes):
+  1. Every object node has `data-shape="tile"` with one `[data-icon]` inside (FR-GRP-05 AC-1's icons) and the tile fill and border of its type colour.
+  2. Mark sizes (± 0.5): Plán 38 (`centre`, with `[data-centre-ring]`); Rozpočet and Zápis 32 (`medium`, degree 6); Shrnutí, Graf, Úkol, Den, Recept 28 (`small`). `#účty` and `#nápad` are pills 26 px high.
+  3. Depth 2 with the Tags type hidden (14 nodes, scenario b): every object node is a tile.
+  4. Another program then adding `Viz [[Plán čtvrtletí]].` to Osamělá makes 15 drawn nodes: within 2 s **every** node is a dot (`data-shape="dot"`), Plán 16, Rozpočet and Zápis 14, the others 10.
+  5. Depth 2 with every type (19 drawn: 14 object nodes and 5 pills, AP-2263) draws dots; depth 1 again draws tiles.
+
+  *(L5; L1 for the mark model)* Test: `fr_grp_05_ac7_tiles_up_to_fourteen_nodes`
+- **AC-8** **Dots carry no icon; the hover label and the preview do (R242, R243; D-2832, D-2834).** Plán at depth 2 (19 drawn, dot mode):
+  1. Each dot's fill is its type's `--type-<c>` (Rozpočet orange, Zápis teal, Jana purple, Úkol blue, Recept gray), in light and dark.
+  2. No dot contains a `[data-icon]` at 25 %, 100 %, 150 % and 400 % zoom.
+  3. Hovering Jana shows her label with the `user` `[data-icon]` before `Jana Nováková`; leaving her removes the icon. Focusing Jana with the arrows does the same.
+  4. A click on Jana shows the preview column with her type icon (FR-GRP-06 AC-2).
+  5. In tile mode (depth 1) no `[data-graph-label]` contains a `[data-icon]`.
+
+  *(L5)* Test: `fr_grp_05_ac8_dots_without_icons_hover_label_with_icon`
+- **AC-9** **Label text, style and halo (R243; D-2832; AP-2262).** On Plán's graph:
+  1. Every label is 11.5 px (computed `font-size` × the zoom's scale = 11.5 ± 0.1 on screen) at 50 %, 100 % and 250 % zoom (AP-2261).
+  2. At depth 2: the labels of Plán and the depth-1 nodes have `fill` `--text` and `font-weight` 500; Jana's, Smlouva's and the other depth-2 labels `--muted` and 400.
+  3. Every label has `stroke` `--canvas`, `stroke-width` 3.5 px and `paint-order` beginning with `stroke`, in light and dark.
+  4. With the runtime **Dvě otázky** (depth 1) its label reads `Dvě otázky před rozho…` (22 characters); with **Krátké eseje** (depth 2, through Rozpočet) its label reads `Krátké eseje o uč…` (18). Titles of exactly 22 (depth 1) or 18 (depth 2) characters aren't cut (L1). The accessible names stay `Dvě otázky před rozhodnutím o rozpočtu, Page` and `Krátké eseje o učení a paměti, Page`.
+  5. The same titles written in NFD (runtime renames) give the same NFC label text.
+
+  *(L1 for the cut; L5)* Test: `fr_grp_05_ac9_label_text_style_and_halo`
+- **AC-10** **Labels by priority, never overlapping (R243; D-2832, D-2836; AP-2261, AP-2262; T2).** For Plán at depths 1, 2 and 3, Rozcestník at depth 1 (41) and at depth 2 (150, the hub generated), each at zoom 50 %, 100 %, 150 % and 250 %:
+  1. Plán's (the centre's) label is shown (`data-label-shown="true"`, rank 1).
+  2. No two shown labels' `getBoundingClientRect()` boxes intersect, except the two always-shown labels (the centre's and the hovered or focused node's) with each other (D-2885).
+  3. Every hidden label's box intersects the box of at least one shown label with a lower `data-label-rank` or of an always-shown label (D-2885).
+  4. The ranks follow R243 (the test computes them from the result: depth, vault-wide degree, sort key).
+  5. Hovering a node whose label is hidden shows it at once (± 1 frame), since the hovered node's label is always shown (D-2883); leaving restores the earlier set.
+  6. Selecting Rozpočet gives Rozpočet rank 2 and its labelled neighbours the next ranks in R243's tie order: at depth 2 Zápis, Jana and Výdaje, ranks 3…5; at depth 1 Zápis, rank 3 (tag pills carry no label, AP-2263; D-2885). Each is shown unless it intersects a higher-ranked shown label.
+  7. Rozcestník at depth 2 shows more than the centre's label (the count rule is gone), and the cap banner says nothing about labels (FR-GRP-01 AC-53).
+
+  *(L1 for the label plan; L2: for random positions, titles and ranks, invariants 1…3 hold; L5)* Test: `fr_grp_05_ac10_labels_by_priority_never_overlap`
+- **AC-11** [manual] **Design review.** The owner compares the built full view (Plán at depths 1, 2 and 3, a selection, a hover, Rozcestník at depth 2) and the panel at widths 240, 288 and 480 px with the boards `GraphRedesign` B, C1…C3, D1, `Graph`, `GraphPanel`, `GraphDetails` and `GraphStates` in light and dark, and records each deviation as an issue or accepts it. *(manual)*
+
+### FR-GRP-07 Size by links on by default (D-2832; amends AC-1, AC-4)
+
+- **AC-5** **On by default, the new steps (R242; D-975; T2).**
+  1. With no stored state the full view's `Size nodes by links` is ticked, and so is the panel's. Nothing is written by reading the default.
+  2. Paprsek 01 at depth 1 (5 nodes, tiles): Rozcestník 36 (`large`, degree 40), `Uzel 01-a` and `Uzel 01-b` 32 (`medium`, 16), `Uzel 01-c` 28 (`small`), Paprsek 01 38 (`centre`).
+  3. Rozcestník at depth 1 (41 nodes, dots): Rozcestník 16 (`centre`, degree 40, not grown); every Paprsek 10 (`small`, degree 4). At depth 2 (150 dots) every `Uzel NN-a` and `Uzel NN-b` is 14 (`medium`).
+  4. `List 01-a-01`'s graph at depth 1: Široký is `large` (degree 160), 36 px as a tile.
+  5. Rozpočet is `medium` in every graph it is drawn in, at every depth, with the Tags type hidden too (FR-GRP-07 AC-3).
+
+  *(L5; L4 for the degrees)* Test: `fr_grp_07_ac5_size_by_links_on_by_default`
+- **AC-6** **Off when the user turns it off (D-906).** Unticking it in the full view writes `graph.full.sizeByLinks: false` once; every non-centre node is `default`: 28 px tiles at depth 1, 10 px dots at depth 2; the centre stays 38 / 16. A stored `sizeByLinks: false` is restored after a relaunch. The panel keeps its own value: `graph.panel` isn't written by the full view, and unticking in the panel writes only `graph.panel.sizeByLinks: false`. *(L5; L6 for the relaunch)* Test: `fr_grp_07_ac6_size_by_links_off_is_remembered_per_view`
+
+### FR-GRP-08 Tag pills among tiles and dots (adds to AC-1…AC-6)
+
+- **AC-7** **Pills stay pills (R242; D-909; AP-2263).** From Plán at depth 1 (tiles) and depth 3 (dots), `#Účty`, `#Finance`, `#Zdraví`, `#Archiv`, `#Cestování` and `#nápad` are `data-shape="pill"` with FR-GRP-08 AC-1's colours and text and 26 px high (22 px in the panel); their edges are drawn as every other edge (R244). Hiding the Tags type hides every pill; there is no other way to hide them (D-2837). Pills count toward the 14 of R242: Plán at depth 2 has 14 object nodes and 5 pills (19 drawn), so its object nodes are dots (FR-GRP-05 AC-7 (5)); `#účty` at depth 2 (14 drawn, pills included) draws tiles. *(L5)* Test: `fr_grp_08_ac7_tag_pills_stay_pills`
+
+### FR-GRP-01 Edges, layout, the cap and the walk (adds to AC-1…AC-50)
+
+- **AC-51** **Quiet edges in two tiers (R244; D-2832, D-2833; T2).** Plán at depth 2 (21 edges):
+  1. Every `[data-graph-edge]` has computed `stroke` `--muted`, `stroke-width` 1 (± 0.01, canvas units), `stroke-dasharray` `none`, no marker; there is exactly one per pair and no arrowhead element in the canvas.
+  2. E1…E9 (Plán to each depth-1 node) have `data-edge-tier="spoke"` and `stroke-opacity` 0.5; the other 12 (E10, E11, E12, E13, E14, E15, E16, E17, E18, E21, E22, E27) have `data-edge-tier="rest"` and 0.22. Zápis–Rozpočet (E16, both at depth 1) is `rest` (AP-2270).
+  3. In the panel at depth 1: E1…E9 0.5, E12 and E16 0.22, the same stroke and width.
+  4. `data-kinds` still lists each pair's kinds (Plán–Rozpočet `link relation`); the preview's connection line and the node descriptions still name the kinds in words (FR-GRP-06 AC-3, FR-UX-08 AC-1, unchanged).
+
+  *(L5 computed styles; L1 for the tiers)* Test: `fr_grp_01_ac51_quiet_edges_in_two_tiers`
+- **AC-52** **Depth 1 on a ring up to 14 nodes (R245; D-2835; AP-2265; T2).**
+  1. Plán at depth 1 (10 nodes): the 9 depth-1 nodes' mark centres are at equal distance from Plán's (± 1 px, layout units), at −90° + k × 40° (± 1°) for k = 0…8 in R121's order: Rozpočet at the top, then Zápis, Shrnutí, `#účty`, Den, `#nápad`, Graf, Recept, Úkol clockwise.
+  2. Plán at depth 2 with the Tags type hidden (14 nodes): the 7 depth-1 nodes are on a ring as in 1 (360° / 7); each of Jana, Výdaje, Petr, Smlouva, Bez hlavičky and Chybná is farther from Plán's centre than the ring's radius.
+  3. Den at depth 1 (3 nodes): Plán and Nákup on a ring, 180° apart (± 1°).
+  4. Above 14 (Plán at depth 2, 19 nodes): no ring is required; FR-GRP-01 AC-19 (seeded, the centre at the canvas's centre ± 0.5 px, at rest before the first paint) holds.
+  5. Two page loads give the same positions (± 0.01 px) in every case.
+
+  *(L1 with the real d3-force; L5)* Test: `fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen`
+- **AC-53** **The cap's banner no longer hides labels (D-912, D-2832; AP-2269).** With the hub generated, Rozcestník at depth 2 draws the same 150 nodes as FR-GRP-01 AC-15 (149 edges) and the banner `161 objects at depth 2.` `Showing the 150 most connected.` with `Depth 1 · 41`, `Filter types…` and `Show all`; labels follow R243 (FR-GRP-05 AC-10). Široký at depth 1 (161 drawn, no banner) labels the same way. *(L5)* Test: `fr_grp_01_ac53_cap_banner_without_hidden_labels`
+- **AC-54** **No two marks overlap (R245; AP-2266).** For Plán at depths 1–3, `#účty` at depth 2, Rozcestník at depths 1 and 2 and Široký at depth 1, in the full view and (where the panel draws it) the panel: every pair of `[data-node-mark]` boxes is at least 2 px apart in layout units. *(L1 with the real d3-force; L5)* Test: `fr_grp_01_ac54_no_two_marks_overlap`
+- **AC-55** **The walk follows every kind; old kinds are ignored (D-2832, D-2845, D-904; T2).**
+  1. `graph_neighbourhood` has no kinds parameter: the request recorded by the fake core is `{ centre, depth, hiddenTypes, cap, showAll }` with no `hiddenKinds` key, in the full view and in the panel (`{ centre: "Pages/Plán čtvrtletí.md", depth: 1, hiddenTypes: [], cap: 60, showAll: false }`).
+  2. Its results equal part one's "every kind visible" results for every centre and depth of the fixture README and for the type scenarios a, b, c, g and h (L4).
+  3. With `graph.full` holding `hiddenKinds: ["relation"]` (scenario d's old filter), Plán at depth 2 draws 19 nodes and 21 edges (not 16 and 17), the depth group shows no `hidden` status, and Jana, Petr and Výdaje are drawn.
+  4. With `graph.panel` holding `hiddenKinds: ["link", "embed", "tag"]`, the panel draws Plán's 10 nodes and 11 edges and the trigger reads `Depth 1`.
+  5. FR-GRP-01 AC-8 (the same answer twice and after a rebuild) holds with the new signature.
+
+  *(L4; L5)* Test: `fr_grp_01_ac55_walk_follows_every_kind`
+- **AC-56** **The panel draws the same marks and labels (R242, R243; D-2836; AP-2264).** On Plán's note with the panel on Graph:
+  1. At depth 1 (10 nodes): tiles of 38 / 32 / 28 px and pills 22 px high, as FR-GRP-05 AC-7 (layout units, before the first-paint scale).
+  2. At depth 2 (19 nodes): dots of 16 / 14 / 10 px.
+  3. At panel widths 240, 288 and 480 px and depths 1–3, Plán's label is shown; FR-GRP-05 AC-10's invariants 2 and 3 hold; no label is cut by width (R114's 96 px goes): Dvě otázky's label reads `Dvě otázky před rozho…`.
+  4. Graph-panel.md FR-GRP-01 AC-43's first-paint fit (every node inside a 12 px margin, the centre at the canvas's centre ± 0.5 px, at most 100 %) still holds, and a width change sends no `graph_neighbourhood`.
+
+  *(L5)* Test: `fr_grp_01_ac56_panel_draws_the_same_marks_and_labels`
+
+### FR-GRP-03 The highlight (R244; amends AC-1, AC-6)
+
+- **AC-10** **Selection and hover highlight in the accent, the rest at 25 % (D-2832; AP-2260; T2).**
+  1. On Plán at depth 2, a click on Rozpočet: its 6 edges (E1, E10, E11, E12, E13, E16) have `data-highlighted="true"` and the accent stroke; Rozpočet, Plán, Jana, Výdaje, `#účty`, `#finance` and Zápis have no `data-dimmed`; the other 12 nodes and the other 15 edges have `data-dimmed="true"` and computed `opacity` 0.25, the dimmed nodes' labels with them.
+  2. A click on empty canvas removes every `data-dimmed` and `data-highlighted`; every edge has its R244 tier opacity again.
+  3. In hover mode (and in click mode with nothing selected), resting on Rozpočet gives the same sets without selecting; leaving removes them.
+  4. In the panel at depth 1, a click on Rozpočet highlights E1, E12, E16, leaves Plán, Zápis and `#účty` undimmed and dims the other 6 nodes and 8 edges to 0.25.
+  5. With the focus moved by the arrows to Jana (nothing selected), Jana's 2 drawn edges (E10, E14) are highlighted and Rozpočet and Zápis undimmed (AP-935 = D-1095).
+
+  *(L5 computed styles; L1 for the sets)* Test: `fr_grp_03_ac10_highlight_in_the_accent_rest_at_a_quarter`
+
+### FR-GRP-02 No connection filter; presets of types (D-2831, D-2832, D-2837; adds to AC-1…AC-35)
+
+- **AC-36** **No connection toggles anywhere (R246).**
+  1. The full view's filter column holds, in order, the preset control, the fieldset `Types`, and `Size nodes by links`; there is no fieldset `Connections` and no checkbox named `Links`, `Relations` or `Embeds`; the only checkbox for tags is the Tags type row (`Tags`, its count, the pill swatch).
+  2. The same in the `Filters` popover at 800 × 500.
+  3. The panel's `Depth and filters` popover holds, in order, the `Depth` radiogroup, the preset row, `Types`, `Size nodes by links` and the note.
+
+  *(L5)* Test: `fr_grp_02_ac36_no_connection_toggles`
+- **AC-37** **Only the type filter hides everything (R110, R115; D-2837).** From Plán, `None` gives `All 9 linked objects are hidden by the type filter.` and `Show all types` (full view and panel); at depth 2 `All 18 …`. No state of either view shows `All <n> linked objects are hidden by the filters.` or a `Show everything` button, also with a stored `hiddenKinds` covering every kind. *(L5)* Test: `fr_grp_02_ac37_only_types_hide_everything`
+- **AC-38** **A preset applies its types only (D-2831; T2).** With `valid`:
+  1. `Jen vztahy` (types `[]`, kinds `[link, embed, tag]`) draws Plán's 10 nodes and 11 edges and shows `Preset: Jen vztahy` without `· modified`; the one `ui_state_set` writes `graph.full` with `hiddenTypes: []` and `preset: "Jen vztahy"` and no `hiddenKinds` key.
+  2. `Bez štítků` draws 8 nodes (scenario a), as before.
+  3. `· modified` compares the hidden types only: after `Jen vztahy`, hiding Tags shows `· modified`; showing them again removes it.
+  4. With `entries`, `Neznámé spoje` (kinds `[link, backlink]`) draws 10 nodes and `Bez druhů` hides Tasks (9 nodes).
+  5. The same in the panel, writing `graph.panel` only.
+  6. `.tegg/graph.yml` keeps its bytes, mtime and inode throughout.
+
+  *(L5; L1 for the model)* Test: `fr_grp_02_ac38_presets_apply_types_only`
+- **AC-39** **New presets don't write kinds (D-2831; T1).**
+  1. With no `graph.yml`, Tags hidden, `Save as new preset…` › `Bez štítků` creates `.tegg/graph.yml` byte-identical to `expected-gr/created.yml` (no `hidden-kinds` line), from the full view and from the panel.
+  2. With `unknown-keys`, saving `Jen vztahy` with no type hidden gives `expected-gr/unknown-keys-after-save.yml`: the two lines `  - name: Jen vztahy` and `    hidden-types: []` inserted after line 17, before `# konec`.
+  3. The Save dialog's note reads `Saves the hidden types. Depth is not part of a preset.` (AP-2269).
+
+  *(L4 for the bytes; L5)* Test: `fr_grp_02_ac39_new_presets_hold_types_only`
+- **AC-40** **`Update` keeps the old kinds line byte for byte (D-2831; T1).**
+  1. With `valid`, `Jen vztahy` applied, Tags hidden, `Update` writes once, byte-identical to `expected-gr/valid-after-update-jen-vztahy.yml`: only line 8 becomes `    hidden-types: [tag]`; line 9 `    hidden-kinds: [link, embed, tag]` stays.
+  2. With `unknown-keys`, updating `Lidé: schůzky` to the types `[page, task, quick-note, tag]` gives `expected-gr/unknown-keys-after-update.yml`: lines 9…12 become one flow line; line 13 `    hidden-kinds: [embed]   # bez vložení` keeps its bytes, comment included.
+  3. With `entries`, updating `Bez druhů` to `[page, task]` gives `expected-gr/entries-after-update-bez-druhu.yml`: line 25 changes, and no `hidden-kinds` line is added.
+  4. `Bez štítků`'s update still gives part two's `expected/valid-after-update.yml` (its `hidden-kinds: []` line kept); rename and delete still give part two's `unknown-keys-after-rename.yml`, `unknown-keys-after-delete.yml` and `valid-after-deleting-all.yml` (a deleted item's kinds line goes with it).
+  5. The same bytes from the panel.
+
+  *(L4 for the bytes; L5)* Test: `fr_grp_02_ac40_update_keeps_the_kinds_line`
+- **AC-41** **No message about old kinds (D-2837).** With `valid`, `unknown-keys` and `entries` in turn, opening the full view and the panel, opening the preset menu and applying each preset shows no alert, notice, `status` or description about kinds: the filter column, the popovers, the preset menu and its dialogs contain none of the words `Links`, `Relations`, `Embeds`, `kind`, `kinds` or `connections` (case-insensitive). *(L5)* Test: `fr_grp_02_ac41_no_message_about_old_kinds`
+
+### FR-LNK-12 The hover ring on tiles and dots (adds to AC-8…AC-23)
+
+- **AC-22** **The ring around the new marks (R120; D-917, D-1164; AP-2267).** In hover mode with nothing stored (1,000 ms): resting on Rozpočet at Plán's depth 1 shows `[data-hover-ring]` as a rounded square 5 px outside its 32 px tile (42 px ± 0.5), `--hl`, 2.5 px, with one running animation of 1,000 ms; at depth 2 around its 14 px dot as a circle 5 px outside it (24 px ± 0.5); on `#účty` a rounded rectangle 4 px outside the pill (R120). The same in the panel. Under Reduce motion the ring is drawn full at once (FR-UX-08 AC-4). *(L5)* Test: `fr_lnk_12_ac22_hover_ring_on_tiles_and_dots`
+
+### FR-UX-08 Without the List (D-2832; adds to AC-1…AC-32)
+
+- **AC-33** **No List view; a stored `view` is ignored (R246; AP-2268).**
+  1. The full view's toolbar has no `group` `View` and no button named `Graph` or `List`; the panel's toolbar holds the trigger and `Open full view` only.
+  2. No element with `role="tree"` appears on Plán's graph, in any R110 or R115 state, in either view.
+  3. With `graph.full.view: "list"` and `graph.panel.view: "list"` stored, both views draw the canvas; opening them writes nothing. The next `ui_state_set` of a view (a depth change) holds no `view` key for that view and leaves the other view's entry as it was.
+  4. The canvas's description is `Use the arrow keys to move between nodes.` (AP-2269).
+
+  *(L5; L6 for the relaunch with a stored `view`)* Test: `fr_ux_08_ac33_no_list_view`
+- **AC-34** **Dots are read like tiles (R121; D-916).** In dot mode (Plán at depth 2) every node's accessible name and description are exactly FR-UX-08 AC-1's (Jana `Jana Nováková, Osoba` / `3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 19.`); in the panel the same (graph-panel-g3.md FR-UX-08 AC-13). A cut label never changes the name. *(L5 computed accessible names and descriptions)* Test: `fr_ux_08_ac34_dots_are_read_like_tiles`
+- **AC-35** [manual] **VoiceOver session without the List.** With VoiceOver on in the built app, the owner tabs into Plán's graph at depths 1 and 2 (tiles and dots) in the full view and the panel, moves with the arrows, previews, opens, and applies a preset; each node is read as R121 says, and nothing mentions a List or connection kinds. Recorded in `qa/manual/`. *(manual)*
+
+### FR-UX-03 Commands and keys without the List (adds to AC-20…AC-63)
+
+- **AC-64** **No List commands; Tab order without the switch (R246; D-918).**
+  1. The registry has no `graph.view.list` or `graph.view.graph`; typing `Show as` in the palette on `graph/<path>` and on a note with the panel on Graph lists no graph command.
+  2. R123's preset commands and `Graph: Depth 1…3`, `Graph: Recenter` are listed as before.
+  3. In the panel, ⇧Tab from Plán's node focuses the `Depth and filters` trigger (the `View` switch is gone; Tab still skips `Open full view`, D-1156, D-1162).
+  4. FR-UX-03 AC-7 and AC-8 pass on both views.
+
+  *(L1 for the registry; L5)* Test: `fr_ux_03_ac64_no_list_commands`
+
+### FR-SYN-06 GR-1 writes nothing new (adds to AC-38…AC-61)
+
+- **AC-62** **Reading old state and old presets writes nothing (T1).** In the built app on a copy of the fixture with the hub generated, `unknown-keys` as `.tegg/graph.yml` and `ui-state.json` holding `graph.full` = `{ depth: 2, view: "list", hiddenKinds: ["relation"] }` and `graph.panel` = `{ view: "list", hiddenKinds: ["tag"] }`: a tour that opens the full view and the panel on Plán, Rozcestník and Osamělá, applies every preset and Default in both, hovers, selects, zooms to 150 % and 400 %, uses the arrows, and relaunches, leaves every vault file (`graph.yml` included) byte-, mtime- and inode-identical and creates nothing; `ui-state.json` is written only when the user changes depth, types, size or the preset. Then `Save as`, `Update`, `Rename` and `Delete` each write `.tegg/graph.yml` exactly once (FR-GRP-02 AC-39, AC-40). *(L6; L5 counts writes)* Test: `fr_syn_06_ac62_gr1_reads_old_state_without_writing`
+
+### FR-FMT-07 Old kinds keys survive (adds to AC-1…AC-42)
+
+- **AC-43** **Every `hidden-kinds` line outside a deleted item survives every write (D-2831; T1).** Property test: for random `graph.yml` files (part two's generator of FR-FMT-07 AC-27, with `hidden-kinds` in flow and block style, with trailing comments, CRLF, NFD, unknown kind values, missing in some items) and a random `save`, `update`, `rename` or `delete`, every `hidden-kinds` line (and block-list line under it) of an item that isn't deleted is byte-identical afterwards, no new `hidden-kinds` line appears, and the parsed presets' hidden types are the expected ones. *(L2; L4)* Test: `fr_fmt_07_ac43_kinds_lines_survive_every_write`
+
+### FR-UX-05 Themes (adds to AC-15…AC-32)
+
+- **AC-33** **The redesign in both themes.** In light and dark: Plán at depth 1 (tiles) and depth 2 (dots), each with Rozpočet selected and with Jana hovered, the panel at depth 1 and 2, and Rozcestník at depth 2: axe `color-contrast` zero violations outside `[data-dimmed="true"]` elements; FR-UX-05 AC-5 (no colour leaks); labels `--text` / `--muted` with the `--canvas` halo; edges `--muted`; the accent and the centre ring as AP-2260; each dot's fill against `--canvas` ≥ 3:1 (token check, WCAG 1.4.11) for the 9 type colours. *(L5; L1 tokens)* Test: `fr_ux_05_ac33_redesign_in_both_themes`
+
+### NFR-OTH-02 Strings (adds to AC-12…AC-30)
+
+- **AC-31** **R246's catalog changes.** The catalog has none of R246's removed keys and R246's changed texts; no new key; with the pseudo-locale every visible text and accessible name of both views is inside `⟦ ⟧` except titles, type names, tag names, relation names and preset names; plural forms still use `Intl.PluralRules`. *(L1; L5)* Test: `nfr_oth_02_ac31_gr1_strings`
+
+---
+
+## Real-app tests (part four; D-382)
+
+`app/e2e/graph_gr.ac.test.ts`: FR-GRP-02 AC-40 (1) on the built app (bytes, mtime and inode of `.tegg/graph.yml`), FR-UX-08 AC-33 (3) and FR-GRP-07 AC-6 across a relaunch, FR-SYN-06 AC-62's tour. Keys go only to Tegg (D-799).
+
+## Existing criteria GR-1 retires or changes (part four)
+
+These criteria aren't edited here. Each test changes in the commit that builds GR-1, with the trailer `AC-Test-Change: slice GR-1 removes the List view and connection kinds and redraws the graph (D-2831…D-2837, D-2845); approved-by: owner` (AP-2271). Expected-file changes use a `Fixture-Change:` trailer. The test author confirms the list with `./verify coverage` before the build. "Retired" means the test is deleted; "changed" means it is kept with the change named.
+
+| Criterion | Change | Replaced by |
+| --- | --- | --- |
+| R108 (kinds as toggles, strength as a style), R109 `Filter column` (`Connections`), nodes paragraph (68 / 44 / 38 px, 14 / 12 / 11 px labels, 0.3 / 0.35), R110 all-hidden by filters, R111 (unchanged), R112 removed keys, R113 sizes (36 / 44 / 56, 68), R114 panel scale and 96 px labels, R115 all-hidden by filters, R117 reused `graph.connections`, `graph.kind.*`, `graph.showEverything`, `graph.allHidden.filters` | read with R242…R246 | R242…R246 |
+| R118 `hidden-kinds` row and write rules (kinds written by `save` and `update`), R119 Save note and "Modified" (kinds), R120 (unchanged), R121 canvas description, R122 (the List), R123 `graph.view.*` rows, R124 removed and changed keys, R125 View switch and Tree rows, R127 `graph.view.*` row, R128 reused List keys | read with R246 | R246, FR-GRP-02 AC-38…AC-40 |
+| FR-GRP-01 AC-1, AC-4, AC-5 (`graph_neighbourhood(…, all kinds, …)`) | changed: the call has no kinds argument (D-2845); results unchanged | FR-GRP-01 AC-55 |
+| FR-GRP-01 AC-3 | changed: one edge per pair and no arrowheads stay; the line is R244's | FR-GRP-01 AC-51 |
+| FR-GRP-01 AC-8 ("the filter scenarios of the fixture README") | changed: type scenarios only (a, b, c, g, h) | FR-GRP-01 AC-55 |
+| FR-GRP-01 AC-15, AC-16, AC-17 (banner text `…; labels hidden.`, "labels hidden") | changed: the banner reads `Showing the <n> most connected.`; labels per R243 | FR-GRP-01 AC-53, FR-GRP-05 AC-10 |
+| FR-GRP-01 AC-18 (labels by count, 150 px cut, zoom 60 % / 150 %) | retired | FR-GRP-05 AC-9, AC-10 |
+| FR-GRP-01 AC-19 | unchanged above 14 nodes; up to 14, the ring of R245 | FR-GRP-01 AC-52 |
+| FR-GRP-01 AC-20 (Osamělá "within 100 px of Plán") | changed: Osamělá joins the ring of 10 depth-1 nodes (AP-2265), so the others move; "keep their positions" holds only above 14 nodes | FR-GRP-01 AC-52 |
+| FR-GRP-01 AC-28 (panel request with `hiddenKinds: []`; "every label") | changed: no `hiddenKinds` in the request; labels per R243 | FR-GRP-01 AC-55, AC-56 |
+| FR-GRP-01 AC-32 ("each with its label"), AC-43 (52 / 34 / 26 px, 96 px labels, "labels stay shown at every zoom") | changed: R242's sizes, R243's labels; the fit and width parts stand | FR-GRP-01 AC-56 |
+| FR-GRP-01 AC-37 (`Show everything` in the panel) | changed: the kinds part goes | FR-GRP-02 AC-37 |
+| FR-GRP-01 AC-45 (the panel's and the full view's `view`, List rows) | changed: depth, selection and preset parts stand; every `view` and List part goes | FR-UX-08 AC-33 |
+| FR-GRP-01 AC-46 (1.5 px `--muted`, `Relations` / `Embeds` / `Links` off, 0.35) | changed: R244's 1 px and tiers; the toggle steps go | FR-GRP-01 AC-51 |
+| FR-GRP-01 AC-47, AC-49 (their List steps: the wheel scrolls the tree) | changed: the List steps go | — |
+| FR-GRP-02 AC-3 (connection toggles) | retired | FR-GRP-01 AC-55 |
+| FR-GRP-02 AC-4 (all four kinds off, `Show everything`) | changed: the kinds part goes | FR-GRP-02 AC-37 |
+| FR-GRP-02 AC-5 (`hiddenKinds: ["relation"]` stored) | changed: only `hiddenTypes` is stored | FR-GRP-02 AC-38 |
+| FR-GRP-02 AC-6 ("type or kind") | changed: types only | — |
+| FR-GRP-02 AC-7 (the panel popover with `Connections`) | changed: R246's order | FR-GRP-02 AC-36 |
+| FR-GRP-02 AC-8 (`Relations` and `Links` off in the panel; requests with `hiddenKinds`) | changed: the kinds scenarios go | FR-GRP-01 AC-55 |
+| FR-GRP-02 AC-10 (`hiddenKinds: ["relation"]` in the full view) | changed: a type stands in for the kind | — |
+| FR-GRP-02 AC-12, AC-27 (`Jen vztahy` draws 3 nodes; `hiddenKinds: []` written) | changed: `Jen vztahy` draws 10; no `hiddenKinds` written | FR-GRP-02 AC-38 |
+| FR-GRP-02 AC-13, AC-28 (`· modified` by types and kinds; "or the view") | changed: types only; the view part goes | FR-GRP-02 AC-38 |
+| FR-GRP-02 AC-14, AC-29 (`expected/created.yml`), FR-UX-03 AC-38 (the file "as AC-29") | changed: `expected-gr/created.yml` | FR-GRP-02 AC-39 |
+| FR-GRP-02 AC-16, AC-17, AC-29, AC-30 (`hiddenKinds: []` written by Default; `Jen vztahy` keeping 3 nodes after delete) | changed: no `hiddenKinds`; the kept filters are its types | FR-GRP-02 AC-38 |
+| FR-GRP-02 AC-18, AC-21 ("`update` and `save` write the hidden keys", "the updated values") | changed: only `hidden-types` | FR-GRP-02 AC-40 |
+| FR-GRP-02 AC-20 (`Neznámé spoje` unticks Links; `Bez druhů` update adds `hidden-kinds: []`) | changed | FR-GRP-02 AC-38, AC-40 |
+| FR-GRP-02 AC-26 (the popover's order with `Connections`) | changed: R246's order | FR-GRP-02 AC-36 |
+| FR-GRP-02 AC-32 (the panel's `view` stored) | changed: the view part goes | FR-UX-08 AC-33 |
+| FR-GRP-02 AC-25, AC-34 [manual] (List and `View` switch in the review) | changed: the List and switch parts go | FR-GRP-05 AC-11 |
+| FR-GRP-02 AC-35 (connections without samples) | retired | FR-GRP-02 AC-36 |
+| FR-GRP-03 AC-1, AC-6 (0.3 / 0.35), FR-GRP-03 AC-4's hover-highlight values, FR-LNK-12 AC-14 ("the other 6 nodes at 0.3") | changed: 0.25 and R244's accent | FR-GRP-03 AC-10 |
+| FR-GRP-05 AC-1 ("each object node shows its type's icon") | changed: up to 14 nodes; dots carry none | FR-GRP-05 AC-7, AC-8 |
+| FR-GRP-05 AC-3 (14 / 650, 12, 11 px labels; "label rules by count") | changed: the 4 px gap and the zoom rules stand; R243's style | FR-GRP-05 AC-9 |
+| FR-GRP-05 AC-4, AC-6 [manual] | changed: the boards of this part | FR-GRP-05 AC-11 |
+| FR-GRP-06 AC-10 (the preview from List rows) | retired | — |
+| FR-GRP-07 AC-1 (off by default; 44 / 38 / 68 px) | retired | FR-GRP-07 AC-5 |
+| FR-GRP-07 AC-2 (ticking it; 36 / 44 / 56 px implied) | changed: on already; the degree steps stand | FR-GRP-07 AC-5 |
+| FR-GRP-07 AC-3 ("Tags and Relations hidden") | changed: Tags only | — |
+| FR-GRP-07 AC-4 (panel off by default; 26 / 34 / 44 / 52 px) | changed | FR-GRP-07 AC-5, AC-6 |
+| FR-GRP-08 AC-1 (tag edges "1 px dotted", changed by D-1167) | changed: R244 | FR-GRP-01 AC-51 |
+| FR-GRP-08 AC-2 (the `Tags` connection toggle; Faktury with `Tags` off) | changed: the toggle part goes | FR-GRP-08 AC-7 |
+| FR-LNK-12 AC-9, AC-15, AC-21 (the ring as a circle 5 px outside; 44 px in the panel) | changed: R242's marks | FR-LNK-12 AC-22 |
+| FR-LNK-12 AC-17 ("In List, rows follow…") | changed: the List sentence goes | — |
+| FR-SYN-06 AC-38, AC-39 ("toggles every type and kind", `Show everything`) | changed: types only | FR-SYN-06 AC-62 |
+| FR-SYN-06 AC-40, AC-41 ("switching `Graph` / `List`") | changed: that step goes | FR-SYN-06 AC-62 |
+| FR-FMT-07 AC-27 (`update` of `Lidé: schůzky` with kinds `[embed, tag]`; `save` with three lines) | changed: `expected-gr/unknown-keys-after-update.yml`, `-after-save.yml` | FR-GRP-02 AC-39, AC-40 |
+| FR-UX-03 AC-20 (`Graph: Show as list` / `Show as graph` not in G1) | changed: never in the registry | FR-UX-03 AC-64 |
+| FR-UX-03 AC-21 (`Show everything` reachable) | changed: that control goes | — |
+| FR-UX-03 AC-28 (`Show as list` / `Show as graph` listed; R122's controls) | changed: those parts go | FR-UX-03 AC-64 |
+| FR-UX-03 AC-30 (the List by keyboard) | retired | — |
+| FR-UX-03 AC-31 (⇧Tab from Plán to `List`; "In List, Tab…") | changed: ⇧Tab to the trigger | FR-UX-03 AC-64 |
+| FR-UX-03 AC-35 ("on a List row"), AC-36 (the `View` switch), AC-37 (`Show as list`, the List), AC-38 (`List`, the tree steps) | changed: those parts go | FR-UX-03 AC-64 |
+| FR-UX-08 AC-2, AC-13 (`Switch the view to List …`) | changed: R246's text | FR-UX-08 AC-33 |
+| FR-UX-08 AC-5…AC-8, AC-10…AC-12 (the switch, the tree, List states and rows) | retired | FR-UX-08 AC-33 |
+| FR-UX-08 AC-9, AC-15 [manual] (switching to List) | changed: that step goes | FR-UX-08 AC-35 |
+| FR-UX-05 AC-15, AC-16, AC-17, AC-18 (`--edge`, the List, the `View` switch) | changed: those parts go | FR-UX-05 AC-33 |
+| NFR-OTH-02 AC-12, AC-13, AC-14, AC-15 (exact key sets with the removed keys) | changed: R246's sets | NFR-OTH-02 AC-31 |
+| Fixtures: `tests/fixtures/graph-presets/expected/created.yml`, `unknown-keys-after-update.yml`, `unknown-keys-after-save.yml`; the graph vault README's filter scenarios d, e, f | superseded by `expected-gr/` (the old files stay until the build commit removes them with `Fixture-Change:`); d, e, f describe no reachable state | FR-GRP-02 AC-39, AC-40 |
+
+Expected not to change: FR-GRP-01 AC-2, AC-6, AC-7, AC-9…AC-14, AC-21…AC-27, AC-29…AC-31, AC-33…AC-36, AC-38…AC-42, AC-44, AC-48, AC-50; FR-GRP-02 AC-1, AC-2, AC-9, AC-11, AC-15, AC-19, AC-22…AC-24, AC-31, AC-33; FR-GRP-06 AC-1…AC-9, AC-11, AC-12; FR-GRP-08 AC-3…AC-6; FR-SYN-02 AC-8; FR-SYN-03 AC-22…AC-25; FR-UX-03 AC-22…AC-27, AC-29, AC-32…AC-34; FR-UX-08 AC-1, AC-3, AC-4, AC-14; NFR-PERF-11 AC-1…AC-3; NFR-POR-01 AC-3; FR-STO-06 AC-1; FR-FMT-12 AC-7.
+
+## Trace (part four): requirement → criteria
+
+| Requirement | Criteria | Decisions and open points |
+| --- | --- | --- |
+| FR-GRP-01 | AC-51…AC-56 (6) | D-2832, D-2833, D-2835, D-2836, D-2845, D-912, D-913; AP-2264…AP-2266, AP-2269 |
+| FR-GRP-02 | AC-36…AC-41 (6) | D-2831, D-2832, D-2837; AP-2269 |
+| FR-GRP-03 | AC-10 (1) | D-2832; AP-2260 |
+| FR-GRP-05 | AC-7…AC-11 (5, one manual) | D-2832, D-2834, D-2836; AP-2261…AP-2263 |
+| FR-GRP-07 | AC-5, AC-6 (2) | D-2832, D-975 |
+| FR-GRP-08 | AC-7 (1) | D-909, D-2837; AP-2263 |
+| FR-LNK-12 | AC-22 (1) | D-917, D-1164; AP-2267 |
+| FR-UX-08 | AC-33…AC-35 (3, one manual) | D-2832, D-916; AP-2268, AP-2269 |
+| FR-UX-03 | AC-64 (1) | D-918, D-2832 |
+| FR-SYN-06 | AC-62 (1) | D-2831; AP-2268 |
+| FR-FMT-07 | AC-43 (1) | D-2831 |
+| FR-UX-05 | AC-33 (1) | AP-2260 |
+| NFR-OTH-02 | AC-31 (1) | AP-2269 |
+
+**30 new criteria** (28 automated, 2 manual). T1: FR-GRP-02 AC-39, AC-40, FR-SYN-06 AC-62, FR-FMT-07 AC-43.
+
+## Points for the owner (part four; AP-2260…AP-2271)
+
+| # | Issue | Proposal | Alternatives | Affects |
+| --- | --- | --- | --- | --- |
+| AP-2260 | **The accent and "dim to 25 %".** D-2832 says hover or selection draws the node's edges "in the accent" and dims "everything else to 25 %". Board C2 draws highlighted edges in `--link` at 0.85 opacity and 1.4 px, and dimmed edges at about 0.07. D-1178 made the selection colour `--hl`. The centre's "accent ring" has no token either. | The accent is `--hl` (as D-1178 and the hover ring); highlighted edges `--hl`, `stroke-opacity` 0.85, 1.4 px (board C2); "25 %" is an element `opacity` of 0.25 on every dimmed node (with its label) and edge, on top of the edge's own tier opacity (so a dimmed `rest` edge shows at about 0.055, close to the board's 0.07); the centre ring is 1.5 px `--hl`. | `--link` as drawn; dimmed edges at a fixed 0.25 stroke opacity (brighter than the board); highlighted edges 1 px. | R242, R244, FR-GRP-03 AC-10, FR-UX-05 AC-33 |
+| AP-2261 | **Labels and zoom.** D-2832: a hidden label "shows on hover or at zoom ≥ 150 %"; board C1: "Zoom ≥ 150 % shows every label that then fits". Whether label text scales with the zoom isn't said; if it scaled, zooming wouldn't make a label fit. | Labels keep 11.5 px on screen at every zoom; the overlap rule runs at the current zoom at every zoom, so zooming in reveals the labels that then fit (board C1). No separate 150 % switch. | At ≥ 150 % every label shows, overlapping or not; labels scale with the zoom and the rule runs once per layout. | R243, FR-GRP-05 AC-9, AC-10 |
+| AP-2262 | **Rank details, the centre's cut, characters.** D-2832 orders "centre, selected and hovered with their neighbours, depth 1, then by degree" without the order between selected and hovered or ties, and cuts at 22 (depth 1) or 18 (deeper), not saying the centre's length or what a character is. | R243's ranks: centre; selected and its neighbours; hovered or focused and its neighbours; depth 1; the rest; ties by vault-wide degree, depth, sort key. The centre cuts at 22, as depth 1 (depth 0–1 share their style). A character is a grapheme cluster of the NFC title, so `é` written in NFD counts once. | The centre's label is never cut; hovered before selected; code points instead of grapheme clusters. | R243, FR-GRP-05 AC-9, AC-10 |
+| AP-2263 | **Tag pills in the new rules.** The plan keeps pills (D-909); D-2832 says "every node a 10 px dot" above 14 and counts "drawn nodes". | Pills stay pills at every count with R113's / R114's heights and colours; they count toward the 14; their text is part of the mark, not a label, so the label rule doesn't hide it. | Above 14, tags become dots in their tag colour with the name in the hover label; pills don't count toward the 14. | R242, R243, FR-GRP-08 AC-7 |
+| AP-2264 | **Sizes in the panel.** D-2832 gives one set of sizes; G2's panel had its own scale (D-1031: centre 52, 34 / 26 px). Board D1 draws the panel 340 px wide with the new marks. | The panel draws R242's sizes in layout units; its first-paint fit (scale ≤ 100 %, 12 px margin) stays, so a large graph is drawn smaller. R114's panel scale goes. | A panel scale of its own (for example 0.85 × R242). | R242, FR-GRP-01 AC-56 |
+| AP-2265 | **The ring.** D-2835 puts depth 1 on a ring up to 14 nodes; the start, direction, order and the place of deeper nodes aren't said. | R121's node order (depth, degree descending, sort key), the first at the top, clockwise, evenly spaced; deeper nodes (when the total is ≤ 14) placed by the force layout outside the ring with the ring held. A live update that adds a depth-1 node re-spaces the ring (positions change; FR-GRP-01 AC-20's "keep their positions" holds only above 14). | Order by title or by type; deeper nodes on a second ring. | R245, FR-GRP-01 AC-20, AC-52 |
+| AP-2266 | **Overlapping marks.** "More room" and stronger repulsion don't promise that marks never overlap; a test needs a rule. | No two marks closer than 2 px (a collide force in the layout). | No rule; overlaps allowed in dense graphs. | R245, FR-GRP-01 AC-54 |
+| AP-2267 | **The hover ring on the new marks.** R120 draws a circle 5 px outside a node (a rounded rectangle 4 px outside a pill); tiles are rounded squares and dots are 10 px. | A tile gets a rounded square 5 px outside it; a dot a circle 5 px outside it; a pill unchanged; 2.5 px `--hl` and the animation as now. | A circle around every mark. | FR-LNK-12 AC-22 |
+| AP-2268 | **Stored `view` and `hiddenKinds`.** D-2832 removes them; whether they are kept in `ui-state.json` isn't said. | Ignored on read and dropped by that view's next `ui_state_set`; reading them writes nothing. | Kept forever; removed at once on launch (one write). | R246, FR-UX-08 AC-33, FR-SYN-06 AC-62 |
+| AP-2269 | **Texts that name the List, kinds or hidden labels.** `graph.canvas.help` points to the List; `graph.preset.saveNote` says "types and connection kinds"; the cap banner says "labels hidden". | `Use the arrow keys to move between nodes.`; `Saves the hidden types. Depth is not part of a preset.`; `Showing the {shown} most connected.` | Keep the banner's "labels hidden" when most labels are hidden; another help text. | R246, FR-GRP-01 AC-53, FR-GRP-02 AC-39, FR-UX-08 AC-33 |
+| AP-2270 | **Edges between two depth-1 nodes.** D-2832: "centre ↔ depth 1 at 50 %, the rest 22 %". An edge such as Zápis–Rozpočet joins two depth-1 nodes. | It is "the rest": 22 %. | 50 %, as an edge inside the first ring. | R244, FR-GRP-01 AC-51 |
+| AP-2271 | **AC-test changes for GR-1.** "Existing criteria GR-1 retires or changes" lists them. | Approve them as one decision; each changes in the build commit with the trailer named there. | Decide per test. | the listed tests |
+

@@ -400,6 +400,8 @@ pub(crate) fn def_from(d: QueryDefDto) -> Result<QueryDef, IpcError> {
         view: match d.view.as_str() {
             "table" => View::Table,
             "wall" | "board" => View::Wall,
+            // Part six §55.2 (D-2838).
+            "graph" => View::Graph,
             _ => View::List,
         },
         group_none: d.group_none && d.group_by.is_none(),
@@ -419,6 +421,7 @@ fn view_str(v: View) -> &'static str {
         View::List => "list",
         View::Table => "table",
         View::Wall => "wall",
+        View::Graph => "graph",
     }
 }
 
@@ -435,6 +438,7 @@ pub(crate) fn usage_view_str(v: tegg_schema::UsageView) -> &'static str {
         tegg_schema::UsageView::List => "list",
         tegg_schema::UsageView::Table => "table",
         tegg_schema::UsageView::Wall => "wall",
+        tegg_schema::UsageView::Graph => "graph",
     }
 }
 pub(crate) fn usage_lanes_str(l: tegg_schema::UsageLanes) -> &'static str {
@@ -456,6 +460,7 @@ pub(crate) fn usage_view_from(v: &str) -> Result<tegg_schema::UsageView, IpcErro
         "list" => tegg_schema::UsageView::List,
         "table" => tegg_schema::UsageView::Table,
         "wall" | "board" => tegg_schema::UsageView::Wall,
+        "graph" => tegg_schema::UsageView::Graph,
         other => return Err(err("Io", format!("unknown display {other}"))),
     })
 }

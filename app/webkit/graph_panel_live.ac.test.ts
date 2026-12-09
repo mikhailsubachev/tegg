@@ -11,7 +11,7 @@ import { goToQuery, mustPreview, anyPreviewDialog } from './helpers';
 import { commit, typeTitle } from './rename-helpers';
 import {
   callsOf, drawn, drawnEdges, drawnKeys, eventually, flat, graphVault, mainName, must, nfc, nodeAt, original, pairOf, positions, routeReady,
-  samePlaces, seen, sleep, swap, waitDrawn, clickNode, isDisabled,
+  samePlaces, seen, sleep, swap, waitDrawn, clickNode, isDisabled, markBoxes, type MarkBox,
 } from './graph-helpers';
 import {
   GP, P, VIEWPORT, backlinksTab, ctxPanel, footerIs, footerText, graphPanel, graphTab, noteRoute, openFullBtn, openPanel, panelText, requests,
@@ -48,17 +48,22 @@ async function firstSight(page: Page, path: string, ms = LIVE): Promise<{ durati
 test('fr_grp_01_ac39_panel_live_updates_within_two_seconds', async ({ page }) => {
   const core = await openPanel(page, P.plan, { realTime: true });
   await waitIn(page, 10);
-  const p0 = await positions(page, GP(page));
   const sight = firstSight(page, P.osamela);
   await core.setFile(P.osamela, `${original(P.osamela).trimEnd()}\nViz [[Plán čtvrtletí]].\n`);
   const s = await sight;
   assert.ok(s, 'Osamělá is added within 2 s (D-980)');
   assert.ok(s!.durations.some((d) => Math.abs(d - 150) <= 1), `it fades in over 150 ms (animations: ${JSON.stringify(s!.durations)})`);
   assert.ok(await footerIs(page, '11 objects · click a node to preview'), `footer: ${await footerText(page)}`);
-  const p1 = await positions(page, GP(page));
-  assert.deepEqual(samePlaces(p0, p1, 0.5), [], 'the other nodes keep their positions (± 0.5 px)');
-  const o = p1[nfc(P.osamela)], c = p1[nfc(P.plan)];
-  assert.ok(o && c && Math.hypot(o.x - c.x, o.y - c.y) <= 100, 'Osamělá starts within 100 px of Plán');
+  // Slice GR-1 (D-2835, graph.md R245, AP-2265): with 11 nodes (≤ 14) Osamělá joins the depth-1 ring, so the other
+  // nodes move to make room; "keep their positions" and "within 100 px of Plán" hold only above 14 nodes.
+  const ring = D1.filter((k) => k !== nfc(P.plan)).concat(nfc(P.osamela));
+  const radii = (b: MarkBox[]) => {
+    const c = b.find((x) => x.k === nfc(P.plan));
+    return ring.map((k) => { const m = b.find((x) => x.k === k); return c && m ? Math.hypot(m.cx - c.cx, m.cy - c.cy) : NaN; });
+  };
+  const onRing = (r: number[]) => r.every((d) => Number.isFinite(d) && Math.abs(d - r[0]) <= 1);
+  const r1 = await eventually(async () => radii(await markBoxes(page, GP(page))), onRing, LIVE);
+  assert.ok(onRing(r1), `Osamělá joins the ring: the 10 depth-1 nodes at equal distance from Plán (± 1 px; ${r1.map((d) => d.toFixed(1)).join(', ')})`);
   // Ten external changes within 500 ms: at most 3 requests, and the final graph equals a fresh query.
   const n0 = (await core.graphCalls()).length;
   const base = (await core.files())[nfc(P.plan)];

@@ -47,20 +47,6 @@ test('fr_grp_01_ac13_route_and_labels_follow_renames_node_key_is_the_object_id',
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-07
 
-test('fr_grp_07_ac1_size_by_links_off_by_default_model', async () => {
-  const m = await model();
-  const r = scenario('plan-d2');
-  const mod = m.buildModel(r, { sizeByLinks: false });
-  const by = (k: string) => (mod.nodes as any[]).find((n) => n.sortKey === k.normalize('NFC'));
-  assert.equal(mod.nodes.length, 19, 'one model node per result node');
-  assert.deepEqual([by(PLAN)?.step, by(PLAN)?.size, by(PLAN)?.centre], ['centre', 68, true], 'the centre: 68 px');
-  for (const n of mod.nodes as any[]) {
-    if (n.centre) continue;
-    assert.equal(n.step, 'default', `${n.sortKey}: default`);
-    assert.equal(n.size, n.node.depth === 1 ? 44 : 38, `${n.sortKey}: 44 px at depth 1, 38 deeper`);
-  }
-});
-
 test('fr_grp_07_ac2_three_steps_by_vault_degree_steps', async () => {
   const m = await model();
   assert.deepEqual([0, 1, 4, 5, 6, 16, 19, 20, 40, 160].map((d) => m.sizeStep(d)),
@@ -70,29 +56,14 @@ test('fr_grp_07_ac2_three_steps_by_vault_degree_steps', async () => {
   const steps = Object.fromEntries((mod.nodes as any[]).map((n) => [n.sortKey, [n.step, n.size]]));
   assert.equal(Object.keys(steps).length, 19, 'every node');
   for (const [k, v] of Object.entries(steps)) {
-    const want = k === PLAN.normalize('NFC') ? ['centre', 68]
-      : ['Projekty/Rozpočet 2027.md', 'Schůzky/Zápis z porady.md'].includes(k) ? ['medium', 44] : ['small', 36];
+    // Slice GR-1 (R242, D-2851): sizes from marks.ts; 19 drawn nodes are dots (16 / 14 / 10; a pill's box is its own).
+    const want = k === PLAN.normalize('NFC') ? ['centre', 16]
+      : ['Projekty/Rozpočet 2027.md', 'Schůzky/Zápis z porady.md'].includes(k) ? ['medium', 14] : ['small', 10];
     assert.deepEqual(v, want, `${k}`);
   }
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-18
-
-test('fr_grp_01_ac18_labels_hide_above_sixty_and_return_on_zoom_or_hover_rules', async () => {
-  const m = await model();
-  const v = (drawn: number, zoom: number, who: Partial<{ centre: boolean; selected: boolean; hovered: boolean }> = {}) =>
-    m.labelVisible({ drawn, zoom, centre: false, selected: false, hovered: false, ...who });
-  assert.equal(v(41, 1), true, '≤ 60 nodes at 100 %: shown');
-  assert.equal(v(60, 1), true, '60 nodes: shown');
-  assert.equal(v(61, 1), false, 'more than 60: hidden');
-  assert.equal(v(150, 1), false, '150 at 100 %: hidden');
-  assert.equal(v(150, 1.5), true, '150 at 150 %: shown');
-  assert.equal(v(41, 0.59), false, 'below 60 %: hidden even with ≤ 60 nodes');
-  for (const who of [{ centre: true }, { selected: true }, { hovered: true }]) {
-    assert.equal(v(150, 1, who), true, `${Object.keys(who)[0]}: always shown`);
-    assert.equal(v(41, 0.25, who), true, `${Object.keys(who)[0]}: shown at 25 %`);
-  }
-});
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-06 AC-3
 

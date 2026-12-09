@@ -17,7 +17,8 @@ async function watchCentre(page: Page) {
     const w = window as unknown as { __centreY: number[] };
     w.__centreY = [];
     const sample = () => {
-      const c = document.querySelector('[role="tabpanel"] [data-graph-node][data-depth="0"] circle');
+      // Slice GR-1 (R242): the centre is a tile, its mark `[data-node-mark]` (no circle).
+      const c = document.querySelector('[role="tabpanel"] [data-graph-node][data-depth="0"] [data-node-mark]');
       if (!c) return;
       const r = c.getBoundingClientRect();
       const y = Math.round((r.top + r.height / 2) * 10) / 10;

@@ -4,7 +4,7 @@
 // Rust query on the graph fixture through tests/fixtures/vaults/graph-golden/expected.json
 // (app/test/graph_reference.ac.test.ts). The rules mirror crates/tegg-index/src/graph.rs. Test code, not product code.
 import * as doc from '@tegg/doc';
-import type { EdgeKindDto, GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto, GraphWayDto, NodeIdDto } from '../src/graph/types';
+import type { EdgeKindDto, GraphAmongRequestDto, GraphAmongResultDto, GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto, GraphWayDto, NodeIdDto } from '../src/graph/types';
 
 export type GraphErr = { kind: 'CentreNotFound' | 'CentreInTrash' | 'InvalidDepth' | 'Cancelled' | 'NotReady'; message: string; title?: string };
 
@@ -195,7 +195,8 @@ function build(objs: Obj[]): Graph {
 
 type Walked = { id: NodeIdDto; depth: number }[];
 
-function walk(g: Graph, centre: NodeIdDto, depth: number, filter: { types: Set<string>; kinds: Set<string> } | null): Walked {
+/** Slice GR-1 (v1-graph §19.2, D-2845): the walk follows every kind; only hidden types stop it. */
+function walk(g: Graph, centre: NodeIdDto, depth: number, filter: { types: Set<string> } | null): Walked {
   const seen = new Set([sortKey(centre)]);
   const out: Walked = [{ id: centre, depth: 0 }];
   let frontier = [centre];
@@ -205,10 +206,7 @@ function walk(g: Graph, centre: NodeIdDto, depth: number, filter: { types: Set<s
       if (sortKey(n) !== sortKey(centre) && g.nodes.get(sortKey(n))?.leaf) continue;
       for (const m of g.adj.get(sortKey(n)) ?? []) {
         if (seen.has(sortKey(m))) continue;
-        if (filter) {
-          if (filter.types.has(g.nodes.get(sortKey(m))!.typeKey)) continue;
-          if ((g.pairs.get(pairKey(n, m)) ?? []).every((w) => filter.kinds.has(w.kind))) continue;
-        }
+        if (filter && filter.types.has(g.nodes.get(sortKey(m))!.typeKey)) continue;
         seen.add(sortKey(m));
         out.push({ id: m, depth: level });
         next.push(m);
@@ -245,11 +243,9 @@ function query(files: Record<string, string>, req: GraphRequestDto): GraphResult
     throw { kind: 'CentreNotFound', message: 'the centre doesn\'t exist' } satisfies GraphErr;
   }
   const types = new Set(req.hiddenTypes.map(nfc));
-  const kinds = new Set<string>(req.hiddenKinds);
-  const filtered = walk(g, centre, req.depth, { types, kinds });
+  const filtered = walk(g, centre, req.depth, { types });
   const unfiltered = walk(g, centre, req.depth, null);
   const degree = (id: NodeIdDto) => (g.adj.get(sortKey(id)) ?? []).length;
-  const visible = (a: NodeIdDto, b: NodeIdDto) => (g.pairs.get(pairKey(a, b)) ?? []).some((w) => !kinds.has(w.kind));
   const depthOf = new Map(filtered.map((x) => [sortKey(x.id), x.depth]));
   const ranked = [...filtered].sort((a, b) => a.depth - b.depth || degree(b.id) - degree(a.id) || byCode(sortKey(a.id), sortKey(b.id)));
   const total = filtered.length;
@@ -261,7 +257,7 @@ function query(files: Record<string, string>, req: GraphRequestDto): GraphResult
     for (let d = 2; d <= req.depth; d++) {
       for (const x of ranked.filter((y) => y.depth === d)) {
         if (kept.length >= req.cap) break;
-        const near = (g.adj.get(sortKey(x.id)) ?? []).some((m) => depthOf.get(sortKey(m)) === d - 1 && keptSet.has(sortKey(m)) && visible(x.id, m));
+        const near = (g.adj.get(sortKey(x.id)) ?? []).some((m) => depthOf.get(sortKey(m)) === d - 1 && keptSet.has(sortKey(m)));
         if (near) { keptSet.add(sortKey(x.id)); kept.push(x); }
       }
     }
@@ -276,9 +272,10 @@ function query(files: Record<string, string>, req: GraphRequestDto): GraphResult
     for (const b of g.adj.get(sortKey(a)) ?? []) {
       if (!keptSet.has(sortKey(b)) || sortKey(a) >= sortKey(b)) continue;
       const ways = g.pairs.get(pairKey(a, b)) ?? [];
-      const vis = ways.filter((w) => !kinds.has(w.kind)).sort((x, y) => STRENGTH[x.kind] - STRENGTH[y.kind]);
-      if (!vis.length) continue;
-      edges.push({ a, b, style: vis[0].kind, ways });
+      if (!ways.length) continue;
+      // The style: the strongest kind of all its ways (§19.2).
+      const style = [...ways].sort((x, y) => STRENGTH[x.kind] - STRENGTH[y.kind])[0].kind;
+      edges.push({ a, b, style, ways });
     }
   }
   edges.sort((x, y) => byCode(sortKey(x.a), sortKey(y.a)) || byCode(sortKey(x.b), sortKey(y.b)));
@@ -299,11 +296,53 @@ export function graphNeighbourhood(files: Record<string, string>, req: GraphRequ
   return r;
 }
 
+/** Slice GR-2 (docs/contracts/v1-views.md §53; D-2838, D-2841, D-2845, D-2859): `graph_among`, the twin of
+ *  `GraphData::among`: the given paths (NFC, a repeat keeps its first place; `index` counts every distinct given path)
+ *  that are object nodes, above the cap the highest vault-wide degree (ties by the view's order), returned in the view's
+ *  order; every edge between two kept nodes with all its ways. */
+export function graphAmong(files: Record<string, string>, req: GraphAmongRequestDto): GraphAmongResultDto {
+  const g = build(objectsOf(files));
+  const seen = new Set<string>();
+  const given: { id: NodeIdDto; index: number }[] = [];
+  for (const raw of req.paths ?? []) {
+    const p = nfc(raw);
+    if (seen.has(p)) continue;
+    seen.add(p);
+    const id = g.byPath.get(p);
+    if (id && 'path' in id) given.push({ id, index: seen.size - 1 });
+  }
+  const total = given.length;
+  const cap = Math.min(Math.max(0, req.cap ?? 0), MAX_DRAWN);
+  const degree = (id: NodeIdDto) => (g.adj.get(sortKey(id)) ?? []).length;
+  let kept = given;
+  if (total > cap) {
+    kept = [...given].sort((a, b) => degree(b.id) - degree(a.id) || a.index - b.index).slice(0, cap).sort((a, b) => a.index - b.index);
+  }
+  const keptSet = new Set(kept.map((x) => sortKey(x.id)));
+  const nodes = kept.map(({ id, index }) => {
+    const i = g.nodes.get(sortKey(id))!;
+    return { path: i.path ?? sortKey(id), objectId: i.objectId, title: i.title, typeKey: i.typeKey, degree: degree(id), index };
+  });
+  const edges: GraphEdgeDto[] = [];
+  for (const { id: a } of kept) {
+    for (const b of g.adj.get(sortKey(a)) ?? []) {
+      if (!keptSet.has(sortKey(b)) || sortKey(a) >= sortKey(b)) continue;
+      const ways = g.pairs.get(pairKey(a, b)) ?? [];
+      if (!ways.length) continue;
+      const style = [...ways].sort((x, y) => STRENGTH[x.kind] - STRENGTH[y.kind])[0].kind;
+      edges.push({ a, b, style, ways });
+    }
+  }
+  edges.sort((x, y) => byCode(sortKey(x.a), sortKey(y.a)) || byCode(sortKey(x.b), sortKey(y.b)));
+  return { nodes, edges, total, truncated: kept.length < total };
+}
+
 export async function handle(cmd: string, a: any, files: Record<string, string>, bin: string[]): Promise<{ result?: unknown; error?: GraphErr }> {
   void bin;
   try {
     switch (cmd) {
       case 'graph_neighbourhood': return { result: query(files, a.req as GraphRequestDto) };
+      case 'graph_among': return { result: graphAmong(files, a.req as GraphAmongRequestDto) };
       default: return { error: { kind: 'CentreNotFound', message: `fake-graph: unknown command ${cmd}` } };
     }
   } catch (e) {

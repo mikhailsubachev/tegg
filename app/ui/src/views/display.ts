@@ -27,8 +27,8 @@ export type OwnState = 'own' | 'broken' | null;
 type RunLike = Pick<QueryResultDto, 'def' | 'usage'> & Partial<Pick<QueryResultDto, 'group' | 'broken'>>;
 
 const nfc = (s: string) => s.normalize('NFC');
-/** `board` (0.6.0) reads as `wall` (D-2179). */
-const asDisplay = (v: string | null | undefined): Display => (v === 'table' || v === 'list' ? v : v === 'wall' || v === 'board' ? 'wall' : 'list');
+/** `board` (0.6.0) reads as `wall` (D-2179); slice GR-2: `graph` (case-sensitive, AR-07 AC-13; §52.1). */
+export const asDisplay = (v: string | null | undefined): Display => (v === 'table' || v === 'list' || v === 'graph' ? v : v === 'wall' || v === 'board' ? 'wall' : 'list');
 const asLanes = (v: string | null | undefined): LanesDto => (v === 'rows' || v === 'horizontal' ? 'rows' : 'columns');
 
 /** R220: the usage's effective display, else the query file's. */
@@ -192,21 +192,25 @@ export function resetLaneOrderChange(r: Pick<QueryResultDto, 'def'>): string[] |
   return r.def && r.def.laneOrder !== null ? [] : null;
 }
 
-/** Applies to a List or Table without grouping (D-2189). */
+/** Applies to a List or Table without grouping (D-2189); never to a Graph (D-2860). */
 export function limitApplies(display: Display, grouped: boolean): boolean {
-  return !grouped && display !== 'wall';
+  return !grouped && display !== 'wall' && display !== 'graph';
 }
 
 // R221's key order, then slice Q's rank for the shared keys.
 const NOTICE_ORDER = ['view', 'group_by', 'lanes', 'lane_order', 'sort', 'columns', 'widths', 'title', 'types', 'match', 'filters', 'limit', 'done_lane'];
 
-/** D-2194 (g): the usage's broken keys that the effective display uses, one each, in R221 order. */
-export function noticeKeys(r: RunLike): string[] {
+/** D-2194 (g): the usage's broken keys that the shown display uses, one each, in R221 order. `shown` is the display the
+ *  place draws (slice GR-2, §52.1; default the effective one); a Graph uses `view` and `sort` and slice Q's own query
+ *  keys, not `group_by`, `lanes`, `lane_order`, `done_lane`, `widths`, `columns` or `limit` (CP-2, D-2887). */
+export function noticeKeys(r: RunLike, shown?: Display): string[] {
   const u = r.usage;
   if (!u) return [];
-  const display = effectiveDisplay(r);
+  const display = shown ?? effectiveDisplay(r);
   const grouped = isGrouped(r);
+  const graphUses = (k: string) => !['group_by', 'lanes', 'lane_order', 'done_lane', 'widths', 'columns', 'limit'].includes(k);
   const uses = (k: string) => {
+    if (display === 'graph') return graphUses(k);
     switch (k) {
       case 'view': case 'group_by': case 'sort': return true;
       case 'lanes': return grouped && display === 'wall';
@@ -229,8 +233,10 @@ export function writeRoute(usage: UsageRunDto | { kind: 'tab' | 'block' } | null
   return usage.kind === 'tab' ? 'item' : 'fence';
 }
 
-/** Type settings › Views (D-2194 (b)): `Wall · by Status`, `Table`. */
+/** Type settings › Views (D-2194 (b)): `Wall · by Status`, `Table`; a Graph is `Graph`, its grouping never named
+ *  (D-2873). */
 export function viewKindText(display: Display, attributeName: string | null): string {
+  if (display === 'graph') return t('typeSettings.viewKindGraph');
   const d = t(`views.kind.${display}`);
   return attributeName ? t('typeSettings.viewKindBy', { display: d, attribute: attributeName }) : d;
 }

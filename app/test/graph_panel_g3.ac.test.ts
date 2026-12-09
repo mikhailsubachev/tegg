@@ -84,7 +84,8 @@ test('nfr_oth_02_ac15_panel_g3_strings_in_the_catalog_czech_plurals', async () =
 
 const VAULT = { name: 'Graf', path: '/tmp/Graf', placeholders: 0 };
 type Panel = { open: boolean; tab: 'backlinks' | 'graph' };
-type Status = { view: 'graph' | 'list'; stored: boolean; modified: boolean; file: 'missing' | 'ok' | 'newer' | 'unreadable'; state?: string | null };
+// Slice GR-1 (R246, v1-graph §19.8): no `view` in the status; the view commands are gone (FR-UX-03 AC-64).
+type Status = { stored: boolean; modified: boolean; file: 'missing' | 'ok' | 'newer' | 'unreadable'; state?: string | null };
 const NOTE = { id: 'note/<path>', param: 'Pages/Plán čtvrtletí.md', path: 'Pages/Plán čtvrtletí.md', type: 'page' };
 const DAILY = { id: 'daily/YYYY-MM-DD', param: '2026-10-07', date: '2026-10-07', path: 'Daily/2026-10-07.md' };
 const NEW = { id: 'new/<type>', param: 'page', type: 'page', path: null };
@@ -101,7 +102,7 @@ function ctxOf(route: Record<string, unknown>, panel: Panel | undefined, status:
     actions: { graphStatus: () => status, graphCommand: (id: string) => calls.push(id) },
   };
 }
-const ST = (o: Partial<Status> = {}): Status => ({ view: 'graph', stored: false, modified: false, file: 'missing', ...o });
+const ST = (o: Partial<Status> = {}): Status => ({ stored: false, modified: false, file: 'missing', ...o });
 
 test('fr_ux_03_ac37_graph_commands_act_on_the_panel', async () => {
   const { cat, cmd } = await mods();
@@ -110,7 +111,7 @@ test('fr_ux_03_ac37_graph_commands_act_on_the_panel', async () => {
   const find = (l: any[], id: string) => l.find((c) => c.id === id);
   const reason = (l: any[], id: string) => { const c = find(l, id); return c ? (c.disabled?.() ?? null) : 'not listed'; };
 
-  // R127: listed while the panel shows Graph on note, daily and new routes; the view command by graph.panel.view.
+  // R127: listed while the panel shows Graph on note, daily and new routes; no view command (R246).
   for (const [what, route] of [['note', NOTE], ['daily', DAILY], ['new', NEW]] as const) {
     const l = list(route, ON_GRAPH, ST());
     for (const [id, t] of R123) {
@@ -118,17 +119,15 @@ test('fr_ux_03_ac37_graph_commands_act_on_the_panel', async () => {
       assert.ok(c, `${what}: ${id} is listed while the panel shows Graph (R127)`);
       assert.deepEqual([title(c), c.section, c.needsVault, c.shortcut ?? null], [t, 'navigate', true, null], `${what}: ${id} reads \`${t}\``);
     }
-    assert.ok(find(l, 'graph.view.list') && !find(l, 'graph.view.graph'), `${what}: \`Show as list\` only, while graph.panel.view is Graph (AP-932)`);
+    assert.ok(!find(l, 'graph.view.list') && !find(l, 'graph.view.graph'), `${what}: no \`Show as list\` / \`Show as graph\` (R246)`);
     assert.equal(find(l, 'graph.recenter'), undefined, `${what}: no \`Graph: Recenter\` (D-1035)`);
   }
-  const inList = list(NOTE, ON_GRAPH, ST({ view: 'list' }));
-  assert.ok(find(inList, 'graph.view.graph') && !find(inList, 'graph.view.list'), 'in List: `Show as graph` only');
 
   // They act on the panel: the command is routed to the shown graph (§17.5).
   const calls: string[] = [];
   const l0 = list(NOTE, ON_GRAPH, ST(), calls);
-  for (const id of ['graph.preset.apply', 'graph.preset.save', 'graph.view.list']) await find(l0, id)?.run(ctxOf(NOTE, ON_GRAPH, ST(), calls));
-  assert.deepEqual(calls, ['preset.apply', 'preset.save', 'view.list'], 'running them calls graphCommand with the panel\'s ids');
+  for (const id of ['graph.preset.apply', 'graph.preset.save']) await find(l0, id)?.run(ctxOf(NOTE, ON_GRAPH, ST(), calls));
+  assert.deepEqual(calls, ['preset.apply', 'preset.save'], 'running them calls graphCommand with the panel\'s ids');
 
   // R123's reasons from the panel's status.
   const def = list(NOTE, ON_GRAPH, ST({ file: 'ok' }));
@@ -147,11 +146,10 @@ test('fr_ux_03_ac37_graph_commands_act_on_the_panel', async () => {
   // AP-972 (D-1142): the panel's No file, Deleted (and a pending day) and No links states (AP-975: `state` in the status).
   for (const state of ['noFile', 'deleted']) {
     const l = list(state === 'noFile' ? NEW : NOTE, ON_GRAPH, ST({ state }));
-    for (const id of [...PRESET_IDS, 'graph.view.list']) assert.equal(reason(l, id), 'Open an object first', `${state}: ${id} aria-disabled with \`Open an object first\``);
+    for (const id of PRESET_IDS) assert.equal(reason(l, id), 'Open an object first', `${state}: ${id} aria-disabled with \`Open an object first\``);
   }
   const noLinks = list(NOTE, ON_GRAPH, ST({ state: 'noLinks' }));
   for (const id of PRESET_IDS) assert.equal(reason(noLinks, id), 'No links yet', `noLinks: ${id} aria-disabled with \`No links yet\``);
-  assert.equal(reason(noLinks, 'graph.view.list'), null, 'noLinks: the view command stays enabled (the List shows the centre row)');
 
   // With the panel on Backlinks or closed, none of them (G2 FR-UX-03 AC-21 unchanged).
   for (const p of [{ open: true, tab: 'backlinks' }, { open: false, tab: 'graph' }] as Panel[]) {
@@ -161,24 +159,3 @@ test('fr_ux_03_ac37_graph_commands_act_on_the_panel', async () => {
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-11 (L1)
-
-test('fr_ux_08_ac11_panel_list_matches_the_canvas', async () => {
-  const { pm } = await mods();
-  const gm = await load('../ui/src/graph/graphModel.ts');
-  assert.ok(gm && typeof gm.listTree === 'function' && typeof gm.nodeKey === 'function', 'graphModel.listTree and nodeKey (§16.3)');
-  const g = golden();
-  const bad: string[] = [];
-  for (const s of g.scenarios) {
-    const r = expand(g, s);
-    const rows = gm!.listTree(r) as { key: string }[];
-    const nodes = r.nodes.map((n) => gm!.nodeKey(n) as string).sort();
-    const keys = rows.map((x) => x.key).sort();
-    if (JSON.stringify(keys) !== JSON.stringify(nodes)) bad.push(`${s.name}: rows ${keys.length} vs nodes ${nodes.length}`);
-    for (const mode of ['click', 'hover', 'off'] as const) {
-      const fromRows = pm.footerText(rows.length, mode), fromNodes = pm.footerText(r.nodes.length, mode);
-      const want = { click: `${r.nodes.length} ${r.nodes.length === 1 ? 'object' : 'objects'} · click a node to preview`, hover: `${r.nodes.length} ${r.nodes.length === 1 ? 'object' : 'objects'} · hover to preview`, off: `${r.nodes.length} ${r.nodes.length === 1 ? 'object' : 'objects'} · click to open` }[mode];
-      if (fromRows !== fromNodes || fromRows !== want) bad.push(`${s.name} ${mode}: List footer ${JSON.stringify(fromRows)}, Graph footer ${JSON.stringify(fromNodes)}, want ${JSON.stringify(want)}`);
-    }
-  }
-  assert.deepEqual(bad, [], 'for every golden scenario the List\'s rows are the canvas\'s node set and both footers give the same count, in each mode (AP-938, AP-964)');
-});

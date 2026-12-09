@@ -14,7 +14,7 @@ import {
   sleep, tokenColour, waitDrawn,
 } from './graph-helpers';
 import {
-  GP, VIEWPORT, ctxPanel, navCount, openPanel, openPopover, pCanvas, pFocusNode, pFocused, pFooterIs, pFooterText, pHoverRing, pListTree, pPointAt,
+  GP, VIEWPORT, ctxPanel, navCount, openPanel, openPopover, pCanvas, pFocusNode, pFocused, pFooterIs, pFooterText, pHoverRing, pPointAt,
   pRingAnimations, popover, tagRoute,
 } from './graph-panel-helpers';
 
@@ -44,7 +44,9 @@ async function emptySpot(page: Page) {
   const c = (await (await must(pCanvas(page), 'the panel canvas')).boundingBox())!;
   return { x: c.x + 6, y: c.y + 6 };
 }
-/** The main shape's diameter of a panel node and of its hover ring (their boxes, no stroke). */
+/** The width of a panel node's mark and of its hover ring (their boxes, no stroke), in the canvas's layout units: slice
+ *  GR-1 draws the full view's sizes in the panel, measured before the first-paint scale (graph.md R242, AP-2264), so the
+ *  ring's 5 px (4 px on a pill) are layout units too (FR-LNK-12 AC-22). The centres stay on-screen. */
 async function ringGeometry(page: Page, k: string) {
   return GP(page).evaluate((m, key) => {
     const ring = m.querySelector('[data-hover-ring]') as SVGGraphicsElement | null;
@@ -53,8 +55,9 @@ async function ringGeometry(page: Page, k: string) {
     const shape = (ring.matches('circle, rect, path') ? ring : ring.querySelector('circle, rect, path')) as SVGGraphicsElement | null;
     const s = getComputedStyle(shape ?? ring);
     const rb = (shape ?? ring).getBoundingClientRect();
-    const nb = (g.querySelector('circle, rect, ellipse') as SVGGraphicsElement).getBoundingClientRect();
-    return { ring: rb.width, node: nb.width, stroke: s.stroke, width: s.strokeWidth, cx: rb.left + rb.width / 2, ncx: nb.left + nb.width / 2 };
+    const mark = (g.querySelector('[data-node-mark]') ?? g.querySelector('circle, rect, ellipse')) as SVGGraphicsElement;
+    const nb = mark.getBoundingClientRect();
+    return { ring: (shape ?? ring).getBBox().width, node: mark.getBBox().width, stroke: s.stroke, width: s.strokeWidth, cx: rb.left + rb.width / 2, ncx: nb.left + nb.width / 2 };
   }, nfc(k));
 }
 
@@ -74,7 +77,7 @@ test('fr_lnk_12_ac14_panel_click_mode', async ({ page }) => {
   assert.ok(await noPreview(page), 'and no preview');
   const near = [P.rozpocet, P.plan, P.zapis, 'tag:účty'].map(nfc);
   for (const k of D1) {
-    const want = near.includes(k) ? 1 : 0.3;
+    const want = near.includes(k) ? 1 : 0.25; // D-2832, AP-2260: the rest dims to 0.25 (FR-GRP-03 AC-10)
     assert.equal(await eventually(() => opacity(page, k, GP(page)), (x) => x === want, 1000), want, `${k}: opacity ${want} (Rozpočet and its 3 neighbours highlighted)`);
   }
   assert.deepEqual(await selectedIn(page), [], 'and selects nothing');
@@ -96,7 +99,8 @@ for (const delay of [400, 800]) {
     await sleep(80);
     await must(pHoverRing(page), '`[data-hover-ring]` around Rozpočet at once', 500);
     const g = await ringGeometry(page, P.rozpocet);
-    assert.ok(g && Math.abs(g.ring - 44) <= 0.5, `the ring 5 px outside the 34 px node: 44 px ± 0.5 (got ${g?.ring}, node ${g?.node})`);
+    // D-2832, AP-2264, AP-2267: Rozpočet is a 32 px tile in the panel too, the ring 5 px outside it (FR-LNK-12 AC-22).
+    assert.ok(g && Math.abs(g.ring - 42) <= 0.5, `the ring 5 px outside the 32 px tile: 42 px ± 0.5 (got ${g?.ring}, node ${g?.node})`);
     assert.deepEqual([g?.stroke, g?.width], [await tokenColour(page, 'hl'), '2.5px'], '`--hl`, 2.5 px');
     assert.deepEqual(await pRingAnimations(page), [delay], `one running animation of ${delay} ms`);
     await tick(page, delay - 50);
@@ -110,7 +114,7 @@ for (const delay of [400, 800]) {
     assert.ok(Math.abs(db.x + db.width - (pb.x - 8)) <= 1, 'left of the panel');
     assert.deepEqual(await selectedIn(page), [], 'no node gets data-selected');
     assert.deepEqual(await pFocused(page), f0, 'the focus doesn\'t move');
-    assert.equal(await eventually(() => opacity(page, P.den, GP(page)), (x) => x === 0.3, 1000), 0.3, 'the hover highlight shows (Den dimmed)');
+    assert.equal(await eventually(() => opacity(page, P.den, GP(page)), (x) => x === 0.25, 1000), 0.25, 'the hover highlight shows (Den dimmed; 0.25, D-2832)');
   });
 }
 
@@ -134,7 +138,8 @@ test('fr_lnk_12_ac15_panel_hover_ring_then_popover_centre_and_tag', async ({ pag
   await pPointAt(page, P.plan);
   await sleep(80);
   const g = await ringGeometry(page, P.plan);
-  assert.ok(g && Math.abs(g.ring - 62) <= 0.5, `on the centre the ring is 62 px (${g?.ring})`);
+  // D-2832, AP-2264: the centre is a 38 px tile, the ring 5 px outside it (R242, FR-LNK-12 AC-22).
+  assert.ok(g && Math.abs(g.ring - 48) <= 0.5, `on the centre the ring is 48 px (${g?.ring})`);
   await tick(page, 450);
   const d = await mustPreview(page, 'Plán čtvrtletí', 'on the centre the popover is Plán\'s');
   assert.ok((await eventually(async () => flat(await d.innerText()), (t) => t.includes('Page · 9 connections'), 2000)).includes('Page · 9 connections'), '`Page · 9 connections`');
@@ -230,7 +235,7 @@ test('fr_lnk_12_ac16_panel_hover_grace_and_hiding_filters_open', async ({ page }
   await tick(page, 600);
   assert.ok(await noPreview(page), 'no popover');
   assert.equal(await embedLoads(core), e0, 'no embed_load');
-  assert.equal(await eventually(() => opacity(page, P.den, GP(page)), (x) => x === 0.3, 1000), 0.3, 'the hover highlight only');
+  assert.equal(await eventually(() => opacity(page, P.den, GP(page)), (x) => x === 0.25, 1000), 0.25, 'the hover highlight only (0.25, D-2832)');
   assert.ok(await seen(popover(page), 200), 'the filters popover stays open');
 });
 
@@ -273,7 +278,7 @@ for (const mode of ['hover', 'off'] as const) {
       assert.ok(!(await seen(pHoverRing(page), 200)), 'Off: resting shows no ring');
       assert.ok(await noPreview(page), 'no popover');
       assert.equal(await embedLoads(core), e0, 'no embed_load');
-      assert.equal(await eventually(() => opacity(page, P.den, GP(page)), (x) => x === 0.3, 1000), 0.3, 'the hover highlight only');
+      assert.equal(await eventually(() => opacity(page, P.den, GP(page)), (x) => x === 0.25, 1000), 0.25, 'the hover highlight only (0.25, D-2832)');
       await pFocusNode(page, P.rozpocet);
       await page.keyboard.press('Alt+Space');
       const d = await mustPreview(page, 'Rozpočet 2027', 'Off: ⌥Space on the focused Rozpočet opens its popover');
@@ -285,23 +290,7 @@ for (const mode of ['hover', 'off'] as const) {
   });
 }
 
-test('fr_lnk_12_ac17_panel_hover_and_off_click_opens_list_rows', async ({ page }) => {
-  const core = await openPanel(page, P.plan, { previewMode: 'hover', hoverDelay: 400, install: true, panel: { view: 'list' } });
-  await must(pListTree(page), 'the panel\'s List');
-  await pauseClock(page);
-  const row = await must(pListTree(page).getByRole('treeitem', { name: /^Rozpočet 2027, / }), 'the Rozpočet row');
-  const b = (await row.boundingBox())!;
-  await page.mouse.move(b.x + 30, b.y + 8);
-  await page.mouse.move(b.x + 32, b.y + 8);
-  await sleep(80);
-  assert.ok(!(await seen(GP(page).locator('[data-hover-ring]'), 200)), 'no ring on a row (R122)');
-  await tick(page, 450);
-  await mustPreview(page, 'Rozpočet 2027', 'resting on the row for the delay previews it');
-  const n0 = await navCount(core);
-  await page.mouse.click(b.x + 30, b.y + 8);
-  assert.equal(await eventually(() => mainName(page), (n) => n === 'Rozpočet 2027', 4000), 'Rozpočet 2027', 'a click on the row opens it in hover mode');
-  assert.equal((await navCount(core)) - n0, 1, 'one nav_opened');
-});
+// Slice GR-1 removes the List (D-2832, graph.md R246): FR-LNK-12 AC-17's List sentence and its `_list_rows` test go.
 
 // ------------------------------------------------------------------------------------------------ FR-LNK-12 AC-18
 
@@ -359,18 +348,21 @@ test('fr_lnk_12_ac18_panel_follows_mode_changes_in_full_graph_from_hover', async
 
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-14
 
-/** The focus ring of a panel node: a shape stroked in `--focus` outside the node's shape (width, gap). */
+/** The focus ring of a panel node: a shape stroked in `--focus` outside the node's shape (width, gap). The gap is in the
+ *  canvas's layout units: slice GR-1 draws the full view's marks in the panel, before the first-paint scale (graph.md
+ *  R242, AP-2264), so the panel's fit may be below 100 %. */
 async function focusRing(page: Page, k: string, focus: string): Promise<{ width: number; gap: number } | null> {
   return nodeOf(page, k, GP(page)).first().evaluate((e, f) => {
-    const shape = e.querySelector('circle, rect, ellipse') as SVGGraphicsElement | null;
+    const shape = (e.querySelector('[data-node-mark]') ?? e.querySelector('circle, rect, ellipse')) as SVGGraphicsElement | null;
     if (!shape) return null;
     const sb = shape.getBoundingClientRect();
+    const scale = shape.getBBox().width > 0 ? sb.width / shape.getBBox().width : 1;
     for (const r of [...e.querySelectorAll('*')] as SVGGraphicsElement[]) {
       const s = getComputedStyle(r);
       if (s.stroke !== f || s.display === 'none' || s.visibility === 'hidden' || Number(s.opacity) === 0 || s.strokeOpacity === '0') continue;
       const rb = r.getBoundingClientRect();
       const w = parseFloat(s.strokeWidth);
-      return { width: w, gap: Math.round(((rb.width - sb.width) / 2 - w) * 10) / 10 };
+      return { width: w, gap: Math.round(((rb.width - sb.width) / 2 / scale - w) * 10) / 10 };
     }
     return null;
   }, focus).catch(() => null);

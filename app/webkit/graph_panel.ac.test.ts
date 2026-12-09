@@ -8,7 +8,9 @@
 // docs/contracts/v1-graph.md §15 (on §1…§8; fake core `graphCalls`, `graphDelay`, `graphNotReady`) and v1-previews.md
 // §3 (the popover). Fixture tests/fixtures/vaults/graph (its README, "Panel (G2)", and the hub of make-hub.mjs). Written
 // from the ACs and the contracts only (D-61). Every lookup goes through `must`/`seen` and node:assert, so a missing
-// element is an AssertionError (TS-I1).
+// element is an AssertionError (TS-I1). Slice GR-1 changes FR-GRP-01 AC-28, AC-32, AC-37, AC-43, FR-GRP-02 AC-7, AC-8,
+// AC-10, FR-GRP-03 AC-6, AC-9, FR-GRP-05 AC-5, FR-GRP-07 AC-4, FR-SYN-06 AC-39 and FR-UX-03 AC-21 per graph.md part four
+// (R242…R246; D-2831, D-2832, D-2834, D-2836, D-2845; docs/contracts/v1-graph.md §19.11).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { description } from './capture-helpers';
@@ -17,12 +19,12 @@ import { colourTile, swatch } from './tags-helpers';
 import {
   NFD, READMEROWS, VAULT_PATH, callsOf, checked, click, clickEmpty, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, flat,
   fullState, graphHeading, graphVault, headingIs, headingText, isDisabled, mainName, marks, must, nfc, nodeAt, nodeOf, nodePaint, opacity, pairOf,
-  positions, pressed, previewCol, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, kindBox, typeRows, waitDrawn,
+  positions, pressed, previewCol, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, typeRows, waitDrawn, markBoxes, graphLabels, labelInvariants, labelOf,
 } from './graph-helpers';
 import {
-  FILTERS_NOTE, GP, P, VIEWPORT, anyLowerBtn, backlinksTab, chooseDepth, circleSizes, closePopover, ctxPanel, depthRadio, depthRadios, footerIs,
-  footerText, graphOpenKeys, graphPanel, graphTab, labelsShown, lowerBtn, navCount, nodeGeometry, noteRoute, openFullBtn, openPanel, openPopover,
-  panelStored, panelText, pAll, pCanvas, pKindBox, pKinds, pNone, popover, pSizeBox, pTypeBox, pTypes, requests, searchOpen, startPanel, stateOpenFull, stepOverSearch,
+  FILTERS_NOTE, GP, P, VIEWPORT, anyLowerBtn, backlinksTab, chooseDepth, closePopover, ctxPanel, depthRadio, depthRadios, footerIs,
+  footerText, graphOpenKeys, graphPanel, graphTab, lowerBtn, navCount, nodeGeometry, noteRoute, openFullBtn, openPanel, openPopover,
+  panelStored, panelText, pAll, pCanvas, pKinds, pNone, popover, pSizeBox, pTypeBox, pTypes, requests, searchOpen, startPanel, stateOpenFull, stepOverSearch,
   tagRoute, trigger, triggerIs, triggerText, uiSetCount,
 } from './graph-panel-helpers';
 
@@ -42,9 +44,21 @@ const keysIn = (page: Page) => drawnKeys(page, GP(page));
 const waitIn = (page: Page, n: number, ms = 3000) => waitDrawn(page, n, ms, GP(page));
 const same = (a: string[], b: string[]) => JSON.stringify(a) === JSON.stringify(b);
 const lastReq = async (core: Awaited<ReturnType<typeof openPanel>>) => (await requests(core)).at(-1);
+/** The last `graph_neighbourhood` request as the fake core recorded it, every key kept (D-2845: no `hiddenKinds` key). */
+const lastRawReq = async (core: Awaited<ReturnType<typeof openPanel>>) => {
+  const r = ((await core.graphCalls()) as Record<string, unknown>[]).at(-1);
+  return r && { ...r, centre: nfc(String(r.centre)) };
+};
 const selectedIn = async (page: Page) => (await drawn(page, GP(page))).filter((n) => n.selected).map((n) => n.key);
 const graphMarks = async (core: Awaited<ReturnType<typeof openPanel>>, path: string) => (await marks(core)).map(nfc).filter((m) => m === `route-ready:graph/${nfc(path)}`).length;
 const LIVE = 2000;
+/** Slice GR-1 (D-2832, D-2836; graph.md R243): no "every label" rule; the centre's label is always shown and the shown
+ *  labels never overlap (FR-GRP-05 AC-10 invariants 2 and 3, FR-GRP-01 AC-56). */
+async function labelsPerR243(page: Page, centre: string, what: string) {
+  const ls = await graphLabels(page, GP(page));
+  assert.equal(ls.find((l) => l.k === nfc(centre))?.shown, 'true', `${what}: the centre's label is shown (R243)`);
+  assert.deepEqual(labelInvariants(ls, [nfc(centre)]), [], `${what}: labels by priority, never overlapping (R243)`);
+}
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-28, AC-29
 
@@ -58,8 +72,9 @@ test('fr_grp_01_ac28_panel_graph_tab_on_a_note', async ({ page }) => {
   for (const [a, b, style] of EDGES_D1) assert.equal(pairOf(all, a, b)?.style, style, `${a} – ${b}: ${style}`);
   assert.equal(await triggerText(page), 'Depth 1', 'the trigger reads `Depth 1`');
   assert.equal(await footerText(page), '10 objects · click a node to preview', 'the footer');
-  assert.equal(await labelsShown(page), 10, 'every label is shown (R114)');
-  assert.deepEqual(await lastReq(core), { centre: nfc(P.plan), depth: 1, hiddenTypes: [], hiddenKinds: [], cap: 60, showAll: false }, 'the request (§15.1)');
+  // Slice GR-1 (graph.md part four, FR-GRP-01 AC-28 changed): labels per R243 (D-2836), the request without hiddenKinds (D-2845).
+  await labelsPerR243(page, P.plan, 'Plán at depth 1');
+  assert.deepEqual(await lastRawReq(core), { centre: nfc(P.plan), depth: 1, hiddenTypes: [], cap: 60, showAll: false }, 'the request (§15.1, D-2845)');
   assert.equal(await navCount(core), navBase, 'showing it calls nav_opened zero times');
 });
 
@@ -199,7 +214,7 @@ test('fr_grp_01_ac32_panel_cap_sixty_and_lower_depth_offer', async ({ page }) =>
   const core = await openPanel(page, P.rozcestnik, { vault: graphVault({ hub: true }) });
   assert.equal((await waitIn(page, 41, 8000)).length, 41, 'depth 1: all 41 nodes');
   assert.equal((await drawnEdges(page, GP(page))).length, 40, '40 edges');
-  assert.equal(await labelsShown(page), 41, 'each with its label');
+  await labelsPerR243(page, P.rozcestnik, 'Rozcestník at depth 1'); // D-2832, D-2836: labels per R243, not each one
   await chooseDepth(page, 2);
   await closePopover(page);
   await must(GP(page).getByText('Too many to show here', { exact: true }), 'Too many (R115)', 5000);
@@ -414,11 +429,7 @@ test('fr_grp_01_ac37_panel_no_links_and_all_hidden', async ({ page, browser }) =
   await openPopover(p2);
   const ticks = await pTypes(p2).getByRole('checkbox').evaluateAll((b) => b.map((e) => (e as HTMLInputElement).checked === true || e.getAttribute('aria-checked') === 'true'));
   assert.ok(ticks.length === 12 && ticks.every(Boolean), `every type ticked: ${JSON.stringify(ticks)}`);
-  for (const k of ['Links', 'Relations', 'Embeds', 'Tags'] as const) await click(pKindBox(p2, k), `${k} off`);
-  await waitIn(p2, 1);
-  assert.ok((await panelText(p2)).includes('All 9 linked objects are hidden by the filters.'), 'the filters text (D-991)');
-  await must(GP(p2).getByRole('button', { name: 'Show everything', exact: true }), '`Show everything`');
-  assert.equal(await isDisabled(trigger(p2)), false, 'the trigger stays enabled');
+  // Slice GR-1: no connection kinds, so no "hidden by the filters" state (D-2832, D-2837; FR-GRP-01 AC-37's kinds part goes).
   await p2.close();
 });
 
@@ -496,12 +507,17 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels', async ({ page }) => {
   const core = await openPanel(page, P.plan);
   await waitIn(page, 10);
   const geo = await nodeGeometry(page);
-  for (const n of geo) {
-    if (n.key === nfc(P.plan)) assert.ok(Math.abs((n.d ?? 0) - 52) <= 0.5, `the centre is 52 px (got ${n.d})`);
-    else if (n.key.startsWith('tag:')) assert.ok(Math.abs((n.pillH ?? 0) - 22) <= 0.5, `${n.key}: pill 22 px high (got ${n.pillH})`);
-    else assert.ok(Math.abs((n.d ?? 0) - 34) <= 0.5, `${n.key}: 34 px at depth 1 (got ${n.d})`);
+  // Slice GR-1 (D-2832, AP-2264; graph.md R242, FR-GRP-01 AC-56): the full view's marks, in layout units before the
+  // first-paint scale; size by links is on by default: the centre a 38 px tile with its ring, Rozpočet and Zápis 32, the
+  // other tiles 28, pills 22 px high (PANEL_SCALE keeps only the pill).
+  for (const b of await markBoxes(page, GP(page))) {
+    if (b.k === nfc(P.plan)) assert.ok(Math.abs(b.w - 38) <= 0.5 && b.centreRing, `the centre is a 38 px tile with [data-centre-ring] (got ${b.w}, ${b.centreRing})`);
+    else if (b.k.startsWith('tag:')) assert.ok(b.shape === 'pill' && Math.abs(b.h - 22) <= 0.5, `${b.k}: pill 22 px high (got ${b.shape} ${b.h})`);
+    else {
+      const want = [P.rozpocet, P.zapis].map(nfc).includes(b.k) ? 32 : 28;
+      assert.ok(b.shape === 'tile' && Math.abs(b.w - want) <= 0.5, `${b.k}: a ${want} px tile at depth 1 (got ${b.shape} ${b.w})`);
+    }
   }
-  assert.ok((await circleSizes(nodeAt(page, P.plan, GP(page)))).some((d) => Math.abs(d - 60) <= 0.5), 'the centre\'s ring at 60 px');
   const cb = (await pCanvas(page).first().boundingBox())!;
   const inside = (g: Awaited<ReturnType<typeof nodeGeometry>>) => g.filter((n) => n.box.l < cb.x + 12 - 0.5 || n.box.t < cb.y + 12 - 0.5 || n.box.r > cb.x + cb.width - 12 + 0.5 || n.box.b > cb.y + cb.height - 12 + 0.5).map((n) => n.key);
   assert.deepEqual(inside(geo), [], 'first paint: every node box inside the canvas with a 12 px margin');
@@ -509,13 +525,9 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels', async ({ page }) => {
   const c = pos[nfc(P.plan)];
   assert.ok(c && Math.abs(c.x - (cb.x + cb.width / 2)) <= 0.5 && Math.abs(c.y - (cb.y + cb.height / 2)) <= 0.5, 'the centre at the canvas centre (± 0.5 px)');
   assert.ok(cb.height >= 600, `the canvas is ≥ 600 px high at 1,440 × 980 (got ${cb.height})`);
-  // Labels: at most 96 px, Den's `2026-10-07` not cut.
-  const labels = await GP(page).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).map((g) => {
-    const t = g.querySelector('text') as SVGGraphicsElement | null;
-    return { key: (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key')}`).normalize('NFC'), w: t?.getBoundingClientRect().width ?? 999, s: (t?.textContent ?? '').trim() };
-  }));
-  for (const l of labels) assert.ok(l.w <= 96.5, `${l.key}: label ≤ 96 px (got ${l.w})`);
-  assert.equal(labels.find((l) => l.key === nfc(P.den))?.s, '2026-10-07', 'Den\'s label isn\'t cut');
+  // Labels: slice GR-1 drops R114's 96 px cut; labels follow R243 (D-2836) and Den's `2026-10-07` isn't cut.
+  await labelsPerR243(page, P.plan, 'first paint');
+  assert.equal((await labelOf(page, P.den, GP(page)))?.text, '2026-10-07', 'Den\'s label isn\'t cut');
   // A width change keeps every offset from the centre and asks nothing.
   const n0 = (await core.graphCalls()).length;
   const off = (p: Record<string, { x: number; y: number }>) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { x: v.x - p[nfc(P.plan)].x, y: v.y - p[nfc(P.plan)].y }]));
@@ -527,8 +539,8 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels', async ({ page }) => {
   assert.ok(Math.abs(cb2.width - cb.width - 48) <= 1, `the canvas follows the width (+48 px): ${cb.width} → ${cb2.width}`);
   assert.deepEqual(samePlaces(off(pos), off(await positions(page, GP(page))), 0.5), [], 'every node keeps its offset from the centre (± 0.5 px)');
   assert.equal((await core.graphCalls()).length, n0, 'no graph_neighbourhood for a width change');
-  // ⌘-scroll zooms 25 %…400 %, labels stay; dragging the empty canvas pans.
-  const scale = async () => ((await circleSizes(nodeAt(page, P.plan, GP(page)))).sort((a, b) => a - b)[0] ?? NaN) / 52;
+  // ⌘-scroll zooms 25 %…400 %, labels follow R243 (D-2836); dragging the empty canvas pans.
+  const scale = async () => (await markBoxes(page, GP(page))).find((b) => b.k === nfc(P.plan))?.scale ?? NaN;
   const cb3 = (await pCanvas(page).first().boundingBox())!;
   await page.mouse.move(cb3.x + cb3.width / 2, cb3.y + cb3.height / 2);
   await page.keyboard.down('Meta');
@@ -536,13 +548,13 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels', async ({ page }) => {
   await page.keyboard.up('Meta');
   await sleep(200);
   assert.ok(Math.abs((await scale()) - 4) < 0.02, `zoom in stops at 400 % (got ${await scale()})`);
-  assert.equal(await labelsShown(page), 10, 'labels shown at 400 %');
+  await labelsPerR243(page, P.plan, 'at 400 %');
   await page.keyboard.down('Meta');
   for (let i = 0; i < 60; i++) await page.mouse.wheel(0, 120);
   await page.keyboard.up('Meta');
   await sleep(200);
   assert.ok(Math.abs((await scale()) - 0.25) < 0.02, `zoom out stops at 25 % (got ${await scale()})`);
-  assert.equal(await labelsShown(page), 10, 'labels shown at 25 %');
+  await labelsPerR243(page, P.plan, 'at 25 %');
   const before = await positions(page, GP(page));
   await page.mouse.move(cb3.x + 6, cb3.y + 6);
   await page.mouse.down(); await page.mouse.move(cb3.x + 56, cb3.y + 36, { steps: 6 }); await page.mouse.up();
@@ -558,9 +570,17 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels_deeper_and_narrow', asyn
   const vault = graphVault({ edit: (f) => { f['Pages/Dlouhý.md'] = `---\nid: 01JBGR0000000000000000R033\ntype: page\ntitle: ${title}\n---\nViz [[Plán čtvrtletí]].\n`; } });
   await openPanel(page, P.plan, { vault, panel: { depth: 2 } });
   await waitIn(page, 20);
-  for (const n of await nodeGeometry(page)) if (n.depth === 2 && !n.key.startsWith('tag:')) assert.ok(Math.abs((n.d ?? 0) - 26) <= 0.5, `${n.key}: 26 px at depth 2 (got ${n.d})`);
-  const t = await nodeAt(page, 'Pages/Dlouhý.md', GP(page)).locator('text').first().evaluate((e) => ({ w: (e as SVGGraphicsElement).getBoundingClientRect().width, s: (e.textContent ?? '').trim() })).catch(() => ({ w: 999, s: '' }));
-  assert.ok(t.w <= 96.5 && t.s.endsWith('…'), `an 80-character title is cut at 96 px with …: ${JSON.stringify(t)}`);
+  // Slice GR-1 (D-2832; graph.md R242, FR-GRP-01 AC-56 (2)): 20 drawn nodes are dots, sized by links (on by default):
+  // small 10, medium 14, large 18 (layout units).
+  const DOT: Record<string, number> = { small: 10, medium: 14, large: 18 };
+  const depthOf = new Map((await drawn(page, GP(page))).map((n) => [n.key, n.depth]));
+  for (const b of await markBoxes(page, GP(page))) {
+    if (depthOf.get(b.k) !== 2 || b.k.startsWith('tag:')) continue;
+    assert.ok(b.shape === 'dot' && Math.abs(b.w - (DOT[b.step ?? ''] ?? -1)) <= 0.5, `${b.k}: a ${b.step} dot of ${DOT[b.step ?? '']} px at depth 2 (got ${b.shape} ${b.w})`);
+  }
+  // R243 (D-2832, AP-2262): no cut by width; at depth 1 a title longer than 22 characters is its first 21 and `…`.
+  const t = await labelOf(page, 'Pages/Dlouhý.md', GP(page));
+  assert.equal(t?.text, `${[...title].slice(0, 21).join('')}…`, `an 80-character title is cut at 22 characters with …: ${JSON.stringify(t?.text)}`);
   assert.equal(await nodeAt(page, 'Pages/Dlouhý.md', GP(page)).getAttribute('aria-label'), `${title}, Page`, 'the full title in the accessible name');
   const p2 = await page.context().newPage();
   await p2.setViewportSize(VIEWPORT);
@@ -569,8 +589,8 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels_deeper_and_narrow', asyn
   const cb = (await pCanvas(p2).first().boundingBox())!;
   const out = (await nodeGeometry(p2)).filter((n) => n.box.l < cb.x + 12 - 0.5 || n.box.t < cb.y + 12 - 0.5 || n.box.r > cb.x + cb.width - 12 + 0.5 || n.box.b > cb.y + cb.height - 12 + 0.5);
   assert.deepEqual(out.map((n) => n.key), [], 'Plán at depth 3 (22 nodes) at 240 px: every node fits (D-1031)');
-  const d = (await circleSizes(nodeAt(p2, P.plan, GP(p2)))).sort((a, b) => a - b)[0] ?? 999;
-  assert.ok(d <= 52.5, `the scale is at most 100 % (centre ${d} px)`);
+  const sc = (await markBoxes(p2, GP(p2))).find((b) => b.k === nfc(P.plan))?.scale ?? 999;
+  assert.ok(sc <= 1.005, `the scale is at most 100 % (${sc})`);
   await p2.close();
 });
 
@@ -615,8 +635,10 @@ test('fr_grp_02_ac7_panel_depth_and_filters_popover', async ({ page }) => {
   assert.ok(Math.abs(db.y - Math.min(tb.y, VIEWPORT.height - 8 - db.height)) <= 1, `its top at the trigger's top (${db.y} vs ${tb.y})`);
   assert.equal(await depthRadio(page, 1).evaluate((e) => e === document.activeElement), true, 'the focus on the checked Depth radio (1)');
   const y = async (loc: ReturnType<typeof pTypes>) => (await (await must(loc, 'a popover part')).boundingBox())!.y;
-  const parts = [await y(depthRadios(page)), await y(pTypes(page)), await y(pKinds(page)), await y(pSizeBox(page)), await y(popover(page).getByText(FILTERS_NOTE, { exact: true }))];
-  assert.deepEqual([...parts].sort((a, b) => a - b), parts, 'Depth, Types, Connections, Size nodes by links, the note — in this order');
+  // Slice GR-1 (D-2832, graph.md R246; FR-GRP-02 AC-36 (3)): no `Connections` fieldset.
+  assert.equal(await pKinds(page).count(), 0, 'no `Connections` group');
+  const parts = [await y(depthRadios(page)), await y(pTypes(page)), await y(pSizeBox(page)), await y(popover(page).getByText(FILTERS_NOTE, { exact: true }))];
+  assert.deepEqual([...parts].sort((a, b) => a - b), parts, 'Depth, Types, Size nodes by links, the note — in this order');
   const rows = await typeRows(page);
   assert.deepEqual(rows, ['Pages 2', 'Tasks 1', 'Quick Notes 0', 'Daily Notes 1', 'Cesty 0', 'Osoby 0', 'Projekty 1', 'Schůzky 1', 'Images 1', 'PDFs 0', 'Tags 2', 'recept 1'], 'the type rows of the unfiltered walk (D-976, D-977)');
   assert.equal(rows.map((r) => r.replace(/\s*\d+$/, '')).join('|'), READMEROWS.join('|'), 'the D-977 order');
@@ -656,16 +678,9 @@ test('fr_grp_02_ac8_panel_filters_drive_the_walk', async ({ page }) => {
   assert.ok(await triggerIs(page, 'Depth 2 · 3 hidden'), `trigger: ${await triggerText(page)}`);
   await click(pTypeBox(page, 'Projekty'), 'Projekty on');
   await waitIn(page, 19);
-  await click(pKindBox(page, 'Relations'), 'Relations off');
-  assert.equal((await waitIn(page, 16)).length, 16, 'Relations off d2: 16 nodes');
-  assert.equal((await drawnEdges(page, GP(page))).length, 17, '17 edges');
-  assert.equal(pairOf(await drawnEdges(page, GP(page)), P.plan, P.rozpocet)?.style, 'link', 'Plán–Rozpočet drawn as link (D-973)');
-  assert.deepEqual((await lastReq(core))?.hiddenKinds, ['relation'], 'hiddenKinds ["relation"]');
-  await click(pKindBox(page, 'Relations'), 'Relations on');
+  // Slice GR-1: the `Relations` and `Links` scenarios go (D-2832, D-2845; FR-GRP-02 AC-8 changed); no request carries hiddenKinds.
+  assert.deepEqual(((await core.graphCalls()) as Record<string, unknown>[]).filter((r) => 'hiddenKinds' in r).length, 0, 'no request carries hiddenKinds (D-2845)');
   await chooseDepth(page, 1, 10);
-  await click(pKindBox(page, 'Links'), 'Links off');
-  assert.equal((await waitIn(page, 7)).length, 7, 'Links off d1: 7 nodes');
-  assert.ok(await triggerIs(page, 'Depth 1 · 3 hidden'), `trigger: ${await triggerText(page)}`);
   assert.deepEqual(await typeRows(page), counts0, 'the type counts don\'t change with the filters');
 });
 
@@ -700,15 +715,16 @@ test('fr_grp_02_ac10_panel_and_full_view_state_are_separate', async ({ page, bro
   await must(graphHeading(page), 'the full view of Plán', 5000);
   assert.equal(await checked(typeBox(page, 'Tags')), true, 'the full view ticks Tags');
   assert.ok(await headingIs(page, 'Local graph of Plán čtvrtletí · 10 objects', 4000), `10 objects: ${await headingText(page)}`);
-  await click(kindBox(page, 'Relations'), 'Relations off in the full view');
+  // Slice GR-1: a type stands in for the kind (D-2832, D-2845; FR-GRP-02 AC-10 changed): Projekty off in the full view.
+  await click(typeBox(page, 'Projekty'), 'Projekty off in the full view');
   await sleep(300);
-  assert.deepEqual((await fullState(core))?.hiddenKinds, ['relation'], 'graph.full.hiddenKinds ["relation"]');
+  assert.deepEqual((await fullState(core))?.hiddenTypes, ['projekt'], 'graph.full.hiddenTypes ["projekt"]');
   const ps = await panelStored(core);
-  assert.deepEqual([ps?.hiddenTypes, (ps?.hiddenKinds as string[] | undefined) ?? []], [['tag'], []], 'graph.panel as it was');
+  assert.deepEqual(ps?.hiddenTypes, ['tag'], 'graph.panel as it was');
   await page.keyboard.press('Meta+BracketLeft');
   assert.equal((await waitIn(page, 8, 4000)).length, 8, 'back on the note: the panel still hides Tags');
   await openPopover(page);
-  assert.equal(await checked(pKindBox(page, 'Relations')), true, 'and shows Relations');
+  assert.equal(await checked(pTypeBox(page, 'Projekty')), true, 'and shows Projekty');
   const stored = (await core.uiState()) as any;
   const p2 = await browser.newPage();
   await openPanel(p2, P.plan, { vault: { ...graphVault(), name: 'Jiný' }, uiState: stored });
@@ -720,7 +736,7 @@ test('fr_grp_02_ac10_panel_and_full_view_state_are_separate', async ({ page, bro
   assert.equal((await waitDrawn(p3, 8, 3000, GP(p3))).length, 8, 'an unknown key is ignored');
   await openPopover(p3);
   assert.equal(await checked(pTypeBox(p3, 'Knihy')), true, 'a type created later is visible');
-  await click(pKindBox(p3, 'Links'), 'Links off');
+  await click(pSizeBox(p3), 'Size nodes by links (a write that keeps the hidden types; the kinds toggle is gone, D-2832)');
   await sleep(300);
   assert.deepEqual((await panelStored(c3))?.hiddenTypes, ['tag', 'neznámý'], 'and the unknown key is kept');
   await p3.close();
@@ -736,14 +752,14 @@ test('fr_grp_03_ac6_panel_click_selects_and_previews', async ({ page }) => {
   assert.deepEqual(await selectedIn(page), [nfc(P.rozpocet)], 'data-selected on Rozpočet');
   const near = [P.rozpocet, P.plan, P.zapis, 'tag:účty'].map(nfc);
   for (const k of D1) {
-    const want = near.includes(k) ? 1 : 0.3;
+    const want = near.includes(k) ? 1 : 0.25; // D-2832, AP-2260: the rest at 0.25 (FR-GRP-03 AC-10)
     assert.equal(await eventually(() => opacity(page, k, GP(page)), (x) => x === want, 1000), want, `${k}: opacity ${want}`);
   }
   const hl = await tokenColour(page, 'hl');
   for (const [a, b] of EDGES_D1) {
     const s = await edgeStyle(page, a, b, GP(page));
     if (a === P.rozpocet || b === P.rozpocet) assert.equal(s?.stroke, hl, `${a}–${b}: --hl`);
-    else assert.equal(s?.opacity, 0.35, `${a}–${b}: 0.35`);
+    else assert.equal(s?.opacity, 0.25, `${a}–${b}: 0.25 (D-2832, AP-2260)`);
   }
   await mustPreview(page, 'Rozpočet 2027', 'the preview popover');
   await clickNode(page, P.zapis, {}, GP(page));
@@ -813,7 +829,7 @@ test('fr_grp_03_ac9_panel_hover_highlights_in_click_mode', async ({ page }) => {
   await page.mouse.move(box!.x + box!.width / 2, box!.y + 8);
   await sleep(1600);
   assert.equal(await anyPreviewDialog(page).count(), 0, 'hovering opens no preview');
-  assert.equal(await eventually(() => opacity(page, P.den, GP(page)), (x) => x === 0.3, 1000), 0.3, 'hovering Rozpočet dims Den');
+  assert.equal(await eventually(() => opacity(page, P.den, GP(page)), (x) => x === 0.25, 1000), 0.25, 'hovering Rozpočet dims Den (0.25, D-2832)');
   assert.equal(await opacity(page, P.plan, GP(page)), 1, 'and keeps Plán, its neighbour');
   assert.deepEqual(await selectedIn(page), [], 'without selecting');
 });
@@ -827,17 +843,50 @@ const TYPE_PAINT: [string, string, string][] = [
   [P.recept, 'file-text', 'gray'],
 ];
 
+/** A node's mark fill and border, and its type icon's name and colour (`[data-node-mark]`, graph.md R242). */
+async function markPaint(page: Page, k: string) {
+  return nodeOf(page, k, GP(page)).first().evaluate((g) => {
+    const m = g.querySelector('[data-node-mark]') as SVGElement | null;
+    const sh = (m?.matches('circle, rect') ? m : m?.querySelector('circle, rect')) as SVGElement | null;
+    const ic = g.querySelector('[data-node-mark] [data-icon], [data-node-mark] ~ [data-icon]') as SVGElement | null;
+    const ics = ic ? getComputedStyle(ic) : null;
+    return {
+      shape: g.getAttribute('data-shape'), fill: sh ? getComputedStyle(sh).fill : null, stroke: sh ? getComputedStyle(sh).stroke : null,
+      icon: ic?.getAttribute('data-icon') ?? null, iconColour: ics ? (ics.stroke && ics.stroke !== 'none' ? ics.stroke : ics.color) : null,
+    };
+  }).catch(() => null);
+}
+
 test('fr_grp_05_ac5_panel_type_icons_and_colours', async ({ page }) => {
+  // Slice GR-1 (D-2832, D-2834; graph.md R242, FR-GRP-05 AC-7, AC-8): above 14 drawn nodes every object node is a dot
+  // filled with --type-<c> and no icon; up to 14 a tile with the type icon, fill --type-<c>-bg and border --type-<c>.
   await openPanel(page, P.plan, { panel: { depth: 3 } });
   await waitIn(page, 22);
-  const now = await drawn(page, GP(page));
-  for (const [k, icon, colour] of TYPE_PAINT) {
-    assert.equal(now.find((x) => x.key === nfc(k))?.icon, icon, `${k}: data-icon ${icon}`);
-    const paint = await nodePaint(page, k, GP(page));
-    assert.equal(paint?.fill, await tokenColour(page, `type-${colour}-bg`), `${k}: fill --type-${colour}-bg`);
-    assert.equal(paint?.stroke, await tokenColour(page, `type-${colour}`), `${k}: border --type-${colour}`);
-    assert.equal(paint?.icon, await tokenColour(page, `type-${colour}`), `${k}: icon --type-${colour}`);
+  for (const [k, , colour] of TYPE_PAINT) {
+    const paint = await markPaint(page, k);
+    assert.deepEqual([paint?.shape, paint?.icon], ['dot', null], `${k}: a dot without an icon at depth 3 (22 nodes)`);
+    assert.equal(paint?.fill, await tokenColour(page, `type-${colour}`), `${k}: dot fill --type-${colour}`);
   }
+  const tiles = async (what: string) => {
+    const now = new Set((await drawn(page, GP(page))).map((n) => n.key));
+    let n = 0;
+    for (const [k, icon, colour] of TYPE_PAINT) {
+      if (!now.has(nfc(k))) continue;
+      n++;
+      const paint = await markPaint(page, k);
+      assert.deepEqual([paint?.shape, paint?.icon], ['tile', icon], `${what}, ${k}: a tile with data-icon ${icon}`);
+      assert.equal(paint?.fill, await tokenColour(page, `type-${colour}-bg`), `${what}, ${k}: fill --type-${colour}-bg`);
+      assert.equal(paint?.stroke, await tokenColour(page, `type-${colour}`), `${what}, ${k}: border --type-${colour}`);
+      assert.equal(paint?.iconColour, await tokenColour(page, `type-${colour}`), `${what}, ${k}: icon --type-${colour}`);
+    }
+    return n;
+  };
+  await chooseDepth(page, 1, 10);
+  assert.equal(await tiles('depth 1'), 8, 'depth 1: 8 object nodes of TYPE_PAINT as tiles');
+  await click(pTypeBox(page, 'Tags'), 'Tags off');
+  await chooseDepth(page, 2, 14);
+  assert.equal(await tiles('depth 2 without Tags'), 14, 'depth 2 without Tags: 14 tiles');
+  await closePopover(page);
   assert.equal(await graphPanel(page).locator('[data-graph-legend]').count() + await graphPanel(page).getByRole('region', { name: /legend/i }).count(), 0, 'no legend element in the panel (D-910)');
   await openPopover(page);
   assert.equal((await typeRows(page)).length, 12, 'the popover\'s type list is the legend');
@@ -988,29 +1037,35 @@ test('fr_grp_06_ac8_panel_preview_closes_and_clears_the_selection', async ({ pag
 // ------------------------------------------------------------------------------------------------ FR-GRP-07 AC-4, FR-GRP-08 AC-6
 
 test('fr_grp_07_ac4_panel_size_by_links', async ({ page, browser }) => {
+  // Slice GR-1 (D-2832; graph.md R242, FR-GRP-07 AC-5, AC-6): size by links is on by default; at depth 2 (19 nodes) the
+  // marks are dots: the centre 16, Rozpočet and Zápis 14 (`medium`), the rest 10 (`small`); unticking makes every
+  // non-centre node `default` (10 px dots) and writes only graph.panel.
   const core = await openPanel(page, P.plan, { panel: { depth: 2 } });
   await waitIn(page, 19);
   await openPopover(page);
-  assert.equal(await checked(pSizeBox(page)), false, 'unticked with no stored state');
-  for (const n of await drawn(page, GP(page))) if (n.key !== nfc(P.plan)) assert.equal(n.step, 'default', `${n.key}: data-size-step="default"`);
+  assert.equal(await checked(pSizeBox(page)), true, 'ticked with no stored state (D-2832)');
+  for (const b of await markBoxes(page, GP(page))) {
+    if (b.k.startsWith('tag:')) continue;
+    const want = b.k === nfc(P.plan) ? ['centre', 16] : [P.rozpocet, P.zapis].map(nfc).includes(b.k) ? ['medium', 14] : ['small', 10];
+    assert.equal(b.step, want[0], `${b.k}: ${want[0]}`);
+    assert.ok(b.shape === 'dot' && Math.abs(b.w - (want[1] as number)) <= 0.5, `${b.k}: a ${want[1]} px dot (got ${b.shape} ${b.w})`);
+  }
   const n0 = await uiSetCount(core);
   await click(pSizeBox(page), 'Size nodes by links');
-  await eventually(async () => (await drawn(page, GP(page))).find((x) => x.key === nfc(P.rozpocet))?.step, (s) => s === 'medium', 2000);
-  for (const g of await nodeGeometry(page)) {
-    if (g.key.startsWith('tag:')) continue;
-    const want = g.key === nfc(P.plan) ? ['centre', 52] : [P.rozpocet, P.zapis].map(nfc).includes(g.key) ? ['medium', 34] : ['small', 26];
-    assert.equal(g.step, want[0], `${g.key}: ${want[0]}`);
-    assert.ok(Math.abs((g.d ?? 0) - (want[1] as number)) <= 0.5, `${g.key}: ${want[1]} px (got ${g.d})`);
+  await eventually(async () => (await drawn(page, GP(page))).find((x) => x.key === nfc(P.rozpocet))?.step, (s) => s === 'default', 2000);
+  for (const b of await markBoxes(page, GP(page))) {
+    if (b.k.startsWith('tag:') || b.k === nfc(P.plan)) continue;
+    assert.ok(b.step === 'default' && Math.abs(b.w - 10) <= 0.5, `${b.k}: data-size-step="default", 10 px (got ${b.step} ${b.w})`);
   }
   await sleep(300);
   assert.equal((await uiSetCount(core)) - n0, 1, 'written once');
-  assert.equal((await panelStored(core))?.sizeByLinks, true, 'graph.panel.sizeByLinks: true');
+  assert.equal((await panelStored(core))?.sizeByLinks, false, 'graph.panel.sizeByLinks: false');
   assert.equal(await fullState(core), null, 'graph.full unchanged');
   const p2 = await browser.newPage();
   await openPanel(p2, 'Pages/Hub/Paprsek 01.md', { vault: graphVault({ hub: true }), panel: { depth: 1, sizeByLinks: true } });
   await waitDrawn(p2, 5, 8000, GP(p2));
-  const r = (await nodeGeometry(p2)).find((g) => g.key === nfc(P.rozcestnik));
-  assert.deepEqual([r?.step, Math.round(r?.d ?? 0)], ['large', 44], 'Paprsek 01 at depth 1: Rozcestník large (44 px)');
+  const r = (await markBoxes(p2, GP(p2))).find((g) => g.k === nfc(P.rozcestnik));
+  assert.deepEqual([r?.step, Math.round(r?.w ?? 0)], ['large', 36], 'Paprsek 01 at depth 1: Rozcestník large (a 36 px tile)');
   await p2.close();
 });
 
@@ -1112,12 +1167,9 @@ test('fr_syn_06_ac39_panel_graph_tour_writes_nothing', async ({ page }) => {
   const filesBefore = JSON.stringify(await core.files());
   for (const d of [2, 3, 1] as const) await chooseDepth(page, d);
   for (const t of ['Pages', 'Tags', 'Projekty']) { await click(pTypeBox(page, t), `${t} off`); await click(pTypeBox(page, t), `${t} on`); }
-  for (const k of ['Links', 'Relations', 'Embeds', 'Tags'] as const) { await click(pKindBox(page, k), `${k} off`); await click(pKindBox(page, k), `${k} on`); }
+  // Slice GR-1: types only; the kinds toggles and `Show everything` go (D-2832, D-2837; FR-SYN-06 AC-39 changed).
   await click(pNone(page), 'None');
   await click(GP(page).getByRole('button', { name: 'Show all types', exact: true }), 'Show all types');
-  await openPopover(page);
-  for (const k of ['Links', 'Relations', 'Embeds', 'Tags'] as const) await click(pKindBox(page, k), `${k} off`);
-  await click(GP(page).getByRole('button', { name: 'Show everything', exact: true }), 'Show everything');
   await openPopover(page);
   await click(pAll(page), 'All');
   await click(pSizeBox(page), 'Size nodes by links');
@@ -1162,7 +1214,8 @@ test('fr_ux_03_ac21_panel_graph_commands', async ({ page }) => {
   await reach(openFullBtn(page), '`Open full view`');
   assert.equal(await openFullBtn(page).first().getAttribute('data-command'), 'graph.open', '`Open full view` carries data-command="graph.open"');
   await openPopover(page);
-  for (const [loc, what] of [[depthRadio(page, 1), 'radio 1'], [depthRadio(page, 3), 'radio 3'], [pTypeBox(page, 'Pages'), 'Pages'], [pKindBox(page, 'Links'), 'Links'], [pAll(page), 'All'], [pNone(page), 'None'], [pSizeBox(page), 'Size nodes by links']] as const) await reach(loc, what);
+  // Slice GR-1: no `Links` toggle to reach (D-2832, graph.md R246).
+  for (const [loc, what] of [[depthRadio(page, 1), 'radio 1'], [depthRadio(page, 3), 'radio 3'], [pTypeBox(page, 'Pages'), 'Pages'], [pAll(page), 'All'], [pNone(page), 'None'], [pSizeBox(page), 'Size nodes by links']] as const) await reach(loc, what);
   await closePopover(page);
   await clickNode(page, P.zapis, {}, GP(page));
   const d = await mustPreview(page, 'Zápis z porady', 'a node preview');

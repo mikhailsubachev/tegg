@@ -40,6 +40,8 @@ pub enum UsageView {
     List,
     Table,
     Wall,
+    /// Slice GR-2 (v1-views part six §54.1, D-2838): `graph`.
+    Graph,
 }
 /// v1-views §35: a usage's own lanes. `vertical` / `horizontal` read as `Columns` / `Rows` (D-2179).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -103,6 +105,8 @@ pub fn view_value(v: &Value) -> UsageValue<UsageView> {
         Some("list") => UsageValue::Set(UsageView::List),
         Some("table") => UsageValue::Set(UsageView::Table),
         Some("wall") | Some("board") => UsageValue::Set(UsageView::Wall),
+        // v1-views part six §54.1 (D-2838, AR-07 AC-13): `graph`, case-sensitive.
+        Some("graph") => UsageValue::Set(UsageView::Graph),
         _ => UsageValue::Broken,
     }
 }

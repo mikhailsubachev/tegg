@@ -8,7 +8,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  P, callsOf, canvas, click, clickNode, depthBtn, drawn, eventually, fitBtn, focused, graphHeading, graphRoute, headingIs, kindBox, marks, must,
+  P, callsOf, canvas, click, clickNode, depthBtn, drawn, eventually, fitBtn, focused, graphHeading, graphRoute, headingIs, markBox, marks, must,
   nameField, nfc, nodeDescription, nodeOf, openGraph, openBtn, openPresetMenu, menuItem, positions, presetBtn, previewCol, routeReady, seen, sizeBox,
   sleep, startGraph, tabStops, tokenColour, typeBox, waitDrawn, zoomIn,
 } from './graph-helpers';
@@ -19,6 +19,7 @@ test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 type Dir = 'left' | 'right' | 'up' | 'down';
 const KEY: Record<Dir, string> = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
 /** R120's arrow rule (AP-934) on page coordinates (zoom and pan are uniform, so the choice is the same). */
+const TIE = 0.01;
 function rule(pos: Record<string, { x: number; y: number }>, from: string, dir: Dir): string | null {
   const o = pos[from];
   let best: { k: string; s: number; d: number } | null = null;
@@ -28,7 +29,9 @@ function rule(pos: Record<string, { x: number; y: number }>, from: string, dir: 
     const [pr, cr] = dir === 'right' ? [dx, dy] : dir === 'left' ? [-dx, dy] : dir === 'down' ? [dy, dx] : [-dy, dx];
     if (!(pr > 0) || Math.abs(cr) > pr) continue;
     const s = pr + 2 * Math.abs(cr), d = Math.hypot(dx, dy);
-    if (!best || s < best.s - 1e-6 || (Math.abs(s - best.s) <= 1e-6 && (d < best.d - 1e-6 || (Math.abs(d - best.d) <= 1e-6 && k < best.k)))) best = { k, s, d };
+    // GR-1 puts depth 1 on an evenly spaced ring (D-2835), so mirror nodes tie exactly in layout units; the DOM's float
+    // rects (× 4 at 400 %) differ by ~1e-4 px, so ties are compared within 0.01 px and broken by the key, as R120 says.
+    if (!best || s < best.s - TIE || (Math.abs(s - best.s) <= TIE && (d < best.d - TIE || (Math.abs(d - best.d) <= TIE && k < best.k)))) best = { k, s, d };
   }
   return best?.k ?? null;
 }
@@ -40,7 +43,9 @@ async function focusNode(page: Page, k: string) {
   });
   assert.equal((await focused(page)).key, nfc(k), `the focus is on ${k}`);
 }
-const scale = (page: Page) => nodeOf(page, P.plan).locator('circle').first().evaluate((c) => c.getBoundingClientRect().width / 68).catch(() => NaN);
+/** The zoom: Plán's `[data-node-mark]` on screen over its layout size. GR-1 draws a 38 px tile instead of the 68 px
+ *  circle (D-2832), so the ratio is read from the mark itself. */
+const scale = async (page: Page) => (await markBox(page, P.plan))?.scale ?? NaN;
 const selected = async (page: Page) => (await drawn(page)).filter((n) => n.selected).map((n) => n.key);
 const navs = async (core: Awaited<ReturnType<typeof openGraph>>) => (await callsOf(core, 'nav_opened')).length;
 const routeMarks = async (core: Awaited<ReturnType<typeof openGraph>>) => (await marks(core)).filter((m) => m.startsWith('route-ready:'));
@@ -68,7 +73,9 @@ test('fr_ux_03_ac22_tab_lands_on_the_centre', async ({ page }) => {
   await click(typeBox(page, 'Projekty'), 'untick Projekty');
   await waitDrawn(page, 9);
   await focusNode(page, P.zapis);
-  await (await must(kindBox(page, 'Links'), 'Links')).evaluate((e) => (e as HTMLInputElement).click());
+  // GR-1 removes the connection toggles (D-2832, D-2837): the type filter hides Zápis (Schůzky) instead; the click is
+  // dispatched without moving the focus, as the Links toggle's was.
+  await (await must(typeBox(page, 'Schůzky'), 'Schůzky')).evaluate((e) => (e as HTMLInputElement).click());
   await eventually(() => drawn(page), (d) => !d.some((n) => n.key === nfc(P.zapis)), 2000);
   assert.deepEqual(await tabStops(page), [nfc(P.plan)], 'the focused node disappeared: the tab stop moves to the centre');
   assert.equal((await focused(page)).key, nfc(P.plan), 'and the focus too');
@@ -305,7 +312,8 @@ test('fr_ux_08_ac1_node_descriptions_and_positions', async ({ page }) => {
 
 test('fr_ux_08_ac2_canvas_description', async ({ page }) => {
   await openGraph(page, P.plan);
-  assert.equal(await description(canvas(page)), 'Use the arrow keys to move between nodes. Switch the view to List to read the same objects as a list.', 'the canvas group\'s description');
+  // GR-1 removes the List view: R246's text (D-2832, AP-2269 = D-2856; FR-UX-08 AC-33 (4)).
+  assert.equal(await description(canvas(page)), 'Use the arrow keys to move between nodes.', 'the canvas group\'s description');
   assert.equal(await (await must(canvas(page), 'the canvas')).getAttribute('aria-label'), 'Local graph: Plán čtvrtletí and the objects linked to it, 1 level deep', 'G1\'s name stays');
 });
 

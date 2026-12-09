@@ -120,13 +120,8 @@ Nodes include the centre. Tag nodes and Daily Notes are leaves (D-903); the cent
 | a | Tags type off | 1 | 8: Plán, Rozpočet, Zápis, Shrnutí, Graf, Úkol, Den, Recept | 8 (E1–E6, E9, E16) | 2 |
 | b | Tags type off | 2 | 14: (a) + Jana, Výdaje, Petr, Smlouva, Bez hlavičky, Chybná | 15 (E1–E6, E9, E10, E11, E14, E15, E16, E17, E22, E27) | 5 |
 | c | Projekty off | 2 | 16: Plán, Zápis, Shrnutí, Graf, Úkol, Den, #účty, #nápad, Recept, Jana, Petr, Smlouva, #cestování, #archiv, Bez hlavičky, Chybná (Výdaje and #finance are cut off behind Rozpočet) | 15 (E2–E9, E14, E15, E17, E18, E21, E22, E27) | 3 |
-| d | `Relations` off | 2 | 16: Plán, Rozpočet, Zápis, Shrnutí, Graf, Úkol, Den, #účty, #nápad, Recept, #finance, Smlouva, #cestování, #archiv, Bez hlavičky, Chybná | 17 (E1 as link, E2–E4, E5 as embed, E6–E9, E12, E13, E16 as embed, E17, E18, E21, E22, E27) | 3 (Jana, Petr, Výdaje) |
-| e | `Tags` kind off | 1 | 8: as (a) | 8 | 2 |
-| f | `Links` kind off | 1 | 7: Plán, Rozpočet, Shrnutí, Graf, Úkol, #účty, #nápad | 7 (E1 as relation, E3 as embed, E4, E5, E7, E8, E12) | 3 (Zápis, Den, Recept) |
 | g | Pages off | 1 | 9: all of depth 1 but Shrnutí (Plán stays: the centre is always drawn) | 10 (E1, E2, E4–E9, E12, E16) | 1 |
 | h | Types `None` | 1 / 2 | 1: Plán | 0 | 9 / 18 |
-
-(Historical: the rejected alternatives of D-971 and D-973 would have drawn Výdaje in scenario d, or dropped E1 there.)
 
 ## Hub (generated at runtime, never committed)
 

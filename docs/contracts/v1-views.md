@@ -3269,3 +3269,520 @@ Raised by the test author with the red tests (b98eac33) and accepted as recommen
 
 - The fake core (`app/webkit/fake-core` / `app/test` harness) groups dates with a TS twin of §49.1 in `views/dateGroups.ts` (`dateLanes(rows, per, dateTime, env, ascending)`, D-2687), tied to the core by the L3 corpus `tests/fixtures/queries-files/expected-date-groups.json` (R241's groups, written by the test author).
 - Clock, zone and region per the ACs; `First day of week` via `ui_state_set` `dateTime.week`.
+
+---
+
+# Part six: slice GR-2, a Graph display on type-page views (ACs `docs/acceptance/views.md` part seven; D-2838…D-2845, D-2859…D-2879)
+
+Public interfaces of slice **GR-2** for the test author (D-61) and the build. ACs: `docs/acceptance/views.md` **part
+seven** (R247…R251; FR-QRY-07 AC-37…AC-48, FR-QRY-09 AC-11, FR-TYP-09 AC-40, FR-QRY-06 AC-30, FR-FMT-06 AC-9, FR-FMT-07
+AC-44, FR-FMT-12 AC-21, AR-07 AC-13, FR-TYP-01 AC-30, NFR-PERF-11 AC-4, FR-SYN-06 AC-63, FR-STO-07 AC-19, FR-LNK-12
+AC-23, FR-UX-03 AC-65, AC-66, FR-UX-08 AC-36, AC-37, FR-UX-05 AC-34, NFR-OTH-02 AC-32, and the table "Existing
+criteria this slice changes (part seven)"). Decisions D-2838…D-2845 (plan, BRD v1.364) and AP-2272…AP-2292 =
+D-2859…D-2879 (BRD v1.365). Fixtures: the base `tests/fixtures/vaults/views/` and the overlay
+`tests/fixtures/vaults/views-graph/` (README there, with the Svazky generator). Boards `Views` / `ViewsDark` X1, B, G.
+
+GR-2 builds after GR-1 and reuses its graph modules (`docs/contracts/v1-graph.md` §19.4). The graph query is
+`v1-graph.md`'s §1 data (`GraphData`); this part adds `graph_among` to it (D-2845).
+
+**Status: approved, 2026-12-09.** Contract points CP-1…CP-9 accepted by the owner as recommended, D-2886…D-2894
+(§60); the AC fixes AF-1…AF-4 are D-2895 (§61), applied to `docs/acceptance/views.md` parts six and seven (BRD v1.366). Parts one to five hold unless a section below changes them; where this part and the ACs disagree, the ACs win
+and this part is corrected before the red tests.
+
+## 52. What GR-2 changes
+
+### 52.1 Words
+
+- A **display** is `list`, `table`, `wall` or `graph` (D-2838, D-2877). The file key stays `view`; the word is `graph`,
+  case-sensitive (AR-07 AC-13).
+- The **effective display** (R220) is unchanged in meaning: the usage's own valid `view`, else the query file's. The
+  **shown display** is what a place draws: the effective display, except that `graph` is shown as `table` wherever Graph
+  isn't offered (a block, `query/<name>`, the phone; D-2840, D-2876).
+- **Graph is offered** on every view tab of a type page (`type/<key>`, the Tasks page included, D-2875) and on `All
+  <plural>` (D-2839), on the desktop only.
+- **Results** of a Graph display: the run's `rows` after the view's text filter and tag filter (D-2841, D-2861), in the
+  view's order (the run's effective sort; `All <plural>`: `typeSort`). `limit` is never applied (D-2860).
+
+### 52.2 What GR-2 writes (adds a column value to §33.2)
+
+| Action | Tab | Block | `query/<name>` | `All <plural>` |
+| --- | --- | --- | --- | --- |
+| `Graph` in the display switch, `Display as graph` | `type_patch` `viewDisplay` `graph` | not offered | not offered | `ui_state_set` `allView[<type>].view: "graph"` |
+| Another display while the shown display is Graph | `viewDisplay` (replaces only the `view` line) | — | — | `allView` |
+| `Table` where `view: graph` is shown as a Table | — | writes nothing (D-2874) | writes nothing (D-2874) | — |
+| `List` / `Wall` there | — | the fence's own `view` replaced, or an own `view` line inserted when the `graph` is the query's (R249) | `query_apply` `view` | — |
+| `New view` › `Graph` + `Done` | `query_create` with `view: graph`, no `columns`, `group_by`, `lanes` (D-2872), then `views:` as part one | — | — | — |
+| Zoom, pan, selection, preview, `Show all`, hover, keys | nothing (D-2844) | | | |
+
+Every other write is part four's. A display write never changes `sort`, `group_by`, `lanes`, `lane_order`, `columns` or
+`widths` (FR-QRY-07 AC-47, T1).
+
+### 52.3 What this part supersedes
+
+| Place | Now |
+| --- | --- |
+| §34.1 `enum View { List, Table, Wall }`, §35 `UsageView`, §39.2 `ViewDto`, `QueryViewKind`, `AllViewDto.view`, `@tegg/doc` `UsageView` | `Graph` / `'graph'` added (§54) |
+| §34.2 `view` read rule ("any other value → `BadValue`"), §35's `view` row | `graph` is `Set` (§54.1) |
+| §34.2 / §34.3 "`columns` absent reads as `[]` when `view` is a wall"; create omits `columns` on a wall; CP-33 (D-2198) "isn't a wall" | "a wall or a graph" (§54.2) |
+| §40.1 `DisplaySwitch` "three buttons"; `display.ts` `Display` | four on type pages, three elsewhere (§56) |
+| §40.2 `views/model.ts` `newViewDef(type, 'table' \| 'list' \| 'wall')`; `TypeViews` `Add view` › `Table`, `List`, `Wall` | `'graph'` added (§56.2) |
+| §41.11 `viewKindText` | `graph` → `Graph`, never `· by …` (D-2873) |
+| §42.1 `data-display="list\|table\|wall"` | adds `graph`; the attribute is the **shown** display (§58.1) |
+| §42.4 `display.<d>` commands "whose effective display isn't that one" | "whose shown display isn't that one"; `display.graph` only where Graph is offered (§58.4) |
+
+## 53. `graph_among` (`tegg-index`; D-2845, D-2841, D-2859; AR-03)
+
+### 53.1 The query
+
+In `crates/tegg-index/src/graph.rs`, over the same `GraphData` as `graph_neighbourhood` (v1-graph §1, §1.4): no new
+table, no vault read, no desktop dependency (AR-03).
+
+```rust
+#[derive(Debug, Clone, Default)]
+pub struct AmongRequest {
+    pub paths: Vec<String>,        // the view's results in the view's order; NFC-normalized by the query
+    pub cap: usize,                // 150 (D-2838); 1000 for `Show all`; values above 1000 read as 1000
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub pause: Option<PauseHook>,  // called with 1 after the nodes are ranked, 2 after the edges (L4 cancellation)
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AmongResult {
+    pub nodes: Vec<AmongNode>,     // the kept nodes, in the given order (§53.3)
+    pub edges: Vec<GraphEdge>,     // every edge between two kept nodes, one per pair (v1-graph §1.1, D-902); `a`, `b` are `NodeId::Path`
+    pub total: usize,              // the given paths that are object nodes (after NFC and de-duplication)
+    pub truncated: bool,           // total > the kept count
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AmongNode {
+    pub path: String,              // NFC
+    pub object_id: Option<String>,
+    pub title: String,             // title, else the stem (D-103, D-990)
+    pub type_key: String,
+    pub degree: usize,             // vault-wide (D-975, D-2859): the same number as `GraphNode.degree`
+    pub index: usize,              // 0-based position in the given order after de-duplication (the view's order)
+}
+
+impl GraphData { pub fn among(&self, req: &AmongRequest, cancel: &CancelFlag) -> Result<AmongResult, GraphError>; }
+impl Index {
+    /// D-2845's `graph_among(paths, cap)`.
+    pub fn graph_among(&self, req: &AmongRequest, cancel: &CancelFlag) -> Result<AmongResult, GraphError>;
+}
+impl Core {
+    /// One in-flight `graph_among` per window (§53.4); `NotReady` while the first index build runs (D-990).
+    pub fn graph_among(&self, window: &str, req: &AmongRequest) -> Result<AmongResult, GraphError>;
+}
+```
+
+### 53.2 Nodes and edges (R248)
+
+1. Each given path is NFC-normalized; a repeated path keeps its first place. A path is a node when `GraphData` has an
+   **object** node for it (`NodeId::Path`): a path that doesn't exist, lies under `_templates/` or `.trash/`, is a losing
+   duplicate Tag file or resolves to a tag node (a winning Tag file) is ignored (no node, not counted in `total`,
+   FR-QRY-07 AC-40 (3)). No tag node and no object outside the given paths is ever added (D-2841).
+2. Edges: every pair of kept nodes that `GraphData` joins (v1-graph §1.1: link, relation, embed, a date link to a Daily
+   Note; never a tag edge, since tag nodes are never kept), one `GraphEdge` per pair with every `EdgeWay` (kind,
+   `from`, `key`) and `style` the strongest kind. Self-links, unresolved targets, templates and trash are excluded by
+   `GraphData` already (FR-QRY-07 AC-40 (1), (3)).
+3. `degree` is the vault-wide degree (v1-graph §1.4), which counts tag edges too (the Svazky's degree 1, R250).
+
+### 53.3 The cap and order (D-2838, D-2859; R248 3)
+
+- `total ≤ cap`: keep every node.
+- Otherwise keep the `cap` nodes with the highest `degree`, ties by `index` (the view's order); `truncated` = true.
+- `nodes` are returned in `index` order (the view's order), not in degree order; the UI derives the degree order (§57.4).
+- `edges` sorted by `(a, b)` sort keys (v1-graph §1.6), `ways` as §1.6.
+- Same index and same request → the same result, byte for byte in JSON; locale never takes part (AR-01, FR-QRY-07
+  AC-40 (5)). An index rebuild gives the same answer (nothing stored).
+
+### 53.4 Cancellation, errors, cost
+
+- `CancelFlag` checked every 256 given paths and between the node and edge passes; set → `Err(Cancelled)`.
+- `Core` keeps one in-flight `graph_among` per window in its own slot (`graph_flags` keyed `among:<window label>`), so a
+  new `graph_among` cancels the running one, as `graph_neighbourhood` does (FR-QRY-07 AC-40 (5)), and the two kinds of
+  request never cancel each other (CP-7).
+- Errors: `NotReady` (first index build; the UI shows the view's loading state and asks again on `index:progress`
+  `done`), `Cancelled`. No `CentreNotFound` / `InvalidDepth`. An empty `paths` answers an empty result.
+- Cost: O(given paths + the kept nodes' adjacency); the walk of `GraphData` is built once per index change as for the
+  local graph. L4 reports its time on the reference vault for NFR-PERF-11 AC-4 (§59.3).
+
+## 54. Query files, usage values and the run (`tegg-core::queries_q`, `tegg-format::usage`, `tegg-schema`, `@tegg/doc`)
+
+### 54.1 Types and read rules
+
+```rust
+pub enum View { List, Table, Wall, Graph }     // `graph` (GR-2); `View::as_str(Graph) == "graph"`
+pub enum UsageView { List, Table, Wall, Graph } // tegg_format::usage; re-exported by tegg-schema
+```
+
+- `view: graph` is valid in a query file, a `views:` item and a reference fence's usage keys (R220 extended); `Graph`,
+  `graf`, `GRAPH` stay `BadValue` with part four's notice and fallback, the file kept (AR-07 AC-13). `version` stays 1.
+- `@tegg/doc` `packages/doc/src/queryfence.ts`: `UsageView` gains `'graph'`; `usageView('graph') === 'graph'`. An
+  inline fence with `view: graph` is valid and drawn as a Table (§57.1).
+- `QuerySummary.view` / `QuerySummaryDto.view` may be `graph`. `queries_list` and the 4C / 4E jobs need no change.
+
+### 54.2 Write rules
+
+- `key_lines("view")` writes `graph` for `View::Graph`; the field-level item rule of CP-35 (D-2200) and the fence rules of
+  §37 are unchanged, so a display change rewrites only the `view` line (FR-QRY-07 AC-38, AC-47; FR-FMT-07 AC-44).
+- **Create** (`create_text`): `View::Graph` as `View::Wall`: `columns` omitted when empty, `lanes` never written,
+  `group_by` only when set (D-2872); `New view` › `Graph` has no `group_by`. Expected bytes §59.4.
+- **Columns of a file without `columns`**: the read rule "`[]` when `view` is a wall" (part three §24.2) and CP-33's
+  run rule (D-2198) read "a wall or a graph": a Graph query file without `columns` reads `columns: []`, and a usage that
+  shows it as a Table or List gets the create default (FR-QRY-06 AC-30's Table over `Propojené knihy` has its own
+  `columns` and is unaffected).
+- An older Tegg (≤ 0.9.x) reads `view: graph` as a broken `view` (part four §34.2): the notice, List as the fallback,
+  the file kept and never rewritten unless the user picks a display there. No criterion tests an older build (part
+  seven "Out of scope").
+
+### 54.3 The run (CP-1)
+
+- `query_run` is unchanged in shape. A run whose effective view is `Graph` evaluates as any display (part four §34.4):
+  grouping and the done lane apply when the effective grouping resolves; `rows` hold every result in the effective
+  sort; `QueryRow.card` is `None` (Graph isn't a wall). The Graph display reads `rows` only and ignores `group`
+  (D-2841); a block, `query/<name>` and the phone draw the run as a Table with its grouping (R249, R250: Graf v poznámce
+  block 2 grouped by Status).
+- `UsageRunDto.view`, `QueryDefDto.view`, `AllViewDto.view` carry `'graph'`; `ViewItemDto.view` too.
+
+## 55. IPC
+
+### 55.1 Commands
+
+| Command | Change |
+| --- | --- |
+| `graph_among` (new) | `req: GraphAmongRequestDto` → `GraphAmongResultDto`. Read-only, no recency. Errors `Cancelled`, `NotReady` (`IpcError.kind`). A new call from the same window cancels the running one (§53.4). |
+| `query_run`, `query_get`, `query_apply`, `query_create`, `queries_list` | `view` may be `'graph'` (§54) |
+| `type_patch` `viewDisplay`, `type_get` | `view: 'graph'` in ops and `ViewItemDto` |
+| `ui_state_get` / `_set` | `AllViewDto.view` may be `'graph'` |
+
+No new event.
+
+### 55.2 DTOs
+
+```ts
+type ViewDto = 'list' | 'table' | 'wall' | 'graph';          // QueryViewKind in app/ui/src/ipc/queries.ts
+type GraphAmongRequestDto = { paths: string[]; cap: number };
+type GraphAmongNodeDto = { path: string; objectId: string | null; title: string; typeKey: string; degree: number; index: number };
+type GraphAmongResultDto = { nodes: GraphAmongNodeDto[]; edges: GraphEdgeDto[]; total: number; truncated: boolean };
+// GraphEdgeDto is v1-graph §2's ({ a, b, style, ways }), with `a` / `b` always `{ path }`.
+type AllViewDto = { view: ViewDto; groupBy: string | null; groupPeriod: boolean; lanes: LanesDto; groupPer?: GroupPerDto | null };
+```
+
+Rust: `app/src-tauri/src/shellg1.rs` gains `graph_among` (`#[cfg(desktop)]`, registered in `lib.rs` beside
+`graph_neighbourhood`), `GraphAmongRequestDto`, `GraphAmongNodeDto`, `GraphAmongResultDto`; `shellq.rs` view words both
+ways (`"graph" => View::Graph`, `tegg_schema::UsageView::Graph`); `dto.rs` `AllViewDto.view` accepts `graph`. TS:
+`app/ui/src/graph/types.ts` (the among DTOs), `app/ui/src/ipc/queries.ts` (`QueryViewKind`), `ipc/types.ts` regenerated.
+The phone build doesn't register `graph_among` (the phone never shows Graph, D-2876).
+
+## 56. UI modules
+
+### 56.1 New
+
+| Module | Owns |
+| --- | --- |
+| `app/ui/src/views/viewGraphModel.ts` (pure, L1) | `offeredDisplays(place: 'tab' \| 'all' \| 'block' \| 'page', phone: boolean)` → `Display[]` (`['list', 'table', 'wall', 'graph']` for `tab` / `all` on the desktop, else the first three); `shownDisplay(effective, place, phone)` (`graph` → `table` where not offered); `graphPaths(rows, filter)` (the results after the text and tag filters, in row order); `GRAPH_CAP = 150`, `SHOW_ALL_MAX = 1000`; `amongModel(result, { sizeByLinks })` → v1-graph's `GraphModel` with every node at depth 1, no centre, `markMode` by the drawn count (§57.3); `positionOrder(result)` (degree desc, then `index`; D-2859); `firstStop(result)` (= `positionOrder[0]`, D-2842); `unlinked(result)` → paths with no edge; `footerText(result, noun, mode)` (D-2863); `bannerText(state, total, noun)` → `{ text, showAll: boolean } \| null` (D-2864); `canvasName(view, count, noun)`, `nodeDescription(node, result)` (D-2870); `nounOf(type, count)` (type name for `Intl.PluralRules('en')` `one`, else the plural, as written) |
+| `app/ui/src/graph/layoutAmong.ts` (pure, L1; real d3-force) | `layoutAmong(model, size, opts?)` → `Map<NodeKey, Point>` (§57.3) |
+| `app/ui/src/views/ViewGraph.tsx` | the Graph display of a tab or `All <plural>`: the `graph_among` lifecycle (§57.2), banner, canvas (v1-graph's `GraphCanvas` with `amongModel`), footer, selection, preview, hover, keys, zoom; props below |
+
+```ts
+export function ViewGraph(props: {
+  rows: QueryRowDto[];                 // the run's rows after the view's text and tag filters, in the view's order
+  viewName: string;                    // the tab's name, or `All <plural>` (canvas name, D-2870)
+  type: TypeDto;                       // the page's type: names, plural, icon, colour
+  types: TypeDto[];                    // for relation names in nothing but `<Type>` lines (no phrase, D-2865)
+  sizeByLinks: boolean;                // vaults[…].graph.full.sizeByLinks !== false (D-2844)
+  refresh: number;                     // the view's live re-run tick (§57.6)
+  onOpen(path: string, how: 'click' | 'key'): void;     // the shell's open: route + nav_opened
+  onFocusTab(): void;                  // the second Esc: focus the selected view tab (D-2869)
+  apiRef?: React.Ref<{ zoom(d: 'in' | 'out' | 'fit'): void; status(): ViewGraphStatus }>;
+}): JSX.Element;
+```
+
+### 56.2 Changed
+
+| Module | Change |
+| --- | --- |
+| `views/display.ts` | `Display` = `QueryViewKind` (now with `'graph'`); `asDisplay('graph') === 'graph'`; `limitApplies('graph', _) === false`; `viewKindText('graph', _)` → `typeSettings.viewKindGraph` (D-2873); `noticeKeys` per CP-2 when the shown display is Graph; `allViewOf` accepts `view: 'graph'`; `writeRoute` unchanged |
+| `queries/DisplaySwitch.tsx` | prop `offered: Display[]` (default the three); `Graph` button `data-display="graph"`, icon `network` (D-2871); roving ←/→ over the offered buttons; `value` is the **shown** display |
+| `shell/Icon.tsx` | a `network` glyph (Lucide `network`, D-2110's source) |
+| `views/ViewPanel.tsx` | `shown = shownDisplay(effective, 'tab', isPhone())`; while `shown === 'graph'`: the toolbar holds `Filter <plural>…`, `Filter by tag`, `DisplaySwitch`, `View actions` (no `Group`, sort, `Columns`, D-2841); the body is `<ViewGraph>`; no `Show more`; `useUsageWrite.display(d)` compares with the shown display |
+| `views/AllDisplay.tsx`, `pages/TypePage.tsx` | `All <plural>` offers Graph; `Graph` writes `allView.view: 'graph'`; a Graph run is CP-34's `query_run({ kind: 'def', def: allDef(…) })` with `view: 'graph'`; the body is `<ViewGraph viewName={All <plural>}>` |
+| `queries/QueryBlock.tsx`, `queries/QueryPage.tsx` | `shownDisplay(effective, 'block' \| 'page')`: `graph` draws a Table with the effective grouping and columns, no notice; `Table` pressed and writes nothing; `List` / `Wall` write as §52.2; `Use the query's display` offered on a block with an own `view: graph` (D-2874) |
+| `views/model.ts` | `newViewDef(type, 'table' \| 'list' \| 'wall' \| 'graph')`: Graph as Wall (`columns: []`, no grouping); `viewTabs().kind` may be `'graph'` |
+| `views/TypeViews.tsx` | `Add view` › `Table`, `List`, `Wall`, `Graph` (icon `network`, D-2871); tab `data-view-kind` = the tab's **shown** display (CP-6 on the phone) |
+| `views/ViewsSection.tsx` | names via `viewKindText` (`Graph`, D-2873) |
+| `views/useUsageWrite.ts` | `display(next)` writes nothing when `next` equals the shown display (D-2874) |
+| `views/uiState.ts` | `setAllView` accepts `view: 'graph'` |
+| `shell/commands.ts`, `shell/registry.ts` | §58.4 |
+| `i18n/catalog.ts` | §58.2 |
+| `graph/GraphCanvas.tsx` | accepts a centreless model (`model.centre === null`): no `data-depth`, no `[data-centre-ring]`, every edge tier `spoke` (§57.3); `[data-unlinked]` on unlinked nodes |
+| `graph/labels.ts` | `labelRanks` takes `order` for the among ranks (selected and neighbours, hovered and neighbours, then degree, then `index`; D-2868); no `always` label without a centre (the top rank is shown first by the rule) |
+
+## 57. Behaviour the contract fixes
+
+### 57.1 Where Graph shows (R247, R249; D-2839, D-2840, D-2875, D-2876)
+
+| Place | Offered | `view: graph` shown as | Notes |
+| --- | --- | --- | --- |
+| A view tab on `type/<key>` (desktop), the Tasks page's tabs included | `List · Table · Wall · Graph` | Graph | |
+| `All <plural>` (desktop) | the four | Graph | its display on this Mac (`allView`, D-2178) |
+| A saved-query block, an inline query block | `List · Table · Wall` | Table | key kept; no notice |
+| `query/<name>` | the three | Table | key kept; no notice |
+| The phone (any type page tab, `All <plural>`) | none (read-only views, D-2006) | Table | key kept; tab icon per CP-6 |
+
+### 57.2 Requests and states (R248; D-2838, D-2843, D-2860…D-2862, D-2864)
+
+1. The view runs its query as for a Table (part one §2, part two §17); `ViewGraph` gets `rows` after the view's text
+   and tag filters (D-2861), in row order, and sends `graph_among({ paths, cap: showAll ? 1000 : 150 })`.
+   `perfMark('graph-request')` is written when the Graph display is chosen, or when a tab or `All <plural>` whose shown
+   display is Graph is selected, before the run; `perfMark('graph-ready')` two frames after the nodes and edges are
+   painted at rest (NFR-PERF-11 AC-4).
+2. No results: the view's existing Table empty state (D-2862); no `graph_among` call.
+3. Loading: the view's loading state when no answer came 300 ms after the request (D-912); a late answer whose request
+   id isn't the latest is dropped.
+4. `truncated`: the banner (`status`) `viewGraph.tooMany` + `viewGraph.showing` with `Show all` when `total ≤ 1000`,
+   else `viewGraph.tooMany` + `viewGraph.tooManyOver` without it (D-2864). `Show all` asks again with `cap: 1000`; after
+   it the banner reads `viewGraph.shownAll`. `Show all` is in memory only, kept across live updates while the view, its
+   filters and tag filter stay, and dropped when the user leaves the tab or the page (CP-8; FR-QRY-07 AC-45 (2)).
+5. Errors: `NotReady` → loading, asked again on `index:progress` `done`; `Cancelled` → ignored; any other error → `graph.error` `Couldn't draw the graph. Try again.` as `role="alert"` in place of the canvas, the footer hidden (D-2902, D-2903); the full view and the panel show the same text.
+
+### 57.3 Model and layout (R247; D-2841, D-2867, D-2868; v1-graph §19.4)
+
+- `amongModel`: one `ModelNode` per kept node, `node.depth = 1` (styled as depth 1: `--text`, 500, cut at 22, D-2868),
+  `centre: false`, `step = sizeByLinks ? sizeStep(degree) : 'default'`, `shape = markMode(nodes.length)` (tiles up to
+  14, dots above; no pills, D-2841). `GraphModel.centre = null`.
+- Edges: `[data-edge-tier="spoke"]`, `stroke-opacity` 0.5 for every edge (D-2868); highlight and dimming as v1-graph
+  §19.4.4.
+- `layoutAmong(model, size)`, seeded (v1-graph's LCG, seed `0x7e99`), synchronous, no `previous` (CP-5):
+  1. **Linked** results (at least one edge): d3-force over them only, initial positions from the seed in `index` order,
+     `forceLink` distance 140, `forceManyBody` −520, `forceX` / `forceY` towards the canvas centre with strength 0.06,
+     `forceCollide(collideRadius)`, 300 ticks, then v1-graph §19.4.3's separation pass; then the cluster is translated
+     so that its bounding box's centre is the canvas centre (the layout's centre).
+  2. **Unlinked** results (D-2867): one circle around the canvas centre with radius `R_u = max(R_linked + 48,
+     ringRadius(u, d))`, where `R_linked` is the largest distance from the centre to a linked mark's far edge (0 when
+     none is linked) and `ringRadius` is v1-graph §19.4.3's; in `index` order (the view's order), the first at −90°,
+     clockwise, every 360°/u.
+  3. Every mark is ≥ 2 px from every other (v1-graph §19.4.3).
+- First paint: the camera fits every node with a 24 px margin, zoom `min(1, fit)` and ≥ 25 % (CP-4), centred; not
+  stored (D-2844). `Fit to screen` and `0` apply the same fit. A canvas resize keeps the zoom and re-centres.
+- Labels: v1-graph §19.4.2 with `labelRanks(…, order: degree desc then index)`; no label is always shown; at least the
+  top-ranked label is shown (FR-QRY-07 AC-43 (5)).
+
+### 57.4 Input (R247 Input; D-2842, D-2865, D-2869; R120)
+
+- Clicks by mode as R120 (click mode: click previews and selects, double-click opens; hover and Off: click opens),
+  ⌘-double-click opens in place (D-970). A click on empty canvas clears the selection and closes the preview.
+- Keyboard through v1-graph's `keyboard.ts` (`graphKeyAction`): arrows by R120's rule on `layoutAmong` positions; ⏎
+  previews in click mode (focus kept), opens otherwise; ⌘⏎ and ⌘⇧⏎ open in place; ⌥Space previews; `+` / `−` / `0` zoom
+  ×1.25, ÷1.25 and fit (around the canvas centre, v1-graph §18.2); `'centre'` (`C`) does nothing (no route change, no
+  history entry); Esc 1st closes the preview with the focus on the node, 2nd (nothing shown) calls `onFocusTab()`, which
+  focuses the selected view tab (`[role=tab][aria-selected=true]` of the `Views` tablist; `All <plural>`'s tab on that
+  page). Single keys act only with the focus on a node (FR-UX-03 AC-65 (5)).
+- Tab into the canvas lands on `firstStop(result)` (the most connected, ties by the view's order; one node has
+  `tabindex="0"`); the canvas is a tab stop after the toolbar's last control (AF-1).
+- Wheel and pinch: v1-graph §18.2's `installCanvasInput` (plain wheel pans, ⌘-wheel and pinch zoom around the pointer).
+- Hover: v1-graph's `graphHover(host, { grace: 'popover' })` with `usePreview().hoverDelay`; the ring per v1-graph
+  §19.4.4 (FR-LNK-12 AC-23).
+- Preview: `preview.show(target, { el: nodeG }, origin, { placement: 'popover' }, [t('graph.preview.connections', { type,
+  count: degree })])`: one line, no connection phrase, no `extraAction` (no `Center graph here`, no `In full graph`,
+  D-2865); the popover sits beside the node (CP-3). `Open` and a click inside the popover open as v1-previews §7.
+  Leaving the view (another tab, another display, another route) closes it.
+
+### 57.5 Footer and VoiceOver (D-2863, D-2870)
+
+- `[data-graph-footer]` under the canvas, `role="status"`: `viewGraph.footer` (`{count} {noun}`, count = the **drawn**
+  nodes, CP-9), ` · ` + `viewGraph.unlinked` when the drawn unlinked count > 0, ` · ` + the hint
+  `viewGraph.hint.click` / `.hover` / `.off` by the Object preview mode. Numbers through `fmt` (region grouping).
+- Canvas `svg[role=group]` named `viewGraph.canvas` (`Graph of {view}: {count} {noun}`, count = drawn), description
+  `viewGraph.canvas.help`. Node: name `graph.a11y.name` (`{title}, {type}`), description `viewGraph.a11y.node`
+  (`{connections}. {position}.`), `connections` = `graph.connectionsCount` of `degree`, `position` =
+  `graph.a11y.position` by `positionOrder` (FR-UX-08 AC-36: `6 connections. 1 of 19.`).
+
+### 57.6 Live updates (FR-QRY-09 AC-11; D-915)
+
+- The view re-runs on `vault:changed` as part one §2.3 (debounced); every settled run whose filtered paths or whose
+  `vault:changed` paths could change an edge (any path) gives one `graph_among`, debounced 300 ms (v1-graph §6's
+  `DEBOUNCE`) after the last change, so ten changes in 500 ms send at most 3 calls.
+- An answer equal to the drawn one (deep equality of nodes, edges, total, truncated) redraws nothing. Otherwise the
+  layout runs fresh (CP-5); the camera (zoom and pan) is kept; a selected node that is gone clears the selection and
+  closes the preview.
+
+### 57.7 Size of the canvas (D-2866)
+
+The canvas fills the tab's content width (wide pages, ≤ 1,600 px, D-1890) and the window's height below the toolbar
+minus the footer, at least 480 px; the page doesn't scroll unless the window is shorter than toolbar + 480 px + footer.
+Zoom buttons (`Zoom in`, `Zoom out`, `Fit to screen`) bottom right. No `Size nodes by links` control (D-2844).
+
+## 58. DOM, strings, UI state, commands
+
+### 58.1 DOM (adds to §42.1 and v1-graph §19.7)
+
+| Part | Element | Name and attributes |
+| --- | --- | --- |
+| Usage root | tab panel, `All` panel, block root, page root | `data-display` = the **shown** display (`list\|table\|wall\|graph`); `data-display-effective="graph"` when it differs (a block, the page, the phone) |
+| Display switch | §42.1 | a fourth `button[data-display="graph"]` on type pages, `aria-label` and `title` `views.kind.graph`, `data-command="display.graph"`, `span[data-icon="graph"]` (the `network` glyph) |
+| View tab | `div[role=tab][data-view-tab]` | `data-view-kind="graph"` for a tab shown as Graph (FR-QRY-07 AC-37 (3)) |
+| Canvas | `svg[role=group][data-view-graph]` | `aria-label` `viewGraph.canvas`, `aria-description` `viewGraph.canvas.help`; nodes and edges as v1-graph §19.7 without `data-depth`, `[data-centre-ring]` or `data-size-step="centre"`; nodes with no edge carry `data-unlinked`; `data-path` NFC |
+| Banner | `div[role=status][data-graph-banner]` | the R251 texts; `button` `graph.showAll` (`data-command="graph.showAll"`) when offered |
+| Footer | `p[role=status][data-graph-footer]` | D-2863's text |
+| Zoom | `button`s | `graph.zoomIn`, `graph.zoomOut`, `graph.fit`, bottom right |
+| `New view` menu | §42.1 | a fourth item `Graph` (`data-command="views.new.graph"`, icon `network`) |
+
+### 58.2 Strings (R251; NFR-OTH-02 AC-32)
+
+New keys, texts as R251: `views.kind.graph`, `cmd.displayGraph`, `viewGraph.footer`, `viewGraph.unlinked`,
+`viewGraph.hint.click`, `viewGraph.hint.hover`, `viewGraph.hint.off`, `viewGraph.tooMany`, `viewGraph.showing`,
+`viewGraph.tooManyOver`, `viewGraph.shownAll`, `viewGraph.canvas`, `viewGraph.canvas.help`, `viewGraph.a11y.node`,
+`typeSettings.viewKindGraph`. Reused: `graph.showAll`, `graph.a11y.name`, `graph.a11y.position`,
+`graph.connectionsCount`, `graph.zoomIn`, `graph.zoomOut`, `graph.fit`, `graph.preview.connections`. `{noun}` is user
+content (the type's name or plural as written, `data-user-content` where it is its own element); `{count}` through
+`fmt`. `viewGraph.unlinked` and `viewGraph.footer` are plain templates (the noun carries the plural, D-2863), so
+`Intl.PluralRules` is used only by `nounOf` and the reused plural keys.
+
+### 58.3 UI state (FR-STO-07 AC-19)
+
+`allView[<type>].view` may be `"graph"`. Nothing else is added: no zoom, pan, selection, show-all or position key
+(D-2844). `graph.full.sizeByLinks` is read, never written, by the Graph display.
+
+### 58.4 Commands (R251; FR-UX-03 AC-66)
+
+| Id | Title key | Listed when |
+| --- | --- | --- |
+| `display.graph` | `cmd.displayGraph` | a view tab or `All <plural>` of a type page on the desktop, writable, whose shown display isn't Graph |
+| `display.list`, `.table`, `.wall` | as §42.4 | as §42.4 with "shown display": on a block or `query/<name>` showing `view: graph` as a Table, `display.table` isn't listed |
+| `group.open`, `group.remove`, `board.switchLanes`, `board.resetLaneOrder`, `board.laneUp`, `board.laneDown`, `sort.addLevel`, `sort.open`, `view.columns` | | not listed while the shown display is Graph |
+| `display.useQuery` | | unchanged (a tab with an own `view`, Graph included) |
+
+`ViewsStatus.display` gains `offered: Display[]` and `value` becomes the shown display. Section `view`, palette only,
+`needsVault: true`, no shortcut (R4 unchanged).
+
+## 59. Fake core, test hooks, tests and expected bytes
+
+### 59.1 Fake core and hooks
+
+- `app/ui/test/fake-graph.ts`: `graph_among` as a TypeScript twin of §53 over the fake's files (the same edge
+  extraction as the reference walk); `graphDelay(ms)` and `graphNotReady(on)` apply to it too; new handle
+  `graphAmongCalls()` (requests in call order).
+- `app/ui/test/fake-queries.ts`, `fake-schema.ts`, `packages/doc`: `view: graph` read and written (§54).
+- `window.__TEGG_TEST__.viewGraph()` (test builds only): `{ usageKey: string; nodes: string[] /* paths, index order */;
+  edges: [string, string][]; unlinked: string[]; mode: 'tile' | 'dot'; truncated: boolean; total: number; showAll:
+  boolean; zoom: number }[]`, one entry per mounted `ViewGraph`.
+- **Svazky generator**: `tests/fixtures/vaults/views-graph/make-svazky.mjs` (`makeSvazky(dir, n)`) for L5 and L6, and a
+  Rust twin `crates/tegg-index/tests/support/svazky.rs`; both write the overlay README's files into the temporary copy.
+- Golden file `tests/fixtures/queries-files/expected-views-graph.json` (written with the red tests): `among` cases `{
+  name, paths, cap, result }` for R250's sets (19 books, Rozečtené's 7, Výborné knihy's 4, the filters of FR-QRY-07
+  AC-41), and `reads` for the `view: graph` files and items. Read by `ac_graph_among.rs`, `ac_views_graph.rs` and the
+  L1 twin check.
+- L6: `TEGG_TEST=1`, the test clock, a temporary Application Support, external edits by `app/e2e/helpers/external.ts`,
+  keys only to Tegg (D-799).
+
+### 59.2 Test files per criterion
+
+| Criterion | L1 / L2 | L4 | L5 | L6 |
+| --- | --- | --- | --- | --- |
+| FR-QRY-07 AC-37 | `app/test/views_graph_model.ac.test.ts` (`offeredDisplays`, `shownDisplay`) | | `app/webkit/views_graph.ac.test.ts` | |
+| FR-QRY-07 AC-38, AC-39, AC-47 | `views_graph_model` (`newViewDef`) | `crates/tegg-core/tests/ac_views_graph.rs` (bytes) | `views_graph` | AC-38 (1): `app/e2e/views_graph.ac.test.ts` |
+| FR-QRY-07 AC-40 | L2 in `crates/tegg-index/tests/ac_graph_among.rs` (proptest: edges = brute force) | `ac_graph_among.rs`; AR-03 by the existing L0 check | | |
+| FR-QRY-07 AC-41, AC-43, AC-46, AC-48 | | | `views_graph` | |
+| FR-QRY-07 AC-42 | `views_graph_model` (`layoutAmong`, real d3-force) | | `views_graph` | |
+| FR-QRY-07 AC-44 | `views_graph_model` (`footerText`, `nounOf`) | | `views_graph` | |
+| FR-QRY-07 AC-45 | `views_graph_model` (`bannerText`) | `ac_graph_among` (kept set) | `views_graph` | |
+| FR-QRY-09 AC-11 | | | `views_graph` | `views_graph` (once) |
+| FR-TYP-09 AC-40 | `views_graph_model` (`allViewOf`) | | `views_graph` | `views_graph` (relaunch) |
+| FR-QRY-06 AC-30, FR-FMT-07 AC-44 | | `ac_views_graph` | `views_graph` | |
+| FR-FMT-06 AC-9 | `packages/doc/test/query_usage_graph.ac.test.ts` (fence bytes) | | `views_graph` | AC-9 (2): `views_graph` |
+| FR-FMT-12 AC-21 | | `ac_graph_among` (NFD in, NFC out) | `views_graph` | |
+| AR-07 AC-13 | | `ac_views_graph` | | |
+| FR-TYP-01 AC-30 | `views_graph_model` (`viewKindText`) | | `views_graph` | |
+| NFR-PERF-11 AC-4 | `views_graph_model` (layout time, report) | `ac_graph_among` (time, report, nightly) | | `app/e2e/nfr_perf_11_views_graph.ac.test.ts` (outside the push run) |
+| FR-SYN-06 AC-63, FR-STO-07 AC-19 | | | `views_graph` (write counts) | `views_graph` |
+| FR-LNK-12 AC-23, FR-UX-03 AC-65, FR-UX-08 AC-36, FR-UX-05 AC-34 | | | `views_graph` | |
+| FR-UX-03 AC-66, NFR-OTH-02 AC-32 | `app/test/views_graph_catalog.ac.test.ts` | | `views_graph` | |
+| FR-UX-08 AC-37 | manual (`qa/manual/`) | | | |
+
+Helpers: `app/webkit/views-graph-helpers.ts` (base and overlay copies, the Svazky generator, `viewGraph()`, the clock).
+No new `qa.config.json` step; the nightly `core-perf-ac` step gains `ac_graph_among.rs`'s report test.
+
+### 59.3 Performance (NFR-PERF-11 AC-4, D-2843)
+
+`app/e2e/nfr_perf_11_views_graph.ac.test.ts`: the reference vault (`--seed 1 --small-images`), the type with the most
+objects, a runtime query file `Graf` (`view: graph`, title ↑) added to its `views:`; 20 selections of the tab;
+`graph-request` → `graph-ready` p95 < 225 ms; report-only until the v1.0 release gate (as D-940). The L4 report
+(`nfr_perf_11_ac4_graph_among_150`) times `Core::graph_among` with that type's first 150 paths; the L1 report times
+`layoutAmong` on a 150-node result shaped like the reference vault's.
+
+### 59.4 Expected bytes (`tests/fixtures/queries-files/expected/views-graph/`, README there)
+
+Written with the red tests by the test author; clock `2026-11-19T10:00:00+01:00`; byte rules as `expected/`.
+
+| File | Input → action | Criteria |
+| --- | --- | --- |
+| `types/book-prectene-view-graph.yml`, `types/book-prectene-view-table.yml` | base; `Graph` on `Přečtené 2026`; then `Table` (`Use the query's display` gives the base file) | FR-QRY-07 AC-38 |
+| `types/book-overlay-rozectene-view-graph.yml` | overlay; `Graph` on `Rozečtené` | AC-38 (4) |
+| `types/book-overlay-vyborne-view-table.yml` | overlay; `Table` on `Výborné knihy` (`Graph` again gives the overlay file) | AC-47 |
+| `types/book-overlay-vyborne-view-table-crlf.yml`, `-no-newline.yml` (+ their inputs) | the CRLF and no-final-newline copies of the overlay `book.yml` | FR-FMT-07 AC-44 |
+| `queries/new-view-graph-autor.yml`, `queries/new-view-graph-book.yml` | `New view` › `Graph` on `type/autor`, `type/book` | AC-39 |
+| `queries/propojene-knihy-columns-genres.yml`, `queries/propojene-knihy-view-list.yml` | overlay; FR-QRY-06 AC-30's `Genres` and `List` on `query/Propojené knihy` | FR-QRY-06 AC-30 |
+| `queries/svazky-sort-desc.yml` | overlay; a sort change on `query/Svazky` | FR-FMT-07 AC-44 |
+| `notes/graf-v-poznamce-b2-view-wall.md`, `notes/graf-v-poznamce-b1-view-list.md`, `notes/graf-v-poznamce-b2-use-query.md` | overlay; FR-FMT-06 AC-9 (3), (4) | FR-FMT-06 AC-9 |
+
+### 59.5 Changed AC tests (D-2879)
+
+The table "Existing criteria this slice changes (part seven)" is the list; each test changes in the build commits with
+`AC-Test-Change: slice GR-2 adds a Graph display on type-page views (D-2838…D-2844); approved-by: owner`. By file:
+`app/test/views_display_model.ac.test.ts` and `app/webkit/views_display.ac.test.ts` (`fr_qry_07_ac32_new_view_offers_table_list_wall`,
+`fr_qry_07_ac33_tab_icons_and_toolbar`, `fr_qry_05_ac32_display_switch_on_a_tab`, `fr_typ_01_ac29_views_section_names_displays`,
+`fr_ux_08_ac27_display_for_voiceover`), `app/test/views_display_catalog.ac.test.ts` and `views_display`
+(`fr_ux_03_ac56_display_commands`, `nfr_oth_02_ac25_display_strings`), `crates/tegg-core/tests/ac_views_display.rs` and
+`crates/tegg-schema/tests/ac_views_display_type_file.rs` (the R220 "any other value is broken" cases that used no
+`graph`; type-only `View::Graph` / `UsageView::Graph` match arms), and `app/webkit/phone_views.ac.test.ts`
+(`fr_qry_05_ac51_ungrouped_wall_on_the_phone`, only if it asserts the set of `view` values). D-2878's renumbering of
+part six's four inline IDs (AF-4) renames `fr_syn_06_ac60_date_group_writes_are_minimal`,
+`fr_ux_05_ac32_current_period_in_both_themes`, `fr_ux_08_ac32_current_period_is_announced`,
+`nfr_oth_02_ac30_date_group_strings` to `fr_syn_06_ac64_…`, `fr_ux_05_ac35_…`, `fr_ux_08_ac38_…`, `nfr_oth_02_ac33_…`
+(same suffixes) under the same kind of trailer (D-2878, D-2895).
+
+## 60. Contract points (part six; accepted, D-2886…D-2894)
+
+| # | Question | Options | Recommendation |
+| --- | --- | --- | --- |
+| CP-1 → D-2886 | **The run behind a Graph display.** D-2841 says Group doesn't apply, but blocks and `query/<name>` must draw `view: graph` as a grouped Table (R249, R250 block 2), so the core can't simply skip grouping for `View::Graph`. A grouped usage with a done lane (a Kanban tab switched to Graph) loses old Done rows from `rows`. | (a) No core change: a Graph run groups and applies the done lane like any display; the Graph draws `rows` and ignores `group`. (b) `query_run` gains `asGraph: boolean`, set by the UI only where Graph is shown; such a run is ungrouped, so the done lane doesn't apply and every result is a node. | **(a)**: the done lane decides what the view's results are (part three), and blocks, the page and the phone stay one path. |
+| CP-2 → D-2887 | **Notices while Graph shows.** Part four's `noticeKeys` lists `group_by` always, `lanes` on a grouped wall, `widths` on a Table, `columns` off a wall, `limit` on an ungrouped List or Table. | (a) On a Graph: `view` and `sort` (the sort still orders ties and the unlinked circle), plus slice Q's own query notices; not `group_by`, `lanes`, `lane_order`, `done_lane`, `widths`, `columns`, `limit`. (b) As a Table. | **(a)**: only keys that change the drawing show a notice. |
+| CP-3 → D-2888 | **Where the preview popover sits.** D-2865: "beside the node (the panel's)". Slice P's popover goes below or above its anchor; the panel's goes left of the panel. | (a) Right of the node with an 8 px gap, left when there's less room on the right, top aligned with the node, kept 8 px inside the window (a `data-preview-side="beside"` host attribute read by `PreviewPopover`). (b) Slice P's default (below, else above). | **(a)**, as the board's popover. |
+| CP-4 → D-2889 | **The first-paint fit's zoom.** R247 says the first paint fits every node with a 24 px margin; a 4-node view would then zoom far above 100 %. | (a) Zoom = min(100 %, the fit), at least 25 %, centred (as the panel, D-1031). (b) The fit at any zoom up to 400 %. | **(a)**: marks keep R242's sizes on screen for small views. |
+| CP-5 → D-2890 | **Live updates and positions.** FR-QRY-09 AC-11 asks for "a final drawing equal to a fresh one". | (a) Every changed answer is laid out fresh (seeded), so positions equal a fresh open; the camera stays. (b) `previous` as the local graph (surviving nodes keep their places; "equal" would then mean nodes and edges only). | **(a)**: the unlinked circle and the cluster's centre change with every node anyway. |
+| CP-6 → D-2891 | **The phone's tab icon for a `view: graph` tab** until AND-5 (D-2876). | (a) `data-view-kind="table"` and the Table icon (what it draws). (b) `graph` (what the file says). | **(a)** |
+| CP-7 → D-2892 | **Cancellation scope of `graph_among`.** | (a) Its own per-window slot: a `graph_among` cancels only the running `graph_among`. (b) The shared per-window graph slot: it also cancels a running `graph_neighbourhood` (and the other way). | **(a)**: the two never answer the same surface. |
+| CP-8 → D-2893 | **How long `Show all` lasts** (D-2864 "not remembered"). | (a) In memory while the tab, its filters and tag filter stay; dropped when the user leaves the tab or the page or changes a filter. (b) Dropped on every live update too. | **(a)**, as D-979 in the full view. |
+| CP-9 → D-2894 | **The footer's and the canvas name's count when capped.** D-2863 counts "the type's name or plural"; with the cap, the view holds more results than are drawn. | (a) The drawn count (150; the banner gives the total: `160 Books in this view.`), and the unlinked count among the drawn. (b) The results (160), with the unlinked count of the drawn ones. | **(a)**: the footer and VoiceOver describe the canvas. |
+
+Contract choices (no owner decision needed): `graph_among` returns its nodes in the view's order with an `index`, so
+the UI derives every degree-based order and the core stays order-only; Graph's DOM reuses v1-graph §19.7, with
+`data-unlinked` added for the tests; the command list uses the shown display, so a block showing `view: graph` as a
+Table never lists `Display as table`; the Graph display reads `graph.full.sizeByLinks` (missing = on) and never writes
+it; the phone doesn't register `graph_among`.
+
+## 61. AC fix points (part six; D-2895, applied to the ACs)
+
+| # | Where | Problem | Fix |
+| --- | --- | --- | --- |
+| AF-1 | views.md FR-UX-03 AC-65 (1) | "Tab from the display switch's last button lands on Atlas": R247's toolbar has `View actions` after the display switch, so Tab from `Graph` reaches `View actions` first. | "Tab from `View actions` (the toolbar's last control) lands on Atlas". |
+| AF-2 | views.md FR-QRY-07 AC-43 (6) | "Selecting Atlas highlights its 6 edges": among the 19 books Atlas has 5 edges (R250: Mapa, Noční vlak, Čarovná mapa, Cizí přístavy, Mlhy); its sixth link is to Eva Lindová, not a result. The step's own "the other 13 nodes" already counts 5 neighbours. | "its 5 edges". (`Book · 6 connections` in AC-46 stays: that is the vault-wide degree.) |
+| AF-3 | views.md FR-QRY-07 AC-45 (3) | `1,100 Books in this view.` under the test region `cs`: numbers group by the region (AC-44, v1-graph's `fmt`), so `cs` reads `1 100` (a no-break space). | "`1 100 Books in this view.` (`1,100` under `en-US`)". |
+| AF-4 | views.md part six, D-2878 | D-2878 moves part six's four inline IDs "to the next free numbers" without naming them; GR-1 and GR-2 take FR-SYN-06 AC-62, AC-63, FR-UX-05 AC-33, AC-34, FR-UX-08 AC-33…AC-37, NFR-OTH-02 AC-31, AC-32. | Name them: FR-SYN-06 AC-64, FR-UX-05 AC-35, FR-UX-08 AC-38, NFR-OTH-02 AC-33, with the `### ` headings, before GR-2's red tests so `ac-ids` passes. |
+
+### 59.6 Red-test decisions (D-2896, BRD v1.367; red tests 6b9c9e42)
+
+- `@tegg/doc` has no `usageView`: a fence's display is `fenceUsage(body).view` (§54.1 reads so) (RT-3).
+- The fake core answers `graph_among` through `app/ui/test/fake-graph.ts` `handle('graph_among', { req }, files, bin)` and records each call; `graphAmongCalls()` in the webkit helper reads them (RT-5).
+- NFR-PERF-11 AC-4 takes the reference vault's largest type; a system type (Image there) is allowed; the test copies `new-empty/.tegg/types` as `nfr_perf_07_date_groups` does (RT-6).
+- §59.5's changes go with the build commits (RT-7).
+- A banner's two sentences are joined by one space; the `Show all` button's text is not part of the banner's text (R251) (RT-8).
+
+### 61.1 Build decisions (D-2898, BRD v1.369)
+
+- §53.1: `index` counts positions after de-duplication with ignored paths included; it may skip numbers (BP-10).
+- `graph_among` is desktop-only, group O of the Android command tests (BP-11).
+- Golden `expected-views-graph.json`: `Books/Světla přístavu.md` has degree 2 (BP-12).
+- Test readings BP-13…BP-17 as D-2898; BP-18: the preview sits beside the node (CP-3, D-2888), `data-preview-side="beside"`; BP-19: a block drawing an effective `graph` as a Table takes the create default's columns.

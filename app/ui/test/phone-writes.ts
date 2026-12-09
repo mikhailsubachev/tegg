@@ -30,7 +30,7 @@ export const READ_COMMANDS: readonly string[] = [
   'capture_open_main', 'capture_draft_get', 'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest',
   'vault_settings', 'vault_reveal', 'shell_settings', 'shell_settings_set', 'hotkeys', 'hotkeys_retry', 'inbox_list', 'inbox_count',
   'capture_open', 'index_versions', 'trash_list', 'media_pick', 'media_open', 'media_reveal', 'tag_objects', 'index_tagged_objects',
-  'tag_usage', 'tag_new_path', 'type_move_plan', 'folder_move_preview', 'jobs_ready', 'job_plan', 'backup_reveal', 'graph_neighbourhood',
+  'tag_usage', 'tag_new_path', 'type_move_plan', 'folder_move_preview', 'jobs_ready', 'job_plan', 'backup_reveal', 'graph_neighbourhood', 'graph_among',
   'graph_presets_get', 'pins_get', 'index_related', 'queries_list', 'query_get', 'query_run', 'query_usages', 'query_view_usages',
   'import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_status',
   'import_discard', 'import_transform_result',

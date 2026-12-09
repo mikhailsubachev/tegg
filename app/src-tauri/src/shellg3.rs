@@ -16,7 +16,7 @@ use crate::{core, core_err, err, version_dto, version_from, AppState, IpcError};
 pub struct GraphPresetDto {
     pub name: String,
     pub hidden_types: Vec<String>,
-    pub hidden_kinds: Vec<String>,
+    // `hiddenKinds` is removed (v1-graph §19.3, §19.6; D-2831).
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct PresetsErrorDto {
@@ -39,15 +39,11 @@ pub enum PresetOpDto {
         name: String,
         #[serde(rename = "hiddenTypes")]
         hidden_types: Vec<String>,
-        #[serde(rename = "hiddenKinds")]
-        hidden_kinds: Vec<String>,
     },
     Update {
         name: String,
         #[serde(rename = "hiddenTypes")]
         hidden_types: Vec<String>,
-        #[serde(rename = "hiddenKinds")]
-        hidden_kinds: Vec<String>,
     },
     Rename { from: String, to: String },
     Delete { name: String },
@@ -73,14 +69,14 @@ pub(crate) fn presets_dto(p: GraphPresets) -> GraphPresetsDto {
         version: p.version.as_ref().map(version_dto),
         state: state.into(),
         error,
-        presets: p.presets.into_iter().map(|x| GraphPresetDto { name: x.name, hidden_types: x.hidden_types, hidden_kinds: x.hidden_kinds }).collect(),
+        presets: p.presets.into_iter().map(|x| GraphPresetDto { name: x.name, hidden_types: x.hidden_types }).collect(),
     }
 }
 
 fn op_from(op: PresetOpDto) -> PresetOp {
     match op {
-        PresetOpDto::Save { name, hidden_types, hidden_kinds } => PresetOp::Save { name, hidden_types, hidden_kinds },
-        PresetOpDto::Update { name, hidden_types, hidden_kinds } => PresetOp::Update { name, hidden_types, hidden_kinds },
+        PresetOpDto::Save { name, hidden_types } => PresetOp::Save { name, hidden_types },
+        PresetOpDto::Update { name, hidden_types } => PresetOp::Update { name, hidden_types },
         PresetOpDto::Rename { from, to } => PresetOp::Rename { from, to },
         PresetOpDto::Delete { name } => PresetOp::Delete { name },
     }

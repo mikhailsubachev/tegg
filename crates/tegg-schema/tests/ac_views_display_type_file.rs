@@ -117,7 +117,7 @@ fn uv<T: Clone>(v: &UsageValue<T>, f: impl Fn(&T) -> Value) -> (Value, bool) {
 }
 /// A ViewItem as expected-views-display.json writes it (ViewItemDto).
 fn item_json(i: &ViewItem) -> Value {
-    let (view, view_b) = uv(&i.view, |v| json!(match v { UsageView::List => "list", UsageView::Table => "table", UsageView::Wall => "wall" }));
+    let (view, view_b) = uv(&i.view, |v| json!(match v { UsageView::List => "list", UsageView::Table => "table", UsageView::Wall => "wall", UsageView::Graph => "graph" }));
     let (group, group_b) = uv(&i.group_by, |g| match g {
         UsageGroupBy::None => json!({ "none": true }),
         UsageGroupBy::Key(k) => json!({ "none": false, "key": k, "period": false }),

@@ -4,6 +4,7 @@
 #![allow(dead_code)]
 
 pub mod hub;
+pub mod svazky;
 
 use std::collections::BTreeMap;
 use std::os::unix::fs::MetadataExt;
@@ -70,7 +71,7 @@ pub fn nfd(s: &str) -> String {
     out
 }
 
-fn copy_dir(from: &Path, to: &Path, skip: &[&str]) {
+pub fn copy_dir(from: &Path, to: &Path, skip: &[&str]) {
     std::fs::create_dir_all(to).expect("setup: create dir");
     for e in std::fs::read_dir(from).expect("setup: read_dir") {
         let e = e.expect("setup: entry");
@@ -236,7 +237,7 @@ pub fn golden_req(s: &Value) -> GraphRequest {
         centre: r["centre"].as_str().expect("setup: centre").to_string(),
         depth: r["depth"].as_u64().expect("setup: depth") as u8,
         hidden_types: r["hiddenTypes"].as_array().expect("setup").iter().map(|v| v.as_str().expect("setup").to_string()).collect(),
-        hidden_kinds: r["hiddenKinds"].as_array().expect("setup").iter().map(|v| kind(v.as_str().expect("setup"))).collect(),
+        // Slice GR (v1-graph §19.2): the request has no kinds; a golden scenario's `hiddenKinds` isn't sent.
         cap: r["cap"].as_u64().expect("setup") as usize,
         show_all: r["showAll"].as_bool().expect("setup"),
         ..Default::default()

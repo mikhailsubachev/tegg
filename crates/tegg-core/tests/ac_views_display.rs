@@ -106,6 +106,7 @@ fn view_word(v: View) -> &'static str {
         View::List => "list",
         View::Table => "table",
         View::Wall => "wall",
+        View::Graph => "graph",
     }
 }
 fn lanes_word(l: Lanes) -> &'static str {
@@ -958,7 +959,7 @@ fn fr_fmt_06_ac8_fence_display_and_grouping_keys() {
         };
         let u = tegg_format::query_fence::fence_usage(&f.body);
         let got = json!({
-            "view": uv(&u.view, |v| json!(match v { V::List => "list", V::Table => "table", V::Wall => "wall" })),
+            "view": uv(&u.view, |v| json!(match v { V::List => "list", V::Table => "table", V::Wall => "wall", V::Graph => "graph" })),
             "group": uv(&u.group_by, |g| match g { G::None => json!({ "none": true }), G::Key(k) => json!({ "none": false, "key": k, "period": false }), G::Period(k) => json!({ "none": false, "key": k, "period": true }), G::Per(k, p) => json!({ "none": false, "key": k, "period": false, "per": p.word() }) }),
             "lanes": uv(&u.lanes, |l| json!(match l { L::Columns => "columns", L::Rows => "rows" })),
             "laneOrder": uv(&u.lane_order, |l| json!(l)),

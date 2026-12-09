@@ -135,7 +135,8 @@ test('fr_ux_08_ac24_views_for_voiceover', async ({ page }) => {
   // radiogroup `Lanes`.
   const sw = await must(toolbar(page).locator('div[role="group"][data-display-switch]'), 'the Display group');
   assert.equal(await sw.getAttribute('aria-label'), 'Display', 'the group `Display`');
-  assert.deepEqual(await sw.locator('button').evaluateAll((bs) => bs.map((x) => [x.getAttribute('aria-label'), x.getAttribute('aria-pressed')])), [['List', 'false'], ['Table', 'false'], ['Wall', 'true']], 'List, Table, Wall pressed');
+  // Slice GR-2 (AC-Test-Change, views.md part seven: R223's display switch has four buttons on a type page, D-2838…D-2844).
+  assert.deepEqual(await sw.locator('button').evaluateAll((bs) => bs.map((x) => [x.getAttribute('aria-label'), x.getAttribute('aria-pressed')])), [['List', 'false'], ['Table', 'false'], ['Wall', 'true'], ['Graph', 'false']], 'List, Table, Wall pressed, Graph');
   const gb = await must(toolbar(page).locator('button[data-command="group.open"]'), 'Group');
   assert.deepEqual([await gb.getAttribute('aria-haspopup'), await gb.getAttribute('aria-description')], ['menu', 'Grouped by Status'], 'Group: a menu button, `Grouped by Status`');
   assert.equal(await page.getByRole('radiogroup', { name: rx('Lanes') }).count(), 0, 'no radiogroup `Lanes`');

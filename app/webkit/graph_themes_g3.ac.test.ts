@@ -1,22 +1,24 @@
 // Slice G3, L5 (WebKit + fake core): G3's parts in both themes and in the pseudo-locale (docs/acceptance/graph.md part
 // two; boards GraphDetails / GraphDetailsDark B, C, D): FR-UX-05 AC-17 (the preset control in each state, the open
 // menu, the Save dialog with a message, the rename field, the delete confirm, the alert, the focus ring, the hover
-// ring and the List view, light and dark: axe `color-contrast` with zero violations, only theme tokens (FR-UX-05 AC-5),
+// ring (the List view went with GR-1, D-2830), light and dark: axe `color-contrast` with zero violations, only theme tokens (FR-UX-05 AC-5),
 // `· modified` in --type-orange, the hover ring --hl, the focus ring --focus, `Delete` --danger) and NFR-OTH-02 AC-14
-// (every visible text and accessible name or description of R119, R121, R122, R123 inside ⟦ ⟧ except user content).
+// (every visible text and accessible name or description of R119, R121, R123 inside ⟦ ⟧ except user content; R122's
+// List went with GR-1).
 // Written from the ACs and the contracts only (D-61); every lookup goes through `must`/`seen` and node:assert (TS-I1).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
 import {
-  GRAPH_YML, P, click, deleteConfirm, focused, hoverRing, listTree, menuItem, must, nameField, nodeOf, openGraph, openPresetMenu, pointAt, presetAlert,
-  presetBtn, presetsText, presetsVault, renameField, saveAs, sleep, tokenColour, typeBox, uiG3, viewBtn,
+  GRAPH_YML, P, click, deleteConfirm, focused, hoverRing, menuItem, must, nameField, nodeOf, openGraph, openPresetMenu, pointAt, presetAlert,
+  presetBtn, presetsText, presetsVault, renameField, saveAs, sleep, tokenColour, typeBox, uiG3,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
-const BEZ = { hiddenTypes: ['tag', 'kniha'], hiddenKinds: [] as string[], preset: 'Bez štítků' };
+// GR-1 (D-2830, D-2855): the view state holds no kinds.
+const BEZ = { hiddenTypes: ['tag', 'kniha'], preset: 'Bez štítků' };
 
 async function check(page: Page, theme: 'light' | 'dark', what: string) {
   assert.deepEqual(await axeContrast(page), [], `${theme}, ${what}: axe color-contrast`);
@@ -71,9 +73,7 @@ for (const theme of ['light', 'dark'] as const) {
     await page.keyboard.press('ArrowRight');
     assert.ok((await focused(page)).key, 'a node has the keyboard focus');
     await check(page, theme, 'the focus ring');
-    await click(viewBtn(page, 'List'), 'List');
-    await must(listTree(page), 'the List view');
-    await check(page, theme, 'the List view');
+    // GR-1 (D-2830): no List view, so its step goes.
   });
 
   test(`fr_ux_05_ac17_presets_list_and_rings_in_both_themes_${theme}_unreadable_and_hover`, async ({ page }) => {
@@ -129,8 +129,5 @@ test('nfr_oth_02_ac14_g3_strings_in_the_catalog', async ({ page }) => {
   await (await must(page.getByRole('textbox', { name: ps('Name') }), 'Name')).fill('');
   await page.keyboard.press('Enter');
   assert.deepEqual(await leaks(page), [], 'the Save dialog with its message');
-  await page.keyboard.press('Escape');
-  await click(page.getByRole('main').getByRole('group', { name: ps('View') }).getByRole('button', { name: ps('List') }), 'List');
-  await must(page.getByRole('tree', { name: ps('Local graph as a list') }), 'the List');
-  assert.deepEqual(await leaks(page), [], 'the List rows (R122) and descriptions (R121)');
+  // GR-1 (D-2830): no List view, so the List rows' step goes.
 });

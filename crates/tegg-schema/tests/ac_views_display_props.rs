@@ -87,6 +87,7 @@ fn view_word(v: UsageView) -> &'static str {
         UsageView::List => "list",
         UsageView::Table => "table",
         UsageView::Wall => "wall",
+        UsageView::Graph => "graph",
     }
 }
 fn group_line(g: &UsageGroupBy) -> String {

@@ -339,7 +339,7 @@ fn fr_qry_05_ac52_group_menu_dates_and_periods() {
 // ------------------------------------------------------------------------------------------------ FR-SYN-06 AC-60
 
 #[test]
-fn fr_syn_06_ac60_date_group_writes_are_minimal() {
+fn fr_syn_06_ac64_date_group_writes_are_minimal() {
     let sb = sandbox();
     let root = vault(&sb);
     let core = open(&root, &sb.dirs, false);

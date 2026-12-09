@@ -3,4 +3,3 @@ version: 1
 presets:
   - name: Bez štítků
     hidden-types: [tag]
-    hidden-kinds: []

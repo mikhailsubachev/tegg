@@ -497,7 +497,8 @@ export function TypePage({ typeKey, type, types, plural, refresh, heading, sort,
           );
           const ad = allDisplay;
           return <TypeViews typeKey={typeKey} type={type} types={types} plural={pluralName} tab={tab} tabNonce={tabNonce} openAdd={openAddView}
-            all={{ toolbar: <div className="view-toolbar">{filterField}{tagControl}{ad.controls}{sortButton}{ad.view.view !== 'wall' && columnsButton}</div>,
+            // Slice GR-2 (§56.2, D-2841): while Graph is shown, no sort and no `Columns`.
+            all={{ toolbar: <div className="view-toolbar">{filterField}{tagControl}{ad.controls}{ad.shown !== 'graph' && sortButton}{ad.shown !== 'wall' && ad.shown !== 'graph' && columnsButton}</div>,
               body: ad.body ?? body, attrs: ad.attrs, status: ad.status, run: ad.run, rowsDrawn: ad.rowsDrawn ?? rows !== null }} />;
         }
         if (sortLine) return <>{sortLine}{body}</>;
