@@ -53,7 +53,7 @@ export type GraphPhoneOptions = PhoneOptions & {
   /** The stored `preview.mode` (default `click`, the ACs' "Test clock and state"). */
   previewMode?: 'click' | 'hover' | 'off';
   theme?: UiStateDto['theme'];
-  /** Registers `tests/fixtures/vaults/shell/` (+ `new-empty/.tegg/`) as a second vault in `dirs` and `recent`. */
+  /** Registers `tests/fixtures/vaults/shell/` (+ the `graph-second/` overlay, D-3036 BP-8, and `new-empty/.tegg/`) as a second vault in `dirs` and `recent`. */
   second?: boolean;
   /** Registers an empty new vault (`new-empty/.tegg/` only) as `Nový` in `dirs` and `recent`. */
   fresh?: boolean;
@@ -92,7 +92,7 @@ export async function startPhoneGraph(page: Page, o: GraphPhoneOptions = {}): Pr
   const dirs: Record<string, FakeVault | null> = { ...(o.dirs ?? {}) };
   const recent = [{ name: 'Graf', path: GRAPH_VAULT_PATH, exists: true }];
   if (o.second) {
-    dirs[SHELL_VAULT_PATH] = { ...loadFixtureVault('tests/fixtures/vaults/shell', 'tests/fixtures/vaults/new-empty/.tegg'), name: 'Trezor' };
+    dirs[SHELL_VAULT_PATH] = { ...loadFixtureVault('tests/fixtures/vaults/shell', 'tests/fixtures/vaults/graph-second', 'tests/fixtures/vaults/new-empty/.tegg'), name: 'Trezor' };
     recent.push({ name: 'Trezor', path: SHELL_VAULT_PATH, exists: true });
   }
   if (o.fresh) {

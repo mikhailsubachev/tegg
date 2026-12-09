@@ -38,7 +38,8 @@ export function pushGraphVault(o: { hub?: boolean; presets?: Presets; name?: str
 }
 /** The shell fixture as the second vault `Trezor`. */
 export function pushSecond(): string {
-  return pushVault(['tests/fixtures/vaults/shell', 'tests/fixtures/vaults/new-empty/.tegg'], 'Trezor');
+  // D-3036 BP-8: the graph-second overlay gives Úvodní stránka a link.
+  return pushVault(['tests/fixtures/vaults/shell', 'tests/fixtures/vaults/graph-second', 'tests/fixtures/vaults/new-empty/.tegg'], 'Trezor');
 }
 
 export type Camera = { zoom: number; panX: number; panY: number; width?: number; height?: number };
