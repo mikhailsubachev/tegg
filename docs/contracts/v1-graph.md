@@ -976,3 +976,423 @@ One module installs the window listeners for both views (`installCanvasInput({ b
   (previews.md R129); `Center graph here`, `In full graph` and `Open` keep their jobs.
 - The strip's relation chips are references (`types/cell.tsx` with `refs`): in click mode a click replaces the
   content with `Back to <title>` (D-932, the bug of D-1189 a), in hover mode resting on one does and a click opens it.
+
+## 19. Slice GR-1: the redesign, no List, no kinds
+
+Interfaces of slice GR-1 for the test author (D-61) and the build. ACs: `docs/acceptance/graph.md` part four (R242…R246;
+FR-GRP-01 AC-51…AC-56, FR-GRP-02 AC-36…AC-41, FR-GRP-03 AC-10, FR-GRP-05 AC-7…AC-11, FR-GRP-07 AC-5, AC-6, FR-GRP-08
+AC-7, FR-LNK-12 AC-22, FR-UX-08 AC-33…AC-35, FR-UX-03 AC-64, FR-SYN-06 AC-62, FR-FMT-07 AC-43, FR-UX-05 AC-33,
+NFR-OTH-02 AC-31, and the table "Existing criteria GR-1 retires or changes"). Decisions: D-2830…D-2837, D-2845
+(plan `docs/plans/gr-graph-redesign-plan.md`, BRD v1.364) and D-2847…D-2858 (BRD v1.365). Boards `GraphRedesign` /
+`GraphRedesignDark` B, C1…C3, D1; `Graph`, `GraphDetails`, `GraphPanel`, `GraphStates` (+ dark). Fixtures
+`tests/fixtures/vaults/graph/` (unchanged), `tests/fixtures/graph-presets/` with `expected-gr/`. Slice GR-2 (the Graph
+display on type-page views) is `docs/contracts/v1-views.md` part six; it reuses §19.4's modules.
+
+**Status: draft, 2026-12-09.** Contract points CP-1…CP-5 (§19.12) and AC fix points (§19.13) go to the owner before the
+red tests. Where this section and the ACs disagree, the ACs win and this section is corrected first.
+
+GR-1 adds **no IPC command and no event**. It changes one command's request (`graph_neighbourhood`), the presets DTOs and
+the machine-local state type. The only vault file it writes is still `.tegg/graph.yml`, on `Save as`, `Update`,
+`Rename`, `Delete` (G3); `ui-state.json` as before. No restore point, no migration: nothing is rewritten in bulk, and
+opening a vault, reading an old preset or an old `ui-state.json` writes nothing (FR-SYN-06 AC-62).
+
+### 19.1 What this section supersedes
+
+| Place | Now |
+| --- | --- |
+| §1 `GraphRequest.hidden_kinds`; §1.2 "edges whose kinds are not all hidden"; §1 `GraphResult.edges` "with a visible kind"; `GraphEdge.style` "strongest **visible** kind"; §11 choice 1 "and kinds" | §19.2: no kinds in the request; the walk follows every edge; `style` is the strongest kind of the pair |
+| §2 `GraphRequestDto.hiddenKinds`; §15.1's request literal | §19.3 |
+| §4 `graphModel.ts` "node sizes per R113 … label rules D-985"; `labelVisible`; §15.2 `PANEL_SCALE`, `GraphCanvas scale` sizes and 96 px labels | §19.4: `graph/marks.ts`, `graph/labels.ts` |
+| §4 `layout.ts` force settings; §15.11's `bounds` / `squeeze` as the only panel rule | §19.4.3: ring up to 14 drawn nodes, longer links and stronger repulsion above, collide 2 px; `bounds` kept for the panel's force-placed nodes |
+| §4 `GraphFilters.tsx` "Connections"; §15.2 popover variant "Types, Connections, …"; §18.1 last bullet | §19.4.5: no Connections fieldset |
+| §5, §15.3, §16.4 `GraphViewStateDto.hiddenKinds`, `.view`, `sizeByLinks` "missing → false" | §19.5 |
+| §16.1 `GraphPreset.hidden_kinds`, `PresetOp::Save` / `Update` kinds; §16.2 `GraphPresetDto.hiddenKinds`, `PresetOpDto` kinds; R118's `hidden-kinds` write rules | §19.6 |
+| §16.3 `GraphList.tsx`, `graphModel.listTree`, `keyboard.ts` target `'row'`, `hover.ts` rows, `GraphPage` `View` switch; §17.1 `GraphList variant`, the panel's `View` switch; §17.5 `'view.list' \| 'view.graph'`, `GraphStatus.view` | §19.4.6: removed |
+| §16.3 commands `graph.view.list`, `graph.view.graph`; R123 / R127 rows | §19.8: removed |
+| §16.5 "Key handling is on the canvas `svg` and the `tree`"; "The second Esc focuses the page's `h1`" | the canvas only; the `h1` rule unchanged |
+| §18.1 "1.5 px solid line in `--muted`", "`--hl` at 1.5 px and the others go to 0.35 opacity" | §19.4.4: 1 px, two tiers, the accent at 1.4 px and 0.85, the rest at element opacity 0.25 (D-2847) |
+| §18.2 "in List the box holds the tree, which scrolls as a list" | no List: the box always holds the canvas |
+
+### 19.2 The neighbourhood query (`tegg-index`; D-2845, D-904, AR-03)
+
+```rust
+pub struct GraphRequest {
+    pub centre: String,
+    pub depth: u8,
+    pub hidden_types: Vec<String>,
+    // `hidden_kinds` is removed (D-2845).
+    pub cap: usize,
+    pub show_all: bool,
+    pub type_order: Vec<String>,                          // D-994, unchanged
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub pause: Option<PauseHook>,                         // D-996, unchanged
+}
+// GraphResult, GraphNode, GraphEdge, EdgeWay, NodeId, EdgeKind, GraphError: unchanged types.
+impl Index {
+    pub fn graph_neighbourhood(&self, req: &GraphRequest, cancel: &CancelFlag) -> Result<GraphResult, GraphError>; // signature unchanged
+}
+```
+
+- **The walk** (§1.2): breadth-first over **every** edge of §1.1, both directions; a node of a hidden type is not entered;
+  tag nodes and Daily Notes other than the centre are entered but not expanded; the centre always. `unfiltered` is the
+  walk with no hidden types. `hidden` = `unfiltered − total` counts only what the type filter removed (D-976, D-2837).
+- **Edges**: every edge of §1.1 among the kept nodes, one per pair (D-902). `GraphEdge.ways` lists every way; `style` is
+  the strongest kind of the pair (Embed > Relation > Link > Tag); both stay data (`data-kinds`, `data-style`, D-1177).
+- The cap (§1.3), degree (§1.4), cancellation and determinism (§1.5), order (§1.6), type keys (§1.7) and `depth_totals`
+  (D-999) are unchanged. FR-GRP-01 AC-8 holds with the new request: same answer twice and after a rebuild.
+- `GraphData::walk(&self, centre, depth, hidden_types: Option<&HashSet<String>>, cancel, req)`: the kinds half of the
+  filter goes; `query` drops `kinds`, `visible` and the `style` filter.
+- `Core::graph_neighbourhood(window, req)` (D-995) and `Core::graph_degree` unchanged.
+
+### 19.3 IPC
+
+| Command | Change |
+| --- | --- |
+| `graph_neighbourhood` | `GraphRequestDto` loses `hiddenKinds`. A request that still carries `hiddenKinds` (an old UI build) is accepted and the key ignored (serde ignores unknown fields; no `deny_unknown_fields`). Result unchanged. |
+| `graph_presets_get` | `GraphPresetDto` loses `hiddenKinds` (§19.6). |
+| `graph_presets_apply` | `PresetOpDto` `save` / `update` lose `hiddenKinds`. A call that still carries it is accepted and the key ignored. Errors unchanged (§16.2). |
+| `ui_state_get` / `ui_state_set` | unchanged; `GraphViewStateDto` is a TS type only (the Rust side keeps `vaults` in its flattened map, §5). |
+
+```ts
+type GraphRequestDto = { centre: string; depth: 1 | 2 | 3; hiddenTypes: string[]; cap: number; showAll: boolean };
+type GraphPresetDto = { name: string; hiddenTypes: string[] };
+type PresetOpDto =
+  | { op: 'save'; name: string; hiddenTypes: string[] }
+  | { op: 'update'; name: string; hiddenTypes: string[] }
+  | { op: 'rename'; from: string; to: string }
+  | { op: 'delete'; name: string };
+// EdgeKindDto stays: GraphEdgeDto.style and ways[].kind use it.
+```
+
+Rust: `app/src-tauri/src/shellg1.rs` (`GraphRequestDto` without `hidden_kinds`; `kind_in` removed), `shellg3.rs`
+(`GraphPresetDto`, `PresetOpDto`, `op_from`). TS: `app/ui/src/graph/types.ts`. The fake core records the request as the
+UI sends it, so FR-GRP-01 AC-55 (1) reads `{ centre, depth, hiddenTypes, cap, showAll }` with no `hiddenKinds` key.
+
+### 19.4 UI modules (`app/ui/src/graph/`)
+
+#### 19.4.1 New pure module `graph/marks.ts` (L1; R242, R244; D-2832, D-2834, D-2847, D-2850, D-2851, D-2853, D-2854)
+
+```ts
+export type MarkMode = 'tile' | 'dot';
+export type Shape = 'tile' | 'dot' | 'pill';
+export const MARK_MODE_LIMIT = 14;                               // D-2832: tiles up to 14 drawn nodes
+export const TILE = { centre: 38, small: 28, medium: 32, large: 36, default: 28 } as const;   // px, layout units
+export const DOT  = { centre: 16, small: 10, medium: 14, large: 18, default: 10 } as const;
+export const PILL_HEIGHT = { full: 26, panel: 22 } as const;     // R113 / R114 heights kept (D-2850)
+export const CENTRE_RING = { gap: 3, width: 1.5 } as const;      // CP-2; stroke `--hl` (D-2847)
+export const HOVER_RING = { tile: 5, dot: 5, pill: 4, width: 2.5 } as const;  // D-2854, R120
+export const EDGE = { width: 1, spoke: 0.5, rest: 0.22, hlWidth: 1.4, hlOpacity: 0.85 } as const; // D-2832, D-2847
+export const DIM_OPACITY = 0.25;                                  // D-2847: element opacity
+export const MARK_GAP = 2;                                        // D-2853
+
+/** "Drawn nodes" counts every drawn node, the centre and tag pills included (D-2850). */
+export function markMode(drawn: number): MarkMode;               // drawn <= 14 ? 'tile' : 'dot'
+export function shapeOf(node: GraphNodeDto, mode: MarkMode): Shape;   // tag nodes 'pill' at every count
+/** R242: the mark's width and height in layout units; a pill's width from its text (as today's `pillOf`). */
+export function markSize(step: SizeStep, mode: MarkMode): number;
+export function markBox(n: ModelNode, scale: 'full' | 'panel'): { w: number; h: number };
+/** The circumscribed radius + MARK_GAP / 2: the collide radius of §19.4.3. */
+export function collideRadius(n: ModelNode, scale: 'full' | 'panel'): number;
+/** D-2854: the hover ring's shape and box: a rounded square (tile), a circle (dot), a rounded rectangle (pill). */
+export function hoverRing(shape: Shape, box: { w: number; h: number }): { kind: 'rect' | 'circle'; w: number; h: number; rx: number };
+/** R244 tiers (D-2857): `spoke` between the centre and a depth-1 node, else `rest`. */
+export function edgeTier(e: GraphEdgeDto, depthOf: (id: NodeIdDto) => number): 'spoke' | 'rest';
+/** R244: the highlight of node `n` (selected, else hovered or focused, R120): its edges and its neighbours; null = none. */
+export function highlightSets(n: NodeKey | null, model: GraphModel): { nodes: Set<NodeKey>; edges: Set<string /* `${a}|${b}` sort keys */> } | null;
+```
+
+`graphModel.buildModel(result, { sizeByLinks, scale })` keeps its signature; `ModelNode` gains `shape: Shape` and
+`mode: MarkMode`, and `size` comes from `markSize(step, markMode(result.nodes.length))` (no more depth-based sizes, no
+panel scale: D-2851). `sizeStep(degree)` (D-975 bands) is unchanged. `labelVisible` is removed.
+
+#### 19.4.2 New pure module `graph/labels.ts` (L1, L2; R243; D-2832, D-2836, D-2848, D-2849)
+
+```ts
+export const LABEL = { font: 11.5, weightNear: 500, weightFar: 400, halo: 3.5, gap: 4 } as const;  // px on screen
+export const LABEL_CUT = { near: 22, far: 18 } as const;          // depth 0–1, depth ≥ 2 (D-2849)
+/** NFC, then grapheme clusters (`Intl.Segmenter(undefined, { granularity: 'grapheme' })`): longer than `max` → its
+ *  first `max − 1` clusters and `…`. */
+export function cutTitle(title: string, depth: number): string;
+export type RankInput = {
+  model: GraphModel; centre: NodeKey | null;
+  selected: NodeKey | null; hovered: NodeKey | null;            // hovered or keyboard-focused, R120
+  order: (a: ModelNode, b: ModelNode) => number;                 // ties: vault-wide degree desc, depth asc, sort key (§1.6)
+};
+/** R243 ranks (1 = highest) of every object node; tag pills have none (D-2850). Steps: the centre; the selected node,
+ *  then its neighbours; the hovered or focused node, then its neighbours; the other depth-1 nodes; the rest. */
+export function labelRanks(input: RankInput): Map<NodeKey, number>;
+/** R243 rule: walk by rank; a label is shown when its box doesn't intersect a shown one; `always` are shown first
+ *  (the centre, D-2836; see CP-4 for the hovered node). Boxes are on-screen rectangles. */
+export function labelPlan(items: { key: NodeKey; rank: number; box: Rect }[], always: NodeKey[]): Set<NodeKey>;
+```
+
+The canvas measures each label's box with `getBBox()` while every label is laid out (`visibility: hidden` for hidden
+ones, R243), converts it to screen space with the current zoom, runs `labelPlan`, and sets `data-label-shown`. The plan
+runs again after every zoom step, pan end, hover change, focus change, selection change and redraw (AP-2261); it is
+synchronous and runs before the frame is painted (a layout effect), so a hover shows its label in the same frame
+(FR-GRP-05 AC-10 (5), ± 1 frame). Bucketed by a 64 px screen grid, so 1,000 labels stay linear in practice.
+
+Font size and the halo stay 11.5 px and 3.5 px **on screen**: `font-size` and `stroke-width` of a label are set to
+`11.5 / zoom` and `3.5 / zoom` layout units (the content group is scaled by the zoom), so FR-GRP-05 AC-9 (1) reads
+`font-size × zoom = 11.5`. The gap below the mark is `4 / zoom` (4 px on screen; FR-GRP-05 AC-3's rule kept).
+
+#### 19.4.3 `layout.ts` (R245; D-2835, D-2852, D-2853; D-913)
+
+```ts
+export type LayoutOpts = {
+  distance?: number;   // default 140 (was 110): longer links above 14 drawn nodes (plan §1.1)
+  charge?: number;     // default −520 (was −260): stronger repulsion
+  bounds?: …;          // G2's panel rule, unchanged, applied to force-placed nodes only
+  ringRadius?: (n: number, maxDiameter: number) => number;   // default `ringRadius` below
+};
+export const RING_MIN = 110;
+/** The ring's radius for n depth-1 nodes: max(RING_MIN, (maxDiameter + MARK_GAP) / (2·sin(π / n))) (n ≥ 2); RING_MIN for n = 1. */
+export function ringRadius(n: number, maxDiameter: number): number;
+export function layout(model: GraphModel, size, previous?, opts?): Map<NodeKey, Point>;  // signature unchanged
+```
+
+- **Up to 14 drawn nodes** (`markMode(nodes) === 'tile'`): the centre pinned at the canvas centre; the depth-1 nodes, in
+  `positionOrder(result)` (R121: depth, degree desc, sort key), are fixed on a circle of `ringRadius(n, d)` (`d` = the
+  largest circumscribed diameter among them, pills included) at angle −90° + k·360°/n, k = 0…n−1, clockwise on screen
+  (y down). Depth-2 and depth-3 nodes are free: seeded d3-force with the ring fixed and, after every tick, each free
+  node clamped to a distance ≥ R + 24 from the centre (outside the ring, FR-GRP-01 AC-52 (2)). `previous` is ignored for
+  ring nodes (a new depth-1 node re-spaces the ring, D-2852); free nodes keep `previous` as before.
+- **Above 14**: G1's seeded force layout with the new `distance` / `charge`, the centre pinned, `previous` as D-913.
+- **Always**: `forceCollide(collideRadius)` with strength 1 and 3 iterations, then, after the last tick, a deterministic
+  separation pass over pairs in sort-key order that pushes free nodes apart along their centre line until every pair of
+  circumscribed circles is ≥ `MARK_GAP` apart (fixed nodes never move; at most 50 passes). Circumscribed circles at least
+  2 px apart keep the axis-aligned mark boxes at least 2 px apart (FR-GRP-01 AC-54).
+- Crossing the 14-node limit in either direction lays out fresh (CP-3).
+- Constants are the contract's; no criterion fixes `distance`, `charge`, `RING_MIN` (R245); the build may tune them in
+  this section without an owner decision as long as R245's rules hold.
+
+#### 19.4.4 `GraphCanvas.tsx` (R242…R244; DOM in §19.7)
+
+- Draws each node by `shape`: tile `rect` (rx 7, fill `--type-<c>-bg`, stroke `--type-<c>` 1.5) with the type icon
+  (`[data-icon]`, 16 px; 20 px in the centre); dot `circle` filled `--type-<c>`, no icon (D-2834); pill as today. The
+  shape element carries `[data-node-mark]`; the centre gets `[data-centre-ring]` (CP-2).
+- Labels per §19.4.2: `[data-graph-label]` per object node (§19.7, AF-1), `--text` / 500 at depth 0–1, `--muted` / 400
+  deeper, halo `stroke: var(--canvas)`, `paint-order: stroke`; in dot mode the hovered or focused node's label holds its
+  type icon before the text (D-2832); in tile mode no label holds an icon.
+- Edges per R244: `stroke: var(--muted)`, `stroke-width: 1`, `stroke-opacity` by tier; highlighted edges `--hl`, 1.4,
+  0.85; `data-dimmed` elements get `opacity: 0.25` (on top of the tier opacity). Without a highlight no element carries
+  `data-dimmed` or `data-highlighted`.
+- `scale: 'full' | 'panel'` stays for the pill height (26 / 22) and the panel's chrome (no zoom buttons); it no longer
+  changes mark sizes, label width or fonts (D-2851). `labelMax`, `fontOf`, `PANEL_LABEL_MAX`, `LABEL_MAX` go.
+- The hover ring per `hoverRing(shape, box)`: `rect[data-hover-ring]` for tiles and pills, `circle[data-hover-ring]` for
+  dots, `stroke: var(--hl)`, 2.5 px, `pathLength=100`, the existing animation (FR-LNK-12 AC-22).
+
+#### 19.4.5 `GraphFilters.tsx`, `GraphPage.tsx`, `GraphPanel.tsx`, `PresetControl.tsx`, `presets.ts`, `viewState.ts`
+
+| Module | Change |
+| --- | --- |
+| `GraphFilters.tsx` | No `Connections` fieldset; props `hiddenKinds`, `onKind` removed. Column order: preset slot, `Types`, `Size nodes by links` (FR-GRP-02 AC-36 (1)); popover variant: `Depth`, preset row, `Types`, `Size nodes by links`, `graph.panel.filtersNote` (AC-36 (3)). |
+| `GraphPage.tsx` | No `View` switch, no `GraphList`, no `viewMode`; the all-hidden state only for types (`graph.allHidden.types`, `graph.showAllTypes`; FR-GRP-02 AC-37); `sizeByLinks = view.sizeByLinks !== false`; writes through `nextGraphState` (§19.5); hint per mode unchanged; the canvas description `graph.canvas.help` (new text). |
+| `GraphPanel.tsx` | The same removals; toolbar: the `Depth and filters` trigger and `Open full view` only (FR-UX-08 AC-33 (1)); ⇧Tab from the canvas's tab stop goes to the trigger (FR-UX-03 AC-64 (3)); footer per mode unchanged. |
+| `PresetControl.tsx` | `save` / `update` ops send `hiddenTypes` only. |
+| `presets.ts` | `isModified(view, preset)` compares hidden types only (FR-GRP-02 AC-38 (3)); `applyPreset(view, preset)` returns `{ …view without hiddenKinds and view, hiddenTypes, preset }` (Default: `hiddenTypes: []`, no `preset`). |
+| `viewState.ts` | `KIND_KEYS`, `kindsOf` removed; `nextGraphState(prev, patch)` added (§19.5). |
+| `panelModel.ts` | `PANEL_SCALE` keeps only `pill: 22`, `pillFont: 11`; `panelState` drops nothing (its `allHidden` is the type case); `panelFit` unchanged (12 px margin, ≤ 100 %, ≥ 25 %). |
+
+#### 19.4.6 Removed
+
+`GraphList.tsx`; `graphModel.listTree`, `ListRow`; `keyboard.ts`'s `'row'` target (`graphKeyAction(event, mode)` keeps
+one target; a second argument `'node'` is accepted and ignored so existing L1 callers compile); `hover.ts`'s row
+handling; the `View` switch in both views; `GraphStatus.view`; the List-only CSS. `nodeDescription(node, result, types,
+index)` stays (FR-UX-08 AC-34); its `index: null` form (List rows) is no longer called.
+
+### 19.5 Machine-local state (§5, §15.3, §16.4 amended; D-2832, D-2855)
+
+```ts
+type GraphViewStateDto = {
+  depth?: 1 | 2 | 3;
+  hiddenTypes?: string[];
+  sizeByLinks?: boolean;   // missing or not a boolean → true (D-2832); `false` only when the user unticked it
+  preset?: string;
+};
+/** D-2855: the next stored state of one view: `prev` without `view` and `hiddenKinds`, then `patch`. */
+export function nextGraphState(prev: Record<string, unknown> | undefined, patch: Partial<GraphViewStateDto>): GraphViewStateDto;
+```
+
+- Reading: a stored `view` or `hiddenKinds` under `vaults[<path>].graph.full` or `.panel` is never read into the view
+  (FR-GRP-01 AC-55 (3), (4); FR-UX-08 AC-33 (3)). Reading writes nothing (FR-SYN-06 AC-62).
+- Writing: every committed change of one view (depth, a type, `All`, `None`, `Show all types`, `Size nodes by links`, a
+  preset or Default, `Revert`, a successful `Save`) sends one `ui_state_set` whose entry for **that** view is
+  `nextGraphState(stored, patch)`; the other view's entry is passed through unchanged, its `view` / `hiddenKinds` kept
+  (FR-UX-08 AC-33 (3)). A Tegg preset rename or delete that touches both views (§16.4) passes both through
+  `nextGraphState`.
+- Unknown keys other than `view` and `hiddenKinds` are kept (§5's rule).
+
+### 19.6 Presets (`tegg-core::graph_presets`; D-2831, D-2837; R118 amended)
+
+```rust
+pub struct GraphPreset {
+    pub name: String,
+    pub hidden_types: Vec<String>,
+    // `hidden_kinds` is removed from the public struct.
+}
+pub enum PresetOp {
+    Save { name: String, hidden_types: Vec<String> },
+    Update { name: String, hidden_types: Vec<String> },
+    Rename { from: String, to: String },
+    Delete { name: String },
+}
+```
+
+- **Read**: `hidden-kinds` is not interpreted. Its lines are located by the line scanner (as every preset key, D-1129) so
+  that writes keep them; its value is not checked (CP-1). Every other R118 read rule stands.
+- **Save** writes `  - name: <name>` and `    hidden-types: [<keys>]` (D-1124's indentation), no `hidden-kinds` line
+  (`expected-gr/created.yml`, `unknown-keys-after-save.yml`).
+- **Update** replaces only the `hidden-types` value range of the item (G3's insertion rule when the key is missing:
+  after the item's `name` line); every `hidden-kinds` line, with its comment and style, keeps its bytes; no
+  `hidden-kinds` line is added (`expected-gr/valid-after-update-jen-vztahy.yml`, `unknown-keys-after-update.yml`,
+  `entries-after-update-bez-druhu.yml`). An update whose hidden types equal the item's (NFC sets) writes nothing
+  (D-1114, now types only).
+- **Rename** and **Delete** are unchanged; a deleted item's `hidden-kinds` line goes with it.
+- **Read-back check** (D-1129): the new text parsed again must give the expected presets (names, hidden types), the
+  same other keys, **and** every `hidden-kinds` line of every item that isn't deleted byte-identical to before (FR-FMT-07
+  AC-43); otherwise the write is refused with `Unreadable`.
+- `kind_order` and the kinds half of `ordered(…)` go; `KINDS` stays only if the fake twin needs it for nothing else
+  (the build removes it if unused).
+
+### 19.7 DOM (R242…R246; adds to R109's and R121's attributes)
+
+| Element | Attributes |
+| --- | --- |
+| `g[data-graph-node]` | as before (`data-path`, `data-type`, `data-depth`, `data-size-step`, `data-node-key`, `data-selected`, `role="img"`, name and description per R121) plus `data-shape="tile\|dot\|pill"`; `data-dimmed="true"` when dimmed (`opacity: 0.25`) |
+| `[data-node-mark]` | the shape element inside the node: `rect` (tile, pill) or `circle` (dot), centred on the node's position; its `getBBox()` is the mark size (R242) |
+| `[data-icon]` | inside a tile's `g` (one, the type icon); never inside a dot; in dot mode inside the hovered or focused node's `[data-graph-label]` |
+| `[data-centre-ring]` | the centre's ring (`rect` around a tile, `circle` around a dot), `fill: none`, `stroke: var(--hl)`, 1.5 px (D-2847, CP-2) |
+| `[data-graph-label]` | one per object node: an SVG `g` holding the label's `<text>` (and in dot mode, on hover or focus, the icon) (AF-1); `data-label-shown="true\|false"`, `data-label-rank="<n>"`; the label's `font-size`, `font-weight`, `fill`, `stroke`, `stroke-width`, `paint-order` set on this element and inherited by its `<text>`; `visibility: hidden` when not shown; `data-user-content` stays on the `<text>` (D-1163) |
+| `line[data-graph-edge]` | as before (`data-a`, `data-b`, `data-kinds`, `data-style`) plus `data-edge-tier="spoke\|rest"`; `data-highlighted="true"` or `data-dimmed="true"` while a highlight is shown |
+| `[data-hover-ring]` | per §19.4.4 |
+
+Removed: `group` `View` and its buttons, `tree` `Local graph as a list` and every `treeitem` / `data-graph-row`, the
+`Connections` fieldset and its checkboxes (`data-command="graph.kind.*"`).
+
+### 19.8 Commands and strings (R246; FR-UX-03 AC-64, NFR-OTH-02 AC-31)
+
+- `shell/commands.ts`, `shell/registry.ts`: `graph.view.list` and `graph.view.graph` removed; `graphCommand`'s union
+  loses `'view.list' | 'view.graph'`; `GraphStatus` loses `view`; `App.tsx`'s `graphStatus()` no longer reads
+  `graph.full.view` / `graph.panel.view`, and the `commands(ctx)` memo drops `graphView` and `panelView`. R123's preset
+  commands, `graph.depth1…3`, `graph.recenter`, `graph.open`, `panel.graph` unchanged.
+- Catalog (`app/ui/src/i18n/catalog.ts`): R246's removed keys (`graph.connections`, `graph.kind.links`,
+  `graph.kind.relations`, `graph.kind.embeds`, `graph.kind.tags`, `graph.allHidden.filters`, `graph.showEverything`,
+  `graph.view`, `graph.view.graph`, `graph.view.list`, `graph.list`, `cmd.graph.showList`, `cmd.graph.showGraph`) go;
+  R246's three changed texts; no new key. The pseudo-locale check of NFR-OTH-02 AC-31 covers both views.
+
+### 19.9 Fake core and test hooks
+
+- `app/ui/test/fake-graph.ts`: the reference walk of §19.2 (no kinds); the request is recorded as sent.
+  `tests/fixtures/vaults/graph-golden/expected.json` loses the kinds scenarios `plan-d-relations-off-d2`,
+  `plan-e-tags-kind-off-d1`, `plan-f-links-off-d1`, `plan-every-kind-off-d1` and its scenarios' `hiddenKinds`
+  (`Fixture-Change:`); the type scenarios a, b, c, g, h stay (FR-GRP-01 AC-8, AC-55 (2)).
+- `app/ui/test/fake-presets.ts`: `presetsRead` / `presetsPatch` follow §19.6 (no kinds in ops; kinds lines kept; the
+  read-back check); checked against Rust on every `expected/` file still valid after GR and every `expected-gr/` file.
+- No new fake-core handle: `graphCalls()`, `presetCalls()`, `uiState()`, `writes()`, `writesTo()`, `setFile(…, { silent:
+  true })` cover GR-1. L5 start options may seed `vaults[…].graph.full` / `.panel` with `view` and `hiddenKinds`.
+- L1 layout tests call `layout(buildModel(result, …), size)` with the real d3-force on results from the golden file.
+- L6 (`TEGG_TEST=1`): the seeded `ui-state.json` of FR-SYN-06 AC-62 and FR-UX-08 AC-33 (3); `unknown-keys.yml` as
+  `.tegg/graph.yml`; bytes, mtime and inode by `app/e2e/helpers/external.ts`; keys only to Tegg (D-799).
+- Runtime notes Dvě otázky and Krátké eseje are written into the temporary copy by the tests that name them (graph.md
+  part four "Fixtures"); a helper `writeCutNotes(dir)` in `app/webkit/graph-helpers.ts` and `app/test/graph-data.ts`.
+
+### 19.10 Test layout (one file per layer; part four's proposal)
+
+| Criterion | L1 / L2 | L4 | L5 | L6 |
+| --- | --- | --- | --- | --- |
+| FR-GRP-05 AC-7, AC-8 | `app/test/graph_gr_model.ac.test.ts` (`markMode`, `shapeOf`, `markSize`) | | `app/webkit/graph_gr.ac.test.ts` | |
+| FR-GRP-05 AC-9 | `graph_gr_model` (`cutTitle`, NFD) | | `graph_gr` | |
+| FR-GRP-05 AC-10 | `graph_gr_model` (`labelRanks`, `labelPlan`; L2 fast-check invariants 1…3) | | `graph_gr` | |
+| FR-GRP-05 AC-11 | manual (`qa/manual/`) | | | |
+| FR-GRP-07 AC-5 | | `crates/tegg-index/tests/ac_graph_gr.rs` (degrees) | `graph_gr`, `app/webkit/graph_panel_gr.ac.test.ts` | |
+| FR-GRP-07 AC-6 | | | `graph_gr`, `graph_panel_gr` | `app/e2e/graph_gr.ac.test.ts` |
+| FR-GRP-08 AC-7 | | | `graph_gr`, `graph_panel_gr` | |
+| FR-GRP-01 AC-51 | `graph_gr_model` (`edgeTier`) | | `graph_gr`, `graph_panel_gr` | |
+| FR-GRP-01 AC-52, AC-54 | `graph_gr_model` (real d3-force: ring angles and radii, ≥ 2 px, determinism) | | `graph_gr` (AC-54 also `graph_panel_gr`) | |
+| FR-GRP-01 AC-53 | | | `graph_gr` | |
+| FR-GRP-01 AC-55 | | `ac_graph_gr` (no kinds; golden results; rebuild) | `graph_gr`, `graph_panel_gr` | |
+| FR-GRP-01 AC-56 | | | `graph_panel_gr` | |
+| FR-GRP-03 AC-10 | `graph_gr_model` (`highlightSets`) | | `graph_gr`, `graph_panel_gr` | |
+| FR-GRP-02 AC-36, AC-37, AC-41 | | | `graph_gr`, `graph_panel_gr` | |
+| FR-GRP-02 AC-38 | `graph_gr_model` (`isModified`, `applyPreset`) | | `graph_gr`, `graph_panel_gr` | |
+| FR-GRP-02 AC-39, AC-40 | | `crates/tegg-core/tests/ac_graph_presets_gr.rs` (every `expected-gr/` file) | `graph_gr`, `graph_panel_gr` | AC-40 (1): `graph_gr` |
+| FR-FMT-07 AC-43 | L2: `ac_graph_presets_gr.rs` (proptest) and a fast-check twin in `graph_gr_model` (the TS patcher) | `ac_graph_presets_gr` | | |
+| FR-LNK-12 AC-22 | | | `graph_gr`, `graph_panel_gr` | |
+| FR-UX-08 AC-33 | | | `graph_gr`, `graph_panel_gr` | `graph_gr` (relaunch) |
+| FR-UX-08 AC-34 | | | `graph_gr`, `graph_panel_gr` | |
+| FR-UX-08 AC-35 | manual | | | |
+| FR-UX-03 AC-64 | `app/test/graph_gr_catalog.ac.test.ts` (registry) | | `graph_gr`, `graph_panel_gr` | |
+| FR-SYN-06 AC-62 | | | `graph_gr` (write counts) | `graph_gr` |
+| FR-UX-05 AC-33 | `graph_gr_catalog` (token contrast of the 9 dot colours) | | `graph_gr`, `graph_panel_gr` | |
+| NFR-OTH-02 AC-31 | `graph_gr_catalog` | | `graph_gr`, `graph_panel_gr` (pseudo-locale) | |
+
+Helpers: `app/webkit/graph-helpers.ts` and `graph-panel-helpers.ts` gain, without changing existing exports used by
+kept tests: `markBox(page, title)`, `labelOf(page, title)` (`[data-graph-label]` with shown and rank), `edgeTier(page,
+a, b)`, `ringCentre(page)`; the List locators (`viewGroup`, `viewBtn`, `listTree`, `treeRows`, `rows`, `pViewGroup`,
+`pViewBtn`, `pListTree`, `pTreeRows`, `pRows`) are removed in the build commit with the tests that used them. No new
+`qa.config.json` step (the files fall under the existing app, webkit, e2e and cargo steps).
+
+### 19.11 Existing tests GR-1 changes or deletes
+
+Each change is made in the build commit(s) of GR-1 with the trailer (D-2858, AP-2271):
+
+`AC-Test-Change: slice GR-1 removes the List view and connection kinds and redraws the graph (D-2831…D-2837, D-2845); approved-by: owner`
+
+Fixture changes use `Fixture-Change: slice GR-1 supersedes the kinds expectations (D-2831, D-2845)`. The test author
+confirms the list with `./verify coverage` before the build. Per graph.md part four's table, by file:
+
+| File | Delete (retired criteria) | Change |
+| --- | --- | --- |
+| `app/webkit/graph_list.ac.test.ts` | the whole file (FR-UX-03 AC-30, FR-UX-08 AC-5…AC-8; every test in it is retired) | — |
+| `app/webkit/graph_panel_list.ac.test.ts` | every test but `fr_ux_08_ac13_panel_node_descriptions` (FR-UX-08 AC-10…AC-12, FR-GRP-06 AC-10) | `fr_ux_08_ac13_panel_node_descriptions` (R246's canvas description) |
+| `app/webkit/graph.ac.test.ts` | `fr_grp_01_ac18_*`, `fr_grp_02_ac3_*`, `fr_grp_07_ac1_*` | FR-GRP-01 AC-3, AC-15…AC-17, AC-19, AC-20; FR-GRP-02 AC-4…AC-6; FR-GRP-03 AC-1, AC-4; FR-GRP-05 AC-1, AC-3; FR-GRP-07 AC-2, AC-3; FR-GRP-08 AC-1, AC-2; FR-SYN-06 AC-38; FR-UX-03 AC-20; NFR-OTH-02 AC-12 |
+| `app/webkit/graph_panel.ac.test.ts` | — | FR-GRP-01 AC-28, AC-32, AC-37, AC-43; FR-GRP-02 AC-7, AC-8, AC-10; FR-GRP-03 AC-6; FR-GRP-07 AC-4; FR-SYN-06 AC-39; FR-UX-03 AC-21; NFR-OTH-02 AC-13 |
+| `app/webkit/graph_presets.ac.test.ts` | — | FR-GRP-02 AC-12…AC-14, AC-16…AC-18, AC-20, AC-21; FR-SYN-06 AC-40; FR-FMT-07 AC-27; FR-UX-03 AC-28 |
+| `app/webkit/graph_panel_presets.ac.test.ts` | — | FR-GRP-01 AC-45; FR-GRP-02 AC-26…AC-30, AC-32; FR-SYN-06 AC-41 |
+| `app/webkit/graph_keyboard.ac.test.ts`, `graph_panel_keyboard.ac.test.ts` | — | FR-UX-08 AC-2; FR-UX-03 AC-31, AC-35…AC-38 (List and `View` steps go) |
+| `app/webkit/graph_hover.ac.test.ts`, `graph_panel_hover.ac.test.ts` | — | FR-LNK-12 AC-9, AC-14, AC-15, AC-17 |
+| `app/webkit/graph_v094.ac.test.ts` | `fr_grp_02_ac35_*` | FR-GRP-01 AC-46, AC-47, AC-49; FR-LNK-12 AC-21 |
+| `app/webkit/graph_live.ac.test.ts` | — | FR-GRP-01 AC-20 |
+| `app/webkit/graph_themes.ac.test.ts`, `graph_panel_themes.ac.test.ts`, `graph_themes_g3.ac.test.ts`, `graph_panel_themes_g3.ac.test.ts` | — | FR-UX-05 AC-15…AC-18; NFR-OTH-02 AC-14, AC-15 |
+| `app/test/graph_model.ac.test.ts` | `fr_grp_01_ac18_*`, `fr_grp_07_ac1_*` | FR-GRP-01 AC-15; FR-GRP-07 AC-2 (sizes now from `marks.ts`) |
+| `app/test/graph_layout.ac.test.ts` | — | FR-GRP-01 AC-19 (above 14 nodes), AC-20 (ring) |
+| `app/test/graph_panel_model.ac.test.ts` | — | FR-GRP-01 AC-28, AC-32, AC-37, AC-43; FR-GRP-02 AC-8 (`PANEL_SCALE` sizes go) |
+| `app/test/graph_a11y.ac.test.ts` | `fr_ux_08_ac6_*` (`listTree`) | — |
+| `app/test/graph_catalog.ac.test.ts`, `graph_panel_catalog.ac.test.ts`, `graph_catalog_g3.ac.test.ts`, `graph_panel_g3.ac.test.ts` | `fr_ux_08_ac10_*`, `fr_ux_08_ac11_*` (in `graph_panel_g3`) | FR-UX-03 AC-20, AC-21, AC-28, AC-37, AC-38; NFR-OTH-02 AC-12…AC-15 (R246's sets); FR-GRP-02 AC-27, AC-32; FR-SYN-06 AC-41 |
+| `app/test/graph_presets.ac.test.ts` | — | FR-GRP-02 AC-13, AC-14, AC-16…AC-18, AC-20, AC-21; FR-FMT-07 AC-27 (twin vs `expected-gr/`) |
+| `app/test/graph_reference.ac.test.ts`, `graph_props.ac.test.ts` | — | FR-GRP-01 AC-4, AC-8 (no kinds; type scenarios) |
+| `crates/tegg-index/tests/ac_graph.rs` | `fr_grp_02_ac3_*` | FR-GRP-01 AC-1, AC-3…AC-5, AC-8, AC-15…AC-17; FR-GRP-07 AC-2, AC-3; FR-SYN-06 AC-38 (no `hidden_kinds` field; kinds scenarios dropped) |
+| `crates/tegg-index/tests/ac_graph_props.rs`, `ac_graph_panel.rs`, `support/mod.rs` | — | FR-GRP-01 AC-4, AC-32 (type-only: `GraphRequest` literals without `hidden_kinds`) |
+| `crates/tegg-core/tests/ac_graph_presets.rs`, `ac_graph_presets_props.rs`, `graph_presets_setup/mod.rs` | — | FR-GRP-02 AC-13, AC-14, AC-16…AC-18, AC-20, AC-21; FR-FMT-07 AC-27 (ops without kinds; `expected-gr/` where part four names it) |
+| `app/e2e/graph.ac.test.ts`, `graph_panel.ac.test.ts`, `graph_panel_g3.ac.test.ts` | — | FR-SYN-06 AC-38…AC-41 and their relaunch steps (no `Graph` / `List`, no kinds) |
+
+Regression tests that only spell the removed fields (`app/test/regress/bug_qag3_fake_presets.test.ts`,
+`app/webkit/bug_qag3_fr_grp_02_rename_matches_by_name_key.test.ts`,
+`app/webkit/bug_qag3p_fr_ux_03_alert_expiry_keeps_the_users_focus.test.ts`, `crates/tegg-core/tests/bug_qag3_graph_yml.rs`)
+change type-only in the same commit and trailer. Fixtures: `tests/fixtures/graph-presets/expected/created.yml`,
+`unknown-keys-after-update.yml`, `unknown-keys-after-save.yml` are removed; the graph vault README's filter scenarios
+d, e, f and the golden file's kinds scenarios are removed (`Fixture-Change:`).
+
+### 19.12 Contract points (GR-1; for the owner)
+
+| # | Question | Options | Recommendation |
+| --- | --- | --- | --- |
+| CP-1 | **A preset whose `hidden-kinds` isn't a list of strings.** R118's read rules skip such an entry (not listed, kept). D-2831 says the key "is no longer read"; no fixture has such an entry. | (a) The shape check goes with the key: the entry is listed if the rest is valid; its `hidden-kinds` bytes are kept on every write. (b) Keep the shape check: the entry stays skipped, as before GR. | **(a)**: "no longer read" holds literally, and the key never takes effect anyway. |
+| CP-2 | **The centre's ring geometry.** D-2847 fixes 1.5 px `--hl`; the gap between mark and ring isn't fixed. | (a) 3 px outside the mark: a rounded square around the tile (44 px), a circle around the dot (22 px). (b) 4 px outside. (c) The tile's own border drawn in `--hl` (no separate element, so no `[data-centre-ring]`). | **(a)**, as board C1 draws it. |
+| CP-3 | **Crossing the 14-node limit on a live update** (FR-GRP-05 AC-7 (4)). Tiles on a ring become dots in a force layout, or back. | (a) Lay out fresh (seeded, no `previous`) whenever `markMode` changes; `previous` otherwise. (b) Always pass `previous` (ring positions become the force layout's start). | **(a)**: the result is the same picture a fresh open gives, and determinism (FR-GRP-01 AC-52 (5)) is easy to state. |
+| CP-4 | **The hovered or focused node's own label** (FR-GRP-05 AC-10 (5)) when its box intersects the centre's or the selected node's shown label: R243's rank rule would keep it hidden. | (a) The hovered or focused node's label is always shown, as the centre's (`always = [centre, hovered]`); invariant 2 then holds for every pair except those two. (b) It stays hidden in that case (the rank rule only). | **(a)**, with AF-2 to state it in R243. |
+| CP-5 | **The ring in the panel** (D-2851). The ring radius (≥ 110) plus labels is wider than the 260 px canvas, so the first-paint fit draws Plán's depth 1 at about 70 %. | (a) Same radius rule in the panel; the fit scales (AC-56 (4): ≤ 100 %). (b) A panel radius minimum of 80 px, so depth 1 fits closer to 100 %. | **(a)**: one layout for both views (AP-2264's intent); labels keep 11.5 px on screen. |
+
+Contract choices (no owner decision needed): the kinds go from the Rust request and from the presets' public types
+rather than being kept and always empty (D-2845); `EdgeKind`, `ways` and `style` stay as data; the label plan is a pure
+function over measured boxes so L1 and L2 test it without the DOM; the layout constants live in `layout.ts` and are
+this section's, not the ACs'; `scale` stays on the canvas only for the pill height and the panel chrome.
+
+### 19.13 AC fix points (GR-1; for the owner)
+
+| # | Where | Problem | Fix |
+| --- | --- | --- | --- |
+| AF-1 | graph.md R243 "Element", FR-GRP-05 AC-8 (3), (5) | `[data-graph-label]` is named a `<text>`, but in dot mode it must contain the type's `[data-icon]`, and an SVG `<text>` can't hold an icon (only text and `tspan`). | `[data-graph-label]` is an SVG `g` holding the label's `<text>` (and, in dot mode on hover or focus, the icon before it); the label's style (font, fill, halo) is set on the `g` and inherited by the text, so AC-9's computed-style checks read the same on `[data-graph-label]`. |
+| AF-2 | graph.md R243 "Rule", FR-GRP-05 AC-10 (2), (5) | (5) "Hovering a node whose label is hidden shows it at once", while the rule keeps a label hidden when it intersects a higher-ranked shown one (the centre or the selected node outrank the hovered one). | Per CP-4 (a): "the centre's label and the hovered or focused node's label are always shown"; invariant 2 "except between the two always-shown labels". |
+| AF-3 | graph.md FR-GRP-05 AC-10 (6) | "ranks 2…8" for Rozpočet and its neighbours: at depth 2 its drawn neighbours are Plán (rank 1), Zápis, Jana, Výdaje and two pills, which carry no label (AP-2263), so the step has 4 labels; at depth 1 it has 2. | "Selecting Rozpočet gives Rozpočet rank 2 and its labelled neighbours the next ranks in R243's tie order (depth 2: Zápis, Jana, Výdaje, ranks 3…5; depth 1: Zápis, rank 3)". The test computes them by R243 as item 4 says. |
