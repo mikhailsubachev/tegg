@@ -1020,20 +1020,47 @@ impl Core {
         index.objects().into_iter().find(|o| o.id.as_deref() == Some(id.as_str())).map(|o| (o.path, o.id))
     }
 
-    /// `android_last_note_set` (slice AND-5a, docs/contracts/android-graph.md §2.2, §5, §6.2; D-3030): records the
-    /// phone's last note in `last-note.json`. Stub until the build: records nothing.
+    /// `android_last_note_set` (slice AND-5a, docs/contracts/android-graph.md §2.2, §5, §6.2; D-3017, D-3030): records
+    /// the phone's last note in `last-note.json` beside `last-opened.json`. NFC; ignored unless `path` is an indexed
+    /// object outside `_templates/` and `.trash/` (so route strings never get in, D-3035 RT-8); written only when it
+    /// differs from the stored one. Machine-local; never writes to the vault.
     pub fn record_last_note(&self, path: &str) {
-        let _ = path;
+        let path = nfc(path);
+        if path.starts_with("_templates/") || path.starts_with(".trash/") {
+            return;
+        }
+        let Some(o) = self.index().object(&path) else { return };
+        let file = self.shared.vault.local_dir().join(LAST_NOTE_FILE);
+        let last = serde_json::json!({ "path": o.path, "id": o.id });
+        let stored = tegg_vault::read_local_file(&file).and_then(|b| serde_json::from_slice::<serde_json::Value>(&b).ok());
+        if stored.as_ref() == Some(&last) {
+            return;
+        }
+        let _ = tegg_vault::write_local_file(&file, last.to_string().as_bytes());
     }
 
-    /// `android_last_note_get` (slice AND-5a, §2.2, §5; D-3030): the stored last note, followed by `id` after an
-    /// external rename; `None` when trashed, deleted or never set. Stub until the build: always `None`.
+    /// `android_last_note_get` (slice AND-5a, §2.2, §5; D-3030): the stored last note if its path is still indexed,
+    /// else the indexed object with the stored `id` (an external rename); `None` when trashed, deleted, never set or
+    /// unreadable. A daily route string is never returned. Never writes.
     pub fn last_note(&self) -> Option<(String, Option<String>)> {
-        None
+        let bytes = tegg_vault::read_local_file(&self.shared.vault.local_dir().join(LAST_NOTE_FILE))?;
+        let v: serde_json::Value = serde_json::from_slice(&bytes).ok()?;
+        let path = nfc(v.get("path")?.as_str()?);
+        let id = v.get("id").and_then(|i| i.as_str()).map(str::to_string);
+        let usable = |p: &str| !p.starts_with("_templates/") && !p.starts_with(".trash/");
+        let index = self.index();
+        if usable(&path) {
+            if let Some(o) = index.object(&path) {
+                return Some((o.path, o.id));
+            }
+        }
+        let id = id?;
+        index.objects().into_iter().find(|o| o.id.as_deref() == Some(id.as_str()) && usable(&o.path)).map(|o| (o.path, o.id))
     }
 }
 
 const LAST_FILE: &str = "last-opened.json";
+const LAST_NOTE_FILE: &str = "last-note.json";
 
 // ---------------------------------------------------------------------------------------------------------------
 // MS3 slice 3B (docs/contracts/ms3-shell.md §11.1: `link_resolve` → `Core::resolve_links`).
