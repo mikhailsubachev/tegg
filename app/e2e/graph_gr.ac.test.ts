@@ -50,7 +50,9 @@ test('fr_grp_02_ac40_update_keeps_the_kinds_line', { timeout: 300_000 }, async (
     const d = await launchOn(c, graphRoute(PLAN));
     assert.ok(await graphReady(c), 'the full view draws Plán\'s graph');
     await apply(d, 'Default', 'Jen vztahy');
-    await (await need(d, 'Tags', 3000)).click();
+    // D-2904 (BP-23): the full view's type checkbox by its full label (`Tags <n>`: 2 under Jen vztahy at Plán), not the
+    // sidebar's `Tags` entry.
+    await (await need(d, 'Tags 2', 3000)).click();
     await sleep(300);
     const before = tree(c.vault);
     await (await need(d, 'Update', 3000)).click();

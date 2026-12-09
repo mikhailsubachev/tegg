@@ -204,7 +204,10 @@ test('fr_sto_07_ac19_graph_display_stores_only_the_display', { timeout: 400_000 
     assert.equal(u1?.allView?.book?.view, 'graph', 'allView.book.view: graph');
     const strip = (u: any) => { const x = structuredClone(u ?? {}); if (x.allView?.book) delete x.allView.book.view; return x; };
     const keys = (u: any) => Object.keys(u ?? {}).sort();
-    assert.deepEqual(keys(u1).filter((k) => !keys(u0).includes(k)).filter((k) => !['allView', 'window', 'windows', 'version', 'lastVault', 'recentVaults', 'vaults'].includes(k)), [], 'no new top-level key');
+    // D-2904 (BP-26), as D-2898 BP-16 for L5: the App's default keys written when a type page first opens are allowed;
+    // nothing graph-specific is (the next assertion).
+    const DEFAULTS = ['otherPropertiesOpen', 'propertiesOpen', 'typeSort', 'typeViews'];
+    assert.deepEqual(keys(u1).filter((k) => !keys(u0).includes(k)).filter((k) => !['allView', 'window', 'windows', 'version', 'lastVault', 'recentVaults', 'vaults', ...DEFAULTS].includes(k)), [], 'no new top-level key');
     assert.ok(!/zoom|showAll|selected|position|pan\b/i.test(JSON.stringify(strip(u1))), `no zoom, pan, selection, show-all or position key: ${JSON.stringify(strip(u1)).slice(0, 400)}`);
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'the vault holds no new file');
   } finally { await cleanup(c); }

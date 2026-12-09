@@ -75,7 +75,15 @@ test('nfr_perf_11_ac4_graph_display_150_under_225_ms', { timeout: 60 * 60_000 },
       await sleep(300);
       const from = readMarks(log).length;
       await (await need(d, 'Graf', 5000)).click();
-      assert.ok(await waitFor(() => lastRequestToReady(log, from) !== null, 10_000), `run ${i}: graph-request → graph-ready`);
+      const got = await waitFor(() => lastRequestToReady(log, from) !== null, 10_000);
+      if (!got) {
+        // D-2904 (BP-25): what the run marked, to tell a product bug from timing (re-run once).
+        console.log(`NFR-PERF-11 AC-4: run ${i} marks after ${from}: ${JSON.stringify(readMarks(log).slice(from))}`);
+        for (const f of readdirSync(tmp).filter((n) => /^perf-.*\.jsonl$|^perf\.jsonl$/.test(n))) {
+          console.log(`NFR-PERF-11 AC-4: tail of ${f}:\n${readFileSync(join(tmp, f), 'utf8').split('\n').slice(-40).join('\n')}`);
+        }
+      }
+      assert.ok(got, `run ${i}: graph-request → graph-ready`);
       times.push(lastRequestToReady(log, from)!);
     }
     console.log(`NFR-PERF-11 AC-4: ${key} (${count} results, 150 drawn), graph-request → graph-ready p95 ${p95(times).toFixed(1)} ms of 20 runs (${times.map((x) => x.toFixed(0)).join(', ')} ms)`);
