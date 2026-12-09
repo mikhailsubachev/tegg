@@ -80,6 +80,8 @@
     "allow-tag-new-path",
     "allow-jobs-ready",
     "allow-job-plan",
+    "allow-graph-neighbourhood",
+    "allow-graph-presets-get",
     "allow-pins-get",
     "allow-pins-apply",
     "allow-type-card-example",
@@ -110,6 +112,8 @@
     "allow-sync-fetch",
     "allow-sync-remove-vault",
     "allow-sync-conflict-keep",
-    "allow-sync-held"
+    "allow-sync-held",
+    "allow-android-last-note-get",
+    "allow-android-last-note-set"
   ]
 }

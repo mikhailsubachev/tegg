@@ -41,19 +41,22 @@ const V: &[&str] = &["query_apply", "query_revert", "query_create", "query_dupli
 // Undo of Move to trash; AC-Test-Change, approved by the owner with the contract, D-2541).
 // Slice GR-2 (docs/contracts/v1-views.md §55.1, D-2876): `graph_among` joins O, the phone never shows Graph
 // (AC-Test-Change: slice GR-2 adds a Graph display on type-page views (D-2838…D-2844); approved-by: owner).
-const O: &[&str] = &["graph_neighbourhood", "graph_among", "graph_presets_get", "graph_presets_apply", "index_related", "trash_delete", "trash_empty"];
+// Slice AND-5a (docs/contracts/android-graph.md §2.1, §18; D-3000, D-3008): O loses `graph_neighbourhood` and
+// `graph_presets_get`, which the phone's graph calls (AC-Test-Change, approved by the owner with the contract).
+const O: &[&str] = &["graph_presets_apply", "graph_among", "index_related", "trash_delete", "trash_empty"];
 // Slice AND-2 (docs/contracts/android-phone.md §2.1, CP-4 → D-2432; AP-2056 → D-2420): RA2 gains `android_open_url` and
 // `android_window`, so ANDROID_ONLY lists six commands (AC-Test-Change, approved by the owner with the contract).
 // Slice AND-3 (docs/contracts/android-edit.md §2.1, §2.2): then `android_recovery_put`, `android_recovery_get`,
 // `android_recovery_drop` and `android_ime`, ten in all (AC-Test-Change, approved by the owner with the contract, D-2541).
 // Slice AND-4 (docs/contracts/android-sync.md §10.1): then the twelve sync commands in §10.1's order, twenty-two in all
 // (AC-Test-Change D-2784, approved by the owner). Contract §23.1: then `sync_held`, twenty-three in all (AC-Test-Change
-// D-2797, approved by the owner).
+// D-2797, approved by the owner). Slice AND-5a (docs/contracts/android-graph.md §2.2, D-3030): then
+// `android_last_note_get`, `android_last_note_set`, twenty-five in all (AC-Test-Change, approved by the owner).
 const ONLY: &[&str] = &[
     "vault_start", "vault_find", "storage_access", "storage_access_settings", "android_open_url", "android_window", "android_recovery_put", "android_recovery_get",
     "android_recovery_drop", "android_ime", "sync_state", "sync_now", "sync_signal", "sync_sign_in", "sync_folders", "sync_preview", "sync_pair",
     "sync_settings_set", "sync_sign_out", "sync_fetch", "sync_remove_vault", "sync_conflict_keep",
-    "sync_held",
+    "sync_held", "android_last_note_get", "android_last_note_set",
 ];
 
 fn excluded() -> BTreeSet<&'static str> {
@@ -182,7 +185,7 @@ fn ar_03_ac9_command_sets_per_platform() {
     assert_eq!(old_desk.len(), 1, "setup: one desktop generate_handler! at {base}");
     let old_set: BTreeSet<String> = old_desk[0].1.iter().cloned().collect();
 
-    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's twenty-three Android-only commands in order (AND-1's four, android_open_url, android_window, AND-3's four, then AND-4's twelve and sync_held)");
+    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's twenty-five Android-only commands in order (AND-1's four, android_open_url, android_window, AND-3's four, AND-4's twelve and sync_held, then AND-5a's two)");
     assert!(!DESKTOP.is_empty(), "commands::DESKTOP lists the desktop commands");
 
     // (a) DESKTOP = the desktop generate_handler! (source order) = the desktop set on main at the merge-base (D-2053).

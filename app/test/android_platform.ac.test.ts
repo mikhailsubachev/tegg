@@ -29,12 +29,15 @@ const RA2: Record<string, string[]> = {
   // Slice AND-3 (docs/contracts/android-edit.md §2.1, §20; D-2514): group O loses trash_restore (AC-Test-Change,
   // approved by the owner with the contract, D-2541).
   // Slice GR-2 (v1-views §55.2, D-2876): the phone never shows Graph, so `graph_among` joins group O (AC-Test-Change).
-  O: ['graph_among', 'graph_neighbourhood', 'graph_presets_get', 'graph_presets_apply', 'index_related', 'trash_delete', 'trash_empty'],
+  // Slice AND-5a (docs/contracts/android-graph.md §2.1, §18; D-3000, D-3008): O loses `graph_neighbourhood` and
+  // `graph_presets_get`, which the phone's graph calls (AC-Test-Change, approved by the owner with the contract).
+  O: ['graph_among', 'graph_presets_apply', 'index_related', 'trash_delete', 'trash_empty'],
 };
 // Slice AND-2 (docs/contracts/android-phone.md §2.1, D-2420, D-2432): RA2's Android-only commands gain android_open_url
 // and android_window (AC-Test-Change, approved by the owner with the contract); neither is refused on Android.
 // Slice AND-3 (docs/contracts/android-edit.md §2.2): and the four recovery and keyboard commands (AC-Test-Change, D-2541).
-const ONLY = ['vault_start', 'vault_find', 'storage_access', 'storage_access_settings', 'android_open_url', 'android_window', 'android_recovery_put', 'android_recovery_get', 'android_recovery_drop', 'android_ime'];
+// Slice AND-5a (docs/contracts/android-graph.md §2.2, D-3030): and the last note's two commands (AC-Test-Change).
+const ONLY = ['vault_start', 'vault_find', 'storage_access', 'storage_access_settings', 'android_open_url', 'android_window', 'android_recovery_put', 'android_recovery_get', 'android_recovery_drop', 'android_ime', 'android_last_note_get', 'android_last_note_set'];
 const COMMANDS_JSON = resolve(import.meta.dirname, '../src-tauri/target/commands.json');
 const sorted = (xs: Iterable<string>) => [...xs].sort();
 

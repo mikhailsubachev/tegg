@@ -32,7 +32,7 @@ pub use shell5b::{acl_probe, AclProbe};
 pub use shell6a::{media_scheme_probe, MediaResponse};
 mod shell4d;
 mod shell4e;
-#[cfg(desktop)] // not on the phone (RA2 group O)
+// Slice AND-5a (android-graph §2.1): `graph_neighbourhood` on every target; `graph_among` stays desktop-only.
 mod shellg1;
 mod shellg3;
 mod shellimport;
@@ -2196,14 +2196,15 @@ fn mobile_run() {
                 shell5b::vault_settings, shell5b::vault_settings_patch, shell5b::inbox_list, shell5b::inbox_count,
                 shell5b::index_versions, shell6a::trash_list, shell6a::object_trash, shell6a::trash_restore, shell6a::media_add,
                 shell6a::media_add_paths, shell4d::tag_objects, shell4d::index_tagged_objects, shell4d::tag_usage,
-                shell4d::tag_new_path, shell4e::jobs_ready, shell4d::job_plan, shellpin::pins_get, shellpin::pins_apply,
-                shellcards::type_card_example, shellq::queries_list, shellq::query_get, shellq::query_run, shellq::query_usages,
+                shell4d::tag_new_path, shell4e::jobs_ready, shell4d::job_plan, shellg1::graph_neighbourhood, shellg3::graph_presets_get,
+                shellpin::pins_get, shellpin::pins_apply, shellcards::type_card_example, shellq::queries_list, shellq::query_get, shellq::query_run, shellq::query_usages,
                 shellq::query_view_usages, mobile::vault_start, mobile::vault_find, mobile::storage_access,
                 mobile::storage_access_settings, mobile::android_open_url, mobile::android_window, mobile::android_recovery_put,
                 mobile::android_recovery_get, mobile::android_recovery_drop, mobile::android_ime, mobilesync::sync_state,
                 mobilesync::sync_now, mobilesync::sync_signal, mobilesync::sync_sign_in, mobilesync::sync_folders,
                 mobilesync::sync_preview, mobilesync::sync_pair, mobilesync::sync_settings_set, mobilesync::sync_sign_out,
-                mobilesync::sync_fetch, mobilesync::sync_remove_vault, mobilesync::sync_conflict_keep, mobilesync::sync_held
+                mobilesync::sync_fetch, mobilesync::sync_remove_vault, mobilesync::sync_conflict_keep, mobilesync::sync_held,
+                mobile::android_last_note_get, mobile::android_last_note_set
             ]);
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| -> bool {
                 mobile::ipc_log(invoke.message.command());

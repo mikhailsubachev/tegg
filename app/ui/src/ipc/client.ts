@@ -36,6 +36,9 @@ export const ipc = {
   androidRecoveryGet: (path: string) => invoke<RecoveryDto | null>('android_recovery_get', { path }),
   androidRecoveryDrop: (path: string) => invoke<void>('android_recovery_drop', { path }),
   androidIme: (show: boolean) => invoke<void>('android_ime', { show }),
+  // Slice AND-5a (android-graph §2.2, D-3030): the phone's last note, machine-local.
+  androidLastNoteSet: (path: string) => invoke<void>('android_last_note_set', { path: path.normalize('NFC') }),
+  androidLastNoteGet: () => invoke<LastOpenedDto | null>('android_last_note_get'),
   vaultOpen: (path: string) => invoke<VaultInfo>('vault_open', { path }),
   vaultCreate: (parent: string, name: string, kind: 'empty' | 'starter') => invoke<VaultInfo>('vault_create', { parent, name, kind }),
   vaultPickDir: () => invoke<string | null>('vault_pick_dir'),
