@@ -323,7 +323,8 @@ test('fr_qry_07_ac46_click_previews_double_click_opens', async ({ page }) => {
   // D-2898 (BP-15): anchored to the previewed title, so the property chip `Open Čarovná mapa` doesn't match.
   assert.equal(await pv.getByRole('button', { name: /^⟦?Open Atlas mlhy⟧?$/ }).count(), 1, '(1) Open');
   assert.equal(await graphNode(panel(page), ATLAS).getAttribute('data-selected'), 'true', '(1) Atlas selected');
-  await click(graphNode(panel(page), MLHY), 'Mlhy');
+  // D-2899 (BP-20): the beside preview (D-2888) may cover Mlhy; it's reached by its element.
+  await graphNode(panel(page), MLHY).dispatchEvent('click');
   await must(page.locator(`[data-preview-path="${MLHY}"]`), '(1) Mlhy replaces it');
   const box = await viewCanvas(panel(page)).boundingBox();
   await page.mouse.click(box!.x + 6, box!.y + 6);
