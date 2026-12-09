@@ -129,6 +129,9 @@ import { phoneConflictRows } from './phone/sync';
 import { syncEvents, syncIpc } from './ipc/sync';
 import { installTestHooks, nativeState, onNative, syncWindow } from './phone/native';
 import { phoneRouteOffered } from './phone/routes';
+import { PhoneGraphPage, graphHooks } from './phone/PhoneGraphPage';
+import { graphTarget, isGraphRoute, lastNoteOf, type Shown } from './phone/lastNote';
+import { PHONE_GRAPH } from './phone/commands';
 import { onResolved, setSystemDark, resolve as resolveTheme } from './theme/apply';
 import { VaultSwitcher } from './shell/Frame';
 import { PopupMenu, type MenuEntry } from './shell/Menu';
@@ -160,6 +163,8 @@ const browserNav = (() => {
 })();
 /** D-321: `today` is a redirect to the daily route of the local date. */
 const todayRoute = (): Route => ({ id: DAILY, param: localDate(Date.now()) });
+/** The test hook `__TEGG_ROUTE__` was used by a landing (Android: once per page). */
+let startRouteUsed = false;
 /** A route that shows a note page: a note, a Daily Note or an unsaved new object (D-520). */
 const isNoteRoute = (r: Route | null | undefined) => r?.id === 'note/<path>' || r?.id === DAILY || r?.id === 'new/<type>';
 /** Q2-T (v1-views §29.1): `tasks`, `tasks/kanban` and a literal `type/<key>` resolve to the type page route; `tasks/kanban`
@@ -464,10 +469,15 @@ export function App() {
    *  landing that is still being read never overrides a page the user has already opened. */
   const navSeq = useRef(0);
   const land = useCallback(async (since: number) => {
-    const forced = landingOverride.current ?? (window as { __TEGG_ROUTE__?: string | null }).__TEGG_ROUTE__;
+    // The test hook's route is the route at start: on Android a vault switched to later lands as the app does
+    // (AND-5a FR-GRP-01 AC-61: the second vault doesn't open on the first one's graph route).
+    const hook = isAndroid() && startRouteUsed ? null : (window as { __TEGG_ROUTE__?: string | null }).__TEGG_ROUTE__;
+    if (hook) startRouteUsed = true;
+    const forced = landingOverride.current ?? hook;
     landingOverride.current = null;
     const r0 = forced ? parseRoute(forced) : null;
-    const r = r0 ? resolveRoute(r0) : null;
+    // `today` lands on today's daily route, as `go` resolves it (AND-5a FR-UX-04 AC-12: `Today` is current there).
+    const r = r0 ? (r0.id === 'today' ? todayRoute() : resolveRoute(r0)) : null;
     const landing: Route = r ?? await ipc.vaultLast().then((last) => (last ? (parseRoute(last.path)?.id === DAILY ? parseRoute(last.path)! : { id: 'note/<path>', param: last.path }) : { id: 'inbox' }), () => ({ id: 'inbox' }));
     if (navSeq.current !== since) return; // the user navigated while the vault opened: their page stays
     history.current.clear(); // D-171: the history starts with the landing route
@@ -784,6 +794,9 @@ export function App() {
   const routeKey = route ? routeString(route) : '';
   const shownRoute = useRef(routeKey);
   shownRoute.current = routeKey;
+  /** Slice AND-5a (android-graph §14.1): the shown route for `__TEGG_TEST__.route()`. */
+  const routeNow = useRef(route);
+  routeNow.current = route;
   // The route a Back/Forward step is restoring the scroll position of (not re-scrolled to its fragment, AC-4).
   const restoreFor = pendingScroll.current !== null ? routeKey : null;
   const keepMeta = useRef<string | null>(null);
@@ -949,6 +962,21 @@ export function App() {
   }, [route?.id, route?.param, refresh]);
   const graphCommand = useRef<((id: GraphCommandId) => void) | null>(null);
   const graphStatus = useRef<(() => GraphStatus) | null>(null);
+  // Slice AND-5a (android-graph §7.2, §11.2): the phone graph page's commands and `Graph`'s tap.
+  const phoneGraphCommand = useRef<((id: string) => boolean) | null>(null);
+  const phoneGraphStatus = useRef<(() => { types: string[]; presets: number }) | null>(null);
+  const graphTap = useRef<(() => void) | null>(null);
+  // §4.5, §6.2 (D-3017): the note on screen becomes the vault's last note in private storage (Android only).
+  const lastSent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isAndroid() || !vault || !route) return;
+    const last = lastNoteOf({ route, path: objectPathOf(route), id: null });
+    if (!last) return;
+    const key = `${vault.path.normalize('NFC')}\n${last.path}`;
+    if (lastSent.current === key) return;
+    lastSent.current = key;
+    void ipc.androidLastNoteSet(last.path).catch(() => {});
+  });
   const [graphTitle, setGraphTitle] = useState<{ route: string; title: string } | null>(null);
   // D-692: every way of opening a Tag object opens its tag page.
   useEffect(() => {
@@ -1016,9 +1044,13 @@ export function App() {
     phone: (id: string) => {
       // Menu opens the drawer, or closes it as the other ways do (the focus back on Menu; FR-NAV-04 AC-14, D-2477).
       if (id === 'phone.menu') { if (menuToggle.current) menuToggle.current(); else setDrawerOpen((o) => !o); return; }
+      // Slice AND-5a (§7.2, §11.2): `Graph`, and the graph page's controls while it is shown.
+      if (id === 'phone.graph') { graphTap.current?.(); return; }
+      if ((id.startsWith('phone.graph.') || PHONE_GRAPH.includes(id)) && phoneGraphCommand.current?.(id)) return;
       const el = [...document.querySelectorAll<HTMLElement>(`[data-command="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0);
       el?.click();
     },
+    phoneGraphStatus: () => phoneGraphStatus.current?.() ?? { types: [], presets: 0 },
     // AND-2 (FR-UX-03 AC-58): a navigation run as a command closes the phone's drawer, as tapping its entry does.
     go: (r: Route) => { if (isPhone()) setDrawerOpen(false); void go(r); },
     openPalette: () => setDialog('palette'),
@@ -1337,6 +1369,14 @@ export function App() {
       if (!c) throw new Error(`not a command on the phone: ${id}`);
       runRef.current(c);
     });
+    // Slice AND-5a (android-graph §14.1): the shown route, and the graph's camera.
+    const w = window as { __TEGG_TEST__?: Record<string, unknown> };
+    w.__TEGG_TEST__ = {
+      ...(w.__TEGG_TEST__ ?? {}),
+      route: () => { const r = routeNow.current; return r ? (r.id === 'tag/<key>' ? `tag/${(r.param ?? '').normalize('NFC')}` : routeString(r).normalize('NFC')) : ''; },
+      graphCamera: () => graphHooks.camera?.() ?? null,
+      graphFirstCamera: () => graphHooks.first?.() ?? null,
+    };
   }, []);
   useEffect(() => {
     if (!phoneNotice) return;
@@ -1882,6 +1922,42 @@ export function App() {
   if (phone && vault) {
     // Slice AND-2 (android-phone §8): the phone frame instead of the title bar, sidebar, panel and palette.
     if (route && !phoneRouteOffered(route.id)) body = null;
+    // Slice AND-5a (android-graph §8): the phone's own graph page on `graph/<path>` and its empty page on `graph`.
+    if (route && isGraphRoute(route)) {
+      const vp = vault.path.normalize('NFC');
+      const graphKey = routeKey;
+      body = (
+        <PhoneGraphPage key={navKey} path={route.id === 'graph/<path>' && route.param ? route.param : null} heading={heading}
+          commandRef={phoneGraphCommand} statusRef={phoneGraphStatus}
+          view={ui.vaults?.[vp]?.graph?.full}
+          onView={(next) => updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [vp]: { ...(u.vaults?.[vp] ?? {}), graph: { ...(u.vaults?.[vp]?.graph ?? {}), full: next } } } }))}
+          nav={{
+            open: (n) => {
+              if (n.node.typeKey === 'tag') { void go({ id: 'tag/<key>', param: tagKey(n.node.tagKey ?? n.node.title) }, { heading: true }); return; }
+              if (n.node.typeKey === 'daily-note' && /^\d{4}-\d{2}-\d{2}$/.test(n.node.title)) { void go({ id: DAILY, param: n.node.title }, { heading: true }); return; }
+              if (n.node.path) void go({ id: 'note/<path>', param: n.node.path.normalize('NFC') }, { heading: true });
+            },
+            centre: (path) => { void go({ id: 'graph/<path>', param: path.normalize('NFC') }); },
+            replace: (path) => { if (shownRoute.current === graphKey) replaceRoute({ id: 'graph/<path>', param: path.normalize('NFC') }); },
+            back: () => { void step('back'); },
+            search: () => { void go({ id: 'search' }); },
+          }} />
+      );
+    }
+    // §7.2 (D-2833, D-3004): `Graph` stays on a graph route, else opens the shown object's graph, else the last note's,
+    // else the empty page; no `nav_opened` (D-138).
+    graphTap.current = () => {
+      if (!route) return;
+      const shown: Shown = { route, path: objectPathOf(route), id: null };
+      const act = (to: ReturnType<typeof graphTarget>) => {
+        if (to.go === 'graph') void go({ id: 'graph/<path>', param: to.path });
+        else if (to.go === 'empty') void go({ id: 'graph' });
+      };
+      const first = graphTarget(shown, null);
+      if (first.go !== 'empty') { act(first); return; }
+      const from = routeKey;
+      void ipc.androidLastNoteGet().catch(() => null).then((last) => { if (shownRoute.current === from) act(graphTarget(shown, last ?? null)); });
+    };
     const today = localDate(Date.now());
     const hasFile = route?.id === 'note/<path>' || (isDaily && !!dailyFile);
     const sourceShown = () => !!document.querySelector('main .source-view');
@@ -1919,7 +1995,8 @@ export function App() {
           onSearch={actions.openSearch}
           onToday={() => { void go({ id: 'today' }); }}
           onNew={() => actions.newObject()}
-          current={route?.id === 'search' ? 'search' : isDaily && route?.param === today ? 'today' : null}
+          onGraph={() => graphTap.current?.()}
+          current={route?.id === 'search' ? 'search' : isGraphRoute(route) ? 'graph' : isDaily && route?.param === today ? 'today' : null}
           fullScreen={mapFull}
           notice={phoneNotice}
           mainName={(route?.id === 'note/<path>' || isDaily) && !noteShown ? undefined : pageName}

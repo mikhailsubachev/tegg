@@ -58,6 +58,8 @@ export type ShellActions = {
   setReviewed?: (reviewed: boolean) => void;
   /** Slice AND-2 (android-phone §10): the phone frame's own commands (menu, sheets, map zoom, …) by id. */
   phone?: (id: string) => void;
+  /** Slice AND-5a (android-graph §11.2): the phone graph page's type keys and preset count (the keyed command forms). */
+  phoneGraphStatus?: () => { types: string[]; presets: number };
   /** D-1284, Q2-T §30.4: `Filter tasks` (opens `type/task` when elsewhere, focuses the current tab's `Filter Tasks…`). */
   filterTasks?: () => void;
   /** Slice Q2-T (v1-views §30.4, R202): `Restore default views`, and why it can't run now (null: it can). */

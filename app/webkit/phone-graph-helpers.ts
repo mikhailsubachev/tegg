@@ -2,7 +2,7 @@
 // on top of ./phone-helpers.ts (AND-2's `startPhone`, `__TEGG_PLATFORM__ = 'android'`, the insets) and ./graph-helpers.ts
 // (the graph vault, its runtime hub, node keys, probes of the drawn SVG).
 //
-// The fake core gains §15.1's two Android-only commands here, in the page (as phone-helpers.ts adds AND-2's):
+// The fake core answers §15.1's two Android-only commands (app/ui/test/fake-core.ts, `lastNotes`; RT-20, D-3035):
 // `android_last_note_set { path }` stores `{ path, id }` for the open vault when `path` is a vault file outside
 // `_templates/` and `.trash/` (the id from its frontmatter), else ignores it; `android_last_note_get` answers the stored
 // path if the file exists, else the file whose frontmatter `id` equals the stored id, else `null`. Both are reads for
@@ -81,35 +81,6 @@ export function phoneGraphVault(o: { hub?: boolean; long?: boolean; presets?: Pr
   });
 }
 
-/** In-page (serialized): §15.1's last-note commands. */
-function lastNoteFake(cfg: { lastNotes: Record<string, LastNote> }) {
-  const w = window as any;
-  const store: Record<string, { path: string; id: string | null }> = (w.__teggLastNotes = JSON.parse(JSON.stringify(cfg.lastNotes)));
-  const x = w.__teggFake;
-  if (!x) return;
-  for (const c of ['android_last_note_set', 'android_last_note_get']) x.reads.add(c);
-  const vaultKey = () => String(x.path ?? '').normalize('NFC');
-  const files = () => (x.vault?.files ?? {}) as Record<string, string>;
-  const idOf = (text: string | undefined) => (text ? (/^---\n[\s\S]*?^id:\s*(\S+)\s*$[\s\S]*?^---$/m.exec(text)?.[1] ?? null) : null);
-  x.handlers.android_last_note_set = (a: any) => {
-    const p = String(a?.path ?? '').normalize('NFC');
-    if (!p || p.startsWith('_templates/') || p.startsWith('.trash/') || !(p in files())) return null;
-    store[vaultKey()] = { path: p, id: idOf(files()[p]) };
-    return null;
-  };
-  x.handlers.android_last_note_get = () => {
-    const s = store[vaultKey()];
-    if (!s) return null;
-    const f = files();
-    if (s.path in f) return { path: s.path, id: s.id };
-    if (s.id) {
-      const hit = Object.keys(f).find((k) => k.endsWith('.md') && !k.startsWith('.trash/') && !k.startsWith('_templates/') && idOf(f[k]) === s.id);
-      if (hit) return { path: hit, id: s.id };
-    }
-    return null;
-  };
-}
-
 export type GraphPhoneHandle = PhoneHandle & {
   /** The fake's stored last note for a vault (default: the graph vault), or null. */
   lastNote(vaultPath?: string): Promise<LastNote | null>;
@@ -133,10 +104,7 @@ export async function startPhoneGraph(page: Page, o: GraphPhoneOptions = {}): Pr
     uiState: o.uiState ?? uiGraph({ theme: o.theme, graph: o.graph, previewMode: o.previewMode }),
     ...o,
     vault,
-    beforeGoto: async () => {
-      await page.addInitScript(lastNoteFake, { lastNotes: o.lastNotes ?? {} });
-      await o.beforeGoto?.();
-    },
+    lastNotes: o.lastNotes ?? {},
   });
   return Object.assign(core, {
     lastNote: (vaultPath = GRAPH_VAULT_PATH) => page.evaluate((v) => ((window as any).__teggLastNotes ?? {})[v] ?? null, nfc(vaultPath)) as Promise<LastNote | null>,
