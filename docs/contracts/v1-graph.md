@@ -1397,3 +1397,10 @@ this section's, not the ACs'; `scale` stays on the canvas only for the pill heig
 | AF-1 | graph.md R243 "Element", FR-GRP-05 AC-8 (3), (5) | `[data-graph-label]` is named a `<text>`, but in dot mode it must contain the type's `[data-icon]`, and an SVG `<text>` can't hold an icon (only text and `tspan`). | `[data-graph-label]` is an SVG `g` holding the label's `<text>` (and, in dot mode on hover or focus, the icon before it); the label's style (font, fill, halo) is set on the `g` and inherited by the text, so AC-9's computed-style checks read the same on `[data-graph-label]`. |
 | AF-2 | graph.md R243 "Rule", FR-GRP-05 AC-10 (2), (5) | (5) "Hovering a node whose label is hidden shows it at once", while the rule keeps a label hidden when it intersects a higher-ranked shown one (the centre or the selected node outrank the hovered one). | Per CP-4 (a): "the centre's label and the hovered or focused node's label are always shown"; invariant 2 "except between the two always-shown labels". |
 | AF-3 | graph.md FR-GRP-05 AC-10 (6) | "ranks 2…8" for Rozpočet and its neighbours: at depth 2 its drawn neighbours are Plán (rank 1), Zápis, Jana, Výdaje and two pills, which carry no label (AP-2263), so the step has 4 labels; at depth 1 it has 2. | "Selecting Rozpočet gives Rozpočet rank 2 and its labelled neighbours the next ranks in R243's tie order (depth 2: Zápis, Jana, Výdaje, ranks 3…5; depth 1: Zápis, rank 3)". The test computes them by R243 as item 4 says. |
+
+### 19.14 Red-test decisions (D-2896, BRD v1.367; red tests 83595ebd)
+
+- `ac_graph_gr.rs` (FR-GRP-01 AC-55, FR-GRP-07 AC-5's degrees) was green before the build: committed with `Red-First-Exempt` (RT-1).
+- FR-UX-05 AC-33's ≥ 3:1 check of the dot colours on `--canvas` runs in the L5 test, over the **8** type-colour tokens (not 9) (RT-2).
+- The GR-1 helpers in `app/webkit/graph-helpers.ts` and `graph-panel-helpers.ts` take node keys (paths), not titles (RT-4).
+- The existing-test changes of §19.11's Change column go with the build commits, under §19.11's trailer (RT-7).

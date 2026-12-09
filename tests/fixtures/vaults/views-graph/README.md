@@ -1,6 +1,6 @@
 # Overlay `views-graph/` (v1.0 slice GR-2, a Graph display on type-page views)
 
-Synthetic overlay for `docs/acceptance/views.md` **part seven** (slice GR-2, R247…R251; D-2838…D-2845). Hand-written (D-50); every name, title and text is invented (D-62). **Draft**: the criteria that use it depend on AP-2272…AP-2292.
+Synthetic overlay for `docs/acceptance/views.md` **part seven** (slice GR-2, R247…R251; D-2838…D-2845). Hand-written (D-50); every name, title and text is invented (D-62). The criteria that use it were approved on 2026-12-09 (D-2859…D-2879).
 
 **How tests use it.** A part-seven test that names this overlay copies `tests/fixtures/vaults/views/` (without its README), then this folder (without this README) over it, then `tests/fixtures/vaults/new-empty/.tegg/`. This folder **replaces** `.tegg/types/book.yml` and **adds** the files below; nothing else. It is not combined with `views-usage/`, `views-tasks/`, `views-display/` or `views-date-groups/`.
 

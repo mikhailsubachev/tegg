@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.366, for review                                            |
+| **Document status** | Draft v1.367, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -314,6 +314,7 @@
 | v1.364  | 2026-12-08 | Slice GR (graph redesign, Graph display on views; boards `GraphRedesign`, `Views`, `MobileGraph`): D-2830…D-2846 (AP-2240…AP-2252 accepted); FR-GRP-02, FR-GRP-05, FR-GRP-07 and FR-QRY-07 reworded. v1.362, v1.363 are left for the Drive Computers branch |
 | v1.365  | 2026-12-09 | Slice GR ACs approved (graph.md part four, views.md part seven): AP-2260…AP-2292 → D-2847…D-2879 |
 | v1.366  | 2026-12-09 | Slice GR contract approved (`docs/contracts/v1-graph.md` §19, `docs/contracts/v1-views.md` part six): CP points → D-2880…D-2884, D-2886…D-2894; AC fixes D-2885, D-2895 |
+| v1.367  | 2026-12-09 | D-2896: slice GR red-test points (red tests 83595ebd) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2737,6 +2738,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2893 | How long `Show all` lasts (owner, 2026-12-09: "Accept all"; slice GR contract, `docs/contracts/v1-views.md` §60 CP-8) | In memory while the tab, its filters and tag filter stay; dropped on leaving the tab or page or changing a filter |
 | D-2894 | Counts when capped (owner, 2026-12-09: "Accept all"; slice GR contract, `docs/contracts/v1-views.md` §60 CP-9) | The footer and the canvas name count the drawn results; the banner gives the total |
 | D-2895 | GR-2 AC fixes (owner, 2026-12-09: "Accept all"; slice GR contract, `docs/contracts/v1-views.md` §61 AF-1…AF-4) | FR-UX-03 AC-65 (1) tabs from `View actions`; FR-QRY-07 AC-43 (6) Atlas has 5 edges; FR-QRY-07 AC-45 (3) reads `1 100` under `cs`; views.md part six's inline IDs become FR-SYN-06 AC-64, FR-UX-05 AC-35, FR-UX-08 AC-38, NFR-OTH-02 AC-33 with `### ` headings (D-2878) |
+| D-2896 | Red-test points of slice GR (RT-1…RT-9, owner, 2026-12-09: "Yes"; red tests 83595ebd; contracts `docs/contracts/v1-graph.md` §19.14, `docs/contracts/v1-views.md` §59.6) | `crates/tegg-index/tests/ac_graph_gr.rs` (FR-GRP-01 AC-55, FR-GRP-07 AC-5's degrees) is green before the build and committed with `Red-First-Exempt`. FR-UX-05 AC-33's 3:1 check runs in L5 over the 8 type-colour tokens. `@tegg/doc` reads a fence's display with `fenceUsage(body).view`; GR-1 helpers take node keys (paths); the fake core answers `graph_among` through `fake-graph.ts` `handle('graph_among', …)` and records calls for `graphAmongCalls()`. NFR-PERF-11 AC-4 uses the reference vault's largest type, a system type such as Image allowed. Existing-test changes of §19.11 and §59.5 go with the build commits. A banner's two sentences are joined by one space; the `Show all` button's text is not part of them |
 
 ---
 
