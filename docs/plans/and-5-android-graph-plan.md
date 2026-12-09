@@ -1,6 +1,6 @@
 # Plan: slice AND-5, the local graph on Android (FR-GRP-01…08, FR-UX-04)
 
-Status: **draft, open points for the owner** (§8). Nothing is built until the owner answers.
+Status: **decided**. The owner accepted §8 on 2026-12-09 ("yes"): AP-2400…AP-2414 are D-3000…D-3014 (BRD v1.380). ACs, contract and tests are not written yet.
 
 The Android MVP plan left the graph out (`docs/plans/android-mvp-plan.md` §8). The owner drew the Android graph on 2026-12-08 (boards `MobileGraph` / `MobileGraphDark`, page `Android · Graph`, G1…G5) and decided it is a later slice after GR (D-2830), with the points of D-2833. This plan starts from slice GR's branch (`claude/graph-redesign-android-628b88`, the desktop redesign, D-2830…D-2904) so that it reuses GR's graph modules; `main` is merged into this branch once GR is merged.
 
