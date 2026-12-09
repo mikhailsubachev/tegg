@@ -314,12 +314,25 @@ test('fr_grp_03_ac12_tap_hits_the_nearest_mark_within_24_px', async ({ page }) =
       await sleep(150);
     }
     await sleep(200);
-    const near = await besideGraf(page, 20);
-    await tapAt(page, near.x, near.y);
-    assert.deepEqual((await selection(page)).selected, [nfc(P.graf)], `${how}: a tap 20 px off Graf's mark selects Graf`);
-    const far = await besideGraf(page, 30);
-    await tapAt(page, far.x, far.y);
-    assert.deepEqual((await selection(page)).selected, [], `${how}: a tap 30 px off selects nothing and clears the selection`);
+    if (target === 0.5) {
+      // D-3037 (AC-Test-Change, approved by the owner): at 50 % Graf's neighbours crowd it on every side, so the point
+      // 20 px below Graf's mark selects whichever mark is nearest within 24 px (none: nothing).
+      const g = await markRect(page, P.graf);
+      const q = { x: centreOf(g).x, y: g.bottom + 20 };
+      const ds = (await markRects(page)).map((m) => ({ k: m.key, d: dist(q, m.rect) })).sort((a, b) => a.d - b.d);
+      assert.ok(ds.length < 2 || ds[1].d - ds[0].d > 0.5, `setup: one nearest mark to the point (${JSON.stringify(ds.slice(0, 2))})`);
+      const want = ds[0] && ds[0].d <= 24 ? [ds[0].k] : [];
+      await tapAt(page, q.x, q.y);
+      assert.deepEqual((await selection(page)).selected, want, `${how}: a tap 20 px below Graf selects the nearest mark within 24 px`);
+      if (want.length) await systemBack(page);
+    } else {
+      const near = await besideGraf(page, 20);
+      await tapAt(page, near.x, near.y);
+      assert.deepEqual((await selection(page)).selected, [nfc(P.graf)], `${how}: a tap 20 px off Graf's mark selects Graf`);
+      const far = await besideGraf(page, 30);
+      await tapAt(page, far.x, far.y);
+      assert.deepEqual((await selection(page)).selected, [], `${how}: a tap 30 px off selects nothing and clears the selection`);
+    }
     // a point whose nearest mark is Jana's (picked from the DOM's rectangles): 10 px off Jana towards Rozpočet
     const rects = await markRects(page);
     const jana = rects.find((m) => m.key === nfc(P.jana))!.rect;
