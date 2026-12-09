@@ -27,6 +27,13 @@ export type LayoutOpts = {
   bounds?: { margin: number; box: (key: NodeKey) => { w: number; top: number; bottom: number }; squeeze?: number };
 };
 
+/** Slice GR-1 (v1-graph §19.4.3, D-2835): the ring's smallest radius. Compile-only stub value until the build. */
+export const RING_MIN = 110;
+/** Slice GR-1 (v1-graph §19.4.3): the ring's radius for n depth-1 nodes. Compile-only stub. */
+export function ringRadius(_n: number, _maxDiameter: number): number {
+  throw new Error('graph/layout.ringRadius: not built yet (slice GR-1)');
+}
+
 export function layout(model: GraphModel, size: { width: number; height: number }, previous?: Map<NodeKey, Point>, opts: LayoutOpts = {}): Map<NodeKey, Point> {
   const distance = opts.distance ?? 110, charge = opts.charge ?? -260, gap = opts.gap ?? 22;
   const cx = size.width / 2, cy = size.height / 2;

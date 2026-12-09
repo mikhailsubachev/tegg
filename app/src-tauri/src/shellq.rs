@@ -419,6 +419,7 @@ fn view_str(v: View) -> &'static str {
         View::List => "list",
         View::Table => "table",
         View::Wall => "wall",
+        View::Graph => "graph",
     }
 }
 
@@ -435,6 +436,7 @@ pub(crate) fn usage_view_str(v: tegg_schema::UsageView) -> &'static str {
         tegg_schema::UsageView::List => "list",
         tegg_schema::UsageView::Table => "table",
         tegg_schema::UsageView::Wall => "wall",
+        tegg_schema::UsageView::Graph => "graph",
     }
 }
 pub(crate) fn usage_lanes_str(l: tegg_schema::UsageLanes) -> &'static str {

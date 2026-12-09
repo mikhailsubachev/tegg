@@ -164,11 +164,12 @@ fn gen_file(rng: &mut Rng) -> File {
     File { head, items, tail, crlf: rng.chance(30), final_newline }
 }
 
-fn listed(p: &GraphPresets) -> Vec<(String, BTreeSet<String>, BTreeSet<String>)> {
-    p.presets.iter().map(|x| (x.name.clone(), x.hidden_types.iter().cloned().collect(), x.hidden_kinds.iter().cloned().collect())).collect()
+// Slice GR (v1-graph §19.6): a listed preset holds its name and hidden types; the kinds lines are kept, not listed.
+fn listed(p: &GraphPresets) -> Vec<(String, BTreeSet<String>)> {
+    p.presets.iter().map(|x| (x.name.clone(), x.hidden_types.iter().cloned().collect())).collect()
 }
-fn model(items: &[Item]) -> Vec<(String, BTreeSet<String>, BTreeSet<String>)> {
-    items.iter().map(|x| (x.name.clone(), x.types.iter().cloned().collect(), x.kinds.iter().cloned().collect())).collect()
+fn model(items: &[Item]) -> Vec<(String, BTreeSet<String>)> {
+    items.iter().map(|x| (x.name.clone(), x.types.iter().cloned().collect())).collect()
 }
 
 #[test]
@@ -206,7 +207,7 @@ fn fr_fmt_07_ac27_graph_yml_minimal_patches_property() {
                 let (t, k) = (rng.subset(TYPES), rng.subset(KINDS));
                 want_items[i].types = t.clone();
                 want_items[i].kinds = k.clone();
-                PresetOp::Update { name: items[i].name.clone(), hidden_types: t, hidden_kinds: k }
+                PresetOp::Update { name: items[i].name.clone(), hidden_types: t }
             }
             1 => {
                 let to_name = format!("{} {}", items[i].name, 2 + rng.below(90));
@@ -221,7 +222,7 @@ fn fr_fmt_07_ac27_graph_yml_minimal_patches_property() {
                 let name = format!("Nová {case}");
                 let (t, k) = (rng.subset(TYPES), rng.subset(KINDS));
                 want_items.push(Item { name: nfc(&name), types: t.clone(), kinds: k.clone(), lines: vec![] });
-                PresetOp::Save { name, hidden_types: t, hidden_kinds: k }
+                PresetOp::Save { name, hidden_types: t }
             }
         };
         let r = core.graph_presets_apply(read.version.clone(), op.clone());

@@ -43,7 +43,8 @@ fn names(p: &GraphPresets) -> Vec<String> {
     p.presets.iter().map(|x| x.name.clone()).collect()
 }
 fn preset(name: &str, t: &[&str], k: &[&str]) -> GraphPreset {
-    GraphPreset { name: nfc(name), hidden_types: strs(t), hidden_kinds: strs(k) }
+    let _ = k; // slice GR (v1-graph §19.6): kinds aren't part of a listed preset
+    GraphPreset { name: nfc(name), hidden_types: strs(t) }
 }
 fn changed(a: &BTreeMap<String, Entry>, b: &BTreeMap<String, Entry>) -> Vec<String> {
     let keys: std::collections::BTreeSet<&String> = a.keys().chain(b.keys()).collect();
@@ -488,7 +489,7 @@ fn kill_child(root: &Path, app: &Path, ready: &Path) -> ! {
     while start.elapsed() < Duration::from_secs(20) {
         i += 1;
         let t: Vec<String> = if i % 2 == 0 { strs(&["tag", "kniha"]) } else { strs(&["kniha"]) };
-        match core.graph_presets_apply(base.clone(), PresetOp::Update { name: nfc("Bez štítků"), hidden_types: t, hidden_kinds: vec![] }) {
+        match core.graph_presets_apply(base.clone(), PresetOp::Update { name: nfc("Bez štítků"), hidden_types: t }) {
             Ok(r) => base = r.version,
             Err(e) => {
                 std::fs::write(ready.with_extension("failed"), format!("{e:?}")).ok();
@@ -652,9 +653,10 @@ fn nfr_por_01_ac3_graph_yml_is_standard_yaml() {
     r = ok!(core.graph_presets_apply(r.version.clone(), update("true", &["page", "kniha"], &["link"])), "update");
     ok!(core.graph_presets_apply(r.version.clone(), delete("null")), "delete");
     let bytes = disk(&root, YML).unwrap_or_default();
-    let ours: Vec<(String, Vec<String>, Vec<String>)> = core.graph_presets().presets.into_iter().map(|p| (p.name, p.hidden_types, p.hidden_kinds)).collect();
+    let ours: Vec<(String, Vec<String>)> = core.graph_presets().presets.into_iter().map(|p| (p.name, p.hidden_types)).collect();
     assert_eq!(ours.len(), 10, "Tegg lists every saved preset (11 saved, one deleted)");
-    assert_eq!(yaml_npm(&bytes, &sb), Some(ours), "the `yaml` npm package reads the same presets Tegg lists");
+    let theirs = yaml_npm(&bytes, &sb).map(|l| l.into_iter().map(|(n, t, _)| (n, t)).collect::<Vec<_>>());
+    assert_eq!(theirs, Some(ours), "the `yaml` npm package reads the same presets Tegg lists");
     for fixture in ["expected/created.yml", "expected/valid-after-update.yml", "expected/unknown-keys-after-save.yml"] {
         assert!(yaml_npm(&fx(fixture), &sb).is_some_and(|l| !l.is_empty()), "{fixture} is standard YAML");
     }

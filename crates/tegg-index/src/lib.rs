@@ -6,7 +6,7 @@
 mod text;
 // Slice G1 (docs/contracts/v1-graph.md §1): the local graph's neighbourhood query.
 pub mod graph;
-pub use graph::{CancelFlag, EdgeKind, EdgeWay, GraphEdge, GraphError, GraphNode, GraphRequest, GraphResult, NodeId};
+pub use graph::{AmongNode, AmongRequest, AmongResult, CancelFlag, EdgeKind, EdgeWay, GraphEdge, GraphError, GraphNode, GraphRequest, GraphResult, NodeId};
 #[cfg(any(test, feature = "test-hooks"))]
 pub use graph::PauseHook;
 // Slice REL (docs/contracts/v1-related.md §1): stems, the `rel` table and Related lists.

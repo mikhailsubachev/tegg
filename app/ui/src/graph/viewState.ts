@@ -4,7 +4,7 @@
 import { region } from '../i18n/collate';
 import type { PreviewTarget } from '../preview/types';
 import type { RelationNames } from './graphModel';
-import type { EdgeKindDto, GraphNodeDto } from './types';
+import type { EdgeKindDto, GraphNodeDto, GraphViewStateDto } from './types';
 
 /** D-912: Loading shows only when no answer came this long after the request. */
 export const LOADING_AFTER = 300;
@@ -38,3 +38,9 @@ export function relationNames(types: { key: string }[]): RelationNames {
 export const targetOf = (n: GraphNodeDto): PreviewTarget => (n.typeKey === 'tag'
   ? { kind: 'tag', key: n.tagKey ?? n.title, path: n.path ?? '', fragment: null }
   : { kind: 'note', path: n.path ?? '', fragment: null });
+
+/** Slice GR-1 (v1-graph §19.5, D-2855): the next stored state of one view: `prev` without `view` and `hiddenKinds`,
+ *  then `patch`. Compile-only stub. */
+export function nextGraphState(_prev: Record<string, unknown> | undefined, _patch: Partial<Pick<GraphViewStateDto, 'depth' | 'hiddenTypes' | 'sizeByLinks' | 'preset'>>): GraphViewStateDto {
+  throw new Error('graph/viewState.nextGraphState: not built yet (slice GR-1)');
+}

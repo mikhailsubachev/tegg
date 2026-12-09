@@ -28,7 +28,7 @@ pub struct GraphRequestDto {
     pub centre: String,
     pub depth: u8,
     pub hidden_types: Vec<String>,
-    pub hidden_kinds: Vec<EdgeKindDto>,
+    // `hiddenKinds` is removed (v1-graph §19.3, D-2845); an old UI's key is ignored by serde.
     pub cap: u32,
     pub show_all: bool,
 }
@@ -72,14 +72,6 @@ pub struct GraphResultDto {
     pub depth_totals: Vec<u32>,
 }
 
-fn kind_in(k: EdgeKindDto) -> EdgeKind {
-    match k {
-        EdgeKindDto::Link => EdgeKind::Link,
-        EdgeKindDto::Relation => EdgeKind::Relation,
-        EdgeKindDto::Embed => EdgeKind::Embed,
-        EdgeKindDto::Tag => EdgeKind::Tag,
-    }
-}
 fn kind_out(k: EdgeKind) -> EdgeKindDto {
     match k {
         EdgeKind::Link => EdgeKindDto::Link,
@@ -148,7 +140,6 @@ pub async fn graph_neighbourhood(window: tauri::Window, state: State<'_, AppStat
         centre: tegg_format::nfc(&req.centre),
         depth: req.depth,
         hidden_types: req.hidden_types,
-        hidden_kinds: req.hidden_kinds.into_iter().map(kind_in).collect(),
         cap: req.cap as usize,
         show_all: req.show_all,
         ..Default::default()

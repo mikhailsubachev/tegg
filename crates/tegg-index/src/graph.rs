@@ -83,7 +83,7 @@ pub struct GraphRequest {
     pub depth: u8,
     /// Type keys, `tag` for tag nodes; unknown keys are ignored (D-977).
     pub hidden_types: Vec<String>,
-    pub hidden_kinds: Vec<EdgeKind>,
+    // `hidden_kinds` is removed (v1-graph §19.2, D-2845): the walk follows every kind.
     /// 150 in the full view (D-912); G2 passes 60.
     pub cap: usize,
     /// D-979: draw the whole walk up to 1,000.
@@ -430,7 +430,8 @@ impl GraphData {
         }
         let centre = self.resolve(&NodeId::Path(req.centre.clone())).ok_or(GraphError::CentreNotFound)?;
         let types: HashSet<String> = req.hidden_types.iter().map(|t| nfc(t)).collect();
-        let kinds: HashSet<EdgeKind> = req.hidden_kinds.iter().copied().collect();
+        // Slice GR stub (v1-graph §19.2): no kinds in the request; the kinds half of the filter is empty until the build.
+        let kinds: HashSet<EdgeKind> = HashSet::new();
         let filtered = self.walk(&centre, req.depth, Some((&types, &kinds)), cancel, req)?;
         let unfiltered = self.walk(&centre, req.depth, None, cancel, req)?;
         let visible = |a: &NodeId, b: &NodeId| self.ways(a, b).iter().any(|w| !kinds.contains(&w.kind));
@@ -506,6 +507,52 @@ impl GraphData {
     }
 }
 
+/// Slice GR-2 (v1-views part six §53; D-2845, D-2841, D-2859): `graph_among(paths, cap)`. Construct with
+/// `..Default::default()` so the test-hook field stays optional.
+#[derive(Debug, Clone, Default)]
+pub struct AmongRequest {
+    /// The view's results in the view's order; NFC-normalized by the query.
+    pub paths: Vec<String>,
+    /// 150 (D-2838); 1000 for `Show all`; values above 1000 read as 1000.
+    pub cap: usize,
+    /// Called with 1 after the nodes are ranked, 2 after the edges (L4 cancellation).
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub pause: Option<PauseHook>,
+}
+
+/// §53.1: the kept nodes in the given order, every edge between two kept nodes (one per pair).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
+pub struct AmongResult {
+    pub nodes: Vec<AmongNode>,
+    pub edges: Vec<GraphEdge>,
+    /// The given paths that are object nodes (after NFC and de-duplication).
+    pub total: usize,
+    /// `total` > the kept count.
+    pub truncated: bool,
+}
+
+/// §53.1: one kept result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AmongNode {
+    /// NFC.
+    pub path: String,
+    pub object_id: Option<String>,
+    /// Title, else the stem (D-103, D-990).
+    pub title: String,
+    pub type_key: String,
+    /// Vault-wide (D-975, D-2859): the same number as `GraphNode.degree`.
+    pub degree: usize,
+    /// 0-based position in the given order after de-duplication (the view's order).
+    pub index: usize,
+}
+
+impl GraphData {
+    /// §53 (slice GR-2). Compile-only stub: answers an empty result until the slice builds it.
+    pub fn among(&self, _req: &AmongRequest, _cancel: &CancelFlag) -> Result<AmongResult, GraphError> {
+        Ok(AmongResult::default())
+    }
+}
+
 impl Index {
     /// The vault-wide graph, derived on first use after a change (module comment).
     pub fn graph_data(&self) -> Arc<GraphData> {
@@ -520,6 +567,11 @@ impl Index {
     /// §1: the neighbourhood of `req.centre`.
     pub fn graph_neighbourhood(&self, req: &GraphRequest, cancel: &CancelFlag) -> Result<GraphResult, GraphError> {
         self.graph_data().query(req, cancel)
+    }
+
+    /// v1-views part six §53: D-2845's `graph_among(paths, cap)`.
+    pub fn graph_among(&self, req: &AmongRequest, cancel: &CancelFlag) -> Result<AmongResult, GraphError> {
+        self.graph_data().among(req, cancel)
     }
 
     /// Vault-wide degree of one object (D-975); the same number as `GraphNode.degree`.

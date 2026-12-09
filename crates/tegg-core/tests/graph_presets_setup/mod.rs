@@ -136,11 +136,14 @@ pub fn lines_insert_after(text: &str, n: usize, add: &[&str]) -> String {
 pub fn strs(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| tegg_format::nfc(s)).collect()
 }
+/// Slice GR (v1-graph §19.6): ops carry no kinds; `k` is accepted and ignored so existing callers compile.
 pub fn save(name: &str, t: &[&str], k: &[&str]) -> PresetOp {
-    PresetOp::Save { name: name.to_string(), hidden_types: strs(t), hidden_kinds: strs(k) }
+    let _ = k;
+    PresetOp::Save { name: name.to_string(), hidden_types: strs(t) }
 }
 pub fn update(name: &str, t: &[&str], k: &[&str]) -> PresetOp {
-    PresetOp::Update { name: tegg_format::nfc(name), hidden_types: strs(t), hidden_kinds: strs(k) }
+    let _ = k;
+    PresetOp::Update { name: tegg_format::nfc(name), hidden_types: strs(t) }
 }
 pub fn rename(from: &str, to: &str) -> PresetOp {
     PresetOp::Rename { from: from.to_string(), to: to.to_string() }

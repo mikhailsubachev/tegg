@@ -34,8 +34,7 @@ pub struct GraphPreset {
     pub name: String,
     /// Raw keys, NFC, file order; unknown keys kept (D-907).
     pub hidden_types: Vec<String>,
-    /// Raw values; only link/relation/embed/tag take effect.
-    pub hidden_kinds: Vec<String>,
+    // `hidden_kinds` is removed from the public struct (v1-graph §19.6, D-2831).
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,8 +56,8 @@ pub struct GraphPresets {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PresetOp {
-    Save { name: String, hidden_types: Vec<String>, hidden_kinds: Vec<String> },
-    Update { name: String, hidden_types: Vec<String>, hidden_kinds: Vec<String> },
+    Save { name: String, hidden_types: Vec<String> },
+    Update { name: String, hidden_types: Vec<String> },
     Rename { from: String, to: String },
     Delete { name: String },
 }
@@ -233,7 +232,8 @@ fn parse(bytes: &[u8]) -> Parsed {
             let key = name.to_lowercase();
             if key != "default" && seen.insert(key) {
                 listed = Some(presets.len());
-                presets.push(GraphPreset { name, hidden_types: t, hidden_kinds: k });
+                presets.push(GraphPreset { name, hidden_types: t }); // slice GR stub: kinds still checked, not kept (§19.6)
+                let _ = k;
             }
         }
         items.push(RawItem { listed, types: types.unwrap_or_default(), kinds: kinds.unwrap_or_default() });
@@ -901,17 +901,18 @@ impl Core {
         };
         let kind_order: Vec<String> = KINDS.iter().map(|k| k.to_string()).collect();
         let resolved = match op {
-            PresetOp::Save { name, hidden_types, hidden_kinds } => {
+            PresetOp::Save { name, hidden_types } => {
                 let name = validate(&name, listed, None).map_err(CoreError::Preset)?;
-                Resolved::Save { name, types: ordered(&hidden_types, &type_order, &[]), kinds: ordered(&hidden_kinds, &kind_order, &[]) }
+                // Slice GR stub (§19.6): the op has no kinds; the writer still writes an empty kinds list until the build.
+                Resolved::Save { name, types: ordered(&hidden_types, &type_order, &[]), kinds: ordered(&[], &kind_order, &[]) }
             }
-            PresetOp::Update { name, hidden_types, hidden_kinds } => {
+            PresetOp::Update { name, hidden_types } => {
                 let i = find_listed(listed, &name).map_err(CoreError::Preset)?;
                 let p = &listed[i];
                 Resolved::Update {
                     listed: i,
                     types: ordered(&hidden_types, &type_order, &p.hidden_types),
-                    kinds: ordered(&hidden_kinds, &kind_order, &p.hidden_kinds),
+                    kinds: ordered(&[], &kind_order, &[]), // slice GR stub (§19.6): kinds kept by the build
                 }
             }
             PresetOp::Rename { from, to } => {

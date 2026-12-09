@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use tegg_format::nfc;
-use tegg_index::{GraphError, GraphRequest, GraphResult, NodeId};
+use tegg_index::{AmongRequest, AmongResult, GraphError, GraphRequest, GraphResult, NodeId};
 
 use crate::{lock, Core};
 
@@ -43,6 +43,12 @@ impl Core {
             Err(GraphError::CentreNotFound) => Err(self.trashed_centre(&req.centre).map_or(GraphError::CentreNotFound, |title| GraphError::CentreInTrash { title })),
             other => other,
         }
+    }
+
+    /// v1-views part six §53.1, §53.4 (slice GR-2): `graph_among`, one in-flight call per window in its own slot.
+    /// Compile-only stub: answers an empty result until the slice builds it.
+    pub fn graph_among(&self, _window: &str, _req: &AmongRequest) -> Result<AmongResult, GraphError> {
+        Ok(AmongResult::default())
     }
 
     /// D-975: the vault-wide degree of one node (the preview's `<n> connections`).

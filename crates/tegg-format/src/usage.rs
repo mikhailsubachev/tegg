@@ -40,6 +40,8 @@ pub enum UsageView {
     List,
     Table,
     Wall,
+    /// Slice GR-2 (v1-views part six §54.1): `graph`. Compile-only stub: not read yet.
+    Graph,
 }
 /// v1-views §35: a usage's own lanes. `vertical` / `horizontal` read as `Columns` / `Rows` (D-2179).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

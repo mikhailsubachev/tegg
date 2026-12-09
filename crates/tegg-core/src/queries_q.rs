@@ -50,6 +50,8 @@ pub enum View {
     /// Slice Q2 (v1-views §1.1, R185); slice Q3 renames Board to Wall (v1-views §34.1, D-2172): written `wall`, the old
     /// word `board` read as Wall (D-2179).
     Wall,
+    /// Slice GR-2 (v1-views part six §54.1, D-2838): written `graph`. Compile-only stub: not read yet.
+    Graph,
 }
 /// Wall lanes (v1-views §1.1, R185); slice Q3 renames Vertical / Horizontal to Columns / Rows (§34.1): written
 /// `columns` / `rows`, the old words read as them (D-2179). A missing `lanes` reads as Columns.
@@ -83,6 +85,7 @@ impl View {
             View::List => "list",
             View::Table => "table",
             View::Wall => "wall",
+            View::Graph => "graph",
         }
     }
 }
@@ -2548,6 +2551,7 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
         UsageView::List => View::List,
         UsageView::Table => View::Table,
         UsageView::Wall => View::Wall,
+        UsageView::Graph => View::Graph,
     });
     // A grouping key is checked against the query's types (§34.4); `none` is always valid.
     let own_group: Option<UsageGroupBy> = match &raw.group_by {
