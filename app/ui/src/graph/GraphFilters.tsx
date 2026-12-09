@@ -26,6 +26,9 @@ export type FilterProps = {
   onDepth?: (d: 1 | 2 | 3) => void;
   /** The popover variant: the checked radio, which takes the focus when the popover opens (FR-GRP-02 AC-7). */
   radioRef?: React.RefObject<HTMLButtonElement | null>;
+  /** Slice AND-5a (android-graph §10.2): `phone.graph` gives `All`, `None`, the type rows (`:<key>`) and `Size nodes by
+   *  links` the phone's ids; default `graph` (today's ids). */
+  commandPrefix?: 'graph' | 'phone.graph';
 };
 
 const DEPTHS = [1, 2, 3] as const;
@@ -60,6 +63,7 @@ const colourOf = (key: string) => typeColour(key, chipTypes());
 export function GraphFilters(p: FilterProps) {
   const off = p.disabled ? 'true' : undefined;
   const popover = p.variant === 'popover';
+  const phone = p.commandPrefix === 'phone.graph';
   return (
     <>
       {popover && p.depth && p.onDepth && (
@@ -72,8 +76,8 @@ export function GraphFilters(p: FilterProps) {
       <fieldset className="graph-fieldset" role="group" aria-label={t('graph.types')}>
         <legend>{t('graph.types')}</legend>
         <div className="graph-all-none">
-          <button type="button" ref={p.allRef} data-command="graph.types.all" className="link-button" aria-disabled={off} onClick={() => { if (!p.disabled) p.onAll(true); }}>{t('graph.types.all')}</button>
-          <button type="button" data-command="graph.types.none" className="link-button" aria-disabled={off} onClick={() => { if (!p.disabled) p.onAll(false); }}>{t('graph.types.none')}</button>
+          <button type="button" ref={p.allRef} data-command={phone ? 'phone.graph.types.all' : 'graph.types.all'} className="link-button" aria-disabled={off} onClick={() => { if (!p.disabled) p.onAll(true); }}>{t('graph.types.all')}</button>
+          <button type="button" data-command={phone ? 'phone.graph.types.none' : 'graph.types.none'} className="link-button" aria-disabled={off} onClick={() => { if (!p.disabled) p.onAll(false); }}>{t('graph.types.none')}</button>
         </div>
         {p.typeCounts.map(([key, count]) => {
           const tag = key === 'tag';
@@ -81,7 +85,7 @@ export function GraphFilters(p: FilterProps) {
           const icon = chipIcon(key);
           return (
             <label key={key} className="graph-type-row" data-user-content>
-              <input type="checkbox" data-command="graph.type" checked={!p.hiddenTypes.includes(key)} aria-disabled={off}
+              <input type="checkbox" data-command={phone ? `phone.graph.type:${key.normalize('NFC')}` : 'graph.type'} checked={!p.hiddenTypes.includes(key)} aria-disabled={off}
                 aria-label={`${pluralOf(key)} ${new Intl.NumberFormat(region() ?? 'en-US').format(count)}`}
                 onChange={(e) => { if (p.disabled) { e.preventDefault(); return; } p.onType(key, e.currentTarget.checked); }} />
               {tag
@@ -94,7 +98,8 @@ export function GraphFilters(p: FilterProps) {
         })}
       </fieldset>
       <label className="graph-size-row">
-        <input type="checkbox" data-command="graph.sizeByLinks" checked={p.sizeByLinks} aria-disabled={off}
+        <input type="checkbox" data-command={phone ? 'phone.graph.sizeByLinks' : 'graph.sizeByLinks'} checked={p.sizeByLinks} aria-disabled={off}
+          aria-label={phone ? t('graph.sizeByLinks') : undefined}
           onChange={(e) => { if (p.disabled) { e.preventDefault(); return; } p.onSize(e.currentTarget.checked); }} />
         <span>{t('graph.sizeByLinks')}</span>
       </label>

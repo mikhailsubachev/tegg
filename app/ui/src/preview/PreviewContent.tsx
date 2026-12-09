@@ -34,7 +34,7 @@ export function previewTitle(m: PreviewModel, target: PreviewTarget): string {
   return f && !f.startsWith('^') ? `${m.title} › ${f}` : m.title;
 }
 
-function HeaderIcon({ m }: { m: PreviewModel }) {
+export function HeaderIcon({ m }: { m: PreviewModel }) {
   if (m.state === 'tag') return <span className="tag-tile preview-icon" data-icon="hash" data-color={m.color ?? 'none'} aria-hidden="true">#</span>;
   if (m.state === 'day') { const i = chipIcon('daily-note'); return <span className="preview-icon"><Icon name={i.glyph} dataIcon={i.def} size={16} /></span>; }
   if (m.state !== 'ok') return null;

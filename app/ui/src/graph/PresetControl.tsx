@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
+import { pushLayer } from '../phone/back';
 import { applyPreset, currentPreset, isModified, trimWs, validateName, type NameError } from './presets';
 import type { GraphPresetsDto, GraphViewStateDto, PresetOpDto } from './types';
 
@@ -34,6 +35,10 @@ export type PresetControlProps = {
   /** After a Tegg rename (`to`) or delete (`null`): `preset` in every view of the vault that named `from` (§16.4). */
   onRenamed: (from: string, to: string | null) => void;
   actionsRef?: React.MutableRefObject<PresetActions | null>;
+  /** Slice AND-5a (android-graph §10.3): the phone's control: choosing only (the menu's radio items, numbered
+   *  `phone.graph.preset:<n>` from 1 = `Default`), no `Update`, `Revert`, save, rename or delete; the menu is a back
+   *  layer (system Back and Esc close it first). Never writes the presets file. */
+  readOnly?: boolean;
 };
 
 type Failure = { nameError: NameError } | { outside: true } | { failed: true };
@@ -216,7 +221,15 @@ export function PresetControl(p: PresetControlProps) {
       { key: 'delete', role: 'menuitem', label: t('graph.preset.deleteNamed', { name: current.name }), disabled: readOnly, run: openDelete } as Entry,
     ] : []),
   ];
+  if (p.readOnly) entries.splice(entries.indexOf('separator'));
   const focusable = entries.filter((e): e is Entry => e !== 'separator');
+  // The phone's menu is a back layer (android-graph §10.3, RA29).
+  const closeRef = useRef(closeMenu);
+  closeRef.current = closeMenu;
+  useEffect(() => {
+    if (!menu || !p.readOnly) return;
+    return pushLayer(() => closeRef.current(true));
+  }, [!!menu, p.readOnly]);
   // The menu opens with the focus on the checked item.
   useEffect(() => {
     if (!menu || !menuOpen.current) return;
@@ -298,11 +311,14 @@ export function PresetControl(p: PresetControlProps) {
         <button ref={button} type="button" tabIndex={0} className="graph-preset-button" data-command="graph.preset.apply" aria-haspopup="menu" aria-expanded={!!menu}
           aria-label={t('graph.preset.button', { name: shownName })} aria-description={modified ? t('graph.preset.modifiedA11y') : undefined}
           onClick={(e) => { e.currentTarget.focus(); if (menu) closeMenu(false); else openMenu(save ? (document.activeElement as HTMLElement | null) : null); }}>
+          {/* Slice AND-5a (§10.3): the phone's row shows the `Preset` label beside the button (board G5); the button's text
+              still reads `Preset: <name>`. */}
+          {p.readOnly && <span className="sr-only">{t('graph.preset.button', { name: '' }).trim()}</span>}
           {current ? <span data-user-content="">{current.name}</span> : <span>{t('graph.preset.default')}</span>}
           {modified && <span className="graph-preset-modified" style={{ color: `var(--type-${MODIFIED_TYPE_COLOUR})` }}>{' '}{t('graph.preset.modified')}</span>}
         </button>
       )}
-      {modified && !rename && (
+      {modified && !rename && !p.readOnly && (
         <div className="graph-preset-row">
           {current && <button type="button" className="graph-preset-small" data-command="graph.preset.update" aria-disabled={updateReason ? 'true' : undefined}
             aria-description={updateReason ?? undefined} onClick={doUpdate}>{t('graph.preset.update')}</button>}
@@ -323,7 +339,7 @@ export function PresetControl(p: PresetControlProps) {
               <div key={x.key} style={{ display: 'contents' }}>
                 <div ref={(el) => { items.current[at] = el; }} role={x.role} tabIndex={-1} className={`graph-preset-item${at === active ? ' active' : ''}`}
                   aria-checked={x.role === 'menuitemradio' ? !!x.checked : undefined} aria-disabled={x.disabled ? 'true' : undefined} aria-description={x.disabled ?? undefined}
-                  data-user-content={x.user ? '' : undefined}
+                  data-user-content={x.user ? '' : undefined} data-command={p.readOnly ? `phone.graph.preset:${at + 1}` : undefined}
                   onPointerMove={() => { if (active !== at) setActive(at); }}
                   onClick={() => { if (!x.disabled) x.run(); }}>
                   <span className={`graph-preset-check${x.checked ? ' on' : ''}`} aria-hidden="true" />{x.label}

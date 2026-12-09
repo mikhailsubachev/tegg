@@ -140,6 +140,13 @@ export type CanvasProps = {
   order?: (a: ModelNode, b: ModelNode) => number;
   /** Slice GR-2 (§58.1): extra attributes on the `svg` (`data-view-graph`). */
   svgAttrs?: Record<string, string | undefined>;
+  /** Slice AND-5a (android-graph §8.3): `touch` drops the canvas's own pan, double-click and hover (the phone's
+   *  `installGraphTouch` handles the pointers); `pointed` is then always null and the `svg` gets `touch-action: none`. */
+  input?: 'mouse' | 'touch';
+  /** Each node's accessible name (default `graph.a11y.name`). */
+  nodeName?: (n: ModelNode) => string;
+  /** Each node's role (default `img`; the phone's `button`, D-3032). */
+  nodeRole?: 'img' | 'button';
 };
 
 const cuts = new Map<string, string>();
@@ -189,7 +196,8 @@ export function GraphCanvas(p: CanvasProps) {
   // FR-GRP-06 AC-8 (BP-5): the focus a closing preview hands back to its node doesn't light the highlight; the next
   // focus move does.
   const [quiet, setQuiet] = useState<NodeKey | null>(null);
-  const pointed = p.hovered ?? (focusedNode !== quiet ? focusedNode : null);
+  const touch = p.input === 'touch';
+  const pointed = touch ? null : p.hovered ?? (focusedNode !== quiet ? focusedNode : null);
   const hlKey = p.selected ?? pointed;
   const hl = useMemo(() => highlightSets(hlKey, model), [hlKey, model]);
   const bySort = useMemo(() => new Map(model.nodes.map((n) => [n.sortKey, n])), [model]);
@@ -207,7 +215,7 @@ export function GraphCanvas(p: CanvasProps) {
   const tx = size.width / 2 + view.panX, ty = size.height / 2 + view.panY;
   const zoom = view.zoom > 0 ? view.zoom : 1;
   // Without a keyboard map (`onKey`) the canvas draws no focus ring and no tab stop (v1-graph §16 seams).
-  const keys = !!p.onKey;
+  const keys = !!p.onKey && !touch;
   const stop = !keys ? null : p.focusKey && bySort.size && model.nodes.some((n) => n.key === p.focusKey) ? p.focusKey : model.centre;
 
   // R243 (D-2883): after every draw (zoom, pan, hover, focus, selection, a new result), the labels' on-screen boxes decide
@@ -238,6 +246,7 @@ export function GraphCanvas(p: CanvasProps) {
   const depthOf = (id: Parameters<typeof sortKey>[0]) => bySort.get(sortKey(id))?.node.depth ?? 99;
   return (
     <svg ref={svgRef} className="graph-svg" role="group" aria-label={p.name} aria-description={p.help} width={size.width} height={size.height} {...(p.svgAttrs ?? {})}
+      style={touch ? { touchAction: 'none' } : undefined}
       onKeyDown={(e) => {
         e.currentTarget.removeAttribute('data-pointer');
         // WebKit finds no next element after a focused SVG `<g>`: Tab and ⇧Tab leave the canvas here (AP-935).
@@ -257,14 +266,14 @@ export function GraphCanvas(p: CanvasProps) {
         if (el && n) p.onKey?.(e, n, el);
       }}
       onBlur={(e) => { const to = e.relatedTarget as Node | null; if (to && !e.currentTarget.contains(to)) p.onFocusKey?.(null); }}
-      onPointerDown={(e) => {
+      onPointerDown={touch ? undefined : (e) => {
         // Pointer input hides the focus ring until the next key (FR-UX-08 AC-3: `:focus-visible` only).
         e.currentTarget.setAttribute('data-pointer', '');
         if ((e.target as Element).closest('[data-graph-node]')) return;
         drag.current = { x: e.clientX, y: e.clientY, panX: view.panX, panY: view.panY, moved: false };
         (e.currentTarget as Element).setPointerCapture?.(e.pointerId);
       }}
-      onPointerMove={(e) => {
+      onPointerMove={touch ? undefined : (e) => {
         const d = drag.current;
         if (!d) return;
         const dx = e.clientX - d.x, dy = e.clientY - d.y;
@@ -273,7 +282,7 @@ export function GraphCanvas(p: CanvasProps) {
         d.moved = true;
         p.onView({ ...view, panX: d.panX + dx, panY: d.panY + dy });
       }}
-      onPointerUp={() => {
+      onPointerUp={touch ? undefined : () => {
         const d = drag.current;
         drag.current = null;
         if (d && !d.moved) p.onEmpty();
@@ -322,13 +331,13 @@ export function GraphCanvas(p: CanvasProps) {
               'data-graph-node': '', 'data-type': n.node.typeKey, 'data-depth': centreless ? undefined : n.node.depth, 'data-size-step': n.step,
               'data-unlinked': linked && !linked.has(n.sortKey) ? '' : undefined,
               'data-shape': n.shape, 'data-mode': n.mode, 'data-dimmed': dim ? 'true' : undefined,
-              'data-selected': selected ? 'true' : undefined, 'data-node-key': n.key, tabIndex: n.key === stop ? 0 : -1, role: 'img',
-              'aria-label': t('graph.a11y.name', { title: displayTitle(n.node), type: typeName }), 'aria-description': p.describe?.(n),
+              'data-selected': selected ? 'true' : undefined, 'data-node-key': n.key, tabIndex: n.key === stop ? 0 : -1, role: p.nodeRole ?? 'img',
+              'aria-label': p.nodeName ? p.nodeName(n) : t('graph.a11y.name', { title: displayTitle(n.node), type: typeName }), 'aria-description': p.describe?.(n),
               className: `graph-node${n.centre ? ' centre' : ''}${p.entering.has(n.key) ? ' graph-enter' : ''}`,
               transform: `translate(${pos.x} ${pos.y})`, style: { opacity: dim ? DIM_OPACITY : undefined },
-              onPointerEnter: () => { p.onHover(n.key); p.onNodePointer?.(n, true); },
-              onPointerMove: () => p.onNodePointer?.(n, true),
-              onPointerLeave: () => { p.onHover(null); p.onNodePointer?.(n, false); },
+              onPointerEnter: touch ? undefined : () => { p.onHover(n.key); p.onNodePointer?.(n, true); },
+              onPointerMove: touch ? undefined : () => p.onNodePointer?.(n, true),
+              onPointerLeave: touch ? undefined : () => { p.onHover(null); p.onNodePointer?.(n, false); },
               onFocus: () => { setQuiet(held === n.key ? n.key : null); setFocusedNode(n.key); setHeld(null); p.onFocusKey?.(n.key); },
               onBlur: (e: React.FocusEvent) => {
                 const to = e.relatedTarget as Element | null;
@@ -337,7 +346,7 @@ export function GraphCanvas(p: CanvasProps) {
               },
               'data-focus-held': held === n.key ? '' : undefined,
               onClick: (e: React.MouseEvent<SVGGElement>) => { e.stopPropagation(); p.onNodeClick(n, e.currentTarget, e); },
-              onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); p.onOpen(n); },
+              onDoubleClick: touch ? undefined : (e: React.MouseEvent) => { e.stopPropagation(); p.onOpen(n); },
             } as const;
             const hoverEl = hr && (hr.kind === 'circle'
               ? <circle key={ring!.seq} data-hover-ring="" r={hr.w / 2} pathLength={100} transform="rotate(-90)" className="graph-hover-ring" style={{ animationDuration: `${ring!.ms}ms` }} />
