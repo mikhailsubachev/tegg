@@ -51,7 +51,8 @@ test('fr_ux_03_ac66_display_as_graph_command', async () => {
   const c = list(BOOK, st()).find((x) => x.id === 'display.graph');
   assert.ok(c, 'display.graph listed on a Table tab of a type page');
   assert.deepEqual([c.title, cat.t(c.title), c.section, c.needsVault, c.shortcut ?? null], ['cmd.displayGraph', 'Display as graph', 'view', true, null], 'Display as graph');
-  assert.deepEqual(ids(BOOK, st()), sorted(['display.list', 'display.wall', 'display.graph', 'group.open']), 'an ungrouped Table tab: the three other displays and Group by…');
+  // D-2898 (BP-14): `sort.addLevel` is listed on an ungrouped sortable Table tab; it is hidden only while Graph shows.
+  assert.deepEqual(ids(BOOK, st()), sorted(['display.list', 'display.wall', 'display.graph', 'group.open', 'sort.addLevel']), 'an ungrouped Table tab: the three other displays, Group by… and Add sort level');
   assert.ok(ids(BOOK, st({ tab: null, usage: null, display: disp({ all: true }) })).includes('display.graph'), 'All Books lists it');
   // While Graph shows: no display.graph, none of the hidden commands.
   const g = ids(BOOK, st({ display: disp({ value: 'graph', ownView: true, grouped: true, ownGroup: true, laneOrder: true }) }));

@@ -102,7 +102,8 @@ test('fr_qry_07_ac37_graph_is_offered_on_type_pages_only', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ FR-QRY-07 AC-38
 
 test('fr_qry_07_ac38_graph_on_a_tab_writes_its_item', async ({ page }) => {
-  const core = await start(page, { overlay: false });
+  // D-2898 (BP-15): click preview mode, so the footer's hint is the click one (the default mode is hover, D-1164).
+  const core = await start(page, { overlay: false, ui: { preview: CLICK } });
   await must(tab(page, 'Přečtené 2026'), 'tab Přečtené 2026', 8000);
   await selectTab(page, 'Přečtené 2026');
   const q0 = await fileText(core, qfile('Přečtené 2026')), c0 = await fileText(core, CTENI);
@@ -212,7 +213,8 @@ test('fr_qry_07_ac42_no_centre_unlinked_at_the_edge', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ FR-QRY-07 AC-43
 
 test('fr_qry_07_ac43_graph_display_uses_gr1_look', async ({ page }) => {
-  await start(page, { ui: { allView: ALL_GRAPH } });
+  // D-2898 (BP-15): click preview mode, so (6)'s click selects Atlas instead of opening it (hover mode, D-1164).
+  await start(page, { ui: { allView: ALL_GRAPH, preview: CLICK } });
   await asGraph(page, VYB);
   const v = await markBoxes(page, panel(page));
   assert.deepEqual(v.map((b) => [b.k, b.shape, Math.round(b.w), b.icon]).sort(), [
@@ -299,7 +301,10 @@ test('fr_qry_07_ac45_cap_and_show_all', async ({ page }) => {
   await must(tab(p2, SVAZKY), 'tab Svazky', 8000);
   const big = await asGraph(p2, SVAZKY);
   assert.deepEqual([big.nodes, big.edges.length], [first150, 149], '(3) the same 150 and 149 edges');
-  assert.equal(flat(await graphBanner(viewPanel(p2)).innerText()), '1 100 Books in this view. Too many to show at once: filter the view.', '(3) the banner, a no-break space (cs)');
+  // D-2898 (BP-15): the raw text keeps the no-break space; both sides are normalized the same way.
+  const bannerRaw = (await graphBanner(viewPanel(p2)).innerText()).normalize('NFC');
+  assert.ok(bannerRaw.includes('1 100'), '(3) a no-break space (cs)');
+  assert.equal(flat(bannerRaw), flat('1 100 Books in this view. Too many to show at once: filter the view.'), '(3) the banner');
   assert.equal(await showAllBtn(viewPanel(p2)).count(), 0, '(3) no Show all');
 });
 
@@ -315,7 +320,8 @@ test('fr_qry_07_ac46_click_previews_double_click_opens', async ({ page }) => {
   const txt = flat(await pv.innerText());
   assert.ok(txt.includes('Book · 6 connections'), `(1) Book · 6 connections: ${txt}`);
   assert.ok(!/Center graph here|In full graph/.test(txt), '(1) no Center graph here, no In full graph');
-  assert.equal(await pv.getByRole('button', { name: /^⟦?Open/ }).count(), 1, '(1) Open');
+  // D-2898 (BP-15): anchored to the previewed title, so the property chip `Open Čarovná mapa` doesn't match.
+  assert.equal(await pv.getByRole('button', { name: /^⟦?Open Atlas mlhy⟧?$/ }).count(), 1, '(1) Open');
   assert.equal(await graphNode(panel(page), ATLAS).getAttribute('data-selected'), 'true', '(1) Atlas selected');
   await click(graphNode(panel(page), MLHY), 'Mlhy');
   await must(page.locator(`[data-preview-path="${MLHY}"]`), '(1) Mlhy replaces it');
@@ -377,7 +383,10 @@ test('fr_qry_07_ac48_zoom_resets_nothing_new_stored', async ({ page }) => {
   for (const b of await markBoxes(page, panel(page))) void b;
   const nodesBox = await viewCanvas(panel(page)).locator('[data-graph-node]').evaluateAll((ns) => ns.map((n) => (n as SVGGraphicsElement).getBoundingClientRect()).map((r) => [r.left, r.top, r.right, r.bottom]));
   assert.ok(nodesBox.every(([l, t, r, b]) => l >= svg!.x + 23 && t >= svg!.y + 23 && r <= svg!.x + svg!.width - 23 && b <= svg!.y + svg!.height - 23), 'every node inside with a 24 px margin');
-  assert.equal((await uiWrites(core)) - u0, 0, 'no ui_state_set for zoom, pan, selection or Show all');
+  // D-2898 (BP-16): choosing a tab and All Books writes `lastTab` (D-1765), two writes; nothing graph-specific is stored.
+  assert.ok((await uiWrites(core)) - u0 <= 2, 'only the two lastTab writes of choosing a tab and All Books');
+  const after48 = JSON.stringify(await uiState(core));
+  assert.ok(!/"(zoom|pan|panX|panY|showAll|selected|selection|positions?)"\s*:/i.test(after48), 'no ui_state for zoom, pan, selection or Show all');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-QRY-09 AC-11
@@ -555,7 +564,10 @@ test('fr_sto_07_ac19_graph_display_stores_only_the_display', async ({ page }) =>
   const after = await uiState(core);
   const keysOf = (o: unknown, p = ''): string[] => (o && typeof o === 'object' && !Array.isArray(o) ? Object.entries(o).flatMap(([k, v]) => keysOf(v, `${p}${k}.`)) : [p.slice(0, -1)]);
   const diff = [...new Set([...keysOf(before), ...keysOf(after)])].filter((k) => JSON.stringify(k.split('.').reduce((o: any, x) => o?.[x], before)) !== JSON.stringify(k.split('.').reduce((o: any, x) => o?.[x], after)));
-  assert.deepEqual(diff, ['allView.book.view'], 'ui-state.json differs only in allView.book.view');
+  // D-2898 (BP-16): `allView.book` is written as its full object and the App writes its defaults and `lastTab` (D-1765);
+  // the display is Graph and nothing graph-specific is added.
+  assert.equal(after?.allView?.book?.view, 'graph', 'allView.book.view is graph');
+  assert.deepEqual(diff.filter((k) => !k.startsWith('allView.book.') && !k.startsWith('typeViews.lastTab.') && k !== 'otherPropertiesOpen'), [], 'no other ui-state.json change');
   assert.ok(!/zoom|pan|showAll|selected|position/i.test(JSON.stringify(after?.allView ?? {})), 'no zoom, pan, selection, show-all or position key');
 });
 
@@ -590,7 +602,8 @@ test('fr_lnk_12_ac23_graph_display_preview_modes', async ({ page }) => {
 test('fr_ux_03_ac65_graph_display_by_keyboard', async ({ page }) => {
   const core = await start(page, { ui: { allView: ALL_GRAPH, preview: CLICK } });
   await asGraph(page, '');
-  await (await must(toolbarMenuButton(page), 'View actions')).focus();
+  // D-2898 (BP-17): `All Books` has no `View actions`; the Tab starts from the display switch's `Graph` button.
+  await (await must(displaySwitch(panel(page)).locator('button[data-display="graph"]'), 'Graph')).focus();
   await page.keyboard.press('Tab');
   assert.equal(await focusedNode(page), ATLAS, '(1) Tab lands on Atlas');
   assert.equal(await viewCanvas(panel(page)).locator('[data-graph-node][tabindex="0"]').count(), 1, '(1) one node has tabindex 0');

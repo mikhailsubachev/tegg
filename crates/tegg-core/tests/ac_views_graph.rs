@@ -220,7 +220,8 @@ fn fr_qry_06_ac30_query_page_reads_graph_as_a_table() {
     let before = snapshot(&root);
     let q = core.query_run(QuerySource::Saved(PROP.into()), None, &env());
     assert_eq!((display_of(&q), broken_of(&q)), (Some(View::Graph), vec![]), "the query's view: graph is read as valid");
-    assert_eq!(paths(&q).len(), 10, "limit 10 for the Table the page draws");
+    // D-2898 (BP-13): the run's rows hold every result (D-1451, §54.3); the page's Table shows the first 10 by `limit`.
+    assert_eq!(paths(&q).len(), 18, "every result in the rows; the UI pages by limit 10");
     assert_eq!(changed(&before, &snapshot(&root)), Vec::<String>::new(), "opening writes nothing");
     ok!(commit(&core, PROP, |d| d.columns.push("genres".into())), "Columns › Genres");
     assert_eq!(disk_s(&root, &qpath(PROP)), Some(exp("queries/propojene-knihy-columns-genres.yml")), "only columns and modified:; line 10 kept");
