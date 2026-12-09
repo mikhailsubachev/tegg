@@ -1,7 +1,7 @@
 # Acceptance Criteria: The phone layout and reading (slice AND-2)
 
 See [README](README.md) for conventions. Slice **AND-2 "Phone layout and reading"** of the Android MVP (D-2000…D-2012; plan `docs/plans/android-mvp-plan.md` §3.5, §3.6, §4, §6, §8; spike report `spikes/android/FINDINGS.md` F8). AND-1 is built ([android-shell.md](android-shell.md), contract `docs/contracts/android-shell.md`, D-2013…D-2053): the start flow, the permission screen and the chooser. AND-2 replaces the desktop layout that AND-1 shows on the phone (F8) with:
-- one column, a drawer for the sidebar, an app bar and a bottom bar (`Menu`, `Search`, `New`, `Today`);
+- one column, a drawer for the sidebar, an app bar and a bottom bar (`Menu`, `Search`, `New`, `Graph`, `Today`; `Graph` from AND-5a, D-2833);
 - safe areas (status bar, navigation bar, cutout) and the on-screen keyboard handled, so nothing is drawn under them or hidden by them (F8);
 - the system back gesture as Tegg's Back;
 - type and query pages with their List, Table and Board views, read-only (D-2006);
@@ -26,7 +26,7 @@ Reference tables RA8…RA13 continue AND-1's RA1…RA7.
 **Out of scope.**
 - **AND-3:** editing, the formatting bar, creating objects (`New` and the search create buttons are shown disabled or absent), task and checklist toggles, `Mark reviewed`, the Create offer of a broken link, pinning, the merge of an open note, conflict resolution, the per-save type-folder move (D-2025).
 - **AND-4:** built-in Drive sync, its status line and Settings › Sync (boards Y1…Y6).
-- **Not on the phone in this version (plan §8):** the graph, Related notes, the Backlinks panel, object previews, the outline rail, editing queries and views, type settings, schema changes, type moves (also the Inbox's `Convert to`, D-834), title and tag renames, Capacities import, capture, mindmap editing, trash management, version history, the tablet layout.
+- **Not on the phone in this version (plan §8):** the graph's right panel and note tab (the full-screen graph is AND-5a, [android-graph.md](android-graph.md), D-3000), Related notes, the Backlinks panel, object previews, the outline rail, editing queries and views, type settings, schema changes, type moves (also the Inbox's `Convert to`, D-834), title and tag renames, Capacities import, capture, mindmap editing, trash management, version history, the tablet layout.
 - **Phone performance targets** (D-2010): AND-2 reports numbers and bounds defects only (NFR-PERF-05 AC-6, AP-2062).
 
 **Risk tiers** (test-strategy §3).
@@ -78,12 +78,12 @@ The layout is chosen by `layoutFor({ platform, width })`: `'phone'` for `android
 | --- | --- | --- |
 | App bar | `banner` | At the top, below the status-bar inset. Left: `button` `Back` when the history has an earlier entry (AP-2038), else nothing. Then the page's `heading` level 1 (route name, type plural, note title, `#<tag>`, query name); on `search` the `search` region takes its place. Right: `button` `More actions` (⋯, `aria-haspopup="menu"`) on note pages only (AP-2042). Height ≥ 48 px |
 | Content | `main` | The only vertical scroller. Text is at least 16 px from the left and right edges of the viewport; elements that scroll sideways (tables, lanes, code, the map area) may reach the edges |
-| Bottom bar | `navigation` `Main` | Above the navigation-bar inset. Four `button`s in this order, each an icon with a visible label: `Menu` (`aria-haspopup="dialog"`, opens RA10), `Search` (→ `search`), `New` (`aria-disabled="true"`, description `phone.newLater`, AP-2037), `Today` (→ `daily/<today>`). `aria-current="page"` on `Search` on `search` and on `Today` on today's daily route. Shown on every route of RA9, also on notes; hidden while the on-screen keyboard is shown and while a full-screen map is open (AP-2037) |
+| Bottom bar | `navigation` `Main` | Above the navigation-bar inset. Five `button`s in this order, each an icon with a visible label: `Menu` (`aria-haspopup="dialog"`, opens RA10), `Search` (→ `search`), `New` (from AND-3 enabled, the type sheet, android-edit.md FR-VLT-05 AC-16; in AND-2 `aria-disabled="true"` with `phone.newLater`, AP-2037), `Graph` (→ the shown object's graph, else the last note's, else the empty page; never disabled; android-graph.md FR-GRP-01 AC-57…AC-60, D-2833, D-3003), `Today` (→ `daily/<today>`). `aria-current="page"` on `Search` on `search`, on `Graph` on `graph/<path>` and `graph`, and on `Today` on today's daily route. Shown on every route of RA9, also on notes; hidden while the on-screen keyboard is shown and while a full-screen map is open (AP-2037) |
 | Drawer | `dialog` `Navigation`, `aria-modal="true"` | RA10 |
 | Sheet | `dialog` named by its title, `aria-modal="true"` | A bottom sheet (the properties sheet, FR-EDT-07 AC-23); a tap on the scrim, `Close` or Back closes it |
 | Notice | `status` (polite) | Non-modal, above the bottom bar, 4 s: the broken-link notice (FR-EDT-10 AC-11), `error.unsupported` |
 | Indexing | `status` `Indexing progress` | Directly below the app bar while the core indexes (FR-UX-07 AC-18) |
-| Absent | | The title bar and its tab strip, `New tab`, the title-bar `Back` / `Forward`, the sidebar's `New object` / `Search` row, the right panel and its toggle, focus mode, the outline rail, the command palette (AP-2041), object previews (FR-NAV-08 AC-3), every R3 "Coming in" control |
+| Absent | | The title bar and its tab strip, `New tab`, the title-bar `Back` / `Forward`, the sidebar's `New object` / `Search` row, the right panel and its toggle, focus mode, the outline rail, the command palette (AP-2041), object previews (FR-NAV-08 AC-3; the graph's preview sheet, android-graph.md RA28, is not an object preview), every R3 "Coming in" control |
 
 ### RA9. Routes on the phone (AP-2045…AP-2047, AP-2051)
 
@@ -100,7 +100,8 @@ The layout is chosen by `layoutFor({ platform, width })`: `'phone'` for `android
 | `settings` (new, Android only), `settings/appearance`, `settings/date-time`, `settings/vault`, `settings/storage` (new, Android only) | AP-2047 | drawer `Settings`; the version button's `Settings…` |
 | `settings/sync`, `settings/sync/skipped`, `sync/setup` (AND-4, Android only; android-sync.md RA23, FR-VLT-01 AC-30; D-2784) | Settings › Sync, the not-synced list, the setup flow | `settings`' `Sync` row; the status line; the chooser and the permission screen |
 | `chooser` and the start screens | AND-1 (RA3…RA5) | start; `Open folder as vault…` |
-| **Not offered:** `new/<type>`, `home`, `graph`, `graph/<path>`, `trash`, `type-settings/<key>`, `help/shortcuts`, `settings/shortcuts`, `settings/menu-bar`, `settings/trash-history`, `settings/previews`, `settings/backups` | land as an unknown route does (FR-UX-02's not-found rule); no control links to them | — |
+| `graph/<path>`, `graph` (AND-5a; `graph` without a path is the phone's empty graph page, D-3016) | the graph, android-graph.md RA28 | bottom bar `Graph`; `Center graph here` |
+| **Not offered:** `new/<type>`, `home`, `trash`, `type-settings/<key>`, `help/shortcuts`, `settings/shortcuts`, `settings/menu-bar`, `settings/trash-history`, `settings/previews`, `settings/backups` | land as an unknown route does (FR-UX-02's not-found rule); no control links to them | — |
 
 ### RA10. The drawer (FR-NAV-04; board N2; AP-2045, AP-2046)
 
@@ -132,13 +133,14 @@ Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (tra
 | Mindmap | `Mindmap layout`, `Edit node`, node clicks that switch to List |
 | Conflicts | every resolve action (AP-2046) |
 | Drawer | pin, unpin, reorder, drop targets, `New type`, `Trash` |
+| Graph (AND-5a) | android-graph.md RA28's absent parts: `Recenter`, the hint, `Show all`, the filter column, `Connections`, the preset editing items (`Save as new preset…`, `Update`, `Rename`, `Delete`, `Revert`), `Open full view`, the hover ring, `More actions` |
 
 ### RA12. Back and gestures (FR-NAV-03; AP-2036, AP-2040)
 
 | Input | Effect, first matching row wins |
 | --- | --- |
 | System Back (key, button or edge gesture) with the on-screen keyboard shown | the system hides the keyboard; Tegg does nothing |
-| System Back with a menu, the drawer, a sheet or a full-screen map open | closes it; the route stays |
+| System Back with a menu, the drawer, a sheet (the graph's preview sheet included, android-graph.md RA29) or a full-screen map open | closes it; the route stays |
 | System Back with an earlier history entry | `Go back` (FR-NAV-03 AC-1) |
 | System Back with no earlier entry | the app moves to the background (the task stays, same process); nothing is written; returning shows the same route |
 | App bar `Back` | the same as the third row |
@@ -148,7 +150,7 @@ Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (tra
 ### RA13. Strings (catalog keys, English text; NFR-OTH-02)
 
 Proposals for the contract:
-- `phone.menu` `Menu` · `phone.search` `Search` · `phone.new` `New` · `phone.today` `Today` · `phone.back` `Back` · `phone.more` `More actions` · `phone.bottomBar` `Main`
+- `phone.menu` `Menu` · `phone.search` `Search` · `phone.new` `New` · `phone.graph` `Graph` (AND-5a; its other keys in android-graph.md RA30) · `phone.today` `Today` · `phone.back` `Back` · `phone.more` `More actions` · `phone.bottomBar` `Main`
 - `phone.drawer` `Navigation` · `phone.settings` `Settings`
 - `phone.newLater` `Creating objects comes with editing on the phone.`
 - `phone.viewOnly` `View only on the phone`
@@ -173,8 +175,8 @@ Proposals for the contract:
 
   *(L1; L5p; L5)* Test: `fr_ux_04_ac1_phone_layout_on_android`
 - **AC-2** **The frame (RA8; AP-2037, AP-2038).** On every route of RA9 at 412 × 915 and 360 × 800:
-  - the app bar is at the top and the bottom bar at the bottom, with `Menu`, `Search`, `New`, `Today` in that order;
-  - `New` is `aria-disabled="true"` with the description `phone.newLater`, and a tap on it changes nothing and sends no command;
+  - the app bar is at the top and the bottom bar at the bottom, with `Menu`, `Search`, `New`, `Graph`, `Today` in that order;
+  - `New` is enabled and opens the type sheet (android-edit.md FR-VLT-05 AC-16), and `Graph` is never `aria-disabled` *(changed by AND-3 and AND-5a, D-3003, D-3029)*;
   - scrolling `main` by 2,000 px leaves the app bar's and the bottom bar's rectangles unchanged (± 1 px), and nothing else scrolls vertically;
   - on a note, the text column is the viewport width minus 32 px (± 1 px);
   - the app bar has `Back` exactly when the history has an earlier entry (after a cold start on `inbox`: none; after opening a note from it: one).
@@ -193,7 +195,7 @@ Proposals for the contract:
 
   *(LA; L5p)* Test: `fr_ux_04_ac4_keyboard_never_hides_the_field`
 - **AC-5** **Touch targets of 48 px (FR-UX-04; AP-2054).** On every route of RA9 at 360 × 800, with the drawer, a sheet and a menu open in turn, every element with the role button, link (outside running text), tab, menuitem, menuitemradio, checkbox, radio, switch or option has a hit area of at least 48 × 48 CSS px. The hit area is the element's box, or a larger box for which `document.elementFromPoint` at its four corners returns the element. List rows (Inbox, type-page List, Queries, All tags, search results) are at least 56 px high (board N1).
-  - **Exempt:** links and chips inside a note's running text, and map nodes. Each exempt target's centre is at least 24 px from every other target's centre (WCAG 2.5.8).
+  - **Exempt:** links and chips inside a note's running text, map nodes, and graph nodes and tag pills (they use the 24 px tap rule, android-graph.md FR-GRP-03 AC-12). Each exempt target's centre is at least 24 px from every other target's centre (WCAG 2.5.8), except graph nodes *(changed by AND-5a, D-3018, D-3029)*.
 
   *(L5p)* Test: `fr_ux_04_ac5_touch_targets`
 - **AC-6** **No sideways page scroll.** At 360 × 800 and 412 × 915, on every route of RA9 and on each of Mapa výletu, Široký obsah, Odkazy ven, Dlouhá poznámka, Čtení, read-view's Bloky and Odkazy, mindmap's Uzly and the runtime `Široká mapa`, `document.scrollingElement.scrollWidth` equals `innerWidth`. Every element wider than the column has `overflow-x: auto` and scrolls inside its own box, or lies inside an ancestor that scrolls sideways, such as the map area (D-2457). *(L5p)* Test: `fr_ux_04_ac6_no_sideways_page_scroll`
@@ -542,7 +544,7 @@ Proposals for the contract:
 ### FR-UX-08 Accessibility on the phone (adds to AC-1…AC-25)
 
 - **AC-28** **TalkBack reads the frame.**
-  - On the device, `uiautomator dump` on `inbox` lists the nodes `Menu`, `Search`, `New` (not enabled) and `Today` in the bottom bar, and `Back` in the app bar after one navigation.
+  - On the device, `uiautomator dump` on `inbox` lists the nodes `Menu`, `Search`, `New`, `Graph` and `Today` in the bottom bar, each enabled, and `Back` in the app bar after one navigation *(changed by AND-3 and AND-5a, D-3029)*.
   - With the drawer open, the elements behind it are not in the dump.
   - At L5p the drawer and the sheet are `aria-modal`, the page behind them is `inert`, and their names are RA13's.
 

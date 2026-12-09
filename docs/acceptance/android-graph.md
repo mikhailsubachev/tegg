@@ -11,7 +11,7 @@ See [README](README.md) for conventions. Slice **AND-5a "The graph on the phone"
 - TalkBack (D-3010), live updates (D-915), report-only speed (D-3011);
 - the Android command set: `graph_neighbourhood` and `graph_presets_get` registered, `graph_presets_apply` and `graph_among` still refused (D-3000, D-3008).
 
-**Status: draft, 2026-12-09.** Points AP-2415…AP-2429 (end of this file) are open. A criterion that names an AP point follows its **recommendation** until the owner decides. The names used here (`phone.graph*` catalog keys, `data-graph-subtitle`, the route `graph` for the empty page, the command `phone.graph`, the `__TEGG_TEST__` hooks) are proposals that the contract (`docs/contracts/android-graph.md`, written after approval) starts from.
+**Status: approved, 2026-12-09** (owner: "Accept all"). AP-2415…AP-2429 (end of this file) are decided as recommended: D-3015…D-3029 (BRD v1.381). A criterion that names one of these decisions follows it. The names used here (`phone.graph*` catalog keys, `data-graph-subtitle`, the route `graph` for the empty page, the command `phone.graph`, the `__TEGG_TEST__` hooks) are proposals that the contract (`docs/contracts/android-graph.md`, written after approval) starts from.
 
 **Sources.** Boards `design/edit-note-page/MobileGraph.dc.html` (+ `MobileGraphDark`) G1…G5, and the five-item bottom bar of `Mobile`, `Mobile2`, `MobileSync` (+ dark; D-3003, commit 85282f73). The desktop rules this slice reuses are referenced, not restated: [graph.md](graph.md) parts one to four (R108…R113, R118…R121, R242…R246) and [graph-panel.md](graph-panel.md) (R116's cap call), contract `docs/contracts/v1-graph.md` §1…§6 and §19. Where a board and a decision differ, the decision wins; where neither decides, an AP point says so.
 
@@ -65,36 +65,36 @@ Reference tables RA28…RA30 continue AND-4's RA20…RA27.
 
 | Part | Role / name | Rules |
 | --- | --- | --- |
-| Route | `graph/<path>` | `<path>` the centre's vault path, NFC (graph.md R109). Offered on the phone (RA9 changes, below). `graph` without a path is the empty page (AP-2416) |
-| App bar | `banner` | `Back` by RA8's history rule; the `h1` `Graph` (`phone.graph`); under it the line `[data-graph-subtitle]`: `<centre title> · <n> objects` (`graph.count`), or `<centre title> · <shown> of <n> objects` when the cap dropped nodes (`graph.countTruncated`, D-976), then ` · <k> hidden` (`graph.hidden`) when the type filter hides k > 0 (board G5). The title is user content. No `More actions` (AP-2423) |
+| Route | `graph/<path>` | `<path>` the centre's vault path, NFC (graph.md R109). Offered on the phone (RA9 changes, below). `graph` without a path is the empty page (D-3016) |
+| App bar | `banner` | `Back` by RA8's history rule; the `h1` `Graph` (`phone.graph`); under it the line `[data-graph-subtitle]`: `<centre title> · <n> objects` (`graph.count`), or `<centre title> · <shown> of <n> objects` when the cap dropped nodes (`graph.countTruncated`, D-976), then ` · <k> hidden` (`graph.hidden`) when the type filter hides k > 0 (board G5). The title is user content. No `More actions` (D-3023) |
 | Control row | below the app bar | `group` `Depth` with `button`s `1`, `2`, `3` (`aria-pressed`), and at the right `button` `Filters` (`aria-haspopup="dialog"`, `aria-expanded`) (board G2) |
-| Banner | `status`, between the control row and the canvas | only while the cap dropped nodes: `Showing <shown> of <n> · most connected first` (`phone.graph.capped`; D-3005, AP-2415) and a `button` `Filters` that opens the sheet. No `Show all`, no `Depth <d> · <m>`, no `Filter types…` |
+| Banner | `status`, between the control row and the canvas | only while the cap dropped nodes: `Showing <shown> of <n> · most connected first` (`phone.graph.capped`; D-3005, D-3015) and a `button` `Filters` that opens the sheet. No `Show all`, no `Depth <d> · <m>`, no `Filter types…` |
 | Canvas | GR's SVG `role="group"` (R109's name, R242…R245's marks, labels, edges and layout) | from the control row (or the banner) down to the bottom bar, the viewport's full width. At its bottom right: `Zoom in`, `Zoom out`, `Fit to screen` (`graph.zoomIn`, `graph.zoomOut`, `graph.fit`), icon buttons ≥ 48 × 48 px |
-| Preview sheet | `complementary` `Preview` (`graph.preview.label`), not modal | RA29's tap opens it; FR-GRP-06 AC-13…AC-16; AP-2419…AP-2421 |
-| Depth and filters sheet | `dialog` `Depth and filters` (`graph.panel.filters`), `aria-modal="true"` (RA8's sheet) | in order: `Depth` (`1`, `2`, `3`), the preset row (`Preset` label, `button` `Preset: <name>`), the fieldset `Types` (`All`, `None`, one `checkbox` per type with its swatch, plural name and count, in FR-GRP-02 AC-1's order), `checkbox` `Size nodes by links` (AP-2425), `Close`. Changes apply at once behind it (board G5) |
+| Preview sheet | `complementary` `Preview` (`graph.preview.label`), not modal | RA29's tap opens it; FR-GRP-06 AC-13…AC-16; D-3019…D-3021 |
+| Depth and filters sheet | `dialog` `Depth and filters` (`graph.panel.filters`), `aria-modal="true"` (RA8's sheet) | in order: `Depth` (`1`, `2`, `3`), the preset row (`Preset` label, `button` `Preset: <name>`), the fieldset `Types` (`All`, `None`, one `checkbox` per type with its swatch, plural name and count, in FR-GRP-02 AC-1's order), `checkbox` `Size nodes by links` (D-3025), `Close`. Changes apply at once behind it (board G5) |
 | States | in the canvas's place | graph.md R110 and part four: `No links yet` (D-991, depth and `Filters` `aria-disabled`); all hidden by the type filter (`All <n> linked objects are hidden by the type filter.`, `Show all types`); loading after 300 ms (`Building the graph…`); the centre deleted (`This object was deleted`, the trash or gone text, `Back`); an error (`graph.error`, `role="alert"`, D-2903) |
-| Empty page | route `graph` (AP-2416) | the `h1` `Graph`, the text `Open a note to see its graph.` (`phone.graph.empty`) and a `button` `Search` (`phone.search`) that opens `search` (D-3002); no control row, canvas or sheet |
-| Absent | | `Recenter`, the hint line, `Show all`, the filter column, `Connections`, the `View` switch and the List, the preset items `Save as new preset…`, `Update`, `Rename`, `Delete`, `Revert` (D-3008, AP-2424), `Open full view`, the hover ring, `More actions` |
+| Empty page | route `graph` (D-3016) | the `h1` `Graph`, the text `Open a note to see its graph.` (`phone.graph.empty`) and a `button` `Search` (`phone.search`) that opens `search` (D-3002); no control row, canvas or sheet |
+| Absent | | `Recenter`, the hint line, `Show all`, the filter column, `Connections`, the `View` switch and the List, the preset items `Save as new preset…`, `Update`, `Rename`, `Delete`, `Revert` (D-3008, D-3024), `Open full view`, the hover ring, `More actions` |
 
-### RA29. Touch input in the graph (FR-GRP-01, FR-GRP-03; D-2833, D-3004, D-3006, D-3007, D-3009; AP-2418, AP-2419)
+### RA29. Touch input in the graph (FR-GRP-01, FR-GRP-03; D-2833, D-3004, D-3006, D-3007, D-3009; D-3018, D-3019)
 
-A **tap** is one pointer that moves less than 8 px from where it went down and lifts within 500 ms (AP-2418). Distances are CSS px on screen, at any zoom. A mark's distance from a point is 0 inside its box (`[data-node-mark]`'s on-screen rectangle), else the distance to the box's nearest edge (AP-2418).
+A **tap** is one pointer that moves less than 8 px from where it went down and lifts within 500 ms (D-3018). Distances are CSS px on screen, at any zoom. A mark's distance from a point is 0 inside its box (`[data-node-mark]`'s on-screen rectangle), else the distance to the box's nearest edge (D-3018).
 
 | Input | Effect, first matching row wins |
 | --- | --- |
 | A tap within 24 px of one or more marks | selects the node of the nearest mark (ties: the earlier node in R121's order); its highlight per R244; the preview sheet shows it (or moves to it) |
 | A tap farther than 24 px from every mark (empty canvas) | clears the selection and closes the preview sheet; nothing else |
 | A second tap within 300 ms (double-tap) | is a tap like any other: no open, no zoom, no page zoom (D-3009) |
-| A one-finger drag (8 px or more), starting anywhere, a mark included | pans the canvas; no node moves in the layout; the selection and the sheet stay (D-3009, AP-2419) |
-| A two-finger pinch | zooms around the fingers' midpoint, between 25 % and 400 % (D-985, AP-2427); the sheet stays |
+| A one-finger drag (8 px or more), starting anywhere, a mark included | pans the canvas; no node moves in the layout; the selection and the sheet stay (D-3009, D-3019) |
+| A two-finger pinch | zooms around the fingers' midpoint, between 25 % and 400 % (D-985, D-3027); the sheet stays |
 | A long press (500 ms or more without moving 8 px), or a two-finger tap | nothing |
 | `Zoom in` / `Zoom out` | the scale × 1.25 / ÷ 1.25 around the canvas's centre, within 25 %…400 % (FR-GRP-05 AC-3) |
-| `Fit to screen` | the first-paint camera (AP-2427) |
+| `Fit to screen` | the first-paint camera (D-3027) |
 | `Center graph here` in the sheet | `graph/<that node's path>` as a new history entry (D-914) |
 | `Open` in the sheet | opens the node's object (FR-GRP-03 AC-2's targets), one `nav_opened` |
-| A tap inside the sheet outside its two buttons | nothing opens (AP-2420); the body scrolls by drag |
+| A tap inside the sheet outside its two buttons | nothing opens (D-3020); the body scrolls by drag |
 | The bottom bar's `Graph` while the graph or the empty page is shown | nothing (D-3004) |
-| System Back or the app bar's `Back` | closes the preset menu, else the `Depth and filters` sheet, else the preview sheet (clearing the selection, AP-2419); else Back (RA12) |
+| System Back or the app bar's `Back` | closes the preset menu, else the `Depth and filters` sheet, else the preview sheet (clearing the selection, D-3019); else Back (RA12) |
 
 ### RA30. Strings (catalog keys, English text; NFR-OTH-02)
 
@@ -102,8 +102,8 @@ New keys (proposals for the contract):
 - `phone.graph` `Graph` (the bottom-bar item and the page's `h1`)
 - `phone.graph.empty` `Open a note to see its graph.`
 - `phone.graph.capped` `Showing {shown} of {count} · most connected first` (`{shown}` and `{count}` formatted with the region's grouping, `1,361` / `1 361`)
-- `phone.graph.nodeName` `{title}, {type}, {connections}, {depth}` (AP-2422)
-- `phone.graph.depthCentre` `centre of the graph` · `phone.graph.depthSteps` `{count} step from the centre` / `{count} steps from the centre` (plural forms, AP-2422)
+- `phone.graph.nodeName` `{title}, {type}, {connections}, {depth}` (D-3022)
+- `phone.graph.depthCentre` `centre of the graph` · `phone.graph.depthSteps` `{count} step from the centre` / `{count} steps from the centre` (plural forms, D-3022)
 
 Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTruncated`, `graph.hidden`, `graph.depth`, `graph.filtersButton`, `graph.panel.filters`, `graph.types`, `graph.types.all`, `graph.types.none`, `graph.sizeByLinks`, `graph.zoomIn`, `graph.zoomOut`, `graph.fit`, `graph.canvas`, `graph.canvas.help`, `graph.preview.label`, `graph.preview.connections`, the D-982 phrases (`graph.rel.*`, `graph.relKey.*`), `graph.connectionsCount`, `graph.centerHere`, slice P's `Open`, `graph.noLinks`, `graph.noLinks.canvas`, `graph.allHidden.types`, `graph.showAllTypes`, `graph.loading`, `graph.deleted`, `graph.deleted.trash`, `graph.deleted.gone`, `graph.back`, `graph.error`, and `graph.preset.label`, `.button`, `.default`, `.builtIn`, `.modified`, `.modifiedA11y`, `.menu`, `.unreadable`, `.unreadableLine`. `{title}` and `{type}` are user content.
 
@@ -138,7 +138,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - Back returns to the note with the same first visible block (± one line).
 
   *(L5p; LA once from Plán's note)* Test: `fr_grp_01_ac57_graph_opens_the_shown_objects_graph`
-- **AC-58** **Elsewhere, the last note's graph (D-2833; AP-2417; T2).** After `note/Projekty/Rozpočet 2027.md` was opened and the user moved on, `Graph` opens `graph/Projekty/Rozpočet 2027.md` from each of: `type/page`, `queries`, `search`, `inbox`, the virtual `daily/2026-10-30`, the virtual tag page `tag/nápad`, `settings`, and a draft from `New` (AND-3; it has no file). Then:
+- **AC-58** **Elsewhere, the last note's graph (D-2833; D-3017; T2).** After `note/Projekty/Rozpočet 2027.md` was opened and the user moved on, `Graph` opens `graph/Projekty/Rozpočet 2027.md` from each of: `type/page`, `queries`, `search`, `inbox`, the virtual `daily/2026-10-30`, the virtual tag page `tag/nápad`, `settings`, and a draft from `New` (AND-3; it has no file). Then:
   - `Center graph here` on Zápis, then Back to `search`, then `Graph` still opens Rozpočet's graph (centring is not an open);
   - `Open` on Zápis in the sheet makes Zápis the last note;
   - a template (`_templates/Page/Šablona.md`) shown read-only is not a note for `Graph` and never becomes the last note;
@@ -147,13 +147,13 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - when another program renames the last note's file (same `id`), `Graph` opens the renamed path (followed by `id`).
 
   The rule is a pure function of the route history and the stored last note (L1 table over these cases). *(L1; L5p; LA for the cold start)* Test: `fr_grp_01_ac58_graph_elsewhere_opens_the_last_note`
-- **AC-59** **No note: the empty page (D-3002; AP-2416, AP-2417).** `Graph` shows the empty page (RA28: `h1` `Graph`, `Open a note to see its graph.`, `Search`) with `Graph` current and no `graph_neighbourhood` call:
+- **AC-59** **No note: the empty page (D-3002; D-3016, D-3017).** `Graph` shows the empty page (RA28: `h1` `Graph`, `Open a note to see its graph.`, `Search`) with `Graph` current and no `graph_neighbourhood` call:
   - on a fresh install after the vault opens on `inbox`, with no note ever opened;
   - on a new vault (FR-VLT-01's New vault form);
   - after the last note was moved to `.trash/` by another program (`adb shell mv`), and after it was deleted (`adb shell rm`).
 
   `Search` opens `search` as a new history entry; Back from the empty page returns to the route `Graph` was tapped on. Zero writes: no note, Daily Note or folder is created. *(L5p; LA once for the deleted note)* Test: `fr_grp_01_ac59_no_note_shows_the_empty_page`
-- **AC-60** **`Graph` on the graph does nothing (D-3004).** On Plán's graph at depth 2 with Rozpočet selected (sheet shown), zoomed to 200 % and panned by (60, 40) px: a tap on `Graph` adds no history entry (Back still leads to the note), sends no `graph_neighbourhood`, and leaves the route, the zoom, the pan (± 0.5 px), the selection and the sheet as they were. The same on the empty page. `Fit to screen` then returns the camera to the first paint's (AP-2427). *(L5p)* Test: `fr_grp_01_ac60_graph_on_the_graph_does_nothing`
+- **AC-60** **`Graph` on the graph does nothing (D-3004).** On Plán's graph at depth 2 with Rozpočet selected (sheet shown), zoomed to 200 % and panned by (60, 40) px: a tap on `Graph` adds no history entry (Back still leads to the note), sends no `graph_neighbourhood`, and leaves the route, the zoom, the pan (± 0.5 px), the selection and the sheet as they were. The same on the empty page. `Fit to screen` then returns the camera to the first paint's (D-3027). *(L5p)* Test: `fr_grp_01_ac60_graph_on_the_graph_does_nothing`
 - **AC-61** **Depth, and the state per vault (D-905, D-3013).** On Plán's graph with no stored state, `1` is pressed in the control row and in the sheet.
   - Choosing `2` (in either place) redraws at depth 2 (19 nodes, the subtitle `Plán čtvrtletí · 19 objects`), presses `2` in both places, and sends one `ui_state_set` whose `vaults[<vault path>].graph.full.depth` is 2.
   - The next graph opened (`Graph` on Rozpočet's note) starts at depth 2, also after a cold start (LA).
@@ -162,16 +162,16 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - No zoom, pan or selection value is stored (D-3013).
 
   *(L5p; LA for the cold start)* Test: `fr_grp_01_ac61_depth_remembered_per_vault_on_the_phone`
-- **AC-62** **At most 60 nodes, the most connected (D-2833, D-3005, D-978; AP-2415; T2).** With the hub generated:
+- **AC-62** **At most 60 nodes, the most connected (D-2833, D-3005, D-978; D-3015; T2).** With the hub generated:
   - Rozcestník at depth 1 draws its 41 nodes and 40 edges, no banner.
   - At depth 2 the request has `cap: 60`; the view draws exactly 60 nodes: Rozcestník, the 40 `Paprsek NN`, and `Uzel 01-a`, `Uzel 01-b` … `Uzel 09-a`, `Uzel 09-b`, `Uzel 10-a` (degree 16, by path); no `Uzel NN-c`, no other `Uzel`. It draws 59 edges. The subtitle reads `Rozcestník · 60 of 161 objects`, and the banner `Showing 60 of 161 · most connected first` with `Filters`, which opens the `Depth and filters` sheet. There is no `Show all`, no `Depth 1 · 41` and no `Filter types…`.
   - At depth 3 the same 60 nodes are drawn, with `Showing 60 of 1,361 · most connected first` (`1 361` with region `cs`).
   - `Uzel 01-a` at depth 2 draws 21 nodes (dots), no banner.
-  - Depth 1 is never cut (D-978, AP-2415): Široký at depth 1 draws 161 nodes and no banner; at depth 2 it draws the same 161 with `Showing 161 of 241 · most connected first`.
+  - Depth 1 is never cut (D-978, D-3015): Široký at depth 1 draws 161 nodes and no banner; at depth 2 it draws the same 161 with `Showing 161 of 241 · most connected first`.
   - Hiding `Pages` from Rozcestník at depth 2 leaves the centre only (the all-hidden state, no banner).
 
   *(L4 for the kept sets with `cap: 60`; L5p)* Test: `fr_grp_01_ac62_sixty_most_connected_with_a_banner`
-- **AC-63** **Pan and zoom by touch (D-3009, D-985; AP-2427).** On Plán's graph at depth 2, at 100 %:
+- **AC-63** **Pan and zoom by touch (D-3009, D-985; D-3027).** On Plán's graph at depth 2, at 100 %:
   - A one-finger drag of (120, 80) px starting on empty canvas, and one starting on Rozpočet's mark, each move every mark on screen by (120, 80) ± 10 px, all marks by the same vector (± 0.5 px); no node's layout position changes (± 0.01), and the selection doesn't change.
   - `Zoom in` gives 125 %, `Zoom out` from 100 % gives 80 %; repeated taps stop at 400 % and 25 %.
   - **Chromium:** a two-finger pinch from 100 px to 200 px apart doubles the scale (± 2 %, clamped to 400 %); the layout point under the fingers' midpoint moves at most 8 px on screen. Pinching in from 200 px to 100 px halves it (clamped to 25 %).
@@ -180,7 +180,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - At 250 % more labels are shown than at 100 % (R243 runs at every zoom; AP-2261).
 
   *(L1 for the pan and pinch maths; L5p; L5p Chromium for the pinch; LA once with Appium's pinch and `input swipe`)* Test: `fr_grp_01_ac63_pan_and_zoom_by_touch`
-- **AC-64** **The Mac's layout, at the phone's size (D-913, D-2835).** For Plán at depths 1 and 2 and Rozcestník at depth 2, the node positions on the phone (layout units, read from the DOM) equal `layout(buildModel(result, { sizeByLinks: true, scale: 'full' }), size)` called in L1 with the phone canvas's size (± 0.01): the same module and constants as the Mac, no phone-only layout. R245 holds: at depth 1 Plán's 9 neighbours sit on the ring in R121's order (Rozpočet at the top, clockwise); two page loads give the same positions; no two marks are closer than 2 px. At the first paint every node lies inside the canvas with a 24 px margin, at most at 100 % (AP-2427). *(L1 with the real d3-force; L5p)* Test: `fr_grp_01_ac64_mac_layout_at_phone_size`
+- **AC-64** **The Mac's layout, at the phone's size (D-913, D-2835).** For Plán at depths 1 and 2 and Rozcestník at depth 2, the node positions on the phone (layout units, read from the DOM) equal `layout(buildModel(result, { sizeByLinks: true, scale: 'full' }), size)` called in L1 with the phone canvas's size (± 0.01): the same module and constants as the Mac, no phone-only layout. R245 holds: at depth 1 Plán's 9 neighbours sit on the ring in R121's order (Rozpočet at the top, clockwise); two page loads give the same positions; no two marks are closer than 2 px. At the first paint every node lies inside the canvas with a 24 px margin, at most at 100 % (D-3027). *(L1 with the real d3-force; L5p)* Test: `fr_grp_01_ac64_mac_layout_at_phone_size`
 - **AC-65** **States on the phone (R110, part four; D-991, D-981, D-990, D-2903).**
   - `graph/Pages/Osamělá.md`: Osamělá alone, `No links yet`, the canvas named `Local graph: Osamělá has no links`; the depth buttons and `Filters` are `aria-disabled`.
   - `None` in the sheet on Plán: the centre alone and `All 9 linked objects are hidden by the type filter.` with `Show all types`, which ticks every type again.
@@ -201,7 +201,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 
 ### FR-GRP-02 Depth, filters and presets on the phone (adds to AC-1…AC-41)
 
-- **AC-42** **The `Depth and filters` sheet (board G5; D-3008, D-3013; AP-2425).** On Plán's graph, `Filters` (or the banner's `Filters`) opens the `dialog` `Depth and filters`, `aria-modal`, with RA28's parts in order:
+- **AC-42** **The `Depth and filters` sheet (board G5; D-3008, D-3013; D-3025).** On Plán's graph, `Filters` (or the banner's `Filters`) opens the `dialog` `Depth and filters`, `aria-modal`, with RA28's parts in order:
   - `Depth` with `1` pressed; the preset row `Preset: Default`; `Types` with `All`, `None` and the rows of FR-GRP-02 AC-1 in its order with its counts (depth 1: 2, 1, 0, 1, 0, 0, 1, 1, 1, 0, 2, 1); `Size nodes by links` ticked; `Close`.
   - No `Connections`, no `Links`, `Relations` or `Embeds` checkbox (FR-GRP-02 AC-36).
   - Unticking `Tags` with the sheet open redraws behind it within the loading rule (8 nodes and 8 edges), the subtitle becomes `Plán čtvrtletí · 8 objects · 2 hidden`, the preset row `Preset: Default · modified`, and one `ui_state_set` stores `hiddenTypes: ["tag"]` under `graph.full` (no `hiddenKinds`, no `view` key).
@@ -210,7 +210,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - The hidden types apply to the next graph opened and survive a cold start (LA).
 
   *(L5p; LA for the cold start)* Test: `fr_grp_02_ac42_depth_and_filters_sheet`
-- **AC-43** **Presets: choose only (D-3008; AP-2424; T1).** With `valid` as `.tegg/graph.yml`:
+- **AC-43** **Presets: choose only (D-3008; D-3024; T1).** With `valid` as `.tegg/graph.yml`:
   - `Preset: Default` opens the `menu` `Presets` with exactly the `menuitemradio`s `Default` (`built-in`, checked), `Bez štítků`, `Jen vztahy`, `Lidé a schůzky`; no separator, `Save as new preset…`, `Update`, `Rename`, `Delete` or `Revert` anywhere on the page.
   - Choosing `Bez štítků` draws 8 nodes and 8 edges, shows `Preset: Bez štítků` and stores `preset: "Bez štítků"` and `hiddenTypes: ["tag", "kniha"]` in one `ui_state_set`. `Jen vztahy` draws Plán's 10 nodes and 11 edges (its old kinds are ignored, D-2831). Ticking `Tags` after `Bez štítků` shows `Bez štítků · modified`; choosing `Bez štítků` again restores its types.
   - With `invalid-yaml`, the menu holds `Default` and the line `The presets file can't be read (line 5).`; with `newer-version`, `Bez štítků` is listed and can be chosen.
@@ -230,7 +230,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - The same holds with `preview.mode` stored as `hover` and as `off` (the phone has one tap behaviour, D-2833).
 
   *(L5p)* Test: `fr_grp_03_ac11_tap_selects_and_shows_the_sheet`
-- **AC-12** **The 24 px hit rule (D-3006; AP-2418; T2).** The pure rule `hitNode(point, marks, 24)` returns, for marks given as screen rectangles: the mark containing the point; else the nearest within 24 px; ties by R121 order; none beyond 24 px (L1 table: a point 20 px right of a 10 px dot → the dot; 30 px → none; between two dots 14 and 18 px away → the 14 px one; a point inside a pill 40 px from its centre → the pill; two marks at equal distance → the earlier in R121 order). On Plán's graph at depth 2, at zoom 50 %, 100 % and 250 %:
+- **AC-12** **The 24 px hit rule (D-3006; D-3018; T2).** The pure rule `hitNode(point, marks, 24)` returns, for marks given as screen rectangles: the mark containing the point; else the nearest within 24 px; ties by R121 order; none beyond 24 px (L1 table: a point 20 px right of a 10 px dot → the dot; 30 px → none; between two dots 14 and 18 px away → the 14 px one; a point inside a pill 40 px from its centre → the pill; two marks at equal distance → the earlier in R121 order). On Plán's graph at depth 2, at zoom 50 %, 100 % and 250 %:
   - a tap 20 px straight below the bottom edge of Graf's mark, where no other mark is within 24 px, selects Graf;
   - a tap 30 px below it selects nothing and clears the selection;
   - a tap on a point whose nearest mark is Jana's selects Jana and never Rozpočet (the test picks the point from the DOM's rectangles).
@@ -240,7 +240,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 
 ### FR-GRP-05 Marks and labels on the phone (adds to AC-1…AC-11)
 
-- **AC-12** **GR's marks and labels at 412 and 360 px (R242…R244; D-2832; AP-2428).** On the phone:
+- **AC-12** **GR's marks and labels at 412 and 360 px (R242…R244; D-2832; D-3028).** On the phone:
   - Plán at depth 1: tiles of 38 (centre, with `[data-centre-ring]`), 32 (Rozpočet, Zápis) and 28 px; `#účty`, `#nápad` pills 26 px high (the full view's height, not the panel's 22).
   - Plán at depth 2: dots of 16, 14 and 10 px with no `[data-icon]`.
   - Labels are 11.5 px on screen at 50 %, 100 % and 250 % zoom, cut at 22 / 18 characters (Dvě otázky's label `Dvě otázky před rozho…` with graph.md's runtime note); no two shown labels intersect and every hidden label intersects a shown one of a higher rank, at both widths (FR-GRP-05 AC-10's invariants 2 and 3).
@@ -251,7 +251,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 
 ### FR-GRP-06 The preview sheet (adds to AC-1…AC-12)
 
-- **AC-13** **A non-modal sheet up to 45 % (D-3007; AP-2419).** With Rozpočet selected on Plán's graph at depth 2, at 412 × 915 and 360 × 800:
+- **AC-13** **A non-modal sheet up to 45 % (D-3007; D-3019).** With Rozpočet selected on Plán's graph at depth 2, at 412 × 915 and 360 × 800:
   - the sheet is `complementary` `Preview`, at the bottom above the bottom bar, at most 45 % of `innerHeight` high (± 1 px), and not `aria-modal`; nothing behind it is `inert`;
   - the canvas above it stays drawn and takes taps: a tap on Zápis above the sheet moves the selection and the sheet to Zápis;
   - when the selected node's mark would lie under the sheet, the canvas pans (zoom unchanged) so that the mark's bottom is at least 24 px above the sheet's top;
@@ -260,7 +260,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - panning and pinching the canvas keep the sheet.
 
   *(L5p)* Test: `fr_grp_06_ac13_non_modal_preview_sheet`
-- **AC-14** **What the sheet shows (D-3007, D-917, D-982; AP-2420, AP-2421).**
+- **AC-14** **What the sheet shows (D-3007, D-917, D-982; D-3020, D-3021).**
   - **Rozpočet:** the `folder` type icon, the title `Rozpočet 2027` as the sheet's heading, the lines `Projekt · 6 connections` and `Links to Plán čtvrtletí by relation Podklady · Linked from Plán čtvrtletí`, the body `Rozpočet na příští rok.` drawn by the read view, then `Center graph here` and `Open`. The content comes from `embed_load` (no `note_read`, no `nav_opened`).
   - **Plán (the centre):** no second line; `Center graph here` `aria-disabled`.
   - **Den:** `Daily Note · 2 connections` and `Ráno: Nákupní seznam.`. **Graf:** `Image · 1 connection` and the image. **`#účty`:** `Tag · 3 connections`, `3 objects` and the chips of FR-GRP-06 AC-2. **`#nápad`:** `Center graph here` `aria-disabled`.
@@ -268,17 +268,17 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - A tap on a link, chip or image inside the sheet opens nothing: no route change, no `nav_opened`.
 
   *(L5p)* Test: `fr_grp_06_ac14_what_the_sheet_shows`
-- **AC-15** **`Open` and `Center graph here` (D-2833, D-914, D-3014; AP-2426).** On Plán's graph at depth 2 with Tags hidden, zoomed to 200 %:
+- **AC-15** **`Open` and `Center graph here` (D-2833, D-914, D-3014; D-3026).** On Plán's graph at depth 2 with Tags hidden, zoomed to 200 %:
   - `Open` on Rozpočet opens `note/Projekty/Rozpočet 2027.md` with one `nav_opened`. Back shows `graph/Pages/Plán čtvrtletí.md` at depth 2 with Tags hidden (14 nodes), the camera equal to a fresh first paint (scale ± 0.001, translation ± 0.5 px), nothing selected and no sheet (D-3014).
   - `Open` on `#nápad` opens `tag/nápad` and writes nothing; on Den `daily/2026-10-07`; on Graf `note/Images/Graf výdajů.md`.
-  - `Center graph here` on Rozpočet (depth 1) pushes `graph/Projekty/Rozpočet 2027.md`: the subtitle `Rozpočet 2027 · 7 objects`, nothing selected, the sheet closed, depth and filters kept, the camera at its first paint. Back returns to Plán's graph (10 objects), with the camera at its first paint and nothing selected (AP-2426); a second Back returns to Plán's note.
+  - `Center graph here` on Rozpočet (depth 1) pushes `graph/Projekty/Rozpočet 2027.md`: the subtitle `Rozpočet 2027 · 7 objects`, nothing selected, the sheet closed, depth and filters kept, the camera at its first paint. Back returns to Plán's graph (10 objects), with the camera at its first paint and nothing selected (D-3026); a second Back returns to Plán's note.
 
   *(L5p; LA once for `Open` and Back)* Test: `fr_grp_06_ac15_open_and_center_graph_here`
 - **AC-16** **The sheet follows the files (FR-GRP-06 AC-5).** With Rozpočet's sheet shown, another program changing its body to `Rozpočet na rok 2027.` updates the sheet within 2 s; adding `[[Rozpočet 2027]]` to Osamělá changes the line to `Projekt · 7 connections` within 2 s. The sheet's scroll position and the selection stay. *(L5p)* Test: `fr_grp_06_ac16_sheet_updates_live`
 
 ### FR-GRP-07 Size by links on the phone (adds to AC-1…AC-6)
 
-- **AC-7** **On by default, kept per vault (D-2832, D-3013; AP-2425).** With no stored state, `Size nodes by links` in the sheet is ticked and Paprsek 01 at depth 1 draws Rozcestník 36, `Uzel 01-a` and `Uzel 01-b` 32, `Uzel 01-c` 28 and Paprsek 01 38 (FR-GRP-07 AC-5 (2)). Unticking it writes `graph.full.sizeByLinks: false` once; every non-centre node is then `default` (28 px tiles, 10 px dots). A cold start keeps it (LA). Reading the default writes nothing. *(L5p; LA for the cold start)* Test: `fr_grp_07_ac7_size_by_links_on_the_phone`
+- **AC-7** **On by default, kept per vault (D-2832, D-3013; D-3025).** With no stored state, `Size nodes by links` in the sheet is ticked and Paprsek 01 at depth 1 draws Rozcestník 36, `Uzel 01-a` and `Uzel 01-b` 32, `Uzel 01-c` 28 and Paprsek 01 38 (FR-GRP-07 AC-5 (2)). Unticking it writes `graph.full.sizeByLinks: false` once; every non-centre node is then `default` (28 px tiles, 10 px dots). A cold start keeps it (LA). Reading the default writes nothing. *(L5p; LA for the cold start)* Test: `fr_grp_07_ac7_size_by_links_on_the_phone`
 
 ### FR-NAV-03 Back through the graph (adds to AC-1…AC-19)
 
@@ -309,7 +309,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 
 ### FR-UX-08 TalkBack in the graph (adds to AC-1…AC-38)
 
-- **AC-39** **Every node is named and reachable (D-3010; AP-2422).** On Plán's graph:
+- **AC-39** **Every node is named and reachable (D-3010; D-3022).** On Plán's graph:
   - each `[data-graph-node]` is in the accessibility tree with the name `<title>, <Type>, <n> connections, <depth>` (RA30): `Plán čtvrtletí, Page, 9 connections, centre of the graph`; `Rozpočet 2027, Projekt, 6 connections, 1 step from the centre`; `#Účty, Tag, 3 connections, 1 step from the centre`; `Zaplatit fakturu, Task, 1 connection, 1 step from the centre` (the `one` form); at depth 2 `Jana Nováková, Osoba, 3 connections, 2 steps from the centre`;
   - the nodes' document order is R121's order (Plán 1 … Úkol 10 at depth 1; Jana 11 at depth 2), and a cut label never changes a name;
   - the `Depth` group, its buttons with `aria-pressed`, `Filters`, `Zoom in`, `Zoom out` and `Fit to screen` have their names;
@@ -397,14 +397,14 @@ The L5p tests are `app/webkit/phone_graph*.ac.test.ts`, run on WebKit and on Chr
 
 ## Existing criteria AND-5a changes
 
-These criteria aren't edited by this draft. Each test changes in the commit that builds AND-5a, with the trailer `AC-Test-Change: slice AND-5a adds Graph to the phone's bottom bar and the graph route and commands to Android (D-2833, D-3000, D-3003, D-3008); approved-by: owner` (AP-2429). "Wording" is the new text of the criterion's changed part.
+The wording below was applied to those files on approval (2026-12-09). Each test changes in the commit that builds AND-5a, with the trailer `AC-Test-Change: slice AND-5a adds Graph to the phone's bottom bar and the graph route and commands to Android (D-2833, D-3000, D-3003, D-3008); approved-by: owner` (D-3029). "Wording" is the new text of the criterion's changed part.
 
 | Criterion | Change | New wording |
 | --- | --- | --- |
 | android-phone.md, intro, line 4 | five items | "an app bar and a bottom bar (`Menu`, `Search`, `New`, `Graph`, `Today`; `Graph` from AND-5a, D-2833)" |
 | android-phone.md RA8, row `Bottom bar` | five items, `Graph` current on the graph | "Above the navigation-bar inset. Five `button`s in this order, each an icon with a visible label: `Menu` (`aria-haspopup="dialog"`, opens RA10), `Search` (→ `search`), `New` (from AND-3 enabled, the type sheet, android-edit.md FR-VLT-05 AC-16), `Graph` (→ the shown object's graph, else the last note's, else the empty page; never disabled; android-graph.md FR-GRP-01 AC-57…AC-60), `Today` (→ `daily/<today>`). `aria-current="page"` on `Search` on `search`, on `Graph` on `graph/<path>` and `graph`, and on `Today` on today's daily route. Shown on every route of RA9, also on notes; hidden while the on-screen keyboard is shown and while a full-screen map is open" |
 | android-phone.md RA8, row `Absent` | the graph's own sheet is not an object preview | append: "(the graph's preview sheet, android-graph.md RA28, is not an object preview)" |
-| android-phone.md RA9 | `graph/<path>` and `graph` offered | new row: "`graph/<path>`, `graph` (AND-5a, Android: the empty page, AP-2416) · the graph, android-graph.md RA28 · bottom bar `Graph`; `Center graph here`"; the `Not offered` row loses `graph` and `graph/<path>` |
+| android-phone.md RA9 | `graph/<path>` and `graph` offered | new row: "`graph/<path>`, `graph` (AND-5a, Android: the empty page, D-3016) · the graph, android-graph.md RA28 · bottom bar `Graph`; `Center graph here`"; the `Not offered` row loses `graph` and `graph/<path>` |
 | android-phone.md RA11 | a row for the graph | new row: "Graph · RA28's absent parts (`Recenter`, the hint, `Show all`, the filter column, the preset editing items, `Open full view`, the hover ring)" |
 | android-phone.md RA12, row 2 | the preview sheet | "System Back with a menu, the drawer, a sheet (the graph's preview sheet included, android-graph.md RA29) or a full-screen map open · closes it; the route stays" |
 | android-phone.md RA13 | new key | add "`phone.graph` `Graph`" (with RA30's other keys) |
@@ -430,17 +430,17 @@ Expected not to change: FR-NAV-08 AC-3 (the graph's sheet is not a `dialog` `Pre
 
 | Requirement | Criteria | Decisions and points |
 | --- | --- | --- |
-| FR-UX-04 | AC-12…AC-14 (3) | D-2833, D-3003; AP-2423 |
-| FR-GRP-01 | AC-57…AC-66 (10) | D-2833, D-3000, D-3002, D-3004, D-3005, D-3009, D-3013, D-905, D-913, D-915, D-978, D-985; AP-2415…AP-2417, AP-2427 |
-| FR-GRP-02 | AC-42, AC-43 (2) | D-3008, D-3013, D-2831; AP-2424, AP-2425 |
-| FR-GRP-03 | AC-11…AC-13 (3) | D-2833, D-3006, D-3009; AP-2418 |
-| FR-GRP-05 | AC-12 (1) | D-2832; AP-2428 |
-| FR-GRP-06 | AC-13…AC-16 (4) | D-3007, D-3014, D-917, D-982, D-934; AP-2419…AP-2421, AP-2426 |
-| FR-GRP-07 | AC-7 (1) | D-2832, D-3013; AP-2425 |
+| FR-UX-04 | AC-12…AC-14 (3) | D-2833, D-3003; D-3023 |
+| FR-GRP-01 | AC-57…AC-66 (10) | D-2833, D-3000, D-3002, D-3004, D-3005, D-3009, D-3013, D-905, D-913, D-915, D-978, D-985; D-3015…D-3017, D-3027 |
+| FR-GRP-02 | AC-42, AC-43 (2) | D-3008, D-3013, D-2831; D-3024, D-3025 |
+| FR-GRP-03 | AC-11…AC-13 (3) | D-2833, D-3006, D-3009; D-3018 |
+| FR-GRP-05 | AC-12 (1) | D-2832; D-3028 |
+| FR-GRP-06 | AC-13…AC-16 (4) | D-3007, D-3014, D-917, D-982, D-934; D-3019…D-3021, D-3026 |
+| FR-GRP-07 | AC-7 (1) | D-2832, D-3013; D-3025 |
 | FR-NAV-03 | AC-20 (1) | D-914, D-3007, D-3014 |
 | FR-UX-03 | AC-67 (1) | D-2405 |
 | AR-03 | AC-17 (1) | D-3000, D-3001, D-3008 |
-| FR-UX-08 | AC-39, AC-40 (2) | D-3010; AP-2422 |
+| FR-UX-08 | AC-39, AC-40 (2) | D-3010; D-3022 |
 | FR-UX-05 | AC-36 (1) | — |
 | NFR-OTH-02 | AC-34 (1) | — |
 | FR-SYN-06 | AC-65 (1) | D-3008, D-2855 |
@@ -451,33 +451,37 @@ Expected not to change: FR-NAV-08 AC-3 (the graph's sheet is not a `dialog` `Pre
 
 **36 new criteria, 35 automated, 1 [manual].** Two owner checks (OC-15, OC-16) are not criteria. T1: FR-GRP-02 AC-43, FR-SYN-06 AC-65. T2: FR-GRP-01 AC-57, AC-58, AC-62, AC-66, FR-GRP-03 AC-11, AC-12, FR-SYN-03 AC-49.
 
-**Changes when these criteria are approved** (not made by this draft):
+**Changes made on approval** (2026-12-09):
 - **README:** a row for this file in `docs/acceptance/README.md`.
-- **BRD:** the decisions of AP-2415…AP-2429 (from D-3015); FR-GRP-01's and FR-UX-04's notes name the phone.
-- **Earlier criteria:** the table above, under one `AC-Test-Change` trailer (AP-2429).
+- **BRD:** the decisions D-3015…D-3029 (BRD v1.381); FR-GRP-01's and FR-UX-04's notes name the phone.
+- **Earlier criteria:** the wording of the table above is applied in `android-phone.md`, `android-edit.md` and `android-shell.md`; the tests change in the build commit under one `AC-Test-Change` trailer (D-3029).
 - **Plan:** `docs/plans/android-mvp-plan.md` §8 (the full-screen graph leaves "Not in this version").
+
+Still to do:
 - **Contract:** `docs/contracts/android-graph.md`: the `phone.graph` command and the last-note store, the empty route, the touch input module (`hitNode`, the tap classifier, pan and pinch), the preview sheet component, the phone's `PHONE_HIDDEN_COMMANDS` and `PHONE_NOT_OFFERED`, RA2's sets, the test hooks.
 
 ---
 
-## Points for the owner (AP-2415…AP-2429)
+## Points for the owner (AP-2415…AP-2429 → D-3015…D-3029, accepted as recommended)
 
-Raised while writing these criteria. Each criterion that depends on one names it and follows its **recommendation**.
+The owner accepted every recommendation on 2026-12-09 ("Accept all"): AP-2415…AP-2429 are D-3015…D-3029 in order (BRD v1.381). The table is kept as the record; the first column names each point's decision.
 
-| AP | Point | Recommendation | Alternative | Affects |
+Raised while writing these criteria. Each criterion that depends on one names its decision. References inside the table use the decision numbers.
+
+| AP → Decided | Point | Recommendation (decided) | Alternative | Affects |
 | --- | --- | --- | --- | --- |
-| AP-2415 | **Depth 1 above 59 on the phone, and the banner's number.** D-2833 says "at most 60 nodes"; D-3005 says "centre and depth 1 always kept" (D-978). They clash when a note has more than 59 direct neighbours: the hub's Široký has 160, so its depth-1 graph would draw 161. D-3005's banner text also fixes `60`, which is wrong whenever depth 1 alone is above 60. | **Keep D-978 as D-3005 says**: depth 1 is never cut, so such a graph draws more than 60 (no banner at depth 1, as on the Mac, where the result isn't truncated), and the banner shows the drawn number: `Showing <shown> of <n> · most connected first` (Široký at depth 2: `Showing 161 of 241 …`). No core change. | A strict 60: keep the centre and the 59 most connected depth-1 nodes (R111 rule 3's order), with the banner; needs a core flag, since the Mac's rule 2 never cuts depth 1 below 1,000 | FR-GRP-01 AC-62, RA28, RA30 |
-| AP-2416 | **The empty graph page's route.** D-3002 needs a page with `Graph` current and Back working; plan §3 keeps `graph` (no path) not offered, and `graph/<path>` needs a path. | **The route `graph` (no path) is the empty page, on the phone only**; it is reached only from the bottom bar, adds a history entry and sends no request. The global graph (FR-GRP-04) would take the route later and replace this page. | No route: the empty state is drawn over the current route without a history entry (then `Graph` can't be current and Back is odd) | RA9, RA28, FR-GRP-01 AC-59, FR-UX-04 AC-12 |
-| AP-2417 | **What "the last note" is.** D-2833 and the plan say "the last object opened on this phone in this vault" but not which routes count, whether it survives a restart, or what a rename does. | **The last of `note/<path>`, `daily/<date>` with a file, `tag/<key>` with a Tag file and media object pages shown on this phone, per vault, stored with path and `id` in private storage (the landing's `vault_last`, FR-HOM-04), so it survives a cold start.** The graph's own centres (`Center graph here`) don't count; `Open` from the sheet does. Drafts, templates (`_templates/`) and files in `.trash/` never count. A rename (same `id`) is followed; a trashed or deleted last note gives the empty page (D-3002). | Session-only memory (empty page after every restart); or the last graph centre instead of the last note | FR-GRP-01 AC-58, AC-59 |
-| AP-2418 | **What a tap is, and how far "within 24 px" is measured.** D-3006 doesn't say from where (a pill can be 80 px wide, so its centre may be 40 px from a tap on it) or how a tap differs from a pan. | **A tap: one pointer that moves less than 8 px and lifts within 500 ms; longer is a long press (nothing), more movement a pan. The distance is from the tap point to the mark's on-screen box (0 inside), in CSS px at any zoom; the nearest mark within 24 px wins, ties by R121 order.** | Distance to the mark's centre (a tap on a long pill's end could miss it); a 24 px rule in layout units (shrinks when zoomed out) | RA29, FR-GRP-03 AC-11…AC-13 |
-| AP-2419 | **The preview sheet's behaviour around the graph.** D-3007 fixes the size and the closing rules, not: its role; what happens when the selected node lies under it; where the zoom buttons go; whether pan and pinch close it; whether Back's close clears the selection. | **`complementary` `Preview` (not a `dialog`, so FR-NAV-08 AC-3 still holds); the canvas pans (zoom unchanged) so the selected mark is ≥ 24 px above the sheet; the zoom buttons move above the sheet while it is shown; pan and pinch keep it; Back closes it and clears the selection (as a tap on the canvas).** | Shrink the canvas above the sheet instead of overlaying it; Back closes the sheet but keeps the node highlighted | RA28, RA29, FR-GRP-06 AC-13, FR-NAV-03 AC-20, FR-UX-08 AC-40 |
-| AP-2420 | **Taps inside the sheet.** On the Mac a click inside a preview opens the object (D-1165) and links in it are live. D-2833 says only `Open` opens. | **Nothing inside the sheet opens except `Open`**: links, chips and images in the body are drawn but inert; a drag scrolls the body. This avoids opening while scrolling the sheet. | Links in the body open their targets (a second way out of the graph) | RA29, FR-GRP-06 AC-14 |
-| AP-2421 | **What the sheet shows.** Board G4 puts the connections on one line (`Idea · 6 connections · links to Učení z chyb`, lowercase); the Mac shows two lines (`<Type> · <n> connections`, then the D-982 phrase). D-3007 lists "the note's start" without saying how much, and nothing for tags, images and PDFs; it doesn't list the property strip. | **The Mac's two lines with their existing keys (no new string); the full body, scrolling inside the sheet, windowed as D-934; for a tag, image or PDF node what slice P's preview shows for that kind (`<n> objects` and chips, the image, the PDF card); no property strip (D-3007 doesn't list it).** | The board's single line (a new string); a fixed excerpt with `Open to read the rest`; the strip as on the Mac | FR-GRP-06 AC-14 |
-| AP-2422 | **TalkBack's node names.** D-3010: `<title>, <type>, <n> connections` "with its depth in words", ordered "centre, depth 1 by priority, then by degree". The words aren't given; the order is close to R121's but not stated as it. The Mac also gives each node a description, which TalkBack would read after the name. | **The name `<title>, <Type>, <n> connections, <depth>` with `centre of the graph` or `<n> step(s) from the centre` (RA30, plural forms); the order is R121's (depth, degree, sort key); no description on the phone (the sheet gives the link phrase).** | Depth as `depth 1`, `depth 2`; keep the Mac's description too | RA30, FR-UX-08 AC-39 |
-| AP-2423 | **The board's `More` (⋯) on the graph's app bar.** G2…G5 draw a `More` button; RA8 has `More actions` on notes only, and nothing for it to hold on the graph is drawn or decided. | **No `More actions` on the graph page.** | `More actions` with `Open <centre>` (another way to open the centre) | RA28, FR-UX-04 AC-13 |
-| AP-2424 | **Choose-only presets: `Revert`, `Update`, unreadable files.** D-3008 rules out save and delete; on the Mac a modified preset also shows `Update` (a write) and `Revert` (no write). | **No `Update`, `Revert`, `Save as new preset…`, `Rename` or `Delete` on the phone; choosing the current preset again restores its types (as `Revert` does). An unreadable file lists `Default` and R119's line; a newer file's presets can be chosen.** | Keep `Revert` (machine-local only) | RA28, FR-GRP-02 AC-43 |
-| AP-2425 | **`Size nodes by links` on the phone.** D-3013 keeps it per vault, so it must be settable, but board G5 doesn't draw it. | **A checkbox in the `Depth and filters` sheet after `Types`, as the Mac's filter column orders it (FR-GRP-02 AC-36).** | Always on, no control on the phone | RA28, FR-GRP-02 AC-42, FR-GRP-07 AC-7 |
-| AP-2426 | **Back to an earlier centre, and rotation.** D-3014 covers Back after `Open`; Back after `Center graph here`, and a rotation while a graph is shown, aren't covered. | **Back to an earlier graph entry works as D-3014: same depth and filters, the camera fitted again, nothing selected. A rotation keeps the route, depth, filters, the selection and the sheet, and fits the camera to the new canvas.** | Restore the selection and camera of that entry (needs per-entry state, which D-3013 rules out for the camera) | FR-GRP-06 AC-15, FR-NAV-03 AC-20 |
-| AP-2427 | **The first paint, `Fit` and the zoom range.** D-3013 says "each open fits" and the board names a `Fit` button; neither says whether a small graph is enlarged above 100 % to fill the phone, or which limits apply. | **As the Mac's full view (D-985, R245): zoom 25 %…400 % in steps of 1.25; the first paint and `Fit to screen` both fit every node with a 24 px margin, at most at 100 % (a small graph is centred, not enlarged).** | Fit at any scale up to 400 % (tiles drawn larger on the phone than on the Mac) | RA29, FR-GRP-01 AC-60, AC-63, AC-64, FR-GRP-06 AC-15 |
-| AP-2428 | **Label ranks without hover.** R243's ranks include "the hovered or keyboard-focused node and its neighbours"; the phone has no hover, and TalkBack's focus isn't visible to the page as a keyboard focus. | **On the phone the step is skipped: the centre; the selected node and its neighbours; the other depth-1 nodes; the rest.** | Treat the TalkBack-focused node as hovered when the platform reports it | FR-GRP-05 AC-12 |
-| AP-2429 | **AC-test changes for AND-5a.** The table "Existing criteria AND-5a changes" lists them (the bottom bar's five items, RA2 group O, AR-03 AC-10's refused list, the route tables). | **Approve them as one decision**; each changes in the build commit with the trailer named there. | Decide per test | the listed tests |
+| AP-2415 → D-3015 | **Depth 1 above 59 on the phone, and the banner's number.** D-2833 says "at most 60 nodes"; D-3005 says "centre and depth 1 always kept" (D-978). They clash when a note has more than 59 direct neighbours: the hub's Široký has 160, so its depth-1 graph would draw 161. D-3005's banner text also fixes `60`, which is wrong whenever depth 1 alone is above 60. | **Keep D-978 as D-3005 says**: depth 1 is never cut, so such a graph draws more than 60 (no banner at depth 1, as on the Mac, where the result isn't truncated), and the banner shows the drawn number: `Showing <shown> of <n> · most connected first` (Široký at depth 2: `Showing 161 of 241 …`). No core change. | A strict 60: keep the centre and the 59 most connected depth-1 nodes (R111 rule 3's order), with the banner; needs a core flag, since the Mac's rule 2 never cuts depth 1 below 1,000 | FR-GRP-01 AC-62, RA28, RA30 |
+| AP-2416 → D-3016 | **The empty graph page's route.** D-3002 needs a page with `Graph` current and Back working; plan §3 keeps `graph` (no path) not offered, and `graph/<path>` needs a path. | **The route `graph` (no path) is the empty page, on the phone only**; it is reached only from the bottom bar, adds a history entry and sends no request. The global graph (FR-GRP-04) would take the route later and replace this page. | No route: the empty state is drawn over the current route without a history entry (then `Graph` can't be current and Back is odd) | RA9, RA28, FR-GRP-01 AC-59, FR-UX-04 AC-12 |
+| AP-2417 → D-3017 | **What "the last note" is.** D-2833 and the plan say "the last object opened on this phone in this vault" but not which routes count, whether it survives a restart, or what a rename does. | **The last of `note/<path>`, `daily/<date>` with a file, `tag/<key>` with a Tag file and media object pages shown on this phone, per vault, stored with path and `id` in private storage (the landing's `vault_last`, FR-HOM-04), so it survives a cold start.** The graph's own centres (`Center graph here`) don't count; `Open` from the sheet does. Drafts, templates (`_templates/`) and files in `.trash/` never count. A rename (same `id`) is followed; a trashed or deleted last note gives the empty page (D-3002). | Session-only memory (empty page after every restart); or the last graph centre instead of the last note | FR-GRP-01 AC-58, AC-59 |
+| AP-2418 → D-3018 | **What a tap is, and how far "within 24 px" is measured.** D-3006 doesn't say from where (a pill can be 80 px wide, so its centre may be 40 px from a tap on it) or how a tap differs from a pan. | **A tap: one pointer that moves less than 8 px and lifts within 500 ms; longer is a long press (nothing), more movement a pan. The distance is from the tap point to the mark's on-screen box (0 inside), in CSS px at any zoom; the nearest mark within 24 px wins, ties by R121 order.** | Distance to the mark's centre (a tap on a long pill's end could miss it); a 24 px rule in layout units (shrinks when zoomed out) | RA29, FR-GRP-03 AC-11…AC-13 |
+| AP-2419 → D-3019 | **The preview sheet's behaviour around the graph.** D-3007 fixes the size and the closing rules, not: its role; what happens when the selected node lies under it; where the zoom buttons go; whether pan and pinch close it; whether Back's close clears the selection. | **`complementary` `Preview` (not a `dialog`, so FR-NAV-08 AC-3 still holds); the canvas pans (zoom unchanged) so the selected mark is ≥ 24 px above the sheet; the zoom buttons move above the sheet while it is shown; pan and pinch keep it; Back closes it and clears the selection (as a tap on the canvas).** | Shrink the canvas above the sheet instead of overlaying it; Back closes the sheet but keeps the node highlighted | RA28, RA29, FR-GRP-06 AC-13, FR-NAV-03 AC-20, FR-UX-08 AC-40 |
+| AP-2420 → D-3020 | **Taps inside the sheet.** On the Mac a click inside a preview opens the object (D-1165) and links in it are live. D-2833 says only `Open` opens. | **Nothing inside the sheet opens except `Open`**: links, chips and images in the body are drawn but inert; a drag scrolls the body. This avoids opening while scrolling the sheet. | Links in the body open their targets (a second way out of the graph) | RA29, FR-GRP-06 AC-14 |
+| AP-2421 → D-3021 | **What the sheet shows.** Board G4 puts the connections on one line (`Idea · 6 connections · links to Učení z chyb`, lowercase); the Mac shows two lines (`<Type> · <n> connections`, then the D-982 phrase). D-3007 lists "the note's start" without saying how much, and nothing for tags, images and PDFs; it doesn't list the property strip. | **The Mac's two lines with their existing keys (no new string); the full body, scrolling inside the sheet, windowed as D-934; for a tag, image or PDF node what slice P's preview shows for that kind (`<n> objects` and chips, the image, the PDF card); no property strip (D-3007 doesn't list it).** | The board's single line (a new string); a fixed excerpt with `Open to read the rest`; the strip as on the Mac | FR-GRP-06 AC-14 |
+| AP-2422 → D-3022 | **TalkBack's node names.** D-3010: `<title>, <type>, <n> connections` "with its depth in words", ordered "centre, depth 1 by priority, then by degree". The words aren't given; the order is close to R121's but not stated as it. The Mac also gives each node a description, which TalkBack would read after the name. | **The name `<title>, <Type>, <n> connections, <depth>` with `centre of the graph` or `<n> step(s) from the centre` (RA30, plural forms); the order is R121's (depth, degree, sort key); no description on the phone (the sheet gives the link phrase).** | Depth as `depth 1`, `depth 2`; keep the Mac's description too | RA30, FR-UX-08 AC-39 |
+| AP-2423 → D-3023 | **The board's `More` (⋯) on the graph's app bar.** G2…G5 draw a `More` button; RA8 has `More actions` on notes only, and nothing for it to hold on the graph is drawn or decided. | **No `More actions` on the graph page.** | `More actions` with `Open <centre>` (another way to open the centre) | RA28, FR-UX-04 AC-13 |
+| AP-2424 → D-3024 | **Choose-only presets: `Revert`, `Update`, unreadable files.** D-3008 rules out save and delete; on the Mac a modified preset also shows `Update` (a write) and `Revert` (no write). | **No `Update`, `Revert`, `Save as new preset…`, `Rename` or `Delete` on the phone; choosing the current preset again restores its types (as `Revert` does). An unreadable file lists `Default` and R119's line; a newer file's presets can be chosen.** | Keep `Revert` (machine-local only) | RA28, FR-GRP-02 AC-43 |
+| AP-2425 → D-3025 | **`Size nodes by links` on the phone.** D-3013 keeps it per vault, so it must be settable, but board G5 doesn't draw it. | **A checkbox in the `Depth and filters` sheet after `Types`, as the Mac's filter column orders it (FR-GRP-02 AC-36).** | Always on, no control on the phone | RA28, FR-GRP-02 AC-42, FR-GRP-07 AC-7 |
+| AP-2426 → D-3026 | **Back to an earlier centre, and rotation.** D-3014 covers Back after `Open`; Back after `Center graph here`, and a rotation while a graph is shown, aren't covered. | **Back to an earlier graph entry works as D-3014: same depth and filters, the camera fitted again, nothing selected. A rotation keeps the route, depth, filters, the selection and the sheet, and fits the camera to the new canvas.** | Restore the selection and camera of that entry (needs per-entry state, which D-3013 rules out for the camera) | FR-GRP-06 AC-15, FR-NAV-03 AC-20 |
+| AP-2427 → D-3027 | **The first paint, `Fit` and the zoom range.** D-3013 says "each open fits" and the board names a `Fit` button; neither says whether a small graph is enlarged above 100 % to fill the phone, or which limits apply. | **As the Mac's full view (D-985, R245): zoom 25 %…400 % in steps of 1.25; the first paint and `Fit to screen` both fit every node with a 24 px margin, at most at 100 % (a small graph is centred, not enlarged).** | Fit at any scale up to 400 % (tiles drawn larger on the phone than on the Mac) | RA29, FR-GRP-01 AC-60, AC-63, AC-64, FR-GRP-06 AC-15 |
+| AP-2428 → D-3028 | **Label ranks without hover.** R243's ranks include "the hovered or keyboard-focused node and its neighbours"; the phone has no hover, and TalkBack's focus isn't visible to the page as a keyboard focus. | **On the phone the step is skipped: the centre; the selected node and its neighbours; the other depth-1 nodes; the rest.** | Treat the TalkBack-focused node as hovered when the platform reports it | FR-GRP-05 AC-12 |
+| AP-2429 → D-3029 | **AC-test changes for AND-5a.** The table "Existing criteria AND-5a changes" lists them (the bottom bar's five items, RA2 group O, AR-03 AC-10's refused list, the route tables). | **Approve them as one decision**; each changes in the build commit with the trailer named there. | Decide per test | the listed tests |
