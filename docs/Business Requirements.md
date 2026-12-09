@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.369, for review                                            |
+| **Document status** | Draft v1.370, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -317,6 +317,7 @@
 | v1.367  | 2026-12-09 | D-2896: slice GR red-test points (red tests 6b9c9e42) |
 | v1.368  | 2026-12-09 | D-2897: slice GR-1 build points |
 | v1.369  | 2026-12-09 | D-2898: slice GR-2 build points |
+| v1.370  | 2026-12-09 | D-2899: two test readings after slice GR-2's beside preview |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2743,6 +2744,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2896 | Red-test points of slice GR (RT-1…RT-9, owner, 2026-12-09: "Yes"; red tests 6b9c9e42; contracts `docs/contracts/v1-graph.md` §19.14, `docs/contracts/v1-views.md` §59.6) | `crates/tegg-index/tests/ac_graph_gr.rs` (FR-GRP-01 AC-55, FR-GRP-07 AC-5's degrees) is green before the build and committed with `Red-First-Exempt`. FR-UX-05 AC-33's 3:1 check runs in L5 over the 8 type-colour tokens. `@tegg/doc` reads a fence's display with `fenceUsage(body).view`; GR-1 helpers take node keys (paths); the fake core answers `graph_among` through `fake-graph.ts` `handle('graph_among', …)` and records calls for `graphAmongCalls()`. NFR-PERF-11 AC-4 uses the reference vault's largest type, a system type such as Image allowed. Existing-test changes of §19.11 and §59.5 go with the build commits. A banner's two sentences are joined by one space; the `Show all` button's text is not part of them |
 | D-2897 | Build points of slice GR-1 (BP-1…BP-9, owner, 2026-12-09: "Yes"; build 30a20f0a…723540b6; contract `docs/contracts/v1-graph.md` §19.15) | A preset's hidden types are written at the end of its item, as G3 (BP-1). Marks keep 2 px apart by a collide radius of `MARK_GAP/√2` plus a separation pass over the boxes (BP-2). Above 14 nodes an unlinked node may sit up to 210 px from the centre (G1 FR-GRP-01 AC-20, was 100 px; BP-3). `bug_qag3_fr_ux_03_list_tab_stop` and the List part of `bug_qag3p_nfr_oth_02_list_rows_checked_in_pseudo_locale` go with the List view (BP-4). The focus a closing preview hands back lights no highlight until the focus moves (FR-GRP-06 AC-8 kept; BP-5). FR-GRP-05 AC-10's hub test picks its hidden label at the first-paint 100 % (BP-6); FR-GRP-02 AC-41's word check leaves out the `Size nodes by links` label (BP-7); FR-GRP-08 AC-7's panel test expects `spoke` and `rest` edges at `#účty` (BP-8). After deleting a preset whose remaining filters equal Default, the control reads `Default` without `· modified`. The two fixture-README commits of the slice got their `Fixture-Change:` trailers by a history rewrite before the first push (BP-9) |
 | D-2898 | Build points of slice GR-2 (BP-10…BP-19, owner, 2026-12-09: "Accept all"; build 3748bb39; contract `docs/contracts/v1-views.md` §61.1) | A `graph_among` node's `index` is its position in the given order after de-duplication, ignored paths included, so it may skip numbers (BP-10). `graph_among` is a desktop-only command (group O) in the Android command tests (BP-11). The golden gives `Books/Světla přístavu.md` degree 2 (author link and `#večerní`; D-2859) (BP-12). Test readings: FR-QRY-06 AC-30 asserts the first 10 rows in the effective sort (BP-13); FR-UX-03 AC-66 expects `sort.addLevel` on an ungrouped Table tab (BP-14); `views_graph` tests that click set `preview: CLICK` and match `Open` exactly (BP-15); FR-QRY-07 AC-45 compares with U+00A0 kept, AC-48 allows the `lastTab` write (D-1765), FR-STO-07 AC-19 reads `allView.book` whole (BP-16); FR-UX-03 AC-65 (1) starts its Tab from the display switch's `Graph` button on `All <plural>`, which has no `View actions` (BP-17). The Graph display's preview is placed beside the node as D-2888, built with a test (BP-18). A block showing an effective `graph` as a Table takes the create default's columns (BP-19) |
+| D-2899 | Test readings after the beside preview (BP-20, BP-21, owner, 2026-12-09: "yes"; build 2f60aff6) | FR-QRY-07 AC-46 (1) reaches its next node by the node's element, since the beside preview (D-2888) may cover it (BP-20). `trash.ac` FR-HIS-01 AC-6 waits up to 8 s for the image row's picture under the gate's 6 workers (BP-21) |
 
 ---
 
