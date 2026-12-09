@@ -173,9 +173,16 @@ export function panView(v: View, dx: number, dy: number): View;              // 
 export function pinchView(start: View, from: readonly [Pt, Pt], to: readonly [Pt, Pt], size: Size): View;
 ```
 
-The zoom buttons reuse `zoomCentre(v, ZOOM_STEP | 1/ZOOM_STEP, size)` of `graph/canvasInput.ts`; the limits are
-`viewState.ts`' `ZOOM_MIN = 0.25`, `ZOOM_MAX = 4`, `ZOOM_STEP = 1.25` (FR-GRP-01 AC-63: 125 %, 80 %, stops at 400 % and
-25 %). `pinchView` uses `zoomAround` and then moves by the midpoints' difference.
+```ts
+/** The zoom buttons (D-3036 BP-11): zoom × `f` around the canvas centre, clamped to [ZOOM_MIN, ZOOM_MAX], pan scaled by
+ *  the same factor; unlike `zoomCentre` it doesn't round, so one step is exactly × 1.25 from a fitted zoom. */
+export function zoomStep(v: View, f: number, size: Size): View;
+```
+
+The zoom buttons call `zoomStep(v, ZOOM_STEP | 1/ZOOM_STEP, size)` (D-3036 BP-11; the desktop keeps `zoomCentre` of
+`graph/canvasInput.ts`); the limits are `viewState.ts`' `ZOOM_MIN = 0.25`, `ZOOM_MAX = 4`, `ZOOM_STEP = 1.25`
+(FR-GRP-01 AC-63: 125 %, 80 %, stops at 400 % and 25 %). `pinchView` uses `zoomAround` and then moves by the midpoints'
+difference.
 
 ### 4.4 The first-paint camera and the sheet lift (D-3027, D-3019)
 
@@ -757,6 +764,12 @@ test, D-2891's Table for `view: graph` tabs.
 9. **The empty page sends no request** and reads nothing but `android_last_note_get`.
 10. **`Graph` asks the core for the last note only when needed** (a route without an object), so a rename or a trash
     since the last set is always seen (FR-GRP-01 AC-58, AC-59).
+
+11. **Kept as built (D-3036 BP-12, BP-13).** `parseRoute` accepts the phone's routes (`graph`, `graph/<path>`) without a
+    window (BP-12). `__TEGG_ROUTE__` is used once per page on Android; `today` lands on today's daily route in the test
+    landing hook; today's daily rows (`.daily-row`) are 48 px tall on the phone; the zoom buttons form a column in
+    portrait and a row in landscape; the click a touch generates after a handled pointer sequence is dropped only
+    within 700 ms and 8 px of where the finger lifted, once (BP-13).
 
 ## 21. Contract points (CP-1…CP-4 → D-3030…D-3033, accepted as proposed)
 
