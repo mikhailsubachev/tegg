@@ -3779,3 +3779,10 @@ it; the phone doesn't register `graph_among`.
 - NFR-PERF-11 AC-4 takes the reference vault's largest type; a system type (Image there) is allowed; the test copies `new-empty/.tegg/types` as `nfr_perf_07_date_groups` does (RT-6).
 - §59.5's changes go with the build commits (RT-7).
 - A banner's two sentences are joined by one space; the `Show all` button's text is not part of the banner's text (R251) (RT-8).
+
+### 61.1 Build decisions (D-2898, BRD v1.369)
+
+- §53.1: `index` counts positions after de-duplication with ignored paths included; it may skip numbers (BP-10).
+- `graph_among` is desktop-only, group O of the Android command tests (BP-11).
+- Golden `expected-views-graph.json`: `Books/Světla přístavu.md` has degree 2 (BP-12).
+- Test readings BP-13…BP-17 as D-2898; BP-18: the preview sits beside the node (CP-3, D-2888), `data-preview-side="beside"`; BP-19: a block drawing an effective `graph` as a Table takes the create default's columns.
