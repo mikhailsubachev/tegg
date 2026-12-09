@@ -114,7 +114,12 @@ test('fr_ux_04_ac13_graph_page_frame', async ({ browser }) => {
     const page = await browser.newPage();
     try {
       await page.setViewportSize(size);
-      await openPhoneGraph(page, P.plan, { viewport: size });
+      // D-3036 BP-1 (AC-Test-Change, approved by the owner): the graph is reached through `Graph` from Plán's note, so
+      // Back shows (RA8: Back only with history).
+      await startPhoneGraph(page, { viewport: size, route: `note/${P.plan}` });
+      await must(appBar(page).getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 8000);
+      await tapGraph(page);
+      await must(canvasBox(page), 'Plán\'s graph', 8000);
       const how = `${size.width} × ${size.height}`;
       await must(backButton(page), `${how}: the app bar's Back`);
       assert.equal(flat(await appBar(page).getByRole('heading', { level: 1 }).first().innerText()), 'Graph', `${how}: the h1 Graph`);

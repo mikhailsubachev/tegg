@@ -57,6 +57,10 @@ test('fr_grp_06_ac14_what_the_sheet_shows', async ({ page }) => {
   assert.ok(await sheetShows(page, 'Plán čtvrtletí'), 'Plán\'s sheet');
   assert.equal(await line(page, 2).count(), 0, 'the centre: no second line');
   assert.ok(await ariaDisabled(sheetButton(page, 'Center graph here')), 'the centre: Center graph here aria-disabled');
+  // D-3036 BP-4 (AC-Test-Change, approved by the owner): close the sheet and Fit, so Den isn't under the sheet.
+  await systemBack(page);
+  await (await must(zoomButton(page, 'Fit to screen'), 'Fit to screen')).click();
+  await sleep(200);
   await tapNode(page, P.den);
   assert.ok(await sheetShows(page, '2026-10-07'), 'Den\'s sheet');
   assert.equal(await lineText(page, 1), 'Daily Note · 2 connections', 'Den: line 1');

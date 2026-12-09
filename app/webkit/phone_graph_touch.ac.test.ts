@@ -177,7 +177,11 @@ async function compareLayout(page: Page, core: PhoneHandle, what: string) {
   const gm = await loadNode('../ui/src/graph/graphModel.ts');
   assert.ok(lay && gm, 'app/ui/src/graph/layout.ts and graphModel.ts load in Node');
   const size = { width: cam!.width!, height: cam!.height! };
-  const want = lay!.layout(gm!.buildModel(res, { sizeByLinks: true, scale: 'full' }), size) as Map<string, Pt>;
+  // D-3036 BP-2 (AC-Test-Change, approved by the owner): layout()'s keys are the model's node keys; map them to the
+  // node keys the page reads (path, or tag:<key>).
+  const model = gm!.buildModel(res, { sizeByLinks: true, scale: 'full' });
+  const keyByModel = new Map<string, string>(model.nodes.map((n: any) => [n.key, n.node.tagKey ? `tag:${n.node.tagKey}` : n.node.path]));
+  const want = new Map([...(lay!.layout(model, size) as Map<string, Pt>)].map(([k, v]) => [keyByModel.get(k) ?? k, v]));
   const got = await layoutPositions(page);
   const keyOf = (k: string) => (k.startsWith('tag:') ? k : nfc(k));
   const off: string[] = [];
@@ -291,10 +295,25 @@ async function besideGraf(page: Page, d: number): Promise<Pt> {
 
 test('fr_grp_03_ac12_tap_hits_the_nearest_mark_within_24_px', async ({ page }) => {
   await planAt(page, 2);
-  for (const [how, zoom] of [['50 %', () => zoomTimes(page, 'Zoom out', 3)], ['100 %', async () => undefined], ['250 %', () => zoomTimes(page, 'Zoom in', 4)]] as const) {
+  // D-3036 BP-3 (AC-Test-Change, approved by the owner): absolute zoom levels (the ×1.25 steps nearest to 50 %, 100 % and
+  // 250 % from the first paint), with Graf panned to the canvas's top fifth, above where the preview sheet rises.
+  for (const [how, target] of [['50 %', 0.5], ['100 %', 1], ['250 %', 2.5]] as const) {
     await (await must(zoomButton(page, 'Fit to screen'), 'Fit to screen')).click();
     await sleep(200);
-    await zoom();
+    const z0 = (await camera(page))!.zoom;
+    const n = Math.round(Math.log(target / z0) / Math.log(1.25));
+    if (n !== 0) await zoomTimes(page, n > 0 ? 'Zoom in' : 'Zoom out', Math.abs(n));
+    const cb = (await canvasBox(page).first().boundingBox())!;
+    const mid = { x: cb.x + cb.width / 2, y: cb.y + cb.height / 5 };
+    for (let i = 0; i < 8; i++) {
+      const gc = centreOf(await markRect(page, P.graf));
+      const dx = mid.x - gc.x, dy = mid.y - gc.y, d = Math.hypot(dx, dy);
+      if (d <= 8) break;
+      const k = Math.min(1, 150 / d);
+      await drag(page, { x: cb.x + cb.width / 2, y: cb.y + cb.height / 2 }, dx * k, dy * k);
+      await sleep(150);
+    }
+    await sleep(200);
     const near = await besideGraf(page, 20);
     await tapAt(page, near.x, near.y);
     assert.deepEqual((await selection(page)).selected, [nfc(P.graf)], `${how}: a tap 20 px off Graf's mark selects Graf`);

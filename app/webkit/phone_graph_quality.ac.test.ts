@@ -88,7 +88,9 @@ test('fr_grp_05_ac12_marks_and_labels_on_the_phone', async ({ browser }) => {
     const rank = (k: string) => ls.find((l) => l.k === nfc(k))?.rank ?? NaN;
     const classes = [[P.plan], [P.jana, P.rozpocet, P.zapis, 'Projekty/Projekt Beta.md'].filter((k) => ls.some((l) => l.k === nfc(k))), [P.shrnuti, P.graf, P.ukol, P.den, P.recept, 'tag:účty', 'tag:nápad'], [P.vydaje, P.petr, P.smlouva, P.bez, P.chybna, 'tag:finance', 'tag:cestování', 'tag:archiv']];
     for (let i = 0; i + 1 < classes.length; i++) {
-      const hi = Math.max(...classes[i].map(rank)), lo = Math.min(...classes[i + 1].map(rank));
+      // D-3036 BP-6 (AC-Test-Change, approved by the owner): tag pills have no rank among the notes.
+      const nt = (a: string[]) => a.filter((k) => !k.startsWith('tag:'));
+      const hi = Math.max(...nt(classes[i]).map(rank)), lo = Math.min(...nt(classes[i + 1]).map(rank));
       assert.ok(hi < lo, `${how}: label rank class ${i + 1} (${classes[i].join(', ')}) ranks above class ${i + 2} (${hi} < ${lo})`);
     }
     await page.close();
@@ -187,7 +189,7 @@ async function contrastOutsideDimmed(page: Page): Promise<string[]> {
 /** FR-UX-05 AC-33's token rules on the drawn graph. */
 async function tokenRules(page: Page): Promise<string[]> {
   const out: string[] = [];
-  const [text, muted, canvas, accent] = await Promise.all(['text', 'muted', 'canvas', 'accent'].map((t) => tokenColour(page, t)));
+  const [text, muted, canvas, accent] = await Promise.all(['text', 'muted', 'canvas', 'hl'].map((t) => tokenColour(page, t)));
   for (const l of (await graphLabels(page, canvasBox(page))).filter((x) => x.shown === 'true')) {
     if (![text, muted].includes(l.fill)) out.push(`label ${l.k} fill ${l.fill}`);
     if (l.stroke !== canvas) out.push(`label ${l.k} halo ${l.stroke}`);
@@ -196,7 +198,7 @@ async function tokenRules(page: Page): Promise<string[]> {
   const low = await canvasBox(page).evaluate((m, bg) => {
     const lum = (c: string) => { const [r, g, b] = (c.match(/\d+(\.\d+)?/g) ?? ['0', '0', '0']).slice(0, 3).map(Number).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const cr = (a: string, b: string) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-    return ([...m.querySelectorAll('[data-graph-node][data-mode="dot"] [data-node-mark]')] as Element[]).filter((e) => !e.closest('[data-dimmed="true"]')).map((e) => getComputedStyle(e).fill).filter((f) => f && f !== 'none' && cr(f, bg) < 3);
+    return ([...m.querySelectorAll('[data-graph-node][data-mode="dot"]:not([data-tag-key]) [data-node-mark]')] as Element[]).filter((e) => !e.closest('[data-dimmed="true"]')).map((e) => getComputedStyle(e).fill).filter((f) => f && f !== 'none' && cr(f, bg) < 3);
   }, canvas);
   for (const f of low) out.push(`dot ${f} on --canvas under 3:1`);
   return out;
@@ -338,7 +340,7 @@ async function tour(browser: Browser, page: Page, core: PhoneHandle) {
   await sizeBox(page).click();
   await sleep(200);
   await sizeBox(page).click();
-  for (const name of ['Lidé a schůzky', 'Bez štítků', 'Default']) {
+  for (const name of ['Lidé: schůzky', 'Bez štítků', 'Default']) { // D-3036 BP-7
     await presetButton(page).click();
     await must(presetMenu(page), 'the preset menu');
     await presetMenu(page).getByRole('menuitemradio', { name: new RegExp(`^⟦?${name}`) }).click();
@@ -363,6 +365,10 @@ async function tour(browser: Browser, page: Page, core: PhoneHandle) {
   await step('sheets', async () => {
     for (const k of [P.rozpocet, P.den, P.graf, 'tag:účty', 'tag:nápad', P.ukol, P.plan, DLOUHY]) { await tapNode(page, k); await sleep(250); }
     await previewSheet(page).locator('[data-sheet-body]').evaluate((e) => { (e as HTMLElement).scrollTop = 600; });
+    // D-3036 BP-4 (AC-Test-Change, approved by the owner): close the sheet and Fit, so Rozpočet isn't under the sheet.
+    await systemBack(page);
+    await (await must(zoomButton(page, 'Fit to screen'), 'Fit to screen')).click();
+    await sleep(200);
     await tapNode(page, P.rozpocet);
     await sheetButton(page, 'Center graph here').click();
     await waitNodes(page, 7);

@@ -176,7 +176,7 @@ test('fr_ux_04_ac3_safe_areas', async ({ browser }) => {
     const bar = await rect(appBar(page).getByRole('heading', { level: 1 }).or(appBar(page).getByRole('search')));
     assert.ok(bar && bar.top >= INSETS.top - 0.5, `${route}: the app bar's content starts below the 36 px status bar (${bar?.top})`);
     const buttons = await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().bottom));
-    assert.ok(buttons.length === 4 && buttons.every((b) => b <= FRAME.height - INSETS.bottom + 0.5), `${route}: the bottom bar's buttons end above the 24 px navigation bar (${buttons})`);
+    assert.ok(buttons.length === 5 && /* D-3036 BP-9: Graph */ buttons.every((b) => b <= FRAME.height - INSETS.bottom + 0.5), `${route}: the bottom bar's buttons end above the 24 px navigation bar (${buttons})`);
     const bg = await page.evaluate(() => {
       const top = document.elementFromPoint(200, 10) as HTMLElement | null;
       let e: HTMLElement | null = top;
