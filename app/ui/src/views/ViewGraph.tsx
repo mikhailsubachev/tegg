@@ -452,7 +452,7 @@ export function ViewGraph(p: {
   const banner = result ? bannerText({ truncated: result.truncated, showAll, drawn }, result.total, nounOf(p.type, result.total)) : null;
   const loading = waiting && !result;
   return (
-    <div ref={root} className="view-graph" data-view-graph-root="">
+    <div ref={root} className="view-graph" data-view-graph-root="" data-preview-side="beside" /* CP-3, D-2888: the preview sits beside the node */>
       {banner && (
         <div role="status" className="graph-banner view-graph-banner" data-graph-banner="">
           <span>{banner.text}</span>
