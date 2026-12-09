@@ -2382,6 +2382,8 @@ Expected not to change: every other criterion of parts one to six (no file of th
 
 Command (palette only, no shortcut, `needsVault: true`, section `view`): `display.graph` `Display as graph`, listed on a view tab and `All <plural>` of a type page when the effective display isn't Graph; never on a block or `query/<name>`. While Graph shows, `Group by…`, `Remove grouping`, `Switch lanes`, `Reset lane order`, the lane moves and the sort and column commands aren't listed.
 
+While Graph is the shown display, `Use the query's grouping`, `Use the query's sort` and `Use the query's columns` are not listed and do nothing if run, as `Group by…` and the sort and column commands (D-2900; QA review `qa/reviews/slice-gr-build.md` finding 1).
+
 New catalog keys (texts per the APs named):
 - `views.kind.graph` `Graph`; `cmd.displayGraph` `Display as graph` (AP-2284).
 - `viewGraph.footer` `{count} {noun}`; `viewGraph.unlinked` `{count} not linked to another`; `viewGraph.hint.click` `click to preview, double-click to open`; `viewGraph.hint.hover` `hover to preview, click to open`; `viewGraph.hint.off` `click to open` (AP-2276).

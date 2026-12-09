@@ -3545,7 +3545,7 @@ export function ViewGraph(props: {
    else `viewGraph.tooMany` + `viewGraph.tooManyOver` without it (D-2864). `Show all` asks again with `cap: 1000`; after
    it the banner reads `viewGraph.shownAll`. `Show all` is in memory only, kept across live updates while the view, its
    filters and tag filter stay, and dropped when the user leaves the tab or the page (CP-8; FR-QRY-07 AC-45 (2)).
-5. Errors: `NotReady` → loading, asked again on `index:progress` `done`; `Cancelled` → ignored.
+5. Errors: `NotReady` → loading, asked again on `index:progress` `done`; `Cancelled` → ignored; any other error → the graph's existing error text (as the full view), the footer hidden (D-2902).
 
 ### 57.3 Model and layout (R247; D-2841, D-2867, D-2868; v1-graph §19.4)
 
