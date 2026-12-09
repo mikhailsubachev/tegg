@@ -90,3 +90,9 @@ D-2899 BP-20 and BP-21 are test readings. None of these weakens a T1 check.
 | AP-2300 | While Graph shows, should `Use the query's grouping`, `Use the query's sort` and `Use the query's columns` be offered? They rewrite settings the Graph display hides (finding 1). | **Hide them** while Graph is the shown display, as for `Group by…` and the sort and column commands. Fix in this branch with a `bug_` test; R251 gains one sentence. |
 | AP-2301 | The L6 and manual checks of slice GR (D-382). | **Run the three L6 files on the owner's Mac before merging.** Record FR-GRP-05 AC-11, FR-UX-08 AC-35 and AC-37 in `qa/manual/gr.md` before the 0.x release that ships GR. |
 | AP-2302 | What the Graph display shows when `graph_among` fails with anything other than `Cancelled` or `NotReady`. | **The graph's existing error text** (as the full view), with the footer hidden. Add it to contract §57.2 (5). |
+
+## L6 run on the owner's Mac (2026-12-09, at 143ba022, app built from 829d18a5)
+
+`node --import ./e2e/helpers/l6-guard.ts --test --test-concurrency=1 e2e/graph_gr.ac.test.ts e2e/views_graph.ac.test.ts e2e/nfr_perf_11_views_graph.ac.test.ts`: **10 of 11 pass**. Earlier runs failed on a macOS automation prompt (System Events timed out) and on the test readings D-2904 BP-23, BP-26.
+
+- Fails: `nfr_perf_11_ac4_graph_display_150_under_225_ms` (report-only before the v1.0 gate, D-2843). Run 0 measured `graph-request → graph-ready` **288 ms** on the reference vault's Image type (150 results): under NFR-PERF-11's 300 ms, over AC-4's tightened 225 ms. Run 1 recorded no mark after `All Images` loaded (`rows-ready`), not even `graph-request`: the switch back to the graph tab did not happen (a missed click is likely, unproven). Follow-up after the merge (owner, 2026-12-09: "merge now").
