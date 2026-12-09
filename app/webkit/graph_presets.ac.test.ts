@@ -7,23 +7,26 @@
 // (presets without the pointer). Interface docs/contracts/v1-graph.md §16.2…§16.4, §16.6 (fake core
 // `graph_presets_get` / `graph_presets_apply`, `presetCalls`, `presetsFail`, `setFile(…, { silent })`). Fixtures
 // tests/fixtures/graph-presets/ and tests/fixtures/vaults/graph. Written from the ACs and the contracts only (D-61);
-// every lookup goes through `must`/`seen` and node:assert, so a missing element is an AssertionError (TS-I1).
+// every lookup goes through `must`/`seen` and node:assert, so a missing element is an AssertionError (TS-I1). Slice GR-1
+// (v1-graph §19.6, §19.11; D-2831, D-2837, D-2845): presets hold types only (no `Connections`, no `hiddenKinds`), no List
+// or `View` switch and no view commands; the files GR supersedes are read from expected-gr/.
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   GRAPH_YML, NFD, P, VAULT_PATH, callsOf, cancelBtn, checked, choosePreset, click, deleteConfirm, depthBtn, drawnEdges, drawnKeys, eventually,
-  expectedText, filtersBtn, flat, focused, fullState, graphYml, hiddenStatus, isDisabled, kindBox, listTree, menuItem, menuItems, menuRadio, must, nameField,
+  expectedGrText, expectedText, filtersBtn, flat, focused, fullState, graphYml, hiddenStatus, isDisabled, menuItem, menuItems, menuRadio, must, nameField,
   nfc, openGraph, openPresetMenu, paletteEntry, panelState, presetAlert, presetBtn, presetIs, presetLabel, presetMenu, presetState, presetsText,
   presetsVault, presetWrites, pressed, renameField, revertBtn, runCommand, saveAs, saveBtn, saveDialog, seen, sizeBox, sleep, textOf, typeBox,
-  uiG3, uiWrites, updateBtn, viewBtn, waitDrawn,
+  uiG3, uiWrites, updateBtn, waitDrawn,
 } from './graph-helpers';
 import { description } from './capture-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
 const VALID = () => presetsVault(presetsText('valid'));
-const BEZ: { hiddenTypes: string[]; hiddenKinds: string[]; preset: string } = { hiddenTypes: ['tag', 'kniha'], hiddenKinds: [], preset: 'Bez štítků' };
-const JEN = { hiddenTypes: [] as string[], hiddenKinds: ['link', 'embed', 'tag'], preset: 'Jen vztahy' };
+// Slice GR-1 (D-2831): view states and presets hold types only; `Jen vztahy` (kinds only in the file) hides nothing.
+const BEZ: { hiddenTypes: string[]; preset: string } = { hiddenTypes: ['tag', 'kniha'], preset: 'Bez štítků' };
+const JEN = { hiddenTypes: [] as string[], preset: 'Jen vztahy' };
 const lines = (s: string) => s.split('\n');
 const setLine = (s: string, n: number, v: string) => { const l = lines(s); l[n - 1] = v; return l.join('\n'); };
 const cut = (s: string, from: number, to: number) => { const l = lines(s); l.splice(from - 1, to - from + 1); return l.join('\n'); };
@@ -115,13 +118,13 @@ test('fr_grp_02_ac12_applying_a_preset_sets_this_views_filters', async ({ page }
   const writes = (await uiWrites(core)).slice(w0) as any[];
   assert.equal(writes.length, 1, 'exactly one ui_state_set');
   const st = writes[0]?.vaults?.[nfc(VAULT_PATH)]?.graph;
-  assert.deepEqual([st?.full?.hiddenTypes, st?.full?.hiddenKinds, st?.full?.preset], [['tag', 'kniha'], [], 'Bez štítků'], 'graph.full holds the preset\'s filters and its name');
+  // Slice GR-1 (D-2831, FR-GRP-02 AC-38): no `hiddenKinds` key is written.
+  assert.deepEqual([st?.full?.hiddenTypes, 'hiddenKinds' in (st?.full ?? {}), st?.full?.preset], [['tag', 'kniha'], false, 'Bez štítků'], 'graph.full holds the preset\'s filters and its name');
   assert.equal(st?.panel, undefined, 'graph.panel is not written (AP-931)');
+  // Slice GR-1 (D-2831, FR-GRP-02 AC-38 (1)): `Jen vztahy` hides kinds only, so it draws what Default draws.
   await choosePreset(page, 'Jen vztahy');
-  await needDrawn(page, 3, 'Jen vztahy');
-  const e = await drawnEdges(page);
-  assert.deepEqual([e.length, e.map((x) => x.style)], [2, ['relation', 'relation']], 'Jen vztahy: 2 edges, both `relation`');
-  assert.equal(await hidden(page), '7 hidden', '`7 hidden`');
+  await needDrawn(page, 10, 'Jen vztahy');
+  assert.equal((await drawnEdges(page)).length, 11, 'Jen vztahy: Plán\'s 11 edges');
   await choosePreset(page, 'Lidé a schůzky');
   await needDrawn(page, 2, 'Lidé a schůzky');
   assert.deepEqual([(await drawnEdges(page)).length, await hidden(page)], [1, '8 hidden'], 'Lidé a schůzky: 1 edge, `8 hidden`');
@@ -154,11 +157,9 @@ test('fr_grp_02_ac13_modified_update_and_revert', async ({ page }) => {
   await click(depthBtn(page, 2), 'depth 2');
   await waitDrawn(page, 14);
   await click(sizeBox(page), 'Size nodes by links');
-  await click(viewBtn(page, 'List'), 'List');
-  await must(listTree(page), 'the List');
-  await click(viewBtn(page, 'Graph'), 'Graph');
+  // Slice GR-1 (D-2831, D-2845): the List and its `View` switch are gone; that step goes.
   await click(depthBtn(page, 1), 'depth 1');
-  assert.equal(await notModified(page), true, 'depth, size and the view never make it modified');
+  assert.equal(await notModified(page), true, 'depth and size never make it modified');
   await click(typeBox(page, 'Tags'), 'tick Tags');
   await needDrawn(page, 10, 'Tags visible');
   const w0 = (await uiWrites(core)).length;
@@ -195,7 +196,8 @@ test('fr_grp_02_ac14_save_as_new_creates_the_file_once', async ({ page }) => {
   await openPresetMenu(page);
   await click(menuItem(page, 'Save as new preset…'), 'Save as new preset…');
   await must(saveDialog(page), 'the dialog `Save preset`');
-  assert.ok(flat(await textOf(saveDialog(page))).includes('Saves the types and connection kinds. Depth is not part of a preset.'), 'the note');
+  // Slice GR-1 (AP-2269, FR-GRP-02 AC-39 (3)): the note names the hidden types only.
+  assert.ok(flat(await textOf(saveDialog(page))).includes('Saves the hidden types. Depth is not part of a preset.'), 'the note');
   assert.equal((await focused(page)).name, 'Name', 'the `Name` field is focused');
   assert.equal(await isDisabled(saveBtn(page)), true, '`Save` is aria-disabled while empty');
   await click(cancelBtn(page), 'Cancel');
@@ -208,7 +210,8 @@ test('fr_grp_02_ac14_save_as_new_creates_the_file_once', async ({ page }) => {
   assert.equal(await description(nameField(page)), 'Enter a name.', '`Enter a name.` after an attempt');
   await (await must(nameField(page), 'Name')).fill('Bez štítků');
   await page.keyboard.press('Enter');
-  assert.equal(await eventually(() => graphYml(core), (t) => t !== undefined, 3000), expectedText('created'), 'the first save creates expected/created.yml');
+  // Slice GR-1 (D-2831, FR-GRP-02 AC-39): no `hidden-kinds` line; expected-gr/created.yml replaces G3's expected/created.yml.
+  assert.equal(await eventually(() => graphYml(core), (t) => t !== undefined, 3000), expectedGrText('created'), 'the first save creates expected-gr/created.yml');
   assert.ok(await presetIs(page, 'Bez štítků') && await notModified(page), '`Preset: Bez štítků` without `· modified`');
   assert.equal((await fullState(core))?.preset, 'Bez štítků', 'stores `preset: "Bez štítků"`');
   assert.equal(await applyCalls(core), 1, 'one graph_presets_apply');
@@ -291,7 +294,7 @@ test('fr_grp_02_ac15_rename_in_place', async ({ page }) => {
 test('fr_grp_02_ac16_delete_keeps_the_file_and_the_filters', async ({ page }) => {
   const core = await openGraph(page, P.plan, { vault: VALID(), uiState: uiG3({ full: JEN, panel: { ...JEN } }) });
   const valid = presetsText('valid');
-  await needDrawn(page, 3, 'Jen vztahy');
+  await needDrawn(page, 10, 'Jen vztahy (slice GR-1, D-2831: it hides no type)');
   const openDelete = async (name: string) => {
     await openPresetMenu(page);
     await click(menuItem(page, `Delete “${name}”…`), `Delete “${name}”…`);
@@ -308,8 +311,9 @@ test('fr_grp_02_ac16_delete_keeps_the_file_and_the_filters', async ({ page }) =>
   const w0 = (await uiWrites(core)).length;
   await click(dlg.getByRole('button', { name: 'Delete', exact: true }), 'Delete');
   assert.equal(await eventually(() => graphYml(core), (t) => t !== valid, 3000), cut(valid, 7, 9), 'exactly lines 7–9 removed');
-  await needDrawn(page, 3, 'the view keeps its filters');
-  assert.equal((await eventually(() => presetState(page), (s) => s.name === 'Preset: Default', 2000)).text, 'Default · modified', '`Default · modified`');
+  // Slice GR-1 (D-2831): the kept filters are Jen vztahy's types (none hidden), which equal Default's: not modified.
+  await needDrawn(page, 10, 'the view keeps its filters');
+  assert.equal((await eventually(() => presetState(page), (s) => s.name === 'Preset: Default', 2000)).text, 'Default', '`Default` (its filters equal Default\'s)');
   await eventually(async () => (await uiWrites(core)).length, (n) => n > w0, 2000);
   assert.equal((await uiWrites(core)).length - w0, 1, 'one ui_state_set');
   assert.deepEqual([(await fullState(core))?.preset, (await panelState(core))?.preset], [undefined, undefined], '`preset` removed from every view that named it');
@@ -351,7 +355,8 @@ test('fr_grp_02_ac17_default_is_never_stored', async ({ page }) => {
   await choosePreset(page, 'Default');
   await needDrawn(page, 10, 'Default');
   const full = (await fullState(core)) as any;
-  assert.deepEqual([full?.hiddenTypes, full?.hiddenKinds, 'preset' in (full ?? {})], [[], [], false], 'Default: hiddenTypes [], hiddenKinds [], no `preset`');
+  // Slice GR-1 (D-2831, D-2832): applying Default writes no `hiddenKinds` (and drops a stored one).
+  assert.deepEqual([full?.hiddenTypes, 'hiddenKinds' in (full ?? {}), 'preset' in (full ?? {})], [[], false, false], 'Default: hiddenTypes [], no hiddenKinds, no `preset`');
   assert.ok(!(await graphYml(core))?.match(/name: ["']?default/i), 'no Default entry in the file');
 });
 
@@ -376,13 +381,17 @@ test('fr_grp_02_ac18_presets_store_hidden_keys_and_keep_unknown_ones', async ({ 
     await choosePreset(page, name);
     assert.equal(await checked(typeBox(page, 'Cesty 2')), true, `${name}: the later type is visible`);
   }
+  // Slice GR-1 (D-2831, FR-GRP-02 AC-40): `update` writes only `hidden-types` (in R118's order); the item's
+  // `hidden-kinds` line keeps its bytes.
   await choosePreset(page, 'Jen vztahy');
-  await click(kindBox(page, 'Links'), 'show Links');
+  await click(typeBox(page, 'Tags'), 'hide Tags');
+  await click(typeBox(page, 'Pages'), 'hide Pages');
   await click(updateBtn(page), 'Update Jen vztahy');
   const text = await eventually(() => graphYml(core), (t) => t !== presetsText('valid'), 3000);
   assert.equal(lines(text ?? '')[4], '    hidden-types: [tag, kniha]', 'Bez štítků keeps `kniha`');
   assert.equal(lines(text ?? '')[10], lines(presetsText('valid'))[10], 'Lidé a schůzky keeps `recept`');
-  assert.equal(lines(text ?? '')[8], '    hidden-kinds: [embed, tag]', 'kinds in R118\'s order');
+  assert.equal(lines(text ?? '')[7], '    hidden-types: [page, tag]', 'types in R118\'s order');
+  assert.equal(text, setLine(presetsText('valid'), 8, '    hidden-types: [page, tag]'), 'only line 8 changes; line 9 `hidden-kinds` keeps its bytes');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-19
@@ -449,10 +458,12 @@ test('fr_grp_02_ac20_invalid_entries_are_skipped_and_kept', async ({ page }) => 
     'only the listed entries');
   await page.keyboard.press('Escape');
   await choosePreset(page, 'Bez druhů');
-  assert.deepEqual([(await fullState(core))?.hiddenTypes, (await fullState(core))?.hiddenKinds], [['task'], []], 'Bez druhů: hiddenTypes [task], hiddenKinds []');
+  // Slice GR-1 (D-2831, FR-GRP-02 AC-38 (4)): presets apply their types only; no `hiddenKinds` in the view state.
+  assert.deepEqual([(await fullState(core))?.hiddenTypes, 'hiddenKinds' in ((await fullState(core)) ?? {})], [['task'], false], 'Bez druhů: hiddenTypes [task], no hiddenKinds');
+  await needDrawn(page, 9, 'Bez druhů hides Tasks');
   await choosePreset(page, 'Neznámé spoje');
-  assert.equal(await checked(kindBox(page, 'Links')), false, 'Neznámé spoje unticks Links');
-  assert.deepEqual((await fullState(core))?.hiddenKinds, ['link', 'backlink'], '`backlink` is kept (ignored)');
+  await needDrawn(page, 10, 'Neznámé spoje (kinds only) draws what Default draws');
+  assert.deepEqual([(await fullState(core))?.hiddenTypes, 'hiddenKinds' in ((await fullState(core)) ?? {})], [[], false], 'Neznámé spoje: hiddenTypes [], no hiddenKinds');
   await openPresetMenu(page);
   await click(menuItem(page, 'Save as new preset…'), 'Save as new preset…');
   await (await must(nameField(page), 'Name')).fill('lidé');
@@ -585,7 +596,7 @@ for (const op of ['save', 'update', 'rename', 'delete'] as const) {
     if (op === 'save') {
       await saveAs(page, 'Moje');
     } else if (op === 'update') {
-      await click(kindBox(page, 'Links'), 'show Links');
+      await click(typeBox(page, 'Tags'), 'hide Tags'); // slice GR-1 (D-2831): a type change instead of a kind
       await click(updateBtn(page), 'Update');
     } else if (op === 'rename') {
       await openPresetMenu(page);
@@ -659,8 +670,7 @@ test('fr_syn_06_ac40_only_preset_actions_write_graph_yml', async ({ page }) => {
   await choosePreset(page, 'Bez štítků');
   await click(typeBox(page, 'Tags'), 'tick Tags');
   await click(revertBtn(page), 'Revert');
-  await click(viewBtn(page, 'List'), 'List');
-  await click(viewBtn(page, 'Graph'), 'Graph');
+  // Slice GR-1 (D-2845, FR-SYN-06 AC-40's change): the `Graph` / `List` step goes.
   await openPresetMenu(page);
   await click(menuItem(page, 'Save as new preset…'), 'Save as new preset…');
   await click(cancelBtn(page), 'Cancel');
@@ -734,10 +744,10 @@ for (const region of ['cs', 'en-US']) {
 test('fr_ux_03_ac28_graph_preset_and_view_commands', async ({ page }) => {
   await openGraph(page, P.plan, { vault: VALID() });
   const listed = async (t: string) => (await paletteEntry(page, t)).listed;
-  for (const t of ['Graph: Apply preset…', 'Graph: Save as new preset…', 'Graph: Update preset', 'Graph: Revert preset', 'Graph: Rename preset…', 'Graph: Delete preset…', 'Graph: Show as list']) {
+  // Slice GR-1 (D-2845, FR-UX-03 AC-28's change): `Show as list` / `Show as graph` and R122's controls go.
+  for (const t of ['Graph: Apply preset…', 'Graph: Save as new preset…', 'Graph: Update preset', 'Graph: Revert preset', 'Graph: Rename preset…', 'Graph: Delete preset…']) {
     assert.ok(await listed(t), `${t} is listed on graph/<path>`);
   }
-  assert.equal(await listed('Graph: Show as graph'), false, '`Graph: Show as graph` only in List');
   const rev = await paletteEntry(page, 'Graph: Revert preset');
   assert.equal(rev.disabled, true, '`Graph: Revert preset` is aria-disabled while not modified');
   assert.ok(rev.text.includes('The filters match the preset.'), `with its reason: ${rev.text}`);
@@ -749,15 +759,11 @@ test('fr_ux_03_ac28_graph_preset_and_view_commands', async ({ page }) => {
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
-  await needDrawn(page, 3, '⏎ on Jen vztahy applies it');
+  assert.ok(await presetIs(page, 'Jen vztahy'), '⏎ on Jen vztahy applies it');
+  await needDrawn(page, 10, 'Jen vztahy (slice GR-1, D-2831: hides no type)');
   assert.equal((await focused(page)).name, '1', 'the focus returns where it was before the palette (D-139)');
-  await runCommand(page, 'Graph: Show as list');
-  await must(listTree(page), '`Graph: Show as list`');
-  assert.equal(await listed('Graph: Show as list'), false, '`Show as list` only in Graph');
-  await runCommand(page, 'Graph: Show as graph');
-  assert.ok(!(await seen(listTree(page), 500)), '`Graph: Show as graph`');
-  for (const loc of [presetBtn(page), viewBtn(page, 'Graph'), viewBtn(page, 'List')]) {
-    const el = await must(loc, 'an R119 / R122 control');
+  for (const loc of [presetBtn(page)]) {
+    const el = await must(loc, 'the R119 control');
     await el.focus();
     assert.ok(await el.evaluate((e) => e === document.activeElement), 'reachable by keyboard (FR-UX-03 AC-8)');
   }

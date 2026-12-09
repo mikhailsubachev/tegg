@@ -1,8 +1,7 @@
 // v0.94 feedback (D-1164, D-1165, D-1167, D-1169, D-1170, D-1177…D-1180), L5 (WebKit + fake core): the graph's part.
-// docs/acceptance/graph.md part three, FR-GRP-01 AC-46 (one 1.5 px solid `--muted` edge style; D-1178's highlight), AC-47
+// docs/acceptance/graph.md part three, FR-GRP-01 AC-46 (one solid `--muted` edge style, 1 px since GR-1; D-1178's highlight), AC-47
 // (a plain wheel pans the full view; D-1180's direction), AC-48 (⌘-wheel, ctrl-wheel and pinch zoom around the pointer;
-// D-1179's step), AC-49 (the same in the panel; the note doesn't scroll), FR-GRP-02 AC-35 (Connections without line
-// samples), FR-GRP-06 AC-11 (a click inside the graph's preview opens), AC-12 (links in it follow hover mode, D-1170),
+// D-1179's step), AC-49 (the same in the panel; the note doesn't scroll), FR-GRP-06 AC-11 (a click inside the graph's preview opens), AC-12 (links in it follow hover mode, D-1170),
 // FR-LNK-12 AC-21 (hover with 1,000 ms by default in the graph). AC-50 is manual. D-1164's test rule: every test names the
 // preview mode it stores; "nothing stored" leaves the `preview` key out. Full view: Plán at depth 1 (820 × 640 canvas at
 // 100 %); panel: graph-panel.md's test clock. Interface docs/contracts/v1-graph.md §2…§8, §15, §16 (as part three changes
@@ -11,13 +10,12 @@
 import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  P, callsOf, canvas, click, clickNode, drawn, drawnEdges, eventually, filtersBtn, fitBtn, flat, hint, hoverRing, kindBox, kindsGroup, main, mainName,
-  marks, must, nfc, nodeAt, nodeOf, opacity, openBtn, openGraph, pauseClock, pointAt, positions, previewCol, ringAnimations, seen, sleep,
-  tokenColour, viewBtn, listTree, waitDrawn, zoomIn, centerHereBtn, type FakeCoreHandle, type Scope,
+  P, callsOf, canvas, click, clickNode, drawn, drawnEdges, eventually, fitBtn, flat, hint, hoverRing, main, mainName, markBox,
+  marks, must, nfc, nodeOf, opacity, openBtn, openGraph, pauseClock, pointAt, positions, previewCol, ringAnimations, seen, sleep,
+  tokenColour, typeBox, waitDrawn, zoomIn, centerHereBtn, type FakeCoreHandle, type Scope,
 } from './graph-helpers';
 import {
-  GP, VIEWPORT, ctxPanel, graphPanel, openPanel, pCanvas, pFooterIs, pFooterText, pHoverRing, pKinds, pPointAt, pRingAnimations, pScale, popover,
-  openPopover,
+  GP, VIEWPORT, ctxPanel, graphPanel, openPanel, pCanvas, pFooterIs, pFooterText, pHoverRing, pPointAt, pRingAnimations,
 } from './graph-panel-helpers';
 import { anyPreviewDialog, mustPreview } from './helpers';
 
@@ -54,9 +52,9 @@ async function edgePaints(page: Page, at?: Scope) {
     };
   }));
 }
-/** The paints that differ from one 1.5 px solid line in `stroke`, without a marker. */
+/** The paints that differ from one 1 px solid line in `stroke`, without a marker (GR-1, R244; D-2832, D-2847: was 1.5 px). */
 function offStyle(paints: Awaited<ReturnType<typeof edgePaints>>, stroke: string): string[] {
-  return paints.filter((p) => Math.abs(p.width - 1.5) > 0.01 || !(p.dash === 'none' || p.dash === '') || p.stroke !== stroke || p.marker > 0)
+  return paints.filter((p) => Math.abs(p.width - 1) > 0.01 || !(p.dash === 'none' || p.dash === '') || p.stroke !== stroke || p.marker > 0)
     .map((p) => `${p.pair}: ${p.width} px, dash ${p.dash}, ${p.stroke}, markers ${p.marker}`);
 }
 async function depth2(page: Page) {
@@ -86,8 +84,8 @@ async function pinchAt(page: Page, x: number, y: number, scale: number): Promise
     return [mk('gesturestart', 1), mk('gesturechange', sc), mk('gestureend', sc)];
   }, [x, y, scale] as const);
 }
-/** The full view's zoom: the centre's 68 px circle as drawn (graph.ac.test.ts FR-GRP-05 AC-3). */
-const scaleOf = (page: Page) => nodeAt(page, P.plan).locator('circle').first().evaluate((c) => c.getBoundingClientRect().width / 68).catch(() => NaN);
+/** The full view's zoom: the centre's mark as drawn over its layout size (GR-1, R242: the 68 px circle is gone). */
+const scaleOf = async (page: Page, at?: Scope) => (await markBox(page, P.plan, at))?.scale ?? NaN;
 /** Positions moved by (dx, dy) ± tol for every key; the offenders. */
 function movedBy(a: Record<string, { x: number; y: number }>, b: Record<string, { x: number; y: number }>, dx: number, dy: number, tol = 1): string[] {
   return Object.keys(a).filter((k) => !b[k] || Math.abs(b[k].x - a[k].x - dx) > tol || Math.abs(b[k].y - a[k].y - dy) > tol)
@@ -135,7 +133,7 @@ for (const theme of ['light', 'dark'] as const) {
     const all = await drawnEdges(page);
     assert.equal(all.length, 21, `21 edges at depth 2 (got ${all.length})`);
     assert.equal(new Set(all.map((e) => e.pair)).size, 21, 'exactly one [data-graph-edge] per pair');
-    assert.deepEqual(offStyle(await edgePaints(page), muted), [], `${theme}: every edge is 1.5 px, solid, ${muted} (--muted), no marker (D-1167), tag, embed, relation, date and attachment edges included`);
+    assert.deepEqual(offStyle(await edgePaints(page), muted), [], `${theme}: every edge is 1 px, solid, ${muted} (--muted), no marker (D-1167), tag, embed, relation, date and attachment edges included`);
   });
 }
 
@@ -143,14 +141,14 @@ test('fr_grp_01_ac46_every_edge_one_solid_muted_line_with_filters', async ({ pag
   await openGraph(page, P.plan, { previewMode: 'click' });
   await depth2(page);
   const muted = await tokenColour(page, 'muted');
-  for (const [kind, n] of [['Relations', 17], ['Embeds', null], ['Links', null]] as const) {
-    await click(kindBox(page, kind), `${kind} off`);
-    if (n !== null) assert.equal((await eventually(() => drawnEdges(page), (e) => e.length === n, 3000)).length, n, `${kind} off: ${n} edges`);
-    else await sleep(600);
+  // GR-1 (D-2830, D-2845): the connection toggles are gone, so the steps filter types (the only filters left).
+  for (const [type, n] of [['Tags', 15], ['Projekty', 15]] as const) {
+    await click(typeBox(page, type), `${type} off`);
+    assert.equal((await eventually(() => drawnEdges(page), (e) => e.length === n, 3000)).length, n, `${type} off: ${n} edges`);
     const e = await drawnEdges(page);
-    assert.equal(new Set(e.map((x) => x.pair)).size, e.length, `${kind} off: one edge per pair`);
-    assert.deepEqual(offStyle(await edgePaints(page), muted), [], `${kind} off: every edge still drawn is the same line`);
-    await click(kindBox(page, kind), `${kind} on`);
+    assert.equal(new Set(e.map((x) => x.pair)).size, e.length, `${type} off: one edge per pair`);
+    assert.deepEqual(offStyle(await edgePaints(page), muted), [], `${type} off: every edge still drawn is the same line`);
+    await click(typeBox(page, type), `${type} on`);
     await sleep(400);
   }
 });
@@ -162,7 +160,7 @@ test('fr_grp_01_ac46_every_edge_one_solid_muted_line_in_the_panel', async ({ pag
   const muted = await tokenColour(page, 'muted');
   const e = await eventually(() => drawnEdges(page, GP(page)), (x) => x.length === 11, 3000);
   assert.equal(e.length, 11, `11 edges in the panel (got ${e.length})`);
-  assert.deepEqual(offStyle(await edgePaints(page, GP(page)), muted), [], 'every panel edge has the same stroke (1.5 in the SVG\'s units), no dash, --muted');
+  assert.deepEqual(offStyle(await edgePaints(page, GP(page)), muted), [], 'every panel edge has the same stroke (1 px, R244), no dash, --muted');
 });
 
 test('fr_grp_01_ac46_every_edge_one_solid_muted_line_highlight', async ({ page }) => {
@@ -178,8 +176,9 @@ test('fr_grp_01_ac46_every_edge_one_solid_muted_line_highlight', async ({ page }
   const touching = paints.filter((p) => p.pair.split('|').includes(r));
   const others = paints.filter((p) => !p.pair.split('|').includes(r));
   assert.ok(touching.length >= 1, 'edges touch Rozpočet');
-  assert.deepEqual(touching.filter((p) => p.stroke !== hl || Math.abs(p.width - 1.5) > 0.01).map((p) => p.pair), [], 'the selected node\'s edges are --hl at 1.5 px (D-1178)');
-  assert.deepEqual(others.filter((p) => p.opacity !== 0.35 || p.stroke !== muted).map((p) => `${p.pair} ${p.opacity} ${p.stroke}`), [], 'the other edges stay --muted at 0.35 opacity');
+  // GR-1 (R244; D-2847): the accent is 1.4 px (was 1.5); the other edges are dimmed to element opacity 0.25 (was 0.35).
+  assert.deepEqual(touching.filter((p) => p.stroke !== hl || Math.abs(p.width - 1.4) > 0.01).map((p) => p.pair), [], 'the selected node\'s edges are --hl at 1.4 px (D-1178, D-2847)');
+  assert.deepEqual(others.filter((p) => p.opacity !== 0.25 || p.stroke !== muted).map((p) => `${p.pair} ${p.opacity} ${p.stroke}`), [], 'the other edges stay --muted at 0.25 opacity');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-47
@@ -200,7 +199,7 @@ test('fr_grp_01_ac47_wheel_pans_the_full_view', async ({ page }) => {
     await sleep(250);
     const b = await positions(page);
     assert.deepEqual(movedBy(a, b, -dx, -dy), [], `a wheel of (${dx}, ${dy}) over the empty canvas moves every node by (${-dx}, ${-dy}) ± 1 px (D-1180)`);
-    assert.ok(Math.abs((await scaleOf(page)) - s0) < 0.005, `(${dx}, ${dy}): no zoom (the centre's circle stays 68 px)`);
+    assert.ok(Math.abs((await scaleOf(page)) - s0) < 0.005, `(${dx}, ${dy}): no zoom (the centre's mark keeps its size)`);
     assert.equal(await wheelAt(page, e.x, e.y, dx, dy), true, `(${dx}, ${dy}): the wheel event is defaultPrevented`);
     await sleep(200);
   }
@@ -249,15 +248,7 @@ test('fr_grp_01_ac47_wheel_pans_the_full_view', async ({ page }) => {
   await page.mouse.wheel(0, 120);
   await sleep(250);
   assert.deepEqual(movedBy(a3, await positions(page), 0, 0, 0.5), [], 'over the preview column the wheel doesn\'t pan');
-  // In the List view the wheel scrolls the tree, nothing else.
-  await click(viewBtn(page, 'List'), 'View: List');
-  const tree = await must(listTree(page), 'the List view');
-  const tb = (await tree.boundingBox())!;
-  await page.mouse.move(tb.x + tb.width / 2, tb.y + 10);
-  await page.mouse.wheel(0, 120);
-  await sleep(250);
-  assert.ok(await seen(listTree(page), 300), 'the List view stays');
-  assert.equal(await navCount(core), n0, 'no navigation from the wheel over the tree');
+  // GR-1 (D-2830): no List view, so its step (the wheel scrolls the tree) goes.
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-48
@@ -330,7 +321,7 @@ test('fr_grp_01_ac49_wheel_pans_and_zooms_the_panel', async ({ page }) => {
   await page.setViewportSize(VIEWPORT);
   const core = await openPanel(page, P.plan, { previewMode: 'click' });
   assert.equal((await eventually(() => drawn(page, GP(page)), (d) => d.length === 10, 4000)).length, 10, 'Plán in the panel');
-  const s = await pScale(page, P.plan);
+  const s = await scaleOf(page, GP(page));
   const tp = graphPanel(page);
   const tabTop = () => tp.first().evaluate((e) => (e as HTMLElement).scrollTop);
   const note0 = await page.evaluate(() => { const m = document.querySelector('main'); const sc = [m, ...(m ? [...m.querySelectorAll('*')] : [])].find((e) => e && (e as HTMLElement).scrollHeight > (e as HTMLElement).clientHeight + 1 && /(auto|scroll)/.test(getComputedStyle(e as HTMLElement).overflowY)) as HTMLElement | undefined; const sel = getSelection(); return { top: sc?.scrollTop ?? -1, anchor: sel?.anchorOffset ?? -1 }; });
@@ -343,7 +334,7 @@ test('fr_grp_01_ac49_wheel_pans_and_zooms_the_panel', async ({ page }) => {
     await page.mouse.wheel(dx, dy);
     await sleep(250);
     assert.deepEqual(movedBy(a, await positions(page, GP(page)), -dx, -dy), [], `panel: a wheel of (${dx}, ${dy}) pans by (${-dx}, ${-dy}) (AC-47 at scale s)`);
-    assert.ok(Math.abs((await pScale(page, P.plan)) - s) < 0.005, `panel (${dx}, ${dy}): no zoom`);
+    assert.ok(Math.abs((await scaleOf(page, GP(page))) - s) < 0.005, `panel (${dx}, ${dy}): no zoom`);
   }
   await page.mouse.wheel(-400, 0);
   await sleep(500);
@@ -360,7 +351,7 @@ test('fr_grp_01_ac49_wheel_pans_and_zooms_the_panel', async ({ page }) => {
   let r = await wholePixelCentre(page, P.rozpocet, GP(page));
   const zoomed = async (what: string, want: number) => {
     await sleep(250);
-    const got = await pScale(page, P.plan);
+    const got = await scaleOf(page, GP(page));
     assert.ok(Math.abs(got - want) < 0.01, `panel ${what}: zoom ${want} (got ${got})`);
     const q = await centreOf(page, P.rozpocet, GP(page));
     assert.ok(Math.abs(q.x - r.x) <= 1 && Math.abs(q.y - r.y) <= 1, `panel ${what}: around the pointer (${JSON.stringify(r)} → ${JSON.stringify(q)})`);
@@ -373,11 +364,11 @@ test('fr_grp_01_ac49_wheel_pans_and_zooms_the_panel', async ({ page }) => {
   await zoomed('pinch', s * 1.25);
   for (let i = 0; i < 30; i++) await wheelAt(page, r.x, r.y, 0, -120, { meta: true });
   await sleep(250);
-  assert.ok(Math.abs((await pScale(page, P.plan)) - 4) < 0.01, 'panel: at most 400 %');
+  assert.ok(Math.abs((await scaleOf(page, GP(page))) - 4) < 0.01, 'panel: at most 400 %');
   r = await centreOf(page, P.rozpocet, GP(page));
   for (let i = 0; i < 40; i++) await wheelAt(page, r.x, r.y, 0, 120, { meta: true });
   await sleep(250);
-  assert.ok(Math.abs((await pScale(page, P.plan)) - 0.25) < 0.01, 'panel: at least 25 %');
+  assert.ok(Math.abs((await scaleOf(page, GP(page))) - 0.25) < 0.01, 'panel: at least 25 %');
   assert.equal((await core.graphCalls()).length, g0, 'no graph_neighbourhood');
   assert.equal(await core.writes(), 0, 'no write');
 });
@@ -394,36 +385,6 @@ test('fr_grp_01_ac49_wheel_pans_and_zooms_the_panel_any_wheel_hides_a_hover_popo
   await sleep(100);
   assert.equal(await anyPreviewDialog(page).count(), 0, 'a plain wheel over the canvas hides the hover popover at once (R126 as changed)');
 });
-
-// ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-35
-
-/** Line samples inside `group`: svg / line / path elements, and thin elements drawn with a border or a background. */
-async function samples(group: Locator): Promise<string[]> {
-  return group.first().evaluate((g) => {
-    const out: string[] = [];
-    for (const e of g.querySelectorAll('*') as NodeListOf<HTMLElement>) {
-      const tag = e.tagName.toLowerCase();
-      if (tag === 'svg' || tag === 'line' || tag === 'path') { out.push(tag); continue; }
-      if (tag === 'input' || e.getAttribute('role') === 'checkbox') continue;
-      const s = getComputedStyle(e);
-      const r = e.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) continue;
-      const bg = s.backgroundColor !== 'rgba(0, 0, 0, 0)' && s.backgroundColor !== 'transparent' || s.backgroundImage !== 'none';
-      const border = ['Top', 'Bottom'].some((side) => parseFloat((s as any)[`border${side}Width`]) > 0 && (s as any)[`border${side}Style`] !== 'none');
-      const thin = r.height <= 6 && r.width >= 8;
-      if (thin && (bg || border)) out.push(`${tag}.${e.className} ${Math.round(r.width)}×${Math.round(r.height)}`);
-    }
-    return out;
-  });
-}
-async function onlyFour(group: Locator, where: string) {
-  const names = await group.first().evaluate((g) => ([...g.querySelectorAll('input[type="checkbox"], [role="checkbox"]')] as HTMLElement[]).map((e) => {
-    const id = e.getAttribute('id');
-    return (e.getAttribute('aria-label') ?? (id ? document.querySelector(`label[for="${id}"]`)?.textContent : null) ?? e.closest('label')?.textContent ?? '').replace(/\s+/g, ' ').trim();
-  }));
-  assert.deepEqual(names, ['Links', 'Relations', 'Embeds', 'Tags'], `${where}: exactly four checkboxes, each with its label`);
-  assert.deepEqual(await samples(group), [], `${where}: no line sample (no svg, line, path, nor a border or background drawn as a line)`);
-}
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-06 AC-11
 

@@ -64,19 +64,23 @@ export function footerText(count: number, mode: 'click' | 'hover' | 'off' = 'cli
 
 /** D-1031, D-1047: the largest scale in [0.25, 1] at which every node's box (at 100 %), scaled about the canvas centre
  *  (where the centre is pinned), lies inside `size` with `margin`. */
-export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey, { w: number; top: number; bottom: number }>, size: { width: number; height: number }, margin = 12): number {
+export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey, { w: number; top: number; bottom: number; lw?: number; lbelow?: number }>, size: { width: number; height: number }, margin = 12): number {
+  // Boxes scale with the zoom; a label's `lw` / `lbelow` are screen pixels and don't (R243, D-2884): the largest zoom
+  // ≤ 100 % that keeps every node inside the margin, found by bisection (the extent only grows with the zoom).
   const cx = size.width / 2, cy = size.height / 2;
-  let s = 1;
-  const limit = (room: number, extent: number) => {
-    if (extent > 0) s = Math.min(s, Math.max(0, room) / extent);
+  const fits = (s: number) => {
+    for (const [k, p] of positions) {
+      const b = nodeBoxes.get(k);
+      if (!b) continue;
+      const dx = p.x - cx, dy = p.y - cy;
+      const half = Math.max(s * b.w / 2, (b.lw ?? 0) / 2);
+      if (s * dx - half < margin - cx - 1e-9 || s * dx + half > size.width - margin - cx + 1e-9) return false;
+      if (s * (dy - b.top) < margin - cy - 1e-9 || s * (dy + b.bottom) + (b.lbelow ?? 0) > size.height - margin - cy + 1e-9) return false;
+    }
+    return true;
   };
-  for (const [k, p] of positions) {
-    const b = nodeBoxes.get(k);
-    if (!b) continue;
-    limit(cx - margin, cx - p.x + b.w / 2);
-    limit(size.width - margin - cx, p.x - cx + b.w / 2);
-    limit(cy - margin, cy - p.y + b.top);
-    limit(size.height - margin - cy, p.y - cy + b.bottom);
-  }
-  return Math.min(1, Math.max(0.25, s));
+  if (fits(1)) return 1;
+  let lo = 0, hi = 1;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+  return Math.min(1, Math.max(0.25, lo));
 }

@@ -40,14 +40,33 @@ export function shapeHalf(n: ModelNode, scale: CanvasScale = 'full'): { w: numbe
   return { w: b.w / 2 + 0.75, h: b.h / 2 + 0.75 };
 }
 
-/** A node's box with its label at 100 %: width, and extent above and below its centre (for Fit, D-985). */
-export function nodeBox(n: ModelNode, scale: CanvasScale = 'full'): { w: number; top: number; bottom: number } {
+/** A node's box for Fit (D-985): the mark (with the centre's ring) in layout units, `w`, `top`, `bottom` around its
+ *  centre; and the label in screen pixels, `lw` wide and `lbelow` below the mark, since labels keep 11.5 px on screen
+ *  at every zoom (R243, D-2848, D-2884). */
+export type NodeBox = { w: number; top: number; bottom: number; lw?: number; lbelow?: number };
+export function nodeBox(n: ModelNode, scale: CanvasScale = 'full'): NodeBox {
   const b = markBox(n, scale);
   if (n.node.typeKey === 'tag') return { w: b.w + 8, top: b.h / 2 + 4, bottom: b.h / 2 + 4 };
   const text = cutTitle(n.node.title, n.node.depth);
-  const lw = textWidth(text, LABEL.font, n.node.depth <= 1 ? LABEL.weightNear : LABEL.weightFar);
+  const lw = textWidth(text, LABEL.font, n.node.depth <= 1 ? LABEL.weightNear : LABEL.weightFar) + 2 * LABEL.halo;
   const ring = n.centre ? CENTRE_RING.gap + CENTRE_RING.width : 0;
-  return { w: Math.max(b.w + 2 * ring, lw + 4), top: b.h / 2 + ring, bottom: b.h / 2 + LABEL.gap + LABEL.font * 1.4 };
+  return { w: b.w + 2 * ring, top: b.h / 2 + ring, bottom: b.h / 2 + ring, lw, lbelow: LABEL.gap + LABEL.font * 1.4 };
+}
+
+/** The screen extent of `boxes` at `zoom` (layout point × zoom, origin kept): left, right, top, bottom. Labels count
+ *  at their screen size below 100 % and as if scaled above it (D-985's fit kept its room for them), so a fit never
+ *  lets a label out and never zooms in further than G1's. */
+export function screenExtent(positions: Map<NodeKey, { x: number; y: number }>, boxes: Map<NodeKey, NodeBox>, zoom: number): { l: number; r: number; t: number; b: number } | null {
+  let l = Infinity, r = -Infinity, t = Infinity, b = -Infinity;
+  for (const [k, p] of positions) {
+    const x = boxes.get(k);
+    if (!x) continue;
+    const lz = Math.max(1, zoom);
+    const half = Math.max(zoom * x.w / 2, lz * (x.lw ?? 0) / 2);
+    l = Math.min(l, zoom * p.x - half); r = Math.max(r, zoom * p.x + half);
+    t = Math.min(t, zoom * (p.y - x.top)); b = Math.max(b, zoom * (p.y + x.bottom) + lz * (x.lbelow ?? 0));
+  }
+  return l < r ? { l, r, t, b } : null;
 }
 
 const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]';
@@ -163,7 +182,10 @@ export function GraphCanvas(p: CanvasProps) {
     return () => { document.removeEventListener('focusin', away, true); document.removeEventListener('pointerdown', away, true); };
   }, [held]);
   // R244 (R120): the highlight follows the selected node, else the hovered or focused one.
-  const pointed = p.hovered ?? focusedNode;
+  // FR-GRP-06 AC-8 (BP-5): the focus a closing preview hands back to its node doesn't light the highlight; the next
+  // focus move does.
+  const [quiet, setQuiet] = useState<NodeKey | null>(null);
+  const pointed = p.hovered ?? (focusedNode !== quiet ? focusedNode : null);
   const hlKey = p.selected ?? pointed;
   const hl = useMemo(() => highlightSets(hlKey, model), [hlKey, model]);
   const bySort = useMemo(() => new Map(model.nodes.map((n) => [n.sortKey, n])), [model]);
@@ -292,7 +314,7 @@ export function GraphCanvas(p: CanvasProps) {
               onPointerEnter: () => { p.onHover(n.key); p.onNodePointer?.(n, true); },
               onPointerMove: () => p.onNodePointer?.(n, true),
               onPointerLeave: () => { p.onHover(null); p.onNodePointer?.(n, false); },
-              onFocus: () => { setFocusedNode(n.key); setHeld(null); p.onFocusKey?.(n.key); },
+              onFocus: () => { setQuiet(held === n.key ? n.key : null); setFocusedNode(n.key); setHeld(null); p.onFocusKey?.(n.key); },
               onBlur: (e: React.FocusEvent) => {
                 const to = e.relatedTarget as Element | null;
                 if (to?.closest?.('[data-preview-popover]')) setHeld(n.key);
@@ -312,6 +334,7 @@ export function GraphCanvas(p: CanvasProps) {
               return (
                 <g key={n.key} {...common} data-tag-key={n.node.tagKey ?? ''} data-path={undefined}>
                   <rect data-node-mark="" x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} className="graph-pill" style={{ fill: c ? `var(--type-${c}-bg)` : 'var(--hover)', stroke: c ? `var(--type-${c})` : 'var(--muted)' }} />
+                  {selected && <rect data-selection-ring="" x={-w / 2 - CENTRE_RING.gap} y={-h / 2 - CENTRE_RING.gap} width={w + 2 * CENTRE_RING.gap} height={h + 2 * CENTRE_RING.gap} rx={h / 2 + CENTRE_RING.gap} className="graph-centre-ring" />}
                   {focusRing && <rect x={-w / 2 - 5.5} y={-h / 2 - 5.5} width={w + 11} height={h + 11} rx={h / 2 + 5.5} className="graph-focus-ring" />}
                   {hoverEl}
                   <text className="graph-pill-text" data-user-content="" textAnchor="middle" dominantBaseline="central" style={{ fill: c ? `var(--type-${c})` : 'var(--muted)', fontSize: pill.font }}>{cutToWidth(text, pill.font, 600, w - 4)}</text>
@@ -345,6 +368,11 @@ export function GraphCanvas(p: CanvasProps) {
                 {n.centre && (dot
                   ? <circle data-centre-ring="" r={w / 2 + cr} className="graph-centre-ring" />
                   : <rect data-centre-ring="" x={-w / 2 - cr} y={-h / 2 - cr} width={w + 2 * cr} height={h + 2 * cr} rx={TILE_RADIUS + cr} className="graph-centre-ring" />)}
+                {/* FR-UX-08 AC-3 (unchanged by GR-1): a selected node keeps an `--hl` ring, drawn as the centre's (CP-2);
+                    the centre's own ring already marks it. */}
+                {selected && !n.centre && (dot
+                  ? <circle data-selection-ring="" r={w / 2 + CENTRE_RING.gap} className="graph-centre-ring" />
+                  : <rect data-selection-ring="" x={-w / 2 - CENTRE_RING.gap} y={-h / 2 - CENTRE_RING.gap} width={w + 2 * CENTRE_RING.gap} height={h + 2 * CENTRE_RING.gap} rx={TILE_RADIUS + CENTRE_RING.gap} className="graph-centre-ring" />)}
                 {focusRing && (dot
                   ? <circle r={w / 2 + cr + 5.5} className="graph-focus-ring" />
                   : <rect x={-w / 2 - cr - 5.5} y={-h / 2 - cr - 5.5} width={w + 2 * (cr + 5.5)} height={h + 2 * (cr + 5.5)} rx={TILE_RADIUS + cr + 5.5} className="graph-focus-ring" />)}
@@ -358,7 +386,7 @@ export function GraphCanvas(p: CanvasProps) {
                     </g>
                   )}
                   {/* R243: the halo is 3.5 px on screen; the text's own width undoes the zoom (the group states the on-screen value). */}
-                  <text data-user-content="" textAnchor="middle" dominantBaseline="hanging" style={{ strokeWidth: LABEL.halo / zoom }}>{label}</text>
+                  <text data-user-content="" textAnchor="middle" dominantBaseline="text-before-edge" style={{ strokeWidth: LABEL.halo / zoom }}>{label}</text>
                 </g>
               </g>
             );

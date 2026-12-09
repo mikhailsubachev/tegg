@@ -14,10 +14,10 @@ import { pseudoLocale } from './helpers';
 import {
   NFD, P, TITLE, allBtn, atDepth, banner, callsOf, canvas, canvasCentre, centerHereBtn, checked, click, clickEmpty, clickNode, depthBtn,
   depthGroup, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, filters, filtersBtn, fitBtn, flat, fullState, graphHeading, graphRoute, graphVault,
-  headingIs, headingText, hiddenStatus, isDisabled, kindBox, kindsGroup, loadingStatus, main, mainName, mainText, marks, must, nfc, nodeAt,
+  headingIs, headingText, hiddenStatus, isDisabled, loadingStatus, main, mainName, mainText, marks, must, nfc, nodeAt,
   nodeOf, nodePaint, noneBtn, opacity, openBtn, openGraph, pairOf, positions, pressed, previewCol, recenterBtn, routeReady, runCommand,
   samePlaces, seen, sizeBox, sleep, startGraph, tagNode, textOf, titleTab, tokenColour, typeBox, typeRows, typesGroup, ui, uiWrites,
-  waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH,
+  waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, graphLabels, labelInvariants, markBox,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -163,8 +163,8 @@ test('fr_grp_01_ac3_one_edge_per_pair_one_style', async ({ page }) => {
     assert.equal(e?.style, style, `${a} – ${b}: data-style ${style}`);
     const cs = await edgeStyle(page, a, b);
     assert.ok(cs, `${a} – ${b}: computed style`);
-    // D-1167: every edge is one 1.5 px solid line in --muted.
-    assert.equal(parseFloat(cs!.width), 1.5, `${a} – ${b}: 1.5 px`);
+    // GR-1 (R244; D-2832, D-2847): every edge is one 1 px solid line in --muted (was 1.5 px, D-1167).
+    assert.equal(parseFloat(cs!.width), 1, `${a} – ${b}: 1 px`);
     assert.ok(cs!.dash === 'none' || cs!.dash === '', `${a} – ${b}: solid`);
     assert.equal(cs!.stroke, muted, `${a} – ${b}: --muted`);
   }
@@ -184,7 +184,8 @@ test('fr_grp_01_ac15_cap_keeps_the_most_connected_150', async ({ page }) => {
   for (let n = 1; n <= 29; n++) assert.ok(keys.includes(nfc(`Pages/Hub/Uzel ${String(n).padStart(2, '0')}-c.md`)), `Uzel ${n}-c is drawn`);
   assert.ok(await headingIs(page, 'Local graph of Rozcestník · 150 of 161 objects'), `heading: ${await headingText(page)}`);
   const b = flat(await textOf(banner(page)));
-  assert.ok(b.includes('161 objects at depth 2.') && b.includes('Showing the 150 most connected; labels hidden.'), `banner: ${b}`);
+  // GR-1 (D-2856): the banner no longer mentions hidden labels; labels follow R243.
+  assert.ok(b.includes('161 objects at depth 2.') && b.includes('Showing the 150 most connected.') && !/labels hidden/.test(b), `banner: ${b}`);
   await must(main(page).getByRole('button', { name: 'Filter types…', exact: true }), '`Filter types…`');
   await must(main(page).getByRole('button', { name: 'Show all', exact: true }), '`Show all`');
   await click(main(page).getByRole('button', { name: 'Filter types…', exact: true }), 'Filter types…');
@@ -222,24 +223,15 @@ test('fr_grp_01_ac17_depth_one_is_never_cut', async ({ page }) => {
   assert.equal((await waitDrawn(page, 161, 6000)).length, 161, 'depth 1: all 161 nodes');
   assert.equal((await drawnEdges(page)).length, 160, '160 edges');
   assert.ok(!(await seen(banner(page), 500)), 'no banner');
-  assert.equal(await nodeLabelsShown(page), 1, 'labels hidden (above 60), except the centre');
+  // GR-1 (R243; D-2848, D-2856): no label-by-count rule; labels by priority, never overlapping, the centre's always shown.
+  assert.deepEqual(labelInvariants(await graphLabels(page), [nfc(P.siroky)]), [], 'labels follow R243');
   await depth(page, 2, 161);
   const b = flat(await textOf(banner(page)));
-  assert.ok(b.includes('241 objects at depth 2.') && b.includes('Showing the 161 most connected; labels hidden.'), `banner: ${b}`);
+  assert.ok(b.includes('241 objects at depth 2.') && b.includes('Showing the 161 most connected.') && !/labels hidden/.test(b), `banner: ${b}`); // D-2856
   await must(main(page).getByRole('button', { name: 'Depth 1 · 161', exact: true }), '`Depth 1 · 161`');
   await click(main(page).getByRole('button', { name: 'Show all', exact: true }), 'Show all');
   assert.equal((await waitDrawn(page, 241, 5000)).length, 241, 'Show all draws 241');
 });
-
-/** Labels shown: the number of drawn nodes whose label element is visible. */
-async function nodeLabelsShown(page: Page): Promise<number> {
-  return main(page).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).filter((g) => {
-    const t = g.querySelector('text');
-    if (!t) return false;
-    const s = getComputedStyle(t);
-    return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0 && t.getBoundingClientRect().width > 0;
-  }).length).catch(() => -1);
-}
 
 test('fr_grp_01_ac19_seeded_layout_centre_pinned_at_rest', async ({ page, browser }) => {
   const net: string[] = [];
@@ -357,7 +349,7 @@ test('fr_grp_01_ac27_narrow_window_filters_popover_and_preview_overlay', async (
   assert.equal(await btn.getAttribute('aria-expanded'), 'false', 'aria-expanded false');
   await btn.click();
   await must(typesGroup(page), 'the popover with the Types fieldset');
-  await must(kindsGroup(page), 'and Connections');
+  // GR-1 (R246; D-2830): no Connections fieldset in the popover.
   assert.equal(await btn.getAttribute('aria-expanded'), 'true', 'aria-expanded true');
   await page.keyboard.press('Escape');
   assert.ok(await absent(typesGroup(page), 1000), 'Esc closes it');
@@ -374,8 +366,9 @@ test('fr_grp_01_ac27_narrow_window_filters_popover_and_preview_overlay', async (
   assert.deepEqual(after, before, 'the canvas keeps its size');
   const col = await previewCol(page).boundingBox();
   assert.ok(col && before && Math.abs(col.x + col.width - (before.x + before.width)) <= 1, 'from the right edge');
-  const node = await nodeAt(page, P.rozpocet).boundingBox();
-  assert.ok(node && col && node.x + node.width <= col.x, 'the node stays visible');
+  // GR-1 (R243; D-2885): the label is its own `[data-graph-label]`, not part of the node's mark; the mark stays visible.
+  const node = await nodeAt(page, P.rozpocet).locator('[data-node-mark]').boundingBox();
+  assert.ok(node && col && node.x + node.width <= col.x, `the node stays visible: node ${JSON.stringify(node)}, column x ${col?.x}`);
   await page.keyboard.press('Escape');
   assert.ok(await absent(previewCol(page), 1000), 'Esc closes the preview overlay');
   await page.setViewportSize({ width: 1440, height: 980 });
@@ -439,12 +432,7 @@ test('fr_grp_02_ac4_all_none_and_all_hidden', async ({ page }) => {
   await click(noneBtn(page), 'None');
   await click(allBtn(page), 'All');
   assert.equal((await waitDrawn(page, 10)).length, 10, '`All` ticks every type');
-  for (const k of ['Links', 'Relations', 'Embeds', 'Tags'] as const) await click(kindBox(page, k), `${k} off`);
-  await waitDrawn(page, 1);
-  assert.ok((await mainText(page)).includes('All 9 linked objects are hidden by the filters.'), 'the filters text (D-991)');
-  await click(main(page).getByRole('button', { name: 'Show everything', exact: true }), 'Show everything');
-  assert.equal((await waitDrawn(page, 10)).length, 10, 'every type and kind back on');
-  for (const k of ['Links', 'Relations', 'Embeds', 'Tags'] as const) assert.equal(await checked(kindBox(page, k)), true, `${k} on`);
+  // GR-1 (D-2830, D-2845): no connection kinds, so the kinds part (`Show everything`) goes.
   await depth(page, 2, 19);
   await click(noneBtn(page), 'None at depth 2');
   await waitDrawn(page, 1);
@@ -455,12 +443,11 @@ test('fr_grp_02_ac5_filters_remembered_per_view_and_vault', async ({ page, brows
   const core = await openGraph(page, P.plan);
   await click(typeBox(page, 'Tags'), 'untick Tags');
   await waitDrawn(page, 8);
-  await click(kindBox(page, 'Relations'), 'Relations off');
-  await waitDrawn(page, 8);
+  // GR-1 (D-2830, D-2845): no kinds; only hiddenTypes is stored.
   const w = await uiWrites(core);
-  assert.equal(w.length, 2, 'one write per change');
+  assert.equal(w.length, 1, 'one write per change');
   const full = await fullState(core);
-  assert.deepEqual([full?.hiddenTypes, full?.hiddenKinds], [['tag'], ['relation']], 'the hidden keys under graph.full (D-977)');
+  assert.deepEqual([full?.hiddenTypes, full?.hiddenKinds], [['tag'], undefined], 'the hidden types under graph.full (D-977), no hiddenKinds');
   assert.ok(!JSON.stringify(await core.uiState()).includes('"panel"'), 'graph.panel is never written by the full view');
   const kniha = 'version: 1\nname: Kniha\nplural: Knihy\nsystem: false\nfolder: Knihy\nicon: book\ncolor: blue\nreview: false\npreview: []\nattributes: []\n';
   const p2 = await browser.newPage();
@@ -469,8 +456,9 @@ test('fr_grp_02_ac5_filters_remembered_per_view_and_vault', async ({ page, brows
   const c2 = await openGraph(p2, P.den, { uiState: stored, vault: graphVault({ edit: (f) => { f['.tegg/types/kniha.yml'] = kniha; } }) });
   assert.equal(await checked(typeBox(p2, 'Tags')), false, 'Tags stays hidden for another centre');
   assert.equal(await checked(typeBox(p2, 'Knihy')), true, 'a type created later is visible');
-  await click(kindBox(p2, 'Links'), 'Links off');
-  await sleep(300);
+  // GR-1: a write that doesn't touch the types (no Links toggle any more: `Size nodes by links`) keeps the unknown key.
+  await click(sizeBox(p2), 'Size nodes by links');
+  await eventually(async () => (await uiWrites(c2)).length, (n) => n > 0, 2000);
   assert.deepEqual((await fullState(c2))?.hiddenTypes, ['tag', 'neznámý'], 'an unknown key is ignored and kept');
   await p2.close();
   const p3 = await browser.newPage();
@@ -481,16 +469,19 @@ test('fr_grp_02_ac5_filters_remembered_per_view_and_vault', async ({ page, brows
 
 test('fr_grp_02_ac6_filter_change_keeps_positions_and_selection', async ({ page }) => {
   await openGraph(page, P.plan);
-  await depth(page, 2, 19);
+  // GR-1 (D-2852, D-2882): positions are kept only above 14 drawn nodes (crossing 14 lays out fresh; up to 14 is the
+  // ring), so the filter change is made at depth 3, where the graph stays above 14 without Tags.
+  await depth(page, 3, 22);
   const before = await positions(page);
   await clickNode(page, P.rozpocet);
   await click(typeBox(page, 'Tags'), 'untick Tags');
-  await waitDrawn(page, 14);
+  const left = await eventually(() => drawnKeys(page), (k) => k.length > 0 && !k.some((x) => x.startsWith('tag:')), 4000);
+  assert.ok(left.length > 14, `setup: above 14 nodes without Tags (got ${left.length})`);
   const after = await positions(page);
   assert.deepEqual(samePlaces(before, after, 0.5, Object.keys(after)), [], 'nodes present before and after keep their positions (± 0.5 px)');
   assert.ok((await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'the selection stays while Rozpočet is drawn');
   await click(typeBox(page, 'Projekty'), 'untick Projekty');
-  await waitDrawn(page, 11);
+  await eventually(() => drawnKeys(page), (k) => !k.includes(nfc(P.rozpocet)), 4000);
   assert.ok(!(await drawn(page)).some((n) => n.selected), 'the selection clears when the node is no longer drawn');
   await must(previewCol(page).getByText('Click a node to preview it', { exact: true }), 'the column\'s empty state');
 });
@@ -505,15 +496,17 @@ test('fr_grp_03_ac1_click_selects_highlights_and_previews', async ({ page }) => 
   assert.ok((await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'data-selected on Rozpočet');
   const near = [P.plan, P.jana, P.vydaje, 'tag:účty', 'tag:finance', P.zapis, P.rozpocet].map(nfc);
   for (const k of await drawnKeys(page)) {
-    const o = await eventually(() => opacity(page, k), (x) => x === (near.includes(k) ? 1 : 0.3), 1000);
-    assert.equal(o, near.includes(k) ? 1 : 0.3, `${k}: opacity ${near.includes(k) ? 1 : 0.3}`);
+    // GR-1 (R244; D-2847): dimmed nodes at 0.25 (was 0.3).
+    const o = await eventually(() => opacity(page, k), (x) => x === (near.includes(k) ? 1 : 0.25), 1000);
+    assert.equal(o, near.includes(k) ? 1 : 0.25, `${k}: opacity ${near.includes(k) ? 1 : 0.25}`);
   }
   const hl = await tokenColour(page, 'hl');
   for (const [a, b] of EDGES_D2) {
     const touches = a === P.rozpocet || b === P.rozpocet;
     const s = await edgeStyle(page, a, b);
+    // GR-1 (R244; D-2847): the other edges at element opacity 0.25 (was 0.35).
     if (touches) assert.equal(s?.stroke, hl, `${a}–${b}: --hl`);
-    else assert.equal(s?.opacity, 0.35, `${a}–${b}: 0.35`);
+    else assert.equal(s?.opacity, 0.25, `${a}–${b}: 0.25`);
   }
   await must(previewCol(page).locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), 'the column previews Rozpočet');
   await clickNode(page, P.jana);
@@ -570,7 +563,8 @@ for (const mode of ['click'] as const) {
     await page.mouse.move(box!.x + box!.width / 2, box!.y + 10);
     await sleep(1600);
     assert.ok(!(await seen(page.locator('[data-preview-path]'), 200)), 'hovering never opens a preview in G1');
-    assert.equal(await eventually(() => opacity(page, P.den), (x) => x === 0.3, 1000), 0.3, 'hovering Rozpočet dims Den, not its neighbour');
+    // GR-1 (D-2847): dimmed at 0.25 (was 0.3).
+    assert.equal(await eventually(() => opacity(page, P.den), (x) => x === 0.25, 1000), 0.25, 'hovering Rozpočet dims Den, not its neighbour');
     assert.equal(await opacity(page, P.plan), 1, 'and keeps Plán, its neighbour');
     assert.ok(!(await drawn(page)).some((n) => n.selected), 'hover doesn\'t change the selection');
     await clickNode(page, P.rozpocet);
@@ -583,12 +577,14 @@ for (const mode of ['click'] as const) {
 test('fr_grp_03_ac4_g1_uses_click_mode_and_hover_highlights_neighbours', async ({ page }) => {
   await openGraph(page, P.plan);
   await depth(page, 2, 19);
-  const box = await (await must(nodeAt(page, P.jana), 'Jana')).boundingBox();
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + 10);
+  // GR-1: at depth 2 Jana is a 10 px dot (R242); point at its mark's centre.
+  const box = await (await must(nodeAt(page, P.jana).locator('[data-node-mark]'), 'Jana')).boundingBox();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
   const near = [P.jana, P.rozpocet, P.zapis].map(nfc);
   for (const k of await drawnKeys(page)) {
-    const o = await eventually(() => opacity(page, k), (x) => x === (near.includes(k) ? 1 : 0.3), 1000);
-    assert.equal(o, near.includes(k) ? 1 : 0.3, `hovering Jana: ${k} at ${near.includes(k) ? 1 : 0.3}`);
+    // GR-1 (D-2847): dimmed at 0.25 (was 0.3).
+    const o = await eventually(() => opacity(page, k), (x) => x === (near.includes(k) ? 1 : 0.25), 1000);
+    assert.equal(o, near.includes(k) ? 1 : 0.25, `hovering Jana: ${k} at ${near.includes(k) ? 1 : 0.25}`);
   }
   assert.ok(!(await drawn(page)).some((n) => n.selected), 'without selecting');
   assert.ok(!(await seen(previewCol(page).locator('[data-preview-path]'), 200)), 'nor previewing');
@@ -613,17 +609,32 @@ const TYPE_PAINT: [string, string, string][] = [
 ];
 
 test('fr_grp_05_ac1_type_icon_and_colour_per_node', async ({ page, browser }) => {
-  await openGraph(page, P.plan, { graph: { depth: 3 } });
-  await waitDrawn(page, 22);
-  const nodesNow = await drawn(page);
+  // GR-1 (R242; D-2832, D-2834): icons only up to 14 drawn nodes (tiles); dots carry none. Depth 2 without Tags draws 14
+  // tiles; depth 3 (22) draws dots in the type colour.
+  await openGraph(page, P.plan, { graph: { depth: 2, hiddenTypes: ['tag'] } });
+  await waitDrawn(page, 14);
+  const tiles = await drawn(page);
   for (const [k, icon, colour] of TYPE_PAINT) {
-    const n = nodesNow.find((x) => x.key === nfc(k));
-    assert.equal(n?.icon, icon, `${k}: data-icon ${icon}`);
+    const n = tiles.find((x) => x.key === nfc(k));
+    if (!n) continue; // depth 3 (Projekt Beta, Nápad na výlet): checked as dots below
+    assert.equal(n.icon, icon, `${k}: data-icon ${icon}`);
     const paint = await nodePaint(page, k);
     assert.equal(paint?.fill, await tokenColour(page, `type-${colour}-bg`), `${k}: fill --type-${colour}-bg`);
     assert.equal(paint?.stroke, await tokenColour(page, `type-${colour}`), `${k}: border --type-${colour}`);
     assert.equal(paint?.icon, await tokenColour(page, `type-${colour}`), `${k}: icon --type-${colour}`);
   }
+  assert.equal(TYPE_PAINT.filter(([k]) => tiles.some((x) => x.key === nfc(k))).length, 14, 'setup: 14 of them drawn as tiles');
+  const p1 = await browser.newPage();
+  await openGraph(p1, P.plan, { graph: { depth: 3 } });
+  await waitDrawn(p1, 22);
+  const dots = await drawn(p1);
+  for (const [k, , colour] of TYPE_PAINT) {
+    const n = dots.find((x) => x.key === nfc(k));
+    assert.equal(n?.icon, null, `${k}: a dot carries no icon (D-2834)`);
+    const paint = await nodePaint(p1, k);
+    assert.equal(paint?.fill, await tokenColour(p1, `type-${colour}`), `${k}: dot fill --type-${colour}`);
+  }
+  await p1.close();
   const p2 = await browser.newPage();
   const vault = graphVault({ edit: (f) => { f[P.rozpocet] = f[P.rozpocet].replace('title: Rozpočet 2027\n', 'title: Rozpočet 2027\nicon: rocket\ncover: "[[graf.png]]"\n'); } });
   await openGraph(p2, P.plan, { vault });
@@ -644,22 +655,27 @@ test('fr_grp_05_ac2_filter_list_is_the_legend', async ({ page }) => {
 test('fr_grp_05_ac3_labels_below_nodes_and_zoom', async ({ page }) => {
   await openGraph(page, P.plan, { graph: { depth: 2 } });
   await waitDrawn(page, 19);
+  // GR-1 (R243; D-2832, D-2848): the 4 px gap stands; the style is R243's (11.5 px on screen, 500 at depth 0–1, 400
+  // deeper) instead of 14 / 12 / 11 px and 650. Labels are `[data-graph-label]`; the gap is measured from the mark
+  // (`[data-node-mark]`, R243 "Style").
   const geo = await main(page).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).map((g) => {
-    const shape = g.querySelector('circle, rect, ellipse') as SVGGraphicsElement | null;
-    const t = g.querySelector('text') as SVGGraphicsElement | null;
+    const shape = g.querySelector('[data-node-mark]') as SVGGraphicsElement | null;
+    const l = g.querySelector('[data-graph-label]') as SVGGraphicsElement | null;
+    const t = l?.querySelector('text') as SVGGraphicsElement | null;
     const s = t ? getComputedStyle(t) : null;
+    const mark = g.querySelector('[data-node-mark]') as SVGGraphicsElement | null;
+    const zoom = mark && mark.getBBox().width > 0 ? mark.getBoundingClientRect().width / mark.getBBox().width : NaN;
     return { key: (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key')}`).normalize('NFC'), depth: Number(g.getAttribute('data-depth')),
-      shapeBottom: shape?.getBoundingClientRect().bottom ?? NaN, labelTop: t?.getBoundingClientRect().top ?? NaN, size: s ? parseFloat(s.fontSize) : NaN, weight: s?.fontWeight ?? '', tag: !!g.getAttribute('data-tag-key') };
+      shapeBottom: shape?.getBoundingClientRect().bottom ?? NaN, labelTop: t?.getBoundingClientRect().top ?? NaN, size: s ? parseFloat(s.fontSize) * zoom : NaN, weight: s?.fontWeight ?? '', tag: !!g.getAttribute('data-tag-key') };
   }));
   assert.equal(geo.length, 19, 'every node');
   for (const n of geo.filter((x) => !x.tag)) {
-    assert.ok(n.labelTop >= n.shapeBottom + 4 - 0.5, `${n.key}: label below the node (+ 4 px)`);
-    const want = n.depth === 0 ? [14, '650'] : n.depth === 1 ? [12, null] : [11, null];
-    assert.equal(n.size, want[0], `${n.key}: ${want[0]} px`);
-    if (want[1]) assert.equal(n.weight, want[1], 'the centre: 650');
+    assert.ok(n.labelTop >= n.shapeBottom + 4 - 0.5, `${n.key}: label below the node (+ 4 px): ${n.labelTop} / ${n.shapeBottom}`);
+    assert.ok(Math.abs(n.size - 11.5) < 0.1, `${n.key}: 11.5 px on screen (got ${n.size})`);
+    assert.equal(n.weight, n.depth <= 1 ? '500' : '400', `${n.key}: weight ${n.depth <= 1 ? 500 : 400}`);
   }
-  /** The zoom, from the centre's 68 px circle as drawn. */
-  const scale = () => nodeAt(page, P.plan).locator('circle').first().evaluate((c) => c.getBoundingClientRect().width / 68).catch(() => NaN);
+  /** The zoom, from the centre's mark as drawn (its screen width over its layout width). */
+  const scale = async () => (await markBox(page, P.plan))?.scale ?? NaN;
   const s0 = await scale();
   await click(zoomIn(page), 'Zoom in');
   assert.ok(Math.abs((await scale()) / s0 - 1.25) < 0.01, '× 1.25');
@@ -669,11 +685,15 @@ test('fr_grp_05_ac3_labels_below_nodes_and_zoom', async ({ page }) => {
   assert.ok(Math.abs((await scale()) - 0.25) < 0.01, 'at least 25 %');
   await click(fitBtn(page), 'Fit to screen');
   const cb = await canvas(page).boundingBox();
-  const bounds = await main(page).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).map((g) => g.getBoundingClientRect()).reduce((a, r) => ({ l: Math.min(a.l, r.left), t: Math.min(a.t, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { l: 1e9, t: 1e9, r: -1e9, b: -1e9 }));
-  assert.ok(cb && bounds.l >= cb.x + 24 - 1 && bounds.t >= cb.y + 24 - 1 && bounds.r <= cb.x + cb.width - 24 + 1 && bounds.b <= cb.y + cb.height - 24 + 1, 'Fit to screen: every node inside with a 24 px margin');
+  const boundsOf = (sel: string) => main(page).evaluate((m, q) => ([...m.querySelectorAll(q)] as SVGGraphicsElement[]).filter((e) => getComputedStyle(e).visibility !== 'hidden').map((g) => g.getBoundingClientRect()).reduce((a, r) => ({ l: Math.min(a.l, r.left), t: Math.min(a.t, r.top), r: Math.max(a.r, r.right), b: Math.max(a.b, r.bottom) }), { l: 1e9, t: 1e9, r: -1e9, b: -1e9 }), sel);
+  const inside = (bounds: { l: number; t: number; r: number; b: number }) => !!cb && bounds.l >= cb.x + 24 - 1 && bounds.t >= cb.y + 24 - 1 && bounds.r <= cb.x + cb.width - 24 + 1 && bounds.b <= cb.y + cb.height - 24 + 1;
+  const bm = await boundsOf('[data-node-mark]'), bl = await boundsOf('[data-graph-label][data-label-shown="true"] text');
+  // GR-1 (R243, §19.7): labels are separate `[data-graph-label]`s laid out at 11.5 px on screen at every zoom (D-2848);
+  // the node is its `[data-node-mark]`, so the fit is checked on the marks.
+  assert.ok(inside(bm), `Fit to screen: every node inside with a 24 px margin: marks ${JSON.stringify(bm)} labels ${JSON.stringify(bl)} canvas ${JSON.stringify(cb)}`);
   const before = await positions(page);
-  const box = await nodeAt(page, P.jana).boundingBox();
-  await page.mouse.move(box!.x + box!.width / 2, box!.y + 8);
+  const box = await nodeAt(page, P.jana).locator('[data-node-mark]').boundingBox(); // GR-1: a 10 px dot (R242)
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
   await page.mouse.down(); await page.mouse.move(box!.x + 80, box!.y + 80); await page.mouse.up();
   assert.deepEqual(samePlaces(before, await positions(page), 0.5), [], 'nodes can\'t be dragged (D-985)');
   await page.mouse.move(cb!.x + 10, cb!.y + 10);
@@ -711,6 +731,8 @@ test('fr_grp_06_ac1_preview_column_with_the_connections_line', async ({ page }) 
 test('fr_grp_06_ac2_every_kind_of_node_previews', async ({ page }) => {
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
   await waitDrawn(page, 19);
+  // GR-1 (D-2835): the force layout above 14 nodes is wider than the canvas at 100 %; fit it so every node is clickable.
+  await click(fitBtn(page), 'Fit to screen');
   const want: [string, string[]][] = [
     [P.jana, ['Osoba · 3 connections', 'Firma', 'Alfa s.r.o.', 'Vede Projekt Beta.']],
     ['tag:účty', ['#Účty', 'Tag', 'Tag · 3 connections', '3 objects', 'Rozpočet 2027', 'Plán čtvrtletí', 'Faktury']],
@@ -787,13 +809,14 @@ test('fr_grp_06_ac4_open_center_and_empty_column', async ({ page }) => {
 test('fr_grp_07_ac2_three_steps_by_vault_degree', async ({ page, browser }) => {
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
   await waitDrawn(page, 19);
-  await click(sizeBox(page), 'Size nodes by links');
+  // GR-1 (D-2832; FR-GRP-07 AC-5): size by links is on by default; nothing to tick, nothing stored.
+  assert.equal(await checked(sizeBox(page)), true, '`Size nodes by links` is ticked by default');
   const steps = await eventually(async () => Object.fromEntries((await drawn(page)).map((n) => [n.key, n.step])), (s) => s[nfc(P.rozpocet)] === 'medium', 2000);
   for (const [k, s] of Object.entries(steps)) {
     const want = k === nfc(P.plan) ? 'centre' : [P.rozpocet, P.zapis].map(nfc).includes(k) ? 'medium' : 'small';
     assert.equal(s, want, `${k}: ${want}`);
   }
-  assert.equal((await fullState(core))?.sizeByLinks, true, 'stored as sizeByLinks: true');
+  assert.equal((await fullState(core))?.sizeByLinks, undefined, 'the default isn\'t written (D-2832)');
   const vault = graphVault({ hub: true });
   const stored = (await core.uiState())!;
   for (const [centre, want] of [['Pages/Hub/Paprsek 01.md', { [P.rozcestnik]: 'large', 'Pages/Hub/Uzel 01-a.md': 'medium', 'Pages/Hub/Uzel 01-b.md': 'medium', 'Pages/Hub/Uzel 01-c.md': 'small' }],
@@ -817,7 +840,7 @@ test('fr_grp_07_ac2_three_steps_by_vault_degree', async ({ page, browser }) => {
 test('fr_grp_07_ac3_degree_ignores_filters_templates_and_trash', async ({ page }) => {
   const link = '---\ntype: page\ntitle: Odkaz\n---\nViz [[Rozpočet 2027]].\n';
   await openGraph(page, P.plan, {
-    graph: { hiddenTypes: ['tag'], hiddenKinds: ['relation'], sizeByLinks: true },
+    graph: { hiddenTypes: ['tag'], sizeByLinks: true }, // GR-1 (D-2830): no kinds; Tags hidden only
     vault: graphVault({ edit: (f) => { f['_templates/Page/Odkaz na rozpočet.md'] = link; f['.trash/Pages/Odkaz na rozpočet.md'] = link; } }),
   });
   assert.equal((await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.step, 'medium', 'Rozpočet stays medium');
@@ -846,9 +869,9 @@ test('fr_grp_08_ac1_tag_pills_in_tag_colours', async ({ page }) => {
     assert.equal(paint?.text, ink, `${key}: text`);
     assert.equal(parseFloat(paint?.strokeWidth ?? '0'), 1.5, `${key}: 1.5 px border`);
   }
-  // D-1167: a tag edge is the same 1.5 px solid --muted line as every edge.
+  // GR-1 (R244; D-2832, D-2847): a tag edge is the same 1 px solid --muted line as every edge (was 1.5 px, D-1167).
   const s = await edgeStyle(page, P.plan, 'tag:účty');
-  assert.equal(parseFloat(s?.width ?? '0'), 1.5, 'tag edges are 1.5 px');
+  assert.equal(parseFloat(s?.width ?? '0'), 1, 'tag edges are 1 px');
   assert.ok(s && (s.dash === 'none' || s.dash === ''), 'solid');
   assert.equal(s?.stroke, await tokenColour(page, 'muted'), '--muted');
 });
@@ -859,9 +882,8 @@ test('fr_grp_08_ac2_tag_nodes_follow_type_and_kind_filters', async ({ page, brow
   await waitDrawn(page, 8);
   assert.equal(await tagNode(page, 'účty').count(), 0, 'no pills with the Tags type off');
   await click(typeBox(page, 'Tags'), 'Tags type on');
-  await click(kindBox(page, 'Tags'), 'Tags kind off');
-  await waitDrawn(page, 8);
-  assert.equal(await tagNode(page, 'nápad').count(), 0, 'no pills with the Tags kind off');
+  await waitDrawn(page, 10);
+  // GR-1 (D-2830, D-2837): no `Tags` connection toggle; a stored `hiddenKinds` is ignored (D-2855).
   const p2 = await browser.newPage();
   await openGraph(p2, P.faktury, { graph: { hiddenKinds: ['tag'] } });
   assert.deepEqual(await waitDrawn(p2, 2), [P.faktury, 'tag:účty'].map(nfc).sort(), 'a tag reached by `[[Účty]]` still shows as a pill');
@@ -886,7 +908,7 @@ test('fr_syn_06_ac38_graph_tour_writes_nothing', async ({ page }) => {
   const filesBefore = JSON.stringify(await core.files());
   for (const d of [2, 3, 1] as const) await click(depthBtn(page, d), `depth ${d}`);
   for (const t of ['Pages', 'Tags', 'Projekty']) { await click(typeBox(page, t), `${t} off`); await click(typeBox(page, t), `${t} on`); }
-  for (const k of ['Links', 'Relations', 'Embeds', 'Tags'] as const) { await click(kindBox(page, k), `${k} off`); await click(kindBox(page, k), `${k} on`); }
+  // GR-1 (D-2830): no connection kinds to toggle.
   await click(noneBtn(page), 'None');
   await click(main(page).getByRole('button', { name: 'Show all types', exact: true }), 'Show all types');
   await click(allBtn(page), 'All');
@@ -910,7 +932,7 @@ test('fr_ux_03_ac20_graph_commands_and_shortcut', async ({ page }) => {
   await clickNode(page, P.rozpocet);
   await runCommand(page, 'Graph: Recenter');
   assert.ok((await eventually(() => headingText(page, 200), (t) => t.startsWith('Local graph of Rozpočet 2027 · '), 3000)).startsWith('Local graph of Rozpočet 2027 · '), '`Graph: Recenter` centres on the selected node');
-  for (const loc of [depthBtn(page, 1), depthBtn(page, 3), typeBox(page, 'Pages'), kindBox(page, 'Links'), sizeBox(page), zoomIn(page), zoomOut(page), fitBtn(page)]) {
+  for (const loc of [depthBtn(page, 1), depthBtn(page, 3), typeBox(page, 'Pages'), sizeBox(page), zoomIn(page), zoomOut(page), fitBtn(page)]) {
     const el = await must(loc, 'a graph control');
     await el.focus();
     assert.ok(await el.evaluate((e) => e === document.activeElement), 'reachable by keyboard (FR-UX-03 AC-8)');

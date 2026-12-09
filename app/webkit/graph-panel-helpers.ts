@@ -74,8 +74,9 @@ export const backlinksTab = (page: Page) => ctxPanel(page).getByRole('tab', { na
 export const graphPanel = (page: Page) => ctxPanel(page).getByRole('tabpanel', { name: /^⟦?Graph⟧?$/ });
 export const GP = graphPanel;
 export const pCanvas = (page: Page) => graphPanel(page).getByRole('group', { name: /^⟦?Local graph: / });
-export const trigger = (page: Page) => graphPanel(page).getByRole('button', { name: 'Depth and filters', exact: true });
-export const popover = (page: Page) => page.getByRole('dialog', { name: 'Depth and filters', exact: true });
+// The pseudo-locale (NFR-OTH-02) wraps the names in ⟦…⟧, as `pViewGroup` did (slice GR-1, NFR-OTH-02 AC-31).
+export const trigger = (page: Page) => graphPanel(page).getByRole('button', { name: /^⟦?Depth and filters⟧?$/ });
+export const popover = (page: Page) => page.getByRole('dialog', { name: /^⟦?Depth and filters⟧?$/ });
 export const depthRadios = (page: Page) => popover(page).getByRole('radiogroup', { name: 'Depth', exact: true });
 export const depthRadio = (page: Page, d: 1 | 2 | 3) => depthRadios(page).getByRole('radio', { name: String(d), exact: true });
 export const pTypes = (page: Page) => popover(page).getByRole('group', { name: 'Types', exact: true });

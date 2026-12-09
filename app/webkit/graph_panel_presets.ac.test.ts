@@ -8,20 +8,21 @@
 // §16.2…§16.4, §16.6: `graph_presets_get` / `graph_presets_apply`, `presetCalls`, `presetsFail`,
 // `setFile(…, { silent })`, D-1110). Fixtures tests/fixtures/graph-presets/ and tests/fixtures/vaults/graph. Written from
 // the ACs and the contracts only (D-61); every lookup goes through `must`/`seen` and node:assert, so a missing element is
-// an AssertionError (TS-I1).
+// an AssertionError (TS-I1). Slice GR-1 (v1-graph §19.6, §19.11; D-2831, D-2837, D-2845): presets hold types only (no
+// `Connections`, no `hiddenKinds`), no List or `View` switch; the files GR supersedes are read from expected-gr/.
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { description } from './capture-helpers';
 import { mustPreview, previewDialog } from './helpers';
 import {
-  GRAPH_YML, NFD, VAULT_PATH, cancelBtn, checked, choosePreset, click, deleteConfirm, depthBtn, drawn, drawnEdges, eventually, expectedText, flat,
-  focused, graphHeading, graphYml, isDisabled, listTree, mainName, marks, menuItem, menuItems, menuRadio, must, nameField, nfc, openPresetMenu,
-  presetBtn, presetIs, presetMenu, presetState, presetsText, presetWrites, previewCol, renameField, revertBtn, rows, saveAs, saveBtn, saveDialog,
-  seen, sleep, typeBox, uiWrites, updateBtn, viewBtn, waitDrawn,
+  GRAPH_YML, NFD, VAULT_PATH, cancelBtn, checked, choosePreset, click, clickNode, deleteConfirm, depthBtn, drawn, drawnEdges, eventually, expectedGrText,
+  expectedText, flat, focused, graphHeading, graphYml, isDisabled, mainName, marks, menuItem, menuItems, menuRadio, must, nameField, nfc, openPresetMenu,
+  presetBtn, presetIs, presetMenu, presetState, presetsText, presetWrites, previewCol, renameField, revertBtn, saveAs, saveBtn, saveDialog,
+  seen, sleep, typeBox, uiWrites, updateBtn, waitDrawn,
 } from './graph-helpers';
 import {
   GP, P, VIEWPORT, backlinksTab, chooseDepth, closePopover, ctxPanel, depthRadio, depthRadios, fullStored, openFullBtn, openPanel, openPopover,
-  panelStored, pCanvas, pKindBox, pKinds, pListTree, popover, pRows, pSizeBox, pTypeBox, pTypes, pViewBtn, requests, searchOpen, startPanel, stepOverSearch,
+  panelStored, pCanvas, popover, pSizeBox, pTypeBox, pTypes, requests, searchOpen, startPanel, stepOverSearch,
   noteRoute, trigger, triggerText, uiSetCount, FILTERS_NOTE,
 } from './graph-panel-helpers';
 
@@ -29,8 +30,9 @@ test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: VIEWPORT });
 
 type Core = Awaited<ReturnType<typeof openPanel>>;
 const VALID = presetsText('valid');
-const BEZ = { hiddenTypes: ['tag', 'kniha'], hiddenKinds: [] as string[], preset: 'Bez štítků' };
-const JEN = { hiddenTypes: [] as string[], hiddenKinds: ['link', 'embed', 'tag'], preset: 'Jen vztahy' };
+// Slice GR-1 (D-2831): view states and presets hold types only; `Jen vztahy` (kinds only in the file) hides nothing.
+const BEZ = { hiddenTypes: ['tag', 'kniha'], preset: 'Bez štítků' };
+const JEN = { hiddenTypes: [] as string[], preset: 'Jen vztahy' };
 const lines = (s: string) => s.split('\n');
 const setLine = (s: string, n: number, v: string) => { const l = lines(s); l[n - 1] = v; return l.join('\n'); };
 const cut = (s: string, from: number, to: number) => { const l = lines(s); l.splice(from - 1, to - from + 1); return l.join('\n'); };
@@ -67,25 +69,24 @@ async function handOver(page: Page, core: Core, how: 'inFullGraph' | 'button' | 
   assert.ok((await eventually(() => graphMarks(core), (x) => x > n, 5000)) > n, `${how}: opens graph/Pages/Plán čtvrtletí.md`);
   await must(graphHeading(page), `${how}: the full view`, 4000);
 }
-async function selectRow(page: Page, title: string) {
-  const row = await must(pListTree(page).getByRole('treeitem', { name: new RegExp(`^${title}, `) }), `the panel row \`${title}\``);
-  const b = (await row.boundingBox())!;
-  await page.mouse.click(b.x + 24, b.y + 8);
-  return mustPreview(page, title, `the row ${title} previews`);
+/** Slice GR-1 (D-2845): no List; the node is selected on the panel's canvas. */
+async function selectNode(page: Page, path: string, title: string) {
+  await clickNode(page, path, {}, GP(page));
+  return mustPreview(page, title, `the node ${title} previews`);
 }
 
 test('fr_grp_01_ac45_panel_hands_over_depth_and_selection_only', async ({ page }) => {
-  const panel0 = { depth: 2, view: 'list', preset: 'Bez štítků', hiddenTypes: ['tag', 'kniha'] };
+  // Slice GR-1 (D-2845, FR-GRP-01 AC-45's change): the depth, selection and preset parts stand; every `view` and List
+  // part goes (the panel draws its canvas).
+  const panel0 = { depth: 2, preset: 'Bez štítků', hiddenTypes: ['tag', 'kniha'] };
   const core = await openPanel(page, P.plan, { presets: VALID, panel: panel0, full: { depth: 1 } });
-  await must(pListTree(page), 'the panel shows the List (graph.panel.view "list")');
-  assert.equal(await eventually(async () => (await pRows(page)).length, (n) => n === 14, 4000), 14, 'Plán at depth 2 with Bez štítků: 14 rows');
+  await needIn(page, 14, 'Plán at depth 2 with Bez štítků');
   for (const how of ['inFullGraph', 'button', 'key'] as const) {
-    await selectRow(page, 'Rozpočet 2027');
+    await selectNode(page, P.rozpocet, 'Rozpočet 2027');
     const u0 = await uiSetCount(core);
     await handOver(page, core, how);
     assert.equal(await (await must(depthBtn(page, 2), 'depth 2')).getAttribute('aria-pressed'), 'true', `${how}: \`2\` pressed`);
-    assert.equal((await waitDrawn(page, 19, 4000)).length, 19, `${how}: the Graph view with its own filters: 19 objects (Tags visible)`);
-    assert.equal(await (await must(viewBtn(page, 'Graph'), '`Graph`')).getAttribute('aria-pressed'), 'true', `${how}: the full view's own view (absent = Graph)`);
+    assert.equal((await waitDrawn(page, 19, 4000)).length, 19, `${how}: its own filters: 19 objects (Tags visible)`);
     assert.ok(await presetIs(page, 'Default'), `${how}: \`Preset: Default\``);
     assert.deepEqual((await drawn(page)).filter((n) => n.selected).map((n) => n.key), [nfc(P.rozpocet)], `${how}: Rozpočet selected in the full view`);
     const col = await eventually(async () => flat(await previewCol(page).innerText().catch(() => '')), (t) => t.includes('Projekt · 6 connections'), 3000);
@@ -96,23 +97,21 @@ test('fr_grp_01_ac45_panel_hands_over_depth_and_selection_only', async ({ page }
     assert.deepEqual(await panelStored(core), panel0, `${how}: graph.panel unchanged`);
     await page.keyboard.press('Meta+BracketLeft');
     assert.equal(await eventually(() => mainName(page), (n) => n === 'Plán čtvrtletí', 4000), 'Plán čtvrtletí', `${how}: Back on the note`);
-    await must(pListTree(page), `${how}: the panel in List`);
-    const r = await eventually(() => pRows(page), (x) => x.length === 14, 3000);
-    assert.equal(r.length, 14, `${how}: 14 rows`);
-    assert.deepEqual(r.filter((x) => x.selected === 'true').map((x) => x.name), [], `${how}: nothing selected`);
+    await needIn(page, 14, `${how}: the panel with Bez štítků at depth 2`);
+    assert.deepEqual((await drawn(page, GP(page))).filter((n) => n.selected).map((n) => n.key), [], `${how}: nothing selected`);
   }
   await presetRow(page);
   assert.ok(await presetIs(page, 'Bez štítků'), 'the panel keeps `Bez štítků`');
 });
 
 test('fr_grp_01_ac45_panel_hands_over_depth_and_selection_only_full_view_in_list', async ({ page }) => {
+  // Slice GR-1 (D-2845, AP-2268): a stored `view: "list"` is ignored; the hand-over still carries the selection.
   const core = await openPanel(page, P.plan, { presets: VALID, panel: { depth: 2, view: 'list', preset: 'Bez štítků', hiddenTypes: ['tag', 'kniha'] }, full: { depth: 1, view: 'list' } });
-  await must(pListTree(page), 'the panel shows the List');
-  await selectRow(page, 'Rozpočet 2027');
+  await needIn(page, 14, 'the panel draws its canvas');
+  await selectNode(page, P.rozpocet, 'Rozpočet 2027');
   await handOver(page, core, 'button');
-  await must(listTree(page), 'with graph.full.view "list" the full view opens in List');
-  const r = await eventually(() => rows(page), (x) => x.some((y) => y.selected === 'true'), 3000);
-  assert.deepEqual(r.filter((x) => x.selected === 'true').map((x) => x.name), ['Rozpočet 2027, Projekt'], 'with Rozpočet\'s row selected');
+  assert.equal((await waitDrawn(page, 19, 4000)).length, 19, 'with graph.full.view "list" the full view still draws the graph');
+  assert.deepEqual(await eventually(async () => (await drawn(page)).filter((n) => n.selected).map((n) => n.key), (k) => k.length > 0, 3000), [nfc(P.rozpocet)], 'with Rozpočet selected');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-26
@@ -129,8 +128,9 @@ test('fr_grp_02_ac26_panel_preset_row_in_the_popover', async ({ page }) => {
   const lb = (await label.boundingBox())!, bb = (await btn.boundingBox())!;
   assert.ok(Math.abs((lb.y + lb.height / 2) - (bb.y + bb.height / 2)) <= 4 && lb.x < bb.x, 'the label and the button on one row (board GraphPanel B)');
   const y = async (loc: ReturnType<typeof pTypes>) => (await (await must(loc, 'a popover part')).boundingBox())!.y;
-  const parts = [await y(depthRadios(page)), lb.y, await y(pTypes(page)), await y(pKinds(page)), await y(pSizeBox(page)), await y(popover(page).getByText(FILTERS_NOTE, { exact: true }))];
-  assert.deepEqual([...parts].sort((a, b) => a - b), parts, 'Depth, Preset, Types, Connections, Size nodes by links, the note — in this order');
+  // Slice GR-1 (R246, FR-GRP-02 AC-36 (3)): no `Connections` fieldset.
+  const parts = [await y(depthRadios(page)), lb.y, await y(pTypes(page)), await y(pSizeBox(page)), await y(popover(page).getByText(FILTERS_NOTE, { exact: true }))];
+  assert.deepEqual([...parts].sort((a, b) => a - b), parts, 'Depth, Preset, Types, Size nodes by links, the note — in this order');
   await openPresetMenu(page);
   assert.deepEqual((await menuItems(page)).map((i) => [i.role, i.role === 'separator' ? '' : i.name.replace(/\s*built-in$/, ''), i.checked]),
     [['menuitemradio', 'Default', 'true'], ['separator', '', null], ['menuitem', 'Save as new preset…', null]], 'Default (checked), a separator, `Save as new preset…`');
@@ -163,7 +163,7 @@ test('fr_grp_02_ac26_panel_preset_row_in_the_popover_with_valid', async ({ page 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-27
 
 test('fr_grp_02_ac27_panel_applying_a_preset', async ({ page }) => {
-  const core = await openPanel(page, P.plan, { presets: VALID, panel: { sizeByLinks: true, view: 'graph' } });
+  const core = await openPanel(page, P.plan, { presets: VALID, panel: { sizeByLinks: true } }); // slice GR-1 (D-2845): no `view`
   await needIn(page, 10, 'Plán');
   const yml0 = await graphYml(core), ver0 = await core.version(GRAPH_YML);
   const triggers: string[] = [await triggerText(page)];
@@ -183,17 +183,18 @@ test('fr_grp_02_ac27_panel_applying_a_preset', async ({ page }) => {
   const writes = (await uiWrites(core)).slice(w0) as any[];
   assert.equal(writes.length, 1, 'exactly one ui_state_set');
   const g = writes[0]?.vaults?.[nfc(VAULT_PATH)]?.graph;
-  assert.deepEqual([g?.panel?.hiddenTypes, g?.panel?.hiddenKinds, g?.panel?.preset], [['tag', 'kniha'], [], 'Bez štítků'], 'graph.panel holds the preset\'s filters and its name');
-  assert.deepEqual([g?.panel?.sizeByLinks, g?.panel?.view, g?.panel?.depth ?? 1], [true, 'graph', 1], 'keeping depth, sizeByLinks and view');
+  // Slice GR-1 (D-2831, FR-GRP-02 AC-38 (5)): no `hiddenKinds` written; the `view` part goes (D-2845).
+  assert.deepEqual([g?.panel?.hiddenTypes, 'hiddenKinds' in (g?.panel ?? {}), g?.panel?.preset], [['tag', 'kniha'], false, 'Bez štítků'], 'graph.panel holds the preset\'s filters and its name');
+  assert.deepEqual([g?.panel?.sizeByLinks, g?.panel?.depth ?? 1], [true, 1], 'keeping depth and sizeByLinks');
   assert.equal(g?.full, undefined, 'graph.full is neither written nor created');
   const last = (await requests(core)).at(-1);
   assert.ok((last?.hiddenTypes as string[] | undefined)?.includes('tag') && last?.cap === 60, `the next graph_neighbourhood: hiddenTypes with tag, cap 60 (${JSON.stringify(last)})`);
+  // Slice GR-1 (D-2831, FR-GRP-02 AC-38 (1), (5)): `Jen vztahy` hides kinds only, so it draws what Default draws.
   await choosePreset(page, 'Jen vztahy');
-  assert.deepEqual(await eventually(() => keysIn(page), (k) => k.length === 3, 3000), [P.plan, P.rozpocet, P.ukol].map(nfc).sort(), 'Jen vztahy: Plán, Rozpočet, Úkol');
-  const e = await drawnEdges(page, GP(page));
-  assert.deepEqual([e.length, e.map((x) => x.style)], [2, ['relation', 'relation']], 'two `relation` edges');
+  assert.equal((await eventually(() => keysIn(page), (k) => k.length === 10, 3000)).length, 10, 'Jen vztahy: Plán\'s 10 nodes');
+  assert.equal((await drawnEdges(page, GP(page))).length, 11, 'and its 11 edges');
   triggers.push(await triggerText(page));
-  assert.equal(triggers.at(-1), 'Depth 1 · 7 hidden', '`Depth 1 · 7 hidden`');
+  assert.equal(triggers.at(-1), 'Depth 1', '`Depth 1` (nothing hidden)');
   await choosePreset(page, 'Lidé a schůzky');
   await chooseDepth(page, 2, 4);
   assert.equal((await drawnEdges(page, GP(page))).length, 3, 'Lidé a schůzky at depth 2: 3 edges');
@@ -222,11 +223,10 @@ test('fr_grp_02_ac28_panel_and_full_view_modified_separately', async ({ page }) 
   await click(pSizeBox(page), 'Size nodes by links');
   await click(pSizeBox(page), 'Size nodes by links again');
   await chooseDepth(page, 1, 8);
+  // Slice GR-1 (D-2845, FR-GRP-02 AC-28's change): the view part goes.
   await closePopover(page);
-  await click(pViewBtn(page, 'List'), '`List`');
-  await click(pViewBtn(page, 'Graph'), '`Graph`');
   await presetRow(page);
-  assert.equal(await notModified(page), true, 'depth, `Size nodes by links` and the view never make it modified');
+  assert.equal(await notModified(page), true, 'depth and `Size nodes by links` never make it modified');
   await click(pTypeBox(page, 'Tags'), 'tick Tags');
   assert.ok(await isModified(page), '`Bez štítků · modified` after ticking Tags');
   await must(popover(page).getByRole('button', { name: 'Update', exact: true }), '`Update` in the popover');
@@ -280,7 +280,8 @@ test('fr_grp_02_ac29_panel_save_rename_and_delete', async ({ page }) => {
   assert.ok(gap(db, bb) <= 16, `anchored to the preset button (${JSON.stringify(db)} vs ${JSON.stringify(bb)})`);
   await (await must(nameField(page), 'Name')).fill('Bez štítků');
   await page.keyboard.press('Enter');
-  assert.equal(await eventually(() => graphYml(core), (t) => t !== undefined, 3000), expectedText('created'), 'expected/created.yml');
+  // Slice GR-1 (D-2831, FR-GRP-02 AC-39): expected-gr/created.yml (no `hidden-kinds` line) replaces expected/created.yml.
+  assert.equal(await eventually(() => graphYml(core), (t) => t !== undefined, 3000), expectedGrText('created'), 'expected-gr/created.yml');
   const calls = await core.presetCalls();
   assert.deepEqual([calls.length, calls[0]?.op?.op, calls[0]?.base ?? null], [1, 'save', null], 'one atomic create (no base)');
   assert.deepEqual(await presetWrites(core), [GRAPH_YML], 'one write, .tegg/graph.yml');
@@ -291,7 +292,7 @@ test('fr_grp_02_ac29_panel_save_rename_and_delete', async ({ page }) => {
 
 test('fr_grp_02_ac29_panel_save_rename_and_delete_rename_and_delete', async ({ page }) => {
   const core = await openPanel(page, P.plan, { presets: VALID, panel: { ...JEN }, full: { ...JEN } });
-  await needIn(page, 3, 'Jen vztahy');
+  await needIn(page, 10, 'Jen vztahy (slice GR-1, D-2831: hides no type)');
   await presetRow(page);
   assert.ok(await presetIs(page, 'Jen vztahy'), 'the panel shows Jen vztahy');
   await openPresetMenu(page);
@@ -310,8 +311,9 @@ test('fr_grp_02_ac29_panel_save_rename_and_delete_rename_and_delete', async ({ p
   w0 = (await uiWrites(core)).length;
   await click((await must(deleteConfirm(page, 'Vztahy'), 'the confirm `Delete “Vztahy”?`')).getByRole('button', { name: 'Delete', exact: true }), 'Delete');
   assert.equal(await eventually(() => graphYml(core), (t) => !t?.includes('Vztahy'), 3000), cut(VALID, 7, 9), 'exactly lines 7–9 removed');
-  await needIn(page, 3, 'the panel keeps its filters');
-  assert.equal((await eventually(() => presetState(page), (s) => s.name === 'Preset: Default', 2000)).text, 'Default · modified', '`Default · modified`');
+  // Slice GR-1 (D-2831): the kept filters are Jen vztahy's types (none hidden), which equal Default's: not modified.
+  await needIn(page, 10, 'the panel keeps its filters');
+  assert.equal((await eventually(() => presetState(page), (s) => s.name === 'Preset: Default', 2000)).text, 'Default', '`Default` (its filters equal Default\'s)');
   await eventually(async () => (await uiWrites(core)).length, (n) => n > w0, 2000);
   await sleep(200);
   assert.equal((await uiWrites(core)).length - w0, 1, 'one ui_state_set');
@@ -363,9 +365,10 @@ test('fr_grp_02_ac29_panel_save_rename_and_delete_nfd_names', async ({ page }) =
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-30
 
 test('fr_grp_02_ac30_full_view_rename_and_delete_reach_the_panel', async ({ page }) => {
-  const panel0 = { preset: 'Jen vztahy', hiddenKinds: ['link', 'embed', 'tag'] };
+  // Slice GR-1 (D-2831): no stored `hiddenKinds`; `Jen vztahy` hides no type, so the panel draws Plán's 10 nodes.
+  const panel0 = { preset: 'Jen vztahy' };
   const core = await openPanel(page, P.plan, { presets: VALID, panel: panel0, full: { ...JEN } });
-  await needIn(page, 3, 'the panel on Jen vztahy');
+  await needIn(page, 10, 'the panel on Jen vztahy');
   await presetRow(page);
   assert.ok(await presetIs(page, 'Jen vztahy'), 'setup: the panel shows Jen vztahy');
   await closePopover(page);
@@ -377,7 +380,7 @@ test('fr_grp_02_ac30_full_view_rename_and_delete_reach_the_panel', async ({ page
   const back = async () => {
     await page.keyboard.press('Meta+BracketLeft');
     assert.equal(await eventually(() => mainName(page), (n) => n === 'Plán čtvrtletí', 4000), 'Plán čtvrtletí', 'Back on the note');
-    await needIn(page, 3, 'the panel\'s 3 nodes unchanged');
+    await needIn(page, 10, 'the panel\'s 10 nodes unchanged');
     await presetRow(page);
   };
   await toFull();
@@ -395,10 +398,11 @@ test('fr_grp_02_ac30_full_view_rename_and_delete_reach_the_panel', async ({ page
   await click((await must(deleteConfirm(page, 'Vztahy'), 'the confirm')).getByRole('button', { name: 'Delete', exact: true }), 'Delete');
   await eventually(() => graphYml(core), (t) => !t?.includes('Vztahy'), 3000);
   await back();
-  assert.equal((await eventually(() => presetState(page), (s) => s.name === 'Preset: Default', 2000)).text, 'Default · modified', 'the panel: `Default · modified`');
+  // Slice GR-1 (D-2831): the panel's filters (no type hidden) equal Default's, so `Default` without `· modified`.
+  assert.equal((await eventually(() => presetState(page), (s) => s.name === 'Preset: Default', 2000)).text, 'Default', 'the panel: `Default`');
   const ps = (await panelStored(core)) ?? {};
   assert.ok(!('preset' in ps), 'no `preset` in graph.panel');
-  assert.deepEqual([ps.hiddenKinds, ps.hiddenTypes], [panel0.hiddenKinds, undefined], 'graph.panel\'s filters are never written');
+  assert.deepEqual([ps.hiddenKinds, ps.hiddenTypes], [undefined, undefined], 'graph.panel\'s filters are never written');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-31
@@ -467,23 +471,23 @@ test('fr_grp_02_ac31_panel_presets_file_states_and_outside_changes_outside', asy
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-32
 
 test('fr_grp_02_ac32_panel_preset_and_view_remembered', async ({ page }) => {
-  const core = await openPanel(page, P.plan, { presets: VALID, panel: { preset: 'Bez štítků', hiddenTypes: ['tag', 'kniha'], view: 'list' } });
-  await must(pListTree(page), 'the panel opens Plán in List');
-  assert.equal(await eventually(async () => (await pRows(page)).length, (n) => n === 8, 3000), 8, 'with the preset\'s 8 rows');
+  // Slice GR-1 (D-2845, FR-GRP-02 AC-32's change): the view part goes; the preset part stands.
+  const core = await openPanel(page, P.plan, { presets: VALID, panel: { preset: 'Bez štítků', hiddenTypes: ['tag', 'kniha'] } });
+  await needIn(page, 8, 'the panel opens Plán with the preset\'s 8 nodes');
   await presetRow(page);
   assert.ok(await presetIs(page, 'Bez štítků') && await notModified(page), '`Preset: Bez štítků` without `· modified`');
   await closePopover(page);
   assert.equal((await uiWrites(core)).length, 0, 'nothing rewritten on open');
   await searchOpen(page, 'Rozpočet 2027');
-  await must(pListTree(page), 'opening another note keeps the List');
+  await must(pCanvas(page), 'the panel on another note', 4000);
   await presetRow(page);
-  assert.ok(await presetIs(page, 'Bez štítků'), 'and the preset');
+  assert.ok(await presetIs(page, 'Bez štítků'), 'opening another note keeps the preset');
 });
 
 for (const [what, stored, want, modified] of [
   ['missing_preset', { hiddenTypes: ['tag'] }, 'Default', true],
-  ['name_not_listed', { hiddenTypes: ['page'], hiddenKinds: [], preset: 'Smazaný' }, 'Default', true],
-  ['case_insensitive', { hiddenTypes: ['tag', 'kniha'], hiddenKinds: [], preset: 'bez štítků' }, 'Bez štítků', false],
+  ['name_not_listed', { hiddenTypes: ['page'], preset: 'Smazaný' }, 'Default', true],
+  ['case_insensitive', { hiddenTypes: ['tag', 'kniha'], preset: 'bez štítků' }, 'Bez štítků', false],
 ] as const) {
   test(`fr_grp_02_ac32_panel_preset_and_view_remembered_${what}`, async ({ page }) => {
     const core = await openPanel(page, P.plan, { presets: VALID, panel: stored as any });
@@ -497,17 +501,17 @@ for (const [what, stored, want, modified] of [
 }
 
 test('fr_grp_02_ac32_panel_preset_and_view_remembered_unknown_view_and_other_vault', async ({ page, browser }) => {
+  // Slice GR-1 (D-2845, FR-GRP-02 AC-32's change): no `View` switch; a stored view, known or not, draws the canvas.
   const core = await openPanel(page, P.plan, { presets: VALID, panel: { view: 'tabulka' } });
-  assert.equal(await (await must(pViewBtn(page, 'Graph'), 'the panel\'s `Graph` button')).getAttribute('aria-pressed'), 'true', 'an unknown view reads as Graph');
-  await must(pCanvas(page), 'the canvas');
+  await must(pCanvas(page), 'an unknown view: the canvas');
   await sleep(300);
   assert.equal((await uiWrites(core)).length, 0, 'and isn\'t rewritten');
   const p2 = await browser.newPage();
   const other = { vaultKey: '/fake/Jiný', panel: { preset: 'Bez štítků', hiddenTypes: ['tag', 'kniha'], view: 'list' } };
   await openPanel(p2, P.plan, { presets: VALID, ...other });
-  assert.equal(await (await must(pViewBtn(p2, 'Graph'), '`Graph`')).getAttribute('aria-pressed'), 'true', 'another vault\'s panel view doesn\'t apply here');
+  await must(pCanvas(p2), 'the canvas');
   await presetRow(p2);
-  assert.ok(await presetIs(p2, 'Default'), 'nor its preset');
+  assert.ok(await presetIs(p2, 'Default'), 'another vault\'s panel preset doesn\'t apply here');
   await p2.close();
 });
 
@@ -547,7 +551,8 @@ test('fr_grp_02_ac33_panel_preset_layers_and_escape', async ({ page }) => {
   await openPresetMenu(page);
   await click(menuItem(page, 'Save as new preset…'), 'Save as new preset…');
   const sd = await must(saveDialog(page), 'the Save dialog');
-  const note = await must(sd.getByText('Saves the types and connection kinds. Depth is not part of a preset.', { exact: true }), 'the dialog\'s note');
+  // Slice GR-1 (AP-2269, FR-GRP-02 AC-39 (3)): the note names the hidden types only.
+  const note = await must(sd.getByText('Saves the hidden types. Depth is not part of a preset.', { exact: true }), 'the dialog\'s note');
   await note.click();
   assert.ok(await seen(saveDialog(page), 300) && await seen(popover(page), 300), 'a press in the Save dialog keeps both open');
   await page.keyboard.press('Escape');
@@ -616,7 +621,7 @@ const CHANGED = 'Presets changed outside Tegg. Your change wasn\'t saved.';
 for (const op of ['save', 'update', 'rename', 'delete'] as const) {
   test(`fr_syn_03_ac25_panel_preset_writes_check_the_base_${op}`, async ({ page }) => {
     const core = await openPanel(page, P.plan, { presets: VALID, panel: { ...JEN } });
-    await needIn(page, 3, 'Jen vztahy');
+    await needIn(page, 10, 'Jen vztahy (slice GR-1, D-2831: hides no type)');
     await presetRow(page);
     assert.ok(await presetIs(page, 'Jen vztahy'), 'the panel read the file (setup)');
     const ver0 = await core.version(GRAPH_YML);
@@ -624,7 +629,7 @@ for (const op of ['save', 'update', 'rename', 'delete'] as const) {
     if (op === 'save') {
       await saveAs(page, 'Moje');
     } else if (op === 'update') {
-      await click(pKindBox(page, 'Links'), 'show Links');
+      await click(pTypeBox(page, 'Tags'), 'hide Tags'); // slice GR-1 (D-2831): a type change instead of a kind
       await click(updateBtn(page), 'Update');
     } else if (op === 'rename') {
       await openPresetMenu(page);
@@ -642,8 +647,8 @@ for (const op of ['save', 'update', 'rename', 'delete'] as const) {
     assert.equal(calls.length, 1, 'one graph_presets_apply');
     assert.deepEqual(calls[0].base, ver0, 'its base is the version of the panel\'s last graph_presets_get');
     const st = (await panelStored(core)) ?? {};
-    if (op !== 'update') await needIn(page, 3, 'the panel\'s filters never change');
-    assert.deepEqual(st.hiddenKinds, op === 'update' ? ['embed', 'tag'] : JEN.hiddenKinds, 'graph.panel\'s filters as the user left them');
+    if (op !== 'update') await needIn(page, 10, 'the panel\'s filters never change');
+    assert.deepEqual(st.hiddenTypes, op === 'update' ? ['tag'] : JEN.hiddenTypes, 'graph.panel\'s filters as the user left them');
     if (op === 'rename') assert.ok(!(await seen(renameField(page), 300)), 'the rename field closes (D-1125)');
     if (op === 'save') {
       const f = await must(nameField(page), 'the Save dialog stays open');
@@ -721,10 +726,7 @@ test('fr_syn_06_ac41_panel_only_preset_actions_write', async ({ page }) => {
     assert.ok(await seen(popover(page), 300), `${layer}: cancelled`);
   }
   await closePopover(page);
-  await click(pViewBtn(page, 'List'), 'List');
-  await must(pListTree(page), 'the List');
-  for (const k of ['ArrowDown', 'ArrowRight', 'ArrowLeft', 'End', 'Home']) { await pListTree(page).getByRole('treeitem').first().focus().catch(() => {}); await page.keyboard.press(k); }
-  await click(pViewBtn(page, 'Graph'), 'Graph');
+  // Slice GR-1 (D-2845, FR-SYN-06 AC-41's change): the `Graph` / `List` step goes.
   await must(pCanvas(page), 'the canvas');
   await click(openFullBtn(page), '`Open full view`');
   await must(graphHeading(page), 'the full view', 5000);

@@ -7,7 +7,8 @@
 // rings --hl and --focus, `Delete` --danger, the pressed switch button --bg on --hover) and NFR-OTH-02 AC-15 (L5: every
 // visible text, accessible name and description of the panel's switch, preset row and layers, tree, node descriptions
 // and footer in each mode inside ⟦ ⟧ except user content). Written from the ACs and the contracts only (D-61); every
-// lookup goes through `must`/`seen` and node:assert (TS-I1).
+// lookup goes through `must`/`seen` and node:assert (TS-I1). Slice GR-1 removes the `View` switch, the List and the
+// kinds (D-2831, D-2832, graph.md R246): those steps go (docs/contracts/v1-graph.md §19.11).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { axeContrast, colourLeaks } from './read-helpers';
@@ -17,13 +18,13 @@ import {
   tokenColour,
 } from './graph-helpers';
 import {
-  GP, VIEWPORT, closePopover, graphPanel, openPanel, openPopover, pCanvas, pFocusNode, pFocused, pHoverRing, pListTree, pPointAt, pTypeBox, pViewBtn,
-  pViewGroup, popover,
+  GP, VIEWPORT, closePopover, graphPanel, openPanel, openPopover, pCanvas, pFocusNode, pFocused, pHoverRing, pPointAt, pTypeBox, popover,
 } from './graph-panel-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: VIEWPORT });
 
-const BEZ = { hiddenTypes: ['tag', 'kniha'], hiddenKinds: [] as string[], preset: 'Bez štítků' };
+// Slice GR-1: the view state holds no `hiddenKinds` (D-2831, D-2845, graph.md R246).
+const BEZ = { hiddenTypes: ['tag', 'kniha'], preset: 'Bez štítků' };
 
 async function check(page: Page, theme: 'light' | 'dark', what: string) {
   // D-1055: after slice P's fade-in and any other transition, except the hover ring's own fill (it runs over the delay).
@@ -78,16 +79,7 @@ for (const theme of ['light', 'dark'] as const) {
     await check(page, theme, 'the alert');
     await page.keyboard.press('Escape');
     await closePopover(page);
-    const bg = await tokenColour(page, 'bg'), hover = await tokenColour(page, 'hover');
-    for (const v of ['Graph', 'List'] as const) {
-      await click(pViewBtn(page, v), v);
-      const btn = await must(pViewBtn(page, v), v);
-      assert.equal(await btn.getAttribute('aria-pressed'), 'true', `${v} pressed`);
-      const [b, g] = await btn.evaluate((e) => [getComputedStyle(e).backgroundColor, getComputedStyle(e.closest('[role="group"]') as Element).backgroundColor]);
-      assert.deepEqual([b, g], [bg, hover], `${theme}: the pressed \`${v}\` is --bg on --hover (board B8)`);
-      await check(page, theme, `the switch with \`${v}\` pressed`);
-    }
-    await click(pViewBtn(page, 'Graph'), 'Graph');
+    // Slice GR-1 removes the `View` switch (D-2832, graph.md R246; FR-UX-05 AC-18's switch part goes).
     await must(pCanvas(page), 'the canvas');
     await pFocusNode(page, P.plan);
     await page.keyboard.press('ArrowRight');
@@ -111,9 +103,7 @@ for (const theme of ['light', 'dark'] as const) {
     await sleep(500);
     await check(page, theme, 'the hover ring full');
     await page.mouse.move(5, 5);
-    await click(pViewBtn(page, 'List'), 'List');
-    await must(pListTree(page), 'the List of Plán at depth 2');
-    await check(page, theme, 'the List');
+    // Slice GR-1 removes the List (D-2832, graph.md R246; FR-UX-05 AC-18's List part goes).
   });
 }
 
@@ -149,9 +139,9 @@ const footer = (page: Page, mode: keyof typeof FOOTER) => graphPanel(page).getBy
 
 test('nfr_oth_02_ac15_panel_g3_strings_in_the_catalog', async ({ page }) => {
   await openPanel(page, P.plan, { prelude: pseudoLocale, presets: presetsText('valid'), panel: { ...BEZ, hiddenTypes: ['kniha'] } });
-  await must(pViewGroup(page), 'the panel\'s `View` switch (in ⟦ ⟧)');
+  // Slice GR-1 removes the `View` switch and the List (D-2832, graph.md R246; NFR-OTH-02 AC-15's switch and tree parts go).
   await must(pCanvas(page), 'the canvas');
-  assert.deepEqual(await leaks(page), [], 'the Graph tab: the switch, the node descriptions, the canvas help and the footer');
+  assert.deepEqual(await leaks(page), [], 'the Graph tab: the node descriptions, the canvas help and the footer');
   await click(GP(page).getByRole('button', { name: ps('Depth and filters') }), 'the trigger');
   await must(page.getByRole('dialog', { name: ps('Depth and filters') }), 'the popover');
   await click(page.getByRole('button', { name: /^⟦?Preset: / }), 'the preset button');
@@ -163,9 +153,6 @@ test('nfr_oth_02_ac15_panel_g3_strings_in_the_catalog', async ({ page }) => {
   assert.deepEqual(await leaks(page), [], 'the Save dialog with its message');
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
-  await click(pViewBtn(page, 'List'), 'List');
-  await must(pListTree(page), 'the panel\'s tree');
-  assert.deepEqual(await leaks(page), [], 'the tree, its rows and descriptions');
   for (const mode of ['Hover to preview', 'Off'] as const) {
     await runCommand(page, `Object preview: ${mode}`);
     await sleep(400);

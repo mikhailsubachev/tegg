@@ -19,7 +19,7 @@ import type { PreviewTarget } from '../preview/types';
 import type { GraphCommandId, GraphStatus } from '../shell/commands';
 import { Icon } from '../shell/Icon';
 import { SHORTCUTS } from '../shell/registry';
-import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
+import { GraphCanvas, nodeBox, shapeHalf, type NodeBox, type View } from './GraphCanvas';
 import { GraphFilters } from './GraphFilters';
 import { buildModel, connectionPhrase, displayTitle, nodeDescription, positionOrder, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
@@ -96,6 +96,13 @@ const sameTarget = (a: PreviewTarget, n: GraphNodeDto) => {
   const b = targetOf(n);
   return a.kind === b.kind && (a.kind === 'tag' ? (a.key ?? '').normalize('NFC') === (b.key ?? '').normalize('NFC') : a.path.normalize('NFC') === b.path.normalize('NFC'));
 };
+
+/** A node's box at 100 % with its label (G2's `bounds` keep it inside the canvas, so the first-paint fit stays 100 %
+ *  whenever the graph fits; labels are screen-sized, R243). */
+function atFull(b: NodeBox | undefined): { w: number; top: number; bottom: number } {
+  if (!b) return { w: 0, top: 0, bottom: 0 };
+  return { w: Math.max(b.w, b.lw ?? 0), top: b.top, bottom: b.bottom + (b.lbelow ?? 0) };
+}
 
 export function GraphPanel(p: GraphPanelProps) {
   const centrePath = p.pending ? null : (p.centre.path?.normalize('NFC') ?? null);
@@ -354,7 +361,7 @@ export function GraphPanel(p: GraphPanelProps) {
       for (const [k, v] of positions) keep.set(k, { x: v.x + cx, y: v.y + cy });
     }
     const boxes = new Map(model.nodes.map((n) => [n.key, nodeBox(n, 'panel')]));
-    const abs = layout(model, size, keep, { ...PANEL_FORCES, scale: 'panel', bounds: { margin: 12, box: (k) => boxes.get(k) ?? { w: 0, top: 0, bottom: 0 }, squeeze: 0.08 } });
+    const abs = layout(model, size, keep, { ...PANEL_FORCES, scale: 'panel', bounds: { margin: 12, box: (k) => atFull(boxes.get(k)), squeeze: 0.08 } });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - cx, y: v.y - cy });
     const fresh = new Set<NodeKey>(sameDepth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);

@@ -46,7 +46,8 @@ test('fr_lnk_12_ac8_graph_click_mode', async ({ page }) => {
   await sleep(2000);
   assert.ok(!(await seen(hoverRing(page), 200)), 'resting for 2 s shows no ring');
   assert.ok(!(await seen(anyShown(page), 200)), 'and no preview');
-  assert.equal(await eventually(() => opacity(page, P.den), (x) => x === 0.3, 1000), 0.3, 'the hover highlight only (Den dimmed)');
+  // GR-1 (R244; D-2847): dimmed at 0.25 (was 0.3).
+  assert.equal(await eventually(() => opacity(page, P.den), (x) => x === 0.25, 1000), 0.25, 'the hover highlight only (Den dimmed)');
   await clickNode(page, P.rozpocet);
   await must(shown(page, P.rozpocet), 'a click previews (FR-GRP-03 AC-1)');
   await clickNode(page, P.rozpocet, { double: true });
@@ -205,7 +206,8 @@ test('fr_lnk_12_ac12_graph_off_click_opens', async ({ page }) => {
   assert.ok(!(await seen(hoverRing(page), 200)), 'resting: no ring');
   assert.ok(!(await seen(anyShown(page), 200)), 'no preview');
   assert.equal((await callsOf(core, 'embed_load')).length, e0, 'no embed_load');
-  assert.equal(await eventually(() => opacity(page, P.den), (x) => x === 0.3, 1000), 0.3, 'the hover highlight only');
+  // GR-1 (R244; D-2847): dimmed at 0.25 (was 0.3).
+  assert.equal(await eventually(() => opacity(page, P.den), (x) => x === 0.25, 1000), 0.25, 'the hover highlight only');
   await nodeOf(page, P.rozpocet).first().evaluate((e) => ((e.getAttribute('tabindex') !== null ? e : e.querySelector('[tabindex]')) as SVGElement | null)?.focus());
   await page.keyboard.press('Alt+Space');
   await must(shown(page, P.rozpocet), '⌥Space on the focused node previews it in the column (D-928)');

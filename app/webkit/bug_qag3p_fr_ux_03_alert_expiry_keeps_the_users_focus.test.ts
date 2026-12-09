@@ -11,7 +11,7 @@ test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: VIEWPORT });
 
 const VALID = presetsText('valid');
 const THEIRS = `${VALID}  - name: Cizí\n    hidden-types: [page]\n    hidden-kinds: []\n`;
-const JEN = { hiddenTypes: [] as string[], hiddenKinds: ['link', 'embed', 'tag'], preset: 'Jen vztahy' };
+const JEN = { hiddenTypes: [] as string[], preset: 'Jen vztahy' }; // slice GR-1 (D-2831): view states hold types only
 
 type Active = { name: string; inPopover: boolean; presetButton: boolean; body: boolean };
 const active = (page: Page): Promise<Active> => page.evaluate(() => {
@@ -27,7 +27,8 @@ const active = (page: Page): Promise<Active> => page.evaluate(() => {
 /** Plán with Jen vztahy, the focus on the Graph tab, then a palette rename that the changed file refuses (Conflict). */
 async function renameConflict(page: Page) {
   const core = await openPanel(page, P.plan, { presets: VALID, panel: { ...JEN }, install: true });
-  assert.equal((await waitDrawn(page, 3, 4000, GP(page))).length, 3, 'Jen vztahy in the panel (setup)');
+  // Slice GR-1 (D-2831): `Jen vztahy` hides kinds only, so the panel draws Plán's 10 nodes.
+  assert.equal((await waitDrawn(page, 10, 4000, GP(page))).length, 10, 'Jen vztahy in the panel (setup)');
   await (await must(graphTab(page), 'the Graph tab')).focus();
   await runCommand(page, 'Graph: Rename preset…');
   await (await must(renameField(page), 'the rename field the command opened')).fill('Vztahy');

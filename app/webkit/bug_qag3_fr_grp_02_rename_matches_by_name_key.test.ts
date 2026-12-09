@@ -8,7 +8,7 @@ import { P, click, eventually, fullState, menuItem, must, openGraph, openPresetM
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
-const JEN = { hiddenTypes: [] as string[], hiddenKinds: ['link', 'embed', 'tag'], preset: 'Jen vztahy' };
+const JEN = { hiddenTypes: [] as string[], preset: 'Jen vztahy' }; // slice GR-1 (D-2831): view states hold types only
 
 test('bug_qag3_fr_grp_02_rename_updates_only_views_naming_the_preset_by_name_key', async ({ page }) => {
   const core = await openGraph(page, P.plan, { vault: presetsVault(presetsText('valid')), uiState: uiG3({ full: JEN, panel: { ...JEN, preset: '﻿Jen vztahy' } }) });

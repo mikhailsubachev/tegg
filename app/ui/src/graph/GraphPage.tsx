@@ -14,7 +14,7 @@ import { usePreview } from '../preview/PreviewProvider';
 import { getCurrent, showsOwnTarget } from '../preview/store';
 import type { GraphCommandId, GraphStatus } from '../shell/commands';
 import { Icon } from '../shell/Icon';
-import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
+import { GraphCanvas, nodeBox, screenExtent, shapeHalf, type View } from './GraphCanvas';
 import { GraphFilters } from './GraphFilters';
 import { buildModel, connectionPhrase, displayTitle, headingCount, hiddenText, nodeDescription, positionOrder, sortKey, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
@@ -518,22 +518,20 @@ export function GraphPage(p: GraphPageProps) {
   // ------------------------------------------------------------------ zoom and pan (D-985)
   // `Zoom in`, `Zoom out` and `+` / `−` zoom around the canvas's centre (D-985, R120).
   const zoomBy = (f: number) => setView((v) => zoomCentre(v, f, size ?? null));
-  // Fit uses every node's box with its label as drawn at 100 % (shown or not), so labels that appear at the new zoom
-  // still fit (D-985).
+  // Fit uses every node's mark and its label (shown or not), so labels that appear at the new zoom still fit (D-985);
+  // marks scale with the zoom, labels keep their screen size (R243): the largest zoom whose extent fits, by bisection.
   const fit = () => {
     if (!model || !size) return;
-    let l = Infinity, tp = Infinity, r = -Infinity, bt = -Infinity;
-    for (const n of model.nodes) {
-      const pos = positions.get(n.key);
-      if (!pos) continue;
-      const box = nodeBox(n);
-      l = Math.min(l, pos.x - box.w / 2); r = Math.max(r, pos.x + box.w / 2);
-      tp = Math.min(tp, pos.y - box.top); bt = Math.max(bt, pos.y + box.bottom);
-    }
-    const b = { x: l, y: tp, width: r - l, height: bt - tp };
-    if (!(b.width > 0) || !(b.height > 0)) return;
-    const zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.min((size.width - 48) / b.width, (size.height - 48) / b.height)));
-    setView({ zoom, panX: -(b.x + b.width / 2) * zoom, panY: -(b.y + b.height / 2) * zoom });
+    const boxes = new Map(model.nodes.map((n) => [n.key, nodeBox(n)]));
+    const at = (z: number) => screenExtent(positions, boxes, z);
+    const ok = (z: number) => { const e = at(z); return !!e && e.r - e.l <= size.width - 48 && e.b - e.t <= size.height - 48; };
+    let zoom: number;
+    if (ok(ZOOM_MAX)) zoom = ZOOM_MAX;
+    else if (!ok(ZOOM_MIN)) zoom = ZOOM_MIN;
+    else { let lo = ZOOM_MIN, hi = ZOOM_MAX; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; } zoom = lo; }
+    const e = at(zoom);
+    if (!e) return;
+    setView({ zoom, panX: -(e.l + e.r) / 2, panY: -(e.t + e.b) / 2 });
   };
   // D-1169: a plain wheel pans, a ⌘- or ctrl-wheel and a pinch zoom around the pointer; any of them hides a hover preview.
   useEffect(() => installCanvasInput({ box: () => canvasBox.current, setView, onInput: () => hover.cancel() }), []);
