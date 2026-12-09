@@ -13,11 +13,12 @@ import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { addHromada, pageVault } from './search-page-helpers';
 import {
-  FRAME, INSETS, KEYBOARD, LANDSCAPE, NOW, PH, RA9_ROUTES, SMALL, TODAY, appBar, assertZeroWrites, barButton, bottomBar, controls, drawer, eventually,
+  FRAME, INSETS, KEYBOARD, LANDSCAPE, NOW, PH, RA9_ROUTES, RA9_GRAPH_ROUTES, SMALL, TODAY, appBar, assertZeroWrites, barButton, bottomBar, controls, drawer, eventually,
   fileStateOf, firstVisibleBlock, flat, hitArea, keyboard, loadVault, mainName, moreButton, moreMenu, must, nfc, openDrawer, pageHeading, phonePage,
   rect, scrollBlockToTop, seen, sheet, sidewaysOverflow, sleep, startPhone, systemBack, verticalScrollers, type PhoneOptions, type Size,
   phoneVault, tap,
 } from './phone-helpers';
+import { startPhoneGraph } from './phone-graph-helpers';
 
 const layoutAttr = (page: Page) => page.evaluate(() => document.documentElement.getAttribute('data-layout'));
 const title = (route: string) => route.startsWith('note/') ? route.slice('note/'.length).split('/').pop()!.replace(/\.md$/, '') : null;
@@ -27,7 +28,9 @@ async function tour(browser: Browser, routes: string[], fn: (page: Page, route: 
   for (const route of routes) {
     const page = await phonePage(browser);
     try {
-      await startPhone(page, { ...o, route });
+      // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): RA9's graph routes open on the graph vault.
+      if (RA9_GRAPH_ROUTES.includes(route)) await startPhoneGraph(page, { ...o, route });
+      else await startPhone(page, { ...o, route });
       await eventually(() => mainName(page), (n) => !!n, 5000);
       await fn(page, route);
     } finally {
@@ -50,7 +53,8 @@ async function noDesktopChrome(page: Page, how: string) {
 // ------------------------------------------------------------------------------------------------ FR-UX-04 AC-1
 
 test('fr_ux_04_ac1_phone_layout_on_android', async ({ browser }) => {
-  await tour(browser, RA9_ROUTES, async (page, route) => {
+  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): the route table gains RA9_GRAPH_ROUTES.
+  await tour(browser, [...RA9_ROUTES, ...RA9_GRAPH_ROUTES], async (page, route) => {
     for (const size of [SMALL, FRAME, LANDSCAPE]) {
       await page.setViewportSize(size);
       await sleep(100);
@@ -66,7 +70,8 @@ test('fr_ux_04_ac1_phone_layout_on_android', async ({ browser }) => {
 // ------------------------------------------------------------------------------------------------ FR-UX-04 AC-2
 
 test('fr_ux_04_ac2_phone_frame', async ({ browser }) => {
-  await tour(browser, RA9_ROUTES, async (page, route) => {
+  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): the route table gains RA9_GRAPH_ROUTES; five items, Graph never disabled.
+  await tour(browser, [...RA9_ROUTES, ...RA9_GRAPH_ROUTES], async (page, route) => {
     for (const size of [FRAME, SMALL]) {
       await page.setViewportSize(size);
       await sleep(100);
@@ -78,9 +83,10 @@ test('fr_ux_04_ac2_phone_frame', async ({ browser }) => {
       assert.ok(Math.abs(nav!.bottom - size.height) <= 1, `${how}: the bottom bar is at the bottom (${nav!.bottom})`);
       assert.ok(bar!.height - INSETS.top >= 48 - 1, `${how}: the app bar's content row is at least 48 px (${bar!.height} with the 36 px inset)`);
       const names = (await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? (b as HTMLElement).innerText).replace(/\s+/g, ' ').trim())));
-      assert.deepEqual(names, ['Menu', 'Search', 'New', 'Today'], `${how}: the bottom bar's buttons in order`);
+      assert.deepEqual(names, ['Menu', 'Search', 'New', 'Graph', 'Today'], `${how}: the bottom bar's buttons in order`);
       const labels = await bottomBar(page).locator('span.phone-tab-label').allInnerTexts();
-      assert.deepEqual(labels.map(flat), ['Menu', 'Search', 'New', 'Today'], `${how}: each with a visible label`);
+      assert.deepEqual(labels.map(flat), ['Menu', 'Search', 'New', 'Graph', 'Today'], `${how}: each with a visible label`);
+      assert.equal(await barButton(page, 'Graph').getAttribute('aria-disabled'), null, `${how}: Graph is never disabled`);
       // Slice AND-3 (android-edit.md FR-VLT-05 AC-16, contract §10.3, §20; D-2508): New is enabled (AC-Test-Change, approved
       // by the owner with the contract, D-2541)
       const nw = barButton(page, 'New');
@@ -241,7 +247,8 @@ async function targetsOk(page: Page, how: string, scope?: ReturnType<Page['locat
 }
 
 test('fr_ux_04_ac5_touch_targets', async ({ browser }) => {
-  await tour(browser, RA9_ROUTES, async (page, route) => {
+  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): the route table gains RA9_GRAPH_ROUTES; graph nodes and pills are exempt (controls()).
+  await tour(browser, [...RA9_ROUTES, ...RA9_GRAPH_ROUTES], async (page, route) => {
     await page.setViewportSize(SMALL);
     await sleep(150);
     await targetsOk(page, route);
@@ -308,7 +315,8 @@ async function noSideways(page: Page, how: string) {
 
 test('fr_ux_04_ac6_no_sideways_page_scroll', async ({ browser }) => {
   const notes = [PH.mapa, PH.siroky, PH.ven, PH.dlouha, PH.cteni].map((p) => `note/${p}`);
-  await tour(browser, [...RA9_ROUTES, ...notes], (page, route) => noSideways(page, route));
+  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): the route table gains RA9_GRAPH_ROUTES.
+  await tour(browser, [...RA9_ROUTES, ...RA9_GRAPH_ROUTES, ...notes], (page, route) => noSideways(page, route));
   await tour(browser, ['note/Pages/Bloky.md', 'note/Pages/Odkazy.md'], (page, route) => noSideways(page, route), { vault: readVault(), now: '2026-10-14T12:00:00+02:00' });
   await tour(browser, ['note/Pages/Uzly.md', 'note/Pages/Široká mapa.md'], (page, route) => noSideways(page, route), { vault: mapVault(), now: '2026-10-22T10:00:00+02:00' });
 });
@@ -363,7 +371,9 @@ test('fr_ux_07_ac18_indexing_status_on_the_phone', async ({ page }) => {
 test('fr_ux_08_ac28_talkback_reads_the_frame', async ({ page }) => {
   await startPhone(page, { route: 'inbox' });
   const names = await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => ({ name: (b.getAttribute('aria-label') ?? (b as HTMLElement).innerText).trim(), disabled: b.getAttribute('aria-disabled') })));
-  assert.deepEqual(names.map((n) => n.name), ['Menu', 'Search', 'New', 'Today'], 'the bottom bar reads Menu, Search, New, Today');
+  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): five items.
+  assert.deepEqual(names.map((n) => n.name), ['Menu', 'Search', 'New', 'Graph', 'Today'], 'the bottom bar reads Menu, Search, New, Graph, Today');
+  assert.equal(names[3].disabled, null, 'Graph is never disabled');
   // Slice AND-3 (contract §10.3; D-2508): New is enabled now (AC-Test-Change, approved by the owner with the contract, D-2541)
   assert.equal(names[2].disabled, null, 'New is enabled');
   await (await must(page.getByRole('main').getByText('Koupit čaj', { exact: true }), 'the Inbox row Koupit čaj')).click();

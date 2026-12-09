@@ -85,10 +85,13 @@ export const RA9_ROUTES = [
   `note/${PH.mapa}`, 'conflicts', 'settings', 'settings/appearance', 'settings/date-time', 'settings/vault', 'settings/storage',
   'settings/sync', 'settings/sync/skipped', 'sync/setup',
 ];
-/** RA9's "Not offered" routes (and CP-9's two). Slice AND-3 (docs/contracts/android-edit.md §13.1, §20): `new/<type>` is
+/** Slice AND-5a (docs/contracts/android-graph.md §15.2, §18; AC-Test-Change, approved by the owner): RA9's graph routes,
+ *  opened on the graph vault (`startPhoneGraph`, phone-graph-helpers.ts): Plán's graph and `graph` (the empty page). */
+export const RA9_GRAPH_ROUTES = ['graph/Pages/Plán čtvrtletí.md', 'graph'];
+/** RA9's "Not offered" routes (and CP-9's two). Slice AND-5a (android-graph §18): `graph` and `graph/<path>` are offered. Slice AND-3 (docs/contracts/android-edit.md §13.1, §20): `new/<type>` is
  *  offered now (AC-Test-Change, approved by the owner with the contract, D-2541). */
 export const NOT_OFFERED = [
-  'home', 'graph', `graph/${PH.mapa}`, 'trash', 'type-settings/book', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar',
+  'home', 'trash', 'type-settings/book', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar',
   'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles',
 ];
 
@@ -225,7 +228,7 @@ export async function startDesktop(page: Page, o: PhoneOptions = {}): Promise<An
 
 export const appBar = (page: Page) => page.getByRole('banner');
 export const bottomBar = (page: Page) => page.getByRole('navigation', { name: rx('Main') });
-export const barButton = (page: Page, name: 'Menu' | 'Search' | 'New' | 'Today') => bottomBar(page).getByRole('button', { name: rx(name) });
+export const barButton = (page: Page, name: 'Menu' | 'Search' | 'New' | 'Graph' | 'Today') => bottomBar(page).getByRole('button', { name: rx(name) });
 export const drawer = (page: Page) => page.getByRole('dialog', { name: rx('Navigation') });
 export const sheet = (page: Page, name: string) => page.getByRole('dialog', { name: rx(name) });
 export const backButton = (page: Page) => appBar(page).getByRole('button', { name: rx('Back') });
@@ -434,7 +437,8 @@ export async function controls(page: Page, scope?: Locator): Promise<Control[]> 
       if (r.width === 0 || r.height === 0 || getComputedStyle(e).visibility === 'hidden') continue;
       const name = (e.getAttribute('aria-label') ?? e.innerText ?? (e as HTMLInputElement).value ?? '').replace(/\s+/g, ' ').trim().normalize('NFC');
       const inText = !!e.closest('article p, article li, article td, article th, article blockquote, article h1, article h2, article h3, article h4, article h5, article h6, [data-note-body] p, [data-note-body] li, .read-view p, .read-view li, .read-view td');
-      const mapNode = role === 'treeitem' || !!e.closest('[role="tree"]');
+      // Slice AND-5a (android-graph §15.2): graph nodes and pills use RA29's 24 px rule instead (FR-GRP-03 AC-12).
+      const mapNode = role === 'treeitem' || !!e.closest('[role="tree"]') || !!e.closest('[data-graph-node]');
       const row = !!e.closest('[data-query-result], [data-path], [data-board-card], [data-query-row], [data-pin-row], li, tr') && (role === 'link' || role === 'button' && !e.hasAttribute('data-command'));
       // the hit area (FR-UX-04 AC-5): the box, or the 48 × 48 box around its centre when elementFromPoint at its corners
       // returns the control

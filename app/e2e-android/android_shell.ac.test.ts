@@ -140,7 +140,9 @@ test('ar_03_ac10_excluded_commands_refused_on_android', async () => {
   assert.ok(await vaultOpen(v), 'the shell fixture opens');
   await sleep(2000);
   const before = fileState(vault);
-  for (const cmd of ['capture_create', 'import_start', 'note_rename', 'tag_rename', 'type_move', 'tidy_now', 'query_create', 'vault_pick_dir', 'app_quit', 'open_external', 'graph_neighbourhood']) {
+  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): graph_neighbourhood is Android's
+  // now (a positive control); graph_presets_apply stays refused.
+  for (const cmd of ['capture_create', 'import_start', 'note_rename', 'tag_rename', 'type_move', 'tidy_now', 'query_create', 'vault_pick_dir', 'app_quit', 'open_external', 'graph_presets_apply']) {
     const r = await v.invoke<{ ok: boolean }>(cmd, { path: UVODNI, title: 'Jiný název', from: 'práce', to: 'zaměstnání', url: 'https://example.invalid/' });
     assert.equal(r.ok, false, `${cmd} is refused from the main webview`);
   }
@@ -151,6 +153,7 @@ test('ar_03_ac10_excluded_commands_refused_on_android', async () => {
   ok(await v.invoke('vault_start'), 'vault_start (positive control)');
   ok(await v.invoke('note_read', { path: UVODNI }), 'note_read (positive control)');
   ok(await v.invoke('vault_recent'), 'vault_recent (positive control)');
+  ok(await v.invoke('graph_neighbourhood', { req: { centre: UVODNI, depth: 1, hiddenTypes: [], cap: 60, showAll: false } }), 'graph_neighbourhood (positive control)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-VLT-01 AC-18
