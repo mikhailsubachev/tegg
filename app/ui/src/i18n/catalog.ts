@@ -1016,6 +1016,9 @@ export const en: Catalog = {
   'viewGraph.canvas': 'Graph of {view}: {count} {noun}',
   'viewGraph.canvas.help': 'Use the arrow keys to move between results.',
   'viewGraph.a11y.node': '{connections}. {position}.',
+  // QA review of slice GR, finding 4 (NFR-OTH-02): the separator between the Graph footer's parts. Not a `viewGraph.*`
+  // key, whose set is R251's exactly; the banner's sentences keep one space (D-2896).
+  'separator.dot': ' · ',
   'display.switch': 'Display',
   'group.button': 'Group',
   'group.buttonBy': 'Grouped by {grouping}',

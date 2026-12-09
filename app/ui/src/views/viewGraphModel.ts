@@ -107,7 +107,7 @@ export function footerText(result: GraphAmongResultDto, noun: string, mode: 'cli
   const u = unlinked(result).length;
   if (u > 0) parts.push(t('viewGraph.unlinked', { count: u }, fmt));
   parts.push(t(`viewGraph.hint.${mode}`));
-  return parts.join(' · ');
+  return parts.join(t('separator.dot'));
 }
 
 /** D-2864, R251: the banner over a capped Graph: `tooMany` + `showing` with `Show all` when the total is at most
@@ -128,12 +128,24 @@ export function canvasName(view: string, count: number, noun: string): string {
 
 /** D-2870, FR-UX-08 AC-36: a node's description, `{connections}. {position}.` (`6 connections. 1 of 19.`). */
 export function nodeDescription(node: GraphAmongNodeDto, result: GraphAmongResultDto): string {
-  const order = positionOrder(result);
-  const at = order.indexOf(keyOf(node));
+  const at = positionsOf(result);
   return t('viewGraph.a11y.node', {
     connections: t('graph.connectionsCount', { count: node.degree }, fmt),
-    position: t('graph.a11y.position', { index: at + 1, total: order.length }, fmt),
+    position: t('graph.a11y.position', { index: (at.index.get(keyOf(node)) ?? -1) + 1, total: at.total }, fmt),
   });
+}
+
+/** QA review of slice GR, finding 3: one position index per result, so describing every node costs one sort, not one
+ *  per node (the canvas describes each node on every render). */
+const positions = new WeakMap<GraphAmongResultDto, { index: Map<string, number>; total: number }>();
+function positionsOf(result: GraphAmongResultDto): { index: Map<string, number>; total: number } {
+  let p = positions.get(result);
+  if (!p) {
+    const order = positionOrder(result);
+    p = { index: new Map(order.map((k, i) => [k, i] as const)), total: order.length };
+    positions.set(result, p);
+  }
+  return p;
 }
 
 /** D-2863: the type's name for `Intl.PluralRules('en')` `one`, else its plural, as written. */

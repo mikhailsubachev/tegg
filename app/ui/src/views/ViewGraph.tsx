@@ -246,7 +246,6 @@ export function ViewGraph(p: {
 
   // ------------------------------------------------------------------ selection and the preview (§57.4, CP-3)
   const lines = (n: GraphNodeDto) => [t('graph.preview.connections', { type: typeNameOf(n.typeKey), count: n.degree })];
-  /** No `Center graph here`, no `In full graph` (D-2865): one line, no extra action. */
   /** The node element the last preview opened from here is anchored to. */
   const anchorEl = useRef<Element | null>(null);
   const showPreview = (n: GraphNodeDto, el: Element, origin: 'click' | 'key' | 'hover') => {
