@@ -44,6 +44,20 @@ Each is the exact file after one operation through `graph_presets_apply` (contra
 | `unknown-keys-after-delete.yml` | `unknown-keys.yml` | `delete` `Lidé: schůzky`: lines 7–13 removed; the comment on line 6 stays |
 | `unknown-keys-after-save.yml` | `unknown-keys.yml` | `save` `Jen vztahy`, types `[]`, kinds `[link, embed, tag]`: three lines inserted after line 17, before `# konec` |
 
+## Expected outputs after slice GR (`expected-gr/`)
+
+Slice GR-1 (`docs/acceptance/graph.md` part four; D-2831) ignores a preset's `hidden-kinds` on read, keeps the line byte for byte on every write that doesn't delete its item, and never writes a new one. These files are the exact results under that rule (FR-GRP-02 AC-39, AC-40, FR-FMT-07 AC-43). They supersede `expected/created.yml`, `expected/unknown-keys-after-update.yml` and `expected/unknown-keys-after-save.yml`, which stay until the GR-1 build commit removes them with a `Fixture-Change:` trailer. `expected/valid-after-update.yml`, `valid-after-deleting-all.yml`, `unknown-keys-after-rename.yml` and `unknown-keys-after-delete.yml` are still right after GR.
+
+| File | Start | Operation |
+| --- | --- | --- |
+| `created.yml` | no `.tegg/graph.yml` | `save` `Bez štítků`, hidden types `[tag]`: no `hidden-kinds` line |
+| `valid-after-update-jen-vztahy.yml` | `valid.yml` | `update` `Jen vztahy` to hidden types `[tag]`: only line 8 changes; line 9 `hidden-kinds: [link, embed, tag]` kept |
+| `unknown-keys-after-update.yml` | `unknown-keys.yml` | `update` `Lidé: schůzky` to types `[page, task, quick-note, tag]`: lines 9–12 become one flow line; line 13 `    hidden-kinds: [embed]   # bez vložení` kept byte for byte |
+| `unknown-keys-after-save.yml` | `unknown-keys.yml` | `save` `Jen vztahy`, types `[]`: two lines inserted after line 17, before `# konec` |
+| `entries-after-update-bez-druhu.yml` | `entries.yml` | `update` `Bez druhů` to types `[page, task]`: only line 25 changes; no `hidden-kinds` line is added |
+
+After GR, applying `Jen vztahy` (valid) or `Neznámé spoje` (entries) hides no kind: Plán draws its 10 nodes. The "Jen vztahy" rows of the expected-graphs table above describe G3 only.
+
 ## Made at runtime by the tests (never committed)
 
 - **NFD names**: `valid.yml` with every `name:` value converted to NFD (`String.prototype.normalize('NFD')`), written as `.tegg/graph.yml` (FR-FMT-12 AC-7).
