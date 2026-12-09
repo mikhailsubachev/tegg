@@ -818,6 +818,8 @@ fn timed_line(name: &str, frame: Option<u32>, ms: f64) -> serde_json::Value {
 fn repeatable_ui_mark(name: &str) -> bool {
     name.starts_with("import-step:")
         || matches!(name, "import-done" | "related-request" | "board-request" | "board-ready" | "rows-request" | "rows-ready")
+        // Bug perf11 (D-2905): every graph selection, as the view marks (NFR-PERF-11 AC-1, AC-3, AC-4).
+        || matches!(name, "graph-request" | "graph-ready")
 }
 
 /// Bug perf07 (NFR-PERF-07 AC-4, AC-5, AC-8; D-2226): `board-card-moved` came without a `frame`, so it was a plain mark
@@ -838,6 +840,22 @@ mod bug_perf07_nfr_perf_07_marks_per_selection_and_drop {
         for m in ["board-request", "board-ready", "rows-request", "rows-ready"] {
             assert!(repeatable_ui_mark(m), "{m} is written on every selection (§42.5)");
         }
+    }
+}
+
+/// Bug perf11 (NFR-PERF-11 AC-1, AC-3, AC-4; D-2905): `graph-request` and `graph-ready` were written once per process,
+/// so a session's second graph selection (a depth click, a panel ask, a Graph tab) reached the perf log with no marks
+/// and the benchmarks' run 1 found no `graph-request → graph-ready`.
+#[cfg(test)]
+mod bug_perf11_nfr_perf_11_graph_marks_per_selection {
+    use super::repeatable_ui_mark;
+
+    #[test]
+    fn bug_perf11_nfr_perf_11_graph_marks_on_every_selection() {
+        for m in ["graph-request", "graph-ready"] {
+            assert!(repeatable_ui_mark(m), "{m} is written on every selection (NFR-PERF-11)");
+        }
+        assert!(!repeatable_ui_mark("route-ready:graph/a.md"), "a route's ready mark stays once per process");
     }
 }
 
