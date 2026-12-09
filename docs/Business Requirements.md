@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.371, for review                                            |
+| **Document status** | Draft v1.372, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -319,6 +319,7 @@
 | v1.369  | 2026-12-09 | D-2898: slice GR-2 build points |
 | v1.370  | 2026-12-09 | D-2899: two test readings after slice GR-2's beside preview |
 | v1.371  | 2026-12-09 | D-2900…D-2902: QA review of slice GR (`qa/reviews/slice-gr-build.md`) |
+| v1.372  | 2026-12-09 | D-2903: one graph error text |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2749,6 +2750,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2900 | No `Use the query's …` on a Graph (AP-2300, owner, 2026-12-09: "yes"; QA review `qa/reviews/slice-gr-build.md`) | While Graph is the shown display, `Use the query's grouping`, `Use the query's sort` and `Use the query's columns` are not offered and do nothing, so the hidden `group_by`, `sort` and `columns` stay (FR-QRY-07 AC-47). Fixed on the slice's branch with a `bug_` regression test; R251 gains the sentence |
 | D-2901 | Slice GR's real-app and manual checks (AP-2301, owner, 2026-12-09: "yes"; QA review `qa/reviews/slice-gr-build.md`) | The owner runs the three L6 files (`app/e2e/graph_gr`, `views_graph`, `nfr_perf_11_views_graph`) on his Mac before merging; FR-GRP-05 AC-11, FR-UX-08 AC-35 and AC-37 are recorded in `qa/manual/gr.md` before the 0.x release that ships GR |
 | D-2902 | Other `graph_among` errors (AP-2302, owner, 2026-12-09: "yes"; QA review `qa/reviews/slice-gr-build.md`) | Any `graph_among` error other than `Cancelled` and `NotReady` shows the graph's existing error text, as the full view, with the footer hidden (contract v1-views §57.2 (5)) |
+| D-2903 | One graph error text (BP-22, owner, 2026-12-09: "yes"; QA review `qa/reviews/slice-gr-build.md`) | There was no graph error text: an unexpected error left an empty canvas in the full view too. New key `graph.error` `Couldn't draw the graph. Try again.`, shown as `role="alert"` in place of the canvas in the Graph display (footer hidden), the full view and the panel, for any error other than `Cancelled` and `NotReady`. R246 and R251 name it; amends D-2902 |
 
 ---
 

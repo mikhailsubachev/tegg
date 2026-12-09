@@ -2384,6 +2384,8 @@ Command (palette only, no shortcut, `needsVault: true`, section `view`): `displa
 
 While Graph is the shown display, `Use the query's grouping`, `Use the query's sort` and `Use the query's columns` are not listed and do nothing if run, as `Group by…` and the sort and column commands (D-2900; QA review `qa/reviews/slice-gr-build.md` finding 1).
 
+An error of `graph_among` other than `Cancelled` and `NotReady` shows the same `graph.error` `Couldn't draw the graph. Try again.` (`role="alert"`) in place of the canvas, the footer hidden (D-2902, D-2903).
+
 New catalog keys (texts per the APs named):
 - `views.kind.graph` `Graph`; `cmd.displayGraph` `Display as graph` (AP-2284).
 - `viewGraph.footer` `{count} {noun}`; `viewGraph.unlinked` `{count} not linked to another`; `viewGraph.hint.click` `click to preview, double-click to open`; `viewGraph.hint.hover` `hover to preview, click to open`; `viewGraph.hint.off` `click to open` (AP-2276).

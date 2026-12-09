@@ -785,6 +785,8 @@ No new key: the hover label's icon is the type icon, not text.
 
 ---
 
+An error of `graph_neighbourhood` other than `Cancelled` and `NotReady` shows `graph.error` `Couldn't draw the graph. Try again.` as `role="alert"` in place of the canvas, in the full view and the panel; the key is added to the graph catalog's set (D-2903).
+
 ### FR-GRP-05 Tiles, dots and labels (adds to AC-1…AC-6 above and in graph-panel.md)
 
 - **AC-7** **Icon tiles up to 14 drawn nodes (R242; D-2832; T2).** No stored state. Plán at depth 1 (10 nodes):
