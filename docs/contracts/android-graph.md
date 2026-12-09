@@ -1,7 +1,7 @@
 # Contract: The local graph on the phone (slice AND-5a)
 
-**Status: draft, 2026-12-09, for the owner.** CP-1…CP-4 (§21) and the AC fix points AF-1…AF-4 (§22) wait for the
-owner's answer; the red tests are written after it, from the ACs and this contract only (D-61).
+**Status: accepted, 2026-12-09** (owner: "Accept all"; CP-1…CP-4 → D-3030…D-3033, AF-1…AF-4 → D-3034, BRD v1.382).
+The red tests are written from the ACs and this contract only (D-61).
 
 Public interfaces of slice AND-5a, for the test author (D-61) and the build. ACs: `docs/acceptance/android-graph.md`
 (approved; RA28…RA30; FR-UX-04 AC-12…AC-14, FR-GRP-01 AC-57…AC-66, FR-GRP-02 AC-42, AC-43, FR-GRP-03 AC-11…AC-13,
@@ -23,7 +23,7 @@ List; "GR §19.n" below), and [v1-previews.md](v1-previews.md) for the preview b
 no new vault file, no restore point, no migration. The graph writes nothing to the vault on the phone: no
 `graph_presets_apply` is ever invoked (it stays refused, §2.1), so `.tegg/graph.yml` is only read (D-3008). Its state
 goes to the phone's `ui-state.json` (FR-STO-07) and, for the last note, to the vault's machine-local folder (§6.2,
-CP-1). AND-5b (the Graph display on views, `graph_among`) is out of scope (D-3001).
+D-3030). AND-5b (the Graph display on views, `graph_among`) is out of scope (D-3001).
 
 ## 1. Files
 
@@ -44,7 +44,7 @@ CP-1). AND-5b (the Graph display on views, `graph_among`) is out of scope (D-300
 | `app/ui/src/phone/commands.ts` | `PHONE_FRAME_COMMANDS` gains `phone.graph`; `phoneHidden`'s exceptions; the phone's graph commands (§11) |
 | `app/ui/src/App.tsx` | on the phone, renders `PhoneGraphPage` for both routes; the shown object for §4.5; `android_last_note_set` (§6.2) |
 | `app/ui/src/ipc/android.ts` | `ANDROID_EXCLUDED` loses `graph_neighbourhood`, `graph_presets_get` (§2.1) |
-| `app/ui/src/ipc/client.ts` | `ipc.androidLastNoteGet()`, `ipc.androidLastNoteSet(path)` (§2.2, CP-1) |
+| `app/ui/src/ipc/client.ts` | `ipc.androidLastNoteGet()`, `ipc.androidLastNoteSet(path)` (§2.2, D-3030) |
 | `app/ui/src/i18n/catalog.ts` | RA30's keys and §12's (§12) |
 | `app/ui/src/phone/phone.css` | the graph page, the two sheets, the zoom group's lift (§8, §9) |
 | `app/src-tauri/src/commands.rs` | `ANDROID` gains `graph_neighbourhood`, `graph_presets_get`; `ANDROID_ONLY` and `ANDROID` gain §2.2's two (§2.1) |
@@ -75,7 +75,7 @@ CP-1). AND-5b (the Graph display on views, `graph_among`) is out of scope (D-300
 - `build.rs` already lists both graph commands; `capabilities/android.json` gains their permissions. The host test of
   AR-03 AC-9 ties lists, handlers, `build.rs` and capabilities together as before.
 
-### 2.2 New Android-only commands (CP-1)
+### 2.2 New Android-only commands (D-3030)
 
 `Result<T, IpcError>`, camelCase DTOs. Both are machine-local, never touch the vault, and are classified as reads (§2.3).
 
@@ -250,7 +250,7 @@ Under `vaults[<the vault's on-disk path, NFC>].graph.full` exactly the keys of G
 → true (D-2832). Never written on the phone: `graph.panel`, the zoom, the pan, the selection, the sheet, the last centre.
 The preview mode (`preview.mode`) is read by nothing on the phone's graph (FR-GRP-03 AC-11).
 
-### 6.2 The last note (CP-1; D-3017)
+### 6.2 The last note (D-3030; D-3017)
 
 `<vault local dir>/last-note.json` = `{ "path": <NFC>, "id": <string | null> }`, one per vault, in the app's private
 storage (AND-1's `files_dir` layout). Written only by `android_last_note_set`; read only by `android_last_note_get`.
@@ -320,10 +320,10 @@ clientHeight` and doesn't change while the preview sheet shows (the sheet overla
 | --- | --- | --- |
 | `input?: 'mouse' \| 'touch'` (`'mouse'`) | `'touch'` | No `onPointerDown/Move/Up` pan of its own, no `onDoubleClick`, no hover handlers; `pointed` (hover or focus) is always `null`, so no hover step in the label ranks (D-3028), no focus highlight and no label icon; the `svg` gets `touch-action: none` |
 | `nodeName?: (n) => string` (`graph.a11y.name`) | `phoneNodeName` (§4.6) | each node's `aria-label` |
-| `nodeRole?: 'img' \| 'button'` (`'img'`) | `'button'` (CP-3) | each node's `role` |
+| `nodeRole?: 'img' \| 'button'` (`'img'`) | `'button'` (D-3032) | each node's `role` |
 | `describe` | not passed | no `aria-description` on nodes (D-3022) |
 | `onKey` | not passed | no roving tab stop, no focus ring (no keyboard map, D-2405); every node `tabindex="-1"` |
-| `help` | see AF-1 | the canvas's `aria-description` |
+| `help` | not passed (D-3034) | no `aria-description` on the canvas (`graph.canvas.help` isn't used on the phone) |
 
 Unchanged from GR §19.7: `svg.graph-svg[role="group"]` named by `graph.canvas` (or `graph.noLinks.canvas`); one
 `g[data-graph-node]` per node with `data-path`, `data-type`, `data-depth`, `data-size-step`, `data-node-key`,
@@ -460,7 +460,7 @@ above stays drawn and takes taps.
 ### 10.1 DOM
 
 An AND-2 `Sheet` titled `Depth and filters` (`graph.panel.filters`): `div[role="dialog"][aria-modal="true"]`, scrim,
-the head's `h2` and `Close` (`phone.close`, `phone.sheet.close`; see AF-2), body in this order:
+the head's `h2` and `Close` (`phone.close`, `phone.sheet.close`; see D-3034), body in this order:
 
 1. `div[role="group"][aria-label="Depth"]` with `button`s `1`, `2`, `3` (`aria-pressed`, `graph.depth1…3`), the same
    state as the control row's;
@@ -561,7 +561,7 @@ reused keys are used unchanged (`graph.preview.label`, `graph.panel.filters`, `g
 
 ## 13. Accessibility (FR-UX-08 AC-39, AC-40; D-3010, D-3022)
 
-- Node names per §4.6; no `aria-description` on nodes; `role` per CP-3; `tabindex="-1"` on every node (focusable, not
+- Node names per §4.6; no `aria-description` on nodes; `role` per D-3032; `tabindex="-1"` on every node (focusable, not
   a tab stop). A cut label never changes a name.
 - Controls: `Depth` groups with `aria-pressed` buttons, `Filters` (`aria-haspopup="dialog"`, `aria-expanded`), the three
   zoom buttons named by `graph.zoomIn`, `graph.zoomOut`, `graph.fit`.
@@ -630,7 +630,7 @@ On top of `phone-helpers.ts` and `graph-helpers.ts` (node-key helpers, `writeCut
 
 `pushGraphVault({ hub?, presets? })` (the graph fixture + `new-empty/.tegg/`, hub from `make-hub.mjs` on the host, into
 shared storage), `graphCamera()`, `markRects()` (through CDP over `adb forward`), `tapNode(path)` (`adb shell input tap`
-at the mark's centre), `swipeOn(from, dx, dy, ms)` (`input swipe`), `pinch(centre, from, to)` (CP-2), `lastNoteFile()`
+at the mark's centre), `swipeOn(from, dx, dy, ms)` (`input swipe`), `pinch(centre, from, to)` (D-3031), `lastNoteFile()`
 (`run-as cat` of `last-note.json`), `uiStateGraph()` (`run-as cat` of `ui-state.json`, `vaults[…].graph`),
 `graphMarks(since)` (perf log pairs). `nightly_android_graph` picks its centre with `app/e2e/perf_graph.ts`'s degree
 estimate over the generated vault (v1-graph §14).
@@ -705,7 +705,7 @@ The test author confirms the list with `./verify coverage` before the build.
 | `app/webkit/phone-helpers.ts` | (harness) | §15.2's changes |
 | `app/test/android_phone.ac.test.ts` | `ar_03_ac13_phone_offers_no_excluded_action`, `fr_ux_04_ac1_phone_layout_on_android`, `nfr_oth_02_ac26_phone_strings` | `NOT_OFFERED_TABLE` loses `graph/<path>`; RA2 loses the two; route table gains the graph routes; the frame commands gain `phone.graph`; RA13 gains `phone.graph` |
 | `app/test/android_edit.ac.test.ts` | `fr_ux_03_ac60_commands_after_and`, `ar_03_ac15_platform_layer_after_and` | `SHOWN` gains `PHONE_GRAPH`; group O per §2.1 |
-| `app/test/android_platform.ac.test.ts` | `ar_03_ac9_command_sets_per_platform` | O loses `graph_neighbourhood`, `graph_presets_get`; `ONLY` gains §2.2's two (CP-1) |
+| `app/test/android_platform.ac.test.ts` | `ar_03_ac9_command_sets_per_platform` | O loses `graph_neighbourhood`, `graph_presets_get`; `ONLY` gains §2.2's two (D-3030) |
 | `app/src-tauri/tests/ac_android_commands.rs` | `ar_03_ac9_command_sets_per_platform` | `O` per §2.1; the Android-only list gains §2.2's two |
 | `app/e2e-android/android_shell.ac.test.ts` | `ar_03_ac10_excluded_commands_refused_on_android` | the refused list loses `graph_neighbourhood`, gains `graph_presets_apply`; `graph_neighbourhood` joins the positive controls |
 | `app/e2e-android/android_phone.ac.test.ts` | `fr_ux_08_ac28_talkback_reads_the_frame`, `fr_ux_08_ac29_system_font_size` | five names in the dump; AC-29 only if it lists four labels |
@@ -746,23 +746,23 @@ test, D-2891's Table for `view: graph` tabs.
 10. **`Graph` asks the core for the last note only when needed** (a route without an object), so a rename or a trash
     since the last set is always seen (FR-GRP-01 AC-58, AC-59).
 
-## 21. Contract points for the owner (CP-1…CP-4)
+## 21. Contract points (CP-1…CP-4 → D-3030…D-3033, accepted as proposed)
 
-| CP | Point | Recommendation | Alternative | Affects |
+| CP | Decision | Point | Recommendation | Alternative | Affects |
+| --- | --- | --- | --- | --- | --- |
+| CP-1 | D-3030 | **Where the last note is kept.** D-3017 says "stored with path and `id` in private storage (with `vault_last`)". `vault_last` itself can't serve: `nav_opened` also records virtual days and templates, and tag pages don't call it. `ui-state.json` can't either: FR-SYN-06 AC-65 allows its writes only for depth, types, size or preset, and every `Open` would write it. | A second machine-local file `last-note.json` beside `last-opened.json`, kept by the core (`Core::record_last_note`, `Core::last_note`, rename followed by `id`, trashed or deleted → none), reached by two Android-only commands `android_last_note_set { path }` and `android_last_note_get` (§2.2, §5, §6.2). The desktop doesn't change. AR-03 AC-17's "two graph commands" stays true; `ANDROID_ONLY` gains two more (AR-03 AC-9's lists, §18). | (a) Extend `nav_opened` / `vault_last` with a "note only" record (touches the desktop's commands and its switcher recency); (b) the WebView's `localStorage` per vault path (no command; not removed with the vault's private data, not readable by `run-as` for the LA check) | §2.2, §4.5, §5, §6.2, FR-GRP-01 AC-58, AC-59, AR-03 AC-9 |
+| CP-2 | D-3031 | **How LA pinches.** FR-GRP-01 AC-63's LA part names Appium's `mobile: pinchOpenGesture` / `pinchCloseGesture`. The LA harness has no Appium today (CDP over `adb forward`, `input tap` / `swipe`); `adb input` has no multi-touch. | CDP `Input.dispatchTouchEvent` with two touch points over the existing `adb forward` (as L5p's Chromium pinch); no new tool. AF-3 (D-3034) rewords AC-63's LA method. | Add Appium with the UiAutomator2 driver to the LA toolchain (real system touch; a new dependency to install and keep working with the emulator) | §15.3, FR-GRP-01 AC-63 |
+| CP-3 | D-3032 | **The nodes' role on the phone.** R121 makes nodes `role="img"`. FR-UX-08 AC-39 wants each node `clickable="true"` in `uiautomator dump`, which Chromium reports for actionable roles; React's delegated click listeners don't make an `img` clickable. TalkBack then reads "… , button". | `role="button"` on the phone's nodes (§8.3, `nodeRole`); the desktop keeps `img`. Nodes stay exempt from the command and the 48 px rules (§11.2, FR-UX-04 AC-14). | Keep `img` and add a `click` listener on each node element (TalkBack reads "image"; `clickable` depends on Chromium's listener detection) | §8.3, §13, FR-UX-08 AC-39, AC-40 |
+| CP-4 | D-3033 | **What one run of NFR-PERF-11 AC-5 is.** "20 runs of depth 2 around" the centre: by reopening the route or by re-asking on the same page. | One run = `Graph` on the centre's note → `graph-ready` → system Back, 20 times after one warm-up, depth 2 stored beforehand; the pair is `graph-request` → `graph-ready` of the route's first request (§14.2). | Re-ask on one page (toggle depth 1 → 2; leaves the route's layout and paint cost out of half the runs) | §14.2, §15.3, NFR-PERF-11 AC-5 |
+
+## 22. AC fix points (AF-1…AF-4 → D-3034, applied to the ACs)
+
+| # | Decision | Where | Problem | Fix |
 | --- | --- | --- | --- | --- |
-| CP-1 | **Where the last note is kept.** D-3017 says "stored with path and `id` in private storage (with `vault_last`)". `vault_last` itself can't serve: `nav_opened` also records virtual days and templates, and tag pages don't call it. `ui-state.json` can't either: FR-SYN-06 AC-65 allows its writes only for depth, types, size or preset, and every `Open` would write it. | A second machine-local file `last-note.json` beside `last-opened.json`, kept by the core (`Core::record_last_note`, `Core::last_note`, rename followed by `id`, trashed or deleted → none), reached by two Android-only commands `android_last_note_set { path }` and `android_last_note_get` (§2.2, §5, §6.2). The desktop doesn't change. AR-03 AC-17's "two graph commands" stays true; `ANDROID_ONLY` gains two more (AR-03 AC-9's lists, §18). | (a) Extend `nav_opened` / `vault_last` with a "note only" record (touches the desktop's commands and its switcher recency); (b) the WebView's `localStorage` per vault path (no command; not removed with the vault's private data, not readable by `run-as` for the LA check) | §2.2, §4.5, §5, §6.2, FR-GRP-01 AC-58, AC-59, AR-03 AC-9 |
-| CP-2 | **How LA pinches.** FR-GRP-01 AC-63's LA part names Appium's `mobile: pinchOpenGesture` / `pinchCloseGesture`. The LA harness has no Appium today (CDP over `adb forward`, `input tap` / `swipe`); `adb input` has no multi-touch. | CDP `Input.dispatchTouchEvent` with two touch points over the existing `adb forward` (as L5p's Chromium pinch); no new tool. AF-3 rewords AC-63's LA method. | Add Appium with the UiAutomator2 driver to the LA toolchain (real system touch; a new dependency to install and keep working with the emulator) | §15.3, FR-GRP-01 AC-63 |
-| CP-3 | **The nodes' role on the phone.** R121 makes nodes `role="img"`. FR-UX-08 AC-39 wants each node `clickable="true"` in `uiautomator dump`, which Chromium reports for actionable roles; React's delegated click listeners don't make an `img` clickable. TalkBack then reads "… , button". | `role="button"` on the phone's nodes (§8.3, `nodeRole`); the desktop keeps `img`. Nodes stay exempt from the command and the 48 px rules (§11.2, FR-UX-04 AC-14). | Keep `img` and add a `click` listener on each node element (TalkBack reads "image"; `clickable` depends on Chromium's listener detection) | §8.3, §13, FR-UX-08 AC-39, AC-40 |
-| CP-4 | **What one run of NFR-PERF-11 AC-5 is.** "20 runs of depth 2 around" the centre: by reopening the route or by re-asking on the same page. | One run = `Graph` on the centre's note → `graph-ready` → system Back, 20 times after one warm-up, depth 2 stored beforehand; the pair is `graph-request` → `graph-ready` of the route's first request (§14.2). | Re-ask on one page (toggle depth 1 → 2; leaves the route's layout and paint cost out of half the runs) | §14.2, §15.3, NFR-PERF-11 AC-5 |
-
-## 22. AC fix points (AF-1…AF-4)
-
-| # | Where | Problem | Fix |
-| --- | --- | --- | --- |
-| AF-1 | RA30 "Reused unchanged" (`graph.canvas.help`); FR-UX-08 AC-39 | `graph.canvas.help` is `Use the arrow keys to move between nodes.`; the phone has no keyboard map (out of scope, D-2405), so TalkBack would read an instruction that does nothing. | The phone's canvas has no `aria-description`; `graph.canvas.help` leaves RA30's reused list. (If the owner prefers a phone text, a new key `phone.graph.canvasHelp`, e.g. `Tap a node to preview it.`, is an owner decision.) |
-| AF-2 | RA28 row `Depth and filters sheet` ("in order: `Depth`, the preset row, `Types`, `Size nodes by links`, `Close`"); FR-GRP-02 AC-42 | AND-2's sheet (RA8, android-phone §8.4), which RA28 names, has its `Close` in the head, before the body; "`Close`" last contradicts it if read as DOM order. | RA28: "in order: `Depth`, the preset row, `Types`, `Size nodes by links`; and the sheet's `Close` (RA8)". AC-42's order check covers the body. |
-| AF-3 | FR-GRP-01 AC-63 layer line; the layer table's LA row | Appium's pinch (CP-2). | If CP-2 is accepted: "LA once with a two-point CDP touch pinch and `input swipe`"; the LA row: "pinch by CDP `Input.dispatchTouchEvent` over `adb forward`". |
-| AF-4 | AR-03 AC-17 first bullet; android-shell.md RA2's Android-only row | With CP-1, `ANDROID_ONLY` gains `android_last_note_get` and `android_last_note_set`; AC-17 lists only the graph commands. | AC-17's first bullet adds: "and `android_last_note_get`, `android_last_note_set` in `ANDROID_ONLY` (CP-1)"; RA2's Android-only row names them. |
+| AF-1 | D-3034 | RA30 "Reused unchanged" (`graph.canvas.help`); FR-UX-08 AC-39 | `graph.canvas.help` is `Use the arrow keys to move between nodes.`; the phone has no keyboard map (out of scope, D-2405), so TalkBack would read an instruction that does nothing. | The phone's canvas has no `aria-description`; `graph.canvas.help` leaves RA30's reused list. (If the owner prefers a phone text, a new key `phone.graph.canvasHelp`, e.g. `Tap a node to preview it.`, is an owner decision.) |
+| AF-2 | D-3034 | RA28 row `Depth and filters sheet` ("in order: `Depth`, the preset row, `Types`, `Size nodes by links`, `Close`"); FR-GRP-02 AC-42 | AND-2's sheet (RA8, android-phone §8.4), which RA28 names, has its `Close` in the head, before the body; "`Close`" last contradicts it if read as DOM order. | RA28: "in order: `Depth`, the preset row, `Types`, `Size nodes by links`; and the sheet's `Close` (RA8)". AC-42's order check covers the body. |
+| AF-3 | D-3034 | FR-GRP-01 AC-63 layer line; the layer table's LA row | Appium's pinch (CP-2, D-3031). | "LA once with a two-point CDP touch pinch and `input swipe`"; the LA row: "pinch by CDP `Input.dispatchTouchEvent` over `adb forward`". |
+| AF-4 | D-3034 | AR-03 AC-17 first bullet; android-shell.md RA2's Android-only row | With CP-1 (D-3030), `ANDROID_ONLY` gains `android_last_note_get` and `android_last_note_set`; AC-17 lists only the graph commands. | AC-17's first bullet adds: "and `android_last_note_get`, `android_last_note_set` in `ANDROID_ONLY` (D-3030)"; RA2's Android-only row names them. |
 
 ## 23. Notes on the ACs (readings, not decisions)
 
@@ -780,6 +780,6 @@ test, D-2891's Table for `view: graph` tabs.
 - FR-UX-03 AC-67 "Graph nodes are exempt as map nodes are": nodes carry no `data-command`; `controls()` marks them
   `exempt` (§15.2).
 - FR-SYN-06 AC-65 "`ui-state.json` is written only on a user change": `android_last_note_set` writes `last-note.json`,
-  not `ui-state.json` (CP-1).
+  not `ui-state.json` (D-3030).
 - RA28 "Depth and filters … (`1`, `2`, `3`)": the same `group` / `aria-pressed` buttons as the control row (not the
   desktop popover's `radiogroup`), so FR-GRP-01 AC-61's "presses `2` in both places" reads one pattern.

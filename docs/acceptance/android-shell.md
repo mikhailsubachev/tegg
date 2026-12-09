@@ -104,7 +104,7 @@ Both APKs:
 | V views, queries | `query_apply`, `query_revert`, `query_create`, `query_duplicate`, `query_rename`, `query_trash`, `query_restore`, `task_views_restore` | D-2006, D-2053 |
 | O not in this version | `graph_presets_apply`, `graph_among` (until AND-5b, D-3001), `index_related`, `trash_delete`, `trash_empty` | plan §8; D-3000, D-3008 (`graph_neighbourhood` and `graph_presets_get` joined the Android set with AND-5a; `trash_restore` with AND-3, AP-2079) |
 
-**Android-only** (in `build.rs`'s manifest, allowed only by the Android capability, registered only on Android): `vault_start`, `vault_find`, `storage_access`, `storage_access_settings`. AND-2 and AND-3 add theirs; AND-4 adds its twelve sync commands, in the order of android-sync.md RA26 and its contract §10.1 (D-2784).
+**Android-only** (in `build.rs`'s manifest, allowed only by the Android capability, registered only on Android): `vault_start`, `vault_find`, `storage_access`, `storage_access_settings`. AND-2 and AND-3 add theirs; AND-4 adds its twelve sync commands, in the order of android-sync.md RA26 and its contract §10.1 (D-2784). AND-5a adds `android_last_note_set` and `android_last_note_get` (android-graph.md AR-03 AC-17; D-3030, D-3034).
 
 Every other command stays on Android, for example `vault_current`, `vault_open`, `vault_create`, `vault_recent`, `note_read`, `note_write`, `jobs_ready`, `job_*` other than undo and redo, and `nav_swipe_scroll` (answers `false`).
 

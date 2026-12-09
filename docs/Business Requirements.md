@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.381, for review                                            |
+| **Document status** | Draft v1.382, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -325,6 +325,7 @@
 | v1.373  | 2026-12-09 | D-2904: readings of slice GR's L6 run |
 | v1.380  | 2026-12-09 | Slice AND-5 (the Android graph; boards `MobileGraph`): D-3000…D-3014 (AP-2400…AP-2414 accepted). v1.374…v1.379 are left for other branches |
 | v1.381  | 2026-12-09 | Slice AND-5a ACs (`docs/acceptance/android-graph.md`): D-3015…D-3029 (AP-2415…AP-2429 accepted) |
+| v1.382  | 2026-12-09 | Slice AND-5a contract (`docs/contracts/android-graph.md`): D-3030…D-3033 (CP-1…CP-4), AC fixes D-3034 (AF-1…AF-4) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2789,6 +2790,11 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3027 | Phone zoom and first paint (AP-2427, owner, 2026-12-09: "Accept all"; ACs `docs/acceptance/android-graph.md`) | As the Mac's full view (D-985, R245): zoom 25 %…400 % in steps of ×1.25; the first paint and `Fit to screen` fit every node with a 24 px margin, at most at 100 % |
 | D-3028 | Label ranks without hover (AP-2428, owner, 2026-12-09: "Accept all"; ACs `docs/acceptance/android-graph.md`) | On the phone R243's hover step is skipped: the centre; the selected node and its neighbours; the other depth-1 nodes; the rest |
 | D-3029 | AND-5a's AC-test changes (AP-2429, owner, 2026-12-09: "Accept all"; ACs `docs/acceptance/android-graph.md`) | The earlier criteria and tests listed in `docs/acceptance/android-graph.md` ("Existing criteria AND-5a changes": the five-item bottom bar, RA2 group O, AR-03 AC-10's refused list, the route tables) change in AND-5a's build with the trailer named there |
+| D-3030 | Where the phone keeps the last note (CP-1, owner, 2026-12-09: "Accept all"; contract `docs/contracts/android-graph.md`) | The core keeps the last note in machine-local `last-note.json` beside `last-opened.json` (FR-STO-07): it follows the note's `id` on a rename and returns nothing once the note is trashed or deleted. Two Android-only commands reach it, `android_last_note_set { path }` and `android_last_note_get`; the desktop doesn't change. Implements D-3017 |
+| D-3031 | Pinch on the device tests (CP-2, owner, 2026-12-09: "Accept all"; contract `docs/contracts/android-graph.md`) | LA tests pinch with a two-finger CDP `Input.dispatchTouchEvent` over the existing `adb forward`; no Appium |
+| D-3032 | Graph nodes' role on the phone (CP-3, owner, 2026-12-09: "Accept all"; contract `docs/contracts/android-graph.md`) | On the phone a node is `role="button"` (the Mac keeps `img`), so `uiautomator dump` reports it clickable; nodes stay exempt from the command and 48 px rules |
+| D-3033 | One phone graph speed run (CP-4, owner, 2026-12-09: "Accept all"; contract `docs/contracts/android-graph.md`) | NFR-PERF-11 AC-5's run: `Graph` on the centre's note, then `graph-ready`, then system Back; 20 runs after one warm-up, at depth 2 |
+| D-3034 | AND-5a AC fixes (AF-1…AF-4, owner, 2026-12-09: "Accept all"; contract `docs/contracts/android-graph.md`) | RA30 gives the phone canvas no description (no `graph.canvas.help`, the phone has no keyboard map). RA28 lists the filters sheet's body in order and names the sheet's own `Close` in its head. FR-GRP-01 AC-63 and the layer table's LA row pinch by CDP touch (D-3031). AR-03 AC-17 and RA2's Android-only row name `android_last_note_set` and `android_last_note_get` (D-3030) |
 
 ---
 
