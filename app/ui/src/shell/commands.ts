@@ -394,14 +394,15 @@ export function commands(ctx: ShellContext): Command[] {
       if (!graphShown) list.push(cmd('group.open', 'cmd.groupBy'));
       if (d.grouped && !graphShown) list.push(cmd('group.remove', 'cmd.removeGrouping'));
       if (!d.all && vs.usage !== null && vs.usage !== undefined && d.ownView) list.push(cmd('display.useQuery', 'cmd.useQueryDisplay'));
-      if (!d.all && vs.usage !== null && vs.usage !== undefined && d.ownGroup) list.push(cmd('group.useQuery', 'cmd.useQueryGrouping'));
+      // D-2900: not while Graph shows (the grouping is hidden and kept, FR-QRY-07 AC-47).
+      if (!d.all && !graphShown && vs.usage !== null && vs.usage !== undefined && d.ownGroup) list.push(cmd('group.useQuery', 'cmd.useQueryGrouping'));
     }
     if (b && vw && !graphShown && (!d || (d.writable && d.wall && d.grouped))) list.push(cmd('board.switchLanes', 'cmd.switchLanes'));
     if (vs.sortable && vw && !graphShown) list.push(cmd('sort.addLevel', 'cmd.addSortLevel'));
     if (vw && !d?.all && !graphShown && (d ? d.writable && d.grouped && (d.laneOrder || !!b?.laneOrder) : !!b?.laneOrder)) list.push(cmd('board.resetLaneOrder', 'cmd.resetLaneOrder'));
     // Slice Q2.1 (R199, v1-views §19.4; D-1856, D-1864): on a usage that has the key and can be written; no shortcut.
     const u = vs.usage ?? null;
-    if (u && vs.writable && vs.viewWritable !== false) {
+    if (u && vs.writable && vs.viewWritable !== false && !graphShown) { // D-2900: not while Graph shows
       if (u.ownSort) list.push(cmd('sort.useQuery', 'cmd.useQuerySort'));
       if (u.ownColumns) list.push(cmd('columns.useQuery', 'cmd.useQueryColumns'));
     }

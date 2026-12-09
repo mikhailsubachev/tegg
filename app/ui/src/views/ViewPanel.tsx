@@ -186,8 +186,9 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
     board: () => (isBoard ? board.current : null),
     openSort: (add) => { if (def && !disabled) setSortOpen({ add }); },
     rerun: () => run.rerun(),
-    usage: () => (!disabled && run.result?.usage ? { kind: 'tab', ownSort: canUseQuery(run.result, 'sort'), ownColumns: canUseQuery(run.result, 'columns') } : null),
-    useQuery: (key) => { if (!disabled) void (key === 'sort' ? uw.sort(null) : uw.columns(null)); },
+    // D-2900: no `Use the query's …` while Graph shows, so the hidden sort, columns and grouping stay (FR-QRY-07 AC-47).
+    usage: () => (!disabled && !graphShown && run.result?.usage ? { kind: 'tab', ownSort: canUseQuery(run.result, 'sort'), ownColumns: canUseQuery(run.result, 'columns') } : null),
+    useQuery: (key) => { if (!disabled && !graphShown) void (key === 'sort' ? uw.sort(null) : uw.columns(null)); },
     editorUsage: () => (usage ? { sort: uw.current().sort, columns: uw.current().columns, setColumns: (c) => uw.columns(c), disabled: uw.disabled } : null),
     display: () => (def && !draft ? {
       value: display, offered, grouped, wall: display === 'wall', writable: !disabled, ownView: own.view !== null, ownGroup: own.group !== null || own.lanes !== null || own.laneOrder !== null,
@@ -199,9 +200,9 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
         case 'display.list': case 'display.table': case 'display.wall': void uw.display(id.slice(8) as Display); return;
         case 'display.graph': if (offered.includes('graph')) chooseDisplay('graph'); return;
         case 'group.open': if (!graphShown) controls.current?.openGroup(); return;
-        case 'group.remove': void uw.group({ none: true }); return;
+        case 'group.remove': if (!graphShown) void uw.group({ none: true }); return;
         case 'display.useQuery': void uw.display(null); return;
-        case 'group.useQuery': void uw.group(null); return;
+        case 'group.useQuery': if (!graphShown) void uw.group(null); return; // D-2900
         case 'board.switchLanes': if (grouped && display === 'wall') void uw.lanes(lanes === 'rows' ? 'columns' : 'rows'); return;
         case 'board.resetLaneOrder': if (grouped && laneOrder !== null) resetLaneOrder(); return;
         case 'board.laneUp': case 'board.laneDown':
