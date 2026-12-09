@@ -193,6 +193,12 @@ export function liftAboveSheet(v: View, markBottom: number, sheetTop: number, ma
 `fitCamera` with a graph smaller than the canvas returns zoom 1 and the extent centred (a small graph is centred, not
 enlarged). It is pure over `screenExtent` (GraphCanvas.tsx, exported).
 
+**Coordinates of `fitCamera`** (D-3035 RT-10): `positions` are `layout()`'s output as it returns it (points in the
+canvas's own frame, the canvas centre at `(size.width/2, size.height/2)`), not §8.3's centre-relative transforms. The
+returned `View` is GraphCanvas's: a layout point `(x, y)` is drawn at `(w/2 + panX + (x − w/2)·zoom, h/2 + panY +
+(y − h/2)·zoom)`, which is §8.3's rule applied to the node's transform `x − w/2`. So `fitCamera` measures the boxes'
+extent around the canvas centre and returns the pan that centres that extent.
+
 ### 4.5 The last note and the `Graph` target (FR-GRP-01 AC-57…AC-59; D-2833, D-3002, D-3004, D-3017)
 
 ```ts
@@ -519,6 +525,11 @@ the desktop list only on `graph/<path>`, as today). `NO_PHONE_GOTO` keeps `goto.
 | `phone.graph.open` | `graph/<path>` | `Open` of the selected node; nothing without one | `cmd.phone.graph.open` |
 | `phone.graph.preset`, `phone.graph.preset:<n>` | `graph/<path>`; the numbered forms for the listed presets | chooses that preset (bare: `Default`) | `cmd.phone.graph.preset` |
 
+**Keyed and numbered ids** (D-3035 RT-12): a type row's checkbox carries `phone.graph.type:<key>`, `<key>` the type
+key as `typeCounts` gives it (NFC; `tag` for Tags); a preset menu item carries `phone.graph.preset:<n>`, numbered from 1
+in menu order, `Default` = 1, then the file's presets in their order (§10.3). A run of a keyed or numbered id has the tap
+of the control carrying it; while the control isn't shown, the bare id's rule applies.
+
 Each runs through `actions.phone(id)`, which `PhoneGraphPage` handles while shown (its `commandRef`). On the phone,
 `graph.depth1…3` set the depth (both groups follow), `graph.recenter` is `Center graph here` for the selected node, and
 `graph.preset.apply` opens §10 if closed, then the `Presets` menu. The keyed forms come from
@@ -576,6 +587,7 @@ reused keys are used unchanged (`graph.preview.label`, `graph.panel.filters`, `g
 | --- | --- |
 | `graphCamera(): { zoom, panX, panY, width, height } \| null` | the shown canvas's `View` and size; `null` off the graph route |
 | `graphFirstCamera(): { zoom, panX, panY } \| null` | `fitCamera` for the drawn result and the current canvas size (what a fresh first paint would give) |
+| `route(): string` | the shown route as its route string (`routeString`, NFC): `graph/<path>`, `graph`, `note/<path>`, `search`, …; on every route, not only the graph's (D-3035 RT-1) |
 | `systemBack()`, `run(id)`, `insets(…)` | AND-2 §12.2, unchanged; `run` covers §11.2's ids |
 
 ### 14.2 Perf marks (NFR-PERF-11 AC-5; D-3011)
