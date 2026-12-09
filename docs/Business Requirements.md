@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.374, for review                                            |
+| **Document status** | Draft v1.375, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -324,6 +324,7 @@
 | v1.372  | 2026-12-09 | D-2903: one graph error text |
 | v1.373  | 2026-12-09 | D-2904: readings of slice GR's L6 run |
 | v1.374  | 2026-12-09 | D-2905: graph marks on every selection (bug perf11) |
+| v1.375  | 2026-12-09 | D-2910: the vault switcher marks a synced vault `Google Drive` and reads `Tegg's own storage` instead of its private path, as the chooser does (FR-VLT-01 AC-35). |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2759,6 +2760,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2903 | One graph error text (BP-22, owner, 2026-12-09: "yes"; QA review `qa/reviews/slice-gr-build.md`) | There was no graph error text: an unexpected error left an empty canvas in the full view too. New key `graph.error` `Couldn't draw the graph. Try again.`, shown as `role="alert"` in place of the canvas in the Graph display (footer hidden), the full view and the panel, for any error other than `Cancelled` and `NotReady`. R246 and R251 name it; amends D-2902 |
 | D-2904 | Readings of slice GR's L6 run (BP-23, BP-25, BP-26, owner, 2026-12-09: "yes"; L6 run at 829d18a5: 8 of 11 pass) | `graph_gr` FR-GRP-02 AC-40 clicks the full view's type checkbox by its full label (`Tags <n>`), not the sidebar's `Tags` (BP-23). `views_graph` FR-STO-07 AC-19 allows the App's default `ui-state.json` keys written when a type page first opens (`otherPropertiesOpen`, `propertiesOpen`, `typeSort`, `typeViews`) and still checks nothing graph-specific is stored, as D-2898 BP-16 for L5 (BP-26). NFR-PERF-11 AC-4 prints the marks after `from` (and the tail of `perf-*.jsonl`) when a run lacks `graph-request → graph-ready`, and is re-run once to tell a product bug from timing (BP-25) |
 | D-2905 | Graph marks on every selection (bug perf11; owner, 2026-12-09: "yes, fix the speed test") | `graph-request` and `graph-ready` are perf-log marks written on every occurrence, as the view marks of D-2226, not once per process: a session's second graph selection marked nothing, so NFR-PERF-11 AC-4's run 1 (and AC-1's, AC-3's repeated runs) found no `graph-request → graph-ready`. Regression test `bug_perf11_nfr_perf_11_graph_marks_on_every_selection` (`app/src-tauri/src/lib.rs`). No AC or test changes |
+| D-2910 | A synced vault in the vault switcher (owner, 2026-12-09: "Make sure you display the g-drive tag on that vault view as well to be consistent with folder vault selection"; FR-VLT-01 AC-35) | The vault switcher's menu (D-219, FR-VLT-01 AC-16, AC-29) shows a synced vault as `Recent vaults` does on the Android chooser (FR-VLT-01 AC-32): the mark `Google Drive` with the cloud icon, and `Tegg's own storage` under its name instead of its private path. A shared-storage vault keeps its path and has no mark |
 
 ---
 

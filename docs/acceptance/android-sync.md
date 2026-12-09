@@ -385,6 +385,11 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - `My Mac/Trezor` renamed to `Trezor 2` on Drive keeps syncing, and Settings › Sync shows `My Mac/Trezor 2`. `Trezor` trashed on Drive shows `The vault's Drive folder can't be found` and changes nothing on the phone (FR-SYN-20 AC-12).
 
   *(L4s; L5p for the path line)* Test: `fr_vlt_01_ac34_vault_under_a_computer_syncs`
+- **AC-35** **A synced vault in the vault switcher (D-2910).** With the synced vault `sync` and the shared-storage vault `Knihovna` in the recent vaults, the vault switcher's menu (`Vault: <name>. Switch vault`, and `Switch vault…` on `settings/vault`):
+  - shows `sync` with the mark `Google Drive` and `Tegg's own storage` under its name; its private path (`/data/…/files/…`) is not shown;
+  - shows `Knihovna` with its path and no mark.
+
+  *(L5p)* Test: `fr_vlt_01_ac35_synced_vault_in_the_switcher`
 
 ### FR-VLT-03 Attachments on demand (adds to AC-1…AC-5)
 
@@ -704,7 +709,7 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 | --- | --- | --- |
 | FR-SYN-20 | AC-1…AC-18 (18) | D-2001, D-2005, plan §3.4, §5; D-2700, D-2705, D-2706, D-2710, D-2711, D-2714, D-2716…D-2724, D-2730 (AP-2200, AP-2205, AP-2206, AP-2210, AP-2211, AP-2214, AP-2216…AP-2224, AP-2230) |
 | FR-SYN-21 | AC-1, AC-2 (2) | D-2003, D-2004; D-2708 (AP-2208) |
-| FR-VLT-01 | AC-30…AC-34 (5) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209); D-2821, D-2824 |
+| FR-VLT-01 | AC-30…AC-35 (6) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209); D-2821, D-2824; D-2910 |
 | FR-VLT-03, FR-ATT-01 | AC-6, AC-7; AC-18 (3) | plan §3.4; D-2711…D-2713 (AP-2211…AP-2213) |
 | FR-VLT-03 | AC-8…AC-10 (3) | D-2818…D-2820 (0.11.1 feedback) |
 | FR-SYN-02 | AC-18, AC-19 (2) | plan §5 |

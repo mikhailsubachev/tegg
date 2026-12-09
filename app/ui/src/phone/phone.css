@@ -1059,7 +1059,7 @@ html[data-layout="phone"] .chooser.android-chooser, html[data-layout="phone"] .c
 }
 .phone-sync-setup .phone-sync-folder { flex: 1; gap: 14px; }
 .phone-sync-setup .phone-sync-folder .icon { color: var(--muted); }
-.phone-sync-mark, .android-chooser .vault-mark {
+.phone-sync-mark, .android-chooser .vault-mark, [role="menu"] .vault-mark {
   flex: none; display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border-radius: 10px;
   background: var(--link-bg); color: var(--link); font-size: 11.5px; font-weight: 600;
 }

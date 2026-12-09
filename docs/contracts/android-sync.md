@@ -1476,5 +1476,6 @@ ACs: `docs/acceptance/android-sync.md` FR-VLT-01 AC-33, AC-34. OC-5's results ar
 - Boards `MobileSync` A3b, A3c draw these pages; the section heading has the chooser's section-label style.
 - The vault chooser follows board `MobileSync` A1:
   - a synced vault in `Recent vaults` reads `Tegg's own storage` (`chooser.android.ownStorage`) under its name instead of its private path;
+  - D-2910 (FR-VLT-01 AC-35): the vault switcher's menu (`VaultSwitcher`, `app/ui/src/shell/Frame.tsx`) does the same for a `RecentVaultDto` with `synced: true`: `menu-sub` reads `chooser.android.ownStorage`, and a `span.vault-mark` (cloud icon, `sync.mark`) follows the text;
   - `Folder path` shows the placeholder `/storage/emulated/0/…`.
 - `setup::folder_path` (`tegg-sync`) is the shell's path rule, tested in `crates/tegg-sync/tests/setup_folder_path.rs`.

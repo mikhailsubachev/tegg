@@ -53,6 +53,8 @@ export function VaultSwitcher({ vault, onOpenPath, onOpenFolder, onCreate, onSet
   const entries: MenuEntry[] = [];
   for (const [i, r] of (recent ?? []).slice(0, 9).entries()) {
     const current = r.path.normalize('NFC') === here;
+    // D-2910 (FR-VLT-01 AC-35): a synced vault reads as on the Android chooser (FR-VLT-01 AC-32): no private path, the mark.
+    const synced = (r as RecentVaultDto & { synced?: boolean }).synced === true;
     entries.push({
       kind: 'radio',
       key: r.path,
@@ -63,8 +65,11 @@ export function VaultSwitcher({ vault, onOpenPath, onOpenFolder, onCreate, onSet
           <span className="vault-dot" aria-hidden="true" style={{ background: `var(--type-${vaultColor(r.path)})` }} />
           <span className="menu-text">
             <span className="menu-title" data-user-content>{r.name}</span>
-            <span className="menu-sub" data-user-content>{r.path}</span>
+            {synced
+              ? <span className="menu-sub">{t('chooser.android.ownStorage')}</span>
+              : <span className="menu-sub" data-user-content>{r.path}</span>}
           </span>
+          {synced && <span className="vault-mark"><Icon name="cloud" size={12} />{t('sync.mark')}</span>}
           {!r.exists && <span className="menu-note">{t('vault.notFound')}</span>}
           <kbd>{`⌃⌘${i + 1}`}</kbd>
         </>
