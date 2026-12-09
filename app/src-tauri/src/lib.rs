@@ -841,6 +841,22 @@ mod bug_perf07_nfr_perf_07_marks_per_selection_and_drop {
     }
 }
 
+/// Bug perf11 (NFR-PERF-11 AC-1, AC-3, AC-4; D-2905): `graph-request` and `graph-ready` were written once per process,
+/// so a session's second graph selection (a depth click, a panel ask, a Graph tab) reached the perf log with no marks
+/// and the benchmarks' run 1 found no `graph-request → graph-ready`.
+#[cfg(test)]
+mod bug_perf11_nfr_perf_11_graph_marks_per_selection {
+    use super::repeatable_ui_mark;
+
+    #[test]
+    fn bug_perf11_nfr_perf_11_graph_marks_on_every_selection() {
+        for m in ["graph-request", "graph-ready"] {
+            assert!(repeatable_ui_mark(m), "{m} is written on every selection (NFR-PERF-11)");
+        }
+        assert!(!repeatable_ui_mark("route-ready:graph/a.md"), "a route's ready mark stays once per process");
+    }
+}
+
 /// Bug QA REL (NFR-PERF-06 AC-7): `related-request` was written once per process, so the re-asks after Saved never
 /// reached the perf log and the benchmark saw none.
 #[cfg(test)]
