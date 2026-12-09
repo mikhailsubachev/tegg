@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.382, for review                                            |
+| **Document status** | Draft v1.383, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -327,6 +327,7 @@
 | v1.380  | 2026-12-09 | Slice AND-5 (the Android graph; boards `MobileGraph`): D-3000…D-3014 (AP-2400…AP-2414 accepted). v1.374…v1.379 are left for other branches |
 | v1.381  | 2026-12-09 | Slice AND-5a ACs (`docs/acceptance/android-graph.md`): D-3015…D-3029 (AP-2415…AP-2429 accepted) |
 | v1.382  | 2026-12-09 | Slice AND-5a contract (`docs/contracts/android-graph.md`): D-3030…D-3033 (CP-1…CP-4), AC fixes D-3034 (AF-1…AF-4) |
+| v1.383  | 2026-12-09 | D-3035: red-test readings of slice AND-5a (RT-1…RT-21) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2797,6 +2798,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3032 | Graph nodes' role on the phone (CP-3, owner, 2026-12-09: "Accept all"; contract `docs/contracts/android-graph.md`) | On the phone a node is `role="button"` (the Mac keeps `img`), so `uiautomator dump` reports it clickable; nodes stay exempt from the command and 48 px rules |
 | D-3033 | One phone graph speed run (CP-4, owner, 2026-12-09: "Accept all"; contract `docs/contracts/android-graph.md`) | NFR-PERF-11 AC-5's run: `Graph` on the centre's note, then `graph-ready`, then system Back; 20 runs after one warm-up, at depth 2 |
 | D-3034 | AND-5a AC fixes (AF-1…AF-4, owner, 2026-12-09: "Accept all"; contract `docs/contracts/android-graph.md`) | RA30 gives the phone canvas no description (no `graph.canvas.help`, the phone has no keyboard map). RA28 lists the filters sheet's body in order and names the sheet's own `Close` in its head. FR-GRP-01 AC-63 and the layer table's LA row pinch by CDP touch (D-3031). AR-03 AC-17 and RA2's Android-only row name `android_last_note_set` and `android_last_note_get` (D-3030) |
+| D-3035 | Red-test readings of slice AND-5a (RT-1…RT-21, owner, 2026-12-09: "Accept all"; red tests a8e2d64a, 24b71bfa; contract `docs/contracts/android-graph.md`) | The contract gains a `route()` test hook (§14.1) (RT-1). "Zoomed to <z> %" means `Zoom in` / `Zoom out` taps of ×1.25 from the first paint (three taps ≈ 195 %) (RT-2, RT-3). A tap "20 px beside a mark" takes the first free side of below, above, left, right (RT-4). L5p's "new vault" is a switch to an empty vault; cold starts are LA only (RT-5). AR-03 AC-17's host test and the `cap: 60` sets stay in the new files `app/src-tauri/tests/ac_android_graph.rs` and `crates/tegg-index/tests/ac_graph_phone.rs` (RT-6). `crates/tegg-index/tests/ac_graph_phone.rs` passes before the build (no core change, D-3015) and is committed with `Red-First-Exempt` (RT-7). `record_last_note` returns nothing and never stores graph or daily route strings (RT-8). FR-UX-05 AC-36's L1 check: graph colours in `phone.css` come from tokens; `text`, `muted` ≥ 4.5:1 on `canvas` and `bg`, `accent`, `hl` ≥ 3:1 on `canvas`; dots at L5p (RT-9). `fitCamera` uses `layout()`'s positions drawn at `w/2 + panX + (x − w/2)·zoom`, stated in the contract (RT-10). FR-GRP-01 AC-64 compares `layout.ts` / `graphModel.ts` output with the DOM (RT-11). Phone graph command ids are `phone.graph.type:<key>` and `phone.graph.preset:<n>`, presets numbered from 1 with Default = 1, stated in the contract (RT-12). Sheet-body scrolling is asserted on Chromium only, the still camera on both engines (RT-13). FR-GRP-02 AC-43's update is a new `graph_presets_get` within 2 s and the changed preset applying when chosen (RT-14). FR-UX-08 AC-39 checks the named positions only (RT-15). FR-GRP-05 AC-12: every rank of a class above every rank of the next (RT-16). FR-SYN-06 AC-65's tour toggles each type twice and chooses each preset once; LA runs a subset (RT-17). LA drives controls by `data-command` through CDP except where touch is the point; a cold start is `force-stop` + `start -W` (RT-18). The build adds a raw CDP `send` to the LA harness (RT-19) and moves the tests' own last-note fake into `fake-core.ts` (RT-20). FR-STO-07 AC-20 switches vaults through the drawer with the second vault's last note seeded (RT-21) |
 
 ---
 
