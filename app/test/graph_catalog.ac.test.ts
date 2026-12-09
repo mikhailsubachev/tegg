@@ -48,6 +48,8 @@ const R112: [string, string][] = [
   ['graph.rel.tagOf', 'Tag of {title}'], ['graph.rel.taggedWith', 'Tagged {title}'], ['graph.relKey.source', 'Source'], ['graph.relKey.description', 'Description'],
   ['cmd.graph.open', 'Open graph'], ['cmd.graph.depth1', 'Graph: Depth 1'], ['cmd.graph.depth2', 'Graph: Depth 2'], ['cmd.graph.depth3', 'Graph: Depth 3'],
   ['cmd.graph.recenter', 'Graph: Recenter'],
+  // D-2903 (R246): the one graph error text, in the full view, the panel and the Graph display.
+  ['graph.error', 'Couldn\'t draw the graph. Try again.'],
 ];
 /** R112's plural keys: (key, vars, text) for 1 and 5. */
 const PLURALS: [string, Record<string, string | number>, string][] = [

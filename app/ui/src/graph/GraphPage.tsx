@@ -82,6 +82,8 @@ export function GraphPage(p: GraphPageProps) {
   const [lastCounts, setLastCounts] = useState<[string, number][]>([]);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [loading, setLoading] = useState(false);
+  // D-2903: any other error of `graph_neighbourhood` shows `graph.error` in place of the canvas until an answer comes.
+  const [broken, setBroken] = useState(false);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
   const [entering, setEntering] = useState<Set<NodeKey>>(new Set());
   const [selected, setSelected] = useState<NodeKey | null>(null);
@@ -160,6 +162,7 @@ export function GraphPage(p: GraphPageProps) {
       window.clearTimeout(timer);
       setLoading(false);
       setFailure(null);
+      setBroken(false);
       const centre = res.nodes.find((n) => n.depth === 0);
       if (centre) { objectId.current = centre.objectId; p.onTitle(displayTitle(centre)); }
       const json = JSON.stringify(res);
@@ -188,6 +191,7 @@ export function GraphPage(p: GraphPageProps) {
         return;
       }
       setLoading(false);
+      setBroken(true); // D-2903
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
@@ -654,7 +658,8 @@ export function GraphPage(p: GraphPageProps) {
         {filtersOpen && <div ref={popover} role="dialog" aria-label={t('graph.filters')} className="graph-filters popover"><GraphFilters {...filterProps} allRef={allPopRef} preset={presetControl(popActions)} /></div>}
         <div ref={canvasWrap} className="graph-canvas-wrap">
           <div ref={canvasBox} className="graph-canvas">
-            {size && (
+            {broken && !deleted && <p role="alert" className="graph-state">{t('graph.error')}</p>}
+            {size && !(broken && !deleted) && (
               <GraphCanvas model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} view={view} onView={setView}
                 selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName} help={t('graph.canvas.help')}
                 describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}

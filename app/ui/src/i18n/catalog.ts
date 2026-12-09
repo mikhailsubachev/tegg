@@ -1981,6 +1981,8 @@ export const en: Catalog = {
   'graph.preset.fixFile': 'Fix .tegg/graph.yml to save presets.',
   'graph.preset.newer': 'Made by a newer version of Tegg. Read-only.',
   'graph.preset.changedOutside': 'Presets changed outside Tegg. Your change wasn\'t saved.',
+  // D-2903 (R246, R251): any graph error other than Cancelled and NotReady, in the full view, the panel and the Graph display.
+  'graph.error': 'Couldn\'t draw the graph. Try again.',
   'graph.preset.saveFailed': 'Couldn\'t save the presets. Try again.',
   'graph.connectionsCount': { one: '{count} connection', other: '{count} connections' },
   'graph.a11y.name': '{title}, {type}',

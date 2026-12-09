@@ -101,6 +101,8 @@ export function ViewGraph(p: {
   const seq = useRef(0);
   const shownJson = useRef<string | null>(null);
   const notReady = useRef(false);
+  // D-2902, D-2903: any other error shows `graph.error` in place of the canvas, the footer hidden, until an answer comes.
+  const [broken, setBroken] = useState(false);
   const preview = usePreview();
   const mode = preview.mode;
   const previewRef = useRef(preview);
@@ -119,6 +121,7 @@ export function ViewGraph(p: {
       window.clearTimeout(timer);
       notReady.current = false;
       setWaiting(false);
+      setBroken(false);
       // An answer equal to the drawn one redraws nothing (§57.6).
       const json = JSON.stringify([res.nodes, res.edges, res.total, res.truncated]);
       if (shownJson.current === json) return;
@@ -132,6 +135,7 @@ export function ViewGraph(p: {
       // NotReady: the loading state until `index:progress` `done` asks again (§57.2 (5), D-990).
       if (kind === 'NotReady') { notReady.current = true; setWaiting(true); return; }
       setWaiting(false);
+      setBroken(true);
     }
   };
   const askRef = useRef(ask);
@@ -452,7 +456,7 @@ export function ViewGraph(p: {
   const loading = waiting && !result;
   return (
     <div ref={root} className="view-graph" data-view-graph-root="" data-preview-side="beside" /* CP-3, D-2888: the preview sits beside the node */>
-      {banner && (
+      {banner && !broken && (
         <div role="status" className="graph-banner view-graph-banner" data-graph-banner="">
           <span>{banner.text}</span>
           {banner.showAll && (
@@ -464,7 +468,8 @@ export function ViewGraph(p: {
         </div>
       )}
       <div ref={canvasBox} className="graph-canvas view-graph-canvas" style={{ height: size?.height ?? MIN_HEIGHT }}>
-        {model && size && (
+        {broken && <p role="alert" className="graph-state">{t('graph.error')}</p>}
+        {model && size && !broken && (
           <GraphCanvas model={model} positions={positions} size={size} view={view} onView={setView}
             selected={selected} hovered={hovered} onHover={setHovered} entering={NO_ENTER} contentRef={content}
             name={canvasName(p.viewName, drawn, drawnNoun)} help={t('viewGraph.canvas.help')}
@@ -486,7 +491,7 @@ export function ViewGraph(p: {
           <button type="button" className="icon-button" data-command="graph.fit" aria-label={t('graph.fit')} title={t('graph.fit')} onClick={refit}><Icon name="focus" size={14} /></button>
         </div>
       </div>
-      {result && <p role="status" className="view-graph-footer" data-graph-footer="">{footerText(result, drawnNoun, mode)}</p>}
+      {result && !broken && <p role="status" className="view-graph-footer" data-graph-footer="">{footerText(result, drawnNoun, mode)}</p>}
     </div>
   );
 }

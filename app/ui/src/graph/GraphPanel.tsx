@@ -114,6 +114,8 @@ export function GraphPanel(p: GraphPanelProps) {
   const [result, setResult] = useState<{ res: GraphResultDto; req: GraphRequestDto } | null>(null);
   const [lastCounts, setLastCounts] = useState<[string, number][]>([]);
   const [error, setError] = useState<'NotReady' | null>(null);
+  // D-2903: any other error of `graph_neighbourhood` shows `graph.error` in place of the canvas until an answer comes.
+  const [broken, setBroken] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
@@ -193,6 +195,7 @@ export function GraphPanel(p: GraphPanelProps) {
       setWaiting(false);
       setError(null);
       setFailure(null);
+      setBroken(false);
       const centre = res.nodes.find((n) => n.depth === 0);
       if (centre) known.current = { centre: r.centre, objectId: centre.objectId ?? (known.current?.centre === r.centre ? known.current.objectId : null), title: displayTitle(centre) };
       setLastCounts(res.typeCounts);
@@ -219,6 +222,7 @@ export function GraphPanel(p: GraphPanelProps) {
         }
         setWaiting(false);
         setError(null);
+        setBroken(false);
         setResult(null);
         shown.current = null;
         dropSelection();
@@ -228,6 +232,8 @@ export function GraphPanel(p: GraphPanelProps) {
         return;
       }
       setWaiting(false);
+      setError(null);
+      setBroken(true); // D-2903
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -269,7 +275,7 @@ export function GraphPanel(p: GraphPanelProps) {
   // One request per change (StrictMode's second run of the effect sends none, FR-GRP-01 AC-40).
   const asked = useRef<string | null>(null);
   useEffect(() => {
-    if (!req) { asked.current = null; seq.current++; setWaiting(false); setError(null); setFailure(null); setResult(null); shown.current = null; return; }
+    if (!req) { asked.current = null; seq.current++; setWaiting(false); setError(null); setBroken(false); setFailure(null); setResult(null); shown.current = null; return; }
     const key = JSON.stringify(req);
     if (asked.current === key) return;
     const prevCentre = asked.current ? (JSON.parse(asked.current) as GraphRequestDto).centre : null;
@@ -337,7 +343,7 @@ export function GraphPanel(p: GraphPanelProps) {
   const forCentre = !!result && !!centrePath && (result.req.centre === centrePath || result.req.centre === followed.current);
   const res = forCentre ? result!.res : null;
   // The day's file isn't known yet (`daily_view` pending): nothing, never No file (R115).
-  const state = p.pending ? null : panelState({ path: centrePath, error: failure ? (failure.kind === 'trash' ? 'CentreInTrash' : 'CentreNotFound') : error, waiting, result: res, cap: PANEL_CAP });
+  const state: ReturnType<typeof panelState> | 'broken' | null = p.pending ? null : broken ? 'broken' : panelState({ path: centrePath, error: failure ? (failure.kind === 'trash' ? 'CentreInTrash' : 'CentreNotFound') : error, waiting, result: res, cap: PANEL_CAP });
   const drawable = !!res && res.total <= PANEL_CAP;
 
   // ------------------------------------------------------------------ model, layout and the first-paint fit (D-1031)
@@ -719,7 +725,7 @@ export function GraphPanel(p: GraphPanelProps) {
         else if (id.startsWith('preset.')) presetCommand(id);
       },
       status: () => ({ stored: !!current, modified: isModified(p.state ?? {}, current), file: presets?.state ?? 'missing' }),
-      state: () => state,
+      state: () => (state === 'broken' ? 'loading' : state), // D-2903: no graph drawn, presets still offered
     };
   }
   useEffect(() => () => { if (p.commandRef) p.commandRef.current = null; cmdLayer.current?.disconnect(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
@@ -871,6 +877,7 @@ export function GraphPanel(p: GraphPanelProps) {
             </div>
           </div>
         )}
+        {state === 'broken' && <p role="alert" className="graph-state">{t('graph.error')}</p>}
         {state === 'noFile' && <div className="graph-panel-message"><p>{t('graph.panel.noFile')}</p></div>}
         {state === 'deleted' && failure && (
           <div role="status" className="graph-panel-message">
