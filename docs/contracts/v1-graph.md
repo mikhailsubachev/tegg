@@ -1398,9 +1398,17 @@ this section's, not the ACs'; `scale` stays on the canvas only for the pill heig
 | AF-2 | graph.md R243 "Rule", FR-GRP-05 AC-10 (2), (5) | (5) "Hovering a node whose label is hidden shows it at once", while the rule keeps a label hidden when it intersects a higher-ranked shown one (the centre or the selected node outrank the hovered one). | Per CP-4 (a): "the centre's label and the hovered or focused node's label are always shown"; invariant 2 "except between the two always-shown labels". |
 | AF-3 | graph.md FR-GRP-05 AC-10 (6) | "ranks 2…8" for Rozpočet and its neighbours: at depth 2 its drawn neighbours are Plán (rank 1), Zápis, Jana, Výdaje and two pills, which carry no label (AP-2263), so the step has 4 labels; at depth 1 it has 2. | "Selecting Rozpočet gives Rozpočet rank 2 and its labelled neighbours the next ranks in R243's tie order (depth 2: Zápis, Jana, Výdaje, ranks 3…5; depth 1: Zápis, rank 3)". The test computes them by R243 as item 4 says. |
 
-### 19.14 Red-test decisions (D-2896, BRD v1.367; red tests 83595ebd)
+### 19.14 Red-test decisions (D-2896, BRD v1.367; red tests 6b9c9e42)
 
 - `ac_graph_gr.rs` (FR-GRP-01 AC-55, FR-GRP-07 AC-5's degrees) was green before the build: committed with `Red-First-Exempt` (RT-1).
 - FR-UX-05 AC-33's ≥ 3:1 check of the dot colours on `--canvas` runs in the L5 test, over the **8** type-colour tokens (not 9) (RT-2).
 - The GR-1 helpers in `app/webkit/graph-helpers.ts` and `graph-panel-helpers.ts` take node keys (paths), not titles (RT-4).
 - The existing-test changes of §19.11's Change column go with the build commits, under §19.11's trailer (RT-7).
+
+### 19.15 Build decisions (D-2897, BRD v1.368)
+
+- §19.6: `hidden-types` is appended at the end of its item, as G3 (BP-1).
+- §19.4.3: the collide radius is `MARK_GAP/√2`, followed by a separation pass over the marks' boxes, so no two marks are closer than 2 px (BP-2).
+- Above 14 nodes an unlinked node may sit up to 210 px from the centre (BP-3).
+- The handed-back focus after a preview closes lights no highlight until the focus moves (BP-5).
+- Test readings: FR-GRP-05 AC-10's hub picks its hidden label at 100 % (BP-6); FR-GRP-02 AC-41 leaves out `Size nodes by links` (BP-7); FR-GRP-08 AC-7 in the panel expects `spoke` and `rest` (BP-8).

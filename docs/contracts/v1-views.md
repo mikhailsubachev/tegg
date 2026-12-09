@@ -3772,7 +3772,7 @@ it; the phone doesn't register `graph_among`.
 | AF-3 | views.md FR-QRY-07 AC-45 (3) | `1,100 Books in this view.` under the test region `cs`: numbers group by the region (AC-44, v1-graph's `fmt`), so `cs` reads `1 100` (a no-break space). | "`1 100 Books in this view.` (`1,100` under `en-US`)". |
 | AF-4 | views.md part six, D-2878 | D-2878 moves part six's four inline IDs "to the next free numbers" without naming them; GR-1 and GR-2 take FR-SYN-06 AC-62, AC-63, FR-UX-05 AC-33, AC-34, FR-UX-08 AC-33…AC-37, NFR-OTH-02 AC-31, AC-32. | Name them: FR-SYN-06 AC-64, FR-UX-05 AC-35, FR-UX-08 AC-38, NFR-OTH-02 AC-33, with the `### ` headings, before GR-2's red tests so `ac-ids` passes. |
 
-### 59.6 Red-test decisions (D-2896, BRD v1.367; red tests 83595ebd)
+### 59.6 Red-test decisions (D-2896, BRD v1.367; red tests 6b9c9e42)
 
 - `@tegg/doc` has no `usageView`: a fence's display is `fenceUsage(body).view` (§54.1 reads so) (RT-3).
 - The fake core answers `graph_among` through `app/ui/test/fake-graph.ts` `handle('graph_among', { req }, files, bin)` and records each call; `graphAmongCalls()` in the webkit helper reads them (RT-5).
