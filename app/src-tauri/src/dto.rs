@@ -2031,6 +2031,8 @@ pub struct SyncFoldersDto {
     pub path: String,
     pub parent_id: Option<String>,
     pub folders: Vec<DriveFolderDto>,
+    /// §26.2: Drive's Computers, only without `parent`.
+    pub computers: Vec<DriveFolderDto>,
 }
 
 #[derive(Debug, Clone, Serialize)]

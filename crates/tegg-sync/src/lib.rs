@@ -28,6 +28,7 @@ pub use transport::{HttpRequest, HttpResponse, Method, Transport, TransportError
 
 /// §8: the only module that names Drive (AR-04 AC-5).
 pub mod drive;
+pub mod setup;
 
 /// §9: test fakes (feature `fakes`, D-2706).
 #[cfg(feature = "fakes")]

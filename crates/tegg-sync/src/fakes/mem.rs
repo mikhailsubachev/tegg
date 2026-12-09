@@ -149,6 +149,16 @@ impl MemRemote {
         })
     }
 
+    /// §26.1: a computer under Drive's Computers: a folder with no parent, outside My Drive.
+    pub fn computer(&self, name: &str) -> RemoteId {
+        let now = self.now();
+        let mut g = lock(&self.inner);
+        let id = g.new_id();
+        g.nodes.insert(id.clone(), Node { name: name.to_string(), parent: None, kind: EntryKind::Folder, bytes: Vec::new(), created: now.clone(), modified: now, trashed: false, revisions: Vec::new() });
+        g.changes.push(id.clone());
+        RemoteId(id)
+    }
+
     pub fn my_drive(&self) -> RemoteId {
         RemoteId(lock(&self.inner).root.clone())
     }
@@ -527,6 +537,14 @@ impl Remote for MemRemote {
             return Err(RemoteError::NotFound);
         }
         Ok(g.kids(&parent.0).iter().filter_map(|k| g.entry(k)).filter(|e| !e.trashed && e.kind == EntryKind::Folder).collect())
+    }
+    fn computers(&self) -> Result<Vec<RemoteEntry>, RemoteError> {
+        self.enter(RemoteOp::Computers, None, None)?;
+        let g = lock(&self.inner);
+        Ok(g.nodes.iter()
+            .filter(|(id, n)| n.parent.is_none() && **id != g.root && n.kind == EntryKind::Folder && !n.trashed)
+            .filter_map(|(id, _)| g.entry(id))
+            .collect())
     }
     fn find(&self, folder: &RemoteId, name: &str) -> Result<Vec<RemoteEntry>, RemoteError> {
         self.enter(RemoteOp::Find, Some(folder), Some(name.to_string()))?;
