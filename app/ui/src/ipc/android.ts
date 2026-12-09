@@ -38,7 +38,7 @@ export const ANDROID_HIDDEN_COMMANDS: ReadonlySet<string> = new Set([
   'queries.new', 'views.new', 'query.edit', 'query.rename', 'query.trash',
   // Views and sort controls that write the type or query file (D-2006).
   'views.moveLeft', 'views.moveRight', 'views.edit', 'board.switchLanes', 'board.resetLaneOrder', 'sort.addLevel', 'sort.useQuery', 'columns.useQuery',
-  'graph.open', 'graph.view.list', 'graph.view.graph', 'panel.graph', 'panel.related', 'related.toggleLinked',
+  'graph.open', 'panel.graph', 'panel.related', 'related.toggleLinked',
   'trash.restore', 'trash.delete',
 ]);
 

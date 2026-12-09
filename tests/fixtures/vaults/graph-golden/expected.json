@@ -882,7 +882,6 @@
     "centre": "Pages/Plán čtvrtletí.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -967,7 +966,6 @@
     "centre": "Pages/Plán čtvrtletí.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1098,7 +1096,6 @@
     "centre": "Pages/Plán čtvrtletí.md",
     "depth": 3,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1245,7 +1242,6 @@
     "centre": "Tags/Účty.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1299,7 +1295,6 @@
     "centre": "Tags/Účty.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1405,7 +1400,6 @@
     "centre": "Daily/2026-10-07.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1453,7 +1447,6 @@
     "centre": "Daily/2026-10-07.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1543,7 +1536,6 @@
     "centre": "Pages/Faktury.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1586,7 +1578,6 @@
     "centre": "Pages/Faktury.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1629,7 +1620,6 @@
     "centre": "Pages/Faktury.md",
     "depth": 3,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1672,7 +1662,6 @@
     "centre": "Images/Graf výdajů.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1715,7 +1704,6 @@
     "centre": "Osoby/Jana Nováková.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1769,7 +1757,6 @@
     "centre": "Projekty/Rozpočet 2027.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1840,7 +1827,6 @@
     "centre": "Quick Notes/Nápad na výlet.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1888,7 +1874,6 @@
     "centre": "Quick Notes/Nápad na výlet.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1946,7 +1931,6 @@
     "centre": "Pages/Osamělá.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1983,7 +1967,6 @@
     "centre": "Pages/Osamělá.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2020,7 +2003,6 @@
     "centre": "Pages/Osamělá.md",
     "depth": 3,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2059,7 +2041,6 @@
     "hiddenTypes": [
      "tag"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2135,7 +2116,6 @@
     "hiddenTypes": [
      "tag"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2242,7 +2222,6 @@
     "hiddenTypes": [
      "projekt"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2357,7 +2336,6 @@
     "hiddenTypes": [
      "page"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2450,7 +2428,6 @@
      "tag",
      "recept"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2500,7 +2477,6 @@
      "tag",
      "recept"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },

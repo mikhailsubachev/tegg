@@ -10,8 +10,9 @@ import { presetsPatch, presetsRead } from '../../ui/test/fake-presets';
 import type { PresetOpDto } from '../../ui/src/graph/types';
 
 const ORDER = ['page', 'task', 'quick-note', 'daily-note', 'cesta', 'osoba', 'projekt', 'schůzka', 'image', 'pdf', 'tag', 'recept'];
-const save = (name: string, hiddenTypes: string[] = [], hiddenKinds: string[] = []): PresetOpDto => ({ op: 'save', name, hiddenTypes, hiddenKinds });
-const update = (name: string, hiddenTypes: string[] = [], hiddenKinds: string[] = []): PresetOpDto => ({ op: 'update', name, hiddenTypes, hiddenKinds });
+// Slice GR-1 (v1-graph §19.6, D-2831): ops and listed presets carry no kinds.
+const save = (name: string, hiddenTypes: string[] = []): PresetOpDto => ({ op: 'save', name, hiddenTypes });
+const update = (name: string, hiddenTypes: string[] = []): PresetOpDto => ({ op: 'update', name, hiddenTypes });
 const rename = (from: string, to: string): PresetOpDto => ({ op: 'rename', from, to });
 const del = (name: string): PresetOpDto => ({ op: 'delete', name });
 
@@ -36,7 +37,7 @@ test('bug_qag3_fr_grp_02_twin_delete_keeps_an_item_whole_across_a_shallow_commen
 });
 
 test('bug_qag3_fr_grp_02_twin_update_replaces_a_block_list_across_a_comment_at_the_key_column', () => {
-  assert.deepEqual(presetsRead(REPRO_2).presets[0], { name: 'A', hiddenTypes: ['tag', 'kniha'], hiddenKinds: [] });
+  assert.deepEqual(presetsRead(REPRO_2).presets[0], { name: 'A', hiddenTypes: ['tag', 'kniha'] });
   written(REPRO_2, update('A', ['page']), 'version: 1\npresets:\n  - name: A\n    hidden-types: [page]\n    hidden-kinds: []\n  - name: B\n    hidden-types: []\n    hidden-kinds: []\n', 'update A');
 });
 
@@ -88,6 +89,6 @@ test('bug_qag3_fr_grp_02_twin_a_quoted_key_is_patched', () => {
 test('bug_qag3_fr_grp_02_twin_a_key_the_scanner_misses_is_refused_not_written_twice', () => {
   // YAML reads `hidden-types` (a tagged key) but the scanner can't find it: refused, as the core's `old_has` check.
   const start = 'version: 1\npresets:\n  - name: A\n    !!str hidden-types: [tag]\n    hidden-kinds: []\n';
-  assert.deepEqual(presetsRead(start).presets[0], { name: 'A', hiddenTypes: ['tag'], hiddenKinds: [] });
+  assert.deepEqual(presetsRead(start).presets[0], { name: 'A', hiddenTypes: ['tag'] });
   refused(start, update('A', ['page']), 'update A');
 });

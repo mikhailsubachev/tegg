@@ -2,8 +2,10 @@
 // lifecycle (a newer request wins, a late answer is dropped), the full view's state (D-993), the 300 ms loading rule
 // (D-912), the R110 states, the cap's banner, live updates (D-980), the preview column (D-982) and the narrow layout
 // (D-988). Its state goes to `ui-state.json` through `onView`. G3 (v1-graph §16): the preset control and the presets
-// file as read (the page's only vault writes, through `PresetControl`), the `Graph` / `List` switch, the keyboard
-// (R120), the hover controller and the hint and empty column per Object preview setting (FR-LNK-12, replacing D-983).
+// file as read (the page's only vault writes, through `PresetControl`), the keyboard (R120), the hover controller and
+// the hint and empty column per Object preview setting (FR-LNK-12, replacing D-983). Slice GR-1 (v1-graph §19.4.5): no
+// `Graph` / `List` switch and no connection kinds (R246, D-2831); `Size nodes by links` on unless stored `false`
+// (D-2832); every write through `nextGraphState` (D-2855); a fresh layout when the mark mode changes (CP-3, D-2882).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { events, ipc } from '../ipc/client';
@@ -14,7 +16,6 @@ import type { GraphCommandId, GraphStatus } from '../shell/commands';
 import { Icon } from '../shell/Icon';
 import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
 import { GraphFilters } from './GraphFilters';
-import { GraphList } from './GraphList';
 import { buildModel, connectionPhrase, displayTitle, headingCount, hiddenText, nodeDescription, positionOrder, sortKey, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
@@ -22,8 +23,8 @@ import { layout, type Point } from './layout';
 import { currentPreset, isModified, nameKey } from './presets';
 import { PresetControl, type PresetActions } from './PresetControl';
 import { installCanvasInput, zoomCentre } from './canvasInput';
-import { DEBOUNCE, LOADING_AFTER, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, fmt, kindsOf, reduceMotion, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
-import type { EdgeKindDto, GraphPresetsDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
+import { DEBOUNCE, LOADING_AFTER, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
+import type { GraphPresetsDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
 import { PageHeading } from '../phone/PageHeading';
 
 const CAP = 150;
@@ -74,8 +75,7 @@ export function GraphPage(p: GraphPageProps) {
   const centrePath = p.path.normalize('NFC');
   const depth = p.handover ? validDepth(p.handover.depth) : validDepth(p.view?.depth);
   const hiddenTypes = strings(p.view?.hiddenTypes);
-  const hiddenKinds = kindsOf(p.view?.hiddenKinds);
-  const sizeByLinks = p.view?.sizeByLinks === true;
+  const sizeByLinks = sizeOn(p.view);
   const [showAll, setShowAll] = useState(false);
   const [result, setResult] = useState<GraphResultDto | null>(null);
   // The type rows stay while the centre is deleted (its controls are disabled, R110).
@@ -94,7 +94,6 @@ export function GraphPage(p: GraphPageProps) {
   const [presets, setPresets] = useState<GraphPresetsDto | null>(null);
   const [focusKey, setFocusKey] = useState<NodeKey | null>(null);
   const [ring, setRing] = useState<{ key: NodeKey; ms: number; seq: number } | null>(null);
-  const viewMode: 'graph' | 'list' = p.view?.view === 'list' ? 'list' : 'graph';
   const hadFocus = useRef(false);
   // Read once, on the first render of this page (an older page re-rendering must not take it).
   const focusCentre = useRef<boolean | null>(null);
@@ -110,7 +109,7 @@ export function GraphPage(p: GraphPageProps) {
   const filtersBtn = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   const seq = useRef(0);
-  const shown = useRef<{ json: string; depth: number; sizeKey: string } | null>(null);
+  const shown = useRef<{ json: string; depth: number; sizeKey: string; mode: string } | null>(null);
   const objectId = useRef<string | null>(null);
   const preview = usePreview();
   const mode = preview.mode;
@@ -129,9 +128,10 @@ export function GraphPage(p: GraphPageProps) {
   useLayoutEffect(() => { if (result || failure) markRoute(); }, [result, failure]);
   const narrow = pageWidth < NARROW;
 
-  const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, hiddenKinds, cap: CAP, showAll }),
+  // FR-GRP-01 AC-55 (D-2845): the walk follows every kind; the request holds no kinds.
+  const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, cap: CAP, showAll }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [centrePath, depth, JSON.stringify(hiddenTypes), JSON.stringify(hiddenKinds), showAll]);
+    [centrePath, depth, JSON.stringify(hiddenTypes), showAll]);
   const reqRef = useRef(req);
   reqRef.current = req;
 
@@ -196,7 +196,7 @@ export function GraphPage(p: GraphPageProps) {
 
   useEffect(() => { void askRef.current(req, false); }, [req]);
   // D-979: `Show all` lasts while centre, depth and filters stay.
-  useEffect(() => { setShowAll(false); }, [centrePath, depth, JSON.stringify(hiddenTypes), JSON.stringify(hiddenKinds)]);
+  useEffect(() => { setShowAll(false); }, [centrePath, depth, JSON.stringify(hiddenTypes)]);
   // D-980: every vault change re-asks (debounced); D-990: the end of the first index build too.
   useEffect(() => {
     let timer = 0;
@@ -226,12 +226,14 @@ export function GraphPage(p: GraphPageProps) {
   useEffect(() => {
     if (!result || !size || !model) return;
     const json = JSON.stringify(result);
-    const key = `${centrePath}\n${depth}`;
+    const markMode = model.nodes[0]?.mode ?? 'tile';
+    const key = `${centrePath}\n${depth}\n${markMode}`;
     const sizeKey = `${size.width}x${size.height}`;
     const prev = shown.current;
-    // Same centre and depth: the nodes that stay keep their place (a filter change or a live update, D-913); a new
-    // depth or a first paint: the session's last picture of it, else a fresh layout.
-    const keep = prev && prev.depth === depth ? positions : placed.get(key);
+    // Same centre, depth and mark mode: the nodes that stay keep their place (a filter change or a live update, D-913);
+    // a new depth or a first paint: the session's last picture of it, else a fresh layout. CP-3 (D-2882): crossing the
+    // 14-node limit lays out fresh, the picture a new open gives.
+    const keep = prev && prev.depth === depth && prev.mode === markMode ? positions : placed.get(key);
     const rel = new Map<NodeKey, Point>();
     if (keep) for (const [k, v] of keep) rel.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
     const abs = layout(model, size, keep ? rel : undefined);
@@ -239,7 +241,7 @@ export function GraphPage(p: GraphPageProps) {
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && prev.depth === depth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
     placed.set(key, out);
-    shown.current = { json, depth, sizeKey };
+    shown.current = { json, depth, sizeKey, mode: markMode };
     setEntering(fresh);
     setPositions(out);
     if (selected && !model.nodes.some((n) => n.key === selected)) clearSelection();
@@ -287,7 +289,6 @@ export function GraphPage(p: GraphPageProps) {
     if (!want) return;
     const n = model.nodes.find((x) => x.sortKey === sortKey(want));
     if (!n) return;
-    // In List (graph.full.view "list") the node's row is selected and previews (graph-panel-g3.md FR-GRP-01 AC-45).
     const el = elementOf(n.key);
     if (el) select(n, el);
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -323,9 +324,9 @@ export function GraphPage(p: GraphPageProps) {
   modelRef.current = model;
   const selectedRef = useRef(selected);
   selectedRef.current = selected;
-  /** The element of a node in the shown view: its `<g>` on the canvas, its row in the List. */
+  /** The element of a node: its `<g>` on the canvas. */
   function elementOf(k: NodeKey): HTMLElement | null {
-    return root.current?.querySelector<HTMLElement>(`[data-node-key="${CSS.escape(k)}"], [data-graph-row="${CSS.escape(k)}"]`) ?? null;
+    return root.current?.querySelector<HTMLElement>(`[data-node-key="${CSS.escape(k)}"]`) ?? null;
   }
   const hover = useMemo(() => graphHover({
     delay: () => previewRef.current.hoverDelay,
@@ -379,9 +380,9 @@ export function GraphPage(p: GraphPageProps) {
   });
   // A mode change applies to the next pointer input (FR-LNK-12 AC-13).
   useEffect(() => { hover.cancel(); setRing(null); }, [mode, hover]);
-  const onNodePointer = (n: ModelNode, over: boolean, ringToo: boolean) => {
+  const onNodePointer = (n: ModelNode, over: boolean) => {
     if (previewRef.current.mode !== 'hover') return;
-    if (over) hover.move(n.key, ringToo); else hover.leave(n.key);
+    if (over) hover.move(n.key); else hover.leave(n.key);
   };
   // R120: a click previews in click mode; in hover and Off, and with ⌘ in every mode, it opens.
   const onNodeClick = (n: ModelNode, el: Element, e: React.MouseEvent) => {
@@ -410,18 +411,18 @@ export function GraphPage(p: GraphPageProps) {
       return dx || dy ? { ...v, panX: v.panX + dx, panY: v.panY + dy } : v;
     });
   };
-  const onKey = (e: React.KeyboardEvent, n: ModelNode, el: Element, target: 'node' | 'row') => {
+  const onKey = (e: React.KeyboardEvent, n: ModelNode, el: Element) => {
     // Any key with the focus in the graph hides a hover preview; Esc does only that (D-942, FR-UX-03 AC-26).
     const hoverShown = getCurrent()?.origin === 'hover';
     hover.cancel();
     if (hoverShown && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return; }
-    const action = graphKeyAction(e, mode, target);
+    const action = graphKeyAction(e, mode);
     if (!action) return;
     e.preventDefault();
     e.stopPropagation();
     switch (action) {
       case 'focusDir': {
-        if (target !== 'node' || !model) return;
+        if (!model) return;
         const sortKeys = new Map(model.nodes.map((x) => [x.key, x.sortKey]));
         const next = nearestInDirection(positions, n.key, ARROWS[e.key], sortKeys);
         if (next) { focusNode(next); panInto(next); }
@@ -463,7 +464,8 @@ export function GraphPage(p: GraphPageProps) {
   const describe = (n: ModelNode) => (result ? nodeDescription(n.node, result, types, positionIndex.get(n.key) ?? null) : '');
 
   // ------------------------------------------------------------------ view state (D-993)
-  const write = (patch: Partial<GraphViewStateDto>) => p.onView({ ...(p.view ?? {}), ...patch });
+  // D-2855: the stored entry without `view` and `hiddenKinds`, then the patch; unknown keys stay.
+  const write = (patch: Partial<GraphViewStateDto>) => p.onView(nextGraphState(p.view as Record<string, unknown> | undefined, patch));
   const setDepth = (d: 1 | 2 | 3) => {
     if (d === depth) return;
     write({ depth: d });
@@ -473,12 +475,10 @@ export function GraphPage(p: GraphPageProps) {
   const unknown = unknownHidden(hiddenTypes, known);
   const setType = (key: string, visible: boolean) => write({ hiddenTypes: visible ? hiddenTypes.filter((k) => k !== key) : [...hiddenTypes, key] });
   const setAll = (visible: boolean) => write({ hiddenTypes: typesAfterAll(hiddenTypes, known, visible) });
-  const setKind = (kind: EdgeKindDto, visible: boolean) => write({ hiddenKinds: visible ? hiddenKinds.filter((k) => k !== kind) : [...hiddenKinds, kind] });
   const recenter = () => {
     const n = model?.nodes.find((x) => x.key === selected);
     if (n && centreable(n)) p.nav.centre(n.node.path!);
   };
-  const setViewMode = (v: 'graph' | 'list') => { if (v !== viewMode) write({ view: v }); };
   // G3 (§16.4): a Tegg rename or delete changes `preset` in every view of the vault that named it, in one write.
   const onRenamed = (from: string, to: string | null) => {
     const key = nameKey(from); // D-1123: one rule (White_Space trim, not U+FEFF; NFC; lower case) everywhere
@@ -486,20 +486,19 @@ export function GraphPage(p: GraphPageProps) {
       if (!v || typeof v.preset !== 'string' || nameKey(v.preset) !== key) return v;
       const { preset: _old, ...rest } = v;
       void _old;
-      return to === null ? rest : { ...rest, preset: to };
+      // §19.5: a view this touches goes through `nextGraphState` too.
+      return nextGraphState(rest as Record<string, unknown>, to === null ? {} : { preset: to });
     };
     p.onViews((g) => ({ ...g, ...(g.full ? { full: fix(g.full) } : {}), ...(g.panel ? { panel: fix(g.panel) } : {}) }));
   };
   const listed = presets?.state === 'unreadable' ? [] : presets?.presets ?? [];
   const current = currentPreset(p.view ?? {}, listed);
   p.statusRef.current = () => ({
-    view: viewMode, stored: !!current, modified: isModified(p.view ?? {}, current), file: presets?.state ?? 'missing',
+    stored: !!current, modified: isModified(p.view ?? {}, current), file: presets?.state ?? 'missing',
   });
   const presetActions = () => (narrow ? popActions.current : sideActions.current);
   p.commandRef.current = (id) => {
     if (id === 'recenter') recenter();
-    else if (id === 'view.list') setViewMode('list');
-    else if (id === 'view.graph') setViewMode('graph');
     else if (id.startsWith('preset.')) {
       // After the palette gave the focus back (D-139); in a narrow window the `Filters` popover opens first.
       const runIt = () => {
@@ -545,7 +544,7 @@ export function GraphPage(p: GraphPageProps) {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
       // The preset control's layers close one at a time first (FR-GRP-02 AC-24); the graph handles its own Esc.
       if (document.querySelector('[data-preset-layer]')) return;
-      if ((e.target as Element | null)?.closest?.('svg[role="group"], [role="tree"]')) return;
+      if ((e.target as Element | null)?.closest?.('svg[role="group"]')) return;
       // Esc hides a hover preview wherever the focus is (AP-941).
       if (getCurrent()?.origin === 'hover') { e.preventDefault(); hover.cancel(); return; }
       if (filtersOpen) { e.preventDefault(); setFiltersOpen(false); filtersBtn.current?.focus(); return; }
@@ -581,8 +580,8 @@ export function GraphPage(p: GraphPageProps) {
     <PresetControl view="full" state={presets} onState={presetState} graph={p.view ?? {}} onApply={p.onView} onRenamed={onRenamed} actionsRef={actionsRef} />
   );
   const filterProps = {
-    typeCounts: result?.typeCounts ?? lastCounts, hiddenTypes, hiddenKinds, sizeByLinks, disabled: controlsOff,
-    onType: setType, onAll: setAll, onKind: setKind, onSize: (on: boolean) => write({ sizeByLinks: on }), allRef,
+    typeCounts: result?.typeCounts ?? lastCounts, hiddenTypes, sizeByLinks, disabled: controlsOff,
+    onType: setType, onAll: setAll, onSize: (on: boolean) => write({ sizeByLinks: on }), allRef,
   };
   const banner = (() => {
     if (!result || deleted) return null;
@@ -646,12 +645,6 @@ export function GraphPage(p: GraphPageProps) {
               onClick={() => { if (!controlsOff) setDepth(d); }}>{d}</button>
           ))}
         </div>
-        <div role="group" aria-label={t('graph.view')} className="graph-depth graph-view-switch">
-          {(['graph', 'list'] as const).map((v) => (
-            <button key={v} type="button" data-command={`graph.view.${v}`} aria-pressed={viewMode === v}
-              onClick={(e) => { e.currentTarget.focus(); setViewMode(v); }}>{t(`graph.view.${v}`)}</button>
-          ))}
-        </div>
         {result && !deleted && hiddenText(result) && <span role="status" className="graph-hidden">{hiddenText(result)}</span>}
         <button type="button" data-command="graph.recenter" className="button" aria-disabled={!selNode || selNode.centre || !selNode.node.path ? 'true' : undefined} onClick={recenter}>{t('graph.recenter')}</button>
         {/* D-988: shown below 960 px by a container query, so the switch follows the width at once. */}
@@ -659,23 +652,16 @@ export function GraphPage(p: GraphPageProps) {
       </div>
       {banner}
       <div className="graph-body">
-        {/* In List the tree comes before the filter column in the tab order (Tab from the switch reaches it, FR-UX-03
-            AC-30); CSS `order` keeps the column on the left. */}
-        {viewMode === 'graph' && filtersAside}
+        {filtersAside}
         {filtersOpen && <div ref={popover} role="dialog" aria-label={t('graph.filters')} className="graph-filters popover"><GraphFilters {...filterProps} allRef={allPopRef} preset={presetControl(popActions)} /></div>}
         <div ref={canvasWrap} className="graph-canvas-wrap">
-          <div ref={canvasBox} className={`graph-canvas${viewMode === 'list' ? ' list' : ''}`}>
-            {viewMode === 'graph' && size && (
+          <div ref={canvasBox} className="graph-canvas">
+            {size && (
               <GraphCanvas model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} view={view} onView={setView}
                 selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName} help={t('graph.canvas.help')}
                 describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
-                onKey={(e, n, el) => onKey(e, n, el, 'node')} onNodePointer={(n, over) => onNodePointer(n, over, true)} onPan={() => hover.cancel()}
+                onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}
                 onNodeClick={onNodeClick} onOpen={(n) => { hover.cancel(); p.nav.open(n); }} onEmpty={() => { setFiltersOpen(false); hover.cancel(); clearSelection(); }} />
-            )}
-            {viewMode === 'list' && result && model && !deleted && (
-              <GraphList result={result} model={model} types={types} selected={selected} focusKey={focusKey} onFocusKey={onFocusKey}
-                onClick={(n, el, e) => onNodeClick(n, el, e)} onDoubleClick={(n) => { hover.cancel(); p.nav.open(n); }}
-                onKey={(e, n, el) => onKey(e, n, el, 'row')} onPointer={(n, over) => onNodePointer(n, over, false)} onMove={() => hover.cancel()} />
             )}
             {loading && (
               <div className="graph-loading">
@@ -686,14 +672,14 @@ export function GraphPage(p: GraphPageProps) {
             {noLinks && <p className="graph-state">{t('graph.noLinks')}</p>}
             {allHidden && (
               <div className="graph-state">
-                <p>{t(hiddenKinds.length ? 'graph.allHidden.filters' : 'graph.allHidden.types', { count: result!.hidden })}</p>
-                <button type="button" data-command="graph.showAllTypes" className="button" onClick={() => (hiddenKinds.length ? write({ hiddenTypes: unknown, hiddenKinds: [] }) : write({ hiddenTypes: unknown }))}>
-                  {t(hiddenKinds.length ? 'graph.showEverything' : 'graph.showAllTypes')}
+                <p>{t('graph.allHidden.types', { count: result!.hidden })}</p>
+                <button type="button" data-command="graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>
+                  {t('graph.showAllTypes')}
                 </button>
               </div>
             )}
-            {viewMode === 'graph' && <p className="graph-hint">{t(mode === 'hover' ? 'graph.hint.hover' : mode === 'off' ? 'graph.hint.off' : 'graph.hint.click')}</p>}
-            {viewMode === 'graph' && <div className="graph-zoom">
+            {<p className="graph-hint">{t(mode === 'hover' ? 'graph.hint.hover' : mode === 'off' ? 'graph.hint.off' : 'graph.hint.click')}</p>}
+            {<div className="graph-zoom">
               <button type="button" className="icon-button" data-command="graph.zoomIn" aria-label={t('graph.zoomIn')} aria-disabled={deleted ? 'true' : undefined} onClick={() => { if (!deleted) zoomBy(ZOOM_STEP); }}><Icon name="plus" size={14} /></button>
               <button type="button" className="icon-button" data-command="graph.zoomOut" aria-label={t('graph.zoomOut')} aria-disabled={deleted ? 'true' : undefined} onClick={() => { if (!deleted) zoomBy(1 / ZOOM_STEP); }}><Icon name="minus" size={14} /></button>
               <button type="button" className="icon-button" data-command="graph.fit" aria-label={t('graph.fit')} aria-disabled={deleted ? 'true' : undefined} onClick={() => { if (!deleted) fit(); }}><Icon name="focus" size={14} /></button>
@@ -701,7 +687,6 @@ export function GraphPage(p: GraphPageProps) {
             {narrow && selNode && columnEl(true)}
           </div>
         </div>
-        {viewMode === 'list' && filtersAside}
         {columnEl(false)}
       </div>
     </div>

@@ -99,7 +99,7 @@ pub struct GraphRequest {
 pub struct GraphResult {
     /// The kept nodes, in walk order: depth, then degree desc, then sort key (R111, §1.6).
     pub nodes: Vec<GraphNode>,
-    /// Every edge among kept nodes with a visible kind (D-974, D-973).
+    /// Every edge among kept nodes, one per pair (D-902; v1-graph §19.2, D-2845).
     pub edges: Vec<GraphEdge>,
     /// The filtered walk at this depth, centre included.
     pub total: usize,
@@ -139,9 +139,9 @@ pub struct GraphEdge {
     /// `a` < `b` by sort key (§1.6).
     pub a: NodeId,
     pub b: NodeId,
-    /// Every way the pair is joined, visible or not (§1.6 order).
+    /// Every way the pair is joined (§1.6 order).
     pub ways: Vec<EdgeWay>,
-    /// The strongest visible kind (D-973).
+    /// The strongest kind of the pair: Embed > Relation > Link > Tag (D-973; v1-graph §19.2).
     pub style: EdgeKind,
 }
 
@@ -374,9 +374,9 @@ impl GraphData {
         self.resolve(id).map_or(0, |n| self.degree(&n))
     }
 
-    /// §1.2: breadth-first from the centre; `filter` applies the hidden types and kinds. Returns each reached node
-    /// with its depth, in discovery order.
-    fn walk(&self, centre: &NodeId, depth: u8, filter: Option<(&HashSet<String>, &HashSet<EdgeKind>)>, cancel: &CancelFlag, req: &GraphRequest) -> Result<Vec<(NodeId, u8)>, GraphError> {
+    /// §1.2, §19.2: breadth-first from the centre over every edge (D-2845); `hidden_types` applies the type filter.
+    /// Returns each reached node with its depth, in discovery order.
+    fn walk(&self, centre: &NodeId, depth: u8, hidden_types: Option<&HashSet<String>>, cancel: &CancelFlag, req: &GraphRequest) -> Result<Vec<(NodeId, u8)>, GraphError> {
         let mut seen: HashSet<NodeId> = HashSet::from([centre.clone()]);
         let mut out = vec![(centre.clone(), 0u8)];
         let mut frontier = vec![centre.clone()];
@@ -395,11 +395,8 @@ impl GraphData {
                     if seen.contains(m) {
                         continue;
                     }
-                    if let Some((types, kinds)) = filter {
+                    if let Some(types) = hidden_types {
                         if self.nodes.get(m).is_some_and(|i| types.contains(&i.type_key)) {
-                            continue;
-                        }
-                        if self.ways(n, m).iter().all(|w| kinds.contains(&w.kind)) {
                             continue;
                         }
                     }
@@ -408,7 +405,7 @@ impl GraphData {
                     next.push(m.clone());
                 }
             }
-            if filter.is_some() {
+            if hidden_types.is_some() {
                 #[cfg(any(test, feature = "test-hooks"))]
                 if let Some(h) = &req.pause {
                     (h.0)(level);
@@ -430,11 +427,9 @@ impl GraphData {
         }
         let centre = self.resolve(&NodeId::Path(req.centre.clone())).ok_or(GraphError::CentreNotFound)?;
         let types: HashSet<String> = req.hidden_types.iter().map(|t| nfc(t)).collect();
-        // Slice GR stub (v1-graph §19.2): no kinds in the request; the kinds half of the filter is empty until the build.
-        let kinds: HashSet<EdgeKind> = HashSet::new();
-        let filtered = self.walk(&centre, req.depth, Some((&types, &kinds)), cancel, req)?;
+        // v1-graph §19.2 (D-2845): no kinds in the request; only the type filter hides nodes.
+        let filtered = self.walk(&centre, req.depth, Some(&types), cancel, req)?;
         let unfiltered = self.walk(&centre, req.depth, None, cancel, req)?;
-        let visible = |a: &NodeId, b: &NodeId| self.ways(a, b).iter().any(|w| !kinds.contains(&w.kind));
 
         let depth_of: HashMap<NodeId, u8> = filtered.iter().cloned().collect();
         let rank = |a: &(NodeId, u8), b: &(NodeId, u8)| a.1.cmp(&b.1).then_with(|| self.degree(&b.0).cmp(&self.degree(&a.0))).then_with(|| a.0.sort_key().cmp(&b.0.sort_key()));
@@ -454,7 +449,7 @@ impl GraphData {
                     if kept.len() >= req.cap {
                         break;
                     }
-                    let near = self.adj.get(n).is_some_and(|v| v.iter().any(|m| depth_of.get(m) == Some(&(d - 1)) && kept_set.contains(m) && visible(n, m)));
+                    let near = self.adj.get(n).is_some_and(|v| v.iter().any(|m| depth_of.get(m) == Some(&(d - 1)) && kept_set.contains(m)));
                     if near {
                         kept_set.insert(n.clone());
                         kept.push((n.clone(), *nd));
@@ -490,7 +485,7 @@ impl GraphData {
                     continue;
                 }
                 let ways = self.ways(a, b);
-                let Some(style) = ways.iter().filter(|w| !kinds.contains(&w.kind)).map(|w| w.kind).min_by_key(|k| k.strength()) else { continue };
+                let Some(style) = ways.iter().map(|w| w.kind).min_by_key(|k| k.strength()) else { continue };
                 edges.push(GraphEdge { a: a.clone(), b: b.clone(), ways: ways.to_vec(), style });
             }
         }

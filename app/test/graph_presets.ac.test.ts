@@ -5,7 +5,9 @@
 // validation, AP-928; the created file), AC-15, AC-16, AC-17 (Default is never stored), AC-20, AC-21, AC-22 (the stored
 // name matches NFC and case-insensitively; a dangling name reads as Default, AP-930), FR-FMT-07 AC-27, FR-FMT-12 AC-7
 // (matching doesn't depend on the region). Written from the ACs, the fixtures and the contract only (D-61). Modules load
-// inside the tests and every call goes through `run`, so a missing or throwing stub is an AssertionError (TS-I1).
+// inside the tests and every call goes through `run`, so a missing or throwing stub is an AssertionError (TS-I1). Slice
+// GR-1 (v1-graph §19.6, §19.11; D-2831): presets and ops hold types only; a `hidden-kinds` line keeps its bytes and is
+// never added; the files GR supersedes are read from expected-gr/.
 import { afterEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -50,10 +52,10 @@ const nfd = (s: string) => s.normalize('NFD');
 const crlf = (s: string) => s.replace(/\n/g, '\r\n');
 /** The graph vault's D-977 type order (fixture README). */
 const ORDER = ['page', 'task', 'quick-note', 'daily-note', 'cesta', 'osoba', 'projekt', 'schůzka', 'image', 'pdf', 'tag', 'recept'];
-const P = (name: string, hiddenTypes: string[] = [], hiddenKinds: string[] = []): GraphPresetDto => ({ name: nfc(name), hiddenTypes, hiddenKinds });
+const P = (name: string, hiddenTypes: string[] = []): GraphPresetDto => ({ name: nfc(name), hiddenTypes });
 const VALID: GraphPresetDto[] = [
   P('Bez štítků', ['tag', 'kniha']),
-  P('Jen vztahy', [], ['link', 'embed', 'tag']),
+  P('Jen vztahy', []),
   P('Lidé a schůzky', ['page', 'task', 'quick-note', 'daily-note', 'cesta', 'projekt', 'image', 'pdf', 'tag', 'recept']),
 ];
 const lines = (s: string) => s.split('\n');
@@ -80,18 +82,18 @@ test('fr_grp_02_ac13_modified_update_and_revert', async () => {
   const m = await presets();
   const bez = VALID[0];
   const applied = run('applyPreset', () => m.applyPreset({ depth: 1, sizeByLinks: true }, bez)) as GraphViewStateDto;
-  assert.deepEqual(applied, { depth: 1, sizeByLinks: true, hiddenTypes: ['tag', 'kniha'], hiddenKinds: [], preset: 'Bez štítků' }, 'applying sets this view\'s filters and its preset; depth and size stay');
+  assert.deepEqual(applied, { depth: 1, sizeByLinks: true, hiddenTypes: ['tag', 'kniha'], preset: 'Bez štítků' }, 'applying sets this view\'s filters and its preset; depth and size stay');
   const mod = (v: GraphViewStateDto, p: GraphPresetDto | null) => run('isModified', () => m.isModified(v, p)) as boolean;
   assert.equal(mod(applied, bez), false, 'just applied: not modified');
   assert.equal(mod({ ...applied, hiddenTypes: ['kniha'] }, bez), true, 'ticking Tags: modified');
   assert.equal(mod({ ...applied, hiddenTypes: ['kniha', 'tag'] }, bez), false, 'sets: the order doesn\'t matter');
   assert.equal(mod({ ...applied, hiddenTypes: ['tag'] }, bez), true, 'the unknown key `kniha` counts (D-907)');
-  assert.equal(mod({ hiddenTypes: [nfd('schůzka')], hiddenKinds: [] }, P('X', ['schůzka'])), false, 'keys compare as NFC');
-  assert.equal(mod({ ...applied, depth: 3, sizeByLinks: false, view: 'list' }, bez), false, 'depth, size and the view never count');
-  assert.equal(mod({ hiddenTypes: ['tag'], hiddenKinds: [] }, null), true, 'Default with Tags hidden: modified');
+  assert.equal(mod({ hiddenTypes: [nfd('schůzka')] }, P('X', ['schůzka'])), false, 'keys compare as NFC');
+  assert.equal(mod({ ...applied, depth: 3, sizeByLinks: false, view: 'list' } as GraphViewStateDto, bez), false, 'depth, size and a stored view never count');
+  assert.equal(mod({ hiddenTypes: ['tag'] }, null), true, 'Default with Tags hidden: modified');
   assert.equal(mod({}, null), false, 'Default with nothing hidden: not modified');
-  assert.equal(mod({ hiddenKinds: ['backlink'] as any }, null), true, 'unknown kinds count too');
-  assert.equal(await patched(fx('valid.yml'), { op: 'update', name: 'Bez štítků', hiddenTypes: ['kniha'], hiddenKinds: [] }), fx('expected/valid-after-update.yml'),
+  assert.equal(mod({ hiddenKinds: ['backlink'] } as GraphViewStateDto, null), false, 'stored kinds never count (slice GR-1, FR-GRP-02 AC-38)');
+  assert.equal(await patched(fx('valid.yml'), { op: 'update', name: 'Bez štítků', hiddenTypes: ['kniha'] }), fx('expected/valid-after-update.yml'),
     'the twin\'s Update gives expected/valid-after-update.yml');
 });
 
@@ -112,8 +114,8 @@ test('fr_grp_02_ac14_save_as_new_creates_the_file_once', async () => {
   assert.deepEqual(v('Lidé\tporady'), { kind: 'NameControl' }, 'a pasted tab');
   assert.deepEqual(v('A\u0085B'), { kind: 'NameControl' }, 'any Cc character');
   assert.equal(v('Lidé: #1'), null, '`Lidé: #1` is a valid name');
-  assert.equal(await patched(null, { op: 'save', name: 'Bez štítků', hiddenTypes: ['tag'], hiddenKinds: [] }), fx('expected/created.yml'), 'the first save: expected/created.yml');
-  const text = await patched(fx('valid.yml'), { op: 'save', name: 'Lidé: #1', hiddenTypes: [], hiddenKinds: [] });
+  assert.equal(await patched(null, { op: 'save', name: 'Bez štítků', hiddenTypes: ['tag'] }), fx('expected-gr/created.yml'), 'the first save: expected-gr/created.yml');
+  const text = await patched(fx('valid.yml'), { op: 'save', name: 'Lidé: #1', hiddenTypes: [] });
   assert.ok(text.includes('\n  - name: "Lidé: #1"\n'), `quoted: ${text}`);
   const t = await twin();
   const read = run('presetsRead', () => t.presetsRead(text));
@@ -149,9 +151,9 @@ test('fr_grp_02_ac16_delete_keeps_the_file_and_the_filters', async () => {
 
 test('fr_grp_02_ac17_default_is_never_stored', async () => {
   const m = await presets();
-  const view: GraphViewStateDto = { depth: 2, sizeByLinks: true, view: 'list', hiddenTypes: ['tag', 'kniha'], hiddenKinds: ['link'], preset: 'Bez štítků' };
+  const view = { depth: 2, sizeByLinks: true, view: 'list', hiddenTypes: ['tag', 'kniha'], hiddenKinds: ['link'], preset: 'Bez štítků' } as GraphViewStateDto;
   const d = run('applyPreset(Default)', () => m.applyPreset(view, null)) as GraphViewStateDto;
-  assert.deepEqual(d, { depth: 2, sizeByLinks: true, view: 'list', hiddenTypes: [], hiddenKinds: [] }, 'Default: every type and kind on, `preset` removed');
+  assert.deepEqual(d, { depth: 2, sizeByLinks: true, hiddenTypes: [] }, 'Default: every type on, `preset`, `view` and `hiddenKinds` removed (slice GR-1)');
   assert.ok(!('preset' in d), 'no `preset` key for Default');
   assert.equal(run('currentPreset', () => m.currentPreset({ preset: 'Default' }, VALID)), null, 'a stored `Default` is Default (never a listed preset)');
   for (const name of ['Default', 'DEFAULT', ' default ']) {
@@ -160,7 +162,7 @@ test('fr_grp_02_ac17_default_is_never_stored', async () => {
   const t = await twin();
   const read = run('presetsRead', () => t.presetsRead(fx('entries.yml')));
   assert.ok(!read.presets.some((p: GraphPresetDto) => p.name.toLowerCase() === 'default'), 'a `Default` entry in the file is skipped');
-  assert.deepEqual(await refusal(fx('valid.yml'), { op: 'save', name: 'default', hiddenTypes: [], hiddenKinds: [] }), { kind: 'NameTaken', existing: 'Default' }, 'the twin refuses it too');
+  assert.deepEqual(await refusal(fx('valid.yml'), { op: 'save', name: 'default', hiddenTypes: [] }), { kind: 'NameTaken', existing: 'Default' }, 'the twin refuses it too');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-18
@@ -169,8 +171,8 @@ test('fr_grp_02_ac18_presets_store_hidden_keys_and_keep_unknown_ones', async () 
   const valid = fx('valid.yml');
   const t = await twin();
   assert.deepEqual(run('presetsRead', () => t.presetsRead(valid)).presets, VALID, 'unknown `kniha` and the undefined `recept` are kept in the list');
-  const text = await patched(valid, { op: 'update', name: 'Jen vztahy', hiddenTypes: ['recept', 'kniha', 'tag', 'osoba', 'page'], hiddenKinds: ['tag', 'link'] });
-  assert.equal(text, setLine(setLine(valid, 8, '    hidden-types: [page, osoba, tag, recept, kniha]'), 9, '    hidden-kinds: [link, tag]'), 'R118 order');
+  const text = await patched(valid, { op: 'update', name: 'Jen vztahy', hiddenTypes: ['recept', 'kniha', 'tag', 'osoba', 'page'] });
+  assert.equal(text, setLine(valid, 8, '    hidden-types: [page, osoba, tag, recept, kniha]'), 'R118 order; the kinds line keeps its bytes');
   const m = await presets();
   const v = run('applyPreset', () => m.applyPreset({}, VALID[0])) as GraphViewStateDto;
   assert.deepEqual(v.hiddenTypes, ['tag', 'kniha'], 'applying keeps the unknown key in the view\'s state');
@@ -186,7 +188,7 @@ test('fr_grp_02_ac19_unreadable_file_is_never_rewritten', async () => {
   for (const [what, text] of [['version: 0', valid.replace('version: 1\n', 'version: 0\n')], ['version: "1"', valid.replace('version: 1\n', 'version: "1"\n')],
     ['version: 1.5', valid.replace('version: 1\n', 'version: 1.5\n')], ['a list', '- a\n'], ['presets not a list', 'version: 1\npresets: Bez štítků\n']] as const) {
     assert.equal(run('presetsRead', () => t.presetsRead(text)).state, 'unreadable', `${what}: unreadable`);
-    assert.deepEqual(await refusal(text, { op: 'save', name: 'Nový', hiddenTypes: [], hiddenKinds: [] }), { kind: 'Unreadable' }, `${what}: never rewritten`);
+    assert.deepEqual(await refusal(text, { op: 'save', name: 'Nový', hiddenTypes: [] }), { kind: 'Unreadable' }, `${what}: never rewritten`);
   }
   assert.equal(run('presetsRead', () => t.presetsRead(valid, false)).state, 'unreadable', 'invalid UTF-8: unreadable');
 });
@@ -196,13 +198,11 @@ test('fr_grp_02_ac19_unreadable_file_is_never_rewritten', async () => {
 test('fr_grp_02_ac20_invalid_entries_are_skipped_and_kept', async () => {
   const t = await twin();
   const entries = fx('entries.yml');
-  assert.deepEqual(run('presetsRead', () => t.presetsRead(entries)).presets, [P('Lidé', ['page']), P('Bez druhů', ['task']), P('Neznámé spoje', [], ['link', 'backlink'])],
+  assert.deepEqual(run('presetsRead', () => t.presetsRead(entries)).presets, [P('Lidé', ['page']), P('Bez druhů', ['task']), P('Neznámé spoje', [])],
     'listed: Lidé, Bez druhů, Neznámé spoje');
-  assert.deepEqual(await refusal(entries, { op: 'save', name: 'lidé', hiddenTypes: [], hiddenKinds: [] }), { kind: 'NameTaken', existing: 'Lidé' }, '`lidé` is taken');
+  assert.deepEqual(await refusal(entries, { op: 'save', name: 'lidé', hiddenTypes: [] }), { kind: 'NameTaken', existing: 'Lidé' }, '`lidé` is taken');
   assert.equal(await patched(entries, { op: 'rename', from: 'Lidé', to: 'Lidé 2' }), setLine(entries, 4, '  - name: Lidé 2'), 'rename: line 4 only');
-  const l = lines(entries);
-  l.splice(24, 1, '    hidden-types: [page, task]', '    hidden-kinds: []');
-  assert.equal(await patched(entries, { op: 'update', name: 'Bez druhů', hiddenTypes: ['task', 'page'], hiddenKinds: [] }), l.join('\n'), 'update adds `hidden-kinds: []` after its last line');
+  assert.equal(await patched(entries, { op: 'update', name: 'Bez druhů', hiddenTypes: ['task', 'page'] }), setLine(entries, 25, '    hidden-types: [page, task]'), 'update: line 25 only; no `hidden-kinds` line added');
   assert.equal(await patched(entries, { op: 'delete', name: 'Neznámé spoje' }), cut(entries, 26, 28), 'delete: its lines only');
 });
 
@@ -213,10 +213,10 @@ test('fr_grp_02_ac21_newer_and_missing_versions', async () => {
   const newer = fx('newer-version.yml');
   const r = run('presetsRead', () => t.presetsRead(newer));
   assert.deepEqual([r.state, r.presets], ['newer', [P('Bez štítků', ['tag'])]], 'version 2: listed, read-only');
-  assert.deepEqual(await refusal(newer, { op: 'update', name: 'Bez štítků', hiddenTypes: [], hiddenKinds: [] }), { kind: 'NewerVersion' }, 'NewerVersion');
+  assert.deepEqual(await refusal(newer, { op: 'update', name: 'Bez štítků', hiddenTypes: [] }), { kind: 'NewerVersion' }, 'NewerVersion');
   const noVersion = setLine(fx('valid.yml'), 2, null);
   assert.deepEqual(run('presetsRead', () => t.presetsRead(noVersion)).presets, VALID, 'a missing version reads as 1');
-  assert.equal(await patched(noVersion, { op: 'update', name: 'Bez štítků', hiddenTypes: ['kniha'], hiddenKinds: [] }), fx('expected/valid-after-update.yml'), 'the first update adds `version: 1` as line 2');
+  assert.equal(await patched(noVersion, { op: 'update', name: 'Bez štítků', hiddenTypes: ['kniha'] }), fx('expected/valid-after-update.yml'), 'the first update adds `version: 1` as line 2');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-22
@@ -235,17 +235,17 @@ test('fr_grp_02_ac22_preset_remembered_per_view_and_vault', async () => {
 
 test('fr_fmt_07_ac27_graph_yml_minimal_patches', async () => {
   const cases: [PresetOpDto, string][] = [
-    [{ op: 'rename', from: 'Bez štítků', to: 'Bez tagů' }, 'unknown-keys-after-rename'],
-    [{ op: 'update', name: 'Lidé: schůzky', hiddenTypes: ['page', 'task', 'quick-note', 'tag'], hiddenKinds: ['embed', 'tag'] }, 'unknown-keys-after-update'],
-    [{ op: 'delete', name: 'Lidé: schůzky' }, 'unknown-keys-after-delete'],
-    [{ op: 'save', name: 'Jen vztahy', hiddenTypes: [], hiddenKinds: ['link', 'embed', 'tag'] }, 'unknown-keys-after-save'],
+    [{ op: 'rename', from: 'Bez štítků', to: 'Bez tagů' }, 'expected/unknown-keys-after-rename'],
+    [{ op: 'update', name: 'Lidé: schůzky', hiddenTypes: ['page', 'task', 'quick-note', 'tag'] }, 'expected-gr/unknown-keys-after-update'],
+    [{ op: 'delete', name: 'Lidé: schůzky' }, 'expected/unknown-keys-after-delete'],
+    [{ op: 'save', name: 'Jen vztahy', hiddenTypes: [] }, 'expected-gr/unknown-keys-after-save'],
   ];
   for (const [op, want] of cases) {
-    assert.equal(await patched(fx('unknown-keys.yml'), op), fx(`expected/${want}.yml`), `${op.op}: expected/${want}.yml`);
-    assert.equal(await patched(crlf(fx('unknown-keys.yml')), op), crlf(fx(`expected/${want}.yml`)), `${op.op}: CRLF stays CRLF`);
+    assert.equal(await patched(fx('unknown-keys.yml'), op), fx(`${want}.yml`), `${op.op}: ${want}.yml`);
+    assert.equal(await patched(crlf(fx('unknown-keys.yml')), op), crlf(fx(`${want}.yml`)), `${op.op}: CRLF stays CRLF`);
   }
   const noNl = fx('valid.yml').replace(/\n$/, '');
-  assert.equal(await patched(noNl, { op: 'update', name: 'Bez štítků', hiddenTypes: ['kniha'], hiddenKinds: [] }), fx('expected/valid-after-update.yml').replace(/\n$/, ''),
+  assert.equal(await patched(noNl, { op: 'update', name: 'Bez štítků', hiddenTypes: ['kniha'] }), fx('expected/valid-after-update.yml').replace(/\n$/, ''),
     'a missing final newline stays missing');
 });
 

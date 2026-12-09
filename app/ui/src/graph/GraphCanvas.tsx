@@ -1,30 +1,23 @@
 // Slice G1 (docs/contracts/v1-graph.md §4; graph.md R108, R109, R113; ADR 0004): the SVG canvas of the full view: one
-// `<g data-graph-node>` per node and one `<line data-graph-edge>` per edge, zoom and pan (D-985), the selection and
-// hover highlight (D-983). Positions come from `layout.ts`; this component only draws them. G3 (v1-graph §16.3, §16.5):
-// roving focus (one node with `tabindex="0"`, the centre by default, AP-935), the `--focus` ring (`:focus-visible`),
-// the hover ring `[data-hover-ring]` filling over the delay (AP-942), the accessible descriptions (R121) and one
-// `keydown` listener that hands the keys to the page.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// `<g data-graph-node>` per node and one `<line data-graph-edge>` per edge, zoom and pan (D-985). Positions come from
+// `layout.ts`; this component only draws them. G3 (v1-graph §16.3, §16.5): roving focus (one node with `tabindex="0"`,
+// the centre by default, AP-935), the `--focus` ring (`:focus-visible`), the hover ring `[data-hover-ring]` filling over
+// the delay (AP-942), the accessible descriptions (R121) and one `keydown` listener that hands the keys to the page.
+// Slice GR-1 (v1-graph §19.4.4, §19.7; graph.md R242…R244): tiles up to 14 drawn nodes, dots above, pills for tags
+// (`marks.ts`); labels in 11.5 px on screen with a halo, shown by rank without overlaps (`labels.ts`); quiet edges in
+// two tiers and the highlight of the selected, else hovered or focused node, the rest at 0.25 (D-2847).
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { chipIcon, chipTypes, typeNameOf } from '../links/icons';
 import { Icon } from '../shell/Icon';
-import { displayTitle, labelVisible, typeColour, sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
+import { displayTitle, typeColour, sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
+import { cutTitle, labelPlan, labelRanks, tieOrder, LABEL, type Rect } from './labels';
 import type { Point } from './layout';
+import { CENTRE_RING, DIM_OPACITY, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlightSets, hoverRing, markBox, pillOf } from './marks';
 
-/** D-1167: every edge is one 1.5 px solid line (R108); its kinds stay data (`data-kinds`, `data-style`, D-1177). */
-const EDGE_WIDTH = 1.5;
 const TAG_COLORS = new Set(['gray', 'blue', 'green', 'orange', 'purple', 'red', 'teal', 'yellow']);
-const LABEL_MAX = 150;
-/** Slice G2 (R114, D-1031): the panel's label width. */
-const PANEL_LABEL_MAX = 96;
+/** `scale` only sets the pill height and the panel's chrome since slice GR-1 (D-2851). */
 export type CanvasScale = 'full' | 'panel';
-const labelMax = (scale: CanvasScale) => (scale === 'panel' ? PANEL_LABEL_MAX : LABEL_MAX);
-/** Label font size by scale (R109, R114). */
-const fontOf = (n: ModelNode, scale: CanvasScale) => (scale === 'panel' ? (n.centre ? 13 : 10) : n.centre ? 14 : n.node.depth === 1 ? 12 : 11);
-/** A tag pill's size by scale: height, font, and width of its text (R113, R114). */
-const pillOf = (text: string, scale: CanvasScale) => (scale === 'panel'
-  ? { h: 22, font: 11, w: Math.min(PANEL_LABEL_MAX, 12 + 6.6 * [...text].length) }
-  : { h: 26, font: 12, w: Math.min(LABEL_MAX, 16 + 7.2 * [...text].length) });
 
 export type View = { zoom: number; panX: number; panY: number };
 
@@ -32,61 +25,29 @@ const colourOf = (typeKey: string) => typeColour(typeKey, chipTypes());
 
 let measure: CanvasRenderingContext2D | null = null;
 let family: string | null = null;
-const cuts = new Map<string, string>();
-/** D-985: a label cut at 150 px (the panel: 96 px, R114) with `…` (the full title stays in the accessible name);
- *  remembered per text and font. */
-function cut(text: string, px: number, weight: string, max = LABEL_MAX): string {
-  if (typeof document === 'undefined') return text;
-  const key = `${weight}|${px}|${max}|${text}`;
-  const known = cuts.get(key);
-  if (known !== undefined) return known;
-  const out = cutNow(text, px, weight, max);
-  if (cuts.size > 5000) cuts.clear();
-  cuts.set(key, out);
-  return out;
-}
-function cutNow(text: string, px: number, weight: string, max: number): string {
-  measure ??= document.createElement('canvas').getContext('2d');
-  if (!measure) return text;
+/** The width of a text in px at a font size and weight (Fit and the dot-mode label icon). */
+function textWidth(text: string, px: number, weight: number): number {
+  measure ??= typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+  if (!measure) return text.length * px * 0.55;
   family ??= getComputedStyle(document.body).fontFamily || 'sans-serif';
   measure.font = `${weight} ${px}px ${family}`;
-  if (measure.measureText(text).width <= max - 2) return text;
-  const chars = [...text];
-  let lo = 0, hi = chars.length;
-  while (lo < hi) {
-    const mid = Math.ceil((lo + hi) / 2);
-    if (measure.measureText(`${chars.slice(0, mid).join('').trimEnd()}…`).width <= max - 6) lo = mid; else hi = mid - 1;
-  }
-  return `${chars.slice(0, lo).join('').trimEnd()}…`;
+  return measure.measureText(text).width;
 }
 
-/** Half the width and height of a node's shape (a circle, or a tag's pill), for panning it into view (R120). */
-export function shapeHalf(n: ModelNode): { w: number; h: number } {
-  // With half the outline's width (1.5 px, the centre's 3 px): the shape as drawn.
-  if (n.node.typeKey === 'tag') return { w: Math.min(LABEL_MAX, 16 + 7.2 * [...`#${n.node.title}`].length) / 2 + 0.75, h: 13.75 };
-  const r = n.size / 2 + (n.centre ? 1.5 : 0.75);
-  return { w: r, h: r };
+/** Half the width and height of a node's mark as drawn (with half its outline), for panning it into view (R120). */
+export function shapeHalf(n: ModelNode, scale: CanvasScale = 'full'): { w: number; h: number } {
+  const b = markBox(n, scale);
+  return { w: b.w / 2 + 0.75, h: b.h / 2 + 0.75 };
 }
 
 /** A node's box with its label at 100 %: width, and extent above and below its centre (for Fit, D-985). */
 export function nodeBox(n: ModelNode, scale: CanvasScale = 'full'): { w: number; top: number; bottom: number } {
-  if (n.node.typeKey === 'tag') {
-    const p = pillOf(`#${n.node.title}`, scale);
-    return { w: p.w + 8, top: p.h / 2 + 4, bottom: p.h / 2 + 4 };
-  }
-  const max = labelMax(scale);
-  const r = n.size / 2 + 4;
-  const fontSize = fontOf(n, scale);
-  measure ??= typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
-  let lw = max;
-  if (measure) {
-    family ??= getComputedStyle(document.body).fontFamily || 'sans-serif';
-    measure.font = `${n.centre ? 650 : 400} ${fontSize}px ${family}`;
-    lw = Math.min(max, measure.measureText(n.node.title).width);
-  }
-  const ring = scale === 'panel' && n.centre ? 30 + 1 : r;
-  const gap = scale === 'panel' ? 5 : 7;
-  return { w: Math.max(2 * ring, lw + 4), top: ring, bottom: Math.max(ring, n.size / 2 + gap + fontSize * 1.4) };
+  const b = markBox(n, scale);
+  if (n.node.typeKey === 'tag') return { w: b.w + 8, top: b.h / 2 + 4, bottom: b.h / 2 + 4 };
+  const text = cutTitle(n.node.title, n.node.depth);
+  const lw = textWidth(text, LABEL.font, n.node.depth <= 1 ? LABEL.weightNear : LABEL.weightFar);
+  const ring = n.centre ? CENTRE_RING.gap + CENTRE_RING.width : 0;
+  return { w: Math.max(b.w + 2 * ring, lw + 4), top: b.h / 2 + ring, bottom: b.h / 2 + LABEL.gap + LABEL.font * 1.4 };
 }
 
 const TABBABLE = 'a[href], button, input, select, textarea, [tabindex]';
@@ -154,14 +115,35 @@ export type CanvasProps = {
   /** Nodes added by a live update or a filter change fade in (D-992). */
   entering: Set<NodeKey>;
   contentRef: React.RefObject<SVGGElement | null>;
-  /** Slice G2 (R114, D-1031): the panel's sizes, labels always shown, 96 px labels. */
+  /** Slice G2 (R114): the panel; since slice GR-1 only the pill height (22 px) and the chrome (D-2851). */
   scale?: CanvasScale;
 };
+
+const cuts = new Map<string, string>();
+/** A pill's text cut with `…` to fit its width (R113; the full title stays in the accessible name). */
+function cutToWidth(text: string, px: number, weight: number, max: number): string {
+  const key = `${weight}|${px}|${max}|${text}`;
+  const known = cuts.get(key);
+  if (known !== undefined) return known;
+  let out = text;
+  if (textWidth(text, px, weight) > max - 2) {
+    const chars = [...text];
+    let lo = 0, hi = chars.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (textWidth(`${chars.slice(0, mid).join('').trimEnd()}…`, px, weight) <= max - 6) lo = mid; else hi = mid - 1;
+    }
+    out = `${chars.slice(0, lo).join('').trimEnd()}…`;
+  }
+  if (cuts.size > 5000) cuts.clear();
+  cuts.set(key, out);
+  return out;
+}
 
 export function GraphCanvas(p: CanvasProps) {
   const { model, positions, size, view } = p;
   const scale: CanvasScale = p.scale ?? 'full';
-  const max = labelMax(scale);
+  const svgRef = useRef<SVGSVGElement | null>(null);
   const drag = useRef<{ x: number; y: number; panX: number; panY: number; moved: boolean } | null>(null);
   const [, setTick] = useState(0);
   /** The node with the DOM focus: only it draws the focus ring element (shown by `:focus-visible`). */
@@ -180,30 +162,46 @@ export function GraphCanvas(p: CanvasProps) {
     document.addEventListener('pointerdown', away, true);
     return () => { document.removeEventListener('focusin', away, true); document.removeEventListener('pointerdown', away, true); };
   }, [held]);
-  const focus = p.hovered ?? p.selected;
-  const near = useMemo(() => {
-    if (!focus) return null;
-    const node = model.nodes.find((n) => n.key === focus);
-    if (!node) return null;
-    const keys = new Set<string>([node.sortKey]);
-    for (const e of model.edges) {
-      if (sortKey(e.a) === node.sortKey) keys.add(sortKey(e.b));
-      if (sortKey(e.b) === node.sortKey) keys.add(sortKey(e.a));
-    }
-    return { sort: node.sortKey, keys };
-  }, [focus, model]);
+  // R244 (R120): the highlight follows the selected node, else the hovered or focused one.
+  const pointed = p.hovered ?? focusedNode;
+  const hlKey = p.selected ?? pointed;
+  const hl = useMemo(() => highlightSets(hlKey, model), [hlKey, model]);
   const bySort = useMemo(() => new Map(model.nodes.map((n) => [n.sortKey, n])), [model]);
-  const drawn = model.nodes.length;
+  const ranks = useMemo(() => labelRanks({ model, centre: model.centre, selected: p.selected, hovered: pointed, order: tieOrder }), [model, p.selected, pointed]);
   const tx = size.width / 2 + view.panX, ty = size.height / 2 + view.panY;
+  const zoom = view.zoom > 0 ? view.zoom : 1;
   // Without a keyboard map (`onKey`) the canvas draws no focus ring and no tab stop (v1-graph §16 seams).
   const keys = !!p.onKey;
-  // R125 (D-1152): the panel's hover ring is a circle 5 px outside the node's shape (the centre's too), on a pill a
-  // rounded rectangle 4 px outside it; the full view's is 6.25 px outside (R120).
-  const hoverPill = scale === 'panel' ? 4 : 5.25;
   const stop = !keys ? null : p.focusKey && bySort.size && model.nodes.some((n) => n.key === p.focusKey) ? p.focusKey : model.centre;
 
+  // R243 (D-2883): after every draw (zoom, pan, hover, focus, selection, a new result), the labels' on-screen boxes decide
+  // which are shown: the centre's and the hovered or focused node's always, the rest by rank without overlaps. A hidden
+  // label keeps its box (`visibility: hidden`). React never sets these two, so a re-render keeps the plan until it runs.
+  useLayoutEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const items: { key: NodeKey; rank: number; box: Rect }[] = [];
+    const els = new Map<NodeKey, SVGGElement>();
+    for (const l of svg.querySelectorAll<SVGGElement>('[data-graph-label]')) {
+      const key = l.getAttribute('data-label-key');
+      const text = l.querySelector('text');
+      if (key === null || !text) continue;
+      const r = text.getBoundingClientRect();
+      els.set(key, l);
+      items.push({ key, rank: Number(l.getAttribute('data-label-rank')), box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } });
+    }
+    const always = [model.centre, pointed].filter((k): k is NodeKey => k !== null);
+    const shown = labelPlan(items, always);
+    for (const [k, l] of els) {
+      const on = shown.has(k);
+      if (l.getAttribute('data-label-shown') !== String(on)) l.setAttribute('data-label-shown', String(on));
+      l.style.visibility = on ? '' : 'hidden';
+    }
+  });
+
+  const depthOf = (id: Parameters<typeof sortKey>[0]) => bySort.get(sortKey(id))?.node.depth ?? 99;
   return (
-    <svg className="graph-svg" role="group" aria-label={p.name} aria-description={p.help} width={size.width} height={size.height}
+    <svg ref={svgRef} className="graph-svg" role="group" aria-label={p.name} aria-description={p.help} width={size.width} height={size.height}
       onKeyDown={(e) => {
         e.currentTarget.removeAttribute('data-pointer');
         // WebKit finds no next element after a focused SVG `<g>`: Tab and ⇧Tab leave the canvas here (AP-935).
@@ -258,13 +256,16 @@ export function GraphCanvas(p: CanvasProps) {
             const a = bySort.get(sortKey(e.a)), b = bySort.get(sortKey(e.b));
             const pa = a && positions.get(a.key), pb = b && positions.get(b.key);
             if (!a || !b || !pa || !pb) return null;
-            const touches = !!near && (a.sortKey === near.sort || b.sortKey === near.sort);
+            const tier = edgeTier(e, depthOf);
+            const on = !!hl && hl.edges.has(edgeKey(e));
+            const dim = !!hl && !on;
             const kinds = [...new Set(e.ways.map((w) => w.kind))].join(' ');
             return (
               <line key={`${a.sortKey}|${b.sortKey}`} data-graph-edge="" data-a={a.sortKey} data-b={b.sortKey} data-kinds={kinds} data-style={e.style}
-                x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y}
-                className={`graph-edge${touches ? ' hl' : ''}`}
-                style={{ strokeWidth: EDGE_WIDTH, strokeDasharray: 'none', opacity: near && !touches ? 0.35 : 1 }} />
+                data-edge-tier={tier} data-highlighted={on ? 'true' : undefined} data-dimmed={dim ? 'true' : undefined}
+                x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y} vectorEffect="non-scaling-stroke"
+                className={`graph-edge${on ? ' hl' : ''}`}
+                style={{ strokeWidth: on ? EDGE.hlWidth : EDGE.width, strokeOpacity: on ? EDGE.hlOpacity : tier === 'spoke' ? EDGE.spoke : EDGE.rest, strokeDasharray: 'none', opacity: dim ? DIM_OPACITY : undefined }} />
             );
           })}
         </g>
@@ -273,17 +274,21 @@ export function GraphCanvas(p: CanvasProps) {
             const pos = positions.get(n.key);
             if (!pos) return null;
             const isTag = n.node.typeKey === 'tag';
-            const dim = !!near && !near.keys.has(n.sortKey);
+            const dim = !!hl && !hl.nodes.has(n.key);
             const selected = p.selected === n.key;
             const ring = p.ring && p.ring.key === n.key ? p.ring : null;
-            const showLabel = scale === 'panel' || labelVisible({ drawn, zoom: view.zoom, centre: n.centre, selected, hovered: p.hovered === n.key });
             const typeName = typeNameOf(n.node.typeKey);
+            const box = markBox(n, scale);
+            const { w, h } = box;
+            const focusRing = keys && (focusedNode === n.key || held === n.key);
+            const hr = ring ? hoverRing(n.shape, box) : null;
             const common = {
               'data-graph-node': '', 'data-type': n.node.typeKey, 'data-depth': n.node.depth, 'data-size-step': n.step,
+              'data-shape': n.shape, 'data-mode': n.mode, 'data-dimmed': dim ? 'true' : undefined,
               'data-selected': selected ? 'true' : undefined, 'data-node-key': n.key, tabIndex: n.key === stop ? 0 : -1, role: 'img',
               'aria-label': t('graph.a11y.name', { title: displayTitle(n.node), type: typeName }), 'aria-description': p.describe?.(n),
               className: `graph-node${n.centre ? ' centre' : ''}${p.entering.has(n.key) ? ' graph-enter' : ''}`,
-              transform: `translate(${pos.x} ${pos.y})`, style: { opacity: dim ? 0.3 : 1 },
+              transform: `translate(${pos.x} ${pos.y})`, style: { opacity: dim ? DIM_OPACITY : undefined },
               onPointerEnter: () => { p.onHover(n.key); p.onNodePointer?.(n, true); },
               onPointerMove: () => p.onNodePointer?.(n, true),
               onPointerLeave: () => { p.onHover(null); p.onNodePointer?.(n, false); },
@@ -297,41 +302,64 @@ export function GraphCanvas(p: CanvasProps) {
               onClick: (e: React.MouseEvent<SVGGElement>) => { e.stopPropagation(); p.onNodeClick(n, e.currentTarget, e); },
               onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); p.onOpen(n); },
             } as const;
+            const hoverEl = hr && (hr.kind === 'circle'
+              ? <circle key={ring!.seq} data-hover-ring="" r={hr.w / 2} pathLength={100} transform="rotate(-90)" className="graph-hover-ring" style={{ animationDuration: `${ring!.ms}ms` }} />
+              : <rect key={ring!.seq} data-hover-ring="" x={-hr.w / 2} y={-hr.h / 2} width={hr.w} height={hr.h} rx={hr.rx} pathLength={100} className="graph-hover-ring" style={{ animationDuration: `${ring!.ms}ms` }} />);
             if (isTag) {
               const c = n.node.color && TAG_COLORS.has(n.node.color) ? n.node.color : null;
               const text = `#${n.node.title}`;
               const pill = pillOf(text, scale);
-              const { w, h } = pill;
               return (
                 <g key={n.key} {...common} data-tag-key={n.node.tagKey ?? ''} data-path={undefined}>
-                  <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} className="graph-pill" style={{ fill: c ? `var(--type-${c}-bg)` : 'var(--hover)', stroke: c ? `var(--type-${c})` : 'var(--muted)' }} />
-                  {selected && <rect x={-w / 2 - 4} y={-h / 2 - 4} width={w + 8} height={h + 8} rx={h / 2 + 4} className="graph-ring" />}
-                  {keys && (focusedNode === n.key || held === n.key) && <rect x={-w / 2 - 5.5} y={-h / 2 - 5.5} width={w + 11} height={h + 11} rx={h / 2 + 5.5} className="graph-focus-ring" />}
-                  {ring && <rect key={ring.seq} data-hover-ring="" x={-w / 2 - hoverPill} y={-h / 2 - hoverPill} width={w + 2 * hoverPill} height={h + 2 * hoverPill} rx={h / 2 + hoverPill} pathLength={100} className="graph-hover-ring" style={{ animationDuration: `${ring.ms}ms` }} />}
-                  <text className="graph-pill-text" data-user-content="" textAnchor="middle" dominantBaseline="central" style={{ fill: c ? `var(--type-${c})` : 'var(--muted)', fontSize: pill.font }}>{cut(text, pill.font, '600', Math.min(max, w - 4))}</text>
+                  <rect data-node-mark="" x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} className="graph-pill" style={{ fill: c ? `var(--type-${c}-bg)` : 'var(--hover)', stroke: c ? `var(--type-${c})` : 'var(--muted)' }} />
+                  {focusRing && <rect x={-w / 2 - 5.5} y={-h / 2 - 5.5} width={w + 11} height={h + 11} rx={h / 2 + 5.5} className="graph-focus-ring" />}
+                  {hoverEl}
+                  <text className="graph-pill-text" data-user-content="" textAnchor="middle" dominantBaseline="central" style={{ fill: c ? `var(--type-${c})` : 'var(--muted)', fontSize: pill.font }}>{cutToWidth(text, pill.font, 600, w - 4)}</text>
                 </g>
               );
             }
             const colour = colourOf(n.node.typeKey);
-            const r = n.size / 2;
             const icon = chipIcon(n.node.typeKey);
-            const fontSize = fontOf(n, scale);
-            const iconSize = scale === 'panel' ? (n.centre ? 20 : n.size >= 34 ? 14 : 12) : n.centre ? 24 : 16;
-            const panelRing = scale === 'panel' && n.centre;
+            const dot = n.shape === 'dot';
+            const cr = n.centre ? CENTRE_RING.gap : 0;
+            const near = n.node.depth <= 1;
+            const weight = near ? LABEL.weightNear : LABEL.weightFar;
+            const label = cutTitle(n.node.title, n.node.depth);
+            // D-2832: in dot mode the hovered or focused node's label carries its type icon before the text.
+            const labelIcon = dot && pointed === n.key;
+            const iconPx = 12 / zoom;
+            const textW = labelIcon ? textWidth(label, LABEL.font, weight) / zoom : 0;
+            const tileIcon = n.centre ? 20 : 16;
             return (
               <g key={n.key} {...common} data-path={n.node.path ?? undefined}>
-                <circle r={r} className="graph-circle" style={{ fill: `var(--type-${colour}-bg)`, stroke: `var(--type-${colour})`, strokeWidth: n.centre && scale !== 'panel' ? 3 : 1.5 }} />
-                {panelRing && <circle r={30} className="graph-centre-ring" style={{ stroke: `var(--type-${colour})` }} />}
-                {selected && <circle r={(panelRing ? 30 : r) + 4} className="graph-ring" />}
-                {keys && (focusedNode === n.key || held === n.key) && <circle r={(panelRing ? 30 : r) + 5.5} className="graph-focus-ring" />}
-                {ring && <circle key={ring.seq} data-hover-ring="" r={scale === 'panel' ? r + 5 : r + 6.25} pathLength={100} transform="rotate(-90)" className="graph-hover-ring" style={{ animationDuration: `${ring.ms}ms` }} />}
-                <g transform={`translate(${-iconSize / 2} ${-iconSize / 2})`} style={{ color: `var(--type-${colour})` }}>
-                  <Icon name={icon.glyph} dataIcon={icon.def} size={iconSize} />
+                {dot
+                  ? <circle data-node-mark="" r={w / 2} className="graph-mark-dot" style={{ fill: `var(--type-${colour})` }} />
+                  : (
+                    <g data-node-mark="" className="graph-mark-tile">
+                      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={TILE_RADIUS} style={{ fill: `var(--type-${colour}-bg)`, stroke: `var(--type-${colour})`, strokeWidth: 1.5 }} />
+                      <g transform={`translate(${-tileIcon / 2} ${-tileIcon / 2})`} style={{ color: `var(--type-${colour})` }}>
+                        <Icon name={icon.glyph} dataIcon={icon.def} size={tileIcon} />
+                      </g>
+                    </g>
+                  )}
+                {n.centre && (dot
+                  ? <circle data-centre-ring="" r={w / 2 + cr} className="graph-centre-ring" />
+                  : <rect data-centre-ring="" x={-w / 2 - cr} y={-h / 2 - cr} width={w + 2 * cr} height={h + 2 * cr} rx={TILE_RADIUS + cr} className="graph-centre-ring" />)}
+                {focusRing && (dot
+                  ? <circle r={w / 2 + cr + 5.5} className="graph-focus-ring" />
+                  : <rect x={-w / 2 - cr - 5.5} y={-h / 2 - cr - 5.5} width={w + 2 * (cr + 5.5)} height={h + 2 * (cr + 5.5)} rx={TILE_RADIUS + cr + 5.5} className="graph-focus-ring" />)}
+                {hoverEl}
+                <g data-graph-label="" data-label-key={n.key} data-label-rank={ranks.get(n.key)} className="graph-label"
+                  transform={`translate(0 ${h / 2 + (n.centre ? cr + CENTRE_RING.width : 0) + LABEL.gap / zoom})`}
+                  style={{ fontSize: LABEL.font / zoom, fontWeight: weight, fill: near ? 'var(--text)' : 'var(--muted)', stroke: 'var(--canvas)', strokeWidth: LABEL.halo, paintOrder: 'stroke', strokeLinejoin: 'round' }}>
+                  {labelIcon && (
+                    <g transform={`translate(${-textW / 2 - iconPx - 3 / zoom} 0)`} style={{ color: `var(--type-${colour})`, stroke: 'none' }}>
+                      <Icon name={icon.glyph} dataIcon={icon.def} size={iconPx} />
+                    </g>
+                  )}
+                  {/* R243: the halo is 3.5 px on screen; the text's own width undoes the zoom (the group states the on-screen value). */}
+                  <text data-user-content="" textAnchor="middle" dominantBaseline="hanging" style={{ strokeWidth: LABEL.halo / zoom }}>{label}</text>
                 </g>
-                <text className={`graph-label${n.centre ? ' centre' : ''}`} data-user-content="" y={(panelRing ? 30 : r) + (scale === 'panel' ? 5 : 7)} textAnchor="middle" dominantBaseline="hanging"
-                  style={{ fontSize, fontWeight: n.centre ? 650 : 400, display: showLabel ? undefined : 'none' }}>
-                  {cut(n.node.title, fontSize, n.centre ? '650' : '400', max)}
-                </text>
               </g>
             );
           })}

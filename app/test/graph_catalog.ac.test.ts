@@ -1,7 +1,9 @@
 // Slice G1, L1: the strings, the route registry, the commands and the shortcut of the local graph
 // (docs/acceptance/graph.md R112, FR-UX-03 AC-20, FR-GRP-01 AC-10, NFR-OTH-02 AC-12, FR-TAG-05 AC-9; app-shell R1, R4;
 // docs/contracts/v1-graph.md §3, §4). Written from the ACs and the contract only (D-61). Modules load inside the tests
-// (TS-I1); every test starts with a check that fails until G1 is built, so none passes on the stubs.
+// (TS-I1); every test starts with a check that fails until G1 is built, so none passes on the stubs. Slice GR-1 (R246,
+// v1-graph §19.11): the connection kinds' keys, `Show everything` and the List's keys are gone; `graph.tooMany.showing`
+// says nothing about labels.
 import { afterEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 
@@ -30,14 +32,13 @@ afterEach(async () => {
 const R112: [string, string][] = [
   ['graph.tabTitle', 'Graph · {title}'], ['graph.heading', 'Local graph of'], ['graph.countTruncated', '{shown} of {count} objects'],
   ['graph.depth', 'Depth'], ['graph.hidden', '{count} hidden'], ['graph.recenter', 'Recenter'], ['graph.filters', 'Graph filters'],
-  ['graph.types', 'Types'], ['graph.types.all', 'All'], ['graph.types.none', 'None'], ['graph.connections', 'Connections'],
-  ['graph.filtersButton', 'Filters'], ['graph.kind.links', 'Links'], ['graph.kind.relations', 'Relations'], ['graph.kind.embeds', 'Embeds'],
-  ['graph.kind.tags', 'Tags'], ['graph.sizeByLinks', 'Size nodes by links'], ['graph.zoomIn', 'Zoom in'], ['graph.zoomOut', 'Zoom out'],
+  ['graph.types', 'Types'], ['graph.types.all', 'All'], ['graph.types.none', 'None'],
+  ['graph.filtersButton', 'Filters'], ['graph.sizeByLinks', 'Size nodes by links'], ['graph.zoomIn', 'Zoom in'], ['graph.zoomOut', 'Zoom out'],
   ['graph.fit', 'Fit to screen'], ['graph.hint.click', 'Click to preview · double-click to open'], ['graph.preview.label', 'Preview'],
   ['graph.preview.empty', 'Click a node to preview it'], ['graph.preview.emptyNote', 'Its neighbours are highlighted; double-click opens the object.'],
   ['graph.centerHere', 'Center graph here'], ['graph.noLinks', 'No links yet'], ['graph.noLinks.canvas', 'Local graph: {title} has no links'],
-  ['graph.showAllTypes', 'Show all types'], ['graph.showEverything', 'Show everything'], ['graph.loading', 'Building the graph…'],
-  ['graph.tooMany', '{count} objects at depth {depth}.'], ['graph.tooMany.showing', 'Showing the {shown} most connected; labels hidden.'],
+  ['graph.showAllTypes', 'Show all types'], ['graph.loading', 'Building the graph…'],
+  ['graph.tooMany', '{count} objects at depth {depth}.'], ['graph.tooMany.showing', 'Showing the {shown} most connected.'],
   ['graph.tooMany.over', 'Too many to show at once: choose a lower depth or filter types.'], ['graph.shownAll', 'Showing all {count} objects.'],
   ['graph.lowerDepth', 'Depth {depth} · {count}'], ['graph.filterTypes', 'Filter types…'], ['graph.showAll', 'Show all'],
   ['graph.deleted', 'This object was deleted'], ['graph.deleted.trash', '“{title}” is in the trash, so there is no graph to show.'],
@@ -53,7 +54,6 @@ const PLURALS: [string, Record<string, string | number>, string][] = [
   ['graph.count', { count: 1 }, '1 object'], ['graph.count', { count: 5 }, '5 objects'],
   ['graph.preview.connections', { type: 'Image', count: 1 }, 'Image · 1 connection'], ['graph.preview.connections', { type: 'Projekt', count: 6 }, 'Projekt · 6 connections'],
   ['graph.allHidden.types', { count: 9 }, 'All 9 linked objects are hidden by the type filter.'],
-  ['graph.allHidden.filters', { count: 9 }, 'All 9 linked objects are hidden by the filters.'],
   ['graph.canvas', { title: 'Plán čtvrtletí', count: 1 }, 'Local graph: Plán čtvrtletí and the objects linked to it, 1 level deep'],
   ['graph.canvas', { title: 'Plán čtvrtletí', count: 2 }, 'Local graph: Plán čtvrtletí and the objects linked to it, 2 levels deep'],
 ];
@@ -65,11 +65,11 @@ const R124_KEYS = new Set([
   'graph.preset.deleteNamed', 'graph.preset.notModified', 'graph.preset.isDefault', 'graph.preset.saveTitle', 'graph.preset.name', 'graph.preset.saveNote',
   'graph.preset.cancel', 'graph.preset.save', 'graph.preset.renameField', 'graph.preset.renameHint', 'graph.preset.deleteTitle', 'graph.preset.deleteNote',
   'graph.preset.delete', 'graph.preset.err.empty', 'graph.preset.err.taken', 'graph.preset.err.long', 'graph.preset.err.control', 'graph.preset.unreadable',
-  'graph.preset.unreadableLine', 'graph.preset.fixFile', 'graph.preset.newer', 'graph.preset.changedOutside', 'graph.preset.saveFailed', 'graph.view',
-  'graph.view.graph', 'graph.view.list', 'graph.list', 'graph.connectionsCount', 'graph.a11y.name', 'graph.a11y.node', 'graph.a11y.centre', 'graph.a11y.position',
+  'graph.preset.unreadableLine', 'graph.preset.fixFile', 'graph.preset.newer', 'graph.preset.changedOutside', 'graph.preset.saveFailed',
+  'graph.connectionsCount', 'graph.a11y.name', 'graph.a11y.node', 'graph.a11y.centre', 'graph.a11y.position',
   'graph.canvas.help', 'graph.hint.hover', 'graph.hint.off', 'graph.preview.emptyHover', 'graph.preview.emptyHoverNote', 'graph.preview.emptyOff',
   'graph.preview.emptyOffNote', 'cmd.graph.applyPreset', 'cmd.graph.savePreset', 'cmd.graph.updatePreset', 'cmd.graph.revertPreset',
-  'cmd.graph.renamePreset', 'cmd.graph.deletePreset', 'cmd.graph.showList', 'cmd.graph.showGraph',
+  'cmd.graph.renamePreset', 'cmd.graph.deletePreset',
 ]);
 
 const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k]));

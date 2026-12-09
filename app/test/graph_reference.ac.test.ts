@@ -65,7 +65,7 @@ test('fr_grp_01_ac22_centre_deleted_state_reference_errors', async () => {
   const files = graphFiles();
   const err = (f: Record<string, string>, centre: string, depth = 1) => {
     try {
-      run(f, { centre, depth, hiddenTypes: [], hiddenKinds: [], cap: 150, showAll: false }, BIN);
+      run(f, { centre, depth, hiddenTypes: [], cap: 150, showAll: false }, BIN);
       return null;
     } catch (e) {
       return e as { kind: string; title?: string };

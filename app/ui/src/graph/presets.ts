@@ -1,6 +1,6 @@
 // Slice G3 (docs/contracts/v1-graph.md §16.3; R118, R119; AP-928…AP-931): the pure preset model of a graph view. The
 // name rules mirror the core's (§16.1, §16.8 4): NFC and trimmed, compared case-insensitively, never by region.
-import type { EdgeKindDto, GraphPresetDto, GraphViewStateDto } from './types';
+import type { GraphPresetDto, GraphViewStateDto } from './types';
 
 /** §16.1's name errors, for the live messages under the Save field and the rename field (R119). */
 export type NameError = { kind: 'NameEmpty' } | { kind: 'NameTaken'; existing: string } | { kind: 'NameTooLong' } | { kind: 'NameControl' };
@@ -29,10 +29,10 @@ export function currentPreset(view: GraphViewStateDto, presets: GraphPresetDto[]
   if (key === nameKey(DEFAULT)) return null;
   return presets.find((p) => nameKey(p.name) === key) ?? null;
 }
-/** AP-929: the view's hidden types or kinds, as sets of NFC keys (unknown keys included), differ from the preset's
- *  (Default, `null`: both empty). Depth, size, `Show all` and the view don't count. */
+/** AP-929, slice GR-1 (v1-graph §19.4.5, D-2831): the view's hidden types, as a set of NFC keys (unknown keys
+ *  included), differ from the preset's (Default, `null`: empty). Depth, size and `Show all` don't count. */
 export function isModified(view: GraphViewStateDto, preset: GraphPresetDto | null): boolean {
-  return !sameSet(strings(view.hiddenTypes), preset?.hiddenTypes ?? []) || !sameSet(strings(view.hiddenKinds), preset?.hiddenKinds ?? []);
+  return !sameSet(strings(view.hiddenTypes), preset?.hiddenTypes ?? []);
 }
 /** AP-928 (mirrors the core): a control character in the input; then trimmed and NFC: empty, longer than 100 scalar
  *  values, taken (case-insensitive, against `presets` and `Default`; a case variant of `renaming` itself is allowed).
@@ -50,11 +50,12 @@ export function validateName(name: string, presets: GraphPresetDto[], renaming?:
   if (other) return { kind: 'NameTaken', existing: nfc(other.name) };
   return null;
 }
-/** The next view state after applying `preset` (`null`: Default): its hidden types and kinds and `preset` = its name
- *  (Default removes `preset`); depth, `sizeByLinks` and `view` are kept. Unknown keys stay in the state (D-907, §16.4). */
+/** The next view state after applying `preset` (`null`: Default): its hidden types and `preset` = its name (Default
+ *  removes `preset`); depth and `sizeByLinks` are kept, a stored `view` and `hiddenKinds` dropped (v1-graph §19.4.5,
+ *  D-2855). Other unknown keys stay in the state (D-907, §16.4). */
 export function applyPreset(view: GraphViewStateDto, preset: GraphPresetDto | null): GraphViewStateDto {
-  const { preset: _old, ...rest } = view;
-  void _old;
-  if (!preset) return { ...rest, hiddenTypes: [], hiddenKinds: [] };
-  return { ...rest, hiddenTypes: [...preset.hiddenTypes], hiddenKinds: [...preset.hiddenKinds] as EdgeKindDto[], preset: nfc(preset.name) };
+  const { preset: _old, view: _view, hiddenKinds: _kinds, ...rest } = view as GraphViewStateDto & { view?: unknown; hiddenKinds?: unknown };
+  void _old; void _view; void _kinds;
+  if (!preset) return { ...rest, hiddenTypes: [] };
+  return { ...rest, hiddenTypes: [...preset.hiddenTypes], preset: nfc(preset.name) };
 }

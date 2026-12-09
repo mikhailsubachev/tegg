@@ -258,7 +258,7 @@ fn fr_fmt_07_ac27_graph_yml_minimal_patches_property() {
             }
             PresetOp::Save { .. } => {
                 let (_, last) = file.range(items.len() - 1);
-                out.len() == orig.len() + 3 && out[..=last] == orig[..=last] && out[last + 4..] == orig[last + 1..]
+                out.len() == orig.len() + 2 && out[..=last] == orig[..=last] && out[last + 3..] == orig[last + 1..] // slice GR-1: name and hidden-types only (D-2831)
             }
         };
         if !ok_lines {

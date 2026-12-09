@@ -16,8 +16,7 @@ use crate::{core, core_err, err, version_dto, version_from, AppState, IpcError};
 pub struct GraphPresetDto {
     pub name: String,
     pub hidden_types: Vec<String>,
-    /// Slice GR stub (v1-graph §19.3): always empty; the build removes it with the UI's use of it.
-    pub hidden_kinds: Vec<String>,
+    // `hiddenKinds` is removed (v1-graph §19.3, §19.6; D-2831).
 }
 #[derive(Debug, Clone, Serialize)]
 pub struct PresetsErrorDto {
@@ -70,7 +69,7 @@ pub(crate) fn presets_dto(p: GraphPresets) -> GraphPresetsDto {
         version: p.version.as_ref().map(version_dto),
         state: state.into(),
         error,
-        presets: p.presets.into_iter().map(|x| GraphPresetDto { name: x.name, hidden_types: x.hidden_types, hidden_kinds: Vec::new() }).collect(),
+        presets: p.presets.into_iter().map(|x| GraphPresetDto { name: x.name, hidden_types: x.hidden_types }).collect(),
     }
 }
 

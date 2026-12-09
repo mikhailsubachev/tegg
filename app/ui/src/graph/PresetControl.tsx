@@ -156,7 +156,7 @@ export function PresetControl(p: PresetControlProps) {
   const doUpdate = () => {
     if (!current || updateReason) return;
     hideMenu();
-    void run({ op: 'update', name: current.name, hiddenTypes: p.graph.hiddenTypes ?? [], hiddenKinds: (p.graph.hiddenKinds ?? []) as string[] });
+    void run({ op: 'update', name: current.name, hiddenTypes: p.graph.hiddenTypes ?? [] });
   };
   const doRevert = () => { if (!modified) return; setAlert(null); p.onApply(applyPreset(graphRef.current, current)); };
   const startRename = () => { if (!current || readOnly) return; hideMenu(); setAlert(null); setRename({ text: current.name, error: null }); };
@@ -173,7 +173,7 @@ export function PresetControl(p: PresetControlProps) {
     const error = validateName(save.name, presets);
     if (error) { setSave({ ...save, tried: true, error }); return; }
     const name = nfc(trimWs(save.name));
-    const r = await run({ op: 'save', name, hiddenTypes: graphRef.current.hiddenTypes ?? [], hiddenKinds: (graphRef.current.hiddenKinds ?? []) as string[] });
+    const r = await run({ op: 'save', name, hiddenTypes: graphRef.current.hiddenTypes ?? [] });
     if (r && 'nameError' in r) { setSave((s) => (s ? { ...s, tried: true, error: r.nameError } : s)); return; }
     if (r) return; // the dialog stays open with the typed name (AP-924)
     setSave(null);

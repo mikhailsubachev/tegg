@@ -171,8 +171,8 @@ test('fr_grp_02_ac5_filters_remembered_per_view_and_vault', { timeout: 300_000 }
     assert.ok(await textShown(d, '10 objects', 3000), 'Plán\'s graph');
     await (await needStarting(d, 'Types', 'Tags')).click();
     assert.ok(await textShown(d, '2 hidden', 3000), 'Tags off: `2 hidden`');
-    await (await needInGroup(d, 'Connections', 'Relations')).click();
-    assert.ok(await waitFor(() => JSON.stringify(full(c.sup, c.vault)?.hiddenTypes) === '["tag"]' && JSON.stringify(full(c.sup, c.vault)?.hiddenKinds) === '["relation"]', 3000),
+    // Slice GR-1 (D-2831, D-2845): no Connections group; types are the only filter.
+    assert.ok(await waitFor(() => JSON.stringify(full(c.sup, c.vault)?.hiddenTypes) === '["tag"]', 3000),
       `the hidden keys under graph.full: ${JSON.stringify(full(c.sup, c.vault))}`);
     assert.ok(!JSON.stringify(uiState(c.sup)).includes('"panel"'), 'graph.panel is never written by the full view');
     await end(d);
@@ -204,7 +204,6 @@ test('fr_syn_06_ac38_graph_tour_writes_nothing', { timeout: 900_000 }, async () 
       await (await needStarting(d, 'Types', t)).click();
       await (await needStarting(d, 'Types', t)).click();
     }
-    for (const k of ['Links', 'Relations', 'Embeds', 'Tags']) { await (await needInGroup(d, 'Connections', k)).click(); await (await needInGroup(d, 'Connections', k)).click(); }
     await (await needInGroup(d, 'Types', 'None')).click();
     await (await need(d, 'Show all types')).click();
     await (await needInGroup(d, 'Types', 'All')).click();

@@ -56,8 +56,9 @@ test('fr_grp_07_ac2_three_steps_by_vault_degree_steps', async () => {
   const steps = Object.fromEntries((mod.nodes as any[]).map((n) => [n.sortKey, [n.step, n.size]]));
   assert.equal(Object.keys(steps).length, 19, 'every node');
   for (const [k, v] of Object.entries(steps)) {
-    const want = k === PLAN.normalize('NFC') ? ['centre', 68]
-      : ['Projekty/Rozpočet 2027.md', 'Schůzky/Zápis z porady.md'].includes(k) ? ['medium', 44] : ['small', 36];
+    // Slice GR-1 (R242, D-2851): sizes from marks.ts; 19 drawn nodes are dots (16 / 14 / 10; a pill's box is its own).
+    const want = k === PLAN.normalize('NFC') ? ['centre', 16]
+      : ['Projekty/Rozpočet 2027.md', 'Schůzky/Zápis z porady.md'].includes(k) ? ['medium', 14] : ['small', 10];
     assert.deepEqual(v, want, `${k}`);
   }
 });

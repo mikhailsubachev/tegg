@@ -69,7 +69,7 @@ test('fr_grp_01_ac37_panel_no_links_and_all_hidden_state', async () => {
   const st = (r: GraphResultDto) => m.panelState({ path: 'Pages/Plán čtvrtletí.md', error: null, waiting: false, result: r, cap: 60 });
   assert.equal(st(scenario('osamela-d1')), 'noLinks', 'Osamělá (no edge of any kind): No links');
   assert.equal(st(scenario('plan-h-types-none-d1')), 'allHidden', 'Plán with `None`: All hidden (the filters leave only the centre)');
-  assert.equal(st(scenario('plan-every-kind-off-d1')), 'allHidden', 'Plán with every kind off: All hidden');
+  // Slice GR-1 (D-2831, D-2845): no kinds filter, so no `every kind off` scenario; only the type filter hides all.
   assert.equal(st(scenario('plan-d1')), 'graph', 'Plán at depth 1: the graph');
   assert.equal(st(scenario('plan-a-tags-type-off-d1')), 'graph', 'a filter that leaves neighbours: the graph');
 });

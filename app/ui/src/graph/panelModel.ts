@@ -23,19 +23,10 @@ export type PanelStateInput = {
 /** R116: the panel draws at most this many objects. */
 export const PANEL_CAP = 60;
 
-/** R114 panel scale (D-1031): diameters, the centre's ring, pill height, label width and font sizes, in px. */
+/** R114 panel scale: since slice GR-1 only the pill's height and font; marks and labels are the full view's (D-2851,
+ *  v1-graph §19.4.5). */
 export const PANEL_SCALE = {
-  centre: 52,
-  centreRing: 60,
-  depth1: 34,
-  deeper: 26,
-  small: 26,
-  medium: 34,
-  large: 44,
   pill: 22,
-  label: 96,
-  centreFont: 13,
-  font: 10,
   pillFont: 11,
 } as const;
 

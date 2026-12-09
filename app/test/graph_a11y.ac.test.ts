@@ -1,5 +1,5 @@
-// Slice G3, L1 and L2: what VoiceOver reads and the List tree, as pure functions of a graph result
-// (app/ui/src/graph/graphModel.ts `nodeDescription`, `positionOrder`, `listTree`; docs/contracts/v1-graph.md §16.3;
+// Slice G3, L1: what VoiceOver reads, as pure functions of a graph result (slice GR-1 removed the List tree and FR-UX-08
+// AC-6, v1-graph §19.11) (app/ui/src/graph/graphModel.ts `nodeDescription`, `positionOrder`; docs/contracts/v1-graph.md §16.3;
 // docs/acceptance/graph.md R121, R122, AP-937, AP-938): FR-UX-08 AC-1 (each node's description and position at depths
 // 1 and 2 and after a filter change), AC-6 (the tree of Plán at depth 2 is R122's, every golden scenario's tree has the
 // canvas's node set with each node under its first neighbour one step closer; L2: the same for random results).
@@ -7,8 +7,7 @@
 // the ACs and the contract only (D-61). Modules load inside the tests; every call goes through `run` (TS-I1).
 import { afterEach, test } from 'vitest';
 import assert from 'node:assert/strict';
-import fc from 'fast-check';
-import type { GraphEdgeDto, GraphNodeDto, GraphResultDto } from '../ui/src/graph/types';
+import type { GraphNodeDto, GraphResultDto } from '../ui/src/graph/types';
 import { PLAN, RELATION_NAMES, golden, expand, node, scenario } from './graph-data';
 
 type Mod = Record<string, any>;
@@ -22,17 +21,8 @@ async function load(path: string): Promise<Mod | null> {
 async function model(): Promise<Mod> {
   const m = await load('../ui/src/graph/graphModel.ts');
   assert.ok(m, 'ui/src/graph/graphModel.ts loads');
-  for (const f of ['nodeDescription', 'positionOrder', 'listTree']) assert.equal(typeof m![f], 'function', `graphModel.${f} (§16.3)`);
+  for (const f of ['nodeDescription', 'positionOrder']) assert.equal(typeof m![f], 'function', `graphModel.${f} (§16.3)`);
   return m!;
-}
-/** fast-check's own error wraps the first AssertionError; rethrown as one so the report names it. */
-function check(f: () => void) {
-  try {
-    f();
-  } catch (e) {
-    if (e instanceof assert.AssertionError) throw e;
-    assert.fail(`AssertionError in a property: ${(e as Error)?.message ?? e}`);
-  }
 }
 function run<T>(what: string, f: () => T): T {
   try {
@@ -91,53 +81,4 @@ test('fr_ux_08_ac1_node_descriptions_and_positions', async () => {
   const en = cat!.en as Record<string, unknown>;
   cat!.setCatalog({ ...en, 'graph.connectionsCount': { one: '{count} spojení', few: '{count} spojení', other: '{count} spojení' }, 'graph.a11y.position': '{index} z {total}' }, 'cs');
   assert.equal(desc(d1, 'tag:účty', 5), '3 spojení. Tag of Plán čtvrtletí. 5 z 10.', 'the texts come from the catalog (graph.connectionsCount, graph.a11y.position)');
-});
-
-// ------------------------------------------------------------------------------------------------ FR-UX-08 AC-6
-
-type Row = { key: string; parentKey: string | null; level: number; children: string[] };
-function tree(m: Mod, r: GraphResultDto): { sk: string; parent: string | null; level: number; children: string[] }[] {
-  const rows = run('listTree', () => m.listTree(r)) as Row[];
-  assert.ok(Array.isArray(rows), 'listTree returns rows');
-  const byKey = new Map(r.nodes.map((n) => [m.nodeKey(n) as string, sk(n)]));
-  const s = (k: string | null) => (k === null ? null : byKey.get(k) ?? `<unknown ${k}>`);
-  return rows.map((x) => ({ sk: s(x.key)!, parent: s(x.parentKey), level: x.level, children: x.children.map((c) => s(c)!) }));
-}
-/** The D-982 line-2 rule: the first neighbour one step closer, by sort key. */
-function parentOf(r: GraphResultDto, n: GraphNodeDto): string | null {
-  if (n.depth === 0) return null;
-  const nb = (e: GraphEdgeDto) => {
-    const a = 'path' in e.a ? e.a.path : `tag:${e.a.tag}`, b = 'path' in e.b ? e.b.path : `tag:${e.b.tag}`;
-    return a === sk(n) ? b : b === sk(n) ? a : null;
-  };
-  const depth = new Map(r.nodes.map((x) => [sk(x), x.depth]));
-  return r.edges.map(nb).filter((x): x is string => x !== null && depth.get(x) === n.depth - 1).sort()[0] ?? null;
-}
-
-/** A random result: a BFS layering with extra edges between adjacent or equal levels. */
-const randomResult = fc.record({
-  depths: fc.array(fc.integer({ min: 1, max: 3 }), { minLength: 1, maxLength: 14 }),
-  links: fc.array(fc.tuple(fc.nat(30), fc.nat(30)), { maxLength: 20 }),
-  parents: fc.array(fc.nat(30), { minLength: 14, maxLength: 14 }),
-  degrees: fc.array(fc.integer({ min: 1, max: 9 }), { minLength: 15, maxLength: 15 }),
-}).map(({ depths, links, parents, degrees }) => {
-  const ds = [0, ...[...depths].sort()];
-  for (let i = 1; i < ds.length; i++) ds[i] = Math.min(ds[i], ds[i - 1] + 1);
-  const nodes: GraphNodeDto[] = ds.map((d, i) => ({ id: { path: `Pages/N${String(i).padStart(2, '0')}.md` }, objectId: null, path: `Pages/N${String(i).padStart(2, '0')}.md`, title: `Uzel ${i}`, typeKey: 'page', depth: d, degree: degrees[i], tagKey: null, color: null }));
-  const edges = new Map<string, GraphEdgeDto>();
-  const add = (a: number, b: number) => {
-    if (a === b) return;
-    const [x, y] = a < b ? [a, b] : [b, a];
-    edges.set(`${x}-${y}`, { a: nodes[x].id, b: nodes[y].id, style: 'link', ways: [{ kind: 'link', from: nodes[x].id, key: null }] });
-  };
-  for (let i = 1; i < nodes.length; i++) {
-    const up = nodes.map((n, j) => [n, j] as const).filter(([n]) => n.depth === nodes[i].depth - 1);
-    add(i, up[parents[i - 1] % up.length][1]);
-  }
-  for (const [a, b] of links) {
-    const x = a % nodes.length, y = b % nodes.length;
-    if (Math.abs(nodes[x].depth - nodes[y].depth) <= 1) add(x, y);
-  }
-  const ordered = [...nodes].sort((p, q) => p.depth - q.depth || q.degree - p.degree || (sk(p) < sk(q) ? -1 : 1));
-  return { nodes: ordered, edges: [...edges.values()], total: nodes.length, unfiltered: nodes.length, hidden: 0, truncated: false, typeCounts: [['page', nodes.length]] } as GraphResultDto;
 });

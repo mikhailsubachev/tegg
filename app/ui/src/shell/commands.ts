@@ -152,11 +152,12 @@ export type ViewsStatus = {
 
 /** Slice G1 and G3 (v1-graph §4, §16.3): the graph route's commands, run by the shown graph page. */
 export type GraphCommandId = 'depth1' | 'depth2' | 'depth3' | 'recenter' | 'preset.apply' | 'preset.save' | 'preset.update' | 'preset.revert'
-  | 'preset.rename' | 'preset.delete' | 'view.list' | 'view.graph';
+  | 'preset.rename' | 'preset.delete';
 /** Slice G3 (R123): what the reasons depend on. `file` is the presets file's state (§16.2); `stored` a listed preset is
  *  current (else Default). */
 export type GraphStatus = {
-  view: 'graph' | 'list'; stored: boolean; modified: boolean; file: 'missing' | 'ok' | 'newer' | 'unreadable';
+  /** Slice GR-1 (v1-graph §19.8): no `view` (the List is gone, R246). */
+  stored: boolean; modified: boolean; file: 'missing' | 'ok' | 'newer' | 'unreadable';
   /** Slice "G3 in the panel" (D-1145): the panel graph's state, for AP-972's reasons (absent for the full view). */
   state?: 'noFile' | 'deleted' | 'pending' | 'noLinks' | 'ready' | null;
 };
@@ -446,21 +447,22 @@ export function commands(ctx: ShellContext): Command[] {
     list.push(
       ...((r?.id === 'graph/<path>' ? ['depth1', 'depth2', 'depth3', 'recenter'] : ['depth1', 'depth2', 'depth3']) as ('depth1' | 'depth2' | 'depth3' | 'recenter')[]).map((id): Command => ({ id: `graph.${id}`, title: `cmd.graph.${id}`, section: 'navigate', needsVault: true, run: (c) => a(c)?.graphCommand?.(id) })),
     );
-    // Slice G3 (R123, AP-932): presets and the view; no shortcuts. Each lists its reason while it can't run.
+    // Slice G3 (R123, AP-932): presets; no shortcuts. Each lists its reason while it can't run. Slice GR-1 (R246):
+    // `Graph: Show as list` / `Show as graph` are gone.
     const st = () => a(ctx)?.graphStatus?.() ?? null;
-    // "G3 in the panel" (AP-972 = D-1142): in the panel's No file, Deleted and pending states every preset and view
-    // command needs an object; in No links the preset commands say so (the List still shows the centre row).
-    const stateReason = (view: boolean) => {
+    // "G3 in the panel" (AP-972 = D-1142): in the panel's No file, Deleted and pending states every preset command
+    // needs an object; in No links the preset commands say so.
+    const stateReason = () => {
       const s = st()?.state;
       if (s === 'noFile' || s === 'deleted' || s === 'pending') return t('cmd.needsObject');
-      if (s === 'noLinks' && !view) return t('graph.noLinks');
+      if (s === 'noLinks') return t('graph.noLinks');
       return null;
     };
     const fileReason = () => { const f = st()?.file; return f === 'unreadable' ? t('graph.preset.fixFile') : f === 'newer' ? t('graph.preset.newer') : null; };
     const defaultReason = () => (st()?.stored ? null : t('graph.preset.isDefault'));
     const modifiedReason = () => (st()?.modified ? null : t('graph.preset.notModified'));
     const preset = (id: 'apply' | 'save' | 'update' | 'revert' | 'rename' | 'delete', title: string, disabled: () => string | null): Command =>
-      ({ id: `graph.preset.${id}`, title, section: 'navigate', needsVault: true, disabled: () => stateReason(false) ?? disabled(), run: (c) => a(c)?.graphCommand?.(`preset.${id}`) });
+      ({ id: `graph.preset.${id}`, title, section: 'navigate', needsVault: true, disabled: () => stateReason() ?? disabled(), run: (c) => a(c)?.graphCommand?.(`preset.${id}`) });
     list.push(
       preset('apply', 'cmd.graph.applyPreset', () => null),
       preset('save', 'cmd.graph.savePreset', fileReason),
@@ -469,9 +471,6 @@ export function commands(ctx: ShellContext): Command[] {
       preset('rename', 'cmd.graph.renamePreset', () => fileReason() ?? defaultReason()),
       preset('delete', 'cmd.graph.deletePreset', () => fileReason() ?? defaultReason()),
     );
-    // Listed only when it changes something (AP-932).
-    if ((st()?.view ?? 'graph') === 'graph') list.push({ id: 'graph.view.list', title: 'cmd.graph.showList', section: 'navigate', needsVault: true, disabled: () => stateReason(true), run: (c) => a(c)?.graphCommand?.('view.list') });
-    else list.push({ id: 'graph.view.graph', title: 'cmd.graph.showGraph', section: 'navigate', needsVault: true, disabled: () => stateReason(true), run: (c) => a(c)?.graphCommand?.('view.graph') });
   }
   // R16 (backlinks.md): no shortcuts (D-281).
   list.push(

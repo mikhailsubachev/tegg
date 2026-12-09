@@ -1,6 +1,7 @@
 // Slice G1, L1: the layout (app/ui/src/graph/layout.ts with the real d3-force; docs/contracts/v1-graph.md §4; ADR 0004,
 // D-913): FR-GRP-01 AC-19 (seeded, the centre pinned at the canvas centre, at rest, the same positions on every run),
-// AC-20 (with `previous`, surviving nodes keep their positions and a new node starts next to its kept neighbour),
+// AC-20 (with `previous`, surviving nodes keep their positions and a new node starts next to its kept neighbour; slice
+// GR-1: above 14 nodes, the ring up to 14),
 // AC-13 (a renamed node keeps its place: keys are objectIds), and NFR-PERF-11 AC-2 (the layout time alone for a
 // 150-node result, reported). Inputs are golden results (tests/fixtures/vaults/graph-golden). Written from the ACs and
 // the contract only (D-61). Modules load inside the tests (TS-I1).
@@ -57,19 +58,31 @@ test('fr_grp_01_ac19_seeded_layout_centre_pinned_at_rest_positions', async () =>
 });
 
 test('fr_grp_01_ac20_live_updates_within_two_seconds_layout_keeps_positions', async () => {
+  // Slice GR-1 (graph.md part four, AP-2265 = D-2852): up to 14 drawn nodes a new depth-1 node joins the ring, which
+  // re-spaces (the others move); above 14 the kept nodes keep their positions and the new one starts by its neighbour.
+  const osamela = { id: { path: 'Pages/Osamělá.md' }, objectId: '01JBGR0000000000000000R018', path: 'Pages/Osamělá.md', title: 'Osamělá', typeKey: 'page', depth: 1, degree: 1, tagKey: null, color: null };
+  const grow = (r: GraphResultDto): GraphResultDto => ({
+    ...r, nodes: [...r.nodes, osamela], total: r.total + 1, unfiltered: r.unfiltered + 1,
+    edges: [...r.edges, { a: osamela.id, b: r.nodes[0].id, style: 'link', ways: [{ kind: 'link', from: osamela.id, key: null }] }],
+  });
   const d1 = scenario('plan-d1');
   const { pos: before, model } = await place(d1);
   assert.equal(before.size, 10, 'positions for depth 1');
   const plan = d1.nodes[0];
-  const osamela = { id: { path: 'Pages/Osamělá.md' }, objectId: '01JBGR0000000000000000R018', path: 'Pages/Osamělá.md', title: 'Osamělá', typeKey: 'page', depth: 1, degree: 1, tagKey: null, color: null };
-  const grown: GraphResultDto = {
-    ...d1, nodes: [...d1.nodes, osamela], total: 11, unfiltered: 11,
-    edges: [...d1.edges, { a: osamela.id, b: plan.id, style: 'link', ways: [{ kind: 'link', from: osamela.id, key: null }] }],
-  };
-  const { pos: after } = await place(grown, before);
-  for (const [k, p] of before) assert.ok(close(p, after.get(k), 0.5), `${k} keeps its position (± 0.5 px)`);
-  const o = after.get(model.nodeKey(osamela)), c = after.get(model.nodeKey(plan));
-  assert.ok(o && c && Math.hypot(o.x - c.x, o.y - c.y) <= 100, `Osamělá starts within 100 px of Plán: ${JSON.stringify(o)} / ${JSON.stringify(c)}`);
+  const { pos: after } = await place(grow(d1), before);
+  const c = after.get(model.nodeKey(plan))!;
+  const radius = (k: string) => { const p = after.get(k)!; return Math.hypot(p.x - c.x, p.y - c.y); };
+  const ring = d1.nodes.filter((n) => n.depth === 1).map((n) => model.nodeKey(n) as string);
+  for (const k of [...ring, model.nodeKey(osamela) as string]) assert.ok(Math.abs(radius(k) - radius(ring[0])) <= 0.5, `${k} on the ring of 10 (${radius(k).toFixed(1)})`);
+  const d2 = scenario('plan-d2');
+  const { pos: before2 } = await place(d2);
+  assert.equal(before2.size, 19, 'positions for depth 2 (above 14)');
+  const { pos: after2 } = await place(grow(d2), before2);
+  for (const [k, p] of before2) assert.ok(close(p, after2.get(k), 0.5), `${k} keeps its position (± 0.5 px) above 14 nodes`);
+  const o = after2.get(model.nodeKey(osamela)), c2 = after2.get(model.nodeKey(plan));
+  // GR-1 build point BP-3: G1's 100 px is below §19.4.3's link distance (140) above 14 nodes; the new node settles by
+  // its neighbour within 1.5 link distances (owner to confirm).
+  assert.ok(o && c2 && Math.hypot(o.x - c2.x, o.y - c2.y) <= 210, `Osamělá settles within 210 px of Plán: ${JSON.stringify(o)} / ${JSON.stringify(c2)}`);
 });
 
 test('fr_grp_01_ac13_route_and_labels_follow_renames_layout_keeps_the_place', async () => {
