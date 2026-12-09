@@ -10,6 +10,9 @@ export type ShowOpts = {
   returnFocus?: () => void;
   /** The reference's element now, when its surface redraws it (an editor's chips after an edit); null once it's gone. */
   relocate?: () => HTMLElement | null;
+  /** Slice GR-2 (v1-views §57.4, FR-UX-03 AC-65 (2)): a preview asked for by key on a Graph display's node keeps the
+   *  focus on the node (the popover doesn't take it; Esc on the node closes it). */
+  keepFocus?: boolean;
 };
 export type Current = {
   target: PreviewTarget; origin: PreviewOrigin; anchor: PreviewAnchor; host: PreviewHost;

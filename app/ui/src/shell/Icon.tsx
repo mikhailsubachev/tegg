@@ -204,6 +204,8 @@ const PATHS: Record<string, string> = {
   board: 'M4 5h4v14H4zM10 5h4v9h-4zM16 5h4v11h-4z',
   // Slice Q3 (board A): the Wall display, a grid of cards.
   wall: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
+  // Slice GR-2 (D-2871; Lucide `network`, D-2110's source): the Graph display.
+  network: 'M16 16h6v6h-6zM2 16h6v6H2zM9 2h6v6H9zM5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8',
   sort: 'M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4',
   columns: 'M4 5h16v14H4zM10 5v14M16 5v14',
 };

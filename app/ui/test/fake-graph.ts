@@ -4,7 +4,7 @@
 // Rust query on the graph fixture through tests/fixtures/vaults/graph-golden/expected.json
 // (app/test/graph_reference.ac.test.ts). The rules mirror crates/tegg-index/src/graph.rs. Test code, not product code.
 import * as doc from '@tegg/doc';
-import type { EdgeKindDto, GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto, GraphWayDto, NodeIdDto } from '../src/graph/types';
+import type { EdgeKindDto, GraphAmongRequestDto, GraphAmongResultDto, GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto, GraphWayDto, NodeIdDto } from '../src/graph/types';
 
 export type GraphErr = { kind: 'CentreNotFound' | 'CentreInTrash' | 'InvalidDepth' | 'Cancelled' | 'NotReady'; message: string; title?: string };
 
@@ -296,11 +296,53 @@ export function graphNeighbourhood(files: Record<string, string>, req: GraphRequ
   return r;
 }
 
+/** Slice GR-2 (docs/contracts/v1-views.md §53; D-2838, D-2841, D-2845, D-2859): `graph_among`, the twin of
+ *  `GraphData::among`: the given paths (NFC, a repeat keeps its first place; `index` counts every distinct given path)
+ *  that are object nodes, above the cap the highest vault-wide degree (ties by the view's order), returned in the view's
+ *  order; every edge between two kept nodes with all its ways. */
+export function graphAmong(files: Record<string, string>, req: GraphAmongRequestDto): GraphAmongResultDto {
+  const g = build(objectsOf(files));
+  const seen = new Set<string>();
+  const given: { id: NodeIdDto; index: number }[] = [];
+  for (const raw of req.paths ?? []) {
+    const p = nfc(raw);
+    if (seen.has(p)) continue;
+    seen.add(p);
+    const id = g.byPath.get(p);
+    if (id && 'path' in id) given.push({ id, index: seen.size - 1 });
+  }
+  const total = given.length;
+  const cap = Math.min(Math.max(0, req.cap ?? 0), MAX_DRAWN);
+  const degree = (id: NodeIdDto) => (g.adj.get(sortKey(id)) ?? []).length;
+  let kept = given;
+  if (total > cap) {
+    kept = [...given].sort((a, b) => degree(b.id) - degree(a.id) || a.index - b.index).slice(0, cap).sort((a, b) => a.index - b.index);
+  }
+  const keptSet = new Set(kept.map((x) => sortKey(x.id)));
+  const nodes = kept.map(({ id, index }) => {
+    const i = g.nodes.get(sortKey(id))!;
+    return { path: i.path ?? sortKey(id), objectId: i.objectId, title: i.title, typeKey: i.typeKey, degree: degree(id), index };
+  });
+  const edges: GraphEdgeDto[] = [];
+  for (const { id: a } of kept) {
+    for (const b of g.adj.get(sortKey(a)) ?? []) {
+      if (!keptSet.has(sortKey(b)) || sortKey(a) >= sortKey(b)) continue;
+      const ways = g.pairs.get(pairKey(a, b)) ?? [];
+      if (!ways.length) continue;
+      const style = [...ways].sort((x, y) => STRENGTH[x.kind] - STRENGTH[y.kind])[0].kind;
+      edges.push({ a, b, style, ways });
+    }
+  }
+  edges.sort((x, y) => byCode(sortKey(x.a), sortKey(y.a)) || byCode(sortKey(x.b), sortKey(y.b)));
+  return { nodes, edges, total, truncated: kept.length < total };
+}
+
 export async function handle(cmd: string, a: any, files: Record<string, string>, bin: string[]): Promise<{ result?: unknown; error?: GraphErr }> {
   void bin;
   try {
     switch (cmd) {
       case 'graph_neighbourhood': return { result: query(files, a.req as GraphRequestDto) };
+      case 'graph_among': return { result: graphAmong(files, a.req as GraphAmongRequestDto) };
       default: return { error: { kind: 'CentreNotFound', message: `fake-graph: unknown command ${cmd}` } };
     }
   } catch (e) {

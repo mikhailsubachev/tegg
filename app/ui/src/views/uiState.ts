@@ -6,7 +6,7 @@ import type { AllViewDto, UiStateDto } from '../ipc/types';
 import { allViewOf as allViewIn } from './display';
 import { movedUsageState } from './usage';
 
-type ViewsUi = Pick<UiStateDto, 'typeViews' | 'usageColumnWidths' | 'usageFolded' | 'tagFilter' | 'allView'>;
+type ViewsUi = Pick<UiStateDto, 'typeViews' | 'usageColumnWidths' | 'usageFolded' | 'tagFilter' | 'allView' | 'vaults'>;
 let impl: { get: () => ViewsUi | undefined; update: (f: <U extends ViewsUi>(u: U) => U) => void } | null = null;
 
 export function registerViewsUiState(i: typeof impl): void {
@@ -118,4 +118,19 @@ export function setAllView(typeKey: string, v: AllViewDto): void {
   const cur = allViewOf(k);
   if (cur.view === v.view && cur.groupBy === v.groupBy && cur.groupPeriod === v.groupPeriod && (cur.groupPer ?? null) === (v.groupPer ?? null) && cur.lanes === v.lanes && impl.get()?.allView?.[k]) return;
   impl.update((u) => ({ ...u, allView: { ...(u.allView ?? {}), [k]: { view: v.view, groupBy: v.groupBy === null ? null : nfc(v.groupBy), groupPeriod: v.groupBy !== null && v.groupPeriod, ...(v.groupBy !== null && !v.groupPeriod && v.groupPer ? { groupPer: v.groupPer } : {}), lanes: v.lanes } } }));
+}
+
+// ---------------------------------------------------------------- slice GR-2 (v1-views §58.3; D-2844)
+
+let vaultNow: string | null = null;
+/** The open vault's path (NFC), set by the App: the Graph display reads its full view's `Size nodes by links`. */
+export function setViewsVault(path: string | null): void {
+  vaultNow = path === null ? null : nfc(path);
+}
+
+/** `vaults[<vault>].graph.full.sizeByLinks !== false` (D-2844): read, never written, by a Graph display. */
+export function graphSizeByLinks(): boolean {
+  if (!vaultNow) return true;
+  const v = impl?.get()?.vaults?.[vaultNow] as { graph?: { full?: { sizeByLinks?: unknown } } } | undefined;
+  return v?.graph?.full?.sizeByLinks !== false;
 }

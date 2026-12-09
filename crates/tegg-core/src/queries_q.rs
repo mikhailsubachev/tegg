@@ -50,7 +50,7 @@ pub enum View {
     /// Slice Q2 (v1-views §1.1, R185); slice Q3 renames Board to Wall (v1-views §34.1, D-2172): written `wall`, the old
     /// word `board` read as Wall (D-2179).
     Wall,
-    /// Slice GR-2 (v1-views part six §54.1, D-2838): written `graph`. Compile-only stub: not read yet.
+    /// Slice GR-2 (v1-views part six §54.1, D-2838): written and read `graph` (case-sensitive).
     Graph,
 }
 /// Wall lanes (v1-views §1.1, R185); slice Q3 renames Vertical / Horizontal to Columns / Rows (§34.1): written
@@ -1023,6 +1023,8 @@ fn read_text(text: &str) -> QueryFile {
             Some("table") => def.view = View::Table,
             // v1-views §34.2 (D-2172, D-2179): `wall`, and the old word `board` read as Wall.
             Some("wall") | Some("board") => def.view = View::Wall,
+            // v1-views part six §54.1 (D-2838, AR-07 AC-13): `graph`, case-sensitive; `Graph`, `graf` stay broken.
+            Some("graph") => def.view = View::Graph,
             _ => bad_key("view"),
         }
     }
@@ -1072,7 +1074,8 @@ fn read_text(text: &str) -> QueryFile {
             def.columns = columns_no_schema(&def.types);
         }
         // Q2-T (v1-views §24.2, D-1927 RT-5): a board without `columns` reads as `[]` (a board never uses it, D-1891).
-        None if def.view == View::Wall => def.columns = Vec::new(),
+        // Part six §54.2 (D-2872): "a wall or a graph".
+        None if matches!(def.view, View::Wall | View::Graph) => def.columns = Vec::new(),
         None => def.columns = columns_no_schema(&def.types),
     }
     let mut filter_broken = Vec::new();
@@ -1121,7 +1124,8 @@ fn done_lane_of(v: &Yaml) -> Option<DoneLane> {
 /// The `columns` default of a file without the key: none on a board (v1-views §24.2), else the type's columns.
 fn fill_columns(f: &mut QueryFile, defs: &Defs) {
     if !f.layout.columns_set {
-        f.def.columns = if f.def.view == View::Wall { Vec::new() } else { columns_default(defs, &f.def.types) };
+        // Part six §54.2: a wall or a graph reads `columns: []`.
+        f.def.columns = if matches!(f.def.view, View::Wall | View::Graph) { Vec::new() } else { columns_default(defs, &f.def.types) };
     }
 }
 
@@ -1514,7 +1518,8 @@ fn create_text_at(def: &QueryDef, now: Option<&str>, tail: Option<&str>) -> Stri
         if k == "lanes" && (def.view != View::Wall || def.group_by.is_none()) {
             continue;
         }
-        if k == "columns" && def.view == View::Wall && def.columns.is_empty() {
+        // Part six §54.2 (D-2872): a graph is created as a wall: no `columns` when empty.
+        if k == "columns" && matches!(def.view, View::Wall | View::Graph) && def.columns.is_empty() {
             continue;
         }
         l.extend(key_lines(k, def));
@@ -2597,7 +2602,9 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
         None => def.group_per,
     };
     // CP-33 (D-2198): a query file without `columns` shown as a List or Table takes the create default.
-    let query_columns = if !columns_set && def.view == View::Wall && view != View::Wall { columns_default(defs, &def.types) } else { def.columns.clone() };
+    // Part six §54.2: "a wall or a graph" shown as a List or Table.
+    let no_cols = |v: View| matches!(v, View::Wall | View::Graph);
+    let query_columns = if !columns_set && no_cols(def.view) && !no_cols(view) { columns_default(defs, &def.types) } else { def.columns.clone() };
     UsageRun {
         kind,
         sort: own_sort.clone().unwrap_or(query_sort),

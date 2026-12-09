@@ -46,3 +46,10 @@ export type PresetOpDto =
   | { op: 'update'; name: string; hiddenTypes: string[] }
   | { op: 'rename'; from: string; to: string }
   | { op: 'delete'; name: string };
+
+/** Slice GR-2 (docs/contracts/v1-views.md §55.2; D-2845): `graph_among`, the graph of a type-page view's results. */
+export type GraphAmongRequestDto = { paths: string[]; cap: number };
+/** `index`: the 0-based place in the given paths after NFC and de-duplication (the view's order); `degree` vault-wide. */
+export type GraphAmongNodeDto = { path: string; objectId: string | null; title: string; typeKey: string; degree: number; index: number };
+/** `edges`: v1-graph §2's, `a` / `b` always `{ path }`; `total` the given paths that are object nodes. */
+export type GraphAmongResultDto = { nodes: GraphAmongNodeDto[]; edges: GraphEdgeDto[]; total: number; truncated: boolean };

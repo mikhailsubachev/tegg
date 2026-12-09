@@ -26,6 +26,7 @@ import { DisplayControls, type DisplayControlsApi } from './GroupMenu';
 import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, type Display } from '../views/display';
 import type { WidthScope } from '../tables/widths';
 import { isPhone } from '../phone/layout';
+import { shownDisplay } from '../views/viewGraphModel';
 import { phoneSortLine } from '../phone/sortLine';
 import { ResultsTable } from './ResultsTable';
 import { GroupedList, useGrouped, type GroupControl } from './Grouped';
@@ -315,7 +316,10 @@ export function QueryBlock(p: QueryBlockProps) {
   const pageDef = isPage ? (writer.current() ?? def) : null;
   const cur = uw.current();
   const fromUsage = isBlockUsage && !live && !!run.result;
-  const display: Display = fromUsage ? cur.view : pageDef ? (pageDef.view === ('board' as string) ? 'wall' : pageDef.view) : result ? effectiveDisplay(result) : 'list';
+  const effective: Display = fromUsage ? cur.view : pageDef ? (pageDef.view === ('board' as string) ? 'wall' : pageDef.view) : result ? effectiveDisplay(result) : 'list';
+  // Slice GR-2 (v1-views §52.1, §57.1; D-2840): a block and `query/<name>` offer no Graph; `view: graph` is shown as a
+  // Table with the effective grouping and columns, the key kept, no notice.
+  const display: Display = shownDisplay(effective, isPage ? 'page' : 'block', isPhone());
   const grouping = fromUsage ? cur.group : defGrouping(pageDef ?? def, result?.group);
   const grouped = !!result?.group && grouping !== null && (!fromUsage || isGrouped(run.result!));
   // A grouping just written shows on `Group` before the next run draws it (the pending own value or default).
@@ -592,7 +596,7 @@ export function QueryBlock(p: QueryBlockProps) {
       data-usage-key={uKey ?? undefined} data-usage-kind={uKey ? usage!.kind : undefined}
       data-own-sort={uKey && ownSort ? (ownSort === 'broken' ? 'broken' : '') : undefined}
       data-own-columns={uKey && ownColumns ? (ownColumns === 'broken' ? 'broken' : '') : undefined}
-      data-display={hasControls || def ? display : undefined} data-group={grouped && grouping ? grouping.key : undefined} data-group-period={grouped && grouping?.period ? '' : undefined}
+      data-display={hasControls || def ? display : undefined} data-display-effective={(hasControls || def) && effective !== display ? effective : undefined} data-group={grouped && grouping ? grouping.key : undefined} data-group-period={grouped && grouping?.period ? '' : undefined}
       data-own-view={ownAttr(own.view)} data-own-group={ownAttr(own.group)} data-own-lanes={ownAttr(own.lanes)} data-own-lane-order={ownAttr(own.laneOrder)} data-own-widths={ownAttr(own.widths)}
       onKeyDown={(e) => {
         // ⌘↩ with the focus in the block (its `Edit query`, a result) opens the editor (R144).

@@ -45,7 +45,7 @@ function unique(names: readonly string[]): string[] {
 export function viewTabs(type: TypeDto | null | undefined, summaries: readonly QuerySummaryDto[]): ViewTab[] {
   if (!type || type.viewsUnreadable || !type.views) return [];
   const items = type.viewItems ?? [];
-  const asKind = (v: string | null | undefined): QueryViewKind | null => (v === 'board' ? 'wall' : v === 'list' || v === 'table' || v === 'wall' ? v : null);
+  const asKind = (v: string | null | undefined): QueryViewKind | null => (v === 'board' ? 'wall' : v === 'list' || v === 'table' || v === 'wall' || v === 'graph' ? v : null);
   return unique(type.views).map((name) => {
     const summary = summaryOf(name, summaries);
     const item = items.find((i) => nameKey(i.name) === nameKey(name));
@@ -148,10 +148,11 @@ export function defaultGroupBy(type: TypeDto | null | undefined): string {
   return sel ? nfc(sel.key) : 'tags';
 }
 
-/** `Add view › Table | List | Wall` (D-1781, FR-QRY-07 AC-32): the new view's definition. A Wall has no `group_by`,
- *  `lanes` or `columns` (board B; the query file's create rules write none of them). */
-export function newViewDef(type: TypeDto, kind: 'table' | 'list' | 'wall', _typesAll?: readonly TypeDto[]): QueryDefDto {
-  const wall = kind === 'wall';
+/** `Add view › Table | List | Wall | Graph` (D-1781, FR-QRY-07 AC-32, AC-39): the new view's definition. A Wall has no
+ *  `group_by`, `lanes` or `columns` (board B; the query file's create rules write none of them); a Graph is made as a
+ *  Wall (D-2872). */
+export function newViewDef(type: TypeDto, kind: 'table' | 'list' | 'wall' | 'graph', _typesAll?: readonly TypeDto[]): QueryDefDto {
+  const wall = kind === 'wall' || kind === 'graph';
   const columns = wall ? [] : effectiveColumns(type);
   return {
     title: t('views.newName'), types: [nfc(type.key)], match: 'all', filters: [], sort: [{ by: 'modified', order: 'desc' }], limit: 50, view: kind,

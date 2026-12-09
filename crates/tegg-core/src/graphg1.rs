@@ -45,10 +45,26 @@ impl Core {
         }
     }
 
-    /// v1-views part six §53.1, §53.4 (slice GR-2): `graph_among`, one in-flight call per window in its own slot.
-    /// Compile-only stub: answers an empty result until the slice builds it.
-    pub fn graph_among(&self, _window: &str, _req: &AmongRequest) -> Result<AmongResult, GraphError> {
-        Ok(AmongResult::default())
+    /// v1-views part six §53.1, §53.4 (slice GR-2): `graph_among`, read-only, no recency. One in-flight call per window
+    /// in its own slot `among:<window>` (CP-7, D-2892): a new `graph_among` cancels the running one, and it never
+    /// cancels a `graph_neighbourhood` (nor the other way). `NotReady` while the first index build runs (D-990).
+    pub fn graph_among(&self, window: &str, req: &AmongRequest) -> Result<AmongResult, GraphError> {
+        if !self.shared.graph_ready.load(Ordering::SeqCst) {
+            return Err(GraphError::NotReady);
+        }
+        let slot = format!("among:{window}");
+        let flag: tegg_index::CancelFlag = Arc::new(AtomicBool::new(false));
+        if let Some(old) = lock(&self.shared.graph_flags).insert(slot.clone(), flag.clone()) {
+            old.store(true, Ordering::SeqCst);
+        }
+        // The graph is an `Arc` snapshot: the query runs without the index lock (§53.4).
+        let data = lock(&self.shared.index).graph_data();
+        let result = data.among(req, &flag);
+        let mut flags = lock(&self.shared.graph_flags);
+        if flags.get(&slot).is_some_and(|f| Arc::ptr_eq(f, &flag)) {
+            flags.remove(&slot);
+        }
+        result
     }
 
     /// D-975: the vault-wide degree of one node (the preview's `<n> connections`).

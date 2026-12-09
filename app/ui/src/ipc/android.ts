@@ -24,6 +24,8 @@ export const ANDROID_EXCLUDED: readonly string[] = [
   'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore',
   // O not in this version (`trash_restore` left O in AND-3: the phone's Undo of Move to trash, android-edit §2.1, D-2514)
   'graph_neighbourhood', 'graph_presets_get', 'graph_presets_apply', 'index_related', 'trash_delete', 'trash_empty',
+  // Slice GR-2 (v1-views §55.2, §60 "the phone doesn't register `graph_among`"): the Graph display is a Table there.
+  'graph_among',
 ];
 
 const EXCLUDED = new Set(ANDROID_EXCLUDED);

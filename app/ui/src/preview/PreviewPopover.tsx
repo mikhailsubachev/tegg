@@ -270,7 +270,7 @@ export function PreviewPopover({ cur }: { cur: Current }) {
   // ------------------------------------------------------------------ focus and closing (D-924)
   useEffect(() => {
     if (column) return;
-    if (cur.origin !== 'hover') box.current?.focus({ preventScroll: true });
+    if (cur.origin !== 'hover' && !cur.opts.keepFocus) box.current?.focus({ preventScroll: true });
     const outside = (e: PointerEvent) => {
       if (box.current?.contains(e.target as Node)) return;
       close('outside'); // the event goes on: the clicked control also acts (AC-11)

@@ -360,7 +360,7 @@ pub struct ViewItemDto {
     pub columns_broken: bool,
     pub plain: bool,
     /// Slice Q3 (v1-views §39.2): the item's own display (`board` read as `wall`); null when absent or broken.
-    #[ts(type = "\"list\" | \"table\" | \"wall\" | null")]
+    #[ts(type = "\"list\" | \"table\" | \"wall\" | \"graph\" | null")]
     pub view: Option<String>,
     pub view_broken: bool,
     /// Slice Q3: the item's own grouping (`group_by`); null when absent or broken.
@@ -527,7 +527,7 @@ pub enum TypeOpDto {
     /// Slice Q3 (v1-views §39.2): a tab's own `view` (`TypeOp::SetViewDisplay`); null removes it.
     ViewDisplay {
         name: String,
-        #[ts(type = "\"list\" | \"table\" | \"wall\" | null")]
+        #[ts(type = "\"list\" | \"table\" | \"wall\" | \"graph\" | null")]
         view: Option<String>,
     },
     /// Slice Q3: a tab's own grouping (`TypeOp::SetViewGroup`); null removes `group_by`, `lanes` and `lane_order`.
@@ -770,7 +770,8 @@ pub struct UiStateDto {
 #[serde(rename_all = "camelCase")]
 #[ts(rename_all = "camelCase")]
 pub struct AllViewDto {
-    #[ts(type = "\"list\" | \"table\" | \"wall\"")]
+    /// Part six §55.2 (D-2839): `graph` on `All <plural>`.
+    #[ts(type = "\"list\" | \"table\" | \"wall\" | \"graph\"")]
     pub view: String,
     pub group_by: Option<String>,
     #[serde(default)]

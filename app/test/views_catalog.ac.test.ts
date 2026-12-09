@@ -95,7 +95,10 @@ test('nfr_oth_02_ac21_view_strings', async () => {
     'board.period.dropClear', 'board.done', 'board.doneHint', 'board.doneStatusHint', 'board.dropDone', 'board.laneCountOf', 'sort.scope.thisMac'];
   // Slice Q3 (AC-Test-Change, D-2196): the sets gain R227's new keys under these prefixes.
   const R227 = ['views.kind.wall'];
-  const keys = new Set([...R192.map(([k]) => k), ...R199, ...R207, ...R227]);
+  // Slice GR-2 (AC-Test-Change, views.md part seven "Existing criteria this slice changes": R227's catalog sets gain
+  // R251's keys, D-2838…D-2844): `views.kind.graph`.
+  const R251 = ['views.kind.graph'];
+  const keys = new Set([...R192.map(([k]) => k), ...R199, ...R207, ...R227, ...R251]);
   const extra = Object.keys(en).filter((k) => PREFIXES.some((p) => k.startsWith(p)) && !keys.has(k));
   assert.deepEqual(extra, [], 'no other `views.*`, `board.*`, `sort.*` key (exactly R192\'s, R199\'s and R207\'s)');
   for (const k of REMOVED) assert.ok(!(k in en), `${k} removed`);

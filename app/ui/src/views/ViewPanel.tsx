@@ -37,7 +37,10 @@ import { NewPropertyDialog } from '../pages/TypeSettingsPage';
 import { isPhone } from '../phone/layout';
 import { phoneSortLine } from '../phone/sortLine';
 import type { ViewsStatus } from '../shell/commands';
-import { useRowsReady } from './marks';
+import { requestMark, useRowsReady } from './marks';
+import { offeredDisplays, shownDisplay } from './viewGraphModel';
+import { ViewGraph } from './ViewGraph';
+import { graphSizeByLinks } from './uiState';
 import { writeTask } from '../tasks/write';
 import { pushAlert } from '../convert/alerts';
 
@@ -65,6 +68,14 @@ export type PanelApi = {
   /** Slice Q3: the palette's display, grouping and board commands on this tab. */
   run: (id: string) => void;
 };
+
+/** A counter raised by every new result object (a re-run), for the Graph display's live update (§57.6). */
+function useRunTick(result: unknown): number {
+  const last = useRef<unknown>(result);
+  const n = useRef(0);
+  if (last.current !== result) { last.current = result; n.current += 1; }
+  return n.current;
+}
 
 const showResultsOf = (state: ViewState, live: QueryResultDto | null) => state === 'ok' || state === 'types' || state === 'newer' || (state === 'draft' && !!live);
 
@@ -127,7 +138,11 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
   // (and a `New view` draft) shows the query's.
   const cur = uw.current();
   const plainRun = !!live || draft || !run.result;
-  const display: Display = plainRun ? (result ? effectiveDisplay(result) : 'list') : cur.view;
+  const effective: Display = plainRun ? (result ? effectiveDisplay(result) : 'list') : cur.view;
+  // Slice GR-2 (v1-views §56.2, §57.1): the shown display (`view: graph` is a Table on the phone); Graph is offered here.
+  const display: Display = shownDisplay(effective, 'tab', isPhone());
+  const offered = offeredDisplays('tab', isPhone());
+  const graphShown = display === 'graph';
   const grouping = plainRun ? defGrouping(def, result?.group) : cur.group;
   const grouped = !!result?.group && grouping !== null && (plainRun || isGrouped(run.result!));
   // A grouping just written shows on `Group` before the next run draws it (the pending own value).
@@ -159,6 +174,12 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
   const sortBtn = useRef<HTMLButtonElement | null>(null);
   const columnsBtn = useRef<HTMLButtonElement | null>(null);
   const isBoard = display === 'wall' && grouped;
+  /** §57.2 (1): choosing Graph marks `graph-request` before the run (NFR-PERF-11 AC-4). */
+  const chooseDisplay = (d: Display) => { if (d === 'graph' && display !== 'graph') requestMark('graph'); void uw.display(d); };
+  /** D-2869: the second Esc on a node puts the focus on the selected view tab. */
+  const focusTab = () => { document.querySelector<HTMLElement>('[data-views-tablist] [role="tab"][aria-selected="true"]')?.focus(); };
+  // §57.6: each new run (a live change) re-asks the graph.
+  const runTick = useRunTick(result);
   useImperativeHandle(apiRef, () => ({
     def: () => writer.current() ?? def,
     readOnly: () => readOnly,
@@ -169,14 +190,15 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
     useQuery: (key) => { if (!disabled) void (key === 'sort' ? uw.sort(null) : uw.columns(null)); },
     editorUsage: () => (usage ? { sort: uw.current().sort, columns: uw.current().columns, setColumns: (c) => uw.columns(c), disabled: uw.disabled } : null),
     display: () => (def && !draft ? {
-      value: display, grouped, wall: display === 'wall', writable: !disabled, ownView: own.view !== null, ownGroup: own.group !== null || own.lanes !== null || own.laneOrder !== null,
+      value: display, offered, grouped, wall: display === 'wall', writable: !disabled, ownView: own.view !== null, ownGroup: own.group !== null || own.lanes !== null || own.laneOrder !== null,
       laneOrder: grouped && laneOrder !== null, groupFocused: display !== 'wall' && !!groupCtl.current?.focused(), all: false, resetLaneOrder: grouped && laneOrder !== null,
     } : null),
     run: (id) => {
       if (disabled && (id.startsWith('display.') || id.startsWith('group.') || id === 'board.switchLanes' || id === 'board.resetLaneOrder')) return;
       switch (id) {
         case 'display.list': case 'display.table': case 'display.wall': void uw.display(id.slice(8) as Display); return;
-        case 'group.open': controls.current?.openGroup(); return;
+        case 'display.graph': if (offered.includes('graph')) chooseDisplay('graph'); return;
+        case 'group.open': if (!graphShown) controls.current?.openGroup(); return;
         case 'group.remove': void uw.group({ none: true }); return;
         case 'display.useQuery': void uw.display(null); return;
         case 'group.useQuery': void uw.group(null); return;
@@ -260,12 +282,12 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
       {def && (
         <DisplayControls display={display} grouping={grouped || groupPending ? grouping : null} groupedWall={display === 'wall' && grouped} lanes={lanes}
           choices={groupChoices(def.types.length === 1 ? typeOf(def.types[0]!) ?? type : null, def.types)} type={def.types.length === 1 ? typeOf(def.types[0]!) ?? type : null}
-          scope="tab" disabled={draft ? t('query.block.usageNotEditable') : disabled} apiRef={controls}
+          scope="tab" disabled={draft ? t('query.block.usageNotEditable') : disabled} apiRef={controls} offered={offered}
           offerUseQuery={{ grouping: !plainRun && canUseQuery(run.result!, 'grouping'), display: !plainRun && canUseQuery(run.result!, 'view') }}
-          onDisplay={(d) => { void uw.display(d); }} onGroup={(c) => { void groupWith(c); }} onLanes={(l) => { void uw.lanes(l); }}
+          onDisplay={(d) => { chooseDisplay(d); }} onGroup={(c) => { void groupWith(c); }} onLanes={(l) => { void uw.lanes(l); }}
           onUseQuery={(w) => { void (w === 'display' ? uw.display(null) : uw.group(null)); }} />
       )}
-      {def && (
+      {def && !graphShown && (
         <button ref={sortBtn} type="button" tabIndex={0} className="text-button view-sort" aria-label={t('sort.button')} aria-haspopup="dialog" aria-expanded={!!sortOpen}
           data-command="sort.open" aria-disabled={disabled ? 'true' : undefined} aria-description={disabled ?? undefined}
           onClick={() => { if (!disabled) setSortOpen((o) => (o ? null : { add: false })); }}>
@@ -341,6 +363,12 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
     if (narrowed.length === 0) {
       return <p className="query-message">{filter.text.trim() || filter.tags.length ? t('typePage.noMatch', { plural, text: filter.text.trim() }) : t('query.block.noResults')}</p>;
     }
+    if (graphShown) {
+      // Slice GR-2 (§56.1): the view's results after its filters, in the view's order; no `limit` (D-2860).
+      return <ViewGraph rows={narrowed} viewName={name} type={type} types={types} sizeByLinks={graphSizeByLinks()} refresh={runTick}
+        usageKey={uKey ?? `tab:${nfc(typeKey)}`} filterKey={JSON.stringify([filter.text.trim(), filter.tags])}
+        onOpen={(path) => queryNav()?.openNote(path)} onFocusTab={focusTab} />;
+    }
     if (display === 'wall') {
       return <QueryWall result={{ ...result, group: null, def }} rows={narrowed} name={draft ? null : name} title={def.title} readOnly={readOnly ?? disabled} types={types}
         apply={wallApply} rerun={() => run.rerun()} controlRef={board} env={live ? null : run.env} />;
@@ -370,9 +398,9 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
   })();
   // The perf mark (§42.5, D-2185; NFR-PERF-07 AC-8): `rows-ready` two frames after a Table or List tab first drew its
   // rows and group headers (a wall marks `board-ready` itself). Once per panel: the panel is keyed by the tab.
-  const rowsDrawn = body !== null && display !== 'wall';
+  const rowsDrawn = body !== null && display !== 'wall' && !graphShown;
   useRowsReady(rowsDrawn, 'panel');
-  const notices = showResults && usageRun && run.result ? noticeKeys(run.result) : [];
+  const notices = showResults && usageRun && run.result ? noticeKeys(run.result, display) : [];
 
   return (
     <>
@@ -380,7 +408,7 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
         data-usage-key={uKey ?? undefined} data-usage-kind={uKey ? 'tab' : undefined}
         data-own-sort={uKey && ownSort ? (ownSort === 'broken' ? 'broken' : '') : undefined}
         data-own-columns={uKey && ownColumns ? (ownColumns === 'broken' ? 'broken' : '') : undefined}
-        data-display={def ? display : undefined} data-group={grouped && grouping ? grouping.key : undefined} data-group-period={grouped && grouping?.period ? '' : undefined}
+        data-display={def ? display : undefined} data-display-effective={def && effective !== display ? effective : undefined} data-group={grouped && grouping ? grouping.key : undefined} data-group-period={grouped && grouping?.period ? '' : undefined}
         data-own-view={ownAttr(own.view)} data-own-group={ownAttr(own.group)} data-own-lanes={ownAttr(own.lanes)} data-own-lane-order={ownAttr(own.laneOrder)} data-own-widths={ownAttr(own.widths)}>
         <div className="view-toolbar-cell">{toolbar}</div>
         <div className="view-body">
@@ -391,7 +419,7 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
           ))}
           {message}
           {body}
-          {showResults && display !== 'wall' && more > 0 && (
+          {showResults && display !== 'wall' && !graphShown && more > 0 && (
             <button type="button" tabIndex={0} className="query-more" data-command="query.showMore" onClick={() => setShown(count + limit)}>
               {t('query.block.showMore', { count: more, total: narrowed.length })}
             </button>

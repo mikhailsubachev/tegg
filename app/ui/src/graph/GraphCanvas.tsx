@@ -136,6 +136,10 @@ export type CanvasProps = {
   contentRef: React.RefObject<SVGGElement | null>;
   /** Slice G2 (R114): the panel; since slice GR-1 only the pill height (22 px) and the chrome (D-2851). */
   scale?: CanvasScale;
+  /** Slice GR-2 (v1-views §56.2, D-2868): the label ranks' tie order (default R243's `tieOrder`). */
+  order?: (a: ModelNode, b: ModelNode) => number;
+  /** Slice GR-2 (§58.1): extra attributes on the `svg` (`data-view-graph`). */
+  svgAttrs?: Record<string, string | undefined>;
 };
 
 const cuts = new Map<string, string>();
@@ -189,7 +193,17 @@ export function GraphCanvas(p: CanvasProps) {
   const hlKey = p.selected ?? pointed;
   const hl = useMemo(() => highlightSets(hlKey, model), [hlKey, model]);
   const bySort = useMemo(() => new Map(model.nodes.map((n) => [n.sortKey, n])), [model]);
-  const ranks = useMemo(() => labelRanks({ model, centre: model.centre, selected: p.selected, hovered: pointed, order: tieOrder }), [model, p.selected, pointed]);
+  const order = p.order ?? tieOrder;
+  const ranks = useMemo(() => labelRanks({ model, centre: model.centre, selected: p.selected, hovered: pointed, order }), [model, p.selected, pointed, order]);
+  // Slice GR-2 (v1-views §56.2, §57.3, §58.1): a centreless model (a Graph display on a view) has no depth attribute,
+  // every edge is a spoke (stroke-opacity 0.5, D-2868), and a node with no edge carries `data-unlinked` (D-2867).
+  const centreless = model.centre === null;
+  const linked = useMemo(() => {
+    if (!centreless) return null;
+    const out = new Set<string>();
+    for (const e of model.edges) { out.add(sortKey(e.a)); out.add(sortKey(e.b)); }
+    return out;
+  }, [model, centreless]);
   const tx = size.width / 2 + view.panX, ty = size.height / 2 + view.panY;
   const zoom = view.zoom > 0 ? view.zoom : 1;
   // Without a keyboard map (`onKey`) the canvas draws no focus ring and no tab stop (v1-graph §16 seams).
@@ -223,7 +237,7 @@ export function GraphCanvas(p: CanvasProps) {
 
   const depthOf = (id: Parameters<typeof sortKey>[0]) => bySort.get(sortKey(id))?.node.depth ?? 99;
   return (
-    <svg ref={svgRef} className="graph-svg" role="group" aria-label={p.name} aria-description={p.help} width={size.width} height={size.height}
+    <svg ref={svgRef} className="graph-svg" role="group" aria-label={p.name} aria-description={p.help} width={size.width} height={size.height} {...(p.svgAttrs ?? {})}
       onKeyDown={(e) => {
         e.currentTarget.removeAttribute('data-pointer');
         // WebKit finds no next element after a focused SVG `<g>`: Tab and ⇧Tab leave the canvas here (AP-935).
@@ -278,7 +292,7 @@ export function GraphCanvas(p: CanvasProps) {
             const a = bySort.get(sortKey(e.a)), b = bySort.get(sortKey(e.b));
             const pa = a && positions.get(a.key), pb = b && positions.get(b.key);
             if (!a || !b || !pa || !pb) return null;
-            const tier = edgeTier(e, depthOf);
+            const tier = centreless ? 'spoke' : edgeTier(e, depthOf);
             const on = !!hl && hl.edges.has(edgeKey(e));
             const dim = !!hl && !on;
             const kinds = [...new Set(e.ways.map((w) => w.kind))].join(' ');
@@ -305,7 +319,8 @@ export function GraphCanvas(p: CanvasProps) {
             const focusRing = keys && (focusedNode === n.key || held === n.key);
             const hr = ring ? hoverRing(n.shape, box) : null;
             const common = {
-              'data-graph-node': '', 'data-type': n.node.typeKey, 'data-depth': n.node.depth, 'data-size-step': n.step,
+              'data-graph-node': '', 'data-type': n.node.typeKey, 'data-depth': centreless ? undefined : n.node.depth, 'data-size-step': n.step,
+              'data-unlinked': linked && !linked.has(n.sortKey) ? '' : undefined,
               'data-shape': n.shape, 'data-mode': n.mode, 'data-dimmed': dim ? 'true' : undefined,
               'data-selected': selected ? 'true' : undefined, 'data-node-key': n.key, tabIndex: n.key === stop ? 0 : -1, role: 'img',
               'aria-label': t('graph.a11y.name', { title: displayTitle(n.node), type: typeName }), 'aria-description': p.describe?.(n),
@@ -377,6 +392,9 @@ export function GraphCanvas(p: CanvasProps) {
                   ? <circle r={w / 2 + cr + 5.5} className="graph-focus-ring" />
                   : <rect x={-w / 2 - cr - 5.5} y={-h / 2 - cr - 5.5} width={w + 2 * (cr + 5.5)} height={h + 2 * (cr + 5.5)} rx={TILE_RADIUS + cr + 5.5} className="graph-focus-ring" />)}
                 {hoverEl}
+                {/* Slice GR-2 (§58.1): on a view's Graph a transparent strip under the mark down to its label is part of the
+                    node, so a pointer at the node's box centre (mark and label) reaches it; it is no mark (after it). */}
+                {centreless && <rect data-node-hit="" x={-w / 2} y={-h / 2} width={w} height={h + (LABEL.gap + LABEL.font * 1.4) / zoom} style={{ fill: 'transparent', stroke: 'none' }} />}
                 <g data-graph-label="" data-label-key={n.key} data-label-rank={ranks.get(n.key)} className="graph-label"
                   transform={`translate(0 ${h / 2 + (n.centre ? cr + CENTRE_RING.width : 0) + LABEL.gap / zoom})`}
                   style={{ fontSize: LABEL.font / zoom, fontWeight: weight, fill: near ? 'var(--text)' : 'var(--muted)', stroke: 'var(--canvas)', strokeWidth: LABEL.halo, paintOrder: 'stroke', strokeLinejoin: 'round' }}>

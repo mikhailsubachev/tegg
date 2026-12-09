@@ -999,6 +999,23 @@ export const en: Catalog = {
   // Slice Q3 (R227, v1-views §42.2; D-2194): the display switch, the Group button and menu, scope lines, usage actions,
   // groups, Type settings, the editor's Limit hint and the commands.
   'views.kind.wall': 'Wall',
+  // Slice GR-2 (R251, v1-views §58.2; NFR-OTH-02 AC-32): the Graph display on type-page views. `{noun}` is the type's
+  // name or plural as written (user content); `{count}` is formatted by the region.
+  'views.kind.graph': 'Graph',
+  'cmd.displayGraph': 'Display as graph',
+  'typeSettings.viewKindGraph': 'Graph',
+  'viewGraph.footer': '{count} {noun}',
+  'viewGraph.unlinked': '{count} not linked to another',
+  'viewGraph.hint.click': 'click to preview, double-click to open',
+  'viewGraph.hint.hover': 'hover to preview, click to open',
+  'viewGraph.hint.off': 'click to open',
+  'viewGraph.tooMany': '{count} {noun} in this view.',
+  'viewGraph.showing': 'Showing the {shown} most connected.',
+  'viewGraph.tooManyOver': 'Too many to show at once: filter the view.',
+  'viewGraph.shownAll': 'Showing all {count} {noun}.',
+  'viewGraph.canvas': 'Graph of {view}: {count} {noun}',
+  'viewGraph.canvas.help': 'Use the arrow keys to move between results.',
+  'viewGraph.a11y.node': '{connections}. {position}.',
   'display.switch': 'Display',
   'group.button': 'Group',
   'group.buttonBy': 'Grouped by {grouping}',

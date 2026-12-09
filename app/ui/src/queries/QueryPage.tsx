@@ -10,6 +10,7 @@ import type { QueryDto, QueryUsageDto, ViewUsageDto } from '../ipc/queries';
 import { chipTypes } from '../links/icons';
 import { setLastTab } from '../views/uiState';
 import { requestMark } from '../views/marks';
+import { shownDisplay } from '../views/viewGraphModel';
 import { Icon } from '../shell/Icon';
 import { useReference } from '../preview/useReference';
 import { chipIcon } from '../links/icons';
@@ -70,7 +71,7 @@ export function QueryPage({ name, heading, onAll, commandRef, statusRef, onRenam
     let live = true;
     void ipc.queryGet(name).then((r) => {
       if (!live) return;
-      if (requested.current !== name && r.def && (r.state === 'ok' || r.state === 'newer')) { requested.current = name; requestMark(r.def.view); }
+      if (requested.current !== name && r.def && (r.state === 'ok' || r.state === 'newer')) { requested.current = name; requestMark(shownDisplay(r.def.view, 'page', isPhone())); }
       setQ((o) => (JSON.stringify(o) === JSON.stringify(r) ? o : r));
     }, () => {});
     void ipc.queryUsages(name).then((r) => { if (live) setUsages((o) => (JSON.stringify(o) === JSON.stringify(r) ? o : r)); }, () => {});

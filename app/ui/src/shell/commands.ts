@@ -147,7 +147,9 @@ export type ViewsStatus = {
    *  `All <plural>`, inline blocks); `ownSort` / `ownColumns`: the usage has the key, valid or broken (D-1856). */
   usage?: { kind: 'tab' | 'block'; ownSort: boolean; ownColumns: boolean } | null;
   /** Slice Q3 (v1-views §42.4): the shown display and grouping (null or absent: an inline block, nothing shown). */
-  display?: { value: 'list' | 'table' | 'wall'; grouped: boolean; wall: boolean; writable: boolean; ownView: boolean; ownGroup: boolean; laneOrder: boolean; groupFocused: boolean; all: boolean } | null;
+  /** Slice GR-2 (§58.4): `value` is the shown display; `offered` the displays the place offers (missing: List, Table,
+   *  Wall). */
+  display?: { value: 'list' | 'table' | 'wall' | 'graph'; offered?: ('list' | 'table' | 'wall' | 'graph')[]; grouped: boolean; wall: boolean; writable: boolean; ownView: boolean; ownGroup: boolean; laneOrder: boolean; groupFocused: boolean; all: boolean } | null;
 };
 
 /** Slice G1 and G3 (v1-graph §4, §16.3): the graph route's commands, run by the shown graph page. */
@@ -382,16 +384,21 @@ export function commands(ctx: ShellContext): Command[] {
     const vw = vs.viewWritable ?? vs.writable;
     // Slice Q3 (R227, v1-views §42.4; FR-UX-03 AC-56): display and grouping, palette only.
     const d = vs.display ?? null;
+    // Slice GR-2 (§58.4, FR-UX-03 AC-66): by the shown display; `display.graph` only where Graph is offered; while
+    // Graph shows, no grouping, lane, sort or column command.
+    const graphShown = d?.value === 'graph';
     if (d && d.writable && vw) {
-      for (const [v, title] of [['list', 'cmd.displayList'], ['table', 'cmd.displayTable'], ['wall', 'cmd.displayWall']] as const) if (d.value !== v) list.push(cmd(`display.${v}`, title));
-      list.push(cmd('group.open', 'cmd.groupBy'));
-      if (d.grouped) list.push(cmd('group.remove', 'cmd.removeGrouping'));
+      const offered = d.offered ?? ['list', 'table', 'wall'];
+      const titles = { list: 'cmd.displayList', table: 'cmd.displayTable', wall: 'cmd.displayWall', graph: 'cmd.displayGraph' } as const;
+      for (const v of ['list', 'table', 'wall', 'graph'] as const) if (offered.includes(v) && d.value !== v) list.push(cmd(`display.${v}`, titles[v]));
+      if (!graphShown) list.push(cmd('group.open', 'cmd.groupBy'));
+      if (d.grouped && !graphShown) list.push(cmd('group.remove', 'cmd.removeGrouping'));
       if (!d.all && vs.usage !== null && vs.usage !== undefined && d.ownView) list.push(cmd('display.useQuery', 'cmd.useQueryDisplay'));
       if (!d.all && vs.usage !== null && vs.usage !== undefined && d.ownGroup) list.push(cmd('group.useQuery', 'cmd.useQueryGrouping'));
     }
-    if (b && vw && (!d || (d.writable && d.wall && d.grouped))) list.push(cmd('board.switchLanes', 'cmd.switchLanes'));
-    if (vs.sortable && vw) list.push(cmd('sort.addLevel', 'cmd.addSortLevel'));
-    if (vw && !d?.all && (d ? d.writable && d.grouped && (d.laneOrder || !!b?.laneOrder) : !!b?.laneOrder)) list.push(cmd('board.resetLaneOrder', 'cmd.resetLaneOrder'));
+    if (b && vw && !graphShown && (!d || (d.writable && d.wall && d.grouped))) list.push(cmd('board.switchLanes', 'cmd.switchLanes'));
+    if (vs.sortable && vw && !graphShown) list.push(cmd('sort.addLevel', 'cmd.addSortLevel'));
+    if (vw && !d?.all && !graphShown && (d ? d.writable && d.grouped && (d.laneOrder || !!b?.laneOrder) : !!b?.laneOrder)) list.push(cmd('board.resetLaneOrder', 'cmd.resetLaneOrder'));
     // Slice Q2.1 (R199, v1-views §19.4; D-1856, D-1864): on a usage that has the key and can be written; no shortcut.
     const u = vs.usage ?? null;
     if (u && vs.writable && vs.viewWritable !== false) {
@@ -399,12 +406,12 @@ export function commands(ctx: ShellContext): Command[] {
       if (u.ownColumns) list.push(cmd('columns.useQuery', 'cmd.useQueryColumns'));
     }
     if (b && b.cardFocused) list.push(cmd('board.cardNext', 'cmd.cardNext'), cmd('board.cardPrevious', 'cmd.cardPrevious'));
-    if (b && (b.cardFocused || b.laneFocused)) {
+    if (b && !graphShown && (b.cardFocused || b.laneFocused)) {
       if (b.lanes === 'vertical') list.push(cmd('board.laneLeft', 'cmd.laneLeft'), cmd('board.laneRight', 'cmd.laneRight'));
       else list.push(cmd('board.laneUp', 'cmd.laneUp'), cmd('board.laneDown', 'cmd.laneDown'));
     }
     // Slice Q3 (§42.4, D-2194 (d)): a focused group header of a grouped Table or List.
-    if (!b && d && d.groupFocused && d.grouped && !d.wall && d.writable && vw && !d.all) list.push(cmd('board.laneUp', 'cmd.laneUp'), cmd('board.laneDown', 'cmd.laneDown'));
+    if (!b && d && !graphShown && d.groupFocused && d.grouped && !d.wall && d.writable && vw && !d.all) list.push(cmd('board.laneUp', 'cmd.laneUp'), cmd('board.laneDown', 'cmd.laneDown'));
   }
   if (ctx.route?.id === 'duplicate-titles') {
     list.push({ id: 'duplicates.merge', title: 'duplicates.merge', section: 'edit', needsVault: true, run: (c) => a(c)?.mergeFocused?.() });

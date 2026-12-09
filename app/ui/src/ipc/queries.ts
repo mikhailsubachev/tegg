@@ -14,8 +14,9 @@ export type FilterItemDto =
   | { kind: 'raw'; src: number[] };
 /** One sort level (v1-views §2, D-1768). */
 export type SortDto = { by: string; order: 'asc' | 'desc' };
-/** Slice Q3 (v1-views §39.2, D-2172): `wall` replaces `board` (the old word is read as `wall`, D-2179). */
-export type QueryViewKind = 'list' | 'table' | 'wall';
+/** Slice Q3 (v1-views §39.2, D-2172): `wall` replaces `board` (the old word is read as `wall`, D-2179). Slice GR-2
+ *  (§55.2, D-2838): `graph`, shown as a Table where Graph isn't offered (D-2840, D-2876). */
+export type QueryViewKind = 'list' | 'table' | 'wall' | 'graph';
 /** Slice Q3: `columns` / `rows` replace `vertical` / `horizontal`. */
 export type LanesDto = 'columns' | 'rows';
 /** Slice Q3 (v1-views §39.2): a usage's own grouping. */

@@ -400,7 +400,9 @@ test('fr_qry_07_ac32_new_view_offers_table_list_wall', async ({ page }) => {
   const menu = await must(addMenu(page), 'Add view menu');
   const group = menu.getByRole('group', { name: rx('New view') });
   const items = await (await must(group, 'group New view')).getByRole('menuitem').evaluateAll((xs) => xs.map((x) => ((x as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim()));
-  assert.deepEqual(items, ['Table', 'List', 'Wall'], '(1) exactly Table, List, Wall; no Board, no `by` hint');
+  // Slice GR-2 (AC-Test-Change, views.md part seven "Existing criteria this slice changes", D-2838…D-2844): a type page's
+  // `New view` also holds `Graph` (FR-QRY-07 AC-39).
+  assert.deepEqual(items, ['Table', 'List', 'Wall', 'Graph'], '(1) exactly Table, List, Wall, Graph; no Board, no `by` hint');
   await click(group.getByRole('menuitem', { name: rx('Wall') }), 'Wall');
   await click(editor(page).getByRole('button', { name: rx('Done') }), 'Done');
   const want = expectedDisplay('queries/new-view-wall-autor.yml');
@@ -730,7 +732,8 @@ test('fr_ux_08_ac27_display_for_voiceover', async ({ page }) => {
   const sw = await must(displaySwitch(tabRoot(page)), 'the Display group');
   assert.equal(await sw.getAttribute('aria-label'), 'Display', 'Display, group');
   assert.deepEqual(await sw.locator('button').evaluateAll((bs) => bs.map((b) => [b.getAttribute('aria-label'), b.getAttribute('aria-pressed')])),
-    [['List', 'false'], ['Table', 'true'], ['Wall', 'false']], 'List / Table pressed / Wall');
+    // Slice GR-2 (AC-Test-Change, D-2838…D-2844): four buttons on a type page's tab (FR-UX-08 AC-36).
+    [['List', 'false'], ['Table', 'true'], ['Wall', 'false'], ['Graph', 'false']], 'List / Table pressed / Wall / Graph');
   const gb = await must(groupButton(tabRoot(page)), 'Group');
   assert.deepEqual([await gb.getAttribute('aria-label'), await gb.getAttribute('aria-haspopup'), await gb.getAttribute('aria-description')], ['Group', 'menu', 'Grouped by Author'], 'Group as a menu button with its description');
   const h = tabRoot(page).locator('button.group-chevron').first();
@@ -761,7 +764,8 @@ test('nfr_oth_02_ac25_display_strings', async ({ page }) => {
   await selectTab(page, Q.vyb);
   const sw = await must(displaySwitch(tabRoot(page)), 'Display');
   assert.equal(await sw.getAttribute('aria-label'), '⟦Display⟧', 'the group name in ⟦ ⟧');
-  assert.deepEqual(await sw.locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('title'))), ['⟦List⟧', '⟦Table⟧', '⟦Wall⟧'], 'tooltips');
+  // Slice GR-2 (AC-Test-Change, D-2838…D-2844): a type page's tab adds `Graph` (NFR-OTH-02 AC-32).
+  assert.deepEqual(await sw.locator('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('title'))), ['⟦List⟧', '⟦Table⟧', '⟦Wall⟧', '⟦Graph⟧'], 'tooltips');
   await openGroup(page, tabRoot(page));
   const texts = await groupMenu(page).locator('[role="menuitemradio"]:not([data-user-content]), .menu-scope').evaluateAll((xs) => xs.map((x) => ((x as HTMLElement).innerText ?? '').trim()));
   assert.ok(texts.length > 0 && texts.every((t) => t.startsWith('⟦') && t.endsWith('⟧')), `every non-user text in ⟦ ⟧: ${JSON.stringify(texts)}`);

@@ -5,7 +5,7 @@ import { ShortcutsPage } from './pages/ShortcutsPage';
 import { resetMindmapViews } from './mindmap/mount';
 import { mapFullScreen, subscribeMapFullScreen } from './phone/fullScreen';
 import { registerConvertPrefs } from './convert/prefs';
-import { adoptTasksUi, registerViewsUiState } from './views/uiState';
+import { adoptTasksUi, registerViewsUiState, setViewsVault } from './views/uiState';
 import { restoreDefaultViews, restoreState } from './views/defaultViews';
 import { viewsActions, watchFocus } from './views/actions';
 import { cardsActions } from './cards/actions';
@@ -971,6 +971,8 @@ export function App() {
   useEffect(() => { setRecoveryVault(vault ? vault.path : null); }, [vault?.path]);
   // Slice Q (§2.2): the vault's saved queries.
   useEffect(() => { queriesForVault(vault ? vault.path.normalize('NFC') : null); }, [vault?.path]);
+  // Slice GR-2 (D-2844): a Graph display reads the open vault's full-view `Size nodes by links`.
+  useEffect(() => { setViewsVault(vault ? vault.path : null); }, [vault?.path]);
   const isDaily = route?.id === DAILY;
   const isObject = isNoteRoute(route);
   const available = width - (ui.sidebarOpen ? SIDEBAR_W : 0);

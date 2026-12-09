@@ -542,9 +542,90 @@ pub struct AmongNode {
 }
 
 impl GraphData {
-    /// §53 (slice GR-2). Compile-only stub: answers an empty result until the slice builds it.
-    pub fn among(&self, _req: &AmongRequest, _cancel: &CancelFlag) -> Result<AmongResult, GraphError> {
-        Ok(AmongResult::default())
+    /// v1-views part six §53 (slice GR-2; R248, D-2841, D-2859): the object nodes among the given paths and every edge
+    /// between two kept nodes. Only the given paths' object nodes take part: no tag node, no other object (D-2841).
+    pub fn among(&self, req: &AmongRequest, cancel: &CancelFlag) -> Result<AmongResult, GraphError> {
+        // §53.2 (1): NFC, a repeated path keeps its first place, only object nodes (FR-QRY-07 AC-40 (3), FR-FMT-12 AC-21).
+        let mut seen: HashSet<String> = HashSet::new();
+        // `index` is the place among the distinct given paths (§53.1 "after de-duplication"); an ignored path keeps its
+        // place in that count, so `index` is the view's position (BP-1 of the GR-2 build).
+        let mut given: Vec<NodeId> = Vec::new();
+        let mut places: Vec<usize> = Vec::new();
+        for (i, p) in req.paths.iter().enumerate() {
+            if i % 256 == 0 && cancel.load(Ordering::SeqCst) {
+                return Err(GraphError::Cancelled);
+            }
+            let p = nfc(p);
+            if !seen.insert(p.clone()) {
+                continue;
+            }
+            if let Some(id @ NodeId::Path(_)) = self.by_path.get(&p) {
+                given.push(id.clone());
+                places.push(seen.len() - 1);
+            }
+        }
+        let total = given.len();
+        // §53.3: above the cap, the highest vault-wide degree wins, ties by the view's order (D-2838, D-2859).
+        let cap = req.cap.min(MAX_DRAWN);
+        let keep: Vec<usize> = if total <= cap {
+            (0..total).collect()
+        } else {
+            let mut ranked: Vec<usize> = (0..total).collect();
+            ranked.sort_by(|&a, &b| self.degree(&given[b]).cmp(&self.degree(&given[a])).then(a.cmp(&b)));
+            ranked.truncate(cap);
+            ranked.sort_unstable();
+            ranked
+        };
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(h) = &req.pause {
+            (h.0)(1);
+        }
+        if cancel.load(Ordering::SeqCst) {
+            return Err(GraphError::Cancelled);
+        }
+        let kept_set: HashSet<&NodeId> = keep.iter().map(|&i| &given[i]).collect();
+        let nodes: Vec<AmongNode> = keep
+            .iter()
+            .map(|&i| {
+                let id = &given[i];
+                let info = &self.nodes[id];
+                AmongNode {
+                    path: info.path.clone().unwrap_or_else(|| id.sort_key()),
+                    object_id: info.object_id.clone(),
+                    title: info.title.clone(),
+                    type_key: info.type_key.clone(),
+                    degree: self.degree(id),
+                    index: places[i],
+                }
+            })
+            .collect();
+        // §53.2 (2): one edge per joined pair of kept nodes, every way, the strongest kind as the style (D-902).
+        let mut edges: Vec<GraphEdge> = Vec::new();
+        for (n, &i) in keep.iter().enumerate() {
+            if n % 256 == 255 && cancel.load(Ordering::SeqCst) {
+                return Err(GraphError::Cancelled);
+            }
+            let a = &given[i];
+            for b in self.adj.get(a).map_or(&[][..], Vec::as_slice) {
+                if !kept_set.contains(b) || a.sort_key() >= b.sort_key() {
+                    continue;
+                }
+                let ways = self.ways(a, b);
+                let Some(style) = ways.iter().map(|w| w.kind).min_by_key(|k| k.strength()) else { continue };
+                edges.push(GraphEdge { a: a.clone(), b: b.clone(), ways: ways.to_vec(), style });
+            }
+        }
+        // v1-graph §1.6: edges by their ends' sort keys.
+        edges.sort_by(|x, y| (x.a.sort_key(), x.b.sort_key()).cmp(&(y.a.sort_key(), y.b.sort_key())));
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(h) = &req.pause {
+            (h.0)(2);
+        }
+        if cancel.load(Ordering::SeqCst) {
+            return Err(GraphError::Cancelled);
+        }
+        let truncated = nodes.len() < total;
+        Ok(AmongResult { nodes, edges, total, truncated })
     }
 }
 

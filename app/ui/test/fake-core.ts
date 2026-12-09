@@ -173,6 +173,9 @@ export type FakeCoreHandle = FakeImportHandle & {
   graphNotReady(on: boolean): Promise<void>;
   /** The `graph_neighbourhood` requests, in call order. */
   graphCalls(): Promise<unknown[]>;
+  /** Slice GR-2 (v1-views §59.1, RT-5): the `graph_among` requests, in call order (`graphDelay` / `graphNotReady` apply
+   *  to it too). */
+  graphAmongCalls(): Promise<{ paths: string[]; cap: number }[]>;
   // ---------------------------------------------------------------- slice P (v1-previews §9)
   /** Delays every later answer of `cmd` by `ms` (0 removes the delay), for abort and late-answer tests. */
   delayCommand(cmd: string, ms: number): Promise<void>;
@@ -517,6 +520,7 @@ export async function installFakeCore(page: Page, vault: FakeVault | null, opts:
     graphDelay: (ms) => page.evaluate((m) => { (window as any).__teggFake.graphDelayMs = m; }, ms),
     graphNotReady: (on) => page.evaluate((o) => { (window as any).__teggFake.graphNotReady = o; }, on),
     graphCalls: () => ev(() => (window as any).__teggFake.calls.filter((c: any) => c.cmd === 'graph_neighbourhood').map((c: any) => c.args?.req ?? c.args)),
+    graphAmongCalls: () => ev(() => (window as any).__teggFake.calls.filter((c: any) => c.cmd === 'graph_among').map((c: any) => c.args?.req ?? c.args)),
     delayCommand: (cmd, ms) => page.evaluate(([c, m]) => { const d = ((window as any).__teggFake.delays ??= {}); d[c] = m; }, [cmd, ms] as const).then(() => undefined),
     // G3 (v1-graph §16.6).
     presetCalls: () => ev(() => (window as any).__teggFake.calls.filter((c: any) => c.cmd === 'graph_presets_apply').map((c: any) => ({ op: c.args?.op, base: c.args?.base ?? null }))),
@@ -617,6 +621,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     'trash_list', 'media_pick', 'media_open', 'media_reveal', // 6A (ms6-trash-media §4): read-only / a dialog / the shell opens a file
     'tag_objects', 'index_tagged_objects', 'tag_usage', 'tag_new_path', 'job_plan', 'backup_reveal', // 4D-lite (ms4-tags §3, §4.4, §5.2): read-only
     'graph_neighbourhood', // G1 (v1-graph §2): read-only, no recency
+    'graph_among', // slice GR-2 (v1-views §55.1): read-only, no recency
     'graph_presets_get', // G3 (v1-graph §16.2): read-only
     'pins_get', // slice PIN (v1-pinned §2): read-only
     'index_related', // slice REL (v1-related §2, §6): read-only, no recency
@@ -2021,6 +2026,24 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
         await new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => { x.graphCancel = null; resolve(); }, ms);
           x.graphCancel = () => { clearTimeout(timer); reject(err('Cancelled', 'fake: a newer graph request')); };
+        }).catch((e) => { void walk.catch(() => {}); throw e; });
+      }
+      const r = await walk;
+      if (r.error) throw r.error;
+      return r.result;
+    },
+    // Slice GR-2 (v1-views §53, §59.1; RT-5): the `graph_among` twin in Node, with its own in-flight slot (CP-7) and
+    // `graphDelay` / `graphNotReady` as `graph_neighbourhood`.
+    graph_among: async (a) => {
+      if (typeof x.amongCancel === 'function') { const c = x.amongCancel; x.amongCancel = null; c(); }
+      if (x.graphNotReady) throw err('NotReady', 'fake: the index is being built');
+      const ms = Number(x.graphDelayMs ?? 0);
+      if (!state.vault) throw err('NoVault', 'fake: no vault');
+      const walk = w.__teggGraph('graph_among', a ?? {}, state.vault.files, Object.keys(x.bin ?? {}));
+      if (ms > 0) {
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => { x.amongCancel = null; resolve(); }, ms);
+          x.amongCancel = () => { clearTimeout(timer); reject(err('Cancelled', 'fake: a newer graph_among request')); };
         }).catch((e) => { void walk.catch(() => {}); throw e; });
       }
       const r = await walk;

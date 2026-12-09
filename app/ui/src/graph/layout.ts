@@ -10,10 +10,10 @@ export type Point = { x: number; y: number };
 
 /** `anchor`: the centre and the ring's nodes, which never move (§19.4.3); a node kept from `previous` is pinned during
  *  the simulation (D-913) but may still be pushed apart by the separation pass. */
-type SimNode = SimulationNodeDatum & { key: NodeKey; r: number; w: number; h: number; anchor: boolean; kept?: boolean };
+export type SimNode = SimulationNodeDatum & { key: NodeKey; r: number; w: number; h: number; anchor: boolean; kept?: boolean };
 
 /** A small deterministic generator (LCG), so the same graph at the same size gives the same picture (D-913). */
-function seeded(seed: number): () => number {
+export function seeded(seed: number): () => number {
   let s = seed >>> 0;
   return () => {
     s = (Math.imul(1664525, s) + 1013904223) >>> 0;
@@ -161,7 +161,7 @@ export function layout(model: GraphModel, size: { width: number; height: number 
 /** §19.4.3: a deterministic separation pass over pairs in sort-key order (the nodes' order) that pushes free nodes
  *  apart along their centre line until every pair of mark boxes is at least MARK_GAP apart (FR-GRP-01 AC-54); fixed
  *  nodes (the centre, the ring, nodes kept from `previous`, FR-GRP-01 AC-20) never move; at most PASSES passes. */
-function separate(nodes: SimNode[], clamp: () => void) {
+export function separate(nodes: SimNode[], clamp: () => void) {
   const order = [...nodes].sort((a, b) => byCode(a.key, b.key));
   const need = MARK_GAP + 0.01;
   for (let pass = 0; pass < PASSES; pass++) {

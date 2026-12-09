@@ -28,7 +28,8 @@ const RA2: Record<string, string[]> = {
   V: ['query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore'],
   // Slice AND-3 (docs/contracts/android-edit.md §2.1, §20; D-2514): group O loses trash_restore (AC-Test-Change,
   // approved by the owner with the contract, D-2541).
-  O: ['graph_neighbourhood', 'graph_presets_get', 'graph_presets_apply', 'index_related', 'trash_delete', 'trash_empty'],
+  // Slice GR-2 (v1-views §55.2, D-2876): the phone never shows Graph, so `graph_among` joins group O (AC-Test-Change).
+  O: ['graph_among', 'graph_neighbourhood', 'graph_presets_get', 'graph_presets_apply', 'index_related', 'trash_delete', 'trash_empty'],
 };
 // Slice AND-2 (docs/contracts/android-phone.md §2.1, D-2420, D-2432): RA2's Android-only commands gain android_open_url
 // and android_window (AC-Test-Change, approved by the owner with the contract); neither is refused on Android.
