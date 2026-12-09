@@ -83,7 +83,7 @@ pub struct GraphRequest {
     pub depth: u8,
     /// Type keys, `tag` for tag nodes; unknown keys are ignored (D-977).
     pub hidden_types: Vec<String>,
-    pub hidden_kinds: Vec<EdgeKind>,
+    // `hidden_kinds` is removed (v1-graph §19.2, D-2845): the walk follows every kind.
     /// 150 in the full view (D-912); G2 passes 60.
     pub cap: usize,
     /// D-979: draw the whole walk up to 1,000.
@@ -99,7 +99,7 @@ pub struct GraphRequest {
 pub struct GraphResult {
     /// The kept nodes, in walk order: depth, then degree desc, then sort key (R111, §1.6).
     pub nodes: Vec<GraphNode>,
-    /// Every edge among kept nodes with a visible kind (D-974, D-973).
+    /// Every edge among kept nodes, one per pair (D-902; v1-graph §19.2, D-2845).
     pub edges: Vec<GraphEdge>,
     /// The filtered walk at this depth, centre included.
     pub total: usize,
@@ -139,9 +139,9 @@ pub struct GraphEdge {
     /// `a` < `b` by sort key (§1.6).
     pub a: NodeId,
     pub b: NodeId,
-    /// Every way the pair is joined, visible or not (§1.6 order).
+    /// Every way the pair is joined (§1.6 order).
     pub ways: Vec<EdgeWay>,
-    /// The strongest visible kind (D-973).
+    /// The strongest kind of the pair: Embed > Relation > Link > Tag (D-973; v1-graph §19.2).
     pub style: EdgeKind,
 }
 
@@ -374,9 +374,9 @@ impl GraphData {
         self.resolve(id).map_or(0, |n| self.degree(&n))
     }
 
-    /// §1.2: breadth-first from the centre; `filter` applies the hidden types and kinds. Returns each reached node
-    /// with its depth, in discovery order.
-    fn walk(&self, centre: &NodeId, depth: u8, filter: Option<(&HashSet<String>, &HashSet<EdgeKind>)>, cancel: &CancelFlag, req: &GraphRequest) -> Result<Vec<(NodeId, u8)>, GraphError> {
+    /// §1.2, §19.2: breadth-first from the centre over every edge (D-2845); `hidden_types` applies the type filter.
+    /// Returns each reached node with its depth, in discovery order.
+    fn walk(&self, centre: &NodeId, depth: u8, hidden_types: Option<&HashSet<String>>, cancel: &CancelFlag, req: &GraphRequest) -> Result<Vec<(NodeId, u8)>, GraphError> {
         let mut seen: HashSet<NodeId> = HashSet::from([centre.clone()]);
         let mut out = vec![(centre.clone(), 0u8)];
         let mut frontier = vec![centre.clone()];
@@ -395,11 +395,8 @@ impl GraphData {
                     if seen.contains(m) {
                         continue;
                     }
-                    if let Some((types, kinds)) = filter {
+                    if let Some(types) = hidden_types {
                         if self.nodes.get(m).is_some_and(|i| types.contains(&i.type_key)) {
-                            continue;
-                        }
-                        if self.ways(n, m).iter().all(|w| kinds.contains(&w.kind)) {
                             continue;
                         }
                     }
@@ -408,7 +405,7 @@ impl GraphData {
                     next.push(m.clone());
                 }
             }
-            if filter.is_some() {
+            if hidden_types.is_some() {
                 #[cfg(any(test, feature = "test-hooks"))]
                 if let Some(h) = &req.pause {
                     (h.0)(level);
@@ -430,10 +427,9 @@ impl GraphData {
         }
         let centre = self.resolve(&NodeId::Path(req.centre.clone())).ok_or(GraphError::CentreNotFound)?;
         let types: HashSet<String> = req.hidden_types.iter().map(|t| nfc(t)).collect();
-        let kinds: HashSet<EdgeKind> = req.hidden_kinds.iter().copied().collect();
-        let filtered = self.walk(&centre, req.depth, Some((&types, &kinds)), cancel, req)?;
+        // v1-graph §19.2 (D-2845): no kinds in the request; only the type filter hides nodes.
+        let filtered = self.walk(&centre, req.depth, Some(&types), cancel, req)?;
         let unfiltered = self.walk(&centre, req.depth, None, cancel, req)?;
-        let visible = |a: &NodeId, b: &NodeId| self.ways(a, b).iter().any(|w| !kinds.contains(&w.kind));
 
         let depth_of: HashMap<NodeId, u8> = filtered.iter().cloned().collect();
         let rank = |a: &(NodeId, u8), b: &(NodeId, u8)| a.1.cmp(&b.1).then_with(|| self.degree(&b.0).cmp(&self.degree(&a.0))).then_with(|| a.0.sort_key().cmp(&b.0.sort_key()));
@@ -453,7 +449,7 @@ impl GraphData {
                     if kept.len() >= req.cap {
                         break;
                     }
-                    let near = self.adj.get(n).is_some_and(|v| v.iter().any(|m| depth_of.get(m) == Some(&(d - 1)) && kept_set.contains(m) && visible(n, m)));
+                    let near = self.adj.get(n).is_some_and(|v| v.iter().any(|m| depth_of.get(m) == Some(&(d - 1)) && kept_set.contains(m)));
                     if near {
                         kept_set.insert(n.clone());
                         kept.push((n.clone(), *nd));
@@ -489,7 +485,7 @@ impl GraphData {
                     continue;
                 }
                 let ways = self.ways(a, b);
-                let Some(style) = ways.iter().filter(|w| !kinds.contains(&w.kind)).map(|w| w.kind).min_by_key(|k| k.strength()) else { continue };
+                let Some(style) = ways.iter().map(|w| w.kind).min_by_key(|k| k.strength()) else { continue };
                 edges.push(GraphEdge { a: a.clone(), b: b.clone(), ways: ways.to_vec(), style });
             }
         }
@@ -503,6 +499,133 @@ impl GraphData {
         type_counts.extend(counts);
         let depth_totals = (1..=req.depth).map(|d| filtered.iter().filter(|x| x.1 <= d).count()).collect();
         Ok(GraphResult { nodes, edges, total, unfiltered: unfiltered.len(), hidden: unfiltered.len() - total, truncated, type_counts, depth_totals })
+    }
+}
+
+/// Slice GR-2 (v1-views part six §53; D-2845, D-2841, D-2859): `graph_among(paths, cap)`. Construct with
+/// `..Default::default()` so the test-hook field stays optional.
+#[derive(Debug, Clone, Default)]
+pub struct AmongRequest {
+    /// The view's results in the view's order; NFC-normalized by the query.
+    pub paths: Vec<String>,
+    /// 150 (D-2838); 1000 for `Show all`; values above 1000 read as 1000.
+    pub cap: usize,
+    /// Called with 1 after the nodes are ranked, 2 after the edges (L4 cancellation).
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub pause: Option<PauseHook>,
+}
+
+/// §53.1: the kept nodes in the given order, every edge between two kept nodes (one per pair).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Default)]
+pub struct AmongResult {
+    pub nodes: Vec<AmongNode>,
+    pub edges: Vec<GraphEdge>,
+    /// The given paths that are object nodes (after NFC and de-duplication).
+    pub total: usize,
+    /// `total` > the kept count.
+    pub truncated: bool,
+}
+
+/// §53.1: one kept result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AmongNode {
+    /// NFC.
+    pub path: String,
+    pub object_id: Option<String>,
+    /// Title, else the stem (D-103, D-990).
+    pub title: String,
+    pub type_key: String,
+    /// Vault-wide (D-975, D-2859): the same number as `GraphNode.degree`.
+    pub degree: usize,
+    /// 0-based position in the given order after de-duplication (the view's order).
+    pub index: usize,
+}
+
+impl GraphData {
+    /// v1-views part six §53 (slice GR-2; R248, D-2841, D-2859): the object nodes among the given paths and every edge
+    /// between two kept nodes. Only the given paths' object nodes take part: no tag node, no other object (D-2841).
+    pub fn among(&self, req: &AmongRequest, cancel: &CancelFlag) -> Result<AmongResult, GraphError> {
+        // §53.2 (1): NFC, a repeated path keeps its first place, only object nodes (FR-QRY-07 AC-40 (3), FR-FMT-12 AC-21).
+        let mut seen: HashSet<String> = HashSet::new();
+        // `index` is the place among the distinct given paths (§53.1 "after de-duplication"); an ignored path keeps its
+        // place in that count, so `index` is the view's position (BP-1 of the GR-2 build).
+        let mut given: Vec<NodeId> = Vec::new();
+        let mut places: Vec<usize> = Vec::new();
+        for (i, p) in req.paths.iter().enumerate() {
+            if i % 256 == 0 && cancel.load(Ordering::SeqCst) {
+                return Err(GraphError::Cancelled);
+            }
+            let p = nfc(p);
+            if !seen.insert(p.clone()) {
+                continue;
+            }
+            if let Some(id @ NodeId::Path(_)) = self.by_path.get(&p) {
+                given.push(id.clone());
+                places.push(seen.len() - 1);
+            }
+        }
+        let total = given.len();
+        // §53.3: above the cap, the highest vault-wide degree wins, ties by the view's order (D-2838, D-2859).
+        let cap = req.cap.min(MAX_DRAWN);
+        let keep: Vec<usize> = if total <= cap {
+            (0..total).collect()
+        } else {
+            let mut ranked: Vec<usize> = (0..total).collect();
+            ranked.sort_by(|&a, &b| self.degree(&given[b]).cmp(&self.degree(&given[a])).then(a.cmp(&b)));
+            ranked.truncate(cap);
+            ranked.sort_unstable();
+            ranked
+        };
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(h) = &req.pause {
+            (h.0)(1);
+        }
+        if cancel.load(Ordering::SeqCst) {
+            return Err(GraphError::Cancelled);
+        }
+        let kept_set: HashSet<&NodeId> = keep.iter().map(|&i| &given[i]).collect();
+        let nodes: Vec<AmongNode> = keep
+            .iter()
+            .map(|&i| {
+                let id = &given[i];
+                let info = &self.nodes[id];
+                AmongNode {
+                    path: info.path.clone().unwrap_or_else(|| id.sort_key()),
+                    object_id: info.object_id.clone(),
+                    title: info.title.clone(),
+                    type_key: info.type_key.clone(),
+                    degree: self.degree(id),
+                    index: places[i],
+                }
+            })
+            .collect();
+        // §53.2 (2): one edge per joined pair of kept nodes, every way, the strongest kind as the style (D-902).
+        let mut edges: Vec<GraphEdge> = Vec::new();
+        for (n, &i) in keep.iter().enumerate() {
+            if n % 256 == 255 && cancel.load(Ordering::SeqCst) {
+                return Err(GraphError::Cancelled);
+            }
+            let a = &given[i];
+            for b in self.adj.get(a).map_or(&[][..], Vec::as_slice) {
+                if !kept_set.contains(b) || a.sort_key() >= b.sort_key() {
+                    continue;
+                }
+                let ways = self.ways(a, b);
+                let Some(style) = ways.iter().map(|w| w.kind).min_by_key(|k| k.strength()) else { continue };
+                edges.push(GraphEdge { a: a.clone(), b: b.clone(), ways: ways.to_vec(), style });
+            }
+        }
+        // v1-graph §1.6: edges by their ends' sort keys.
+        edges.sort_by(|x, y| (x.a.sort_key(), x.b.sort_key()).cmp(&(y.a.sort_key(), y.b.sort_key())));
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(h) = &req.pause {
+            (h.0)(2);
+        }
+        if cancel.load(Ordering::SeqCst) {
+            return Err(GraphError::Cancelled);
+        }
+        let truncated = nodes.len() < total;
+        Ok(AmongResult { nodes, edges, total, truncated })
     }
 }
 
@@ -520,6 +643,11 @@ impl Index {
     /// §1: the neighbourhood of `req.centre`.
     pub fn graph_neighbourhood(&self, req: &GraphRequest, cancel: &CancelFlag) -> Result<GraphResult, GraphError> {
         self.graph_data().query(req, cancel)
+    }
+
+    /// v1-views part six §53: D-2845's `graph_among(paths, cap)`.
+    pub fn graph_among(&self, req: &AmongRequest, cancel: &CancelFlag) -> Result<AmongResult, GraphError> {
+        self.graph_data().among(req, cancel)
     }
 
     /// Vault-wide degree of one object (D-975); the same number as `GraphNode.degree`.

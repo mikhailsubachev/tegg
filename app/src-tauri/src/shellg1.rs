@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
-use tegg_core::{EdgeKind, GraphError, GraphRequest, GraphResult, NodeId};
+use tegg_core::{AmongRequest, AmongResult, EdgeKind, GraphEdge, GraphError, GraphRequest, GraphResult, NodeId};
 
 use crate::{core, err, AppState, IpcError};
 
@@ -28,7 +28,7 @@ pub struct GraphRequestDto {
     pub centre: String,
     pub depth: u8,
     pub hidden_types: Vec<String>,
-    pub hidden_kinds: Vec<EdgeKindDto>,
+    // `hiddenKinds` is removed (v1-graph §19.3, D-2845); an old UI's key is ignored by serde.
     pub cap: u32,
     pub show_all: bool,
 }
@@ -72,14 +72,36 @@ pub struct GraphResultDto {
     pub depth_totals: Vec<u32>,
 }
 
-fn kind_in(k: EdgeKindDto) -> EdgeKind {
-    match k {
-        EdgeKindDto::Link => EdgeKind::Link,
-        EdgeKindDto::Relation => EdgeKind::Relation,
-        EdgeKindDto::Embed => EdgeKind::Embed,
-        EdgeKindDto::Tag => EdgeKind::Tag,
-    }
+/// Slice GR-2 (v1-views part six §55.2): `graph_among`'s request, the view's results in the view's order.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphAmongRequestDto {
+    pub paths: Vec<String>,
+    /// 150 (D-2838); 1000 for `Show all`; above 1000 reads as 1000 (§53.1).
+    pub cap: u32,
 }
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphAmongNodeDto {
+    pub path: String,
+    pub object_id: Option<String>,
+    pub title: String,
+    pub type_key: String,
+    /// Vault-wide (D-975, D-2859).
+    pub degree: u32,
+    /// The place in the view's order (§53.1).
+    pub index: u32,
+}
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphAmongResultDto {
+    pub nodes: Vec<GraphAmongNodeDto>,
+    /// v1-graph §2's edges; `a` / `b` are always `{ path }`.
+    pub edges: Vec<GraphEdgeDto>,
+    pub total: u32,
+    pub truncated: bool,
+}
+
 fn kind_out(k: EdgeKind) -> EdgeKindDto {
     match k {
         EdgeKind::Link => EdgeKindDto::Link,
@@ -92,6 +114,26 @@ fn id_out(id: NodeId) -> NodeIdDto {
     match id {
         NodeId::Path(p) => NodeIdDto::Path(p),
         NodeId::Tag(k) => NodeIdDto::Tag(k),
+    }
+}
+fn edge_out(e: GraphEdge) -> GraphEdgeDto {
+    GraphEdgeDto {
+        a: id_out(e.a),
+        b: id_out(e.b),
+        style: kind_out(e.style),
+        ways: e.ways.into_iter().map(|w| GraphWayDto { kind: kind_out(w.kind), from: id_out(w.from), key: w.key }).collect(),
+    }
+}
+fn among_out(r: AmongResult) -> GraphAmongResultDto {
+    GraphAmongResultDto {
+        nodes: r
+            .nodes
+            .into_iter()
+            .map(|n| GraphAmongNodeDto { path: n.path, object_id: n.object_id, title: n.title, type_key: n.type_key, degree: n.degree as u32, index: n.index as u32 })
+            .collect(),
+        edges: r.edges.into_iter().map(edge_out).collect(),
+        total: r.total as u32,
+        truncated: r.truncated,
     }
 }
 fn result_out(r: GraphResult) -> GraphResultDto {
@@ -111,16 +153,7 @@ fn result_out(r: GraphResult) -> GraphResultDto {
                 color: n.color,
             })
             .collect(),
-        edges: r
-            .edges
-            .into_iter()
-            .map(|e| GraphEdgeDto {
-                a: id_out(e.a),
-                b: id_out(e.b),
-                style: kind_out(e.style),
-                ways: e.ways.into_iter().map(|w| GraphWayDto { kind: kind_out(w.kind), from: id_out(w.from), key: w.key }).collect(),
-            })
-            .collect(),
+        edges: r.edges.into_iter().map(edge_out).collect(),
         total: r.total as u32,
         unfiltered: r.unfiltered as u32,
         hidden: r.hidden as u32,
@@ -148,10 +181,20 @@ pub async fn graph_neighbourhood(window: tauri::Window, state: State<'_, AppStat
         centre: tegg_format::nfc(&req.centre),
         depth: req.depth,
         hidden_types: req.hidden_types,
-        hidden_kinds: req.hidden_kinds.into_iter().map(kind_in).collect(),
         cap: req.cap as usize,
         show_all: req.show_all,
         ..Default::default()
     };
     core.graph_neighbourhood(window.label(), &r).map(result_out).map_err(graph_err)
+}
+
+/// Slice GR-2 (v1-views part six §53, §55.1): the edges among a view's results. Read-only, no recency; a new call from
+/// the same window cancels the running one, never a `graph_neighbourhood` (CP-7, D-2892). Errors `Cancelled`,
+/// `NotReady`. Desktop only: the phone never shows Graph (D-2876).
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn graph_among(window: tauri::Window, state: State<'_, AppState>, req: GraphAmongRequestDto) -> Result<GraphAmongResultDto, IpcError> {
+    let core = core(&state)?;
+    let r = AmongRequest { paths: req.paths, cap: req.cap as usize, ..Default::default() };
+    core.graph_among(window.label(), &r).map(among_out).map_err(graph_err)
 }

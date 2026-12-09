@@ -48,7 +48,8 @@ fn assert_refused(start: &str, op: PresetOp, what: &str) {
 }
 
 fn preset(name: &str, t: &[&str], k: &[&str]) -> GraphPreset {
-    GraphPreset { name: name.into(), hidden_types: strs(t), hidden_kinds: strs(k) }
+    let _ = k; // slice GR (v1-graph §19.6): kinds aren't part of a listed preset
+    GraphPreset { name: name.into(), hidden_types: strs(t) }
 }
 
 // ------------------------------------------------------------------------------------------------ comment lines

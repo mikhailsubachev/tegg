@@ -4,11 +4,13 @@
 import { useEffect, useRef } from 'react';
 import { ipc } from '../ipc/client';
 
-export type MarkDisplay = 'table' | 'list' | 'wall' | 'board' | null | undefined;
+export type MarkDisplay = 'table' | 'list' | 'wall' | 'board' | 'graph' | null | undefined;
 
 /** The request mark of a display: `board-request` for a wall (`board` is its old word), `rows-request` for a Table or List. */
 export function requestMark(kind: MarkDisplay) {
-  if (kind === 'wall' || kind === 'board') void ipc.perfMark('board-request').catch(() => {});
+  // Slice GR-2 (v1-views §57.2, NFR-PERF-11 AC-4): a Graph display marks `graph-request` (ViewGraph marks `graph-ready`).
+  if (kind === 'graph') void ipc.perfMark('graph-request').catch(() => {});
+  else if (kind === 'wall' || kind === 'board') void ipc.perfMark('board-request').catch(() => {});
   else if (kind === 'table' || kind === 'list') void ipc.perfMark('rows-request').catch(() => {});
 }
 

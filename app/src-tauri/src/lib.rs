@@ -2115,7 +2115,7 @@ fn desktop_run() {
             shell4e::type_move_plan, shell4e::type_move, shell4e::folder_move_preview, shell4e::tidy_now, shell4e::jobs_ready,
             shell4e::value_remove_start, shell4e::type_delete_start,
             shell4d::merge_start, shell4d::job_plan, shell4d::backup_reveal,
-            shellg1::graph_neighbourhood,
+            shellg1::graph_neighbourhood, shellg1::graph_among,
             shellg3::graph_presets_get, shellg3::graph_presets_apply,
             shellpin::pins_get, shellpin::pins_apply,
             shellrel::index_related,

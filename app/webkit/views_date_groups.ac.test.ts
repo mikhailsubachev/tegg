@@ -333,7 +333,7 @@ test('fr_typ_09_ac39_all_plural_keeps_the_period', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-SYN-06 AC-60
 
-test('fr_syn_06_ac60_date_group_writes_are_minimal', async ({ page }) => {
+test('fr_syn_06_ac64_date_group_writes_are_minimal', async ({ page }) => {
   const core = await startViews(page, { route: typeRoute('book') });
   await must(tab(page, Q.vyb), 'tab Výborné knihy', 8000);
   await selectTab(page, Q.vyb);
@@ -355,7 +355,7 @@ test('fr_syn_06_ac60_date_group_writes_are_minimal', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ FR-UX-05 AC-32
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`fr_ux_05_ac32_current_period_in_both_themes_${theme}`, async ({ page }) => {
+  test(`fr_ux_05_ac35_current_period_in_both_themes_${theme}`, async ({ page }) => {
     await openAll(page, { ui: { ...allUi('finished', 'month'), theme } });
     const h = await headersAre(tabRoot(page), (x) => x.some((y) => y.cls));
     assert.equal(h.find((y) => y.cls)?.id, 'month:2026-11', `${theme}: the current header`);
@@ -375,7 +375,7 @@ for (const theme of ['light', 'dark'] as const) {
 
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-32
 
-test('fr_ux_08_ac32_current_period_is_announced', async ({ page }) => {
+test('fr_ux_08_ac38_current_period_is_announced', async ({ page }) => {
   await openAll(page, { ui: allUi('finished', 'month') });
   const h = await headersAre(tabRoot(page), (x) => x.some((y) => y.id === 'month:2026-11'));
   const c = h.find((y) => y.id === 'month:2026-11');

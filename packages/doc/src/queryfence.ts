@@ -202,8 +202,9 @@ export function renameSavedQueryPatches(text: string, from: string, to: string):
 
 /** v1-views §13.1 (R195, D-1838): one sort level of a usage's own value. */
 export type UsageSort = { by: string; order: 'asc' | 'desc' }
-/** v1-views §37 (slice Q3, D-2172): a usage's own display; `board` reads as `wall` (D-2179). */
-export type UsageView = 'list' | 'table' | 'wall'
+/** v1-views §37 (slice Q3, D-2172): a usage's own display; `board` reads as `wall` (D-2179). Slice GR-2 (§54.1,
+ *  D-2838): `graph` (case-sensitive, AR-07 AC-13), drawn as a Table by a block (D-2840). */
+export type UsageView = 'list' | 'table' | 'wall' | 'graph'
 /** v1-views §37: a usage's own lanes; `vertical` / `horizontal` read as `columns` / `rows`. */
 export type UsageLanes = 'columns' | 'rows'
 /** v1-views §37: a usage's own grouping (`group_by`): the word `none`, an attribute key, `{ <key>: period }`, or (part
@@ -252,7 +253,7 @@ function usageColumnsOf(v: unknown): string[] | 'broken' {
   return Array.isArray(v) && v.every((x) => typeof x === 'string') ? (v as string[]).map((x) => x.normalize('NFC')) : 'broken'
 }
 function usageViewOf(v: unknown): UsageView | 'broken' {
-  if (v === 'list' || v === 'table' || v === 'wall') return v
+  if (v === 'list' || v === 'table' || v === 'wall' || v === 'graph') return v
   return v === 'board' ? 'wall' : 'broken'
 }
 function usageLanesOf(v: unknown): UsageLanes | 'broken' {

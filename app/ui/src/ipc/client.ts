@@ -4,7 +4,7 @@ import { invoke } from './android';
 import { isAndroid } from '../platform';
 import { openUrlAllowed } from '../phone/links';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { GraphPresetsDto, GraphRequestDto, GraphResultDto, PresetOpDto } from '../graph/types';
+import type { GraphAmongRequestDto, GraphAmongResultDto, GraphPresetsDto, GraphRequestDto, GraphResultDto, PresetOpDto } from '../graph/types';
 import type { PinOpDto, PinsDto } from './pins';
 import type { RecoveryDto } from './types';
 import type { ImportProgressDto, ImportResultDto, ImportStatusDto, ImportTransformEvent, Mapping, NewVaultDto, PlanResultDto, ScanInfo, TargetArg, WhereDto } from './import';
@@ -169,6 +169,9 @@ export const ipc = {
   indexPathById: (id: string) => invoke<string | null>('index_path_by_id', { id }),
   /** Slice G1 (v1-graph §2): the neighbourhood of an object; read-only, no recency. A newer call cancels this one. */
   graphNeighbourhood: (req: GraphRequestDto) => invoke<GraphResultDto>('graph_neighbourhood', { req }),
+  /** Slice GR-2 (v1-views §55.1, D-2845): the graph among a view's results; read-only, no recency. A newer call from
+   *  the window cancels this one (§53.4); errors `Cancelled`, `NotReady`. */
+  graphAmong: (req: GraphAmongRequestDto) => invoke<GraphAmongResultDto>('graph_among', { req }),
   /** Slice G3 (v1-graph §16.2): `.tegg/graph.yml` as read; never writes, never creates. */
   graphPresetsGet: () => invoke<GraphPresetsDto>('graph_presets_get'),
   /** Slice G3 (§16.2): one preset operation, at most one atomic write; `base` is the version last read (FR-SYN-03 AC-22).

@@ -27,6 +27,7 @@ import { lastTab, lastTabOf, setLastTab, setTagFilter, tagFilterOf } from './uiS
 import { tagFilterKey } from './tagFilter';
 import { lastFocused, useViewsHandler } from './actions';
 import { ViewPanel, type PanelApi, type TabFilter, type ViewState } from './ViewPanel';
+import { shownDisplay } from './viewGraphModel';
 import { isPhone } from '../phone/layout';
 import { requestMark, useRowsReady } from './marks';
 import './views.css';
@@ -86,7 +87,7 @@ export function TypeViews({ typeKey, type, types, plural, all, tab, tabNonce, op
     const asked = tab ? tabs.find((x) => x.key === nameKey(tab)) : undefined;
     if (asked) { setSelected(asked.name); setLastTab(typeKey, asked.name); }
   }, [tab, tabNonce]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [draft, setDraft] = useState<{ kind: 'table' | 'list' | 'wall'; def: QueryDefDto } | null>(null);
+  const [draft, setDraft] = useState<{ kind: 'table' | 'list' | 'wall' | 'graph'; def: QueryDefDto } | null>(null);
   const [live, setLive] = useState<QueryResultDto | null>(null);
   const shownName = selected === DRAFT ? (draft ? DRAFT : null) : selected !== null && tabs.some((x) => x.key === nameKey(selected)) ? tabs.find((x) => x.key === nameKey(selected))!.name : null;
   const select = (name: string | null) => {
@@ -95,14 +96,14 @@ export function TypeViews({ typeKey, type, types, plural, all, tab, tabNonce, op
     // Slice Q3 (§42.5): every wall tab, grouped or not, asks for its board; a Table or List tab for its rows; selecting
     // `All <plural>` asks by its display on this Mac (D-2226).
     if (name === null) setAllAsked((n) => n + 1);
-    requestMark(name ? tabs.find((x) => x.key === nameKey(name))?.kind : all.status?.()?.value ?? 'table');
+    requestMark(shownMark(name ? tabs.find((x) => x.key === nameKey(name))?.kind : all.status?.()?.value ?? 'table'));
   };
   // A remembered board tab opened with the page asks for its board too (D-1800).
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || !summaries || !shownName || shownName === DRAFT) return;
     opened.current = true;
-    requestMark(tabs.find((x) => x.name === shownName)?.kind);
+    requestMark(shownMark(tabs.find((x) => x.name === shownName)?.kind));
   }, [summaries, shownName]); // eslint-disable-line react-hooks/exhaustive-deps
   // `All <plural>`'s Table or List: `rows-ready` once per selection of it (§42.5, D-2226); a page opened on it marks
   // none, as it marks no request (its `route-ready` is FR-TYP-09 AC-12's).
@@ -228,7 +229,7 @@ export function TypeViews({ typeKey, type, types, plural, all, tab, tabNonce, op
     const next = viewsAfterInsert(names, s.name, null);
     if (next) void writeViews(next, { select: s.name });
   };
-  const newView = (kind: 'table' | 'list' | 'wall') => {
+  const newView = (kind: 'table' | 'list' | 'wall' | 'graph') => {
     if (!writable) return;
     const def = newViewDef(cur, kind, types);
     setDraft({ kind, def });
@@ -287,11 +288,13 @@ export function TypeViews({ typeKey, type, types, plural, all, tab, tabNonce, op
   }); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- the tab list as shown: All, the views, the draft.
-  type TabItem = { name: string; label: string; kind: 'table' | 'list' | 'wall' | null; summary: QuerySummaryDto | null; draft: boolean };
+  type TabItem = { name: string; label: string; kind: 'table' | 'list' | 'wall' | 'graph' | null; summary: QuerySummaryDto | null; draft: boolean };
+  // Slice GR-2 (§56.2, CP-6 = D-2891): the tab's shown display (a `view: graph` tab is a Table on the phone).
+  const shownKind = (k: TabItem['kind']): TabItem['kind'] => (k === null ? null : shownDisplay(k, 'tab', isPhone()));
   const items: TabItem[] = [
     // Slice Q3 (FR-QRY-07 AC-33): the icon and `data-view-kind` follow the tab's effective display.
-    ...tabs.map((x) => ({ name: x.name, label: x.name, kind: x.kind, summary: x.summary, draft: false })),
-    ...(draft ? [{ name: DRAFT, label: t('views.newName'), kind: draft.kind, summary: null, draft: true }] : []),
+    ...tabs.map((x) => ({ name: x.name, label: x.name, kind: shownKind(x.kind), summary: x.summary, draft: false })),
+    ...(draft ? [{ name: DRAFT, label: t('views.newName'), kind: shownKind(draft.kind), summary: null, draft: true }] : []),
   ];
   const order = [null, ...items.map((x) => x.name)];
   const tabId = (name: string | null) => (name === null ? 'view-tab-all' : `view-tab-${[...nfc(name)].map((c) => c.codePointAt(0)!.toString(36)).join('-')}`);
@@ -484,7 +487,7 @@ export function TypeViews({ typeKey, type, types, plural, all, tab, tabNonce, op
                   onKeyDown={(e) => {
                     if (e.key === 'F10' && e.shiftKey && !it.draft && !phone) { e.preventDefault(); e.stopPropagation(); setMenu({ name: it.name, anchor: e.currentTarget, toolbar: false }); }
                   }}>
-                  <span data-icon={it.kind ?? 'table'} className="view-tab-icon" aria-hidden="true"><Icon name={it.kind ?? 'table'} size={14} /></span>
+                  <span data-icon={it.kind ?? 'table'} className="view-tab-icon" aria-hidden="true"><Icon name={kindIcon(it.kind)} size={14} /></span>
                   <span data-user-content={it.draft ? undefined : ''}>{it.label}</span>
                   {on && !it.draft && !phone && (
                     <span className="view-chevron" data-view-chevron="" aria-hidden="true"
@@ -535,13 +538,19 @@ export function TypeViews({ typeKey, type, types, plural, all, tab, tabNonce, op
   );
 }
 
+/** Slice GR-2 (§57.2): the request mark follows the shown display (`graph-request` only where Graph is drawn). */
+const shownMark = <K extends string | null | undefined>(k: K) => (k === 'graph' ? shownDisplay('graph', 'tab', isPhone()) : k) as 'table' | 'list' | 'wall' | 'graph' | null | undefined;
+
+/** A display's icon (slice GR-2, D-2871: Graph is Lucide's `network`). */
+const kindIcon = (k: string | null | undefined): string => (k === 'graph' ? 'network' : k ?? 'table');
+
 /** `Add view` (board B, §4.3, §41.8): group `New view` (Table, List, Wall), a separator, group `Show a saved
  *  query` (enabled first by title, then greyed with their reasons). Arrow keys move over every item; ⏎ / a click
  *  chooses; a greyed item does nothing; Esc or a click outside closes it. */
 function AddViewMenu({ anchor, offers, reasonText, onKind, onSaved, onClose }: {
   anchor: HTMLElement | null;
   offers: ReturnType<typeof savedOffers>; reasonText: (r: OfferReason, s: QuerySummaryDto) => string;
-  onKind: (k: 'table' | 'list' | 'wall') => void; onSaved: (s: QuerySummaryDto) => void; onClose: () => void;
+  onKind: (k: 'table' | 'list' | 'wall' | 'graph') => void; onSaved: (s: QuerySummaryDto) => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   // Slice Q2.1 (§20): placed inside the window, in a body portal.
@@ -553,9 +562,9 @@ function AddViewMenu({ anchor, offers, reasonText, onKind, onSaved, onClose }: {
     document.addEventListener('mousedown', outside, true);
     return () => document.removeEventListener('mousedown', outside, true);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const item = (key: string, name: string, label: React.ReactNode, choose: (() => void) | null, o: { description?: string; query?: string; user?: boolean } = {}) => {
+  const item = (key: string, name: string, label: React.ReactNode, choose: (() => void) | null, o: { description?: string; query?: string; user?: boolean; command?: string } = {}) => {
     const el = (
-      <div key={key} role="menuitem" tabIndex={-1} className="menu-item" aria-label={name} aria-disabled={choose ? undefined : 'true'} aria-description={o.description}
+      <div key={key} role="menuitem" tabIndex={-1} className="menu-item" aria-label={name} aria-disabled={choose ? undefined : 'true'} aria-description={o.description} data-command={o.command}
         data-query={o.query} data-user-content={o.user ? '' : undefined}
         onClick={() => choose?.()} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choose?.(); } }}>
         {label}
@@ -580,12 +589,14 @@ function AddViewMenu({ anchor, offers, reasonText, onKind, onSaved, onClose }: {
         {item('table', t('views.kind.table'), <><Icon name="table" size={14} /><span className="menu-title">{t('views.kind.table')}</span></>, () => onKind('table'))}
         {item('list', t('views.kind.list'), <><Icon name="list" size={14} /><span className="menu-title">{t('views.kind.list')}</span></>, () => onKind('list'))}
         {item('wall', t('views.kind.wall'), <><Icon name="wall" size={14} /><span className="menu-title">{t('views.kind.wall')}</span></>, () => onKind('wall'))}
+        {/* Slice GR-2 (FR-QRY-07 AC-39, D-2871, §58.1): `Graph`, the `network` glyph; never on the phone (no Add view there). */}
+        {item('graph', t('views.kind.graph'), <><Icon name="network" size={14} /><span className="menu-title">{t('views.kind.graph')}</span></>, () => onKind('graph'), { command: 'views.new.graph' })}
       </div>
       <div role="separator" className="menu-sep" />
       <div role="group" aria-label={t('views.savedGroup')}>
         <div className="menu-group-head" aria-hidden="true">{t('views.savedGroup')}</div>
-        {offers.enabled.map((s) => item(`q:${s.name}`, s.title || s.name, <><Icon name={s.view ?? 'table'} size={14} /><span className="menu-title">{s.title || s.name}</span></>, () => onSaved(s), { query: nfc(s.name), user: true }))}
-        {offers.greyed.map(({ summary: s, reason }) => item(`g:${s.name}`, s.state === 'unreadable' ? s.name : s.title || s.name, <><Icon name={s.view ?? 'table'} size={14} /><span className="menu-title">{s.state === 'unreadable' ? s.name : s.title || s.name}</span><span className="menu-hint" aria-hidden="true">{reasonText(reason, s)}</span></>,
+        {offers.enabled.map((s) => item(`q:${s.name}`, s.title || s.name, <><Icon name={kindIcon(s.view)} size={14} /><span className="menu-title">{s.title || s.name}</span></>, () => onSaved(s), { query: nfc(s.name), user: true }))}
+        {offers.greyed.map(({ summary: s, reason }) => item(`g:${s.name}`, s.state === 'unreadable' ? s.name : s.title || s.name, <><Icon name={kindIcon(s.view)} size={14} /><span className="menu-title">{s.state === 'unreadable' ? s.name : s.title || s.name}</span><span className="menu-hint" aria-hidden="true">{reasonText(reason, s)}</span></>,
           null, { description: reasonText(reason, s), query: nfc(s.name), user: true }))}
       </div>
     </div>,

@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { type UiStateDto } from '../ui/test/fake-core';
 import {
-  P, VAULT_PATH, click, escRe, eventually, flat, must, nfc, nodeOf, presetsVault, seen, startGraph, textOf, waitDrawn, type FakeCoreHandle, type GraphState,
+  P, VAULT_PATH, click, edgeInfos, edgeTier, graphLabels, markBoxes, ringCentre, escRe, eventually, flat, must, nfc, nodeOf, presetsVault, seen, startGraph, textOf, waitDrawn, type FakeCoreHandle, type GraphState,
   type Row, type StartGraph,
 } from './graph-helpers';
 import { goToQuery, mustBeOn } from './helpers';
@@ -74,8 +74,9 @@ export const backlinksTab = (page: Page) => ctxPanel(page).getByRole('tab', { na
 export const graphPanel = (page: Page) => ctxPanel(page).getByRole('tabpanel', { name: /^⟦?Graph⟧?$/ });
 export const GP = graphPanel;
 export const pCanvas = (page: Page) => graphPanel(page).getByRole('group', { name: /^⟦?Local graph: / });
-export const trigger = (page: Page) => graphPanel(page).getByRole('button', { name: 'Depth and filters', exact: true });
-export const popover = (page: Page) => page.getByRole('dialog', { name: 'Depth and filters', exact: true });
+// The pseudo-locale (NFR-OTH-02) wraps the names in ⟦…⟧, as `pViewGroup` did (slice GR-1, NFR-OTH-02 AC-31).
+export const trigger = (page: Page) => graphPanel(page).getByRole('button', { name: /^⟦?Depth and filters⟧?$/ });
+export const popover = (page: Page) => page.getByRole('dialog', { name: /^⟦?Depth and filters⟧?$/ });
 export const depthRadios = (page: Page) => popover(page).getByRole('radiogroup', { name: 'Depth', exact: true });
 export const depthRadio = (page: Page, d: 1 | 2 | 3) => depthRadios(page).getByRole('radio', { name: String(d), exact: true });
 export const pTypes = (page: Page) => popover(page).getByRole('group', { name: 'Types', exact: true });
@@ -347,3 +348,11 @@ export async function fullStored(core: FakeCoreHandle, vault = VAULT_PATH): Prom
 }
 
 export { P };
+
+// ------------------------------------------------------------------------------------------------ slice GR-1
+// Slice GR-1 (docs/contracts/v1-graph.md §19.10): the GR probes of graph-helpers.ts scoped to the panel.
+export const pMarkBoxes = (page: Page) => markBoxes(page, graphPanel(page));
+export const pLabels = (page: Page) => graphLabels(page, graphPanel(page));
+export const pEdgeInfos = (page: Page) => edgeInfos(page, graphPanel(page));
+export const pEdgeTier = (page: Page, a: string, b: string) => edgeTier(page, a, b, graphPanel(page));
+export const pRingCentre = (page: Page) => ringCentre(page, graphPanel(page));

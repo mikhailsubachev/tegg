@@ -147,16 +147,19 @@ export type ViewsStatus = {
    *  `All <plural>`, inline blocks); `ownSort` / `ownColumns`: the usage has the key, valid or broken (D-1856). */
   usage?: { kind: 'tab' | 'block'; ownSort: boolean; ownColumns: boolean } | null;
   /** Slice Q3 (v1-views §42.4): the shown display and grouping (null or absent: an inline block, nothing shown). */
-  display?: { value: 'list' | 'table' | 'wall'; grouped: boolean; wall: boolean; writable: boolean; ownView: boolean; ownGroup: boolean; laneOrder: boolean; groupFocused: boolean; all: boolean } | null;
+  /** Slice GR-2 (§58.4): `value` is the shown display; `offered` the displays the place offers (missing: List, Table,
+   *  Wall). */
+  display?: { value: 'list' | 'table' | 'wall' | 'graph'; offered?: ('list' | 'table' | 'wall' | 'graph')[]; grouped: boolean; wall: boolean; writable: boolean; ownView: boolean; ownGroup: boolean; laneOrder: boolean; groupFocused: boolean; all: boolean } | null;
 };
 
 /** Slice G1 and G3 (v1-graph §4, §16.3): the graph route's commands, run by the shown graph page. */
 export type GraphCommandId = 'depth1' | 'depth2' | 'depth3' | 'recenter' | 'preset.apply' | 'preset.save' | 'preset.update' | 'preset.revert'
-  | 'preset.rename' | 'preset.delete' | 'view.list' | 'view.graph';
+  | 'preset.rename' | 'preset.delete';
 /** Slice G3 (R123): what the reasons depend on. `file` is the presets file's state (§16.2); `stored` a listed preset is
  *  current (else Default). */
 export type GraphStatus = {
-  view: 'graph' | 'list'; stored: boolean; modified: boolean; file: 'missing' | 'ok' | 'newer' | 'unreadable';
+  /** Slice GR-1 (v1-graph §19.8): no `view` (the List is gone, R246). */
+  stored: boolean; modified: boolean; file: 'missing' | 'ok' | 'newer' | 'unreadable';
   /** Slice "G3 in the panel" (D-1145): the panel graph's state, for AP-972's reasons (absent for the full view). */
   state?: 'noFile' | 'deleted' | 'pending' | 'noLinks' | 'ready' | null;
 };
@@ -381,29 +384,35 @@ export function commands(ctx: ShellContext): Command[] {
     const vw = vs.viewWritable ?? vs.writable;
     // Slice Q3 (R227, v1-views §42.4; FR-UX-03 AC-56): display and grouping, palette only.
     const d = vs.display ?? null;
+    // Slice GR-2 (§58.4, FR-UX-03 AC-66): by the shown display; `display.graph` only where Graph is offered; while
+    // Graph shows, no grouping, lane, sort or column command.
+    const graphShown = d?.value === 'graph';
     if (d && d.writable && vw) {
-      for (const [v, title] of [['list', 'cmd.displayList'], ['table', 'cmd.displayTable'], ['wall', 'cmd.displayWall']] as const) if (d.value !== v) list.push(cmd(`display.${v}`, title));
-      list.push(cmd('group.open', 'cmd.groupBy'));
-      if (d.grouped) list.push(cmd('group.remove', 'cmd.removeGrouping'));
+      const offered = d.offered ?? ['list', 'table', 'wall'];
+      const titles = { list: 'cmd.displayList', table: 'cmd.displayTable', wall: 'cmd.displayWall', graph: 'cmd.displayGraph' } as const;
+      for (const v of ['list', 'table', 'wall', 'graph'] as const) if (offered.includes(v) && d.value !== v) list.push(cmd(`display.${v}`, titles[v]));
+      if (!graphShown) list.push(cmd('group.open', 'cmd.groupBy'));
+      if (d.grouped && !graphShown) list.push(cmd('group.remove', 'cmd.removeGrouping'));
       if (!d.all && vs.usage !== null && vs.usage !== undefined && d.ownView) list.push(cmd('display.useQuery', 'cmd.useQueryDisplay'));
-      if (!d.all && vs.usage !== null && vs.usage !== undefined && d.ownGroup) list.push(cmd('group.useQuery', 'cmd.useQueryGrouping'));
+      // D-2900: not while Graph shows (the grouping is hidden and kept, FR-QRY-07 AC-47).
+      if (!d.all && !graphShown && vs.usage !== null && vs.usage !== undefined && d.ownGroup) list.push(cmd('group.useQuery', 'cmd.useQueryGrouping'));
     }
-    if (b && vw && (!d || (d.writable && d.wall && d.grouped))) list.push(cmd('board.switchLanes', 'cmd.switchLanes'));
-    if (vs.sortable && vw) list.push(cmd('sort.addLevel', 'cmd.addSortLevel'));
-    if (vw && !d?.all && (d ? d.writable && d.grouped && (d.laneOrder || !!b?.laneOrder) : !!b?.laneOrder)) list.push(cmd('board.resetLaneOrder', 'cmd.resetLaneOrder'));
+    if (b && vw && !graphShown && (!d || (d.writable && d.wall && d.grouped))) list.push(cmd('board.switchLanes', 'cmd.switchLanes'));
+    if (vs.sortable && vw && !graphShown) list.push(cmd('sort.addLevel', 'cmd.addSortLevel'));
+    if (vw && !d?.all && !graphShown && (d ? d.writable && d.grouped && (d.laneOrder || !!b?.laneOrder) : !!b?.laneOrder)) list.push(cmd('board.resetLaneOrder', 'cmd.resetLaneOrder'));
     // Slice Q2.1 (R199, v1-views §19.4; D-1856, D-1864): on a usage that has the key and can be written; no shortcut.
     const u = vs.usage ?? null;
-    if (u && vs.writable && vs.viewWritable !== false) {
+    if (u && vs.writable && vs.viewWritable !== false && !graphShown) { // D-2900: not while Graph shows
       if (u.ownSort) list.push(cmd('sort.useQuery', 'cmd.useQuerySort'));
       if (u.ownColumns) list.push(cmd('columns.useQuery', 'cmd.useQueryColumns'));
     }
     if (b && b.cardFocused) list.push(cmd('board.cardNext', 'cmd.cardNext'), cmd('board.cardPrevious', 'cmd.cardPrevious'));
-    if (b && (b.cardFocused || b.laneFocused)) {
+    if (b && !graphShown && (b.cardFocused || b.laneFocused)) {
       if (b.lanes === 'vertical') list.push(cmd('board.laneLeft', 'cmd.laneLeft'), cmd('board.laneRight', 'cmd.laneRight'));
       else list.push(cmd('board.laneUp', 'cmd.laneUp'), cmd('board.laneDown', 'cmd.laneDown'));
     }
     // Slice Q3 (§42.4, D-2194 (d)): a focused group header of a grouped Table or List.
-    if (!b && d && d.groupFocused && d.grouped && !d.wall && d.writable && vw && !d.all) list.push(cmd('board.laneUp', 'cmd.laneUp'), cmd('board.laneDown', 'cmd.laneDown'));
+    if (!b && d && !graphShown && d.groupFocused && d.grouped && !d.wall && d.writable && vw && !d.all) list.push(cmd('board.laneUp', 'cmd.laneUp'), cmd('board.laneDown', 'cmd.laneDown'));
   }
   if (ctx.route?.id === 'duplicate-titles') {
     list.push({ id: 'duplicates.merge', title: 'duplicates.merge', section: 'edit', needsVault: true, run: (c) => a(c)?.mergeFocused?.() });
@@ -446,21 +455,22 @@ export function commands(ctx: ShellContext): Command[] {
     list.push(
       ...((r?.id === 'graph/<path>' ? ['depth1', 'depth2', 'depth3', 'recenter'] : ['depth1', 'depth2', 'depth3']) as ('depth1' | 'depth2' | 'depth3' | 'recenter')[]).map((id): Command => ({ id: `graph.${id}`, title: `cmd.graph.${id}`, section: 'navigate', needsVault: true, run: (c) => a(c)?.graphCommand?.(id) })),
     );
-    // Slice G3 (R123, AP-932): presets and the view; no shortcuts. Each lists its reason while it can't run.
+    // Slice G3 (R123, AP-932): presets; no shortcuts. Each lists its reason while it can't run. Slice GR-1 (R246):
+    // `Graph: Show as list` / `Show as graph` are gone.
     const st = () => a(ctx)?.graphStatus?.() ?? null;
-    // "G3 in the panel" (AP-972 = D-1142): in the panel's No file, Deleted and pending states every preset and view
-    // command needs an object; in No links the preset commands say so (the List still shows the centre row).
-    const stateReason = (view: boolean) => {
+    // "G3 in the panel" (AP-972 = D-1142): in the panel's No file, Deleted and pending states every preset command
+    // needs an object; in No links the preset commands say so.
+    const stateReason = () => {
       const s = st()?.state;
       if (s === 'noFile' || s === 'deleted' || s === 'pending') return t('cmd.needsObject');
-      if (s === 'noLinks' && !view) return t('graph.noLinks');
+      if (s === 'noLinks') return t('graph.noLinks');
       return null;
     };
     const fileReason = () => { const f = st()?.file; return f === 'unreadable' ? t('graph.preset.fixFile') : f === 'newer' ? t('graph.preset.newer') : null; };
     const defaultReason = () => (st()?.stored ? null : t('graph.preset.isDefault'));
     const modifiedReason = () => (st()?.modified ? null : t('graph.preset.notModified'));
     const preset = (id: 'apply' | 'save' | 'update' | 'revert' | 'rename' | 'delete', title: string, disabled: () => string | null): Command =>
-      ({ id: `graph.preset.${id}`, title, section: 'navigate', needsVault: true, disabled: () => stateReason(false) ?? disabled(), run: (c) => a(c)?.graphCommand?.(`preset.${id}`) });
+      ({ id: `graph.preset.${id}`, title, section: 'navigate', needsVault: true, disabled: () => stateReason() ?? disabled(), run: (c) => a(c)?.graphCommand?.(`preset.${id}`) });
     list.push(
       preset('apply', 'cmd.graph.applyPreset', () => null),
       preset('save', 'cmd.graph.savePreset', fileReason),
@@ -469,9 +479,6 @@ export function commands(ctx: ShellContext): Command[] {
       preset('rename', 'cmd.graph.renamePreset', () => fileReason() ?? defaultReason()),
       preset('delete', 'cmd.graph.deletePreset', () => fileReason() ?? defaultReason()),
     );
-    // Listed only when it changes something (AP-932).
-    if ((st()?.view ?? 'graph') === 'graph') list.push({ id: 'graph.view.list', title: 'cmd.graph.showList', section: 'navigate', needsVault: true, disabled: () => stateReason(true), run: (c) => a(c)?.graphCommand?.('view.list') });
-    else list.push({ id: 'graph.view.graph', title: 'cmd.graph.showGraph', section: 'navigate', needsVault: true, disabled: () => stateReason(true), run: (c) => a(c)?.graphCommand?.('view.graph') });
   }
   // R16 (backlinks.md): no shortcuts (D-281).
   list.push(

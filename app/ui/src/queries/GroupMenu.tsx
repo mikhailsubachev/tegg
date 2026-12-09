@@ -133,8 +133,11 @@ export type DisplayControlsApi = { openGroup: () => void };
 
 /** The display switch, the Group button and its menu of one surface (a tab's toolbar, a block's header, the query page,
  *  `All <plural>`), with the values that surface shows and the writes it routes (§33.2). */
-export function DisplayControls({ display, grouping, groupedWall, lanes, choices, type, scope, disabled, offerUseQuery, apiRef, onDisplay, onGroup, onLanes, onUseQuery }: {
+export function DisplayControls({ display, offered, grouping, groupedWall, lanes, choices, type, scope, disabled, offerUseQuery, apiRef, onDisplay, onGroup, onLanes, onUseQuery }: {
+  /** The shown display (slice GR-2, §52.1). */
   display: Display;
+  /** The displays this place offers (slice GR-2, §57.1; default List, Table, Wall). */
+  offered?: Display[];
   grouping: Grouping;
   /** The `Lanes` part is drawn (a grouped wall). */
   groupedWall: boolean;
@@ -156,9 +159,10 @@ export function DisplayControls({ display, grouping, groupedWall, lanes, choices
   const checked = checkedChoiceId(grouping, choices);
   return (
     <>
-      <DisplaySwitch value={display} disabled={disabled} onChoose={(d) => { if (d !== display) onDisplay(d); }} />
-      <GroupButton ref={btn} grouping={grouping} type={type} open={open} disabled={disabled} onClick={() => setOpen((o) => !o)} />
-      {open && (
+      <DisplaySwitch value={display} offered={offered} disabled={disabled} onChoose={(d) => { if (d !== display) onDisplay(d); }} />
+      {/* Slice GR-2 (D-2841): no Group while Graph shows. */}
+      {display !== 'graph' && <GroupButton ref={btn} grouping={grouping} type={type} open={open} disabled={disabled} onClick={() => setOpen((o) => !o)} />}
+      {open && display !== 'graph' && (
         <GroupMenu anchor={btn.current} scope={scope} choices={choices} checked={checked} grouping={grouping} type={type} lanes={groupedWall ? lanes : null}
           offerUseQuery={offerUseQuery} onChoose={onGroup} onLanes={onLanes} onUseQuery={onUseQuery} onClose={() => setOpen(false)} />
       )}

@@ -20,7 +20,11 @@ import { allDef, defGrouping, groupChoices, type Display } from './display';
 import type { GroupPerDto } from '../ipc/queries';
 
 import { keepRow } from './tagFilter';
-import { allViewOf, setAllView } from './uiState';
+import { allViewOf, graphSizeByLinks, setAllView } from './uiState';
+import { requestMark } from './marks';
+import { offeredDisplays, shownDisplay } from './viewGraphModel';
+import { ViewGraph } from './ViewGraph';
+import { isPhone } from '../phone/layout';
 
 const nfc = (s: string) => s.normalize('NFC');
 
@@ -36,6 +40,8 @@ const fold = (s: string) => nfc(s).toLowerCase().normalize('NFD').replace(/\p{M}
 export type AllDisplay = {
   /** The display switch and `Group` for the toolbar. */
   controls: ReactNode;
+  /** Slice GR-2: the shown display (the toolbar drops sort and `Columns` while it is Graph). */
+  shown: Display;
   view: AllViewDto;
   /** The body in place of the type table (null: the ungrouped Table, the page's own). */
   body: ReactNode | null;
@@ -54,16 +60,28 @@ export function useAllDisplay({ type, typeKey, plural, sort, filterText, tags, t
   onSort?: (next: SortDto[]) => void;
 }): AllDisplay {
   const [av, setAv] = useState<AllViewDto>(() => allViewOf(typeKey));
-  const write = (next: AllViewDto) => { setAv(next); setAllView(typeKey, next); };
-  const needsRun = on && !!type && (av.view !== 'table' || !!av.groupBy);
+  const write = (next: AllViewDto) => {
+    // §57.2 (1): choosing Graph marks `graph-request` before the run (NFR-PERF-11 AC-4).
+    if ((next.view as Display) === 'graph' && (av.view as Display) !== 'graph') requestMark('graph');
+    setAv(next); setAllView(typeKey, next);
+  };
+  // Slice GR-2 (§56.2, §57.1; FR-TYP-09 AC-40): `All <plural>` offers Graph on the desktop; on the phone a stored
+  // `view: graph` is a Table.
+  const offered = offeredDisplays('all', isPhone());
+  const display: Display = shownDisplay(av.view as Display, 'all', isPhone());
+  const graphShown = display === 'graph';
+  const needsRun = on && !!type && (display !== 'table' || !!av.groupBy);
   const run = useQueryRun(needsRun && type ? { kind: 'def', def: allDef(type, av, sort), name: null } : null, null);
   const result = needsRun ? run.result : null;
+  // §57.6: each new run (a live change) re-asks the graph.
+  const tick = useRef<{ r: unknown; n: number }>({ r: null, n: 0 });
+  if (tick.current.r !== result) tick.current = { r: result, n: tick.current.n + 1 };
+  const runTick = tick.current.n;
   const grouping = defGrouping({ groupBy: av.groupBy, groupPeriod: av.groupPeriod, groupPer: av.groupPer ?? null }, result?.group);
   const grouped = grouping !== null && !!result?.group;
   const controls = useRef<DisplayControlsApi | null>(null);
   const board = useRef<BoardControl | null>(null);
   const choices = type ? groupChoices(type, [type.key]) : [];
-  const display: Display = av.view;
 
   const q = fold(filterText.trim());
   const rowTags = (r: QueryRowDto) => r.tags ?? [];
@@ -71,13 +89,21 @@ export function useAllDisplay({ type, typeKey, plural, sort, filterText, tags, t
   const rows = (result?.rows ?? []).filter(keep);
   // Slice Q3 (§41.10): a grouped Table or List in option order, no grips, folds `usageFolded["all:<type>"]`.
   const groupedBody = useGrouped({
-    on: grouped && display !== 'wall', result, def: result?.def ?? (type ? allDef(type, av, sort) : null), keep, foldKey: `all:${nfc(typeKey)}`,
+    on: grouped && display !== 'wall' && !graphShown, result, def: result?.def ?? (type ? allDef(type, av, sort) : null), keep, foldKey: `all:${nfc(typeKey)}`,
     display: display === 'list' ? 'list' : 'table', types, grips: false, disabled: null, onLaneOrder: () => {},
   });
 
   const body = (() => {
     if (!needsRun || (display === 'table' && !grouping) || !type) return null;
     if (!result) return <div className="query-skeleton" aria-hidden="true"><span /><span /><span /></div>;
+    if (graphShown) {
+      // §57.2 (2): no results → the view's empty state, no `graph_among`.
+      if (rows.length === 0) return <p className="query-message">{q || tags.length ? t('typePage.noMatch', { plural, text: filterText.trim() }) : t('typePage.empty')}</p>;
+      const name = t('views.all', { plural });
+      return <ViewGraph rows={rows} viewName={name} type={type} types={types} sizeByLinks={graphSizeByLinks()} refresh={runTick}
+        usageKey={`all:${nfc(typeKey)}`} filterKey={JSON.stringify([filterText.trim(), tags])}
+        onOpen={(path) => queryNav()?.openNote(path)} onFocusTab={() => { document.querySelector<HTMLElement>('[data-views-tablist] [role="tab"][aria-selected="true"]')?.focus(); }} />;
+    }
     if (display === 'wall') {
       if (!grouped && rows.length === 0) return <p className="query-message">{q || tags.length ? t('typePage.noMatch', { plural, text: filterText.trim() }) : t('typePage.empty')}</p>;
       return <QueryWall result={{ ...result, def: result.def ?? allDef(type, av, sort), group: grouped ? result.group : null }} rows={rows} name={null} title={plural} readOnly={null} types={types}
@@ -101,7 +127,7 @@ export function useAllDisplay({ type, typeKey, plural, sort, filterText, tags, t
   })();
 
   const node = (
-    <DisplayControls display={display} grouping={grouping} groupedWall={display === 'wall' && grouping !== null} lanes={av.lanes} choices={choices} type={type}
+    <DisplayControls display={display} offered={offered} grouping={grouping} groupedWall={display === 'wall' && grouping !== null} lanes={av.lanes} choices={choices} type={type}
       scope="thisMac" disabled={null} offerUseQuery={{ grouping: false, display: false }} apiRef={controls}
       onDisplay={(d) => write({ ...av, view: d })}
       onGroup={(c) => write(withGroup(av, c))}
@@ -109,14 +135,15 @@ export function useAllDisplay({ type, typeKey, plural, sort, filterText, tags, t
       onUseQuery={() => {}} />
   );
   return {
-    controls: node, view: av, body,
-    rowsDrawn: body === null ? null : display !== 'wall' && !!result,
-    attrs: { 'data-display': display, 'data-group': grouping ? grouping.key : undefined, 'data-group-period': grouping?.period ? '' : undefined },
-    status: () => ({ value: display, grouped: grouping !== null, wall: display === 'wall', writable: true, ownView: false, ownGroup: false, laneOrder: false, groupFocused: false, all: true }),
+    controls: node, view: av, body, shown: display,
+    rowsDrawn: body === null ? null : display !== 'wall' && !graphShown && !!result,
+    attrs: { 'data-display': display, 'data-display-effective': display !== av.view ? av.view : undefined, 'data-group': grouping ? grouping.key : undefined, 'data-group-period': grouping?.period ? '' : undefined },
+    status: () => ({ value: display, offered, grouped: grouping !== null, wall: display === 'wall', writable: true, ownView: false, ownGroup: false, laneOrder: false, groupFocused: false, all: true }),
     run: (id) => {
       switch (id) {
         case 'display.list': case 'display.table': case 'display.wall': write({ ...av, view: id.slice(8) as Display }); return true;
-        case 'group.open': controls.current?.openGroup(); return true;
+        case 'display.graph': if (offered.includes('graph')) write({ ...av, view: 'graph' as AllViewDto['view'] }); return true;
+        case 'group.open': if (!graphShown) controls.current?.openGroup(); return true;
         case 'group.remove': write(withGroup(av, { key: null, period: false })); return true;
         case 'board.switchLanes': if (display === 'wall' && grouping) write({ ...av, lanes: av.lanes === 'rows' ? 'columns' : 'rows' }); return true;
         default: return board.current?.run(id) ?? false;

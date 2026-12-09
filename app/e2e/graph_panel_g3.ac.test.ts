@@ -1,7 +1,7 @@
 // Slice "G3 in the panel" real-app tests (L6, Appium mac2 on the built test app, D-382): docs/acceptance/
 // graph-panel-g3.md "Real-app tests" — FR-GRP-02 AC-27 (once: applying presets from the panel keeps graph.yml's bytes,
 // mtime and inode), AC-31 (once with the helper process: outside changes reach the panel's list and `· modified`),
-// AC-32 (a relaunch restores the panel's preset and view), FR-UX-08 AC-10 (a relaunch in List), FR-UX-03 AC-38 (the
+// AC-32 (a relaunch restores the panel's preset; slice GR-1 removed the view and FR-UX-08 AC-10), FR-UX-03 AC-38 (the
 // panel without the pointer; keys sent only to Tegg, D-799), FR-SYN-03 AC-25 (the helper process replaces graph.yml
 // before a panel Save: never overwritten) and FR-SYN-06 AC-41 (the tour: only Save as, Update, Rename and Delete write,
 // once each, only `.tegg/graph.yml`). Interface docs/contracts/v1-graph.md §17.2, §17.3, §17.7 and ms3-shell §13.6 (the
@@ -28,7 +28,7 @@ const YML = '.tegg/graph.yml';
 const PRESETS = join(REPO, 'tests/fixtures/graph-presets');
 const fx = (name: string) => readFileSync(join(PRESETS, name), 'utf8');
 const VALID = fx('valid.yml');
-const BEZ = { hiddenTypes: ['tag', 'kniha'], hiddenKinds: [] as string[], preset: 'Bez štítků' };
+const BEZ = { hiddenTypes: ['tag', 'kniha'], preset: 'Bez štítků' };
 
 /** A temp vault copy with `presets` as `.tegg/graph.yml` (null: none) and an Application Support whose `ui-state.json`
  *  has the right panel open on `tab` and, when given, `graph.panel` for this vault. */
@@ -122,9 +122,9 @@ test('fr_grp_02_ac31_panel_presets_file_states_and_outside_changes', { timeout: 
   } finally { await cleanupGraph(c); }
 });
 
-// ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-32, FR-UX-08 AC-10
+// ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-32
 
-test('fr_grp_02_ac32_panel_preset_and_view_remembered', { timeout: 300_000 }, async () => {
+test('fr_grp_02_ac32_panel_preset_and_view_remembered', /* slice GR-1: no List view, the preset only (D-2831) */ { timeout: 300_000 }, async () => {
   await ready();
   const c = freshPanel('ac32', VALID);
   try {
@@ -132,34 +132,13 @@ test('fr_grp_02_ac32_panel_preset_and_view_remembered', { timeout: 300_000 }, as
     await popover(d);
     await apply(d, 'Default', 'Bez štítků');
     press('escape');
-    await (await need(d, 'List', 3000)).click();
-    assert.ok(await shown(d, 'Local graph as a list', 3000), 'the panel\'s List');
-    assert.ok(await waitFor(() => panelOf(c)?.preset === 'Bez štítků' && panelOf(c)?.view === 'list', 3000), `ui-state.json: graph.panel { preset, view } (${JSON.stringify(panelOf(c))})`);
+    assert.ok(await waitFor(() => panelOf(c)?.preset === 'Bez štítků', 3000), `ui-state.json: graph.panel { preset } (${JSON.stringify(panelOf(c))})`);
     assert.equal(fullOf(c), null, 'graph.full untouched');
     await quit(c);
     const d2 = await launchOn(c, noteRoute(PLAN));
-    assert.ok(await shown(d2, 'Local graph as a list', 5000), 'after a relaunch the panel opens Plán in List');
     await popover(d2);
     assert.ok(await shown(d2, 'Preset: Bez štítků', 3000), 'with `Preset: Bez štítků`');
     assert.ok(!(await shown(d2, 'Revert', 500)), 'without `· modified` (D-1516: `Revert` shows with it)');
-  } finally { await cleanupGraph(c); }
-});
-
-test('fr_ux_08_ac10_panel_graph_list_switch', { timeout: 300_000 }, async () => {
-  await ready();
-  const c = freshPanel('ux08ac10', null);
-  try {
-    const before = tree(c.vault);
-    const d = await launchOn(c, noteRoute(PLAN));
-    assert.ok(await textShown(d, '10 objects · click a node to preview', 5000), 'Plán in the panel');
-    await (await needInGroup(d, 'View', 'List', 3000)).click();
-    assert.ok(await shown(d, 'Local graph as a list', 3000), 'the tree `Local graph as a list`');
-    assert.ok(await waitFor(() => panelOf(c)?.view === 'list', 3000), 'ui-state.json: graph.panel.view `list`');
-    assert.equal(fullOf(c), null, 'not graph.full');
-    await quit(c);
-    const d2 = await launchOn(c, 'daily/2026-10-07');
-    assert.ok(await shown(d2, 'Local graph as a list', 5000), 'after a relaunch the next note opens in List in the panel');
-    assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'no vault write');
   } finally { await cleanupGraph(c); }
 });
 
@@ -167,7 +146,7 @@ test('fr_ux_08_ac10_panel_graph_list_switch', { timeout: 300_000 }, async () => 
 
 test('fr_ux_03_ac38_panel_presets_and_list_without_the_pointer', { timeout: 300_000 }, async () => {
   await ready();
-  // Depth 2 with Tags hidden, stored (no pointer): the saved file is expected/created.yml, the tree as FR-UX-03 AC-30.
+  // Depth 2 with Tags hidden, stored (no pointer): the saved file is expected-gr/created.yml (slice GR-1, D-2831; no List).
   const c = freshPanel('ux03ac38', null, { tab: 'backlinks', panel: { depth: 2, hiddenTypes: ['tag'] } });
   try {
     const d = await launchOn(c, noteRoute(PLAN));
@@ -185,7 +164,7 @@ test('fr_ux_03_ac38_panel_presets_and_list_without_the_pointer', { timeout: 300_
     await sleep(300);
     paste('Bez štítků');
     press('enter');
-    assert.ok(await waitFor(() => yml() === fx('expected/created.yml'), 3000), 'the file is created as expected/created.yml');
+    assert.ok(await waitFor(() => yml() === fx('expected-gr/created.yml'), 3000), 'the file is created as expected-gr/created.yml');
     press('enter');
     await sleep(300);
     for (let i = 0; i < 3; i++) press('down'); // Bez štítků → Save as… → Update (aria-disabled, focusable; AP-977) → Rename
@@ -204,19 +183,16 @@ test('fr_ux_03_ac38_panel_presets_and_list_without_the_pointer', { timeout: 300_
     assert.ok(await waitFor(() => !yml()?.includes('Bez tagů'), 3000), 'deleted');
     press('escape');
     await sleep(300);
-    press('tab'); // Graph
-    press('tab'); // List (AP-977)
-    press('space');
-    assert.ok(await shown(d, 'Local graph as a list', 3000), 'Space on `List` shows the tree');
+    // Slice GR-1 (D-2831): no `View` switch; Tab from the trigger reaches the canvas's tab stop, the centre.
     press('tab');
-    for (const k of ['down', 'right', 'left', 'left', 'right', 'end', 'home']) { press(k); await sleep(120); }
+    await sleep(200);
     press('space', ['option']);
-    assert.ok(await shown(d, 'Preview: Plán čtvrtletí', 3000), '⌥Space previews the focused (centre) row');
+    assert.ok(await shown(d, 'Preview: Plán čtvrtletí', 3000), '⌥Space previews the focused (centre) node');
     press('escape');
     await sleep(200);
     press('escape');
     await sleep(300);
-    assert.ok(await shown(d, 'Local graph as a list', 1000), 'the panel stays on Graph in List');
+    assert.ok(await shown(d, 'Depth and filters', 1000), 'the panel stays on Graph');
   } finally { await cleanupGraph(c); }
 });
 
@@ -272,7 +248,6 @@ test('fr_syn_06_ac41_panel_only_preset_actions_write', { timeout: 900_000 }, asy
       await sleep(300);
     }
     press('escape');
-    for (const v of ['List', 'Graph', 'List', 'Graph']) { await (await needInGroup(d, 'View', v)).click(); await sleep(300); }
     await (await need(d, 'Plán čtvrtletí, Page')).click();
     press('escape');
     for (const k of ['right', 'left', 'down', 'up']) press(k);

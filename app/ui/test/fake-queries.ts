@@ -33,7 +33,8 @@ export type FilterItemDto =
   | { kind: 'raw'; src: number[] };
 export type SortDto = { by: string; order: 'asc' | 'desc' };
 /** Slice Q3 (v1-views §39.2): `wall` replaces `board`; the old words are read (and accepted in a def) as the new ones. */
-export type QueryViewKind = 'list' | 'table' | 'wall';
+/** Slice GR-2 (§54.1): `graph`. */
+export type QueryViewKind = 'list' | 'table' | 'wall' | 'graph';
 export type LanesDto = 'columns' | 'rows';
 export type GroupPerDto = 'day' | 'week' | 'month' | 'year';
 const GROUP_PERS: readonly GroupPerDto[] = ['day', 'week', 'month', 'year'];
@@ -404,7 +405,7 @@ export function queryRead(text: string | null, utf8 = true, name = '', colsFor: 
   }
   if (has('limit')) { if (typeof y.limit === 'number' && Number.isInteger(y.limit) && y.limit >= 1 && y.limit <= 1000) def.limit = y.limit; else badKey('limit'); }
   // v1-views §34.2 (D-2179): `board` reads as `wall`.
-  if (has('view')) { if (y.view === 'list' || y.view === 'table' || y.view === 'wall') def.view = y.view; else if (y.view === 'board') def.view = 'wall'; else badKey('view'); }
+  if (has('view')) { if (y.view === 'list' || y.view === 'table' || y.view === 'wall' || y.view === 'graph') def.view = y.view; else if (y.view === 'board') def.view = 'wall'; else badKey('view'); }
   if (has('group_by')) {
     const g = y.group_by;
     // Q2-T (§24.2, CP-23): a mapping with exactly one entry `{ <key>: period }` is a period grouping.
@@ -428,8 +429,8 @@ export function queryRead(text: string | null, utf8 = true, name = '', colsFor: 
     if (ok) def.doneLane = { withinDays: d!.within_days as number, folded: d!.folded === true }; else badKey('done_lane');
   }
   // Q2-T (§24.2, D-1927): a missing `columns` reads as `[]` on a board (a board never uses it).
-  if (has('columns')) { if (isStrList(y.columns)) def.columns = y.columns.map(nfc); else { badKey('columns'); def.columns = def.view === 'wall' ? [] : colsFor(def.types); } }
-  else def.columns = def.view === 'wall' ? [] : colsFor(def.types);
+  if (has('columns')) { if (isStrList(y.columns)) def.columns = y.columns.map(nfc); else { badKey('columns'); def.columns = noCols(def.view) ? [] : colsFor(def.types); } }
+  else def.columns = noCols(def.view) ? [] : colsFor(def.types);
   const filterBroken: BrokenDto[] = [];
   def.filters = (rawItems ?? []).map((r, i) => readItem(r, [i], false, filterBroken));
   // File order: the broken top-level keys and the broken items by where they stand.
@@ -630,6 +631,9 @@ export function queryPatch(text: string, read: QueryReadTwin, def: QueryDefDto, 
   return { text: next === text ? null : next };
 }
 
+/** Slice GR-2 (§54.2, D-2872): a wall or a graph reads a missing `columns` as `[]` and is created without one. */
+const noCols = (v: string | null | undefined) => v === 'wall' || v === 'graph';
+
 /** Slice Q3 (v1-views §39.1): a def's old words (`board`, `vertical`, `horizontal`) as the new ones. */
 function normDef(def: QueryDefDto): QueryDefDto {
   const v = (def.view as string) === 'board' ? 'wall' : def.view;
@@ -648,7 +652,7 @@ export function queryCreateText(def: QueryDefDto, now: string, tail?: string | n
     ...(topLine('group_by', def) ?? []), ...(def.view === 'wall' && def.groupBy !== null ? topLine('lanes', def)! : []), ...(topLine('lane_order', def) ?? []),
     // Q2-T (§24.3): `done_lane` when set (any view); a Board with empty `columns` writes none (D-1910).
     ...(topLine('done_lane', def) ?? []),
-    ...(def.view === 'wall' && def.columns.length === 0 ? [] : topLine('columns', def)!), `created: ${now}`, `modified: ${now}`,
+    ...(noCols(def.view) && def.columns.length === 0 ? [] : topLine('columns', def)!), `created: ${now}`, `modified: ${now}`,
   ];
   if (tail) L.push(...tail.replace(/\r\n/g, '\n').replace(/\n$/, '').split('\n'));
   return `${L.join('\n')}\n`;
@@ -1709,7 +1713,7 @@ function usageRun(own: Own, def: QueryDefDto, tys: TypeDto[], defaultCols: ((typ
   const querySort = sortValid(def.sort, def.types, tys) ? def.sort : [{ ...DEFAULT_SORT }];
   const eView = view ?? def.view;
   const [groupBy, groupPeriod, groupPer] = group ? (group.none ? [null, false, null] : [group.key, group.period, group.per ?? null]) : [def.groupBy, !!def.groupPeriod, def.groupPer ?? null];
-  const queryCols = defaultCols && def.view === 'wall' && eView !== 'wall' ? defaultCols(def.types) : def.columns;
+  const queryCols = defaultCols && noCols(def.view) && !noCols(eView) ? defaultCols(def.types) : def.columns;
   return {
     kind: own.kind, own: { sort, columns, view, group, lanes, laneOrder, widths }, broken, sort: sort ?? querySort, columns: columns ?? queryCols,
     view: eView as QueryViewKind, groupBy, groupPeriod, groupPer, lanes: (lanes ?? def.lanes) as LanesDto, laneOrder: laneOrder ?? def.laneOrder, widths: widths ?? [],

@@ -115,17 +115,18 @@ test('fr_grp_02_ac10_panel_and_full_view_state_are_separate', { timeout: 300_000
     press('escape');
     await (await need(d, 'Open full view (⇧⌘G)', 3000)).click(); // AP-896: the shortcut as the registry renders it
     assert.ok(await waitRoute(c.log, graphRoute(PLAN), 5000), 'the full view');
-    await (await needInGroup(d, 'Connections', 'Relations')).click();
-    assert.ok(await waitFor(() => JSON.stringify(graphStateOf(c.sup, c.vault, 'full')?.hiddenKinds) === '["relation"]', 3000), 'graph.full.hiddenKinds ["relation"]');
-    assert.equal(JSON.stringify(graphStateOf(c.sup, c.vault, 'panel')?.hiddenKinds ?? []), '[]', 'graph.panel keeps its kinds');
+    // Slice GR-1 (D-2831): no kinds; the full view hides Pages, the panel keeps Tags only.
+    await (await needStarting(d, 'Types', 'Pages')).click();
+    assert.ok(await waitFor(() => JSON.stringify(graphStateOf(c.sup, c.vault, 'full')?.hiddenTypes) === '["page"]', 3000), 'graph.full.hiddenTypes ["page"]');
+    assert.equal(JSON.stringify(graphStateOf(c.sup, c.vault, 'panel')?.hiddenTypes), '["tag"]', 'graph.panel keeps its types');
     await quit(c);
     d = await launchOn(c, noteRoute(PLAN));
     assert.ok(await textShown(d, '8 objects · click a node to preview', 5000), 'after a relaunch the panel still hides Tags');
     await quit(c);
     d = await launchOn(c, graphRoute(PLAN));
-    assert.ok(await textShown(d, 'Local graph of Plán čtvrtletí · 10 objects', 5000), 'the full view with its own filters (Tags visible)');
-    const rel = await needInGroup(d, 'Connections', 'Relations', 5000);
-    assert.equal(String(await rel.getAttribute('value')), '0', 'and Relations still off there after the relaunch');
+    assert.ok(await textShown(d, '1 hidden', 5000), 'the full view with its own filters (Tags visible, Pages off: Shrnutí hidden, scenario g)');
+    const pages = await needStarting(d, 'Types', 'Pages', 5000);
+    assert.equal(String(await pages.getAttribute('value')), '0', 'and Pages still off there after the relaunch');
   } finally { await cleanupGraph(c); }
 });
 
@@ -164,12 +165,8 @@ test('fr_syn_06_ac39_panel_graph_tour_writes_nothing', { timeout: 900_000 }, asy
       await (await needStarting(d, 'Types', t)).click();
       await (await needStarting(d, 'Types', t)).click();
     }
-    for (const k of ['Links', 'Relations', 'Embeds', 'Tags']) { await (await needInGroup(d, 'Connections', k)).click(); await (await needInGroup(d, 'Connections', k)).click(); }
     await (await needInGroup(d, 'Types', 'None')).click();
     await (await need(d, 'Show all types')).click();
-    await popover(d);
-    for (const k of ['Links', 'Relations', 'Embeds', 'Tags']) await (await needInGroup(d, 'Connections', k)).click();
-    await (await need(d, 'Show everything')).click();
     await popover(d);
     await (await needInGroup(d, 'Types', 'All')).click();
     await (await need(d, 'Size nodes by links')).click();

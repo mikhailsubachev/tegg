@@ -5,7 +5,7 @@ import { ShortcutsPage } from './pages/ShortcutsPage';
 import { resetMindmapViews } from './mindmap/mount';
 import { mapFullScreen, subscribeMapFullScreen } from './phone/fullScreen';
 import { registerConvertPrefs } from './convert/prefs';
-import { adoptTasksUi, registerViewsUiState } from './views/uiState';
+import { adoptTasksUi, registerViewsUiState, setViewsVault } from './views/uiState';
 import { restoreDefaultViews, restoreState } from './views/defaultViews';
 import { viewsActions, watchFocus } from './views/actions';
 import { cardsActions } from './cards/actions';
@@ -971,6 +971,8 @@ export function App() {
   useEffect(() => { setRecoveryVault(vault ? vault.path : null); }, [vault?.path]);
   // Slice Q (§2.2): the vault's saved queries.
   useEffect(() => { queriesForVault(vault ? vault.path.normalize('NFC') : null); }, [vault?.path]);
+  // Slice GR-2 (D-2844): a Graph display reads the open vault's full-view `Size nodes by links`.
+  useEffect(() => { setViewsVault(vault ? vault.path : null); }, [vault?.path]);
   const isDaily = route?.id === DAILY;
   const isObject = isNoteRoute(route);
   const available = width - (ui.sidebarOpen ? SIDEBAR_W : 0);
@@ -1175,20 +1177,14 @@ export function App() {
       else if (panelShowsGraph.current && id !== 'recenter') panelGraph.current?.command(id);
     },
     graphStatus: () => {
-      const vk = vault?.path.normalize('NFC');
-      if (route?.id === 'graph/<path>') {
-        const st = graphStatus.current?.() ?? null;
-        // The stored view, which the palette's list follows before the page re-renders (R123).
-        const v = vk ? uiRef.current?.vaults?.[vk]?.graph?.full?.view : undefined;
-        return st ? { ...st, view: v === 'list' ? 'list' : 'graph' } : null;
-      }
+      // Slice GR-1 (v1-graph §19.8): no stored `view` is read.
+      if (route?.id === 'graph/<path>') return graphStatus.current?.() ?? null;
       if (panelShowsGraph.current && panelGraph.current) {
         const st = panelGraph.current.status();
-        const v = vk ? uiRef.current?.vaults?.[vk]?.graph?.panel?.view : undefined;
         const s = panelGraph.current.state();
         // D-1145: the panel's state for AP-972's reasons.
         const state = panelPending.current ? 'pending' : s === 'noFile' || s === 'deleted' || s === 'noLinks' ? s : 'ready';
-        return { ...st, view: v === 'list' ? 'list' : 'graph', state };
+        return { ...st, state };
       }
       return null;
     },
@@ -1303,12 +1299,10 @@ export function App() {
   panelShowsGraph.current = showPanel && panelTab === 'graph';
   const ctx: ShellContext = { vault: vault ?? null, types, counts, actions, route: ctxRoute ?? null, panel: { open: showPanel, tab: panelTab }, related: { showLinked } };
   // G3 (R123): `Show as list` / `Show as graph` follow the graph's stored view.
-  const graphView = vault ? ui.vaults?.[vault.path.normalize('NFC')]?.graph?.full?.view : undefined;
-  const panelView = vault ? ui.vaults?.[vault.path.normalize('NFC')]?.graph?.panel?.view : undefined;
   // new-object-menu.md R238: the `New <type>` dialog's commands are listed while it is open.
   const [newObjectTick, setNewObjectTick] = useState(0);
   useEffect(() => onNewObjectDialog(() => setNewObjectTick((n) => n + 1)), []);
-  const list = useMemo(() => commands(ctx), [types, counts, vault, actions, routeKey, graphView, panelView, noteDaily?.path, noteDaily?.date, dailyFile, tagList, meta?.type, meta?.review, meta?.hasFrontmatter, showPanel, panelTab, showLinked, newObjectTick, dialog /* slice PIN: ⌥⌘↑/↓ listed when opened from a pinned row */]);
+  const list = useMemo(() => commands(ctx), [types, counts, vault, actions, routeKey, noteDaily?.path, noteDaily?.date, dailyFile, tagList, meta?.type, meta?.review, meta?.hasFrontmatter, showPanel, panelTab, showLinked, newObjectTick, dialog /* slice PIN: ⌥⌘↑/↓ listed when opened from a pinned row */]);
   const chooserShown = vault === null || chooser !== null;
   // Slice AND-4 (android-sync §12.1, FR-SYN-04 AC-17): on Android the drawer counts the engine's rows with the index's pairs.
   const phoneConflicts = isAndroid() ? phoneConflictRows(indexConflicts, sync?.conflicts ?? []).length : conflicts;

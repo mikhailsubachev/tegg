@@ -882,7 +882,6 @@
     "centre": "Pages/Plán čtvrtletí.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -967,7 +966,6 @@
     "centre": "Pages/Plán čtvrtletí.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1098,7 +1096,6 @@
     "centre": "Pages/Plán čtvrtletí.md",
     "depth": 3,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1245,7 +1242,6 @@
     "centre": "Tags/Účty.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1299,7 +1295,6 @@
     "centre": "Tags/Účty.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1405,7 +1400,6 @@
     "centre": "Daily/2026-10-07.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1453,7 +1447,6 @@
     "centre": "Daily/2026-10-07.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1543,7 +1536,6 @@
     "centre": "Pages/Faktury.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1586,7 +1578,6 @@
     "centre": "Pages/Faktury.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1629,7 +1620,6 @@
     "centre": "Pages/Faktury.md",
     "depth": 3,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1672,7 +1662,6 @@
     "centre": "Images/Graf výdajů.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1715,7 +1704,6 @@
     "centre": "Osoby/Jana Nováková.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1769,7 +1757,6 @@
     "centre": "Projekty/Rozpočet 2027.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1840,7 +1827,6 @@
     "centre": "Quick Notes/Nápad na výlet.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1888,7 +1874,6 @@
     "centre": "Quick Notes/Nápad na výlet.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1946,7 +1931,6 @@
     "centre": "Pages/Osamělá.md",
     "depth": 1,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -1983,7 +1967,6 @@
     "centre": "Pages/Osamělá.md",
     "depth": 2,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2020,7 +2003,6 @@
     "centre": "Pages/Osamělá.md",
     "depth": 3,
     "hiddenTypes": [],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2059,7 +2041,6 @@
     "hiddenTypes": [
      "tag"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2135,7 +2116,6 @@
     "hiddenTypes": [
      "tag"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2242,7 +2222,6 @@
     "hiddenTypes": [
      "projekt"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2350,272 +2329,6 @@
    ]
   },
   {
-   "name": "plan-d-relations-off-d2",
-   "req": {
-    "centre": "Pages/Plán čtvrtletí.md",
-    "depth": 2,
-    "hiddenTypes": [],
-    "hiddenKinds": [
-     "relation"
-    ],
-    "cap": 150,
-    "showAll": false
-   },
-   "nodes": [
-    [
-     "Pages/Plán čtvrtletí.md",
-     0
-    ],
-    [
-     "Projekty/Rozpočet 2027.md",
-     1
-    ],
-    [
-     "Schůzky/Zápis z porady.md",
-     1
-    ],
-    [
-     "Pages/Shrnutí.md",
-     1
-    ],
-    [
-     "tag:účty",
-     1
-    ],
-    [
-     "Daily/2026-10-07.md",
-     1
-    ],
-    [
-     "tag:nápad",
-     1
-    ],
-    [
-     "Images/Graf výdajů.md",
-     1
-    ],
-    [
-     "Pages/Recept na koláč.md",
-     1
-    ],
-    [
-     "Tasks/Zaplatit fakturu.md",
-     1
-    ],
-    [
-     "PDFs/Smlouva.md",
-     2
-    ],
-    [
-     "Pages/Bez hlavičky.md",
-     2
-    ],
-    [
-     "Pages/Chybná hlavička.md",
-     2
-    ],
-    [
-     "tag:archiv",
-     2
-    ],
-    [
-     "tag:cestování",
-     2
-    ],
-    [
-     "tag:finance",
-     2
-    ]
-   ],
-   "edges": [
-    "E6",
-    "E4",
-    "E17",
-    "E22",
-    "E27",
-    "E9",
-    "E3",
-    "E1",
-    "E2",
-    "E5",
-    "E8",
-    "E7",
-    "E21",
-    "E16",
-    "E13",
-    "E12",
-    "E18"
-   ],
-   "styles": {
-    "E1": "link"
-   },
-   "total": 16,
-   "unfiltered": 19,
-   "hidden": 3,
-   "truncated": false,
-   "typeCounts": [
-    5,
-    1,
-    0,
-    1,
-    0,
-    2,
-    1,
-    1,
-    1,
-    1,
-    5,
-    1
-   ]
-  },
-  {
-   "name": "plan-e-tags-kind-off-d1",
-   "req": {
-    "centre": "Pages/Plán čtvrtletí.md",
-    "depth": 1,
-    "hiddenTypes": [],
-    "hiddenKinds": [
-     "tag"
-    ],
-    "cap": 150,
-    "showAll": false
-   },
-   "nodes": [
-    [
-     "Pages/Plán čtvrtletí.md",
-     0
-    ],
-    [
-     "Projekty/Rozpočet 2027.md",
-     1
-    ],
-    [
-     "Schůzky/Zápis z porady.md",
-     1
-    ],
-    [
-     "Pages/Shrnutí.md",
-     1
-    ],
-    [
-     "Daily/2026-10-07.md",
-     1
-    ],
-    [
-     "Images/Graf výdajů.md",
-     1
-    ],
-    [
-     "Pages/Recept na koláč.md",
-     1
-    ],
-    [
-     "Tasks/Zaplatit fakturu.md",
-     1
-    ]
-   ],
-   "edges": [
-    "E6",
-    "E4",
-    "E9",
-    "E3",
-    "E1",
-    "E2",
-    "E5",
-    "E16"
-   ],
-   "styles": {},
-   "total": 8,
-   "unfiltered": 10,
-   "hidden": 2,
-   "truncated": false,
-   "typeCounts": [
-    2,
-    1,
-    0,
-    1,
-    0,
-    0,
-    1,
-    1,
-    1,
-    0,
-    2,
-    1
-   ]
-  },
-  {
-   "name": "plan-f-links-off-d1",
-   "req": {
-    "centre": "Pages/Plán čtvrtletí.md",
-    "depth": 1,
-    "hiddenTypes": [],
-    "hiddenKinds": [
-     "link"
-    ],
-    "cap": 150,
-    "showAll": false
-   },
-   "nodes": [
-    [
-     "Pages/Plán čtvrtletí.md",
-     0
-    ],
-    [
-     "Projekty/Rozpočet 2027.md",
-     1
-    ],
-    [
-     "Pages/Shrnutí.md",
-     1
-    ],
-    [
-     "tag:účty",
-     1
-    ],
-    [
-     "tag:nápad",
-     1
-    ],
-    [
-     "Images/Graf výdajů.md",
-     1
-    ],
-    [
-     "Tasks/Zaplatit fakturu.md",
-     1
-    ]
-   ],
-   "edges": [
-    "E4",
-    "E3",
-    "E1",
-    "E5",
-    "E8",
-    "E7",
-    "E12"
-   ],
-   "styles": {},
-   "total": 7,
-   "unfiltered": 10,
-   "hidden": 3,
-   "truncated": false,
-   "typeCounts": [
-    2,
-    1,
-    0,
-    1,
-    0,
-    0,
-    1,
-    1,
-    1,
-    0,
-    2,
-    1
-   ]
-  },
-  {
    "name": "plan-g-pages-off-d1",
    "req": {
     "centre": "Pages/Plán čtvrtletí.md",
@@ -2623,7 +2336,6 @@
     "hiddenTypes": [
      "page"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2716,7 +2428,6 @@
      "tag",
      "recept"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2766,7 +2477,6 @@
      "tag",
      "recept"
     ],
-    "hiddenKinds": [],
     "cap": 150,
     "showAll": false
    },
@@ -2794,48 +2504,6 @@
     1,
     1,
     5,
-    1
-   ]
-  },
-  {
-   "name": "plan-every-kind-off-d1",
-   "req": {
-    "centre": "Pages/Plán čtvrtletí.md",
-    "depth": 1,
-    "hiddenTypes": [],
-    "hiddenKinds": [
-     "link",
-     "relation",
-     "embed",
-     "tag"
-    ],
-    "cap": 150,
-    "showAll": false
-   },
-   "nodes": [
-    [
-     "Pages/Plán čtvrtletí.md",
-     0
-    ]
-   ],
-   "edges": [],
-   "styles": {},
-   "total": 1,
-   "unfiltered": 10,
-   "hidden": 9,
-   "truncated": false,
-   "typeCounts": [
-    2,
-    1,
-    0,
-    1,
-    0,
-    0,
-    1,
-    1,
-    1,
-    0,
-    2,
     1
    ]
   }

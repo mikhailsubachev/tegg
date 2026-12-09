@@ -3,7 +3,7 @@
 // an unreadable file is never rewritten; another program fixes it), AC-22 (the preset survives a relaunch), AC-23
 // (once with the helper process: outside changes reload the list only), FR-SYN-03 AC-23 (a synced atomic replace;
 // sync conflict copies are never touched), FR-SYN-06 AC-40 (only Save as, Update, Rename and Delete write, once each,
-// only `.tegg/graph.yml`) and FR-UX-08 AC-5 (the List view survives a relaunch). Interface docs/contracts/v1-graph.md
+// only `.tegg/graph.yml`; slice GR-1 retired FR-UX-08 AC-5, D-2831). Interface docs/contracts/v1-graph.md
 // §16.2, §16.4, §16.6 and ms3-shell §13.6 (the external helper). Always TEGG_TEST=1 with the G1 test clock, a temporary
 // Application Support and a temporary copy of the synthetic graph fixture plus tests/fixtures/graph-presets (D-62).
 // Written from the ACs and the contracts only (D-61). Shared helpers: app/e2e/helpers/capture.ts.
@@ -256,7 +256,6 @@ test('fr_syn_06_ac40_only_preset_actions_write_graph_yml', { timeout: 900_000 },
     cur = 'Bez štítků';
     await (await needStarting(d, 'Types', 'Tags')).click();
     await (await need(d, 'Revert', 3000)).click();
-    for (const v of ['List', 'Graph']) await (await need(d, v)).click();
     await (await need(d, 'Plán čtvrtletí, Page')).click();
     for (const k of ['right', 'left', 'down', 'up', 'escape', 'escape']) press(k);
     for (const m of ['Object preview: Hover to preview', 'Object preview: Off', 'Object preview: Click to preview']) { palette(m); await sleep(400); }
@@ -304,19 +303,3 @@ test('fr_syn_06_ac40_only_preset_actions_write_graph_yml', { timeout: 900_000 },
   } finally { await cleanup(c); }
 });
 
-// ------------------------------------------------------------------------------------------------ FR-UX-08 AC-5
-
-test('fr_ux_08_ac5_graph_list_switch_remembered', { timeout: 300_000 }, async () => {
-  await ready();
-  const c = fresh('ux08ac5', null);
-  try {
-    const before = tree(c.vault);
-    const d = await launch(c);
-    await (await need(d, 'List', 5000)).click();
-    assert.ok(await shown(d, 'Local graph as a list', 3000), 'the tree `Local graph as a list`');
-    assert.ok(await waitFor(() => full(c)?.view === 'list', 3000), 'ui-state.json: graph.full.view `list`');
-    const d2 = await relaunch(c, graphRoute('Daily/2026-10-07.md'));
-    assert.ok(await shown(d2, 'Local graph as a list', 5000), 'after a relaunch the next graph starts in List');
-    assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'no vault write');
-  } finally { await cleanup(c); }
-});

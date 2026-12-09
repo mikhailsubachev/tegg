@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-graph-among"
+description = "Enables the graph_among command without any pre-configured scope."
+commands.allow = ["graph_among"]
+
+[[permission]]
+identifier = "deny-graph-among"
+description = "Denies the graph_among command without any pre-configured scope."
+commands.deny = ["graph_among"]

@@ -227,6 +227,18 @@ export function PreviewPopover({ cur }: { cur: Current }) {
       setPos(kept ? { ...posRef.current!, maxH } : { left: Math.max(GAP, p.left - GAP - w), top: Math.max(GAP, Math.min(r.top, H - GAP - Math.min(h, maxH))), maxH });
       return;
     }
+    if (el?.closest('[data-preview-side="beside"]')) {
+      // The Graph display (CP-3, D-2888): right of the node with an 8 px gap, left of it when the right has no room,
+      // top aligned with the node, kept 8 px inside the window.
+      const maxH = H - 2 * GAP;
+      const hh = Math.min(h, maxH);
+      const right = r.right + GAP;
+      const leftSide = r.left - GAP - w;
+      const x = right + w <= W - GAP ? right : leftSide >= GAP ? leftSide : Math.max(GAP, Math.min(right, W - GAP - w));
+      const kept = inPlace.current && posRef.current;
+      setPos(kept ? { ...posRef.current!, maxH } : { left: x, top: Math.max(GAP, Math.min(r.top, H - GAP - hh)), maxH });
+      return;
+    }
     const below = H - GAP - (r.bottom + GAP);
     const above = r.top - GAP - GAP;
     const useAbove = h > below && above > below;
@@ -270,7 +282,7 @@ export function PreviewPopover({ cur }: { cur: Current }) {
   // ------------------------------------------------------------------ focus and closing (D-924)
   useEffect(() => {
     if (column) return;
-    if (cur.origin !== 'hover') box.current?.focus({ preventScroll: true });
+    if (cur.origin !== 'hover' && !cur.opts.keepFocus) box.current?.focus({ preventScroll: true });
     const outside = (e: PointerEvent) => {
       if (box.current?.contains(e.target as Node)) return;
       close('outside'); // the event goes on: the clicked control also acts (AC-11)

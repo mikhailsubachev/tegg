@@ -17,5 +17,4 @@ presets:
     barva: modrá
   - name: Jen vztahy
     hidden-types: []
-    hidden-kinds: [link, embed, tag]
 # konec

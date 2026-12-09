@@ -1269,7 +1269,7 @@ mod graphg1;
 mod related;
 pub use related::RelatedError;
 pub use tegg_index::{RelatedEntry, RelatedList, RelatedParams, RelatedReason};
-pub use tegg_index::{CancelFlag, EdgeKind, EdgeWay, GraphEdge, GraphError, GraphNode, GraphRequest, GraphResult, NodeId};
+pub use tegg_index::{AmongNode, AmongRequest, AmongResult, CancelFlag, EdgeKind, EdgeWay, GraphEdge, GraphError, GraphNode, GraphRequest, GraphResult, NodeId};
 #[cfg(any(test, feature = "test-hooks"))]
 pub use tegg_index::PauseHook;
 

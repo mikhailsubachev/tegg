@@ -115,6 +115,8 @@ const COMMANDS: &[&str] = &[
     "backup_reveal",
     // G1 (v1-graph §2).
     "graph_neighbourhood",
+    // GR-2 (v1-views part six §55.1).
+    "graph_among",
     // G3 (v1-graph §16.2).
     "graph_presets_get",
     "graph_presets_apply",

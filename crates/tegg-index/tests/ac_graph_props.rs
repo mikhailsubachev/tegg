@@ -251,16 +251,15 @@ fn case(w: &World, rng: &mut Rng) -> Case {
             hidden_types.push(t.to_string());
         }
     }
-    let mut hidden_kinds = Vec::new();
-    for k in [EdgeKind::Link, EdgeKind::Relation, EdgeKind::Embed, EdgeKind::Tag] {
-        if rng.chance(15) {
-            hidden_kinds.push(k);
-        }
+    // Slice GR (v1-graph §19.2, D-2845): the request has no kinds; the draws are kept so the other cases stay the same.
+    let hidden_kinds: Vec<EdgeKind> = Vec::new();
+    for _ in 0..4 {
+        let _ = rng.chance(15);
     }
     Case { centre: nfc(&w.objs[c].path), depth: 1 + rng.below(3) as u8, hidden_types, hidden_kinds }
 }
 fn ask(idx: &Index, c: &Case) -> Option<GraphResult> {
-    let r = GraphRequest { centre: c.centre.clone(), depth: c.depth, hidden_types: c.hidden_types.clone(), hidden_kinds: c.hidden_kinds.clone(), cap: 150, ..Default::default() };
+    let r = GraphRequest { centre: c.centre.clone(), depth: c.depth, hidden_types: c.hidden_types.clone(), cap: 150, ..Default::default() };
     let flag: CancelFlag = Default::default();
     idx.graph_neighbourhood(&r, &flag).ok()
 }

@@ -1,5 +1,5 @@
 // Slice G3 (docs/contracts/v1-graph.md §16.3, §16.5; R120; AP-933…AP-936): the graph's keyboard rules, pure: the arrow
-// rule over layout positions and R120's key table for a focused node or List row.
+// rule over layout positions and R120's key table for a focused node (slice GR-1 removed the List, §19.4.6).
 import type { Point } from './layout';
 import type { NodeKey } from './graphModel';
 
@@ -29,10 +29,10 @@ export function nearestInDirection(positions: Map<NodeKey, Point>, from: NodeKey
   return best?.k ?? null;
 }
 
-/** R120's key table for a key pressed with the focus on a node (`'node'`) or a List row (`'row'`); `null` for keys
- *  the graph doesn't take, and with ⌘, ⌃ or ⌥ held except ⌘⏎, ⌘⇧⏎ and ⌥Space (D-1107: ⇧ alone is fine). The List
- *  handles its tree keys (↑ ↓ ← → Home End) itself. */
-export function graphKeyAction(event: KeyLike, mode: PreviewMode, target: 'node' | 'row'): GraphKeyAction {
+/** R120's key table for a key pressed with the focus on a node; `null` for keys the graph doesn't take, and with ⌘, ⌃
+ *  or ⌥ held except ⌘⏎, ⌘⇧⏎ and ⌥Space (D-1107: ⇧ alone is fine). A second argument `'node'` is accepted and ignored
+ *  so earlier callers compile (v1-graph §19.4.6). */
+export function graphKeyAction(event: KeyLike, mode: PreviewMode, target?: 'node'): GraphKeyAction {
   void target;
   const meta = !!event.metaKey, ctrl = !!event.ctrlKey, alt = !!event.altKey;
   if (event.key === 'Enter') {

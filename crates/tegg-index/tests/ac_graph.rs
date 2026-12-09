@@ -459,27 +459,6 @@ fn fr_grp_02_ac2_hidden_types_are_not_walked() {
     }
 }
 
-#[test]
-fn fr_grp_02_ac3_connection_toggles_both_directions() {
-    let v = graph_vault();
-    let idx = index(&v);
-    let d = ok!(run(&idx, &GraphRequest { hidden_kinds: vec![EdgeKind::Relation], ..req(PLAN, 2) }), "Relations off, d2");
-    assert_eq!((d.nodes.len(), d.edges.len(), d.hidden), (16, 17, 3), "Relations off at depth 2: 16, 17, 3 hidden");
-    for gone in [JANA, PETR, VYDAJE] {
-        assert!(node(&d, &p(gone)).is_none(), "{gone} is hidden");
-    }
-    let style = |r: &GraphResult, a: NodeId, b: NodeId| edge(r, &a, &b).map(|e| e.style);
-    assert_eq!(style(&d, p(PLAN), p(ROZPOCET)), Some(EdgeKind::Link), "Plán–Rozpočet stays, drawn as link (D-973)");
-    assert_eq!(ways(&d, &p(PLAN), &p(ROZPOCET)).len(), 2, "its ways still list the hidden relation");
-    assert_eq!(style(&d, p(PLAN), p(UKOL)), Some(EdgeKind::Embed), "Plán–Úkol stays embed");
-    assert_eq!(style(&d, p(ZAPIS), p(ROZPOCET)), Some(EdgeKind::Embed), "Zápis–Rozpočet stays embed");
-    let f = ok!(run(&idx, &GraphRequest { hidden_kinds: vec![EdgeKind::Link], ..req(PLAN, 1) }), "Links off, d1");
-    assert_eq!(key_set(&f), [PLAN, ROZPOCET, SHRNUTI, GRAF, UKOL].iter().map(|s| nfc(s)).chain([tk("účty"), tk("nápad")]).collect(), "Links off: 7 nodes");
-    assert_eq!(f.hidden, 3, "Links off: 3 hidden (Zápis, Den and Recept, which links to Plán)");
-    let e = ok!(run(&idx, &GraphRequest { hidden_kinds: vec![EdgeKind::Tag], ..req(PLAN, 1) }), "Tags kind off, d1");
-    assert_eq!((e.nodes.len(), e.edges.len(), e.hidden), (8, 8, 2), "Tags kind off: 8, 8, 2 hidden");
-}
-
 // ------------------------------------------------------------------------------------------------ FR-GRP-07
 
 #[test]
@@ -515,8 +494,8 @@ fn fr_grp_07_ac3_degree_ignores_filters_templates_and_trash() {
     let v = graph_vault();
     let idx = index(&v);
     let r = ok!(
-        run(&idx, &GraphRequest { hidden_types: vec!["tag".into()], hidden_kinds: vec![EdgeKind::Relation], ..req(PLAN, 2) }),
-        "Plán d2 with Tags and Relations hidden"
+        run(&idx, &GraphRequest { hidden_types: vec!["tag".into()], ..req(PLAN, 2) }),
+        "Plán d2 with Tags hidden"
     );
     assert_eq!(node(&r, &p(ROZPOCET)).map(|n| n.degree), Some(6), "Rozpočet stays at 6 with filters");
     let link = "---\ntype: page\ntitle: Odkaz\n---\nViz [[Rozpočet 2027]].\n";

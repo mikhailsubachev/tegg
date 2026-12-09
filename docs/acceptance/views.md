@@ -2173,7 +2173,7 @@ Grouped by **Modified**, sort `Modified ↓`:
 - Month: `This month · November 2026` 6; `October 2026` 3; `September 2026` 1; `August 2026` 2; `June 2026` 2; `March 2026` 1; `January 2026` 1; `December 2025` 1.
 - Year: `This year · 2026` 16; `2025` 1.
 
-## FR-QRY-05 Grouping by a date (part six)
+### FR-QRY-05 Grouping by a date (part six)
 
 - **AC-52** **The Group menu's dates and periods (R239; D-2678, D-2683; T1).** On the base `Výborné knihy` tab:
   1. `Group` opens the menu: `None` (checked), `Author`, `Status`, `Rating`, `Genres`, `Tags`, heading `Dates`, `Finished`, `Created`, `Modified`. No `Finished by` part.
@@ -2209,7 +2209,7 @@ Grouped by **Modified**, sort `Modified ↓`:
 
   *(L5; L1 for the fence bytes)* Test: `fr_qry_05_ac57_a_blocks_period_and_the_fence`
 
-## FR-TYP-09 `All <plural>` (part six)
+### FR-TYP-09 `All <plural>` (part six)
 
 - **AC-39** **The period is kept on this Mac (D-2178, D-2679).** On `All Books`, `Group` › `Finished`, then `Year`, writes no vault file; `ui-state.json` `allView.book` reads `{ view, groupBy: "finished", groupPeriod: false, groupPer: "year", lanes }`. After a relaunch the tab shows R241's year groups.
 
@@ -2217,11 +2217,27 @@ Grouped by **Modified**, sort `Modified ↓`:
 
 ## Other requirements (part six)
 
-- **FR-SYN-06 AC-60** **Minimal writes (T1).** The AC-52 tour writes `book.yml` exactly once per changed period or date and nothing else; no other file's bytes, mtime or inode change. *(L4, L5)* Test: `fr_syn_06_ac60_date_group_writes_are_minimal`
-- **NFR-PERF-07 AC-9** **Grouped by day on the 5,000-note vault.** `All Pages` grouped by Modified per day as a Table opens and redraws after an external edit within NFR-PERF-07's grouped-table target (part five's AC-8 numbers). *(L6, nightly)* Test: `nfr_perf_07_ac9_day_groups_on_5000_notes`
-- **FR-UX-05 AC-32** **Themes.** The current group's tint, bar and badge meet the contrast rules of part five in light and dark, on a Table header and a Wall lane. *(L5)* Test: `fr_ux_05_ac32_current_period_in_both_themes`
-- **FR-UX-08 AC-32** **Accessibility.** The current header has `aria-current="date"`; its chevron's accessible name starts with the badge (`This month, November 2026, 0 books`); the period radio group is named `Finished by` and reachable with the keyboard. *(L5)* Test: `fr_ux_08_ac32_current_period_is_announced`
-- **NFR-OTH-02 AC-30** **Strings.** The badge words, `Dates`, `<Name> by`, `Schedule`, `Day`, `Week`, `Month`, `Year`, the tooltip, `week {n}` come from the catalog; month and weekday names come from the UI language (`en-GB`, as D-574's `Long`), never from the region, so `cs` still reads `Thu 19 Nov`. *(L1)* Test: `nfr_oth_02_ac30_date_group_strings`
+Headings and IDs per D-2878 and D-2895: the four IDs first written here as FR-SYN-06 AC-60, FR-UX-05 AC-32, FR-UX-08 AC-32 and NFR-OTH-02 AC-30 are also IDs in `android-sync.md`; they are now FR-SYN-06 AC-64, FR-UX-05 AC-35, FR-UX-08 AC-38 and NFR-OTH-02 AC-33, their tests renamed under `AC-Test-Change`.
+
+### FR-SYN-06 Minimal writes (part six)
+
+- **AC-64** **Minimal writes (T1).** The AC-52 tour writes `book.yml` exactly once per changed period or date and nothing else; no other file's bytes, mtime or inode change. *(L4, L5)* Test: `fr_syn_06_ac64_date_group_writes_are_minimal`
+
+### NFR-PERF-07 Grouped by day (part six)
+
+- **AC-9** **Grouped by day on the 5,000-note vault.** `All Pages` grouped by Modified per day as a Table opens and redraws after an external edit within NFR-PERF-07's grouped-table target (part five's AC-8 numbers). *(L6, nightly)* Test: `nfr_perf_07_ac9_day_groups_on_5000_notes`
+
+### FR-UX-05 Themes (part six)
+
+- **AC-35** **Themes.** The current group's tint, bar and badge meet the contrast rules of part five in light and dark, on a Table header and a Wall lane. *(L5)* Test: `fr_ux_05_ac35_current_period_in_both_themes`
+
+### FR-UX-08 Accessibility (part six)
+
+- **AC-38** **Accessibility.** The current header has `aria-current="date"`; its chevron's accessible name starts with the badge (`This month, November 2026, 0 books`); the period radio group is named `Finished by` and reachable with the keyboard. *(L5)* Test: `fr_ux_08_ac38_current_period_is_announced`
+
+### NFR-OTH-02 Strings (part six)
+
+- **AC-33** **Strings.** The badge words, `Dates`, `<Name> by`, `Schedule`, `Day`, `Week`, `Month`, `Year`, the tooltip, `week {n}` come from the catalog; month and weekday names come from the UI language (`en-GB`, as D-574's `Long`), never from the region, so `cs` still reads `Thu 19 Nov`. *(L1)* Test: `nfr_oth_02_ac33_date_group_strings`
 
 ## Real-app tests (part six; D-382)
 
@@ -2239,3 +2255,346 @@ Grouped by **Modified**, sort `Modified ↓`:
 | AP-2139 | **The current period when the filters exclude it** (a view of books finished in 2025). | Still shown, empty (D-2682 says always). | Shown only when the filters could match it. | R240 |
 | AP-2140 | **Zobrazení block 5, `Seskupeno podle data.yml` and other plain date `group_by`s.** They were broken and now group per month (D-2679), so vaults that had one draw differently with no write. | Accept: no migration and no notice. | Keep a plain date `group_by` broken; only the map form groups. | AC-56, part five R228 |
 | AP-2141 | **Changed AC tests.** "Existing criteria this slice changes (part six)" lists them. | Approve them as one decision. Each changes in the commit that builds this part with `AC-Test-Change: grouping by date per day, week, month or year (D-2678…D-2683); approved-by: owner` (D-2684 adds D-2684 to the range). | Decide per test. | tests listed |
+
+---
+---
+
+# Part seven: slice GR-2, a Graph display on type-page views (D-2838…D-2844)
+
+Slice **GR-2** of the graph redesign (plan `docs/plans/gr-graph-redesign-plan.md` §1.3; owner decisions D-2838…D-2846, BRD v1.364). It builds after GR-1 ([graph.md part four](graph.md#part-four-slice-gr-1-the-redesign-and-the-removals-d-2830d-2846)), whose look it reuses. Boards: `design/edit-note-page/Views.dc.html` X1 (the Graph display, after H3), B (`New view` with Graph), G (no Graph in a query block); `ViewsDark`. Where a board and a decision differ, the decision wins: board X1 calls Graph "a fifth display", the plan and D-2838 a fourth (AP-2290).
+
+**Status: approved, 2026-12-09.** The owner accepted AP-2272…AP-2292 (end of this part) as proposed: D-2859…D-2879 (BRD v1.365). Contract: `docs/contracts/v1-views.md` part six (approved: CP-1…CP-9 → D-2886…D-2894; `graph_among`, D-2845) and `docs/contracts/v1-graph.md` §19; the contract's AC fixes AF-1…AF-4 (D-2895, BRD v1.366) are applied in FR-QRY-07 AC-43, AC-45, FR-UX-03 AC-65 and part six's IDs.
+
+Decisions this part carries out:
+- **D-2838**: at most 150 results drawn, most connected first, D-912's banner, `Show all` up to 1,000.
+- **D-2839**: `view: graph` per usage (a `views:` item) or as the query's default; `All <plural>` keeps it on this Mac (D-2178).
+- **D-2840**: a query block and `query/<name>` reading `view: graph` draw a Table, keep the key and offer no Graph.
+- **D-2841**: nodes are only the results (after the filters and the tag filter); edges are every kind alike, one per pair; no tag pills or other objects; results linked to no other result sit at the edge; no centre.
+- **D-2842**: Tab lands on the most connected result; arrows, Return, ⌘Return, ⌘⇧Return, `+ − 0`, Esc as D-916; no `C`.
+- **D-2843**: NFR-PERF-11's 300 ms p95 for 150 results (225 ms on the reference machine, D-59).
+- **D-2844**: the zoom resets; size by links follows the full view's setting; nothing new is stored.
+- **D-2845**: `graph_among(paths, cap)` in `tegg-index`: the edges between the given objects, their vault-wide degrees and a truncated flag.
+
+**Scope.** FR-QRY-07 (the display on type-page views), FR-QRY-05 (the drawing), FR-QRY-06 and FR-FMT-06 (the query page and blocks reading `view: graph`), FR-TYP-09 (`All <plural>`), FR-TYP-01 (Type settings › Views), NFR-PERF-11 (150 results), and GR-2's pieces of FR-QRY-09, FR-LNK-12, FR-FMT-07, FR-FMT-12, AR-07, FR-SYN-06, FR-STO-07, FR-UX-03, FR-UX-05, FR-UX-08 and NFR-OTH-02. Reference tables R247…R251.
+
+**Out of scope:** the Android phone (slice AND-5; how the phone reads `view: graph` until then is AP-2289); a Graph display in a query block or on `query/<name>` (D-2840); depth, a centre or `C` (D-2841, D-2842); a `Size nodes by links` control on the type page (D-2844); how an older Tegg reads `view: graph` (plan §2): no criterion, since no automated test runs an older build.
+
+**Risk tiers.**
+- **T1, data loss**: a display write that changes more than the item's `view` line; a block or `query/<name>` that rewrites or drops `view: graph` because it can't draw it (D-2840); a write of `sort`, `group_by` or `columns` while they are hidden. Marked **(T1)**; bytes, mtime and inode.
+- **T2, silently wrong data**: a node that isn't a result (an author, a tag, a template, a trashed book), a missing edge or an edge to a non-result, two edges for one pair, a cap that drops a more connected result than one it keeps, `Show all` drawing a partial set.
+
+**Test layers, clock and fixtures** as part five: clock `2026-11-19T10:00:00+01:00`, Europe/Prague, region `cs`, 1,440 × 900, sidebar open, right panel closed, `preview.mode = click` stored (D-1164's test rule), no `graph` and no `allView` entry in `ui-state.json` (so size by links is on, D-2832).
+- Base `tests/fixtures/vaults/views/`.
+- **Overlay** `tests/fixtures/vaults/views-graph/` (new, synthetic, D-50; README there): copy the base, then the overlay, then `new-empty/.tegg/`. It replaces `.tegg/types/book.yml` and adds two books, two queries, a template and a note; nothing else. It is not combined with the other overlays.
+- The **Svazky generator** of the overlay README writes 160 (or 1,100) books into the temporary copy for the cap criteria only.
+
+New test files (proposal for the contract): L1 `app/test/views_graph_model.ac.test.ts` (offered displays, effective display per place, cap and order, footer, unlinked placement), `app/test/views_graph_catalog.ac.test.ts`; L4 `crates/tegg-index/tests/ac_graph_among.rs`, `crates/tegg-core/tests/ac_views_graph.rs` (bytes); L5 `app/webkit/views_graph.ac.test.ts`; L6 `app/e2e/views_graph.ac.test.ts`, benchmark `app/e2e/nfr_perf_11_views_graph.ac.test.ts`.
+
+| Short | Path | Notes |
+| --- | --- | --- |
+| book.yml (overlay) | `.tegg/types/book.yml` | line 13 `views:`, then 14 `  - Rozečtené`, 15 `  - Přečtené 2026`, 16 `  - name: Výborné knihy`, 17 `    view: graph`, 18 `    group_by: author`, 19 `  - Propojené knihy`, 20 `  - Svazky`; `attributes:` on line 21 |
+| Atlas | `Books/Atlas mlhy.md` | id `…41`; Reading, Excellent, author Eva Lindová; `inspirace: "[[Cizí přístavy]]"` (a key without a definition, D-971); body links Mapa bez severu and `[[Noční vlak\|nočnímu vlaku]]`, embeds `![[Čarovná mapa]]`, links itself, `[[Neexistující kniha]]` and Eva Lindová; modified `2026-11-17T21:00:00+01:00` |
+| Mlhy | `Books/Mlhy nad Vltavou.md` | id `…42`; To read, author Lucie Horká, `tags: [doporučené]`; `předloha: "[[Dům u řeky]]"`; body links and embeds Atlas; modified `2026-11-17T08:00:00+01:00` |
+| Propojené knihy | `.tegg/queries/Propojené knihy.yml` | `has_none_of [odloženo]`, title ↑, `limit: 10`, `view: graph`, `columns: [author, status]` |
+| Svazky | `.tegg/queries/Svazky.yml` | `tags has_any_of [svazek]`, title ↑, `limit: 50`, `view: graph`, `columns: [author, status]` |
+| Šablona knihy | `_templates/Book/Kniha.md` | links Mapa bez severu and Noční vlak; never a node, never an edge |
+| Graf v poznámce | `Pages/Graf v poznámce.md` | id `…43`; block 1 (lines 10…12) `saved: Propojené knihy`; block 2 (lines 16…19) `saved: Rozečtené`, `view: graph` |
+
+---
+
+## Existing criteria this slice changes (part seven)
+
+These criteria aren't edited here. Each test changes in the commit that builds GR-2, with the trailer `AC-Test-Change: slice GR-2 adds a Graph display on type-page views (D-2838…D-2844); approved-by: owner` (AP-2292). The test author confirms the list with `./verify coverage`.
+
+| Criterion | Change | Replaced by |
+| --- | --- | --- |
+| R220 `view` values (`list`, `table`, `wall`; "any other value is broken") | `graph` is valid in a query file and a `views:` item; a block's or the query page's `graph` is drawn as a Table, not broken (D-2840) | R249 |
+| R223 display switch ("three `button`s") | four on a type page's view tabs and `All <plural>`; three in a block and on `query/<name>` | R247 |
+| R227 commands and catalog (exact sets) | `display.graph` and R251's keys added | R251 |
+| R228 `type/book` tabs, Type settings › Views (overlay forms) | unchanged on the `views-display` overlay; Graph forms are R250's | R250 |
+| FR-QRY-07 AC-32 ("`New view` holds exactly `Table`, `List`, `Wall`") | on a type page it holds `Table`, `List`, `Wall`, `Graph` | FR-QRY-07 AC-39 |
+| FR-QRY-07 AC-33 (`data-view-kind` values `table`, `wall`, `list`) | `graph` is a further value | FR-QRY-07 AC-37 |
+| FR-QRY-05 AC-32 (if its test asserts exactly three buttons in `Display`) | four on a tab | FR-QRY-07 AC-37 |
+| FR-UX-03 AC-56 (exact command id sets) | `display.graph` added | FR-UX-03 AC-66 |
+| FR-UX-08 AC-27 (the display switch read with three buttons) | four on a type page | FR-UX-08 AC-36 |
+| NFR-OTH-02 AC-25 (exact key sets) | R251's keys added | NFR-OTH-02 AC-32 |
+| FR-TYP-01 AC-29 (Type settings › Views names: Table, List, Wall forms) | adds `Graph` | FR-TYP-01 AC-30 |
+| android-phone.md views criteria that read a `view` value (FR-QRY-05 AC-51 and its phone frames) | per AP-2289 (proposal: `graph` drawn as a Table on the phone, the key kept) | AP-2289 |
+
+Expected not to change: every other criterion of parts one to six (no file of the base or of the other overlays holds `view: graph`).
+
+---
+
+## Reference tables (part seven)
+
+### R247. The Graph display (FR-QRY-07, FR-QRY-05; boards X1, B; D-2838…D-2844)
+
+| Part | Rules |
+| --- | --- |
+| Where | Every view tab on a type page (`type/<key>`), `All <plural>` included (D-2839); the Tasks page per AP-2288. Never in a query block or on `query/<name>` (D-2840). |
+| Display switch | On a type page: the `group` `Display` with four `button`s `List`, `Table`, `Wall`, `Graph`, in that order (AP-2290); `Graph`'s icon and tab icon `data-view-kind="graph"` per AP-2284. Elsewhere R223's three. Choosing writes per R249. |
+| `New view` (board B) | On a type page the group `New view` holds `Table`, `List`, `Wall`, `Graph`. `Graph` + `Done` creates the query with `view: graph` and no `group_by`, `lanes` or `columns` line (AP-2285). |
+| Toolbar while Graph shows | `Filter <plural>…`, `Filter by tag`, the display switch, `View actions`. **No** `Group` button, sort button or `Columns` (D-2841, board X1); the usage's `sort`, `group_by`, `lanes`, `lane_order`, `columns` and `widths` are kept untouched. No `Size nodes by links` control (D-2844). |
+| Canvas | An SVG `role="group"` (name and description per AP-2283) with the zoom buttons `Zoom in`, `Zoom out`, `Fit to screen`; size per AP-2279. A plain wheel pans, ⌘-wheel and pinch zoom around the pointer (D-1169, AP-2279). |
+| Nodes and edges | GR-1's look (graph.md R242…R244): tiles up to 14 drawn nodes, dots above, sizes by vault-wide degree when `graph.full.sizeByLinks` is on (missing = on), labels by priority with no centre (AP-2281), 1 px edges with no arrowheads, one per pair, the highlight in the accent and the rest at 25 %. No `[data-centre-ring]`, no node with `data-size-step="centre"`, no `data-depth`. |
+| Layout | Seeded and deterministic; results linked to another result are laid out by the force layout; results linked to none sit at the edge (AP-2280). The first paint fits every node with a 24 px margin; the zoom is never stored (D-2844). |
+| Footer | `[data-graph-footer]` under the canvas (board X1), per AP-2276: `<n> <noun> · <u> not linked to another · <mode hint>`; the middle part is left out when `<u>` is 0. |
+| Preview | Per AP-2278: slice P's popover beside the node, its first line `<Type> · <n> connections`, no connection phrase, `Open`; no `Center graph here`, no `In full graph`. |
+| Input | R120's table for nodes except: no `C`; Tab into the canvas lands on the most connected result (AP-2272); the second Esc moves the focus to the selected view tab (AP-2282). |
+
+### R248. What is drawn (FR-QRY-05; D-2838, D-2841, D-2845; AP-2272…AP-2275)
+
+1. The UI runs the view's query as for a Table (filters, the type fixed to the page's type, the tag filter and the text in `Filter <plural>…`, AP-2274), **without** `limit` (AP-2273), and passes the result paths in the view's sort order to `graph_among(paths, cap: 150)`.
+2. `graph_among` returns every edge between two given paths, of every kind of graph.md R108 (link, relation, embed; a date link to a Daily Note when the type is Daily Note), one per pair with every kind and direction listed; never an edge to a path not given; no tag nodes (D-2841). Not edges: graph.md R108's list (unresolved links, self-links, `_templates/`, `.trash/`). It returns each path's vault-wide degree (graph.md R113, D-975) and `truncated`.
+3. **The cap** (D-2838): with more than 150 results, keep the 150 with the highest vault-wide degree, ties by the view's order (AP-2272); `truncated` is true and the banner of AP-2277 shows. `Show all` draws every result when there are at most 1,000; it isn't remembered (D-912).
+4. No results: AP-2275's empty state.
+
+### R249. Where `view: graph` is read and written (FR-FMT-06, FR-QRY-06, FR-TYP-09; D-2839, D-2840; AP-2287)
+
+| Place | Reads `view: graph` as | Its display switch | Choosing Graph writes | Choosing another display |
+| --- | --- | --- | --- | --- |
+| A view tab on a type page | Graph | four buttons, `Graph` pressed | the item's `view: graph` (R221's item rules) | replaces only the item's `view` line |
+| `All <plural>` | Graph | four buttons | `ui-state.json` `allView[<type key>].view: "graph"`, no vault file | `allView` only |
+| A query block in a note (own or the query's `view: graph`) | a **Table** (with the effective grouping and columns), no notice | three buttons, `Table` pressed | not offered | `List` / `Wall` replace the fence's own `view: graph` (or insert their own line when the `graph` is the query's); choosing `Table` writes nothing (AP-2287) |
+| `query/<name>` with `view: graph` | a **Table**, no notice | three buttons, `Table` pressed | not offered | `List` / `Wall` replace the file's `view: graph`; `Table` writes nothing (AP-2287) |
+| Any write that doesn't change `view` | — | — | — | the `view: graph` line keeps its bytes (T1) |
+
+### R250. Expected results on the overlay (T2; test clock, `cs`)
+
+| Where | Expected |
+| --- | --- |
+| `type/book` tabs | `All Books` (table), `Rozečtené` (wall), `Přečtené 2026` (table), `Výborné knihy` (graph), `Propojené knihy` (graph), `Svazky` (graph), then `Add view`. |
+| Edges among all 19 books | 6: Atlas–Mapa bez severu {link Atlas→Mapa}; Atlas–Noční vlak {link}; Atlas–Čarovná mapa {embed}; Atlas–Cizí přístavy {relation `inspirace`}; Mlhy–Atlas {link Mlhy→Atlas, embed Mlhy→Atlas}; Mlhy–Dům u řeky {relation `předloha`}. Not edges: Mapa–Noční vlak (only through Čtení 2026 and the template), Mapa–Dům–Mlhy (a shared tag), Atlas's self-link and `[[Neexistující kniha]]`, every author link. |
+| Vault-wide degrees | Atlas 6 (`medium`); Mapa bez severu 4, Mlhy 4; Noční vlak 3, Dům u řeky 3; Čarovná mapa 2, Cizí přístavy 2; every other book ≤ 2 (`small`). |
+| `All Books` as Graph | 19 dots (Atlas 14 px, the others 10), 6 edges, 12 results not linked to another. Footer `19 Books · 12 not linked to another · click to preview, double-click to open` (AP-2276). |
+| `Propojené knihy` tab | 18 dots (no `odloženo`; `limit: 10` not applied, AP-2273), 6 edges, 11 unlinked. |
+| `Výborné knihy` tab | 4 tiles: Atlas 32 px, Mapa, Cizí, Čarovná 28 px; 3 edges; footer `4 Books · click to preview, double-click to open`. |
+| `Rozečtené` switched to Graph | 7 tiles: Noční vlak, Světla přístavu, Účetní ze Žižkova, Dům u řeky, Kniha o horách, Atlas, Mlhy; 3 edges (Atlas–Noční vlak, Mlhy–Atlas, Mlhy–Dům); 3 unlinked (Světla, Účetní, Kniha o horách). |
+| `Svazky` without the generator | no results: AP-2275's empty state |
+| `Svazky` with 160 generated | 150 drawn: Svazek 001…150; not 151…160 (degree 1: only the tag); 149 edges; banner with `Show all` (AP-2277); `Show all` → 160 nodes, 149 edges |
+| `Svazky` with 1,100 generated | the same 150 and 149 edges; the banner without `Show all` |
+| Graf v poznámce block 1 | a Table of 10 rows by title: Atlas mlhy, Cizí přístavy, Čarovná mapa, Čtvrtá zima, Dům u řeky, Kniha o čaji, Kniha o horách, Mapa bez severu, Mlhy nad Vltavou, Noční vlak; columns Title, Author, Status |
+| Graf v poznámce block 2 | a Table grouped by Status: `Reading` 4 (Noční vlak, Atlas mlhy, Účetní ze Žižkova, Světla přístavu), `To read` 3 (Mlhy nad Vltavou, Dům u řeky, Kniha o horách); no `Read` group; no notice |
+| `query/Propojené knihy` | block 1's Table |
+| Type settings › Views | `All Books` `Default · always first`, `Rozečtené` `Wall · by Status`, `Přečtené 2026` `Table`, `Výborné knihy` `Graph`, `Propojené knihy` `Graph`, `Svazky` `Graph` (AP-2286) |
+
+### R251. Commands and strings (FR-UX-03, NFR-OTH-02; AP-2276…AP-2284)
+
+Command (palette only, no shortcut, `needsVault: true`, section `view`): `display.graph` `Display as graph`, listed on a view tab and `All <plural>` of a type page when the effective display isn't Graph; never on a block or `query/<name>`. While Graph shows, `Group by…`, `Remove grouping`, `Switch lanes`, `Reset lane order`, the lane moves and the sort and column commands aren't listed.
+
+While Graph is the shown display, `Use the query's grouping`, `Use the query's sort` and `Use the query's columns` are not listed and do nothing if run, as `Group by…` and the sort and column commands (D-2900; QA review `qa/reviews/slice-gr-build.md` finding 1).
+
+An error of `graph_among` other than `Cancelled` and `NotReady` shows the same `graph.error` `Couldn't draw the graph. Try again.` (`role="alert"`) in place of the canvas, the footer hidden (D-2902, D-2903).
+
+New catalog keys (texts per the APs named):
+- `views.kind.graph` `Graph`; `cmd.displayGraph` `Display as graph` (AP-2284).
+- `viewGraph.footer` `{count} {noun}`; `viewGraph.unlinked` `{count} not linked to another`; `viewGraph.hint.click` `click to preview, double-click to open`; `viewGraph.hint.hover` `hover to preview, click to open`; `viewGraph.hint.off` `click to open` (AP-2276).
+- `viewGraph.tooMany` `{count} {noun} in this view.`; `viewGraph.showing` `Showing the {shown} most connected.`; `viewGraph.tooManyOver` `Too many to show at once: filter the view.`; `viewGraph.shownAll` `Showing all {count} {noun}.` (AP-2277). `graph.showAll` is reused.
+- `viewGraph.canvas` `Graph of {view}: {count} {noun}`; `viewGraph.canvas.help` `Use the arrow keys to move between results.`; `viewGraph.a11y.node` `{connections}. {position}.` (AP-2283). `graph.a11y.name`, `graph.a11y.position`, `graph.connectionsCount`, `graph.zoomIn`, `graph.zoomOut`, `graph.fit`, `graph.preview.connections` are reused.
+- `typeSettings.viewKindGraph` `Graph` (AP-2286).
+
+---
+
+### FR-QRY-07 A Graph display on type-page views (D-2838…D-2844; adds to AC-1…AC-36)
+
+- **AC-37** **Where Graph is offered (R247, R249; D-2839, D-2840; AP-2288).**
+  1. On the base `type/book`, every view tab's `Display` group holds `List`, `Table`, `Wall`, `Graph` in that order, and so does `All Books`; on `type/autor` the same.
+  2. Čtení 2026's three blocks and `query/Přečtené 2026` hold `List`, `Table`, `Wall` only.
+  3. On the overlay the tab icons are R250's (`data-view-kind` `table`, `wall`, `table`, `graph`, `graph`, `graph`).
+  4. Opening the overlay's `type/book` and each tab writes nothing.
+
+  *(L5; L1 for the offered displays)* Test: `fr_qry_07_ac37_graph_is_offered_on_type_pages_only`
+- **AC-38** **Choosing Graph on a tab writes its item (R249; D-2839; T1).** On the base fixture, tab `Přečtené 2026` (Table):
+  1. `Graph` writes `book.yml` once: line 13 becomes `views:` / `  - Rozečtené` / `  - name: Přečtené 2026` / `    view: graph` / `  - Výborné knihy`; every other byte, `Přečtené 2026.yml` and Čtení stay byte-, mtime- and inode-identical.
+  2. Within 300 ms the tab draws 8 tiles, 0 edges, footer `8 Books · 8 not linked to another · click to preview, double-click to open`.
+  3. `Graph` again writes nothing. `Table` replaces only `    view: graph` by `    view: table`. `Use the query's display` gives the base bytes back.
+  4. On the overlay, `Graph` on tab `Rozečtené` replaces line 14 `  - Rozečtené` by `  - name: Rozečtené` / `    view: graph` and draws R250's 7 tiles and 3 edges; `Rozečtené.yml` is untouched.
+
+  *(L5; L4 for the bytes)* Test: `fr_qry_07_ac38_graph_on_a_tab_writes_its_item`
+- **AC-39** **`New view` › `Graph` (board B; AP-2285; T1).**
+  1. On `type/autor`, `Add view`'s group `New view` holds exactly `Table`, `List`, `Wall`, `Graph`.
+  2. `Graph` + `Done` creates `New view.yml` with FR-QRY-07 AC-4 (b)'s bytes except that `view: table` becomes `view: graph` and there is no `columns` line; no `group_by` or `lanes`. Then `autor.yml` gets `views: [New view]` as in AC-4 (b), and the tab draws a graph.
+  3. On `type/book` it creates `types: [book]`, `view: graph`, with no `group_by`, `lanes` or `columns`.
+
+  *(L5; L4 for the bytes)* Test: `fr_qry_07_ac39_new_view_offers_graph`
+- **AC-40** **`graph_among` (R248; D-2841, D-2845; T2).** On the overlay:
+  1. Given the 19 book paths (in any order), it returns exactly R250's 6 edges with their kinds and directions (relations with their key), each pair once, and R250's degrees.
+  2. Given only Rozečtené's 7 paths: 3 edges; given Výborné knihy's 4: 3 edges.
+  3. No edge has an end outside the given paths: Autoři, Čtení 2026, `_templates/Book/Kniha.md`, `.trash/Books/Smazaná kniha.md` and the tag `doporučené` are never ends; a path under `_templates/` or `.trash/` passed in is ignored.
+  4. With 160 Svazky passed and `cap: 150`: `truncated` true and the kept set is Svazek 001…150; with `cap: 1000`, 160 and `truncated` false.
+  5. Two calls and a call after an index rebuild give identical answers. It lives in `tegg-index` without desktop-only dependencies (architecture-rules AR-03). A new request from the same window cancels the running one, as `graph_neighbourhood` (graph.md FR-GRP-01 AC-9).
+
+  *(L4; L0 for AR-03; L2: for random vaults and path sets, every returned edge joins two given paths and equals the brute-force edges of R108)* Test: `fr_qry_07_ac40_graph_among_edges_degrees_cap`
+- **AC-41** **Nodes are only the results (R248; D-2841; AP-2274; T2).** On the overlay:
+  1. `All Books` as Graph draws exactly 19 `[data-graph-node]`s whose `data-path`s are the 19 book paths, and 6 `[data-graph-edge]`s; no node for an author, a page, a tag, the template or the trashed book; no pill.
+  2. Typing `mlh` in `Filter Books…` leaves Atlas mlhy and Mlhy nad Vltavou and the edge between them; clearing it restores 19.
+  3. The tag filter `doporučené` leaves Mapa bez severu, Dům u řeky and Mlhy (1 edge, Mlhy–Dům; Mapa unlinked).
+  4. Tab `Výborné knihy` draws R250's 4 nodes and 3 edges.
+
+  *(L5)* Test: `fr_qry_07_ac41_nodes_are_only_the_results`
+- **AC-42** **No centre; unlinked results at the edge (R247; D-2841; AP-2280; T2).** On `All Books` as Graph: no `[data-centre-ring]`, no `data-size-step="centre"`, no `data-depth`; each of the 12 unlinked results is farther from the layout's centre than every one of the 7 linked results (mark centres, layout units), and they are evenly spaced on one circle (± 1 px, ± 1°) in the view's order clockwise from the top. Two page loads give the same positions (± 0.01 px). *(L1 with the real d3-force; L5)* Test: `fr_qry_07_ac42_no_centre_unlinked_at_the_edge`
+- **AC-43** **GR-1's look (graph.md R242…R244; AP-2281).**
+  1. `Výborné knihy`: 4 tiles with their type icon, Atlas 32 px, the others 28 px.
+  2. `All Books`: 19 dots in `--type-purple`, Atlas 14 px, the others 10, no icon.
+  3. With `graph.full.sizeByLinks: false` stored, every node is 28 px (tiles) or 10 px (dots).
+  4. Every edge is 1 px `--muted` with `stroke-opacity` 0.5 and no marker (AP-2281).
+  5. Labels follow graph.md R243 with every result at depth 1's style (`--text`, 500, cut at 22 characters); invariants 2 and 3 of graph.md FR-GRP-05 AC-10 hold at 50 %, 100 % and 250 %; at least one label is shown.
+  6. Selecting Atlas highlights its 5 edges in the accent (its sixth link, to Eva Lindová, isn't a result; D-2895) and dims the other 13 nodes to 0.25 (graph.md R244).
+
+  *(L5 computed styles)* Test: `fr_qry_07_ac43_graph_display_uses_gr1_look`
+- **AC-44** **The footer (R247; board X1; AP-2276).** R250's footers on `All Books` and `Výborné knihy`; `Rozečtené` as Graph `7 Books · 3 not linked to another · click to preview, double-click to open`. With `preview.mode = hover`, the hint reads `hover to preview, click to open`; with `off`, `click to open`. Region `cs` and `en-US` give the same digits for these counts; `1,100` groups by the region. *(L5; L1 for the text)* Test: `fr_qry_07_ac44_footer_counts_and_hint`
+- **AC-45** **The cap and `Show all` (R248; D-2838, D-912; AP-2272, AP-2273, AP-2277; T2).** With the Svazky generator (160):
+  1. Tab `Svazky` draws 150 nodes (Svazek 001…150) and 149 edges, and the `status` banner `160 Books in this view.` `Showing the 150 most connected.` with `Show all`; Svazek 151…160 are not drawn. `limit: 50` is not applied.
+  2. `Show all` draws 160 nodes and 149 edges with `Showing all 160 Books.`; switching to `All Books` and back, or reopening the page, draws 150 again; `ui-state.json` holds no show-all value.
+  3. With 1,100 generated: the same 150 and the banner `1 100 Books in this view.` (region `cs`, a no-break space; `1,100` under `en-US`; D-2895) `Too many to show at once: filter the view.`, no `Show all`.
+
+  *(L4 for the kept set; L5)* Test: `fr_qry_07_ac45_cap_and_show_all`
+- **AC-46** **Click previews, double-click opens (R247; FR-GRP-03; AP-2278).** On `All Books` as Graph, click mode:
+  1. A click on Atlas selects it, highlights it and opens slice P's popover `Preview: Atlas mlhy` (`data-preview-path="Books/Atlas mlhy.md"`) with `Book · 6 connections`, no connection phrase, `Open`; no `Center graph here` or `In full graph`. A click on Mlhy replaces it; a click on empty canvas closes it and clears the selection. Nothing is written; no `nav_opened`.
+  2. A double-click on Atlas opens `note/Books/Atlas mlhy.md` with one `nav_opened`; Back returns to `type/book` with `All Books` selected and Graph drawn. ⌘-double-click does the same in place (D-970).
+
+  *(L5)* Test: `fr_qry_07_ac46_click_previews_double_click_opens`
+- **AC-47** **Sort, Group and Columns hidden and kept (R247; D-2841; T1).** On the overlay's `Výborné knihy` (own `view: graph`, `group_by: author`):
+  1. The toolbar holds `Filter Books…`, `Filter by tag`, the display switch and `View actions` only; no `Group`, sort button or `Columns`; the palette lists none of R251's hidden commands.
+  2. Opening it writes nothing; `book.yml` lines 16…18 keep their bytes.
+  3. `Table` replaces only line 17 by `    view: table`; the tab draws a Table grouped by Author: `Eva Lindová` 3 (Atlas mlhy, Cizí přístavy, Mapa bez severu) and `Lucie Horká` 1 (Čarovná mapa), in R187's relation-lane order, title ↑ inside each group.
+  4. `Graph` again replaces only that line back; `group_by: author` stays.
+
+  *(L5; L4 for the bytes)* Test: `fr_qry_07_ac47_sort_group_columns_hidden_and_kept`
+- **AC-48** **The zoom resets; nothing new is stored (D-2844).** On `All Books` as Graph, zooming in twice (`+`, 156 %) and panning, then selecting `Propojené knihy` and back, draws the first-paint fit again (every node inside with 24 px margin); a reload does the same. No `ui_state_set` is sent for zoom, pan, selection or `Show all`; `ui-state.json` gains no key but `allView.book.view` (FR-TYP-09 AC-40). Changing `Size nodes by links` in the full view (`graph/Books/Atlas mlhy.md`) and returning applies the new sizes. *(L5)* Test: `fr_qry_07_ac48_zoom_resets_nothing_new_stored`
+
+### FR-QRY-09 Live Graph displays (adds to AC-1…AC-10)
+
+- **AC-11** **External changes redraw within 2 s (D-915; T2).** On `All Books` as Graph: another program adding `[[Mapa bez severu]]` to `Books/Kniha o horách.md` adds that edge within 2 s and the footer reads `11 not linked to another`; removing `předloha` from Mlhy removes Mlhy–Dům; a new book file adds a node; moving Atlas to `.trash/` removes it and its 5 edges (a selected Atlas clears the selection and closes the preview). On `Rozečtené` as Graph, setting Mlhy's status to `Read` removes its node. Ten changes within 500 ms cause at most 3 `graph_among` calls and a final drawing equal to a fresh one. *(L5; L6 once)* Test: `fr_qry_09_ac11_graph_display_is_live`
+
+### FR-TYP-09 `All <plural>` as a graph (adds to AC-1…AC-39)
+
+- **AC-40** **On this Mac only (D-2839, D-2178; T1).** On the overlay's `All Books`, `Graph` writes no vault file; `ui-state.json` `allView.book` gains `view: "graph"` with its other fields kept. After a relaunch `All Books` draws R250's graph. `Table` writes `view: "table"` and draws the table with its `typeSort` and `typeColumnWidths` unchanged. *(L5; L6 for the relaunch)* Test: `fr_typ_09_ac40_all_plural_graph_on_this_mac`
+
+### FR-QRY-06 The query page reads `view: graph` as a Table (D-2840; adds to AC-1…AC-29)
+
+- **AC-30** **A Table, no Graph, the key kept (R249; AP-2287; T1).** `query/Propojené knihy` draws R250's 10-row Table with no notice; its `Display` group has `List`, `Table` (pressed), `Wall`; opening it writes nothing. Choosing `Table` writes nothing. Checking `Genres` in `Columns` writes only the `columns` line and `modified:`; line 10 `view: graph` keeps its bytes. Choosing `List` replaces line 10 by `view: list` (and `modified:`), and the `Propojené knihy` tab on `type/book` then draws a List within 1 s. *(L5; L4 for the bytes)* Test: `fr_qry_06_ac30_query_page_reads_graph_as_a_table`
+
+### FR-FMT-06 Blocks with `view: graph` (D-2840; adds to AC-1…AC-8)
+
+- **AC-9** **Drawn as a Table, the fence kept (R249; AP-2287; T1).** On Graf v poznámce:
+  1. Block 1 (the query's `view: graph`) draws R250's 10-row Table; block 2 (own `view: graph`) the Table grouped by Status of R250. No notice in either; each `Display` group holds `List`, `Table` (pressed), `Wall`.
+  2. Choosing `Table` in either block writes nothing.
+  3. `Wall` in block 2 replaces fence line 18 by `view: wall` in one autosave (and `modified:`); ⌘Z restores it. `List` in block 1 inserts `view: list` after line 11.
+  4. `Use the query's display` in block 2 removes line 18; the block then draws the Rozečtené grouped wall.
+
+  *(L5; L1 for the fence bytes)* Test: `fr_fmt_06_ac9_blocks_draw_graph_as_a_table`
+
+### FR-FMT-07 Round-trip with `view: graph` (adds to AC-1…AC-43)
+
+- **AC-44** **Nothing rewrites `view: graph` (T1).** Opening and saving Graf v poznámce without edits, and moving the cursor through both blocks, leave it byte-identical. Opening the overlay's `type/book`, every tab, `query/Propojené knihy` and `query/Svazky` leaves `book.yml` and both query files byte-, mtime- and inode-identical. A sort change on `query/Svazky` writes only the `sort` line and `modified:`. The CRLF and no-final-newline copies of `book.yml` keep their line endings when a display changes (L4). *(L4; L5)* Test: `fr_fmt_07_ac44_view_graph_round_trips`
+
+### FR-FMT-12 NFC in the Graph display (adds to AC-1…AC-20)
+
+- **AC-21** **NFD links and paths are one node and one edge (T2).** A runtime copy of Mlhy whose body link `[[Atlas mlhy|Atlasu mlhy]]` is written in NFD bytes, and a runtime rename of `Books/Čarovná mapa.md` to its NFD name, give the same 19 nodes, 6 edges and NFC `data-path`s on `All Books` as Graph; `graph_among` given NFD paths answers with NFC paths. *(L4; L5)* Test: `fr_fmt_12_ac21_graph_display_nfd_is_one_node`
+
+### AR-07 `view: graph` in version 1 files (adds to AC-1…AC-12)
+
+- **AC-13** **A valid value, no version change.** `view: graph` in a query file and in a `views:` item is read as valid at `version: 1`; no write adds or changes `version`; a `views:` item with `view: Graph` (other case) or `view: graf` is a broken key with part five's notice and fallback, and is kept. *(L4)* Test: `ar_07_ac13_view_graph_is_version_one`
+
+### FR-TYP-01 Type settings › Views (adds to AC-1…AC-29)
+
+- **AC-30** **Graph views are named `Graph` (AP-2286).** On the overlay, `type-settings/book` › `Views` lists R250's rows; `Výborné knihy` reads `Graph` (its own `group_by` isn't named). *(L5)* Test: `fr_typ_01_ac30_type_settings_names_graph_views`
+
+### NFR-PERF-11 150 results (D-2843; adds to AC-1…AC-3)
+
+- **AC-4** **Benchmark.** On the reference machine and vault (`tools/gen-vault --seed 1 --small-images`), with a runtime view `Graf` over the vault's largest type (more than 150 results), from `perfMark('graph-request')` (the `Graph` button) to `perfMark('graph-ready')`, p95 of 20 runs is under **225 ms** (D-59's factor on 300 ms); `graph_among` alone (L4) and the layout alone (L1) are reported. Report-only before the v1.0 release gate, enforced at it (as D-940). `Show all` is reported only. *(L6 benchmark, outside the push run)* Test: `nfr_perf_11_ac4_graph_display_150_under_225_ms`
+
+### FR-SYN-06 Minimal writes (adds to AC-38…AC-62)
+
+- **AC-63** **Only display choices write (T1).** In the built app on the overlay with the 160 Svazky, a tour that opens every tab, `All Books`, `query/Propojené knihy` and Graf v poznámce, switches every place through its displays and back, previews, opens and goes Back, zooms, pans, uses `Show all`, the filters and every key of R247, and relaunches, writes: `book.yml` once per tab display change, Graf v poznámce once per block display change (one autosave), the query file once per query-page change, `ui-state.json` for `All Books`; nothing else (bytes, mtime, inode). *(L6; L5 counts writes)* Test: `fr_syn_06_ac63_graph_display_writes_only_display_choices`
+
+### FR-STO-07 Machine-local state (adds to AC-1…AC-18)
+
+- **AC-19** **Only `allView.<type>.view`.** After FR-SYN-06 AC-63's tour, `ui-state.json` differs from its start only in `allView.book.view`; no zoom, pan, selection, show-all or position key exists; the vault holds no new file. *(L5; L6)* Test: `fr_sto_07_ac19_graph_display_stores_only_the_display`
+
+### FR-LNK-12 Preview modes in the Graph display (adds to AC-1…AC-22)
+
+- **AC-23** **Hover and Off (R120; D-1164).** With `hover` and 1,000 ms: resting on Atlas shows the ring (graph.md FR-LNK-12 AC-22's shapes) and the popover at 1,000 ms (± 50 ms); a click opens `note/Books/Atlas mlhy.md`. With `off`: a click opens; resting shows the highlight only; ⌥Space on the focused Atlas previews. A mode change applies at once. *(L5)* Test: `fr_lnk_12_ac23_graph_display_preview_modes`
+
+### FR-UX-03 The Graph display by keyboard (adds to AC-20…AC-64)
+
+- **AC-65** **Keys (R247; D-2842; AP-2272, AP-2282).** On `All Books` as Graph:
+  1. Tab from `View actions` (the toolbar's last control, after the display switch; D-2895) lands on Atlas (the most connected result); one node has `tabindex="0"`.
+  2. Arrows follow graph.md R120's direction rule; ⏎ previews in click mode with the focus kept; ⌘⏎ and ⌘⇧⏎ open Atlas in place; ⌥Space previews.
+  3. `+`, `−`, `0` zoom ×1.25, ÷1.25 and fit; `C` does nothing (no route change, no history entry).
+  4. Esc closes the preview with the focus on the node; a second Esc moves the focus to the `All Books` tab.
+  5. With the focus in `Filter Books…`, typing `C+0` gives the text.
+  6. On a view where two results share the top degree, Tab lands on the first of them in the view's order.
+
+  *(L5)* Test: `fr_ux_03_ac65_graph_display_by_keyboard`
+- **AC-66** **`Display as graph` (R251; AP-2284).** The registry gains `display.graph` `Display as graph`, listed per R251, running as the button (one write); it isn't listed in a block, on `query/<name>` or while Graph is the effective display. FR-UX-03 AC-7 and AC-8 pass on the overlay's tabs in Graph. *(L1 for the registry; L5)* Test: `fr_ux_03_ac66_display_as_graph_command`
+
+### FR-UX-08 Accessibility (adds to AC-1…AC-35)
+
+- **AC-36** **Names and descriptions (R251; AP-2283).** The `Display` group reads four buttons with their pressed state on a type page; the canvas is named `Graph of All Books: 19 Books` with the description `Use the arrow keys to move between results.`; Atlas is named `Atlas mlhy, Book` with the description `6 connections. 1 of 19.` (positions by vault-wide degree descending, then the view's order); the banner and the footer are text in a `status` region. *(L5 computed accessible names)* Test: `fr_ux_08_ac36_graph_display_for_voiceover`
+- **AC-37** [manual] **VoiceOver session.** The owner switches a Books tab to Graph, tabs into it, moves with the arrows, previews, opens, goes Back and switches to Table, with VoiceOver on in the built app; recorded in `qa/manual/`. *(manual)*
+
+### FR-UX-05 Themes (adds to AC-1…AC-33)
+
+- **AC-34** **The Graph display in both themes.** `All Books` and `Výborné knihy` as Graph, with Atlas selected, the banner and the footer, in light and dark: axe `color-contrast` zero violations outside `[data-dimmed="true"]`; FR-UX-05 AC-5 (no colour leaks). *(L5)* Test: `fr_ux_05_ac34_graph_display_in_both_themes`
+
+### NFR-OTH-02 Strings (adds to AC-1…AC-31)
+
+- **AC-32** **R251's keys.** The catalog gains exactly R251's keys with the texts given (as decided by AP-2276, AP-2277, AP-2283, AP-2284, AP-2286); plurals use `Intl.PluralRules`; with the pseudo-locale every visible text and accessible name of the Graph display is inside `⟦ ⟧` except titles, type names and plurals, view names and relation names. *(L1; L5)* Test: `nfr_oth_02_ac32_graph_display_strings`
+
+---
+
+## Real-app tests (part seven; D-382)
+
+`app/e2e/views_graph.ac.test.ts`: FR-QRY-07 AC-38 (1) on the built app (bytes, mtime, inode of `book.yml`), FR-TYP-09 AC-40's relaunch, FR-FMT-06 AC-9 (2) (no write), FR-SYN-06 AC-63's tour. Keys go only to Tegg (D-799).
+
+## Trace (part seven): requirement → criteria
+
+| Requirement | Criteria | Decisions and open points |
+| --- | --- | --- |
+| FR-QRY-07 | AC-37…AC-48 (12) | D-2838…D-2845; AP-2272…AP-2285, AP-2288, AP-2290 |
+| FR-QRY-09 | AC-11 (1) | D-915 |
+| FR-TYP-09 | AC-40 (1) | D-2839, D-2178 |
+| FR-QRY-06 | AC-30 (1) | D-2840; AP-2287 |
+| FR-FMT-06 | AC-9 (1) | D-2840; AP-2287 |
+| FR-FMT-07 | AC-44 (1) | D-2840 |
+| FR-FMT-12 | AC-21 (1) | — |
+| AR-07 | AC-13 (1) | — |
+| FR-TYP-01 | AC-30 (1) | AP-2286 |
+| NFR-PERF-11 | AC-4 (1) | D-2843 |
+| FR-SYN-06 | AC-63 (1) | — |
+| FR-STO-07 | AC-19 (1) | D-2844 |
+| FR-LNK-12 | AC-23 (1) | D-1164 |
+| FR-UX-03 | AC-65, AC-66 (2) | D-2842; AP-2272, AP-2282, AP-2284 |
+| FR-UX-08 | AC-36, AC-37 (2, one manual) | AP-2283 |
+| FR-UX-05 | AC-34 (1) | — |
+| NFR-OTH-02 | AC-32 (1) | AP-2276, AP-2277, AP-2283, AP-2284, AP-2286 |
+
+**30 new criteria** (29 automated, 1 manual). T1: FR-QRY-07 AC-38, AC-39, AC-47, FR-TYP-09 AC-40, FR-QRY-06 AC-30, FR-FMT-06 AC-9, FR-FMT-07 AC-44, FR-SYN-06 AC-63.
+
+## Points for the owner (part seven; AP-2272…AP-2292)
+
+| # | Issue | Proposal | Alternatives | Affects |
+| --- | --- | --- | --- | --- |
+| AP-2272 | **"Most connected".** D-2838 and D-2842 don't say whether it is the vault-wide degree or the links among the results, nor the tie order. | Vault-wide degree (D-975, the same number as the size and the preview), ties by the view's sort order. | Degree among the results only; ties by path. | R248, FR-QRY-07 AC-45, FR-UX-03 AC-65 |
+| AP-2273 | **`limit` in Graph.** Not said. | Ignored, as on a wall (D-2189); the cap is the only limit. | Applied before the cap (Propojené knihy would draw 10 nodes, the same 6 edges). | R248, R250, FR-QRY-07 AC-45 |
+| AP-2274 | **The text filter.** D-2841 names the filters and the tag filter. | `Filter <plural>…` narrows the nodes too. | The text filter only highlights matching nodes. | R248, FR-QRY-07 AC-41 |
+| AP-2275 | **No results, and no edges.** | No results: the view's existing empty state of a Table. Results with no edge: drawn on the outer circle with the footer `<n> not linked to another`, no other message. | A message `None of these <plural> link to each other.` | R248, R250 |
+| AP-2276 | **The footer.** Board X1: `12 books · 2 not linked to another · click to preview, double-click to open`. | The count with the type's name or plural as written (`1 Book`, `19 Books`; user content, not lowercased); the middle part left out at 0; the hint per preview mode (`hover to preview, click to open`, `click to open`). | Lowercase plural as drawn; keep `0 not linked`. | R247, R251, FR-QRY-07 AC-44 |
+| AP-2277 | **The banner.** D-2838 reuses D-912's banner, which names a depth. | `<n> <plural> in this view.` `Showing the 150 most connected.` with `Show all`; above 1,000 `Too many to show at once: filter the view.`; after `Show all` `Showing all <n> <plural>.`; not remembered. | The full view's texts with "objects". | R248, R251, FR-QRY-07 AC-45 |
+| AP-2278 | **The preview.** A type page has no preview column and no centre. | Slice P's popover beside the node (the panel's), `<Type> · <n> connections`, no connection phrase, `Open` only. | A preview column at the right of the canvas; an `Open local graph` button. | R247, FR-QRY-07 AC-46 |
+| AP-2279 | **Canvas size and input.** Not drawn in detail. | The tab's full content width (wide pages ≤ 1,600 px, D-1890) and the window's height below the toolbar minus the footer, at least 480 px, so the page doesn't scroll; zoom buttons bottom right; plain wheel pans, ⌘-wheel and pinch zoom (D-1169); no `Size nodes by links` control (D-2844). | A fixed 640 px height with the page scrolling. | R247 |
+| AP-2280 | **"At the edge".** D-2841 doesn't place unlinked results. | One circle outside the linked cluster, evenly spaced, in the view's order clockwise from the top. | Force layout with weak gravity (no ring); a grid below the cluster. | R247, FR-QRY-07 AC-42 |
+| AP-2281 | **Look without a centre.** GR-1's label style, label rank and edge opacity depend on depth. | Every result is styled as depth 1 (`--text`, 500, cut at 22); ranks: selected and neighbours, hovered and neighbours, then vault-wide degree, then the view's order; every edge at 50 %. | Every edge at 22 %; labels `--muted`. | R247, FR-QRY-07 AC-43 |
+| AP-2282 | **The second Esc.** D-916's "leaves the graph". | The focus moves to the selected view tab. | To the display switch's pressed button. | R247, FR-UX-03 AC-65 |
+| AP-2283 | **What VoiceOver reads.** | Canvas `Graph of <view>: <n> <plural>`, description `Use the arrow keys to move between results.`; a node `<title>, <Type>` with `<n> connections. <i> of <N>.` | Add `linked to <k> of these results`. | R251, FR-UX-08 AC-36 |
+| AP-2284 | **Command and icon.** | `display.graph` `Display as graph`; the Lucide icon `network` for the button and the tab. | `share-2`; no command. | R247, R251, FR-UX-03 AC-66 |
+| AP-2285 | **`New view` › `Graph` bytes.** | As `Wall` (D-1910): `view: graph`, no `columns`, `group_by` or `lanes`. | Write the Table's `columns` line so a later Table has columns. | R247, FR-QRY-07 AC-39 |
+| AP-2286 | **Type settings › Views.** | `Graph`, without `· by <attribute>` (grouping doesn't apply). | `Graph · by <attribute>` when the usage has a grouping. | R250, FR-TYP-01 AC-30 |
+| AP-2287 | **A block's or the query page's switch with `view: graph`.** D-2840 draws a Table and keeps the key. | `Table` is pressed and choosing it writes nothing; `List` / `Wall` write as usual (replacing `graph`); a block with its own `view: graph` offers `Use the query's display`. | Choosing `Table` writes `view: table`; disable the switch until the user picks. | R249, FR-QRY-06 AC-30, FR-FMT-06 AC-9 |
+| AP-2288 | **Which pages are type pages.** | Every `type/<key>` including Daily Notes and the Autoři-like user types; also the Tasks page's view tabs (the Task type's page, D-1779). | Not on the Tasks page. | R247, FR-QRY-07 AC-37 |
+| AP-2289 | **The phone until AND-5.** Android reads views read-only (D-2000…D-2012). | The phone draws `view: graph` as a Table and keeps the key, as a block does. | The broken-key notice and fallback. | android-phone.md views criteria |
+| AP-2290 | **Fourth or fifth display.** Board X1 says fifth, the plan and D-2838 fourth. | Fourth: `List · Table · Wall · Graph`. | — | R247 |
+| AP-2291 | **Part six's headings and IDs.** Part six writes `## FR-QRY-05` and `- **FR-SYN-06 AC-60**`, which `tools/qa/src/coverage.ts` doesn't parse (only `### ` headings set an ID), and its FR-SYN-06 AC-60, FR-UX-05 AC-32, FR-UX-08 AC-32 and NFR-OTH-02 AC-30 are also IDs in `android-sync.md`, which the push gate's `ac-ids` check would fail once parsed (D-2427). This part and graph.md part four start after both. | An AC fix: part six's headings become `### `, its four inline IDs move to the next free numbers, their tests renamed under `AC-Test-Change`. | Renumber android-sync.md's instead. | views.md part six |
+| AP-2292 | **AC-test changes for GR-2.** "Existing criteria this slice changes (part seven)" lists them. | Approve as one decision with the trailer named there. | Decide per test. | tests listed |

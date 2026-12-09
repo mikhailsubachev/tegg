@@ -240,7 +240,7 @@ const KEYS: [string, Record<string, string | number>, string][] = [
   ['group.weekNumber', { n: 46 }, 'week 46'],
 ];
 
-test('nfr_oth_02_ac30_date_group_strings', async () => {
+test('nfr_oth_02_ac33_date_group_strings', async () => {
   const cat = await load('../ui/src/i18n/catalog.ts', 'ui/src/i18n/catalog.ts');
   const en = cat.en as Record<string, unknown>;
   const bad: string[] = [];

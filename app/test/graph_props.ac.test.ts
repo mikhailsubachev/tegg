@@ -2,7 +2,7 @@
 // reference walk (app/ui/test/fake-graph.ts; docs/contracts/v1-graph.md §1.1…§1.3, §8): FR-GRP-01 AC-2 (templates,
 // trash, self-links and unresolved links are never in a result), AC-4 (depth = the shortest distance where tag nodes and
 // Daily Notes other than the centre have no onward step; a node at depth ≥ 2 has a neighbour one step closer that is the
-// centre or not a leaf), AC-6 (every edge among drawn nodes with a visible kind, none with an end outside), FR-GRP-02
+// centre or not a leaf), AC-6 (every edge among drawn nodes, none with an end outside; slice GR-1: no kinds), FR-GRP-02
 // AC-2 (hidden types aren't entered; every drawn node is joined to the centre through drawn nodes; hidden = unfiltered −
 // total). Random vaults are synthetic (Czech titles, D-50), small (never above the cap), with unique titles, so the test
 // knows every reference it wrote (the model). Written from the ACs and the contract only (D-61).
@@ -79,7 +79,7 @@ const worldArb = fc.array(fc.tuple(objArb, noteArb), { minLength: 4, maxLength: 
 });
 const caseArb = fc.record({
   centre: fc.nat(), depth: fc.integer({ min: 1, max: 3 }),
-  hiddenTypes: fc.subarray(['page', 'task', 'projekt', 'daily-note', 'tag']), hiddenKinds: fc.subarray(['link', 'relation', 'embed', 'tag'] as Kind[]),
+  hiddenTypes: fc.subarray(['page', 'task', 'projekt', 'daily-note', 'tag']),
 });
 
 const sk = (id: any) => ('path' in id ? String(id.path) : `tag:${id.tag}`).normalize('NFC');
@@ -94,10 +94,10 @@ function pairs(w: World): Map<string, Set<Kind>> {
 }
 const isLeaf = (w: World, k: string) => k.startsWith('tag:') || w.objs.some((o) => o.daily && o.path.normalize('NFC') === k);
 const typeOf = (w: World, k: string) => (k.startsWith('tag:') ? 'tag' : w.objs.find((o) => o.path.normalize('NFC') === k)?.type ?? '');
-function modelWalk(w: World, centre: string, depth: number, hiddenTypes: string[], hiddenKinds: Kind[]): Map<string, number> {
+/** Slice GR-1 (D-2845): the walk follows every kind; only hidden types stop it. */
+function modelWalk(w: World, centre: string, depth: number, hiddenTypes: string[]): Map<string, number> {
   const adj = new Map<string, Set<string>>();
-  for (const [k, kinds] of pairs(w)) {
-    if (![...kinds].some((x) => !hiddenKinds.includes(x))) continue;
+  for (const k of pairs(w).keys()) {
     const [a, b] = k.split('\u0000');
     adj.set(a, (adj.get(a) ?? new Set()).add(b));
     adj.set(b, (adj.get(b) ?? new Set()).add(a));
@@ -117,7 +117,7 @@ function modelWalk(w: World, centre: string, depth: number, hiddenTypes: string[
   return out;
 }
 
-type Check = (w: World, c: { centre: string; depth: number; hiddenTypes: string[]; hiddenKinds: Kind[] }, r: any) => string | null;
+type Check = (w: World, c: { centre: string; depth: number; hiddenTypes: string[] }, r: any) => string | null;
 async function property(check: Check) {
   const m = await load('../ui/test/fake-graph.ts');
   assert.ok(m && typeof m.graphNeighbourhood === 'function', 'fake-graph.ts exports graphNeighbourhood');
@@ -126,7 +126,7 @@ async function property(check: Check) {
     try {
       fc.assert(
       fc.property(worldArb, caseArb, (w, c0) => {
-        const c = { centre: w.objs[c0.centre % w.objs.length].path.normalize('NFC'), depth: c0.depth, hiddenTypes: c0.hiddenTypes, hiddenKinds: c0.hiddenKinds };
+        const c = { centre: w.objs[c0.centre % w.objs.length].path.normalize('NFC'), depth: c0.depth, hiddenTypes: c0.hiddenTypes };
         let r: any;
         try {
           r = m!.graphNeighbourhood(w.files, { ...c, cap: 150, showAll: false }, []);
@@ -134,7 +134,7 @@ async function property(check: Check) {
           assert.fail(`seed ${seed}: no answer for ${c.centre} d${c.depth}: ${JSON.stringify(e)}`);
         }
         const why = check(w, c, r);
-        assert.equal(why, null, `seed ${seed}: ${c.centre} d${c.depth} hidden ${JSON.stringify(c.hiddenTypes)} ${JSON.stringify(c.hiddenKinds)}: ${why}`);
+        assert.equal(why, null, `seed ${seed}: ${c.centre} d${c.depth} hidden ${JSON.stringify(c.hiddenTypes)}: ${why}`);
       }),
       { seed, numRuns: RUNS, endOnFailure: true },
     );
@@ -159,7 +159,7 @@ test('fr_grp_01_ac2_templates_trash_unresolved_and_self_links_are_not_edges_prop
 test('fr_grp_01_ac4_breadth_first_with_tags_and_daily_notes_as_leaves_property', { timeout: 120_000 }, async () => {
   await property((w, c, r) => {
     const got = new Map<string, number>(r.nodes.map((n: any) => [sk(n.id), n.depth]));
-    const want = modelWalk(w, c.centre, c.depth, c.hiddenTypes, c.hiddenKinds);
+    const want = modelWalk(w, c.centre, c.depth, c.hiddenTypes);
     const s = (x: Map<string, number>) => JSON.stringify([...x].sort());
     if (s(got) !== s(want)) return `nodes and depths ${s(got)}, want ${s(want)}`;
     const adj = new Set(r.edges.flatMap((e: any) => [`${sk(e.a)}\u0000${sk(e.b)}`, `${sk(e.b)}\u0000${sk(e.a)}`]));
@@ -176,7 +176,7 @@ test('fr_grp_01_ac6_all_edges_among_drawn_nodes_property', { timeout: 120_000 },
     const keys = new Set(r.nodes.map((n: any) => sk(n.id)));
     const got = r.edges.map((e: any) => `${sk(e.a)}\u0000${sk(e.b)}`).sort();
     const model = pairs(w);
-    const want = [...model].filter(([k, kinds]) => { const [a, b] = k.split('\u0000'); return keys.has(a) && keys.has(b) && [...kinds].some((x) => !c.hiddenKinds.includes(x)); }).map(([k]) => k).sort();
+    const want = [...model.keys()].filter((k) => { const [a, b] = k.split('\u0000'); return keys.has(a) && keys.has(b); }).sort();
     if (JSON.stringify(got) !== JSON.stringify(want)) return `edges ${JSON.stringify(got)}, want ${JSON.stringify(want)}`;
     for (const e of r.edges) {
       const kinds = [...new Set(e.ways.map((x: any) => x.kind))].sort();
@@ -201,7 +201,7 @@ test('fr_grp_02_ac2_hidden_types_are_not_walked_property', { timeout: 120_000 },
       }
     }
     if (seen.size !== r.nodes.length) return 'a drawn node is not joined to the centre through drawn nodes';
-    const unfiltered = modelWalk(w, c.centre, c.depth, [], []).size;
+    const unfiltered = modelWalk(w, c.centre, c.depth, []).size;
     if (r.total !== r.nodes.length || r.unfiltered !== unfiltered || r.hidden !== unfiltered - r.nodes.length) {
       return `total ${r.total} unfiltered ${r.unfiltered} hidden ${r.hidden}; want ${r.nodes.length}, ${unfiltered}, ${unfiltered - r.nodes.length}`;
     }

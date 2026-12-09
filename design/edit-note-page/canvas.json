@@ -53,7 +53,7 @@
       "y": 2900
     },
     "GraphPanel.dc.html": {
-      "h": 1120,
+      "h": 1220,
       "page": "page-n7qph1",
       "title": "Local graph · side panel",
       "w": 1680,
@@ -61,7 +61,7 @@
       "y": 1060
     },
     "GraphPanelDark.dc.html": {
-      "h": 1120,
+      "h": 1220,
       "page": "page-n7qph1",
       "title": "Local graph · side panel (dark)",
       "w": 1680,
@@ -507,40 +507,40 @@
       "title": "Related notes (dark)"
     },
     "Views.dc.html": {
-      "h": 5740,
+      "h": 9150,
+      "page": "page-views",
+      "title": "Views on a type page (FR-QRY-07, slice Q2)",
       "w": 1680,
       "x": 0,
-      "y": 0,
-      "page": "page-views",
-      "title": "Views on a type page (FR-QRY-07, slice Q2)"
+      "y": 0
     },
     "ViewsDark.dc.html": {
-      "h": 5740,
+      "h": 9150,
+      "page": "page-views",
+      "title": "Views on a type page (dark)",
       "w": 1680,
       "x": 1760,
-      "y": 0,
-      "page": "page-views",
-      "title": "Views on a type page (dark)"
+      "y": 0
     },
     "ViewsApp.dc.html": {
       "expand": "fill",
       "h": 900,
-      "w": 1440,
-      "x": 0,
-      "y": 5820,
       "is_interactive": true,
       "page": "page-views",
-      "title": "Books type page with views · full app (main navigation)"
+      "title": "Books type page with views · full app (main navigation)",
+      "w": 1440,
+      "x": 0,
+      "y": 9230
     },
     "ViewsAppDark.dc.html": {
       "expand": "fill",
       "h": 900,
-      "w": 1440,
-      "x": 1520,
-      "y": 5820,
       "is_interactive": true,
       "page": "page-views",
-      "title": "Books type page with views · full app (dark)"
+      "title": "Books type page with views · full app (dark)",
+      "w": 1440,
+      "x": 1520,
+      "y": 9230
     },
     "TasksQSchedule.dc.html": {
       "expand": "fill",
@@ -736,6 +736,38 @@
       "y": 0,
       "page": "page-android",
       "title": "Android · Drive sync as built (dark)"
+    },
+    "GraphRedesign.dc.html": {
+      "h": 5200,
+      "w": 1680,
+      "x": 5360,
+      "y": 0,
+      "page": "page-n7qph1",
+      "title": "Graph redesign · Capacities vs Tegg, readability at depth 2+"
+    },
+    "GraphRedesignDark.dc.html": {
+      "h": 5200,
+      "w": 1680,
+      "x": 7120,
+      "y": 0,
+      "page": "page-n7qph1",
+      "title": "Graph redesign (dark)"
+    },
+    "MobileGraph.dc.html": {
+      "h": 2660,
+      "w": 2000,
+      "x": 0,
+      "y": 0,
+      "page": "page-android-graph",
+      "title": "Android · local graph (proposal)"
+    },
+    "MobileGraphDark.dc.html": {
+      "h": 2660,
+      "w": 2000,
+      "x": 2080,
+      "y": 0,
+      "page": "page-android-graph",
+      "title": "Android · local graph (dark)"
     }
   },
   "createdOnFiles": {
@@ -832,7 +864,11 @@
     "Mobile2Dark.dc.html",
     "ObjectMenu.dc.html",
     "MobileSync.dc.html",
-    "MobileSyncDark.dc.html"
+    "MobileSyncDark.dc.html",
+    "GraphRedesign.dc.html",
+    "GraphRedesignDark.dc.html",
+    "MobileGraph.dc.html",
+    "MobileGraphDark.dc.html"
   ],
   "pages": [
     {
@@ -910,6 +946,10 @@
     {
       "id": "page-android",
       "name": "Android"
+    },
+    {
+      "id": "page-android-graph",
+      "name": "Android · Graph"
     },
     {
       "id": "page-outline-archive",

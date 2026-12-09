@@ -12,6 +12,8 @@ import type { TypeDto, TypeOpDto } from '../ipc/types';
 import type { BlockCtl } from '../queries/QueryBlock';
 import { queryAlert } from '../queries/editorHost';
 import { effectiveColumns, effectiveSort, queryEffective, type Usage } from './usage';
+import { shownDisplay } from './viewGraphModel';
+import { isPhone } from '../phone/layout';
 import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, effectiveLaneOrder, effectiveLanes, effectiveWidths, type Display } from './display';
 
 export type UsageWriter = {
@@ -185,7 +187,10 @@ export function useUsageWrite(usage: Usage | null, result: QueryResultDto | null
       const has = own !== undefined || (key === 'group' && (ownOf('lanes') !== undefined || ownOf('laneOrder') !== undefined));
       if (!has) return true;
     } else if (key === 'view') {
-      if (next === cur.view && own !== 'broken') return true;
+      // Slice GR-2 (§56.2, D-2874): the button pressed is the shown display (`view: graph` is a Table on a block,
+      // `query/<name>` and the phone), so choosing it again writes nothing.
+      const shown = shownDisplay(cur.view, usage.kind === 'tab' ? 'tab' : usage.kind, isPhone());
+      if ((next === cur.view || next === shown) && own !== 'broken') return true;
     } else if (key === 'group') {
       const g = next as UsageGroupDto;
       const now = cur.group;

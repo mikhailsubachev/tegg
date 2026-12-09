@@ -6,7 +6,7 @@ These files are **not** a vault and never sit in `tests/fixtures/vaults/graph/`:
 
 **Byte rules.** LF line endings, UTF-8 without BOM, every file ends with exactly one `\n`, NFC everywhere. Don't open and re-save these files in an editor; the `expected/` files are compared byte for byte. NFD and CRLF variants are made at runtime (below), because an editor or Git can normalize them.
 
-The follow-up slice "G3 in the panel" (`docs/acceptance/graph-panel-g3.md`) uses the same files and expected outputs from the right panel's Graph tab, unchanged: `valid.yml` (FR-GRP-01 AC-45, FR-GRP-02 AC-26…AC-30, AC-32, AC-33, FR-UX-03 AC-37, FR-SYN-03 AC-25, FR-SYN-06 AC-41), `invalid-yaml.yml` and `newer-version.yml` (FR-GRP-02 AC-31), `expected/created.yml` (FR-GRP-02 AC-29, FR-UX-03 AC-38), `expected/valid-after-update.yml` (FR-GRP-02 AC-28), and the NFD runtime copy (FR-GRP-02 AC-29).
+The follow-up slice "G3 in the panel" (`docs/acceptance/graph-panel-g3.md`) uses the same files and expected outputs from the right panel's Graph tab, unchanged: `valid.yml` (FR-GRP-01 AC-45, FR-GRP-02 AC-26…AC-30, AC-32, AC-33, FR-UX-03 AC-37, FR-SYN-03 AC-25, FR-SYN-06 AC-41), `invalid-yaml.yml` and `newer-version.yml` (FR-GRP-02 AC-31), `expected-gr/created.yml` (FR-GRP-02 AC-29, FR-UX-03 AC-38; G3's `expected/created.yml` before slice GR), `expected/valid-after-update.yml` (FR-GRP-02 AC-28), and the NFD runtime copy (FR-GRP-02 AC-29).
 
 ## Input files
 
@@ -36,13 +36,24 @@ Each is the exact file after one operation through `graph_presets_apply` (contra
 
 | File | Start | Operation |
 | --- | --- | --- |
-| `created.yml` | no `.tegg/graph.yml` | `save` `Bez štítků`, hidden types `[tag]`, hidden kinds `[]` |
 | `valid-after-update.yml` | `valid.yml` | `update` `Bez štítků` to hidden types `[kniha]` (Tags ticked again; the unknown key stays, D-907), kinds `[]`: only line 5 changes |
 | `valid-after-deleting-all.yml` | `valid.yml` | `delete` of the three presets in turn; the file stays with `presets: []` (AP-926) |
 | `unknown-keys-after-rename.yml` | `unknown-keys.yml` | `rename` `Bez štítků` → `Bez tagů`: only line 14 changes |
-| `unknown-keys-after-update.yml` | `unknown-keys.yml` | `update` `Lidé: schůzky` to types `[page, task, quick-note, tag]`, kinds `[embed, tag]`: lines 9–12 become one flow line, line 13 keeps its trailing comment |
 | `unknown-keys-after-delete.yml` | `unknown-keys.yml` | `delete` `Lidé: schůzky`: lines 7–13 removed; the comment on line 6 stays |
-| `unknown-keys-after-save.yml` | `unknown-keys.yml` | `save` `Jen vztahy`, types `[]`, kinds `[link, embed, tag]`: three lines inserted after line 17, before `# konec` |
+
+## Expected outputs after slice GR (`expected-gr/`)
+
+Slice GR-1 (`docs/acceptance/graph.md` part four; D-2831) ignores a preset's `hidden-kinds` on read, keeps the line byte for byte on every write that doesn't delete its item, and never writes a new one. These files are the exact results under that rule (FR-GRP-02 AC-39, AC-40, FR-FMT-07 AC-43). They supersede G3's `expected/created.yml`, `expected/unknown-keys-after-update.yml` and `expected/unknown-keys-after-save.yml`, removed with a `Fixture-Change:` trailer (D-2831, D-2845). `expected/valid-after-update.yml`, `valid-after-deleting-all.yml`, `unknown-keys-after-rename.yml` and `unknown-keys-after-delete.yml` are still right after GR.
+
+| File | Start | Operation |
+| --- | --- | --- |
+| `created.yml` | no `.tegg/graph.yml` | `save` `Bez štítků`, hidden types `[tag]`: no `hidden-kinds` line |
+| `valid-after-update-jen-vztahy.yml` | `valid.yml` | `update` `Jen vztahy` to hidden types `[tag]`: only line 8 changes; line 9 `hidden-kinds: [link, embed, tag]` kept |
+| `unknown-keys-after-update.yml` | `unknown-keys.yml` | `update` `Lidé: schůzky` to types `[page, task, quick-note, tag]`: lines 9–12 become one flow line; line 13 `    hidden-kinds: [embed]   # bez vložení` kept byte for byte |
+| `unknown-keys-after-save.yml` | `unknown-keys.yml` | `save` `Jen vztahy`, types `[]`: two lines inserted after line 17, before `# konec` |
+| `entries-after-update-bez-druhu.yml` | `entries.yml` | `update` `Bez druhů` to types `[page, task]`: only line 25 changes; no `hidden-kinds` line is added |
+
+After GR, applying `Jen vztahy` (valid) or `Neznámé spoje` (entries) hides no kind: Plán draws its 10 nodes. The "Jen vztahy" rows of the expected-graphs table above describe G3 only.
 
 ## Made at runtime by the tests (never committed)
 

@@ -21,10 +21,8 @@ pub const GRAPH_YML: &str = ".tegg/graph.yml";
 /// The current format version (AR-07).
 pub const PRESETS_VERSION: u32 = 1;
 
-/// The first line of a new file (`tests/fixtures/graph-presets/expected/created.yml`).
+/// The first line of a new file (`tests/fixtures/graph-presets/expected-gr/created.yml`).
 const HEADER: &str = "# Tegg graph filter presets (FR-GRP-02, D-906, D-907). Edit them in the graph's Preset menu.";
-/// R118: kinds are written in this order, then unknown values.
-const KINDS: [&str; 4] = ["link", "relation", "embed", "tag"];
 /// AP-928: at most 100 Unicode scalar values.
 const MAX_NAME: usize = 100;
 
@@ -34,8 +32,7 @@ pub struct GraphPreset {
     pub name: String,
     /// Raw keys, NFC, file order; unknown keys kept (D-907).
     pub hidden_types: Vec<String>,
-    /// Raw values; only link/relation/embed/tag take effect.
-    pub hidden_kinds: Vec<String>,
+    // `hidden_kinds` is removed from the public struct (v1-graph §19.6, D-2831).
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -57,8 +54,8 @@ pub struct GraphPresets {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PresetOp {
-    Save { name: String, hidden_types: Vec<String>, hidden_kinds: Vec<String> },
-    Update { name: String, hidden_types: Vec<String>, hidden_kinds: Vec<String> },
+    Save { name: String, hidden_types: Vec<String> },
+    Update { name: String, hidden_types: Vec<String> },
     Rename { from: String, to: String },
     Delete { name: String },
 }
@@ -151,13 +148,13 @@ fn flow(values: &[String]) -> String {
 
 // ------------------------------------------------------------------------------------------------ reading
 
-/// One item of the `presets` list as YAML read it.
+/// One item of the `presets` list as YAML read it. Slice GR-1 (v1-graph §19.6, D-2831, D-2880): `hidden-kinds` is not
+/// interpreted; its lines are only located by the scanner so that every write keeps their bytes.
 #[derive(Debug, Clone)]
 struct RawItem {
     /// The index among the listed presets, when listed.
     listed: Option<usize>,
     types: Vec<String>,
-    kinds: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -226,17 +223,17 @@ fn parse(bytes: &[u8]) -> Parsed {
     let mut items = Vec::new();
     for y in &list {
         let types = strings(&y["hidden-types"]);
-        let kinds = strings(&y["hidden-kinds"]);
         let name = y["name"].as_str().map(clean).filter(|n| !n.is_empty());
         let mut listed = None;
-        if let (Some(name), Some(t), Some(k)) = (name, types.clone(), kinds.clone()) {
+        // D-2880 (CP-1): the shape of `hidden-kinds` is no longer checked; an entry is listed when the rest is valid.
+        if let (Some(name), Some(t)) = (name, types.clone()) {
             let key = name.to_lowercase();
             if key != "default" && seen.insert(key) {
                 listed = Some(presets.len());
-                presets.push(GraphPreset { name, hidden_types: t, hidden_kinds: k });
+                presets.push(GraphPreset { name, hidden_types: t });
             }
         }
-        items.push(RawItem { listed, types: types.unwrap_or_default(), kinds: kinds.unwrap_or_default() });
+        items.push(RawItem { listed, types: types.unwrap_or_default() });
     }
     let state = if version > u64::from(PRESETS_VERSION) { PresetsState::Newer { version } } else { PresetsState::Ok };
     Parsed { state, presets, items, has_version, value, doc: top }
@@ -604,12 +601,12 @@ pub(crate) fn insert_after(lines: &mut Vec<Line>, after: Option<usize>, new: Vec
     lines.splice(at..at, add);
 }
 
-fn item_lines(dash: usize, keys: usize, name: &str, types: &[String], kinds: &[String]) -> Vec<String> {
+/// A new item's lines (v1-graph §19.6): its name and hidden types; no `hidden-kinds` line (D-2831).
+fn item_lines(dash: usize, keys: usize, name: &str, types: &[String]) -> Vec<String> {
     let gap = keys.saturating_sub(dash + 1).max(1);
     vec![
         format!("{}-{}name: {}", " ".repeat(dash), " ".repeat(gap), scalar(name)),
         format!("{}hidden-types: {}", " ".repeat(dash + 1 + gap), flow(types)),
-        format!("{}hidden-kinds: {}", " ".repeat(dash + 1 + gap), flow(kinds)),
     ]
 }
 
@@ -636,9 +633,9 @@ fn patch(full: &str, parsed: &Parsed, op: &Resolved) -> Result<Option<String>, P
         Ok((raw, layout.items[raw]))
     };
     match op {
-        Resolved::Save { name, types, kinds } => {
+        Resolved::Save { name, types } => {
             let (dash, keys) = layout.items.last().map_or((2, 4), |it| (it.dash, it.keys));
-            let new = item_lines(dash, keys, name, types, kinds);
+            let new = item_lines(dash, keys, name, types);
             match (layout.items.last(), layout.presets) {
                 (Some(last), _) => insert_after(&mut lines, Some(last.end), new, &eol),
                 (None, Some(p)) => {
@@ -662,32 +659,26 @@ fn patch(full: &str, parsed: &Parsed, op: &Resolved) -> Result<Option<String>, P
                 }
             }
         }
-        Resolved::Update { listed, types, kinds } => {
+        Resolved::Update { listed, types } => {
             let (raw, it) = item_of(*listed)?;
             let old = &parsed.items[raw];
-            let (t_changed, k_changed) = (!same_set(&old.types, types), !same_set(&old.kinds, kinds));
-            if !t_changed && !k_changed {
-                return Ok(None); // D-1114
+            if same_set(&old.types, types) {
+                return Ok(None); // D-1114, types only (v1-graph §19.6)
             }
+            // Only the `hidden-types` value range changes; every `hidden-kinds` line keeps its bytes (D-2831).
             let mut il: Vec<Line> = lines[it.start..=it.end].to_vec();
-            let mut found: Vec<(KeyAt, String)> = Vec::new();
-            let mut add: Vec<String> = Vec::new();
-            for (key, values, changed) in [("hidden-types", types, t_changed), ("hidden-kinds", kinds, k_changed)] {
-                match find_key(&il, it.keys, key) {
-                    Some(at) if changed => found.push((at, flow(values))),
-                    Some(_) => {}
-                    None if old_has(text, raw, key) => return Err(PresetError::Unreadable),
-                    None => add.push(format!("{}{key}: {}", " ".repeat(it.keys), flow(values))),
+            match find_key(&il, it.keys, "hidden-types") {
+                Some(at) => {
+                    let line = format!("{}{}{}", at.prefix, flow(types), at.tail);
+                    splice(&mut il, at.line, at.end, vec![line], &eol);
                 }
-            }
-            found.sort_by(|a, b| b.0.line.cmp(&a.0.line));
-            for (at, value) in found {
-                let line = format!("{}{value}{}", at.prefix, at.tail);
-                splice(&mut il, at.line, at.end, vec![line], &eol);
-            }
-            if !add.is_empty() {
-                let last = il.len() - 1;
-                insert_after(&mut il, Some(last), add, &eol);
+                None if old_has(text, raw, "hidden-types") => return Err(PresetError::Unreadable),
+                None => {
+                    // G3's insertion rule for a missing key, as built and pinned by bug_qag3_graph_yml: after the item's
+                    // last line (v1-graph §19.6 says "after the item's `name` line"; build point BP-1 of slice GR-1).
+                    let last = il.len() - 1;
+                    insert_after(&mut il, Some(last), vec![format!("{}hidden-types: {}", " ".repeat(it.keys), flow(types))], &eol);
+                }
             }
             lines.splice(it.start..=it.end, il);
         }
@@ -721,8 +712,9 @@ fn patch(full: &str, parsed: &Parsed, op: &Resolved) -> Result<Option<String>, P
     if out == full {
         return Ok(None);
     }
-    // The safety net (QA G3): the new text must read back as exactly the intended change, else nothing is written.
-    if !reads_back(parsed, &out, op) {
+    // The safety net (QA G3): the new text must read back as exactly the intended change, else nothing is written;
+    // slice GR-1 (v1-graph §19.6, FR-FMT-07 AC-43): every kept item's `hidden-kinds` lines byte-identical too.
+    if !reads_back(parsed, &out, op) || !kinds_kept(full, parsed, &out, op) {
         return Err(PresetError::Unreadable);
     }
     Ok(Some(out))
@@ -801,24 +793,19 @@ fn reads_back(old: &Parsed, out: &str, op: &Resolved) -> bool {
     };
     let raw_of = |listed: usize| old.items.iter().position(|it| it.listed == Some(listed));
     match op {
-        Resolved::Save { name, types, kinds } => {
+        Resolved::Save { name, types } => {
             let mut h = yaml_rust2::yaml::Hash::new();
             h.insert(ystr("name"), ystr(name));
             h.insert(ystr("hidden-types"), ylist(types));
-            h.insert(ystr("hidden-kinds"), ylist(kinds));
             want.push(Yaml::Hash(h));
         }
-        Resolved::Update { listed, types, kinds } => {
+        Resolved::Update { listed, types } => {
             let Some(raw) = raw_of(*listed) else { return false };
-            let old_item = &old.items[raw];
             let Some(Yaml::Hash(h)) = want.get_mut(raw) else { return false };
-            for (key, values, changed) in [("hidden-types", types, !same_set(&old_item.types, types)), ("hidden-kinds", kinds, !same_set(&old_item.kinds, kinds))] {
-                match h.get_mut(&ystr(key)) {
-                    Some(v) if changed => *v = ylist(values),
-                    Some(_) => {}
-                    None => {
-                        h.insert(ystr(key), ylist(values));
-                    }
+            match h.get_mut(&ystr("hidden-types")) {
+                Some(v) => *v = ylist(types),
+                None => {
+                    h.insert(ystr("hidden-types"), ylist(types));
                 }
             }
         }
@@ -836,6 +823,40 @@ fn reads_back(old: &Parsed, out: &str, op: &Resolved) -> bool {
     matches!(n.get(&ystr("presets")), Some(Yaml::Array(a)) if *a == want)
 }
 
+/// The text of each raw item's `hidden-kinds` lines (the key line and its block lines), None when it has none; None
+/// when the text can't be scanned.
+fn kinds_blocks(full: &str, parsed: &Parsed) -> Option<Vec<Option<String>>> {
+    let text = full.strip_prefix('\u{FEFF}').unwrap_or(full);
+    let lines = split(text);
+    let layout = scan(&lines, parsed)?;
+    Some(
+        layout
+            .items
+            .iter()
+            .map(|it| {
+                let il = &lines[it.start..=it.end];
+                find_key(il, it.keys, "hidden-kinds").map(|at| join(&il[at.line..=at.end]).trim_end_matches(['\r', '\n']).to_string())
+            })
+            .collect(),
+    )
+}
+
+/// v1-graph §19.6 read-back check (D-2831, FR-FMT-07 AC-43): every `hidden-kinds` block of an item that isn't deleted
+/// is byte-identical after the write, and no new one appears.
+fn kinds_kept(full: &str, old: &Parsed, out: &str, op: &Resolved) -> bool {
+    let new = parse(out.as_bytes());
+    let (Some(mut before), Some(after)) = (kinds_blocks(full, old), kinds_blocks(out, &new)) else { return false };
+    match op {
+        Resolved::Save { .. } => before.push(None),
+        Resolved::Delete { listed } => {
+            let Some(raw) = old.items.iter().position(|it| it.listed == Some(*listed)) else { return false };
+            before.remove(raw);
+        }
+        _ => {}
+    }
+    before == after
+}
+
 /// Whether YAML read `key` in raw item `raw` although the scanner didn't find it (then the file isn't patched).
 fn old_has(text: &str, raw: usize, key: &str) -> bool {
     YamlLoader::load_from_str(text).ok().and_then(|d| d.into_iter().next()).is_some_and(|y| !matches!(y["presets"][raw][key], Yaml::BadValue))
@@ -843,15 +864,15 @@ fn old_has(text: &str, raw: usize, key: &str) -> bool {
 
 /// An operation after validation.
 enum Resolved {
-    Save { name: String, types: Vec<String>, kinds: Vec<String> },
-    Update { listed: usize, types: Vec<String>, kinds: Vec<String> },
+    Save { name: String, types: Vec<String> },
+    Update { listed: usize, types: Vec<String> },
     Rename { listed: usize, to: String },
     Delete { listed: usize },
 }
 
-fn new_file(name: &str, types: &[String], kinds: &[String]) -> String {
+fn new_file(name: &str, types: &[String]) -> String {
     let mut out = format!("{HEADER}\nversion: {PRESETS_VERSION}\npresets:\n");
-    for l in item_lines(2, 4, name, types, kinds) {
+    for l in item_lines(2, 4, name, types) {
         out.push_str(&l);
         out.push('\n');
     }
@@ -899,20 +920,15 @@ impl Core {
             let data = lock(&self.shared.index).graph_data();
             self.graph_type_order(&data)
         };
-        let kind_order: Vec<String> = KINDS.iter().map(|k| k.to_string()).collect();
         let resolved = match op {
-            PresetOp::Save { name, hidden_types, hidden_kinds } => {
+            PresetOp::Save { name, hidden_types } => {
                 let name = validate(&name, listed, None).map_err(CoreError::Preset)?;
-                Resolved::Save { name, types: ordered(&hidden_types, &type_order, &[]), kinds: ordered(&hidden_kinds, &kind_order, &[]) }
+                Resolved::Save { name, types: ordered(&hidden_types, &type_order, &[]) }
             }
-            PresetOp::Update { name, hidden_types, hidden_kinds } => {
+            PresetOp::Update { name, hidden_types } => {
                 let i = find_listed(listed, &name).map_err(CoreError::Preset)?;
                 let p = &listed[i];
-                Resolved::Update {
-                    listed: i,
-                    types: ordered(&hidden_types, &type_order, &p.hidden_types),
-                    kinds: ordered(&hidden_kinds, &kind_order, &p.hidden_kinds),
-                }
+                Resolved::Update { listed: i, types: ordered(&hidden_types, &type_order, &p.hidden_types) }
             }
             PresetOp::Rename { from, to } => {
                 let i = find_listed(listed, &from).map_err(CoreError::Preset)?;
@@ -926,7 +942,7 @@ impl Core {
         };
         let new = match &disk {
             None => match &resolved {
-                Resolved::Save { name, types, kinds } => Some(new_file(name, types, kinds)),
+                Resolved::Save { name, types } => Some(new_file(name, types)),
                 _ => return Err(CoreError::Preset(PresetError::NoSuchPreset)),
             },
             Some((bytes, _)) => {
@@ -963,16 +979,16 @@ mod tests {
     }
 
     fn save_on(text: &str) -> Result<Option<String>, PresetError> {
-        let op = Resolved::Save { name: "A".into(), types: vec!["tag".into()], kinds: vec![] };
+        let op = Resolved::Save { name: "A".into(), types: vec!["tag".into()] };
         patch(text, &parse(text.as_bytes()), &op)
     }
 
     #[test]
     fn saves_on_edge_shapes() {
-        assert_eq!(save_on(""), Ok(Some("version: 1\npresets:\n  - name: A\n    hidden-types: [tag]\n    hidden-kinds: []\n".into())));
-        assert_eq!(save_on("# h\npresets:\nx: 1\n"), Ok(Some("# h\nversion: 1\npresets:\n  - name: A\n    hidden-types: [tag]\n    hidden-kinds: []\nx: 1\n".into())));
-        assert_eq!(save_on("version: 1\npresets: []  # c\n"), Ok(Some("version: 1\npresets:  # c\n  - name: A\n    hidden-types: [tag]\n    hidden-kinds: []\n".into())));
+        assert_eq!(save_on(""), Ok(Some("version: 1\npresets:\n  - name: A\n    hidden-types: [tag]\n".into())));
+        assert_eq!(save_on("# h\npresets:\nx: 1\n"), Ok(Some("# h\nversion: 1\npresets:\n  - name: A\n    hidden-types: [tag]\nx: 1\n".into())));
+        assert_eq!(save_on("version: 1\npresets: []  # c\n"), Ok(Some("version: 1\npresets:  # c\n  - name: A\n    hidden-types: [tag]\n".into())));
         assert_eq!(save_on("version: 1\npresets: [{name: B}]\n"), Err(PresetError::Unreadable));
-        assert_eq!(save_on("version: 1\npresets:\n- name: B\n"), Ok(Some("version: 1\npresets:\n- name: B\n- name: A\n  hidden-types: [tag]\n  hidden-kinds: []\n".into())));
+        assert_eq!(save_on("version: 1\npresets:\n- name: B\n"), Ok(Some("version: 1\npresets:\n- name: B\n- name: A\n  hidden-types: [tag]\n".into())));
     }
 }

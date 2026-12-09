@@ -3,9 +3,11 @@
 // and its preview popover beside the panel (§15.4, D-1041), the `Depth and filters` popover (R114) and the way to the
 // full view (§15.5). It reuses G1's canvas, filters, model and layout with their panel variants. Its state goes to
 // `ui-state.json` (`graph.panel`) through `onState`. Slice "G3 in the panel" (§17; graph-panel-g3.md R125…R128): G3's
-// preset control in the popover (the panel's only vault writes, `.tegg/graph.yml`, through `PresetControl`), the
-// `Graph` / `List` switch, the keyboard map (R126), the hover controller with the popover grace, the descriptions (R121),
-// the footer per Object preview setting and R123's commands on the panel (R127).
+// preset control in the popover (the panel's only vault writes, `.tegg/graph.yml`, through `PresetControl`), the keyboard
+// map (R126), the hover controller with the popover grace, the descriptions (R121), the footer per Object preview setting
+// and R123's commands on the panel (R127). Slice GR-1 (v1-graph §19.4.5): no `View` switch, no List and no connection
+// kinds (R246, D-2831); the full view's marks and labels (D-2851); `Size nodes by links` on unless stored `false`
+// (D-2832); writes through `nextGraphState` (D-2855); a fresh layout when the mark mode changes (CP-3).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { events, ipc } from '../ipc/client';
@@ -17,9 +19,8 @@ import type { PreviewTarget } from '../preview/types';
 import type { GraphCommandId, GraphStatus } from '../shell/commands';
 import { Icon } from '../shell/Icon';
 import { SHORTCUTS } from '../shell/registry';
-import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
+import { GraphCanvas, nodeBox, shapeHalf, type NodeBox, type View } from './GraphCanvas';
 import { GraphFilters } from './GraphFilters';
-import { GraphList } from './GraphList';
 import { buildModel, connectionPhrase, displayTitle, nodeDescription, positionOrder, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
@@ -27,9 +28,9 @@ import { layout, type Point } from './layout';
 import { PANEL_CAP, footerText, lowerDepthOffer, panelFit, panelState, triggerText, type PanelState } from './panelModel';
 import { currentPreset, isModified, nameKey } from './presets';
 import { PresetControl, type PresetActions } from './PresetControl';
-import type { EdgeKindDto, GraphNodeDto, GraphPresetsDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
+import type { GraphNodeDto, GraphPresetsDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
 import { installCanvasInput, zoomCentre } from './canvasInput';
-import { DEBOUNCE, LOADING_AFTER, ZOOM_STEP, fmt, kindsOf, reduceMotion, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
+import { DEBOUNCE, LOADING_AFTER, ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
 
 /** §15.5: what the panel hands to the full view, on the new history entry. */
 export type GraphHandover = { depth: 1 | 2 | 3; select: NodeIdDto | null };
@@ -77,8 +78,8 @@ export type GraphPanelProps = {
 const JOB_WAIT = 5000;
 /** D-1054: the job kinds that move a file and rewrite its links in steps (4C). */
 const RENAME_JOBS = new Set(['note-rename']);
-/** D-1031: the panel's tighter forces. */
-const PANEL_FORCES = { distance: 72, charge: -150, gap: 14 };
+/** D-1031: the panel's tighter forces (above 14 nodes; slice GR-1's ring and collision rules are the full view's). */
+const PANEL_FORCES = { distance: 72, charge: -150 };
 const POPOVER_W = 268;
 const GAP = 8;
 const GRAPH_YML = '.tegg/graph.yml';
@@ -89,24 +90,32 @@ const PAN_MARGIN = 24;
 type Failure = { kind: 'trash' | 'gone'; title: string };
 /** The last `Show local graph` that put the focus on the trigger: a later mount of the tab doesn't take it again. */
 let focusSeen = 0;
-type Shown = { centre: string; objectId: string | null; depth: number; filters: string; json: string };
+type Shown = { centre: string; objectId: string | null; depth: number; filters: string; json: string; mode: string };
 
 const sameTarget = (a: PreviewTarget, n: GraphNodeDto) => {
   const b = targetOf(n);
   return a.kind === b.kind && (a.kind === 'tag' ? (a.key ?? '').normalize('NFC') === (b.key ?? '').normalize('NFC') : a.path.normalize('NFC') === b.path.normalize('NFC'));
 };
 
+/** A node's box at 100 % with its label (G2's `bounds` keep it inside the canvas, so the first-paint fit stays 100 %
+ *  whenever the graph fits; labels are screen-sized, R243). */
+function atFull(b: NodeBox | undefined): { w: number; top: number; bottom: number } {
+  if (!b) return { w: 0, top: 0, bottom: 0 };
+  return { w: Math.max(b.w, b.lw ?? 0), top: b.top, bottom: b.bottom + (b.lbelow ?? 0) };
+}
+
 export function GraphPanel(p: GraphPanelProps) {
   const centrePath = p.pending ? null : (p.centre.path?.normalize('NFC') ?? null);
   const depth = validDepth(p.state?.depth);
   const hiddenTypes = strings(p.state?.hiddenTypes);
-  const hiddenKinds = kindsOf(p.state?.hiddenKinds);
-  const sizeByLinks = p.state?.sizeByLinks === true;
-  const filterKey = JSON.stringify([hiddenTypes, hiddenKinds, sizeByLinks]);
+  const sizeByLinks = sizeOn(p.state);
+  const filterKey = JSON.stringify([hiddenTypes, sizeByLinks]);
 
   const [result, setResult] = useState<{ res: GraphResultDto; req: GraphRequestDto } | null>(null);
   const [lastCounts, setLastCounts] = useState<[string, number][]>([]);
   const [error, setError] = useState<'NotReady' | null>(null);
+  // D-2903: any other error of `graph_neighbourhood` shows `graph.error` in place of the canvas until an answer comes.
+  const [broken, setBroken] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
   const [waiting, setWaiting] = useState(false);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
@@ -139,11 +148,10 @@ export function GraphPanel(p: GraphPanelProps) {
   previewRef.current = preview;
   const types = p.types;
   // G3 in the panel (§17.1): the presets file as the panel read it, the node with the tab stop (AP-935), the hover ring
-  // (AP-942) and the view (D-906: missing or unknown reads as Graph, not rewritten).
+  // (AP-942).
   const [presets, setPresets] = useState<GraphPresetsDto | null>(null);
   const [focusKey, setFocusKey] = useState<NodeKey | null>(null);
   const [ring, setRing] = useState<{ key: NodeKey; ms: number; seq: number } | null>(null);
-  const viewMode: 'graph' | 'list' = p.state?.view === 'list' ? 'list' : 'graph';
   const hadFocus = useRef(false);
   const root = useRef<HTMLDivElement>(null);
   const presetActions = useRef<PresetActions | null>(null);
@@ -157,10 +165,10 @@ export function GraphPanel(p: GraphPanelProps) {
   const size = height !== null && canvasW > 0 ? { width: canvasW, height } : null;
 
   const req: GraphRequestDto | null = useMemo(() => (centrePath
-    ? { centre: centrePath, depth, hiddenTypes, hiddenKinds, cap: PANEL_CAP, showAll: false }
+    ? { centre: centrePath, depth, hiddenTypes, cap: PANEL_CAP, showAll: false }
     : null),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  [centrePath, depth, JSON.stringify(hiddenTypes), JSON.stringify(hiddenKinds)]);
+  [centrePath, depth, JSON.stringify(hiddenTypes)]);
   const reqRef = useRef(req);
   reqRef.current = req;
 
@@ -187,6 +195,7 @@ export function GraphPanel(p: GraphPanelProps) {
       setWaiting(false);
       setError(null);
       setFailure(null);
+      setBroken(false);
       const centre = res.nodes.find((n) => n.depth === 0);
       if (centre) known.current = { centre: r.centre, objectId: centre.objectId ?? (known.current?.centre === r.centre ? known.current.objectId : null), title: displayTitle(centre) };
       setLastCounts(res.typeCounts);
@@ -213,6 +222,7 @@ export function GraphPanel(p: GraphPanelProps) {
         }
         setWaiting(false);
         setError(null);
+        setBroken(false);
         setResult(null);
         shown.current = null;
         dropSelection();
@@ -222,6 +232,8 @@ export function GraphPanel(p: GraphPanelProps) {
         return;
       }
       setWaiting(false);
+      setError(null);
+      setBroken(true); // D-2903
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -263,7 +275,7 @@ export function GraphPanel(p: GraphPanelProps) {
   // One request per change (StrictMode's second run of the effect sends none, FR-GRP-01 AC-40).
   const asked = useRef<string | null>(null);
   useEffect(() => {
-    if (!req) { asked.current = null; seq.current++; setWaiting(false); setError(null); setFailure(null); setResult(null); shown.current = null; return; }
+    if (!req) { asked.current = null; seq.current++; setWaiting(false); setError(null); setBroken(false); setFailure(null); setResult(null); shown.current = null; return; }
     const key = JSON.stringify(req);
     if (asked.current === key) return;
     const prevCentre = asked.current ? (JSON.parse(asked.current) as GraphRequestDto).centre : null;
@@ -331,7 +343,7 @@ export function GraphPanel(p: GraphPanelProps) {
   const forCentre = !!result && !!centrePath && (result.req.centre === centrePath || result.req.centre === followed.current);
   const res = forCentre ? result!.res : null;
   // The day's file isn't known yet (`daily_view` pending): nothing, never No file (R115).
-  const state = p.pending ? null : panelState({ path: centrePath, error: failure ? (failure.kind === 'trash' ? 'CentreInTrash' : 'CentreNotFound') : error, waiting, result: res, cap: PANEL_CAP });
+  const state: ReturnType<typeof panelState> | 'broken' | null = p.pending ? null : broken ? 'broken' : panelState({ path: centrePath, error: failure ? (failure.kind === 'trash' ? 'CentreInTrash' : 'CentreNotFound') : error, waiting, result: res, cap: PANEL_CAP });
   const drawable = !!res && res.total <= PANEL_CAP;
 
   // ------------------------------------------------------------------ model, layout and the first-paint fit (D-1031)
@@ -344,7 +356,9 @@ export function GraphPanel(p: GraphPanelProps) {
     const centreNode = result.res.nodes.find((n) => n.depth === 0);
     const prev = shown.current;
     const sameCentre = !!prev && (prev.centre === r.centre || (!!prev.objectId && prev.objectId === (centreNode?.objectId ?? null)));
-    const sameDepth = sameCentre && prev!.depth === r.depth;
+    const markMode = model.nodes[0]?.mode ?? 'tile';
+    // CP-3 (D-2882): crossing the 14-node limit lays out fresh.
+    const sameDepth = sameCentre && prev!.depth === r.depth && prev!.mode === markMode;
     const refit = !sameDepth || prev!.filters !== filterKey;
     const cx = size.width / 2, cy = size.height / 2;
     let keep: Map<NodeKey, Point> | undefined;
@@ -353,11 +367,11 @@ export function GraphPanel(p: GraphPanelProps) {
       for (const [k, v] of positions) keep.set(k, { x: v.x + cx, y: v.y + cy });
     }
     const boxes = new Map(model.nodes.map((n) => [n.key, nodeBox(n, 'panel')]));
-    const abs = layout(model, size, keep, { ...PANEL_FORCES, bounds: { margin: 12, box: (k) => boxes.get(k) ?? { w: 0, top: 0, bottom: 0 }, squeeze: 0.08 } });
+    const abs = layout(model, size, keep, { ...PANEL_FORCES, scale: 'panel', bounds: { margin: 12, box: (k) => atFull(boxes.get(k)), squeeze: 0.08 } });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - cx, y: v.y - cy });
     const fresh = new Set<NodeKey>(sameDepth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
-    shown.current = { centre: r.centre, objectId: centreNode?.objectId ?? null, depth: r.depth, filters: filterKey, json };
+    shown.current = { centre: r.centre, objectId: centreNode?.objectId ?? null, depth: r.depth, filters: filterKey, json, mode: markMode };
     setEntering(fresh);
     setPositions(out);
     if (refit) {
@@ -449,7 +463,7 @@ export function GraphPanel(p: GraphPanelProps) {
   showPreviewRef.current = showPreview;
   /** A node's element in the shown view: its `<g>` on the canvas, its row in the List. */
   function elementOf(k: NodeKey): HTMLElement | null {
-    return root.current?.querySelector<HTMLElement>(`[data-node-key="${CSS.escape(k)}"], [data-graph-row="${CSS.escape(k)}"]`) ?? null;
+    return root.current?.querySelector<HTMLElement>(`[data-node-key="${CSS.escape(k)}"]`) ?? null;
   }
   const hover = useMemo(() => graphHover({
     delay: () => previewRef.current.hoverDelay,
@@ -494,11 +508,11 @@ export function GraphPanel(p: GraphPanelProps) {
   useEffect(() => { hover.cancel(); setRing(null); }, [mode, hover]);
   /** AP-970: while `Depth and filters` or a preset layer is open, resting on a node only highlights it. */
   const layerOpen = () => filtersOpenRef.current || !!document.querySelector('[data-preset-layer]');
-  const onNodePointer = (n: ModelNode, over: boolean, ringToo: boolean) => {
+  const onNodePointer = (n: ModelNode, over: boolean) => {
     if (previewRef.current.mode !== 'hover') return;
     if (!over) { hover.leave(n.key); return; }
     if (layerOpen()) return;
-    hover.move(n.key, ringToo);
+    hover.move(n.key);
   };
   // R126: a click previews in click mode (⌘-click opens, R120); in hover and Off it opens; the centre never opens
   // (D-1042). The second click of a double-click and the double-click after an opening click do nothing more.
@@ -525,7 +539,7 @@ export function GraphPanel(p: GraphPanelProps) {
     const n = model?.nodes.find((x) => x.key === k);
     const pos = positions.get(k);
     if (!n || !pos || !size) return;
-    const half = shapeHalf(n);
+    const half = shapeHalf(n, 'panel');
     setView((v) => {
       const sx = size.width / 2 + v.panX + pos.x * v.zoom, sy = size.height / 2 + v.panY + pos.y * v.zoom;
       const hw = half.w * v.zoom, hh = half.h * v.zoom;
@@ -545,18 +559,18 @@ export function GraphPanel(p: GraphPanelProps) {
     const boxes = new Map(model.nodes.map((n) => [n.key, nodeBox(n, 'panel')]));
     setView({ zoom: panelFit(abs, boxes, size), panX: 0, panY: 0 });
   };
-  const onKey = (e: React.KeyboardEvent, n: ModelNode, el: Element, target: 'node' | 'row') => {
+  const onKey = (e: React.KeyboardEvent, n: ModelNode, el: Element) => {
     // Any key with the focus in the graph hides a hover preview; Esc does only that (D-942).
     const hoverShown = currentPreview()?.origin === 'hover';
     hover.cancel();
     if (hoverShown && e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return; }
-    const action = graphKeyAction(e, mode, target);
+    const action = graphKeyAction(e, mode);
     if (!action) return;
     e.preventDefault();
     e.stopPropagation();
     switch (action) {
       case 'focusDir': {
-        if (target !== 'node' || !model) return;
+        if (!model) return;
         const sortKeys = new Map(model.nodes.map((x) => [x.key, x.sortKey]));
         const next = nearestInDirection(positions, n.key, ARROWS[e.key], sortKeys);
         if (next) { focusNode(next); panInto(next); }
@@ -565,9 +579,9 @@ export function GraphPanel(p: GraphPanelProps) {
       case 'preview': select(n, el, 'key'); return;
       case 'open': if (!n.centre) openNode(n, true); return; // D-1042: the centre is the page already shown
       case 'centre': return; // AP-962 (D-1132): `C` does nothing in the panel
-      case 'zoomIn': if (target === 'node') zoomBy(ZOOM_STEP); return;
-      case 'zoomOut': if (target === 'node') zoomBy(1 / ZOOM_STEP); return;
-      case 'fit': if (target === 'node') refit(); return;
+      case 'zoomIn': zoomBy(ZOOM_STEP); return;
+      case 'zoomOut': zoomBy(1 / ZOOM_STEP); return;
+      case 'fit': refit(); return;
       case 'escape':
         // 1st: the preview; 2nd (nothing shown): the panel's `Graph` tab (AP-960 = D-1130).
         if (selRef.current || currentPreview()) clearSelectionAndPreview();
@@ -606,20 +620,13 @@ export function GraphPanel(p: GraphPanelProps) {
   const describe = (n: ModelNode) => (res ? nodeDescription(n.node, res, relTypes, positionIndex.get(n.key) ?? null) : '');
 
   // ------------------------------------------------------------------ view state (§15.3, §17.2)
-  const write = (patch: Partial<GraphViewStateDto>) => p.onState({ ...(p.state ?? {}), ...patch });
+  // D-2855: the stored entry without `view` and `hiddenKinds`, then the patch; unknown keys stay.
+  const write = (patch: Partial<GraphViewStateDto>) => p.onState(nextGraphState(p.state as Record<string, unknown> | undefined, patch));
   const setDepth = (d: 1 | 2 | 3) => { if (d !== depth) write({ depth: d }); };
   const knownTypes = (res?.typeCounts ?? lastCounts).map(([k]) => k);
   const unknown = unknownHidden(hiddenTypes, knownTypes);
   const setType = (key: string, visible: boolean) => write({ hiddenTypes: visible ? hiddenTypes.filter((k) => k !== key) : [...hiddenTypes, key] });
   const setAll = (visible: boolean) => write({ hiddenTypes: typesAfterAll(hiddenTypes, knownTypes, visible) });
-  const setKind = (kind: EdgeKindDto, visible: boolean) => write({ hiddenKinds: visible ? hiddenKinds.filter((k) => k !== kind) : [...hiddenKinds, kind] });
-  /** The `View` switch (R125): a shown node preview closes and the selection clears (AP-969 = D-1139). */
-  const setViewMode = (v: 'graph' | 'list') => {
-    hover.cancel();
-    if (currentPreview()) closePreview('outside');
-    setSelected(null);
-    if (v !== viewMode) write({ view: v });
-  };
   // §16.4: a Tegg rename or delete changes `preset` in every view of the vault that named it, in one write.
   const onRenamed = (from: string, to: string | null) => {
     const key = nameKey(from);
@@ -627,7 +634,8 @@ export function GraphPanel(p: GraphPanelProps) {
       if (!v || typeof v.preset !== 'string' || nameKey(v.preset) !== key) return v;
       const { preset: _old, ...rest } = v;
       void _old;
-      return to === null ? rest : { ...rest, preset: to };
+      // §19.5: a view this touches goes through `nextGraphState` too.
+      return nextGraphState(rest as Record<string, unknown>, to === null ? {} : { preset: to });
     };
     p.onViews((g) => ({ ...g, ...(g.full ? { full: fix(g.full) } : {}), ...(g.panel ? { panel: fix(g.panel) } : {}) }));
   };
@@ -714,12 +722,10 @@ export function GraphPanel(p: GraphPanelProps) {
       openFull: () => openFull(selectedId()),
       command: (id) => {
         if (id === 'depth1' || id === 'depth2' || id === 'depth3') setDepth(Number(id.slice(5)) as 1 | 2 | 3);
-        else if (id === 'view.list') setViewMode('list');
-        else if (id === 'view.graph') setViewMode('graph');
         else if (id.startsWith('preset.')) presetCommand(id);
       },
-      status: () => ({ view: viewMode, stored: !!current, modified: isModified(p.state ?? {}, current), file: presets?.state ?? 'missing' }),
-      state: () => state,
+      status: () => ({ stored: !!current, modified: isModified(p.state ?? {}, current), file: presets?.state ?? 'missing' }),
+      state: () => (state === 'broken' ? 'loading' : state), // D-2903: no graph drawn, presets still offered
     };
   }
   useEffect(() => () => { if (p.commandRef) p.commandRef.current = null; cmdLayer.current?.disconnect(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
@@ -800,13 +806,12 @@ export function GraphPanel(p: GraphPanelProps) {
   const needsObject = canOpenFull ? undefined : t('cmd.needsObject');
   const canvasName = state === 'noLinks' ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
   const drawState = state === 'graph' || state === 'noLinks' || state === 'allHidden';
-  const showCanvas = viewMode === 'graph' && drawState && !!model && !!size;
-  const showList = viewMode === 'list' && drawState && !!model && !!res;
+  const showCanvas = drawState && !!model && !!size;
   const offer = state === 'tooMany' && res ? lowerDepthOffer(res.depthTotals ?? [], depth, PANEL_CAP) : null;
   const openFullText = t('graph.panel.openFullShortcut', { shortcut: keys });
   const filterProps = {
-    typeCounts: res?.typeCounts ?? lastCounts, hiddenTypes, hiddenKinds, sizeByLinks, disabled: false,
-    onType: setType, onAll: setAll, onKind: setKind, onSize: (on: boolean) => write({ sizeByLinks: on }),
+    typeCounts: res?.typeCounts ?? lastCounts, hiddenTypes, sizeByLinks, disabled: false,
+    onType: setType, onAll: setAll, onSize: (on: boolean) => write({ sizeByLinks: on }),
   };
 
   return (
@@ -818,17 +823,8 @@ export function GraphPanel(p: GraphPanelProps) {
           {tText}
         </button>
         <span className="graph-panel-spacer" />
-        {/* R125 (board GraphPanel B8, AP-965 = D-1135): the `View` switch, two icon buttons. */}
-        <div role="group" aria-label={t('graph.view')} className="graph-panel-view">
-          {(['graph', 'list'] as const).map((v) => (
-            <button key={v} type="button" tabIndex={0} data-command={`graph.view.${v}`} aria-pressed={viewMode === v} aria-label={t(`graph.view.${v}`)} title={t(`graph.view.${v}`)}
-              onClick={(e) => { e.currentTarget.focus(); setViewMode(v); }}>
-              <Icon name={v === 'graph' ? 'graph' : 'query'} size={14} />
-            </button>
-          ))}
-        </div>
-        {/* As in G2, no explicit tab stop (WebKit's Tab skips it; ⌘⇧G and the palette reach it): Tab from `List` goes on
-            to the canvas or the tree (FR-UX-03 AC-38). */}
+        {/* As in G2, no explicit tab stop (WebKit's Tab skips it; ⌘⇧G and the palette reach it): ⇧Tab from the canvas
+            goes to the trigger (FR-UX-03 AC-64). */}
         <button type="button" ref={fullBtn} className="graph-panel-full" data-command="graph.open" aria-label={openFullText} title={openFullText}
           aria-disabled={canOpenFull ? undefined : 'true'} aria-description={needsObject}
           onClick={() => { const sel = pressed.current !== undefined ? pressed.current : selectedId(); pressed.current = undefined; openFull(sel); }}>
@@ -847,24 +843,17 @@ export function GraphPanel(p: GraphPanelProps) {
           <GraphCanvas model={model!} positions={positions} size={size!} view={view} onView={setView} scale="panel"
             selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName}
             help={t('graph.canvas.help')} describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
-            onKey={(e, n, el) => onKey(e, n, el, 'node')} onNodePointer={(n, over) => onNodePointer(n, over, true)} onPan={() => hover.cancel()}
+            onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}
             onNodeClick={onNodeClick}
             onOpen={onDoubleOpen}
             onEmpty={() => { setFiltersOpen(false); hover.cancel(); clearSelection(); }} />
         )}
-        {showList && (
-          <div className="graph-panel-list" style={{ width: canvasW, height: height ?? undefined }}>
-            <GraphList variant="panel" result={res!} model={model!} types={relTypes} selected={selected} focusKey={focusKey} onFocusKey={onFocusKey}
-              onClick={(n, el, e) => onNodeClick(n, el, e)} onDoubleClick={onDoubleOpen}
-              onKey={(e, n, el) => onKey(e, n, el, 'row')} onPointer={(n, over) => onNodePointer(n, over, false)} onMove={() => hover.cancel()} />
-          </div>
-        )}
         {state === 'noLinks' && <p className="graph-state">{t('graph.noLinks')}</p>}
         {state === 'allHidden' && res && (
           <div className="graph-state">
-            <p>{t(hiddenKinds.length ? 'graph.allHidden.filters' : 'graph.allHidden.types', { count: res.hidden })}</p>
-            <button type="button" data-command="graph.showAllTypes" className="button" onClick={() => (hiddenKinds.length ? write({ hiddenTypes: unknown, hiddenKinds: [] }) : write({ hiddenTypes: unknown }))}>
-              {t(hiddenKinds.length ? 'graph.showEverything' : 'graph.showAllTypes')}
+            <p>{t('graph.allHidden.types', { count: res.hidden })}</p>
+            <button type="button" data-command="graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>
+              {t('graph.showAllTypes')}
             </button>
           </div>
         )}
@@ -888,6 +877,7 @@ export function GraphPanel(p: GraphPanelProps) {
             </div>
           </div>
         )}
+        {state === 'broken' && <p role="alert" className="graph-state">{t('graph.error')}</p>}
         {state === 'noFile' && <div className="graph-panel-message"><p>{t('graph.panel.noFile')}</p></div>}
         {state === 'deleted' && failure && (
           <div role="status" className="graph-panel-message">
