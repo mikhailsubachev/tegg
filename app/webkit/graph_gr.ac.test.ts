@@ -189,7 +189,10 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap_hub', async ({ page, brows
   await invariantsAtZooms(p2, 'Rozcestník d2');
   const shown = (await graphLabels(p2)).filter((l) => l.shown === 'true').length;
   assert.ok(shown > 1, `(7) Rozcestník d2 shows more than the centre's label (${shown})`);
-  // (5) Hovering a node whose label is hidden shows it at once; leaving restores the set.
+  // (5) Hovering a node whose label is hidden shows it at once; leaving restores the set. The hidden label is picked at
+  // 100 % (D-2897, BP-6): the zoom steps above end at 195 %, where the hub's labels have room; three steps out return.
+  for (let i = 0; i < 3; i++) await click(zoomOut(p2), 'zoom out to 100 %');
+  await sleep(200);
   const hidden = (await graphLabels(p2)).find((l) => l.shown === 'false');
   assert.ok(hidden, 'setup: a hidden label at depth 2');
   const before = (await graphLabels(p2)).filter((l) => l.shown === 'true').map((l) => l.k).sort();
@@ -579,7 +582,8 @@ test('fr_grp_02_ac41_no_message_about_old_kinds', async ({ page, browser }) => {
     await openGraph(p, P.plan, { ...FX, vault: PRESETS(presetsText(name)) });
     await waitDrawn(p, 10, 4000).catch(() => {});
     const bad = /\b(links|relations|embeds|kinds?|connections)\b/i;
-    const texts = [flat(await must(filters(p), 'the filter column').then((f) => f.innerText()))];
+    // D-2897 (BP-7): the `Size nodes by links` label (FR-GRP-07, R246) is not a word about kinds.
+    const texts = [flat(await must(filters(p), 'the filter column').then((f) => f.innerText())).replace(/Size nodes by links/g, '')];
     await openPresetMenu(p);
     texts.push(flat(await p.getByRole('menu', { name: 'Presets' }).innerText()));
     await p.keyboard.press('Escape');

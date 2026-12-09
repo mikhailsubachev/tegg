@@ -92,7 +92,7 @@ test('fr_grp_08_ac7_tag_pills_stay_pills', async ({ page }) => {
   await openPanel(page, P.plan, FX);
   const b = await pMarks(page, 10);
   assert.deepEqual(b.filter((x) => x.k.startsWith('tag:')).map((x) => [x.k, x.shape, near(x.h, 22, 0.5)]).sort(), [['tag:nápad', 'pill', true], ['tag:účty', 'pill', true]], '22 px pills in the panel');
-  assert.deepEqual((await edgeInfos(page, at(page))).filter((e) => e.a.includes('účty') || e.b.includes('účty')).map((e) => e.tier), ['spoke'], 'their edge drawn as every other edge');
+  assert.deepEqual((await edgeInfos(page, at(page))).filter((e) => e.a.includes('účty') || e.b.includes('účty')).map((e) => e.tier).sort(), ['rest', 'spoke'], 'their edges drawn as every other edge: Plán–#účty a spoke, E12 rest (FR-GRP-03 AC-10 (3); D-2897, BP-8)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-51, AC-54, AC-55
@@ -220,7 +220,8 @@ test('fr_grp_02_ac41_no_message_about_old_kinds', async ({ browser }) => {
     const p = await browser.newPage();
     await openPanel(p, P.plan, { ...FX, presets: presetsText(name) });
     await openPopover(p);
-    const text = flat(await (await must(popover(p), 'the popover')).innerText());
+    // D-2897 (BP-7): the `Size nodes by links` label (FR-GRP-07, R246) is not a word about kinds.
+    const text = flat(await (await must(popover(p), 'the popover')).innerText()).replace(/Size nodes by links/g, '');
     assert.ok(!/\b(links|relations|embeds|kinds?|connections)\b/i.test(text), `${name}: the popover says nothing about kinds: ${text}`);
     assert.equal(await p.getByRole('alert').count(), 0, `${name}: no alert`);
     await p.close();
