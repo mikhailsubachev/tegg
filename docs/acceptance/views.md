@@ -2173,7 +2173,7 @@ Grouped by **Modified**, sort `Modified ↓`:
 - Month: `This month · November 2026` 6; `October 2026` 3; `September 2026` 1; `August 2026` 2; `June 2026` 2; `March 2026` 1; `January 2026` 1; `December 2025` 1.
 - Year: `This year · 2026` 16; `2025` 1.
 
-## FR-QRY-05 Grouping by a date (part six)
+### FR-QRY-05 Grouping by a date (part six)
 
 - **AC-52** **The Group menu's dates and periods (R239; D-2678, D-2683; T1).** On the base `Výborné knihy` tab:
   1. `Group` opens the menu: `None` (checked), `Author`, `Status`, `Rating`, `Genres`, `Tags`, heading `Dates`, `Finished`, `Created`, `Modified`. No `Finished by` part.
@@ -2209,7 +2209,7 @@ Grouped by **Modified**, sort `Modified ↓`:
 
   *(L5; L1 for the fence bytes)* Test: `fr_qry_05_ac57_a_blocks_period_and_the_fence`
 
-## FR-TYP-09 `All <plural>` (part six)
+### FR-TYP-09 `All <plural>` (part six)
 
 - **AC-39** **The period is kept on this Mac (D-2178, D-2679).** On `All Books`, `Group` › `Finished`, then `Year`, writes no vault file; `ui-state.json` `allView.book` reads `{ view, groupBy: "finished", groupPeriod: false, groupPer: "year", lanes }`. After a relaunch the tab shows R241's year groups.
 
@@ -2217,11 +2217,27 @@ Grouped by **Modified**, sort `Modified ↓`:
 
 ## Other requirements (part six)
 
-- **FR-SYN-06 AC-60** **Minimal writes (T1).** The AC-52 tour writes `book.yml` exactly once per changed period or date and nothing else; no other file's bytes, mtime or inode change. *(L4, L5)* Test: `fr_syn_06_ac60_date_group_writes_are_minimal`
-- **NFR-PERF-07 AC-9** **Grouped by day on the 5,000-note vault.** `All Pages` grouped by Modified per day as a Table opens and redraws after an external edit within NFR-PERF-07's grouped-table target (part five's AC-8 numbers). *(L6, nightly)* Test: `nfr_perf_07_ac9_day_groups_on_5000_notes`
-- **FR-UX-05 AC-32** **Themes.** The current group's tint, bar and badge meet the contrast rules of part five in light and dark, on a Table header and a Wall lane. *(L5)* Test: `fr_ux_05_ac32_current_period_in_both_themes`
-- **FR-UX-08 AC-32** **Accessibility.** The current header has `aria-current="date"`; its chevron's accessible name starts with the badge (`This month, November 2026, 0 books`); the period radio group is named `Finished by` and reachable with the keyboard. *(L5)* Test: `fr_ux_08_ac32_current_period_is_announced`
-- **NFR-OTH-02 AC-30** **Strings.** The badge words, `Dates`, `<Name> by`, `Schedule`, `Day`, `Week`, `Month`, `Year`, the tooltip, `week {n}` come from the catalog; month and weekday names come from the UI language (`en-GB`, as D-574's `Long`), never from the region, so `cs` still reads `Thu 19 Nov`. *(L1)* Test: `nfr_oth_02_ac30_date_group_strings`
+Headings and IDs per D-2878 and D-2895: the four IDs first written here as FR-SYN-06 AC-60, FR-UX-05 AC-32, FR-UX-08 AC-32 and NFR-OTH-02 AC-30 are also IDs in `android-sync.md`; they are now FR-SYN-06 AC-64, FR-UX-05 AC-35, FR-UX-08 AC-38 and NFR-OTH-02 AC-33, their tests renamed under `AC-Test-Change`.
+
+### FR-SYN-06 Minimal writes (part six)
+
+- **AC-64** **Minimal writes (T1).** The AC-52 tour writes `book.yml` exactly once per changed period or date and nothing else; no other file's bytes, mtime or inode change. *(L4, L5)* Test: `fr_syn_06_ac64_date_group_writes_are_minimal`
+
+### NFR-PERF-07 Grouped by day (part six)
+
+- **AC-9** **Grouped by day on the 5,000-note vault.** `All Pages` grouped by Modified per day as a Table opens and redraws after an external edit within NFR-PERF-07's grouped-table target (part five's AC-8 numbers). *(L6, nightly)* Test: `nfr_perf_07_ac9_day_groups_on_5000_notes`
+
+### FR-UX-05 Themes (part six)
+
+- **AC-35** **Themes.** The current group's tint, bar and badge meet the contrast rules of part five in light and dark, on a Table header and a Wall lane. *(L5)* Test: `fr_ux_05_ac35_current_period_in_both_themes`
+
+### FR-UX-08 Accessibility (part six)
+
+- **AC-38** **Accessibility.** The current header has `aria-current="date"`; its chevron's accessible name starts with the badge (`This month, November 2026, 0 books`); the period radio group is named `Finished by` and reachable with the keyboard. *(L5)* Test: `fr_ux_08_ac38_current_period_is_announced`
+
+### NFR-OTH-02 Strings (part six)
+
+- **AC-33** **Strings.** The badge words, `Dates`, `<Name> by`, `Schedule`, `Day`, `Week`, `Month`, `Year`, the tooltip, `week {n}` come from the catalog; month and weekday names come from the UI language (`en-GB`, as D-574's `Long`), never from the region, so `cs` still reads `Thu 19 Nov`. *(L1)* Test: `nfr_oth_02_ac33_date_group_strings`
 
 ## Real-app tests (part six; D-382)
 
@@ -2247,7 +2263,7 @@ Grouped by **Modified**, sort `Modified ↓`:
 
 Slice **GR-2** of the graph redesign (plan `docs/plans/gr-graph-redesign-plan.md` §1.3; owner decisions D-2838…D-2846, BRD v1.364). It builds after GR-1 ([graph.md part four](graph.md#part-four-slice-gr-1-the-redesign-and-the-removals-d-2830d-2846)), whose look it reuses. Boards: `design/edit-note-page/Views.dc.html` X1 (the Graph display, after H3), B (`New view` with Graph), G (no Graph in a query block); `ViewsDark`. Where a board and a decision differ, the decision wins: board X1 calls Graph "a fifth display", the plan and D-2838 a fourth (AP-2290).
 
-**Status: approved, 2026-12-09.** The owner accepted AP-2272…AP-2292 (end of this part) as proposed: D-2859…D-2879 (BRD v1.365). Contract: `docs/contracts/v1-views.md` part six and `docs/contracts/v1-graph.md` §19 (`graph_among`, D-2845), not written yet.
+**Status: approved, 2026-12-09.** The owner accepted AP-2272…AP-2292 (end of this part) as proposed: D-2859…D-2879 (BRD v1.365). Contract: `docs/contracts/v1-views.md` part six (approved: CP-1…CP-9 → D-2886…D-2894; `graph_among`, D-2845) and `docs/contracts/v1-graph.md` §19; the contract's AC fixes AF-1…AF-4 (D-2895, BRD v1.366) are applied in FR-QRY-07 AC-43, AC-45, FR-UX-03 AC-65 and part six's IDs.
 
 Decisions this part carries out:
 - **D-2838**: at most 150 results drawn, most connected first, D-912's banner, `Show all` up to 1,000.
@@ -2419,14 +2435,14 @@ New catalog keys (texts per the APs named):
   3. With `graph.full.sizeByLinks: false` stored, every node is 28 px (tiles) or 10 px (dots).
   4. Every edge is 1 px `--muted` with `stroke-opacity` 0.5 and no marker (AP-2281).
   5. Labels follow graph.md R243 with every result at depth 1's style (`--text`, 500, cut at 22 characters); invariants 2 and 3 of graph.md FR-GRP-05 AC-10 hold at 50 %, 100 % and 250 %; at least one label is shown.
-  6. Selecting Atlas highlights its 6 edges in the accent and dims the other 13 nodes to 0.25 (graph.md R244).
+  6. Selecting Atlas highlights its 5 edges in the accent (its sixth link, to Eva Lindová, isn't a result; D-2895) and dims the other 13 nodes to 0.25 (graph.md R244).
 
   *(L5 computed styles)* Test: `fr_qry_07_ac43_graph_display_uses_gr1_look`
 - **AC-44** **The footer (R247; board X1; AP-2276).** R250's footers on `All Books` and `Výborné knihy`; `Rozečtené` as Graph `7 Books · 3 not linked to another · click to preview, double-click to open`. With `preview.mode = hover`, the hint reads `hover to preview, click to open`; with `off`, `click to open`. Region `cs` and `en-US` give the same digits for these counts; `1,100` groups by the region. *(L5; L1 for the text)* Test: `fr_qry_07_ac44_footer_counts_and_hint`
 - **AC-45** **The cap and `Show all` (R248; D-2838, D-912; AP-2272, AP-2273, AP-2277; T2).** With the Svazky generator (160):
   1. Tab `Svazky` draws 150 nodes (Svazek 001…150) and 149 edges, and the `status` banner `160 Books in this view.` `Showing the 150 most connected.` with `Show all`; Svazek 151…160 are not drawn. `limit: 50` is not applied.
   2. `Show all` draws 160 nodes and 149 edges with `Showing all 160 Books.`; switching to `All Books` and back, or reopening the page, draws 150 again; `ui-state.json` holds no show-all value.
-  3. With 1,100 generated: the same 150 and the banner `1,100 Books in this view.` `Too many to show at once: filter the view.`, no `Show all`.
+  3. With 1,100 generated: the same 150 and the banner `1 100 Books in this view.` (region `cs`, a no-break space; `1,100` under `en-US`; D-2895) `Too many to show at once: filter the view.`, no `Show all`.
 
   *(L4 for the kept set; L5)* Test: `fr_qry_07_ac45_cap_and_show_all`
 - **AC-46** **Click previews, double-click opens (R247; FR-GRP-03; AP-2278).** On `All Books` as Graph, click mode:
@@ -2500,7 +2516,7 @@ New catalog keys (texts per the APs named):
 ### FR-UX-03 The Graph display by keyboard (adds to AC-20…AC-64)
 
 - **AC-65** **Keys (R247; D-2842; AP-2272, AP-2282).** On `All Books` as Graph:
-  1. Tab from the display switch's last button lands on Atlas (the most connected result); one node has `tabindex="0"`.
+  1. Tab from `View actions` (the toolbar's last control, after the display switch; D-2895) lands on Atlas (the most connected result); one node has `tabindex="0"`.
   2. Arrows follow graph.md R120's direction rule; ⏎ previews in click mode with the focus kept; ⌘⏎ and ⌘⇧⏎ open Atlas in place; ⌥Space previews.
   3. `+`, `−`, `0` zoom ×1.25, ÷1.25 and fit; `C` does nothing (no route change, no history entry).
   4. Esc closes the preview with the focus on the node; a second Esc moves the focus to the `All Books` tab.

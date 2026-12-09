@@ -680,7 +680,7 @@ The graph side of the owner's v0.94 feedback ([ms6-v094-graph-previews.md](../fe
 
 Slice **GR-1** of the graph redesign (plan `docs/plans/gr-graph-redesign-plan.md`; owner decisions D-2830…D-2846, BRD v1.364). D-2846 splits slice GR: **GR-1** is the new look of the local graph in the full view and in the panel, with the List view and the connection kinds removed; **GR-2** is the Graph display on type-page views ([views.md part seven](views.md#part-seven-slice-gr-2-a-graph-display-on-type-page-views-d-2838d-2844)). Boards (`design/edit-note-page/`, commit d4a8bc1d): `GraphRedesign` / `GraphRedesignDark` B (rules), C1…C3 (full view), D1 (panel); `Graph`, `GraphDetails`, `GraphPanel`, `GraphStates` (+ dark), redrawn. Where a board and a decision differ, the decision wins; where neither decides, a point goes to the owner (end of this part) and the criterion names it.
 
-**Status: approved, 2026-12-09.** The owner accepted AP-2260…AP-2271 (end of this part) as proposed: D-2847…D-2858 (BRD v1.365). Contract: `docs/contracts/v1-graph.md` §19 (not written yet); the DOM attributes this part names (`data-shape`, `[data-node-mark]`, `[data-centre-ring]`, `[data-graph-label]` with `data-label-shown` and `data-label-rank`, `data-edge-tier`, `data-highlighted`, `data-dimmed`) are a proposal for it.
+**Status: approved, 2026-12-09.** The owner accepted AP-2260…AP-2271 (end of this part) as proposed: D-2847…D-2858 (BRD v1.365). Contract: `docs/contracts/v1-graph.md` §19 (approved: CP-1…CP-5 → D-2880…D-2884), which fixes the DOM attributes this part names; the contract's AC fixes AF-1…AF-3 (D-2885, BRD v1.366) are applied in R243 and FR-GRP-05 AC-10.
 
 Decisions this part carries out:
 - **D-2832**: icon tiles up to 14 drawn nodes, dots above; size by links on by default; labels by priority and overlap with a halo, cut at 22 or 18 characters; 1 px edges at 50 % or 22 %, the accent and 25 % dimming on hover and selection; no List view and no connection toggles, the walk follows every kind (D-904).
@@ -738,11 +738,11 @@ Pixel and opacity rules are checked through the DOM, not screenshots: a mark's s
 
 | Part | Rule |
 | --- | --- |
-| Element | Each object node holds one `[data-graph-label]` (`<text>`) with `data-label-shown` (`true` / `false`) and `data-label-rank` (1 = highest). A hidden label is laid out but not painted (`visibility: hidden`), so its box can be measured. A tag pill's text is part of its mark and isn't a label (AP-2263). |
+| Element | Each object node holds one `[data-graph-label]`, an SVG `<g>` holding the label's `<text>` (and in dot mode, on hover or focus, the type's `[data-icon]` before it; D-2885), with `data-label-shown` (`true` / `false`) and `data-label-rank` (1 = highest). The label's `font-size`, `font-weight`, `fill`, `stroke`, `stroke-width` and `paint-order` are set on `[data-graph-label]` and inherited by its `<text>` (D-2885). A hidden label is laid out but not painted (`visibility: hidden`), so its box can be measured. A tag pill's text is part of its mark and isn't a label (AP-2263). |
 | Text | The title (NFC). At depth 0 and 1: longer than 22 characters → its first 21 characters and `…` (22 in all); at depth ≥ 2: longer than 18 → its first 17 and `…` (18 in all). A character is a grapheme cluster of the NFC title (AP-2262). The node's accessible name keeps the full title (R109). |
 | Style | `font-size` 11.5 px on screen at every zoom (AP-2261); depth 0–1 `--text`, `font-weight` 500; depth ≥ 2 `--muted`, 400; a halo: `stroke` `--canvas`, `stroke-width` 3.5 px, `paint-order: stroke` (board B). Below its mark, the label box's top ≥ the mark's bottom + 4 px (FR-GRP-05 AC-3). |
 | Rank | 1 the centre; then the selected node and its neighbours; then the hovered or keyboard-focused node and its neighbours; then the other depth-1 nodes; then the rest. Within each step: vault-wide degree descending, then depth ascending, then the sort key (§1.6) (AP-2262). |
-| Rule | Walk the labels by rank; a label is shown when its on-screen box doesn't intersect the box of a label already shown; the centre's label is always shown (D-2836). The rule runs again on every zoom, pan end, hover, focus, selection and redraw, at the current zoom (AP-2261). No rule by count: D-985's "all labels up to 60, none above" and D-912's "labels hidden" go. |
+| Rule | Walk the labels by rank; a label is shown when its on-screen box doesn't intersect the box of a label already shown; the centre's label and the hovered or keyboard-focused node's label are always shown and placed first (D-2836, D-2883, D-2885). The rule runs again on every zoom, pan end, hover, focus, selection and redraw, at the current zoom (AP-2261). No rule by count: D-985's "all labels up to 60, none above" and D-912's "labels hidden" go. |
 | Dots | In dot mode the hovered or keyboard-focused node's label is shown with its type's `[data-icon]` before the text (D-2832); no label carries an icon in tile mode. |
 | Panel | The same rules (D-2836): depth-1 labels may give way, the centre's never (board D1). R114's 96 px cut goes. |
 
@@ -813,11 +813,11 @@ No new key: the hover label's icon is the type icon, not text.
   *(L1 for the cut; L5)* Test: `fr_grp_05_ac9_label_text_style_and_halo`
 - **AC-10** **Labels by priority, never overlapping (R243; D-2832, D-2836; AP-2261, AP-2262; T2).** For Plán at depths 1, 2 and 3, Rozcestník at depth 1 (41) and at depth 2 (150, the hub generated), each at zoom 50 %, 100 %, 150 % and 250 %:
   1. Plán's (the centre's) label is shown (`data-label-shown="true"`, rank 1).
-  2. No two shown labels' `getBoundingClientRect()` boxes intersect.
-  3. Every hidden label's box intersects the box of at least one shown label with a lower `data-label-rank`.
+  2. No two shown labels' `getBoundingClientRect()` boxes intersect, except the two always-shown labels (the centre's and the hovered or focused node's) with each other (D-2885).
+  3. Every hidden label's box intersects the box of at least one shown label with a lower `data-label-rank` or of an always-shown label (D-2885).
   4. The ranks follow R243 (the test computes them from the result: depth, vault-wide degree, sort key).
-  5. Hovering a node whose label is hidden shows it at once (± 1 frame); leaving restores the earlier set.
-  6. Selecting Rozpočet makes its label and its neighbours' labels ranks 2…8 (Rozpočet first); each is shown unless it intersects a higher-ranked shown label.
+  5. Hovering a node whose label is hidden shows it at once (± 1 frame), since the hovered node's label is always shown (D-2883); leaving restores the earlier set.
+  6. Selecting Rozpočet gives Rozpočet rank 2 and its labelled neighbours the next ranks in R243's tie order: at depth 2 Zápis, Jana and Výdaje, ranks 3…5; at depth 1 Zápis, rank 3 (tag pills carry no label, AP-2263; D-2885). Each is shown unless it intersects a higher-ranked shown label.
   7. Rozcestník at depth 2 shows more than the centre's label (the count rule is gone), and the cap banner says nothing about labels (FR-GRP-01 AC-53).
 
   *(L1 for the label plan; L2: for random positions, titles and ranks, invariants 1…3 hold; L5)* Test: `fr_grp_05_ac10_labels_by_priority_never_overlap`

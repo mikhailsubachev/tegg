@@ -988,8 +988,9 @@ NFR-OTH-02 AC-31, and the table "Existing criteria GR-1 retires or changes"). De
 `tests/fixtures/vaults/graph/` (unchanged), `tests/fixtures/graph-presets/` with `expected-gr/`. Slice GR-2 (the Graph
 display on type-page views) is `docs/contracts/v1-views.md` part six; it reuses §19.4's modules.
 
-**Status: draft, 2026-12-09.** Contract points CP-1…CP-5 (§19.12) and AC fix points (§19.13) go to the owner before the
-red tests. Where this section and the ACs disagree, the ACs win and this section is corrected first.
+**Status: approved, 2026-12-09.** Contract points CP-1…CP-5 accepted by the owner as recommended, D-2880…D-2884
+(§19.12); the AC fixes AF-1…AF-3 are D-2885 (§19.13), applied to `docs/acceptance/graph.md` part four (BRD v1.366).
+Where this section and the ACs disagree, the ACs win and this section is corrected first.
 
 GR-1 adds **no IPC command and no event**. It changes one command's request (`graph_neighbourhood`), the presets DTOs and
 the machine-local state type. The only vault file it writes is still `.tegg/graph.yml`, on `Save as`, `Update`,
@@ -1374,22 +1375,22 @@ change type-only in the same commit and trailer. Fixtures: `tests/fixtures/graph
 `unknown-keys-after-update.yml`, `unknown-keys-after-save.yml` are removed; the graph vault README's filter scenarios
 d, e, f and the golden file's kinds scenarios are removed (`Fixture-Change:`).
 
-### 19.12 Contract points (GR-1; for the owner)
+### 19.12 Contract points (GR-1; accepted, D-2880…D-2884)
 
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
-| CP-1 | **A preset whose `hidden-kinds` isn't a list of strings.** R118's read rules skip such an entry (not listed, kept). D-2831 says the key "is no longer read"; no fixture has such an entry. | (a) The shape check goes with the key: the entry is listed if the rest is valid; its `hidden-kinds` bytes are kept on every write. (b) Keep the shape check: the entry stays skipped, as before GR. | **(a)**: "no longer read" holds literally, and the key never takes effect anyway. |
-| CP-2 | **The centre's ring geometry.** D-2847 fixes 1.5 px `--hl`; the gap between mark and ring isn't fixed. | (a) 3 px outside the mark: a rounded square around the tile (44 px), a circle around the dot (22 px). (b) 4 px outside. (c) The tile's own border drawn in `--hl` (no separate element, so no `[data-centre-ring]`). | **(a)**, as board C1 draws it. |
-| CP-3 | **Crossing the 14-node limit on a live update** (FR-GRP-05 AC-7 (4)). Tiles on a ring become dots in a force layout, or back. | (a) Lay out fresh (seeded, no `previous`) whenever `markMode` changes; `previous` otherwise. (b) Always pass `previous` (ring positions become the force layout's start). | **(a)**: the result is the same picture a fresh open gives, and determinism (FR-GRP-01 AC-52 (5)) is easy to state. |
-| CP-4 | **The hovered or focused node's own label** (FR-GRP-05 AC-10 (5)) when its box intersects the centre's or the selected node's shown label: R243's rank rule would keep it hidden. | (a) The hovered or focused node's label is always shown, as the centre's (`always = [centre, hovered]`); invariant 2 then holds for every pair except those two. (b) It stays hidden in that case (the rank rule only). | **(a)**, with AF-2 to state it in R243. |
-| CP-5 | **The ring in the panel** (D-2851). The ring radius (≥ 110) plus labels is wider than the 260 px canvas, so the first-paint fit draws Plán's depth 1 at about 70 %. | (a) Same radius rule in the panel; the fit scales (AC-56 (4): ≤ 100 %). (b) A panel radius minimum of 80 px, so depth 1 fits closer to 100 %. | **(a)**: one layout for both views (AP-2264's intent); labels keep 11.5 px on screen. |
+| CP-1 → D-2880 | **A preset whose `hidden-kinds` isn't a list of strings.** R118's read rules skip such an entry (not listed, kept). D-2831 says the key "is no longer read"; no fixture has such an entry. | (a) The shape check goes with the key: the entry is listed if the rest is valid; its `hidden-kinds` bytes are kept on every write. (b) Keep the shape check: the entry stays skipped, as before GR. | **(a)**: "no longer read" holds literally, and the key never takes effect anyway. |
+| CP-2 → D-2881 | **The centre's ring geometry.** D-2847 fixes 1.5 px `--hl`; the gap between mark and ring isn't fixed. | (a) 3 px outside the mark: a rounded square around the tile (44 px), a circle around the dot (22 px). (b) 4 px outside. (c) The tile's own border drawn in `--hl` (no separate element, so no `[data-centre-ring]`). | **(a)**, as board C1 draws it. |
+| CP-3 → D-2882 | **Crossing the 14-node limit on a live update** (FR-GRP-05 AC-7 (4)). Tiles on a ring become dots in a force layout, or back. | (a) Lay out fresh (seeded, no `previous`) whenever `markMode` changes; `previous` otherwise. (b) Always pass `previous` (ring positions become the force layout's start). | **(a)**: the result is the same picture a fresh open gives, and determinism (FR-GRP-01 AC-52 (5)) is easy to state. |
+| CP-4 → D-2883 | **The hovered or focused node's own label** (FR-GRP-05 AC-10 (5)) when its box intersects the centre's or the selected node's shown label: R243's rank rule would keep it hidden. | (a) The hovered or focused node's label is always shown, as the centre's (`always = [centre, hovered]`); invariant 2 then holds for every pair except those two. (b) It stays hidden in that case (the rank rule only). | **(a)**, with AF-2 to state it in R243. |
+| CP-5 → D-2884 | **The ring in the panel** (D-2851). The ring radius (≥ 110) plus labels is wider than the 260 px canvas, so the first-paint fit draws Plán's depth 1 at about 70 %. | (a) Same radius rule in the panel; the fit scales (AC-56 (4): ≤ 100 %). (b) A panel radius minimum of 80 px, so depth 1 fits closer to 100 %. | **(a)**: one layout for both views (AP-2264's intent); labels keep 11.5 px on screen. |
 
 Contract choices (no owner decision needed): the kinds go from the Rust request and from the presets' public types
 rather than being kept and always empty (D-2845); `EdgeKind`, `ways` and `style` stay as data; the label plan is a pure
 function over measured boxes so L1 and L2 test it without the DOM; the layout constants live in `layout.ts` and are
 this section's, not the ACs'; `scale` stays on the canvas only for the pill height and the panel chrome.
 
-### 19.13 AC fix points (GR-1; for the owner)
+### 19.13 AC fix points (GR-1; D-2885, applied to the ACs)
 
 | # | Where | Problem | Fix |
 | --- | --- | --- | --- |

@@ -3285,8 +3285,8 @@ D-2859…D-2879 (BRD v1.365). Fixtures: the base `tests/fixtures/vaults/views/` 
 GR-2 builds after GR-1 and reuses its graph modules (`docs/contracts/v1-graph.md` §19.4). The graph query is
 `v1-graph.md`'s §1 data (`GraphData`); this part adds `graph_among` to it (D-2845).
 
-**Status: draft, 2026-12-09.** Contract points CP-1…CP-9 (§60) and AC fix points (§61) go to the owner before the red
-tests. Parts one to five hold unless a section below changes them; where this part and the ACs disagree, the ACs win
+**Status: approved, 2026-12-09.** Contract points CP-1…CP-9 accepted by the owner as recommended, D-2886…D-2894
+(§60); the AC fixes AF-1…AF-4 are D-2895 (§61), applied to `docs/acceptance/views.md` parts six and seven (BRD v1.366). Parts one to five hold unless a section below changes them; where this part and the ACs disagree, the ACs win
 and this part is corrected before the red tests.
 
 ## 52. What GR-2 changes
@@ -3740,21 +3740,22 @@ The table "Existing criteria this slice changes (part seven)" is the list; each 
 (`fr_qry_05_ac51_ungrouped_wall_on_the_phone`, only if it asserts the set of `view` values). D-2878's renumbering of
 part six's four inline IDs (AF-4) renames `fr_syn_06_ac60_date_group_writes_are_minimal`,
 `fr_ux_05_ac32_current_period_in_both_themes`, `fr_ux_08_ac32_current_period_is_announced`,
-`nfr_oth_02_ac30_date_group_strings` under the same kind of trailer (D-2878).
+`nfr_oth_02_ac30_date_group_strings` to `fr_syn_06_ac64_…`, `fr_ux_05_ac35_…`, `fr_ux_08_ac38_…`, `nfr_oth_02_ac33_…`
+(same suffixes) under the same kind of trailer (D-2878, D-2895).
 
-## 60. Contract points (part six; for the owner)
+## 60. Contract points (part six; accepted, D-2886…D-2894)
 
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
-| CP-1 | **The run behind a Graph display.** D-2841 says Group doesn't apply, but blocks and `query/<name>` must draw `view: graph` as a grouped Table (R249, R250 block 2), so the core can't simply skip grouping for `View::Graph`. A grouped usage with a done lane (a Kanban tab switched to Graph) loses old Done rows from `rows`. | (a) No core change: a Graph run groups and applies the done lane like any display; the Graph draws `rows` and ignores `group`. (b) `query_run` gains `asGraph: boolean`, set by the UI only where Graph is shown; such a run is ungrouped, so the done lane doesn't apply and every result is a node. | **(a)**: the done lane decides what the view's results are (part three), and blocks, the page and the phone stay one path. |
-| CP-2 | **Notices while Graph shows.** Part four's `noticeKeys` lists `group_by` always, `lanes` on a grouped wall, `widths` on a Table, `columns` off a wall, `limit` on an ungrouped List or Table. | (a) On a Graph: `view` and `sort` (the sort still orders ties and the unlinked circle), plus slice Q's own query notices; not `group_by`, `lanes`, `lane_order`, `done_lane`, `widths`, `columns`, `limit`. (b) As a Table. | **(a)**: only keys that change the drawing show a notice. |
-| CP-3 | **Where the preview popover sits.** D-2865: "beside the node (the panel's)". Slice P's popover goes below or above its anchor; the panel's goes left of the panel. | (a) Right of the node with an 8 px gap, left when there's less room on the right, top aligned with the node, kept 8 px inside the window (a `data-preview-side="beside"` host attribute read by `PreviewPopover`). (b) Slice P's default (below, else above). | **(a)**, as the board's popover. |
-| CP-4 | **The first-paint fit's zoom.** R247 says the first paint fits every node with a 24 px margin; a 4-node view would then zoom far above 100 %. | (a) Zoom = min(100 %, the fit), at least 25 %, centred (as the panel, D-1031). (b) The fit at any zoom up to 400 %. | **(a)**: marks keep R242's sizes on screen for small views. |
-| CP-5 | **Live updates and positions.** FR-QRY-09 AC-11 asks for "a final drawing equal to a fresh one". | (a) Every changed answer is laid out fresh (seeded), so positions equal a fresh open; the camera stays. (b) `previous` as the local graph (surviving nodes keep their places; "equal" would then mean nodes and edges only). | **(a)**: the unlinked circle and the cluster's centre change with every node anyway. |
-| CP-6 | **The phone's tab icon for a `view: graph` tab** until AND-5 (D-2876). | (a) `data-view-kind="table"` and the Table icon (what it draws). (b) `graph` (what the file says). | **(a)** |
-| CP-7 | **Cancellation scope of `graph_among`.** | (a) Its own per-window slot: a `graph_among` cancels only the running `graph_among`. (b) The shared per-window graph slot: it also cancels a running `graph_neighbourhood` (and the other way). | **(a)**: the two never answer the same surface. |
-| CP-8 | **How long `Show all` lasts** (D-2864 "not remembered"). | (a) In memory while the tab, its filters and tag filter stay; dropped when the user leaves the tab or the page or changes a filter. (b) Dropped on every live update too. | **(a)**, as D-979 in the full view. |
-| CP-9 | **The footer's and the canvas name's count when capped.** D-2863 counts "the type's name or plural"; with the cap, the view holds more results than are drawn. | (a) The drawn count (150; the banner gives the total: `160 Books in this view.`), and the unlinked count among the drawn. (b) The results (160), with the unlinked count of the drawn ones. | **(a)**: the footer and VoiceOver describe the canvas. |
+| CP-1 → D-2886 | **The run behind a Graph display.** D-2841 says Group doesn't apply, but blocks and `query/<name>` must draw `view: graph` as a grouped Table (R249, R250 block 2), so the core can't simply skip grouping for `View::Graph`. A grouped usage with a done lane (a Kanban tab switched to Graph) loses old Done rows from `rows`. | (a) No core change: a Graph run groups and applies the done lane like any display; the Graph draws `rows` and ignores `group`. (b) `query_run` gains `asGraph: boolean`, set by the UI only where Graph is shown; such a run is ungrouped, so the done lane doesn't apply and every result is a node. | **(a)**: the done lane decides what the view's results are (part three), and blocks, the page and the phone stay one path. |
+| CP-2 → D-2887 | **Notices while Graph shows.** Part four's `noticeKeys` lists `group_by` always, `lanes` on a grouped wall, `widths` on a Table, `columns` off a wall, `limit` on an ungrouped List or Table. | (a) On a Graph: `view` and `sort` (the sort still orders ties and the unlinked circle), plus slice Q's own query notices; not `group_by`, `lanes`, `lane_order`, `done_lane`, `widths`, `columns`, `limit`. (b) As a Table. | **(a)**: only keys that change the drawing show a notice. |
+| CP-3 → D-2888 | **Where the preview popover sits.** D-2865: "beside the node (the panel's)". Slice P's popover goes below or above its anchor; the panel's goes left of the panel. | (a) Right of the node with an 8 px gap, left when there's less room on the right, top aligned with the node, kept 8 px inside the window (a `data-preview-side="beside"` host attribute read by `PreviewPopover`). (b) Slice P's default (below, else above). | **(a)**, as the board's popover. |
+| CP-4 → D-2889 | **The first-paint fit's zoom.** R247 says the first paint fits every node with a 24 px margin; a 4-node view would then zoom far above 100 %. | (a) Zoom = min(100 %, the fit), at least 25 %, centred (as the panel, D-1031). (b) The fit at any zoom up to 400 %. | **(a)**: marks keep R242's sizes on screen for small views. |
+| CP-5 → D-2890 | **Live updates and positions.** FR-QRY-09 AC-11 asks for "a final drawing equal to a fresh one". | (a) Every changed answer is laid out fresh (seeded), so positions equal a fresh open; the camera stays. (b) `previous` as the local graph (surviving nodes keep their places; "equal" would then mean nodes and edges only). | **(a)**: the unlinked circle and the cluster's centre change with every node anyway. |
+| CP-6 → D-2891 | **The phone's tab icon for a `view: graph` tab** until AND-5 (D-2876). | (a) `data-view-kind="table"` and the Table icon (what it draws). (b) `graph` (what the file says). | **(a)** |
+| CP-7 → D-2892 | **Cancellation scope of `graph_among`.** | (a) Its own per-window slot: a `graph_among` cancels only the running `graph_among`. (b) The shared per-window graph slot: it also cancels a running `graph_neighbourhood` (and the other way). | **(a)**: the two never answer the same surface. |
+| CP-8 → D-2893 | **How long `Show all` lasts** (D-2864 "not remembered"). | (a) In memory while the tab, its filters and tag filter stay; dropped when the user leaves the tab or the page or changes a filter. (b) Dropped on every live update too. | **(a)**, as D-979 in the full view. |
+| CP-9 → D-2894 | **The footer's and the canvas name's count when capped.** D-2863 counts "the type's name or plural"; with the cap, the view holds more results than are drawn. | (a) The drawn count (150; the banner gives the total: `160 Books in this view.`), and the unlinked count among the drawn. (b) The results (160), with the unlinked count of the drawn ones. | **(a)**: the footer and VoiceOver describe the canvas. |
 
 Contract choices (no owner decision needed): `graph_among` returns its nodes in the view's order with an `index`, so
 the UI derives every degree-based order and the core stays order-only; Graph's DOM reuses v1-graph §19.7, with
@@ -3762,7 +3763,7 @@ the UI derives every degree-based order and the core stays order-only; Graph's D
 Table never lists `Display as table`; the Graph display reads `graph.full.sizeByLinks` (missing = on) and never writes
 it; the phone doesn't register `graph_among`.
 
-## 61. AC fix points (part six; for the owner)
+## 61. AC fix points (part six; D-2895, applied to the ACs)
 
 | # | Where | Problem | Fix |
 | --- | --- | --- | --- |
