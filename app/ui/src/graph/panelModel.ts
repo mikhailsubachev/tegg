@@ -1,5 +1,6 @@
 // Slice G2 (docs/contracts/v1-graph.md §15.2; graph-panel.md R114…R116): the right panel's pure model — the lower-depth
-// offer (D-1033), the R115 state (D-1048), the trigger and footer texts (R117) and the panel fit (D-1031, D-1047).
+// offer (D-1033), the R115 state (D-1048), the footer text (R117) and the first-paint fit (D-1031, D-1047; GP §20.4.5:
+// both views). Slice GP (§20.2.3): the stepper's step and the `Filters` count.
 import { t } from '../i18n/catalog';
 import type { GraphResultDto } from './types';
 import type { NodeKey } from './graphModel';
@@ -52,11 +53,6 @@ export function panelState(input: PanelStateInput): PanelState | null {
   return 'graph';
 }
 
-/** `Depth <d>`, `Depth <d> · <n> hidden` (R114, R117; D-976: no ` · 0 hidden`). */
-export function triggerText(depth: number, hidden: number): string {
-  return hidden > 0 ? t('graph.panel.triggerHidden', { depth, count: hidden }) : t('graph.panel.trigger', { depth });
-}
-
 /** `<n> objects · click a node to preview` (R117); per Object preview setting (R128, AP-964 = D-1134). */
 export function footerText(count: number, mode: 'click' | 'hover' | 'off' = 'click'): string {
   return t(mode === 'hover' ? 'graph.panel.footerHover' : mode === 'off' ? 'graph.panel.footerOff' : 'graph.panel.footer', { count });
@@ -85,12 +81,18 @@ export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey,
   return Math.min(1, Math.max(0.25, lo));
 }
 
-// Slice GP (docs/contracts/v1-graph.md §20.2.3; D-2911, D-2917). STUBS for the red tests: they throw until the build.
+// Slice GP (docs/contracts/v1-graph.md §20.2.3; D-2911, D-2917).
 /** D-2911: the depth one step down (−1) or up (+1), or null at the limit (1 or 3). */
-export function stepDepth(_depth: 1 | 2 | 3, _dir: -1 | 1): 1 | 2 | null | 3 {
-  throw new Error('panelModel.stepDepth: not built yet (slice GP stub)');
+export function stepDepth(depth: 1 | 2 | 3, dir: -1 | 1): 1 | 2 | null | 3 {
+  const d = depth + dir;
+  return d === 1 || d === 2 || d === 3 ? d : null;
 }
-/** D-2917: the number of `typeCounts` keys whose NFC form is in `hiddenTypes` (unknown stored keys don't count). */
-export function hiddenTypeCount(_typeCounts: [string, number][], _hiddenTypes: string[]): number {
-  throw new Error('panelModel.hiddenTypeCount: not built yet (slice GP stub)');
+/** D-2917: the number of `typeCounts` keys (the popover's `Types` rows) whose NFC form is in `hiddenTypes` (NFC); stored
+ *  keys that aren't rows (`kniha`, D-977) don't count. */
+export function hiddenTypeCount(typeCounts: [string, number][], hiddenTypes: string[]): number {
+  const hidden = new Set(hiddenTypes.map((k) => k.normalize('NFC')));
+  const rows = new Set(typeCounts.map(([k]) => k.normalize('NFC')));
+  let n = 0;
+  for (const k of rows) if (hidden.has(k)) n++;
+  return n;
 }
