@@ -58,8 +58,8 @@ export type ShellActions = {
   setReviewed?: (reviewed: boolean) => void;
   /** Slice AND-2 (android-phone §10): the phone frame's own commands (menu, sheets, map zoom, …) by id. */
   phone?: (id: string) => void;
-  /** Slice AND-5a (android-graph §11.2): the phone graph page's type keys and preset count (the keyed command forms). */
-  phoneGraphStatus?: () => { types: string[]; presets: number };
+  /** Slice AND-5a (android-graph §11.2): the phone graph page's type keys (the keyed command forms); slice GP: no presets. */
+  phoneGraphStatus?: () => { types: string[] };
   /** D-1284, Q2-T §30.4: `Filter tasks` (opens `type/task` when elsewhere, focuses the current tab's `Filter Tasks…`). */
   filterTasks?: () => void;
   /** Slice Q2-T (v1-views §30.4, R202): `Restore default views`, and why it can't run now (null: it can). */
@@ -96,7 +96,7 @@ export type ShellActions = {
   /** Slice G1 (graph.md FR-UX-03 AC-20, D-918): the full view of the current object; a graph route command. */
   openGraph?: () => void;
   graphCommand?: (id: GraphCommandId) => void;
-  /** Slice G3 (R123): the shown graph's view and preset state, for the commands' listing and `disabled()` reasons. */
+  /** Slice G3 (R123), GP (§20.5): the shown graph's state. */
   graphStatus?: () => GraphStatus | null;
   /** Slice G2 (FR-NAV-05 AC-2, D-918): opens the Context panel on the Graph tab, focus on `Depth and filters`. */
   showLocalGraph?: () => void;
@@ -155,14 +155,10 @@ export type ViewsStatus = {
 };
 
 /** Slice G1 and G3 (v1-graph §4, §16.3): the graph route's commands, run by the shown graph page. */
-export type GraphCommandId = 'depth1' | 'depth2' | 'depth3' | 'recenter' | 'preset.apply' | 'preset.save' | 'preset.update' | 'preset.revert'
-  | 'preset.rename' | 'preset.delete';
-/** Slice G3 (R123): what the reasons depend on. `file` is the presets file's state (§16.2); `stored` a listed preset is
- *  current (else Default). */
+export type GraphCommandId = 'depth1' | 'depth2' | 'depth3' | 'recenter';
+/** Slice GP (v1-graph §20.5; D-2913): no preset state (`stored`, `modified`, `file`) any more. */
 export type GraphStatus = {
-  /** Slice GR-1 (v1-graph §19.8): no `view` (the List is gone, R246). */
-  stored: boolean; modified: boolean; file: 'missing' | 'ok' | 'newer' | 'unreadable';
-  /** Slice "G3 in the panel" (D-1145): the panel graph's state, for AP-972's reasons (absent for the full view). */
+  /** Slice "G3 in the panel" (D-1145): the panel graph's state (absent for the full view). */
   state?: 'noFile' | 'deleted' | 'pending' | 'noLinks' | 'ready' | null;
 };
 
@@ -454,32 +450,17 @@ export function commands(ctx: ShellContext): Command[] {
   // Slice G2 (D-1035, D-1045): `Graph: Depth n` also while the panel shows the Graph tab; `Recenter` only on the route.
   const panelGraph = !!ctx.panel?.open && ctx.panel.tab === 'graph';
   if (r?.id === 'graph/<path>' || panelGraph) {
-    list.push(
-      ...((r?.id === 'graph/<path>' ? ['depth1', 'depth2', 'depth3', 'recenter'] : ['depth1', 'depth2', 'depth3']) as ('depth1' | 'depth2' | 'depth3' | 'recenter')[]).map((id): Command => ({ id: `graph.${id}`, title: `cmd.graph.${id}`, section: 'navigate', needsVault: true, run: (c) => a(c)?.graphCommand?.(id) })),
-    );
-    // Slice G3 (R123, AP-932): presets; no shortcuts. Each lists its reason while it can't run. Slice GR-1 (R246):
-    // `Graph: Show as list` / `Show as graph` are gone.
-    const st = () => a(ctx)?.graphStatus?.() ?? null;
-    // "G3 in the panel" (AP-972 = D-1142): in the panel's No file, Deleted and pending states every preset command
-    // needs an object; in No links the preset commands say so.
+    // "G3 in the panel" (AP-972 = D-1142), slice GP (§20.2.2, §20.5; D-2913): the preset commands are gone; in the
+    // panel's No file, Deleted and pending states the depth commands need an object, in No links they say so (the
+    // stepper is aria-disabled there too).
     const stateReason = () => {
-      const s = st()?.state;
+      const s = a(ctx)?.graphStatus?.()?.state;
       if (s === 'noFile' || s === 'deleted' || s === 'pending') return t('cmd.needsObject');
       if (s === 'noLinks') return t('graph.noLinks');
       return null;
     };
-    const fileReason = () => { const f = st()?.file; return f === 'unreadable' ? t('graph.preset.fixFile') : f === 'newer' ? t('graph.preset.newer') : null; };
-    const defaultReason = () => (st()?.stored ? null : t('graph.preset.isDefault'));
-    const modifiedReason = () => (st()?.modified ? null : t('graph.preset.notModified'));
-    const preset = (id: 'apply' | 'save' | 'update' | 'revert' | 'rename' | 'delete', title: string, disabled: () => string | null): Command =>
-      ({ id: `graph.preset.${id}`, title, section: 'navigate', needsVault: true, disabled: () => stateReason() ?? disabled(), run: (c) => a(c)?.graphCommand?.(`preset.${id}`) });
     list.push(
-      preset('apply', 'cmd.graph.applyPreset', () => null),
-      preset('save', 'cmd.graph.savePreset', fileReason),
-      preset('update', 'cmd.graph.updatePreset', () => fileReason() ?? defaultReason() ?? modifiedReason()),
-      preset('revert', 'cmd.graph.revertPreset', modifiedReason),
-      preset('rename', 'cmd.graph.renamePreset', () => fileReason() ?? defaultReason()),
-      preset('delete', 'cmd.graph.deletePreset', () => fileReason() ?? defaultReason()),
+      ...((r?.id === 'graph/<path>' ? ['depth1', 'depth2', 'depth3', 'recenter'] : ['depth1', 'depth2', 'depth3']) as ('depth1' | 'depth2' | 'depth3' | 'recenter')[]).map((id): Command => ({ id: `graph.${id}`, title: `cmd.graph.${id}`, section: 'navigate', needsVault: true, disabled: stateReason, run: (c) => a(c)?.graphCommand?.(id) })),
     );
   }
   // R16 (backlinks.md): no shortcuts (D-281).

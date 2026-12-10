@@ -2,15 +2,14 @@
 // without behaviour change so the phone's page uses it too: one request in flight (a newer one wins, a late answer is
 // dropped), `Cancelled` ignored, `NotReady` keeps the loading state until `index:progress` `done` (D-990, D-1005), the
 // 300 ms loading rule (D-912), R110's deleted and error states, an external rename followed by `objectId` (D-981), live
-// updates debounced with an equal result not redrawn (D-980), the `graph-request` mark (D-986) and the presets file as
-// read (v1-graph §16.2). The desktop asks with `cap: 150`, the phone with `cap: 60` (D-3015).
+// updates debounced with an equal result not redrawn (D-980) and the `graph-request` mark (D-986). Slice GP (v1-graph
+// §20.7, D-2913): no presets; a change re-asks unless every path is portable config outside `.tegg/types/`
+// (`graphRelevant`). The desktop asks with `cap: 150`, the phone with `cap: 60` (D-3015).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { events, ipc } from '../ipc/client';
 import { displayTitle } from './graphModel';
-import { DEBOUNCE, LOADING_AFTER, stemOf } from './viewState';
-import type { GraphPresetsDto, GraphRequestDto, GraphResultDto } from './types';
-
-const GRAPH_YML = '.tegg/graph.yml';
+import { DEBOUNCE, LOADING_AFTER, graphRelevant, stemOf } from './viewState';
+import type { GraphRequestDto, GraphResultDto } from './types';
 
 export type GraphFailure = { kind: 'trash' | 'gone'; title: string };
 
@@ -33,9 +32,6 @@ export type GraphQuery = {
   loading: boolean;
   /** D-2903: any other error of `graph_neighbourhood`. */
   broken: boolean;
-  presets: GraphPresetsDto | null;
-  /** A state the preset control wrote (§16.2): it wins over an older read. */
-  presetState: (s: GraphPresetsDto) => void;
   /** The drawn result's JSON and its layout key; the layout effect sets it, a live answer equal to it isn't redrawn. */
   shown: React.MutableRefObject<{ json: string; depth: number; sizeKey: string; mode: string } | null>;
 };
@@ -46,7 +42,6 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
   const [failure, setFailure] = useState<GraphFailure | null>(null);
   const [loading, setLoading] = useState(false);
   const [broken, setBroken] = useState(false);
-  const [presets, setPresets] = useState<GraphPresetsDto | null>(null);
   const seq = useRef(0);
   const shown = useRef<{ json: string; depth: number; sizeKey: string; mode: string } | null>(null);
   const objectId = useRef<string | null>(null);
@@ -102,24 +97,14 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
 
   useEffect(() => { void askRef.current(o.req, false); }, [o.req]);
 
-  // Presets (§16.2): read on open and on a change of the file.
-  const presetSeq = useRef(0);
-  const loadPresets = () => {
-    const my = ++presetSeq.current;
-    ipc.graphPresetsGet().then((s) => { if (presetSeq.current === my) setPresets(s); }, () => {});
-  };
-  useEffect(() => { loadPresets(); }, []);
-  const presetState = (s: GraphPresetsDto) => { presetSeq.current++; setPresets(s); };
-
   // D-980: every vault change re-asks (debounced); D-990: the end of the first index build too.
   useEffect(() => {
     let timer = 0;
     const again = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { void askRef.current(reqRef.current, true); }, DEBOUNCE); };
     const offA = events.changed((c) => {
       const paths = (c?.paths ?? []).map((x) => x.normalize('NFC'));
-      if (paths.includes(GRAPH_YML)) loadPresets();
-      // A change to `.tegg/graph.yml` alone reloads the list, never the graph (FR-GRP-02 AC-23).
-      if (paths.length && paths.every((x) => x === GRAPH_YML)) return;
+      // Slice GP (§20.6, D-2914): portable config outside `.tegg/types/` alone never re-asks.
+      if (!graphRelevant(paths)) return;
       again();
     });
     const offB = events.progress((x) => { if (x.state === 'done') again(); });
@@ -127,5 +112,5 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { result, lastCounts, failure, loading, broken, presets, presetState, shown };
+  return { result, lastCounts, failure, loading, broken, shown };
 }

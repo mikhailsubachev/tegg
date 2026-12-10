@@ -8,8 +8,6 @@ import { ipc } from '../ipc/client';
 import { GraphCanvas, nodeBox, type View } from '../graph/GraphCanvas';
 import { buildModel, displayTitle, type ModelNode, type NodeKey } from '../graph/graphModel';
 import { layout, type Point } from '../graph/layout';
-import { applyPreset } from '../graph/presets';
-import type { PresetActions } from '../graph/PresetControl';
 import type { GraphRequestDto, GraphViewStateDto } from '../graph/types';
 import { useGraphQuery } from '../graph/useGraphQuery';
 import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, strings, typesAfterAll, unknownHidden, validDepth } from '../graph/viewState';
@@ -53,8 +51,8 @@ export type PhoneGraphPageProps = {
   nav: PhoneGraphNav;
   /** §11.2: the page's commands while shown (`actions.phone(id)`); true when the id was the page's. */
   commandRef: React.MutableRefObject<((id: string) => boolean) | null>;
-  /** §11.2: the keyed and numbered command forms. */
-  statusRef: React.MutableRefObject<(() => { types: string[]; presets: number }) | null>;
+  /** §11.2: the keyed command forms (slice GP: no preset forms, v1-graph §20.5). */
+  statusRef: React.MutableRefObject<(() => { types: string[] }) | null>;
 };
 
 export function PhoneGraphPage(p: PhoneGraphPageProps) {
@@ -91,7 +89,6 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
   const content = useRef<SVGGElement>(null);
   const sheetRef = useRef<HTMLElement | null>(null);
   const filtersBtn = useRef<HTMLButtonElement>(null);
-  const presetActions = useRef<PresetActions | null>(null);
   const viewRef = useRef(view);
   viewRef.current = view;
   const focusCentre = useRef<boolean | null>(null);
@@ -109,7 +106,7 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [centrePath, depth, JSON.stringify(hiddenTypes)]);
   const q = useGraphQuery({ req, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null) });
-  const { result, lastCounts, failure, loading, broken, presets, presetState, shown } = q;
+  const { result, lastCounts, failure, loading, broken, shown } = q;
   useLayoutEffect(() => { if (result || failure || broken) markRoute(); }, [result, failure, broken]);
 
   // ------------------------------------------------------------------ the canvas's size (§8.3)
@@ -223,7 +220,6 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
   const unknown = unknownHidden(hiddenTypes, known);
   const setType = (key: string, visible: boolean) => write({ hiddenTypes: visible ? hiddenTypes.filter((k) => k !== key) : [...hiddenTypes, key] });
   const setAll = (visible: boolean) => write({ hiddenTypes: typesAfterAll(hiddenTypes, known, visible) });
-  const listed = presets?.state === 'unreadable' ? [] : presets?.presets ?? [];
 
   // ------------------------------------------------------------------ what to show
   const centre = result?.nodes.find((n) => n.depth === 0) ?? null;
@@ -253,7 +249,7 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
     : t('phone.graph.subtitle', { title, count })) : null;
 
   // ------------------------------------------------------------------ commands (§11.2)
-  p.statusRef.current = () => ({ types: typeRows.map(([k]) => k.normalize('NFC')), presets: 1 + listed.length });
+  p.statusRef.current = () => ({ types: typeRows.map(([k]) => k.normalize('NFC')) });
   p.commandRef.current = (id) => {
     const typeAt = (key: string) => { if (!controlsOff) setType(key, hiddenTypes.includes(key)); };
     if (id === 'phone.graph.filters') { if (!controlsOff) setFiltersOpen(true); return true; }
@@ -267,22 +263,8 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
     if (id === 'phone.graph.sizeByLinks') { if (!controlsOff) write({ sizeByLinks: !sizeByLinks }); return true; }
     if (id === 'phone.graph.showAllTypes') { if (allHidden) write({ hiddenTypes: unknown }); return true; }
     if (id === 'phone.graph.open') { open(); return true; }
-    if (id === 'phone.graph.preset' || id.startsWith('phone.graph.preset:')) {
-      // The menu's item when it is open (its tap: the menu closes, the focus returns); else the preset itself.
-      const item = document.querySelector<HTMLElement>(`[role="menu"] [data-command="${CSS.escape(id)}"]`);
-      if (item) { item.click(); return true; }
-      const n = id === 'phone.graph.preset' ? 1 : Number(id.slice('phone.graph.preset:'.length));
-      if (n === 1) p.onView(applyPreset(p.view ?? {}, null));
-      else if (listed[n - 2]) p.onView(applyPreset(p.view ?? {}, listed[n - 2]));
-      return true;
-    }
     if (/^graph\.depth[123]$/.test(id)) { if (!controlsOff) setDepth(Number(id.slice(-1)) as 1 | 2 | 3); return true; }
     if (id === 'graph.recenter') { recentre(); return true; }
-    if (id === 'graph.preset.apply') {
-      if (!filtersOpen) setFiltersOpen(true);
-      setTimeout(() => presetActions.current?.openMenu(document.querySelector<HTMLElement>('[data-command="graph.preset.apply"]')), filtersOpen ? 0 : 50);
-      return true;
-    }
     return false;
   };
   useEffect(() => () => { p.commandRef.current = null; p.statusRef.current = null; }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -344,7 +326,6 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
       {filtersOpen && (
         <GraphFiltersSheet depth={depth} onDepth={setDepth} disabled={controlsOff}
           filters={{ typeCounts: typeRows, hiddenTypes, sizeByLinks, disabled: controlsOff, onType: setType, onAll: setAll, onSize: (on) => write({ sizeByLinks: on }) }}
-          presets={presets} onPresets={presetState} view={p.view ?? {}} onApply={p.onView} actionsRef={presetActions}
           onClose={() => setFiltersOpen(false)} />
       )}
     </div>

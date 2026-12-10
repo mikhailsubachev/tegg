@@ -27,25 +27,7 @@ export type GraphViewStateDto = {
   hiddenTypes?: string[];
   /** Missing or not a boolean → true (D-2832); `false` only when the user unticked it. */
   sizeByLinks?: boolean;
-  /** G3 (§16.4): the current preset's name, NFC; missing → Default; a name not listed → the Default label (AP-930). */
-  preset?: string;
 };
-/** G3 (§16.2): one preset of `.tegg/graph.yml`. */
-export type GraphPresetDto = { name: string; hiddenTypes: string[] };
-/** G3 (§16.2): the presets file as read. */
-export type GraphPresetsDto = {
-  version: VersionDto | null;
-  state: 'missing' | 'ok' | 'newer' | 'unreadable';
-  /** Only for 'unreadable'. */
-  error: { line: number | null; reason: string } | null;
-  presets: GraphPresetDto[];
-};
-/** G3 (§16.2). */
-export type PresetOpDto =
-  | { op: 'save'; name: string; hiddenTypes: string[] }
-  | { op: 'update'; name: string; hiddenTypes: string[] }
-  | { op: 'rename'; from: string; to: string }
-  | { op: 'delete'; name: string };
 
 /** Slice GR-2 (docs/contracts/v1-views.md §55.2; D-2845): `graph_among`, the graph of a type-page view's results. */
 export type GraphAmongRequestDto = { paths: string[]; cap: number };

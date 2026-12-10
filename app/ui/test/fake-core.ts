@@ -16,8 +16,6 @@ import { handle as handleMedia, sniff } from './fake-media';
 import { handle as handleTags } from './fake-tags';
 import { handle as handleMoves } from './fake-moves';
 import { handle as handleGraph } from './fake-graph';
-import { handle as handlePresets } from './fake-presets';
-import type { PresetOpDto } from '../src/graph/types';
 import { handle as handleSearch } from './fake-search';
 import { handle as handlePins, type PinOpDto } from './fake-pins';
 import { handle as handleQueries } from './fake-queries';
@@ -183,11 +181,6 @@ export type FakeCoreHandle = FakeImportHandle & {
   // ---------------------------------------------------------------- slice P (v1-previews §9)
   /** Delays every later answer of `cmd` by `ms` (0 removes the delay), for abort and late-answer tests. */
   delayCommand(cmd: string, ms: number): Promise<void>;
-  // ---------------------------------------------------------------- G3 (v1-graph §16.6)
-  /** The `graph_presets_apply` calls in order, each with its op and base (`null`: none). */
-  presetCalls(): Promise<{ op: PresetOpDto; base: VersionDto | null }[]>;
-  /** The next `graph_presets_apply` fails with `kind` (`Io`, `Conflict`, `Gone`, …) without writing. */
-  presetsFail(kind: string): Promise<void>;
   // ---------------------------------------------------------------- slice PIN (v1-pinned §5)
   /** The `pins_apply` calls in order, each with its op and base (`null`: none). */
   pinCalls(): Promise<{ op: PinOpDto; base: VersionDto | null }[]>;
@@ -393,9 +386,6 @@ export async function installFakeCore(page: Page, vault: FakeVault | null, opts:
   // G1 (v1-graph §8): the reference walk of the neighbourhood query in Node (fake-graph.ts).
   await page.exposeFunction('__teggGraph', (cmd: string, args: unknown, files: Record<string, string>, bin: string[]) =>
     handleGraph(cmd, args, files, bin)).catch(() => {});
-  // G3 (v1-graph §16.6): the presets twin of `.tegg/graph.yml` in Node (fake-presets.ts).
-  await page.exposeFunction('__teggPresets', (cmd: string, args: unknown, files: Record<string, string>, invalid: string[]) =>
-    handlePresets(cmd, args, files, invalid)).catch(() => {});
   // Slice PIN (v1-pinned §5): the pins twin of `.tegg/pinned.yml` and its resolution in Node (fake-pins.ts).
   await page.exposeFunction('__teggPins', (cmd: string, args: unknown, files: Record<string, string>, invalid: string[], ready: boolean) =>
     handlePins(cmd, args, files, invalid, ready)).catch(() => {});
@@ -536,9 +526,6 @@ export async function installFakeCore(page: Page, vault: FakeVault | null, opts:
     graphCalls: () => ev(() => (window as any).__teggFake.calls.filter((c: any) => c.cmd === 'graph_neighbourhood').map((c: any) => c.args?.req ?? c.args)),
     graphAmongCalls: () => ev(() => (window as any).__teggFake.calls.filter((c: any) => c.cmd === 'graph_among').map((c: any) => c.args?.req ?? c.args)),
     delayCommand: (cmd, ms) => page.evaluate(([c, m]) => { const d = ((window as any).__teggFake.delays ??= {}); d[c] = m; }, [cmd, ms] as const).then(() => undefined),
-    // G3 (v1-graph §16.6).
-    presetCalls: () => ev(() => (window as any).__teggFake.calls.filter((c: any) => c.cmd === 'graph_presets_apply').map((c: any) => ({ op: c.args?.op, base: c.args?.base ?? null }))),
-    presetsFail: (kind) => page.evaluate((k) => { (window as any).__teggFake.presetsFail = k; }, kind),
     // Slice PIN (v1-pinned §5).
     pinCalls: () => ev(() => (window as any).__teggFake.calls.filter((c: any) => c.cmd === 'pins_apply').map((c: any) => ({ op: c.args?.op, base: c.args?.base ?? null }))),
     pinsFail: (kind) => page.evaluate((k) => { (window as any).__teggFake.pinsFail = k; }, kind),
@@ -636,7 +623,6 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     'tag_objects', 'index_tagged_objects', 'tag_usage', 'tag_new_path', 'job_plan', 'backup_reveal', // 4D-lite (ms4-tags §3, §4.4, §5.2): read-only
     'graph_neighbourhood', // G1 (v1-graph §2): read-only, no recency
     'graph_among', // slice GR-2 (v1-views §55.1): read-only, no recency
-    'graph_presets_get', // G3 (v1-graph §16.2): read-only
     'pins_get', // slice PIN (v1-pinned §2): read-only
     'index_related', // slice REL (v1-related §2, §6): read-only, no recency
     'queries_list', 'query_get', 'query_run', 'query_usages', // slice Q (v1-queries §2): read-only
@@ -2067,24 +2053,6 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       if (r.error) throw r.error;
       return r.result;
     },
-    // G3 (v1-graph §16.2, §16.6): the presets twin in Node; `presetsFail` makes the next apply fail without writing.
-    graph_presets_get: async () => {
-      if (!state.vault) throw err('NoVault', 'fake: no vault');
-      const r = await w.__teggPresets('graph_presets_get', {}, state.vault.files, Object.keys(state.invalid));
-      if (r.error) throw r.error;
-      return { ...r.result, version: state.ver('.tegg/graph.yml') };
-    },
-    graph_presets_apply: async (a) => {
-      if (!state.vault) throw err('NoVault', 'fake: no vault');
-      if (x.presetsFail) { const k = String(x.presetsFail); x.presetsFail = null; throw err(k, `fake: graph_presets_apply fails (${k})`); }
-      const r = await w.__teggPresets('graph_presets_apply', a ?? {}, state.vault.files, Object.keys(state.invalid));
-      if (r.writes) {
-        for (const [p, t] of Object.entries(r.writes as Record<string, string>)) { state.vault.files[p] = t; delete state.invalid[p]; state.touch(p); state.writtenPaths.push(p); }
-        void state.emit('vault:changed', { paths: Object.keys(r.writes) });
-      }
-      if (r.error) throw r.error.disk ? { ...r.error, disk: { ...r.error.disk, version: state.ver('.tegg/graph.yml') } } : r.error;
-      return { ...r.result, version: state.ver('.tegg/graph.yml') };
-    },
     // Slice PIN (v1-pinned §2, §5): the pins twin in Node; `pinsFail` makes the next apply fail without writing,
     // `pinsNotReady` answers as the first index build runs.
     pins_get: async () => {
@@ -2794,8 +2762,10 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     }
     if (opts.window !== 'capture' && cmd in capture && cmd !== 'capture_open') { rec.ok = false; return Promise.reject(err('Forbidden', `fake ACL: ${cmd} is a capture-window command`)); }
     const h = handlers[cmd];
-    if (!READS.has(cmd) && cmd !== 'vault_create' && cmd !== 'note_create') state.writes++; // those two count themselves
+    // Slice GP (v1-graph §20.7, §20.9): an unknown command (the removed preset commands) is an error with no effect,
+    // so it counts as no write.
     if (!h) throw err('Io', `fake core: unknown command ${cmd}`);
+    if (!READS.has(cmd) && cmd !== 'vault_create' && cmd !== 'note_create') state.writes++; // those two count themselves
     const settle = (ok: boolean) => { rec.endSeq = ++state.seq; rec.ok = ok; rec.endAt = Date.now(); };
     let out: Promise<unknown>;
     const delay = (x.delays ?? {})[cmd] as number | undefined; // slice P (v1-previews §9): delayCommand
