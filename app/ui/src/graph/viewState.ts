@@ -49,3 +49,9 @@ export function nextGraphState(prev: Record<string, unknown> | undefined, patch:
   }
   return out as GraphViewStateDto;
 }
+
+// Slice GP (docs/contracts/v1-graph.md §20.4.6). STUB for the red tests: it throws until the build.
+/** False when every path is under `.tegg/` and none under `.tegg/types/`. */
+export function graphRelevant(_paths: string[]): boolean {
+  throw new Error('viewState.graphRelevant: not built yet (slice GP stub)');
+}

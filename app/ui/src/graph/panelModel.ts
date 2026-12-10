@@ -84,3 +84,13 @@ export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey,
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
   return Math.min(1, Math.max(0.25, lo));
 }
+
+// Slice GP (docs/contracts/v1-graph.md §20.2.3; D-2911, D-2917). STUBS for the red tests: they throw until the build.
+/** D-2911: the depth one step down (−1) or up (+1), or null at the limit (1 or 3). */
+export function stepDepth(_depth: 1 | 2 | 3, _dir: -1 | 1): 1 | 2 | null | 3 {
+  throw new Error('panelModel.stepDepth: not built yet (slice GP stub)');
+}
+/** D-2917: the number of `typeCounts` keys whose NFC form is in `hiddenTypes` (unknown stored keys don't count). */
+export function hiddenTypeCount(_typeCounts: [string, number][], _hiddenTypes: string[]): number {
+  throw new Error('panelModel.hiddenTypeCount: not built yet (slice GP stub)');
+}
