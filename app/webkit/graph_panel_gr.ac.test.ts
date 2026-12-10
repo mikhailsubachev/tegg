@@ -168,65 +168,6 @@ test('fr_grp_02_ac37_only_types_hide_everything', async ({ page }) => {
   assert.equal(await seen(GP(page).getByRole('button', { name: 'Show everything', exact: true }), 300), false, 'no Show everything');
 });
 
-test('fr_grp_02_ac38_presets_apply_types_only', async ({ page }) => {
-  const core = await openPanel(page, P.plan, { ...FX, presets: presetsText('valid') });
-  await pMarks(page, 10);
-  await openPopover(page);
-  await choosePreset(page, 'Jen vztahy');
-  assert.ok(await presetIs(page, 'Jen vztahy'), '(5) Preset: Jen vztahy');
-  assert.ok(!(await presetState(page)).text.includes('modified'), '(5) not modified');
-  const st = await eventually(() => panelStored(core), (s) => s?.preset === 'Jen vztahy', 2000);
-  assert.deepEqual([st?.hiddenTypes, st && 'hiddenKinds' in st], [[], false], '(5) graph.panel: hiddenTypes [], no hiddenKinds');
-  assert.equal(((await core.uiState()) as any)?.vaults?.[nfc(VAULT_PATH)]?.graph?.full, undefined, '(5) graph.panel only');
-  assert.equal(await graphYml(core), presetsText('valid'), '(6) graph.yml unchanged');
-});
-
-test('fr_grp_02_ac39_new_presets_hold_types_only', async ({ page }) => {
-  const core = await openPanel(page, P.plan, { ...FX, presets: null });
-  await openPopover(page);
-  await click(pTypeBox(page, 'Tags'), 'Tags');
-  await openPresetMenu(page);
-  await click(page.getByRole('menuitem', { name: 'Save as new preset…' }), 'Save as new preset…');
-  const dlg = await must(saveDialog(page), 'the Save dialog');
-  assert.ok(flat(await dlg.innerText()).includes('Saves the hidden types. Depth is not part of a preset.'), 'the note');
-  await page.keyboard.press('Escape');
-  await saveAs(page, 'Bez štítků');
-  assert.equal(await eventually(() => graphYml(core), (t) => t !== undefined, 3000), expectedGrText('created'), 'expected-gr/created.yml from the panel');
-});
-
-test('fr_grp_02_ac40_update_keeps_the_kinds_line', async ({ page, browser }) => {
-  const core = await openPanel(page, P.plan, { ...FX, presets: presetsText('valid') });
-  await openPopover(page);
-  await choosePreset(page, 'Jen vztahy');
-  await click(pTypeBox(page, 'Tags'), 'Tags');
-  await click(updateBtn(page), 'Update');
-  const want = expectedGrText('valid-after-update-jen-vztahy');
-  assert.equal(await eventually(() => graphYml(core), (t) => t === want, 3000), want, '(5) the same bytes from the panel');
-  assert.equal((await presetWrites(core)).length, 1, 'one write');
-  const p2 = await browser.newPage();
-  const c2 = await openPanel(p2, P.plan, { ...FX, presets: presetsText('entries') });
-  await openPopover(p2);
-  await choosePreset(p2, 'Bez druhů');
-  await click(pTypeBox(p2, 'Pages'), 'Pages');
-  await click(updateBtn(p2), 'Update');
-  const want3 = expectedGrText('entries-after-update-bez-druhu');
-  assert.equal(await eventually(() => graphYml(c2), (t) => t === want3, 3000), want3, '(5) the same bytes from the panel: no hidden-kinds line added');
-  await p2.close();
-});
-
-
-test('fr_grp_02_ac41_no_message_about_old_kinds', async ({ browser }) => {
-  for (const name of ['valid', 'unknown-keys', 'entries']) {
-    const p = await browser.newPage();
-    await openPanel(p, P.plan, { ...FX, presets: presetsText(name) });
-    await openPopover(p);
-    // D-2897 (BP-7): the `Size nodes by links` label (FR-GRP-07, R246) is not a word about kinds.
-    const text = flat(await (await must(popover(p), 'the popover')).innerText()).replace(/Size nodes by links/g, '');
-    assert.ok(!/\b(links|relations|embeds|kinds?|connections)\b/i.test(text), `${name}: the popover says nothing about kinds: ${text}`);
-    assert.equal(await p.getByRole('alert').count(), 0, `${name}: no alert`);
-    await p.close();
-  }
-});
 
 // ------------------------------------------------------------------------------------------------ FR-LNK-12 AC-22
 

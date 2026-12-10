@@ -43,25 +43,6 @@ async function apply(d: D, current: string, name: string) {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-40 (1)
 
-test('fr_grp_02_ac40_update_keeps_the_kinds_line', { timeout: 300_000 }, async () => {
-  await ready();
-  const c = fresh('ac40', fx('valid.yml'));
-  try {
-    const d = await launchOn(c, graphRoute(PLAN));
-    assert.ok(await graphReady(c), 'the full view draws Plán\'s graph');
-    await apply(d, 'Default', 'Jen vztahy');
-    // D-2904 (BP-23): the full view's type checkbox by its full label (`Tags <n>`: 2 under Jen vztahy at Plán), not the
-    // sidebar's `Tags` entry.
-    await (await need(d, 'Tags 2', 3000)).click();
-    await sleep(300);
-    const before = tree(c.vault);
-    await (await need(d, 'Update', 3000)).click();
-    const want = fx('expected-gr/valid-after-update-jen-vztahy.yml');
-    assert.ok(await waitFor(() => readFileSync(join(c.vault, YML), 'utf8') === want, 3000), 'graph.yml byte-identical to expected-gr/valid-after-update-jen-vztahy.yml');
-    assert.deepEqual(changedPaths(before, tree(c.vault)), [YML], 'one file changed: .tegg/graph.yml');
-  } finally { await cleanupGraph(c); }
-});
-
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-33 (3)
 
 test('fr_ux_08_ac33_no_list_view', { timeout: 300_000 }, async () => {

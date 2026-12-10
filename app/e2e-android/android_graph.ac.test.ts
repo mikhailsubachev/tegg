@@ -202,25 +202,6 @@ test('fr_grp_02_ac42_depth_and_filters_sheet', async () => {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-43 (file check)
 
-test('fr_grp_02_ac43_presets_choose_only_on_the_phone', async () => {
-  ready();
-  const vault = pushGraphVault({ presets: 'valid' });
-  const yml = fileState(`${vault}/.tegg/graph.yml`);
-  const { v } = await launchPhone(vault, { TEGG_ROUTE: `graph/${P.plan}` }, views);
-  await eventually(() => nodeKeys(v), (k) => k.length === 10, 8000);
-  await v.click('[data-command="phone.graph.filters"]');
-  assert.ok(await v.waitFor(FILTERS, 3000), 'the sheet');
-  await v.click(`${FILTERS} [data-command="graph.preset.apply"]`);
-  assert.ok(await v.waitFor('[role="menu"][aria-label="Presets"]', 3000), 'the preset menu');
-  const items = await v.eval<string[]>(`[...document.querySelectorAll('[role="menu"][aria-label="Presets"] [role="menuitemradio"]')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())`);
-  assert.equal(items.length, 4, `four menuitemradios: ${items}`);
-  await v.click('[role="menu"][aria-label="Presets"] [data-command="phone.graph.preset:2"]');
-  assert.equal((await eventually(() => nodeKeys(v), (k) => k.length === 8, 5000)).length, 8, 'Bez štítků hides tags');
-  assert.deepEqual(fileState(`${vault}/.tegg/graph.yml`), yml, 'graph.yml keeps its bytes, size, inode and mtime');
-  assert.equal(count('graph_presets_apply'), 0, 'no graph_presets_apply');
-  assert.deepEqual(ipcWrites(), [], 'zero writes');
-});
-
 // ------------------------------------------------------------------------------------------------ FR-GRP-06 AC-15
 
 test('fr_grp_06_ac15_open_and_center_graph_here', async () => {

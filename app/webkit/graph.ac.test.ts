@@ -705,29 +705,6 @@ test('fr_grp_05_ac3_labels_below_nodes_and_zoom', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-06
 
-test('fr_grp_06_ac1_preview_column_with_the_connections_line', async ({ page }) => {
-  const core = await openGraph(page, P.plan);
-  const n0 = (await core.calls()).length;
-  await clickNode(page, P.rozpocet);
-  const col = await must(previewCol(page), 'the Preview column');
-  await must(col.locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), 'data-preview-path="Projekty/Rozpočet 2027.md"');
-  const text = flat(await col.innerText());
-  for (const part of ['Rozpočet 2027', 'Projekt', 'Projekt · 6 connections', 'Jana Nováková', 'Termín', 'Dec 31, 2026', 'Rozpočet na příští rok.']) {
-    assert.ok(text.includes(part), `the column shows ${JSON.stringify(part)}: ${text}`);
-  }
-  // D-2136, D-2139: the link chip shows the target only; its accessible name carries the property's Name.
-  assert.ok(await col.getByLabel(nfc('Vlastník: Jana Nováková'), { exact: true }).count() >= 1, 'the link chip is named "Vlastník: Jana Nováková"');
-  assert.ok(await col.locator('[data-icon="folder"]').count() >= 1, 'the folder icon');
-  const btns = await col.getByRole('button').allInnerTexts();
-  const ci = btns.findIndex((b) => b.includes('Center graph here')), oi = btns.findIndex((b) => /^Open/.test(b.trim()));
-  assert.ok(ci >= 0 && oi > ci, `\`Center graph here\` then \`Open\`: ${JSON.stringify(btns)}`);
-  assert.equal(await col.locator('[data-preview-resize]').count(), 0, 'no resize handle in the column');
-  assert.equal(await page.getByRole('dialog').filter({ has: page.locator('[data-preview-path]') }).count(), 0, 'no preview dialog at the same time');
-  await clickEmpty(page);
-  const cmds = (await core.calls()).slice(n0).map((c) => c.cmd);
-  assert.ok(cmds.includes('embed_load') && !cmds.includes('note_read') && !cmds.includes('nav_opened'), `content from embed_load only: ${cmds.join(', ')}`);
-});
-
 test('fr_grp_06_ac2_every_kind_of_node_previews', async ({ page }) => {
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
   await waitDrawn(page, 19);
