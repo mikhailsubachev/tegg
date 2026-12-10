@@ -19,7 +19,7 @@ import { colourTile, swatch } from './tags-helpers';
 import {
   NFD, READMEROWS, VAULT_PATH, callsOf, checked, click, clickEmpty, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, flat,
   fullState, graphHeading, graphVault, headingIs, headingText, isDisabled, mainName, marks, must, nfc, nodeAt, nodeOf, nodePaint, opacity, pairOf,
-  positions, pressed, previewCol, previewDialogs, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, typeRows, waitDrawn, markBoxes, graphLabels, labelInvariants, labelOf,
+  positions, pressed, markCount, layoutSizeOf, previewCol, previewDialogs, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, typeRows, waitDrawn, markBoxes, graphLabels, labelInvariants, labelOf,
 } from './graph-helpers';
 import {
   FILTERS_NOTE, GP, P, VIEWPORT, anyLowerBtn, backlinksTab, chooseDepth, closePopover, ctxPanel, footerIs,
@@ -530,17 +530,22 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels', async ({ page }) => {
   // Labels: slice GR-1 drops R114's 96 px cut; labels follow R243 (D-2836) and Den's `2026-10-07` isn't cut.
   await labelsPerR243(page, P.plan, 'first paint');
   assert.equal((await labelOf(page, P.den, GP(page)))?.text, '2026-10-07', 'Den\'s label isn\'t cut');
-  // A width change keeps every offset from the centre and asks nothing.
+  // Slice GP (D-2924, graph.md part five: AC-43 changed, FR-GRP-01 AC-72): a width change keeps the positions while it
+  // lasts, then (150 ms after the last change) the seeded layout runs for the new size; it asks nothing.
   const n0 = (await core.graphCalls()).length;
-  const off = (p: Record<string, { x: number; y: number }>) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { x: v.x - p[nfc(P.plan)].x, y: v.y - p[nfc(P.plan)].y }]));
+  const r0 = await markCount(core, 'graph-relayout');
+  const ls0 = (await layoutSizeOf(page, GP(page)))?.width ?? NaN;
   const sep = await must(page.getByRole('separator', { name: 'Resize panel' }), 'separator "Resize panel"');
   await sep.focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
   await sleep(400);
   const cb2 = (await pCanvas(page).first().boundingBox())!;
   assert.ok(Math.abs(cb2.width - cb.width - 48) <= 1, `the canvas follows the width (+48 px): ${cb.width} → ${cb2.width}`);
-  assert.deepEqual(samePlaces(off(pos), off(await positions(page, GP(page))), 0.5), [], 'every node keeps its offset from the centre (± 0.5 px)');
+  assert.ok(await markCount(core, 'graph-relayout') > r0, 'the layout runs again for the new size (D-2924)');
+  const ls1 = (await layoutSizeOf(page, GP(page)))?.width ?? NaN;
+  assert.ok(Math.abs(ls1 - ls0 - 48) <= 1, `laid out for the new canvas width: ${ls0} → ${ls1}`);
   assert.equal((await core.graphCalls()).length, n0, 'no graph_neighbourhood for a width change');
+  void pos; void samePlaces;
   // ⌘-scroll zooms 25 %…400 %, labels follow R243 (D-2836); dragging the empty canvas pans.
   const scale = async () => (await markBoxes(page, GP(page))).find((b) => b.k === nfc(P.plan))?.scale ?? NaN;
   const cb3 = (await pCanvas(page).first().boundingBox())!;
@@ -884,12 +889,12 @@ test('fr_grp_05_ac5_panel_type_icons_and_colours', async ({ page }) => {
   };
   await chooseDepth(page, 1, 10);
   assert.equal(await tiles('depth 1'), 8, 'depth 1: 8 object nodes of TYPE_PAINT as tiles');
+  await openPopover(page); // D-2937 BP-17: `Filters` opens before a type is ticked
   await click(pTypeBox(page, 'Tags'), 'Tags off');
   await chooseDepth(page, 2, 14);
   assert.equal(await tiles('depth 2 without Tags'), 14, 'depth 2 without Tags: 14 tiles');
   await closePopover(page);
   assert.equal(await graphPanel(page).locator('[data-graph-legend]').count() + await graphPanel(page).getByRole('region', { name: /legend/i }).count(), 0, 'no legend element in the panel (D-910)');
-  await openPopover(page); // D-2937 BP-17: `Filters` opens before a type is ticked
   await openPopover(page);
   assert.equal((await typeRows(page)).length, 12, 'the popover\'s type list is the legend');
 });
@@ -1169,12 +1174,12 @@ test('fr_syn_06_ac39_panel_graph_tour_writes_nothing', async ({ page }) => {
   const core = await openPanel(page, P.plan, { vault: graphVault({ hub: true }) });
   const filesBefore = JSON.stringify(await core.files());
   for (const d of [2, 3, 1] as const) await chooseDepth(page, d);
+  await openPopover(page); // D-2937 BP-17: `Filters` opens before a type is ticked
   for (const t of ['Pages', 'Tags', 'Projekty']) { await click(pTypeBox(page, t), `${t} off`); await click(pTypeBox(page, t), `${t} on`); }
   // Slice GR-1: types only; the kinds toggles and `Show everything` go (D-2832, D-2837; FR-SYN-06 AC-39 changed).
   await click(pNone(page), 'None');
   await click(GP(page).getByRole('button', { name: 'Show all types', exact: true }), 'Show all types');
   await openPopover(page);
-  await openPopover(page); // D-2937 BP-17: `Filters` opens before a type is ticked
   await click(pAll(page), 'All');
   await click(pSizeBox(page), 'Size nodes by links');
   await closePopover(page);
