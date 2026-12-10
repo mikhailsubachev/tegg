@@ -142,7 +142,7 @@ test('ar_03_ac18_no_preset_commands', async () => {
   await sleep(1500);
   for (const [cmd, args] of [['graph_presets_get', {}], ['graph_presets_apply', { op: { kind: 'save', name: 'X', state: { hiddenTypes: [] } } }]] as const) {
     let failed = false;
-    try { await v.invoke(cmd, args as Record<string, unknown>); } catch { failed = true; }
+    try { failed = !(await v.invoke<{ ok: boolean }>(cmd, args as Record<string, unknown>)).ok; } catch { failed = true; } // D-2941: {ok:false} is the error
     assert.ok(failed, `${cmd} returns an error on the device`);
   }
   assert.deepEqual(fileState(`${vault}/.tegg/graph.yml`), yml, '.tegg/graph.yml untouched');

@@ -212,6 +212,8 @@ test('fr_syn_06_ac38_graph_tour_writes_nothing', { timeout: 900_000 }, async () 
     for (const node of ['Rozpočet 2027, Projekt', '#Účty, Tag', '#nápad, Tag', '2026-10-07, Daily Note', 'Graf výdajů, Image']) {
       await (await need(d, node)).click();
       await sleep(300);
+      press('escape'); // D-2941: close the preview popover so it doesn't cover the next node
+      await sleep(200);
     }
     await (await need(d, 'Rozpočet 2027, Projekt')).click();
     await (await need(d, 'Center graph here')).click();
