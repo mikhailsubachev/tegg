@@ -375,6 +375,14 @@ export function GraphPanel(p: GraphPanelProps) {
     requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, sizeReady]);
+  // §15.7 (D-2943): the Too many state lays out nothing, so it marks `graph-ready` itself once it is shown for a result,
+  // after two frames as above (NFR-PERF-11 AC-3's Too many report).
+  const tooManyMarked = useRef<typeof result>(null);
+  useEffect(() => {
+    if (state !== 'tooMany' || !result || tooManyMarked.current === result) return;
+    tooManyMarked.current = result;
+    requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); }));
+  }, [state, result]);
   // §20.4.7 (D-2924): while the canvas's size changes the drawing stays; 150 ms after the last change a fresh layout for
   // the new size, the `graph-relayout` mark and the first-paint camera, the nodes gliding there (at once under Reduce
   // motion). No request, nothing stored.
