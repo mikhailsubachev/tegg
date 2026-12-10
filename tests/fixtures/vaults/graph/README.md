@@ -180,6 +180,23 @@ the lower depth is the deepest one whose total is ≤ 60, D-1033; totals include
 Uzel 01-a at depth 3: 39 Paprsek (through Rozcestník) + 15 List 01-b-* (through Uzel 01-b) + 158 Lists through Široký
 (160 minus List 01-a-01, -02), of which List 01-b-01, -02 are already counted: 21 + 39 + 15 + 156 = 231.
 
+## Třicítka (slice GP, `docs/acceptance/graph.md` part five; generated at runtime, never committed)
+
+D-2912's full-view label target holds "up to 30 drawn nodes"; no committed centre draws exactly 30. The tests that
+name **Třicítka** (FR-GRP-01 AC-69, FR-GRP-05 AC-13, FR-UX-05 AC-37, FR-SYN-06 AC-66) write these 30 files into the
+temporary copy before indexing; nothing else links to them, so no other count changes. Same file shape as the hub
+(LF, NFC, one final newline, `created` / `modified` `2026-10-01T09:00:00+02:00`, `type: page`):
+
+| File | Id | Title | Body |
+| --- | --- | --- | --- |
+| `Pages/Třicítka/Třicítka.md` | `01JBGR000000000000000T0000` | `Třicítka` | `[[Body porady o plánu 01]] … [[Body porady o plánu 29]]` (29 links, one space between) |
+| `Pages/Třicítka/Body porady o plánu NN.md` (`NN` = `01`…`29`) | `01JBGR000000000000000T00NN` | `Body porady o plánu NN` | `Bod.` |
+
+Each child title is exactly 22 characters (grapheme clusters of the NFC title, `á` counted once), so R243 never cuts
+it at depth 1. Expected: Třicítka at depth 1 draws 30 nodes (dots, above 14) and 29 edges; every child has vault-wide
+degree 1 (`small`), Třicítka 29 (`large`, drawn as the 16 px centre); at depth 2 the walk is the same 30 (the children
+link nowhere else).
+
 ## Created at runtime by the tests (never committed)
 
 - `_attachments/graf.png`: a copy of `tests/fixtures/vaults/trash-media/_attachments/záhon.png` (64 × 48 PNG, 1,234 bytes); `_attachments/Smlouva.pdf`: a copy of `tests/fixtures/vaults/trash-media/_attachments/Rozpočet.pdf` (2 pages, 844 bytes), so Graf's and Smlouva's metadata are true and their previews show the files.

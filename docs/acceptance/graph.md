@@ -1075,3 +1075,503 @@ Expected not to change: FR-GRP-01 AC-2, AC-6, AC-7, AC-9…AC-14, AC-21…AC-27,
 | AP-2270 | **Edges between two depth-1 nodes.** D-2832: "centre ↔ depth 1 at 50 %, the rest 22 %". An edge such as Zápis–Rozpočet joins two depth-1 nodes. | It is "the rest": 22 %. | 50 %, as an edge inside the first ring. | R244, FR-GRP-01 AC-51 |
 | AP-2271 | **AC-test changes for GR-1.** "Existing criteria GR-1 retires or changes" lists them. | Approve them as one decision; each changes in the build commit with the trailer named there. | Decide per test. | the listed tests |
 
+---
+---
+
+# Part five: slice GP, graph polish (D-2911…D-2916)
+
+Slice **GP** (plan `docs/plans/gp-graph-polish-plan.md`; owner decisions D-2911…D-2916, BRD v1.388), the owner's feedback on 0.13.0's graph. Board `design/edit-note-page/GraphPanel.dc.html` A ("Depth in one click": `− Depth 1 +` and the filter button with the hidden-types count) and C (the node preview as a popover beside the panel). Where the board and a decision differ, the decision wins: board B still draws `Depth` and `Preset` in the popover, and every board draws a `Recenter` in the panel (AP-2296). Where neither decides, a point goes to the owner (end of this part) and the criterion names it.
+
+**Status: approved, 2026-12-10.** The owner accepted AP-2293…AP-2299 and AP-2303…AP-2311 (end of this part) as recommended ("accepted"): D-2917…D-2932 (BRD v1.389). AP-2300…AP-2302 are taken (D-2900…D-2902), so the numbering skips them. Criteria that depend on a point follow its recommendation and name it.
+
+Decisions this part carries out:
+- **D-2911**: the panel's toolbar reads `− Depth n +` and steps at once; a filter button with the hidden-types count opens a popover with the types and `Size nodes by links` only.
+- **D-2912**: the layout fills the canvas (≥ 80 % of its width and height when the nodes need the room) and spaces nodes by their mark and label boxes; first-paint label targets.
+- **D-2913**: no graph presets on the Mac or the phone; `.tegg/graph.yml` is never read or written and stays byte for byte; `graph_presets_get`, `graph_presets_apply` and the presets watcher event go.
+- **D-2914**: each graph (panel, full view, phone) keeps its latest depth, hidden types and `Size nodes by links` on its machine, across restarts.
+- **D-2915**: the full view's preview is the panel's popover beside the node, per the Object preview setting; no preview column, no narrow preview overlay; the canvas takes the column's width.
+
+These withdraw D-907, D-1101, D-2831, D-3024, the preset rules of D-1080…D-1105 and the preset half of D-906, the preview column of D-988, and amend D-2835's spacing and R245's ring.
+
+**Scope.** FR-GRP-01 (the panel's depth stepper, the layout, the full view's canvas), FR-GRP-02 (the panel's filters popover, no presets anywhere, `.tegg/graph.yml` left alone, the latest setup per graph), FR-GRP-03 and FR-GRP-06 (the full view's click and popover), FR-GRP-05 (the label targets), FR-LNK-12 (hover and Off in the full view), and GP's pieces of FR-SYN-03 / NFR-REL-02, FR-SYN-06, FR-FMT-07, FR-STO-07, AR-03, FR-UX-03, FR-UX-05, FR-UX-08 and NFR-OTH-02, on the Mac and, for the preset removal and the latest setup, on the phone (D-2916). Reference tables R252…R256.
+
+**Out of scope:** the phone's layout targets and its preview sheet (AP-2299; the phone's layout follows the shared module, android-graph.md FR-GRP-01 AC-64); the Graph display on type pages (views.md part seven, AP-2299); the global graph (FR-GRP-04); tabs (D-970).
+
+**Risk tiers.** GP removes the graph's only vault write.
+- **T1, data loss:** any read-then-write, rewrite, rename, delete or creation of `.tegg/graph.yml` (or a temp file beside it) by any build of GP, also when the file is unreadable, newer, CRLF, NFD or changed by another program meanwhile; any other vault write from the graph. Criteria FR-GRP-02 AC-46, FR-FMT-07 AC-45, FR-SYN-06 AC-66, AC-67, FR-SYN-03 AC-50 are marked **(T1)** and check SHA-256, size, mtime and inode.
+- **T2, silently wrong data:** a stepper that shows one depth and draws another; a count pill that counts something other than the listed hidden types; a latest setup restored into the wrong graph (panel into full view, one vault into another) or lost across a restart; a stored old preset that silently refilters; a popover that previews another node than the one selected or hovered.
+
+**Test layers, clock and fixtures** as parts one to four, with D-1164's rule (`preview.mode = click` stored unless a criterion says otherwise) and "no stored state" meaning size by links on (D-2832).
+- **Full view:** window 1,440 × 980 with the sidebar open. GP changes the canvas's width: it is no longer 820 px. "The canvas" is `W × 640` px, where `W` is the centre pane's content width minus the filter column's width and the gap between them, as measured from the DOM (FR-GRP-01 AC-73). The full view is Plán at depth 1 unless stated.
+- **Panel:** graph-panel.md's test clock (panel 288 px, canvas 260 px wide and as tall as the tab panel leaves, ≥ 600 px at 1,440 × 980).
+- **Phone:** android-graph.md's (L5p at 412 × 915 and 360 × 800; LA on the `pixel_7` AVD).
+- **Measuring:** marks and labels as part four (`[data-node-mark]`, `[data-graph-label]`, `getBoundingClientRect()` on screen, `getBBox()` in layout units); "the first paint" is the `graph-ready` mark for a centre, depth or filter change, and "the first-paint scale" is the camera's scale at that mark.
+
+| Layer | Files (proposal for the contract, `docs/contracts/v1-graph.md` §20) |
+| --- | --- |
+| L0 | a `tools/qa` source rule: no `graph.yml` and no `graph_presets` in product source (FR-GRP-02 AC-46) |
+| L1 | `app/test/graph_gp_model.ac.test.ts` (the stepper's limits, the count pill, the fill measure, the ellipse, label footprints, the stored-state reader), `app/test/graph_gp_catalog.ac.test.ts` |
+| L4 | `app/src-tauri/tests/ac_graph_gp_commands.rs` (the command sets without presets) |
+| L5 | `app/webkit/graph_panel_gp.ac.test.ts` (stepper, filters popover, keys), `app/webkit/graph_gp_preview.ac.test.ts` (the full view's popover, hover, Off, hand-over), `app/webkit/graph_gp_layout.ac.test.ts` (fill, ring, labels, resize), `app/webkit/graph_gp_state.ac.test.ts` (no presets, `graph.yml`, latest setup) |
+| L5p | `app/webkit/phone_graph_gp.ac.test.ts` |
+| L6 | `app/e2e/graph_gp.ac.test.ts` |
+| LA | `app/e2e-android/android_graph.ac.test.ts` (new cases) |
+
+**Fixtures** (synthetic, D-50; nothing from a real vault, D-62):
+- `tests/fixtures/vaults/graph/` unchanged, with its short names, the runtime hub and part four's runtime notes **Dvě otázky** and **Krátké eseje**.
+- **Třicítka** (new runtime set, fixture README section "Třicítka (slice GP)"): `Pages/Třicítka/Třicítka.md` (title `Třicítka`) linking 29 runtime pages `Pages/Třicítka/Body porady o plánu NN.md` (`NN` = `01`…`29`, titles of exactly 22 characters, so none is cut). Třicítka at depth 1 draws exactly 30 nodes: the boundary of D-2912's full-view label target. Written into the temporary copy by the tests that name it, never committed.
+- `tests/fixtures/graph-presets/` `valid.yml`, `unknown-keys.yml`, `entries.yml`, `invalid-yaml.yml`, `newer-version.yml` as inputs only: "with `valid`" means `valid.yml` copied to `.tegg/graph.yml` before the app opens the vault. The runtime variants of part two (a CRLF copy of `valid`, an NFD copy, a copy without the final newline, invalid UTF-8 bytes) and a 0-byte file are made the same way. Nothing in GP produces an expected output file (AP-2309).
+
+---
+
+## Reference tables (part five)
+
+### R252. The panel's toolbar and filters popover (FR-GRP-01, FR-GRP-02; D-2911; board `GraphPanel` A; AP-2293…AP-2296, AP-2310)
+
+Accessible names are catalog strings (R256) except type names (user content). Rows not listed are R114's (graph-panel.md) as changed by parts three and four.
+
+| Part | Role / element | Name, content and rules |
+| --- | --- | --- |
+| Toolbar | the row above the canvas | in order: the depth stepper, the filter button, a spacer, `Open full view (⌘⇧G)` (D-1036). No `Recenter` (D-1035 kept, AP-2296). No element named `Depth and filters` |
+| Depth stepper | `group` `Depth` (AP-2295) | `button` `Less depth` (a minus icon), the text `Depth <d>` in a `status` (`aria-live="polite"`), `button` `More depth` (a plus icon); tooltips equal to the names. At depth 1 `Less depth`, at depth 3 `More depth` is `aria-disabled="true"`, drawn with `--faint` and inert, and stays focusable (D-130). A press on an enabled button changes the depth by one at once: no popover, no dialog |
+| Filter button | `button` `Filters` (`graph.filtersButton`), `aria-haspopup="dialog"`, `aria-expanded` | a funnel icon, then the **count pill** when `k` > 0 (AP-2293): `k`, the number of types in the popover's `Types` list that are unticked (unknown stored keys aren't counted, D-977), formatted with the region's grouping; `aria-description` `<k> types hidden` / `1 type hidden`; with `k` = 0 no pill and no description. Then a chevron. While open: `--link` border and `--hover` fill (board B) |
+| Filters popover | `dialog` `Filters`, `aria-modal="false"`, 268 px wide (AP-2310) | in order: the fieldset `Types` (`All`, `None`, one `checkbox` per type as FR-GRP-02 AC-1, named `<Plural> <count>`), `checkbox` `Size nodes by links`, the note `Remembered for the panel; the full view keeps its own.`. No `Depth` radiogroup, no `Preset` row. Placed as R114's popover (right edge 8 px left of the panel's left edge, top at the button's top, 8 px inside the window). Focus on open: `All`. Esc or a click outside closes it and returns the focus to `Filters`. A change applies at once with the popover open |
+| Hidden objects | — | The panel shows no `<n> hidden` objects count (AP-2294); the All hidden state keeps its texts (R115) |
+
+### R253. The full view after GP (FR-GRP-01, FR-GRP-03, FR-GRP-06, FR-LNK-12; D-2915; AP-2297, AP-2303…AP-2308)
+
+| Part | Rule |
+| --- | --- |
+| Columns | The filter column (R109) on the left, then the canvas to the centre pane's content edge. No `complementary` `Preview`, no element in the column's place, at any window width. Below 960 px of centre-pane width the `Filters` button and its popover stay (D-988); no preview overlays the canvas from the right |
+| Toolbar | unchanged: the `Depth` group with `1`, `2`, `3` (AP-2297), the `<n> hidden` status, `Recenter`; zoom buttons and the hint line as before (R120's hints by mode) |
+| Node preview | slice P's popover (`dialog` `Preview: <title>`, `host.placement = 'popover'`), the content of the panel's (graph-panel.md FR-GRP-06 AC-6, with slice OC's card), ending with `Center graph here` and `Open` (AP-2304; no `In full graph`). One preview at a time |
+| Placement (AP-2305) | Beside the node: its box doesn't intersect the node's mark box; 8 px (± 1) between the mark's box and the popover on the side it opens; to the right of the mark when it fits, else to the left; its top at the mark's top, kept 8 px inside the window; slice P's standard size (380 px wide, content up to 480 px, or the stored size, D-922). While the camera pans or zooms the popover moves with its node (re-placed within one frame of each camera change, ± 1 px); when the node's mark leaves the canvas's visible rectangle, it closes and the selection clears |
+| Opening, by mode | Click mode: a click on a node selects it (R244 highlight) and opens its popover. Hover mode: resting on a node for the delay (`preview.hoverDelay`, 1,000 ms with nothing stored) fills the ring (R120, part four's marks) and opens the popover with `origin: 'hover'` and no selection; a click opens the object. Off: a click opens; no hover popover. ⌥Space on the focused node opens it in every mode (D-928) |
+| Closing | Esc, `Close preview`, a click outside the popover (empty canvas, filter column, toolbar, heading), a route change (`Open`, `Center graph here`, `Recenter`, Back), the node no longer drawn (a filter change, a live update): each closes it and clears the selection. A hover popover hides 300 ms after the pointer has left both its node and the popover, unless the pointer returns to either; at once on Esc, a click on empty canvas, a key press with the focus in the graph, any wheel or pinch over the canvas, or a drag pan (AP-2306: the panel's rule, R126; D-1101's canvas-and-column rule is withdrawn). A click inside its header, strip or body opens the object (D-1165) |
+| Focus (AP-2308) | A click, ⏎ (click mode) or ⌥Space moves the focus into the popover (D-924, as the panel, D-1131); Esc returns it to the node with the selection cleared; a second Esc moves it to the `h1` (D-1096). Hover never moves the focus |
+| Hand-over (AP-2307) | From the panel (`Open full view`, `In full graph`, ⌘⇧G with the panel on Graph): the handed-over node is selected and its popover opens beside it after the first paint, in every mode, as ⌥Space would; nothing is written (D-1037) |
+| Canvas size changes (AP-2303) | A change of the canvas's size (window resize, sidebar toggle, panel width drag) keeps the positions on screen while it lasts; 150 ms after the last change the layout runs again for the new size (seeded, no `graph_neighbourhood`), the selection and an open popover stay (re-placed), the camera returns to the first-paint fit; nodes move to the new layout at once under Reduce motion, else over at most 300 ms |
+
+### R254. The layout's room (FR-GRP-01, FR-GRP-05; D-2912, D-913, D-2835; AP-2298, AP-2299)
+
+| Rule | What a test checks |
+| --- | --- |
+| Fill | With **5 or more** drawn nodes, at the first paint: the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box is at least 80 % of the canvas's width and at least 80 % of its height, and lies inside the canvas with the view's fit margin (24 px full view, 12 px panel). Measured on screen, at the first-paint scale (AP-2298). With 4 or fewer drawn nodes no fill is required; the ring's radii are the same as with 5 (they depend on the canvas, not on the count) |
+| Ring (amends R245) | Up to 14 drawn nodes, the depth-1 marks sit on an **ellipse** centred on the centre's mark: mark centre k at (cx + rx·cos θk, cy + ry·sin θk) with θk = −90° + k·360°/n (k = 0 … n−1 in R121's order, clockwise from the top), one `rx` and one `ry` for all k (± 1 px, layout units). `rx` and `ry` follow the canvas's width and height (AP-2298). Deeper nodes (when the total is still ≤ 14) lie outside it: ((x−cx)/rx)² + ((y−cy)/ry)² > 1 |
+| Above 14 | Force-directed (d3-force), the centre pinned at the canvas's centre (± 0.5 px), seeded (D-913); the forces use the canvas's size, so the fill rule holds |
+| Label room | Each node's footprint for spacing is its mark box joined with its label box (the label laid out with R243's cut, shown or not). At the first paint of a graph in R254's target lists, no shown label's box intersects another node's mark box, and no two shown labels intersect (R243) |
+| Full-view label target | At 1,440 × 980, for each graph of **up to 30 drawn nodes** in this list, the first-paint scale is exactly 1 (100 %) and every `[data-graph-label]` has `data-label-shown="true"`: Plán at depths 1, 2, 3; Plán at depth 1 with Dvě otázky; Plán at depth 2 with Krátké eseje; `#účty` at depths 1, 2; Den at depths 1, 2; Rozpočet at depth 1; Paprsek 01 at depth 1; Uzel 01-a at depths 1 (17) and 2 (21); Třicítka at depth 1 (30) (AP-2299) |
+| Panel label target | At 288 px (canvas 260 px), for each graph in this list, the first-paint scale is exactly 1 and every node with `data-depth="1"` has `data-label-shown="true"`: Plán at depths 1, 2, 3; Rozpočet at depth 1; `#účty` at depth 2; Den at depth 2; Paprsek 01 at depth 1; Uzel 01-a at depths 1 and 2 (AP-2299) |
+| Too small | Outside those lists (Rozcestník, Široký, Třicítka in the panel, narrow windows) R243's priority rule decides, as part four |
+| Stable | Two page loads at the same canvas size give the same positions (± 0.01 px). A live update keeps the other nodes' positions above 14 drawn nodes (FR-GRP-01 AC-20) and re-spaces the ring up to 14 (AP-2265); the fill rule is checked at first paints only |
+
+### R255. What goes, and the stored state (FR-GRP-02, FR-STO-07, AR-03; D-2913, D-2914; AP-2309)
+
+| Removed | Where |
+| --- | --- |
+| The preset control, its menu `Presets`, `Save as new preset…`, `Update`, `Revert`, `Rename…`, `Delete…`, the Save dialog, the rename field, the delete confirm, the alerts, `· modified` | the full view's filter column and `Filters` popover (R119), the panel (R125), the phone's `Depth and filters` sheet (RA28) |
+| `Graph: Apply preset…`, `Graph: Save as new preset…`, `Graph: Update preset`, `Graph: Revert preset`, `Graph: Rename preset…`, `Graph: Delete preset…` (`graph.preset.*`) | the registry (R123, R127), the phone's command list (`PHONE_HIDDEN_COMMANDS` no longer needs them) |
+| The commands `graph_presets_get`, `graph_presets_apply`, the presets watcher event | every command set (macOS, Android, group O), capabilities and handlers |
+| The panel's `Depth and filters` trigger and its `Depth` radiogroup | the panel (R114), replaced by R252 |
+| The full view's `Preview` column, its empty states and the narrow preview overlay | the full view (R109), replaced by R253 |
+
+**Stored state** under `vaults[<vault path, NFC>].graph`: `full` and `panel` on the Mac, `full` on the phone (D-3013); each holds at most `depth`, `hiddenTypes`, `sizeByLinks` (D-2914). A stored `preset` key (from G3) is ignored on read: the view shows its stored `hiddenTypes` as they are, and the view's next `ui_state_set` drops `preset` (AP-2309, as D-2855 did for `view` and `hiddenKinds`). Reading state writes nothing.
+
+### R256. Strings (catalog keys, English text; NFR-OTH-02)
+
+New keys:
+- `graph.panel.lessDepth` `Less depth` · `graph.panel.moreDepth` `More depth`
+- `graph.panel.depthValue` `Depth {depth}`
+- `graph.panel.typesHidden` `{count} types hidden` (plural forms; `1 type hidden`)
+
+Reused: `graph.depth` `Depth` (the stepper's group), `graph.filtersButton` `Filters` (the button and the popover's name), `graph.panel.filtersNote`, `graph.types`, `graph.types.all`, `graph.types.none`, `graph.sizeByLinks`, `graph.centerHere`, slice P's `Open` and `Close preview`, `graph.preview.connections`, the D-982 phrases.
+
+Removed: every `graph.preset.*` key of R124 and part four, `cmd.graph.applyPreset`, `cmd.graph.savePreset`, `cmd.graph.updatePreset`, `cmd.graph.revertPreset`, `cmd.graph.renamePreset`, `cmd.graph.deletePreset`, `graph.panel.trigger`, `graph.panel.triggerHidden`, `graph.preview.empty`, `graph.preview.emptyNote`, `graph.preview.emptyHover`, `graph.preview.emptyHoverNote`, `graph.preview.emptyOff`, `graph.preview.emptyOffNote`. Kept for the phone: `graph.panel.filters` `Depth and filters` (its sheet), `graph.preview.label` `Preview` (its sheet).
+
+---
+
+### FR-GRP-01 Depth in one click, the room, the wider canvas (adds to AC-1…AC-66)
+
+- **AC-67** **The panel's depth stepper (R252; D-2911; T2).** On Plán's note with the panel on Graph and no stored state:
+  1. The toolbar holds, in order, the `group` `Depth` (`Less depth`, the status `Depth 1`, `More depth`), `Filters`, and `Open full view (⌘⇧G)`; there is no element named `Depth and filters`, no `radiogroup` `Depth` and no `Recenter` in the tab panel.
+  2. `Less depth` is `aria-disabled="true"` with its icon in `--faint`; pressing it sends no `graph_neighbourhood` and no `ui_state_set`, and the status stays `Depth 1`.
+  3. One press on `More depth`, with no dialog or popover appearing, shows `Depth 2`, sends exactly one request `{ centre: "Pages/Plán čtvrtletí.md", depth: 2, hiddenTypes: [], cap: 60, showAll: false }`, draws 19 nodes and 21 edges with the footer `19 objects · click a node to preview`, and writes `graph.panel.depth: 2` in one `ui_state_set`; `graph.full` is neither written nor created.
+  4. A second press shows `Depth 3` (22 nodes, 25 edges) and makes `More depth` `aria-disabled`; a third press does nothing (no request, no write). Two presses on `Less depth` return to `Depth 1` (10 nodes).
+  5. Three presses on `More depth` within 200 ms from depth 1 end on `Depth 3` with the depth-3 graph drawn; answers for depth 2 are dropped (FR-GRP-01 AC-9's rule); at most one `ui_state_set` per press that changed the depth.
+  6. With the focus on Plán's node, `+` and `−` zoom the canvas (× 1.25, ÷ 1.25) and never change the depth (D-916); the status text is unchanged.
+  7. On Rozcestník, `More depth` from depth 1 shows `Depth 2` and the Too many state (`161 objects at depth 2`, `Depth 1 · 41`); both stepper buttons are enabled there, and `Depth 1 · 41` sets the status to `Depth 1`.
+
+  *(L5; L1 for the limits)* Test: `fr_grp_01_ac67_panel_depth_stepper`
+- **AC-68** **The stepper and `Filters` in the panel's states (R115, R252).** `Less depth`, `More depth` and `Filters` are all `aria-disabled` on Osamělá (No links), on `new/page` and `daily/2026-10-30` (No file, with `Open full view` too, and no `graph_neighbourhood`), and after Plán is moved to `.trash/` (Deleted); they are enabled (within the depth limits) in the Graph, All hidden, Loading and Too many states. While loading (the fake core answers after 800 ms), `More depth` sends a new request and only its answer is drawn. When another program adds `[[Shrnutí]]` to Osamělá, the stepper and `Filters` are enabled within 2 s. *(L5)* Test: `fr_grp_01_ac68_stepper_and_filters_in_panel_states`
+- **AC-69** **The drawing fills the canvas (R254; D-2912; AP-2298; T2).** At the first paint, the union of mark boxes and shown label boxes covers at least 80 % of the canvas's width and 80 % of its height, and lies inside it with the fit margin, for:
+  1. the full view at 1,440 × 980: Plán at depths 1, 2, 3; `#účty` at depth 2; Den at depth 2; Rozpočet at depth 1; Paprsek 01 at depth 1; Uzel 01-a at depths 1 and 2; Třicítka at depth 1; Rozcestník at depths 1 and 2 (the hub generated);
+  2. the panel at widths 240, 288 and 480 px: Plán at depths 1, 2, 3; Rozpočet at depth 1; Uzel 01-a at depths 1 and 2; Rozcestník at depth 1.
+  With 4 or fewer drawn nodes (Den at depth 1: 3; Graf at depth 1: 2) no fill is required, and the neighbours sit on the ellipse of AC-70 with the same `rx` and `ry` as Plán at depth 1 on the same canvas (± 1 px).
+
+  *(L1 for the measure on the real layout; L5)* Test: `fr_grp_01_ac69_drawing_fills_the_canvas`
+- **AC-70** **The ring follows the canvas's shape (R254; D-2912, D-2835; AP-2298).**
+  1. Plán at depth 1 in the full view: the 9 depth-1 mark centres are at (cx + rx·cos θk, cy + ry·sin θk) with θk = −90° + k·40°, k = 0…8 in R121's order (Rozpočet at the top, then Zápis, Shrnutí, `#účty`, Den, `#nápad`, Graf, Recept, Úkol clockwise), one `rx` and one `ry` (± 1 px, layout units).
+  2. In the panel at 288 px (canvas 260 px wide, ≥ 600 px tall) the same holds with `ry` > `rx`; in the full view, `rx` > `ry`.
+  3. Plán at depth 2 with the Tags type hidden (14 nodes): the 7 depth-1 nodes are on an ellipse as in 1 (θk = −90° + k·360°/7), and Jana, Výdaje, Petr, Smlouva, Bez hlavičky and Chybná each give ((x−cx)/rx)² + ((y−cy)/ry)² > 1.
+  4. Den at depth 1: Plán at θ = −90° and Nákup at θ = 90°.
+  5. Another program adding `Viz [[Plán čtvrtletí]].` to Osamělá re-spaces the ring to 10 at 36° steps within 2 s, on the same `rx` and `ry`.
+
+  *(L1 with the real d3-force; L5)* Test: `fr_grp_01_ac70_ring_on_an_ellipse`
+- **AC-71** **Spacing leaves room for the labels (R254; D-2912; T2).** At the first paint of each graph in R254's two target lists (full view and panel): no shown label's `getBoundingClientRect()` box intersects the mark box of another node; no two shown labels intersect; no two marks are closer than 2 px (AP-2266). For Rozcestník at depth 2 in the full view (labels can't all fit), FR-GRP-05 AC-10's invariants 1…3 hold and the centre's label is shown. The centre's mark centre is at the canvas's centre (± 0.5 px) in every case. *(L1 for the footprints; L2: for random results of 5…30 nodes and random titles of 1…40 characters on a 900 × 640 canvas, no shown label meets another mark; L5)* Test: `fr_grp_01_ac71_spacing_leaves_room_for_labels`
+- **AC-72** **Seeded for each canvas size; resizing re-lays out (R253, R254; D-913; AP-2303).**
+  1. Plán at depth 2 rendered twice at the same canvas size, in two page loads, gives the same position for every node (± 0.01 px), in the full view and in the panel at 288 px.
+  2. In the panel, dragging its width from 288 to 480 px: while the drag lasts no node's on-screen offset from the centre changes (± 0.5 px); 150 ms (± 50 ms) after the drag ends the nodes take the layout of a fresh render at 480 px (± 0.01 px, layout units), the first-paint fit applies, AC-69 holds at 480 px, and no `graph_neighbourhood` is sent.
+  3. With Rozpočet selected and its popover open in the full view, resizing the window from 1,440 × 980 to 1,200 × 900 keeps Rozpočet selected and its popover open, re-placed beside it (R253).
+  4. Under `prefers-reduced-motion: reduce` the new layout appears at once (`getAnimations()` empty); otherwise no node is still moving 300 ms after the relayout starts.
+  5. Positions are stored nowhere (no key in `ui-state.json`, no file).
+
+  *(L1; L5)* Test: `fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize`
+- **AC-73** **The full view's canvas takes the column's width (R253; D-2915).**
+  1. At 1,440 × 980 on Plán's graph: no element with `role="complementary"` named `Preview` exists, before or after a node is selected or previewed; the canvas's right edge is the centre pane's content edge (± 1 px); its width is the centre pane's content width minus the filter column's width and the gap between them (± 1 px); its height is 640 px (± 1 px).
+  2. The toolbar still holds the `Depth` group with `1`, `2`, `3` (AP-2297), the hidden status and `Recenter`; the zoom buttons sit at the canvas's bottom right and the hint at its bottom left.
+  3. At 800 × 500: the filter column is hidden and the `Filters` button opens it as a popover (D-988, unchanged); the canvas takes the centre pane's full content width (± 1 px); a click on Rozpočet opens the popover of FR-GRP-06 AC-17 beside its node and no element slides in from the right edge; the canvas's size doesn't change when a node is selected.
+
+  *(L5)* Test: `fr_grp_01_ac73_canvas_takes_the_column_width`
+
+### FR-GRP-02 The panel's filters, no presets, the latest setup (adds to AC-1…AC-43)
+
+- **AC-44** **The filter button and its types-only popover (R252; D-2911; AP-2293, AP-2310; T2).** On Plán's note with the panel on Graph:
+  1. With no hidden type, `Filters` shows no count pill and has no `aria-description`.
+  2. Pressing it opens the `dialog` `Filters` left of the panel (right edge 8 px left of the panel's left edge ± 1 px, top at the button's top), with `aria-expanded="true"`, the focus on `All`, and in order: the `Types` fieldset with FR-GRP-02 AC-1's rows and depth-1 counts (`Pages 2`, `Tasks 1`, `Quick Notes 0`, `Daily Notes 1`, `Cesty 0`, `Osoby 0`, `Projekty 1`, `Schůzky 1`, `Images 1`, `PDFs 0`, `Tags 2`, `recept 1`), `Size nodes by links`, and the note `Remembered for the panel; the full view keeps its own.`. It holds no `radiogroup`, no element named `Depth`, no text starting with `Preset`.
+  3. Unticking Tags redraws behind the open popover (8 nodes, 8 edges), shows the pill `1` and the description `1 type hidden`, and writes `graph.panel.hiddenTypes: ["tag"]` in one `ui_state_set`. Unticking Projekty too shows `2` and `2 types hidden`. The depth status stays `Depth 1`; no `<n> hidden` objects text appears in the panel (AP-2294).
+  4. `None` shows the pill `12` (every listed type) and the All hidden state; `All` removes the pill.
+  5. With `graph.panel.hiddenTypes: ["tag", "kniha"]` stored and no `kniha` type, the pill shows `1`; `kniha` stays in the stored list after the next change (FR-GRP-02 AC-5's rule). After creating `.tegg/types/kniha.yml` at runtime, the pill shows `2` within 2 s, with no write.
+  6. Esc, or a click on the note, closes the popover and returns the focus to `Filters` (`aria-expanded="false"`).
+
+  *(L5; L1 for the count)* Test: `fr_grp_02_ac44_filter_button_and_types_popover`
+- **AC-45** **No presets anywhere on the Mac (R255; D-2913; T2).** With `valid` as `.tegg/graph.yml`:
+  1. The full view's filter column holds exactly the fieldset `Types` and `Size nodes by links`, in that order; the `Filters` popover at 800 × 500 the same; the panel's `Filters` popover as AC-44. None of them, nor anything else on `graph/<path>` or the note page, holds a `Preset` label, a button whose name starts with `Preset:`, a `menu` `Presets`, a `menuitemradio`, the text `· modified`, `Update`, `Revert`, `Save as new preset…`, or a preset name from `valid` (`Bez štítků`, `Jen vztahy`, `Lidé a schůzky`).
+  2. Hiding and showing types in either view never shows `modified` anywhere.
+  3. The palette, on `graph/<path>` and on a note with the panel on Graph, lists no command whose title contains `preset` (case-insensitive); the registry has no id starting with `graph.preset.`.
+
+  *(L1 for the registry; L5)* Test: `fr_grp_02_ac45_no_presets_on_the_mac`
+- **AC-46** **`.tegg/graph.yml` is never read or written (R255; D-2913; T1).**
+  1. **Source:** no file under `app/ui/src/`, `app/src-tauri/src/` or `crates/*/src/` contains the text `graph.yml` or `graph_presets`; `app/ui/src/graph/presets.ts` and `PresetControl.tsx` don't exist. *(L0)*
+  2. **Commands:** `graph_presets_get` and `graph_presets_apply` are in no command set, capability or handler (AR-03 AC-18); invoking either from the main webview returns an unknown-command error and has no effect. *(L4; L5)*
+  3. **Calls:** with each of `valid`, `unknown-keys`, `entries`, `invalid-yaml`, `newer-version` and with no file, opening the full view and the panel on Plán, changing depth and types in both, and previewing a node records no IPC call other than the graph's `graph_neighbourhood`, `embed_load`, `ui_state_get` and `ui_state_set` and the app's usual reads (the fake core's call log, compared with the same session without the file: equal). *(L5)*
+  4. **Bytes:** in the built app, `.tegg/graph.yml` (`valid`) keeps its SHA-256, size, mtime and inode through that session and a relaunch; with no file, no `.tegg/graph.yml` and no `.graph.yml.*.tegg-tmp` exists at any point. *(L6)*
+
+  Test: `fr_grp_02_ac46_graph_yml_never_read_or_written`
+- **AC-47** **The phone's sheet without presets (R255; D-2913, D-3013; T1).** On the phone with `valid` as `.tegg/graph.yml`, on Plán's graph:
+  1. `Filters` opens the `dialog` `Depth and filters` holding, in order, `Depth` (`1`, `2`, `3`), the fieldset `Types` (`All`, `None`, FR-GRP-02 AC-1's rows), `Size nodes by links`, and `Close` in its head; no preset row, no `button` named `Preset: …`, no `menu`, no text `· modified`.
+  2. Unticking Tags shows the subtitle `Plán čtvrtletí · 8 objects · 2 hidden` and writes one `ui_state_set` with `graph.full.hiddenTypes: ["tag"]` and no `preset` key.
+  3. System Back closes the sheet, then the preview sheet, then leaves the route (RA29 without the preset menu step).
+  4. `__TEGG_TEST__.run('graph.preset.apply')` reports an unknown command and changes nothing.
+  5. The fake core (L5p) and the IPC log (LA) record no `graph_presets_get` or `graph_presets_apply`; `.tegg/graph.yml` keeps its SHA-256, size, mtime and inode (LA).
+
+  *(L5p; LA once for the file and the IPC log)* Test: `fr_grp_02_ac47_phone_sheet_without_presets`
+- **AC-48** **Each graph keeps its latest setup, separately, across restarts (R255; D-2914, D-906, D-905, D-1037; AP-2309; T2).** In the built app, no stored state, the graph vault:
+  1. On Plán's note, in the panel: `More depth` (depth 2), Tags unticked, `Size nodes by links` unticked. `graph.panel` = `{ depth: 2, hiddenTypes: ["tag"], sizeByLinks: false }`; no `graph.full` exists.
+  2. With the panel closed, `Open graph` opens the full view at depth 1 with every type shown and size on; choosing `3` and unticking Projekty writes `graph.full` with `depth: 3`, `hiddenTypes: ["projekt"]`; `graph.panel` is unchanged.
+  3. After quitting and relaunching on Plán's note: the panel shows `Depth 2`, the pill `1`, Tags hidden, sizes `default`; ⌘⇧G with the panel on Graph opens the full view at depth 2 (the hand-over, D-905) with Projekty hidden and Tags shown (its own filters); Back, then ⌘\ and `Open graph`, opens it at depth 3. The hand-over wrote nothing (D-1037).
+  4. A second vault opened in the same app starts both views at depth 1 with no hidden type.
+  5. With `graph.full` = `{ depth: 2, preset: "Bez štítků", hiddenTypes: ["tag", "kniha"] }` and `graph.panel` = `{ preset: "Jen vztahy" }` stored and `valid` present: the full view opens at depth 2 with Tags hidden (its stored types, not refiltered from any file) and the panel at depth 1 with nothing hidden; opening writes nothing; the first change in each view writes that view's entry without `preset` and leaves the other view's entry as it was.
+  6. On the phone (LA): depth 2, Tags hidden and size off survive `am force-stop` and a cold start (android-graph.md FR-GRP-01 AC-61, FR-GRP-02 AC-42, FR-GRP-07 AC-7 hold), with no `preset` key stored.
+
+  *(L5; L6 for the relaunch; LA for the cold start)* Test: `fr_grp_02_ac48_latest_setup_per_graph_across_restarts`
+
+### FR-GRP-03 A click in the full view (adds to AC-1…AC-13)
+
+- **AC-14** **Click selects, highlights and opens the popover (R253; D-2915).** In click mode, on Plán's full view at depth 2:
+  1. A click on Rozpočet sets `data-selected`, gives FR-GRP-03 AC-10 (1)'s highlight, and opens `Preview: Rozpočet 2027` beside its node; no route change, no `nav_opened`, no write.
+  2. A click on Jana moves the selection and the highlight and replaces the popover with `Preview: Jana Nováková` beside Jana's node (exactly one `dialog` whose name starts with `Preview:`).
+  3. A click on empty canvas closes the popover and removes every `data-selected`, `data-dimmed` and `data-highlighted`.
+  4. A double-click on Rozpočet opens `note/Projekty/Rozpočet 2027.md` with one `nav_opened`; Back shows the full view with nothing selected and no popover.
+  5. A click on Plán (the centre) opens its popover with `Center graph here` `aria-disabled`; a double-click opens `note/Pages/Plán čtvrtletí.md`.
+
+  *(L5)* Test: `fr_grp_03_ac14_full_view_click_selects_and_opens_the_popover`
+
+### FR-GRP-05 Labels at the first paint (adds to AC-1…AC-12)
+
+- **AC-13** **Every label up to 30 drawn nodes in the full view (R254; D-2912; AP-2299; T2).** At 1,440 × 980, for each graph of R254's full-view target list, the first-paint scale is exactly 1.000 and every `[data-graph-label]` has `data-label-shown="true"` (Třicítka: all 30, each reading `Body porady o plánu NN` uncut; Dvě otázky's `Dvě otázky před rozho…`). The same holds after `Fit to screen` and after a depth change that leads to a listed graph. *(L5)* Test: `fr_grp_05_ac13_every_label_up_to_thirty_nodes`
+- **AC-14** **Every depth-1 label in the panel at 288 px (R254; D-2912; AP-2299; T2).** At the panel's default width (288 px, canvas 260 px), for each graph of R254's panel target list, the first-paint scale is exactly 1.000 and every node with `data-depth="1"` shows its label (for Uzel 01-a at depth 1, all 15 `List 01-a-NN` and Paprsek 01's). The centre's label is shown in every case. *(L5)* Test: `fr_grp_05_ac14_every_depth_one_label_in_the_panel`
+- **AC-15** [manual] **Design review.** The owner compares the built panel (the stepper at depths 1, 2 and 3, `Filters` with and without the pill, the popover open, a node popover) with board `GraphPanel` A and C, and the full view (the wider canvas, a click popover, a hover popover, Plán at depths 1 and 2, Třicítka) with boards `Graph` and `GraphRedesign`, in light and dark, and records each deviation as an issue or accepts it; and confirms that the labels can be read at the first paint. *(manual)*
+
+### FR-GRP-06 The popover in the full view (adds to AC-1…AC-16)
+
+- **AC-17** **The same popover as in the panel, beside the node (R253; D-2915; AP-2304, AP-2305).** In click mode, with Rozpočet selected on Plán's full view at depth 1:
+  1. The `dialog` `Preview: Rozpočet 2027` (`data-preview-path="Projekty/Rozpočet 2027.md"`, not `aria-modal`) has the content of graph-panel.md FR-GRP-06 AC-6 (as slice OC left it): the type icon, the title, `Projekt · 6 connections`, `Links to Plán čtvrtletí by relation Podklady · Linked from Plán čtvrtletí`, the card's properties, the body `Rozpočet na příští rok.`, then `Center graph here` and `Open`; no `In full graph`. The content comes from `embed_load` (no `note_read`, no `nav_opened`).
+  2. Its box doesn't intersect Rozpočet's mark box; the gap between them is 8 px (± 1) on the side it opens; it lies 8 px inside the window; it is 380 px wide (or the stored size, D-922).
+  3. For a node in the canvas's right quarter (the test pans so that Rozpočet's mark is 100 px from the canvas's right edge), it opens on the left of the mark.
+  4. `#účty`, `#nápad`, Den, Graf and Chybná preview with FR-GRP-06 AC-2's content in the popover; `#nápad` writes nothing.
+  5. `Center graph here` centres as FR-GRP-01 AC-12 (a history entry, nothing selected, no popover); `Open` (or ⏎ in the popover) opens as FR-GRP-03 AC-2.
+
+  *(L5)* Test: `fr_grp_06_ac17_full_view_popover_beside_the_node`
+- **AC-18** **When the popover closes or moves (R253; D-1041, D-915; AP-2305).** With Rozpočet's popover open in the full view (click mode):
+  1. Esc and `Close preview` close it, clear the selection and put the focus on Rozpočet's node; a click on the filter column, the toolbar or the heading closes it and clears the selection.
+  2. Unticking Projekty closes it and clears the selection (Rozpočet is no longer drawn); a depth change that keeps Rozpočet drawn keeps it open, re-placed beside the node.
+  3. A wheel of (0, 120) over the canvas pans it, and the popover moves with Rozpočet (its offset from the mark unchanged ± 1 px, within one frame); ⌘-wheel zoom keeps it beside the mark the same way; panning until Rozpočet's mark is outside the canvas's visible rectangle closes it and clears the selection.
+  4. Another program changing Rozpočet's body to `Rozpočet na rok 2027.` updates it within 2 s; moving `Projekty/Rozpočet 2027.md` to `.trash/` closes it within 2 s and clears the selection.
+  5. A route change (Back, `Recenter`, `Open graph` on another centre) closes it.
+
+  *(L5)* Test: `fr_grp_06_ac18_full_view_popover_closes_and_follows_its_node`
+- **AC-19** **The hand-over lands with the popover (R253; D-905, D-1037; AP-2307; T2).** On Plán's note with the panel at depth 1:
+  1. In click mode, Rozpočet selected in the panel, `In full graph` opens `graph/Pages/Plán čtvrtletí.md` with Rozpočet `data-selected`, highlighted, and `Preview: Rozpočet 2027` open beside its node after the first paint; `Open full view` and ⌘⇧G do the same.
+  2. In hover mode (400 ms stored), `In full graph` in Rozpočet's hover popover does the same (D-1143).
+  3. `#nápad` selected: the full view selects the `#nápad` pill and opens its popover; nothing is written.
+  4. With `graph.full.hiddenTypes: ["projekt"]`, the hand-over of Rozpočet selects nothing and opens no popover.
+  5. Back returns to the note with the panel as it was, nothing selected; Forward shows the full view with Rozpočet selected and its popover open again. No hand-over writes `ui-state.json` (D-1037).
+
+  *(L5)* Test: `fr_grp_06_ac19_hand_over_lands_with_the_popover`
+
+### FR-LNK-12 Hover and Off in the full view (adds to AC-1…AC-23)
+
+- **AC-24** **Hover: the ring, then the popover beside the node; the panel's grace (R253; D-917, D-1164; AP-2306).** With nothing stored (hover, 1,000 ms), on Plán's full view at depth 1:
+  1. Resting the pointer on Rozpočet shows `[data-hover-ring]` around its tile with one running animation of 1,000 ms, and `Preview: Rozpočet 2027` opens beside its node 1,000 ms (± 50 ms, page clock) after the pointer stopped, not at 950 ms; no `embed_load` before then; no `data-selected`; the focus doesn't move; the hint reads `Hover to preview · click to open`.
+  2. Moving from the node straight onto the popover within 300 ms keeps it; a click on its body opens `note/Projekty/Rozpočet 2027.md` (D-1165).
+  3. Moving from the node onto empty canvas and resting there hides it 300 ms (± 50 ms) after the pointer left the node, unless it returns to the node or reaches the popover within that time.
+  4. Resting on Zápis for the delay replaces it (one popover, beside Zápis).
+  5. Esc, a click on empty canvas, a key press with the focus in the graph, a plain wheel, a ⌘-wheel, a pinch and a drag pan each hide it at once.
+  6. With `{ mode: "hover", hoverDelay: 400 }` stored, the popover opens at 400 ms (± 50 ms).
+  7. A click on Rozpočet opens its object (no popover, one `nav_opened`).
+
+  *(L5)* Test: `fr_lnk_12_ac24_full_view_hover_popover_with_the_panels_grace`
+- **AC-25** **Off and ⌥Space in the full view (R253; D-928; AP-943 = D-1103).** With `{ mode: "off" }` stored: a click on Rozpočet opens it; resting on it shows the hover highlight only (no ring, no popover, no `embed_load`); the hint reads `Click to open`; the full view shows no text `Previews are off` and no empty preview area. With the focus on Rozpočet's node, ⌥Space opens `Preview: Rozpočet 2027` beside it, with the footer `⌘↩ to open` (D-928), in Off, click and hover modes alike; Esc closes it and returns the focus to the node. *(L5)* Test: `fr_lnk_12_ac25_full_view_off_and_option_space`
+
+### FR-SYN-03 / NFR-REL-02 Changes to `graph.yml` from outside (adds to AC-1…AC-49)
+
+- **AC-50** **Nothing follows a change to `graph.yml` (D-2913; T1).** With Plán's full view open (and, in a second run, Plán's note with the panel on Graph) at depth 2 with Tags hidden: the helper process (L6) or the fake core with `vault:changed` (L5) in turn creates `.tegg/graph.yml` as `valid`, replaces it with `unknown-keys`, writes `invalid-yaml`, creates `.tegg/graph 2.yml`, and deletes `.tegg/graph.yml`. After each step, for 3 s: no `graph_neighbourhood` call is made, no node moves (± 0.01 px), the hidden types stay as they were, no alert, status or notice appears, and Tegg writes no file: after the run, each file holds exactly the helper's last bytes, mtime and inode, and the deleted one stays deleted. *(L5; L6 once with the helper process)* Test: `fr_syn_03_ac50_graph_yml_changes_from_outside_do_nothing`
+
+### FR-SYN-06 GP writes nothing to the vault (adds to AC-1…AC-65)
+
+- **AC-66** **The Mac's GP tour (T1).** In the built app on a copy of the graph vault with the hub and Třicítka generated, `unknown-keys` as `.tegg/graph.yml`, and `ui-state.json` holding `graph.full` = `{ depth: 2, preset: "Bez štítků", hiddenTypes: ["tag", "kniha"] }` and `graph.panel` = `{ preset: "Jen vztahy" }`, a tour that:
+  - in the panel on Plán, Rozpočet, Osamělá and Rozcestník: steps the depth 1→2→3→2→1, opens `Filters`, toggles every type, `All`, `None`, `Show all types`, `Size nodes by links`, resizes the panel to 240 and 480 px;
+  - hands over with `Open full view`, `In full graph` and ⌘⇧G, and goes Back;
+  - in the full view: changes depth 1→2→3, toggles types, `Show all` on Rozcestník, previews every kind of node by click, by hover (1,000 ms), by ⌥Space in Off mode, clicks inside a popover, pans and zooms with a popover open, `Center graph here`, `Recenter`, `Open` and Back, resizes the window to 800 × 500 and back;
+  - relaunches the app;
+
+  leaves every vault file (`.tegg/graph.yml` included) byte-, mtime- and inode-identical and creates no file or folder (no `Tags/nápad.md`, no `Daily/2026-10-30.md`, no temp file). `ui-state.json` in the temporary Application Support is written only on a change of depth, types or size, never on opening a view, a hand-over or a relaunch, and always atomically (a new inode); the first write of each view drops its `preset`. A second run of the tour with no `.tegg/graph.yml` ends with none. *(L6; L5 counts write commands to the fake core: 0)* Test: `fr_syn_06_ac66_gp_tour_writes_nothing`
+- **AC-67** **The phone's tour without presets (T1).** android-graph.md FR-SYN-06 AC-65's tour, without its preset steps, with `valid` and, in a second run, `unknown-keys` as `.tegg/graph.yml`, and a `ui-state.json` whose `graph.full` holds `{ depth: 2, preset: "Bez štítků", hiddenTypes: ["tag"] }`: the vault is untouched (`graph.yml` included), zero writes, no `graph_presets_get` or `graph_presets_apply` in the IPC log; `ui-state.json` is written only on a user change of depth, types or size, and its first write drops `preset`. *(L5p; LA)* Test: `fr_syn_06_ac67_phone_tour_without_presets`
+
+### FR-STO-07 The latest setup is machine-local (adds to AC-1…AC-20)
+
+- **AC-21** **Only depth, types and size, per view, outside the vault (R255; D-2914).**
+  1. After FR-GRP-02 AC-48 (1)…(3), the temporary Application Support's `ui-state.json` holds under `vaults[<the vault's path, NFC>].graph` exactly the entries `full` and `panel`, each with only keys from `depth`, `hiddenTypes`, `sizeByLinks`; no key for a preset, the camera, the selection, the popover, the canvas size or the positions.
+  2. No file under the vault holds any of it: `.tegg/vault.yml` is unchanged and no `.tegg/graph.yml` exists.
+  3. Killing the app (`SIGKILL`) at 20 random moments during 50 alternating `More depth` / `Less depth` presses leaves `ui-state.json` valid JSON every time, and the next launch shows the depth of the last write that completed (old or new, never another).
+  4. On the phone, the private `ui-state.json` holds `graph.full` with only those keys (android-graph.md FR-STO-07 AC-20 without `preset`).
+
+  *(L5; L6 for the kill test; LA for the phone)* Test: `fr_sto_07_ac21_latest_setup_is_machine_local`
+
+### FR-FMT-07 `graph.yml` stays byte for byte (adds to AC-1…AC-44)
+
+- **AC-45** **Every kind of `graph.yml` survives GP (D-2913; T1).** For each of `valid`, `unknown-keys`, `entries`, `invalid-yaml`, `newer-version`, and the runtime variants (a CRLF copy of `valid`, an NFD copy with its preset names in NFD, a copy without the final newline, a copy with invalid UTF-8 bytes, a 0-byte file): after FR-SYN-06 AC-66's tour (Mac) and AC-67's (phone, `valid` and the CRLF copy), the file's SHA-256, size, mtime (ns) and inode are unchanged. The old expected outputs (`tests/fixtures/graph-presets/expected/`, `expected-gr/`) are never produced. *(L6; LA; L5 for the fake core's write log)* Test: `fr_fmt_07_ac45_graph_yml_survives_byte_for_byte`
+
+### AR-03 The command sets without presets (adds to AC-1…AC-17)
+
+- **AC-18** **`graph_presets_get` and `graph_presets_apply` are gone (R255; D-2913).** The host test of AR-03 AC-9 finds neither name in `commands::ALL`, the macOS set, `commands::ANDROID`, `ANDROID_ONLY` or group O, nor in any capability file or handler; `graph_neighbourhood` and `graph_among` keep their places; the `android-check` step compiles (XC). On the device, invoking `graph_presets_get` and `graph_presets_apply` returns an error with no effect (`.tegg/graph.yml` untouched, same pid). *(L4; XC; LA)* Test: `ar_03_ac18_no_preset_commands`
+
+### FR-UX-03 The graph by keyboard after GP (adds to AC-1…AC-67)
+
+- **AC-68** **Commands (R255; D-918).**
+  1. The registry has no `graph.preset.*` id; the phone's command list has none either.
+  2. `Graph: Depth 1`, `Graph: Depth 2`, `Graph: Depth 3` are listed on `graph/<path>` and while the panel shows the Graph tab; in the panel they set the panel's depth as the stepper does (the status text follows, one `ui_state_set`), and `Graph: Depth 1` at depth 1 changes nothing.
+  3. `Graph: Recenter` is listed only on `graph/<path>`.
+  4. FR-UX-03 AC-7 passes; FR-UX-03 AC-8 passes on the panel with the `Filters` popover open and on the full view with a node popover open: every control is a registered command or reachable by Tab.
+
+  *(L1 for the registry; L5)* Test: `fr_ux_03_ac68_graph_commands_after_gp`
+- **AC-69** **The panel's toolbar and the full view's popover without the pointer (R252, R253; AP-2295, AP-2308).**
+  1. `Show local graph` on Plán's note (panel closed) opens the panel on Graph with the focus on `More depth` (the stepper's first enabled button at depth 1; on `Less depth` when the stored depth is 2 or 3).
+  2. Tab order in the panel: `Less depth`, `More depth`, `Filters`, then Plán's node (Tab skips `Open full view`, D-1156, D-1162); ⇧Tab from Plán's node focuses `Filters`.
+  3. Space and ⏎ on a focused enabled stepper button step the depth and keep the focus on it; at the limit the button becomes `aria-disabled` and keeps the focus, and a further ⏎ does nothing. `+`, `−`, `0` and the arrows with the focus on a stepper button or on `Filters` don't zoom, don't step and don't move between nodes (FR-UX-03 AC-27's rule).
+  4. ⏎ on `Filters` opens the popover with the focus on `All`; Tab moves through the type checkboxes and `Size nodes by links`; Esc closes it and returns the focus to `Filters`.
+  5. In the full view (click mode), ⏎ on the focused Rozpočet selects it and opens its popover with the focus inside it; Tab reaches `Center graph here` and `Open`; Esc closes it, clears the selection and returns the focus to Rozpočet's node; a second Esc moves the focus to the `h1` (D-1096).
+
+  *(L5; L6 once for 1…3, keys sent only to Tegg, D-799)* Test: `fr_ux_03_ac69_toolbar_and_popover_by_keyboard`
+
+### FR-UX-08 Accessibility after GP (adds to AC-1…AC-40)
+
+- **AC-41** **What the stepper, the filter button and the popover say (R252, R253, R256; AP-2295).**
+  1. The stepper is a `group` named `Depth` holding `button`s named `Less depth` and `More depth` and a `status` whose text is `Depth 1`; after `More depth` the status reads `Depth 2` (one live announcement per step); at the limits the button has `aria-disabled="true"` and is still in the Tab order.
+  2. `Filters` has `aria-haspopup="dialog"` and `aria-expanded`; with Tags hidden its accessible description is `1 type hidden`; the pill is `aria-hidden`.
+  3. The full view's popover is a `dialog` named `Preview: <title>` without `aria-modal`; nothing behind it is `inert`.
+  4. axe reports no violation on the panel with the popover open and on the full view with a node popover open.
+
+  *(L5 computed accessible names)* Test: `fr_ux_08_ac41_stepper_filters_and_popover_are_named`
+- **AC-42** [manual] **VoiceOver session after GP.** With VoiceOver on in the built app, the owner steps the panel's depth with the keyboard and hears `Depth 2`, `Depth 3`, opens `Filters` and hears the hidden types count, hides a type, then in the full view previews a node with ⏎ and ⌥Space, reads the popover, closes it with Esc, and confirms nothing mentions a preset. Recorded in `qa/manual/`. *(manual)*
+
+### FR-UX-05 Themes (adds to AC-1…AC-36)
+
+- **AC-37** **GP's parts in both themes.** In light and dark: the panel's toolbar at depths 1, 2 and 3 (one button greyed at each limit), `Filters` with no pill and with the pill `2`, the `Filters` popover open (and its button in the open state), the full view at 1,440 × 980 with a click popover and with a hover popover and its ring, and Třicítka's full view: axe `color-contrast` zero violations outside `[data-dimmed="true"]` and `aria-disabled` controls; FR-UX-05 AC-5 (no colour leaks); the greyed icon is `--faint`, the pill `--muted` on `--hover`, the open button's border `--link` (board `GraphPanel` A, B), the popover `--pop` with `--border` (board C). *(L5; L1 tokens)* Test: `fr_ux_05_ac37_gp_in_both_themes`
+
+### NFR-OTH-02 Strings (adds to AC-1…AC-34)
+
+- **AC-35** **R256's catalog changes.** The catalog has R256's new keys with their texts and none of its removed keys; `graph.panel.typesHidden` uses `Intl.PluralRules` (the Czech test catalog shows it for 1, 3 and 5); the pill's number uses the region's grouping. With the pseudo-locale, every visible text and accessible name or description of the stepper, `Filters`, its popover and the full view's popover is inside `⟦ ⟧` except titles, type names, tag names and relation names (user content). The phone's sheet and preview sheet keep `graph.panel.filters` and `graph.preview.label`. *(L1; L5; L5p for the phone keys)* Test: `nfr_oth_02_ac35_gp_strings`
+
+---
+
+## Real-app tests (part five; D-382)
+
+- `app/e2e/graph_gp.ac.test.ts`: FR-GRP-02 AC-46 (4), AC-48 (the relaunch); FR-SYN-03 AC-50 (the helper process); FR-SYN-06 AC-66; FR-STO-07 AC-21 (3); FR-FMT-07 AC-45 (Mac); FR-UX-03 AC-69 (1…3). Keys go only to Tegg (D-799).
+- `app/e2e-android/android_graph.ac.test.ts`: FR-GRP-02 AC-47 (5), AC-48 (6); FR-SYN-06 AC-67; FR-FMT-07 AC-45 (phone); AR-03 AC-18 (device).
+- NFR-PERF-11 AC-1 and AC-3 run again on the reference machine with GP's layout; they are not changed (the label-aware spacing must stay inside 225 ms p95).
+
+## Existing criteria GP retires or changes (part five)
+
+These criteria aren't edited here. Each test changes in the commit that builds GP, with the trailer `AC-Test-Change: slice GP removes graph presets, puts the full view's preview in a popover and adds the panel's depth stepper (D-2911…D-2915); approved-by: owner` (AP-2311). Expected-file changes use a `Fixture-Change:` trailer. The test author confirms the list with `./verify coverage` before the build. "Retired" means the test is deleted; "changed" means it is kept with the change named.
+
+**graph.md**
+
+| Criterion | Change | Reason | Replaced by |
+| --- | --- | --- | --- |
+| R109 rows `Filter column` ("No preset select (G3)"), `Canvas` (width), `Hint`, `Preview column` | read with R253: no column; the canvas takes its width | D-2915 | R253 |
+| R118 (`.tegg/graph.yml`), R119 (the preset control), R123 `graph.preset.*` rows, R124 `graph.preset.*` and `cmd.graph.*Preset` keys | retired | D-2913 | R255, R256 |
+| R120 "Preview" (the column), the hover row and the paragraph "Hover in the full view" (AP-941), the Esc row's "clears the selection" for a hover preview | read with R253: the popover, the panel's grace | D-2915 (D-1101 withdrawn) | R253 |
+| R245 row "Up to 14" (equal distance from the centre) | read with R254: an ellipse that follows the canvas | D-2912 | R254 |
+| R246 `graph.preset.saveNote` (changed text) | the key goes | D-2913 | R256 |
+| FR-GRP-01 AC-12 (`Center graph here` in the preview column) | changed: in the popover | D-2915 | FR-GRP-06 AC-17 |
+| FR-GRP-01 AC-21 (the column's empty state after the selected node goes) | changed: the popover closes and the selection clears | D-2915 | FR-GRP-06 AC-18 |
+| FR-GRP-01 AC-27 (the preview column over the canvas at 800 × 500) | changed: the `Filters` part stands; the overlay part goes | D-2915 | FR-GRP-01 AC-73 |
+| FR-GRP-01 AC-47 ("keeps the selection and the column"; "over the preview column the wheel scrolls the preview's body") | changed: keeps the selection and the popover moves with its node (AP-2305); over the popover the wheel scrolls its body | D-2915 | FR-GRP-06 AC-18 |
+| FR-GRP-01 AC-48 ("hides a hover preview (AP-941)") | changed: the reason is R253's grace rule | D-2915 | FR-LNK-12 AC-24 |
+| FR-GRP-01 AC-52 (1)…(3) (equal distance on a circle) | changed: an ellipse with one `rx` and one `ry` | D-2912 | FR-GRP-01 AC-70 |
+| FR-GRP-01 AC-55 (4) ("the trigger reads `Depth 1`") | changed: the stepper's status reads `Depth 1` | D-2911 | FR-GRP-01 AC-67 |
+| FR-GRP-01 AC-56 (4) ("a width change sends no `graph_neighbourhood`") | unchanged in wording; positions change after the drag (AP-2303) | D-2912 | FR-GRP-01 AC-72 |
+| FR-GRP-02 AC-11…AC-24 (presets: control, apply, modified, save, rename, delete, Default, unknown keys, unreadable, skipped entries, versions, stored preset, outside changes, narrow popover) | retired | D-2913 | FR-GRP-02 AC-45, AC-46, FR-SYN-03 AC-50 |
+| FR-GRP-02 AC-25 [manual] (the preset control in the review) | changed: the preset parts go; the focus ring and hover ring stay | D-2913 | FR-GRP-05 AC-15 |
+| FR-GRP-02 AC-36 (1) ("the preset control, the fieldset `Types`…"), (3) ("the `Depth` radiogroup, the preset row, `Types`…") | changed: (1) `Types` and `Size nodes by links`; (3) R252's popover | D-2911, D-2913 | FR-GRP-02 AC-44, AC-45 |
+| FR-GRP-02 AC-38, AC-39, AC-40, AC-41 (presets of types, new presets, `Update` keeping kinds, no message about kinds) | retired | D-2913 | FR-GRP-02 AC-45, FR-FMT-07 AC-45 |
+| FR-GRP-03 AC-1 ("the preview column shows Rozpočet"), AC-5 (`Center graph here` for the centre in the column) | changed: the popover | D-2915 | FR-GRP-03 AC-14 |
+| FR-GRP-05 AC-8 (4) ("the preview column with her type icon") | changed: the popover | D-2915 | FR-GRP-06 AC-17 |
+| FR-GRP-06 AC-1 (the preview column; "no preview `dialog` at the same time") | retired | D-2915 | FR-GRP-06 AC-17 |
+| FR-GRP-06 AC-2 ("Each replaces the previous preview"), AC-5 (updates the column) | changed: in the popover | D-2915 | FR-GRP-03 AC-14, FR-GRP-06 AC-18 |
+| FR-GRP-06 AC-4 (`Open`, `Center graph here` and the column's empty state) | changed: the buttons are in the popover; the empty state goes | D-2915 | FR-GRP-06 AC-17 |
+| FR-GRP-06 AC-11 (a click in the `Preview` column; the hover preview "in the column") | changed: in the full view's popover | D-2915 | FR-GRP-06 AC-17, FR-LNK-12 AC-24 |
+| FR-GRP-06 AC-12 (the column's content replaced by Jana's) | changed: the popover's content | D-2915 | FR-LNK-12 AC-24 |
+| FR-SYN-02 AC-8 (atomic `graph.yml` writes) | retired | D-2913 | FR-GRP-02 AC-46 |
+| FR-SYN-03 AC-22, AC-23, AC-24 (`graph.yml` base, sync, first save) | retired | D-2913 | FR-SYN-03 AC-50 |
+| FR-SYN-06 AC-40 (only preset actions write `graph.yml`) | retired | D-2913 | FR-SYN-06 AC-66 |
+| FR-SYN-06 AC-62 ("applies every preset and Default in both"; the final `Save as`, `Update`, `Rename`, `Delete` writes) | changed: those steps go; nothing writes `graph.yml` | D-2913 | FR-SYN-06 AC-66 |
+| FR-FMT-07 AC-27, AC-43 (`graph.yml` patches) | retired | D-2913 | FR-FMT-07 AC-45 |
+| FR-FMT-12 AC-7 (NFC preset names) | retired | D-2913 | FR-FMT-07 AC-45 (the NFD copy) |
+| NFR-POR-01 AC-3 (`graph.yml` is standard YAML) | retired | D-2913 | — |
+| FR-STO-06 AC-1 (presets live in the vault) | retired | D-2913 | FR-STO-07 AC-21 |
+| FR-LNK-12 AC-9 (the preview in the column after the delay) | changed: the popover beside the node | D-2915 | FR-LNK-12 AC-24 |
+| FR-LNK-12 AC-10 (staying while over the canvas or the column, D-1101) | retired | D-2915 | FR-LNK-12 AC-24 |
+| FR-LNK-12 AC-11 ("⌥Space previews in the column"), AC-12 (`Previews are off` in the column), AC-21 (the empty column's texts; "the column shows…") | changed: the popover; no empty-column texts | D-2915 | FR-LNK-12 AC-24, AC-25 |
+| FR-UX-03 AC-20 ("the preview column's buttons") | changed: the popover's buttons | D-2915 | FR-UX-03 AC-68 |
+| FR-UX-03 AC-24 (⏎ previews in the column, "the focus stays on the node") | changed: the focus moves into the popover (AP-2308) | D-2915 | FR-UX-03 AC-69 |
+| FR-UX-03 AC-26 ("with the focus inside the preview column") | changed: inside the popover | D-2915 | FR-UX-03 AC-69 |
+| FR-UX-03 AC-27 ("the preset button", "the Save dialog's `Name` field", "a button of the preview column") | changed: those controls go; a button of the popover stays | D-2913, D-2915 | FR-UX-03 AC-69 |
+| FR-UX-03 AC-28 (R123's preset commands) | changed: the preset commands go (the view commands went with GR-1) | D-2913 | FR-UX-03 AC-68 |
+| FR-UX-03 AC-29 (presets by keyboard) | retired | D-2913 | — |
+| FR-UX-03 AC-64 (2) ("R123's preset commands … listed as before"), (3) (⇧Tab to the `Depth and filters` trigger) | changed: no preset commands; ⇧Tab to `Filters` | D-2911, D-2913 | FR-UX-03 AC-68, AC-69 |
+| FR-UX-08 AC-9, AC-35 [manual] ("saves, renames and deletes a preset", "applies a preset") | changed: the preset steps go | D-2913 | FR-UX-08 AC-42 |
+| FR-UX-05 AC-15 ("with Rozpočet selected": the column), AC-17 (the preset control in each state, the menu, dialogs, alert) | changed: AC-15 with the popover; AC-17's preset parts go, its focus ring and hover ring stay | D-2913, D-2915 | FR-UX-05 AC-37 |
+| NFR-OTH-02 AC-12 (`graph.preview.label`, `.empty`, `.emptyNote`), AC-14 (R124's preset and empty-column keys), AC-31 (R246's changed `graph.preset.saveNote`) | changed: R256's removed keys | D-2913, D-2915 | NFR-OTH-02 AC-35 |
+
+**graph-panel.md**
+
+| Criterion | Change | Reason | Replaced by |
+| --- | --- | --- | --- |
+| R114 rows `Filter trigger`, `Filter popover` | read with R252 | D-2911 | R252 |
+| R116 rule 3 ("selected in the full view and previewed in its column") | changed: selected, with its popover open beside it (AP-2307) | D-2915 | R253 |
+| R117 `graph.panel.filters` (desktop), `graph.panel.trigger`, `graph.panel.triggerHidden` | read with R256 | D-2911 | R256 |
+| FR-GRP-01 AC-28 ("the trigger `Depth 1`"), AC-31 (the popover's `Depth` radiogroup), AC-38 ("the trigger stays enabled; choosing depth 2 while loading") | changed: the stepper | D-2911 | FR-GRP-01 AC-67, AC-68 |
+| FR-GRP-01 AC-35 ("the full view's `Preview` column showing Rozpočet"; "the column shows `Click a node to preview it`") | changed: Rozpočet's popover open beside it; no popover when hidden | D-2915 | FR-GRP-06 AC-19 |
+| FR-GRP-01 AC-37, AC-42 ("the trigger `aria-disabled`") | changed: the stepper's buttons and `Filters` | D-2911 | FR-GRP-01 AC-68 |
+| FR-GRP-01 AC-43 ("a width change keeps every node's offset from the centre") | changed: kept while the drag lasts, then a relayout (AP-2303) | D-2912 | FR-GRP-01 AC-72 |
+| FR-GRP-02 AC-7 (the `Depth and filters` popover with the `Depth` radiogroup, focus on the checked radio) | changed: R252's `Filters` popover, focus on `All` | D-2911 | FR-GRP-02 AC-44 |
+| FR-GRP-02 AC-8 (the trigger reads `Depth 1 · 2 hidden`, `Depth 2 · 5 hidden`, `Depth 2 · 3 hidden`) | changed: the stepper reads `Depth <d>`, `Filters` shows the hidden types count; no hidden objects count (AP-2294) | D-2911 | FR-GRP-02 AC-44 |
+| FR-GRP-05 AC-6 [manual] ("the popover open") | changed: the stepper and the `Filters` popover | D-2911 | FR-GRP-05 AC-15 |
+| FR-NAV-05 AC-2 ("puts the focus on `Depth and filters`") | changed: the focus on the stepper's first enabled button (AP-2295) | D-2911 | FR-UX-03 AC-69 |
+| FR-UX-03 AC-21 (the trigger, radios) | changed: the stepper's buttons and `Filters` | D-2911 | FR-UX-03 AC-68, AC-69 |
+| NFR-OTH-02 AC-13 (R117's set) | changed: R256 | D-2911 | NFR-OTH-02 AC-35 |
+
+**graph-panel-g3.md**
+
+| Criterion | Change | Reason | Replaced by |
+| --- | --- | --- | --- |
+| R125 `Preset row`; R126 hover row ("while `Depth and filters` or a preset layer is open"); R127 `graph.preset.*` row | R125's row and R127's row retired; R126 reads "while the `Filters` popover is open" | D-2911, D-2913 | R252 |
+| FR-GRP-01 AC-45 (`preset: "Bez štítků"` in `graph.panel`, `Preset: Default` in the full view; "previewed in the column") | changed: the preset parts go; Rozpočet's popover opens in the full view | D-2913, D-2915 | FR-GRP-06 AC-19 |
+| FR-GRP-02 AC-26…AC-33 (presets in the panel) | retired | D-2913 | FR-GRP-02 AC-45 |
+| FR-GRP-02 AC-34 [manual] (the preset row in the review) | changed: the preset parts go | D-2913 | FR-GRP-05 AC-15 |
+| FR-LNK-12 AC-16 ("the full view would keep it, FR-LNK-12 AC-10"; "While `Depth and filters` or a preset layer is open") | changed: the full view now has the same grace; "while the `Filters` popover is open" | D-2911, D-2915 | FR-LNK-12 AC-24 |
+| FR-UX-03 AC-35 ("Esc with `Depth and filters` open"), AC-36 (the trigger, a `Depth` radio, the preset button, the Save dialog) | changed: `Filters` and its popover, the stepper's buttons | D-2911, D-2913 | FR-UX-03 AC-69 |
+| FR-UX-03 AC-37 (R123's preset commands act on the panel) | changed: only `Graph: Depth 1…3` stay | D-2913 | FR-UX-03 AC-68 |
+| FR-UX-03 AC-38 (the panel's presets without the pointer) | retired | D-2913 | FR-UX-03 AC-69 |
+| FR-UX-08 AC-15 [manual] (presets from the popover) | changed: the preset steps go | D-2913 | FR-UX-08 AC-42 |
+| FR-SYN-03 AC-25 (panel preset writes check the base) | retired | D-2913 | FR-SYN-03 AC-50 |
+| FR-SYN-06 AC-41 (only the panel's preset actions write) | retired | D-2913 | FR-SYN-06 AC-66 |
+| FR-UX-05 AC-18 (the panel's preset row in each state) | changed: the preset parts go | D-2913 | FR-UX-05 AC-37 |
+| NFR-OTH-02 AC-15 ("preset row and its layers") | changed: those parts go | D-2913 | NFR-OTH-02 AC-35 |
+
+**android-graph.md and the other Android files**
+
+| Criterion | Change | Reason | Replaced by |
+| --- | --- | --- | --- |
+| android-graph.md intro bullets ("presets to choose only", "`graph_presets_get` registered"), RA28 row `Depth and filters sheet` (the preset row), RA29 Back row ("closes the preset menu, else…"), RA30's reused `graph.preset.*` keys | read with R255, R256: no preset row, menu or keys | D-2913 | FR-GRP-02 AC-47 |
+| android-graph.md FR-GRP-02 AC-42 (the preset row `Preset: Default`, `Preset: Default · modified`) | changed: no preset row | D-2913 | FR-GRP-02 AC-47 |
+| android-graph.md FR-GRP-02 AC-43 (presets: choose only) | retired | D-2913 | FR-GRP-02 AC-47 |
+| android-graph.md FR-UX-04 AC-14 (each preset `menuitemradio`) | changed: that part goes | D-2913 | — |
+| android-graph.md FR-UX-03 AC-67 (the preset button carries `graph.preset.apply`; `PHONE_HIDDEN_COMMANDS` keeps `graph.preset.*`) | changed: no preset command exists | D-2913 | FR-UX-03 AC-68 |
+| android-graph.md AR-03 AC-17 (`graph_presets_get` in the Android set, `graph_presets_apply` in group O and refused on the device) | changed: both are gone | D-2913 | AR-03 AC-18 |
+| android-graph.md FR-UX-05 AC-36, NFR-OTH-02 AC-34 ("the preset menu", "preset names") | changed: those parts go | D-2913 | FR-UX-05 AC-37, NFR-OTH-02 AC-35 |
+| android-graph.md FR-SYN-06 AC-65 ("every preset and Default"; "written only on a user change of … or preset"; "no `graph_presets_apply`") | changed: the preset steps go | D-2913 | FR-SYN-06 AC-67 |
+| android-graph.md FR-STO-07 AC-20 (the keys include `preset`) | changed: `depth`, `hiddenTypes`, `sizeByLinks` only | D-2914 | FR-STO-07 AC-21 |
+| android-graph.md FR-SYN-03 AC-49 (third bullet: a `graph.yml` adding a preset is listed) | changed: a `graph.yml` change shows and redraws nothing | D-2913 | FR-SYN-03 AC-50 |
+| android-shell.md RA2 group O (`graph_presets_apply`), AR-03 AC-9 (the host test's sets), AR-03 AC-10 (the refused list includes `graph_presets_apply`) | changed: the name leaves every set and the refused list | D-2913 | AR-03 AC-18 |
+| android-edit.md AR-03 AC-15 (`graph_presets_get` in the Android set), FR-UX-03 AC-60 (the hidden set keeps `graph.preset.apply` offered) | changed: no preset command | D-2913 | AR-03 AC-18, FR-UX-03 AC-68 |
+| android-phone.md RA11 row `Graph` ("the preset editing items") | changed: "the preset control" | D-2913 | R255 |
+
+**Other files**
+
+| Criterion | Change | Reason | Replaced by |
+| --- | --- | --- | --- |
+| previews.md FR-SYN-06 AC-42 (the write commands listed include `graph_presets_apply`) | changed: that name leaves the list | D-2913 | FR-SYN-06 AC-66 |
+| previews.md FR-LNK-10 AC-18 ("the graph's preview column of Sněžka") | changed: the full view's popover | D-2915 | FR-GRP-06 AC-17 |
+| README.md rows for graph.md, graph-panel-g3.md (descriptions naming presets and the preview column) | text only | D-2913, D-2915 | — |
+| Fixtures: `tests/fixtures/graph-presets/expected/`, `expected-gr/` | removed with `Fixture-Change:`; the five input files stay as inputs (AP-2309) | D-2913 | FR-FMT-07 AC-45 |
+
+Expected not to change (the test author confirms with `./verify coverage`): FR-GRP-01 AC-1…AC-11, AC-13…AC-20, AC-22…AC-26, AC-46, AC-49…AC-51, AC-53, AC-54, AC-57…AC-66 (the phone's layout criterion AC-64 compares with the shared layout function and so follows D-2912 without a wording change); FR-GRP-02 AC-1, AC-2, AC-4…AC-6, AC-9, AC-10, AC-37; FR-GRP-03 AC-2, AC-3, AC-6…AC-13; FR-GRP-05 AC-1, AC-3, AC-7, AC-9…AC-12; FR-GRP-06 AC-3, AC-6…AC-9, AC-13…AC-16; FR-GRP-07 AC-2…AC-7; FR-GRP-08 AC-1…AC-7; FR-LNK-12 AC-8, AC-13…AC-15, AC-17, AC-18, AC-22, AC-23; FR-SYN-06 AC-38, AC-39; NFR-PERF-11 AC-1…AC-5; views.md part seven (AP-2299).
+
+## Trace (part five): requirement → criteria
+
+| Requirement | Criteria | Decisions and open points |
+| --- | --- | --- |
+| FR-GRP-01 | AC-67…AC-73 (7) | D-2911, D-2912, D-2915, D-913, D-916, D-2835; AP-2295…AP-2298, AP-2303 |
+| FR-GRP-02 | AC-44…AC-48 (5) | D-2911, D-2913, D-2914, D-906, D-905, D-1037, D-3013; AP-2293, AP-2294, AP-2309, AP-2310 |
+| FR-GRP-03 | AC-14 (1) | D-2915 |
+| FR-GRP-05 | AC-13…AC-15 (3, one manual) | D-2912; AP-2299 |
+| FR-GRP-06 | AC-17…AC-19 (3) | D-2915, D-1041, D-1037, D-1143; AP-2304, AP-2305, AP-2307 |
+| FR-LNK-12 | AC-24, AC-25 (2) | D-2915, D-917, D-928, D-1164; AP-2306 |
+| FR-SYN-03 / NFR-REL-02 | AC-50 (1) | D-2913 |
+| FR-SYN-06 | AC-66, AC-67 (2) | D-2913, D-2914; AP-2309 |
+| FR-STO-07 | AC-21 (1) | D-2914 |
+| FR-FMT-07 | AC-45 (1) | D-2913 |
+| AR-03 | AC-18 (1) | D-2913 |
+| FR-UX-03 | AC-68, AC-69 (2) | D-918, D-1156, D-1162, D-1096; AP-2295, AP-2308 |
+| FR-UX-08 | AC-41, AC-42 (2, one manual) | D-130; AP-2295 |
+| FR-UX-05 | AC-37 (1) | — |
+| NFR-OTH-02 | AC-35 (1) | D-133 |
+
+**33 new criteria** (31 automated, 2 manual). T1: FR-GRP-02 AC-46, AC-47, FR-SYN-03 AC-50, FR-SYN-06 AC-66, AC-67, FR-FMT-07 AC-45. T2: FR-GRP-01 AC-67, AC-69, AC-71, FR-GRP-02 AC-44, AC-45, AC-48, FR-GRP-05 AC-13, AC-14, FR-GRP-06 AC-19.
+
+## Points for the owner (part five; AP-2293…AP-2299, AP-2303…AP-2311)
+
+AP-2300…AP-2302 are taken (D-2900…D-2902).
+
+| # | Issue | Recommendation | Alternatives | Affects |
+| --- | --- | --- | --- | --- |
+| AP-2293 | **The filter button with no type hidden, and what the count counts.** D-2911 shows a count pill "when it isn't 0", but not what the button shows at 0, its accessible text, or whether a stored unknown type key (`kniha`, kept by D-977) or the Tags type counts. | At 0: the funnel and the chevron only, no pill and no description. The pill counts the types of the popover's `Types` list that are unticked (Tags and an undefined `type` value such as `recept` included; unknown stored keys not), formatted with the region's grouping; the description `<k> types hidden` / `1 type hidden`. | A `0` pill; a dot instead of a number; count unknown keys too. | R252, FR-GRP-02 AC-44, FR-UX-08 AC-41 |
+| AP-2294 | **The hidden objects count leaves the panel.** The old trigger read `Depth 1 · 2 hidden` (objects removed by the filter, D-976). The board's toolbar has `Depth 1` and the types pill only. | The panel no longer shows the hidden objects count; the pill says types are hidden, the All hidden state keeps its count, and the full view keeps its `<n> hidden` status. No new string. | Add it to the footer: `8 objects · 2 hidden · click a node to preview` (three new footer strings, one per preview mode); or as the `Filters` button's description. | R252, FR-GRP-02 AC-44, graph-panel.md FR-GRP-02 AC-8 |
+| AP-2295 | **The stepper's names, its announcement and where the keyboard lands.** Board A names the buttons `Less depth (−)` and `More depth (+)` and the group `Depth 1 of 3`, but the `+` / `−` keys zoom (D-916), so `(+)` would name a shortcut that doesn't exist. Not said: how a screen reader hears the new depth, and where `Show local graph` puts the focus now that the trigger is gone. | A `group` `Depth` with `Less depth` and `More depth` (tooltips the same, no `(−)` / `(+)`); the `Depth <d>` text is a polite `status`, so each step is announced once; at a limit the button is `aria-disabled`, greyed and focusable (D-130). `Show local graph` focuses the stepper's first enabled button (`More depth` at depth 1, else `Less depth`); Tab order `Less depth`, `More depth`, `Filters`, the centre node. | The board's names with `(−)` / `(+)` and the changing group name `Depth 1 of 3`; `Show local graph` focuses the centre node. | R252, R256, FR-UX-03 AC-69, FR-UX-08 AC-41, graph-panel.md FR-NAV-05 AC-2 |
+| AP-2296 | **`Recenter` in the panel (a contradiction).** D-2911 and the plan say "Recenter and `Open full view` (⌘⇧G) stay top right", and board A draws a `Recenter` button, but the panel has no `Recenter` (D-1035, R114; the panel's centre is always the page, and `C` does nothing there, D-1132). There is nothing to "stay". | Keep D-1035: no `Recenter` in the panel; only `Open full view` sits top right. The board's `Recenter` is read as a drawing slip. | Add a panel `Recenter` that resets the camera to the first-paint fit (like `0`, D-1133), with the shortcut-less command `Graph: Fit panel`; or one that opens the full view centred on the selected node. | R252, FR-GRP-01 AC-67 |
+| AP-2297 | **The full view's depth control.** D-2911 is about the panel; the full view's toolbar has the three buttons `1`, `2`, `3` (one click already reaches any depth). | Keep the full view's `1`, `2`, `3` buttons; the stepper is the panel's answer to its narrow width. | The same `− Depth n +` stepper in the full view, for one control everywhere (FR-GRP-01 AC-14's buttons and their tests change). | R253, FR-GRP-01 AC-73 |
+| AP-2298 | **How the 80 % fill is measured, the ring's shape, and "when the nodes need the room".** D-2912 asks the drawing to cover 80 % of the canvas's width **and** height, and keeps "the ring up to 14 nodes … grown to the canvas". A circle (R245: equal distance) can't cover 80 % of both sides of a non-square canvas: in the panel (260 × ≥ 600 px) a circle reaches about 35 % of the height, in the full view about 75 % of the width. Also not said: what is measured (marks, labels), when (first paint, after live updates), and which graphs "need the room" (2 or 3 nodes can't span both directions). | Measure on screen at the first paint (`graph-ready`, after the fit) the union of the mark boxes and the shown label boxes; ≥ 80 % of the canvas's width and ≥ 80 % of its height, inside the fit margin. Required with 5 or more drawn nodes; with fewer, the ring keeps the radii it has with 5. The ring becomes an **ellipse** (one `rx`, one `ry` from the canvas's sides, equal angle steps in R121's order from the top), amending R245. Live updates keep positions (AC-20) and aren't measured. | Keep a circle and measure 80 % of the shorter side only (the panel stays a narrow band); measure marks only; require the fill from 3 nodes. | R254, FR-GRP-01 AC-69, AC-70, FR-GRP-01 AC-52 |
+| AP-2299 | **"The reference fixtures" of the label targets, and where D-2912 applies.** D-2912's targets ("every label up to 30 drawn nodes" in the full view, "every depth-1 label" in the panel at 288 px) don't name the graphs, the window size, or whether they bind the phone (which uses the same layout module, android-graph.md FR-GRP-01 AC-64), the type-page Graph display (views.md R247, its own layout with no centre) or narrow windows. Some panel cases can't fit: Třicítka's 29 labels of 22 characters need about 675 px of height in a 260 px wide canvas. | The targets bind R254's two named lists at 1,440 × 980 (full view) and 288 px (panel), with the runtime **Třicítka** (30 nodes) as the full view's boundary case; elsewhere R243's priority rule decides. The phone gets the fill through the shared module, with no label target of its own; the Graph display on type pages is outside GP. | Bind every fixture graph up to 30 nodes in both views; add phone targets at 412 × 915; apply D-2912 to the Graph display too. | R254, FR-GRP-05 AC-13, AC-14, FR-GRP-01 AC-69 |
+| AP-2303 | **Canvas size changes.** "The layout uses the canvas it is drawn in" means a new layout when the canvas changes size (panel drag, window resize, sidebar toggle, phone rotation), which part two's G2 criterion forbade ("a width change keeps every node's offset from the centre"). Re-laying out on every drag frame would make the graph jump. | Keep positions on screen while the size changes; 150 ms after the last change, run the seeded layout for the new size (no `graph_neighbourhood`), keep the selection and an open popover (re-placed), and fit the camera again; nodes glide over ≤ 300 ms, at once under Reduce motion. | Never re-lay out after the first paint (the fill is lost after a resize until the next centre or depth change); re-lay out on every frame. | R253, FR-GRP-01 AC-72, graph-panel.md FR-GRP-01 AC-43 |
+| AP-2304 | **The full view's popover buttons.** D-2915 makes the full view's preview "the panel's popover", whose buttons are `In full graph` and `Open` (D-1034); the full view's column had `Center graph here` and `Open` (D-982). `In full graph` means nothing inside the full graph. | `Center graph here` and `Open`, as the column had; the rest of the content as the panel's popover. | `Open` only (centring stays with `Recenter` and `C`); the panel's two buttons with `In full graph` hidden. | R253, FR-GRP-06 AC-17 |
+| AP-2305 | **Where the popover sits, and what pan and zoom do to it.** "Beside the node" isn't placed exactly, and the full view, unlike the panel, is panned and zoomed by the wheel (D-1169) while a clicked preview is open; the panel's rule (any close clears the selection, D-1041) would lose the selection on every scroll. | Beside the mark, 8 px from it, on the right when it fits, else on the left, top at the mark's top, 8 px inside the window, never covering the mark; while the camera moves, the popover moves with its node; it closes (clearing the selection) only when the node's mark leaves the visible canvas. | Any pan or zoom closes it and clears the selection (the panel's rule); or it stays fixed on screen while the node moves away. | R253, FR-GRP-06 AC-17, AC-18, FR-GRP-01 AC-47 |
+| AP-2306 | **Hover dismissal in the full view.** D-2915 withdraws D-1101 (the full view's hover preview stayed while the pointer was anywhere over the canvas or the column). Its replacement isn't spelled out. | The panel's rule (R126, D-917's standard grace): hide 300 ms after the pointer has left both the node and the popover, unless it returns to either; at once on Esc, a click on empty canvas, a key press with the focus in the graph, any wheel or pinch over the canvas, or a drag pan; resting on another node for the delay replaces it. | Keep a hover popover until the pointer rests on another node or leaves the canvas (closer to D-1101). | R253, FR-LNK-12 AC-24 |
+| AP-2307 | **The hand-over from the panel, and `In full graph`.** R116 rule 3 (D-1037) lands the handed-over node "selected in the full view and previewed in its column"; the column is gone. `In full graph` in the panel's popover stays (the plan doesn't change it). | Keep `In full graph`. The handed-over node is selected and highlighted, and its popover opens beside it after the first paint, in every preview mode (as ⌥Space would); Esc closes it and clears the selection; Back and Forward restore the hand-over as before; nothing is written. | The node is selected and highlighted without a popover (one click opens it); or `In full graph` goes from the panel's popover, leaving `Open full view` and ⌘⇧G. | R253, FR-GRP-06 AC-19, graph-panel.md R116, FR-GRP-01 AC-35 |
+| AP-2308 | **The focus after a keyboard preview in the full view.** D-1095 kept the focus on the node after ⏎ (the column was reachable by Tab); the panel's D-1131 moves it into the popover (D-924), since a popover isn't in the canvas's Tab order. | The panel's rule in the full view too: ⏎ (click mode) and ⌥Space move the focus into the popover; Esc returns it to the node with the selection cleared, so the arrows work again; hover never moves the focus. | D-1095's rule: the focus stays on the node, the popover stays open while the arrows move, and Tab from the node reaches the popover's buttons. | R253, FR-UX-03 AC-69, graph.md FR-UX-03 AC-24, AC-26 |
+| AP-2309 | **Old preset state and the preset fixtures.** D-2913 doesn't say what happens to a stored `preset` key in `ui-state.json` (G3 wrote it under `graph.full` and `graph.panel`, the phone under its `graph.full`), or to `tests/fixtures/graph-presets/`. | A stored `preset` is ignored on read; the view keeps its stored `hiddenTypes` (they are its latest setup) and its next `ui_state_set` drops `preset`, as D-2855 did for `view` and `hiddenKinds`; reading writes nothing. The five input files stay as "a `graph.yml` exists" inputs for GP's T1 checks; `expected/` and `expected-gr/` are removed with `Fixture-Change:`. | Remove `preset` from every view at the first launch (one write); reset a view that had a preset to no hidden types; delete the whole fixture folder. | R255, FR-GRP-02 AC-48, FR-SYN-06 AC-66, AC-67, FR-FMT-07 AC-45 |
+| AP-2310 | **The panel's popover: its name, content and focus.** With Depth and presets gone, the popover's name `Depth and filters` is wrong, and the old focus target (the checked `Depth` radio) is gone. Board B still draws the old content. | `dialog` `Filters` (the existing `graph.filtersButton` text), holding `Types` (All, None, rows), `Size nodes by links` and the note `Remembered for the panel; the full view keeps its own.`; the focus on `All` when it opens; same place, width and closing as before. The phone's sheet keeps its name `Depth and filters` (it still holds Depth). | Name it `Types`; drop the note; focus the first type checkbox. | R252, R256, FR-GRP-02 AC-44 |
+| AP-2311 | **AC-test changes for GP.** "Existing criteria GP retires or changes" lists them. | Approve them as one decision; each changes in the build commit with the trailer named there, citing D-2913 / D-2915 / D-2911 / D-2912 as listed. | Decide per test. | the listed tests |
+
