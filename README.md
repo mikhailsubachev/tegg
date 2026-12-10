@@ -6,7 +6,7 @@ I have used most of the note apps out there: Notion, Obsidian, Capacities, Anyty
 
 Tegg keeps everything in a folder you choose (a *vault*), as Markdown that Obsidian can open. Claude Code, scripts and sync tools work on the same files. I have used it for my daily work for two weeks.
 
-> **Status:** an early, single-user app, built for my own workflow. Version 0.3.0 is in [Releases](https://github.com/mikhailsubachev/tegg/releases). The app isn't signed with an Apple Developer ID or notarized yet.
+> **Status:** an early, single-user app, built for my own workflow. Version 0.13.0 is in [Releases](https://github.com/mikhailsubachev/tegg/releases), for the Mac and as an Android APK. The Mac app isn't signed with an Apple Developer ID or notarized yet.
 
 ## Features
 
@@ -20,9 +20,10 @@ Tegg keeps everything in a folder you choose (a *vault*), as Markdown that Obsid
 
 ### Objects and types
 - **Every note is an object of a type:** Page, Task, Quick Note, Daily Note, Tag, Image, PDF, and your own types such as Meeting, Person, Decision or Project (`Add starter types…` gives you a few).
-- **Types define their own properties** (text, long text, number, checkbox, date, date and time, date range, select, multi-select, URL, and relations to other objects), an icon, columns for the type's table, and whether new objects need review. Types are YAML files in `.tegg/types/`.
+- **Types define their own properties** (text, long text, number, checkbox, date, date and time, date range, select, multi-select, URL, and relations to other objects), an icon for the type and for each property, what its cards show, and whether new objects need review. Types are YAML files in `.tegg/types/`.
+- **One card for every object**, the same on walls, in card embeds (`![[Note|card]]`), in previews and on task cards: title, opening lines, property pills and tags. Icons come from the full Lucide set, with a searchable picker.
 - **Change type, move and rename** without breaking links. Moving objects between types, deleting a property or deleting a type runs as a job with a backup and an **Undo**.
-- **A type page** for each type: a table of its objects with sortable, resizable columns.
+- **Views on type pages.** Each type page has tabs of saved views, shown as a **List**, **Table**, **Wall** of cards or **Graph**. Every display can be grouped by a property or by a date (day, week, month or year), with lanes as columns or rows, multi-level sorting, a tag filter and resizable columns.
 
 ### Writing
 - **A block editor on Markdown:** headings, lists, checklists, quotes, code blocks, tables, callouts and embeds, with a block menu and ⇧⌘↑ / ⇧⌘↓ to move blocks. `Toggle Markdown source` shows the raw file.
@@ -30,14 +31,15 @@ Tegg keeps everything in a folder you choose (a *vault*), as Markdown that Obsid
 - **Embeds** of other notes, images and PDFs (`![[…]]`). Images and PDFs are objects too.
 - **Object previews.** Hover a link to see the object without leaving the page.
 - **Outline.** A rail of short lines on the note's edge shows its headings; hover it or press ⌘J to jump.
-- **Mindmaps.** A list in a `> [!mindmap]` callout is drawn as a map, which you can edit from the keyboard in `right` or `spider` layout. It's still a plain list in Obsidian.
+- **Mindmaps.** A list in a `> [!mindmap]` callout is drawn as a map in `right` or `spider` layout. Edit it from the keyboard, fold branches, add children with `+` and drag branches around. It's still a plain list in Obsidian.
+- **A `/` menu** for blocks, objects and media, and `+` to create a new object of any type and link it in place.
 - **Daily notes** with `Go to Today` and a date picker.
 - **Turn into task / Turn into object** for a selected line or block.
 
 ### Tasks
 - **Tasks are objects** with a status, a due date and tags.
 - **Kanban** grouped by status or tag. Drag cards, or move them with the keyboard, and reorder the status columns.
-- **Schedule** view: overdue and today first, then this week, then later.
+- **Schedule** view: overdue and today first, then this week, then later. Both are ordinary views you can change or add to.
 - **Filter tasks** by text on both views. A new task is one global shortcut away (⌃⌥T).
 
 ### Capture and the Inbox
@@ -47,9 +49,9 @@ Tegg keeps everything in a folder you choose (a *vault*), as Markdown that Obsid
 
 ### Finding things
 - **Search with typo tolerance.** Results are ranked by title first, then aliases, properties and text. The last word matches as a prefix, and words with a similar spelling are found and marked. Matching ignores diacritics, so `dulezite` finds `důležité`.
-- **Graph.** A full graph view and a local graph in the right panel show how notes connect, with depth 1–3, filters and saved presets (`.tegg/graph.yml`). The graph can be read as a list and works with VoiceOver.
+- **Graph.** A full graph view and a local graph in the right panel show how notes connect, with depth 1–3, type filters and saved presets (`.tegg/graph.yml`). Nodes are sized by their links, labels never overlap, and hovering a node lights up its links. Any view can also be shown as a graph of its results and the links between them. The graph works from the keyboard and with VoiceOver.
 - **Related notes.** A `Related` tab lists notes that share the most distinctive words with the open one. Czech and English words are compared by stem, so related notes show up even when nothing links them.
-- **Saved queries.** Saved queries (`.tegg/queries/*.yml`) are shown as a list or a table, on their own page or as a block inside a note.
+- **Saved queries.** Saved queries (`.tegg/queries/*.yml`) are shown in any of the view displays, on their own page or as a block inside a note.
 - **Tags** with colours, a page per tag, and rename and delete across the vault.
 - **Pinned items** in the sidebar.
 
@@ -58,6 +60,10 @@ Tegg keeps everything in a folder you choose (a *vault*), as Markdown that Obsid
 - **Keyboard first.** Every action is in the command palette (⌘K), and shortcuts are listed under `Keyboard shortcuts`.
 - **Light and dark themes**, or follow the system. Normal or wide page width, and a focus mode.
 - **Several vaults**, with a vault switcher and recent vaults.
+
+### Android
+- **The same vault on the phone.** An Android app built from the same code reads and edits the same Markdown files: notes, tasks, daily notes, views (read-only), backlinks, search and the local graph, with a phone layout and a bottom bar.
+- **Built-in Google Drive sync.** Pick a vault folder in My Drive or under Drive's `Computers`, and Tegg keeps a copy in the app's own storage in sync, also in the background. It talks only to Google's API, nothing else. Or open a folder that another sync app keeps up to date.
 
 ### Import
 - **Capacities import.** `Import…` takes a Capacities export (a .zip or a folder) through Source, Space, Where, Mapping, Preview and Import steps. Nothing is written before the last step, an existing vault is backed up first, and a failed import is rolled back.
@@ -83,6 +89,8 @@ Tegg is built against strict performance targets. They are checked by automated 
 3. Choose `Create new vault…` or `Open folder as vault…`. An existing Obsidian folder works too.
 
 Requires macOS 14 or later on Apple Silicon.
+
+On Android, install `Tegg-<version>.apk` from the same release (allow installs from your browser or file manager when asked).
 
 ## Vault layout
 
@@ -122,7 +130,7 @@ You need Node.js, Rust and the Xcode command line tools.
 for d in packages/* app tools/qa; do (cd "$d" && npm ci); done
 cd app
 npm run app:dev                  # run in development
-npm run app:release -- 0.3.0     # build Tegg.app and a DMG
+npm run app:release -- 0.13.0    # build Tegg.app, a DMG and the Android APK
 ```
 
 ## How it's built
