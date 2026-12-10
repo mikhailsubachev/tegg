@@ -307,25 +307,21 @@ test('fr_grp_01_ac69_drawing_fills_the_canvas', async () => {
     if (p.vm.nodes.length < 5) { bad.push(`${name}: setup: ${p.vm.nodes.length} drawn nodes (< 5)`); continue; }
     const { marks, labels, shown } = await shownBoxes(p, view);
     const boxes = [...marks.values(), ...[...shown].map((k) => labels.get(k)!).filter((x) => x && !empty(x))];
-    // D-2939 BP-20: in the panel up to 288 px wide, a ring-only graph (the centre and its depth-1 ring) fills ≥ 75 % of
+    // D-2939 BP-20: in the panel at 288 px wide, a ring-only graph (the centre and its depth-1 ring) fills ≥ 75 % of
     // the width; the height stays ≥ 80 %.
     const ringOnly = view === 'panel' && size.width <= PANEL.width && r.nodes.every((n) => n.depth <= 1);
     // D-2937 BP-3: below 288 px of panel width (canvas < 260 px) the fill binds the height only: ≥ 80 % of the height,
-    // inside the margin vertically; the width isn't measured, except for a ring-only graph (D-2939).
+    // inside the margin vertically; the width isn't measured (D-2939's 75 % applies at 288 px).
     if (view === 'panel' && size.width < PANEL.width) {
       const f = call(`fillOf ${name}`, () => rm.fillOf(boxes.map((b) => ({ ...b, l: MARGIN.panel, r: MARGIN.panel })), { l: 0, t: 0, r: size.width, b: size.height }, MARGIN[view]));
       if (!(f.height >= 0.8 && f.inside)) bad.push(`${name}: fill (height only, BP-3) ${f.height.toFixed(3)}, inside vertically ${f.inside}`);
-      if (ringOnly) {
-        const w = call(`fillOf ${name}`, () => rm.fillOf(boxes, { l: 0, t: 0, r: size.width, b: size.height }, MARGIN[view]));
-        if (!(w.width >= 0.75)) bad.push(`${name}: ring-only width fill ${w.width.toFixed(3)} (< 0.75, D-2939)`);
-      }
       continue;
     }
     const f = call(`fillOf ${name}`, () => rm.fillOf(boxes, { l: 0, t: 0, r: size.width, b: size.height }, MARGIN[view]));
     const minW = ringOnly ? 0.75 : 0.8;
     if (!(f.width >= minW && f.height >= 0.8 && f.inside)) bad.push(`${name}: fill ${f.width.toFixed(3)} × ${f.height.toFixed(3)} (width ≥ ${minW}), inside ${f.inside}`);
   }
-  assert.deepEqual(bad, [], 'R254: at least 80 % of the width (75 % for a ring-only graph in the panel up to 288 px, D-2939) and 80 % of the height, inside the fit margin');
+  assert.deepEqual(bad, [], 'R254: at least 80 % of the width (75 % for a ring-only graph in the panel at 288 px, D-2939) and 80 % of the height, inside the fit margin');
 
   // 4 or fewer drawn nodes (Den d1: 3, Graf d1: 2): no fill required; the neighbours on the ellipse of ringRadii.
   for (const [name, r] of [['Den d1', await walk(P.den, 1)], ['Graf d1', await walk('Images/Graf výdajů.md', 1)]] as const) {

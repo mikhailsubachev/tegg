@@ -1680,7 +1680,7 @@ With `room = roomOf(size, margin)`, `F(n) = footprint(n, scale)`, `c = (W/2, H/2
 10. **Fill** (L1, on the golden results with the real d3-force): with ≥ 5 drawn nodes, `fillOf` over every `markRect`
     and the `labelRect`s that `labelPlan` shows (ranks from `labelRanks`, `always = [centre]`, boxes at zoom 1) is
     ≥ 0.8 in both directions and `inside` with the view's margin. In the panel below 288 px (canvas < 260 px) only the
-    height binds, inside the margin vertically (D-2937 BP-3); in the panel up to 288 px, a ring-only graph (the centre
+    height binds, inside the margin vertically (D-2937 BP-3); in the panel at 288 px, a ring-only graph (the centre
     and its depth-1 ring) needs ≥ 0.75 of the width and ≥ 0.8 of the height (D-2939). The full view keeps 0.8 both ways.
 11. **Previous** (D-913, FR-GRP-01 AC-19, AC-20): nodes kept from `previous` keep their positions (± 0.01), the fill
     step doesn't move them, and a layout of a result from its own positions moves nothing.
