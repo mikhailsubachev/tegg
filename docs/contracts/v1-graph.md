@@ -471,6 +471,8 @@ export type HistoryEntry = { route: Route; scrollTop: number; graph?: GraphHando
 - Marks: `perfMark('graph-request')` / `perfMark('graph-ready')` as §6, for NFR-PERF-11 AC-3, without a `detail`
   (the IPC `perf_mark` takes a name only): the panel and the full view are never shown together (D-988), so the marks
   of a run are the shown view's.
+- (D-2943) The Too many state marks `graph-ready` too: once it is shown for a result, after the next two animation
+  frames, as after a layout; so AC-3's Too many report measures request to the painted message.
 
 ### 15.8 Fake core and test hooks
 
