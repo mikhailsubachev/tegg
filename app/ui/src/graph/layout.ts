@@ -25,6 +25,11 @@ export function seeded(seed: number): () => number {
 }
 
 const TICKS = 300;
+/** NFR-PERF-11: up to TICKS_UP_TO drawn nodes the simulation runs TICKS ticks; above, fewer to the same rest (alpha 1 to
+ *  d3's alphaMin 0.001), TICKS · (TICKS_UP_TO / n)², never fewer than MIN_TICKS, so a larger graph never costs more than
+ *  one of TICKS_UP_TO nodes (the 150-node hub: 60 ticks). Seeded and deterministic as before (D-913). */
+const TICKS_UP_TO = 60, MIN_TICKS = 60;
+const ticksFor = (n: number) => (n <= TICKS_UP_TO ? TICKS : Math.max(MIN_TICKS, Math.round(TICKS * (TICKS_UP_TO / n) ** 2)));
 /** §19.4.3: free nodes stay this far outside the ring. */
 const RING_CLEAR = 24;
 /** §19.4.3: at most this many separation passes. */
@@ -148,7 +153,10 @@ export function layout(model: GraphModel, size: { width: number; height: number 
       .force('charge', forceManyBody().strength(charge).distanceMax(500))
       .force('collide', forceCollide<RoomNode>((d) => d.r).strength(1).iterations(3))
       .stop();
-    for (let i = 0; i < TICKS; i++) { f.tick(); for (const n of free) outside(n); }
+    // To rest in `ticks` ticks (TICKS's default decay up to TICKS_UP_TO nodes).
+    const ticks = ticksFor(nodes.length);
+    f.alphaDecay(1 - Math.pow(f.alphaMin(), 1 / ticks));
+    for (let i = 0; i < ticks; i++) { f.tick(); for (const n of free) outside(n); }
   }
   for (const n of nodes) { n.x = n.fx ?? n.x; n.y = n.fy ?? n.y; n.fx = undefined; n.fy = undefined; n.vx = 0; n.vy = 0; }
   // Rule 7: the fill step on fresh layouts with FILL_FROM or more drawn nodes.
@@ -156,7 +164,7 @@ export function layout(model: GraphModel, size: { width: number; height: number 
   if (fresh && nodes.length >= FILL_FROM) fill(nodes, room, cx, cy);
   clamp();
   // Rule 8: room for every label where the room allows it, and marks MARK_GAP apart.
-  settle(nodes, room, cx, cy, (p) => !ones.length || ((p.x - cx) / rx) ** 2 + ((p.y - cy) / ry) ** 2 > 1);
+  settle(nodes, room, cx, cy, (x, y) => !ones.length || ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 > 1);
   return new Map(nodes.map((n) => [n.key, { x: n.x!, y: n.y! }]));
 }
 
@@ -196,22 +204,32 @@ const STEP = 4, ARC = 6;
 /** How far `settle` looks for room for a whole footprint before it settles for room for the mark (px). */
 const SEARCH = 200;
 
-/** A 64 px bucket grid of rectangles (NFR-PERF-11). */
+/** A 64 px bucket grid of rectangles (NFR-PERF-11): numeric cell keys, no allocation per query. */
 class Buckets {
-  private cells = new Map<string, Rect[]>();
-  private each(r: Rect, f: (k: string) => void) {
-    for (let x = Math.floor(r.l / CELL); x <= Math.floor(r.r / CELL); x++) for (let y = Math.floor(r.t / CELL); y <= Math.floor(r.b / CELL); y++) f(`${x},${y}`);
+  private cells = new Map<number, Rect[]>();
+  private static key(x: number, y: number) { return (x + 32768) * 65536 + (y + 32768); }
+  add(r: Rect) {
+    for (let x = Math.floor(r.l / CELL), x1 = Math.floor(r.r / CELL); x <= x1; x++) {
+      for (let y = Math.floor(r.t / CELL), y1 = Math.floor(r.b / CELL); y <= y1; y++) {
+        const k = Buckets.key(x, y), l = this.cells.get(k);
+        if (l) l.push(r); else this.cells.set(k, [r]);
+      }
+    }
   }
-  add(r: Rect) { this.each(r, (k) => { const l = this.cells.get(k); if (l) l.push(r); else this.cells.set(k, [r]); }); }
-  /** Whether `r` comes closer than `gap` to a stored rectangle. */
-  near(r: Rect, gap: number): boolean {
-    const g: Rect = { l: r.l - gap, t: r.t - gap, r: r.r + gap, b: r.b + gap };
-    let hit = false;
-    this.each(g, (k) => {
-      if (hit) return;
-      for (const o of this.cells.get(k) ?? []) if (o.l < g.r && g.l < o.r && o.t < g.b && g.t < o.b) { hit = true; return; }
-    });
-    return hit;
+  /** Whether the rectangle (l, t, r, b) comes closer than `gap` to a stored rectangle. */
+  near(l: number, t: number, r: number, b: number, gap: number): boolean {
+    const gl = l - gap, gt = t - gap, gr = r + gap, gb = b + gap;
+    for (let x = Math.floor(gl / CELL), x1 = Math.floor(gr / CELL); x <= x1; x++) {
+      for (let y = Math.floor(gt / CELL), y1 = Math.floor(gb / CELL); y <= y1; y++) {
+        const list = this.cells.get(Buckets.key(x, y));
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i];
+          if (o.l < gr && gl < o.r && o.t < gb && gt < o.b) return true;
+        }
+      }
+    }
+    return false;
   }
 }
 
@@ -219,41 +237,62 @@ class Buckets {
  *  each free node keeps its position when its footRect (mark and label) is inside the room and at least MARK_GAP from
  *  every placed footRect, else it takes the nearest position that is (searched on circles of growing radius, outward
  *  first); when the room has no such place, the nearest position whose mark keeps MARK_GAP from every placed mark
- *  (FR-GRP-01 AC-54), its label then left to the label plan (R243). `ok` adds the ellipse rule (rule 5). */
-function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (p: Point) => boolean) {
+ *  (FR-GRP-01 AC-54), its label then left to the label plan (R243). `ok` adds the ellipse rule (rule 5). The
+ *  candidate tests work on numbers (no rectangle per candidate; NFR-PERF-11), with the same bounds as `footRect` and
+ *  `markRect`. */
+function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: number, y: number) => boolean) {
   const feet = new Buckets(), marks = new Buckets();
   const gap = MARK_GAP + 0.01;
   const put = (n: RoomNode) => { const p = { x: n.x!, y: n.y! }; feet.add(footRect(p, n.f)); marks.add(markRect(p, n.f)); };
   for (const n of nodes) if (n.fixed) put(n);
   const free = nodes.filter((n) => !n.fixed).sort((a, b) => a.order - b.order);
   const maxR = Math.hypot(room.r - room.l, room.b - room.t);
-  const inside = (n: RoomNode, p: Point) => {
-    const r = footRect(p, n.f);
-    return r.l >= room.l - 0.01 && r.r <= room.r + 0.01 && r.t >= room.t - 0.01 && r.b <= room.b + 0.01;
-  };
-  const search = (n: RoomNode, test: (p: Point) => boolean, reach = maxR): Point | null => {
-    const p0 = { x: n.x!, y: n.y! };
-    if (test(p0)) return p0;
-    const out = Math.atan2(p0.y - cy, p0.x - cx) || 0;
-    for (let r = STEP; r <= reach; r += STEP) {
-      const k = Math.max(8, Math.ceil((2 * Math.PI * r) / ARC));
-      for (let i = 0; i < k; i++) {
-        // Outward first, then alternately either side of it.
-        const j = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
-        const a = out + (j * 2 * Math.PI) / k;
-        const p = { x: p0.x + r * Math.cos(a), y: p0.y + r * Math.sin(a) };
-        if (test(p)) return p;
-      }
-    }
-    return null;
-  };
+  const rl = room.l - 0.01, rr = room.r + 0.01, rt = room.t - 0.01, rb = room.b + 0.01;
   for (const n of free) {
-    const best = search(n, (p) => inside(n, p) && ok(p) && !feet.near(footRect(p, n.f), gap), SEARCH)
-      ?? search(n, (p) => inside(n, p) && ok(p) && !marks.near(markRect(p, n.f), gap))
-      ?? search(n, (p) => inside(n, p) && !marks.near(markRect(p, n.f), gap));
+    const f = n.f;
+    // footRect's and markRect's extents about the node's position (room.ts).
+    const fh = f.lw <= 0 ? f.w / 2 : Math.max(f.w, f.lw) / 2, fb = f.lw <= 0 ? f.bottom : f.bottom + f.lbelow, mh = f.w / 2;
+    const inside = (x: number, y: number) => x - fh >= rl && x + fh <= rr && y - f.top >= rt && y + fb <= rb;
+    const footFree = (x: number, y: number) => inside(x, y) && ok(x, y) && !feet.near(x - fh, y - f.top, x + fh, y + fb, gap);
+    const markFree = (x: number, y: number) => inside(x, y) && ok(x, y) && !marks.near(x - mh, y - f.top, x + mh, y + f.bottom, gap);
+    const markOnly = (x: number, y: number) => inside(x, y) && !marks.near(x - mh, y - f.top, x + mh, y + f.bottom, gap);
+    const best = search(n.x!, n.y!, cx, cy, footFree, SEARCH) ?? search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR);
     if (best) { n.x = best.x; n.y = best.y; }
     put(n);
   }
+}
+
+/** `settle`'s search: (x0, y0) when it passes `test`, else the first passing point on circles of growing radius (STEP
+ *  apart, up to `reach`), each from the outward direction first, then alternately either side of it. */
+function search(x0: number, y0: number, cx: number, cy: number, test: (x: number, y: number) => boolean, reach: number): Point | null {
+  if (test(x0, y0)) return { x: x0, y: y0 };
+  const out = Math.atan2(y0 - cy, x0 - cx) || 0;
+  const co = Math.cos(out), so = Math.sin(out);
+  for (let r = STEP; r <= reach; r += STEP) {
+    const k = Math.max(8, Math.ceil((2 * Math.PI * r) / ARC));
+    const { c, s } = turns(k);
+    for (let i = 0; i < k; i++) {
+      // The direction `out` turned by the i-th step (cos and sin of a sum).
+      const x = x0 + r * (co * c[i] - so * s[i]), y = y0 + r * (so * c[i] + co * s[i]);
+      if (test(x, y)) return { x, y };
+    }
+  }
+  return null;
+}
+
+/** The cos and sin of the k turns j·2π/k that `search` tries on a circle, in its order (j = 0, 1, −1, 2, −2, …); kept. */
+const TURNS = new Map<number, { c: Float64Array; s: Float64Array }>();
+function turns(k: number): { c: Float64Array; s: Float64Array } {
+  let t = TURNS.get(k);
+  if (!t) {
+    t = { c: new Float64Array(k), s: new Float64Array(k) };
+    for (let i = 0; i < k; i++) {
+      const j = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+      t.c[i] = Math.cos((j * 2 * Math.PI) / k); t.s[i] = Math.sin((j * 2 * Math.PI) / k);
+    }
+    TURNS.set(k, t);
+  }
+  return t;
 }
 
 /** §19.4.3: a deterministic separation pass over pairs in sort-key order (the nodes' order) that pushes free nodes
