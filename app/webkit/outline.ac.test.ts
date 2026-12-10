@@ -194,7 +194,7 @@ test('fr_edt_11_ac7_live_updates_while_typing', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-EDT-11 AC-8
 
-// Quarantined (@flaky, test-strategy §8.4, D-3038): flaky twice in push gates (2026-11-24, 2026-12-09) under load.
+// Quarantined (@flaky, test-strategy §8.4, D-3038): flaky twice in push gates (2026-11-24, 2026-12-09) under load; fix tracked in issue #207.
 test('fr_edt_11_ac8_external_change_updates_the_outline', { tag: ['@flaky'] }, async ({ page }) => {
   const core = await startOutline(page, noteRoute(P.plan));
   await eventually(() => outlineRows(page), (r) => r.length === 11);

@@ -41,8 +41,10 @@ test('nightly_nfr_perf_11_ac5_graph_on_the_emulator', async () => {
   sh(`mkdir -p ${quote(remote)}`);
   const p = adb(['push', `${out}/.`, remote]);
   assert.equal(p.status, 0, `adb push the generated vault: ${p.stderr}`);
-  const { v } = await launchPhone(remote, { TEGG_ROUTE: `graph/${centre}` }, views);
+  // Launched on the centre's note, so Back from the graph returns to it (D-3033).
+  const { v } = await launchPhone(remote, { TEGG_ROUTE: `note/${centre}` }, views);
   await eventually(() => perfMarks(TEST_ID).some((m) => m.mark === 'index-idle'), (x) => x, 600_000, 1000);
+  await v.click(`${FRAME} [data-command="phone.graph"]`);
   await eventually(() => nodeKeys(v), (k) => k.length > 0, 30_000);
   await clickDepth(v, 2);
   assert.equal((await eventually(() => nodeKeys(v), (k) => k.length === 60, 30_000)).length, 60, 'depth 2 around the centre draws 60 nodes (the cap applied)');
