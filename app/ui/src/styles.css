@@ -1280,7 +1280,7 @@ button.tag-tile { cursor: pointer; }
 /* Slice G1, the local graph's full view (graph.md R109…R113; boards Graph, GraphStates, GraphDetails A). */
 .graph-page { container-type: inline-size; }
 @container (min-width: 920px) { .graph-filters-btn { display: none; } }
-@container (max-width: 919.98px) { .graph-filters.side, .graph-preview-column.side { display: none; } }
+@container (max-width: 919.98px) { .graph-filters.side { display: none; } }
 .graph-page { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 16px 20px 12px; box-sizing: border-box; gap: 10px; }
 .graph-heading { font-size: 18px; font-weight: 650; margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .graph-centre-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 12px; background: var(--hover); }
@@ -1331,10 +1331,6 @@ button.tag-tile { cursor: pointer; }
 .graph-skeleton span:nth-child(2) { left: 6px; top: 6px; }
 .graph-skeleton span:nth-child(3) { right: 6px; top: 10px; }
 .graph-skeleton span:nth-child(4) { left: 20px; bottom: 2px; }
-.graph-preview-column { width: 320px; flex: none; min-height: 0; overflow: auto; border-left: 1px solid var(--border); padding-left: 12px; }
-.graph-preview-column.graph-overlay { position: absolute; top: 0; right: 0; bottom: 0; width: min(320px, 60%); z-index: 10; background: var(--bg); padding: 8px 12px; border-left: 1px solid var(--border); }
-.graph-preview-empty { color: var(--text); font-size: 13px; padding-top: 8px; }
-.graph-preview-empty .muted { color: var(--muted); }
 .graph-deleted { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .graph-deleted h1 { font-size: 18px; margin: 0; }
 .graph-deleted p { margin: 0; color: var(--muted); }
@@ -1343,7 +1339,7 @@ button.tag-tile { cursor: pointer; }
 .context-panel > .panel-body.graph-panel { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
 .graph-panel-toolbar { display: flex; align-items: center; gap: 6px; flex: none; }
 .graph-panel-spacer { flex: 1; }
-.graph-panel-trigger, .graph-panel-full { height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
+.graph-panel-filters, .graph-panel-full { height: 26px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .graph-panel-full { padding: 0 6px; }
 .graph-panel [aria-disabled="true"] { opacity: 0.55; cursor: default; }
 .graph-panel-canvas { flex: 1 1 0; min-height: 0; position: relative; }
@@ -1362,9 +1358,6 @@ button.tag-tile { cursor: pointer; }
 .graph-panel-loading { border-radius: 8px; }
 .graph-panel-loading .graph-skeleton span { animation: none !important; }
 .graph-filters.graph-panel-popover { position: fixed; z-index: 40; max-height: calc(100vh - 16px); overflow: auto; background: var(--pop); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 18%, transparent); }
-.graph-popover-depth { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
-.graph-popover-label { font-weight: 600; color: var(--muted); font-size: 12px; }
-.graph-depth-radios button[aria-checked="true"] { background: var(--sel); font-weight: 600; }
 .graph-popover-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
 /* CP-2 (D-2881): the centre's ring 3 px outside its mark, 1.5 px --hl. */
 .graph-centre-ring { fill: none; stroke: var(--hl); stroke-width: 1.5; pointer-events: none; }
@@ -1375,55 +1368,27 @@ button.tag-tile { cursor: pointer; }
 @keyframes graph-fade-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes graph-pulse { 50% { opacity: 0.5; } }
 
-/* Slice G3 (graph.md R119…R122; boards Graph B8, B9, GraphDetails B, C, D): the preset control and its layers, the
-   focus ring and the hover ring. */
+/* Slice G3 (graph.md R119…R122; boards Graph B8, B9, GraphDetails B, C, D): the focus ring and the hover ring (slice GP
+   removed the preset control, D-2913). */
 .graph-filters.side { order: 0; }
 .graph-canvas-wrap { order: 1; }
-.graph-preview-column.side { order: 2; }
-.graph-preset { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
-.graph-preset-label { font-weight: 600; color: var(--muted); font-size: 12px; }
-.graph-preset-button { display: flex; align-items: center; gap: 4px; width: 100%; min-height: 28px; padding: 3px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); text-align: left; cursor: pointer; }
-.graph-preset-modified { white-space: nowrap; }
-.graph-preset-row { display: flex; gap: 6px; }
-.graph-preset-small { padding: 2px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); cursor: pointer; font-size: 13px; }
-.graph-preset-small.primary { background: var(--accent); border-color: var(--accent); color: var(--bg); }
-.graph-preset-small.primary[aria-disabled="true"] { background: var(--bg); border-color: var(--border); color: var(--muted); cursor: default; }
-.graph-preset-small.danger { color: var(--danger); border-color: var(--danger); }
-.graph-preset-rename { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.graph-preset-rename input { flex: 1; min-width: 0; height: 28px; padding: 0 8px; border: 1px solid var(--focus); border-radius: 6px; background: var(--bg); color: var(--text); }
-.graph-preset-hint { color: var(--muted); font-size: 12px; }
-.graph-preset-msg { color: var(--danger); font-size: 12px; min-height: 0; }
-.graph-preset-msg:empty { display: none; }
-.graph-preset-alert { color: var(--danger); background: var(--danger-bg); border-radius: 6px; padding: 6px 8px; font-size: 12px; }
-.graph-preset-layer { position: fixed; z-index: 100; background: var(--pop); color: var(--text); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 18%, transparent); font-size: 13px; }
-.graph-preset-menu { min-width: 220px; max-width: 320px; padding: 4px; outline: none; }
-.graph-preset-item { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-radius: 6px; cursor: pointer; outline: none; }
-.graph-preset-item.active, .graph-preset-item:focus { background: var(--sel); }
-.graph-preset-item[aria-disabled="true"] { color: var(--muted); cursor: default; }
-.graph-preset-item .muted { color: var(--muted); }
-.graph-preset-item.active .muted, .graph-preset-item:focus .muted { color: var(--text); }
-.graph-preset-check { width: 12px; flex: none; }
-.graph-preset-check.on::before { content: '✓'; }
-.graph-preset-sep { height: 1px; margin: 4px 0; background: var(--border); }
-.graph-preset-note { color: var(--muted); font-size: 12px; margin: 2px 8px 4px; }
-.graph-preset-dialog { width: 300px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
-.graph-preset-dialog h2 { font-size: 14px; margin: 0; }
-.graph-preset-dialog p { margin: 0; }
-.graph-preset-field { display: flex; flex-direction: column; gap: 4px; }
-.graph-preset-field span { color: var(--muted); font-size: 12px; }
-.graph-preset-field input { height: 28px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
-.graph-preset-buttons { display: flex; justify-content: flex-end; gap: 6px; }
 .graph-focus-ring { fill: none; stroke: var(--focus); stroke-width: 2.5; display: none; pointer-events: none; }
 .graph-svg:not([data-pointer]) .graph-node:focus-visible .graph-focus-ring, .graph-svg:not([data-pointer]) .graph-node[data-focus-held] .graph-focus-ring { display: inline; }
 .graph-hover-ring { fill: none; stroke: var(--hl); stroke-width: 2.5; stroke-dasharray: 100; stroke-dashoffset: 100; animation: graph-ring-fill linear forwards; pointer-events: none; }
 @keyframes graph-ring-fill { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 @media (prefers-reduced-motion: reduce) { .graph-hover-ring { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; } }
 /* Slice "G3 in the panel" (graph-panel-g3.md R125; boards GraphPanel B, B8, GraphDetails D): the icon `Open full view`
-   (AP-965) and the preset row on one line (slice GR-1 removed the `View` switch and the List, R246). */
+   (AP-965). */
 .graph-panel .graph-panel-full { width: 28px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.graph-panel-trigger { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.graph-preset.panel { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: 8px; row-gap: 4px; }
-.graph-preset.panel > .graph-preset-row, .graph-preset.panel > .graph-preset-alert { grid-column: 1 / -1; }
+/* Slice GP (v1-graph §20.2.1; R252, board GraphPanel A, B): the depth stepper, `Filters` with its count pill. */
+.graph-stepper { display: inline-flex; align-items: center; height: 26px; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; flex: none; }
+.graph-stepper button { width: 26px; height: 24px; padding: 0; border: 0; background: var(--bg); color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.graph-panel [data-graph-stepper] button[aria-disabled="true"] { opacity: 1; cursor: default; }
+[data-graph-stepper] button[aria-disabled="true"] svg { color: var(--faint); }
+.graph-depth-status { padding: 0 6px; font-size: 12px; color: var(--text); white-space: nowrap; border-left: 1px solid var(--border); border-right: 1px solid var(--border); line-height: 24px; }
+.graph-panel-filters { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.graph-panel-filters[data-graph-filters-button][aria-expanded="true"] { border-color: var(--link); background: var(--hover); }
+[data-graph-filter-count] { min-width: 16px; padding: 0 5px; border-radius: 8px; background: var(--hover); color: var(--muted); font-size: 11px; line-height: 16px; text-align: center; }
 
 /* D-1431 (board NewObjectPicker A–E): ⌘N's type picker. At the palette's place, or under the sidebar button. */
 .overlay.anchored { padding-top: 0; }

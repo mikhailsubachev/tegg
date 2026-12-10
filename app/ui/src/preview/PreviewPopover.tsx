@@ -8,12 +8,14 @@ import { onChipTypes } from '../links/icons';
 import { forgetPreviewCaches, loadPreview, type PreviewModel } from './load';
 import { PreviewContent, plainTitle, previewTitle } from './PreviewContent';
 import { DEFAULT_WIDTH, MAX_AUTO_HEIGHT, SIZE } from './state';
-import { close, getPrefs, insideDoubleClick, previewHost, setCloser, setInside, setInsideDepth, updatePrefs, type Current } from './store';
+import { close, getPrefs, insideDoubleClick, previewHost, setCloser, setInside, setInsideDepth, setPlacer, updatePrefs, type Current } from './store';
 import { keepHover, popoverGone, startGrace } from './hover';
 import type { PreviewTarget } from './types';
 
 type Entry = { target: PreviewTarget; scrollTop: number; title: string | null };
 const GAP = 8;
+/** Slice GP (D-2933): the narrowest a popover beside a graph node gets. */
+const NARROW_MIN = 280;
 const nfc = (s: string) => s.normalize('NFC');
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const FOCUSABLE = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"]), input, select, textarea';
@@ -75,7 +77,8 @@ export function PreviewPopover({ cur }: { cur: Current }) {
   const [size, setSize] = useState<{ w: number; h: number | null }>({ w: prefs.width ?? DEFAULT_WIDTH, h: prefs.height });
   const sizeRef = useRef(size);
   sizeRef.current = size;
-  const [pos, setPos] = useState<{ left: number; top: number; maxH: number } | null>(null);
+  // `w`: slice GP's narrowing beside a graph node (D-2933), per placement; never stored.
+  const [pos, setPos] = useState<{ left: number; top: number; maxH: number; w?: number } | null>(null);
   const posRef = useRef(pos);
   posRef.current = pos;
   /** The content shown is not the reference's own (a link inside replaced it). */
@@ -234,9 +237,18 @@ export function PreviewPopover({ cur }: { cur: Current }) {
       const hh = Math.min(h, maxH);
       const right = r.right + GAP;
       const leftSide = r.left - GAP - w;
-      const x = right + w <= W - GAP ? right : leftSide >= GAP ? leftSide : Math.max(GAP, Math.min(right, W - GAP - w));
+      // Slice GP (v1-graph §20.3.2, D-2933): when neither side has room for `w`, the side with more room, narrowed to
+      // it down to 280 px; below that `w` clamped inside the window (it may cover the mark).
+      const roomRight = W - GAP - right, roomLeft = r.left - GAP - GAP;
+      let x: number, nw: number | undefined;
+      if (right + w <= W - GAP) x = right;
+      else if (leftSide >= GAP) x = leftSide;
+      else if (Math.max(roomRight, roomLeft) >= NARROW_MIN) {
+        nw = Math.floor(Math.max(roomRight, roomLeft));
+        x = roomRight >= roomLeft ? right : r.left - GAP - nw;
+      } else x = Math.max(GAP, Math.min(right, W - GAP - w));
       const kept = inPlace.current && posRef.current;
-      setPos(kept ? { ...posRef.current!, maxH } : { left: x, top: Math.max(GAP, Math.min(r.top, H - GAP - hh)), maxH });
+      setPos(kept ? { ...posRef.current!, maxH } : { left: x, top: Math.max(GAP, Math.min(r.top, H - GAP - hh)), maxH, ...(nw !== undefined ? { w: nw } : {}) });
       return;
     }
     const below = H - GAP - (r.bottom + GAP);
@@ -257,6 +269,8 @@ export function PreviewPopover({ cur }: { cur: Current }) {
     if (r.bottom < 0 || r.top > window.innerHeight) cur.anchor.el.scrollIntoView({ block: 'nearest' });
   }, [cur.seq]);
   useLayoutEffect(() => { place(); }, [place, model]);
+  // Slice GP (v1-graph §20.3.3): `repositionPreview()` re-runs this placement (the graph's camera moved the anchor).
+  useEffect(() => { setPlacer(place); return () => setPlacer(null); }, [place]);
   // A reference removed (an external change deleted the chip) closes the preview (AC-5).
   useEffect(() => {
     if (column || !('el' in cur.anchor)) return;
@@ -467,7 +481,7 @@ export function PreviewPopover({ cur }: { cur: Current }) {
     );
   }
   const style: React.CSSProperties = {
-    left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: Math.min(size.w, window.innerWidth - 16),
+    left: pos?.left ?? -9999, top: pos?.top ?? -9999, width: Math.min(pos?.w ?? size.w, window.innerWidth - 16),
     ...(size.h ? { height: Math.min(size.h, pos?.maxH ?? size.h) } : { maxHeight: Math.min(MAX_AUTO_HEIGHT, pos?.maxH ?? MAX_AUTO_HEIGHT) }),
   };
   return createPortal(

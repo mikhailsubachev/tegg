@@ -113,6 +113,8 @@ const PATHS: Record<string, string> = {
   plus: 'M12 5v14M5 12h14',
   // G1 (graph.md R109): Zoom out.
   minus: 'M5 12h14',
+  // Slice GP (v1-graph §20.2.1): the panel's `Filters` button (a funnel).
+  filter: 'M4 6h16l-6 7v6l-4-2v-4z',
   file: 'M6 3h8l4 4v14H6zM14 3v4h4',
   bolt: 'M13 3L5 14h6l-1 7 8-11h-6z',
   image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4',

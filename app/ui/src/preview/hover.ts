@@ -69,6 +69,12 @@ export function startGrace(fromPopover = false): void {
   }, HOVER_GRACE);
 }
 
+/** Slice GP (v1-graph §20.3.4): the pointer is back on a graph node whose hover popover shows; the graph's own grace
+ *  (`graphHover`, `grace: 'popover'`) decides from here, so the popover's leave grace stops. */
+export function cancelHoverGrace(): void {
+  clearGrace();
+}
+
 /** The pointer is over the preview (or back on its reference): keep it. */
 export function keepHover(): void {
   onPopover = true;

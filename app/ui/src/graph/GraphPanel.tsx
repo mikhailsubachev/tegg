@@ -2,12 +2,13 @@
 // lifecycle (300 ms loading, latest request wins, debounced live re-query; §6, §15.7), the R115 states, the selection
 // and its preview popover beside the panel (§15.4, D-1041), the `Depth and filters` popover (R114) and the way to the
 // full view (§15.5). It reuses G1's canvas, filters, model and layout with their panel variants. Its state goes to
-// `ui-state.json` (`graph.panel`) through `onState`. Slice "G3 in the panel" (§17; graph-panel-g3.md R125…R128): G3's
-// preset control in the popover (the panel's only vault writes, `.tegg/graph.yml`, through `PresetControl`), the keyboard
-// map (R126), the hover controller with the popover grace, the descriptions (R121), the footer per Object preview setting
+// `ui-state.json` (`graph.panel`) through `onState`. Slice "G3 in the panel" (§17; graph-panel-g3.md R125…R128): the
+// keyboard map (R126), the hover controller with the popover grace, the descriptions (R121), the footer per Object preview setting
 // and R123's commands on the panel (R127). Slice GR-1 (v1-graph §19.4.5): no `View` switch, no List and no connection
 // kinds (R246, D-2831); the full view's marks and labels (D-2851); `Size nodes by links` on unless stored `false`
-// (D-2832); writes through `nextGraphState` (D-2855); a fresh layout when the mark mode changes (CP-3).
+// (D-2832); writes through `nextGraphState` (D-2855); a fresh layout when the mark mode changes (CP-3). Slice GP (§20.2,
+// §20.4, §20.7; R252, R254, R255): the toolbar's depth stepper and `Filters` with its count pill, a types-only popover,
+// no presets (D-2913); the room layout, the first-paint camera with a 12 px margin and the relayout after a resize.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { events, ipc } from '../ipc/client';
@@ -19,29 +20,29 @@ import type { PreviewTarget } from '../preview/types';
 import type { GraphCommandId, GraphStatus } from '../shell/commands';
 import { Icon } from '../shell/Icon';
 import { SHORTCUTS } from '../shell/registry';
-import { GraphCanvas, nodeBox, shapeHalf, type NodeBox, type View } from './GraphCanvas';
+import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
 import { GraphFilters } from './GraphFilters';
 import { buildModel, connectionPhrase, displayTitle, nodeDescription, positionOrder, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
+import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
 import { layout, type Point } from './layout';
-import { PANEL_CAP, footerText, lowerDepthOffer, panelFit, panelState, triggerText, type PanelState } from './panelModel';
-import { currentPreset, isModified, nameKey } from './presets';
-import { PresetControl, type PresetActions } from './PresetControl';
-import type { GraphNodeDto, GraphPresetsDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
+import { PANEL_CAP, footerText, hiddenTypeCount, lowerDepthOffer, panelFit, panelState, stepDepth, type PanelState } from './panelModel';
+import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
+import type { GraphNodeDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
 import { installCanvasInput, zoomCentre } from './canvasInput';
-import { DEBOUNCE, LOADING_AFTER, ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
+import { DEBOUNCE, LOADING_AFTER, ZOOM_STEP, fmt, graphRelevant, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
 
 /** §15.5: what the panel hands to the full view, on the new history entry. */
 export type GraphHandover = { depth: 1 | 2 | 3; select: NodeIdDto | null };
 
-/** What the shell asks of a shown panel graph: `Graph: Depth n` (D-1035), ⌘⇧G / `Open graph` (R116 rule 3) and R123's
- *  preset and view commands (R127, §17.1). */
+/** What the shell asks of a shown panel graph: `Graph: Depth n` (D-1035) and ⌘⇧G / `Open graph` (R116 rule 3); slice GP:
+ *  no preset commands (§20.5). */
 export type GraphPanelCommands = {
   depth: (d: 1 | 2 | 3) => void;
   openFull: () => void;
   command: (id: GraphCommandId) => void;
-  /** `{ view, stored, modified, file }` of `graph.panel` and the panel's presets as read. */
+  /** §20.5: no preset state; the shell adds `state` (D-1145). */
   status: () => GraphStatus;
   /** The R115 state shown (AP-972 = D-1142); null before any answer or while a day is pending. */
   state: () => PanelState | null;
@@ -61,15 +62,12 @@ export type GraphPanelProps = {
   types: TypeDefDto[];
   /** The day's file isn't known yet: nothing is drawn and nothing is asked. */
   pending?: boolean;
-  /** `Show local graph` (FR-NAV-05 AC-2): each change puts the focus on `Depth and filters`. */
+  /** `Show local graph` (FR-NAV-05 AC-2): each change focuses the stepper's first enabled button (D-2919). */
   focusTrigger?: number;
   /** The page's own saves (the watcher doesn't report them): subscribe, get the unsubscribe (§15.7). */
   onOwnSave?: (f: () => void) => () => void;
   /** Set while mounted: the shell's commands for the shown panel graph. */
   commandRef?: React.MutableRefObject<GraphPanelCommands | null>;
-  /** G3 in the panel (§17.1, §16.4): a change to every view of this vault in one `ui_state_set` (a Tegg rename or
-   *  delete of a preset). */
-  onViews(f: (g: { full?: GraphViewStateDto; panel?: GraphViewStateDto }) => { full?: GraphViewStateDto; panel?: GraphViewStateDto }): void;
   /** AP-960 (D-1130): the second Esc puts the focus on the Context panel's `tab` `Graph`. */
   onFocusTab(): void;
 };
@@ -82,7 +80,6 @@ const RENAME_JOBS = new Set(['note-rename']);
 const PANEL_FORCES = { distance: 72, charge: -150 };
 const POPOVER_W = 268;
 const GAP = 8;
-const GRAPH_YML = '.tegg/graph.yml';
 /** R126 (as R120): the margin a focused node keeps from the canvas's edges after an arrow. */
 const PAN_MARGIN = 24;
 
@@ -97,16 +94,11 @@ const sameTarget = (a: PreviewTarget, n: GraphNodeDto) => {
   return a.kind === b.kind && (a.kind === 'tag' ? (a.key ?? '').normalize('NFC') === (b.key ?? '').normalize('NFC') : a.path.normalize('NFC') === b.path.normalize('NFC'));
 };
 
-/** A node's box at 100 % with its label (G2's `bounds` keep it inside the canvas, so the first-paint fit stays 100 %
- *  whenever the graph fits; labels are screen-sized, R243). */
-function atFull(b: NodeBox | undefined): { w: number; top: number; bottom: number } {
-  if (!b) return { w: 0, top: 0, bottom: 0 };
-  return { w: Math.max(b.w, b.lw ?? 0), top: b.top, bottom: b.bottom + (b.lbelow ?? 0) };
-}
-
 export function GraphPanel(p: GraphPanelProps) {
   const centrePath = p.pending ? null : (p.centre.path?.normalize('NFC') ?? null);
   const depth = validDepth(p.state?.depth);
+  const depthRef = useRef(depth);
+  depthRef.current = depth;
   const hiddenTypes = strings(p.state?.hiddenTypes);
   const sizeByLinks = sizeOn(p.state);
   const filterKey = JSON.stringify([hiddenTypes, sizeByLinks]);
@@ -131,8 +123,10 @@ export function GraphPanel(p: GraphPanelProps) {
   const canvasBox = useRef<HTMLDivElement>(null);
   const content = useRef<SVGGElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const lessRef = useRef<HTMLButtonElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
-  const radioRef = useRef<HTMLButtonElement>(null);
+  const allRef = useRef<HTMLButtonElement>(null);
   const seq = useRef(0);
   const shown = useRef<Shown | null>(null);
   /** The last answered centre: its object id (to follow a rename, D-914) and title (the Deleted line). Used only for
@@ -147,19 +141,13 @@ export function GraphPanel(p: GraphPanelProps) {
   const previewRef = useRef(preview);
   previewRef.current = preview;
   const types = p.types;
-  // G3 in the panel (§17.1): the presets file as the panel read it, the node with the tab stop (AP-935), the hover ring
-  // (AP-942).
-  const [presets, setPresets] = useState<GraphPresetsDto | null>(null);
+  // G3 in the panel (§17.1): the node with the tab stop (AP-935), the hover ring (AP-942).
   const [focusKey, setFocusKey] = useState<NodeKey | null>(null);
   const [ring, setRing] = useState<{ key: NodeKey; ms: number; seq: number } | null>(null);
   const hadFocus = useRef(false);
   const root = useRef<HTMLDivElement>(null);
-  const presetActions = useRef<PresetActions | null>(null);
   const filtersOpenRef = useRef(false);
   filtersOpenRef.current = filtersOpen;
-  /** A popover opened by an R123 command: no focus on the radio; closes with the command's layer (AP-968 c). */
-  const noAutoFocus = useRef(false);
-  const cmdLayer = useRef<MutationObserver | null>(null);
 
   const canvasW = Math.max(0, Math.round(p.width) - 28);
   const size = height !== null && canvasW > 0 ? { width: canvasW, height } : null;
@@ -303,17 +291,16 @@ export function GraphPanel(p: GraphPanelProps) {
   }, [p.centre.objectId]);
   // D-980: every vault change re-asks (debounced); the shell's refresh tick (own saves) and D-990's `done` too.
   const again = useRef<() => void>(() => {});
-  const presetsOnly = useRef(false);
+  /** The last vault change concerned no graph (§20.4.6): the shell's refresh tick that follows it is skipped too. */
+  const irrelevant = useRef(false);
   useEffect(() => {
     let timer = 0;
     again.current = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { const r = reqRef.current; if (r && !deferIfJob(true)) void askRef.current(r, true); }, DEBOUNCE); };
     const offA = events.changed((c) => {
       const paths = (c?.paths ?? []).map((x) => x.normalize('NFC'));
-      if (paths.includes(GRAPH_YML)) loadPresets();
-      // A change to `.tegg/graph.yml` alone reloads the list, never the graph (FR-GRP-02 AC-31); the shell's refresh
-      // tick that follows the same event is skipped too.
-      if (paths.length && paths.every((x) => x === GRAPH_YML)) { presetsOnly.current = true; return; }
-      presetsOnly.current = false;
+      // Slice GP (§20.4.6, D-2914): portable config outside `.tegg/types/` alone never re-asks.
+      if (!graphRelevant(paths)) { irrelevant.current = true; return; }
+      irrelevant.current = false;
       again.current();
     });
     const offB = events.progress((x) => { if (x.state === 'done') again.current(); });
@@ -324,19 +311,9 @@ export function GraphPanel(p: GraphPanelProps) {
   useEffect(() => {
     if (lastRefresh.current === p.refresh) return;
     lastRefresh.current = p.refresh;
-    if (presetsOnly.current) { presetsOnly.current = false; return; }
+    if (irrelevant.current) { irrelevant.current = false; return; }
     again.current();
   }, [p.refresh]);
-
-  // ------------------------------------------------------------------ presets (§17.3): read on mount, on each opening of
-  // the popover and on a change of the file, so a write made in the full view is never the panel's stale base.
-  const presetSeq = useRef(0);
-  function loadPresets() {
-    const my = ++presetSeq.current;
-    ipc.graphPresetsGet().then((x) => { if (presetSeq.current === my) setPresets(x); }, () => {});
-  }
-  useEffect(() => { loadPresets(); }, []);
-  const presetState = (x: GraphPresetsDto) => { presetSeq.current++; setPresets(x); };
 
   // ------------------------------------------------------------------ state of the tab (R115, D-1048)
   // Only an answer for the page's centre (or the path its rename was followed to) is drawn: never the previous centre's.
@@ -349,8 +326,24 @@ export function GraphPanel(p: GraphPanelProps) {
   // ------------------------------------------------------------------ model, layout and the first-paint fit (D-1031)
   const model = useMemo(() => (res && drawable ? buildModel(res, { sizeByLinks, scale: 'panel' }) : null), [res, drawable, sizeByLinks]);
   const sizeReady = !!size;
+  const outerSize = size;
+  const sizeNowH = () => outerSize?.height ?? 0;
+  /** §20.4.7: the size the drawn positions were laid out for (`data-layout-size`). */
+  const [laidSize, setLaidSize] = useState<{ width: number; height: number } | null>(null);
+  const laidRef = useRef(laidSize);
+  const gliding = useRef(0);
+  const stopGlide = () => { if (gliding.current) cancelAnimationFrame(gliding.current); gliding.current = 0; };
+  const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
+    const boxes = new Map(m.nodes.map((n) => [n.key, nodeBox(n, 'panel')]));
+    return { zoom: panelFit(abs, boxes, s, ROOM_MARGIN.panel), panX: 0, panY: 0 };
+  };
   useEffect(() => {
-    if (!result || !res || !model || !size) return;
+    if (!result || !res || !model || !sizeReady) return;
+    stopGlide();
+    // The canvas as it is now: the footer that comes with the graph shortens it in the same commit (Issue 112 g), so a
+    // first paint is never laid out for the old box and then laid out again by the resize rule (§20.4.7).
+    const boxH = canvasBox.current?.clientHeight ?? 0;
+    const size = { width: canvasW, height: boxH > 0 ? boxH : sizeNowH() };
     const r = result.req;
     const json = JSON.stringify(result.res);
     const centreNode = result.res.nodes.find((n) => n.depth === 0);
@@ -366,22 +359,63 @@ export function GraphPanel(p: GraphPanelProps) {
       keep = new Map();
       for (const [k, v] of positions) keep.set(k, { x: v.x + cx, y: v.y + cy });
     }
-    const boxes = new Map(model.nodes.map((n) => [n.key, nodeBox(n, 'panel')]));
-    const abs = layout(model, size, keep, { ...PANEL_FORCES, scale: 'panel', bounds: { margin: 12, box: (k) => atFull(boxes.get(k)), squeeze: 0.08 } });
+    const abs = layout(model, size, keep, { ...PANEL_FORCES, scale: 'panel' });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - cx, y: v.y - cy });
     const fresh = new Set<NodeKey>(sameDepth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
     shown.current = { centre: r.centre, objectId: centreNode?.objectId ?? null, depth: r.depth, filters: filterKey, json, mode: markMode };
     setEntering(fresh);
     setPositions(out);
-    if (refit) {
-      setView({ zoom: panelFit(abs, boxes, size), panX: 0, panY: 0 });
-    }
+    laidRef.current = { width: size.width, height: size.height };
+    setLaidSize(laidRef.current);
+    // §20.4.5: the first-paint camera (R254's 12 px margin; zoom 1 for a fresh layout).
+    if (refit) setView(firstCamera(abs, model, size));
     if (!sameCentre) clearSelection();
     else if (selRef.current && !model.nodes.some((n) => n.key === selRef.current)) clearSelection(); // D-915
     requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, sizeReady]);
+  // §20.4.7 (D-2924): while the canvas's size changes the drawing stays; 150 ms after the last change a fresh layout for
+  // the new size, the `graph-relayout` mark and the first-paint camera, the nodes gliding there (at once under Reduce
+  // motion). No request, nothing stored.
+  const posRef = useRef(positions);
+  posRef.current = positions;
+  const modelNow = useRef(model);
+  modelNow.current = model;
+  const sizeNow = useRef(size);
+  sizeNow.current = size;
+  const relayoutTimer = useRef(0);
+  useEffect(() => {
+    if (!size || !laidRef.current) return;
+    if (size.width === laidRef.current.width && size.height === laidRef.current.height) { window.clearTimeout(relayoutTimer.current); return; }
+    window.clearTimeout(relayoutTimer.current);
+    relayoutTimer.current = window.setTimeout(() => {
+      const m = modelNow.current, s = sizeNow.current, laid = laidRef.current;
+      if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
+      stopGlide();
+      const cx = s.width / 2, cy = s.height / 2;
+      const abs = layout(m, s, undefined, { ...PANEL_FORCES, scale: 'panel' });
+      const to = new Map<NodeKey, Point>();
+      for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
+      void ipc.perfMark('graph-relayout').catch(() => {});
+      laidRef.current = { width: s.width, height: s.height };
+      setLaidSize(laidRef.current);
+      setView(firstCamera(abs, m, s));
+      const from = new Map(posRef.current);
+      if (reduceMotion()) { setPositions(to); return; }
+      const t0 = performance.now();
+      const frame = () => {
+        const ms = performance.now() - t0;
+        const next = new Map<NodeKey, Point>();
+        for (const [k, v] of to) next.set(k, glide(from.get(k) ?? v, v, ms));
+        setPositions(next);
+        gliding.current = ms < GLIDE_MS ? requestAnimationFrame(frame) : 0;
+      };
+      frame();
+    }, RELAYOUT_DELAY);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size?.width, size?.height]);
+  useEffect(() => () => { window.clearTimeout(relayoutTimer.current); stopGlide(); }, []);
   // A result the panel doesn't draw (Too many) forgets the picture.
   useEffect(() => { if (res && !drawable) { shown.current = null; clearSelection(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [res, drawable]);
 
@@ -506,12 +540,13 @@ export function GraphPanel(p: GraphPanelProps) {
   }, [hover]);
   // A mode change applies to the next pointer input (FR-LNK-12 AC-18).
   useEffect(() => { hover.cancel(); setRing(null); }, [mode, hover]);
-  /** AP-970: while `Depth and filters` or a preset layer is open, resting on a node only highlights it. */
-  const layerOpen = () => filtersOpenRef.current || !!document.querySelector('[data-preset-layer]');
+  /** AP-970: while `Filters` is open, resting on a node only highlights it (§20.2.2). */
+  const layerOpen = () => filtersOpenRef.current;
   const onNodePointer = (n: ModelNode, over: boolean) => {
     if (previewRef.current.mode !== 'hover') return;
     if (!over) { hover.leave(n.key); return; }
     if (layerOpen()) return;
+    cancelHoverGrace();
     hover.move(n.key);
   };
   // R126: a click previews in click mode (⌘-click opens, R120); in hover and Off it opens; the centre never opens
@@ -550,14 +585,13 @@ export function GraphPanel(p: GraphPanelProps) {
   };
   // `+` / `−` zoom around the canvas's centre (D-985).
   const zoomBy = (f: number) => setView((v) => zoomCentre(v, f, size ?? null));
-  /** AP-963 (D-1133): `0` returns to the first-paint fit, the centre pinned. */
+  /** AP-963 (D-1133): `0` returns to the first-paint camera, the centre pinned (§20.4.5). */
   const refit = () => {
     if (!model || !size) return;
     const cx = size.width / 2, cy = size.height / 2;
     const abs = new Map<NodeKey, Point>();
     for (const [k, v] of positions) abs.set(k, { x: v.x + cx, y: v.y + cy });
-    const boxes = new Map(model.nodes.map((n) => [n.key, nodeBox(n, 'panel')]));
-    setView({ zoom: panelFit(abs, boxes, size), panX: 0, panY: 0 });
+    setView(firstCamera(abs, model, size));
   };
   const onKey = (e: React.KeyboardEvent, n: ModelNode, el: Element) => {
     // Any key with the focus in the graph hides a hover preview; Esc does only that (D-942).
@@ -627,20 +661,8 @@ export function GraphPanel(p: GraphPanelProps) {
   const unknown = unknownHidden(hiddenTypes, knownTypes);
   const setType = (key: string, visible: boolean) => write({ hiddenTypes: visible ? hiddenTypes.filter((k) => k !== key) : [...hiddenTypes, key] });
   const setAll = (visible: boolean) => write({ hiddenTypes: typesAfterAll(hiddenTypes, knownTypes, visible) });
-  // §16.4: a Tegg rename or delete changes `preset` in every view of the vault that named it, in one write.
-  const onRenamed = (from: string, to: string | null) => {
-    const key = nameKey(from);
-    const fix = (v: GraphViewStateDto | undefined): GraphViewStateDto | undefined => {
-      if (!v || typeof v.preset !== 'string' || nameKey(v.preset) !== key) return v;
-      const { preset: _old, ...rest } = v;
-      void _old;
-      // §19.5: a view this touches goes through `nextGraphState` too.
-      return nextGraphState(rest as Record<string, unknown>, to === null ? {} : { preset: to });
-    };
-    p.onViews((g) => ({ ...g, ...(g.full ? { full: fix(g.full) } : {}), ...(g.panel ? { panel: fix(g.panel) } : {}) }));
-  };
-  const listed = presets?.state === 'unreadable' ? [] : presets?.presets ?? [];
-  const current = currentPreset(p.state ?? {}, listed);
+  /** D-2911: a stepper press; at a limit (or with the controls off) nothing. */
+  const stepBy = (dir: -1 | 1) => { if (triggerOff) return; const d = stepDepth(depth, dir); if (d !== null) setDepth(d); };
 
   // ------------------------------------------------------------------ to the full view (§15.5)
   const canOpenFull = state !== 'noFile' && state !== 'deleted' && !!centrePath;
@@ -656,86 +678,26 @@ export function GraphPanel(p: GraphPanelProps) {
   }, [model]);
   const openFull = (sel: NodeIdDto | null) => { if (canOpenFull) p.onOpenFull({ depth, select: sel }); };
 
-  // ------------------------------------------------------------------ R123's commands on the panel (R127, §17.5)
-  /** AP-968 (c): the popover a command opened closes with that command's layer; the focus returns where it was. */
-  const watchLayer = (returnTo: HTMLElement | null) => {
-    cmdLayer.current?.disconnect();
-    const layers = () => [...document.querySelectorAll('[data-preset-layer]')];
-    let seen = layers().length > 0;
-    // D-1157: the preset alert is a layer, but it stays up to 10 s after the command's own layer ended. Moving the
-    // focus while only the alert is shown (Tab to another control) means the user went on: the alert's expiry then
-    // neither closes the popover nor takes the focus back (D-1138 c; QA review of G3 in the panel). The flow's own
-    // focus return to the preset button (D-1138 a) is not such a move.
-    let moved = false;
-    const onIn = (e: FocusEvent) => {
-      const all = layers();
-      if (all.length === 0 || all.some((l) => l.getAttribute('role') !== 'alert')) return;
-      const el = e.target as Element | null;
-      if (!el || el === document.body || el.closest('[data-preset-layer]') || el.closest('[data-command="graph.preset.apply"]')) return;
-      moved = true;
-    };
-    const obs = new MutationObserver(() => {
-      if (layers().length) { seen = true; return; }
-      if (!seen) return;
-      obs.disconnect();
-      if (cmdLayer.current === obs) cmdLayer.current = null;
-      if (moved) return;
-      setFiltersOpen(false);
-      setTimeout(() => { if (returnTo?.isConnected) returnTo.focus(); }, 0);
-    });
-    const stop = obs.disconnect.bind(obs);
-    obs.disconnect = () => { stop(); document.removeEventListener('focusin', onIn, true); };
-    document.addEventListener('focusin', onIn, true);
-    obs.observe(document.body, { childList: true, subtree: true });
-    cmdLayer.current = obs;
-  };
-  const presetCommand = (id: GraphCommandId) => {
-    // After the palette gave the focus back (D-139).
-    setTimeout(() => {
-      const returnTo = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-      const wasOpen = filtersOpenRef.current;
-      const layered = id !== 'preset.update' && id !== 'preset.revert';
-      const act = (): boolean => {
-        const a = presetActions.current;
-        if (!a) return false;
-        if (!wasOpen && layered) watchLayer(returnTo);
-        if (id === 'preset.apply') a.openMenu(returnTo);
-        else if (id === 'preset.save') a.save();
-        else if (id === 'preset.update') a.update();
-        else if (id === 'preset.revert') a.revert();
-        else if (id === 'preset.rename') a.rename();
-        else if (id === 'preset.delete') a.remove();
-        return true;
-      };
-      if (wasOpen) { act(); return; }
-      if (triggerOff) return;
-      noAutoFocus.current = true;
-      setFiltersOpen(true);
-      let tries = 0;
-      const step = () => { if (!act() && ++tries < 30) requestAnimationFrame(step); };
-      requestAnimationFrame(step);
-    }, 0);
-  };
+  // ------------------------------------------------------------------ the shell's commands on the panel (R127, §20.5)
   if (p.commandRef) {
     p.commandRef.current = {
       depth: (d) => setDepth(d),
       openFull: () => openFull(selectedId()),
       command: (id) => {
         if (id === 'depth1' || id === 'depth2' || id === 'depth3') setDepth(Number(id.slice(5)) as 1 | 2 | 3);
-        else if (id.startsWith('preset.')) presetCommand(id);
       },
-      status: () => ({ stored: !!current, modified: isModified(p.state ?? {}, current), file: presets?.state ?? 'missing' }),
-      state: () => (state === 'broken' ? 'loading' : state), // D-2903: no graph drawn, presets still offered
+      status: () => ({}), // §20.5: App adds `state` from `state()` (D-1145)
+      state: () => (state === 'broken' ? 'loading' : state), // D-2903: no graph drawn
     };
   }
-  useEffect(() => () => { if (p.commandRef) p.commandRef.current = null; cmdLayer.current?.disconnect(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
+  useEffect(() => () => { if (p.commandRef) p.commandRef.current = null; /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, []);
 
   // ------------------------------------------------------------------ zoom and pan (D-985, D-1031)
   // D-1169: a plain wheel pans, a ⌘- or ctrl-wheel and a pinch zoom around the pointer, and neither the tab panel nor
   // the note behind scrolls; any wheel over the canvas hides a hover popover at once (R126).
   useEffect(() => installCanvasInput({ box: () => canvasBox.current, setView, onInput: () => hover.cancel() }), [hover]);
 
-  // ------------------------------------------------------------------ the `Depth and filters` popover (R114, R125)
+  // ------------------------------------------------------------------ the `Filters` popover (R252, §20.2)
   const triggerOff = state === 'noLinks' || state === 'noFile' || state === 'deleted' || !!p.pending;
   const placePopover = useCallback(() => {
     const tr = triggerRef.current, pop = popover.current;
@@ -749,28 +711,17 @@ export function GraphPanel(p: GraphPanelProps) {
   }, []);
   useLayoutEffect(() => { if (filtersOpen) placePopover(); });
   useEffect(() => {
-    if (!filtersOpen) {
-      presetActions.current = null;
-      cmdLayer.current?.disconnect();
-      cmdLayer.current = null;
-      return;
-    }
-    loadPresets(); // §17.3: each opening re-reads the file, so the panel's base is never stale
-    if (noAutoFocus.current) noAutoFocus.current = false;
-    else {
-      // At once, so a key pressed right after the opening goes on from the radio (FR-UX-03 AC-38).
-      radioRef.current?.focus({ preventScroll: true });
-    }
+    if (!filtersOpen) return;
+    // D-2931: at once on `All`, so a key pressed right after the opening goes on from there.
+    allRef.current?.focus({ preventScroll: true });
     const onDown = (e: PointerEvent) => {
       if (popover.current?.contains(e.target as Node) || triggerRef.current?.contains(e.target as Node)) return;
-      // A press inside a preset layer (the menu, the Save dialog, the delete confirm) is not a click outside (R125).
-      if ((e.target as Element | null)?.closest?.('[data-preset-layer]')) return;
+      // §20.2.2: a pointer-down outside closes it and returns the focus to `Filters`.
       setFiltersOpen(false);
+      setTimeout(() => triggerRef.current?.focus({ preventScroll: true }), 0);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      // The preset control's layers close one at a time first (FR-GRP-02 AC-33).
-      if (document.querySelector('[data-preset-layer]')) return;
       e.preventDefault();
       e.stopPropagation();
       setFiltersOpen(false);
@@ -786,22 +737,23 @@ export function GraphPanel(p: GraphPanelProps) {
   useEffect(() => {
     if (!triggerOff || !filtersOpenRef.current) return;
     // AP-968 (b): the trigger turning aria-disabled with the focus inside puts the focus on the trigger (D-130).
-    const inside = !!popover.current?.contains(document.activeElement) || !!document.activeElement?.closest?.('[data-preset-layer]');
+    const inside = !!popover.current?.contains(document.activeElement);
     setFiltersOpen(false);
     if (inside) setTimeout(() => triggerRef.current?.focus(), 0);
   }, [triggerOff]);
   useEffect(() => {
     if (!p.focusTrigger || p.focusTrigger <= focusSeen) return;
     const tick = p.focusTrigger;
-    const id = setTimeout(() => { focusSeen = tick; triggerRef.current?.focus(); }, 0);
+    // D-2919: the stepper's first enabled button: `More depth` at depth 1, else `Less depth`.
+    const id = setTimeout(() => { focusSeen = tick; (depthRef.current === 1 ? moreRef : lessRef).current?.focus(); }, 0);
     return () => clearTimeout(id);
   }, [p.focusTrigger]);
 
   // ------------------------------------------------------------------ what to show
   const centreNode = res?.nodes.find((n) => n.depth === 0) ?? null;
   const title = centreNode ? displayTitle(centreNode) : (p.centre.title || (centrePath ? stemOf(centrePath) : ''));
-  const hidden = res && (state === 'graph' || state === 'allHidden' || state === 'tooMany') ? res.hidden : 0;
-  const tText = triggerText(depth, hidden);
+  // D-2917: the hidden types counted against the `Types` rows (kept while loading).
+  const hiddenK = hiddenTypeCount(res?.typeCounts ?? lastCounts, hiddenTypes);
   const keys = SHORTCUTS.find((s) => s.command === 'graph.open')?.keys ?? '';
   const needsObject = canOpenFull ? undefined : t('cmd.needsObject');
   const canvasName = state === 'noLinks' ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
@@ -817,10 +769,24 @@ export function GraphPanel(p: GraphPanelProps) {
   return (
     <div ref={root} role="tabpanel" aria-label={t('tab.graph')} className="panel-body graph-panel">
       <div className="graph-panel-toolbar">
-        <button type="button" tabIndex={0} ref={triggerRef} className="graph-panel-trigger" aria-label={t('graph.panel.filters')} aria-haspopup="dialog"
-          aria-expanded={filtersOpen} aria-description={tText} aria-disabled={triggerOff ? 'true' : undefined}
-          onClick={() => { if (!triggerOff) setFiltersOpen((o) => !o); }}>
-          {tText}
+        <div role="group" aria-label={t('graph.depth')} className="graph-stepper" data-graph-stepper="">
+          <button type="button" tabIndex={0} ref={lessRef} data-command="graph.panel.lessDepth" aria-label={t('graph.panel.lessDepth')} title={t('graph.panel.lessDepth')}
+            aria-disabled={triggerOff || depth === 1 ? 'true' : undefined} onClick={(e) => { e.currentTarget.focus(); stepBy(-1); }}>
+            <Icon name="minus" size={14} />
+          </button>
+          <span role="status" aria-live="polite" data-graph-depth-status="" className="graph-depth-status">{t('graph.panel.depthValue', { depth })}</span>
+          <button type="button" tabIndex={0} ref={moreRef} data-command="graph.panel.moreDepth" aria-label={t('graph.panel.moreDepth')} title={t('graph.panel.moreDepth')}
+            aria-disabled={triggerOff || depth === 3 ? 'true' : undefined} onClick={(e) => { e.currentTarget.focus(); stepBy(1); }}>
+            <Icon name="plus" size={14} />
+          </button>
+        </div>
+        <button type="button" tabIndex={0} ref={triggerRef} className="graph-panel-filters" data-command="graph.filters" data-graph-filters-button=""
+          aria-label={t('graph.filtersButton')} title={t('graph.filtersButton')} aria-haspopup="dialog" aria-expanded={filtersOpen}
+          aria-description={hiddenK > 0 ? t('graph.panel.typesHidden', { count: hiddenK }, fmt) : undefined} aria-disabled={triggerOff ? 'true' : undefined}
+          onClick={(e) => { if (triggerOff) return; e.currentTarget.focus(); setFiltersOpen((o) => !o); }}>
+          <Icon name="filter" size={14} />
+          {hiddenK > 0 && <span className="graph-filter-count" data-graph-filter-count="" aria-hidden="true">{fmt(hiddenK)}</span>}
+          <Icon name="chevron-down" size={12} />
         </button>
         <span className="graph-panel-spacer" />
         {/* As in G2, no explicit tab stop (WebKit's Tab skips it; ⌘⇧G and the palette reach it): ⇧Tab from the canvas
@@ -832,15 +798,14 @@ export function GraphPanel(p: GraphPanelProps) {
         </button>
       </div>
       {filtersOpen && (
-        <div ref={popover} role="dialog" aria-modal="false" aria-label={t('graph.panel.filters')} className="graph-filters graph-panel-popover"
+        <div ref={popover} role="dialog" aria-modal="false" aria-label={t('graph.filtersButton')} className="graph-filters graph-panel-popover" data-graph-filters-popover=""
           style={{ left: popPos?.left ?? -9999, top: popPos?.top ?? 0, width: POPOVER_W }}>
-          <GraphFilters {...filterProps} variant="popover" depth={depth} onDepth={setDepth} radioRef={radioRef}
-            preset={<PresetControl view="panel" state={presets} onState={presetState} graph={p.state ?? {}} onApply={p.onState} onRenamed={onRenamed} actionsRef={presetActions} />} />
+          <GraphFilters {...filterProps} variant="popover" allRef={allRef} />
         </div>
       )}
       <div ref={canvasBox} className="graph-panel-canvas">
         {showCanvas && (
-          <GraphCanvas model={model!} positions={positions} size={size!} view={view} onView={setView} scale="panel"
+          <GraphCanvas model={model!} positions={positions} size={size!} layoutSize={laidSize ?? undefined} view={view} onView={setView} scale="panel"
             selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName}
             help={t('graph.canvas.help')} describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
             onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}

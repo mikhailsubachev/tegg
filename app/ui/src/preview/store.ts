@@ -158,6 +158,17 @@ export function close(reason: CloseReason): void {
   if (reason === 'esc' || reason === 'button') returnFocusOf(c);
 }
 
+let placer: (() => void) | null = null;
+/** Set by the mounted popover: its placement against the anchor's current box. */
+export function setPlacer(f: (() => void) | null): void {
+  placer = f;
+}
+/** Slice GP (v1-graph §20.3.3): re-runs the open popover's placement against its anchor's current box (no-op without a
+ *  popover). */
+export function repositionPreview(): void {
+  if (current) placer?.();
+}
+
 export function returnFocusOf(c: Current): void {
   if (c.opts.returnFocus) { c.opts.returnFocus(); return; }
   if ('el' in c.anchor && c.anchor.el.isConnected) c.anchor.el.focus({ preventScroll: true });
