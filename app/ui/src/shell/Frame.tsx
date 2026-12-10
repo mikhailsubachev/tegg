@@ -423,7 +423,8 @@ export function ContextPanel({ tab, onTab, backlinks, related, graph, width, roo
     onWidth(clamp(next));
   };
   return (
-    <aside className="context-panel" aria-label={t('frame.contextPanel')} data-preview-side="left" style={{ width: drawn }}>
+    <aside className="context-panel" aria-label={t('frame.contextPanel')} data-preview-side="left" style={{ width: drawn }}
+      data-resizing={dragging !== null ? '' : undefined}>
       <div role="separator" tabIndex={0} className="panel-resizer" aria-label={t('panel.resize')} aria-orientation="vertical"
         aria-valuemin={min} aria-valuemax={max} aria-valuenow={drawn}
         onKeyDown={onKey}

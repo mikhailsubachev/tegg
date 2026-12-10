@@ -156,15 +156,18 @@ export function GraphPage(p: GraphPageProps) {
   const filterKey = JSON.stringify([hiddenTypes, sizeByLinks]);
   const shownFilters = useRef<string | null>(null);
   const sizeReady = !!size;
+  const sizeNow0 = useRef(size);
+  sizeNow0.current = size;
   useEffect(() => {
-    if (!result || !size || !model) return;
+    if (!result || !sizeNow0.current || !model) return;
     stopGlide();
     // The canvas as it is now (a banner that comes with the result shortens it in the same commit): never laid out for
     // the old box and then again by the resize rule (§20.4.7).
     const cb = canvasBox.current;
+    let size = sizeNow0.current;
     if (cb && cb.clientWidth > 0 && cb.clientHeight > 0 && (cb.clientWidth !== size.width || cb.clientHeight !== size.height)) {
-      setSize({ width: cb.clientWidth, height: cb.clientHeight });
-      return;
+      size = { width: cb.clientWidth, height: cb.clientHeight };
+      setSize(size);
     }
     const json = JSON.stringify(result);
     const markMode = model.nodes[0]?.mode ?? 'tile';
@@ -284,9 +287,16 @@ export function GraphPage(p: GraphPageProps) {
   }, [model, positions]);
   // The preview closed by itself (its close button): the selection goes too.
   const hadPreview = useRef(false);
+  const paletteSel = useRef<NodeKey | null>(null);
   useEffect(() => {
     if (preview.current) hadPreview.current = true;
-    else if (hadPreview.current) { hadPreview.current = false; if (selected) setSelected(null); }
+    else if (hadPreview.current) {
+      hadPreview.current = false;
+      // The focus left the page (the palette opened over it): `Graph: Recenter` from there still acts on this node.
+      const away = !root.current?.contains(document.activeElement);
+      paletteSel.current = away && selected ? selected : null;
+      if (selected) setSelected(null);
+    }
   }, [preview.current]);
   // A live update or a filter change: the selected node's lines follow (D-982).
   const shownLines = useRef('');
@@ -506,7 +516,11 @@ export function GraphPage(p: GraphPageProps) {
   };
   p.statusRef.current = () => ({});
   p.commandRef.current = (id) => {
-    if (id === 'recenter') recenter();
+    if (id === 'recenter') {
+      if (!selected && paletteSel.current) pressedSel.current = paletteSel.current;
+      paletteSel.current = null;
+      recenter();
+    }
     else setDepth(Number(id.slice(5)) as 1 | 2 | 3);
   };
 

@@ -389,7 +389,9 @@ export function GraphPanel(p: GraphPanelProps) {
     if (!size || !laidRef.current) return;
     if (size.width === laidRef.current.width && size.height === laidRef.current.height) { window.clearTimeout(relayoutTimer.current); return; }
     window.clearTimeout(relayoutTimer.current);
-    relayoutTimer.current = window.setTimeout(() => {
+    // §20.4.7 (FR-GRP-01 AC-72 (2)): while the panel's edge is still dragged the offsets stay; the relayout comes
+    // RELAYOUT_DELAY after the drag ends.
+    const run = () => {
       const m = modelNow.current, s = sizeNow.current, laid = laidRef.current;
       if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
       stopGlide();
@@ -412,7 +414,13 @@ export function GraphPanel(p: GraphPanelProps) {
         gliding.current = ms < GLIDE_MS ? requestAnimationFrame(frame) : 0;
       };
       frame();
-    }, RELAYOUT_DELAY);
+    };
+    if (canvasBox.current?.closest('[data-resizing]')) {
+      const up = () => { window.clearTimeout(relayoutTimer.current); relayoutTimer.current = window.setTimeout(run, RELAYOUT_DELAY); };
+      window.addEventListener('pointerup', up, { capture: true, once: true });
+      return () => window.removeEventListener('pointerup', up, { capture: true });
+    }
+    relayoutTimer.current = window.setTimeout(run, RELAYOUT_DELAY);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size?.width, size?.height]);
   useEffect(() => () => { window.clearTimeout(relayoutTimer.current); stopGlide(); }, []);
@@ -803,7 +811,7 @@ export function GraphPanel(p: GraphPanelProps) {
           <GraphFilters {...filterProps} variant="popover" allRef={allRef} />
         </div>
       )}
-      <div ref={canvasBox} className="graph-panel-canvas">
+      <div ref={canvasBox} className="graph-panel-canvas" data-graph-canvas="">
         {showCanvas && (
           <GraphCanvas model={model!} positions={positions} size={size!} layoutSize={laidSize ?? undefined} view={view} onView={setView} scale="panel"
             selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName}
