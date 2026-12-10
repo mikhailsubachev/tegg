@@ -402,6 +402,7 @@ test('fr_lnk_12_ac24_full_view_hover_popover_with_the_panels_grace', async ({ pa
   await click(fitBtn(page), 'Fit to screen');
   await tick(page, 300);
   await clickNode(page, P.rozpocet);
+  await tick(page, 300); // D-2939 BP-29: the paused clock moves on after the click, so the open can run
   assert.ok(await routeReady(core, `note/${P.rozpocet}`, 4000), '(7) a click on Rozpočet opens it');
   assert.equal((await callsOf(core, 'nav_opened')).length, 1, 'one nav_opened');
 });

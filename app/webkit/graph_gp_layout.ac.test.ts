@@ -118,16 +118,21 @@ test('fr_grp_01_ac69_drawing_fills_the_canvas', async ({ browser }) => {
       const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
       await panel(p, c, w);
       const f = await fillOnScreen(p, 12, graphPanel(p));
+      // D-2939 BP-20: in the panel up to 288 px wide, a ring-only graph (the centre and its depth-1 ring) fills ≥ 75 % of
+      // the width; the height stays ≥ 80 %.
+      const ringOnly = w <= 288 && c.depth === 1;
       if (w < 288) {
-        // D-2937 BP-3: below 288 px the fill binds the height only: ≥ 80 % of the height, inside the margin vertically.
+        // D-2937 BP-3: below 288 px the fill binds the height only: ≥ 80 % of the height, inside the margin vertically
+        // (and, for a ring-only graph, ≥ 75 % of the width, D-2939).
         const cr = f.canvas, u = f.union;
         const vInside = !!cr && !!u && u.t >= cr.t + 12 - 0.5 && u.b <= cr.b - 12 + 0.5;
         if (!(f.height >= 0.8 && vInside)) bad.push(`panel ${w} ${label(c)}: height ${f.height.toFixed(2)} (BP-3), inside vertically ${vInside}`);
-      } else if (!(f.width >= 0.8 && f.height >= 0.8 && f.inside)) bad.push(`panel ${w} ${label(c)}: ${f.width.toFixed(2)} × ${f.height.toFixed(2)}, outside ${JSON.stringify(f.outside.slice(0, 3))}`);
+        if (ringOnly && !(f.width >= 0.75)) bad.push(`panel ${w} ${label(c)}: ring-only width ${f.width.toFixed(2)} (< 0.75, D-2939)`);
+      } else if (!(f.width >= (ringOnly ? 0.75 : 0.8) && f.height >= 0.8 && f.inside)) bad.push(`panel ${w} ${label(c)}: ${f.width.toFixed(2)} × ${f.height.toFixed(2)} (width ≥ ${ringOnly ? 0.75 : 0.8}), outside ${JSON.stringify(f.outside.slice(0, 3))}`);
       await p.close();
     }
   }
-  assert.deepEqual(bad, [], 'the union covers ≥ 80 % × 80 % and lies inside with the fit margin (R254)');
+  assert.deepEqual(bad, [], 'the union covers ≥ 80 % × 80 % (≥ 75 % of the width for a ring-only graph in the panel up to 288 px, D-2939) and lies inside with the fit margin (R254)');
 });
 
 test('fr_grp_01_ac69_drawing_fills_the_canvas_four_or_fewer', async ({ page, browser }) => {
