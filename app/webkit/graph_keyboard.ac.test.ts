@@ -8,9 +8,10 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  P, callsOf, canvas, click, clickNode, depthBtn, drawn, eventually, fitBtn, focused, graphHeading, graphRoute, headingIs, markBox, marks, must,
-  nameField, nfc, nodeDescription, nodeOf, openGraph, openBtn, openPresetMenu, menuItem, positions, presetBtn, previewCol, routeReady, seen, sizeBox,
-  sleep, startGraph, tabStops, tokenColour, typeBox, waitDrawn, zoomIn,
+  P, callsOf, canvas, click, clickNode, depthBtn, drawn, eventually, fitBtn, focused, graphHeading, graphRoute,
+  headingIs, markBox, marks, must, nfc, nodeDescription, nodeOf, openGraph, openBtn, positions, previewCol,
+  previewDialogs, previewOf, routeReady, seen, sizeBox, sleep, startGraph, tabStops, tokenColour, typeBox, waitDrawn,
+  zoomIn,
 } from './graph-helpers';
 import { description } from './capture-helpers';
 
@@ -105,7 +106,7 @@ test('fr_ux_03_ac23_arrow_keys_follow_the_direction_rule', async ({ page }) => {
   assert.equal((await focused(page)).key, edge, 'an arrow with no candidate leaves the focus');
   assert.deepEqual(await routeMarks(core), route0, 'and the route unchanged');
   assert.deepEqual(await selected(page), [], 'moving the focus never selects');
-  assert.ok(!(await seen(previewCol(page).locator('[data-preview-path]'), 300)), 'never previews');
+  assert.ok(!(await seen(previewDialogs(page), 300)), 'never previews');
   assert.equal(await core.writes(), 0, 'never writes');
   for (let i = 0; i < 8; i++) await click(zoomIn(page), 'Zoom in').catch(() => {});
   const box = (await (await must(canvas(page), 'the canvas')).boundingBox())!;
@@ -130,8 +131,9 @@ test('fr_ux_03_ac24_return_keys_on_a_focused_node', async ({ page }) => {
   await focusNode(page, P.rozpocet);
   await page.keyboard.press('Enter');
   assert.deepEqual(await eventually(() => selected(page), (s) => s.length > 0, 1500), [nfc(P.rozpocet)], 'click mode: ⏎ selects Rozpočet (data-selected)');
-  await must(previewCol(page).locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), 'and the column previews it');
-  assert.equal((await focused(page)).key, nfc(P.rozpocet), 'the focus stays on the node (AP-935)');
+  await must(previewOf(page, P.rozpocet), 'and the popover previews it');
+  // D-2937 BP-15: the focus moves into the popover (FR-UX-03 AC-69, D-2929).
+  assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"][data-preview-path]')), true, 'the focus is in the popover (FR-UX-03 AC-69)');
   const pages = page.context().pages().length;
   await page.keyboard.press('Meta+Enter');
   assert.ok(await routeReady(core, `note/${P.rozpocet}`, 4000), '⌘⏎ opens note/Projekty/Rozpočet 2027.md');
@@ -158,7 +160,7 @@ for (const mode of ['hover', 'off'] as const) {
     const core = await openGraph(page, P.plan, { previewMode: mode });
     await focusNode(page, P.rozpocet);
     await page.keyboard.press('Alt+Space');
-    await must(previewCol(page).locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), `${mode}: ⌥Space previews in the column`);
+    await must(previewOf(page, P.rozpocet), `${mode}: ⌥Space previews in the column`);
     await page.keyboard.press('Escape');
     await focusNode(page, P.rozpocet);
     await page.keyboard.press('Enter');
@@ -217,7 +219,7 @@ test('fr_ux_03_ac26_escape_closes_then_leaves', async ({ page }) => {
   const r0 = (await routeMarks(core)).length;
   await page.keyboard.press('Escape');
   assert.deepEqual(await eventually(() => selected(page), (s) => s.length === 0, 1500), [], 'Esc clears the selection');
-  await must(previewCol(page).getByText('Click a node to preview it', { exact: true }), 'the column\'s empty state');
+  assert.equal(await previewDialogs(page).count(), 0, 'no preview popover: the column and its empty state are gone (D-2915)');
   assert.equal((await focused(page)).key, nfc(P.rozpocet), 'the focus stays on Rozpočet');
   await page.keyboard.press('Escape');
   const f = await focused(page);
@@ -247,16 +249,9 @@ test('fr_ux_03_ac27_single_keys_only_with_focus_in_the_graph', async ({ page }) 
     assert.equal((await routeMarks(core)).length, r0, `${what}: no centring`);
     assert.equal((await focused(page)).key, null, `${what}: no move between nodes`);
   };
-  const preset = await must(presetBtn(page), 'the preset button');
-  await preset.focus();
-  await quiet('the preset button');
-  await openPresetMenu(page);
-  await click(menuItem(page, 'Save as new preset…'), 'Save as new preset…');
-  const name = await must(nameField(page), 'the Save dialog\'s `Name`');
-  await name.focus();
-  await page.keyboard.type('C+0');
-  assert.equal(await name.inputValue(), 'C+0', 'typing `C+0` in `Name` gives `C+0`');
-  await page.keyboard.press('Escape');
+  // Slice GP (FR-UX-03 AC-27 changed; D-2913, D-2915; AC-Test-Change approved by the owner): the preset button and the
+  // Save dialog's `Name` field are gone; a button of the popover stays.
+  void quiet;
   for (const [what, loc] of [['a depth button', depthBtn(page, 2)], ['a type checkbox', typeBox(page, 'Pages')], ['Zoom in', zoomIn(page)]] as const) {
     const el = await must(loc, what);
     await el.focus();
@@ -266,11 +261,11 @@ test('fr_ux_03_ac27_single_keys_only_with_focus_in_the_graph', async ({ page }) 
     assert.equal((await focused(page)).key, null, `${what}: the arrows never move between nodes`);
   }
   await clickNode(page, P.zapis);
-  const col = await must(openBtn(page, 'Zápis z porady'), 'a button of the preview column');
+  const col = await must(openBtn(page, 'Zápis z porady'), 'a button of the preview popover');
   await col.focus();
   await page.keyboard.press('c');
   await sleep(150);
-  assert.equal((await routeMarks(core)).length, r0, 'a column button: `C` never centres');
+  assert.equal((await routeMarks(core)).length, r0, 'a popover button: `C` never centres');
   await focusNode(page, P.rozpocet);
   const s1 = await scale(page);
   for (const key of ['Meta+c', 'Meta+0', 'Alt+ArrowLeft']) await page.keyboard.press(key);

@@ -29,7 +29,7 @@ afterEach(async () => {
 
 /** R117: the keys G2 adds, with their English text. */
 const R117: [string, string][] = [
-  ['graph.panel.filters', 'Depth and filters'], ['graph.panel.trigger', 'Depth {depth}'],
+  ['graph.panel.filters', 'Depth and filters'], // GP (R256): no graph.panel.trigger
   ['graph.panel.filtersNote', 'Remembered for the panel; the full view keeps its own.'], ['graph.panel.openFull', 'Open full view'],
   ['graph.panel.openFullShortcut', 'Open full view ({shortcut})'], ['graph.panel.loading', 'Loading…'], ['graph.panel.tooMany', 'Too many to show here'],
   ['graph.panel.tooManyCount', '{count} objects at depth {depth}'], ['graph.panel.noFile', 'The graph appears once this note is saved.'],
@@ -38,11 +38,13 @@ const R117: [string, string][] = [
 /** R117's plural keys (D-133). */
 const PLURALS: [string, Record<string, string | number>, string][] = [
   ['graph.panel.footer', { count: 1 }, '1 object · click a node to preview'], ['graph.panel.footer', { count: 10 }, '10 objects · click a node to preview'],
-  ['graph.panel.triggerHidden', { depth: 1, count: 2 }, 'Depth 1 · 2 hidden'], ['graph.panel.triggerHidden', { depth: 2, count: 1 }, 'Depth 2 · 1 hidden'],
+  ['graph.panel.typesHidden', { count: 2 }, '2 types hidden'], ['graph.panel.typesHidden', { count: 1 }, '1 type hidden'], // GP (R256)
 ];
 // Slice "G3 in the panel" (R128, AP-964 = D-1134, AC-test change AP-974 = D-1144): the two footer keys per mode.
 const R128_KEYS = ['graph.panel.footerHover', 'graph.panel.footerOff'];
-const G2_KEYS = new Set([...R117.map(([k]) => k), ...PLURALS.map(([k]) => k), ...R128_KEYS]);
+// Slice GP (R256; D-2937 BP-5): the panel's depth stepper adds three keys.
+const GP_KEYS = ['graph.panel.lessDepth', 'graph.panel.moreDepth', 'graph.panel.depthValue'];
+const G2_KEYS = new Set([...R117.map(([k]) => k), ...PLURALS.map(([k]) => k), ...R128_KEYS, ...GP_KEYS]);
 const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k]));
 
 test('nfr_oth_02_ac13_panel_graph_strings_in_the_catalog', async () => {
@@ -68,16 +70,17 @@ test('nfr_oth_02_ac13_panel_graph_strings_in_the_catalog', async () => {
 test('nfr_oth_02_ac13_panel_graph_strings_in_the_catalog_czech_plurals', async () => {
   const { cat } = await mods();
   const en = cat.en as Record<string, unknown>;
-  for (const k of ['graph.panel.footer', 'graph.panel.triggerHidden']) assert.ok(k in en, `catalog key ${k}`);
+  for (const k of ['graph.panel.footer', 'graph.panel.typesHidden']) assert.ok(k in en, `catalog key ${k}`);
   cat.setCatalog({
     ...en,
     'graph.panel.footer': { one: '{count} objekt · klikněte na uzel', few: '{count} objekty · klikněte na uzel', other: '{count} objektů · klikněte na uzel' },
-    'graph.panel.triggerHidden': { one: 'Hloubka {depth} · {count} skrytý', few: 'Hloubka {depth} · {count} skryté', other: 'Hloubka {depth} · {count} skrytých' },
+    'graph.panel.typesHidden': { one: '{count} typ skrytý', few: '{count} typy skryté', other: '{count} typů skrytých' },
   }, 'cs');
   assert.deepEqual([1, 3, 5].map((n) => cat.t('graph.panel.footer', { count: n })),
     ['1 objekt · klikněte na uzel', '3 objekty · klikněte na uzel', '5 objektů · klikněte na uzel'], 'graph.panel.footer: one, few, other (Intl.PluralRules)');
-  assert.deepEqual([1, 3, 5].map((n) => cat.t('graph.panel.triggerHidden', { depth: 2, count: n })),
-    ['Hloubka 2 · 1 skrytý', 'Hloubka 2 · 3 skryté', 'Hloubka 2 · 5 skrytých'], 'graph.panel.triggerHidden: one, few, other');
+  // Slice GP (R256; D-2911; AC-Test-Change approved by the owner): graph.panel.triggerHidden → graph.panel.typesHidden.
+  assert.deepEqual([1, 3, 5].map((n) => cat.t('graph.panel.typesHidden', { count: n })),
+    ['1 typ skrytý', '3 typy skryté', '5 typů skrytých'], 'graph.panel.typesHidden: one, few, other');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-03 AC-21

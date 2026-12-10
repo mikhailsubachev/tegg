@@ -39,13 +39,22 @@ export const targetOf = (n: GraphNodeDto): PreviewTarget => (n.typeKey === 'tag'
   ? { kind: 'tag', key: n.tagKey ?? n.title, path: n.path ?? '', fragment: null }
   : { kind: 'note', path: n.path ?? '', fragment: null });
 
-/** Slice GR-1 (v1-graph §19.5, D-2855): the next stored state of one view: `prev` without `view` and `hiddenKinds`
- *  (other unknown keys kept, §5), then `patch`. A patch key set to `undefined` removes that key (Default's `preset`). */
-export function nextGraphState(prev: Record<string, unknown> | undefined, patch: Partial<Pick<GraphViewStateDto, 'depth' | 'hiddenTypes' | 'sizeByLinks' | 'preset'>>): GraphViewStateDto {
+/** Slice GR-1 (v1-graph §19.5, D-2855) and slice GP (§20.6, D-2930): the next stored state of one view: `prev` without
+ *  `view`, `hiddenKinds` and `preset` (other unknown keys kept, §5), then `patch` (a `preset` in it isn't stored). */
+export function nextGraphState(prev: Record<string, unknown> | undefined, patch: Partial<Pick<GraphViewStateDto, 'depth' | 'hiddenTypes' | 'sizeByLinks'>>): GraphViewStateDto {
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(prev ?? {})) if (k !== 'view' && k !== 'hiddenKinds') out[k] = v;
+  const dropped = new Set(['view', 'hiddenKinds', 'preset']);
+  for (const [k, v] of Object.entries(prev ?? {})) if (!dropped.has(k)) out[k] = v;
   for (const [k, v] of Object.entries(patch)) {
+    if (dropped.has(k)) continue;
     if (v === undefined) delete out[k]; else out[k] = v;
   }
   return out as GraphViewStateDto;
+}
+
+/** Slice GP (§20.4.6): false when every path is under `.tegg/` and none under `.tegg/types/` (a live change that doesn't
+ *  concern the graph re-asks nothing; FR-SYN-03 AC-50). */
+export function graphRelevant(paths: string[]): boolean {
+  if (!paths.length) return true;
+  return paths.some((p) => { const n = p.normalize('NFC'); return !n.startsWith('.tegg/') || n.startsWith('.tegg/types/'); });
 }

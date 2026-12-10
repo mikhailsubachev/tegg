@@ -107,8 +107,6 @@
     "allow-backup-reveal",
     "allow-graph-neighbourhood",
     "allow-graph-among",
-    "allow-graph-presets-get",
-    "allow-graph-presets-apply",
     "allow-pins-get",
     "allow-pins-apply",
     "allow-index-related",

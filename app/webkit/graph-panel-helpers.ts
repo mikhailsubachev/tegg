@@ -7,7 +7,7 @@ import type { Locator, Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { type UiStateDto } from '../ui/test/fake-core';
 import {
-  P, VAULT_PATH, click, edgeInfos, edgeTier, graphLabels, markBoxes, ringCentre, escRe, eventually, flat, must, nfc, nodeOf, presetsVault, seen, startGraph, textOf, waitDrawn, type FakeCoreHandle, type GraphState,
+  P, VAULT_PATH, click, edgeInfos, edgeTier, graphLabels, markBoxes, ringCentre, escRe, eventually, flat, must, nfc, nodeOf, presetsVault, seen, sleep, startGraph, textOf, waitDrawn, type FakeCoreHandle, type GraphState,
   type Row, type StartGraph,
 } from './graph-helpers';
 import { goToQuery, mustBeOn } from './helpers';
@@ -74,15 +74,13 @@ export const backlinksTab = (page: Page) => ctxPanel(page).getByRole('tab', { na
 export const graphPanel = (page: Page) => ctxPanel(page).getByRole('tabpanel', { name: /^⟦?Graph⟧?$/ });
 export const GP = graphPanel;
 export const pCanvas = (page: Page) => graphPanel(page).getByRole('group', { name: /^⟦?Local graph: / });
-// The pseudo-locale (NFR-OTH-02) wraps the names in ⟦…⟧, as `pViewGroup` did (slice GR-1, NFR-OTH-02 AC-31).
-export const trigger = (page: Page) => graphPanel(page).getByRole('button', { name: /^⟦?Depth and filters⟧?$/ });
-export const popover = (page: Page) => page.getByRole('dialog', { name: /^⟦?Depth and filters⟧?$/ });
-export const depthRadios = (page: Page) => popover(page).getByRole('radiogroup', { name: 'Depth', exact: true });
-export const depthRadio = (page: Page, d: 1 | 2 | 3) => depthRadios(page).getByRole('radio', { name: String(d), exact: true });
+// Slice GP (R252; D-2911): the `Depth and filters` trigger and its `Depth` radiogroup are gone. `trigger` is the panel's
+// `Filters` button and `popover` its types-only `dialog` `Filters`; the depth is the stepper's (`stepper`, `depthStatus`).
+// The pseudo-locale (NFR-OTH-02) wraps the names in ⟦…⟧.
+export const trigger = (page: Page) => graphPanel(page).getByRole('button', { name: /^⟦?Filters⟧?$/ });
+export const popover = (page: Page) => page.getByRole('dialog', { name: /^⟦?Filters⟧?$/ });
 export const pTypes = (page: Page) => popover(page).getByRole('group', { name: 'Types', exact: true });
-export const pKinds = (page: Page) => popover(page).getByRole('group', { name: 'Connections', exact: true });
 export const pTypeBox = (page: Page, plural: string) => pTypes(page).getByRole('checkbox', { name: new RegExp(`^${plural.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`) });
-export const pKindBox = (page: Page, label: 'Links' | 'Relations' | 'Embeds' | 'Tags') => pKinds(page).getByRole('checkbox', { name: label, exact: true });
 export const pAll = (page: Page) => pTypes(page).getByRole('button', { name: 'All', exact: true });
 export const pNone = (page: Page) => pTypes(page).getByRole('button', { name: 'None', exact: true });
 export const pSizeBox = (page: Page) => popover(page).getByRole('checkbox', { name: 'Size nodes by links', exact: true });
@@ -108,9 +106,9 @@ export async function footerText(page: Page, ms = 1000): Promise<string> {
 export async function footerIs(page: Page, want: string, ms = 3000): Promise<boolean> {
   return (await eventually(() => footerText(page, 100), (t) => t === want, ms)) === want;
 }
-/** The trigger's visible text (`Depth <d>` or `Depth <d> · <n> hidden`). */
+/** GP (R252): the stepper's status text (`Depth <d>`); the hidden types count is on `Filters` (`filtersBadge`). */
 export async function triggerText(page: Page, ms = 2000): Promise<string> {
-  return (await textOf(trigger(page), ms)).replace(/\s*·\s*/g, ' · ');
+  return (await textOf(graphPanel(page).getByRole('group', { name: /^⟦?Depth⟧?$/ }).getByRole('status'), ms)).replace(/\s*·\s*/g, ' · ');
 }
 export async function triggerIs(page: Page, want: string, ms = 3000): Promise<boolean> {
   return (await eventually(() => triggerText(page, 200), (t) => t === want, ms)) === want;
@@ -119,16 +117,27 @@ export async function triggerIs(page: Page, want: string, ms = 3000): Promise<bo
 export async function panelText(page: Page): Promise<string> {
   return flat(await graphPanel(page).innerText().catch(() => ''));
 }
-/** Opens the popover (if it isn't open) through the trigger. */
+/** Opens the `Filters` popover (if it isn't open). */
 export async function openPopover(page: Page) {
   if (await seen(popover(page), 100)) return;
-  await click(trigger(page), 'button "Depth and filters"');
-  await must(popover(page), 'dialog "Depth and filters"');
+  await click(trigger(page), 'button "Filters"');
+  await must(popover(page), 'dialog "Filters"');
 }
-/** Chooses a depth in the popover and waits until `n` nodes are drawn in the panel (when `n` is given). */
+/** GP (R252): sets the panel's depth with the stepper (`More depth` / `Less depth`, one press per step) and waits until
+ *  `n` nodes are drawn in the panel (when `n` is given). An open `Filters` popover is closed first and opened again. */
 export async function chooseDepth(page: Page, d: 1 | 2 | 3, n?: number, ms = 4000): Promise<string[]> {
-  await openPopover(page);
-  await click(depthRadio(page, d), `radio ${d} in "Depth"`);
+  const wasOpen = await seen(popover(page), 100);
+  if (wasOpen) await page.keyboard.press('Escape');
+  const status = graphPanel(page).getByRole('group', { name: /^⟦?Depth⟧?$/ }).getByRole('status');
+  await must(status, 'the stepper\'s status `Depth <d>` (R252)');
+  for (let i = 0; i < 3; i++) {
+    const cur = Number(/(\d)/.exec(await status.first().innerText())?.[1] ?? NaN);
+    if (cur === d) break;
+    const name = cur < d ? /^⟦?More depth⟧?$/ : /^⟦?Less depth⟧?$/;
+    await click(graphPanel(page).getByRole('group', { name: /^⟦?Depth⟧?$/ }).getByRole('button', { name }), cur < d ? '`More depth`' : '`Less depth`');
+    await sleep(60);
+  }
+  if (wasOpen) await openPopover(page);
   if (n === undefined) return [];
   const k = await waitDrawn(page, n, ms, graphPanel(page));
   assert.equal(k.length, n, `panel depth ${d}: ${n} nodes drawn (got ${k.length})`);
@@ -219,8 +228,7 @@ export async function labelsShown(page: Page): Promise<number> {
 // ------------------------------------------------------------------------------------------------ G3 in the panel
 // Slice "G3 in the panel" (docs/acceptance/graph-panel-g3.md R125…R128; docs/contracts/v1-graph.md §17.7): panel-scoped
 // locators and probes of G3's parts (the `View` switch, the tree, the tab stop, the hover ring, the footer per mode).
-// G3's preset locators (`presetBtn`, `presetMenu`, `menuRadio`, `saveDialog`, `deleteConfirm`, `presetState`,
-// `choosePreset`, `saveAs`) are page-scoped and are reused. No AC assertions here except `must`-based lookups (TS-I1).
+// No AC assertions here except `must`-based lookups (TS-I1).
 
 /** The toolbar's `group` `View` (R125). */
 export const pViewGroup = (page: Page) => graphPanel(page).getByRole('group', { name: /^⟦?View⟧?$/ });
@@ -356,3 +364,65 @@ export const pLabels = (page: Page) => graphLabels(page, graphPanel(page));
 export const pEdgeInfos = (page: Page) => edgeInfos(page, graphPanel(page));
 export const pEdgeTier = (page: Page, a: string, b: string) => edgeTier(page, a, b, graphPanel(page));
 export const pRingCentre = (page: Page) => ringCentre(page, graphPanel(page));
+
+// ------------------------------------------------------------------------------------------------ slice GP
+// Slice GP (docs/acceptance/graph.md part five R252; docs/contracts/v1-graph.md §20.2, §20.9): the panel's depth stepper,
+// the `Filters` button with its count pill and the types-only `Filters` popover. Names may be wrapped in ⟦ ⟧ by the
+// pseudo-locale. No AC assertions here except `must`-based lookups (TS-I1).
+
+/** The stepper `group` `Depth` in the panel's toolbar (R252). */
+export const stepper = (page: Page) => graphPanel(page).getByRole('group', { name: /^⟦?Depth⟧?$/ });
+export const lessBtn = (page: Page) => stepper(page).getByRole('button', { name: /^⟦?Less depth⟧?$/ });
+export const moreBtn = (page: Page) => stepper(page).getByRole('button', { name: /^⟦?More depth⟧?$/ });
+/** The stepper's `status` (`Depth <d>`). */
+export const depthStatus = (page: Page) => stepper(page).getByRole('status');
+/** The panel's `Filters` button (R252). */
+export const pFiltersBtn = (page: Page) => graphPanel(page).getByRole('button', { name: /^⟦?Filters⟧?$/ });
+/** The count pill inside `Filters` (`[data-graph-filter-count]`). */
+export const filtersPill = (page: Page) => pFiltersBtn(page).locator('[data-graph-filter-count]');
+/** The panel's `dialog` `Filters` (R252). */
+export const filtersDialog = (page: Page) => page.getByRole('dialog', { name: /^⟦?Filters⟧?$/ });
+/** The stepper's status text, or '' when there is none. */
+export async function depthStatusText(page: Page, ms = 1500): Promise<string> {
+  return (await seen(depthStatus(page), ms)) ? flat(await depthStatus(page).first().innerText()) : '';
+}
+export async function depthIs(page: Page, d: 1 | 2 | 3, ms = 3000): Promise<boolean> {
+  const want = `Depth ${d}`;
+  return (await eventually(() => depthStatusText(page, 200), (t) => t === want, ms)) === want;
+}
+/** The pill's text ('' with no pill) and the `Filters` button's `aria-description` (null without one). */
+export async function filtersBadge(page: Page): Promise<{ pill: string; desc: string | null; expanded: string | null; haspopup: string | null }> {
+  const b = await must(pFiltersBtn(page), 'the panel\'s `Filters` button (R252)');
+  return b.first().evaluate((e) => {
+    const pill = e.querySelector('[data-graph-filter-count]');
+    return {
+      pill: (pill?.textContent ?? '').replace(/\s+/g, ' ').trim(), desc: e.getAttribute('aria-description'),
+      expanded: e.getAttribute('aria-expanded'), haspopup: e.getAttribute('aria-haspopup'),
+    };
+  });
+}
+/** Presses `More depth` (or `Less depth`) once. */
+export async function step(page: Page, dir: 'more' | 'less') {
+  await click(dir === 'more' ? moreBtn(page) : lessBtn(page), dir === 'more' ? '`More depth`' : '`Less depth`');
+}
+/** The `Types` fieldset, `All`, `None`, a type's checkbox and `Size nodes by links` inside the `Filters` popover (R252). */
+export const fTypes = (page: Page) => filtersDialog(page).getByRole('group', { name: /^⟦?Types⟧?$/ });
+export const fTypeBox = (page: Page, plural: string) => fTypes(page).getByRole('checkbox', { name: new RegExp(`^${plural.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`) });
+export const fAll = (page: Page) => fTypes(page).getByRole('button', { name: /^⟦?All⟧?$/ });
+export const fNone = (page: Page) => fTypes(page).getByRole('button', { name: /^⟦?None⟧?$/ });
+export const fSizeBox = (page: Page) => filtersDialog(page).getByRole('checkbox', { name: /^⟦?Size nodes by links⟧?$/ });
+/** Opens the panel's `Filters` popover (if it isn't open). */
+export async function openFilters(page: Page) {
+  if (await seen(filtersDialog(page), 100)) return;
+  await click(pFiltersBtn(page), 'the panel\'s `Filters`');
+  await must(filtersDialog(page), 'dialog `Filters` (R252)');
+}
+/** The accessible names of the `Types` checkboxes in the `Filters` popover, in order. */
+export async function fTypeRows(page: Page): Promise<string[]> {
+  if (!(await seen(fTypes(page), 1000))) return [];
+  return fTypes(page).evaluate((g) => ([...g.querySelectorAll('input[type="checkbox"], [role="checkbox"]')] as HTMLElement[]).map((e) => {
+    const id = e.getAttribute('id');
+    const lab = e.getAttribute('aria-label') ?? (id ? document.querySelector(`label[for="${id}"]`)?.textContent : null) ?? e.closest('label')?.textContent ?? '';
+    return lab.replace(/\s+/g, ' ').trim().normalize('NFC');
+  }));
+}

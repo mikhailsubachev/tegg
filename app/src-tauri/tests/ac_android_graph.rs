@@ -79,8 +79,9 @@ fn capabilities(dir: &Path) -> Vec<Cap> {
     out
 }
 
-const JOIN: &[&str] = &["graph_neighbourhood", "graph_presets_get"];
-const STAY_OUT: &[&str] = &["graph_presets_apply", "graph_among"];
+// Slice GP (graph.md part five R255, AR-03 AC-18; D-2913): the preset commands are gone (AC-Test-Change, approved by the owner).
+const JOIN: &[&str] = &["graph_neighbourhood"];
+const STAY_OUT: &[&str] = &["graph_among"];
 const LAST_NOTE: &[&str] = &["android_last_note_get", "android_last_note_set"];
 
 #[test]
@@ -106,9 +107,10 @@ fn ar_03_ac17_graph_commands_on_android() {
     }
     // §2.1: the two shared commands in DESKTOP's order, between job_plan and pins_get
     let pos = |list: &[&str], c: &str| list.iter().position(|x| *x == c);
-    let (jp, gn, gp, pg) = (pos(ANDROID, "job_plan"), pos(ANDROID, "graph_neighbourhood"), pos(ANDROID, "graph_presets_get"), pos(ANDROID, "pins_get"));
-    assert!(jp.is_some() && gn.is_some() && gp.is_some() && pg.is_some(), "job_plan, the two graph commands and pins_get are in ANDROID");
-    assert!(jp < gn && gn < gp && gp < pg, "ANDROID lists graph_neighbourhood, graph_presets_get after job_plan, before pins_get: {jp:?} {gn:?} {gp:?} {pg:?}");
+    let (jp, gn, pg) = (pos(ANDROID, "job_plan"), pos(ANDROID, "graph_neighbourhood"), pos(ANDROID, "pins_get"));
+    assert!(jp.is_some() && gn.is_some() && pg.is_some(), "job_plan, graph_neighbourhood and pins_get are in ANDROID");
+    assert!(jp < gn && gn < pg, "ANDROID lists graph_neighbourhood after job_plan, before pins_get: {jp:?} {gn:?} {pg:?}");
+    assert!(pos(ANDROID, "graph_presets_get").is_none(), "graph_presets_get is gone (GP, AR-03 AC-18)");
     let android_shared: Vec<&str> = ANDROID.iter().copied().filter(|c| !only.contains(c)).collect();
     let desktop_order: Vec<&str> = DESKTOP.iter().copied().filter(|c| android.contains(c)).collect();
     assert_eq!(android_shared, desktop_order, "ANDROID's shared commands keep DESKTOP's order");

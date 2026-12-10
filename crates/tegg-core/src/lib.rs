@@ -87,8 +87,6 @@ pub enum CoreError {
     Refused,
     /// ms6-trash-media §3.1 (6A, D-625): more than 200 MB; nothing was written.
     TooLarge,
-    /// v1-graph §16.1 (G3): a preset operation the core refuses; nothing was written.
-    Preset(PresetError),
     /// v1-pinned §1.4 (slice PIN): a pin operation the core refuses; nothing was written.
     Pin(pinned::PinError),
     /// v1-queries §1.1 (slice Q): a query operation the core refuses; nothing was written.
@@ -868,11 +866,6 @@ fn apply_paths(s: &Shared, paths: Vec<String>) {
         if paths.contains(pinned::PINNED_YML) {
             changed.insert(pinned::PINNED_YML.to_string());
         }
-        // G3 (v1-graph §16.1 Watcher, §16.9): the presets file's changes are reported, so an open graph re-reads its
-        // presets (FR-GRP-02 AC-19, AC-23, FR-SYN-03 AC-23). Conflict copies (`graph 2.yml`) aren't the presets file.
-        if paths.contains(graph_presets::GRAPH_YML) {
-            changed.insert(graph_presets::GRAPH_YML.to_string());
-        }
         // Slice Q (v1-queries §1.7, D-1472): query files (direct children, not dot or temp files; conflict copies too).
         changed.extend(paths.iter().filter(|p| queries_q::is_query_path(p)).cloned());
     }
@@ -1313,8 +1306,8 @@ pub use tegg_index::{AmongNode, AmongRequest, AmongResult, CancelFlag, EdgeKind,
 pub use tegg_index::PauseHook;
 
 // ------------------------------------------------------------------------------------------------ slice G3
-// docs/contracts/v1-graph.md §16.1: graph filter presets in `.tegg/graph.yml` (`graph_presets.rs`).
-pub mod graph_presets;
+// Slice GP (docs/contracts/v1-graph.md §20.7, D-2913): no graph presets; the YAML line scanner pins and queries share.
+mod yaml_lines;
 // docs/contracts/v1-pinned.md §1: sidebar pins in `.tegg/pinned.yml` (`pinned.rs`).
 pub mod pinned;
 // docs/contracts/v1-queries.md §1: saved queries in `.tegg/queries/` and the evaluator (`queries_q.rs`).
@@ -1324,4 +1317,3 @@ pub mod cards;
 /// v1-views §25 (Q2-T, R202): the default task views, their migration and `Restore default views`.
 pub mod taskviews;
 mod yaml_text;
-pub use graph_presets::{GraphPreset, GraphPresets, PresetError, PresetOp, PresetsState, GRAPH_YML, PRESETS_VERSION};

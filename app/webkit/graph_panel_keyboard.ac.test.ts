@@ -10,14 +10,13 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mustPreview } from './helpers';
 import {
-  P, callsOf, click, clickNode, drawn, eventually, expectedGrText, flat, focused, graphYml, mainName, markBox, marks, menuItem, must, nameField, nfc, nodeOf,
-  openPresetMenu, paletteEntry, positions, presetMenu, presetsText, renameField, runCommand, saveDialog, seen, sleep, swap,
-  deleteConfirm,
+  P, callsOf, click, clickNode, drawn, eventually, flat, focused, graphYml, mainName, markBox, marks, must, nfc, nodeOf,
+  paletteEntry, positions, presetsText, runCommand, seen, sleep, swap,
 } from './graph-helpers';
 import {
-  GP, VIEWPORT, ctxPanel, depthRadio, graphTab, noteRoute, openFullBtn, openPanel, openPopover, panelStored, pCanvas,
+  GP, VIEWPORT, ctxPanel, graphTab, noteRoute, openFullBtn, openPanel, openPopover, panelStored, pCanvas,
   pFocusNode, pFocused, pPointAt, pTabStops, pTypeBox, popover, requests, searchOpen, startPanel, tagRoute,
-  trigger, uiSetCount,
+  moreBtn, trigger, triggerText, uiSetCount,
 } from './graph-panel-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: VIEWPORT });
@@ -322,11 +321,11 @@ test('fr_ux_03_ac35_panel_escape_closes_then_leaves', async ({ page }) => {
   assert.deepEqual([(await routeMarks(core)).length - r0, (await uiSetCount(core)) - u0, await core.writes()], [0, 0, 0], 'the route, the tab and rightPanel stay; nothing is written');
   assert.ok(await seen(pCanvas(page), 300), 'the panel stays open on Graph');
   // GR-1 removes the List view (D-2832): the "on a List row" part goes.
-  // `Depth and filters` keeps G2's Esc.
+  // Slice GP (FR-UX-03 AC-35 changed; D-2911; AC-Test-Change approved by the owner): `Filters` keeps G2's Esc.
   await openPopover(page);
   await page.keyboard.press('Escape');
-  assert.ok(!(await seen(popover(page), 500)), 'Esc closes `Depth and filters`');
-  assert.equal(await trigger(page).evaluate((e) => e === document.activeElement), true, 'with the focus on the trigger');
+  assert.ok(!(await seen(popover(page), 500)), 'Esc closes the `Filters` popover');
+  assert.equal(await trigger(page).evaluate((e) => e === document.activeElement), true, 'with the focus on `Filters`');
   assert.ok(await seen(ctxPanel(page), 300), 'Esc never closes the panel');
 });
 
@@ -348,7 +347,7 @@ test('fr_ux_03_ac35_panel_escape_closes_then_leaves_hover', async ({ page }) => 
 // ------------------------------------------------------------------------------------------------ FR-UX-03 AC-36
 
 test('fr_ux_03_ac36_panel_single_keys_only_in_the_graph', async ({ page }) => {
-  const core = await openPanel(page, P.plan, { presets: presetsText('valid') });
+  const core = await openPanel(page, P.plan);
   await needIn(page, 10, 'Plán');
   await needTabStop(page);
   const s0 = await pScale(page, P.plan), r0 = (await routeMarks(core)).length;
@@ -367,12 +366,12 @@ test('fr_ux_03_ac36_panel_single_keys_only_in_the_graph', async ({ page }) => {
   assert.ok(flat(await body.innerText()).includes('C+0'), 'in the editor, `C+0` is typed as text');
   await quiet('the editor');
   const controls: [string, () => Promise<void>, string[]][] = [
-    ['the trigger', async () => { await (await must(trigger(page), 'trigger')).focus(); }, ['c', '+', '0', 'ArrowRight']],
+    ['`Filters`', async () => { await (await must(trigger(page), '`Filters`')).focus(); }, ['c', '+', '0', 'ArrowRight']],
     // GR-1 removes the `View` switch (D-2832): its row goes.
     ['`Open full view`', async () => { await (await must(openFullBtn(page), '`Open full view`')).focus(); }, ['c', '+', '0', 'ArrowLeft']],
-    ['a `Depth` radio', async () => { await openPopover(page); await (await must(depthRadio(page, 1), 'radio 1')).focus(); }, ['c', '+', '0']],
+    // GP (FR-UX-03 AC-36 changed, D-2911): the stepper's buttons instead of a `Depth` radio; no preset button.
+    ['`More depth`', async () => { await (await must(moreBtn(page), '`More depth`')).focus(); }, ['c', '+', '0']],
     ['a type checkbox', async () => { await openPopover(page); await (await must(pTypeBox(page, 'Pages'), 'Pages')).focus(); }, ['c', '+', '0']],
-    ['the preset button', async () => { await openPopover(page); await (await must(popover(page).getByRole('button', { name: /^Preset: / }), 'the preset button')).focus(); }, ['c', '+', '0']],
   ];
   for (const [what, focusIt, keys] of controls) {
     await focusIt();
@@ -380,16 +379,7 @@ test('fr_ux_03_ac36_panel_single_keys_only_in_the_graph', async ({ page }) => {
     await quiet(what);
     if (await seen(popover(page), 100)) await page.keyboard.press('Escape');
   }
-  await openPopover(page);
-  await openPresetMenu(page);
-  await click(menuItem(page, 'Save as new preset…'), 'Save as new preset…');
-  const name = await must(nameField(page), 'the Save dialog\'s `Name`');
-  await name.focus();
-  await page.keyboard.type('C+0');
-  assert.equal(await name.inputValue(), 'C+0', 'in the Save dialog\'s `Name`, typing `C+0` gives `C+0`');
-  await quiet('the Name field');
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Escape');
+  // Slice GP (D-2913): the preset menu and its Save dialog are gone, so that step goes.
   await clickNode(page, P.zapis, {}, GP(page));
   const d = await mustPreview(page, 'Zápis z porady', 'Zápis previewed');
   await (await must(d.getByRole('button', { name: /^Open\b/ }), '`Open`')).focus();
@@ -419,66 +409,28 @@ test('fr_ux_03_ac36_panel_single_keys_only_in_the_graph', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-UX-03 AC-37
 
+// Slice GP (FR-UX-03 AC-37 changed, R255; D-2913; AC-Test-Change approved by the owner): R123's preset commands are gone;
+// only `Graph: Depth 1…3` stay and act on the panel as the stepper does.
 const R123_TITLES = ['Graph: Apply preset…', 'Graph: Save as new preset…', 'Graph: Update preset', 'Graph: Revert preset', 'Graph: Rename preset…', 'Graph: Delete preset…'];
+const DEPTH_TITLES = ['Graph: Depth 1', 'Graph: Depth 2', 'Graph: Depth 3'];
 
 test('fr_ux_03_ac37_graph_commands_act_on_the_panel', async ({ page }) => {
   const core = await openPanel(page, P.plan, { presets: presetsText('valid') });
   await needIn(page, 10, 'Plán');
-  // GR-1 removes the List view and its commands (D-2832; FR-UX-03 AC-64 (1)): `Show as list` / `Show as graph` are never
-  // listed, and the steps that ran them go.
-  for (const t of [...R123_TITLES, 'Graph: Depth 1', 'Graph: Depth 2', 'Graph: Depth 3']) assert.equal((await paletteEntry(page, t)).listed, true, `\`${t}\` is listed on Plán with the panel on Graph`);
-  for (const t of ['Graph: Show as list', 'Graph: Show as graph', 'Graph: Recenter']) assert.equal((await paletteEntry(page, t)).listed, false, `\`${t}\` is not listed`);
-  // Apply from the palette: the popover and the menu open with the focus on the checked item.
-  await (await must(graphTab(page), 'the Graph tab')).focus();
-  await runCommand(page, 'Graph: Apply preset…');
-  await must(popover(page), '`Depth and filters` opens');
-  await must(presetMenu(page), 'and the menu');
-  assert.equal((await eventually(() => focused(page), (f) => f.name.replace(/\s*built-in$/, '') === 'Default', 1500)).name.replace(/\s*built-in$/, ''), 'Default', 'the focus on the checked item');
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('ArrowDown');
-  assert.equal((await focused(page)).name, 'Jen vztahy', '↓↓ to Jen vztahy');
-  await page.keyboard.press('Enter');
-  // GR-1: `Jen vztahy` hid only kinds, which are no longer read, so it draws all 10 (D-2831; FR-GRP-02 AC-12, AC-27 changed).
-  await needIn(page, 10, 'Jen vztahy applied to the panel as AC-27');
-  assert.equal(await eventually(async () => (await panelStored(core))?.preset, (p) => p === 'Jen vztahy', 2000), 'Jen vztahy', 'graph.panel.preset');
-  assert.ok(!(await seen(popover(page), 500)), 'the popover opened by the command closes with the choice (AP-968 c)');
-  assert.equal(await graphTab(page).evaluate((e) => e === document.activeElement), true, 'the focus returns where it was before the palette');
-  await runCommand(page, 'Graph: Save as new preset…');
-  await must(saveDialog(page), '`Graph: Save as new preset…` opens the Save dialog');
-  await page.keyboard.press('Escape');
-  assert.ok(!(await seen(saveDialog(page), 400)) && !(await seen(popover(page), 300)), 'Esc closes the dialog and the popover it opened');
-  const upd = await paletteEntry(page, 'Graph: Update preset');
-  assert.deepEqual([upd.disabled, upd.text.includes('The filters match the preset.')], [true, true], '`Graph: Update preset` with the panel\'s reason `The filters match the preset.`');
-  await runCommand(page, 'Graph: Rename preset…');
-  await must(renameField(page), '`Graph: Rename preset…` opens the rename field of the panel\'s Jen vztahy');
-  assert.equal(await renameField(page).inputValue(), 'Jen vztahy', 'with its name');
-  await page.keyboard.press('Escape');
-  await runCommand(page, 'Graph: Delete preset…');
-  await must(deleteConfirm(page, 'Jen vztahy'), '`Graph: Delete preset…` opens the panel\'s delete confirm');
-  await page.keyboard.press('Escape');
-  assert.equal(await graphYml(core), presetsText('valid'), 'nothing written');
+  for (const t of DEPTH_TITLES) assert.equal((await paletteEntry(page, t)).listed, true, `\`${t}\` is listed on Plán with the panel on Graph`);
+  for (const t of [...R123_TITLES, 'Graph: Show as list', 'Graph: Show as graph', 'Graph: Recenter']) assert.equal((await paletteEntry(page, t)).listed, false, `\`${t}\` is not listed`);
+  const u0 = await uiSetCount(core);
+  await runCommand(page, 'Graph: Depth 2');
+  assert.equal(await eventually(() => triggerText(page), (t) => t === 'Depth 2', 3000), 'Depth 2', '`Graph: Depth 2` sets the panel\'s depth: the stepper reads `Depth 2`');
+  assert.equal(await eventually(async () => (await panelStored(core))?.depth, (d) => d === 2, 2000), 2, 'graph.panel.depth = 2');
+  assert.equal((await uiSetCount(core)) - u0, 1, 'one ui_state_set');
+  assert.equal(await graphYml(core), presetsText('valid'), 'graph.yml untouched');
 });
 
-for (const [what, presets, title, reason] of [
-  ['default', 'valid', 'Graph: Rename preset…', 'Default can\'t be changed.'],
-  ['unreadable', 'invalid-yaml', 'Graph: Save as new preset…', 'Fix .tegg/graph.yml to save presets.'],
-  ['newer', 'newer-version', 'Graph: Save as new preset…', 'Made by a newer version of Tegg. Read-only.'],
-] as const) {
-  test(`fr_ux_03_ac37_graph_commands_act_on_the_panel_reason_${what}`, async ({ page }) => {
-    await openPanel(page, P.plan, { presets: presetsText(presets) });
-    await needIn(page, 10, 'Plán');
-    // GR-1 removes the `View` switch (D-2832): the setup waits for the panel's toolbar trigger instead.
-    await must(trigger(page), 'the panel\'s `Depth and filters` (setup)');
-    const e = await paletteEntry(page, title);
-    assert.deepEqual([e.listed, e.disabled], [true, true], `${title} is listed aria-disabled from the panel's state`);
-    assert.ok(e.text.includes(reason), `${title}: \`${reason}\` (${e.text})`);
-  });
-}
-
-for (const [what, route, reason] of [
-  ['no_file', 'new/page', 'Open an object first'],
-  ['deleted', noteRoute(P.plan), 'Open an object first'],
-  ['no_links', noteRoute(P.osamela), 'No links yet'],
+for (const [what, route] of [
+  ['no_file', 'new/page'],
+  ['deleted', noteRoute(P.plan)],
+  ['no_links', noteRoute(P.osamela)],
 ] as const) {
   test(`fr_ux_03_ac37_graph_commands_act_on_the_panel_state_${what}`, async ({ page }) => {
     const core = await startPanel(page, route);
@@ -487,28 +439,23 @@ for (const [what, route, reason] of [
       await core.renameFile(P.plan, `.trash/${P.plan}`);
       await must(GP(page).getByText('This object was deleted', { exact: true }), 'the Deleted state', 3000);
     }
-    // GR-1 removes the `View` switch and `Graph: Show as list` (D-2832; FR-UX-03 AC-64 (1)): their steps go.
-    for (const t of R123_TITLES) {
-      const e = await paletteEntry(page, t);
-      assert.deepEqual([e.listed, e.disabled, e.text.includes(reason)], [true, true, true], `${what}: ${t} aria-disabled with \`${reason}\` (AP-972): ${e.text}`);
-    }
+    for (const t of R123_TITLES) assert.equal((await paletteEntry(page, t)).listed, false, `${what}: ${t} is not listed (GP)`);
     assert.equal((await paletteEntry(page, 'Graph: Show as list')).listed, false, `${what}: \`Graph: Show as list\` is not listed (FR-UX-03 AC-64 (1))`);
   });
 }
 
 test('fr_ux_03_ac37_graph_commands_act_on_the_panel_not_listed_elsewhere', async ({ page }) => {
-  await openPanel(page, P.plan, { presets: presetsText('valid') });
+  await openPanel(page, P.plan);
   await needIn(page, 10, 'Plán');
-  // GR-1 removes `Graph: Show as list` (D-2832; FR-UX-03 AC-64 (1)): the setup step that ran it goes.
-  assert.equal((await paletteEntry(page, 'Graph: Apply preset…')).listed, true, 'listed with the panel on Graph (setup)');
+  assert.equal((await paletteEntry(page, 'Graph: Depth 2')).listed, true, 'listed with the panel on Graph (setup)');
   await click(ctxPanel(page).getByRole('tab', { name: /^⟦?Backlinks/ }), 'tab "Backlinks"');
-  for (const t of [...R123_TITLES, 'Graph: Depth 1']) assert.equal((await paletteEntry(page, t)).listed, false, `panel on Backlinks: \`${t}\` not listed`);
+  for (const t of DEPTH_TITLES) assert.equal((await paletteEntry(page, t)).listed, false, `panel on Backlinks: \`${t}\` not listed`);
   await page.keyboard.press('Meta+Backslash');
-  for (const t of R123_TITLES) assert.equal((await paletteEntry(page, t)).listed, false, `panel closed: \`${t}\` not listed`);
+  for (const t of DEPTH_TITLES) assert.equal((await paletteEntry(page, t)).listed, false, `panel closed: \`${t}\` not listed`);
 });
 
 test('fr_ux_03_ac37_graph_commands_act_on_the_panel_reachability', async ({ page }) => {
-  await openPanel(page, P.plan, { presets: presetsText('valid') });
+  await openPanel(page, P.plan);
   await needIn(page, 10, 'Plán');
   await needTabStop(page);
   const reach = async (loc: ReturnType<typeof trigger>, what: string) => {
@@ -516,74 +463,17 @@ test('fr_ux_03_ac37_graph_commands_act_on_the_panel_reachability', async ({ page
     const ok = (await el.getAttribute('data-command')) !== null || await el.evaluate((e) => { (e as HTMLElement).focus(); return e === document.activeElement; });
     assert.ok(ok, `${what}: a registered command or reachable by Tab (FR-UX-03 AC-8)`);
   };
-  // GR-1 removes the `View` switch (D-2832): the panel's toolbar holds the trigger and `Open full view` only (FR-UX-08 AC-33 (1)).
-  await reach(trigger(page), 'the `Depth and filters` trigger');
+  // GP (D-2911): the toolbar holds the stepper, `Filters` and `Open full view`.
+  await reach(moreBtn(page), '`More depth`');
+  await reach(trigger(page), '`Filters`');
   await reach(openFullBtn(page), '`Open full view`');
   const nodes = await GP(page).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as Element[]).map((e) => ((e.getAttribute('tabindex') ?? e.querySelector('[tabindex]')?.getAttribute('tabindex')) ?? null)));
   assert.ok(nodes.length === 10 && nodes.every((t) => t === '0' || t === '-1'), `every node is in the keyboard map (tabindex 0 / -1): ${JSON.stringify(nodes)}`);
   await openPopover(page);
-  await reach(popover(page).getByRole('button', { name: /^Preset: / }), 'the preset button');
-  await openPresetMenu(page);
-  for (const n of ['Default', 'Bez štítků']) await reach(presetMenu(page).getByRole('menuitemradio', { name: new RegExp(`^${n}`) }), `the menu item ${n}`);
-  await click(menuItem(page, 'Save as new preset…'), 'Save as new preset…');
-  await reach(nameField(page), 'the Save dialog\'s `Name`');
-  await page.keyboard.press('Escape');
+  await reach(pTypeBox(page, 'Pages'), 'the Pages checkbox');
   await page.keyboard.press('Escape');
   await clickNode(page, P.zapis, {}, GP(page));
   const d = await mustPreview(page, 'Zápis z porady', 'a node popover');
   await reach(d.getByRole('button', { name: 'In full graph', exact: true }), '`In full graph`');
   await page.keyboard.press('Escape');
-  // GR-1 removes the List view (D-2832): the rows' part goes.
-});
-
-// ------------------------------------------------------------------------------------------------ FR-UX-03 AC-38
-
-/** Presses ↓ until the focused item is named `name` (at most `max` times). */
-async function downTo(page: Page, name: string, max = 10) {
-  for (let i = 0; i < max && (await focused(page)).name !== name; i++) await page.keyboard.press('ArrowDown');
-  assert.equal((await focused(page)).name, name, `↓ to \`${name}\``);
-}
-const onPresetButton = async (page: Page, what: string) => assert.ok((await eventually(() => focused(page), (f) => f.name.startsWith('Preset: '), 1500)).name.startsWith('Preset: '), `${what}: the focus on the preset button`);
-
-test('fr_ux_03_ac38_panel_presets_and_list_without_the_pointer', async ({ page }) => {
-  const core = await startPanel(page, noteRoute(P.plan), { tab: 'backlinks', panel: { depth: 2, hiddenTypes: ['tag'] } }); // Tags hidden as AC-29's setup, without the pointer
-  await must(ctxPanel(page), 'the Context panel on Backlinks', 5000);
-  await runCommand(page, 'Show local graph');
-  await must(pCanvas(page), 'the panel graph', 4000);
-  assert.equal(await eventually(() => trigger(page).evaluate((e) => e === document.activeElement), (x) => x, 1500), true, '`Show local graph`: the focus on `Depth and filters`');
-  await page.keyboard.press('Enter');
-  await must(popover(page), 'the popover');
-  await page.keyboard.press('Tab');
-  assert.equal((await focused(page)).name, 'Preset: Default', 'Tab to `Preset: Default`');
-  await page.keyboard.press('Enter');
-  await must(presetMenu(page), 'the menu');
-  await downTo(page, 'Save as new preset…');
-  await page.keyboard.press('Enter');
-  await must(saveDialog(page), 'the Save dialog');
-  await page.keyboard.type('Bez štítků');
-  await page.keyboard.press('Enter');
-  // GR-1: new presets hold only the hidden types (D-2831): `expected-gr/created.yml` (FR-GRP-02 AC-39).
-  assert.equal(await eventually(() => graphYml(core), (t) => t !== undefined, 3000), expectedGrText('created'), 'the file is created as AC-29: expected-gr/created.yml');
-  await onPresetButton(page, 'after Save');
-  await page.keyboard.press('Enter');
-  await downTo(page, 'Rename “Bez štítků”…');
-  await page.keyboard.press('Enter');
-  await must(renameField(page), 'the rename field');
-  await page.keyboard.type('Bez tagů');
-  await page.keyboard.press('Enter');
-  assert.ok((await eventually(() => graphYml(core), (t) => !!t?.includes('- name: Bez tagů'), 3000))?.includes('- name: Bez tagů'), 'renamed');
-  await onPresetButton(page, 'after the rename');
-  await page.keyboard.press('Enter');
-  await downTo(page, 'Delete “Bez tagů”…');
-  await page.keyboard.press('Enter');
-  await must(deleteConfirm(page, 'Bez tagů'), 'the delete confirm');
-  await page.keyboard.press('Tab');
-  assert.equal((await focused(page)).name, 'Delete', 'Tab to `Delete`');
-  await page.keyboard.press('Enter');
-  assert.ok(!(await eventually(() => graphYml(core), (t) => !t?.includes('Bez tagů'), 3000))?.includes('Bez tagů'), 'deleted');
-  await onPresetButton(page, 'after the delete');
-  await page.keyboard.press('Escape');
-  assert.ok(!(await seen(popover(page), 500)), 'Esc closes the popover');
-  assert.equal(await trigger(page).evaluate((e) => e === document.activeElement), true, 'the focus on the trigger');
-  // GR-1 removes the List view (D-2832; FR-UX-03 AC-64): the `List`, tree and row steps go.
 });

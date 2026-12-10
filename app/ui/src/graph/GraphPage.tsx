@@ -1,29 +1,31 @@
 // Slice G1 (docs/contracts/v1-graph.md §3, §4, §6; graph.md R109…R113): the `graph/<path>` route: the request
 // lifecycle (a newer request wins, a late answer is dropped), the full view's state (D-993), the 300 ms loading rule
-// (D-912), the R110 states, the cap's banner, live updates (D-980), the preview column (D-982) and the narrow layout
-// (D-988). Its state goes to `ui-state.json` through `onView`. G3 (v1-graph §16): the preset control and the presets
-// file as read (the page's only vault writes, through `PresetControl`), the keyboard (R120), the hover controller and
-// the hint and empty column per Object preview setting (FR-LNK-12, replacing D-983). Slice GR-1 (v1-graph §19.4.5): no
-// `Graph` / `List` switch and no connection kinds (R246, D-2831); `Size nodes by links` on unless stored `false`
-// (D-2832); every write through `nextGraphState` (D-2855); a fresh layout when the mark mode changes (CP-3, D-2882).
+// (D-912), the R110 states, the cap's banner, live updates (D-980), the node's lines in its preview (D-982) and the
+// narrow layout (D-988). Its state goes to `ui-state.json` through `onView`. G3 (v1-graph §16): the keyboard (R120), the
+// hover controller and the hint per Object preview setting (FR-LNK-12). Slice GR-1 (v1-graph §19.4.5): no `Graph` /
+// `List` switch and no connection kinds (R246, D-2831); `Size nodes by links` on unless stored `false` (D-2832); every
+// write through `nextGraphState` (D-2855); a fresh layout when the mark mode changes (CP-3, D-2882). Slice GP (§20.3,
+// §20.4, §20.7; R253…R255): no preview column, the popover beside the node's mark following the camera, no presets
+// (D-2913), the room layout, the first-paint camera as `Fit` (D-2934) and the relayout after a resize (D-2924).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import { chipIcon, chipTypes, typeNameOf } from '../links/icons';
 import { usePreview } from '../preview/PreviewProvider';
-import { getCurrent, showsOwnTarget } from '../preview/store';
+import { close as closePreview, getCurrent, repositionPreview, show as showInStore, showsOwnTarget } from '../preview/store';
 import type { GraphCommandId, GraphStatus } from '../shell/commands';
 import { Icon } from '../shell/Icon';
-import { GraphCanvas, nodeBox, screenExtent, shapeHalf, type View } from './GraphCanvas';
+import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
 import { GraphFilters } from './GraphFilters';
 import { buildModel, connectionPhrase, displayTitle, headingCount, hiddenText, nodeDescription, positionOrder, sortKey, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
+import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
 import { layout, type Point } from './layout';
-import { currentPreset, isModified, nameKey } from './presets';
-import { PresetControl, type PresetActions } from './PresetControl';
+import { panelFit } from './panelModel';
+import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
 import { installCanvasInput, zoomCentre } from './canvasInput';
-import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
+import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
 import type { GraphRequestDto, GraphViewStateDto, NodeIdDto } from './types';
 import { useGraphQuery } from './useGraphQuery';
 import { PageHeading } from '../phone/PageHeading';
@@ -34,7 +36,8 @@ const NARROW = 960;
 /** R120: the margin a focused node keeps from the canvas's edges after an arrow. */
 const PAN_MARGIN = 24;
 
-/** Positions per centre and depth for this session (never stored, D-913): Back shows the picture it left. */
+/** Positions per centre, depth, mark mode and canvas size for this session (never stored, D-913, D-2924): Back shows the
+ *  picture it left. */
 const placed = new Map<string, Map<NodeKey, Point>>();
 /** `C` (R120): the next graph page focuses its centre once drawn. */
 let focusCentreNext = false;
@@ -57,12 +60,10 @@ export type GraphPageProps = {
   nav: GraphNav;
   onTitle: (title: string) => void;
   commandRef: React.RefObject<((id: GraphCommandId) => void) | null>;
-  /** G3 (§16.4): a change to every view of this vault in one `ui_state_set` (a Tegg rename or delete of a preset). */
-  onViews: (f: (g: { full?: GraphViewStateDto; panel?: GraphViewStateDto }) => { full?: GraphViewStateDto; panel?: GraphViewStateDto }) => void;
-  /** G3 (R123): what the palette's preset and view commands read. */
+  /** §20.5: what the palette's graph commands read (no preset state). */
   statusRef: React.RefObject<(() => GraphStatus) | null>;
   /** Slice G2 (v1-graph §15.5, D-1037): the panel's hand-over on this history entry: its depth overrides
-   *  `graph.full.depth` for the entry only; its node is selected and previewed once drawn. */
+   *  `graph.full.depth` for the entry only; its node is selected and previewed once drawn (D-2928). */
   handover?: { depth: 1 | 2 | 3; select: NodeIdDto | null } | null;
   /** A depth change on an entry with a hand-over: the entry keeps what was last seen. */
   onHandoverDepth?: (d: 1 | 2 | 3) => void;
@@ -90,14 +91,16 @@ export function GraphPage(p: GraphPageProps) {
   // Read once, on the first render of this page (an older page re-rendering must not take it).
   const focusCentre = useRef<boolean | null>(null);
   if (focusCentre.current === null) { focusCentre.current = focusCentreNext; focusCentreNext = false; }
-  const sideActions = useRef<PresetActions | null>(null);
-  const popActions = useRef<PresetActions | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const canvasBox = useRef<HTMLDivElement>(null);
-  const column = useRef<HTMLDivElement>(null);
   const content = useRef<SVGGElement>(null);
   const allRef = useRef<HTMLButtonElement>(null);
   const allPopRef = useRef<HTMLButtonElement>(null);
+  /** §20.4.7: the size the drawn positions were laid out for (`data-layout-size`). */
+  const [laidSize, setLaidSize] = useState<{ width: number; height: number } | null>(null);
+  const laidRef = useRef(laidSize);
+  const gliding = useRef(0);
+  const stopGlide = () => { if (gliding.current) cancelAnimationFrame(gliding.current); gliding.current = 0; };
   const filtersBtn = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
   const preview = usePreview();
@@ -120,7 +123,7 @@ export function GraphPage(p: GraphPageProps) {
 
   // ------------------------------------------------------------------ requests (§6): useGraphQuery (android-graph §1)
   const q = useGraphQuery({ req, onTitle: p.onTitle, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null) });
-  const { result, lastCounts, failure, loading, broken, presets, presetState, shown } = q;
+  const { result, lastCounts, failure, loading, broken, shown } = q;
   useEffect(() => { if (failure) requestAnimationFrame(() => markRoute()); });
   // G3 build note: the mark goes with the commit that first shows the result's heading count, so a test that saw the
   // heading has seen the mark too (the graph itself is drawn by the next commit; `graph-ready` keeps its frame wait).
@@ -145,12 +148,31 @@ export function GraphPage(p: GraphPageProps) {
 
   // ------------------------------------------------------------------ model and layout
   const model = useMemo(() => (result ? buildModel(result, { sizeByLinks }) : null), [result, sizeByLinks]);
+  /** §20.4.5: the first-paint camera, the centre at the canvas's centre (R254's 24 px margin; zoom 1 for a fresh layout). */
+  const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
+    const boxes = new Map(m.nodes.map((n) => [n.key, nodeBox(n)]));
+    return { zoom: panelFit(abs, boxes, s, ROOM_MARGIN.full), panX: 0, panY: 0 };
+  };
+  const filterKey = JSON.stringify([hiddenTypes, sizeByLinks]);
+  const shownFilters = useRef<string | null>(null);
+  const sizeReady = !!size;
+  const sizeNow0 = useRef(size);
+  sizeNow0.current = size;
   useEffect(() => {
-    if (!result || !size || !model) return;
+    if (!result || !sizeNow0.current || !model) return;
+    stopGlide();
+    // The canvas as it is now (a banner that comes with the result shortens it in the same commit): never laid out for
+    // the old box and then again by the resize rule (§20.4.7).
+    const cb = canvasBox.current;
+    let size = sizeNow0.current;
+    if (cb && cb.clientWidth > 0 && cb.clientHeight > 0 && (cb.clientWidth !== size.width || cb.clientHeight !== size.height)) {
+      size = { width: cb.clientWidth, height: cb.clientHeight };
+      setSize(size);
+    }
     const json = JSON.stringify(result);
     const markMode = model.nodes[0]?.mode ?? 'tile';
-    const key = `${centrePath}\n${depth}\n${markMode}`;
     const sizeKey = `${size.width}x${size.height}`;
+    const key = `${centrePath}\n${depth}\n${markMode}\n${sizeKey}`;
     const prev = shown.current;
     // Same centre, depth and mark mode: the nodes that stay keep their place (a filter change or a live update, D-913);
     // a new depth or a first paint: the session's last picture of it, else a fresh layout. CP-3 (D-2882): crossing the
@@ -163,13 +185,64 @@ export function GraphPage(p: GraphPageProps) {
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && prev.depth === depth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
     placed.set(key, out);
+    // §20.4.5: the first-paint camera on a first paint, a depth, mark mode or filter change; not on a live update.
+    const refit = !prev || prev.depth !== depth || prev.mode !== markMode || shownFilters.current !== filterKey;
     shown.current = { json, depth, sizeKey, mode: markMode };
+    shownFilters.current = filterKey;
     setEntering(fresh);
     setPositions(out);
+    laidRef.current = { width: size.width, height: size.height };
+    setLaidSize(laidRef.current);
+    if (refit) setView(firstCamera(abs, model, size));
     if (selected && !model.nodes.some((n) => n.key === selected)) clearSelection();
     requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); markRoute(); }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, model, size?.width, size?.height]);
+  }, [result, model, sizeReady]);
+
+  // §20.4.7 (D-2924): while the canvas's size changes the drawing stays; 150 ms after the last change a fresh layout for
+  // the new size, the `graph-relayout` mark and the first-paint camera, the nodes gliding there (at once under Reduce
+  // motion). No request, nothing stored; the selection and its popover stay.
+  const posRef = useRef(positions);
+  posRef.current = positions;
+  const modelNow = useRef(model);
+  modelNow.current = model;
+  const sizeNow = useRef(size);
+  sizeNow.current = size;
+  const relayoutTimer = useRef(0);
+  useEffect(() => {
+    if (!size || !laidRef.current) return;
+    window.clearTimeout(relayoutTimer.current);
+    if (size.width === laidRef.current.width && size.height === laidRef.current.height) return;
+    relayoutTimer.current = window.setTimeout(() => {
+      const m = modelNow.current, s = sizeNow.current, laid = laidRef.current;
+      if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
+      stopGlide();
+      const cx = s.width / 2, cy = s.height / 2;
+      const abs = layout(m, s, undefined, {});
+      const to = new Map<NodeKey, Point>();
+      for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
+      const sizeKey = `${s.width}x${s.height}`;
+      placed.set(`${centrePath}\n${shown.current.depth}\n${shown.current.mode}\n${sizeKey}`, to);
+      shown.current = { ...shown.current, sizeKey };
+      void ipc.perfMark('graph-relayout').catch(() => {});
+      laidRef.current = { width: s.width, height: s.height };
+      setLaidSize(laidRef.current);
+      setView(firstCamera(abs, m, s));
+      const from = new Map(posRef.current);
+      if (reduceMotion()) { setPositions(to); return; }
+      const t0 = performance.now();
+      const frame = () => {
+        const ms = performance.now() - t0;
+        const next = new Map<NodeKey, Point>();
+        for (const [k, v] of to) next.set(k, glide(from.get(k) ?? v, v, ms));
+        setPositions(next);
+        gliding.current = ms < GLIDE_MS ? requestAnimationFrame(frame) : 0;
+      };
+      frame();
+    }, RELAYOUT_DELAY);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [size?.width, size?.height]);
+  useEffect(() => () => { window.clearTimeout(relayoutTimer.current); stopGlide(); }, []);
 
   // ------------------------------------------------------------------ selection and preview (D-982, D-983)
   const lines = useCallback((n: ModelNode) => {
@@ -179,30 +252,27 @@ export function GraphPage(p: GraphPageProps) {
     return second ? [first, second] : [first];
   }, [result]);
   const centreable = (n: ModelNode) => !n.centre && !!n.node.path;
-  const showPreview = (n: ModelNode, el: Element, origin: 'click' | 'hover' | 'key' = 'click') => {
-    const container = column.current;
-    if (!container) return;
-    preview.show(targetOf(n.node), { el: el as HTMLElement }, origin, { placement: 'column', container }, lines(n),
+  /** §20.3.2: the node's mark, the popover's anchor (D-2926). */
+  const markOf = (k: NodeKey): HTMLElement | null => elementOf(k)?.querySelector<HTMLElement>('[data-node-mark]') ?? null;
+  /** §20.3.2: slice P's popover beside the node's mark (`data-preview-side="beside"` on the canvas), with D-982's lines,
+   *  `Center graph here` and `Open`; the focus returns to the node's `g`. */
+  const showPreview = (n: ModelNode, _el: Element | null, origin: 'click' | 'hover' | 'key' = 'click') => {
+    const mark = markOf(n.key);
+    if (!mark) return;
+    showInStore(targetOf(n.node), { el: mark }, origin, { placement: 'popover' }, lines(n),
+      { returnFocus: () => elementOf(n.key)?.focus({ preventScroll: true }), relocate: () => markOf(n.key) },
       { label: t('graph.centerHere'), disabled: !centreable(n), run: () => { if (centreable(n)) p.nav.centre(n.node.path!); } });
   };
-  const pendingShow = useRef<{ n: ModelNode; el: Element; origin: 'click' | 'key' } | null>(null);
-  const select = (n: ModelNode, el: Element, origin: 'click' | 'key' = 'click') => {
+  const select = (n: ModelNode, el: Element | null, origin: 'click' | 'key' = 'click') => {
     setSelected(n.key);
     setFiltersOpen(false);
-    pendingShow.current = { n, el, origin };
-    if (column.current) { showPreview(n, el, origin); pendingShow.current = null; }
+    showPreview(n, el, origin);
   };
-  // In the narrow layout the column mounts with the selection; show the preview once it is there.
-  useEffect(() => {
-    const s = pendingShow.current;
-    if (s && column.current) { pendingShow.current = null; showPreview(s.n, s.el, s.origin); }
-  });
   function clearSelection() {
     setSelected(null);
-    pendingShow.current = null;
-    if (preview.current) preview.close('outside');
+    if (getCurrent()) closePreview('outside');
   }
-  // Slice G2 (§15.5): the hand-over's node is selected and previewed in the column once it is drawn (D-1037).
+  // Slice G2 (§15.5), GP (D-2928): the hand-over's node is selected and its popover shown (`origin: 'key'`) once drawn.
   const handed = useRef(false);
   useEffect(() => {
     const want = p.handover?.select;
@@ -212,34 +282,86 @@ export function GraphPage(p: GraphPageProps) {
     const n = model.nodes.find((x) => x.sortKey === sortKey(want));
     if (!n) return;
     const el = elementOf(n.key);
-    if (el) select(n, el);
+    if (el) select(n, el, 'key');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, positions]);
   // The preview closed by itself (its close button): the selection goes too.
   const hadPreview = useRef(false);
+  const paletteSel = useRef<NodeKey | null>(null);
   useEffect(() => {
     if (preview.current) hadPreview.current = true;
-    else if (hadPreview.current) { hadPreview.current = false; if (selected) setSelected(null); }
+    else if (hadPreview.current) {
+      hadPreview.current = false;
+      // The focus left the page (the palette opened over it): `Graph: Recenter` from there still acts on this node.
+      const away = !root.current?.contains(document.activeElement);
+      paletteSel.current = away && selected ? selected : null;
+      if (selected) setSelected(null);
+    }
   }, [preview.current]);
   // A live update or a filter change: the selected node's lines follow (D-982).
+  const shownLines = useRef('');
   useEffect(() => {
-    if (!selected || !model || !column.current) return;
+    const c = getCurrent();
+    if (!selected || !model || !c) return;
     const n = model.nodes.find((x) => x.key === selected);
-    const el = n && elementOf(n.key);
-    if (n && el) showPreview(n, el);
+    if (!n) return;
+    const l = JSON.stringify(lines(n));
+    if (l === shownLines.current) return;
+    shownLines.current = l;
+    showPreview(n, null, c.origin === 'key' ? 'key' : 'click');
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result]);
-  // Narrow layout: the selected node stays left of the preview overlay (D-988).
+  // §20.3.3 (D-2926): the popover follows its node after every camera change, glide frame and redraw; it closes once the
+  // node's mark has left the canvas's visible rectangle.
+  useLayoutEffect(() => {
+    const c = getCurrent();
+    if (!c || !('el' in c.anchor) || !root.current?.contains(c.anchor.el)) return;
+    const box = canvasBox.current?.getBoundingClientRect();
+    const m = c.anchor.el.getBoundingClientRect();
+    if (box && (m.right < box.left || m.left > box.right || m.bottom < box.top || m.top > box.bottom)) { clearSelection(); return; }
+    repositionPreview();
+  });
+  // FR-GRP-06 AC-18 (2): a depth change keeps the popover when the node stays drawn. The depth button's pointer-down
+  // closes it as a press outside (slice P AC-11), so the selection is read first and shown again once redrawn.
+  const reopen = useRef<NodeKey | null>(null);
+  const pressedSel = useRef<NodeKey | null | undefined>(undefined);
+  const depthRef = useRef(depth);
+  depthRef.current = depth;
   useEffect(() => {
-    if (!narrow || !selected || !size) return;
-    const pos = positions.get(selected);
-    if (!pos) return;
-    const overlay = Math.min(320, size.width * 0.6);
-    const x = size.width / 2 + view.panX + pos.x * view.zoom;
-    const limit = size.width - overlay - 40;
-    if (x > limit) setView((v) => ({ ...v, panX: v.panX - (x - limit) }));
+    const onDown = (e: PointerEvent) => {
+      // `Recenter` acts on the node selected when its pointer-down came, before the popover's outside close (as the
+      // panel's `Open full view`, §15.5).
+      const rc = (e.target as Element | null)?.closest?.('[data-command="graph.recenter"]');
+      pressedSel.current = rc && root.current?.contains(rc) ? selectedRef.current : undefined;
+      const b = (e.target as Element | null)?.closest?.('[data-command^="graph.depth"]');
+      const d = Number(b?.getAttribute('data-command')?.slice('graph.depth'.length));
+      reopen.current = b && d !== depthRef.current && b.getAttribute('aria-disabled') !== 'true' && root.current?.contains(b) && selectedRef.current && getCurrent() ? selectedRef.current : null;
+    };
+    window.addEventListener('pointerdown', onDown, true);
+    return () => window.removeEventListener('pointerdown', onDown, true);
+  }, []);
+  useEffect(() => {
+    const k = reopen.current;
+    if (!k || !model || !positions.size || shown.current?.depth !== depth) return;
+    reopen.current = null;
+    const n = model.nodes.find((x) => x.key === k);
+    const el = n && elementOf(n.key);
+    if (n && el) select(n, el);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selected, narrow]);
+  }, [positions]);
+  // A centre change in the same page (a rename followed, D-914) closes the popover and clears the selection.
+  const lastCentre = useRef(centrePath);
+  useEffect(() => {
+    if (lastCentre.current === centrePath) return;
+    lastCentre.current = centrePath;
+    clearSelection();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [centrePath]);
+  // A preview this page opened closes when the page goes (route change, AC-18 (5)).
+  useEffect(() => () => {
+    const c = getCurrent();
+    if (c && 'el' in c.anchor && (!c.anchor.el.isConnected || root.current?.contains(c.anchor.el))) closePreview('outside');
+  }, []);
 
   // ------------------------------------------------------------------ hover (R120, AP-941, AP-942)
   const modelRef = useRef(model);
@@ -257,19 +379,11 @@ export function GraphPage(p: GraphPageProps) {
       const el = elementOf(k);
       if (n && el) showPreview(n, el, 'hover');
     },
-    hide: () => {
-      const c = getCurrent();
-      if (!c || c.origin !== 'hover') return;
-      // The column then shows the selected node's preview, if one is selected, else its empty state.
-      const sel = modelRef.current?.nodes.find((x) => x.key === selectedRef.current);
-      const el = sel && elementOf(sel.key);
-      if (sel && el) showPreview(sel, el); else previewRef.current.close('outside');
-    },
+    hide: () => { if (getCurrent()?.origin === 'hover') closePreview('outside'); },
     showing: (k) => {
       const c = getCurrent();
-      const n = modelRef.current?.nodes.find((x) => x.key === k);
       // A link inside the preview replaced its content (D-1170): back on the node, its own preview shows again.
-      return !!c && !!n && c.origin === 'hover' && 'el' in c.anchor && c.anchor.el === elementOf(k) && showsOwnTarget();
+      return !!c && c.origin === 'hover' && 'el' in c.anchor && c.anchor.el === markOf(k) && showsOwnTarget();
     },
     ring: (k) => {
       if (k === null) { setRing(null); return; }
@@ -282,29 +396,26 @@ export function GraphPage(p: GraphPageProps) {
         return { key: k, ms: previewRef.current.hoverDelay, seq: (r?.seq ?? 0) + 1 };
       });
     },
+  }, { grace: 'popover' }),
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), []);
+  []);
   useEffect(() => () => hover.dispose(), [hover]);
-  // Native listeners: the preview in the column is a portal of the preview provider, so React's enter and leave
-  // would not see the pointer reach it (AP-941).
+  // §20.3.4 (D-2927): the popover is a portal of the preview provider: the pointer reaching it is seen on the document.
   const canvasWrap = useRef<HTMLDivElement>(null);
-  const columnBox = useRef<HTMLElement>(null);
   useEffect(() => {
-    const pairs: [HTMLElement | null, 'canvas' | 'column'][] = [[canvasWrap.current, 'canvas'], [columnBox.current, 'column']];
-    const offs = pairs.map(([el, part]) => {
-      if (!el) return () => {};
-      const on = () => hover.area(part, true), off = () => hover.area(part, false);
-      el.addEventListener('pointerenter', on);
-      el.addEventListener('pointerleave', off);
-      return () => { el.removeEventListener('pointerenter', on); el.removeEventListener('pointerleave', off); };
-    });
-    return () => { for (const f of offs) f(); };
-  });
+    let onPopover = false;
+    const onOver = (e: PointerEvent) => {
+      const now = !!(e.target as Element | null)?.closest?.('[data-preview-popover]');
+      if (now !== onPopover) { onPopover = now; hover.area('popover', now); }
+    };
+    document.addEventListener('pointerover', onOver, true);
+    return () => document.removeEventListener('pointerover', onOver, true);
+  }, [hover]);
   // A mode change applies to the next pointer input (FR-LNK-12 AC-13).
   useEffect(() => { hover.cancel(); setRing(null); }, [mode, hover]);
   const onNodePointer = (n: ModelNode, over: boolean) => {
     if (previewRef.current.mode !== 'hover') return;
-    if (over) hover.move(n.key); else hover.leave(n.key);
+    if (over) { cancelHoverGrace(); hover.move(n.key); } else hover.leave(n.key);
   };
   // R120: a click previews in click mode; in hover and Off, and with ⌘ in every mode, it opens.
   const onNodeClick = (n: ModelNode, el: Element, e: React.MouseEvent) => {
@@ -386,7 +497,7 @@ export function GraphPage(p: GraphPageProps) {
   const describe = (n: ModelNode) => (result ? nodeDescription(n.node, result, types, positionIndex.get(n.key) ?? null) : '');
 
   // ------------------------------------------------------------------ view state (D-993)
-  // D-2855: the stored entry without `view` and `hiddenKinds`, then the patch; unknown keys stay.
+  // D-2855, D-2930: the stored entry without `view`, `hiddenKinds` and `preset`, then the patch; unknown keys stay.
   const write = (patch: Partial<GraphViewStateDto>) => p.onView(nextGraphState(p.view as Record<string, unknown> | undefined, patch));
   const setDepth = (d: 1 | 2 | 3) => {
     if (d === depth) return;
@@ -398,62 +509,30 @@ export function GraphPage(p: GraphPageProps) {
   const setType = (key: string, visible: boolean) => write({ hiddenTypes: visible ? hiddenTypes.filter((k) => k !== key) : [...hiddenTypes, key] });
   const setAll = (visible: boolean) => write({ hiddenTypes: typesAfterAll(hiddenTypes, known, visible) });
   const recenter = () => {
-    const n = model?.nodes.find((x) => x.key === selected);
+    const k = pressedSel.current !== undefined ? pressedSel.current : selected;
+    pressedSel.current = undefined;
+    const n = model?.nodes.find((x) => x.key === k);
     if (n && centreable(n)) p.nav.centre(n.node.path!);
   };
-  // G3 (§16.4): a Tegg rename or delete changes `preset` in every view of the vault that named it, in one write.
-  const onRenamed = (from: string, to: string | null) => {
-    const key = nameKey(from); // D-1123: one rule (White_Space trim, not U+FEFF; NFC; lower case) everywhere
-    const fix = (v: GraphViewStateDto | undefined): GraphViewStateDto | undefined => {
-      if (!v || typeof v.preset !== 'string' || nameKey(v.preset) !== key) return v;
-      const { preset: _old, ...rest } = v;
-      void _old;
-      // §19.5: a view this touches goes through `nextGraphState` too.
-      return nextGraphState(rest as Record<string, unknown>, to === null ? {} : { preset: to });
-    };
-    p.onViews((g) => ({ ...g, ...(g.full ? { full: fix(g.full) } : {}), ...(g.panel ? { panel: fix(g.panel) } : {}) }));
-  };
-  const listed = presets?.state === 'unreadable' ? [] : presets?.presets ?? [];
-  const current = currentPreset(p.view ?? {}, listed);
-  p.statusRef.current = () => ({
-    stored: !!current, modified: isModified(p.view ?? {}, current), file: presets?.state ?? 'missing',
-  });
-  const presetActions = () => (narrow ? popActions.current : sideActions.current);
+  p.statusRef.current = () => ({});
   p.commandRef.current = (id) => {
-    if (id === 'recenter') recenter();
-    else if (id.startsWith('preset.')) {
-      // After the palette gave the focus back (D-139); in a narrow window the `Filters` popover opens first.
-      const runIt = () => {
-        const a = presetActions();
-        if (!a) return;
-        if (id === 'preset.apply') a.openMenu(document.activeElement as HTMLElement | null);
-        else if (id === 'preset.save') a.save();
-        else if (id === 'preset.update') a.update();
-        else if (id === 'preset.revert') a.revert();
-        else if (id === 'preset.rename') a.rename();
-        else if (id === 'preset.delete') a.remove();
-      };
-      if (narrow && !filtersOpen) { setFiltersOpen(true); setTimeout(runIt, 50); } else setTimeout(runIt, 0);
-    } else setDepth(Number(id.slice(5)) as 1 | 2 | 3);
+    if (id === 'recenter') {
+      if (!selected && paletteSel.current) pressedSel.current = paletteSel.current;
+      paletteSel.current = null;
+      recenter();
+    }
+    else setDepth(Number(id.slice(5)) as 1 | 2 | 3);
   };
 
   // ------------------------------------------------------------------ zoom and pan (D-985)
   // `Zoom in`, `Zoom out` and `+` / `−` zoom around the canvas's centre (D-985, R120).
   const zoomBy = (f: number) => setView((v) => zoomCentre(v, f, size ?? null));
-  // Fit uses every node's mark and its label (shown or not), so labels that appear at the new zoom still fit (D-985);
-  // marks scale with the zoom, labels keep their screen size (R243): the largest zoom whose extent fits, by bisection.
+  // D-2934 (§20.4.5): `Fit to screen` and `0` return to the first-paint camera.
   const fit = () => {
     if (!model || !size) return;
-    const boxes = new Map(model.nodes.map((n) => [n.key, nodeBox(n)]));
-    const at = (z: number) => screenExtent(positions, boxes, z);
-    const ok = (z: number) => { const e = at(z); return !!e && e.r - e.l <= size.width - 48 && e.b - e.t <= size.height - 48; };
-    let zoom: number;
-    if (ok(ZOOM_MAX)) zoom = ZOOM_MAX;
-    else if (!ok(ZOOM_MIN)) zoom = ZOOM_MIN;
-    else { let lo = ZOOM_MIN, hi = ZOOM_MAX; for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; } zoom = lo; }
-    const e = at(zoom);
-    if (!e) return;
-    setView({ zoom, panX: -(e.l + e.r) / 2, panY: -(e.t + e.b) / 2 });
+    const abs = new Map<NodeKey, Point>();
+    for (const [k, v] of positions) abs.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
+    setView(firstCamera(abs, model, size));
   };
   // D-1169: a plain wheel pans, a ⌘- or ctrl-wheel and a pinch zoom around the pointer; any of them hides a hover preview.
   useEffect(() => installCanvasInput({ box: () => canvasBox.current, setView, onInput: () => hover.cancel() }), []);
@@ -462,13 +541,11 @@ export function GraphPage(p: GraphPageProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
-      // The preset control's layers close one at a time first (FR-GRP-02 AC-24); the graph handles its own Esc.
-      if (document.querySelector('[data-preset-layer]')) return;
+      // The graph handles its own Esc.
       if ((e.target as Element | null)?.closest?.('svg[role="group"]')) return;
       // Esc hides a hover preview wherever the focus is (AP-941).
       if (getCurrent()?.origin === 'hover') { e.preventDefault(); hover.cancel(); return; }
-      if (filtersOpen) { e.preventDefault(); setFiltersOpen(false); filtersBtn.current?.focus(); return; }
-      if (narrow && selected) { e.preventDefault(); clearSelection(); }
+      if (filtersOpen) { e.preventDefault(); setFiltersOpen(false); filtersBtn.current?.focus(); }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -477,7 +554,6 @@ export function GraphPage(p: GraphPageProps) {
     if (!filtersOpen) return;
     const onDown = (e: PointerEvent) => {
       if (popover.current?.contains(e.target as Node) || filtersBtn.current?.contains(e.target as Node)) return;
-      if ((e.target as Element | null)?.closest?.('[data-preset-layer]')) return;
       setFiltersOpen(false);
     };
     window.addEventListener('pointerdown', onDown, true);
@@ -496,9 +572,6 @@ export function GraphPage(p: GraphPageProps) {
   const controlsOff = deleted || noLinks;
   const canvasName = noLinks ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
   const selNode = model?.nodes.find((n) => n.key === selected) ?? null;
-  const presetControl = (actionsRef: React.MutableRefObject<PresetActions | null>) => (
-    <PresetControl view="full" state={presets} onState={presetState} graph={p.view ?? {}} onApply={p.onView} onRenamed={onRenamed} actionsRef={actionsRef} />
-  );
   const filterProps = {
     typeCounts: result?.typeCounts ?? lastCounts, hiddenTypes, sizeByLinks, disabled: controlsOff,
     onType: setType, onAll: setAll, onSize: (on: boolean) => write({ sizeByLinks: on }), allRef,
@@ -526,19 +599,7 @@ export function GraphPage(p: GraphPageProps) {
     return null;
   })();
 
-  const filtersAside = <aside className="graph-filters side" aria-label={t('graph.filters')}><GraphFilters {...filterProps} preset={presetControl(sideActions)} /></aside>;
-  // The side column (hidden below 960 px by CSS) and, in the narrow layout, the overlay; the active one hosts the preview.
-  const columnEl = (overlay: boolean) => (
-    <aside ref={overlay === narrow ? columnBox : undefined} className={`graph-preview-column${overlay ? ' graph-overlay' : ' side'}`} aria-label={t('graph.preview.label')}>
-      <div ref={overlay === narrow ? column : undefined} className="graph-preview-host" />
-      {!selNode && !preview.current && (
-        <div className="graph-preview-empty">
-          <p>{t(mode === 'hover' ? 'graph.preview.emptyHover' : mode === 'off' ? 'graph.preview.emptyOff' : 'graph.preview.empty')}</p>
-          <p className="muted">{t(mode === 'hover' ? 'graph.preview.emptyHoverNote' : mode === 'off' ? 'graph.preview.emptyOffNote' : 'graph.preview.emptyNote')}</p>
-        </div>
-      )}
-    </aside>
-  );
+  const filtersAside = <aside className="graph-filters side" aria-label={t('graph.filters')}><GraphFilters {...filterProps} /></aside>;
 
   return (
     <div ref={root} className={`graph-page${narrow ? ' narrow' : ''}`}>
@@ -573,12 +634,12 @@ export function GraphPage(p: GraphPageProps) {
       {banner}
       <div className="graph-body">
         {filtersAside}
-        {filtersOpen && <div ref={popover} role="dialog" aria-label={t('graph.filters')} className="graph-filters popover"><GraphFilters {...filterProps} allRef={allPopRef} preset={presetControl(popActions)} /></div>}
+        {filtersOpen && <div ref={popover} role="dialog" aria-label={t('graph.filters')} className="graph-filters popover"><GraphFilters {...filterProps} allRef={allPopRef} /></div>}
         <div ref={canvasWrap} className="graph-canvas-wrap">
-          <div ref={canvasBox} className="graph-canvas">
+          <div ref={canvasBox} className="graph-canvas" data-graph-canvas="" data-preview-side="beside">
             {broken && !deleted && <p role="alert" className="graph-state">{t('graph.error')}</p>}
             {size && !(broken && !deleted) && (
-              <GraphCanvas model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} view={view} onView={setView}
+              <GraphCanvas model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} layoutSize={laidSize ?? undefined} view={view} onView={setView}
                 selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName} help={t('graph.canvas.help')}
                 describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
                 onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}
@@ -605,10 +666,8 @@ export function GraphPage(p: GraphPageProps) {
               <button type="button" className="icon-button" data-command="graph.zoomOut" aria-label={t('graph.zoomOut')} aria-disabled={deleted ? 'true' : undefined} onClick={() => { if (!deleted) zoomBy(1 / ZOOM_STEP); }}><Icon name="minus" size={14} /></button>
               <button type="button" className="icon-button" data-command="graph.fit" aria-label={t('graph.fit')} aria-disabled={deleted ? 'true' : undefined} onClick={() => { if (!deleted) fit(); }}><Icon name="focus" size={14} /></button>
             </div>}
-            {narrow && selNode && columnEl(true)}
           </div>
         </div>
-        {columnEl(false)}
       </div>
     </div>
   );

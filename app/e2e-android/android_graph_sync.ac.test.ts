@@ -30,7 +30,6 @@ after(() => {
 const GRAPH_BTN = `${FRAME} [data-command="phone.graph"]`;
 const SHEET = 'aside[aria-label="Preview"][data-graph-sheet]';
 const FILTERS = '[role="dialog"][aria-label="Depth and filters"]';
-const MENU = '[role="menu"][aria-label="Presets"]';
 function syncWrite(path: string, text: string) {
   const tmp = `${path.replace(/[^/]*$/, '')}.sync-${Math.random().toString(36).slice(2, 8)}.tmp`;
   writeShared(tmp, text);
@@ -59,12 +58,8 @@ test('fr_syn_06_ac65_graph_on_the_phone_writes_nothing', async () => {
   await v.click('[data-command="phone.graph.filters"]');
   await v.waitFor(FILTERS, 3000);
   for (const c of ['phone.graph.type:tag', 'phone.graph.type:tag', 'phone.graph.types.none', 'phone.graph.types.all', 'phone.graph.sizeByLinks', 'phone.graph.sizeByLinks']) { await v.click(`${FILTERS} [data-command="${c}"]`); await sleep(300); }
-  for (const n of [2, 3, 1]) {
-    await v.click(`${FILTERS} [data-command="graph.preset.apply"]`);
-    await v.waitFor(MENU, 3000);
-    await v.click(`${MENU} [data-command="phone.graph.preset:${n}"]`);
-    await sleep(400);
-  }
+  // Slice GP (FR-SYN-06 AC-65 changed to AC-67; D-2913; AC-Test-Change approved by the owner): the preset steps go.
+  assert.equal(await v.eval<number>(`document.querySelectorAll('${FILTERS} [data-command^="graph.preset"]').length`), 0, 'no preset control in the sheet');
   sh('input keyevent KEYCODE_BACK');
   await eventually(() => nodeKeys(v), (k) => k.length > 0, 5000);
   const u1 = writesUi();
@@ -117,19 +112,19 @@ test('fr_syn_03_ac49_sync_app_changes_redraw_the_graph', async () => {
   const text = sh(`cat ${quote(osamela)}`);
   syncWrite(osamela, `${text}${text.endsWith('\n') ? '' : '\n'}Viz [[Plán čtvrtletí]].\n`);
   assert.equal(await subtitleIs(v, 'Plán čtvrtletí · 11 objects', 2000), 'Plán čtvrtletí · 11 objects', 'Osamělá is added within 2 s');
-  // a graph.yml with a new preset: listed within 2 s, the drawn filters unchanged
+  // Slice GP (FR-SYN-03 AC-49 changed to AC-50; D-2913; AC-Test-Change approved by the owner): a graph.yml with a new
+  // preset shows and redraws nothing.
   const yml = sh(`cat ${quote(`${vault}/.tegg/graph.yml`)}`);
   const keys = await nodeKeys(v);
+  const sub = await subtitle(v);
   syncWrite(`${vault}/.tegg/graph.yml`, `${yml}${yml.endsWith('\n') ? '' : '\n'}  - name: Z jiného Macu\n    hidden-types: [page]\n`);
   await sleep(2000);
+  assert.deepEqual(await nodeKeys(v), keys, 'the drawn nodes are unchanged');
+  assert.equal(await subtitle(v), sub, 'the subtitle is unchanged');
   await v.click('[data-command="phone.graph.filters"]');
   await v.waitFor(FILTERS, 3000);
-  await v.click(`${FILTERS} [data-command="graph.preset.apply"]`);
-  await v.waitFor(MENU, 3000);
-  const items = await v.eval<string[]>(`[...document.querySelectorAll('${MENU} [role="menuitemradio"]')].map((e) => e.textContent.replace(/\\s+/g, ' ').trim())`);
-  assert.ok(items.some((i) => i.startsWith('Z jiného Macu')), `the menu lists Z jiného Macu: ${items}`);
-  assert.deepEqual(await nodeKeys(v), keys, 'the drawn filters are unchanged');
-  sh('input keyevent KEYCODE_BACK');
+  const shown = await v.eval<string>(`document.querySelector('${FILTERS}')?.textContent ?? ''`);
+  assert.ok(!shown.includes('Z jiného Macu') && !/Preset/.test(shown), `the sheet lists no preset: ${shown.slice(0, 200)}`);
   sh('input keyevent KEYCODE_BACK');
   // Plán moved to .trash/
   sh(`mkdir -p ${quote(`${vault}/.trash/Pages`)} && mv ${quote(`${vault}/${P.plan}`)} ${quote(`${vault}/.trash/${P.plan}`)}`);

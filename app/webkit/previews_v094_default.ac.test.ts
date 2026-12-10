@@ -264,7 +264,8 @@ test('fr_set_07_ac8_moving_the_slider_with_nothing_stored_writes_only_the_delay'
 
 // ------------------------------------------------------------------------------------------------ FR-SYN-06 AC-42
 
-const WRITES = ['note_write', 'note_create', 'note_create_exact', 'daily_create', 'link_create', 'graph_presets_apply', 'ui_state_set'];
+// Slice GP (FR-SYN-06 AC-42 changed; D-2913; AC-Test-Change approved by the owner): graph_presets_apply leaves the list.
+const WRITES = ['note_write', 'note_create', 'note_create_exact', 'daily_create', 'link_create', 'ui_state_set'];
 /** Odkazy's resolved links (paragraph start, index), as FR-LNK-11 AC-12's list plus the tags. */
 const ODKAZY_LINKS: [string, number][] = [
   ['Hlavní', 0], ['S popisem', 0], ['Sekce', 0], ['Blok', 0], ['Chybějící sekce', 0], ['Osoby', 0], ['Osoby', 1], ['Projekt', 0], ['Úkol', 0],

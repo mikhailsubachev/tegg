@@ -43,7 +43,8 @@ export const PHONE_HIDDEN_COMMANDS: readonly string[] = [
 const PHONE_EDIT = ['task.complete', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent'];
 
 /** Slice AND-5a (android-graph §11.1): the desktop graph commands the phone's graph page shows. */
-export const PHONE_GRAPH: readonly string[] = ['graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', 'graph.preset.apply'];
+/** Slice GP (v1-graph §20.5; D-2913): no `graph.preset.apply`. */
+export const PHONE_GRAPH: readonly string[] = ['graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter'];
 
 /** Exceptions inside hidden prefixes: `inbox.open`, the board's folds (§10), AND-3's editing commands and AND-5a's
  *  `PHONE_GRAPH` stay. */
@@ -160,19 +161,19 @@ const GRAPH_BARE: readonly [string, string][] = [
   ['phone.graph.filters', 'cmd.phone.graph.filters'], ['phone.graph.zoomIn', 'cmd.phone.graph.zoomIn'], ['phone.graph.zoomOut', 'cmd.phone.graph.zoomOut'],
   ['phone.graph.fit', 'cmd.phone.graph.fit'], ['phone.graph.types.all', 'cmd.phone.graph.typesAll'], ['phone.graph.types.none', 'cmd.phone.graph.typesNone'],
   ['phone.graph.type', 'cmd.phone.graph.type'], ['phone.graph.sizeByLinks', 'cmd.phone.graph.sizeByLinks'], ['phone.graph.showAllTypes', 'cmd.phone.graph.showAllTypes'],
-  ['phone.graph.open', 'cmd.phone.graph.open'], ['phone.graph.preset', 'cmd.phone.graph.preset'],
+  ['phone.graph.open', 'cmd.phone.graph.open'],
 ];
 const PHONE_GRAPH_TITLES: Record<string, string> = {
-  'graph.depth1': 'cmd.graph.depth1', 'graph.depth2': 'cmd.graph.depth2', 'graph.depth3': 'cmd.graph.depth3', 'graph.recenter': 'cmd.graph.recenter', 'graph.preset.apply': 'cmd.graph.applyPreset',
+  'graph.depth1': 'cmd.graph.depth1', 'graph.depth2': 'cmd.graph.depth2', 'graph.depth3': 'cmd.graph.depth3', 'graph.recenter': 'cmd.graph.recenter',
 };
 
-/** §11.2: the graph page's commands; the keyed and numbered forms from `actions.phoneGraphStatus` while shown. */
+/** §11.2: the graph page's commands; the keyed forms from `actions.phoneGraphStatus` while shown (slice GP: no preset
+ *  forms, D-2913). */
 function graphCommands(ctx: ShellContext, p: (id: string) => Command['run']): Command[] {
   const out: Command[] = GRAPH_BARE.map(([id, title]): Command => ({ id, title, section: 'view', needsVault: true, run: p(id) }));
-  const status = (a(ctx) as { phoneGraphStatus?: () => { types: string[]; presets: number } } | undefined)?.phoneGraphStatus?.();
+  const status = (a(ctx) as { phoneGraphStatus?: () => { types: string[] } } | undefined)?.phoneGraphStatus?.();
   if (status) {
     for (const key of status.types) out.push({ id: `phone.graph.type:${key.normalize('NFC')}`, title: 'cmd.phone.graph.type', section: 'view', needsVault: true, run: p(`phone.graph.type:${key.normalize('NFC')}`) });
-    for (let n = 1; n <= status.presets; n++) out.push({ id: `phone.graph.preset:${n}`, title: 'cmd.phone.graph.preset', section: 'view', needsVault: true, run: p(`phone.graph.preset:${n}`) });
   }
   for (const id of PHONE_GRAPH) out.push({ id, title: PHONE_GRAPH_TITLES[id], section: 'view', needsVault: true, run: p(id) });
   return out;

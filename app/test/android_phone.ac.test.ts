@@ -153,12 +153,13 @@ const RA2 = [
   'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore',
   // Slice AND-3 (D-2514): group O loses trash_restore (AC-Test-Change, D-2541). Slice AND-5a (android-graph §2.1, §18):
   // and graph_neighbourhood, graph_presets_get (AC-Test-Change, approved by the owner).
-  'graph_presets_apply', 'index_related', 'trash_delete', 'trash_empty',
+  // Slice GP (graph.md part five R255, AR-03 AC-18; D-2913): `graph_presets_get` and `graph_presets_apply` leave every set (AC-Test-Change, approved by the owner).
+  'index_related', 'trash_delete', 'trash_empty',
 ];
 /** §13.2 of docs/contracts/android-edit.md: the exceptions inside hidden prefixes (with their `:` forms). */
 // Slice AND-5a (docs/contracts/android-graph.md §11.1, §18): and PHONE_GRAPH (AC-Test-Change, approved by the owner).
 const SHOWN = ['inbox.open', 'task.complete', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent',
-  'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', 'graph.preset.apply'];
+  'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter']; // GP (D-2913): no graph.preset.apply
 const hidden = (id: string) => !SHOWN.includes(id.split(':')[0]) && !/^board\..*(fold|collapse|expand)/i.test(id) && HIDDEN_TABLE.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
 const sorted = (xs: Iterable<string>) => [...xs].sort();
 

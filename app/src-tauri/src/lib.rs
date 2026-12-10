@@ -34,7 +34,6 @@ mod shell4d;
 mod shell4e;
 // Slice AND-5a (android-graph §2.1): `graph_neighbourhood` on every target; `graph_among` stays desktop-only.
 mod shellg1;
-mod shellg3;
 mod shellimport;
 mod shellpin;
 mod shellq;
@@ -278,7 +277,7 @@ fn test_drop(app: &AppHandle) {
 // ---------------------------------------------------------------- vault and events
 
 pub(crate) fn err(kind: &str, message: impl ToString) -> IpcError {
-    IpcError { kind: kind.into(), message: message.to_string(), conflict: None, reason: None, field: None, key: None, label: None, count: None, disk: None, path: None, now: None, error: None, char: None, name: None, presets: None, pins: None, query: None, import: None }
+    IpcError { kind: kind.into(), message: message.to_string(), conflict: None, reason: None, field: None, key: None, label: None, count: None, disk: None, path: None, now: None, error: None, char: None, name: None, pins: None, query: None, import: None }
 }
 
 pub(crate) fn version_dto(v: &FileVersion) -> VersionDto {
@@ -2134,7 +2133,6 @@ fn desktop_run() {
             shell4e::value_remove_start, shell4e::type_delete_start,
             shell4d::merge_start, shell4d::job_plan, shell4d::backup_reveal,
             shellg1::graph_neighbourhood, shellg1::graph_among,
-            shellg3::graph_presets_get, shellg3::graph_presets_apply,
             shellpin::pins_get, shellpin::pins_apply,
             shellrel::index_related,
             shellcards::type_card_example,
@@ -2196,7 +2194,7 @@ fn mobile_run() {
                 shell5b::vault_settings, shell5b::vault_settings_patch, shell5b::inbox_list, shell5b::inbox_count,
                 shell5b::index_versions, shell6a::trash_list, shell6a::object_trash, shell6a::trash_restore, shell6a::media_add,
                 shell6a::media_add_paths, shell4d::tag_objects, shell4d::index_tagged_objects, shell4d::tag_usage,
-                shell4d::tag_new_path, shell4e::jobs_ready, shell4d::job_plan, shellg1::graph_neighbourhood, shellg3::graph_presets_get,
+                shell4d::tag_new_path, shell4e::jobs_ready, shell4d::job_plan, shellg1::graph_neighbourhood,
                 shellpin::pins_get, shellpin::pins_apply, shellcards::type_card_example, shellq::queries_list, shellq::query_get, shellq::query_run, shellq::query_usages,
                 shellq::query_view_usages, mobile::vault_start, mobile::vault_find, mobile::storage_access,
                 mobile::storage_access_settings, mobile::android_open_url, mobile::android_window, mobile::android_recovery_put,

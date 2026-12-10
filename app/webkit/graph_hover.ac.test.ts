@@ -10,13 +10,13 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   P, callsOf, canvas, clickEmpty, clickNode, drawn, eventually, filters, focused, hint, hoverRing, main, must, nfc, nodeOf, opacity,
-  openGraph, pauseClock, pointAt, previewCol, ringAnimations, routeReady, runCommand, seen, sleep, tokenColour, waitDrawn,
+  openGraph, pauseClock, pointAt, previewCol, previewDialogs, previewOf, ringAnimations, routeReady, runCommand, seen, sleep, tokenColour, waitDrawn,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
-const shown = (page: Page, path: string) => previewCol(page).locator(`[data-preview-path="${nfc(path)}"]`);
-const anyShown = (page: Page) => previewCol(page).locator('[data-preview-path]');
+const shown = (page: Page, path: string) => previewOf(page, path);
+const anyShown = (page: Page) => previewDialogs(page);
 const selected = async (page: Page) => (await drawn(page)).filter((n) => n.selected).map((n) => n.key);
 const embedLoads = async (core: Awaited<ReturnType<typeof openGraph>>) => (await callsOf(core, 'embed_load')).length;
 /** Advances the paused clock and lets the page render. */
@@ -94,63 +94,6 @@ test('fr_lnk_12_ac9_graph_hover_ring_then_preview_leaving_early', async ({ page 
 
 // ------------------------------------------------------------------------------------------------ FR-LNK-12 AC-10
 
-test('fr_lnk_12_ac10_graph_hover_stays_replaces_and_hides', async ({ page }) => {
-  const core = await openGraph(page, P.plan, { previewMode: 'hover', hoverDelay: 400, install: true, graph: { depth: 2 } });
-  await waitDrawn(page, 19);
-  await pauseClock(page);
-  await pointAt(page, P.rozpocet);
-  await tick(page, 450);
-  const prev = await must(shown(page, P.rozpocet), 'Rozpočet\'s hover preview');
-  const pb = (await prev.boundingBox())!;
-  await page.mouse.move(pb.x + pb.width / 2, pb.y + 40, { steps: 8 });
-  await tick(page, 600);
-  await must(shown(page, P.rozpocet), 'moving across the canvas into the preview keeps it');
-  await pointAt(page, P.jana);
-  await tick(page, 450);
-  await must(shown(page, P.jana), 'resting on Jana for the delay replaces it');
-  const o = await outside(page);
-  await page.mouse.move(o.x, o.y);
-  await tick(page, 200);
-  await must(shown(page, P.jana), 'still shown 200 ms after leaving the canvas and the column');
-  await pointAt(page, P.jana);
-  await tick(page, 50);
-  await page.mouse.move(o.x, o.y);
-  await tick(page, 250);
-  await must(shown(page, P.jana), 'returning within 300 ms keeps it');
-  await tick(page, 100);
-  assert.ok(!(await seen(anyShown(page), 200)), 'hidden 300 ms (± 50 ms) after leaving both');
-  await must(previewCol(page).getByText('Hover over a node to preview it', { exact: true }), 'the column\'s empty state in hover mode');
-  await must(previewCol(page).getByText('Its neighbours are highlighted; click opens the object.', { exact: true }), 'and its note');
-  const hiders: [string, () => Promise<void>][] = [
-    ['Esc', async () => { await page.keyboard.press('Escape'); }],
-    ['a click on empty canvas', async () => { await clickEmpty(page); }],
-    ['a wheel', async () => { await page.mouse.wheel(0, 120); }],
-    ['a pan', async () => {
-      const c = (await (await must(canvas(page), 'the canvas')).boundingBox())!;
-      await page.mouse.move(c.x + 10, c.y + 10); await page.mouse.down(); await page.mouse.move(c.x + 60, c.y + 40, { steps: 4 }); await page.mouse.up();
-    }],
-    ['a key with the focus in the graph', async () => { await nodeOf(page, P.plan).first().evaluate((e) => ((e.getAttribute('tabindex') !== null ? e : e.querySelector('[tabindex]')) as SVGElement | null)?.focus()); await page.keyboard.press('ArrowRight'); }],
-  ];
-  for (const [what, act] of hiders) {
-    await pointAt(page, P.rozpocet);
-    await tick(page, 450);
-    await must(shown(page, P.rozpocet), `${what}: the hover preview (setup)`);
-    await act();
-    await sleep(100);
-    assert.ok(!(await seen(anyShown(page), 150)), `${what} hides it at once`);
-  }
-  await pointAt(page, P.rozpocet);
-  await tick(page, 450);
-  const p2 = await must(shown(page, P.rozpocet), 'the hover preview again');
-  const b2 = (await p2.boundingBox())!;
-  const n0 = (await callsOf(core, 'nav_opened')).length;
-  await page.mouse.click(b2.x + b2.width / 2, b2.y + Math.min(80, b2.height / 2));
-  await page.clock.resume(); // the open runs on the page's own timers and frames
-  // D-1165: a click inside the hover preview opens the node's object (no clicked-preview state any more).
-  assert.ok(await routeReady(core, `note/${nfc(P.rozpocet)}`), 'a click inside the hover preview opens note/Projekty/Rozpočet 2027.md');
-  assert.deepEqual((await callsOf(core, 'nav_opened')).slice(n0).map((c) => nfc(String((c.args as any)?.path ?? ''))), [nfc(P.rozpocet)], 'one nav_opened');
-});
-
 test('fr_ux_03_ac26_escape_closes_then_leaves_hover', async ({ page }) => {
   await hoverOpen(page);
   await pauseClock(page);
@@ -198,8 +141,9 @@ test('fr_lnk_12_ac11_graph_hover_click_opens', async ({ page }) => {
 test('fr_lnk_12_ac12_graph_off_click_opens', async ({ page }) => {
   const core = await openGraph(page, P.plan, { previewMode: 'off', realTime: true });
   await must(hint(page, 'Click to open'), 'the hint `Click to open`');
-  await must(previewCol(page).getByText('Previews are off', { exact: true }), 'the column: `Previews are off`');
-  await must(previewCol(page).getByText('Press ⌥Space on a focused node to preview it.', { exact: true }), 'and its note');
+  // GP (FR-LNK-12 AC-12 changed, D-2915): no `Previews are off` text, no empty preview area.
+  assert.equal(await main(page).getByText('Previews are off', { exact: true }).count(), 0, 'no `Previews are off`');
+  assert.equal(await previewDialogs(page).count(), 0, 'no preview popover: the column and its empty state are gone (D-2915)');
   const e0 = (await callsOf(core, 'embed_load')).length;
   await pointAt(page, P.rozpocet);
   await sleep(1600);

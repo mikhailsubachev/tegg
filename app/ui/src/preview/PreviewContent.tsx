@@ -19,9 +19,14 @@ import type { PreviewTarget, PreviewExtraAction } from './types';
 
 const nfc = (s: string) => s.normalize('NFC');
 
-/** The object's own title (the dialog's name and its content's, R102). */
+/** The object's own title (the dialog's name and its content's, R102). While the content loads, the target's file name
+ *  (the title stem, NFC; a tag's `#key`, a day's date), so the popover is never named `Preview: ` alone (D-2939 BP-30). */
 export function plainTitle(m: PreviewModel | null, target: PreviewTarget): string {
-  if (!m) return '';
+  if (!m) {
+    if (target.kind === 'tag' && target.key) return `#${nfc(target.key)}`;
+    if (target.kind === 'day') return target.key ?? '';
+    return nfc(target.path.split('/').pop()!.replace(/\.md$/i, ''));
+  }
   return m.state === 'ok' ? m.title : previewTitle(m, target);
 }
 

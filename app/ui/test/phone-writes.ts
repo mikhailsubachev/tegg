@@ -13,7 +13,6 @@ export const WRITE_COMMANDS: readonly string[] = [
   'query_trash', 'query_restore', 'task_views_restore', 'type_create', 'type_patch', 'type_delete', 'starter_add', 'tag_rename',
   'tag_delete', 'merge_start', 'type_move', 'tidy_now', 'value_remove_start', 'type_delete_start', 'inbox_bulk', 'backup_restore',
   'job_undo', 'job_redo', 'job_confirm', 'job_retry', 'job_cancel', 'job_resolve_interrupted', 'job_transform_result', 'import_start',
-  'graph_presets_apply',
   // Slice AND-4 (docs/contracts/android-sync.md §10.1): the sync commands that change the vault or its files (the
   // pairing's first run, an attachment's download, removing the vault, keeping a conflict row's file).
   'sync_pair', 'sync_fetch', 'sync_remove_vault', 'sync_conflict_keep',
@@ -31,7 +30,7 @@ export const READ_COMMANDS: readonly string[] = [
   'vault_settings', 'vault_reveal', 'shell_settings', 'shell_settings_set', 'hotkeys', 'hotkeys_retry', 'inbox_list', 'inbox_count',
   'capture_open', 'index_versions', 'trash_list', 'media_pick', 'media_open', 'media_reveal', 'tag_objects', 'index_tagged_objects',
   'tag_usage', 'tag_new_path', 'type_move_plan', 'folder_move_preview', 'jobs_ready', 'job_plan', 'backup_reveal', 'graph_neighbourhood', 'graph_among',
-  'graph_presets_get', 'pins_get', 'index_related', 'queries_list', 'query_get', 'query_run', 'query_usages', 'query_view_usages',
+  'pins_get', 'index_related', 'queries_list', 'query_get', 'query_run', 'query_usages', 'query_view_usages',
   'import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_status',
   'import_discard', 'import_transform_result',
   // commands::ANDROID_ONLY (AND-1 §2.1, AND-2 §2.1)

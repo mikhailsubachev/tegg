@@ -43,7 +43,8 @@ const V: &[&str] = &["query_apply", "query_revert", "query_create", "query_dupli
 // (AC-Test-Change: slice GR-2 adds a Graph display on type-page views (D-2838…D-2844); approved-by: owner).
 // Slice AND-5a (docs/contracts/android-graph.md §2.1, §18; D-3000, D-3008): O loses `graph_neighbourhood` and
 // `graph_presets_get`, which the phone's graph calls (AC-Test-Change, approved by the owner with the contract).
-const O: &[&str] = &["graph_presets_apply", "graph_among", "index_related", "trash_delete", "trash_empty"];
+// Slice GP (graph.md part five R255, AR-03 AC-18; D-2913): `graph_presets_apply` leaves group O (AC-Test-Change, approved by the owner).
+const O: &[&str] = &["graph_among", "index_related", "trash_delete", "trash_empty"];
 // Slice AND-2 (docs/contracts/android-phone.md §2.1, CP-4 → D-2432; AP-2056 → D-2420): RA2 gains `android_open_url` and
 // `android_window`, so ANDROID_ONLY lists six commands (AC-Test-Change, approved by the owner with the contract).
 // Slice AND-3 (docs/contracts/android-edit.md §2.1, §2.2): then `android_recovery_put`, `android_recovery_get`,
@@ -205,7 +206,8 @@ fn ar_03_ac9_command_sets_per_platform() {
     let desktop_set: BTreeSet<String> = desktop.iter().cloned().collect();
     // D-2168 (amends D-2053): main's set at the merge-base stays whole; the branch may add its own commands, each
     // classified for Android below.
-    let removed: Vec<&String> = old_set.difference(&desktop_set).collect();
+    // D-2937 BP-1: slice GP removes the graph preset commands (D-2913, v1-graph §20.7); they may leave main's set.
+    let removed: Vec<&String> = old_set.difference(&desktop_set).filter(|c| !matches!(c.as_str(), "graph_presets_get" | "graph_presets_apply")).collect();
     assert!(removed.is_empty(), "(a) DESKTOP keeps every desktop command on main at {base}; removed: {removed:?}");
     assert!(!desktop_set.contains("type_misfits"), "(a) type_misfits stays unregistered (D-808)");
 

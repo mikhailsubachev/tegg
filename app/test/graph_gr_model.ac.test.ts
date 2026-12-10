@@ -281,15 +281,20 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async () => {
     assert.equal(ones.length, wantN, `setup: ${name} has ${wantN} depth-1 nodes`);
     const gm = await gmodel();
     const pts = ones.map((n) => ({ k: nodeIdKey(n.id), p: pos.get(gm.nodeKey(n)) as Pt }));
-    const dist = pts.map(({ p }) => Math.hypot(p.x - c!.x, p.y - c!.y));
-    const R = dist[0];
-    for (const [i, d] of dist.entries()) assert.ok(Math.abs(d - R) <= 1, `${name}: ${pts[i].k} at the ring's radius ${R.toFixed(1)} ± 1 (got ${d.toFixed(2)})`);
+    // Slice GP (FR-GRP-01 AC-52 changed to AC-70's ellipse, R254; D-2912; AC-Test-Change approved by the owner): mark
+    // centre k at (cx + rx·cos θk, cy + ry·sin θk), θk = −90° + k·360°/n, one rx and one ry (± 1 px).
+    const th = pts.map((_, i) => ((-90 + (i * 360) / wantN) * Math.PI) / 180);
+    const sc = th.reduce((a, t) => a + Math.cos(t) ** 2, 0), ss = th.reduce((a, t) => a + Math.sin(t) ** 2, 0);
+    const rx = sc > 1e-9 ? pts.reduce((a, { p }, i) => a + (p.x - c!.x) * Math.cos(th[i]), 0) / sc : 0;
+    const ry = ss > 1e-9 ? pts.reduce((a, { p }, i) => a + (p.y - c!.y) * Math.sin(th[i]), 0) / ss : 0;
     for (const [i, { k, p }] of pts.entries()) {
-      const want = -90 + (i * 360) / wantN;
-      const got = deg(Math.atan2(p.y - c!.y, p.x - c!.x));
-      assert.ok(angleDiff(got, want) <= 1, `${name}: ${k} at ${want.toFixed(1)}° ± 1° clockwise from the top (got ${got.toFixed(2)}°)`);
+      const off = Math.hypot(p.x - (c!.x + rx * Math.cos(th[i])), p.y - (c!.y + ry * Math.sin(th[i])));
+      assert.ok(off <= 1, `${name}: ${k} on the ellipse rx ${rx.toFixed(1)}, ry ${ry.toFixed(1)} at θ ${deg(th[i]).toFixed(1)}° (± 1 px; off by ${off.toFixed(2)})`);
     }
-    return { pos, r, R, c: c!, gm };
+    if (wantN > 2) assert.ok(rx > ry, `${name}: on an 820 × 640 canvas rx > ry (${rx.toFixed(1)} vs ${ry.toFixed(1)})`);
+    const R = Math.max(rx, ry);
+    void angleDiff;
+    return { pos, r, R, rx, ry, c: c!, gm };
   };
   // (1) Plán at depth 1: 9 on the ring, Rozpočet at the top, then Zápis, Shrnutí, #účty, Den, #nápad, Graf, Recept, Úkol.
   const one = await ring('plan-d1', 9);
@@ -300,7 +305,7 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async () => {
   for (const p of [P.jana, P.vydaje, P.petr, P.smlouva, P.bez, P.chybna]) {
     const n = node(b.r, p)!;
     const q = b.pos.get(b.gm.nodeKey(n)) as Pt;
-    assert.ok(Math.hypot(q.x - b.c.x, q.y - b.c.y) > b.R, `scenario b: ${p} farther from Plán than the ring's radius ${b.R.toFixed(1)}`);
+    assert.ok(((q.x - b.c.x) / b.rx) ** 2 + ((q.y - b.c.y) / b.ry) ** 2 > 1, `scenario b: ${p} outside the ellipse (rx ${b.rx.toFixed(1)}, ry ${b.ry.toFixed(1)})`);
   }
   // (3) Den at depth 1: Plán and Nákup 180° apart.
   await ring('den-d1', 2);
@@ -402,19 +407,6 @@ test('fr_grp_03_ac10_highlight_in_the_accent_rest_at_a_quarter', async () => {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-38 (L1)
 
-test('fr_grp_02_ac38_presets_apply_types_only', async () => {
-  const m = await load('../ui/src/graph/presets.ts', 'ui/src/graph/presets.ts');
-  const jen = { name: 'Jen vztahy', hiddenTypes: [] as string[], hiddenKinds: ['link', 'embed', 'tag'] };
-  const view = { depth: 2, hiddenTypes: ['tag'], hiddenKinds: ['relation'], view: 'list', sizeByLinks: false, preset: 'Bez štítků' } as any;
-  const applied = call('applyPreset', () => m.applyPreset(view, jen as any));
-  assert.deepEqual(applied, { depth: 2, sizeByLinks: false, hiddenTypes: [], preset: 'Jen vztahy' }, 'applyPreset: its types and name; no hiddenKinds, no view (§19.4.5)');
-  const def = call('applyPreset(Default)', () => m.applyPreset(view, null));
-  assert.deepEqual(def, { depth: 2, sizeByLinks: false, hiddenTypes: [] }, 'Default: hiddenTypes [], no preset, no hiddenKinds, no view');
-  assert.equal(call('isModified', () => m.isModified({ hiddenTypes: [], hiddenKinds: ['relation'], preset: 'Jen vztahy' } as any, jen as any)), false, '`· modified` compares the hidden types only');
-  assert.equal(call('isModified', () => m.isModified({ hiddenTypes: ['tag'], preset: 'Jen vztahy' } as any, jen as any)), true, 'hiding Tags after Jen vztahy is modified');
-  assert.equal(call('isModified', () => m.isModified({ hiddenTypes: [], preset: 'Jen vztahy' } as any, { name: 'Jen vztahy', hiddenTypes: [] } as any)), false, 'showing them again is not');
-});
-
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-33 (L1: nextGraphState)
 
 test('fr_ux_08_ac33_next_graph_state_drops_view_and_kinds', async () => {
@@ -460,48 +452,3 @@ function render(f: { items: GenItem[]; crlf: boolean; tail: boolean }): { text: 
   return { text: out.join(nl) + nl, kinds };
 }
 
-test('fr_fmt_07_ac43_kinds_lines_survive_every_write', async () => {
-  const twin = await load('../ui/test/fake-presets.ts', 'ui/test/fake-presets.ts');
-  for (const seed of SEEDS) {
-    holds(seed, () => fc.assert(fc.property(fileArb, opArb, (f, o) => {
-      const { text, kinds } = render(f);
-      const nl = f.crlf ? '\r\n' : '\n';
-      const i = o.at % f.items.length;
-      const name = f.items[i].name;
-      let op: any;
-      let want = f.items.map((it) => ({ name: it.name, types: [...it.types].sort() }));
-      let gone = -1;
-      if (o.kind === 0) { op = { op: 'update', name, hiddenTypes: o.types }; want[i] = { name, types: [...o.types].sort() }; }
-      else if (o.kind === 1) { const to = `${name} ${2 + (o.at % 90)}`; op = { op: 'rename', from: name, to }; want[i] = { ...want[i], name: to }; }
-      else if (o.kind === 2) { op = { op: 'delete', name }; want = want.filter((_, j) => j !== i); gone = i; }
-      else { const nn = `Nová ${o.at % 1000}`; op = { op: 'save', name: nn, hiddenTypes: o.types }; want.push({ name: nn, types: [...o.types].sort() }); }
-      const r = twin.presetsPatch(text, op, ORDER);
-      if (!r || typeof r.text !== 'string') throw new Error(`presetsPatch ${JSON.stringify(op)} refused: ${JSON.stringify(r)}\n${text}`);
-      const after: string = r.text;
-      // Every kinds block of an item that isn't deleted is byte-identical; no new hidden-kinds line appears.
-      for (const [j, k] of kinds.entries()) {
-        if (!k || j === gone) continue;
-        if (!after.includes(k.join(nl) + nl)) throw new Error(`item ${j}'s hidden-kinds lines changed after ${JSON.stringify(op)}:\n${text}\n---\n${after}`);
-      }
-      const count = (s: string) => s.split(nl).filter((l) => /^\s*hidden-kinds:/.test(l)).length;
-      const keep = kinds.filter((k, j) => k && j !== gone).length;
-      if (count(after) !== keep) throw new Error(`${count(after)} hidden-kinds lines after ${JSON.stringify(op)}, want ${keep}:\n${after}`);
-      const read = twin.presetsRead(after).presets.map((p: any) => ({ name: p.name, types: [...p.hiddenTypes].sort() }));
-      if (JSON.stringify(read) !== JSON.stringify(want.map((w) => ({ ...w, name: w.name.normalize('NFC') })))) throw new Error(`presets after ${JSON.stringify(op)}: ${JSON.stringify(read)}, want ${JSON.stringify(want)}`);
-      return true;
-    }), { seed, numRuns: RUNS, endOnFailure: true }));
-  }
-  // The fixtures (FR-GRP-02 AC-39, AC-40) through the twin.
-  const FX = resolve(import.meta.dirname, '../../tests/fixtures/graph-presets');
-  const fx = (n: string) => readFileSync(join(FX, n), 'utf8');
-  const patch = (t: string | null, op: any) => call(`presetsPatch ${JSON.stringify(op)}`, () => twin.presetsPatch(t, op, ORDER));
-  assert.equal(patch(null, { op: 'save', name: 'Bez štítků', hiddenTypes: ['tag'] })?.text, fx('expected-gr/created.yml'), 'expected-gr/created.yml');
-  assert.equal(patch(fx('valid.yml'), { op: 'update', name: 'Jen vztahy', hiddenTypes: ['tag'] })?.text, fx('expected-gr/valid-after-update-jen-vztahy.yml'), 'expected-gr/valid-after-update-jen-vztahy.yml');
-  assert.equal(patch(fx('unknown-keys.yml'), { op: 'update', name: 'Lidé: schůzky', hiddenTypes: ['page', 'task', 'quick-note', 'tag'] })?.text, fx('expected-gr/unknown-keys-after-update.yml'), 'expected-gr/unknown-keys-after-update.yml');
-  assert.equal(patch(fx('unknown-keys.yml'), { op: 'save', name: 'Jen vztahy', hiddenTypes: [] })?.text, fx('expected-gr/unknown-keys-after-save.yml'), 'expected-gr/unknown-keys-after-save.yml');
-  assert.equal(patch(fx('entries.yml'), { op: 'update', name: 'Bez druhů', hiddenTypes: ['page', 'task'] })?.text, fx('expected-gr/entries-after-update-bez-druhu.yml'), 'expected-gr/entries-after-update-bez-druhu.yml');
-  assert.equal(patch(fx('valid.yml'), { op: 'update', name: 'Bez štítků', hiddenTypes: ['kniha'] })?.text, fx('expected/valid-after-update.yml'), 'expected/valid-after-update.yml still holds');
-  const listed = call('presetsRead(entries)', () => twin.presetsRead(fx('entries.yml')).presets.map((p: any) => p.name));
-  assert.ok(listed.includes('Bez druhů') && listed.includes('Neznámé spoje'), `entries: Bez druhů and Neznámé spoje are listed (${listed.join(', ')})`);
-  assert.ok(twin.presetsRead(fx('valid.yml')).presets.every((p: any) => !('hiddenKinds' in p)), 'a listed preset has no hiddenKinds (§19.3)');
-});

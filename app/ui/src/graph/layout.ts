@@ -1,10 +1,13 @@
 // Slice G1 (docs/contracts/v1-graph.md §4; ADR 0004, D-913): the layout of the full view, pure over d3-force: seeded,
 // the centre pinned at the canvas centre, run to rest synchronously; with `previous`, surviving nodes stay where they
 // were and new ones start next to their first kept neighbour. Slice GR-1 (§19.4.3; R245; D-2835, D-2852, D-2853): up
-// to 14 drawn nodes the depth-1 nodes sit on a ring; no two marks closer than MARK_GAP.
-import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
+// to 14 drawn nodes the depth-1 nodes sit on a ring; no two marks closer than MARK_GAP. Slice GP (§20.4; R254; D-2912,
+// D-2922, D-2923): one room rule in every view: every footprint (mark and label) inside the canvas less the margin, the
+// ring an ellipse, the fill step and a separation of the footprints, so the first paint is at 100 %.
+import { forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
 import { sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
-import { collideRadius, markBox, markMode, MARK_GAP } from './marks';
+import { collideRadius, markMode, MARK_GAP } from './marks';
+import { FILL_FROM, footprint, footRect, markRect, ringRadii, roomOf, ROOM_MARGIN, type Footprint, type Rect } from './room';
 
 export type Point = { x: number; y: number };
 
@@ -22,29 +25,32 @@ export function seeded(seed: number): () => number {
 }
 
 const TICKS = 300;
+/** NFR-PERF-11: up to TICKS_UP_TO drawn nodes the simulation runs TICKS ticks; above, fewer to the same rest (alpha 1 to
+ *  d3's alphaMin 0.001), TICKS · (TICKS_UP_TO / n)², never fewer than MIN_TICKS, so a larger graph never costs more than
+ *  one of TICKS_UP_TO nodes (the 150-node hub: 60 ticks). Seeded and deterministic as before (D-913). */
+const TICKS_UP_TO = 60, MIN_TICKS = 60;
+const ticksFor = (n: number) => (n <= TICKS_UP_TO ? TICKS : Math.max(MIN_TICKS, Math.round(TICKS * (TICKS_UP_TO / n) ** 2)));
 /** §19.4.3: free nodes stay this far outside the ring. */
 const RING_CLEAR = 24;
 /** §19.4.3: at most this many separation passes. */
 const PASSES = 50;
 
-/** Force settings; the panel (slice G2, D-1031) draws a tighter picture than the full view above 14 nodes. */
+/** Force settings (§20.4.2); the panel (slice G2, D-1031) passes shorter links and a weaker charge above 14 nodes. */
 export type LayoutOpts = {
-  /** Default 140 (§19.4.3): longer links above 14 drawn nodes. */
+  /** Default 140 (§19.4.3); the panel 72. */
   distance?: number;
-  /** Default −520 (§19.4.3): stronger repulsion. */
+  /** Default −520 (§19.4.3); the panel −150. */
   charge?: number;
-  /** Slice G2 (D-1031): keep every force-placed node's box inside the canvas with `margin`, pulled towards the centre
-   *  line (`squeeze`, the narrow panel), so the first paint fits at 100 % whenever it can. Ring nodes are not moved. */
-  bounds?: { margin: number; box: (key: NodeKey) => { w: number; top: number; bottom: number }; squeeze?: number };
-  ringRadius?: (n: number, maxDiameter: number) => number;
-  /** The marks' scale (pill heights, §19.4.1); default `full`, whose boxes contain the panel's. */
+  /** The marks' scale (pill heights, §19.4.1); default `full`. */
   scale?: 'full' | 'panel';
+  /** The room's margin; default ROOM_MARGIN[scale] (R254). */
+  margin?: number;
 };
 
-/** §19.4.3: the ring's smallest radius. */
+/** §19.4.3: the ring's smallest radius (kept for `layoutAmong`, GR-2). */
 export const RING_MIN = 110;
-/** §19.4.3: the ring's radius for n depth-1 nodes: max(RING_MIN, (maxDiameter + MARK_GAP) / (2·sin(π / n))) (n ≥ 2);
- *  RING_MIN for n = 1. */
+/** §19.4.3: a circle's radius for n nodes: max(RING_MIN, (maxDiameter + MARK_GAP) / (2·sin(π / n))) (n ≥ 2); RING_MIN
+ *  for n = 1. Since slice GP the graph's ring is an ellipse (`room.ringRadii`); this stays for `layoutAmong` (GR-2). */
 export function ringRadius(n: number, maxDiameter: number): number {
   if (n <= 1) return RING_MIN;
   return Math.max(RING_MIN, (maxDiameter + MARK_GAP) / (2 * Math.sin(Math.PI / n)));
@@ -57,11 +63,23 @@ const positionCmp = (a: ModelNode, b: ModelNode) => a.node.depth - b.node.depth 
 /** The gap between two mark boxes along the axes (the AABB gap of FR-GRP-01 AC-54). */
 const boxGap = (a: SimNode, b: SimNode) => Math.max(Math.abs(a.x! - b.x!) - (a.w + b.w) / 2, Math.abs(a.y! - b.y!) - (a.h + b.h) / 2);
 
+/** A node of the GP layout: its footprint and whether it may move. */
+type RoomNode = SimulationNodeDatum & { key: NodeKey; r: number; f: Footprint; fixed: boolean; kept: boolean; ring: boolean; order: number };
+
+/** §20.4.2, §20.4.3 (R254; D-2912, D-2922, D-2923, D-913): positions in canvas coordinates. */
 export function layout(model: GraphModel, size: { width: number; height: number }, previous?: Map<NodeKey, Point>, opts: LayoutOpts = {}): Map<NodeKey, Point> {
   const distance = opts.distance ?? 140, charge = opts.charge ?? -520;
   const scale = opts.scale ?? 'full';
-  const radiusOf = opts.ringRadius ?? ringRadius;
-  const cx = size.width / 2, cy = size.height / 2;
+  const margin = opts.margin ?? ROOM_MARGIN[scale];
+  // The layout runs in the centre's frame (the canvas centre at 0, 0) and moves to canvas coordinates at the end: d3's
+  // many-body quadtree and the float sums depend on absolute coordinates, so in canvas coordinates an odd canvas side
+  // (a centre on a half pixel) gave another picture than its even neighbour (FR-GRP-01 AC-64 on Chromium's 635 px
+  // canvas against WebKit's 636 px). Seeded and deterministic as before (D-913).
+  const ox = size.width / 2, oy = size.height / 2;
+  const canvasRoom = roomOf(size, margin);
+  const room: Rect = { l: canvasRoom.l - ox, t: canvasRoom.t - oy, r: canvasRoom.r - ox, b: canvasRoom.b - oy };
+  const cx = 0, cy = 0;
+  if (previous) previous = new Map([...previous].map(([k, v]) => [k, { x: v.x - ox, y: v.y - oy }]));
   const tiles = markMode(model.nodes.length) === 'tile';
   const bySort = new Map(model.nodes.map((n) => [n.sortKey, n]));
   const neighbours = new Map<NodeKey, NodeKey[]>();
@@ -72,32 +90,41 @@ export function layout(model: GraphModel, size: { width: number; height: number 
     neighbours.set(b.key, [...(neighbours.get(b.key) ?? []), a.key]);
   }
   const rnd = seeded(0x7e99);
-  const placed = new Map<NodeKey, Point>();
-  const nodes: SimNode[] = [];
-  const sim = (n: ModelNode): SimNode => {
-    const b = markBox(n, scale);
-    return { key: n.key, r: collideRadius(n, scale), w: b.w, h: b.h, anchor: false };
-  };
-  const pin = (s: SimNode, p: Point, anchor: boolean) => { s.x = s.fx = p.x; s.y = s.fy = p.y; s.anchor = anchor; };
+  const foot = new Map(model.nodes.map((n) => [n.key, footprint(n, scale)]));
 
-  // The ring (§19.4.3): up to 14 drawn nodes, the depth-1 nodes in R121's order, clockwise from the top.
+  // Rule 4 (AF-2): up to 14 drawn nodes the depth-1 nodes in R121's order, clockwise from the top, on one ellipse.
   const ones = tiles ? model.nodes.filter((n) => n.node.depth === 1).sort(positionCmp) : [];
-  // The largest collide diameter less the gap's share: adjacent ring marks end up as far apart as two collide circles.
-  const maxD = ones.reduce((m, n) => Math.max(m, 2 * collideRadius(n, scale) - MARK_GAP), 0);
-  const R = ones.length ? radiusOf(ones.length, maxD) : 0;
+  const deeper = tiles && model.nodes.some((n) => n.node.depth >= 2);
+  const { rx, ry } = ones.length ? ringRadii(room, ones.map((n) => foot.get(n.key)!), deeper) : { rx: 0, ry: 0 };
   const ringAt = new Map<NodeKey, Point>(ones.map((n, k) => {
     const a = (-90 + (k * 360) / ones.length) * (Math.PI / 180);
-    return [n.key, { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) }];
+    return [n.key, { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) }];
   }));
+  // Free nodes keep outside the ellipse grown by RING_CLEAR (rule 5).
+  const erx = rx + RING_CLEAR, ery = ry + RING_CLEAR;
+  const outside = (n: RoomNode) => {
+    if (!ones.length) return;
+    const dx = n.x! - cx, dy = n.y! - cy;
+    const e = (dx / erx) ** 2 + (dy / ery) ** 2;
+    if (e >= 1) return;
+    if (e < 1e-9) { n.y = cy - ery; return; }
+    const k = 1 / Math.sqrt(e);
+    n.x = cx + dx * k; n.y = cy + dy * k;
+  };
 
+  const rankOf = new Map([...model.nodes].sort(positionCmp).map((n, i) => [n.key, i]));
+  const placed = new Map<NodeKey, Point>();
+  const nodes: RoomNode[] = [];
   const ordered = [...model.nodes].sort((a, b) => a.node.depth - b.node.depth);
   ordered.forEach((n, i) => {
-    const s = sim(n);
+    const f = foot.get(n.key)!;
+    const s: RoomNode = { key: n.key, r: collideRadius(n, scale), f, fixed: false, kept: false, ring: false, order: rankOf.get(n.key)! };
     const old = previous?.get(n.key);
     const ring = ringAt.get(n.key);
-    if (n.centre) pin(s, { x: cx, y: cy }, true);
-    else if (ring) pin(s, ring, true); // a new depth-1 node re-spaces the ring (D-2852): `previous` is ignored for it
-    else if (old) { pin(s, old, false); s.kept = true; }
+    const pin = (p: Point) => { s.x = s.fx = p.x; s.y = s.fy = p.y; s.fixed = true; };
+    if (n.centre) pin({ x: cx, y: cy });
+    else if (ring) { pin(ring); s.ring = true; } // a new depth-1 node re-spaces the ring (D-2852): `previous` is ignored for it
+    else if (old) { pin(old); s.kept = true; }
     else {
       // A new node starts next to its first placed neighbour (D-913), else on a ring by depth.
       const near = (neighbours.get(n.key) ?? []).map((k) => placed.get(k)).find((p) => !!p);
@@ -106,56 +133,173 @@ export function layout(model: GraphModel, size: { width: number; height: number 
       const from = near ?? { x: cx, y: cy };
       s.x = from.x + Math.cos(angle) * dist;
       s.y = from.y + Math.sin(angle) * dist;
-      // Outside the ring from the start (FR-GRP-01 AC-52 (2)).
-      if (R && Math.hypot(s.x - cx, s.y - cy) < R + RING_CLEAR) {
-        const d = Math.hypot(s.x - cx, s.y - cy) || 1;
-        s.x = cx + ((s.x - cx) / d) * (R + RING_CLEAR + 4 * i);
-        s.y = cy + ((s.y - cy) / d) * (R + RING_CLEAR + 4 * i);
-      }
+      outside(s);
     }
     placed.set(n.key, { x: s.x!, y: s.y! });
     nodes.push(s);
   });
   const index = new Map(nodes.map((n) => [n.key, n]));
-  const links: SimulationLinkDatum<SimNode>[] = [];
+  const links: SimulationLinkDatum<RoomNode>[] = [];
   for (const e of model.edges) {
     const a = bySort.get(sortKey(e.a)), b = bySort.get(sortKey(e.b));
     if (a && b) links.push({ source: index.get(a.key)!, target: index.get(b.key)! });
   }
-  const b = opts.bounds;
+  /** Rule 3 and rule 5: free nodes inside the room (their footRect) and outside the ellipse. */
   const clamp = () => {
     for (const n of nodes) {
-      if (n.fx !== undefined && n.fx !== null) continue;
-      if (R) {
-        const d = Math.hypot(n.x! - cx, n.y! - cy);
-        if (d < R + RING_CLEAR) {
-          const ux = d ? (n.x! - cx) / d : 0, uy = d ? (n.y! - cy) / d : -1;
-          n.x = cx + ux * (R + RING_CLEAR);
-          n.y = cy + uy * (R + RING_CLEAR);
-        }
-      }
-      if (!b) continue;
-      const box = b.box(n.key);
-      const lo = b.margin + box.w / 2, hi = size.width - b.margin - box.w / 2;
-      const top = b.margin + box.top, bottom = size.height - b.margin - box.bottom;
-      if (lo <= hi) n.x = Math.min(hi, Math.max(lo, n.x!)); else n.x = cx;
-      if (top <= bottom) n.y = Math.min(bottom, Math.max(top, n.y!)); else n.y = cy;
+      if (n.fixed) continue;
+      outside(n);
+      inRoom(n, room);
     }
   };
-  if (nodes.some((n) => n.fx === undefined)) {
-    clamp();
+  const free = nodes.filter((n) => !n.fixed);
+  if (free.length) {
     const f = forceSimulation(nodes)
       .randomSource(rnd)
       .force('link', forceLink(links).distance(distance).strength(0.6))
       .force('charge', forceManyBody().strength(charge).distanceMax(500))
-      .force('collide', forceCollide<SimNode>((d) => d.r).strength(1).iterations(3))
+      .force('collide', forceCollide<RoomNode>((d) => d.r).strength(1).iterations(3))
       .stop();
-    if (b?.squeeze) f.force('x', forceX<SimNode>(cx).strength(b.squeeze)).force('y', forceY<SimNode>(cy).strength(b.squeeze / 6));
-    for (let i = 0; i < TICKS; i++) { f.tick(); clamp(); }
+    // To rest in `ticks` ticks (TICKS's default decay up to TICKS_UP_TO nodes).
+    const ticks = ticksFor(nodes.length);
+    f.alphaDecay(1 - Math.pow(f.alphaMin(), 1 / ticks));
+    for (let i = 0; i < ticks; i++) { f.tick(); for (const n of free) outside(n); }
   }
-  for (const n of nodes) { n.x = n.fx ?? n.x; n.y = n.fy ?? n.y; if (!n.anchor) { n.fx = undefined; n.fy = undefined; } }
-  separate(nodes, clamp);
-  return new Map(nodes.map((n) => [n.key, { x: n.x!, y: n.y! }]));
+  for (const n of nodes) { n.x = n.fx ?? n.x; n.y = n.fy ?? n.y; n.fx = undefined; n.fy = undefined; n.vx = 0; n.vy = 0; }
+  // Rule 7: the fill step on fresh layouts with FILL_FROM or more drawn nodes.
+  const fresh = !previous || ![...previous.keys()].some((k) => index.has(k));
+  if (fresh && nodes.length >= FILL_FROM) fill(nodes, room, cx, cy);
+  clamp();
+  // Rule 8: room for every label where the room allows it, and marks MARK_GAP apart.
+  settle(nodes, room, cx, cy, (x, y) => !ones.length || ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 > 1);
+  return new Map(nodes.map((n) => [n.key, { x: n.x! + ox, y: n.y! + oy }]));
+}
+
+/** Keeps a node's footRect inside `room` (centred when it doesn't fit). */
+function inRoom(n: RoomNode, room: Rect) {
+  const half = Math.max(n.f.w, n.f.lw) / 2;
+  const lo = room.l + half, hi = room.r - half;
+  n.x = lo <= hi ? Math.min(hi, Math.max(lo, n.x!)) : (room.l + room.r) / 2;
+  const top = room.t + n.f.top, bottom = room.b - n.f.bottom - n.f.lbelow;
+  n.y = top <= bottom ? Math.min(bottom, Math.max(top, n.y!)) : (room.t + room.b) / 2;
+}
+
+/** Rule 7: stretches the free nodes about the centre, each half-axis by its own factor, until the union of footRects
+ *  reaches the room's edge on each side that has a free node (never shrinks). */
+function fill(nodes: RoomNode[], room: Rect, cx: number, cy: number) {
+  const free = nodes.filter((n) => !n.fixed);
+  const side = (pick: (n: RoomNode) => number, reach: (n: RoomNode) => number, edge: number, apply: (n: RoomNode, k: number) => void) => {
+    let k = Infinity;
+    for (const n of free) {
+      const d = pick(n);
+      if (d <= 0.5) continue;
+      k = Math.min(k, (edge - reach(n)) / d);
+    }
+    if (!Number.isFinite(k) || k <= 1) return;
+    for (const n of free) if (pick(n) > 0) apply(n, k);
+  };
+  const half = (n: RoomNode) => Math.max(n.f.w, n.f.lw) / 2;
+  side((n) => n.x! - cx, half, room.r - cx, (n, k) => { n.x = cx + (n.x! - cx) * k; });
+  side((n) => cx - n.x!, half, cx - room.l, (n, k) => { n.x = cx - (cx - n.x!) * k; });
+  side((n) => n.y! - cy, (n) => n.f.bottom + n.f.lbelow, room.b - cy, (n, k) => { n.y = cy + (n.y! - cy) * k; });
+  side((n) => cy - n.y!, (n) => n.f.top, cy - room.t, (n, k) => { n.y = cy - (cy - n.y!) * k; });
+}
+
+const CELL = 64;
+/** The search step of `settle` (px) and its angular spacing along a search circle (px of arc). */
+const STEP = 4, ARC = 6;
+/** How far `settle` looks for room for a whole footprint before it settles for room for the mark (px). */
+const SEARCH = 200;
+
+/** A 64 px bucket grid of rectangles (NFR-PERF-11): numeric cell keys, no allocation per query. */
+class Buckets {
+  private cells = new Map<number, Rect[]>();
+  private static key(x: number, y: number) { return (x + 32768) * 65536 + (y + 32768); }
+  add(r: Rect) {
+    for (let x = Math.floor(r.l / CELL), x1 = Math.floor(r.r / CELL); x <= x1; x++) {
+      for (let y = Math.floor(r.t / CELL), y1 = Math.floor(r.b / CELL); y <= y1; y++) {
+        const k = Buckets.key(x, y), l = this.cells.get(k);
+        if (l) l.push(r); else this.cells.set(k, [r]);
+      }
+    }
+  }
+  /** Whether the rectangle (l, t, r, b) comes closer than `gap` to a stored rectangle. */
+  near(l: number, t: number, r: number, b: number, gap: number): boolean {
+    const gl = l - gap, gt = t - gap, gr = r + gap, gb = b + gap;
+    for (let x = Math.floor(gl / CELL), x1 = Math.floor(gr / CELL); x <= x1; x++) {
+      for (let y = Math.floor(gt / CELL), y1 = Math.floor(gb / CELL); y <= y1; y++) {
+        const list = this.cells.get(Buckets.key(x, y));
+        if (!list) continue;
+        for (let i = 0; i < list.length; i++) {
+          const o = list[i];
+          if (o.l < gr && gl < o.r && o.t < gb && gt < o.b) return true;
+        }
+      }
+    }
+    return false;
+  }
+}
+
+/** Rule 8 (§20.4.3): a deterministic placement in R121's order. Fixed nodes (the centre, the ring, kept nodes) stay;
+ *  each free node keeps its position when its footRect (mark and label) is inside the room and at least MARK_GAP from
+ *  every placed footRect, else it takes the nearest position that is (searched on circles of growing radius, outward
+ *  first); when the room has no such place, the nearest position whose mark keeps MARK_GAP from every placed mark
+ *  (FR-GRP-01 AC-54), its label then left to the label plan (R243). `ok` adds the ellipse rule (rule 5). The
+ *  candidate tests work on numbers (no rectangle per candidate; NFR-PERF-11), with the same bounds as `footRect` and
+ *  `markRect`. */
+function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: number, y: number) => boolean) {
+  const feet = new Buckets(), marks = new Buckets();
+  const gap = MARK_GAP + 0.01;
+  const put = (n: RoomNode) => { const p = { x: n.x!, y: n.y! }; feet.add(footRect(p, n.f)); marks.add(markRect(p, n.f)); };
+  for (const n of nodes) if (n.fixed) put(n);
+  const free = nodes.filter((n) => !n.fixed).sort((a, b) => a.order - b.order);
+  const maxR = Math.hypot(room.r - room.l, room.b - room.t);
+  const rl = room.l - 0.01, rr = room.r + 0.01, rt = room.t - 0.01, rb = room.b + 0.01;
+  for (const n of free) {
+    const f = n.f;
+    // footRect's and markRect's extents about the node's position (room.ts).
+    const fh = f.lw <= 0 ? f.w / 2 : Math.max(f.w, f.lw) / 2, fb = f.lw <= 0 ? f.bottom : f.bottom + f.lbelow, mh = f.w / 2;
+    const inside = (x: number, y: number) => x - fh >= rl && x + fh <= rr && y - f.top >= rt && y + fb <= rb;
+    const footFree = (x: number, y: number) => inside(x, y) && ok(x, y) && !feet.near(x - fh, y - f.top, x + fh, y + fb, gap);
+    const markFree = (x: number, y: number) => inside(x, y) && ok(x, y) && !marks.near(x - mh, y - f.top, x + mh, y + f.bottom, gap);
+    const markOnly = (x: number, y: number) => inside(x, y) && !marks.near(x - mh, y - f.top, x + mh, y + f.bottom, gap);
+    const best = search(n.x!, n.y!, cx, cy, footFree, SEARCH) ?? search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR);
+    if (best) { n.x = best.x; n.y = best.y; }
+    put(n);
+  }
+}
+
+/** `settle`'s search: (x0, y0) when it passes `test`, else the first passing point on circles of growing radius (STEP
+ *  apart, up to `reach`), each from the outward direction first, then alternately either side of it. */
+function search(x0: number, y0: number, cx: number, cy: number, test: (x: number, y: number) => boolean, reach: number): Point | null {
+  if (test(x0, y0)) return { x: x0, y: y0 };
+  const out = Math.atan2(y0 - cy, x0 - cx) || 0;
+  const co = Math.cos(out), so = Math.sin(out);
+  for (let r = STEP; r <= reach; r += STEP) {
+    const k = Math.max(8, Math.ceil((2 * Math.PI * r) / ARC));
+    const { c, s } = turns(k);
+    for (let i = 0; i < k; i++) {
+      // The direction `out` turned by the i-th step (cos and sin of a sum).
+      const x = x0 + r * (co * c[i] - so * s[i]), y = y0 + r * (so * c[i] + co * s[i]);
+      if (test(x, y)) return { x, y };
+    }
+  }
+  return null;
+}
+
+/** The cos and sin of the k turns j·2π/k that `search` tries on a circle, in its order (j = 0, 1, −1, 2, −2, …); kept. */
+const TURNS = new Map<number, { c: Float64Array; s: Float64Array }>();
+function turns(k: number): { c: Float64Array; s: Float64Array } {
+  let t = TURNS.get(k);
+  if (!t) {
+    t = { c: new Float64Array(k), s: new Float64Array(k) };
+    for (let i = 0; i < k; i++) {
+      const j = i === 0 ? 0 : (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+      t.c[i] = Math.cos((j * 2 * Math.PI) / k); t.s[i] = Math.sin((j * 2 * Math.PI) / k);
+    }
+    TURNS.set(k, t);
+  }
+  return t;
 }
 
 /** §19.4.3: a deterministic separation pass over pairs in sort-key order (the nodes' order) that pushes free nodes

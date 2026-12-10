@@ -4,8 +4,8 @@
 // crates/tegg-core/tests/ac_pinned.rs reads the same files). Runs in Node (installFakeCore exposes it to the page as
 // `__teggPins`). Test code, not product code.
 //
-// Values come from the `yaml` package (YAML 1.2); positions from a line scanner (the graph presets twin's rules, D-1122,
-// D-1124, D-1129), so a write changes only the operated item's lines (AP-1228 = D-1371).
+// Values come from the `yaml` package (YAML 1.2); positions from a line scanner (the rules of the core's
+// `yaml_lines.rs`, D-1122, D-1124, D-1129), so a write changes only the operated item's lines (AP-1228 = D-1371).
 import { parse, parseAllDocuments, isMap, isScalar, isSeq } from 'yaml';
 import { findLive, findTrashed, queryRead } from './fake-queries';
 

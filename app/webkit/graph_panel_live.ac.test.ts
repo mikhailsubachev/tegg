@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import { goToQuery, mustPreview, anyPreviewDialog } from './helpers';
 import { commit, typeTitle } from './rename-helpers';
 import {
-  callsOf, drawn, drawnEdges, drawnKeys, eventually, flat, graphVault, mainName, must, nfc, nodeAt, original, pairOf, positions, routeReady,
+  callsOf, drawn, drawnEdges, ellipseOf, drawnKeys, eventually, flat, graphVault, mainName, must, nfc, nodeAt, original, pairOf, positions, routeReady,
   samePlaces, seen, sleep, swap, waitDrawn, clickNode, isDisabled, markBoxes, type MarkBox,
 } from './graph-helpers';
 import {
@@ -48,6 +48,7 @@ async function firstSight(page: Page, path: string, ms = LIVE): Promise<{ durati
 test('fr_grp_01_ac39_panel_live_updates_within_two_seconds', async ({ page }) => {
   const core = await openPanel(page, P.plan, { realTime: true });
   await waitIn(page, 10);
+  const b0 = await markBoxes(page, GP(page));
   const sight = firstSight(page, P.osamela);
   await core.setFile(P.osamela, `${original(P.osamela).trimEnd()}\nViz [[Plán čtvrtletí]].\n`);
   const s = await sight;
@@ -57,13 +58,20 @@ test('fr_grp_01_ac39_panel_live_updates_within_two_seconds', async ({ page }) =>
   // Slice GR-1 (D-2835, graph.md R245, AP-2265): with 11 nodes (≤ 14) Osamělá joins the depth-1 ring, so the other
   // nodes move to make room; "keep their positions" and "within 100 px of Plán" hold only above 14 nodes.
   const ring = D1.filter((k) => k !== nfc(P.plan)).concat(nfc(P.osamela));
-  const radii = (b: MarkBox[]) => {
+  // D-2937 BP-4: the ring is R254's ellipse; the ring of 10 keeps the 9's rx and ry (± 1 px; FR-GRP-01 AC-70 (5)).
+  const offsets = (b: MarkBox[], keys: string[]) => {
     const c = b.find((x) => x.k === nfc(P.plan));
-    return ring.map((k) => { const m = b.find((x) => x.k === k); return c && m ? Math.hypot(m.cx - c.cx, m.cy - c.cy) : NaN; });
+    return keys.map((k) => { const m = b.find((x) => x.k === k); return c && m ? { x: m.cx - c.cx, y: m.cy - c.cy } : { x: NaN, y: NaN }; });
   };
-  const onRing = (r: number[]) => r.every((d) => Number.isFinite(d) && Math.abs(d - r[0]) <= 1);
-  const r1 = await eventually(async () => radii(await markBoxes(page, GP(page))), onRing, LIVE);
-  assert.ok(onRing(r1), `Osamělá joins the ring: the 10 depth-1 nodes at equal distance from Plán (± 1 px; ${r1.map((d) => d.toFixed(1)).join(', ')})`);
+  const e0 = ellipseOf(offsets(b0, ring.filter((k) => k !== nfc(P.osamela))));
+  const onRing = (b: MarkBox[]) => {
+    const o = offsets(b, ring);
+    if (!o.every((p) => Number.isFinite(p.x))) return false;
+    const e = ellipseOf(o);
+    return e.worst <= 1 && Math.abs(e.rx - e0.rx) <= 1 && Math.abs(e.ry - e0.ry) <= 1;
+  };
+  const b1 = await eventually(() => markBoxes(page, GP(page)), onRing, LIVE);
+  assert.ok(onRing(b1), `Osamělá joins the ring: the 10 depth-1 nodes on the 9's ellipse (± 1 px; ${JSON.stringify({ e0, e1: ellipseOf(offsets(b1, ring)) })})`);
   // Ten external changes within 500 ms: at most 3 requests, and the final graph equals a fresh query.
   const n0 = (await core.graphCalls()).length;
   const base = (await core.files())[nfc(P.plan)];
@@ -96,6 +104,7 @@ test('fr_grp_01_ac39_panel_live_updates_within_two_seconds_reduce_motion', async
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const core = await openPanel(page, P.plan, { realTime: true });
   await waitIn(page, 10);
+  const b0 = await markBoxes(page, GP(page));
   const sight = firstSight(page, P.osamela);
   await core.setFile(P.osamela, `${original(P.osamela).trimEnd()}\nViz [[Plán čtvrtletí]].\n`);
   const s = await sight;

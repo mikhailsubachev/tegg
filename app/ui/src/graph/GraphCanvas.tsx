@@ -13,6 +13,7 @@ import { Icon } from '../shell/Icon';
 import { displayTitle, typeColour, sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
 import { cutTitle, labelPlan, labelRanks, tieOrder, LABEL, type Rect } from './labels';
 import type { Point } from './layout';
+import { footprint, textWidth } from './room';
 import { CENTRE_RING, DIM_OPACITY, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlightSets, hoverRing, markBox, pillOf } from './marks';
 
 const TAG_COLORS = new Set(['gray', 'blue', 'green', 'orange', 'purple', 'red', 'teal', 'yellow']);
@@ -23,34 +24,18 @@ export type View = { zoom: number; panX: number; panY: number };
 
 const colourOf = (typeKey: string) => typeColour(typeKey, chipTypes());
 
-let measure: CanvasRenderingContext2D | null = null;
-let family: string | null = null;
-/** The width of a text in px at a font size and weight (Fit and the dot-mode label icon). */
-function textWidth(text: string, px: number, weight: number): number {
-  measure ??= typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
-  if (!measure) return text.length * px * 0.55;
-  family ??= getComputedStyle(document.body).fontFamily || 'sans-serif';
-  measure.font = `${weight} ${px}px ${family}`;
-  return measure.measureText(text).width;
-}
-
 /** Half the width and height of a node's mark as drawn (with half its outline), for panning it into view (R120). */
 export function shapeHalf(n: ModelNode, scale: CanvasScale = 'full'): { w: number; h: number } {
   const b = markBox(n, scale);
   return { w: b.w / 2 + 0.75, h: b.h / 2 + 0.75 };
 }
 
-/** A node's box for Fit (D-985): the mark (with the centre's ring) in layout units, `w`, `top`, `bottom` around its
- *  centre; and the label in screen pixels, `lw` wide and `lbelow` below the mark, since labels keep 11.5 px on screen
- *  at every zoom (R243, D-2848, D-2884). */
+/** A node's box for Fit (D-985): slice GP's `footprint` (room.ts, §20.4.1) under its old name; the mark (with the
+ *  centre's ring) in layout units, `w`, `top`, `bottom` around its centre, and the label in screen pixels, `lw` wide and
+ *  `lbelow` below the mark (R243, D-2848, D-2884). */
 export type NodeBox = { w: number; top: number; bottom: number; lw?: number; lbelow?: number };
 export function nodeBox(n: ModelNode, scale: CanvasScale = 'full'): NodeBox {
-  const b = markBox(n, scale);
-  if (n.node.typeKey === 'tag') return { w: b.w + 8, top: b.h / 2 + 4, bottom: b.h / 2 + 4 };
-  const text = cutTitle(n.node.title, n.node.depth);
-  const lw = textWidth(text, LABEL.font, n.node.depth <= 1 ? LABEL.weightNear : LABEL.weightFar) + 2 * LABEL.halo;
-  const ring = n.centre ? CENTRE_RING.gap + CENTRE_RING.width : 0;
-  return { w: b.w + 2 * ring, top: b.h / 2 + ring, bottom: b.h / 2 + ring, lw, lbelow: LABEL.gap + LABEL.font * 1.4 };
+  return footprint(n, scale);
 }
 
 /** The screen extent of `boxes` at `zoom` (layout point × zoom, origin kept): left, right, top, bottom. Labels count
@@ -138,6 +123,8 @@ export type CanvasProps = {
   scale?: CanvasScale;
   /** Slice GR-2 (v1-views §56.2, D-2868): the label ranks' tie order (default R243's `tieOrder`). */
   order?: (a: ModelNode, b: ModelNode) => number;
+  /** Slice GP (§20.3.1): the size the drawn positions were laid out for (`data-layout-size`); default `size`. */
+  layoutSize?: { width: number; height: number };
   /** Slice GR-2 (§58.1): extra attributes on the `svg` (`data-view-graph`). */
   svgAttrs?: Record<string, string | undefined>;
   /** Slice AND-5a (android-graph §8.3): `touch` drops the canvas's own pan, double-click and hover (the phone's
@@ -245,7 +232,8 @@ export function GraphCanvas(p: CanvasProps) {
 
   const depthOf = (id: Parameters<typeof sortKey>[0]) => bySort.get(sortKey(id))?.node.depth ?? 99;
   return (
-    <svg ref={svgRef} className="graph-svg" role="group" aria-label={p.name} aria-description={p.help} width={size.width} height={size.height} {...(p.svgAttrs ?? {})}
+    <svg ref={svgRef} className="graph-svg" role="group" aria-label={p.name} aria-description={p.help} width={size.width} height={size.height}
+      data-zoom={String(view.zoom)} data-layout-size={`${(p.layoutSize ?? size).width}x${(p.layoutSize ?? size).height}`} {...(p.svgAttrs ?? {})}
       style={touch ? { touchAction: 'none' } : undefined}
       onKeyDown={(e) => {
         e.currentTarget.removeAttribute('data-pointer');

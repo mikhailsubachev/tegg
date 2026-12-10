@@ -603,7 +603,9 @@ test('fr_grp_01_ac66_live_updates_on_the_phone', async ({ page }) => {
   assert.ok(await routeIs(page, core, graphRoute('Pages/Plán Q4.md'), 2000), 'the route becomes graph/Pages/Plán Q4.md within 2 s');
   assert.ok((await eventually(() => subtitleText(page), (t) => t.startsWith('Plán Q4 · '), 2000)).startsWith('Plán Q4 · '), 'the subtitle shows Plán Q4');
   await systemBack(page);
-  assert.ok((await routeNow(page, core)).startsWith('note/'), 'Back still leads to the note (the entry was replaced)');
+  // D-2938 BP-27: wait for the `note/` route after Back instead of reading it once.
+  const backTo = await eventually(() => routeNow(page, core), (r) => r.startsWith('note/'), 3000);
+  assert.ok(backTo.startsWith('note/'), `Back still leads to the note (the entry was replaced; now ${backTo})`);
 });
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-03 AC-20 (L5p)
@@ -647,8 +649,8 @@ test('fr_nav_03_ac20_back_through_the_graph', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-UX-03 AC-67
 
-const GRAPH_COMMANDS = ['phone.graph', 'phone.graph.filters', 'phone.graph.zoomIn', 'phone.graph.zoomOut', 'phone.graph.fit', 'phone.graph.types.all', 'phone.graph.types.none', 'phone.graph.type', 'phone.graph.sizeByLinks', 'phone.graph.showAllTypes', 'phone.graph.open', 'phone.graph.preset', 'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', 'graph.preset.apply'];
-const HIDDEN = ['graph.open', 'graph.preset.save', 'graph.preset.update', 'graph.preset.revert', 'graph.preset.rename', 'graph.preset.delete', 'panel.graph'];
+const GRAPH_COMMANDS = ['phone.graph', 'phone.graph.filters', 'phone.graph.zoomIn', 'phone.graph.zoomOut', 'phone.graph.fit', 'phone.graph.types.all', 'phone.graph.types.none', 'phone.graph.type', 'phone.graph.sizeByLinks', 'phone.graph.showAllTypes', 'phone.graph.open', 'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter']; // GP (D-2913): no preset ids
+const HIDDEN = ['graph.open', 'panel.graph'];
 
 test('fr_ux_03_ac67_graph_controls_are_commands', async ({ page }) => {
   const core = await openPhoneGraph(page, P.plan, { presets: 'valid' });
@@ -671,11 +673,9 @@ test('fr_ux_03_ac67_graph_controls_are_commands', async ({ page }) => {
   await (await must(filtersButton(page), 'Filters')).click();
   await must(filtersSheet(page), 'Depth and filters');
   await check('the Depth and filters sheet', filtersSheet(page));
-  assert.equal(await (await must(page.getByRole('button', { name: /^⟦?Preset: / }), 'the preset button')).getAttribute('data-command'), 'graph.preset.apply', 'the preset button carries graph.preset.apply');
-  await page.getByRole('button', { name: /^⟦?Preset: / }).click();
-  await must(page.getByRole('menu', { name: rx('Presets') }), 'the Presets menu');
-  await check('the preset menu', page.getByRole('menu', { name: rx('Presets') }));
-  await systemBack(page);
+  // Slice GP (FR-UX-03 AC-67 changed; D-2913; AC-Test-Change approved by the owner): no preset button, so no preset command.
+  assert.equal(await page.getByRole('button', { name: /^⟦?Preset: / }).count(), 0, 'no preset button');
+  assert.deepEqual([...(await registered())].filter((c) => /preset/i.test(c)), [], 'no preset command is registered');
   await systemBack(page);
   await tapNode(page, P.rozpocet);
   await must(previewSheet(page), 'the preview sheet');
@@ -706,17 +706,16 @@ test('ar_03_ac17_graph_commands_on_android', async ({ browser }) => {
   await sleep(800);
   await tapGraph(page);
   await waitNodes(page, 10);
+  // Slice GP (AR-03 AC-17 changed to AC-18; D-2913; AC-Test-Change approved by the owner): no preset to choose.
   await (await must(filtersButton(page), 'Filters')).click();
-  await page.getByRole('button', { name: /^⟦?Preset: / }).click();
-  await must(page.getByRole('menu', { name: rx('Presets') }), 'the Presets menu');
-  await (await must(page.getByRole('menu', { name: rx('Presets') }).getByRole('menuitemradio', { name: /^⟦?Bez štítků/ }), 'Bez štítků')).click();
+  assert.equal(await page.getByRole('button', { name: /^⟦?Preset: / }).count(), 0, 'no preset button in the sheet');
   await systemBack(page);
   await tapNode(page, P.rozpocet);
   await (await must(sheetButton(page, 'Center graph here'), 'Center graph here')).click();
   await waitNodes(page, 7).catch(() => undefined);
   const cmds = (await core.calls()).map((c) => c.cmd);
-  assert.ok(cmds.includes('graph_neighbourhood') && cmds.includes('graph_presets_get'), 'graph_neighbourhood and graph_presets_get are invoked on Android');
-  assert.deepEqual(cmds.filter((c) => c === 'graph_presets_apply' || c === 'graph_among'), [], 'graph_presets_apply and graph_among are never invoked');
+  assert.ok(cmds.includes('graph_neighbourhood'), 'graph_neighbourhood is invoked on Android');
+  assert.deepEqual(cmds.filter((c) => c === 'graph_presets_get' || c === 'graph_presets_apply' || c === 'graph_among'), [], 'graph_presets_get, graph_presets_apply and graph_among are never invoked');
   // AR-03 AC-13's DOM walk on RA28's surfaces: no control offers an excluded or desktop-only action
   const bad = (await controls(page)).filter((c) => c.command && (HIDDEN.includes(c.command) || /^graph\.(showAll|lowerDepth|filterTypes)/.test(c.command))).map((c) => c.command);
   assert.deepEqual(bad, [], 'no control on the graph page offers a desktop-only graph command');

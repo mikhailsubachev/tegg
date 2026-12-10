@@ -4,7 +4,7 @@
 //! call reads the file (§1.5), so a `vault:changed` naming it needs no invalidation here.
 //!
 //! Reading (R131 read rules) parses the values with `yaml_rust2`; writing (R131 write rules, AP-1228) patches lines
-//! with the graph presets' line scanner: only the operated item's lines change, and every other byte (comments,
+//! with the shared YAML line scanner (`yaml_lines.rs`): only the operated item's lines change, and every other byte (comments,
 //! unknown keys, skipped and `query:` items, CRLF, a missing final newline, NFD values, a BOM) stays. Every write is
 //! parsed back first and refused with `Unreadable` unless it lists exactly the expected pins (D-1129).
 
@@ -15,7 +15,7 @@ use tegg_format::nfc;
 use tegg_vault::{FileVersion, VaultError, WriteOutcome};
 use yaml_rust2::{Yaml, YamlLoader};
 
-use crate::graph_presets::{
+use crate::yaml_lines::{
     closing_quote, content, dash_at, file_eol, flow_end, indent, insert_after, join, key_at, open_flow_line, prelude, several_documents,
     split, Line,
 };

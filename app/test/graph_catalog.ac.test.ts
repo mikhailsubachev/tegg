@@ -35,7 +35,7 @@ const R112: [string, string][] = [
   ['graph.types', 'Types'], ['graph.types.all', 'All'], ['graph.types.none', 'None'],
   ['graph.filtersButton', 'Filters'], ['graph.sizeByLinks', 'Size nodes by links'], ['graph.zoomIn', 'Zoom in'], ['graph.zoomOut', 'Zoom out'],
   ['graph.fit', 'Fit to screen'], ['graph.hint.click', 'Click to preview · double-click to open'], ['graph.preview.label', 'Preview'],
-  ['graph.preview.empty', 'Click a node to preview it'], ['graph.preview.emptyNote', 'Its neighbours are highlighted; double-click opens the object.'],
+  // Slice GP (R256; D-2915): `graph.preview.empty`, `graph.preview.emptyNote` are removed (AC-Test-Change, approved by the owner).
   ['graph.centerHere', 'Center graph here'], ['graph.noLinks', 'No links yet'], ['graph.noLinks.canvas', 'Local graph: {title} has no links'],
   ['graph.showAllTypes', 'Show all types'], ['graph.loading', 'Building the graph…'],
   ['graph.tooMany', '{count} objects at depth {depth}.'], ['graph.tooMany.showing', 'Showing the {shown} most connected.'],
@@ -62,17 +62,8 @@ const PLURALS: [string, Record<string, string | number>, string][] = [
 const ALL_KEYS = new Set([...R112.map(([k]) => k), ...PLURALS.map(([k]) => k)]);
 /** G3's keys (graph.md R124), which this G1 check leaves out (AP-944, D-1104). */
 const R124_KEYS = new Set([
-  'graph.preset.label', 'graph.preset.button', 'graph.preset.default', 'graph.preset.builtIn', 'graph.preset.modified', 'graph.preset.modifiedA11y',
-  'graph.preset.menu', 'graph.preset.update', 'graph.preset.revert', 'graph.preset.saveAs', 'graph.preset.updateNamed', 'graph.preset.renameNamed',
-  'graph.preset.deleteNamed', 'graph.preset.notModified', 'graph.preset.isDefault', 'graph.preset.saveTitle', 'graph.preset.name', 'graph.preset.saveNote',
-  'graph.preset.cancel', 'graph.preset.save', 'graph.preset.renameField', 'graph.preset.renameHint', 'graph.preset.deleteTitle', 'graph.preset.deleteNote',
-  'graph.preset.delete', 'graph.preset.err.empty', 'graph.preset.err.taken', 'graph.preset.err.long', 'graph.preset.err.control', 'graph.preset.unreadable',
-  'graph.preset.unreadableLine', 'graph.preset.fixFile', 'graph.preset.newer', 'graph.preset.changedOutside', 'graph.preset.saveFailed',
   'graph.connectionsCount', 'graph.a11y.name', 'graph.a11y.node', 'graph.a11y.centre', 'graph.a11y.position',
-  'graph.canvas.help', 'graph.hint.hover', 'graph.hint.off', 'graph.preview.emptyHover', 'graph.preview.emptyHoverNote', 'graph.preview.emptyOff',
-  'graph.preview.emptyOffNote', 'cmd.graph.applyPreset', 'cmd.graph.savePreset', 'cmd.graph.updatePreset', 'cmd.graph.revertPreset',
-  'cmd.graph.renamePreset', 'cmd.graph.deletePreset',
-]);
+  'graph.canvas.help', 'graph.hint.hover', 'graph.hint.off', ]);
 
 const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k]));
 

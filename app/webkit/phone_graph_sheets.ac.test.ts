@@ -17,9 +17,9 @@ import { appBar, assertZeroWrites, fileStateOf, isChromium, systemBack, touchDra
 import { markBoxes, presetsText } from './graph-helpers';
 import {
   callCount, callIndex, camera, canvasBox, edgeCount, eventually, filtersButton, filtersSheet, firstCamera, flat, GRAPH_VAULT_PATH, graphRoute, must,
-  nfc, nodeKeys, openPhoneGraph, P, HUB, presetButton, presetMenu, pressedDepth, previewSheet, routeIs, rx, sameCamera, selection, sheetButton,
+  nfc, nodeKeys, openPhoneGraph, P, HUB, presetButton, pressedDepth, previewSheet, routeIs, rx, sameCamera, selection, sheetButton,
   sheetDepth, sheetShows, sizeBox, sleep, startPhoneGraph, subtitleIs, subtitleText, tapGraph, tapNode, typeBox, typesGroup, uiStateWrites, waitNodes,
-  zoomButton, DLOUHY, ariaDisabled, seen,
+  zoomButton, DLOUHY, ariaDisabled, seen, centreOf, drag, emptyPoint, markRect,
 } from './phone-graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -27,6 +27,14 @@ test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 const line = (page: Page, n: 1 | 2) => previewSheet(page).locator(`[data-sheet-line="${n}"]`);
 const body = (page: Page) => previewSheet(page).locator('[data-sheet-body]');
 const lineText = async (page: Page, n: 1 | 2) => ((await line(page, n).count()) ? flat(await line(page, n).first().innerText()).replace(/\s*·\s*/g, ' · ') : null);
+/** D-2938 BP-26: pans (one finger, from empty canvas) so node `k`'s mark centre comes to the canvas's centre. */
+async function panIntoView(page: Page, k: string) {
+  const box = (await canvasBox(page).first().boundingBox())!;
+  const m = centreOf(await markRect(page, k));
+  const start = (await emptyPoint(page)) ?? { x: box.x + 20, y: box.y + box.height - 20 };
+  await drag(page, start, box.x + box.width / 2 - m.x, box.y + box.height / 2 - m.y);
+  await sleep(150);
+}
 async function graphFromNote(page: Page, o: Parameters<typeof startPhoneGraph>[1] = {}): Promise<PhoneHandle> {
   const core = await startPhoneGraph(page, { route: `note/${P.plan}`, ...o });
   await must(appBar(page).getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 5000);
@@ -116,6 +124,8 @@ test('fr_grp_06_ac15_open_and_center_graph_here', async ({ browser }) => {
   let core = await graphFromNote(page, { graph: { depth: 2, hiddenTypes: ['tag'] } });
   await waitNodes(page, 14);
   for (let i = 0; i < 3; i++) { await (await must(zoomButton(page, 'Zoom in'), 'Zoom in')).click(); await sleep(60); }
+  // D-2938 BP-26: at this zoom Rozpočet can sit off the canvas; a one-finger pan from empty canvas brings it to the centre.
+  await panIntoView(page, P.rozpocet);
   await tapNode(page, P.rozpocet);
   assert.ok(await sheetShows(page, 'Rozpočet 2027'), 'Rozpočet\'s sheet');
   const from = await callIndex(core);
@@ -214,9 +224,10 @@ test('fr_grp_02_ac42_depth_and_filters_sheet', async ({ page }) => {
     }
     return [...new Set(out)];
   });
-  assert.deepEqual(order, ['Depth', 'Preset', 'Types', 'Size'], `the body in order: Depth, the preset row, Types, Size nodes by links (${order})`);
+  // Slice GP (FR-GRP-02 AC-42 changed to AC-47; D-2913; AC-Test-Change approved by the owner): no preset row.
+  assert.deepEqual(order, ['Depth', 'Types', 'Size'], `the body in order: Depth, Types, Size nodes by links (${order})`);
   assert.deepEqual(await pressedDepth(sheetDepth(page)), ['true', 'false', 'false'], '1 pressed');
-  assert.equal(flat(await (await must(presetButton(page), 'the preset button')).innerText()), 'Preset: Default', 'Preset: Default');
+  assert.equal(await presetButton(page).count(), 0, 'no `Preset:` button');
   await must(typesGroup(page).getByRole('button', { name: rx('All') }), 'All');
   await must(typesGroup(page).getByRole('button', { name: rx('None') }), 'None');
   assert.deepEqual(await typeRowsIn(page), ROWS_D1, 'the type rows in FR-GRP-02 AC-1\'s order with their depth-1 counts');
@@ -233,7 +244,6 @@ test('fr_grp_02_ac42_depth_and_filters_sheet', async ({ page }) => {
   await waitNodes(page, 8);
   assert.equal(await edgeCount(page), 8, '8 edges');
   assert.ok(await subtitleIs(page, 'Plán čtvrtletí · 8 objects · 2 hidden'), `the subtitle (now "${await subtitleText(page)}")`);
-  assert.equal(flat(await presetButton(page).innerText()).replace(/\s*·\s*/g, ' · '), 'Preset: Default · modified', 'Preset: Default · modified');
   const w = await uiStateWrites(core, from);
   assert.equal(w.length, 1, 'one ui_state_set');
   const full = w[0]?.vaults?.[nfc(GRAPH_VAULT_PATH)]?.graph?.full;
@@ -264,93 +274,7 @@ test('fr_grp_02_ac42_depth_and_filters_sheet', async ({ page }) => {
   assert.deepEqual((req?.req ?? req)?.hiddenTypes, ['tag'], 'the next graph opens with Tags hidden');
 });
 
-// ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-43
-
-const presetMenuItems = (page: Page) => presetMenu(page).evaluate((m) => ([...m.querySelectorAll('[role="menuitemradio"], [role="menuitem"], [role="separator"], [role="presentation"]')] as HTMLElement[]).map((e) => ({
-  role: e.getAttribute('role') ?? '', name: (e.getAttribute('aria-label') ?? e.innerText ?? '').replace(/\s+/g, ' ').trim().normalize('NFC'), checked: e.getAttribute('aria-checked'),
-})));
-async function openMenu(page: Page) {
-  if (!(await seen(filtersSheet(page), 200))) await (await must(filtersButton(page), 'Filters')).click();
-  await (await must(presetButton(page), 'the preset button')).click();
-  await must(presetMenu(page), 'the menu Presets');
-}
-async function choose(page: Page, name: string) {
-  await openMenu(page);
-  await (await must(presetMenu(page).getByRole('menuitemradio', { name: new RegExp(`^⟦?${name}`) }), `the item ${name}`)).click();
-}
-const EDITING = ['Save as new preset…', 'Update', 'Rename', 'Delete', 'Revert'];
-
-test('fr_grp_02_ac43_presets_choose_only_on_the_phone', async ({ browser }) => {
-  test.setTimeout(150_000);
-  let page = await browser.newPage();
-  let core = await openPhoneGraph(page, P.plan, { presets: 'valid' });
-  await waitNodes(page, 10);
-  await openMenu(page);
-  const items = await presetMenuItems(page);
-  assert.deepEqual(items.filter((i) => i.role === 'menuitemradio').map((i) => i.name.replace(/\s*built-in$/, '')), ['Default', 'Bez štítků', 'Jen vztahy', 'Lidé a schůzky'], 'exactly the four menuitemradios');
-  assert.ok(/built-in/.test(items[0].name) || (await presetMenu(page).getByText('built-in').count()) > 0, 'Default is marked built-in');
-  assert.equal(items[0].checked, 'true', 'Default is checked');
-  assert.equal(items.filter((i) => i.role === 'separator').length, 0, 'no separator');
-  for (const n of EDITING) assert.equal(await page.getByText(n, { exact: true }).count(), 0, `no ${n} anywhere on the page`);
-  await systemBack(page);
-  const from = await callIndex(core);
-  await choose(page, 'Bez štítků');
-  await waitNodes(page, 8);
-  assert.equal(await edgeCount(page), 8, 'Bez štítků: 8 edges');
-  assert.equal(flat(await presetButton(page).innerText()), 'Preset: Bez štítků', 'Preset: Bez štítků');
-  const w = await uiStateWrites(core, from);
-  assert.equal(w.length, 1, 'one ui_state_set');
-  const full = w[0]?.vaults?.[nfc(GRAPH_VAULT_PATH)]?.graph?.full;
-  assert.equal(full?.preset, 'Bez štítků', 'preset: Bez štítků');
-  assert.deepEqual(full?.hiddenTypes, ['tag', 'kniha'], 'hiddenTypes: ["tag", "kniha"]');
-  await choose(page, 'Jen vztahy');
-  await waitNodes(page, 10);
-  assert.equal(await edgeCount(page), 11, 'Jen vztahy: Plán\'s 10 nodes and 11 edges (old kinds ignored, D-2831)');
-  await choose(page, 'Bez štítků');
-  await waitNodes(page, 8);
-  await (await must(typeBox(page, 'Tags'), 'the Tags checkbox')).click();
-  await waitNodes(page, 10);
-  assert.equal(flat(await presetButton(page).innerText()).replace(/\s*·\s*/g, ' · '), 'Preset: Bez štítků · modified', 'Bez štítků · modified');
-  await choose(page, 'Bez štítků');
-  await waitNodes(page, 8);
-  assert.equal(flat(await presetButton(page).innerText()), 'Preset: Bez štítků', 'choosing it again restores its types');
-  // another program replaces the file: Bez štítků hides [page]
-  const g0 = await callCount(core, 'graph_presets_get');
-  await core.setFile('.tegg/graph.yml', presetsText('valid').replace('hidden-types: [tag, kniha]', 'hidden-types: [page]'));
-  await eventually(() => callCount(core, 'graph_presets_get'), (n) => n > g0, 2000);
-  assert.ok((await callCount(core, 'graph_presets_get')) > g0, 'the menu re-reads the file within 2 s');
-  assert.equal((await nodeKeys(page)).length, 8, 'the drawn filters stay as they were');
-  await choose(page, 'Bez štítků');
-  const k = await waitNodes(page, 9);
-  assert.ok(!k.includes(nfc(P.shrnuti)) && k.includes(nfc(P.plan)), 'the updated preset hides Pages (the centre stays)');
-  await systemBack(page).catch(() => undefined);
-  assert.equal(await callCount(core, 'graph_presets_apply'), 0, 'no graph_presets_apply');
-  await page.close();
-
-  // invalid-yaml, newer-version, unknown-keys: the file keeps its bytes, mtime and inode
-  for (const name of ['invalid-yaml', 'newer-version', 'unknown-keys'] as const) {
-    page = await browser.newPage();
-    core = await openPhoneGraph(page, P.plan, { presets: name });
-    await waitNodes(page, 10);
-    const before = await fileStateOf(core);
-    const v0 = await core.version('.tegg/graph.yml');
-    await openMenu(page);
-    if (name === 'invalid-yaml') {
-      const its = await presetMenuItems(page);
-      assert.deepEqual(its.filter((i) => i.role === 'menuitemradio').map((i) => i.name.replace(/\s*built-in$/, '')), ['Default'], 'invalid-yaml: Default only');
-      await must(presetMenu(page).getByText('The presets file can\'t be read (line 5).'), 'invalid-yaml: the unreadable line');
-      await systemBack(page);
-    } else {
-      await (await must(presetMenu(page).getByRole('menuitemradio', { name: /^⟦?Bez štítků/ }), `${name}: Bez štítků`)).click();
-      await eventually(() => nodeKeys(page), (x) => x.length < 10, 3000);
-      assert.equal(flat(await presetButton(page).innerText()), 'Preset: Bez štítků', `${name}: Bez štítků can be chosen`);
-    }
-    await assertZeroWrites(core, before, name);
-    assert.deepEqual(await core.version('.tegg/graph.yml'), v0, `${name}: graph.yml keeps its version`);
-    assert.equal(await callCount(core, 'graph_presets_apply'), 0, `${name}: no graph_presets_apply`);
-    await page.close();
-  }
-});
+// Slice GP (D-2913): FR-GRP-02 AC-43 (presets: choose only) is retired with its helpers.
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-07 AC-7
 

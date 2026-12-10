@@ -10,11 +10,11 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  CUT, P, VAULT_PATH, banner, canvas, checked, click, clickEmpty, clickNode, closestGap, depthBtn, drawn, drawnEdges, edgeInfos,
-  eventually, expectedGrText, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants, labelOf, main, markBox, markBoxes,
-  must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, openPresetMenu, choosePreset, pauseClock, pointAt, presetBtn, presetIs, presetState, presetsText,
-  presetsVault, ringAnimations, ringCentre, saveAs, saveDialog, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3, uiWrites, updateBtn, waitDrawn,
-  writeCutNotes, zoomIn, zoomOut, graphYml, presetWrites, edgeTier, type MarkBox,
+  CUT, P, VAULT_PATH, banner, canvas, checked, click, clickEmpty, clickNode, closestGap, depthBtn, drawn, drawnEdges,
+  edgeInfos, eventually, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants,
+  labelOf, main, markBox, markBoxes, must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, pauseClock, pointAt,
+  presetsText, presetsVault, ringAnimations, ringCentre, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3,
+  uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, type MarkBox,
 } from './graph-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
@@ -108,8 +108,9 @@ test('fr_grp_05_ac8_dots_without_icons_hover_label_with_icon_hover', async ({ pa
   await page.mouse.move(5, 5);
   assert.equal((await eventually(() => labelOf(page, P.jana), (x) => x?.icon === null, 1500))?.icon, null, '(3) leaving: no icon');
   await clickNode(page, P.jana);
-  const prev = page.getByRole('complementary', { name: 'Preview', exact: true });
-  await must(prev.locator('[data-icon="user"]'), '(4) the preview column with her type icon', 3000);
+  // D-2937 BP-16: the full view's preview is the popover beside the node (D-2915), not a column.
+  const prev = page.getByRole('dialog', { name: /^Preview: Jana Nováková/ });
+  await must(prev.locator('[data-icon="user"]'), '(4) the preview popover with her type icon', 3000);
   await depth(page, 1, 10);
   const withIcon = (await graphLabels(page)).filter((x) => x.icon !== null).map((x) => x.k);
   assert.deepEqual(withIcon, [], '(5) tile mode: no label carries an icon');
@@ -319,14 +320,17 @@ async function ringOk(page: Page, order: string[], what: string) {
   assert.ok(c, `${what}: the centre's mark`);
   const pts = order.map((k) => sizeOf(b, k));
   assert.ok(pts.every(Boolean), `${what}: every ring node drawn`);
-  const r = pts.map((p) => Math.hypot(p!.cx - c!.x, p!.cy - c!.y));
-  for (const [i, d] of r.entries()) assert.ok(near(d, r[0], 1), `${what}: ${order[i]} on the ring (${d.toFixed(1)} vs ${r[0].toFixed(1)})`);
+  // D-2937 BP-4: the ring is R254's ellipse (FR-GRP-01 AC-70): one rx and one ry (a least-squares fit, ± 1 px), mark k
+  // at (cx + rx·cos θk, cy + ry·sin θk) with θk = −90° + k·360°/n.
+  const th = order.map((_, i) => ((-90 + (i * 360) / order.length) * Math.PI) / 180);
+  const sc = th.reduce((a, t) => a + Math.cos(t) ** 2, 0), ss = th.reduce((a, t) => a + Math.sin(t) ** 2, 0);
+  const rx = sc > 1e-9 ? pts.reduce((a, p, i) => a + (p!.cx - c!.x) * Math.cos(th[i]), 0) / sc : 0;
+  const ry = ss > 1e-9 ? pts.reduce((a, p, i) => a + (p!.cy - c!.y) * Math.sin(th[i]), 0) / ss : 0;
   for (const [i, p] of pts.entries()) {
-    const want = -90 + (i * 360) / order.length;
-    const got = (Math.atan2(p!.cy - c!.y, p!.cx - c!.x) * 180) / Math.PI;
-    assert.ok(Math.abs(((got - want + 540) % 360) - 180) <= 1, `${what}: ${order[i]} at ${want.toFixed(1)}° (got ${got.toFixed(1)}°)`);
+    const off = Math.hypot(p!.cx - (c!.x + rx * Math.cos(th[i])), p!.cy - (c!.y + ry * Math.sin(th[i])));
+    assert.ok(off <= 1, `${what}: ${order[i]} on the ellipse rx ${rx.toFixed(1)}, ry ${ry.toFixed(1)} at ${((th[i] * 180) / Math.PI).toFixed(1)}° (off by ${off.toFixed(2)})`);
   }
-  return { r: r[0], c: c!, b };
+  return { rx, ry, c: c!, b };
 }
 
 test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser }) => {
@@ -339,7 +343,7 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser
   const two = await ringOk(page, [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol], '(2) scenario b');
   for (const k of D2_DEPTH2) {
     const p = sizeOf(two.b, k);
-    assert.ok(p && Math.hypot(p.cx - two.c.x, p.cy - two.c.y) > two.r, `(2) ${k} outside the ring`);
+    assert.ok(p && ((p.cx - two.c.x) / two.rx) ** 2 + ((p.cy - two.c.y) / two.ry) ** 2 > 1, `(2) ${k} outside the ring's ellipse`);
   }
   const p2 = await browser.newPage();
   await openGraph(p2, P.den, FX);
@@ -488,6 +492,8 @@ test('fr_grp_02_ac36_no_connection_toggles', async ({ page }) => {
     .map((e) => (e.getAttribute('aria-label') ?? e.querySelector('legend')?.textContent ?? e.closest('label')?.textContent ?? e.getAttribute('data-graph-preset') ?? '').trim()));
   assert.equal(order.length >= 2 && order[order.length - 1].includes('Size nodes by links') && order.some((x) => /^Types/.test(x)), true, `(1) Types and Size nodes by links (${order.join(' | ')})`);
   assert.equal(await seen(page.getByRole('group', { name: 'Connections', exact: true }), 300), false, '(1) no Connections fieldset');
+  // Slice GP (FR-GRP-02 AC-36 (1) changed; D-2913; AC-Test-Change approved by the owner): `Types` and `Size nodes by links`, no preset control.
+  assert.equal(await col.locator('[data-graph-preset]').count() + await page.getByRole('button', { name: /^Preset: / }).count(), 0, '(1) no preset control');
   for (const n of ['Links', 'Relations', 'Embeds']) assert.equal(await page.getByRole('checkbox', { name: n, exact: true }).count(), 0, `(1) no ${n} checkbox`);
   assert.equal(await page.getByRole('checkbox', { name: /^Tags\b/ }).count(), 1, '(1) the only tags checkbox is the Tags type row');
   await page.setViewportSize({ width: 800, height: 500 });
@@ -511,87 +517,6 @@ test('fr_grp_02_ac37_only_types_hide_everything', async ({ page, browser }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-38…AC-41
 
-test('fr_grp_02_ac38_presets_apply_types_only', async ({ page }) => {
-  const core = await openGraph(page, P.plan, { ...FX, vault: PRESETS(presetsText('valid')) });
-  await waitDrawn(page, 10);
-  const n0 = (await uiWrites(core)).length;
-  await choosePreset(page, 'Jen vztahy');
-  assert.equal((await waitDrawn(page, 10, 3000)).length, 10, '(1) Jen vztahy: 10 nodes');
-  assert.equal((await drawnEdges(page)).length, 11, '(1) 11 edges');
-  assert.ok(await presetIs(page, 'Jen vztahy'), '(1) Preset: Jen vztahy');
-  assert.ok(!(await presetState(page)).text.includes('modified'), '(1) without · modified');
-  const w = (await uiWrites(core)).slice(n0) as any[];
-  assert.equal(w.length, 1, '(1) one ui_state_set');
-  const full = w[0]?.vaults?.[nfc(VAULT_PATH)]?.graph?.full;
-  assert.deepEqual([full?.hiddenTypes, full?.preset, full && 'hiddenKinds' in full], [[], 'Jen vztahy', false], '(1) hiddenTypes [], preset, no hiddenKinds');
-  await click(typeBox(page, 'Tags'), 'Tags');
-  assert.ok((await eventually(() => presetState(page), (s) => s.text.includes('modified'), 1500)).text.includes('modified'), '(3) hiding Tags: · modified');
-  await click(typeBox(page, 'Tags'), 'Tags');
-  assert.ok(!(await eventually(() => presetState(page), (s) => !s.text.includes('modified'), 1500)).text.includes('modified'), '(3) showing them again');
-  await choosePreset(page, 'Bez štítků');
-  assert.equal((await waitDrawn(page, 8, 3000)).length, 8, '(2) Bez štítků: 8 nodes');
-  assert.equal(await graphYml(core), presetsText('valid'), '(6) graph.yml unchanged');
-  assert.deepEqual(await presetWrites(core), [], '(6) no preset write');
-});
-
-test('fr_grp_02_ac38_presets_apply_types_only_entries', async ({ page }) => {
-  await openGraph(page, P.plan, { ...FX, vault: PRESETS(presetsText('entries')) });
-  await waitDrawn(page, 10);
-  await choosePreset(page, 'Neznámé spoje');
-  assert.equal((await waitDrawn(page, 10, 3000)).length, 10, '(4) Neznámé spoje: 10 nodes');
-  assert.equal(await seen(page.getByRole('group', { name: 'Connections', exact: true }), 200), false, '(4) no Connections group');
-  await choosePreset(page, 'Bez druhů');
-  assert.equal((await waitDrawn(page, 9, 3000)).length, 9, '(4) Bez druhů hides Tasks: 9 nodes');
-});
-
-test('fr_grp_02_ac39_new_presets_hold_types_only', async ({ page }) => {
-  const core = await openGraph(page, P.plan, { ...FX, vault: PRESETS(null) });
-  await click(typeBox(page, 'Tags'), 'Tags');
-  await openPresetMenu(page);
-  await click(page.getByRole('menuitem', { name: 'Save as new preset…' }), 'Save as new preset…');
-  const dlg = await must(saveDialog(page), 'the Save dialog');
-  assert.ok(flat(await dlg.innerText()).includes('Saves the hidden types. Depth is not part of a preset.'), '(3) the note');
-  await page.keyboard.press('Escape');
-  await saveAs(page, 'Bez štítků');
-  assert.equal(await eventually(() => graphYml(core), (t) => t !== undefined, 3000), expectedGrText('created'), '(1) expected-gr/created.yml');
-});
-
-test('fr_grp_02_ac40_update_keeps_the_kinds_line', async ({ page, browser }) => {
-  const core = await openGraph(page, P.plan, { ...FX, vault: PRESETS(presetsText('valid')) });
-  await choosePreset(page, 'Jen vztahy');
-  await click(typeBox(page, 'Tags'), 'Tags');
-  await click(updateBtn(page), 'Update');
-  const want = expectedGrText('valid-after-update-jen-vztahy');
-  assert.equal(await eventually(() => graphYml(core), (t) => t === want, 3000), want, '(1) only line 8 changes');
-  assert.equal((await presetWrites(core)).length, 1, '(1) one write');
-  const p2 = await browser.newPage();
-  const c2 = await openGraph(p2, P.plan, { ...FX, vault: PRESETS(presetsText('entries')) });
-  await choosePreset(p2, 'Bez druhů');
-  await waitDrawn(p2, 9, 3000);
-  await click(typeBox(p2, 'Pages'), 'Pages');
-  await click(updateBtn(p2), 'Update');
-  const want3 = expectedGrText('entries-after-update-bez-druhu');
-  assert.equal(await eventually(() => graphYml(c2), (t) => t === want3, 3000), want3, '(3) line 25 changes; no hidden-kinds line added');
-  await p2.close();
-});
-
-
-test('fr_grp_02_ac41_no_message_about_old_kinds', async ({ page, browser }) => {
-  for (const name of ['valid', 'unknown-keys', 'entries']) {
-    const p = await browser.newPage();
-    await openGraph(p, P.plan, { ...FX, vault: PRESETS(presetsText(name)) });
-    await waitDrawn(p, 10, 4000).catch(() => {});
-    const bad = /\b(links|relations|embeds|kinds?|connections)\b/i;
-    // D-2897 (BP-7): the `Size nodes by links` label (FR-GRP-07, R246) is not a word about kinds.
-    const texts = [flat(await must(filters(p), 'the filter column').then((f) => f.innerText())).replace(/Size nodes by links/g, '')];
-    await openPresetMenu(p);
-    texts.push(flat(await p.getByRole('menu', { name: 'Presets' }).innerText()));
-    await p.keyboard.press('Escape');
-    assert.equal(await p.getByRole('alert').count(), 0, `${name}: no alert`);
-    assert.deepEqual(texts.filter((t) => bad.test(t)), [], `${name}: no word about kinds`);
-    await p.close();
-  }
-});
 
 // ------------------------------------------------------------------------------------------------ FR-LNK-12 AC-22
 
@@ -670,7 +595,7 @@ test('fr_syn_06_ac62_gr1_reads_old_state_without_writing', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await sleep(300);
   assert.equal((await uiWrites(core)).length, 0, 'ui-state.json isn\'t written by reading, hovering, selecting or zooming');
-  assert.deepEqual(await presetWrites(core), [], 'graph.yml isn\'t written');
+  assert.deepEqual(await graphWrites(core), [], 'graph.yml isn\'t written');
   assert.equal(await graphYml(core), presetsText('unknown-keys'), 'graph.yml keeps its bytes');
   assert.ok((await markBoxes(page)).length === 19, 'the canvas drew the marks (R242)');
 });

@@ -31,7 +31,8 @@ const RA2: Record<string, string[]> = {
   // Slice GR-2 (v1-views §55.2, D-2876): the phone never shows Graph, so `graph_among` joins group O (AC-Test-Change).
   // Slice AND-5a (docs/contracts/android-graph.md §2.1, §18; D-3000, D-3008): O loses `graph_neighbourhood` and
   // `graph_presets_get`, which the phone's graph calls (AC-Test-Change, approved by the owner with the contract).
-  O: ['graph_among', 'graph_presets_apply', 'index_related', 'trash_delete', 'trash_empty'],
+  // Slice GP (graph.md part five R255, AR-03 AC-18; D-2913): `graph_presets_get` and `graph_presets_apply` leave every set (AC-Test-Change, approved by the owner).
+  O: ['graph_among', 'index_related', 'trash_delete', 'trash_empty'],
 };
 // Slice AND-2 (docs/contracts/android-phone.md §2.1, D-2420, D-2432): RA2's Android-only commands gain android_open_url
 // and android_window (AC-Test-Change, approved by the owner with the contract); neither is refused on Android.

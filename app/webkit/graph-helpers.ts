@@ -166,7 +166,8 @@ export const nodeOf = (page: Page, k: string, at?: Scope) => (k.startsWith('tag:
 export const zoomIn = (page: Page) => main(page).getByRole('button', { name: 'Zoom in', exact: true });
 export const zoomOut = (page: Page) => main(page).getByRole('button', { name: 'Zoom out', exact: true });
 export const fitBtn = (page: Page) => main(page).getByRole('button', { name: 'Fit to screen', exact: true });
-export const previewCol = (page: Page) => page.getByRole('complementary', { name: 'Preview', exact: true });
+/** GP (R253; D-2915): the full view's node preview is slice P's popover (`dialog` `Preview: <title>`); the column is gone. */
+export const previewCol = (page: Page) => page.getByRole('dialog', { name: /^⟦?Preview: / });
 export const centerHereBtn = (page: Page) => previewCol(page).getByRole('button', { name: 'Center graph here', exact: true });
 export const openBtn = (page: Page, title: string) => previewCol(page).getByRole('button', { name: `Open ${title}`, exact: true });
 export const banner = (page: Page) => main(page).getByRole('status').filter({ hasText: /objects at depth|Showing all/ });
@@ -342,16 +343,13 @@ export const READMEROWS = ['Pages', 'Tasks', 'Quick Notes', 'Daily Notes', 'Cest
 
 // ------------------------------------------------------------------------------------------------ G3 (graph.md part two)
 // Slice G3 helpers (docs/acceptance/graph.md R118…R124; docs/contracts/v1-graph.md §16): the presets fixtures as
-// `.tegg/graph.yml` of the fake vault, locators of R119 / R122, focus and description probes. No AC assertions here
-// except `must`-based lookups (TS-I1).
+// `.tegg/graph.yml` of the fake vault (inputs only since slice GP removed the presets, D-2913), locators of R122, focus
+// and description probes. No AC assertions here except `must`-based lookups (TS-I1).
 
 export const PRESETS_FX = resolve(REPO, 'tests/fixtures/graph-presets');
 export const GRAPH_YML = '.tegg/graph.yml';
-/** `tests/fixtures/graph-presets/<name>.yml` (or `expected/<name>.yml`) as text. */
+/** `tests/fixtures/graph-presets/<name>.yml` as text (inputs only; slice GP never writes graph.yml, D-2913). */
 export const presetsText = (name: string) => readFileSync(join(PRESETS_FX, `${name}.yml`), 'utf8');
-export const expectedText = (name: string) => readFileSync(join(PRESETS_FX, 'expected', `${name}.yml`), 'utf8');
-/** Slice GR-1: `tests/fixtures/graph-presets/expected-gr/<name>.yml` (graph.md part four "Fixtures"). */
-export const expectedGrText = (name: string) => readFileSync(join(PRESETS_FX, 'expected-gr', `${name}.yml`), 'utf8');
 /** The graph vault with `text` as `.tegg/graph.yml` (null: no file). */
 export function presetsVault(text: string | null, edit?: (files: Record<string, string>) => void): FakeVault {
   return graphVault({ edit: (f) => { if (text !== null) f[GRAPH_YML] = text; edit?.(f); } });
@@ -372,75 +370,12 @@ export async function panelState(core: FakeCoreHandle, vault = VAULT_PATH): Prom
 export async function graphYml(core: FakeCoreHandle): Promise<string | undefined> {
   return (await core.files())[GRAPH_YML];
 }
-/** Paths written by the fake (successful writes), and the `graph_presets_apply` calls. */
-export async function presetWrites(core: FakeCoreHandle): Promise<string[]> {
+/** Paths written by the fake (successful writes). */
+export async function graphWrites(core: FakeCoreHandle): Promise<string[]> {
   return (await core.writesTo()).map(nfc);
 }
 
-// R119 locators.
-export const presetBtn = (page: Page) => page.getByRole('button', { name: /^⟦?Preset: / });
-export const presetLabel = (page: Page) => page.getByText('Preset', { exact: true });
-export const presetMenu = (page: Page) => page.getByRole('menu', { name: 'Presets', exact: true });
-export const menuRadio = (page: Page, name: string) => presetMenu(page).getByRole('menuitemradio', { name: new RegExp(`^${escRe(nfc(name))}(?=\\s|$)`) });
-export const menuItem = (page: Page, name: string) => presetMenu(page).getByRole('menuitem', { name: nfc(name), exact: true });
-export const saveDialog = (page: Page) => page.getByRole('dialog', { name: 'Save preset', exact: true });
-export const nameField = (page: Page) => saveDialog(page).getByRole('textbox', { name: 'Name', exact: true });
-export const saveBtn = (page: Page) => saveDialog(page).getByRole('button', { name: 'Save', exact: true });
-export const cancelBtn = (page: Page) => saveDialog(page).getByRole('button', { name: 'Cancel', exact: true });
-export const renameField = (page: Page) => page.getByRole('textbox', { name: 'Preset name', exact: true });
-export const deleteConfirm = (page: Page, name: string) => page.getByRole('alertdialog', { name: `Delete “${nfc(name)}”?`, exact: true });
-export const updateBtn = (page: Page) => page.getByRole('button', { name: 'Update', exact: true });
-export const revertBtn = (page: Page) => page.getByRole('button', { name: 'Revert', exact: true });
-export const presetAlert = (page: Page) => page.getByRole('alert').filter({ hasText: /Presets changed outside Tegg|Couldn't save the presets/ });
 export const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** The preset button's name (`Preset: <name>`), its visible text and description. */
-export async function presetState(page: Page): Promise<{ name: string; text: string; desc: string }> {
-  const b = await must(presetBtn(page), 'the preset button `Preset: …` (R119)');
-  return b.evaluate((e) => {
-    const ids = (e.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
-    return {
-      name: (e.getAttribute('aria-label') ?? e.textContent ?? '').replace(/\s+/g, ' ').trim().normalize('NFC'),
-      text: (e.textContent ?? '').replace(/\s+/g, ' ').replace(/\s*·\s*/g, ' · ').trim().normalize('NFC'),
-      desc: (e.getAttribute('aria-description') ?? ids.map((i) => document.getElementById(i)?.textContent ?? '').join(' ')).replace(/\s+/g, ' ').trim(),
-    };
-  });
-}
-/** Waits until the preset button is named `Preset: <name>`. */
-export async function presetIs(page: Page, name: string, ms = 3000): Promise<boolean> {
-  const want = `Preset: ${nfc(name)}`;
-  return (await eventually(async () => (await seen(presetBtn(page), 200)) ? (await presetState(page)).name : '', (n) => n === want, ms)) === want;
-}
-export async function openPresetMenu(page: Page) {
-  await click(presetBtn(page), 'the preset button');
-  await must(presetMenu(page), 'the menu `Presets` (R119)');
-}
-/** The open menu's items: role, accessible name, checked, disabled and description, in order. */
-export async function menuItems(page: Page): Promise<{ role: string; name: string; checked: string | null; disabled: boolean; desc: string }[]> {
-  const m = await must(presetMenu(page), 'the menu `Presets`');
-  return m.evaluate((menu) => ([...menu.querySelectorAll('[role="menuitemradio"], [role="menuitem"], [role="separator"]')] as HTMLElement[]).map((e) => {
-    const ids = (e.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
-    return {
-      role: e.getAttribute('role') ?? '',
-      name: (e.getAttribute('aria-label') ?? e.textContent ?? '').replace(/\s+/g, ' ').trim().normalize('NFC'),
-      checked: e.getAttribute('aria-checked'),
-      disabled: e.getAttribute('aria-disabled') === 'true',
-      desc: (e.getAttribute('aria-description') ?? ids.map((i) => document.getElementById(i)?.textContent ?? '').join(' ')).replace(/\s+/g, ' ').trim(),
-    };
-  }));
-}
-/** Applies a preset (or `Default`) through the menu. */
-export async function choosePreset(page: Page, name: string) {
-  await openPresetMenu(page);
-  await click(menuRadio(page, name), `the menu item ${name}`);
-}
-/** Saves the current filters as `name` through the Save dialog. */
-export async function saveAs(page: Page, name: string) {
-  await openPresetMenu(page);
-  await click(menuItem(page, 'Save as new preset…'), '`Save as new preset…`');
-  const f = await must(nameField(page), 'the Save dialog\'s `Name` field');
-  await f.fill(name);
-  await page.keyboard.press('Enter');
-}
 
 // R122 locators.
 export const viewGroup = (page: Page) => main(page).getByRole('group', { name: 'View', exact: true });
@@ -506,6 +441,47 @@ export async function nodeDescription(page: Page, k: string): Promise<string> {
 }
 export const hoverRing = (page: Page) => main(page).locator('[data-hover-ring]');
 /** Moves the pointer onto a node's shape (two small moves, as a resting pointer). */
+/** D-2937 BP-4: R254's ring is an ellipse about the centre. `pts` are offsets from the centre; rx, ry by least squares
+ *  on A·x² + B·y² = 1 (A = 1/rx², B = 1/ry²), and the worst distance of a point from that ellipse (px). */
+export function ellipseOf(pts: { x: number; y: number }[]): { rx: number; ry: number; worst: number } {
+  let xx = 0, yy = 0, xy = 0, x1 = 0, y1 = 0;
+  for (const p of pts) { const a = p.x * p.x, b = p.y * p.y; xx += a * a; yy += b * b; xy += a * b; x1 += a; y1 += b; }
+  const det = xx * yy - xy * xy;
+  const A = (x1 * yy - y1 * xy) / det, B = (y1 * xx - x1 * xy) / det;
+  const rx = 1 / Math.sqrt(A), ry = 1 / Math.sqrt(B);
+  const worst = Math.max(...pts.map((p) => { const t = Math.atan2(p.y / ry, p.x / rx); return Math.hypot(p.x - rx * Math.cos(t), p.y - ry * Math.sin(t)); }));
+  return { rx, ry, worst };
+}
+/** D-2937 BP-7: axe findings outside slice GP's scope that the graph's axe runs leave out: the app frame's older
+ *  findings (`.titlebar-tabs` aria-required-children; the sidebar links' and `.logo`'s label-content-name-mismatch; the
+ *  duplicate banner `.titlebar`; meta-viewport; the Backlinks tab badge) and the `Filters` pill's
+ *  label-content-name-mismatch. Each entry is `<rule id> <target>` as the tests print a violation. */
+export function axeKnown(v: string): boolean {
+  const [rule, ...rest] = v.split(' ');
+  const target = rest.join(' ');
+  if (rule === 'aria-required-children' && target === '.titlebar-tabs') return true;
+  if ((rule === 'landmark-no-duplicate-banner' || rule === 'landmark-unique') && target === '.titlebar') return true;
+  if (rule === 'meta-viewport' && target === 'meta[name="viewport"]') return true;
+  if (rule === 'label-content-name-mismatch') {
+    if (target === '.logo' || target === '.sidebar-new' || /^a\[data-command="[a-z.]+"\]$/.test(target)) return true; // sidebar
+    if (target === 'button[data-tab="backlinks"]') return true; // the Backlinks tab badge
+    if (target === '.graph-panel-filters' || target.includes('[data-graph-filters-button]')) return true; // the `Filters` pill
+  }
+  return false;
+}
+/** D-2937 BP-12: when an open preview popover covers node `k`'s mark centre, Esc closes it first (a click or a
+ *  pointer on the popover stays the popover's). Returns whether it closed one. */
+export async function closeCovering(page: Page, k: string, at?: Scope): Promise<boolean> {
+  const el = await must(nodeOf(page, k, at), `node ${k}`);
+  const shape = el.locator('circle, rect, ellipse').first();
+  const box = await ((await shape.count()) ? shape : el).boundingBox();
+  assert.ok(box, `node ${k} has a box`);
+  const covered = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-preview-popover]'), { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 });
+  if (!covered) return false;
+  await page.keyboard.press('Escape');
+  await eventually(() => page.locator('[data-preview-popover]').count(), (n) => n === 0, 1000);
+  return true;
+}
 export async function pointAt(page: Page, k: string) {
   const el = await must(nodeOf(page, k), `node ${k}`);
   const shape = el.locator('circle, rect, ellipse').first();
@@ -660,4 +636,115 @@ export function writeCutNotes(files: Record<string, string>, o: { nfd?: boolean 
   const t = (s: string) => (o.nfd ? s.normalize('NFD') : s);
   files[nfc(CUT.dve)] = `---\ntype: page\ntitle: ${t('Dvě otázky před rozhodnutím o rozpočtu')}\n---\nSouvisí s [[Plán čtvrtletí]].\n`;
   files[nfc(CUT.kratke)] = `---\ntype: page\ntitle: ${t('Krátké eseje o učení a paměti')}\n---\nViz [[Rozpočet 2027]].\n`;
+}
+
+// ------------------------------------------------------------------------------------------------ slice GP
+// Slice GP (docs/acceptance/graph.md part five R252…R256; docs/contracts/v1-graph.md §20.9): the canvas box, the camera
+// (`svg[data-zoom]`), the laid-out size (`svg[data-layout-size]`), the fill on screen, the layout positions and the
+// runtime set Třicítka. No AC assertions here except `must`-based lookups (TS-I1).
+
+/** The canvas's box `[data-graph-canvas]` (full view `.graph-canvas`, panel `.graph-panel-canvas`). */
+export const canvasBox = (page: Page, at?: Scope) => within(page, at).locator('[data-graph-canvas]');
+/** The canvas `svg[role="group"]` with `data-zoom` / `data-layout-size` (§20.3.1). */
+export const canvasSvg = (page: Page, at?: Scope) => within(page, at).locator('svg[role="group"]');
+/** The camera's zoom (`svg[data-zoom]`), or NaN when the attribute is missing. */
+export async function zoomOf(page: Page, at?: Scope): Promise<number> {
+  if (!(await seen(canvasSvg(page, at), 1500))) return NaN;
+  const z = await canvasSvg(page, at).first().getAttribute('data-zoom').catch(() => null);
+  return z === null ? NaN : Number(z);
+}
+/** The size the drawn positions were laid out for (`svg[data-layout-size]`, `<w>x<h>`), or null. */
+export async function layoutSizeOf(page: Page, at?: Scope): Promise<{ width: number; height: number } | null> {
+  if (!(await seen(canvasSvg(page, at), 1500))) return null;
+  const s = await canvasSvg(page, at).first().getAttribute('data-layout-size').catch(() => null);
+  const m = s ? /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(s) : null;
+  return m ? { width: Number(m[1]), height: Number(m[2]) } : null;
+}
+export type ScreenBox = { l: number; t: number; r: number; b: number };
+/** The canvas box on screen (`[data-graph-canvas]`), or null. */
+export async function canvasRect(page: Page, at?: Scope): Promise<ScreenBox | null> {
+  if (!(await seen(canvasBox(page, at), 1500))) return null;
+  const b = await canvasBox(page, at).first().boundingBox();
+  return b ? { l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height } : null;
+}
+export type Fill = { width: number; height: number; inside: boolean; canvas: ScreenBox | null; union: ScreenBox | null; outside: string[] };
+/** R254's measure on screen: the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box, as
+ *  fractions of the canvas's width and height, and whether it lies inside the canvas less `margin` (± 0.5 px). */
+export async function fillOnScreen(page: Page, margin: number, at?: Scope): Promise<Fill> {
+  const canvasR = await canvasRect(page, at);
+  const boxes = await within(page, at).evaluate((m) => {
+    const out: { k: string; l: number; t: number; r: number; b: number }[] = [];
+    for (const g of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {
+      const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
+      const mark = g.querySelector('[data-node-mark]');
+      if (mark) { const r = mark.getBoundingClientRect(); out.push({ k, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
+      const lab = g.querySelector('[data-graph-label][data-label-shown="true"]');
+      if (lab) { const t = (lab.querySelector('text') ?? lab) as Element; const r = t.getBoundingClientRect(); if (r.width > 0) out.push({ k: `${k} (label)`, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
+    }
+    return out;
+  }).catch(() => []);
+  if (!canvasR || !boxes.length) return { width: 0, height: 0, inside: false, canvas: canvasR, union: null, outside: [] };
+  const u = { l: Math.min(...boxes.map((b) => b.l)), t: Math.min(...boxes.map((b) => b.t)), r: Math.max(...boxes.map((b) => b.r)), b: Math.max(...boxes.map((b) => b.b)) };
+  const W = canvasR.r - canvasR.l, H = canvasR.b - canvasR.t;
+  const outside = boxes.filter((b) => b.l < canvasR.l + margin - 0.5 || b.t < canvasR.t + margin - 0.5 || b.r > canvasR.r - margin + 0.5 || b.b > canvasR.b - margin + 0.5).map((b) => b.k);
+  return { width: (u.r - u.l) / W, height: (u.b - u.t) / H, inside: outside.length === 0, canvas: canvasR, union: u, outside };
+}
+/** Layout units of every drawn node: its `g[data-graph-node]`'s `translate(x y)` (centre at (0, 0), §20.9). */
+export async function layoutPoints(page: Page, at?: Scope): Promise<Record<string, { x: number; y: number }>> {
+  return within(page, at).evaluate((m) => {
+    const out: Record<string, { x: number; y: number }> = {};
+    for (const g of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {
+      const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
+      const tr = g.getAttribute('transform') ?? '';
+      const mm = /translate\(\s*(-?[\d.e+-]+)[\s,]+(-?[\d.e+-]+)\s*\)/.exec(tr);
+      if (mm) out[k] = { x: Number(mm[1]), y: Number(mm[2]) };
+    }
+    return out;
+  }).catch(() => ({}));
+}
+/** Screen boxes of every `[data-node-mark]` and every shown label (`getBoundingClientRect()`), by node key. */
+export async function screenBoxes(page: Page, at?: Scope): Promise<{ k: string; mark: ScreenBox | null; label: ScreenBox | null; shown: boolean; depth: number | null }[]> {
+  return within(page, at).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).map((g) => {
+    const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
+    const mk = g.querySelector('[data-node-mark]');
+    const mr = mk ? mk.getBoundingClientRect() : null;
+    const lab = g.querySelector('[data-graph-label]');
+    const shown = lab?.getAttribute('data-label-shown') === 'true';
+    const lr = lab ? ((lab.querySelector('text') ?? lab) as Element).getBoundingClientRect() : null;
+    return {
+      k, mark: mr ? { l: mr.left, t: mr.top, r: mr.right, b: mr.bottom } : null, label: lr && lr.width > 0 ? { l: lr.left, t: lr.top, r: lr.right, b: lr.bottom } : null, shown,
+      depth: g.hasAttribute('data-depth') ? Number(g.getAttribute('data-depth')) : null,
+    };
+  })).catch(() => []);
+}
+export const boxesHit = (a: ScreenBox, b: ScreenBox) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+/** The count of `perf_mark` calls named `name` (`graph-ready`, `graph-relayout`, §20.9). */
+export async function markCount(core: FakeCoreHandle, name: string): Promise<number> {
+  return (await marks(core)).filter((m) => m === name).length;
+}
+/** Waits until `graph-ready` was marked more than `before` times; returns the count. */
+export async function graphReadyAfter(core: FakeCoreHandle, before: number, ms = 5000): Promise<number> {
+  return eventually(() => markCount(core, 'graph-ready'), (n) => n > before, ms);
+}
+/** A preview popover (`dialog` named `Preview: …`) whose own `data-preview-path` is `path` (v1-previews §3.3). */
+export const previewOf = (page: Page, path: string) => page.locator(`[role="dialog"][data-preview-path="${attrEsc(path)}"]`);
+/** Every preview popover in the window. */
+export const previewDialogs = (page: Page) => page.getByRole('dialog', { name: /^⟦?Preview: / });
+/** The old full-view `complementary` `Preview` column (R109; gone with slice GP, D-2915). */
+export const previewColumn = (page: Page) => page.getByRole('complementary', { name: /^⟦?Preview⟧?$/ });
+
+/** Třicítka (graph.md part five "Fixtures"; v1-graph §20.9): the centre and its 29 pages of exactly 22 characters. */
+export const TRICITKA = {
+  centre: 'Pages/Třicítka/Třicítka.md',
+  page: (n: number) => `Pages/Třicítka/Body porady o plánu ${String(n).padStart(2, '0')}.md`,
+  title: (n: number) => `Body porady o plánu ${String(n).padStart(2, '0')}`,
+} as const;
+/** Writes Třicítka into a vault's files (runtime only, never committed). */
+export function writeTricitka(files: Record<string, string>) {
+  const id = (n: number) => `01JBGP00000000000000T000${String(n).padStart(2, '0')}`;
+  const links = Array.from({ length: 29 }, (_, i) => `[[${TRICITKA.title(i + 1)}]]`).join(' ');
+  files[nfc(TRICITKA.centre)] = `---\nid: ${id(0)}\ntype: page\ntitle: Třicítka\ncreated: 2026-10-20T09:00:00+02:00\nmodified: 2026-10-20T09:00:00+02:00\n---\nBody porady: ${links}\n`;
+  for (let n = 1; n <= 29; n++) {
+    files[nfc(TRICITKA.page(n))] = `---\nid: ${id(n)}\ntype: page\ntitle: ${TRICITKA.title(n)}\ncreated: 2026-10-20T09:00:00+02:00\nmodified: 2026-10-20T09:00:00+02:00\n---\nBod ${n} porady.\n`;
+  }
 }

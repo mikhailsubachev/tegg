@@ -99,9 +99,10 @@ test('fr_grp_01_ac28_panel_graph_tab_on_a_note_footer_text', async () => {
 
 test('fr_grp_02_ac8_panel_filters_drive_the_walk_trigger_text', async () => {
   const m = await panel();
-  assert.equal(m.triggerText(1, 0), 'Depth 1', 'nothing hidden: `Depth 1` (no ` · 0 hidden`, D-976)');
-  assert.equal(m.triggerText(1, 2), 'Depth 1 · 2 hidden', 'Tags type off at depth 1');
-  assert.equal(m.triggerText(2, 5), 'Depth 2 · 5 hidden', 'Tags type off at depth 2');
+  // Slice GP (FR-GRP-02 AC-8 changed, R252; D-2911; AC-Test-Change approved by the owner): the trigger and its text go;
+  // the stepper reads `Depth <d>` and `Filters` shows the hidden types count (FR-GRP-02 AC-44), no hidden objects count.
+  assert.equal(m.triggerText, undefined, 'panelModel.triggerText is gone (R252)');
+  assert.equal(typeof m.hiddenTypeCount, 'function', 'panelModel.hiddenTypeCount counts the hidden types for the pill');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-43 (fit)

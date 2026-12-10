@@ -46,7 +46,7 @@ const WRITE_COMMANDS: &[&str] = &[
     "capture_media_add", "pins_apply", "query_apply", "query_revert", "query_create", "query_duplicate", "query_rename", "query_trash",
     "query_restore", "task_views_restore", "type_create", "type_patch", "type_delete", "starter_add", "tag_rename", "tag_delete", "merge_start",
     "type_move", "tidy_now", "value_remove_start", "type_delete_start", "inbox_bulk", "backup_restore", "job_undo", "job_redo", "job_confirm",
-    "job_retry", "job_cancel", "job_resolve_interrupted", "job_transform_result", "import_start", "graph_presets_apply",
+    "job_retry", "job_cancel", "job_resolve_interrupted", "job_transform_result", "import_start",
 ];
 
 // ---------------------------------------------------------------- the shell's sync state

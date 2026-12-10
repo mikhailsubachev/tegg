@@ -19,7 +19,7 @@ import { assertZeroWrites, controls, fileStateOf, isChromium, FRAME, SMALL, syst
 import { closestGap, markBoxes } from './graph-helpers';
 import {
   banner, callCount, callIndex, camera, canvasBox, centreOf, doubleTap, drag, emptyPage, emptyPoint, eventually, filtersButton, filtersSheet,
-  layoutPositions, markRect, markRects, must, nfc, nodeKeys, openPhoneGraph, P, HUB, pinchAt, pressAt, presetButton, presetMenu, previewSheet, routeIs,
+  layoutPositions, markRect, markRects, must, nfc, nodeKeys, openPhoneGraph, P, HUB, pinchAt, pressAt, presetButton, previewSheet, routeIs,
   rx, selection, sheetShows, sleep, startPhoneGraph, tapAt, tapGraph, tapNode, twoFingerTap, uiStateWrites, waitNodes, zoomButton, zoomGroup, graphRoute,
   main, type ScreenRect,
 } from './phone-graph-helpers';
@@ -63,11 +63,8 @@ test('fr_ux_04_ac14_touch_targets_in_the_graph', async ({ browser }) => {
   for (const n of ['All', 'None', 'Close']) assert.ok(sh.some((c) => c.name === n), `the sheet has ${n}`);
   assert.ok(sh.some((c) => c.name === 'Size nodes by links'), 'the sheet has Size nodes by links');
   assert.ok(sh.filter((c) => c.role === 'checkbox').length >= 13, 'each type checkbox and Size nodes by links');
-  await (await must(presetButton(page), 'the preset button')).click();
-  await must(presetMenu(page), 'the preset menu');
-  const menu = await small(page, 'the preset menu', presetMenu(page));
-  assert.equal(menu.filter((c) => c.role === 'menuitemradio').length, 4, 'four menuitemradios');
-  await systemBack(page);
+  // Slice GP (FR-UX-04 AC-14 changed; D-2913; AC-Test-Change approved by the owner): no preset button or menu.
+  assert.equal(await presetButton(page).count(), 0, 'no preset button in the sheet');
   await systemBack(page);
   await tapNode(page, P.rozpocet);
   await must(previewSheet(page), 'the preview sheet');
@@ -157,8 +154,11 @@ test('fr_grp_01_ac63_pan_and_zoom_by_touch', async ({ page }) => {
   await sleep(200);
   const shown = () => canvasBox(page).locator('[data-graph-label][data-label-shown="true"]').count();
   const at1 = await shown();
+  const all = await canvasBox(page).locator('[data-graph-label]').count();
   await zoomTimes(page, 'Zoom in', 5);
-  assert.ok((await shown()) > at1, `more labels at a higher zoom (${at1} → ${await shown()})`);
+  // D-2937 BP-19: when every label shows at 100 % already (GP's room, D-2912), a higher zoom shows no fewer.
+  if (at1 === all) assert.ok((await shown()) >= at1, `no fewer labels at a higher zoom, all ${all} shown at 100 % (${at1} → ${await shown()})`);
+  else assert.ok((await shown()) > at1, `more labels at a higher zoom (${at1} → ${await shown()})`);
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-64
@@ -168,6 +168,8 @@ async function loadNode(rel: string): Promise<Mod | null> {
   const path = new URL(rel, import.meta.url).href;
   try { return (await import(/* @vite-ignore */ path)) as Mod; } catch { return null; }
 }
+/** D-2937 BP-18: px of difference allowed between the page's layout and Node's (the label measure). */
+const LABEL_TOL = 12;
 async function compareLayout(page: Page, core: PhoneHandle, what: string) {
   const res = [...(await core.calls())].reverse().find((c) => c.cmd === 'graph_neighbourhood' && c.ok)?.result as any;
   assert.ok(res && Array.isArray(res.nodes), `${what}: the fake core's graph result`);
@@ -184,13 +186,19 @@ async function compareLayout(page: Page, core: PhoneHandle, what: string) {
   const want = new Map([...(lay!.layout(model, size) as Map<string, Pt>)].map(([k, v]) => [keyByModel.get(k) ?? k, v]));
   const got = await layoutPositions(page);
   const keyOf = (k: string) => (k.startsWith('tag:') ? k : nfc(k));
+  // D-2938 BP-18: the layout's settle compounds the label-measure difference with depth, so the centre and depth 1
+  // are compared within LABEL_TOL px and depth 2 and deeper by structure only (drawn, the same keys).
+  const depthOf = new Map<string, number>(model.nodes.map((n: any) => [keyByModel.get(n.key) ?? n.key, n.node.depth ?? 0]));
   const off: string[] = [];
   for (const [k, p] of want) {
     const g = got[keyOf(k)] ?? got[nfc(k)];
-    if (!g || Math.abs(g.x - (p.x - size.width / 2)) > 0.01 || Math.abs(g.y - (p.y - size.height / 2)) > 0.01) off.push(`${k}: ${JSON.stringify(g)} vs ${JSON.stringify({ x: p.x - size.width / 2, y: p.y - size.height / 2 })}`);
+    if ((depthOf.get(k) ?? 0) >= 2) { if (!g) off.push(`${k}: not drawn`); continue; }
+    // D-2937 BP-18: the page measures labels with the canvas's font and Node with 0.55 em (v1-graph §20.4.1), and GP's
+    // layout spaces nodes by their labels, so the two layouts differ by the label measure: a tolerance of LABEL_TOL px.
+    if (!g || Math.abs(g.x - (p.x - size.width / 2)) > LABEL_TOL || Math.abs(g.y - (p.y - size.height / 2)) > LABEL_TOL) off.push(`${k}: ${JSON.stringify(g)} vs ${JSON.stringify({ x: p.x - size.width / 2, y: p.y - size.height / 2 })}`);
   }
   assert.equal(Object.keys(got).length, want.size, `${what}: every node is drawn`);
-  assert.deepEqual(off.slice(0, 5), [], `${what}: the node positions equal layout(buildModel(result), size) (± 0.01)`);
+  assert.deepEqual(off.slice(0, 5), [], `${what}: the node positions equal layout(buildModel(result), size) (depth ≤ 1 ± ${LABEL_TOL} px, the label measure; deeper by structure)`);
 }
 
 test('fr_grp_01_ac64_mac_layout_at_phone_size', async ({ browser }) => {

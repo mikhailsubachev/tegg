@@ -211,10 +211,11 @@ const TYPES = [
   ['page', 'Page', 'Pages', true], ['task', 'Task', 'Tasks', true], ['quick-note', 'Quick Note', 'Quick Notes', true], ['daily-note', 'Daily Note', 'Daily Notes', true],
   ['tag', 'Tag', 'Tags', true], ['image', 'Image', 'Images', true], ['pdf', 'PDF', 'PDFs', true], ['projekt', 'Projekt', 'Projekty', false], ['osoba', 'Osoba', 'Osoby', false],
 ].map(([key, name, plural, system]) => ({ key, name, plural, folder: plural, icon: 'file-text', color: 'gray', system, invalid: false }));
-const PHONE_GRAPH = ['graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', 'graph.preset.apply'];
-const STILL_HIDDEN = ['graph.open', 'graph.preset.save', 'graph.preset.update', 'graph.preset.revert', 'graph.preset.rename', 'graph.preset.delete', 'graph.lowerDepth', 'graph.showAll', 'graph.filterTypes', 'panel.graph'];
+// Slice GP (R255; D-2913, D-2935; AC-Test-Change approved by the owner): no graph.preset.* and no phone.graph.preset.
+const PHONE_GRAPH = ['graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter'];
+const STILL_HIDDEN = ['graph.open', 'graph.lowerDepth', 'graph.showAll', 'graph.filterTypes', 'panel.graph'];
 const ON_GRAPH = ['phone.graph', 'phone.graph.filters', 'phone.graph.zoomIn', 'phone.graph.zoomOut', 'phone.graph.fit', 'phone.graph.types.all', 'phone.graph.types.none', 'phone.graph.type',
-  'phone.graph.sizeByLinks', 'phone.graph.showAllTypes', 'phone.graph.open', 'phone.graph.preset'];
+  'phone.graph.sizeByLinks', 'phone.graph.showAllTypes', 'phone.graph.open'];
 
 test('fr_ux_03_ac67_graph_controls_are_commands', async () => {
   const pc = await must('../ui/src/phone/commands.ts', ['PHONE_FRAME_COMMANDS', 'PHONE_HIDDEN_COMMANDS', 'phoneHidden'], 'app/ui/src/phone/commands.ts');
@@ -235,7 +236,8 @@ test('fr_ux_03_ac67_graph_controls_are_commands', async () => {
   const ids = (route: Record<string, unknown>) => new Set((cmd.commands({ vault: VAULT, types: TYPES, counts: { page: 9 }, actions, route }) as { id: string }[]).map((c) => c.id));
   const onGraph = call('commands(graph/<path>)', () => ids({ id: 'graph', param: PLAN, path: PLAN }));
   assert.deepEqual(ON_GRAPH.filter((id) => !onGraph.has(id)), [], 'graph/<path> lists the phone\'s graph commands (§11.2)');
-  assert.deepEqual(PHONE_GRAPH.filter((id) => !onGraph.has(id)), [], 'graph/<path> lists graph.depth1…3, graph.recenter, graph.preset.apply');
+  assert.deepEqual(PHONE_GRAPH.filter((id) => !onGraph.has(id)), [], 'graph/<path> lists graph.depth1…3, graph.recenter');
+  assert.deepEqual([...onGraph].filter((id) => /preset/i.test(id)), [], 'no preset command on the phone (GP)');
   assert.deepEqual(STILL_HIDDEN.filter((id) => onGraph.has(id)), [], 'graph/<path> lists none of the still-hidden graph commands');
   for (const route of [{ id: 'note', param: PLAN, path: PLAN, type: 'page' }, { id: 'inbox' }, { id: 'search' }, { id: 'graph' }]) {
     const here = call(`commands(${route.id})`, () => ids(route));
@@ -255,8 +257,8 @@ test('fr_ux_03_ac67_graph_controls_are_commands', async () => {
 test('ar_03_ac17_graph_commands_on_android', async () => {
   const a = await must('../ui/src/ipc/android.ts', ['ANDROID_EXCLUDED', 'ANDROID_HIDDEN_COMMANDS'], 'app/ui/src/ipc/android.ts');
   const ex = a.ANDROID_EXCLUDED as string[];
-  for (const c of ['graph_neighbourhood', 'graph_presets_get']) assert.ok(!ex.includes(c), `ANDROID_EXCLUDED no longer lists ${c}`);
-  for (const c of ['graph_presets_apply', 'graph_among', 'index_related', 'trash_delete', 'trash_empty']) assert.ok(ex.includes(c), `ANDROID_EXCLUDED keeps ${c} (group O)`);
+  for (const c of ['graph_neighbourhood', 'graph_presets_get', 'graph_presets_apply']) assert.ok(!ex.includes(c), `ANDROID_EXCLUDED doesn't list ${c} (GP: the preset commands are gone)`);
+  for (const c of ['graph_among', 'index_related', 'trash_delete', 'trash_empty']) assert.ok(ex.includes(c), `ANDROID_EXCLUDED keeps ${c} (group O)`);
   for (const c of ['android_last_note_get', 'android_last_note_set']) assert.ok(!ex.includes(c), `${c} is not excluded`);
   const hc = a.ANDROID_HIDDEN_COMMANDS as ReadonlySet<string>;
   assert.ok(hc.has('graph.open') && hc.has('panel.graph'), 'ANDROID_HIDDEN_COMMANDS keeps graph.open and panel.graph');
@@ -313,12 +315,10 @@ const STRINGS: Record<string, string> = {
   'cmd.phone.graph.zoomIn': 'Zoom in on the graph', 'cmd.phone.graph.zoomOut': 'Zoom out of the graph', 'cmd.phone.graph.fit': 'Fit the graph to the screen',
   'cmd.phone.graph.typesAll': 'Graph: Show all types', 'cmd.phone.graph.typesNone': 'Graph: Hide all types', 'cmd.phone.graph.type': 'Graph: Show or hide a type',
   'cmd.phone.graph.sizeByLinks': 'Graph: Size nodes by links', 'cmd.phone.graph.showAllTypes': 'Graph: Show all types', 'cmd.phone.graph.open': 'Graph: Open the selected object',
-  'cmd.phone.graph.preset': 'Graph: Choose a preset',
 };
 const REUSED = ['phone.search', 'phone.close', 'graph.count', 'graph.countTruncated', 'graph.hidden', 'graph.depth', 'graph.filtersButton', 'graph.panel.filters', 'graph.types', 'graph.types.all',
   'graph.types.none', 'graph.sizeByLinks', 'graph.zoomIn', 'graph.zoomOut', 'graph.fit', 'graph.canvas', 'graph.preview.label', 'graph.preview.connections', 'graph.connectionsCount', 'graph.centerHere',
-  'graph.noLinks', 'graph.noLinks.canvas', 'graph.allHidden.types', 'graph.showAllTypes', 'graph.loading', 'graph.deleted', 'graph.deleted.trash', 'graph.deleted.gone', 'graph.back', 'graph.error',
-  'graph.preset.label', 'graph.preset.button', 'graph.preset.default', 'graph.preset.builtIn', 'graph.preset.modified', 'graph.preset.modifiedA11y', 'graph.preset.menu', 'graph.preset.unreadable', 'graph.preset.unreadableLine'];
+  'graph.noLinks', 'graph.noLinks.canvas', 'graph.allHidden.types', 'graph.showAllTypes', 'graph.loading', 'graph.deleted', 'graph.deleted.trash', 'graph.deleted.gone', 'graph.back', 'graph.error'];
 const ATTRS = new Set(['aria-label', 'aria-description', 'title', 'placeholder', 'alt', 'label']);
 function literals(file: string, source: string): string[] {
   const sf = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, file.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);

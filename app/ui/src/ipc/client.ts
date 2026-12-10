@@ -4,7 +4,7 @@ import { invoke } from './android';
 import { isAndroid } from '../platform';
 import { openUrlAllowed } from '../phone/links';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { GraphAmongRequestDto, GraphAmongResultDto, GraphPresetsDto, GraphRequestDto, GraphResultDto, PresetOpDto } from '../graph/types';
+import type { GraphAmongRequestDto, GraphAmongResultDto, GraphRequestDto, GraphResultDto } from '../graph/types';
 import type { PinOpDto, PinsDto } from './pins';
 import type { RecoveryDto } from './types';
 import type { ImportProgressDto, ImportResultDto, ImportStatusDto, ImportTransformEvent, Mapping, NewVaultDto, PlanResultDto, ScanInfo, TargetArg, WhereDto } from './import';
@@ -175,11 +175,6 @@ export const ipc = {
   /** Slice GR-2 (v1-views §55.1, D-2845): the graph among a view's results; read-only, no recency. A newer call from
    *  the window cancels this one (§53.4); errors `Cancelled`, `NotReady`. */
   graphAmong: (req: GraphAmongRequestDto) => invoke<GraphAmongResultDto>('graph_among', { req }),
-  /** Slice G3 (v1-graph §16.2): `.tegg/graph.yml` as read; never writes, never creates. */
-  graphPresetsGet: () => invoke<GraphPresetsDto>('graph_presets_get'),
-  /** Slice G3 (§16.2): one preset operation, at most one atomic write; `base` is the version last read (FR-SYN-03 AC-22).
-   *  Errors `Conflict` (with `disk`), `Gone`, the name errors, `NoSuchPreset`, `NewerVersion`, `Unreadable`, `Io`. */
-  graphPresetsApply: (base: VersionDto | null, op: PresetOpDto) => invoke<GraphPresetsDto>('graph_presets_apply', { base, op }),
   /** Slice PIN (v1-pinned §2): `.tegg/pinned.yml` resolved in one call; never writes, never creates. */
   pinsGet: () => invoke<PinsDto>('pins_get'),
   /** Slice PIN (§2): one pin operation, at most one atomic write; `base` is the version last read. Errors `Conflict` (with

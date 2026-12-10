@@ -263,11 +263,6 @@ pub struct IpcError {
     #[serde(skip_serializing_if = "Option::is_none")]
     #[ts(optional)]
     pub name: Option<String>,
-    /// G3 (v1-graph §16.2): with `Conflict` from `graph_presets_apply`, `disk: GraphPresetsDto`; with `NameTaken`,
-    /// `existing`. Flattened and kept out of the generated types: the UI types them in `app/ui/src/graph/types.ts`.
-    #[serde(flatten, skip_serializing_if = "Option::is_none")]
-    #[ts(skip)]
-    pub presets: Option<crate::shellg3::PresetsErrorExtra>,
     /// Slice PIN (v1-pinned §2): with `Conflict` from `pins_apply`, `disk: PinsDto`. Flattened and kept out of the
     /// generated types: the UI types them in `app/ui/src/ipc/pins.ts`.
     #[serde(flatten, skip_serializing_if = "Option::is_none")]

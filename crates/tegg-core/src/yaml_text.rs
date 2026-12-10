@@ -1,4 +1,4 @@
-//! Shared helpers for the vault's hand-editable YAML files (`.tegg/vault.yml`, `.tegg/graph.yml`): the first
+//! Shared helpers for the vault's hand-editable YAML files (`.tegg/vault.yml`): the first
 //! document of a text, and the quoting rule for fresh values (D-230; v1-graph §16.1 moved it here from settings5b).
 
 use yaml_rust2::{Yaml, YamlLoader};

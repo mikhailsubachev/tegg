@@ -81,7 +81,6 @@
     "allow-jobs-ready",
     "allow-job-plan",
     "allow-graph-neighbourhood",
-    "allow-graph-presets-get",
     "allow-pins-get",
     "allow-pins-apply",
     "allow-type-card-example",

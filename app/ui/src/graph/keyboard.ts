@@ -11,6 +11,10 @@ export type KeyLike = { key: string; code?: string; metaKey?: boolean; ctrlKey?:
 
 export const ARROWS: Record<string, Direction> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
+/** Scores and distances closer than this (layout px) are equal for the arrow rule. */
+const TIE = 0.01;
+const sortKey = (m: Map<NodeKey, string>, k: NodeKey) => m.get(k) ?? k;
+
 /** R120 arrow rule (AP-934): from `from`'s layout position (x right, y down), the candidates for `dir` lie strictly
  *  ahead with |cross| ≤ primary; the lowest `primary + 2 × |cross|`, then the lowest distance, then the lowest sort
  *  key. `null`: no candidate. */
@@ -23,8 +27,10 @@ export function nearestInDirection(positions: Map<NodeKey, Point>, from: NodeKey
     const dx = p.x - o.x, dy = p.y - o.y;
     const [primary, cross] = dir === 'right' ? [dx, dy] : dir === 'left' ? [-dx, dy] : dir === 'down' ? [dy, dx] : [-dy, dx];
     if (!(primary > 0) || Math.abs(cross) > primary) continue;
-    const s = primary + 2 * Math.abs(cross), d = Math.hypot(dx, dy), key = sortKeys.get(k) ?? k;
-    if (!best || s < best.s || (s === best.s && (d < best.d || (d === best.d && key < best.key)))) best = { k, s, d, key };
+    const s = primary + 2 * Math.abs(cross), d = Math.hypot(dx, dy), key = sortKey(sortKeys, k);
+    // Ties within TIE px: mirror nodes on the ring (Den at 70°, `#nápad` at 110° below Plán) tie exactly in theory, but
+    // cos/sin round differently on either side, so an exact comparison let float noise pick (FR-UX-03 AC-23).
+    if (!best || s < best.s - TIE || (Math.abs(s - best.s) <= TIE && (d < best.d - TIE || (Math.abs(d - best.d) <= TIE && key < best.key)))) best = { k, s, d, key };
   }
   return best?.k ?? null;
 }

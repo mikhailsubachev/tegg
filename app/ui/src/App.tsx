@@ -964,7 +964,7 @@ export function App() {
   const graphStatus = useRef<(() => GraphStatus) | null>(null);
   // Slice AND-5a (android-graph §7.2, §11.2): the phone graph page's commands and `Graph`'s tap.
   const phoneGraphCommand = useRef<((id: string) => boolean) | null>(null);
-  const phoneGraphStatus = useRef<(() => { types: string[]; presets: number }) | null>(null);
+  const phoneGraphStatus = useRef<(() => { types: string[] }) | null>(null);
   const graphTap = useRef<(() => void) | null>(null);
   // §4.5, §6.2 (D-3017): the note on screen becomes the vault's last note in private storage (Android only).
   const lastSent = useRef<string | null>(null);
@@ -1050,7 +1050,7 @@ export function App() {
       const el = [...document.querySelectorAll<HTMLElement>(`[data-command="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0);
       el?.click();
     },
-    phoneGraphStatus: () => phoneGraphStatus.current?.() ?? { types: [], presets: 0 },
+    phoneGraphStatus: () => phoneGraphStatus.current?.() ?? { types: [] },
     // AND-2 (FR-UX-03 AC-58): a navigation run as a command closes the phone's drawer, as tapping its entry does.
     go: (r: Route) => { if (isPhone()) setDrawerOpen(false); void go(r); },
     openPalette: () => setDialog('palette'),
@@ -1203,7 +1203,7 @@ export function App() {
       const path = objectPathOf(route);
       if (path) void go({ id: 'graph/<path>', param: path.normalize('NFC') });
     },
-    // "G3 in the panel" (R127, §17.5): each R123 command acts on the one graph shown (D-988).
+    // "G3 in the panel" (R127, §17.5): each graph command acts on the one graph shown (D-988).
     graphCommand: (id) => {
       if (route?.id === 'graph/<path>') graphCommand.current?.(id);
       else if (panelShowsGraph.current && id !== 'recenter') panelGraph.current?.command(id);
@@ -1300,12 +1300,6 @@ export function App() {
       pending,
       focusTrigger: focusGraph,
       commandRef: panelGraph,
-      // §17.1, §16.4: a Tegg rename or delete of a preset changes `preset` in both views in one write.
-      onViews: (f) => updateUi((u) => {
-        const g = u.vaults?.[vp]?.graph ?? {};
-        const next = f({ full: g.full, panel: g.panel as GraphViewStateDto | undefined });
-        return { ...u, vaults: { ...(u.vaults ?? {}), [vp]: { ...(u.vaults?.[vp] ?? {}), graph: { ...g, ...next } } } };
-      }),
       // AP-960 (D-1130): the second Esc in the panel graph focuses the Context panel's `Graph` tab.
       onFocusTab: () => document.querySelector<HTMLElement>('.context-panel [role="tab"][data-command="panel.graph"]')?.focus(),
     };
@@ -1827,11 +1821,6 @@ export function App() {
         handover={handover} onHandoverDepth={(d) => { if (!handover) return; const next = { ...handover, depth: d }; history.current.setGraph(next); setHandover(next); }}
         view={ui.vaults?.[vp]?.graph?.full}
         onView={(next) => updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [vp]: { ...(u.vaults?.[vp] ?? {}), graph: { ...(u.vaults?.[vp]?.graph ?? {}), full: next } } } }))}
-        onViews={(f) => updateUi((u) => {
-          const g = u.vaults?.[vp]?.graph ?? {};
-          const next = f({ full: g.full, panel: g.panel as GraphViewStateDto | undefined });
-          return { ...u, vaults: { ...(u.vaults ?? {}), [vp]: { ...(u.vaults?.[vp] ?? {}), graph: { ...g, ...next } } } };
-        })}
         onTitle={(title) => setGraphTitle((g) => (g?.route === graphKey && g.title === title ? g : { route: graphKey, title }))}
         nav={{
           open: (n) => {

@@ -15,9 +15,9 @@ import {
   NFD, P, TITLE, allBtn, atDepth, banner, callsOf, canvas, canvasCentre, centerHereBtn, checked, click, clickEmpty, clickNode, depthBtn,
   depthGroup, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, filters, filtersBtn, fitBtn, flat, fullState, graphHeading, graphRoute, graphVault,
   headingIs, headingText, hiddenStatus, isDisabled, loadingStatus, main, mainName, mainText, marks, must, nfc, nodeAt,
-  nodeOf, nodePaint, noneBtn, opacity, openBtn, openGraph, pairOf, positions, pressed, previewCol, recenterBtn, routeReady, runCommand,
+  nodeOf, nodePaint, noneBtn, opacity, openBtn, openGraph, pairOf, positions, pressed, previewCol, previewDialogs, previewOf, recenterBtn, routeReady, runCommand,
   samePlaces, seen, sizeBox, sleep, startGraph, tagNode, textOf, titleTab, tokenColour, typeBox, typeRows, typesGroup, ui, uiWrites,
-  waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, graphLabels, labelInvariants, markBox,
+  closeCovering, waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, graphLabels, labelInvariants, markBox,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -359,18 +359,17 @@ test('fr_grp_01_ac27_narrow_window_filters_popover_and_preview_overlay', async (
   assert.equal((await waitDrawn(page, 8)).length, 8, 'a filter change redraws');
   await clickEmpty(page);
   assert.ok(await absent(typesGroup(page), 1000), 'a click outside closes it');
+  // GP (FR-GRP-01 AC-27 changed, D-2915): the `Filters` part stands; no preview overlays the canvas from the right — the
+  // node's popover opens beside it (FR-GRP-01 AC-73).
   const before = await canvas(page).boundingBox();
   await clickNode(page, P.rozpocet);
-  await must(previewCol(page), 'the preview column over the canvas');
-  const after = await canvas(page).boundingBox();
-  assert.deepEqual(after, before, 'the canvas keeps its size');
-  const col = await previewCol(page).boundingBox();
-  assert.ok(col && before && Math.abs(col.x + col.width - (before.x + before.width)) <= 1, 'from the right edge');
-  // GR-1 (R243; D-2885): the label is its own `[data-graph-label]`, not part of the node's mark; the mark stays visible.
+  const pop = await (await must(previewOf(page, P.rozpocet), 'Rozpočet\'s popover beside its node')).boundingBox();
+  assert.deepEqual(await canvas(page).boundingBox(), before, 'the canvas keeps its size');
+  assert.equal(await page.getByRole('complementary', { name: 'Preview' }).count(), 0, 'no preview column');
   const node = await nodeAt(page, P.rozpocet).locator('[data-node-mark]').boundingBox();
-  assert.ok(node && col && node.x + node.width <= col.x, `the node stays visible: node ${JSON.stringify(node)}, column x ${col?.x}`);
+  assert.ok(node && pop && (pop.x >= node.x + node.width || pop.x + pop.width <= node.x), `the popover doesn't cover the node: ${JSON.stringify({ node, pop })}`);
   await page.keyboard.press('Escape');
-  assert.ok(await absent(previewCol(page), 1000), 'Esc closes the preview overlay');
+  assert.ok(await absent(previewDialogs(page), 1000), 'Esc closes the popover');
   await page.setViewportSize({ width: 1440, height: 980 });
   assert.ok(!(await seen(filtersBtn(page), 500)), 'at 1,440 × 980 the button is absent');
   await must(filters(page), 'both columns beside the canvas');
@@ -479,11 +478,12 @@ test('fr_grp_02_ac6_filter_change_keeps_positions_and_selection', async ({ page 
   assert.ok(left.length > 14, `setup: above 14 nodes without Tags (got ${left.length})`);
   const after = await positions(page);
   assert.deepEqual(samePlaces(before, after, 0.5, Object.keys(after)), [], 'nodes present before and after keep their positions (± 0.5 px)');
-  assert.ok((await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'the selection stays while Rozpočet is drawn');
+  // D-2937 BP-14: the click on the filter column closes the popover and clears the selection (FR-GRP-06 AC-18).
+  assert.ok(!(await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'a click on the filter column clears the selection (FR-GRP-06 AC-18)');
   await click(typeBox(page, 'Projekty'), 'untick Projekty');
   await eventually(() => drawnKeys(page), (k) => !k.includes(nfc(P.rozpocet)), 4000);
   assert.ok(!(await drawn(page)).some((n) => n.selected), 'the selection clears when the node is no longer drawn');
-  await must(previewCol(page).getByText('Click a node to preview it', { exact: true }), 'the column\'s empty state');
+  assert.equal(await previewDialogs(page).count(), 0, 'no preview popover: the column and its empty state are gone (D-2915)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-03
@@ -508,7 +508,7 @@ test('fr_grp_03_ac1_click_selects_highlights_and_previews', async ({ page }) => 
     if (touches) assert.equal(s?.stroke, hl, `${a}–${b}: --hl`);
     else assert.equal(s?.opacity, 0.25, `${a}–${b}: 0.25`);
   }
-  await must(previewCol(page).locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), 'the column previews Rozpočet');
+  await must(previewOf(page, P.rozpocet), 'the column previews Rozpočet');
   await clickNode(page, P.jana);
   assert.ok((await drawn(page)).find((n) => n.key === nfc(P.jana))?.selected, 'a click on Jana moves the selection');
   await clickEmpty(page);
@@ -568,7 +568,7 @@ for (const mode of ['click'] as const) {
     assert.equal(await opacity(page, P.plan), 1, 'and keeps Plán, its neighbour');
     assert.ok(!(await drawn(page)).some((n) => n.selected), 'hover doesn\'t change the selection');
     await clickNode(page, P.rozpocet);
-    await must(previewCol(page).locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), 'a click previews (click mode)');
+    await must(previewOf(page, P.rozpocet), 'a click previews (click mode)');
     await clickNode(page, P.rozpocet, { double: true });
     assert.ok(await routeReady(core, `note/${P.rozpocet}`, 4000), 'a double-click opens');
   });
@@ -587,13 +587,13 @@ test('fr_grp_03_ac4_g1_uses_click_mode_and_hover_highlights_neighbours', async (
     assert.equal(o, near.includes(k) ? 1 : 0.25, `hovering Jana: ${k} at ${near.includes(k) ? 1 : 0.25}`);
   }
   assert.ok(!(await drawn(page)).some((n) => n.selected), 'without selecting');
-  assert.ok(!(await seen(previewCol(page).locator('[data-preview-path]'), 200)), 'nor previewing');
+  assert.ok(!(await seen(previewDialogs(page), 200)), 'nor previewing');
 });
 
 test('fr_grp_03_ac5_centre_node_previews_and_opens', async ({ page }) => {
   const core = await openGraph(page, P.plan);
   await clickNode(page, P.plan);
-  await must(previewCol(page).locator(`[data-preview-path="${nfc(P.plan)}"]`), 'the centre previews');
+  await must(previewOf(page, P.plan), 'the centre previews');
   assert.equal(await isDisabled(centerHereBtn(page)), true, '`Center graph here` is aria-disabled for the centre');
   await clickNode(page, P.plan, { double: true });
   assert.ok(await routeReady(core, `note/${P.plan}`, 4000), 'a double-click opens note/Pages/Plán čtvrtletí.md');
@@ -705,29 +705,6 @@ test('fr_grp_05_ac3_labels_below_nodes_and_zoom', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-06
 
-test('fr_grp_06_ac1_preview_column_with_the_connections_line', async ({ page }) => {
-  const core = await openGraph(page, P.plan);
-  const n0 = (await core.calls()).length;
-  await clickNode(page, P.rozpocet);
-  const col = await must(previewCol(page), 'the Preview column');
-  await must(col.locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), 'data-preview-path="Projekty/Rozpočet 2027.md"');
-  const text = flat(await col.innerText());
-  for (const part of ['Rozpočet 2027', 'Projekt', 'Projekt · 6 connections', 'Jana Nováková', 'Termín', 'Dec 31, 2026', 'Rozpočet na příští rok.']) {
-    assert.ok(text.includes(part), `the column shows ${JSON.stringify(part)}: ${text}`);
-  }
-  // D-2136, D-2139: the link chip shows the target only; its accessible name carries the property's Name.
-  assert.ok(await col.getByLabel(nfc('Vlastník: Jana Nováková'), { exact: true }).count() >= 1, 'the link chip is named "Vlastník: Jana Nováková"');
-  assert.ok(await col.locator('[data-icon="folder"]').count() >= 1, 'the folder icon');
-  const btns = await col.getByRole('button').allInnerTexts();
-  const ci = btns.findIndex((b) => b.includes('Center graph here')), oi = btns.findIndex((b) => /^Open/.test(b.trim()));
-  assert.ok(ci >= 0 && oi > ci, `\`Center graph here\` then \`Open\`: ${JSON.stringify(btns)}`);
-  assert.equal(await col.locator('[data-preview-resize]').count(), 0, 'no resize handle in the column');
-  assert.equal(await page.getByRole('dialog').filter({ has: page.locator('[data-preview-path]') }).count(), 0, 'no preview dialog at the same time');
-  await clickEmpty(page);
-  const cmds = (await core.calls()).slice(n0).map((c) => c.cmd);
-  assert.ok(cmds.includes('embed_load') && !cmds.includes('note_read') && !cmds.includes('nav_opened'), `content from embed_load only: ${cmds.join(', ')}`);
-});
-
 test('fr_grp_06_ac2_every_kind_of_node_previews', async ({ page }) => {
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
   await waitDrawn(page, 19);
@@ -742,12 +719,14 @@ test('fr_grp_06_ac2_every_kind_of_node_previews', async ({ page }) => {
     [P.chybna, ['Page · 1 connection', 'This note\'s properties can\'t be read.', 'Text s odkazem na Shrnutí.']],
   ];
   for (const [k, parts] of want) {
+    await closeCovering(page, k); // D-2937 BP-12: the open popover may cover the next node
     await clickNode(page, k);
     const text = await eventually(async () => flat(await previewCol(page).innerText().catch(() => '')), (t) => parts.every((p) => t.includes(p)), 3000);
     for (const p of parts) assert.ok(text.includes(p), `${k}: ${JSON.stringify(p)} in ${text}`);
-    assert.equal(await previewCol(page).locator('[data-preview-path]').count(), 1, `${k}: one preview at a time`);
+    assert.equal(await previewDialogs(page).count(), 1, `${k}: one preview at a time`);
     if (k === P.graf) assert.ok(await previewCol(page).locator('img').count() >= 1, 'Graf: the image');
   }
+  await closeCovering(page, 'tag:účty'); // D-2937 BP-12
   await clickNode(page, 'tag:účty');
   const order = await eventually(async () => flat(await previewCol(page).innerText().catch(() => '')), (x) => x.includes('Faktury'), 2000);
   // D-1022: the D-982 line (`Tag of Plán čtvrtletí`) comes before the object list; the order is checked within the list.
@@ -767,10 +746,12 @@ test('fr_grp_06_ac3_connection_in_words', async ({ page }) => {
     [P.jana, 'Linked from Rozpočet 2027 by relation Vlastník'],
   ];
   for (const [k, line] of want) {
+    await closeCovering(page, k); // D-2937 BP-12: the open popover may cover the next node
     await clickNode(page, k);
     const t = await eventually(async () => flat(await previewCol(page).innerText().catch(() => '')), (x) => x.includes(line), 3000);
     assert.ok(t.includes(line), `${k}: ${line}`);
   }
+  await closeCovering(page, P.plan); // D-2937 BP-12
   await clickNode(page, P.plan);
   const c = await eventually(async () => flat(await previewCol(page).innerText().catch(() => '')), (x) => x.includes('Page · 9 connections'), 3000);
   assert.ok(!/Linked from|Links to|Embedded in|Tag of/.test(c), 'the centre has no connection line');
@@ -785,9 +766,9 @@ test('fr_grp_06_ac3_connection_in_words_tag_centre', async ({ page }) => {
 
 test('fr_grp_06_ac4_open_center_and_empty_column', async ({ page }) => {
   const core = await openGraph(page, P.plan);
-  const col = await must(previewCol(page), 'the column');
-  const t = flat(await col.innerText());
-  assert.ok(t.includes('Click a node to preview it') && t.includes('Its neighbours are highlighted; double-click opens the object.'), `the empty state: ${t}`);
+  // GP (FR-GRP-06 AC-4 changed, D-2915): no column, no empty state; the buttons are in the popover.
+  assert.equal(await previewDialogs(page).count(), 0, 'no preview before a click');
+  assert.equal(await main(page).getByText('Click a node to preview it', { exact: true }).count(), 0, 'no empty state');
   await clickNode(page, P.rozpocet);
   await click(openBtn(page, 'Rozpočet 2027'), 'Open');
   assert.ok(await routeReady(core, `note/${P.rozpocet}`, 4000), 'Open opens the object');
