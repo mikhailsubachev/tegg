@@ -240,7 +240,8 @@ test('fr_ux_05_ac29_contrast_while_editing', async ({ browser }) => {
 
 // ------------------------------------------------------------------------------------------------ NFR-OTH-02 AC-27
 
-test('nfr_oth_02_ac27_strings_of_and3', async ({ browser }) => {
+// Quarantined (@flaky, test-strategy §8.4, D-3039): flaky twice in push gates (2026-12-08, 2026-12-09) under load; fix tracked in issue #208.
+test('nfr_oth_02_ac27_strings_of_and3', { tag: ['@flaky'] }, async ({ browser }) => {
   test.setTimeout(600_000);
   await eachSurface(browser, async (page, s) => {
     for (const [what, loc] of [['the surface', s.scope(page)], ['the app bar', page.getByRole('banner')], ['a sheet', page.getByRole('dialog')]] as const) {
