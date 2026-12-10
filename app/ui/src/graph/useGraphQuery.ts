@@ -95,7 +95,14 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
   const askRef = useRef(ask);
   askRef.current = ask;
 
-  useEffect(() => { void askRef.current(o.req, false); }, [o.req]);
+  // One request per request object: React's StrictMode (the dev server, D-1882) runs this effect twice on mount, which
+  // sent two identical `graph_neighbourhood` calls (phone FR-GRP-01 AC-57: exactly one). A ref survives that re-run.
+  const askedFor = useRef<GraphRequestDto | null>(null);
+  useEffect(() => {
+    if (askedFor.current === o.req) return;
+    askedFor.current = o.req;
+    void askRef.current(o.req, false);
+  }, [o.req]);
 
   // D-980: every vault change re-asks (debounced); D-990: the end of the first index build too.
   useEffect(() => {
