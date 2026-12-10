@@ -1520,9 +1520,10 @@ note). The phone's sheet passes no variant and keeps its `Depth` group and its n
   `.graph-preview-host`, the empty texts, `pendingShow`, the narrow "keep the selected node left of the overlay"
   effect and the `columnBox` area listeners go. No `complementary` named `Preview` exists at any width.
 - `.graph-body` is the filter column (`aside.graph-filters.side`, `complementary` `Graph filters`, unchanged) then
-  `.graph-canvas-wrap` to the centre pane's content edge; below 960 px of page width the column hides and `Filters`
-  opens it as a popover (D-988, unchanged). The canvas box `.graph-canvas` gets `data-graph-canvas` (the phone's canvas
-  has it already) and `data-preview-side="beside"`; its height stays 640 px.
+  `.graph-canvas-wrap` to the page's content edge: the page keeps its 20 px side padding (D-2937 BP-8); below 960 px of
+  page width the column hides and `Filters` opens it as a popover (D-988, unchanged). The canvas box `.graph-canvas` gets
+  `data-graph-canvas` (the phone's canvas has it already) and `data-preview-side="beside"`; it fills the window's height
+  below the heading and the toolbar, down to the page's bottom padding (D-2937 BP-8; was a fixed 640 px).
 - The toolbar is unchanged: the `group` `Depth` with `1`, `2`, `3` (`data-command="graph.depth<n>"`, D-2921), the
   `<n> hidden` status, `Recenter`, the narrow `Filters`; zoom buttons and the hint per mode (R120) as before.
 - The canvas `svg[role="group"]` (both views and the phone) gains `data-zoom="<camera zoom>"` (a number, as
@@ -1599,7 +1600,7 @@ export function repositionPreview(): void;
 export const ROOM_MARGIN = { full: 24, panel: 12 } as const;  // R254's fit margins
 export const FILL_MIN = 0.8;          // D-2912
 export const FILL_FROM = 5;           // D-2922: drawn nodes from which the fill is required
-export const RING_SHARE = 0.55;       // the ring's share of the room when deeper nodes are drawn (≤ 14); tunable
+export const RING_SHARE = 0.75;       // the ring's share of the room when deeper nodes are drawn (≤ 14); tunable (D-2937)
 export const RELAYOUT_DELAY = 150;    // D-2924, ms after the last size change
 export const GLIDE_MS = 240;          // ≤ 300 (D-2924)
 export type Rect = { l: number; t: number; r: number; b: number };

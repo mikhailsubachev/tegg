@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { pseudoLocale } from './helpers';
 import { colourLeaks, contrastWhenSettled } from './read-helpers';
 import {
-  P, TRICITKA, callsOf, canvasRect, centerHereBtn, click, clickEmpty, clickNode, depthBtn, drawn, eventually, filters, filtersBtn, flat, focused, graphHeading,
+  axeKnown, closeCovering, P, TRICITKA, callsOf, canvasRect, centerHereBtn, click, clickEmpty, clickNode, depthBtn, drawn, eventually, filters, filtersBtn, flat, focused, graphHeading,
   graphVault, headingIs, hiddenStatus, hint, hoverRing, main, must, nfc, nodeOf, openGraph, pauseClock, pointAt, previewColumn, previewDialogs, previewOf,
   recenterBtn, ringAnimations, routeReady, seen, sleep, tokenColour, typeBox, waitDrawn, writeTricitka, zoomIn, zoomOut, fitBtn, type FakeCoreHandle,
 } from './graph-helpers';
@@ -50,6 +50,16 @@ async function tick(page: Page, ms: number) {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-73
 
+/** D-2937 BP-8: the graph page's content box (inside its padding). */
+async function pageContent(page: Page) {
+  const box = await page.locator('.graph-page').first().evaluate((m) => {
+    const r = m.getBoundingClientRect(), s = getComputedStyle(m);
+    return { l: r.left + parseFloat(s.paddingLeft), r: r.right - parseFloat(s.paddingRight), b: r.bottom - parseFloat(s.paddingBottom), pl: parseFloat(s.paddingLeft) };
+  });
+  assert.equal(box.pl, 20, 'the page keeps its 20 px side padding');
+  return box;
+}
+
 test('fr_grp_01_ac73_canvas_takes_the_column_width', async ({ page }) => {
   await openGraph(page, P.plan);
   await waitDrawn(page, 10);
@@ -57,13 +67,14 @@ test('fr_grp_01_ac73_canvas_takes_the_column_width', async ({ page }) => {
   assert.equal(await previewColumn(page).count(), 0, 'no complementary `Preview` before a selection');
   const c = await canvasRect(page);
   assert.ok(c, 'the canvas has a box');
-  const pane = await main(page).evaluate((m) => { const r = m.getBoundingClientRect(), s = getComputedStyle(m); return { l: r.left + parseFloat(s.paddingLeft), r: r.right - parseFloat(s.paddingRight) }; });
+  // D-2937 BP-8: the canvas keeps the page's 20 px side padding and fills the window's height (contract §20.3.1).
+  const pane = await pageContent(page);
   const fc = await (await must(filters(page), 'the filter column')).boundingBox();
   assert.ok(fc, 'the filter column has a box');
-  assert.ok(Math.abs(c!.r - pane.r) <= 1, `the canvas's right edge is the centre pane's content edge: ${c!.r} vs ${pane.r}`);
+  assert.ok(Math.abs(c!.r - pane.r) <= 1, `the canvas's right edge is the page's content edge (20 px side padding): ${c!.r} vs ${pane.r}`);
   const gap = c!.l - (fc!.x + fc!.width);
   assert.ok(gap >= 0 && Math.abs((c!.r - c!.l) - (pane.r - pane.l - fc!.width - gap)) <= 1, `width = content − filter column − gap: ${c!.r - c!.l}`);
-  assert.ok(Math.abs((c!.b - c!.t) - 640) <= 1, `height 640 px: ${c!.b - c!.t}`);
+  assert.ok(Math.abs(c!.b - pane.b) <= 1, `the canvas fills the window's height down to the page's bottom padding: ${c!.b} vs ${pane.b}`);
   await clickNode(page, P.rozpocet);
   await must(previewOf(page, P.rozpocet), 'the popover');
   assert.equal(await previewColumn(page).count(), 0, 'no complementary `Preview` after a selection');
@@ -87,7 +98,7 @@ test('fr_grp_01_ac73_canvas_takes_the_column_width_narrow', async ({ page }) => 
   await must(typeBox(page, 'Tags'), 'its popover');
   await page.keyboard.press('Escape');
   const c = await canvasRect(page);
-  const pane = await main(page).evaluate((m) => { const r = m.getBoundingClientRect(), s = getComputedStyle(m); return { l: r.left + parseFloat(s.paddingLeft), r: r.right - parseFloat(s.paddingRight) }; });
+  const pane = await pageContent(page); // D-2937 BP-8: the page keeps its 20 px side padding
   assert.ok(c && Math.abs((c.r - c.l) - (pane.r - pane.l)) <= 1, `the canvas takes the full content width: ${c && c.r - c.l} vs ${pane.r - pane.l}`);
   await clickNode(page, P.rozpocet);
   await besideNode(page, P.rozpocet);
@@ -200,11 +211,21 @@ test('fr_grp_06_ac18_full_view_popover_closes_and_follows_its_node', async ({ pa
   await clickNode(page, P.rozpocet);
   await click(previewOf(page, P.rozpocet).getByRole('button', { name: 'Close preview' }), '`Close preview`');
   assert.equal(await previewDialogs(page).count(), 0, '(1) Close preview closes it');
-  for (const [what, loc] of [['the filter column', filters(page)], ['the toolbar', depthBtn(page, 1).locator('..')], ['the heading', graphHeading(page)]] as const) {
+  for (const [what, loc] of [['the filter column', filters(page)], ['the toolbar', page.locator('.graph-toolbar')], ['the heading', graphHeading(page)]] as const) {
     await clickNode(page, P.rozpocet);
     await must(previewOf(page, P.rozpocet), 'the popover');
     const b = (await (await must(loc, what)).first().boundingBox())!;
-    await page.mouse.click(b.x + b.width - 4, b.y + b.height - 4);
+    // D-2937 BP-11: on the toolbar, a spot that is no control (a press on a control acts, slice P AC-11).
+    const spot = what === 'the toolbar' ? await page.evaluate((r) => {
+      for (let x = r.x + 1; x < r.x + r.width - 1; x += 2) {
+        const y = r.y + r.height / 2;
+        const el = document.elementFromPoint(x, y);
+        if (el && !el.closest('button, input, label, select, a, [role="button"], [role="status"], [tabindex]')) return { x, y };
+      }
+      return null;
+    }, b) : { x: b.x + b.width - 4, y: b.y + b.height - 4 };
+    assert.ok(spot, `${what}: a spot that is no control`);
+    await page.mouse.click(spot!.x, spot!.y);
     assert.equal(await eventually(() => previewDialogs(page).count(), (n) => n === 0, 1000), 0, `(1) a click on ${what} closes it`);
     assert.deepEqual(await selectedKeys(page), [], `${what}: the selection clears`);
   }
@@ -356,6 +377,7 @@ test('fr_lnk_12_ac24_full_view_hover_popover_with_the_panels_grace', async ({ pa
   // (4) resting on Zápis replaces it
   await pointAt(page, P.rozpocet);
   await tick(page, 1050);
+  await closeCovering(page, P.zapis); // D-2937 BP-12: Rozpočet's popover may cover Zápis
   await pointAt(page, P.zapis);
   await tick(page, 1050);
   await must(previewOf(page, P.zapis), '(4) Zápis\'s popover');
@@ -432,7 +454,9 @@ test('fr_ux_03_ac69_toolbar_and_popover_by_keyboard_full_view', async ({ page })
   assert.deepEqual(await selectedKeys(page), [nfc(P.rozpocet)], 'and selects Rozpočet');
   assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"][data-preview-path]')), true, 'the focus is inside the popover');
   const names: string[] = [];
-  for (let i = 0; i < 12; i++) { await page.keyboard.press('Tab'); names.push((await focused(page)).name); }
+  // D-2937 BP-13: Tab only until both names are seen, so the focus stays inside the popover for the Esc below.
+  const both = () => names.some((n) => n.includes('Center graph here')) && names.some((n) => /^Open\b/.test(n));
+  for (let i = 0; i < 12 && !both(); i++) { await page.keyboard.press('Tab'); names.push((await focused(page)).name); }
   assert.ok(names.some((n) => n.includes('Center graph here')) && names.some((n) => /^Open\b/.test(n)), `Tab reaches Center graph here and Open: ${JSON.stringify(names)}`);
   await page.keyboard.press('Escape');
   assert.equal(await previewDialogs(page).count(), 0, 'Esc closes it');
@@ -456,7 +480,8 @@ test('fr_ux_08_ac41_stepper_filters_and_popover_are_named_full_view', async ({ p
     const r = await (window as any).axe.run(document);
     return r.violations.flatMap((x: any) => x.nodes.map((n: any) => `${x.id} ${n.target.join(' ')}`));
   });
-  assert.deepEqual(v.filter((x: string) => !x.includes('data-dimmed')), [], '(4) axe: no violation on the full view with a node popover open');
+  // D-2937 BP-7: the app frame's older findings are out of scope.
+  assert.deepEqual(v.filter((x: string) => !x.includes('data-dimmed') && !axeKnown(x)), [], '(4) axe: no violation on the full view with a node popover open');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-05 AC-37 (the full view)

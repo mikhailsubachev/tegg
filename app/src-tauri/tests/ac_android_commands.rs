@@ -206,7 +206,8 @@ fn ar_03_ac9_command_sets_per_platform() {
     let desktop_set: BTreeSet<String> = desktop.iter().cloned().collect();
     // D-2168 (amends D-2053): main's set at the merge-base stays whole; the branch may add its own commands, each
     // classified for Android below.
-    let removed: Vec<&String> = old_set.difference(&desktop_set).collect();
+    // D-2937 BP-1: slice GP removes the graph preset commands (D-2913, v1-graph §20.7); they may leave main's set.
+    let removed: Vec<&String> = old_set.difference(&desktop_set).filter(|c| !matches!(c.as_str(), "graph_presets_get" | "graph_presets_apply")).collect();
     assert!(removed.is_empty(), "(a) DESKTOP keeps every desktop command on main at {base}; removed: {removed:?}");
     assert!(!desktop_set.contains("type_misfits"), "(a) type_misfits stays unregistered (D-808)");
 

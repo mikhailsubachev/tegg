@@ -9,7 +9,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  P, canvas, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, eventually, fitBtn, flat, graphHeading, graphRoute, graphVault, headingIs,
+  P, canvas, ellipseOf, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, eventually, fitBtn, flat, graphHeading, graphRoute, graphVault, headingIs,
   headingText, isDisabled, main, mainText, must, nfc, nodeAt, nodePaint, opacity, openGraph, original, pairOf, positions, previewCol, previewDialogs, previewOf,
   routeReady, samePlaces, seen, sizeBox, sleep, startGraph, swap, tagNode, titleTab, tokenColour, typeBox, waitDrawn, zoomIn,
 } from './graph-helpers';
@@ -74,6 +74,7 @@ test('fr_grp_01_ac13_route_and_labels_follow_renames_drawn_node_keeps_its_place'
 test('fr_grp_01_ac20_live_updates_within_two_seconds', async ({ page, browser }) => {
   const core = await openGraph(page, P.plan, { realTime: true });
   await waitDrawn(page, 10);
+  const p0 = await positions(page);
   await core.setFile(P.osamela, `${original(P.osamela).trimEnd()}\nViz [[Plán čtvrtletí]].\n`);
   const k = await waitDrawn(page, 11, LIVE);
   assert.ok(k.includes(nfc(P.osamela)), 'Osamělá is added at depth 1 within 2 s (D-980)');
@@ -82,9 +83,14 @@ test('fr_grp_01_ac20_live_updates_within_two_seconds', async ({ page, browser })
   // Osamělá starts within 100 px of Plán).
   const p1 = await eventually(() => positions(page), (p) => !!p[nfc(P.osamela)], LIVE);
   const c = p1[nfc(P.plan)];
-  const radii = (await drawn(page)).filter((n) => n.depth === 1).map((n) => [n.key, Math.hypot(p1[n.key].x - c.x, p1[n.key].y - c.y)] as const);
-  assert.equal(radii.length, 10, 'ten depth-1 nodes');
-  for (const [key, r] of radii) assert.ok(Math.abs(r - radii[0][1]) <= 1, `${key} on the ring with Osamělá (${r.toFixed(1)} vs ${radii[0][1].toFixed(1)})`);
+  // D-2937 BP-4: the ring is R254's ellipse; the ring of 10 keeps the 9's rx and ry (± 1 px; FR-GRP-01 AC-70 (5)).
+  const ones = (await drawn(page)).filter((n) => n.depth === 1).map((n) => n.key);
+  assert.equal(ones.length, 10, 'ten depth-1 nodes');
+  const c0 = p0[nfc(P.plan)];
+  const e0 = ellipseOf(ones.filter((k) => k !== nfc(P.osamela)).map((k) => ({ x: p0[k].x - c0.x, y: p0[k].y - c0.y })));
+  const e1 = ellipseOf(ones.map((k) => ({ x: p1[k].x - c.x, y: p1[k].y - c.y })));
+  assert.ok(e0.worst <= 1 && e1.worst <= 1, `the 9 and then the 10 with Osamělá on an ellipse (± 1 px): ${JSON.stringify({ e0, e1 })}`);
+  assert.ok(Math.abs(e0.rx - e1.rx) <= 1 && Math.abs(e0.ry - e1.ry) <= 1, `the same rx and ry with Osamělá: ${JSON.stringify({ e0, e1 })}`);
   // Above 14 drawn nodes the other nodes still keep their positions (± 0.5 px; FR-GRP-01 AC-20, D-913, D-2852).
   const p2 = await browser.newPage();
   const c2 = await openGraph(p2, P.plan, { realTime: true, graph: { depth: 2 } });

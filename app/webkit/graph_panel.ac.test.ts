@@ -296,7 +296,8 @@ test('fr_grp_01_ac34_panel_to_full_view_takes_depth_not_filters', async ({ page 
   await page.keyboard.press('Meta+BracketLeft');
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Plán čtvrtletí', 4000), 'Plán čtvrtletí', 'Back: note/Pages/Plán čtvrtletí.md');
   assert.equal((await waitIn(page, 14, 3000)).length, 14, 'the panel on Graph at depth 2 with Tags hidden');
-  assert.ok(await triggerIs(page, 'Depth 2 · 5 hidden'), `trigger: ${await triggerText(page)}`);
+  // D-2937 BP-17: no hidden-objects count in the panel (D-2918); the stepper reads `Depth <d>`.
+  assert.ok(await triggerIs(page, 'Depth 2'), `trigger: ${await triggerText(page)}`);
   assert.deepEqual(await selectedIn(page), [], 'nothing selected');
   assert.deepEqual(await eventually(() => caret(page), (c) => JSON.stringify(c) === JSON.stringify(c0), 2000), c0, 'its caret is restored');
   await page.keyboard.press('Meta+BracketRight');
@@ -665,16 +666,17 @@ test('fr_grp_02_ac8_panel_filters_drive_the_walk', async ({ page }) => {
   await click(pTypeBox(page, 'Tags'), 'Tags off');
   assert.equal((await waitIn(page, 8)).length, 8, 'Tags off d1: 8 nodes');
   assert.equal((await drawnEdges(page, GP(page))).length, 8, '8 edges');
-  assert.ok(await triggerIs(page, 'Depth 1 · 2 hidden'), `trigger: ${await triggerText(page)}`);
+  // D-2937 BP-17: no hidden-objects count in the panel (D-2918); the stepper reads `Depth <d>`.
+  assert.ok(await triggerIs(page, 'Depth 1'), `trigger: ${await triggerText(page)}`);
   assert.deepEqual((await lastReq(core))?.hiddenTypes, ['tag'], 'the request carries hiddenTypes ["tag"]');
   assert.equal((await lastReq(core))?.cap, 60, 'and cap 60');
   await chooseDepth(page, 2, 14);
   assert.equal((await drawnEdges(page, GP(page))).length, 15, '15 edges');
-  assert.ok(await triggerIs(page, 'Depth 2 · 5 hidden'), `trigger: ${await triggerText(page)}`);
+  assert.ok(await triggerIs(page, 'Depth 2'), `trigger: ${await triggerText(page)}`); // D-2937 BP-17
   await click(pTypeBox(page, 'Tags'), 'Tags on');
   await click(pTypeBox(page, 'Projekty'), 'Projekty off');
   assert.equal((await waitIn(page, 16)).length, 16, 'Projekty off d2: 16 nodes');
-  assert.ok(await triggerIs(page, 'Depth 2 · 3 hidden'), `trigger: ${await triggerText(page)}`);
+  assert.ok(await triggerIs(page, 'Depth 2'), `trigger: ${await triggerText(page)}`); // D-2937 BP-17
   await click(pTypeBox(page, 'Projekty'), 'Projekty on');
   await waitIn(page, 19);
   // Slice GR-1: the `Relations` and `Links` scenarios go (D-2832, D-2845; FR-GRP-02 AC-8 changed); no request carries hiddenKinds.
@@ -887,6 +889,7 @@ test('fr_grp_05_ac5_panel_type_icons_and_colours', async ({ page }) => {
   assert.equal(await tiles('depth 2 without Tags'), 14, 'depth 2 without Tags: 14 tiles');
   await closePopover(page);
   assert.equal(await graphPanel(page).locator('[data-graph-legend]').count() + await graphPanel(page).getByRole('region', { name: /legend/i }).count(), 0, 'no legend element in the panel (D-910)');
+  await openPopover(page); // D-2937 BP-17: `Filters` opens before a type is ticked
   await openPopover(page);
   assert.equal((await typeRows(page)).length, 12, 'the popover\'s type list is the legend');
 });
@@ -1107,7 +1110,8 @@ test('fr_nav_05_ac2_show_local_graph_opens_the_tab', async ({ page }) => {
   await runCommand(page, 'Show local graph');
   await must(graphPanel(page), 'the Context panel on the Graph tab', 3000);
   assert.equal(await graphTab(page).getAttribute('aria-selected'), 'true', 'the Graph tab selected');
-  assert.equal(await eventually(() => trigger(page).evaluate((e) => e === document.activeElement).catch(() => false), (f) => f, 2000), true, 'the focus on `Depth and filters`');
+  // D-2937 BP-17: the focus on the stepper's first enabled button, `More depth` at depth 1 (D-2919; FR-UX-03 AC-69).
+  assert.equal(await eventually(() => moreBtn(page).evaluate((e) => e === document.activeElement).catch(() => false), (f) => f, 2000), true, 'the focus on `More depth`');
   await sleep(300);
   const writes = (await callsOf(core, 'ui_state_set')).slice(n0).map((c) => (c.args as any)?.state?.rightPanel);
   assert.equal(writes.length, 1, `one write: ${JSON.stringify(writes)}`);
@@ -1170,6 +1174,7 @@ test('fr_syn_06_ac39_panel_graph_tour_writes_nothing', async ({ page }) => {
   await click(pNone(page), 'None');
   await click(GP(page).getByRole('button', { name: 'Show all types', exact: true }), 'Show all types');
   await openPopover(page);
+  await openPopover(page); // D-2937 BP-17: `Filters` opens before a type is ticked
   await click(pAll(page), 'All');
   await click(pSizeBox(page), 'Size nodes by links');
   await closePopover(page);
@@ -1225,8 +1230,9 @@ test('fr_ux_03_ac21_panel_graph_commands', async ({ page }) => {
 test('nfr_oth_02_ac13_panel_graph_strings_in_the_catalog', async ({ page }) => {
   await openPanel(page, P.plan, { prelude: pseudoLocale });
   await waitIn(page, 10);
-  await click(GP(page).getByRole('button', { name: /^⟦?Depth and filters⟧?$/ }), 'the trigger (pseudo-locale)');
-  await must(page.getByRole('dialog', { name: /^⟦Depth and filters⟧$/ }), 'the popover in ⟦ ⟧');
+  // D-2937 BP-17: the panel's `Filters` button and its popover (R252) replace the `Depth and filters` trigger.
+  await click(GP(page).getByRole('button', { name: /^⟦?Filters⟧?$/ }), '`Filters` (pseudo-locale)');
+  await must(page.getByRole('dialog', { name: /^⟦Filters⟧$/ }), 'the popover in ⟦ ⟧');
   const leaks = await page.evaluate(() => {
     const user = (e: Element | null) => !!e?.closest('[data-user-content]');
     const roots = [...document.querySelectorAll('[role="tabpanel"], [role="dialog"]')];

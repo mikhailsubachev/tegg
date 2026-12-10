@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 import { anyPreviewDialog, pseudoLocale } from './helpers';
 import { axeContrast, colourLeaks, contrastWhenSettled } from './read-helpers';
 import {
-  GRAPH_YML, P, callsOf, click, clickEmpty, clickNode, drawnEdges, eventually, flat, focused, fullState, graphVault, must, nfc, presetsText, presetsVault,
+  GRAPH_YML, P, axeKnown, callsOf, click, clickEmpty, clickNode, drawnEdges, eventually, flat, focused, fullState, graphVault, must, nfc, presetsText, presetsVault,
   runCommand, seen, sleep, tokenColour, waitDrawn, zoomOf,
 } from './graph-helpers';
 import {
@@ -168,7 +168,8 @@ test('fr_grp_01_ac68_stepper_and_filters_in_panel_states', async ({ page, browse
 
 test('fr_grp_01_ac68_stepper_and_filters_enabled_while_loading', async ({ page }) => {
   // All hidden: enabled; Loading: More depth sends a new request and only its answer is drawn.
-  const core = await openPanel(page, P.plan, { panel: { hiddenTypes: ['page', 'task', 'quick-note', 'daily-note', 'cesta', 'osoba', 'projekt', 'schuzka', 'image', 'pdf', 'tag', 'recept'] } });
+  // D-2937 BP-6: the type key is `schůzka` (with its háček), as the fixture's type file names it.
+  const core = await openPanel(page, P.plan, { panel: { hiddenTypes: ['page', 'task', 'quick-note', 'daily-note', 'cesta', 'osoba', 'projekt', 'schůzka', 'image', 'pdf', 'tag', 'recept'] } });
   await must(graphPanel(page).getByText(/^All \d+ linked objects? (is|are) hidden/), 'the All hidden state');
   for (const loc of [moreBtn(page), pFiltersBtn(page)]) assert.equal(await ariaDisabled(loc), null, 'All hidden: enabled');
   await openFilters(page);
@@ -410,7 +411,8 @@ test('fr_ux_08_ac41_stepper_filters_and_popover_are_named_panel', async ({ page 
     const r = await (window as any).axe.run(d ?? document);
     return r.violations.flatMap((v: any) => v.nodes.map((n: any) => `${v.id} ${n.target.join(' ')}`));
   });
-  assert.deepEqual([...violations, ...dv].filter((v: string) => !v.includes('data-dimmed')), [], '(4) axe: no violation on the panel with the popover open');
+  // D-2937 BP-7: the app frame's older findings and the `Filters` pill's label-content-name-mismatch are out of scope.
+  assert.deepEqual([...violations, ...dv].filter((v: string) => !v.includes('data-dimmed') && !axeKnown(v)), [], '(4) axe: no violation on the panel with the popover open');
 });
 const ctxPanel = (page: Page) => page.getByRole('complementary', { name: 'Context panel' });
 

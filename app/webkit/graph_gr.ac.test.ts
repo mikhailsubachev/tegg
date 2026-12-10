@@ -108,8 +108,9 @@ test('fr_grp_05_ac8_dots_without_icons_hover_label_with_icon_hover', async ({ pa
   await page.mouse.move(5, 5);
   assert.equal((await eventually(() => labelOf(page, P.jana), (x) => x?.icon === null, 1500))?.icon, null, '(3) leaving: no icon');
   await clickNode(page, P.jana);
-  const prev = page.getByRole('complementary', { name: 'Preview', exact: true });
-  await must(prev.locator('[data-icon="user"]'), '(4) the preview column with her type icon', 3000);
+  // D-2937 BP-16: the full view's preview is the popover beside the node (D-2915), not a column.
+  const prev = page.getByRole('dialog', { name: /^Preview: Jana Nováková/ });
+  await must(prev.locator('[data-icon="user"]'), '(4) the preview popover with her type icon', 3000);
   await depth(page, 1, 10);
   const withIcon = (await graphLabels(page)).filter((x) => x.icon !== null).map((x) => x.k);
   assert.deepEqual(withIcon, [], '(5) tile mode: no label carries an icon');
@@ -319,14 +320,17 @@ async function ringOk(page: Page, order: string[], what: string) {
   assert.ok(c, `${what}: the centre's mark`);
   const pts = order.map((k) => sizeOf(b, k));
   assert.ok(pts.every(Boolean), `${what}: every ring node drawn`);
-  const r = pts.map((p) => Math.hypot(p!.cx - c!.x, p!.cy - c!.y));
-  for (const [i, d] of r.entries()) assert.ok(near(d, r[0], 1), `${what}: ${order[i]} on the ring (${d.toFixed(1)} vs ${r[0].toFixed(1)})`);
+  // D-2937 BP-4: the ring is R254's ellipse (FR-GRP-01 AC-70): one rx and one ry (a least-squares fit, ± 1 px), mark k
+  // at (cx + rx·cos θk, cy + ry·sin θk) with θk = −90° + k·360°/n.
+  const th = order.map((_, i) => ((-90 + (i * 360) / order.length) * Math.PI) / 180);
+  const sc = th.reduce((a, t) => a + Math.cos(t) ** 2, 0), ss = th.reduce((a, t) => a + Math.sin(t) ** 2, 0);
+  const rx = sc > 1e-9 ? pts.reduce((a, p, i) => a + (p!.cx - c!.x) * Math.cos(th[i]), 0) / sc : 0;
+  const ry = ss > 1e-9 ? pts.reduce((a, p, i) => a + (p!.cy - c!.y) * Math.sin(th[i]), 0) / ss : 0;
   for (const [i, p] of pts.entries()) {
-    const want = -90 + (i * 360) / order.length;
-    const got = (Math.atan2(p!.cy - c!.y, p!.cx - c!.x) * 180) / Math.PI;
-    assert.ok(Math.abs(((got - want + 540) % 360) - 180) <= 1, `${what}: ${order[i]} at ${want.toFixed(1)}° (got ${got.toFixed(1)}°)`);
+    const off = Math.hypot(p!.cx - (c!.x + rx * Math.cos(th[i])), p!.cy - (c!.y + ry * Math.sin(th[i])));
+    assert.ok(off <= 1, `${what}: ${order[i]} on the ellipse rx ${rx.toFixed(1)}, ry ${ry.toFixed(1)} at ${((th[i] * 180) / Math.PI).toFixed(1)}° (off by ${off.toFixed(2)})`);
   }
-  return { r: r[0], c: c!, b };
+  return { rx, ry, c: c!, b };
 }
 
 test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser }) => {
@@ -339,7 +343,7 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser
   const two = await ringOk(page, [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol], '(2) scenario b');
   for (const k of D2_DEPTH2) {
     const p = sizeOf(two.b, k);
-    assert.ok(p && Math.hypot(p.cx - two.c.x, p.cy - two.c.y) > two.r, `(2) ${k} outside the ring`);
+    assert.ok(p && ((p.cx - two.c.x) / two.rx) ** 2 + ((p.cy - two.c.y) / two.ry) ** 2 > 1, `(2) ${k} outside the ring's ellipse`);
   }
   const p2 = await browser.newPage();
   await openGraph(p2, P.den, FX);

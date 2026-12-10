@@ -17,7 +17,7 @@ import {
   headingIs, headingText, hiddenStatus, isDisabled, loadingStatus, main, mainName, mainText, marks, must, nfc, nodeAt,
   nodeOf, nodePaint, noneBtn, opacity, openBtn, openGraph, pairOf, positions, pressed, previewCol, previewDialogs, previewOf, recenterBtn, routeReady, runCommand,
   samePlaces, seen, sizeBox, sleep, startGraph, tagNode, textOf, titleTab, tokenColour, typeBox, typeRows, typesGroup, ui, uiWrites,
-  waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, graphLabels, labelInvariants, markBox,
+  closeCovering, waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, graphLabels, labelInvariants, markBox,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -478,7 +478,8 @@ test('fr_grp_02_ac6_filter_change_keeps_positions_and_selection', async ({ page 
   assert.ok(left.length > 14, `setup: above 14 nodes without Tags (got ${left.length})`);
   const after = await positions(page);
   assert.deepEqual(samePlaces(before, after, 0.5, Object.keys(after)), [], 'nodes present before and after keep their positions (± 0.5 px)');
-  assert.ok((await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'the selection stays while Rozpočet is drawn');
+  // D-2937 BP-14: the click on the filter column closes the popover and clears the selection (FR-GRP-06 AC-18).
+  assert.ok(!(await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'a click on the filter column clears the selection (FR-GRP-06 AC-18)');
   await click(typeBox(page, 'Projekty'), 'untick Projekty');
   await eventually(() => drawnKeys(page), (k) => !k.includes(nfc(P.rozpocet)), 4000);
   assert.ok(!(await drawn(page)).some((n) => n.selected), 'the selection clears when the node is no longer drawn');
@@ -718,12 +719,14 @@ test('fr_grp_06_ac2_every_kind_of_node_previews', async ({ page }) => {
     [P.chybna, ['Page · 1 connection', 'This note\'s properties can\'t be read.', 'Text s odkazem na Shrnutí.']],
   ];
   for (const [k, parts] of want) {
+    await closeCovering(page, k); // D-2937 BP-12: the open popover may cover the next node
     await clickNode(page, k);
     const text = await eventually(async () => flat(await previewCol(page).innerText().catch(() => '')), (t) => parts.every((p) => t.includes(p)), 3000);
     for (const p of parts) assert.ok(text.includes(p), `${k}: ${JSON.stringify(p)} in ${text}`);
     assert.equal(await previewDialogs(page).count(), 1, `${k}: one preview at a time`);
     if (k === P.graf) assert.ok(await previewCol(page).locator('img').count() >= 1, 'Graf: the image');
   }
+  await closeCovering(page, 'tag:účty'); // D-2937 BP-12
   await clickNode(page, 'tag:účty');
   const order = await eventually(async () => flat(await previewCol(page).innerText().catch(() => '')), (x) => x.includes('Faktury'), 2000);
   // D-1022: the D-982 line (`Tag of Plán čtvrtletí`) comes before the object list; the order is checked within the list.
@@ -743,10 +746,12 @@ test('fr_grp_06_ac3_connection_in_words', async ({ page }) => {
     [P.jana, 'Linked from Rozpočet 2027 by relation Vlastník'],
   ];
   for (const [k, line] of want) {
+    await closeCovering(page, k); // D-2937 BP-12: the open popover may cover the next node
     await clickNode(page, k);
     const t = await eventually(async () => flat(await previewCol(page).innerText().catch(() => '')), (x) => x.includes(line), 3000);
     assert.ok(t.includes(line), `${k}: ${line}`);
   }
+  await closeCovering(page, P.plan); // D-2937 BP-12
   await clickNode(page, P.plan);
   const c = await eventually(async () => flat(await previewCol(page).innerText().catch(() => '')), (x) => x.includes('Page · 9 connections'), 3000);
   assert.ok(!/Linked from|Links to|Embedded in|Tag of/.test(c), 'the centre has no connection line');

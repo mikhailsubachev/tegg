@@ -118,7 +118,12 @@ test('fr_grp_01_ac69_drawing_fills_the_canvas', async ({ browser }) => {
       const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
       await panel(p, c, w);
       const f = await fillOnScreen(p, 12, graphPanel(p));
-      if (!(f.width >= 0.8 && f.height >= 0.8 && f.inside)) bad.push(`panel ${w} ${label(c)}: ${f.width.toFixed(2)} × ${f.height.toFixed(2)}, outside ${JSON.stringify(f.outside.slice(0, 3))}`);
+      if (w < 288) {
+        // D-2937 BP-3: below 288 px the fill binds the height only: ≥ 80 % of the height, inside the margin vertically.
+        const cr = f.canvas, u = f.union;
+        const vInside = !!cr && !!u && u.t >= cr.t + 12 - 0.5 && u.b <= cr.b - 12 + 0.5;
+        if (!(f.height >= 0.8 && vInside)) bad.push(`panel ${w} ${label(c)}: height ${f.height.toFixed(2)} (BP-3), inside vertically ${vInside}`);
+      } else if (!(f.width >= 0.8 && f.height >= 0.8 && f.inside)) bad.push(`panel ${w} ${label(c)}: ${f.width.toFixed(2)} × ${f.height.toFixed(2)}, outside ${JSON.stringify(f.outside.slice(0, 3))}`);
       await p.close();
     }
   }
@@ -196,7 +201,8 @@ test('fr_grp_01_ac70_ring_on_an_ellipse', async ({ page, browser }) => {
   await waitDrawn(p5, 11, 2500);
   await sleep(400);
   const r5 = await rel(p5, P.plan);
-  const ten = Object.entries(r5).filter(([k]) => k !== nfc(P.plan)).map(([, q]) => Math.atan2(q.y, q.x) * (180 / Math.PI)).sort((a, b) => a - b);
+  // D-2937 BP-10: the angles are measured on the ellipse, atan2(y/ry, x/rx) (the 9's fitted rx, ry), not the circle's.
+  const ten = Object.entries(r5).filter(([k]) => k !== nfc(P.plan)).map(([, q]) => Math.atan2(q.y / fa.ry, q.x / fa.rx) * (180 / Math.PI)).sort((a, b) => a - b);
   const steps = ten.map((a, i) => ((i ? a - ten[i - 1] : a + 360 - ten[ten.length - 1]) + 360) % 360);
   assert.ok(ten.length === 10 && steps.every((s) => Math.abs(s - 36) <= 0.5), `(5) 10 at 36° steps: ${steps.map((s) => s.toFixed(1)).join(', ')}`);
   const radii = Object.entries(r5).filter(([k]) => k !== nfc(P.plan)).map(([, q]) => (q.x / fa.rx) ** 2 + (q.y / fa.ry) ** 2);
@@ -229,7 +235,9 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async ({ browser }) => {
     const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
     await full(p, c);
     bad.push(...roomProblems(await screenBoxes(p), `full ${label(c)}`));
-    const centre = (await screenBoxes(p)).find((b) => b.k === nfc(c.centre));
+    // D-2937 BP-2: a tag centre (`#účty`) is a pill without a label; its node's key is `tag:<key>`, not its file's path.
+    const centreKey = c.centre === P.fUcty ? nfc('tag:účty') : nfc(c.centre);
+    const centre = (await screenBoxes(p)).find((b) => b.k === centreKey);
     try { centreAtCanvasCentre(await canvasRect(p), centre?.mark, `full ${label(c)}`); } catch (e) { bad.push(String((e as Error).message)); }
     await p.close();
   }

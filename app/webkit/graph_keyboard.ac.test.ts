@@ -130,8 +130,9 @@ test('fr_ux_03_ac24_return_keys_on_a_focused_node', async ({ page }) => {
   await focusNode(page, P.rozpocet);
   await page.keyboard.press('Enter');
   assert.deepEqual(await eventually(() => selected(page), (s) => s.length > 0, 1500), [nfc(P.rozpocet)], 'click mode: ⏎ selects Rozpočet (data-selected)');
-  await must(previewOf(page, P.rozpocet), 'and the column previews it');
-  assert.equal((await focused(page)).key, nfc(P.rozpocet), 'the focus stays on the node (AP-935)');
+  await must(previewOf(page, P.rozpocet), 'and the popover previews it');
+  // D-2937 BP-15: the focus moves into the popover (FR-UX-03 AC-69, D-2929).
+  assert.equal(await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"][data-preview-path]')), true, 'the focus is in the popover (FR-UX-03 AC-69)');
   const pages = page.context().pages().length;
   await page.keyboard.press('Meta+Enter');
   assert.ok(await routeReady(core, `note/${P.rozpocet}`, 4000), '⌘⏎ opens note/Projekty/Rozpočet 2027.md');

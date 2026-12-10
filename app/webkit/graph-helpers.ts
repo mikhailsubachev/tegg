@@ -504,6 +504,47 @@ export async function nodeDescription(page: Page, k: string): Promise<string> {
 }
 export const hoverRing = (page: Page) => main(page).locator('[data-hover-ring]');
 /** Moves the pointer onto a node's shape (two small moves, as a resting pointer). */
+/** D-2937 BP-4: R254's ring is an ellipse about the centre. `pts` are offsets from the centre; rx, ry by least squares
+ *  on A·x² + B·y² = 1 (A = 1/rx², B = 1/ry²), and the worst distance of a point from that ellipse (px). */
+export function ellipseOf(pts: { x: number; y: number }[]): { rx: number; ry: number; worst: number } {
+  let xx = 0, yy = 0, xy = 0, x1 = 0, y1 = 0;
+  for (const p of pts) { const a = p.x * p.x, b = p.y * p.y; xx += a * a; yy += b * b; xy += a * b; x1 += a; y1 += b; }
+  const det = xx * yy - xy * xy;
+  const A = (x1 * yy - y1 * xy) / det, B = (y1 * xx - x1 * xy) / det;
+  const rx = 1 / Math.sqrt(A), ry = 1 / Math.sqrt(B);
+  const worst = Math.max(...pts.map((p) => { const t = Math.atan2(p.y / ry, p.x / rx); return Math.hypot(p.x - rx * Math.cos(t), p.y - ry * Math.sin(t)); }));
+  return { rx, ry, worst };
+}
+/** D-2937 BP-7: axe findings outside slice GP's scope that the graph's axe runs leave out: the app frame's older
+ *  findings (`.titlebar-tabs` aria-required-children; the sidebar links' and `.logo`'s label-content-name-mismatch; the
+ *  duplicate banner `.titlebar`; meta-viewport; the Backlinks tab badge) and the `Filters` pill's
+ *  label-content-name-mismatch. Each entry is `<rule id> <target>` as the tests print a violation. */
+export function axeKnown(v: string): boolean {
+  const [rule, ...rest] = v.split(' ');
+  const target = rest.join(' ');
+  if (rule === 'aria-required-children' && target === '.titlebar-tabs') return true;
+  if ((rule === 'landmark-no-duplicate-banner' || rule === 'landmark-unique') && target === '.titlebar') return true;
+  if (rule === 'meta-viewport' && target === 'meta[name="viewport"]') return true;
+  if (rule === 'label-content-name-mismatch') {
+    if (target === '.logo' || target === '.sidebar-new' || /^a\[data-command="[a-z.]+"\]$/.test(target)) return true; // sidebar
+    if (target === 'button[data-tab="backlinks"]') return true; // the Backlinks tab badge
+    if (target === '.graph-panel-filters' || target.includes('[data-graph-filters-button]')) return true; // the `Filters` pill
+  }
+  return false;
+}
+/** D-2937 BP-12: when an open preview popover covers node `k`'s mark centre, Esc closes it first (a click or a
+ *  pointer on the popover stays the popover's). Returns whether it closed one. */
+export async function closeCovering(page: Page, k: string, at?: Scope): Promise<boolean> {
+  const el = await must(nodeOf(page, k, at), `node ${k}`);
+  const shape = el.locator('circle, rect, ellipse').first();
+  const box = await ((await shape.count()) ? shape : el).boundingBox();
+  assert.ok(box, `node ${k} has a box`);
+  const covered = await page.evaluate(({ x, y }) => !!document.elementFromPoint(x, y)?.closest('[data-preview-popover]'), { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 });
+  if (!covered) return false;
+  await page.keyboard.press('Escape');
+  await eventually(() => page.locator('[data-preview-popover]').count(), (n) => n === 0, 1000);
+  return true;
+}
 export async function pointAt(page: Page, k: string) {
   const el = await must(nodeOf(page, k), `node ${k}`);
   const shape = el.locator('circle, rect, ellipse').first();

@@ -10,11 +10,11 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { pseudoLocale } from './helpers';
-import { fileStateOf, assertZeroWrites, systemBack } from './phone-helpers';
+import { appBar, fileStateOf, assertZeroWrites, systemBack } from './phone-helpers';
 import { presetsText } from './graph-helpers';
 import {
   GRAPH_VAULT_PATH, P, callCount, callIndex, eventually, filtersButton, filtersSheet, flat, must, nfc, openPhoneGraph, previewSheet, routeIs, rx, sheetDepth,
-  sizeBox, sleep, storedFull, subtitleIs, tapNode, typeBox, typesGroup, uiStateWrites, waitNodes, depthIn, sheetShows, type PresetsName,
+  sizeBox, sleep, startPhoneGraph, storedFull, subtitleIs, tapGraph, tapNode, typeBox, typesGroup, uiStateWrites, waitNodes, depthIn, sheetShows, type PresetsName,
 } from './phone-graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -44,7 +44,10 @@ async function typeRowNames(page: Page): Promise<string[]> {
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-47
 
 test('fr_grp_02_ac47_phone_sheet_without_presets', async ({ page }) => {
-  const core = await openPhoneGraph(page, P.plan, { presets: 'valid' });
+  // D-2937 BP-9: the graph is opened from Plán's note, so Back has a route to leave to (step (3)).
+  const core = await startPhoneGraph(page, { route: `note/${P.plan}`, presets: 'valid' });
+  await must(appBar(page).getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 5000);
+  await tapGraph(page);
   await waitNodes(page, 10);
   const before = await fileStateOf(core);
   // (1)

@@ -181,7 +181,9 @@ test('ar_03_ac12_desktop_build_unchanged', () => {
   // added desktop commands, each classified for Android (in commands::ANDROID or in RA2's excluded groups).
   const permId = (p: unknown) => (typeof p === 'string' ? p : JSON.stringify(p));
   const nowIds = (defPerms as unknown[]).map(permId);
-  const baseIds = (basePerms as unknown[]).map(permId);
+  // D-2937 BP-1: slice GP removes the graph preset commands (D-2913, v1-graph §20.7), so their permissions may leave.
+  const REMOVED = new Set(['allow-graph-presets-get', 'allow-graph-presets-apply']);
+  const baseIds = (basePerms as unknown[]).map(permId).filter((p) => !REMOVED.has(p));
   let at = 0;
   for (const p of nowIds) if (at < baseIds.length && p === baseIds[at]) at += 1;
   assert.equal(at, baseIds.length, `(b) default.json keeps main's permission list in its order; missing or moved: ${baseIds.filter((p) => !nowIds.includes(p)).join(', ') || baseIds[at]}`);

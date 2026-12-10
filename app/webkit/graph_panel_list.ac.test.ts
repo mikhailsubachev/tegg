@@ -67,6 +67,7 @@ test('fr_ux_08_ac13_panel_node_descriptions', async ({ page }) => {
   await chooseDepth(page, 2, 19);
   assert.equal(await pNodeDescription(page, P.jana), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 19.', 'Jana at depth 2');
   await chooseDepth(page, 1, 10);
+  await openPopover(page); // D-2937 BP-17: `Filters` opens before a type is ticked
   await click(pTypeBox(page, 'Tags'), 'hide Tags');
   assert.equal((await eventually(() => drawn(page, GP(page)), (d) => d.length === 8, 3000)).length, 8, 'Tags hidden');
   assert.ok((await pNodeDescription(page, P.den)).endsWith('. 5 of 8.'), `with Tags hidden at depth 1 Den is \`5 of 8\`: ${await pNodeDescription(page, P.den)}`);

@@ -58,9 +58,14 @@ export function footerText(count: number, mode: 'click' | 'hover' | 'off' = 'cli
   return t(mode === 'hover' ? 'graph.panel.footerHover' : mode === 'off' ? 'graph.panel.footerOff' : 'graph.panel.footer', { count });
 }
 
+/** D-2937 BP-3: below a 288 px panel (a canvas narrower than 260 px) the fill binds the height only: the first-paint
+ *  camera fits the height and lets the drawing run past the canvas's sides (pan to see them). */
+export const PANEL_NARROW_CANVAS = 260;
+
 /** D-1031, D-1047: the largest scale in [0.25, 1] at which every node's box (at 100 %), scaled about the canvas centre
- *  (where the centre is pinned), lies inside `size` with `margin`. */
-export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey, { w: number; top: number; bottom: number; lw?: number; lbelow?: number }>, size: { width: number; height: number }, margin = 12): number {
+ *  (where the centre is pinned), lies inside `size` with `margin`; with `heightOnly` (BP-3) only the vertical extent
+ *  counts. */
+export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey, { w: number; top: number; bottom: number; lw?: number; lbelow?: number }>, size: { width: number; height: number }, margin = 12, heightOnly = false): number {
   // Boxes scale with the zoom; a label's `lw` / `lbelow` are screen pixels and don't (R243, D-2884): the largest zoom
   // ≤ 100 % that keeps every node inside the margin, found by bisection (the extent only grows with the zoom).
   const cx = size.width / 2, cy = size.height / 2;
@@ -70,7 +75,7 @@ export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey,
       if (!b) continue;
       const dx = p.x - cx, dy = p.y - cy;
       const half = Math.max(s * b.w / 2, (b.lw ?? 0) / 2);
-      if (s * dx - half < margin - cx - 1e-9 || s * dx + half > size.width - margin - cx + 1e-9) return false;
+      if (!heightOnly && (s * dx - half < margin - cx - 1e-9 || s * dx + half > size.width - margin - cx + 1e-9)) return false;
       if (s * (dy - b.top) < margin - cy - 1e-9 || s * (dy + b.bottom) + (b.lbelow ?? 0) > size.height - margin - cy + 1e-9) return false;
     }
     return true;

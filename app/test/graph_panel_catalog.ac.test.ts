@@ -42,7 +42,9 @@ const PLURALS: [string, Record<string, string | number>, string][] = [
 ];
 // Slice "G3 in the panel" (R128, AP-964 = D-1134, AC-test change AP-974 = D-1144): the two footer keys per mode.
 const R128_KEYS = ['graph.panel.footerHover', 'graph.panel.footerOff'];
-const G2_KEYS = new Set([...R117.map(([k]) => k), ...PLURALS.map(([k]) => k), ...R128_KEYS]);
+// Slice GP (R256; D-2937 BP-5): the panel's depth stepper adds three keys.
+const GP_KEYS = ['graph.panel.lessDepth', 'graph.panel.moreDepth', 'graph.panel.depthValue'];
+const G2_KEYS = new Set([...R117.map(([k]) => k), ...PLURALS.map(([k]) => k), ...R128_KEYS, ...GP_KEYS]);
 const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k]));
 
 test('nfr_oth_02_ac13_panel_graph_strings_in_the_catalog', async () => {

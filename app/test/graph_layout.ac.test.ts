@@ -71,9 +71,19 @@ test('fr_grp_01_ac20_live_updates_within_two_seconds_layout_keeps_positions', as
   const plan = d1.nodes[0];
   const { pos: after } = await place(grow(d1), before);
   const c = after.get(model.nodeKey(plan))!;
-  const radius = (k: string) => { const p = after.get(k)!; return Math.hypot(p.x - c.x, p.y - c.y); };
   const ring = d1.nodes.filter((n) => n.depth === 1).map((n) => model.nodeKey(n) as string);
-  for (const k of [...ring, model.nodeKey(osamela) as string]) assert.ok(Math.abs(radius(k) - radius(ring[0])) <= 0.5, `${k} on the ring of 10 (${radius(k).toFixed(1)})`);
+  // Slice GP (R254, FR-GRP-01 AC-70 (5); D-2937 BP-4): the ring is an ellipse; the ring of 10 keeps the 9's rx and ry
+  // (± 1 px). rx, ry: a least-squares fit of the 9 before (θk = −90° + k·40° in R121's order, the scenario's order).
+  const c0 = before.get(model.nodeKey(plan))!;
+  const th = ring.map((_, k) => ((-90 + k * 40) * Math.PI) / 180);
+  const rx = ring.reduce((a, k, i) => a + (before.get(k)!.x - c0.x) * Math.cos(th[i]), 0) / th.reduce((a, t) => a + Math.cos(t) ** 2, 0);
+  const ry = ring.reduce((a, k, i) => a + (before.get(k)!.y - c0.y) * Math.sin(th[i]), 0) / th.reduce((a, t) => a + Math.sin(t) ** 2, 0);
+  const offEllipse = (k: string) => {
+    const p = after.get(k)!;
+    const t = Math.atan2((p.y - c.y) / ry, (p.x - c.x) / rx);
+    return Math.hypot(p.x - (c.x + rx * Math.cos(t)), p.y - (c.y + ry * Math.sin(t)));
+  };
+  for (const k of [...ring, model.nodeKey(osamela) as string]) assert.ok(offEllipse(k) <= 1, `${k} on the ring of 10, on the same ellipse rx ${rx.toFixed(1)}, ry ${ry.toFixed(1)} (± 1 px; off by ${offEllipse(k).toFixed(2)})`);
   const d2 = scenario('plan-d2');
   const { pos: before2 } = await place(d2);
   assert.equal(before2.size, 19, 'positions for depth 2 (above 14)');

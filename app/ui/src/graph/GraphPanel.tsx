@@ -27,7 +27,7 @@ import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
 import { layout, type Point } from './layout';
-import { PANEL_CAP, footerText, hiddenTypeCount, lowerDepthOffer, panelFit, panelState, stepDepth, type PanelState } from './panelModel';
+import { PANEL_CAP, PANEL_NARROW_CANVAS, footerText, hiddenTypeCount, lowerDepthOffer, panelFit, panelState, stepDepth, type PanelState } from './panelModel';
 import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
 import type { GraphNodeDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
 import { installCanvasInput, zoomCentre } from './canvasInput';
@@ -335,7 +335,7 @@ export function GraphPanel(p: GraphPanelProps) {
   const stopGlide = () => { if (gliding.current) cancelAnimationFrame(gliding.current); gliding.current = 0; };
   const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
     const boxes = new Map(m.nodes.map((n) => [n.key, nodeBox(n, 'panel')]));
-    return { zoom: panelFit(abs, boxes, s, ROOM_MARGIN.panel), panX: 0, panY: 0 };
+    return { zoom: panelFit(abs, boxes, s, ROOM_MARGIN.panel, s.width < PANEL_NARROW_CANVAS), panX: 0, panY: 0 };
   };
   useEffect(() => {
     if (!result || !res || !model || !sizeReady) return;

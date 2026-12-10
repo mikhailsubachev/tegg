@@ -233,7 +233,9 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
       const gap = Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b);
       if (gap < 2 - 1e-6) problems.push(`${name}: marks ${keys[i]} / ${keys[j]} ${gap.toFixed(2)} px apart (< 2)`);
     }
-    if (!shown.has(p.vm.centre)) problems.push(`${name}: the centre's label is shown`);
+    // D-2937 BP-2: a tag centre is a pill and has no label (D-2850).
+    const tagCentre = p.vm.nodes.find((n: any) => n.key === p.vm.centre)?.node.typeKey === 'tag';
+    if (!tagCentre && !shown.has(p.vm.centre)) problems.push(`${name}: the centre's label is shown`);
   }
   assert.deepEqual(problems, [], 'R254 label room on both target lists');
 
@@ -302,6 +304,13 @@ test('fr_grp_01_ac69_drawing_fills_the_canvas', async () => {
     if (p.vm.nodes.length < 5) { bad.push(`${name}: setup: ${p.vm.nodes.length} drawn nodes (< 5)`); continue; }
     const { marks, labels, shown } = await shownBoxes(p, view);
     const boxes = [...marks.values(), ...[...shown].map((k) => labels.get(k)!).filter((x) => x && !empty(x))];
+    // D-2937 BP-3: below 288 px of panel width (canvas < 260 px) the fill binds the height only: ≥ 80 % of the height,
+    // inside the margin vertically; the width isn't measured.
+    if (view === 'panel' && size.width < PANEL.width) {
+      const f = call(`fillOf ${name}`, () => rm.fillOf(boxes.map((b) => ({ ...b, l: MARGIN.panel, r: MARGIN.panel })), { l: 0, t: 0, r: size.width, b: size.height }, MARGIN[view]));
+      if (!(f.height >= 0.8 && f.inside)) bad.push(`${name}: fill (height only, BP-3) ${f.height.toFixed(3)}, inside vertically ${f.inside}`);
+      continue;
+    }
     const f = call(`fillOf ${name}`, () => rm.fillOf(boxes, { l: 0, t: 0, r: size.width, b: size.height }, MARGIN[view]));
     if (!(f.width >= 0.8 && f.height >= 0.8 && f.inside)) bad.push(`${name}: fill ${f.width.toFixed(3)} × ${f.height.toFixed(3)}, inside ${f.inside}`);
   }
