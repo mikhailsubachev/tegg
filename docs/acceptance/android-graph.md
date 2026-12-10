@@ -384,12 +384,12 @@ These need the owner's phone. They are recorded in `qa/manual/and-5.md` and are 
 
 The L5p tests are `app/webkit/phone_graph*.ac.test.ts`, run on WebKit and on Chromium (D-2009).
 
-## Test files (proposal for the contract)
+## Test files (as built)
 
 | Layer | Files |
 | --- | --- |
-| L1 | `app/test/phone_graph.ac.test.ts` (`hitNode`, the tap classifier, the pan and pinch maths, `lastNoteFor`, the phone command list, RA30's catalog and plurals); `app/src-tauri/tests/ac_android_commands.rs` (AR-03 AC-17's host part, beside the changed AR-03 AC-9) |
-| L4 | `crates/tegg-index/tests/ac_graph_gr.rs` gains the `cap: 60` kept sets of FR-GRP-01 AC-62 |
+| L1 | `app/test/phone_graph.ac.test.ts` (`hitNode`, the tap classifier, the pan and pinch maths, `lastNoteFor`, the phone command list, RA30's catalog and plurals); `app/src-tauri/tests/ac_android_graph.rs` (AR-03 AC-17's host part, the last-note commands); `crates/tegg-core/tests/ac_android_graph.rs` (the `last-note.json` store) |
+| L4 | `crates/tegg-index/tests/ac_graph_phone.rs` (the `cap: 60` kept sets of FR-GRP-01 AC-62) |
 | L5p | `app/webkit/phone_graph.ac.test.ts` (the bottom bar, the page, the route, the last note, the empty page, states, the cap, live updates, Back order, commands), `app/webkit/phone_graph_touch.ac.test.ts` (tap, hit rule, drag, pinch, zoom, the sheet's layout), `app/webkit/phone_graph_sheets.ac.test.ts` (the preview sheet's content, `Open`, `Center graph here`, the `Depth and filters` sheet, presets, size by links), `app/webkit/phone_graph_quality.ac.test.ts` (TalkBack names, themes, strings, the write tour, state keys) |
 | XC | the existing `android-check` step |
 | LA | `app/e2e-android/android_graph.ac.test.ts`, `android_graph_sync.ac.test.ts`, `nightly_android_graph.ac.test.ts` |
@@ -460,8 +460,7 @@ Expected not to change: FR-NAV-08 AC-3 (the graph's sheet is not a `dialog` `Pre
 - **Earlier criteria:** the wording of the table above is applied in `android-phone.md`, `android-edit.md` and `android-shell.md`; the tests change in the build commit under one `AC-Test-Change` trailer (D-3029).
 - **Plan:** `docs/plans/android-mvp-plan.md` §8 (the full-screen graph leaves "Not in this version").
 
-Still to do:
-- **Contract:** `docs/contracts/android-graph.md`: the `phone.graph` command and the last-note store, the empty route, the touch input module (`hitNode`, the tap classifier, pan and pinch), the preview sheet component, the phone's `PHONE_HIDDEN_COMMANDS` and `PHONE_NOT_OFFERED`, RA2's sets, the test hooks.
+Contract: `docs/contracts/android-graph.md`, accepted (D-3030…D-3034, BRD v1.382).
 
 ---
 
