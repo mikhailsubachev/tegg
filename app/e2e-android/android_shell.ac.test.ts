@@ -141,8 +141,9 @@ test('ar_03_ac10_excluded_commands_refused_on_android', async () => {
   await sleep(2000);
   const before = fileState(vault);
   // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): graph_neighbourhood is Android's
-  // now (a positive control); graph_presets_apply stays refused.
-  for (const cmd of ['capture_create', 'import_start', 'note_rename', 'tag_rename', 'type_move', 'tidy_now', 'query_create', 'vault_pick_dir', 'app_quit', 'open_external', 'graph_presets_apply']) {
+  // now (a positive control). Slice GP (AR-03 AC-10 changed; D-2913; AC-Test-Change approved by the owner):
+  // graph_presets_apply no longer exists, so it leaves the refused list; graph_among (group O) stays refused.
+  for (const cmd of ['capture_create', 'import_start', 'note_rename', 'tag_rename', 'type_move', 'tidy_now', 'query_create', 'vault_pick_dir', 'app_quit', 'open_external', 'graph_among']) {
     const r = await v.invoke<{ ok: boolean }>(cmd, { path: UVODNI, title: 'Jiný název', from: 'práce', to: 'zaměstnání', url: 'https://example.invalid/' });
     assert.equal(r.ok, false, `${cmd} is refused from the main webview`);
   }

@@ -17,7 +17,7 @@ import { appBar, assertZeroWrites, fileStateOf, isChromium, systemBack, touchDra
 import { markBoxes, presetsText } from './graph-helpers';
 import {
   callCount, callIndex, camera, canvasBox, edgeCount, eventually, filtersButton, filtersSheet, firstCamera, flat, GRAPH_VAULT_PATH, graphRoute, must,
-  nfc, nodeKeys, openPhoneGraph, P, HUB, presetButton, presetMenu, pressedDepth, previewSheet, routeIs, rx, sameCamera, selection, sheetButton,
+  nfc, nodeKeys, openPhoneGraph, P, HUB, presetButton, pressedDepth, previewSheet, routeIs, rx, sameCamera, selection, sheetButton,
   sheetDepth, sheetShows, sizeBox, sleep, startPhoneGraph, subtitleIs, subtitleText, tapGraph, tapNode, typeBox, typesGroup, uiStateWrites, waitNodes,
   zoomButton, DLOUHY, ariaDisabled, seen,
 } from './phone-graph-helpers';
@@ -214,9 +214,10 @@ test('fr_grp_02_ac42_depth_and_filters_sheet', async ({ page }) => {
     }
     return [...new Set(out)];
   });
-  assert.deepEqual(order, ['Depth', 'Preset', 'Types', 'Size'], `the body in order: Depth, the preset row, Types, Size nodes by links (${order})`);
+  // Slice GP (FR-GRP-02 AC-42 changed to AC-47; D-2913; AC-Test-Change approved by the owner): no preset row.
+  assert.deepEqual(order, ['Depth', 'Types', 'Size'], `the body in order: Depth, Types, Size nodes by links (${order})`);
   assert.deepEqual(await pressedDepth(sheetDepth(page)), ['true', 'false', 'false'], '1 pressed');
-  assert.equal(flat(await (await must(presetButton(page), 'the preset button')).innerText()), 'Preset: Default', 'Preset: Default');
+  assert.equal(await presetButton(page).count(), 0, 'no `Preset:` button');
   await must(typesGroup(page).getByRole('button', { name: rx('All') }), 'All');
   await must(typesGroup(page).getByRole('button', { name: rx('None') }), 'None');
   assert.deepEqual(await typeRowsIn(page), ROWS_D1, 'the type rows in FR-GRP-02 AC-1\'s order with their depth-1 counts');
@@ -233,7 +234,6 @@ test('fr_grp_02_ac42_depth_and_filters_sheet', async ({ page }) => {
   await waitNodes(page, 8);
   assert.equal(await edgeCount(page), 8, '8 edges');
   assert.ok(await subtitleIs(page, 'Plán čtvrtletí · 8 objects · 2 hidden'), `the subtitle (now "${await subtitleText(page)}")`);
-  assert.equal(flat(await presetButton(page).innerText()).replace(/\s*·\s*/g, ' · '), 'Preset: Default · modified', 'Preset: Default · modified');
   const w = await uiStateWrites(core, from);
   assert.equal(w.length, 1, 'one ui_state_set');
   const full = w[0]?.vaults?.[nfc(GRAPH_VAULT_PATH)]?.graph?.full;
@@ -264,21 +264,7 @@ test('fr_grp_02_ac42_depth_and_filters_sheet', async ({ page }) => {
   assert.deepEqual((req?.req ?? req)?.hiddenTypes, ['tag'], 'the next graph opens with Tags hidden');
 });
 
-// ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-43
-
-const presetMenuItems = (page: Page) => presetMenu(page).evaluate((m) => ([...m.querySelectorAll('[role="menuitemradio"], [role="menuitem"], [role="separator"], [role="presentation"]')] as HTMLElement[]).map((e) => ({
-  role: e.getAttribute('role') ?? '', name: (e.getAttribute('aria-label') ?? e.innerText ?? '').replace(/\s+/g, ' ').trim().normalize('NFC'), checked: e.getAttribute('aria-checked'),
-})));
-async function openMenu(page: Page) {
-  if (!(await seen(filtersSheet(page), 200))) await (await must(filtersButton(page), 'Filters')).click();
-  await (await must(presetButton(page), 'the preset button')).click();
-  await must(presetMenu(page), 'the menu Presets');
-}
-async function choose(page: Page, name: string) {
-  await openMenu(page);
-  await (await must(presetMenu(page).getByRole('menuitemradio', { name: new RegExp(`^⟦?${name}`) }), `the item ${name}`)).click();
-}
-const EDITING = ['Save as new preset…', 'Update', 'Rename', 'Delete', 'Revert'];
+// Slice GP (D-2913): FR-GRP-02 AC-43 (presets: choose only) is retired with its helpers.
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-07 AC-7
 

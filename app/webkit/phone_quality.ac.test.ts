@@ -36,7 +36,8 @@ const RA2_EXCLUDED = [
   'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore',
   // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): 
   // graph_neighbourhood and graph_presets_get are Android's now.
-  'graph_presets_apply', 'index_related', 'trash_restore', 'trash_delete', 'trash_empty',
+  // Slice GP (AR-03 AC-18; D-2913; AC-Test-Change approved by the owner): graph_presets_apply is gone.
+  'index_related', 'trash_restore', 'trash_delete', 'trash_empty',
 ];
 /** §10's PHONE_HIDDEN_COMMANDS (exact ids; `*` ends a prefix). `board.*` except folds and `inbox.*` except `inbox.open`. */
 const HIDDEN = [
@@ -56,7 +57,7 @@ const HIDDEN = [
 // exceptions inside hidden prefixes, with their `:` forms (AC-Test-Change, approved by the owner with the contract, D-2541).
 const AND3_SHOWN = ['task.complete', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent',
   // Slice AND-5a (docs/contracts/android-graph.md §11.1, §18; AC-Test-Change, approved by the owner): PHONE_GRAPH.
-  'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', 'graph.preset.apply'];
+  'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter']; // Slice GP (D-2913): no graph.preset.apply
 const isFold = (id: string) => /^board\..*(fold|collapse|expand)/i.test(id);
 function hiddenCommand(id: string): boolean {
   // D-2475: a board card's board.openCard:<path> and board.openSource:<path> are exceptions inside board.* (AC-Test-Change,

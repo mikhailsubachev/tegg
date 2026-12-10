@@ -34,12 +34,7 @@ const fullOf = (c: GraphCtx) => graphStateOf(c.sup, c.vault, 'full');
 const panelOf = (c: GraphCtx) => graphStateOf(c.sup, c.vault, 'panel');
 const graphReady = (c: GraphCtx, ms = 5000) => waitFor(() => marks(c.log).includes('graph-ready'), ms);
 type D = Awaited<ReturnType<typeof launchOn>>;
-async function apply(d: D, current: string, name: string) {
-  await (await need(d, `Preset: ${current}`, 5000)).click();
-  await sleep(300);
-  await (await needMenuItem(d, name === 'Default' ? 'Default built-in' : name)).click();
-  await sleep(500);
-}
+// Slice GP (D-2913): the preset helper `apply` is gone with the preset control.
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-40 (1)
 
@@ -106,18 +101,10 @@ test('fr_syn_06_ac62_gr1_reads_old_state_without_writing', { timeout: 600_000 },
     }
     assert.equal(readFileSync(join(c.sup, 'ui-state.json'), 'utf8'), ui0, 'ui-state.json isn\'t written by reading, the arrows, zoom or relaunches');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'every vault file keeps its bytes, mtime and inode; nothing is created');
-    // Save as writes .tegg/graph.yml exactly once.
-    await (await need(d, 'Depth and filters', 5000)).click();
-    await sleep(300);
-    await (await need(d, 'Preset: Default', 3000)).click();
-    await (await needMenuItem(d, 'Save as new preset…')).click();
-    await (await need(d, 'Name')).click();
-    paste('Nový výběr');
-    press('enter');
-    await sleep(800);
-    const after = tree(c.vault);
-    assert.deepEqual(changedPaths(before, after), [YML], 'Save as writes only .tegg/graph.yml');
-    assert.ok(!readFileSync(join(c.vault, YML), 'utf8').split('\n').slice(-3).some((l) => l.includes('hidden-kinds')), 'the new item has no hidden-kinds line');
+    // Slice GP (FR-SYN-06 AC-62 changed; D-2913; AC-Test-Change approved by the owner): the `Save as` steps go; nothing
+    // writes .tegg/graph.yml, which keeps its bytes.
+    assert.equal(readFileSync(join(c.vault, YML), 'utf8'), fx('unknown-keys.yml'), '.tegg/graph.yml keeps its bytes');
+    void need; void needMenuItem; void paste;
     void typeAscii;
   } finally { await cleanupGraph(c); }
 });

@@ -488,6 +488,8 @@ test('fr_grp_02_ac36_no_connection_toggles', async ({ page }) => {
     .map((e) => (e.getAttribute('aria-label') ?? e.querySelector('legend')?.textContent ?? e.closest('label')?.textContent ?? e.getAttribute('data-graph-preset') ?? '').trim()));
   assert.equal(order.length >= 2 && order[order.length - 1].includes('Size nodes by links') && order.some((x) => /^Types/.test(x)), true, `(1) Types and Size nodes by links (${order.join(' | ')})`);
   assert.equal(await seen(page.getByRole('group', { name: 'Connections', exact: true }), 300), false, '(1) no Connections fieldset');
+  // Slice GP (FR-GRP-02 AC-36 (1) changed; D-2913; AC-Test-Change approved by the owner): `Types` and `Size nodes by links`, no preset control.
+  assert.equal(await col.locator('[data-graph-preset]').count() + await page.getByRole('button', { name: /^Preset: / }).count(), 0, '(1) no preset control');
   for (const n of ['Links', 'Relations', 'Embeds']) assert.equal(await page.getByRole('checkbox', { name: n, exact: true }).count(), 0, `(1) no ${n} checkbox`);
   assert.equal(await page.getByRole('checkbox', { name: /^Tags\b/ }).count(), 1, '(1) the only tags checkbox is the Tags type row');
   await page.setViewportSize({ width: 800, height: 500 });

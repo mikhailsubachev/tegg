@@ -152,12 +152,14 @@ test('fr_grp_03_ac10_highlight_in_the_accent_rest_at_a_quarter', async ({ page }
 test('fr_grp_02_ac36_no_connection_toggles', async ({ page }) => {
   await openPanel(page, P.plan, FX);
   await openPopover(page);
-  const pop = await must(popover(page), 'the Depth and filters popover');
+  // Slice GP (FR-GRP-02 AC-36 (3) changed to R252's popover; D-2911, D-2913; AC-Test-Change approved by the owner).
+  const pop = await must(popover(page), 'the Filters popover');
   assert.equal(await pop.getByRole('group', { name: 'Connections', exact: true }).count(), 0, '(3) no Connections');
   const order = await pop.evaluate((p) => ([...p.querySelectorAll('[role="radiogroup"], [data-graph-preset], [role="group"], fieldset, input[type="checkbox"], [role="checkbox"], p')] as HTMLElement[])
     .filter((e) => !e.parentElement?.closest('fieldset, [role="group"], [role="radiogroup"]'))
     .map((e) => (e.getAttribute('aria-label') ?? e.querySelector('legend')?.textContent ?? e.closest('label')?.textContent ?? e.textContent ?? '').trim().slice(0, 30)));
-  assert.ok(order.length >= 3 && /^Depth/.test(order[0]) && order.some((x) => /^Types/.test(x)) && order.some((x) => /Size nodes by links/.test(x)), `(3) Depth, preset, Types, Size, note (${order.join(' | ')})`);
+  assert.ok(order.length >= 3 && /^Types/.test(order[0]) && order.some((x) => /Size nodes by links/.test(x)), `(3) Types, Size nodes by links, the note (${order.join(' | ')})`);
+  assert.equal(await pop.locator('[role="radiogroup"], [data-graph-preset]').count(), 0, '(3) no `Depth` radiogroup, no preset row');
   for (const n of ['Links', 'Relations', 'Embeds']) assert.equal(await pop.getByRole('checkbox', { name: n, exact: true }).count(), 0, `(3) no ${n}`);
 });
 
@@ -214,7 +216,8 @@ test('fr_ux_03_ac64_no_list_commands', async ({ page }) => {
   await pFocusNode(page, P.plan);
   await page.keyboard.press('Shift+Tab');
   const name = await page.evaluate(() => document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent?.trim() ?? '');
-  assert.equal(name, 'Depth and filters', '(3) ⇧Tab from Plán focuses the trigger');
+  // Slice GP (FR-UX-03 AC-64 (3) changed; D-2911; AC-Test-Change approved by the owner): ⇧Tab to `Filters`.
+  assert.equal(name, 'Filters', '(3) ⇧Tab from Plán focuses `Filters`');
   void trigger;
 });
 

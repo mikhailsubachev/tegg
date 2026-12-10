@@ -11,8 +11,7 @@ import assert from 'node:assert/strict';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
 import {
-  GRAPH_YML, P, click, deleteConfirm, focused, hoverRing, menuItem, must, nameField, nodeOf, openGraph, openPresetMenu, pointAt, presetAlert,
-  presetBtn, presetsText, presetsVault, renameField, saveAs, sleep, tokenColour, typeBox, uiG3,
+  P, focused, hoverRing, must, nodeOf, openGraph, pointAt, presetsText, presetsVault, sleep, tokenColour, typeBox, uiG3,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -24,63 +23,23 @@ async function check(page: Page, theme: 'light' | 'dark', what: string) {
   assert.deepEqual(await axeContrast(page), [], `${theme}, ${what}: axe color-contrast`);
   assert.deepEqual(await colourLeaks(page, theme), [], `${theme}, ${what}: only theme tokens (FR-UX-05 AC-5)`);
 }
-/** The colour of the element whose own text is exactly `text`. */
-async function colourOf(page: Page, text: string): Promise<string | null> {
-  return page.evaluate((t) => {
-    for (const e of document.querySelectorAll('body *')) {
-      if ([...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim() === t)) return getComputedStyle(e).color;
-    }
-    return null;
-  }, text);
-}
 
+// Slice GP (FR-UX-05 AC-17 changed; D-2913; AC-Test-Change approved by the owner): the preset parts go; the focus ring
+// and the hover ring stay. A leftover `.tegg/graph.yml` (`valid`, `invalid-yaml`) changes nothing.
 for (const theme of ['light', 'dark'] as const) {
   test(`fr_ux_05_ac17_presets_list_and_rings_in_both_themes_${theme}`, async ({ page }) => {
-    const core = await openGraph(page, P.plan, { theme, vault: presetsVault(presetsText('valid')), uiState: uiG3({ theme, full: BEZ }) });
-    await must(presetBtn(page), 'the preset control');
-    await check(page, theme, 'a preset');
-    await click(typeBox(page, 'Tags'), 'tick Tags');
-    await sleep(300);
-    assert.equal(await colourOf(page, '· modified'), await tokenColour(page, 'type-orange'), '`· modified` in --type-orange');
-    await check(page, theme, 'modified');
-    await openPresetMenu(page);
-    await check(page, theme, 'the open menu');
-    await click(menuItem(page, 'Save as new preset…'), 'Save as new preset…');
-    await (await must(nameField(page), 'Name')).fill('Default');
-    await sleep(200);
-    await check(page, theme, 'the Save dialog with a message');
-    await page.keyboard.press('Escape');
-    await openPresetMenu(page);
-    await click(menuItem(page, 'Rename “Bez štítků”…'), 'Rename');
-    await must(renameField(page), 'the rename field');
-    await check(page, theme, 'the rename field');
-    await page.keyboard.press('Escape');
-    await openPresetMenu(page);
-    await click(menuItem(page, 'Delete “Bez štítků”…'), 'Delete');
-    const dlg = await must(deleteConfirm(page, 'Bez štítků'), 'the delete confirm');
-    const del = dlg.getByRole('button', { name: 'Delete', exact: true });
-    const danger = await tokenColour(page, 'danger');
-    const paint = await del.evaluate((e) => { const s = getComputedStyle(e); return [s.backgroundColor, s.color, s.borderColor]; });
-    assert.ok(paint.includes(danger), `\`Delete\` uses --danger (${paint.join(', ')})`);
-    await check(page, theme, 'the delete confirm');
-    await page.keyboard.press('Escape');
-    await core.setFile(GRAPH_YML, `${presetsText('valid')}  - name: Cizí\n    hidden-types: []\n    hidden-kinds: []\n`, { silent: true });
-    await saveAs(page, 'Moje');
-    await must(presetAlert(page), 'the alert');
-    await check(page, theme, 'the alert');
-    await page.keyboard.press('Escape');
+    await openGraph(page, P.plan, { theme, vault: presetsVault(presetsText('valid')), uiState: uiG3({ theme, full: BEZ }) });
+    assert.equal(await page.getByRole('button', { name: /^Preset: / }).count(), 0, 'no preset control (GP)');
+    await check(page, theme, 'the graph');
     await nodeOf(page, P.plan).first().evaluate((e) => ((e.getAttribute('tabindex') !== null ? e : e.querySelector('[tabindex]')) as SVGElement | null)?.focus());
     await page.keyboard.press('ArrowRight');
     assert.ok((await focused(page)).key, 'a node has the keyboard focus');
     await check(page, theme, 'the focus ring');
-    // GR-1 (D-2830): no List view, so its step goes.
   });
 
   test(`fr_ux_05_ac17_presets_list_and_rings_in_both_themes_${theme}_unreadable_and_hover`, async ({ page }) => {
     await openGraph(page, P.plan, { theme, vault: presetsVault(presetsText('invalid-yaml')), previewMode: 'hover', hoverDelay: 800, realTime: true });
-    await openPresetMenu(page);
-    await check(page, theme, 'the unreadable state');
-    await page.keyboard.press('Escape');
+    assert.equal(await page.getByRole('button', { name: /^Preset: / }).count(), 0, 'no preset control and no unreadable state (GP)');
     await pointAt(page, P.rozpocet);
     const ring = await must(hoverRing(page), 'the hover ring', 1000);
     await sleep(400);
@@ -118,16 +77,10 @@ async function leaks(page: Page): Promise<string[]> {
 
 const ps = (t: string) => new RegExp(`^⟦?${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}⟧?$`);
 
+// Slice GP (NFR-OTH-02 AC-14 changed; D-2913; AC-Test-Change approved by the owner): no preset menu or Save dialog.
 test('nfr_oth_02_ac14_g3_strings_in_the_catalog', async ({ page }) => {
   await openGraph(page, P.plan, { prelude: pseudoLocale, vault: presetsVault(presetsText('valid')), uiState: uiG3({ full: { ...BEZ, hiddenTypes: ['kniha'] } }) });
-  await must(presetBtn(page), 'the preset control');
-  assert.deepEqual(await leaks(page), [], 'the graph with a modified preset: every text, name and description in ⟦ ⟧ except user content');
-  await click(presetBtn(page), 'the preset button');
-  const menu = await must(page.getByRole('menu', { name: ps('Presets') }), 'the menu');
-  assert.deepEqual(await leaks(page), [], 'the menu');
-  await click(menu.getByRole('menuitem', { name: ps('Save as new preset…') }), 'Save as new preset…');
-  await (await must(page.getByRole('textbox', { name: ps('Name') }), 'Name')).fill('');
-  await page.keyboard.press('Enter');
-  assert.deepEqual(await leaks(page), [], 'the Save dialog with its message');
-  // GR-1 (D-2830): no List view, so the List rows' step goes.
+  await must(typeBox(page, 'Pages'), 'the filter column');
+  assert.deepEqual(await leaks(page), [], 'the graph: every text, name and description in ⟦ ⟧ except user content');
+  assert.equal(await page.getByRole('button', { name: ps('Preset: Default') }).count() + await page.getByRole('button', { name: /^⟦?Preset: / }).count(), 0, 'no preset control (GP)');
 });

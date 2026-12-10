@@ -247,16 +247,9 @@ test('fr_ux_03_ac27_single_keys_only_with_focus_in_the_graph', async ({ page }) 
     assert.equal((await routeMarks(core)).length, r0, `${what}: no centring`);
     assert.equal((await focused(page)).key, null, `${what}: no move between nodes`);
   };
-  const preset = await must(presetBtn(page), 'the preset button');
-  await preset.focus();
-  await quiet('the preset button');
-  await openPresetMenu(page);
-  await click(menuItem(page, 'Save as new preset…'), 'Save as new preset…');
-  const name = await must(nameField(page), 'the Save dialog\'s `Name`');
-  await name.focus();
-  await page.keyboard.type('C+0');
-  assert.equal(await name.inputValue(), 'C+0', 'typing `C+0` in `Name` gives `C+0`');
-  await page.keyboard.press('Escape');
+  // Slice GP (FR-UX-03 AC-27 changed; D-2913, D-2915; AC-Test-Change approved by the owner): the preset button and the
+  // Save dialog's `Name` field are gone; a button of the popover stays.
+  void quiet;
   for (const [what, loc] of [['a depth button', depthBtn(page, 2)], ['a type checkbox', typeBox(page, 'Pages')], ['Zoom in', zoomIn(page)]] as const) {
     const el = await must(loc, what);
     await el.focus();
@@ -266,11 +259,11 @@ test('fr_ux_03_ac27_single_keys_only_with_focus_in_the_graph', async ({ page }) 
     assert.equal((await focused(page)).key, null, `${what}: the arrows never move between nodes`);
   }
   await clickNode(page, P.zapis);
-  const col = await must(openBtn(page, 'Zápis z porady'), 'a button of the preview column');
+  const col = await must(openBtn(page, 'Zápis z porady'), 'a button of the preview popover');
   await col.focus();
   await page.keyboard.press('c');
   await sleep(150);
-  assert.equal((await routeMarks(core)).length, r0, 'a column button: `C` never centres');
+  assert.equal((await routeMarks(core)).length, r0, 'a popover button: `C` never centres');
   await focusNode(page, P.rozpocet);
   const s1 = await scale(page);
   for (const key of ['Meta+c', 'Meta+0', 'Alt+ArrowLeft']) await page.keyboard.press(key);

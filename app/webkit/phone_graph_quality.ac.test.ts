@@ -26,8 +26,8 @@ const writeDve = (f: Record<string, string>) => { f[nfc(CUT.dve)] = '---\ntype: 
 import {
   banner, callCount, callIndex, camera, canvasBox, centreOf, controlDepth, depthIn, doubleTap, drag, emptyPage, emptyPoint, eventually, filtersButton,
   filtersSheet, flat, GRAPH_VAULT_PATH, graphRoute, HUB, main, markRect, must, nfc, nodeKeys, nodeNames, openPhoneGraph, P, pinchAt, presetButton,
-  presetMenu, pressAt, previewSheet, routeIs, rx, selection, sheetButton, sheetShows, sizeBox, sleep, startPhoneGraph, storedFull, switchVault, tapAt,
-  tapGraph, tapNode, typesGroup, uiStateWrites, waitNodes, zoomButton, SHELL_VAULT_PATH, DLOUHY, seen,
+  pressAt, previewSheet, routeIs, rx, selection, sheetButton, sheetShows, sizeBox, sleep, startPhoneGraph, storedFull, switchVault, tapAt,
+  tapGraph, tapNode, typeBox, typesGroup, uiStateWrites, waitNodes, zoomButton, SHELL_VAULT_PATH, DLOUHY, seen,
 } from './phone-graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -224,9 +224,8 @@ test('fr_ux_05_ac36_graph_on_the_phone_in_both_themes', async ({ browser }) => {
     await (await must(filtersButton(page), 'Filters')).click();
     await must(filtersSheet(page), 'the filters sheet');
     await check(page, 'the Depth and filters sheet', false);
-    await (await must(presetButton(page), 'the preset button')).click();
-    await must(presetMenu(page), 'the preset menu');
-    await check(page, 'the preset menu', false);
+    // Slice GP (FR-UX-05 AC-36 changed; D-2913; AC-Test-Change approved by the owner): no preset menu.
+    assert.equal(await presetButton(page).count(), 0, 'no preset button');
     await page.close();
     page = await browser.newPage();
     await openPhoneGraph(page, HUB.rozcestnik, { theme, hub: true, graph: { depth: 2 } });
@@ -284,9 +283,8 @@ test('nfr_oth_02_ac34_graph_strings_on_the_phone', async ({ browser }) => {
   await (await must(filtersButton(page), 'Filters')).click();
   await must(filtersSheet(page), 'the filters sheet');
   await wrapped(page, 'the Depth and filters sheet');
-  await (await must(presetButton(page), 'the preset button')).click();
-  await must(presetMenu(page), 'the preset menu');
-  await wrapped(page, 'the preset menu');
+  // Slice GP (NFR-OTH-02 AC-34 changed; D-2913; AC-Test-Change approved by the owner): no preset menu.
+  assert.equal(await presetButton(page).count(), 0, 'no preset button');
   await page.close();
   page = await browser.newPage();
   await openPhoneGraph(page, HUB.rozcestnik, { prelude: pseudoLocale, hub: true, graph: { depth: 2 } });
@@ -340,12 +338,7 @@ async function tour(browser: Browser, page: Page, core: PhoneHandle) {
   await sizeBox(page).click();
   await sleep(200);
   await sizeBox(page).click();
-  for (const name of ['Lidé: schůzky', 'Bez štítků', 'Default']) { // D-3036 BP-7
-    await presetButton(page).click();
-    await must(presetMenu(page), 'the preset menu');
-    await presetMenu(page).getByRole('menuitemradio', { name: new RegExp(`^⟦?${name}`) }).click();
-    await sleep(300);
-  }
+  // Slice GP (FR-SYN-06 AC-65 changed to AC-67; D-2913; AC-Test-Change approved by the owner): the preset steps go.
   await systemBack(page);
   await waitNodes(page, 11);
   // taps, double-taps, long presses, pans, pinches, zooms, Fit
@@ -440,8 +433,8 @@ test('fr_sto_07_ac20_graph_state_in_private_storage', async ({ page }) => {
   await (await must(depthIn(controlDepth(page), 2), 'depth 2')).click();
   await waitNodes(page, 19);
   await (await must(filtersButton(page), 'Filters')).click();
-  await (await must(presetButton(page), 'the preset button')).click();
-  await (await must(presetMenu(page).getByRole('menuitemradio', { name: /^⟦?Bez štítků/ }), 'Bez štítků')).click();
+  // Slice GP (FR-STO-07 AC-20 changed to AC-21; D-2914; AC-Test-Change approved by the owner): no preset; untick Tags.
+  await (await must(typeBox(page, 'Tags'), 'the Tags checkbox')).click();
   await sleep(300);
   await (await must(sizeBox(page), 'Size nodes by links')).click();
   await sleep(300);
@@ -450,8 +443,8 @@ test('fr_sto_07_ac20_graph_state_in_private_storage', async ({ page }) => {
   await zoomTimes(page, 'Zoom in', 2);
   const full = await storedFull(core);
   assert.ok(full, 'graph.full is stored');
-  assert.deepEqual(Object.keys(full!).sort(), ['depth', 'hiddenTypes', 'preset', 'sizeByLinks'], `exactly depth, hiddenTypes, sizeByLinks, preset: ${JSON.stringify(full)}`);
-  assert.deepEqual([full!.depth, full!.hiddenTypes, full!.sizeByLinks, full!.preset], [2, ['tag', 'kniha'], false, 'Bez štítků'], 'the chosen values');
+  assert.deepEqual(Object.keys(full!).sort(), ['depth', 'hiddenTypes', 'sizeByLinks'], `exactly depth, hiddenTypes, sizeByLinks (no preset): ${JSON.stringify(full)}`);
+  assert.deepEqual([full!.depth, full!.hiddenTypes, full!.sizeByLinks], [2, ['tag'], false], 'the chosen values');
   const ui = (await core.uiState()) as any;
   assert.equal(ui?.vaults?.[nfc(GRAPH_VAULT_PATH)]?.graph?.panel, undefined, 'graph.panel is never written on the phone');
   // the shell vault has its own entry

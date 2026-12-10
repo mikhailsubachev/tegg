@@ -19,7 +19,7 @@ import { assertZeroWrites, controls, fileStateOf, isChromium, FRAME, SMALL, syst
 import { closestGap, markBoxes } from './graph-helpers';
 import {
   banner, callCount, callIndex, camera, canvasBox, centreOf, doubleTap, drag, emptyPage, emptyPoint, eventually, filtersButton, filtersSheet,
-  layoutPositions, markRect, markRects, must, nfc, nodeKeys, openPhoneGraph, P, HUB, pinchAt, pressAt, presetButton, presetMenu, previewSheet, routeIs,
+  layoutPositions, markRect, markRects, must, nfc, nodeKeys, openPhoneGraph, P, HUB, pinchAt, pressAt, presetButton, previewSheet, routeIs,
   rx, selection, sheetShows, sleep, startPhoneGraph, tapAt, tapGraph, tapNode, twoFingerTap, uiStateWrites, waitNodes, zoomButton, zoomGroup, graphRoute,
   main, type ScreenRect,
 } from './phone-graph-helpers';
@@ -63,11 +63,8 @@ test('fr_ux_04_ac14_touch_targets_in_the_graph', async ({ browser }) => {
   for (const n of ['All', 'None', 'Close']) assert.ok(sh.some((c) => c.name === n), `the sheet has ${n}`);
   assert.ok(sh.some((c) => c.name === 'Size nodes by links'), 'the sheet has Size nodes by links');
   assert.ok(sh.filter((c) => c.role === 'checkbox').length >= 13, 'each type checkbox and Size nodes by links');
-  await (await must(presetButton(page), 'the preset button')).click();
-  await must(presetMenu(page), 'the preset menu');
-  const menu = await small(page, 'the preset menu', presetMenu(page));
-  assert.equal(menu.filter((c) => c.role === 'menuitemradio').length, 4, 'four menuitemradios');
-  await systemBack(page);
+  // Slice GP (FR-UX-04 AC-14 changed; D-2913; AC-Test-Change approved by the owner): no preset button or menu.
+  assert.equal(await presetButton(page).count(), 0, 'no preset button in the sheet');
   await systemBack(page);
   await tapNode(page, P.rozpocet);
   await must(previewSheet(page), 'the preview sheet');

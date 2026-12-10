@@ -318,9 +318,9 @@ test('ar_03_ac17_graph_commands_on_android', async () => {
   await sleep(1500);
   const res = await v.invoke<{ nodes?: unknown[] }>('graph_neighbourhood', { req: { centre: P.plan, depth: 1, hiddenTypes: [], cap: 60, showAll: false } }).catch((e) => ({ error: String(e) }));
   assert.equal((res as { nodes?: unknown[] }).nodes?.length, 10, `graph_neighbourhood answers Plán's 10 nodes: ${JSON.stringify(res).slice(0, 200)}`);
-  const pr = await v.invoke<{ presets?: unknown[] }>('graph_presets_get').catch((e) => ({ error: String(e) }));
-  assert.ok(pr && !('error' in (pr as object)), `graph_presets_get answers: ${JSON.stringify(pr).slice(0, 200)}`);
-  for (const [cmd, args] of [['graph_presets_apply', { op: { kind: 'save', name: 'X', state: { hiddenTypes: [] } } }], ['graph_among', { req: { paths: [P.plan] } }]] as const) {
+  // Slice GP (AR-03 AC-17 changed to AC-18; D-2913; AC-Test-Change approved by the owner): graph_presets_get and
+  // graph_presets_apply are gone, so both return an error like graph_among.
+  for (const [cmd, args] of [['graph_presets_get', {}], ['graph_presets_apply', { op: { kind: 'save', name: 'X', state: { hiddenTypes: [] } } }], ['graph_among', { req: { paths: [P.plan] } }]] as const) {
     let failed = false;
     try { await v.invoke(cmd, args as Record<string, unknown>); } catch { failed = true; }
     assert.ok(failed, `${cmd} returns an error on Android`);
@@ -342,14 +342,14 @@ test('fr_sto_07_ac20_graph_state_in_private_storage', async () => {
   await eventually(() => nodeKeys(v), (k) => k.length === 19, 5000);
   await v.click('[data-command="phone.graph.filters"]');
   await v.waitFor(FILTERS, 3000);
-  await v.click(`${FILTERS} [data-command="graph.preset.apply"]`);
-  await v.click('[role="menu"][aria-label="Presets"] [data-command="phone.graph.preset:2"]');
+  // Slice GP (FR-STO-07 AC-20 changed to AC-21; D-2914; AC-Test-Change approved by the owner): no preset; untick Tags.
+  await v.click(`${FILTERS} [data-command="phone.graph.type:tag"]`);
   await sleep(400);
   await v.click(`${FILTERS} [data-command="phone.graph.sizeByLinks"]`);
   await sleep(600);
   const full = uiStateGraph(vault)?.full;
-  assert.deepEqual(full && Object.keys(full).sort(), ['depth', 'hiddenTypes', 'preset', 'sizeByLinks'], `exactly the four keys: ${JSON.stringify(full)}`);
-  assert.deepEqual(full && [full.depth, full.hiddenTypes, full.sizeByLinks, full.preset], [2, ['tag', 'kniha'], false, 'Bez štítků'], 'the chosen values');
+  assert.deepEqual(full && Object.keys(full).sort(), ['depth', 'hiddenTypes', 'sizeByLinks'], `exactly the three keys, no preset: ${JSON.stringify(full)}`);
+  assert.deepEqual(full && [full.depth, full.hiddenTypes, full.sizeByLinks], [2, ['tag'], false], 'the chosen values');
   assert.equal(uiStateGraph(vault)?.panel, undefined, 'graph.panel never written');
   const c = await coldStart(second, 'graph/Pages/Úvodní stránka.md');
   await eventually(() => nodeKeys(c), (k) => k.length > 0, 8000);
