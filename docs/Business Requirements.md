@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.389, for review                                            |
+| **Document status** | Draft v1.390, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -335,6 +335,7 @@
 | v1.387  | 2026-12-10 | D-3039: the flaky tests `nfr_oth_02_ac27_strings_of_and3` and `fr_hom_02_ac17_trashed_targets_stay_pinned` quarantined |
 | v1.388  | 2026-12-10 | Slice GP, graph polish (owner's 0.13.0 feedback), `docs/plans/gp-graph-polish-plan.md`: D-2911…D-2916: depth in one click in the panel, a layout that fills the canvas and leaves room for labels, no graph presets on the Mac or the phone (`.tegg/graph.yml` ignored and kept), each graph's latest setup kept on this Mac, the full view's preview as a popover with no preview column. FR-GRP-02 reworded |
 | v1.389  | 2026-12-10 | Slice GP ACs approved, `docs/acceptance/graph.md` part five: D-2917…D-2932 (AP-2293…AP-2299, AP-2303…AP-2311, as recommended) |
+| v1.390  | 2026-12-10 | Slice GP contract `docs/contracts/v1-graph.md` §20: D-2933 (CP-1, the popover on a small window), D-2934 (CP-2, `Fit to screen` returns to the first-paint camera), D-2935 (AC fixes AF-1…AF-3) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2793,6 +2794,9 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2930 | Old preset state and fixtures (AP-2309, owner, 2026-12-10: "accepted"; slice GP) | A stored `preset` key in machine-local graph state is ignored on read; the view keeps its stored hidden types, and its next state write drops `preset` (as D-2855); reading writes nothing. `tests/fixtures/graph-presets/` keeps its five input files as "a `graph.yml` exists" inputs; `expected/` and `expected-gr/` are removed with a `Fixture-Change:` trailer |
 | D-2931 | The panel's `Filters` popover (AP-2310, owner, 2026-12-10: "accepted"; slice GP) | A `dialog` named `Filters`, holding `Types` (All, None, rows), `Size nodes by links` and the note `Remembered for the panel; the full view keeps its own.`; the focus on `All` when it opens; place, width and closing as before. The phone's sheet keeps the name `Depth and filters` |
 | D-2932 | GP's AC-test changes (AP-2311, owner, 2026-12-10: "accepted"; slice GP) | The criteria listed in graph.md part five's "Existing criteria GP retires or changes" are approved as one decision; each test changes in a build commit with the trailer named there |
+| D-2933 | The full view popover on a small window (CP-1, owner, 2026-12-10: "accepted"; slice GP, contract `docs/contracts/v1-graph.md` §20) | When neither side of the mark has room for the popover's full width, it opens on the roomier side, narrowed to that room, at least 280 px wide; below that it is clamped inside the window |
+| D-2934 | `Fit to screen` in the full view (CP-2, owner, 2026-12-10: "accepted"; slice GP, contract §20) | Fit returns to the first-paint camera (≤ 100 %, centred), as the panel's `0` does; amends D-985's fit for the full view |
+| D-2935 | GP AC fixes (AF-1…AF-3, owner, 2026-12-10: "accepted"; slice GP, contract §20.13) | R255, R256 and FR-UX-03 AC-68 name the phone's preset commands and string key as removed (AF-1); the ellipse ring's radii come from the canvas less the widest depth-1 footprint, scaled by a share when deeper nodes are drawn, so mirrored depth-1 labels fit at 288 px (AF-2; FR-GRP-01 AC-69); FR-GRP-01 AC-20's equal-distance ring check changes, pointing to AC-70 (AF-3) |
 | D-3000 | Graph on the phone: full screen only (AP-2400, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | The phone shows the local graph full screen on route `graph/<path>`, opened from the bottom bar's `Graph`; no right panel or note-page graph. The graph leaves the Android plan's §8; `graph_neighbourhood` and `graph_presets_get` join the Android command set |
 | D-3001 | Graph display on phone views (AP-2401, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | A `view: graph` tab shows as the Graph display on the phone (slice AND-5b), read-only like every phone view (D-2006): a tap selects and shows the preview sheet, only `Open` opens. Ends D-2891 when AND-5b is built; `graph_among` joins the Android command set |
 | D-3002 | Graph with no note (AP-2402, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | The bottom bar's `Graph` stays enabled; with no note shown and no last note (fresh install, new vault, last note gone) it opens an empty graph page `Open a note to see its graph.` with a `Search` button |

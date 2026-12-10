@@ -1082,7 +1082,7 @@ Expected not to change: FR-GRP-01 AC-2, AC-6, AC-7, AC-9…AC-14, AC-21…AC-27,
 
 Slice **GP** (plan `docs/plans/gp-graph-polish-plan.md`; owner decisions D-2911…D-2916, BRD v1.388), the owner's feedback on 0.13.0's graph. Board `design/edit-note-page/GraphPanel.dc.html` A ("Depth in one click": `− Depth 1 +` and the filter button with the hidden-types count) and C (the node preview as a popover beside the panel). Where the board and a decision differ, the decision wins: board B still draws `Depth` and `Preset` in the popover, and every board draws a `Recenter` in the panel (AP-2296). Where neither decides, a point goes to the owner (end of this part) and the criterion names it.
 
-**Status: approved, 2026-12-10.** The owner accepted AP-2293…AP-2299 and AP-2303…AP-2311 (end of this part) as recommended ("accepted"): D-2917…D-2932 (BRD v1.389). AP-2300…AP-2302 are taken (D-2900…D-2902), so the numbering skips them. Criteria that depend on a point follow its recommendation and name it.
+**Status: approved, 2026-12-10.** The owner accepted AP-2293…AP-2299 and AP-2303…AP-2311 (end of this part) as recommended ("accepted"): D-2917…D-2932 (BRD v1.389). AC fixes AF-1…AF-3: D-2935 (BRD v1.390). AP-2300…AP-2302 are taken (D-2900…D-2902), so the numbering skips them. Criteria that depend on a point follow its recommendation and name it.
 
 Decisions this part carries out:
 - **D-2911**: the panel's toolbar reads `− Depth n +` and steps at once; a filter button with the hidden-types count opens a popover with the types and `Size nodes by links` only.
@@ -1156,8 +1156,8 @@ Accessible names are catalog strings (R256) except type names (user content). Ro
 
 | Rule | What a test checks |
 | --- | --- |
-| Fill | With **5 or more** drawn nodes, at the first paint: the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box is at least 80 % of the canvas's width and at least 80 % of its height, and lies inside the canvas with the view's fit margin (24 px full view, 12 px panel). Measured on screen, at the first-paint scale (AP-2298). With 4 or fewer drawn nodes no fill is required; the ring's radii are the same as with 5 (they depend on the canvas, not on the count) |
-| Ring (amends R245) | Up to 14 drawn nodes, the depth-1 marks sit on an **ellipse** centred on the centre's mark: mark centre k at (cx + rx·cos θk, cy + ry·sin θk) with θk = −90° + k·360°/n (k = 0 … n−1 in R121's order, clockwise from the top), one `rx` and one `ry` for all k (± 1 px, layout units). `rx` and `ry` follow the canvas's width and height (AP-2298). Deeper nodes (when the total is still ≤ 14) lie outside it: ((x−cx)/rx)² + ((y−cy)/ry)² > 1 |
+| Fill | With **5 or more** drawn nodes, at the first paint: the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box is at least 80 % of the canvas's width and at least 80 % of its height, and lies inside the canvas with the view's fit margin (24 px full view, 12 px panel). Measured on screen, at the first-paint scale (AP-2298). With 4 or fewer drawn nodes no fill is required; the ring's radii follow the same rule as with 5 (they depend on the canvas and the depth-1 footprints, not on the count; D-2935) |
+| Ring (amends R245) | Up to 14 drawn nodes, the depth-1 marks sit on an **ellipse** centred on the centre's mark: mark centre k at (cx + rx·cos θk, cy + ry·sin θk) with θk = −90° + k·360°/n (k = 0 … n−1 in R121's order, clockwise from the top), one `rx` and one `ry` for all k (± 1 px, layout units). `rx` and `ry` follow the canvas's width and height less the widest depth-1 footprint (mark and label box), times a fixed share when deeper nodes are drawn; they don't depend on the count (AP-2298; D-2935). Deeper nodes (when the total is still ≤ 14) lie outside it: ((x−cx)/rx)² + ((y−cy)/ry)² > 1 |
 | Above 14 | Force-directed (d3-force), the centre pinned at the canvas's centre (± 0.5 px), seeded (D-913); the forces use the canvas's size, so the fill rule holds |
 | Label room | Each node's footprint for spacing is its mark box joined with its label box (the label laid out with R243's cut, shown or not). At the first paint of a graph in R254's target lists, no shown label's box intersects another node's mark box, and no two shown labels intersect (R243) |
 | Full-view label target | At 1,440 × 980, for each graph of **up to 30 drawn nodes** in this list, the first-paint scale is exactly 1 (100 %) and every `[data-graph-label]` has `data-label-shown="true"`: Plán at depths 1, 2, 3; Plán at depth 1 with Dvě otázky; Plán at depth 2 with Krátké eseje; `#účty` at depths 1, 2; Den at depths 1, 2; Rozpočet at depth 1; Paprsek 01 at depth 1; Uzel 01-a at depths 1 (17) and 2 (21); Třicítka at depth 1 (30) (AP-2299) |
@@ -1170,7 +1170,7 @@ Accessible names are catalog strings (R256) except type names (user content). Ro
 | Removed | Where |
 | --- | --- |
 | The preset control, its menu `Presets`, `Save as new preset…`, `Update`, `Revert`, `Rename…`, `Delete…`, the Save dialog, the rename field, the delete confirm, the alerts, `· modified` | the full view's filter column and `Filters` popover (R119), the panel (R125), the phone's `Depth and filters` sheet (RA28) |
-| `Graph: Apply preset…`, `Graph: Save as new preset…`, `Graph: Update preset`, `Graph: Revert preset`, `Graph: Rename preset…`, `Graph: Delete preset…` (`graph.preset.*`) | the registry (R123, R127), the phone's command list (`PHONE_HIDDEN_COMMANDS` no longer needs them) |
+| `Graph: Apply preset…`, `Graph: Save as new preset…`, `Graph: Update preset`, `Graph: Revert preset`, `Graph: Rename preset…`, `Graph: Delete preset…` (`graph.preset.*`) | the registry (R123, R127), the phone's command list (`PHONE_HIDDEN_COMMANDS` no longer needs them); the phone's `phone.graph.preset` and `phone.graph.preset:<n>` (D-2935) |
 | The commands `graph_presets_get`, `graph_presets_apply`, the presets watcher event | every command set (macOS, Android, group O), capabilities and handlers |
 | The panel's `Depth and filters` trigger and its `Depth` radiogroup | the panel (R114), replaced by R252 |
 | The full view's `Preview` column, its empty states and the narrow preview overlay | the full view (R109), replaced by R253 |
@@ -1186,7 +1186,7 @@ New keys:
 
 Reused: `graph.depth` `Depth` (the stepper's group), `graph.filtersButton` `Filters` (the button and the popover's name), `graph.panel.filtersNote`, `graph.types`, `graph.types.all`, `graph.types.none`, `graph.sizeByLinks`, `graph.centerHere`, slice P's `Open` and `Close preview`, `graph.preview.connections`, the D-982 phrases.
 
-Removed: every `graph.preset.*` key of R124 and part four, `cmd.graph.applyPreset`, `cmd.graph.savePreset`, `cmd.graph.updatePreset`, `cmd.graph.revertPreset`, `cmd.graph.renamePreset`, `cmd.graph.deletePreset`, `graph.panel.trigger`, `graph.panel.triggerHidden`, `graph.preview.empty`, `graph.preview.emptyNote`, `graph.preview.emptyHover`, `graph.preview.emptyHoverNote`, `graph.preview.emptyOff`, `graph.preview.emptyOffNote`. Kept for the phone: `graph.panel.filters` `Depth and filters` (its sheet), `graph.preview.label` `Preview` (its sheet).
+Removed: every `graph.preset.*` key of R124 and part four, `cmd.graph.applyPreset`, `cmd.graph.savePreset`, `cmd.graph.updatePreset`, `cmd.graph.revertPreset`, `cmd.graph.renamePreset`, `cmd.graph.deletePreset`, `graph.panel.trigger`, `graph.panel.triggerHidden`, `graph.preview.empty`, `graph.preview.emptyNote`, `graph.preview.emptyHover`, `graph.preview.emptyHoverNote`, `graph.preview.emptyOff`, `graph.preview.emptyOffNote`, `cmd.phone.graph.preset` (D-2935). Kept for the phone: `graph.panel.filters` `Depth and filters` (its sheet), `graph.preview.label` `Preview` (its sheet).
 
 ---
 
@@ -1206,7 +1206,7 @@ Removed: every `graph.preset.*` key of R124 and part four, `cmd.graph.applyPrese
 - **AC-69** **The drawing fills the canvas (R254; D-2912; AP-2298; T2).** At the first paint, the union of mark boxes and shown label boxes covers at least 80 % of the canvas's width and 80 % of its height, and lies inside it with the fit margin, for:
   1. the full view at 1,440 × 980: Plán at depths 1, 2, 3; `#účty` at depth 2; Den at depth 2; Rozpočet at depth 1; Paprsek 01 at depth 1; Uzel 01-a at depths 1 and 2; Třicítka at depth 1; Rozcestník at depths 1 and 2 (the hub generated);
   2. the panel at widths 240, 288 and 480 px: Plán at depths 1, 2, 3; Rozpočet at depth 1; Uzel 01-a at depths 1 and 2; Rozcestník at depth 1.
-  With 4 or fewer drawn nodes (Den at depth 1: 3; Graf at depth 1: 2) no fill is required, and the neighbours sit on the ellipse of AC-70 with the same `rx` and `ry` as Plán at depth 1 on the same canvas (± 1 px).
+  With 4 or fewer drawn nodes (Den at depth 1: 3; Graf at depth 1: 2) no fill is required, and the neighbours sit on the ellipse of AC-70 (one `rx`, one `ry`, ± 1 px) and the radii are those R254's ring rule gives for that canvas and those depth-1 footprints (the same rule as with 5 or more nodes; D-2935).
 
   *(L1 for the measure on the real layout; L5)* Test: `fr_grp_01_ac69_drawing_fills_the_canvas`
 - **AC-70** **The ring follows the canvas's shape (R254; D-2912, D-2835; AP-2298).**
@@ -1369,7 +1369,7 @@ Removed: every `graph.preset.*` key of R124 and part four, `cmd.graph.applyPrese
 ### FR-UX-03 The graph by keyboard after GP (adds to AC-1…AC-67)
 
 - **AC-68** **Commands (R255; D-918).**
-  1. The registry has no `graph.preset.*` id; the phone's command list has none either.
+  1. The registry has no `graph.preset.*` id; the phone's command list has none and no `phone.graph.preset` or `phone.graph.preset:<n>` (D-2935).
   2. `Graph: Depth 1`, `Graph: Depth 2`, `Graph: Depth 3` are listed on `graph/<path>` and while the panel shows the Graph tab; in the panel they set the panel's depth as the stepper does (the status text follows, one `ui_state_set`), and `Graph: Depth 1` at depth 1 changes nothing.
   3. `Graph: Recenter` is listed only on `graph/<path>`.
   4. FR-UX-03 AC-7 passes; FR-UX-03 AC-8 passes on the panel with the `Filters` popover open and on the full view with a node popover open: every control is a registered command or reachable by Tab.
@@ -1429,6 +1429,7 @@ These criteria aren't edited here. Each test changes in the commit that builds G
 | FR-GRP-01 AC-27 (the preview column over the canvas at 800 × 500) | changed: the `Filters` part stands; the overlay part goes | D-2915 | FR-GRP-01 AC-73 |
 | FR-GRP-01 AC-47 ("keeps the selection and the column"; "over the preview column the wheel scrolls the preview's body") | changed: keeps the selection and the popover moves with its node (AP-2305); over the popover the wheel scrolls its body | D-2915 | FR-GRP-06 AC-18 |
 | FR-GRP-01 AC-48 ("hides a hover preview (AP-941)") | changed: the reason is R253's grace rule | D-2915 | FR-LNK-12 AC-24 |
+| FR-GRP-01 AC-20 (the ring of 10 after Osamělá joins: equal distance) | changed: on R254's ellipse, same `rx` and `ry` (± 1 px) | D-2912 (D-2935) | FR-GRP-01 AC-70 (5) |
 | FR-GRP-01 AC-52 (1)…(3) (equal distance on a circle) | changed: an ellipse with one `rx` and one `ry` | D-2912 | FR-GRP-01 AC-70 |
 | FR-GRP-01 AC-55 (4) ("the trigger reads `Depth 1`") | changed: the stepper's status reads `Depth 1` | D-2911 | FR-GRP-01 AC-67 |
 | FR-GRP-01 AC-56 (4) ("a width change sends no `graph_neighbourhood`") | unchanged in wording; positions change after the drag (AP-2303) | D-2912 | FR-GRP-01 AC-72 |

@@ -1412,3 +1412,498 @@ this section's, not the ACs'; `scale` stays on the canvas only for the pill heig
 - Above 14 nodes an unlinked node may sit up to 210 px from the centre (BP-3).
 - The handed-back focus after a preview closes lights no highlight until the focus moves (BP-5).
 - Test readings: FR-GRP-05 AC-10's hub picks its hidden label at 100 % (BP-6); FR-GRP-02 AC-41 leaves out `Size nodes by links` (BP-7); FR-GRP-08 AC-7 in the panel expects `spoke` and `rest` (BP-8).
+
+## 20. Slice GP: graph polish
+
+Interfaces of slice GP for the test author (D-61) and the build. ACs: `docs/acceptance/graph.md` part five (R252…R256;
+FR-GRP-01 AC-67…AC-73, FR-GRP-02 AC-44…AC-48, FR-GRP-03 AC-14, FR-GRP-05 AC-13…AC-15, FR-GRP-06 AC-17…AC-19,
+FR-LNK-12 AC-24, AC-25, FR-SYN-03 AC-50, FR-SYN-06 AC-66, AC-67, FR-STO-07 AC-21, FR-FMT-07 AC-45, AR-03 AC-18,
+FR-UX-03 AC-68, AC-69, FR-UX-08 AC-41, AC-42, FR-UX-05 AC-37, NFR-OTH-02 AC-35, and the table "Existing criteria GP
+retires or changes"). Decisions: D-2911…D-2916 (plan `docs/plans/gp-graph-polish-plan.md`, BRD v1.388) and
+D-2917…D-2932 (BRD v1.389). Boards `GraphPanel` A, C; `Graph`, `GraphRedesign` (+ dark). Fixtures
+`tests/fixtures/vaults/graph/` (unchanged) with the runtime set **Třicítka** (§20.9), and the five input files of
+`tests/fixtures/graph-presets/` (inputs only, D-2930).
+
+**Status: approved, 2026-12-10.** The owner accepted CP-1 (a) → D-2933, CP-2 (a) → D-2934 (§20.12) and the AC fixes
+AF-1…AF-3 as proposed → D-2935 (§20.13; applied to graph.md part five), BRD v1.390. Where this section and the ACs
+disagree, the ACs win and this section is corrected first.
+
+GP adds **no IPC command and no event**; it removes two commands (`graph_presets_get`, `graph_presets_apply`) and the
+core's report of `.tegg/graph.yml` changes. After GP the graph writes **no vault file at all**: its only write is
+`ui_state_set` (`ui-state.json`, machine-local, FR-STO-07). No restore point, no migration: a stored `preset` key is
+ignored on read and dropped by the view's next own write (D-2930); reading state writes nothing.
+
+### 20.1 What this section supersedes
+
+| Place | Now |
+| --- | --- |
+| §5, §15.3, §16.4, §19.5 `GraphViewStateDto.preset`; §16.4 / §17.2 "a Tegg rename or delete changes `preset` in every view" (`onViews`) | §20.6: no `preset` in the type; `nextGraphState` drops it; `onViews` removed |
+| §9 "Filter column: G3 preset select (`.tegg/graph.yml`, D-907)"; §16 entirely (presets module §16.1, IPC §16.2, `PresetControl` and `presets.ts` §16.3, the preset commands, §16.6 `fake-presets.ts`); §17.3; §17.5's preset routing; §19.3's `graph_presets_*` rows; §19.6; §19.9's `fake-presets.ts` bullet | §20.7: removed |
+| §6 "`vault:changed` … re-query" and android-graph §3 "not for a change of `.tegg/graph.yml` alone" | §20.4.6: a change whose every path is under `.tegg/` but not `.tegg/types/` re-asks nothing |
+| §7, §9 "Preview: `host.placement = 'column'`"; §14 "The preview column is inlined in `GraphPage.tsx`"; §16.5 and §18.3's column parts; D-1027's column attribute | §20.3: the full view's preview is the popover beside the node; the `'column'` host stays in slice P for FR-LNK-10 AC-16 only |
+| `hover.ts` `grace: 'column'` and `area('canvas' \| 'column')` in the full view (D-1101) | §20.3.4: the full view uses `grace: 'popover'`, as the panel (D-2927) |
+| §15.2 the panel's `Depth and filters` trigger and `triggerText`; §19.4.5 `GraphFilters` popover variant "`Depth`, preset row, `Types`, …" | §20.2: the depth stepper, the `Filters` button and its types-only popover |
+| §4 `layout.ts`; §19.4.3's circle (`ringRadius` as the layout's ring); §15.11 / D-1031 `bounds` and `squeeze` as the panel's rule | §20.4: one room rule for every view, an ellipse up to 14 drawn nodes, label-aware spacing, the fill step; `ringRadius` stays exported for `layoutAmong` (GR-2) |
+| §15.2 / D-1031 `panelFit` "the panel's first-paint fit" | §20.4.5: the first-paint camera of both views (margin 24 in the full view, 12 in the panel) |
+| §15.7, graph-panel.md FR-GRP-01 AC-43 "a width change keeps every offset" | §20.4.7: kept while the size changes, then a relayout 150 ms after the last change (D-2924) |
+| android-graph.md §2.1's command lists, §3's `graph_presets_get` row, the sheet's preset row and `phone.graph.preset*` (§11.2) | §20.7 |
+
+### 20.2 The panel's toolbar, the stepper and `Filters` (R252; D-2911, D-2917…D-2920, D-2931)
+
+#### 20.2.1 DOM and accessibility
+
+Every name is a catalog string (§20.8). Order inside `.graph-panel-toolbar`: the stepper group, `Filters`, the spacer,
+`Open full view (⌘⇧G)` (unchanged, D-1036). Nothing in the tab panel is named `Depth and filters`, no `radiogroup`
+`Depth`, no `Recenter` (D-2920).
+
+| Element | Role, name, attributes |
+| --- | --- |
+| Stepper | `div[role="group"][aria-label="Depth"][data-graph-stepper]` (`graph.depth`) |
+| `Less depth` | `button[type="button"][data-command="graph.panel.lessDepth"]`, `aria-label` and `title` `Less depth` (`graph.panel.lessDepth`); content a `minus` icon (`aria-hidden`). `tabindex="0"` always. `aria-disabled="true"` at depth 1 and in the states of §20.2.2; the icon's colour `--faint` while `aria-disabled` |
+| Status | `span[role="status"][aria-live="polite"][data-graph-depth-status]`, text `Depth <d>` (`graph.panel.depthValue`); `<d>` is the depth drawn or being asked for (the stored depth, §20.6) |
+| `More depth` | `button[type="button"][data-command="graph.panel.moreDepth"]`, `aria-label` / `title` `More depth`, a `plus` icon; `aria-disabled="true"` at depth 3 and in §20.2.2's states |
+| `Filters` | `button[type="button"][data-command="graph.filters"][data-graph-filters-button]`, `aria-label` and `title` `Filters` (`graph.filtersButton`), `aria-haspopup="dialog"`, `aria-expanded="true\|false"`; content: a `filter` (funnel) icon, the pill, a `chevron-down` icon (icons `aria-hidden`). With k > 0 hidden types (§20.2.3): `aria-description` `<k> types hidden` / `1 type hidden` (`graph.panel.typesHidden`) and the pill `span[data-graph-filter-count][aria-hidden="true"]` holding `fmt(k)` (`viewState.fmt`, the region's grouping); with k = 0 neither (no attribute, no element). While open the button has `--link` border and `--hover` fill (CSS on `[aria-expanded="true"]`). `aria-disabled` per §20.2.2 |
+| Popover | `div[role="dialog"][aria-modal="false"][aria-label="Filters"][data-graph-filters-popover]`, class `graph-filters graph-panel-popover`, 268 px wide, placed by today's `placePopover` (right edge 8 px left of the panel's left edge, top at the button's top, 8 px inside the window). Content: `GraphFilters` variant `popover` (§20.2.4): the fieldset `Types` (`All`, `None`, the rows), `Size nodes by links`, the note `graph.panel.filtersNote` |
+
+`data-command` values on the stepper's buttons are control ids, not registry ids (FR-UX-03 AC-8 needs a non-empty
+`data-command` on every control; `graph.type`, `graph.types.all` are the same kind). `graph.filters` is reused: the full
+view's narrow `Filters` button already carries it, and the panel never shows on `graph/<path>` (D-988).
+
+#### 20.2.2 Behaviour
+
+- A press (click, Space, ⏎) on an enabled stepper button calls the panel's `setDepth(stepDepth(depth, ±1))` at once:
+  one `graph_neighbourhood` (`cap: 60`, §15.1), one `ui_state_set` of `graph.panel` (§20.6), the status text updated in
+  the same commit; the focus stays on the button (also when it turns `aria-disabled` at the limit). A press on an
+  `aria-disabled` button does nothing: no request, no write. Presses while a request is out each send a request; only
+  the latest answer is drawn (§6, FR-GRP-01 AC-9's rule).
+- `+`, `−`, `0`, the arrows with the focus on a stepper button or on `Filters` do nothing graph-wise (the canvas's key
+  map is on the `svg`, §16.5; FR-UX-03 AC-69 (3)).
+- Disabled states (FR-GRP-01 AC-68): `Less depth`, `More depth` and `Filters` are `aria-disabled` in the panel states
+  No links, No file, Deleted and while a day is pending (today's `triggerOff`); enabled (within the depth limits) in
+  Graph, All hidden, Loading, Too many and the error state of D-2903. Turning disabled with the focus inside the popover
+  closes it and puts the focus on `Filters` (AP-968 (b), as today with the trigger).
+- `Show local graph` (`focusTrigger`, the prop keeps its name) focuses the stepper's first enabled button: `More depth`
+  at depth 1, else `Less depth` (D-2919). Tab order in the tab panel: `Less depth`, `More depth`, `Filters`, the
+  canvas's tab stop; `Open full view` keeps no tab stop (D-1156, D-1162); ⇧Tab from the canvas's tab stop focuses
+  `Filters` (was the trigger, §19.4.5).
+- `Filters` toggles the popover. On open the focus goes to `All` (`allRef`, D-2931). Esc or a pointer-down outside the
+  popover and the button closes it and returns the focus to `Filters`. A change inside applies at once with the
+  popover open. `loadPresets()` on open goes (§20.7). The R126 rule "resting on a node only highlights it while the
+  layer is open" now reads `filtersOpenRef.current` only (no `[data-preset-layer]`).
+- The panel shows no hidden-objects count (D-2918): `triggerText` goes; the All hidden state keeps R115's texts.
+
+#### 20.2.3 Pure helpers (`graph/panelModel.ts`; L1)
+
+```ts
+/** D-2911: the depth one step down (−1) or up (+1), or null at the limit (1 or 3). */
+export function stepDepth(depth: 1 | 2 | 3, dir: -1 | 1): 1 | 2 | null | 3;
+/** D-2917: k = the number of keys of `typeCounts` (the popover's `Types` rows, Tags and undefined `type` values
+ *  included) whose NFC form is in `hiddenTypes` (NFC); stored keys that aren't rows (`kniha`, D-977) don't count. */
+export function hiddenTypeCount(typeCounts: [string, number][], hiddenTypes: string[]): number;
+```
+
+The panel passes `res?.typeCounts ?? lastCounts`, so the pill keeps its number while loading. `triggerText` and the
+keys it used (`graph.panel.trigger`, `graph.panel.triggerHidden`) are removed.
+
+#### 20.2.4 `GraphFilters.tsx`
+
+`FilterProps` loses `preset`, `depth`, `onDepth`, `radioRef`; `DepthRadios` is removed (the phone's sheet has its own
+`DepthGroup`, `phone/GraphFiltersSheet.tsx`). Variants: `column` (the full view's filter column and its narrow
+`Filters` popover: `Types`, `Size nodes by links`, FR-GRP-02 AC-45 (1)) and `popover` (the panel: the same, then the
+note). The phone's sheet passes no variant and keeps its `Depth` group and its name `Depth and filters` (D-2931).
+
+### 20.3 The full view: the canvas takes the column, the popover beside the node (R253; D-2915, D-2921, D-2924…D-2929)
+
+#### 20.3.1 Layout and DOM
+
+- `GraphPage.tsx` renders no preview column: `columnEl`, `.graph-preview-column`, `.graph-overlay`,
+  `.graph-preview-host`, the empty texts, `pendingShow`, the narrow "keep the selected node left of the overlay"
+  effect and the `columnBox` area listeners go. No `complementary` named `Preview` exists at any width.
+- `.graph-body` is the filter column (`aside.graph-filters.side`, `complementary` `Graph filters`, unchanged) then
+  `.graph-canvas-wrap` to the centre pane's content edge; below 960 px of page width the column hides and `Filters`
+  opens it as a popover (D-988, unchanged). The canvas box `.graph-canvas` gets `data-graph-canvas` (the phone's canvas
+  has it already) and `data-preview-side="beside"`; its height stays 640 px.
+- The toolbar is unchanged: the `group` `Depth` with `1`, `2`, `3` (`data-command="graph.depth<n>"`, D-2921), the
+  `<n> hidden` status, `Recenter`, the narrow `Filters`; zoom buttons and the hint per mode (R120) as before.
+- The canvas `svg[role="group"]` (both views and the phone) gains `data-zoom="<camera zoom>"` (a number, as
+  `String(view.zoom)`) and `data-layout-size="<w>x<h>"` (the canvas size, in CSS px, the drawn positions were laid out
+  for). Tests read the first-paint scale from `data-zoom`.
+
+#### 20.3.2 The preview (slice P's popover)
+
+The full view shows a node's preview with the store's `show` (`preview/store.ts`), not `usePreview().show`, because it
+passes `ShowOpts`:
+
+```ts
+show(targetOf(n.node), { el: markOf(n.key) }, origin, { placement: 'popover' }, lines(n),
+     { returnFocus: () => elementOf(n.key)?.focus({ preventScroll: true }), relocate: () => markOf(n.key) },
+     { label: t('graph.centerHere'), disabled: !centreable(n), run: () => { if (centreable(n)) p.nav.centre(n.node.path!); } });
+```
+
+- **Anchor**: the node's `[data-node-mark]` element (not the node's `g`, whose box holds the label and the rings), so
+  the 8 px gap and "top at the mark's top" are measured from the mark (D-2926).
+- **Placement**: `PreviewPopover`'s existing `data-preview-side="beside"` rule (GR-2's CP-3, D-2888): left edge 8 px
+  right of the mark when `mark.right + 8 + w ≤ innerWidth − 8`, else right edge 8 px left of the mark when that leaves
+  ≥ 8 px; top `max(8, min(mark.top, innerHeight − 8 − h))`; `w` the standard 380 px or the stored size (D-922).
+  When neither side has room for `w` (D-2933): the popover opens on the side with more room, narrowed to that room
+  (8 px from the mark and 8 px from the window), never below 280 px; when even 280 px doesn't fit, it keeps 380 px
+  (or the stored width) clamped 8 px inside the window and may cover the mark. The narrowing is per placement and
+  never changes the stored width.
+- **Content**: unchanged from the column (D-982 lines, slice OC's card, `Center graph here` then `Open`); no
+  `In full graph` (D-2925). `data-preview-path` as slice P (D-1027 for a virtual tag). The dialog is
+  `[data-preview-popover][role="dialog"][aria-modal="false"]` named `Preview: <title>`; buttons
+  `[data-command="preview.extraAction"]` (`Center graph here`), `[data-command="preview.open"]` (`Open <title>`),
+  `[data-command="preview.close"]` (`Close preview`).
+- **One preview at a time** is the store's (v1-previews §3). `PreviewHost`'s `'column'` variant stays in slice P
+  (FR-LNK-10 AC-16 tests it) but nothing in the graph uses it.
+
+#### 20.3.3 Following the camera, closing (D-2926, D-1041)
+
+New store export (`preview/store.ts`), set by the mounted popover:
+
+```ts
+/** Re-runs the open popover's placement against its anchor's current box (no-op without a popover). */
+export function repositionPreview(): void;
+```
+
+- `GraphPage` calls `repositionPreview()` in a layout effect after every camera change (`view`), after every glide
+  frame (§20.4.7) and after a redraw, so the popover moves with its node within the frame (± 1 px). While a link inside
+  has replaced the content (D-932, D-1170) the popover keeps its place, as today.
+- In the same effect, when the open preview's anchor mark no longer intersects the canvas's visible rectangle
+  (`[data-graph-canvas]`'s client rect), `GraphPage` calls `clearSelection()` (which closes it with `'outside'`).
+- Closing clears the selection (the existing "preview closed by itself" effect): Esc and `Close preview` return the
+  focus to the node's `g` (`returnFocus`); a pointer-down outside (filter column, toolbar, heading, empty canvas) closes
+  it and the clicked control acts (slice P AC-11); a filter or live update that removes the node closes it (§6,
+  D-915); `GraphPage` closes a preview it opened when it unmounts or its centre changes (route change, AC-18 (5)).
+
+#### 20.3.4 Opening by mode, hover and focus (D-2927…D-2929)
+
+- Click mode: a click selects (R244) and shows with `origin: 'click'`. Hover mode: `graphHover(host, { grace:
+  'popover' })` as the panel, `show(..., 'hover')`, no selection; the popover area is tracked by a document
+  `pointermove` on `[data-preview-popover]` (as `GraphPanel`, `hover.area('popover', …)`); a click opens. Off: a click
+  opens. ⌥Space and ⏎ (click mode) select and show with `origin: 'key'`. Any wheel or pinch over the canvas, a drag
+  pan, a key with the focus in the graph, Esc and a click on empty canvas call `hover.cancel()` (unchanged).
+- Focus: `origin` `click` and `key` move the focus into the popover (the popover's own rule, D-924; GraphPage passes
+  no `keepFocus`); hover never does. Esc in the popover → node; a second Esc → `h1` (D-1096, unchanged).
+- Hand-over (D-2928): once the handed-over node is drawn (the existing `handed` effect), `GraphPage` selects it and
+  shows its popover with `origin: 'key'` in every preview mode; nothing is written. The `history` entry keeps
+  `handover`, so Forward does it again. A node that isn't drawn (a hidden type) selects nothing.
+- `graphHover`'s `'column'` grace and `area('canvas' | 'column')` have no caller left; the build removes them unless a
+  kept test needs them.
+
+### 20.4 The layout (`graph/layout.ts`, new `graph/room.ts`; R254; D-2912, D-2922…D-2924, D-913)
+
+#### 20.4.1 New pure module `graph/room.ts` (L1, L2)
+
+```ts
+export const ROOM_MARGIN = { full: 24, panel: 12 } as const;  // R254's fit margins
+export const FILL_MIN = 0.8;          // D-2912
+export const FILL_FROM = 5;           // D-2922: drawn nodes from which the fill is required
+export const RING_SHARE = 0.55;       // the ring's share of the room when deeper nodes are drawn (≤ 14); tunable
+export const RELAYOUT_DELAY = 150;    // D-2924, ms after the last size change
+export const GLIDE_MS = 240;          // ≤ 300 (D-2924)
+export type Rect = { l: number; t: number; r: number; b: number };
+/** The node's footprint at 100 % (layout units = px): today's `nodeBox(n, scale)` with `lw` and `lbelow` always set.
+ *  `w`, `top`, `bottom`: the mark with the centre ring; `lw`: the label's width (R243's cut, halo included, shown or
+ *  not; 0 for a tag pill); `lbelow`: gap + line height below the mark. */
+export type Footprint = { w: number; top: number; bottom: number; lw: number; lbelow: number };
+export function footprint(n: ModelNode, scale: 'full' | 'panel'): Footprint;
+export function markRect(p: Point, f: Footprint): Rect;
+export function labelRect(p: Point, f: Footprint): Rect;   // empty (l = r) for a pill
+export function footRect(p: Point, f: Footprint): Rect;    // markRect ∪ labelRect
+/** The canvas less `margin` on each side, in the canvas's coordinates (0,0 top left). */
+export function roomOf(size: { width: number; height: number }, margin: number): Rect;
+/** §20.4.3: the ellipse's radii for the depth-1 footprints `ring` (AF-2). */
+export function ringRadii(room: Rect, ring: Footprint[], deeper: boolean): { rx: number; ry: number };
+/** R254's measure: the union of `boxes` as fractions of the canvas's width and height, and whether it lies inside the
+ *  canvas less `margin` (± 0.5 px). */
+export function fillOf(boxes: Rect[], canvas: Rect, margin: number): { width: number; height: number; inside: boolean };
+/** §20.4.7: ease-out position between `from` and `to` at `ms` after the start; `to` at `ms ≥ GLIDE_MS`. */
+export function glide(from: Point, to: Point, ms: number): Point;
+```
+
+`footprint` measures the label with the same `textWidth` as the canvas (an offscreen canvas 2D context with the
+label's font in a browser; `0.55 em` per UTF-16 unit without a DOM), so layout and drawing agree. `GraphCanvas.tsx`
+keeps exporting `nodeBox`, `screenExtent` and `shapeHalf` (android-graph's FR-GRP-01 AC-64 test imports them); `nodeBox`
+becomes `footprint` re-exported under its old name.
+
+#### 20.4.2 `layout()`
+
+```ts
+export type LayoutOpts = {
+  distance?: number;              // default 140 (§19.4.3); the panel passes 72 (D-1031)
+  charge?: number;                // default −520; the panel −150
+  scale?: 'full' | 'panel';       // marks' scale (pill heights); default 'full'
+  margin?: number;                // the room's margin; default ROOM_MARGIN[scale]
+  // removed: `bounds` (with `squeeze`) and `ringRadius`: the room rule below holds in every view.
+};
+export function layout(model: GraphModel, size: { width: number; height: number }, previous?: Map<NodeKey, Point>,
+  opts?: LayoutOpts): Map<NodeKey, Point>;   // positional signature unchanged; positions in canvas coordinates
+// Unchanged exports for `layoutAmong.ts` (GR-2, views part seven): `ringRadius`, `RING_MIN`, `seeded`, `separate`, `Point`, `SimNode`.
+```
+
+Callers: `GraphPage` `layout(model, size, keep, {})` (full, margin 24); `GraphPanel` `layout(model, size, keep,
+{ distance: 72, charge: -150, scale: 'panel' })` (margin 12); the phone `layout(model, size, keep)` unchanged (it gets
+the fill with the full view's defaults, D-2923; no label target).
+
+#### 20.4.3 Rules, and what an L1 test may assert
+
+With `room = roomOf(size, margin)`, `F(n) = footprint(n, scale)`, `c = (W/2, H/2)`, and positions from a call
+**without** `previous` unless stated:
+
+1. **Centre**: the centre at `c` (± 0.5).
+2. **Determinism**: two calls with equal inputs give equal maps (± 0.01); a different `size` may give other positions,
+   the same size always the same (FR-GRP-01 AC-72 (1)).
+3. **Room**: every node's `footRect` lies inside `room` (± 0.5), for any count. Consequence: the first-paint camera of
+   §20.4.5 is 100 % for every graph, in both views.
+4. **Ring (≤ 14 drawn nodes, `markMode === 'tile'`)**: the depth-1 nodes, in R121's order, at
+   `c + (rx·cos θk, ry·sin θk)`, θk = −90° + k·360°/n, one `(rx, ry) = ringRadii(room, F(depth-1 nodes), deeper)` (± 1 px;
+   `deeper` = a depth-2 or depth-3 node is drawn). `ringRadii` (AF-2): `rx = (room.w/2 − max lw-or-w half-width)`,
+   `ry = room.h/2 − max(top, bottom + lbelow)` over the ring's footprints, each times `RING_SHARE` when `deeper`; never
+   smaller than the radius that keeps adjacent ring marks `MARK_GAP` apart. The radii don't depend on the count n.
+   A live update keeps the radii and re-spaces the ring (AP-2265; FR-GRP-01 AC-70 (5)).
+5. **Deeper nodes (≤ 14)**: each outside the ellipse, `((x−cx)/rx)² + ((y−cy)/ry)² > 1`.
+6. **Above 14**: d3-force with the opts' `distance` / `charge`, the centre pinned, seeded (D-913), then the fill step
+   and the separation pass below.
+7. **Fill step** (fresh layouts only; ≥ `FILL_FROM` drawn nodes; free nodes only): positions are stretched about `c`
+   separately to the left, right, top and bottom (a piecewise-linear scale per half-axis) until the union of footRects
+   reaches the room's edge on each side that has a node, then clamped into the room (rule 3).
+8. **Separation** (after the forces, after the fill step): a deterministic pass in sort-key order over free nodes
+   pushes pairs apart until no node's `labelRect` intersects another node's `markRect`, no two `labelRect`s intersect
+   where the room allows it, and every pair of `markRect`s is ≥ `MARK_GAP` apart (FR-GRP-01 AC-54); bucketed by a
+   64 px grid (NFR-PERF-11, ≤ 1,000 drawn nodes); at most 50 passes; fixed nodes (the centre, the ring, kept nodes)
+   never move.
+9. **Labels clear of marks** (L1 and L2): for 5…30 drawn nodes and titles of 1…40 graphemes on a 900 × 640 canvas
+   (full), no `labelRect` meets another node's `markRect`; for the graphs of R254's two target lists (with the L1
+   fallback measure), no two `labelRect`s of object nodes intersect.
+10. **Fill** (L1, on the golden results with the real d3-force): with ≥ 5 drawn nodes, `fillOf` over every `markRect`
+    and the `labelRect`s that `labelPlan` shows (ranks from `labelRanks`, `always = [centre]`, boxes at zoom 1) is
+    ≥ 0.8 in both directions and `inside` with the view's margin.
+11. **Previous** (D-913, FR-GRP-01 AC-19, AC-20): nodes kept from `previous` keep their positions (± 0.01), the fill
+    step doesn't move them, and a layout of a result from its own positions moves nothing.
+
+The constants `RING_SHARE`, `distance`, `charge`, the fill step's and the separation's details are the contract's and
+may be tuned in this section without an owner decision as long as rules 1…11 hold.
+
+#### 20.4.4 Labels on the canvas
+
+`labels.ts` and R243's rule are unchanged (FR-GRP-05 AC-10 holds as is): the label plan hides only labels that meet a
+shown label. Labels clear of marks come from the layout (rule 8), not from the plan.
+
+#### 20.4.5 The first-paint camera (both views)
+
+`panelFit(positions, boxes, size, margin)` (§15.2) is the first-paint camera of both views: `{ zoom: panelFit(…,
+ROOM_MARGIN[view]), panX: 0, panY: 0 }` (the centre at the canvas's centre, FR-GRP-01 AC-71). With rule 3 it is
+`zoom = 1` for every fresh layout. `GraphPage` sets it on a centre, depth or filter change and after a resize relayout
+(as the panel, D-1031), not on a live update. The full view's `Fit to screen` (and `0`) returns to this camera, as the panel's `0` does
+(D-2934): D-985's fit up to 400 % goes. `perfMark('graph-ready')` stays
+where it is (two frames after the positions commit, §6, D-1127), so a test that sees the mark reads the first-paint
+camera from `data-zoom`.
+
+#### 20.4.6 Live updates that don't concern the graph
+
+```ts
+/** `viewState.ts`: false when every path is under `.tegg/` and none under `.tegg/types/`. */
+export function graphRelevant(paths: string[]): boolean;
+```
+
+`useGraphQuery` (full view, phone) and `GraphPanel` re-ask only when `graphRelevant(paths)`; the `GRAPH_YML` constants
+and their special cases go. A type file still re-asks (a new type is a new `Types` row, FR-GRP-02 AC-44 (5)). With the
+core no longer reporting `.tegg/graph.yml` (§20.7), FR-SYN-03 AC-50 holds in L6 by the core and in L5 by this rule
+(the fake core emits `vault:changed` for any path it changes).
+
+#### 20.4.7 Canvas size changes (D-2924)
+
+- While the canvas's size changes (window resize, sidebar toggle, the panel's `Resize panel` drag), the drawn
+  positions stay as they are (relative to the centre, zoom unchanged); a `ResizeObserver` restarts a
+  `RELAYOUT_DELAY` timer (window `setTimeout`) on each change.
+- When it fires: a fresh `layout(model, newSize)` (no `previous`, no `graph_neighbourhood`), then
+  `perfMark('graph-relayout')`, then the first-paint camera (§20.4.5); the nodes glide from the old to the new positions
+  with `glide()` on `requestAnimationFrame` (edges follow their nodes each frame); under `prefers-reduced-motion:
+  reduce` the new positions are set at once (no Web Animation, so `getAnimations()` is empty either way). Selection and
+  an open popover stay; the popover follows each frame (§20.3.3). `data-layout-size` changes when the relayout commits.
+- The full view's session cache `placed` (Back shows the picture it left) is keyed by centre, depth, mark mode **and**
+  `WxH`; an entry laid out for another size is laid out fresh.
+- `GraphPanel`'s layout effect gains the size dependency through this rule (it ran only on the first size before).
+- The phone keeps its rotation rule (D-3014, D-3026: a new size lays out at once with `previous` and refits); GP doesn't
+  change it.
+
+### 20.5 Commands (R255; D-918)
+
+- `shell/commands.ts`: `GraphCommandId = 'depth1' | 'depth2' | 'depth3' | 'recenter'`; `GraphStatus = { state?: … }`
+  (no `stored`, `modified`, `file`); the `graph.preset.*` block and its reasons go. `graph.depth1…3` stay listed on
+  `graph/<path>` and while the panel shows Graph; `graph.recenter` only on the route (FR-UX-03 AC-68).
+- `GraphPanelCommands.command` handles `depth1…3` only; `status()` returns `{ state }`; `presetCommand`, `cmdLayer`
+  and `noAutoFocus` go. `App.tsx`'s `graphStatus()` no longer reads presets; `onViews` goes from both views' props.
+- Phone (`phone/commands.ts`): `PHONE_GRAPH` = `['graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter']`;
+  `PHONE_GRAPH_TITLES` loses `graph.preset.apply`; `GRAPH_BARE` loses `phone.graph.preset`; `graphCommands` emits no
+  `phone.graph.preset:<n>`; `phoneGraphStatus` returns `{ types: string[] }` (ShellContext and `App.tsx` too).
+  `__TEGG_TEST__.run('graph.preset.apply')` then finds no command (FR-GRP-02 AC-47 (4)).
+
+### 20.6 Machine-local state (R255; D-2914, D-2930; amends §19.5)
+
+```ts
+type GraphViewStateDto = { depth?: 1 | 2 | 3; hiddenTypes?: string[]; sizeByLinks?: boolean };
+/** D-2855, D-2930: `prev` without `view`, `hiddenKinds` and `preset` (other unknown keys kept, §5), then `patch`. */
+export function nextGraphState(prev: Record<string, unknown> | undefined,
+  patch: Partial<Pick<GraphViewStateDto, 'depth' | 'hiddenTypes' | 'sizeByLinks'>>): GraphViewStateDto;
+```
+
+| View | Key in `ui-state.json` |
+| --- | --- |
+| Mac, right panel | `vaults[<vault path, NFC>].graph.panel` |
+| Mac, full view | `vaults[<vault path, NFC>].graph.full` (a hand-over's depth lives in the history entry only, D-1037) |
+| Phone, graph page | `vaults[<vault path, NFC>].graph.full` in the phone's private `ui-state.json` (D-3013) |
+
+- Reading: `validDepth`, `strings(hiddenTypes)`, `sizeOn` as today; a stored `preset` (and `view`, `hiddenKinds`) is
+  never read into the view. Reading writes nothing.
+- Writing: each committed change of one view (a stepper press, a depth button or radio, a type, `All`, `None`,
+  `Show all types`, `Size nodes by links`) sends one `ui_state_set` whose entry for that view is
+  `nextGraphState(stored, patch)`; the other view's entry is passed through as stored (its `preset` too, FR-GRP-02
+  AC-48 (5)). Nothing else is stored: no camera, selection, popover, canvas size or positions.
+- No `.tegg/graph.yml` access anywhere: no read, no write, no stat, no watcher special case (§20.7).
+
+### 20.7 Removals (R255; D-2913)
+
+| Where | What goes |
+| --- | --- |
+| `app/ui/src/graph/` | `PresetControl.tsx`, `presets.ts` (files deleted); `types.ts`: `GraphPresetDto`, `GraphPresetsDto`, `PresetOpDto`; `useGraphQuery.ts`: `presets`, `presetState`, `loadPresets`, `GRAPH_YML`; `GraphPage.tsx` / `GraphPanel.tsx`: the preset slots, `sideActions`, `popActions`, `presetActions`, `onRenamed`, `onViews`, the `[data-preset-layer]` checks, `GRAPH_YML` |
+| `app/ui/src/phone/` | `GraphFiltersSheet.tsx`: the preset row and its props (`presets`, `onPresets`, `onApply`, `actionsRef`); `PhoneGraphPage.tsx`: `applyPreset`, `presetActions`, the `phone.graph.preset*` and `graph.preset.apply` handling; `commands.ts` per §20.5 |
+| `app/ui/src/ipc/client.ts` | `graphPresetsGet`, `graphPresetsApply` and their type imports |
+| `app/ui/src/ipc/android.ts` | `ANDROID_EXCLUDED`'s group O row becomes `'index_related', 'trash_delete', 'trash_empty'` (its comment loses `graph_presets_get`); GR-2's `graph_among` row unchanged |
+| `app/ui/src/i18n/catalog.ts` | R256's removed keys (§20.8) |
+| `app/src-tauri/src/shellg3.rs` | the file and `mod shellg3` |
+| `app/src-tauri/src/lib.rs` | `shellg3::graph_presets_get`, `shellg3::graph_presets_apply` in the desktop `generate_handler!`; `shellg3::graph_presets_get` in the mobile one |
+| `app/src-tauri/src/commands.rs` | both names from `DESKTOP`; `graph_presets_get` from `ANDROID` |
+| `app/src-tauri/src/mobilesync.rs` | `graph_presets_apply` from `WRITE_COMMANDS` |
+| `app/src-tauri/src/dto.rs` | `IpcError.presets` (`PresetsErrorExtra`) |
+| `app/src-tauri/build.rs` | both names and their comment |
+| `app/src-tauri/capabilities/default.json`, `android.json` | `allow-graph-presets-get`, `allow-graph-presets-apply` / `allow-graph-presets-get` |
+| `app/src-tauri/permissions/autogenerated/` | `graph_presets_get.toml`, `graph_presets_apply.toml` (deleted) |
+| `crates/tegg-core/src/` | `graph_presets.rs` (`GraphPreset`, `GraphPresets`, `PresetError`, `PresetOp`, `PresetsState`, `GRAPH_YML`, `PRESETS_VERSION`, `Core::graph_presets`, `Core::graph_presets_apply`), `CoreError::Preset`, the re-exports, the watcher's `.tegg/graph.yml` report in `apply_paths` (the "presets watcher event"). Its YAML line scanner (`blank`, `comment`, `content`, `indent`, `join`, `key_at`, `open_flow_line`, `split`, `Line`, `closing_quote`, `dash_at`, `file_eol`, `flow_end`, `insert_after`, `prelude`, `several_documents`) moves unchanged to a crate-private `yaml_lines.rs`, used by `pinned.rs` and `queries_q.rs`; `yaml_text.rs`'s header comment stops naming the file |
+| tests and fakes | `app/ui/test/fake-presets.ts` (deleted); `fake-core.ts`: the `graph_presets_get` / `graph_presets_apply` handlers, the read-only list entry, `__teggPresets`, the handle's `presetCalls()` and `presetsFail()`; `app/ui/test/phone-writes.ts`: both names; `tests/fixtures/graph-presets/expected/`, `expected-gr/` and the README's expected-file rows (`Fixture-Change:`, D-2930) |
+
+After GP, the Android command list: `commands::ANDROID` = AND-5a's list without `graph_presets_get`; RA2 group O
+(not in this version) = `graph_among`, `index_related`, `trash_delete`, `trash_empty`; neither preset name is in
+`DESKTOP`, `ANDROID`, `ANDROID_ONLY`, any group, the refused list, `WRITE_COMMANDS`, a capability or a handler. Invoking
+either from a webview answers Tauri's "command not found" error (the fake core: `Io`, `fake core: unknown command …`).
+
+### 20.8 Strings (R256; NFR-OTH-02 AC-35)
+
+- New: `graph.panel.lessDepth` `Less depth`; `graph.panel.moreDepth` `More depth`; `graph.panel.depthValue`
+  `Depth {depth}`; `graph.panel.typesHidden` `{ one: '{count} type hidden', other: '{count} types hidden' }` (plural
+  by `Intl.PluralRules`, D-133; `{count}` formatted with the region's grouping).
+- Reused: `graph.depth`, `graph.filtersButton`, `graph.panel.filtersNote`, `graph.types*`, `graph.sizeByLinks`,
+  `graph.centerHere`, slice P's `preview.open`, `preview.close`, `graph.preview.connections`, the D-982 phrases.
+- Removed: every `graph.preset.*` key, `cmd.graph.applyPreset`, `cmd.graph.savePreset`, `cmd.graph.updatePreset`,
+  `cmd.graph.revertPreset`, `cmd.graph.renamePreset`, `cmd.graph.deletePreset`, `graph.panel.trigger`,
+  `graph.panel.triggerHidden`, `graph.preview.empty`, `graph.preview.emptyNote`, `graph.preview.emptyHover`,
+  `graph.preview.emptyHoverNote`, `graph.preview.emptyOff`, `graph.preview.emptyOffNote`, and `cmd.phone.graph.preset`
+  (AF-1). Kept: `graph.panel.filters` `Depth and filters` (the phone's sheet), `graph.preview.label` `Preview` (the
+  phone's preview sheet).
+
+### 20.9 Fake core, test hooks and fixtures
+
+- **Canvas size.** Window: `page.setViewportSize` (1,440 × 980; 1,200 × 900; 800 × 500). Sidebar: the
+  `view.toggleSidebar` control. Panel: drag the `separator` `Resize panel` (`.panel-resizer`; FR-UX-02 AC-19), its
+  ←/→ keys (16 px steps), or the start option's stored `rightPanel.width` (`panelUi({ width })`). The canvas's box is
+  `[data-graph-canvas]` (full view `.graph-canvas`, panel `.graph-panel-canvas`, phone `.phone-graph-canvas`).
+- **Layout reading.** `[data-node-mark]`, `[data-graph-label][data-label-shown="true"]` and `[data-graph-canvas]` by
+  `getBoundingClientRect()` (screen); layout units from each `g[data-graph-node]`'s `translate(x y)` inside the content
+  group (centre at (0, 0)); the camera from `svg[data-zoom]`; the laid-out size from `svg[data-layout-size]`.
+- **Marks.** `core.perfMarks()`: `graph-ready` (first paint, §20.4.5) and the new `graph-relayout` (§20.4.7). Both are
+  in the panel, the full view and (`graph-ready` only) the phone.
+- **Timing.** The relayout timer, the hover delay and grace are window timers and the glide uses
+  `requestAnimationFrame` / `performance.now()`, so Playwright's `page.clock` drives them; Reduce motion by
+  `page.emulateMedia({ reducedMotion: 'reduce' })`.
+- **No `graph.yml` access (L5).** `core.calls()` (every IPC call with its arguments), `core.writes()`,
+  `core.writesTo()`, `core.files()['.tegg/graph.yml']`, `core.uiState()`; AC-46 (3) compares the `cmd` sequence of a
+  session with each fixture file against the same session without one. `core.setFile('.tegg/graph.yml', …)` and
+  `setFile('.tegg/graph 2.yml', …)` emit `vault:changed` as for any path (FR-SYN-03 AC-50).
+- **Unknown command.** `page.evaluate(() => window.__TAURI_INTERNALS__.invoke('graph_presets_get'))` (L5, the fake's
+  `invoke`) rejects; on the device (LA) through the APK's test bridge as AR-03 AC-10 does.
+- **Helpers** (`app/webkit/graph-helpers.ts`, `graph-panel-helpers.ts`; kept exports unchanged): `stepper(page)`,
+  `lessBtn(page)`, `moreBtn(page)`, `depthStatus(page)`, `filtersBtn` (panel scope), `filtersPill(page)`,
+  `filtersDialog(page)`, `previewDialog(page)` (`dialog` named `/^Preview: /`), `canvasBox(page, at?)`,
+  `zoomOf(page, at?)`, `fillOnScreen(page, at?)`, `writeTricitka(files)`; removed: `expectedText`, `expectedGrText`,
+  `presetWrites`, the `trigger` / `depthRadios` / `depthRadio` locators (with the tests that used them). `presetsText`,
+  `presetsVault`, `GRAPH_YML`, `graphYml` stay (inputs of the T1 checks; test code isn't product source).
+- **Třicítka** (graph.md part five): `writeTricitka` adds `Pages/Třicítka/Třicítka.md` (title `Třicítka`, a body
+  linking the 29 pages) and `Pages/Třicítka/Body porady o plánu NN.md` (`NN` = `01`…`29`, each title exactly 22
+  graphemes) to the vault's files; `app/test/graph-data.ts` gains the same for L1 and a directory writer for L6. Never
+  committed; the fixture README gets the section "Třicítka (slice GP)".
+- **L6** (`TEGG_TEST=1`): `ui-state.json` seeded with `graph.full` / `graph.panel` holding `preset`; `.tegg/graph.yml`
+  copied from an input; SHA-256, size, mtime (ns) and inode by `app/e2e/helpers/external.ts`; the helper process for
+  outside changes as part two; keys only to Tegg (D-799).
+
+### 20.10 Test layout (graph.md part five's proposal)
+
+| Layer | File | Criteria |
+| --- | --- | --- |
+| L1 (static) | `app/test/graph_gp_static.ac.test.ts` | FR-GRP-02 AC-46 (1): no `graph.yml` and no `graph_presets` in any file under `app/ui/src/`, `app/src-tauri/src/`, `crates/*/src/`; `presets.ts`, `PresetControl.tsx` absent |
+| L1 / L2 | `app/test/graph_gp_model.ac.test.ts` | FR-GRP-01 AC-67 (`stepDepth`), AC-69 and AC-70 (`layout`, `ringRadii`, `fillOf` with the real d3-force on the golden results and Třicítka), AC-71 (footprints; L2 fast-check of §20.4.3 rule 9), AC-72 (1) (determinism per size; `glide`, `RELAYOUT_DELAY`, `GLIDE_MS`); FR-GRP-02 AC-44 (`hiddenTypeCount`), AC-48 (5) (`nextGraphState` drops `preset`); FR-SYN-03 AC-50 (`graphRelevant`) |
+| L1 | `app/test/graph_gp_catalog.ac.test.ts` | NFR-OTH-02 AC-35 (keys, plurals, the Czech test catalog); FR-UX-03 AC-68 (1)…(3) and FR-GRP-02 AC-45 (3) (the registry; the phone's list); FR-UX-05 AC-37 (tokens) |
+| L4 | `app/src-tauri/tests/ac_graph_gp_commands.rs` | AR-03 AC-18; FR-GRP-02 AC-46 (2) (the lists of §20.7, both handlers, `build.rs`, the capability files) |
+| L5 | `app/webkit/graph_panel_gp.ac.test.ts` | FR-GRP-01 AC-67, AC-68; FR-GRP-02 AC-44, AC-45 (panel); FR-UX-03 AC-68 (2), (4), AC-69 (1)…(4); FR-UX-08 AC-41 (1), (2), (4); FR-UX-05 AC-37, NFR-OTH-02 AC-35 (panel parts) |
+| L5 | `app/webkit/graph_gp_preview.ac.test.ts` | FR-GRP-01 AC-73; FR-GRP-03 AC-14; FR-GRP-06 AC-17…AC-19; FR-LNK-12 AC-24, AC-25; FR-UX-03 AC-69 (5); FR-UX-08 AC-41 (3), (4); FR-UX-05 AC-37, NFR-OTH-02 AC-35 (full-view parts) |
+| L5 | `app/webkit/graph_gp_layout.ac.test.ts` | FR-GRP-01 AC-69…AC-72; FR-GRP-05 AC-13, AC-14 |
+| L5 | `app/webkit/graph_gp_state.ac.test.ts` | FR-GRP-02 AC-45 (full view), AC-46 (2), (3), AC-48 (1), (2), (4), (5); FR-SYN-03 AC-50; FR-SYN-06 AC-66 (write count 0); FR-STO-07 AC-21 (1), (2); FR-FMT-07 AC-45 (the fake's write log) |
+| L5p | `app/webkit/phone_graph_gp.ac.test.ts` | FR-GRP-02 AC-47 (1)…(5); FR-SYN-06 AC-67; FR-UX-03 AC-68 (1) (phone); NFR-OTH-02 AC-35 (phone keys) |
+| L6 | `app/e2e/graph_gp.ac.test.ts` | FR-GRP-02 AC-46 (4), AC-48 (relaunch); FR-SYN-03 AC-50 (helper process); FR-SYN-06 AC-66; FR-STO-07 AC-21 (3); FR-FMT-07 AC-45 (Mac); FR-UX-03 AC-69 (1)…(3) |
+| LA | `app/e2e-android/android_graph.ac.test.ts` (new cases) | FR-GRP-02 AC-47 (5), AC-48 (6); FR-SYN-06 AC-67; FR-STO-07 AC-21 (4); FR-FMT-07 AC-45 (phone); AR-03 AC-18 (device) |
+| XC | the existing `android-check` step | AR-03 AC-18 (compiles) |
+| manual | `qa/manual/` | FR-GRP-05 AC-15, FR-UX-08 AC-42 |
+
+Part five proposed the L0 rule as a `tools/qa` check; the repo's source rules are static L1 tests
+(`app/test/static_*.ac.test.ts`, run by `app-ui-test`), so `graph_gp_static` needs no new gate step and no
+`tools/qa/CONTRACT.md` change. No new `qa.config.json` step: every file falls under the app, webkit, e2e, android-e2e
+and cargo steps.
+
+### 20.11 Existing tests GP changes or deletes
+
+Each change goes in a build commit with the trailer (D-2932):
+
+`AC-Test-Change: slice GP removes graph presets, puts the full view's preview in a popover and adds the panel's depth stepper (D-2911…D-2915); approved-by: owner`
+
+Fixture changes use `Fixture-Change: slice GP no longer reads or writes .tegg/graph.yml (D-2913, D-2930)`. The test
+author confirms the list with `./verify coverage` before the build. By file (graph.md part five's table):
+
+| File | Delete (retired criteria) | Change |
+| --- | --- | --- |
+| `app/webkit/graph_presets.ac.test.ts` | the file: FR-GRP-02 AC-11…AC-24, FR-SYN-03 AC-22, AC-24, FR-SYN-06 AC-40, FR-FMT-12 AC-7, FR-UX-03 AC-29 | `fr_ux_03_ac28_*` moves to `app/webkit/graph_keyboard.ac.test.ts` (depth and `Recenter` commands only) |
+| `app/webkit/graph_panel_presets.ac.test.ts` | the file: FR-GRP-02 AC-26…AC-33, FR-SYN-03 AC-25, FR-SYN-06 AC-41 | `fr_grp_01_ac45_*` moves to `app/webkit/graph_panel.ac.test.ts` (no preset; the popover in the full view) |
+| `app/test/graph_presets.ac.test.ts`, `app/e2e/graph_presets.ac.test.ts`, `app/e2e/graph_panel_g3.ac.test.ts` | the files (every test retired) | — |
+| `crates/tegg-core/tests/ac_graph_presets.rs`, `ac_graph_presets_gr.rs`, `ac_graph_presets_props.rs`, `graph_presets_setup/mod.rs` | the files (FR-GRP-02 AC-13…AC-21, AC-39, AC-40, FR-SYN-02 AC-8, FR-SYN-03 AC-22…AC-24, FR-FMT-07 AC-27, AC-43, FR-FMT-12 AC-7, NFR-POR-01 AC-3, FR-STO-06 AC-1) | — |
+| `crates/tegg-core/tests/bug_qag3_graph_yml.rs`, `bug_l6_fr_grp_02_external_graph_yml_change_is_reported.rs`, `app/test/regress/bug_qag3_fake_presets.test.ts`, `app/webkit/bug_qag3_fr_grp_02_rename_matches_by_name_key.test.ts` | the files (regressions of removed code) | `app/webkit/bug_108_fr_grp_02_preset_click_right_after_pointer_move.test.ts` deleted too; `bug_qag3p_fr_ux_03_alert_expiry_keeps_the_users_focus.test.ts`: deleted if it only drives the preset alert, else its preset steps go; `bug_qag3p_fr_grp_01_hover_hand_over_uses_current_centre.test.ts`, `bug_qag3p_nfr_oth_02_list_rows_checked_in_pseudo_locale.test.ts`: kept unchanged (they use no preset, column or trigger locator) |
+| `app/test/graph_preview.ac.test.ts`, `app/webkit/graph.ac.test.ts` | `fr_grp_06_ac1_*` | `graph.ac.test.ts`: FR-GRP-01 AC-12, AC-27; FR-GRP-03 AC-1, AC-5; FR-GRP-06 AC-2, AC-4; FR-UX-03 AC-20; NFR-OTH-02 AC-12 (the popover, no column) |
+| `app/test/graph_gr_model.ac.test.ts`, `app/webkit/graph_gr.ac.test.ts`, `graph_panel_gr.ac.test.ts`, `app/e2e/graph_gr.ac.test.ts` | `fr_grp_02_ac38_*`…`fr_grp_02_ac41_*`, `fr_fmt_07_ac43_*` | FR-GRP-01 AC-52 (ellipse), AC-55 (4), AC-56; FR-GRP-02 AC-36; FR-GRP-05 AC-8 (4); FR-SYN-06 AC-62; FR-UX-03 AC-64; NFR-OTH-02 AC-31 |
+| `app/test/graph_layout.ac.test.ts` | — | FR-GRP-01 AC-20's ring check (AF-3) |
+| `app/webkit/graph_live.ac.test.ts`, `graph_v094.ac.test.ts`, `graph_hover.ac.test.ts`, `graph_keyboard.ac.test.ts`, `app/test/graph_keyboard.ac.test.ts` | `fr_lnk_12_ac10_*` | FR-GRP-01 AC-21, AC-47, AC-48; FR-GRP-06 AC-5, AC-11, AC-12; FR-LNK-12 AC-9, AC-11, AC-12, AC-21; FR-UX-03 AC-24, AC-26, AC-27 |
+| `app/webkit/graph_panel.ac.test.ts`, `graph_panel_live.ac.test.ts`, `app/test/graph_panel_model.ac.test.ts`, `app/e2e/graph_panel.ac.test.ts` | — | FR-GRP-01 AC-28, AC-31, AC-35, AC-37, AC-38, AC-42, AC-43; FR-GRP-02 AC-7, AC-8; FR-NAV-05 AC-2; FR-UX-03 AC-21; NFR-OTH-02 AC-13 (graph-panel.md) |
+| `app/webkit/graph_panel_hover.ac.test.ts`, `graph_panel_keyboard.ac.test.ts`, `app/test/graph_panel_g3.ac.test.ts`, `graph_panel_catalog.ac.test.ts` | `fr_ux_03_ac38_*` | FR-LNK-12 AC-16; FR-UX-03 AC-35…AC-37; NFR-OTH-02 AC-15 (graph-panel-g3.md) |
+| `app/webkit/graph_themes.ac.test.ts`, `graph_themes_g3.ac.test.ts`, `graph_panel_themes_g3.ac.test.ts`, `app/test/graph_catalog.ac.test.ts`, `graph_catalog_g3.ac.test.ts`, `graph_gr_catalog.ac.test.ts` | — | FR-UX-05 AC-15, AC-17, AC-18; FR-UX-03 AC-20, AC-28; NFR-OTH-02 AC-12, AC-14, AC-15, AC-31 |
+| `app/webkit/phone_graph.ac.test.ts`, `phone_graph_sheets.ac.test.ts`, `phone_graph_quality.ac.test.ts`, `phone_graph_touch.ac.test.ts`, `app/test/phone_graph.ac.test.ts` | android-graph.md FR-GRP-02 AC-43 | android-graph.md FR-GRP-02 AC-42, FR-UX-04 AC-14, FR-UX-03 AC-67, AR-03 AC-17, FR-UX-05 AC-36, NFR-OTH-02 AC-34, FR-SYN-06 AC-65, FR-STO-07 AC-20 |
+| `app/e2e-android/android_graph.ac.test.ts`, `android_graph_sync.ac.test.ts`, `android_shell.ac.test.ts`, `app/src-tauri/tests/ac_android_graph.rs`, `ac_android_commands.rs`, `app/test/android_platform.ac.test.ts`, `android_edit.ac.test.ts`, `android_phone.ac.test.ts`, `app/webkit/phone_edit_quality.ac.test.ts`, `phone_quality.ac.test.ts` | — | android-graph.md AR-03 AC-17, FR-SYN-06 AC-65, FR-STO-07 AC-20, FR-SYN-03 AC-49; android-shell.md AR-03 AC-9, AC-10; android-edit.md AR-03 AC-15, FR-UX-03 AC-60 (names leave the lists) |
+| `app/webkit/previews_v094_default.ac.test.ts`, `previews_cards.ac.test.ts`, `app/e2e/previews_v094.ac.test.ts`, `app/webkit/bug_112b_…` | — | previews.md FR-SYN-06 AC-42 (`graph_presets_apply` leaves the write list), FR-LNK-10 AC-18 (the full view's popover) |
+
+### 20.12 Contract points (GP; decided D-2933, D-2934, BRD v1.390)
+
+| # | Question | Options | Recommendation |
+| --- | --- | --- | --- |
+| CP-1 | **The full view's popover when neither side of the mark has 380 px** (D-2926 says "never covering the mark"; at 800 × 500 with the sidebar closed, a node near the canvas's middle has about 360 px on each side). | (a) Open on the side with more room, narrowed to that room (8 px from the mark and from the window), never below 280 px; below that, clamp 8 px inside the window (it may then cover the mark). (b) Keep slice P's clamp: 380 px, shifted inside the window, covering the mark. (c) Narrow down to any width. | **(a)**: the mark stays visible at every supported window size, and the stored width (D-922) isn't changed by it. **Decided (a), D-2933** (§20.3.2). |
+| CP-2 | **`Fit to screen` in the full view.** D-985's fit zooms up to 400 % to fit the drawing; with GP's layout the drawing already fills the room at 100 %, so Fit gives 100…104 % depending on the labels, and FR-GRP-05 AC-13 asks for exactly 100 % "after `Fit to screen`". | (a) `Fit to screen` returns to the first-paint camera (§20.4.5: ≤ 100 %, the centre at the canvas's centre), as the panel's `0` (D-1133). (b) Keep D-985's fit; AC-13's "after `Fit to screen`" clause is dropped. | **(a)**: one meaning of "fit" in both views, and it is what AC-13 asks. **Decided (a), D-2934** (§20.4.5). |
+
+Contract choices (no owner decision needed): the full view anchors the popover to the mark and reuses GR-2's `beside`
+placement rather than a new mode; slice P keeps its `'column'` host for FR-LNK-10 AC-16; `repositionPreview` is one new
+store export; the layout's room rule replaces the panel's `bounds` / `squeeze` in every view, so the first-paint camera
+is 100 % by construction; the camera resets on a centre, depth or filter change in the full view as in the panel; live
+updates ignore `.tegg/` paths outside `.tegg/types/`; the core's YAML line scanner keeps its code under a new module
+name; the L0 rule is a static L1 test; the stepper's `data-command`s are control ids.
+
+### 20.13 AC fix points (GP; accepted as proposed, D-2935, BRD v1.390; applied to graph.md part five)
+
+| # | Where | Problem | Proposed wording |
+| --- | --- | --- | --- |
+| AF-1 | graph.md R255 (commands row), R256 (removed keys), FR-UX-03 AC-68 (1) | The phone's own preset commands `phone.graph.preset` and `phone.graph.preset:<n>` (title key `cmd.phone.graph.preset`, `Graph: Choose a preset`) aren't named; "no `graph.preset.*` id" doesn't cover them. | R255: "… `graph.preset.*`; the phone's `phone.graph.preset` and `phone.graph.preset:<n>`"; R256 removed keys add `cmd.phone.graph.preset`; AC-68 (1): "The registry has no `graph.preset.*` id; the phone's command list has none and no `phone.graph.preset` or `phone.graph.preset:<n>`." |
+| AF-2 | graph.md R254 "Ring", FR-GRP-01 AC-69 (last sentence), FR-GRP-05 AC-14 | With `rx`, `ry` from the canvas only, `rx` must leave room for the widest possible label (22 graphemes, about 140 px), so in the panel's 236 px room `rx` ≈ 48 px. Plán's ring then puts Zápis z porady and Zaplatit fakturu (k = 1 and 8, ±50° from the top) on one row about 62 px apart, while their labels need about 85 px: one hides, and AC-14 (every depth-1 label at 288 px) fails. Radii from the ring's own footprints give `rx` ≈ 75 px (about 96 px apart), which fits. | R254 Ring: "`rx` and `ry` follow the canvas's width and height less the widest depth-1 footprint (mark and label box), times a fixed share when deeper nodes are drawn; they don't depend on the count". AC-69 last sentence: "… the neighbours sit on the ellipse of AC-70 (one `rx`, one `ry`, ± 1 px) and the radii are those `ringRadii` gives for that canvas and those footprints (the same rule as with 5 or more nodes)". D-2922's "keeps the radii it would have with 5" holds: the count is not an input. |
+| AF-3 | graph.md part five, "Existing criteria GP retires or changes" | FR-GRP-01 AC-20 is listed as not changing, but its L1 test (`app/test/graph_layout.ac.test.ts`) checks the re-spaced ring of 10 by equal distance from the centre (R245's circle), which R254's ellipse breaks. | Add a row: "FR-GRP-01 AC-20 (the ring of 10 after Osamělá joins: equal distance) — changed: on R254's ellipse, same `rx` and `ry` (± 1 px) — D-2912 — FR-GRP-01 AC-70 (5)". |
