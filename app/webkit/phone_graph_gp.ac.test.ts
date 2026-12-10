@@ -50,6 +50,10 @@ test('fr_grp_02_ac47_phone_sheet_without_presets', async ({ page }) => {
   await tapGraph(page);
   await waitNodes(page, 10);
   const before = await fileStateOf(core);
+  // D-2940 BP-a (AC-Test-Change, approved by the owner): Rozpočet's preview sheet opens before `Filters`, so it lies
+  // under the modal sheet for (3) and no tap lands on the modal sheet's scrim (which closes it, §10.1).
+  await tapNode(page, P.rozpocet);
+  await sheetShows(page, 'Rozpočet 2027');
   // (1)
   await (await must(filtersButton(page), '`Filters`')).click();
   const sh = await must(filtersSheet(page), '(1) the dialog `Depth and filters`');
@@ -73,7 +77,6 @@ test('fr_grp_02_ac47_phone_sheet_without_presets', async ({ page }) => {
   assert.deepEqual(full?.hiddenTypes, ['tag'], '(2) graph.full.hiddenTypes ["tag"]');
   assert.ok(full && !('preset' in full), '(2) no preset key');
   // (3) Back: the sheet, then the preview sheet, then the route
-  await tapNode(page, P.rozpocet).catch(() => undefined);
   await systemBack(page);
   assert.equal(await eventually(() => filtersSheet(page).count(), (n) => n === 0, 2000), 0, '(3) Back closes the filters sheet');
   if (!(await previewSheet(page).count())) { await tapNode(page, P.rozpocet); await sheetShows(page, 'Rozpočet 2027'); }

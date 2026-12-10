@@ -356,7 +356,18 @@ async function tour(browser: Browser, page: Page, core: PhoneHandle) {
   }, 'none');
   // every kind of node's sheet, Dlouhý záznam's body, Center graph here twice, Open, Back
   await step('sheets', async () => {
-    for (const k of [P.rozpocet, P.den, P.graf, 'tag:účty', 'tag:nápad', P.ukol, P.plan, DLOUHY]) { await tapNode(page, k); await sleep(250); }
+    // D-2940 BP-b (AC-Test-Change, approved by the owner): a node the open preview sheet covers is tapped after closing
+    // the sheet and `Fit`, as D-3036 BP-4, so the tap never lands on the sheet (a real touch clicks its controls).
+    for (const k of [P.rozpocet, P.den, P.graf, 'tag:účty', 'tag:nápad', P.ukol, P.plan, DLOUHY]) {
+      const sh = await previewSheet(page).boundingBox().catch(() => null);
+      if (sh && (await markRect(page, k)).bottom > sh.y) {
+        await systemBack(page);
+        await (await must(zoomButton(page, 'Fit to screen'), 'Fit to screen')).click();
+        await sleep(200);
+      }
+      await tapNode(page, k);
+      await sleep(250);
+    }
     await previewSheet(page).locator('[data-sheet-body]').evaluate((e) => { (e as HTMLElement).scrollTop = 600; });
     // D-3036 BP-4 (AC-Test-Change, approved by the owner): close the sheet and Fit, so Rozpočet isn't under the sheet.
     await systemBack(page);
