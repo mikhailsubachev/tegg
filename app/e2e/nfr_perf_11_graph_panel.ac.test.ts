@@ -12,7 +12,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { EXE, generateVault, lastRequestToReady, mostLinked, p95, panelCentre, readMarks } from './perf_graph.ts';
-import { appiumDown, end, need, needInGroup, session, sleep, support, testEnv, waitFor } from './helpers/capture.ts';
+import { appiumDown, end, need, session, sleep, support, testEnv, waitFor } from './helpers/capture.ts';
 
 after(appiumDown);
 process.on('exit', appiumDown);
@@ -35,13 +35,15 @@ test('nfr_perf_11_ac3_panel_depth_two_under_225_ms', { timeout: 60 * 60_000 }, a
     d = await session(testEnv(support(tmp, { ui: panelUi }), log, { TEGG_VAULT: vault!, TEGG_ROUTE: route }));
     assert.ok(await waitFor(() => readMarks(log).some((m) => m.mark === `route-ready:${route}`), 60_000), `${route} shown`);
     assert.ok(await waitFor(() => readMarks(log).some((m) => m.mark === 'graph-ready'), 20_000), 'the panel drew its first graph (graph-ready)');
-    await (await need(d, 'Depth and filters', 5000)).click();
+    // D-2941: slice GP moved depth out of the popover onto the toolbar's `Less depth`/`More depth` stepper
     const times: number[] = [];
     for (let i = 0; i < 20; i++) {
-      await (await needInGroup(d, 'Depth', '1')).click();
-      assert.ok(await waitFor(() => lastRequestToReady(log) !== null, 10_000), `run ${i}: depth 1 painted`);
+      const from1 = readMarks(log).length; // D-2942: the depth-1 wait starts at its own click
+      await (await need(d, 'Less depth', 5000)).click();
+      // D-2942: the first run starts at depth 1, so its depth-1 click starts no load
+      if (i > 0) assert.ok(await waitFor(() => lastRequestToReady(log, from1) !== null, 10_000), `run ${i}: depth 1 painted`);
       const from = readMarks(log).length;
-      await (await needInGroup(d, 'Depth', '2')).click();
+      await (await need(d, 'More depth', 5000)).click();
       assert.ok(await waitFor(() => lastRequestToReady(log, from) !== null, 10_000), `run ${i}: graph-request → graph-ready at depth 2 in the panel`);
       times.push(lastRequestToReady(log, from)!);
     }
@@ -53,9 +55,8 @@ test('nfr_perf_11_ac3_panel_depth_two_under_225_ms', { timeout: 60 * 60_000 }, a
     const route2 = `note/${top}`;
     d = await session(testEnv(support(tmp, { ui: panelUi, name: 'support-top' }), log2, { TEGG_VAULT: vault!, TEGG_ROUTE: route2 }));
     if (await waitFor(() => readMarks(log2).some((m) => m.mark === `route-ready:${route2}`), 60_000)) {
-      await (await need(d, 'Depth and filters', 5000)).click();
       const from = readMarks(log2).length;
-      await (await needInGroup(d, 'Depth', '2')).click();
+      await (await need(d, 'More depth', 5000)).click(); // D-2941: depth 2 by the toolbar's stepper
       if (await waitFor(() => lastRequestToReady(log2, from) !== null, 20_000)) console.log(`NFR-PERF-11 AC-3: Too many state around ${top} (outside the target) ${lastRequestToReady(log2, from)!.toFixed(0)} ms`);
       else console.log(`NFR-PERF-11 AC-3: Too many state around ${top}: no graph-ready mark within 20 s`);
     }

@@ -63,12 +63,14 @@ test('fr_ux_04_ac13_graph_page_frame', async () => {
   ready();
   const vault = pushGraphVault();
   const { v } = await launchPhone(vault, { TEGG_ROUTE: `note/${P.plan}` }, views);
+  await titleIs(v, 'Plán čtvrtletí'); // D-2941: the note is shown before Graph is tapped
   await openGraph(v, 10);
   const f = systemFrames();
   const wv = webViewRect();
   const d = await v.eval<number>('devicePixelRatio');
-  const bar = await cssRect(v, 'header[role="banner"]');
-  const nav = await cssRect(v, FRAME);
+  // D-2941: the app bar is its title row; the bottom bar ends at its buttons' lowest edge
+  const bar = await cssRect(v, 'header[role="banner"] h1');
+  const nav = await v.eval<{ bottom: number }>(`({ bottom: Math.max(...[...document.querySelectorAll('${FRAME} button')].map((b) => b.getBoundingClientRect().bottom)) })`);
   assert.ok(bar && nav, 'the app bar and the bottom bar are drawn');
   if (f.status) assert.ok(wv.top + bar!.top * d >= f.status.bottom - 1, `the app bar sits below the status bar (${wv.top + bar!.top * d} vs ${f.status.bottom})`);
   if (f.nav) assert.ok(wv.top + nav!.bottom * d <= f.nav.top + 1, `the bottom bar sits above the navigation bar (${wv.top + nav!.bottom * d} vs ${f.nav.top})`);
@@ -142,6 +144,7 @@ test('fr_grp_01_ac61_depth_remembered_per_vault_on_the_phone', async () => {
   ready();
   const vault = pushGraphVault();
   const { v } = await launchPhone(vault, { TEGG_ROUTE: `note/${P.plan}` }, views);
+  await titleIs(v, 'Plán čtvrtletí'); // D-2941: the note is shown before Graph is tapped
   await openGraph(v, 10);
   await clickDepth(v, 2);
   assert.equal((await eventually(() => nodeKeys(v), (k) => k.length === 19, 5000)).length, 19, 'depth 2 draws 19 nodes');
@@ -236,13 +239,16 @@ test('fr_grp_07_ac7_size_by_links_on_the_phone', async () => {
   const vault = pushGraphVault({ hub: true });
   const { v } = await launchPhone(vault, { TEGG_ROUTE: 'graph/Pages/Hub/Paprsek 01.md' }, views);
   await eventually(() => nodeKeys(v), (k) => k.length === 5, 10_000);
-  const steps = () => v.eval<string[]>(`[...document.querySelectorAll('[data-graph-node]:not([data-centre="true"])')].map((g) => g.getAttribute('data-size-step') ?? '')`);
+  // D-2941: the centre is skipped by its size step, and Size nodes by links lives in the Filters sheet
+  const steps = () => v.eval<string[]>(`[...document.querySelectorAll('[data-graph-node]:not([data-size-step="centre"])')].map((g) => g.getAttribute('data-size-step') ?? '')`);
   assert.ok((await steps()).some((s) => s !== 'default'), 'size by links on by default');
-  await v.click('[data-command="phone.graph.sizeByLinks"]');
+  await tapEl(v, '[data-command="phone.graph.filters"]');
+  assert.ok(await v.waitFor(FILTERS, 3000), 'the Depth and filters sheet opens');
+  await v.click(`${FILTERS} [data-command="phone.graph.sizeByLinks"]`);
   assert.equal(await eventually(() => uiStateGraph(vault)?.full?.sizeByLinks, (x) => x === false, 3000), false, 'ui-state.json: sizeByLinks false');
   const c = await coldStart(vault, 'graph/Pages/Hub/Paprsek 01.md');
   await eventually(() => nodeKeys(c), (k) => k.length === 5, 10_000);
-  const s2 = await c.eval<string[]>(`[...document.querySelectorAll('[data-graph-node]:not([data-centre="true"])')].map((g) => g.getAttribute('data-size-step') ?? '')`);
+  const s2 = await c.eval<string[]>(`[...document.querySelectorAll('[data-graph-node]:not([data-size-step="centre"])')].map((g) => g.getAttribute('data-size-step') ?? '')`);
   assert.ok(s2.length === 4 && s2.every((s) => s === 'default'), `after a cold start every non-centre node is default: ${s2}`);
   void HUB;
 });
@@ -264,9 +270,12 @@ test('fr_nav_03_ac20_back_through_the_graph', async () => {
     await subtitleIs(v, 'Rozpočet 2027 · 7 objects');
     // a horizontal drag over the canvas pans and never navigates
     const canvas = await cssRect(v, '[data-graph-canvas]');
-    await swipeOn(v, { x: canvas!.left + 20, y: canvas!.top + canvas!.height / 2 }, 200, 0, 300);
+    // D-2941: the drag starts 60 px in, outside Android's Back gesture, and pans back afterwards
+    await swipeOn(v, { x: canvas!.left + 60, y: canvas!.top + canvas!.height / 2 }, 200, 0, 300);
     await sleep(400);
     assert.equal(await subtitle(v), 'Rozpočet 2027 · 7 objects', `${backBy}: a horizontal drag doesn't navigate`);
+    await swipeOn(v, { x: canvas!.left + 260, y: canvas!.top + canvas!.height / 2 }, -200, 0, 300);
+    await sleep(400);
     await tapEl(v, '[data-command="phone.graph.filters"]');
     assert.ok(await v.waitFor(FILTERS, 3000), `${backBy}: Filters`);
     back();
@@ -293,7 +302,7 @@ test('fr_ux_08_ac39_talkback_names_every_node', async () => {
   const { v } = await launchPhone(vault, { TEGG_ROUTE: `graph/${P.plan}` }, views);
   await eventually(() => nodeKeys(v), (k) => k.length === 10, 8000);
   await sleep(800);
-  const xml = uiDump();
+  const xml = await eventually(async () => uiDump(), (d) => /centre of the graph/.test(d), 5000, 300); // D-2941: retry the dump
   const nodes = [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]);
   const attr = (n: string, a: string) => (new RegExp(`${a}="([^"]*)"`).exec(n)?.[1] ?? '').replace(/&amp;/g, '&').replace(/&quot;/g, '"');
   const names = nodes.map((n) => ({ text: attr(n, 'text') || attr(n, 'content-desc'), clickable: attr(n, 'clickable'), focusable: attr(n, 'focusable') }));
@@ -316,13 +325,14 @@ test('ar_03_ac17_graph_commands_on_android', async () => {
   const yml = fileState(`${vault}/.tegg/graph.yml`);
   const { v, pid } = await launchPhone(vault, { TEGG_ROUTE: 'inbox' }, views);
   await sleep(1500);
-  const res = await v.invoke<{ nodes?: unknown[] }>('graph_neighbourhood', { req: { centre: P.plan, depth: 1, hiddenTypes: [], cap: 60, showAll: false } }).catch((e) => ({ error: String(e) }));
-  assert.equal((res as { nodes?: unknown[] }).nodes?.length, 10, `graph_neighbourhood answers Plán's 10 nodes: ${JSON.stringify(res).slice(0, 200)}`);
+  // D-2941: invoke answers {ok, v}
+  const res = await v.invoke<{ ok: boolean; v?: { nodes?: unknown[] } }>('graph_neighbourhood', { req: { centre: P.plan, depth: 1, hiddenTypes: [], cap: 60, showAll: false } }).catch((e) => ({ error: String(e) }));
+  assert.equal((res as { v?: { nodes?: unknown[] } }).v?.nodes?.length, 10, `graph_neighbourhood answers Plán's 10 nodes: ${JSON.stringify(res).slice(0, 200)}`);
   // Slice GP (AR-03 AC-17 changed to AC-18; D-2913; AC-Test-Change approved by the owner): graph_presets_get and
   // graph_presets_apply are gone, so both return an error like graph_among.
   for (const [cmd, args] of [['graph_presets_get', {}], ['graph_presets_apply', { op: { kind: 'save', name: 'X', state: { hiddenTypes: [] } } }], ['graph_among', { req: { paths: [P.plan] } }]] as const) {
     let failed = false;
-    try { await v.invoke(cmd, args as Record<string, unknown>); } catch { failed = true; }
+    try { failed = !(await v.invoke<{ ok: boolean }>(cmd, args as Record<string, unknown>)).ok; } catch { failed = true; } // D-2941: {ok:false} is the error
     assert.ok(failed, `${cmd} returns an error on Android`);
   }
   assert.deepEqual(fileState(`${vault}/.tegg/graph.yml`), yml, '.tegg/graph.yml untouched');

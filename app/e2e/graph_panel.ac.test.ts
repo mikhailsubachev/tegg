@@ -22,9 +22,9 @@ after(appiumDown);
 process.on('exit', appiumDown);
 
 const graphReady = (log: string, ms = 5000) => waitFor(() => marks(log).includes('graph-ready'), ms);
-/** Opens the panel's `Depth and filters` popover. */
+/** Opens the panel's `Depth and filters` popover. D-2941: slice GP's toolbar button is `Filters`. */
 async function popover(d: Awaited<ReturnType<typeof launchOn>>) {
-  await (await need(d, 'Depth and filters', 5000)).click();
+  await (await need(d, 'Filters', 5000)).click();
   await sleep(200);
 }
 
@@ -38,8 +38,7 @@ test('fr_grp_01_ac31_panel_depth_default_and_remembered', { timeout: 300_000 }, 
     const d = await launchOn(c, noteRoute(PLAN));
     assert.ok(await graphReady(c.log), 'the panel draws Plán\'s graph (graph-ready)');
     assert.ok(await textShown(d, '10 objects · click a node to preview', 3000), 'depth 1 by default');
-    await popover(d);
-    await (await needInGroup(d, 'Depth', '2')).click();
+    await (await need(d, 'More depth', 5000)).click(); // D-2941: depth 2 by the toolbar's stepper
     assert.ok(await textShown(d, '19 objects · click a node to preview', 3000), 'depth 2: 19 objects');
     assert.ok(await waitFor(() => graphStateOf(c.sup, c.vault, 'panel')?.depth === 2, 3000), `ui-state.json: graph.panel.depth 2 (${JSON.stringify(uiStateOf(c.sup)?.vaults)})`);
     assert.equal(graphStateOf(c.sup, c.vault, 'full'), null, 'graph.full is not created');
@@ -55,8 +54,7 @@ test('fr_grp_01_ac36_cmd_shift_g_uses_the_panel_when_it_shows_the_graph', { time
   const c = freshGraph('ac36', { ui: {} });
   try {
     let d = await launchOn(c, noteRoute(PLAN));
-    await popover(d);
-    await (await needInGroup(d, 'Depth', '2')).click();
+    await (await need(d, 'More depth', 5000)).click(); // D-2941: depth 2 by the toolbar's stepper
     assert.ok(await textShown(d, '19 objects · click a node to preview', 3000), 'the panel at depth 2');
     press('escape');
     press('g', ['command', 'shift']);
@@ -139,8 +137,7 @@ test('fr_nav_05_ac3_graph_tab_remembered', { timeout: 300_000 }, async () => {
     await (await need(d, 'Graph', 5000)).click();
     assert.ok(await textShown(d, '10 objects · click a node to preview', 3000), 'the Graph tab shows Plán\'s graph');
     assert.ok(await waitFor(() => uiStateOf(c.sup)?.rightPanel?.tab === 'graph', 3000), 'rightPanel.tab: graph stored');
-    await popover(d);
-    await (await needInGroup(d, 'Depth', '2')).click();
+    await (await need(d, 'More depth', 5000)).click(); // D-2941: depth 2 by the toolbar's stepper
     assert.ok(await waitFor(() => graphStateOf(c.sup, c.vault, 'panel')?.depth === 2, 3000), 'graph.panel.depth 2 stored');
     await quit(c);
     d = await launchOn(c, noteRoute(PLAN));
@@ -159,8 +156,9 @@ test('fr_syn_06_ac39_panel_graph_tour_writes_nothing', { timeout: 900_000 }, asy
     const uiBefore = lstatSync(join(c.sup, 'ui-state.json')).ino;
     const d = await launchOn(c, noteRoute(PLAN));
     assert.ok(await textShown(d, '10 objects · click a node to preview', 5000), 'Plán in the panel');
+    // D-2941: depth 2, 3, 2, 1 by the toolbar's stepper, then the Filters popover for the types
+    for (const b of ['More depth', 'More depth', 'Less depth', 'Less depth']) { await (await need(d, b, 3000)).click(); await sleep(250); }
     await popover(d);
-    for (const n of ['2', '3', '1']) await (await needInGroup(d, 'Depth', n)).click();
     for (const t of ['Pages', 'Tasks', 'Quick Notes', 'Daily Notes', 'Cesty', 'Osoby', 'Projekty', 'Schůzky', 'Images', 'PDFs', 'Tags', 'recept']) {
       await (await needStarting(d, 'Types', t)).click();
       await (await needStarting(d, 'Types', t)).click();
@@ -193,9 +191,7 @@ test('fr_syn_06_ac39_panel_graph_tour_writes_nothing', { timeout: 900_000 }, asy
       const di = await launchOn(c, route);
       await sleep(800);
       if (route.includes('Rozcestník')) {
-        await popover(di);
-        await (await needInGroup(di, 'Depth', '2')).click();
-        press('escape');
+        await (await need(di, 'More depth', 5000)).click(); // D-2941: depth 2 by the toolbar's stepper
         await (await need(di, 'Depth 1 · 41', 5000)).click();
         await sleep(500);
       }

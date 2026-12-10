@@ -12,7 +12,7 @@ import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFil
 import { join } from 'node:path';
 import { focusedLabel } from './helpers/import.ts';
 import { EXE, REPO, appiumDown, palette, changedPaths, marks, need, press, ready, shown, sleep, support, tmp, tree, waitFor } from './helpers/capture.ts';
-import { PLAN, cleanupGraph, external, externalWrite, graphCopy, graphRoute, graphStateOf, launchOn, noteRoute, quit, uiStateOf, type GraphCtx } from './helpers/graph.ts';
+import { PLAN, cleanupGraph, external, externalWrite, graphCopy, graphRoute, graphStateOf, launchOn, needStarting, noteRoute, quit, uiStateOf, type GraphCtx } from './helpers/graph.ts';
 
 after(appiumDown);
 process.on('exit', appiumDown);
@@ -57,7 +57,7 @@ test('fr_grp_02_ac46_graph_yml_never_read_or_written', { timeout: 600_000 }, asy
       assert.ok(await graphReady(c), 'the panel draws Plán\'s graph');
       await stepMore(d);
       await (await need(d, 'Filters', 3000)).click();
-      await (await need(d, 'Tags 2', 3000)).click();
+      await (await needStarting(d, 'Types', 'Tags')).click(); // D-2941: the row by its prefix (`Tags 5` at depth 2)
       press('escape');
       press('g', ['command', 'shift']);
       await sleep(1000);
@@ -86,29 +86,34 @@ test('fr_grp_02_ac48_latest_setup_per_graph_across_restarts', { timeout: 600_000
     assert.ok(await graphReady(c), 'the panel on Plán');
     await stepMore(d);
     await (await need(d, 'Filters', 3000)).click();
-    await (await need(d, 'Tags 2', 3000)).click();
+    await (await needStarting(d, 'Types', 'Tags')).click(); // D-2941: the row by its prefix (`Tags 5` at depth 2)
     await (await need(d, 'Size nodes by links', 3000)).click();
     press('escape');
     assert.ok(await waitFor(() => JSON.stringify(panelOf(c)) === JSON.stringify({ depth: 2, hiddenTypes: ['tag'], sizeByLinks: false }), 3000), `(1) graph.panel: ${JSON.stringify(panelOf(c))}`);
     assert.equal(fullOf(c), null, '(1) no graph.full');
-    press('\\', ['command']);
+    press('backslash', ['command']); // D-2941: the helper's key name
     await sleep(400);
     press('g', ['command', 'shift']);
     await sleep(1200);
     await (await need(d, '3', 3000)).click();
     await sleep(500);
-    await (await need(d, 'Projekty 1', 3000)).click().catch(async () => (await need(d, 'Projekty', 3000)).click());
+    await (await needStarting(d, 'Types', 'Projekty')).click(); // D-2941: the row by its prefix
     assert.ok(await waitFor(() => fullOf(c)?.depth === 3 && JSON.stringify(fullOf(c)?.hiddenTypes) === '["projekt"]', 3000), `(2) graph.full: ${JSON.stringify(fullOf(c))}`);
     assert.deepEqual(panelOf(c), { depth: 2, hiddenTypes: ['tag'], sizeByLinks: false }, '(2) graph.panel unchanged');
-    const ui0 = readFileSync(join(c.sup, 'ui-state.json'), 'utf8');
+    // D-2941: the panel was closed by ⌘\ before the quit, so it is reopened after the relaunch (which writes
+    // rightPanel.open); "(3) wrote nothing" compares the graph state only.
+    const graphOf = () => JSON.stringify(uiStateOf(c.sup)?.vaults?.[realpathSync(c.vault).normalize('NFC')]?.graph ?? null);
+    const g0 = graphOf();
     await quit(c);
     d = await launchOn(c, noteRoute(PLAN));
+    press('backslash', ['command']);
     assert.ok(await graphReady(c), '(3) after a relaunch');
     assert.ok(await shown(d, 'Depth 2', 3000), '(3) the panel shows `Depth 2`');
     press('g', ['command', 'shift']);
     await sleep(1500);
-    assert.ok(await shown(d, 'Tags 2', 3000) || await shown(d, 'Tags', 1000), '(3) the full view: Tags shown (its own filters)');
-    assert.equal(readFileSync(join(c.sup, 'ui-state.json'), 'utf8'), ui0, '(3) the hand-over and the relaunch wrote nothing (D-1037)');
+    // D-2941: the Tags row at depth 2 is `Tags 5`; found by its prefix
+    assert.ok(await shown(d, 'Tags 5', 3000) || await needStarting(d, 'Types', 'Tags', 1000).then(() => true, () => false), '(3) the full view: Tags shown (its own filters)');
+    assert.equal(graphOf(), g0, '(3) the hand-over and the relaunch wrote no graph state (D-1037)');
     // FR-STO-07 AC-21 (1), (2)
     const g = uiStateOf(c.sup)?.vaults?.[realpathSync(c.vault).normalize('NFC')]?.graph ?? {};
     assert.deepEqual(Object.keys(g).sort(), ['full', 'panel'], 'FR-STO-07 AC-21 (1): exactly full and panel');
@@ -168,7 +173,7 @@ async function macTour(c: GraphCtx) {
   await sleep(1200);
   for (const n of ['2', '3', '1']) { await (await need(d, n, 3000)).click(); await sleep(400); }
   await (await need(d, 'Zoom in', 3000)).click(); await (await need(d, 'Zoom out', 3000)).click();
-  press('[', ['command']);
+  press('lbracket', ['command']); // D-2941: the helper's key name
   await sleep(600);
   await quit(c);
   d = await launchOn(c, graphRoute(PLAN));

@@ -32,8 +32,10 @@ test('nfr_perf_11_ac1_depth_two_under_225_ms', { timeout: 60 * 60_000 }, async (
     assert.ok(await waitFor(() => readMarks(log).some((m) => m.mark === `route-ready:${route}`), 60_000), `${route} shown`);
     const times: number[] = [];
     for (let i = 0; i < 20; i++) {
+      const from1 = readMarks(log).length; // D-2942: the depth-1 wait starts at its own click
       await (await needInGroup(d, 'Depth', '1')).click();
-      assert.ok(await waitFor(() => lastRequestToReady(log) !== null, 10_000), `run ${i}: depth 1 painted`);
+      // D-2942: the first run starts at depth 1, so its depth-1 click starts no load
+      if (i > 0) assert.ok(await waitFor(() => lastRequestToReady(log, from1) !== null, 10_000), `run ${i}: depth 1 painted`);
       const from = readMarks(log).length;
       await (await needInGroup(d, 'Depth', '2')).click();
       assert.ok(await waitFor(() => lastRequestToReady(log, from) !== null, 10_000), `run ${i}: graph-request → graph-ready at depth 2`);
