@@ -232,6 +232,8 @@ export type WebView = {
   /** Installs a MutationObserver; the returned function tells whether `selector` was ever in the DOM since. */
   observeNever(selector: string): Promise<() => Promise<boolean>>;
   invoke<T = unknown>(cmd: string, args?: Record<string, unknown>): Promise<T>;
+  /** A raw CDP command (slice AND-5a, D-3035 RT-19: the graph harness's two-point pinch, android-graph §15.3). */
+  send(method: string, params?: Record<string, unknown>): Promise<unknown>;
   close(): void;
 };
 
@@ -294,6 +296,7 @@ export async function webview(id: string, ms = 30_000): Promise<WebView> {
       return () => evaluate<boolean>(`!!window.${name}`);
     },
     invoke: <T>(cmd: string, args: Record<string, unknown> = {}) => evaluate<T>(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(cmd)}, ${JSON.stringify(args)}).then((v) => ({ ok: true, v }), (e) => ({ ok: false, e }))`),
+    send,
     close: () => { try { ws.close(); } catch { /* closed */ } adb(['forward', '--remove', `tcp:${port}`]); },
   };
   return view;

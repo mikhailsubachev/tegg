@@ -49,7 +49,8 @@ test('fr_hom_02_ac16_stale_file_rows', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-HOM-02 AC-17
 
-test('fr_hom_02_ac17_trashed_targets_stay_pinned', async ({ page }) => {
+// Quarantined (@flaky, test-strategy §8.4, D-3039): flaky twice in push gates (2026-12-07, 2026-12-09) under load; fix tracked in issue #209.
+test('fr_hom_02_ac17_trashed_targets_stay_pinned', { tag: ['@flaky'] }, async ({ page }) => {
   const core = await openPinned(page, { pins: 'valid.yml', route: 'inbox' });
   await rowsAre(page, VALID_ROWS);
   await click(rowAt(page, 1), 'row Lisabon');

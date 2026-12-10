@@ -49,6 +49,8 @@ const UNHIDDEN = ['note.markReviewed', 'note.markUnreviewed', 'daily.markReviewe
 const KEPT = [
   'inbox.open', 'task.complete', 'task.complete:Tasks/Zalít květiny.md', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.blockType:heading2',
   'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent',
+  // Slice AND-5a (docs/contracts/android-graph.md §11.1, §18): PHONE_GRAPH (AC-Test-Change, approved by the owner).
+  'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', 'graph.preset.apply',
 ];
 /** Every other desktop edit.* and task.* id stays hidden (§13.2). */
 const STILL_HIDDEN = [

@@ -616,7 +616,8 @@ test('fr_ux_08_ac28_talkback_reads_the_frame', async () => {
   // The WebView builds its accessibility tree lazily: the first dump after start can be empty (AC-Test-Change,
   // approved by the owner).
   const dump = await eventually(async () => uiDump(), (d) => /(text|content-desc)="Menu"/.test(d), 3000, 300);
-  for (const name of ['Menu', 'Search', 'New', 'Today']) assert.match(dump, new RegExp(`(text|content-desc)="${name}"`), `the dump lists ${name}`);
+  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): five names.
+  for (const name of ['Menu', 'Search', 'New', 'Graph', 'Today']) assert.match(dump, new RegExp(`(text|content-desc)="${name}"`), `the dump lists ${name}`);
   // Slice AND-3 enables New (android-edit.md; AC-Test-Change, D-2557)
   const newNode = /<node[^>]*(?:text|content-desc)="New"[^>]*>/.exec(dump)?.[0] ?? '';
   assert.match(newNode, /enabled="true"/, 'New is enabled');
@@ -653,7 +654,8 @@ test('fr_ux_08_ac29_system_font_size', async () => {
       const o = await w.eval<{ sw: number; iw: number }>(`({ sw: document.scrollingElement.scrollWidth, iw: innerWidth })`);
       assert.equal(o.sw, o.iw, `${s}, ${r}: no sideways page scroll`);
       const labels = await w.eval<{ ok: boolean; lines: number }[]>(`[...document.querySelectorAll('${FRAME} .phone-tab-label')].map((l) => ({ ok: l.scrollWidth <= l.clientWidth, lines: Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight || '16')) }))`);
-      assert.ok(labels.length === 4 && labels.every((l) => l.ok && l.lines <= 2), `${s}, ${r}: each bottom-bar label is shown whole, in at most two lines (${JSON.stringify(labels)})`);
+      // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): five labels.
+      assert.ok(labels.length === 5 && labels.every((l) => l.ok && l.lines <= 2), `${s}, ${r}: each bottom-bar label is shown whole, in at most two lines (${JSON.stringify(labels)})`);
     }
   }
   fontScale(1);

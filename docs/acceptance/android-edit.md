@@ -593,7 +593,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 - **AC-15** **No excluded action; the desktop unchanged.**
   - AR-03 AC-13's DOM walk passes on AND-3's surfaces.
-  - The Android command set is RA2's plus `trash_restore` (AP-2079: group O loses it; AR-03 AC-9's test changes under `AC-Test-Change`).
+  - The Android command set is RA2's (as changed by AND-3 and AND-5a): `trash_restore`, `graph_neighbourhood` and `graph_presets_get` are in it (AP-2079; D-3000; AR-03 AC-9's test changes under `AC-Test-Change`) *(changed by AND-5a, D-3029)*.
   - No phone module imports `@tauri-apps/*` (AR-03 AC-14's L0 rule).
   - With `'macos'`, the L5 suites pass unchanged and none of RA15's bar, RA18's panels or the merge banner renders.
 

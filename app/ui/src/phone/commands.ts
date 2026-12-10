@@ -15,6 +15,8 @@ export const PHONE_FRAME_COMMANDS: readonly string[] = [
   'vault.recent.9', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system', 'theme.light', 'theme.dark',
   'mindmap.showMap', 'mindmap.showList', 'mindmap.zoomIn', 'mindmap.zoomOut', 'mindmap.fit', 'mindmap.fullScreen',
   'mindmap.closeFullScreen', 'android.openSettings',
+  // Slice AND-5a (docs/contracts/android-graph.md §11.2): the bottom bar's Graph.
+  'phone.graph',
 ];
 
 /** RA11: commands not listed on the phone (exact ids; an entry ending in `*` is a prefix). */
@@ -40,9 +42,14 @@ export const PHONE_HIDDEN_COMMANDS: readonly string[] = [
 /** Slice AND-3 (android-edit §13.2): the editing commands the phone shows inside hidden prefixes, with their `:` forms. */
 const PHONE_EDIT = ['task.complete', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent'];
 
-/** Exceptions inside hidden prefixes: `inbox.open`, the board's folds (§10) and AND-3's editing commands stay. */
+/** Slice AND-5a (android-graph §11.1): the desktop graph commands the phone's graph page shows. */
+export const PHONE_GRAPH: readonly string[] = ['graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', 'graph.preset.apply'];
+
+/** Exceptions inside hidden prefixes: `inbox.open`, the board's folds (§10), AND-3's editing commands and AND-5a's
+ *  `PHONE_GRAPH` stay. */
 export function phoneHidden(id: string): boolean {
   if (id === 'inbox.open' || /^board\..*(fold|collapse|expand)/i.test(id)) return false;
+  if (PHONE_GRAPH.includes(id)) return false;
   if (PHONE_EDIT.some((e) => id === e || id.startsWith(`${e}:`))) return false;
   return PHONE_HIDDEN_COMMANDS.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
 }
@@ -132,6 +139,11 @@ function own(ctx: ShellContext): Command[] {
     const title = Object.entries(titles).find(([k]) => id.startsWith(k))?.[1] ?? 'cmd.phone.more';
     list.push({ id, title, section: 'view', needsVault: true, run: p(id) });
   }
+  // Slice AND-5a (android-graph §11.2): `Graph` on every route with a vault; the graph page's controls on `graph/<path>`
+  // (a route with a centre), each running its control's tap through `actions.phone(id)`.
+  list.push({ id: 'phone.graph', title: 'cmd.phone.graph', section: 'navigate', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.('phone.graph'); } });
+  // The listing context's actions when a run gets none (the frame's runs pass theirs).
+  if (onGraphPage(ctx)) list.push(...graphCommands(ctx, (id) => (c) => { (a(c) ?? a(ctx))?.phone?.(id); }));
   if (route === 'note/<path>' || route === 'daily/YYYY-MM-DD' || route === 'today') {
     list.push(
       { id: 'phone.more', title: 'cmd.phone.more', section: 'view', needsVault: true, run: p('phone.more') },
@@ -141,13 +153,40 @@ function own(ctx: ShellContext): Command[] {
   return list;
 }
 
+/** `graph/<path>`: the route `parseRoute` gives, or `graph` with a centre. */
+const onGraphPage = (ctx: ShellContext) => ctx.route?.id === 'graph/<path>' || (ctx.route?.id === 'graph' && !!ctx.route.param);
+
+const GRAPH_BARE: readonly [string, string][] = [
+  ['phone.graph.filters', 'cmd.phone.graph.filters'], ['phone.graph.zoomIn', 'cmd.phone.graph.zoomIn'], ['phone.graph.zoomOut', 'cmd.phone.graph.zoomOut'],
+  ['phone.graph.fit', 'cmd.phone.graph.fit'], ['phone.graph.types.all', 'cmd.phone.graph.typesAll'], ['phone.graph.types.none', 'cmd.phone.graph.typesNone'],
+  ['phone.graph.type', 'cmd.phone.graph.type'], ['phone.graph.sizeByLinks', 'cmd.phone.graph.sizeByLinks'], ['phone.graph.showAllTypes', 'cmd.phone.graph.showAllTypes'],
+  ['phone.graph.open', 'cmd.phone.graph.open'], ['phone.graph.preset', 'cmd.phone.graph.preset'],
+];
+const PHONE_GRAPH_TITLES: Record<string, string> = {
+  'graph.depth1': 'cmd.graph.depth1', 'graph.depth2': 'cmd.graph.depth2', 'graph.depth3': 'cmd.graph.depth3', 'graph.recenter': 'cmd.graph.recenter', 'graph.preset.apply': 'cmd.graph.applyPreset',
+};
+
+/** §11.2: the graph page's commands; the keyed and numbered forms from `actions.phoneGraphStatus` while shown. */
+function graphCommands(ctx: ShellContext, p: (id: string) => Command['run']): Command[] {
+  const out: Command[] = GRAPH_BARE.map(([id, title]): Command => ({ id, title, section: 'view', needsVault: true, run: p(id) }));
+  const status = (a(ctx) as { phoneGraphStatus?: () => { types: string[]; presets: number } } | undefined)?.phoneGraphStatus?.();
+  if (status) {
+    for (const key of status.types) out.push({ id: `phone.graph.type:${key.normalize('NFC')}`, title: 'cmd.phone.graph.type', section: 'view', needsVault: true, run: p(`phone.graph.type:${key.normalize('NFC')}`) });
+    for (let n = 1; n <= status.presets; n++) out.push({ id: `phone.graph.preset:${n}`, title: 'cmd.phone.graph.preset', section: 'view', needsVault: true, run: p(`phone.graph.preset:${n}`) });
+  }
+  for (const id of PHONE_GRAPH) out.push({ id, title: PHONE_GRAPH_TITLES[id], section: 'view', needsVault: true, run: p(id) });
+  return out;
+}
+
 /** The desktop list minus the hidden commands and routes not offered, plus the phone's own commands. */
 /** Desktop commands whose action needs the editor, which the phone's read view doesn't have: the phone's own command of
  *  the same id (its control's tap) replaces them (FR-UX-03 AC-58, D-2447; QA review of AND-2). */
 const PHONE_REPLACES = new Set(['mindmap.showMap', 'mindmap.showList']);
 
 export function phoneCommands(list: readonly Command[], ctx: ShellContext = { vault: null, types: [], counts: {} }): Command[] {
-  const kept = list.filter((c) => !phoneHidden(c.id) && !NO_PHONE_GOTO.has(c.id) && !PHONE_REPLACES.has(c.id));
+  // AND-5a: on the graph page PHONE_GRAPH runs the phone page's controls (its own entries replace the desktop's).
+  const graph = onGraphPage(ctx);
+  const kept = list.filter((c) => !phoneHidden(c.id) && !NO_PHONE_GOTO.has(c.id) && !PHONE_REPLACES.has(c.id) && !(graph && PHONE_GRAPH.includes(c.id)));
   const ids = new Set(kept.map((c) => c.id));
   const out = [...kept];
   for (const c of own(ctx)) if (!ids.has(c.id)) out.push(c);

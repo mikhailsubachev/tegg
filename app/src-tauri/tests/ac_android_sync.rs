@@ -46,7 +46,8 @@ fn fr_syn_21_ac1_sync_commands_are_android_only() {
     let tail: Vec<&str> = only.iter().copied().filter(|c| c.starts_with("sync_")).collect();
     assert_eq!(tail, SYNC, "ANDROID_ONLY lists RA26's twelve sync commands in §10.1's order, then sync_held (§23.1)");
     let at = only.iter().position(|c| *c == "sync_state").unwrap_or(0);
-    assert_eq!(&only[at..], SYNC, "they come after AND-3's commands, at the end of ANDROID_ONLY");
+    // D-3036 BP-10 (AC-Test-Change, approved by the owner): contiguous in ANDROID_ONLY; AND-5a's graph commands may follow.
+    assert_eq!(&only[at..(at + SYNC.len()).min(only.len())], SYNC, "they come after AND-3's commands, one contiguous run in ANDROID_ONLY");
     for c in SYNC {
         assert!(ANDROID.contains(c), "ANDROID registers {c}");
         assert!(!DESKTOP.contains(c), "the Mac registers no {c} (FR-SYN-21 AC-1)");

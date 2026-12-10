@@ -137,10 +137,13 @@ const FRAME_TABLE = [
   'vault.recent.5', 'vault.recent.6', 'vault.recent.7', 'vault.recent.8', 'vault.recent.9', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system',
   'theme.light', 'theme.dark', 'mindmap.showMap', 'mindmap.showList', 'mindmap.zoomIn', 'mindmap.zoomOut', 'mindmap.fit', 'mindmap.fullScreen',
   'mindmap.closeFullScreen', 'android.openSettings',
+  // Slice AND-5a (docs/contracts/android-graph.md §11.2, §18): the bottom bar's Graph (AC-Test-Change, approved by the owner).
+  'phone.graph',
 ];
 /** §7's PHONE_NOT_OFFERED (route ids; CP-9 adds broken-links and duplicate-titles). */
 // Slice AND-3 (docs/contracts/android-edit.md §13.1, §20): `new/<type>` is offered (AC-Test-Change, D-2541).
-const NOT_OFFERED_TABLE = ['home', 'graph/<path>', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles'];
+// Slice AND-5a (docs/contracts/android-graph.md §3, §18): `graph/<path>` is offered (AC-Test-Change, approved by the owner).
+const NOT_OFFERED_TABLE = ['home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles'];
 /** RA2's excluded commands (android-shell.md RA2, as AND-1's android_platform test). */
 const RA2 = [
   'capture_context', 'capture_create', 'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get', 'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_open', 'capture_media_add',
@@ -148,11 +151,14 @@ const RA2 = [
   'vault_pick_dir', 'media_pick', 'vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit',
   'note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete',
   'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore',
-  // Slice AND-3 (D-2514): group O loses trash_restore (AC-Test-Change, D-2541).
-  'graph_neighbourhood', 'graph_presets_get', 'graph_presets_apply', 'index_related', 'trash_delete', 'trash_empty',
+  // Slice AND-3 (D-2514): group O loses trash_restore (AC-Test-Change, D-2541). Slice AND-5a (android-graph §2.1, §18):
+  // and graph_neighbourhood, graph_presets_get (AC-Test-Change, approved by the owner).
+  'graph_presets_apply', 'index_related', 'trash_delete', 'trash_empty',
 ];
 /** §13.2 of docs/contracts/android-edit.md: the exceptions inside hidden prefixes (with their `:` forms). */
-const SHOWN = ['inbox.open', 'task.complete', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent'];
+// Slice AND-5a (docs/contracts/android-graph.md §11.1, §18): and PHONE_GRAPH (AC-Test-Change, approved by the owner).
+const SHOWN = ['inbox.open', 'task.complete', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent',
+  'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', 'graph.preset.apply'];
 const hidden = (id: string) => !SHOWN.includes(id.split(':')[0]) && !/^board\..*(fold|collapse|expand)/i.test(id) && HIDDEN_TABLE.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
 const sorted = (xs: Iterable<string>) => [...xs].sort();
 
@@ -169,8 +175,10 @@ const RA9: Record<string, unknown>[] = [
   { id: 'settings/appearance' }, { id: 'settings/date-time' }, { id: 'settings/vault' }, { id: 'settings/storage' },
   // Slice AND-4 (contract android-sync §12.2; AC-Test-Change D-2784, approved by the owner)
   { id: 'settings/sync' }, { id: 'settings/sync/skipped' }, { id: 'sync/setup' },
+  // Slice AND-5a (docs/contracts/android-graph.md §3, §18; AC-Test-Change, approved by the owner)
+  { id: 'graph/<path>', param: 'Pages/Mapa výletu.md', path: 'Pages/Mapa výletu.md' }, { id: 'graph' },
 ];
-const ALWAYS = ['nav.back', 'object.new', 'phone.menu', 'goto.inbox', 'goto.search', 'goto.settings', 'goto.settings/appearance', 'goto.settings/date-time', 'goto.settings/vault', 'goto.settings/storage', 'daily.today', 'tasks.go', 'tags.go', 'queries.go', 'vault.switch', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system', 'theme.light', 'theme.dark', 'android.openSettings', 'goto.type:book', 'goto.type:page'];
+const ALWAYS = ['nav.back', 'object.new', 'phone.menu', 'goto.inbox', 'goto.search', 'goto.settings', 'goto.settings/appearance', 'goto.settings/date-time', 'goto.settings/vault', 'goto.settings/storage', 'daily.today', 'tasks.go', 'tags.go', 'queries.go', 'vault.switch', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system', 'theme.light', 'theme.dark', 'android.openSettings', 'goto.type:book', 'goto.type:page', 'phone.graph'];
 
 test('ar_03_ac13_phone_offers_no_excluded_action', async () => {
   // the tables (§7, §10)
@@ -191,7 +199,7 @@ test('ar_03_ac13_phone_offers_no_excluded_action', async () => {
   assert.ok(pr, 'app/ui/src/phone/routes.ts loads (contract §7)');
   // Slice AND-4 (docs/contracts/android-sync.md §12.2; AC-Test-Change D-2784, approved by the owner): PHONE_ROUTES gains
   // settings/sync, settings/sync/skipped and sync/setup.
-  assert.deepEqual(sorted((pr!.PHONE_ROUTES ?? []).map((r: { id: string }) => r.id)), sorted(['settings', 'settings/storage', 'settings/sync', 'settings/sync/skipped', 'sync/setup']), 'PHONE_ROUTES adds settings, settings/storage and AND-4\'s settings/sync, settings/sync/skipped, sync/setup');
+  assert.deepEqual(sorted((pr!.PHONE_ROUTES ?? []).map((r: { id: string }) => r.id)), sorted(['settings', 'settings/storage', 'settings/sync', 'settings/sync/skipped', 'sync/setup', 'graph']), 'PHONE_ROUTES adds settings, settings/storage, AND-4\'s settings/sync, settings/sync/skipped, sync/setup and AND-5a\'s graph (android-graph §3; AC-Test-Change, approved by the owner)');
   assert.deepEqual(sorted(pr!.PHONE_NOT_OFFERED ?? []), sorted(NOT_OFFERED_TABLE), 'PHONE_NOT_OFFERED equals RA9\'s "Not offered" and CP-9');
   for (const id of NOT_OFFERED_TABLE) assert.equal(pr!.phoneRouteOffered(id), false, `phoneRouteOffered(${id}) is false`);
   for (const r of RA9) assert.equal(pr!.phoneRouteOffered((r as { id: string }).id), true, `phoneRouteOffered(${(r as { id: string }).id}) is true`);
@@ -224,7 +232,7 @@ test('ar_03_ac13_phone_offers_no_excluded_action', async () => {
       for (const x of invoked.slice(before)) if (RA2.includes(x)) failures.push(`${rid}: ${c.id} invokes the excluded ${x}`);
       for (const t of gone.slice(went)) {
         const id = (t as { id?: string })?.id ?? '';
-        if (NOT_OFFERED_TABLE.includes(id) || id === 'graph') failures.push(`${rid}: ${c.id} goes to the not-offered ${id}`);
+        if (NOT_OFFERED_TABLE.includes(id)) failures.push(`${rid}: ${c.id} goes to the not-offered ${id}`);
       }
     }
   }
@@ -245,7 +253,7 @@ test('ar_03_ac13_phone_offers_no_excluded_action', async () => {
 
 /** RA13 and §11: key → English text. */
 const RA13: Record<string, string> = {
-  'phone.menu': 'Menu', 'phone.search': 'Search', 'phone.new': 'New', 'phone.today': 'Today', 'phone.back': 'Back', 'phone.more': 'More actions', 'phone.bottomBar': 'Main',
+  'phone.menu': 'Menu', 'phone.search': 'Search', 'phone.new': 'New', 'phone.graph': 'Graph', 'phone.today': 'Today', 'phone.back': 'Back', 'phone.more': 'More actions', 'phone.bottomBar': 'Main',
   'phone.drawer': 'Navigation', 'phone.settings': 'Settings', 'phone.viewOnly': 'View only on the phone',
   'phone.sortLine': '{column}: {order}', 'phone.sortLineJoin': '{sort} · {viewOnly}', 'phone.properties': 'Properties', 'phone.close': 'Close',
   'phone.showSource': 'Show Markdown source', 'phone.showFormatted': 'Show formatted note',

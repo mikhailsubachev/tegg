@@ -102,9 +102,9 @@ Both APKs:
 | P5 macOS system | `vault_reveal`, `media_reveal`, `backup_reveal`, `media_open`, `open_external`, `app_about`, `app_quit` | Finder, `/usr/bin/open`, the About panel and the quit flow (D-196) don't exist (AP-2027) |
 | J bulk jobs, schema | `note_rename`, `tag_rename`, `tag_delete`, `merge_start`, `type_move_plan`, `type_move`, `folder_move_preview`, `tidy_now`, `value_remove_start`, `type_delete_start`, `inbox_bulk`, `starter_add`, `backup_restore`, `job_undo`, `job_redo`, `type_create`, `type_patch`, `type_delete` | D-2007, from AND-1 on (AP-2024) |
 | V views, queries | `query_apply`, `query_revert`, `query_create`, `query_duplicate`, `query_rename`, `query_trash`, `query_restore`, `task_views_restore` | D-2006, D-2053 |
-| O not in this version | `graph_neighbourhood`, `graph_presets_get`, `graph_presets_apply`, `index_related`, `trash_restore`, `trash_delete`, `trash_empty` | plan §8 |
+| O not in this version | `graph_presets_apply`, `graph_among` (until AND-5b, D-3001), `index_related`, `trash_delete`, `trash_empty` | plan §8; D-3000, D-3008 (`graph_neighbourhood` and `graph_presets_get` joined the Android set with AND-5a; `trash_restore` with AND-3, AP-2079) |
 
-**Android-only** (in `build.rs`'s manifest, allowed only by the Android capability, registered only on Android): `vault_start`, `vault_find`, `storage_access`, `storage_access_settings`. AND-2 and AND-3 add theirs; AND-4 adds its twelve sync commands, in the order of android-sync.md RA26 and its contract §10.1 (D-2784).
+**Android-only** (in `build.rs`'s manifest, allowed only by the Android capability, registered only on Android): `vault_start`, `vault_find`, `storage_access`, `storage_access_settings`. AND-2 and AND-3 add theirs; AND-4 adds its twelve sync commands, in the order of android-sync.md RA26 and its contract §10.1 (D-2784). AND-5a adds `android_last_note_set` and `android_last_note_get` (android-graph.md AR-03 AC-17; D-3030, D-3034).
 
 Every other command stays on Android, for example `vault_current`, `vault_open`, `vault_create`, `vault_recent`, `note_read`, `note_write`, `jobs_ready`, `job_*` other than undo and redo, and `nav_swipe_scroll` (answers `false`).
 
@@ -227,9 +227,9 @@ A typed name in NFC opens a folder stored in NFD bytes and the other way round. 
   - (e) the Android-only commands are allowed by no macOS capability.
 
   `cargo check --target aarch64-linux-android` (AC-6) fails if the Android handler names a command whose function is desktop-only, which ties `ANDROID` to the compiled handler. *(L1; XC)* Test: `ar_03_ac9_command_sets_per_platform`
-- **AC-10** **Excluded commands are refused on the device.** On the test APK with the shell fixture open, invoking each of these from the `main` webview returns an error: `capture_create`, `import_start`, `note_rename`, `tag_rename`, `type_move`, `tidy_now`, `query_create`, `vault_pick_dir`, `app_quit`, `open_external`, `graph_neighbourhood`.
+- **AC-10** **Excluded commands are refused on the device.** On the test APK with the shell fixture open, invoking each of these from the `main` webview returns an error: `capture_create`, `import_start`, `note_rename`, `tag_rename`, `type_move`, `tidy_now`, `query_create`, `vault_pick_dir`, `app_quit`, `open_external`, `graph_presets_apply`.
   - None has an effect: the vault is untouched, no window opens, and the app keeps running (same pid).
-  - `vault_start`, `note_read` and `vault_recent` succeed (positive controls).
+  - `vault_start`, `note_read`, `vault_recent` and `graph_neighbourhood` succeed (positive controls) *(changed by AND-5a, D-3000, D-3029)*.
 
   *(LA)* Test: `ar_03_ac10_excluded_commands_refused_on_android`
 - **AC-11** **The UI on Android doesn't reach for missing commands (AP-2026).** With `__TEGG_PLATFORM__ = 'android'`:

@@ -19,9 +19,10 @@ import assert from 'node:assert/strict';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
 import {
-  B, NOT_OFFERED, PH, RA9_ROUTES, assertZeroWrites, barButton, bottomBar, controls, drawer, drawerEntry, eventually, fileStateOf, flat, main, mainName, moreButton,
+  B, NOT_OFFERED, PH, RA9_ROUTES, RA9_GRAPH_ROUTES, assertZeroWrites, barButton, bottomBar, controls, drawer, drawerEntry, eventually, fileStateOf, flat, main, mainName, moreButton,
   moreMenu, must, nfc, openDrawer, phonePage, rect, seen, sheet, sleep, startPhone, systemBack, touchDrag, ui, unwrappedTexts, writesSeen,
 } from './phone-helpers';
+import { startPhoneGraph } from './phone-graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
@@ -33,7 +34,9 @@ const RA2_EXCLUDED = [
   'vault_pick_dir', 'media_pick', 'vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit',
   'note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete',
   'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore',
-  'graph_neighbourhood', 'graph_presets_get', 'graph_presets_apply', 'index_related', 'trash_restore', 'trash_delete', 'trash_empty',
+  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): 
+  // graph_neighbourhood and graph_presets_get are Android's now.
+  'graph_presets_apply', 'index_related', 'trash_restore', 'trash_delete', 'trash_empty',
 ];
 /** §10's PHONE_HIDDEN_COMMANDS (exact ids; `*` ends a prefix). `board.*` except folds and `inbox.*` except `inbox.open`. */
 const HIDDEN = [
@@ -51,7 +54,9 @@ const HIDDEN = [
 ];
 // Slice AND-3 (docs/contracts/android-edit.md §13.2, §20): the seven ids AND-3 shows leave the list, and these are the
 // exceptions inside hidden prefixes, with their `:` forms (AC-Test-Change, approved by the owner with the contract, D-2541).
-const AND3_SHOWN = ['task.complete', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent'];
+const AND3_SHOWN = ['task.complete', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent',
+  // Slice AND-5a (docs/contracts/android-graph.md §11.1, §18; AC-Test-Change, approved by the owner): PHONE_GRAPH.
+  'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', 'graph.preset.apply'];
 const isFold = (id: string) => /^board\..*(fold|collapse|expand)/i.test(id);
 function hiddenCommand(id: string): boolean {
   // D-2475: a board card's board.openCard:<path> and board.openSource:<path> are exceptions inside board.* (AC-Test-Change,
@@ -61,12 +66,16 @@ function hiddenCommand(id: string): boolean {
 }
 const NOT_OFFERED_COMMANDS = ['goto.home', 'goto.graph', 'goto.trash', 'goto.help/shortcuts', 'goto.settings/shortcuts', 'goto.settings/menu-bar', 'goto.settings/trash-history', 'goto.settings/previews', 'goto.settings/backups', 'goto.broken-links', 'goto.duplicate-titles', 'object.newIn', 'graph.open'];
 
+// Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): the route tables gain
+// RA9_GRAPH_ROUTES, opened on the graph vault.
+const ROUTES = [...RA9_ROUTES, ...RA9_GRAPH_ROUTES];
+const startOn = (page: Page, o: Parameters<typeof startPhone>[1] & { route: string }) => (RA9_GRAPH_ROUTES.includes(o.route) ? startPhoneGraph(page, o) : startPhone(page, o));
 /** Opens each RA9 route and runs `fn` with the page in each state: plain, drawer open, note menu and sheet open. */
 async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Promise<void>, o: Parameters<typeof startPhone>[1] = {}) {
-  for (const route of RA9_ROUTES) {
+  for (const route of ROUTES) {
     const page = await phonePage(browser);
     try {
-      await startPhone(page, { ...o, route });
+      await startOn(page, { ...o, route });
       await eventually(() => mainName(page), (n) => !!n, 5000);
       await fn(page, route);
       await openDrawer(page);
@@ -133,7 +142,9 @@ test('fr_ux_03_ac58_commands_without_a_palette', async ({ browser }) => {
     assert.ok(registered.size > 0, `${how}: __TEGG_TEST__.commands() lists the registry`);
     const scope = (await seen(drawer(page), 100)) ? drawer(page) : (await seen(sheet(page, 'Properties'), 100)) ? sheet(page, 'Properties') : (await seen(moreMenu(page), 100)) ? moreMenu(page) : undefined;
     // D-2458, D-2461: links and read-only task checkboxes in a note's text are content, not controls.
-    const ctl = (await controls(page, scope)).filter((c) => !c.inert && !c.text && !c.row && !((c.role === 'link' || c.role === 'checkbox') && c.exempt) && ['button', 'link', 'tab', 'menuitem', 'menuitemradio', 'checkbox', 'radio', 'switch'].includes(c.role));
+    // Slice AND-5a (android-graph §15.2, FR-UX-03 AC-67; AC-Test-Change, approved by the owner): graph nodes and pills are
+    // exempt as map nodes are (no data-command).
+    const ctl = (await controls(page, scope)).filter((c) => !c.inert && !c.text && !c.row && !((c.role === 'link' || c.role === 'checkbox') && c.exempt) && !(c.exempt && c.html.includes('data-graph-node')) && ['button', 'link', 'tab', 'menuitem', 'menuitemradio', 'checkbox', 'radio', 'switch'].includes(c.role));
     const missing = ctl.filter((c) => !c.command || !registered.has(c.command.split(':')[0]) && !registered.has(c.command)).map((c) => `${c.role} "${c.name.slice(0, 30)}" → ${c.command ?? '(none)'}`);
     assert.deepEqual(missing, [], `${how}: every control carries the data-command of a registered command`);
   });
@@ -147,10 +158,10 @@ test('fr_ux_03_ac58_commands_without_a_palette', async ({ browser }) => {
     return { route: await mainName(page), open, ipc };
   };
   const done = new Set<string>();
-  for (const route of RA9_ROUTES) {
+  for (const route of ROUTES) {
     for (const inDrawer of [false, true]) {
       const probe = await phonePage(browser);
-      await startPhone(probe, { route });
+      await startOn(probe, { route });
       await eventually(() => mainName(probe), (n) => !!n, 5000);
       if (inDrawer) await openDrawer(probe);
       const scope = inDrawer ? drawer(probe) : undefined;
@@ -163,7 +174,7 @@ test('fr_ux_03_ac58_commands_without_a_palette', async ({ browser }) => {
         const how = `${route}${inDrawer ? ', drawer' : ''}: ${id}`;
         // the tap
         const tapPage = await phonePage(browser);
-        const c1 = await startPhone(tapPage, { route });
+        const c1 = await startOn(tapPage, { route });
         await eventually(() => mainName(tapPage), (n) => !!n, 5000);
         if (inDrawer) await drawerSettled(tapPage); // D-2462
         const n1 = (await c1.calls()).length;
@@ -172,7 +183,7 @@ test('fr_ux_03_ac58_commands_without_a_palette', async ({ browser }) => {
         await tapPage.close();
         // the command by id
         const runPage = await phonePage(browser);
-        const c2 = await startPhone(runPage, { route });
+        const c2 = await startOn(runPage, { route });
         await eventually(() => mainName(runPage), (n) => !!n, 5000);
         if (inDrawer) await drawerSettled(runPage); // D-2462
         const hasRun = await runPage.evaluate(() => typeof (window as any).__TEGG_TEST__?.run === 'function');

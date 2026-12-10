@@ -8,7 +8,7 @@
 // (D-2832); every write through `nextGraphState` (D-2855); a fresh layout when the mark mode changes (CP-3, D-2882).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
-import { events, ipc } from '../ipc/client';
+import { ipc } from '../ipc/client';
 import { chipIcon, chipTypes, typeNameOf } from '../links/icons';
 import { usePreview } from '../preview/PreviewProvider';
 import { getCurrent, showsOwnTarget } from '../preview/store';
@@ -23,14 +23,14 @@ import { layout, type Point } from './layout';
 import { currentPreset, isModified, nameKey } from './presets';
 import { PresetControl, type PresetActions } from './PresetControl';
 import { installCanvasInput, zoomCentre } from './canvasInput';
-import { DEBOUNCE, LOADING_AFTER, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
-import type { GraphPresetsDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
+import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
+import type { GraphRequestDto, GraphViewStateDto, NodeIdDto } from './types';
+import { useGraphQuery } from './useGraphQuery';
 import { PageHeading } from '../phone/PageHeading';
 
 const CAP = 150;
 const MAX_DRAWN = 1000;
 const NARROW = 960;
-const GRAPH_YML = '.tegg/graph.yml';
 /** R120: the margin a focused node keeps from the canvas's edges after an arrow. */
 const PAN_MARGIN = 24;
 
@@ -68,8 +68,6 @@ export type GraphPageProps = {
   onHandoverDepth?: (d: 1 | 2 | 3) => void;
 };
 
-type Failure = { kind: 'trash' | 'gone'; title: string };
-
 
 export function GraphPage(p: GraphPageProps) {
   const centrePath = p.path.normalize('NFC');
@@ -77,13 +75,6 @@ export function GraphPage(p: GraphPageProps) {
   const hiddenTypes = strings(p.view?.hiddenTypes);
   const sizeByLinks = sizeOn(p.view);
   const [showAll, setShowAll] = useState(false);
-  const [result, setResult] = useState<GraphResultDto | null>(null);
-  // The type rows stay while the centre is deleted (its controls are disabled, R110).
-  const [lastCounts, setLastCounts] = useState<[string, number][]>([]);
-  const [failure, setFailure] = useState<Failure | null>(null);
-  const [loading, setLoading] = useState(false);
-  // D-2903: any other error of `graph_neighbourhood` shows `graph.error` in place of the canvas until an answer comes.
-  const [broken, setBroken] = useState(false);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
   const [entering, setEntering] = useState<Set<NodeKey>>(new Set());
   const [selected, setSelected] = useState<NodeKey | null>(null);
@@ -92,8 +83,7 @@ export function GraphPage(p: GraphPageProps) {
   const [pageWidth, setPageWidth] = useState(1200);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  // G3: the presets file as read (§16.2), the node with the tab stop (AP-935) and the hover ring (AP-942).
-  const [presets, setPresets] = useState<GraphPresetsDto | null>(null);
+  // G3: the node with the tab stop (AP-935) and the hover ring (AP-942).
   const [focusKey, setFocusKey] = useState<NodeKey | null>(null);
   const [ring, setRing] = useState<{ key: NodeKey; ms: number; seq: number } | null>(null);
   const hadFocus = useRef(false);
@@ -110,9 +100,6 @@ export function GraphPage(p: GraphPageProps) {
   const allPopRef = useRef<HTMLButtonElement>(null);
   const filtersBtn = useRef<HTMLButtonElement>(null);
   const popover = useRef<HTMLDivElement>(null);
-  const seq = useRef(0);
-  const shown = useRef<{ json: string; depth: number; sizeKey: string; mode: string } | null>(null);
-  const objectId = useRef<string | null>(null);
   const preview = usePreview();
   const mode = preview.mode;
   const previewRef = useRef(preview);
@@ -124,18 +111,20 @@ export function GraphPage(p: GraphPageProps) {
     routeMarked.current = true;
     void ipc.perfMark(`route-ready:graph/${centrePath}`).catch(() => {});
   };
-  useEffect(() => { if (failure) requestAnimationFrame(() => markRoute()); });
-  // G3 build note: the mark goes with the commit that first shows the result's heading count, so a test that saw the
-  // heading has seen the mark too (the graph itself is drawn by the next commit; `graph-ready` keeps its frame wait).
-  useLayoutEffect(() => { if (result || failure) markRoute(); }, [result, failure]);
   const narrow = pageWidth < NARROW;
 
   // FR-GRP-01 AC-55 (D-2845): the walk follows every kind; the request holds no kinds.
   const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, cap: CAP, showAll }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [centrePath, depth, JSON.stringify(hiddenTypes), showAll]);
-  const reqRef = useRef(req);
-  reqRef.current = req;
+
+  // ------------------------------------------------------------------ requests (§6): useGraphQuery (android-graph §1)
+  const q = useGraphQuery({ req, onTitle: p.onTitle, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null) });
+  const { result, lastCounts, failure, loading, broken, presets, presetState, shown } = q;
+  useEffect(() => { if (failure) requestAnimationFrame(() => markRoute()); });
+  // G3 build note: the mark goes with the commit that first shows the result's heading count, so a test that saw the
+  // heading has seen the mark too (the graph itself is drawn by the next commit; `graph-ready` keeps its frame wait).
+  useLayoutEffect(() => { if (result || failure) markRoute(); }, [result, failure]);
 
   // ------------------------------------------------------------------ sizes
   useLayoutEffect(() => {
@@ -151,79 +140,8 @@ export function GraphPage(p: GraphPageProps) {
     return () => ro.disconnect();
   }, [narrow]);
 
-  // ------------------------------------------------------------------ requests (§6)
-  const ask = useCallback(async (r: GraphRequestDto, live: boolean) => {
-    const my = ++seq.current;
-    const timer = window.setTimeout(() => { if (seq.current === my) setLoading(true); }, LOADING_AFTER);
-    try {
-      void ipc.perfMark('graph-request').catch(() => {}); // NFR-PERF-11 (D-986): the benchmark's start
-      const res = await ipc.graphNeighbourhood(r);
-      if (seq.current !== my) return;
-      window.clearTimeout(timer);
-      setLoading(false);
-      setFailure(null);
-      setBroken(false);
-      const centre = res.nodes.find((n) => n.depth === 0);
-      if (centre) { objectId.current = centre.objectId; p.onTitle(displayTitle(centre)); }
-      const json = JSON.stringify(res);
-      if (live && shown.current?.json === json) return; // an equal result: no redraw (D-980)
-      setResult(res);
-      setLastCounts(res.typeCounts);
-    } catch (e) {
-      if (seq.current !== my) return;
-      const err = e as { kind?: string; title?: string; name?: string };
-      if (err?.kind === 'Cancelled') return;
-      if (err?.kind === 'NotReady') return; // the loading state stays until the index is ready (D-990)
-      window.clearTimeout(timer);
-      if (err?.kind === 'CentreNotFound' || err?.kind === 'CentreInTrash') {
-        // An external rename is followed, never shown as deleted (D-981).
-        if (err.kind === 'CentreNotFound' && objectId.current) {
-          const moved = await ipc.indexPathById(objectId.current).catch(() => null);
-          if (seq.current !== my) return;
-          if (moved && moved.normalize('NFC') !== r.centre) { p.nav.replace(moved.normalize('NFC')); return; }
-        }
-        setLoading(false);
-        setResult(null);
-        shown.current = null;
-        setSelected(null);
-        const title = err.kind === 'CentreInTrash' ? (err.title ?? err.name ?? stemOf(r.centre)) : (result?.nodes.find((n) => n.depth === 0)?.title ?? stemOf(r.centre));
-        setFailure({ kind: err.kind === 'CentreInTrash' ? 'trash' : 'gone', title });
-        return;
-      }
-      setLoading(false);
-      setBroken(true); // D-2903
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result]);
-  const askRef = useRef(ask);
-  askRef.current = ask;
-
-  useEffect(() => { void askRef.current(req, false); }, [req]);
   // D-979: `Show all` lasts while centre, depth and filters stay.
   useEffect(() => { setShowAll(false); }, [centrePath, depth, JSON.stringify(hiddenTypes)]);
-  // D-980: every vault change re-asks (debounced); D-990: the end of the first index build too.
-  useEffect(() => {
-    let timer = 0;
-    const again = () => { window.clearTimeout(timer); timer = window.setTimeout(() => { void askRef.current(reqRef.current, true); }, DEBOUNCE); };
-    const offA = events.changed((c) => {
-      const paths = (c?.paths ?? []).map((x) => x.normalize('NFC'));
-      if (paths.includes(GRAPH_YML)) loadPresets();
-      // A change to `.tegg/graph.yml` alone reloads the list, never the graph (FR-GRP-02 AC-23).
-      if (paths.length && paths.every((x) => x === GRAPH_YML)) return;
-      again();
-    });
-    const offB = events.progress((x) => { if (x.state === 'done') again(); });
-    return () => { window.clearTimeout(timer); void offA.then((f) => f()).catch(() => {}); void offB.then((f) => f()).catch(() => {}); };
-  }, []);
-
-  // ------------------------------------------------------------------ presets (§16.2): read on open and on a change of the file
-  const presetSeq = useRef(0);
-  const loadPresets = () => {
-    const my = ++presetSeq.current;
-    ipc.graphPresetsGet().then((s) => { if (presetSeq.current === my) setPresets(s); }, () => {});
-  };
-  useEffect(() => { loadPresets(); }, []);
-  const presetState = (s: GraphPresetsDto) => { presetSeq.current++; setPresets(s); };
 
   // ------------------------------------------------------------------ model and layout
   const model = useMemo(() => (result ? buildModel(result, { sizeByLinks }) : null), [result, sizeByLinks]);

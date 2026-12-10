@@ -129,7 +129,8 @@ html[data-layout="phone"] .phone-indexing progress {
 html[data-layout="phone"] .phone-bottombar {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  /* Slice AND-5a (D-2833, D-3003): five items, Menu, Search, New, Graph, Today. */
+  grid-template-columns: repeat(5, 1fr);
   padding-bottom: var(--inset-bottom);
   padding-left: var(--inset-left);
   padding-right: var(--inset-right);
@@ -1094,3 +1095,302 @@ html[data-layout="phone"] .chooser.android-chooser, html[data-layout="phone"] .c
 .android-chooser .chooser-actions button { width: 100%; }
 .android-chooser .chooser-actions button.sync-setup { border-color: var(--link); color: var(--link); }
 .android-chooser .new-vault { padding: 0 20px; }
+
+/* ---------------------------------------------------------------- the graph (android-graph §8…§10, board MobileGraph) */
+html[data-layout="phone"] main.phone-main:has(.phone-graph) {
+  overflow: hidden;
+}
+html[data-layout="phone"] .phone-graph {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+html[data-layout="phone"] .phone-title:has([data-graph-subtitle]) {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+}
+html[data-layout="phone"] .phone-title [data-graph-subtitle] {
+  margin: 0;
+  max-width: 100%;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-layout="phone"] .phone-graph-controls {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px calc(12px + var(--inset-right)) 4px calc(12px + var(--inset-left));
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+}
+html[data-layout="phone"] .phone-graph-depth {
+  /* board MobileGraph G2…G5 (D-3036 BP-14): a grey pill with a white selection; each segment keeps a 48 px target. */
+  display: inline-flex;
+  border-radius: 12px;
+  background: var(--hover);
+}
+html[data-layout="phone"] .phone-graph-depth button {
+  min-width: 48px;
+  min-height: 48px;
+  padding: 5px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  background-clip: content-box;
+  color: var(--text);
+  font: inherit;
+}
+html[data-layout="phone"] .phone-graph-depth button[aria-pressed="true"] {
+  background-color: var(--bg);
+  color: var(--text);
+  font-weight: 600;
+}
+html[data-layout="phone"] .phone-graph-depth button[aria-disabled="true"],
+html[data-layout="phone"] .phone-graph [aria-disabled="true"] {
+  opacity: 0.5;
+}
+html[data-layout="phone"] .phone-graph-filters-btn {
+  min-height: 48px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+html[data-layout="phone"] .phone-graph-banner {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 calc(12px + var(--inset-right)) 0 calc(12px + var(--inset-left));
+  font-size: 13px;
+  color: var(--text);
+  background: var(--row);
+  border-bottom: 1px solid var(--border);
+}
+html[data-layout="phone"] .phone-graph-banner .link-button {
+  min-height: 48px;
+  padding: 0 8px;
+}
+html[data-layout="phone"] .phone-graph-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--canvas);
+}
+html[data-layout="phone"] .phone-graph-canvas .graph-svg {
+  cursor: default;
+}
+html[data-layout="phone"] .phone-graph-canvas .graph-state,
+html[data-layout="phone"] .phone-graph-canvas .graph-deleted,
+html[data-layout="phone"] .phone-graph-canvas > .graph-loading {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  align-items: center;
+  color: var(--muted);
+  background: none;
+  inset: auto 16px auto 16px;
+}
+html[data-layout="phone"] .phone-graph-canvas .graph-state {
+  top: calc(50% + 48px);
+}
+html[data-layout="phone"] .phone-graph-canvas .graph-deleted-title {
+  color: var(--text);
+  font-weight: 600;
+}
+html[data-layout="phone"] .phone-graph-canvas .graph-state .button,
+html[data-layout="phone"] .phone-graph-canvas .graph-deleted .button {
+  min-height: 48px;
+}
+html[data-layout="phone"] .phone-graph-zoom {
+  position: absolute;
+  right: calc(16px + var(--inset-right));
+  bottom: 16px;
+  /* board G2/G3: a column of three 48 px buttons */
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  overflow: hidden;
+  z-index: 2;
+}
+html[data-layout="phone"] .phone-graph-zoom .icon-button {
+  min-width: 48px;
+  min-height: 48px;
+}
+html[data-layout="phone"] .graph-sheet {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  max-height: 45vh;
+  background: var(--bg);
+  border-top: 1px solid var(--border);
+  border-radius: 12px 12px 0 0;
+  padding-left: var(--inset-left);
+  padding-right: var(--inset-right);
+}
+html[data-layout="phone"] .graph-sheet-head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px 6px;
+}
+html[data-layout="phone"] .graph-sheet-titles {
+  min-width: 0;
+}
+html[data-layout="phone"] .graph-sheet-head h2 {
+  margin: 0;
+  font-size: 17px;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+html[data-layout="phone"] .graph-sheet-head p {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+html[data-layout="phone"] .graph-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  touch-action: pan-y;
+  overscroll-behavior: contain;
+  padding: 0 16px 8px;
+  max-height: none;
+}
+html[data-layout="phone"] .graph-sheet-actions {
+  flex: none;
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+}
+html[data-layout="phone"] .graph-sheet-actions .button {
+  min-height: 48px;
+  padding: 0 16px;
+}
+html[data-layout="phone"] .phone-graph-depth-row {
+  /* board G5: `Depth` on the left, the segment on the right (D-3036 BP-14). */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 0 12px;
+}
+html[data-layout="phone"] .phone-graph-preset {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+html[data-layout="phone"] .phone-graph-preset button {
+  min-height: 48px;
+}
+html[data-layout="phone"] .phone-graph-filters .graph-type-row,
+html[data-layout="phone"] .phone-graph-filters .graph-size-row,
+html[data-layout="phone"] .phone-graph-filters .graph-all-none .link-button {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+html[data-layout="phone"] .phone-graph-filters .graph-type-count {
+  margin-left: auto;
+  color: var(--muted);
+}
+html[data-layout="phone"] .phone-graph-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+/* FR-UX-04 AC-14: 48 × 48 hit areas in the Depth and filters sheet. */
+/* The box is drawn 20 px inside its 48 px hit area (board G5). */
+html[data-layout="phone"] .phone-graph-filters input[type="checkbox"] {
+  flex: none;
+  position: relative;
+  width: 48px;
+  height: 48px;
+  margin: 0 0 0 -14px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: none;
+  border: 0;
+}
+html[data-layout="phone"] .phone-graph-filters input[type="checkbox"]::before {
+  content: '';
+  position: absolute;
+  inset: 14px;
+  box-sizing: border-box;
+  border: 2px solid var(--muted);
+  border-radius: 5px;
+}
+html[data-layout="phone"] .phone-graph-filters input[type="checkbox"]:checked::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+html[data-layout="phone"] .phone-graph-filters input[type="checkbox"]:checked::after {
+  content: '';
+  position: absolute;
+  left: 21px;
+  top: 17px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--bg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+html[data-layout="phone"] .phone-graph-filters input[type="checkbox"]:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* The row's own `Preset` label stands beside the button; the control's label above it is not shown on the phone. */
+html[data-layout="phone"] .phone-graph-preset .graph-preset-label { display: none; }
+/* board G2/G4: Filters and the sheet's two actions are rounded. */
+html[data-layout="phone"] .phone-graph-filters-btn { border: 1px solid var(--border); border-radius: 24px; }
+html[data-layout="phone"] .graph-sheet-actions .button { border-radius: 24px; }
+html[data-layout="phone"] .phone-graph-filters .graph-all-none {
+  display: flex;
+  gap: 8px;
+}
+html[data-layout="phone"] .phone-graph-filters .graph-all-none .link-button {
+  min-width: 48px;
+  justify-content: center;
+}
+html[data-layout="phone"] .phone-graph-filters .graph-fieldset {
+  border: 0;
+  margin: 0 0 8px;
+  padding: 0;
+}
+/* board G5: the Depth and filters sheet is 568 of 915 px high at most, so the graph and the scrim stay above it. */
+html[data-layout="phone"] .phone-sheet:has(.phone-graph-filters) { max-height: 62vh; }
+/* FR-UX-04 AC-13: the 1 px live regions sit inside the safe area on the phone, not under the status bar's inset. */
+html[data-layout="phone"] .sr-live { top: 50%; }
+/* FR-UX-04 AC-13: in landscape the canvas is short, so the zoom buttons make a row in its bottom-right quarter. */
+@media (orientation: landscape) {
+  html[data-layout="phone"] .phone-graph-zoom { flex-direction: row; }
+}
+/* FR-UX-04 AC-5: today's daily page lists its rows (captured, created) as 48 px targets (seen once `today` lands on today's
+   daily route, AND-5a). */
+html[data-layout="phone"] .daily-row { display: flex; align-items: center; gap: 6px; min-height: 48px; }

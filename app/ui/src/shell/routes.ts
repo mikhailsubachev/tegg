@@ -35,7 +35,9 @@ export function parseRoute(s: string): Route | null {
 
 function parseAny(s: string): Route | null {
   const str = s.normalize('NFC');
-  if (isPhone() && PHONE_ROUTES.some((p) => p.id === str)) return { id: str };
+  // The phone's own routes; also where no window exists (pure use in Node, android-graph §4.5's table): the desktop
+  // app always has one, so they stay unknown there.
+  if ((isPhone() || typeof window === 'undefined') && PHONE_ROUTES.some((p) => p.id === str)) return { id: str };
   const slash = str.indexOf('/');
   if (slash > 0) {
     const head = str.slice(0, slash);
