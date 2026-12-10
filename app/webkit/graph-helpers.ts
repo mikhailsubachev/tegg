@@ -661,3 +661,114 @@ export function writeCutNotes(files: Record<string, string>, o: { nfd?: boolean 
   files[nfc(CUT.dve)] = `---\ntype: page\ntitle: ${t('Dvě otázky před rozhodnutím o rozpočtu')}\n---\nSouvisí s [[Plán čtvrtletí]].\n`;
   files[nfc(CUT.kratke)] = `---\ntype: page\ntitle: ${t('Krátké eseje o učení a paměti')}\n---\nViz [[Rozpočet 2027]].\n`;
 }
+
+// ------------------------------------------------------------------------------------------------ slice GP
+// Slice GP (docs/acceptance/graph.md part five R252…R256; docs/contracts/v1-graph.md §20.9): the canvas box, the camera
+// (`svg[data-zoom]`), the laid-out size (`svg[data-layout-size]`), the fill on screen, the layout positions and the
+// runtime set Třicítka. No AC assertions here except `must`-based lookups (TS-I1).
+
+/** The canvas's box `[data-graph-canvas]` (full view `.graph-canvas`, panel `.graph-panel-canvas`). */
+export const canvasBox = (page: Page, at?: Scope) => within(page, at).locator('[data-graph-canvas]');
+/** The canvas `svg[role="group"]` with `data-zoom` / `data-layout-size` (§20.3.1). */
+export const canvasSvg = (page: Page, at?: Scope) => within(page, at).locator('svg[role="group"]');
+/** The camera's zoom (`svg[data-zoom]`), or NaN when the attribute is missing. */
+export async function zoomOf(page: Page, at?: Scope): Promise<number> {
+  if (!(await seen(canvasSvg(page, at), 1500))) return NaN;
+  const z = await canvasSvg(page, at).first().getAttribute('data-zoom').catch(() => null);
+  return z === null ? NaN : Number(z);
+}
+/** The size the drawn positions were laid out for (`svg[data-layout-size]`, `<w>x<h>`), or null. */
+export async function layoutSizeOf(page: Page, at?: Scope): Promise<{ width: number; height: number } | null> {
+  if (!(await seen(canvasSvg(page, at), 1500))) return null;
+  const s = await canvasSvg(page, at).first().getAttribute('data-layout-size').catch(() => null);
+  const m = s ? /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(s) : null;
+  return m ? { width: Number(m[1]), height: Number(m[2]) } : null;
+}
+export type ScreenBox = { l: number; t: number; r: number; b: number };
+/** The canvas box on screen (`[data-graph-canvas]`), or null. */
+export async function canvasRect(page: Page, at?: Scope): Promise<ScreenBox | null> {
+  if (!(await seen(canvasBox(page, at), 1500))) return null;
+  const b = await canvasBox(page, at).first().boundingBox();
+  return b ? { l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height } : null;
+}
+export type Fill = { width: number; height: number; inside: boolean; canvas: ScreenBox | null; union: ScreenBox | null; outside: string[] };
+/** R254's measure on screen: the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box, as
+ *  fractions of the canvas's width and height, and whether it lies inside the canvas less `margin` (± 0.5 px). */
+export async function fillOnScreen(page: Page, margin: number, at?: Scope): Promise<Fill> {
+  const canvasR = await canvasRect(page, at);
+  const boxes = await within(page, at).evaluate((m) => {
+    const out: { k: string; l: number; t: number; r: number; b: number }[] = [];
+    for (const g of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {
+      const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
+      const mark = g.querySelector('[data-node-mark]');
+      if (mark) { const r = mark.getBoundingClientRect(); out.push({ k, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
+      const lab = g.querySelector('[data-graph-label][data-label-shown="true"]');
+      if (lab) { const t = (lab.querySelector('text') ?? lab) as Element; const r = t.getBoundingClientRect(); if (r.width > 0) out.push({ k: `${k} (label)`, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
+    }
+    return out;
+  }).catch(() => []);
+  if (!canvasR || !boxes.length) return { width: 0, height: 0, inside: false, canvas: canvasR, union: null, outside: [] };
+  const u = { l: Math.min(...boxes.map((b) => b.l)), t: Math.min(...boxes.map((b) => b.t)), r: Math.max(...boxes.map((b) => b.r)), b: Math.max(...boxes.map((b) => b.b)) };
+  const W = canvasR.r - canvasR.l, H = canvasR.b - canvasR.t;
+  const outside = boxes.filter((b) => b.l < canvasR.l + margin - 0.5 || b.t < canvasR.t + margin - 0.5 || b.r > canvasR.r - margin + 0.5 || b.b > canvasR.b - margin + 0.5).map((b) => b.k);
+  return { width: (u.r - u.l) / W, height: (u.b - u.t) / H, inside: outside.length === 0, canvas: canvasR, union: u, outside };
+}
+/** Layout units of every drawn node: its `g[data-graph-node]`'s `translate(x y)` (centre at (0, 0), §20.9). */
+export async function layoutPoints(page: Page, at?: Scope): Promise<Record<string, { x: number; y: number }>> {
+  return within(page, at).evaluate((m) => {
+    const out: Record<string, { x: number; y: number }> = {};
+    for (const g of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {
+      const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
+      const tr = g.getAttribute('transform') ?? '';
+      const mm = /translate\(\s*(-?[\d.e+-]+)[\s,]+(-?[\d.e+-]+)\s*\)/.exec(tr);
+      if (mm) out[k] = { x: Number(mm[1]), y: Number(mm[2]) };
+    }
+    return out;
+  }).catch(() => ({}));
+}
+/** Screen boxes of every `[data-node-mark]` and every shown label (`getBoundingClientRect()`), by node key. */
+export async function screenBoxes(page: Page, at?: Scope): Promise<{ k: string; mark: ScreenBox | null; label: ScreenBox | null; shown: boolean; depth: number | null }[]> {
+  return within(page, at).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).map((g) => {
+    const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
+    const mk = g.querySelector('[data-node-mark]');
+    const mr = mk ? mk.getBoundingClientRect() : null;
+    const lab = g.querySelector('[data-graph-label]');
+    const shown = lab?.getAttribute('data-label-shown') === 'true';
+    const lr = lab ? ((lab.querySelector('text') ?? lab) as Element).getBoundingClientRect() : null;
+    return {
+      k, mark: mr ? { l: mr.left, t: mr.top, r: mr.right, b: mr.bottom } : null, label: lr && lr.width > 0 ? { l: lr.left, t: lr.top, r: lr.right, b: lr.bottom } : null, shown,
+      depth: g.hasAttribute('data-depth') ? Number(g.getAttribute('data-depth')) : null,
+    };
+  })).catch(() => []);
+}
+export const boxesHit = (a: ScreenBox, b: ScreenBox) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
+/** The count of `perf_mark` calls named `name` (`graph-ready`, `graph-relayout`, §20.9). */
+export async function markCount(core: FakeCoreHandle, name: string): Promise<number> {
+  return (await marks(core)).filter((m) => m === name).length;
+}
+/** Waits until `graph-ready` was marked more than `before` times; returns the count. */
+export async function graphReadyAfter(core: FakeCoreHandle, before: number, ms = 5000): Promise<number> {
+  return eventually(() => markCount(core, 'graph-ready'), (n) => n > before, ms);
+}
+/** A preview popover (`dialog` named `Preview: …`) whose own `data-preview-path` is `path` (v1-previews §3.3). */
+export const previewOf = (page: Page, path: string) => page.locator(`[role="dialog"][data-preview-path="${attrEsc(path)}"]`);
+/** Every preview popover in the window. */
+export const previewDialogs = (page: Page) => page.getByRole('dialog', { name: /^⟦?Preview: / });
+/** The old full-view `complementary` `Preview` column (R109; gone with slice GP, D-2915). */
+export const previewColumn = (page: Page) => page.getByRole('complementary', { name: /^⟦?Preview⟧?$/ });
+
+/** Třicítka (graph.md part five "Fixtures"; v1-graph §20.9): the centre and its 29 pages of exactly 22 characters. */
+export const TRICITKA = {
+  centre: 'Pages/Třicítka/Třicítka.md',
+  page: (n: number) => `Pages/Třicítka/Body porady o plánu ${String(n).padStart(2, '0')}.md`,
+  title: (n: number) => `Body porady o plánu ${String(n).padStart(2, '0')}`,
+} as const;
+/** Writes Třicítka into a vault's files (runtime only, never committed). */
+export function writeTricitka(files: Record<string, string>) {
+  const id = (n: number) => `01JBGP00000000000000T000${String(n).padStart(2, '0')}`;
+  const links = Array.from({ length: 29 }, (_, i) => `[[${TRICITKA.title(i + 1)}]]`).join(' ');
+  files[nfc(TRICITKA.centre)] = `---\nid: ${id(0)}\ntype: page\ntitle: Třicítka\ncreated: 2026-10-20T09:00:00+02:00\nmodified: 2026-10-20T09:00:00+02:00\n---\nBody porady: ${links}\n`;
+  for (let n = 1; n <= 29; n++) {
+    files[nfc(TRICITKA.page(n))] = `---\nid: ${id(n)}\ntype: page\ntitle: ${TRICITKA.title(n)}\ncreated: 2026-10-20T09:00:00+02:00\nmodified: 2026-10-20T09:00:00+02:00\n---\nBod ${n} porady.\n`;
+  }
+}
