@@ -497,7 +497,7 @@ export function GraphPage(p: GraphPageProps) {
   const describe = (n: ModelNode) => (result ? nodeDescription(n.node, result, types, positionIndex.get(n.key) ?? null) : '');
 
   // ------------------------------------------------------------------ view state (D-993)
-  // D-2855: the stored entry without `view` and `hiddenKinds`, then the patch; unknown keys stay.
+  // D-2855, D-2930: the stored entry without `view`, `hiddenKinds` and `preset`, then the patch; unknown keys stay.
   const write = (patch: Partial<GraphViewStateDto>) => p.onView(nextGraphState(p.view as Record<string, unknown> | undefined, patch));
   const setDepth = (d: 1 | 2 | 3) => {
     if (d === depth) return;

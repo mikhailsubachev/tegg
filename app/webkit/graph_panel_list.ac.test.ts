@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { description } from './capture-helpers';
 import { anyPreviewDialog, mustPreview } from './helpers';
 import {
-  P, VAULT_PATH, choosePreset, click, drawn, eventually, flat, graphHeading, graphVault, must, nfc, original, presetsText, runCommand, seen, sleep,
+  P, VAULT_PATH, click, drawn, eventually, flat, graphHeading, graphVault, must, nfc, original, runCommand, seen, sleep,
   uiWrites, viewBtn,
 } from './graph-helpers';
 import {

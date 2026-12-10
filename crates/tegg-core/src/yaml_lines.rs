@@ -4,8 +4,8 @@
 //! `queries_q.rs`.
 
 /// The 1-based line where the outermost flow collection still open at character `at` started, if any: a parser
-/// error inside an unclosed `[` or `{` is reported on the line that opened it (FR-GRP-02 AC-19: `invalid-yaml`'s
-/// unclosed list on line 5, where `yaml_rust2` stops on line 6).
+/// error inside an unclosed `[` or `{` is reported on the line that opened it (an unclosed list opened on line 5 is
+/// reported on line 5, where `yaml_rust2` stops on line 6).
 pub(crate) fn open_flow_line(text: &str, at: usize) -> Option<usize> {
     let mut stack: Vec<usize> = Vec::new();
     for (n, line) in text.split_inclusive('\n').enumerate() {

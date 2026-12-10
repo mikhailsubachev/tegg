@@ -662,7 +662,7 @@ export function GraphPanel(p: GraphPanelProps) {
   const describe = (n: ModelNode) => (res ? nodeDescription(n.node, res, relTypes, positionIndex.get(n.key) ?? null) : '');
 
   // ------------------------------------------------------------------ view state (§15.3, §17.2)
-  // D-2855: the stored entry without `view` and `hiddenKinds`, then the patch; unknown keys stay.
+  // D-2855, D-2930: the stored entry without `view`, `hiddenKinds` and `preset`, then the patch; unknown keys stay.
   const write = (patch: Partial<GraphViewStateDto>) => p.onState(nextGraphState(p.state as Record<string, unknown> | undefined, patch));
   const setDepth = (d: 1 | 2 | 3) => { if (d !== depth) write({ depth: d }); };
   const knownTypes = (res?.typeCounts ?? lastCounts).map(([k]) => k);

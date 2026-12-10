@@ -8,9 +8,10 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  P, callsOf, canvas, click, clickNode, depthBtn, drawn, eventually, fitBtn, focused, graphHeading, graphRoute, headingIs, markBox, marks, must,
-  nameField, nfc, nodeDescription, nodeOf, openGraph, openBtn, openPresetMenu, menuItem, positions, presetBtn, previewCol, previewDialogs, previewOf, routeReady, seen, sizeBox,
-  sleep, startGraph, tabStops, tokenColour, typeBox, waitDrawn, zoomIn,
+  P, callsOf, canvas, click, clickNode, depthBtn, drawn, eventually, fitBtn, focused, graphHeading, graphRoute,
+  headingIs, markBox, marks, must, nfc, nodeDescription, nodeOf, openGraph, openBtn, positions, previewCol,
+  previewDialogs, previewOf, routeReady, seen, sizeBox, sleep, startGraph, tabStops, tokenColour, typeBox, waitDrawn,
+  zoomIn,
 } from './graph-helpers';
 import { description } from './capture-helpers';
 

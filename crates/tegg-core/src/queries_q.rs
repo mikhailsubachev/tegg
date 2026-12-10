@@ -4,8 +4,9 @@
 //! in the index (AR-01, FR-STO-06 AC-3); nothing is cached: every call reads the files.
 //!
 //! Reading (R138, R139) parses values with `yaml_rust2`; writing (R138 write rules, D-1436, D-1454…D-1458) replaces only
-//! the lines of the top-level keys whose effective value changed, with the graph presets' line scanner; every other
-//! byte (comments, unknown keys, CRLF, a missing final newline, a BOM) stays, and every write is read back first.
+//! the lines of the top-level keys whose effective value changed, with the shared YAML line scanner (`yaml_lines.rs`);
+//! every other byte (comments, unknown keys, CRLF, a missing final newline, a BOM) stays, and every write is read back
+//! first.
 //! The TypeScript twin is `app/ui/test/fake-queries.ts` (L3: `tests/fixtures/queries-files/`).
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -596,7 +597,7 @@ fn trim_ws(s: &str) -> &str {
     s.trim_matches(char::is_whitespace)
 }
 
-/// D-1434: names compare trimmed, NFC, case-insensitively (no locale), as graph presets (D-907).
+/// D-1434: names compare trimmed, NFC, case-insensitively (no locale).
 pub fn name_key(s: &str) -> String {
     nfc(trim_ws(s)).to_lowercase()
 }

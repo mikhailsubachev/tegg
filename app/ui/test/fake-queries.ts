@@ -4,7 +4,7 @@
 // (app/test/queries_twin.ac.test.ts, L3); crates/tegg-core/tests/ac_queries.rs reads the same files. Runs in Node
 // (installFakeCore exposes it to the page as `__teggQueries`). Test code, not product code.
 //
-// Values come from the `yaml` package (YAML 1.2); positions from a line scanner (the graph presets / pins twins' rules),
+// Values come from the `yaml` package (YAML 1.2); positions from a line scanner (the pins twin's rules, fake-pins.ts),
 // so a commit replaces only the changed top-level keys' lines (D-1436, D-1454…D-1457). Objects, links and tags come from
 // the real `@tegg/doc` through fake-links.ts (`objectsWith`, `resolver`); types from fake-schema.ts (`listTypes`).
 import { parseAllDocuments, parse as parseYaml, isMap, isScalar, isSeq, type Document } from 'yaml';

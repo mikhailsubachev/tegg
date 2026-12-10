@@ -343,8 +343,8 @@ export const READMEROWS = ['Pages', 'Tasks', 'Quick Notes', 'Daily Notes', 'Cest
 
 // ------------------------------------------------------------------------------------------------ G3 (graph.md part two)
 // Slice G3 helpers (docs/acceptance/graph.md R118…R124; docs/contracts/v1-graph.md §16): the presets fixtures as
-// `.tegg/graph.yml` of the fake vault, locators of R119 / R122, focus and description probes. No AC assertions here
-// except `must`-based lookups (TS-I1).
+// `.tegg/graph.yml` of the fake vault (inputs only since slice GP removed the presets, D-2913), locators of R122, focus
+// and description probes. No AC assertions here except `must`-based lookups (TS-I1).
 
 export const PRESETS_FX = resolve(REPO, 'tests/fixtures/graph-presets');
 export const GRAPH_YML = '.tegg/graph.yml';
@@ -370,75 +370,12 @@ export async function panelState(core: FakeCoreHandle, vault = VAULT_PATH): Prom
 export async function graphYml(core: FakeCoreHandle): Promise<string | undefined> {
   return (await core.files())[GRAPH_YML];
 }
-/** Paths written by the fake (successful writes), and the `graph_presets_apply` calls. */
-export async function presetWrites(core: FakeCoreHandle): Promise<string[]> {
+/** Paths written by the fake (successful writes). */
+export async function graphWrites(core: FakeCoreHandle): Promise<string[]> {
   return (await core.writesTo()).map(nfc);
 }
 
-// R119 locators.
-export const presetBtn = (page: Page) => page.getByRole('button', { name: /^⟦?Preset: / });
-export const presetLabel = (page: Page) => page.getByText('Preset', { exact: true });
-export const presetMenu = (page: Page) => page.getByRole('menu', { name: 'Presets', exact: true });
-export const menuRadio = (page: Page, name: string) => presetMenu(page).getByRole('menuitemradio', { name: new RegExp(`^${escRe(nfc(name))}(?=\\s|$)`) });
-export const menuItem = (page: Page, name: string) => presetMenu(page).getByRole('menuitem', { name: nfc(name), exact: true });
-export const saveDialog = (page: Page) => page.getByRole('dialog', { name: 'Save preset', exact: true });
-export const nameField = (page: Page) => saveDialog(page).getByRole('textbox', { name: 'Name', exact: true });
-export const saveBtn = (page: Page) => saveDialog(page).getByRole('button', { name: 'Save', exact: true });
-export const cancelBtn = (page: Page) => saveDialog(page).getByRole('button', { name: 'Cancel', exact: true });
-export const renameField = (page: Page) => page.getByRole('textbox', { name: 'Preset name', exact: true });
-export const deleteConfirm = (page: Page, name: string) => page.getByRole('alertdialog', { name: `Delete “${nfc(name)}”?`, exact: true });
-export const updateBtn = (page: Page) => page.getByRole('button', { name: 'Update', exact: true });
-export const revertBtn = (page: Page) => page.getByRole('button', { name: 'Revert', exact: true });
-export const presetAlert = (page: Page) => page.getByRole('alert').filter({ hasText: /Presets changed outside Tegg|Couldn't save the presets/ });
 export const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** The preset button's name (`Preset: <name>`), its visible text and description. */
-export async function presetState(page: Page): Promise<{ name: string; text: string; desc: string }> {
-  const b = await must(presetBtn(page), 'the preset button `Preset: …` (R119)');
-  return b.evaluate((e) => {
-    const ids = (e.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
-    return {
-      name: (e.getAttribute('aria-label') ?? e.textContent ?? '').replace(/\s+/g, ' ').trim().normalize('NFC'),
-      text: (e.textContent ?? '').replace(/\s+/g, ' ').replace(/\s*·\s*/g, ' · ').trim().normalize('NFC'),
-      desc: (e.getAttribute('aria-description') ?? ids.map((i) => document.getElementById(i)?.textContent ?? '').join(' ')).replace(/\s+/g, ' ').trim(),
-    };
-  });
-}
-/** Waits until the preset button is named `Preset: <name>`. */
-export async function presetIs(page: Page, name: string, ms = 3000): Promise<boolean> {
-  const want = `Preset: ${nfc(name)}`;
-  return (await eventually(async () => (await seen(presetBtn(page), 200)) ? (await presetState(page)).name : '', (n) => n === want, ms)) === want;
-}
-export async function openPresetMenu(page: Page) {
-  await click(presetBtn(page), 'the preset button');
-  await must(presetMenu(page), 'the menu `Presets` (R119)');
-}
-/** The open menu's items: role, accessible name, checked, disabled and description, in order. */
-export async function menuItems(page: Page): Promise<{ role: string; name: string; checked: string | null; disabled: boolean; desc: string }[]> {
-  const m = await must(presetMenu(page), 'the menu `Presets`');
-  return m.evaluate((menu) => ([...menu.querySelectorAll('[role="menuitemradio"], [role="menuitem"], [role="separator"]')] as HTMLElement[]).map((e) => {
-    const ids = (e.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
-    return {
-      role: e.getAttribute('role') ?? '',
-      name: (e.getAttribute('aria-label') ?? e.textContent ?? '').replace(/\s+/g, ' ').trim().normalize('NFC'),
-      checked: e.getAttribute('aria-checked'),
-      disabled: e.getAttribute('aria-disabled') === 'true',
-      desc: (e.getAttribute('aria-description') ?? ids.map((i) => document.getElementById(i)?.textContent ?? '').join(' ')).replace(/\s+/g, ' ').trim(),
-    };
-  }));
-}
-/** Applies a preset (or `Default`) through the menu. */
-export async function choosePreset(page: Page, name: string) {
-  await openPresetMenu(page);
-  await click(menuRadio(page, name), `the menu item ${name}`);
-}
-/** Saves the current filters as `name` through the Save dialog. */
-export async function saveAs(page: Page, name: string) {
-  await openPresetMenu(page);
-  await click(menuItem(page, 'Save as new preset…'), '`Save as new preset…`');
-  const f = await must(nameField(page), 'the Save dialog\'s `Name` field');
-  await f.fill(name);
-  await page.keyboard.press('Enter');
-}
 
 // R122 locators.
 export const viewGroup = (page: Page) => main(page).getByRole('group', { name: 'View', exact: true });

@@ -10,11 +10,11 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  CUT, P, VAULT_PATH, banner, canvas, checked, click, clickEmpty, clickNode, closestGap, depthBtn, drawn, drawnEdges, edgeInfos,
-  eventually, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants, labelOf, main, markBox, markBoxes,
-  must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, openPresetMenu, choosePreset, pauseClock, pointAt, presetBtn, presetIs, presetState, presetsText,
-  presetsVault, ringAnimations, ringCentre, saveAs, saveDialog, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3, uiWrites, updateBtn, waitDrawn,
-  writeCutNotes, zoomIn, zoomOut, graphYml, presetWrites, edgeTier, type MarkBox,
+  CUT, P, VAULT_PATH, banner, canvas, checked, click, clickEmpty, clickNode, closestGap, depthBtn, drawn, drawnEdges,
+  edgeInfos, eventually, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants,
+  labelOf, main, markBox, markBoxes, must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, pauseClock, pointAt,
+  presetsText, presetsVault, ringAnimations, ringCentre, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3,
+  uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, type MarkBox,
 } from './graph-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
@@ -595,7 +595,7 @@ test('fr_syn_06_ac62_gr1_reads_old_state_without_writing', async ({ page }) => {
   await page.keyboard.press('ArrowRight');
   await sleep(300);
   assert.equal((await uiWrites(core)).length, 0, 'ui-state.json isn\'t written by reading, hovering, selecting or zooming');
-  assert.deepEqual(await presetWrites(core), [], 'graph.yml isn\'t written');
+  assert.deepEqual(await graphWrites(core), [], 'graph.yml isn\'t written');
   assert.equal(await graphYml(core), presetsText('unknown-keys'), 'graph.yml keeps its bytes');
   assert.ok((await markBoxes(page)).length === 19, 'the canvas drew the marks (R242)');
 });

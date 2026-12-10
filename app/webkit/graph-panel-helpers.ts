@@ -228,8 +228,7 @@ export async function labelsShown(page: Page): Promise<number> {
 // ------------------------------------------------------------------------------------------------ G3 in the panel
 // Slice "G3 in the panel" (docs/acceptance/graph-panel-g3.md R125…R128; docs/contracts/v1-graph.md §17.7): panel-scoped
 // locators and probes of G3's parts (the `View` switch, the tree, the tab stop, the hover ring, the footer per mode).
-// G3's preset locators (`presetBtn`, `presetMenu`, `menuRadio`, `saveDialog`, `deleteConfirm`, `presetState`,
-// `choosePreset`, `saveAs`) are page-scoped and are reused. No AC assertions here except `must`-based lookups (TS-I1).
+// No AC assertions here except `must`-based lookups (TS-I1).
 
 /** The toolbar's `group` `View` (R125). */
 export const pViewGroup = (page: Page) => graphPanel(page).getByRole('group', { name: /^⟦?View⟧?$/ });

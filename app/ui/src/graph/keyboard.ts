@@ -11,13 +11,13 @@ export type KeyLike = { key: string; code?: string; metaKey?: boolean; ctrlKey?:
 
 export const ARROWS: Record<string, Direction> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
 
-/** R120 arrow rule (AP-934): from `from`'s layout position (x right, y down), the candidates for `dir` lie strictly
- *  ahead with |cross| ≤ primary; the lowest `primary + 2 × |cross|`, then the lowest distance, then the lowest sort
- *  key. `null`: no candidate. */
 /** Scores and distances closer than this (layout px) are equal for the arrow rule. */
 const TIE = 0.01;
 const sortKey = (m: Map<NodeKey, string>, k: NodeKey) => m.get(k) ?? k;
 
+/** R120 arrow rule (AP-934): from `from`'s layout position (x right, y down), the candidates for `dir` lie strictly
+ *  ahead with |cross| ≤ primary; the lowest `primary + 2 × |cross|`, then the lowest distance, then the lowest sort
+ *  key. `null`: no candidate. */
 export function nearestInDirection(positions: Map<NodeKey, Point>, from: NodeKey, dir: Direction, sortKeys: Map<NodeKey, string>): NodeKey | null {
   const o = positions.get(from);
   if (!o) return null;

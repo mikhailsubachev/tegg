@@ -10,9 +10,8 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mustPreview } from './helpers';
 import {
-  P, callsOf, click, clickNode, drawn, eventually, flat, focused, graphYml, mainName, markBox, marks, menuItem, must, nameField, nfc, nodeOf,
-  openPresetMenu, paletteEntry, positions, presetMenu, presetsText, renameField, runCommand, saveDialog, seen, sleep, swap,
-  deleteConfirm,
+  P, callsOf, click, clickNode, drawn, eventually, flat, focused, graphYml, mainName, markBox, marks, must, nfc, nodeOf,
+  paletteEntry, positions, presetsText, runCommand, seen, sleep, swap,
 } from './graph-helpers';
 import {
   GP, VIEWPORT, ctxPanel, graphTab, noteRoute, openFullBtn, openPanel, openPopover, panelStored, pCanvas,
