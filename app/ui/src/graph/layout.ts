@@ -71,8 +71,15 @@ export function layout(model: GraphModel, size: { width: number; height: number 
   const distance = opts.distance ?? 140, charge = opts.charge ?? -520;
   const scale = opts.scale ?? 'full';
   const margin = opts.margin ?? ROOM_MARGIN[scale];
-  const room = roomOf(size, margin);
-  const cx = size.width / 2, cy = size.height / 2;
+  // The layout runs in the centre's frame (the canvas centre at 0, 0) and moves to canvas coordinates at the end: d3's
+  // many-body quadtree and the float sums depend on absolute coordinates, so in canvas coordinates an odd canvas side
+  // (a centre on a half pixel) gave another picture than its even neighbour (FR-GRP-01 AC-64 on Chromium's 635 px
+  // canvas against WebKit's 636 px). Seeded and deterministic as before (D-913).
+  const ox = size.width / 2, oy = size.height / 2;
+  const canvasRoom = roomOf(size, margin);
+  const room: Rect = { l: canvasRoom.l - ox, t: canvasRoom.t - oy, r: canvasRoom.r - ox, b: canvasRoom.b - oy };
+  const cx = 0, cy = 0;
+  if (previous) previous = new Map([...previous].map(([k, v]) => [k, { x: v.x - ox, y: v.y - oy }]));
   const tiles = markMode(model.nodes.length) === 'tile';
   const bySort = new Map(model.nodes.map((n) => [n.sortKey, n]));
   const neighbours = new Map<NodeKey, NodeKey[]>();
@@ -165,7 +172,7 @@ export function layout(model: GraphModel, size: { width: number; height: number 
   clamp();
   // Rule 8: room for every label where the room allows it, and marks MARK_GAP apart.
   settle(nodes, room, cx, cy, (x, y) => !ones.length || ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 > 1);
-  return new Map(nodes.map((n) => [n.key, { x: n.x!, y: n.y! }]));
+  return new Map(nodes.map((n) => [n.key, { x: n.x! + ox, y: n.y! + oy }]));
 }
 
 /** Keeps a node's footRect inside `room` (centred when it doesn't fit). */
