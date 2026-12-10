@@ -38,8 +38,10 @@ test('nfr_perf_11_ac3_panel_depth_two_under_225_ms', { timeout: 60 * 60_000 }, a
     // D-2941: slice GP moved depth out of the popover onto the toolbar's `Less depth`/`More depth` stepper
     const times: number[] = [];
     for (let i = 0; i < 20; i++) {
+      const from1 = readMarks(log).length; // D-2942: the depth-1 wait starts at its own click
       await (await need(d, 'Less depth', 5000)).click();
-      assert.ok(await waitFor(() => lastRequestToReady(log) !== null, 10_000), `run ${i}: depth 1 painted`);
+      // D-2942: the first run starts at depth 1, so its depth-1 click starts no load
+      if (i > 0) assert.ok(await waitFor(() => lastRequestToReady(log, from1) !== null, 10_000), `run ${i}: depth 1 painted`);
       const from = readMarks(log).length;
       await (await need(d, 'More depth', 5000)).click();
       assert.ok(await waitFor(() => lastRequestToReady(log, from) !== null, 10_000), `run ${i}: graph-request → graph-ready at depth 2 in the panel`);
