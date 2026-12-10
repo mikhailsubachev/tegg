@@ -242,6 +242,9 @@ test('fr_grp_01_ac47_wheel_pans_the_full_view', async ({ page }) => {
   assert.equal((await core.graphCalls()).length, g0, 'panning sends no graph_neighbourhood');
   assert.equal((await callsOf(core, 'ui_state_set')).length, u0, 'and no ui_state_set (the camera isn\'t stored, D-913)');
   // GP (FR-GRP-01 AC-47 changed, D-2915): over the node's popover the wheel scrolls its body and doesn't pan.
+  // D-2938 BP-24: the pans above can leave Rozpočet off the canvas; `Fit to screen` brings it back into view first.
+  await click(fitBtn(page), 'Fit to screen');
+  await sleep(250);
   await clickNode(page, P.rozpocet);
   const col = (await (await must(previewCol(page), 'Rozpočet\'s popover')).boundingBox())!;
   await page.mouse.move(col.x + col.width / 2, col.y + col.height / 2);

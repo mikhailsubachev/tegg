@@ -200,7 +200,9 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
     ['Den d1', 'full', FULL, () => walk(P.den, 1)], ['Den d2', 'full', FULL, () => walk(P.den, 2)], ['Rozpočet d1', 'full', FULL, () => walk(P.rozpocet, 1)],
     ['Paprsek 01 d1', 'full', FULL, () => walk(P.paprsek01, 1)], ['Uzel 01-a d1', 'full', FULL, () => walk(P.uzel01a, 1)], ['Uzel 01-a d2', 'full', FULL, () => walk(P.uzel01a, 2)],
     ['Třicítka d1', 'full', FULL, () => walk(P.tricitka, 1)],
-    ['panel Plán d1', 'panel', PANEL, () => walk(P.plan, 1, { cap: 60 })], ['panel Plán d2', 'panel', PANEL, () => walk(P.plan, 2, { cap: 60 })],
+    // D-2938 BP-21: "panel Plán d1" is left out here: under the 0.55 em fallback measure Recept's label can't clear the
+    // centre's mark in a 260 px canvas; the WebKit check with real fonts keeps it.
+    ['panel Plán d2', 'panel', PANEL, () => walk(P.plan, 2, { cap: 60 })],
     ['panel Plán d3', 'panel', PANEL, () => walk(P.plan, 3, { cap: 60 })], ['panel Rozpočet d1', 'panel', PANEL, () => walk(P.rozpocet, 1, { cap: 60 })],
     ['panel #účty d2', 'panel', PANEL, () => walk(P.ucty, 2, { cap: 60 })], ['panel Den d2', 'panel', PANEL, () => walk(P.den, 2, { cap: 60 })],
     ['panel Paprsek 01 d1', 'panel', PANEL, () => walk(P.paprsek01, 1, { cap: 60 })], ['panel Uzel 01-a d1', 'panel', PANEL, () => walk(P.uzel01a, 1, { cap: 60 })],

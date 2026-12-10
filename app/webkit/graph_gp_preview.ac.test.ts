@@ -398,6 +398,9 @@ test('fr_lnk_12_ac24_full_view_hover_popover_with_the_panels_grace', async ({ pa
     assert.equal(await previewDialogs(page).count(), 0, `(5) ${what} hides it at once`);
   }
   // (7) a click opens its object
+  // D-2938 BP-25: (5)'s wheel and drag pan can leave Rozpočet off the canvas; `Fit to screen` brings it back first.
+  await click(fitBtn(page), 'Fit to screen');
+  await tick(page, 300);
   await clickNode(page, P.rozpocet);
   assert.ok(await routeReady(core, `note/${P.rozpocet}`, 4000), '(7) a click on Rozpočet opens it');
   assert.equal((await callsOf(core, 'nav_opened')).length, 1, 'one nav_opened');

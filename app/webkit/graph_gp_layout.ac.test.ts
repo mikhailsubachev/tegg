@@ -413,7 +413,8 @@ test('fr_grp_05_ac14_every_depth_one_label_in_the_panel', async ({ browser }) =>
     const z = await zoomOf(p, graphPanel(p));
     if (Math.abs(z - 1) > 0.0005) bad.push(`${label(c)}: scale ${z}`);
     const boxes = await screenBoxes(p, graphPanel(p));
-    const notShown = boxes.filter((b) => (b.depth === 1 || b.k === nfc(c.centre)) && !b.shown).map((b) => b.k);
+    // D-2938 BP-22: tag pills have no label (D-2850), so `tag:` nodes are left out.
+    const notShown = boxes.filter((b) => !b.k.startsWith('tag:') && (b.depth === 1 || b.k === nfc(c.centre)) && !b.shown).map((b) => b.k);
     if (notShown.length) bad.push(`${label(c)}: depth-1 or centre labels hidden ${JSON.stringify(notShown.slice(0, 4))}`);
     if (c.centre === HUB.uzel && c.depth === 1 && boxes.filter((b) => b.depth === 1 && b.shown).length !== 16) bad.push(`Uzel 01-a d1: ${boxes.filter((b) => b.depth === 1 && b.shown).length} depth-1 labels shown, want 16`);
     await p.close();

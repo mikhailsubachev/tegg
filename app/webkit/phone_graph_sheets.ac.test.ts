@@ -19,7 +19,7 @@ import {
   callCount, callIndex, camera, canvasBox, edgeCount, eventually, filtersButton, filtersSheet, firstCamera, flat, GRAPH_VAULT_PATH, graphRoute, must,
   nfc, nodeKeys, openPhoneGraph, P, HUB, presetButton, pressedDepth, previewSheet, routeIs, rx, sameCamera, selection, sheetButton,
   sheetDepth, sheetShows, sizeBox, sleep, startPhoneGraph, subtitleIs, subtitleText, tapGraph, tapNode, typeBox, typesGroup, uiStateWrites, waitNodes,
-  zoomButton, DLOUHY, ariaDisabled, seen,
+  zoomButton, DLOUHY, ariaDisabled, seen, centreOf, drag, emptyPoint, markRect,
 } from './phone-graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -27,6 +27,14 @@ test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 const line = (page: Page, n: 1 | 2) => previewSheet(page).locator(`[data-sheet-line="${n}"]`);
 const body = (page: Page) => previewSheet(page).locator('[data-sheet-body]');
 const lineText = async (page: Page, n: 1 | 2) => ((await line(page, n).count()) ? flat(await line(page, n).first().innerText()).replace(/\s*·\s*/g, ' · ') : null);
+/** D-2938 BP-26: pans (one finger, from empty canvas) so node `k`'s mark centre comes to the canvas's centre. */
+async function panIntoView(page: Page, k: string) {
+  const box = (await canvasBox(page).first().boundingBox())!;
+  const m = centreOf(await markRect(page, k));
+  const start = (await emptyPoint(page)) ?? { x: box.x + 20, y: box.y + box.height - 20 };
+  await drag(page, start, box.x + box.width / 2 - m.x, box.y + box.height / 2 - m.y);
+  await sleep(150);
+}
 async function graphFromNote(page: Page, o: Parameters<typeof startPhoneGraph>[1] = {}): Promise<PhoneHandle> {
   const core = await startPhoneGraph(page, { route: `note/${P.plan}`, ...o });
   await must(appBar(page).getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 5000);
@@ -116,6 +124,8 @@ test('fr_grp_06_ac15_open_and_center_graph_here', async ({ browser }) => {
   let core = await graphFromNote(page, { graph: { depth: 2, hiddenTypes: ['tag'] } });
   await waitNodes(page, 14);
   for (let i = 0; i < 3; i++) { await (await must(zoomButton(page, 'Zoom in'), 'Zoom in')).click(); await sleep(60); }
+  // D-2938 BP-26: at this zoom Rozpočet can sit off the canvas; a one-finger pan from empty canvas brings it to the centre.
+  await panIntoView(page, P.rozpocet);
   await tapNode(page, P.rozpocet);
   assert.ok(await sheetShows(page, 'Rozpočet 2027'), 'Rozpočet\'s sheet');
   const from = await callIndex(core);

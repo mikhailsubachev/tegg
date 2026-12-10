@@ -603,7 +603,9 @@ test('fr_grp_01_ac66_live_updates_on_the_phone', async ({ page }) => {
   assert.ok(await routeIs(page, core, graphRoute('Pages/Plán Q4.md'), 2000), 'the route becomes graph/Pages/Plán Q4.md within 2 s');
   assert.ok((await eventually(() => subtitleText(page), (t) => t.startsWith('Plán Q4 · '), 2000)).startsWith('Plán Q4 · '), 'the subtitle shows Plán Q4');
   await systemBack(page);
-  assert.ok((await routeNow(page, core)).startsWith('note/'), 'Back still leads to the note (the entry was replaced)');
+  // D-2938 BP-27: wait for the `note/` route after Back instead of reading it once.
+  const backTo = await eventually(() => routeNow(page, core), (r) => r.startsWith('note/'), 3000);
+  assert.ok(backTo.startsWith('note/'), `Back still leads to the note (the entry was replaced; now ${backTo})`);
 });
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-03 AC-20 (L5p)
