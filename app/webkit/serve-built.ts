@@ -23,6 +23,8 @@ export const EXPOSED = [
   'src/i18n/catalog.ts',
   'src/i18n/collate.ts',
   'src/mindmap/layout.ts',
+  'src/phone/commands.ts',
+  'src/shell/commands.ts',
   'src/shell/registry.ts',
   'src/shell/vaultColor.ts',
   'src/theme/contrast.ts',
