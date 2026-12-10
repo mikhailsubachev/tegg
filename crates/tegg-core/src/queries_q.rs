@@ -22,7 +22,7 @@ use tegg_jobs::host::QueryPatch;
 use tegg_vault::{VaultError, WriteOutcome};
 use yaml_rust2::{Yaml, YamlLoader};
 
-use crate::graph_presets::{blank, comment, content, indent, join, key_at, open_flow_line, split, Line};
+use crate::yaml_lines::{blank, comment, content, indent, join, key_at, open_flow_line, split, Line};
 use crate::yaml_text::top;
 use crate::{lock, Core, CoreError, CoreEvent, FileVersion, LinkTarget, TaskDefs, TaskRow, TaskState};
 

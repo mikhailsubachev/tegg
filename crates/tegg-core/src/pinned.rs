@@ -15,7 +15,7 @@ use tegg_format::nfc;
 use tegg_vault::{FileVersion, VaultError, WriteOutcome};
 use yaml_rust2::{Yaml, YamlLoader};
 
-use crate::graph_presets::{
+use crate::yaml_lines::{
     closing_quote, content, dash_at, file_eol, flow_end, indent, insert_after, join, key_at, open_flow_line, prelude, several_documents,
     split, Line,
 };
