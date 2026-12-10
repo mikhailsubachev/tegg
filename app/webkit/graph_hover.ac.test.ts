@@ -10,13 +10,13 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   P, callsOf, canvas, clickEmpty, clickNode, drawn, eventually, filters, focused, hint, hoverRing, main, must, nfc, nodeOf, opacity,
-  openGraph, pauseClock, pointAt, previewCol, ringAnimations, routeReady, runCommand, seen, sleep, tokenColour, waitDrawn,
+  openGraph, pauseClock, pointAt, previewCol, previewDialogs, previewOf, ringAnimations, routeReady, runCommand, seen, sleep, tokenColour, waitDrawn,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
-const shown = (page: Page, path: string) => previewCol(page).locator(`[data-preview-path="${nfc(path)}"]`);
-const anyShown = (page: Page) => previewCol(page).locator('[data-preview-path]');
+const shown = (page: Page, path: string) => previewOf(page, path);
+const anyShown = (page: Page) => previewDialogs(page);
 const selected = async (page: Page) => (await drawn(page)).filter((n) => n.selected).map((n) => n.key);
 const embedLoads = async (core: Awaited<ReturnType<typeof openGraph>>) => (await callsOf(core, 'embed_load')).length;
 /** Advances the paused clock and lets the page render. */
@@ -141,8 +141,9 @@ test('fr_lnk_12_ac11_graph_hover_click_opens', async ({ page }) => {
 test('fr_lnk_12_ac12_graph_off_click_opens', async ({ page }) => {
   const core = await openGraph(page, P.plan, { previewMode: 'off', realTime: true });
   await must(hint(page, 'Click to open'), 'the hint `Click to open`');
-  await must(previewCol(page).getByText('Previews are off', { exact: true }), 'the column: `Previews are off`');
-  await must(previewCol(page).getByText('Press ⌥Space on a focused node to preview it.', { exact: true }), 'and its note');
+  // GP (FR-LNK-12 AC-12 changed, D-2915): no `Previews are off` text, no empty preview area.
+  assert.equal(await main(page).getByText('Previews are off', { exact: true }).count(), 0, 'no `Previews are off`');
+  assert.equal(await previewDialogs(page).count(), 0, 'no preview popover: the column and its empty state are gone (D-2915)');
   const e0 = (await callsOf(core, 'embed_load')).length;
   await pointAt(page, P.rozpocet);
   await sleep(1600);

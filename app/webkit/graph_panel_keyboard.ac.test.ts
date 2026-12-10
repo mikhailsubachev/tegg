@@ -10,14 +10,14 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { mustPreview } from './helpers';
 import {
-  P, callsOf, click, clickNode, drawn, eventually, expectedGrText, flat, focused, graphYml, mainName, markBox, marks, menuItem, must, nameField, nfc, nodeOf,
+  P, callsOf, click, clickNode, drawn, eventually, flat, focused, graphYml, mainName, markBox, marks, menuItem, must, nameField, nfc, nodeOf,
   openPresetMenu, paletteEntry, positions, presetMenu, presetsText, renameField, runCommand, saveDialog, seen, sleep, swap,
   deleteConfirm,
 } from './graph-helpers';
 import {
-  GP, VIEWPORT, ctxPanel, depthRadio, graphTab, noteRoute, openFullBtn, openPanel, openPopover, panelStored, pCanvas,
+  GP, VIEWPORT, ctxPanel, graphTab, noteRoute, openFullBtn, openPanel, openPopover, panelStored, pCanvas,
   pFocusNode, pFocused, pPointAt, pTabStops, pTypeBox, popover, requests, searchOpen, startPanel, tagRoute,
-  trigger, uiSetCount,
+  moreBtn, trigger, uiSetCount,
 } from './graph-panel-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: VIEWPORT });
@@ -370,9 +370,9 @@ test('fr_ux_03_ac36_panel_single_keys_only_in_the_graph', async ({ page }) => {
     ['the trigger', async () => { await (await must(trigger(page), 'trigger')).focus(); }, ['c', '+', '0', 'ArrowRight']],
     // GR-1 removes the `View` switch (D-2832): its row goes.
     ['`Open full view`', async () => { await (await must(openFullBtn(page), '`Open full view`')).focus(); }, ['c', '+', '0', 'ArrowLeft']],
-    ['a `Depth` radio', async () => { await openPopover(page); await (await must(depthRadio(page, 1), 'radio 1')).focus(); }, ['c', '+', '0']],
+    // GP (FR-UX-03 AC-36 changed, D-2911): the stepper's buttons instead of a `Depth` radio; no preset button.
+    ['`More depth`', async () => { await (await must(moreBtn(page), '`More depth`')).focus(); }, ['c', '+', '0']],
     ['a type checkbox', async () => { await openPopover(page); await (await must(pTypeBox(page, 'Pages'), 'Pages')).focus(); }, ['c', '+', '0']],
-    ['the preset button', async () => { await openPopover(page); await (await must(popover(page).getByRole('button', { name: /^Preset: / }), 'the preset button')).focus(); }, ['c', '+', '0']],
   ];
   for (const [what, focusIt, keys] of controls) {
     await focusIt();

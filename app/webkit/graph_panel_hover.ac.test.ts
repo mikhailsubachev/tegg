@@ -10,7 +10,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { anyPreviewDialog, mustPreview } from './helpers';
 import {
-  P, callsOf, clickNode, drawn, eventually, flat, graphHeading, main, mainName, marks, must, nfc, nodeOf, opacity, previewCol, runCommand, seen,
+  P, callsOf, clickNode, drawn, eventually, flat, graphHeading, main, mainName, marks, must, nfc, nodeOf, opacity, previewCol, previewOf, runCommand, seen,
   sleep, tokenColour, waitDrawn,
 } from './graph-helpers';
 import {
@@ -343,7 +343,7 @@ test('fr_lnk_12_ac18_panel_follows_mode_changes_in_full_graph_from_hover', async
   assert.ok(await eventually(async () => (await routeMarks(core)).length > r0, (x) => x, 4000), 'the full view opens');
   await must(graphHeading(page), 'the full view', 4000);
   assert.deepEqual(await eventually(async () => (await drawn(page)).filter((n) => n.selected).map((n) => n.key), (s) => s.length > 0, 3000), [nfc(P.rozpocet)], 'with Rozpočet selected (AP-973)');
-  await must(previewCol(page).locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), 'and previewed in the column');
+  await must(previewOf(page, P.rozpocet), 'and previewed in the column');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-14

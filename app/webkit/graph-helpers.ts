@@ -166,7 +166,8 @@ export const nodeOf = (page: Page, k: string, at?: Scope) => (k.startsWith('tag:
 export const zoomIn = (page: Page) => main(page).getByRole('button', { name: 'Zoom in', exact: true });
 export const zoomOut = (page: Page) => main(page).getByRole('button', { name: 'Zoom out', exact: true });
 export const fitBtn = (page: Page) => main(page).getByRole('button', { name: 'Fit to screen', exact: true });
-export const previewCol = (page: Page) => page.getByRole('complementary', { name: 'Preview', exact: true });
+/** GP (R253; D-2915): the full view's node preview is slice P's popover (`dialog` `Preview: <title>`); the column is gone. */
+export const previewCol = (page: Page) => page.getByRole('dialog', { name: /^⟦?Preview: / });
 export const centerHereBtn = (page: Page) => previewCol(page).getByRole('button', { name: 'Center graph here', exact: true });
 export const openBtn = (page: Page, title: string) => previewCol(page).getByRole('button', { name: `Open ${title}`, exact: true });
 export const banner = (page: Page) => main(page).getByRole('status').filter({ hasText: /objects at depth|Showing all/ });
@@ -347,11 +348,8 @@ export const READMEROWS = ['Pages', 'Tasks', 'Quick Notes', 'Daily Notes', 'Cest
 
 export const PRESETS_FX = resolve(REPO, 'tests/fixtures/graph-presets');
 export const GRAPH_YML = '.tegg/graph.yml';
-/** `tests/fixtures/graph-presets/<name>.yml` (or `expected/<name>.yml`) as text. */
+/** `tests/fixtures/graph-presets/<name>.yml` as text (inputs only; slice GP never writes graph.yml, D-2913). */
 export const presetsText = (name: string) => readFileSync(join(PRESETS_FX, `${name}.yml`), 'utf8');
-export const expectedText = (name: string) => readFileSync(join(PRESETS_FX, 'expected', `${name}.yml`), 'utf8');
-/** Slice GR-1: `tests/fixtures/graph-presets/expected-gr/<name>.yml` (graph.md part four "Fixtures"). */
-export const expectedGrText = (name: string) => readFileSync(join(PRESETS_FX, 'expected-gr', `${name}.yml`), 'utf8');
 /** The graph vault with `text` as `.tegg/graph.yml` (null: no file). */
 export function presetsVault(text: string | null, edit?: (files: Record<string, string>) => void): FakeVault {
   return graphVault({ edit: (f) => { if (text !== null) f[GRAPH_YML] = text; edit?.(f); } });

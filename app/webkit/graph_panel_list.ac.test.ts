@@ -13,7 +13,7 @@ import {
 } from './graph-helpers';
 import {
   GP, VIEWPORT, chooseDepth, closePopover, ctxPanel, fullStored, lowerBtn, openFullBtn, openPanel, openPopover, panelStored, pCanvas, pFooterText,
-  pKindBox, pListTree, pNodeDescription, pNone, pRows, pSizeBox, pTypeBox, pViewBtn, pViewGroup, requests, searchOpen, startPanel, stateOpenFull,
+  pListTree, pNodeDescription, pNone, pRows, pSizeBox, pTypeBox, pViewBtn, pViewGroup, requests, searchOpen, startPanel, stateOpenFull,
   trigger, triggerText,
 } from './graph-panel-helpers';
 

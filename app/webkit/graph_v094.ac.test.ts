@@ -11,7 +11,7 @@ import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   P, callsOf, canvas, click, clickNode, drawn, drawnEdges, eventually, fitBtn, flat, hint, hoverRing, main, mainName, markBox,
-  marks, must, nfc, nodeOf, opacity, openBtn, openGraph, pauseClock, pointAt, positions, previewCol, ringAnimations, seen, sleep,
+  marks, must, nfc, nodeOf, opacity, openBtn, openGraph, pauseClock, pointAt, positions, previewCol, previewDialogs, previewOf, ringAnimations, seen, sleep,
   tokenColour, typeBox, waitDrawn, zoomIn, centerHereBtn, type FakeCoreHandle, type Scope,
 } from './graph-helpers';
 import {
@@ -22,8 +22,8 @@ import { anyPreviewDialog, mustPreview } from './helpers';
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
 const ROZ = 'Rozpočet 2027';
-const shown = (page: Page, path: string, at?: Locator) => (at ?? previewCol(page)).locator(`[data-preview-path="${nfc(path)}"]`);
-const anyShown = (page: Page) => previewCol(page).locator('[data-preview-path]');
+const shown = (page: Page, path: string, at?: Locator) => (at ? at.locator(`[data-preview-path="${nfc(path)}"]`) : previewOf(page, path));
+const anyShown = (page: Page) => previewDialogs(page);
 const selected = async (page: Page, at?: Scope) => (await drawn(page, at)).filter((n) => n.selected).map((n) => n.key);
 async function tick(page: Page, ms: number) {
   await page.clock.runFor(ms);
@@ -241,13 +241,14 @@ test('fr_grp_01_ac47_wheel_pans_the_full_view', async ({ page }) => {
   assert.equal(await navCount(core), n0, 'no nav_opened');
   assert.equal((await core.graphCalls()).length, g0, 'panning sends no graph_neighbourhood');
   assert.equal((await callsOf(core, 'ui_state_set')).length, u0, 'and no ui_state_set (the camera isn\'t stored, D-913)');
-  // Over the preview column the wheel doesn't pan.
-  const col = (await (await must(previewCol(page), 'the column')).boundingBox())!;
+  // GP (FR-GRP-01 AC-47 changed, D-2915): over the node's popover the wheel scrolls its body and doesn't pan.
+  await clickNode(page, P.rozpocet);
+  const col = (await (await must(previewCol(page), 'Rozpočet\'s popover')).boundingBox())!;
   await page.mouse.move(col.x + col.width / 2, col.y + col.height / 2);
   const a3 = await positions(page);
   await page.mouse.wheel(0, 120);
   await sleep(250);
-  assert.deepEqual(movedBy(a3, await positions(page), 0, 0, 0.5), [], 'over the preview column the wheel doesn\'t pan');
+  assert.deepEqual(movedBy(a3, await positions(page), 0, 0, 0.5), [], 'over the popover the wheel doesn\'t pan');
   // GR-1 (D-2830): no List view, so its step (the wheel scrolls the tree) goes.
 });
 
@@ -544,8 +545,7 @@ test('fr_lnk_12_ac21_graph_default_hover_with_1000_ms', async ({ page }) => {
   const core = await openGraph(page, P.plan, { install: true });
   await waitDrawn(page, 10);
   await must(hint(page, 'Hover to preview · click to open'), 'nothing stored: the hint `Hover to preview · click to open`');
-  await must(previewCol(page).getByText('Hover over a node to preview it', { exact: true }), 'the empty column `Hover over a node to preview it`');
-  await must(previewCol(page).getByText('Its neighbours are highlighted; click opens the object.', { exact: true }), 'and its note');
+  assert.equal(await previewDialogs(page).count(), 0, 'no preview popover: the column and its empty state are gone (D-2915)');
   await pauseClock(page);
   await pointAt(page, P.rozpocet);
   await sleep(80);

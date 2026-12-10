@@ -28,26 +28,20 @@ afterEach(async () => {
 });
 
 /** R124: key → English text (variables in braces). `graph.connectionsCount` is checked with numbers below. */
+// Slice GP (R256; D-2913, D-2915; AC-Test-Change approved by the owner): the preset keys, `cmd.graph.*Preset` and the
+// empty-column keys are removed; the rest of R124 stays.
 const R124: [string, string][] = [
-  ['graph.preset.label', 'Preset'], ['graph.preset.button', 'Preset: {name}'], ['graph.preset.default', 'Default'], ['graph.preset.builtIn', 'built-in'],
-  ['graph.preset.modified', '· modified'], ['graph.preset.modifiedA11y', 'Modified'], ['graph.preset.menu', 'Presets'], ['graph.preset.update', 'Update'],
-  ['graph.preset.revert', 'Revert'], ['graph.preset.saveAs', 'Save as new preset…'], ['graph.preset.updateNamed', 'Update “{name}”'],
-  ['graph.preset.renameNamed', 'Rename “{name}”…'], ['graph.preset.deleteNamed', 'Delete “{name}”…'], ['graph.preset.notModified', 'The filters match the preset.'],
-  ['graph.preset.isDefault', 'Default can\'t be changed.'], ['graph.preset.saveTitle', 'Save preset'], ['graph.preset.name', 'Name'],
-  ['graph.preset.saveNote', 'Saves the hidden types. Depth is not part of a preset.'], ['graph.preset.cancel', 'Cancel'], ['graph.preset.save', 'Save'],
-  ['graph.preset.renameField', 'Preset name'], ['graph.preset.renameHint', '↩ save'], ['graph.preset.deleteTitle', 'Delete “{name}”?'],
-  ['graph.preset.deleteNote', 'The graph keeps its current filters. Other graphs using it fall back to Default.'], ['graph.preset.delete', 'Delete'],
-  ['graph.preset.err.empty', 'Enter a name.'], ['graph.preset.err.taken', 'A preset named “{name}” already exists.'], ['graph.preset.err.long', 'Use at most 100 characters.'],
-  ['graph.preset.err.control', 'Names can\'t contain control characters.'], ['graph.preset.unreadable', 'The presets file can\'t be read.'],
-  ['graph.preset.unreadableLine', 'The presets file can\'t be read (line {line}).'], ['graph.preset.fixFile', 'Fix .tegg/graph.yml to save presets.'],
-  ['graph.preset.newer', 'Made by a newer version of Tegg. Read-only.'], ['graph.preset.changedOutside', 'Presets changed outside Tegg. Your change wasn\'t saved.'],
-  ['graph.preset.saveFailed', 'Couldn\'t save the presets. Try again.'], ['graph.a11y.node', '{connections}. {relation}. {position}.'], ['graph.a11y.centre', '{connections}. Centre of the graph. {position}.'],
+  
+  
+  
+  
+  
+  
+  ['graph.a11y.node', '{connections}. {relation}. {position}.'], ['graph.a11y.centre', '{connections}. Centre of the graph. {position}.'],
   ['graph.a11y.position', '{index} of {total}'], ['graph.canvas.help', 'Use the arrow keys to move between nodes.'],
-  ['graph.hint.hover', 'Hover to preview · click to open'], ['graph.hint.off', 'Click to open'], ['graph.preview.emptyHover', 'Hover over a node to preview it'],
-  ['graph.preview.emptyHoverNote', 'Its neighbours are highlighted; click opens the object.'], ['graph.preview.emptyOff', 'Previews are off'],
-  ['graph.preview.emptyOffNote', 'Press ⌥Space on a focused node to preview it.'], ['cmd.graph.applyPreset', 'Graph: Apply preset…'],
-  ['cmd.graph.savePreset', 'Graph: Save as new preset…'], ['cmd.graph.updatePreset', 'Graph: Update preset'], ['cmd.graph.revertPreset', 'Graph: Revert preset'],
-  ['cmd.graph.renamePreset', 'Graph: Rename preset…'], ['cmd.graph.deletePreset', 'Graph: Delete preset…'],
+  ['graph.hint.hover', 'Hover to preview · click to open'], ['graph.hint.off', 'Click to open'], 
+  
+  
 ];
 const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k]));
 
@@ -101,14 +95,10 @@ const VIEWS: [string, string][] = [['graph.view.list', 'Graph: Show as list'], [
 
 test('fr_ux_03_ac28_graph_preset_and_view_commands', async () => {
   const { reg, cat, cmd } = await mods();
-  const title = (c: any) => cat.t(c.title, c.vars ?? {});
   const onGraph = cmd.commands(ctx(GRAPH)) as any[];
-  for (const [id, t] of R123) {
-    const c = onGraph.find((x) => x.id === id);
-    assert.ok(c, `${id} is listed on graph/<path>`);
-    assert.deepEqual([title(c), c.section, c.needsVault, c.shortcut ?? null], [t, 'navigate', true, null], `${id}: ${t}, section navigate, needsVault, no shortcut`);
-    assert.equal(typeof c.disabled, 'function', `${id}: has a disabled() reason function (R123)`);
-  }
+  // Slice GP (FR-UX-03 AC-28 changed, R255; D-2913; AC-Test-Change approved by the owner): R123's preset commands go.
+  assert.deepEqual(R123.filter(([id]) => onGraph.some((x) => x.id === id)).map(([id]) => id), [], 'no graph.preset.* command on graph/<path>');
+  void cat;
   // Slice GR-1 (FR-UX-03 AC-64): neither view command is listed.
   assert.deepEqual(VIEWS.filter(([id]) => onGraph.some((x) => x.id === id)), [], 'no Show as list / Show as graph (R246)');
   const onNote = cmd.commands(ctx(NOTE)) as any[];

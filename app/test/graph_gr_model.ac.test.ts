@@ -281,15 +281,20 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async () => {
     assert.equal(ones.length, wantN, `setup: ${name} has ${wantN} depth-1 nodes`);
     const gm = await gmodel();
     const pts = ones.map((n) => ({ k: nodeIdKey(n.id), p: pos.get(gm.nodeKey(n)) as Pt }));
-    const dist = pts.map(({ p }) => Math.hypot(p.x - c!.x, p.y - c!.y));
-    const R = dist[0];
-    for (const [i, d] of dist.entries()) assert.ok(Math.abs(d - R) <= 1, `${name}: ${pts[i].k} at the ring's radius ${R.toFixed(1)} ± 1 (got ${d.toFixed(2)})`);
+    // Slice GP (FR-GRP-01 AC-52 changed to AC-70's ellipse, R254; D-2912; AC-Test-Change approved by the owner): mark
+    // centre k at (cx + rx·cos θk, cy + ry·sin θk), θk = −90° + k·360°/n, one rx and one ry (± 1 px).
+    const th = pts.map((_, i) => ((-90 + (i * 360) / wantN) * Math.PI) / 180);
+    const sc = th.reduce((a, t) => a + Math.cos(t) ** 2, 0), ss = th.reduce((a, t) => a + Math.sin(t) ** 2, 0);
+    const rx = sc > 1e-9 ? pts.reduce((a, { p }, i) => a + (p.x - c!.x) * Math.cos(th[i]), 0) / sc : 0;
+    const ry = ss > 1e-9 ? pts.reduce((a, { p }, i) => a + (p.y - c!.y) * Math.sin(th[i]), 0) / ss : 0;
     for (const [i, { k, p }] of pts.entries()) {
-      const want = -90 + (i * 360) / wantN;
-      const got = deg(Math.atan2(p.y - c!.y, p.x - c!.x));
-      assert.ok(angleDiff(got, want) <= 1, `${name}: ${k} at ${want.toFixed(1)}° ± 1° clockwise from the top (got ${got.toFixed(2)}°)`);
+      const off = Math.hypot(p.x - (c!.x + rx * Math.cos(th[i])), p.y - (c!.y + ry * Math.sin(th[i])));
+      assert.ok(off <= 1, `${name}: ${k} on the ellipse rx ${rx.toFixed(1)}, ry ${ry.toFixed(1)} at θ ${deg(th[i]).toFixed(1)}° (± 1 px; off by ${off.toFixed(2)})`);
     }
-    return { pos, r, R, c: c!, gm };
+    if (wantN > 2) assert.ok(rx > ry, `${name}: on an 820 × 640 canvas rx > ry (${rx.toFixed(1)} vs ${ry.toFixed(1)})`);
+    const R = Math.max(rx, ry);
+    void angleDiff;
+    return { pos, r, R, rx, ry, c: c!, gm };
   };
   // (1) Plán at depth 1: 9 on the ring, Rozpočet at the top, then Zápis, Shrnutí, #účty, Den, #nápad, Graf, Recept, Úkol.
   const one = await ring('plan-d1', 9);
@@ -300,7 +305,7 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async () => {
   for (const p of [P.jana, P.vydaje, P.petr, P.smlouva, P.bez, P.chybna]) {
     const n = node(b.r, p)!;
     const q = b.pos.get(b.gm.nodeKey(n)) as Pt;
-    assert.ok(Math.hypot(q.x - b.c.x, q.y - b.c.y) > b.R, `scenario b: ${p} farther from Plán than the ring's radius ${b.R.toFixed(1)}`);
+    assert.ok(((q.x - b.c.x) / b.rx) ** 2 + ((q.y - b.c.y) / b.ry) ** 2 > 1, `scenario b: ${p} outside the ellipse (rx ${b.rx.toFixed(1)}, ry ${b.ry.toFixed(1)})`);
   }
   // (3) Den at depth 1: Plán and Nákup 180° apart.
   await ring('den-d1', 2);

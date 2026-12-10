@@ -19,13 +19,13 @@ import { colourTile, swatch } from './tags-helpers';
 import {
   NFD, READMEROWS, VAULT_PATH, callsOf, checked, click, clickEmpty, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, flat,
   fullState, graphHeading, graphVault, headingIs, headingText, isDisabled, mainName, marks, must, nfc, nodeAt, nodeOf, nodePaint, opacity, pairOf,
-  positions, pressed, previewCol, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, typeRows, waitDrawn, markBoxes, graphLabels, labelInvariants, labelOf,
+  positions, pressed, previewCol, previewDialogs, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, typeRows, waitDrawn, markBoxes, graphLabels, labelInvariants, labelOf,
 } from './graph-helpers';
 import {
-  FILTERS_NOTE, GP, P, VIEWPORT, anyLowerBtn, backlinksTab, chooseDepth, closePopover, ctxPanel, depthRadio, depthRadios, footerIs,
+  FILTERS_NOTE, GP, P, VIEWPORT, anyLowerBtn, backlinksTab, chooseDepth, closePopover, ctxPanel, footerIs,
   footerText, graphOpenKeys, graphPanel, graphTab, lowerBtn, navCount, nodeGeometry, noteRoute, openFullBtn, openPanel, openPopover,
-  panelStored, panelText, pAll, pCanvas, pKinds, pNone, popover, pSizeBox, pTypeBox, pTypes, requests, searchOpen, startPanel, stateOpenFull, stepOverSearch,
-  tagRoute, trigger, triggerIs, triggerText, uiSetCount,
+  panelStored, panelText, pAll, pCanvas, pNone, popover, pSizeBox, pTypeBox, pTypes, requests, searchOpen, startPanel, stateOpenFull, stepOverSearch,
+  lessBtn, moreBtn, tagRoute, trigger, triggerIs, triggerText, uiSetCount,
 } from './graph-panel-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: VIEWPORT });
@@ -169,7 +169,8 @@ test('fr_grp_01_ac31_panel_depth_default_and_remembered', async ({ page }) => {
   const core = await openPanel(page, P.plan);
   assert.equal(await triggerText(page), 'Depth 1', 'no graph entry: depth 1 (D-905)');
   await openPopover(page);
-  assert.equal(await depthRadio(page, 1).getAttribute('aria-checked'), 'true', 'radio 1 checked');
+  // GP (FR-GRP-01 AC-31 changed, D-2911): the stepper sets the depth; the popover holds no `Depth` radiogroup.
+  assert.equal(await popover(page).getByRole('radiogroup').count(), 0, 'no `Depth` radiogroup in the popover');
   const n0 = await uiSetCount(core);
   await chooseDepth(page, 2, 19);
   assert.equal((await drawnEdges(page, GP(page))).length, 21, '21 edges at depth 2');
@@ -358,7 +359,7 @@ test('fr_grp_01_ac35_panel_selection_handed_to_the_full_view_hidden_there', asyn
   await handOver(page, core, 'button');
   await sleep(500);
   assert.deepEqual((await drawn(page)).filter((n) => n.selected).map((n) => n.key), [], 'a node the full view doesn\'t draw is not selected (D-1037)');
-  await must(previewCol(page).getByText('Click a node to preview it', { exact: true }), 'the column\'s empty state');
+  assert.equal(await previewDialogs(page).count(), 0, 'no preview popover: the column and its empty state are gone (D-2915)');
 });
 
 test('fr_grp_01_ac36_cmd_shift_g_uses_the_panel_when_it_shows_the_graph', async ({ page }) => {
@@ -621,33 +622,31 @@ test('fr_grp_01_ac44_panel_nfd_paths_are_one_centre', async ({ page, browser }) 
 
 test('fr_grp_02_ac7_panel_depth_and_filters_popover', async ({ page }) => {
   await openPanel(page, P.plan);
-  const t = await must(trigger(page), 'button "Depth and filters"');
+  // GP (FR-GRP-02 AC-7 changed, D-2911): R252's `Filters` popover, focus on `All`.
+  const t = await must(trigger(page), 'button "Filters"');
   assert.equal(await t.getAttribute('aria-haspopup'), 'dialog', 'aria-haspopup="dialog"');
   assert.equal(await t.getAttribute('aria-expanded'), 'false', 'aria-expanded false');
-  assert.equal(await description(t), 'Depth 1', 'its visible text as aria-description');
+  assert.equal(await t.getAttribute('aria-description'), null, 'no hidden type: no aria-description (AP-2293)');
   await t.click();
-  const d = await must(popover(page), 'dialog "Depth and filters"');
+  const d = await must(popover(page), 'dialog "Filters"');
   assert.equal(await d.getAttribute('aria-modal'), 'false', 'aria-modal="false"');
   assert.equal(await t.getAttribute('aria-expanded'), 'true', 'aria-expanded true');
   const db = (await d.boundingBox())!, pb = (await ctxPanel(page).boundingBox())!, tb = (await t.boundingBox())!;
   assert.ok(Math.abs(db.width - 268) <= 1, `268 px wide (got ${db.width})`);
   assert.ok(Math.abs(db.x + db.width - (pb.x - 8)) <= 1, `its right edge 8 px left of the panel (${db.x + db.width} vs ${pb.x - 8})`);
   assert.ok(Math.abs(db.y - Math.min(tb.y, VIEWPORT.height - 8 - db.height)) <= 1, `its top at the trigger's top (${db.y} vs ${tb.y})`);
-  assert.equal(await depthRadio(page, 1).evaluate((e) => e === document.activeElement), true, 'the focus on the checked Depth radio (1)');
+  assert.equal(await pAll(page).evaluate((e) => e === document.activeElement), true, 'the focus on `All`');
   const y = async (loc: ReturnType<typeof pTypes>) => (await (await must(loc, 'a popover part')).boundingBox())!.y;
   // Slice GR-1 (D-2832, graph.md R246; FR-GRP-02 AC-36 (3)): no `Connections` fieldset.
-  assert.equal(await pKinds(page).count(), 0, 'no `Connections` group');
-  const parts = [await y(depthRadios(page)), await y(pTypes(page)), await y(pSizeBox(page)), await y(popover(page).getByText(FILTERS_NOTE, { exact: true }))];
-  assert.deepEqual([...parts].sort((a, b) => a - b), parts, 'Depth, Types, Size nodes by links, the note — in this order');
+  assert.equal(await popover(page).getByRole('group', { name: 'Connections', exact: true }).count(), 0, 'no `Connections` group');
+  const parts = [await y(pTypes(page)), await y(pSizeBox(page)), await y(popover(page).getByText(FILTERS_NOTE, { exact: true }))];
+  assert.deepEqual([...parts].sort((a, b) => a - b), parts, 'Types, Size nodes by links, the note — in this order (R252)');
   const rows = await typeRows(page);
   assert.deepEqual(rows, ['Pages 2', 'Tasks 1', 'Quick Notes 0', 'Daily Notes 1', 'Cesty 0', 'Osoby 0', 'Projekty 1', 'Schůzky 1', 'Images 1', 'PDFs 0', 'Tags 2', 'recept 1'], 'the type rows of the unfiltered walk (D-976, D-977)');
   assert.equal(rows.map((r) => r.replace(/\s*\d+$/, '')).join('|'), READMEROWS.join('|'), 'the D-977 order');
   assert.ok(await pTypes(page).locator('[data-swatch="pill"]').count() >= 1, 'the Tag row with the pill swatch');
-  // AC-test change (slice "G3 in the panel", AP-974 = D-1144): the Preset row of R125 sits between Depth and Types.
-  const presetY = await y(popover(page).getByRole('button', { name: 'Preset: Default', exact: true }));
-  assert.ok(parts[0] < presetY && presetY < parts[1], 'the Preset row with `Preset: Default` between the `Depth` radiogroup and `Types` (R125)');
-  await page.keyboard.press('ArrowDown');
-  assert.equal((await waitIn(page, 19)).length, 19, 'an arrow moves within the radiogroup and applies at once');
+  // GP (D-2913): no Preset row.
+  assert.equal(await popover(page).getByRole('button', { name: /^Preset: / }).count(), 0, 'no `Preset:` button');
   assert.ok(await seen(popover(page), 300), 'with the popover open');
   await page.keyboard.press('Escape');
   assert.ok(!(await seen(popover(page), 800)), 'Esc closes it');
@@ -1215,7 +1214,7 @@ test('fr_ux_03_ac21_panel_graph_commands', async ({ page }) => {
   assert.equal(await openFullBtn(page).first().getAttribute('data-command'), 'graph.open', '`Open full view` carries data-command="graph.open"');
   await openPopover(page);
   // Slice GR-1: no `Links` toggle to reach (D-2832, graph.md R246).
-  for (const [loc, what] of [[depthRadio(page, 1), 'radio 1'], [depthRadio(page, 3), 'radio 3'], [pTypeBox(page, 'Pages'), 'Pages'], [pAll(page), 'All'], [pNone(page), 'None'], [pSizeBox(page), 'Size nodes by links']] as const) await reach(loc, what);
+  for (const [loc, what] of [[lessBtn(page), '`Less depth`'], [moreBtn(page), '`More depth`'], [pTypeBox(page, 'Pages'), 'Pages'], [pAll(page), 'All'], [pNone(page), 'None'], [pSizeBox(page), 'Size nodes by links']] as const) await reach(loc, what);
   await closePopover(page);
   await clickNode(page, P.zapis, {}, GP(page));
   const d = await mustPreview(page, 'Zápis z porady', 'a node preview');

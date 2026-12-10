@@ -10,7 +10,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   P, canvas, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, eventually, fitBtn, flat, graphHeading, graphRoute, graphVault, headingIs,
-  headingText, isDisabled, main, mainText, must, nfc, nodeAt, nodePaint, opacity, openGraph, original, pairOf, positions, previewCol,
+  headingText, isDisabled, main, mainText, must, nfc, nodeAt, nodePaint, opacity, openGraph, original, pairOf, positions, previewCol, previewDialogs, previewOf,
   routeReady, samePlaces, seen, sizeBox, sleep, startGraph, swap, tagNode, titleTab, tokenColour, typeBox, waitDrawn, zoomIn,
 } from './graph-helpers';
 
@@ -132,14 +132,14 @@ test('fr_grp_01_ac21_selected_node_removed_clears_selection', async ({ page }) =
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
   await waitDrawn(page, 19);
   await clickNode(page, P.shrnuti);
-  await must(previewCol(page).locator(`[data-preview-path="${nfc(P.shrnuti)}"]`), 'Shrnutí previewed');
+  await must(previewOf(page, P.shrnuti), 'Shrnutí previewed');
   await core.renameFile(P.shrnuti, '.trash/Pages/Shrnutí.md');
   const k = await waitDrawn(page, 15, LIVE);
   assert.equal(k.length, 15, '15 objects within 2 s');
   for (const gone of [P.shrnuti, P.bez, P.chybna, 'tag:archiv']) assert.ok(!k.includes(nfc(gone)), `${gone} removed`);
   assert.ok(!(await drawn(page)).some((n) => n.selected), 'no data-selected');
   for (const key of k) assert.equal(await eventually(() => opacity(page, key), (x) => x === 1, 1000), 1, `${key} at full opacity`);
-  await must(previewCol(page).getByText('Click a node to preview it', { exact: true }), 'the column\'s empty state');
+  assert.equal(await previewDialogs(page).count(), 0, 'no preview popover: the column and its empty state are gone (D-2915)');
 });
 
 // ------------------------------------------------------------------------------------------------ AC-22

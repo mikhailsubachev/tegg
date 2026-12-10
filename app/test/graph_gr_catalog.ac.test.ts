@@ -29,7 +29,7 @@ const REMOVED = [
 ];
 const CHANGED: [string, string][] = [
   ['graph.canvas.help', 'Use the arrow keys to move between nodes.'],
-  ['graph.preset.saveNote', 'Saves the hidden types. Depth is not part of a preset.'],
+  // Slice GP (R256; D-2913): `graph.preset.saveNote` is removed (AC-Test-Change, approved by the owner).
   ['graph.tooMany.showing', 'Showing the {shown} most connected.'],
 ];
 
@@ -58,7 +58,8 @@ const VAULT = { name: 'Graf', path: '/tmp/Graf', placeholders: 0 };
 const GRAPH = { id: 'graph/<path>', param: 'Pages/Plán čtvrtletí.md', path: 'Pages/Plán čtvrtletí.md' };
 const NOTE = { id: 'note/<path>', param: 'Pages/Plán čtvrtletí.md', path: 'Pages/Plán čtvrtletí.md', type: 'page' };
 const ctx = (route: Record<string, unknown>, extra: Record<string, unknown> = {}) => ({ vault: VAULT, types: [], counts: { page: 10 }, route, ...extra });
-const KEPT = ['graph.preset.apply', 'graph.preset.save', 'graph.preset.update', 'graph.preset.revert', 'graph.preset.rename', 'graph.preset.delete', 'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter'];
+// Slice GP (D-2913): R123's preset commands are gone (AC-Test-Change, approved by the owner).
+const KEPT = ['graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter'];
 
 test('fr_ux_03_ac64_no_list_commands', async () => {
   const { reg, cat, cmd } = await mods();
@@ -78,6 +79,6 @@ test('fr_ux_03_ac64_no_list_commands', async () => {
     assert.deepEqual(showAs.map((c) => c.id), [], `${where}: no Show as list / Show as graph command`);
   }
   const onGraph = lists[0][1];
-  assert.deepEqual(KEPT.filter((id) => !onGraph.some((c) => c.id === id)), [], 'R123\'s preset commands, Graph: Depth 1…3 and Graph: Recenter are listed on graph/<path>');
+  assert.deepEqual(KEPT.filter((id) => !onGraph.some((c) => c.id === id)), [], 'Graph: Depth 1…3 and Graph: Recenter are listed on graph/<path>');
   assert.ok(!('cmd.graph.showList' in (cat.en as object)) && !('cmd.graph.showGraph' in (cat.en as object)), 'their titles are gone from the catalog');
 });

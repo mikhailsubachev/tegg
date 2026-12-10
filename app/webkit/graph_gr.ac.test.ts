@@ -11,7 +11,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   CUT, P, VAULT_PATH, banner, canvas, checked, click, clickEmpty, clickNode, closestGap, depthBtn, drawn, drawnEdges, edgeInfos,
-  eventually, expectedGrText, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants, labelOf, main, markBox, markBoxes,
+  eventually, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants, labelOf, main, markBox, markBoxes,
   must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, openPresetMenu, choosePreset, pauseClock, pointAt, presetBtn, presetIs, presetState, presetsText,
   presetsVault, ringAnimations, ringCentre, saveAs, saveDialog, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3, uiWrites, updateBtn, waitDrawn,
   writeCutNotes, zoomIn, zoomOut, graphYml, presetWrites, edgeTier, type MarkBox,

@@ -9,7 +9,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   P, callsOf, canvas, click, clickNode, depthBtn, drawn, eventually, fitBtn, focused, graphHeading, graphRoute, headingIs, markBox, marks, must,
-  nameField, nfc, nodeDescription, nodeOf, openGraph, openBtn, openPresetMenu, menuItem, positions, presetBtn, previewCol, routeReady, seen, sizeBox,
+  nameField, nfc, nodeDescription, nodeOf, openGraph, openBtn, openPresetMenu, menuItem, positions, presetBtn, previewCol, previewDialogs, previewOf, routeReady, seen, sizeBox,
   sleep, startGraph, tabStops, tokenColour, typeBox, waitDrawn, zoomIn,
 } from './graph-helpers';
 import { description } from './capture-helpers';
@@ -105,7 +105,7 @@ test('fr_ux_03_ac23_arrow_keys_follow_the_direction_rule', async ({ page }) => {
   assert.equal((await focused(page)).key, edge, 'an arrow with no candidate leaves the focus');
   assert.deepEqual(await routeMarks(core), route0, 'and the route unchanged');
   assert.deepEqual(await selected(page), [], 'moving the focus never selects');
-  assert.ok(!(await seen(previewCol(page).locator('[data-preview-path]'), 300)), 'never previews');
+  assert.ok(!(await seen(previewDialogs(page), 300)), 'never previews');
   assert.equal(await core.writes(), 0, 'never writes');
   for (let i = 0; i < 8; i++) await click(zoomIn(page), 'Zoom in').catch(() => {});
   const box = (await (await must(canvas(page), 'the canvas')).boundingBox())!;
@@ -130,7 +130,7 @@ test('fr_ux_03_ac24_return_keys_on_a_focused_node', async ({ page }) => {
   await focusNode(page, P.rozpocet);
   await page.keyboard.press('Enter');
   assert.deepEqual(await eventually(() => selected(page), (s) => s.length > 0, 1500), [nfc(P.rozpocet)], 'click mode: ⏎ selects Rozpočet (data-selected)');
-  await must(previewCol(page).locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), 'and the column previews it');
+  await must(previewOf(page, P.rozpocet), 'and the column previews it');
   assert.equal((await focused(page)).key, nfc(P.rozpocet), 'the focus stays on the node (AP-935)');
   const pages = page.context().pages().length;
   await page.keyboard.press('Meta+Enter');
@@ -158,7 +158,7 @@ for (const mode of ['hover', 'off'] as const) {
     const core = await openGraph(page, P.plan, { previewMode: mode });
     await focusNode(page, P.rozpocet);
     await page.keyboard.press('Alt+Space');
-    await must(previewCol(page).locator(`[data-preview-path="${nfc(P.rozpocet)}"]`), `${mode}: ⌥Space previews in the column`);
+    await must(previewOf(page, P.rozpocet), `${mode}: ⌥Space previews in the column`);
     await page.keyboard.press('Escape');
     await focusNode(page, P.rozpocet);
     await page.keyboard.press('Enter');
@@ -217,7 +217,7 @@ test('fr_ux_03_ac26_escape_closes_then_leaves', async ({ page }) => {
   const r0 = (await routeMarks(core)).length;
   await page.keyboard.press('Escape');
   assert.deepEqual(await eventually(() => selected(page), (s) => s.length === 0, 1500), [], 'Esc clears the selection');
-  await must(previewCol(page).getByText('Click a node to preview it', { exact: true }), 'the column\'s empty state');
+  assert.equal(await previewDialogs(page).count(), 0, 'no preview popover: the column and its empty state are gone (D-2915)');
   assert.equal((await focused(page)).key, nfc(P.rozpocet), 'the focus stays on Rozpočet');
   await page.keyboard.press('Escape');
   const f = await focused(page);

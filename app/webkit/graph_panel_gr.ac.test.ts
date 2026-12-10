@@ -10,7 +10,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  CUT, P, VAULT_PATH, checked, click, clickNode, closestGap, edgeInfos, edgeTier, eventually, expectedGrText, flat, graphLabels, graphVault, graphYml,
+  CUT, P, VAULT_PATH, checked, click, clickNode, closestGap, edgeInfos, edgeTier, eventually, flat, graphLabels, graphVault, graphYml,
   labelInvariants, labelOf, markBoxes, must, nfc, nodeOf, openPresetMenu, choosePreset, pauseClock, presetIs, presetState, presetsText, presetWrites,
   ringAnimations, saveAs, saveDialog, seen, sleep, tokenColour, uiWrites, updateBtn, writeCutNotes, presetsVault, type MarkBox,
 } from './graph-helpers';

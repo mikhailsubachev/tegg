@@ -35,7 +35,7 @@ afterEach(async () => {
 
 /** R117's keys (G2) and R128's two footer keys (AP-964 as proposed). */
 const R117_KEYS = [
-  'graph.panel.filters', 'graph.panel.trigger', 'graph.panel.triggerHidden', 'graph.panel.filtersNote', 'graph.panel.openFull',
+  'graph.panel.filters', 'graph.panel.filtersNote', 'graph.panel.openFull',
   'graph.panel.openFullShortcut', 'graph.panel.loading', 'graph.panel.tooMany', 'graph.panel.tooManyCount', 'graph.panel.noFile',
   'graph.panel.inFullGraph', 'graph.panel.footer',
 ];
@@ -61,7 +61,8 @@ test('nfr_oth_02_ac15_panel_g3_strings_in_the_catalog', async () => {
   const texts = footer.map(([n, mode]) => (mode === undefined ? pm.footerText(n) : pm.footerText(n, mode)));
   assert.deepEqual(texts, footer.map(([, , w]) => w), '`footerText(count, mode = \'click\')` per mode (§17.1; the default keeps G2\'s text)');
   const panelKeys = Object.keys(en).filter((k) => k.startsWith('graph.panel.'));
-  const allowed = new Set([...R117_KEYS, 'graph.panel.footerHover', 'graph.panel.footerOff']);
+  // Slice GP (R256; D-2911; AC-Test-Change approved by the owner): R256's new panel keys join; the trigger keys went.
+  const allowed = new Set([...R117_KEYS, 'graph.panel.footerHover', 'graph.panel.footerOff', 'graph.panel.lessDepth', 'graph.panel.moreDepth', 'graph.panel.depthValue', 'graph.panel.typesHidden']);
   assert.deepEqual(panelKeys.filter((k) => !allowed.has(k)), [], 'no other `graph.panel.*` key than R117\'s and R128\'s (the rest of `graph.*` is checked by NFR-OTH-02 AC-12)');
 });
 
@@ -90,10 +91,9 @@ const NOTE = { id: 'note/<path>', param: 'Pages/Plán čtvrtletí.md', path: 'Pa
 const DAILY = { id: 'daily/YYYY-MM-DD', param: '2026-10-07', date: '2026-10-07', path: 'Daily/2026-10-07.md' };
 const NEW = { id: 'new/<type>', param: 'page', type: 'page', path: null };
 const ON_GRAPH: Panel = { open: true, tab: 'graph' };
-const R123: [string, string][] = [
-  ['graph.preset.apply', 'Graph: Apply preset…'], ['graph.preset.save', 'Graph: Save as new preset…'], ['graph.preset.update', 'Graph: Update preset'],
-  ['graph.preset.revert', 'Graph: Revert preset'], ['graph.preset.rename', 'Graph: Rename preset…'], ['graph.preset.delete', 'Graph: Delete preset…'],
-];
+// Slice GP (FR-UX-03 AC-37 changed, R255; D-2913; AC-Test-Change approved by the owner): R123's preset commands are gone;
+// only `Graph: Depth 1…3` stay and act on the panel.
+const R123: [string, string][] = [['graph.depth1', 'Graph: Depth 1'], ['graph.depth2', 'Graph: Depth 2'], ['graph.depth3', 'Graph: Depth 3']];
 const PRESET_IDS = R123.map(([id]) => id);
 const VIEW_IDS = ['graph.view.list', 'graph.view.graph'];
 function ctxOf(route: Record<string, unknown>, panel: Panel | undefined, status: Status | null, calls: string[] = []) {
@@ -126,22 +126,9 @@ test('fr_ux_03_ac37_graph_commands_act_on_the_panel', async () => {
   // They act on the panel: the command is routed to the shown graph (§17.5).
   const calls: string[] = [];
   const l0 = list(NOTE, ON_GRAPH, ST(), calls);
-  for (const id of ['graph.preset.apply', 'graph.preset.save']) await find(l0, id)?.run(ctxOf(NOTE, ON_GRAPH, ST(), calls));
-  assert.deepEqual(calls, ['preset.apply', 'preset.save'], 'running them calls graphCommand with the panel\'s ids');
-
-  // R123's reasons from the panel's status.
-  const def = list(NOTE, ON_GRAPH, ST({ file: 'ok' }));
-  assert.deepEqual(['graph.preset.update', 'graph.preset.rename', 'graph.preset.delete'].map((id) => reason(def, id)),
-    ['Default can\'t be changed.', 'Default can\'t be changed.', 'Default can\'t be changed.'], 'Default current: Update, Rename, Delete aria-disabled with `Default can\'t be changed.`');
-  const stored = list(NOTE, ON_GRAPH, ST({ file: 'ok', stored: true }));
-  assert.deepEqual(['graph.preset.update', 'graph.preset.revert'].map((id) => reason(stored, id)),
-    ['The filters match the preset.', 'The filters match the preset.'], 'a stored preset, not modified: Update and Revert with `The filters match the preset.`');
-  assert.deepEqual(['graph.preset.apply', 'graph.preset.save', 'graph.preset.rename', 'graph.preset.delete'].map((id) => reason(stored, id)), [null, null, null, null], 'the others enabled');
-  for (const [file, text] of [['unreadable', 'Fix .tegg/graph.yml to save presets.'], ['newer', 'Made by a newer version of Tegg. Read-only.']] as const) {
-    const l = list(NOTE, ON_GRAPH, ST({ file, stored: true, modified: true }));
-    assert.deepEqual(['graph.preset.save', 'graph.preset.update', 'graph.preset.rename', 'graph.preset.delete'].map((id) => reason(l, id)), [text, text, text, text], `${file}: \`${text}\``);
-    assert.equal(reason(l, 'graph.preset.apply'), null, `${file}: Apply stays enabled`);
-  }
+  for (const id of ['graph.depth2', 'graph.depth3']) await find(l0, id)?.run(ctxOf(NOTE, ON_GRAPH, ST(), calls));
+  assert.deepEqual(calls, ['depth2', 'depth3'], 'running them calls graphCommand with the panel\'s ids');
+  assert.deepEqual(l0.filter((c) => /^graph\.preset\./.test(c.id)).map((c) => c.id), [], 'no graph.preset.* command (GP)');
 
   // AP-972 (D-1142): the panel's No file, Deleted (and a pending day) and No links states (AP-975: `state` in the status).
   for (const state of ['noFile', 'deleted']) {
@@ -154,7 +141,7 @@ test('fr_ux_03_ac37_graph_commands_act_on_the_panel', async () => {
   // With the panel on Backlinks or closed, none of them (G2 FR-UX-03 AC-21 unchanged).
   for (const p of [{ open: true, tab: 'backlinks' }, { open: false, tab: 'graph' }] as Panel[]) {
     const l = list(NOTE, p, null);
-    for (const id of [...PRESET_IDS, ...VIEW_IDS, 'graph.depth1']) assert.equal(find(l, id), undefined, `${id} not listed with the panel ${JSON.stringify(p)}`);
+    for (const id of [...PRESET_IDS, ...VIEW_IDS]) assert.equal(find(l, id), undefined, `${id} not listed with the panel ${JSON.stringify(p)}`);
   }
 });
 
