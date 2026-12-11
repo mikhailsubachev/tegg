@@ -12,6 +12,7 @@ import {
   absent, callsOf, click, eventually, flat, isDisabled, main, mainName, must, nfc, runCommand, seen, sleep, textOf, type FakeCoreHandle,
 } from './capture-helpers';
 import { start, type StartOptions } from './helpers';
+import { hubsFiles, pristavFiles, souhvezdiFiles } from '../test/graph-data';
 
 export { absent, callsOf, click, eventually, flat, isDisabled, main, mainName, must, nfc, runCommand, seen, sleep, textOf };
 export type { FakeCoreHandle, FakeVault };
@@ -747,4 +748,88 @@ export function writeTricitka(files: Record<string, string>) {
   for (let n = 1; n <= 29; n++) {
     files[nfc(TRICITKA.page(n))] = `---\nid: ${id(n)}\ntype: page\ntitle: ${TRICITKA.title(n)}\ncreated: 2026-10-20T09:00:00+02:00\nmodified: 2026-10-20T09:00:00+02:00\n---\nBod ${n} porady.\n`;
   }
+}
+
+// ------------------------------------------------------------------------------------------------ slice GL
+// Slice GL (docs/acceptance/graph.md part six R257…R259; docs/contracts/v1-graph.md §21.6, §21.7): the overlay
+// graph-hubs and the runtime sets Souhvězdí and Přístav in the fake core's files, the app's own `buildModel` and
+// `layoutWithInfo` run in the page (the module is in the built bundle's EXPOSED list, so labels are measured with the
+// real font), and AC-70's least-squares ring fit. No AC assertions here except `must`-based lookups (TS-I1).
+
+/** Adds the overlay graph-hubs (without its README and `expected/`) to a vault's files. */
+export function withHubs(files: Record<string, string>) { Object.assign(files, hubsFiles()); }
+/** Writes Souhvězdí (graph-hubs README; runtime only, never committed). */
+export function writeSouhvezdi(files: Record<string, string>) { Object.assign(files, souhvezdiFiles()); }
+/** Writes Přístav (graph-hubs README, D-2961; runtime only, never committed). */
+export function writePristav(files: Record<string, string>) { Object.assign(files, pristavFiles()); }
+
+/** Part six's short names (graph-hubs README). */
+export const GL = {
+  domacnost: 'Pages/Domácnost/Domácnost.md', tri: 'Pages/Tři sousedé/Tři sousedé.md', sklep: 'Pages/Tři sousedé/Sklep.md',
+  pud: 'Pages/Tři sousedé/Půda.md', balkon: 'Pages/Tři sousedé/Balkon.md', souhvezdi: 'Pages/Souhvězdí/Souhvězdí.md', pristav: 'Pages/Přístav/Přístav.md',
+  kotva: 'Pages/Přístav/Kotva.md', majak: 'Pages/Přístav/Maják.md', d: (name: string) => `Pages/Domácnost/${name}.md`,
+  hubs: ['Zahrada', 'Dílna', 'Knihovna', 'Kuchyně', 'Garáž'], leaves: { Zahrada: 8, Dílna: 7, Knihovna: 9, Kuchyně: 6, Garáž: 6 } as Record<string, number>,
+  paprsek01: 'Pages/Hub/Paprsek 01.md', uzel01a: 'Pages/Hub/Uzel 01-a.md',
+} as const;
+
+export type LaidOut = {
+  /** Positions by page key (an NFC path, or `tag:<key>`), in the drawn nodes' frame: the canvas's centre at (0, 0). */
+  positions: Record<string, { x: number; y: number }>;
+  info: {
+    fill: string; hubMode: boolean; heavy: string[];
+    ring: null | { r: number; capX: number; capY: number; rx: number; ry: number; slots: string[] };
+    hubRing: null | { radius: number; slots: string[] };
+  } | null;
+  error: string | null;
+};
+/** The last `graph_neighbourhood` answer the fake core gave (the result the canvas drew). */
+export async function lastGraphResult(core: FakeCoreHandle): Promise<unknown> {
+  const c = [...(await core.calls())].reverse().find((x) => x.cmd === 'graph_neighbourhood' && x.ok);
+  assert.ok(c && (c.result as any)?.nodes, 'the fake core answered graph_neighbourhood');
+  return c!.result;
+}
+/** Runs the app's `buildModel(result, { sizeByLinks, scale })` and `layoutWithInfo(model, size, undefined, opts)` in the
+ *  page (the view's options: the panel `{ distance: 72, charge: -150, scale: 'panel' }`, the full view and the phone
+ *  none), and maps the model's keys to page keys. A missing export or a thrown error comes back in `error`. */
+export async function layoutInPage(page: Page, result: unknown, size: { width: number; height: number }, view: 'full' | 'panel', o: { sizeByLinks?: boolean; extra?: Record<string, unknown> } = {}): Promise<LaidOut> {
+  return page.evaluate(async ({ result, size, view, sizeByLinks, extra }) => {
+    try {
+      const gm = await import('/src/graph/graphModel.ts' as string);
+      const lay = await import('/src/graph/layout.ts' as string);
+      if (typeof lay.layoutWithInfo !== 'function') return { positions: {}, info: null, error: 'layout.ts has no layoutWithInfo' };
+      const vm = gm.buildModel(result, { sizeByLinks, scale: view });
+      const opts = { ...(view === 'panel' ? { distance: 72, charge: -150, scale: 'panel' } : {}), ...extra };
+      const out = lay.layoutWithInfo(vm, size, undefined, opts);
+      const keyOf = new Map<string, string>(vm.nodes.map((n: any) => [n.key, (n.node.tagKey ? `tag:${n.node.tagKey}` : n.node.path).normalize('NFC')]));
+      const k = (x: string) => keyOf.get(x) ?? x;
+      const positions: Record<string, { x: number; y: number }> = {};
+      for (const [key, p] of out.positions as Map<string, { x: number; y: number }>) positions[k(key)] = { x: p.x - size.width / 2, y: p.y - size.height / 2 };
+      const i = out.info ?? null;
+      const info = i && {
+        fill: i.fill, hubMode: i.hubMode, heavy: (i.heavy ?? []).map(k),
+        ring: i.ring ? { ...i.ring, slots: i.ring.slots.map(k) } : null, hubRing: i.hubRing ? { ...i.hubRing, slots: i.hubRing.slots.map(k) } : null,
+      };
+      return { positions, info, error: null };
+    } catch (e) {
+      return { positions: {}, info: null, error: String((e as Error)?.message ?? e) };
+    }
+  }, { result, size, view, sizeByLinks: o.sizeByLinks ?? true, extra: o.extra ?? {} });
+}
+/** AC-70's least-squares radii for `slots` (θk = −90° + k·360°/n) around `centre`, and the worst distance (px). */
+export function ringFit(positions: Record<string, { x: number; y: number }>, centre: string, slots: string[]): { rx: number; ry: number; worst: number } {
+  const c = positions[nfc(centre)] ?? { x: NaN, y: NaN };
+  const n = slots.length;
+  const th = slots.map((_, k) => ((-90 + (k * 360) / n) * Math.PI) / 180);
+  const sc = th.reduce((a, t) => a + Math.cos(t) ** 2, 0), ss = th.reduce((a, t) => a + Math.sin(t) ** 2, 0);
+  const pts = slots.map((k) => positions[nfc(k)] ?? { x: NaN, y: NaN });
+  const rx = sc > 1e-9 ? pts.reduce((a, p, i) => a + (p.x - c.x) * Math.cos(th[i]), 0) / sc : NaN;
+  const ry = ss > 1e-9 ? pts.reduce((a, p, i) => a + (p.y - c.y) * Math.sin(th[i]), 0) / ss : NaN;
+  const worst = Math.max(...pts.map((p, i) => Math.hypot(p.x - c.x - (Number.isNaN(rx) ? 0 : rx) * Math.cos(th[i]), p.y - c.y - (Number.isNaN(ry) ? 0 : ry) * Math.sin(th[i]))));
+  return { rx, ry, worst };
+}
+/** The canvas `svg`'s GL attributes (§21.6): `data-layout-fill` and `data-hub-mode`, null when missing. */
+export async function layoutReport(page: Page, at?: Scope): Promise<{ fill: string | null; hubMode: string | null }> {
+  if (!(await seen(canvasSvg(page, at), 1500))) return { fill: null, hubMode: null };
+  const s = canvasSvg(page, at).first();
+  return { fill: await s.getAttribute('data-layout-fill').catch(() => null), hubMode: await s.getAttribute('data-hub-mode').catch(() => null) };
 }
