@@ -1912,3 +1912,427 @@ name; the L0 rule is a static L1 test; the stepper's `data-command`s are control
 | AF-1 | graph.md R255 (commands row), R256 (removed keys), FR-UX-03 AC-68 (1) | The phone's own preset commands `phone.graph.preset` and `phone.graph.preset:<n>` (title key `cmd.phone.graph.preset`, `Graph: Choose a preset`) aren't named; "no `graph.preset.*` id" doesn't cover them. | R255: "… `graph.preset.*`; the phone's `phone.graph.preset` and `phone.graph.preset:<n>`"; R256 removed keys add `cmd.phone.graph.preset`; AC-68 (1): "The registry has no `graph.preset.*` id; the phone's command list has none and no `phone.graph.preset` or `phone.graph.preset:<n>`." |
 | AF-2 | graph.md R254 "Ring", FR-GRP-01 AC-69 (last sentence), FR-GRP-05 AC-14 | With `rx`, `ry` from the canvas only, `rx` must leave room for the widest possible label (22 graphemes, about 140 px), so in the panel's 236 px room `rx` ≈ 48 px. Plán's ring then puts Zápis z porady and Zaplatit fakturu (k = 1 and 8, ±50° from the top) on one row about 62 px apart, while their labels need about 85 px: one hides, and AC-14 (every depth-1 label at 288 px) fails. Radii from the ring's own footprints give `rx` ≈ 75 px (about 96 px apart), which fits. | R254 Ring: "`rx` and `ry` follow the canvas's width and height less the widest depth-1 footprint (mark and label box), times a fixed share when deeper nodes are drawn; they don't depend on the count". AC-69 last sentence: "… the neighbours sit on the ellipse of AC-70 (one `rx`, one `ry`, ± 1 px) and the radii are those `ringRadii` gives for that canvas and those footprints (the same rule as with 5 or more nodes)". D-2922's "keeps the radii it would have with 5" holds: the count is not an input. |
 | AF-3 | graph.md part five, "Existing criteria GP retires or changes" | FR-GRP-01 AC-20 is listed as not changing, but its L1 test (`app/test/graph_layout.ac.test.ts`) checks the re-spaced ring of 10 by equal distance from the centre (R245's circle), which R254's ellipse breaks. | Add a row: "FR-GRP-01 AC-20 (the ring of 10 after Osamělá joins: equal distance) — changed: on R254's ellipse, same `rx` and `ry` (± 1 px) — D-2912 — FR-GRP-01 AC-70 (5)". |
+
+## 21. Slice GL: the graph's layout
+
+Interfaces of slice GL for the test author (D-61) and the build. ACs: `docs/acceptance/graph.md` part six (R257…R259;
+FR-GRP-01 AC-74…AC-80, FR-GRP-05 AC-16, AC-17, NFR-PERF-11 AC-6, and the table "Existing criteria GL retires or
+changes"). Decisions: D-2944…D-2946 (plan `docs/plans/gl-graph-layout-plan.md`), D-2947…D-2959 (BRD v1.400),
+D-2960…D-2968 (BRD v1.401). No board: GL changes where nodes are placed, not how they look. Fixtures
+`tests/fixtures/vaults/graph/` (unchanged), the overlay `tests/fixtures/vaults/graph-hubs/` with its runtime sets
+**Souhvězdí** and **Přístav** (its README), and the golden file of §21.8.
+
+**Status: draft.** CP-1…CP-4 (§21.11) are open; each section that depends on one follows its recommendation and names
+it. Where this section and the ACs disagree, the ACs win and this section is corrected first.
+
+GL adds **no IPC command, no event, no string and no stored state**, and writes nothing: positions are computed and
+stored nowhere (FR-GRP-01 AC-72 (5)). It changes two pure modules (`graph/room.ts`, `graph/layout.ts`), one data
+attribute pair on the canvas, and the built bundle's `EXPOSED` list. The panel, the full view and the phone's graph
+page call `layout()` as before; the type-page Graph display (`ViewGraph`, `graph/layoutAmong.ts`) is untouched
+(D-2955): `ringRadius`, `RING_MIN`, `seeded`, `separate`, `Point` and `SimNode` keep their meaning for it.
+
+### 21.1 What this section supersedes
+
+| Place | Now |
+| --- | --- |
+| §20.4.1 `ringRadii(room, ring, deeper)` and its comment "the radii don't depend on the count" (AF-2, D-2935) | §21.2: `ringRadii(room, ring, deeper, o)` returns the natural radius, the caps and the capped, aspect-limited radii (D-2944, D-2960) |
+| §20.4.3 rule 4 (the ring from the canvas's sides; a live update keeps `rx`, `ry`) | §21.4.2 (natural radius, caps, aspect, heavy slots) and §21.4.6 (a live update takes a fresh layout's ring, D-2958, D-2962) |
+| §20.4.3 rule 6 (d3-force with the opts' `distance` / `charge`) | §21.3, §21.4.3: 0.13.1's forces without a heavy node, R258's forces in hub mode (D-2951…D-2954) |
+| §20.4.3 rule 7 (the fill step to the room) | §21.4.4: to the capped room, with the fallback to the room (D-2949, D-2966, D-2967) |
+| §20.4.3 rule 10 (the fill measure with ≥ 5 nodes; the 288 px ring-only 0.75 width rule, D-2939) | §21.4.5: no fill measured up to 14 drawn nodes; above 14 R257's Fill row |
+| §20.4.3's closing paragraph ("`RING_SHARE`, `distance`, `charge` … may be tuned in this section") | §21.5: R259's tunables are named constants; a change is a code change with its tests (R259) |
+
+§20.4.3 rules 1…3, 5, 8, 9 and 11, §20.4.4…§20.4.7 hold unchanged, read with the room of §21.4.4 (below a 260 px canvas
+width rule 3 binds the height only, D-2956, D-2966).
+
+### 21.2 `graph/room.ts` (pure; L1, L2)
+
+New exports, and the changed `ringRadii`. All lengths are layout units (px at 100 %); rectangles are in the frame they
+are given in (the layout passes the centre's frame, D-2940).
+
+```ts
+/** R259, D-2947: ringMin = clamp(RING_MIN_SHARE × the canvas's shorter side, RING_MIN_LO, RING_MIN_HI). */
+export const RING_MIN_SHARE = 0.25;
+export const RING_MIN_LO = 90;
+export const RING_MIN_HI = 140;
+/** R259, D-2948: the box gap between adjacent depth-1 footprints and between each and the centre's. */
+export const LABEL_CLEAR = 8;
+/** R259, D-2944, D-2949: the longer side (or radius) at most ASPECT_MAX × the shorter. */
+export const ASPECT_MAX = 1.4;
+/** D-2956, D-2966: below this canvas width (px) the width doesn't bind. */
+export const NARROW_WIDTH = 260;
+// RING_SHARE = 0.75 is kept (R259): now the caps' share when deeper nodes are drawn, not the ring's size.
+
+/** ringMin for a canvas (D-2947): 90 at 260 × 600, 93 at 372 × 1,250, 113 at 452 × 600, 140 at 900 × 640, 103 at
+ *  412 × 915 (R259). */
+export function ringMin(size: { width: number; height: number }): number;
+
+/** The box gap of two rectangles (graph.md part six): max(b.l − a.r, a.l − b.r, b.t − a.b, a.t − b.b). */
+export function boxGap(a: Rect, b: Rect): number;
+
+/** R257's capped room for a room of a canvas of `size`: centred on the room's centre, its longer side cut to
+ *  ASPECT_MAX × its shorter side. When the room's longer side is already ≤ ASPECT_MAX × its shorter, it returns `room`
+ *  itself (the same numbers: §21.8's golden positions depend on it). Below NARROW_WIDTH (`size.width < 260`): the
+ *  room's height tall and that height ÷ ASPECT_MAX wide, centred, wider than the room when the room is narrower
+ *  (D-2966). */
+export function cappedRoom(room: Rect, size: { width: number; height: number }): Rect;
+
+/** Whether, with the depth-1 footprints `ring` at angles θk = −90° + k·360°/n on the ellipse (rx, ry) around the
+ *  centre at (0, 0), every two adjacent footRects (k, k+1 mod n; for n = 2 the one pair) have a box gap ≥ LABEL_CLEAR
+ *  (− 0.01), and, when `centre` is given, every footRect has a box gap ≥ LABEL_CLEAR from the centre's footRect at
+ *  (0, 0). `ring` is in slot order (§21.4.2 step 1). */
+export function ringClear(ring: Footprint[], rx: number, ry: number, centre?: Footprint): boolean;
+
+/** The natural radius (R257, D-2944, D-2948): the smallest r ≥ `lower` with ringClear(ring, r, r, centre). `lower` is
+ *  max(ringMin, h × HUB_ARC / 2π) (§21.4.2). Found by doubling from `lower` (at most to 100,000) and bisecting to
+ *  0.01 px; ringClear is monotone in r (the offsets between boxes grow linearly with r). */
+export function naturalRadius(ring: Footprint[], centre: Footprint, lower: number): number;
+
+export type RingRadii = {
+  r: number;      // the natural radius
+  capX: number;   // Infinity below NARROW_WIDTH (D-2956)
+  capY: number;
+  rx: number;     // the radii the layout uses
+  ry: number;
+};
+/** R257's Ring, Natural radius, Caps and Aspect rows for the depth-1 footprints `ring` in slot order (§21.4.2).
+ *  `room` is the room (not the capped room). Replaces §20.4.1's signature; GP's floor `grow()` on marks goes (its job is
+ *  done by the natural radius on footprints). */
+export function ringRadii(room: Rect, ring: Footprint[], deeper: boolean,
+  o: { centre: Footprint; lower: number; size: { width: number; height: number } }): RingRadii;
+```
+
+`ringRadii` computes, in this order (± 0.01 px):
+
+1. `r = naturalRadius(ring, o.centre, o.lower)`.
+2. **Caps**, 0.13.1's values: `capX = (room width / 2 − max over ring of max(w, lw) / 2) × s`, `capY = (room height / 2 −
+   max over ring of max(top, bottom + lbelow)) × s`, with `s = RING_SHARE` when `deeper`, else 1; each at least 0.
+   `capX = Infinity` when `o.size.width < NARROW_WIDTH` (D-2956).
+3. `rx = min(r, capX)`, `ry = min(r, capY)`. Neither cap shortened a radius → a circle, done.
+4. **Aspect**: the longer of `rx`, `ry` becomes min(itself, `ASPECT_MAX` × the shorter).
+5. **Labels first** (D-2960): if a cap shortened a radius in step 3 and `ringClear(ring, rx, ry)` (adjacent pairs only,
+   no centre) is false, the **other** radius (the one no cap shortened; if both were capped, the one step 4 shortened)
+   grows to the smallest value in [its step-4 value, its cap] at which `ringClear(ring, rx, ry)` holds (bisection to
+   0.01 px; monotone in that radius), or to its cap if none does (then R243's priority rule hides labels). It may pass
+   `ASPECT_MAX`.
+
+Kept: `ROOM_MARGIN`, `FILL_MIN`, `FILL_FROM`, `RING_SHARE`, `RELAYOUT_DELAY`, `GLIDE_MS`, `Rect`, `Footprint`,
+`textWidth`, `LABEL_BELOW`, `footprint`, `markRect`, `labelRect`, `footRect`, `roomOf`, `fillOf`, `glide`, with their
+§20.4.1 meaning. `fillOf(boxes, canvas, margin)` measures against any rectangle: a test passes the capped room (moved
+to the canvas's coordinates) with margin 0 for R257's Fill row without the fallback, the canvas with the view's margin
+after it.
+
+### 21.3 `graph/layout.ts`: heavy nodes and the force configuration (pure; L1, L2)
+
+```ts
+/** R259, D-2951: heavy = drawn degree ≥ HEAVY_MIN_LINKS and among the first max(1, ⌈HEAVY_SHARE × (N − 1)⌉). */
+export const HEAVY_MIN_LINKS = 6;
+export const HEAVY_SHARE = 0.1;
+/** R259, D-2952: repulsion × min(CHARGE_MAX, √d) in hub mode. */
+export const CHARGE_MAX = 4;
+/** R259, D-2952: link length factors and strengths in hub mode; LINK_STRENGTH is 0.13.1's strength of every link. */
+export const HUB_LINK = 2.5;
+export const LEAF_LINK = 0.6;
+export const LEAF_STRENGTH = 0.9;
+export const LINK_STRENGTH = 0.6;
+/** R259, D-2953: HUB_ARC = HUB_ARC_SHARE × distance per heavy depth-1 node (308 px full view, 158.4 px panel). */
+export const HUB_ARC_SHARE = 2.2;
+
+/** Each drawn node's drawn degree: the model's edges whose both ends are drawn nodes (one per pair, D-902), counted at
+ *  both ends. Not the vault-wide `node.degree` (R121, D-975). */
+export function drawnDegrees(model: GraphModel): Map<NodeKey, number>;
+
+/** R258 Heavy (D-2951): the non-centre nodes sorted by drawn degree descending, ties by R121's order (depth, vault-wide
+ *  degree descending, sort key); the first q = max(1, ⌈HEAVY_SHARE × (N − 1)⌉) of them (N = model.nodes.length, the
+ *  centre included); of those, the ones with drawn degree ≥ HEAVY_MIN_LINKS. Returned in that sorted order. The centre
+ *  is never in it and takes no place in q. Empty for N ≤ 1. */
+export function heavyNodes(model: GraphModel): NodeKey[];
+
+export type ForceLink = { a: NodeKey; b: NodeKey; distance: number; strength: number };
+/** The simulation's settings for a model and options (R258; FR-GRP-01 AC-76 (3), (4), AC-78 (1), (3)). */
+export type ForceConfig = {
+  hubMode: boolean;                 // heavyNodes(model).length > 0 (D-2954)
+  heavy: NodeKey[];                 // heavyNodes(model)
+  distance: number;                 // the view's base (opts.distance ?? 140)
+  charge: number;                   // the view's base (opts.charge ?? −520)
+  strength: Map<NodeKey, number>;   // many-body strength per node
+  links: ForceLink[];               // in the model's edge order, `a`/`b` as the edge's ends
+  collide: Map<NodeKey, number>;    // collide radius per node: collideRadius(n, scale), unchanged
+  ticks: number;                    // ticksFor(N), unchanged
+};
+export function forceConfig(model: GraphModel, opts?: LayoutOpts): ForceConfig;
+```
+
+`forceConfig`'s values:
+- **Hub mode off**: every `strength` = `charge`; every link `distance`, `LINK_STRENGTH`. This is 0.13.1's simulation
+  (D-2954).
+- **Hub mode on**: `strength(n) = charge × min(CHARGE_MAX, √max(1, d(n)))`; a link whose two ends are heavy, or the
+  centre and a heavy node: `HUB_LINK × distance`, `LINK_STRENGTH`; else a link with an end of drawn degree 1:
+  `LEAF_LINK × distance`, `LEAF_STRENGTH`; else `distance`, `LINK_STRENGTH`. (A heavy node has degree ≥ 6, so the two
+  special cases never meet.)
+- The simulation of §21.4.3 is built from exactly this object (`forceManyBody().strength(n => strength.get(n.key))`,
+  `forceLink(...).distance(l => …).strength(l => …)`, `.distanceMax(500)`, collide `strength(1).iterations(3)`), so a
+  test of `forceConfig` tests what runs. d3 reads the accessors once at initialisation (no per-tick cost, plan §6).
+
+### 21.4 `layout()` (L1 with the real d3-force; L5, L5p, L6, LA through the views)
+
+#### 21.4.1 Signature and the report
+
+```ts
+export type LayoutOpts = {
+  distance?: number;               // default 140; the panel 72
+  charge?: number;                 // default −520; the panel −150
+  scale?: 'full' | 'panel';        // default 'full'
+  margin?: number;                 // default ROOM_MARGIN[scale]
+  /** Tests only (FR-GRP-01 AC-75 (3), NFR-PERF-11 AC-6): 'auto' (default) runs the fallback when §21.4.4 says so;
+   *  'never' keeps the capped room even when a label loses its room; 'always' runs the fill step and `settle` a second
+   *  time against the room even when not needed. No product caller passes it. */
+  fallback?: 'auto' | 'never' | 'always';
+};
+/** Which room the fill step used (R257 Fill, D-2967): 'none' when no fill step ran (≤ 14 drawn nodes, fewer than
+ *  FILL_FROM, or a layout with `previous` that keeps a node); 'capped' when it filled the capped room and kept it;
+ *  'room' when the fallback re-filled against the room. */
+export type LayoutFill = 'none' | 'capped' | 'room';
+export type LayoutInfo = {
+  fill: LayoutFill;
+  hubMode: boolean;
+  heavy: NodeKey[];                               // heavyNodes(model)
+  ring: (RingRadii & { slots: NodeKey[] }) | null; // ≤ 14 drawn nodes with a depth-1 node: the radii and the slot order
+  hubRing: { radius: number; slots: NodeKey[] } | null; // > 14, fresh, h ≥ 2 heavy depth-1 nodes: before the fill step
+};
+export function layoutWithInfo(model: GraphModel, size: { width: number; height: number },
+  previous?: Map<NodeKey, Point>, opts?: LayoutOpts): { positions: Map<NodeKey, Point>; info: LayoutInfo };
+/** Unchanged signature: `layoutWithInfo(…).positions`. */
+export function layout(model: GraphModel, size: { width: number; height: number }, previous?: Map<NodeKey, Point>,
+  opts?: LayoutOpts): Map<NodeKey, Point>;
+```
+
+`GraphPage`, `GraphPanel` and `PhoneGraphPage` call `layoutWithInfo` (same arguments as their `layout` calls today, no
+new option; the phone passes none, D-2947) and draw `info` on the canvas's `svg` (through `GraphCanvas`'s `svgAttrs`):
+`data-layout-fill="none|capped|room"` and `data-hub-mode="on|off"`, both for the positions currently drawn (set when the
+positions commit, with `data-layout-size`). Rings and positions are in canvas coordinates; `info.ring` and
+`info.hubRing` radii are lengths.
+
+#### 21.4.2 Up to 14 drawn nodes (the ring; R257, R258)
+
+With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
+1. **Slots** (R257 Order): the depth-1 nodes in R121's order; with `h` ≥ 2 heavy depth-1 nodes (`heavyNodes` ∩ depth 1,
+   in R121's order) they take slots ⌊j·n/h⌋, j = 0…h−1, and the others fill the free slots in R121's order; with h ≤ 1
+   R121's order. Slot k is at θk = −90° + k·360°/n.
+2. **Radii**: `ringRadii(room, slot footprints, deeper, { centre: footprint(centre), lower, size })` with
+   `lower = max(ringMin(size), h ≥ 2 ? h × HUB_ARC_SHARE × distance / 2π : 0)` (R258 Ring).
+3. Depth-1 node k pinned at `(rx·cos θk, ry·sin θk)`; deeper nodes simulated with `forceConfig`'s forces (hub mode when
+   a node is heavy), kept outside the ellipse grown by `RING_CLEAR` (24 px) as in 0.13.1, then `settle` (§20.4.3 rule 8)
+   against the room with the ellipse rule. No fill step (D-2950): `info.fill = 'none'`.
+
+#### 21.4.3 Above 14 drawn nodes (forces; R257, R258)
+
+1. The centre pinned at (0, 0); the simulation from `forceConfig(model, opts)`; seeded LCG 0x7e99, `ticksFor(N)` ticks,
+   new nodes started as in 0.13.1 (next to their first placed neighbour, else on a ring by depth).
+2. **Hub ring** (fresh layouts only, h ≥ 2 heavy depth-1 nodes; D-2953): those nodes, in R121's order, pinned during the
+   simulation at `(R·cos φj, R·sin φj)`, φj = −90° + j·360°/h, with `R = min(R_h, capX', capY')`,
+   `R_h = max(ringMin(size), h × HUB_ARC_SHARE × distance / 2π)`, and `capX'`, `capY'` the caps of §21.2 step 2
+   computed on the **capped room** for the hub nodes' footprints with the share `RING_SHARE` (CP-3). A circle.
+   `info.hubRing = { radius: R, slots }`. Heavy depth-2 and depth-3 nodes are not pinned. On a layout with `previous`
+   that keeps a node, no hub ring is applied (kept nodes stay, FR-GRP-01 AC-20, AC-79 (4)).
+3. Then §21.4.4.
+
+#### 21.4.4 The fill step, the fallback and `settle`
+
+For a fresh layout with N ≥ `FILL_FROM` above 14 drawn nodes (`room` = `roomOf(size, margin)`, `capped` =
+`cappedRoom(room, size)`, both in the centre's frame):
+1. Snapshot the positions after the simulation.
+2. **Fill** to `capped`: 0.13.1's fill step (per half-axis, never shrinks) over the free nodes **and the hub ring's
+   nodes** (they scale with the free nodes; the centre and kept nodes don't move), then every free node's footRect is
+   clamped into `capped` (`inRoom(n, capped)`; 0.13.1 clamped into the room).
+3. `settle` over the room (D-2949: it always searches the room), the hub ring's nodes fixed like the centre. `settle`
+   now returns how many free nodes it could not give footprint room (`footFree` failed: they took the mark-only search).
+4. **Fallback** (`opts.fallback` 'auto'): runs when `capped` differs from `room` **and** (a) `settle` reported at least
+   one such node, or (b) a free node's footRect after step 3 leaves `capped` (± 0.5) (CP-1). It restores step 1's
+   snapshot, fills to `room` and clamps into `room` (0.13.1's step), and runs `settle` again. `info.fill = 'room'`.
+   Otherwise `info.fill = 'capped'`. 'never' skips step 4 (`'capped'`); 'always' runs it whatever (a)/(b) say
+   (`'room'`).
+5. **Below `NARROW_WIDTH`** (`size.width < 260`; D-2966; CP-2): `capped` is wider than the room, so steps 2 and 3 use
+   `capped` for the clamp **and** for `settle`'s search, the fallback never runs, `info.fill = 'capped'`, and the drawing
+   may run past the canvas's sides (rule 3 binds the height only; the camera fits the height, D-2937 BP-3).
+
+A layout with `previous` that keeps a node, or with N < `FILL_FROM`: no fill step; free nodes clamped into the room;
+`settle` over the room; `info.fill = 'none'` (0.13.1's behaviour).
+
+**Without a heavy node and with `capped` = `room`** (the room no more than 1.4 times as long as wide), steps 1…4 are
+0.13.1's code path exactly, so positions equal 0.13.1's (± 0.01 px; D-2954, D-2965; §21.8).
+
+#### 21.4.5 What an L1 test may assert (in addition to §20.4.3 rules 1…3, 5, 8, 9, 11)
+
+With `positions` from a call without `previous` unless stated, in canvas coordinates, `c = (W/2, H/2)`:
+1. **Ring** (N ≤ 14): depth-1 node in slot k at `c + (rx·cos θk, ry·sin θk)` (± 1 px), `rx`, `ry` = `info.ring`'s, which
+   equal `ringRadii(...)` of §21.4.2 for the same footprints (± 0.01); a fitted ellipse (AC-70's least squares, D-2936
+   RT-9) gives them back (± 1 px).
+2. **Natural radius**: `ringClear(slots, r, r, centre)` holds and, when `r > lower + 0.5`, `ringClear(slots, r − 1, r − 1,
+   centre)` doesn't (FR-GRP-01 AC-74 (3)).
+3. **Aspect**: `max(rx, ry) ≤ ASPECT_MAX × min(rx, ry) + 1`, or the shorter radius equals its cap (± 1) and the longer is
+   the smallest that keeps adjacent footprints `LABEL_CLEAR` apart (± 1) (D-2960; AC-75 (1)).
+4. **Heavy and forces**: `heavyNodes`, `drawnDegrees`, `forceConfig` as §21.3 (AC-76, AC-78 (1), (3)).
+5. **Fill** (N > 14, fresh): with `info.fill === 'capped'`, `fillOf(boxes, capped in canvas coordinates, 0)` is ≥ 0.8
+   both ways and `inside` (below 260 px: the height only); with `'room'`, part five's measure with the view's margin
+   (D-2967; AC-75 (3)). With `fallback: 'never'` on a layout whose 'auto' run reports `'room'`, at least one node's
+   labelRect meets another node's markRect or its footRect leaves `capped` (AC-75 (3)).
+6. **Hub ring**: with `info.hubRing`, its first slot is directly above `c` (|x − cx| ≤ 1, y < cy) after the fill step,
+   and the hub nodes' angles around `c` run in slot order clockwise (AC-77 (4)).
+7. **Determinism** (D-913): two calls with equal inputs give equal maps (± 0.01), in hub mode too.
+
+#### 21.4.6 Live updates (D-2958, D-2962; FR-GRP-01 AC-79)
+
+With `previous` (the drawn positions, canvas coordinates) and N ≤ 14:
+- The ring is **always** a fresh layout's ring for the new model: slots, `ringRadii` and pins as §21.4.2, whatever
+  `previous` holds (a depth-1 node's old position is ignored, as today).
+- A deeper node in `previous` **keeps** its position (pinned) when its mark centre is outside the new ellipse
+  (`((x−cx)/rx)² + ((y−cy)/ry)² > 1`) and its footRect has a box gap ≥ `LABEL_CLEAR` from every ring node's footRect;
+  otherwise it is placed as a new node is (next to its first placed neighbour, then outside the ellipse grown by
+  `RING_CLEAR`) and simulated.
+- The re-spaced ring gets no glide of its own beyond what the views do today for a live update.
+
+With N > 14: unchanged (kept nodes keep their positions, new nodes start next to a kept neighbour; no fill step and no
+hub ring), whatever the hub mode becomes (AC-79 (4)). A later fresh layout (centre, depth or filter change, reload,
+resize relayout of §20.4.7) draws the new mode's picture.
+
+### 21.5 Tunables (R259)
+
+| Constant | Module | Value |
+| --- | --- | --- |
+| `RING_MIN_SHARE`, `RING_MIN_LO`, `RING_MIN_HI` | `room.ts` | 0.25, 90, 140 |
+| `LABEL_CLEAR` | `room.ts` | 8 |
+| `ASPECT_MAX` | `room.ts` | 1.4 |
+| `NARROW_WIDTH` | `room.ts` | 260 |
+| `RING_SHARE` | `room.ts` | 0.75 (now a cap share) |
+| `HEAVY_MIN_LINKS`, `HEAVY_SHARE` | `layout.ts` | 6, 0.1 |
+| `CHARGE_MAX` | `layout.ts` | 4 |
+| `HUB_LINK`, `LEAF_LINK`, `LEAF_STRENGTH`, `LINK_STRENGTH` | `layout.ts` | 2.5, 0.6, 0.9, 0.6 |
+| `HUB_ARC_SHARE` | `layout.ts` | 2.2 |
+
+Changing a value is a code change with its tests (R259); the criteria check rules with these values, and L1 tests import
+the constants rather than repeating numbers where a criterion states a rule. Unexported details that stay the
+contract's (tunable without an owner decision as long as §21.4.5 holds): `RING_CLEAR` (24), `TICKS`, `TICKS_UP_TO`,
+`MIN_TICKS`, `PASSES`, `settle`'s `STEP`, `ARC`, `SEARCH`, `CELL`, the bisection tolerances.
+
+### 21.6 Views, DOM and the built bundle
+
+- **Canvas attributes** (§21.4.1): `svg[data-layout-fill]`, `svg[data-hub-mode]` in the full view, the panel and the
+  phone, next to `data-layout-size` and `data-zoom`. A Too many, empty or loading state has neither.
+- **First-paint camera**: §20.4.5 unchanged; with rule 3 it is `zoom = 1` for every fresh layout at or above a 260 px
+  canvas width; below it the camera fits the height (D-2937 BP-3, D-2956).
+- **`EXPOSED`** (`app/webkit/serve-built.ts`) gains `src/graph/graphModel.ts`, `src/graph/layout.ts` and
+  `src/graph/room.ts`, so L5 and L5p tests call `buildModel` and `layoutWithInfo` in the page with the real font
+  (graph.md part six "Positions"); `TEGG_WEBKIT_DEV=1` serves them from the dev server as before.
+- **The tall panel** (L5): the viewport and stored panel width that make the panel 400 px and its canvas 372 × 1,250
+  (± 2), read from `[data-graph-canvas]`; the test prints the size reached. L6 uses the tallest window the screen allows.
+- **No change** to `labels.ts`, marks, edges, input, previews, filters, states, `viewState.ts`, `ui-state.json`,
+  commands, strings, `GraphCanvas`'s exports (`nodeBox`, `screenExtent`, `shapeHalf`), the phone's rotation rule
+  (D-3014, D-3026) or `layoutAmong.ts`.
+
+### 21.7 Fixtures and test hooks
+
+- **Overlay** `tests/fixtures/vaults/graph-hubs/` (README: files, ids, counts, degrees, R121 order, angles, per-view
+  numbers). L1: `app/test/graph-data.ts` gains `hubsFiles()` (the overlay without its README, NFC paths → text, read
+  from disk like `graphFiles()`), `souhvezdiFiles()` and `pristavFiles()` (the README's runtime sets, byte for byte).
+  L5 / L5p: `app/webkit/graph-helpers.ts` gains `withHubs(files)`, `writeSouhvezdi(files)`, `writePristav(files)` (the
+  same texts, into the fake core's files), and `layoutInPage(page, result, size, view)` (calls the exposed
+  `buildModel` and `layoutWithInfo`, returns positions and `info`); `ringFit(positions, centre, slots)` (AC-70's
+  least-squares radii). L6: a directory writer for the overlay and both sets in `app/e2e/helpers/` (into the temporary
+  copy before indexing). Never committed: Souhvězdí, Přístav, the hub, Třicítka.
+- **External edits** (AC-79): L5 by `core.setFile(path, text)` (emits `vault:changed`), L6 by the helper process as
+  part two; the edits are the README's ("Made at runtime").
+- **Hand-built L1 models** (AC-74 (4), AC-76 (2), (6)): `GraphResultDto`s built in the test (`Střed` and `Bod číslo NN`;
+  the quota and tie tables), through `buildModel(result, { sizeByLinks: true, scale })`.
+- **Forced fallback**: `layoutWithInfo(model, size, undefined, { ...viewOpts, fallback: 'never' | 'always' })` (L1 only).
+
+### 21.8 The golden file `tests/fixtures/vaults/graph-hubs/expected/layout-0131.json` (D-2965; FR-GRP-01 AC-78 (2))
+
+The positions 0.13.1's `layout()` gives, recorded from commit **700f9ec9** (main with 0.13.1's `graph/layout.ts` and
+`graph/room.ts`, before GL changes them). Committed with this contract; any later change needs a `Fixture-Change:`
+trailer.
+
+- **Generator**: `app/scripts/gen-layout-0131.mjs`. It extracts `app/ui`, `tests/fixtures/vaults/graph` and
+  `tests/fixtures/vaults/new-empty` from 700f9ec9 with `git archive` into a temporary folder inside `app/` (so
+  `d3-force` and `@tegg/doc` resolve from `app/node_modules`), bundles an entry with esbuild, runs it with Node (no DOM:
+  labels at 0.55 em per UTF-16 unit, as in L1), writes the file and removes the folder. It runs 700f9ec9's code
+  whatever the working tree holds, so it can be re-run after GL's build.
+
+  ```sh
+  cd app && node scripts/gen-layout-0131.mjs            # writes the file
+  cd app && node scripts/gen-layout-0131.mjs --check    # exits 1 if the committed file differs
+  ```
+- **Inputs**: the graph fixture as `app/test/graph-data.ts`'s `graphFiles()` reads it, plus `make-hub.mjs`'s hub and
+  Třicítka (§20.9); results from `app/ui/test/fake-graph.ts`'s `graphNeighbourhood(files, { centre, depth,
+  hiddenTypes: [], cap, showAll: false }, BIN)`; models from `buildModel(result, { sizeByLinks: true, scale: view })`.
+- **Cases**: Rozcestník (`Pages/Hub/Rozcestník.md`) at depths 1 and 2, Široký (`Pages/Hub/Široký rozcestník.md`) at
+  depth 1, Uzel 01-a (`Pages/Hub/Uzel 01-a.md`) at depths 1 and 2, Třicítka (`Pages/Třicítka/Třicítka.md`) at depth 1;
+  `full`: 820 × 640, cap 150, no options (room 772 × 592); `panel`: 300 × 340, cap 60 (`PANEL_CAP`), `{ distance: 72,
+  charge: -150, scale: 'panel' }` (room 276 × 316). The panel's Rozcestník at depth 2 and Široký at depth 1 are listed
+  in `skipped` (total 161 > 60: the panel shows Too many). 10 cases (full: 41, 150, 161, 17, 21, 30 nodes; panel: 41,
+  17, 21, 30).
+- **Format**: `{ about, source: "700f9ec9", cases: [{ graph, centre, depth, view, size, cap, opts, nodes, edges,
+  positions }], skipped: [{ graph, depth, view, reason }] }`; `positions` maps each node's key (its path in NFC, or
+  `tag:<name>`) to `[x, y]` in canvas coordinates, rounded to 1e-4 px, keys sorted by code unit. JSON with one-space
+  indent, LF, one final newline.
+- **The test** (`graph_gl_model.ac.test.ts`, FR-GRP-01 AC-78 (2)) rebuilds each case's result and model the same way,
+  calls GL's `layout()` with the case's size and options, and compares every position (± 0.01 px); it also asserts
+  `info.hubMode === false` and `info.fill === 'capped'` (capped room = room).
+
+### 21.9 Test layout (graph.md part six)
+
+| Layer | File | Criteria |
+| --- | --- | --- |
+| L1 / L2 | `app/test/graph_gl_model.ac.test.ts` | FR-GRP-01 AC-74 (3), (4) (`naturalRadius`, `ringRadii`, `ringClear` on the fixture's rings and the hand-built `Střed` models; L2: ring invariants on random footprints), AC-75 (1)…(3), (5), (6) (rings and force layouts at every view's size with the real d3-force; the forced fallback), AC-76 (1)…(4), (6), (7) (`drawnDegrees`, `heavyNodes`, `forceConfig`; L2: the heavy rule on random models), AC-77 (1)…(4), (6) (hub checks at every view's size and options), AC-78 (the golden file, the force configuration), AC-79 (1)…(3), (5) (fresh radii and kept deeper nodes with `previous`), AC-80 (L1 positions with the phone's sizes and no option); FR-GRP-01 AC-74 (5) |
+| L1 | `app/test/graph_gl_perf.ac.test.ts` | NFR-PERF-11 AC-6 (1) (three p95 values ≤ 60 ms, printed with AC-2's report; CP-4) |
+| L5 | `app/webkit/graph_gl_layout.ac.test.ts` | FR-GRP-01 AC-74 (1), (2), (5), AC-75 (1)…(6), AC-76 (5), AC-77 (1)…(6), AC-79 (1)…(5) in the full view, the panel at 240, 288 and 480 px and the tall panel; FR-GRP-05 AC-16 |
+| L5p | `app/webkit/phone_graph_gl.ac.test.ts` | FR-GRP-01 AC-74 (1), AC-75 (phone sizes), AC-77 (b), (c), (4), AC-80 |
+| L6 | `app/e2e/graph_gl.ac.test.ts` | FR-GRP-01 AC-74 (1) (panel, full view), AC-77 (full view, from the accessibility frames), AC-79 (1) (helper process); NFR-PERF-11 AC-6 (2) (Souhvězdí reported) |
+| LA | `app/e2e-android/android_graph.ac.test.ts` (a new case) | FR-GRP-01 AC-80 on the `pixel_7` AVD |
+| manual | `qa/manual/gl.md` | FR-GRP-05 AC-17 (the owner's check on 0.14.0) |
+
+Every file falls under an existing step (`app-ui-test`, `app-webkit`, `app-e2e`, the Android e2e step) except as CP-4
+proposes for the perf test. No new fixture step; `tools/qa/CONTRACT.md` unchanged. NFR-PERF-11 AC-1, AC-3 and AC-5 are
+re-run unchanged and reported in the build's decision.
+
+### 21.10 Modules and existing tests
+
+| Module | Change |
+| --- | --- |
+| `app/ui/src/graph/room.ts` | §21.2: new constants and functions, `ringRadii`'s new signature and result |
+| `app/ui/src/graph/layout.ts` | §21.3, §21.4: heavy rule, `forceConfig`, `layoutWithInfo`, the ring of §21.4.2, the hub ring, the capped fill and the fallback, `settle` reporting nodes without footprint room, the live-update rule; `layout()` a wrapper |
+| `app/ui/src/graph/GraphPage.tsx`, `GraphPanel.tsx`, `app/ui/src/phone/PhoneGraphPage.tsx` | call `layoutWithInfo`; pass `data-layout-fill`, `data-hub-mode` through `svgAttrs` |
+| `app/ui/src/graph/GraphCanvas.tsx` | none beyond the attributes it already forwards |
+| `app/webkit/serve-built.ts` | `EXPOSED` gains three graph modules (§21.6) |
+| `app/test/graph-data.ts`, `app/webkit/graph-helpers.ts`, `app/e2e/helpers/` | §21.7 helpers |
+| `app/scripts/gen-layout-0131.mjs` | new, §21.8 (committed with this contract) |
+| `qa.config.json`, `app/vitest.config.ts` | only if CP-4 is decided (a) |
+| unchanged | `layoutAmong.ts`, `ViewGraph.tsx`, `labels.ts`, `marks.ts`, `graphModel.ts`, `viewState.ts`, `panelModel.ts`, the Rust core |
+
+Existing tests change per graph.md part six's table "Existing criteria GL retires or changes" (tests by layer), each in
+a build commit with the trailer (D-2959):
+
+`AC-Test-Change: slice GL sizes rings by their nodes, caps the aspect at 1.4 and keeps hubs apart (D-2944…D-2958); approved-by: owner`
+
+Calls of the old `ringRadii(room, ring, deeper)` in `graph_gp_model.ac.test.ts` (AC-70) move to the new signature with
+that trailer. The test author confirms the list with `./verify coverage` before the build.
+
+### 21.11 Contract points (GL; open)
+
+| # | Question | Options | Recommendation |
+| --- | --- | --- | --- |
+| CP-1 | **When the fallback runs.** D-2949 runs it when "a label then loses its room" while `settle` always searches the full room; but R257's Fill row (D-2967) requires the drawing to lie **inside the capped room** without the fallback. `settle` can move a node out of the capped room into the rest of the room and still give its label room, so neither the fallback nor the criterion would fire, and the test fails. | (a) The fallback also runs when a settled footRect leaves the capped room (§21.4.4 step 4 (b)); `settle` keeps searching the full room. (b) The first `settle` searches only the capped room; the fallback runs when it can't give a label room (settle "always the full room" then holds only for the fallback's pass). (c) R257's Fill row checks "inside the room" without the fallback (an AC change). | **(a)**: it keeps D-2949's wording for `settle`, the ACs unchanged, and the fallback still runs only when the capped room didn't hold the drawing with every label. |
+| CP-2 | **Force layouts below a 260 px canvas.** D-2966 makes the capped room the room's height tall and height ÷ 1.4 wide, wider than the room, and lets the drawing run past the canvas's sides; it doesn't say where `settle` searches or whether the fallback exists (the room is narrower than the capped room, so "re-fill against the room" would shrink it). | (a) Below 260 px the capped room is the clamp, the fill target and `settle`'s search area; no fallback; `info.fill = 'capped'` (§21.4.4 step 5). (b) Fill to the capped room, then clamp and `settle` in the room (the sides fit the canvas again; the height-only camera then never needs to pan). | **(a)**: it is what D-2966 describes ("may run past the canvas's sides", "the camera fits the height") and keeps one rule for the measure (AC-75 (5)). |
+| CP-3 | **The hub ring's cut.** D-2953 puts the hub ring "within the capped room × 0.75" but not how a circle is cut to a rectangle. | (a) A circle of radius `min(R_h, capX', capY')`, the caps of §21.2 step 2 on the capped room for the hub nodes' footprints, × `RING_SHARE` (§21.4.3 step 2). (b) An ellipse: each axis cut on its own (`rx = min(R_h, capX')`, `ry = min(R_h, capY')`). | **(a)**: equal arcs between hubs, so the narrow side doesn't put two hubs closer than the others; the fill step then stretches it to the canvas's shape anyway. |
+| CP-4 | **Where NFR-PERF-11 AC-6's 60 ms gate runs** (D-2968: it fails the gate). `app-ui-test` runs vitest with 2 workers in the browser lane, beside other test files and the cargo lane's builds, so a 60 ms p95 there measures load as much as the layout. | (a) `app/vitest.config.ts` excludes `test/graph_gl_perf.ac.test.ts`, and a new push step `app-ui-perf` (lane `browser`, right after `app-ui-test`, `inputs` as `app-ui-test`) runs it alone: `npx vitest run test/graph_gl_perf.ac.test.ts --maxWorkers 1` with its own JUnit file. (b) Keep it in `app-ui-test` and accept the noise. (c) Run it in the nightly gate only. | **(a)**: the push gate enforces the budget, as D-2968 asks, with the layout timed alone in its lane; a one-line config change. |
+
+Contract choices (no owner decision needed): `layout()` keeps its signature and `layoutWithInfo` adds the report, so no
+caller or existing test changes for the flag; the flag is the fill room actually used (`'none' | 'capped' | 'room'`),
+which is what R257's Fill row needs to choose its measure; heavy rule and forces live in `layout.ts`, the ring and room
+geometry in `room.ts`, as plan §2.4 places the constants (no new module); `forceConfig` is the single source of the
+simulation's settings; `cappedRoom` returns the room itself when the room is within 1.4 : 1, so the no-heavy-node path
+is 0.13.1's bit for bit; GP's ring floor `grow()` (marks `MARK_GAP` apart) is replaced by the natural radius on
+footprints, which implies it; in D-2960's growth step the radius that grows is the one no cap shortened (if both were
+capped, the one the aspect step shortened); a kept deeper node's "8 px from every ring footprint" is the footRect box
+gap; the hub ring isn't applied on a layout that keeps nodes; the golden file is generated from a pinned commit by a
+committed script rather than recorded by hand, and is committed with this contract rather than with the red tests.
