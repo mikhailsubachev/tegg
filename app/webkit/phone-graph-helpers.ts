@@ -143,12 +143,17 @@ export const node = (page: Page, k: string) => nodeOf(page, k, canvasBox(page));
 
 // ------------------------------------------------------------------------------------------------ waits
 
-/** Taps `Graph` in the bottom bar (a touchscreen tap at its centre). */
+/** Slice AND-6 (D-3040, D-3041; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner): the bottom bar's `Graph` is gone; the shown note's graph
+ *  opens from its Graph tab's `Full screen` (android-graph.md FR-GRP-01 AC-57 as changed). Taps the tab, then the button. */
 export async function tapGraph(page: Page) {
-  const b = await must(graphBarButton(page), 'the bottom bar\'s `Graph` (FR-UX-04 AC-12, contract §7.1)');
-  const r = await b.first().boundingBox();
-  assert.ok(r, '`Graph` has a box');
+  const tab = await must(page.locator('header[role="banner"] [role="tab"][data-note-tab="graph"]'), 'the note\'s Graph tab (android-note-tabs.md RA31)');
+  const r = await tab.first().boundingBox();
+  assert.ok(r, 'the Graph tab has a box');
   await page.touchscreen.tap(r!.x + r!.width / 2, r!.y + r!.height / 2);
+  const fs = await must(page.locator('section[data-note-panel="graph"]').getByRole('button', { name: rx('Open graph full screen') }), 'the Graph tab\'s Full screen');
+  const b = await fs.first().boundingBox();
+  assert.ok(b, 'Full screen has a box');
+  await page.touchscreen.tap(b!.x + b!.width / 2, b!.y + b!.height / 2);
 }
 /** The subtitle's text with spaces around `·` normalized. */
 export async function subtitleText(page: Page): Promise<string> {

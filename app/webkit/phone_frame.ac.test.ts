@@ -83,10 +83,10 @@ test('fr_ux_04_ac2_phone_frame', async ({ browser }) => {
       assert.ok(Math.abs(nav!.bottom - size.height) <= 1, `${how}: the bottom bar is at the bottom (${nav!.bottom})`);
       assert.ok(bar!.height - INSETS.top >= 48 - 1, `${how}: the app bar's content row is at least 48 px (${bar!.height} with the 36 px inset)`);
       const names = (await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? (b as HTMLElement).innerText).replace(/\s+/g, ' ').trim())));
-      assert.deepEqual(names, ['Menu', 'Search', 'New', 'Graph', 'Today'], `${how}: the bottom bar's buttons in order`);
+      // Slice AND-6 (FR-UX-04 AC-2 as changed, D-3041): four items again (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+      assert.deepEqual(names, ['Menu', 'Search', 'New', 'Today'], `${how}: the bottom bar's buttons in order`);
       const labels = await bottomBar(page).locator('span.phone-tab-label').allInnerTexts();
-      assert.deepEqual(labels.map(flat), ['Menu', 'Search', 'New', 'Graph', 'Today'], `${how}: each with a visible label`);
-      assert.equal(await barButton(page, 'Graph').getAttribute('aria-disabled'), null, `${how}: Graph is never disabled`);
+      assert.deepEqual(labels.map(flat), ['Menu', 'Search', 'New', 'Today'], `${how}: each with a visible label`);
       // Slice AND-3 (android-edit.md FR-VLT-05 AC-16, contract §10.3, §20; D-2508): New is enabled (AC-Test-Change, approved
       // by the owner with the contract, D-2541)
       const nw = barButton(page, 'New');
@@ -173,10 +173,11 @@ async function underBars(page: Page, insets = INSETS): Promise<string[]> {
 test('fr_ux_04_ac3_safe_areas', async ({ browser }) => {
   await tour(browser, ['inbox', `note/${PH.mapa}`, 'type/book', 'search'], async (page, route) => {
     assert.deepEqual(await underBars(page), [], `${route}: nothing with text or a role under the status or navigation bar`);
-    const bar = await rect(appBar(page).getByRole('heading', { level: 1 }).or(appBar(page).getByRole('search')));
+    // Slice AND-6 (RA31): on a note the app bar holds the tablist Note views instead of the h1 (AC-Test-Change, approved by the owner).
+    const bar = await rect(appBar(page).getByRole('heading', { level: 1 }).or(appBar(page).getByRole('search')).or(appBar(page).getByRole('tablist', { name: 'Note views' })).first());
     assert.ok(bar && bar.top >= INSETS.top - 0.5, `${route}: the app bar's content starts below the 36 px status bar (${bar?.top})`);
     const buttons = await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().bottom));
-    assert.ok(buttons.length === 5 && /* D-3036 BP-9: Graph */ buttons.every((b) => b <= FRAME.height - INSETS.bottom + 0.5), `${route}: the bottom bar's buttons end above the 24 px navigation bar (${buttons})`);
+    assert.ok(buttons.length === 4 && /* AND-6 (D-3041): four items */ buttons.every((b) => b <= FRAME.height - INSETS.bottom + 0.5), `${route}: the bottom bar's buttons end above the 24 px navigation bar (${buttons})`);
     const bg = await page.evaluate(() => {
       const top = document.elementFromPoint(200, 10) as HTMLElement | null;
       let e: HTMLElement | null = top;
@@ -371,9 +372,9 @@ test('fr_ux_07_ac18_indexing_status_on_the_phone', async ({ page }) => {
 test('fr_ux_08_ac28_talkback_reads_the_frame', async ({ page }) => {
   await startPhone(page, { route: 'inbox' });
   const names = await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => ({ name: (b.getAttribute('aria-label') ?? (b as HTMLElement).innerText).trim(), disabled: b.getAttribute('aria-disabled') })));
-  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): five items.
-  assert.deepEqual(names.map((n) => n.name), ['Menu', 'Search', 'New', 'Graph', 'Today'], 'the bottom bar reads Menu, Search, New, Graph, Today');
-  assert.equal(names[3].disabled, null, 'Graph is never disabled');
+  // Slice AND-6 (FR-UX-08 AC-28 as changed, D-3041): four items (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  assert.deepEqual(names.map((n) => n.name), ['Menu', 'Search', 'New', 'Today'], 'the bottom bar reads Menu, Search, New, Today');
+  assert.equal(names[3].disabled, null, 'Today is enabled');
   // Slice AND-3 (contract §10.3; D-2508): New is enabled now (AC-Test-Change, approved by the owner with the contract, D-2541)
   assert.equal(names[2].disabled, null, 'New is enabled');
   await (await must(page.getByRole('main').getByText('Koupit čaj', { exact: true }), 'the Inbox row Koupit čaj')).click();

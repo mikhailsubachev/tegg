@@ -87,12 +87,15 @@ export const RA9_ROUTES = [
 ];
 /** Slice AND-5a (docs/contracts/android-graph.md §15.2, §18; AC-Test-Change, approved by the owner): RA9's graph routes,
  *  opened on the graph vault (`startPhoneGraph`, phone-graph-helpers.ts): Plán's graph and `graph` (the empty page). */
-export const RA9_GRAPH_ROUTES = ['graph/Pages/Plán čtvrtletí.md', 'graph'];
+// Slice AND-6 (android-note-tabs.md §7, AP-2451): `graph` (no path) is not offered (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+export const RA9_GRAPH_ROUTES = ['graph/Pages/Plán čtvrtletí.md'];
 /** RA9's "Not offered" routes (and CP-9's two). Slice AND-5a (android-graph §18): `graph` and `graph/<path>` are offered. Slice AND-3 (docs/contracts/android-edit.md §13.1, §20): `new/<type>` is
  *  offered now (AC-Test-Change, approved by the owner with the contract, D-2541). */
 export const NOT_OFFERED = [
   'home', 'trash', 'type-settings/book', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar',
   'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles',
+  // Slice AND-6 (§7): `graph` (no path)
+  'graph',
 ];
 
 export const ui = (o: { theme?: UiStateDto['theme']; extra?: Record<string, unknown> } = {}): UiStateDto =>
@@ -618,7 +621,10 @@ export const PE = {
 
 export const noteBody = (page: Page) => page.getByRole('textbox', { name: rx('Note body') });
 export const titleField = (page: Page) => main(page).getByRole('textbox', { name: rx('Title') });
-export const saveState = (page: Page) => appBar(page).getByRole('status', { name: rx('Save state') });
+// Slice AND-6 (android-note-tabs.md RA31, AP-2440, AP-2441): on a note with tabs the title and `Save state` are the
+// shown tab page's; elsewhere the app bar's (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+const shownTabPage = (page: Page) => page.locator('section[role="tabpanel"][data-note-panel]:not([hidden])');
+export const saveState = (page: Page) => shownTabPage(page).getByRole('status', { name: rx('Save state') }).or(appBar(page).getByRole('status', { name: rx('Save state') }));
 export const formatBar = (page: Page) => page.getByRole('toolbar', { name: rx('Formatting') });
 /** A button of RA15's bar (AND-2's `barButton` is the bottom bar's). */
 export const formatButton = (page: Page, name: string) => formatBar(page).getByRole('button', { name: rx(name) });
@@ -627,7 +633,8 @@ export const blockTypeGroup = (page: Page) => page.getByRole('radiogroup', { nam
 export const panel = (page: Page, name: 'Link suggestions' | 'Tag suggestions' | 'Insert block') => page.getByRole('listbox', { name: rx(name) });
 export const mergeBanner = (page: Page) => page.getByRole('alert').filter({ hasText: /Changed outside Tegg/ });
 export const typeSheet = (page: Page) => page.getByRole('dialog', { name: rx('New object') });
-export const propsSheet = (page: Page) => page.getByRole('dialog', { name: rx('Properties') });
+/** Slice AND-6 (D-3043): the Properties sheet became the Properties tab; this is its page (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner). */
+export const propsSheet = (page: Page) => page.locator('section[role="tabpanel"][data-note-panel="properties"]:not([hidden])');
 
 /** `__TEGG_TEST__.visibility(state)` (§15.1): the same listeners as the system's `visibilitychange` / `pagehide`. */
 export async function visibility(page: Page, state: 'hidden' | 'visible'): Promise<number> {
@@ -813,7 +820,8 @@ export async function desktopEditorResult(browser: Browser, vault: FakeVault, pa
 }
 export const searchField = (page: Page) => page.getByRole('search').getByRole('searchbox', { name: rx('Search query') }).or(page.getByRole('search').getByRole('textbox', { name: rx('Search query') }));
 /** The app bar's title text. */
-export const h1Text = async (page: Page) => flat(await appBar(page).getByRole('heading', { level: 1 }).first().innerText().catch(() => ''));
+// Slice AND-6: on a note with tabs the title is the shown tab page's h1 (RA31; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+export const h1Text = async (page: Page) => flat(await shownTabPage(page).getByRole('heading', { level: 1 }).or(appBar(page).getByRole('heading', { level: 1 })).first().innerText().catch(() => ''));
 /** Waits until the app bar's title is `title`. */
 export async function h1Is(page: Page, title: string, ms = 3000): Promise<boolean> {
   return (await eventually(() => h1Text(page), (t) => t === nfc(title), ms)) === nfc(title);

@@ -9,7 +9,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { adb, perfMarks, pushVault, quote, REPO, runAs, sh, TEST_ID, writeShared, type Mark, type WebView } from './device.ts';
-import { cssRect, swipe, tap, toDevice } from './phone.ts';
+import { cssRect, swipe, tap, tapEl, toDevice } from './phone.ts';
 
 export const P = {
   plan: 'Pages/Plán čtvrtletí.md', rozpocet: 'Projekty/Rozpočet 2027.md', zapis: 'Schůzky/Zápis z porady.md', jana: 'Osoby/Jana Nováková.md',
@@ -104,4 +104,16 @@ export function graphMarks(since = 0, id = TEST_ID): { all: Mark[]; durations: n
     else if (m.mark === 'graph-ready' && start !== null) { out.push(m.ms - start); start = null; }
   }
   return { all, durations: out };
+}
+
+/** Slice AND-6 (D-3040, D-3041; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip
+ *  and sheet (D-3041, D-3043, D-3061); approved-by: owner): the bottom bar's `Graph` is gone; the shown note's graph
+ *  opens from its Graph tab's `Full screen` (android-graph.md FR-GRP-01 AC-57 as changed). `touch` uses `input tap`. */
+export async function openFullScreen(v: WebView, touch = false): Promise<void> {
+  const tab = 'header[role="banner"] [role="tab"][data-note-tab="graph"]';
+  const fs = 'section[data-note-panel="graph"] [data-command="phone.graph.fullScreen"]';
+  assert.ok(await v.waitFor(tab, 8000), 'the note\'s Graph tab (android-note-tabs.md RA31)');
+  if (touch) await tapEl(v, tab); else await v.click(tab);
+  assert.ok(await v.waitFor(fs, 8000), 'the Graph tab\'s Full screen');
+  if (touch) await tapEl(v, fs); else await v.click(fs);
 }

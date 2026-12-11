@@ -19,7 +19,7 @@ import {
 } from './helpers/device.ts';
 import { cssRect, edgeBack, FRAME, ipcLog, ipcLogPath, ipcWrites, launchPhone, systemFrames, tapEl, title, titleIs, toDevice, webViewRect } from './helpers/phone.ts';
 import {
-  centreOf, clickDepth, graphCamera, graphFirstCamera, HUB, lastNoteFile, markRects, nodeKeys, P, pinch, pressedDepth, pushGraphVault, pushSecond, subtitle,
+  centreOf, clickDepth, graphCamera, graphFirstCamera, HUB, markRects, openFullScreen, nodeKeys, P, pinch, pressedDepth, pushGraphVault, pushSecond, subtitle,
   swipeOn, tapNode, uiState, uiStateGraph,
 } from './helpers/graph.ts';
 
@@ -34,10 +34,10 @@ after(() => {
   adb(['shell', `rm -rf ${SHARED}/Documents/tegg-la-*`]);
 });
 
-const GRAPH_BTN = `${FRAME} [data-command="phone.graph"]`;
+// Slice AND-6 (D-3041): no bottom-bar Graph; `openFullScreen` (helpers/graph.ts) opens the graph from the note's Graph tab
+// (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 const SHEET = 'aside[aria-label="Preview"][data-graph-sheet]';
 const FILTERS = '[role="dialog"][aria-label="Depth and filters"]';
-const EMPTY = 'Open a note to see its graph.';
 const subtitleIs = (v: WebView, want: string, ms = 5000) => eventually(() => subtitle(v), (s) => s.normalize('NFC') === want.normalize('NFC'), ms, 150);
 const mainText = (v: WebView) => v.eval<string>(`((document.querySelector('main,[role=main]')?.innerText ?? '').replace(/\\s+/g, ' ').trim())`);
 const sheetTitle = (v: WebView) => v.eval<string | null>(`(document.querySelector(${JSON.stringify(SHEET)} + ' h2')?.textContent?.trim() ?? null)`);
@@ -53,7 +53,7 @@ async function coldStart(vault: string, route?: string): Promise<WebView> {
   return v;
 }
 async function openGraph(v: WebView, n: number) {
-  await v.click(GRAPH_BTN);
+  await openFullScreen(v);
   assert.equal((await eventually(() => nodeKeys(v), (k) => k.length === n, 8000)).length, n, `the graph draws ${n} nodes`);
 }
 
@@ -91,52 +91,19 @@ test('fr_grp_01_ac57_graph_opens_the_shown_objects_graph', async () => {
   assert.equal(await titleIs(v, 'Plán čtvrtletí'), 'Plán čtvrtletí', 'Plán\'s note');
   await sleep(500);
   const from = ipcLog().length;
-  await tapEl(v, GRAPH_BTN);
+  await openFullScreen(v, true);
   assert.equal(await subtitleIs(v, 'Plán čtvrtletí · 10 objects'), 'Plán čtvrtletí · 10 objects', 'Graph opens Plán\'s graph');
   assert.equal(count('graph_neighbourhood', from), 1, 'one graph_neighbourhood');
   assert.equal(count('nav_opened', from), 0, 'no nav_opened');
   sh('input keyevent KEYCODE_BACK');
   assert.equal(await titleIs(v, 'Plán čtvrtletí'), 'Plán čtvrtletí', 'Back returns to the note');
+  assert.equal(await v.eval<number>(`document.querySelectorAll('[role="tab"][data-note-tab="graph"][aria-selected="true"]').length`), 1, 'on its Graph tab (AND-6)');
   assert.deepEqual(ipcWrites(), [], 'zero writes');
   assert.deepEqual(fileState(vault), before, 'the vault is untouched');
 });
 
-// ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-58 (cold start)
-
-test('fr_grp_01_ac58_graph_elsewhere_opens_the_last_note', async () => {
-  ready();
-  const vault = pushGraphVault();
-  const { v } = await launchPhone(vault, { TEGG_ROUTE: `note/${P.rozpocet}` }, views);
-  assert.equal(await titleIs(v, 'Rozpočet 2027'), 'Rozpočet 2027', 'Rozpočet\'s note');
-  assert.deepEqual(await eventually(() => lastNoteFile(), (x) => x?.path === P.rozpocet, 3000), { path: P.rozpocet, id: '01JBGR0000000000000000R002' }, 'last-note.json holds Rozpočet with its id');
-  const c = await coldStart(vault, 'inbox');
-  await sleep(800);
-  await c.click(GRAPH_BTN);
-  assert.ok((await eventually(() => subtitle(c), (s) => s.startsWith('Rozpočet 2027'), 8000)).startsWith('Rozpočet 2027'), 'after a cold start on inbox, Graph opens Rozpočet\'s graph');
-});
-
-// ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-59 (deleted note)
-
-test('fr_grp_01_ac59_no_note_shows_the_empty_page', async () => {
-  ready();
-  for (const how of ['trash', 'delete'] as const) {
-    const vault = pushGraphVault();
-    const { v } = await launchPhone(vault, { TEGG_ROUTE: `note/${P.rozpocet}` }, views);
-    assert.equal(await titleIs(v, 'Rozpočet 2027'), 'Rozpočet 2027', `${how}: Rozpočet's note`);
-    await eventually(() => lastNoteFile(), (x) => x?.path === P.rozpocet, 3000);
-    await v.click(`${FRAME} [data-command="goto.search"]`);
-    await sleep(500);
-    if (how === 'trash') sh(`mkdir -p ${quote(`${vault}/.trash/Projekty`)} && mv ${quote(`${vault}/${P.rozpocet}`)} ${quote(`${vault}/.trash/${P.rozpocet}`)}`);
-    else sh(`rm ${quote(`${vault}/${P.rozpocet}`)}`);
-    await sleep(2000);
-    const before = fileState(vault);
-    const from = ipcLog().length;
-    await tapEl(v, GRAPH_BTN);
-    assert.ok((await eventually(() => mainText(v), (t) => t.includes(EMPTY), 5000)).includes(EMPTY), `${how}: the empty page`);
-    assert.equal(count('graph_neighbourhood', from), 0, `${how}: no graph_neighbourhood`);
-    assert.deepEqual(fileState(vault), before, `${how}: no note, Daily Note or folder is created`);
-  }
-});
+// FR-GRP-01 AC-58 and AC-59 are retired by D-3041 (slice AND-6: no bottom-bar Graph, no last note); their tests are deleted
+// (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-61 (cold start)
 
@@ -151,7 +118,7 @@ test('fr_grp_01_ac61_depth_remembered_per_vault_on_the_phone', async () => {
   assert.equal((await eventually(() => uiStateGraph(vault)?.full?.depth, (d) => d === 2, 3000)), 2, 'ui-state.json: graph.full.depth 2');
   const c = await coldStart(vault, `note/${P.rozpocet}`);
   assert.equal(await titleIs(c, 'Rozpočet 2027'), 'Rozpočet 2027', 'Rozpočet\'s note after a cold start');
-  await c.click(GRAPH_BTN);
+  await openFullScreen(c);
   assert.deepEqual(await eventually(() => pressedDepth(c), (p) => p.length === 3, 5000), ['false', 'true', 'false'], 'the next graph starts at depth 2');
 });
 
@@ -312,7 +279,8 @@ test('fr_ux_08_ac39_talkback_names_every_node', async () => {
   assert.equal(graphNodes[1].text, 'Rozpočet 2027, Projekt, 6 connections, 1 step from the centre', 'Rozpočet second');
   assert.equal(graphNodes[9].text, 'Zaplatit fakturu, Task, 1 connection, 1 step from the centre', 'Úkol tenth');
   assert.ok(graphNodes.every((n) => n.clickable === 'true' && n.focusable === 'true'), 'each clickable="true" and focusable="true"');
-  for (const want of ['Menu', 'Search', 'New', 'Graph', 'Today', 'Depth', 'Filters', 'Zoom in', 'Zoom out', 'Fit to screen']) {
+  // Slice AND-6 (FR-UX-08 AC-39 as changed, D-3041): the four bottom-bar items (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  for (const want of ['Menu', 'Search', 'New', 'Today', 'Depth', 'Filters', 'Zoom in', 'Zoom out', 'Fit to screen']) {
     assert.ok(names.some((n) => n.text === want), `the dump lists ${want}`);
   }
 });

@@ -37,7 +37,7 @@ async function panIntoView(page: Page, k: string) {
 }
 async function graphFromNote(page: Page, o: Parameters<typeof startPhoneGraph>[1] = {}): Promise<PhoneHandle> {
   const core = await startPhoneGraph(page, { route: `note/${P.plan}`, ...o });
-  await must(appBar(page).getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 5000);
+  await must(page.getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 5000);
   await tapGraph(page);
   await eventually(() => nodeKeys(page), (k) => k.length > 0, 5000);
   return core;

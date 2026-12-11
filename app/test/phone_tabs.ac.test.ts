@@ -108,7 +108,13 @@ test('fr_edt_07_ac30_note_tab_shows_only_the_type_chip', async () => {
   assert.equal(en['phone.moreProperties'], undefined, 'the catalog has no phone.moreProperties (D-3043)');
   assert.equal(en['phone.properties'], 'Properties', 'phone.properties stays (the Properties tab\'s name)');
   assert.equal(en['phone.properties.list'], 'Properties', 'phone.properties.list is the Properties list\'s name (§10)');
-  assert.ok(!existsSync(join(SRC, 'phone/PhoneProperties.tsx')), 'app/ui/src/phone/PhoneProperties.tsx is gone (§1: NotePage drops PhoneProperties)');
+  // §1: NotePage drops PhoneProperties and PropertiesStrip loses PhonePropertiesView (the file PhoneProperties.tsx may
+  // stay for AND-3's editors, which the Properties tab reuses).
+  const page = existsSync(join(SRC, 'pages/NotePage.tsx')) ? readFileSync(join(SRC, 'pages/NotePage.tsx'), 'utf8') : '';
+  assert.ok(page.length > 0, 'app/ui/src/pages/NotePage.tsx exists');
+  assert.ok(!/\bPhoneProperties\b/.test(page), 'NotePage no longer renders PhoneProperties (§1, §5.1)');
+  const strip = existsSync(join(SRC, 'read/PropertiesStrip.tsx')) ? readFileSync(join(SRC, 'read/PropertiesStrip.tsx'), 'utf8') : '';
+  assert.ok(!/\bPhonePropertiesView\b/.test(strip), 'PropertiesStrip no longer has PhonePropertiesView (§1)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-EDT-11 AC-21 (L1)

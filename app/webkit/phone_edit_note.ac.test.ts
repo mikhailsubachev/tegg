@@ -193,7 +193,8 @@ test('fr_edt_01_ac17_what_the_phone_editor_leaves_out', async ({ page }) => {
   assert.equal(prevented, false, 'a long press on blok: the contextmenu in the body isn\'t prevented (the system\'s selection and menu)');
   assert.equal(await longPressOn(page, noteBody(page).locator('[data-wikilink], .chip').filter({ hasText: 'Cíl' }).first(), 'the [[Cíl]] chip'), true, 'on a link chip it still is');
   assert.equal(await longPressOn(page, noteBody(page).getByText('#projekt').first(), 'the tag #projekt'), true, 'on a tag it still is');
-  assert.equal(await longPressOn(page, appBar(page).getByRole('heading', { level: 1 }), 'the app bar'), true, 'on the app bar it still is');
+  // Slice AND-6 (RA31): on a note the app bar holds the tablist, not the h1 (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  assert.equal(await longPressOn(page, appBar(page).getByRole('tablist', { name: 'Note views' }), 'the app bar'), true, 'on the app bar it still is');
   await keyboard(page, false);
   // Psaní: a tap on [[Cíl]] opens Cíl; a long press on it does nothing
   await goNote(page, 'Psaní');
@@ -213,7 +214,8 @@ test('fr_edt_01_ac17_what_the_phone_editor_leaves_out', async ({ page }) => {
 
 test('fr_edt_01_ac18_title_fixed_once_the_file_exists', async ({ page, browser }) => {
   const core = await openPsani(page);
-  const h1 = appBar(page).getByRole('heading', { level: 1 });
+  // Slice AND-6 (FR-EDT-01 AC-18 as changed, AP-2440): the title is the tab pages' h1 (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  const h1 = page.locator('section[role="tabpanel"][data-note-panel]:not([hidden])').getByRole('heading', { level: 1 });
   assert.equal(await h1.getAttribute('aria-description'), 'Rename this note on the Mac.', 'the h1\'s description');
   assert.equal(await titleField(page).count(), 0, 'no textbox Title on an existing note');
   await h1.tap();

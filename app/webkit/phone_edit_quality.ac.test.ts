@@ -39,7 +39,7 @@ async function eachSurface(browser: Browser, fn: (page: Page, s: Surface, core: 
     ['Link suggestions', async (p) => { const c = await openPsani(p); await ime(p, [{ text: ' [[C' }]); return c; }, (p) => panel(p, 'Link suggestions')],
     ['Tag suggestions', async (p) => { const c = await openPsani(p); await ime(p, [{ text: ' #p' }]); return c; }, (p) => panel(p, 'Tag suggestions')],
     ['the type sheet', async (p) => { const c = await startPhone(p, { vault: editVault(), route: 'inbox', now: EDIT_NOW, ...o }); await runById(p, 'object.new'); return c; }, (p) => typeSheet(p)],
-    ['the Properties sheet', async (p) => { const c = await startPhone(p, { vault: loadVault('Typy', ['types', 'new-empty/.tegg']), route: 'note/Schůzky/2026-10-07 Porada.md', now: EDIT_NOW, ...o }); await needBody(p, 'Porada'); await runById(p, 'phone.properties'); return c; }, (p) => propsSheet(p)],
+    ['the Properties sheet', async (p) => { const c = await startPhone(p, { vault: loadVault('Typy', ['types', 'new-empty/.tegg']), route: 'note/Schůzky/2026-10-07 Porada.md', now: EDIT_NOW, ...o }); await needBody(p, 'Porada'); await runById(p, 'phone.tab.properties'); return c; }, (p) => propsSheet(p)],
     ['More actions', async (p) => { const c = await startPhone(p, { vault: editVault(), route: `note/${PE.psani}`, now: EDIT_NOW, ...o }); await needBody(p, 'Psaní'); await (await must(moreButton(p), 'More actions')).click(); return c; }, (p) => moreMenu(p)],
     ['the merge banner', async (p) => {
       const c = await openPsani(p);
@@ -202,7 +202,7 @@ test('fr_ux_08_ac30_talkback_while_editing', async ({ page, browser }) => {
   await p2.close();
   for (const [what, open, sheet] of [
     ['the type sheet', async (p: Page) => { await runById(p, 'object.new'); }, (p: Page) => typeSheet(p)],
-    ['the Properties sheet', async (p: Page) => { await runById(p, 'phone.properties'); }, (p: Page) => propsSheet(p)],
+    ['the Properties sheet', async (p: Page) => { await runById(p, 'phone.tab.properties'); }, (p: Page) => propsSheet(p)],
   ] as const) {
     const p = await phonePage(browser);
     await startPhone(p, { vault: editVault(), route: `note/${PE.psani}`, now: EDIT_NOW });

@@ -466,7 +466,7 @@ test('fr_syn_06_ac56_editing_tour_on_the_phone', async ({ page }) => {
   await sleep(1500);
   await assertZeroWrites(core, before, '(a) opening, tapping, the keyboard, panels without a choice');
   await goNote(page, 'Psaní');
-  assert.equal(await runById(page, 'phone.properties'), 'ok', 'the Properties sheet');
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties sheet');
   await systemBack(page);
   assert.equal(await runById(page, 'object.new'), 'ok', 'the type sheet');
   await must(typeSheet(page), 'the type sheet');

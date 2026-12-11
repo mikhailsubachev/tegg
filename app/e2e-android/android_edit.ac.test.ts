@@ -405,8 +405,10 @@ test('fr_edt_08_ac16_android_may_stop_the_app', async () => {
   {
     const vault = pushVault(['tests/fixtures/vaults/types', 'tests/fixtures/vaults/new-empty/.tegg'], 'Typy');
     const { v } = await openEdit('note/Schůzky/2026-10-07 Porada.md', {}, vault);
-    await v.click('[data-command="phone.properties"]');
-    const MISTO = '[role="dialog"][aria-label="Properties"] input[aria-label="Místo"]';
+    // Slice AND-6 (FR-EDT-08 AC-16 (c) as changed, D-3043): the Properties tab's místo field (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+    await v.click('header[role="banner"] [data-command="phone.tab.properties"]');
+    await tapEl(v, 'section[data-note-panel="properties"] li[data-row="místo"]');
+    const MISTO = 'section[data-note-panel="properties"] li[data-row="místo"] input';
     assert.ok(await v.waitFor(MISTO, 3000), 'the Místo field');
     await tapEl(v, MISTO);
     assert.ok(await eventually(() => imeShown(), (s) => s, 1500), 'the keyboard for Místo');

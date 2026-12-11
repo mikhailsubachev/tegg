@@ -46,7 +46,7 @@ async function typeRowNames(page: Page): Promise<string[]> {
 test('fr_grp_02_ac47_phone_sheet_without_presets', async ({ page }) => {
   // D-2937 BP-9: the graph is opened from Plán's note, so Back has a route to leave to (step (3)).
   const core = await startPhoneGraph(page, { route: `note/${P.plan}`, presets: 'valid' });
-  await must(appBar(page).getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 5000);
+  await must(page.getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 5000);
   await tapGraph(page);
   await waitNodes(page, 10);
   const before = await fileStateOf(core);

@@ -171,7 +171,8 @@ export async function launchPhone(vault: string, env: Record<string, string> = {
 /** The page's visible `h1` (the app bar's title). */
 // An eval during a cold start's page load can answer nothing: that is an empty title (AC-Test-Change, approved by the
 // owner).
-export const title = async (v: WebView) => (await v.eval<string | undefined>(`(document.querySelector('header[role="banner"] h1')?.innerText ?? '').trim()`)) ?? '';
+// Slice AND-6 (RA31, AP-2440): on a note with tabs the title is the shown tab page's h1 (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+export const title = async (v: WebView) => (await v.eval<string | undefined>(`((document.querySelector('section[role="tabpanel"][data-note-panel]:not([hidden]) h1') ?? document.querySelector('header[role="banner"] h1'))?.innerText ?? '').trim()`)) ?? '';
 export async function titleIs(v: WebView, want: string, ms = 5000): Promise<string> {
   return eventually(() => title(v), (t) => t.normalize('NFC') === want.normalize('NFC'), ms, 150);
 }
