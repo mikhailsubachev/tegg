@@ -12,8 +12,8 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  CUT, P, TRICITKA, boxesHit, canvasRect, click, clickNode, depthBtn, drawnKeys, eventually, fillOnScreen, fitBtn, graphLabels, graphVault, labelInvariants, layoutPoints,
-  layoutSizeOf, markCount, must, nfc, openGraph, previewOf, screenBoxes, seen, sleep, typeBox, waitDrawn, writeCutNotes, writeTricitka, zoomOf, type FakeCoreHandle,
+  CUT, P, TRICITKA, boxesHit, canvasRect, click, clickNode, depthBtn, drawnKeys, eventually, fillOnScreen, fitBtn, graphLabels, graphVault, labelInvariants, lastGraphResult,
+  layoutInPage, layoutPoints, layoutReport, layoutSizeOf, markCount, must, nfc, openGraph, previewOf, screenBoxes, seen, sleep, typeBox, waitDrawn, writeCutNotes, writeTricitka, zoomOf, type FakeCoreHandle,
 } from './graph-helpers';
 import { graphPanel, openPanel, startPanel } from './graph-panel-helpers';
 
@@ -103,86 +103,101 @@ function centreAtCanvasCentre(c: { l: number; t: number; r: number; b: number } 
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-69
 
+// Slice GL (D-2959; graph.md part six "Existing criteria GL retires or changes"; AC-Test-Change approved by the owner):
+// no fill is measured up to 14 drawn nodes (Plán and Rozpočet at depth 1, #účty and Den at depth 2, Paprsek 01 at depth 1
+// leave the lists); above 14 R257's Fill row: inside the capped room and ≥ 80 % of it both ways, or part five's measure
+// after the fallback (`svg[data-layout-fill]` "room", AP-2332); below 288 px the height of the capped room (AP-2331). The
+// 75 % rule and the "4 or fewer" test are gone.
+const FILL_ABOVE_14 = (c: Case) => c.n === undefined || c.n > 14;
+/** R257's capped room on screen (the canvas less the margin, centred, the longer side cut to 1.4 × the shorter; below a
+ *  260 px canvas the room's height tall and that ÷ 1.4 wide). */
+function cappedOnScreen(c: { l: number; t: number; r: number; b: number }, m: number) {
+  const W = c.r - c.l - 2 * m, H = c.b - c.t - 2 * m, cx = (c.l + c.r) / 2, cy = (c.t + c.b) / 2;
+  let w = W, h = H;
+  if (c.r - c.l < 260) w = H / 1.4; else if (W > 1.4 * H) w = 1.4 * H; else if (H > 1.4 * W) h = 1.4 * W;
+  return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
+}
+async function fillProblem(p: Page, what: string, margin: number, at?: ReturnType<typeof graphPanel>): Promise<string | null> {
+  const f = await fillOnScreen(p, margin, at);
+  const fill = await layoutReport(p, at);
+  if (!f.canvas || !f.union) return `${what}: the canvas and the drawing`;
+  const cap = cappedOnScreen(f.canvas, margin), u = f.union;
+  const inCap = u.l >= cap.l - 0.5 && u.t >= cap.t - 0.5 && u.r <= cap.r + 0.5 && u.b <= cap.b + 0.5;
+  if (f.canvas.r - f.canvas.l < 260) {
+    const h = (u.b - u.t) / (cap.b - cap.t);
+    return fill.fill === 'capped' && h >= 0.8 && u.t >= cap.t - 0.5 && u.b <= cap.b + 0.5 ? null : `${what}: below 260 px the capped room's height (${h.toFixed(2)}, fill ${fill.fill})`;
+  }
+  if (fill.fill === 'capped') {
+    const w = (u.r - u.l) / (cap.r - cap.l), h = (u.b - u.t) / (cap.b - cap.t);
+    return w >= 0.8 && h >= 0.8 && inCap ? null : `${what}: ${w.toFixed(2)} × ${h.toFixed(2)} of the capped room, inside ${inCap}`;
+  }
+  if (fill.fill === 'room') return f.width >= 0.8 && f.height >= 0.8 && f.inside ? null : `${what}: after the fallback ${f.width.toFixed(2)} × ${f.height.toFixed(2)}, outside ${JSON.stringify(f.outside.slice(0, 3))}`;
+  return `${what}: svg[data-layout-fill] "capped" or "room" above 14 (got ${fill.fill})`;
+}
+
 test('fr_grp_01_ac69_drawing_fills_the_canvas', async ({ browser }) => {
   test.setTimeout(600_000);
   const bad: string[] = [];
-  for (const c of FULL_FILL) {
+  for (const c of FULL_FILL.filter(FILL_ABOVE_14)) {
     const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
     await full(p, c);
-    const f = await fillOnScreen(p, 24);
-    if (!(f.width >= 0.8 && f.height >= 0.8 && f.inside)) bad.push(`full ${label(c)}: ${f.width.toFixed(2)} × ${f.height.toFixed(2)}, outside ${JSON.stringify(f.outside.slice(0, 3))}`);
+    const e = await fillProblem(p, `full ${label(c)}`, 24);
+    if (e) bad.push(e);
     await p.close();
   }
   for (const w of [240, 288, 480]) {
-    for (const c of PANEL_FILL) {
+    for (const c of PANEL_FILL.filter(FILL_ABOVE_14)) {
       const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
       await panel(p, c, w);
-      const f = await fillOnScreen(p, 12, graphPanel(p));
-      // D-2939 BP-20: in the panel at 288 px wide, a ring-only graph (the centre and its depth-1 ring) fills ≥ 75 % of
-      // the width; the height stays ≥ 80 %.
-      const ringOnly = w <= 288 && c.depth === 1;
-      if (w < 288) {
-        // D-2937 BP-3: below 288 px the fill binds the height only: ≥ 80 % of the height, inside the margin vertically
-        // (the 75 % width check of D-2939 applies at 288 px, not below).
-        const cr = f.canvas, u = f.union;
-        const vInside = !!cr && !!u && u.t >= cr.t + 12 - 0.5 && u.b <= cr.b - 12 + 0.5;
-        if (!(f.height >= 0.8 && vInside)) bad.push(`panel ${w} ${label(c)}: height ${f.height.toFixed(2)} (BP-3), inside vertically ${vInside}`);
-      } else if (!(f.width >= (ringOnly ? 0.75 : 0.8) && f.height >= 0.8 && f.inside)) bad.push(`panel ${w} ${label(c)}: ${f.width.toFixed(2)} × ${f.height.toFixed(2)} (width ≥ ${ringOnly ? 0.75 : 0.8}), outside ${JSON.stringify(f.outside.slice(0, 3))}`);
+      const e = await fillProblem(p, `panel ${w} ${label(c)}`, 12, graphPanel(p));
+      if (e) bad.push(e);
       await p.close();
     }
   }
-  assert.deepEqual(bad, [], 'the union covers ≥ 80 % × 80 % (≥ 75 % of the width for a ring-only graph in the panel at 288 px, D-2939) and lies inside with the fit margin (R254)');
-});
-
-test('fr_grp_01_ac69_drawing_fills_the_canvas_four_or_fewer', async ({ page, browser }) => {
-  // Den at depth 1 (3 nodes): on the ellipse, with radii as for 5 or more (the depth-1 footprints and the canvas).
-  await full(page, { centre: P.den, depth: 1, n: 3 });
-  const r = await rel(page, P.den);
-  const pts = [r[nfc(P.plan)], r[nfc(P.nakup)]];
-  assert.ok(pts[0] && pts[1], 'Plán and Nákup are drawn');
-  const fit = ellipseFit(pts);
-  assert.ok(fit.worst <= 1, `Den: the neighbours on one ellipse (± 1 px): ${JSON.stringify(fit)}`);
-  // RT: "the radii are those R254's ring rule gives" is checked in L1 against `ringRadii`; here as its consequence: with no
-  // deeper node the ring takes the canvas's height less the margin and the footprint, so ry ≥ 60 % of half the canvas.
-  const cd = await canvasRect(page);
-  const half = cd ? (cd.b - cd.t) / 2 / ((await zoomOf(page)) || 1) : NaN;
-  assert.ok(fit.ry >= 0.6 * half, `Den: ry follows the canvas (${fit.ry} ≥ 0.6 × ${half})`);
-  // Graf at depth 1 (2 nodes): on the ellipse too, and the same rx/ry rule (radii don't depend on the count).
-  const p2 = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-  await full(p2, { centre: P.graf, depth: 1, n: 2 });
-  const r2 = await rel(p2, P.graf);
-  const other = Object.entries(r2).find(([k]) => k !== nfc(P.graf))![1];
-  assert.ok(Math.abs(other.x) <= 1 && other.y < 0, `Graf: its one neighbour at θ = −90° (top): ${JSON.stringify(other)}`);
-  const c = await canvasRect(p2);
-  assert.ok(c && Math.abs(other.y) >= 0.6 * ((c.b - c.t) / 2) / ((await zoomOf(p2)) || 1), `Graf: the radius follows the canvas, not the count: ${other.y}`);
-  await p2.close();
+  assert.deepEqual(bad, [], 'R257 Fill above 14: the capped room ≥ 80 % both ways, or part five\'s measure after the fallback; below 288 px the height');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-70
 
+/** The fresh layout's ring for what the page drew (the app's `layoutWithInfo` in the page, v1-graph §21.7). */
+async function freshRing(p: Page, core: FakeCoreHandle, view: 'full' | 'panel', at?: ReturnType<typeof graphPanel>) {
+  const size = await layoutSizeOf(p, at);
+  assert.ok(size, 'svg[data-layout-size]');
+  const lay = await layoutInPage(p, await lastGraphResult(core), size!, view);
+  assert.ok(!lay.error && lay.info?.ring, `the fresh layout reports info.ring (${lay.error ?? JSON.stringify(lay.info)})`);
+  return { ...lay.info!.ring!, positions: lay.positions };
+}
+// Slice GL (D-2959; AC-Test-Change approved by the owner): (1), (3), (4) keep their angles and order, the radii by R257
+// (a circle where no cap binds); (2) ("ry > rx in the panel, rx > ry in the full view") is retired; (5) re-spaces on the
+// radii a fresh layout gives for 10 (D-2958).
 test('fr_grp_01_ac70_ring_on_an_ellipse', async ({ page, browser }) => {
   test.setTimeout(600_000);
-  // (1), (2) full view: one rx, one ry, rx > ry
-  await full(page, { centre: P.plan, depth: 1, n: 10 });
+  const r257 = (what: string, fit: { rx: number; ry: number }, ring: { r: number; rx: number; ry: number; capX: number; capY: number }) => {
+    assert.ok(Math.abs(fit.rx - ring.rx) <= 1 && Math.abs(fit.ry - ring.ry) <= 1, `${what}: the radii are R257's ${ring.rx.toFixed(1)}, ${ring.ry.toFixed(1)} (± 1; fit ${fit.rx.toFixed(1)}, ${fit.ry.toFixed(1)})`);
+    if (ring.r <= ring.capX + 0.01 && ring.r <= ring.capY + 0.01) assert.ok(Math.abs(fit.rx - fit.ry) <= 1, `${what}: no cap binds, a circle (${fit.rx.toFixed(1)}, ${fit.ry.toFixed(1)})`);
+  };
+  // (1) full view and the panel at 288 px: one ellipse in R121's order, R257's radii
+  const core1 = await full(page, { centre: P.plan, depth: 1, n: 10 });
   const r = await rel(page, P.plan);
   const fit = ellipseFit(RING_PLAN.map((k) => r[k] ?? { x: NaN, y: NaN }));
   assert.ok(fit.worst <= 1, `(1) the 9 depth-1 centres on one ellipse in R121's order (± 1 px): ${JSON.stringify(fit)}`);
-  assert.ok(fit.rx > fit.ry, `(2) in the full view rx > ry: ${fit.rx} vs ${fit.ry}`);
-  // (2) the panel at 288 px: ry > rx
+  r257('(1) full', fit, await freshRing(page, core1, 'full'));
   const p2 = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-  await panel(p2, { centre: P.plan, depth: 1, n: 10 });
+  const core2 = await panel(p2, { centre: P.plan, depth: 1, n: 10 });
   const r2 = await rel(p2, P.plan, graphPanel(p2));
   const f2 = ellipseFit(RING_PLAN.map((k) => r2[k] ?? { x: NaN, y: NaN }));
-  assert.ok(f2.worst <= 1 && f2.ry > f2.rx, `(2) in the panel the ring holds with ry > rx: ${JSON.stringify(f2)}`);
+  assert.ok(f2.worst <= 1, `(1) in the panel the ring holds: ${JSON.stringify(f2)}`);
+  r257('(1) panel', f2, await freshRing(p2, core2, 'panel', graphPanel(p2)));
   await p2.close();
   // (3) depth 2 with Tags hidden (14 nodes): 7 on the ellipse, the deeper ones outside
   const p3 = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-  await openGraph(p3, P.plan, { graph: { depth: 2, hiddenTypes: ['tag'] } });
+  const core3 = await openGraph(p3, P.plan, { graph: { depth: 2, hiddenTypes: ['tag'] } });
   await waitDrawn(p3, 14, 6000);
   const r3 = await rel(p3, P.plan);
   const d1 = [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol].map(nfc);
   const f3 = ellipseFit(d1.map((k) => r3[k] ?? { x: NaN, y: NaN }));
   assert.ok(f3.worst <= 1, `(3) the 7 depth-1 nodes on an ellipse (θk = −90° + k·360°/7): ${JSON.stringify(f3)}`);
+  r257('(3)', f3, await freshRing(p3, core3, 'full'));
   for (const k of [P.jana, P.vydaje, P.petr, P.smlouva, P.bez, P.chybna].map(nfc)) {
     const q = r3[k];
     assert.ok(q && (q.x / f3.rx) ** 2 + (q.y / f3.ry) ** 2 > 1, `(3) ${k} lies outside the ellipse`);
@@ -195,22 +210,17 @@ test('fr_grp_01_ac70_ring_on_an_ellipse', async ({ page, browser }) => {
   assert.ok(Math.abs(r4[nfc(P.plan)].x) <= 1 && r4[nfc(P.plan)].y < 0, `(4) Plán at θ = −90°: ${JSON.stringify(r4[nfc(P.plan)])}`);
   assert.ok(Math.abs(r4[nfc(P.nakup)].x) <= 1 && r4[nfc(P.nakup)].y > 0, `(4) Nákup at θ = 90°: ${JSON.stringify(r4[nfc(P.nakup)])}`);
   await p4.close();
-  // (5) another program links Osamělá to Plán: the ring re-spaces to 10 at 36° on the same rx, ry
+  // (5) another program links Osamělá to Plán: the ring re-spaces to 10 on the radii a fresh layout gives for 10
   const p5 = await browser.newPage({ viewport: { width: 1440, height: 980 } });
   const core = await full(p5, { centre: P.plan, depth: 1, n: 10 });
-  const r5a = await rel(p5, P.plan);
-  const fa = ellipseFit(RING_PLAN.map((k) => r5a[k]));
   const text = (await core.files())[nfc(P.osamela)]!;
   await core.setFile(P.osamela, `${text}\nViz [[Plán čtvrtletí]].\n`);
   await waitDrawn(p5, 11, 2500);
   await sleep(400);
-  const r5 = await rel(p5, P.plan);
-  // D-2937 BP-10: the angles are measured on the ellipse, atan2(y/ry, x/rx) (the 9's fitted rx, ry), not the circle's.
-  const ten = Object.entries(r5).filter(([k]) => k !== nfc(P.plan)).map(([, q]) => Math.atan2(q.y / fa.ry, q.x / fa.rx) * (180 / Math.PI)).sort((a, b) => a - b);
-  const steps = ten.map((a, i) => ((i ? a - ten[i - 1] : a + 360 - ten[ten.length - 1]) + 360) % 360);
-  assert.ok(ten.length === 10 && steps.every((s) => Math.abs(s - 36) <= 0.5), `(5) 10 at 36° steps: ${steps.map((s) => s.toFixed(1)).join(', ')}`);
-  const radii = Object.entries(r5).filter(([k]) => k !== nfc(P.plan)).map(([, q]) => (q.x / fa.rx) ** 2 + (q.y / fa.ry) ** 2);
-  assert.ok(radii.every((v) => Math.abs(v - 1) <= 0.02), `(5) on the same rx, ry: ${radii.map((v) => v.toFixed(3)).join(', ')}`);
+  const fresh = await freshRing(p5, core, 'full');
+  const drawn = await layoutPoints(p5);
+  const off = [nfc(P.plan), ...fresh.slots].filter((k) => !(drawn[k] && fresh.positions[k] && Math.abs(drawn[k].x - fresh.positions[k].x) <= 1 && Math.abs(drawn[k].y - fresh.positions[k].y) <= 1));
+  assert.ok(fresh.slots.length === 10 && off.length === 0, `(5) the ring of 10 at a fresh layout's places (± 1 px): ${off.join(', ')}`);
   await p5.close();
 });
 

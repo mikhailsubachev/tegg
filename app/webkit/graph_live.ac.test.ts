@@ -12,6 +12,7 @@ import {
   P, canvas, ellipseOf, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, eventually, fitBtn, flat, graphHeading, graphRoute, graphVault, headingIs,
   headingText, isDisabled, main, mainText, must, nfc, nodeAt, nodePaint, opacity, openGraph, original, pairOf, positions, previewCol, previewDialogs, previewOf,
   routeReady, samePlaces, seen, sizeBox, sleep, startGraph, swap, tagNode, titleTab, tokenColour, typeBox, waitDrawn, zoomIn,
+  lastGraphResult, layoutInPage, layoutPoints, layoutSizeOf,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -83,14 +84,21 @@ test('fr_grp_01_ac20_live_updates_within_two_seconds', async ({ page, browser })
   // Osamělá starts within 100 px of Plán).
   const p1 = await eventually(() => positions(page), (p) => !!p[nfc(P.osamela)], LIVE);
   const c = p1[nfc(P.plan)];
-  // D-2937 BP-4: the ring is R254's ellipse; the ring of 10 keeps the 9's rx and ry (± 1 px; FR-GRP-01 AC-70 (5)).
+  // Slice GL (FR-GRP-01 AC-20 changed with its criterion, R257 Live updates; D-2958, D-2959; AC-Test-Change approved by
+  // the owner): the ring of 10 re-spaces on the radii, order and slots a fresh layout of the new result gives (± 1 px,
+  // layout units), Osamělá in its ring slot, the centre at the canvas's centre.
   const ones = (await drawn(page)).filter((n) => n.depth === 1).map((n) => n.key);
   assert.equal(ones.length, 10, 'ten depth-1 nodes');
-  const c0 = p0[nfc(P.plan)];
-  const e0 = ellipseOf(ones.filter((k) => k !== nfc(P.osamela)).map((k) => ({ x: p0[k].x - c0.x, y: p0[k].y - c0.y })));
-  const e1 = ellipseOf(ones.map((k) => ({ x: p1[k].x - c.x, y: p1[k].y - c.y })));
-  assert.ok(e0.worst <= 1 && e1.worst <= 1, `the 9 and then the 10 with Osamělá on an ellipse (± 1 px): ${JSON.stringify({ e0, e1 })}`);
-  assert.ok(Math.abs(e0.rx - e1.rx) <= 1 && Math.abs(e0.ry - e1.ry) <= 1, `the same rx and ry with Osamělá: ${JSON.stringify({ e0, e1 })}`);
+  void p0; void c;
+  const size = await layoutSizeOf(page);
+  assert.ok(size, 'svg[data-layout-size]');
+  const lay = await layoutInPage(page, await lastGraphResult(core), size!, 'full');
+  assert.ok(!lay.error && lay.info?.ring, `the fresh layout reports info.ring (${lay.error ?? JSON.stringify(lay.info)})`);
+  assert.ok(lay.info!.ring!.slots.includes(nfc(P.osamela)), 'Osamělá in a ring slot of the fresh layout');
+  const lp = await layoutPoints(page);
+  const off = [nfc(P.plan), ...lay.info!.ring!.slots].filter((k) => !(lp[k] && lay.positions[k] && Math.abs(lp[k].x - lay.positions[k].x) <= 1 && Math.abs(lp[k].y - lay.positions[k].y) <= 1));
+  assert.deepEqual(off, [], 'the ring of 10 and the centre at a fresh layout\'s places (± 1 px)');
+  void ellipseOf;
   // Above 14 drawn nodes the other nodes still keep their positions (± 0.5 px; FR-GRP-01 AC-20, D-913, D-2852).
   const p2 = await browser.newPage();
   const c2 = await openGraph(p2, P.plan, { realTime: true, graph: { depth: 2 } });

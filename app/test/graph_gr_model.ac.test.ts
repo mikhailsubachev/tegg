@@ -272,6 +272,7 @@ const deg = (rad: number) => (rad * 180) / Math.PI;
 const angleDiff = (a: number, b: number) => { const d = ((a - b) % 360 + 540) % 360 - 180; return Math.abs(d); };
 
 test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async () => {
+  const await_layout = await glayout();
   const ring = async (name: string, wantN: number) => {
     const r = scenario(name);
     const { pos, vm } = await place(r);
@@ -291,7 +292,14 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async () => {
       const off = Math.hypot(p.x - (c!.x + rx * Math.cos(th[i])), p.y - (c!.y + ry * Math.sin(th[i])));
       assert.ok(off <= 1, `${name}: ${k} on the ellipse rx ${rx.toFixed(1)}, ry ${ry.toFixed(1)} at θ ${deg(th[i]).toFixed(1)}° (± 1 px; off by ${off.toFixed(2)})`);
     }
-    if (wantN > 2) assert.ok(rx > ry, `${name}: on an 820 × 640 canvas rx > ry (${rx.toFixed(1)} vs ${ry.toFixed(1)})`);
+    // Slice GL (FR-GRP-01 AC-52 read with R257; D-2944, D-2959; AC-Test-Change approved by the owner): the ring's radii
+    // are R257's (the fresh layout's `info.ring`), a circle of the natural radius where no cap binds; no longer rx > ry.
+    const vmI = await withSize(r, true);
+    const out = call('layoutWithInfo', () => (await_layout as any).layoutWithInfo(vmI, SIZE, undefined, {}));
+    const ri = out?.info?.ring;
+    assert.ok(ri, `${name}: info.ring is reported for a ring graph (v1-graph §21.4.1)`);
+    if (wantN > 2) assert.ok(Math.abs(rx - ri.rx) <= 1 && Math.abs(ry - ri.ry) <= 1, `${name}: the fitted radii ${rx.toFixed(1)}, ${ry.toFixed(1)} are R257's ${ri.rx.toFixed(1)}, ${ri.ry.toFixed(1)} (± 1)`);
+    if (ri.r <= ri.capX + 0.01 && ri.r <= ri.capY + 0.01) assert.ok(Math.abs(ri.rx - ri.r) <= 1 && Math.abs(ri.ry - ri.r) <= 1, `${name}: no cap binds, a circle rx = ry = r (${ri.rx}, ${ri.ry}, ${ri.r})`);
     const R = Math.max(rx, ry);
     void angleDiff;
     return { pos, r, R, rx, ry, c: c!, gm };

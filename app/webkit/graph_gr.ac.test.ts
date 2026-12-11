@@ -14,7 +14,7 @@ import {
   edgeInfos, eventually, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants,
   labelOf, main, markBox, markBoxes, must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, pauseClock, pointAt,
   presetsText, presetsVault, ringAnimations, ringCentre, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3,
-  uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, type MarkBox,
+  uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, lastGraphResult, layoutInPage, layoutSizeOf, type MarkBox,
 } from './graph-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
@@ -332,23 +332,39 @@ async function ringOk(page: Page, order: string[], what: string) {
   }
   return { rx, ry, c: c!, b };
 }
+/** Slice GL (FR-GRP-01 AC-52 read with R257; D-2944, D-2959; AC-Test-Change approved by the owner): the drawn ring's
+ *  radii are a fresh layout's (`layoutWithInfo` in the page, v1-graph §21.7), a circle of the natural radius where no
+ *  cap binds. */
+async function ringIsR257(page: Page, core: Awaited<ReturnType<typeof openGraph>>, fit: { rx: number; ry: number }, what: string) {
+  const size = await layoutSizeOf(page);
+  assert.ok(size, `${what}: svg[data-layout-size]`);
+  const lay = await layoutInPage(page, await lastGraphResult(core), size!, 'full');
+  const ring = lay.info?.ring;
+  assert.ok(!lay.error && ring, `${what}: the fresh layout reports info.ring (${lay.error ?? JSON.stringify(lay.info)})`);
+  if (fit.rx > 0) assert.ok(Math.abs(fit.rx - ring!.rx) <= 1, `${what}: rx ${fit.rx.toFixed(1)} is R257's ${ring!.rx.toFixed(1)} (± 1)`);
+  assert.ok(Math.abs(fit.ry - ring!.ry) <= 1, `${what}: ry ${fit.ry.toFixed(1)} is R257's ${ring!.ry.toFixed(1)} (± 1)`);
+  if (ring!.r <= ring!.capX + 0.01 && ring!.r <= ring!.capY + 0.01 && fit.rx > 0) assert.ok(Math.abs(fit.rx - fit.ry) <= 1, `${what}: no cap binds, a circle (${fit.rx.toFixed(1)}, ${fit.ry.toFixed(1)})`);
+}
 
 test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser }) => {
-  await openGraph(page, P.plan, FX);
+  const core = await openGraph(page, P.plan, FX);
   await marksDrawn(page, 10);
   const first = await ringOk(page, RING, '(1) Plán d1');
+  await ringIsR257(page, core, first, '(1) Plán d1');
   await click(typeBox(page, 'Tags'), 'the Tags type');
   await depth(page, 2, 14);
   await sleep(200);
   const two = await ringOk(page, [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol], '(2) scenario b');
+  await ringIsR257(page, core, two, '(2) scenario b');
   for (const k of D2_DEPTH2) {
     const p = sizeOf(two.b, k);
     assert.ok(p && ((p.cx - two.c.x) / two.rx) ** 2 + ((p.cy - two.c.y) / two.ry) ** 2 > 1, `(2) ${k} outside the ring's ellipse`);
   }
   const p2 = await browser.newPage();
-  await openGraph(p2, P.den, FX);
+  const core2 = await openGraph(p2, P.den, FX);
   await eventually(() => markBoxes(p2), (x) => x.length === 3 && x.every((y) => y.w > 0), 4000);
-  await ringOk(p2, [P.plan, P.nakup], '(3) Den d1');
+  const den = await ringOk(p2, [P.plan, P.nakup], '(3) Den d1');
+  await ringIsR257(p2, core2, { rx: 0, ry: den.ry }, '(3) Den d1');
   // (5) A second page load gives the same positions.
   const p3 = await browser.newPage();
   await openGraph(p3, P.plan, FX);
