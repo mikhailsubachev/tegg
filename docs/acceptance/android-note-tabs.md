@@ -425,7 +425,7 @@ The L5p tests are `app/webkit/phone_tabs*.ac.test.ts`, run on WebKit and on Chro
 
 ## Existing criteria AND-6 changes
 
-Proposed wording, not applied yet: it is applied to those files on approval. Each test changes in the commit that builds AND-6, with the trailer `AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner` (AP-2453). "Retired" means struck through with "Retired by D-30xx", as D-368 did in backlinks.md; its test is deleted under the same trailer.
+Applied to those files on 2026-12-11, after the owner's approval (D-3049…D-3064). Each test changes in the commit that builds AND-6, with the trailer `AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner` (D-3063). "Retired" means struck through with "Retired by D-30xx", as D-368 did in backlinks.md; its test is deleted under the same trailer.
 
 | Criterion | Change | New wording |
 | --- | --- | --- |
