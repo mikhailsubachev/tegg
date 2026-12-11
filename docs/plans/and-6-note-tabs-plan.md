@@ -16,13 +16,13 @@ Numbering: open points **AP-2430…**, decisions **D-3040…**, BRD from **v1.39
 1. On a note (any object with a file), the app bar's empty middle holds five tabs between `Back` and `⋯`: **Note**, **Properties**, **Outline**, **Links**, **Graph**. The selected tab shows its icon and name; the others show their icon only, each with an accessible name and a 48 dp target.
 2. `Links` carries the backlinks count as a small badge (none at 0).
 3. Each tab fills the page between the app bar and the bottom bar. The note opens on `Note`.
-4. `Find in note` moves from the app bar into the `⋯` menu.
+4. ~~`Find in note` moves from the app bar into the `⋯` menu.~~ It was never built on the phone; it stays out of AND-6 (D-3052).
 5. The bottom bar goes back to four items: **Menu, Search, New, Today**. The `Graph` item of AND-5a is removed (this reverses that part of D-2833).
 
 ### 1.2 Properties tab (V2)
 1. Every property of the note as a row: its icon (the attribute's `icon:`, D-2054…), its name, its value: Type, the type's attributes in the type's order, Tags as chips, link values as chips, dates per the Date & time setting, `Created` and `Modified` read-only at the end.
 2. Editable in place where the note is editable, with AND-3's editors and save path (one `note_write`), read-only otherwise.
-3. `+ Add property` at the end (as the Mac's attribute panel).
+3. ~~`+ Add property` at the end.~~ No `+ Add property` on the phone: properties come from the type (D-72, D-2007, D-3053).
 4. This replaces the `+N properties` strip under the title (N6) and the Properties sheet (N15). What stays under the title is AP-2433.
 
 ### 1.3 Outline tab (V3, 1b)

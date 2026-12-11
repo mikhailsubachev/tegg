@@ -9,7 +9,7 @@ See [README](README.md) for conventions. Slice **AND-6 "Note tabs on the phone"*
 - **Graph**: AND-5a's canvas in the page, depth `1 2 3`, at most 60 nodes (D-3045), a tap selects and only the sheet's `Open` opens (D-3046), `Full screen` opens `graph/<path>`;
 - tabs only on notes (D-3048); the boards N6 and N15 of `Mobile` are redrawn (D-3047, design only).
 
-**Status: draft, for owner approval.** AP-2439…AP-2454 (end of this file) are open. A criterion that depends on one follows its **recommendation** and names it. The names used here (`phone.tab.*` catalog keys and commands, `data-note-tab`, the `__TEGG_TEST__` hooks) are proposals that the contract (`docs/contracts/android-note-tabs.md`, written after approval) starts from.
+**Status: approved, 2026-12-11** (owner: "Accept all"). AP-2439…AP-2454 (end of this file) are decided as recommended: D-3049…D-3064 (BRD v1.399). A criterion that names one of these points follows its decision. The names used here (`phone.tab.*` catalog keys and commands, `data-note-tab`, the `__TEGG_TEST__` hooks) are proposals that the contract (`docs/contracts/android-note-tabs.md`, written after approval) starts from.
 
 **Sources.** Board `design/edit-note-page/MobileGraph.dc.html` (+ `MobileGraphDark`) section 1 (V1 Note, V2 Properties, V3 Outline, V4 Links, V5 Graph), 1b (O1 the jump, O2 no headings), 1c (R1…R3 Related) and section 2 (the full-screen graph as AND-5a built it). The rules this slice reuses are referenced, not restated:
 - [outline.md](outline.md) R170…R172, R177 (rows, headings, current section, jump, strings);
