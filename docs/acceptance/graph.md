@@ -1576,3 +1576,296 @@ AP-2300…AP-2302 are taken (D-2900…D-2902).
 | AP-2310 | **The panel's popover: its name, content and focus.** With Depth and presets gone, the popover's name `Depth and filters` is wrong, and the old focus target (the checked `Depth` radio) is gone. Board B still draws the old content. | `dialog` `Filters` (the existing `graph.filtersButton` text), holding `Types` (All, None, rows), `Size nodes by links` and the note `Remembered for the panel; the full view keeps its own.`; the focus on `All` when it opens; same place, width and closing as before. The phone's sheet keeps its name `Depth and filters` (it still holds Depth). | Name it `Types`; drop the note; focus the first type checkbox. | R252, R256, FR-GRP-02 AC-44 |
 | AP-2311 | **AC-test changes for GP.** "Existing criteria GP retires or changes" lists them. | Approve them as one decision; each changes in the build commit with the trailer named there, citing D-2913 / D-2915 / D-2911 / D-2912 as listed. | Decide per test. | the listed tests |
 
+# Part six: slice GL, the graph's layout (D-2944…D-2959)
+
+Slice **GL** (plan `docs/plans/gl-graph-layout-plan.md`; owner decisions D-2944…D-2946, and D-2947…D-2959 for AP-2312…AP-2324, BRD v1.400), the owner's feedback on 0.13.1's graph: a note with three neighbours is stretched over a tall panel, and heavy nodes clump at depth 2. GL changes where nodes are placed, not how they look, so it has no board. Where the decisions left a point open, it went to the owner (end of this part) and the criterion names it.
+
+**Status: approved, 2026-12-11.** The owner accepted AP-2325…AP-2333 (end of this part) as recommended ("Accept all"): D-2960…D-2968 (BRD v1.401). Criteria that depend on a point follow its answer and name it. The contract (`docs/contracts/v1-graph.md` §21) fixes the names used here that §20 doesn't have (`heavyNodes`, the force configuration, the fallback flag, the forced-fallback test option).
+
+Decisions this part carries out:
+- **D-2944** small graphs keep a natural size, with **D-2947** (`ringMin` from the canvas), **D-2948** (8 px between ring footprints), **D-2949** (the aspect limit binds force layouts, with a fallback), **D-2950** (the full view too) and **D-2956** (below a 260 px canvas only the height binds).
+- **D-2945** hubs keep apart, with **D-2951** (which nodes are heavy), **D-2952** (the hub forces), **D-2953** (heavy depth-1 nodes pinned on a hub ring), **D-2954** (hub mode is all or nothing) and **D-2957** (what "hubs far apart" means in a test).
+- **D-2958** the ring on a live update; **D-2946**, **D-2955** the slice's scope; **D-2959** the AC-test changes.
+- The answers to this part's points: **D-2960** (the aspect limit gives way to labels for rings, AP-2325), **D-2961** (the runtime set Přístav, AP-2326), **D-2962** (a live update's ring and deeper nodes, AP-2327), **D-2963** (where the hub checks bind, AP-2328), **D-2964** (label targets for the new rings, AP-2329), **D-2965** (the 0.13.1 forces and golden positions, AP-2330), **D-2966** (force layouts below a 260 px canvas, AP-2331), **D-2967** (the fill measure after the fallback, AP-2332), **D-2968** (the layout's 60 ms budget is a gate, AP-2333).
+
+These reverse D-2935 (AF-2, radii independent of the count) and D-2939's 75 % width target for ring-only panels; amend D-2922 and D-2912 (the fill binds force layouts only), D-2852 / AP-2265 (the re-spaced ring "on the same `rx` and `ry`") and D-2835 (hub mode above 14 nodes); and keep D-913, D-2924, D-2937 BP-3, D-2940 and R243.
+
+**Scope.** FR-GRP-01 (the layout in the panel, the full view and the phone's graph page, which share `graph/layout.ts` and `graph/room.ts`), FR-GRP-05 (the label targets on the new layout, the owner's check) and NFR-PERF-11 (the layout's time in hub mode). Reference tables R257…R259.
+
+**Out of scope:** the type-page Graph display (`ViewGraph`, `graph/layoutAmong.ts`, views.md part seven; D-2955) and AND-5b; AND-6's phone Graph tab (another branch: it draws through the same `layout()`, and its tests compare with `layout()`, never with fixed positions, plan §7.6); marks, label text and ranks (R242, R243), edges, input, previews, filters, states and the stored state (unchanged); the global graph (FR-GRP-04).
+
+**Risk tiers.** GL writes nothing: positions are computed and stored nowhere (FR-GRP-01 AC-72 (5)), so there is no T1 criterion. **T2, silently wrong data:** a ring that hides labels the target lists promise; a leaf drawn inside another hub's cluster, so it seems to belong to the wrong hub; a heavy set computed from the vault-wide degree or with the centre in it; a live update that ends in a picture no fresh layout would draw; the phone drawing another layout than the Mac's module. Those criteria are marked **(T2)**.
+
+**Test layers, clock and fixtures** as part five (its full view, panel and phone sizes, its measuring rules, D-1164's `preview.mode = click`), plus:
+- **The tall panel** (the owner's case): the panel at 400 px (canvas 372 px wide) in a viewport whose height makes the canvas 1,250 px tall (± 2). In L6, the tallest window the reference machine's screen allows; the rule is checked at the size reached and the size is printed.
+- **Positions** are read from the DOM in layout units, as android-graph.md FR-GRP-01 AC-64 does: a node's position is its mark's centre in the canvas's coordinates at zoom 1. Ring radii `rx`, `ry` are fitted from the depth-1 mark centres and their angles θk (AC-70's formula, ± 1 px). Canvas sizes are read from the DOM; `ringMin`, the caps, the capped room, `HUB_ARC` and `distance` come from them by R257…R259. L5 and L5p may call the app's `layout()` in the page (the module joins the built bundle's `EXPOSED` list) to compare.
+- **The label measure.** L1 measures labels at 0.55 em per UTF-16 unit and WebKit with the real font (D-2938 BP-21), so natural radii differ between layers. Every criterion states a rule evaluated with the measure in use; no radius is compared across layers, except where the rule's result is `ringMin`, which depends on the canvas alone.
+- **Box gap** of two rectangles A and B: max(B.l − A.r, A.l − B.r, B.t − A.b, A.t − B.b). "Apart by 8 px" means a box gap ≥ 8 px: separated by 8 px on at least one axis.
+
+| Layer | Files (`docs/contracts/v1-graph.md` §21.9) |
+| --- | --- |
+| L1 | `app/test/graph_gl_model.ac.test.ts` (the natural radius, caps and aspect, the heavy rule, the force configuration, the hub checks on the real d3-force at every view's size and options, the 0.13.1 golden), `app/test/graph_gl_perf.ac.test.ts` (NFR-PERF-11 AC-6) |
+| L2 | in `graph_gl_model.ac.test.ts`: the ring and heavy-rule invariants on random models |
+| L5 | `app/webkit/graph_gl_layout.ac.test.ts` (full view, panel, tall panel) |
+| L5p | `app/webkit/phone_graph_gl.ac.test.ts` |
+| L6 | `app/e2e/graph_gl.ac.test.ts` |
+| LA | `app/e2e-android/android_graph.ac.test.ts` (a new case) |
+
+**Fixtures** (synthetic, D-50; every name invented, nothing from a real vault, D-62):
+- `tests/fixtures/vaults/graph/` unchanged, with its short names, its runtime hub, Třicítka, Dvě otázky and Krátké eseje.
+- The new overlay **`tests/fixtures/vaults/graph-hubs/`** (its README holds every expected count): a test that names it copies `graph/` (without its README), then this folder (without its README), then `new-empty/.tegg/`. It adds files only, and nothing in `graph/` links to them, so no count of `graph/`'s README changes.
+
+| Short name | Path | Role |
+| --- | --- | --- |
+| Domácnost | `Pages/Domácnost/Domácnost.md` | the centre with hubs: links Zahrada, Dílna, Knihovna, Kuchyně, Garáž, Adresa, Klíče. Depth 1: 8 nodes, 9 edges, a ring, no heavy node. Depth 2 (and 3): 47 nodes, 52 edges, five heavy nodes |
+| Zahrada, Dílna, Knihovna, Kuchyně, Garáž | `Pages/Domácnost/<name>.md` | the five hubs (drawn degrees at depth 2: 11, 11, 11, 9, 10), each linking its own leaves `<name> 01`… (8, 7, 9, 6, 6); hub–hub links Zahrada → Kuchyně, Dílna → Garáž |
+| Bylinky, Nářadí, Katalog | `Pages/Domácnost/<name>.md` | shared leaves: linked from Zahrada and Kuchyně; from Dílna and Garáž; from Knihovna, Dílna and Garáž |
+| Adresa, Klíče | `Pages/Domácnost/<name>.md` | the centre's own leaves |
+| Tři sousedé | `Pages/Tři sousedé/Tři sousedé.md` | the owner's case: links Balkon, Půda, Sklep (each `Konec.`); 4 drawn nodes and 3 edges at every depth |
+| Souhvězdí | `Pages/Souhvězdí/…`, written at runtime (README) | a centre, 10 hubs `Hvězda 01`…`10` with 13 leaves each and 9 leaves `Mlhovina NN` shared by neighbouring hubs: 150 nodes at depth 2, ten heavy (NFR-PERF-11 AC-6, FR-GRP-01 AC-77) |
+| Přístav | `Pages/Přístav/…`, written at runtime (README; AP-2326) | a ring of 11 depth-1 nodes, two of them heavy (`Kotva`, `Maják`) (FR-GRP-01 AC-76) |
+
+---
+
+## Reference tables (part six)
+
+### R257. The ring and the room after GL (FR-GRP-01, FR-GRP-05; D-2944, D-2947…D-2950, D-2956, D-2958; replaces R254's rows Fill, Ring and Above 14 and the ring clause of its row Stable)
+
+Terms: **room** = the canvas less the view's margin (24 px full view and phone, 12 px panel); **capped room** = the room centred on the canvas, its longer side cut to 1.4 × its shorter side; **footprint** = a node's mark box joined with its label box (R254's Label room: R243's cut, shown or not; a tag pill's footprint is its mark); **drawn degree** = the node's edges in the drawn model (after the type filter and the cap); **`ringMin`** = clamp(0.25 × the canvas's shorter side, 90, 140) px (D-2947).
+
+| Rule | What a test checks |
+| --- | --- |
+| Ring: when | Up to 14 drawn nodes (tile mode, R242), in every view (D-2950): the depth-1 nodes on an ellipse around the centre, mark centre k at (cx + rx·cos θk, cy + ry·sin θk), θk = −90° + k·360°/n, one `rx` and one `ry` (± 1 px, layout units). |
+| Natural radius | `r` is the smallest radius at or above `ringMin` (and at or above h · `HUB_ARC` / 2π when h ≥ 2 depth-1 nodes are heavy, R258) at which, with the depth-1 nodes on a circle at the θk, every two adjacent depth-1 footprints are 8 px apart and every depth-1 footprint is 8 px apart from the centre's footprint (D-2948). A test checks it with the measure in use: at `r` every such gap is ≥ 8 px (± 0.5); when `r` is above its lower bounds, at `r − 1` at least one gap is below 8 px. `r` depends on the count and the footprints; the canvas enters only through `ringMin` and the caps. |
+| Caps | `capX` and `capY` are 0.13.1's `ringRadii` values: half the room's width less the widest half-footprint across, and half the room's height less the deepest footprint below or above the mark's centre, each × 0.75 (`RING_SHARE`) when a depth-2 or depth-3 node is drawn. `rx = min(r, capX)`, `ry = min(r, capY)`. Below a 260 px canvas width `capX` doesn't apply: the ring keeps its natural width and only the height binds (D-2956). |
+| Aspect | max(rx, ry) ≤ 1.4 × min(rx, ry) (± 1 px), reached by shortening the longer radius, **except** (AP-2325) when a cap shortened one radius and adjacent depth-1 footprints would then be less than 8 px apart: the other radius then grows to the smallest value at which they are 8 px apart (± 1 px), up to its own cap, past 1.4 if it must. Beyond the caps R243's priority rule hides labels, as before. Without a cap, `rx = ry = r`: a circle. |
+| Order | R121's order clockwise from the top. With h ≥ 2 heavy depth-1 nodes (R258), the heavy ones take slots ⌊j·n/h⌋ (j = 0…h−1, in R121's order, so the first heavy node is at the top) and the others fill the remaining slots in R121's order. With 0 or 1 heavy node, R121's order unchanged. |
+| Deeper nodes | (up to 14 drawn) each outside the ellipse: ((x−cx)/rx)² + ((y−cy)/ry)² > 1; placed by the forces of R258 (hub mode when a node is heavy). |
+| No fill for rings | Up to 14 drawn nodes no fill is required (D-2950): the ring sits around the centre at the canvas's centre and leaves the space it doesn't need empty. |
+| Above 14 | d3-force, the centre pinned at the canvas's centre (± 0.5 px), seeded (D-913), with R258's forces; then the **fill step** stretches the free nodes (and a hub ring) about the centre per half-axis until the union of footprints reaches the **capped room's** edge; if `settle` then has to fall back to mark-only room for any node (a label would lose its room), the fill step is redone against the room (D-2949, the **fallback**). `settle` always searches the room. Below a 260 px canvas width: AP-2331. |
+| Fill (replaces R254's row) | Above 14 drawn nodes, at the first paint, on screen at the first-paint scale: **without the fallback**, the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box lies inside the capped room (± 0.5 px) and covers at least 80 % of its width and 80 % of its height; **with the fallback**, part five's measure (at least 80 % of the canvas's width and height, inside the canvas with the margin) (AP-2332). Up to 14 drawn nodes no fill is measured. |
+| Room and camera | Every footprint lies inside the room (§20.4.3 rule 3, kept), so the first-paint scale is 100 % in every view; below a 260 px canvas width only the height binds the camera (D-2937 BP-3, D-2956). |
+| Live updates (replaces R254's ring clause) | A depth-1 node added or removed re-spaces the ring on the radii, order and slots a fresh layout of the new result gives (± 1 px; D-2958; AP-2327 for the deeper nodes); above 14 drawn nodes the kept nodes keep their positions (FR-GRP-01 AC-20), whatever the hub mode becomes. |
+| Kept | R254's rows Label room, the two label targets (with AP-2329's additions, FR-GRP-05 AC-16) and Too small; seeded and stable at one canvas size (D-913); the relayout 150 ms after a size change (D-2924); the centre's frame (D-2940). |
+
+### R258. Heavy nodes and hub mode (FR-GRP-01; D-2945, D-2951…D-2954)
+
+N is the number of drawn nodes, the centre included; `distance` and `charge` are the view's base values (contract §20.4.2: the full view's and the phone's defaults, the panel's own); R121's order is the result's node order (depth, vault-wide degree descending, sort key).
+
+| Rule | What a test checks |
+| --- | --- |
+| Heavy | A non-centre node with drawn degree ≥ 6 that is among the first q = max(1, ⌈0.1 × (N − 1)⌉) non-centre nodes ordered by drawn degree descending, ties by R121's order (D-2951). The centre is never heavy and takes no place in q. Computed on the drawn model: a hidden type, the cap and a live update change it; the vault-wide degree (R121, D-975) doesn't. |
+| Hub mode | On exactly when at least one node is heavy (D-2954). Off: the forces are 0.13.1's (every link `distance` at strength 0.6, every node `charge`, collide and ticks unchanged), so positions equal 0.13.1's for the same input on a canvas whose room is no more than 1.4 times as long as it is wide (AP-2330). |
+| Repulsion (hub mode) | Every node's many-body strength is `charge` × min(4, √d), where d is its drawn degree and a degree of 0 counts as 1 (D-2952). |
+| Link lengths (hub mode) | A link between two heavy nodes, or between the centre and a heavy node: 2.5 × `distance`, strength 0.6. A link to a node of drawn degree 1: 0.6 × `distance`, strength 0.9. Every other link: `distance`, strength 0.6 (D-2952). |
+| Hub ring (above 14) | With h ≥ 2 heavy depth-1 nodes, those nodes are pinned during the simulation on a circle of radius R_h = max(`ringMin`, h × `HUB_ARC` / 2π), cut to fit 0.75 × the capped room, at equal steps from the top in R121's order; the fill step then scales them with the free nodes and `settle` keeps them fixed (D-2953). Heavy depth-2 and depth-3 nodes are not pinned. What a test sees after the first paint: the first heavy depth-1 node in R121's order is directly above the centre (\|x − cx\| ≤ 1 px, y < cy), and the heavy depth-1 nodes' angles around the centre run in R121's order clockwise. |
+| Ring (up to 14) | The heavy slots of R257's Order row; the natural radius is at least h × `HUB_ARC` / 2π. |
+| Determinism | The same seeded LCG (0x7e99) and the centre's frame (D-2940), no new randomness: two page loads at one canvas size give the same positions (± 0.01 px). |
+
+### R259. Tunables (D-2947…D-2953; plan §2.4)
+
+A change of a value is a code change with its tests; the criteria check the rules with these values.
+
+| Constant | Value | Full view (`distance` 140) | Panel (`distance` 72) | Phone (the full view's options, D-2923) |
+| --- | --- | --- | --- | --- |
+| `ringMin` | clamp(0.25 × the canvas's shorter side, 90, 140) | 140 (canvas W × 640) | 90 at 240 and 288 px (canvas 212 and 260 px wide); 93 in the tall panel (372 × 1,250); 113 at 480 px (452) | 103 at 412 × 915; 90 at 360 × 800 and in landscape (915 × 412) |
+| `LABEL_CLEAR` | 8 px | | | |
+| `ASPECT_MAX` | 1.4 | capped room in the full view: (1.4 × 592) × 592 when the room is wider than that | 236 × 330 at 288 px; 348 × 487 in the tall panel | 364 × 509 at 412 px (room 364 px wide) |
+| `RING_SHARE` | 0.75, a cap | | | |
+| `HEAVY_MIN_LINKS`, `HEAVY_SHARE` | 6, 0.10 | | | |
+| `CHARGE_MAX` | 4 (reached at drawn degree 16) | | | |
+| `HUB_LINK`, `LEAF_LINK`, `LEAF_STRENGTH` | 2.5, 0.6, 0.9 | 350 and 84 px | 180 and 43.2 px | 350 and 84 px |
+| `HUB_ARC` | 2.2 × `distance` | 308 px | 158.4 px | 308 px |
+| R_h for h = 5 / 10, before the cut | max(`ringMin`, h × `HUB_ARC` / 2π) | 245.1 / 490.2 px | 126.1 / 252.1 px | 245.1 / 490.2 px |
+| D-2957's 1.5 × `distance` | | 210 px | 108 px | 210 px |
+
+---
+
+### FR-GRP-01 The natural ring, the aspect limit, hubs apart (adds to AC-1…AC-73)
+
+- **AC-74** **Small graphs keep a natural size (R257; D-2944, D-2947, D-2948, D-2950; T2).**
+  1. Tři sousedé at depth 1 (4 nodes), in the tall panel (canvas 372 × 1,250), the panel at 288 px (260 × ≥ 600), the full view at 1,440 × 980 (W × 640) and on the phone at 412 × 915 and 360 × 800: Balkon, Půda and Sklep's mark centres lie on one circle around Tři sousedé's (`rx` = `ry` ± 1 px) at θ = −90°, 30° and 150° (± 1°), in that order (R121), with radius `ringMin` for that canvas (± 1 px): 93, 90, 140, 103 and 90. Their labels need less, so the natural radius is `ringMin`.
+  2. In the tall panel the three mark centres span 1.5 × 93 = 139.5 px vertically (± 2), Tři sousedé's mark centre is at the canvas's centre (± 0.5 px), and nothing is drawn in the canvas's top or bottom 500 px (0.13.1 spread these marks over about 850 px). No fill is measured. Depths 2 and 3 draw the same 4 nodes and the same picture.
+  3. For every ring graph of AC-75 (1), at each of its sizes, the radii follow R257's natural-radius rule with the measure in use: where neither cap shortened a radius, `rx` = `ry` = `r` (± 1 px); every two adjacent depth-1 footprints, and every depth-1 footprint and the centre's, are at least 8 px apart (± 0.5); and when `r` is above `ringMin`, at `r − 1` some such gap is below 8 px.
+  4. **Growth** (L1, hand-built models): a centre (title `Střed`) with n = 1…13 depth-1 nodes titled `Bod číslo 01`, `Bod číslo 02`, … (12 characters each, degree 1), on a 900 × 640 canvas with the full view's options and on 260 × 600 with the panel's: `r(n)` never decreases as n grows; it equals `ringMin` for n = 1 and 2; and on 900 × 640, `r(13)` is above 140 (the ring grows with the count).
+  5. Plán at depth 1 in the full view (9 depth-1 nodes): a circle of the natural radius (`rx` = `ry` ± 1 px), Rozpočet at the top and R121's order clockwise, and `r` below `capY` (the ring no longer reaches the canvas's top and bottom); at the first paint the scale is exactly 1.
+
+  *(L1 with the real d3-force for 3…5; L5 for 1, 2, 5; L5p for 1; L6 once for 1 in the panel)* Test: `fr_grp_01_ac74_small_graphs_keep_a_natural_size`
+- **AC-75** **The 1.4 aspect limit, for rings and force layouts (R257; D-2944, D-2949, D-2956; AP-2325, AP-2331, AP-2332; T2).**
+  1. **Rings.** For Plán at depth 1, Plán at depth 2 with the Tags type hidden (14), `#účty` at depths 1 and 2, Den at depths 1 and 2, Rozpočet at depth 1, Paprsek 01 at depth 1, Domácnost at depth 1, Tři sousedé at depth 1 and Přístav at depth 1 (AP-2326), on the canvases 372 × 1,250, 260 × 600, 452 × 600, 212 × 600, the full view's W × 640 and the phone canvases at 412 × 915 and 360 × 800: either max(rx, ry) ≤ 1.4 × min(rx, ry) (± 1 px), or (AP-2325) the shorter radius equals its cap (± 1 px) and the longer one is the smallest at which adjacent depth-1 footprints are 8 px apart (± 1 px). `rx` ≤ `capX` and `ry` ≤ `capY` (± 1 px) in every case, except `rx` on the 212 px canvas, which has no width cap (D-2956).
+  2. In the panel at 288 px, Plán and Rozpočet at depth 1 are capped across (`rx` = `capX` ± 1 px) and taller than 1.4 × `rx`, and every depth-1 label is shown at the first paint at scale 1 (FR-GRP-05 AC-14; AP-2325).
+  3. **Force layouts.** For Rozcestník at depths 1 and 2 (the hub generated), Uzel 01-a at depths 1 and 2, Třicítka at depth 1, Plán at depths 2 and 3, Domácnost at depth 2 and Souhvězdí at depth 2, in the full view, the tall panel, the panel at 288 and 480 px (where the panel draws them, ≤ 60 nodes) and on the phone at 412 × 915, R257's Fill row holds, and the layout reports whether the fallback ran (the contract's flag). The fallback runs only when it must: in L1, the same layout forced to stay in the capped room (the contract's test option) gives at least one node whose label box meets another node's mark box or leaves the capped room.
+  4. In the tall panel, Rozcestník at depth 1 (41 dots): unless the fallback ran, the drawing is at most 487 px tall (1.4 × the room's 348 px width, ± 1) and centred vertically on the canvas's centre (± 0.5 px); 0.13.1 spread it over the panel's full height.
+  5. **Below a 260 px canvas** (the panel at 240 px, canvas 212 × ≥ 600; AP-2331): for force layouts the width doesn't bind: the capped room is the room's height tall and that height ÷ 1.4 wide, centred, and may run past the canvas's sides; only the height is measured (≥ 80 % of the capped room's height, inside it vertically) and the camera fits the height (D-2937 BP-3). For rings, (1) holds without the width cap.
+  6. In every case of (1)…(4) every footprint lies inside the room (± 0.5 px) and the first-paint scale is exactly 1.
+
+  *(L1 with the real d3-force; L5; L5p for the phone sizes)* Test: `fr_grp_01_ac75_aspect_limit_for_rings_and_force_layouts`
+- **AC-76** **Heavy nodes and hub mode (R258; D-2951, D-2952, D-2954; AP-2326; T2).**
+  1. The pure rule (`heavyNodes(model)`, contract §21) on the fixture's drawn models, every type shown unless stated:
+
+     | Graph | N | q | Heavy |
+     | --- | --- | --- | --- |
+     | Domácnost at depth 1 | 8 | 1 | none (drawn degrees at most 2) |
+     | Domácnost at depth 2 | 47 | 5 | Zahrada, Dílna, Knihovna, Garáž, Kuchyně (11, 11, 11, 10, 9) |
+     | Tři sousedé at depths 1…3 | 4 | 1 | none |
+     | Plán at depth 1 | 10 | 1 | none (Rozpočet has the most drawn links, 3) |
+     | Plán at depth 2 | 19 | 2 | Rozpočet, Zápis (6 each) |
+     | Plán at depth 3 | 22 | 3 | Rozpočet, Zápis (the third, Shrnutí, has 4) |
+     | Plán at depth 2, Tags hidden | 14 | 2 | none: Rozpočet 4, Zápis 5 (their vault-wide 6 doesn't count) |
+     | `#účty` at depth 2 | 14 | 2 | Plán (9), Rozpočet (6) |
+     | Den at depth 1 / depth 2 | 3 / 11 | 1 / 1 | none / Plán (9) |
+     | Rozcestník at depths 1 and 2, Široký at depth 1, Uzel 01-a at depths 1 and 2, Paprsek 01 at depth 1, Třicítka at depth 1 | — | — | none (the centre never counts) |
+     | Souhvězdí at depth 1 / depth 2 | 11 / 150 | 1 / 15 | none / Hvězda 01…10 (15 or 16 each; the Mlhovina have 2) |
+     | Přístav at depth 1 (AP-2326) | 12 | 2 | Kotva (7), Maják (6) |
+
+  2. **Hand-built models** (L1 table): q is 1 for N = 2 and 11, 2 for N = 12 and 21, 3 for N = 22, 15 for N = 150. With N = 32 (q = 4) and non-centre drawn degrees 9, 8, 7, 7, 7 for the nodes a, b, c, d, e (in R121's order) and at most 2 for the rest: heavy = a, b, c, d (e loses the tie by R121's order). A node inside the quota with 5 drawn links isn't heavy; with 6 it is. A centre with drawn degree 30 is never heavy and takes no place in q.
+  3. **Hub mode** is on exactly for the graphs of (1) with a heavy node (Domácnost at depth 2, Plán at depths 2 and 3, `#účty` at depth 2, Den at depth 2, Souhvězdí at depth 2, Přístav at depth 1) and off for the others; the force configuration says so (L1).
+  4. **The forces in hub mode** (L1, from the force configuration of Domácnost at depth 2, with the full view's options and with the panel's): each node's strength is the view's `charge` × min(4, √d): × √11 ≈ 3.317 for Zahrada, Dílna and Knihovna, × √10 ≈ 3.162 for Garáž, × 3 for Kuchyně, × √7 ≈ 2.646 for Domácnost, × √3 for Katalog, × √2 for Bylinky and Nářadí, × 1 for every leaf; the links Domácnost–each hub, Zahrada–Kuchyně and Dílna–Garáž are 2.5 × `distance` (350 / 180 px) at strength 0.6; the links to `Zahrada 01`…, Adresa and Klíče (drawn degree 1) are 0.6 × `distance` (84 / 43.2 px) at strength 0.9; the links to Bylinky, Nářadí and Katalog are `distance` at 0.6.
+  5. **Rings with two heavy depth-1 nodes.** Přístav at depth 1 (12 drawn nodes, tiles; AP-2326) in the full view and the panel at 288 px: Kotva at −90°, Maják in slot ⌊11/2⌋ = 5 (θ ≈ 73.6°), Bóje 1…4 in slots 1…4 and Bóje 5…9 in slots 6…10, clockwise (± 1°); R121's order alone would put Maják in slot 1. `#účty` at depth 2 (n = 3, h = 2): Plán at −90°, Rozpočet at 30°, Faktury at 150° (slots 0 and ⌊3/2⌋ = 1 for the heavy nodes, the same as R121's order). With one heavy node the order is R121's: Den at depth 2 has Plán at −90° and Nákup at 90°.
+  6. **Hub room** (L1, hand-built): two heavy depth-1 nodes with 1-character titles on a 360 × 540 canvas with the full view's options: `r` ≥ 2 × 308 / 2π = 98.0 (± 0.5), although `ringMin` is 90 and the labels need less.
+  7. **L2:** for random drawn models of 2…150 nodes with random degrees and a random R121 order, the heavy set has at most q nodes, each with drawn degree ≥ 6, never the centre, and no non-heavy, non-centre node comes before a heavy one in the order (drawn degree descending, then R121's).
+
+  *(L1; L2; L5 for 5)* Test: `fr_grp_01_ac76_heavy_nodes_and_hub_mode`
+- **AC-77** **Hubs keep apart (R258; D-2945, D-2953, D-2957; AP-2328; T2).** Domácnost at depth 2 (47 nodes, five heavy), at the first paint, positions in layout units, `distance` the view's (140 in the full view and on the phone, 72 in the panel):
+  1. **(a) Apart:** every two of Zahrada, Dílna, Knihovna, Kuchyně and Garáž are at least 1.5 × `distance` apart (210 px; 108 px), in the full view at 1,440 × 980 and in the tall panel (AP-2328: not in the 288 px panel or on the phone, where the canvas can't hold it).
+  2. **(b) Own clusters:** each of the 36 leaves of a single hub (`Zahrada 01`…`08`, `Dílna 01`…`07`, `Knihovna 01`…`09`, `Kuchyně 01`…`06`, `Garáž 01`…`06`) is nearer its own hub than any other of the five.
+  3. **(c) Shared leaves between:** Bylinky is nearer Zahrada, and nearer Kuchyně, than Zahrada is to Kuchyně; Nářadí likewise with Dílna and Garáž; Katalog is nearer each of Knihovna, Dílna and Garáž than the closest two of these three are to each other.
+
+     (b) and (c) hold in the full view, the tall panel, the panel at 288 px and on the phone at 412 × 915 and 360 × 800.
+  4. **The hub ring:** Dílna (the first in R121's order) is directly above Domácnost (|x − cx| ≤ 1 px, y < cy), and the five hubs' angles around the centre run Dílna, Knihovna, Zahrada, Garáž, Kuchyně clockwise. Domácnost's mark centre is at the canvas's centre (± 0.5 px); every pair of marks is at least 2 px apart (AC-54).
+  5. Souhvězdí at depth 2 in the full view (150 nodes, ten heavy): Hvězda 02 directly above the centre and the ten hubs clockwise in R121's order (02…09, 01, 10); AC-54 holds; (a)…(c) for its hubs, leaves and Mlhovina are printed, not required.
+  6. Two page loads give the same positions (± 0.01 px) for Domácnost at depth 2 at each size of (3) (D-913).
+
+  *(L1 with the real d3-force at every view's size and options; L5; L5p for the phone; L6 once in the full view, from the nodes' accessibility frames)* Test: `fr_grp_01_ac77_hubs_keep_apart`
+- **AC-78** **Without a heavy node, 0.13.1's forces (R258; D-2954; AP-2330; T2).**
+  1. For every graph of AC-76 (1) with no heavy node and more than 14 drawn nodes (Rozcestník at depths 1 and 2, Široký at depth 1, Uzel 01-a at depths 1 and 2, Třicítka at depth 1), the force configuration is 0.13.1's: every link at `distance` and strength 0.6, every node's strength `charge`, the collide radii and the tick count unchanged.
+  2. On canvases whose capped room equals the room (820 × 640 with the full view's options: room 772 × 592; 300 × 340 with the panel's: room 276 × 316), the positions of those graphs equal the positions 0.13.1's `layout()` gives for the same input and size (± 0.01 px), recorded from 0.13.1's `graph/layout.ts` and `graph/room.ts` (main at 700f9ec9, before GL changes them) into `tests/fixtures/vaults/graph-hubs/expected/layout-0131.json` by the generator contract §21 names (AP-2330, D-2965).
+  3. In hub mode only R258's rules change the forces: on Plán at depth 2 the link Plán–Shrnutí (neither end heavy, Shrnutí has 4 drawn links) stays at `distance` and 0.6.
+
+  *(L1)* Test: `fr_grp_01_ac78_no_heavy_node_keeps_the_old_forces`
+- **AC-79** **Live updates and size changes on the new layout (R257, R258; D-2958, D-2924, D-913; AP-2327; T2).**
+  1. Domácnost at depth 1, in the full view and in the panel at 288 px: another program adding `Viz [[Domácnost]].` to `Pages/Tři sousedé/Sklep.md` adds Sklep within 2 s, and the ring re-spaces to 8 at 45° steps in the order Dílna, Knihovna, Zahrada, Garáž, Kuchyně, Sklep, Adresa, Klíče (Sklep's vault-wide degree is now 2), on the radii a fresh layout of the new result gives at that canvas size (± 1 px; the test compares with `layout()` of the new result and with a reload of the route). Removing the line again re-spaces to 7 on a fresh layout's radii. The centre stays at the canvas's centre (± 0.5 px).
+  2. Plán at depth 1: AC-20's edit (Osamělá links Plán) re-spaces the ring to 10 at 36° steps on the radii a fresh layout gives for those 10 (± 1 px), in the full view and in the panel (graph-panel.md FR-GRP-01 AC-39); this replaces AC-70 (5)'s "same `rx` and `ry`".
+  3. Den at depth 2 (a ring of 2 and 8 deeper nodes, hub mode on through Plán): another program adding `Viz [[2026-10-07]].` to Osamělá makes Osamělá a depth-1 node within 2 s; the ring becomes Plán, Nákup, Osamělá at −90°, 30°, 150° on a fresh layout's radii; every deeper node is outside the new ellipse and no two marks are closer than 2 px; a deeper node that was outside the new ellipse and at least 8 px from every ring footprint keeps its position (± 0.5 px), and one that wasn't is placed as a new node is, next to its first kept neighbour and outside the ring (AP-2327).
+  4. **The hub mode switch keeps the picture above 14.** With the hub generated, Rozcestník at depth 1 in the full view (41 dots, hub mode off): another program adding ` [[Paprsek 02]] [[Paprsek 03]] [[Paprsek 04]] [[Paprsek 05]] [[Paprsek 06]]` to the end of `Pages/Hub/Paprsek 01.md`'s body adds 5 edges within 2 s and makes Paprsek 01 heavy (6 drawn links, q = 4): hub mode turns on, and every node keeps its position (± 0.5 px; AC-20). A reload of the route then draws the fresh hub-mode layout: positions equal `layout()` of that result (± 0.01 px) and differ from those before the edit.
+  5. **Size changes:** in the panel, Tři sousedé's ring 150 ms (± 50 ms) after a width drag from 288 to 480 px is a fresh layout's for the 452 px canvas: radius `ringMin` = 113 (± 1 px). In the full view, resizing the window from 1,440 × 980 to 1,200 × 900 lays Domácnost at depth 2 out fresh for the new canvas (positions equal `layout()` at the new size, ± 0.01 px), and AC-77 (b), (c) and (4) hold there.
+
+  *(L1 for the fresh radii; L5; L6 once for 1 with the helper process)* Test: `fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout`
+- **AC-80** **The phone draws the Mac's new layout (R257, R258; D-2947, D-913; T2).** On the phone at 412 × 915, 360 × 800 and in landscape at 915 × 412, for Tři sousedé at depth 1, Domácnost at depths 1 and 2, Plán at depths 1 and 2 and Přístav at depth 1: the node positions (layout units, read from the DOM) equal `layout(buildModel(result, { sizeByLinks: true, scale: 'full' }), size)` called with the phone canvas's size and no phone-only option (± 0.01), as android-graph.md FR-GRP-01 AC-64 (D-2947); no test compares with fixed positions. On that layout: Tři sousedé's three marks are on a circle of radius `ringMin` for the canvas (103, 90, 90; ± 1 px); AC-77 (b), (c) and (4) hold for Domácnost at depth 2 at 412 × 915 and 360 × 800; at the first paint every node lies inside the canvas with a 24 px margin at a scale of at most 100 % (D-3027). A rotation still lays out at once with `previous` and refits (D-3014, D-3026). *(L1; L5p; LA once on the `pixel_7` AVD: positions read over CDP, `layout()` run in the test runner for the reported canvas size)* Test: `fr_grp_01_ac80_phone_draws_the_new_layout`
+
+### FR-GRP-05 Labels on the new layout, and the owner's check (adds to AC-1…AC-15)
+
+- **AC-16** **Every label of the new small rings at the first paint (R254, R257; D-2912, D-2923; AP-2329; T2).** Tři sousedé, Domácnost and Přístav (AP-2326), each at depth 1: in the full view at 1,440 × 980 every `[data-graph-label]` has `data-label-shown="true"`; in the panel at 288 px and in the tall panel every node with `data-depth="1"` does; in each the first-paint scale is exactly 1.000 and no label is cut (every title is at most 22 characters). These graphs join R254's two target lists, and the tall panel joins the panel list's sizes. FR-GRP-05 AC-13 and AC-14 keep their graphs and hold on GL's layout (for Plán and Rozpočet at depth 1 in the panel, through AP-2325). *(L5)* Test: `fr_grp_05_ac16_every_label_of_the_new_small_rings`
+- **AC-17** [manual] **The owner's check on 0.14.0 (D-2946).** On the released 0.14.0 build, the owner opens his own vault and looks, in light and dark, at his tall right panel, the full view and the phone's graph page for two notes with several heavy neighbours at depth 2 and one note with a few neighbours at depth 1. He records in `qa/manual/gl.md`, without titles from his vault (D-62), whether small graphs sit mid-canvas at a natural size, whether the hubs are apart with their own leaves around them, and whether labels can be read at the first paint; each deviation becomes an issue or is accepted. Slice GL is done only after this check (D-2946). *(manual)*
+
+### NFR-PERF-11 The layout's time in hub mode (adds to AC-1…AC-5)
+
+- **AC-6** **A 150-node layout stays fast with hubs (plan §6; D-2952, D-2953, D-2940; AP-2333).**
+  1. In L1 on the reference machine (D-59), `layout()` alone (no query, no paint) on a 900 × 640 canvas with the full view's options, 3 warm-up runs and then 20 timed runs for each of: Rozcestník at depth 2 (150 nodes, the hub generated, no heavy node); Souhvězdí at depth 2 (150 nodes, ten heavy, the hub ring); and Souhvězdí at depth 2 with the fallback forced (the contract's test option, so the fill step and `settle` run twice). Each p95 is at most **60 ms** (about 40 ms before GL, D-2940). The three numbers are printed with NFR-PERF-11 AC-2's report.
+  2. NFR-PERF-11 AC-1 and AC-3 (L6, the generated vault, depth 2, 225 ms) and AC-5 (LA nightly) run again with GL's layout, unchanged; their p95 values go into the build's decision. Souhvězdí at depth 2 in the built app's full view (from `graph-request` to `graph-ready`, 20 runs) is reported with them, without a target.
+
+  *(L1 benchmark; L6 and LA reported)* Test: `nfr_perf_11_ac6_layout_time_in_hub_mode`
+
+---
+
+## Real-app tests (part six; D-382)
+
+- `app/e2e/graph_gl.ac.test.ts`: FR-GRP-01 AC-74 (1) in the panel (Tři sousedé in a window as tall as the screen allows) and in the full view, AC-77 in the full view (Domácnost at depth 2, positions from the nodes' accessibility frames), AC-79 (1) with the helper process; NFR-PERF-11 AC-6 (2)'s Souhvězdí report. The overlay is copied over the graph vault in the temporary copy; keys go only to Tegg (D-799).
+- `app/e2e-android/android_graph.ac.test.ts`: FR-GRP-01 AC-80 once on the `pixel_7` AVD. GL's LA run goes with AND-5a's first emulator run (plan §4).
+- NFR-PERF-11 AC-1, AC-3 and AC-5 run again on the reference machine and the emulator (AC-6 (2)).
+- The L6 and LA tests listed below whose helpers drive the layout run again in the build (D-2941's lesson).
+
+## Existing criteria GL retires or changes (part six)
+
+These criteria aren't edited here. They are approved as one decision (D-2959, as D-2932 did for GP), and each test changes in a build commit with the trailer `AC-Test-Change: slice GL sizes rings by their nodes, caps the aspect at 1.4 and keeps hubs apart (D-2944…D-2958); approved-by: owner` (D-2959). A new expected file uses a `Fixture-Change:` trailer. The test author confirms both lists with `./verify coverage` before the build. "Retired" means the test is deleted; "changed" means it is kept with the change named; "re-run" means its wording and assertions stay but it must pass on the new positions, and the build may fix how it finds a point to click, tap or hover (with the same trailer).
+
+**Criteria**
+
+| Criterion | Change | Reason | Replaced by |
+| --- | --- | --- | --- |
+| R254 rows Fill, Ring, Above 14 (and R245's row "Up to 14", read with R254) | rewritten: R257's Ring, Natural radius, Caps, Aspect, Order, No fill for rings, Above 14 and Fill rows | D-2944, D-2949, D-2950 | R257 |
+| R254 row Stable ("re-spaces the ring up to 14 (AP-2265)") | changed: on a fresh layout's radii, order and slots | D-2958 | R257 Live updates |
+| R254 rows Label room, Full-view label target, Panel label target, Too small | unchanged; the target lists gain FR-GRP-05 AC-16's graphs (AP-2329) | D-2944 (targets kept) | FR-GRP-05 AC-16 |
+| graph.md FR-GRP-01 AC-69 (the fill, "4 or fewer", the ring-only 75 % rule) | changed: no fill is measured up to 14 drawn nodes (Plán and Rozpočet at depth 1, `#účty` and Den at depth 2, Paprsek 01 at depth 1, Den and Graf at depth 1 leave its lists' measure); above 14 (Plán at depths 2 and 3, Uzel 01-a at depths 1 and 2, Třicítka, Rozcestník at depths 1 and 2) R257's Fill row: the capped room, or part five's measure after the fallback (AP-2332); below 288 px AP-2331; the 75 % rule and the "4 or fewer" sentence go | D-2944, D-2949, D-2950 (D-2935, D-2939 reversed) | FR-GRP-01 AC-74, AC-75 |
+| FR-GRP-01 AC-70 (1), (3), (4) | changed: the same angles and order; the radii by R257 (a circle where no cap binds); (3) with `RING_SHARE` as a cap | D-2944 | FR-GRP-01 AC-74 |
+| FR-GRP-01 AC-70 (2) ("`ry` > `rx` in the panel, `rx` > `ry` in the full view") | retired | D-2944 | FR-GRP-01 AC-75 |
+| FR-GRP-01 AC-70 (5) (re-spaced "on the same `rx` and `ry`") | changed: on the radii a fresh layout gives for 10 | D-2958 | FR-GRP-01 AC-79 (2) |
+| FR-GRP-01 AC-52 (1)…(3) (part four's ring, already read with R254) | changed: read with R257 | D-2944 | FR-GRP-01 AC-74 |
+| FR-GRP-01 AC-20 (the ring of 10 after Osamělá joins, per AF-3) | changed: on a fresh layout's radii; Osamělá in its ring slot | D-2958 | FR-GRP-01 AC-79 (2) |
+| graph-panel.md FR-GRP-01 AC-39 ("the other nodes keep their positions", "Osamělá starts within 100 px of Plán") | changed: the ring re-spaces on a fresh layout's radii; the centre stays | D-2958 | FR-GRP-01 AC-79 (2) |
+| graph-panel.md FR-GRP-01 AC-43 (the fit at 240 px) | unchanged wording; read with D-2956 (only the height binds below 260 px) | D-2956 | FR-GRP-01 AC-75 (5) |
+| android-graph.md FR-GRP-01 AC-64 ("the same module and constants") | unchanged wording (D-2947: no phone-only constant); its "R245 holds" reads with R257 | D-2947 | FR-GRP-01 AC-80 |
+| android-graph.md FR-GRP-01 AC-66 ("still tiles on a re-spaced ring") | unchanged wording; read with D-2958 | D-2958 | FR-GRP-01 AC-79 |
+| FR-GRP-01 AC-19, AC-54, AC-71, AC-72; FR-GRP-05 AC-10, AC-13, AC-14 | unchanged wording; they must pass on GL's layout (AC-72 (2)'s "AC-69 holds at 480 px" reads AC-69 as changed above; AC-14 through AP-2325) | D-2944, D-2945 | — |
+| NFR-PERF-11 AC-2 | unchanged; reports GL's layout time | — | NFR-PERF-11 AC-6 |
+| Contract §20.4.3 rules 4, 6, 7, 10 | rewritten in §21 (the contract, not a criterion) | D-2944, D-2945 | R257, R258 |
+
+**Tests** (D-2941: every test whose assertions or drive helpers depend on positions, by layer)
+
+| Layer | File | Cases | Change |
+| --- | --- | --- | --- |
+| L1 | `app/test/graph_gp_model.ac.test.ts` | `fr_grp_01_ac69_…` (the fill measure on rings, the ring-only 0.75) | changed per AC-69's row |
+| L1 | same | `fr_grp_01_ac70_…` (hand `ringRadii` values 376 × 262, count independence, `RING_SHARE` as a share) | changed: natural radius, caps and aspect; (2) deleted; (5) per D-2958 |
+| L1 | same | `fr_grp_01_ac71_…`, `fr_grp_01_ac72_…` | re-run |
+| L1 | `app/test/graph_gr_model.ac.test.ts` | `fr_grp_01_ac52_…` (the ellipse fitted by R254's radii) | changed: R257 |
+| L1 | same | `fr_grp_01_ac54_…`, `fr_grp_05_ac10_…` | re-run |
+| L1 | `app/test/graph_layout.ac.test.ts` | `fr_grp_01_ac20_…_layout_keeps_positions` (the ellipse fit, Osamělá ≤ 210 px) | changed: a fresh layout's radii for 10 |
+| L1 | same | `fr_grp_01_ac19_…`, `fr_grp_01_ac13_…_layout_keeps_the_place`, `nfr_perf_11_ac2_…` (report) | re-run |
+| L1 | `app/test/graph_panel_model.ac.test.ts` | `fr_grp_01_ac43_…` (the fit at 240 px) | re-run, read with D-2956 |
+| L1 | `app/test/phone_graph.ac.test.ts` | `fr_grp_01_ac64_…` (the `layout()` call and its options), `fr_grp_01_ac63_…`, `fr_grp_03_ac12_…` (points chosen from positions) | re-run; AC-64's call keeps no phone option (D-2947) |
+| L1 | — | golden inputs `tests/fixtures/vaults/graph-golden/expected.json` | unchanged (results, not positions) |
+| L5 | `app/webkit/graph_gp_layout.ac.test.ts` | all ten: AC-69 ×2, AC-70, AC-71 ×2, AC-72 ×2, FR-GRP-05 AC-13 ×2, AC-14 | AC-69, AC-70 changed; the rest re-run |
+| L5 | `app/webkit/graph_gr.ac.test.ts` | AC-52, AC-54 ×2, FR-GRP-05 AC-10 ×3, AC-7 | AC-52 changed; the rest re-run |
+| L5 | `app/webkit/graph_live.ac.test.ts` | AC-20, AC-13 ("keeps its place") | AC-20 changed; AC-13 re-run |
+| L5 | `app/webkit/graph_panel_live.ac.test.ts` | AC-39 ×3 | changed per graph-panel.md AC-39's row |
+| L5 | `app/webkit/graph.ac.test.ts` | AC-19, FR-GRP-02 AC-6, FR-GRP-03 AC-2 ("keeps positions"), FR-GRP-05 AC-3 | re-run |
+| L5 | `app/webkit/graph_keyboard.ac.test.ts`, `graph_panel_keyboard.ac.test.ts` | FR-UX-03 AC-23, AC-32 (the expected focus sequence computed from positions) | re-run; the expected sequences are recomputed from the new positions by the arrow rule |
+| L5 | `app/webkit/graph_hover.ac.test.ts`, `graph_panel_hover.ac.test.ts`, `graph_gp_preview.ac.test.ts` | every case that hovers or clicks a node after a preview opened (FR-GRP-03 AC-14, FR-GRP-06 AC-17 (3) "pans so Rozpočet's mark is 100 px from the right edge", AC-18, AC-19, FR-LNK-12 AC-24, AC-25, FR-UX-03 AC-69 (5)) | re-run; a popover beside a node of a compact ring covers its neighbours more often, so a test closes it before the next node (D-2937 BP-12) |
+| L5 | `app/webkit/graph_panel.ac.test.ts` | FR-GRP-01 AC-43 ×2, FR-GRP-03 AC-6…AC-9, FR-GRP-06 AC-6…AC-8, FR-GRP-08 AC-6, FR-SYN-06 AC-39 (clicks and hovers at node centres) | re-run |
+| L5 | `app/webkit/graph_panel_gr.ac.test.ts` | FR-GRP-01 AC-54, AC-56 ×2, FR-GRP-03 AC-10, FR-LNK-12 AC-22 | re-run |
+| L5 | `app/webkit/graph_v094.ac.test.ts` | FR-GRP-01 AC-47…AC-49 (wheels at node centres and at an empty point), FR-GRP-06 AC-11, AC-12, FR-LNK-12 AC-21 (hover at node centres) | re-run |
+| L5 | `app/webkit/graph_gp_state.ac.test.ts`, `graph_panel_gp.ac.test.ts`, `bug_qag2_graph_panel.test.ts` | FR-SYN-06 AC-66 (the tour previews every kind of node), FR-UX-03 AC-69 (Tab to Plán's node), both bug cases (a click on a neighbour) | re-run |
+| L5 | `app/webkit/graph_themes.ac.test.ts`, `graph_panel_themes.ac.test.ts`, `graph_panel_themes_g3.ac.test.ts` | FR-UX-05 AC-15, AC-16, AC-18, FR-TAG-05 AC-9 (axe contrast over a new picture) | re-run |
+| L5 | `app/webkit/bug_112g_fr_grp_01_panel_graph_is_never_drawn_at_a_stale_height.test.ts` | its height and fit check | re-run |
+| L5 | helpers `app/webkit/graph-helpers.ts`, `graph-panel-helpers.ts` | node-point and empty-point finders | changed if a finder assumed the canvas filled |
+| L5p | `app/webkit/phone_graph_touch.ac.test.ts` | AC-63, AC-64 (with D-2938 BP-18's tolerance), FR-GRP-03 AC-11…AC-13, FR-GRP-06 AC-13, FR-UX-04 AC-14 | re-run |
+| L5p | `app/webkit/phone_graph.ac.test.ts` | AC-62, AC-66 | re-run; AC-66 read with D-2958 |
+| L5p | `app/webkit/phone_graph_sheets.ac.test.ts` | FR-GRP-06 AC-14, AC-15, FR-GRP-07 AC-7 (taps a node the sheet may cover, D-3036 BP-4) | re-run |
+| L5p | `app/webkit/phone_graph_quality.ac.test.ts`, `phone_graph_gp.ac.test.ts` | FR-GRP-05 AC-12, FR-SYN-06 AC-65's tour; FR-GRP-02 AC-47 | re-run |
+| L5p | helper `app/webkit/phone-graph-helpers.ts` | tap points | changed if needed |
+| L6 | `app/e2e/graph.ac.test.ts` | FR-SYN-06 AC-38 (clicks five nodes by element in turn; popovers on a compact ring), FR-GRP-01 AC-20 (an external edit re-spaces the ring) | re-run; AC-20 changed with its criterion |
+| L6 | `app/e2e/graph_panel.ac.test.ts` | FR-SYN-06 AC-39 (clicks every kind of node by element), FR-GRP-01 AC-39 | re-run |
+| L6 | `app/e2e/graph_gp.ac.test.ts`, `graph_gr.ac.test.ts` | FR-SYN-06 AC-66, FR-UX-03 AC-69; FR-SYN-06 AC-62 | re-run |
+| L6 | `app/e2e/nfr_perf_11_graph.ac.test.ts`, `nfr_perf_11_graph_panel.ac.test.ts` | NFR-PERF-11 AC-1, AC-3 (layout time) | re-run, reported (AC-6 (2)) |
+| LA | `app/e2e-android/android_graph.ac.test.ts` | FR-GRP-01 AC-63 (the swipe's start and the pinch's centre on the canvas, "every mark moves"), FR-GRP-06 AC-15 and FR-NAV-03 AC-20 (`tapNode` at the mark's on-screen centre: Rozpočet, Jana), FR-GRP-07 AC-7 | re-run |
+| LA | `app/e2e-android/android_graph_sync.ac.test.ts`, `android_graph_gp.ac.test.ts` | FR-SYN-06 AC-65 (taps six nodes then Jana; the preview sheet covers the canvas's lower part); FR-GRP-02 AC-47 (taps Rozpočet) | re-run |
+| LA | `app/e2e-android/nightly_android_graph.ac.test.ts` | NFR-PERF-11 AC-5 | re-run, reported |
+
+Expected not to change (the test author confirms with `./verify coverage`): FR-GRP-01 AC-1…AC-18, AC-21…AC-51, AC-53, AC-55…AC-68, AC-73 apart from the re-runs above; FR-GRP-02, -03, -06, -07, -08 and FR-LNK-12 criteria apart from the re-runs above; views.md part seven, `views_graph*.ac.test.ts`, `nfr_perf_11_views_graph.ac.test.ts` and NFR-PERF-11 AC-4 (`layoutAmong`, D-2955).
+
+## Trace (part six): requirement → criteria
+
+| Requirement | Criteria | Decisions and points |
+| --- | --- | --- |
+| FR-GRP-01 | AC-74…AC-80 (7) | D-2944…D-2958, D-2960…D-2963, D-2965…D-2967, D-913, D-2924, D-2940; AP-2325…AP-2328, AP-2330…AP-2332 |
+| FR-GRP-05 | AC-16, AC-17 (2, one manual) | D-2912, D-2923, D-2946, D-2960, D-2961, D-2964; AP-2325, AP-2326, AP-2329 |
+| NFR-PERF-11 | AC-6 (1) | D-2952, D-2953, D-2940, D-59, D-2968; AP-2333 |
+
+**10 new criteria** (9 automated, 1 manual). T2: FR-GRP-01 AC-74…AC-80, FR-GRP-05 AC-16. No T1: GL writes nothing.
+
+## Points for the owner (part six; AP-2325…AP-2333)
+
+All accepted as recommended on 2026-12-11 ("Accept all"): AP-2325…AP-2333 are D-2960…D-2968 in order (BRD v1.401).
+
+| # | Issue | Recommendation | Alternatives | Affects |
+| --- | --- | --- | --- | --- |
+| AP-2325 | **The 1.4 aspect limit against the panel's label target (a contradiction).** D-2944 caps the ring at 1.4 : 1 and keeps the label targets (D-2912, D-2923); plan §2.1.4 lets a capped ring's other radius grow only "up to its own cap and the aspect limit". In the 288 px panel the width cap is about 66 px for Plán's depth-1 labels (up to 16 characters), so the ring could be at most about 66 × 92 px, and two neighbouring labels (`Rozpočet 2027`, `Zápis z porady`) would then meet: FR-GRP-05 AC-14 (every depth-1 label shown for Plán and Rozpočet at depth 1) would fail. 0.13.1 met it with a tall ring (`ry` about 255 px). The same happens on a 360 px phone, which has no target. | The aspect limit gives way to labels for rings, as D-2949 lets it for force layouts: when a cap shortened one radius and adjacent depth-1 footprints would be less than 8 px apart, the other radius grows to the smallest value that keeps them 8 px apart, up to its own cap, past 1.4 if it must. Small rings (the owner's case) are unaffected: their natural radius is below every cap. | Keep 1.4 as a hard limit and take Plán and Rozpočet at depth 1 off the panel's label target (FR-GRP-05 AC-14 changes; D-2923 amended); their labels give way by R243's priority rule. | R257 Aspect, FR-GRP-01 AC-75, FR-GRP-05 AC-14, AC-16 |
+| AP-2326 | **No fixture tests the ring's heavy slots.** Plan §2.1.5 puts h ≥ 2 heavy depth-1 nodes at slots ⌊j·n/h⌋. A ring has at most 14 drawn nodes, so h ≤ 2, and only when N is 12…14; the only such committed graph, `#účty` at depth 2 (n = 3), gives the same order as R121's. Domácnost at depth 1 has no heavy node. | A runtime set **Přístav** in the `graph-hubs` README, written by the tests that name it (like Třicítka): `Přístav` linking `Kotva`, `Maják`, `Bóje 1`…`Bóje 9`; Kotva links Bóje 1…5 and Maják; Maják links Bóje 6…9. Depth 1: 12 nodes, Kotva (7) and Maják (6) heavy, Maják in slot 5 instead of 1. | Test the slots in L1 on a hand-built model only (no fixture; FR-GRP-01 AC-76 (5), AC-80 and FR-GRP-05 AC-16 drop Přístav). | R258, FR-GRP-01 AC-75, AC-76, AC-80, FR-GRP-05 AC-16, fixture README |
+| AP-2327 | **The ring on a live update: order, slots and the deeper nodes.** D-2958 re-spaces the ring "on the radii a fresh layout gives for the new count", but not in which order (a new node's R121 place, or a heavy slot) and not what happens to the kept deeper nodes when the ring grows: a deeper node kept in place can end up inside the new ellipse, against R257's "deeper nodes outside". | The ring takes exactly a fresh layout's ring (radii, order and heavy slots). A kept deeper node that is still outside the new ellipse and at least 8 px from every ring footprint keeps its position; one that isn't is placed as a new node is (next to its first kept neighbour, outside the ring). Above 14 nothing changes (AC-20). | A change in the ring's count lays the whole graph out afresh and glides to it in ≤ 300 ms, as after a resize (D-2924): simpler, but every deeper node moves on each such edit. | R257 Live updates, FR-GRP-01 AC-79, graph-panel.md AC-39, android-graph AC-66 |
+| AP-2328 | **D-2957's "1.5 × `distance`" doesn't fit narrow canvases.** The three hub checks bind "in each view". The phone uses the full view's `distance` 140 (D-2923, D-2947), so five hubs must be 210 px apart around a centre on a room only 364 px wide (412 px phone): the hub ring is cut to about 136 px and adjacent hubs end about 160 px apart. In the 288 px panel (`distance` 72) adjacent hubs come to about 104 of the 108 px needed. Also not said: which panel and phone sizes "each view" means. | Check (a) "apart" in the full view at 1,440 × 980 and in the tall panel (400 × 1,250), where the room holds it; check (b) "own clusters" and (c) "shared leaves between" in the full view, the tall panel, the 288 px panel and on the phone at 412 × 915 and 360 × 800. Below 288 px (BP-3) none is required. | Keep (a) everywhere and let the phone pass the panel's `distance` 72 and `charge` −150 (android-graph AC-64's "same constants" changes; D-2947's no-phone-constant rule stays for `ringMin`), with the 288 px panel tuned by `HUB_ARC` until it holds. | FR-GRP-01 AC-77, AC-80, R259 |
+| AP-2329 | **Label targets for the new graphs.** D-2944 keeps R254's label targets but adds no graph; the owner's case (Tři sousedé) and the new ring Domácnost at depth 1 aren't in either list, and the tall panel isn't a target size. | Add Tři sousedé, Domácnost and Přístav, each at depth 1, to both lists, and the tall panel to the panel list's sizes (FR-GRP-05 AC-16): all are rings of short titles. Domácnost at depth 2 (47 nodes) stays out (R243 decides). | No new targets; GL's ACs check positions only. | R254, FR-GRP-05 AC-16 |
+| AP-2330 | **How a test proves "exactly 0.13.1's forces".** D-2954 promises identical positions without a heavy node, but the fill step now aims at the capped room, so final positions change wherever the room is more than 1.4 : 1. | Two checks: the force configuration equals 0.13.1's (every link `distance` at 0.6, every node `charge`), and on canvases where the capped room equals the room (820 × 640 full, 300 × 340 panel) the positions of the non-hub force graphs equal a golden file the test author records from 0.13.1's `layout()` with the red tests (`tests/fixtures/vaults/graph-hubs/expected/layout-0131.json`, a `Fixture-Change:` trailer). | The force configuration only, without golden positions. | R258 Hub mode, FR-GRP-01 AC-78 |
+| AP-2331 | **Force layouts below a 260 px canvas.** D-2956 keeps BP-3 ("only the height binds the camera") for every layout, but the capped room is defined from the shorter side: in the 240 px panel (room 188 px wide) it would be only 263 px tall, a small crowded drawing in a 576 px tall room. | Below a 260 px canvas width the width doesn't bind: the capped room is the room's height tall and that height ÷ 1.4 wide, centred, and may run past the canvas's sides; the fill measure checks the height only (≥ 80 %); the camera fits the height. | Cut the capped room from the narrow width (at most 1.4 × the width tall), labels hidden by the priority rule. | R257 Above 14, FR-GRP-01 AC-75 (5), graph-panel.md AC-43 |
+| AP-2332 | **The fill measure after the fallback.** Plan §3 states AC-69's new measure ("≥ 80 % of the capped room both ways") but not what is measured when the fill fell back to the room (D-2949). | After the fallback, part five's measure: at least 80 % of the canvas's width and height, inside it with the margin (below 260 px the height only); the layout reports which room it used (a flag the contract names), so the test knows which measure applies. | After the fallback only "inside the room", no coverage measured. | R257 Fill, FR-GRP-01 AC-69, AC-75 (3) |
+| AP-2333 | **NFR-PERF-11's budget for the layout alone.** Plan §6 sets "≤ 60 ms p95 in L1" for a 150-node layout (hub mode and the fallback included), but no decision says whether it fails a gate; AC-2 only reports the layout time. | Enforced: NFR-PERF-11 AC-6 fails the gate when a p95 is above 60 ms on the reference machine; the L6 and LA benchmarks stay as AC-1, AC-3 and AC-5 (225 ms, 1,500 ms), re-run and reported in the build's decision. | Report-only, like AC-2, with the numbers in the build's decision. | NFR-PERF-11 AC-6 |
+
