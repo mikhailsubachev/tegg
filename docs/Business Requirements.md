@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.401, for review                                            |
+| **Document status** | Draft v1.402, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -346,6 +346,7 @@
 | v1.398  | 2026-12-10 | The panel marks `graph-ready` in the Too many state: D-2943 |
 | v1.400  | 2026-12-11 | Slice GL, the graph's layout (owner's 0.13.1 feedback), `docs/plans/gl-graph-layout-plan.md`: D-2944…D-2946 (small graphs keep a natural size, hubs keep apart, one slice for the Mac and the phone released as 0.14.0) and D-2947…D-2959 (AP-2312…AP-2324, as recommended). v1.399 is slice AND-6's, on its branch |
 | v1.401  | 2026-12-11 | Slice GL ACs approved, `docs/acceptance/graph.md` part six: D-2960…D-2968 (AP-2325…AP-2333, as recommended) |
+| v1.402  | 2026-12-11 | Slice GL contract §21: D-2969…D-2972 (CP-1…CP-4 accepted) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2840,6 +2841,10 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2966 | Force layouts below a 260 px canvas (AP-2331, owner, 2026-12-11: "Accept all"; slice GL, `docs/acceptance/graph.md` part six) | Below a 260 px canvas width the width doesn't bind force layouts: the capped room is the room's height tall and that height ÷ 1.4 wide, centred, and may run past the canvas's sides; the fill measure checks the height only (≥ 80 %); the camera fits the height (D-2937 BP-3, D-2956) |
 | D-2967 | The fill measure after the fallback (AP-2332, owner, 2026-12-11: "Accept all"; slice GL, `docs/acceptance/graph.md` part six) | Above 14 drawn nodes, without the fallback the drawing lies inside the capped room and covers ≥ 80 % of its width and height; after the fallback (D-2949) part five's measure applies: ≥ 80 % of the canvas's width and height, inside it with the margin (below 260 px the height only). The layout reports which room it used (a flag named in contract §21), so a test knows which measure applies |
 | D-2968 | The layout's time budget is a gate (AP-2333, owner, 2026-12-11: "Accept all"; slice GL, `docs/acceptance/graph.md` part six) | NFR-PERF-11 AC-6 is enforced: it fails the gate when a p95 of `layout()` alone on a 150-node graph (no heavy node; hub mode; hub mode with the fallback forced) is above 60 ms on the reference machine (D-59). The L6 and LA benchmarks stay as NFR-PERF-11 AC-1, AC-3 and AC-5 (225 ms, 1,500 ms), re-run and reported in the build's decision |
+| D-2969 | When the fallback runs (GL CP-1, owner, 2026-12-11: "Accept all"; contract `docs/contracts/v1-graph.md` §21) | Also when a settled label footprint leaves the capped room (± 0.5 px), not only when a label loses its room; `settle` still searches the full room |
+| D-2970 | Force layouts below a 260 px canvas (GL CP-2, owner, 2026-12-11: "Accept all"; contract §21) | The capped room is the clamp, the fill target and `settle`'s search area; no fallback; the layout reports `capped` |
+| D-2971 | The hub ring's shape (GL CP-3, owner, 2026-12-11: "Accept all"; contract §21) | A circle of radius min(R_h, capX', capY') on the capped room × 0.75, not an ellipse cut per axis |
+| D-2972 | Where NFR-PERF-11 AC-6's 60 ms gate runs (GL CP-4, owner, 2026-12-11: "Accept all"; contract §21) | `graph_gl_perf.ac.test.ts` leaves `app-ui-test` and runs in its own push step `app-ui-perf` (browser lane, one worker) right after it; changes `qa.config.json` and `app/vitest.config.ts`. If it fails at random under the gate, it moves to the nightly gate on the reference machine with the owner's OK |
 | D-3000 | Graph on the phone: full screen only (AP-2400, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | The phone shows the local graph full screen on route `graph/<path>`, opened from the bottom bar's `Graph`; no right panel or note-page graph. The graph leaves the Android plan's §8; `graph_neighbourhood` and `graph_presets_get` join the Android command set |
 | D-3001 | Graph display on phone views (AP-2401, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | A `view: graph` tab shows as the Graph display on the phone (slice AND-5b), read-only like every phone view (D-2006): a tap selects and shows the preview sheet, only `Open` opens. Ends D-2891 when AND-5b is built; `graph_among` joins the Android command set |
 | D-3002 | Graph with no note (AP-2402, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | The bottom bar's `Graph` stays enabled; with no note shown and no last note (fresh install, new vault, last note gone) it opens an empty graph page `Open a note to see its graph.` with a `Search` button |
