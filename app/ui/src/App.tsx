@@ -1,6 +1,7 @@
 // The MS3 slice 3A shell (architecture §12, docs/contracts/ms3-shell.md): the frame with every designed page,
 // TBD placeholders for later phases (D-116), the command palette and shortcuts (FR-UX-03), themes (FR-UX-05),
 // the vault chooser (FR-VLT-01) and the launch landing (D-132). The note route is the slice 3B read view (D-117).
+import { docNoteScroller } from './phone/scroller';
 import { ShortcutsPage } from './pages/ShortcutsPage';
 import { resetMindmapViews } from './mindmap/mount';
 import { mapFullScreen, subscribeMapFullScreen } from './phone/fullScreen';
@@ -129,8 +130,9 @@ import { phoneConflictRows } from './phone/sync';
 import { syncEvents, syncIpc } from './ipc/sync';
 import { installTestHooks, nativeState, onNative, syncWindow } from './phone/native';
 import { phoneRouteOffered } from './phone/routes';
-import { PhoneGraphPage, graphHooks } from './phone/PhoneGraphPage';
-import { graphTarget, isGraphRoute, lastNoteOf, type Shown } from './phone/lastNote';
+import { PhoneGraphPage, graphHooks, type PhoneGraphNav } from './phone/PhoneGraphPage';
+import { noteTabHooks, type NoteTabState, type PhoneTabsHost } from './phone/NoteTabs.tsx';
+import { NOTE_TAB_COMMANDS } from './phone/noteTabs';
 import { PHONE_GRAPH } from './phone/commands';
 import { onResolved, setSystemDark, resolve as resolveTheme } from './theme/apply';
 import { VaultSwitcher } from './shell/Frame';
@@ -366,7 +368,7 @@ export function App() {
   const pendingScroll = useRef<number | null>(null);
   // The `id` of every note shown, so Back/Forward can follow a note renamed in the meantime (FR-NAV-03 AC-5).
   const knownIds = useRef(new Map<string, string>());
-  const centreScroll = () => document.querySelector('main')?.scrollTop ?? 0;
+  const centreScroll = () => docNoteScroller()?.scrollTop ?? 0;
   /** The note editor's caret on the page being left (Back returns with it). */
   const centreCaret = () => noteApi.current?.caret?.() ?? null;
   const pendingCaret = useRef<{ anchor: number; head: number } | null>(null);
@@ -709,7 +711,7 @@ export function App() {
   // Slice OL (v1-outline §3.4 step 6, §4): an outline jump's Back entry.
   useEffect(() => {
     setJumpHost({
-      main: () => document.querySelector('main'),
+      main: () => docNoteScroller(),
       caret: () => noteApi.current?.caret?.() ?? null,
       pushPlace: (from, to) => { history.current.pushPlace(from, to); browserNav.push(); setHistTick((n) => n + 1); },
     });
@@ -965,18 +967,8 @@ export function App() {
   // Slice AND-5a (android-graph §7.2, §11.2): the phone graph page's commands and `Graph`'s tap.
   const phoneGraphCommand = useRef<((id: string) => boolean) | null>(null);
   const phoneGraphStatus = useRef<(() => { types: string[] }) | null>(null);
-  const graphTap = useRef<(() => void) | null>(null);
-  // §4.5, §6.2 (D-3017): the note on screen becomes the vault's last note in private storage (Android only).
-  const lastSent = useRef<string | null>(null);
-  useEffect(() => {
-    if (!isAndroid() || !vault || !route) return;
-    const last = lastNoteOf({ route, path: objectPathOf(route), id: null });
-    if (!last) return;
-    const key = `${vault.path.normalize('NFC')}\n${last.path}`;
-    if (lastSent.current === key) return;
-    lastSent.current = key;
-    void ipc.androidLastNoteSet(last.path).catch(() => {});
-  });
+  // Slice AND-6 (android-note-tabs §4.2): the note tabs' state of the entry Back or Forward returns to.
+  const pendingTabs = useRef<NoteTabState | null>(null);
   const [graphTitle, setGraphTitle] = useState<{ route: string; title: string } | null>(null);
   // D-692: every way of opening a Tag object opens its tag page.
   useEffect(() => {
@@ -1044,10 +1036,12 @@ export function App() {
     phone: (id: string) => {
       // Menu opens the drawer, or closes it as the other ways do (the focus back on Menu; FR-NAV-04 AC-14, D-2477).
       if (id === 'phone.menu') { if (menuToggle.current) menuToggle.current(); else setDrawerOpen((o) => !o); return; }
-      // Slice AND-5a (§7.2, §11.2): `Graph`, and the graph page's controls while it is shown.
-      if (id === 'phone.graph') { graphTap.current?.(); return; }
+      // Slice AND-6 (android-note-tabs §8.1): the note tabs' commands.
+      if (NOTE_TAB_COMMANDS.includes(id) && noteTabHooks.command?.(id)) return;
+      // Slice AND-5a (§11.2): the graph page's controls while it is shown.
       if ((id.startsWith('phone.graph.') || PHONE_GRAPH.includes(id)) && phoneGraphCommand.current?.(id)) return;
-      const el = [...document.querySelectorAll<HTMLElement>(`[data-command="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0);
+      // A control in a hidden note tab is not the shown one (slice AND-6).
+      const el = [...document.querySelectorAll<HTMLElement>(`[data-command="${CSS.escape(id)}"]`)].find((e) => e.getClientRects().length > 0 && !e.closest('[hidden]'));
       el?.click();
     },
     phoneGraphStatus: () => phoneGraphStatus.current?.() ?? { types: [] },
@@ -1369,6 +1363,9 @@ export function App() {
       ...(w.__TEGG_TEST__ ?? {}),
       route: () => { const r = routeNow.current; return r ? (r.id === 'tag/<key>' ? `tag/${(r.param ?? '').normalize('NFC')}` : routeString(r).normalize('NFC')) : ''; },
       graphCamera: () => graphHooks.camera?.() ?? null,
+      // Slice AND-6 (android-note-tabs §4.3).
+      noteTab: () => noteTabHooks.state?.() ?? null,
+      noteTabFit: () => noteTabHooks.fit?.() ?? null,
       graphFirstCamera: () => graphHooks.first?.() ?? null,
     };
   }, []);
@@ -1682,9 +1679,39 @@ export function App() {
   }
 
   let body: React.ReactNode = null;
+  // Slice AND-5a, AND-6 (android-note-tabs §5.5): the phone's graph state (`graph.full`, D-2914) and its navigation, for
+  // the graph page and a note's Graph tab.
+  const phoneVp = vault?.path.normalize('NFC') ?? '';
+  const phoneGraphView = vault ? ui.vaults?.[phoneVp]?.graph?.full : undefined;
+  const setPhoneGraphView = (next: GraphViewStateDto) => updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [phoneVp]: { ...(u.vaults?.[phoneVp] ?? {}), graph: { ...(u.vaults?.[phoneVp]?.graph ?? {}), full: next } } } }));
+  const phoneGraphNav = (graphKey: string | null): PhoneGraphNav => ({
+    open: (n) => {
+      if (n.node.typeKey === 'tag') { void go({ id: 'tag/<key>', param: tagKey(n.node.tagKey ?? n.node.title) }, { heading: true }); return; }
+      if (n.node.typeKey === 'daily-note' && /^\d{4}-\d{2}-\d{2}$/.test(n.node.title)) { void go({ id: DAILY, param: n.node.title }, { heading: true }); return; }
+      if (n.node.path) void go({ id: 'note/<path>', param: n.node.path.normalize('NFC') }, { heading: true });
+    },
+    centre: (path) => { void go({ id: 'graph/<path>', param: path.normalize('NFC') }); },
+    replace: (path) => { if (graphKey !== null && shownRoute.current === graphKey) replaceRoute({ id: 'graph/<path>', param: path.normalize('NFC') }); },
+    back: () => { void step('back'); },
+  });
+  /** Slice AND-6 (android-note-tabs §4.2, §5): App's part of a note's tabs on the phone; the state lives on the entry. */
+  const phoneTabsOf = (): PhoneTabsHost | undefined => {
+    if (!phone || !vault) return undefined;
+    const entry = history.current.current();
+    const id = entry?.id;
+    return {
+      initial: entry?.tabs,
+      onState: (st) => { if (id !== undefined) history.current.setTabs(id, st); },
+      refresh,
+      onBacklinkOpen: (src, o) => openMention(src, o),
+      related: (p) => (panelRelatedProps ? { ...panelRelatedProps, path: p.normalize('NFC') } : null),
+      graph: { view: phoneGraphView, onView: setPhoneGraphView, nav: phoneGraphNav(null), fullScreen: (p) => { void go({ id: 'graph/<path>', param: p.normalize('NFC') }); } },
+    };
+  };
   const notePage = (path: string, key: string | number, daily?: DailyInfo, draftInfo?: DraftInfo) => (
       <NotePage
         key={key}
+        phoneTabs={phoneTabsOf()}
         apiRef={noteApi}
         created={!!draftInfo || justCreated.current === path || (!!daily && justCreated.current === `daily:${daily.date}`)}
         path={path}
@@ -1911,42 +1938,14 @@ export function App() {
   if (phone && vault) {
     // Slice AND-2 (android-phone §8): the phone frame instead of the title bar, sidebar, panel and palette.
     if (route && !phoneRouteOffered(route.id)) body = null;
-    // Slice AND-5a (android-graph §8): the phone's own graph page on `graph/<path>` and its empty page on `graph`.
-    if (route && isGraphRoute(route)) {
-      const vp = vault.path.normalize('NFC');
-      const graphKey = routeKey;
+    // Slice AND-5a (android-graph §8): the phone's own graph page on `graph/<path>` (slice AND-6, D-3061: no `graph`).
+    if (route?.id === 'graph/<path>' && route.param) {
       body = (
-        <PhoneGraphPage key={navKey} path={route.id === 'graph/<path>' && route.param ? route.param : null} heading={heading}
+        <PhoneGraphPage key={navKey} path={route.param} heading={heading}
           commandRef={phoneGraphCommand} statusRef={phoneGraphStatus}
-          view={ui.vaults?.[vp]?.graph?.full}
-          onView={(next) => updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [vp]: { ...(u.vaults?.[vp] ?? {}), graph: { ...(u.vaults?.[vp]?.graph ?? {}), full: next } } } }))}
-          nav={{
-            open: (n) => {
-              if (n.node.typeKey === 'tag') { void go({ id: 'tag/<key>', param: tagKey(n.node.tagKey ?? n.node.title) }, { heading: true }); return; }
-              if (n.node.typeKey === 'daily-note' && /^\d{4}-\d{2}-\d{2}$/.test(n.node.title)) { void go({ id: DAILY, param: n.node.title }, { heading: true }); return; }
-              if (n.node.path) void go({ id: 'note/<path>', param: n.node.path.normalize('NFC') }, { heading: true });
-            },
-            centre: (path) => { void go({ id: 'graph/<path>', param: path.normalize('NFC') }); },
-            replace: (path) => { if (shownRoute.current === graphKey) replaceRoute({ id: 'graph/<path>', param: path.normalize('NFC') }); },
-            back: () => { void step('back'); },
-            search: () => { void go({ id: 'search' }); },
-          }} />
+          view={phoneGraphView} onView={setPhoneGraphView} nav={phoneGraphNav(routeKey)} />
       );
     }
-    // §7.2 (D-2833, D-3004): `Graph` stays on a graph route, else opens the shown object's graph, else the last note's,
-    // else the empty page; no `nav_opened` (D-138).
-    graphTap.current = () => {
-      if (!route) return;
-      const shown: Shown = { route, path: objectPathOf(route), id: null };
-      const act = (to: ReturnType<typeof graphTarget>) => {
-        if (to.go === 'graph') void go({ id: 'graph/<path>', param: to.path });
-        else if (to.go === 'empty') void go({ id: 'graph' });
-      };
-      const first = graphTarget(shown, null);
-      if (first.go !== 'empty') { act(first); return; }
-      const from = routeKey;
-      void ipc.androidLastNoteGet().catch(() => null).then((last) => { if (shownRoute.current === from) act(graphTarget(shown, last ?? null)); });
-    };
     const today = localDate(Date.now());
     const hasFile = route?.id === 'note/<path>' || (isDaily && !!dailyFile);
     const sourceShown = () => !!document.querySelector('main .source-view');
@@ -1984,8 +1983,7 @@ export function App() {
           onSearch={actions.openSearch}
           onToday={() => { void go({ id: 'today' }); }}
           onNew={() => actions.newObject()}
-          onGraph={() => graphTap.current?.()}
-          current={route?.id === 'search' ? 'search' : isGraphRoute(route) ? 'graph' : isDaily && route?.param === today ? 'today' : null}
+          current={route?.id === 'search' ? 'search' : isDaily && route?.param === today ? 'today' : null}
           fullScreen={mapFull}
           notice={phoneNotice}
           mainName={(route?.id === 'note/<path>' || isDaily) && !noteShown ? undefined : pageName}
@@ -2016,10 +2014,9 @@ export function App() {
               {/* fit: inside the screen and the insets (android-phone §8; bug 195). */}
               {phoneMore && (
                 <PopupMenu label={t('phone.more')} anchor={phoneMore} fit onClose={() => setPhoneMore(null)} entries={[
-                  { kind: 'item', key: 'properties', command: 'phone.properties', content: <span className="menu-title">{t('phone.properties')}</span>,
-                    onChoose: () => { setPhoneMore(null); window.dispatchEvent(new CustomEvent('tegg:phone-properties')); } },
+                  // Slice AND-6 (§6, D-3063): no Properties item (the tab); the source view is shown on the Note tab.
                   { kind: 'item', key: 'source', command: 'note.toggleSource', content: <span className="menu-title">{t(sourceShown() ? 'phone.showFormatted' : 'phone.showSource')}</span>,
-                    onChoose: () => { setPhoneMore(null); actions.toggleSource(); } },
+                    onChoose: () => { setPhoneMore(null); noteTabHooks.command?.('phone.tab.note'); actions.toggleSource(); } },
                   // Slice AND-3 (android-edit §7.4): Pin / Unpin and Move to trash; a read-only note lists only the above
                   // (plus Pin for a note read-only by its NFD name, FR-FMT-12 AC-18).
                   ...((): MenuEntry[] => {

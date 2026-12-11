@@ -2,11 +2,7 @@
 // on top of ./phone-helpers.ts (AND-2's `startPhone`, `__TEGG_PLATFORM__ = 'android'`, the insets) and ./graph-helpers.ts
 // (the graph vault, its runtime hub, node keys, probes of the drawn SVG).
 //
-// The fake core answers §15.1's two Android-only commands (app/ui/test/fake-core.ts, `lastNotes`; RT-20, D-3035):
-// `android_last_note_set { path }` stores `{ path, id }` for the open vault when `path` is a vault file outside
-// `_templates/` and `.trash/` (the id from its frontmatter), else ignores it; `android_last_note_get` answers the stored
-// path if the file exists, else the file whose frontmatter `id` equals the stored id, else `null`. Both are reads for
-// "zero writes" (§2.3). `lastNote(vaultPath?)` reads the store.
+// Slice AND-6 (android-note-tabs §9, D-3061) removed §15.1's two last-note commands from the app and the fake core.
 //
 // Taps on the canvas are synthetic pointer events of type `touch` (§15.2): CDP touch on Chromium (the engine makes the
 // pointer events), dispatched `PointerEvent`s on WebKit. No AC outcome is asserted here except through `must` and the
@@ -43,7 +39,6 @@ export const HUB = {
 } as const;
 
 export type PresetsName = 'valid' | 'unknown-keys' | 'entries' | 'invalid-yaml' | 'newer-version';
-export type LastNote = { path: string; id: string | null };
 export type GraphPhoneOptions = PhoneOptions & {
   hub?: boolean;
   long?: boolean;
@@ -57,8 +52,6 @@ export type GraphPhoneOptions = PhoneOptions & {
   second?: boolean;
   /** Registers an empty new vault (`new-empty/.tegg/` only) as `Nový` in `dirs` and `recent`. */
   fresh?: boolean;
-  /** The last notes the fake's private storage holds at start, per vault path. */
-  lastNotes?: Record<string, LastNote>;
   /** Extra edits of the graph vault's files. */
   edit?: (files: Record<string, string>) => void;
 };
@@ -81,10 +74,7 @@ export function phoneGraphVault(o: { hub?: boolean; long?: boolean; presets?: Pr
   });
 }
 
-export type GraphPhoneHandle = PhoneHandle & {
-  /** The fake's stored last note for a vault (default: the graph vault), or null. */
-  lastNote(vaultPath?: string): Promise<LastNote | null>;
-};
+export type GraphPhoneHandle = PhoneHandle;
 
 /** `startPhone` on the graph vault (§15.2), region `en-US`, graph.md's clock. */
 export async function startPhoneGraph(page: Page, o: GraphPhoneOptions = {}): Promise<GraphPhoneHandle> {
@@ -104,11 +94,8 @@ export async function startPhoneGraph(page: Page, o: GraphPhoneOptions = {}): Pr
     uiState: o.uiState ?? uiGraph({ theme: o.theme, graph: o.graph, previewMode: o.previewMode }),
     ...o,
     vault,
-    lastNotes: o.lastNotes ?? {},
   });
-  return Object.assign(core, {
-    lastNote: (vaultPath = GRAPH_VAULT_PATH) => page.evaluate((v) => ((window as any).__teggLastNotes ?? {})[v] ?? null, nfc(vaultPath)) as Promise<LastNote | null>,
-  });
+  return core;
 }
 
 /** `graph/<path>` (NFC). */

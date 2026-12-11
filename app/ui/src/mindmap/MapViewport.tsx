@@ -1,6 +1,7 @@
 // Slice AND-2 (docs/contracts/android-phone.md §9.4; FR-MMP-02 AC-32…AC-36, D-2419): the read view's mindmap on the
 // phone. A header with `Map` / `List`, zoom out, zoom in, fit to width and full screen; the map area scrolls sideways
 // and the drawing is scaled from its top left. Scale and view are session state per block; nothing is stored.
+import { noteScroller } from '../phone/scroller';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n/catalog';
@@ -107,7 +108,7 @@ export function MapViewport({ title, map, list }: { title: string; map: ReactNod
         const base = target.current ?? { left: a.scrollLeft, top: full ? a.scrollTop : 0 };
         const sc = scrollAfterZoom(base, centre, p, next);
         target.current = sc;
-        const m = full ? null : a.closest('main');
+        const m = full ? null : noteScroller(a);
         const dy = sc.top - base.top;
         requestAnimationFrame(() => {
           a.scrollLeft = sc.left;
@@ -125,7 +126,7 @@ export function MapViewport({ title, map, list }: { title: string; map: ReactNod
   }, [full]);
   const s = scale ?? 1;
   const openFull = () => {
-    savedScroll.current = block.current?.closest('main')?.scrollTop ?? 0;
+    savedScroll.current = noteScroller(block.current)?.scrollTop ?? 0;
     setFull(true);
   };
   const closeFull = useCallback(() => {
@@ -134,7 +135,7 @@ export function MapViewport({ title, map, list }: { title: string; map: ReactNod
     // frames until it holds.
     let n = 0;
     const put = () => {
-      const m = block.current?.closest('main');
+      const m = noteScroller(block.current);
       if (!m) return;
       m.scrollTop = savedScroll.current;
       if (n++ < 10 && Math.abs(m.scrollTop - savedScroll.current) > 1) requestAnimationFrame(put);

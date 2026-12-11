@@ -2,6 +2,7 @@
 // block menu (FR-EDT-01 AC-3…AC-6), the slash menu (FR-EDT-03), the formatting toolbar and link field (FR-EDT-05),
 // `[[` and `#` autocomplete (FR-EDT-06, -15), block selection (FR-EDT-13) and paste notices (FR-EDT-14). The editor
 // itself is @tegg/editor; every visible text comes from the catalog (NFR-OTH-02).
+import { noteScroller } from '../phone/scroller';
 import { importOpen } from '../import/store';
 import { chipPinRequest } from '../pinned/editorDrag';
 import { startPinDrag } from '../pinned/drag';
@@ -89,7 +90,8 @@ export type EditorPaneApi = {
   /** 5A-2 (FR-CNV-01 AC-5, D-494): why `Turn into object` can't run now (a nested editor, a template, read-only), or null. */
   convertBlocked: () => string | null;
   /** Slice OL (v1-outline §3.4): the jump to a heading of `outline()` at `version`. 'stale' changes nothing. */
-  jumpToHeading: (version: number, pos: number) => 'ok' | 'stale';
+  /** Slice AND-6 (android-note-tabs §5.3, D-3056): `caret: false` places no caret and focuses nothing (no keyboard). */
+  jumpToHeading: (version: number, pos: number, o?: { caret?: boolean }) => 'ok' | 'stale';
   /** Esc in the outline's tree or card (R174, D-1618): the focus back to the body with its selection; no scroll moves. */
   refocus: () => void;
 };
@@ -464,7 +466,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       const root = wrap.current;
       if (!ed || !root || e.button !== 0 || e.shiftKey || e.metaKey || e.ctrlKey || e.altKey || !ed.editor.isEditable) return;
       const target = e.target instanceof Element ? e.target : null;
-      const main = root.closest('main');
+      const main = noteScroller(root);
       // Only the editor itself and the empty layout around it (its ancestors in `main`), never a sibling below it such as
       // Backlinks or a virtual Daily Note's sections.
       if (!target || !main || !main.contains(target) || !(root.contains(target) || target.contains(root))) return;
@@ -593,7 +595,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   const panelOpen = phone && !!(suggest || slash || linkField);
   useLayoutEffect(() => {
     if (!phone) return undefined;
-    const main = wrap.current?.closest('main') as HTMLElement | null;
+    const main = noteScroller(wrap.current);
     const keep = () => { const ed = edRef.current; if (ed && !ed.view.isDestroyed) keepCaretInView(ed.view, main); };
     if (!panelOpen || typeof ResizeObserver === 'undefined') return undefined;
     // Growth the commits below don't cause (fonts, images in a row) is caught when the observer fires.
@@ -607,7 +609,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   useLayoutEffect(() => {
     if (!phone) return;
     const ed = edRef.current;
-    if (ed && !ed.view.isDestroyed) keepCaretInView(ed.view, wrap.current?.closest('main') as HTMLElement | null);
+    if (ed && !ed.view.isDestroyed) keepCaretInView(ed.view, noteScroller(wrap.current));
   }, [panelOpen, suggest, slash, linkField]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ------------------------------------------------------------------ the phone (slice AND-3, android-edit §8, §9)
@@ -615,7 +617,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   const [barOn, setBarOn] = useState(false);
   useEffect(() => {
     if (!phone) return undefined;
-    const main = () => wrap.current?.closest('main') as HTMLElement | null;
+    const main = () => noteScroller(wrap.current);
     const caret = () => { const ed = edRef.current; if (ed && ed.view.hasFocus()) keepCaretInView(ed.view, main()); };
     const check = () => {
       const ed = edRef.current;
@@ -905,22 +907,24 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
 
   /** Slice OL (§3.4 steps 3, 5; CP-2): reveal, instant scroll to JUMP_TOP, the caret at the end of the heading's text and
    *  the focus in the body (a heading in a read-only block: focus only), the flash. Writes nothing. */
-  const jumpToHeading = (version: number, pos0: number): 'ok' | 'stale' => {
+  const jumpToHeading = (version: number, pos0: number, o?: { caret?: boolean }): 'ok' | 'stale' => {
     const ed = edRef.current;
     if (!ed) return 'stale';
     const pos = ed.headingPos(version, pos0);
     if (pos === null) return 'stale';
     if (ed.revealPos(pos)) invalidateTracker();
     const node = ed.view.state.doc.nodeAt(pos);
-    const main = host.current?.closest('main') as HTMLElement | null;
+    const main = noteScroller(host.current);
     const place = () => {
       const el = rendered(ed.view.nodeDOM(pos) as HTMLElement | null);
       if (!el || !main) return;
       const top = el.getBoundingClientRect().top - viewportTop(main);
       main.scrollTop = jumpTop(top, main.scrollTop, main.scrollHeight - main.clientHeight);
     };
-    (ed.view.dom as HTMLElement).focus({ preventScroll: true });
-    if (node?.type.name === 'heading') ed.editor.commands.setTextSelection(pos + node.nodeSize - 1); // a selection: no step
+    if (o?.caret !== false) {
+      (ed.view.dom as HTMLElement).focus({ preventScroll: true });
+      if (node?.type.name === 'heading') ed.editor.commands.setTextSelection(pos + node.nodeSize - 1); // a selection: no step
+    }
     place();
     requestAnimationFrame(place);
     const track = ed.trackPos(pos);
@@ -1490,7 +1494,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       const ed = edRef.current;
       if (!ed) return;
       const dom = ed.view.nodeDOM(posOfBlock(ed, index)) as HTMLElement | null;
-      const main = (ed.view.dom as HTMLElement).closest('main');
+      const main = noteScroller(ed.view.dom as HTMLElement);
       if (!dom || !main) return;
       // Room below, so the block can sit at the top of a short note (FR-TSK-08 AC-2).
       const host = (ed.view.dom as HTMLElement).closest<HTMLElement>('.editor-host') ?? (ed.view.dom as HTMLElement);

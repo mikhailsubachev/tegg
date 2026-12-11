@@ -291,25 +291,6 @@ pub(crate) async fn android_window(app: AppHandle, dark: bool) -> Result<WindowS
     })
 }
 
-// ---------------------------------------------------------------- the last note (android-graph §2.2, D-3030)
-
-/// android-graph §2.2, §6.2 (FR-GRP-01 AC-58; D-3017, D-3030): records the phone's last note in the vault's
-/// machine-local `last-note.json`; ignored unless `path` is an indexed object outside `_templates/` and `.trash/`.
-/// Never touches the vault.
-#[tauri::command]
-pub(crate) async fn android_last_note_set(app: AppHandle, path: String) -> Result<(), IpcError> {
-    let state = app.state::<AppState>();
-    crate::core(&state)?.record_last_note(&path);
-    Ok(())
-}
-
-/// The stored last note if it is still indexed (followed by `id` after an external rename), else null. Never writes.
-#[tauri::command]
-pub(crate) async fn android_last_note_get(app: AppHandle) -> Result<Option<crate::dto::LastOpenedDto>, IpcError> {
-    let state = app.state::<AppState>();
-    Ok(crate::core(&state)?.last_note().map(|(path, id)| crate::dto::LastOpenedDto { path, id }))
-}
-
 // ---------------------------------------------------------------- recovery copies and the keyboard (android-edit §2.2)
 
 /// The open vault's on-disk root (`NoVault` when none is open) and the recovery folder `<files_dir>/recovery/`.

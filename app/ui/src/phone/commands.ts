@@ -4,6 +4,7 @@
 import type { Command, ShellContext } from '../shell/commands';
 import { pageCommandIds } from './contentCommands';
 import { isAndroid } from '../platform';
+import { noteTabCommandsOffered } from './noteTabs';
 
 /** The frame's commands, new or kept (`goto.type:<key>` stands for each type entry). */
 export const PHONE_FRAME_COMMANDS: readonly string[] = [
@@ -15,8 +16,6 @@ export const PHONE_FRAME_COMMANDS: readonly string[] = [
   'vault.recent.9', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system', 'theme.light', 'theme.dark',
   'mindmap.showMap', 'mindmap.showList', 'mindmap.zoomIn', 'mindmap.zoomOut', 'mindmap.fit', 'mindmap.fullScreen',
   'mindmap.closeFullScreen', 'android.openSettings',
-  // Slice AND-5a (docs/contracts/android-graph.md §11.2): the bottom bar's Graph.
-  'phone.graph',
 ];
 
 /** RA11: commands not listed on the phone (exact ids; an entry ending in `*` is a prefix). */
@@ -51,6 +50,8 @@ export const PHONE_GRAPH: readonly string[] = ['graph.depth1', 'graph.depth2', '
 export function phoneHidden(id: string): boolean {
   if (id === 'inbox.open' || /^board\..*(fold|collapse|expand)/i.test(id)) return false;
   if (PHONE_GRAPH.includes(id)) return false;
+  // Slice AND-6 (android-note-tabs §8.2): the Links tab's Related shows `Show linked notes`.
+  if (id === 'related.toggleLinked') return false;
   if (PHONE_EDIT.some((e) => id === e || id.startsWith(`${e}:`))) return false;
   return PHONE_HIDDEN_COMMANDS.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
 }
@@ -133,25 +134,50 @@ function own(ctx: ShellContext): Command[] {
     'phone.conflictMerge.cancel': 'conflicts.cancel', 'phone.notice.undo': 'save.undo',
     'attachment.download:': 'cmd.attachment.download', 'phone.conflict.keepFile:': 'cmd.conflict.keepFile', 'phone.conflict.trashFile:': 'cmd.conflict.trashFile',
     'sync.confirm': 'cmd.sync.confirm', 'sync.cancel': 'cmd.sync.cancel',
-    'read.fold:': 'cmd.phone.fold', 'read.openEmbed:': 'cmd.phone.openEmbed', 'board.openCard:': 'cmd.phone.openCard', 'board.openSource:': 'cmd.phone.openSource', 'views.tab:': 'cmd.phone.viewTab', 'board.toggleLane': 'cmd.phone.foldLane' };
+    'read.fold:': 'cmd.phone.fold', 'read.openEmbed:': 'cmd.phone.openEmbed', 'board.openCard:': 'cmd.phone.openCard', 'board.openSource:': 'cmd.phone.openSource', 'views.tab:': 'cmd.phone.viewTab', 'board.toggleLane': 'cmd.phone.foldLane',
+    'phone.links.group:': 'cmd.phone.foldGroup' };
   const known = new Set(list.map((c) => c.id));
   for (const id of pageCommandIds()) {
     if (known.has(id)) continue;
     const title = Object.entries(titles).find(([k]) => id.startsWith(k))?.[1] ?? 'cmd.phone.more';
     list.push({ id, title, section: 'view', needsVault: true, run: p(id) });
   }
-  // Slice AND-5a (android-graph §11.2): `Graph` on every route with a vault; the graph page's controls on `graph/<path>`
-  // (a route with a centre), each running its control's tap through `actions.phone(id)`.
-  list.push({ id: 'phone.graph', title: 'cmd.phone.graph', section: 'navigate', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.('phone.graph'); } });
-  // The listing context's actions when a run gets none (the frame's runs pass theirs).
+  // Slice AND-5a (android-graph §11.2): the graph page's controls on `graph/<path>` (a route with a centre), each
+  // running its control's tap through `actions.phone(id)`; the listing context's actions when a run gets none.
   if (onGraphPage(ctx)) list.push(...graphCommands(ctx, (id) => (c) => { (a(c) ?? a(ctx))?.phone?.(id); }));
   if (route === 'note/<path>' || route === 'daily/YYYY-MM-DD' || route === 'today') {
-    list.push(
-      { id: 'phone.more', title: 'cmd.phone.more', section: 'view', needsVault: true, run: p('phone.more') },
-      { id: 'phone.properties', title: 'cmd.phone.properties', section: 'view', needsVault: true, run: p('phone.properties') },
-    );
+    list.push({ id: 'phone.more', title: 'cmd.phone.more', section: 'view', needsVault: true, run: p('phone.more') });
+  }
+  // Slice AND-6 (android-note-tabs §8.1; D-3061): the note tabs' commands on a route with tabs.
+  // A day has a file when the route carries its path (App's context, as for `note.markReviewed`).
+  const r = ctx.route;
+  const shown = route === 'note/<path>' ? `note/${r?.param ?? ''}` : route === 'daily/YYYY-MM-DD' || route === 'today' ? `daily/${r?.date ?? r?.param ?? ''}` : (route ?? '');
+  const hasFile = route === 'note/<path>' ? !!r?.param : !!r?.path;
+  const tabs = noteTabCommandsOffered(shown, hasFile);
+  // §8.2: `Show linked notes` is listed while the Links tab's Related shows its switch (its tap), not on every note.
+  if (tabs.length && relatedSwitchShown()) {
+    list.push({ id: 'related.toggleLinked', title: ctx.related?.showLinked ? 'cmd.related.hideLinked' : 'cmd.related.showLinked', section: 'view', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.('related.toggleLinked'); } });
+  }
+  // `phone.properties` (AND-2's frame command) now selects the Properties tab.
+  if (tabs.length) list.push({ id: 'phone.properties', title: 'cmd.phone.properties', section: 'view', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.('phone.tab.properties'); } });
+  // §5.3: the Note tab's type chip opens `type/<key>` (its tap).
+  if (tabs.length) list.push({ id: 'note.openType', title: 'cmd.phone.openType', section: 'navigate', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.('note.openType'); } });
+  for (const id of tabs) {
+    list.push({ id, title: TAB_TITLES[id], section: id.startsWith('phone.tab.') ? 'navigate' : 'view', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.(id); } });
   }
   return list;
+}
+
+const TAB_TITLES: Record<string, string> = {
+  'phone.tab.note': 'cmd.phone.tab.note', 'phone.tab.properties': 'cmd.phone.tab.properties', 'phone.tab.outline': 'cmd.phone.tab.outline',
+  'phone.tab.links': 'cmd.phone.tab.links', 'phone.tab.graph': 'cmd.phone.tab.graph', 'phone.links.backlinks': 'cmd.phone.links.backlinks',
+  'phone.links.related': 'cmd.phone.links.related', 'phone.graph.fullScreen': 'cmd.phone.graph.fullScreen',
+};
+
+/** The Related sub-tab's `Show linked notes` switch is on screen (not in a hidden tab). */
+function relatedSwitchShown(): boolean {
+  if (typeof document === 'undefined') return false;
+  return [...document.querySelectorAll<HTMLElement>('[data-command="related.toggleLinked"]')].some((e) => !e.closest('[hidden]') && e.getClientRects().length > 0);
 }
 
 /** `graph/<path>`: the route `parseRoute` gives, or `graph` with a centre. */
@@ -187,7 +213,7 @@ const PHONE_REPLACES = new Set(['mindmap.showMap', 'mindmap.showList']);
 export function phoneCommands(list: readonly Command[], ctx: ShellContext = { vault: null, types: [], counts: {} }): Command[] {
   // AND-5a: on the graph page PHONE_GRAPH runs the phone page's controls (its own entries replace the desktop's).
   const graph = onGraphPage(ctx);
-  const kept = list.filter((c) => !phoneHidden(c.id) && !NO_PHONE_GOTO.has(c.id) && !PHONE_REPLACES.has(c.id) && !(graph && PHONE_GRAPH.includes(c.id)));
+  const kept = list.filter((c) => !phoneHidden(c.id) && c.id !== 'related.toggleLinked' && !NO_PHONE_GOTO.has(c.id) && !PHONE_REPLACES.has(c.id) && !(graph && PHONE_GRAPH.includes(c.id)));
   const ids = new Set(kept.map((c) => c.id));
   const out = [...kept];
   for (const c of own(ctx)) if (!ids.has(c.id)) out.push(c);

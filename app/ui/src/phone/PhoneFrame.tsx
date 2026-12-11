@@ -48,8 +48,8 @@ export function PhoneStartInsets(): null {
   return null;
 }
 
-// Slice AND-5a (android-graph §7.1): `graph` marks the Graph item on both graph routes.
-export type BarTab = 'search' | 'today' | 'graph' | null;
+// Slice AND-6 (android-note-tabs §6, D-3041): the bar's items are Menu, Search, New and Today; no Graph item.
+export type BarTab = 'search' | 'today' | null;
 
 export function PhoneFrame(props: {
   canBack: boolean;
@@ -65,8 +65,6 @@ export function PhoneFrame(props: {
   onToday: () => void;
   /** Slice AND-3 (android-edit §10.3): `New` opens the type sheet. */
   onNew: () => void;
-  /** Slice AND-5a (android-graph §7.2): `Graph` opens the shown object's graph, the last note's, or the empty page. */
-  onGraph: () => void;
   current: BarTab;
   /** A full-screen map hides the bottom bar too (§8.2). */
   fullScreen: boolean;
@@ -204,7 +202,7 @@ export function PhoneFrame(props: {
     return () => clearTimeout(h);
   }, [running]);
   const showBar = !native.keyboard && !props.fullScreen;
-  const tab = (name: 'Menu' | 'Search' | 'New' | 'Graph' | 'Today', key: string, icon: string, cmd: string, extra: Record<string, unknown>, onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void) => (
+  const tab = (name: 'Menu' | 'Search' | 'New' | 'Today', key: string, icon: string, cmd: string, extra: Record<string, unknown>, onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void) => (
     <button type="button" className="phone-tab" data-command={cmd} onClick={onClick} aria-label={t(key)} {...extra}>
       <Icon name={icon} />
       <span className="phone-tab-label" aria-hidden="true">{t(key)}</span>
@@ -244,7 +242,6 @@ export function PhoneFrame(props: {
           {tab('Menu', 'phone.menu', 'sidebar', 'phone.menu', { 'aria-haspopup': 'dialog', 'aria-expanded': props.menuOpen, ref: menuButton }, () => props.onMenu())}
           {tab('Search', 'phone.search', 'search', 'goto.search', props.current === 'search' ? { 'aria-current': 'page' } : {}, () => props.onSearch())}
           {tab('New', 'phone.new', 'plus', 'object.new', {}, () => props.onNew())}
-          {tab('Graph', 'phone.graph', 'graph', 'phone.graph', props.current === 'graph' ? { 'aria-current': 'page' } : {}, () => props.onGraph())}
           {tab('Today', 'phone.today', 'calendar', 'daily.today', props.current === 'today' ? { 'aria-current': 'page' } : {}, () => props.onToday())}
         </nav>
       )}

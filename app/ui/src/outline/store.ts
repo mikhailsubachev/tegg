@@ -13,7 +13,8 @@ export type OutlineSource = {
   tree: OutlineNode[];
   /** The rendered element of heading i, or the nearest rendered block holding it. */
   element(i: number): HTMLElement | null;
-  jump(i: number, version: number): 'ok' | 'stale';
+  /** Slice AND-6: `caret: false` on the phone's Outline tab (no caret, no keyboard). */
+  jump(i: number, version: number, o?: { caret?: boolean }): 'ok' | 'stale';
   refocus(): void;
   /** Recomputes the outline at once (a stale click, the end of a test hold). */
   refresh(): void;

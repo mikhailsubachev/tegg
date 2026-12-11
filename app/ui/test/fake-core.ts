@@ -104,8 +104,6 @@ export type FakeCoreHandle = FakeImportHandle & {
   files(): Promise<Record<string, string>>;
   /** The UI state the app stored through `ui_state_set` (machine-local, never in the vault). */
   uiState(): Promise<UiStateDto | null>;
-  /** Slice AND-5a (android-graph §15.1): the stored last note of a vault (default: the open vault's path), or null. */
-  lastNote(vaultPath?: string): Promise<{ path: string; id: string | null } | null>;
   /** URLs passed to `open_external` that the fake accepted (http, https, mailto; ms3-shell §11.1). */
   externalOpened(): Promise<string[]>;
   /** D-1511 (FR-NAV-03 AC-14, ms3-shell §12.2): what `nav_swipe_scroll` answers from now on (macOS's `Swipe between
@@ -298,10 +296,6 @@ export type FakeOptions = {
   /** D-1913: the core runs the default task views' migration (R202, §25.2) on the launch vault before the first command
    *  answers, and in `vault_open` / `vault_create`. Off by default, as in the app under `TEGG_TEST=1`. */
   taskViews?: boolean;
-  // ---------------------------------------------------------------- slice AND-5a (android-graph §15.1)
-  /** The last notes the phone's private storage holds at start, per vault path (NFC): `android_last_note_get` answers
-   *  from them, `android_last_note_set` stores into them (the store is `window.__teggLastNotes`). */
-  lastNotes?: Record<string, { path: string; id: string | null }>;
 };
 
 const REPO = resolve(import.meta.dirname, '../../..');
@@ -468,11 +462,6 @@ export async function installFakeCore(page: Page, vault: FakeVault | null, opts:
     version: (path) => page.evaluate((p) => (window as any).__teggFake.ver(p), path),
     files: () => ev(() => ({ ...(window as any).__teggFake.vault?.files }) as Record<string, string>),
     uiState: () => ev(() => (window as any).__teggFake.uiState as UiStateDto | null),
-    lastNote: (vaultPath) => page.evaluate((v) => {
-      const w = window as any;
-      const key = String(v ?? w.__teggFake?.path ?? '').normalize('NFC');
-      return (w.__teggLastNotes ?? {})[key] ?? null;
-    }, vaultPath ?? null) as Promise<{ path: string; id: string | null } | null>,
     externalOpened: () => ev(() => [...(window as any).__teggFake.external] as string[]),
     swipeScroll: (on) => page.evaluate((v) => { (window as any).__teggFake.swipeScroll = v; }, on),
     // 4C (ms4-jobs §11). Stub until 4C is built: no job runs, so the list stays empty.
@@ -629,7 +618,6 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     'query_view_usages', // slice Q2 (v1-views §2): read-only
     'index_path_by_id', // slice P (v1-previews §2): read-only
     'nav_swipe_scroll', // D-1511 (ms3-shell §12.2): reads the macOS setting
-    'android_last_note_get', 'android_last_note_set', // slice AND-5a (android-graph §2.3): private storage, never the vault
   ]);
   const opts = init.opts;
   const state = {
@@ -2718,28 +2706,6 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     },
   };
 
-  // Slice AND-5a (android-graph §15.1): the phone's last note per vault, in `window.__teggLastNotes` (tests may set it).
-  w.__teggLastNotes = JSON.parse(JSON.stringify(opts.lastNotes ?? {}));
-  const lastKey = () => String(state.path ?? '').normalize('NFC');
-  const idOfText = (text: string | undefined) => (text ? (/^---\n[\s\S]*?^id:\s*(\S+)\s*$[\s\S]*?^---$/m.exec(text)?.[1] ?? null) : null);
-  handlers.android_last_note_set = (a: any) => {
-    const p = String(a?.path ?? '').normalize('NFC');
-    const files = (state.vault?.files ?? {}) as Record<string, string>;
-    if (!p || p.startsWith('_templates/') || p.startsWith('.trash/') || !(p in files)) return null;
-    w.__teggLastNotes[lastKey()] = { path: p, id: idOfText(files[p]) };
-    return null;
-  };
-  handlers.android_last_note_get = () => {
-    const s = w.__teggLastNotes?.[lastKey()] as { path: string; id: string | null } | undefined;
-    if (!s) return null;
-    const f = (state.vault?.files ?? {}) as Record<string, string>;
-    if (s.path in f) return { path: s.path, id: s.id };
-    if (s.id) {
-      const hit = Object.keys(f).find((k) => k.endsWith('.md') && !k.startsWith('.trash/') && !k.startsWith('_templates/') && idOfText(f[k]) === s.id);
-      if (hit) return { path: hit, id: s.id };
-    }
-    return null;
-  };
   // Slice I2 (fake-import.ts): the import fake adds its commands to these.
   x.handlers = handlers;
   x.reads = READS;

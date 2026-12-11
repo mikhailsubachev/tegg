@@ -11,6 +11,7 @@ import { chipIcon } from '../links/icons';
 import { BacklinkChip } from '../links/BacklinksPanel';
 import { Icon, SYSTEM_DEFAULT } from '../shell/Icon';
 import { focusAfter } from './model';
+import { isPhone } from '../phone/layout';
 
 /** §3.4: `Loading…` only when the answer takes longer than this (NFR-PERF-08, D-1707). */
 const LOADING_AFTER = 300;
@@ -193,7 +194,7 @@ export function RelatedPanel({ path, showLinked, onToggleLinked, onOpen, onOwnSa
       <li key={e.path} className="related-entry" data-related-entry={e.path}>
         <BacklinkChip source={e.path} open={() => onOpen(e)}
           /* D-1755: an explicit link role (FR-NAV-05 AC-6 reads the focused chip as a link). */
-          href="#" role="link" tabIndex={0} className="chip link-chip kind-note" data-link-kind="note" data-icon={icon.def} data-command="panel.related.open"
+          href="#" role="link" tabIndex={0} className="chip link-chip kind-note" data-link-kind="note" data-icon={icon.def} data-command={isPhone() ? undefined : 'panel.related.open'}
           aria-label={e.title} aria-description={description} title={e.title} {...parts.attrs}>
           {parts.icon ?? <Icon name={icon.glyph} dataIcon={icon.def} size={13} />}
           {/* D-764: the title wraps inside the chip; the suffix moves to the next line whole. */}

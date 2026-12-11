@@ -68,12 +68,14 @@ export function useLinks(path: string, text: string): Map<string, LinkTargetDto>
   return links;
 }
 
-export function AttributePanel({ apiRef, text, type, types, path, editable, open = true, onToggle, otherOpen, onToggleOther, onCommit, onOpen, onOpenSource, onTag, onLeaveLast, variant, readOnlyReason: roReason }: {
+export function AttributePanel({ apiRef, text, type, types, path, editable, open = true, onToggle, otherOpen, onToggleOther, onCommit, onOpen, onOpenSource, onTag, onLeaveLast, variant, readOnlyReason: roReason, review }: {
   /** Slice AND-3 (android-edit §10.5, FR-EDT-07 AC-24, AC-25): the phone's `Properties` sheet: no collapse head, the
    *  read-only rows Type (a link to the type page), Title, Created and Modified, rows of at least 48 px, every control
    *  but a text input carrying `phone.prop:<key>`, Other properties shown without their button. The desktop passes
    *  nothing. */
-  variant?: 'sheet';
+  variant?: 'sheet' | 'tab';
+  /** Slice AND-6 (android-note-tabs §5.2): the Properties tab's `Review` row control (`ReviewCheck`). */
+  review?: React.ReactNode;
   /** Slice AND-3 (§7.1): why the sheet's controls are disabled (a read-only mode), for `aria-description`. */
   readOnlyReason?: string | null;
   /** 5A-1 (FR-TSK-08 AC-3, D-486): the Source chip opens its note at this note's embed. */
@@ -156,7 +158,8 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
     if (a && (!a.supported || a.readOnlyReason)) {
       return <span className="raw-value" tabIndex={0} aria-description={readOnlyReason(row)} data-user-content>{rawText(row.raw)}</span>;
     }
-    if (!editable) return <span className="value-text" data-user-content>{rawText(row.raw)}</span>;
+    // Slice AND-6 (§5.2, FR-EDT-07 AC-29): a read-only note's Properties tab shows its controls aria-disabled with the reason.
+    if (!editable && !(variant === 'tab' && roReason)) return <span className="value-text" data-user-content>{rawText(row.raw)}</span>;
     if (!a) {
       if (row.key === 'tags') return <TagsControl raw={row.raw} disabled={disabled} inputRef={ref} onTag={onTag} onValue={(v) => set('tags', v)} />;
       if (row.key === 'aliases') return <AliasesControl raw={row.raw} desc={desc} disabled={disabled} inputRef={ref} onNext={next} onValue={(v) => set('aliases', v)} />;
@@ -167,6 +170,7 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
           onValue={(v) => set('source', v)} />;
       }
       if (row.key === 'review') {
+        if (variant === 'tab' && review) return review;
         return <SelectControl name={row.label} desc={desc} raw={row.raw} invalid={invalidWhole} disabled={disabled} inputRef={ref}
           choices={[{ value: 'unreviewed', label: t('review.unreviewed') }, { value: 'reviewed', label: t('review.reviewed') }]} onValue={(v) => set('review', v)} />;
       }
@@ -203,7 +207,7 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
   // reason on every control.
   const box = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    if (variant !== 'sheet' || !box.current) return;
+    if ((variant !== 'sheet' && variant !== 'tab') || !box.current) return;
     box.current.querySelectorAll<HTMLElement>('.attr-row[data-key]').forEach((row) => {
       const key = nfc(row.getAttribute('data-key') ?? '');
       // A chip's remove button is not the row's control: a tap on `phone.prop:<key>` must open the choices, never
@@ -223,13 +227,16 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
       });
     });
     if (roReason) {
-      box.current.querySelectorAll<HTMLElement>('button, input, [role="checkbox"], [role="combobox"], [contenteditable]').forEach((el) => {
+      box.current.querySelectorAll<HTMLElement>('button, input, textarea, select, [role="checkbox"], [role="combobox"], [role="textbox"], [contenteditable]').forEach((el) => {
+        if (el.closest('a')) return;
         el.setAttribute('aria-disabled', 'true');
         el.setAttribute('aria-description', roReason);
       });
     }
   });
   const sheet = variant === 'sheet';
+  // Slice AND-6: the Properties tab's Other properties, expanded in place (never stored, FR-STO-07 AC-22).
+  const [tabOther, setTabOther] = useState(false);
   const data = doc.frontmatter?.data ?? {};
   const fixedRow = (key: string, label: string, value: React.ReactNode) => (
     <div key={key} className="attr-row attr-fixed" data-fixed={key}>
@@ -238,6 +245,62 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
     </div>
   );
   const stamp = (k: 'created' | 'modified') => (typeof data[k] === 'string' ? formatDateTime(data[k] as string) : rawText(data[k]));
+  if (variant === 'tab') {
+    // Slice AND-6 (android-note-tabs §5.2; FR-EDT-07 AC-27…AC-29, D-3053, D-3054, D-3064): the Properties tab's list:
+    // Type first (a link, no control), then the desktop panel's rows in its order, each a list item named by its label,
+    // then `Other properties (<n>)`. No `Add property`, `Change type…` or delete control.
+    const otherShown = tabOther || !editable;
+    const otherLabel = t('panel.otherButton', { count: otherCount });
+    return (
+      <ul ref={(el) => { box.current = el; }} role="list" aria-label={t('phone.properties.list')} className="attr-panel attr-panel-tab phone-properties" data-attribute-panel="">
+        <li data-row="type" aria-label={t('ts.type')} className="attr-row attr-fixed">
+          <span className="attr-label" data-row-label="">{t('ts.type')}</span>
+          <span className="attr-value" data-row-value="">
+            <a href="#" className="attr-type-link" data-command={`goto.type:${type.key}`} onClick={(e) => { e.preventDefault(); queryNav()?.go({ id: 'type/<type>', param: type.key }); }}>
+              <Icon name={typeIconName(type.key, type.icon)} dataIcon={type.icon ?? typeIconName(type.key, type.icon)} size={16} /><span data-user-content>{type.name}</span>
+            </a>
+          </span>
+        </li>
+        {model.rows.map((row, i) => {
+          const emptyRequired = row.required && row.validity.state === 'empty';
+          return (
+            <li key={row.key} className={`attr-row ${row.required ? 'required' : ''}`} data-key={row.key} data-attribute={row.key} data-row={row.key} aria-label={row.label}>
+              <span className="attr-label" data-row-label="" data-user-content={row.attr ? '' : undefined}>{labelIcon(row.attr)}{row.label}</span>
+              <span className="attr-value" data-row-value="" data-overdue={row.key === 'due' && overdue ? 'true' : undefined}>
+                {rowControl(row, i)}
+                {emptyRequired && editable && <span className="required-warning"><WarnIcon />{t('panel.required')}</span>}
+              </span>
+            </li>
+          );
+        })}
+        {otherCount > 0 && (
+          <li data-row="other" aria-label={otherLabel} className="attr-row attr-other">
+            <button type="button" className="other-props" aria-expanded={otherShown} data-row-label="" data-command="phone.prop:other"
+              onClick={() => { if (editable) setTabOther((o) => !o); }}>
+              <Icon name={otherShown ? 'chevron-down' : 'chevron-right'} size={12} />
+              {otherLabel}
+            </button>
+            {otherShown && (
+              <ul className="other-list" aria-label={t('panel.otherList')}>
+                {model.hidden.map((row, j) => (
+                  <li key={`h:${row.key}`} className={`attr-row ${row.required ? 'required' : ''}`} data-key={row.key} data-attribute={row.key} aria-label={row.label}>
+                    <span className="attr-label" data-user-content={row.attr ? '' : undefined}>{labelIcon(row.attr)}{row.label}</span>
+                    <span className="attr-value">{rowControl(row, model.rows.length + j)}</span>
+                  </li>
+                ))}
+                {model.other.map((o) => (
+                  <li key={o.key} className="attr-row" aria-label={o.key}>
+                    <span className="attr-label" data-user-content>{o.key}</span>
+                    <span className="attr-value value-text" data-user-content>{otherText(o.value)}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        )}
+      </ul>
+    );
+  }
   return (
     <section ref={box} className={`attr-panel${sheet ? ' attr-panel-sheet' : ''}`} data-attribute-panel="" aria-label={t('props.title')}>
       {sheet && (
@@ -264,10 +327,10 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
           const userNamed = !!row.attr;
           const emptyRequired = row.required && row.validity.state === 'empty';
           return (
-            <div key={row.key} className={`attr-row ${row.required ? 'required' : ''}`} data-key={row.key} data-attribute={row.key}
+            <div key={row.key} className={`attr-row ${row.required ? 'required' : ''}`} data-key={row.key} data-attribute={row.key} data-row={row.key}
               {...(sheet ? { role: 'group', 'aria-label': row.label } : {})}>
-              <span className="attr-label" title={row.attr?.description ?? undefined} data-user-content={userNamed ? '' : undefined}>{labelIcon(row.attr)}{row.label}</span>
-              <span className="attr-value" data-overdue={row.key === 'due' && overdue ? 'true' : undefined}>
+              <span className="attr-label" title={row.attr?.description ?? undefined} data-user-content={userNamed ? '' : undefined} data-row-label="">{labelIcon(row.attr)}{row.label}</span>
+              <span className="attr-value" data-row-value="" data-overdue={row.key === 'due' && overdue ? 'true' : undefined}>
                 {rowControl(row, i)}
                 {emptyRequired && editable && <span className="required-warning"><WarnIcon />{t('panel.required')}</span>}
               </span>

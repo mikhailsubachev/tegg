@@ -1,5 +1,6 @@
 // The embeds of one open note page (docs/contracts/ms4-embeds.md §6): the tree, the nested editors and their save
 // states. A small external store, because block embeds in the editor render in their own React roots (node views).
+import { docNoteScroller } from '../phone/scroller';
 import type { EmbedMode } from '@tegg/doc';
 import { ipc } from '../ipc/client';
 import type { LinkTargetDto, TypeDefDto, TypeDto } from '../ipc/types';
@@ -187,7 +188,7 @@ export function setScrollRestoring(f: (() => boolean) | null): void {
 
 /** Notes the first body block on screen and, once the change has painted, scrolls so it is where it was (D-456). */
 function keepOnScreen(): () => void {
-  const main = typeof document !== 'undefined' ? document.querySelector('main') : null;
+  const main = docNoteScroller();
   if (!main || main.scrollTop === 0 || scrollRestoring?.()) return () => {};
   const top = main.getBoundingClientRect().top;
   const blocks = [...main.querySelectorAll<HTMLElement>('.editor-host .ProseMirror > *, article.read-view > *')];
