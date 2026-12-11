@@ -21,7 +21,7 @@ The vault is a plain local folder on the phone, kept in step with the vault's Go
 
 The Mac keeps using the Google Drive desktop client (FR-SYN-01), as today.
 
-Not in this plan (§8): the graph (the full-screen graph came later as slice AND-5, D-3000), Related notes, editing queries and views, peer-to-peer sync.
+Not in this plan (§8): the graph (the full-screen graph came later as slice AND-5, D-3000), Related notes (the note tabs of slice AND-6 brought Backlinks, Related and the outline to the phone, D-3040), editing queries and views, peer-to-peer sync.
 
 ## 2. Where we are
 
@@ -93,7 +93,7 @@ A new layout for narrow screens, chosen by window width so the same build also s
 
 - one column; the sidebar becomes a drawer;
 - **a note opens as its own full-screen page**, never beside the sidebar (owner, 2026-11-20, on the first emulator screenshot: "we should open each note as a new tab/page"). Whether open notes are also kept as tabs to switch between is settled on the design boards;
-- no right panel (Backlinks, Graph, Related are out, §8);
+- no right panel (Backlinks, Graph, Related are out, §8; slice AND-6 shows them as note tabs, D-3040);
 - a bottom bar: sidebar, search, new object, today's daily note;
 - touch targets ≥ 44 pt (FR-UX-04);
 - light and dark themes (FR-UX-05), following the system setting.

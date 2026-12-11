@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.398, for review                                            |
+| **Document status** | Draft v1.399, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -344,6 +344,7 @@
 | v1.396  | 2026-12-10 | Real-app graph test fixes: D-2941 (L6 and LA tests brought to slice GP and the device) |
 | v1.397  | 2026-12-10 | Graph speed tests wait for their own load: D-2942 |
 | v1.398  | 2026-12-10 | The panel marks `graph-ready` in the Too many state: D-2943 |
+| v1.399  | 2026-12-11 | Slice AND-6 (note tabs on the phone; board `MobileGraph` section 1): D-3040…D-3048 (AP-2430…AP-2438 accepted) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2853,6 +2854,15 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3037 | The tap rule at 50 % (BP-15, owner, 2026-12-09: "Option (b)"; build 381a04d7) | In the graph fixture at about 50 % Graf has other marks within 30 px on every side, so FR-GRP-03 AC-12 checks at 50 % only that the nearest mark within 24 px wins; the 20 px and 30 px checks beside Graf run at 100 % and 250 % |
 | D-3038 | Outline test quarantined (owner, 2026-12-09: "Quarantine it") | `app/webkit/outline.ac.test.ts` `fr_edt_11_ac8_external_change_updates_the_outline` failed, then passed on a retry in two push gates (2026-11-24, 2026-12-09) under load, so the `flaky` check blocks every gate. It is tagged `@flaky` (test-strategy §8.4) until a fix of FR-EDT-11's outline after an external change, a separate task (issue #207) |
 | D-3039 | Two more flaky tests quarantined (owner, 2026-12-10: "Quarantine both") | `app/webkit/phone_edit_quality.ac.test.ts` `nfr_oth_02_ac27_strings_of_and3` (2026-12-08, 2026-12-09) and `app/webkit/pinned_targets.ac.test.ts` `fr_hom_02_ac17_trashed_targets_stay_pinned` (2026-12-07, 2026-12-09) failed, then passed on a retry in two push gates under load, so the `flaky` check blocked AND-5a's merge gate. Both are tagged `@flaky` (test-strategy §8.4) until fixed: issues #208, #209. With D-3038, three tests are quarantined, the limit |
+| D-3040 | Note tabs on the phone, one slice AND-6 (AP-2430, owner, 2026-12-11: "Accept all"; slice AND-6 plan, `docs/plans/and-6-note-tabs-plan.md`) | On a note the app bar holds five tabs between `Back` and `⋯`: Note, Properties, Outline, Links, Graph (board `MobileGraph` section 1). One slice after AND-5a; AND-5b (the Graph display on views) stays separate. Backlinks, Related and the outline leave the Android plan's §8; `index_related` joins the Android command set. `Find in note` moves into `⋯` |
+| D-3041 | The bottom bar back to four items (AP-2431, owner, 2026-12-11: "Accept all"; slice AND-6 plan, `docs/plans/and-6-note-tabs-plan.md`) | Menu, Search, New, Today. The `Graph` item of D-2833 and D-3000 ends, with its "last note's graph" rule; the graph is reached from the note's Graph tab |
+| D-3042 | An Outline tab on the phone (AP-2432, owner, 2026-12-11: "Accept all"; slice AND-6 plan, `docs/plans/and-6-note-tabs-plan.md`) | The phone has no room for the page-edge rail, so the outline returns as a tab; D-1675 stands on the Mac |
+| D-3043 | Under the title on the Note tab (AP-2433, owner, 2026-12-11: "Accept all"; slice AND-6 plan, `docs/plans/and-6-note-tabs-plan.md`) | Only the type chip; the `+N properties` strip (AND-3, board `Mobile` N6) and the Properties sheet (N15) end. All properties live in the Properties tab, editable in place where the note is editable |
+| D-3044 | The Links tab's first sub-tab (AP-2434, owner, 2026-12-11: "Accept all"; slice AND-6 plan, `docs/plans/and-6-note-tabs-plan.md`) | Always Backlinks; a note always opens on the Note tab |
+| D-3045 | The Graph tab's cap (AP-2435, owner, 2026-12-11: "Accept all"; slice AND-6 plan, `docs/plans/and-6-note-tabs-plan.md`) | 60 nodes, as D-2833; its Full screen page also 60 |
+| D-3046 | Opening a node from the Graph tab (AP-2436, owner, 2026-12-11: "Accept all"; slice AND-6 plan, `docs/plans/and-6-note-tabs-plan.md`) | Only the preview sheet's `Open`; no double-tap (D-2833) |
+| D-3047 | Boards N6 and N15 (AP-2437, owner, 2026-12-11: "Accept all"; slice AND-6 plan, `docs/plans/and-6-note-tabs-plan.md`) | Redrawn to the note tabs on board `Mobile` (light and dark) in one design commit |
+| D-3048 | Tabs only on notes (AP-2438, owner, 2026-12-11: "Accept all"; slice AND-6 plan, `docs/plans/and-6-note-tabs-plan.md`) | Type pages, queries, the Inbox, Search and a virtual day without a file keep their app bar; a day gets tabs once it has a file |
 
 ---
 
@@ -3125,7 +3135,7 @@ In `Meetings/2026-10-07 Weekly Sync.md` the original paragraph becomes `![[Send 
 
 | ID        | Requirement                                                                                                                                                                                                                                                                                                             | Pri |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- |
-| FR-GRP-01 | **Local graph** per object in the side panel and as a full view: the current object + linked objects up to depth N (default 1, adjustable 1–3). On the phone it is a full-screen page opened from the bottom bar's `Graph`, with no side panel (D-2833, D-3000). | M   |
+| FR-GRP-01 | **Local graph** per object in the side panel and as a full view: the current object + linked objects up to depth N (default 1, adjustable 1–3). On the phone it is the note's Graph tab with a full-screen page, with no side panel (D-2833, D-3000, D-3040, D-3041). | M   |
 | FR-GRP-02 | **Filter by object type:** a filter panel with a checkbox per type and "all / none" shows or hides nodes of the selected types. Every connection kind is always walked and drawn; there are no connection toggles (D-2832). There are no saved presets (D-2913): each graph view (side panel, full view, phone) keeps its latest depth and filters on this Mac or phone (D-2914). | M   |
 | FR-GRP-03 | **Click a node** selects it, highlights its neighbours and shows the preview (FR-GRP-06); **double-click opens** the object; ⌘-double-click opens it in a new tab. Follows the global "Object preview" setting (FR-LNK-12).                                                                                             | M   |
 | FR-GRP-04 | Global vault graph in v1.x (D-35), with the same type filters, icons and previews as the local graph.                                                                                                                                                                                                                   | C   |
