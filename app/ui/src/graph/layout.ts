@@ -7,7 +7,7 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
 import { sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
 import { collideRadius, markMode, MARK_GAP } from './marks';
-import { FILL_FROM, footprint, footRect, markRect, ringRadii, roomOf, ROOM_MARGIN, type Footprint, type Rect } from './room';
+import { FILL_FROM, footprint, footRect, markRect, ringRadii, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
 
 export type Point = { x: number; y: number };
 
@@ -45,6 +45,8 @@ export type LayoutOpts = {
   scale?: 'full' | 'panel';
   /** The room's margin; default ROOM_MARGIN[scale] (R254). */
   margin?: number;
+  /** Slice GL (§21.4.1), tests only: 'auto' (default), 'never' or 'always' run the fill step's fallback to the room. */
+  fallback?: 'auto' | 'never' | 'always';
 };
 
 /** §19.4.3: the ring's smallest radius (kept for `layoutAmong`, GR-2). */
@@ -335,4 +337,60 @@ export function separate(nodes: SimNode[], clamp: () => void) {
     clamp();
     if (!moved) break;
   }
+}
+
+// ------------------------------------------------------------------------------------------------ slice GL stubs
+// Slice GL (docs/contracts/v1-graph.md §21.3, §21.4; R258, R259; D-2944…D-2972): names and signatures only, so the red
+// tests compile and fail on behaviour. The build replaces these bodies.
+
+/** R259, D-2951: heavy = drawn degree ≥ HEAVY_MIN_LINKS and among the first max(1, ⌈HEAVY_SHARE × (N − 1)⌉). */
+export const HEAVY_MIN_LINKS = 6;
+export const HEAVY_SHARE = 0.1;
+/** R259, D-2952: repulsion × min(CHARGE_MAX, √d) in hub mode. */
+export const CHARGE_MAX = 4;
+/** R259, D-2952: link length factors and strengths in hub mode; LINK_STRENGTH is 0.13.1's strength of every link. */
+export const HUB_LINK = 2.5;
+export const LEAF_LINK = 0.6;
+export const LEAF_STRENGTH = 0.9;
+export const LINK_STRENGTH = 0.6;
+/** R259, D-2953: HUB_ARC = HUB_ARC_SHARE × distance per heavy depth-1 node. */
+export const HUB_ARC_SHARE = 2.2;
+
+/** §21.3: each drawn node's drawn degree. Stub. */
+export function drawnDegrees(_model: GraphModel): Map<NodeKey, number> {
+  throw new Error('drawnDegrees: not implemented (slice GL)');
+}
+/** §21.3, R258 Heavy (D-2951). Stub: no heavy node. */
+export function heavyNodes(_model: GraphModel): NodeKey[] {
+  return [];
+}
+export type ForceLink = { a: NodeKey; b: NodeKey; distance: number; strength: number };
+/** §21.3: the simulation's settings for a model and options. */
+export type ForceConfig = {
+  hubMode: boolean;
+  heavy: NodeKey[];
+  distance: number;
+  charge: number;
+  strength: Map<NodeKey, number>;
+  links: ForceLink[];
+  collide: Map<NodeKey, number>;
+  ticks: number;
+};
+/** §21.3. Stub. */
+export function forceConfig(_model: GraphModel, _opts?: LayoutOpts): ForceConfig {
+  throw new Error('forceConfig: not implemented (slice GL)');
+}
+/** §21.4.1: which room the fill step used. */
+export type LayoutFill = 'none' | 'capped' | 'room';
+export type LayoutInfo = {
+  fill: LayoutFill;
+  hubMode: boolean;
+  heavy: NodeKey[];
+  ring: (RingRadii & { slots: NodeKey[] }) | null;
+  hubRing: { radius: number; slots: NodeKey[] } | null;
+};
+/** §21.4.1. Stub: today's positions and an empty report. */
+export function layoutWithInfo(model: GraphModel, size: { width: number; height: number }, previous?: Map<NodeKey, Point>,
+  opts: LayoutOpts = {}): { positions: Map<NodeKey, Point>; info: LayoutInfo } {
+  return { positions: layout(model, size, previous, opts), info: { fill: 'none', hubMode: false, heavy: [], ring: null, hubRing: null } };
 }

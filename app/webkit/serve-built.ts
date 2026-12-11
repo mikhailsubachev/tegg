@@ -20,6 +20,10 @@ const REPO = path.resolve(APP, '..');
 
 /** App modules the tests import in the page. A test that needs another one adds it here. */
 export const EXPOSED = [
+  // Slice GL (docs/contracts/v1-graph.md §21.6): L5 and L5p call `buildModel` and `layoutWithInfo` in the page.
+  'src/graph/graphModel.ts',
+  'src/graph/layout.ts',
+  'src/graph/room.ts',
   'src/i18n/catalog.ts',
   'src/i18n/collate.ts',
   'src/mindmap/layout.ts',

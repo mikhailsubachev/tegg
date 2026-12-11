@@ -122,3 +122,41 @@ export function glide(from: Point, to: Point, ms: number): Point {
   const k = 1 - (1 - ms / GLIDE_MS) ** 3;
   return { x: from.x + (to.x - from.x) * k, y: from.y + (to.y - from.y) * k };
 }
+
+// ------------------------------------------------------------------------------------------------ slice GL stubs
+// Slice GL (docs/contracts/v1-graph.md §21.2; R257, R259; D-2944…D-2972): names and signatures only, so the red tests
+// compile and fail on behaviour. The build replaces these bodies and `ringRadii`'s signature.
+
+/** R259, D-2947: ringMin = clamp(RING_MIN_SHARE × the canvas's shorter side, RING_MIN_LO, RING_MIN_HI). */
+export const RING_MIN_SHARE = 0.25;
+export const RING_MIN_LO = 90;
+export const RING_MIN_HI = 140;
+/** R259, D-2948: the box gap between adjacent depth-1 footprints and between each and the centre's. */
+export const LABEL_CLEAR = 8;
+/** R259, D-2944, D-2949: the longer side (or radius) at most ASPECT_MAX × the shorter. */
+export const ASPECT_MAX = 1.4;
+/** D-2956, D-2966: below this canvas width (px) the width doesn't bind. */
+export const NARROW_WIDTH = 260;
+
+/** §21.2. Stub. */
+export function ringMin(_size: { width: number; height: number }): number {
+  throw new Error('ringMin: not implemented (slice GL)');
+}
+/** §21.2. Stub. */
+export function boxGap(_a: Rect, _b: Rect): number {
+  throw new Error('boxGap: not implemented (slice GL)');
+}
+/** §21.2, R257's capped room. Stub. */
+export function cappedRoom(_room: Rect, _size: { width: number; height: number }): Rect {
+  throw new Error('cappedRoom: not implemented (slice GL)');
+}
+/** §21.2. Stub. */
+export function ringClear(_ring: Footprint[], _rx: number, _ry: number, _centre?: Footprint): boolean {
+  throw new Error('ringClear: not implemented (slice GL)');
+}
+/** §21.2, the natural radius. Stub. */
+export function naturalRadius(_ring: Footprint[], _centre: Footprint, _lower: number): number {
+  throw new Error('naturalRadius: not implemented (slice GL)');
+}
+/** §21.2: R257's radii (the build gives `ringRadii` this result and the options `{ centre, lower, size }`). */
+export type RingRadii = { r: number; capX: number; capY: number; rx: number; ry: number };
