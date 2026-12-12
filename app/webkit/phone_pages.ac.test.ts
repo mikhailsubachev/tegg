@@ -26,7 +26,10 @@ test.use({ timezoneId: 'Europe/Prague' });
 
 const INBOX_NOW = '2026-10-14T12:00:00+02:00';
 const ISO = { dateTime: { date: 'iso', time: '24', week: 'region' } };
-const h1 = (page: Page) => appBar(page).getByRole('heading', { level: 1 });
+// Slice AND-6 (RA31, D-3048): a day with a file is a note with tabs, its title the shown tab page's h1; other pages keep
+// the app bar's (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the
+// app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner).
+const h1 = (page: Page) => appBar(page).getByRole('heading', { level: 1 }).or(page.locator('section[role="tabpanel"][data-note-panel]:not([hidden]) h1.note-title'));
 const h1Is = async (page: Page, text: string, ms = 3000) => (await eventually(async () => flat(await h1(page).first().innerText().catch(() => '')), (t) => t === text, ms));
 
 /** The Inbox on the phone: groups by their `h2` heading, each with its rows' lines (title first). */

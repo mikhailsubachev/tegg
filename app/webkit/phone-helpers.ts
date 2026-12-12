@@ -442,7 +442,10 @@ export async function controls(page: Page, scope?: Locator): Promise<Control[]> 
       const inText = !!e.closest('article p, article li, article td, article th, article blockquote, article h1, article h2, article h3, article h4, article h5, article h6, [data-note-body] p, [data-note-body] li, .read-view p, .read-view li, .read-view td');
       // Slice AND-5a (android-graph §15.2): graph nodes and pills use RA29's 24 px rule instead (FR-GRP-03 AC-12).
       const mapNode = role === 'treeitem' || !!e.closest('[role="tree"]') || !!e.closest('[data-graph-node]');
-      const row = !!e.closest('[data-query-result], [data-path], [data-board-card], [data-query-row], [data-pin-row], li, tr') && (role === 'link' || role === 'button' && !e.hasAttribute('data-command'));
+      // Slice AND-6 (android-note-tabs.md FR-UX-03 AC-70, D-3066): the Links tab's backlink and Related chips are rows of
+      // object lists, with no data-command on the phone.
+      const row = (!!e.closest('[data-query-result], [data-path], [data-board-card], [data-query-row], [data-pin-row], li, tr') && (role === 'link' || role === 'button' && !e.hasAttribute('data-command')))
+        || (role === 'link' && e.matches('a[data-link-kind]') && !!e.closest('section[data-note-panel="links"]'));
       // the hit area (FR-UX-04 AC-5): the box, or the 48 × 48 box around its centre when elementFromPoint at its corners
       // returns the control
       let hitW = r.width;
@@ -488,30 +491,52 @@ export async function sidewaysOverflow(page: Page): Promise<{ scrollWidth: numbe
   });
 }
 
-/** Text of the topmost block of `main`'s scroller (the first visible paragraph or heading). */
+// Slice AND-6 (RA32, contract §5): on a note with tabs the page's scroller is the shown tab panel, not `main` (AC-Test-Change:
+// slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with
+// note tabs (D-3040…D-3048); approved-by: owner).
+async function pageScroller(page: Page) {
+  return page.evaluateHandle(() => {
+    const panel = document.querySelector('section[role="tabpanel"][data-note-panel]:not([hidden])');
+    if (panel) return ([panel, ...panel.querySelectorAll('*')].find((x) => /(auto|scroll)/.test(getComputedStyle(x).overflowY)) ?? panel) as HTMLElement;
+    return ([...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) ?? null) as HTMLElement | null;
+  });
+}
+/** Text of the topmost block of the page's scroller (`main`, or the shown note tab panel; the first visible paragraph or
+ *  heading other than the note's title). */
 export async function firstVisibleBlock(page: Page): Promise<string> {
-  return page.evaluate(() => {
-    const m = [...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) as HTMLElement | undefined;
+  return (await pageScroller(page)).evaluate((m) => {
     if (!m) return '';
     const top = Math.max(m.getBoundingClientRect().top, 0);
     for (const b of m.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li') as NodeListOf<HTMLElement>) {
+      if (b.classList.contains('note-title')) continue;
       const r = b.getBoundingClientRect();
       if (r.bottom > top + 2) return (b.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 40);
     }
     return '';
   });
 }
-/** Scrolls `main` so that the block whose text starts with `text` is at its top. */
+/** Scrolls the page's scroller so that the block whose text starts with `text` is at its top. */
 export async function scrollBlockToTop(page: Page, text: string) {
-  await page.evaluate((t) => {
-    const m = [...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) as HTMLElement;
-    const b = [...m.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li')].find((e) => ((e as HTMLElement).innerText ?? '').trim().startsWith(t)) as HTMLElement | undefined;
+  await (await pageScroller(page)).evaluate((m, t) => {
+    if (!m) return;
+    const b = [...m.querySelectorAll('p, h1, h2, h3, h4, h5, h6, li')].find((e) => !e.classList.contains('note-title') && ((e as HTMLElement).innerText ?? '').trim().startsWith(t)) as HTMLElement | undefined;
     if (!b) return;
     m.scrollTop += b.getBoundingClientRect().top - m.getBoundingClientRect().top;
   }, text);
 }
-/** The scroll position of the visible `main`. */
-export const mainScroll = (page: Page) => page.evaluate(() => ([...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) as HTMLElement | undefined)?.scrollTop ?? -1);
+/** The scroll position of the page's scroller (the visible `main`, or the shown note tab panel). */
+export const mainScroll = async (page: Page) => (await pageScroller(page)).evaluate((m) => m?.scrollTop ?? -1);
+/** Scrolls the page's scroller by `by` (or to `to`); returns the new position. */
+export const scrollPage = async (page: Page, o: { by?: number; to?: number }) => (await pageScroller(page)).evaluate((m, oo) => {
+  if (!m) return -1;
+  if (typeof oo.to === 'number') m.scrollTop = oo.to; else m.scrollTop += oo.by ?? 0;
+  return m.scrollTop;
+}, o);
+/** The page's scroller as `verticalScrollers` names it. */
+export const pageScrollerName = async (page: Page) => (await pageScroller(page)).evaluate((e) => {
+  if (!e) return '';
+  return `${e.tagName.toLowerCase()}${e.getAttribute('aria-label') ? `[aria-label="${e.getAttribute('aria-label')}"]` : ''}${e.className && typeof e.className === 'string' ? `.${e.className.split(/\s+/).join('.')}` : ''}`;
+});
 
 /** Visible text of the elements matched in `scope`, in order. */
 export async function texts(loc: Locator): Promise<string[]> {
@@ -701,27 +726,60 @@ export async function tapText(page: Page, text: string, at: 'middle' | 'end' | '
  *  or selects `text` with `select`; the body keeps or gets the focus. */
 export async function setCaret(page: Page, text: string, offset: number | 'end' = 'end', o: { select?: boolean } = {}) {
   const body = await needBody(page);
+  // The text may span several text nodes (a tag or a mark splits it, D-3065); the focus never scrolls the page (the
+  // caller places the view first).
   const ok = await body.evaluate((root, [t, off, sel]) => {
     const want = t.normalize('NFC');
-    (root as HTMLElement).focus();
+    (root as HTMLElement).focus({ preventScroll: true });
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes: { node: Text; start: number }[] = [];
+    let all = '';
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const s = (node.textContent ?? '').normalize('NFC');
-      const i = s.indexOf(want);
-      if (i < 0) continue;
-      const r = document.createRange();
-      const at = off === 'end' ? i + want.length : i + (off as number);
-      if (sel) { r.setStart(node, i); r.setEnd(node, i + want.length); } else { r.setStart(node, at); r.collapse(true); }
-      const s2 = getSelection()!;
-      s2.removeAllRanges();
-      s2.addRange(r);
-      document.dispatchEvent(new Event('selectionchange'));
-      return true;
+      nodes.push({ node: node as Text, start: all.length });
+      all += (node.textContent ?? '').normalize('NFC');
     }
-    return false;
+    const i = all.indexOf(want);
+    if (i < 0) return false;
+    // the node holding global offset g: with `end`, the one holding the character before it; else the one after it
+    const pos = (g: number, end: boolean) => {
+      const len = (n: { node: Text }) => (n.node.textContent ?? '').normalize('NFC').length;
+      const hit = nodes.find((n) => (end ? n.start < g && g <= n.start + len(n) : n.start <= g && g < n.start + len(n))) ?? nodes[nodes.length - 1];
+      return { node: hit.node, off: g - hit.start };
+    };
+    const at = off === 'end' ? i + want.length : i + (off as number);
+    const r = document.createRange();
+    if (sel) {
+      const a = pos(i, false), b = pos(i + want.length, true);
+      r.setStart(a.node, a.off); r.setEnd(b.node, b.off);
+    } else {
+      const a = pos(at, off === 'end' || at === i + want.length);
+      r.setStart(a.node, a.off); r.collapse(true);
+    }
+    const s2 = getSelection()!;
+    s2.removeAllRanges();
+    s2.addRange(r);
+    document.dispatchEvent(new Event('selectionchange'));
+    return true;
   }, [text, offset, !!o.select] as const);
   assert.ok(ok, `"${text}" is in the note body (to place the caret)`);
   await sleep(50);
+}
+/** Taps a field where the field itself is hit: a value's chips (`chips-shown`) are drawn over part of it, and a tap on a
+ *  chip opens its target (slice AND-6, the Properties tab's fields in place, D-3065). Falls back to focusing it. */
+export async function tapField(page: Page, f: Locator) {
+  await f.scrollIntoViewIfNeeded().catch(() => undefined);
+  const pt = await f.evaluate((e) => {
+    const r = e.getBoundingClientRect();
+    const y = r.top + r.height / 2;
+    for (let x = r.right - 6; x > r.left + 2; x -= 8) {
+      const t = document.elementFromPoint(x, y);
+      if (t === e || (t && e.contains(t))) return { x, y };
+    }
+    return null;
+  });
+  if (pt) await page.touchscreen.tap(pt.x, pt.y);
+  else await f.focus();
+  await sleep(100);
 }
 /** The caret's block text and offset in it (from the DOM selection), and whether the selection is collapsed. */
 export async function caretInfo(page: Page): Promise<{ block: string; offset: number; collapsed: boolean; selected: string; inBody: boolean }> {

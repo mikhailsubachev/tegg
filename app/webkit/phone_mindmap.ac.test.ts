@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import {
   byTheDrag,
   B, INSETS, FRAME, PH, appBar, assertZeroWrites, bottomBar, desktopPage, eventually, fileStateOf, flat, isChromium, loadVault, main, mainName, must, nfc, phonePage,
-  pinch, rect, sleep, startDesktop, startPhone, systemBack, touchDrag,
+  pinch, rect, sleep, startDesktop, startPhone, systemBack, touchDrag, mainScroll,
 } from './phone-helpers';
 
 const MM_NOW = '2026-10-22T10:00:00+02:00';
@@ -183,6 +183,9 @@ test('fr_mmp_02_ac33_mindmap_zoom_on_the_phone_pinch', async ({ page, browserNam
 // ------------------------------------------------------------------------------------------------ FR-MMP-02 AC-34
 
 test('fr_mmp_02_ac34_mindmap_pan_and_full_screen', async ({ page }) => {
+  // the page's scroll is `mainScroll`'s: on a note with tabs the Note tab's panel scrolls, not `main` (RA32; AC-Test-Change:
+  // slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with
+  // note tabs (D-3040…D-3048); approved-by: owner)
   const core = await startPhone(page, { vault: mapVault(), route: 'note/Pages/Široká mapa.md', now: MM_NOW });
   const before = await fileStateOf(core);
   const fig = await must(figure(page, 'Široká'), 'figure "Mindmap: Široká"', 5000);
@@ -193,20 +196,20 @@ test('fr_mmp_02_ac34_mindmap_pan_and_full_screen', async ({ page }) => {
     await btn(fig, 'Zoom in').click();
     const ar = await rect(a);
     const l0 = await a.evaluate((e) => e.scrollLeft);
-    const m0 = await page.evaluate(() => ([...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) as HTMLElement).scrollTop);
+    const m0 = await mainScroll(page);
     await touchDrag(page, { x: ar!.x + ar!.width - 40, y: ar!.y + ar!.height / 2 }, -150, 0);
     await sleep(300);
     const l1 = await a.evaluate((e) => e.scrollLeft);
     assert.ok(byTheDrag(l1 - l0, 150), `a one-finger horizontal drag scrolls the map area by the drag (134…154 px, D-2452: ${l0} → ${l1})`);
     await touchDrag(page, { x: ar!.x + ar!.width / 2, y: ar!.y + ar!.height / 2 }, 0, -200);
     await sleep(300);
-    const m1 = await page.evaluate(() => ([...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) as HTMLElement).scrollTop);
+    const m1 = await mainScroll(page);
     assert.ok(m1 > m0 + 50, `a vertical drag scrolls the page (${m0} → ${m1})`);
     assert.equal(await a.evaluate((e) => e.scrollTop), 0, 'not the map');
   }
   // D-2460: the button is in view (a finger taps what it sees) before the note's scroll is recorded.
   await btn(fig, 'Open full screen').scrollIntoViewIfNeeded();
-  const scroll = await page.evaluate(() => ([...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) as HTMLElement).scrollTop);
+  const scroll = await mainScroll(page);
   await btn(fig, 'Open full screen').click();
   const dlg = await must(page.getByRole('dialog', { name: 'Mindmap: Široká' }), 'dialog "Mindmap: Široká"');
   assert.equal(await dlg.getAttribute('aria-modal'), 'true', 'modal');
@@ -233,7 +236,7 @@ test('fr_mmp_02_ac34_mindmap_pan_and_full_screen', async ({ page }) => {
   }
   await dlg.getByRole('button', { name: 'Close full screen' }).click();
   assert.equal(await eventually(() => page.getByRole('dialog', { name: 'Mindmap: Široká' }).count(), (c) => c === 0, 1000), 0, 'Close full screen closes it');
-  const s1 = await page.evaluate(() => ([...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) as HTMLElement).scrollTop);
+  const s1 = await mainScroll(page);
   assert.ok(Math.abs(s1 - scroll) <= 2, `back at the note's scroll position (${scroll} → ${s1})`);
   await btn(fig, 'Open full screen').click();
   await must(page.getByRole('dialog', { name: 'Mindmap: Široká' }), 'full screen again');

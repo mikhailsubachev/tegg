@@ -466,8 +466,11 @@ test('fr_syn_06_ac56_editing_tour_on_the_phone', async ({ page }) => {
   await sleep(1500);
   await assertZeroWrites(core, before, '(a) opening, tapping, the keyboard, panels without a choice');
   await goNote(page, 'Psaní');
-  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties sheet');
-  await systemBack(page);
+  // the Properties sheet became the Properties tab (D-3043): Back would leave the note, so the Note tab again (AC-Test-Change:
+  // slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with
+  // note tabs (D-3040…D-3048); approved-by: owner)
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
+  assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab again');
   assert.equal(await runById(page, 'object.new'), 'ok', 'the type sheet');
   await must(typeSheet(page), 'the type sheet');
   await systemBack(page);

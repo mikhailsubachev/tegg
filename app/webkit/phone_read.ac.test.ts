@@ -13,7 +13,7 @@ import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   B, PH, SMALL, appBar, assertZeroWrites, desktopPage, drawer, eventually, fileStateOf, flat, loadVault, longPress, main, mainName, moreButton, moreMenu, must, nfc,
-  notice, openDrawer, phonePage, phoneVault, rect, seen, sheet, sleep, startDesktop, startPhone, systemBack, barButton, firstVisibleBlock, ui,
+  notice, openDrawer, phonePage, phoneVault, rect, seen, sheet, sleep, startDesktop, startPhone, systemBack, barButton, firstVisibleBlock, ui, runById,
 } from './phone-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
@@ -173,7 +173,12 @@ test('fr_att_01_ac17_media_on_the_phone', async ({ browser }) => {
   await img.click();
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Záhon', 3000), 'Záhon', 'a tap on the image opens note/Images/Záhon.md (R76)');
   await must(main(page).getByRole('img', { name: 'Záhon' }), 'the object page shows the image');
-  await must(main(page).getByText('Media type'), 'and its attribute rows');
+  // its attribute rows are on the Properties tab: the Note tab keeps only the type chip (android-note-tabs.md FR-EDT-07
+  // AC-30; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's
+  // title on notes with note tabs (D-3040…D-3048); approved-by: owner)
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
+  await must(page.locator('section[role="tabpanel"][data-note-panel="properties"]:not([hidden])').getByText('Media type'), 'and its attribute rows');
+  assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab again');
   for (const name of ['Open in Preview', 'Reveal in Finder']) assert.equal(await page.getByRole('button', { name }).count(), 0, `no ${name}`);
   await systemBack(page);
   const card = main(page).locator('a, button, [role="link"], [role="button"]').filter({ hasText: 'Rozpočet' }).filter({ hasText: /\d+ pages?/ });

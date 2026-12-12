@@ -84,7 +84,11 @@ test('fr_grp_02_ac47_phone_sheet_without_presets', async ({ page }) => {
   assert.equal(await eventually(() => previewSheet(page).count(), (n) => n === 0, 2000), 0, '(3) then the preview sheet');
   await systemBack(page);
   assert.ok(await routeIs(page, core, `note/${nfc(P.plan)}`, 3000), '(3) then leaves the route');
-  // (4)
+  // (4) Back lands on Plán's Graph tab (D-3055), which asks for its graph once it is drawn: (4) counts from after that
+  // request (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app
+  // bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
+  let n0 = -1;
+  for (let i = 0; i < 20; i++) { const n = await callCount(core, 'graph_neighbourhood'); if (n === n0) break; n0 = n; await sleep(400); }
   const f4 = await callIndex(core);
   const r = await page.evaluate(async () => {
     try { const v = await (window as any).__TEGG_TEST__.run('graph.preset.apply'); return { threw: false, v: v === undefined ? 'undefined' : JSON.stringify(v) }; } catch (e) { return { threw: true, v: String((e as any)?.message ?? e) }; }

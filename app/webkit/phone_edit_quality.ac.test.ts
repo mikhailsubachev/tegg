@@ -202,7 +202,9 @@ test('fr_ux_08_ac30_talkback_while_editing', async ({ page, browser }) => {
   await p2.close();
   for (const [what, open, sheet] of [
     ['the type sheet', async (p: Page) => { await runById(p, 'object.new'); }, (p: Page) => typeSheet(p)],
-    ['the Properties sheet', async (p: Page) => { await runById(p, 'phone.tab.properties'); }, (p: Page) => propsSheet(p)],
+    // the Properties sheet ended with D-3043: the Properties tab is a tab page, not a sheet (AC-Test-Change: slice AND-6
+    // replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs
+    // (D-3040…D-3048); approved-by: owner)
   ] as const) {
     const p = await phonePage(browser);
     await startPhone(p, { vault: editVault(), route: `note/${PE.psani}`, now: EDIT_NOW });

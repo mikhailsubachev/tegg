@@ -19,7 +19,7 @@ import { join, relative, resolve } from 'node:path';
 import {
   EDIT_NOW, PE, REPO, assertZeroWrites, desktopPage, editVault, eventually, fileStateOf, goNote, h1Is, keyboard, loadVault,
   main, mergeBanner, must, needBody, nfc, noteBody, phonePage, propsSheet, rect, runById, saveState, savedText, searchField, seen,
-  setCaret, settledWriteCalls, sleep, startDesktop, startPhone, systemBack, tap, tapToEdit, titleField, visibility, writeCalls, writesSeen, type PhoneHandle, type RecoveryDto,
+  setCaret, settledWriteCalls, sleep, startDesktop, startPhone, systemBack, tap, tapField, tapToEdit, titleField, visibility, writeCalls, writesSeen, type PhoneHandle, type RecoveryDto,
   VAULT_PATH, panel,
 } from './phone-helpers';
 import { ime, imeReset } from './phone-ime';
@@ -178,7 +178,10 @@ async function sheetOf(page: Page) {
 async function commitText(page: Page, name: string, value: string) {
   const s = await sheetOf(page);
   const f = await must(s.getByRole('textbox', { name, exact: true }), `the field ${name}`);
-  await f.tap();
+  // the field is in place on the Properties tab; its chips are drawn over part of it (AND-6, D-3043; AC-Test-Change: slice
+  // AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note
+  // tabs (D-3040…D-3048); approved-by: owner)
+  await tapField(page, f);
   await f.fill(value);
   await f.press('Enter');
   await sleep(1200);
@@ -305,18 +308,19 @@ test('fr_edt_07_ac26_property_writes_are_safe', async ({ browser }) => {
   const cmp = await must(page.getByRole('dialog', { name: 'Compare versions' }), 'Compare versions');
   assert.ok((await cmp.innerText()).includes('Sál C'), 'the new value is kept as Your version');
   await page.close();
-  // closing the sheet with a field typed but not committed commits it first, in one write
-  for (const how of ['Close', 'scrim', 'Back'] as const) {
+  // leaving the Properties tab (another tab, Back, HOME) with a field typed but not committed commits it first, in one
+  // write (AC-26 as changed by AND-6, D-3063: the sheet's Close and scrim became the tab's other ways out)
+  for (const how of ['tab', 'Back', 'HOME'] as const) {
     page = await phonePage(browser);
     core = await startPhone(page, { vault: typesVault(), route: `note/${PORADA}`, now: EDIT_NOW });
     await needBody(page, 'Porada');
     const s = await sheetOf(page);
     const f = await must(s.getByRole('textbox', { name: 'Místo', exact: true }), 'Místo');
-    await f.tap();
+    await tapField(page, f);
     await f.fill(`Sál ${how}`);
-    if (how === 'Close') await s.getByRole('button', { name: 'Close' }).click();
-    else if (how === 'scrim') await page.touchscreen.tap(206, 40);
-    else await systemBack(page);
+    if (how === 'tab') assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab');
+    else if (how === 'Back') { await systemBack(page); if (await seen(propsSheet(page), 200)) await systemBack(page); }
+    else await visibility(page, 'hidden');
     const w = await eventually(() => writesOf(core), (x) => x.length >= 1, 2500);
     await sleep(1200);
     assert.equal((await writesOf(core)).length, 1, `${how}: one write`);
@@ -333,7 +337,7 @@ test('fr_edt_07_ac26_property_writes_are_safe', async ({ browser }) => {
   await keyboard(page, false);
   const s = await sheetOf(page);
   const f = await must(s.getByRole('textbox', { name: 'Místo', exact: true }), 'Místo');
-  await f.tap();
+  await tapField(page, f);
   await f.fill('Sál D');
   await f.press('Enter');
   const w = await eventually(() => writesOf(core), (x) => x.length >= 1, 2500);

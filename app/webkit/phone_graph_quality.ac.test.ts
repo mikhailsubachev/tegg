@@ -375,13 +375,13 @@ async function tour(browser: Browser, page: Page, core: PhoneHandle) {
     await tapNode(page, 'tag:nápad');
     await sheetButton(page, 'Open').click();
     assert.ok(await routeIs(page, core, 'tag/nápad'), 'Open on #nápad opens tag/nápad');
-    await tapGraph(page);
+    // a tag page has no tabs (D-3059), so no graph from it: back to the graph (AC-65 as changed by AND-6; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
     await sleep(600);
-    await systemBack(page);
     await systemBack(page);
   }, 'none');
   // the graph from Den, tag/účty, Graf, Osamělá, Rozcestník, and inbox (the last note); the empty page
-  for (const route of ['daily/2026-10-07', 'tag/účty', `note/${P.graf}`, `note/${P.osamela}`, `note/${HUB.rozcestnik}`]) {
+  // (tag/účty left the list: tag pages have no tabs, D-3059; AC-65 as changed by AND-6)
+  for (const route of ['daily/2026-10-07', `note/${P.graf}`, `note/${P.osamela}`, `note/${HUB.rozcestnik}`]) {
     const p2 = await browser.newPage();
     const c2 = await startPhoneGraph(p2, { route, hub: true, presets: 'unknown-keys', graph: { depth: 2, view: 'list', hiddenKinds: ['relation'] } });
     const b2 = await fileStateOf(c2);
