@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.406, for review                                            |
+| **Document status** | Draft v1.407, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -351,6 +351,7 @@
 | v1.404  | 2026-12-12 | Slice GL build points BP-1, BP-2: D-2974, D-2975 (FR-GRP-01 AC-74 (4), AC-77 (c) changed) |
 | v1.405  | 2026-12-12 | Slice GL build points BP-3…BP-7: D-2976…D-2980 (existing WebKit tests read with GL's positions) |
 | v1.406  | 2026-12-12 | Slice GL: tags drawn as nodes with a coloured `#name` below (D-2981…D-2984; the owner's L6 feedback) |
+| v1.407  | 2026-12-12 | Slice GL tags as nodes: ACs `docs/acceptance/graph.md` part six (FR-GRP-08 AC-8…AC-11, FR-GRP-01 AC-85, FR-LNK-12 AC-26, FR-TAG-05 AC-10, FR-UX-05 AC-38) approved: D-2985…D-2991 (AP-2334…AP-2340 accepted) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2861,6 +2862,13 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2982 | A tag's mark is drawn like any object's (owner, 2026-12-12, from the L6 run of slice GL: "Like other objects") | A tile with the Tag type's icon up to 14 drawn nodes and a dot above, sized by links like any node (R242's tile and dot rules); the tag's footprint gains a label below, as every node's (room.ts) |
 | D-2983 | A tag's mark and name take the tag's own colour (owner, 2026-12-12, from the L6 run of slice GL: "The tag's own colour") | The colour set on the tag page (D-707); a tag without a colour is grey (`--muted`), as the pill is today |
 | D-2984 | A tag's label reads `#name` (owner, 2026-12-12, from the L6 run of slice GL: "`#name`") | The label below the mark is `#` and the tag's name, in the tag's colour, under R243's label rules (cut, halo, priority) |
+| D-2985 | A tag label's cut counts the `#` (AP-2334, owner, 2026-12-12: "Accept all") | `#name` is cut as a whole under R243 (22 characters at depth 1, 18 deeper), so a tag label is never longer than an object's: `#rozpočtové-plánování…`, `#rozpočtové-pláno…` |
+| D-2986 | A tag without a colour keeps the pill's neutral tokens (AP-2335, owner, 2026-12-12: "Accept all") | Tile fill `--hover`, border and icon `--muted`; dot `--muted`; label `--muted`. Not `--type-gray`, so a grey tag isn't taken for a Page |
+| D-2987 | A tag label keeps its colour at every depth (AP-2336, owner, 2026-12-12: "Accept all") | The tag's colour at depths 1…3; the weight follows R243 (500 at depth ≤ 1, 400 deeper) |
+| D-2988 | A hovered tag dot's label shows the Tag type's icon before `#name` (AP-2337, owner, 2026-12-12: "Accept all") | As every node's hover label (R243, D-2982), in the tag's colour |
+| D-2989 | The legend's Tag row gets a type swatch (AP-2338, owner, 2026-12-12: "Accept all") | The `hash` icon on D-2986's neutral colours, like the other type rows; `data-swatch="pill"` goes. FR-GRP-02 AC-1, AC-36 (1), FR-GRP-05 AC-2 and graph-panel.md FR-GRP-02 AC-7 change their wording |
+| D-2990 | Tag labels count toward R254's label targets (AP-2339, owner, 2026-12-12: "Accept all") | FR-GRP-05 AC-13, AC-14, AC-16 keep their wording and now include tag labels; if a listed graph can't show them all, the build stops with a build point and the measured overlaps |
+| D-2991 | AC-test changes for tags as nodes (AP-2340, owner, 2026-12-12: "Accept all") | The criteria and tests listed in graph.md part six's "Tags as nodes: criteria and tests it changes" change as one decision; trailer `AC-Test-Change: slice GL draws tags as tiles and dots with a coloured #name (D-2981…D-2984); approved-by: owner` |
 | D-3000 | Graph on the phone: full screen only (AP-2400, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | The phone shows the local graph full screen on route `graph/<path>`, opened from the bottom bar's `Graph`; no right panel or note-page graph. The graph leaves the Android plan's §8; `graph_neighbourhood` and `graph_presets_get` join the Android command set |
 | D-3001 | Graph display on phone views (AP-2401, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | A `view: graph` tab shows as the Graph display on the phone (slice AND-5b), read-only like every phone view (D-2006): a tap selects and shows the preview sheet, only `Open` opens. Ends D-2891 when AND-5b is built; `graph_among` joins the Android command set |
 | D-3002 | Graph with no note (AP-2402, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | The bottom bar's `Graph` stays enabled; with no note shown and no last note (fresh install, new vault, last note gone) it opens an empty graph page `Open a note to see its graph.` with a `Search` button |

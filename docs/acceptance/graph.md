@@ -1582,6 +1582,8 @@ Slice **GL** (plan `docs/plans/gl-graph-layout-plan.md`; owner decisions D-2944�
 
 **Status: approved, 2026-12-11.** The owner accepted AP-2325…AP-2333 (end of this part) as recommended ("Accept all"): D-2960…D-2968 (BRD v1.401). Criteria that depend on a point follow its answer and name it. The contract (`docs/contracts/v1-graph.md` §21) fixes the names used here that §20 doesn't have (`heavyNodes`, the force configuration, the fallback flag, the forced-fallback test option).
 
+**Added 2026-12-12: tags as nodes** (D-2981…D-2984, BRD v1.406, from the owner's L6 run of GL). The sub-section [Tags as nodes](#tags-as-nodes-d-2981d-2984) (R260, FR-GRP-08 AC-8…AC-11, FR-GRP-01 AC-85, FR-LNK-12 AC-26, FR-TAG-05 AC-10, FR-UX-05 AC-38) changes how tag nodes look in this slice, so the scope line "marks … unchanged" below no longer holds for tag nodes. **Status: approved, 2026-12-12**: the owner accepted AP-2334…AP-2340 as proposed (D-2985…D-2991, BRD v1.407). FR-GRP-01 AC-81…AC-84 are kept free for AND-6 (another branch).
+
 Decisions this part carries out:
 - **D-2944** small graphs keep a natural size, with **D-2947** (`ringMin` from the canvas), **D-2948** (8 px between ring footprints), **D-2949** (the aspect limit binds force layouts, with a fallback), **D-2950** (the full view too) and **D-2956** (below a 260 px canvas only the height binds).
 - **D-2945** hubs keep apart, with **D-2951** (which nodes are heavy), **D-2952** (the hub forces), **D-2953** (heavy depth-1 nodes pinned on a hub ring), **D-2954** (hub mode is all or nothing) and **D-2957** (what "hubs far apart" means in a test).
@@ -1768,12 +1770,107 @@ A change of a value is a code change with its tests; the criteria check the rule
 
 ---
 
+## Tags as nodes (D-2981…D-2984)
+
+The owner's L6 run of GL (2026-12-12): "display tags in the graph as object (nods or dot) and colored name below it", "Like other objects", "The tag's own colour", "`#name`", "In slice GL". The pill of R113, R242 and FR-GRP-08 AC-7 goes in the full view, the panel and the phone (D-2981); a tag node is drawn by R242's tile and dot rules with the Tag type's icon (D-2982), in the tag's own colour or grey (D-2983), with the label `#name` below it under R243 (D-2984). Because the label is part of the node's footprint (§20.4.1, §21.2), GL's ring, room and fill rules now count it. These criteria amend D-909, D-2850 (AP-2263; its count rule kept: tag nodes still count toward the 14) and D-2854's pill row.
+
+**Risk tier T2** (no vault write): a tag drawn in the Tag type's colour (green in the fixture's `tag.yml`) instead of its own or grey; a label that hides which tag it is (the cut, the `#`); a ring whose spacing ignores tag labels, so they collide; ranks that skip tags, so a tag's label hides an object's it should yield to, or the reverse.
+
+**Fixtures.** `tests/fixtures/vaults/graph/` unchanged: its tags cover every colour case (`#Účty` blue, `#Finance` orange, `#Zdraví` green, `#Archiv` no colour, `#Cestování` the unknown `magenta`, `#nápad` virtual); `new-empty/.tegg/types/tag.yml` gives the Tag type `icon: hash` and `color: green`, so a tag drawn in the type's colour is caught. One runtime note, written into the temporary copy by the tests that name it (never committed): **Dlouhý štítek** `Pages/Dlouhý štítek.md` (`type: page`, frontmatter `tags: [rozpočtové-plánování-na-rok-2027]`, body `Souvisí s [[Plán čtvrtletí]].`); with it Plán has 11 objects at depth 1 and the virtual tag `#rozpočtové-plánování-na-rok-2027` is at depth 2 from Plán and depth 1 from Dlouhý štítek (3 nodes). A variant writes the same `tags:` value in NFD bytes.
+
+**Test files** (proposal for the contract): L1 `app/test/graph_gl_tags.ac.test.ts`; L5 `app/webkit/graph_gl_tags.ac.test.ts`; L5p `app/webkit/phone_graph_gl_tags.ac.test.ts`; L6 a new case in `app/e2e/graph_gl.ac.test.ts`; LA a new case in `app/e2e-android/android_graph.ac.test.ts`.
+
+### R260. Tag nodes (FR-GRP-05, FR-GRP-07, FR-GRP-08, FR-TAG-05; D-2981…D-2984; replaces R242's row Tag node, R113's Tag pill, R243's sentence "A tag pill's text is part of its mark and isn't a label")
+
+| Part | Rule |
+| --- | --- |
+| Shape | As an object node (R242): `data-shape="tile"` up to 14 drawn nodes, `data-shape="dot"` above; never `pill`. Tag nodes still count toward the 14 (D-2850's count). The same in the full view, the panel and the phone (D-2981). |
+| Size | R242's sizes by `data-size-step` from the tag's vault-wide degree (D-975): with `Size nodes by links` on `small` 28 / 10, `medium` 32 / 14, `large` 36 / 18; off `default` 28 / 10; a tag as the centre 38 / 16 with `[data-centre-ring]`, not grown with its degree. No panel size of its own (D-2851; R114's 22 px pill goes). |
+| Icon | A tile holds one `[data-icon]`: the Tag type's icon as FR-GRP-05 AC-1 takes every type's (`hash` in the fixture), 16 px, 20 px in the centre. A dot holds none (D-2834). |
+| Colour | c = the tag's colour token (one of the eight, D-707). Tile: fill `--type-<c>-bg`, 1.5 px border and icon `--type-<c>`; dot: fill `--type-<c>`. **Neutral** (no colour, an unknown value, a virtual tag): tile fill `--hover`, border and icon `--muted`; dot fill `--muted` (AP-2335). The Tag type's own `color` is never used (D-2983). |
+| Label | One `[data-graph-label]` per tag node, as R243's for objects: the text `#` and the display name (D-711), NFC; cut by R243 with the `#` counted (AP-2334); 11.5 px on screen, weight 500 at depth 0–1 and 400 deeper; fill `--type-<c>` (neutral: `--muted`) at every depth (AP-2336); halo `stroke` `--canvas` 3.5 px, `paint-order: stroke`; the box's top ≥ the mark's bottom + 4 px. In dot mode the hovered or keyboard-focused tag's label holds the Tag type's `[data-icon]` before the text, in the label's colour (AP-2337). |
+| Rank and plan | Tag labels take R243's ranks like object labels (ties: vault-wide degree descending, depth ascending, sort key `tag:<key>`) and follow its overlap rule; a tag centre's label and a hovered or focused tag's label are always shown. |
+| Rings | The selection ring, the keyboard focus ring, the centre ring and the hover ring of an object node of the same shape: a rounded square 5 px outside a tile, a circle 5 px outside a dot (D-2854's tile and dot rows; its pill row goes). |
+| Highlight | R244 unchanged: a dimmed tag node is dimmed with its label. |
+| Name | Accessible name and description unchanged (`#Účty, Tag`, R121; android-graph.md FR-UX-08 AC-39 on the phone); a cut label never changes the name. |
+| DOM | `g[data-graph-node]` keeps `data-type="tag"`, `data-tag-key="<key>"` (NFC), no `data-path`, and `data-node-key`, `data-size-step`, `data-mode`; `data-shape` is `tile` or `dot`. `[data-node-mark]` is an object's (a `g` holding the `rect` and the icon for a tile, a `circle` for a dot); `[data-graph-label]` carries `data-label-shown` and `data-label-rank`, with `data-user-content` on its `<text>`. No canvas holds an element of class `graph-pill` or `graph-pill-text` or a `data-shape="pill"`. |
+| Footprint | An object node's (§20.4.1, §21.2): the mark box (with the centre ring for a centre) joined with the label box below it (`lw` the label's width with its halo, `lbelow` R243's gap and line), so R257's natural radius, caps, aspect, fill and room count tag labels (D-2982). |
+| Legend | The Types filter's Tag row swatch: AP-2338. |
+| Not here | The Graph display on views draws no tag nodes (D-2841), unchanged. |
+
+### FR-GRP-08 Tags as tiles and dots with a coloured `#name` (adds to AC-1…AC-7)
+
+- **AC-8** **A tag's mark is an object's mark (R260; D-2981, D-2982; T2).** No stored state.
+  1. Plán at depth 1 (10 drawn, tiles): `#účty` and `#nápad` have `data-shape="tile"`, `data-size-step="small"` (degree 3 and 2) and a 28 px square `[data-node-mark]` (± 0.5) holding exactly one `[data-icon]`, `hash`, 16 px. Rozpočet at depth 1: `#účty` and `#finance` the same.
+  2. Plán at depths 2 (19 drawn) and 3 (22): every tag node (`#účty`, `#nápad`, `#finance`, `#cestování`, `#archiv`; at depth 3 also `#zdraví`) has `data-shape="dot"`, a 10 px circle and no `[data-icon]`, at 25 %, 100 % and 400 % zoom.
+  3. `#účty` as the centre at depth 1 (4 nodes) and depth 2 (14): a 38 px tile with `data-size-step="centre"`, `[data-centre-ring]` and a 20 px `hash` icon; its neighbours tiles.
+  4. With `Size nodes by links` unticked: every tag node `default`, 28 px tiles at depth 1, 10 px dots at depth 2. L1 (hand-built models): a tag of vault-wide degree 5 is `medium` (32 / 14) and of degree 20 `large` (36 / 18), as an object node of that degree.
+  5. With `icon: bookmark` written into the copy's `.tegg/types/tag.yml` before opening, every tag tile holds `bookmark` instead of `hash`.
+  6. Tags still count toward the 14: Plán at depth 2 (14 object nodes, 5 tag nodes) draws dots; `#účty` at depth 2 (14 drawn) draws tiles. Hiding the Tags type hides every tag node; there is no other way (D-2837).
+  7. In no graph of this criterion does any `[data-graph-node]` have `data-shape="pill"` or any canvas element the class `graph-pill` or `graph-pill-text`; every tag node keeps `data-type="tag"` and `data-tag-key` (`účty`, `nápad`, …) and has no `data-path`.
+  8. The panel at 288 px draws (1)…(3) with the same shapes, sizes and icons.
+  9. In the built app (L6 once), Plán at depth 1 in the full view: the accessibility frame of `#Účty, Tag` has the height of Shrnutí's frame (± 3 px; both a 28 px tile and a one-line label below it); a pill's frame was 26 px high with no label.
+
+  *(L1 for `shapeOf`, `markBox` and the sizes; L5; L6 once)* Test: `fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot`
+- **AC-9** **The tag's own colour, grey without one (R260; D-2983, D-707; AP-2335; T2).** Computed styles, light and dark:
+  1. **Tiles:** `#Účty` (Plán at depth 1) fill `--type-blue-bg`, border and icon `--type-blue`; `#Finance` (Rozpočet at depth 1) orange; `#Zdraví` (Petr at depth 1) green; `#Archiv` (Shrnutí at depth 1, no colour), `#Cestování` (Zápis at depth 1, `magenta`) and `#nápad` (Plán at depth 1, virtual): fill `--hover`, border and icon `--muted`.
+  2. **Dots** (Plán at depth 3): `#účty` `--type-blue`, `#finance` `--type-orange`, `#zdraví` `--type-green`; `#archiv`, `#cestování`, `#nápad` `--muted`.
+  3. **Never the Tag type's colour:** no neutral tag node's mark, icon or label resolves to `--type-green` or `--type-green-bg` (the fixture's `tag.yml` says `color: green`); with `color: red` written into the copy's `tag.yml` before opening, every tag node's colours are those of (1) and (2).
+  4. **Live** (FR-GRP-08 AC-5's steps): another program changing `color: blue` to `color: green` in `Tags/Účty.md` turns `#Účty`'s tile, icon and label (Plán at depth 1) and its dot and label (depth 2) green within 2 s; removing `color` makes them neutral within 2 s; choosing `Green` on `tag/účty` and going Back shows them green. The graph writes nothing.
+  5. The panel at 288 px at depths 1 and 3: the same colours.
+
+  *(L1 for the colour choice; L5 computed styles)* Test: `fr_grp_08_ac9_tag_colour_or_grey`
+- **AC-10** **The label `#name` below the mark (R260, R243; D-2984; AP-2334, AP-2336, AP-2337; T2).**
+  1. Every tag node holds exactly one `[data-graph-label]`; its `<text>` (with `data-user-content`) reads `#Účty`, `#Finance`, `#Zdraví`, `#Archiv`, `#Cestování`, `#nápad` (`#` and the display name, D-711, NFC); its box's top is ≥ the mark's bottom + 4 px. The accessible name stays `#Účty, Tag` and the description is unchanged.
+  2. **Style:** 11.5 px on screen at 50 %, 100 % and 250 % zoom; weight 500 at depth 0–1 and 400 at depth ≥ 2; `fill` the tag's colour at every depth (`--type-blue` for `#Účty`, `--type-orange` for `#Finance` at depth 2, `--muted` for `#Archiv`, `#Cestování`, `#nápad`; AP-2336); `stroke` `--canvas`, `stroke-width` 3.5 px, `paint-order` beginning with `stroke`; light and dark.
+  3. **The cut** (AP-2334), with the runtime Dlouhý štítek: centred on Dlouhý štítek (depth 1) the tag's label reads `#rozpočtové-plánování…` (22 characters, the `#` counted); from Plán at depth 2 it reads `#rozpočtové-pláno…` (18). Its accessible name keeps `#rozpočtové-plánování-na-rok-2027, Tag`. The NFD variant gives the same NFC label and name. L1: a `#` and name of exactly 22 (depth 1) or 18 (depth 2) characters isn't cut.
+  4. **Ranks:** `labelRanks` gives every node a rank, tag nodes included (L1). Selecting Rozpočet on Plán's graph gives, at depth 2, Zápis 3, `#účty` 4, Jana 5, Výdaje 6, `#finance` 7 (vault-wide degree 6, 3, 3, 1, 1; `#účty` before Jana by depth; Výdaje before `#finance` by sort key); at depth 1, Zápis 3, `#účty` 4. FR-GRP-05 AC-10's invariants 1…3 hold with the tag labels, for its graphs and zooms. On `#účty`'s graph its own label has rank 1 and is shown. Hovering or focusing a tag whose label is hidden shows it at once (± 1 frame); leaving restores the earlier set.
+  5. **Dot mode** (Plán at depth 2): hovering `#účty` shows its label with the `hash` `[data-icon]` before `#Účty`, the icon in `--type-blue` (AP-2337); leaving removes it; focusing it with the arrows does the same. In tile mode no tag label holds an icon.
+  6. **Highlight:** selecting Rozpočet on Plán's graph at depth 2 dims `#nápad`, `#cestování` and `#archiv` with their labels (computed `opacity` 0.25) and leaves `#účty`, `#finance` and their labels undimmed (FR-GRP-03 AC-10 (1)'s sets).
+  7. The panel at 288 px: (1), (2) and (4)'s ranks the same.
+
+  *(L1 for the text, the cut and the ranks; L2: FR-GRP-05 AC-10's invariants on random models with tag nodes; L5)* Test: `fr_grp_08_ac10_tag_label_hash_name_below`
+- **AC-11** **Tags as nodes on the phone (R260; D-2981; T2).** At 412 × 915 and 360 × 800:
+  1. Plán at depth 1: `#účty` a 28 px tile in `--type-blue-bg` / `--type-blue` with `hash`, its label `#Účty` in `--type-blue` shown below it; `#nápad` a neutral tile with the label `#nápad` in `--muted`. At depth 2: 10 px dots in the colours of AC-9 (2), no icon.
+  2. Label ranks on the phone (no hover step, android-graph.md FR-GRP-05 AC-12): selecting Rozpočet at depth 2 gives Zápis 3, `#účty` 4, Jana 5, Výdaje 6, `#finance` 7; that criterion's invariants hold with the tag labels at both widths.
+  3. A tap within 24 px of `#účty`'s tile selects it and shows its sheet (`Tag · 3 connections`); its TalkBack name is still `#Účty, Tag, 3 connections, 1 step from the centre`.
+  4. No canvas element has the class `graph-pill`; FR-GRP-01 AC-80's positions (equal to `layout()`, with the tag footprints of AC-85) hold.
+  5. **LA once** on the `pixel_7` AVD: over CDP, Plán's graph at depth 1 has `[data-tag-key="účty"][data-shape="tile"]` holding a shown `[data-graph-label]` that reads `#Účty`.
+
+  *(L5p; LA once)* Test: `fr_grp_08_ac11_tags_as_nodes_on_the_phone`
+
+### FR-GRP-01 The layout counts a tag's label (adds to AC-1…AC-80; AC-81…AC-84 are AND-6's)
+
+- **AC-85** **Tag footprints carry their label (R257, R260; D-2982; T2).**
+  1. L1: for every tag node of Plán at depths 1…3, `#účty` at depths 1 and 2 and Rozpočet and Zápis at depth 1, with both scales, `footprint(n)` equals that of an object node with the same mark, depth and label text: `lw` = the label's width + 2 × 3.5 > 0, `lbelow` = `LABEL_BELOW`; `labelRect` is not empty and lies below the mark; for `#účty` as the centre, `w`, `top` and `bottom` include the centre ring (3 + 1.5 px).
+  2. With those footprints R257 holds for every ring graph with a tag node (Plán, Rozpočet, Zápis, Shrnutí, Petr and Dlouhý štítek at depth 1; `#účty` at depths 1 and 2; Den at depth 2): AC-74 (3)'s natural-radius rule (adjacent depth-1 footprints, tag labels included, and each with the centre's at least 8 px apart; at `r − 1` some gap below 8 px when `r` is above its bounds), AC-75 (1)'s aspect rule and (6)'s room; and for force layouts with tag nodes (Plán at depths 2 and 3) R257's Fill row and AC-75 (6).
+  3. L5, the full view at 1,440 × 980 and the panel at 288 px: at the first paint of Plán at depth 1 and `#účty` at depth 1, no shown tag label's box intersects another node's mark box or another shown label (R254 Label room), and every tag label at depth 1 is shown (AP-2339).
+  4. Unchanged by this sub-section: AC-78's golden positions (`layout-0131.json` holds no tag node), AC-76's heavy sets (drawn degrees), AC-76 (5)'s slots on `#účty` at depth 2 (Plán −90°, Rozpočet 30°, Faktury 150°) and AC-80 (the phone equals `layout()`).
+  5. Another program changing `title: Účty` to `title: Účty a platby` in `Tags/Účty.md` changes the label to `#Účty a platby` within 2 s with every position kept (± 0.5 px; FR-GRP-01 AC-13's rule for a drawn node's rename); a reload of the route then draws positions equal to `layout()` of the new result (± 0.01 px).
+
+  *(L1 with the real d3-force; L5)* Test: `fr_grp_01_ac85_layout_counts_the_tag_label`
+
+### FR-LNK-12 The rings on tag nodes (adds to AC-1…AC-25)
+
+- **AC-26** **Hover, selection and focus rings as on objects (R260; D-2854, D-917, D-1164).** In hover mode with nothing stored (1,000 ms): resting on `#účty` at Plán's depth 1 shows `[data-hover-ring]` as a rounded square 5 px outside its 28 px tile (38 px ± 0.5), `--hl`, 2.5 px, one running animation of 1,000 ms; at depth 2 a circle 5 px outside its 10 px dot (20 px ± 0.5). In click mode a click on `#účty` gives it `[data-selection-ring]` 3 px outside the mark (a rounded square around a tile, a circle around a dot, `--hl` 1.5 px) as on Rozpočet; the keyboard focus ring (Tab and the arrows) lies 5.5 px outside the mark as on an object of that shape. The same in the panel. Under Reduce motion the hover ring is drawn full at once. L1: `hoverRing` takes `tile` or `dot` only. *(L1; L5)* Test: `fr_lnk_12_ac26_rings_on_tag_nodes`
+
+### FR-TAG-05 Contrast of tag nodes (adds to AC-1…AC-9; replaces AC-9's pill checks)
+
+- **AC-10** **Tag colours on the canvas (D-709, D-129, D-2983).** Token check for the eight colours and the neutral case, light and dark: the label colour (`--type-<c>`, neutral `--muted`) on `--canvas` ≥ 4.5:1; the tile's icon on its fill (`--type-<c>` on `--type-<c>-bg`, `--muted` on `--hover`) ≥ 3:1; the dot's fill on `--canvas` ≥ 3:1 (WCAG 1.4.11). axe `color-contrast` reports no violation outside `[data-dimmed="true"]` on Plán's graph at depths 1 and 3, with `účty` set in turn to each colour, in the full view and the panel, light and dark. *(L1 tokens; L5)* Test: `fr_tag_05_ac10_tag_nodes_contrast`
+
+### FR-UX-05 Tag nodes in both themes (adds to AC-1…AC-37)
+
+- **AC-38** **No leaks, the halo, the phone.** In light and dark: Plán at depths 1 and 3 with `#účty` selected and with `#účty` hovered, `#účty`'s own graph at depth 1, the panel at depth 1, and the phone at 412 × 915 at depths 1 and 2: FR-UX-05 AC-5 holds for every tag mark, icon and label (no value from the other theme); each tag label's halo is that theme's `--canvas`; FR-UX-05 AC-33's and android-graph.md FR-UX-05 AC-36's rules hold with the tag nodes included (the dots' check covers the tag colours and `--muted`). *(L5; L5p)* Test: `fr_ux_05_ac38_tag_nodes_in_both_themes`
+
+---
+
 ## Real-app tests (part six; D-382)
 
 - `app/e2e/graph_gl.ac.test.ts`: FR-GRP-01 AC-74 (1) in the panel (Tři sousedé in a window as tall as the screen allows) and in the full view, AC-77 in the full view (Domácnost at depth 2, positions from the nodes' accessibility frames), AC-79 (1) with the helper process; NFR-PERF-11 AC-6 (2)'s Souhvězdí report. The overlay is copied over the graph vault in the temporary copy; keys go only to Tegg (D-799).
 - `app/e2e-android/android_graph.ac.test.ts`: FR-GRP-01 AC-80 once on the `pixel_7` AVD. GL's LA run goes with AND-5a's first emulator run (plan §4).
 - NFR-PERF-11 AC-1, AC-3 and AC-5 run again on the reference machine and the emulator (AC-6 (2)).
 - The L6 and LA tests listed below whose helpers drive the layout run again in the build (D-2941's lesson).
+- Tags as nodes: `app/e2e/graph_gl.ac.test.ts` gains FR-GRP-08 AC-8 (9) (the `#Účty, Tag` frame in the full view); `app/e2e-android/android_graph.ac.test.ts` gains FR-GRP-08 AC-11 (5). Both run with GL's L6 and LA runs.
 
 ## Existing criteria GL retires or changes (part six)
 
@@ -1843,6 +1940,65 @@ These criteria aren't edited here. They are approved as one decision (D-2959, as
 
 Expected not to change (the test author confirms with `./verify coverage`): FR-GRP-01 AC-1…AC-18, AC-21…AC-51, AC-53, AC-55…AC-68, AC-73 apart from the re-runs above; FR-GRP-02, -03, -06, -07, -08 and FR-LNK-12 criteria apart from the re-runs above; views.md part seven, `views_graph*.ac.test.ts`, `nfr_perf_11_views_graph.ac.test.ts` and NFR-PERF-11 AC-4 (`layoutAmong`, D-2955).
 
+### Tags as nodes: criteria and tests it changes (D-2981…D-2984)
+
+Not edited here, as above. Proposed as one decision (AP-2340); each test changes in a build commit with the trailer `AC-Test-Change: slice GL draws tags as tiles and dots with a coloured #name (D-2981…D-2984); approved-by: owner`. The test author confirms both lists with `./verify coverage` before the build.
+
+**Criteria**
+
+| Criterion | Change | Reason | Replaced by |
+| --- | --- | --- | --- |
+| R109 nodes paragraph ("A tag node is a 26 px high pill"), R113 Tag pill bullet, graph-panel.md R114 panel scale ("tag pills 22 px high, 11 px / 600") | read with R260: tiles and dots, the label below | D-2981…D-2984 | R260 |
+| R242 row Tag node ("a pill as R113 … the same pill (AP-2263)"); its sentence "the centre and tag pills included" | changed: R242's tile and dot rules; tag nodes still count toward the 14 | D-2981, D-2982 (D-2850's pill parts reversed, its count kept) | R260, FR-GRP-08 AC-8 |
+| R243 row Element ("Each object node holds one `[data-graph-label]` …"; "A tag pill's text is part of its mark and isn't a label (AP-2263)") | changed: every node, tag nodes included, holds one label; the pill sentence goes | D-2984 | R260, FR-GRP-08 AC-10 |
+| R257 Terms ("a tag pill's footprint is its mark") | changed: mark and label, as every node | D-2982 | FR-GRP-01 AC-85 |
+| graph.md part two R120 and graph-panel-g3.md R125 Canvas row ("on a pill a rounded rectangle 4 px outside it"); D-2854's pill row | changed: a tile's or a dot's ring | D-2982 | FR-LNK-12 AC-26 |
+| FR-GRP-05 AC-7 (2) ("`#účty` and `#nápad` are pills 26 px high"), (5) ("14 object nodes and 5 pills") | changed: 28 px tiles; 5 tag dots (the count of 19 stands) | D-2982 | FR-GRP-08 AC-8 |
+| FR-GRP-05 AC-10 (6) ("tag pills carry no label"; Zápis, Jana, Výdaje ranks 3…5; Zápis rank 3) | changed: ranks 3…7 with `#účty` and `#finance`; at depth 1 Zápis 3, `#účty` 4; invariants 1…3 include tag labels | D-2984 | FR-GRP-08 AC-10 (4) |
+| FR-GRP-05 AC-13, AC-14, AC-16 and R254's two target lists ("every `[data-graph-label]`", "every node with `data-depth="1"`") | unchanged wording; tag labels now count (AP-2339) | D-2984 | FR-GRP-01 AC-85 (3) |
+| FR-GRP-05 AC-17 [manual] (the owner's check on 0.14.0) | changed: the owner also checks tag nodes (shape, colour, `#name`) in light and dark | D-2981 | — |
+| FR-GRP-05 AC-2, FR-GRP-02 AC-1, AC-36 (1), graph-panel.md R114 popover row and FR-GRP-02 AC-7 (the Tag row's pill swatch) | per AP-2338 | — | — |
+| FR-GRP-08 AC-1 (pills in tag colours, "the neutral chip", the pill's text) | changed: tiles, dots and labels in the tag's colour or grey | D-2983, D-2984 | FR-GRP-08 AC-9, AC-10 |
+| FR-GRP-08 AC-2 ("still shows as a pill") | changed: "as a tag node" | D-2981 | — |
+| FR-GRP-08 AC-5 ("the `#Účty` pill green") | changed: tile or dot, icon and label green; neutral without `color` | D-2983 | FR-GRP-08 AC-9 (4) |
+| FR-GRP-08 AC-7 (pills stay pills, 26 / 22 px) | retired; its count and filter parts move | D-2981 | FR-GRP-08 AC-8 (6) |
+| graph-panel.md FR-GRP-08 AC-6 (panel pills 22 px, the neutral chip) | retired | D-2981 | FR-GRP-08 AC-8 (8), AC-9 (5) |
+| graph-panel.md FR-GRP-01 AC-43 ("tag pills 22 px high"; already read with AC-56) and FR-GRP-01 AC-56 (1) ("pills 22 px high") | changed: 28 px tiles | D-2982 | FR-GRP-08 AC-8 (8) |
+| graph-panel.md FR-GRP-01 AC-35 ("selects the `#nápad` pill"), FR-UX-05 AC-16 ("the tag pills") | unchanged behaviour; "pill" reads "tag node" | D-2981 | — |
+| FR-LNK-12 AC-22 ("on `#účty` a rounded rectangle 4 px outside the pill"), graph-panel-g3.md FR-LNK-12 AC-15 (the same in the panel) | changed | D-2982 | FR-LNK-12 AC-26 |
+| FR-TAG-05 AC-9 (pill text on the pill fill and on `--canvas`) | retired | D-2983 | FR-TAG-05 AC-10 |
+| FR-UX-05 AC-15, AC-33 ("the tag pills"; the dots' 3:1 check over the 9 type colours) | changed: tag nodes; the dots' check adds the tag colours and `--muted` | D-2983 | FR-UX-05 AC-38 |
+| android-graph.md FR-GRP-05 AC-12 ("`#účty`, `#nápad` pills 26 px high"; ranks without tags) | changed | D-2981, D-2984 | FR-GRP-08 AC-11 |
+| android-graph.md FR-UX-04 AC-14 and android-phone.md FR-UX-04 AC-5 ("graph nodes and tag pills are exempt") | unchanged rule; "and tag pills" goes (tag nodes are graph nodes) | D-2981 | — |
+| android-graph.md FR-GRP-03 AC-12 (the L1 table's "a point inside a pill 40 px from its centre") | unchanged: a pure rule on rectangles; no pill is drawn | — | — |
+| android-graph.md FR-UX-05 AC-36 (dots against `--canvas`) | changed: tag dots included | D-2983 | FR-UX-05 AC-38 |
+| Contract `docs/contracts/v1-graph.md` §12 (D-1002 "pills `rect`"), §19.4.1 (`Shape` with `pill`, `PILL_HEIGHT`, `pillOf`, `HOVER_RING.pill`, `shapeOf`, `markBox`), §19.4.2 (`labelRanks` "of every object node"), §19.4.4, §19.4.5 (`PANEL_SCALE.pill`), §19.7, §20.4.1 (`footprint` "0 for a tag pill"), §20.4.2 (`scale` "pill heights"), §21.6 ("No change to … marks") | rewritten by the contract (not a criterion) | D-2981…D-2984 | R260 |
+
+**Tests**
+
+| Layer | File | Cases | Change |
+| --- | --- | --- | --- |
+| L1 | `app/test/graph_gr_model.ac.test.ts` | `fr_grp_05_ac7_tiles_up_to_fourteen_nodes` (`shapeOf` = `pill`, `PILL_HEIGHT`, "5 pills"), `fr_grp_05_ac10_labels_by_priority_never_overlap` ("tag pills have none": 14 ranks), `fr_grp_01_ac54_no_two_marks_overlap` (pill boxes exempt from R242's sizes) | changed |
+| L1 | `app/test/graph_gp_model.ac.test.ts` | `fr_grp_01_ac71_spacing_leaves_room_for_labels` (a pill's `lw` 0 and empty `labelRect`; "a tag centre is a pill and has no label", D-2937 BP-2) | changed |
+| L1 | `app/test/graph_catalog.ac.test.ts` | `fr_tag_05_ac9_graph_tag_pills_contrast` | replaced by `fr_tag_05_ac10_…` |
+| L1 | `app/test/graph_gl_model.ac.test.ts` | the ring and fill cases with tag nodes (Plán, `#účty`, Den, Rozpočet) | re-run (rules, not positions) |
+| L5 | `app/webkit/graph.ac.test.ts` | `fr_grp_08_ac1_tag_pills_in_tag_colours` (changed), `fr_grp_08_ac2_…` (wording), `fr_grp_05_ac2_filter_list_is_the_legend`, `fr_grp_02_ac1_…` (swatch, per AP-2338), `fr_grp_05_ac3_…` (skips tag nodes; may stop skipping) | as named |
+| L5 | `app/webkit/graph_gr.ac.test.ts` | `fr_grp_05_ac7_…` (2), (5), `fr_grp_08_ac7_tag_pills_stay_pills` (retired), `fr_grp_05_ac10_…` (ranks), `fr_lnk_12_ac22_hover_ring_on_tiles_and_dots` | changed |
+| L5 | `app/webkit/graph_panel_gr.ac.test.ts` | `fr_grp_01_ac56_…` (1) (22 px pills), `fr_grp_08_ac7_tag_pills_stay_pills` (retired), `fr_lnk_12_ac22_…` | changed |
+| L5 | `app/webkit/graph_panel.ac.test.ts` | `fr_grp_08_ac6_panel_tag_pills` (retired), `fr_grp_01_ac43_panel_canvas_size_scale_and_labels` (pill 22 px), `fr_grp_02_ac7_panel_depth_and_filters_popover` (swatch, per AP-2338) | as named |
+| L5 | `app/webkit/graph_panel_hover.ac.test.ts` | `fr_lnk_12_ac15_panel_hover_ring_then_popover_centre_and_tag` (4 px on a pill) | changed |
+| L5 | `app/webkit/graph_live.ac.test.ts` | `fr_grp_08_ac5_tag_colour_changes_are_live` | changed |
+| L5 | `app/webkit/graph_themes.ac.test.ts`, `graph_panel_themes.ac.test.ts` | `fr_tag_05_ac9_graph_tag_pills_contrast_<theme>` (replaced by `fr_tag_05_ac10_…`), FR-UX-05 AC-15, AC-16 (svg leaks over tag nodes) | as named |
+| L5 | `app/webkit/graph_gp_layout.ac.test.ts` | `fr_grp_01_ac70_ring_on_an_ellipse` ("a tag centre is a pill without a label", D-2937 BP-2), `fr_grp_05_ac14_every_depth_one_label_in_the_panel` ("`tag:` nodes are left out", D-2938 BP-22) | changed (AC-14 per AP-2339) |
+| L5 | `app/webkit/graph_gp_preview.ac.test.ts`, `graph_panel.ac.test.ts` `fr_grp_01_ac35_…` | messages naming "the pill" | wording only |
+| L5 | `app/webkit/graph_gl_layout.ac.test.ts` | the ring and label-target cases with tag nodes | re-run |
+| L5p | `app/webkit/phone_graph_quality.ac.test.ts` | `fr_grp_05_ac12_marks_and_labels_on_the_phone` (26 px pills; "tag pills have no rank", D-3036 BP-6), `fr_ux_05_ac36_graph_on_the_phone_in_both_themes` (dots `:not([data-tag-key])`) | changed |
+| L5p | `app/webkit/phone_graph_gl.ac.test.ts`, `phone_graph_touch.ac.test.ts` | FR-GRP-01 AC-80; FR-GRP-03 AC-12 (taps near `#účty`) | re-run |
+| L5p, L1 | `app/test/phone_graph.ac.test.ts` | `fr_grp_03_ac12_…` (the pure hit table with a pill-sized rectangle) | unchanged |
+| L6, LA | `app/e2e/graph_gl.ac.test.ts`, `app/e2e-android/android_graph.ac.test.ts`, their helpers | positions keyed `tag:<data-tag-key>` | re-run (the key stays) |
+
+Expected not to change: FR-GRP-08 AC-3, AC-4; FR-GRP-06 (the preview of a tag is slice P's tag tile); FR-UX-08 AC-34, android-graph.md FR-UX-08 AC-39 (names); FR-GRP-01 AC-76, AC-78 and the golden file; views.md part seven (no tag nodes, D-2841).
+
 ## Trace (part six): requirement → criteria
 
 | Requirement | Criteria | Decisions and points |
@@ -1850,8 +2006,15 @@ Expected not to change (the test author confirms with `./verify coverage`): FR-G
 | FR-GRP-01 | AC-74…AC-80 (7) | D-2944…D-2958, D-2960…D-2963, D-2965…D-2967, D-913, D-2924, D-2940; AP-2325…AP-2328, AP-2330…AP-2332 |
 | FR-GRP-05 | AC-16, AC-17 (2, one manual) | D-2912, D-2923, D-2946, D-2960, D-2961, D-2964; AP-2325, AP-2326, AP-2329 |
 | NFR-PERF-11 | AC-6 (1) | D-2952, D-2953, D-2940, D-59, D-2968; AP-2333 |
+| FR-GRP-08 (tags as nodes) | AC-8…AC-11 (4) | D-2981…D-2984, D-707, D-711, D-975, D-2834, D-2850 (count kept); AP-2334…AP-2337, AP-2339 |
+| FR-GRP-01 (tags as nodes) | AC-85 (1) | D-2982, D-2944, D-2948; AP-2339 |
+| FR-LNK-12 | AC-26 (1) | D-2854, D-917, D-1164 |
+| FR-TAG-05 | AC-10 (1) | D-2983, D-709, D-129; AP-2335 |
+| FR-UX-05 | AC-38 (1) | D-2983; AP-2335 |
 
 **10 new criteria** (9 automated, 1 manual). T2: FR-GRP-01 AC-74…AC-80, FR-GRP-05 AC-16. No T1: GL writes nothing.
+
+**Tags as nodes: 8 new criteria** (all automated; approved, D-2985…D-2991). T2: FR-GRP-08 AC-8…AC-11, FR-GRP-01 AC-85. No T1: nothing is written.
 
 ## Points for the owner (part six; AP-2325…AP-2333)
 
@@ -1868,4 +2031,18 @@ All accepted as recommended on 2026-12-11 ("Accept all"): AP-2325…AP-2333 are 
 | AP-2331 | **Force layouts below a 260 px canvas.** D-2956 keeps BP-3 ("only the height binds the camera") for every layout, but the capped room is defined from the shorter side: in the 240 px panel (room 188 px wide) it would be only 263 px tall, a small crowded drawing in a 576 px tall room. | Below a 260 px canvas width the width doesn't bind: the capped room is the room's height tall and that height ÷ 1.4 wide, centred, and may run past the canvas's sides; the fill measure checks the height only (≥ 80 %); the camera fits the height. | Cut the capped room from the narrow width (at most 1.4 × the width tall), labels hidden by the priority rule. | R257 Above 14, FR-GRP-01 AC-75 (5), graph-panel.md AC-43 |
 | AP-2332 | **The fill measure after the fallback.** Plan §3 states AC-69's new measure ("≥ 80 % of the capped room both ways") but not what is measured when the fill fell back to the room (D-2949). | After the fallback, part five's measure: at least 80 % of the canvas's width and height, inside it with the margin (below 260 px the height only); the layout reports which room it used (a flag the contract names), so the test knows which measure applies. | After the fallback only "inside the room", no coverage measured. | R257 Fill, FR-GRP-01 AC-69, AC-75 (3) |
 | AP-2333 | **NFR-PERF-11's budget for the layout alone.** Plan §6 sets "≤ 60 ms p95 in L1" for a 150-node layout (hub mode and the fallback included), but no decision says whether it fails a gate; AC-2 only reports the layout time. | Enforced: NFR-PERF-11 AC-6 fails the gate when a p95 is above 60 ms on the reference machine; the L6 and LA benchmarks stay as AC-1, AC-3 and AC-5 (225 ms, 1,500 ms), re-run and reported in the build's decision. | Report-only, like AC-2, with the numbers in the build's decision. | NFR-PERF-11 AC-6 |
+
+## Points for the owner (part six, tags as nodes; AP-2334…AP-2340)
+
+Open. D-2981…D-2984 settle the shape, the colour and the label text; these points are what they leave open.
+
+| # | Issue | Recommendation | Alternatives | Affects |
+| --- | --- | --- | --- | --- |
+| AP-2334 | **The cut and the `#`.** D-2984 puts `#name` "under R243's label rules (cut …)"; R243 cuts a title at 22 (depth 0–1) or 18 (deeper) characters. Whether the `#` counts toward the 22 / 18 isn't said. The runtime tag `rozpočtové-plánování-na-rok-2027` shows the difference. | The whole label `#name` is cut, the `#` counted: a tag label is never longer than an object's (22 / 18), so R243's overlap rule and the footprints treat both alike. Depth 1: `#rozpočtové-plánování…`; depth 2: `#rozpočtové-pláno…`. | Cut the name by R243, then put `#` before it (labels up to 23 / 19 characters: `#rozpočtové-plánování-…`). | R260 Label, FR-GRP-08 AC-10 (3) |
+| AP-2335 | **The exact grey of a tag without a colour.** D-2983 says "grey (`--muted`), as the pill is today". Today's neutral pill is fill `--hover`, border and text `--muted`; a tile also needs a fill and an icon colour, and a dot one fill. The type palette has its own grey (`--type-gray`, `--type-gray-bg`), which Pages and undefined types use. | Today's neutral pill tokens: tile fill `--hover`, border and icon `--muted`; dot fill `--muted`; label `--muted`. A grey tag then can't be taken for a Page (gray tile with a `file-text` icon). | `--type-gray-bg` fill with `--type-gray` border, icon, dot and label (the palette's grey; close to a Page's look). | R260 Colour, FR-GRP-08 AC-9, AC-11, FR-TAG-05 AC-10, FR-UX-05 AC-38 |
+| AP-2336 | **The label colour at depth ≥ 2.** R243 draws deeper labels in `--muted` at weight 400 to quiet them; D-2984 puts the tag label "in the tag's colour". For a deep coloured tag the two rules disagree. | The tag's colour at every depth; the weight follows R243 (500 at depth 0–1, 400 deeper). The colour is what tells tags apart, which the owner asked for. | `--muted` at depth ≥ 2 for every label, tags included (the colour shows only in the mark there). | R260 Label, FR-GRP-08 AC-10 (2) |
+| AP-2337 | **The hover label's icon in dot mode.** R243 puts the type's icon before the hovered or focused node's label when nodes are dots, so the type stays readable. For a tag the label already starts with `#`, and the Tag type's icon is `hash`, so it would read as two hash signs. | As every node (D-2982 "like other objects"): the Tag type's icon before `#name`, in the tag's colour (neutral: `--muted`). One rule for every node; a changed Tag type icon (`bookmark`) shows there too. | No icon before a tag's label: the `#` already says what it is. | R260 Label, FR-GRP-08 AC-10 (5) |
+| AP-2338 | **The legend's Tag swatch.** The Types filter is the legend (D-910, FR-GRP-05 AC-2); its Tag row shows a pill swatch (`data-swatch="pill"`), in the full view's column, the panel's and the phone's popovers and sheets. With no pill left in the canvas, it describes a mark that is no longer drawn. | The Tag row gets a type swatch like the other rows: the Tag type's icon (`hash`) on the neutral colours of AP-2335 (tags carry their own colours, so no one colour stands for them); `data-swatch="pill"` goes. FR-GRP-02 AC-1, AC-36 (1), FR-GRP-05 AC-2 and graph-panel.md FR-GRP-02 AC-7 change their swatch wording. | Keep the pill swatch (the legend says "tags", not how they look); or the type swatch in the Tag type's own colour (green in the fixture), which no tag node uses. | R260 Legend, FR-GRP-02 AC-1, AC-36, FR-GRP-05 AC-2, graph-panel.md R114, FR-GRP-02 AC-7 |
+| AP-2339 | **Label targets now include tag labels.** R254's targets (FR-GRP-05 AC-13: "every `[data-graph-label]`" in the full view up to 30 nodes; AC-14: every depth-1 node in the 288 px panel; AC-16) were met without tag labels. With D-2984 every tag node has a label, so the same words now promise `#Účty`, `#nápad` and, at Plán's depth 3, six tag labels more. Whether every listed graph still shows them all at the first paint is not known before the build. | Tag labels count, with no change of wording: the targets keep their graphs and must hold with the tag labels (GL's natural radius sizes rings by the labels, D-2982). If a listed graph can't show them all, the build stops and reports it as a build point with the measured overlaps rather than dropping the graph silently. | Targets count object labels only; tag labels give way by R243's priority rule wherever they don't fit. | R254, FR-GRP-05 AC-13, AC-14, AC-16, FR-GRP-01 AC-85 (3) |
+| AP-2340 | **AC-test changes for tags as nodes.** The table "Tags as nodes: criteria and tests it changes" lists them (pill criteria in graph.md, graph-panel.md, graph-panel-g3.md and android-graph.md). | Approve them as one decision, as D-2959 did for GL; each changes in a build commit with the trailer named there. | Decide per test. | the listed criteria and tests |
 
