@@ -20,7 +20,7 @@ import {
 } from './views-helpers';
 import { CEKA, KANBAN, SCHEDULE, SUMMARY, kanbanLanes, laneShape, overlayVault, paths, scheduleCs } from './views-tasks-helpers';
 import {
-  B, FRAME, LANDSCAPE, PH, SMALL, appBar, assertZeroWrites, desktopPage, drawerEntry, eventually, fileStateOf, flat, isChromium, longPress, main, mainName, must, nfc,
+  B, FRAME, LANDSCAPE, PH, SMALL, appBar, assertZeroWrites, desktopPage, menuEntry, eventually, fileStateOf, flat, isChromium, longPress, main, mainName, must, nfc,
   phonePage, phoneVault, rect, seen, sleep, startDesktop, startPhone, systemBack, touchDrag, ui, type PhoneHandle,
 } from './phone-helpers';
 
@@ -305,8 +305,8 @@ test('fr_qry_05_ac49_horizontal_board_and_folds_on_the_phone', async ({ page }) 
 test('fr_qry_06_ac29_queries_page_on_the_phone', async ({ page, browser }) => {
   const core = await startPhone(page, { route: 'inbox' });
   const before = await fileStateOf(core);
-  await drawerEntry(page, 'Queries');
-  assert.equal(await h1Is(page, 'Queries'), 'Queries', 'drawer Queries opens queries');
+  await menuEntry(page, 'Queries');
+  assert.equal(await h1Is(page, 'Queries'), 'Queries', 'the Menu page\'s Queries opens queries');
   await must(main(page).getByText('9 queries', { exact: true }), '9 queries');
   const names = async (p: Page) => p.getByRole('main').locator('[data-query-row]').evaluateAll((rs) => rs.map((r) => (r.getAttribute('data-query-row') ?? '').normalize('NFC')));
   const { page: desk, context } = await desktopPage(browser);
@@ -411,8 +411,8 @@ test('fr_qry_09_ac10_live_views_on_the_phone', async ({ page }) => {
 test('fr_tsk_04_ac31_tasks_read_only_on_the_phone', async ({ page }) => {
   const core = await startPhone(page, { vault: overlayVault(), route: 'inbox', now: '2026-10-14T12:00:00+02:00', uiState: ui() });
   const before = await fileStateOf(core);
-  await drawerEntry(page, 'Tasks');
-  assert.equal(await h1Is(page, 'Tasks'), 'Tasks', 'drawer Tasks opens type/task');
+  await menuEntry(page, 'Tasks');
+  assert.equal(await h1Is(page, 'Tasks'), 'Tasks', 'the Menu page\'s Tasks opens type/task');
   await must(main(page).getByText(SUMMARY, { exact: true }), `the summary "${SUMMARY}"`);
   const t = await eventually(() => tabs(page), (x) => x.length === 4, 3000);
   assert.deepEqual(t.map((x) => x.text), ['All Tasks', SCHEDULE, KANBAN, CEKA], 'the chips');

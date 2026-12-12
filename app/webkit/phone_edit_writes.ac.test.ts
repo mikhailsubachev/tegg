@@ -10,7 +10,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   EDIT_NOW, PE, PH, assertWritesExactly, assertZeroWrites, bodyFocused, editVault, eventually, fileStateOf, flat, h1Is, hitArea, loadVault, main,
-  moreButton, moreMenu, must, needBody, nfc, noteBody, notice, openDrawer, phonePage, phoneVault, runById, saveState, seen, sleep, startPhone, systemBack, tap,
+  menuEntry, moreButton, moreMenu, must, needBody, nfc, noteBody, notice, openMenu, phonePage, phoneVault, runById, saveState, seen, sleep, startPhone, systemBack, tap,
   writeCalls, WRITE_COMMANDS, goNote, tapToEdit, setCaret, keyboard, panel, propsSheet,
 } from './phone-helpers';
 import { ime } from './phone-ime';
@@ -130,15 +130,18 @@ test('fr_inb_02_ac18_reviewed_on_the_phone', async ({ page, browser }) => {
   assert.equal((await core.files())[nfc(Q1)], reviewedText(Q1, EDIT_NOW), 'AC-1 and AC-2\'s bytes');
   assert.equal(await row(Q1).getAttribute('data-command'), `note.markUnreviewed:${nfc(Q1)}`, 'the row stays, checked');
   assert.ok(await eventually(async () => flat(await main(page).innerText()).includes('12 to review'), (v) => v, 1000), 'the summary drops within 1 s');
-  const d = await openDrawer(page);
-  assert.match(flat(await d.locator('[data-command="goto.inbox"]').innerText()), /12$/, 'the drawer count drops');
-  await systemBack(page);
   await tap(page, row(Q5), 'Q5 (CRLF)');
   await sleep(1200);
   assert.equal((await core.files())[nfc(Q5)], reviewedText(Q5, EDIT_NOW, 'review: maybe'), 'Q5 keeps its CRLF line ends');
   await tap(page, row(Q1), 'uncheck Q1');
   await sleep(1200);
   assert.match((await core.files())[nfc(Q1)] ?? '', /^review: unreviewed$/m, 'unchecking writes review: unreviewed');
+  // the Menu page (RA35) replaces the drawer, so the count is read after the rows' taps: 13 without Q5
+  assert.ok(await eventually(async () => flat(await main(page).innerText()).includes('12 to review'), (v) => v, 1000), 'the summary: 12 (Q5 reviewed, Q1 unreviewed again)');
+  const d = await openMenu(page);
+  assert.match(flat(await d.locator('[data-command="goto.inbox"]').innerText()), /12$/, 'the Menu page\'s count drops');
+  await menuEntry(page, 'Inbox');
+  await must(boxes.first(), 'the Inbox again');
   for (const name of ['Mark all reviewed', 'Convert to']) assert.equal(await page.getByRole('button', { name }).count() + await page.getByRole('menuitem', { name }).count(), 0, `no ${name}`);
   assert.equal(await main(page).getByRole('toolbar').count(), 0, 'no selection toolbar');
   // on a Quick Note's page the Properties tab's Review row holds the checkbox (FR-INB-02 AC-18 as changed by AND-6;
@@ -171,12 +174,13 @@ test('fr_hom_02_ac33_pin_and_unpin_on_the_phone', async ({ page }) => {
   assert.deepEqual(calls.map((c) => c.base), [base], 'pins_apply once, with pinned.yml\'s version as base');
   const yml = (await core.files())[PH.pins] ?? '';
   assert.ok(/- query: Rozečtené\n {2}- id: 01JBAN2000000000000000N004\b/.test(yml), `Dlouhá poznámka is added by id after Rozečtené: ${yml}`);
-  const d = await openDrawer(page);
+  const d = await openMenu(page);
   const pinned = (await d.locator('[data-pin-row], [data-command^="sidebar.pinned.open"]').allInnerTexts()).map(flat);
-  assert.equal(pinned[pinned.length - 1], 'Dlouhá poznámka', 'the drawer\'s Pinned shows it last');
-  assert.equal(await d.locator('[draggable="true"]').count(), 0, 'no drag in the drawer');
+  assert.equal(pinned[pinned.length - 1], 'Dlouhá poznámka', 'the Menu page\'s Pinned shows it last');
+  assert.equal(await d.locator('[draggable="true"]').count(), 0, 'no drag on the Menu page');
   assert.equal(await d.getByRole('button', { name: /Move up|Move down|Pinned item actions/ }).count(), 0, 'no reorder or row menu');
-  await systemBack(page);
+  await menuEntry(page, 'Dlouhá poznámka'); // back to the note through its pin: the Menu page is the root (RA35)
+  await needBody(page, 'Dlouhá poznámka');
   // Unpin removes only that entry
   menu = await openMore(page);
   await (await must(menu.getByRole('menuitem', { name: 'Unpin' }), 'Unpin on a pinned note')).click();
@@ -247,9 +251,9 @@ test('fr_his_01_ac16_move_one_note_to_the_trash_on_the_phone', async ({ page, br
     assert.equal(await item.getAttribute('aria-description'), 'Nothing to delete yet.', `${route}: Nothing to delete yet.`);
     await p.close();
   }
-  // no Trash page or drawer entry
-  const d = await openDrawer(page);
-  assert.equal(await d.getByText('Trash', { exact: true }).count(), 0, 'no Trash entry in the drawer');
+  // no Trash page or Menu page entry
+  const d = await openMenu(page);
+  assert.equal(await d.getByText('Trash', { exact: true }).count(), 0, 'no Trash entry on the Menu page');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-FMT-12 AC-18 (L5p)

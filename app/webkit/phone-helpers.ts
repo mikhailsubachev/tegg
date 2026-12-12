@@ -81,7 +81,7 @@ export const B = (title: string) => `Books/${nfc(title)}.md`;
 /** RA9's routes on `views/` + `phone/` (one concrete instance of each pattern). Slice AND-4 (docs/contracts/android-sync.md
  *  §12.2; D-2784, approved by the owner): `settings/sync`, `settings/sync/skipped`, `sync/setup`. */
 export const RA9_ROUTES = [
-  'inbox', 'today', 'daily/2026-10-21', 'type/book', 'type/task', 'queries', 'query/Rozečtené', 'tags', 'tag/čtení', 'search',
+  'menu', 'inbox', 'today', 'daily/2026-10-21', 'type/book', 'type/task', 'queries', 'query/Rozečtené', 'tags', 'tag/čtení', 'search',
   `note/${PH.mapa}`, 'conflicts', 'settings', 'settings/appearance', 'settings/date-time', 'settings/vault', 'settings/storage',
   'settings/sync', 'settings/sync/skipped', 'sync/setup',
 ];
@@ -232,7 +232,6 @@ export async function startDesktop(page: Page, o: PhoneOptions = {}): Promise<An
 export const appBar = (page: Page) => page.getByRole('banner');
 export const bottomBar = (page: Page) => page.getByRole('navigation', { name: rx('Main') });
 export const barButton = (page: Page, name: 'Menu' | 'Search' | 'New' | 'Graph' | 'Today') => bottomBar(page).getByRole('button', { name: rx(name) });
-export const drawer = (page: Page) => page.getByRole('dialog', { name: rx('Navigation') });
 export const sheet = (page: Page, name: string) => page.getByRole('dialog', { name: rx(name) });
 export const backButton = (page: Page) => appBar(page).getByRole('button', { name: rx('Back') });
 export const moreButton = (page: Page) => appBar(page).getByRole('button', { name: rx('More actions') });
@@ -241,18 +240,6 @@ export const main = (page: Page) => page.getByRole('main');
 export const notice = (page: Page) => page.locator('div.phone-notice[role="status"]');
 export const pageHeading = (page: Page) => page.getByRole('heading', { level: 1 });
 
-/** Opens the drawer with `Menu` (RA10) and returns it. */
-export async function openDrawer(page: Page): Promise<Locator> {
-  await (await must(barButton(page, 'Menu'), 'the bottom bar\'s Menu button')).click();
-  return must(drawer(page), 'the drawer (dialog "Navigation")');
-}
-/** Taps a drawer entry by its visible name (opening the drawer first). */
-export async function drawerEntry(page: Page, name: string | RegExp, ms = 3000): Promise<void> {
-  const d = (await seen(drawer(page), 200)) ? drawer(page) : await openDrawer(page);
-  const e = d.getByRole('link', { name: typeof name === 'string' ? new RegExp(`^⟦?${nfc(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}⟧?(\\s*\\d+)?$`) : name })
-    .or(d.getByRole('button', { name: typeof name === 'string' ? new RegExp(`^⟦?${nfc(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}⟧?(\\s*\\d+)?$`) : name }));
-  await (await must(e, `drawer entry "${name}"`, ms)).click();
-}
 // The Menu page (docs/contracts/android-menu.md §3, §8; RA35): the route `menu`, which replaces the drawer (D-3121).
 /** The entries of the Menu page: the `navigation` `Navigation` inside `main`. */
 export const menuPage = (page: Page) => main(page).getByRole('navigation', { name: rx('Navigation') });

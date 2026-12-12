@@ -17,7 +17,6 @@ export const IPC_LOG = 'ipc.jsonl';
 export const ipcLogPath = (id = TEST_ID) => `/data/user/0/${id}/files/${IPC_LOG}`;
 /** The phone frame's bottom bar (RA8), shown once a vault is open. */
 export const FRAME = 'nav[aria-label="Main"]';
-export const DRAWER = '[role="dialog"][aria-label="Navigation"]';
 
 export type Box = { left: number; top: number; right: number; bottom: number };
 const box = (m: RegExpExecArray | null): Box | null => (m ? { left: Number(m[1]), top: Number(m[2]), right: Number(m[3]), bottom: Number(m[4]) } : null);
