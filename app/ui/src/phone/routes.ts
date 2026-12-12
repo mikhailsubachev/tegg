@@ -9,13 +9,11 @@ export const PHONE_ROUTES: RouteDef[] = [
   { id: 'settings/sync', name: 'sync.title', purpose: 'purpose.phone.settingsSync', status: { built: true }, reqs: ['FR-SET-01', 'FR-SYN-20', 'FR-SYN-21'], design: 'Mobile Y1' },
   { id: 'settings/sync/skipped', name: 'sync.skippedTitle', purpose: 'purpose.phone.syncSkipped', status: { built: true }, reqs: ['FR-SYN-20'], design: 'Mobile Y1' },
   { id: 'sync/setup', name: 'sync.setup', purpose: 'purpose.phone.syncSetup', status: { built: true }, reqs: ['FR-VLT-01', 'FR-SYN-20'], design: 'Mobile Y1' },
-  // Slice AND-5a (docs/contracts/android-graph.md §3, D-3016): the graph's empty page, reached from the bottom bar.
-  { id: 'graph', name: 'phone.graph', purpose: 'purpose.phone.graph', status: { built: true }, reqs: ['FR-GRP-01', 'FR-UX-04'], design: 'MobileGraph G1' },
 ];
 
-// Slice AND-5a (android-graph §3): `graph/<path>` is offered.
+// Slice AND-5a (android-graph §3): `graph/<path>` is offered; slice AND-6 (android-note-tabs §7, D-3061): `graph` isn't.
 export const PHONE_NOT_OFFERED: readonly string[] = [
-  'home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts',
+  'graph', 'home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts',
   'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles',
 ];
 

@@ -24,7 +24,8 @@ test.use({ timezoneId: 'Europe/Prague' });
 
 const NOT_SAVED = 'Not saved yet. Start typing to create this note.';
 const withDefault = (key: string) => inboxVault((f) => { f['.tegg/vault.yml'] = `${(f['.tegg/vault.yml'] ?? 'version: 1\n').replace(/\n?$/, '\n')}default-type: ${key}\n`; });
-const activeIsH1 = (page: Page) => page.evaluate(() => { const a = document.activeElement; return !!a && a.tagName === 'H1' && !!a.closest('header, [role="banner"]'); });
+// Slice AND-6 (RA31, AP-2440): on a note with tabs the h1 is the tab page's title (AC-Test-Change, D-3063).
+const activeIsH1 = (page: Page) => page.evaluate(() => { const a = document.activeElement; return !!a && a.tagName === 'H1' && (!!a.closest('header, [role="banner"]') || (a.classList.contains('note-title') && !!a.closest('section[role="tabpanel"][data-note-panel]'))); });
 const optionNames = (page: Page) => typeSheet(page).getByRole('listbox', { name: 'Types' }).getByRole('option').evaluateAll((os) => os.map((o) => ((o as HTMLElement).innerText ?? '').split('\n')[0].trim().normalize('NFC')));
 
 // ------------------------------------------------------------------------------------------------ FR-VLT-05 AC-16

@@ -170,9 +170,10 @@ test('fr_syn_06_ac56_editing_tour_on_the_phone', async () => {
   // (a) the tour without writes
   for (const word of ['Nákup', 'chléb', 'Konec']) { await tapWord(v, word); await sleep(200); }
   sh('input keyevent KEYCODE_BACK');
-  await v.click('[data-command="phone.more"]');
-  await v.click('[data-command="phone.properties"]');
+  // Slice AND-6 (FR-SYN-06 AC-56 (a) as changed, D-3043): showing the Properties tab (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  await v.click('header[role="banner"] [data-command="phone.tab.properties"]');
   await sleep(300);
+  await v.click('header[role="banner"] [data-command="phone.tab.note"]');
   sh('input keyevent KEYCODE_BACK');
   await v.click('[data-command="object.new"]');
   await sleep(300);

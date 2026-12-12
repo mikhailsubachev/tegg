@@ -1917,12 +1917,12 @@ name; the L0 rule is a static L1 test; the stepper's `data-command`s are control
 
 Interfaces of slice GL for the test author (D-61) and the build. ACs: `docs/acceptance/graph.md` part six (R257…R259;
 FR-GRP-01 AC-74…AC-80, FR-GRP-05 AC-16, AC-17, NFR-PERF-11 AC-6, and the table "Existing criteria GL retires or
-changes"). Decisions: D-2944…D-2946 (plan `docs/plans/gl-graph-layout-plan.md`), D-2947…D-2959 (BRD v1.400),
-D-2960…D-2968 (BRD v1.401). No board: GL changes where nodes are placed, not how they look. Fixtures
+changes"). Decisions: D-2944…D-2946 (plan `docs/plans/gl-graph-layout-plan.md`), D-2947…D-2959 (BRD v1.401),
+D-2960…D-2968 (BRD v1.402). No board: GL changes where nodes are placed, not how they look. Fixtures
 `tests/fixtures/vaults/graph/` (unchanged), the overlay `tests/fixtures/vaults/graph-hubs/` with its runtime sets
 **Souhvězdí** and **Přístav** (its README), and the golden file of §21.8.
 
-**Status: approved** (CP-1…CP-4 → D-2969…D-2972, BRD v1.402, owner 2026-12-11: "Accept all"); before: CP-1…CP-4 (§21.11) open; each section that depends on one follows its recommendation and names
+**Status: approved** (CP-1…CP-4 → D-2969…D-2972, BRD v1.403, owner 2026-12-11: "Accept all"); before: CP-1…CP-4 (§21.11) open; each section that depends on one follows its recommendation and names
 it. Where this section and the ACs disagree, the ACs win and this section is corrected first.
 
 GL adds **no IPC command, no event, no string and no stored state**, and writes nothing: positions are computed and

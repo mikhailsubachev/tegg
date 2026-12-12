@@ -78,14 +78,7 @@ test('fr_ux_04_ac14_touch_targets_in_the_graph', async ({ browser }) => {
   await must(banner(page), 'the banner', 8000);
   await small(page, 'the banner', banner(page));
   await page.close();
-  // the empty page's Search
-  page = await browser.newPage();
-  await page.setViewportSize(SMALL);
-  await startPhoneGraph(page, { viewport: SMALL, route: 'inbox' });
-  await tapGraph(page);
-  await must(emptyPage(page), 'the empty page');
-  await small(page, 'the empty page', main(page));
-  await page.close();
+  // Slice AND-6 (FR-UX-04 AC-14 as changed, D-3041): the empty page's Search is gone (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-63

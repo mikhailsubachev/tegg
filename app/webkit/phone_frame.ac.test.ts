@@ -15,8 +15,8 @@ import { addHromada, pageVault } from './search-page-helpers';
 import {
   FRAME, INSETS, KEYBOARD, LANDSCAPE, NOW, PH, RA9_ROUTES, RA9_GRAPH_ROUTES, SMALL, TODAY, appBar, assertZeroWrites, barButton, bottomBar, controls, drawer, eventually,
   fileStateOf, firstVisibleBlock, flat, hitArea, keyboard, loadVault, mainName, moreButton, moreMenu, must, nfc, openDrawer, pageHeading, phonePage,
-  rect, scrollBlockToTop, seen, sheet, sidewaysOverflow, sleep, startPhone, systemBack, verticalScrollers, type PhoneOptions, type Size,
-  phoneVault, tap,
+  rect, scrollBlockToTop, scrollPage, pageScrollerName, seen, sheet, sidewaysOverflow, sleep, startPhone, systemBack, verticalScrollers, type PhoneOptions, type Size,
+  phoneVault, tap, runById,
 } from './phone-helpers';
 import { startPhoneGraph } from './phone-graph-helpers';
 
@@ -83,27 +83,31 @@ test('fr_ux_04_ac2_phone_frame', async ({ browser }) => {
       assert.ok(Math.abs(nav!.bottom - size.height) <= 1, `${how}: the bottom bar is at the bottom (${nav!.bottom})`);
       assert.ok(bar!.height - INSETS.top >= 48 - 1, `${how}: the app bar's content row is at least 48 px (${bar!.height} with the 36 px inset)`);
       const names = (await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => (b.getAttribute('aria-label') ?? (b as HTMLElement).innerText).replace(/\s+/g, ' ').trim())));
-      assert.deepEqual(names, ['Menu', 'Search', 'New', 'Graph', 'Today'], `${how}: the bottom bar's buttons in order`);
+      // Slice AND-6 (FR-UX-04 AC-2 as changed, D-3041): four items again (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+      assert.deepEqual(names, ['Menu', 'Search', 'New', 'Today'], `${how}: the bottom bar's buttons in order`);
       const labels = await bottomBar(page).locator('span.phone-tab-label').allInnerTexts();
-      assert.deepEqual(labels.map(flat), ['Menu', 'Search', 'New', 'Graph', 'Today'], `${how}: each with a visible label`);
-      assert.equal(await barButton(page, 'Graph').getAttribute('aria-disabled'), null, `${how}: Graph is never disabled`);
+      assert.deepEqual(labels.map(flat), ['Menu', 'Search', 'New', 'Today'], `${how}: each with a visible label`);
       // Slice AND-3 (android-edit.md FR-VLT-05 AC-16, contract §10.3, §20; D-2508): New is enabled (AC-Test-Change, approved
       // by the owner with the contract, D-2541)
       const nw = barButton(page, 'New');
       assert.equal(await nw.getAttribute('aria-disabled'), null, `${how}: New is enabled`);
       assert.equal(await nw.getAttribute('aria-description'), null, `${how}: no phone.newLater`);
 
-      // scrolling main by 2,000 px leaves both bars in place, and nothing else scrolls vertically
-      await page.evaluate(() => { const m = [...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) as HTMLElement; m.scrollTop += 2000; window.scrollBy(0, 2000); });
+      // scrolling main by 2,000 px leaves both bars in place, and nothing else scrolls vertically; on a note with tabs the
+      // page's scroller is the shown tab panel (RA32; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the
+      // properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
+      const scroller = await pageScrollerName(page);
+      await scrollPage(page, { by: 2000 });
+      await page.evaluate(() => window.scrollBy(0, 2000));
       await sleep(150);
       const bar2 = await rect(appBar(page));
       const nav2 = await rect(bottomBar(page));
       assert.ok(Math.abs(bar2!.top - bar!.top) <= 1 && Math.abs(bar2!.height - bar!.height) <= 1, `${how}: the app bar doesn't move with main's scroll`);
       assert.ok(Math.abs(nav2!.top - nav!.top) <= 1 && Math.abs(nav2!.height - nav!.height) <= 1, `${how}: the bottom bar doesn't move with main's scroll`);
       assert.equal(await page.evaluate(() => (document.scrollingElement as HTMLElement).scrollTop), 0, `${how}: the document doesn't scroll`);
-      const others = (await verticalScrollers(page)).filter((s) => !s.startsWith('main'));
-      assert.deepEqual(others, [], `${how}: main is the only vertical scroller`);
-      await page.evaluate(() => { const m = [...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0) as HTMLElement; m.scrollTop = 0; });
+      const others = (await verticalScrollers(page)).filter((s) => !s.startsWith('main') && s !== scroller);
+      assert.deepEqual(others, [], `${how}: main (or the shown note tab's panel) is the only vertical scroller`);
+      await scrollPage(page, { to: 0 });
     }
     if (route.startsWith('note/')) {
       for (const size of [FRAME, SMALL]) {
@@ -173,10 +177,11 @@ async function underBars(page: Page, insets = INSETS): Promise<string[]> {
 test('fr_ux_04_ac3_safe_areas', async ({ browser }) => {
   await tour(browser, ['inbox', `note/${PH.mapa}`, 'type/book', 'search'], async (page, route) => {
     assert.deepEqual(await underBars(page), [], `${route}: nothing with text or a role under the status or navigation bar`);
-    const bar = await rect(appBar(page).getByRole('heading', { level: 1 }).or(appBar(page).getByRole('search')));
+    // Slice AND-6 (RA31): on a note the app bar holds the tablist Note views instead of the h1 (AC-Test-Change, approved by the owner).
+    const bar = await rect(appBar(page).getByRole('heading', { level: 1 }).or(appBar(page).getByRole('search')).or(appBar(page).getByRole('tablist', { name: 'Note views' })).first());
     assert.ok(bar && bar.top >= INSETS.top - 0.5, `${route}: the app bar's content starts below the 36 px status bar (${bar?.top})`);
     const buttons = await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().bottom));
-    assert.ok(buttons.length === 5 && /* D-3036 BP-9: Graph */ buttons.every((b) => b <= FRAME.height - INSETS.bottom + 0.5), `${route}: the bottom bar's buttons end above the 24 px navigation bar (${buttons})`);
+    assert.ok(buttons.length === 4 && /* AND-6 (D-3041): four items */ buttons.every((b) => b <= FRAME.height - INSETS.bottom + 0.5), `${route}: the bottom bar's buttons end above the 24 px navigation bar (${buttons})`);
     const bg = await page.evaluate(() => {
       const top = document.elementFromPoint(200, 10) as HTMLElement | null;
       let e: HTMLElement | null = top;
@@ -190,13 +195,12 @@ test('fr_ux_04_ac3_safe_areas', async ({ browser }) => {
     assert.deepEqual(await underBars(page), [], `${route}, drawer open: nothing under the system bars`);
     await page.keyboard.press('Escape');
   });
-  // a sheet
+  // a sheet: the Properties sheet ended with D-3043, so the type sheet `New object` (android-edit.md RA18; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
   const page = await phonePage(browser);
   await startPhone(page, { route: `note/${PH.mapa}` });
-  await (await must(moreButton(page), 'the note\'s More actions')).click();
-  await (await must(moreMenu(page).getByRole('menuitem', { name: 'Properties' }), 'More actions › Properties')).click();
-  const s = await rect(sheet(page, 'Properties'));
-  assert.ok(s && s.bottom <= FRAME.height - INSETS.bottom + 0.5, `the Properties sheet ends above the navigation bar (${s?.bottom})`);
+  await tap(page, barButton(page, 'New'), 'New');
+  const s = await rect(await must(sheet(page, 'New object'), 'the sheet New object'));
+  assert.ok(s && s.bottom <= FRAME.height - INSETS.bottom + 0.5, `the sheet New object ends above the navigation bar (${s?.bottom})`);
   assert.deepEqual(await underBars(page), [], 'sheet open: nothing under the system bars');
   await page.close();
 });
@@ -264,8 +268,16 @@ test('fr_ux_04_ac5_touch_targets', async ({ browser }) => {
     if (route.startsWith('note/')) {
       await (await must(moreButton(page), 'More actions')).click();
       await targetsOk(page, `${route}, More actions open`, await must(moreMenu(page), 'menu "More actions"'));
-      await (await must(moreMenu(page).getByRole('menuitem', { name: 'Properties' }), 'Properties')).click();
-      await targetsOk(page, `${route}, Properties sheet open`, await must(sheet(page, 'Properties'), 'sheet "Properties"'));
+      // the Properties sheet ended with D-3043: the Properties tab holds the rows, and the type sheet is the phone's sheet
+      // (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
+      await page.keyboard.press('Escape');
+      assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
+      await targetsOk(page, `${route}, Properties tab shown`, await must(page.locator('section[role="tabpanel"][data-note-panel="properties"]:not([hidden])'), 'the Properties tab'));
+      assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab');
+    }
+    if (route === 'inbox') {
+      await tap(page, barButton(page, 'New'), 'New');
+      await targetsOk(page, `${route}, the sheet New object open`, await must(sheet(page, 'New object'), 'sheet "New object"'));
     }
   });
   // List rows are at least 56 px high (board N1).
@@ -314,6 +326,8 @@ async function noSideways(page: Page, how: string) {
 }
 
 test('fr_ux_04_ac6_no_sideways_page_scroll', async ({ browser }) => {
+  // 26 routes × 3 sizes: 30 s on the built bundle, over 60 s on the dev server (D-3065)
+  test.setTimeout(180_000);
   const notes = [PH.mapa, PH.siroky, PH.ven, PH.dlouha, PH.cteni].map((p) => `note/${p}`);
   // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): the route table gains RA9_GRAPH_ROUTES.
   await tour(browser, [...RA9_ROUTES, ...RA9_GRAPH_ROUTES, ...notes], (page, route) => noSideways(page, route));
@@ -371,9 +385,9 @@ test('fr_ux_07_ac18_indexing_status_on_the_phone', async ({ page }) => {
 test('fr_ux_08_ac28_talkback_reads_the_frame', async ({ page }) => {
   await startPhone(page, { route: 'inbox' });
   const names = await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => ({ name: (b.getAttribute('aria-label') ?? (b as HTMLElement).innerText).trim(), disabled: b.getAttribute('aria-disabled') })));
-  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): five items.
-  assert.deepEqual(names.map((n) => n.name), ['Menu', 'Search', 'New', 'Graph', 'Today'], 'the bottom bar reads Menu, Search, New, Graph, Today');
-  assert.equal(names[3].disabled, null, 'Graph is never disabled');
+  // Slice AND-6 (FR-UX-08 AC-28 as changed, D-3041): four items (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  assert.deepEqual(names.map((n) => n.name), ['Menu', 'Search', 'New', 'Today'], 'the bottom bar reads Menu, Search, New, Today');
+  assert.equal(names[3].disabled, null, 'Today is enabled');
   // Slice AND-3 (contract §10.3; D-2508): New is enabled now (AC-Test-Change, approved by the owner with the contract, D-2541)
   assert.equal(names[2].disabled, null, 'New is enabled');
   await (await must(page.getByRole('main').getByText('Koupit čaj', { exact: true }), 'the Inbox row Koupit čaj')).click();
@@ -390,9 +404,9 @@ test('fr_ux_08_ac28_talkback_reads_the_frame', async ({ page }) => {
   });
   assert.deepEqual(outside, { main: true, nav: true, dialogInert: false }, 'behind the drawer the page is inert (main and the bottom bar), the drawer is not');
   await page.keyboard.press('Escape');
-  await (await must(moreButton(page), 'More actions')).click();
-  await (await must(moreMenu(page).getByRole('menuitem', { name: 'Properties' }), 'Properties')).click();
-  const s = await must(sheet(page, 'Properties'), 'sheet "Properties" (RA13 phone.properties)');
+  // the sheet: the Properties sheet ended with D-3043, the type sheet `New object` is the phone's sheet (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
+  await tap(page, barButton(page, 'New'), 'New');
+  const s = await must(sheet(page, 'New object'), 'sheet "New object"');
   assert.equal(await s.getAttribute('aria-modal'), 'true', 'the sheet is aria-modal');
   assert.equal(await page.evaluate(() => !!document.querySelector('main')?.closest('[inert]')), true, 'behind the sheet the page is inert');
   assert.equal(await pageHeading(page).count() >= 1, true, 'the page heading stays in the tree');

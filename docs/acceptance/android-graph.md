@@ -1,7 +1,7 @@
 # Acceptance Criteria: The local graph on the phone (slice AND-5a)
 
 See [README](README.md) for conventions. Slice **AND-5a "The graph on the phone"** of the Android track (plan `docs/plans/and-5-android-graph-plan.md`; owner decisions D-3000…D-3014, BRD v1.380, and D-2830, D-2832, D-2833 of slice GR). AND-5a is the first part of D-3012:
-- the bottom bar's fifth item `Graph` (D-2833, D-3003), which opens the shown note's graph, else the last note's (D-2833), else an empty graph page (D-3002), and does nothing on the graph (D-3004);
+- ~~the bottom bar's fifth item `Graph` (D-2833, D-3003), which opens the shown note's graph, else the last note's (D-2833), else an empty graph page (D-3002), and does nothing on the graph (D-3004);~~ *(ended by D-3041: the graph is reached from the note's Graph tab, [android-note-tabs.md](android-note-tabs.md))*
 - the route `graph/<path>` on the phone, full screen only (D-3000), drawn by slice GR's rules (tiles up to 14, dots above, labels by priority, quiet edges; D-2832);
 - the depth control and the `Depth and filters` sheet with presets to choose only (D-3008);
 - at most 60 nodes, with a banner above 60 (D-3005);
@@ -22,7 +22,7 @@ See [README](README.md) for conventions. Slice **AND-5a "The graph on the phone"
 
 **Out of scope.**
 - **AND-5b** (D-3001): the Graph display on type-page views. Until AND-5b is built the phone keeps showing a `view: graph` tab as a Table (D-2891), and `graph_among` stays refused on Android.
-- No right panel, no Graph tab on a note, no object previews outside the graph (D-3000; FR-NAV-08 AC-3 unchanged).
+- No right panel and no object previews outside the graph (D-3000; FR-NAV-08 AC-3 unchanged); the Graph tab on a note is AND-6 ([android-note-tabs.md](android-note-tabs.md), D-3040) *(changed by AND-6, D-3063)*.
 - Saving, updating, renaming and deleting presets, so no write of `.tegg/graph.yml` on the phone (D-3008).
 - The desktop's `Show all`, the List view and connection kinds (D-3005, D-2832), hover and the hover ring (no pointer hover on a phone), the keyboard map of R120 (a hardware keyboard gets nothing extra on the phone, D-2405).
 - The global graph (FR-GRP-04) and phone speed targets (D-2010; NFR-PERF-11 AC-5 bounds a defect only).
@@ -65,7 +65,7 @@ Reference tables RA28…RA30 continue AND-4's RA20…RA27.
 
 | Part | Role / name | Rules |
 | --- | --- | --- |
-| Route | `graph/<path>` | `<path>` the centre's vault path, NFC (graph.md R109). Offered on the phone (RA9 changes, below). `graph` without a path is the empty page (D-3016) |
+| Route | `graph/<path>` | `<path>` the centre's vault path, NFC (graph.md R109). Offered on the phone (RA9 changes, below), reached from a note's Graph tab `Full screen` (android-note-tabs.md). ~~`graph` without a path is the empty page (D-3016)~~ (removed by D-3061) |
 | App bar | `banner` | `Back` by RA8's history rule; the `h1` `Graph` (`phone.graph`); under it the line `[data-graph-subtitle]`: `<centre title> · <n> objects` (`graph.count`), or `<centre title> · <shown> of <n> objects` when the cap dropped nodes (`graph.countTruncated`, D-976), then ` · <k> hidden` (`graph.hidden`) when the type filter hides k > 0 (board G5). The title is user content. No `More actions` (D-3023) |
 | Control row | below the app bar | `group` `Depth` with `button`s `1`, `2`, `3` (`aria-pressed`), and at the right `button` `Filters` (`aria-haspopup="dialog"`, `aria-expanded`) (board G2) |
 | Banner | `status`, between the control row and the canvas | only while the cap dropped nodes: `Showing <shown> of <n> · most connected first` (`phone.graph.capped`; D-3005, D-3015) and a `button` `Filters` that opens the sheet. No `Show all`, no `Depth <d> · <m>`, no `Filter types…` |
@@ -73,7 +73,7 @@ Reference tables RA28…RA30 continue AND-4's RA20…RA27.
 | Preview sheet | `complementary` `Preview` (`graph.preview.label`), not modal | RA29's tap opens it; FR-GRP-06 AC-13…AC-16; D-3019…D-3021 |
 | Depth and filters sheet | `dialog` `Depth and filters` (`graph.panel.filters`), `aria-modal="true"` (RA8's sheet) | in order: `Depth` (`1`, `2`, `3`), the preset row (`Preset` label, `button` `Preset: <name>`), the fieldset `Types` (`All`, `None`, one `checkbox` per type with its swatch, plural name and count, in FR-GRP-02 AC-1's order), `checkbox` `Size nodes by links` (D-3025); the sheet's `Close` is in its head, as RA8's sheet (D-3034). Changes apply at once behind it (board G5) |
 | States | in the canvas's place | graph.md R110 and part four: `No links yet` (D-991, depth and `Filters` `aria-disabled`); all hidden by the type filter (`All <n> linked objects are hidden by the type filter.`, `Show all types`); loading after 300 ms (`Building the graph…`); the centre deleted (`This object was deleted`, the trash or gone text, `Back`); an error (`graph.error`, `role="alert"`, D-2903) |
-| Empty page | route `graph` (D-3016) | the `h1` `Graph`, the text `Open a note to see its graph.` (`phone.graph.empty`) and a `button` `Search` (`phone.search`) that opens `search` (D-3002); no control row, canvas or sheet |
+| ~~Empty page~~ | ~~route `graph` (D-3016)~~ | *Removed by D-3041, D-3061: the route `graph` lands as an unknown route* |
 | Absent | | `Recenter`, the hint line, `Show all`, the filter column, `Connections`, the `View` switch and the List, the preset items `Save as new preset…`, `Update`, `Rename`, `Delete`, `Revert` (D-3008, D-3024), `Open full view`, the hover ring, `More actions` |
 
 ### RA29. Touch input in the graph (FR-GRP-01, FR-GRP-03; D-2833, D-3004, D-3006, D-3007, D-3009; D-3018, D-3019)
@@ -93,14 +93,14 @@ A **tap** is one pointer that moves less than 8 px from where it went down and l
 | `Center graph here` in the sheet | `graph/<that node's path>` as a new history entry (D-914) |
 | `Open` in the sheet | opens the node's object (FR-GRP-03 AC-2's targets), one `nav_opened` |
 | A tap inside the sheet outside its two buttons | nothing opens (D-3020); the body scrolls by drag |
-| The bottom bar's `Graph` while the graph or the empty page is shown | nothing (D-3004) |
+| ~~The bottom bar's `Graph` while the graph or the empty page is shown~~ | *Removed by D-3041: no `Graph` item* |
 | System Back or the app bar's `Back` | closes the preset menu, else the `Depth and filters` sheet, else the preview sheet (clearing the selection, D-3019); else Back (RA12) |
 
 ### RA30. Strings (catalog keys, English text; NFR-OTH-02)
 
 New keys (proposals for the contract):
-- `phone.graph` `Graph` (the bottom-bar item and the page's `h1`)
-- `phone.graph.empty` `Open a note to see its graph.`
+- `phone.graph` `Graph` (the page's `h1`; the note's Graph tab from AND-6; the bottom-bar item ended with D-3041)
+- ~~`phone.graph.empty` `Open a note to see its graph.`~~ *(removed by D-3041, D-3061)*
 - `phone.graph.capped` `Showing {shown} of {count} · most connected first` (`{shown}` and `{count}` formatted with the region's grouping, `1,361` / `1 361`)
 - `phone.graph.nodeName` `{title}, {type}, {connections}, {depth}` (D-3022)
 - `phone.graph.depthCentre` `centre of the graph` · `phone.graph.depthSteps` `{count} step from the centre` / `{count} steps from the centre` (plural forms, D-3022)
@@ -111,14 +111,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 
 ### FR-UX-04 The bottom bar and the graph page (adds to AC-1…AC-11)
 
-- **AC-12** **Five items, `Graph` fourth (D-2833, D-3003).** On every route of RA9 (as changed below) at 412 × 915 and 360 × 800, and in landscape at 915 × 412:
-  - the `navigation` `Main` holds exactly five `button`s in this order: `Menu`, `Search`, `New`, `Graph`, `Today`, each an icon (`svg`) with a visible label;
-  - `Graph` carries `data-command="phone.graph"` and is never `aria-disabled`, on every route, with or without a note shown and with or without a last note (D-3002);
-  - `aria-current="page"` is on `Graph` exactly on `graph/<path>` and on the empty page `graph`, on `Search` exactly on `search`, on `Today` exactly on today's daily route, and on no item elsewhere;
-  - each item's hit area is at least 48 × 48 px (FR-UX-04 AC-5's rule) and each label is shown whole (`scrollWidth ≤ clientWidth`) in at most two lines at 360 px;
-  - the bar is hidden while the on-screen keyboard is shown and while a full-screen map is open (RA8, unchanged).
-
-  *(L5p)* Test: `fr_ux_04_ac12_five_item_bottom_bar`
+- ~~**AC-12** **Five items, `Graph` fourth (D-2833, D-3003).**~~ Retired by D-3041 (slice AND-6): the bottom bar has four items again, android-note-tabs.md FR-UX-04 AC-17.
 - **AC-13** **The graph page's frame (RA28; boards G2…G5).** On `graph/Pages/Plán čtvrtletí.md` at 412 × 915, 360 × 800 and 915 × 412:
   - the app bar has `Back`, the `h1` `Graph` and the subtitle `Plán čtvrtletí · 10 objects`; then the `Depth` group and `Filters`; then the canvas; then the bottom bar;
   - the canvas's top equals the control row's bottom (± 1 px), its bottom the bottom bar's top (± 1 px), its width the viewport's width (± 1 px); `main` doesn't scroll (`scrollHeight ≤ clientHeight`) and FR-UX-04 AC-6 holds (no sideways page scroll);
@@ -127,36 +120,23 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - with the insets of FR-UX-04 AC-3, nothing with text or a role lies under them.
 
   *(L5p; LA once for the system bars, FR-UX-04 AC-3's method)* Test: `fr_ux_04_ac13_graph_page_frame`
-- **AC-14** **Touch targets on the graph's surfaces.** At 360 × 800 on Plán's graph, with the `Depth and filters` sheet, the preset menu and the preview sheet open in turn, FR-UX-04 AC-5's rule holds for every control (the depth buttons, `Filters`, the zoom buttons, the banner's `Filters`, `All`, `None`, each type checkbox, `Size nodes by links`, `Close`, each preset `menuitemradio`, `Center graph here`, `Open`, the empty page's `Search`). Graph nodes and tag pills are exempt from AC-5's box rule: they use RA29's 24 px rule instead (FR-GRP-03 AC-12). *(L5p)* Test: `fr_ux_04_ac14_touch_targets_in_the_graph`
+- **AC-14** **Touch targets on the graph's surfaces.** At 360 × 800 on Plán's graph, with the `Depth and filters` sheet, the preset menu and the preview sheet open in turn, FR-UX-04 AC-5's rule holds for every control (the depth buttons, `Filters`, the zoom buttons, the banner's `Filters`, `All`, `None`, each type checkbox, `Size nodes by links`, `Close`, each preset `menuitemradio`, `Center graph here`, `Open`) *(changed by AND-6, D-3063: the empty page's `Search` ended with D-3041)*. Graph nodes and tag pills are exempt from AC-5's box rule: they use RA29's 24 px rule instead (FR-GRP-03 AC-12). *(L5p)* Test: `fr_ux_04_ac14_touch_targets_in_the_graph`
 
 ### FR-GRP-01 The graph on the phone (adds to AC-1…AC-56)
 
-- **AC-57** **`Graph` opens the shown object's graph (D-2833; T2).** With `__TEGG_PLATFORM__ = 'android'` on the graph vault, `Graph` in the bottom bar:
-  - on `note/Pages/Plán čtvrtletí.md` opens `graph/Pages/Plán čtvrtletí.md` as a new history entry, with the subtitle `Plán čtvrtletí · 10 objects`; the fake core records exactly one request `{ centre: "Pages/Plán čtvrtletí.md", depth: 1, hiddenTypes: [], cap: 60, showAll: false }` (no `hiddenKinds` key, D-2845);
-  - on `daily/2026-10-07` opens `graph/Daily/2026-10-07.md`; on `tag/účty` `graph/Tags/Účty.md`; on `note/Images/Graf výdajů.md` `graph/Images/Graf výdajů.md`; on `note/PDFs/Smlouva.md` `graph/PDFs/Smlouva.md`;
+- **AC-57** **`Full screen` opens the shown note's graph (D-3040, D-3041; T2)** *(changed by AND-6, D-3063; was "`Graph` opens the shown object's graph")*. With `__TEGG_PLATFORM__ = 'android'` on the graph vault, `Full screen` on a note's Graph tab:
+  - from `note/Pages/Plán čtvrtletí.md` opens `graph/Pages/Plán čtvrtletí.md` as a new history entry, with the subtitle `Plán čtvrtletí · 10 objects`; the request is `{ centre: "Pages/Plán čtvrtletí.md", depth: 1, hiddenTypes: [], cap: 60, showAll: false }` (no `hiddenKinds` key, D-2845);
+  - from `daily/2026-10-07` opens `graph/Daily/2026-10-07.md`; from `note/Images/Graf výdajů.md` `graph/Images/Graf výdajů.md`; from `note/PDFs/Smlouva.md` `graph/PDFs/Smlouva.md` (tag pages have no tabs, D-3059);
   - opening the graph calls `nav_opened` zero times (D-138);
-  - Back returns to the note with the same first visible block (± one line).
+  - Back returns to the note's Graph tab.
 
-  *(L5p; LA once from Plán's note)* Test: `fr_grp_01_ac57_graph_opens_the_shown_objects_graph`
-- **AC-58** **Elsewhere, the last note's graph (D-2833; D-3017; T2).** After `note/Projekty/Rozpočet 2027.md` was opened and the user moved on, `Graph` opens `graph/Projekty/Rozpočet 2027.md` from each of: `type/page`, `queries`, `search`, `inbox`, the virtual `daily/2026-10-30`, the virtual tag page `tag/nápad`, `settings`, and a draft from `New` (AND-3; it has no file). Then:
-  - `Center graph here` on Zápis, then Back to `search`, then `Graph` still opens Rozpočet's graph (centring is not an open);
-  - `Open` on Zápis in the sheet makes Zápis the last note;
-  - a template (`_templates/Page/Šablona.md`) shown read-only is not a note for `Graph` and never becomes the last note;
-  - after a cold start (LA: `am force-stop`, `am start -W`) on `inbox`, `Graph` opens the same last note;
-  - the second vault (`shell/`) has its own last note: switching to it and tapping `Graph` on `inbox` shows the empty page until a note of it is opened;
-  - when another program renames the last note's file (same `id`), `Graph` opens the renamed path (followed by `id`).
-
-  The rule is a pure function of the route history and the stored last note (L1 table over these cases). *(L1; L5p; LA for the cold start)* Test: `fr_grp_01_ac58_graph_elsewhere_opens_the_last_note`
-- **AC-59** **No note: the empty page (D-3002; D-3016, D-3017).** `Graph` shows the empty page (RA28: `h1` `Graph`, `Open a note to see its graph.`, `Search`) with `Graph` current and no `graph_neighbourhood` call:
-  - on a fresh install after the vault opens on `inbox`, with no note ever opened;
-  - on a new vault (FR-VLT-01's New vault form);
-  - after the last note was moved to `.trash/` by another program (`adb shell mv`), and after it was deleted (`adb shell rm`).
-
-  `Search` opens `search` as a new history entry; Back from the empty page returns to the route `Graph` was tapped on. Zero writes: no note, Daily Note or folder is created. *(L5p; LA once for the deleted note)* Test: `fr_grp_01_ac59_no_note_shows_the_empty_page`
-- **AC-60** **`Graph` on the graph does nothing (D-3004).** On Plán's graph at depth 2 with Rozpočet selected (sheet shown), zoomed to 200 % and panned by (60, 40) px: a tap on `Graph` adds no history entry (Back still leads to the note), sends no `graph_neighbourhood`, and leaves the route, the zoom, the pan (± 0.5 px), the selection and the sheet as they were. The same on the empty page. `Fit to screen` then returns the camera to the first paint's (D-3027). *(L5p)* Test: `fr_grp_01_ac60_graph_on_the_graph_does_nothing`
+  *(L5p; LA once from Plán's note)* Test: `fr_grp_01_ac57_full_screen_opens_the_shown_notes_graph`
+- ~~**AC-58** **Elsewhere, the last note's graph (D-2833; D-3017; T2).**~~ Retired by D-3041, D-3061 (slice AND-6): no bottom-bar `Graph` item, no last-note rule; `android_last_note_set` / `_get` and `last-note.json` are removed.
+- ~~**AC-59** **No note: the empty page (D-3002; D-3016, D-3017).**~~ Retired by D-3041, D-3061: the empty page and the route `graph` are removed (the route lands as an unknown route, android-note-tabs.md FR-UX-04 AC-17).
+- ~~**AC-60** **`Graph` on the graph does nothing (D-3004).**~~ Retired by D-3041: there is no `Graph` item to tap.
 - **AC-61** **Depth, and the state per vault (D-905, D-3013).** On Plán's graph with no stored state, `1` is pressed in the control row and in the sheet.
   - Choosing `2` (in either place) redraws at depth 2 (19 nodes, the subtitle `Plán čtvrtletí · 19 objects`), presses `2` in both places, and sends one `ui_state_set` whose `vaults[<vault path>].graph.full.depth` is 2.
-  - The next graph opened (`Graph` on Rozpočet's note) starts at depth 2, also after a cold start (LA).
+  - The next graph opened (Rozpočet's Graph tab, or `Full screen` from it) starts at depth 2, also after a cold start (LA). The Graph tab and its full-screen page share this setup (D-3057) *(changed by AND-6, D-3063)*.
   - Hidden types and `Size nodes by links` are kept the same way (FR-GRP-02 AC-42, FR-GRP-07 AC-7).
   - The `shell/` vault opened on the same phone starts at depth 1.
   - No zoom, pan or selection value is stored (D-3013).
@@ -273,7 +253,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 - **AC-15** **`Open` and `Center graph here` (D-2833, D-914, D-3014; D-3026).** On Plán's graph at depth 2 with Tags hidden, zoomed to 200 %:
   - `Open` on Rozpočet opens `note/Projekty/Rozpočet 2027.md` with one `nav_opened`. Back shows `graph/Pages/Plán čtvrtletí.md` at depth 2 with Tags hidden (14 nodes), the camera equal to a fresh first paint (scale ± 0.001, translation ± 0.5 px), nothing selected and no sheet (D-3014).
   - `Open` on `#nápad` opens `tag/nápad` and writes nothing; on Den `daily/2026-10-07`; on Graf `note/Images/Graf výdajů.md`.
-  - `Center graph here` on Rozpočet (depth 1) pushes `graph/Projekty/Rozpočet 2027.md`: the subtitle `Rozpočet 2027 · 7 objects`, nothing selected, the sheet closed, depth and filters kept, the camera at its first paint. Back returns to Plán's graph (10 objects), with the camera at its first paint and nothing selected (D-3026); a second Back returns to Plán's note.
+  - `Center graph here` on Rozpočet (depth 1) pushes `graph/Projekty/Rozpočet 2027.md`: the subtitle `Rozpočet 2027 · 7 objects`, nothing selected, the sheet closed, depth and filters kept, the camera at its first paint. Back returns to Plán's graph (10 objects), with the camera at its first paint and nothing selected (D-3026); a second Back returns to Plán's note, on its Graph tab when the graph was opened from it *(changed by AND-6, D-3055, D-3063)*.
 
   *(L5p; LA once for `Open` and Back)* Test: `fr_grp_06_ac15_open_and_center_graph_here`
 - **AC-16** **The sheet follows the files (FR-GRP-06 AC-5).** With Rozpočet's sheet shown, another program changing its body to `Rozpočet na rok 2027.` updates the sheet within 2 s; adding `[[Rozpočet 2027]]` to Osamělá changes the line to `Projekt · 7 connections` within 2 s. The sheet's scroll position and the selection stay. *(L5p)* Test: `fr_grp_06_ac16_sheet_updates_live`
@@ -284,25 +264,25 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 
 ### FR-NAV-03 Back through the graph (adds to AC-1…AC-19)
 
-- **AC-20** **Back steps through graphs and sheets (RA12, RA29; D-914, D-3007, D-3014).** On the device with the graph vault: `note/Pages/Plán čtvrtletí.md` → `Graph` → tap Rozpočet → `Center graph here` → `Filters`. Then each system Back (`input keyevent KEYCODE_BACK`):
+- **AC-20** **Back steps through graphs and sheets (RA12, RA29; D-914, D-3007, D-3014).** On the device with the graph vault: `note/Pages/Plán čtvrtletí.md` → `Graph` tab → `Full screen` → tap Rozpočet → `Center graph here` → `Filters` *(changed by AND-6, D-3063)*. Then each system Back (`input keyevent KEYCODE_BACK`):
   1. closes `Depth and filters`;
   2. returns to `graph/Pages/Plán čtvrtletí.md` (nothing selected);
-  3. returns to Plán's note at its scroll position.
+  3. returns to Plán's note on its Graph tab (D-3055).
 
   Before step 2, a tap on Jana shows her sheet, and one Back closes it (clearing the selection) without leaving the route. The edge back gesture gives the same steps; the app bar's `Back` does what one system Back does. A horizontal drag over the canvas pans it and never navigates (RA12). The vault is untouched. *(LA; L5p with `__TEGG_TEST__.systemBack()` for RA29's order)* Test: `fr_nav_03_ac20_back_through_the_graph`
 
 ### FR-UX-03 Graph controls are commands (adds to AC-1…AC-66)
 
-- **AC-67** **Every graph control carries a command (AP-2041's rule).** FR-UX-03 AC-58's rule holds on `graph/<path>` and the empty page, with the `Depth and filters` sheet, the preset menu and the preview sheet open in turn: the bottom bar's `Graph` carries `phone.graph`, the depth buttons `graph.depth1`…`graph.depth3`, `Center graph here` `graph.recenter`, the preset button `graph.preset.apply`, and the zoom buttons, `Filters`, `All`, `None`, each type checkbox, `Size nodes by links`, `Open` and `Search` a command of the contract's. Graph nodes are exempt as map nodes are.
+- **AC-67** **Every graph control carries a command (AP-2041's rule).** FR-UX-03 AC-58's rule holds on the graph page and its sheets (`Depth and filters`, the preview sheet): the depth buttons `graph.depth1`…`graph.depth3`, `Center graph here` `graph.recenter`, and the zoom buttons, `Filters`, `All`, `None`, each type checkbox, `Size nodes by links` and `Open` a command of the contract's *(changed by AND-6, D-3063: `phone.graph` and the empty page's `Search` ended with D-3041, the preset menu with D-2913; the tabs' commands are android-note-tabs.md FR-UX-03 AC-70)*. Graph nodes are exempt as map nodes are.
   - `PHONE_HIDDEN_COMMANDS` keeps `graph.open`, `graph.preset.save`, `graph.preset.update`, `graph.preset.revert`, `graph.preset.rename`, `graph.preset.delete` and `panel.graph`; none of them is offered on the phone.
-  - Running each offered command by id (`__TEGG_TEST__.run`) has the tap's effect (`phone.graph` on Plán's note opens its graph; `graph.depth2` redraws at depth 2).
+  - Running each offered command by id (`__TEGG_TEST__.run`) has the tap's effect (`graph.depth2` redraws at depth 2; the `phone.graph` example ended with D-3041).
 
   *(L1 for the phone command list; L5p)* Test: `fr_ux_03_ac67_graph_controls_are_commands`
 
 ### AR-03 The graph's commands on Android (adds to AC-1…AC-16)
 
-- **AC-17** **Two graph commands join the Android set (D-3000, D-3008); the last note's two commands are Android-only (D-3030, D-3034).** RA2 (as changed below):
-  - the host test of AR-03 AC-9 finds `graph_neighbourhood` and `graph_presets_get` in `commands::ANDROID`, in the Android capability and in the Android handler, and `graph_presets_apply` and `graph_among` in group O only (allowed by macOS capabilities only), and `android_last_note_set` and `android_last_note_get` in `commands::ANDROID_ONLY` (D-3034); the `android-check` step compiles (XC);
+- **AC-17** **Two graph commands join the Android set (D-3000, D-3008); the last note's two commands were Android-only until AND-6 (D-3030, D-3034; removed by D-3061).** RA2 (as changed below):
+  - the host test of AR-03 AC-9 finds `graph_neighbourhood` and `graph_presets_get` in `commands::ANDROID`, in the Android capability and in the Android handler, and `graph_presets_apply` and `graph_among` in group O only (allowed by macOS capabilities only); the `android-check` step compiles (XC). *(Changed by AND-6, D-3061, D-3063: `android_last_note_set` and `android_last_note_get`, in `commands::ANDROID_ONLY` from D-3034, are removed; android-note-tabs.md AR-03 AC-19.)*
   - on the device, `graph_neighbourhood` for Plán at depth 1 and `graph_presets_get` answer (positive controls), and `graph_presets_apply` (`save` of `X`) and `graph_among` return an error with no effect: `.tegg/graph.yml` untouched, same pid;
   - with `'android'`, the IPC client never invokes `graph_presets_apply` or `graph_among` during the tour of FR-SYN-06 AC-65, and AR-03 AC-13's DOM walk passes on RA28's surfaces;
   - with `'macos'`, the L5 graph suites pass unchanged and no `[data-layout="phone"]` or `phone.graph*` key renders.
@@ -315,32 +295,32 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
   - each `[data-graph-node]` is in the accessibility tree with the name `<title>, <Type>, <n> connections, <depth>` (RA30): `Plán čtvrtletí, Page, 9 connections, centre of the graph`; `Rozpočet 2027, Projekt, 6 connections, 1 step from the centre`; `#Účty, Tag, 3 connections, 1 step from the centre`; `Zaplatit fakturu, Task, 1 connection, 1 step from the centre` (the `one` form); at depth 2 `Jana Nováková, Osoba, 3 connections, 2 steps from the centre`;
   - the nodes' document order is R121's order (Plán 1 … Úkol 10 at depth 1; Jana 11 at depth 2), and a cut label never changes a name;
   - the `Depth` group, its buttons with `aria-pressed`, `Filters`, `Zoom in`, `Zoom out` and `Fit to screen` have their names;
-  - **on the device**, `uiautomator dump` on Plán's graph at depth 1 lists the 10 node names in that order, each `clickable="true"` and `focusable="true"`, plus the five bottom-bar items, `Depth`, `Filters` and the three zoom buttons.
+  - **on the device**, `uiautomator dump` on Plán's graph at depth 1 lists the 10 node names in that order, each `clickable="true"` and `focusable="true"`, plus the four bottom-bar items, `Depth`, `Filters` and the three zoom buttons *(changed by AND-6, D-3041, D-3063)*.
 
   *(L5p computed accessible names; LA)* Test: `fr_ux_08_ac39_talkback_names_every_node`
 - **AC-40** **Activation selects; the sheet takes the focus (D-3010).** A bare `click` event dispatched on Rozpočet's node element (no pointer events before it, as TalkBack's activation sends) selects Rozpočet and shows the sheet, and the focus moves to the sheet's heading `Rozpočet 2027`. Back closes the sheet and returns the focus to Rozpočet's node. `Center graph here` moves the focus to the new centre's node; `Open` to the opened page's `h1` (D-130). *(L5p)* Test: `fr_ux_08_ac40_activation_selects_and_focuses_the_sheet`
 
 ### FR-UX-05 The graph in both themes on the phone (adds to AC-1…AC-35)
 
-- **AC-36** **Contrast on the graph's surfaces.** In light and dark at 412 × 915: Plán's graph at depth 1 and 2, with Rozpočet selected and the sheet shown, the `Depth and filters` sheet and the preset menu open, Rozcestník at depth 2 with its banner, each RA28 state and the empty page: axe `color-contrast` reports zero violations outside `[data-dimmed="true"]`, FR-UX-05 AC-5 holds (no colour from the other theme), and FR-UX-05 AC-33's token rules hold (labels `--text` / `--muted` with the `--canvas` halo, edges `--muted`, the accent, dots against `--canvas` ≥ 3:1). *(L5p; L1 tokens)* Test: `fr_ux_05_ac36_graph_on_the_phone_in_both_themes`
+- **AC-36** **Contrast on the graph's surfaces.** In light and dark at 412 × 915: Plán's graph at depth 1 and 2, with Rozpočet selected and the sheet shown, the `Depth and filters` sheet and the preset menu open, Rozcestník at depth 2 with its banner, each RA28 state (the empty page ended with D-3041): axe `color-contrast` reports zero violations outside `[data-dimmed="true"]`, FR-UX-05 AC-5 holds (no colour from the other theme), and FR-UX-05 AC-33's token rules hold (labels `--text` / `--muted` with the `--canvas` halo, edges `--muted`, the accent, dots against `--canvas` ≥ 3:1). *(L5p; L1 tokens)* Test: `fr_ux_05_ac36_graph_on_the_phone_in_both_themes`
 
 ### NFR-OTH-02 Strings of AND-5a (adds to AC-1…AC-33)
 
 - **AC-34** **Catalog, plurals, pseudo-locale.**
   - RA30's new keys are in the catalog with those texts; no literal in `app/ui/src/phone/` (AC-1's L0 rule).
   - With the Czech test catalog, `phone.graph.depthSteps` and `graph.connectionsCount` pick three forms for 1, 3 and 5, and `phone.graph.capped` groups `1 361`.
-  - With the pseudo-locale, the graph page, both sheets, the preset menu, the banner, each state, the empty page and the bottom bar show every visible text and accessible name inside `⟦ ⟧`, except titles, type names, tag names and preset names.
+  - With the pseudo-locale, the graph page, both sheets, the preset menu, the banner, each state and the bottom bar (the empty page ended with D-3041) show every visible text and accessible name inside `⟦ ⟧`, except titles, type names, tag names and preset names.
 
   *(L0; L1; L5p)* Test: `nfr_oth_02_ac34_graph_strings_on_the_phone`
 
 ### FR-SYN-06 The graph writes nothing on the phone (adds to AC-1…AC-64)
 
 - **AC-65** **A graph tour leaves the vault untouched (T1).** On the graph vault with the hub generated, `unknown-keys` as `.tegg/graph.yml`, and a `ui-state.json` whose `graph.full` holds `{ depth: 2, view: "list", hiddenKinds: ["relation"] }`, the tour:
-  - opens the graph from Plán's note, Den, `tag/účty`, `tag/nápad` (through `Open` in a sheet), Graf, Osamělá and Rozcestník, and from `inbox` (the last note);
+  - opens the graph from the Graph tab and `Full screen` of Plán's note, Den, Graf, Osamělá and Rozcestník, and through `Open` in a sheet on `#nápad` *(changed by AND-6, D-3063)*;
   - changes depth 1→2→3, every type, `All`, `None`, `Show all types`, `Size nodes by links`, every preset and Default;
   - taps, double-taps and long-presses nodes and empty canvas, pans, pinches, zooms, `Fit to screen`;
   - opens every kind of node's sheet, scrolls Dlouhý záznam's body, `Center graph here` twice, `Open`, Back;
-  - shows the empty page; (LA) sends the app to the background and back, and cold-starts.
+  - (LA) sends the app to the background and back, and cold-starts (the empty-page step ended with D-3041).
 
   Throughout: the vault is untouched (`graph.yml` included; no `Tags/nápad.md`, no `Daily/` file), zero writes, no `graph_presets_apply`. `ui-state.json` is written only on a user change of depth, types, size or preset, and never on opening the graph; the first such write drops `view` and `hiddenKinds` (D-2855). *(L5p; LA)* Test: `fr_syn_06_ac65_graph_on_the_phone_writes_nothing`
 
@@ -363,7 +343,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 
 ### FR-UX-01 The graph screens' design (adds to AC-1…AC-11)
 
-- **AC-12** [manual] **Design review on the owner's phone.** The owner compares the bottom bar on several routes, Plán's graph at depths 1 and 2, a selection with its sheet, the `Depth and filters` sheet, Rozcestník with its banner and the empty page with boards `MobileGraph` G1…G5 and the five-item bars of `Mobile`, `Mobile2` and `MobileSync`, in light and dark, with gesture and three-button navigation. Each deviation is recorded in `qa/manual/and-5.md` as an issue or as accepted. *(manual)*
+- **AC-12** [manual] **Design review on the owner's phone.** The owner compares the graph page reached from a note's Graph tab, Plán's graph at depths 1 and 2, a selection with its sheet, the `Depth and filters` sheet and Rozcestník with its banner with boards `MobileGraph` G1…G5 and section 1 *(changed by AND-6, D-3041, D-3063)*, in light and dark, with gesture and three-button navigation. Each deviation is recorded in `qa/manual/and-5.md` as an issue or as accepted. *(manual)*
 
 ---
 
@@ -394,6 +374,8 @@ The L5p tests are `app/webkit/phone_graph*.ac.test.ts`, run on WebKit and on Chr
 | XC | the existing `android-check` step |
 | LA | `app/e2e-android/android_graph.ac.test.ts`, `android_graph_sync.ac.test.ts`, `nightly_android_graph.ac.test.ts` |
 | manual | `qa/manual/and-5.md` (FR-UX-01 AC-12, OC-15, OC-16) |
+
+The commit that builds AND-6 removes these files' bottom-bar `Graph`, last-note and empty-page parts (`lastNoteFor`, the last-note commands, the `last-note.json` store) under D-3063's `AC-Test-Change` trailer (D-3041, D-3061).
 
 ---
 
@@ -459,6 +441,8 @@ Expected not to change: FR-NAV-08 AC-3 (the graph's sheet is not a `dialog` `Pre
 - **BRD:** the decisions D-3015…D-3029 (BRD v1.381); FR-GRP-01's and FR-UX-04's notes name the phone.
 - **Earlier criteria:** the wording of the table above is applied in `android-phone.md`, `android-edit.md` and `android-shell.md`; the tests change in the build commit under one `AC-Test-Change` trailer (D-3029).
 - **Plan:** `docs/plans/android-mvp-plan.md` §8 (the full-screen graph leaves "Not in this version").
+
+**Changed by slice AND-6** (2026-12-11, D-3040…D-3064, table "Existing criteria AND-6 changes" of [android-note-tabs.md](android-note-tabs.md)): FR-UX-04 AC-12 and FR-GRP-01 AC-58…AC-60 are retired (D-3041, D-3061); FR-UX-04 AC-14, FR-GRP-01 AC-57, AC-61, FR-GRP-06 AC-15, FR-NAV-03 AC-20, FR-UX-03 AC-67, AR-03 AC-17, FR-UX-08 AC-39, FR-SYN-06 AC-65, FR-UX-01 AC-12, RA28, RA29 and RA30 are reworded. The trace above keeps the counts as approved on 2026-12-09.
 
 Contract: `docs/contracts/android-graph.md`, accepted (D-3030…D-3034, BRD v1.382).
 

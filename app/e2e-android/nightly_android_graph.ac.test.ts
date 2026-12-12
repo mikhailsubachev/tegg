@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { adb, eventually, install, perfMarks, quote, REPO, requireDevice, sh, SHARED, sleep, TEST_APK, TEST_ID, type WebView } from './helpers/device.ts';
 import { FRAME, launchPhone, titleIs } from './helpers/phone.ts';
-import { clickDepth, graphMarks, nodeKeys } from './helpers/graph.ts';
+import { clickDepth, graphMarks, nodeKeys, openFullScreen } from './helpers/graph.ts';
 
 const views: WebView[] = [];
 let installed = false;
@@ -44,7 +44,7 @@ test('nightly_nfr_perf_11_ac5_graph_on_the_emulator', async () => {
   // Launched on the centre's note, so Back from the graph returns to it (D-3033).
   const { v } = await launchPhone(remote, { TEGG_ROUTE: `note/${centre}` }, views);
   await eventually(() => perfMarks(TEST_ID).some((m) => m.mark === 'index-idle'), (x) => x, 600_000, 1000);
-  await v.click(`${FRAME} [data-command="phone.graph"]`);
+  await openFullScreen(v);
   await eventually(() => nodeKeys(v), (k) => k.length > 0, 30_000);
   await clickDepth(v, 2);
   assert.equal((await eventually(() => nodeKeys(v), (k) => k.length === 60, 30_000)).length, 60, 'depth 2 around the centre draws 60 nodes (the cap applied)');
@@ -54,7 +54,7 @@ test('nightly_nfr_perf_11_ac5_graph_on_the_emulator', async () => {
   const runs: number[] = [];
   for (let i = 0; i < 21; i++) {
     const since = perfMarks(TEST_ID).length;
-    await v.click(`${FRAME} [data-command="phone.graph"]`);
+    await openFullScreen(v);
     await eventually(() => graphMarks(since).durations.length, (n) => n >= 1, 30_000, 200);
     const d = graphMarks(since).durations[0];
     if (i > 0) runs.push(d);

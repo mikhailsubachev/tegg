@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import {
   EDIT_NOW, PE, PH, assertWritesExactly, assertZeroWrites, bodyFocused, editVault, eventually, fileStateOf, flat, h1Is, hitArea, loadVault, main,
   moreButton, moreMenu, must, needBody, nfc, noteBody, notice, openDrawer, phonePage, phoneVault, runById, saveState, seen, sleep, startPhone, systemBack, tap,
-  writeCalls, WRITE_COMMANDS, goNote, tapToEdit, setCaret, keyboard, panel,
+  writeCalls, WRITE_COMMANDS, goNote, tapToEdit, setCaret, keyboard, panel, propsSheet,
 } from './phone-helpers';
 import { ime } from './phone-ime';
 import { inboxVault, reviewedText } from './capture-helpers';
@@ -141,10 +141,12 @@ test('fr_inb_02_ac18_reviewed_on_the_phone', async ({ page, browser }) => {
   assert.match((await core.files())[nfc(Q1)] ?? '', /^review: unreviewed$/m, 'unchecking writes review: unreviewed');
   for (const name of ['Mark all reviewed', 'Convert to']) assert.equal(await page.getByRole('button', { name }).count() + await page.getByRole('menuitem', { name }).count(), 0, `no ${name}`);
   assert.equal(await main(page).getByRole('toolbar').count(), 0, 'no selection toolbar');
-  // on a Quick Note's page the strip starts with the review checkbox
+  // on a Quick Note's page the Properties tab's Review row holds the checkbox (FR-INB-02 AC-18 as changed by AND-6;
+  // AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner)
   await tap(page, main(page).getByRole('link', { name: /Nápad na článek/ }).first(), 'Q2');
-  const first = main(page).locator('input[type="checkbox"], [role="checkbox"]').first();
-  await must(first, 'the strip\'s review checkbox');
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
+  const first = propsSheet(page).locator('li[data-row="review"]').locator('input[type="checkbox"], [role="checkbox"]').first();
+  await must(first, 'the Review row\'s checkbox');
   assert.match(flat(await first.getAttribute('aria-label') ?? ''), /^(Mark reviewed|Reviewed)$/, 'Mark reviewed / Reviewed (AC-16)');
   // a read-only item stays aria-disabled
   const p2 = await phonePage(browser);
@@ -273,8 +275,8 @@ test('fr_fmt_12_ac18_nfd_named_note_read_only_on_the_phone', async ({ page }) =>
   if (await seen(trash, 500)) assert.equal(await trash.getAttribute('aria-disabled'), 'true', 'Move to trash is aria-disabled');
   await must(menu.getByRole('menuitem', { name: 'Pin' }), 'Pin stays (it writes only pinned.yml)');
   await page.keyboard.press('Escape');
-  assert.equal(await runById(page, 'phone.properties'), 'ok', 'the Properties sheet');
-  const sheet = page.getByRole('dialog', { name: 'Properties' });
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties sheet');
+  const sheet = propsSheet(page); // the Properties tab (AND-6)
   const controls = sheet.locator('[data-command^="phone.prop:"], input, [role="checkbox"], [role="combobox"]');
   for (const c of await controls.all()) assert.equal(await c.getAttribute('aria-disabled') ?? (await c.isDisabled() ? 'true' : null), 'true', 'the sheet\'s controls are aria-disabled');
   await systemBack(page);

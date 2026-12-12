@@ -1,7 +1,7 @@
 # Plan: slice GL, the graph's layout (FR-GRP-01, FR-GRP-05; NFR-PERF-11; Mac and Android)
 
 Status: **decided**. The owner accepted the direction on 2026-12-11 ("Yes, start both"): D-2944…D-2946; and §8's
-points the same day as recommended ("Accept all"): AP-2312…AP-2324 are D-2947…D-2959 in order (BRD v1.400). ACs,
+points the same day as recommended ("Accept all"): AP-2312…AP-2324 are D-2947…D-2959 in order (BRD v1.401). ACs,
 contract and tests are not written yet.
 
 The owner's feedback on 0.13.1's graph (2026-12-11), from screenshots of his own vault (no names from them are used
@@ -196,7 +196,7 @@ with 13 leaves each and 9 leaves shared by neighbouring hubs = 150 nodes, for NF
    and one small note) before the slice is called done.
 6. **AND-6 in parallel.** AND-6's phone Graph tab draws through the same `layout()`; its tests compare positions to
    `layout()` (AC-64 style) rather than pinning numbers, so either order of merging works. GL uses D-2944… and
-   v1.400…, AND-6 D-3040… and v1.399.
+   v1.401…, AND-6 D-3040… and v1.399.
 7. **Determinism.** New code must stay in the centre's frame and use only the seeded LCG; FR-GRP-01 AC-72 (1) and
    android-graph AC-64 catch drift between engines.
 

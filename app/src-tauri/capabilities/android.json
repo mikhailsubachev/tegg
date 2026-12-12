@@ -83,6 +83,7 @@
     "allow-graph-neighbourhood",
     "allow-pins-get",
     "allow-pins-apply",
+    "allow-index-related",
     "allow-type-card-example",
     "allow-queries-list",
     "allow-query-get",
@@ -111,8 +112,6 @@
     "allow-sync-fetch",
     "allow-sync-remove-vault",
     "allow-sync-conflict-keep",
-    "allow-sync-held",
-    "allow-android-last-note-get",
-    "allow-android-last-note-set"
+    "allow-sync-held"
   ]
 }

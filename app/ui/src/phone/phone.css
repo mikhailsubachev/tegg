@@ -358,33 +358,6 @@ html[data-layout="phone"] .note-root .note-column {
   margin: 0;
   padding: 8px calc(16px + var(--inset-right)) 32px calc(16px + var(--inset-left));
 }
-html[data-layout="phone"] .phone-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 4px 0 12px;
-  font-size: 14px;
-}
-html[data-layout="phone"] .phone-strip-row {
-  display: flex;
-  gap: 8px;
-}
-html[data-layout="phone"] .phone-strip-label,
-html[data-layout="phone"] .phone-prop-label {
-  color: var(--muted);
-  min-width: 96px;
-}
-html[data-layout="phone"] .phone-more-properties {
-  align-self: flex-start;
-  min-height: 48px;
-}
-html[data-layout="phone"] .phone-properties .property {
-  display: flex;
-  gap: 12px;
-  min-height: 48px;
-  align-items: center;
-  border-bottom: 1px solid var(--border);
-}
 html[data-layout="phone"] .view-bar {
   flex-direction: column;
   align-items: stretch;
@@ -927,7 +900,6 @@ html[data-layout="phone"] .attr-panel-sheet input { min-height: 48px; min-width:
 html[data-layout="phone"] .attr-panel-sheet input,
 html[data-layout="phone"] .attr-panel-sheet [role="textbox"] { font-size: 16px; }
 html[data-layout="phone"] .attr-type-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); text-decoration: none; }
-html[data-layout="phone"] .phone-strip .review-check { min-height: 48px; min-width: 48px; box-sizing: border-box; }
 
 /* ================================================================ slice AND-4 (docs/contracts/android-sync.md §12) */
 /* §12.5: the status line below the app bar (board Y3); it never covers the page. */
@@ -1382,3 +1354,258 @@ html[data-layout="phone"] .sr-live { top: 50%; }
 /* FR-UX-04 AC-5: today's daily page lists its rows (captured, created) as 48 px targets (seen once `today` lands on today's
    daily route, AND-5a). */
 html[data-layout="phone"] .daily-row { display: flex; align-items: center; gap: 6px; min-height: 48px; }
+
+/* ---------------------------------------------------------------- note tabs (android-note-tabs §4, §5; slice AND-6) */
+/* The tab bar sits in the app bar's title slot; the selected tab has a filled background and shows its name when it
+   fits (§4.1, AP-2439). Colours from tokens only (FR-UX-05 AC-38). */
+html[data-layout="phone"] .phone-note-tabs {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+html[data-layout="phone"] .phone-note-tab {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0 10px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: 24px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+html[data-layout="phone"] .phone-note-tab[aria-selected="true"] {
+  background: var(--hover);
+  color: var(--text);
+}
+html[data-layout="phone"] .phone-note-tab:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+html[data-layout="phone"] .phone-note-tab-icon {
+  position: relative;
+  display: inline-flex;
+}
+html[data-layout="phone"] .phone-tab-badge {
+  position: absolute;
+  top: -7px;
+  left: 8px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+html[data-layout="phone"] .phone-title:has(> .phone-note-tabs) { padding-left: 0; }
+html[data-layout="phone"] .phone-note-tab-measure {
+  position: absolute;
+  left: 0;
+  top: 0;
+  visibility: hidden;
+  pointer-events: none;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* The panels fill main; each scrolls on its own, and a hidden one keeps its layout (the outline's current section is
+   computed on the Note panel even while hidden, §5.3). */
+html[data-layout="phone"] main.phone-main:has(.phone-tabs-root) {
+  position: relative;
+  overflow: hidden;
+}
+html[data-layout="phone"] .phone-tabs-root {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+}
+html[data-layout="phone"] .phone-tabs-root .phone-note-panels {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+html[data-layout="phone"] .phone-tabs-root section[data-note-panel] {
+  position: absolute;
+  inset: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  box-sizing: border-box;
+}
+html[data-layout="phone"] .phone-tabs-root section[data-note-panel]:not([data-note-panel="note"]) {
+  padding: 0 calc(16px + var(--inset-right)) 24px calc(16px + var(--inset-left));
+}
+html[data-layout="phone"] .phone-tabs-root section[data-note-panel="graph"]:not([data-note-panel="note"]) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 0;
+}
+html[data-layout="phone"] .phone-tabs-root section[data-note-panel="graph"] > .phone-title-row {
+  padding: 0 calc(16px + var(--inset-right)) 0 calc(16px + var(--inset-left));
+}
+html[data-layout="phone"] .phone-tabs-root section[data-note-panel][hidden] {
+  display: block;
+  visibility: hidden;
+}
+html[data-layout="phone"][data-format-bar] .phone-tabs-root section[data-note-panel="note"] { padding-bottom: 48px; }
+html[data-layout="phone"] .phone-tabs-root:has(.phone-panel, .phone-link-panel) section[data-note-panel="note"] { padding-bottom: 50vh; }
+html[data-layout="phone"] .phone-type-row { padding-top: 4px; }
+html[data-layout="phone"] .phone-title-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 0 4px;
+  min-width: 0;
+}
+html[data-layout="phone"] .phone-title-row h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+html[data-layout="phone"] .phone-title-row .save-state { flex: none; }
+
+/* §5.2: the Properties rows, each ≥ 48 px. */
+html[data-layout="phone"] ul.phone-properties {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+html[data-layout="phone"] ul.phone-properties > li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 4px 0;
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--border);
+}
+html[data-layout="phone"] ul.phone-properties > li > .attr-label,
+html[data-layout="phone"] ul.phone-properties > li > [data-row-label] {
+  flex: 0 0 38%;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 14px;
+}
+html[data-layout="phone"] ul.phone-properties > li > .attr-value,
+html[data-layout="phone"] ul.phone-properties > li > [data-row-value] {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+}
+html[data-layout="phone"] ul.phone-properties > li[data-row="other"] { flex-wrap: wrap; }
+html[data-layout="phone"] ul.phone-properties .other-props {
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  text-align: left;
+}
+html[data-layout="phone"] ul.phone-properties .other-list { flex: 1 0 100%; list-style: none; margin: 0; padding: 0; }
+html[data-layout="phone"] ul.phone-properties .other-list > li { min-height: 48px; display: flex; align-items: center; gap: 12px; }
+
+/* §5.3: the Outline rows (R170's weights; the current row's bar). */
+html[data-layout="phone"] .phone-outline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+html[data-layout="phone"] .phone-outline-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  padding-left: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+html[data-layout="phone"] .phone-outline-row.current,
+html[data-layout="phone"] .phone-outline-row[aria-current="location"] { color: var(--text); }
+html[data-layout="phone"] .phone-outline-row[aria-current="location"]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 12px;
+  bottom: 12px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--text);
+}
+html[data-layout="phone"] .phone-outline-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-layout="phone"] .phone-outline-panel .outline-empty { color: var(--muted); }
+
+/* §5.4: the Links sub-tabs. */
+html[data-layout="phone"] .phone-links-tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 8px;
+}
+html[data-layout="phone"] .phone-links-tabs [data-links-tab] {
+  min-height: 48px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+}
+html[data-layout="phone"] .phone-links-tabs [data-links-tab][aria-selected="true"] {
+  color: var(--text);
+  border-bottom-color: var(--text);
+}
+html[data-layout="phone"] .phone-links-tabs [data-links-tab] .count { margin-left: 6px; color: var(--muted); font-weight: 400; }
+
+/* §5.5: the Graph tab; the canvas fills the rest of the panel. */
+html[data-layout="phone"] section[data-note-panel="graph"] .phone-graph { flex: 1; min-height: 0; height: auto; }
+html[data-layout="phone"] ul.phone-properties .review-check { min-height: 48px; min-width: 48px; box-sizing: border-box; }
+html[data-layout="phone"] .phone-links-page .related-switch { height: auto; min-height: 48px; }
+html[data-layout="phone"] .phone-links-page .group-header { min-height: 48px; }
+/* §3.3: with the tabs the row has no gaps, so the tablist spans Back…More actions. */
+html[data-layout="phone"] .phone-appbar-row:has(.phone-note-tabs) { gap: 0; }
+html[data-layout="phone"] .phone-appbar-row:has(.phone-note-tabs) > .phone-status:empty { display: none; }
+/* §5.3 (FR-EDT-11 AC-23): the Note tab scrolls past the end, as the desktop does (D-140), so the Outline tab's jump
+   brings a heading near the end to the top. */
+html[data-layout="phone"] .phone-tabs-root section[data-note-panel="note"] .note-column { padding-bottom: 70vh; }
+/* FR-LNK-01 AC-29: each backlink chip on the Links tab has a 48 px hit area. */
+html[data-layout="phone"] .phone-links-page a[data-link-kind="note"] { display: inline-flex; align-items: center; min-height: 48px; box-sizing: border-box; }
+/* FR-LNK-01 AC-31: live changes keep the Links page's scroll position; room below the last entry means a shorter list
+   doesn't clamp it (as the Note tab scrolls past its end, D-140). */
+html[data-layout="phone"] .phone-links-page .panel-body.backlinks { padding-bottom: 40vh; }
+/* FR-UX-04 AC-5: the Note tab's type chip has a 48 px hit area (the chip keeps its look inside it). */
+html[data-layout="phone"] .phone-type-row .type-chip { display: inline-flex; align-items: center; min-height: 48px; min-width: 48px; box-sizing: border-box; background-clip: content-box; }
+/* FR-UX-04 AC-11: the Properties tab's Type link and its add buttons have a 48 × 48 hit area. */
+html[data-layout="phone"] ul.phone-properties > li[data-row="type"] a,
+html[data-layout="phone"] ul.phone-properties .chip-add { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; min-width: 48px; box-sizing: border-box; }
+/* §5.3 (FR-EDT-10 AC-10): the phone's source view keeps the file's text exactly; its line spans are inline. */
+html[data-layout="phone"] .phone-source .source-line { display: inline; flex: none; }

@@ -1,7 +1,8 @@
 // Slice AND-3, L5p (projects `phone-webkit`, `phone-chromium`): docs/acceptance/android-edit.md, saving on the phone:
 // - FR-EDT-08 AC-15 (a composition is never saved half-done), AC-16 (L5p: the flush calls on `hidden`), AC-17 (L5p: the
 //   recovery hooks);
-// - FR-EDT-07 AC-24 (the Properties sheet edits values), AC-25 (what stays read-only), AC-26 (property writes are safe);
+// - FR-EDT-07 AC-24 (the Properties tab edits values; sheet → tab by AND-6, D-3043), AC-25 (what stays read-only), AC-26
+//   (property writes are safe);
 // - FR-FMT-07 AC-38 (L5p Chromium: the opening tour writes nothing), AC-39 (L5p: one edit changes one block);
 // - FR-FMT-08 AC-11 (names of objects made on the phone).
 // Contract docs/contracts/android-edit.md §10.5, §10.6, §11 (`Saver.flush({ composing })`, `flushHidden`,
@@ -18,7 +19,7 @@ import { join, relative, resolve } from 'node:path';
 import {
   EDIT_NOW, PE, REPO, assertZeroWrites, desktopPage, editVault, eventually, fileStateOf, goNote, h1Is, keyboard, loadVault,
   main, mergeBanner, must, needBody, nfc, noteBody, phonePage, propsSheet, rect, runById, saveState, savedText, searchField, seen,
-  setCaret, settledWriteCalls, sleep, startDesktop, startPhone, systemBack, tap, tapToEdit, titleField, visibility, writeCalls, writesSeen, type PhoneHandle, type RecoveryDto,
+  setCaret, settledWriteCalls, sleep, startDesktop, startPhone, systemBack, tap, tapField, tapToEdit, titleField, visibility, writeCalls, writesSeen, type PhoneHandle, type RecoveryDto,
   VAULT_PATH, panel,
 } from './phone-helpers';
 import { ime, imeReset } from './phone-ime';
@@ -90,7 +91,7 @@ test('fr_edt_08_ac16_flush_calls_on_hidden', async ({ browser }) => {
   page = await phonePage(browser);
   core = await startPhone(page, { vault: typesVault(), route: `note/${PORADA}`, now: EDIT_NOW });
   await needBody(page, 'Porada');
-  assert.equal(await runById(page, 'phone.properties'), 'ok', 'phone.properties');
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'phone.properties');
   const field = await must(propsSheet(page).getByRole('textbox', { name: 'Místo' }), 'the sheet\'s Místo field');
   await field.tap();
   await field.pressSequentially('Sál B');
@@ -170,14 +171,17 @@ const PRAZDNA_S = 'Schůzky/Prázdná schůzka.md';
 const ROZPOCET = 'Projekty/Rozpočet 2027.md';
 /** Opens the sheet and returns it. */
 async function sheetOf(page: Page) {
-  assert.equal(await runById(page, 'phone.properties'), 'ok', 'phone.properties opens the sheet');
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'phone.properties opens the sheet');
   return must(propsSheet(page), 'dialog "Properties"');
 }
 /** Commits a text value in the sheet's field `name` with the keyboard's Done (Enter). */
 async function commitText(page: Page, name: string, value: string) {
   const s = await sheetOf(page);
   const f = await must(s.getByRole('textbox', { name, exact: true }), `the field ${name}`);
-  await f.tap();
+  // the field is in place on the Properties tab; its chips are drawn over part of it (AND-6, D-3043; AC-Test-Change: slice
+  // AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note
+  // tabs (D-3040…D-3048); approved-by: owner)
+  await tapField(page, f);
   await f.fill(value);
   await f.press('Enter');
   await sleep(1200);
@@ -273,17 +277,10 @@ test('fr_edt_07_ac25_read_only_rows_on_the_phone', async ({ page }) => {
   const core = await startPhone(page, { vault: typesVault(), route: `note/${PORADA}`, now: EDIT_NOW });
   const before = await fileStateOf(core);
   await needBody(page, 'Porada');
-  // the strip: values only; a tap on a value opens the sheet with that row in view
-  const strip = main(page).locator('[data-command^="phone.prop.show:"]');
-  assert.ok((await strip.count()) > 0, 'the strip\'s values carry phone.prop.show:<key>');
-  assert.equal(await main(page).locator('[data-command^="phone.prop.show:"] input, [data-command^="phone.prop.show:"] [contenteditable="true"]').count(), 0, 'the strip shows values only');
-  const key = (await strip.first().getAttribute('data-command'))!.split(':').slice(1).join(':');
-  await tap(page, strip.first(), 'a strip value');
-  const s = await must(propsSheet(page), 'the sheet');
-  const row = s.locator(`[data-command="phone.prop:${key}"]`).first();
-  const rr = await rect(row);
-  const sr = await rect(s);
-  assert.ok(rr && sr && rr.top >= sr.top - 0.5 && rr.bottom <= sr.bottom + 0.5, `the sheet opens with the ${key} row in view`);
+  // Slice AND-6 (FR-EDT-07 AC-25 as changed, D-3043): no strip; the rows are on the Properties tab (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  assert.equal(await main(page).locator('[data-command^="phone.prop.show:"]').count(), 0, 'no properties strip on the Note tab');
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
+  const s = await must(propsSheet(page), 'the Properties tab');
   // read-only rows: Type (a link to type/schůzka), Title, Created, Modified
   for (const name of ['Title', 'Created', 'Modified']) {
     assert.equal(await s.getByRole('textbox', { name }).count() + await s.locator(`[data-command="phone.prop:${name.toLowerCase()}"]`).count(), 0, `${name} has no control`);
@@ -294,12 +291,7 @@ test('fr_edt_07_ac25_read_only_rows_on_the_phone', async ({ page }) => {
   await typeLink.tap();
   assert.ok(await h1Is(page, 'Schůzky') || await h1Is(page, 'Schůzka'), 'the Type link opens type/schůzka');
   await assertZeroWrites(core, before, 'the read-only rows');
-  // the review control is the strip's checkbox (a Quick Note of the inbox fixture)
-  const p2 = await phonePage(page.context().browser()!);
-  await startPhone(p2, { vault: (await import('./capture-helpers')).inboxVault(), route: 'note/Quick Notes/Koupit mléko.md', now: EDIT_NOW });
-  const first = main(p2).locator('[data-command^="phone.prop.show:"], [data-command^="note.markReviewed"], [data-command^="note.markUnreviewed"]').first();
-  assert.equal(await first.getAttribute('role') ?? await first.evaluate((e) => (e as HTMLInputElement).type), 'checkbox', 'the strip starts with the review checkbox');
-  await p2.close();
+  // the review control moved to the Properties tab's Review row: android-note-tabs.md FR-INB-02 AC-19 (AND-6, D-3043).
 });
 
 test('fr_edt_07_ac26_property_writes_are_safe', async ({ browser }) => {
@@ -316,18 +308,19 @@ test('fr_edt_07_ac26_property_writes_are_safe', async ({ browser }) => {
   const cmp = await must(page.getByRole('dialog', { name: 'Compare versions' }), 'Compare versions');
   assert.ok((await cmp.innerText()).includes('Sál C'), 'the new value is kept as Your version');
   await page.close();
-  // closing the sheet with a field typed but not committed commits it first, in one write
-  for (const how of ['Close', 'scrim', 'Back'] as const) {
+  // leaving the Properties tab (another tab, Back, HOME) with a field typed but not committed commits it first, in one
+  // write (AC-26 as changed by AND-6, D-3063: the sheet's Close and scrim became the tab's other ways out)
+  for (const how of ['tab', 'Back', 'HOME'] as const) {
     page = await phonePage(browser);
     core = await startPhone(page, { vault: typesVault(), route: `note/${PORADA}`, now: EDIT_NOW });
     await needBody(page, 'Porada');
     const s = await sheetOf(page);
     const f = await must(s.getByRole('textbox', { name: 'Místo', exact: true }), 'Místo');
-    await f.tap();
+    await tapField(page, f);
     await f.fill(`Sál ${how}`);
-    if (how === 'Close') await s.getByRole('button', { name: 'Close' }).click();
-    else if (how === 'scrim') await page.touchscreen.tap(206, 40);
-    else await systemBack(page);
+    if (how === 'tab') assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab');
+    else if (how === 'Back') { await systemBack(page); if (await seen(propsSheet(page), 200)) await systemBack(page); }
+    else await visibility(page, 'hidden');
     const w = await eventually(() => writesOf(core), (x) => x.length >= 1, 2500);
     await sleep(1200);
     assert.equal((await writesOf(core)).length, 1, `${how}: one write`);
@@ -344,7 +337,7 @@ test('fr_edt_07_ac26_property_writes_are_safe', async ({ browser }) => {
   await keyboard(page, false);
   const s = await sheetOf(page);
   const f = await must(s.getByRole('textbox', { name: 'Místo', exact: true }), 'Místo');
-  await f.tap();
+  await tapField(page, f);
   await f.fill('Sál D');
   await f.press('Enter');
   const w = await eventually(() => writesOf(core), (x) => x.length >= 1, 2500);

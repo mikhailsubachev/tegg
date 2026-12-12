@@ -79,7 +79,7 @@ test('fr_ux_04_ac8_formatting_bar_on_the_keyboard', async ({ page }) => {
   await injectInsets(page, { top: 36, bottom: 24, left: 0, right: 0 });
   // not shown for a Properties field, Search query, a draft's Title, the type picker's field, the link panel's field
   await keyboard(page, true);
-  assert.equal(await runById(page, 'phone.properties'), 'ok', 'phone.properties');
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'phone.properties');
   const sheet = await must(propsSheet(page), 'the Properties sheet');
   const field = sheet.getByRole('textbox').first();
   if (await seen(field, 1000)) { await field.tap(); assert.equal(await formatBar(page).count(), 0, 'no bar for a Properties field'); }
@@ -215,7 +215,7 @@ test('fr_ux_04_ac11_touch_targets_while_editing', async ({ page }) => {
   assert.equal(await runById(page, 'object.new'), 'ok', 'object.new');
   await small('the type sheet', await must(typeSheet(page), 'the type sheet'));
   await systemBack(page);
-  assert.equal(await runById(page, 'phone.properties'), 'ok', 'phone.properties');
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'phone.properties');
   await small('the Properties sheet', await must(propsSheet(page), 'the Properties sheet'));
   void core;
 });

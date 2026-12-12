@@ -14,7 +14,7 @@ const typesVault = () => loadVault('Typy', ['types', 'new-empty/.tegg']);
 test('bug_182_fr_edt_08_hidden_flush_writes_a_sheet_field_before_the_next_task', async ({ page }) => {
   const core = await startPhone(page, { vault: typesVault(), route: `note/${PORADA}`, now: EDIT_NOW });
   await needBody(page, 'Porada');
-  assert.equal(await runById(page, 'phone.properties'), 'ok', 'phone.properties');
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'phone.properties');
   const field = await must(propsSheet(page).getByRole('textbox', { name: 'Místo' }), 'the sheet\'s Místo field');
   await field.tap();
   await field.pressSequentially('Sál B');

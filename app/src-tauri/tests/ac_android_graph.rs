@@ -82,6 +82,9 @@ fn capabilities(dir: &Path) -> Vec<Cap> {
 // Slice GP (graph.md part five R255, AR-03 AC-18; D-2913): the preset commands are gone (AC-Test-Change, approved by the owner).
 const JOIN: &[&str] = &["graph_neighbourhood"];
 const STAY_OUT: &[&str] = &["graph_among"];
+// Slice AND-6 (android-note-tabs.md AR-03 AC-19; AP-2451, D-3040): the last-note commands are gone from every set,
+// handler, manifest and capability (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties
+// strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 const LAST_NOTE: &[&str] = &["android_last_note_get", "android_last_note_set"];
 
 #[test]
@@ -101,8 +104,8 @@ fn ar_03_ac17_graph_commands_on_android() {
         assert!(desktop.contains(c), "{c} stays in DESKTOP");
     }
     for c in LAST_NOTE {
-        assert!(only.contains(c), "commands::ANDROID_ONLY gains {c} (D-3030, D-3034)");
-        assert!(android.contains(c), "commands::ANDROID gains {c}");
+        assert!(!only.contains(c), "commands::ANDROID_ONLY no longer lists {c} (AND-6, AP-2451)");
+        assert!(!android.contains(c), "commands::ANDROID no longer lists {c}");
         assert!(!desktop.contains(c), "{c} is not a desktop command");
     }
     // §2.1: the two shared commands in DESKTOP's order, between job_plan and pins_get
@@ -121,8 +124,11 @@ fn ar_03_ac17_graph_commands_on_android() {
     let mobile: Vec<&Vec<String>> = hs.iter().filter(|(cfg, _)| cfg.as_deref().is_some_and(|c| c.contains("mobile"))).map(|(_, n)| n).collect();
     assert_eq!(mobile.len(), 1, "one #[cfg(mobile)] generate_handler! in src/lib.rs");
     let m: BTreeSet<&str> = mobile[0].iter().map(String::as_str).collect();
-    for c in JOIN.iter().chain(LAST_NOTE) {
+    for c in JOIN {
         assert!(m.contains(c), "the Android handler registers {c}");
+    }
+    for c in LAST_NOTE {
+        assert!(!m.contains(c), "the Android handler no longer registers {c} (AND-6)");
     }
     for c in STAY_OUT {
         assert!(!m.contains(c), "the Android handler can't reach {c}");
@@ -130,8 +136,11 @@ fn ar_03_ac17_graph_commands_on_android() {
 
     // build.rs lists all four (§1)
     let build = std::fs::read_to_string(manifest_dir().join("build.rs")).unwrap_or_default();
-    for c in JOIN.iter().chain(LAST_NOTE) {
+    for c in JOIN {
         assert!(build.contains(&format!("\"{c}\"")), "build.rs lists {c}");
+    }
+    for c in LAST_NOTE {
+        assert!(!build.contains(&format!("\"{c}\"")), "build.rs no longer lists {c} (AND-6)");
     }
 
     // capabilities: android.json allows the four; graph_presets_apply and graph_among only by macOS-only capabilities
@@ -139,8 +148,11 @@ fn ar_03_ac17_graph_commands_on_android() {
     let and = caps.iter().find(|c| c.file == "android.json");
     assert!(and.is_some(), "capabilities/android.json exists");
     let and = and.map(|c| &c.permissions).cloned().unwrap_or_default();
-    for c in JOIN.iter().chain(LAST_NOTE) {
+    for c in JOIN {
         assert!(and.contains(&perm(c)), "capabilities/android.json allows {c}");
+    }
+    for c in LAST_NOTE {
+        assert!(!and.contains(&perm(c)), "capabilities/android.json no longer allows {c} (AND-6)");
     }
     for c in STAY_OUT {
         let on_android: Vec<&str> = caps

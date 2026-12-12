@@ -9,7 +9,9 @@ export type GraphHandover = { depth: 1 | 2 | 3; select: { path: string } | { tag
 export type Caret = { anchor: number; head: number; follow?: () => { anchor: number; head: number } | null };
 /** The Search page's state, carried by its entry only (v1-search §3, D-1217): Back restores it, nothing else keeps it. */
 export type SearchState = { text: string; type: string | null; tags: string[]; loaded: number; focusPath: string | null };
-export type HistoryEntry = { route: Route; scrollTop: number; graph?: GraphHandover; caret?: Caret; search?: SearchState };
+/** Slice AND-6 (android-note-tabs §4.2): a note's tabs on the phone, carried by its entry only (in memory). */
+export type NoteTabsMemo = { tab: 'note' | 'properties' | 'outline' | 'links' | 'graph'; links: 'backlinks' | 'related'; scroll: Partial<Record<string, number>> };
+export type HistoryEntry = { route: Route; scrollTop: number; graph?: GraphHandover; caret?: Caret; search?: SearchState; id?: number; tabs?: NoteTabsMemo };
 
 export function createHistory(): {
   push(r: Route, graph?: GraphHandover): void;
@@ -24,6 +26,8 @@ export function createHistory(): {
   current(): HistoryEntry | null;
   setGraph(graph: GraphHandover): void;
   setSearch(search: SearchState): void;
+  /** Slice AND-6: the note tabs' state of the entry `id` (ignored once that entry is gone). */
+  setTabs(id: number, tabs: NoteTabsMemo): void;
   /** Slice OL (v1-outline §4, D-1610): a jump's place on the current route. Saves `from` on the current entry, drops the
    *  forward entries and adds `{ route: current route, scrollTop: to.scrollTop, caret: to.caret }`; the current
    *  `new/<type>` draft entry is kept (D-1638). */
@@ -34,10 +38,12 @@ export function createHistory(): {
 } {
   let entries: HistoryEntry[] = [];
   let at = -1;
+  let nextId = 1;
   const key = (r: Route) => routeString(r).normalize('NFC');
   const copy = (e: HistoryEntry): HistoryEntry => ({
     route: { ...e.route }, scrollTop: e.scrollTop, ...(e.graph ? { graph: { ...e.graph } } : {}), ...(e.caret ? { caret: { ...e.caret } } : {}),
     ...(e.search ? { search: { ...e.search, tags: [...e.search.tags] } } : {}),
+    ...(e.id !== undefined ? { id: e.id } : {}), ...(e.tabs ? { tabs: { ...e.tabs, scroll: { ...e.tabs.scroll } } } : {}),
   });
   // D-521: an unsaved new object (`new/<type>`) is an entry only while it is shown; once left, it is dropped.
   const draft = (e: HistoryEntry | undefined) => e?.route.id === 'new/<type>';
@@ -54,7 +60,7 @@ export function createHistory(): {
       // D-521, D-1638: the draft left (and its own jump entries, the same route) goes.
       const left = at >= 0 && draft(entries[at]) ? key(entries[at].route) : null;
       while (left !== null && at >= 0 && draft(entries[at]) && key(entries[at].route) === left) { entries.pop(); at--; }
-      entries.push({ route: { ...r }, scrollTop: 0, ...(graph ? { graph: { ...graph } } : {}) });
+      entries.push({ route: { ...r }, scrollTop: 0, ...(graph ? { graph: { ...graph } } : {}), id: nextId++ });
       at = entries.length - 1;
     },
     back() {
@@ -81,11 +87,15 @@ export function createHistory(): {
       // (§15.5); another view starts without them.
       if (at < 0) return;
       const e = entries[at];
-      entries[at] = e.route.id === r.id ? { ...e, route: { ...r } } : { route: { ...r }, scrollTop: e.scrollTop };
+      entries[at] = e.route.id === r.id ? { ...e, route: { ...r } } : { route: { ...r }, scrollTop: e.scrollTop, id: e.id };
     },
     current: () => (at >= 0 ? copy(entries[at]) : null),
     setGraph(graph) {
       if (at >= 0) entries[at].graph = { ...graph };
+    },
+    setTabs(id, tabs) {
+      const e = entries.find((x) => x.id === id);
+      if (e) e.tabs = { ...tabs, scroll: { ...tabs.scroll } };
     },
     setSearch(search) {
       if (at >= 0 && entries[at].route.id === 'search') entries[at].search = { ...search, tags: [...search.tags] };
@@ -96,7 +106,7 @@ export function createHistory(): {
       cur.scrollTop = from.scrollTop;
       if (from.caret) cur.caret = { ...from.caret }; else delete cur.caret;
       entries = entries.slice(0, at + 1);
-      entries.push({ route: { ...cur.route }, scrollTop: to.scrollTop, ...(to.caret ? { caret: { ...to.caret } } : {}) });
+      entries.push({ route: { ...cur.route }, scrollTop: to.scrollTop, ...(to.caret ? { caret: { ...to.caret } } : {}), id: nextId++ });
       at = entries.length - 1;
     },
     peek(dir) {

@@ -1,11 +1,11 @@
 // Slice AND-5a, L1 and L0 (Vitest, Node): docs/acceptance/android-graph.md
-// - FR-GRP-01 AC-58 (L1): `lastNoteOf`, `lastNoteFor`, `graphTarget` over §4.5's table (app/ui/src/phone/lastNote.ts);
+// - (FR-GRP-01 AC-58 retired by D-3041 with slice AND-6: no bottom-bar Graph, no last note; its test is deleted.)
 // - FR-GRP-01 AC-63 (L1): `panView`, `pinchView` (app/ui/src/phone/graphTouch.ts) and `zoomCentre`'s limits;
 // - FR-GRP-01 AC-64 (L1): the real d3-force `layout(buildModel(…))` at the phone's size, and `fitCamera`;
 // - FR-GRP-03 AC-12 (L1): `rectDistance`, `hitNode`, `classifyGesture` (§4.1, §4.2);
 // - FR-GRP-06 AC-13 (L1): `liftAboveSheet` (§4.4);
 // - FR-UX-03 AC-67 (L1): the phone's command list on the graph routes (§11);
-// - AR-03 AC-17 (L1): `ANDROID_EXCLUDED` (§2.1) and the client's last-note commands (§2.2);
+// - AR-03 AC-17 (L1): `ANDROID_EXCLUDED` (§2.1); the client's last-note commands are gone (AND-6, AP-2451);
 // - FR-UX-05 AC-36 (L1 tokens): the graph's rules in `phone.css` use tokens only, and the token pairs keep their ratios;
 // - NFR-OTH-02 AC-34 (L0, L1): RA30's and §12's keys and texts, Czech plurals, `phone.graph.capped`'s grouping, no
 //   literal in `app/ui/src/phone/`.
@@ -49,52 +49,6 @@ const ROZPOCET = 'Projekty/Rozpočet 2027.md';
 const ROZPOCET_ID = '01JBGR0000000000000000R002';
 const ZAPIS = 'Schůzky/Zápis z porady.md';
 const ZAPIS_ID = '01JBGR0000000000000000R003';
-
-// ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-58 (L1)
-
-test('fr_grp_01_ac58_graph_elsewhere_opens_the_last_note', async () => {
-  const ln = await must('../ui/src/phone/lastNote.ts', ['lastNoteOf', 'lastNoteFor', 'graphTarget'], 'app/ui/src/phone/lastNote.ts');
-  const rt = await must('../ui/src/shell/routes.ts', ['parseRoute'], 'shell/routes.ts');
-  const shown = (route: string, path: string | null, id: string | null = null) => {
-    const r = rt.parseRoute(route);
-    assert.ok(r, `setup: parseRoute(${route})`);
-    return { route: r, path: path?.normalize('NFC') ?? null, id };
-  };
-  const roz = { path: ROZPOCET, id: ROZPOCET_ID };
-  // lastNoteOf: what counts
-  const of = (s: ReturnType<typeof shown>) => call('lastNoteOf', () => ln.lastNoteOf(s));
-  assert.deepEqual(of(shown(`note/${ROZPOCET}`, ROZPOCET, ROZPOCET_ID)), roz, 'note/<path> counts');
-  assert.deepEqual(of(shown('note/Images/Graf výdajů.md', 'Images/Graf výdajů.md')), { path: 'Images/Graf výdajů.md', id: null }, 'a media object page counts');
-  assert.deepEqual(of(shown('daily/2026-10-07', 'Daily/2026-10-07.md')), { path: 'Daily/2026-10-07.md', id: null }, 'a day with a file counts');
-  assert.deepEqual(of(shown('tag/účty', 'Tags/Účty.md')), { path: 'Tags/Účty.md', id: null }, 'a tag page with a Tag file counts');
-  for (const [r, p] of [['daily/2026-10-30', null], ['tag/nápad', null], ['type/page', null], ['queries', null], ['search', null], ['inbox', null], ['settings', null], ['new/page', null],
-    ['note/_templates/Page/Šablona.md', '_templates/Page/Šablona.md'], ['note/.trash/Stará.md', '.trash/Stará.md'], [`graph/${PLAN}`, PLAN], ['graph', null]] as const) {
-    assert.equal(of(shown(r, p)), null, `${r} never counts as the last note`);
-  }
-  // graphTarget: the bottom bar's Graph
-  const target = (s: ReturnType<typeof shown>, last: unknown) => call('graphTarget', () => ln.graphTarget(s, last));
-  assert.deepEqual(target(shown(`note/${PLAN}`, PLAN), roz), { go: 'graph', path: PLAN }, 'on a note: its own graph');
-  assert.deepEqual(target(shown('daily/2026-10-07', 'Daily/2026-10-07.md'), roz), { go: 'graph', path: 'Daily/2026-10-07.md' }, 'daily/2026-10-07: its file');
-  assert.deepEqual(target(shown('tag/účty', 'Tags/Účty.md'), roz), { go: 'graph', path: 'Tags/Účty.md' }, 'tag/účty: Tags/Účty.md');
-  for (const [r, p] of [['daily/2026-10-30', null], ['tag/nápad', null], ['type/page', null], ['queries', null], ['search', null], ['inbox', null], ['settings', null], ['new/page', null], ['note/_templates/Page/Šablona.md', '_templates/Page/Šablona.md']] as const) {
-    assert.deepEqual(target(shown(r, p), roz), { go: 'graph', path: ROZPOCET }, `${r}: the last note's graph`);
-    assert.deepEqual(target(shown(r, p), null), { go: 'empty' }, `${r} with no last note: the empty page`);
-  }
-  assert.deepEqual(target(shown(`graph/${PLAN}`, PLAN), roz), { go: 'stay' }, 'graph/<path>: stay');
-  assert.deepEqual(target(shown('graph', null), roz), { go: 'stay' }, 'graph: stay');
-  assert.deepEqual(target(shown('graph', null), null), { go: 'stay' }, 'graph with no last note: stay');
-  // lastNoteFor: the latest qualifying entry of the history, else the stored note
-  const forH = (h: ReturnType<typeof shown>[], stored: unknown) => call('lastNoteFor', () => ln.lastNoteFor(h, stored));
-  const opened = shown(`note/${ROZPOCET}`, ROZPOCET, ROZPOCET_ID);
-  assert.deepEqual(forH([opened, shown('type/page', null), shown('queries', null), shown('search', null), shown('inbox', null), shown('daily/2026-10-30', null), shown('tag/nápad', null), shown('settings', null), shown('new/page', null)], null), roz, 'Rozpočet stays the last note while the user moves on');
-  assert.deepEqual(forH([opened, shown(`graph/${ROZPOCET}`, ROZPOCET), shown(`graph/${ZAPIS}`, ZAPIS, ZAPIS_ID), shown('search', null)], null), roz, '`Center graph here` on Zápis is not an open');
-  assert.deepEqual(forH([opened, shown(`graph/${ROZPOCET}`, ROZPOCET), shown(`note/${ZAPIS}`, ZAPIS, ZAPIS_ID)], null), { path: ZAPIS, id: ZAPIS_ID }, '`Open` on Zápis makes it the last note');
-  assert.deepEqual(forH([opened, shown('note/_templates/Page/Šablona.md', '_templates/Page/Šablona.md')], null), roz, 'a template never becomes the last note');
-  assert.deepEqual(forH([shown('inbox', null)], roz), roz, 'a cold start on inbox: the stored note');
-  assert.deepEqual(forH([shown('note/_templates/Page/Šablona.md', '_templates/Page/Šablona.md')], roz), roz, 'only a template shown: the stored note');
-  assert.equal(forH([shown('inbox', null)], null), null, 'nothing ever opened: no last note');
-  assert.equal(forH([], null), null, 'an empty history and no stored note: none');
-});
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-63 (L1)
 
@@ -214,12 +168,13 @@ const TYPES = [
 // Slice GP (R255; D-2913, D-2935; AC-Test-Change approved by the owner): no graph.preset.* and no phone.graph.preset.
 const PHONE_GRAPH = ['graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter'];
 const STILL_HIDDEN = ['graph.open', 'graph.lowerDepth', 'graph.showAll', 'graph.filterTypes', 'panel.graph'];
-const ON_GRAPH = ['phone.graph', 'phone.graph.filters', 'phone.graph.zoomIn', 'phone.graph.zoomOut', 'phone.graph.fit', 'phone.graph.types.all', 'phone.graph.types.none', 'phone.graph.type',
+// Slice AND-6 (D-3041): `phone.graph` is no longer registered (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+const ON_GRAPH = ['phone.graph.filters', 'phone.graph.zoomIn', 'phone.graph.zoomOut', 'phone.graph.fit', 'phone.graph.types.all', 'phone.graph.types.none', 'phone.graph.type',
   'phone.graph.sizeByLinks', 'phone.graph.showAllTypes', 'phone.graph.open'];
 
 test('fr_ux_03_ac67_graph_controls_are_commands', async () => {
   const pc = await must('../ui/src/phone/commands.ts', ['PHONE_FRAME_COMMANDS', 'PHONE_HIDDEN_COMMANDS', 'phoneHidden'], 'app/ui/src/phone/commands.ts');
-  assert.ok((pc.PHONE_FRAME_COMMANDS as string[]).includes('phone.graph'), 'PHONE_FRAME_COMMANDS gains phone.graph');
+  assert.ok(!(pc.PHONE_FRAME_COMMANDS as string[]).includes('phone.graph'), 'PHONE_FRAME_COMMANDS no longer lists phone.graph (AND-6, D-3041)');
   const hidden = pc.PHONE_HIDDEN_COMMANDS as string[];
   assert.ok(hidden.includes('graph.*') && hidden.includes('panel.*'), 'PHONE_HIDDEN_COMMANDS keeps graph.* and panel.*');
   for (const id of PHONE_GRAPH) assert.equal(pc.phoneHidden(id), false, `phoneHidden(${id}) is false (PHONE_GRAPH)`);
@@ -239,10 +194,11 @@ test('fr_ux_03_ac67_graph_controls_are_commands', async () => {
   assert.deepEqual(PHONE_GRAPH.filter((id) => !onGraph.has(id)), [], 'graph/<path> lists graph.depth1…3, graph.recenter');
   assert.deepEqual([...onGraph].filter((id) => /preset/i.test(id)), [], 'no preset command on the phone (GP)');
   assert.deepEqual(STILL_HIDDEN.filter((id) => onGraph.has(id)), [], 'graph/<path> lists none of the still-hidden graph commands');
-  for (const route of [{ id: 'note', param: PLAN, path: PLAN, type: 'page' }, { id: 'inbox' }, { id: 'search' }, { id: 'graph' }]) {
+  assert.ok(!onGraph.has('phone.graph'), 'graph/<path>: phone.graph is not listed (AND-6, D-3041)');
+  for (const route of [{ id: 'note', param: PLAN, path: PLAN, type: 'page' }, { id: 'inbox' }, { id: 'search' }]) {
     const here = call(`commands(${route.id})`, () => ids(route));
-    assert.ok(here.has('phone.graph'), `${route.id}: phone.graph is listed`);
-    assert.deepEqual([...ON_GRAPH.slice(1), ...PHONE_GRAPH].filter((id) => here.has(id)), [], `${route.id}: no graph-page command`);
+    assert.ok(!here.has('phone.graph'), `${route.id}: phone.graph is not listed (AND-6, D-3041)`);
+    assert.deepEqual([...ON_GRAPH, ...PHONE_GRAPH].filter((id) => here.has(id) && !(route.id === 'note' && PHONE_GRAPH.includes(id))), [], `${route.id}: no graph-page command`);
   }
   // a run goes through actions.phone(id)
   const list = cmd.commands({ vault: VAULT, types: TYPES, counts: {}, actions, route: { id: 'graph', param: PLAN, path: PLAN } }) as { id: string; run: (c: unknown) => unknown }[];
@@ -258,25 +214,20 @@ test('ar_03_ac17_graph_commands_on_android', async () => {
   const a = await must('../ui/src/ipc/android.ts', ['ANDROID_EXCLUDED', 'ANDROID_HIDDEN_COMMANDS'], 'app/ui/src/ipc/android.ts');
   const ex = a.ANDROID_EXCLUDED as string[];
   for (const c of ['graph_neighbourhood', 'graph_presets_get', 'graph_presets_apply']) assert.ok(!ex.includes(c), `ANDROID_EXCLUDED doesn't list ${c} (GP: the preset commands are gone)`);
-  for (const c of ['graph_among', 'index_related', 'trash_delete', 'trash_empty']) assert.ok(ex.includes(c), `ANDROID_EXCLUDED keeps ${c} (group O)`);
-  for (const c of ['android_last_note_get', 'android_last_note_set']) assert.ok(!ex.includes(c), `${c} is not excluded`);
+  // Slice AND-6 (AR-03 AC-19, D-3040): index_related joins the Android set (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  for (const c of ['graph_among', 'trash_delete', 'trash_empty']) assert.ok(ex.includes(c), `ANDROID_EXCLUDED keeps ${c} (group O)`);
+  assert.ok(!ex.includes('index_related'), 'ANDROID_EXCLUDED no longer lists index_related (AND-6)');
   const hc = a.ANDROID_HIDDEN_COMMANDS as ReadonlySet<string>;
   assert.ok(hc.has('graph.open') && hc.has('panel.graph'), 'ANDROID_HIDDEN_COMMANDS keeps graph.open and panel.graph');
-  // the client: the last note's two commands (§2.2), and the two graph commands no longer refused
-  const calls: { cmd: string; args: unknown }[] = [];
+  // the client: the last note's two commands are gone (AND-6, AP-2451)
   g.window = {
     __TEGG_PLATFORM__: 'android', innerWidth: 412,
-    __TAURI_INTERNALS__: { invoke: async (cmd: string, args: unknown) => { calls.push({ cmd, args }); return cmd === 'android_last_note_get' ? { path: ROZPOCET, id: ROZPOCET_ID } : null; }, transformCallback: () => 0 },
+    __TAURI_INTERNALS__: { invoke: async () => null, transformCallback: () => 0 },
     addEventListener: () => undefined, removeEventListener: () => undefined, matchMedia: () => ({ matches: false, addEventListener: () => undefined, removeEventListener: () => undefined }),
   };
   const c = await must('../ui/src/ipc/client.ts', ['ipc'], 'ipc/client.ts');
-  assert.equal(typeof c.ipc.androidLastNoteSet, 'function', 'ipc.androidLastNoteSet exists (§2.2)');
-  assert.equal(typeof c.ipc.androidLastNoteGet, 'function', 'ipc.androidLastNoteGet exists (§2.2)');
-  await Promise.resolve(c.ipc.androidLastNoteSet('Projekty/Rozpočet 2027.md'.normalize('NFD'))).catch(() => undefined);
-  const got = await Promise.resolve(c.ipc.androidLastNoteGet()).catch(() => undefined);
-  assert.deepEqual(calls.map((x) => x.cmd), ['android_last_note_set', 'android_last_note_get'], 'the two commands are invoked by name');
-  assert.deepEqual(calls[0].args, { path: ROZPOCET }, 'android_last_note_set sends { path } in NFC');
-  assert.deepEqual(got, { path: ROZPOCET, id: ROZPOCET_ID }, 'android_last_note_get answers the stored note');
+  assert.equal(c.ipc.androidLastNoteSet, undefined, 'ipc.androidLastNoteSet is gone (AND-6)');
+  assert.equal(c.ipc.androidLastNoteGet, undefined, 'ipc.androidLastNoteGet is gone (AND-6)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-05 AC-36 (L1 tokens)
@@ -308,10 +259,10 @@ test('fr_ux_05_ac36_graph_on_the_phone_in_both_themes', async () => {
 
 /** RA30's new keys and §12's: key → English text. */
 const STRINGS: Record<string, string> = {
-  'phone.graph': 'Graph', 'phone.graph.empty': 'Open a note to see its graph.', 'phone.graph.capped': 'Showing {shown} of {count} · most connected first',
+  'phone.graph': 'Graph', 'phone.graph.capped': 'Showing {shown} of {count} · most connected first',
   'phone.graph.nodeName': '{title}, {type}, {connections}, {depth}', 'phone.graph.depthCentre': 'centre of the graph',
   'phone.graph.subtitle': '{title} · {count}', 'phone.graph.subtitleHidden': '{title} · {count} · {hidden}',
-  'purpose.phone.graph': 'The local graph of an object and its links.', 'cmd.phone.graph': 'Open the graph', 'cmd.phone.graph.filters': 'Graph: Depth and filters',
+  'purpose.phone.graph': 'The local graph of an object and its links.', 'cmd.phone.graph.filters': 'Graph: Depth and filters',
   'cmd.phone.graph.zoomIn': 'Zoom in on the graph', 'cmd.phone.graph.zoomOut': 'Zoom out of the graph', 'cmd.phone.graph.fit': 'Fit the graph to the screen',
   'cmd.phone.graph.typesAll': 'Graph: Show all types', 'cmd.phone.graph.typesNone': 'Graph: Hide all types', 'cmd.phone.graph.type': 'Graph: Show or hide a type',
   'cmd.phone.graph.sizeByLinks': 'Graph: Size nodes by links', 'cmd.phone.graph.showAllTypes': 'Graph: Show all types', 'cmd.phone.graph.open': 'Graph: Open the selected object',
@@ -344,6 +295,8 @@ function files(dir: string): string[] {
 test('nfr_oth_02_ac34_graph_strings_on_the_phone', async () => {
   const cat = await must('../ui/src/i18n/catalog.ts', ['en', 'setCatalog', 't'], 'the catalog');
   const en = cat.en as Record<string, unknown>;
+  // Slice AND-6 (D-3041): `phone.graph.empty` and the `phone.graph` command's label are gone (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  assert.equal(en['phone.graph.empty'], undefined, 'phone.graph.empty is removed (AND-6)');
   const wrong = Object.entries(STRINGS).filter(([k, v]) => en[k] !== v).map(([k, v]) => `${k}: ${JSON.stringify(en[k])} ≠ ${JSON.stringify(v)}`);
   assert.deepEqual(wrong, [], 'RA30\'s and §12\'s keys are in the catalog with their English text');
   assert.deepEqual(en['phone.graph.depthSteps'], { one: '{count} step from the centre', other: '{count} steps from the centre' }, 'phone.graph.depthSteps is a plural message');
@@ -370,7 +323,8 @@ test('nfr_oth_02_ac34_graph_strings_on_the_phone', async () => {
   assert.equal(us, 'Showing 60 of 1,361 · most connected first', 'en-US groups 1,361');
   assert.equal(cs, 'Showing 60 of 1 361 · most connected first', 'cs groups 1 361');
   // L0: no UI literal in app/ui/src/phone/, the new modules included
-  const missing = ['phone/PhoneGraphPage.tsx', 'phone/GraphSheet.tsx', 'phone/GraphFiltersSheet.tsx', 'phone/graphTouch.ts', 'phone/lastNote.ts', 'phone/graphNames.ts'].filter((f) => !existsSync(join(SRC, f)));
+  const missing = ['phone/PhoneGraphPage.tsx', 'phone/GraphSheet.tsx', 'phone/GraphFiltersSheet.tsx', 'phone/graphTouch.ts', 'phone/graphNames.ts'].filter((f) => !existsSync(join(SRC, f)));
+  assert.ok(!existsSync(join(SRC, 'phone/lastNote.ts')), 'phone/lastNote.ts is removed (AND-6, D-3061)');
   assert.deepEqual(missing, [], 'the phone graph\'s modules exist (contract §1)');
   const found = files(join(SRC, 'phone')).flatMap((f) => literals(f.slice(SRC.length + 1), readFileSync(f, 'utf8')));
   assert.deepEqual(found, [], 'no UI string literal in app/ui/src/phone/ (NFR-OTH-02 AC-1\'s rule)');

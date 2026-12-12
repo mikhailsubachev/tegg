@@ -44,7 +44,10 @@ const V: &[&str] = &["query_apply", "query_revert", "query_create", "query_dupli
 // Slice AND-5a (docs/contracts/android-graph.md §2.1, §18; D-3000, D-3008): O loses `graph_neighbourhood` and
 // `graph_presets_get`, which the phone's graph calls (AC-Test-Change, approved by the owner with the contract).
 // Slice GP (graph.md part five R255, AR-03 AC-18; D-2913): `graph_presets_apply` leaves group O (AC-Test-Change, approved by the owner).
-const O: &[&str] = &["graph_among", "index_related", "trash_delete", "trash_empty"];
+// Slice AND-6 (docs/contracts/android-note-tabs.md, AR-03 AC-19; D-3040): `index_related` joins the Android set, so O
+// is `graph_among`, `trash_delete`, `trash_empty` (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item,
+// the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+const O: &[&str] = &["graph_among", "trash_delete", "trash_empty"];
 // Slice AND-2 (docs/contracts/android-phone.md §2.1, CP-4 → D-2432; AP-2056 → D-2420): RA2 gains `android_open_url` and
 // `android_window`, so ANDROID_ONLY lists six commands (AC-Test-Change, approved by the owner with the contract).
 // Slice AND-3 (docs/contracts/android-edit.md §2.1, §2.2): then `android_recovery_put`, `android_recovery_get`,
@@ -53,11 +56,12 @@ const O: &[&str] = &["graph_among", "index_related", "trash_delete", "trash_empt
 // (AC-Test-Change D-2784, approved by the owner). Contract §23.1: then `sync_held`, twenty-three in all (AC-Test-Change
 // D-2797, approved by the owner). Slice AND-5a (docs/contracts/android-graph.md §2.2, D-3030): then
 // `android_last_note_get`, `android_last_note_set`, twenty-five in all (AC-Test-Change, approved by the owner).
+// Slice AND-6 (AP-2451, D-3040): the two last-note commands go, twenty-three in all (AC-Test-Change, approved by the owner).
 const ONLY: &[&str] = &[
     "vault_start", "vault_find", "storage_access", "storage_access_settings", "android_open_url", "android_window", "android_recovery_put", "android_recovery_get",
     "android_recovery_drop", "android_ime", "sync_state", "sync_now", "sync_signal", "sync_sign_in", "sync_folders", "sync_preview", "sync_pair",
     "sync_settings_set", "sync_sign_out", "sync_fetch", "sync_remove_vault", "sync_conflict_keep",
-    "sync_held", "android_last_note_get", "android_last_note_set",
+    "sync_held",
 ];
 
 fn excluded() -> BTreeSet<&'static str> {
@@ -186,7 +190,7 @@ fn ar_03_ac9_command_sets_per_platform() {
     assert_eq!(old_desk.len(), 1, "setup: one desktop generate_handler! at {base}");
     let old_set: BTreeSet<String> = old_desk[0].1.iter().cloned().collect();
 
-    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's twenty-five Android-only commands in order (AND-1's four, android_open_url, android_window, AND-3's four, AND-4's twelve and sync_held, then AND-5a's two)");
+    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's twenty-three Android-only commands in order (AND-1's four, android_open_url, android_window, AND-3's four, AND-4's twelve and sync_held; AND-6 removed AND-5a's two)");
     assert!(!DESKTOP.is_empty(), "commands::DESKTOP lists the desktop commands");
 
     // (a) DESKTOP = the desktop generate_handler! (source order) = the desktop set on main at the merge-base (D-2053).
@@ -266,6 +270,51 @@ fn ar_03_ac9_command_sets_per_platform() {
     for cap in caps.iter().filter(|c| applies_to(c, "macOS")) {
         for c in ONLY {
             assert!(!cap.permissions.contains(&perm(c)), "(e) {} (macOS) doesn't allow the Android-only {c}", cap.file);
+        }
+    }
+}
+
+// ------------------------------------------------------------------------------------------------ AR-03 AC-19
+// Slice AND-6 (docs/acceptance/android-note-tabs.md AR-03 AC-19; contract android-note-tabs.md §2; D-3040, AP-2451):
+// `index_related` is in commands::ANDROID, the Android capability and the Android handler; group O is exactly
+// `graph_among`, `trash_delete`, `trash_empty`; the last-note commands are in no command set, capability or handler.
+#[test]
+fn ar_03_ac19_related_on_android_and_no_last_note() {
+    assert!(ANDROID.contains(&"index_related"), "index_related is in commands::ANDROID (D-3040)");
+    let ex = excluded();
+    for c in ["graph_among", "trash_delete", "trash_empty"] {
+        assert!(!ANDROID.contains(&c), "group O: {c} stays off Android");
+        assert!(ex.contains(c), "group O lists {c}");
+    }
+    assert!(!ex.contains("index_related"), "group O no longer lists index_related");
+    let last = ["android_last_note_set", "android_last_note_get"];
+    for c in last {
+        assert!(!ANDROID.contains(&c), "{c} is not in commands::ANDROID (AP-2451)");
+        assert!(!ANDROID_ONLY.contains(&c), "{c} is not in commands::ANDROID_ONLY");
+        assert!(!DESKTOP.contains(&c), "{c} is not in commands::DESKTOP");
+    }
+    let lib = std::fs::read_to_string(manifest_dir().join("src/lib.rs")).unwrap_or_default();
+    let hs = handlers(&lib);
+    let mobile: Vec<_> = hs.iter().filter(|(_, n)| n.iter().any(|c| c == "vault_start")).collect();
+    assert_eq!(mobile.len(), 1, "one Android generate_handler!");
+    assert!(mobile[0].1.iter().any(|c| c == "index_related"), "the Android handler names index_related");
+    for (_, names) in &hs {
+        for c in last {
+            assert!(!names.iter().any(|n| n == c), "no generate_handler! names {c}");
+        }
+    }
+    let build = std::fs::read_to_string(manifest_dir().join("build.rs")).unwrap_or_default();
+    let manifest = quoted_strings(&build);
+    for c in last {
+        assert!(!manifest.iter().any(|m| m == c), "build.rs's manifest doesn't list {c}");
+    }
+    let caps = capabilities(&manifest_dir().join("capabilities"));
+    let main: Vec<&Cap> = caps.iter().filter(|c| applies_to(c, "android") && c.windows.iter().any(|w| w == "main")).collect();
+    assert_eq!(main.len(), 1, "one Android main capability");
+    assert!(main[0].permissions.contains(&perm("index_related")), "the Android capability allows index_related");
+    for cap in &caps {
+        for c in last {
+            assert!(!cap.permissions.contains(&perm(c)), "{} grants no {c}", cap.file);
         }
     }
 }

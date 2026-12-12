@@ -14,6 +14,8 @@ export const PAGE_COMMAND_PREFIXES: readonly string[] = [
   'task.complete:', 'note.markReviewed:', 'note.markUnreviewed:', 'phone.prop:', 'phone.prop.show:', 'phone.conflict.keep:', 'edit.blockType:',
   // Slice AND-4 (android-sync §12.6…§12.8): the attachment placeholder's Download, the sync conflict rows' Keep and Move to trash.
   'attachment.download:', 'phone.conflict.keepFile:', 'phone.conflict.trashFile:',
+  // Slice AND-6 (FR-UX-03 AC-70): the Links tab's group headers.
+  'phone.links.group:',
 ];
 
 /** Slice AND-3 (§13.3): the phone's own editing ids, registered while their control is shown (a `.` or `:` ending is a

@@ -1578,11 +1578,11 @@ AP-2300…AP-2302 are taken (D-2900…D-2902).
 
 # Part six: slice GL, the graph's layout (D-2944…D-2959)
 
-Slice **GL** (plan `docs/plans/gl-graph-layout-plan.md`; owner decisions D-2944…D-2946, and D-2947…D-2959 for AP-2312…AP-2324, BRD v1.400), the owner's feedback on 0.13.1's graph: a note with three neighbours is stretched over a tall panel, and heavy nodes clump at depth 2. GL changes where nodes are placed, not how they look, so it has no board. Where the decisions left a point open, it went to the owner (end of this part) and the criterion names it.
+Slice **GL** (plan `docs/plans/gl-graph-layout-plan.md`; owner decisions D-2944…D-2946, and D-2947…D-2959 for AP-2312…AP-2324, BRD v1.401), the owner's feedback on 0.13.1's graph: a note with three neighbours is stretched over a tall panel, and heavy nodes clump at depth 2. GL changes where nodes are placed, not how they look, so it has no board. Where the decisions left a point open, it went to the owner (end of this part) and the criterion names it.
 
-**Status: approved, 2026-12-11.** The owner accepted AP-2325…AP-2333 (end of this part) as recommended ("Accept all"): D-2960…D-2968 (BRD v1.401). Criteria that depend on a point follow its answer and name it. The contract (`docs/contracts/v1-graph.md` §21) fixes the names used here that §20 doesn't have (`heavyNodes`, the force configuration, the fallback flag, the forced-fallback test option).
+**Status: approved, 2026-12-11.** The owner accepted AP-2325…AP-2333 (end of this part) as recommended ("Accept all"): D-2960…D-2968 (BRD v1.402). Criteria that depend on a point follow its answer and name it. The contract (`docs/contracts/v1-graph.md` §21) fixes the names used here that §20 doesn't have (`heavyNodes`, the force configuration, the fallback flag, the forced-fallback test option).
 
-**Added 2026-12-12: tags as nodes** (D-2981…D-2984, BRD v1.406, from the owner's L6 run of GL). The sub-section [Tags as nodes](#tags-as-nodes-d-2981d-2984) (R260, FR-GRP-08 AC-8…AC-11, FR-GRP-01 AC-85, FR-LNK-12 AC-26, FR-TAG-05 AC-10, FR-UX-05 AC-38) changes how tag nodes look in this slice, so the scope line "marks … unchanged" below no longer holds for tag nodes. **Status: approved, 2026-12-12**: the owner accepted AP-2334…AP-2340 as proposed (D-2985…D-2991, BRD v1.407). FR-GRP-01 AC-81…AC-84 are kept free for AND-6 (another branch).
+**Added 2026-12-12: tags as nodes** (D-2981…D-2984, BRD v1.407, from the owner's L6 run of GL). The sub-section [Tags as nodes](#tags-as-nodes-d-2981d-2984) (R260, FR-GRP-08 AC-8…AC-11, FR-GRP-01 AC-85, FR-LNK-12 AC-26, FR-TAG-05 AC-10, FR-UX-05 AC-38) changes how tag nodes look in this slice, so the scope line "marks … unchanged" below no longer holds for tag nodes. **Status: approved, 2026-12-12**: the owner accepted AP-2334…AP-2340 as proposed (D-2985…D-2991, BRD v1.408). FR-GRP-01 AC-81…AC-84 are kept free for AND-6 (another branch).
 
 Decisions this part carries out:
 - **D-2944** small graphs keep a natural size, with **D-2947** (`ringMin` from the canvas), **D-2948** (8 px between ring footprints), **D-2949** (the aspect limit binds force layouts, with a fallback), **D-2950** (the full view too) and **D-2956** (below a 260 px canvas only the height binds).
@@ -2018,7 +2018,7 @@ Expected not to change: FR-GRP-08 AC-3, AC-4; FR-GRP-06 (the preview of a tag is
 
 ## Points for the owner (part six; AP-2325…AP-2333)
 
-All accepted as recommended on 2026-12-11 ("Accept all"): AP-2325…AP-2333 are D-2960…D-2968 in order (BRD v1.401).
+All accepted as recommended on 2026-12-11 ("Accept all"): AP-2325…AP-2333 are D-2960…D-2968 in order (BRD v1.402).
 
 | # | Issue | Recommendation | Alternatives | Affects |
 | --- | --- | --- | --- | --- |

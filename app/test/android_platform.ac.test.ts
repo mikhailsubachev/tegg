@@ -32,13 +32,15 @@ const RA2: Record<string, string[]> = {
   // Slice AND-5a (docs/contracts/android-graph.md §2.1, §18; D-3000, D-3008): O loses `graph_neighbourhood` and
   // `graph_presets_get`, which the phone's graph calls (AC-Test-Change, approved by the owner with the contract).
   // Slice GP (graph.md part five R255, AR-03 AC-18; D-2913): `graph_presets_get` and `graph_presets_apply` leave every set (AC-Test-Change, approved by the owner).
-  O: ['graph_among', 'index_related', 'trash_delete', 'trash_empty'],
+  // Slice AND-6 (android-note-tabs.md AR-03 AC-19, D-3040): `index_related` joins the Android set (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  O: ['graph_among', 'trash_delete', 'trash_empty'],
 };
 // Slice AND-2 (docs/contracts/android-phone.md §2.1, D-2420, D-2432): RA2's Android-only commands gain android_open_url
 // and android_window (AC-Test-Change, approved by the owner with the contract); neither is refused on Android.
 // Slice AND-3 (docs/contracts/android-edit.md §2.2): and the four recovery and keyboard commands (AC-Test-Change, D-2541).
-// Slice AND-5a (docs/contracts/android-graph.md §2.2, D-3030): and the last note's two commands (AC-Test-Change).
-const ONLY = ['vault_start', 'vault_find', 'storage_access', 'storage_access_settings', 'android_open_url', 'android_window', 'android_recovery_put', 'android_recovery_get', 'android_recovery_drop', 'android_ime', 'android_last_note_get', 'android_last_note_set'];
+// Slice AND-5a (docs/contracts/android-graph.md §2.2, D-3030): and the last note's two commands (AC-Test-Change); slice
+// AND-6 removes them (AP-2451; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+const ONLY = ['vault_start', 'vault_find', 'storage_access', 'storage_access_settings', 'android_open_url', 'android_window', 'android_recovery_put', 'android_recovery_get', 'android_recovery_drop', 'android_ime'];
 const COMMANDS_JSON = resolve(import.meta.dirname, '../src-tauri/target/commands.json');
 const sorted = (xs: Iterable<string>) => [...xs].sort();
 

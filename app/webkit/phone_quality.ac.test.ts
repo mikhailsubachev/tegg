@@ -86,10 +86,13 @@ async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Pr
         await (await must(moreButton(page), 'More actions')).click();
         await must(moreMenu(page), 'menu More actions');
         await fn(page, `${route}, More actions open`);
-        await moreMenu(page).getByRole('menuitem').first().click();
-        await must(sheet(page, 'Properties').or(sheet(page, '⟦Properties⟧')), 'the Properties sheet');
-        await fn(page, `${route}, Properties sheet open`);
         await page.keyboard.press('Escape');
+        // Slice AND-6 (D-3041…D-3043): the route tables add each note tab instead of the Properties sheet (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+        for (const k of ['properties', 'outline', 'links', 'graph', 'note']) {
+          await (await must(page.locator(`header[role="banner"] [role="tab"][data-note-tab="${k}"]`), `the ${k} tab`)).click();
+          await sleep(300);
+          await fn(page, `${route}, ${k} tab`);
+        }
         const fig = main(page).getByRole('figure').filter({ has: page.locator('[data-map-area]') }).first();
         if (await seen(fig, 500)) {
           await fig.locator('[data-command="mindmap.fullScreen"]').click();
@@ -141,7 +144,7 @@ test('fr_ux_03_ac58_commands_without_a_palette', async ({ browser }) => {
     }
     const registered = new Set(await page.evaluate(() => ((window as any).__TEGG_TEST__?.commands?.() ?? []) as string[]));
     assert.ok(registered.size > 0, `${how}: __TEGG_TEST__.commands() lists the registry`);
-    const scope = (await seen(drawer(page), 100)) ? drawer(page) : (await seen(sheet(page, 'Properties'), 100)) ? sheet(page, 'Properties') : (await seen(moreMenu(page), 100)) ? moreMenu(page) : undefined;
+    const scope = (await seen(drawer(page), 100)) ? drawer(page) : (await seen(moreMenu(page), 100)) ? moreMenu(page) : undefined;
     // D-2458, D-2461: links and read-only task checkboxes in a note's text are content, not controls.
     // Slice AND-5a (android-graph §15.2, FR-UX-03 AC-67; AC-Test-Change, approved by the owner): graph nodes and pills are
     // exempt as map nodes are (no data-command).
@@ -243,7 +246,8 @@ test('fr_syn_06_ac54_reading_on_the_phone_writes_nothing', async ({ page }) => {
     await sleep(150);
     assert.deepEqual(await writesSeen(core), [], `after ${what}: no write command`);
   };
-  const h1 = async () => flat(await page.getByRole('banner').getByRole('heading', { level: 1 }).first().innerText().catch(() => ''));
+  // Slice AND-6 (RA31): a note's title is its shown tab page's h1 (AC-Test-Change, approved by the owner).
+  const h1 = async () => flat(await page.locator('section[role="tabpanel"][data-note-panel]:not([hidden]) h1').or(page.getByRole('banner').getByRole('heading', { level: 1 })).first().innerText().catch(() => ''));
   const go = async (entry: string, title: string) => { await drawerEntry(page, entry); await eventually(h1, (t) => t === title, 3000); };
   // every route through the drawer and the bottom bar
   for (const [entry, title] of [['Inbox', 'Inbox'], ['Tasks', 'Tasks'], ['Books', 'Books'], ['Autoři', 'Autoři'], ['Tags', 'Tags'], ['Queries', 'Queries'], ['Settings', 'Settings']] as const) await step(`drawer ${entry}`, () => go(entry, title));
@@ -266,15 +270,13 @@ test('fr_syn_06_ac54_reading_on_the_phone_writes_nothing', async ({ page }) => {
     await t.click();
     await t.click();
   });
-  // five notes, their sheets and source views
+  // five notes, their tabs and source views (FR-SYN-06 AC-54 as changed by AND-6; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner)
   for (const p of [PH.mapa, PH.siroky, PH.ven, PH.dlouha, B('Mapa bez severu')]) {
     await step(`the note ${p}`, async () => {
       if (p.startsWith('Books/')) { await go('Books', 'Books'); await main(page).locator('[role="tab"][data-view-tab=""]').click(); /* D-2456: All Books */ await main(page).locator(`[data-query-result="${nfc(p)}"]`).first().click(); }
       else { await barButton(page, 'Search').click(); await page.getByRole('search').getByRole('searchbox').or(page.getByRole('search').getByRole('textbox')).first().fill(p.split('/').pop()!.replace(/\.md$/, '')); await page.keyboard.press('Enter'); }
       await eventually(h1, (t) => t === nfc(p.split('/').pop()!.replace(/\.md$/, '')), 3000);
-      await moreButton(page).click();
-      await moreMenu(page).getByRole('menuitem', { name: 'Properties' }).click();
-      await sheet(page, 'Properties').getByRole('button', { name: 'Close' }).click();
+      for (const k of ['properties', 'outline', 'links', 'graph', 'note']) { await page.locator(`header[role="banner"] [role="tab"][data-note-tab="${k}"]`).first().click(); await sleep(250); }
       await moreButton(page).click();
       await moreMenu(page).getByRole('menuitem', { name: 'Show Markdown source' }).click();
       await moreButton(page).click();
