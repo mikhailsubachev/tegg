@@ -7,7 +7,7 @@ import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import { GraphCanvas, nodeBox, type View } from '../graph/GraphCanvas';
 import { buildModel, displayTitle, type ModelNode, type NodeKey } from '../graph/graphModel';
-import { layoutAttrs, layoutWithInfo, type LayoutInfo, type Point } from '../graph/layout';
+import { drawnOf, layoutAttrs, layoutWithInfo, sameDrawing, type Drawn, type LayoutInfo, type Point } from '../graph/layout';
 import type { GraphRequestDto, GraphViewStateDto } from '../graph/types';
 import { useGraphQuery } from '../graph/useGraphQuery';
 import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, strings, typesAfterAll, unknownHidden, validDepth } from '../graph/viewState';
@@ -117,6 +117,8 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const model = useMemo(() => (result ? buildModel(result, { sizeByLinks, scale: 'full' }) : null), [result, sizeByLinks]);
   /** §21.4.1, §21.6: the drawn positions' layout report (`data-layout-fill`, `data-hub-mode`). */
   const [laidInfo, setLaidInfo] = useState<LayoutInfo | null>(null);
+  /** §21.12.8 (D-2992): the picture last laid out. */
+  const drawn = useRef<Drawn | null>(null);
   const boxesOf = (m: NonNullable<typeof model>) => new Map(m.nodes.map((n) => [n.key, nodeBox(n)]));
   const absolute = (pos: Map<NodeKey, Point>, s: { width: number; height: number }) => {
     const out = new Map<NodeKey, Point>();
@@ -138,13 +140,15 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
     const prev = shown.current;
     // The first paint of this entry: a fresh layout, no `previous` (D-913, D-2835). A live update, a depth or filter
     // change, a rotation: the nodes that stay keep their place relative to the centre.
+    const filters = JSON.stringify([hiddenTypes, sizeByLinks, depth]);
     const keep = prev && prev.mode === markMode ? positions : undefined;
-    const { positions: abs, info } = layoutWithInfo(model, size, keep ? absolute(keep, size) : undefined);
+    const { positions: abs, info } = layoutWithInfo(model, size, keep ? absolute(keep, size) : undefined, { sameDrawing: sameDrawing(drawn.current, model, size, filters) });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
     shown.current = { json, depth, sizeKey, mode: markMode };
     setEntering(fresh);
+    drawn.current = drawnOf(model, out, size, filters);
     setPositions(out);
     setLaidInfo(info);
     // First paint and a rotation fit the camera (D-3014, D-3026); a depth or filter change keeps it.

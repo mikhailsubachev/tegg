@@ -1,6 +1,6 @@
 // Slice G1 (docs/contracts/v1-graph.md §4; ADR 0004, D-913): the layout of the full view, pure over d3-force: seeded,
 // the centre pinned at the canvas centre, run to rest synchronously; with `previous`, surviving nodes stay where they
-// were and new ones start next to their first kept neighbour. Slice GR-1 (§19.4.3; R245; D-2835, D-2852, D-2853): up
+// were and new ones start next to their first kept neighbour (all of them when only labels changed, §21.12.8). Slice GR-1 (§19.4.3; R245; D-2835, D-2852, D-2853): up
 // to 14 drawn nodes the depth-1 nodes sit on a ring; no two marks closer than MARK_GAP. Slice GP (§20.4; R254; D-2912,
 // D-2922, D-2923): one room rule in every view: every footprint (mark and label) inside the canvas less the margin, the
 // ring an ellipse, the fill step and a separation of the footprints, so the first paint is at 100 %.
@@ -41,13 +41,28 @@ export type LayoutOpts = {
   distance?: number;
   /** Default −520 (§19.4.3); the panel −150. */
   charge?: number;
-  /** The marks' scale (pill heights, §19.4.1); default `full`. */
+  /** The room's margin, `ROOM_MARGIN[scale]`; marks are the same at both (D-2851, D-2982). Default `full`. */
   scale?: 'full' | 'panel';
   /** The room's margin; default ROOM_MARGIN[scale] (R254). */
   margin?: number;
   /** Slice GL (§21.4.1), tests only: 'auto' (default), 'never' or 'always' run the fill step's fallback to the room. */
   fallback?: 'auto' | 'never' | 'always';
+  /** §21.12.8 (D-2992): false when `previous` isn't this drawing's own picture (`sameDrawing`), so its positions aren't
+   *  kept as a whole. Default true: the node keys alone decide. */
+  sameDrawing?: boolean;
 };
+
+/** §21.12.8 (D-2992): the picture a view last laid out: its positions around the centre, its nodes' depths, the canvas
+ *  size and the view's filters. */
+export type Drawn = { positions: Map<NodeKey, Point>; depths: Map<NodeKey, number>; size: { width: number; height: number }; filters: string };
+export function drawnOf(model: GraphModel, positions: Map<NodeKey, Point>, size: { width: number; height: number }, filters: string): Drawn {
+  return { positions, depths: new Map(model.nodes.map((n) => [n.key, n.node.depth])), size: { width: size.width, height: size.height }, filters };
+}
+/** Whether `model` is a live update of `drawn` with every node at its depth: the same canvas size and filters too. */
+export function sameDrawing(drawn: Drawn | null | undefined, model: GraphModel, size: { width: number; height: number }, filters: string): boolean {
+  return !!drawn && drawn.filters === filters && drawn.size.width === size.width && drawn.size.height === size.height
+    && drawn.depths.size === model.nodes.length && model.nodes.every((n) => drawn.depths.get(n.key) === n.node.depth);
+}
 
 /** §19.4.3: the ring's smallest radius (kept for `layoutAmong`, GR-2). */
 export const RING_MIN = 110;
@@ -92,6 +107,7 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
   const canvasRoom = roomOf(size, margin);
   const room: Rect = { l: canvasRoom.l - ox, t: canvasRoom.t - oy, r: canvasRoom.r - ox, b: canvasRoom.b - oy };
   const cx = 0, cy = 0;
+  const before = previous;
   if (previous) previous = new Map([...previous].map(([k, v]) => [k, { x: v.x - ox, y: v.y - oy }]));
   const tiles = markMode(model.nodes.length) === 'tile';
   const bySort = new Map(model.nodes.map((n) => [n.sortKey, n]));
@@ -135,6 +151,14 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
     return [n.key, { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) }];
   }));
   const ringFeet = slots.map((n) => footRect(ringAt.get(n.key)!, foot.get(n.key)!));
+
+  // §21.12.8 (D-2992): the same nodes at the same depths (a rename, a colour, a degree): every position stays.
+  if (before && (opts.sameDrawing ?? true) && before.size === model.nodes.length && model.nodes.every((n) => before.has(n.key))) {
+    return {
+      positions: new Map(model.nodes.map((n) => [n.key, { ...before.get(n.key)! }])),
+      info: { fill: 'none', hubMode: cfg.hubMode, heavy: cfg.heavy, ring: ring ? keptRing(ring, slots.map((n) => n.key), previous!) : null, hubRing: null },
+    };
+  }
 
   // §21.4.3 rule 2 (D-2953, CP-3): above 14, on a fresh layout, h ≥ 2 heavy depth-1 nodes pinned on a circle.
   let hubRing: { radius: number; slots: NodeKey[] } | null = null;
@@ -300,6 +324,21 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
       hubRing,
     },
   };
+}
+
+/** §21.12.8: the report of a ring whose positions `at` (around the centre) were kept: its slots as they are drawn,
+ *  clockwise from the top, and the radii they lie on (`ring`'s where no slot shows one). */
+function keptRing(ring: RingRadii, keys: NodeKey[], at: Map<NodeKey, Point>): RingRadii & { slots: NodeKey[] } {
+  const turn = (k: NodeKey) => { const p = at.get(k)!; const a = Math.atan2(p.x, -p.y); return a < -1e-6 ? a + 2 * Math.PI : a; };
+  const slots = [...keys].sort((a, b) => turn(a) - turn(b));
+  let { rx, ry } = ring, cos = 1e-6, sin = 1e-6;
+  slots.forEach((key, k) => {
+    const a = (-90 + (k * 360) / slots.length) * (Math.PI / 180), p = at.get(key)!;
+    const c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a));
+    if (c > cos) { cos = c; rx = Math.abs(p.x) / c; }
+    if (s > sin) { sin = s; ry = Math.abs(p.y) / s; }
+  });
+  return { ...ring, rx, ry, slots };
 }
 
 const within = (x: Rect, c: Rect, tol: number) => x.l >= c.l - tol && x.t >= c.t - tol && x.r <= c.r + tol && x.b <= c.b + tol;
