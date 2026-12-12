@@ -128,11 +128,10 @@ export function PhoneFrame(props: {
   // §8.6: after each viewport resize the focused field stays in view; FR-UX-04 AC-7 (D-2417): a rotation keeps the first
   // visible block at the top.
   useEffect(() => {
-    // Slice AND-6 (android-note-tabs §5): a note with tabs scrolls inside its shown Note panel, not `main`.
-    const m = () => {
-      const panel = document.querySelector<HTMLElement>('main.phone-main [data-note-scroller]');
-      return panel && panel.getClientRects().length > 0 ? panel : document.querySelector<HTMLElement>('main.phone-main');
-    };
+    // Slice AND-6 (android-note-tabs §5): a note with tabs scrolls inside the shown tab's panel, not `main` (hidden
+    // panels keep their layout, `visibility: hidden`, so the `hidden` attribute tells them apart).
+    const m = () => document.querySelector<HTMLElement>('main.phone-main section[data-note-panel][role="tabpanel"]:not([hidden])')
+      ?? document.querySelector<HTMLElement>('main.phone-main');
     let anchor: { el: Element; offset: number; col: Element | null } | null = null;
     const remember = () => {
       const main = m();

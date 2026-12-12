@@ -10,6 +10,8 @@ import { t } from '../i18n/catalog';
 import { region } from '../i18n/collate';
 import { dateTimeSetting } from '../i18n/dates';
 import { Icon } from '../shell/Icon';
+import { pushLayer } from '../phone/back';
+import { isPhone } from '../phone/layout';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const parts = (d: string) => d.split('-').map(Number) as [number, number, number];
@@ -104,6 +106,10 @@ export function PickDate({ label, today, value, onPick, onClear, onClose, anchor
   const box = useRef<HTMLDivElement | null>(null);
   const moved = useRef(false);
   const [y, m] = parts(focus);
+  // QA review of AND-6 (android-phone RA12 row 2): on the phone, system Back closes the picker first.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => (isPhone() && !inline ? pushLayer(() => closeRef.current()) : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { onMonth?.(y, m); }, [y, m]);
   // The focus starts on the value's day (else today) unless the capture's own field takes it; then it follows the arrows.

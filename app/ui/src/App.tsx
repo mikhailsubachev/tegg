@@ -131,7 +131,8 @@ import { syncEvents, syncIpc } from './ipc/sync';
 import { installTestHooks, nativeState, onNative, syncWindow } from './phone/native';
 import { phoneRouteOffered } from './phone/routes';
 import { PhoneGraphPage, graphHooks, type PhoneGraphNav } from './phone/PhoneGraphPage';
-import { noteTabHooks, type NoteTabState, type PhoneTabsHost } from './phone/NoteTabs.tsx';
+import { noteTabHooks, type PhoneTabsHost } from './phone/NoteTabs.tsx';
+import { commitFocusedProperty } from './phone/back';
 import { NOTE_TAB_COMMANDS } from './phone/noteTabs';
 import { PHONE_GRAPH } from './phone/commands';
 import { onResolved, setSystemDark, resolve as resolveTheme } from './theme/apply';
@@ -642,6 +643,9 @@ export function App() {
   const go = useCallback(async (r0: Route, o: { keepDialog?: boolean; graph?: GraphHandover; heading?: boolean } = {}) => {
     const r = r0.id === 'today' ? todayRoute() : resolveRoute(r0);
     navSeq.current++;
+    // QA review of AND-6 (FR-EDT-07 AC-28): a value typed into a Properties-tab field commits before the note is left,
+    // whichever control leaves it (the app bar's Back, the bottom bar, a chip or a link).
+    if (isPhone()) commitFocusedProperty();
     await flushNote();
     setChooser(null);
     if (!o.keepDialog) setDialog(null);
@@ -669,6 +673,7 @@ export function App() {
   goRef.current = go;
   const step = useCallback(async (dir: 'back' | 'forward', fromBrowser = false) => {
     if (dir === 'back' ? !history.current.canBack() : !history.current.canForward()) return;
+    if (isPhone()) commitFocusedProperty(); // QA review of AND-6, as `go`
     if (!fromBrowser) browserNav.move(dir);
     // Slice OL (v1-outline §4, D-1610, D-1637): a step to an entry of the same route (an outline jump's) happens in
     // place: no flush, no remount, no read; the selection (followed through edits) and the scroll are restored.
@@ -967,8 +972,6 @@ export function App() {
   // Slice AND-5a (android-graph §7.2, §11.2): the phone graph page's commands and `Graph`'s tap.
   const phoneGraphCommand = useRef<((id: string) => boolean) | null>(null);
   const phoneGraphStatus = useRef<(() => { types: string[] }) | null>(null);
-  // Slice AND-6 (android-note-tabs §4.2): the note tabs' state of the entry Back or Forward returns to.
-  const pendingTabs = useRef<NoteTabState | null>(null);
   const [graphTitle, setGraphTitle] = useState<{ route: string; title: string } | null>(null);
   // D-692: every way of opening a Tag object opens its tag page.
   useEffect(() => {

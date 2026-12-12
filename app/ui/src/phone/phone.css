@@ -358,33 +358,6 @@ html[data-layout="phone"] .note-root .note-column {
   margin: 0;
   padding: 8px calc(16px + var(--inset-right)) 32px calc(16px + var(--inset-left));
 }
-html[data-layout="phone"] .phone-strip {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 4px 0 12px;
-  font-size: 14px;
-}
-html[data-layout="phone"] .phone-strip-row {
-  display: flex;
-  gap: 8px;
-}
-html[data-layout="phone"] .phone-strip-label,
-html[data-layout="phone"] .phone-prop-label {
-  color: var(--muted);
-  min-width: 96px;
-}
-html[data-layout="phone"] .phone-more-properties {
-  align-self: flex-start;
-  min-height: 48px;
-}
-html[data-layout="phone"] .phone-properties .property {
-  display: flex;
-  gap: 12px;
-  min-height: 48px;
-  align-items: center;
-  border-bottom: 1px solid var(--border);
-}
 html[data-layout="phone"] .view-bar {
   flex-direction: column;
   align-items: stretch;
@@ -927,7 +900,6 @@ html[data-layout="phone"] .attr-panel-sheet input { min-height: 48px; min-width:
 html[data-layout="phone"] .attr-panel-sheet input,
 html[data-layout="phone"] .attr-panel-sheet [role="textbox"] { font-size: 16px; }
 html[data-layout="phone"] .attr-type-link { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); text-decoration: none; }
-html[data-layout="phone"] .phone-strip .review-check { min-height: 48px; min-width: 48px; box-sizing: border-box; }
 
 /* ================================================================ slice AND-4 (docs/contracts/android-sync.md §12) */
 /* §12.5: the status line below the app bar (board Y3); it never covers the page. */

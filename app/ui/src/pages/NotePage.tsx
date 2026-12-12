@@ -32,6 +32,11 @@ import { Properties } from '../read/PropertiesStrip';
 import { freshTabState, NoteTabsBar, noteTabHooks, type NoteTabState, type PhoneTabsHost } from '../phone/NoteTabs.tsx';
 import { graphTabCommand, noteTabsFor, type LinksTab as LinksSub, type NoteTab } from '../phone/noteTabs';
 import { PropertiesTab } from '../phone/PropertiesTab';
+import { commitFocusedProperty } from '../phone/back';
+
+/** The phone's Properties tab turns read-only under the merge banner and the deleted alert: the field being typed in
+ *  commits first (QA review of AND-6). The desktop's panel stays as it was. */
+const commitPhoneProperty = () => { if (isPhone()) commitFocusedProperty(); };
 import { OutlineTab } from '../phone/OutlineTab';
 import { LinksTab } from '../phone/LinksTab';
 import { GraphTab } from '../phone/GraphTab';
@@ -54,7 +59,7 @@ import type { Caret } from '../shell/history';
 import { jumpTop, REFRESH_MS } from '../outline/model';
 import { startFlash } from '../outline/jump';
 import { getCurrent, getOutline, isHeld, publishOutline, useCurrent, type OutlineSource } from '../outline/store';
-import { rendered, trackCurrent, viewportTop } from '../outline/tracker';
+import { rendered, syncTracker, trackCurrent, viewportTop } from '../outline/tracker';
 import { PageHeading } from '../phone/PageHeading';
 import { isPhone } from '../phone/layout';
 import { useStatusSlot } from '../phone/PageHeading';
@@ -362,6 +367,9 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
       hideKeyboard();
     }
     if (cur.tab === 'properties' && k !== 'properties') inPanel('properties')?.blur();
+    // QA review of AND-6 (FR-EDT-11 AC-22): the Outline tab opens on the section of the Note tab's scroll now, not the
+    // last frame's (a tap right after a scroll found the previous section).
+    if (k === 'outline') syncTracker();
     const next: NoteTabState = { ...cur, tab: k, links: cur.tab === 'links' && k !== 'links' ? 'backlinks' : cur.links, scroll: { ...cur.scroll } };
     if (cur.tab !== k || next.links !== cur.links) flushSync(() => setNoteTabs(next));
     saveTabs(next);
@@ -533,8 +541,10 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     const fromDraft = !!live.current.draft; // the route may drop the draft before the first write's result arrives
     const s = new Saver(path, ed, l.version, {
       state: (state, failure) => setSave({ state, failure }),
-      conflict: (c: ConflictInfo) => setMerge({ mine: c.mine, theirs: c.theirs, theirsVersion: c.theirsVersion, compare: false }),
-      gone: () => setDeleted(true),
+      // QA review of AND-6 (FR-EDT-07 AC-28, NFR-REL-02): the banner and the alert make the Properties tab read-only,
+      // removing a field mid-typing; its value is committed to the editor first, so `Your version` holds it.
+      conflict: (c: ConflictInfo) => { commitPhoneProperty(); setMerge({ mine: edRef.current?.text() ?? c.mine, theirs: c.theirs, theirsVersion: c.theirsVersion, compare: false }); },
+      gone: () => { commitPhoneProperty(); setDeleted(true); },
       written: (text) => {
         const writtenId = parse(text).frontmatter?.data?.id;
         if (typeof writtenId === 'string' && writtenId) setSavedId(writtenId);
@@ -737,6 +747,8 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     if (saver.current?.create) return; // a virtual Daily Note: a file at its planned path isn't this note (D-326)
     let n: { text: string; version: VersionDto; utf8: boolean } | null = null;
     try { n = await ipc.noteRead(live.current.path); } catch { n = null; }
+    // QA review of AND-6: a value typed into a Properties field counts as an edit here (merge banner, deleted alert).
+    commitPhoneProperty();
     const ed = edRef.current;
     const s = saver.current;
     if (!n) {
@@ -928,6 +940,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
       void ipc.noteRead(copy).then((n) => {
         const ed = edRef.current;
         if (!on || !ed || live.current.merge) return;
+        commitPhoneProperty();
         setMerge({ mine: ed.text(), theirs: n.text, theirsVersion: n.version, compare: false, syncCopy: { path: copy, version: n.version } });
       }, () => {});
     });
@@ -1598,6 +1611,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   const startMove = async (key: string, toName: string, map: { from: string; to: string }[]) => {
     const p = live.current.path;
     const sv = saver.current;
+    commitPhoneProperty();
     await sv?.flush();
     sv?.hold(); // ms4-jobs §9: no write to the old path while the job moves the note
     // Nothing is typed while the job moves the note: its text would carry the old frontmatter (QA 4E-1).
