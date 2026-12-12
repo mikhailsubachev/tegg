@@ -1,5 +1,5 @@
 // Slice G1, L1: the strings, the route registry, the commands and the shortcut of the local graph
-// (docs/acceptance/graph.md R112, FR-UX-03 AC-20, FR-GRP-01 AC-10, NFR-OTH-02 AC-12, FR-TAG-05 AC-9; app-shell R1, R4;
+// (docs/acceptance/graph.md R112, FR-UX-03 AC-20, FR-GRP-01 AC-10, NFR-OTH-02 AC-12; app-shell R1, R4;
 // docs/contracts/v1-graph.md §3, §4). Written from the ACs and the contract only (D-61). Modules load inside the tests
 // (TS-I1); every test starts with a check that fails until G1 is built, so none passes on the stubs. Slice GR-1 (R246,
 // v1-graph §19.11): the connection kinds' keys, `Show everything` and the List's keys are gone; `graph.tooMany.showing`
@@ -159,29 +159,5 @@ test('fr_ux_03_ac20_graph_commands_and_shortcut', async () => {
   assert.ok(!onGraph.map(title).includes('Show local graph'), '`Show local graph` is not on graph/<path>');
 });
 
-// ------------------------------------------------------------------------------------------------ FR-TAG-05 AC-9
-
-const COLOURS = ['gray', 'blue', 'green', 'orange', 'purple', 'red', 'teal', 'yellow'];
-const tokenOf = (v: string) => /^var\(--([\w-]+)\)$/.exec(String(v).trim())?.[1] ?? null;
-
-test('fr_tag_05_ac9_graph_tag_pills_contrast', async () => {
-  const chip = await load('../ui/src/tags/chip.ts');
-  const tok = await load('../ui/src/theme/tokens.ts');
-  const con = await load('../ui/src/theme/contrast.ts');
-  assert.ok(chip && tok && con, 'tags/chip.ts, theme tokens and contrast load');
-  const bad: string[] = [];
-  for (const theme of ['light', 'dark'] as const) {
-    const t = tok!.themes[theme] as Record<string, string>;
-    if (!t.canvas) { bad.push(`${theme}: no --canvas token (the graph canvas, R113)`); continue; }
-    for (const c of [...COLOURS, null]) {
-      const s = chip!.tagChipStyle(c);
-      const fg = tokenOf(s.color), bg = tokenOf(s.background);
-      if (!fg || !bg || !t[fg] || !t[bg]) { bad.push(`${theme} ${c}: unknown tokens`); continue; }
-      for (const on of [bg, 'canvas']) {
-        const r = con!.ratio(t[fg], t[on]);
-        if (r < 4.5) bad.push(`${theme} ${c ?? 'neutral'}: ${fg} on ${on} = ${r.toFixed(2)}`);
-      }
-    }
-  }
-  assert.deepEqual(bad, [], 'pill text on the pill fill and on --canvas ≥ 4.5:1 for the eight colours and the neutral chip, light and dark (D-709, D-129)');
-});
+// FR-TAG-05 AC-9 (the graph's tag pills) is retired by slice GL (D-2983; AC-Test-Change approved by the owner): tags are
+// tiles and dots with a coloured `#name`, checked by FR-TAG-05 AC-10 in app/test/graph_gl_tags.ac.test.ts.

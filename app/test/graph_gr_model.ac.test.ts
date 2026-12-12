@@ -78,26 +78,26 @@ const mkey = async (r: GraphResultDto, k: string) => {
 // ------------------------------------------------------------------------------------------------ FR-GRP-05 AC-7 (L1)
 
 test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes', async () => {
-  const mk = await marks(['markMode', 'shapeOf', 'markSize', 'MARK_MODE_LIMIT', 'TILE', 'DOT', 'PILL_HEIGHT']);
+  // Slice GL, tags as nodes (R260; D-2981, D-2982; AC-Test-Change approved by the owner): a tag node is a tile or a dot
+  // like any node; `PILL_HEIGHT` goes (v1-graph §21.12.2).
+  const mk = await marks(['markMode', 'shapeOf', 'markSize', 'MARK_MODE_LIMIT', 'TILE', 'DOT']);
   assert.equal(mk.MARK_MODE_LIMIT, 14, 'MARK_MODE_LIMIT is 14 drawn nodes (D-2832)');
   assert.deepEqual([1, 10, 14, 15, 19, 150].map((n) => call(`markMode(${n})`, () => mk.markMode(n))), ['tile', 'tile', 'tile', 'dot', 'dot', 'dot'], 'tiles up to 14 drawn nodes, dots above');
   const plan = node(scenario('plan-d1'), PLAN)!;
   const ucty = node(scenario('plan-d1'), 'tag:účty')!;
   assert.deepEqual([call('shapeOf', () => mk.shapeOf(plan, 'tile')), call('shapeOf', () => mk.shapeOf(plan, 'dot'))], ['tile', 'dot'], 'an object node is a tile or a dot');
-  assert.deepEqual([call('shapeOf', () => mk.shapeOf(ucty, 'tile')), call('shapeOf', () => mk.shapeOf(ucty, 'dot'))], ['pill', 'pill'], 'a tag node is a pill at every count (AP-2263)');
+  assert.deepEqual([call('shapeOf', () => mk.shapeOf(ucty, 'tile')), call('shapeOf', () => mk.shapeOf(ucty, 'dot'))], ['tile', 'dot'], 'a tag node is a tile or a dot like any node (R260, D-2982)');
   const steps = ['centre', 'small', 'medium', 'large', 'default'];
   assert.deepEqual(steps.map((s) => call('markSize', () => mk.markSize(s, 'tile'))), [38, 28, 32, 36, 28], 'R242 tile sizes');
   assert.deepEqual(steps.map((s) => call('markSize', () => mk.markSize(s, 'dot'))), [16, 10, 14, 18, 10], 'R242 dot sizes');
-  assert.deepEqual(mk.PILL_HEIGHT, { full: 26, panel: 22 }, 'pill heights 26 / 22 (R113, R114)');
 
   // buildModel: Plán at depth 1 (10 drawn), sizes by links on (the default, D-2832).
   const d1 = scenario('plan-d1');
   const m1 = await withSize(d1, true);
   const size = (m: any, k: string) => m.nodes.find((n: any) => nodeIdKey(n.node.id) === k.normalize('NFC'));
   for (const n of m1.nodes) {
-    const tag = n.node.typeKey === 'tag';
     assert.equal(n.mode, 'tile', `${nodeIdKey(n.node.id)}: mode tile at 10 drawn`);
-    assert.equal(n.shape, tag ? 'pill' : 'tile', `${nodeIdKey(n.node.id)}: shape`);
+    assert.equal(n.shape, 'tile', `${nodeIdKey(n.node.id)}: shape (tag nodes included, R260)`);
   }
   assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.shrnuti, P.graf, P.ukol, P.den, P.recept].map((k) => [size(m1, k)?.step, size(m1, k)?.size]),
     [['centre', 38], ['medium', 32], ['medium', 32], ['small', 28], ['small', 28], ['small', 28], ['small', 28], ['small', 28]], 'Plán d1: 38 / 32 / 28 (FR-GRP-05 AC-7 (2))');
@@ -105,11 +105,11 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes', async () => {
   const b = await withSize(scenario('plan-b-tags-type-off-d2'), true);
   assert.equal(b.nodes.length, 14, 'scenario b: 14 nodes');
   assert.ok(b.nodes.every((n: any) => n.shape === 'tile'), `scenario b: every node a tile (${b.nodes.map((n: any) => n.shape).join(',')})`);
-  // Depth 2 with every type: 19 drawn (14 objects, 5 pills): dots.
+  // Depth 2 with every type: 19 drawn (14 objects, 5 tags): dots, tag dots included (R260).
   const d2 = scenario('plan-d2');
   const m2 = await withSize(d2, true);
-  assert.equal(m2.nodes.filter((n: any) => n.shape === 'pill').length, 5, 'plan d2: 5 pills');
-  assert.ok(m2.nodes.filter((n: any) => n.node.typeKey !== 'tag').every((n: any) => n.shape === 'dot' && n.mode === 'dot'), 'plan d2: every object node a dot');
+  assert.equal(m2.nodes.filter((n: any) => n.node.typeKey === 'tag' && n.shape === 'dot').length, 5, 'plan d2: 5 tag dots');
+  assert.ok(m2.nodes.every((n: any) => n.shape === 'dot' && n.mode === 'dot'), 'plan d2: every node a dot');
   assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.jana, P.shrnuti].map((k) => size(m2, k)?.size), [16, 14, 14, 10, 10], 'plan d2: 16 / 14 / 10');
   // Size nodes by links off: default 28 / 10, the centre 38 / 16.
   const off1 = await withSize(d1, false);
@@ -161,7 +161,8 @@ async function tieOrder() {
 /** R243's ranks computed by the test from the result (FR-GRP-05 AC-10 (4)). */
 async function expectedRanks(vm: any, centre: string, selected: string | null, hovered: string | null): Promise<Map<string, number>> {
   const order = await tieOrder();
-  const objs = vm.nodes.filter((n: any) => n.node.typeKey !== 'tag');
+  // Slice GL (R260, D-2984; AC-Test-Change approved by the owner): tag nodes carry labels and ranks like any node.
+  const objs = vm.nodes;
   const near = (k: string | null) => {
     if (!k) return new Set<string>();
     const out = new Set<string>();
@@ -173,7 +174,7 @@ async function expectedRanks(vm: any, centre: string, selected: string | null, h
     return out;
   };
   const ranks = new Map<string, number>();
-  const take = (list: any[]) => { for (const n of [...list].sort(order)) if (!ranks.has(n.key) && n.node.typeKey !== 'tag') ranks.set(n.key, ranks.size + 1); };
+  const take = (list: any[]) => { for (const n of [...list].sort(order)) if (!ranks.has(n.key)) ranks.set(n.key, ranks.size + 1); };
   take(objs.filter((n: any) => n.key === centre));
   if (selected) { take(objs.filter((n: any) => n.key === selected)); take(objs.filter((n: any) => near(selected).has(n.key))); }
   if (hovered) { take(objs.filter((n: any) => n.key === hovered)); take(objs.filter((n: any) => near(hovered).has(n.key))); }
@@ -192,11 +193,11 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap', async () => {
     call('labelRanks', () => lb.labelRanks({ model: vm, centre: vm.centre, selected, hovered, order }) as Map<string, number>);
   const none = ranks(null, null);
   assert.equal(none.get(await k(PLAN)), 1, 'the centre has rank 1');
-  assert.equal(none.size, 14, 'every object node has a rank; tag pills have none (AP-2263)');
+  assert.equal(none.size, 19, 'every node has a rank, tag nodes included (R260, D-2984)');
   assert.deepEqual([...none.entries()].sort((a, b) => a[1] - b[1]), [...(await expectedRanks(vm, await k(PLAN), null, null)).entries()].sort((a, b) => a[1] - b[1]), 'R243 ranks without a selection');
   const sel = ranks(await k(P.rozpocet), null);
-  assert.deepEqual([P.rozpocet, P.zapis, P.jana, P.vydaje].map((p) => sel.get(vm.nodes.find((n: any) => nodeIdKey(n.node.id) === p)?.key)), [2, 3, 4, 5],
-    'selecting Rozpočet: Rozpočet 2, Zápis 3, Jana 4, Výdaje 5 (FR-GRP-05 AC-10 (6), D-2885)');
+  assert.deepEqual([P.rozpocet, P.zapis, 'tag:účty', P.jana, P.vydaje, 'tag:finance'].map((p) => sel.get(vm.nodes.find((n: any) => nodeIdKey(n.node.id) === p)?.key)), [2, 3, 4, 5, 6, 7],
+    'selecting Rozpočet: Rozpočet 2, Zápis 3, #účty 4, Jana 5, Výdaje 6, #finance 7 (FR-GRP-05 AC-10 (6), D-2885; R260, D-2984)');
   assert.deepEqual([...sel.entries()].sort((a, b) => a[1] - b[1]), [...(await expectedRanks(vm, await k(PLAN), await k(P.rozpocet), null)).entries()].sort((a, b) => a[1] - b[1]), 'R243 ranks with Rozpočet selected');
   const hov = ranks(await k(P.rozpocet), await k(P.petr));
   assert.deepEqual([...hov.entries()].sort((a, b) => a[1] - b[1]), [...(await expectedRanks(vm, await k(PLAN), await k(P.rozpocet), await k(P.petr))).entries()].sort((a, b) => a[1] - b[1]),
@@ -204,7 +205,7 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap', async () => {
   const d1 = scenario('plan-d1');
   const vm1 = await withSize(d1, true);
   const sel1 = call('labelRanks', () => lb.labelRanks({ model: vm1, centre: vm1.centre, selected: vm1.nodes.find((n: any) => nodeIdKey(n.node.id) === P.rozpocet).key, hovered: null, order }) as Map<string, number>);
-  assert.deepEqual([P.rozpocet, P.zapis].map((p) => sel1.get(vm1.nodes.find((n: any) => nodeIdKey(n.node.id) === p).key)), [2, 3], 'depth 1: Rozpočet 2, Zápis 3');
+  assert.deepEqual([P.rozpocet, P.zapis, 'tag:účty'].map((p) => sel1.get(vm1.nodes.find((n: any) => nodeIdKey(n.node.id) === p)?.key)), [2, 3, 4], 'depth 1: Rozpočet 2, Zápis 3, #účty 4');
 
   // labelPlan by hand: A rank 1; B overlaps A (hidden); C free (shown); D overlaps C (hidden); E (always) overlaps A.
   const box = (l: number, t: number, w = 40, h = 12) => ({ left: l, top: t, right: l + w, bottom: t + h });
@@ -272,6 +273,7 @@ const deg = (rad: number) => (rad * 180) / Math.PI;
 const angleDiff = (a: number, b: number) => { const d = ((a - b) % 360 + 540) % 360 - 180; return Math.abs(d); };
 
 test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async () => {
+  const await_layout = await glayout();
   const ring = async (name: string, wantN: number) => {
     const r = scenario(name);
     const { pos, vm } = await place(r);
@@ -291,7 +293,14 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async () => {
       const off = Math.hypot(p.x - (c!.x + rx * Math.cos(th[i])), p.y - (c!.y + ry * Math.sin(th[i])));
       assert.ok(off <= 1, `${name}: ${k} on the ellipse rx ${rx.toFixed(1)}, ry ${ry.toFixed(1)} at θ ${deg(th[i]).toFixed(1)}° (± 1 px; off by ${off.toFixed(2)})`);
     }
-    if (wantN > 2) assert.ok(rx > ry, `${name}: on an 820 × 640 canvas rx > ry (${rx.toFixed(1)} vs ${ry.toFixed(1)})`);
+    // Slice GL (FR-GRP-01 AC-52 read with R257; D-2944, D-2959; AC-Test-Change approved by the owner): the ring's radii
+    // are R257's (the fresh layout's `info.ring`), a circle of the natural radius where no cap binds; no longer rx > ry.
+    const vmI = await withSize(r, true);
+    const out = call('layoutWithInfo', () => (await_layout as any).layoutWithInfo(vmI, SIZE, undefined, {}));
+    const ri = out?.info?.ring;
+    assert.ok(ri, `${name}: info.ring is reported for a ring graph (v1-graph §21.4.1)`);
+    if (wantN > 2) assert.ok(Math.abs(rx - ri.rx) <= 1 && Math.abs(ry - ri.ry) <= 1, `${name}: the fitted radii ${rx.toFixed(1)}, ${ry.toFixed(1)} are R257's ${ri.rx.toFixed(1)}, ${ri.ry.toFixed(1)} (± 1)`);
+    if (ri.r <= ri.capX + 0.01 && ri.r <= ri.capY + 0.01) assert.ok(Math.abs(ri.rx - ri.r) <= 1 && Math.abs(ri.ry - ri.r) <= 1, `${name}: no cap binds, a circle rx = ry = r (${ri.rx}, ${ri.ry}, ${ri.r})`);
     const R = Math.max(rx, ry);
     void angleDiff;
     return { pos, r, R, rx, ry, c: c!, gm };
@@ -364,7 +373,8 @@ test('fr_grp_01_ac54_no_two_marks_overlap', async () => {
     for (const x of boxes) {
       if (x.k === vm.centre || x.b.w === x.b.h) {
         const want = vm.nodes.find((n: any) => n.key === x.k).size;
-        if (vm.nodes.find((n: any) => n.key === x.k).shape !== 'pill') assert.equal(x.b.w, want, `${name} (${sc}): ${x.k} box is its R242 size`);
+        // Slice GL (R260, D-2982; AC-Test-Change approved by the owner): no pill exemption, a tag's box is its R242 size.
+        assert.equal(x.b.w, want, `${name} (${sc}): ${x.k} box is its R242 size`);
       }
     }
     let worst = Infinity, pair = '';

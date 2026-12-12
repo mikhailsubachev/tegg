@@ -1,6 +1,6 @@
 // Slice GR-1, L5 (WebKit + fake core): the redrawn local graph in the full view (docs/acceptance/graph.md part four,
 // R242…R246; docs/contracts/v1-graph.md §19). Tiles up to 14 drawn nodes and dots above (FR-GRP-05 AC-7, AC-8), labels
-// (AC-9, AC-10), size by links on by default (FR-GRP-07 AC-5, AC-6), pills (FR-GRP-08 AC-7), quiet edges in two tiers
+// (AC-9, AC-10), size by links on by default (FR-GRP-07 AC-5, AC-6), quiet edges in two tiers
 // (FR-GRP-01 AC-51), the ring (AC-52), the cap's banner (AC-53), no overlaps (AC-54), the walk without kinds (AC-55), the
 // highlight (FR-GRP-03 AC-10), no connection toggles and presets of types (FR-GRP-02 AC-36…AC-41), the hover ring
 // (FR-LNK-12 AC-22), no List (FR-UX-08 AC-33, AC-34, FR-UX-03 AC-64), no writes from old state (FR-SYN-06 AC-62), themes
@@ -14,7 +14,7 @@ import {
   edgeInfos, eventually, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants,
   labelOf, main, markBox, markBoxes, must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, pauseClock, pointAt,
   presetsText, presetsVault, ringAnimations, ringCentre, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3,
-  uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, type MarkBox,
+  uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, lastGraphResult, layoutInPage, layoutSizeOf, type MarkBox,
 } from './graph-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
@@ -50,7 +50,8 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes', async ({ page }) => {
   assert.deepEqual(D1_OBJECTS.map((k) => [sizeOf(b1, k)?.step, Math.round(sizeOf(b1, k)?.w ?? -1)]),
     [['centre', 38], ['medium', 32], ['medium', 32], ['small', 28], ['small', 28], ['small', 28], ['small', 28], ['small', 28]], '(2) 38 / 32 / 28 px');
   assert.equal(sizeOf(b1, P.plan)?.centreRing, true, '(2) Plán has [data-centre-ring]');
-  for (const t of ['tag:účty', 'tag:nápad']) assert.deepEqual([sizeOf(b1, t)?.shape, near(sizeOf(b1, t)?.h ?? 0, 26, 0.5)], ['pill', true], `(2) ${t} a 26 px pill`);
+  // Slice GL (R260, D-2982; AC-Test-Change approved by the owner): `#účty` and `#nápad` are 28 px tiles, not 26 px pills.
+  for (const t of ['tag:účty', 'tag:nápad']) assert.deepEqual([sizeOf(b1, t)?.shape, near(sizeOf(b1, t)?.w ?? 0, 28, 0.5), near(sizeOf(b1, t)?.h ?? 0, 28, 0.5)], ['tile', true, true], `(2) ${t} a 28 px tile`);
   const zf = await nodeOf(page, P.zapis).first().evaluate((g) => {
     const m = g.querySelector('[data-node-mark]') as SVGElement | null;
     const shape = (m?.matches('rect, circle') ? m : m?.querySelector('rect, circle')) as SVGElement | null;
@@ -73,7 +74,8 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes_depth_two_dots', async ({ page })
   await openGraph(page, P.plan, { ...FX, graph: { depth: 2 } });
   const b = await marksDrawn(page, 19);
   assert.deepEqual(b.filter((x) => !x.k.startsWith('tag:') && x.shape !== 'dot').map((x) => x.k), [], '(5) 19 drawn: every object node a dot');
-  assert.equal(b.filter((x) => x.shape === 'pill').length, 5, '(5) 5 pills');
+  // Slice GL (R260, D-2982; AC-Test-Change approved by the owner): 14 object nodes and 5 tag dots.
+  assert.equal(b.filter((x) => x.k.startsWith('tag:') && x.shape === 'dot').length, 5, '(5) 5 tag dots');
   await depth(page, 1, 10);
   const t = await marksDrawn(page, 10);
   assert.deepEqual(t.filter((x) => !x.k.startsWith('tag:') && x.shape !== 'tile').map((x) => x.k), [], '(5) depth 1 again: tiles');
@@ -124,9 +126,12 @@ test('fr_grp_05_ac9_label_text_style_and_halo', async ({ page }) => {
   const ls = await graphLabels(page);
   assert.ok(ls.length >= 14, `every object node has a [data-graph-label] (${ls.length})`);
   const text = await tokenColour(page, 'text'), muted = await tokenColour(page, 'muted'), canvasC = await tokenColour(page, 'canvas');
+  const tagFill: Record<string, string> = { [nfc('tag:účty')]: await tokenColour(page, 'type-blue'), 'tag:finance': await tokenColour(page, 'type-orange') };
   for (const l of ls) {
-    const d = l.k === nfc(P.plan) || [P.rozpocet, P.zapis, P.shrnuti, P.graf, P.ukol, P.den, P.recept].map(nfc).includes(l.k) ? 1 : 2;
-    assert.deepEqual([l.fill, l.weight], d === 1 ? [text, '500'] : [muted, '400'], `(2) ${l.k}: ${d === 1 ? '--text 500' : '--muted 400'}`);
+    const d = l.k === nfc(P.plan) || [P.rozpocet, P.zapis, P.shrnuti, P.graf, P.ukol, P.den, P.recept, 'tag:účty', 'tag:nápad'].map(nfc).includes(l.k) ? 1 : 2;
+    // D-2999 (BP-5; D-2983, D-2987): a tag's label takes the tag's colour (neutral: --muted) at every depth.
+    const fill = l.k.startsWith('tag:') ? tagFill[l.k] ?? muted : d === 1 ? text : muted;
+    assert.deepEqual([l.fill, l.weight], [fill, d === 1 ? '500' : '400'], `(2) ${l.k}: ${d === 1 ? '--text 500' : '--muted 400'}, a tag in its own colour`);
     assert.deepEqual([l.stroke, parseFloat(l.strokeWidth), l.paintOrder.startsWith('stroke')], [canvasC, 3.5, true], `(3) ${l.k}: the --canvas halo 3.5 px, paint-order stroke`);
   }
   const zooms: number[] = [];
@@ -210,12 +215,14 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap_selection', async ({ page 
   await marksDrawn(page, 19);
   await clickNode(page, P.rozpocet);
   const ls = await eventually(() => graphLabels(page), (x) => x.find((l) => l.k === nfc(P.rozpocet))?.rank === 2, 1500);
-  assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.jana, P.vydaje].map((k) => ls.find((l) => l.k === nfc(k))?.rank), [1, 2, 3, 4, 5], '(6) d2: Plán 1, Rozpočet 2, Zápis 3, Jana 4, Výdaje 5');
+  // Slice GL (R260, D-2984; AC-Test-Change approved by the owner): tag labels take ranks; invariants include them.
+  assert.deepEqual([P.plan, P.rozpocet, P.zapis, 'tag:účty', P.jana, P.vydaje, 'tag:finance'].map((k) => ls.find((l) => l.k === nfc(k))?.rank), [1, 2, 3, 4, 5, 6, 7],
+    '(6) d2: Plán 1, Rozpočet 2, Zápis 3, #účty 4, Jana 5, Výdaje 6, #finance 7');
   assert.deepEqual(labelInvariants(ls, [nfc(P.plan)]), [], '(6) invariants with a selection');
   await depth(page, 1, 10);
   await clickNode(page, P.rozpocet);
   const l1 = await eventually(() => graphLabels(page), (x) => x.find((l) => l.k === nfc(P.zapis))?.rank === 3, 1500);
-  assert.deepEqual([P.rozpocet, P.zapis].map((k) => l1.find((l) => l.k === nfc(k))?.rank), [2, 3], '(6) d1: Rozpočet 2, Zápis 3');
+  assert.deepEqual([P.rozpocet, P.zapis, 'tag:účty'].map((k) => l1.find((l) => l.k === nfc(k))?.rank), [2, 3, 4], '(6) d1: Rozpočet 2, Zápis 3, #účty 4');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-07 AC-5, AC-6
@@ -261,31 +268,17 @@ test('fr_grp_07_ac6_size_by_links_off_is_remembered_per_view', async ({ page }) 
   assert.equal(st?.sizeByLinks, false, 'graph.full.sizeByLinks: false');
   assert.equal((await uiWrites(core)).length - n0, 1, 'written once');
   assert.equal((await core.uiState() as any)?.vaults?.[nfc(VAULT_PATH)]?.graph?.panel, undefined, 'graph.panel isn\'t written by the full view');
-  const b = await eventually(() => markBoxes(page), (x) => x.filter((y) => y.step === 'default').length === 7, 2000);
-  assert.deepEqual(b.filter((x) => !x.k.startsWith('tag:') && x.k !== nfc(P.plan)).map((x) => [x.step, Math.round(x.w)]), Array(7).fill(['default', 28]), 'off, d1: 28 px default tiles');
+  const b = await eventually(() => markBoxes(page), (x) => x.filter((y) => y.step === 'default').length === 9, 2000);
+  assert.deepEqual(b.filter((x) => x.k !== nfc(P.plan)).map((x) => [x.step, Math.round(x.w)]), Array(9).fill(['default', 28]), 'off, d1: 28 px default tiles, tags included (D-2996)');
   assert.equal(Math.round(sizeOf(b, P.plan)?.w ?? -1), 38, 'the centre stays 38');
   await depth(page, 2, 19);
   const b2 = await marksDrawn(page, 19);
-  assert.deepEqual(b2.filter((x) => !x.k.startsWith('tag:') && x.k !== nfc(P.plan) && !(x.step === 'default' && near(x.w, 10, 0.5))).map((x) => x.k), [], 'off, d2: 10 px default dots');
+  assert.deepEqual(b2.filter((x) => x.k !== nfc(P.plan) && !(x.step === 'default' && near(x.w, 10, 0.5))).map((x) => x.k), [], 'off, d2: 10 px default dots');
   assert.equal(Math.round(sizeOf(b2, P.plan)?.w ?? -1), 16, 'the centre stays 16');
 });
 
-// ------------------------------------------------------------------------------------------------ FR-GRP-08 AC-7
-
-test('fr_grp_08_ac7_tag_pills_stay_pills', async ({ page, browser }) => {
-  await openGraph(page, P.plan, { ...FX, graph: { depth: 3 } });
-  const b = await marksDrawn(page, 22);
-  const pills = b.filter((x) => x.k.startsWith('tag:'));
-  assert.deepEqual(pills.map((x) => [x.k, x.shape, near(x.h, 26, 0.5)]).sort(), ['tag:archiv', 'tag:cestování', 'tag:finance', 'tag:nápad', 'tag:zdraví', 'tag:účty'].map((k) => [k, 'pill', true]).sort(), 'd3 (dots): six 26 px pills');
-  await click(typeBox(page, 'Tags'), 'the Tags type');
-  const after = await eventually(() => markBoxes(page), (x) => x.length > 0 && x.every((y) => !y.k.startsWith('tag:')), 3000);
-  assert.deepEqual(after.filter((x) => x.shape === 'pill').map((x) => x.k), [], 'hiding the Tags type hides every pill');
-  const p2 = await browser.newPage();
-  await openGraph(p2, 'Tags/Účty.md', { ...FX, graph: { depth: 2 } });
-  const u = await eventually(() => markBoxes(p2), (x) => x.length === 14 && x.every((y) => y.w > 0), 4000);
-  assert.deepEqual(u.filter((x) => !x.k.startsWith('tag:') && x.shape !== 'tile').map((x) => x.k), [], '#účty d2 (14 drawn, pills included): tiles');
-  await p2.close();
-});
+// FR-GRP-08 AC-7 (pills stay pills) is retired by slice GL (D-2981; AC-Test-Change approved by the owner): its count and
+// filter parts moved to FR-GRP-08 AC-8 (6) in graph_gl_tags.ac.test.ts.
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-51
 
@@ -332,23 +325,39 @@ async function ringOk(page: Page, order: string[], what: string) {
   }
   return { rx, ry, c: c!, b };
 }
+/** Slice GL (FR-GRP-01 AC-52 read with R257; D-2944, D-2959; AC-Test-Change approved by the owner): the drawn ring's
+ *  radii are a fresh layout's (`layoutWithInfo` in the page, v1-graph §21.7), a circle of the natural radius where no
+ *  cap binds. */
+async function ringIsR257(page: Page, core: Awaited<ReturnType<typeof openGraph>>, fit: { rx: number; ry: number }, what: string) {
+  const size = await layoutSizeOf(page);
+  assert.ok(size, `${what}: svg[data-layout-size]`);
+  const lay = await layoutInPage(page, await lastGraphResult(core), size!, 'full');
+  const ring = lay.info?.ring;
+  assert.ok(!lay.error && ring, `${what}: the fresh layout reports info.ring (${lay.error ?? JSON.stringify(lay.info)})`);
+  if (fit.rx > 0) assert.ok(Math.abs(fit.rx - ring!.rx) <= 1, `${what}: rx ${fit.rx.toFixed(1)} is R257's ${ring!.rx.toFixed(1)} (± 1)`);
+  assert.ok(Math.abs(fit.ry - ring!.ry) <= 1, `${what}: ry ${fit.ry.toFixed(1)} is R257's ${ring!.ry.toFixed(1)} (± 1)`);
+  if (ring!.r <= ring!.capX + 0.01 && ring!.r <= ring!.capY + 0.01 && fit.rx > 0) assert.ok(Math.abs(fit.rx - fit.ry) <= 1, `${what}: no cap binds, a circle (${fit.rx.toFixed(1)}, ${fit.ry.toFixed(1)})`);
+}
 
 test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser }) => {
-  await openGraph(page, P.plan, FX);
+  const core = await openGraph(page, P.plan, FX);
   await marksDrawn(page, 10);
   const first = await ringOk(page, RING, '(1) Plán d1');
+  await ringIsR257(page, core, first, '(1) Plán d1');
   await click(typeBox(page, 'Tags'), 'the Tags type');
   await depth(page, 2, 14);
   await sleep(200);
   const two = await ringOk(page, [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol], '(2) scenario b');
+  await ringIsR257(page, core, two, '(2) scenario b');
   for (const k of D2_DEPTH2) {
     const p = sizeOf(two.b, k);
     assert.ok(p && ((p.cx - two.c.x) / two.rx) ** 2 + ((p.cy - two.c.y) / two.ry) ** 2 > 1, `(2) ${k} outside the ring's ellipse`);
   }
   const p2 = await browser.newPage();
-  await openGraph(p2, P.den, FX);
+  const core2 = await openGraph(p2, P.den, FX);
   await eventually(() => markBoxes(p2), (x) => x.length === 3 && x.every((y) => y.w > 0), 4000);
-  await ringOk(p2, [P.plan, P.nakup], '(3) Den d1');
+  const den = await ringOk(p2, [P.plan, P.nakup], '(3) Den d1');
+  await ringIsR257(p2, core2, { rx: 0, ry: den.ry }, '(3) Den d1');
   // (5) A second page load gives the same positions.
   const p3 = await browser.newPage();
   await openGraph(p3, P.plan, FX);
@@ -602,11 +611,13 @@ test('fr_syn_06_ac62_gr1_reads_old_state_without_writing', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-UX-05 AC-33
 
+/** Slice GL (D-2983; AC-Test-Change approved by the owner): the dots' 3:1 check adds the tag colours (the `--type-<c>`
+ *  tokens a tag dot takes) and `--muted` (a tag dot without a colour). */
 async function dotFillsOk(page: Page, theme: 'light' | 'dark'): Promise<string[]> {
   return page.evaluate(async (th) => {
     const tok = (await import('/src/theme/tokens.ts' as string))[th] as Record<string, string>;
     const { ratio } = await import('/src/theme/contrast.ts' as string);
-    return Object.keys(tok).filter((k) => /^type-[a-z]+$/.test(k)).filter((k) => !(ratio(tok[k], tok.canvas) >= 3)).map((k) => `${k} ${(ratio(tok[k], tok.canvas) as number).toFixed(2)}`);
+    return [...Object.keys(tok).filter((k) => /^type-[a-z]+$/.test(k)), 'muted'].filter((k) => !(ratio(tok[k], tok.canvas) >= 3)).map((k) => `${k} ${(ratio(tok[k], tok.canvas) as number).toFixed(2)}`);
   }, theme);
 }
 

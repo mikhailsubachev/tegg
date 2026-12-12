@@ -16,9 +16,9 @@ export type ModelNode = {
   centre: boolean;
   /** R113: `centre`; `default` with `Size nodes by links` off; else the D-975 step. */
   step: SizeStep;
-  /** R242: the mark's width and height in layout units (a pill's height comes from `marks.markBox`). */
+  /** R242: the mark's width and height in layout units. */
   size: number;
-  /** R242 (D-2832, AP-2263): `tile` up to 14 drawn nodes, `dot` above; tag nodes `pill`. */
+  /** R242, R260 (D-2832, D-2982): `tile` up to 14 drawn nodes, `dot` above, tag nodes too. */
   shape: Shape;
   mode: MarkMode;
 };
@@ -59,7 +59,7 @@ export function typeColour(typeKey: string, types: { key: string; color?: string
   return c && COLOURS.has(c) ? c : 'gray';
 }
 
-/** The name a node has in a phrase: its title, `#<name>` for a tag. */
+/** The name a node has in a phrase and on its label: its title, `#<name>` for a tag. */
 export function displayTitle(node: GraphNodeDto): string {
   return node.typeKey === 'tag' ? `#${node.title}` : node.title;
 }

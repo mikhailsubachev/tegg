@@ -152,7 +152,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 
   *(L4 for the kept sets with `cap: 60`; L5p)* Test: `fr_grp_01_ac62_sixty_most_connected_with_a_banner`
 - **AC-63** **Pan and zoom by touch (D-3009, D-985; D-3027).** On Plán's graph at depth 2, at 100 %:
-  - A one-finger drag of (120, 80) px starting on empty canvas, and one starting on Rozpočet's mark, each move every mark on screen by (120, 80) ± 10 px, all marks by the same vector (± 0.5 px); no node's layout position changes (± 0.01), and the selection doesn't change.
+  - A one-finger drag of (120, 80) px starting on empty canvas, and one starting on Rozpočet's mark, each move every mark on screen by (120, 80) ± 10 px (± 16 px on the device, where Android drops the first pixels of a swipe, D-3070), all marks by the same vector (± 0.5 px); no node's layout position changes (± 0.01), and the selection doesn't change.
   - `Zoom in` gives 125 %, `Zoom out` from 100 % gives 80 %; repeated taps stop at 400 % and 25 %.
   - **Chromium:** a two-finger pinch from 100 px to 200 px apart doubles the scale (± 2 %, clamped to 400 %); the layout point under the fingers' midpoint moves at most 8 px on screen. Pinching in from 200 px to 100 px halves it (clamped to 25 %).
   - After a pinch or a double-tap, `visualViewport.scale` is still 1 (the page never zooms).
@@ -223,7 +223,7 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 ### FR-GRP-05 Marks and labels on the phone (adds to AC-1…AC-11)
 
 - **AC-12** **GR's marks and labels at 412 and 360 px (R242…R244; D-2832; D-3028).** On the phone:
-  - Plán at depth 1: tiles of 38 (centre, with `[data-centre-ring]`), 32 (Rozpočet, Zápis) and 28 px; `#účty`, `#nápad` pills 26 px high (the full view's height, not the panel's 22).
+  - Plán at depth 1: tiles of 38 (centre, with `[data-centre-ring]`), 32 (Rozpočet, Zápis) and 28 px; `#účty`, `#nápad` as marks with a `#name` label like any node (slice GL, graph.md R260; pills before).
   - Plán at depth 2: dots of 16, 14 and 10 px with no `[data-icon]`.
   - Labels are 11.5 px on screen at 50 %, 100 % and 250 % zoom, cut at 22 / 18 characters (Dvě otázky's label `Dvě otázky před rozho…` with graph.md's runtime note); no two shown labels intersect and every hidden label intersects a shown one of a higher rank, at both widths (FR-GRP-05 AC-10's invariants 2 and 3).
   - Label ranks on the phone: the centre; the selected node and its neighbours; the other depth-1 nodes; the rest (no hover step).

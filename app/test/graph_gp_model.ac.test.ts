@@ -163,7 +163,8 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
   assert.deepEqual(call('roomOf', () => rm.roomOf(FULL, 24)), { l: 24, t: 24, r: 876, b: 616 }, 'roomOf(900 × 640, 24)');
   assert.deepEqual(call('roomOf', () => rm.roomOf(PANEL, 12)), { l: 12, t: 12, r: 248, b: 588 }, 'roomOf(260 × 600, 12)');
 
-  // Footprints: the mark box and the label box below it (R243's cut, shown or not); a pill has no label box.
+  // Footprints: the mark box and the label box below it (R243's cut, shown or not). Slice GL (R257, R260, D-2982;
+  // AC-Test-Change approved by the owner): a tag node's footprint is its mark and its label, as every node's.
   const d1 = await place(scenario('plan-d1'), 'full', FULL);
   for (const n of d1.vm.nodes) {
     const f = call(`footprint(${n.key})`, () => rm.footprint(n, 'full'));
@@ -172,11 +173,8 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
     const m = call('markRect', () => rm.markRect(p, f) as R), l = call('labelRect', () => rm.labelRect(p, f) as R), u = call('footRect', () => rm.footRect(p, f) as R);
     assert.ok(Math.abs(m.r - m.l - f.w) <= 0.01 && Math.abs((m.l + m.r) / 2 - p.x) <= 0.01, `${n.key}: markRect is w wide, centred on x`);
     assert.ok(Math.abs(m.t - (p.y - f.top)) <= 0.01 && Math.abs(m.b - (p.y + f.bottom)) <= 0.01, `${n.key}: markRect spans top above and bottom below the point`);
-    if (n.shape === 'pill') {
-      assert.equal(f.lw, 0, `${n.key}: a pill has no label width`);
-      assert.ok(empty(l), `${n.key}: a pill's labelRect is empty`);
-    } else {
-      assert.ok(f.lw > 0 && f.lbelow > 0, `${n.key}: an object node has a label box (lw ${f.lw}, lbelow ${f.lbelow})`);
+    {
+      assert.ok(f.lw > 0 && f.lbelow > 0, `${n.key}: every node, tag nodes included, has a label box (lw ${f.lw}, lbelow ${f.lbelow})`);
       assert.ok(Math.abs(l.r - l.l - f.lw) <= 0.01 && Math.abs((l.l + l.r) / 2 - p.x) <= 0.01, `${n.key}: labelRect is lw wide, centred on x`);
       assert.ok(l.t >= m.b - 0.01 && Math.abs(l.b - (p.y + f.bottom + f.lbelow)) <= 0.01, `${n.key}: the label lies below the mark, ending lbelow under it`);
     }
@@ -235,9 +233,9 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
       const gap = Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b);
       if (gap < 2 - 1e-6) problems.push(`${name}: marks ${keys[i]} / ${keys[j]} ${gap.toFixed(2)} px apart (< 2)`);
     }
-    // D-2937 BP-2: a tag centre is a pill and has no label (D-2850).
-    const tagCentre = p.vm.nodes.find((n: any) => n.key === p.vm.centre)?.node.typeKey === 'tag';
-    if (!tagCentre && !shown.has(p.vm.centre)) problems.push(`${name}: the centre's label is shown`);
+    // Slice GL (R260, D-2984; AC-Test-Change approved by the owner): a tag centre has its `#name` label like any centre
+    // (D-2937 BP-2's pill exemption goes).
+    if (!shown.has(p.vm.centre)) problems.push(`${name}: the centre's label is shown`);
   }
   assert.deepEqual(problems, [], 'R254 label room on both target lists');
 
@@ -275,10 +273,30 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-69 (L1: the fill on the real layout)
 
+// Slice GL (D-2959; graph.md part six "Existing criteria GL retires or changes"): no fill is measured up to 14 drawn
+// nodes; above 14 R257's Fill row: inside the capped room, ≥ 80 % of it both ways, or part five's measure after the
+// fallback (`info.fill` 'room', AP-2332); below 288 px of panel width the height of the capped room only (AP-2331). The
+// 75 % rule and the "4 or fewer" sentence are gone.
+/** R257's capped room (canvas coordinates): the room centred, its longer side cut to 1.4 × the shorter; below a 260 px
+ *  canvas the room's height tall and that ÷ 1.4 wide. */
+function cappedRoom(size: Size, margin: number): R {
+  const W = size.width - 2 * margin, H = size.height - 2 * margin, cx = size.width / 2, cy = size.height / 2;
+  let w = W, h = H;
+  if (size.width < 260) { w = H / 1.4; } else if (W > 1.4 * H) w = 1.4 * H; else if (H > 1.4 * W) h = 1.4 * W;
+  return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
+}
+async function placeInfo(r: GraphResultDto, view: 'full' | 'panel', size: Size): Promise<Placed & { info: any }> {
+  const gm = await gmodel();
+  const vm = call('buildModel', () => gm.buildModel(r, { sizeByLinks: true, scale: view }));
+  const lay = await glayout();
+  const out = call(`layoutWithInfo (${view} ${size.width}×${size.height})`, () => lay.layoutWithInfo(vm, size, undefined, view === 'panel' ? PANEL_OPTS : {}));
+  assert.ok(out && out.positions instanceof Map && out.info, 'layoutWithInfo returns { positions, info } (v1-graph §21.4.1)');
+  return { pos: out.positions, vm, r, info: out.info };
+}
+
 test('fr_grp_01_ac69_drawing_fills_the_canvas', async () => {
-  const rm = await room(['fillOf', 'FILL_MIN', 'FILL_FROM', 'ringRadii', 'roomOf', 'footprint']);
+  const rm = await room(['fillOf', 'FILL_MIN', 'roomOf', 'footprint']);
   assert.equal(rm.FILL_MIN, 0.8, 'FILL_MIN is 0.8 (D-2912)');
-  assert.equal(rm.FILL_FROM, 5, 'FILL_FROM is 5 drawn nodes (D-2922)');
   // fillOf by hand.
   const canvas = { l: 0, t: 0, r: 900, b: 640 };
   const f1 = call('fillOf', () => rm.fillOf([{ l: 24, t: 24, r: 100, b: 100 }, { l: 800, t: 500, r: 876, b: 616 }], canvas, 24));
@@ -288,99 +306,86 @@ test('fr_grp_01_ac69_drawing_fills_the_canvas', async () => {
   const f3 = call('fillOf', () => rm.fillOf([{ l: 23.6, t: 24, r: 876.4, b: 616 }], canvas, 24));
   assert.equal(f3.inside, true, 'fillOf: ± 0.5 px tolerance');
 
+  // Above 14 drawn nodes only (Plán at depths 2 and 3, Uzel 01-a at depths 1 and 2, Třicítka, Rozcestník at depths 1
+  // and 2); the ring graphs (Plán and Rozpočet at depth 1, #účty and Den at depth 2, Paprsek 01 at depth 1) left the list.
   const cases: [string, 'full' | 'panel', Size, () => Promise<GraphResultDto>][] = [];
   for (const [n, get] of [
-    ['Plán d1', () => walk(P.plan, 1)], ['Plán d2', () => walk(P.plan, 2)], ['Plán d3', () => walk(P.plan, 3)], ['#účty d2', () => walk(P.ucty, 2)],
-    ['Den d2', () => walk(P.den, 2)], ['Rozpočet d1', () => walk(P.rozpocet, 1)], ['Paprsek 01 d1', () => walk(P.paprsek01, 1)],
-    ['Uzel 01-a d1', () => walk(P.uzel01a, 1)], ['Uzel 01-a d2', () => walk(P.uzel01a, 2)], ['Třicítka d1', () => walk(P.tricitka, 1)],
-    ['Rozcestník d1', () => walk(P.rozcestnik, 1)], ['Rozcestník d2', () => walk(P.rozcestnik, 2)],
+    ['Plán d2', () => walk(P.plan, 2)], ['Plán d3', () => walk(P.plan, 3)], ['Uzel 01-a d1', () => walk(P.uzel01a, 1)], ['Uzel 01-a d2', () => walk(P.uzel01a, 2)],
+    ['Třicítka d1', () => walk(P.tricitka, 1)], ['Rozcestník d1', () => walk(P.rozcestnik, 1)], ['Rozcestník d2', () => walk(P.rozcestnik, 2)],
   ] as const) cases.push([n, 'full', FULL, get]);
   for (const size of [PANEL_240, PANEL, PANEL_480]) for (const [n, get] of [
-    ['Plán d1', () => walk(P.plan, 1, { cap: 60 })], ['Plán d2', () => walk(P.plan, 2, { cap: 60 })], ['Plán d3', () => walk(P.plan, 3, { cap: 60 })],
-    ['Rozpočet d1', () => walk(P.rozpocet, 1, { cap: 60 })], ['Uzel 01-a d1', () => walk(P.uzel01a, 1, { cap: 60 })], ['Uzel 01-a d2', () => walk(P.uzel01a, 2, { cap: 60 })],
-    ['Rozcestník d1', () => walk(P.rozcestnik, 1, { cap: 60 })],
+    ['Plán d2', () => walk(P.plan, 2, { cap: 60 })], ['Plán d3', () => walk(P.plan, 3, { cap: 60 })],
+    ['Uzel 01-a d1', () => walk(P.uzel01a, 1, { cap: 60 })], ['Uzel 01-a d2', () => walk(P.uzel01a, 2, { cap: 60 })], ['Rozcestník d1', () => walk(P.rozcestnik, 1, { cap: 60 })],
   ] as const) cases.push([`panel ${size.width} ${n}`, 'panel', size, get]);
   const bad: string[] = [];
   for (const [name, view, size, get] of cases) {
     const r = await get();
-    const p = await place(r, view, size);
-    if (p.vm.nodes.length < 5) { bad.push(`${name}: setup: ${p.vm.nodes.length} drawn nodes (< 5)`); continue; }
+    const p = await placeInfo(r, view, size);
+    if (p.vm.nodes.length <= 14) { bad.push(`${name}: setup: ${p.vm.nodes.length} drawn nodes (≤ 14)`); continue; }
     const { marks, labels, shown } = await shownBoxes(p, view);
     const boxes = [...marks.values(), ...[...shown].map((k) => labels.get(k)!).filter((x) => x && !empty(x))];
-    // D-2939 BP-20: in the panel at 288 px wide, a ring-only graph (the centre and its depth-1 ring) fills ≥ 75 % of
-    // the width; the height stays ≥ 80 %.
-    const ringOnly = view === 'panel' && size.width <= PANEL.width && r.nodes.every((n) => n.depth <= 1);
-    // D-2937 BP-3: below 288 px of panel width (canvas < 260 px) the fill binds the height only: ≥ 80 % of the height,
-    // inside the margin vertically; the width isn't measured (D-2939's 75 % applies at 288 px).
-    if (view === 'panel' && size.width < PANEL.width) {
-      const f = call(`fillOf ${name}`, () => rm.fillOf(boxes.map((b) => ({ ...b, l: MARGIN.panel, r: MARGIN.panel })), { l: 0, t: 0, r: size.width, b: size.height }, MARGIN[view]));
-      if (!(f.height >= 0.8 && f.inside)) bad.push(`${name}: fill (height only, BP-3) ${f.height.toFixed(3)}, inside vertically ${f.inside}`);
+    const u = { l: Math.min(...boxes.map((b) => b.l)), t: Math.min(...boxes.map((b) => b.t)), r: Math.max(...boxes.map((b) => b.r)), b: Math.max(...boxes.map((b) => b.b)) };
+    const cap = cappedRoom(size, MARGIN[view]);
+    const inCap = u.l >= cap.l - 0.5 && u.t >= cap.t - 0.5 && u.r <= cap.r + 0.5 && u.b <= cap.b + 0.5;
+    if (size.width < 260) {
+      // AP-2331: the height of the capped room only, inside it vertically.
+      const h = (u.b - u.t) / (cap.b - cap.t);
+      if (!(p.info.fill === 'capped' && h >= 0.8 && u.t >= cap.t - 0.5 && u.b <= cap.b + 0.5)) bad.push(`${name}: below 260 px the height of the capped room (${h.toFixed(3)}, fill ${p.info.fill})`);
       continue;
     }
-    const f = call(`fillOf ${name}`, () => rm.fillOf(boxes, { l: 0, t: 0, r: size.width, b: size.height }, MARGIN[view]));
-    const minW = ringOnly ? 0.75 : 0.8;
-    if (!(f.width >= minW && f.height >= 0.8 && f.inside)) bad.push(`${name}: fill ${f.width.toFixed(3)} × ${f.height.toFixed(3)} (width ≥ ${minW}), inside ${f.inside}`);
+    if (p.info.fill === 'capped') {
+      const w = (u.r - u.l) / (cap.r - cap.l), h = (u.b - u.t) / (cap.b - cap.t);
+      if (!(w >= 0.8 && h >= 0.8 && inCap)) bad.push(`${name}: in the capped room, ${w.toFixed(3)} × ${h.toFixed(3)} of it, inside ${inCap}`);
+    } else if (p.info.fill === 'room') {
+      const f = call(`fillOf ${name}`, () => rm.fillOf(boxes, { l: 0, t: 0, r: size.width, b: size.height }, MARGIN[view]));
+      if (!(f.width >= 0.8 && f.height >= 0.8 && f.inside)) bad.push(`${name}: after the fallback ${f.width.toFixed(3)} × ${f.height.toFixed(3)}, inside ${f.inside}`);
+    } else bad.push(`${name}: info.fill 'capped' or 'room' above 14 (got ${JSON.stringify(p.info.fill)})`);
   }
-  assert.deepEqual(bad, [], 'R254: at least 80 % of the width (75 % for a ring-only graph in the panel at 288 px, D-2939) and 80 % of the height, inside the fit margin');
-
-  // 4 or fewer drawn nodes (Den d1: 3, Graf d1: 2): no fill required; the neighbours on the ellipse of ringRadii.
-  for (const [name, r] of [['Den d1', await walk(P.den, 1)], ['Graf d1', await walk('Images/Graf výdajů.md', 1)]] as const) {
-    for (const [view, size] of [['full', FULL], ['panel', PANEL]] as const) {
-      const p = await place(r, view, size);
-      const ring = r.nodes.filter((n) => n.depth === 1);
-      const gm = await gmodel();
-      const fs = ring.map((n) => rm.footprint(p.vm.nodes.find((m: any) => m.key === gm.nodeKey(n)), view));
-      const { rx, ry } = call('ringRadii', () => rm.ringRadii(rm.roomOf(size, MARGIN[view]), fs, false));
-      const c = { x: size.width / 2, y: size.height / 2 };
-      for (const [k, n] of ring.entries()) {
-        const th = ((-90 + (k * 360) / ring.length) * Math.PI) / 180;
-        const q = p.pos.get(gm.nodeKey(n))!;
-        assert.ok(Math.abs(q.x - (c.x + rx * Math.cos(th))) <= 1 && Math.abs(q.y - (c.y + ry * Math.sin(th))) <= 1,
-          `${name} (${view}): ${nodeIdKey(n.id)} on the ellipse rx ${rx.toFixed(1)}, ry ${ry.toFixed(1)} at ${deg(th).toFixed(0)}° (got ${JSON.stringify(q)})`);
-      }
-    }
-  }
-}, 60_000); // D-2939 BP-28: the real layout over many graphs takes longer than vitest's 5 s default
+  assert.deepEqual(bad, [], 'R257 Fill above 14: the capped room ≥ 80 % both ways, or part five\'s measure after the fallback; below 260 px the height only');
+}, 120_000);
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-70 (L1, real d3-force)
 
+// Slice GL (D-2959): (1), (3), (4) keep their angles and order, the radii follow R257 (a circle where no cap binds), (3)
+// reads `RING_SHARE` as a cap; (2) is retired; (5) re-spaces on the radii a fresh layout gives for 10 (D-2958).
 test('fr_grp_01_ac70_ring_on_an_ellipse', async () => {
-  const rm = await room(['ringRadii', 'roomOf', 'footprint', 'RING_SHARE']);
+  const rm = await room(['roomOf', 'footprint', 'RING_SHARE']);
   const gm = await gmodel();
-  assert.ok(rm.RING_SHARE > 0 && rm.RING_SHARE < 1, `RING_SHARE is a share (${rm.RING_SHARE})`);
-  // ringRadii by hand (AF-2): rx = room.w/2 − the widest half-width, ry = room.h/2 − max(top, bottom + lbelow).
-  const f = { w: 32, top: 16, bottom: 16, lw: 100, lbelow: 18 };
-  const rr = { l: 24, t: 24, r: 876, b: 616 };
-  const a = call('ringRadii', () => rm.ringRadii(rr, [f, f, f, f, f], false));
-  assert.ok(Math.abs(a.rx - 376) <= 0.5 && Math.abs(a.ry - 262) <= 0.5, `ringRadii: rx 376, ry 262 (got ${JSON.stringify(a)})`);
-  const a9 = call('ringRadii', () => rm.ringRadii(rr, [f, f, f, f, f, f, f, f, f], false));
-  assert.ok(Math.abs(a9.rx - a.rx) <= 1e-9 && Math.abs(a9.ry - a.ry) <= 1e-9, 'the radii don\'t depend on the count (D-2935)');
-  const d = call('ringRadii', () => rm.ringRadii(rr, [f, f, f, f, f], true));
-  assert.ok(Math.abs(d.rx - 376 * rm.RING_SHARE) <= 0.5 && Math.abs(d.ry - 262 * rm.RING_SHARE) <= 0.5, `deeper nodes drawn: times RING_SHARE (got ${JSON.stringify(d)})`);
+  assert.equal(rm.RING_SHARE, 0.75, 'RING_SHARE is 0.75, a cap share with deeper nodes drawn (R257, R259)');
 
-  const ring = async (name: string, r: GraphResultDto, view: 'full' | 'panel', size: Size, previous?: Map<string, Pt>, radii?: { rx: number; ry: number }) => {
-    const p = await place(r, view, size, previous);
+  const ring = async (name: string, r: GraphResultDto, view: 'full' | 'panel', size: Size, previous?: Map<string, Pt>) => {
+    const vm = call('buildModel', () => gm.buildModel(r, { sizeByLinks: true, scale: view }));
+    const lay = await glayout();
+    const out = call(`layoutWithInfo ${name}`, () => lay.layoutWithInfo(vm, size, previous, view === 'panel' ? PANEL_OPTS : {}));
+    assert.ok(out && out.positions instanceof Map && out.info, `${name}: layoutWithInfo returns { positions, info } (v1-graph §21.4.1)`);
+    const p: Placed = { pos: out.positions, vm, r };
+    const ri = out.info.ring;
+    assert.ok(ri, `${name}: info.ring is reported for a ring graph`);
     const c = p.pos.get(p.vm.centre)!;
     assert.ok(c && Math.abs(c.x - size.width / 2) <= 0.5 && Math.abs(c.y - size.height / 2) <= 0.5, `${name}: the centre at the canvas's centre`);
     const ones = r.nodes.filter((n) => n.depth === 1);
-    const deeper = r.nodes.some((n) => n.depth >= 2);
-    const want = radii ?? call('ringRadii', () => rm.ringRadii(rm.roomOf(size, MARGIN[view]), ones.map((n) => rm.footprint(p.vm.nodes.find((m: any) => m.key === gm.nodeKey(n)), view)), deeper));
     for (const [k, n] of ones.entries()) {
       const th = ((-90 + (k * 360) / ones.length) * Math.PI) / 180;
       const q = p.pos.get(gm.nodeKey(n))!;
-      assert.ok(Math.abs(q.x - (c.x + want.rx * Math.cos(th))) <= 1 && Math.abs(q.y - (c.y + want.ry * Math.sin(th))) <= 1,
-        `${name}: ${nodeIdKey(n.id)} at (cx + rx·cos ${deg(th).toFixed(0)}°, cy + ry·sin ${deg(th).toFixed(0)}°) with rx ${want.rx.toFixed(1)}, ry ${want.ry.toFixed(1)} ± 1 (got ${q.x.toFixed(1)}, ${q.y.toFixed(1)})`);
+      assert.ok(Math.abs(q.x - (c.x + ri.rx * Math.cos(th))) <= 1 && Math.abs(q.y - (c.y + ri.ry * Math.sin(th))) <= 1,
+        `${name}: ${nodeIdKey(n.id)} at (cx + rx·cos ${deg(th).toFixed(0)}°, cy + ry·sin ${deg(th).toFixed(0)}°) with rx ${ri.rx.toFixed(1)}, ry ${ri.ry.toFixed(1)} ± 1 (got ${q.x.toFixed(1)}, ${q.y.toFixed(1)})`);
     }
-    return { p, c, ...want };
+    // R257: a circle of the natural radius where no cap binds.
+    if (ri.r <= ri.capX + 0.01 && ri.r <= ri.capY + 0.01) assert.ok(Math.abs(ri.rx - ri.r) <= 1 && Math.abs(ri.ry - ri.r) <= 1, `${name}: no cap binds, so rx = ry = r (${ri.rx}, ${ri.ry}, ${ri.r})`);
+    // The caps: 0.13.1's values from the room and the ring's footprints, × RING_SHARE with deeper nodes drawn.
+    const fs = ones.map((n) => rm.footprint(p.vm.nodes.find((m: any) => m.key === gm.nodeKey(n)), view));
+    const rr = rm.roomOf(size, MARGIN[view]);
+    const s = r.nodes.some((n) => n.depth >= 2) ? rm.RING_SHARE : 1;
+    const capX = ((rr.r - rr.l) / 2 - Math.max(...fs.map((f: any) => Math.max(f.w, f.lw))) / 2) * s;
+    const capY = ((rr.b - rr.t) / 2 - Math.max(...fs.map((f: any) => Math.max(f.top, f.bottom + f.lbelow)))) * s;
+    assert.ok(Math.abs(ri.capX - capX) <= 0.5 && Math.abs(ri.capY - capY) <= 0.5, `${name}: capX ${capX.toFixed(1)}, capY ${capY.toFixed(1)} (× ${s}; got ${ri.capX}, ${ri.capY})`);
+    return { p, c, rx: ri.rx as number, ry: ri.ry as number };
   };
   // (1) Plán at depth 1 in the full view: 9 at 40° steps in R121's order.
   const d1 = scenario('plan-d1');
   assert.deepEqual(d1.nodes.filter((n) => n.depth === 1).map((n) => nodeIdKey(n.id)), [P.rozpocet, P.zapis, P.shrnuti, 'tag:účty', P.den, 'tag:nápad', P.graf, P.recept, P.ukol], 'setup: R121 order');
-  const full = await ring('Plán d1 (full)', d1, 'full', FULL);
-  // (2) The panel: ry > rx; the full view: rx > ry.
-  const panel = await ring('Plán d1 (panel)', d1, 'panel', PANEL);
-  assert.ok(panel.ry > panel.rx, `the panel's ellipse is tall (rx ${panel.rx.toFixed(1)}, ry ${panel.ry.toFixed(1)})`);
-  assert.ok(full.rx > full.ry, `the full view's ellipse is wide (rx ${full.rx.toFixed(1)}, ry ${full.ry.toFixed(1)})`);
+  await ring('Plán d1 (full)', d1, 'full', FULL);
+  await ring('Plán d1 (panel)', d1, 'panel', PANEL);
   // (3) Depth 2 with Tags hidden (14 nodes): 7 on the ellipse, the deeper ones outside it.
   const b = await ring('Plán d2 without Tags', scenario('plan-b-tags-type-off-d2'), 'full', FULL);
   for (const path of [P.jana, P.vydaje, P.petr, P.smlouva, P.bez, P.chybna]) {
@@ -394,12 +399,15 @@ test('fr_grp_01_ac70_ring_on_an_ellipse', async () => {
   const pl = dn.p.pos.get(keyOf(dn.p.vm, P.plan))!, nk = dn.p.pos.get(keyOf(dn.p.vm, P.nakup))!;
   assert.ok(pl.y < dn.c.y - 1 && Math.abs(pl.x - dn.c.x) <= 1, 'Den: Plán at the top (−90°)');
   assert.ok(nk.y > dn.c.y + 1 && Math.abs(nk.x - dn.c.x) <= 1, 'Den: Nákup at the bottom (90°)');
-  // (5) A live update adds Osamělá: the ring of 10 at 36° steps on the same rx and ry.
+  // (5) A live update adds Osamělá: the ring of 10 at 36° steps on the radii a fresh layout gives for 10 (D-2958).
   const files = { ...vault() };
   files[P.osamela.normalize('NFC')] = `${files[P.osamela.normalize('NFC')]}\nViz [[Plán čtvrtletí]].\n`;
   const ten = await walk(P.plan, 1, { files });
   assert.equal(ten.nodes.filter((n) => n.depth === 1).length, 10, 'setup: 10 depth-1 nodes with Osamělá');
-  await ring('Plán d1 + Osamělá (live, previous positions)', ten, 'full', FULL, full.p.pos, { rx: full.rx, ry: full.ry });
+  const before = await ring('Plán d1 (before the edit)', d1, 'full', FULL);
+  const freshTen = await ring('Plán d1 + Osamělá (fresh)', ten, 'full', FULL);
+  const live = await ring('Plán d1 + Osamělá (live, previous positions)', ten, 'full', FULL, before.p.pos);
+  assert.ok(Math.abs(live.rx - freshTen.rx) <= 1 && Math.abs(live.ry - freshTen.ry) <= 1, `(5) the live ring's radii are a fresh layout's for 10 (${live.rx}, ${live.ry} vs ${freshTen.rx}, ${freshTen.ry})`);
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-72 (L1: seeded per size; the glide)

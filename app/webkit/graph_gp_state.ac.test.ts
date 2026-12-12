@@ -241,7 +241,8 @@ async function tour(page: Page, core: FakeCoreHandle) {
   for (const d of [2, 3, 1] as const) await click(depthBtn(page, d), `depth ${d}`);
   await click(typeBox(page, 'Tags'), 'Tags off'); await click(typeBox(page, 'Tags'), 'Tags on');
   await click(noneBtn(page), 'None'); await click(allBtn(page), 'All'); await click(sizeBox(page), 'Size'); await click(sizeBox(page), 'Size');
-  for (const k of [P.rozpocet, 'tag:účty', 'tag:nápad', P.den, P.graf]) { await clickNode(page, k); await sleep(100); }
+  // GL (BP-3): the ring is smaller, so a node's popover may cover the next node; Esc closes it before each click.
+  for (const k of [P.rozpocet, 'tag:účty', 'tag:nápad', P.den, P.graf]) { await page.keyboard.press('Escape'); await clickNode(page, k); await sleep(100); }
   await click(zoomIn(page), 'Zoom in'); await click(zoomOut(page), 'Zoom out'); await click(fitBtn(page), 'Fit');
   await clickNode(page, P.rozpocet);
   await click(centerHereBtn(page), 'Center graph here');

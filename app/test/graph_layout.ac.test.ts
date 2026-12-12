@@ -72,18 +72,17 @@ test('fr_grp_01_ac20_live_updates_within_two_seconds_layout_keeps_positions', as
   const { pos: after } = await place(grow(d1), before);
   const c = after.get(model.nodeKey(plan))!;
   const ring = d1.nodes.filter((n) => n.depth === 1).map((n) => model.nodeKey(n) as string);
-  // Slice GP (R254, FR-GRP-01 AC-70 (5); D-2937 BP-4): the ring is an ellipse; the ring of 10 keeps the 9's rx and ry
-  // (± 1 px). rx, ry: a least-squares fit of the 9 before (θk = −90° + k·40° in R121's order, the scenario's order).
-  const c0 = before.get(model.nodeKey(plan))!;
-  const th = ring.map((_, k) => ((-90 + k * 40) * Math.PI) / 180);
-  const rx = ring.reduce((a, k, i) => a + (before.get(k)!.x - c0.x) * Math.cos(th[i]), 0) / th.reduce((a, t) => a + Math.cos(t) ** 2, 0);
-  const ry = ring.reduce((a, k, i) => a + (before.get(k)!.y - c0.y) * Math.sin(th[i]), 0) / th.reduce((a, t) => a + Math.sin(t) ** 2, 0);
-  const offEllipse = (k: string) => {
-    const p = after.get(k)!;
-    const t = Math.atan2((p.y - c.y) / ry, (p.x - c.x) / rx);
-    return Math.hypot(p.x - (c.x + rx * Math.cos(t)), p.y - (c.y + ry * Math.sin(t)));
-  };
-  for (const k of [...ring, model.nodeKey(osamela) as string]) assert.ok(offEllipse(k) <= 1, `${k} on the ring of 10, on the same ellipse rx ${rx.toFixed(1)}, ry ${ry.toFixed(1)} (± 1 px; off by ${offEllipse(k).toFixed(2)})`);
+  // Slice GL (FR-GRP-01 AC-20 changed with its criterion, R257 Live updates; D-2958, D-2959; AC-Test-Change approved by
+  // the owner): the ring of 10 re-spaces on the radii, order and slots a fresh layout of the new result gives (± 1 px),
+  // Osamělá in its ring slot; the centre stays.
+  const { model: m2, lay } = await mods();
+  assert.equal(typeof lay.layoutWithInfo, 'function', 'layout.ts exports layoutWithInfo (v1-graph §21.4.1)');
+  const fresh = (() => { try { return lay.layoutWithInfo(m2.buildModel(grow(d1), { sizeByLinks: false }), SIZE, undefined, {}); } catch (e) { assert.fail(`layoutWithInfo threw ${(e as Error).message}`); } })();
+  const fr = fresh.info?.ring;
+  assert.ok(fr, 'the fresh layout reports info.ring for the ring of 10');
+  assert.ok(fr.slots.includes(model.nodeKey(osamela)), 'Osamělá has a ring slot');
+  assert.ok(close(c, { x: SIZE.width / 2, y: SIZE.height / 2 }, 0.5), `the centre stays at the canvas's centre (${JSON.stringify(c)})`);
+  for (const k of [...ring, model.nodeKey(osamela) as string]) assert.ok(close(after.get(k), fresh.positions.get(k), 1), `${k} on the ring of 10 at a fresh layout's place (± 1 px): ${JSON.stringify(after.get(k))} vs ${JSON.stringify(fresh.positions.get(k))}`);
   const d2 = scenario('plan-d2');
   const { pos: before2 } = await place(d2);
   assert.equal(before2.size, 19, 'positions for depth 2 (above 14)');

@@ -21,7 +21,7 @@ import { buildModel, connectionPhrase, displayTitle, headingCount, hiddenText, n
 import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
-import { layout, type Point } from './layout';
+import { drawnOf, layoutAttrs, layoutWithInfo, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
 import { panelFit } from './panelModel';
 import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
 import { installCanvasInput, zoomCentre } from './canvasInput';
@@ -38,7 +38,7 @@ const PAN_MARGIN = 24;
 
 /** Positions per centre, depth, mark mode and canvas size for this session (never stored, D-913, D-2924): Back shows the
  *  picture it left. */
-const placed = new Map<string, Map<NodeKey, Point>>();
+const placed = new Map<string, Drawn>();
 /** `C` (R120): the next graph page focuses its centre once drawn. */
 let focusCentreNext = false;
 
@@ -99,6 +99,10 @@ export function GraphPage(p: GraphPageProps) {
   /** §20.4.7: the size the drawn positions were laid out for (`data-layout-size`). */
   const [laidSize, setLaidSize] = useState<{ width: number; height: number } | null>(null);
   const laidRef = useRef(laidSize);
+  /** §21.12.8 (D-2992): the picture last laid out (a glide's target while it runs). */
+  const drawn = useRef<Drawn | null>(null);
+  /** §21.4.1, §21.6: the drawn positions' layout report (`data-layout-fill`, `data-hub-mode`). */
+  const [laidInfo, setLaidInfo] = useState<LayoutInfo | null>(null);
   const gliding = useRef(0);
   const stopGlide = () => { if (gliding.current) cancelAnimationFrame(gliding.current); gliding.current = 0; };
   const filtersBtn = useRef<HTMLButtonElement>(null);
@@ -177,20 +181,22 @@ export function GraphPage(p: GraphPageProps) {
     // Same centre, depth and mark mode: the nodes that stay keep their place (a filter change or a live update, D-913);
     // a new depth or a first paint: the session's last picture of it, else a fresh layout. CP-3 (D-2882): crossing the
     // 14-node limit lays out fresh, the picture a new open gives.
-    const keep = prev && prev.depth === depth && prev.mode === markMode ? positions : placed.get(key);
+    const keep = prev && prev.depth === depth && prev.mode === markMode ? drawn.current : placed.get(key);
     const rel = new Map<NodeKey, Point>();
-    if (keep) for (const [k, v] of keep) rel.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
-    const abs = layout(model, size, keep ? rel : undefined);
+    if (keep) for (const [k, v] of keep.positions) rel.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
+    const { positions: abs, info } = layoutWithInfo(model, size, keep ? rel : undefined, { sameDrawing: sameDrawing(keep, model, size, filterKey) });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && prev.depth === depth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
-    placed.set(key, out);
+    drawn.current = drawnOf(model, out, size, filterKey);
+    placed.set(key, drawn.current);
     // §20.4.5: the first-paint camera on a first paint, a depth, mark mode or filter change; not on a live update.
     const refit = !prev || prev.depth !== depth || prev.mode !== markMode || shownFilters.current !== filterKey;
     shown.current = { json, depth, sizeKey, mode: markMode };
     shownFilters.current = filterKey;
     setEntering(fresh);
     setPositions(out);
+    setLaidInfo(info);
     laidRef.current = { width: size.width, height: size.height };
     setLaidSize(laidRef.current);
     if (refit) setView(firstCamera(abs, model, size));
@@ -218,11 +224,13 @@ export function GraphPage(p: GraphPageProps) {
       if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
       stopGlide();
       const cx = s.width / 2, cy = s.height / 2;
-      const abs = layout(m, s, undefined, {});
+      const { positions: abs, info } = layoutWithInfo(m, s, undefined, {});
+      setLaidInfo(info);
       const to = new Map<NodeKey, Point>();
       for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
       const sizeKey = `${s.width}x${s.height}`;
-      placed.set(`${centrePath}\n${shown.current.depth}\n${shown.current.mode}\n${sizeKey}`, to);
+      drawn.current = drawnOf(m, to, s, shownFilters.current ?? filterKey);
+      placed.set(`${centrePath}\n${shown.current.depth}\n${shown.current.mode}\n${sizeKey}`, drawn.current);
       shown.current = { ...shown.current, sizeKey };
       void ipc.perfMark('graph-relayout').catch(() => {});
       laidRef.current = { width: s.width, height: s.height };
@@ -640,6 +648,7 @@ export function GraphPage(p: GraphPageProps) {
             {broken && !deleted && <p role="alert" className="graph-state">{t('graph.error')}</p>}
             {size && !(broken && !deleted) && (
               <GraphCanvas model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} layoutSize={laidSize ?? undefined} view={view} onView={setView}
+                svgAttrs={layoutAttrs(deleted || !model ? null : laidInfo)}
                 selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName} help={t('graph.canvas.help')}
                 describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
                 onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}

@@ -738,7 +738,8 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
             )}
           </div>
           {(a.type === 'select' || a.type === 'multi-select') && (
-            <OptionsEditor attr={a} type={type} usage={usage} off={off} locked={locked} w={w} update={update} />
+            <OptionsEditor attr={a} type={type} usage={usage} off={off} locked={locked} w={w} update={update}
+              showOptions={(options) => setType({ ...type, attributes: type.attributes.map((x) => (x.key === a.key ? { ...x, options } : x)) })} />
           )}
           {defaultControl() && <div className="ts-field"><span className="ts-label">{t('ts.default')}</span>{defaultControl()}</div>}
           <label className="ts-field row">
@@ -808,9 +809,11 @@ function popupLayer(): HTMLElement {
 }
 const STATE_LABEL: Record<string, string> = { open: 'state.open', 'in-progress': 'state.inProgress', done: 'state.done', cancelled: 'state.cancelled' };
 
-function OptionsEditor({ attr: a, type, usage, off: offAttr, locked, w, update }: {
+function OptionsEditor({ attr: a, type, usage, off: offAttr, locked, w, update, showOptions }: {
   attr: AttributeDto; type: TypeDto; usage: TypeUsageDto | null; off: boolean; locked: boolean; w: ReturnType<typeof useTypeWriter>;
   update: (c: AttributeChangeDto, label: string) => Promise<boolean>;
+  /** Shows `options` at once, before the write answers. */
+  showOptions: (options: OptionDto[]) => void;
 }) {
   const [draft, setDraft] = useState<{ state: string; color: string | null } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -862,8 +865,9 @@ function OptionsEditor({ attr: a, type, usage, off: offAttr, locked, w, update }
     const j = i + d;
     if (i < 0 || j < 0 || j >= opts.length) return;
     focusLabel.current = label;
-    if (taskOpts) { void send({ op: 'moveOption', attr: a.key, label, to: j }); return; }
     [opts[i], opts[j]] = [opts[j], opts[i]];
+    // D-3072: drawn at once (as an attribute's move is), so the next press starts from this place, not the file's.
+    if (taskOpts) { showOptions(opts); void send({ op: 'moveOption', attr: a.key, label, to: j }); return; }
     void update({ options: opts }, t('ts.options'));
   };
   const remove = (label: string) => {
