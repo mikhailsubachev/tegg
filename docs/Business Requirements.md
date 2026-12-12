@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.415, for review                                            |
+| **Document status** | Draft v1.440, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -361,6 +361,7 @@
 | v1.413  | 2026-12-12 | The Drive sync property test (FR-SYN-20 AC-14) follows a file a cut run moved: D-3071 |
 | v1.414  | 2026-12-12 | Quick ⌥↑ / ⌥↓ presses on a Task option keep every step: D-3072 |
 | v1.415  | 2026-12-12 | The phone's Back test waits for the restored scroll position: D-3073 |
+| v1.440  | 2026-12-12 | Slice GT, the graph goes through tags: D-3140 (plan `docs/plans/gt-graph-through-tags-plan.md`, its points open) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2960,6 +2961,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3071 | A file that a cut sync run moved keeps its sync record in FR-SYN-20 AC-14's test (owner, 2026-12-12: "Yes, approve"; refines D-2789 (2)) | Seed 349018490, case 80: a Drive file is edited and moved, a cut run moves the phone's copy but stops before the download, and the next run replaces it with the newer bytes. The test keyed the phone's records by path, so it took the old synced bytes for a phone edit that was lost. A phone file that still holds its Drive file's last synced bytes, at the path where Drive has it, now counts as unchanged. The engine was right and isn't changed; the replaced version stays in Drive's revisions |
 | D-3072 | ⌥↑ / ⌥↓ on a status or priority option of Task moves it one place per press, however quickly they come (bug fix under FR-TSK-02 AC-2, FR-TSK-03 AC-2; found through the flaky `fr_tsk_03_ac2_priority_options`) | Each step was worked out from the options on screen, which changed only when the file was written, so quicker presses were lost. The new order is now drawn at once, as an attribute's move is; each press still writes one op. Regression test: `app/webkit/bug_d3072_fr_tsk_03_quick_option_moves_keep_every_step.test.ts` |
 | D-3073 | FR-NAV-03 AC-21's test reads the Links tab's scroll position once it settles, within 1 s (owner, 2026-12-12: "Yes, approve"; as FR-LNK-01 AC-30's test, D-3066) | The app restores the position over a few frames after Back and the test read it at once, so it failed and passed on a retry in two gate runs. The app isn't changed |
+| D-3140 | The graph goes through tags (owner, 2026-12-12: "Yes, go through tags"; plan `docs/plans/gt-graph-through-tags-plan.md`) | The walk continues from a tag node to every object with that tag, whether or not the tag has a file, so depth 2 shows the notes that share a tag with the centre. Unticking `Tags` stops it. **Daily Notes stay leaves.** Changes D-903 for tags |
 
 ---
 
