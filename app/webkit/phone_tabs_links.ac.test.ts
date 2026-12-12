@@ -225,7 +225,9 @@ test('fr_lnk_01_ac31_backlinks_live_while_shown', async ({ page }) => {
   // `type: page` replaces the existing `type:` line (a second one would be a duplicate key, D-3065)
   const typed = (t: string) => (/^type:.*$/m.test(t) ? t.replace(/^type:.*$/m, 'type: page') : t.replace(/^---\n/, '---\ntype: page\n'));
   await step('Bez typu gets type: page', () => core.setFile(T.bezTypu, typed(files[nfc(T.bezTypu)] ?? '')), '8');
-  const groups = (await backlinksPage(page).getByRole('button', { expanded: true }).allInnerTexts()).map(flat);
+  // the count stays 8, so wait for the regrouping itself (within 2 s, as the other changes)
+  const readGroups = async () => (await backlinksPage(page).getByRole('button', { expanded: true }).allInnerTexts()).map(flat);
+  const groups = await eventually(readGroups, (gs) => !gs.some((g) => /^neznámý/.test(g)), 2000);
   assert.ok(!groups.some((g) => /^neznámý/.test(g)), `Bez typu moved out of neznámý (${groups.join(' | ')})`);
   assert.equal((await core.calls()).filter((c) => /^(note_write|note_create|trash_)/.test(c.cmd)).length, writes0, 'nothing is written');
 });
