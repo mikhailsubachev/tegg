@@ -21,7 +21,7 @@ import { buildModel, connectionPhrase, displayTitle, headingCount, hiddenText, n
 import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
-import { layout, type Point } from './layout';
+import { layoutAttrs, layoutWithInfo, type LayoutInfo, type Point } from './layout';
 import { panelFit } from './panelModel';
 import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
 import { installCanvasInput, zoomCentre } from './canvasInput';
@@ -99,6 +99,8 @@ export function GraphPage(p: GraphPageProps) {
   /** §20.4.7: the size the drawn positions were laid out for (`data-layout-size`). */
   const [laidSize, setLaidSize] = useState<{ width: number; height: number } | null>(null);
   const laidRef = useRef(laidSize);
+  /** §21.4.1, §21.6: the drawn positions' layout report (`data-layout-fill`, `data-hub-mode`). */
+  const [laidInfo, setLaidInfo] = useState<LayoutInfo | null>(null);
   const gliding = useRef(0);
   const stopGlide = () => { if (gliding.current) cancelAnimationFrame(gliding.current); gliding.current = 0; };
   const filtersBtn = useRef<HTMLButtonElement>(null);
@@ -180,7 +182,7 @@ export function GraphPage(p: GraphPageProps) {
     const keep = prev && prev.depth === depth && prev.mode === markMode ? positions : placed.get(key);
     const rel = new Map<NodeKey, Point>();
     if (keep) for (const [k, v] of keep) rel.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
-    const abs = layout(model, size, keep ? rel : undefined);
+    const { positions: abs, info } = layoutWithInfo(model, size, keep ? rel : undefined);
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && prev.depth === depth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
@@ -191,6 +193,7 @@ export function GraphPage(p: GraphPageProps) {
     shownFilters.current = filterKey;
     setEntering(fresh);
     setPositions(out);
+    setLaidInfo(info);
     laidRef.current = { width: size.width, height: size.height };
     setLaidSize(laidRef.current);
     if (refit) setView(firstCamera(abs, model, size));
@@ -218,7 +221,8 @@ export function GraphPage(p: GraphPageProps) {
       if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
       stopGlide();
       const cx = s.width / 2, cy = s.height / 2;
-      const abs = layout(m, s, undefined, {});
+      const { positions: abs, info } = layoutWithInfo(m, s, undefined, {});
+      setLaidInfo(info);
       const to = new Map<NodeKey, Point>();
       for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
       const sizeKey = `${s.width}x${s.height}`;
@@ -640,6 +644,7 @@ export function GraphPage(p: GraphPageProps) {
             {broken && !deleted && <p role="alert" className="graph-state">{t('graph.error')}</p>}
             {size && !(broken && !deleted) && (
               <GraphCanvas model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} layoutSize={laidSize ?? undefined} view={view} onView={setView}
+                svgAttrs={layoutAttrs(deleted || !model ? null : laidInfo)}
                 selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName} help={t('graph.canvas.help')}
                 describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
                 onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}

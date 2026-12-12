@@ -26,7 +26,7 @@ import { buildModel, connectionPhrase, displayTitle, nodeDescription, positionOr
 import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
-import { layout, type Point } from './layout';
+import { layoutAttrs, layoutWithInfo, type LayoutInfo, type Point } from './layout';
 import { PANEL_CAP, PANEL_NARROW_CANVAS, footerText, hiddenTypeCount, lowerDepthOffer, panelFit, panelState, stepDepth, type PanelState } from './panelModel';
 import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
 import type { GraphNodeDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
@@ -331,6 +331,8 @@ export function GraphPanel(p: GraphPanelProps) {
   /** §20.4.7: the size the drawn positions were laid out for (`data-layout-size`). */
   const [laidSize, setLaidSize] = useState<{ width: number; height: number } | null>(null);
   const laidRef = useRef(laidSize);
+  /** §21.4.1, §21.6: the drawn positions' layout report (`data-layout-fill`, `data-hub-mode`). */
+  const [laidInfo, setLaidInfo] = useState<LayoutInfo | null>(null);
   const gliding = useRef(0);
   const stopGlide = () => { if (gliding.current) cancelAnimationFrame(gliding.current); gliding.current = 0; };
   const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
@@ -359,13 +361,14 @@ export function GraphPanel(p: GraphPanelProps) {
       keep = new Map();
       for (const [k, v] of positions) keep.set(k, { x: v.x + cx, y: v.y + cy });
     }
-    const abs = layout(model, size, keep, { ...PANEL_FORCES, scale: 'panel' });
+    const { positions: abs, info } = layoutWithInfo(model, size, keep, { ...PANEL_FORCES, scale: 'panel' });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - cx, y: v.y - cy });
     const fresh = new Set<NodeKey>(sameDepth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
     shown.current = { centre: r.centre, objectId: centreNode?.objectId ?? null, depth: r.depth, filters: filterKey, json, mode: markMode };
     setEntering(fresh);
     setPositions(out);
+    setLaidInfo(info);
     laidRef.current = { width: size.width, height: size.height };
     setLaidSize(laidRef.current);
     // §20.4.5: the first-paint camera (R254's 12 px margin; zoom 1 for a fresh layout).
@@ -404,7 +407,8 @@ export function GraphPanel(p: GraphPanelProps) {
       if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
       stopGlide();
       const cx = s.width / 2, cy = s.height / 2;
-      const abs = layout(m, s, undefined, { ...PANEL_FORCES, scale: 'panel' });
+      const { positions: abs, info } = layoutWithInfo(m, s, undefined, { ...PANEL_FORCES, scale: 'panel' });
+      setLaidInfo(info);
       const to = new Map<NodeKey, Point>();
       for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
       void ipc.perfMark('graph-relayout').catch(() => {});
@@ -822,6 +826,7 @@ export function GraphPanel(p: GraphPanelProps) {
       <div ref={canvasBox} className="graph-panel-canvas" data-graph-canvas="">
         {showCanvas && (
           <GraphCanvas model={model!} positions={positions} size={size!} layoutSize={laidSize ?? undefined} view={view} onView={setView} scale="panel"
+            svgAttrs={layoutAttrs(laidInfo)}
             selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName}
             help={t('graph.canvas.help')} describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
             onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}

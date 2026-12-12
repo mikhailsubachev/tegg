@@ -7,7 +7,7 @@
 import { forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
 import { sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
 import { collideRadius, markMode, MARK_GAP } from './marks';
-import { FILL_FROM, footprint, footRect, markRect, ringRadii, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
+import { boxGap as rectGap, cappedRoom, FILL_FROM, footprint, footRect, LABEL_CLEAR, markRect, NARROW_WIDTH, ringMin, ringRadii, RING_SHARE, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
 
 export type Point = { x: number; y: number };
 
@@ -66,17 +66,28 @@ const positionCmp = (a: ModelNode, b: ModelNode) => a.node.depth - b.node.depth 
 const boxGap = (a: SimNode, b: SimNode) => Math.max(Math.abs(a.x! - b.x!) - (a.w + b.w) / 2, Math.abs(a.y! - b.y!) - (a.h + b.h) / 2);
 
 /** A node of the GP layout: its footprint and whether it may move. */
-type RoomNode = SimulationNodeDatum & { key: NodeKey; r: number; f: Footprint; fixed: boolean; kept: boolean; ring: boolean; order: number };
+/** `hub`: a node of the hub ring (§21.4.3): pinned in the simulation, scaled by the fill step, fixed in `settle`. */
+type RoomNode = SimulationNodeDatum & { key: NodeKey; r: number; f: Footprint; fixed: boolean; kept: boolean; ring: boolean; hub: boolean; order: number };
 
-/** §20.4.2, §20.4.3 (R254; D-2912, D-2922, D-2923, D-913): positions in canvas coordinates. */
+/** §20.4.2, §20.4.3, §21.4 (R254, R257, R258): positions in canvas coordinates; `layoutWithInfo(…).positions`. */
 export function layout(model: GraphModel, size: { width: number; height: number }, previous?: Map<NodeKey, Point>, opts: LayoutOpts = {}): Map<NodeKey, Point> {
-  const distance = opts.distance ?? 140, charge = opts.charge ?? -520;
+  return layoutWithInfo(model, size, previous, opts).positions;
+}
+
+const NO_FOOT: Footprint = { w: 0, top: 0, bottom: 0, lw: 0, lbelow: 0 };
+
+/** §21.4 (R257, R258; D-2944…D-2972): the layout and its report (which room the fill step used, hub mode, the ring). */
+export function layoutWithInfo(model: GraphModel, size: { width: number; height: number }, previous?: Map<NodeKey, Point>,
+  opts: LayoutOpts = {}): { positions: Map<NodeKey, Point>; info: LayoutInfo } {
+  const cfg = forceConfig(model, opts);
+  const distance = cfg.distance;
   const scale = opts.scale ?? 'full';
   const margin = opts.margin ?? ROOM_MARGIN[scale];
+  const fallback = opts.fallback ?? 'auto';
   // The layout runs in the centre's frame (the canvas centre at 0, 0) and moves to canvas coordinates at the end: d3's
   // many-body quadtree and the float sums depend on absolute coordinates, so in canvas coordinates an odd canvas side
   // (a centre on a half pixel) gave another picture than its even neighbour (FR-GRP-01 AC-64 on Chromium's 635 px
-  // canvas against WebKit's 636 px). Seeded and deterministic as before (D-913).
+  // canvas against WebKit's 636 px). Seeded and deterministic as before (D-913, D-2940).
   const ox = size.width / 2, oy = size.height / 2;
   const canvasRoom = roomOf(size, margin);
   const room: Rect = { l: canvasRoom.l - ox, t: canvasRoom.t - oy, r: canvasRoom.r - ox, b: canvasRoom.b - oy };
@@ -93,15 +104,63 @@ export function layout(model: GraphModel, size: { width: number; height: number 
   }
   const rnd = seeded(0x7e99);
   const foot = new Map(model.nodes.map((n) => [n.key, footprint(n, scale)]));
+  const heavySet = new Set(cfg.heavy);
+  const keepsNode = !!previous && model.nodes.some((n) => previous!.has(n.key));
+  const fresh = !keepsNode;
 
-  // Rule 4 (AF-2): up to 14 drawn nodes the depth-1 nodes in R121's order, clockwise from the top, on one ellipse.
+  // §21.4.2 (R257 Order): up to 14 drawn nodes the depth-1 nodes on one ellipse, clockwise from the top, in R121's order;
+  // with h ≥ 2 heavy depth-1 nodes those take slots ⌊j·n/h⌋.
   const ones = tiles ? model.nodes.filter((n) => n.node.depth === 1).sort(positionCmp) : [];
+  const heavyOnes = ones.filter((n) => heavySet.has(n.key));
+  let slots = ones;
+  if (heavyOnes.length >= 2) {
+    const n = ones.length, h = heavyOnes.length;
+    const at: (ModelNode | null)[] = Array(n).fill(null);
+    heavyOnes.forEach((x, j) => { at[Math.floor((j * n) / h)] = x; });
+    const rest = ones.filter((x) => !heavySet.has(x.key));
+    for (let i = 0; i < n; i++) if (!at[i]) at[i] = rest.shift()!;
+    slots = at as ModelNode[];
+  }
   const deeper = tiles && model.nodes.some((n) => n.node.depth >= 2);
-  const { rx, ry } = ones.length ? ringRadii(room, ones.map((n) => foot.get(n.key)!), deeper) : { rx: 0, ry: 0 };
-  const ringAt = new Map<NodeKey, Point>(ones.map((n, k) => {
-    const a = (-90 + (k * 360) / ones.length) * (Math.PI / 180);
+  const hubArc = HUB_ARC_SHARE * distance;
+  const centreFoot = model.centre ? foot.get(model.centre) ?? NO_FOOT : NO_FOOT;
+  let ring: RingRadii | null = null;
+  if (slots.length) {
+    const lower = Math.max(ringMin(size), heavyOnes.length >= 2 ? (heavyOnes.length * hubArc) / (2 * Math.PI) : 0);
+    ring = ringRadii(room, slots.map((n) => foot.get(n.key)!), deeper, { centre: centreFoot, lower, size });
+  }
+  const rx = ring?.rx ?? 0, ry = ring?.ry ?? 0;
+  const ringAt = new Map<NodeKey, Point>(slots.map((n, k) => {
+    const a = (-90 + (k * 360) / slots.length) * (Math.PI / 180);
     return [n.key, { x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) }];
   }));
+  const ringFeet = slots.map((n) => footRect(ringAt.get(n.key)!, foot.get(n.key)!));
+
+  // §21.4.3 rule 2 (D-2953, CP-3): above 14, on a fresh layout, h ≥ 2 heavy depth-1 nodes pinned on a circle.
+  let hubRing: { radius: number; slots: NodeKey[] } | null = null;
+  const hubAt = new Map<NodeKey, Point>();
+  if (!tiles && fresh) {
+    const hubs = model.nodes.filter((n) => n.node.depth === 1 && heavySet.has(n.key)).sort(positionCmp);
+    if (hubs.length >= 2) {
+      const capped = cappedRoom(room, size);
+      let half = 0, down = 0;
+      for (const n of hubs) {
+        const f = foot.get(n.key)!;
+        half = Math.max(half, Math.max(f.lw, f.w) / 2);
+        down = Math.max(down, f.top, f.bottom + f.lbelow);
+      }
+      const capX = Math.max(0, ((capped.r - capped.l) / 2 - half) * RING_SHARE);
+      const capY = Math.max(0, ((capped.b - capped.t) / 2 - down) * RING_SHARE);
+      const Rh = Math.max(ringMin(size), (hubs.length * hubArc) / (2 * Math.PI));
+      const R = Math.min(Rh, capX, capY);
+      hubs.forEach((n, j) => {
+        const a = (-90 + (j * 360) / hubs.length) * (Math.PI / 180);
+        hubAt.set(n.key, { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a) });
+      });
+      hubRing = { radius: R, slots: hubs.map((n) => n.key) };
+    }
+  }
+
   // Free nodes keep outside the ellipse grown by RING_CLEAR (rule 5).
   const erx = rx + RING_CLEAR, ery = ry + RING_CLEAR;
   const outside = (n: RoomNode) => {
@@ -113,6 +172,14 @@ export function layout(model: GraphModel, size: { width: number; height: number 
     const k = 1 / Math.sqrt(e);
     n.x = cx + dx * k; n.y = cy + dy * k;
   };
+  /** §21.4.6 (D-2962): a deeper node of `previous` keeps its place up to 14 only outside the new ellipse and
+   *  LABEL_CLEAR from every ring footprint. */
+  const keepable = (n: ModelNode, p: Point) => {
+    if (!ones.length) return true;
+    if (((p.x - cx) / rx) ** 2 + ((p.y - cy) / ry) ** 2 <= 1) return false;
+    const fr = footRect(p, foot.get(n.key)!);
+    return ringFeet.every((g) => rectGap(fr, g) >= LABEL_CLEAR);
+  };
 
   const rankOf = new Map([...model.nodes].sort(positionCmp).map((n, i) => [n.key, i]));
   const placed = new Map<NodeKey, Point>();
@@ -120,13 +187,14 @@ export function layout(model: GraphModel, size: { width: number; height: number 
   const ordered = [...model.nodes].sort((a, b) => a.node.depth - b.node.depth);
   ordered.forEach((n, i) => {
     const f = foot.get(n.key)!;
-    const s: RoomNode = { key: n.key, r: collideRadius(n, scale), f, fixed: false, kept: false, ring: false, order: rankOf.get(n.key)! };
+    const s: RoomNode = { key: n.key, r: cfg.collide.get(n.key)!, f, fixed: false, kept: false, ring: false, hub: false, order: rankOf.get(n.key)! };
     const old = previous?.get(n.key);
-    const ring = ringAt.get(n.key);
     const pin = (p: Point) => { s.x = s.fx = p.x; s.y = s.fy = p.y; s.fixed = true; };
+    const atRing = ringAt.get(n.key), atHub = hubAt.get(n.key);
     if (n.centre) pin({ x: cx, y: cy });
-    else if (ring) { pin(ring); s.ring = true; } // a new depth-1 node re-spaces the ring (D-2852): `previous` is ignored for it
-    else if (old) { pin(old); s.kept = true; }
+    else if (atRing) { pin(atRing); s.ring = true; } // a depth-1 node takes a fresh layout's ring slot (D-2958)
+    else if (atHub) { pin(atHub); s.hub = true; }
+    else if (old && keepable(n, old)) { pin(old); s.kept = true; }
     else {
       // A new node starts next to its first placed neighbour (D-913), else on a ring by depth.
       const near = (neighbours.get(n.key) ?? []).map((k) => placed.get(k)).find((p) => !!p);
@@ -141,41 +209,100 @@ export function layout(model: GraphModel, size: { width: number; height: number 
     nodes.push(s);
   });
   const index = new Map(nodes.map((n) => [n.key, n]));
-  const links: SimulationLinkDatum<RoomNode>[] = [];
-  for (const e of model.edges) {
-    const a = bySort.get(sortKey(e.a)), b = bySort.get(sortKey(e.b));
-    if (a && b) links.push({ source: index.get(a.key)!, target: index.get(b.key)! });
-  }
-  /** Rule 3 and rule 5: free nodes inside the room (their footRect) and outside the ellipse. */
-  const clamp = () => {
-    for (const n of nodes) {
-      if (n.fixed) continue;
-      outside(n);
-      inRoom(n, room);
-    }
-  };
+  type SimLink = SimulationLinkDatum<RoomNode> & { d: number; s: number };
+  const links: SimLink[] = cfg.links.map((l) => ({ source: index.get(l.a)!, target: index.get(l.b)!, d: l.distance, s: l.strength }));
   const free = nodes.filter((n) => !n.fixed);
   if (free.length) {
     const f = forceSimulation(nodes)
       .randomSource(rnd)
-      .force('link', forceLink(links).distance(distance).strength(0.6))
-      .force('charge', forceManyBody().strength(charge).distanceMax(500))
+      .force('link', forceLink<RoomNode, SimLink>(links).distance((l) => l.d).strength((l) => l.s))
+      .force('charge', forceManyBody<RoomNode>().strength((n) => cfg.strength.get(n.key)!).distanceMax(500))
       .force('collide', forceCollide<RoomNode>((d) => d.r).strength(1).iterations(3))
       .stop();
     // To rest in `ticks` ticks (TICKS's default decay up to TICKS_UP_TO nodes).
-    const ticks = ticksFor(nodes.length);
+    const ticks = cfg.ticks;
     f.alphaDecay(1 - Math.pow(f.alphaMin(), 1 / ticks));
     for (let i = 0; i < ticks; i++) { f.tick(); for (const n of free) outside(n); }
   }
   for (const n of nodes) { n.x = n.fx ?? n.x; n.y = n.fy ?? n.y; n.fx = undefined; n.fy = undefined; n.vx = 0; n.vy = 0; }
-  // Rule 7: the fill step on fresh layouts with FILL_FROM or more drawn nodes.
-  const fresh = !previous || ![...previous.keys()].some((k) => index.has(k));
-  if (fresh && nodes.length >= FILL_FROM) fill(nodes, room, cx, cy);
-  clamp();
-  // Rule 8: room for every label where the room allows it, and marks MARK_GAP apart.
-  settle(nodes, room, cx, cy, (x, y) => !ones.length || ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 > 1);
-  return new Map(nodes.map((n) => [n.key, { x: n.x! + ox, y: n.y! + oy }]));
+  /** Rule 3 and rule 5: free nodes inside `r` (their footRect) and outside the ellipse. */
+  const clamp = (r: Rect) => {
+    for (const n of nodes) {
+      if (n.fixed) continue;
+      outside(n);
+      inRoom(n, r);
+    }
+  };
+  const ellipse = (x: number, y: number) => !ones.length || ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 > 1;
+  // Hub mode (D-2945, D-2957; build point of slice GL): `settle` prefers places that keep the clusters the forces made.
+  // A node whose drawn links all go to heavy nodes: linked to one, it stays nearer it than any other heavy node; linked
+  // to several, nearer each of them than they are to each other. `settle` looks for such a place with footprint room,
+  // then with mark room (the label then left to R243's plan), and only where the room has none searches as before.
+  const heavyNodesOf = new Map<RoomNode, RoomNode[]>();
+  if (cfg.hubMode) {
+    for (const n of nodes) {
+      if (n.fixed || heavySet.has(n.key)) continue;
+      const ns = neighbours.get(n.key) ?? [];
+      if (!ns.length || !ns.every((k) => heavySet.has(k))) continue;
+      heavyNodesOf.set(n, [...new Set(ns)].map((k) => index.get(k)!));
+    }
+  }
+  const heavyRoom = nodes.filter((n) => heavySet.has(n.key));
+  const cluster = (n: RoomNode): ((x: number, y: number) => boolean) | null => {
+    const hs = heavyNodesOf.get(n);
+    return hs ? (x, y) => inCluster(hs, x, y) : null;
+  };
+  const inCluster = (hs: RoomNode[], x: number, y: number) => {
+    const d2 = (h: RoomNode) => (h.x! - x) ** 2 + (h.y! - y) ** 2;
+    if (hs.length === 1) {
+      const own = d2(hs[0]);
+      for (const h of heavyRoom) if (h !== hs[0] && d2(h) <= own) return false;
+      return true;
+    }
+    let apart = Infinity;
+    for (let i = 0; i < hs.length; i++) for (let j = i + 1; j < hs.length; j++) apart = Math.min(apart, (hs[i].x! - hs[j].x!) ** 2 + (hs[i].y! - hs[j].y!) ** 2);
+    for (const h of hs) if (d2(h) >= apart) return false;
+    return true;
+  };
+  const prefer = heavyNodesOf.size ? cluster : undefined;
+  let fillUsed: LayoutFill = 'none';
+  if (!tiles && fresh && nodes.length >= FILL_FROM) {
+    // §21.4.4: the fill step to the capped room; `settle` over the room; the fallback to the room when it must.
+    const capped = cappedRoom(room, size);
+    const narrow = size.width < NARROW_WIDTH;
+    const moving = nodes.filter((n) => !n.fixed || n.hub);
+    const snap = moving.map((n) => ({ n, x: n.x!, y: n.y! }));
+    fill(nodes, capped, cx, cy);
+    clamp(capped);
+    const lost = settle(nodes, narrow ? capped : room, cx, cy, ellipse, prefer);
+    let back = fallback === 'always';
+    if (fallback === 'auto' && capped !== room && !narrow) {
+      back = lost > 0 || nodes.some((n) => !n.fixed && !within(footRect({ x: n.x!, y: n.y! }, n.f), capped, 0.5));
+    }
+    if (back) {
+      for (const s of snap) { s.n.x = s.x; s.n.y = s.y; }
+      fill(nodes, room, cx, cy);
+      clamp(room);
+      settle(nodes, room, cx, cy, ellipse, prefer);
+      fillUsed = 'room';
+    } else fillUsed = 'capped';
+  } else {
+    clamp(room);
+    // Rule 8: room for every label where the room allows it, and marks MARK_GAP apart.
+    settle(nodes, room, cx, cy, ellipse, prefer);
+  }
+  const positions = new Map(nodes.map((n) => [n.key, { x: n.x! + ox, y: n.y! + oy }]));
+  return {
+    positions,
+    info: {
+      fill: fillUsed, hubMode: cfg.hubMode, heavy: cfg.heavy,
+      ring: ring ? { ...ring, slots: slots.map((n) => n.key) } : null,
+      hubRing,
+    },
+  };
 }
+
+const within = (x: Rect, c: Rect, tol: number) => x.l >= c.l - tol && x.t >= c.t - tol && x.r <= c.r + tol && x.b <= c.b + tol;
 
 /** Keeps a node's footRect inside `room` (centred when it doesn't fit). */
 function inRoom(n: RoomNode, room: Rect) {
@@ -186,10 +313,10 @@ function inRoom(n: RoomNode, room: Rect) {
   n.y = top <= bottom ? Math.min(bottom, Math.max(top, n.y!)) : (room.t + room.b) / 2;
 }
 
-/** Rule 7: stretches the free nodes about the centre, each half-axis by its own factor, until the union of footRects
- *  reaches the room's edge on each side that has a free node (never shrinks). */
+/** Rule 7 (§21.4.4): stretches the free nodes and the hub ring's about the centre, each half-axis by its own factor,
+ *  until the union of footRects reaches `room`'s edge on each side that has such a node (never shrinks). */
 function fill(nodes: RoomNode[], room: Rect, cx: number, cy: number) {
-  const free = nodes.filter((n) => !n.fixed);
+  const free = nodes.filter((n) => !n.fixed || n.hub);
   const side = (pick: (n: RoomNode) => number, reach: (n: RoomNode) => number, edge: number, apply: (n: RoomNode, k: number) => void) => {
     let k = Infinity;
     for (const n of free) {
@@ -212,6 +339,9 @@ const CELL = 64;
 const STEP = 4, ARC = 6;
 /** How far `settle` looks for room for a whole footprint before it settles for room for the mark (px). */
 const SEARCH = 200;
+/** Hub mode (slice GL): above TICKS_UP_TO drawn nodes `settle` looks this far, not SEARCH, for a place in the node's
+ *  cluster with footprint room, as the ticks shrink there (NFR-PERF-11 AC-6). */
+const SEARCH_HUB = 120;
 
 /** A 64 px bucket grid of rectangles (NFR-PERF-11): numeric cell keys, no allocation per query. */
 class Buckets {
@@ -248,8 +378,10 @@ class Buckets {
  *  first); when the room has no such place, the nearest position whose mark keeps MARK_GAP from every placed mark
  *  (FR-GRP-01 AC-54), its label then left to the label plan (R243). `ok` adds the ellipse rule (rule 5). The
  *  candidate tests work on numbers (no rectangle per candidate; NFR-PERF-11), with the same bounds as `footRect` and
- *  `markRect`. */
-function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: number, y: number) => boolean) {
+ *  `markRect`. Returns how many free nodes got no footprint room (they took the mark-only search, §21.4.4). */
+function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: number, y: number) => boolean,
+  prefer?: (n: RoomNode) => ((x: number, y: number) => boolean) | null): number {
+  let lost = 0;
   const feet = new Buckets(), marks = new Buckets();
   const gap = MARK_GAP + 0.01;
   const put = (n: RoomNode) => { const p = { x: n.x!, y: n.y! }; feet.add(footRect(p, n.f)); marks.add(markRect(p, n.f)); };
@@ -265,10 +397,33 @@ function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: n
     const footFree = (x: number, y: number) => inside(x, y) && ok(x, y) && !feet.near(x - fh, y - f.top, x + fh, y + fb, gap);
     const markFree = (x: number, y: number) => inside(x, y) && ok(x, y) && !marks.near(x - mh, y - f.top, x + mh, y + f.bottom, gap);
     const markOnly = (x: number, y: number) => inside(x, y) && !marks.near(x - mh, y - f.top, x + mh, y + f.bottom, gap);
-    const best = search(n.x!, n.y!, cx, cy, footFree, SEARCH) ?? search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR);
+    let best: Point | null = null;
+    const own = prefer?.(n);
+    if (own) {
+      // One pass (SEARCH; SEARCH_HUB above TICKS_UP_TO nodes) finds the first place in this node's cluster with footprint room, and remembers the first in
+      // its cluster with mark room and the first with footprint room outside it.
+      let markOwn: Point | null = null, anyFoot: Point | null = null;
+      best = search(n.x!, n.y!, cx, cy, (x, y) => {
+        if (footFree(x, y)) {
+          anyFoot ??= { x, y };
+          if (own(x, y)) return true;
+        } else if (!markOwn && own(x, y) && markFree(x, y)) markOwn = { x, y };
+        return false;
+      }, nodes.length <= TICKS_UP_TO ? SEARCH : SEARCH_HUB);
+      markOwn ??= best ? null : search(n.x!, n.y!, cx, cy, (x, y) => own(x, y) && markFree(x, y), maxR);
+      if (!best && markOwn) { best = markOwn; lost++; }
+      best ??= anyFoot;
+      if (!best) { lost++; best = search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR); }
+      if (best) { n.x = best.x; n.y = best.y; }
+      put(n);
+      continue;
+    }
+    best ??= search(n.x!, n.y!, cx, cy, footFree, SEARCH);
+    if (!best) { lost++; best = search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR); }
     if (best) { n.x = best.x; n.y = best.y; }
     put(n);
   }
+  return lost;
 }
 
 /** `settle`'s search: (x0, y0) when it passes `test`, else the first passing point on circles of growing radius (STEP
@@ -339,9 +494,8 @@ export function separate(nodes: SimNode[], clamp: () => void) {
   }
 }
 
-// ------------------------------------------------------------------------------------------------ slice GL stubs
-// Slice GL (docs/contracts/v1-graph.md §21.3, §21.4; R258, R259; D-2944…D-2972): names and signatures only, so the red
-// tests compile and fail on behaviour. The build replaces these bodies.
+// ------------------------------------------------------------------------------------------------ slice GL
+// Slice GL (docs/contracts/v1-graph.md §21.3; R258, R259; D-2951…D-2954): heavy nodes and hub mode.
 
 /** R259, D-2951: heavy = drawn degree ≥ HEAVY_MIN_LINKS and among the first max(1, ⌈HEAVY_SHARE × (N − 1)⌉). */
 export const HEAVY_MIN_LINKS = 6;
@@ -356,14 +510,41 @@ export const LINK_STRENGTH = 0.6;
 /** R259, D-2953: HUB_ARC = HUB_ARC_SHARE × distance per heavy depth-1 node. */
 export const HUB_ARC_SHARE = 2.2;
 
-/** §21.3: each drawn node's drawn degree. Stub. */
-export function drawnDegrees(_model: GraphModel): Map<NodeKey, number> {
-  throw new Error('drawnDegrees: not implemented (slice GL)');
+/** The model's edges whose both ends are drawn, one per pair (D-902), as node keys in the model's edge order. */
+function drawnEdges(model: GraphModel): [NodeKey, NodeKey][] {
+  const bySort = new Map(model.nodes.map((n) => [n.sortKey, n.key]));
+  const seen = new Set<string>();
+  const out: [NodeKey, NodeKey][] = [];
+  for (const e of model.edges) {
+    const a = bySort.get(sortKey(e.a)), b = bySort.get(sortKey(e.b));
+    if (!a || !b || a === b) continue;
+    const pair = a < b ? `${a}\u0000${b}` : `${b}\u0000${a}`;
+    if (seen.has(pair)) continue;
+    seen.add(pair);
+    out.push([a, b]);
+  }
+  return out;
 }
-/** §21.3, R258 Heavy (D-2951). Stub: no heavy node. */
-export function heavyNodes(_model: GraphModel): NodeKey[] {
-  return [];
+
+/** §21.3: each drawn node's drawn degree (not the vault-wide `node.degree`, R121, D-975). */
+export function drawnDegrees(model: GraphModel): Map<NodeKey, number> {
+  const d = new Map<NodeKey, number>(model.nodes.map((n) => [n.key, 0]));
+  for (const [a, b] of drawnEdges(model)) { d.set(a, d.get(a)! + 1); d.set(b, d.get(b)! + 1); }
+  return d;
 }
+
+/** §21.3, R258 Heavy (D-2951): the non-centre nodes by drawn degree descending, ties by R121's order (the model's
+ *  order); the first max(1, ⌈HEAVY_SHARE × (N − 1)⌉) of them with drawn degree ≥ HEAVY_MIN_LINKS. */
+export function heavyNodes(model: GraphModel): NodeKey[] {
+  const N = model.nodes.length;
+  if (N <= 1) return [];
+  const d = drawnDegrees(model);
+  const order = model.nodes.map((n, i) => ({ n, i })).filter((x) => !x.n.centre && x.n.key !== model.centre);
+  order.sort((a, b) => d.get(b.n.key)! - d.get(a.n.key)! || a.i - b.i);
+  const q = Math.max(1, Math.ceil(HEAVY_SHARE * (N - 1)));
+  return order.slice(0, q).filter((x) => d.get(x.n.key)! >= HEAVY_MIN_LINKS).map((x) => x.n.key);
+}
+
 export type ForceLink = { a: NodeKey; b: NodeKey; distance: number; strength: number };
 /** §21.3: the simulation's settings for a model and options. */
 export type ForceConfig = {
@@ -376,10 +557,33 @@ export type ForceConfig = {
   collide: Map<NodeKey, number>;
   ticks: number;
 };
-/** §21.3. Stub. */
-export function forceConfig(_model: GraphModel, _opts?: LayoutOpts): ForceConfig {
-  throw new Error('forceConfig: not implemented (slice GL)');
+/** §21.3 (R258): 0.13.1's forces without a heavy node (D-2954); in hub mode degree-scaled repulsion, long hub links and
+ *  short leaf links (D-2952). The simulation is built from exactly this object. */
+export function forceConfig(model: GraphModel, opts: LayoutOpts = {}): ForceConfig {
+  const distance = opts.distance ?? 140, charge = opts.charge ?? -520;
+  const scale = opts.scale ?? 'full';
+  const heavy = heavyNodes(model);
+  const hubMode = heavy.length > 0;
+  const deg = drawnDegrees(model);
+  const hv = new Set(heavy);
+  const centre = model.centre ?? model.nodes.find((n) => n.centre)?.key ?? null;
+  const strength = new Map<NodeKey, number>(model.nodes.map((n) => [n.key, hubMode ? charge * Math.min(CHARGE_MAX, Math.sqrt(Math.max(1, deg.get(n.key)!))) : charge]));
+  const bySort = new Map(model.nodes.map((n) => [n.sortKey, n.key]));
+  const links: ForceLink[] = [];
+  for (const e of model.edges) {
+    const a = bySort.get(sortKey(e.a)), b = bySort.get(sortKey(e.b));
+    if (!a || !b) continue;
+    let dist = distance, s = LINK_STRENGTH;
+    if (hubMode) {
+      if ((hv.has(a) && hv.has(b)) || (a === centre && hv.has(b)) || (b === centre && hv.has(a))) dist = HUB_LINK * distance;
+      else if (deg.get(a) === 1 || deg.get(b) === 1) { dist = LEAF_LINK * distance; s = LEAF_STRENGTH; }
+    }
+    links.push({ a, b, distance: dist, strength: s });
+  }
+  const collide = new Map<NodeKey, number>(model.nodes.map((n) => [n.key, collideRadius(n, scale)]));
+  return { hubMode, heavy, distance, charge, strength, links, collide, ticks: ticksFor(model.nodes.length) };
 }
+
 /** §21.4.1: which room the fill step used. */
 export type LayoutFill = 'none' | 'capped' | 'room';
 export type LayoutInfo = {
@@ -389,8 +593,8 @@ export type LayoutInfo = {
   ring: (RingRadii & { slots: NodeKey[] }) | null;
   hubRing: { radius: number; slots: NodeKey[] } | null;
 };
-/** §21.4.1. Stub: today's positions and an empty report. */
-export function layoutWithInfo(model: GraphModel, size: { width: number; height: number }, previous?: Map<NodeKey, Point>,
-  opts: LayoutOpts = {}): { positions: Map<NodeKey, Point>; info: LayoutInfo } {
-  return { positions: layout(model, size, previous, opts), info: { fill: 'none', hubMode: false, heavy: [], ring: null, hubRing: null } };
+
+/** §21.6: the canvas `svg`'s attributes for the drawn positions' report (none without a layout). */
+export function layoutAttrs(info: LayoutInfo | null | undefined): Record<string, string> | undefined {
+  return info ? { 'data-layout-fill': info.fill, 'data-hub-mode': info.hubMode ? 'on' : 'off' } : undefined;
 }
