@@ -594,8 +594,9 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels_deeper_and_narrow', asyn
   await openPanel(p2, P.plan, { width: 240, panel: { depth: 3 } });
   await waitIn(p2, 22);
   const cb = (await pCanvas(p2).first().boundingBox())!;
-  const out = (await nodeGeometry(p2)).filter((n) => n.box.l < cb.x + 12 - 0.5 || n.box.t < cb.y + 12 - 0.5 || n.box.r > cb.x + cb.width - 12 + 0.5 || n.box.b > cb.y + cb.height - 12 + 0.5);
-  assert.deepEqual(out.map((n) => n.key), [], 'Plán at depth 3 (22 nodes) at 240 px: every node fits (D-1031)');
+  // GL (BP-4; D-2956, D-2966): below a 260 px canvas only the height binds; the drawing may run past the canvas's sides.
+  const out = (await nodeGeometry(p2)).filter((n) => n.box.t < cb.y + 12 - 0.5 || n.box.b > cb.y + cb.height - 12 + 0.5);
+  assert.deepEqual(out.map((n) => n.key), [], 'Plán at depth 3 (22 nodes) at 240 px: every node fits the height (D-1031, D-2966)');
   const sc = (await markBoxes(p2, GP(p2))).find((b) => b.k === nfc(P.plan))?.scale ?? 999;
   assert.ok(sc <= 1.005, `the scale is at most 100 % (${sc})`);
   await p2.close();

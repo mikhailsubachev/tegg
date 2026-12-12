@@ -96,6 +96,8 @@ test('fr_grp_01_ac63_pan_and_zoom_by_touch', async ({ page }) => {
   // one-finger drags of (120, 80), on empty canvas and on Rozpočet's mark
   await tapNode(page, P.zapis);
   assert.ok(await sheetShows(page, 'Zápis z porady'), 'Zápis selected');
+  // GL (BP-7): Zápis now lies below the sheet's lift line, so D-3019 lifts the view while the sheet settles; wait for it.
+  await sleep(600);
   const sel = (await selection(page)).selected;
   for (const start of ['empty', 'Rozpočet'] as const) {
     const before = await markRects(page);
@@ -276,7 +278,11 @@ test('fr_grp_03_ac11_tap_selects_and_shows_the_sheet', async ({ browser }) => {
     assert.equal(await callCount(core, 'nav_opened', from), 0, `${how}: nav_opened uncalled`);
     assert.equal((await camera(page))!.zoom, z, `${how}: the scale unchanged`);
     const sel = await selection(page);
-    const zc = centreOf(await markRect(page, P.zapis));
+    // GL (BP-5): Zápis may sit at the sheet's top edge, where one finger of the two would land on the sheet; a drag first
+    // lifts it 60 px above the sheet (a drag changes no selection, AC-63).
+    const sheetTop = (await previewSheet(page).boundingBox())?.y ?? Infinity;
+    let zc = centreOf(await markRect(page, P.zapis));
+    if (zc.y > sheetTop - 60) { await drag(page, { x: zc.x, y: zc.y - 40 }, 0, sheetTop - 60 - zc.y); zc = centreOf(await markRect(page, P.zapis)); }
     await pressAt(page, zc.x, zc.y, 800);
     assert.deepEqual(await selection(page), sel, `${how}: a long press of 800 ms on Zápis changes nothing`);
     await twoFingerTap(page, zc);
@@ -313,15 +319,18 @@ test('fr_grp_03_ac12_tap_hits_the_nearest_mark_within_24_px', async ({ page }) =
     if (n !== 0) await zoomTimes(page, n > 0 ? 'Zoom in' : 'Zoom out', Math.abs(n));
     const cb = (await canvasBox(page).first().boundingBox())!;
     const mid = { x: cb.x + cb.width / 2, y: cb.y + cb.height / 5 };
-    for (let i = 0; i < 8; i++) {
-      const gc = centreOf(await markRect(page, P.graf));
-      const dx = mid.x - gc.x, dy = mid.y - gc.y, d = Math.hypot(dx, dy);
-      if (d <= 8) break;
-      const k = Math.min(1, 150 / d);
-      await drag(page, { x: cb.x + cb.width / 2, y: cb.y + cb.height / 2 }, dx * k, dy * k);
-      await sleep(150);
-    }
-    await sleep(200);
+    const panTo = async (key: string) => {
+      for (let i = 0; i < 8; i++) {
+        const gc = centreOf(await markRect(page, key));
+        const dx = mid.x - gc.x, dy = mid.y - gc.y, d = Math.hypot(dx, dy);
+        if (d <= 8) break;
+        const k = Math.min(1, 150 / d);
+        await drag(page, { x: cb.x + cb.width / 2, y: cb.y + cb.height / 2 }, dx * k, dy * k);
+        await sleep(150);
+      }
+      await sleep(200);
+    };
+    await panTo(P.graf);
     if (target === 0.5) {
       // D-3037 (AC-Test-Change, approved by the owner): at 50 % Graf's neighbours crowd it on every side, so the point
       // 20 px below Graf's mark selects whichever mark is nearest within 24 px (none: nothing).
@@ -342,6 +351,8 @@ test('fr_grp_03_ac12_tap_hits_the_nearest_mark_within_24_px', async ({ page }) =
       assert.deepEqual((await selection(page)).selected, [], `${how}: a tap 30 px off selects nothing and clears the selection`);
     }
     // a point whose nearest mark is Jana's (picked from the DOM's rectangles): 10 px off Jana towards Rozpočet
+    // GL (BP-6): with Graf panned to the top fifth Jana may be off the canvas; pan Jana there first.
+    await panTo(P.jana);
     const rects = await markRects(page);
     const jana = rects.find((m) => m.key === nfc(P.jana))!.rect;
     const roz = rects.find((m) => m.key === nfc(P.rozpocet))!.rect;

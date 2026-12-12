@@ -895,7 +895,8 @@ test('fr_syn_06_ac38_graph_tour_writes_nothing', async ({ page }) => {
   await click(allBtn(page), 'All');
   await click(sizeBox(page), 'Size nodes by links');
   await click(zoomIn(page), 'Zoom in'); await click(zoomOut(page), 'Zoom out'); await click(fitBtn(page), 'Fit');
-  for (const k of [P.rozpocet, 'tag:účty', 'tag:nápad', P.den, P.graf]) await clickNode(page, k);
+  // GL (BP-3): the ring is smaller, so a node's popover may cover the next node; Esc closes it before each click.
+  for (const k of [P.rozpocet, 'tag:účty', 'tag:nápad', P.den, P.graf]) { await page.keyboard.press('Escape'); await clickNode(page, k); }
   await click(centerHereBtn(page), 'Center graph here');
   await page.keyboard.press('Meta+BracketLeft');
   await page.keyboard.press('Meta+BracketRight');
