@@ -2034,7 +2034,7 @@ All accepted as recommended on 2026-12-11 ("Accept all"): AP-2325…AP-2333 are 
 
 ## Points for the owner (part six, tags as nodes; AP-2334…AP-2340)
 
-Open. D-2981…D-2984 settle the shape, the colour and the label text; these points are what they leave open.
+Decided 2026-12-12: the owner accepted every point as recommended (D-2985…D-2991, BRD v1.408). D-2981…D-2984 settle the shape, the colour and the label text; these points are what they leave open.
 
 | # | Issue | Recommendation | Alternatives | Affects |
 | --- | --- | --- | --- | --- |

@@ -294,7 +294,7 @@ Owner, 2026-10-29, AP-851…AP-866 as proposed. They amend the sections above wh
 6. **D-999** `GraphResult.depth_totals: Vec<usize>` / `depthTotals: number[]`: the filtered total per depth, centre included, for `Depth <d−1> · <m>`.
 7. **D-1000** `CentreInTrash`'s title travels in `IpcError.name`.
 8. **D-1001** `data-a` / `data-b` are sort keys (§1.6); `data-kinds` is space-separated.
-9. **D-1002** DOM: type checkbox name `<Plural> <count>`; tag node name `#<name>, Tag`; `data-swatch="pill"` on the Tag row; labels are SVG `<text>`; objects `circle`, pills `rect`; `data-icon` on the node or a descendant.
+9. **D-1002** DOM: type checkbox name `<Plural> <count>`; tag node name `#<name>, Tag`; `data-swatch="pill"` on the Tag row; labels are SVG `<text>`; objects `circle`, pills `rect`; `data-icon` on the node or a descendant. *(Superseded for tag nodes by §21.12 (D-2981…D-2991): no pill and no `data-swatch="pill"`, §21.12.4, §21.12.6.)*
 10. **D-1003** the test build writes `graph-centre:<path>` for the NFR-PERF-11 centre; the L1 layout bench uses a 150-node hub-shaped result.
 11. **D-1004** FR-GRP-01 AC-13's external renames change the title (centre) or rewrite the links (drawn node).
 12. **D-1005** `index:progress` ends with `state: 'done'` (ms2-shell), not `ready`.
@@ -1108,6 +1108,10 @@ export function highlightSets(n: NodeKey | null, model: GraphModel): { nodes: Se
 `mode: MarkMode`, and `size` comes from `markSize(step, markMode(result.nodes.length))` (no more depth-based sizes, no
 panel scale: D-2851). `sizeStep(degree)` (D-975 bands) is unchanged. `labelVisible` is removed.
 
+*Superseded for tag nodes by §21.12 (D-2981…D-2991): `Shape` loses `'pill'`, `PILL_HEIGHT`, `pillOf` and `HOVER_RING.pill` go, `shapeOf` returns the mode for
+every node, `markBox` is the R242 size for every node, `hoverRing` takes `tile` or `dot` only; `tagColour`, `markPaint`
+are new (§21.12.2).*
+
 #### 19.4.2 New pure module `graph/labels.ts` (L1, L2; R243; D-2832, D-2836, D-2848, D-2849)
 
 ```ts
@@ -1138,6 +1142,9 @@ synchronous and runs before the frame is painted (a layout effect), so a hover s
 Font size and the halo stay 11.5 px and 3.5 px **on screen**: `font-size` and `stroke-width` of a label are set to
 `11.5 / zoom` and `3.5 / zoom` layout units (the content group is scaled by the zoom), so FR-GRP-05 AC-9 (1) reads
 `font-size × zoom = 11.5`. The gap below the mark is `4 / zoom` (4 px on screen; FR-GRP-05 AC-3's rule kept).
+
+*Superseded for tag nodes by §21.12 (D-2981…D-2991): `labelRanks` ranks every node, tag nodes included; `labelText(node)` is the label's text for every node
+(`#name` for a tag, cut with the `#` counted) (§21.12.3).*
 
 #### 19.4.3 `layout.ts` (R245; D-2835, D-2852, D-2853; D-913)
 
@@ -1185,6 +1192,9 @@ export function layout(model: GraphModel, size, previous?, opts?): Map<NodeKey, 
 - The hover ring per `hoverRing(shape, box)`: `rect[data-hover-ring]` for tiles and pills, `circle[data-hover-ring]` for
   dots, `stroke: var(--hl)`, 2.5 px, `pathLength=100`, the existing animation (FR-LNK-12 AC-22).
 
+*Superseded for tag nodes by §21.12 (D-2981…D-2991): no pill; a tag node is drawn by the tile and dot rules above in its own colour or neutral, with a
+`[data-graph-label]` reading `#name`; `scale` stays for the panel's chrome only (§21.12.4, §21.12.5).*
+
 #### 19.4.5 `GraphFilters.tsx`, `GraphPage.tsx`, `GraphPanel.tsx`, `PresetControl.tsx`, `presets.ts`, `viewState.ts`
 
 | Module | Change |
@@ -1196,6 +1206,8 @@ export function layout(model: GraphModel, size, previous?, opts?): Map<NodeKey, 
 | `presets.ts` | `isModified(view, preset)` compares hidden types only (FR-GRP-02 AC-38 (3)); `applyPreset(view, preset)` returns `{ …view without hiddenKinds and view, hiddenTypes, preset }` (Default: `hiddenTypes: []`, no `preset`). |
 | `viewState.ts` | `KIND_KEYS`, `kindsOf` removed; `nextGraphState(prev, patch)` added (§19.5). |
 | `panelModel.ts` | `PANEL_SCALE` keeps only `pill: 22`, `pillFont: 11`; `panelState` drops nothing (its `allHidden` is the type case); `panelFit` unchanged (12 px margin, ≤ 100 %, ≥ 25 %). |
+
+*Superseded for tag nodes by §21.12 (D-2981…D-2991): `PANEL_SCALE` is removed; `GraphFilters.tsx`'s Tag row draws a type swatch (§21.12.6, §21.12.10).*
 
 #### 19.4.6 Removed
 
@@ -1272,6 +1284,9 @@ pub enum PresetOp {
 
 Removed: `group` `View` and its buttons, `tree` `Local graph as a list` and every `treeitem` / `data-graph-row`, the
 `Connections` fieldset and its checkboxes (`data-command="graph.kind.*"`).
+
+*Superseded for tag nodes by §21.12 (D-2981…D-2991): `data-shape` is `tile` or `dot` only, `[data-node-mark]` a tile's `g` or a dot's `circle` for every node,
+and every node, tag nodes included, holds one `[data-graph-label]` (§21.12.4).*
 
 ### 19.8 Commands and strings (R246; FR-UX-03 AC-64, NFR-OTH-02 AC-31)
 
@@ -1630,6 +1645,8 @@ label's font in a browser; `0.55 em` per UTF-16 unit without a DOM), so layout a
 keeps exporting `nodeBox`, `screenExtent` and `shapeHalf` (android-graph's FR-GRP-01 AC-64 test imports them); `nodeBox`
 becomes `footprint` re-exported under its old name.
 
+*Superseded for tag nodes by §21.12 (D-2981…D-2991): a tag's footprint is an object's, its `lw` from `labelText` (§21.12.7); no footprint has `lw` 0.*
+
 #### 20.4.2 `layout()`
 
 ```ts
@@ -1644,6 +1661,8 @@ export function layout(model: GraphModel, size: { width: number; height: number 
   opts?: LayoutOpts): Map<NodeKey, Point>;   // positional signature unchanged; positions in canvas coordinates
 // Unchanged exports for `layoutAmong.ts` (GR-2, views part seven): `ringRadius`, `RING_MIN`, `seeded`, `separate`, `Point`, `SimNode`.
 ```
+
+*Superseded for tag nodes by §21.12 (D-2981…D-2991): `scale` sets the room's margin only; marks are the same at both scales (§21.12.1).*
 
 Callers: `GraphPage` `layout(model, size, keep, {})` (full, margin 24); `GraphPanel` `layout(model, size, keep,
 { distance: 72, charge: -150, scale: 'panel' })` (margin 12); the phone `layout(model, size, keep)` unchanged (it gets
@@ -1923,7 +1942,8 @@ D-2960…D-2968 (BRD v1.402). No board: GL changes where nodes are placed, not h
 **Souhvězdí** and **Přístav** (its README), and the golden file of §21.8.
 
 **Status: approved** (CP-1…CP-4 → D-2969…D-2972, BRD v1.403, owner 2026-12-11: "Accept all"); before: CP-1…CP-4 (§21.11) open; each section that depends on one follows its recommendation and names
-it. Where this section and the ACs disagree, the ACs win and this section is corrected first.
+it. **§21.12** (tags as nodes, D-2981…D-2991, added 2026-12-12) is approved (CP-5…CP-7 → D-2992…D-2994); it changes how tag
+nodes look, so "no board … not how they look" and §21.6's "no change to … marks" hold for object nodes only. Where this section and the ACs disagree, the ACs win and this section is corrected first.
 
 GL adds **no IPC command, no event, no string and no stored state**, and writes nothing: positions are computed and
 stored nowhere (FR-GRP-01 AC-72 (5)). It changes two pure modules (`graph/room.ts`, `graph/layout.ts`), one data
@@ -2228,7 +2248,8 @@ contract's (tunable without an owner decision as long as §21.4.5 holds): `RING_
   (± 2), read from `[data-graph-canvas]`; the test prints the size reached. L6 uses the tallest window the screen allows.
 - **No change** to `labels.ts`, marks, edges, input, previews, filters, states, `viewState.ts`, `ui-state.json`,
   commands, strings, `GraphCanvas`'s exports (`nodeBox`, `screenExtent`, `shapeHalf`), the phone's rotation rule
-  (D-3014, D-3026) or `layoutAmong.ts`.
+  (D-3014, D-3026) or `layoutAmong.ts`. *Superseded for tag nodes by §21.12 (D-2981…D-2991): `labels.ts`, `marks.ts`, the tag nodes' marks and labels, the
+  Types legend's Tag row and `EXPOSED` change (§21.12.10); the rest of this bullet holds.*
 
 ### 21.7 Fixtures and test hooks
 
@@ -2288,7 +2309,8 @@ trailer.
 | L5 | `app/webkit/graph_gl_layout.ac.test.ts` | FR-GRP-01 AC-74 (1), (2), (5), AC-75 (1)…(6), AC-76 (5), AC-77 (1)…(6), AC-79 (1)…(5) in the full view, the panel at 240, 288 and 480 px and the tall panel; FR-GRP-05 AC-16 |
 | L5p | `app/webkit/phone_graph_gl.ac.test.ts` | FR-GRP-01 AC-74 (1), AC-75 (phone sizes), AC-77 (b), (c), (4), AC-80 |
 | L6 | `app/e2e/graph_gl.ac.test.ts` | FR-GRP-01 AC-74 (1) (panel, full view), AC-77 (full view, from the accessibility frames), AC-79 (1) (helper process); NFR-PERF-11 AC-6 (2) (Souhvězdí reported) |
-| LA | `app/e2e-android/android_graph.ac.test.ts` (a new case) | FR-GRP-01 AC-80 on the `pixel_7` AVD |
+| LA | `app/e2e-android/android_graph.ac.test.ts` (a new case) | FR-GRP-01 AC-80 on the `pixel_7` AVD (built as the new file `app/e2e-android/android_graph_gl.ac.test.ts`) |
+| L1…LA | tags as nodes | §21.12.11: `app/test/graph_gl_tags.ac.test.ts`, `app/webkit/graph_gl_tags.ac.test.ts`, `app/webkit/phone_graph_gl_tags.ac.test.ts`, `app/e2e/graph_gl_tags.ac.test.ts`, `app/e2e-android/android_graph_gl_tags.ac.test.ts` (CP-7) |
 | manual | `qa/manual/gl.md` | FR-GRP-05 AC-17 (the owner's check on 0.14.0) |
 
 Every file falls under an existing step (`app-ui-test`, `app-webkit`, `app-e2e`, the Android e2e step) except as CP-4
@@ -2307,7 +2329,7 @@ re-run unchanged and reported in the build's decision.
 | `app/test/graph-data.ts`, `app/webkit/graph-helpers.ts`, `app/e2e/helpers/` | §21.7 helpers |
 | `app/scripts/gen-layout-0131.mjs` | new, §21.8 (committed with this contract) |
 | `qa.config.json`, `app/vitest.config.ts` | only if CP-4 is decided (a) |
-| unchanged | `layoutAmong.ts`, `ViewGraph.tsx`, `labels.ts`, `marks.ts`, `graphModel.ts`, `viewState.ts`, `panelModel.ts`, the Rust core |
+| unchanged | `layoutAmong.ts`, `ViewGraph.tsx`, `labels.ts`, `marks.ts`, `graphModel.ts`, `viewState.ts`, `panelModel.ts`, the Rust core (for tags as nodes: `labels.ts`, `marks.ts`, `panelModel.ts`, `GraphCanvas.tsx`, `GraphFilters.tsx` change, §21.12.10) |
 
 Existing tests change per graph.md part six's table "Existing criteria GL retires or changes" (tests by layer), each in
 a build commit with the trailer (D-2959):
@@ -2336,3 +2358,259 @@ footprints, which implies it; in D-2960's growth step the radius that grows is t
 capped, the one the aspect step shortened); a kept deeper node's "8 px from every ring footprint" is the footRect box
 gap; the hub ring isn't applied on a layout that keeps nodes; the golden file is generated from a pinned commit by a
 committed script rather than recorded by hand, and is committed with this contract rather than with the red tests.
+
+### 21.12 Tags as nodes (R260; D-2981…D-2991, BRD v1.407, v1.408)
+
+Interfaces of GL's "tags as nodes" for the test author (D-61) and the build. ACs: `docs/acceptance/graph.md` part six,
+sub-section "Tags as nodes (D-2981…D-2984)": R260, FR-GRP-08 AC-8…AC-11, FR-GRP-01 AC-85, FR-LNK-12 AC-26, FR-TAG-05
+AC-10, FR-UX-05 AC-38, and the table "Tags as nodes: criteria and tests it changes" (D-2991). Decisions: D-2981…D-2984
+(the owner's L6 run of GL), D-2985…D-2991 (AP-2334…AP-2340). No new board: a tag node is drawn as boards
+`GraphRedesign` C1…C3 draw an object node. Fixture `tests/fixtures/vaults/graph/` (unchanged) and the runtime note
+**Dlouhý štítek** (§21.12.9).
+
+**Status: approved, 2026-12-12**: the owner accepted CP-5…CP-7 as recommended (D-2992…D-2994, BRD v1.409) (§21.12.12). Each part that depends on one follows its recommendation and names
+it. Where this section and the ACs disagree, the ACs win and this section is corrected first.
+
+Tags as nodes add **no IPC command, no event, no string, no stored state and no vault write**. The index, the result
+(`GraphNodeDto.color`, `tagKey`, `title`, `degree`) and the accessible names and descriptions (R121, FR-UX-08 AC-34,
+android-graph.md FR-UX-08 AC-39) are unchanged. They change three pure modules (`graph/marks.ts`, `graph/labels.ts`,
+`graph/room.ts`), the canvas (`GraphCanvas.tsx`), the legend (`GraphFilters.tsx`), CSS, and the built bundle's
+`EXPOSED` list. The full view, the panel and the phone draw tags through the same `GraphCanvas`, so one change covers
+all three (D-2981); `PhoneGraphPage.tsx`, `GraphSheet.tsx`, `graphTouch.ts` and `graphNames.ts` don't change. The
+type-page Graph display draws no tag nodes (D-2841): `ViewGraph.tsx`, `layoutAmong.ts` unchanged.
+
+#### 21.12.1 What this section supersedes
+
+| Place | Now |
+| --- | --- |
+| §12 item 9 (D-1002) "`data-swatch="pill"` on the Tag row", "pills `rect`" | §21.12.6: no `data-swatch="pill"`; every row's swatch `data-swatch="type"`; a tag's mark is a tile's `g` or a dot's `circle` |
+| §17.10 D-1152 "8 px wider than a tag pill" | §21.12.5: the hover ring on a tag node is an object's (10 px wider than its tile or dot) |
+| §19.4.1 `Shape` with `'pill'`, `PILL_HEIGHT`, `HOVER_RING.pill`, `shapeOf` "tag nodes `'pill'` at every count", `markSize` / `markBox` "a pill's width from its text", `hoverRing` "a rounded rectangle (pill)"; `marks.ts`'s `pillOf` | §21.12.2 |
+| §19.4.2 `labelRanks` "of every object node; tag pills have none (D-2850)" | §21.12.3: every node, tag nodes included; `labelText` |
+| §19.4.3 `ringRadius` "pills included" | read without pills (`layoutAmong.ts` only; no tag nodes there) |
+| §19.4.4 "pill as today", "`[data-graph-label]` per object node", "`scale` … stays for the pill height (26 / 22)", the hover ring "for tiles and pills" | §21.12.4, §21.12.5 |
+| §19.4.5 `panelModel.ts` "`PANEL_SCALE` keeps only `pill: 22`, `pillFont: 11`"; `GraphFilters.tsx`'s Tag row | §21.12.6, §21.12.10: `PANEL_SCALE` removed; the Tag row's type swatch |
+| §19.7 `data-shape="tile\|dot\|pill"`, `[data-node-mark]` "`rect` (tile, pill)", `[data-graph-label]` "one per object node" | §21.12.4 |
+| §19.12 CP-2's closing sentence "`scale` stays on the canvas only for the pill height and the panel chrome" | `scale` stays for the panel chrome and the room's margin only |
+| §20.4.1 `Footprint.lw` "0 for a tag pill", `labelRect` "empty (l = r) for a pill" | §21.12.7: a tag's footprint is an object's |
+| §20.4.2 `LayoutOpts.scale` "marks' scale (pill heights)" | the room's margin (`ROOM_MARGIN[scale]`) only; marks are the same at both scales (D-2851, D-2982) |
+| §21.6 "No change to `labels.ts`, marks, …" | §21.12.10: `labels.ts`, `marks.ts`, `room.ts`'s `footprint` and `GraphCanvas.tsx`'s tag branch change; the rest of §21.6 holds |
+| §21.9 LA row "`app/e2e-android/android_graph.ac.test.ts` (a new case)"; graph.md part six "Real-app tests", last bullet, and "Test files" (L6, LA as new cases in existing files) | §21.12.11 (CP-7): new files |
+| android-graph.md §4.2 "tag pills included" (the hit marks) and §8.3 "pills 26 px" | every node's `[data-node-mark]`, tag tiles and dots included; no pill (the hit rule and HIT_RADIUS unchanged) |
+
+#### 21.12.2 `graph/marks.ts` (pure; L1)
+
+```ts
+export type MarkMode = 'tile' | 'dot';
+export type Shape = 'tile' | 'dot';                                  // 'pill' goes (D-2981)
+export const HOVER_RING = { tile: 5, dot: 5, width: 2.5 } as const;  // `pill: 4` goes (FR-LNK-12 AC-26)
+/** D-707: the eight colour keys a tag may carry (the type palette's keys). */
+export const TAG_COLOURS = ['gray', 'blue', 'green', 'orange', 'purple', 'red', 'teal', 'yellow'] as const;
+export type TagColour = (typeof TAG_COLOURS)[number];
+
+/** Every node follows the mode, tag nodes included (R260 Shape): `mode` itself. Signature kept. */
+export function shapeOf(node: GraphNodeDto, mode: MarkMode): Shape;
+/** R242 for every node: `{ w: n.size, h: n.size }`. `scale` is kept in the signature and has no effect (D-2851). */
+export function markBox(n: ModelNode, scale: 'full' | 'panel'): { w: number; h: number };
+/** Unchanged rule, now on a tag's tile or dot too: a dot's radius, a tile's circumscribed radius, + MARK_GAP / √2. */
+export function collideRadius(n: ModelNode, scale: 'full' | 'panel'): number;
+/** D-2854 without the pill row: a rounded square (rx TILE_RADIUS + 5) around a tile, a circle around a dot.
+ *  Any other `shape` value throws a `RangeError` (FR-LNK-12 AC-26's L1 "takes `tile` or `dot` only"). */
+export function hoverRing(shape: Shape, box: { w: number; h: number }): { kind: 'rect' | 'circle'; w: number; h: number; rx: number };
+
+/** R260 Colour (D-2983, D-2986): the tag's colour key when `node.color` is exactly one of TAG_COLOURS, else null
+ *  (no colour, an unknown value such as `magenta`, a virtual tag). Never the Tag type's `color`. null for an object. */
+export function tagColour(node: GraphNodeDto): TagColour | null;
+
+/** The CSS values a node is drawn with, as `var(--…)` strings (FR-UX-05 AC-5: tokens only). */
+export type MarkPaint = {
+  tileFill: string;    // tile `rect` fill
+  tileStroke: string;  // tile `rect` stroke (1.5 px)
+  icon: string;        // the tile's icon colour, and the hover label's icon colour in dot mode
+  dot: string;         // dot `circle` fill
+  label: string;       // `[data-graph-label]` fill at the node's depth
+};
+/** R242, R243, R260. An object: c = `typeColour` (the caller passes it); `--type-<c>-bg`, `--type-<c>` ×3; label
+ *  `--text` at depth 0–1, `--muted` deeper. A tag with c = tagColour(node): `--type-<c>-bg`, `--type-<c>` ×3, label
+ *  `--type-<c>` at every depth (D-2987); neutral (c null): `--hover`, `--muted` ×3, label `--muted` (D-2986).
+ *  For a tag `typeColourKey` is ignored (FR-GRP-08 AC-9 (3): the Tag type's `color: green` or `red` never shows). */
+export function markPaint(node: GraphNodeDto, typeColourKey: string): MarkPaint;
+```
+
+- **Removed**: `PILL_HEIGHT`, `pillOf`, the `'pill'` member of `Shape` and `HOVER_RING.pill`.
+- **Unchanged**: `MARK_MODE_LIMIT`, `TILE`, `DOT`, `CENTRE_RING`, `EDGE`, `DIM_OPACITY`, `MARK_GAP`, `TILE_RADIUS`,
+  `markMode` (tag nodes still count toward the 14, D-2850's count, FR-GRP-08 AC-8 (6)), `markSize`, `edgeTier`,
+  `edgeKey`, `highlightSets`.
+- `graphModel.buildModel` keeps its signature; a tag node's `step` and `size` follow the object rule (R260 Size: the
+  centre `centre`, else `sizeStep(degree)` with `Size nodes by links` on, `default` off; D-975 on the tag's vault-wide
+  degree), so a tag of degree 5 is `medium` (32 / 14) and of degree 20 `large` (36 / 18) (FR-GRP-08 AC-8 (4)).
+  `ModelNode`'s comments lose the pill.
+- An explicit `color: gray` is one of the eight (D-707): `--type-gray-bg` / `--type-gray`, not neutral. D-2986's
+  neutral tokens are for a tag without a usable colour only.
+
+#### 21.12.3 `graph/labels.ts` (pure; L1, L2)
+
+```ts
+/** R243 Text for every node (D-2984, D-2985): cutTitle(displayTitle(node), node.depth): an object's title, a tag's
+ *  `#` + display name (D-711), NFC, cut as a whole with the `#` counted (22 clusters at depth 0–1, 18 deeper). */
+export function labelText(node: GraphNodeDto): string;
+/** R243 ranks (1 = highest) of every node, tag nodes included (R260 Rank and plan). Steps and ties unchanged:
+ *  vault-wide degree descending, depth ascending, sort key (`tag:<key>` for a tag, §1.6). */
+export function labelRanks(input: RankInput): Map<NodeKey, number>;
+```
+
+- `cutTitle`, `LABEL`, `LABEL_CUT`, `tieOrder`, `labelPlan`, `RankInput` unchanged. `labelRanks` drops its
+  `typeKey !== 'tag'` filter; nothing else changes, so FR-GRP-08 AC-10 (4)'s order (Zápis 3, `#účty` 4, Jana 5,
+  Výdaje 6, `#finance` 7) follows from the existing ties.
+- The canvas's `always` set stays `[centre, hovered or focused]` (D-2883), so a tag centre's label and a hovered or
+  focused tag's label are always shown (FR-GRP-08 AC-10 (4)).
+- L1 and L2 call `labelText` for the expected text and cut; `displayTitle` (graphModel.ts) is unchanged.
+
+#### 21.12.4 DOM of a tag node (full view, panel, phone; R260 DOM; replaces §19.7's pill parts)
+
+One `GraphCanvas` branch draws every node; a tag node differs from an object node only in the attributes and paint
+below.
+
+| Element | Tag node |
+| --- | --- |
+| `g[data-graph-node]` | `data-type="tag"`, `data-tag-key="<key>"` (NFC, as today), **no** `data-path` (even when the tag has a Tag file), `data-node-key` (as today: the Tag file's `id`, else `tag:<key>`), `data-depth`, `data-size-step` (`centre\|small\|medium\|large\|default`), `data-shape="tile\|dot"`, `data-mode="tile\|dot"`, `data-selected`, `data-dimmed`, `role`, `aria-label` (`#Účty, Tag`), `aria-description` unchanged |
+| `[data-node-mark]` (tile) | `g.graph-mark-tile` holding `rect` (centred, `w` = `h` = the R242 size, `rx` 7, `fill` `tileFill`, `stroke` `tileStroke`, `stroke-width` 1.5) and one icon group (`color` `icon`) holding one `[data-icon="<Tag type icon>"]` (`chipIcon('tag')`: the Tag type's `icon`, `hash` in the fixture, `bookmark` after FR-GRP-08 AC-8 (5)'s edit), 16 px, 20 px for the centre |
+| `[data-node-mark]` (dot) | `circle.graph-mark-dot`, `r` = size / 2, `fill` `dot`, no icon |
+| `[data-centre-ring]` | on a tag centre, as on an object centre (`rect` around a tile, 3 px outside, `rx` 10; `circle` around a dot) |
+| `[data-selection-ring]`, focus ring, `[data-hover-ring]` | §21.12.5 |
+| `[data-graph-label]` | one per tag node: `g.graph-label` with `data-label-key`, `data-label-rank`, `data-label-shown`; `transform` below the mark as an object's (the mark's bottom, with the centre ring for a centre, + 4 px on screen); `font-size` 11.5 / zoom, `font-weight` 500 at depth 0–1, 400 deeper, `fill` = `label` (the tag's `--type-<c>` or `--muted` at every depth), `stroke` `var(--canvas)`, `stroke-width` 3.5 (the `<text>` 3.5 / zoom), `paint-order: stroke`; its `<text data-user-content>` reads `labelText(node)`. In dot mode on the hovered or keyboard-focused tag (never on touch: no pointer, `pointed` is null), an icon group (`color` = `icon`, `stroke: none`) with the Tag type's `[data-icon]`, 12 px on screen, before the text (D-2988); none in tile mode |
+
+Gone from every canvas: `rect.graph-pill`, `text.graph-pill-text`, `data-shape="pill"`, the pill's own
+`cutToWidth` text and its 26 / 22 px heights. CSS: `.graph-pill`, `.graph-pill-text`, `.graph-swatch.pill` and
+`.graph-swatch.pill::before` are removed from `styles.css`.
+
+#### 21.12.5 Rings on a tag node (FR-LNK-12 AC-26; D-2854's tile and dot rows)
+
+Exactly an object node's of the same shape: `[data-hover-ring]` from `hoverRing(shape, box)` (a `rect` 5 px outside a
+tile, `rx` 12; a `circle` 5 px outside a dot; `--hl`, 2.5 px, `pathLength=100`, the existing animation, drawn full at
+once under Reduce motion); `[data-selection-ring]` 3 px outside the mark (`rect` `rx` 10 or `circle`, `--hl` 1.5 px; not
+on the centre, whose `[data-centre-ring]` marks it); the keyboard focus ring 5.5 px outside the mark (plus the centre
+ring's 3 px on the centre). The pill branch's own rings go.
+
+#### 21.12.6 The legend's Tag row (`GraphFilters.tsx`; D-2989; CP-6)
+
+Every row of the Types fieldset (full view column, panel popover, phone sheet) draws one swatch
+`span.graph-swatch[data-swatch="type"][aria-hidden="true"]` holding the type's `[data-icon]` (12 px). The Tag row's is
+the same element with the icon `chipIcon('tag')` (CP-6) on D-2986's neutral colours: `background` `var(--hover)`,
+`color` and `border-color` `var(--muted)`. No element has `data-swatch="pill"` or the class `pill`. The rows' order,
+names (`Tags <n>`), checkboxes and commands are unchanged.
+
+#### 21.12.7 `graph/room.ts` (pure; L1; FR-GRP-01 AC-85)
+
+`footprint(n, scale)` has one rule for every node (the tag branch goes): `b = markBox(n, scale)`; `ring` = 3 + 1.5 for
+the centre, else 0; `w = b.w + 2·ring`, `top = bottom = b.h / 2 + ring`; `lw = textWidth(labelText(n.node), LABEL.font,
+depth ≤ 1 ? 500 : 400) + 2 × LABEL.halo` (> 0 for a tag); `lbelow = LABEL_BELOW`. So `labelRect` is never empty for a
+node with a title, and `footRect` = `markRect` ∪ `labelRect` for tags too. Every user of footprints (`ringRadii`,
+`naturalRadius`, `ringClear`, the caps, `cappedRoom`'s fill, `settle`, `keepable`, the hub ring, `nodeBox`,
+`screenExtent`, `fitCamera`, `panelFit`) then counts tag labels with no change of its own. The comments "0 for a tag
+pill" and "empty (l = r) for a pill" go; `labelRect`'s empty case stays for `lw ≤ 0` (no caller produces it after
+this change). `textWidth`, `LABEL_BELOW` and the rest of §20.4.1 / §21.2 unchanged.
+
+Consequences the tests rely on: FR-GRP-01 AC-78's golden file is unchanged (it holds no tag node); AC-76's heavy sets
+(drawn degrees) are unchanged; positions of graphs with tag nodes change, and every test that compares with
+`layout()` computes it on the new footprints (AC-80, AC-85 (2), (5)).
+
+#### 21.12.8 Live updates (FR-GRP-08 AC-9 (4), FR-GRP-01 AC-85 (5); CP-5)
+
+- A tag's colour or title change reaches the graph as today (`vault:changed` for `Tags/<name>.md`, re-query, FR-GRP-08
+  AC-5): the new result's `color` and `title` give the new paint and label; the graph writes nothing.
+- **Label-only updates keep positions (CP-5)**: `layoutWithInfo(model, size, previous)` keeps **every** position of
+  `previous` (± 0.01 px; no ring re-spacing, no simulation, `info` as for the previous positions' layout with
+  `fill: 'none'`) when the new model has exactly `previous`'s node keys, each at the same depth. Any other change keeps
+  §21.4.6's rule (a fresh ring for the new set, D-2958). A reload, a centre, depth, filter or size change lays out fresh
+  (AC-85 (5)'s "a reload … equal to `layout()` of the new result"). The same rule gives FR-GRP-01 AC-13's "Shrnutí →
+  `Souhrn` … its position stays".
+
+#### 21.12.9 Fixtures and test hooks
+
+- **Dlouhý štítek** (graph.md "Fixtures"; never committed): `Pages/Dlouhý štítek.md`, bytes (LF, one final newline):
+
+  ```
+  ---
+  type: page
+  tags: [rozpočtové-plánování-na-rok-2027]
+  ---
+  Souvisí s [[Plán čtvrtletí]].
+  ```
+
+  The NFD variant writes the `tags:` line's value in NFD bytes, the rest unchanged. Helpers: `app/test/graph-data.ts`
+  `dlouhyStitekFiles({ nfd?: boolean })` (path → text); `app/webkit/graph-helpers.ts` `writeDlouhyStitek(files, { nfd?
+  })` (into the fake core's files before the route opens); `app/webkit/phone-graph-helpers.ts` re-exports it for L5p.
+- **Tag type edits** (FR-GRP-08 AC-8 (5), AC-9 (3)): `setTagType(files, { icon?, color? })` in `graph-data.ts` and
+  `graph-helpers.ts` rewrites the `icon:` / `color:` line of `.tegg/types/tag.yml` in the copy (the fixture's file from
+  `new-empty`) before the vault opens.
+- **Tag colour edits** (AC-9 (4), AC-85 (5)): L5 `core.setFile('Tags/Účty.md', text)` (emits `vault:changed`), from the
+  fixture's text with only the `color:` or `title:` line changed or removed; `Green` on `tag/účty` through the tag
+  page's colour popover (`app/webkit/tags-helpers.ts` `swatch`).
+- **Node lookup**: `tagNode(page, key)` in `graph-helpers.ts` (`[data-graph-node][data-tag-key="<NFC key>"]`, scoped
+  to the full view or the panel like the existing finders), `tagLabel(page, key)` (its `[data-graph-label]` with shown,
+  rank, text and computed style), `tagMark(page, key)` (its `[data-node-mark]` box and computed fill / stroke). Existing
+  `markBox(page, title)` and `labelOf(page, title)` keep working for objects. Expected colours compare against
+  `src/theme/tokens.ts`'s values for the current theme (exposed), not literals.
+- **L6** (`TEGG_TEST=1`): the graph fixture as GL's L6 tests copy it; the `#Účty, Tag` and `Shrnutí, Page` frames from
+  the accessibility tree (keys only to Tegg, D-799).
+- **LA**: CDP on the `pixel_7` AVD as `android_graph_gl.ac.test.ts` does; no new helper beyond a selector.
+
+#### 21.12.10 Modules and the built bundle
+
+| Module | Change |
+| --- | --- |
+| `app/ui/src/graph/marks.ts` | §21.12.2: `Shape` without `pill`; `shapeOf`, `markBox`, `hoverRing` without the pill; `TAG_COLOURS`, `TagColour`, `tagColour`, `MarkPaint`, `markPaint` new; `PILL_HEIGHT`, `pillOf`, `HOVER_RING.pill` removed |
+| `app/ui/src/graph/labels.ts` | §21.12.3: `labelText` new; `labelRanks` ranks tag nodes |
+| `app/ui/src/graph/room.ts` | §21.12.7: `footprint` without the tag branch |
+| `app/ui/src/graph/graphModel.ts` | comments only (no pill) |
+| `app/ui/src/graph/GraphCanvas.tsx` | the `isTag` branch, `TAG_COLORS` and `cutToWidth` go; one branch draws every node with `markPaint` (objects: `markPaint(node, colourOf(typeKey))`) and `labelText`; tag nodes add `data-tag-key` and omit `data-path`; `CanvasScale`'s comment: the panel's chrome only. Exports (`nodeBox`, `screenExtent`, `shapeHalf`, `CanvasScale`, `View`, `NodeBox`, `GraphCanvas`) keep their signatures |
+| `app/ui/src/graph/layout.ts` | §21.12.8's label-only rule (CP-5) in `layoutWithInfo` |
+| `app/ui/src/graph/GraphFilters.tsx` | §21.12.6 |
+| `app/ui/src/graph/panelModel.ts` | `PANEL_SCALE` removed (no reader is left; android-graph's and the panel's tests don't import it) |
+| `app/ui/src/styles.css` | `.graph-pill`, `.graph-pill-text`, `.graph-swatch.pill`, `.graph-swatch.pill::before` removed |
+| `app/webkit/serve-built.ts` | `EXPOSED` gains `src/graph/labels.ts` and `src/graph/marks.ts` (L5 and L5p call `labelText`, `markPaint`, `tagColour` in the page; `graphModel.ts`, `layout.ts`, `room.ts`, `theme/tokens.ts`, `theme/contrast.ts` are already there) |
+| unchanged | `GraphPage.tsx`, `GraphPanel.tsx` (beyond CP-5, which lives in `layout.ts`), `app/ui/src/phone/*` (`PhoneGraphPage.tsx`, `GraphSheet.tsx`, `GraphFiltersSheet.tsx`, `graphTouch.ts`, `graphNames.ts`), `layoutAmong.ts`, `ViewGraph.tsx`, `viewState.ts`, `hover.ts`, `keyboard.ts`, `canvasInput.ts`, the catalog, the Rust core |
+
+#### 21.12.11 Test layout (graph.md part six, tags as nodes; CP-7)
+
+| Layer | File | Criteria |
+| --- | --- | --- |
+| L1 / L2 | `app/test/graph_gl_tags.ac.test.ts` | FR-GRP-08 AC-8 (1)…(4), (6) on the fixture's results and hand-built models (`shapeOf`, `markBox`, `markSize`, `buildModel` steps for degree 5 and 20), AC-9 (1)…(3) (`tagColour`, `markPaint`; the Tag type's colour ignored), AC-10 (1), (3) (`labelText`, the exact 22 / 18 cases, NFD), (4) (`labelRanks` with tags; L2: FR-GRP-05 AC-10's invariants on random models with tag nodes); FR-GRP-01 AC-85 (1), (2) (footprints; R257 on the listed rings and force layouts with the real d3-force), (5)'s L1 part (CP-5: a label-only `previous` keeps every position); FR-LNK-12 AC-26's L1 (`hoverRing`); FR-TAG-05 AC-10's token check (`theme/tokens.ts`, `theme/contrast.ts`) |
+| L5 | `app/webkit/graph_gl_tags.ac.test.ts` | FR-GRP-08 AC-8 (1)…(8), AC-9 (1)…(5), AC-10 (1)…(7), FR-GRP-01 AC-85 (3), (5), FR-LNK-12 AC-26, FR-TAG-05 AC-10 (axe, full view and panel), FR-UX-05 AC-38 (the full view and the panel) |
+| L5p | `app/webkit/phone_graph_gl_tags.ac.test.ts` | FR-GRP-08 AC-11 (1)…(4), FR-UX-05 AC-38 (the phone at 412 × 915) |
+| L6 | `app/e2e/graph_gl_tags.ac.test.ts` (new file, CP-7) | FR-GRP-08 AC-8 (9) |
+| LA | `app/e2e-android/android_graph_gl_tags.ac.test.ts` (new file, CP-7) | FR-GRP-08 AC-11 (5) |
+
+Every file falls under an existing step (`app-ui-test`, `app-webkit`, `app-e2e`, the Android e2e step: they list
+`*.ac.test.ts` by glob); no `qa.config.json` change, `tools/qa/CONTRACT.md` unchanged. Test names are the ACs' (one
+test per criterion and layer, e.g. `fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot` in L1 and L5). Each red test first
+requires something only this change adds (a tag node with `data-shape="tile"` or a `[data-graph-label]`, or
+`labelText` / `markPaint` exported), as D-1111.
+
+Existing tests change per graph.md part six's table "Tags as nodes: criteria and tests it changes", each in a build
+commit with the trailer (D-2991):
+
+`AC-Test-Change: slice GL draws tags as tiles and dots with a coloured #name (D-2981…D-2984); approved-by: owner`
+
+The test author confirms the list with `./verify coverage` before the build. Two details of listed tests:
+`app/test/graph_gr_model.ac.test.ts` `fr_grp_05_ac7_…` imports `PILL_HEIGHT`, which goes (§21.12.2); and
+`app/webkit/graph.ac.test.ts` `fr_grp_05_ac2_filter_list_is_the_legend` lists the Types group's `[data-icon]` values,
+to which the Tag row now adds its icon at the Tag row's place.
+
+#### 21.12.12 Contract points (tags as nodes; open)
+
+| # | Issue | Options | Recommendation |
+| --- | --- | --- | --- |
+| CP-5 | **A label-only live update and the ring.** FR-GRP-01 AC-85 (5) wants every position kept (± 0.5 px) when `#Účty`'s title becomes `Účty a platby` (Plán at depth 1, a ring of 10), and FR-GRP-01 AC-13 the same for Shrnutí → `Souhrn`. But §21.4.6 (D-2958, D-2962) gives a live update up to 14 drawn nodes **always** a fresh layout's ring, and the natural radius now depends on the tag's label width (§21.12.7), so a longer `#Účty a platby` can change `r` and move every ring node; AC-85 (5)'s "a reload then draws `layout()` of the new result" would then differ from the kept positions only through that radius. | (a) When the new model has exactly `previous`'s node keys at the same depths (only texts, colours, degrees or edges changed), every position of `previous` is kept; any change of the node set keeps §21.4.6 (§21.12.8). Labels that now meet are hidden by R243's rule until a fresh layout. (b) Keep §21.4.6 for every live update: the ring is re-spaced on the new labels' radius; AC-85 (5) and AC-13's "position stays" change to "equal to `layout()` of the new result" (an AC change). | **(a)**: it is what both criteria say, D-2958 speaks of a ring "for the new count", and a rename shouldn't move the whole picture. |
+| CP-6 | **The legend's Tag swatch icon.** D-2989 says "the `hash` icon … like the other type rows"; the other rows draw their type's `icon` (`chipIcon(key)`), and FR-GRP-08 AC-8 (5) changes the Tag type's icon to `bookmark`, after which the tiles show `bookmark`. | (a) The Tag type's icon (`chipIcon('tag')`), `hash` by default and in the fixture, `bookmark` after AC-8 (5)'s edit: the legend matches the tiles. (b) Always `hash`, whatever the Tag type's `icon`. | **(a)**: "like the other type rows", and a legend that shows what the canvas draws. |
+| CP-7 | **Where the L6 and LA cases live.** graph.md part six ("Test files", "Real-app tests") puts FR-GRP-08 AC-8 (9) into `app/e2e/graph_gl.ac.test.ts` and AC-11 (5) into `app/e2e-android/android_graph.ac.test.ts`; both are committed AC test files, so a new case there is an AC-test change, and D-2991's list doesn't name those cases. GL's own LA case (FR-GRP-01 AC-80) lives in `android_graph_gl.ac.test.ts`, not in `android_graph.ac.test.ts` as §21.9 says. | (a) New files `app/e2e/graph_gl_tags.ac.test.ts` and `app/e2e-android/android_graph_gl_tags.ac.test.ts`, run in the same `app-e2e` and Android e2e steps as GL's; no existing file changes. (b) New cases in the named files, under D-2991's trailer. | **(a)**: red tests stay additions, as the other layers' new files, and no AC-test change is needed for them. |
+
+Contract choices (no owner decision needed): one canvas branch for every node, so a tag node can't drift from an
+object node's DOM; `markPaint` and `tagColour` are the single source of a node's colours, pure, so FR-GRP-08 AC-9 has
+an L1 part; `labelText` is the single source of a label's text, used by the canvas and `footprint`, so layout and
+drawing agree; `shapeOf`, `markBox`, `collideRadius`, `footprint` keep their `scale` parameter without effect so callers
+and kept tests compile; `hoverRing` throws on a removed shape; `data-swatch="type"` on every Types row (one selector for
+the legend's swatches, the Tag row found by its checkbox's name); an explicit `color: gray` tag is drawn in the type
+palette's grey (D-707's eight colours), D-2986's neutral tokens being for tags without a usable colour; `PANEL_SCALE`
+is removed rather than left empty.
