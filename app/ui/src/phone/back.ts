@@ -35,7 +35,16 @@ export function systemBack(): boolean {
   }
   // Slice AND-3 (android-edit §10.6, CP-10): unsaved edits wait for a choice in the merge banner or the deleted alert.
   if (focusBlockingAlert()) return true;
+  commitFocusedProperty();
   return backFn ? backFn() : false;
+}
+
+/** Slice AND-6 (android-note-tabs §5, FR-EDT-07 AC-28): a value typed into a property field commits on blur; leaving
+ *  the note by Back removes the field without a blur, so it is blurred first and the leaving note's flush writes it. */
+export function commitFocusedProperty(): void {
+  if (typeof document === 'undefined') return;
+  const a = document.activeElement as HTMLElement | null;
+  if (a && a.matches('input, textarea, [contenteditable="true"]') && a.closest('[data-attribute-panel]')) flushSync(() => a.blur());
 }
 
 /** Focuses the merge banner or the deleted alert when one is shown; true when it did. */

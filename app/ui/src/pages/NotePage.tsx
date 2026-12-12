@@ -30,7 +30,7 @@ import { clearAlerts } from '../convert/alerts';
 import { PageAlerts } from '../convert/PageAlerts';
 import { Properties } from '../read/PropertiesStrip';
 import { freshTabState, NoteTabsBar, noteTabHooks, type NoteTabState, type PhoneTabsHost } from '../phone/NoteTabs.tsx';
-import { noteTabsFor, type LinksTab as LinksSub, type NoteTab } from '../phone/noteTabs';
+import { graphTabCommand, noteTabsFor, type LinksTab as LinksSub, type NoteTab } from '../phone/noteTabs';
 import { PropertiesTab } from '../phone/PropertiesTab';
 import { OutlineTab } from '../phone/OutlineTab';
 import { LinksTab } from '../phone/LinksTab';
@@ -383,6 +383,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
       if (m) { selectTab.current(m[1] as NoteTab, 'page'); return true; }
       if (id === 'phone.links.backlinks' || id === 'phone.links.related') { selectLinks(id === 'phone.links.related' ? 'related' : 'backlinks'); return true; }
       if (id === 'phone.graph.fullScreen') { phoneTabsRef.current?.graph.fullScreen(live.current.path); return true; }
+      if (/^graph\.(depth[123]|recenter)$/.test(id) && graphTabCommand.run) return graphTabCommand.run(id);
       return false;
     };
     noteTabHooks.state = state;

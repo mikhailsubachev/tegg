@@ -34,6 +34,10 @@ export function outlinePageRows(headings: readonly OutlineHeading[]): { index: n
   return outlineTree(headings).map((n, i) => ({ index: i, depth: n.depth - 1, text: n.text }));
 }
 
+/** §8.2, FR-UX-03 AC-70: the shown Graph tab's control commands (`graph.depth1…3`, `graph.recenter`), set while the
+ *  tab is mounted (it is mounted only while shown); null otherwise. */
+export const graphTabCommand: { run: ((id: string) => boolean) | null } = { run: null };
+
 /** §3.6, §8.1: the tab commands in order. */
 export const NOTE_TAB_COMMANDS: readonly string[] = [
   'phone.tab.note', 'phone.tab.properties', 'phone.tab.outline', 'phone.tab.links', 'phone.tab.graph',

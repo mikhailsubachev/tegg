@@ -4,7 +4,7 @@
 import type { Command, ShellContext } from '../shell/commands';
 import { pageCommandIds } from './contentCommands';
 import { isAndroid } from '../platform';
-import { noteTabCommandsOffered } from './noteTabs';
+import { graphTabCommand, noteTabCommandsOffered } from './noteTabs';
 
 /** The frame's commands, new or kept (`goto.type:<key>` stands for each type entry). */
 export const PHONE_FRAME_COMMANDS: readonly string[] = [
@@ -165,6 +165,10 @@ function own(ctx: ShellContext): Command[] {
   for (const id of tabs) {
     list.push({ id, title: TAB_TITLES[id], section: id.startsWith('phone.tab.') ? 'navigate' : 'view', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.(id); } });
   }
+  // §8.2 (FR-UX-03 AC-70): the shown Graph tab's depth buttons and `Center graph here`, each running its tap.
+  if (tabs.length && graphTabCommand.run) {
+    for (const id of PHONE_GRAPH) list.push({ id, title: PHONE_GRAPH_TITLES[id], section: 'view', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.(id); } });
+  }
   return list;
 }
 
@@ -212,7 +216,8 @@ const PHONE_REPLACES = new Set(['mindmap.showMap', 'mindmap.showList']);
 
 export function phoneCommands(list: readonly Command[], ctx: ShellContext = { vault: null, types: [], counts: {} }): Command[] {
   // AND-5a: on the graph page PHONE_GRAPH runs the phone page's controls (its own entries replace the desktop's).
-  const graph = onGraphPage(ctx);
+  // AND-6: likewise while a note's Graph tab is shown (§8.2).
+  const graph = onGraphPage(ctx) || graphTabCommand.run !== null;
   const kept = list.filter((c) => !phoneHidden(c.id) && c.id !== 'related.toggleLinked' && !NO_PHONE_GOTO.has(c.id) && !PHONE_REPLACES.has(c.id) && !(graph && PHONE_GRAPH.includes(c.id)));
   const ids = new Set(kept.map((c) => c.id));
   const out = [...kept];
