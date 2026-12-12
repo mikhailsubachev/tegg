@@ -1,6 +1,6 @@
 // Slice GL, tags as nodes, L5 (WebKit + fake core): docs/acceptance/graph.md part six, sub-section "Tags as nodes
 // (D-2981…D-2984)": FR-GRP-08 AC-8 (1)…(8), AC-9 (1)…(5), AC-10 (1)…(7), FR-GRP-01 AC-85 (3), (5), FR-LNK-12 AC-26,
-// FR-TAG-05 AC-10 (axe, full view and panel), FR-UX-05 AC-38 (full view and panel). Interface docs/contracts/v1-graph.md
+// FR-TAG-05 AC-10 (axe, full view and panel), FR-UX-05 AC-39 (full view and panel). Interface docs/contracts/v1-graph.md
 // §21.12.4 (a tag node's DOM: `g[data-graph-node][data-type="tag"][data-tag-key]` without `data-path`, `data-shape`
 // `tile|dot`, `[data-node-mark]` a tile's `g` with `rect` and one `[data-icon]` or a dot's `circle`, one
 // `[data-graph-label]` with `data-label-shown`, `data-label-rank` and a `<text data-user-content>`), §21.12.5 (rings),
@@ -707,7 +707,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-// ================================================================================================ FR-UX-05 AC-38
+// ================================================================================================ FR-UX-05 AC-39
 
 /** Each tag label's halo is the theme's --canvas; no colour from the other theme; the dots' 3:1 with tag colours. */
 async function themeProblems(page: Page, theme: Theme, what: string, at?: Scope): Promise<string[]> {
@@ -737,7 +737,7 @@ async function themeProblems(page: Page, theme: Theme, what: string, at?: Scope)
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`fr_ux_05_ac38_tag_nodes_in_both_themes_${theme}`, async ({ browser }) => {
+  test(`fr_ux_05_ac39_tag_nodes_in_both_themes_${theme}`, async ({ browser }) => {
     test.setTimeout(180_000);
     const bad: string[] = [];
     // Plán at depths 1 and 3 with `#účty` selected and with `#účty` hovered.
@@ -763,6 +763,6 @@ for (const theme of ['light', 'dark'] as const) {
     const o = await openAt(pp, 'panel', P.plan, 1, 10, { theme });
     bad.push(...(await themeProblems(pp, theme, `${theme} panel d1`, o.at)));
     await pp.close();
-    assert.deepEqual(bad, [] as string[], `FR-UX-05 AC-38, ${theme}: tag nodes take only this theme's tokens, the halo is --canvas, the dots keep 3:1`);
+    assert.deepEqual(bad, [] as string[], `FR-UX-05 AC-39, ${theme}: tag nodes take only this theme's tokens, the halo is --canvas, the dots keep 3:1`);
   });
 }

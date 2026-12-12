@@ -265,12 +265,12 @@ test('fr_grp_07_ac6_size_by_links_off_is_remembered_per_view', async ({ page }) 
   assert.equal(st?.sizeByLinks, false, 'graph.full.sizeByLinks: false');
   assert.equal((await uiWrites(core)).length - n0, 1, 'written once');
   assert.equal((await core.uiState() as any)?.vaults?.[nfc(VAULT_PATH)]?.graph?.panel, undefined, 'graph.panel isn\'t written by the full view');
-  const b = await eventually(() => markBoxes(page), (x) => x.filter((y) => y.step === 'default').length === 7, 2000);
-  assert.deepEqual(b.filter((x) => !x.k.startsWith('tag:') && x.k !== nfc(P.plan)).map((x) => [x.step, Math.round(x.w)]), Array(7).fill(['default', 28]), 'off, d1: 28 px default tiles');
+  const b = await eventually(() => markBoxes(page), (x) => x.filter((y) => y.step === 'default').length === 9, 2000);
+  assert.deepEqual(b.filter((x) => x.k !== nfc(P.plan)).map((x) => [x.step, Math.round(x.w)]), Array(9).fill(['default', 28]), 'off, d1: 28 px default tiles, tags included (D-2996)');
   assert.equal(Math.round(sizeOf(b, P.plan)?.w ?? -1), 38, 'the centre stays 38');
   await depth(page, 2, 19);
   const b2 = await marksDrawn(page, 19);
-  assert.deepEqual(b2.filter((x) => !x.k.startsWith('tag:') && x.k !== nfc(P.plan) && !(x.step === 'default' && near(x.w, 10, 0.5))).map((x) => x.k), [], 'off, d2: 10 px default dots');
+  assert.deepEqual(b2.filter((x) => x.k !== nfc(P.plan) && !(x.step === 'default' && near(x.w, 10, 0.5))).map((x) => x.k), [], 'off, d2: 10 px default dots');
   assert.equal(Math.round(sizeOf(b2, P.plan)?.w ?? -1), 16, 'the centre stays 16');
 });
 

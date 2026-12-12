@@ -1,5 +1,5 @@
 // Slice GL, tags as nodes, L5p (projects `phone-webkit`, `phone-chromium`): docs/acceptance/graph.md part six, sub-section
-// "Tags as nodes (D-2981…D-2984)": FR-GRP-08 AC-11 (1)…(4) at 412 × 915 and 360 × 800, FR-UX-05 AC-38 (the phone at 412 ×
+// "Tags as nodes (D-2981…D-2984)": FR-GRP-08 AC-11 (1)…(4) at 412 × 915 and 360 × 800, FR-UX-05 AC-39 (the phone at 412 ×
 // 915 at depths 1 and 2). Interface docs/contracts/v1-graph.md §21.12.4 (the tag node's DOM, the same `GraphCanvas` on the
 // phone), §21.12.9 (`tagMark`, `tagLabel`; colours against the theme's tokens), docs/contracts/android-graph.md §8.3
 // (`translate(x y)` minus half the canvas), §14.1 (`graphCamera()`), §15.2 (taps). Positions are compared with the app's
@@ -114,10 +114,10 @@ async function layoutProblems(page: Page, core: GraphPhoneHandle, what: string):
   return bad;
 }
 
-// ================================================================================================ FR-UX-05 AC-38 (phone)
+// ================================================================================================ FR-UX-05 AC-39 (phone)
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`fr_ux_05_ac38_tag_nodes_in_both_themes_phone_${theme}`, async ({ browser }) => {
+  test(`fr_ux_05_ac39_tag_nodes_in_both_themes_phone_${theme}`, async ({ browser }) => {
     test.setTimeout(120_000);
     const bad: string[] = [];
     for (const [depth, n] of [[1, 10], [2, 19]] as const) {
@@ -140,7 +140,7 @@ for (const theme of ['light', 'dark'] as const) {
       for (const f of low) bad.push(`${theme} d${depth}: dot ${f} on --canvas under 3:1`);
       await page.close();
     }
-    assert.deepEqual(bad, [] as string[], `FR-UX-05 AC-38 on the phone, ${theme}: tag nodes take only this theme's tokens, the halo is --canvas`);
+    assert.deepEqual(bad, [] as string[], `FR-UX-05 AC-39 on the phone, ${theme}: tag nodes take only this theme's tokens, the halo is --canvas`);
   });
 }
 

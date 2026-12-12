@@ -198,7 +198,7 @@ Accessible names are catalog strings (R112) except titles, type names and tag na
 
 ### FR-TAG-05 Tag colour on graph nodes (adds to tags.md)
 
-- **AC-9** **Contrast of tag pills (D-709, D-129).** For each of the eight colours and the neutral chip, the pill text on the pill fill and on `--canvas` is ≥ 4.5:1 in light and dark (token check); axe `color-contrast` reports no violation on Plán's graph at depth 3 with `účty` set in turn to each colour, light and dark. *(L1; L5)* Test: `fr_tag_05_ac9_graph_tag_pills_contrast`
+- ~~**AC-9** **Contrast of tag pills (D-709, D-129).**~~ Retired by D-2981, D-2991 (slice GL): replaced by FR-TAG-05 AC-10.
 
 ### NFR-PERF-11 Local graph at depth 2 drawn in < 300 ms
 
@@ -839,7 +839,7 @@ An error of `graph_neighbourhood` other than `Cancelled` and `NotReady` shows `g
 
 ### FR-GRP-08 Tag pills among tiles and dots (adds to AC-1…AC-6)
 
-- **AC-7** **Pills stay pills (R242; D-909; AP-2263).** From Plán at depth 1 (tiles) and depth 3 (dots), `#Účty`, `#Finance`, `#Zdraví`, `#Archiv`, `#Cestování` and `#nápad` are `data-shape="pill"` with FR-GRP-08 AC-1's colours and text and 26 px high (22 px in the panel); their edges are drawn as every other edge (R244). Hiding the Tags type hides every pill; there is no other way to hide them (D-2837). Pills count toward the 14 of R242: Plán at depth 2 has 14 object nodes and 5 pills (19 drawn), so its object nodes are dots (FR-GRP-05 AC-7 (5)); `#účty` at depth 2 (14 drawn, pills included) draws tiles. *(L5)* Test: `fr_grp_08_ac7_tag_pills_stay_pills`
+- ~~**AC-7** **Pills stay pills (R242; D-909; AP-2263).**~~ Retired by D-2981, D-2991 (slice GL): tags are nodes; its count and filter parts are in FR-GRP-08 AC-8 (6).
 
 ### FR-GRP-01 Edges, layout, the cap and the walk (adds to AC-1…AC-50)
 
@@ -1582,7 +1582,7 @@ Slice **GL** (plan `docs/plans/gl-graph-layout-plan.md`; owner decisions D-2944�
 
 **Status: approved, 2026-12-11.** The owner accepted AP-2325…AP-2333 (end of this part) as recommended ("Accept all"): D-2960…D-2968 (BRD v1.402). Criteria that depend on a point follow its answer and name it. The contract (`docs/contracts/v1-graph.md` §21) fixes the names used here that §20 doesn't have (`heavyNodes`, the force configuration, the fallback flag, the forced-fallback test option).
 
-**Added 2026-12-12: tags as nodes** (D-2981…D-2984, BRD v1.407, from the owner's L6 run of GL). The sub-section [Tags as nodes](#tags-as-nodes-d-2981d-2984) (R260, FR-GRP-08 AC-8…AC-11, FR-GRP-01 AC-85, FR-LNK-12 AC-26, FR-TAG-05 AC-10, FR-UX-05 AC-38) changes how tag nodes look in this slice, so the scope line "marks … unchanged" below no longer holds for tag nodes. **Status: approved, 2026-12-12**: the owner accepted AP-2334…AP-2340 as proposed (D-2985…D-2991, BRD v1.408). FR-GRP-01 AC-81…AC-84 are kept free for AND-6 (another branch).
+**Added 2026-12-12: tags as nodes** (D-2981…D-2984, BRD v1.407, from the owner's L6 run of GL). The sub-section [Tags as nodes](#tags-as-nodes-d-2981d-2984) (R260, FR-GRP-08 AC-8…AC-11, FR-GRP-01 AC-85, FR-LNK-12 AC-26, FR-TAG-05 AC-10, FR-UX-05 AC-39) changes how tag nodes look in this slice, so the scope line "marks … unchanged" below no longer holds for tag nodes. **Status: approved, 2026-12-12**: the owner accepted AP-2334…AP-2340 as proposed (D-2985…D-2991, BRD v1.408). FR-GRP-01 AC-81…AC-84 are kept free for AND-6 (another branch).
 
 Decisions this part carries out:
 - **D-2944** small graphs keep a natural size, with **D-2947** (`ringMin` from the canvas), **D-2948** (8 px between ring footprints), **D-2949** (the aspect limit binds force layouts, with a fallback), **D-2950** (the full view too) and **D-2956** (below a 260 px canvas only the height binds).
@@ -1858,9 +1858,9 @@ The owner's L6 run of GL (2026-12-12): "display tags in the graph as object (nod
 
 - **AC-10** **Tag colours on the canvas (D-709, D-129, D-2983).** Token check for the eight colours and the neutral case, light and dark: the label colour (`--type-<c>`, neutral `--muted`) on `--canvas` ≥ 4.5:1; the tile's icon on its fill (`--type-<c>` on `--type-<c>-bg`, `--muted` on `--hover`) ≥ 3:1; the dot's fill on `--canvas` ≥ 3:1 (WCAG 1.4.11). axe `color-contrast` reports no violation outside `[data-dimmed="true"]` on Plán's graph at depths 1 and 3, with `účty` set in turn to each colour, in the full view and the panel, light and dark. *(L1 tokens; L5)* Test: `fr_tag_05_ac10_tag_nodes_contrast`
 
-### FR-UX-05 Tag nodes in both themes (adds to AC-1…AC-37)
+### FR-UX-05 Tag nodes in both themes (adds to AC-1…AC-38)
 
-- **AC-38** **No leaks, the halo, the phone.** In light and dark: Plán at depths 1 and 3 with `#účty` selected and with `#účty` hovered, `#účty`'s own graph at depth 1, the panel at depth 1, and the phone at 412 × 915 at depths 1 and 2: FR-UX-05 AC-5 holds for every tag mark, icon and label (no value from the other theme); each tag label's halo is that theme's `--canvas`; FR-UX-05 AC-33's and android-graph.md FR-UX-05 AC-36's rules hold with the tag nodes included (the dots' check covers the tag colours and `--muted`). *(L5; L5p)* Test: `fr_ux_05_ac38_tag_nodes_in_both_themes`
+- **AC-39** **No leaks, the halo, the phone.** In light and dark: Plán at depths 1 and 3 with `#účty` selected and with `#účty` hovered, `#účty`'s own graph at depth 1, the panel at depth 1, and the phone at 412 × 915 at depths 1 and 2: FR-UX-05 AC-5 holds for every tag mark, icon and label (no value from the other theme); each tag label's halo is that theme's `--canvas`; FR-UX-05 AC-33's and android-graph.md FR-UX-05 AC-36's rules hold with the tag nodes included (the dots' check covers the tag colours and `--muted`). *(L5; L5p)* Test: `fr_ux_05_ac39_tag_nodes_in_both_themes`
 
 ---
 
@@ -1967,11 +1967,11 @@ Not edited here, as above. Proposed as one decision (AP-2340); each test changes
 | graph-panel.md FR-GRP-01 AC-35 ("selects the `#nápad` pill"), FR-UX-05 AC-16 ("the tag pills") | unchanged behaviour; "pill" reads "tag node" | D-2981 | — |
 | FR-LNK-12 AC-22 ("on `#účty` a rounded rectangle 4 px outside the pill"), graph-panel-g3.md FR-LNK-12 AC-15 (the same in the panel) | changed | D-2982 | FR-LNK-12 AC-26 |
 | FR-TAG-05 AC-9 (pill text on the pill fill and on `--canvas`) | retired | D-2983 | FR-TAG-05 AC-10 |
-| FR-UX-05 AC-15, AC-33 ("the tag pills"; the dots' 3:1 check over the 9 type colours) | changed: tag nodes; the dots' check adds the tag colours and `--muted` | D-2983 | FR-UX-05 AC-38 |
+| FR-UX-05 AC-15, AC-33 ("the tag pills"; the dots' 3:1 check over the 9 type colours) | changed: tag nodes; the dots' check adds the tag colours and `--muted` | D-2983 | FR-UX-05 AC-39 |
 | android-graph.md FR-GRP-05 AC-12 ("`#účty`, `#nápad` pills 26 px high"; ranks without tags) | changed | D-2981, D-2984 | FR-GRP-08 AC-11 |
 | android-graph.md FR-UX-04 AC-14 and android-phone.md FR-UX-04 AC-5 ("graph nodes and tag pills are exempt") | unchanged rule; "and tag pills" goes (tag nodes are graph nodes) | D-2981 | — |
 | android-graph.md FR-GRP-03 AC-12 (the L1 table's "a point inside a pill 40 px from its centre") | unchanged: a pure rule on rectangles; no pill is drawn | — | — |
-| android-graph.md FR-UX-05 AC-36 (dots against `--canvas`) | changed: tag dots included | D-2983 | FR-UX-05 AC-38 |
+| android-graph.md FR-UX-05 AC-36 (dots against `--canvas`) | changed: tag dots included | D-2983 | FR-UX-05 AC-39 |
 | Contract `docs/contracts/v1-graph.md` §12 (D-1002 "pills `rect`"), §19.4.1 (`Shape` with `pill`, `PILL_HEIGHT`, `pillOf`, `HOVER_RING.pill`, `shapeOf`, `markBox`), §19.4.2 (`labelRanks` "of every object node"), §19.4.4, §19.4.5 (`PANEL_SCALE.pill`), §19.7, §20.4.1 (`footprint` "0 for a tag pill"), §20.4.2 (`scale` "pill heights"), §21.6 ("No change to … marks") | rewritten by the contract (not a criterion) | D-2981…D-2984 | R260 |
 
 **Tests**
@@ -2010,7 +2010,7 @@ Expected not to change: FR-GRP-08 AC-3, AC-4; FR-GRP-06 (the preview of a tag is
 | FR-GRP-01 (tags as nodes) | AC-85 (1) | D-2982, D-2944, D-2948; AP-2339 |
 | FR-LNK-12 | AC-26 (1) | D-2854, D-917, D-1164 |
 | FR-TAG-05 | AC-10 (1) | D-2983, D-709, D-129; AP-2335 |
-| FR-UX-05 | AC-38 (1) | D-2983; AP-2335 |
+| FR-UX-05 | AC-39 (1) | D-2983; AP-2335 |
 
 **10 new criteria** (9 automated, 1 manual). T2: FR-GRP-01 AC-74…AC-80, FR-GRP-05 AC-16. No T1: GL writes nothing.
 
@@ -2039,7 +2039,7 @@ Decided 2026-12-12: the owner accepted every point as recommended (D-2985…D-29
 | # | Issue | Recommendation | Alternatives | Affects |
 | --- | --- | --- | --- | --- |
 | AP-2334 | **The cut and the `#`.** D-2984 puts `#name` "under R243's label rules (cut …)"; R243 cuts a title at 22 (depth 0–1) or 18 (deeper) characters. Whether the `#` counts toward the 22 / 18 isn't said. The runtime tag `rozpočtové-plánování-na-rok-2027` shows the difference. | The whole label `#name` is cut, the `#` counted: a tag label is never longer than an object's (22 / 18), so R243's overlap rule and the footprints treat both alike. Depth 1: `#rozpočtové-plánování…`; depth 2: `#rozpočtové-pláno…`. | Cut the name by R243, then put `#` before it (labels up to 23 / 19 characters: `#rozpočtové-plánování-…`). | R260 Label, FR-GRP-08 AC-10 (3) |
-| AP-2335 | **The exact grey of a tag without a colour.** D-2983 says "grey (`--muted`), as the pill is today". Today's neutral pill is fill `--hover`, border and text `--muted`; a tile also needs a fill and an icon colour, and a dot one fill. The type palette has its own grey (`--type-gray`, `--type-gray-bg`), which Pages and undefined types use. | Today's neutral pill tokens: tile fill `--hover`, border and icon `--muted`; dot fill `--muted`; label `--muted`. A grey tag then can't be taken for a Page (gray tile with a `file-text` icon). | `--type-gray-bg` fill with `--type-gray` border, icon, dot and label (the palette's grey; close to a Page's look). | R260 Colour, FR-GRP-08 AC-9, AC-11, FR-TAG-05 AC-10, FR-UX-05 AC-38 |
+| AP-2335 | **The exact grey of a tag without a colour.** D-2983 says "grey (`--muted`), as the pill is today". Today's neutral pill is fill `--hover`, border and text `--muted`; a tile also needs a fill and an icon colour, and a dot one fill. The type palette has its own grey (`--type-gray`, `--type-gray-bg`), which Pages and undefined types use. | Today's neutral pill tokens: tile fill `--hover`, border and icon `--muted`; dot fill `--muted`; label `--muted`. A grey tag then can't be taken for a Page (gray tile with a `file-text` icon). | `--type-gray-bg` fill with `--type-gray` border, icon, dot and label (the palette's grey; close to a Page's look). | R260 Colour, FR-GRP-08 AC-9, AC-11, FR-TAG-05 AC-10, FR-UX-05 AC-39 |
 | AP-2336 | **The label colour at depth ≥ 2.** R243 draws deeper labels in `--muted` at weight 400 to quiet them; D-2984 puts the tag label "in the tag's colour". For a deep coloured tag the two rules disagree. | The tag's colour at every depth; the weight follows R243 (500 at depth 0–1, 400 deeper). The colour is what tells tags apart, which the owner asked for. | `--muted` at depth ≥ 2 for every label, tags included (the colour shows only in the mark there). | R260 Label, FR-GRP-08 AC-10 (2) |
 | AP-2337 | **The hover label's icon in dot mode.** R243 puts the type's icon before the hovered or focused node's label when nodes are dots, so the type stays readable. For a tag the label already starts with `#`, and the Tag type's icon is `hash`, so it would read as two hash signs. | As every node (D-2982 "like other objects"): the Tag type's icon before `#name`, in the tag's colour (neutral: `--muted`). One rule for every node; a changed Tag type icon (`bookmark`) shows there too. | No icon before a tag's label: the `#` already says what it is. | R260 Label, FR-GRP-08 AC-10 (5) |
 | AP-2338 | **The legend's Tag swatch.** The Types filter is the legend (D-910, FR-GRP-05 AC-2); its Tag row shows a pill swatch (`data-swatch="pill"`), in the full view's column, the panel's and the phone's popovers and sheets. With no pill left in the canvas, it describes a mark that is no longer drawn. | The Tag row gets a type swatch like the other rows: the Tag type's icon (`hash`) on the neutral colours of AP-2335 (tags carry their own colours, so no one colour stands for them); `data-swatch="pill"` goes. FR-GRP-02 AC-1, AC-36 (1), FR-GRP-05 AC-2 and graph-panel.md FR-GRP-02 AC-7 change their swatch wording. | Keep the pill swatch (the legend says "tags", not how they look); or the type swatch in the Tag type's own colour (green in the fixture), which no tag node uses. | R260 Legend, FR-GRP-02 AC-1, AC-36, FR-GRP-05 AC-2, graph-panel.md R114, FR-GRP-02 AC-7 |

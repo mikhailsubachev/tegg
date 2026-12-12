@@ -351,7 +351,7 @@ for (const view of ['tall', 'p288', 'p480', 'p240', 'full'] as const) {
           if (Math.abs(fit.rx - ring.capX) > 1) bad.push(`(2) ${centre}: capped across (rx ${fit.rx.toFixed(1)}, capX ${ring.capX.toFixed(1)})`);
           if (!(fit.ry > 1.4 * fit.rx)) bad.push(`(2) ${centre}: taller than 1.4 × rx (${fit.rx.toFixed(1)} × ${fit.ry.toFixed(1)})`);
         }
-        const hidden = (await screenBoxes(x.page, x.at)).filter((b) => b.depth === 1 && !b.k.startsWith('tag:') && !b.shown).map((b) => b.k);
+        const hidden = (await screenBoxes(x.page, x.at)).filter((b) => b.depth === 1 && !b.shown).map((b) => b.k);
         if (hidden.length) bad.push(`(2) ${centre}: every depth-1 label shown (${hidden.join(', ')})`);
         if (Math.abs((await zoomOf(x.page, x.at)) - 1) > 0.0005) bad.push(`(2) ${centre}: scale 1`);
         await x.page.close();

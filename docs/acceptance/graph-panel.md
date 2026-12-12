@@ -112,7 +112,7 @@ Accessible names are catalog strings (R117) except titles, type names and tag na
 
 ### FR-GRP-08 Tag nodes in the panel (AC-1…AC-5 in graph.md)
 
-- **AC-6** **Pills in tag colours (D-909, D-707).** Plán at depth 3 in the panel: `#Účty` blue, `#Finance` orange, `#Zdraví` green, `#Archiv`, `#Cestování` and `#nápad` the neutral chip (computed fill, border and text as graph.md FR-GRP-08 AC-1), each pill 22 px high with the text `#` and the display name; choosing `Green` for `účty` on `tag/účty` and going Back shows the pill green. *(L5 computed styles)* Test: `fr_grp_08_ac6_panel_tag_pills`
+- ~~**AC-6** **Pills in tag colours (D-909, D-707).**~~ Retired by D-2981, D-2991 (slice GL): replaced by graph.md FR-GRP-08 AC-8 (8), AC-9 (5).
 
 ### FR-NAV-05 The right panel's Graph tab (AC-1 in inbox.md, changed by D-920)
 

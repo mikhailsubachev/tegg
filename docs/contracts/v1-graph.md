@@ -2363,7 +2363,7 @@ committed script rather than recorded by hand, and is committed with this contra
 
 Interfaces of GL's "tags as nodes" for the test author (D-61) and the build. ACs: `docs/acceptance/graph.md` part six,
 sub-section "Tags as nodes (D-2981…D-2984)": R260, FR-GRP-08 AC-8…AC-11, FR-GRP-01 AC-85, FR-LNK-12 AC-26, FR-TAG-05
-AC-10, FR-UX-05 AC-38, and the table "Tags as nodes: criteria and tests it changes" (D-2991). Decisions: D-2981…D-2984
+AC-10, FR-UX-05 AC-39, and the table "Tags as nodes: criteria and tests it changes" (D-2991). Decisions: D-2981…D-2984
 (the owner's L6 run of GL), D-2985…D-2991 (AP-2334…AP-2340). No new board: a tag node is drawn as boards
 `GraphRedesign` C1…C3 draw an object node. Fixture `tests/fixtures/vaults/graph/` (unchanged) and the runtime note
 **Dlouhý štítek** (§21.12.9).
@@ -2577,8 +2577,8 @@ Consequences the tests rely on: FR-GRP-01 AC-78's golden file is unchanged (it h
 | Layer | File | Criteria |
 | --- | --- | --- |
 | L1 / L2 | `app/test/graph_gl_tags.ac.test.ts` | FR-GRP-08 AC-8 (1)…(4), (6) on the fixture's results and hand-built models (`shapeOf`, `markBox`, `markSize`, `buildModel` steps for degree 5 and 20), AC-9 (1)…(3) (`tagColour`, `markPaint`; the Tag type's colour ignored), AC-10 (1), (3) (`labelText`, the exact 22 / 18 cases, NFD), (4) (`labelRanks` with tags; L2: FR-GRP-05 AC-10's invariants on random models with tag nodes); FR-GRP-01 AC-85 (1), (2) (footprints; R257 on the listed rings and force layouts with the real d3-force), (5)'s L1 part (CP-5: a label-only `previous` keeps every position); FR-LNK-12 AC-26's L1 (`hoverRing`); FR-TAG-05 AC-10's token check (`theme/tokens.ts`, `theme/contrast.ts`) |
-| L5 | `app/webkit/graph_gl_tags.ac.test.ts` | FR-GRP-08 AC-8 (1)…(8), AC-9 (1)…(5), AC-10 (1)…(7), FR-GRP-01 AC-85 (3), (5), FR-LNK-12 AC-26, FR-TAG-05 AC-10 (axe, full view and panel), FR-UX-05 AC-38 (the full view and the panel) |
-| L5p | `app/webkit/phone_graph_gl_tags.ac.test.ts` | FR-GRP-08 AC-11 (1)…(4), FR-UX-05 AC-38 (the phone at 412 × 915) |
+| L5 | `app/webkit/graph_gl_tags.ac.test.ts` | FR-GRP-08 AC-8 (1)…(8), AC-9 (1)…(5), AC-10 (1)…(7), FR-GRP-01 AC-85 (3), (5), FR-LNK-12 AC-26, FR-TAG-05 AC-10 (axe, full view and panel), FR-UX-05 AC-39 (the full view and the panel) |
+| L5p | `app/webkit/phone_graph_gl_tags.ac.test.ts` | FR-GRP-08 AC-11 (1)…(4), FR-UX-05 AC-39 (the phone at 412 × 915) |
 | L6 | `app/e2e/graph_gl_tags.ac.test.ts` (new file, CP-7) | FR-GRP-08 AC-8 (9) |
 | LA | `app/e2e-android/android_graph_gl_tags.ac.test.ts` (new file, CP-7) | FR-GRP-08 AC-11 (5) |
 

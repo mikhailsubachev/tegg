@@ -583,7 +583,7 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels_deeper_and_narrow', asyn
   const DOT: Record<string, number> = { small: 10, medium: 14, large: 18 };
   const depthOf = new Map((await drawn(page, GP(page))).map((n) => [n.key, n.depth]));
   for (const b of await markBoxes(page, GP(page))) {
-    if (depthOf.get(b.k) !== 2 || b.k.startsWith('tag:')) continue;
+    if (depthOf.get(b.k) !== 2) continue;
     assert.ok(b.shape === 'dot' && Math.abs(b.w - (DOT[b.step ?? ''] ?? -1)) <= 0.5, `${b.k}: a ${b.step} dot of ${DOT[b.step ?? '']} px at depth 2 (got ${b.shape} ${b.w})`);
   }
   // R243 (D-2832, AP-2262): no cut by width; at depth 1 a title longer than 22 characters is its first 21 and `…`.
@@ -1056,7 +1056,6 @@ test('fr_grp_07_ac4_panel_size_by_links', async ({ page, browser }) => {
   await openPopover(page);
   assert.equal(await checked(pSizeBox(page)), true, 'ticked with no stored state (D-2832)');
   for (const b of await markBoxes(page, GP(page))) {
-    if (b.k.startsWith('tag:')) continue;
     const want = b.k === nfc(P.plan) ? ['centre', 16] : [P.rozpocet, P.zapis].map(nfc).includes(b.k) ? ['medium', 14] : ['small', 10];
     assert.equal(b.step, want[0], `${b.k}: ${want[0]}`);
     assert.ok(b.shape === 'dot' && Math.abs(b.w - (want[1] as number)) <= 0.5, `${b.k}: a ${want[1]} px dot (got ${b.shape} ${b.w})`);
@@ -1065,7 +1064,7 @@ test('fr_grp_07_ac4_panel_size_by_links', async ({ page, browser }) => {
   await click(pSizeBox(page), 'Size nodes by links');
   await eventually(async () => (await drawn(page, GP(page))).find((x) => x.key === nfc(P.rozpocet))?.step, (s) => s === 'default', 2000);
   for (const b of await markBoxes(page, GP(page))) {
-    if (b.k.startsWith('tag:') || b.k === nfc(P.plan)) continue;
+    if (b.k === nfc(P.plan)) continue;
     assert.ok(b.step === 'default' && Math.abs(b.w - 10) <= 0.5, `${b.k}: data-size-step="default", 10 px (got ${b.step} ${b.w})`);
   }
   await sleep(300);
