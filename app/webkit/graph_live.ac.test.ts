@@ -2,7 +2,7 @@
 // D-980, D-981, D-990): FR-GRP-01 AC-13 (the route and labels follow renames), AC-20 (live updates within 2 s, debounced,
 // no redraw for an equal result), AC-21 (a selected node that disappears), AC-22 (the centre deleted, restored, gone),
 // AC-23 (no links), AC-25 (index not ready, files that can't be read), FR-GRP-06 AC-5 (the preview column updates) and
-// FR-GRP-08 AC-5 (tag colour changes). Changes come from "another program" through the fake core (`setFile`,
+// FR-GRP-08 AC-5 (tag colour changes; slice GL: on the tag's tile, icon and label). Changes come from "another program" through the fake core (`setFile`,
 // `renameFile`, which emit `vault:changed`). Interface docs/contracts/v1-graph.md §3, §6, §8 and v1-previews.md §2
 // (`index_path_by_id`). Written from the ACs and the contracts only (D-61). Every lookup goes through `must`/`seen` and
 // node:assert (TS-I1).
@@ -12,7 +12,7 @@ import {
   P, canvas, ellipseOf, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, eventually, fitBtn, flat, graphHeading, graphRoute, graphVault, headingIs,
   headingText, isDisabled, main, mainText, must, nfc, nodeAt, nodePaint, opacity, openGraph, original, pairOf, positions, previewCol, previewDialogs, previewOf,
   routeReady, samePlaces, seen, sizeBox, sleep, startGraph, swap, tagNode, titleTab, tokenColour, typeBox, waitDrawn, zoomIn,
-  lastGraphResult, layoutInPage, layoutPoints, layoutSizeOf,
+  lastGraphResult, layoutInPage, layoutPoints, layoutSizeOf, tagLabel, tagMark,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -251,11 +251,18 @@ test('fr_grp_06_ac5_preview_column_updates_live', async ({ page }) => {
 test('fr_grp_08_ac5_tag_colour_changes_are_live', async ({ page }) => {
   const core = await openGraph(page, P.plan);
   await must(tagNode(page, 'účty'), '#Účty');
-  const green = async () => (await nodePaint(page, 'tag:účty'))?.fill === (await tokenColour(page, 'type-green-bg'));
+  // Slice GL (R260, D-2983; AC-Test-Change approved by the owner): the tile, its icon and its `#Účty` label take the tag's
+  // colour (no pill); without `color` the tile is neutral (`--hover` fill, `--muted` border, icon and label, D-2986).
+  const paintIs = async (fill: string, ink: string) => {
+    const m = await tagMark(page, 'účty'), l = await tagLabel(page, 'účty');
+    return m?.shape === 'tile' && m.fill === (await tokenColour(page, fill)) && m.stroke === (await tokenColour(page, ink))
+      && m.icons.length === 1 && m.icons[0].colour === (await tokenColour(page, ink)) && l?.fill === (await tokenColour(page, ink));
+  };
+  const green = () => paintIs('type-green-bg', 'type-green');
   await core.setFile(P.fUcty, swap(original(P.fUcty), 'color: blue', 'color: green'));
-  assert.ok(await eventually(green, (x) => x, LIVE), 'another program\'s `color: green` shows the pill green within 2 s');
+  assert.ok(await eventually(green, (x) => x, LIVE), 'another program\'s `color: green` shows the tile, its icon and its label green within 2 s');
   await core.setFile(P.fUcty, swap(original(P.fUcty), 'color: blue\n', ''));
-  assert.ok(await eventually(async () => (await nodePaint(page, 'tag:účty'))?.fill === (await tokenColour(page, 'hover')), (x) => x, LIVE), 'removing `color` makes it neutral');
+  assert.ok(await eventually(() => paintIs('hover', 'muted'), (x) => x, LIVE), 'removing `color` makes it neutral');
   await core.setFile(P.fUcty, original(P.fUcty));
   await clickNode(page, 'tag:účty', { double: true });
   assert.ok(await routeReady(core, `tag/${encodeURIComponent('účty')}`, 4000) || await routeReady(core, 'tag/účty', 100), 'on tag/účty');
@@ -264,5 +271,5 @@ test('fr_grp_08_ac5_tag_colour_changes_are_live', async ({ page }) => {
   await (await must(page.getByRole('menuitemradio', { name: 'Green', exact: true }).or(page.getByRole('option', { name: 'Green', exact: true })).or(page.getByRole('radio', { name: 'Green', exact: true })), 'Green')).click();
   await page.keyboard.press('Meta+BracketLeft');
   await must(canvas(page), 'back on the graph', 4000);
-  assert.ok(await eventually(green, (x) => x, LIVE), 'the pill is green after choosing Green on the tag page');
+  assert.ok(await eventually(green, (x) => x, LIVE), 'the tile, icon and label are green after choosing Green on the tag page');
 });

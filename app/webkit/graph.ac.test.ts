@@ -2,7 +2,7 @@
 // opening and history (FR-GRP-01 AC-10…AC-12, AC-14), edges and their lines (AC-3), the cap and its banners (AC-15…
 // AC-17), labels and layout (AC-18, AC-19), loading and cancelling (AC-9, AC-24), Czech names (AC-26), the narrow
 // window (AC-27), filters (FR-GRP-02 AC-1…AC-6), click and double-click (FR-GRP-03), icons, labels and zoom (FR-GRP-05
-// AC-1…AC-3), the preview column (FR-GRP-06 AC-1…AC-4), node sizes (FR-GRP-07), tag pills (FR-GRP-08 AC-1…AC-3), no
+// AC-1…AC-3), the preview column (FR-GRP-06 AC-1…AC-4), node sizes (FR-GRP-07), tag nodes (FR-GRP-08 AC-1…AC-3), no
 // writes (FR-SYN-06 AC-38), commands (FR-UX-03 AC-20) and strings (NFR-OTH-02 AC-12). Interface
 // docs/contracts/v1-graph.md §2…§8 (fake core `graph_neighbourhood` with `graphDelay`, `graphNotReady`, `graphCalls`)
 // and v1-previews.md §3, §7 (the preview in the column). Fixture tests/fixtures/vaults/graph (its README, the hub of
@@ -17,7 +17,7 @@ import {
   headingIs, headingText, hiddenStatus, isDisabled, loadingStatus, main, mainName, mainText, marks, must, nfc, nodeAt,
   nodeOf, nodePaint, noneBtn, opacity, openBtn, openGraph, pairOf, positions, pressed, previewCol, previewDialogs, previewOf, recenterBtn, routeReady, runCommand,
   samePlaces, seen, sizeBox, sleep, startGraph, tagNode, textOf, titleTab, tokenColour, typeBox, typeRows, typesGroup, ui, uiWrites,
-  closeCovering, waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, graphLabels, labelInvariants, markBox,
+  closeCovering, waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, graphLabels, labelInvariants, markBox, tagSwatchProblems, tagLabel, tagMark,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -393,6 +393,9 @@ test('fr_grp_02_ac1_type_list_order_and_counts', async ({ page }) => {
     return c ? getComputedStyle(c).color : null;
   }).catch(() => null);
   assert.equal(zero, muted, 'a 0 count is muted');
+  // Slice GL (D-2989, D-2993; AC-Test-Change approved by the owner): the Tags row's swatch is a type swatch (`hash` on
+  // the neutral colours), not a pill swatch.
+  assert.deepEqual(await tagSwatchProblems(page, typesGroup(page)), [] as string[], 'the Tags row with a type swatch (v1-graph §21.12.6)');
 });
 
 test('fr_grp_02_ac2_hidden_types_are_not_walked', async ({ page }) => {
@@ -647,8 +650,10 @@ test('fr_grp_05_ac2_filter_list_is_the_legend', async ({ page }) => {
   const rows = await typeRows(page);
   assert.equal(rows.length, 12, 'one row per type');
   const swatches = await typesGroup(page).evaluate((g) => ([...g.querySelectorAll('[data-icon]')] as HTMLElement[]).map((e) => e.getAttribute('data-icon')));
-  assert.deepEqual(swatches.slice(0, 10), ['file-text', 'check-square', 'zap', 'calendar', 'plane', 'user', 'folder', 'users', 'image', 'file'], 'swatches with the type icons');
-  assert.ok(await typesGroup(page).locator('[data-swatch="pill"], [data-pill]').count() >= 1, 'the Tag row has a pill swatch');
+  // Slice GL (D-2989, D-2993; AC-Test-Change approved by the owner): the Tag row adds its icon (`hash`) at its place and
+  // has a type swatch on the neutral colours, no pill swatch.
+  assert.deepEqual(swatches.slice(0, 11), ['file-text', 'check-square', 'zap', 'calendar', 'plane', 'user', 'folder', 'users', 'image', 'file', 'hash'], 'swatches with the type icons');
+  assert.deepEqual(await tagSwatchProblems(page, typesGroup(page)), [] as string[], 'the Tag row has a type swatch (v1-graph §21.12.6)');
   assert.equal(await main(page).getByRole('region', { name: /legend/i }).count() + await main(page).locator('[data-graph-legend]').count(), 0, 'no other legend element (D-910)');
 });
 
@@ -669,7 +674,9 @@ test('fr_grp_05_ac3_labels_below_nodes_and_zoom', async ({ page }) => {
       shapeBottom: shape?.getBoundingClientRect().bottom ?? NaN, labelTop: t?.getBoundingClientRect().top ?? NaN, size: s ? parseFloat(s.fontSize) * zoom : NaN, weight: s?.fontWeight ?? '', tag: !!g.getAttribute('data-tag-key') };
   }));
   assert.equal(geo.length, 19, 'every node');
-  for (const n of geo.filter((x) => !x.tag)) {
+  // Slice GL (R260, D-2984; AC-Test-Change approved by the owner): tag nodes have a label below the mark too, so they
+  // are no longer skipped.
+  for (const n of geo) {
     assert.ok(n.labelTop >= n.shapeBottom + 4 - 0.5, `${n.key}: label below the node (+ 4 px): ${n.labelTop} / ${n.shapeBottom}`);
     assert.ok(Math.abs(n.size - 11.5) < 0.1, `${n.key}: 11.5 px on screen (got ${n.size})`);
     assert.equal(n.weight, n.depth <= 1 ? '500' : '400', `${n.key}: weight ${n.depth <= 1 ? 500 : 400}`);
@@ -832,23 +839,35 @@ test('fr_grp_07_ac3_degree_ignores_filters_templates_and_trash', async ({ page }
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-08
 
-const PILLS: [string, string, string | null][] = [
+// Slice GL (R260; D-2983, D-2984; AC-Test-Change approved by the owner): FR-GRP-08 AC-1 reads tiles, dots and labels in
+// the tag's colour or grey (`--muted`, D-2986) instead of pills; the label reads `#name`.
+const TAGS: [string, string, string | null][] = [
   ['účty', '#Účty', 'blue'], ['finance', '#Finance', 'orange'], ['zdraví', '#Zdraví', 'green'], ['archiv', '#Archiv', null], ['cestování', '#Cestování', null], ['nápad', '#nápad', null],
 ];
 
-test('fr_grp_08_ac1_tag_pills_in_tag_colours', async ({ page }) => {
+test('fr_grp_08_ac1_tag_pills_in_tag_colours', async ({ page, browser }) => {
+  const p1 = await browser.newPage();
+  await openGraph(p1, P.plan);
+  await waitDrawn(p1, 10);
+  for (const [key, text, colour] of TAGS.filter(([k]) => k === 'účty' || k === 'nápad')) {
+    const m = await tagMark(p1, key);
+    assert.equal(m?.shape, 'tile', `d1 #${key}: a tile (R260; got ${m?.shape})`);
+    const fill = await tokenColour(p1, colour ? `type-${colour}-bg` : 'hover');
+    const ink = await tokenColour(p1, colour ? `type-${colour}` : 'muted');
+    assert.deepEqual([m?.fill, m?.stroke, m?.strokeWidth, m?.icons.map((i) => i.colour)], [fill, ink, 1.5, [ink]], `d1 #${key}: fill, 1.5 px border and icon (${colour ?? 'neutral'})`);
+    const l = await tagLabel(p1, key);
+    assert.deepEqual([l?.text, l?.fill], [text, ink], `d1 #${key}: the label reads ${text} in the tag's colour`);
+  }
+  await p1.close();
   await openGraph(page, P.plan, { graph: { depth: 3 } });
   await waitDrawn(page, 22);
-  for (const [key, text, colour] of PILLS) {
-    const el = await must(tagNode(page, key), `#${key}`);
-    assert.equal(flat(await el.textContent()), text, `${key}: the pill reads ${text}`);
-    const paint = await nodePaint(page, `tag:${key}`);
-    const fill = await tokenColour(page, colour ? `type-${colour}-bg` : 'hover');
+  for (const [key, text, colour] of TAGS) {
+    await must(tagNode(page, key), `#${key}`);
+    const m = await tagMark(page, key);
     const ink = await tokenColour(page, colour ? `type-${colour}` : 'muted');
-    assert.equal(paint?.fill, fill, `${key}: fill ${colour ? `--type-${colour}-bg` : '--hover'}`);
-    assert.equal(paint?.stroke, ink, `${key}: border`);
-    assert.equal(paint?.text, ink, `${key}: text`);
-    assert.equal(parseFloat(paint?.strokeWidth ?? '0'), 1.5, `${key}: 1.5 px border`);
+    assert.deepEqual([m?.shape, m?.fill], ['dot', ink], `d3 #${key}: a dot in ${colour ? `--type-${colour}` : '--muted'}`);
+    const l = await tagLabel(page, key);
+    assert.deepEqual([l?.text, l?.fill], [text, ink], `d3 #${key}: the label reads ${text} in the tag's colour`);
   }
   // GR-1 (R244; D-2832, D-2847): a tag edge is the same 1 px solid --muted line as every edge (was 1.5 px, D-1167).
   const s = await edgeStyle(page, P.plan, 'tag:účty');
@@ -861,13 +880,13 @@ test('fr_grp_08_ac2_tag_nodes_follow_type_and_kind_filters', async ({ page, brow
   await openGraph(page, P.plan);
   await click(typeBox(page, 'Tags'), 'Tags type off');
   await waitDrawn(page, 8);
-  assert.equal(await tagNode(page, 'účty').count(), 0, 'no pills with the Tags type off');
+  assert.equal(await tagNode(page, 'účty').count(), 0, 'no tag nodes with the Tags type off');
   await click(typeBox(page, 'Tags'), 'Tags type on');
   await waitDrawn(page, 10);
   // GR-1 (D-2830, D-2837): no `Tags` connection toggle; a stored `hiddenKinds` is ignored (D-2855).
   const p2 = await browser.newPage();
   await openGraph(p2, P.faktury, { graph: { hiddenKinds: ['tag'] } });
-  assert.deepEqual(await waitDrawn(p2, 2), [P.faktury, 'tag:účty'].map(nfc).sort(), 'a tag reached by `[[Účty]]` still shows as a pill');
+  assert.deepEqual(await waitDrawn(p2, 2), [P.faktury, 'tag:účty'].map(nfc).sort(), 'a tag reached by `[[Účty]]` still shows as a tag node');
   await p2.close();
 });
 

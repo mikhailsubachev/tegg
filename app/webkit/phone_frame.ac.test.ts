@@ -251,7 +251,7 @@ async function targetsOk(page: Page, how: string, scope?: ReturnType<Page['locat
 }
 
 test('fr_ux_04_ac5_touch_targets', async ({ browser }) => {
-  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): the route table gains RA9_GRAPH_ROUTES; graph nodes and pills are exempt (controls()).
+  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): the route table gains RA9_GRAPH_ROUTES; graph nodes are exempt (controls()); slice GL: tag nodes are graph nodes, D-2981.
   await tour(browser, [...RA9_ROUTES, ...RA9_GRAPH_ROUTES], async (page, route) => {
     await page.setViewportSize(SMALL);
     await sleep(150);

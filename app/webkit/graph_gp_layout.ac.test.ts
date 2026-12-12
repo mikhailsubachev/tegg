@@ -249,7 +249,9 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async ({ browser }) => {
     const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
     await full(p, c);
     bad.push(...roomProblems(await screenBoxes(p), `full ${label(c)}`));
-    // D-2937 BP-2: a tag centre (`#účty`) is a pill without a label; its node's key is `tag:<key>`, not its file's path.
+    // A tag centre's node key is `tag:<key>`, not its file's path. Slice GL (R260, D-2984; AC-Test-Change approved by the
+    // owner): the tag centre is a tile with its `#name` label, measured by roomProblems like every node (D-2937 BP-2's pill
+    // without a label goes).
     const centreKey = c.centre === P.fUcty ? nfc('tag:účty') : nfc(c.centre);
     const centre = (await screenBoxes(p)).find((b) => b.k === centreKey);
     try { centreAtCanvasCentre(await canvasRect(p), centre?.mark, `full ${label(c)}`); } catch (e) { bad.push(String((e as Error).message)); }
@@ -427,8 +429,10 @@ test('fr_grp_05_ac14_every_depth_one_label_in_the_panel', async ({ browser }) =>
     const z = await zoomOf(p, graphPanel(p));
     if (Math.abs(z - 1) > 0.0005) bad.push(`${label(c)}: scale ${z}`);
     const boxes = await screenBoxes(p, graphPanel(p));
-    // D-2938 BP-22: tag pills have no label (D-2850), so `tag:` nodes are left out.
-    const notShown = boxes.filter((b) => !b.k.startsWith('tag:') && (b.depth === 1 || b.k === nfc(c.centre)) && !b.shown).map((b) => b.k);
+    // Slice GL (R260, D-2984, D-2990 = AP-2339; AC-Test-Change approved by the owner): tag nodes have labels, so `tag:`
+    // nodes count (D-2938 BP-22's exemption goes); a tag centre's key is `tag:<key>`.
+    const centreKey = c.centre === P.fUcty ? nfc('tag:účty') : nfc(c.centre);
+    const notShown = boxes.filter((b) => (b.depth === 1 || b.k === centreKey) && !b.shown).map((b) => b.k);
     if (notShown.length) bad.push(`${label(c)}: depth-1 or centre labels hidden ${JSON.stringify(notShown.slice(0, 4))}`);
     if (c.centre === HUB.uzel && c.depth === 1 && boxes.filter((b) => b.depth === 1 && b.shown).length !== 16) bad.push(`Uzel 01-a d1: ${boxes.filter((b) => b.depth === 1 && b.shown).length} depth-1 labels shown, want 16`);
     await p.close();

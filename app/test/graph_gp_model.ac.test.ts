@@ -163,7 +163,8 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
   assert.deepEqual(call('roomOf', () => rm.roomOf(FULL, 24)), { l: 24, t: 24, r: 876, b: 616 }, 'roomOf(900 × 640, 24)');
   assert.deepEqual(call('roomOf', () => rm.roomOf(PANEL, 12)), { l: 12, t: 12, r: 248, b: 588 }, 'roomOf(260 × 600, 12)');
 
-  // Footprints: the mark box and the label box below it (R243's cut, shown or not); a pill has no label box.
+  // Footprints: the mark box and the label box below it (R243's cut, shown or not). Slice GL (R257, R260, D-2982;
+  // AC-Test-Change approved by the owner): a tag node's footprint is its mark and its label, as every node's.
   const d1 = await place(scenario('plan-d1'), 'full', FULL);
   for (const n of d1.vm.nodes) {
     const f = call(`footprint(${n.key})`, () => rm.footprint(n, 'full'));
@@ -172,11 +173,8 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
     const m = call('markRect', () => rm.markRect(p, f) as R), l = call('labelRect', () => rm.labelRect(p, f) as R), u = call('footRect', () => rm.footRect(p, f) as R);
     assert.ok(Math.abs(m.r - m.l - f.w) <= 0.01 && Math.abs((m.l + m.r) / 2 - p.x) <= 0.01, `${n.key}: markRect is w wide, centred on x`);
     assert.ok(Math.abs(m.t - (p.y - f.top)) <= 0.01 && Math.abs(m.b - (p.y + f.bottom)) <= 0.01, `${n.key}: markRect spans top above and bottom below the point`);
-    if (n.shape === 'pill') {
-      assert.equal(f.lw, 0, `${n.key}: a pill has no label width`);
-      assert.ok(empty(l), `${n.key}: a pill's labelRect is empty`);
-    } else {
-      assert.ok(f.lw > 0 && f.lbelow > 0, `${n.key}: an object node has a label box (lw ${f.lw}, lbelow ${f.lbelow})`);
+    {
+      assert.ok(f.lw > 0 && f.lbelow > 0, `${n.key}: every node, tag nodes included, has a label box (lw ${f.lw}, lbelow ${f.lbelow})`);
       assert.ok(Math.abs(l.r - l.l - f.lw) <= 0.01 && Math.abs((l.l + l.r) / 2 - p.x) <= 0.01, `${n.key}: labelRect is lw wide, centred on x`);
       assert.ok(l.t >= m.b - 0.01 && Math.abs(l.b - (p.y + f.bottom + f.lbelow)) <= 0.01, `${n.key}: the label lies below the mark, ending lbelow under it`);
     }
@@ -235,9 +233,9 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
       const gap = Math.max(a.l - b.r, b.l - a.r, a.t - b.b, b.t - a.b);
       if (gap < 2 - 1e-6) problems.push(`${name}: marks ${keys[i]} / ${keys[j]} ${gap.toFixed(2)} px apart (< 2)`);
     }
-    // D-2937 BP-2: a tag centre is a pill and has no label (D-2850).
-    const tagCentre = p.vm.nodes.find((n: any) => n.key === p.vm.centre)?.node.typeKey === 'tag';
-    if (!tagCentre && !shown.has(p.vm.centre)) problems.push(`${name}: the centre's label is shown`);
+    // Slice GL (R260, D-2984; AC-Test-Change approved by the owner): a tag centre has its `#name` label like any centre
+    // (D-2937 BP-2's pill exemption goes).
+    if (!shown.has(p.vm.centre)) problems.push(`${name}: the centre's label is shown`);
   }
   assert.deepEqual(problems, [], 'R254 label room on both target lists');
 

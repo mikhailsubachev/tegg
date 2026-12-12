@@ -47,7 +47,7 @@ for (const theme of ['light', 'dark'] as const) {
     await clickNode(page, P.rozpocet, {}, GP(page));
     await mustPreview(page, 'Rozpočet 2027', 'Rozpočet previewed');
     await check(page, theme, 'Plán d2 with Rozpočet previewed');
-    assert.deepEqual(await svgLeaks(page, theme), [], `${theme}: nodes, edges, canvas dots and pills use the theme's tokens`);
+    assert.deepEqual(await svgLeaks(page, theme), [], `${theme}: nodes, edges, canvas dots and tag nodes use the theme's tokens`);
     // D-1167, D-1178: an edge is the theme's --muted; the selected node's edges stay --hl.
     const edge = await tokenColour(page, 'muted'), hl = await tokenColour(page, 'hl');
     assert.equal((await edgeStyle(page, P.plan, P.zapis, GP(page)))?.stroke, edge, `${theme}: an edge is --muted`);

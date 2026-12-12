@@ -310,8 +310,8 @@ test('fr_grp_06_ac19_hand_over_lands_with_the_popover', async ({ page, browser }
   await clickNode(p3, 'tag:nápad', {}, graphPanel(p3));
   await p3.keyboard.press('Meta+Shift+g');
   await must(graphHeading(p3), '(3) the full view', 4000);
-  await must(p3.locator('[role="dialog"][data-preview-path]').or(p3.getByRole('dialog', { name: /^Preview: #nápad/ })), '(3) the #nápad pill\'s popover', 3000);
-  assert.deepEqual(await eventually(() => selectedKeys(p3), (k) => k.length === 1, 2000), ['tag:nápad'], 'the pill is selected');
+  await must(p3.locator('[role="dialog"][data-preview-path]').or(p3.getByRole('dialog', { name: /^Preview: #nápad/ })), '(3) the #nápad tag node\'s popover', 3000);
+  assert.deepEqual(await eventually(() => selectedKeys(p3), (k) => k.length === 1, 2000), ['tag:nápad'], 'the tag node is selected');
   assert.equal(await c3.writes(), 0, 'nothing is written');
   await p3.close();
   // (4) Projekty hidden in the full view: nothing selected, no popover

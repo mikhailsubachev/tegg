@@ -897,3 +897,32 @@ export async function tagLabel(page: Page, key: string, at?: Scope): Promise<(La
 export async function pillsIn(page: Page, at?: Scope): Promise<number> {
   return within(page, at).locator('.graph-pill, .graph-pill-text, [data-shape="pill"]').count().catch(() => -1);
 }
+
+// ------------------------------------------------------------------------------------------------ GL tags: the legend
+// Slice GL, tags as nodes (docs/contracts/v1-graph.md §21.12.6; D-2989, D-2993): every Types row draws one
+// `span.graph-swatch[data-swatch="type"]` holding the type's `[data-icon]`; no `data-swatch="pill"`.
+
+export type LegendSwatch = { swatch: string | null; icon: string | null; bg: string; color: string; border: string };
+/** The Types group's swatches in row order, and how many `[data-swatch="pill"]` / `.pill` elements it holds. */
+export async function legendSwatches(group: Locator): Promise<{ swatches: LegendSwatch[]; pills: number }> {
+  return group.evaluate((g) => ({
+    swatches: ([...g.querySelectorAll('[data-swatch]')] as HTMLElement[]).map((e) => {
+      const s = getComputedStyle(e);
+      return { swatch: e.getAttribute('data-swatch'), icon: e.querySelector('[data-icon]')?.getAttribute('data-icon') ?? e.getAttribute('data-icon'), bg: s.backgroundColor, color: s.color, border: s.borderTopColor };
+    }),
+    pills: g.querySelectorAll('[data-swatch="pill"], .pill, .graph-swatch.pill').length,
+  })).catch(() => ({ swatches: [], pills: -1 }));
+}
+/** The problems of the Tags row's swatch (row 11 of the D-977 order): a type swatch with `hash` on D-2986's neutral
+ *  colours (`background` `--hover`, `color` and `border-color` `--muted`), and no pill swatch anywhere. */
+export async function tagSwatchProblems(page: Page, group: Locator, icon = 'hash'): Promise<string[]> {
+  const { swatches, pills } = await legendSwatches(group);
+  const bad: string[] = [];
+  if (pills !== 0) bad.push(`no data-swatch="pill" or .pill in the Types group (${pills})`);
+  if (swatches.length !== READMEROWS.length || swatches.some((s) => s.swatch !== 'type')) bad.push(`one data-swatch="type" per row (${JSON.stringify(swatches.map((s) => s.swatch))})`);
+  const t = swatches[READMEROWS.indexOf('Tags')];
+  const want = { icon, bg: await tokenColour(page, 'hover'), color: await tokenColour(page, 'muted'), border: await tokenColour(page, 'muted') };
+  const got = t && { icon: t.icon, bg: t.bg, color: t.color, border: t.border };
+  if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`the Tags row: ${JSON.stringify(want)} (got ${JSON.stringify(got)})`);
+  return bad;
+}

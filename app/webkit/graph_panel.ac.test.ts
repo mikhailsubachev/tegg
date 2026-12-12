@@ -3,7 +3,7 @@
 // (AC-31…AC-33), the hand-over to the full view (AC-34…AC-36), the R115 states (AC-37, AC-38), size, width and labels
 // (AC-43), Czech names (AC-44), the popover and filters (FR-GRP-02 AC-7…AC-10), click and double-click (FR-GRP-03
 // AC-6…AC-9), icons and colours (FR-GRP-05 AC-5), the node preview beside the panel (FR-GRP-06 AC-6…AC-8), node sizes
-// (FR-GRP-07 AC-4), tag pills (FR-GRP-08 AC-6), `Show local graph` and the remembered tab (FR-NAV-05 AC-2, AC-3), no
+// (FR-GRP-07 AC-4), `Show local graph` and the remembered tab (FR-NAV-05 AC-2, AC-3), no
 // writes (FR-SYN-06 AC-39, L5 part), commands (FR-UX-03 AC-21) and strings (NFR-OTH-02 AC-13). Interface
 // docs/contracts/v1-graph.md §15 (on §1…§8; fake core `graphCalls`, `graphDelay`, `graphNotReady`) and v1-previews.md
 // §3 (the popover). Fixture tests/fixtures/vaults/graph (its README, "Panel (G2)", and the hub of make-hub.mjs). Written
@@ -19,7 +19,7 @@ import { colourTile, swatch } from './tags-helpers';
 import {
   NFD, READMEROWS, VAULT_PATH, callsOf, checked, click, clickEmpty, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, flat,
   fullState, graphHeading, graphVault, headingIs, headingText, isDisabled, mainName, marks, must, nfc, nodeAt, nodeOf, nodePaint, opacity, pairOf,
-  positions, pressed, markCount, layoutSizeOf, previewCol, previewDialogs, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, typeRows, waitDrawn, markBoxes, graphLabels, labelInvariants, labelOf,
+  positions, pressed, markCount, layoutSizeOf, previewCol, previewDialogs, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, typeRows, waitDrawn, markBoxes, graphLabels, labelInvariants, labelOf, tagSwatchProblems,
 } from './graph-helpers';
 import {
   FILTERS_NOTE, GP, P, VIEWPORT, anyLowerBtn, backlinksTab, chooseDepth, closePopover, ctxPanel, footerIs,
@@ -344,7 +344,7 @@ test('fr_grp_01_ac35_panel_selection_handed_to_the_full_view', async ({ page }) 
   await clickNode(page, 'tag:nápad', {}, GP(page));
   await handOver(page, core, 'button');
   const tag = await eventually(async () => (await drawn(page)).filter((n) => n.selected).map((n) => n.key), (s) => s.length > 0, 3000);
-  assert.deepEqual(tag, ['tag:nápad'], 'the #nápad pill is selected in the full view');
+  assert.deepEqual(tag, ['tag:nápad'], 'the #nápad tag node is selected in the full view');
   assert.equal(await core.writes(), 0, 'a virtual tag: nothing written');
   assert.equal((await core.files())['Tags/nápad.md'], undefined, 'no Tags/nápad.md');
   await backToNote(page);
@@ -511,10 +511,11 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels', async ({ page }) => {
   const geo = await nodeGeometry(page);
   // Slice GR-1 (D-2832, AP-2264; graph.md R242, FR-GRP-01 AC-56): the full view's marks, in layout units before the
   // first-paint scale; size by links is on by default: the centre a 38 px tile with its ring, Rozpočet and Zápis 32, the
-  // other tiles 28, pills 22 px high (PANEL_SCALE keeps only the pill).
+  // other tiles 28. Slice GL (R260, D-2982; AC-Test-Change approved by the owner): tag nodes are 28 px tiles, not 22 px
+  // pills (`PANEL_SCALE` goes).
   for (const b of await markBoxes(page, GP(page))) {
     if (b.k === nfc(P.plan)) assert.ok(Math.abs(b.w - 38) <= 0.5 && b.centreRing, `the centre is a 38 px tile with [data-centre-ring] (got ${b.w}, ${b.centreRing})`);
-    else if (b.k.startsWith('tag:')) assert.ok(b.shape === 'pill' && Math.abs(b.h - 22) <= 0.5, `${b.k}: pill 22 px high (got ${b.shape} ${b.h})`);
+    else if (b.k.startsWith('tag:')) assert.ok(b.shape === 'tile' && Math.abs(b.w - 28) <= 0.5 && Math.abs(b.h - 28) <= 0.5, `${b.k}: a 28 px tile at depth 1 (got ${b.shape} ${b.w} × ${b.h})`);
     else {
       const want = [P.rozpocet, P.zapis].map(nfc).includes(b.k) ? 32 : 28;
       assert.ok(b.shape === 'tile' && Math.abs(b.w - want) <= 0.5, `${b.k}: a ${want} px tile at depth 1 (got ${b.shape} ${b.w})`);
@@ -651,7 +652,9 @@ test('fr_grp_02_ac7_panel_depth_and_filters_popover', async ({ page }) => {
   const rows = await typeRows(page);
   assert.deepEqual(rows, ['Pages 2', 'Tasks 1', 'Quick Notes 0', 'Daily Notes 1', 'Cesty 0', 'Osoby 0', 'Projekty 1', 'Schůzky 1', 'Images 1', 'PDFs 0', 'Tags 2', 'recept 1'], 'the type rows of the unfiltered walk (D-976, D-977)');
   assert.equal(rows.map((r) => r.replace(/\s*\d+$/, '')).join('|'), READMEROWS.join('|'), 'the D-977 order');
-  assert.ok(await pTypes(page).locator('[data-swatch="pill"]').count() >= 1, 'the Tag row with the pill swatch');
+  // Slice GL (D-2989, D-2993; AC-Test-Change approved by the owner): the Tag row's swatch is a type swatch, `hash` on the
+  // neutral colours; no pill swatch.
+  assert.deepEqual(await tagSwatchProblems(page, pTypes(page)), [] as string[], 'the Tag row with a type swatch (v1-graph §21.12.6)');
   // GP (D-2913): no Preset row.
   assert.equal(await popover(page).getByRole('button', { name: /^Preset: / }).count(), 0, 'no `Preset:` button');
   assert.ok(await seen(popover(page), 300), 'with the popover open');
@@ -1077,34 +1080,8 @@ test('fr_grp_07_ac4_panel_size_by_links', async ({ page, browser }) => {
   await p2.close();
 });
 
-const PILLS: [string, string, string | null][] = [
-  ['účty', '#Účty', 'blue'], ['finance', '#Finance', 'orange'], ['zdraví', '#Zdraví', 'green'], ['archiv', '#Archiv', null], ['cestování', '#Cestování', null], ['nápad', '#nápad', null],
-];
-
-test('fr_grp_08_ac6_panel_tag_pills', async ({ page }) => {
-  await openPanel(page, P.plan, { panel: { depth: 3 } });
-  await waitIn(page, 22);
-  const geo = await nodeGeometry(page);
-  for (const [key, text, colour] of PILLS) {
-    const el = await must(tagNode(page, key, GP(page)), `#${key}`);
-    assert.equal(flat(await el.textContent()), text, `${key}: the pill reads ${text}`);
-    const paint = await nodePaint(page, `tag:${key}`, GP(page));
-    const fill = await tokenColour(page, colour ? `type-${colour}-bg` : 'hover');
-    const ink = await tokenColour(page, colour ? `type-${colour}` : 'muted');
-    assert.deepEqual([paint?.fill, paint?.stroke, paint?.text], [fill, ink, ink], `${key}: fill, border, text (${colour ?? 'neutral'})`);
-    const h = geo.find((g) => g.key === nfc(`tag:${key}`))?.pillH ?? 0;
-    assert.ok(Math.abs(h - 22) <= 0.5, `${key}: 22 px high (got ${h})`);
-  }
-  await clickNode(page, 'tag:účty', { double: true }, GP(page));
-  await click(colourTile(page), 'the Tag colour tile on tag/účty', 5000);
-  await click(swatch(page, 'Green'), 'Green');
-  await sleep(300);
-  await page.keyboard.press('Escape');
-  await page.keyboard.press('Meta+BracketLeft');
-  await waitIn(page, 22, 4000);
-  const green = await tokenColour(page, 'type-green-bg');
-  assert.equal(await eventually(async () => (await nodePaint(page, 'tag:účty', GP(page)))?.fill, (f) => f === green, 2000), green, 'Back: the pill is green');
-});
+// graph-panel.md FR-GRP-08 AC-6 (panel pills, the neutral chip) is retired by slice GL (D-2981; AC-Test-Change approved
+// by the owner): FR-GRP-08 AC-8 (8) and AC-9 (5) in graph_gl_tags.ac.test.ts check the panel's tag nodes.
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-05 AC-2, AC-3
 

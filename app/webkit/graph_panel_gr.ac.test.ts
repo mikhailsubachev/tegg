@@ -1,6 +1,6 @@
 // Slice GR-1, L5 (WebKit + fake core): the redrawn local graph in the right panel (docs/acceptance/graph.md part four,
 // R242…R246; docs/contracts/v1-graph.md §19.7, §19.10). The same marks and labels as the full view (FR-GRP-01 AC-56),
-// size by links on and per view (FR-GRP-07 AC-5, AC-6), 22 px pills (FR-GRP-08 AC-7), edge tiers (FR-GRP-01 AC-51 (3)),
+// size by links on and per view (FR-GRP-07 AC-5, AC-6), edge tiers (FR-GRP-01 AC-51 (3)),
 // no overlaps (AC-54), the request without kinds and a stored `hiddenKinds` ignored (AC-55 (1), (4)), the highlight
 // (FR-GRP-03 AC-10 (4)), the popover without `Connections` (FR-GRP-02 AC-36 (3)), AC-37, AC-38 (5), AC-39 (1), AC-40 (5),
 // AC-41, the hover ring (FR-LNK-12 AC-22), no List (FR-UX-08 AC-33, AC-34), ⇧Tab to the trigger (FR-UX-03 AC-64 (3)),
@@ -37,7 +37,8 @@ test('fr_grp_01_ac56_panel_draws_the_same_marks_and_labels', async ({ page }) =>
   const core = await openPanel(page, P.plan, FX);
   const b = await pMarks(page, 10);
   assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.shrnuti, P.recept].map((k) => Math.round(sizeOf(b, k)?.w ?? -1)), [38, 32, 32, 28, 28], '(1) tiles 38 / 32 / 28 (layout units)');
-  assert.deepEqual(b.filter((x) => x.k.startsWith('tag:')).map((x) => [x.shape, near(x.h, 22, 0.5)]), [['pill', true], ['pill', true]], '(1) pills 22 px high');
+  // Slice GL (R260, D-2982; AC-Test-Change approved by the owner): the tags are 28 px tiles (layout units), not 22 px pills.
+  assert.deepEqual(b.filter((x) => x.k.startsWith('tag:')).map((x) => [x.shape, near(x.w, 28, 0.5), near(x.h, 28, 0.5)]), [['tile', true, true], ['tile', true, true]], '(1) tag tiles 28 px');
   await chooseDepth(page, 2, 19);
   await closePopover(page);
   const b2 = await pMarks(page, 19);
@@ -86,14 +87,8 @@ test('fr_grp_07_ac6_size_by_links_off_is_remembered_per_view', async ({ page }) 
   assert.deepEqual(b.filter((x) => !x.k.startsWith('tag:') && x.k !== nfc(P.plan)).map((x) => [x.step, Math.round(x.w)]), Array(7).fill(['default', 28]), '28 px default tiles');
 });
 
-// ------------------------------------------------------------------------------------------------ FR-GRP-08 AC-7
-
-test('fr_grp_08_ac7_tag_pills_stay_pills', async ({ page }) => {
-  await openPanel(page, P.plan, FX);
-  const b = await pMarks(page, 10);
-  assert.deepEqual(b.filter((x) => x.k.startsWith('tag:')).map((x) => [x.k, x.shape, near(x.h, 22, 0.5)]).sort(), [['tag:nápad', 'pill', true], ['tag:účty', 'pill', true]], '22 px pills in the panel');
-  assert.deepEqual((await edgeInfos(page, at(page))).filter((e) => e.a.includes('účty') || e.b.includes('účty')).map((e) => e.tier).sort(), ['rest', 'spoke'], 'their edges drawn as every other edge: Plán–#účty a spoke, E12 rest (FR-GRP-03 AC-10 (3); D-2897, BP-8)');
-});
+// FR-GRP-08 AC-7 (pills stay pills, 22 px in the panel) is retired by slice GL (D-2981; AC-Test-Change approved by the
+// owner): FR-GRP-08 AC-8 (8) in graph_gl_tags.ac.test.ts checks the panel's tag tiles.
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-51, AC-54, AC-55
 

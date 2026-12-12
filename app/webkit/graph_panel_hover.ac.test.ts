@@ -46,7 +46,7 @@ async function emptySpot(page: Page) {
 }
 /** The width of a panel node's mark and of its hover ring (their boxes, no stroke), in the canvas's layout units: slice
  *  GR-1 draws the full view's sizes in the panel, measured before the first-paint scale (graph.md R242, AP-2264), so the
- *  ring's 5 px (4 px on a pill) are layout units too (FR-LNK-12 AC-22). The centres stay on-screen. */
+ *  ring's 5 px are layout units too (FR-LNK-12 AC-22; slice GL: tag tiles too, AC-26). The centres stay on-screen. */
 async function ringGeometry(page: Page, k: string) {
   return GP(page).evaluate((m, key) => {
     const ring = m.querySelector('[data-hover-ring]') as SVGGraphicsElement | null;
@@ -147,8 +147,10 @@ test('fr_lnk_12_ac15_panel_hover_ring_then_popover_centre_and_tag', async ({ pag
   await tick(page, 400);
   await pPointAt(page, 'tag:nápad');
   await sleep(80);
-  const pill = await ringGeometry(page, 'tag:nápad');
-  assert.ok(pill && Math.abs(pill.ring - (pill.node + 8)) <= 0.5, `on a pill a rounded rectangle 4 px outside it (${pill?.ring} vs ${pill?.node})`);
+  // Slice GL (R260, D-2982; FR-LNK-12 AC-26; AC-Test-Change approved by the owner): `#nápad` is a tile, its ring a
+  // rounded square 5 px outside it like any tile's (no pill's 4 px).
+  const tile = await ringGeometry(page, 'tag:nápad');
+  assert.ok(tile && Math.abs(tile.ring - (tile.node + 10)) <= 0.5, `on the #nápad tile a rounded square 5 px outside it (${tile?.ring} vs ${tile?.node})`);
   await tick(page, 450);
   const t = await mustPreview(page, '#nápad', 'the neutral tag preview');
   assert.ok((await eventually(async () => flat(await t.innerText()), (x) => x.includes('2 objects'), 2000)).includes('2 objects'), 'with its objects');
