@@ -1,6 +1,6 @@
 # Slice GT: the graph goes through tags
 
-Status: **scope approved by the owner** (2026-12-12); speed at large sizes still to be measured (§ Speed). Planned as 0.16.0,
+Status: **scope approved by the owner** (2026-12-12); AP-2458 and AP-2459 accepted (D-3143, D-3144). Planned as 0.16.0,
 Mac and phone.
 
 **Why.** At depth 2 and 3 the owner sees a note's tags but not the other notes with those tags: D-903 made tag nodes
@@ -47,7 +47,7 @@ to show all of it (to about 40 % in the panel at 1,000 objects).
 | AP-2458 | Large graphs | Above 150 objects the drawing grows with the number of objects and the first view is zoomed out to fit it all. Up to 150 nothing changes. The zoom-out limit goes as low as the fit needs |
 | AP-2459 | NFR-PERF-11 for large graphs | Up to 150 objects: depth 2 drawn in < 300 ms p95, as now. New: 1,000 objects drawn in < 1.5 s p95 on the reference Mac in the full view and the panel. The phone's time is measured and reported, with no target yet |
 
-## Draft criteria (to `docs/acceptance/graph.md` part seven when approved)
+## Criteria (approved; the binding text is `docs/acceptance/graph.md` part seven)
 
 **R261. The walk through tags.** R110's walk expands every node except a Daily Note that isn't the centre. A tag is
 expanded whether or not it has a file in `Tags/`. A hidden type is still not entered, so unticking `Tags` stops the walk

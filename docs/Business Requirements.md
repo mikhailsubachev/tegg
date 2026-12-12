@@ -361,7 +361,7 @@
 | v1.413  | 2026-12-12 | The Drive sync property test (FR-SYN-20 AC-14) follows a file a cut run moved: D-3071 |
 | v1.414  | 2026-12-12 | Quick ⌥↑ / ⌥↓ presses on a Task option keep every step: D-3072 |
 | v1.415  | 2026-12-12 | The phone's Back test waits for the restored scroll position: D-3073 |
-| v1.440  | 2026-12-12 | Slice GT, the graph goes through tags and draws every object up to 1,000: D-3140…D-3142 (plan `docs/plans/gt-graph-through-tags-plan.md`) |
+| v1.440  | 2026-12-12 | Slice GT, the graph goes through tags and draws every object up to 1,000: D-3140…D-3144 (ACs `docs/acceptance/graph.md` part seven, contract `docs/contracts/v1-graph.md` §22, plan `docs/plans/gt-graph-through-tags-plan.md`) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2964,6 +2964,8 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3140 | The graph goes through tags (owner, 2026-12-12: "Yes, go through tags"; plan `docs/plans/gt-graph-through-tags-plan.md`) | The walk continues from a tag node to every object with that tag, whether or not the tag has a file, so depth 2 shows the notes that share a tag with the centre. Unticking `Tags` stops it. **Daily Notes stay leaves.** Changes D-903 for tags |
 | D-3141 | The graph draws every object, up to 1,000 (owner, 2026-12-12: "can we just display all the nodes ?", "All nodes on phone too") | The full view, the side panel and the phone draw the whole walk up to 1,000 objects. The caps of 150 and 60, the panel's `Too many to show here` state and its offers, `Show all` and the phone's banner above 60 go. Above 1,000 the 1,000 that D-978's rule keeps are drawn, with `Showing 1,000 of <n>`. Speed is measured before the build. Changes D-912, D-978, D-1033, D-3005, D-3015; the Graph display of views keeps its cap |
 | D-3142 | Graph criteria and tests follow D-3140 and D-3141 (owner, 2026-12-12) | The criteria and tests listed in `docs/plans/gt-graph-through-tags-plan.md` change to the new counts and the removed caps. Any other kind of test change goes back to the owner |
+| D-3143 | Large graphs get a larger drawing area (AP-2458, owner, 2026-12-12: "Yes, approve both") | Above 150 drawn objects the drawing grows with their number (1,500 px² each) and the first camera and `Fit` show all of it; zooming out may go below 25 % when the fit needs it. Up to 150 the layout doesn't change |
+| D-3144 | Speed of large graphs (AP-2459, owner, 2026-12-12: "Yes, approve both") | NFR-PERF-11 keeps < 300 ms p95 at depth 2 for up to 150 drawn objects and adds: 1,000 objects drawn in < 1.5 s p95 on the reference Mac, in the full view and the panel. The phone's time is measured and reported, with no target yet |
 
 ---
 
@@ -3475,7 +3477,7 @@ In `Meetings/2026-10-07 Weekly Sync.md` the original paragraph becomes `![[Send 
 | NFR-PERF-08 | External file change reflected    | < 2 s                                                                    |
 | NFR-PERF-09 | Memory use (idle, vault open)     | < 400 MB                                                                 |
 | NFR-PERF-10 | Quick Capture window open         | < 300 ms                                                                 |
-| NFR-PERF-11 | Local graph at depth 2 drawn (query + layout) | < 300 ms p95 (D-912; 225 ms on the reference machine, D-986) |
+| NFR-PERF-11 | Local graph at depth 2 drawn (query + layout) | < 300 ms p95 for up to 150 drawn objects (D-912; 225 ms on the reference machine, D-986); 1,000 objects at depth 3: < 1.5 s p95 on the reference Mac (D-3144) |
 | NFR-PERF-12 | Object preview ready (click to header, strip and first screen) | < 75 ms p95 on the 5,000-word benchmark note (D-940) |
 | NFR-PERF-13 | Related notes list ready (FR-LNK-15) | < 100 ms p95 on the 20,000-note reference vault (D-1687) |
 

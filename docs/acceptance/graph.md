@@ -2046,3 +2046,77 @@ Decided 2026-12-12: the owner accepted every point as recommended (D-2985…D-29
 | AP-2339 | **Label targets now include tag labels.** R254's targets (FR-GRP-05 AC-13: "every `[data-graph-label]`" in the full view up to 30 nodes; AC-14: every depth-1 node in the 288 px panel; AC-16) were met without tag labels. With D-2984 every tag node has a label, so the same words now promise `#Účty`, `#nápad` and, at Plán's depth 3, six tag labels more. Whether every listed graph still shows them all at the first paint is not known before the build. | Tag labels count, with no change of wording: the targets keep their graphs and must hold with the tag labels (GL's natural radius sizes rings by the labels, D-2982). If a listed graph can't show them all, the build stops and reports it as a build point with the measured overlaps rather than dropping the graph silently. | Targets count object labels only; tag labels give way by R243's priority rule wherever they don't fit. | R254, FR-GRP-05 AC-13, AC-14, AC-16, FR-GRP-01 AC-85 (3) |
 | AP-2340 | **AC-test changes for tags as nodes.** The table "Tags as nodes: criteria and tests it changes" lists them (pill criteria in graph.md, graph-panel.md, graph-panel-g3.md and android-graph.md). | Approve them as one decision, as D-2959 did for GL; each changes in a build commit with the trailer named there. | Decide per test. | the listed criteria and tests |
 
+
+
+# Part seven: slice GT, the graph goes through tags and draws everything (D-3140…D-3144)
+
+Status: **approved** (owner, 2026-12-12). Plan `docs/plans/gt-graph-through-tags-plan.md`; contract
+`docs/contracts/v1-graph.md` §22. The Graph display of type-page views (`graph_among`, D-2841) isn't part of it.
+
+## Reference (part seven)
+
+**R261. The walk through tags (D-3140).** R110's walk expands every node except a Daily Note that isn't the centre. A tag
+is expanded whether or not it has a file in `Tags/`. A hidden type is still not entered, so unticking `Tags` stops the
+walk at them. Changes D-903 and D-974 for tags.
+
+**R262. How many are drawn (D-3141).** The full view, the panel, the phone's Graph tab and the phone's full-screen graph
+ask with a cap of 1,000 and draw all of them up to it. Above 1,000, D-978's rule keeps: the centre, depth 1 (at most
+1,000), then depth by depth, the most connected first, each with a drawn neighbour one step closer. The line
+`Showing <shown> of <total> · most connected first` (role `status`) shows only then. Gone: `Show all`, `Showing all …`,
+the panel's `Too many to show here` state with its offers.
+
+**R263. The drawing area (D-3143).** With n drawn nodes on a canvas w × h: up to 150, the area is the canvas. Above 150 both
+sides are multiplied by k = max(1, √(1,500·n / (w·h))), about the canvas's centre. The first camera and `Fit` show the
+whole drawing. Zooming out stops at 25 %, or at the fit's zoom when that is lower.
+
+## Criteria (part seven)
+
+- **FR-GRP-01 AC-86** **The walk goes through tags (D-3140, R261; T2).** From Plán: depth 1 = 10 nodes and 11 edges; depth
+  2 = 21 and 24 (now with Faktury through `#účty` and Výlet through `#nápad`, which has no file); depth 3 = 23 and 26
+  (Beta and `#zdraví` at depth 3). Nákup is never reached (only through Den). From Faktury: 2, 4, 14 nodes and 1, 4, 16
+  edges at depths 1, 2, 3. From Výlet: 3, 6, 16 nodes and 2, 6, 19 edges. Property (random vaults): a node's depth is its
+  shortest distance in the graph where only Daily Notes other than the centre have no way out; the fake core gives the
+  same JSON as the core. *(L4; L2; L5, L5p: Plán at depth 2 draws Faktury and Výlet)*
+  Test: `fr_grp_01_ac86_walk_goes_through_tags`
+- **FR-GRP-01 AC-87** **Every object is drawn, up to 1,000 (D-3141, R262; T2).** With the hub generated, Rozcestník at depth 2
+  draws 161 nodes and 160 edges in the full view, the panel, the phone's Graph tab and its full-screen page, with no
+  `status` line, no `Show all` and no `Too many to show here`; Široký at depth 1 draws 161 in the panel. Each request has
+  `cap: 1000` and `showAll: false`. *(L4; L5; L5p)* Test: `fr_grp_01_ac87_every_object_is_drawn`
+- **FR-GRP-01 AC-88** **Above 1,000 (D-3141, R262; T2).** Rozcestník at depth 3 (1,361 objects) draws exactly 1,000: all 161
+  of depths 0…2, and 839 `List`: first the `List` of degree 2 (`-a-01`, `-a-02`, `-b-01`, `-b-02`; 160), then the others by
+  path. The line reads `Showing 1,000 of 1,361 · most connected first` in the full view, the panel and the phone's
+  full-screen page. The full view offers `Depth 2 · 161` and `Filter types…`, the panel `Depth 2 · 161`; pressing it draws
+  the 161 and the line goes. *(L4; L5; L5p)* Test: `fr_grp_01_ac88_above_a_thousand`
+- **FR-GRP-01 AC-89** **A large graph gets a larger drawing area (D-3143, R263; T3).** For Rozcestník at depth 2 (161) and depth
+  3 (1,000) in the full view, the panel (320 px) and the phone (412 × 915): after the first paint every mark lies inside
+  the canvas; no two marks overlap; the centre is at the canvas's centre ± 2 px; after zooming in, `Fit` gives the first
+  camera's zoom again (± 0.01); the same graph opened twice has the same positions. At 150 nodes and below the layout
+  gets the canvas's own size, so its positions are part six's. *(L1; L5; L5p)*
+  Test: `fr_grp_01_ac89_large_graph_drawing_area`
+- **FR-GRP-02 AC-49** **Unticking `Tags` gives the graph without them (D-3140; T2).** With Tags hidden, Plán draws 8, 14, 16 nodes
+  and 8, 15, 17 edges at depths 1, 2, 3, with 2, 7, 7 hidden; Faktury draws itself alone at every depth. *(L4; L5)*
+  Test: `fr_grp_02_ac49_hidden_tags_stop_the_walk`
+- **NFR-PERF-11 AC-8** **1,000 objects (D-3144).** (1) `layout()` on R263's area for 1,000 nodes: p95 ≤ 1,000 ms in the full
+  view (900 × 640) and the panel (320 × 700) on the reference Mac, in the push step `app-ui-perf`. (2) Rozcestník at depth
+  3 from request to drawn: p95 < 1,500 ms in the full view and the panel (L6, with the owner's OK). (3) The phone's time is
+  reported, with no limit (LA). *(L1; L6; LA)* Test: `nfr_perf_11_ac8_a_thousand_objects`
+
+## Existing criteria to change (D-3142)
+
+| Criterion | Change |
+| --- | --- |
+| graph.md FR-GRP-01 AC-3, AC-4, AC-5, AC-7 | the counts of AC-86; tags no longer leaves |
+| graph.md FR-GRP-02 AC-1, AC-2 | type counts at depths 2 and 3; `hidden` with Tags or Projekty hidden |
+| graph.md FR-GRP-01 AC-55 (GR) | the same counts |
+| graph.md R111, AC-9, AC-15, AC-16, AC-17 | the cap is 1,000; no `Show all` |
+| graph-panel.md FR-GRP-01 AC-32, AC-33 | Plán 10 / 21 / 23; Rozcestník, Uzel 01-a, Paprsek 01 and Široký are drawn whole; no Too many state, no offers below 1,000 |
+| android-graph.md FR-GRP-01 AC-62 | 161 drawn at depth 2, 1,000 at depth 3 |
+| FR-GRP-08 AC-4 and `tests/fixtures/vaults/graph/README.md` | walks, counts and golden scenarios |
+| UI tests | every WebKit, phone and real-app test that opens Plán at depth 2 or 3 and expects 19 / 22 nodes or 21 / 25 edges: 21 / 23 and 24 / 26. In a trial run stopped after 294 of 492 tests, 34 failed; most open such a graph. The red-test step goes through all of them and lists each one; a test that fails for another reason than a changed count or D-3141 comes back to the owner |
+| `bug_d2943_…` (two tests) | the Too many state is gone: they check that a large graph in the panel marks `graph-ready` once |
+| `bug_112g_…the_graph_after_loading…` | the count only |
+
+The Mac real-app graph tests (L6) and the Android ones (LA) are adjusted where they name a changed count and only run
+after the owner's OK.
+
+Every changed test carries `AC-Test-Change: slice GT walks through tags and draws every object up to 1,000 (D-3140…D-3143); approved-by: owner`; a changed fixture README or golden file carries `Fixture-Change:`.
