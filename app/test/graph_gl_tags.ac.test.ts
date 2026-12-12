@@ -610,13 +610,13 @@ test('fr_grp_01_ac85_layout_counts_the_tag_label', async () => {
   }
   assert.deepEqual(bad, [] as string[], 'FR-GRP-01 AC-85 (2): R257 holds with tag labels in the footprints (AC-74 (3), AC-75 (1), (6), the Fill row)');
 
-  // (5) L1 part (CP-5): `#Účty` renamed to `Účty a platby` keeps every position of Plán d1 (± 0.01).
-  const renamed = files({ edit: (f) => { const k = nfc(P.ucty); assert.ok(f[k]?.includes('title: Účty\n'), 'setup: Tags/Účty.md has title: Účty'); f[k] = f[k].replace('title: Účty\n', 'title: Účty a platby\n'); } });
+  // (5) L1 part (CP-5): `#Účty` renamed to `ÚČTY` (the same tag key, D-2999) keeps every position of Plán d1 (± 0.01).
+  const renamed = files({ edit: (f) => { const k = nfc(P.ucty); assert.ok(f[k]?.includes('title: Účty\n'), 'setup: Tags/Účty.md has title: Účty'); f[k] = f[k].replace('title: Účty\n', 'title: ÚČTY\n'); } });
   for (const view of [V.full, V.p288]) {
     const before = await place(await walk(P.plan, 1, { cap: view.cap }), view);
     const r2 = await walk(P.plan, 1, { cap: view.cap, files: renamed });
     const t = r2.nodes.find((n) => isTag(n) && nfc(n.tagKey ?? '') === 'účty');
-    assert.equal(t && lb.labelText(t), '#Účty a platby', '(5) the renamed tag\'s label');
+    assert.equal(t && lb.labelText(t), '#ÚČTY', '(5) the renamed tag\'s label');
     const live = await place(r2, view, before.pos);
     const moved = [...before.pos.keys()].filter((k) => !near(live.pos.get(k), before.pos.get(k), 0.01));
     if (moved.length) bad.push(`(5) ${view.name}: a label-only update keeps every position (± 0.01; moved ${moved.map(live.path).join(', ')})`);

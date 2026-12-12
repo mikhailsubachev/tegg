@@ -864,10 +864,11 @@ export async function tagMark(page: Page, key: string, at?: Scope): Promise<TagM
     const shape = (mark?.matches('rect, circle') ? mark : mark?.querySelector('rect, circle')) as SVGGraphicsElement | null;
     const s = shape ? getComputedStyle(shape) : null;
     const icons = mark ? ([...mark.querySelectorAll('[data-icon]')] as SVGGraphicsElement[]).map((i) => {
+      // D-2999 (BP-3): WebKit gives a nested svg the bounds of its strokes, so the icon's size is its `width` attribute.
       const ir = i.getBoundingClientRect();
       const cs = getComputedStyle(i);
       const colour = cs.stroke && cs.stroke !== 'none' ? cs.stroke : cs.color;
-      return { name: i.getAttribute('data-icon') ?? '', w: Math.round((ir.width / scale) * 100) / 100, colour };
+      return { name: i.getAttribute('data-icon') ?? '', w: i.hasAttribute('width') ? Number(i.getAttribute('width')) : Math.round((ir.width / scale) * 100) / 100, colour };
     }) : [];
     return {
       shape: g.getAttribute('data-shape'), step: g.getAttribute('data-size-step'), mode: g.getAttribute('data-mode'),

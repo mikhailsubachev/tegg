@@ -126,9 +126,12 @@ test('fr_grp_05_ac9_label_text_style_and_halo', async ({ page }) => {
   const ls = await graphLabels(page);
   assert.ok(ls.length >= 14, `every object node has a [data-graph-label] (${ls.length})`);
   const text = await tokenColour(page, 'text'), muted = await tokenColour(page, 'muted'), canvasC = await tokenColour(page, 'canvas');
+  const tagFill: Record<string, string> = { [nfc('tag:účty')]: await tokenColour(page, 'type-blue'), 'tag:finance': await tokenColour(page, 'type-orange') };
   for (const l of ls) {
-    const d = l.k === nfc(P.plan) || [P.rozpocet, P.zapis, P.shrnuti, P.graf, P.ukol, P.den, P.recept].map(nfc).includes(l.k) ? 1 : 2;
-    assert.deepEqual([l.fill, l.weight], d === 1 ? [text, '500'] : [muted, '400'], `(2) ${l.k}: ${d === 1 ? '--text 500' : '--muted 400'}`);
+    const d = l.k === nfc(P.plan) || [P.rozpocet, P.zapis, P.shrnuti, P.graf, P.ukol, P.den, P.recept, 'tag:účty', 'tag:nápad'].map(nfc).includes(l.k) ? 1 : 2;
+    // D-2999 (BP-5; D-2983, D-2987): a tag's label takes the tag's colour (neutral: --muted) at every depth.
+    const fill = l.k.startsWith('tag:') ? tagFill[l.k] ?? muted : d === 1 ? text : muted;
+    assert.deepEqual([l.fill, l.weight], [fill, d === 1 ? '500' : '400'], `(2) ${l.k}: ${d === 1 ? '--text 500' : '--muted 400'}, a tag in its own colour`);
     assert.deepEqual([l.stroke, parseFloat(l.strokeWidth), l.paintOrder.startsWith('stroke')], [canvasC, 3.5, true], `(3) ${l.k}: the --canvas halo 3.5 px, paint-order stroke`);
   }
   const zooms: number[] = [];

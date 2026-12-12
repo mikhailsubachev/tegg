@@ -2523,7 +2523,11 @@ Consequences the tests rely on: FR-GRP-01 AC-78's golden file is unchanged (it h
   `previous` (± 0.01 px; no ring re-spacing, no simulation, `info` as for the previous positions' layout with
   `fill: 'none'`) when the new model has exactly `previous`'s node keys, each at the same depth. Any other change keeps
   §21.4.6's rule (a fresh ring for the new set, D-2958). A reload, a centre, depth, filter or size change lays out fresh
-  (AC-85 (5)'s "a reload … equal to `layout()` of the new result"). The same rule gives FR-GRP-01 AC-13's "Shrnutí →
+  (AC-85 (5)'s "a reload … equal to `layout()` of the new result"); a filter or `Size nodes by links` change and a phone
+  rotation keep §21.4.6's rule. `previous` holds positions only, so the views tell the layout (D-2999 BP-8): each keeps
+  its last picture (`drawnOf(model, positions, size, filters)`: positions, depths, canvas size, filters; a resize
+  glide's target while it runs) and passes `LayoutOpts.sameDrawing = sameDrawing(drawn, model, size, filters)`; `false`
+  turns the rule off, absent means the node keys alone decide (L1). The same rule gives FR-GRP-01 AC-13's "Shrnutí →
   `Souhrn` … its position stays".
 
 #### 21.12.9 Fixtures and test hooks
@@ -2565,12 +2569,13 @@ Consequences the tests rely on: FR-GRP-01 AC-78's golden file is unchanged (it h
 | `app/ui/src/graph/room.ts` | §21.12.7: `footprint` without the tag branch |
 | `app/ui/src/graph/graphModel.ts` | comments only (no pill) |
 | `app/ui/src/graph/GraphCanvas.tsx` | the `isTag` branch, `TAG_COLORS` and `cutToWidth` go; one branch draws every node with `markPaint` (objects: `markPaint(node, colourOf(typeKey))`) and `labelText`; tag nodes add `data-tag-key` and omit `data-path`; `CanvasScale`'s comment: the panel's chrome only. Exports (`nodeBox`, `screenExtent`, `shapeHalf`, `CanvasScale`, `View`, `NodeBox`, `GraphCanvas`) keep their signatures |
-| `app/ui/src/graph/layout.ts` | §21.12.8's label-only rule (CP-5) in `layoutWithInfo` |
+| `app/ui/src/graph/layout.ts` | §21.12.8's label-only rule (CP-5) in `layoutWithInfo`; `Drawn`, `drawnOf`, `sameDrawing`, `LayoutOpts.sameDrawing` new (D-2999 BP-8) |
+| `GraphPage.tsx`, `GraphPanel.tsx`, `app/ui/src/phone/PhoneGraphPage.tsx` | keep the last picture and pass `sameDrawing` (§21.12.8; D-2999 BP-8) |
 | `app/ui/src/graph/GraphFilters.tsx` | §21.12.6 |
 | `app/ui/src/graph/panelModel.ts` | `PANEL_SCALE` removed (no reader is left; android-graph's and the panel's tests don't import it) |
 | `app/ui/src/styles.css` | `.graph-pill`, `.graph-pill-text`, `.graph-swatch.pill`, `.graph-swatch.pill::before` removed |
 | `app/webkit/serve-built.ts` | `EXPOSED` gains `src/graph/labels.ts` and `src/graph/marks.ts` (L5 and L5p call `labelText`, `markPaint`, `tagColour` in the page; `graphModel.ts`, `layout.ts`, `room.ts`, `theme/tokens.ts`, `theme/contrast.ts` are already there) |
-| unchanged | `GraphPage.tsx`, `GraphPanel.tsx` (beyond CP-5, which lives in `layout.ts`), `app/ui/src/phone/*` (`PhoneGraphPage.tsx`, `GraphSheet.tsx`, `GraphFiltersSheet.tsx`, `graphTouch.ts`, `graphNames.ts`), `layoutAmong.ts`, `ViewGraph.tsx`, `viewState.ts`, `hover.ts`, `keyboard.ts`, `canvasInput.ts`, the catalog, the Rust core |
+| unchanged | the rest of `app/ui/src/phone/*` (`GraphSheet.tsx`, `GraphFiltersSheet.tsx`, `graphTouch.ts`, `graphNames.ts`), `layoutAmong.ts`, `ViewGraph.tsx`, `viewState.ts`, `hover.ts`, `keyboard.ts`, `canvasInput.ts`, the catalog, the Rust core |
 
 #### 21.12.11 Test layout (graph.md part six, tags as nodes; CP-7)
 

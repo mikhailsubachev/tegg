@@ -68,7 +68,8 @@ for (const size of [FRAME, SMALL]) {
     const c = centreOf(r), mid = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
     const len = Math.hypot(c.x - mid.x, c.y - mid.y) || 1;
     const out = 14 + 12;
-    await tapAt(page, c.x + ((c.x - mid.x) / len) * out, c.y + ((c.y - mid.y) / len) * out);
+    // D-2999 (BP-6): towards the canvas's centre; on the outer side `Zoom in` covers the point at 360 × 800.
+    await tapAt(page, c.x - ((c.x - mid.x) / len) * out, c.y - ((c.y - mid.y) / len) * out);
     const sel = await eventually(() => selection(page), (s) => s.selected.length > 0, 2000);
     if (JSON.stringify(sel.selected) !== JSON.stringify(['tag:účty'])) bad.push(`(3) a tap 12 px outside the tile selects #účty (got ${JSON.stringify(sel.selected)})`);
     const l1 = await eventually(() => line1(page), (t) => t === 'Tag · 3 connections', 3000);

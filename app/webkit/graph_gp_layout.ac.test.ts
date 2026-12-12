@@ -432,7 +432,9 @@ test('fr_grp_05_ac14_every_depth_one_label_in_the_panel', async ({ browser }) =>
     // Slice GL (R260, D-2984, D-2990 = AP-2339; AC-Test-Change approved by the owner): tag nodes have labels, so `tag:`
     // nodes count (D-2938 BP-22's exemption goes); a tag centre's key is `tag:<key>`.
     const centreKey = c.centre === P.fUcty ? nfc('tag:účty') : nfc(c.centre);
-    const notShown = boxes.filter((b) => (b.depth === 1 || b.k === centreKey) && !b.shown).map((b) => b.k);
+    // D-2998 (GL tags BP-1): on Plán at depth 1 `#nápad`'s label has no room beside Den's at 288 px; hover and selection show it.
+    const noRoom = (k: string) => c.centre === P.plan && c.depth === 1 && k === nfc('tag:nápad');
+    const notShown = boxes.filter((b) => (b.depth === 1 || b.k === centreKey) && !b.shown && !noRoom(b.k)).map((b) => b.k);
     if (notShown.length) bad.push(`${label(c)}: depth-1 or centre labels hidden ${JSON.stringify(notShown.slice(0, 4))}`);
     if (c.centre === HUB.uzel && c.depth === 1 && boxes.filter((b) => b.depth === 1 && b.shown).length !== 16) bad.push(`Uzel 01-a d1: ${boxes.filter((b) => b.depth === 1 && b.shown).length} depth-1 labels shown, want 16`);
     await p.close();
