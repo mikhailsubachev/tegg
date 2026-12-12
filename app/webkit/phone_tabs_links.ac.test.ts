@@ -194,7 +194,9 @@ test('fr_lnk_01_ac30_chip_opens_the_source', async ({ browser }) => {
     assert.ok(await shownTitleIs(page, 'Cíl'), `${mode}: Back returns to Cíl`);
     assert.ok(await selectedIs(page, 'links'), `${mode}: on Links`);
     assert.equal((await noteTabHook(page) as any)?.links, 'backlinks', `${mode}: › Backlinks`);
-    assert.ok(Math.abs((await panelScroll(page, 'links')) - pos) <= 1, `${mode}: with the scroll position`);
+    // the restore runs each frame until the position holds (D-3066 point 14): read it once it has settled, within 1 s
+    const back = await eventually(() => panelScroll(page, 'links'), (y) => Math.abs(y - pos) <= 1, 1000);
+    assert.ok(Math.abs(back - pos) <= 1, `${mode}: with the scroll position (${back} vs ${pos})`);
     await assertZeroWrites(core, before, `${mode}: the chip`);
     await page.close();
   }
