@@ -253,6 +253,22 @@ export async function drawerEntry(page: Page, name: string | RegExp, ms = 3000):
     .or(d.getByRole('button', { name: typeof name === 'string' ? new RegExp(`^⟦?${nfc(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}⟧?(\\s*\\d+)?$`) : name }));
   await (await must(e, `drawer entry "${name}"`, ms)).click();
 }
+// The Menu page (docs/contracts/android-menu.md §3, §8; RA35): the route `menu`, which replaces the drawer (D-3121).
+/** The entries of the Menu page: the `navigation` `Navigation` inside `main`. */
+export const menuPage = (page: Page) => main(page).getByRole('navigation', { name: rx('Navigation') });
+/** The vault switcher in the Menu page's app bar (`Vault: <name>. Switch vault`). */
+export const vaultSwitcher = (page: Page) => appBar(page).getByRole('button', { name: /^⟦?Vault: .*\. Switch vault⟧?$/ });
+/** Goes to the Menu page with the bottom bar's `Menu` and returns its entries. */
+export async function openMenu(page: Page): Promise<Locator> {
+  await (await must(barButton(page, 'Menu'), 'the bottom bar\'s Menu button')).click();
+  return must(menuPage(page), 'the Menu page (navigation "Navigation" in main, RA35)');
+}
+/** Taps an entry of the Menu page by its visible name (going to the page first when another one shows). */
+export async function menuEntry(page: Page, name: string | RegExp, ms = 3000): Promise<void> {
+  const m = (await seen(menuPage(page), 200)) ? menuPage(page) : await openMenu(page);
+  const want = typeof name === 'string' ? new RegExp(`^⟦?${nfc(name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}⟧?(\\s*\\d+)?$`) : name;
+  await (await must(m.getByRole('link', { name: want }).or(m.getByRole('button', { name: want })), `Menu page entry "${name}"`, ms)).click();
+}
 /** `__TEGG_TEST__.systemBack()` (§12.2): `'handled'` or `'background'`. */
 export async function systemBack(page: Page): Promise<string> {
   await needHook(page, 'systemBack', 2000);
