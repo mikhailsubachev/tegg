@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.405, for review                                            |
+| **Document status** | Draft v1.406, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -350,6 +350,7 @@
 | v1.403  | 2026-12-12 | Slice GL red-test readings RT-1…RT-14: D-2973 (red tests f4419500, 3bc3e87a) |
 | v1.404  | 2026-12-12 | Slice GL build points BP-1, BP-2: D-2974, D-2975 (FR-GRP-01 AC-74 (4), AC-77 (c) changed) |
 | v1.405  | 2026-12-12 | Slice GL build points BP-3…BP-7: D-2976…D-2980 (existing WebKit tests read with GL's positions) |
+| v1.406  | 2026-12-12 | Slice GL: tags drawn as nodes with a coloured `#name` below (D-2981…D-2984; the owner's L6 feedback) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2856,6 +2857,10 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-2978 | The phone's two-finger tap is made clear of the sheet (GL BP-5, owner, 2026-12-12: "Approve all"; android-graph.md FR-GRP-03 AC-11) | Zápis now sits about 2 px above the preview sheet, so on Chromium one finger of the two landed on the sheet and the canvas saw a one-finger tap. The test first drags Zápis 60 px above the sheet (a drag changes no selection, AC-63). Counting touch pointers at document level is left for later. AC-Test-Change in `app/webkit/phone_graph_touch.ac.test.ts` |
 | D-2979 | The phone's nearest-mark tap pans Jana into view first (GL BP-6, owner, 2026-12-12: "Approve all"; android-graph.md FR-GRP-03 AC-12) | With Graf panned to the top fifth, GL's layout puts Jana off the canvas, so the tap point hit nothing. The test pans Jana to the same point before picking the tap. AC-Test-Change in `app/webkit/phone_graph_touch.ac.test.ts` |
 | D-2980 | The phone's touch pan waits for the sheet's lift (GL BP-7, owner, 2026-12-12: "Approve all"; android-graph.md FR-GRP-01 AC-63) | Zápis now lies below the sheet's lift line, so D-3019's lift moved the view by about 19 px during the drag. The test waits 600 ms after the sheet shows. AC-Test-Change in `app/webkit/phone_graph_touch.ac.test.ts` |
+| D-2981 | Tags in the graph are nodes, not pills, in slice GL (owner, 2026-12-12, from the L6 run of slice GL: "display tags in the graph as object (nods or dot) and colored name below it"; "In slice GL") | The pill of R242 and FR-GRP-08 goes in the full view, the panel and the phone; the change ships in 0.14.0 with GL, so GL's footprints, rings and tests are measured on the final tag shape |
+| D-2982 | A tag's mark is drawn like any object's (owner, 2026-12-12, from the L6 run of slice GL: "Like other objects") | A tile with the Tag type's icon up to 14 drawn nodes and a dot above, sized by links like any node (R242's tile and dot rules); the tag's footprint gains a label below, as every node's (room.ts) |
+| D-2983 | A tag's mark and name take the tag's own colour (owner, 2026-12-12, from the L6 run of slice GL: "The tag's own colour") | The colour set on the tag page (D-707); a tag without a colour is grey (`--muted`), as the pill is today |
+| D-2984 | A tag's label reads `#name` (owner, 2026-12-12, from the L6 run of slice GL: "`#name`") | The label below the mark is `#` and the tag's name, in the tag's colour, under R243's label rules (cut, halo, priority) |
 | D-3000 | Graph on the phone: full screen only (AP-2400, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | The phone shows the local graph full screen on route `graph/<path>`, opened from the bottom bar's `Graph`; no right panel or note-page graph. The graph leaves the Android plan's §8; `graph_neighbourhood` and `graph_presets_get` join the Android command set |
 | D-3001 | Graph display on phone views (AP-2401, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | A `view: graph` tab shows as the Graph display on the phone (slice AND-5b), read-only like every phone view (D-2006): a tap selects and shows the preview sheet, only `Open` opens. Ends D-2891 when AND-5b is built; `graph_among` joins the Android command set |
 | D-3002 | Graph with no note (AP-2402, owner, 2026-12-09: "yes"; slice AND-5 plan, `docs/plans/and-5-android-graph-plan.md`) | The bottom bar's `Graph` stays enabled; with no note shown and no last note (fresh install, new vault, last note gone) it opens an empty graph page `Open a note to see its graph.` with a `Search` button |
