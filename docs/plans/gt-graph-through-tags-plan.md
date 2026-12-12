@@ -28,9 +28,24 @@ The Graph display of type-page views (`graph_among`, D-2841) isn't part of this 
 
 ## Speed
 
-Not measured yet: the layout alone and request-to-drawn for 150, 300, 500 and 1,000 objects, in the full view, the panel
-and the phone layout. NFR-PERF-11 (depth 2 under 300 ms p95) was set with at most 150 drawn. Before the red tests the
-numbers go into this section; if a size the owner will meet is slow, the options go back to the owner.
+Layout alone, median of 4 or 5 runs on the owner's Mac (other work running), on a synthetic graph with 12 objects at
+depth 1 and the rest behind them. Painting and the phone's own processor aren't measured yet.
+
+| Objects | Full view now | Panel now | Full view, growing drawing | Panel, growing | Phone layout, growing |
+| --- | --- | --- | --- | --- | --- |
+| 150 | 48 ms | 51 ms | 92 ms | 114 ms | 101 ms |
+| 300 | 147 ms | 220 ms | 264 ms | 268 ms | 273 ms |
+| 500 | 326 ms | 814 ms | 387 ms | 296 ms | 278 ms |
+| 1,000 | 2,336 ms | **7,115 ms** | 690 ms | 603 ms | 632 ms |
+
+Today's layout presses every object into the canvas. 1,000 dots don't fit in the panel, and the search for free places
+takes seconds. "Growing" lays the graph out on a larger area (1,500 px² per object) and lets the first camera zoom out
+to show all of it (to about 40 % in the panel at 1,000 objects).
+
+| # | Point | Proposal |
+| --- | --- | --- |
+| AP-2458 | Large graphs | Above 150 objects the drawing grows with the number of objects and the first view is zoomed out to fit it all. Up to 150 nothing changes. The zoom-out limit goes as low as the fit needs |
+| AP-2459 | NFR-PERF-11 for large graphs | Up to 150 objects: depth 2 drawn in < 300 ms p95, as now. New: 1,000 objects drawn in < 1.5 s p95 on the reference Mac in the full view and the panel. The phone's time is measured and reported, with no target yet |
 
 ## Draft criteria (to `docs/acceptance/graph.md` part seven when approved)
 
@@ -52,6 +67,13 @@ than the centre.
 - **FR-GRP-01 AC-88 Above 1,000 (D-3141; T2).** Rozcestník at depth 3 (1,361 objects) draws exactly 1,000: the centre, depth 1,
   then depth by depth by D-978's rule, each with a drawn neighbour one step closer, and the line
   `Showing 1,000 of 1,361` in the full view, the panel and the phone. *(L4; L5; L5p)*
+
+- **FR-GRP-01 AC-89 A large graph is laid out on a larger area (AP-2458; T3).** With 161 (Rozcestník, depth 2) and 1,000
+  (depth 3) objects in the full view, the panel and the phone: after the first paint every mark is inside the canvas,
+  no two marks overlap, and `Fit` gives the same camera. At 150 objects and below the positions are the ones of GL.
+  *(L1; L5; L5p)*
+- **NFR-PERF-11 AC-8 1,000 objects (AP-2459).** Rozcestník at depth 3 from request to drawn: p95 < 1.5 s in the full view
+  and the panel on the reference Mac. *(L1 for the layout; L6 after the owner's OK; LA reports only)*
 
 ## Existing criteria to change (D-3142)
 
