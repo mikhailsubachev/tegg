@@ -130,3 +130,29 @@ export function pristavFiles(): Record<string, string> {
   for (let n = 1; n <= 9; n++) put(`Bóje ${n}`, 2 + n, 'Konec.');
   return f;
 }
+
+// ------------------------------------------------------------------------------------------------ slice GL tags as nodes
+// docs/acceptance/graph.md part six "Tags as nodes", "Fixtures"; docs/contracts/v1-graph.md §21.12.9: the runtime note
+// Dlouhý štítek (never committed) and the Tag type edits of the copy's `.tegg/types/tag.yml`.
+
+export const DLOUHY_STITEK = 'Pages/Dlouhý štítek.md';
+export const LONG_TAG = 'rozpočtové-plánování-na-rok-2027';
+/** Dlouhý štítek, byte for byte (LF, one final newline); `nfd` writes the `tags:` line's value in NFD bytes. */
+export function dlouhyStitekFiles(o: { nfd?: boolean } = {}): Record<string, string> {
+  const tag = o.nfd ? LONG_TAG.normalize('NFD') : LONG_TAG;
+  return { [DLOUHY_STITEK.normalize('NFC')]: `---\ntype: page\ntags: [${tag}]\n---\nSouvisí s [[Plán čtvrtletí]].\n` };
+}
+export const TAG_TYPE_FILE = '.tegg/types/tag.yml';
+/** Rewrites the `icon:` / `color:` line of the copy's `.tegg/types/tag.yml` (the fixture's file from `new-empty`). */
+export function setTagType(files: Record<string, string>, o: { icon?: string; color?: string }) {
+  const text = files[TAG_TYPE_FILE];
+  if (text === undefined) throw new Error(`setup: ${TAG_TYPE_FILE} in the vault`);
+  let out = text;
+  for (const [key, value] of [['icon', o.icon], ['color', o.color]] as const) {
+    if (value === undefined) continue;
+    const re = new RegExp(`^${key}: .*$`, 'm');
+    if (!re.test(out)) throw new Error(`setup: ${TAG_TYPE_FILE} has a ${key}: line`);
+    out = out.replace(re, `${key}: ${value}`);
+  }
+  files[TAG_TYPE_FILE] = out;
+}

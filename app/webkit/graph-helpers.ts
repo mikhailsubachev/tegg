@@ -12,7 +12,7 @@ import {
   absent, callsOf, click, eventually, flat, isDisabled, main, mainName, must, nfc, runCommand, seen, sleep, textOf, type FakeCoreHandle,
 } from './capture-helpers';
 import { start, type StartOptions } from './helpers';
-import { hubsFiles, pristavFiles, souhvezdiFiles } from '../test/graph-data';
+import { dlouhyStitekFiles, hubsFiles, pristavFiles, souhvezdiFiles } from '../test/graph-data';
 
 export { absent, callsOf, click, eventually, flat, isDisabled, main, mainName, must, nfc, runCommand, seen, sleep, textOf };
 export type { FakeCoreHandle, FakeVault };
@@ -832,4 +832,68 @@ export async function layoutReport(page: Page, at?: Scope): Promise<{ fill: stri
   if (!(await seen(canvasSvg(page, at), 1500))) return { fill: null, hubMode: null };
   const s = canvasSvg(page, at).first();
   return { fill: await s.getAttribute('data-layout-fill').catch(() => null), hubMode: await s.getAttribute('data-hub-mode').catch(() => null) };
+}
+
+// ------------------------------------------------------------------------------------------------ slice GL tags as nodes
+// docs/acceptance/graph.md part six "Tags as nodes" (R260); docs/contracts/v1-graph.md §21.12.9: the runtime note
+// Dlouhý štítek and the Tag type edits in the fake core's files, and lookups of a tag node's mark and label. No AC
+// assertions here except `must`-based lookups (TS-I1).
+
+export { DLOUHY_STITEK, LONG_TAG, setTagType } from '../test/graph-data';
+/** Writes Dlouhý štítek into the fake core's files before the route opens (`nfd`: the `tags:` value in NFD bytes). */
+export function writeDlouhyStitek(files: Record<string, string>, o: { nfd?: boolean } = {}) { Object.assign(files, dlouhyStitekFiles(o)); }
+
+export type TagMark = {
+  shape: string | null; step: string | null; mode: string | null; depth: number | null; path: string | null; type: string | null; name: string;
+  /** The mark's box in layout units (`getBBox()`), its screen box and the canvas's scale. */
+  w: number; h: number; screen: ScreenBox | null; scale: number;
+  /** The tile's `rect` or the dot's `circle`: computed fill, stroke and stroke width. */
+  element: string | null; fill: string | null; stroke: string | null; strokeWidth: number | null;
+  /** Every `[data-icon]` inside the mark: its name, its size in layout units and its computed colour. */
+  icons: { name: string; w: number; colour: string }[];
+  centreRing: boolean; pill: boolean;
+};
+/** A tag node's `[data-node-mark]` (R260 DOM), or null when no node has `data-tag-key="<key>"`. */
+export async function tagMark(page: Page, key: string, at?: Scope): Promise<TagMark | null> {
+  if (!(await seen(tagNode(page, key, at), 500))) return null;
+  return tagNode(page, key, at).first().evaluate((g) => {
+    const mark = g.querySelector('[data-node-mark]') as SVGGraphicsElement | null;
+    const bb = mark ? mark.getBBox() : null;
+    const r = mark ? mark.getBoundingClientRect() : null;
+    const scale = bb && bb.width > 0 && r ? r.width / bb.width : 1;
+    const shape = (mark?.matches('rect, circle') ? mark : mark?.querySelector('rect, circle')) as SVGGraphicsElement | null;
+    const s = shape ? getComputedStyle(shape) : null;
+    const icons = mark ? ([...mark.querySelectorAll('[data-icon]')] as SVGGraphicsElement[]).map((i) => {
+      const ir = i.getBoundingClientRect();
+      const cs = getComputedStyle(i);
+      const colour = cs.stroke && cs.stroke !== 'none' ? cs.stroke : cs.color;
+      return { name: i.getAttribute('data-icon') ?? '', w: Math.round((ir.width / scale) * 100) / 100, colour };
+    }) : [];
+    return {
+      shape: g.getAttribute('data-shape'), step: g.getAttribute('data-size-step'), mode: g.getAttribute('data-mode'),
+      depth: g.hasAttribute('data-depth') ? Number(g.getAttribute('data-depth')) : null, path: g.getAttribute('data-path'), type: g.getAttribute('data-type'),
+      name: (g.getAttribute('aria-label') ?? '').normalize('NFC'),
+      w: bb ? Math.round(bb.width * 100) / 100 : -1, h: bb ? Math.round(bb.height * 100) / 100 : -1,
+      screen: r ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null, scale,
+      element: shape ? shape.tagName.toLowerCase() : null, fill: s ? s.fill : null, stroke: s ? s.stroke : null, strokeWidth: s ? parseFloat(s.strokeWidth) : null,
+      icons, centreRing: !!g.querySelector('[data-centre-ring]'),
+      pill: g.getAttribute('data-shape') === 'pill' || !!g.querySelector('.graph-pill, .graph-pill-text'),
+    };
+  }).catch(() => null);
+}
+/** A tag node's `[data-graph-label]` (shown, rank, text, computed style, the icon in it), or null. */
+export async function tagLabel(page: Page, key: string, at?: Scope): Promise<(LabelInfo & { iconColour: string | null }) | null> {
+  const l = await labelOf(page, `tag:${nfc(key)}`, at);
+  if (!l) return null;
+  const iconColour = await tagNode(page, key, at).first().evaluate((g) => {
+    const i = g.querySelector('[data-graph-label] [data-icon]') as Element | null;
+    if (!i) return null;
+    const cs = getComputedStyle(i);
+    return cs.stroke && cs.stroke !== 'none' ? cs.stroke : cs.color;
+  }).catch(() => null);
+  return { ...l, iconColour };
+}
+/** Whether any canvas element in the area is a pill (`.graph-pill`, `.graph-pill-text`, `data-shape="pill"`). */
+export async function pillsIn(page: Page, at?: Scope): Promise<number> {
+  return within(page, at).locator('.graph-pill, .graph-pill-text, [data-shape="pill"]').count().catch(() => -1);
 }

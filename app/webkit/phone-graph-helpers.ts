@@ -422,3 +422,6 @@ export async function underInsets(page: Page, insets: { top: number; bottom: num
 }
 /** Whether a locator's first element is `aria-disabled="true"`. */
 export const ariaDisabled = async (loc: Locator) => (await loc.first().getAttribute('aria-disabled').catch(() => null)) === 'true';
+
+// Slice GL tags as nodes (docs/contracts/v1-graph.md §21.12.9): the runtime note Dlouhý štítek and the Tag type edits for L5p.
+export { DLOUHY_STITEK, LONG_TAG, setTagType, writeDlouhyStitek } from './graph-helpers';
