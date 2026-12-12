@@ -2167,6 +2167,11 @@ For a fresh layout with N ≥ `FILL_FROM` above 14 drawn nodes (`room` = `roomOf
    clamped into `capped` (`inRoom(n, capped)`; 0.13.1 clamped into the room).
 3. `settle` over the room (D-2949: it always searches the room), the hub ring's nodes fixed like the centre. `settle`
    now returns how many free nodes it could not give footprint room (`footFree` failed: they took the mark-only search).
+   **Hub mode (D-3069):** a node whose drawn links all go to heavy nodes looks for a place in its own cluster first:
+   linked to one heavy node, nearer it than any other; linked to several, nearer each of them than the closest two of
+   them are to each other. The order: a place there with footprint room, within `SEARCH` (200 px; `SEARCH_HUB` = 120 px
+   above `TICKS_UP_TO` drawn nodes); one there with mark room (its label is left to R243's plan, and it counts as a node
+   without footprint room in step 4 (a)); a place with footprint room outside the cluster; then the plain search.
 4. **Fallback** (`opts.fallback` 'auto'): runs when `capped` differs from `room` **and** (a) `settle` reported at least
    one such node, or (b) a free node's footRect after step 3 leaves `capped` (± 0.5) (CP-1). It restores step 1's
    snapshot, fills to `room` and clamps into `room` (0.13.1's step), and runs `settle` again. `info.fill = 'room'`.
@@ -2233,7 +2238,7 @@ resize relayout of §20.4.7) draws the new mode's picture.
 Changing a value is a code change with its tests (R259); the criteria check rules with these values, and L1 tests import
 the constants rather than repeating numbers where a criterion states a rule. Unexported details that stay the
 contract's (tunable without an owner decision as long as §21.4.5 holds): `RING_CLEAR` (24), `TICKS`, `TICKS_UP_TO`,
-`MIN_TICKS`, `PASSES`, `settle`'s `STEP`, `ARC`, `SEARCH`, `CELL`, the bisection tolerances.
+`MIN_TICKS`, `PASSES`, `settle`'s `STEP`, `ARC`, `SEARCH`, `SEARCH_HUB`, `CELL`, the bisection tolerances.
 
 ### 21.6 Views, DOM and the built bundle
 
@@ -2339,7 +2344,7 @@ a build commit with the trailer (D-2959):
 Calls of the old `ringRadii(room, ring, deeper)` in `graph_gp_model.ac.test.ts` (AC-70) move to the new signature with
 that trailer. The test author confirms the list with `./verify coverage` before the build.
 
-### 21.11 Contract points (GL; open)
+### 21.11 Contract points (GL; accepted 2026-12-11: CP-1…CP-4 → D-2969…D-2972)
 
 | # | Question | Options | Recommendation |
 | --- | --- | --- | --- |
@@ -2603,7 +2608,7 @@ The test author confirms the list with `./verify coverage` before the build. Two
 `app/webkit/graph.ac.test.ts` `fr_grp_05_ac2_filter_list_is_the_legend` lists the Types group's `[data-icon]` values,
 to which the Tag row now adds its icon at the Tag row's place.
 
-#### 21.12.12 Contract points (tags as nodes; open)
+#### 21.12.12 Contract points (tags as nodes; accepted 2026-12-12: CP-5…CP-7 → D-2992…D-2994)
 
 | # | Issue | Options | Recommendation |
 | --- | --- | --- | --- |

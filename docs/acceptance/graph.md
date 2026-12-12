@@ -1607,7 +1607,7 @@ These reverse D-2935 (AF-2, radii independent of the count) and D-2939's 75 % wi
 | Layer | Files (`docs/contracts/v1-graph.md` §21.9) |
 | --- | --- |
 | L1 | `app/test/graph_gl_model.ac.test.ts` (the natural radius, caps and aspect, the heavy rule, the force configuration, the hub checks on the real d3-force at every view's size and options, the 0.13.1 golden), `app/test/graph_gl_perf.ac.test.ts` (NFR-PERF-11 AC-6) |
-| L2 | in `graph_gl_model.ac.test.ts`: the ring and heavy-rule invariants on random models |
+| L2 | the heavy-rule invariants on random models in `graph_gl_model.ac.test.ts`; the ring's on random footprints and canvases in `app/test/regress/bug_d3068_fr_grp_01_ring_within_caps.test.ts` (D-3068) |
 | L5 | `app/webkit/graph_gl_layout.ac.test.ts` (full view, panel, tall panel) |
 | L5p | `app/webkit/phone_graph_gl.ac.test.ts` |
 | L6 | `app/e2e/graph_gl.ac.test.ts` |
@@ -1633,7 +1633,7 @@ These reverse D-2935 (AF-2, radii independent of the count) and D-2939's 75 % wi
 
 ### R257. The ring and the room after GL (FR-GRP-01, FR-GRP-05; D-2944, D-2947…D-2950, D-2956, D-2958; replaces R254's rows Fill, Ring and Above 14 and the ring clause of its row Stable)
 
-Terms: **room** = the canvas less the view's margin (24 px full view and phone, 12 px panel); **capped room** = the room centred on the canvas, its longer side cut to 1.4 × its shorter side; **footprint** = a node's mark box joined with its label box (R254's Label room: R243's cut, shown or not; a tag pill's footprint is its mark); **drawn degree** = the node's edges in the drawn model (after the type filter and the cap); **`ringMin`** = clamp(0.25 × the canvas's shorter side, 90, 140) px (D-2947).
+Terms: **room** = the canvas less the view's margin (24 px full view and phone, 12 px panel); **capped room** = the room centred on the canvas, its longer side cut to 1.4 × its shorter side; **footprint** = a node's mark box joined with its label box (R254's Label room: R243's cut, shown or not; a tag node's too, R260); **drawn degree** = the node's edges in the drawn model (after the type filter and the cap); **`ringMin`** = clamp(0.25 × the canvas's shorter side, 90, 140) px (D-2947).
 
 | Rule | What a test checks |
 | --- | --- |

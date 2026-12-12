@@ -216,7 +216,7 @@ export function pairOf(edgesNow: DrawnEdge[], x: string, y: string): DrawnEdge |
   const alt = (k: string) => [nfc(k), k.startsWith('tag:') ? nfc(k.slice(4)) : nfc(k)];
   return edgesNow.find((e) => alt(x).some((p) => alt(y).some((q) => (e.a === p && e.b === q) || (e.a === q && e.b === p))));
 }
-/** Centres of the drawn nodes' shapes (the circle or the pill), in page pixels. */
+/** Centres of the drawn nodes' marks (the tile or the dot), in page pixels. */
 export async function positions(page: Page, at?: Scope): Promise<Record<string, { x: number; y: number }>> {
   return within(page, at).evaluate((m) => {
     const out: Record<string, { x: number; y: number }> = {};

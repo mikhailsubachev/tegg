@@ -4,6 +4,8 @@ See [README](README.md) for conventions. Release v1.0 (BRD §11), slice **G2 "Gr
 
 **Status: approved, 2026-10-30.** The owner accepted AP-880…AP-893 (end of this file) as proposed: D-1030…D-1043 (BRD v1.116). Contract: `docs/contracts/v1-graph.md` §15.
 
+**Tags are no longer pills (slice GL, D-2981…D-2991).** Where a criterion below speaks of a tag pill, its size or its swatch, [graph.md](graph.md) R260 and FR-GRP-08 AC-8…AC-10 apply instead: a tag is drawn with an object's mark and a `#name` label.
+
 **Scope.** FR-GRP-01 (the panel part), FR-GRP-02 (the panel's filters, without presets), FR-GRP-03, -05, -06, -07, -08 in the panel, FR-NAV-05 (the Graph tab; the D-920 change of AC-1 in [inbox.md](inbox.md)), NFR-PERF-11 for the panel, and G2's checks of FR-SYN-06, FR-UX-03, FR-UX-05, NFR-OTH-02 and Reduce motion (FR-UX-08, D-913). Reference tables R114…R117. **Out of scope** (see [Seams](#seams-what-g2-leaves-for-g3)): filter presets and `.tegg/graph.yml`, the keyboard map inside the graph, VoiceOver reading, the List view and the `Graph` / `List` switch, hover mode and Off in the graph (G3: G2 keeps click mode in every setting, D-983); the global graph (FR-GRP-04, v1.x); tabs (FR-NAV-06; "opens in a new tab" means the current view with a new history entry, D-970).
 
 **Risk tiers** (test-strategy §3). G2 writes nothing, so its T1 risk is a write it shouldn't make (FR-SYN-06 AC-39). Its main risk is **T2, silently wrong data**: the panel showing another object's graph after a navigation, a stale graph after an edit, a cap that draws a partial neighbourhood as if it were whole, or panel and full-view state bleeding into each other. Those criteria have exact node sets from the fixture.
