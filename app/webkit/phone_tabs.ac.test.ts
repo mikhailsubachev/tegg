@@ -528,7 +528,9 @@ test('fr_nav_03_ac21_back_with_tabs', async ({ browser }) => {
   assert.ok(await shownTitleIs(page, 'Cíl'), 'Back 1: Cíl');
   assert.ok(await selectedIs(page, 'links'), 'Back 1: Links selected');
   assert.equal((await noteTabHook(page) as any)?.links, 'backlinks', 'Back 1: Links › Backlinks');
-  assert.ok(Math.abs((await panelScroll(page, 'links')) - pos) <= 1, 'Back 1: with its scroll position');
+  // D-3073: the restore runs each frame until the position holds (D-3066 point 14): read it once it has settled, within 1 s
+  const back1 = await eventually(() => panelScroll(page, 'links'), (y) => Math.abs(y - pos) <= 1, 1000);
+  assert.ok(Math.abs(back1 - pos) <= 1, `Back 1: with its scroll position (${pos}, got ${back1})`);
   assert.equal(await systemBack(page), 'handled', 'Back 2');
   assert.ok(await routeIs(page, core, 'search'), 'Back 2: search');
   assert.equal(await systemBack(page), 'handled', 'Back 3');
