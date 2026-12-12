@@ -361,7 +361,7 @@
 | v1.413  | 2026-12-12 | The Drive sync property test (FR-SYN-20 AC-14) follows a file a cut run moved: D-3071 |
 | v1.414  | 2026-12-12 | Quick ⌥↑ / ⌥↓ presses on a Task option keep every step: D-3072 |
 | v1.415  | 2026-12-12 | The phone's Back test waits for the restored scroll position: D-3073 |
-| v1.440  | 2026-12-12 | Slice GT, the graph goes through tags: D-3140 (plan `docs/plans/gt-graph-through-tags-plan.md`, its points open) |
+| v1.440  | 2026-12-12 | Slice GT, the graph goes through tags and draws every object up to 1,000: D-3140…D-3142 (plan `docs/plans/gt-graph-through-tags-plan.md`) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2962,6 +2962,8 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3072 | ⌥↑ / ⌥↓ on a status or priority option of Task moves it one place per press, however quickly they come (bug fix under FR-TSK-02 AC-2, FR-TSK-03 AC-2; found through the flaky `fr_tsk_03_ac2_priority_options`) | Each step was worked out from the options on screen, which changed only when the file was written, so quicker presses were lost. The new order is now drawn at once, as an attribute's move is; each press still writes one op. Regression test: `app/webkit/bug_d3072_fr_tsk_03_quick_option_moves_keep_every_step.test.ts` |
 | D-3073 | FR-NAV-03 AC-21's test reads the Links tab's scroll position once it settles, within 1 s (owner, 2026-12-12: "Yes, approve"; as FR-LNK-01 AC-30's test, D-3066) | The app restores the position over a few frames after Back and the test read it at once, so it failed and passed on a retry in two gate runs. The app isn't changed |
 | D-3140 | The graph goes through tags (owner, 2026-12-12: "Yes, go through tags"; plan `docs/plans/gt-graph-through-tags-plan.md`) | The walk continues from a tag node to every object with that tag, whether or not the tag has a file, so depth 2 shows the notes that share a tag with the centre. Unticking `Tags` stops it. **Daily Notes stay leaves.** Changes D-903 for tags |
+| D-3141 | The graph draws every object, up to 1,000 (owner, 2026-12-12: "can we just display all the nodes ?", "All nodes on phone too") | The full view, the side panel and the phone draw the whole walk up to 1,000 objects. The caps of 150 and 60, the panel's `Too many to show here` state and its offers, `Show all` and the phone's banner above 60 go. Above 1,000 the 1,000 that D-978's rule keeps are drawn, with `Showing 1,000 of <n>`. Speed is measured before the build. Changes D-912, D-978, D-1033, D-3005, D-3015; the Graph display of views keeps its cap |
+| D-3142 | Graph criteria and tests follow D-3140 and D-3141 (owner, 2026-12-12) | The criteria and tests listed in `docs/plans/gt-graph-through-tags-plan.md` change to the new counts and the removed caps. Any other kind of test change goes back to the owner |
 
 ---
 
