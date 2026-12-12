@@ -96,7 +96,13 @@ const server = http.createServer((req, res) => {
     return;
   }
   const fsPrefix = `/@fs${REPO.split(path.sep).join('/')}/`;
-  const name = pathname === '/' ? '/index.html' : pathname.startsWith(fsPrefix) ? `/fs/${pathname.slice(fsPrefix.length)}` : pathname;
+  // A module under `/@fs<repository root>/` is redirected to its `/fs/` copy, so the relative imports of shared chunks
+  // in it resolve against the folder the bundle was written for.
+  if (pathname.startsWith(fsPrefix)) {
+    res.writeHead(302, { location: `/fs/${encodeURI(pathname.slice(fsPrefix.length))}`, 'cache-control': 'no-store' }).end();
+    return;
+  }
+  const name = pathname === '/' ? '/index.html' : pathname;
   const body = files.get(name);
   if (body === undefined) {
     res.writeHead(404, { 'content-type': 'text/plain' }).end(`not in the test bundle: ${name}\n`);
