@@ -129,8 +129,8 @@ html[data-layout="phone"] .phone-indexing progress {
 html[data-layout="phone"] .phone-bottombar {
   flex: none;
   display: grid;
-  /* Slice AND-5a (D-2833, D-3003): five items, Menu, Search, New, Graph, Today. */
-  grid-template-columns: repeat(5, 1fr);
+  /* Four items, Menu, Search, New, Today (D-3041), sharing the whole width (D-3120). */
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   padding-bottom: var(--inset-bottom);
   padding-left: var(--inset-left);
   padding-right: var(--inset-right);
@@ -1364,6 +1364,7 @@ html[data-layout="phone"] .phone-note-tabs {
   min-width: 0;
   display: flex;
   align-items: center;
+  justify-content: center; /* between Back and More actions (D-3120) */
   gap: 0;
 }
 html[data-layout="phone"] .phone-note-tab {
