@@ -97,18 +97,19 @@ test('fr_grp_01_ac57_full_screen_opens_the_shown_notes_graph', async ({ browser 
   let core = await startPhoneGraph(page, { route: `note/${P.plan}` });
   await must(page.getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 5000);
   const before = await fileStateOf(core);
+  // nav_opened counted from here: the opening route's own nav_opened is not the graph's (D-3065)
+  const from = (await core.calls()).length;
   await tapGraph(page);
-  const from = (await core.calls()).filter((c) => c.cmd === 'graph_neighbourhood').length;
   await onGraph(page, core, P.plan, 'Plán čtvrtletí · 10 objects');
   await waitNodes(page, 10);
   const reqs = await graphReqs(core);
   assert.deepEqual(reqs.at(-1), { centre: nfc(P.plan), depth: 1, hiddenTypes: [], cap: 60, showAll: false }, 'the request, cap 60');
-  void from;
-  assert.equal(await callCount(core, 'nav_opened'), 0, 'opening the graph calls nav_opened zero times (D-138)');
+  assert.equal(await callCount(core, 'nav_opened', from), 0, 'opening the graph calls nav_opened zero times (D-138)');
   await must(backButton(page), 'Back after Full screen (a new history entry)');
   assert.equal(await systemBack(page), 'handled', 'Back is handled');
   assert.ok(await routeIs(page, core, `note/${P.plan}`), 'Back returns to Plán\'s note');
-  assert.equal(await page.locator('[role="tab"][data-note-tab="graph"][aria-selected="true"]').count(), 1, 'on its Graph tab');
+  // the note's tabs are drawn once the note loads again (D-3065)
+  assert.equal(await eventually(() => page.locator('[role="tab"][data-note-tab="graph"][aria-selected="true"]').count(), (n) => n === 1, 3000), 1, 'on its Graph tab');
   await assertZeroWrites(core, before, 'Full screen and Back');
   await page.close();
   for (const [route, path, sub] of [
@@ -117,11 +118,12 @@ test('fr_grp_01_ac57_full_screen_opens_the_shown_notes_graph', async ({ browser 
     page = await browser.newPage();
     core = await startPhoneGraph(page, { route });
     await sleep(800);
+    const f2 = (await core.calls()).length;
     await tapGraph(page);
     assert.ok(await routeIs(page, core, graphRoute(path), 5000), `Full screen on ${route} opens ${graphRoute(path)} (now ${await routeNow(page, core)})`);
     assert.equal((await graphReqs(core)).map((r) => nfc(String(r.centre))).pop(), nfc(path), `${route}: the request's centre`);
     assert.ok((await subtitleText(page)).startsWith(sub.split(' · ')[0]), `${route}: the subtitle names the centre (${await subtitleText(page)})`);
-    assert.equal(await callCount(core, 'nav_opened'), 0, `${route}: no nav_opened`);
+    assert.equal(await callCount(core, 'nav_opened', f2), 0, `${route}: no nav_opened`);
     await page.close();
   }
 });

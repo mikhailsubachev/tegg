@@ -23,7 +23,7 @@ import {
   callIndex, callsSince, czechCatalog, fullScreenButton, hitBox, historyState, linksTablist, needTabs, noteTabFit, noteTabHook, noteTabs, openFromSearch,
   openNote, overlap, panelH1, panelOf, panelScroll, propRow, routeIs, routeNow, scrollNoteTo, scrollPanel, selectedIs, selectedTabs, shownPanel,
   shownTitleIs, startTabs, subTab, systemBack, tabEl, tabSaveState, tapSubTab, tapTab, T, TAB_KEYS, TAB_NAME, uiSets, firstVisibleInNote, outlineItems,
-  depthButton, tabCanvas, FIXTURES, manyLinking, propField, type TabKey, type TabsHandle,
+  depthButton, tabCanvas, FIXTURES, manyLinking, propField, titleH1Count, type TabKey, type TabsHandle,
 } from './phone-tabs-helpers';
 import { nodeNames, previewSheet, tapNode, nodeKeys, doubleTap, pressAt, markRect, centreOf } from './phone-graph-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
@@ -52,7 +52,10 @@ async function tabInfo(page: Page) {
     const svg = t.querySelector('svg');
     return {
       key: t.getAttribute('data-note-tab'), name: (t.getAttribute('aria-label') ?? '').normalize('NFC'), selected: t.getAttribute('aria-selected'),
-      controls: t.getAttribute('aria-controls'), icon: !!svg && svg.getAttribute('aria-hidden') === 'true', visibleText: (t.innerText ?? '').replace(/\s+/g, ' ').trim(),
+      controls: t.getAttribute('aria-controls'), icon: !!svg && svg.getAttribute('aria-hidden') === 'true',
+      // the Links badge (RA31, `aria-hidden`) is text inside an unselected tab; the name is what must not show (D-3065)
+      visibleText: [...t.querySelectorAll('*')].filter((e) => e.closest('.phone-tab-badge') === null && e.getClientRects().length > 0 && [...e.childNodes].some((n) => n.nodeType === 3 && (n.textContent ?? '').trim()))
+        .map((e) => [...e.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent ?? '').join('')).join(' ').replace(/\s+/g, ' ').trim(),
       command: t.getAttribute('data-command'), tabindex: t.getAttribute('tabindex'), description: t.getAttribute('aria-description') ?? '',
     };
   })).catch(() => []);
@@ -115,11 +118,9 @@ test('fr_ux_04_ac15_five_note_tabs_in_the_app_bar', async ({ browser }) => {
   await startTabs(page, { fixture: 'links', route: `note/${T.odkazy}` });
   await needTabs(page, 'Odkazy v textu');
   await tapTab(page, 'outline');
-  await (await must(noteBody(page).or(panelOf(page, 'note').locator('.read-view')).locator('a[data-link-kind="note"], [data-wikilink]').filter({ hasText: /^Cíl$/ }).first(), 'a chip of Cíl in Odkazy v textu')).click().catch(() => undefined);
-  if (!(await selectedIs(page, 'note', 500))) {
-    await tapTab(page, 'note');
-    await (await must(panelOf(page, 'note').locator('a[data-link-kind="note"], [data-wikilink]').filter({ hasText: /Cíl/ }).first(), 'a chip of Cíl')).click();
-  }
+  // the chips are in the Note panel: back to it, then the chip in the shown panel (D-3065)
+  await tapTab(page, 'note');
+  await (await must(shownPanel(page).locator('a[data-link-kind="note"], [data-wikilink]').filter({ hasText: /^Cíl$/ }).first(), 'a chip of Cíl in Odkazy v textu')).click();
   assert.ok(await shownTitleIs(page, 'Cíl'), 'the chip opens Cíl');
   assert.ok(await selectedIs(page, 'note'), 'Cíl from a chip opens on Note');
   await page.close();
@@ -305,7 +306,8 @@ test('fr_ux_04_ac18_tabs_only_on_notes', async ({ browser }) => {
   for (const [fixture, route] of without) {
     const page = await phonePage(browser);
     await startTabs(page, { fixture, route });
-    await must(appBar(page).getByRole('heading', { level: 1 }), `${route}: RA8's app bar with the h1`, 6000);
+    // on `search` the app bar holds the search field instead of the h1 (as phone_frame's AC-3 accepts; D-3065)
+    await must(route === 'search' ? appBar(page).getByRole('search') : appBar(page).getByRole('heading', { level: 1 }), `${route}: RA8's app bar with the h1`, 6000);
     assert.equal(await page.getByRole('tablist', { name: NOTE_VIEWS }).count(), 0, `${route}: no tablist Note views`);
     await page.close();
   }
@@ -368,7 +370,7 @@ test('fr_ux_04_ac19_switching_keeps_each_tabs_place', async ({ page }) => {
   assert.ok(hides.includes(false), `leaving Note hides the keyboard (android_ime show:false; ${JSON.stringify(hides)})`);
   await keyboard(page, false);
   const bar = await rect(appBar(page));
-  assert.ok(bar && Math.abs(bar.top - 36) <= 1, `the app bar stays at the top (${bar?.top})`);
+  assert.ok(bar && Math.abs(bar.top) <= 1, `the app bar stays at the top (${bar?.top}; the 36 px status-bar inset is its padding)`);
   await tapTab(page, 'note');
   assert.ok(!(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Note body')), 'Note again: the body has no focus (no keyboard) until tapped');
   // the Outline tab scrolled to its end and the Links tab by 300 px keep their positions
@@ -431,13 +433,13 @@ test('fr_ux_04_ac20_more_actions_on_a_note', async ({ browser }) => {
     assert.equal(await page.getByRole('dialog', { name: 'Properties' }).count(), 0, `${TAB_NAME[k]}: no dialog Properties`);
   }
   await page.close();
-  // Neplatná hlavička (read view): Show Markdown source and Pin only
+  // Neplatná hlavička (invalid frontmatter: source view, read-only, NFR-REL-03): exactly Show formatted note (D-3065)
   const ro = await phonePage(browser);
   await startTabs(ro, { fixture: 'links', route: 'note/Pages/Neplatná hlavička.md' });
   await needTabs(ro, 'Neplatná hlavička');
   await (await must(moreButton(ro), 'More actions')).click();
   const names = (await (await must(moreMenu(ro), 'menu More actions')).getByRole('menuitem').allInnerTexts()).map(flat);
-  assert.deepEqual(names, ['Show Markdown source', 'Pin'], 'the read view: exactly Show Markdown source and Pin');
+  assert.deepEqual(names, ['Show formatted note'], 'invalid frontmatter (source view, read-only): exactly Show formatted note');
   assert.ok(!names.some((n) => /Find in note|Properties/.test(n)), 'no Find in note or Properties item');
   await ro.close();
 });
@@ -454,7 +456,7 @@ test('fr_ux_04_ac21_title_and_save_state_on_tab_pages', async ({ browser }) => {
     const h1 = await must(panelH1(page, k), `${TAB_NAME[k]}: the h1`);
     assert.equal(flat(await h1.innerText()), 'Psaní', `${TAB_NAME[k]}: the page starts with the h1 Psaní`);
     assert.equal(await h1.getAttribute('aria-description'), 'Rename this note on the Mac.', `${TAB_NAME[k]}: its description`);
-    assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1, `${TAB_NAME[k]}: exactly one h1 in the accessibility tree`);
+    assert.equal(await titleH1Count(page), 1, `${TAB_NAME[k]}: exactly one title h1 in the accessibility tree (the body's own h1s aside)`);
     const ime0 = (await core.imeCalls()).length;
     await h1.tap();
     await sleep(150);
@@ -789,7 +791,9 @@ test('nfr_oth_02_ac36_note_tab_strings', async ({ browser }) => {
   const core = await startTabs(page, { fixture: 'links', prelude: pseudoLocale });
   void core;
   await openNote(page, 'Cíl');
-  const user = Object.values(FIXTURES.links.vault({}).files).join('\n').normalize('NFC');
+  // user content: the files' text and their names (a title taken from a file name, D-3065)
+  const fx = FIXTURES.links.vault({}).files;
+  const user = [...Object.values(fx), ...Object.keys(fx).map((k) => k.replace(/^.*\//, '').replace(/\.md$/, ''))].join('\n').normalize('NFC');
   const own = (t: string) => user.includes(nfc(t)) || /^[\d\s.,:·+…/-]+$/.test(t);
   for (const k of TAB_KEYS) {
     await tapTab(page, k);
@@ -837,10 +841,15 @@ test('nfr_oth_02_ac36_note_tab_strings', async ({ browser }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-SYN-06 AC-68
 
+/** UiState fields whose missing value reads as a default (ipc/types.ts UiStateDto): a state written in full carries
+ *  them, which is no change (D-3065). */
+const UI_DEFAULTS: Record<string, unknown> = { typeSort: {}, otherPropertiesOpen: false, propertiesOpen: true };
+const withDefaults = (s: any) => ({ ...UI_DEFAULTS, ...(s ?? {}) });
 /** ui_state_set changes other than `related` and `vaults[*].graph.full`. */
 function otherUiChanges(states: any[], start: any): string[] {
   const out: string[] = [];
-  let prev = start ?? {};
+  states = states.map(withDefaults);
+  let prev = withDefaults(start);
   for (const s of states) {
     const keys = new Set([...Object.keys(prev ?? {}), ...Object.keys(s ?? {})]);
     for (const k of keys) {

@@ -111,7 +111,9 @@ test('fr_edt_11_ac22_current_section_on_the_phone', async ({ page }) => {
   assert.ok(bar, 'R170\'s 3 px bar on the current row');
   const cur = await outlineHook(page);
   assert.notEqual(cur, 'no hook', '__TEGG_TEST__.outline.current() exists');
-  assert.equal((cur as any)?.text ?? (cur as any)?.heading?.text ?? cur, 'Ráno: strategie', 'the hook reads the same section');
+  // v1-outline §10: `current()` is the heading's index, the row's `data-index` (contract §5.3; D-3065)
+  const idx = rows.find((r) => r.text === 'Ráno: strategie')?.index;
+  assert.equal(String(cur), idx, 'the hook reads the same section (Ráno: strategie\'s heading index)');
   const cr = await rect(outlineItems(page).filter({ hasText: /^Ráno: strategie$/ }).first());
   const pr = await rect(panelOf(page, 'outline'));
   assert.ok(cr && pr && cr.top >= pr.top - 0.5 && cr.bottom <= pr.bottom + 0.5, 'the current row is fully in view');
@@ -123,7 +125,9 @@ test('fr_edt_11_ac22_current_section_on_the_phone', async ({ page }) => {
   await tapTab(page, 'note');
   await scrollPanel(page, 'note', { to: 'end' });
   await tapTab(page, 'outline');
-  assert.deepEqual((await rowsOf(page)).filter((r) => r.current === 'location').map((r) => r.text), ['Rozpočet'], 'scrolled to the end: Rozpočet');
+  // the current row follows the scroll event (one frame); read it once it settles (D-3065)
+  const atEnd = await eventually(async () => (await rowsOf(page)).filter((r) => r.current === 'location').map((r) => r.text), (t) => t.length > 0, 1000);
+  assert.deepEqual(atEnd, ['Rozpočet'], 'scrolled to the end: Rozpočet');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-EDT-11 AC-23
@@ -282,7 +286,7 @@ test('fr_edt_11_ac25_outline_with_source_and_read_views', async ({ browser }) =>
   assert.ok(line!.flash, 'with the flash');
   await assertZeroWrites(core, before, 'the source view');
   await page.close();
-  // Rozbitá (read view)
+  // Rozbitá (invalid frontmatter, so the source view, NFR-REL-03; AC-25 as changed by D-3065)
   const r = await phonePage(browser);
   const rc = await startTabs(r, { fixture: 'outline', route: `note/${T.rozbita}` });
   await needTabs(r, 'Rozbitá');
@@ -292,9 +296,17 @@ test('fr_edt_11_ac25_outline_with_source_and_read_views', async ({ browser }) =>
   await outlineItems(r).nth(1).click();
   assert.ok(await selectedIs(r, 'note'), 'the jump works');
   await sleep(400);
-  const t = await headingTop(r, 'Druhý v rozbité');
-  assert.ok(t !== null && Math.abs(t - 24) <= 2, `lands on Druhý v rozbité (${t})`);
-  await assertZeroWrites(rc, b, 'the read view');
+  const rsrc = await must(panelOf(r, 'note').getByRole('region', { name: /^⟦?Markdown source⟧?$/ }), 'Rozbitá shows the source view');
+  const rl = await rsrc.evaluate((s) => {
+    const p = s.closest('section[data-note-panel]') as HTMLElement;
+    const l = [...s.querySelectorAll('.cm-line, [data-line], div, span')].find((e) => (e as HTMLElement).innerText?.trim() === '## Druhý v rozbité') as HTMLElement | undefined;
+    if (!l) return { region: true, line: null };
+    const pr = p.getBoundingClientRect(), lr = l.getBoundingClientRect();
+    return { region: true, line: { top: lr.top - pr.top, bottom: lr.bottom - pr.top, height: pr.height } };
+  });
+  assert.ok(rl?.region, 'Rozbitá shows the source view');
+  assert.ok(rl?.line && rl.line.top >= -0.5 && rl.line.bottom <= rl.line.height + 0.5, `the jump scrolls the source view to Druhý v rozbité's line (${JSON.stringify(rl)})`);
+  await assertZeroWrites(rc, b, 'the source view');
   void flat;
   await r.close();
 });

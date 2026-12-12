@@ -211,7 +211,7 @@ test('fr_grp_01_ac83_full_screen_and_back_to_the_tab', async ({ page }) => {
   assert.ok(await shownTitleIs(page, 'Plán čtvrtletí'), 'Back returns to the note');
   assert.ok(await selectedIs(page, 'graph'), 'with Graph selected');
   assert.deepEqual(await pressed(page), ['false', 'true', 'false'], 'at depth 2');
-  assert.match(await eventually(() => subtitleText(page), (t) => /· 2 hidden$/.test(t), 4000), / · 2 hidden$/, 'the line ends with · 2 hidden');
+  assert.match(await eventually(() => subtitleText(page), (t) => /· 5 hidden$/.test(t), 4000), / · 5 hidden$/, 'the line ends with · 5 hidden (AC-83 as changed by D-3065)');
   const last = (await graphReqs(core)).at(-1);
   assert.deepEqual(last?.hiddenTypes, ['tag'], 'the drawn nodes come from a request with hiddenTypes ["tag"]');
   assert.ok(!(await nodeKeys(page)).some((k) => k.startsWith('tag:')), 'no tag node drawn');

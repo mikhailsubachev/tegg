@@ -49,7 +49,8 @@ test('fr_lnk_01_ac28_links_badge_counts_backlinks', async ({ browser }) => {
   const dc = await startTabs(d, { fixture: 'links', route: 'daily/2026-10-07' });
   await needTabs(d, 'Denní');
   const res = await eventually(async () => [...(await dc.calls())].reverse().find((c) => c.cmd === 'daily_backlinks' && c.ok)?.result as any, (r) => !!r, 3000);
-  const n = Array.isArray(res) ? res.length : Array.isArray(res?.sources) ? res.sources.length : Array.isArray(res?.groups) ? res.groups.reduce((a: number, g: any) => a + (g.items?.length ?? g.sources?.length ?? 0), 0) : -1;
+  // BacklinksPanelDto: groups of BacklinkGroupDto, each with its `entries` (ipc/types.ts; D-3065)
+  const n = Array.isArray(res?.groups) ? res.groups.reduce((a: number, g: any) => a + (Array.isArray(g.entries) ? g.entries.length : 0), 0) : -1;
   assert.ok(n >= 0, 'daily_backlinks answered');
   assert.equal(await badgeText(d), n > 0 ? String(n) : '', `Denní: the badge equals ${n}`);
   await d.close();
@@ -108,8 +109,10 @@ test('fr_lnk_01_ac29_backlinks_sub_tab', async ({ browser }) => {
     assert.equal(await subTab(page, 'backlinks').getAttribute('aria-selected'), 'true', `${how}: reopening Cíl shows Backlinks`);
     assert.deepEqual(await uiSets(core, from), [], `${how}: no ui_state_set`);
     // groups and order
-    const groups = await backlinksPage(page).getByRole('button', { expanded: true }).allInnerTexts();
-    assert.deepEqual(groups.map((g) => flat(g)), ['Pages, 4', 'Quick Notes, 1', 'Daily Notes, 1', 'Schůzky, 2', 'neznámý, 1'], `${how}: the groups in order`);
+    // the header's text in one form: `<group>, <count>` from its visible text (`Pages 4`; neznámý's header adds the line
+    // `No type definition`, D-3065)
+    const groups = (await backlinksPage(page).getByRole('button', { expanded: true }).allInnerTexts()).map((g) => flat(g).replace(/^(.*?),?\s+(\d+)(\s.*)?$/, '$1, $2'));
+    assert.deepEqual(groups, ['Pages, 4', 'Quick Notes, 1', 'Daily Notes, 1', 'Schůzky, 2', 'neznámý, 1'], `${how}: the groups in order`);
     const g0 = backlinksPage(page).getByRole('button', { name: /^Pages/ }).first();
     await g0.click();
     assert.equal(await g0.getAttribute('aria-expanded'), 'false', `${how}: a tap collapses`);
@@ -160,15 +163,29 @@ test('fr_lnk_01_ac30_chip_opens_the_source', async ({ browser }) => {
     const before = await fileStateOf(core);
     await openNote(page, 'Cíl');
     await openLinks(page);
-    const pos = await scrollPanel(page, 'links', { by: 200 });
+    await scrollPanel(page, 'links', { by: 200 });
     const chip = chips(page).filter({ hasText: /^Odkazy v textu$/ }).first();
-    const c = await rect(await must(chip, 'the chip Odkazy v textu'));
+    await must(chip, 'the chip Odkazy v textu');
+    // the 48 px chip must be fully in view before the scroll position is read, so the tap scrolls nothing (D-3065)
+    await panelOf(page, 'links').first().evaluate((p, sel) => {
+      const s = ([p, ...p.querySelectorAll('*')].find((x) => /(auto|scroll)/.test(getComputedStyle(x).overflowY) && x.scrollHeight > x.clientHeight + 1) as HTMLElement | undefined) ?? (p as HTMLElement);
+      const c = [...p.querySelectorAll(sel)].find((e) => (e as HTMLElement).innerText.trim() === 'Odkazy v textu') as HTMLElement | undefined;
+      if (!c) return;
+      const sr = s.getBoundingClientRect(), cr = c.getBoundingClientRect();
+      if (cr.top < sr.top + 8) s.scrollTop -= sr.top + 8 - cr.top;
+      else if (cr.bottom > sr.bottom - 8) s.scrollTop += cr.bottom - (sr.bottom - 8);
+    }, 'a[data-link-kind="note"]');
+    await sleep(200);
+    const pos = await panelScroll(page, 'links');
+    const c = await rect(chip);
     await pressAt(page, c!.x + c!.width / 2, c!.y + c!.height / 2, 800);
     await sleep(300);
     assert.ok(await shownTitleIs(page, 'Cíl', 300), `${mode}: a long press does nothing`);
     assert.equal(await page.getByRole('dialog').count() + await page.getByRole('complementary', { name: 'Preview' }).count(), 0, `${mode}: no preview`);
     const from = await callIndex(core);
-    await chip.click();
+    const c2 = await rect(chip);
+    assert.equal(await panelScroll(page, 'links'), pos, `${mode}: the long press scrolled nothing`);
+    await page.touchscreen.tap(c2!.x + c2!.width / 2, c2!.y + c2!.height / 2);
     assert.ok(await routeIs(page, core, `note/${T.odkazy}`), `${mode}: the chip opens Odkazy v textu`);
     assert.ok(await selectedIs(page, 'note'), `${mode}: with Note selected`);
     assert.equal((await callsSince(core, 'nav_opened', from)).length, 1, `${mode}: one nav_opened`);
@@ -201,9 +218,13 @@ test('fr_lnk_01_ac31_backlinks_live_while_shown', async ({ page }) => {
     assert.ok(Math.abs((await panelScroll(page, 'links')) - pos) <= 1 || max < 2, `${what}: the scroll position is kept`);
   };
   await step('Osamělá links Cíl', () => core.setFile(T.osamela, (files[nfc(T.osamela)] ?? '') + '\nViz [[Cíl]].\n'), '10');
-  await step('Rychlá poznámka\'s links removed', () => core.setFile(T.rychla, (files[nfc(T.rychla)] ?? '').replace(/\[\[Cíl[^\]]*\]\]/g, 'Cíl')), '9');
+  // every link to Cíl: `[[Cíl…]]`, the lowercase `[[cíl]]` and the NFD-written link (D-3065)
+  const toCil = new RegExp(`\\[\\[(?:${'Cíl'}|${'Cíl'.normalize('NFD')})[^\\]]*\\]\\]`, 'giu');
+  await step('Rychlá poznámka\'s links removed', () => core.setFile(T.rychla, (files[nfc(T.rychla)] ?? '').replace(toCil, 'Cíl')), '9');
   await step('Starší porada trashed', async () => { await moveFile(core, T.starsi, `.trash/${T.starsi.split('/').pop()}`); }, '8');
-  await step('Bez typu gets type: page', () => core.setFile(T.bezTypu, (files[nfc(T.bezTypu)] ?? '').replace(/^---\n/, '---\ntype: page\n')), '8');
+  // `type: page` replaces the existing `type:` line (a second one would be a duplicate key, D-3065)
+  const typed = (t: string) => (/^type:.*$/m.test(t) ? t.replace(/^type:.*$/m, 'type: page') : t.replace(/^---\n/, '---\ntype: page\n'));
+  await step('Bez typu gets type: page', () => core.setFile(T.bezTypu, typed(files[nfc(T.bezTypu)] ?? '')), '8');
   const groups = (await backlinksPage(page).getByRole('button', { expanded: true }).allInnerTexts()).map(flat);
   assert.ok(!groups.some((g) => /^neznámý/.test(g)), `Bez typu moved out of neznámý (${groups.join(' | ')})`);
   assert.equal((await core.calls()).filter((c) => /^(note_write|note_create|trash_)/.test(c.cmd)).length, writes0, 'nothing is written');
@@ -232,8 +253,10 @@ test('fr_lnk_15_ac36_related_sub_tab', async ({ browser }) => {
   assert.ok(h.bottom - h.top >= 47.5, 'the switch is ≥ 48 px high');
   const items = await relItems(page).allInnerTexts();
   assert.equal(items.length, 2, 'exactly 2 items');
-  assert.match(items[0], /Den 30\. ?9\./, 'Den 30. 9. first');
-  assert.match(items[1], /Úkol/, 'then Úkol');
+  // the items' titles as the fixture has them (D-3065): Den 30. 9. is the Daily Note `2026-09-30`, Úkol is
+  // `Poslat návrh rozpočtu financím` (the README's names are nicknames)
+  assert.match(flat(items[0]), /^2026-09-30/, 'Den 30. 9. (2026-09-30) first');
+  assert.match(flat(items[1]), /^Poslat návrh rozpočtu financím/, 'then Úkol (Poslat návrh rozpočtu financím)');
   assert.equal(await relatedPage(page).getByRole('heading').filter({ hasText: /\d/ }).count(), 0, 'no heading with a number');
   const ex = relatedPage(page).locator('p[data-related-excerpt]');
   assert.equal(await ex.count(), 2, 'each item has an excerpt');

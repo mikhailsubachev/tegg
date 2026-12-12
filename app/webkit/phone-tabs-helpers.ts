@@ -189,6 +189,12 @@ export async function shownTitle(page: Page): Promise<string> {
   if (!(await seen(h, 1000))) return '';
   return flat(await h.innerText());
 }
+/** The title `h1`s in the accessibility tree: every `heading` level 1 except the note's own body headings (the editor,
+ *  the read view, the source view), which a note like Psaní (`# Nákup`) has (D-3065). */
+export async function titleH1Count(page: Page): Promise<number> {
+  return page.getByRole('heading', { level: 1 }).evaluateAll((hs) =>
+    hs.filter((h) => !h.closest('[role="textbox"][aria-label="Note body"], .read-view, [role="region"][aria-label="Markdown source"]')).length);
+}
 export async function shownTitleIs(page: Page, title: string, ms = 4000): Promise<boolean> {
   return (await eventually(() => shownTitle(page), (t) => t === nfc(title), ms)) === nfc(title);
 }

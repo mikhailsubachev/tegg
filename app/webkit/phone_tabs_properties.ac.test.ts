@@ -15,7 +15,7 @@ import {
 } from './phone-helpers';
 import {
   commitProp, FIXTURES, needTabs, openNote, panelH1, panelOf, propField, propRow, propsList, routeIs, selectedIs, shownTitleIs, startTabs, T, tapTab,
-  typeChipOf, type TabsHandle,
+  typeChipOf, routeNow, type TabsHandle,
 } from './phone-tabs-helpers';
 import { ime } from './phone-ime';
 
@@ -27,8 +27,11 @@ type Row = { key: string; label: string; value: string; icon: string | null; hei
 /** The Properties list's rows: `data-row`, the label, the value text, the icon's name (`data-icon` or `data-lucide`). */
 async function rowsOf(page: Page): Promise<Row[]> {
   return propsList(page).first().evaluate((l) => ([...l.querySelectorAll(':scope > li')] as HTMLElement[]).map((li) => {
-    const svg = li.querySelector('svg');
-    const label = (li.querySelector('[data-row-label], .phone-prop-label, dt, label') as HTMLElement | null)?.innerText ?? '';
+    const labelEl = li.querySelector('[data-row-label], .phone-prop-label, dt, label') as HTMLElement | null;
+    // the attribute's icon is the svg before or inside the label, never the value editor's own (chevron-down, user; D-3065)
+    // (the Type row's icon is the type's, beside its name)
+    const svg = li.getAttribute('data-row') === 'type' ? li.querySelector('svg') : [...li.querySelectorAll('svg')].find((g) => !labelEl || labelEl.contains(g) || !!(g.compareDocumentPosition(labelEl) & Node.DOCUMENT_POSITION_FOLLOWING)) ?? null;
+    const label = labelEl?.innerText ?? '';
     const value = (li.querySelector('[data-row-value], .phone-prop-value, dd') as HTMLElement | null)?.innerText ?? '';
     return {
       key: li.getAttribute('data-row') ?? '', label: label.replace(/\s+/g, ' ').trim(), value: value.replace(/\s+/g, ' ').trim(),
@@ -44,8 +47,9 @@ async function desktopRows(browser: Browser, route: string): Promise<{ label: st
   const region = await must(page.getByRole('region', { name: 'Properties' }), 'desktop: the attribute panel', 8000);
   await sleep(500);
   const rows = await region.evaluate((r) => ([...r.querySelectorAll('[data-row], [role="row"], li')] as HTMLElement[]).map((li) => {
-    const svg = li.querySelector('svg');
-    const label = (li.querySelector('[data-row-label], label, dt, th, .prop-label') as HTMLElement | null)?.innerText ?? '';
+    const labelEl = li.querySelector('[data-row-label], label, dt, th, .prop-label') as HTMLElement | null;
+    const svg = [...li.querySelectorAll('svg')].find((g) => !labelEl || labelEl.contains(g) || !!(g.compareDocumentPosition(labelEl) & Node.DOCUMENT_POSITION_FOLLOWING)) ?? null;
+    const label = labelEl?.innerText ?? '';
     const value = (li.querySelector('[data-row-value], dd, td, .prop-value') as HTMLElement | null)?.innerText ?? '';
     return { label: label.replace(/\s+/g, ' ').trim(), value: value.replace(/\s+/g, ' ').trim(), icon: svg ? (svg.getAttribute('data-icon') ?? svg.getAttribute('data-lucide') ?? [...svg.classList].find((c) => c.startsWith('lucide-'))?.slice(7) ?? '?') : null };
   }).filter((r) => r.label));
@@ -78,10 +82,11 @@ test('fr_edt_07_ac27_properties_tab_rows_and_icons', async ({ browser }) => {
   assert.deepEqual(got.map((r) => r.value), want.map((r) => r.value), 'the same displayed values as the desktop panel');
   assert.deepEqual(got.map((r) => r.icon), want.map((r) => r.icon), 'the same icon per row as the desktop panel');
   const labels = got.map((r) => r.label);
-  for (const l of ['stav', 'náročnost', 'kraj', 'vybavení', 'Délka v km', 'termín', 'odkaz', 'průvodce', 'poznámka', 'Tags', 'Created', 'Modified']) assert.ok(labels.includes(l), `the row ${l}`);
+  // the labels are the attributes' names in cards/.tegg/types/výlet.yml (`Stav`, …; D-3065)
+  for (const l of ['Stav', 'Náročnost', 'Kraj', 'Vybavení', 'Délka v km', 'Termín', 'Odkaz', 'Průvodce', 'Poznámka', 'Tags', 'Created', 'Modified']) assert.ok(labels.includes(l), `the row ${l}`);
   const iconOf = (l: string) => got.find((r) => r.label === l)?.icon ?? null;
-  assert.deepEqual([iconOf('stav'), iconOf('kraj'), iconOf('vybavení'), iconOf('termín'), iconOf('odkaz')], ['circle-dot', 'map-pin', 'backpack', 'calendar', 'link'], 'rows with icon: start with that icon');
-  assert.deepEqual([iconOf('náročnost'), iconOf('průvodce'), iconOf('poznámka')], [null, null, null], 'náročnost, průvodce, poznámka have no icon');
+  assert.deepEqual([iconOf('Stav'), iconOf('Kraj'), iconOf('Vybavení'), iconOf('Termín'), iconOf('Odkaz')], ['circle-dot', 'map-pin', 'backpack', 'calendar', 'link'], 'rows with icon: start with that icon');
+  assert.deepEqual([iconOf('Náročnost'), iconOf('Průvodce'), iconOf('Poznámka')], [null, null, null], 'Náročnost, Průvodce, Poznámka have no icon');
   const hiddenIcons = await propsList(page).locator('li svg:not([aria-hidden="true"])').count();
   assert.equal(hiddenIcons, 0, 'every icon is aria-hidden');
   assert.deepEqual(rows.filter((r) => r.name !== r.label && r.key !== 'type').map((r) => r.key), [], 'a row\'s accessible name is its label');
@@ -103,7 +108,8 @@ test('fr_edt_07_ac27_properties_tab_rows_and_icons', async ({ browser }) => {
   const tag = propRow(page, 'tags').getByRole('link').first();
   if (await seen(tag, 500)) {
     await tag.click();
-    assert.match(await eventually(async () => (await core.calls()).filter((c) => c.cmd === 'nav_opened').length.toString(), () => true, 100) && (await page.evaluate(() => location.hash)), /tag\//, 'a tag chip opens tag/<key>');
+    // the route is read from `__TEGG_TEST__.route()` (contract §10), not the hash (D-3065)
+    assert.match(await eventually(() => routeNow(page, core), (r) => r.startsWith('tag/'), 3000), /^tag\//, 'a tag chip opens tag/<key>');
     await systemBack(page);
   }
   await assertZeroWrites(core, before, 'showing the Properties tab');
@@ -114,8 +120,8 @@ test('fr_edt_07_ac27_properties_tab_rows_and_icons', async ({ browser }) => {
   await startTabs(la, { fixture: 'cards', route: `note/${T.snezka}` });
   await needTabs(la, 'Sněžka z Pece (Los Angeles)');
   await tapTab(la, 'properties');
-  assert.match((await rowsOf(la)).find((r) => r.label === 'termín')?.value ?? '', /14|Feb/, 'termín still shows 14 February 2026 in Los Angeles');
-  assert.match((await rowsOf(la)).find((r) => r.label === 'termín')?.value ?? '', /\b14\b/, 'the day is 14');
+  assert.match((await rowsOf(la)).find((r) => r.label === 'Termín')?.value ?? '', /14|Feb/, 'Termín still shows 14 February 2026 in Los Angeles');
+  assert.match((await rowsOf(la)).find((r) => r.label === 'Termín')?.value ?? '', /\b14\b/, 'the day is 14');
   await ctx.close();
   // at 360 × 800 the ten vybavení values wrap inside the row
   const small = await phonePage(browser);
@@ -152,6 +158,11 @@ test('fr_edt_07_ac28_properties_edited_in_place', async ({ browser }) => {
   await tapTab(page, 'properties');
   // a text value becomes a field inside the row with the focus
   const f = await propField(page, 'Místo');
+  // the field is rendered in place (AND-3): a tap on it gives it the focus (D-3065)
+  const fr = await rect(f);
+  assert.ok(fr, 'the field Místo has a box');
+  await page.touchscreen.tap(fr!.x + Math.min(fr!.width / 2, 120), fr!.y + fr!.height / 2);
+  await sleep(150);
   const inRow = await f.evaluate((e) => !!e.closest('li[data-row]') && document.activeElement === e);
   assert.ok(inRow, 'the field is inside the row and has the focus');
   await f.fill('Praha 1');
@@ -162,7 +173,8 @@ test('fr_edt_07_ac28_properties_edited_in_place', async ({ browser }) => {
   assert.equal(w.length, 1, 'one note_write');
   assert.ok((w[0].args as any).base, 'with the note\'s version as base');
   assert.deepEqual(await (async () => { const sel = await page.evaluate(() => [...document.querySelectorAll('[role="tab"][data-note-tab][aria-selected="true"]')].map((t) => t.getAttribute('data-note-tab'))); return sel; })(), ['properties'], 'the Properties tab stays shown');
-  assert.match((await propRow(page, 'místo').innerText()).normalize('NFC'), /Praha 1/, 'the new value is shown in the row');
+  // the value is the field's (an input's value is not its innerText; D-3065)
+  assert.match((await propRow(page, 'místo').locator('input, textarea').first().inputValue().catch(async () => propRow(page, 'místo').innerText())).normalize('NFC'), /Praha 1/, 'the new value is shown in the row');
   // the same bytes as the desktop panel
   const { page: desk, context } = await desktopPage(browser);
   const dc = await startDesktop(desk, { vault: FIXTURES.types.vault({}), route: `note/${T.porada}`, now: FIXTURES.types.now } as any);

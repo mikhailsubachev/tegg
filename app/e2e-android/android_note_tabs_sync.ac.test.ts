@@ -40,6 +40,11 @@ async function coldStart(vault: string): Promise<WebView> {
 
 // ------------------------------------------------------------------------------------------------ FR-SYN-06 AC-68 (LA)
 
+/** UiState fields whose missing value reads as a default (ipc/types.ts UiStateDto): a state written in full carries them,
+ *  which is no change (D-3065). */
+const uiNorm = (s: unknown) => JSON.stringify(s == null ? s : { typeSort: {}, otherPropertiesOpen: false, propertiesOpen: true, ...(s as object) }, (_k, v) =>
+  v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b))) : v);
+
 test('fr_syn_06_ac68_tab_tour_writes_nothing', async () => {
   ready();
   for (const [push, route] of [[pushLinks, 'note/Pages/Cíl.md'], [pushOutline, 'note/Pages/Plán offsitu 2026.md'], [pushRelated, 'note/Pages/Souhvězdí.md'], [() => pushGraphVault({ hub: true }), `note/${P.plan}`]] as const) {
@@ -47,7 +52,7 @@ test('fr_syn_06_ac68_tab_tour_writes_nothing', async () => {
     const before = fileState(vault);
     let v = await openRoute(vault, route);
     await needTabs(v, route);
-    const ui0 = JSON.stringify(uiState());
+    const ui0 = uiNorm(uiState());
     for (let round = 0; round < 2; round++) {
       for (const k of TAB_KEYS) {
         await clickTab(v, k);
@@ -60,7 +65,7 @@ test('fr_syn_06_ac68_tab_tour_writes_nothing', async () => {
     await sleep(1500);
     assert.deepEqual(fileState(vault), before, `${route}: the vault is untouched`);
     assert.deepEqual(ipcWrites(), [], `${route}: the IPC log records no write command`);
-    assert.equal(JSON.stringify(uiState()), ui0, `${route}: switching tabs writes no ui-state.json`);
+    assert.equal(uiNorm(uiState()), ui0, `${route}: switching tabs writes no ui-state.json`);
   }
 });
 
@@ -95,7 +100,8 @@ test('fr_syn_03_ac51_sync_app_changes_in_the_shown_tab', async () => {
   await clickTab(v, 'properties');
   let path = `${vault}/Schůzky/2026-10-07 Porada.md`;
   pushReplace(path, read(path).replace(/^místo:.*$/m, 'místo: Brno'));
-  const row = await eventually(() => v.eval<string>(`(document.querySelector('${panelSel('properties')} li[data-row="místo"]')?.innerText ?? '')`), (t) => /Brno/.test(t ?? ''), 3000, 150);
+  // the row's value is its field's (an input's value is not its innerText; D-3065)
+  const row = await eventually(() => v.eval<string>(`(() => { const r = document.querySelector('${panelSel('properties')} li[data-row="místo"]'); return r ? (r.innerText ?? '') + ' ' + [...r.querySelectorAll('input, textarea')].map((i) => i.value).join(' ') : ''; })()`), (t) => /Brno/.test(t ?? ''), 3000, 150);
   assert.match(row ?? '', /Brno/, 'Properties: Brno shows within 2 s');
   assert.deepEqual(ipcWrites(), [], 'Properties: no write');
   // Plán's Outline tab
