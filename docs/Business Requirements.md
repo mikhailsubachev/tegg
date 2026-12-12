@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.412, for review                                            |
+| **Document status** | Draft v1.413, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -358,6 +358,7 @@
 | v1.410  | 2026-12-12 | Slice GL tags as nodes, red tests (94289bdb, 118311e4): D-2995…D-2997 |
 | v1.411  | 2026-12-12 | Slice GL tags as nodes, build points (build 73b9c17e, df72e201): D-2998, D-2999 |
 | v1.412  | 2026-12-12 | Slice GL QA review (`qa/reviews/slice-gl-build.md`) and Android graph tests: D-3068…D-3070 |
+| v1.413  | 2026-12-12 | The Drive sync property test (FR-SYN-20 AC-14) follows a file a cut run moved: D-3071 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2954,6 +2955,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3068 | A ring grown for labels stops at its cap (slice GL QA finding 2; bug fix under R257, D-2960; FR-GRP-01 AC-75) | The radius search's first step, twice the start, wasn't held to the cap, so on a short canvas (about 300–475 px high at a 288 px panel) a ring of wide labels ran off the canvas. Regression and random-ring tests: `app/test/regress/bug_d3068_fr_grp_01_ring_within_caps.test.ts` |
 | D-3069 | Hub mode keeps a leaf in its own cluster before it makes room for its label (slice GL QA finding 4, owner, 2026-12-12: "Accept all"; R258; contract §21.4.4) | `settle` looks for a place nearer the node's own heavy node first, with room for its label, then with room for its mark only; only then outside the cluster. The label then follows R243's priority rule. Such a node counts towards the fallback to the full room |
 | D-3070 | Three Android real-app graph tests (slice GL's LA run, owner, 2026-12-12: "Accept all"; `app/e2e-android/android_graph.ac.test.ts`) | FR-GRP-01 AC-57 expects two `graph_neighbourhood` calls, one for the Graph tab and one for `Full screen` (AND-6). FR-UX-08 AC-39 waits up to 30 s for TalkBack's names, as the emulator's first dumps can miss the page. FR-GRP-01 AC-63 allows ± 16 px on the device, as a swipe lost 11–13 px in 2 of 5 runs |
+| D-3071 | A file that a cut sync run moved keeps its sync record in FR-SYN-20 AC-14's test (owner, 2026-12-12: "Yes, approve"; refines D-2789 (2)) | Seed 349018490, case 80: a Drive file is edited and moved, a cut run moves the phone's copy but stops before the download, and the next run replaces it with the newer bytes. The test keyed the phone's records by path, so it took the old synced bytes for a phone edit that was lost. A phone file that still holds its Drive file's last synced bytes, at the path where Drive has it, now counts as unchanged. The engine was right and isn't changed; the replaced version stays in Drive's revisions |
 
 ---
 
