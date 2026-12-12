@@ -42,9 +42,6 @@ export const READ_COMMANDS: readonly string[] = [
   // the machine-local switches, signing in and out; `Sync now` only asks for a run (D-2791: the page's request is not a
   // write by the page; the run's own writes are the shell's). `sync_held` likewise (contract §23.1, D-2792).
   'sync_now', 'sync_held', 'sync_state', 'sync_folders', 'sync_preview', 'sync_signal', 'sync_settings_set', 'sync_sign_in', 'sync_sign_out',
-  // Slice AND-5a (docs/contracts/android-graph.md §2.3, D-3030): the phone's last note, a private-storage writer like
-  // `nav_opened` (AC-Test-Change, approved by the owner with the contract).
-  'android_last_note_get', 'android_last_note_set',
 ];
 
 export const isWrite = (cmd: string) => WRITE_COMMANDS.includes(cmd);

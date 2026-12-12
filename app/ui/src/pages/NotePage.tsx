@@ -2,6 +2,7 @@
 // (FR-EDT-01, FR-EDT-08), the title is editable (D-173), external changes reload a clean note and open the merge
 // dialog for a dirty one (FR-SYN-03 AC-12…AC-18), and files the editor can't open safely stay read-only (NFR-REL-03
 // AC-6…AC-9, D-117). Opening a note writes nothing (FR-FMT-07 AC-8).
+import { noteScroller } from '../phone/scroller';
 import { listen } from '@tauri-apps/api/event';
 import { MediaObjectView } from '../media/MediaObjectView';
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Ref } from 'react';
@@ -28,7 +29,20 @@ import { linkTargets, noteTitle, ReadView } from '../read/ReadView';
 import { clearAlerts } from '../convert/alerts';
 import { PageAlerts } from '../convert/PageAlerts';
 import { Properties } from '../read/PropertiesStrip';
-import { PhoneProperties } from '../phone/PhoneProperties';
+import { freshTabState, NoteTabsBar, noteTabHooks, type NoteTabState, type PhoneTabsHost } from '../phone/NoteTabs.tsx';
+import { graphTabCommand, noteTabsFor, type LinksTab as LinksSub, type NoteTab } from '../phone/noteTabs';
+import { PropertiesTab } from '../phone/PropertiesTab';
+import { commitFocusedProperty } from '../phone/back';
+
+/** The phone's Properties tab turns read-only under the merge banner and the deleted alert: the field being typed in
+ *  commits first (QA review of AND-6). The desktop's panel stays as it was. */
+const commitPhoneProperty = () => { if (isPhone()) commitFocusedProperty(); };
+import { OutlineTab } from '../phone/OutlineTab';
+import { LinksTab } from '../phone/LinksTab';
+import { GraphTab } from '../phone/GraphTab';
+import { colorName } from '../types/util';
+import { typeIconName } from '../shell/Icon';
+import type { BacklinksPanelDto } from '../ipc/types';
 import { SourceView, WarningBanner } from '../read/SourceView';
 import { frontmatterWarning } from '../read/warning';
 import { Icon } from '../shell/Icon';
@@ -44,8 +58,8 @@ import { headingForFragment, outlineHeadings, outlineTree, type OutlineHeading, 
 import type { Caret } from '../shell/history';
 import { jumpTop, REFRESH_MS } from '../outline/model';
 import { startFlash } from '../outline/jump';
-import { getCurrent, getOutline, isHeld, publishOutline, type OutlineSource } from '../outline/store';
-import { rendered, trackCurrent, viewportTop } from '../outline/tracker';
+import { getCurrent, getOutline, isHeld, publishOutline, useCurrent, type OutlineSource } from '../outline/store';
+import { rendered, syncTracker, trackCurrent, viewportTop } from '../outline/tracker';
 import { PageHeading } from '../phone/PageHeading';
 import { isPhone } from '../phone/layout';
 import { useStatusSlot } from '../phone/PageHeading';
@@ -83,7 +97,7 @@ export function scrollToFragment(root: HTMLElement | null, fragment: string, ed?
     ?? [...art.querySelectorAll<HTMLElement>(':scope > *, li')].find((b) => nfc(b.textContent ?? '').trimEnd().toLowerCase().endsWith(` ${f.toLowerCase()}`));
   if (f.startsWith('^')) {
     const b = block();
-    const main = root.closest('main') as HTMLElement | null;
+    const main = noteScroller(root);
     // The read view (a test fallback, D-215) keeps its own landing. In the editor the block lands at the viewport's top,
     // below the sticky note toolbar (D-1673), as far as the pane scrolls; `scrollIntoView` put it behind the toolbar.
     if (!b || !main || !ed || root.querySelector('article.read-view')) { b?.scrollIntoView({ block: 'start' }); return; }
@@ -103,7 +117,7 @@ export function scrollToFragment(root: HTMLElement | null, fragment: string, ed?
   const o = ed.outline();
   const i = headingForFragment(o.headings, f);
   const el = (i !== null ? rendered(ed.view.nodeDOM(o.pos[i]) as HTMLElement | null) : null) ?? byText();
-  const main = root.closest('main') as HTMLElement | null;
+  const main = noteScroller(root);
   if (!el || !main) return;
   const top = el.getBoundingClientRect().top - viewportTop(main);
   main.scrollTop = jumpTop(top, main.scrollTop, main.scrollHeight - main.clientHeight);
@@ -174,7 +188,9 @@ function stamp(): string {
   return `${t.slice(0, 10)} ${t.slice(11, 13)}-${t.slice(14, 16)}`;
 }
 
-export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, propertiesOpen, onToggleProperties, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
+export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, propertiesOpen, onToggleProperties, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
+  /** Slice AND-6 (android-note-tabs §4, §5): the phone's note tabs (App's part); absent on the desktop. */
+  phoneTabs?: PhoneTabsHost;
   apiRef?: Ref<NotePageApi>;
   path: string;
   fragment?: string;
@@ -312,6 +328,121 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
   const isDraft = () => !!(live.current.draft && saver.current?.create);
   // 3D: the frontmatter in effect in the editor (saved or committed by the panel, §14.6), for the panel and the chip.
   const [head, setHead] = useState<string>('');
+
+  // ------------------------------------------------------------------ slice AND-6: the note tabs (phone only)
+  // §2, §4 (D-3040…D-3044, D-3048, D-3059): a note or a day with a file shows five tabs; the state is per history entry.
+  const tabsHasFile = !gone && !daily?.virtual && !(draft && !draftDone);
+  const tabsOn = isPhone() && !!phoneTabs && noteTabsFor(daily ? `daily/${daily.date}` : `note/${path}`, tabsHasFile);
+  const [noteTabs, setNoteTabs] = useState<NoteTabState>(() => (phoneTabs?.initial ? { ...phoneTabs.initial, scroll: { ...phoneTabs.initial.scroll } } : freshTabState()));
+  const noteTabsRef = useRef(noteTabs);
+  const tabsOnRef = useRef(tabsOn);
+  tabsOnRef.current = tabsOn;
+  const phoneTabsRef = useRef(phoneTabs);
+  phoneTabsRef.current = phoneTabs;
+  const outlineCurrent = useCurrent();
+  // §5.4 (D-3058): one backlinks read feeds the badge and the Backlinks sub-tab; again on each vault change.
+  const [phoneLinks, setPhoneLinks] = useState<BacklinksPanelDto | null>(null);
+  useEffect(() => {
+    if (!tabsOn) { setPhoneLinks(null); return undefined; }
+    let live = true;
+    (daily ? ipc.dailyBacklinks(daily.date) : ipc.backlinks(path)).then((r) => { if (live) setPhoneLinks(r); }, () => {});
+    return () => { live = false; };
+  }, [tabsOn, path, daily?.date, phoneTabs?.refresh]); // eslint-disable-line react-hooks/exhaustive-deps
+  const saveTabs = (next: NoteTabState) => { noteTabsRef.current = next; phoneTabsRef.current?.onState(next); };
+  /** §4.2: selecting a tab adds no history entry and writes nothing; leaving Note commits a composition and hides the
+   *  keyboard, leaving Properties commits a typed value (D-3062). */
+  const selectTab = useRef<(k: NoteTab, focus?: 'tab' | 'page' | null) => void>(() => {});
+  selectTab.current = (k, focus = null) => {
+    const cur = noteTabsRef.current;
+    const inPanel = (name: NoteTab) => {
+      const a = document.activeElement as HTMLElement | null;
+      return a && root.current?.querySelector(`[data-note-panel="${name}"]`)?.contains(a) ? a : null;
+    };
+    if (cur.tab === 'note' && k !== 'note') {
+      const view = edRef.current?.view;
+      (view as unknown as { domObserver?: { flush?: () => void } } | undefined)?.domObserver?.flush?.();
+      // §4.2 (FR-SYN-06 AC-69): a composing word is committed as shown and saved once, as leaving the note does.
+      if (view?.composing) void saver.current?.flush({ composing: true });
+      inPanel('note')?.blur();
+      hideKeyboard();
+    }
+    if (cur.tab === 'properties' && k !== 'properties') inPanel('properties')?.blur();
+    // QA review of AND-6 (FR-EDT-11 AC-22): the Outline tab opens on the section of the Note tab's scroll now, not the
+    // last frame's (a tap right after a scroll found the previous section).
+    if (k === 'outline') syncTracker();
+    const next: NoteTabState = { ...cur, tab: k, links: cur.tab === 'links' && k !== 'links' ? 'backlinks' : cur.links, scroll: { ...cur.scroll } };
+    if (cur.tab !== k || next.links !== cur.links) flushSync(() => setNoteTabs(next));
+    saveTabs(next);
+    if (focus === 'tab') document.getElementById(`note-tab-${k}`)?.focus();
+    else if (focus === 'page') root.current?.querySelector<HTMLElement>(`[data-note-panel="${k}"] h1`)?.focus({ preventScroll: true });
+  };
+  const selectLinks = (sub: LinksSub) => {
+    const cur = noteTabsRef.current;
+    const next: NoteTabState = { ...cur, tab: 'links', links: sub, scroll: { ...cur.scroll } };
+    flushSync(() => setNoteTabs(next));
+    saveTabs(next);
+  };
+  // §4.3, §8.1: the test hook and the tab commands while the tabs are shown.
+  useEffect(() => {
+    if (!tabsOn) return undefined;
+    const state = () => ({ tab: noteTabsRef.current.tab, links: noteTabsRef.current.links });
+    const command = (id: string): boolean => {
+      const m = /^phone\.tab\.(note|properties|outline|links|graph)$/.exec(id);
+      if (m) { selectTab.current(m[1] as NoteTab, 'page'); return true; }
+      if (id === 'phone.links.backlinks' || id === 'phone.links.related') { selectLinks(id === 'phone.links.related' ? 'related' : 'backlinks'); return true; }
+      if (id === 'phone.graph.fullScreen') { phoneTabsRef.current?.graph.fullScreen(live.current.path); return true; }
+      if (/^graph\.(depth[123]|recenter)$/.test(id) && graphTabCommand.run) return graphTabCommand.run(id);
+      return false;
+    };
+    noteTabHooks.state = state;
+    noteTabHooks.command = command;
+    return () => {
+      if (noteTabHooks.state === state) noteTabHooks.state = null;
+      if (noteTabHooks.command === command) noteTabHooks.command = null;
+    };
+  }, [tabsOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  // §4.2: each panel's scroll position is kept on the entry; Back puts it back once the panel is tall enough.
+  useEffect(() => {
+    const box = root.current?.querySelector('.phone-note-panels');
+    if (!tabsOn || !box) return undefined;
+    const on = (e: Event) => {
+      const tg = e.target as HTMLElement | null;
+      const sec = tg?.closest?.('section[data-note-panel]');
+      const k = sec?.getAttribute('data-note-panel') as NoteTab | null;
+      if (!k || !tg) return;
+      const cur = noteTabsRef.current;
+      saveTabs({ ...cur, scroll: { ...cur.scroll, [k]: tg.scrollTop } });
+    };
+    box.addEventListener('scroll', on, true);
+    const first = phoneTabsRef.current?.initial;
+    let n = 0;
+    let raf = 0;
+    // A panel's content can still grow (or the browser clamp it) for a while after the first paint: the position is put
+    // back each frame until it held for a short while, or the user touched the page.
+    let held = 0;
+    let user = false;
+    const touched = () => { user = true; };
+    const put = () => {
+      if (user) return;
+      let ok = true;
+      for (const k of ['properties', 'outline', 'links'] as NoteTab[]) {
+        const want = first?.scroll[k] ?? 0;
+        const sec = root.current?.querySelector<HTMLElement>(`section[data-note-panel="${k}"]`);
+        if (!want || !sec || Math.abs(sec.scrollTop - want) <= 1) continue;
+        sec.scrollTop = want;
+        if (Math.abs(sec.scrollTop - want) > 1) ok = false;
+      }
+      held = ok ? held + 1 : 0;
+      if (held < 10 && n++ < 120) raf = requestAnimationFrame(put);
+    };
+    box.addEventListener('touchstart', touched, { passive: true });
+    box.addEventListener('wheel', touched, { passive: true });
+    if (first) put();
+    return () => {
+      box.removeEventListener('scroll', on, true); cancelAnimationFrame(raf);
+      box.removeEventListener('touchstart', touched); box.removeEventListener('wheel', touched);
+    };
+  }, [tabsOn, !!loaded]); // eslint-disable-line react-hooks/exhaustive-deps
   const panelApi = useRef<PanelApi | null>(null);
   const chipApi = useRef<TypeChipApi | null>(null);
   const syncHead = useCallback(() => {
@@ -410,8 +541,10 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
     const fromDraft = !!live.current.draft; // the route may drop the draft before the first write's result arrives
     const s = new Saver(path, ed, l.version, {
       state: (state, failure) => setSave({ state, failure }),
-      conflict: (c: ConflictInfo) => setMerge({ mine: c.mine, theirs: c.theirs, theirsVersion: c.theirsVersion, compare: false }),
-      gone: () => setDeleted(true),
+      // QA review of AND-6 (FR-EDT-07 AC-28, NFR-REL-02): the banner and the alert make the Properties tab read-only,
+      // removing a field mid-typing; its value is committed to the editor first, so `Your version` holds it.
+      conflict: (c: ConflictInfo) => { commitPhoneProperty(); setMerge({ mine: edRef.current?.text() ?? c.mine, theirs: c.theirs, theirsVersion: c.theirsVersion, compare: false }); },
+      gone: () => { commitPhoneProperty(); setDeleted(true); },
       written: (text) => {
         const writtenId = parse(text).frontmatter?.data?.id;
         if (typeof writtenId === 'string' && writtenId) setSavedId(writtenId);
@@ -468,7 +601,8 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
       setMerge({ mine: rc.text, theirs: l.text, theirsVersion: l.version, compare: false, recovered: rc.title });
     }
     const w = window as { __TEGG_TEST__?: Record<string, unknown> };
-    edHook.current = { text: () => ed.text(), dirty: () => ed.dirty() || !!saver.current?.pending, historyDepth: () => ed.historyDepth() };
+    // Slice AND-6 (BP): `undoDepth` names the same count for the tab tests.
+    edHook.current = { text: () => ed.text(), dirty: () => ed.dirty() || !!saver.current?.pending, historyDepth: () => ed.historyDepth(), undoDepth: () => ed.historyDepth() };
     w.__TEGG_TEST__ = { ...(w.__TEGG_TEST__ ?? {}), queryBlocks: () => ed.queryBlocks(), editor: edHook.current, embeds: () => embeds.nested().map((e) => ({ path: e.path, depth: e.depth, editable: e.editable, text: () => e.text(), dirty: () => e.dirty(), historyDepth: () => e.historyDepth() })) };
     // Slice AND-3 (§15.1): the bar's state of the shown note's editor.
     if (isPhone()) w.__TEGG_TEST__ = { ...w.__TEGG_TEST__, formatState: () => (edRef.current === ed && ed.view.dom.isConnected ? formatStateOf(ed) : null) };
@@ -588,7 +722,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
     },
     restorePlace: (scrollTop, caret) => {
       const ed = pane.current?.ed;
-      const main = root.current?.closest('main') as HTMLElement | null;
+      const main = noteScroller(root.current);
       if (ed && caret && live.current.loaded?.mode === 'edit' && !showSourceRef.current) {
         const c = caret.follow?.() ?? caret;
         const size = ed.view.state.doc.content.size;
@@ -613,6 +747,8 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
     if (saver.current?.create) return; // a virtual Daily Note: a file at its planned path isn't this note (D-326)
     let n: { text: string; version: VersionDto; utf8: boolean } | null = null;
     try { n = await ipc.noteRead(live.current.path); } catch { n = null; }
+    // QA review of AND-6: a value typed into a Properties field counts as an edit here (merge banner, deleted alert).
+    commitPhoneProperty();
     const ed = edRef.current;
     const s = saver.current;
     if (!n) {
@@ -724,7 +860,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
     if (restoredAfterEmbeds.current || target === undefined || !embedSnap.tree) return;
     restoredAfterEmbeds.current = true;
     const apply = () => {
-      const main = root.current?.closest('main');
+      const main = noteScroller(root.current);
       if (!readerActed.current && main && Math.abs(main.scrollTop - target) > 1) main.scrollTop = target;
     };
     requestAnimationFrame(() => {
@@ -804,6 +940,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
       void ipc.noteRead(copy).then((n) => {
         const ed = edRef.current;
         if (!on || !ed || live.current.merge) return;
+        commitPhoneProperty();
         setMerge({ mine: ed.text(), theirs: n.text, theirsVersion: n.version, compare: false, syncCopy: { path: copy, version: n.version } });
       }, () => {});
     });
@@ -968,7 +1105,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
     const showSource = showSourceRef.current;
     if (!showSource) await flush();
     const src = getOutline();
-    const main = root.current?.closest('main') as HTMLElement | null;
+    const main = noteScroller(root.current);
     const i = getCurrent();
     const el = src && i !== null ? rendered(src.element(i)) : null;
     readingAnchor.current = src && el && main && i !== null ? { i, top: el.getBoundingClientRect().top - main.getBoundingClientRect().top, view: src.view } : null;
@@ -1143,7 +1280,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
     if (readyFor.current === key) return;
     readyFor.current = key;
     requestAnimationFrame(() => {
-      const main = root.current?.closest('main');
+      const main = noteScroller(root.current);
       if (restoreScroll !== undefined && main) { if (!readerActed.current) main.scrollTop = restoreScroll; }
       else if (fragment) scrollToFragment(root.current, fragment, edRef.current);
       onRestored?.();
@@ -1192,7 +1329,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
       }
       heading.current?.focus({ preventScroll: true });
       setFocusTarget('heading');
-      const main = root.current?.closest('main');
+      const main = noteScroller(root.current);
       if (restoreScroll !== undefined && main) keepRestored(main, restoreScroll);
       return;
     }
@@ -1261,7 +1398,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
       ed.view.dom.focus({ preventScroll: true });
       if (ed.editor.commands.setTextSelection({ from: clamp(restoreCaret.anchor), to: clamp(restoreCaret.head) })) {
         setFocusTarget('body');
-        const main = root.current?.closest('main');
+        const main = noteScroller(root.current);
         if (restoreScroll !== undefined && main) keepRestored(main, restoreScroll);
         return;
       }
@@ -1269,7 +1406,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
     if (edit && pane.current?.caretToStart(fragment)) {
       setFocusTarget('body');
       // Back/Forward restore a scroll position: the caret never moves it (D-255).
-      const main = root.current?.closest('main');
+      const main = noteScroller(root.current);
       if (restoreScroll !== undefined && main) {
         keepRestored(main, restoreScroll);
       } else if (fragment) {
@@ -1326,7 +1463,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
       const p = ed.headingPos(sn.version, sn.pos[i]);
       return p === null ? null : (ed.view.nodeDOM(p) as HTMLElement | null);
     },
-    jump: (i) => (sn.pos[i] === undefined ? 'stale' : pane.current?.jumpToHeading(sn.version, sn.pos[i]) ?? 'stale'),
+    jump: (i, _v, o) => (sn.pos[i] === undefined ? 'stale' : pane.current?.jumpToHeading(sn.version, sn.pos[i], o) ?? 'stale'),
     refocus: () => pane.current?.refocus(),
     refresh: () => refreshOutline.current(true),
   });
@@ -1374,7 +1511,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
         view: 'source', key: outlineKey.current, version: sourceVersion.current, tree, element: el,
         jump: (i) => {
           const line = el(i);
-          const main = root.current?.closest('main') as HTMLElement | null;
+          const main = noteScroller(root.current);
           if (!line || !main) return 'stale';
           const place = () => { main.scrollTop = jumpTop(line.getBoundingClientRect().top - viewportTop(main), main.scrollTop, main.scrollHeight - main.clientHeight); };
           place();
@@ -1400,7 +1537,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
   useEffect(() => { publishOutline(outline); }, [outline]);
   useEffect(() => () => { if (getOutline() === outlineRef.current) publishOutline(null); }, []);
   useEffect(() => {
-    const main = root.current?.closest('main') as HTMLElement | null;
+    const main = noteScroller(root.current);
     if (!outline || !main) return;
     const a = readingAnchor.current;
     if (a && a.view !== outline.view) {
@@ -1474,6 +1611,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
   const startMove = async (key: string, toName: string, map: { from: string; to: string }[]) => {
     const p = live.current.path;
     const sv = saver.current;
+    commitPhoneProperty();
     await sv?.flush();
     sv?.hold(); // ms4-jobs §9: no write to the old path while the job moves the note
     // Nothing is typed while the job moves the note: its text would carry the old frontmatter (QA 4E-1).
@@ -1515,6 +1653,225 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
     ? <article className="phone-note-body" aria-label={(daily ? daily.date : title.trim() || meta.title) || undefined}>{el}</article>
     : el);
 
+  if (phone) {
+    // Slice AND-6 (android-note-tabs §5; RA31, RA32): with tabs every panel is a `section role="tabpanel"` under the app
+    // bar, the selected one shown; the Note panel holds the type chip, the title row and the body exactly as AND-3 had
+    // them. Without tabs (a draft, a virtual day) the page is AND-3's, its h1 in the app bar. The Note panel is the same
+    // element either way, so the editor stays mounted when the first write brings the tabs.
+    const tab = noteTabs.tab;
+    const name = daily ? daily.date : (title.trim() || meta.title);
+    const fixedDesc = editable && !daily ? t('phone.title.fixed') : undefined;
+    const panel = (k: NoteTab) => (tabsOn
+      ? { role: 'tabpanel', id: `note-panel-${k}`, 'aria-labelledby': `note-tab-${k}`, hidden: tab !== k, inert: tab !== k ? true : undefined, 'data-note-panel': k }
+      : { 'data-note-panel': k });
+    const titleRow = (k: NoteTab) => (
+      <div className="phone-title-row">
+        <h1 ref={k === tab ? heading : undefined} tabIndex={-1} className="note-title" id={k === 'note' && editable ? titleId : undefined} aria-description={fixedDesc}>
+          <span data-user-content>{name}</span>
+        </h1>
+        {saveStatus}
+      </div>
+    );
+    // §5.3: the outline the Note tab shows; the read view's headings in their order (a page the editor doesn't show).
+    const readTree = tabsOn && !outline && loaded.mode !== 'edit' && !showSource ? outlineTree(outlineHeadings(diskText || loaded.text)) : null;
+    const readHeadings = () => [...(root.current?.querySelectorAll<HTMLElement>('section[data-note-panel="note"] article.read-view :is(h1, h2, h3, h4, h5, h6)') ?? [])];
+    const focusHeading = (el: HTMLElement | null) => {
+      if (!el || !/^H[1-6]$/.test(el.tagName)) return;
+      const obs = (edRef.current?.view as unknown as { domObserver?: { stop(): void; start(): void } } | undefined)?.domObserver;
+      const quiet = (f: () => void) => { if (obs && el.closest('.ProseMirror')) { obs.stop(); f(); obs.start(); } else f(); };
+      if (!el.hasAttribute('tabindex')) {
+        quiet(() => el.setAttribute('tabindex', '-1'));
+        el.addEventListener('blur', () => quiet(() => el.removeAttribute('tabindex')), { once: true });
+      }
+      el.focus({ preventScroll: true });
+    };
+    const jump = (i: number) => {
+      selectTab.current('note');
+      const src = outlineRef.current;
+      if (src) {
+        if (src.jump(i, src.version, { caret: false }) !== 'ok') { src.refresh(); return; }
+        focusHeading(rendered(src.element(i)));
+        return;
+      }
+      const el = readHeadings()[i];
+      const sc = noteScroller(root.current);
+      if (!el || !sc) return;
+      const place = () => { sc.scrollTop = jumpTop(el.getBoundingClientRect().top - viewportTop(sc), sc.scrollTop, sc.scrollHeight - sc.clientHeight); };
+      place();
+      requestAnimationFrame(place);
+      startFlash((phase) => {
+        el.toggleAttribute('data-outline-flash', phase === 'on');
+        el.toggleAttribute('data-outline-fade', phase === 'fade');
+      });
+      focusHeading(el);
+    };
+    const host = phoneTabs;
+    const reviewRow = editable && !merge && !deleted && !moving
+      ? <ReviewCheck reviewed={reviewed} onToggle={(r) => setReviewedRef.current(r)} commands={daily ? ['daily.markReviewed', 'daily.markUnreviewed'] : ['note.markReviewed', 'note.markUnreviewed']} />
+      : undefined;
+    const typeName = chipType?.name ?? chipKey;
+    return (
+      <div ref={root} className={`note-root phone-note-root${tabsOn ? ' phone-tabs-root' : ''}`} data-focus-target={focusTarget ?? undefined} onKeyDownCapture={onRenameKey}>
+        {merge && (
+          <MergeBanner merge={{ ...merge, sync: !!merge.syncCopy }}
+            onCompare={() => setMerge({ ...merge, compare: true })} onCloseCompare={() => setMerge({ ...merge, compare: false })}
+            onMine={() => void keepMine()} onTheirs={keepTheirs} onBoth={() => void keepBoth()} />
+        )}
+        {deleted && restoreIo && (
+          <div role="alert" className="save-alert">
+            <span>{t('save.ioFailed')}</span>
+            <button type="button" data-command="phone.deleted.restore" onClick={() => void restore()}>{t('save.tryAgain')}</button>
+          </div>
+        )}
+        {deleted && (
+          <div role="alert" className="save-alert phone-deleted" tabIndex={-1}>
+            <span><strong>{t('deleted.title')}</strong> {t('deleted.body')}</span>
+            <button type="button" data-command="phone.deleted.restore" onClick={() => void restore()}>{t('deleted.restore')}</button>
+            <button type="button" data-command="phone.deleted.discard" onClick={discard}>{t('deleted.discard')}</button>
+          </div>
+        )}
+        <div className="phone-note-panels">
+          <section key="note" {...panel('note')} data-note-scroller={tabsOn ? '' : undefined} className="phone-note-panel">
+            <div className="note-column" data-width={pageWidth}>
+              {tabsOn && (
+                <div className="phone-type-row">
+                  <a href="#" className="type-chip" aria-label={t('panel.typeChip', { name: typeName })} data-command="note.openType"
+                    style={{ ['--type' as string]: `var(--type-${colorName(chipType?.color)})` }}
+                    onClick={(e) => { e.preventDefault(); onType(chipKey); }}>
+                    <Icon name={typeIconName(chipKey, chipType?.icon)} size={13} />
+                    <span data-user-content>{typeName}</span>
+                  </a>
+                </div>
+              )}
+              {daily && (
+                <DailyHeader info={daily} review={reviewOf(fmData)} written={!daily.virtual && editable}
+                  onReview={(r) => setReviewedRef.current(r)} />
+              )}
+              {tabsOn ? titleRow('note') : phoneDraft ? (
+                <PageHeading ref={heading} tabIndex={-1} className="note-title">{t('cmd.newOfType', { name: chipType?.name ?? chipKey })}</PageHeading>
+              ) : (
+                <PageHeading ref={heading} tabIndex={-1} className="note-title" id={editable ? titleId : undefined} aria-description={fixedDesc}>
+                  <span data-user-content>{name}</span>
+                </PageHeading>
+              )}
+              {phoneDraft && (
+                <div className="note-title-row phone-draft-title">
+                  <TitleField
+                    id={titleId}
+                    elRef={(el) => { titleEl.current = el; }}
+                    value={title}
+                    label={t('editor.title')}
+                    enterHint
+                    onChange={onTitle}
+                    onLeave={onTitleBlur}
+                    onDown={() => { titleCommitted.current = performance.now(); onTitleBlur(); }}
+                  />
+                </div>
+              )}
+              {(chipKey === 'image' || chipKey === 'pdf') && !draft && (
+                <MediaObjectView path={path} type={chipKey} title={meta.title} data={fmData as Record<string, unknown>} />
+              )}
+              {draft && saver.current?.create !== null && !daily && <p role="status" className="daily-virtual">{t('newObject.notSaved')}</p>}
+              {loaded.mode === 'utf8' && (
+                <div role="alert" className="fm-warning"><strong>{t('readOnly.utf8')}</strong> {t('readOnly.utf8Body')}</div>
+              )}
+              {loaded.mode === 'editorFailed' && <div role="alert" className="fm-warning">{t('readOnly.editorFailed')}</div>}
+              <PageAlerts />
+              {path.startsWith('.trash/') && (
+                <div role="status" className="banner trash-banner">
+                  <span>{t('trash.readOnly')}</span>
+                  <button type="button" onClick={() => { void ipc.trashRestore(path).then((m) => { const to = m[0]?.to; if (to) onOpen(to); }, () => {}); }}>{t('cmd.trashRestore')}</button>
+                </div>
+              )}
+              {save.state === 'failed' && save.failure === 'io' && (
+                <div role="alert" className="save-alert">
+                  <span>{t('save.ioFailed')}</span>
+                  <button type="button" onClick={() => saver.current?.retryNow()}>{t('save.tryAgain')}</button>
+                </div>
+              )}
+              {save.state === 'failed' && save.failure === 'verify' && (
+                <div role="alert" className="save-alert">
+                  <span>{t('save.verifyFailed')}</span>
+                  <button type="button" onClick={() => { edRef.current?.commands.undo(); saver.current?.changed(); }}>{t('save.undo')}</button>
+                </div>
+              )}
+              {notice && <div role="status" className="paste-notice">{notice}</div>}
+              {showSource && <SourceView text={diskText || loaded.text} warning={warning} />}
+              {!showSource && loaded.mode !== 'edit' && (
+                <>
+                  {warning && <WarningBanner warning={warning} />}
+                  {/* Slice AND-3 (android-edit §7.1; FR-FMT-12 AC-18): why a note with an NFD file name is read-only here. */}
+                  {loaded.nfd && <div role="alert" className="save-alert phone-nfd">{t('phone.nfdReadOnly')}</div>}
+                  <ReadView text={loaded.text} path={path} links={loaded.links} onOpen={onOpen} onTag={onTag}
+                    onExternal={(url) => void ipc.openExternal(url).catch(() => {})} onScrollInNote={(f) => scrollToFragment(root.current, f)}
+                    renderEmbed={(value, line, inline) => {
+                      const n = embeds.getSnapshot().tree?.embeds.find((x) => x.line === line && x.inline === inline && nfc(x.value) === nfc(value));
+                      return n ? <Embed node={n} host={path} editable={false} modeDisabled={t('embed.cantEdit')} onOpen={(p, f) => onOpen(p, f)} onTag={onTag}
+                        onExternal={(url) => void ipc.openExternal(url).catch(() => {})} /> : null;
+                    }} />
+                </>
+              )}
+              {editable && (
+                <div hidden={showSource}>
+                  {!typed.single && <p role="status" className="type-warning">{t('panel.typeWarning')}</p>}
+                  {bodyFrame(
+                  <EditorPane
+                    embeds={embeds}
+                    apiRef={pane}
+                    text={loaded.text}
+                    path={path}
+                    types={types}
+                    labelBody={t('editor.body')}
+                    onReady={onEditor}
+                    onSaveNow={() => void flush()}
+                    flush={flush}
+                    daily={daily?.date ?? null}
+                    describedBy={titleId}
+                    onChange={() => {
+                      if (saver.current && document.activeElement?.closest('.ProseMirror')) saver.current.skipTransform = false;
+                      if (!(isDraft() && document.activeElement === (titleEl.current ?? heading.current))) saver.current?.changed(); // D-522
+                      syncHead();
+                    }}
+                    onOpen={onOpen}
+                    onTag={onTag}
+                    onExternal={(url) => void ipc.openExternal(url).catch(() => {})}
+                    onImagePaste={() => { setNotice(t('phone.imagesLater')); setTimeout(() => setNotice(null), 4000); }}
+                    onFailedLoad={() => { setLoaded((l) => (l ? { ...l, mode: 'editorFailed' } : l)); setSave({ state: 'readOnly', failure: null }); }}
+                  />)}
+                </div>
+              )}
+              {daily && <ContextSections date={daily.date} onOpen={(p) => onOpen(p)} />}
+            </div>
+          </section>
+          {tabsOn && host && (
+            <>
+              <section key="properties" {...panel('properties')} className="phone-note-panel phone-properties-panel">
+                {titleRow('properties')}
+                <PropertiesTab text={editable ? (head || loaded.text) : (diskText || loaded.text)} type={panelType} types={types} path={path}
+                  editable={editable && !merge && !deleted && !moving} readOnlyReason={editable ? null : readOnlyReason} review={reviewRow}
+                  onCommit={commit} onOpen={(p) => onOpen(p)} onOpenSource={onOpenSource} onTag={onTag} />
+              </section>
+              <section key="outline" {...panel('outline')} className="phone-note-panel phone-outline-panel">
+                {titleRow('outline')}
+                <OutlineTab tree={outline?.tree ?? readTree} current={outline ? outlineCurrent : null} shown={tab === 'outline'} onJump={jump} />
+              </section>
+              <section key="links" {...panel('links')} className="phone-note-panel phone-links-panel">
+                {titleRow('links')}
+                <LinksTab sub={noteTabs.links} onSub={selectLinks} count={phoneLinks?.objects ?? 0} path={path} date={daily?.date} types={types}
+                  data={phoneLinks} onOpen={host.onBacklinkOpen} related={tab === 'links' && noteTabs.links === 'related' ? host.related(path) : null} />
+              </section>
+              <section key="graph" {...panel('graph')} className="phone-note-panel phone-graph-panel">
+                {titleRow('graph')}
+                {tab === 'graph' && <GraphTab path={path} view={host.graph.view} onView={host.graph.onView} nav={host.graph.nav} onFullScreen={() => host.graph.fullScreen(path)} />}
+              </section>
+            </>
+          )}
+        </div>
+        {tabsOn && <NoteTabsBar tab={tab} backlinks={phoneLinks?.objects ?? 0} onSelect={(k, focus) => selectTab.current(k, focus)} />}
+        {!tabsOn && statusSlot && createPortal(saveStatus, statusSlot)}
+      </div>
+    );
+  }
   return (
     <div ref={root} className="note-root" data-focus-target={focusTarget ?? undefined} onKeyDownCapture={onRenameKey}>
       {merge && phone && (
@@ -1664,9 +2021,7 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
             {warning && <WarningBanner warning={warning} />}
             {/* Slice AND-3 (android-edit §7.1; FR-FMT-12 AC-18): why a note with an NFD file name is read-only here. */}
             {isPhone() && loaded.nfd && <div role="alert" className="save-alert phone-nfd">{t('phone.nfdReadOnly')}</div>}
-            {isPhone()
-              ? <PhoneProperties text={loaded.text} links={loaded.links} type={panelType} all={chipKey === 'image' || chipKey === 'pdf'} onOpen={(p: string) => onOpen(p)} onTag={onTag} />
-              : <Properties text={loaded.text} links={loaded.links} open={propertiesOpen} onToggle={onToggleProperties} onOpen={(p: string) => onOpen(p)} onTag={onTag} />}
+            <Properties text={loaded.text} links={loaded.links} open={propertiesOpen} onToggle={onToggleProperties} onOpen={(p: string) => onOpen(p)} onTag={onTag} />
             <ReadView text={loaded.text} path={path} links={loaded.links} onOpen={onOpen} onTag={onTag}
               onExternal={(url) => void ipc.openExternal(url).catch(() => {})} onScrollInNote={(f) => scrollToFragment(root.current, f)}
               renderEmbed={(value, line, inline) => {
@@ -1679,16 +2034,6 @@ export function NotePage({ apiRef, path, fragment, at, attr, selectEmbedOf, onOp
         {editable && (
           <div hidden={showSource}>
             {!typed.single && <p role="status" className="type-warning">{t('panel.typeWarning')}</p>}
-            {phone && (
-              // Slice AND-3 (§10.5): the strip of values, the review box first; the sheet holds the panel's controls.
-              <PhoneProperties text={head || loaded.text} links={loaded.links} type={panelType} all={chipKey === 'image' || chipKey === 'pdf'}
-                onOpen={(p: string) => onOpen(p)} onTag={onTag} blocked={!!merge || !!deleted}
-                review={reviewShown ? <ReviewCheck reviewed={reviewed} onToggle={(r) => setReviewedRef.current(r)} commands={['note.markReviewed', 'note.markUnreviewed']} /> : undefined}
-                editPanel={(
-                  <AttributePanel text={head} type={panelType} types={types} path={path} editable={!merge && !deleted && !moving}
-                    variant="sheet" open otherOpen onToggleOther={() => {}} onCommit={commit} onOpen={(p) => onOpen(p)} onOpenSource={onOpenSource} onTag={onTag} />
-                )} />
-            )}
             {!phone && <AttributePanel apiRef={panelApi} text={head} type={panelType} types={types} path={path} editable={!merge && !deleted && !moving}
               open={propertiesOpen} onToggle={onToggleProperties}
               otherOpen={otherOpen} onToggleOther={() => onToggleOther?.()} onCommit={commit} onOpen={(p) => onOpen(p)} onOpenSource={onOpenSource} onTag={onTag}

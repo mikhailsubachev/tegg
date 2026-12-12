@@ -14,7 +14,7 @@ import {
   writeTestEnv, type WebView,
 } from './helpers/device.ts';
 import { FRAME, ipcLog, ipcLogPath, ipcWrites, launchPhone, tapEl, titleIs } from './helpers/phone.ts';
-import { clickDepth, nodeKeys, P, pushGraphVault, subtitle, tapNode, uiStateGraph } from './helpers/graph.ts';
+import { clickDepth, nodeKeys, openFullScreen, P, pushGraphVault, subtitle, tapNode, uiStateGraph } from './helpers/graph.ts';
 
 const views: WebView[] = [];
 let installed = false;
@@ -27,7 +27,8 @@ after(() => {
   adb(['shell', `rm -rf ${SHARED}/Documents/tegg-la-*`]);
 });
 
-const GRAPH_BTN = `${FRAME} [data-command="phone.graph"]`;
+// Slice AND-6 (D-3041): no bottom-bar Graph; `openFullScreen` (helpers/graph.ts) opens the graph from the note's Graph tab
+// (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 const SHEET = 'aside[aria-label="Preview"][data-graph-sheet]';
 const FILTERS = '[role="dialog"][aria-label="Depth and filters"]';
 function syncWrite(path: string, text: string) {
@@ -48,7 +49,7 @@ test('fr_syn_06_ac65_graph_on_the_phone_writes_nothing', async () => {
   await titleIs(v, 'Plán čtvrtletí');
   const writesUi = () => ipcLog().filter((x) => x.cmd === 'ui_state_set').length;
   const u0 = writesUi();
-  await v.click(GRAPH_BTN);
+  await openFullScreen(v);
   await eventually(() => nodeKeys(v), (k) => k.length > 0, 8000);
   await sleep(500);
   assert.equal(writesUi(), u0, 'opening the graph writes no ui-state.json');
@@ -91,7 +92,7 @@ test('fr_syn_06_ac65_graph_on_the_phone_writes_nothing', async () => {
   const c = await webview(TEST_ID);
   views.push(c);
   await c.waitFor(FRAME, 30_000);
-  await c.click(GRAPH_BTN);
+  await openFullScreen(c);
   await eventually(() => nodeKeys(c), (k) => k.length > 0, 8000);
   assert.deepEqual(ipcWrites(), [], 'zero writes');
   assert.equal(ipcLog().filter((x) => x.cmd === 'graph_presets_apply').length, 0, 'no graph_presets_apply');

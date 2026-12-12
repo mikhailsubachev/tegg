@@ -7,7 +7,7 @@ See [README](README.md) for conventions. Slice **AND-3 "Editing and creating"** 
 - saving under the desktop's rules (round trip, atomic and minimal writes, base checks) and a flush whenever Android may stop the app;
 - external changes and the merge of the open note; resolving conflict copies (D-2410);
 - creating: `New` with the type picker (D-1431), the Search create buttons (D-2412), `[[` create, the Create offer of a broken link, today's Daily Note;
-- task and checklist checkboxes (D-2407), `Reviewed` (D-2403), property values in the Properties sheet (D-2413);
+- task and checklist checkboxes (D-2407), `Reviewed` (D-2403), property values in the Properties tab (D-2413; the sheet until AND-6, D-3043);
 - pinning and moving one note to the trash (D-2406, AP-2079);
 - the first released APK (D-2042, D-2043).
 
@@ -35,7 +35,7 @@ Found while writing these criteria. Each one blocks a later step, not the approv
 Reference tables RA14…RA19 continue AND-2's RA8…RA13.
 
 **Out of scope.**
-- **Still not on the phone (D-2007, D-2006, plan §8):** title rename, type change and `Convert to` (both move the file, D-834), tag rename, delete and merge, schema and type settings, the tidy job, editing views and queries, the Trash page (restore list, empty), version history, capture, import, mindmap editing, the graph, Related notes, the Backlinks panel, previews, the outline rail, the tablet layout.
+- **Still not on the phone (D-2007, D-2006, plan §8):** title rename, type change and `Convert to` (both move the file, D-834), tag rename, delete and merge, schema and type settings, the tidy job, editing views and queries, the Trash page (restore list, empty), version history, capture, import, mindmap editing, previews, the outline rail, the tablet layout. (The graph came with AND-5a; Related notes, Backlinks and the Outline as note tabs with AND-6, android-note-tabs.md, D-3040, D-3042.)
 - **Not in AND-3 (proposed):** block handles, drag and the block menu (AP-2070), block → object conversion (FR-CNV, AP-2069), adding images or PDFs (AP-2083), `Mark all reviewed` and every bulk action (`inbox_bulk` is in RA2's group J), recurrence (v1.0, D-381).
 - **AND-4:** built-in Drive sync.
 - **Phone performance targets** (D-2010): AND-3 reports numbers and bounds defects only (AP-2085).
@@ -74,10 +74,10 @@ These criteria are marked **(T1)** or **(T2)**. The rest is T3/T4.
 | Part | On the phone in AND-3 |
 | --- | --- |
 | Body | `@tegg/editor`: `textbox` `Note body` (`contenteditable="true"`, `aria-multiline="true"`), the desktop's blocks and inline types. Read-only inside the editor, as on the desktop: source blocks, R5 placeholders, query blocks (D-2006), lossy tables (FR-EDT-02 AC-22). Embeds: as AND-2 (D-2474: no `Display as`, task embeds show status, priority and due as text). Mindmap blocks: protected (FR-MMP-02 AC-37). Tables: cells editable, no row or column actions |
-| Title | The app bar's `h1` (AND-2), never editable after the file exists (D-2007). On an unwritten draft (`new/<type>`), `main` starts with the `textbox` `Title` (FR-EDT-01 AC-18) |
-| Save state | `status` `Save state` (polite) in the app bar, left of `More actions`, with editor.md R9's texts: `Saved` and `Saving…` as an icon with the text visually hidden, `Not saved`, `Changed outside Tegg` and `Read-only` as visible text |
-| Properties | The strip (AND-2) and the sheet `Properties`, now with controls (FR-EDT-07 AC-24…AC-26) |
-| `More actions` | `Properties`, `Show Markdown source` / `Show formatted note`, `Pin` / `Unpin`, `Move to trash` (AP-2079) |
+| Title | The tab page's `h1` (android-note-tabs.md RA31, D-3050; the app bar's `h1` until AND-6), never editable after the file exists (D-2007). On an unwritten draft (`new/<type>`), `main` starts with the `textbox` `Title` (FR-EDT-01 AC-18) |
+| Save state | `status` `Save state` (polite) after the `h1` on every tab page of a note (D-3051; in the app bar, left of `More actions`, until AND-6), with editor.md R9's texts: `Saved` and `Saving…` as an icon with the text visually hidden, `Not saved`, `Changed outside Tegg` and `Read-only` as visible text |
+| Properties | The Properties tab (android-note-tabs.md FR-EDT-07 AC-27…AC-29), with controls (FR-EDT-07 AC-24…AC-26); the strip and the sheet ended with D-3043 |
+| `More actions` | `Show Markdown source` / `Show formatted note`, `Pin` / `Unpin`, `Move to trash` (AP-2079) |
 | Formatting bar | RA15, only while the body has the focus and the keyboard is shown |
 | Panels | RA18: `[[` and `@` (`Link suggestions`), `#` (`Tag suggestions`), `/` (`Insert block`) |
 | Read view instead of the editor | The files of editor.md NFR-REL-03 AC-6…AC-8 (invalid frontmatter, invalid UTF-8, the editor failing to load), a file whose on-disk name isn't its NFC form (AP-2077), a path under `.trash/`. `Save state` is `Read-only`; every write control there is `aria-disabled` with its reason |
@@ -102,7 +102,7 @@ These criteria are marked **(T1)** or **(T2)**. The rest is T3/T4.
 | 10 | `Undo` | editor FR-EDT-09 | `edit.undo` | `aria-disabled` with an empty history |
 | 11 | `Redo` | editor FR-EDT-09 | `edit.redo` | `aria-disabled` with nothing to redo |
 
-A tap on a button never takes the focus from the body, never hides the keyboard and keeps the selection (FR-UX-04 AC-10). The bar isn't shown for `Title`, the Properties sheet's fields, `Search query`, the type picker's field or the link panel's field.
+A tap on a button never takes the focus from the body, never hides the keyboard and keeps the selection (FR-UX-04 AC-10). The bar isn't shown for `Title`, the Properties tab's fields, `Search query`, the type picker's field or the link panel's field.
 
 ### RA16. What Android keyboards send (FR-EDT-01 AC-19; T1)
 
@@ -126,13 +126,13 @@ Every row checks its base (the version the view was loaded with) or creates excl
 | # | Action | Where | Commands | Files | Criterion |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Autosave of the body | editor | `note_write` | the note | FR-EDT-08 AC-15…AC-18, FR-FMT-07 AC-39 |
-| 2 | A property value | Properties sheet | `note_write` | the note | FR-EDT-07 AC-24…AC-26 |
+| 2 | A property value | Properties tab | `note_write` | the note | FR-EDT-07 AC-24…AC-26 |
 | 3 | A checklist item | editor | `note_write` | the note | FR-TSK-11 AC-5 |
 | 4 | A task checkbox | task rows, cards, `Tasks due`, task embeds | `note_write` | the task | FR-TSK-02 AC-14 |
-| 5 | `Reviewed` | Inbox row, the note's strip | `note_write` | the item | FR-INB-02 AC-18 |
+| 5 | `Reviewed` | Inbox row, the Properties tab's `Review` row | `note_write` | the item | FR-INB-02 AC-18 |
 | 6 | A draft's first write | `New` › type picker › draft | `note_create` | one new file | FR-VLT-05 AC-17, FR-EDT-01 AC-18 |
 | 7 | `Create “<q>”` | Search | `note_create` | one new file | FR-NAV-01 AC-25 |
-| 8 | Create from `[[`, `@` or a relation picker | panels, Properties sheet | `note_create`, then the edited note's `note_write` | one new file and the note | FR-EDT-06 AC-13 |
+| 8 | Create from `[[`, `@` or a relation picker | panels, Properties tab | `note_create`, then the edited note's `note_write` | one new file and the note | FR-EDT-06 AC-13 |
 | 9 | The Create offer | a broken link | `link_create` (and the note's `note_write` when the link is rewritten) | one new file (and the note) | FR-LNK-04 AC-14 |
 | 10 | Today's first keystroke | a virtual Daily Note | `daily_create` | one new file | FR-DLY-02 AC-11 |
 | 11 | `Keep mine` / `Keep both` | the merge banner | `note_write` / `note_create_exact` | the note / one new file | FR-SYN-03 AC-41 |
@@ -151,7 +151,7 @@ Every row checks its base (the version the view was loaded with) or creates excl
 | Link panel with a field | `dialog` `Link` (non-modal), the field `Link` (`enterkeyhint="done"`) above `Link suggestions` | Opened by the bar's `Link` with a selection; the field has the focus |
 | Type sheet | `dialog` `New object` (bottom sheet, `aria-modal`) | The combobox `Choose a type` (not focused at opening, so the keyboard stays hidden until it's tapped) and the `listbox` `Types` of FR-VLT-05 AC-8; also used by `as…` and the Create offer's `Type` |
 | Create offer | `dialog` `Create note` (bottom sheet) | backlinks.md FR-LNK-04 AC-4's content |
-| Properties sheet | `dialog` `Properties` (AND-2) | Rows with controls (FR-EDT-07 AC-24); a date opens the one date picker (D-763) as a `dialog` within the viewport |
+| ~~Properties sheet~~ | ~~`dialog` `Properties` (AND-2)~~ | *Removed by D-3043: the Properties tab (android-note-tabs.md FR-EDT-07 AC-27) holds the rows; a date still opens the one date picker (D-763) as a `dialog` within the viewport* |
 | Merge banner | `alert` `Changed outside Tegg`, directly below the app bar | FR-SYN-03 AC-41 |
 | Compare | `dialog` `Compare versions` (full screen within the insets) | `Your version` above `Version on disk`, differing lines `data-diff="changed"`, the banner's choices |
 | Merge dialog | `dialog` `Merge versions` (full screen) | FR-SYN-04 AC-15 |
@@ -197,10 +197,10 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
   *(L5p; LA for the system menu)* Test: `fr_edt_01_ac17_what_the_phone_editor_leaves_out`
 - **AC-18** **The title is fixed once the file exists (D-2007; AP-2068; T1).**
-  - On Psaní the title is only the app bar's `h1`, with the description `Rename this note on the Mac.` There is no `textbox` `Title`, and a tap on the `h1` shows no keyboard.
+  - On Psaní the title is only the tab pages' `h1` (D-3050) *(changed by AND-6, D-3063)*, with the description `Rename this note on the Mac.` There is no `textbox` `Title`, and a tap on the `h1` shows no keyboard.
   - On the draft `new/page`, typing `Výlet` into `Title` writes nothing. Enter (`insertParagraph`, RA16) commits it: one `note_create` writes `Pages/Výlet.md` with `title: Výlet` (D-522); the route becomes `note/Pages/Výlet.md`; the caret moves to the start of the body; the title becomes the fixed `h1`.
   - A draft first written by a body change with an empty title is `Pages/Untitled.md` with `title: Untitled` (D-523), and its title is fixed too.
-  - No phone surface sends `note_rename`, and no phone action writes `title:` to an existing file (the Properties sheet's `Title` row is read-only, FR-EDT-07 AC-25).
+  - No phone surface sends `note_rename`, and no phone action writes `title:` to an existing file (the Properties tab has no `Title` row, android-note-tabs.md FR-EDT-07 AC-27).
 
   *(L5p)* Test: `fr_edt_01_ac18_title_fixed_once_the_file_exists`
 - **AC-19** **Keyboard input gives the desktop's result (RA16; T1).** On Psaní, each case sent the Android way (L5p on both engines; LA with the test IME, AP-2084) leaves the editor and the saved file equal to what the desktop gets from real key presses on the same document and caret:
@@ -226,7 +226,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 - **AC-8** **The bar sits on the keyboard (RA15; AP-2069).**
   - **LA.** On Psaní, a tap in the body shows the keyboard. Within 500 ms of the plugin's `keyboard: true` push, the `toolbar` `Formatting` is shown with its bottom edge at the keyboard window's top (± 2 device px, IME frame from `dumpsys window`), and the bottom bar isn't rendered. Hiding the keyboard (system Back) removes the bar and brings the bottom bar back within 500 ms.
   - **Landscape.** At 915 × 412 (L5p) and with `user_rotation 1` (LA), the bar is above the keyboard, and no button lies under a side cutout or bar (`--inset-left`, `--inset-right`).
-  - **Not shown** with the focus in a draft's `Title`, a Properties sheet field, `Search query`, the type picker's field or the link panel's field.
+  - **Not shown** with the focus in a draft's `Title`, a Properties tab field, `Search query`, the type picker's field or the link panel's field.
   - **L5p.** With `__TEGG_TEST__.keyboard(true)` and a 412 × 520 viewport, the bar's bottom equals the viewport's bottom (± 1 px).
 
   *(LA; L5p)* Test: `fr_ux_04_ac8_formatting_bar_on_the_keyboard`
@@ -242,7 +242,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
   - the selection afterwards is the button's result: after `Bold` on `blok`, `blok` is still selected.
 
   *(L5p; LA)* Test: `fr_ux_04_ac10_bar_taps_keep_keyboard_and_selection`
-- **AC-11** **Touch targets while editing (D-2418).** At 360 × 800, with the bar, the `Block type` row, each panel, the type sheet, the Properties sheet with a field and a date picker open, the Create offer, the merge banner, `Compare versions`, the conflict confirmation and `Merge versions` shown in turn, FR-UX-04 AC-5's rule holds. Checklist and task checkboxes, which AND-2 drew disabled, now have hit areas of at least 48 × 48 px. *(L5p)* Test: `fr_ux_04_ac11_touch_targets_while_editing`
+- **AC-11** **Touch targets while editing (D-2418).** At 360 × 800, with the bar, the `Block type` row, each panel, the type sheet, the Properties tab with a field and a date picker open, the Create offer, the merge banner, `Compare versions`, the conflict confirmation and `Merge versions` shown in turn, FR-UX-04 AC-5's rule holds. Checklist and task checkboxes, which AND-2 drew disabled, now have hit areas of at least 48 × 48 px. *(L5p)* Test: `fr_ux_04_ac11_touch_targets_while_editing`
 
 ### FR-EDT-02 Blocks from the bar (adds to AC-1…AC-26)
 
@@ -326,7 +326,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 - **AC-16** **Android may stop the app at any time (T1).** On the device, each case presses HOME within 300 ms of the last input, then runs `am kill` (a background kill), then starts the app again:
   - (a) `Ahoj` typed at the end of Psaní: the file contains `Ahoj`; the start lands on `note/Pages/Psaní.md` (D-2421) showing it, with no dialog and no further write;
   - (b) a `new/quick-note` draft with `Nákup` typed into `Title` and not committed: the flush is the first write (D-522), `Quick Notes/Nákup.md` with `title: Nákup`, written once;
-  - (c) Porada (`types/`) with `Sál B` typed into the Properties sheet's `místo` field and not committed: the flush commits it, one write;
+  - (c) Porada (`types/`) with `Sál B` typed into the Properties tab's `místo` field and not committed: the flush commits it, one write;
   - (d) Psaní removed from Recents (the task swiped away) instead of HOME: as (a).
 
   No `.tegg-tmp` file is left (data-safety FR-SYN-02 AC-1). *(LA; L5p for the flush calls)* Test: `fr_edt_08_ac16_android_may_stop_the_app`
@@ -346,20 +346,20 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 ### FR-EDT-07 Editing properties on the phone (adds to AC-1…AC-23)
 
-- **AC-24** **The sheet edits values (D-2413; AP-2074; T1).** On `types/`, the `Properties` sheet of Porada, Rozpočet and Prázdná schůzka has one control per editable row, the desktop panel's R10 control adapted to touch (rows ≥ 48 px; a Select or Multi-select as a list of options; a Date or Date-time through the one date picker, D-763). For each value of types.md FR-EDT-07 AC-5 (a)…(i), AC-6 (relations, with the picker's `Create`), AC-9 (clearing) and AC-18 (links in text):
+- **AC-24** **The Properties tab edits values (D-2413, D-3043; AP-2074; T1)** *(changed by AND-6, D-3063)*. On `types/`, the Properties tab of Porada, Rozpočet and Prázdná schůzka has one control per editable row, the desktop panel's R10 control adapted to touch (rows ≥ 48 px; a Select or Multi-select as a list of options; a Date or Date-time through the one date picker, D-763). For each value of types.md FR-EDT-07 AC-5 (a)…(i), AC-6 (relations, with the picker's `Create`), AC-9 (clearing) and AC-18 (links in text):
   - committing it (Done, leaving the field, or the choice itself) writes the same bytes as the desktop panel does for that value (compared in the same test);
   - the write is one `note_write` through the editor's save path with the note's version as base (types.md FR-EDT-07 AC-4).
 
   The universal rows `Tags`, `Aliases`, `Description` and `Source` are edited as on the desktop (types.md FR-TYP-08 AC-7…AC-10). *(L5p; L1 for the bytes)* Test: `fr_edt_07_ac24_properties_sheet_edits_values`
 - **AC-25** **What stays read-only (D-2007, D-834; AP-2074).**
-  - In the sheet, `Type` (the type's icon and name, a link to `type/<key>`), `Title`, `Created` and `Modified` have no control. There is no `Change type…`, `Add property` or `Delete property` (D-72).
-  - The strip under the app bar shows values only; a tap on a strip value opens the sheet with that row in view.
-  - The review control is the strip's checkbox (FR-INB-02 AC-18).
+  - On the Properties tab, `Type` (the type's icon and name, a link to `type/<key>`), `Created` and `Modified` have no control. There is no `Change type…`, `Add property` or `Delete property` (D-72) *(changed by AND-6, D-3063)*.
+  - ~~The strip under the app bar shows values only; a tap on a strip value opens the sheet with that row in view.~~ Retired by D-3043 (no strip).
+  - ~~The review control is the strip's checkbox (FR-INB-02 AC-18).~~ Retired by D-3043, D-3054: the review control is the Properties tab's `Review` row (android-note-tabs.md FR-INB-02 AC-19).
 
   *(L5p)* Test: `fr_edt_07_ac25_read_only_rows_on_the_phone`
 - **AC-26** **Property writes are safe (NFR-REL-02; T1).**
   - Changing `místo` when Porada changed on disk without `vault:changed` is refused with `Conflict`: nothing is written, and the merge banner (FR-SYN-03 AC-41) appears with the new value kept as `Your version`, as for a body edit (D-2528).
-  - Closing the sheet (`Close`, the scrim, system Back) with a field typed but not committed commits it first, in one write.
+  - Leaving the Properties tab (another tab, Back, HOME) with a field typed but not committed commits it first, in one write *(changed by AND-6, D-3063)*.
   - A property change and a body edit made within 1 s are saved in one `note_write`.
 
   *(L5p; L4 for the base check)* Test: `fr_edt_07_ac26_property_writes_are_safe`
@@ -367,7 +367,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 ### FR-EDT-10 The read view after AND-3 (adds to AC-1…AC-11)
 
 - **AC-12** **Only for files the phone can't write.** AND-2's FR-EDT-10 AC-10 (no `contenteditable`, no keyboard) now holds only for RA14's read-only cases.
-  - In those, every checkbox is `aria-disabled` with its reason, a tap writes nothing, and `More actions` lists `Properties` and `Show Markdown source` only.
+  - In those, every checkbox is `aria-disabled` with its reason, a tap writes nothing, and `More actions` lists `Show Markdown source` and `Pin` only *(changed by AND-6, D-3043, D-3063)*.
   - On every other note, `Show Markdown source` saves pending edits first (editor FR-EDT-10 AC-9) and shows the file's text read-only; `Show formatted note` returns to the editor with the caret where it was.
 
   *(L5p)* Test: `fr_edt_10_ac12_read_view_only_where_the_phone_cant_write`
@@ -385,7 +385,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 - **AC-18** **A note stored under an NFD name stays read-only on the phone (D-2048; AP-2077; T1).** With android-shell.md FR-FMT-12 AC-17's NFD-named Poznámka on the device:
   - it opens in the read view with the `alert` `This note's file name uses a Unicode form the phone can't save safely. Edit it on the Mac.` and `Save state` `Read-only`;
-  - its checkboxes, `Reviewed`, the Properties sheet's controls and `Move to trash` are `aria-disabled` with that text, and no write command names its path (`Pin` stays, since it writes only `pinned.yml`);
+  - its checkboxes, `Reviewed`, the Properties tab's controls and `Move to trash` are `aria-disabled` with that text, and no write command names its path (`Pin` stays, since it writes only `pinned.yml`);
   - `[[Poznámka]]` in Úvodní still opens it, and a `[[Poznámka` create from another note writes `Quick Notes/Poznámka (2).md` (vault-wide NFC stems, backlinks.md FR-LNK-14 AC-10);
   - after 10 s, its bytes, name bytes, inode and mtime are unchanged.
 
@@ -469,7 +469,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 ### FR-SYN-06 Editing writes only what the user changed (adds to AC-1…AC-55)
 
 - **AC-56** **An editing tour (T1).** On `editor/` + `new-empty/.tegg/` + `phone-edit/` on the device:
-  - (a) This tour sends zero writes and leaves the vault untouched: opening every note; tapping into three blocks of each; showing and hiding the keyboard; opening and closing every panel without choosing; opening the Properties sheet without changing anything; the type sheet and `Cancel`; `Show Markdown source` and back; `Bold` twice at a collapsed caret; `x` typed and undone within 500 ms; a rotation and back; background and back; a cold start.
+  - (a) This tour sends zero writes and leaves the vault untouched: opening every note; tapping into three blocks of each; showing and hiding the keyboard; opening and closing every panel without choosing; showing the Properties tab without changing anything; the type sheet and `Cancel`; `Show Markdown source` and back; `Bold` twice at a collapsed caret; `x` typed and undone within 500 ms; a rotation and back; background and back; a cold start.
   - (b) Then each action writes exactly its RA17 files, once: typing in Psaní for 10 s (Psaní only, at most 10 writes, data-safety FR-EDT-08 AC-2), a checklist toggle in Úkoly, a `[[` create (the new file and Psaní), a draft's first write (one file).
 
   *(LA; L5p counting writes per path)* Test: `fr_syn_06_ac56_editing_tour_on_the_phone`
@@ -544,7 +544,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 - **AC-18** **`Reviewed` in the row and on the note (D-2403; AP-2080; T1).** On `inbox/`:
   - every Inbox row has a `checkbox` `Reviewed` after its title (48 × 48 px hit area). Checking Q1's writes it as AC-1 and AC-2 say (Q5's CRLF, Q4's appended key, Q8). The row stays in place, dimmed and checked, until the user leaves `inbox`; the summary and the drawer count drop within 1 s. Unchecking writes `review: unreviewed`;
-  - on a Quick Note's page and a Daily Note's page with a file, the strip starts with the checkbox `Mark reviewed` / `Reviewed` (AC-16);
+  - on a Quick Note's page and a Daily Note's page with a file, the Properties tab's `Review` row holds the checkbox `Mark reviewed` / `Reviewed` (android-note-tabs.md FR-INB-02 AC-19) *(changed by AND-6, D-3054, D-3063)*;
   - a changed file gives AC-3's alert, a write failure AC-4's, and a read-only item stays `aria-disabled` (FR-INB-01 AC-9);
   - there is no `Mark all reviewed`, selection, swipe or `Convert to` (D-2403).
 
@@ -583,7 +583,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 ### FR-UX-03 Commands after AND-3 (adds to AC-1…AC-59)
 
-- **AC-60** **Every new control is a command (D-2405).** FR-UX-03 AC-58's rule holds on every AND-3 surface: the bar and its `Block type` row, the panels, the type sheet, the Properties sheet's controls, the merge banner, `Compare versions`, the Create offer, the conflict actions and `Merge versions`, `More actions`' new items, the Inbox's `Reviewed`, and every task checkbox. Text inputs, rows of object lists and links in a note's text stay exempt.
+- **AC-60** **Every new control is a command (D-2405).** FR-UX-03 AC-58's rule holds on every AND-3 surface: the bar and its `Block type` row, the panels, the type sheet, the Properties tab's controls, the merge banner, `Compare versions`, the Create offer, the conflict actions and `Merge versions`, `More actions`' new items, the Inbox's `Reviewed`, and every task checkbox. Text inputs, rows of object lists and links in a note's text stay exempt.
   - The hidden commands AND-3 shows are exactly RA15's `edit.*` ids, `object.new`, `task.complete`, `note.markReviewed`, `note.markUnreviewed`, `daily.markReviewed`, `daily.markUnreviewed`, `object.trash`, `sidebar.pin` and `sidebar.unpin`; `PHONE_HIDDEN_COMMANDS` keeps the rest.
   - Running each by id (`__TEGG_TEST__.run`) has the tap's effect.
 
@@ -593,7 +593,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 - **AC-15** **No excluded action; the desktop unchanged.**
   - AR-03 AC-13's DOM walk passes on AND-3's surfaces.
-  - The Android command set is RA2's (as changed by AND-3 and AND-5a): `trash_restore`, `graph_neighbourhood` and `graph_presets_get` are in it (AP-2079; D-3000; AR-03 AC-9's test changes under `AC-Test-Change`) *(changed by AND-5a, D-3029)*.
+  - The Android command set is RA2's (as changed by AND-3, AND-5a, GP and AND-6): `trash_restore`, `graph_neighbourhood` and `index_related` are in it (AP-2079; D-3000; D-3040; AR-03 AC-9's test changes under `AC-Test-Change`) *(changed by AND-5a, D-3029, and by AND-6, D-3063; `graph_presets_get` was removed by D-2913)*.
   - No phone module imports `@tauri-apps/*` (AR-03 AC-14's L0 rule).
   - With `'macos'`, the L5 suites pass unchanged and none of RA15's bar, RA18's panels or the merge banner renders.
 
@@ -609,7 +609,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 ### FR-UX-05 Themes while editing (adds to AC-1…AC-28)
 
-- **AC-29** **Contrast on the editing surfaces.** The axe `color-contrast` rule reports zero violations, and FR-UX-05 AC-5 holds, at 412 × 915 in light and dark on: the bar with pressed and disabled buttons, the `Block type` row, each panel, the type sheet, the Properties sheet with a field and the date picker open, the Create offer, the merge banner, `Compare versions`, the conflict confirmation, `Merge versions`, and a text selection in the body. *(L5p)* Test: `fr_ux_05_ac29_contrast_while_editing`
+- **AC-29** **Contrast on the editing surfaces.** The axe `color-contrast` rule reports zero violations, and FR-UX-05 AC-5 holds, at 412 × 915 in light and dark on: the bar with pressed and disabled buttons, the `Block type` row, each panel, the type sheet, the Properties tab with a field and the date picker open, the Create offer, the merge banner, `Compare versions`, the conflict confirmation, `Merge versions`, and a text selection in the body. *(L5p)* Test: `fr_ux_05_ac29_contrast_while_editing`
 
 ### NFR-OTH-02 Strings of AND-3 (adds to AC-1…AC-26)
 
@@ -647,14 +647,14 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 ### FR-UX-01 The editing screens' design (adds to AC-1…AC-9)
 
-- **AC-10** [manual] **Design review on the owner's phone.** The owner compares editing with the bar, the link panel, the type sheet, the merge banner with `Compare versions`, and the Properties sheet in edit with board `Mobile`'s E1…E4, in light and dark, with gesture and three-button navigation. Each deviation is recorded in `qa/manual/and-3.md` as an issue or as accepted. *(manual)*
+- **AC-10** [manual] **Design review on the owner's phone.** The owner compares editing with the bar, the link panel, the type sheet, the merge banner with `Compare versions`, and the Properties tab in edit with board `Mobile`'s E1…E4 (and `MobileGraph` section 1 for the tab, D-3040), in light and dark, with gesture and three-button navigation. Each deviation is recorded in `qa/manual/and-3.md` as an issue or as accepted. *(manual)*
 
 ---
 
 ## Owner checks (manual)
 
 These need the owner's phone, Google account or sync app. They are recorded in `qa/manual/and-3.md` and are not criteria (except FR-UX-01 AC-10). They run on the first release APK (D-2042), except OC-2, which comes first (AP-2065).
-- **OC-8** [manual] **Gboard and the owner's own keyboard** in notes of a copy of a generated vault (never the real vault, D-62): Czech layout, diacritics by long press and by suggestions, autocorrect, glide and voice typing, Enter in lists, Backspace at block starts and after a link chip, `[[`, `#` and `/`, the formatting bar, typing in `Title` and in the Properties sheet. The file's diff on the Mac shows only the typed text and `modified` (FR-EDT-01 AC-19, AC-20).
+- **OC-8** [manual] **Gboard and the owner's own keyboard** in notes of a copy of a generated vault (never the real vault, D-62): Czech layout, diacritics by long press and by suggestions, autocorrect, glide and voice typing, Enter in lists, Backspace at block starts and after a link chip, `[[`, `#` and `/`, the formatting bar, typing in `Title` and in the Properties tab. The file's diff on the Mac shows only the typed text and `modified` (FR-EDT-01 AC-19, AC-20).
 - **OC-9** [manual] **Edits reach the Mac, and back.** With the sync app: an edit on the phone shows on the Mac after the sync; a note edited on both before the sync shows the merge banner on the phone (FR-SYN-03 AC-41) or a conflict copy in Conflicts; the copy's name is recorded (AP-2066).
 - **OC-10** [manual] **AND-1's OC-1…OC-3** on the release APK: install and access, the index time, the sync app's dot folders, temp files and copy names.
 

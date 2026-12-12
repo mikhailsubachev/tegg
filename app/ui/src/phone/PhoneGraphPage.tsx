@@ -38,13 +38,11 @@ export type PhoneGraphNav = {
   /** An external rename of the centre: replaces the entry (D-914). */
   replace: (path: string) => void;
   back: () => void;
-  /** The empty page's `Search`. */
-  search: () => void;
 };
 
 export type PhoneGraphPageProps = {
-  /** The centre's path; null on the empty page (route `graph`). */
-  path: string | null;
+  /** The centre's path (slice AND-6, D-3061: the route `graph` without a path is gone). */
+  path: string;
   view: GraphViewStateDto | undefined;
   onView: (next: GraphViewStateDto) => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
@@ -58,21 +56,14 @@ export type PhoneGraphPageProps = {
 export function PhoneGraphPage(p: PhoneGraphPageProps) {
   const slot = useHeadingSlot();
   const heading = <PageHeading ref={p.heading} tabIndex={-1}>{t('phone.graph')}</PageHeading>;
-  if (p.path === null) {
-    p.commandRef.current = null;
-    p.statusRef.current = null;
-    return (
-      <div className="phone-graph-empty page-column">
-        {heading}
-        <p>{t('phone.graph.empty')}</p>
-        <button type="button" className="button phone-button" data-command="goto.search" onClick={p.nav.search}>{t('phone.search')}</button>
-      </div>
-    );
-  }
-  return <GraphView {...p} path={p.path} heading={p.heading} headingEl={heading} slot={slot} />;
+  return <PhoneGraphView {...p} headingEl={heading} slot={slot} />;
 }
 
-function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.ReactNode; slot: HTMLElement | null }) {
+/** The graph itself: the full-screen page (`variant` absent) or, slice AND-6 (android-note-tabs §5.5; FR-GRP-01
+ *  AC-81…AC-84, D-3045, D-3046, D-3057), a note's Graph tab: the depth group, the count line and `Full screen` in one
+ *  row, the canvas filling the rest; no zoom group, `Fit`, `Filters`, banner or `Recenter`. */
+export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headingEl: React.ReactNode; slot: HTMLElement | null; variant?: 'tab'; onFullScreen?: () => void }) {
+  const tab = p.variant === 'tab';
   const centrePath = p.path.normalize('NFC');
   const depth = validDepth(p.view?.depth);
   const hiddenTypes = strings(p.view?.hiddenTypes);
@@ -244,6 +235,8 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
   const typeRows = result?.typeCounts ?? lastCounts;
 
   const count = result ? (result.truncated ? t('graph.countTruncated', { shown: result.nodes.length, count: result.total }, fmt) : t('graph.count', { count: result.nodes.length }, fmt)) : '';
+  // The tab's count line (§5.5): `<n> objects` (or `<shown> of <n> objects`), then ` · <k> hidden`.
+  const tabCount = result && !deleted ? (result.hidden > 0 ? t('phone.graph.tabCount', { count, hidden: t('graph.hidden', { count: result.hidden }, fmt) }) : count) : '';
   const subtitle = result && !deleted ? (result.hidden > 0
     ? t('phone.graph.subtitleHidden', { title, count, hidden: t('graph.hidden', { count: result.hidden }, fmt) })
     : t('phone.graph.subtitle', { title, count })) : null;
@@ -277,14 +270,23 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
   const zoomOff = deleted ? 'true' : undefined;
 
   return (
-    <div className="phone-graph">
+    <div className={tab ? 'phone-graph phone-graph-tab' : 'phone-graph'}>
       {p.headingEl}
-      {subtitle && p.slot && createPortal(<p className="phone-graph-subtitle" data-graph-subtitle="" data-user-content>{subtitle}</p>, p.slot)}
-      <div className="phone-graph-controls">
-        <DepthGroup depth={depth} disabled={controlsOff} onDepth={setDepth} />
-        {filtersButton('button phone-graph-filters-btn', filtersBtn, true)}
-      </div>
-      {result?.truncated && !deleted && (
+      {!tab && subtitle && p.slot && createPortal(<p className="phone-graph-subtitle" data-graph-subtitle="" data-user-content>{subtitle}</p>, p.slot)}
+      {tab ? (
+        <div className="phone-graph-controls" data-graph-controls="">
+          <DepthGroup depth={depth} disabled={controlsOff} onDepth={setDepth} />
+          <p className="phone-graph-count" data-graph-subtitle="">{tabCount}</p>
+          <button type="button" className="button phone-graph-full" data-command="phone.graph.fullScreen" aria-label={t('phone.graph.fullScreenName')}
+            onClick={() => p.onFullScreen?.()}>{t('phone.graph.fullScreen')}</button>
+        </div>
+      ) : (
+        <div className="phone-graph-controls">
+          <DepthGroup depth={depth} disabled={controlsOff} onDepth={setDepth} />
+          {filtersButton('button phone-graph-filters-btn', filtersBtn, true)}
+        </div>
+      )}
+      {!tab && result?.truncated && !deleted && (
         <div role="status" className="phone-graph-banner" data-graph-banner="">
           <span>{t('phone.graph.capped', { shown: result.nodes.length, count: result.total }, fmt)}</span>
           {filtersButton('link-button')}
@@ -313,17 +315,17 @@ function GraphView(p: PhoneGraphPageProps & { path: string; headingEl: React.Rea
             <button type="button" data-command="phone.graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>{t('graph.showAllTypes')}</button>
           </div>
         )}
-        <div className="phone-graph-zoom" data-graph-zoom="" style={selNode && sheetHeight ? { bottom: sheetHeight + ZOOM_ABOVE_SHEET } : undefined}>
+        {!tab && <div className="phone-graph-zoom" data-graph-zoom="" style={selNode && sheetHeight ? { bottom: sheetHeight + ZOOM_ABOVE_SHEET } : undefined}>
           <button type="button" className="icon-button" data-command="phone.graph.zoomIn" aria-label={t('graph.zoomIn')} aria-disabled={zoomOff} onClick={() => { if (!deleted) zoomBy(ZOOM_STEP); }}><Icon name="plus" /></button>
           <button type="button" className="icon-button" data-command="phone.graph.zoomOut" aria-label={t('graph.zoomOut')} aria-disabled={zoomOff} onClick={() => { if (!deleted) zoomBy(1 / ZOOM_STEP); }}><Icon name="minus" /></button>
           <button type="button" className="icon-button" data-command="phone.graph.fit" aria-label={t('graph.fit')} aria-disabled={zoomOff} onClick={() => { if (!deleted) fit(); }}><Icon name="focus" /></button>
-        </div>
+        </div>}
         {selNode && result && !deleted && (
           <GraphSheet key={selNode.key} node={selNode} result={result} focusSeq={focusSeq} boxRef={sheetRef} onHeight={setSheetHeight}
             onOpen={open} onCentre={recentre} onClose={closeSheet} />
         )}
       </div>
-      {filtersOpen && (
+      {!tab && filtersOpen && (
         <GraphFiltersSheet depth={depth} onDepth={setDepth} disabled={controlsOff}
           filters={{ typeCounts: typeRows, hiddenTypes, sizeByLinks, disabled: controlsOff, onType: setType, onAll: setAll, onSize: (on) => write({ sizeByLinks: on }) }}
           onClose={() => setFiltersOpen(false)} />

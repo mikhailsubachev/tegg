@@ -284,7 +284,10 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async () => {
     assert.ok(await v.waitFor('main [data-query-result="Books/Mapa bez severu.md"]', 10_000), 'Mapa bez severu in the view');
     await v.click(`main [data-query-result="Books/Mapa bez severu.md"]`);
     await titleIs(v, 'Mapa bez severu');
-    await v.click('main a[href][data-link-kind], main .phone-strip a');
+    // Slice AND-6 (D-3043): no properties strip; a relation chip is on the Properties tab (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+    await v.click('header[role="banner"] [role="tab"][data-note-tab="properties"]');
+    await sleep(300);
+    await v.click('section[data-note-panel="properties"] a[href][data-link-kind], main a[href][data-link-kind]');
     await sleep(800);
     const chipTarget = await title(v);
     assert.notEqual(chipTarget, 'Mapa bez severu', 'a chip opened its target');
@@ -616,8 +619,8 @@ test('fr_ux_08_ac28_talkback_reads_the_frame', async () => {
   // The WebView builds its accessibility tree lazily: the first dump after start can be empty (AC-Test-Change,
   // approved by the owner).
   const dump = await eventually(async () => uiDump(), (d) => /(text|content-desc)="Menu"/.test(d), 3000, 300);
-  // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): five names.
-  for (const name of ['Menu', 'Search', 'New', 'Graph', 'Today']) assert.match(dump, new RegExp(`(text|content-desc)="${name}"`), `the dump lists ${name}`);
+  // Slice AND-6 (FR-UX-08 AC-28 as changed, D-3041): four names (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  for (const name of ['Menu', 'Search', 'New', 'Today']) assert.match(dump, new RegExp(`(text|content-desc)="${name}"`), `the dump lists ${name}`);
   // Slice AND-3 enables New (android-edit.md; AC-Test-Change, D-2557)
   const newNode = /<node[^>]*(?:text|content-desc)="New"[^>]*>/.exec(dump)?.[0] ?? '';
   assert.match(newNode, /enabled="true"/, 'New is enabled');

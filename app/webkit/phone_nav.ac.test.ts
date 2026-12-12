@@ -20,7 +20,7 @@ import {
   byTheDrag, ui,
   B, FRAME, PH, SMALL, appBar, assertZeroWrites, backButton, barButton, bottomBar, desktopPage, drawer, drawerEntry, eventually, fileStateOf,
   firstVisibleBlock, flat, isChromium, longPress, loadVault, mainName, mainScroll, must, nfc, openDrawer, phonePage, phoneVault, rect, scrollBlockToTop,
-  seen, sheet, sleep, startDesktop, startPhone, systemBack, touchDrag, moreButton, moreMenu, type PhoneHandle,
+  seen, sheet, sleep, startDesktop, startPhone, systemBack, touchDrag, moreButton, moreMenu, runById, type PhoneHandle,
 } from './phone-helpers';
 
 const CMD = (page: Page, cmd: string) => drawer(page).locator(`[data-command="${cmd}"]`);
@@ -197,7 +197,10 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async ({ page }) => {
   const scroll = await mainScroll(page);
   await row.click();
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Mapa bez severu', 3000), 'Mapa bez severu', 'the row opens the book');
-  const chip = page.getByRole('main').getByRole('link', { name: /Eva Lindová/ }).first();
+  // the author chip is on the Properties tab: the Note tab keeps only the type chip (android-note-tabs.md FR-EDT-07 AC-30;
+  // AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
+  const chip = page.locator('section[role="tabpanel"][data-note-panel="properties"]:not([hidden])').getByRole('link', { name: /Eva Lindová/ }).first();
   await (await must(chip, 'the author chip Eva Lindová')).click();
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Eva Lindová', 3000), 'Eva Lindová', 'the chip opens its target');
 
@@ -210,11 +213,11 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async ({ page }) => {
   await must(moreMenu(page), 'the menu');
   assert.equal(await systemBack(page), 'handled', 'Back with a menu open: handled');
   assert.equal(await moreMenu(page).count(), 0, 'closes the menu');
-  await (await must(moreButton(page), 'More actions')).click();
-  await (await must(moreMenu(page).getByRole('menuitem', { name: 'Properties' }), 'Properties')).click();
-  await must(sheet(page, 'Properties'), 'the Properties sheet');
+  // a sheet: the Properties sheet ended with D-3043; the type sheet `New object` is the phone's sheet
+  await (await must(barButton(page, 'New'), 'New')).click();
+  await must(sheet(page, 'New object'), 'the sheet New object');
   assert.equal(await systemBack(page), 'handled', 'Back with the sheet open: handled');
-  assert.equal(await sheet(page, 'Properties').count(), 0, 'closes the sheet');
+  assert.equal(await sheet(page, 'New object').count(), 0, 'closes the sheet');
   assert.equal(await mainName(page), 'Eva Lindová', 'the route stays');
 
   // RA12 row 3: one step back each

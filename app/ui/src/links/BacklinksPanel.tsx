@@ -12,6 +12,7 @@ import { chipParts } from './ChipParts';
 import { useReference } from '../preview/useReference';
 import { chipIcon } from './icons';
 import { orderBacklinks } from './order';
+import { isPhone } from '../phone/layout';
 
 /** Rows are windowed above this many entries (FR-LNK-01 AC-16: at most 100 entry elements in the DOM). */
 const WINDOW_FROM = 60;
@@ -48,12 +49,15 @@ export function useBacklinkCount(path: string | null, refresh: number, date?: st
   return n;
 }
 
-export function BacklinksPanel({ path, date, types, refresh, onOpen, focusFirst, onCount }: {
+export function BacklinksPanel({ path, date, types, refresh, onOpen, focusFirst, onCount, data: given }: {
   path: string; date?: string; types: TypeDefDto[]; refresh: number; onOpen: OpenMention;
+  /** Slice AND-6 (android-note-tabs §5.4): the phone's Links tab passes the note page's one read (no read here). */
+  data?: BacklinksPanelDto | null;
   /** Changes when `Show backlinks` ran: the focus goes to the first entry's title link (or the heading). */
   focusFirst: number; onCount?: (n: number) => void;
 }) {
-  const [data, setData] = useState<{ path: string; panel: BacklinksPanelDto } | null>(null);
+  const [read, setData] = useState<{ path: string; panel: BacklinksPanelDto } | null>(null);
+  const data = given !== undefined ? (given ? { path, panel: given } : null) : read;
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [scroll, setScroll] = useState(0);
   const box = useRef<HTMLDivElement | null>(null);
@@ -82,10 +86,11 @@ export function BacklinksPanel({ path, date, types, refresh, onOpen, focusFirst,
   }, [!!data]);
 
   useEffect(() => {
+    if (given !== undefined) return undefined;
     let live = true;
     panelOf(path, date).then((p) => { if (live) setData({ path, panel: p }); }, () => {});
     return () => { live = false; };
-  }, [path, refresh, date]);
+  }, [path, refresh, date, given !== undefined]);
   // A new note: groups expanded again (D-281); the old note's scroll is kept.
   useEffect(() => { setCollapsed(new Set()); }, [path]);
 
@@ -107,6 +112,19 @@ export function BacklinksPanel({ path, date, types, refresh, onOpen, focusFirst,
     painted.current = path;
     requestAnimationFrame(() => requestAnimationFrame(() => void ipc.perfMark(`backlinks-painted:${path}`).catch(() => {})));
   }, [panel, path]);
+
+  // Slice AND-6 (FR-LNK-01 AC-29): on the phone the Links tab's page scrolls, not this box; the windowing follows it.
+  const outer = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const own = box.current;
+    const sc = isPhone() ? own?.closest<HTMLElement>('section[data-note-panel]') ?? null : null;
+    outer.current = sc;
+    if (!sc || !own) return undefined;
+    const on = () => setScroll(Math.max(0, sc.scrollTop - (own.getBoundingClientRect().top - sc.getBoundingClientRect().top + sc.scrollTop)));
+    on();
+    sc.addEventListener('scroll', on, { passive: true });
+    return () => sc.removeEventListener('scroll', on);
+  }, [!!panel]);
 
   useEffect(() => {
     if (!panel || focusFirst <= focusConsumed) return;
@@ -133,7 +151,7 @@ export function BacklinksPanel({ path, date, types, refresh, onOpen, focusFirst,
   const h = (r: Row) => (r.kind === 'header' ? HEADER_H : heights.current.get(r.e.source) ?? ENTRY_H);
   let from = 0, to = rows.length, top = 0, bottom = 0;
   if (windowed) {
-    const view = box.current?.clientHeight ?? 800;
+    const view = (outer.current ?? box.current)?.clientHeight ?? 800;
     let y = 0;
     from = rows.length;
     for (let i = 0; i < rows.length; i++) {
@@ -158,7 +176,7 @@ export function BacklinksPanel({ path, date, types, refresh, onOpen, focusFirst,
         {...pinDragSource({ request: { kind: 'object', path: e.source.normalize('NFC') }, label: e.title, icon: icon.glyph })}>
         {/* Slice P (R104 row 5): the chip is a reference: a click and ⏎ preview the source, a double-click opens it. */}
         <BacklinkChip source={e.source} open={() => onOpen(e.source, null, e.readOnly)}
-          href="#" tabIndex={0} className="chip link-chip kind-note" data-link-kind="note" data-icon={icon.def} data-command="panel.backlinks.open"
+          href="#" tabIndex={0} className="chip link-chip kind-note" data-link-kind="note" data-icon={icon.def} data-command={isPhone() ? undefined : 'panel.backlinks.open'}
           aria-label={e.title} aria-description={parts.description ?? undefined} title={e.title} {...parts.attrs}>
           {parts.icon ?? <Icon name={icon.glyph} dataIcon={icon.def} size={13} />}
           {/* D-764: the title wraps inside the chip; the suffix moves to the next line whole. */}
@@ -191,7 +209,8 @@ export function BacklinksPanel({ path, date, types, refresh, onOpen, focusFirst,
           <div key={`g:${g.type}`} role="group" aria-label={name} className="backlink-group">
             {header && (
               <button type="button" tabIndex={0} className="group-header" aria-expanded={open} aria-label={t('backlinks.group', { name, count: g.entries.length })}
-                data-command="panel.backlinks.toggleGroup"
+                // Slice AND-6 (FR-UX-03 AC-70): the phone's Links tab has no `panel.*` command; its group headers have their own.
+                data-command={isPhone() ? `phone.links.group:${g.type.normalize('NFC')}` : 'panel.backlinks.toggleGroup'}
                 onClick={() => setCollapsed((s) => { const n = new Set(s); if (n.has(g.type)) n.delete(g.type); else n.add(g.type); return n; })}>
                 <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
                 <span data-user-content>{name}</span> <span className="group-count">{t('backlinks.badge', { count: g.entries.length })}</span>

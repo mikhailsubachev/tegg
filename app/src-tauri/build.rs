@@ -185,9 +185,6 @@ const COMMANDS: &[&str] = &[
     "sync_remove_vault",
     "sync_conflict_keep",
     "sync_held",
-    // android-graph §2.2 (D-3030): the phone's last note.
-    "android_last_note_get",
-    "android_last_note_set",
 ];
 
 fn main() {

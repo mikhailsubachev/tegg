@@ -8,7 +8,7 @@
 //   PHONE_FRAME_COMMANDS, PHONE_NOT_OFFERED as tables in this test; `commands(ctx)` on Android on each RA9 route holds
 //   the frame commands, none of the hidden ones, and no `run` reaches an ANDROID_EXCLUDED command or a not-offered
 //   route; `app/ui/test/phone-writes.ts`'s two lists are disjoint and cover `DESKTOP ∪ ANDROID_ONLY` (§2.3);
-// - NFR-OTH-02 AC-26 (L0, L1): RA13's keys and texts and §11's in the catalog; `phone.moreProperties` has plural forms
+// - NFR-OTH-02 AC-26 (L0, L1): RA13's keys and texts and §11's in the catalog; `phone.moreProperties` is gone (AND-6)
 //   (the Czech test catalog picks three forms for 1, 3, 5); no UI literal in `app/ui/src/phone/`;
 // - AR-03 AC-14 (L0): the phone layout's modules import no `@tauri-apps/*` package directly.
 // Red-test readings (reported): `commands.json` is the AND-1 file (`node scripts/commands-json.mjs`, run by the
@@ -137,13 +137,14 @@ const FRAME_TABLE = [
   'vault.recent.5', 'vault.recent.6', 'vault.recent.7', 'vault.recent.8', 'vault.recent.9', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system',
   'theme.light', 'theme.dark', 'mindmap.showMap', 'mindmap.showList', 'mindmap.zoomIn', 'mindmap.zoomOut', 'mindmap.fit', 'mindmap.fullScreen',
   'mindmap.closeFullScreen', 'android.openSettings',
-  // Slice AND-5a (docs/contracts/android-graph.md §11.2, §18): the bottom bar's Graph (AC-Test-Change, approved by the owner).
-  'phone.graph',
+  // Slice AND-5a (docs/contracts/android-graph.md §11.2, §18) added the bottom bar's Graph; slice AND-6 removes it
+  // (android-note-tabs.md §8.2, D-3041; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 ];
 /** §7's PHONE_NOT_OFFERED (route ids; CP-9 adds broken-links and duplicate-titles). */
 // Slice AND-3 (docs/contracts/android-edit.md §13.1, §20): `new/<type>` is offered (AC-Test-Change, D-2541).
 // Slice AND-5a (docs/contracts/android-graph.md §3, §18): `graph/<path>` is offered (AC-Test-Change, approved by the owner).
-const NOT_OFFERED_TABLE = ['home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles'];
+// Slice AND-6 (android-note-tabs.md §7, AP-2451): `graph` (no path) is not offered (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+const NOT_OFFERED_TABLE = ['home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles', 'graph'];
 /** RA2's excluded commands (android-shell.md RA2, as AND-1's android_platform test). */
 const RA2 = [
   'capture_context', 'capture_create', 'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get', 'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_open', 'capture_media_add',
@@ -154,7 +155,8 @@ const RA2 = [
   // Slice AND-3 (D-2514): group O loses trash_restore (AC-Test-Change, D-2541). Slice AND-5a (android-graph §2.1, §18):
   // and graph_neighbourhood, graph_presets_get (AC-Test-Change, approved by the owner).
   // Slice GP (graph.md part five R255, AR-03 AC-18; D-2913): `graph_presets_get` and `graph_presets_apply` leave every set (AC-Test-Change, approved by the owner).
-  'index_related', 'trash_delete', 'trash_empty',
+  // Slice AND-6 (AR-03 AC-19, D-3040): index_related joins the Android set (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  'trash_delete', 'trash_empty',
 ];
 /** §13.2 of docs/contracts/android-edit.md: the exceptions inside hidden prefixes (with their `:` forms). */
 // Slice AND-5a (docs/contracts/android-graph.md §11.1, §18): and PHONE_GRAPH (AC-Test-Change, approved by the owner).
@@ -177,9 +179,11 @@ const RA9: Record<string, unknown>[] = [
   // Slice AND-4 (contract android-sync §12.2; AC-Test-Change D-2784, approved by the owner)
   { id: 'settings/sync' }, { id: 'settings/sync/skipped' }, { id: 'sync/setup' },
   // Slice AND-5a (docs/contracts/android-graph.md §3, §18; AC-Test-Change, approved by the owner)
-  { id: 'graph/<path>', param: 'Pages/Mapa výletu.md', path: 'Pages/Mapa výletu.md' }, { id: 'graph' },
+  { id: 'graph/<path>', param: 'Pages/Mapa výletu.md', path: 'Pages/Mapa výletu.md' },
+  // Slice AND-6 (§7): `graph` (no path) moved to Not offered (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 ];
-const ALWAYS = ['nav.back', 'object.new', 'phone.menu', 'goto.inbox', 'goto.search', 'goto.settings', 'goto.settings/appearance', 'goto.settings/date-time', 'goto.settings/vault', 'goto.settings/storage', 'daily.today', 'tasks.go', 'tags.go', 'queries.go', 'vault.switch', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system', 'theme.light', 'theme.dark', 'android.openSettings', 'goto.type:book', 'goto.type:page', 'phone.graph'];
+const ALWAYS = ['nav.back', 'object.new', 'phone.menu', 'goto.inbox', 'goto.search', 'goto.settings', 'goto.settings/appearance', 'goto.settings/date-time', 'goto.settings/vault', 'goto.settings/storage', 'daily.today', 'tasks.go', 'tags.go', 'queries.go', 'vault.switch', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system', 'theme.light', 'theme.dark', 'android.openSettings', 'goto.type:book', 'goto.type:page'];
+// Slice AND-6 (§8.2, D-3041): no phone.graph (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 
 test('ar_03_ac13_phone_offers_no_excluded_action', async () => {
   // the tables (§7, §10)
@@ -200,7 +204,7 @@ test('ar_03_ac13_phone_offers_no_excluded_action', async () => {
   assert.ok(pr, 'app/ui/src/phone/routes.ts loads (contract §7)');
   // Slice AND-4 (docs/contracts/android-sync.md §12.2; AC-Test-Change D-2784, approved by the owner): PHONE_ROUTES gains
   // settings/sync, settings/sync/skipped and sync/setup.
-  assert.deepEqual(sorted((pr!.PHONE_ROUTES ?? []).map((r: { id: string }) => r.id)), sorted(['settings', 'settings/storage', 'settings/sync', 'settings/sync/skipped', 'sync/setup', 'graph']), 'PHONE_ROUTES adds settings, settings/storage, AND-4\'s settings/sync, settings/sync/skipped, sync/setup and AND-5a\'s graph (android-graph §3; AC-Test-Change, approved by the owner)');
+  assert.deepEqual(sorted((pr!.PHONE_ROUTES ?? []).map((r: { id: string }) => r.id)), sorted(['settings', 'settings/storage', 'settings/sync', 'settings/sync/skipped', 'sync/setup']), 'PHONE_ROUTES adds settings, settings/storage, AND-4\'s settings/sync, settings/sync/skipped, sync/setup; AND-6 drops AND-5a\'s graph (android-note-tabs §7)');
   assert.deepEqual(sorted(pr!.PHONE_NOT_OFFERED ?? []), sorted(NOT_OFFERED_TABLE), 'PHONE_NOT_OFFERED equals RA9\'s "Not offered" and CP-9');
   for (const id of NOT_OFFERED_TABLE) assert.equal(pr!.phoneRouteOffered(id), false, `phoneRouteOffered(${id}) is false`);
   for (const r of RA9) assert.equal(pr!.phoneRouteOffered((r as { id: string }).id), true, `phoneRouteOffered(${(r as { id: string }).id}) is true`);
@@ -223,7 +227,8 @@ test('ar_03_ac13_phone_offers_no_excluded_action', async () => {
     const ids = new Set(list.map((c) => c.id));
     const rid = (route as { id: string }).id;
     for (const want of ALWAYS) if (!ids.has(want)) failures.push(`${rid}: missing ${want}`);
-    if (rid === 'note/<path>') for (const want of ['phone.more', 'phone.properties', 'note.toggleSource']) if (!ids.has(want)) failures.push(`${rid}: missing ${want}`);
+    if (rid === 'note/<path>') for (const want of ['phone.more', 'note.toggleSource']) if (!ids.has(want)) failures.push(`${rid}: missing ${want}`);
+    if (ids.has('phone.graph')) failures.push(`${rid}: phone.graph is listed (removed by AND-6)`);
     if (rid === 'daily/YYYY-MM-DD') for (const want of ['daily.previous', 'daily.next', 'daily.pickDate']) if (!ids.has(want)) failures.push(`${rid}: missing ${want}`);
     for (const id of ids) if (hidden(id)) failures.push(`${rid}: hidden command ${id} is listed`);
     for (const c of list) {
@@ -297,12 +302,8 @@ test('nfr_oth_02_ac26_phone_strings', async () => {
   const wrong = Object.entries(RA13).filter(([k, v]) => en[k] !== v).map(([k, v]) => `${k}: ${JSON.stringify(en[k])} ≠ ${JSON.stringify(v)}`);
   assert.deepEqual(wrong, [], 'every string of RA13 and §11 is a catalog key with its English text');
   for (const k of ['purpose.phone.settings', 'purpose.phone.settingsStorage']) assert.equal(typeof en[k], 'string', `${k} is a catalog key`);
-  const mp = en['phone.moreProperties'] as Record<string, string> | undefined;
-  assert.deepEqual(mp, { one: '+{count} property', other: '+{count} properties' }, 'phone.moreProperties is a plural message (one, other)');
-  cat!.setCatalog({ ...en, 'phone.moreProperties': { one: '+{count} vlastnost', few: '+{count} vlastnosti', other: '+{count} vlastností' } }, 'cs');
-  const forms = [1, 3, 5].map((n) => cat!.t('phone.moreProperties', { count: n }));
-  cat!.setCatalog(en, 'en');
-  assert.deepEqual(forms, ['+1 vlastnost', '+3 vlastnosti', '+5 vlastností'], 'the Czech test catalog picks three forms for 1, 3 and 5');
+  // NFR-OTH-02 AC-26's third bullet (`+{count} properties`) is retired by AND-6 (D-3043; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  assert.equal(en['phone.moreProperties'], undefined, 'phone.moreProperties is removed (AND-6)');
   // L0: no UI literal in the phone components
   const phone = files(join(SRC, 'phone'));
   assert.ok(phone.some((f) => f.endsWith('PhoneFrame.tsx')) && phone.some((f) => f.endsWith('Drawer.tsx')), 'the phone components exist (contract §1)');

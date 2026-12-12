@@ -75,10 +75,10 @@ test('fr_syn_06_ac54_reading_on_the_phone_writes_nothing', async () => {
     await sleep(700);
     await v.key('Enter');
     await titleIs(v, note);
-    for (const cmd of ['phone.more', 'phone.properties', 'phone.sheet.close', 'phone.more', 'note.toggleSource', 'phone.more', 'note.toggleSource']) {
-      // A menu item is clicked inside the open menu: the Properties strip carries `phone.properties` too
-      // (AC-Test-Change, approved by the owner).
-      const inMenu = cmd === 'phone.properties' || cmd === 'note.toggleSource';
+    // Slice AND-6 (FR-SYN-06 AC-54 as changed, D-3043): each note tab instead of the Properties sheet (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+    for (const cmd of ['phone.tab.properties', 'phone.tab.outline', 'phone.tab.links', 'phone.tab.graph', 'phone.tab.note', 'phone.more', 'note.toggleSource', 'phone.more', 'note.toggleSource']) {
+      // A menu item is clicked inside the open menu (AC-Test-Change, approved by the owner).
+      const inMenu = cmd === 'note.toggleSource';
       await v.click(inMenu ? `[role="menu"] [data-command="${cmd}"]` : `[data-command="${cmd}"]`).catch(() => undefined);
       await sleep(250);
     }

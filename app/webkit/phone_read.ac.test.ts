@@ -1,6 +1,6 @@
 // Slice AND-2, L5p (projects `phone-webkit`, `phone-chromium`): docs/acceptance/android-phone.md, reading a note:
 // - FR-EDT-10 AC-10 (a note is the read view), AC-11 (links by tap);
-// - FR-EDT-02 AC-26 (wide blocks scroll in their own box), FR-EDT-07 AC-23 (the Properties strip and sheet);
+// - FR-EDT-02 AC-26 (wide blocks scroll in their own box); FR-EDT-07 AC-23 is retired by AND-6 (D-3043);
 // - FR-ATT-01 AC-17 (L5p: media), FR-NAV-08 AC-3 (L5p: no previews), FR-SYN-03 AC-39 (L5p: a partly synced vault).
 // Contract docs/contracts/android-phone.md §4.5 (stripRows), §9.1…§9.3, §9.8, §14.1. Fixtures: views/ + phone/,
 // read-view/, trash-media/.
@@ -13,7 +13,7 @@ import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   B, PH, SMALL, appBar, assertZeroWrites, desktopPage, drawer, eventually, fileStateOf, flat, loadVault, longPress, main, mainName, moreButton, moreMenu, must, nfc,
-  notice, openDrawer, phonePage, phoneVault, rect, seen, sheet, sleep, startDesktop, startPhone, systemBack, barButton, firstVisibleBlock, ui,
+  notice, openDrawer, phonePage, phoneVault, rect, seen, sheet, sleep, startDesktop, startPhone, systemBack, barButton, firstVisibleBlock, ui, runById,
 } from './phone-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
@@ -53,7 +53,8 @@ test('fr_edt_10_ac10_note_is_the_read_view_on_the_phone', async ({ page, browser
   await context.close();
   assert.deepEqual(await blocks(art), want, 'Bloky\'s body has the desktop read view\'s text and block structure');
   const menu = await openMore(page);
-  assert.deepEqual((await menu.getByRole('menuitem').allInnerTexts()).map(flat).filter((t) => t !== 'Pin' && t !== 'Unpin'), ['Properties', 'Show Markdown source'], 'More actions lists exactly Properties and Show Markdown source (Pin aside, android-edit §7.1)');
+  // Slice AND-6 (FR-EDT-10 AC-10 as changed, D-3043): no Properties item (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  assert.deepEqual((await menu.getByRole('menuitem').allInnerTexts()).map(flat).filter((t) => t !== 'Pin' && t !== 'Unpin'), ['Show Markdown source'], 'More actions lists exactly Show Markdown source (and Pin)');
   await menu.getByRole('menuitem', { name: 'Show Markdown source' }).click();
   const src = await must(page.getByRole('region', { name: 'Markdown source' }), 'the source view');
   assert.equal((await src.innerText()).replace(/\s+$/, ''), before.files['Pages/Bloky.md'].replace(/\s+$/, ''), 'the source view shows the file\'s bytes');
@@ -152,115 +153,8 @@ test('fr_edt_02_ac26_wide_blocks_on_the_phone', async ({ browser }) => {
   await page.close();
 });
 
-// ------------------------------------------------------------------------------------------------ FR-EDT-07 AC-23
-
-const strip = (page: Page) => main(page).locator('div.phone-strip[role="group"][aria-label="Properties"]');
-async function sheetRows(page: Page): Promise<{ label: string; value: string }[]> {
-  return sheet(page, 'Properties').locator('div[role="group"][aria-label]').evaluateAll((gs) => gs.map((g) => ({
-    label: (g.getAttribute('aria-label') ?? '').normalize('NFC'),
-    value: (g as HTMLElement).innerText.replace(/\s+/g, ' ').trim().normalize('NFC').replace((g.getAttribute('aria-label') ?? '').normalize('NFC'), '').trim(),
-  })));
-}
-async function deskPanelText(browser: import('@playwright/test').Browser, o: Parameters<typeof startDesktop>[1]): Promise<string> {
-  const { page: desk, context } = await desktopPage(browser);
-  // D-2455: the attribute panel of the editor page (AC-22, contract CP-14), with the values shown in its fields.
-  await startDesktop(desk, o);
-  const region = await must(desk.getByRole('region', { name: 'Properties', exact: true }), 'desktop: the attribute panel (region Properties)', 5000);
-  const text = flat(await region.evaluate((r) => {
-    const out: string[] = [];
-    const walk = (n: Node) => {
-      if (n.nodeType === 3) { out.push(n.textContent ?? ''); return; }
-      const e = n as HTMLElement;
-      if (e instanceof HTMLInputElement || e instanceof HTMLTextAreaElement) { out.push(` ${e.value} `); return; }
-      if (e instanceof HTMLSelectElement) { out.push(` ${e.selectedOptions[0]?.text ?? ''} `); return; }
-      if (e.nodeType === 1 && getComputedStyle(e).display === 'none') return;
-      const block = e.nodeType === 1 && /^(block|flex|grid|list-item|table-row)/.test(getComputedStyle(e).display);
-      if (block) out.push(' ');
-      for (const c of e.childNodes) walk(c);
-      if (block) out.push(' ');
-    };
-    walk(r);
-    return out.join('');
-  }));
-  await context.close();
-  return text;
-}
-async function checkSheet(page: Page, deskText: string, how: string) {
-  const rows = await eventually(() => sheetRows(page), (r) => r.length > 0, 3000);
-  const labels = rows.map((r) => r.label);
-  for (const l of ['Created', 'Modified']) assert.ok(labels.includes(l), `${how}: the sheet lists ${l}`);
-  let at = -1;
-  for (const r of rows) {
-    const i = deskText.indexOf(r.label, at + 1);
-    assert.ok(i > at, `${how}: "${r.label}" is a desktop panel row, in the same order`);
-    at = i;
-    if (r.value) assert.ok(deskText.includes(r.value), `${how}: "${r.label}" shows the desktop's value "${r.value}"`);
-  }
-  // Slice AND-3 (android-edit §10.5, §20; D-2413): "no input" holds for the read-only rows only (Type, Title, Created,
-  // Modified); the other rows have controls now (AC-Test-Change, approved by the owner with the contract, D-2541).
-  const s = sheet(page, 'Properties');
-  for (const label of ['Type', 'Title', 'Created', 'Modified']) {
-    const l = s.getByText(label, { exact: true }).first();
-    if (!(await seen(l, 300))) continue;
-    const row = l.locator('xpath=..');
-    assert.equal(await row.locator('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="option"]').count(), 0, `${how}: no input in the read-only row ${label}`);
-  }
-  return rows;
-}
-
-test('fr_edt_07_ac23_properties_strip_and_sheet', async ({ browser }) => {
-  const page = await phonePage(browser);
-  const core = await startPhone(page, { route: `note/${B('Mapa bez severu')}` });
-  const before = await fileStateOf(core);
-  const st = await must(strip(page), 'the Properties strip below the title');
-  const sr = await rect(st);
-  const ar = await rect(appBar(page));
-  assert.ok(sr && ar && sr.top >= ar.bottom - 1, 'below the app bar\'s title');
-  await must(st.getByRole('link', { name: /Eva Lindová/ }), 'the author chip Eva Lindová');
-  await must(st.getByText('Read', { exact: true }), 'the Status value Read');
-  const deskText = await deskPanelText(browser, { route: `note/${B('Mapa bez severu')}` });
-  const more = await must(st.getByRole('button', { name: /^\+\d+ propert(y|ies)$/ }), 'the button +<n> properties');
-  await more.click();
-  const rows = await checkSheet(page, deskText, 'Mapa bez severu');
-  const n = rows.length - 2;
-  await page.keyboard.press('Escape');
-  await eventually(() => sheet(page, 'Properties').count(), (c) => c === 0, 1000);
-  assert.equal(flat(await more.innerText()), n === 1 ? '+1 property' : `+${n} properties`, `the button counts the panel's rows not in the strip (${n}), with plural forms`);
-  // closing: Close, the scrim, Back; a relation chip opens its target and closes the sheet
-  for (const how of ['Close', 'the scrim', 'Back'] as const) {
-    await more.click();
-    const s = await must(sheet(page, 'Properties'), `${how}: the sheet`);
-    if (how === 'Close') await s.getByRole('button', { name: 'Close' }).click();
-    if (how === 'the scrim') await page.mouse.click(200, 60);
-    if (how === 'Back') assert.equal(await systemBack(page), 'handled', 'Back closes the sheet');
-    assert.equal(await eventually(() => sheet(page, 'Properties').count(), (c) => c === 0, 1500), 0, `${how} closes the sheet`);
-    assert.equal(await mainName(page), 'Mapa bez severu', `${how}: the route stays`);
-  }
-  await more.click();
-  await (await must(sheet(page, 'Properties').getByRole('link', { name: /Eva Lindová/ }), 'the relation chip in the sheet')).click();
-  assert.equal(await eventually(() => mainName(page), (x) => x === 'Eva Lindová', 3000), 'Eva Lindová', 'a relation chip opens its target');
-  assert.equal(await sheet(page, 'Properties').count(), 0, 'and closes the sheet');
-  await assertZeroWrites(core, before, 'the strip and the sheet');
-  await page.close();
-
-  // read-view's Vlastnosti (every universal attribute)
-  const p2 = await phonePage(browser);
-  const c2 = await startPhone(p2, { vault: readVault(), route: 'note/Pages/Vlastnosti.md', now: RV_NOW });
-  const b2 = await fileStateOf(c2);
-  const dt2 = await deskPanelText(browser, { vault: readVault(), route: 'note/Pages/Vlastnosti.md', now: RV_NOW });
-  await (await must(strip(p2).getByRole('button', { name: /^\+\d+ propert(y|ies)$/ }), 'Vlastnosti: +<n> properties')).click();
-  await checkSheet(p2, dt2, 'Vlastnosti');
-  await assertZeroWrites(c2, b2, 'Vlastnosti');
-  await p2.close();
-
-  // Slice AND-3 (android-edit §10.5, §20; AP-2080): on a Quick Note the strip starts with the review checkbox
-  const p3 = await phonePage(browser);
-  await startPhone(p3, { route: `note/${PH.vlak}` });
-  const first = strip(p3).locator('input[type="checkbox"], [role="checkbox"]').first();
-  await must(first, 'the strip\'s review checkbox');
-  assert.match(flat((await first.getAttribute('aria-label')) ?? ''), /^(Mark reviewed|Reviewed)$/, 'Mark reviewed / Reviewed');
-  await p3.close();
-});
+// FR-EDT-07 AC-23 (the Properties strip and sheet) is retired by D-3043 (slice AND-6); its test is deleted (
+// AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 
 // ------------------------------------------------------------------------------------------------ FR-ATT-01 AC-17 (L5p)
 
@@ -279,7 +173,12 @@ test('fr_att_01_ac17_media_on_the_phone', async ({ browser }) => {
   await img.click();
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Záhon', 3000), 'Záhon', 'a tap on the image opens note/Images/Záhon.md (R76)');
   await must(main(page).getByRole('img', { name: 'Záhon' }), 'the object page shows the image');
-  await must(main(page).getByText('Media type'), 'and its attribute rows');
+  // its attribute rows are on the Properties tab: the Note tab keeps only the type chip (android-note-tabs.md FR-EDT-07
+  // AC-30; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's
+  // title on notes with note tabs (D-3040…D-3048); approved-by: owner)
+  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
+  await must(page.locator('section[role="tabpanel"][data-note-panel="properties"]:not([hidden])').getByText('Media type'), 'and its attribute rows');
+  assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab again');
   for (const name of ['Open in Preview', 'Reveal in Finder']) assert.equal(await page.getByRole('button', { name }).count(), 0, `no ${name}`);
   await systemBack(page);
   const card = main(page).locator('a, button, [role="link"], [role="button"]').filter({ hasText: 'Rozpočet' }).filter({ hasText: /\d+ pages?/ });

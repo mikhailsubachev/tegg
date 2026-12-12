@@ -43,9 +43,12 @@ async function openMore(page: Page) {
   await (await must(moreButton(page), 'More actions')).click();
   return must(moreMenu(page), 'menu "More actions"');
 }
+// Slice AND-6 (RA31, AP-2440): on a note with tabs the h1 is the tab page's title, not the app bar's (AC-Test-Change:
+// slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with
+// note tabs (D-3040…D-3048); approved-by: owner).
 const activeIsH1 = (page: Page) => page.evaluate(() => {
   const a = document.activeElement;
-  return !!a && a.tagName === 'H1' && !!a.closest('header, [role="banner"]');
+  return !!a && a.tagName === 'H1' && (!!a.closest('header, [role="banner"]') || (a.classList.contains('note-title') && !!a.closest('section[role="tabpanel"][data-note-panel]')));
 });
 
 // ------------------------------------------------------------------------------------------------ FR-EDT-01 AC-15
@@ -193,7 +196,8 @@ test('fr_edt_01_ac17_what_the_phone_editor_leaves_out', async ({ page }) => {
   assert.equal(prevented, false, 'a long press on blok: the contextmenu in the body isn\'t prevented (the system\'s selection and menu)');
   assert.equal(await longPressOn(page, noteBody(page).locator('[data-wikilink], .chip').filter({ hasText: 'Cíl' }).first(), 'the [[Cíl]] chip'), true, 'on a link chip it still is');
   assert.equal(await longPressOn(page, noteBody(page).getByText('#projekt').first(), 'the tag #projekt'), true, 'on a tag it still is');
-  assert.equal(await longPressOn(page, appBar(page).getByRole('heading', { level: 1 }), 'the app bar'), true, 'on the app bar it still is');
+  // Slice AND-6 (RA31): on a note the app bar holds the tablist, not the h1 (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  assert.equal(await longPressOn(page, appBar(page).getByRole('tablist', { name: 'Note views' }), 'the app bar'), true, 'on the app bar it still is');
   await keyboard(page, false);
   // Psaní: a tap on [[Cíl]] opens Cíl; a long press on it does nothing
   await goNote(page, 'Psaní');
@@ -213,7 +217,9 @@ test('fr_edt_01_ac17_what_the_phone_editor_leaves_out', async ({ page }) => {
 
 test('fr_edt_01_ac18_title_fixed_once_the_file_exists', async ({ page, browser }) => {
   const core = await openPsani(page);
-  const h1 = appBar(page).getByRole('heading', { level: 1 });
+  // Slice AND-6 (FR-EDT-01 AC-18 as changed, AP-2440): the title is the tab pages' h1 (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  // the page's title h1 only: Psaní's body has its own `# Nákup` (D-3065)
+  const h1 = page.locator('section[role="tabpanel"][data-note-panel]:not([hidden])').getByRole('heading', { level: 1 }).and(page.locator('.note-title'));
   assert.equal(await h1.getAttribute('aria-description'), 'Rename this note on the Mac.', 'the h1\'s description');
   assert.equal(await titleField(page).count(), 0, 'no textbox Title on an existing note');
   await h1.tap();
@@ -425,7 +431,10 @@ test('fr_edt_10_ac12_read_view_only_where_the_phone_cant_write', async ({ page, 
   }
   const menu = await openMore(page);
   const items = (await menu.getByRole('menuitem').allInnerTexts()).map(flat).filter((t) => !/^(Pin|Unpin)$/.test(t));
-  assert.deepEqual(items, ['Properties', 'Show Markdown source'], 'More actions lists Properties and Show Markdown source only (Pin aside for nfdName)');
+  // FR-EDT-10 AC-12 as changed by AND-6 (D-3043): no Properties item, the Properties tab holds the rows (AC-Test-Change:
+  // slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with
+  // note tabs (D-3040…D-3048); approved-by: owner)
+  assert.deepEqual(items, ['Show Markdown source'], 'More actions lists Show Markdown source only (Pin aside for nfdName)');
   await page.keyboard.press('Escape');
   await sleep(500);
   await assertZeroWrites(core, before, 'taps in the read view');

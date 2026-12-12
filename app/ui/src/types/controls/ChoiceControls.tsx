@@ -3,6 +3,8 @@
 // ↑/↓, ⏎, Space, ⌫ work without the pointer). Values that aren't options are shown as written (D-231).
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../i18n/catalog';
+import { pushLayer } from '../../phone/back';
+import { isPhone } from '../../phone/layout';
 import { Icon } from '../../shell/Icon';
 import { rawText } from '../util';
 import { EmptyMark, WarnIcon, joinDesc, type Value } from './common';
@@ -22,6 +24,11 @@ export function OptionsPopup({ label, anchor, choices, current, onChoose, onClos
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const base = `opt-${useId().replace(/:/g, '')}`;
+  // QA review of AND-6 (android-phone RA12 row 2): on the phone, system Back closes the open list first; on the
+  // Properties tab no sheet holds it any more.
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => (isPhone() ? pushLayer(() => closeRef.current(true)) : undefined), []);
   const [sel, setSel] = useState(() => Math.max(0, choices.findIndex((c) => c.value === current)));
   const [pos, setPos] = useState<{ left: number; top: number }>({ left: 0, top: 0 });
   useLayoutEffect(() => {

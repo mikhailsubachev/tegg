@@ -2,11 +2,7 @@
 // on top of ./phone-helpers.ts (AND-2's `startPhone`, `__TEGG_PLATFORM__ = 'android'`, the insets) and ./graph-helpers.ts
 // (the graph vault, its runtime hub, node keys, probes of the drawn SVG).
 //
-// The fake core answers §15.1's two Android-only commands (app/ui/test/fake-core.ts, `lastNotes`; RT-20, D-3035):
-// `android_last_note_set { path }` stores `{ path, id }` for the open vault when `path` is a vault file outside
-// `_templates/` and `.trash/` (the id from its frontmatter), else ignores it; `android_last_note_get` answers the stored
-// path if the file exists, else the file whose frontmatter `id` equals the stored id, else `null`. Both are reads for
-// "zero writes" (§2.3). `lastNote(vaultPath?)` reads the store.
+// Slice AND-6 (android-note-tabs §9, D-3061) removed §15.1's two last-note commands from the app and the fake core.
 //
 // Taps on the canvas are synthetic pointer events of type `touch` (§15.2): CDP touch on Chromium (the engine makes the
 // pointer events), dispatched `PointerEvent`s on WebKit. No AC outcome is asserted here except through `must` and the
@@ -43,7 +39,6 @@ export const HUB = {
 } as const;
 
 export type PresetsName = 'valid' | 'unknown-keys' | 'entries' | 'invalid-yaml' | 'newer-version';
-export type LastNote = { path: string; id: string | null };
 export type GraphPhoneOptions = PhoneOptions & {
   hub?: boolean;
   long?: boolean;
@@ -57,8 +52,6 @@ export type GraphPhoneOptions = PhoneOptions & {
   second?: boolean;
   /** Registers an empty new vault (`new-empty/.tegg/` only) as `Nový` in `dirs` and `recent`. */
   fresh?: boolean;
-  /** The last notes the fake's private storage holds at start, per vault path. */
-  lastNotes?: Record<string, LastNote>;
   /** Extra edits of the graph vault's files. */
   edit?: (files: Record<string, string>) => void;
 };
@@ -81,10 +74,7 @@ export function phoneGraphVault(o: { hub?: boolean; long?: boolean; presets?: Pr
   });
 }
 
-export type GraphPhoneHandle = PhoneHandle & {
-  /** The fake's stored last note for a vault (default: the graph vault), or null. */
-  lastNote(vaultPath?: string): Promise<LastNote | null>;
-};
+export type GraphPhoneHandle = PhoneHandle;
 
 /** `startPhone` on the graph vault (§15.2), region `en-US`, graph.md's clock. */
 export async function startPhoneGraph(page: Page, o: GraphPhoneOptions = {}): Promise<GraphPhoneHandle> {
@@ -104,11 +94,8 @@ export async function startPhoneGraph(page: Page, o: GraphPhoneOptions = {}): Pr
     uiState: o.uiState ?? uiGraph({ theme: o.theme, graph: o.graph, previewMode: o.previewMode }),
     ...o,
     vault,
-    lastNotes: o.lastNotes ?? {},
   });
-  return Object.assign(core, {
-    lastNote: (vaultPath = GRAPH_VAULT_PATH) => page.evaluate((v) => ((window as any).__teggLastNotes ?? {})[v] ?? null, nfc(vaultPath)) as Promise<LastNote | null>,
-  });
+  return core;
 }
 
 /** `graph/<path>` (NFC). */
@@ -143,12 +130,17 @@ export const node = (page: Page, k: string) => nodeOf(page, k, canvasBox(page));
 
 // ------------------------------------------------------------------------------------------------ waits
 
-/** Taps `Graph` in the bottom bar (a touchscreen tap at its centre). */
+/** Slice AND-6 (D-3040, D-3041; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner): the bottom bar's `Graph` is gone; the shown note's graph
+ *  opens from its Graph tab's `Full screen` (android-graph.md FR-GRP-01 AC-57 as changed). Taps the tab, then the button. */
 export async function tapGraph(page: Page) {
-  const b = await must(graphBarButton(page), 'the bottom bar\'s `Graph` (FR-UX-04 AC-12, contract §7.1)');
-  const r = await b.first().boundingBox();
-  assert.ok(r, '`Graph` has a box');
+  const tab = await must(page.locator('header[role="banner"] [role="tab"][data-note-tab="graph"]'), 'the note\'s Graph tab (android-note-tabs.md RA31)');
+  const r = await tab.first().boundingBox();
+  assert.ok(r, 'the Graph tab has a box');
   await page.touchscreen.tap(r!.x + r!.width / 2, r!.y + r!.height / 2);
+  const fs = await must(page.locator('section[data-note-panel="graph"]').getByRole('button', { name: rx('Open graph full screen') }), 'the Graph tab\'s Full screen');
+  const b = await fs.first().boundingBox();
+  assert.ok(b, 'Full screen has a box');
+  await page.touchscreen.tap(b!.x + b!.width / 2, b!.y + b!.height / 2);
 }
 /** The subtitle's text with spaces around `·` normalized. */
 export async function subtitleText(page: Page): Promise<string> {

@@ -18,7 +18,7 @@ import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { pseudoLocale } from './helpers';
 import { colourLeaks } from './read-helpers';
-import { appBar, bottomBar, fileStateOf, isChromium, systemBack, unwrappedTexts, writesSeen, SMALL, FRAME, type PhoneHandle } from './phone-helpers';
+import { appBar, bottomBar, fileStateOf, isChromium, systemBack, unwrappedTexts, writesSeen, goNote, SMALL, FRAME, type PhoneHandle } from './phone-helpers';
 import { CUT, graphLabels, labelInvariants, markBoxes, edgeInfos, tokenColour, type GraphState } from './graph-helpers';
 
 /** graph.md part four's runtime note **Dvě otázky** alone (it links Plán), so Rozpočet keeps its 6 connections. */
@@ -250,12 +250,7 @@ test('fr_ux_05_ac36_graph_on_the_phone_in_both_themes', async ({ browser }) => {
     await must(main(page).getByRole('alert'), 'the error state');
     await check(page, 'the error state', false);
     await page.close();
-    page = await browser.newPage();
-    await startPhoneGraph(page, { theme, route: 'inbox' });
-    await tapGraph(page);
-    await must(emptyPage(page), 'the empty page');
-    await check(page, 'the empty page', false);
-    await page.close();
+    // Slice AND-6 (D-3041): no empty page (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
   }
 });
 
@@ -298,12 +293,7 @@ test('nfr_oth_02_ac34_graph_strings_on_the_phone', async ({ browser }) => {
     await wrapped(page, `graph/${path}`);
     await page.close();
   }
-  page = await browser.newPage();
-  await startPhoneGraph(page, { prelude: pseudoLocale, route: 'inbox' });
-  await tapGraph(page);
-  await must(main(page).getByText(/^⟦Open a note to see its graph\.⟧$/), 'the empty page in the pseudo-locale');
-  await wrapped(page, 'the empty page');
-  await page.close();
+  // Slice AND-6 (D-3041): `phone.graph.empty` and the empty page are gone (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
 });
 
 // ------------------------------------------------------------------------------------------------ FR-SYN-06 AC-65 (L5p)
@@ -385,13 +375,13 @@ async function tour(browser: Browser, page: Page, core: PhoneHandle) {
     await tapNode(page, 'tag:nápad');
     await sheetButton(page, 'Open').click();
     assert.ok(await routeIs(page, core, 'tag/nápad'), 'Open on #nápad opens tag/nápad');
-    await tapGraph(page);
+    // a tag page has no tabs (D-3059), so no graph from it: back to the graph (AC-65 as changed by AND-6; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
     await sleep(600);
-    await systemBack(page);
     await systemBack(page);
   }, 'none');
   // the graph from Den, tag/účty, Graf, Osamělá, Rozcestník, and inbox (the last note); the empty page
-  for (const route of ['daily/2026-10-07', 'tag/účty', `note/${P.graf}`, `note/${P.osamela}`, `note/${HUB.rozcestnik}`]) {
+  // (tag/účty left the list: tag pages have no tabs, D-3059; AC-65 as changed by AND-6)
+  for (const route of ['daily/2026-10-07', `note/${P.graf}`, `note/${P.osamela}`, `note/${HUB.rozcestnik}`]) {
     const p2 = await browser.newPage();
     const c2 = await startPhoneGraph(p2, { route, hub: true, presets: 'unknown-keys', graph: { depth: 2, view: 'list', hiddenKinds: ['relation'] } });
     const b2 = await fileStateOf(c2);
@@ -413,17 +403,12 @@ test('fr_syn_06_ac65_graph_on_the_phone_writes_nothing', async ({ browser }) => 
   test.setTimeout(400_000);
   const page = await browser.newPage();
   const core = await startPhoneGraph(page, { route: `note/${P.plan}`, hub: true, long: true, presets: 'unknown-keys', graph: { depth: 2, view: 'list', hiddenKinds: ['relation'] } });
-  await must(appBar(page).getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 8000);
+  await must(page.getByRole('heading', { level: 1, name: 'Plán čtvrtletí' }), 'Plán\'s note', 8000);
   const before = await fileStateOf(core);
   const yml = (await core.files())['.tegg/graph.yml'];
   const v0 = await core.version('.tegg/graph.yml');
   await tour(browser, page, core);
-  // the empty page, from inbox with no last note
-  await page.evaluate(() => { (window as any).__teggLastNotes = {}; });
-  await page.evaluate(() => (window as any).__TEGG_TEST__?.run?.('goto.inbox'));
-  await sleep(400);
-  await tapGraph(page);
-  await must(emptyPage(page), 'the empty page');
+  // Slice AND-6 (FR-SYN-06 AC-65 as changed, D-3041): no empty page and no last note (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
   assert.deepEqual(await writesSeen(core), [], 'zero writes (WRITE_COMMANDS)');
   assert.deepEqual(await core.writesTo(), [], 'nothing written');
   const now = await core.files();
@@ -462,7 +447,8 @@ test('fr_sto_07_ac20_graph_state_in_private_storage', async ({ page }) => {
   await switchVault(page, 'Graf', 'Trezor');
   await eventually(async () => (await core.calls()).filter((c) => c.cmd === 'vault_open').length, (n) => n > 0, 3000);
   await sleep(600);
-  await page.evaluate((v) => { (window as any).__teggLastNotes[v] = { path: 'Pages/Úvodní stránka.md', id: null }; }, nfc(SHELL_VAULT_PATH));
+  // Slice AND-6 (D-3041): no last note; Úvodní stránka's graph opens from its Graph tab (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
+  await goNote(page, 'Úvodní stránka');
   await tapGraph(page);
   await eventually(() => nodeKeys(page), (k) => k.length > 0, 5000);
   await (await must(depthIn(controlDepth(page), 3), 'depth 3 in Trezor')).click();
