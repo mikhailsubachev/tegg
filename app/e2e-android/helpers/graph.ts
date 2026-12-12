@@ -78,7 +78,12 @@ export async function pinch(v: WebView, centre: { x: number; y: number }, from: 
 }
 /** The control row's depth buttons' `aria-pressed`, in order. */
 export const pressedDepth = (v: WebView) => v.eval<string[]>(`(() => { const g = document.querySelector('.phone-graph-controls [role="group"][aria-label="Depth"]'); return g ? [...g.querySelectorAll('button')].map((b) => b.getAttribute('aria-pressed') ?? '') : []; })()`);
-export const clickDepth = (v: WebView, d: 1 | 2 | 3) => v.click(`.phone-graph-controls [data-command="graph.depth${d}"]`);
+/** Taps a depth button, after waiting up to 10 s for the graph page's controls (a test may call it right after launch). */
+export const clickDepth = async (v: WebView, d: 1 | 2 | 3) => {
+  const sel = `.phone-graph-controls [data-command="graph.depth${d}"]`;
+  await v.waitFor(sel, 10_000);
+  await v.click(sel);
+};
 export const centreOf = (r: { left: number; top: number; right: number; bottom: number }) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
 export { cssRect };
 
