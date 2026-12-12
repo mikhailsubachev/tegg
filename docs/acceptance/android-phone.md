@@ -240,7 +240,7 @@ Proposals for the contract:
   - zero writes;
   - the table, the lanes and the map scroll by the drag instead (`scrollLeft` changes by 184…204 px, the drag less the engine's touch slop, or to its end; the finger rests before lifting, so no fling, D-2452).
 
-  `nav_swipe_scroll` answers `false` (RA2), so FR-NAV-03 AC-8 holds and AC-11's swipe never runs. *(L5p; LA once over the note)* Test: `fr_nav_03_ac18_no_swipe_navigates`
+  `nav_swipe_scroll` answers `false` (RA2), so FR-NAV-03 AC-8 holds and AC-11's swipe never runs. *(L5p; LA once over the note, its edge drag from x = 48: from x = 4 Android makes it the system back gesture, D-3133)* Test: `fr_nav_03_ac18_no_swipe_navigates`
 - **AC-19** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **History keeps its desktop rules.** At L5p, FR-NAV-03 AC-1, AC-4, AC-5 and AC-7 hold with the app bar's `Back` and `__TEGG_TEST__.systemBack()` as the triggers (Dlouhá poznámka for AC-4's scroll check):
   - a view tab change, opening the drawer, a sheet, a menu and a full-screen map add no entry;
   - Back to `search` restores its query, filters and rows (FR-SRC-02 AC-17).

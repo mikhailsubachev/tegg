@@ -297,7 +297,8 @@ test('fr_nav_03_ac18_no_swipe_navigates', async () => {
   const { v } = await launchPhone(vault, { TEGG_ROUTE: `note/${DLOUHA}` }, views);
   await titleIs(v, 'Dlouhá poznámka');
   const p = await cssRect(v, 'main p');
-  const a = await toDevice(v, 4, p!.top + 10);
+  // Inside Android's back-gesture area at the edge: a drag from x = 4 is the system's Back on a device (D-3133).
+  const a = await toDevice(v, 48, p!.top + 10);
   const c = await toDevice(v, p!.left + p!.width / 2, p!.top + 10);
   for (const [from, dx] of [[a, 1], [c, 1], [c, -1]] as const) {
     swipe(from.x, from.y, from.x + dx * 200 * (await v.eval<number>('devicePixelRatio')), from.y, 300);
