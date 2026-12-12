@@ -7,6 +7,7 @@ import { useId, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { Icon } from '../shell/Icon';
 import { tagChipStyle } from '../theme/tagChip';
+import { isPhone } from '../phone/layout';
 
 type Tag = { key: string; label: string; count: number };
 
@@ -47,7 +48,8 @@ export function TagFilter({ tags, selected, onChange, colors, allHint, alwaysOpe
   const toggle = (key: string) => {
     onChange(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key]);
     close();
-    input.current?.focus();
+    // On the phone a tap on a tag doesn't bring the keyboard up (docs/contracts/android-menu.md §6).
+    if (!isPhone()) input.current?.focus();
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {

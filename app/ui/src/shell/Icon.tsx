@@ -196,6 +196,7 @@ const PATHS: Record<string, string> = {
   resize: 'M20 12l-8 8M20 17l-3 3',
   // Slice Q2 (boards Views, ViewsApp): the view kinds and the sort button.
   table: 'M4 5h16v14H4zM4 10h16M10 5v14',
+  menu: 'M4 6h16M4 12h16M4 18h16', // the phone's Menu (board Mobile N7, D-3130)
   list: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01',
   // Slice AND-3 (android-edit §8): the phone's formatting bar.
   heading: 'M6 4v16M18 4v16M6 12h12',

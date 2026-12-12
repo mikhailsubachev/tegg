@@ -138,7 +138,9 @@ html[data-layout="phone"] .phone-bottombar {
   border-top: 1px solid var(--border);
 }
 html[data-layout="phone"] .phone-tab {
-  min-height: 56px;
+  min-width: 0;
+  min-height: 64px;
+  padding: 4px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -149,8 +151,27 @@ html[data-layout="phone"] .phone-tab {
   color: var(--muted);
   font-size: 12px;
 }
+/* Board Mobile N7 (D-3130): each icon on a pill, tinted for the current page, dark for New. */
+html[data-layout="phone"] .phone-tab-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 34px;
+  border-radius: 17px;
+  color: var(--text);
+}
+html[data-layout="phone"] .phone-tab[data-command="object.new"] .phone-tab-pill {
+  background: var(--text);
+  color: var(--bg);
+}
 html[data-layout="phone"] .phone-tab[aria-current="page"] {
-  color: var(--accent);
+  color: var(--link);
+  font-weight: 600;
+}
+html[data-layout="phone"] .phone-tab[aria-current="page"] .phone-tab-pill {
+  background: var(--link-bg);
+  color: var(--link);
 }
 html[data-layout="phone"] .phone-tab[aria-disabled="true"] {
   opacity: 0.45;
@@ -174,8 +195,54 @@ html[data-layout="phone"] .phone-notice {
   font-size: 14px;
 }
 
-/* ---------------------------------------------------------------- the drawer and sheets */
-html[data-layout="phone"] .phone-drawer-layer,
+/* ---------------------------------------------------------------- the Menu page (docs/contracts/android-menu.md §3) */
+html[data-layout="phone"] .phone-appbar .phone-title:has(+ .vault-switcher) { display: none; }
+html[data-layout="phone"] .phone-appbar .vault-switcher {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  min-height: 48px;
+  margin: 0 auto 0 0;
+  padding: 0 12px;
+  gap: 10px;
+  background: none;
+  font-size: 18px;
+}
+html[data-layout="phone"] .phone-appbar .vault-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-layout="phone"] .phone-appbar .vault-switcher::after {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: -4px 2px 0;
+  border: solid var(--muted);
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg);
+}
+html[data-layout="phone"] .phone-menu { padding: 0 var(--inset-right) 0 var(--inset-left); }
+html[data-layout="phone"] .phone-menu nav.sidebar {
+  width: auto;
+  border: 0;
+  background: none;
+  display: block;
+}
+html[data-layout="phone"] .phone-menu .sidebar-scroll { overflow: visible; padding: 4px 12px; }
+html[data-layout="phone"] .phone-menu .entry,
+html[data-layout="phone"] .phone-menu .pinned-row {
+  height: auto;
+  min-height: 48px;
+  padding: 0 12px;
+  gap: 14px;
+  border-radius: 24px;
+  font-size: 16px;
+}
+html[data-layout="phone"] .phone-menu .entry .icon { width: 20px; height: 20px; }
+html[data-layout="phone"] .phone-menu .entry .count { color: var(--muted); font-size: 14px; font-weight: 400; }
+html[data-layout="phone"] .phone-menu .section-head { padding: 8px 12px 0; font-size: 13px; }
+html[data-layout="phone"] .phone-menu button { min-height: 48px; min-width: 48px; }
+html[data-layout="phone"] .phone-menu .sidebar-foot { padding: 8px 12px; }
+
+/* ---------------------------------------------------------------- sheets */
 html[data-layout="phone"] .phone-sheet-layer {
   position: fixed;
   inset: 0;
@@ -183,64 +250,10 @@ html[data-layout="phone"] .phone-sheet-layer {
 }
 html[data-layout="phone"] .phone-scrim {
   position: absolute;
-  /* Below the status bar: its area keeps the theme's bg while the drawer or a sheet is open (FR-UX-04 AC-3, D-2467). */
+  /* Below the status bar: its area keeps the theme's bg while a sheet is open (FR-UX-04 AC-3, D-2467). */
   inset: var(--inset-top) 0 0 0;
   background: var(--side);
-  opacity: 0;
-  transition: opacity 200ms ease;
-}
-html[data-layout="phone"] .phone-drawer-layer.open .phone-scrim,
-html[data-layout="phone"] .phone-sheet-layer .phone-scrim {
   opacity: 0.75;
-}
-html[data-layout="phone"] .phone-drawer {
-  position: absolute;
-  left: 0;
-  top: var(--inset-top);
-  bottom: var(--inset-bottom);
-  /* A side cutout or bar in landscape: the drawer's background reaches the edge, its content starts after the inset
-     (FR-UX-04 AC-3, D-2468). */
-  width: calc(min(320px, calc(100vw - 56px)) + var(--inset-left));
-  padding-left: var(--inset-left);
-  display: flex;
-  flex-direction: column;
-  background: var(--side);
-  transform: translateX(-100%);
-  transition: transform 200ms ease;
-  overflow: hidden;
-}
-html[data-layout="phone"] .phone-drawer-layer.open .phone-drawer {
-  transform: none;
-}
-html[data-layout="phone"] .phone-drawer .vault-switcher {
-  min-height: 56px;
-  margin: 8px;
-}
-html[data-layout="phone"] .phone-drawer nav.sidebar {
-  flex: 1;
-  min-height: 0;
-  width: auto;
-  border: 0;
-  display: flex;
-  flex-direction: column;
-}
-html[data-layout="phone"] .phone-drawer .sidebar-scroll {
-  flex: 1;
-  overflow-y: auto;
-}
-html[data-layout="phone"] .phone-drawer .logo {
-  min-width: 48px;
-}
-html[data-layout="phone"] .phone-drawer .entry,
-html[data-layout="phone"] .phone-drawer .logo,
-html[data-layout="phone"] .phone-drawer button {
-  min-height: 48px;
-}
-@media (prefers-reduced-motion: reduce) {
-  html[data-layout="phone"] .phone-drawer,
-  html[data-layout="phone"] .phone-scrim {
-    transition-duration: 0s;
-  }
 }
 html[data-layout="phone"] .phone-sheet {
   position: absolute;
@@ -537,22 +550,6 @@ html[data-layout="phone"] .conflict-list a {
   gap: 4px;
   min-height: 48px;
 }
-html[data-layout="phone"] .phone-drawer-layer.closing {
-  pointer-events: none;
-}
-html[data-layout="phone"] .phone-title .search-field {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-}
-html[data-layout="phone"] .phone-title .search-field input {
-  flex: 1;
-  min-width: 0;
-  width: auto;
-  min-height: 40px;
-}
-
 /* §9.1: the source view shows the file's bytes only (no line numbers on the phone). */
 html[data-layout="phone"] .source-gutter {
   display: none;
@@ -568,17 +565,134 @@ html[data-layout="phone"] .phone-map-inner {
   left: 0;
 }
 
-/* The search field in the app bar takes the theme's colours. */
-html[data-layout="phone"] .phone-title input {
-  background: var(--bg);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  min-height: 40px;
-  padding: 0 10px;
-  width: 100%;
+/* Search (docs/contracts/android-menu.md §6; board Mobile N7, N19; D-3124). */
+html[data-layout="phone"] .phone-appbar-row:has([role="search"]) { padding: 8px 16px; gap: 0; }
+html[data-layout="phone"] .phone-title:has(> [role="search"]) { padding-left: 0; }
+html[data-layout="phone"] .phone-appbar:has([role="search"]) { border-bottom: 0; }
+html[data-layout="phone"] .phone-appbar-row:has([role="search"]) > .phone-status:empty { display: none; }
+html[data-layout="phone"] .phone-title .search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 52px;
   box-sizing: border-box;
+  padding: 0 4px 0 16px;
+  border-radius: 26px;
+  background: var(--hover);
+  color: var(--text);
 }
+html[data-layout="phone"] .phone-title .search-field:focus-within { box-shadow: inset 0 0 0 1.5px var(--focus); }
+html[data-layout="phone"] .phone-title .search-field > .icon { flex: none; width: 20px; height: 20px; color: var(--muted); }
+html[data-layout="phone"] .phone-title .search-field input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--text);
+  font-size: 16px;
+  -webkit-appearance: none;
+  appearance: none;
+}
+html[data-layout="phone"] .phone-title .search-field input::placeholder { color: var(--muted); opacity: 1; }
+html[data-layout="phone"] .phone-title .search-field input::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
+html[data-layout="phone"] .phone-title .clear-search {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+}
+html[data-layout="phone"] .page-column:has(> .search) { padding-top: 0; }
+html[data-layout="phone"] .phone-search-chips { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; }
+html[data-layout="phone"] .phone-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 48px;
+  max-width: 100%;
+  height: 48px;
+  box-sizing: border-box;
+  padding: 0;
+  /* A 30 px chip inside a 48 px hit area: the transparent borders aren't painted. */
+  border: solid transparent;
+  border-width: 9px 0;
+  border-radius: 8px / 17px;
+  background: var(--hover);
+  background-clip: padding-box;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+html[data-layout="phone"] .phone-chip-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0 10px;
+  white-space: nowrap;
+}
+html[data-layout="phone"] .phone-chip-box > .icon { flex: none; }
+html[data-layout="phone"] .phone-chip-box > span { overflow: hidden; text-overflow: ellipsis; }
+html[data-layout="phone"] .phone-chip[data-active] { background-color: var(--link-bg); color: var(--link); font-weight: 600; }
+html[data-layout="phone"] .search .count-line { min-height: 48px; margin: 0; padding: 0; gap: 0 8px; }
+html[data-layout="phone"] .search .count-line .count { flex: 1; margin: 0; font-size: 13px; font-weight: 700; color: var(--muted); }
+html[data-layout="phone"] .search .count-line .text-button { display: inline-flex; align-items: center; justify-content: center; height: 48px; padding: 0 8px; border: 0; background: none; color: var(--link); font-size: 14px; }
+html[data-layout="phone"] .search ul { margin: 0 calc(-16px - var(--inset-right)) 0 calc(-16px - var(--inset-left)); padding: 0; list-style: none; }
+html[data-layout="phone"] .search li { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; margin: 0; }
+html[data-layout="phone"] .search li .result {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 62px;
+  padding: 8px calc(16px + var(--inset-right)) 8px calc(20px + var(--inset-left));
+  border-radius: 0;
+}
+html[data-layout="phone"] .search li .result > .icon { flex: none; display: inline-flex; }
+html[data-layout="phone"] .phone-result-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+html[data-layout="phone"] .phone-result-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; font-size: 16px; line-height: 22px; }
+html[data-layout="phone"] .phone-result-title .title { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+html[data-layout="phone"] .phone-result-title .typo { flex: none; }
+html[data-layout="phone"] .phone-result-why { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; line-height: 18px; color: var(--muted); }
+html[data-layout="phone"] .search .search-empty { align-items: stretch; text-align: left; padding: 16px 0; }
+html[data-layout="phone"] .search .search-empty .empty-icon { display: none; }
+html[data-layout="phone"] .search .search-empty h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+html[data-layout="phone"] .search .search-empty p { max-width: none; font-size: 15px; overflow-wrap: anywhere; }
+html[data-layout="phone"] .search .search-empty .text-button { align-self: flex-start; }
+html[data-layout="phone"] .search .create-buttons { flex-direction: column; gap: 10px; margin-top: 10px; }
+html[data-layout="phone"] .search .create-buttons .text-button {
+  display: block;
+  width: 100%;
+  min-height: 50px;
+  height: auto;
+  padding: 12px 20px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: 25px;
+  background: none;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+/* The Tags sheet. */
+html[data-layout="phone"] .phone-sheet .tag-filter { display: block; padding: 0; border: 0; }
+html[data-layout="phone"] .phone-sheet .tag-filter > .label,
+html[data-layout="phone"] .phone-sheet .tf-menu-keys { display: none; }
+html[data-layout="phone"] .phone-sheet .tf-box { min-width: 0; max-width: none; min-height: 48px; border-radius: 24px; padding: 4px 12px; }
+html[data-layout="phone"] .phone-sheet .tf-box input { min-height: 40px; font-size: 16px; }
+html[data-layout="phone"] .phone-sheet .tf-box button { min-width: 48px; min-height: 48px; margin: -6px 0; }
+html[data-layout="phone"] .phone-sheet .tf-menu { position: static; width: auto; padding: 8px 0 0; border: 0; box-shadow: none; background: none; font-size: 16px; }
+html[data-layout="phone"] .phone-sheet .tf-options { max-height: none; overflow: visible; }
+html[data-layout="phone"] .phone-sheet .tf-option { height: 48px; }
 
 html[data-layout="phone"] .phone-source {
   margin: 0;

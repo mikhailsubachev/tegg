@@ -207,7 +207,7 @@ function useToday(): string {
 }
 
 /** D-220, D-597: the version at the bottom left opens About and Settings (FR-UX-01 AC-5); no logo in the app. */
-function LogoMenu({ onAbout, onSettings, drawer = false }: { onAbout: () => void; onSettings: () => void; drawer?: boolean }) {
+function LogoMenu({ onAbout, onSettings, phone = false }: { onAbout: () => void; onSettings: () => void; phone?: boolean }) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -228,9 +228,9 @@ function LogoMenu({ onAbout, onSettings, drawer = false }: { onAbout: () => void
 }
 
 export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, onAbout, conflicts = 0, taskCount = 0, inboxCount = 0, onTasks, pinnedCollapsed = false, onPinnedCollapse, onOpenPinned, variant }: {
-  /** Slice AND-2 (android-phone §8.3, RA10): inside the phone's drawer: no New object, Search, New type, Trash, type
+  /** The phone's Menu page (android-menu §3, RA35; AND-2's drawer before): no New object, Search, New type, Trash, type
    *  menus or drags; Pinned is read-only; Settings after Queries. */
-  variant?: 'drawer';
+  variant?: 'page';
   /** Slice PIN (FR-HOM-02 AC-3): opening a pinned row focuses the page heading (D-130). */
   onOpenPinned?: (r: Route) => void;
   /** Slice PIN (R132, D-1383): the Pinned section's collapsed state, stored per vault by the caller. */
@@ -253,7 +253,7 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
   /** Open conflicts; the entry shows only while there are some (FR-SYN-04 AC-6, D-177). */
   conflicts?: number;
 }) {
-  const drawer = variant === 'drawer';
+  const page = variant === 'page';
   const scroller = useRef<HTMLDivElement>(null);
   // Slice PIN (R134): the Types entries' `<Type> actions` menu (D-1392).
   const [typeMenu, setTypeMenu] = useState<{ entry: TypeEntry; anchor: HTMLElement } | null>(null);
@@ -282,7 +282,7 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
         {...(isTasks && taskCount > 0 ? { 'aria-label': t(e.label), 'aria-description': t('sidebar.tasksCount', { count: taskCount }) } : {})}
         {...(() => { const d = ROUTES.find((r) => r.id === e.id); return d && !d.status.built && d.status.due ? { 'aria-description': t('due.comingIn', { due: showDue(d.status.due) }) } : {}; })()}>
         <Icon name={e.icon} />
-        {e.kbd ? (
+        {e.kbd && !page ? (
           <>
             <span className="entry-label">{t(e.label)}</span>
             <kbd>{keysOf(e.kbd)}</kbd>
@@ -305,10 +305,10 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
     ) : a;
   };
   return (
-    <nav className="sidebar" aria-label={t('frame.sidebar')}>
+    <nav className="sidebar" aria-label={t(page ? 'phone.drawer' : 'frame.sidebar')}>
       <div className="sidebar-scroll" ref={scroller}>
         {/* D-759 (boards Main, TagsAll): a filled `New object` button and the `Search` icon button on one row. */}
-        {!drawer && <div className="sidebar-top">
+        {!page && <div className="sidebar-top">
           <button tabIndex={0} type="button" className="sidebar-new" aria-label={t('cmd.newObject')} data-command="object.new" onClick={(e) => { e.currentTarget.focus(); onNewObject(e.currentTarget); }}>
             <Icon name="plus" size={14} />
             <span className="entry-label">{t('cmd.newObject')}</span>
@@ -331,15 +331,15 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
           )}
         </div>
         {/* Slice PIN (R132, D-1375): Pinned between the top group and Types. */}
-        <PinnedSection route={route} types={types} onGo={onOpenPinned ?? onGo} collapsed={pinnedCollapsed} onCollapse={(c) => onPinnedCollapse?.(c)} readOnly={drawer} />
+        <PinnedSection route={route} types={types} onGo={onOpenPinned ?? onGo} collapsed={pinnedCollapsed} onCollapse={(c) => onPinnedCollapse?.(c)} readOnly={page} />
         <div className="section-head">
           <span>{t('frame.types')}</span>
-          {!drawer && <button tabIndex={0} type="button" className="icon-button small" aria-label={t('frame.newType')} title={t('frame.newType')} data-command="type.new"
+          {!page && <button tabIndex={0} type="button" className="icon-button small" aria-label={t('frame.newType')} title={t('frame.newType')} data-command="type.new"
             onClick={(e) => { e.currentTarget.focus(); onNewType(); }}>
             <Icon name="plus" size={14} />
           </button>}
         </div>
-        <ul className="types" aria-label={t('frame.types')} role={drawer ? 'list' : undefined}>
+        <ul className="types" aria-label={t('frame.types')} role={page ? 'list' : undefined}>
           {types.map((e) => {
             const current = route.id === 'type/<type>' && route.param === e.key;
             return (
@@ -349,13 +349,13 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
                   tabIndex={0}
                   className={`entry type-entry ${current ? 'current' : ''}`}
                   aria-current={current ? 'page' : undefined}
-                  aria-label={drawer ? undefined : t('frame.typeEntry', { plural: e.plural, count: e.count })}
+                  aria-label={page ? undefined : t('frame.typeEntry', { plural: e.plural, count: e.count })}
                   aria-description={!e.defined ? t('frame.noTypeDefinition') : e.invalid ? t('frame.invalidType') : undefined}
                   data-command={`goto.type:${e.key}`}
                   data-type={e.key.normalize('NFC')}
                   style={{ ['--type' as string]: `var(--type-${e.color || 'gray'})` }}
                   onClick={(ev) => { ev.preventDefault(); onGo({ id: 'type/<type>', param: e.key }); }}
-                  {...(drawer ? {} : {
+                  {...(page ? {} : {
                     onContextMenu: (ev: React.MouseEvent<HTMLAnchorElement>) => { ev.preventDefault(); setTypeMenu({ entry: e, anchor: ev.currentTarget }); },
                     onKeyDown: (ev: React.KeyboardEvent<HTMLAnchorElement>) => { if (ev.key === 'F10' && ev.shiftKey) { ev.preventDefault(); setTypeMenu({ entry: e, anchor: ev.currentTarget }); } },
                     ...(typePinnable(e.key) ? pinDragSource({ request: { kind: 'type', key: e.key }, label: e.plural, icon: typeIconName(e.key, e.icon), color: e.color }) : {}),
@@ -381,7 +381,7 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
         )}
         <SidebarTags route={route} onGo={onGo} />
         <SidebarQueries route={route} onGo={onGo} />
-        {drawer ? (
+        {page ? (
           <div className="sidebar-group">
             <a tabIndex={0} href="#" className={`entry ${route.id === 'settings' || route.id.startsWith('settings/') ? 'current' : ''}`}
               aria-current={route.id === 'settings' ? 'page' : undefined} data-command="goto.settings"
@@ -392,7 +392,7 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
           </div>
         ) : <div className="sidebar-group">{BOTTOM.map(link)}</div>}
       </div>
-      <LogoMenu onAbout={onAbout} onSettings={() => onGo({ id: drawer ? 'settings' : 'settings/appearance' })} drawer={drawer} />
+      <LogoMenu onAbout={onAbout} onSettings={() => onGo({ id: page ? 'settings' : 'settings/appearance' })} phone={page} />
     </nav>
   );
 }

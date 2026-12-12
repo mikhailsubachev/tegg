@@ -1,5 +1,7 @@
 # Contract: The phone layout and reading (slice AND-2)
 
+> §7, §8.2, §8.3, §8.5, §9.8, §10, §11 are amended by [android-menu.md](android-menu.md) (D-3120…D-3131, 2026-12-12).
+
 **Status: accepted, 2026-11-22** (owner: "Accept all"; CP-1…CP-16 → D-2429…D-2444).
 
 Public interfaces of slice AND-2, for the test author (D-61) and the build. ACs: `docs/acceptance/android-phone.md`
