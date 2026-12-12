@@ -823,7 +823,8 @@ export function GraphPanel(p: GraphPanelProps) {
           <GraphFilters {...filterProps} variant="popover" allRef={allRef} />
         </div>
       )}
-      <div ref={canvasBox} className="graph-panel-canvas" data-graph-canvas="">
+      {/* §21.6: the canvas box is the laid-out width (the panel's width less 28 px), so its centre is the layout's. */}
+      <div ref={canvasBox} className="graph-panel-canvas" data-graph-canvas="" style={canvasW > 0 ? { width: canvasW, alignSelf: 'flex-start' } : undefined}>
         {showCanvas && (
           <GraphCanvas model={model!} positions={positions} size={size!} layoutSize={laidSize ?? undefined} view={view} onView={setView} scale="panel"
             svgAttrs={layoutAttrs(laidInfo)}
