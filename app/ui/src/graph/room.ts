@@ -145,7 +145,7 @@ export function ringClear(ring: Footprint[], rx: number, ry: number, centre?: Fo
  *  doesn't hold even at `max`. `test` is monotone. */
 function smallest(lo: number, max: number, test: (r: number) => boolean): number | null {
   if (test(lo)) return lo;
-  let a = lo, b = Math.max(lo * 2, lo + 1);
+  let a = lo, b = Math.min(max, Math.max(lo * 2, lo + 1)); // never past `max` (D-3068)
   while (!test(b)) {
     if (b >= max) return null;
     a = b; b = Math.min(max, b * 2);
