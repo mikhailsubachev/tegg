@@ -7,6 +7,9 @@ import { markMode, markSize, shapeOf, type MarkMode, type Shape } from './marks'
 import type { EdgeKindDto, GraphEdgeDto, GraphNodeDto, GraphResultDto, GraphWayDto, NodeIdDto } from './types';
 
 /** `objectId` when present, else the sort key (§4): a renamed node keeps its place and its selection. */
+/** Slice GT (R262, D-3141): every view asks `graph_neighbourhood` for at most this many objects. */
+export const GRAPH_DRAWN_MAX = 1000;
+
 export type NodeKey = string;
 export type SizeStep = 'centre' | 'default' | 'small' | 'medium' | 'large';
 export type ModelNode = {

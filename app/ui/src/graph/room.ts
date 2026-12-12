@@ -203,3 +203,11 @@ export function ringRadii(room: Rect, ring: Footprint[], deeper: boolean,
   }
   return { r, capX, capY, rx, ry };
 }
+
+/** Slice GT (R263, D-3143; contract v1-graph §22.4): above LARGE_FROM drawn nodes the drawing gets AREA_PER_NODE px² each. */
+export const LARGE_FROM = 150, AREA_PER_NODE = 1500;
+
+/** The area the graph of `n` nodes is laid out on, about the canvas's centre. Stub: the canvas itself. */
+export function drawingArea(_n: number, size: { width: number; height: number }): { width: number; height: number } {
+  return size;
+}
