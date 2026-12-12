@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.415, for review                                            |
+| **Document status** | Draft v1.430, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -361,6 +361,7 @@
 | v1.413  | 2026-12-12 | The Drive sync property test (FR-SYN-20 AC-14) follows a file a cut run moved: D-3071 |
 | v1.414  | 2026-12-12 | Quick ⌥↑ / ⌥↓ presses on a Task option keep every step: D-3072 |
 | v1.415  | 2026-12-12 | The phone's Back test waits for the restored scroll position: D-3073 |
+| v1.430  | 2026-12-12 | Android v0.14.0 feedback (navigation, Search; `docs/feedback/android-v0140-navigation.md`): D-3120…D-3124; draft ACs `docs/acceptance/android-menu.md` |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2960,6 +2961,11 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3071 | A file that a cut sync run moved keeps its sync record in FR-SYN-20 AC-14's test (owner, 2026-12-12: "Yes, approve"; refines D-2789 (2)) | Seed 349018490, case 80: a Drive file is edited and moved, a cut run moves the phone's copy but stops before the download, and the next run replaces it with the newer bytes. The test keyed the phone's records by path, so it took the old synced bytes for a phone edit that was lost. A phone file that still holds its Drive file's last synced bytes, at the path where Drive has it, now counts as unchanged. The engine was right and isn't changed; the replaced version stays in Drive's revisions |
 | D-3072 | ⌥↑ / ⌥↓ on a status or priority option of Task moves it one place per press, however quickly they come (bug fix under FR-TSK-02 AC-2, FR-TSK-03 AC-2; found through the flaky `fr_tsk_03_ac2_priority_options`) | Each step was worked out from the options on screen, which changed only when the file was written, so quicker presses were lost. The new order is now drawn at once, as an attribute's move is; each press still writes one op. Regression test: `app/webkit/bug_d3072_fr_tsk_03_quick_option_moves_keep_every_step.test.ts` |
 | D-3073 | FR-NAV-03 AC-21's test reads the Links tab's scroll position once it settles, within 1 s (owner, 2026-12-12: "Yes, approve"; as FR-LNK-01 AC-30's test, D-3066) | The app restores the position over a few frames after Back and the test read it at once, so it failed and passed on a retry in two gate runs. The app isn't changed |
+| D-3120 | The phone's navigation is centred (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | The bottom bar's four items share its whole width (AND-5a's fifth column was left behind by D-3041: a bug); the note's tabs are centred between `Back` and `More actions` |
+| D-3121 | The menu is the phone app's home: a full-screen page (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | The drawer of D-2409 / RA10 becomes the route `menu`, with the same content, opened by the bottom bar's first item. The drawer goes. Not the dropped Home page of D-800. Phone only |
+| D-3122 | Opening and Back on the phone (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | The app still opens on the last note; Back from the first page opens the Menu page, and Back there leaves the app. Amends D-2400 (Back with no earlier entry) |
+| D-3123 | Back retraces a note's tabs (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | System Back on a note shows the tab before, step by step, then leaves the note. Reverses D-3055's "system Back on any tab leaves the note" and "Back after the outline's jump doesn't return to the outline"; restoring the tab on Back to a note stays |
+| D-3124 | Search on the phone follows boards `Mobile` N7 and `Mobile2` N19 (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | Rounded field over the whole app bar, filters as chips, two-line rows with dividers. The matched words stay highlighted; the rows have no date and no tag chips. Amends D-1200…D-1222 and D-2412 for the phone |
 
 ---
 
@@ -3394,7 +3400,7 @@ In `Meetings/2026-10-07 Weekly Sync.md` the original paragraph becomes `![[Send 
 | FR-UX-01 | Visual style: **modern, minimal, spacious**. Generous whitespace, one readable content column, restrained color (type colors as accents only), native-feeling macOS window chrome.            | M                             |
 | FR-UX-02 | Layout: left sidebar (navigation), center editor, optional right panel (backlinks/graph/outline, D-127). Both side panels are collapsible; there is a "focus mode" that hides all chrome. | M                             |
 | FR-UX-03 | **Keyboard-first**: every action is reachable without the mouse (command palette + shortcuts). The phone layout has no palette; every action there is a touch control that runs a registered command (D-2405).                                                                                                | M                             |
-| FR-UX-04 | Responsive layout that scales down to tablet/phone widths (prepares for mobile, D-02). Touch targets ≥ 44 pt in components that will be shared with mobile. The phone layout has an app bar and a five-item bottom bar: `Menu`, `Search`, `New`, `Graph`, `Today` (D-2833, D-3003). | M                             |
+| FR-UX-04 | Responsive layout that scales down to tablet/phone widths (prepares for mobile, D-02). Touch targets ≥ 44 pt in components that will be shared with mobile. The phone layout has an app bar and a four-item bottom bar: `Menu`, `Search`, `New`, `Today` (D-3041), centred (D-3120); `Menu` is a page, the root of the app (D-3121). | M                             |
 | FR-UX-05 | Light and dark themes with equal quality.                                                                                                                                                     | M                             |
 | FR-UX-06 | Empty states that guide the user (empty inbox, new type with no objects, no backlinks).                                                                                                       | M                             |
 | FR-UX-07 | Non-blocking progress for long operations (indexing, import, schema change) with cancel where safe.                                                                                           | M                             |
