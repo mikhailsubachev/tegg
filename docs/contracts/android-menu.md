@@ -22,13 +22,14 @@ reset(root: Route, then?: Route): void;
 - Landing (start, another vault, `__TEGG_ROUTE__`): `reset({ id: 'menu' }, landing)`. The landing is `vault_last`'s note, else `menu`.
 - `Menu` (the bottom bar, the command `phone.menu`): on another route, the leave rules of `go` (flush, commit), then `reset({ id: 'menu' })`
   and the page at its top. On `menu`: `main` scrolls to 0; nothing else.
+- Opening a vault: `reset({ id: 'menu' })` at once, so a page opened before the landing has the root under it too.
 - Everything else pushes as before. `canBack()` is false exactly when only the root is left.
 
 ## 3. The frame
 
 - The drawer (`Drawer.tsx`, `.phone-drawer*`, `phone.drawer`'s dialog) is removed.
-- `header.phone-appbar`: `Back` while `canBack()`, except on `search` (D-3128). On `menu` the title slot holds `VaultSwitcher`
-  (`button "Vault: <name>. Switch vault"`, `data-command="vault.switch"`).
+- `header.phone-appbar`: `Back` while `canBack()`, except on `search` (D-3128). On `menu` the title slot is empty
+  and hidden, and `VaultSwitcher` takes its place (`button "Vault: <name>. Switch vault"`, `data-command="vault.switch"`).
 - `main` on `menu`: `h1.sr-only` `Menu` (the shared heading ref), then `nav[aria-label="Navigation"]`: the `Sidebar` component in
   `variant="page"` with the entries, commands and data attributes the drawer variant had (`goto.inbox`, `daily.today`,
   `sidebar.pinned.*`, `app.logoMenu`, …). `main` is the only scroller; the version button is the last row. No shortcut hints.
@@ -59,7 +60,7 @@ export function trailBack(trail: readonly NoteTab[]): { tab: NoteTab; trail: Not
 - Every tab selection goes through `trailAfter` (a tap, a command, the outline's jump, `Show source`). The Links sub-tabs don't.
 - `noteTabHooks.back(): boolean` takes a step with the leave rules of a tab tap (android-note-tabs §4.2: commit a composition, commit a
   property, hide the keyboard), without adding to the trail. The shown page's `h1` gets the focus, and its scroll position stays.
-- The outline's jump keeps the Note tab's position from before it: Back to `Outline`, then Back to `Note` shows that position.
+- The outline's jump keeps the Note tab's position from before it; Back to `Outline` puts it back, so the next Back to `Note` shows it.
 
 ## 6. Search
 

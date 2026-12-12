@@ -11,6 +11,8 @@ See [README](README.md) for conventions. Slice **AND-3 "Editing and creating"** 
 - pinning and moving one note to the trash (D-2406, AP-2079);
 - the first released APK (D-2042, D-2043).
 
+**Changed, 2026-12-12 (D-3120…D-3132, [android-menu.md](android-menu.md)):** "the drawer" here is now the Menu page.
+
 **Status: approved, 2026-11-24** (owner: "Accept all proposals"). AP-2065…AP-2090 (end of this file) are decided as proposed (D-2500…D-2525, BRD v1.320). A criterion that names an AP follows its **proposal**. The names used here (`phone-edit/`, the `edit.*` ids, the `phone.edit.*` keys, the test IME, the recovery folder) are proposals for the contract `docs/contracts/android-edit.md`, written after approval.
 
 **Sources of the screens.** The owner's board `Mobile`, section 3 (E1 editing with the bar, E2 link completion, E3 New object, E4 changed on another device) and its "to decide" list ("Properties … editable there in AND-3?", "Merge on the phone: a banner … or the Conflicts page?"). The proposal board `Mobile2` is not available; D-2410 and D-2413 name its E9 and E10, so nothing here relies on them. Board text is design input only.

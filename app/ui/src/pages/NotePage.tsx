@@ -379,19 +379,19 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     if (focus === 'tab') document.getElementById(`note-tab-${k}`)?.focus();
     else if (focus === 'page') root.current?.querySelector<HTMLElement>(`[data-note-panel="${k}"] h1`)?.focus({ preventScroll: true });
   };
-  /** android-menu §5 (D-3123, D-3127): Back shows the tab before this one. Back to Note from before an outline jump puts
-   *  the Note tab where it was then. */
+  /** android-menu §5 (D-3123, D-3127): Back shows the tab before this one. Undoing an outline jump (Back to
+   *  Outline) puts the Note tab where it was before the jump. */
   const tabBack = (): boolean => {
     const step = trailBack(noteTabsRef.current.trail);
     if (!step) return false;
-    selectTab.current(step.tab, 'page', step.trail);
     const cur = noteTabsRef.current;
-    const undone = step.tab === 'note' ? cur.jumps?.find((j) => j.at > step.trail.length) : undefined;
+    const undone = cur.jumps?.find((j) => j.at > step.trail.length);
     if (undone) {
       const sec = root.current?.querySelector<HTMLElement>('section[data-note-panel="note"]');
       if (sec) sec.scrollTop = undone.scroll;
       saveTabs({ ...cur, jumps: cur.jumps!.filter((j) => j.at <= step.trail.length), scroll: { ...cur.scroll, note: undone.scroll } });
     }
+    selectTab.current(step.tab, 'page', step.trail);
     return true;
   };
   const selectLinks = (sub: LinksSub) => {

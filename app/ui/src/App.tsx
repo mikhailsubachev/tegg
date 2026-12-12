@@ -503,6 +503,8 @@ export function App() {
     setChooser(null);
     setRoute(null);
     history.current.clear(); // another vault: a new history (AC-7)
+    // The phone's root is there before the landing, which a page opened meanwhile replaces (D-3121, bug 199).
+    if (isPhone()) history.current.reset({ id: 'menu' });
     pendingFocus.current = true;
     headingFocus.current = false;
     // The landing page shows with the sidebar's types and counts (3D: the panel needs the type definitions).
@@ -1008,8 +1010,8 @@ export function App() {
   const panelFits = panelRoom >= PANEL_MIN;
   const showSidebar = ui.sidebarOpen && !focusMode;
   const showPanel = isObject && ui.rightPanel.open && panelFits && !focusMode;
-  /** 6A: Move to trash for the current route (FR-HIS-01 AC-1, AC-3): a note page saves first and goes Back (or to the
-   *  Inbox); the Trash page asks to delete the focused row; elsewhere the focused row or card with a `data-path`. */
+  /** 6A: Move to trash for the current route (FR-HIS-01 AC-1, AC-3): a note page saves first and goes Back (with no
+   *  earlier page, to the Inbox or the phone's Menu page); the Trash page asks to delete the focused row; elsewhere the focused row or card with a `data-path`. */
   const trashHere = async () => {
     if (route?.id === 'trash') { trashCommand.current?.('delete'); return; }
     if (route?.id === 'inbox') { inboxCommand.current?.('inbox.trash'); return; }
@@ -1022,7 +1024,8 @@ export function App() {
       const r = await moveToTrash([item], { onUndone: () => { if (back) void go(back); } });
       if (r.conflicts.length) { api.reload(); return; }
       if (!r.moved.length) return;
-      if (history.current.canBack()) actions.back(); else void go({ id: 'inbox' });
+      // `step`, not `actions.back`: the phone's Back would first show another tab of the trashed note.
+      if (history.current.canBack()) void step('back'); else void go({ id: isPhone() ? 'menu' : 'inbox' });
       return;
     }
     const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('main [data-path]');
