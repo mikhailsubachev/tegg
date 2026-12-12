@@ -80,7 +80,7 @@ for (const size of [FRAME, SMALL]) {
 
     // (1) Depth 2: 10 px dots in the colours of AC-9 (2), no icon.
     page = await browser.newPage();
-    core = await openAt(page, size, 2, 19);
+    core = await openAt(page, size, 2, 21);
     for (const k of D2_TAGS) {
       const m = await tagMark(page, k, canvasBox(page)), w = await want(page, COLOUR[k]);
       if (m?.element !== 'circle' || !near(m.w, 10, 0.5) || m.fill !== w.mark || m.icons.length !== 0) bad.push(`(1) d2 #${k}: a 10 px dot in ${COLOUR[k] ?? 'neutral'} without an icon (${JSON.stringify(m && { el: m.element, w: m.w, fill: m.fill, icons: m.icons.length })})`);
@@ -121,7 +121,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`fr_ux_05_ac39_tag_nodes_in_both_themes_phone_${theme}`, async ({ browser }) => {
     test.setTimeout(120_000);
     const bad: string[] = [];
-    for (const [depth, n] of [[1, 10], [2, 19]] as const) {
+    for (const [depth, n] of [[1, 10], [2, 21]] as const) {
       const page = await browser.newPage();
       await openAt(page, FRAME, depth, n, { theme });
       const at = canvasBox(page);

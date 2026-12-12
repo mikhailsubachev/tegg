@@ -38,8 +38,8 @@ const R112: [string, string][] = [
   // Slice GP (R256; D-2915): `graph.preview.empty`, `graph.preview.emptyNote` are removed (AC-Test-Change, approved by the owner).
   ['graph.centerHere', 'Center graph here'], ['graph.noLinks', 'No links yet'], ['graph.noLinks.canvas', 'Local graph: {title} has no links'],
   ['graph.showAllTypes', 'Show all types'], ['graph.loading', 'Building the graph…'],
-  ['graph.tooMany', '{count} objects at depth {depth}.'], ['graph.tooMany.showing', 'Showing the {shown} most connected.'],
-  ['graph.tooMany.over', 'Too many to show at once: choose a lower depth or filter types.'], ['graph.shownAll', 'Showing all {count} objects.'],
+  // Slice GT (R262, D-3141; v1-graph §22.3): one line above 1,000 objects; the banner's keys are in GT_UNUSED.
+  ['graph.capped', 'Showing {shown} of {count} · most connected first'],
   ['graph.lowerDepth', 'Depth {depth} · {count}'], ['graph.filterTypes', 'Filter types…'], ['graph.showAll', 'Show all'],
   ['graph.deleted', 'This object was deleted'], ['graph.deleted.trash', '“{title}” is in the trash, so there is no graph to show.'],
   ['graph.deleted.gone', '“{title}” no longer exists, so there is no graph to show.'], ['graph.back', 'Back'],
@@ -65,6 +65,10 @@ const R124_KEYS = new Set([
   'graph.connectionsCount', 'graph.a11y.name', 'graph.a11y.node', 'graph.a11y.centre', 'graph.a11y.position',
   'graph.canvas.help', 'graph.hint.hover', 'graph.hint.off', ]);
 
+/** Slice GT: the full view's old banner texts. No view shows them; the contract doesn't say whether the keys go, so they
+ * are neither required nor refused here. */
+const GT_UNUSED = new Set(['graph.tooMany', 'graph.tooMany.showing', 'graph.tooMany.over', 'graph.shownAll']);
+
 const fill = (text: string, vars: Record<string, string | number>) => text.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k]));
 
 test('nfr_oth_02_ac12_graph_strings_in_the_catalog', async () => {
@@ -85,7 +89,7 @@ test('nfr_oth_02_ac12_graph_strings_in_the_catalog', async () => {
   assert.deepEqual(bad, [], 'every R112 key with its English text (plural forms per D-133)');
   // D-1030…D-1043 (slice G2): the panel's R117 keys (`graph.panel.*`, `cmd.graph.showLocal`) come on top of R112.
   const g2 = (k: string) => k.startsWith('graph.panel.') || k === 'cmd.graph.showLocal';
-  const extra = Object.keys(en).filter((k) => (k.startsWith('graph.') || k.startsWith('cmd.graph.')) && !ALL_KEYS.has(k) && !g2(k) && !R124_KEYS.has(k));
+  const extra = Object.keys(en).filter((k) => (k.startsWith('graph.') || k.startsWith('cmd.graph.')) && !ALL_KEYS.has(k) && !g2(k) && !R124_KEYS.has(k) && !GT_UNUSED.has(k));
   assert.deepEqual(extra, [], 'G1 adds exactly the R112 keys (G2 adds R117\'s, G3 R124\'s, AP-944)');
 });
 

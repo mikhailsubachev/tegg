@@ -71,7 +71,7 @@ test('fr_grp_05_ac12_marks_and_labels_on_the_phone', async ({ browser }) => {
     page = await browser.newPage();
     await page.setViewportSize(size);
     await openPhoneGraph(page, P.plan, { viewport: size, graph: { depth: 2 } });
-    await waitNodes(page, 19);
+    await waitNodes(page, 21);
     const d2 = await markBoxes(page, canvasBox(page));
     const dots = Object.fromEntries(d2.map((b) => [b.k, b]));
     assert.ok(Math.abs(dots[nfc(P.plan)]?.w - 16) <= 0.5, `${how} d2: the centre is a 16 px dot`);
@@ -79,7 +79,7 @@ test('fr_grp_05_ac12_marks_and_labels_on_the_phone', async ({ browser }) => {
     for (const k of [P.jana, P.shrnuti, P.graf]) assert.ok(Math.abs(dots[nfc(k)]?.w - 10) <= 0.5, `${how} d2: ${k} is a 10 px dot`);
     assert.equal(await canvasBox(page).locator('[data-graph-node] [data-icon]').count(), 0, `${how} d2: no [data-icon]`);
     const es = await edgeInfos(page, canvasBox(page));
-    assert.ok(es.length === 21, `${how} d2: 21 edges`);
+    assert.ok(es.length === 24, `${how} d2: 24 edges`);
     const badEdge = es.filter((e) => e.width !== 1 || e.stroke !== muted || e.markers > 0 || !((e.tier === 'spoke' && Math.abs(e.strokeOpacity * e.opacity - 0.5) <= 0.01) || (e.tier === 'rest' && Math.abs(e.strokeOpacity * e.opacity - 0.22) <= 0.01)));
     assert.deepEqual(badEdge.map((e) => `${e.pair} ${e.tier} ${e.width} ${e.stroke} ${e.strokeOpacity}×${e.opacity}`).slice(0, 4), [], `${how} d2: spoke 0.5, rest 0.22, 1 px --muted, no arrowhead`);
     // label ranks: the centre; the selected node and its neighbours; the other depth-1 nodes; the rest
@@ -87,7 +87,7 @@ test('fr_grp_05_ac12_marks_and_labels_on_the_phone', async ({ browser }) => {
     await sleep(300);
     const ls = await graphLabels(page, canvasBox(page));
     const rank = (k: string) => ls.find((l) => l.k === nfc(k))?.rank ?? NaN;
-    const classes = [[P.plan], [P.jana, P.rozpocet, P.zapis, 'Projekty/Projekt Beta.md'].filter((k) => ls.some((l) => l.k === nfc(k))), [P.shrnuti, P.graf, P.ukol, P.den, P.recept, 'tag:účty', 'tag:nápad'], [P.vydaje, P.petr, P.smlouva, P.bez, P.chybna, 'tag:finance', 'tag:cestování', 'tag:archiv']];
+    const classes = [[P.plan], [P.jana, P.rozpocet, P.zapis, 'Projekty/Projekt Beta.md'].filter((k) => ls.some((l) => l.k === nfc(k))), [P.shrnuti, P.graf, P.ukol, P.den, P.recept, 'tag:účty', 'tag:nápad'], [P.vydaje, P.petr, P.smlouva, P.bez, P.chybna, P.faktury, P.vylet, 'tag:finance', 'tag:cestování', 'tag:archiv']];
     for (let i = 0; i + 1 < classes.length; i++) {
       // Slice GL (R260, D-2984; AC-Test-Change approved by the owner): tag nodes rank like every node (D-3036 BP-6's
       // exemption goes).
@@ -131,7 +131,7 @@ test('fr_ux_08_ac39_talkback_names_every_node', async ({ browser }) => {
   assert.equal(n1[0]?.name, 'Plán čtvrtletí, Page, 9 connections, centre of the graph', 'Plán\'s name');
   assert.equal(n1[9]?.key, nfc(P.ukol), 'Úkol is 10th at depth 1');
   await (await must(depthIn(controlDepth(page), 2), 'depth 2')).click();
-  await waitNodes(page, 19);
+  await waitNodes(page, 21);
   const n2 = await nodeNames(page);
   assert.equal(n2[10]?.key, nfc(P.jana), 'Jana is 11th at depth 2');
   assert.equal(n2[10]?.name, 'Jana Nováková, Osoba, 3 connections, 2 steps from the centre', 'Jana\'s name');
@@ -149,7 +149,7 @@ const focusedText = (page: Page) => page.evaluate(() => { const a = document.act
 
 test('fr_ux_08_ac40_activation_selects_and_focuses_the_sheet', async ({ page }) => {
   const core = await openPhoneGraph(page, P.plan, { graph: { depth: 2 } });
-  await waitNodes(page, 19);
+  await waitNodes(page, 21);
   const bare = (k: string) => page.evaluate((key) => {
     const g = [...document.querySelectorAll('[data-graph-node]')].find((e) => (e.getAttribute('data-path') ?? '').normalize('NFC') === key) as HTMLElement | undefined;
     if (!g) return false;
@@ -220,7 +220,7 @@ test('fr_ux_05_ac36_graph_on_the_phone_in_both_themes', async ({ browser }) => {
     await waitNodes(page, 10);
     await check(page, 'Plán d1');
     await (await must(depthIn(controlDepth(page), 2), 'depth 2')).click();
-    await waitNodes(page, 19);
+    await waitNodes(page, 21);
     await tapNode(page, P.rozpocet);
     await must(previewSheet(page), 'the sheet');
     await check(page, 'Plán d2, Rozpočet selected');
@@ -231,9 +231,9 @@ test('fr_ux_05_ac36_graph_on_the_phone_in_both_themes', async ({ browser }) => {
     assert.equal(await presetButton(page).count(), 0, 'no preset button');
     await page.close();
     page = await browser.newPage();
-    await openPhoneGraph(page, HUB.rozcestnik, { theme, hub: true, graph: { depth: 2 } });
-    await must(banner(page), 'the banner', 8000);
-    await check(page, 'Rozcestník d2 with its banner');
+    await openPhoneGraph(page, HUB.rozcestnik, { theme, hub: true, graph: { depth: 3 } }); // slice GT: the banner shows above 1,000
+    await must(banner(page), 'the banner', 12_000);
+    await check(page, 'Rozcestník d3 with its banner');
     await page.close();
     for (const [path, how, prep] of [
       [P.osamela, 'No links yet', null], [P.plan, 'all hidden', { hiddenTypes: ['page', 'task', 'quick-note', 'daily-note', 'cesta', 'osoba', 'projekt', 'schůzka', 'image', 'pdf', 'tag', 'recept'] }],
@@ -285,8 +285,8 @@ test('nfr_oth_02_ac34_graph_strings_on_the_phone', async ({ browser }) => {
   assert.equal(await presetButton(page).count(), 0, 'no preset button');
   await page.close();
   page = await browser.newPage();
-  await openPhoneGraph(page, HUB.rozcestnik, { prelude: pseudoLocale, hub: true, graph: { depth: 2 } });
-  await must(banner(page), 'the banner', 8000);
+  await openPhoneGraph(page, HUB.rozcestnik, { prelude: pseudoLocale, hub: true, graph: { depth: 3 } });
+  await must(banner(page), 'the banner', 12_000);
   await wrapped(page, 'the banner');
   await page.close();
   for (const path of [P.osamela, 'Pages/Neexistuje.md']) {
@@ -430,7 +430,7 @@ test('fr_sto_07_ac20_graph_state_in_private_storage', async ({ page }) => {
   const core = await openPhoneGraph(page, P.plan, { presets: 'valid', second: true });
   await waitNodes(page, 10);
   await (await must(depthIn(controlDepth(page), 2), 'depth 2')).click();
-  await waitNodes(page, 19);
+  await waitNodes(page, 21);
   await (await must(filtersButton(page), 'Filters')).click();
   // Slice GP (FR-STO-07 AC-20 changed to AC-21; D-2914; AC-Test-Change approved by the owner): no preset; untick Tags.
   await (await must(typeBox(page, 'Tags'), 'the Tags checkbox')).click();

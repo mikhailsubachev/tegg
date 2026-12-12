@@ -136,8 +136,8 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot', async () => {
       }
     }
   }
-  // (2) Plán at depths 2 (19 drawn) and 3 (22): every tag node a 10 px dot.
-  for (const [depth, count, keys] of [[2, 19, ['účty', 'nápad', 'finance', 'cestování', 'archiv']], [3, 22, TAGS6]] as const) {
+  // (2) Plán at depths 2 (21 drawn) and 3 (23): every tag node a 10 px dot.
+  for (const [depth, count, keys] of [[2, 21, ['účty', 'nápad', 'finance', 'cestování', 'archiv']], [3, 23, TAGS6]] as const) {
     for (const sc of ['full', 'panel'] as const) {
       const vm = await model(await walk(P.plan, depth), true, sc);
       if (vm.nodes.length !== count) bad.push(`(2) Plán d${depth}: ${count} drawn (got ${vm.nodes.length})`);
@@ -183,11 +183,11 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot', async () => {
       }
     }
   }
-  // (6) Tags still count toward the 14 (D-2850's count): Plán d2 (14 objects, 5 tags) dots; `#účty` d2 (14) tiles.
+  // (6) Tags still count toward the 14 (D-2850's count): Plán d2 (16 objects, 5 tags) dots; `#účty` d2 (14) tiles.
   {
     const vm = await model(await walk(P.plan, 2));
     const objs = (vm.nodes as any[]).filter((n) => !isTag(n.node)).length;
-    if (objs !== 14 || tagsOf(vm).length !== 5 || call('markMode', () => mk.markMode(19)) !== 'dot' || (vm.nodes as any[]).some((n) => n.mode !== 'dot')) bad.push(`(6) Plán d2: 14 objects and 5 tag nodes, all dots (${objs}, ${tagsOf(vm).length})`);
+    if (objs !== 16 || tagsOf(vm).length !== 5 || call('markMode', () => mk.markMode(21)) !== 'dot' || (vm.nodes as any[]).some((n) => n.mode !== 'dot')) bad.push(`(6) Plán d2: 16 objects and 5 tag nodes, all dots (${objs}, ${tagsOf(vm).length})`);
     const hidden = await walk(P.plan, 2, { hiddenTypes: ['tag'] });
     if (hidden.nodes.some(isTag)) bad.push('(6) hiding the Tags type hides every tag node');
   }

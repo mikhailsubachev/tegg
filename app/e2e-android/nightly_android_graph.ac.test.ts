@@ -47,7 +47,11 @@ test('nightly_nfr_perf_11_ac5_graph_on_the_emulator', async () => {
   await openFullScreen(v);
   await eventually(() => nodeKeys(v), (k) => k.length > 0, 30_000);
   await clickDepth(v, 2);
-  assert.equal((await eventually(() => nodeKeys(v), (k) => k.length === 60, 30_000)).length, 60, 'depth 2 around the centre draws 60 nodes (the cap applied)');
+  // Slice GT (D-3141): every object up to 1,000 is drawn: as many as the core answers for the view's own request.
+  const res = await v.invoke<{ v?: { nodes?: unknown[] } }>('graph_neighbourhood', { req: { centre, depth: 2, hiddenTypes: [], cap: 1000, showAll: false } });
+  const want = res.v?.nodes?.length ?? 0;
+  assert.ok(want > 60 && want <= 1000, `graph_neighbourhood answers between 61 and 1,000 nodes (${want})`);
+  assert.equal((await eventually(() => nodeKeys(v), (k) => k.length === want, 60_000)).length, want, `depth 2 around the centre draws its ${want} nodes`);
   sh('input keyevent KEYCODE_BACK');
   await sleep(1000);
   const title = await v.eval<string>(`(document.querySelector('header[role="banner"] h1')?.innerText ?? '').trim()`);

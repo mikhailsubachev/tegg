@@ -240,13 +240,13 @@ test('fr_grp_06_ac9_panel_preview_live_and_removed_node', async ({ page }) => {
 
 test('fr_grp_06_ac9_panel_preview_live_and_removed_node_trashed', async ({ page }) => {
   const core = await openPanel(page, P.plan, { panel: { depth: 2 } });
-  await waitIn(page, 19);
+  await waitIn(page, 21);
   await clickNode(page, P.shrnuti, {}, GP(page));
   await mustPreview(page, 'Shrnutí', 'Shrnutí previewed');
   await core.renameFile(P.shrnuti, `.trash/${P.shrnuti}`);
   assert.equal(await eventually(() => anyPreviewDialog(page).count(), (c) => c === 0, LIVE), 0, 'the popover closes within 2 s');
-  const k = await waitIn(page, 15, LIVE);
-  assert.equal(k.length, 15, 'redrawn with 15 objects');
+  const k = await waitIn(page, 17, LIVE);
+  assert.equal(k.length, 17, 'redrawn with 17 objects');
   for (const gone of [P.shrnuti, P.bez, P.chybna, 'tag:archiv']) assert.ok(!k.includes(nfc(gone)), `${gone} is gone`);
   assert.deepEqual((await drawn(page, GP(page))).filter((n) => n.selected), [], 'the selection is cleared');
   assert.ok(pairOf(await drawnEdges(page, GP(page)), P.plan, P.rozpocet), 'the rest stays');

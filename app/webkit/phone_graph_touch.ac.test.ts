@@ -31,7 +31,7 @@ const dist = (p: Pt, r: ScreenRect) => Math.hypot(Math.max(r.left - p.x, 0, p.x 
 /** Opens Plán's graph at `depth` from the start route and waits for its nodes. */
 async function planAt(page: Page, depth: 1 | 2, o: Parameters<typeof openPhoneGraph>[2] = {}): Promise<PhoneHandle> {
   const core = await openPhoneGraph(page, P.plan, { ...o, graph: depth === 2 ? { depth: 2 } : undefined });
-  await waitNodes(page, depth === 2 ? 19 : 10);
+  await waitNodes(page, depth === 2 ? 21 : 10);
   await sleep(300);
   return core;
 }
@@ -74,8 +74,8 @@ test('fr_ux_04_ac14_touch_targets_in_the_graph', async ({ browser }) => {
   // the banner's Filters
   page = await browser.newPage();
   await page.setViewportSize(SMALL);
-  await openPhoneGraph(page, HUB.rozcestnik, { viewport: SMALL, hub: true, graph: { depth: 2 } });
-  await must(banner(page), 'the banner', 8000);
+  await openPhoneGraph(page, HUB.rozcestnik, { viewport: SMALL, hub: true, graph: { depth: 3 } }); // slice GT: the banner shows above 1,000
+  await must(banner(page), 'the banner', 12_000);
   await small(page, 'the banner', banner(page));
   await page.close();
   // Slice AND-6 (FR-UX-04 AC-14 as changed, D-3041): the empty page's Search is gone (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
@@ -198,7 +198,7 @@ async function compareLayout(page: Page, core: PhoneHandle, what: string) {
 
 test('fr_grp_01_ac64_mac_layout_at_phone_size', async ({ browser }) => {
   test.setTimeout(120_000);
-  for (const [path, depth, n, hub] of [[P.plan, 1, 10, false], [P.plan, 2, 19, false], [HUB.rozcestnik, 2, 60, true]] as const) {
+  for (const [path, depth, n, hub] of [[P.plan, 1, 10, false], [P.plan, 2, 21, false], [HUB.rozcestnik, 2, 161, true]] as const) {
     const page = await browser.newPage();
     const core = await openPhoneGraph(page, path, { hub, graph: depth === 2 ? { depth: 2 } : undefined });
     await waitNodes(page, n, 8000);
@@ -249,7 +249,7 @@ test('fr_grp_03_ac11_tap_selects_and_shows_the_sheet', async ({ browser }) => {
     assert.ok(await sheetShows(page, 'Rozpočet 2027'), `${how}: the preview sheet shows Rozpočet`);
     const s = await selection(page);
     assert.deepEqual(s.selected, [nfc(P.rozpocet)], `${how}: data-selected on Rozpočet`);
-    assert.deepEqual([s.highlightedEdges, s.dimmedNodes, s.dimmedEdges], [6, 12, 15], `${how}: 6 edges highlighted, 12 nodes and 15 edges dimmed`);
+    assert.deepEqual([s.highlightedEdges, s.dimmedNodes, s.dimmedEdges], [6, 14, 18], `${how}: 6 edges highlighted, 14 nodes and 18 edges dimmed`);
     const op = await canvasBox(page).locator('[data-graph-node][data-dimmed="true"]').first().evaluate((e) => { let o = 1; for (let x: Element | null = e; x && x.tagName.toLowerCase() !== 'svg'; x = x.parentElement) o *= Number(getComputedStyle(x).opacity || '1'); return Math.round(o * 100) / 100; });
     assert.equal(op, 0.25, `${how}: dimmed at 0.25`);
     assert.ok(await routeIs(page, core, graphRoute(P.plan), 300), `${how}: no route change`);

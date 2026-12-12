@@ -64,8 +64,8 @@ test('fr_ux_08_ac13_panel_node_descriptions', async ({ page }) => {
     assert.equal((await drawn(page, GP(page))).find((n) => n.key === nfc(k))?.name, name, `${k}: the name stays \`${name}\``);
   }
   assert.equal(await description(pCanvas(page)), 'Use the arrow keys to move between nodes.', 'the canvas\'s description (graph.md R246, AP-2269)');
-  await chooseDepth(page, 2, 19);
-  assert.equal(await pNodeDescription(page, P.jana), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 19.', 'Jana at depth 2');
+  await chooseDepth(page, 2, 21);
+  assert.equal(await pNodeDescription(page, P.jana), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 21.', 'Jana at depth 2');
   await chooseDepth(page, 1, 10);
   await openPopover(page); // D-2937 BP-17: `Filters` opens before a type is ticked
   await click(pTypeBox(page, 'Tags'), 'hide Tags');

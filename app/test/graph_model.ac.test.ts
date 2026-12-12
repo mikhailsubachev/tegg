@@ -54,9 +54,9 @@ test('fr_grp_07_ac2_three_steps_by_vault_degree_steps', async () => {
   const r = scenario('plan-d2');
   const mod = m.buildModel(r, { sizeByLinks: true });
   const steps = Object.fromEntries((mod.nodes as any[]).map((n) => [n.sortKey, [n.step, n.size]]));
-  assert.equal(Object.keys(steps).length, 19, 'every node');
+  assert.equal(Object.keys(steps).length, 21, 'every node');
   for (const [k, v] of Object.entries(steps)) {
-    // Slice GR-1 (R242, D-2851): sizes from marks.ts; 19 drawn nodes are dots (16 / 14 / 10; a pill's box is its own).
+    // Slice GR-1 (R242, D-2851): sizes from marks.ts; 21 drawn nodes are dots (16 / 14 / 10; a pill's box is its own).
     const want = k === PLAN.normalize('NFC') ? ['centre', 16]
       : ['Projekty/Rozpočet 2027.md', 'Schůzky/Zápis z porady.md'].includes(k) ? ['medium', 14] : ['small', 10];
     assert.deepEqual(v, want, `${k}`);
@@ -88,7 +88,7 @@ test('fr_grp_06_ac3_connection_in_words', async () => {
 test('fr_grp_01_ac15_cap_keeps_the_most_connected_150_heading_text', async () => {
   const m = await model();
   assert.equal(m.headingCount(scenario('plan-d1')), '10 objects', 'Plán d1');
-  assert.equal(m.headingCount(scenario('plan-d2')), '19 objects', 'Plán d2');
+  assert.equal(m.headingCount(scenario('plan-d2')), '21 objects', 'Plán d2');
   assert.equal(m.headingCount(scenario('osamela-d1')), '1 object', 'one object (plural forms, D-133)');
   const nodes = scenario('plan-d3').nodes;
   const capped = { ...scenario('plan-d3'), nodes: Array.from({ length: 150 }, (_, i) => nodes[i % nodes.length]), total: 161, unfiltered: 161, truncated: true };
@@ -98,7 +98,7 @@ test('fr_grp_01_ac15_cap_keeps_the_most_connected_150_heading_text', async () =>
 test('fr_grp_02_ac2_hidden_types_are_not_walked_hidden_status', async () => {
   const m = await model();
   assert.equal(m.hiddenText(scenario('plan-a-tags-type-off-d1')), '2 hidden', 'Tags off, depth 1');
-  assert.equal(m.hiddenText(scenario('plan-b-tags-type-off-d2')), '5 hidden', 'Tags off, depth 2');
+  assert.equal(m.hiddenText(scenario('plan-b-tags-type-off-d2')), '7 hidden', 'Tags off, depth 2');
   assert.equal(m.hiddenText(scenario('plan-c-projekty-off-d2')), '3 hidden', 'Projekty off, depth 2');
   assert.equal(m.hiddenText(scenario('plan-d1')), null, 'absent when 0 (R109)');
 });

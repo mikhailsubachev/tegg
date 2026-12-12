@@ -121,7 +121,7 @@ test('fr_grp_01_ac14_depth_defaults_to_one_and_is_remembered', { timeout: 300_00
     const d = await launch(c, graphRoute(PLAN));
     assert.ok(await textShown(d, '10 objects', 3000), 'depth 1 by default: 10 objects');
     await (await needInGroup(d, 'Depth', '2')).click();
-    assert.ok(await textShown(d, '19 objects', 3000), 'depth 2: 19 objects');
+    assert.ok(await textShown(d, '21 objects', 3000), 'depth 2: 21 objects');
     assert.ok(await waitFor(() => full(c.sup, c.vault)?.depth === 2, 3000), 'ui-state.json: graph.full.depth 2 under the vault\'s NFC path (D-993)');
     await end(d);
     c.d = undefined;
@@ -228,8 +228,9 @@ test('fr_syn_06_ac38_graph_tour_writes_nothing', { timeout: 900_000 }, async () 
       const di = await launch({ ...c, log: join(c.base, `perf-${i}.jsonl`) } as Ctx, route);
       c.d = di;
       if (route.includes('Rozcestník')) {
-        await (await needInGroup(di, 'Depth', '2')).click();
-        await (await need(di, 'Show all', 5000)).click();
+        // Slice GT (D-3141): no `Show all`; above 1,000 objects the line offers the lower depth.
+        await (await needInGroup(di, 'Depth', '3')).click();
+        await (await need(di, 'Depth 2 · 161', 10_000)).click();
         await sleep(500);
       }
       await end(di);

@@ -297,8 +297,8 @@ test('fr_ux_08_ac1_node_descriptions_and_positions', async ({ page }) => {
     assert.equal(await nodeDescription(page, k), desc, `${k}: ${desc}`);
   }
   await click(depthBtn(page, 2), 'depth 2');
-  await waitDrawn(page, 19);
-  assert.equal(await nodeDescription(page, P.jana), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 19.', 'Jana at depth 2');
+  await waitDrawn(page, 21);
+  assert.equal(await nodeDescription(page, P.jana), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 21.', 'Jana at depth 2');
   await click(depthBtn(page, 1), 'depth 1');
   await click(typeBox(page, 'Tags'), 'hide Tags');
   await waitDrawn(page, 8);

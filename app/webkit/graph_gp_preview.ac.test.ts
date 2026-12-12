@@ -110,7 +110,7 @@ test('fr_grp_01_ac73_canvas_takes_the_column_width_narrow', async ({ page }) => 
 
 test('fr_grp_03_ac14_full_view_click_selects_and_opens_the_popover', async ({ page }) => {
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
-  await waitDrawn(page, 19);
+  await waitDrawn(page, 21);
   const n0 = (await core.calls()).length;
   await clickNode(page, P.rozpocet);
   assert.deepEqual(await selectedKeys(page), [nfc(P.rozpocet)], '(1) data-selected on Rozpočet');
@@ -133,7 +133,7 @@ test('fr_grp_03_ac14_full_view_click_selects_and_opens_the_popover', async ({ pa
   assert.equal((await callsOf(core, 'nav_opened')).length, 1, 'one nav_opened');
   await page.keyboard.press('Meta+BracketLeft');
   await must(graphHeading(page), 'Back shows the full view', 4000);
-  await waitDrawn(page, 19);
+  await waitDrawn(page, 21);
   assert.deepEqual([await selectedKeys(page), await previewDialogs(page).count()], [[], 0], '(4) nothing selected, no popover');
   // (5)
   await clickNode(page, P.plan);
@@ -237,7 +237,7 @@ test('fr_grp_06_ac18_full_view_popover_closes_and_follows_its_node', async ({ pa
   await waitDrawn(page, 10);
   await clickNode(page, P.rozpocet);
   await click(depthBtn(page, 2), 'depth 2');
-  await waitDrawn(page, 19);
+  await waitDrawn(page, 21);
   await must(previewOf(page, P.rozpocet), '(2) a depth change that keeps Rozpočet keeps it open');
   await sleep(400);
   await besideNode(page, P.rozpocet);

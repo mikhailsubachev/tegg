@@ -76,7 +76,7 @@ test('fr_grp_02_ac48_latest_setup_per_graph_across_restarts', async () => {
   const { v } = await launchPhone(vault, { TEGG_ROUTE: `graph/${P.plan}` }, views);
   await eventually(() => nodeKeys(v), (k) => k.length === 10, 8000);
   await clickDepth(v, 2);
-  await eventually(() => nodeKeys(v), (k) => k.length === 19, 5000);
+  await eventually(() => nodeKeys(v), (k) => k.length === 21, 5000);
   await v.click('[data-command="phone.graph.filters"]');
   await v.waitFor(FILTERS, 3000);
   await v.click(`${FILTERS} [data-command="phone.graph.type:tag"]`);

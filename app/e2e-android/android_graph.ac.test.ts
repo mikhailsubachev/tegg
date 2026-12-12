@@ -114,7 +114,7 @@ test('fr_grp_01_ac61_depth_remembered_per_vault_on_the_phone', async () => {
   await titleIs(v, 'Plán čtvrtletí'); // D-2941: the note is shown before Graph is tapped
   await openGraph(v, 10);
   await clickDepth(v, 2);
-  assert.equal((await eventually(() => nodeKeys(v), (k) => k.length === 19, 5000)).length, 19, 'depth 2 draws 19 nodes');
+  assert.equal((await eventually(() => nodeKeys(v), (k) => k.length === 21, 5000)).length, 21, 'depth 2 draws 21 nodes');
   assert.equal((await eventually(() => uiStateGraph(vault)?.full?.depth, (d) => d === 2, 3000)), 2, 'ui-state.json: graph.full.depth 2');
   const c = await coldStart(vault, `note/${P.rozpocet}`);
   assert.equal(await titleIs(c, 'Rozpočet 2027'), 'Rozpočet 2027', 'Rozpočet\'s note after a cold start');
@@ -130,7 +130,7 @@ test('fr_grp_01_ac63_pan_and_zoom_by_touch', async () => {
   const { v } = await launchPhone(vault, { TEGG_ROUTE: `graph/${P.plan}` }, views);
   await eventually(() => nodeKeys(v), (k) => k.length === 10, 8000);
   await clickDepth(v, 2);
-  await eventually(() => nodeKeys(v), (k) => k.length === 19, 5000);
+  await eventually(() => nodeKeys(v), (k) => k.length === 21, 5000);
   await sleep(500);
   const canvas = await cssRect(v, '[data-graph-canvas]');
   assert.ok(canvas, 'the canvas');
@@ -317,7 +317,7 @@ test('fr_sto_07_ac20_graph_state_in_private_storage', async () => {
   const { v } = await launchPhone(vault, { TEGG_ROUTE: `graph/${P.plan}` }, views);
   await eventually(() => nodeKeys(v), (k) => k.length === 10, 8000);
   await clickDepth(v, 2);
-  await eventually(() => nodeKeys(v), (k) => k.length === 19, 5000);
+  await eventually(() => nodeKeys(v), (k) => k.length === 21, 5000);
   await v.click('[data-command="phone.graph.filters"]');
   await v.waitFor(FILTERS, 3000);
   // Slice GP (FR-STO-07 AC-20 changed to AC-21; D-2914; AC-Test-Change approved by the owner): no preset; untick Tags.

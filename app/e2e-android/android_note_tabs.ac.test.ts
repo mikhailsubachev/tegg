@@ -210,7 +210,7 @@ test('fr_grp_01_ac83_full_screen_and_back_to_the_tab', async () => {
   await needTabs(v, 'Plán čtvrtletí');
   await clickTab(v, 'graph');
   await clickDepth(v, 2);
-  await eventually(() => nodeKeys(v), (k) => k.length === 19, 8000);
+  await eventually(() => nodeKeys(v), (k) => k.length === 21, 8000);
   await v.click(`${panelSel('graph')} [data-command="phone.graph.fullScreen"]`);
   assert.ok(await routeIs(v, `graph/${P.plan}`), 'Full screen opens the full graph');
   back();
@@ -228,7 +228,7 @@ test('fr_grp_03_ac15_tap_in_the_graph_tab', async () => {
   await needTabs(v, 'Plán čtvrtletí');
   await clickTab(v, 'graph');
   await clickDepth(v, 2);
-  await eventually(() => nodeKeys(v), (k) => k.length === 19, 8000);
+  await eventually(() => nodeKeys(v), (k) => k.length === 21, 8000);
   await tapNode(v, P.rozpocet);
   assert.ok(await v.waitFor('aside[aria-label="Preview"]', 5000), 'the preview sheet');
   const from = ipcLog().length;

@@ -44,7 +44,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`fr_ux_05_ac15_graph_in_light_and_dark_${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await openGraph(page, P.plan, { theme, graph: { depth: 2 } });
-    await waitDrawn(page, 19);
+    await waitDrawn(page, 21);
     await clickNode(page, P.rozpocet);
     await check(page, theme, 'Plán d2 with Rozpočet selected');
     assert.deepEqual(await svgLeaks(page, theme), [], `${theme}: node fills, borders, icons, edges, canvas dots and tag nodes use the theme's tokens`);
@@ -75,14 +75,12 @@ for (const theme of ['light', 'dark'] as const) {
     const p3 = await browser.newPage();
     await p3.emulateMedia({ colorScheme: theme });
     await openGraph(p3, P.rozcestnik, { theme, vault: graphVault({ hub: true }), graph: { depth: 2 } });
-    await waitDrawn(p3, 150, 6000);
-    await check(p3, theme, 'Too many, ≤ 1,000');
-    await click(main(p3).getByRole('button', { name: 'Show all', exact: true }), 'Show all');
-    await waitDrawn(p3, 161, 5000);
-    await check(p3, theme, 'Shown all');
+    // Slice GT (D-3141): no `Show all` state; the line shows above 1,000 objects.
+    assert.equal((await waitDrawn(p3, 161, 6000)).length, 161, '161 objects drawn');
+    await check(p3, theme, '161 objects');
     await click(depthBtn(p3, 3), 'depth 3');
-    await waitDrawn(p3, 150, 5000);
-    await check(p3, theme, 'Too many, > 1,000');
+    assert.equal((await waitDrawn(p3, 1000, 10_000)).length, 1000, '1,000 objects drawn');
+    await check(p3, theme, 'Showing 1,000 of 1,361');
     await p3.close();
     await core.renameFile(P.osamela, '.trash/Pages/Osamělá.md');
     await must(page.getByText('This object was deleted', { exact: true }), 'Centre deleted', 2000);

@@ -72,8 +72,8 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes', async ({ page }) => {
 
 test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes_depth_two_dots', async ({ page }) => {
   await openGraph(page, P.plan, { ...FX, graph: { depth: 2 } });
-  const b = await marksDrawn(page, 19);
-  assert.deepEqual(b.filter((x) => !x.k.startsWith('tag:') && x.shape !== 'dot').map((x) => x.k), [], '(5) 19 drawn: every object node a dot');
+  const b = await marksDrawn(page, 21);
+  assert.deepEqual(b.filter((x) => !x.k.startsWith('tag:') && x.shape !== 'dot').map((x) => x.k), [], '(5) 21 drawn: every object node a dot');
   // Slice GL (R260, D-2982; AC-Test-Change approved by the owner): 14 object nodes and 5 tag dots.
   assert.equal(b.filter((x) => x.k.startsWith('tag:') && x.shape === 'dot').length, 5, '(5) 5 tag dots');
   await depth(page, 1, 10);
@@ -85,7 +85,7 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes_depth_two_dots', async ({ page })
 
 test('fr_grp_05_ac8_dots_without_icons_hover_label_with_icon', async ({ page }) => {
   await openGraph(page, P.plan, { ...FX, graph: { depth: 2 } });
-  await marksDrawn(page, 19);
+  await marksDrawn(page, 21);
   const fill = (k: string) => nodeOf(page, k).first().evaluate((g) => {
     const m = g.querySelector('[data-node-mark]') as SVGElement | null;
     const s = (m?.matches('circle, rect') ? m : m?.querySelector('circle, rect')) as SVGElement | null;
@@ -103,7 +103,7 @@ test('fr_grp_05_ac8_dots_without_icons_hover_label_with_icon', async ({ page }) 
 
 test('fr_grp_05_ac8_dots_without_icons_hover_label_with_icon_hover', async ({ page }) => {
   await openGraph(page, P.plan, { ...FX, graph: { depth: 2 } });
-  await marksDrawn(page, 19);
+  await marksDrawn(page, 21);
   await pointAt(page, P.jana);
   const l = await eventually(() => labelOf(page, P.jana), (x) => x?.icon === 'user', 1500);
   assert.deepEqual([l?.icon, l?.text, l?.shown], ['user', 'Jana Nováková', 'true'], '(3) hovering Jana: the user icon before her label');
@@ -122,7 +122,7 @@ test('fr_grp_05_ac8_dots_without_icons_hover_label_with_icon_hover', async ({ pa
 
 test('fr_grp_05_ac9_label_text_style_and_halo', async ({ page }) => {
   await openGraph(page, P.plan, { ...FX, graph: { depth: 2 } });
-  await marksDrawn(page, 19);
+  await marksDrawn(page, 21);
   const ls = await graphLabels(page);
   assert.ok(ls.length >= 14, `every object node has a [data-graph-label] (${ls.length})`);
   const text = await tokenColour(page, 'text'), muted = await tokenColour(page, 'muted'), canvasC = await tokenColour(page, 'canvas');
@@ -179,9 +179,9 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap', async ({ page }) => {
   await openGraph(page, P.plan, FX);
   await marksDrawn(page, 10);
   await invariantsAtZooms(page, 'Plán d1');
-  await depth(page, 2, 19);
+  await depth(page, 2, 21);
   await invariantsAtZooms(page, 'Plán d2');
-  await depth(page, 3, 22);
+  await depth(page, 3, 23);
   await invariantsAtZooms(page, 'Plán d3');
 });
 
@@ -191,7 +191,7 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap_hub', async ({ page, brows
   await invariantsAtZooms(page, 'Rozcestník d1');
   const p2 = await browser.newPage();
   await hubAt(p2, P.rozcestnik, 2);
-  await waitDrawn(p2, 150, 8000);
+  await waitDrawn(p2, 161, 8000);
   await invariantsAtZooms(p2, 'Rozcestník d2');
   const shown = (await graphLabels(p2)).filter((l) => l.shown === 'true').length;
   assert.ok(shown > 1, `(7) Rozcestník d2 shows more than the centre's label (${shown})`);
@@ -212,7 +212,7 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap_hub', async ({ page, brows
 
 test('fr_grp_05_ac10_labels_by_priority_never_overlap_selection', async ({ page }) => {
   await openGraph(page, P.plan, { ...FX, graph: { depth: 2 } });
-  await marksDrawn(page, 19);
+  await marksDrawn(page, 21);
   await clickNode(page, P.rozpocet);
   const ls = await eventually(() => graphLabels(page), (x) => x.find((l) => l.k === nfc(P.rozpocet))?.rank === 2, 1500);
   // Slice GL (R260, D-2984; AC-Test-Change approved by the owner): tag labels take ranks; invariants include them.
@@ -244,7 +244,7 @@ test('fr_grp_07_ac5_size_by_links_on_by_default', async ({ page, browser }) => {
   assert.deepEqual([sizeOf(h, P.rozcestnik)?.step, Math.round(sizeOf(h, P.rozcestnik)?.w ?? -1)], ['centre', 16], '(3) Rozcestník d1: a 16 px centre dot');
   assert.deepEqual(h.filter((x) => x.k !== nfc(P.rozcestnik) && !(x.step === 'small' && near(x.w, 10, 0.5))).map((x) => x.k), [], '(3) every Paprsek a 10 px small dot');
   await click(depthBtn(p3, 2), 'Depth 2');
-  const h2 = await marksDrawn(p3, 150, 8000);
+  const h2 = await marksDrawn(p3, 161, 8000);
   assert.deepEqual(h2.filter((x) => /Uzel \d\d-[ab]\.md$/.test(x.k) && !(x.step === 'medium' && near(x.w, 14, 0.5))).map((x) => x.k), [], '(3) every Uzel a/b 14 px medium');
   await p3.close();
   const p4 = await browser.newPage();
@@ -252,7 +252,7 @@ test('fr_grp_07_ac5_size_by_links_on_by_default', async ({ page, browser }) => {
   const l = await marksDrawn(p4, 3);
   assert.deepEqual([sizeOf(l, P.siroky)?.step, Math.round(sizeOf(l, P.siroky)?.w ?? -1)], ['large', 36], '(4) Široký large, a 36 px tile');
   await p4.close();
-  for (const [d, n, w] of [[1, 10, 32], [2, 19, 14], [3, 22, 14]] as const) {
+  for (const [d, n, w] of [[1, 10, 32], [2, 21, 14], [3, 23, 14]] as const) {
     await depth(page, d, n);
     const m = await marksDrawn(page, n);
     assert.deepEqual([sizeOf(m, P.rozpocet)?.step, Math.round(sizeOf(m, P.rozpocet)?.w ?? -1)], ['medium', w], `(5) Rozpočet medium at d${d}`);
@@ -271,8 +271,8 @@ test('fr_grp_07_ac6_size_by_links_off_is_remembered_per_view', async ({ page }) 
   const b = await eventually(() => markBoxes(page), (x) => x.filter((y) => y.step === 'default').length === 9, 2000);
   assert.deepEqual(b.filter((x) => x.k !== nfc(P.plan)).map((x) => [x.step, Math.round(x.w)]), Array(9).fill(['default', 28]), 'off, d1: 28 px default tiles, tags included (D-2996)');
   assert.equal(Math.round(sizeOf(b, P.plan)?.w ?? -1), 38, 'the centre stays 38');
-  await depth(page, 2, 19);
-  const b2 = await marksDrawn(page, 19);
+  await depth(page, 2, 21);
+  const b2 = await marksDrawn(page, 21);
   assert.deepEqual(b2.filter((x) => x.k !== nfc(P.plan) && !(x.step === 'default' && near(x.w, 10, 0.5))).map((x) => x.k), [], 'off, d2: 10 px default dots');
   assert.equal(Math.round(sizeOf(b2, P.plan)?.w ?? -1), 16, 'the centre stays 16');
 });
@@ -286,9 +286,9 @@ const SPOKES = [P.rozpocet, P.zapis, P.shrnuti, P.graf, P.ukol, P.den, 'tag:úč
 
 test('fr_grp_01_ac51_quiet_edges_in_two_tiers', async ({ page }) => {
   await openGraph(page, P.plan, { ...FX, graph: { depth: 2 } });
-  await marksDrawn(page, 19);
+  await marksDrawn(page, 21);
   const es = await edgeInfos(page);
-  assert.equal(es.length, 21, '21 edges');
+  assert.equal(es.length, 24, '24 edges');
   const muted = await tokenColour(page, 'muted');
   assert.deepEqual(es.filter((e) => e.stroke !== muted || !near(e.width, 1, 0.01) || !(e.dash === 'none' || e.dash === '') || e.markers > 0).map((e) => `${e.pair}: ${e.stroke} ${e.width} ${e.dash} ${e.markers}`), [], '(1) --muted, 1 px, no dash, no marker');
   assert.equal(await canvas(page).locator('marker, [data-arrow]').count(), 0, '(1) no arrowhead element');
@@ -297,7 +297,7 @@ test('fr_grp_01_ac51_quiet_edges_in_two_tiers', async ({ page }) => {
   for (const k of SPOKES) assert.equal(await edgeTier(page, P.plan, k), 'spoke', `(2) Plán–${k} is a spoke`);
   assert.deepEqual(spoke.filter((e) => e.strokeOpacity !== 0.5).map((e) => e.pair), [], '(2) spokes at 0.5');
   const rest = es.filter((e) => e.tier === 'rest');
-  assert.equal(rest.length, 12, '(2) 12 rest edges');
+  assert.equal(rest.length, 15, '(2) 15 rest edges');
   assert.deepEqual(rest.filter((e) => e.strokeOpacity !== 0.22).map((e) => e.pair), [], '(2) rest at 0.22');
   assert.equal(await edgeTier(page, P.zapis, P.rozpocet), 'rest', '(2) Zápis–Rozpočet (E16) is rest');
   const pr = (await drawnEdges(page)).find((e) => [e.a, e.b].includes(nfc(P.plan)) && [e.a, e.b].includes(nfc(P.rozpocet)));
@@ -373,13 +373,14 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-53
 
 test('fr_grp_01_ac53_cap_banner_without_hidden_labels', async ({ page, browser }) => {
-  await hubAt(page, P.rozcestnik, 2);
-  await waitDrawn(page, 150, 8000);
-  assert.equal((await drawnEdges(page)).length, 149, '149 edges');
-  const text = flat(await must(banner(page), 'the cap banner', 3000).then((b) => b.innerText()));
-  assert.ok(text.includes('161 objects at depth 2.') && text.includes('Showing the 150 most connected.'), `the banner: ${text}`);
+  // Slice GT (R262, D-3141): the line shows above 1,000 objects only.
+  await hubAt(page, P.rozcestnik, 3);
+  await waitDrawn(page, 1000, 10_000);
+  assert.equal((await drawnEdges(page)).length, 999, '999 edges');
+  const text = flat(await must(banner(page), 'the line', 3000).then((b) => b.innerText()));
+  assert.ok(text.includes('Showing 1,000 of 1,361 · most connected first'), `the line: ${text}`);
   assert.ok(!/labels? hidden/i.test(text), `the banner says nothing about labels: ${text}`);
-  for (const name of ['Depth 1 · 41', 'Filter types…', 'Show all']) await must(main(page).getByRole('button', { name, exact: true }), `banner button ${name}`);
+  for (const name of ['Depth 2 · 161', 'Filter types…']) await must(main(page).getByRole('button', { name, exact: true }), `banner button ${name}`);
   assert.deepEqual(labelInvariants(await graphLabels(page), [nfc(P.rozcestnik)]), [], 'labels follow R243');
   const p2 = await browser.newPage();
   await hubAt(p2, P.siroky, 1);
@@ -394,7 +395,7 @@ test('fr_grp_01_ac53_cap_banner_without_hidden_labels', async ({ page, browser }
 
 test('fr_grp_01_ac54_no_two_marks_overlap', async ({ page }) => {
   await openGraph(page, P.plan, FX);
-  for (const [d, n] of [[1, 10], [2, 19], [3, 22]] as const) {
+  for (const [d, n] of [[1, 10], [2, 21], [3, 23]] as const) {
     if (d > 1) await depth(page, d, n);
     const bs = await marksDrawn(page, n);
     assert.deepEqual(bs.filter((b) => !(b.w > 0)).map((b) => b.k), [], `Plán d${d}: every node has a [data-node-mark]`);
@@ -404,7 +405,7 @@ test('fr_grp_01_ac54_no_two_marks_overlap', async ({ page }) => {
 });
 
 test('fr_grp_01_ac54_no_two_marks_overlap_hub', async ({ page, browser }) => {
-  const cases: [string, 1 | 2, number, boolean][] = [['Tags/Účty.md', 2, 14, false], [P.rozcestnik, 1, 41, true], [P.rozcestnik, 2, 150, true], [P.siroky, 1, 161, true]];
+  const cases: [string, 1 | 2, number, boolean][] = [['Tags/Účty.md', 2, 14, false], [P.rozcestnik, 1, 41, true], [P.rozcestnik, 2, 161, true], [P.siroky, 1, 161, true]];
   for (const [c, d, n, hub] of cases) {
     const p = await browser.newPage();
     await openGraph(p, c, { ...FX, vault: graphVault({ hub }), graph: { depth: d } });
@@ -427,8 +428,8 @@ test('fr_grp_01_ac55_walk_follows_every_kind', async ({ page, browser }) => {
   assert.deepEqual(Object.keys(reqs[0]).sort(), ['cap', 'centre', 'depth', 'hiddenTypes', 'showAll'], '(1) { centre, depth, hiddenTypes, cap, showAll }');
   const p2 = await browser.newPage();
   const c2 = await openGraph(p2, P.plan, { ...FX, graph: { depth: 2, hiddenKinds: ['relation'] } });
-  await marksDrawn(p2, 19);
-  assert.equal((await edgeInfos(p2)).length, 21, '(3) stored hiddenKinds ignored: 19 nodes, 21 edges');
+  await marksDrawn(p2, 21);
+  assert.equal((await edgeInfos(p2)).length, 24, '(3) stored hiddenKinds ignored: 21 nodes, 24 edges');
   for (const k of [P.jana, P.petr, P.vydaje]) assert.ok(await seen(nodeOf(p2, k), 500), `(3) ${k} is drawn`);
   assert.equal(await seen(main(p2).getByRole('status').filter({ hasText: /hidden/ }), 300), false, '(3) no hidden status');
   assert.deepEqual(((await c2.graphCalls()) as Record<string, unknown>[]).filter((r) => 'hiddenKinds' in r).length, 0, '(3) no hiddenKinds sent');
@@ -455,15 +456,15 @@ async function highlightState(page: Page) {
 
 test('fr_grp_03_ac10_highlight_in_the_accent_rest_at_a_quarter', async ({ page }) => {
   await openGraph(page, P.plan, { ...FX, graph: { depth: 2 } });
-  await marksDrawn(page, 19);
+  await marksDrawn(page, 21);
   await clickNode(page, P.rozpocet);
   const s = await eventually(() => highlightState(page), (x) => x.edges.some((e) => e.highlighted === 'true'), 1500);
   const hl = await tokenColour(page, 'hl');
   assert.deepEqual(s.edges.filter((e) => e.highlighted === 'true').map(epk).sort(), ROZ_EDGES.map(([a, b]) => pk(a, b)).sort(), '(1) its 6 edges highlighted');
   assert.deepEqual(s.edges.filter((e) => e.highlighted === 'true' && (e.stroke !== hl || !near(e.width, 1.4, 0.01) || e.strokeOpacity !== 0.85)).map(epk), [], '(1) the accent: --hl, 1.4 px, 0.85');
-  assert.deepEqual(s.nodes.filter((n) => n.dimmed === 'true').map((n) => n.k).sort(), s.nodes.map((n) => n.k).filter((k) => !ROZ_NODES.map(nfc).includes(k)).sort(), '(1) the other 12 nodes dimmed');
+  assert.deepEqual(s.nodes.filter((n) => n.dimmed === 'true').map((n) => n.k).sort(), s.nodes.map((n) => n.k).filter((k) => !ROZ_NODES.map(nfc).includes(k)).sort(), '(1) the other 14 nodes dimmed');
   assert.deepEqual(s.nodes.filter((n) => n.dimmed === 'true' && n.opacity !== 0.25).map((n) => n.k), [], '(1) dimmed nodes at 0.25');
-  assert.equal(s.edges.filter((e) => e.dimmed === 'true').length, 15, '(1) the other 15 edges dimmed');
+  assert.equal(s.edges.filter((e) => e.dimmed === 'true').length, 18, '(1) the other 18 edges dimmed');
   const dl = (await graphLabels(page)).filter((l) => l.dimmed && l.opacity > 0.25 + 1e-6).map((l) => l.k);
   assert.deepEqual(dl, [], '(1) the dimmed nodes\' labels with them');
   await clickEmpty(page);
@@ -480,7 +481,7 @@ test('fr_grp_03_ac10_highlight_in_the_accent_rest_at_a_quarter', async ({ page }
 test('fr_grp_03_ac10_highlight_in_the_accent_rest_at_a_quarter_hover', async ({ page }) => {
   await openGraph(page, P.plan, { previewMode: 'hover', graph: { depth: 2 }, install: true });
   await pauseClock(page);
-  await marksDrawn(page, 19);
+  await marksDrawn(page, 21);
   await pointAt(page, P.rozpocet);
   await page.clock.runFor(100);
   const s = await eventually(() => highlightState(page), (x) => x.edges.some((e) => e.highlighted === 'true'), 1500);
@@ -542,7 +543,7 @@ test('fr_lnk_12_ac22_hover_ring_on_tiles_and_dots', async ({ page, browser }) =>
   const p2 = await browser.newPage();
   await openGraph(p2, P.plan, { previewMode: 'hover', install: true, graph: { depth: 2 } });
   await pauseClock(p2);
-  await marksDrawn(p2, 19);
+  await marksDrawn(p2, 21);
   await pointAt(p2, P.rozpocet);
   await p2.clock.runFor(50);
   const d = await (await must(hoverRing(p2), 'the ring at depth 2')).evaluate((r) => { const b = (r as SVGGraphicsElement).getBBox(); return { tag: r.tagName.toLowerCase(), w: b.width }; });
@@ -571,11 +572,11 @@ test('fr_ux_08_ac33_no_list_view', async ({ page }) => {
 
 test('fr_ux_08_ac34_dots_are_read_like_tiles', async ({ page }) => {
   await openGraph(page, P.plan, { ...FX, graph: { depth: 2 } });
-  const b = await marksDrawn(page, 19);
+  const b = await marksDrawn(page, 21);
   assert.equal(sizeOf(b, P.jana)?.shape, 'dot', 'setup: dot mode');
   const jana = (await drawn(page)).find((n) => n.key === nfc(P.jana));
   assert.equal(jana?.name, 'Jana Nováková, Osoba', 'Jana\'s name');
-  assert.equal(await nodeDescription(page, P.jana), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 19.', 'Jana\'s description');
+  assert.equal(await nodeDescription(page, P.jana), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 21.', 'Jana\'s description');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-03 AC-64
@@ -596,7 +597,7 @@ test('fr_ux_03_ac64_no_list_commands', async ({ page }) => {
 
 test('fr_syn_06_ac62_gr1_reads_old_state_without_writing', async ({ page }) => {
   const core = await openGraph(page, P.plan, { vault: PRESETS(presetsText('unknown-keys'), (f) => Object.assign(f, hubFiles())), uiState: uiG3({ full: { depth: 2, view: 'list', hiddenKinds: ['relation'] }, panel: { view: 'list', hiddenKinds: ['tag'] }, preview: { mode: 'click' } }) });
-  await marksDrawn(page, 19);
+  await marksDrawn(page, 21);
   await clickNode(page, P.rozpocet);
   await pointAt(page, P.jana);
   await click(zoomIn(page), 'Zoom in');
@@ -606,7 +607,7 @@ test('fr_syn_06_ac62_gr1_reads_old_state_without_writing', async ({ page }) => {
   assert.equal((await uiWrites(core)).length, 0, 'ui-state.json isn\'t written by reading, hovering, selecting or zooming');
   assert.deepEqual(await graphWrites(core), [], 'graph.yml isn\'t written');
   assert.equal(await graphYml(core), presetsText('unknown-keys'), 'graph.yml keeps its bytes');
-  assert.ok((await markBoxes(page)).length === 19, 'the canvas drew the marks (R242)');
+  assert.ok((await markBoxes(page)).length === 21, 'the canvas drew the marks (R242)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-05 AC-33
@@ -625,7 +626,7 @@ test('fr_ux_05_ac33_redesign_in_both_themes', async ({ page, browser }) => {
   for (const theme of ['light', 'dark'] as const) {
     const p = theme === 'light' ? page : await browser.newPage();
     await openGraph(p, P.plan, { ...FX, theme, graph: { depth: 2 } });
-    await marksDrawn(p, 19);
+    await marksDrawn(p, 21);
     assert.deepEqual(await dotFillsOk(p, theme), [], `${theme}: each type colour against --canvas ≥ 3:1 (WCAG 1.4.11)`);
     const c = sizeOf(await markBoxes(p), P.plan);
     assert.equal(c?.centreRing, true, `${theme}: the centre ring`);

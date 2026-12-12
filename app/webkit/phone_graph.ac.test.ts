@@ -1,7 +1,7 @@
 // Slice AND-5a, L5p (projects `phone-webkit`, `phone-chromium`): docs/acceptance/android-graph.md
 // - FR-UX-04 AC-13 (the graph page's frame);
-// - FR-GRP-01 AC-57 (`Full screen` opens the shown note's graph), AC-61 (depth per vault), AC-62 (the 60 cap and its
-//   banner), AC-65 (states), AC-66 (live updates);
+// - FR-GRP-01 AC-57 (`Full screen` opens the shown note's graph), AC-61 (depth per vault), AC-62 (the cap of 1,000 and
+//   its line, slice GT), AC-65 (states), AC-66 (live updates);
 // Slice AND-6 (D-3041, android-note-tabs.md "Existing criteria AND-6 changes"): FR-UX-04 AC-12 and FR-GRP-01 AC-58…AC-60
 // are retired and their tests deleted; the graph opens from a note's Graph tab (`tapGraph`: the tab, then `Full screen`)
 // (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
@@ -28,6 +28,7 @@ import {
   sheetDepth, sheetShows, sleep, startPhoneGraph, storedFull, subtitle, subtitleIs, subtitleText, switchVault, tapGraph, tapNode, typeBox,
   typesGroup, underInsets, uiStateWrites, waitNodes, zoomButton, zoomGroup, edgeCount, SHELL_VAULT_PATH, ZONE, GRAPH_NOW, phoneGraphVault,
 } from './phone-graph-helpers';
+import { KEPT_1000 } from './graph-helpers';
 
 test.use({ timezoneId: ZONE, locale: 'en-US' });
 
@@ -103,7 +104,7 @@ test('fr_grp_01_ac57_full_screen_opens_the_shown_notes_graph', async ({ browser 
   await onGraph(page, core, P.plan, 'Plán čtvrtletí · 10 objects');
   await waitNodes(page, 10);
   const reqs = await graphReqs(core);
-  assert.deepEqual(reqs.at(-1), { centre: nfc(P.plan), depth: 1, hiddenTypes: [], cap: 60, showAll: false }, 'the request, cap 60');
+  assert.deepEqual(reqs.at(-1), { centre: nfc(P.plan), depth: 1, hiddenTypes: [], cap: 1000, showAll: false }, 'the request, cap 1,000');
   assert.equal(await callCount(core, 'nav_opened', from), 0, 'opening the graph calls nav_opened zero times (D-138)');
   await must(backButton(page), 'Back after Full screen (a new history entry)');
   assert.equal(await systemBack(page), 'handled', 'Back is handled');
@@ -139,8 +140,8 @@ test('fr_grp_01_ac61_depth_remembered_per_vault_on_the_phone', async ({ page }) 
   assert.deepEqual(await pressedDepth(sheetDepth(page)), ['true', 'false', 'false'], 'the sheet presses 1');
   const from = await callIndex(core);
   await (await must(depthIn(sheetDepth(page), 2), 'the sheet\'s 2')).click();
-  await waitNodes(page, 19);
-  assert.ok(await subtitleIs(page, 'Plán čtvrtletí · 19 objects'), 'the subtitle reads 19 objects');
+  await waitNodes(page, 21);
+  assert.ok(await subtitleIs(page, 'Plán čtvrtletí · 21 objects'), 'the subtitle reads 21 objects');
   assert.deepEqual(await pressedDepth(sheetDepth(page)), ['false', 'true', 'false'], 'the sheet presses 2');
   await systemBack(page);
   assert.deepEqual(await pressedDepth(controlDepth(page)), ['false', 'true', 'false'], 'the control row presses 2');
@@ -168,11 +169,7 @@ test('fr_grp_01_ac61_depth_remembered_per_vault_on_the_phone', async ({ page }) 
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-62
 
-const KEPT_60 = [
-  HUB.rozcestnik, ...Array.from({ length: 40 }, (_, i) => HUB.paprsek(i + 1)),
-  ...Array.from({ length: 9 }, (_, i) => [HUB.uzel(i + 1, 'a'), HUB.uzel(i + 1, 'b')]).flat(), HUB.uzel(10, 'a'),
-].map(nfc).sort();
-
+// Slice GT (R262, D-3141; android-graph.md AC-62 changed): the cap is 1,000, the line shows above it only.
 test('fr_grp_01_ac62_sixty_most_connected_with_a_banner', async ({ browser }) => {
   test.setTimeout(240_000);
   const page = await browser.newPage();
@@ -182,26 +179,26 @@ test('fr_grp_01_ac62_sixty_most_connected_with_a_banner', async ({ browser }) =>
   assert.equal(await banner(page).count(), 0, 'd1: no banner');
   const from = await callIndex(core);
   await (await must(depthIn(controlDepth(page), 2), 'depth 2')).click();
-  const keys = await waitNodes(page, 60, 8000);
-  assert.equal((await graphReqs(core, from))[0]?.cap, 60, 'the request has cap: 60');
-  assert.deepEqual(keys.slice().sort(), KEPT_60, 'the 60 most connected: Rozcestník, 40 Paprsek, Uzel 01-a … 09-b, 10-a');
-  assert.equal(await edgeCount(page), 59, 'd2: 59 edges');
-  assert.ok(await subtitleIs(page, 'Rozcestník · 60 of 161 objects'), `the subtitle (now "${await subtitleText(page)}")`);
+  assert.equal((await waitNodes(page, 161, 8000)).length, 161, 'd2: all 161 objects');
+  assert.equal((await graphReqs(core, from))[0]?.cap, 1000, 'the request has cap: 1000');
+  assert.equal(await edgeCount(page), 160, 'd2: 160 edges');
+  assert.ok(await subtitleIs(page, 'Rozcestník · 161 objects'), `the subtitle (now "${await subtitleText(page)}")`);
+  assert.equal(await banner(page).count(), 0, 'd2: no banner');
+  await (await must(depthIn(controlDepth(page), 3), 'depth 3')).click();
+  assert.deepEqual((await waitNodes(page, 1000, 12_000)).slice().sort(), KEPT_1000, 'd3: the 1,000 kept');
+  assert.equal(await edgeCount(page), 999, 'd3: 999 edges');
+  assert.ok(await subtitleIs(page, 'Rozcestník · 1,000 of 1,361 objects'), `the subtitle (now "${await subtitleText(page)}")`);
   const b = await must(banner(page), 'the banner (D-3005)');
   assert.equal(await b.getAttribute('role'), 'status', 'the banner is a status');
-  assert.equal(flat(await b.evaluate((e) => [...e.childNodes].filter((n) => !(n as Element).matches?.('button')).map((n) => n.textContent).join(' '))).replace(/\s*·\s*/g, ' · '), 'Showing 60 of 161 · most connected first', 'its text');
+  assert.equal(flat(await b.evaluate((e) => [...e.childNodes].filter((n) => !(n as Element).matches?.('button')).map((n) => n.textContent).join(' '))).replace(/\s*·\s*/g, ' · '), 'Showing 1,000 of 1,361 · most connected first', 'its text');
   for (const gone of ['Show all', 'Filter types…']) assert.equal(await page.getByRole('button', { name: rx(gone) }).count(), 0, `no ${gone}`);
   assert.equal(await page.getByText(/Depth 1 · 41/).count(), 0, 'no "Depth 1 · 41"');
   await (await must(b.getByRole('button', { name: rx('Filters') }), 'the banner\'s Filters')).click();
   await must(filtersSheet(page), 'the banner\'s Filters opens Depth and filters');
   await systemBack(page);
-  await (await must(depthIn(controlDepth(page), 3), 'depth 3')).click();
-  await eventually(async () => flat(await banner(page).innerText().catch(() => '')), (t) => t.includes('1,361'), 8000);
-  assert.deepEqual((await nodeKeys(page)).sort(), KEPT_60, 'd3: the same 60 nodes');
-  assert.ok(flat(await banner(page).innerText()).replace(/\s*·\s*/g, ' · ').startsWith('Showing 60 of 1,361 · most connected first'), 'd3: Showing 60 of 1,361');
   // Hiding Pages from Rozcestník at depth 2: the centre only, the all-hidden state, no banner.
   await (await must(depthIn(controlDepth(page), 2), 'depth 2')).click();
-  await waitNodes(page, 60, 8000);
+  await waitNodes(page, 161, 8000);
   await (await must(filtersButton(page), 'Filters')).click();
   await (await must(typeBox(page, 'Pages'), 'the Pages checkbox')).click();
   await systemBack(page);
@@ -213,10 +210,10 @@ test('fr_grp_01_ac62_sixty_most_connected_with_a_banner', async ({ browser }) =>
   const cs = await browser.newPage();
   await openPhoneGraph(cs, HUB.rozcestnik, { hub: true, region: 'cs', graph: { depth: 3 } });
   const t = await eventually(async () => flat(await banner(cs).innerText().catch(() => '')), (x) => /1\s361/.test(x), 8000);
-  assert.ok(/Showing 60 of 1\s361/.test(t), `region cs: 1 361 (${t})`);
+  assert.ok(/Showing 1\s000 of 1\s361/.test(t), `region cs: 1 000 of 1 361 (${t})`);
   await cs.close();
 
-  // Uzel 01-a at depth 2: 21 dots, no banner; Široký at depth 1: 161, no banner; depth 2: 161 with the banner.
+  // Uzel 01-a at depth 2: 21 dots, no banner; Široký at depth 1: 161, depth 2: 241, no banner.
   const u = await browser.newPage();
   await openPhoneGraph(u, HUB.uzel(1, 'a'), { hub: true, graph: { depth: 2 } });
   await waitNodes(u, 21, 8000);
@@ -225,11 +222,10 @@ test('fr_grp_01_ac62_sixty_most_connected_with_a_banner', async ({ browser }) =>
   const s = await browser.newPage();
   await openPhoneGraph(s, HUB.siroky, { hub: true });
   await waitNodes(s, 161, 10_000);
-  assert.equal(await banner(s).count(), 0, 'Široký d1: 161 nodes, never cut (D-978, D-3015), no banner');
+  assert.equal(await banner(s).count(), 0, 'Široký d1: 161 nodes, no banner');
   await (await must(depthIn(controlDepth(s), 2), 'depth 2')).click();
-  await eventually(async () => flat(await banner(s).innerText().catch(() => '')), (x) => x.includes('241'), 8000);
-  assert.equal((await nodeKeys(s)).length, 161, 'Široký d2: the same 161');
-  assert.ok(flat(await banner(s).innerText()).replace(/\s*·\s*/g, ' · ').startsWith('Showing 161 of 241 · most connected first'), 'Široký d2: Showing 161 of 241');
+  assert.equal((await waitNodes(s, 241, 10_000)).length, 241, 'Široký d2: all 241');
+  assert.equal(await banner(s).count(), 0, 'Široký d2: no banner');
   await s.close();
 });
 
@@ -430,7 +426,7 @@ test('fr_ux_03_ac67_graph_controls_are_commands', async ({ page }) => {
   assert.equal(await sheetButton(page, 'Center graph here').getAttribute('data-command'), 'graph.recenter', 'Center graph here carries graph.recenter');
   // running commands by id has the tap's effect
   assert.equal(await runById(page, 'graph.depth2'), 'ok', 'run graph.depth2');
-  await waitNodes(page, 19);
+  await waitNodes(page, 21);
   void core;
   const note = await page.context().newPage();
   const c2 = await startPhoneGraph(note, { route: `note/${P.plan}` });

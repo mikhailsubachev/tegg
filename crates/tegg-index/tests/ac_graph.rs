@@ -139,7 +139,7 @@ fn fr_grp_01_ac3_one_edge_per_pair_in_the_strongest_style() {
     let v = graph_vault();
     let idx = index(&v);
     let r = ok!(run(&idx, &req(PLAN, 2)), "Plán, depth 2");
-    assert_eq!(r.edges.len(), 21, "21 edges at depth 2");
+    assert_eq!(r.edges.len(), 24, "24 edges at depth 2");
     let pairs = edge_pairs(&r);
     let unique: BTreeSet<_> = pairs.iter().cloned().collect();
     assert_eq!(unique.len(), pairs.len(), "one edge per pair: {pairs:?}");
@@ -167,12 +167,12 @@ fn fr_grp_01_ac4_breadth_first_with_tags_and_daily_notes_as_leaves() {
             (r.nodes.len(), r.edges.len())
         })
         .collect();
-    assert_eq!(counts, vec![(10, 11), (19, 21), (22, 25)], "nodes and edges at depths 1, 2, 3");
+    assert_eq!(counts, vec![(10, 11), (21, 24), (23, 26)], "nodes and edges at depths 1, 2, 3");
     let r = ok!(run(&idx, &req(PLAN, 3)), "Plán, depth 3");
     let depth: BTreeMap<String, u8> = node_list(&r).into_iter().collect();
     let want: Vec<(String, u8)> = [
         (PLAN, 0), (ROZPOCET, 1), (ZAPIS, 1), (SHRNUTI, 1), (GRAF, 1), (UKOL, 1), (DEN, 1), (RECEPT, 1), (JANA, 2), (VYDAJE, 2), (PETR, 2),
-        (SMLOUVA, 2), (BEZ, 2), (CHYBNA, 2), (BETA, 3), (VYLET, 3),
+        (SMLOUVA, 2), (BEZ, 2), (CHYBNA, 2), (FAKTURY, 2), (VYLET, 2), (BETA, 3),
     ]
     .iter()
     .map(|(k, d)| (nfc(k), *d))
@@ -180,7 +180,7 @@ fn fr_grp_01_ac4_breadth_first_with_tags_and_daily_notes_as_leaves() {
     .collect();
     assert_eq!(depth, want.into_iter().collect::<BTreeMap<_, _>>(), "each node's depth from Plán (README)");
     assert!(!depth.contains_key(&nfc(NAKUP)), "Nákup is reached only through Den (a leaf)");
-    assert!(!depth.contains_key(&nfc(FAKTURY)), "Faktury is reached only through #účty (a leaf)");
+    assert_eq!(depth.get(&nfc(FAKTURY)), Some(&2), "Faktury is reached through #účty (D-3140)");
 }
 
 #[test]
@@ -196,7 +196,7 @@ fn fr_grp_01_ac5_tag_daily_and_image_centres() {
     assert_eq!(shape(DEN, 1), (3, 2), "Den d1");
     assert_eq!(shape(DEN, 2), (11, 12), "Den d2");
     assert_eq!(shape(FAKTURY, 1), (2, 1), "Faktury d1");
-    assert_eq!(shape(FAKTURY, 2), (2, 1), "Faktury d2 (#účty is reached and not walked)");
+    assert_eq!(shape(FAKTURY, 2), (4, 4), "Faktury d2 (#účty is walked, D-3140)");
     assert_eq!(shape(GRAF, 1), (2, 1), "Graf d1");
     let u = ok!(run(&idx, &req(F_UCTY, 1)), "#účty d1");
     assert_eq!(u.nodes.first().map(|n| (n.id.clone(), n.depth)), Some((t("účty"), 0)), "a Tag file centre starts at its tag node");
@@ -212,7 +212,7 @@ fn fr_grp_01_ac6_all_edges_among_drawn_nodes() {
     let v = graph_vault();
     let idx = index(&v);
     let r = ok!(run(&idx, &req(PLAN, 1)), "Plán d1");
-    assert!(edge(&r, &p(ROZPOCET), &t("účty")).is_some(), "Rozpočet–#účty (both at depth 1, one a leaf)");
+    assert!(edge(&r, &p(ROZPOCET), &t("účty")).is_some(), "Rozpočet–#účty (both at depth 1)");
     assert!(edge(&r, &p(ZAPIS), &p(ROZPOCET)).is_some(), "Zápis–Rozpočet (both at depth 1)");
     let d = ok!(run(&idx, &req(DEN, 2)), "Den d2");
     assert!(edge(&d, &p(ROZPOCET), &t("účty")).is_some(), "Den d2: Rozpočet–#účty");
@@ -246,7 +246,7 @@ fn fr_grp_01_ac7_result_shape_on_the_fixture() {
     assert_eq!(node(&r, &p(ROZPOCET)).and_then(|x| x.object_id.clone()), s("01JBGR0000000000000000R002"), "Rozpočet's objectId");
     assert_eq!(node(&r, &t("účty")).and_then(|x| x.object_id.clone()), s("01JBGR0000000000000000R019"), "#účty's objectId: its Tag file's id");
     assert_eq!(ways(&r, &p(ROZPOCET), &p(JANA)), vec![w(EdgeKind::Relation, ROZPOCET, Some("vlastník"))], "a relation carries its key");
-    assert_eq!((r.total, r.unfiltered, r.hidden, r.truncated), (22, 22, 0, false), "total, unfiltered, hidden, truncated");
+    assert_eq!((r.total, r.unfiltered, r.hidden, r.truncated), (23, 23, 0, false), "total, unfiltered, hidden, truncated");
     let tags = r.type_counts.iter().find(|(k, _)| k == "tag").map(|(_, n)| *n);
     assert_eq!(tags, Some(6), "type_counts has `tag` with 6 at depth 3");
 }
@@ -304,7 +304,7 @@ fn fr_grp_01_ac9_new_request_cancels_the_old() {
     let v = hub_vault();
     let idx = index(&v);
     let control = ok!(run(&idx, &req(ROZCESTNIK, 3)), "positive control: Rozcestník d3 without a cancel");
-    assert_eq!(control.nodes.len(), 150, "the control draws 150");
+    assert_eq!(control.nodes.len(), 1000, "the control draws 1,000");
     let cancel = flag();
     let levels = Arc::new(Mutex::new(Vec::<u8>::new()));
     let (c2, l2) = (cancel.clone(), levels.clone());
@@ -329,21 +329,35 @@ fn fr_grp_01_ac15_cap_keeps_the_most_connected_150() {
     let d1 = ok!(run(&idx, &req(ROZCESTNIK, 1)), "Rozcestník d1");
     assert_eq!((d1.total, d1.nodes.len(), d1.edges.len(), d1.truncated), (41, 41, 40, false), "depth 1: all 41");
     let d2 = ok!(run(&idx, &req(ROZCESTNIK, 2)), "Rozcestník d2");
-    assert_eq!((d2.total, d2.truncated, d2.nodes.len(), d2.edges.len()), (161, true, 150, 149), "depth 2: total 161, truncated, 150 kept, 149 edges");
+    assert_eq!((d2.total, d2.truncated, d2.nodes.len(), d2.edges.len()), (161, false, 161, 160), "depth 2: all 161 and 160 edges (D-3141)");
+    let d3 = ok!(run(&idx, &req(ROZCESTNIK, 3)), "Rozcestník d3");
+    assert_eq!((d3.total, d3.truncated, d3.nodes.len(), d3.edges.len()), (1361, true, 1000, 999), "depth 3: total 1,361, truncated, 1,000 kept, 999 edges");
     let mut want: BTreeSet<String> = BTreeSet::from([nfc(ROZCESTNIK)]);
     for n in 1..=40 {
         want.insert(nfc(&paprsek(n)));
         want.insert(nfc(&uzel(n, 'a')));
         want.insert(nfc(&uzel(n, 'b')));
-        if n <= 29 {
-            want.insert(nfc(&uzel(n, 'c')));
+        want.insert(nfc(&uzel(n, 'c')));
+    }
+    assert_eq!(key_set(&d2), want, "depth 2: the centre, 40 Paprsek and 120 Uzel");
+    // 839 List: the 160 of degree 2, then 679 of degree 1 by path (List 01-a-03 … List 27-a-05).
+    let mut others = Vec::new();
+    for n in 1..=40 {
+        for x in ['a', 'b'] {
+            for m in 1..=15 {
+                if m <= 2 {
+                    want.insert(nfc(&list(n, x, m)));
+                } else {
+                    others.push(nfc(&list(n, x, m)));
+                }
+            }
         }
     }
-    assert_eq!(key_set(&d2), want, "the centre, 40 Paprsek, 80 Uzel a/b and Uzel 01-c…29-c (degree, then path)");
-    for n in 30..=40 {
-        assert!(!key_set(&d2).contains(&nfc(&uzel(n, 'c'))), "Uzel {n}-c is dropped");
-    }
-    assert_eq!((d2.unfiltered, d2.hidden), (161, 0), "the cap's dropped nodes are not `hidden` (D-976)");
+    others.sort();
+    assert_eq!(others[678], nfc(&list(27, 'a', 5)), "setup: the last kept List of degree 1 (README)");
+    want.extend(others.into_iter().take(679));
+    assert_eq!(key_set(&d3), want, "the 161 of depths 0…2, the 160 List of degree 2 and 679 of degree 1 (degree, then path)");
+    assert_eq!((d3.unfiltered, d3.hidden), (1361, 0), "the cap's dropped nodes are not `hidden` (D-976)");
 }
 
 #[test]
@@ -354,23 +368,25 @@ fn fr_grp_01_ac16_show_all_once_and_not_above_1000() {
     assert_eq!((all.nodes.len(), all.edges.len(), all.truncated), (161, 160, false), "Show all draws 161 nodes and 160 edges");
     let d2 = ok!(run(&idx, &req(ROZCESTNIK, 2)), "Rozcestník d2");
     let d3 = ok!(run(&idx, &req(ROZCESTNIK, 3)), "Rozcestník d3");
-    assert_eq!((d3.total, d3.nodes.len(), d3.edges.len(), d3.truncated), (1361, 150, 149, true), "depth 3: 1,361 objects, 150 kept");
-    assert_eq!(key_set(&d3), key_set(&d2), "no depth-3 node fits: the same 150 as at depth 2");
+    assert_eq!((d3.total, d3.nodes.len(), d3.edges.len(), d3.truncated), (1361, 1000, 999, true), "depth 3: 1,361 objects, 1,000 kept");
+    assert!(key_set(&d2).is_subset(&key_set(&d3)), "every node of depths 0…2 is kept at depth 3");
+    assert_eq!((d2.nodes.len(), d2.truncated), (161, false), "depth 2 needs no Show all (D-3141)");
     let d3all = ok!(run(&idx, &GraphRequest { show_all: true, ..req(ROZCESTNIK, 3) }), "Rozcestník d3, Show all");
-    assert_eq!((d3all.nodes.len(), d3all.truncated), (150, true), "Show all above 1,000 is ignored");
+    assert_eq!((d3all.nodes.len(), d3all.truncated), (1000, true), "Show all above 1,000 is ignored");
 }
 
 #[test]
 fn fr_grp_01_ac17_depth_one_is_never_cut() {
     let v = hub_vault();
     let idx = index(&v);
-    let d1 = ok!(run(&idx, &req(SIROKY, 1)), "Široký d1");
+    // The rule itself (D-978) with a cap below depth 1's size; the views ask with 1,000 (D-3141).
+    let d1 = ok!(run(&idx, &GraphRequest { cap: 150, ..req(SIROKY, 1) }), "Široký d1");
     assert_eq!((d1.total, d1.nodes.len(), d1.edges.len(), d1.truncated), (161, 161, 160, false), "depth 1 above the cap: all 161, not truncated");
-    let d2 = ok!(run(&idx, &req(SIROKY, 2)), "Široký d2");
+    let d2 = ok!(run(&idx, &GraphRequest { cap: 150, ..req(SIROKY, 2) }), "Široký d2");
     assert_eq!((d2.total, d2.nodes.len(), d2.edges.len(), d2.truncated), (241, 161, 160, true), "depth 2: 241 objects, the same 161 drawn");
     assert_eq!(key_set(&d2), key_set(&d1), "the 161 of depth 1");
-    let all = ok!(run(&idx, &GraphRequest { show_all: true, ..req(SIROKY, 2) }), "Široký d2, Show all");
-    assert_eq!(all.nodes.len(), 241, "Show all draws 241");
+    let all = ok!(run(&idx, &req(SIROKY, 2)), "Široký d2, cap 1,000");
+    assert_eq!((all.nodes.len(), all.edges.len(), all.truncated), (241, 320, false), "the views' cap draws all 241");
 }
 
 #[test]
@@ -441,9 +457,9 @@ fn fr_grp_02_ac2_hidden_types_are_not_walked() {
     let a = ok!(run(&idx, &tag_off(1)), "Tags type off, d1");
     assert_eq!((a.nodes.len(), a.edges.len(), a.hidden), (8, 8, 2), "Tags off at depth 1: 8 nodes, 8 edges, 2 hidden");
     let b = ok!(run(&idx, &tag_off(2)), "Tags type off, d2");
-    assert_eq!((b.nodes.len(), b.edges.len(), b.hidden), (14, 15, 5), "Tags off at depth 2: 14, 15, 5 hidden");
+    assert_eq!((b.nodes.len(), b.edges.len(), b.hidden), (14, 15, 7), "Tags off at depth 2: 14, 15, 7 hidden");
     let c = ok!(run(&idx, &GraphRequest { hidden_types: vec!["projekt".into()], ..req(PLAN, 2) }), "Projekty off, d2");
-    assert_eq!((c.nodes.len(), c.edges.len(), c.hidden), (16, 15, 3), "Projekty off at depth 2: 16, 15, 3 hidden");
+    assert_eq!((c.nodes.len(), c.edges.len(), c.hidden), (18, 18, 3), "Projekty off at depth 2: 18, 18, 3 hidden");
     for gone in [p(ROZPOCET), p(VYDAJE), t("finance")] {
         assert!(node(&c, &gone).is_none(), "Projekty off: {} is not drawn", sort_key(&gone));
     }

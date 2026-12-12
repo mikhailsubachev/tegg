@@ -39,9 +39,9 @@ test('fr_grp_01_ac56_panel_draws_the_same_marks_and_labels', async ({ page }) =>
   assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.shrnuti, P.recept].map((k) => Math.round(sizeOf(b, k)?.w ?? -1)), [38, 32, 32, 28, 28], '(1) tiles 38 / 32 / 28 (layout units)');
   // Slice GL (R260, D-2982; AC-Test-Change approved by the owner): the tags are 28 px tiles (layout units), not 22 px pills.
   assert.deepEqual(b.filter((x) => x.k.startsWith('tag:')).map((x) => [x.shape, near(x.w, 28, 0.5), near(x.h, 28, 0.5)]), [['tile', true, true], ['tile', true, true]], '(1) tag tiles 28 px');
-  await chooseDepth(page, 2, 19);
+  await chooseDepth(page, 2, 21);
   await closePopover(page);
-  const b2 = await pMarks(page, 19);
+  const b2 = await pMarks(page, 21);
   assert.deepEqual([P.plan, P.rozpocet, P.jana].map((k) => [sizeOf(b2, k)?.shape, Math.round(sizeOf(b2, k)?.w ?? -1)]), [['dot', 16], ['dot', 14], ['dot', 10]], '(2) dots 16 / 14 / 10');
   const n0 = (await core.graphCalls()).length;
   for (const w of [240, 288, 480]) {
@@ -107,7 +107,7 @@ test('fr_grp_01_ac51_quiet_edges_in_two_tiers', async ({ page }) => {
 
 test('fr_grp_01_ac54_no_two_marks_overlap', async ({ page }) => {
   await openPanel(page, P.plan, FX);
-  for (const [d, n] of [[1, 10], [2, 19], [3, 22]] as const) {
+  for (const [d, n] of [[1, 10], [2, 21], [3, 23]] as const) {
     if (d > 1) { await chooseDepth(page, d, n); await closePopover(page); }
     const bs = await pMarks(page, n);
     assert.deepEqual(bs.filter((b) => !(b.w > 0)).map((b) => b.k), [], `panel d${d}: every node has a [data-node-mark]`);
@@ -120,7 +120,7 @@ test('fr_grp_01_ac55_walk_follows_every_kind', async ({ page, browser }) => {
   const core = await openPanel(page, P.plan, FX);
   await pMarks(page, 10);
   const reqs = (await core.graphCalls()) as Record<string, unknown>[];
-  assert.deepEqual(reqs[0], { centre: nfc(P.plan), depth: 1, hiddenTypes: [], cap: 60, showAll: false }, '(1) the panel\'s request without hiddenKinds');
+  assert.deepEqual(reqs[0], { centre: nfc(P.plan), depth: 1, hiddenTypes: [], cap: 1000, showAll: false }, '(1) the panel\'s request without hiddenKinds');
   const p2 = await browser.newPage();
   await openPanel(p2, P.plan, { ...FX, panel: { hiddenKinds: ['link', 'embed', 'tag'] } });
   await pMarks(p2, 10);
@@ -188,7 +188,7 @@ test('fr_ux_08_ac33_no_list_view', async ({ page }) => {
   assert.equal(await GP(page).getByRole('tree').count(), 0, '(2) no tree');
   await sleep(300);
   assert.equal((await uiWrites(core)).length, 0, '(3) opening writes nothing');
-  await chooseDepth(page, 2, 19);
+  await chooseDepth(page, 2, 21);
   const st = await eventually(() => panelStored(core), (s) => s?.depth === 2, 2000);
   assert.equal(st && 'view' in st, false, '(3) the next write holds no view key');
   assert.deepEqual(((await core.uiState()) as any)?.vaults?.[nfc(VAULT_PATH)]?.graph?.full, { view: 'list', depth: 1 }, '(3) the full view\'s entry as it was');
@@ -196,11 +196,11 @@ test('fr_ux_08_ac33_no_list_view', async ({ page }) => {
 
 test('fr_ux_08_ac34_dots_are_read_like_tiles', async ({ page }) => {
   await openPanel(page, P.plan, FX);
-  await chooseDepth(page, 2, 19);
+  await chooseDepth(page, 2, 21);
   await closePopover(page);
-  const b = await pMarks(page, 19);
+  const b = await pMarks(page, 21);
   assert.equal(sizeOf(b, P.jana)?.shape, 'dot', 'setup: dot mode');
-  assert.equal(await pNodeDescription(page, P.jana), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 19.', 'Jana\'s description in dot mode');
+  assert.equal(await pNodeDescription(page, P.jana), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 21.', 'Jana\'s description in dot mode');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-03 AC-64 (3)

@@ -169,7 +169,7 @@ test('fr_ux_03_ac32_panel_arrow_keys', async ({ page }) => {
 
 test('fr_ux_03_ac32_panel_arrow_keys_depth_three_narrow', async ({ page }) => {
   const core = await openPanel(page, P.plan, { panel: { depth: 3 }, width: 240 });
-  await needIn(page, 22, 'Plán at depth 3');
+  await needIn(page, 23, 'Plán at depth 3');
   await needTabStop(page);
   await arrowsFollowTheRule(page, core, 'depth 3 at 240 px');
 });

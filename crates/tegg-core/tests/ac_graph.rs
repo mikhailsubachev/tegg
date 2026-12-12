@@ -120,7 +120,7 @@ fn fr_grp_02_ac1_type_list_order_and_counts_in_the_core() {
     let d1 = ok!(core.graph_neighbourhood(WINDOW, &req(PLAN, 1)), "Plán d1");
     assert_eq!(counts(&d1), tc([2, 1, 0, 1, 0, 0, 1, 1, 1, 0, 2, 1]), "depth 1: every type of the vault in D-977 order, Cesty at 0, `recept` last");
     let d2 = ok!(core.graph_neighbourhood(WINDOW, &req(PLAN, 2)), "Plán d2");
-    assert_eq!(counts(&d2), tc([5, 1, 0, 1, 0, 2, 1, 1, 1, 1, 5, 1]), "depth 2");
+    assert_eq!(counts(&d2), tc([6, 1, 1, 1, 0, 2, 1, 1, 1, 1, 5, 1]), "depth 2");
     let filtered = ok!(core.graph_neighbourhood(WINDOW, &GraphRequest { hidden_types: vec!["tag".into()], ..req(PLAN, 2) }), "Plán d2, Tags off");
     assert_eq!(counts(&filtered), counts(&d2), "the counts are the unfiltered walk's (D-976)");
     assert_eq!(filtered.nodes.len(), 14, "while the drawn walk is filtered");
@@ -179,7 +179,7 @@ fn nfr_perf_11_ac2_query_and_layout_reported() {
         let r = core.graph_neighbourhood(WINDOW, &req(&centre, 2));
         samples.push(t0.elapsed());
         let r = ok!(r, format!("run {i}: depth 2 around {centre}"));
-        assert!(r.nodes.len() <= 150 || r.total <= 150, "cap 150 applied");
+        assert!(r.nodes.len() <= 1000, "cap 1,000 applied");
     }
     let p = p95(&mut samples);
     println!("NFR-PERF-11 AC-2: graph_neighbourhood alone, depth 2 around {centre} (degree {degree}), p95 {} ms of 20 runs (reported; the L1 layout bench and the L6 total are reported beside it)", p.as_millis());
