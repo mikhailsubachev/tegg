@@ -94,3 +94,32 @@ export function highlightSets(n: NodeKey | null, model: GraphModel): { nodes: Se
   }
   return { nodes, edges };
 }
+
+// ------------------------------------------------------------------------------------------------ slice GL tags as nodes
+// docs/contracts/v1-graph.md §21.12.2 (R260; D-2981…D-2994). Stubs for the red tests: the build implements them.
+
+/** D-707: the eight colour keys a tag may carry (the type palette's keys). */
+export const TAG_COLOURS = ['gray', 'blue', 'green', 'orange', 'purple', 'red', 'teal', 'yellow'] as const;
+export type TagColour = (typeof TAG_COLOURS)[number];
+
+/** R260 Colour (D-2983, D-2986): the tag's colour key when `node.color` is exactly one of TAG_COLOURS, else null
+ *  (no colour, an unknown value such as `magenta`, a virtual tag). Never the Tag type's `color`. null for an object. */
+export function tagColour(node: GraphNodeDto): TagColour | null {
+  void node;
+  throw new Error('not implemented: tagColour (v1-graph §21.12.2)');
+}
+
+/** The CSS values a node is drawn with, as `var(--…)` strings (FR-UX-05 AC-5: tokens only). */
+export type MarkPaint = {
+  tileFill: string;
+  tileStroke: string;
+  icon: string;
+  dot: string;
+  label: string;
+};
+/** R242, R243, R260 (§21.12.2). */
+export function markPaint(node: GraphNodeDto, typeColourKey: string): MarkPaint {
+  void node;
+  void typeColourKey;
+  throw new Error('not implemented: markPaint (v1-graph §21.12.2)');
+}

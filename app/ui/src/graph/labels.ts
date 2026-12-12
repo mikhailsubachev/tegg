@@ -1,6 +1,7 @@
 // Slice GR-1 (docs/contracts/v1-graph.md §19.4.2; graph.md R243; D-2832, D-2836, D-2848, D-2849, D-2883, D-2885): label
 // text, ranks and the overlap plan, pure (L1 and L2 test them without the DOM).
 import { sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
+import type { GraphNodeDto } from './types';
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
 /** R243 style, px on screen. */
@@ -101,4 +102,14 @@ export function labelPlan(items: { key: NodeKey; rank: number; box: Rect }[], al
   const rest = items.filter((it) => !forced.has(it.key)).sort((a, b) => a.rank - b.rank || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   for (const it of rest) if (free(it.box)) add(it);
   return shown;
+}
+
+// ------------------------------------------------------------------------------------------------ slice GL tags as nodes
+// docs/contracts/v1-graph.md §21.12.3 (R260; D-2984, D-2985). Stub for the red tests: the build implements it.
+
+/** R243 Text for every node: an object's title, a tag's `#` + display name (D-711), NFC, cut as a whole with the `#`
+ *  counted (22 clusters at depth 0–1, 18 deeper). */
+export function labelText(node: GraphNodeDto): string {
+  void node;
+  throw new Error('not implemented: labelText (v1-graph §21.12.3)');
 }

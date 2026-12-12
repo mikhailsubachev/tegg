@@ -22,7 +22,10 @@ const REPO = path.resolve(APP, '..');
 export const EXPOSED = [
   // Slice GL (docs/contracts/v1-graph.md §21.6): L5 and L5p call `buildModel` and `layoutWithInfo` in the page.
   'src/graph/graphModel.ts',
+  // Slice GL tags as nodes (§21.12.10): L5 and L5p call `labelText`, `markPaint`, `tagColour` in the page.
+  'src/graph/labels.ts',
   'src/graph/layout.ts',
+  'src/graph/marks.ts',
   'src/graph/room.ts',
   'src/i18n/catalog.ts',
   'src/i18n/collate.ts',
