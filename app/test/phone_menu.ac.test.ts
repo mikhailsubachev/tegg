@@ -4,7 +4,7 @@
 // - FR-NAV-03 AC-23 (Back retraces the tabs): `trailAfter`, `trailBack` of app/ui/src/phone/noteTabs.ts (§5).
 // Written from the ACs and the contract only (D-61). Modules load inside the tests and every export is checked first, so
 // a missing one is an AssertionError (TS-I1).
-import { afterEach, test } from 'vitest';
+import { afterEach, test, vi } from 'vitest';
 import assert from 'node:assert/strict';
 
 type Mod = Record<string, any>;
@@ -76,8 +76,12 @@ test('fr_nav_03_ac22_menu_is_a_phone_route', async () => {
   const on = r!.parseRoute('menu');
   assert.equal(on?.id, 'menu', 'on the phone `menu` is a route');
   assert.equal(r!.routeString(on), 'menu', 'written as `menu`');
+  // The layout is read once per module load.
   g.window = { __TEGG_PLATFORM__: 'macos' };
-  assert.notEqual(r!.parseRoute('menu')?.id, 'menu', 'on the Mac `menu` stays unknown');
+  vi.resetModules();
+  const mac = await load('../ui/src/shell/routes.ts');
+  assert.ok(mac && typeof mac.parseRoute === 'function', 'routes.ts loads on the Mac');
+  assert.notEqual(mac!.parseRoute('menu')?.id, 'menu', 'on the Mac `menu` stays unknown');
 });
 
 test('fr_nav_03_ac23_back_retraces_tabs', async () => {

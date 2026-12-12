@@ -308,6 +308,8 @@ test('fr_src_03_ac22_search_page_on_the_phone', async ({ page }) => {
   await field.fill('ostružiník');
   await must(main(page).getByRole('button', { name: 'Show next 10' }), 'ostružiník: Show next 10', 3000);
   await field.fill('rozpočet');
+  // the last query's rows stay until the answer arrives
+  await must(main(page).getByRole('status').filter({ hasText: /^5 results$/ }), 'rozpočet: 5 results again', 3000);
   await must(results(page).getByRole('listitem'), 'rozpočet rows', 3000);
   // tags only through the `Tags` chip (FR-SRC-03 AC-24, D-3124)
   assert.equal(await results(page).getByRole('button').count(), 0, 'a row has no tag chip');

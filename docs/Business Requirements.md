@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.431, for review                                            |
+| **Document status** | Draft v1.432, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -363,6 +363,7 @@
 | v1.415  | 2026-12-12 | The phone's Back test waits for the restored scroll position: D-3073 |
 | v1.430  | 2026-12-12 | Android v0.14.0 feedback (navigation, Search; `docs/feedback/android-v0140-navigation.md`): D-3120…D-3124; draft ACs `docs/acceptance/android-menu.md` |
 | v1.431  | 2026-12-12 | The Menu page, Back and Search on the phone: ACs `docs/acceptance/android-menu.md` approved, D-3125…D-3131 (AP-2600…AP-2606 accepted); contract `docs/contracts/android-menu.md` |
+| v1.432  | 2026-12-12 | Menu page: D-3132, the further phone tests that follow D-3122 and D-3123 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2974,6 +2975,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3129 | No tag filter from a result row on the phone (AP-2604) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The rows have no tag chips; the `Tags` chip filters |
 | D-3130 | The bottom bar's look (AP-2605) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The item stays `Menu`, with three lines as its icon; the current item on a tinted pill, `New` on a dark one |
 | D-3131 | Creating from Search on the phone (AP-2606) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | D-1343's two buttons stay beside results, small, at the end of the count line; full width when nothing matches |
+| D-3132 | Further phone tests follow the Menu page and the tab steps (owner, 2026-12-12: "Yes, update them") | FR-VLT-05 AC-16, AC-17, FR-HIS-01 AC-16 (after a trash with no history: the Menu page), FR-QRY-07 AC-36, FR-GRP-01 AC-83, FR-SYN-06 AC-56, FR-SYN-03 AC-44, AR-03 AC-14's title list and the AND-6 property regression test; timing and setup fixes in FR-SRC-03 AC-22, AC-24, FR-NAV-03 AC-18, AC-22. No check is dropped |
 
 ---
 

@@ -188,6 +188,9 @@ async function rowsOf(page: Page): Promise<PhoneRow[]> {
   }));
 }
 async function rowsFor(page: Page, text: string, n: number): Promise<PhoneRow[]> {
+  // Empty first: the last query's rows stay until the new answer, and may have the same count.
+  await query(page, '');
+  assert.equal(await eventually(() => results(page).getByRole('listitem').count(), (c) => c === 0, 3000), 0, `${text}: the last rows are gone`);
   await query(page, text);
   await countIs(page, n === 1 ? '1 result' : `${n} results`, `${text}: ${n} results`);
   await must(results(page), `${text}: the list Search results`);

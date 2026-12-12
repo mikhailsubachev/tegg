@@ -9,7 +9,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  EDIT_NOW, PE, PH, assertWritesExactly, assertZeroWrites, bodyFocused, editVault, eventually, fileStateOf, flat, h1Is, hitArea, loadVault, main,
+  EDIT_NOW, PE, PH, assertWritesExactly, assertZeroWrites, bodyFocused, editVault, eventually, fileStateOf, flat, h1Is, hitArea, loadVault, main, mainName,
   menuEntry, moreButton, moreMenu, must, needBody, nfc, noteBody, notice, openMenu, phonePage, phoneVault, runById, saveState, seen, sleep, startPhone, systemBack, tap,
   writeCalls, WRITE_COMMANDS, goNote, tapToEdit, setCaret, keyboard, panel, propsSheet,
 } from './phone-helpers';
@@ -213,7 +213,7 @@ test('fr_his_01_ac16_move_one_note_to_the_trash_on_the_phone', async ({ page, br
   assert.equal(files[nfc(PE.psani)], undefined, 'Pages/Psaní.md is gone');
   assert.ok(files['.trash/Pages/Psaní.md']?.includes('Konec.!'), 'it is .trash/Pages/Psaní.md with its bytes');
   assert.deepEqual((await core.moves()).map((m) => [m.kind, m.from, m.to]), [['trash', nfc(PE.psani), '.trash/Pages/Psaní.md']], 'one rename');
-  assert.ok(await h1Is(page, 'Inbox'), 'the app goes Back (to inbox without history)');
+  assert.ok(await eventually(() => mainName(page), (n) => n === 'Menu', 3000) === 'Menu', 'the app goes Back (to the Menu page without history, D-3122)');
   const note = await must(notice(page).filter({ hasText: 'Moved "Psaní" to the trash' }), 'the notice', 1000);
   const undo = await must(note.getByRole('button', { name: 'Undo' }), 'Undo');
   assert.equal(await undo.getAttribute('data-command'), 'phone.notice.undo', 'data-command phone.notice.undo');

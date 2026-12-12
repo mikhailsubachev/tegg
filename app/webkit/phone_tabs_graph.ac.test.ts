@@ -219,7 +219,9 @@ test('fr_grp_01_ac83_full_screen_and_back_to_the_tab', async ({ page }) => {
   assert.equal(await previewSheet(page).count(), 0, 'no sheet is shown');
   assert.ok(sameCamera(await camera(page), await firstCamera(page)), 'the camera is at its first paint');
   await systemBack(page);
-  assert.ok(await routeIs(page, core, 'search'), 'a second Back leaves the note to search');
+  assert.ok(await selectedIs(page, 'note'), 'a second Back shows the tab before, Note (android-menu.md FR-NAV-03 AC-23, D-3123)');
+  await systemBack(page);
+  assert.ok(await routeIs(page, core, 'search'), 'a third Back leaves the note to search');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-84

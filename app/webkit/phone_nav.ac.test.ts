@@ -224,14 +224,15 @@ test('fr_nav_03_ac18_no_swipe_navigates', async ({ browser }) => {
         const how = `${s.what}, from ${start}, ${dx > 0 ? 'right' : 'left'}`;
         assert.equal(await mainName(page), name, `${how}: the route stays`);
         assert.equal(await page.getByRole('dialog').count(), 0, `${how}: nothing opens`);
+        // read while the page shows: Back leaves it
+        const sc1 = at!.scroller ? await scrollLeftOf(page, at!.scroller) : null;
         assert.equal(await systemBack(page), 'handled', `${how}: Back`);
         assert.equal(await eventually(() => mainName(page), (n) => n === 'Menu', 3000), 'Menu', `${how}: one Back shows the Menu page (no entry added)`);
         assert.equal(await systemBack(page), 'background', `${how}: the history is as before (no entry added or taken)`);
         await assertZeroWrites(core, before, how);
-        if (sc0 && start === 'centre' && isChromium(page)) {
+        if (sc0 && sc1 && start === 'centre' && isChromium(page)) {
           // A finger moving left scrolls the content forward (scrollLeft up by 200 or to its end); one moving right from
           // the start scrolls it back, which is already its end (scrollLeft stays 0).
-          const sc1 = await scrollLeftOf(page, at!.scroller!);
           const want = dx < 0 ? Math.min(200, sc0.max - sc0.left) : -Math.min(200, sc0.left);
           assert.ok(byTheDrag(sc1.left - sc0.left, want), `${how}: the ${at!.scroller} scrolls by the drag (184…204 px or to its end, D-2452): ${sc0.left} → ${sc1.left} (max ${sc0.max})`);
         }

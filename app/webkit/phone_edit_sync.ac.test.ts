@@ -309,6 +309,10 @@ test('fr_syn_03_ac44_new_files_on_a_partly_synced_vault', async ({ page, browser
   // the [[ panel lists both Lisabon objects with their details
   await systemBack(p2);
   await needBody(p2, 'Psaní');
+  // Back restored the scroll position; the word is brought out from under the app bar, whose `Back` a tap would hit.
+  await sleep(800);
+  await p2.evaluate(() => { const s = document.querySelector('section[data-note-panel="note"]'); if (s) s.scrollTop = 0; });
+  await sleep(200);
   await tapToEdit(p2, 'Nákup');
   await setCaret(p2, 'Nákup', 'end');
   await ime(p2, [{ text: ' [[Lisabon' }]);

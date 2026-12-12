@@ -123,7 +123,9 @@ test('fr_qry_07_ac36_view_tabs_on_the_phone', async ({ browser }) => {
   const l = await eventually(() => lanes(b), (x) => x.length === 3, 3000);
   assert.deepEqual(l.map((x) => ({ id: x.id, cards: x.cards })), lanesOf(ROZ_LANES), 'the view as R193');
   assert.equal(await eventually(async () => (await core.uiState())?.typeViews?.lastTab?.book, (v) => v === 'Rozečtené', 2000), 'Rozečtené', 'remembered in typeViews.lastTab');
-  assert.equal(await systemBack(page), 'background', 'selecting a chip adds no history entry');
+  assert.equal(await systemBack(page), 'handled', 'one Back');
+  assert.equal(await eventually(() => mainName(page), (n) => n === 'Menu', 3000), 'Menu', 'selecting a chip adds no history entry: one Back shows the Menu page (D-3122)');
+  assert.equal(await systemBack(page), 'background', 'and the next leaves the app');
   await assertZeroWrites(core, before, 'chips');
   await page.close();
 

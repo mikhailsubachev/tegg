@@ -564,7 +564,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 - **AC-16** **One note to the trash (D-2406; AP-2079; T1).** `More actions` › `Move to trash` on Psaní saves pending edits first (D-196), then calls `object_trash(path, base)` through the desktop's `moveToTrash` (D-2527):
   - `Pages/Psaní.md` becomes `.trash/Pages/Psaní.md`, its bytes and mtime unchanged, and nothing else is written;
-  - the app goes Back (to `inbox` without history), and the notice `Moved "Psaní" to the trash` shows `Undo` for 4 s. `Undo` calls `trash_restore` and returns to the note;
+  - the app goes Back (to the Menu page without history, D-3122), and the notice `Moved "Psaní" to the trash` shows `Undo` for 4 s. `Undo` calls `trash_restore` and returns to the note;
   - a file changed on disk gives AC-2's alert, and nothing moves;
   - on a draft or a virtual day the item is `aria-disabled` with `Nothing to delete yet.`;
   - there is no Trash page or drawer entry (plan §8).

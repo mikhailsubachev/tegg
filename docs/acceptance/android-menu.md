@@ -119,10 +119,11 @@ The existing phone criteria for targets (FR-UX-04 AC-5), safe areas (AC-3), cont
 | RA8, RA10, RA12, FR-UX-04 AC-2, FR-UX-08 AC-28 | the drawer, a modal `dialog` | the Menu page (RA35); `Back` shows on every page except `menu` and `search` |
 | FR-NAV-04 AC-13, AC-15; FR-VLT-01 AC-29; FR-UX-01 AC-8; FR-HOM-02 AC-32 | "the drawer" | "the Menu page", same content |
 | FR-NAV-04 AC-14 | opening and closing the drawer | retired (AC-16) |
-| FR-NAV-03 AC-17, AC-18, AC-19 | Back from the landing leaves the app; Back closes the drawer | Back from the landing shows `menu`; going through `menu` is a history entry |
+| FR-NAV-03 AC-17, AC-18, AC-19 | Back from the landing leaves the app; Back closes the drawer | Back from the landing shows `menu`; `Menu` starts over from the root (AC-22) |
 | FR-NAV-03 AC-21 | tabs are not history; Back never returns to the outline | AC-23 |
 | FR-HOM-04 AC-1 | else the Inbox | else `menu` (AC-2) |
 | FR-SRC-03 AC-22 | the desktop's filters; a row's tag chip adds a filter | AC-23…AC-25; tags only through the `Tags` chip |
+| FR-VLT-05 AC-16, AC-17; FR-HIS-01 AC-16; FR-QRY-07 AC-36; FR-GRP-01 AC-83; FR-SYN-06 AC-56; FR-SYN-03 AC-44; the AND-6 property regression test (D-3132) | Back from the landing leaves the app or lands on the Inbox; Back leaves a note from any tab | `menu` first; the tab before first |
 | FR-UX-04 AC-17 | `Menu` has `aria-haspopup="dialog"` | RA35 |
 | FR-SYN-06 AC-54, FR-UX-03 AC-58 and the other tours | "drawer open" as a state | the route `menu` |
 
