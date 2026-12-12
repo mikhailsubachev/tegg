@@ -164,15 +164,16 @@ test('fr_edt_11_ac23_tap_jumps_on_the_note_tab', async ({ browser }) => {
   assert.ok(!(await core.imeCalls()).slice(ime0).includes(true), 'no keyboard shows');
   assert.equal(await page.evaluate(() => { const s = getSelection(); const b = document.querySelector('[role="textbox"][aria-label="Note body"]'); return !!s && s.rangeCount > 0 && !!b && b.contains(s.anchorNode) && document.activeElement === b; }), false, 'no caret is placed');
   assert.equal(await page.evaluate(() => (window as any).__TEGG_TEST__?.editor?.undoDepth?.()), undo0, 'the undo depth is unchanged');
-  const dirty = await page.evaluate(() => (window as any).__TEGG_TEST__?.editor?.dirty?.());
-  if (dirty !== undefined) assert.equal(dirty, false, 'dirty() stays false');
+  const dirty = await page.evaluate(() => { const f = (window as any).__TEGG_TEST__?.editor?.dirty; return typeof f === 'function' ? f() : 'no hook'; });
+  assert.notEqual(dirty, 'no hook', 'editor.dirty() exists (ms3-shell §13.6, android-edit §17)');
+  assert.equal(dirty, false, 'dirty() stays false');
   await assertZeroWrites(core, before, 'the jump');
   // Okraje: the 9th, 10th and 11th rows land on the first, second and third Poznámky
   await openNote(page, 'Okraje');
   for (const [row, nth] of [[8, 0], [9, 1], [10, 2]] as const) {
     await tapTab(page, 'outline');
     await outlineItems(page).nth(row).click();
-    await selectedIs(page, 'note');
+    assert.ok(await selectedIs(page, 'note'), `row ${row + 1}: the tap selects Note`);
     await sleep(400);
     const t = await headingTop(page, 'Poznámky', nth);
     assert.ok(t !== null && Math.abs(t - 24) <= 2, `row ${row + 1} lands on Poznámky #${nth + 1} (${t})`);
@@ -181,6 +182,7 @@ test('fr_edt_11_ac23_tap_jumps_on_the_note_tab', async ({ browser }) => {
   const b2 = await fileStateOf(core);
   await tapTab(page, 'outline');
   await (await must(outlineItems(page).filter({ hasText: /^Skrytý nadpis$/ }).first(), 'Skrytý nadpis')).click();
+  assert.ok(await selectedIs(page, 'note'), 'Skrytý nadpis: the tap selects Note');
   await sleep(400);
   const st = await headingTop(page, 'Skrytý nadpis');
   assert.ok(st !== null && Math.abs(st - 24) <= 2, `the jump lands on Skrytý nadpis (${st})`);

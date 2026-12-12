@@ -17,13 +17,13 @@ import assert from 'node:assert/strict';
 import {
   appBar, assertZeroWrites, backButton, barButton, bottomBar, controls, desktopPage, eventually, fileStateOf, flat, formatButton, keyboard, mainName,
   moreButton, moreMenu, must, nfc, noteBody, phonePage, rect, runById, seen, setCaret, sidewaysOverflow, sleep, startDesktop, unwrappedTexts,
-  writeCalls, FRAME, LANDSCAPE, RA9_ROUTES, SMALL, WRITE_COMMANDS, mergeBanner, touchDrag,
+  writeCalls, FRAME, LANDSCAPE, RA9_ROUTES, SMALL, WRITE_COMMANDS, mergeBanner, touchDrag, rx,
 } from './phone-helpers';
 import {
   callIndex, callsSince, czechCatalog, fullScreenButton, hitBox, historyState, linksTablist, needTabs, noteTabFit, noteTabHook, noteTabs, openFromSearch,
   openNote, overlap, panelH1, panelOf, panelScroll, propRow, routeIs, routeNow, scrollNoteTo, scrollPanel, selectedIs, selectedTabs, shownPanel,
   shownTitleIs, startTabs, subTab, systemBack, tabEl, tabSaveState, tapSubTab, tapTab, T, TAB_KEYS, TAB_NAME, uiSets, firstVisibleInNote, outlineItems,
-  depthButton, tabCanvas, FIXTURES, manyLinking, propField, titleH1Count, type TabKey, type TabsHandle,
+  depthButton, tabCanvas, FIXTURES, manyLinking, propField, titleH1Count, backlinksPage, graphControls, outlineTree, propsList, type TabKey, type TabsHandle,
 } from './phone-tabs-helpers';
 import { nodeNames, previewSheet, tapNode, nodeKeys, doubleTap, pressAt, markRect, centreOf } from './phone-graph-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
@@ -872,52 +872,156 @@ function otherUiChanges(states: any[], start: any): string[] {
   return [...new Set(out)];
 }
 
-async function tourNote(page: Page, core: TabsHandle, title: string, o: { switchOnce?: boolean; depth?: boolean } = {}) {
+/** FR-SYN-06 AC-68's per-note steps that depend on the fixture's data (D-3067: every step the AC names runs or the test
+ *  fails). Outline rows to jump from by text (Okraje's folded callout `Skrytý nadpis` included; other notes: their first
+ *  three rows); the Properties rows whose Select and date picker are opened and cancelled (only these notes of the tour
+ *  have an editable Select or date: `graph/`'s Rozpočet 2027 (Projekt `termín`) and the task Zaplatit fakturu). */
+const TOUR_OUTLINE: Record<string, string[]> = { Okraje: ['Nadpis podtržený', 'Skrytý nadpis', 'Poznámky'] };
+const TOUR_PROPS: Record<string, { select?: string; date?: string }> = {
+  'Rozpočet 2027': { date: 'termín' },
+  'Zaplatit fakturu': { select: 'status', date: 'due' },
+};
+type TourCount = { groups: number; jumps: string[]; selects: number; dates: number; switches: number; depths: number; nodes: number; fullScreens: number; rotations: number };
+const newTourCount = (): TourCount => ({ groups: 0, jumps: [], selects: 0, dates: 0, switches: 0, depths: 0, nodes: 0, fullScreens: 0, rotations: 0 });
+const rowRx = (t: string) => new RegExp(`^${nfc(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`);
+
+async function tourNote(page: Page, core: TabsHandle, title: string, o: { switchOnce?: boolean; depth?: boolean; count?: TourCount } = {}) {
+  const n = o.count ?? newTourCount();
   await openNote(page, title);
-  const before = await uiSets(core);
+  const path = await routeNow(page, core);
+  assert.match(path, /^(note|daily)\//, `${title}: a note's route (${path})`);
+  const self = nfc(path.startsWith('note/') ? path.slice(5) : `Daily/${path.slice(6)}.md`);
+  const select = async (k: TabKey) => { await tapTab(page, k); assert.ok(await selectedIs(page, k), `${title}: ${TAB_NAME[k]} is selected`); };
+  /** Taps a Links sub-tab and checks it is selected; the Links page keeps its scroll place (FR-UX-04 AC-19), so the
+   *  sub-tablist is brought into view first. */
+  const toSubTab = async (s: 'backlinks' | 'related') => {
+    // the restored place is held while the page settles after a switch (< 400 ms measured; D-3067 readings)
+    await sleep(400);
+    await subTab(page, s).evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' as ScrollBehavior }));
+    await sleep(150);
+    await tapSubTab(page, s);
+    assert.equal(await eventually(() => subTab(page, s).getAttribute('aria-selected'), (v) => v === 'true', 2000), 'true', `${title}: the sub-tab ${s} is selected`);
+  };
   for (let round = 0; round < 2; round++) {
     for (const k of TAB_KEYS) {
-      await tapTab(page, k);
-      await scrollPanel(page, k, { by: 200 });
+      await select(k);
+      // the page scrolls after its sub-tabs are tapped (scrolled, the sub-tablist leaves the screen)
+      if (k !== 'links') assert.notEqual(await scrollPanel(page, k, { by: 200 }), -1, `${title}: the ${TAB_NAME[k]} page scrolls`);
       if (k === 'links') {
-        for (const s of ['related', 'backlinks'] as const) { await tapSubTab(page, s); await sleep(150); }
-        for (const h of await panelOf(page, 'links').getByRole('button', { expanded: true }).all()) { await h.click().catch(() => undefined); await h.click().catch(() => undefined); }
+        for (const s of ['related', 'backlinks'] as const) await toSubTab(s);
+        if (round === 0) {
+          // every backlinks group collapses and expands; a note with backlinks has groups, one without says so
+          const bp = backlinksPage(page);
+          const state = await must(bp.getByRole('heading', { level: 2 }).or(bp.getByText('No backlinks yet', { exact: true })).first(), `${title}: the Backlinks page (its h2 or No backlinks yet)`, 4000);
+          const none = /No backlinks yet/.test(flat(await state.innerText()));
+          const headers = bp.locator('button[aria-expanded]');
+          const count = await headers.count();
+          if (none) assert.equal(count, 0, `${title}: No backlinks yet and no group`);
+          else assert.ok(count > 0, `${title}: the Backlinks page has groups (${flat(await state.innerText())})`);
+          for (let i = 0; i < count; i++) {
+            const h = headers.nth(i);
+            await h.click();
+            assert.equal(await eventually(() => h.getAttribute('aria-expanded'), (v) => v === 'false', 1500), 'false', `${title}: group ${i + 1} collapses`);
+            await h.click();
+            assert.equal(await eventually(() => h.getAttribute('aria-expanded'), (v) => v === 'true', 1500), 'true', `${title}: group ${i + 1} expands`);
+            n.groups++;
+          }
+        }
+        assert.notEqual(await scrollPanel(page, k, { by: 200 }), -1, `${title}: the Links page scrolls`);
       }
       if (k === 'outline' && round === 0) {
-        const rows = await outlineItems(page).count();
-        for (let i = 0; i < Math.min(3, rows); i++) { await tapTab(page, 'outline'); await outlineItems(page).nth(i).click().catch(() => undefined); await sleep(150); }
+        const op = panelOf(page, 'outline');
+        await must(outlineTree(page).or(op.getByText('No headings yet', { exact: true })).first(), `${title}: the Outline page (the tree or No headings yet)`, 4000);
+        const rows = await outlineItems(page).allInnerTexts();
+        const want = TOUR_OUTLINE[title] ?? rows.slice(0, 3).map((t) => flat(t));
+        if (TOUR_OUTLINE[title]) assert.ok(rows.length >= want.length, `${title}: the outline lists the rows to jump from (${rows.length})`);
+        for (const text of want) {
+          await select('outline');
+          await (await must(outlineItems(page).filter({ hasText: rowRx(text) }).first(), `${title}: the outline row ${text}`, 3000)).click();
+          assert.ok(await selectedIs(page, 'note'), `${title}: the jump from ${text} selects Note`);
+          await sleep(150);
+          n.jumps.push(`${title}/${text}`);
+        }
       }
       if (k === 'properties' && round === 0) {
-        const select = panelOf(page, 'properties').getByRole('combobox').first();
-        if (await seen(select, 200)) { await select.click().catch(() => undefined); await systemBack(page); }
+        await must(propsList(page), `${title}: the list Properties`, 4000);
+        const spec = TOUR_PROPS[title] ?? {};
+        if (spec.select) {
+          await (await must(propRow(page, spec.select).locator('[data-command^="phone.prop:"], button, [role="button"]').first(), `${title}: the ${spec.select} row's control`)).click();
+          await must(page.getByRole('listbox'), `${title}: the ${spec.select} list`, 3000);
+          await systemBack(page);
+          assert.equal(await eventually(() => page.getByRole('listbox').count(), (c) => c === 0, 2000), 0, `${title}: Back cancels the ${spec.select} list`);
+          assert.ok(await selectedIs(page, 'properties'), `${title}: back on Properties after the list`);
+          n.selects++;
+        }
+        if (spec.date) {
+          await (await must(propRow(page, spec.date).locator('[data-command^="phone.prop:"], button, [role="button"]').first(), `${title}: the ${spec.date} row's control`)).click();
+          const picker = page.getByRole('dialog').filter({ has: page.getByRole('grid') });
+          await must(picker.last(), `${title}: the date picker for ${spec.date} (D-763)`, 3000);
+          await systemBack(page);
+          assert.equal(await eventually(() => picker.count(), (c) => c === 0, 2000), 0, `${title}: Back cancels the date picker`);
+          assert.ok(await selectedIs(page, 'properties'), `${title}: back on Properties after the date picker`);
+          n.dates++;
+        }
       }
       if (k === 'graph' && round === 0 && o.depth) {
-        for (const d of [2, 3, 1] as const) { await depthButton(page, d).click().catch(() => undefined); await sleep(300); }
-        const keys = await nodeKeys(page);
-        const other = keys.find((x) => !x.startsWith('tag:') && x !== keys[0]);
-        if (other) {
-          await tapNode(page, other);
+        await must(graphControls(page), `${title}: the Graph tab's Depth group`, 4000);
+        const lonely = (await depthButton(page, 2).getAttribute('aria-disabled')) === 'true';
+        if (lonely) {
+          // FR-GRP-01 AC-83: a note without links shows No links yet, the depth buttons disabled, no other node
+          await must(panelOf(page, 'graph').getByText('No links yet', { exact: true }), `${title}: depth disabled, so No links yet`, 3000);
+        } else {
+          for (const d of [2, 3, 1] as const) {
+            await depthButton(page, d).click();
+            assert.equal(await eventually(() => depthButton(page, d).getAttribute('aria-pressed'), (v) => v === 'true', 2000), 'true', `${title}: depth ${d} is pressed`);
+            await sleep(300);
+            n.depths++;
+          }
+          // another node: a note if there is one, else a tag (Bez nadpisů links only #štítek)
+          const keys = await eventually(() => nodeKeys(page), (x) => x.some((y) => y !== self), 4000);
+          const other = keys.find((x) => !x.startsWith('tag:') && x !== self) ?? keys.find((x) => x !== self);
+          assert.ok(other, `${title}: the graph has another node to tap (${keys.join(', ')})`);
+          await tapNode(page, other!);
+          await must(previewSheet(page), `${title}: a tap on ${other} shows its preview sheet`, 3000);
           await systemBack(page);
-          const c = centreOf(await markRect(page, other));
+          assert.equal(await eventually(() => previewSheet(page).count(), (c) => c === 0, 2000), 0, `${title}: Back closes the sheet`);
+          const c = centreOf(await markRect(page, other!));
           await doubleTap(page, c, 150);
           await pressAt(page, c.x, c.y, 800);
-          await systemBack(page).catch(() => undefined);
+          await sleep(200);
+          // a double-tap and a long press open nothing (the Graph tab's touch rules, FR-GRP-01): still this note's Graph tab
+          assert.equal(await routeNow(page, core), path, `${title}: the double-tap and the long press open nothing`);
+          assert.ok(await selectedIs(page, 'graph'), `${title}: still on the Graph tab`);
+          if ((await previewSheet(page).count()) > 0) { await systemBack(page); await eventually(() => previewSheet(page).count(), (x) => x === 0, 2000); }
+          n.nodes++;
         }
-        if (await seen(fullScreenButton(page), 300)) { await fullScreenButton(page).click(); await sleep(400); await systemBack(page); await needTabs(page, title); }
+        await (await must(fullScreenButton(page), `${title}: Full screen`)).click();
+        assert.match(await eventually(() => routeNow(page, core), (r) => r.startsWith('graph/'), 3000), /^graph\//, `${title}: Full screen opens graph/<path>`);
+        await sleep(300);
+        await systemBack(page);
+        await needTabs(page, title);
+        assert.equal(await eventually(() => routeNow(page, core), (r) => r === path, 3000), path, `${title}: Back returns to the note`);
+        assert.ok(await selectedIs(page, 'graph'), `${title}: Back returns to the Graph tab`);
+        n.fullScreens++;
       }
     }
   }
   if (o.switchOnce) {
-    await tapTab(page, 'links');
-    await tapSubTab(page, 'related');
-    const sw = panelOf(page, 'links').getByRole('switch').first();
-    if (await seen(sw, 1000)) { await sw.click(); await sleep(300); await sw.click(); await sleep(300); }
+    await select('links');
+    await toSubTab('related');
+    const sw = await must(panelOf(page, 'links').getByRole('switch', { name: rx('Show linked notes') }).first(), `${title}: the switch Show linked notes`, 3000);
+    const was = await sw.getAttribute('aria-checked');
+    await sw.click();
+    assert.notEqual(await eventually(() => sw.getAttribute('aria-checked'), (v) => v !== was, 2000), was, `${title}: the switch turns`);
+    await sw.click();
+    assert.equal(await eventually(() => sw.getAttribute('aria-checked'), (v) => v === was, 2000), was, `${title}: and back`);
+    n.switches++;
   }
   await page.setViewportSize(LANDSCAPE);
   await sleep(250);
   await page.setViewportSize(FRAME);
   await sleep(250);
-  void before;
+  n.rotations++;
 }
 
 test('fr_syn_06_ac68_tab_tour_writes_nothing', async ({ browser }) => {
@@ -926,21 +1030,33 @@ test('fr_syn_06_ac68_tab_tour_writes_nothing', async ({ browser }) => {
     ['links', ['Cíl', 'Osamělá', 'Odkazy v textu', '2026-10-07', 'Rychlá poznámka']],
     ['outline', ['Plán offsitu 2026', 'Okraje', 'Čtenářské poznámky', 'Bez nadpisů', '2026-11-12']],
     ['related', ['Rozpočet na offsite 2027', 'Souhvězdí', 'Svatba Petra a Lucie', 'Včelstvo na zimu', 'Hiking in the mountains']],
-    ['graph', ['Plán čtvrtletí', 'Rozpočet 2027', 'Osamělá', 'Graf výdajů', 'Rozcestník'], true],
+    // Zaplatit fakturu (a task: a Select and a date) in place of Osamělá, which the backlinks tour has (D-3067)
+    ['graph', ['Plán čtvrtletí', 'Rozpočet 2027', 'Zaplatit fakturu', 'Graf výdajů', 'Rozcestník'], true],
   ];
+  const count = newTourCount();
   for (const [fixture, notes, hub] of tours) {
     const page = await phonePage(browser);
     const core = await startTabs(page, { fixture, hub });
     const before = await fileStateOf(core);
     const ui0 = await core.uiState();
     const from = await callIndex(core);
-    for (const [i, title] of notes.entries()) await tourNote(page, core, title, { switchOnce: i === 0, depth: true });
+    for (const [i, title] of notes.entries()) await tourNote(page, core, title, { switchOnce: i === 0, depth: true, count });
     await assertZeroWrites(core, before, `${fixture}: the tab tour`);
     assert.deepEqual(await writesOf(core), [], `${fixture}: no write command`);
     const sets = await uiSets(core, from);
     assert.deepEqual(otherUiChanges(sets, ui0), [], `${fixture}: ui-state.json is written only by the switch (related) and the depth (graph.full)`);
     await page.close();
   }
+  // every step the AC names ran (D-3067)
+  assert.ok(count.groups > 0, `backlinks groups were collapsed and expanded (${count.groups})`);
+  assert.ok(count.jumps.includes('Okraje/Skrytý nadpis'), `the jump from Okraje's folded callout ran (${count.jumps.filter((j) => j.startsWith('Okraje/')).join(', ')})`);
+  assert.equal(count.jumps.filter((j) => j.startsWith('Okraje/')).length, 3, 'three jumps on Okraje');
+  assert.equal(count.selects, 1, 'a Select was opened and cancelled (Zaplatit fakturu\'s status)');
+  assert.equal(count.dates, 2, 'the date picker was opened and cancelled (Rozpočet 2027\'s termín, Zaplatit fakturu\'s due)');
+  assert.equal(count.switches, 4, 'Show linked notes was toggled on and off in each fixture');
+  assert.ok(count.depths >= 3 && count.nodes > 0, `the depth went 1→2→3→1 and nodes were tapped, double-tapped and long-pressed (${count.depths}, ${count.nodes})`);
+  assert.equal(count.fullScreens, 20, 'Full screen and Back on every note');
+  assert.equal(count.rotations, 20, 'every note rotated');
   // opening a note or switching a tab writes no ui-state
   const page = await phonePage(browser);
   const core = await startTabs(page, { fixture: 'links' });
