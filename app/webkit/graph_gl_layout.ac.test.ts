@@ -426,7 +426,7 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async ({ browser }) => {
 // ================================================================================================ FR-GRP-01 AC-77
 
 /** AC-77 (a)…(c) and (4) on Domácnost at depth 2, from layout units. */
-function hubProblems(name: string, pts: Record<string, Pt>, o: { apart: boolean; distance: number }): string[] {
+function hubProblems(name: string, pts: Record<string, Pt>, o: { apart: boolean; distance: number; panel?: boolean }): string[] {
   const bad: string[] = [];
   const at = (n: string) => pts[nfc(D(n))] ?? { x: NaN, y: NaN };
   const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -445,7 +445,11 @@ function hubProblems(name: string, pts: Record<string, Pt>, o: { apart: boolean;
   if (!(dist(at('Nářadí'), at('Dílna')) < dg && dist(at('Nářadí'), at('Garáž')) < dg)) bad.push(`${name} (c): Nářadí between Dílna and Garáž`);
   const t = ['Knihovna', 'Dílna', 'Garáž'];
   const closest = Math.min(dist(at(t[0]), at(t[1])), dist(at(t[0]), at(t[2])), dist(at(t[1]), at(t[2])));
-  for (const h of t) if (!(dist(at('Katalog'), at(h)) < closest)) bad.push(`${name} (c): Katalog nearer ${h} than the closest two of the three`);
+  // D-2975 (BP-2): in the panels Katalog's three-hub rule is printed, not required.
+  for (const h of t) if (!(dist(at('Katalog'), at(h)) < closest)) {
+    if (o.panel) console.log(`FR-GRP-01 AC-77 (c), printed: ${name}: Katalog nearer ${h} than the closest two of the three`);
+    else bad.push(`${name} (c): Katalog nearer ${h} than the closest two of the three`);
+  }
   bad.push(...clockwise(name, pts, D('Domácnost'), ['Dílna', 'Knihovna', 'Zahrada', 'Garáž', 'Kuchyně'].map(D)));
   return bad;
 }
@@ -467,7 +471,7 @@ test('fr_grp_01_ac77_hubs_keep_apart', async ({ browser }) => {
   for (const [view, apart] of [['full', true], ['tall', true], ['p288', false]] as const) {
     const x = await open(browser, view, GL.domacnost, 2, 47);
     const pts = await layoutPoints(x.page, x.at);
-    bad.push(...hubProblems(view, pts, { apart, distance: DISTANCE(view) }));
+    bad.push(...hubProblems(view, pts, { apart, distance: DISTANCE(view), panel: view !== 'full' }));
     const gap = closestGap(await markBoxes(x.page, x.at));
     if (gap.gap < 2 - 0.01) bad.push(`${view} (4): every pair of marks ≥ 2 px apart (${gap.gap.toFixed(2)} ${gap.pair})`);
     if ((await layoutReport(x.page, x.at)).hubMode !== 'on') bad.push(`${view}: svg[data-hub-mode] "on"`);

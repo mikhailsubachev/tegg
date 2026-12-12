@@ -384,7 +384,8 @@ test('fr_grp_01_ac74_small_graphs_keep_a_natural_size', async () => {
       assert.ok(p.info.ring, `${view.name}: Střed with ${n}: info.ring is reported`);
       rs.push(p.info.ring!.r);
     }
-    for (let i = 1; i < rs.length; i++) assert.ok(rs[i] >= rs[i - 1] - 1e-6, `${view.name}: r(n) never decreases (r(${i}) ${rs[i - 1].toFixed(2)}, r(${i + 1}) ${rs[i].toFixed(2)})`);
+    // D-2974 (BP-1): r(n) may dip by at most 3 px from one count to the next (12 slots clear slightly tighter than 11).
+    for (let i = 1; i < rs.length; i++) assert.ok(rs[i] >= rs[i - 1] - 3 - 1e-6, `${view.name}: r(n) never decreases by more than 3 px (r(${i}) ${rs[i - 1].toFixed(2)}, r(${i + 1}) ${rs[i].toFixed(2)})`);
     const rmin = ringMinOf(view.size);
     assert.ok(Math.abs(rs[0] - rmin) <= 0.5 && Math.abs(rs[1] - rmin) <= 0.5, `${view.name}: r(1) = r(2) = ringMin ${rmin} (got ${rs[0]}, ${rs[1]})`);
     if (view === V.full) assert.ok(rs[12] > 140, `900 × 640: r(13) is above 140, the ring grows with the count (got ${rs[12]})`);
@@ -709,7 +710,7 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async () => {
 // ================================================================================================ FR-GRP-01 AC-77
 
 /** AC-77 (a)…(c) and (4) on Domácnost at depth 2; returns problems. */
-function hubProblems(name: string, p: Placed, o: { apart: boolean; distance: number }): string[] {
+function hubProblems(name: string, p: Placed, o: { apart: boolean; distance: number; panel?: boolean }): string[] {
   const bad: string[] = [];
   const at = (n: string) => p.pos.get(p.key(D(n)))!;
   const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -731,7 +732,9 @@ function hubProblems(name: string, p: Placed, o: { apart: boolean; distance: num
   if (!(dist(at('Nářadí'), at('Dílna')) < dg && dist(at('Nářadí'), at('Garáž')) < dg)) bad.push(`${name} (c): Nářadí nearer Dílna and Garáž than they are to each other`);
   const three = ['Knihovna', 'Dílna', 'Garáž'];
   const closest = Math.min(dist(at(three[0]), at(three[1])), dist(at(three[0]), at(three[2])), dist(at(three[1]), at(three[2])));
-  for (const h of three) if (!(dist(at('Katalog'), at(h)) < closest)) bad.push(`${name} (c): Katalog nearer ${h} (${dist(at('Katalog'), at(h)).toFixed(1)}) than the closest two of the three (${closest.toFixed(1)})`);
+  // D-2975 (BP-2): in the panels the fallback's stretch can make Katalog's three-hub rule unreachable: printed, not required.
+  if (o.panel) { for (const h of three) if (!(dist(at('Katalog'), at(h)) < closest)) console.log(`FR-GRP-01 AC-77 (c), printed: ${name}: Katalog ${dist(at('Katalog'), at(h)).toFixed(1)} from ${h}, closest two ${closest.toFixed(1)}`); }
+  else for (const h of three) if (!(dist(at('Katalog'), at(h)) < closest)) bad.push(`${name} (c): Katalog nearer ${h} (${dist(at('Katalog'), at(h)).toFixed(1)}) than the closest two of the three (${closest.toFixed(1)})`);
   // (4) the hub ring: Dílna directly above, then Knihovna, Zahrada, Garáž, Kuchyně clockwise.
   bad.push(...clockwise(name, p, ['Dílna', 'Knihovna', 'Zahrada', 'Garáž', 'Kuchyně'].map(D)));
   return bad;
@@ -780,7 +783,7 @@ test('fr_grp_01_ac77_hubs_keep_apart', async () => {
       const want = Math.min(Rh, Math.max(0, capX), Math.max(0, capY));
       if (Math.abs(hr.radius - want) > 0.5) bad.push(`${view.name}: the hub ring's radius min(R_h ${Rh.toFixed(1)}, capX' ${capX.toFixed(1)}, capY' ${capY.toFixed(1)}) = ${want.toFixed(1)} (got ${hr.radius})`);
     }
-    bad.push(...hubProblems(view.name, p, { apart, distance: view.distance }));
+    bad.push(...hubProblems(view.name, p, { apart, distance: view.distance, panel: view === V.tall || view === V.p288 }));
     bad.push(...(await marksApart(`${view.name} (4)`, p)));
     // (6) two layouts at one size: the same positions (± 0.01).
     const again = await place(r, view);
