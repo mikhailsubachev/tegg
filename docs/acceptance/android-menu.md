@@ -7,7 +7,7 @@ See [README](README.md) for conventions. Owner feedback on the Android app 0.14.
 - Back on a note retraces the tabs (D-3123);
 - Search follows board `Mobile` N7 and `Mobile2` N19 (D-3124).
 
-**Status: draft, 2026-12-12.** AP-2600…AP-2606 (end of this file) wait for the owner. The criteria follow the proposals.
+**Status: approved, 2026-12-12** (owner: "Accept all", with the changes to the existing tests listed below). AP-2600…AP-2606 are decided as proposed: D-3125…D-3131 (BRD v1.431). Contract: `docs/contracts/android-menu.md`.
 
 **Out of scope.** The Mac (unchanged by every criterion); the edge swipe as anything but the system's Back (D-2404); which routes the phone offers, except the new `menu`.
 
@@ -126,7 +126,7 @@ The existing phone criteria for targets (FR-UX-04 AC-5), safe areas (AC-3), cont
 | FR-UX-04 AC-17 | `Menu` has `aria-haspopup="dialog"` | RA35 |
 | FR-SYN-06 AC-54, FR-UX-03 AC-58 and the other tours | "drawer open" as a state | the route `menu` |
 
-## Points for the owner (AP-2600…AP-2606)
+## Points for the owner (AP-2600…AP-2606 → D-3125…D-3131, accepted as proposed)
 
 | AP | Point | Proposal | Alternative |
 | --- | --- | --- | --- |

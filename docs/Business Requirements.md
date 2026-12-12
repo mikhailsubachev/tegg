@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.430, for review                                            |
+| **Document status** | Draft v1.431, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -362,6 +362,7 @@
 | v1.414  | 2026-12-12 | Quick ⌥↑ / ⌥↓ presses on a Task option keep every step: D-3072 |
 | v1.415  | 2026-12-12 | The phone's Back test waits for the restored scroll position: D-3073 |
 | v1.430  | 2026-12-12 | Android v0.14.0 feedback (navigation, Search; `docs/feedback/android-v0140-navigation.md`): D-3120…D-3124; draft ACs `docs/acceptance/android-menu.md` |
+| v1.431  | 2026-12-12 | The Menu page, Back and Search on the phone: ACs `docs/acceptance/android-menu.md` approved, D-3125…D-3131 (AP-2600…AP-2606 accepted); contract `docs/contracts/android-menu.md` |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2966,6 +2967,13 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3122 | Opening and Back on the phone (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | The app still opens on the last note; Back from the first page opens the Menu page, and Back there leaves the app. Amends D-2400 (Back with no earlier entry) |
 | D-3123 | Back retraces a note's tabs (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | System Back on a note shows the tab before, step by step, then leaves the note. Reverses D-3055's "system Back on any tab leaves the note" and "Back after the outline's jump doesn't return to the outline"; restoring the tab on Back to a note stays |
 | D-3124 | Search on the phone follows boards `Mobile` N7 and `Mobile2` N19 (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | Rounded field over the whole app bar, filters as chips, two-line rows with dividers. The matched words stay highlighted; the rows have no date and no tag chips. Amends D-1200…D-1222 and D-2412 for the phone |
+| D-3125 | `Menu` starts Back over (AP-2600) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | A tap on `Menu` makes the Menu page the only history entry: Back there always leaves the app |
+| D-3126 | Opening with no last note (AP-2601) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The Menu page instead of the Inbox. Amends D-2421 |
+| D-3127 | What counts as a tab step (AP-2602) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The five tabs and the outline's jump to the Note tab; not `Backlinks` / `Related` |
+| D-3128 | No `Back` in the app bar on Search (AP-2603) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The field takes the whole bar (N7); system Back works |
+| D-3129 | No tag filter from a result row on the phone (AP-2604) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The rows have no tag chips; the `Tags` chip filters |
+| D-3130 | The bottom bar's look (AP-2605) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The item stays `Menu`, with three lines as its icon; the current item on a tinted pill, `New` on a dark one |
+| D-3131 | Creating from Search on the phone (AP-2606) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | D-1343's two buttons stay beside results, small, at the end of the count line; full width when nothing matches |
 
 ---
 
