@@ -28,7 +28,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`bug_axefade_fr_ux_05_contrast_waits_for_the_preview_fade_in_${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await openPanel(page, P.plan, { theme, panel: { depth: 2 } });
-    await waitDrawn(page, 19, 4000, GP(page));
+    await waitDrawn(page, 21, 4000, GP(page));
     await clickNode(page, P.rozpocet, {}, GP(page));
     const preview = await mustPreview(page, 'Rozpočet 2027', 'Rozpočet previewed');
     await midFade(page);

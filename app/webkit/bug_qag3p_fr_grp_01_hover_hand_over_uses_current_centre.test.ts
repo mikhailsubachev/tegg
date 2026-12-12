@@ -36,7 +36,7 @@ test('bug_qag3p_fr_grp_01_hover_in_full_graph_after_navigation_opens_the_current
 test('bug_qag3p_fr_grp_01_hover_in_full_graph_after_depth_change_hands_over_the_current_depth', async ({ page }) => {
   const core = await openPanel(page, P.plan, { previewMode: 'hover', hoverDelay: 200, realTime: true, panel: { depth: 1 }, full: { depth: 1 } });
   assert.equal((await waitDrawn(page, 10, 4000, GP(page))).length, 10, 'Plán at depth 1 (setup)');
-  await chooseDepth(page, 2, 19);
+  await chooseDepth(page, 2, 21);
   await closePopover(page);
   await inFullGraphFromHover(page, P.rozpocet, 'Rozpočet 2027');
   assert.ok(await routeReady(core, `graph/${nfc(P.plan)}`, 5000), 'the full view of Plán');

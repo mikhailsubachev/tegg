@@ -195,7 +195,7 @@ test('fr_grp_06_ac16_sheet_updates_live', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-42
 
 const ROWS_D1 = ['Pages 2', 'Tasks 1', 'Quick Notes 0', 'Daily Notes 1', 'Cesty 0', 'Osoby 0', 'Projekty 1', 'Schůzky 1', 'Images 1', 'PDFs 0', 'Tags 2', 'recept 1'];
-const ROWS_D2 = ['Pages 5', 'Tasks 1', 'Quick Notes 0', 'Daily Notes 1', 'Cesty 0', 'Osoby 2', 'Projekty 1', 'Schůzky 1', 'Images 1', 'PDFs 1', 'Tags 5', 'recept 1'];
+const ROWS_D2 = ['Pages 6', 'Tasks 1', 'Quick Notes 1', 'Daily Notes 1', 'Cesty 0', 'Osoby 2', 'Projekty 1', 'Schůzky 1', 'Images 1', 'PDFs 1', 'Tags 5', 'recept 1'];
 async function typeRowsIn(page: Page): Promise<string[]> {
   return typesGroup(page).evaluate((g) => ([...g.querySelectorAll('input[type="checkbox"], [role="checkbox"]')] as HTMLElement[]).map((e) => {
     const id = e.getAttribute('id');
@@ -251,7 +251,7 @@ test('fr_grp_02_ac42_depth_and_filters_sheet', async ({ page }) => {
   assert.ok(full && !('hiddenKinds' in full) && !('view' in full), 'no hiddenKinds, no view key');
   // depth 2 in the sheet: the depth-2 counts
   await (await must(sheetDepth(page).getByRole('button', { name: rx('2') }), 'the sheet\'s 2')).click();
-  assert.deepEqual(await eventually(() => typeRowsIn(page), (r) => r[0] === 'Pages 5', 3000), ROWS_D2, 'the depth-2 counts');
+  assert.deepEqual(await eventually(() => typeRowsIn(page), (r) => r[0] === 'Pages 6', 3000), ROWS_D2, 'the depth-2 counts');
   // Close, the scrim and Back close it; the focus returns to Filters; no history entry
   await close.click();
   assert.equal(await eventually(() => filtersSheet(page).count(), (n) => n === 0, 1000), 0, 'Close closes it');
