@@ -1,6 +1,6 @@
 // Slice GR-1 (docs/contracts/v1-graph.md §19.4.2; graph.md R243; D-2832, D-2836, D-2848, D-2849, D-2883, D-2885): label
 // text, ranks and the overlap plan, pure (L1 and L2 test them without the DOM).
-import { sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
+import { displayTitle, sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
 import type { GraphNodeDto } from './types';
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
@@ -25,6 +25,12 @@ export function cutTitle(title: string, depth: number): string {
   return g.length <= max ? text : `${g.slice(0, max - 1).join('')}…`;
 }
 
+/** R243 Text of every node (R260; D-2984, D-2985): an object's title, a tag's `#` and display name (D-711), NFC, cut as a
+ *  whole with the `#` counted (22 clusters at depth 0–1, 18 deeper). The canvas and `room.footprint` both use it. */
+export function labelText(node: GraphNodeDto): string {
+  return cutTitle(displayTitle(node), node.depth);
+}
+
 export type RankInput = {
   model: GraphModel; centre: NodeKey | null;
   /** Hovered or keyboard-focused (R120). */
@@ -38,11 +44,10 @@ export function tieOrder(a: ModelNode, b: ModelNode): number {
   return b.node.degree - a.node.degree || a.node.depth - b.node.depth || (a.sortKey < b.sortKey ? -1 : a.sortKey > b.sortKey ? 1 : 0);
 }
 
-/** R243 ranks (1 = highest) of every object node; tag pills have none (D-2850). Steps: the centre; the selected node,
+/** R243 ranks (1 = highest) of every node, tag nodes included (R260, D-2984). Steps: the centre; the selected node,
  *  then its neighbours; the hovered or focused node, then its neighbours; the other depth-1 nodes; the rest. */
 export function labelRanks(input: RankInput): Map<NodeKey, number> {
   const { model, order } = input;
-  const objects = model.nodes.filter((n) => n.node.typeKey !== 'tag');
   const bySort = new Map(model.nodes.map((n) => [n.sortKey, n.key]));
   const near = (k: NodeKey | null): Set<NodeKey> => {
     const out = new Set<NodeKey>();
@@ -59,19 +64,19 @@ export function labelRanks(input: RankInput): Map<NodeKey, number> {
   const take = (list: ModelNode[]) => {
     for (const n of [...list].sort(order)) if (!ranks.has(n.key)) ranks.set(n.key, ranks.size + 1);
   };
-  take(objects.filter((n) => n.key === input.centre));
+  take(model.nodes.filter((n) => n.key === input.centre));
   if (input.selected !== null) {
-    take(objects.filter((n) => n.key === input.selected));
+    take(model.nodes.filter((n) => n.key === input.selected));
     const s = near(input.selected);
-    take(objects.filter((n) => s.has(n.key)));
+    take(model.nodes.filter((n) => s.has(n.key)));
   }
   if (input.hovered !== null) {
-    take(objects.filter((n) => n.key === input.hovered));
+    take(model.nodes.filter((n) => n.key === input.hovered));
     const h = near(input.hovered);
-    take(objects.filter((n) => h.has(n.key)));
+    take(model.nodes.filter((n) => h.has(n.key)));
   }
-  take(objects.filter((n) => n.node.depth === 1));
-  take(objects);
+  take(model.nodes.filter((n) => n.node.depth === 1));
+  take(model.nodes);
   return ranks;
 }
 
@@ -102,14 +107,4 @@ export function labelPlan(items: { key: NodeKey; rank: number; box: Rect }[], al
   const rest = items.filter((it) => !forced.has(it.key)).sort((a, b) => a.rank - b.rank || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
   for (const it of rest) if (free(it.box)) add(it);
   return shown;
-}
-
-// ------------------------------------------------------------------------------------------------ slice GL tags as nodes
-// docs/contracts/v1-graph.md §21.12.3 (R260; D-2984, D-2985). Stub for the red tests: the build implements it.
-
-/** R243 Text for every node: an object's title, a tag's `#` + display name (D-711), NFC, cut as a whole with the `#`
- *  counted (22 clusters at depth 0–1, 18 deeper). */
-export function labelText(node: GraphNodeDto): string {
-  void node;
-  throw new Error('not implemented: labelText (v1-graph §21.12.3)');
 }

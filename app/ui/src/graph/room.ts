@@ -3,7 +3,7 @@
 // canvas size change. Pure: L1 tests it without the DOM (label widths then use 0.55 em per UTF-16 unit).
 import type { ModelNode } from './graphModel';
 import type { Point } from './layout';
-import { cutTitle, LABEL } from './labels';
+import { LABEL, labelText } from './labels';
 import { CENTRE_RING, markBox } from './marks';
 
 /** R254's fit margins. */
@@ -21,7 +21,7 @@ export const GLIDE_MS = 240;
 
 export type Rect = { l: number; t: number; r: number; b: number };
 /** The node's footprint at 100 % (layout units = px). `w`, `top`, `bottom`: the mark with the centre ring; `lw`: the
- *  label's width (R243's cut, halo included, shown or not; 0 for a tag pill); `lbelow`: gap + line height below the mark. */
+ *  label's width (R243's cut, halo included, shown or not); `lbelow`: gap + line height below the mark. */
 export type Footprint = { w: number; top: number; bottom: number; lw: number; lbelow: number };
 
 let measure: CanvasRenderingContext2D | null | undefined;
@@ -39,11 +39,10 @@ export function textWidth(text: string, px: number, weight: number): number {
 /** The line a label takes below its mark: the gap and 1.4 lines of the label's font (R243). */
 export const LABEL_BELOW = LABEL.gap + LABEL.font * 1.4;
 
+/** One rule for every node, tag nodes included (§21.12.7, FR-GRP-01 AC-85). */
 export function footprint(n: ModelNode, scale: 'full' | 'panel'): Footprint {
   const b = markBox(n, scale);
-  if (n.node.typeKey === 'tag') return { w: b.w, top: b.h / 2, bottom: b.h / 2, lw: 0, lbelow: 0 };
-  const text = cutTitle(n.node.title, n.node.depth);
-  const lw = textWidth(text, LABEL.font, n.node.depth <= 1 ? LABEL.weightNear : LABEL.weightFar) + 2 * LABEL.halo;
+  const lw = textWidth(labelText(n.node), LABEL.font, n.node.depth <= 1 ? LABEL.weightNear : LABEL.weightFar) + 2 * LABEL.halo;
   const ring = n.centre ? CENTRE_RING.gap + CENTRE_RING.width : 0;
   return { w: b.w + 2 * ring, top: b.h / 2 + ring, bottom: b.h / 2 + ring, lw, lbelow: LABEL_BELOW };
 }
@@ -51,7 +50,7 @@ export function footprint(n: ModelNode, scale: 'full' | 'panel'): Footprint {
 export function markRect(p: Point, f: Footprint): Rect {
   return { l: p.x - f.w / 2, t: p.y - f.top, r: p.x + f.w / 2, b: p.y + f.bottom };
 }
-/** Empty (l = r) for a pill. */
+/** Empty (l = r) without a label width. */
 export function labelRect(p: Point, f: Footprint): Rect {
   if (f.lw <= 0) return { l: p.x, t: p.y + f.bottom, r: p.x, b: p.y + f.bottom };
   return { l: p.x - f.lw / 2, t: p.y + f.bottom, r: p.x + f.lw / 2, b: p.y + f.bottom + f.lbelow };

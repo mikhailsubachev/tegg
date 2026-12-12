@@ -1,21 +1,20 @@
 // Slice GR-1 (docs/contracts/v1-graph.md §19.4.1; graph.md R242, R244; D-2832, D-2834, D-2847, D-2850, D-2851, D-2853,
-// D-2854): node marks and sizes, edge tiers and the highlight sets, pure (L1-tested without the DOM).
+// D-2854): node marks and sizes, edge tiers and the highlight sets, pure (L1-tested without the DOM). Slice GL (§21.12.2;
+// R260; D-2981…D-2993): a tag node's mark is any node's tile or dot, in the tag's own colour (`tagColour`, `markPaint`).
 import type { GraphEdgeDto, GraphNodeDto, NodeIdDto } from './types';
 import { sortKey, type GraphModel, type ModelNode, type NodeKey, type SizeStep } from './graphModel';
 
 export type MarkMode = 'tile' | 'dot';
-export type Shape = 'tile' | 'dot' | 'pill';
+export type Shape = 'tile' | 'dot';
 /** D-2832: tiles up to 14 drawn nodes. */
 export const MARK_MODE_LIMIT = 14;
 /** R242 sizes in layout units. */
 export const TILE = { centre: 38, small: 28, medium: 32, large: 36, default: 28 } as const;
 export const DOT = { centre: 16, small: 10, medium: 14, large: 18, default: 10 } as const;
-/** R113 / R114 heights kept (D-2850). */
-export const PILL_HEIGHT = { full: 26, panel: 22 } as const;
 /** CP-2 (D-2881): 3 px outside the mark, 1.5 px `--hl`. */
 export const CENTRE_RING = { gap: 3, width: 1.5 } as const;
 /** D-2854, R120: the hover ring's distance outside the mark and its width. */
-export const HOVER_RING = { tile: 5, dot: 5, pill: 4, width: 2.5 } as const;
+export const HOVER_RING = { tile: 5, dot: 5, width: 2.5 } as const;
 /** R244 (D-2832, D-2847): 1 px edges, spoke and rest opacities, the highlight's width and opacity. */
 export const EDGE = { width: 1, spoke: 0.5, rest: 0.22, hlWidth: 1.4, hlOpacity: 0.85 } as const;
 /** D-2847: the dimmed elements' opacity. */
@@ -25,32 +24,20 @@ export const MARK_GAP = 2;
 /** The tile's corner radius (board `GraphRedesign` C1). */
 export const TILE_RADIUS = 7;
 
-/** A tag pill's size from its text (R113, R114; unchanged from G2's `pillOf`). */
-export function pillOf(text: string, scale: 'full' | 'panel'): { w: number; h: number; font: number } {
-  const n = [...text].length;
-  return scale === 'panel'
-    ? { h: PILL_HEIGHT.panel, font: 11, w: Math.min(96, 12 + 6.6 * n) }
-    : { h: PILL_HEIGHT.full, font: 12, w: Math.min(150, 16 + 7.2 * n) };
-}
-
-/** "Drawn nodes" counts every drawn node, the centre and tag pills included (D-2850). */
+/** "Drawn nodes" counts every drawn node, the centre and tag nodes included (D-2850). */
 export function markMode(drawn: number): MarkMode {
   return drawn <= MARK_MODE_LIMIT ? 'tile' : 'dot';
 }
-/** Tag nodes are pills at every count (AP-2263); object nodes follow the mode. */
-export function shapeOf(node: GraphNodeDto, mode: MarkMode): Shape {
-  return node.typeKey === 'tag' ? 'pill' : mode;
+/** Every node follows the mode, tag nodes included (R260 Shape, D-2982). */
+export function shapeOf(_node: GraphNodeDto, mode: MarkMode): Shape {
+  return mode;
 }
 /** R242: the mark's width and height in layout units. */
 export function markSize(step: SizeStep, mode: MarkMode): number {
   return (mode === 'tile' ? TILE : DOT)[step];
 }
-/** The mark's box in layout units: a tile's or dot's size, a pill's width from its text and its height (R242). */
-export function markBox(n: ModelNode, scale: 'full' | 'panel'): { w: number; h: number } {
-  if (n.node.typeKey === 'tag') {
-    const p = pillOf(`#${n.node.title}`, scale);
-    return { w: p.w, h: p.h };
-  }
+/** The mark's box in layout units, a tile's or dot's size (R242); `scale` has no effect (D-2851). */
+export function markBox(n: ModelNode, _scale: 'full' | 'panel'): { w: number; h: number } {
   return { w: n.size, h: n.size };
 }
 /** The circumscribed radius plus the gap's share, the collide radius of §19.4.3. Build note (GR-1 BP-2): the share is
@@ -61,11 +48,11 @@ export function collideRadius(n: ModelNode, scale: 'full' | 'panel'): number {
   const r = n.shape === 'dot' ? b.w / 2 : Math.hypot(b.w, b.h) / 2;
   return r + MARK_GAP / Math.SQRT2;
 }
-/** D-2854: the hover ring's shape and box: a rounded square (tile), a circle (dot), a rounded rectangle (pill). */
+/** D-2854: the hover ring's shape and box: a rounded square around a tile, a circle around a dot (FR-LNK-12 AC-26). */
 export function hoverRing(shape: Shape, box: { w: number; h: number }): { kind: 'rect' | 'circle'; w: number; h: number; rx: number } {
+  if (shape !== 'tile' && shape !== 'dot') throw new RangeError(`hoverRing: no such shape: ${String(shape)}`);
   const g = HOVER_RING[shape];
   if (shape === 'dot') return { kind: 'circle', w: box.w + 2 * g, h: box.h + 2 * g, rx: box.w / 2 + g };
-  if (shape === 'pill') return { kind: 'rect', w: box.w + 2 * g, h: box.h + 2 * g, rx: box.h / 2 + g };
   return { kind: 'rect', w: box.w + 2 * g, h: box.h + 2 * g, rx: TILE_RADIUS + g };
 }
 /** R244 tiers (D-2857): `spoke` between the centre and a depth-1 node, else `rest` (two depth-1 nodes too, AP-2270). */
@@ -96,7 +83,7 @@ export function highlightSets(n: NodeKey | null, model: GraphModel): { nodes: Se
 }
 
 // ------------------------------------------------------------------------------------------------ slice GL tags as nodes
-// docs/contracts/v1-graph.md §21.12.2 (R260; D-2981…D-2994). Stubs for the red tests: the build implements them.
+// docs/contracts/v1-graph.md §21.12.2 (R260; D-2981…D-2994): a node's colours, one source for the canvas and the tests.
 
 /** D-707: the eight colour keys a tag may carry (the type palette's keys). */
 export const TAG_COLOURS = ['gray', 'blue', 'green', 'orange', 'purple', 'red', 'teal', 'yellow'] as const;
@@ -105,21 +92,31 @@ export type TagColour = (typeof TAG_COLOURS)[number];
 /** R260 Colour (D-2983, D-2986): the tag's colour key when `node.color` is exactly one of TAG_COLOURS, else null
  *  (no colour, an unknown value such as `magenta`, a virtual tag). Never the Tag type's `color`. null for an object. */
 export function tagColour(node: GraphNodeDto): TagColour | null {
-  void node;
-  throw new Error('not implemented: tagColour (v1-graph §21.12.2)');
+  if (node.typeKey !== 'tag') return null;
+  return TAG_COLOURS.find((c) => c === node.color) ?? null;
 }
 
 /** The CSS values a node is drawn with, as `var(--…)` strings (FR-UX-05 AC-5: tokens only). */
 export type MarkPaint = {
+  /** The tile's fill and its 1.5 px outline. */
   tileFill: string;
   tileStroke: string;
+  /** The tile's icon, and the hovered label's icon in dot mode. */
   icon: string;
   dot: string;
+  /** The label's text at the node's depth. */
   label: string;
 };
-/** R242, R243, R260 (§21.12.2). */
+/** R242, R243, R260 (§21.12.2). An object takes its type's colour (`typeColourKey`), its label `--text` at depth 0–1 and
+ *  `--muted` deeper. A tag takes its own colour, the label too at every depth (D-2987), or the neutral tokens without one
+ *  (D-2986); the Tag type's colour never shows. */
 export function markPaint(node: GraphNodeDto, typeColourKey: string): MarkPaint {
-  void node;
-  void typeColourKey;
-  throw new Error('not implemented: markPaint (v1-graph §21.12.2)');
+  const tag = node.typeKey === 'tag';
+  const key = tag ? tagColour(node) : typeColourKey;
+  const ink = key === null ? 'var(--muted)' : `var(--type-${key})`;
+  return {
+    tileFill: key === null ? 'var(--hover)' : `var(--type-${key}-bg)`,
+    tileStroke: ink, icon: ink, dot: ink,
+    label: tag ? ink : node.depth <= 1 ? 'var(--text)' : 'var(--muted)',
+  };
 }
