@@ -1,6 +1,6 @@
 // D-3072 (FR-TSK-02 AC-2, FR-TSK-03 AC-2): ⌥↑ pressed quickly on a Task option moves it one place per press. Each step was
 // worked out from the options on screen, which changed only once the file was written, so presses before that were lost
-// (the flaky `fr_tsk_03_ac2_priority_options`). All presses go out in one go here, before any write can answer.
+// (the flaky `fr_tsk_03_ac2_priority_options`). The presses here come right after each other, before a write can answer.
 import { test } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { O, click, eventually, fileWhen, main, must, mustBeOn, runCommand, seen, startTasksPage } from './tasks-helpers';
@@ -20,10 +20,13 @@ test('bug_d3072_fr_tsk_03_quick_option_moves_keep_every_step', async ({ page }) 
   const before = await labels();
   const at = before.indexOf('Done');
   assert.ok(at >= 2, `setup: Done has two options above it (${before.join(', ')})`);
-  await page.evaluate((n) => {
+  await page.evaluate(async (n) => {
     const handle = () => document.querySelector('[data-option-handle="status:Done"]') as HTMLElement;
     handle().focus();
-    for (let i = 0; i < n; i++) (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }));
+    for (let i = 0; i < n; i++) {
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', altKey: true, bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 0)); // each key press is an event of its own; the write takes longer
+    }
   }, at);
   const want = ['Done', ...before.filter((l) => l !== 'Done')];
   assert.deepEqual(await eventually(labels, (l) => l[0] === 'Done', 2000), want, 'one place per press');
