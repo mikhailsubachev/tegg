@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import {
   P, canvas, ellipseOf, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, eventually, fitBtn, flat, graphHeading, graphRoute, graphVault, headingIs,
   headingText, isDisabled, main, mainText, must, nfc, nodeAt, nodePaint, opacity, openGraph, original, pairOf, positions, previewCol, previewDialogs, previewOf,
-  routeReady, samePlaces, seen, sizeBox, sleep, startGraph, swap, tagNode, titleTab, tokenColour, typeBox, waitDrawn, zoomIn,
+  routeReady, samePlaces, seen, filtersBtn, sleep, startGraph, swap, tagNode, titleTab, tokenColour, waitDrawn, zoomIn,
   lastGraphResult, layoutInPage, layoutPoints, layoutSizeOf, tagLabel, tagMark,
 } from './graph-helpers';
 
@@ -160,7 +160,7 @@ test('fr_grp_01_ac21_selected_node_removed_clears_selection', async ({ page }) =
 
 async function deletedControls(page: Page) {
   // GR-1 (D-2830): no `Links` connection toggle any more.
-  for (const [what, loc] of [['depth 2', depthBtn(page, 2)], ['Pages', typeBox(page, 'Pages')], ['Zoom in', zoomIn(page)], ['Fit', fitBtn(page)]] as const) {
+  for (const [what, loc] of [['depth 2', depthBtn(page, 2)], ['Filters', filtersBtn(page)], ['Zoom in', zoomIn(page)], ['Fit', fitBtn(page)]] as const) {
     assert.equal(await isDisabled(loc), true, `${what} aria-disabled`);
   }
 }
@@ -205,7 +205,7 @@ test('fr_grp_01_ac23_no_links_state', async ({ page }) => {
   await must(main(page).getByRole('group', { name: 'Local graph: Osamělá has no links', exact: true }), 'the canvas name');
   assert.equal((await drawnEdges(page)).length, 0, 'no edge');
   // GR-1 (D-2830): no `Links` connection toggle any more.
-  for (const [what, loc] of [['depth 2', depthBtn(page, 2)], ['Pages', typeBox(page, 'Pages')], ['Size nodes by links', sizeBox(page)]] as const) {
+  for (const [what, loc] of [['depth 2', depthBtn(page, 2)], ['Filters', filtersBtn(page)]] as const) {
     assert.equal(await isDisabled(loc), true, `${what} aria-disabled (D-991)`);
   }
   await core.setFile(P.osamela, `${original(P.osamela).trimEnd()} A [[Shrnutí]].\n`);

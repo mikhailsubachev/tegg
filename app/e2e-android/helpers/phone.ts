@@ -61,9 +61,14 @@ export function barAppearance(id = TEST_ID): { lightStatus: boolean; lightNav: b
 }
 /** The WebView's rectangle on the screen (device px) from `uiautomator dump`. */
 export function webViewRect(): Box {
-  sh('uiautomator dump /sdcard/tegg-ui.xml >/dev/null 2>&1', false);
-  const xml = sh('cat /sdcard/tegg-ui.xml', false);
-  const b = box(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(xml));
+  // Back from another app, the emulator can take some seconds to show Tegg again: the dump is taken until it lists it.
+  let b: Box | null = null;
+  for (let i = 0; i < 10 && !b; i++) {
+    if (i) sh('sleep 1', false);
+    // A failed dump leaves the last one's file: only a fresh one counts.
+    if (!/dumped to/.test(sh('uiautomator dump /sdcard/tegg-ui.xml 2>&1', false))) continue;
+    b = box(/class="android\.webkit\.WebView"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/.exec(sh('cat /sdcard/tegg-ui.xml', false)));
+  }
   assert.ok(b, 'uiautomator dump lists the WebView');
   return b!;
 }

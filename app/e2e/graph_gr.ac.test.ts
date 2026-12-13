@@ -70,11 +70,13 @@ test('fr_grp_07_ac6_size_by_links_off_is_remembered_per_view', { timeout: 300_00
   try {
     const d = await launchOn(c, graphRoute(PLAN));
     assert.ok(await graphReady(c), 'Plán\'s graph');
+    await (await need(d, 'Filters', 3000)).click(); // D-3155: the full view's filters are behind the button
     await (await need(d, 'Size nodes by links', 3000)).click();
     assert.ok(await waitFor(() => fullOf(c)?.sizeByLinks === false, 3000), `graph.full.sizeByLinks: false (${JSON.stringify(fullOf(c))})`);
     assert.equal(panelOf(c), null, 'graph.panel isn\'t written by the full view');
     await quit(c);
     const d2 = await launchOn(c, graphRoute(PLAN));
+    await (await need(d2, 'Filters', 3000)).click(); // D-3155: the full view's filters are behind the button
     const box = await need(d2, 'Size nodes by links', 3000);
     assert.equal(String(await box.getAttribute('value')), '0', 'after a relaunch: unticked');
   } finally { await cleanupGraph(c); }

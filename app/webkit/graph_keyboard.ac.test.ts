@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 import {
   P, callsOf, canvas, click, clickNode, depthBtn, drawn, eventually, fitBtn, focused, graphHeading, graphRoute,
   headingIs, markBox, marks, must, nfc, nodeDescription, nodeOf, openGraph, openBtn, positions, previewCol,
-  previewDialogs, previewOf, routeReady, seen, sizeBox, sleep, startGraph, tabStops, tokenColour, typeBox, waitDrawn,
+  previewDialogs, previewOf, routeReady, seen, filtersBtn, openFilters, sleep, startGraph, tabStops, tokenColour, typeBox, waitDrawn,
   zoomIn,
 } from './graph-helpers';
 import { description } from './capture-helpers';
@@ -56,10 +56,11 @@ const routeMarks = async (core: Awaited<ReturnType<typeof openGraph>>) => (await
 test('fr_ux_03_ac22_tab_lands_on_the_centre', async ({ page }) => {
   await openGraph(page, P.plan);
   assert.deepEqual(await tabStops(page), [nfc(P.plan)], 'exactly one node has tabindex="0": the centre');
-  const last = await must(sizeBox(page), 'the last control of the filter column');
+  // D-3155: `Filters` is the last tab stop before the canvas (`Recenter` has none, as before).
+  const last = await must(filtersBtn(page), 'the `Filters` button');
   await last.focus();
   await page.keyboard.press('Tab');
-  assert.equal((await focused(page)).key, nfc(P.plan), 'Tab from the filter column lands on Plán\'s node (D-916)');
+  assert.equal((await focused(page)).key, nfc(P.plan), 'Tab from `Filters` lands on Plán\'s node (D-916)');
   const pos = await positions(page);
   const dir = (['right', 'down', 'left', 'up'] as Dir[]).find((d) => rule(pos, nfc(P.plan), d) !== null)!;
   await page.keyboard.press(KEY[dir]);
@@ -73,6 +74,7 @@ test('fr_ux_03_ac22_tab_lands_on_the_centre', async ({ page }) => {
   await focusNode(page, P.rozpocet);
   await click(typeBox(page, 'Projekty'), 'untick Projekty');
   await waitDrawn(page, 9);
+  await openFilters(page);
   await focusNode(page, P.zapis);
   // GR-1 removes the connection toggles (D-2832, D-2837): the type filter hides Zápis (Schůzky) instead; the click is
   // dispatched without moving the focus, as the Links toggle's was.

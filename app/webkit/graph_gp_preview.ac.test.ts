@@ -69,11 +69,9 @@ test('fr_grp_01_ac73_canvas_takes_the_column_width', async ({ page }) => {
   assert.ok(c, 'the canvas has a box');
   // D-2937 BP-8: the canvas keeps the page's 20 px side padding and fills the window's height (contract §20.3.1).
   const pane = await pageContent(page);
-  const fc = await (await must(filters(page), 'the filter column')).boundingBox();
-  assert.ok(fc, 'the filter column has a box');
+  // D-3155: no filter column; the canvas takes the whole content width.
   assert.ok(Math.abs(c!.r - pane.r) <= 1, `the canvas's right edge is the page's content edge (20 px side padding): ${c!.r} vs ${pane.r}`);
-  const gap = c!.l - (fc!.x + fc!.width);
-  assert.ok(gap >= 0 && Math.abs((c!.r - c!.l) - (pane.r - pane.l - fc!.width - gap)) <= 1, `width = content − filter column − gap: ${c!.r - c!.l}`);
+  assert.ok(Math.abs(c!.l - pane.l) <= 1, `the canvas's left edge is the page's content edge: ${c!.l} vs ${pane.l}`);
   assert.ok(Math.abs(c!.b - pane.b) <= 1, `the canvas fills the window's height down to the page's bottom padding: ${c!.b} vs ${pane.b}`);
   await clickNode(page, P.rozpocet);
   await must(previewOf(page, P.rozpocet), 'the popover');
@@ -93,7 +91,7 @@ test('fr_grp_01_ac73_canvas_takes_the_column_width_narrow', async ({ page }) => 
   await page.setViewportSize({ width: 800, height: 500 });
   await openGraph(page, P.plan);
   await waitDrawn(page, 10);
-  assert.equal(await seen(filters(page), 300), false, '(3) the filter column is hidden');
+  assert.equal(await seen(filters(page), 300), false, '(3) the filters are closed');
   await click(filtersBtn(page), 'the `Filters` button');
   await must(typeBox(page, 'Tags'), 'its popover');
   await page.keyboard.press('Escape');
@@ -211,7 +209,7 @@ test('fr_grp_06_ac18_full_view_popover_closes_and_follows_its_node', async ({ pa
   await clickNode(page, P.rozpocet);
   await click(previewOf(page, P.rozpocet).getByRole('button', { name: 'Close preview' }), '`Close preview`');
   assert.equal(await previewDialogs(page).count(), 0, '(1) Close preview closes it');
-  for (const [what, loc] of [['the filter column', filters(page)], ['the toolbar', page.locator('.graph-toolbar')], ['the heading', graphHeading(page)]] as const) {
+  for (const [what, loc] of [['the toolbar', page.locator('.graph-toolbar')], ['the heading', graphHeading(page)]] as const) {
     await clickNode(page, P.rozpocet);
     await must(previewOf(page, P.rozpocet), 'the popover');
     const b = (await (await must(loc, what)).first().boundingBox())!;

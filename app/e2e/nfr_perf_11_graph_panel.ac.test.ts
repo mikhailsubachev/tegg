@@ -1,7 +1,7 @@
 // NFR-PERF-11 AC-3 (docs/acceptance/graph-panel.md; D-912, D-986, D-1043, as D-940): on the reference machine and vault,
 // with the right panel on Graph, from `perfMark('graph-request')` (a depth click in the panel's `Depth and filters`
 // popover) to `perfMark('graph-ready')`, depth 2 around the reference vault's object with the highest vault-wide degree
-// whose depth-2 total is at most 60 (found by the bench from the files, perf_graph.ts `panelCentre`): p95 of 20 runs
+// whose depth-2 total is at most 150 (D-3156; found by the bench from the files, perf_graph.ts `panelCentre`): p95 of 20 runs
 // under 225 ms. Report-only before the v1.0 release gate, enforced at it (TEGG_PERF_REF=1 with VERIFY_GATE=release). The
 // highest-degree object's graph (slice GT, D-3141: drawn up to 1,000 objects, no Too many state) is reported too. Runs in the `app-perf` step, outside the push run
 // (D-382). Interface docs/contracts/v1-graph.md §15.7, §15.8 (`TEGG_ROUTE=note/<path>` with `rightPanel.tab: 'graph'`).
@@ -28,8 +28,8 @@ test('nfr_perf_11_ac3_panel_depth_two_under_225_ms', { timeout: 60 * 60_000 }, a
   try {
     const vault = generateVault(join(tmp, 'ref'));
     assert.ok(vault, 'the reference vault (tools/gen-vault --seed 1 --small-images)');
-    const centre = panelCentre(vault!, 60);
-    assert.ok(centre, 'an object whose depth-2 total is at most 60');
+    const centre = panelCentre(vault!, 150);
+    assert.ok(centre, 'an object whose depth-2 total is at most 150');
     const log = join(tmp, 'perf.jsonl');
     const route = `note/${centre!.path}`;
     d = await session(testEnv(support(tmp, { ui: panelUi }), log, { TEGG_VAULT: vault!, TEGG_ROUTE: route }));

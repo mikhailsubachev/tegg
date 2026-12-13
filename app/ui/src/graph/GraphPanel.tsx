@@ -21,6 +21,7 @@ import type { GraphCommandId, GraphStatus } from '../shell/commands';
 import { Icon } from '../shell/Icon';
 import { SHORTCUTS } from '../shell/registry';
 import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
+import { FilterButton } from './FilterButton';
 import { GraphFilters } from './GraphFilters';
 import { GRAPH_DRAWN_MAX, buildModel, connectionPhrase, displayTitle, layoutMode, nodeDescription, positionOrder, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
@@ -795,14 +796,7 @@ export function GraphPanel(p: GraphPanelProps) {
             <Icon name="plus" size={14} />
           </button>
         </div>
-        <button type="button" tabIndex={0} ref={triggerRef} className="graph-panel-filters" data-command="graph.filters" data-graph-filters-button=""
-          aria-label={t('graph.filtersButton')} title={t('graph.filtersButton')} aria-haspopup="dialog" aria-expanded={filtersOpen}
-          aria-description={hiddenK > 0 ? t('graph.panel.typesHidden', { count: hiddenK }, fmt) : undefined} aria-disabled={triggerOff ? 'true' : undefined}
-          onClick={(e) => { if (triggerOff) return; e.currentTarget.focus(); setFiltersOpen((o) => !o); }}>
-          <Icon name="filter" size={14} />
-          {hiddenK > 0 && <span className="graph-filter-count" data-graph-filter-count="" aria-hidden="true">{fmt(hiddenK)}</span>}
-          <Icon name="chevron-down" size={12} />
-        </button>
+        <FilterButton btnRef={triggerRef} open={filtersOpen} hidden={hiddenK} off={triggerOff} onToggle={() => setFiltersOpen((o) => !o)} />
         <span className="graph-panel-spacer" />
         {/* As in G2, no explicit tab stop (WebKit's Tab skips it; ⌘⇧G and the palette reach it): ⇧Tab from the canvas
             goes to the trigger (FR-UX-03 AC-64). */}

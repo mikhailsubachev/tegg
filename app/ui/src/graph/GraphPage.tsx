@@ -1,7 +1,7 @@
 // Slice G1 (docs/contracts/v1-graph.md §3, §4, §6; graph.md R109…R113): the `graph/<path>` route: the request
 // lifecycle (a newer request wins, a late answer is dropped), the full view's state (D-993), the 300 ms loading rule
 // (D-912), the R110 states, the cap's banner, live updates (D-980), the node's lines in its preview (D-982) and the
-// narrow layout (D-988). Its state goes to `ui-state.json` through `onView`. G3 (v1-graph §16): the keyboard (R120), the
+// `Filters` button and its popover at every width (D-3155). Its state goes to `ui-state.json` through `onView`. G3 (v1-graph §16): the keyboard (R120), the
 // hover controller and the hint per Object preview setting (FR-LNK-12). Slice GR-1 (v1-graph §19.4.5): no `Graph` /
 // `List` switch and no connection kinds (R246, D-2831); `Size nodes by links` on unless stored `false` (D-2832); every
 // write through `nextGraphState` (D-2855); a fresh layout when the mark mode changes (CP-3, D-2882). Slice GP (§20.3,
@@ -16,13 +16,14 @@ import { close as closePreview, getCurrent, repositionPreview, show as showInSto
 import type { GraphCommandId, GraphStatus } from '../shell/commands';
 import { Icon } from '../shell/Icon';
 import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
+import { FilterButton } from './FilterButton';
 import { GraphFilters } from './GraphFilters';
 import { GRAPH_DRAWN_MAX, buildModel, connectionPhrase, displayTitle, headingCount, hiddenText, layoutMode, nodeDescription, positionOrder, sortKey, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
 import { drawnOf, layoutAttrs, fitBoxes, keptDrawing, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
-import { panelFit } from './panelModel';
+import { hiddenTypeCount, panelFit } from './panelModel';
 import { GLIDE_MS, LARGE_FROM, LEAST_LARGE, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
 import { fitted, installCanvasInput, zoomCentre } from './canvasInput';
 import { ZOOM_STEP, fmt, nextGraphState, once, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
@@ -30,7 +31,9 @@ import type { GraphRequestDto, GraphViewStateDto, NodeIdDto } from './types';
 import { useGraphQuery } from './useGraphQuery';
 import { PageHeading } from '../phone/PageHeading';
 
-const NARROW = 960;
+/** D-3155: the filters popover's width (as the panel's) and its gap to the button and the window's edges. */
+const POPOVER_W = 268;
+const GAP = 8;
 /** R120: the margin a focused node keeps from the canvas's edges after an arrow. */
 const PAN_MARGIN = 24;
 
@@ -78,7 +81,6 @@ export function GraphPage(p: GraphPageProps) {
   const [selected, setSelected] = useState<NodeKey | null>(null);
   const [hovered, setHovered] = useState<NodeKey | null>(null);
   const [view, setView] = useState<View>({ zoom: 1, panX: 0, panY: 0 });
-  const [pageWidth, setPageWidth] = useState(1200);
   const [size, setSize] = useState<{ width: number; height: number } | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   // G3: the node with the tab stop (AP-935) and the hover ring (AP-942).
@@ -92,7 +94,7 @@ export function GraphPage(p: GraphPageProps) {
   const canvasBox = useRef<HTMLDivElement>(null);
   const content = useRef<SVGGElement>(null);
   const allRef = useRef<HTMLButtonElement>(null);
-  const allPopRef = useRef<HTMLButtonElement>(null);
+  const [popPos, setPopPos] = useState<{ left: number; top: number } | null>(null);
   /** §20.4.7: the size the drawn positions were laid out for (`data-layout-size`). */
   const [laidSize, setLaidSize] = useState<{ width: number; height: number } | null>(null);
   const laidRef = useRef(laidSize);
@@ -115,7 +117,6 @@ export function GraphPage(p: GraphPageProps) {
     routeMarked.current = true;
     void ipc.perfMark(`route-ready:graph/${centrePath}`).catch(() => {});
   };
-  const narrow = pageWidth < NARROW;
 
   // FR-GRP-01 AC-55 (D-2845): the walk follows every kind; the request holds no kinds.
   const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, cap: GRAPH_DRAWN_MAX, showAll: false }),
@@ -133,16 +134,14 @@ export function GraphPage(p: GraphPageProps) {
   // ------------------------------------------------------------------ sizes
   useLayoutEffect(() => {
     const measure = () => {
-      if (root.current) setPageWidth(root.current.clientWidth);
       const b = canvasBox.current;
       if (b && b.clientWidth > 0 && b.clientHeight > 0) setSize((s) => (s && s.width === b.clientWidth && s.height === b.clientHeight ? s : { width: b.clientWidth, height: b.clientHeight }));
     };
     measure();
     const ro = new ResizeObserver(measure);
-    if (root.current) ro.observe(root.current);
     if (canvasBox.current) ro.observe(canvasBox.current);
     return () => ro.disconnect();
-  }, [narrow]);
+  }, []);
 
   // ------------------------------------------------------------------ model and layout
   const model = useMemo(() => (result ? buildModel(result, { sizeByLinks }) : null), [result, sizeByLinks]);
@@ -417,7 +416,10 @@ export function GraphPage(p: GraphPageProps) {
   useEffect(() => { hover.cancel(); setRing(null); }, [mode, hover]);
   const onNodePointer = (n: ModelNode, over: boolean) => {
     if (previewRef.current.mode !== 'hover') return;
-    if (over) { cancelHoverGrace(); hover.move(n.key); } else hover.leave(n.key);
+    if (!over) { hover.leave(n.key); return; }
+    if (filtersOpen) return; // AC-51 (6): while the filters are open, a node is only highlighted (as the panel's, AP-970)
+    cancelHoverGrace();
+    hover.move(n.key);
   };
   // R120: a click previews in click mode; in hover and Off, and with ⌘ in every mode, it opens.
   const onNodeClick = (n: ModelNode, el: Element, e: React.MouseEvent) => {
@@ -543,11 +545,18 @@ export function GraphPage(p: GraphPageProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // AC-51 (4): the open filters close first, also with the focus on a node.
+      if (filtersOpen && getCurrent()?.origin !== 'hover') {
+        e.preventDefault();
+        e.stopPropagation();
+        setFiltersOpen(false);
+        filtersBtn.current?.focus();
+        return;
+      }
       // The graph handles its own Esc.
       if ((e.target as Element | null)?.closest?.('svg[role="group"]')) return;
       // Esc hides a hover preview wherever the focus is (AP-941).
-      if (getCurrent()?.origin === 'hover') { e.preventDefault(); hover.cancel(); return; }
-      if (filtersOpen) { e.preventDefault(); setFiltersOpen(false); filtersBtn.current?.focus(); }
+      if (getCurrent()?.origin === 'hover') { e.preventDefault(); hover.cancel(); }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -557,13 +566,28 @@ export function GraphPage(p: GraphPageProps) {
     const onDown = (e: PointerEvent) => {
       if (popover.current?.contains(e.target as Node) || filtersBtn.current?.contains(e.target as Node)) return;
       setFiltersOpen(false);
+      // As the panel's (§20.2.2); a control or a field the press focused keeps it.
+      setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) filtersBtn.current?.focus({ preventScroll: true }); }, 0);
     };
     window.addEventListener('pointerdown', onDown, true);
     return () => window.removeEventListener('pointerdown', onDown, true);
   }, [filtersOpen]);
-  const filterTypes = () => {
-    if (narrow) { setFiltersOpen(true); setTimeout(() => allPopRef.current?.focus(), 0); } else allRef.current?.focus();
-  };
+  // D-3155: the popover opens under the button, inside the window, with the focus on `All` (as the panel's, D-2931).
+  const placeFilters = useCallback(() => {
+    const b = filtersBtn.current?.getBoundingClientRect();
+    if (!b) return;
+    const left = Math.max(GAP, Math.min(b.left, window.innerWidth - GAP - POPOVER_W));
+    const top = b.bottom + GAP;
+    setPopPos((o) => (o && o.left === left && o.top === top ? o : { left, top }));
+  }, []);
+  useLayoutEffect(() => { if (filtersOpen) placeFilters(); });
+  useEffect(() => {
+    if (!filtersOpen) return;
+    allRef.current?.focus({ preventScroll: true });
+    window.addEventListener('resize', placeFilters);
+    return () => window.removeEventListener('resize', placeFilters);
+  }, [filtersOpen, placeFilters]);
+  const filterTypes = () => { setFiltersOpen(true); allRef.current?.focus(); };
 
   // ------------------------------------------------------------------ what to show
   const centre = result?.nodes.find((n) => n.depth === 0) ?? null;
@@ -572,6 +596,13 @@ export function GraphPage(p: GraphPageProps) {
   const allHidden = !!result && !noLinks && result.total <= 1;
   const deleted = !!failure;
   const controlsOff = deleted || noLinks;
+  // The button turning aria-disabled closes the popover; a focus inside goes to the button (as the panel's, AP-968 (b)).
+  useEffect(() => {
+    if (!controlsOff || !filtersOpen) return;
+    const inside = !!popover.current?.contains(document.activeElement);
+    setFiltersOpen(false);
+    if (inside) filtersBtn.current?.focus();
+  }, [controlsOff, filtersOpen]);
   const canvasName = noLinks ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
   const selNode = model?.nodes.find((n) => n.key === selected) ?? null;
   const filterProps = {
@@ -596,10 +627,8 @@ export function GraphPage(p: GraphPageProps) {
     );
   })();
 
-  const filtersAside = <aside className="graph-filters side" aria-label={t('graph.filters')}><GraphFilters {...filterProps} /></aside>;
-
   return (
-    <div ref={root} className={`graph-page${narrow ? ' narrow' : ''}`}>
+    <div ref={root} className="graph-page">
       {deleted ? (
         <div role="status" className="graph-deleted">
           <PageHeading ref={p.heading} tabIndex={-1}>{t('graph.deleted')}</PageHeading>
@@ -623,15 +652,18 @@ export function GraphPage(p: GraphPageProps) {
               onClick={() => { if (!controlsOff) setDepth(d); }}>{d}</button>
           ))}
         </div>
+        <FilterButton btnRef={filtersBtn} open={filtersOpen} hidden={hiddenTypeCount(filterProps.typeCounts, hiddenTypes)} off={controlsOff} onToggle={() => setFiltersOpen((o) => !o)} />
         {result && !deleted && hiddenText(result) && <span role="status" className="graph-hidden">{hiddenText(result)}</span>}
         <button type="button" data-command="graph.recenter" className="button" aria-disabled={!selNode || selNode.centre || !selNode.node.path ? 'true' : undefined} onClick={recenter}>{t('graph.recenter')}</button>
-        {/* D-988: shown below 960 px by a container query, so the switch follows the width at once. */}
-        <button type="button" ref={filtersBtn} data-command="graph.filters" className="button graph-filters-btn" aria-haspopup="dialog" aria-expanded={filtersOpen} onClick={() => setFiltersOpen((o) => !o)}>{t('graph.filtersButton')}</button>
       </div>
+      {filtersOpen && (
+        <div ref={popover} role="dialog" aria-modal="false" aria-label={t('graph.filtersButton')} className="graph-filters graph-panel-popover" data-graph-filters-popover=""
+          style={{ left: popPos?.left ?? -9999, top: popPos?.top ?? 0, width: POPOVER_W, maxHeight: `calc(100vh - ${(popPos?.top ?? 0) + GAP}px)` }}>
+          <GraphFilters {...filterProps} />
+        </div>
+      )}
       {banner}
       <div className="graph-body">
-        {filtersAside}
-        {filtersOpen && <div ref={popover} role="dialog" aria-label={t('graph.filters')} className="graph-filters popover"><GraphFilters {...filterProps} allRef={allPopRef} /></div>}
         <div ref={canvasWrap} className="graph-canvas-wrap">
           <div ref={canvasBox} className="graph-canvas" data-graph-canvas="" data-preview-side="beside">
             {broken && !deleted && <p role="alert" className="graph-state">{t('graph.error')}</p>}

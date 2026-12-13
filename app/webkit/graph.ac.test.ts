@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { pseudoLocale } from './helpers';
 import {
   NFD, P, TITLE, allBtn, atDepth, banner, callsOf, canvas, canvasCentre, centerHereBtn, checked, click, clickEmpty, clickNode, depthBtn,
-  depthGroup, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, filters, filtersBtn, fitBtn, flat, fullState, graphHeading, graphRoute, graphVault,
+  depthGroup, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, closeFilters, filters, filtersBtn, openFilters, fitBtn, flat, fullState, graphHeading, graphRoute, graphVault,
   headingIs, headingText, hiddenStatus, isDisabled, loadingStatus, main, mainName, mainText, marks, must, nfc, nodeAt,
   nodeOf, nodePaint, noneBtn, opacity, openBtn, openGraph, pairOf, positions, pressed, previewCol, previewDialogs, previewOf, recenterBtn, routeReady, runCommand,
   samePlaces, seen, sizeBox, sleep, startGraph, tagNode, textOf, titleTab, tokenColour, typeBox, typeRows, typesGroup, ui, uiWrites,
@@ -192,6 +192,7 @@ test('fr_grp_01_ac15_cap_keeps_the_most_connected_150', async ({ page }) => {
   assert.ok(!(await seen(main(page).getByRole('button', { name: 'Show all', exact: true }), 300)), 'no `Show all`');
   await click(main(page).getByRole('button', { name: 'Filter types…', exact: true }), 'Filter types…');
   assert.equal(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()), 'All', 'the focus moves to the Types `All` button');
+  await page.keyboard.press('Escape'); // D-3155: the filters stand over the line; Esc closes them
   await click(main(page).getByRole('button', { name: 'Depth 2 · 161', exact: true }), '`Depth 2 · 161`');
   assert.equal((await waitDrawn(page, 161, 6000)).length, 161, 'back at depth 2');
   assert.equal((await fullState(core))?.depth, 2, 'and remembered');
@@ -338,7 +339,7 @@ test('fr_grp_01_ac26_nfd_names_and_links_are_one_node', async ({ page, browser }
 test('fr_grp_01_ac27_narrow_window_filters_popover_and_preview_overlay', async ({ page }) => {
   await page.setViewportSize({ width: 800, height: 500 });
   await openGraph(page, P.plan);
-  assert.ok(!(await seen(filters(page), 500)), 'the filter column is not shown below 960 px');
+  assert.ok(!(await seen(filters(page), 500)), 'the filters are closed at first');
   const btn = await must(filtersBtn(page), 'the `Filters` button (D-988)');
   assert.equal(await btn.getAttribute('aria-haspopup'), 'dialog', 'aria-haspopup="dialog"');
   assert.equal(await btn.getAttribute('aria-expanded'), 'false', 'aria-expanded false');
@@ -348,7 +349,7 @@ test('fr_grp_01_ac27_narrow_window_filters_popover_and_preview_overlay', async (
   assert.equal(await btn.getAttribute('aria-expanded'), 'true', 'aria-expanded true');
   await page.keyboard.press('Escape');
   assert.ok(await absent(typesGroup(page), 1000), 'Esc closes it');
-  assert.equal(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()), 'Filters', 'the focus returns to the button');
+  assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Filters', 'the focus returns to the button');
   await btn.click();
   await click(typeBox(page, 'Tags'), 'untick Tags in the popover');
   assert.equal((await waitDrawn(page, 8)).length, 8, 'a filter change redraws');
@@ -366,8 +367,9 @@ test('fr_grp_01_ac27_narrow_window_filters_popover_and_preview_overlay', async (
   await page.keyboard.press('Escape');
   assert.ok(await absent(previewDialogs(page), 1000), 'Esc closes the popover');
   await page.setViewportSize({ width: 1440, height: 980 });
-  assert.ok(!(await seen(filtersBtn(page), 500)), 'at 1,440 × 980 the button is absent');
-  await must(filters(page), 'both columns beside the canvas');
+  // D-3155: the same button at 1,440 × 980, no filter column at any width.
+  await must(filtersBtn(page), 'at 1,440 × 980 the button stays');
+  assert.equal(await page.getByRole('complementary', { name: 'Graph filters' }).count(), 0, 'no filter column');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02
@@ -383,6 +385,7 @@ test('fr_grp_02_ac1_type_list_order_and_counts', async ({ page }) => {
   await waitDrawn(page, 14);
   assert.deepEqual((await typeRows(page)).map((r) => Number(/(\d+)$/.exec(r)?.[1] ?? NaN)), [6, 1, 1, 1, 0, 2, 1, 1, 1, 1, 5, 1], 'counts don\'t change with a filter (D-976)');
   const muted = await tokenColour(page, 'muted');
+  await openFilters(page);
   const zero = await typesGroup(page).locator('label, [role="checkbox"]').filter({ hasText: /^Cesty/ }).first().evaluate((e) => {
     const c = [...e.querySelectorAll('*')].reverse().find((x) => /^\d+$/.test((x.textContent ?? '').trim()));
     return c ? getComputedStyle(c).color : null;
@@ -476,8 +479,8 @@ test('fr_grp_02_ac6_filter_change_keeps_positions_and_selection', async ({ page 
   assert.ok(left.length > 14, `setup: above 14 nodes without Tags (got ${left.length})`);
   const after = await positions(page);
   assert.deepEqual(samePlaces(before, after, 0.5, Object.keys(after)), [], 'nodes present before and after keep their positions (± 0.5 px)');
-  // D-2937 BP-14: the click on the filter column closes the popover and clears the selection (FR-GRP-06 AC-18).
-  assert.ok(!(await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'a click on the filter column clears the selection (FR-GRP-06 AC-18)');
+  // D-2937 BP-14: the click on the filters closes the popover and clears the selection (FR-GRP-06 AC-18).
+  assert.ok(!(await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'a click on the filters clears the selection (FR-GRP-06 AC-18)');
   await click(typeBox(page, 'Projekty'), 'untick Projekty');
   await eventually(() => drawnKeys(page), (k) => !k.includes(nfc(P.rozpocet)), 4000);
   assert.ok(!(await drawn(page)).some((n) => n.selected), 'the selection clears when the node is no longer drawn');
@@ -644,6 +647,7 @@ test('fr_grp_05_ac2_filter_list_is_the_legend', async ({ page }) => {
   await openGraph(page, P.plan);
   const rows = await typeRows(page);
   assert.equal(rows.length, 12, 'one row per type');
+  await openFilters(page);
   const swatches = await typesGroup(page).evaluate((g) => ([...g.querySelectorAll('[data-icon]')] as HTMLElement[]).map((e) => e.getAttribute('data-icon')));
   // Slice GL (D-2989, D-2993; AC-Test-Change approved by the owner): the Tag row adds its icon (`hash`) at its place and
   // has a type swatch on the neutral colours, no pill swatch.
@@ -933,6 +937,7 @@ test('fr_ux_03_ac20_graph_commands_and_shortcut', async ({ page }) => {
     await el.focus();
     assert.ok(await el.evaluate((e) => e === document.activeElement), 'reachable by keyboard (FR-UX-03 AC-8)');
   }
+  await closeFilters(page);
   await clickNode(page, P.zapis);
   for (const loc of [centerHereBtn(page), openBtn(page, 'Zápis z porady')]) {
     const el = await must(loc, 'a preview-column button');
