@@ -369,11 +369,11 @@ export async function storedFull(core: PhoneHandle, vault = GRAPH_VAULT_PATH): P
 export async function uiStateWrites(core: PhoneHandle, from = 0): Promise<any[]> {
   return (await core.calls()).slice(from).filter((c) => c.cmd === 'ui_state_set').map((c) => (c.args as any)?.state);
 }
-/** Switches to the vault named `name` through the drawer's switcher (AND-2 FR-VLT-01 AC-29). */
+/** Switches to the vault named `name` through the Menu page's switcher, in the app bar (AND-2 FR-VLT-01 AC-29; RA35). */
 export async function switchVault(page: Page, current: string, name: string) {
-  const d = page.getByRole('dialog', { name: rx('Navigation') });
-  if (!(await seen(d, 200))) await (await must(bottomBar(page).getByRole('button', { name: rx('Menu') }), 'the bottom bar\'s Menu')).click();
-  await (await must(d.getByRole('button', { name: `Vault: ${current}. Switch vault` }), 'the vault switcher')).click();
+  const sw = page.getByRole('banner').getByRole('button', { name: `Vault: ${current}. Switch vault` });
+  if (!(await seen(sw, 200))) await (await must(bottomBar(page).getByRole('button', { name: rx('Menu') }), 'the bottom bar\'s Menu')).click();
+  await (await must(sw, 'the vault switcher in the app bar')).click();
   const menu = await must(page.getByRole('menu', { name: 'Vaults' }), 'menu "Vaults"');
   await (await must(menu.getByRole('menuitemradio', { name: new RegExp(name) }), `the vault ${name}`)).click();
 }

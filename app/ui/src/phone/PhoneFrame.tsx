@@ -8,6 +8,7 @@ import { Icon } from '../shell/Icon';
 import { setHistoryBack, systemBack } from './back';
 import { nativeState, onNative, setBackHandler, type NativeState } from './native';
 import { setHeadingSlot, setStatusSlot } from './PageHeading';
+import { noteTabHooks } from './NoteTabs.tsx';
 import { watchContent } from './contentCommands';
 import { contextmenuAllowed } from './press';
 
@@ -49,17 +50,21 @@ export function PhoneStartInsets(): null {
 }
 
 // Slice AND-6 (android-note-tabs §6, D-3041): the bar's items are Menu, Search, New and Today; no Graph item.
-export type BarTab = 'search' | 'today' | null;
+export type BarTab = 'menu' | 'search' | 'today' | null;
 
 export function PhoneFrame(props: {
+  /** `Back` in the app bar (not on `search`, D-3128). */
   canBack: boolean;
+  /** The history has an earlier entry. */
+  canGoBack: boolean;
   onBack: () => void;
   /** `More actions` in the app bar (note routes and daily routes with a file, CP-10 → D-2438). */
   more: boolean;
   onMore: (anchor: HTMLElement) => void;
   moreOpen: boolean;
   progress: ProgressDto | null;
-  menuOpen: boolean;
+  /** The Menu page's app bar: the vault switcher (android-menu §3). */
+  barContent?: ReactNode;
   onMenu: () => void;
   onSearch: () => void;
   onToday: () => void;
@@ -79,7 +84,6 @@ export function PhoneFrame(props: {
   const native = useNative();
   const slot = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLDivElement>(null);
-  const menuButton = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     setHeadingSlot(slot.current);
     setStatusSlot(status.current);
@@ -88,7 +92,8 @@ export function PhoneFrame(props: {
   const back = useRef(props);
   back.current = props;
   useEffect(() => {
-    setHistoryBack(() => { if (!back.current.canBack) return false; back.current.onBack(); return true; });
+    // android-menu §4: a note's tab step first, then the history.
+    setHistoryBack(() => { if (noteTabHooks.back?.()) return true; if (!back.current.canGoBack) return false; back.current.onBack(); return true; });
     setBackHandler(systemBack);
   }, []);
   // §8.5: a long press does nothing: no WebView context menu anywhere on the phone.
@@ -207,7 +212,7 @@ export function PhoneFrame(props: {
   const showBar = !native.keyboard && !props.fullScreen;
   const tab = (name: 'Menu' | 'Search' | 'New' | 'Today', key: string, icon: string, cmd: string, extra: Record<string, unknown>, onClick?: (e: React.MouseEvent<HTMLButtonElement>) => void) => (
     <button type="button" className="phone-tab" data-command={cmd} onClick={onClick} aria-label={t(key)} {...extra}>
-      <Icon name={icon} />
+      <span className="phone-tab-pill"><Icon name={icon} size={22} /></span>
       <span className="phone-tab-label" aria-hidden="true">{t(key)}</span>
     </button>
   );
@@ -221,6 +226,7 @@ export function PhoneFrame(props: {
             </button>
           )}
           <div className="phone-title" ref={slot} />
+          {props.barContent}
           <div className="phone-status" ref={status} />
           {props.more && (
             <button type="button" className="icon-button phone-more" aria-label={t('phone.more')} aria-haspopup="menu" aria-expanded={props.moreOpen}
@@ -242,7 +248,7 @@ export function PhoneFrame(props: {
       </main>
       {showBar && (
         <nav aria-label={t('phone.bottomBar')} className="phone-bottombar">
-          {tab('Menu', 'phone.menu', 'sidebar', 'phone.menu', { 'aria-haspopup': 'dialog', 'aria-expanded': props.menuOpen, ref: menuButton }, () => props.onMenu())}
+          {tab('Menu', 'phone.menu', 'menu', 'phone.menu', props.current === 'menu' ? { 'aria-current': 'page' } : {}, () => props.onMenu())}
           {tab('Search', 'phone.search', 'search', 'goto.search', props.current === 'search' ? { 'aria-current': 'page' } : {}, () => props.onSearch())}
           {tab('New', 'phone.new', 'plus', 'object.new', {}, () => props.onNew())}
           {tab('Today', 'phone.today', 'calendar', 'daily.today', props.current === 'today' ? { 'aria-current': 'page' } : {}, () => props.onToday())}

@@ -102,12 +102,21 @@ for (const how of ['app bar Back', 'bottom bar Search'] as const) for (const pre
     assert.equal((await writesOf(core, 'note_write')).length, 0, 'nothing written while typing');
     const target = how === 'app bar Back' ? backButton(page) : barButton(page, 'Search');
     const el = await must(target, how, 3000);
-    if (press === 'tap') {
-      const b = await rect(el);
-      assert.ok(b, `${how} has a box`);
-      await page.touchscreen.tap(b!.x + b!.width / 2, b!.y + b!.height / 2);
-    } else {
-      await el.dispatchEvent('click');
+    const activate = async () => {
+      if (press === 'tap') {
+        const b = await rect(el);
+        assert.ok(b, `${how} has a box`);
+        await page.touchscreen.tap(b!.x + b!.width / 2, b!.y + b!.height / 2);
+      } else {
+        await el.dispatchEvent('click');
+      }
+    };
+    await activate();
+    if (how === 'app bar Back') {
+      // android-menu.md FR-NAV-03 AC-23 (D-3123): the first Back shows the tab before, the next one leaves the note.
+      const onNote = () => page.locator('#note-tab-note').getAttribute('aria-selected');
+      assert.equal(await eventually(onNote, (v) => v === 'true', 3000), 'true', `${how}: the Note tab first`);
+      await activate();
     }
     const left = await eventually(() => routeNow(page, core), (r) => r !== `note/${PORADA}`, 3000);
     assert.notEqual(left, `note/${PORADA}`, `${how} (${press}) leaves the note`);

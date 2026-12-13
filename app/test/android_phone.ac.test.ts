@@ -172,6 +172,8 @@ const TYPES = [
 ].map(([key, name, plural, system]) => ({ key, name, plural, folder: plural, icon: 'file-text', color: 'gray', system, invalid: false }));
 /** One context per RA9 route. */
 const RA9: Record<string, unknown>[] = [
+  // The Menu page (docs/contracts/android-menu.md §1; D-3121) (AC-Test-Change: the phone's drawer becomes the Menu page, Back retraces tabs, Search follows board N7 (D-3120…D-3131); approved-by: owner).
+  { id: 'menu' },
   { id: 'inbox' }, { id: 'today' }, { id: 'daily/YYYY-MM-DD', param: '2026-11-19', date: '2026-11-19', path: null }, { id: 'type/<type>', param: 'book' },
   { id: 'type/<type>', param: 'task' }, { id: 'queries' }, { id: 'query/<name>', param: 'Rozečtené' }, { id: 'tags' }, { id: 'tag/<key>', param: 'čtení', key: 'čtení' },
   { id: 'search' }, { id: 'note/<path>', param: 'Pages/Mapa výletu.md', path: 'Pages/Mapa výletu.md', type: 'page' }, { id: 'conflicts' }, { id: 'settings' },
@@ -204,7 +206,7 @@ test('ar_03_ac13_phone_offers_no_excluded_action', async () => {
   assert.ok(pr, 'app/ui/src/phone/routes.ts loads (contract §7)');
   // Slice AND-4 (docs/contracts/android-sync.md §12.2; AC-Test-Change D-2784, approved by the owner): PHONE_ROUTES gains
   // settings/sync, settings/sync/skipped and sync/setup.
-  assert.deepEqual(sorted((pr!.PHONE_ROUTES ?? []).map((r: { id: string }) => r.id)), sorted(['settings', 'settings/storage', 'settings/sync', 'settings/sync/skipped', 'sync/setup']), 'PHONE_ROUTES adds settings, settings/storage, AND-4\'s settings/sync, settings/sync/skipped, sync/setup; AND-6 drops AND-5a\'s graph (android-note-tabs §7)');
+  assert.deepEqual(sorted((pr!.PHONE_ROUTES ?? []).map((r: { id: string }) => r.id)), sorted(['menu', 'settings', 'settings/storage', 'settings/sync', 'settings/sync/skipped', 'sync/setup']), 'PHONE_ROUTES adds menu (android-menu §1), settings, settings/storage, AND-4\'s settings/sync, settings/sync/skipped, sync/setup; AND-6 drops AND-5a\'s graph (android-note-tabs §7)');
   assert.deepEqual(sorted(pr!.PHONE_NOT_OFFERED ?? []), sorted(NOT_OFFERED_TABLE), 'PHONE_NOT_OFFERED equals RA9\'s "Not offered" and CP-9');
   for (const id of NOT_OFFERED_TABLE) assert.equal(pr!.phoneRouteOffered(id), false, `phoneRouteOffered(${id}) is false`);
   for (const r of RA9) assert.equal(pr!.phoneRouteOffered((r as { id: string }).id), true, `phoneRouteOffered(${(r as { id: string }).id}) is true`);
@@ -268,10 +270,13 @@ const RA13: Record<string, string> = {
   // Slice AND-3 (docs/contracts/android-edit.md §14, §20): phone.newLater, phone.noNote and phone.search.noMatch are removed
   // from the catalog (AC-Test-Change, approved by the owner with the contract, D-2541).
   'phone.settings.switchVault': 'Switch vault…', 'phone.settings.version': 'Tegg {version} · Android',
-  'cmd.goto.settings': 'Go to Settings', 'cmd.goto.settings.storage': 'Go to Settings: Storage access', 'cmd.phone.menu': 'Open or close navigation',
+  'cmd.goto.settings': 'Go to Settings', 'cmd.goto.settings.storage': 'Go to Settings: Storage access', 'cmd.phone.menu': 'Open the menu',
   'cmd.phone.more': 'More actions', 'cmd.phone.properties': 'Show properties', 'cmd.phone.closeSheet': 'Close sheet', 'cmd.mindmap.zoomIn': 'Zoom in on the mindmap',
   'cmd.mindmap.zoomOut': 'Zoom out of the mindmap', 'cmd.mindmap.fit': 'Fit the mindmap to the width', 'cmd.mindmap.fullScreen': 'Open the mindmap full screen',
   'cmd.mindmap.closeFullScreen': 'Close the full-screen mindmap',
+  // docs/contracts/android-menu.md §7, with cmd.phone.menu above (AC-Test-Change: the phone's drawer becomes the Menu page, Back retraces tabs, Search follows board N7 (D-3120…D-3131); approved-by: owner).
+  'purpose.phone.menu': 'The app\'s home: everything the sidebar holds on the Mac.', 'search.phone.allTypes': 'All types', 'search.phone.tags': 'Tags',
+  'search.phone.tagsMore': '#{tag} +{count}', 'search.phone.titleMatch': '{type} · title match', 'search.phone.create': '+ Create',
 };
 const ATTRS = new Set(['aria-label', 'aria-description', 'title', 'placeholder', 'alt', 'label']);
 function literals(file: string, source: string): string[] {
@@ -306,7 +311,8 @@ test('nfr_oth_02_ac26_phone_strings', async () => {
   assert.equal(en['phone.moreProperties'], undefined, 'phone.moreProperties is removed (AND-6)');
   // L0: no UI literal in the phone components
   const phone = files(join(SRC, 'phone'));
-  assert.ok(phone.some((f) => f.endsWith('PhoneFrame.tsx')) && phone.some((f) => f.endsWith('Drawer.tsx')), 'the phone components exist (contract §1)');
+  assert.ok(phone.some((f) => f.endsWith('PhoneFrame.tsx')), 'the phone components exist (contract §1)');
+  assert.equal(phone.some((f) => f.endsWith('Drawer.tsx')), false, 'the drawer is removed (android-menu §3; D-3121)');
   const found = phone.flatMap((f) => literals(f.slice(SRC.length + 1), readFileSync(f, 'utf8')));
   assert.deepEqual(found, [], 'no UI string literal in app/ui/src/phone/ (NFR-OTH-02 AC-1\'s rule)');
 });
@@ -315,7 +321,7 @@ test('nfr_oth_02_ac26_phone_strings', async () => {
 
 test('ar_03_ac14_desktop_unchanged_by_the_phone_layout', () => {
   const mods = [...files(join(SRC, 'phone')), join(SRC, 'mindmap/zoom.ts'), join(SRC, 'mindmap/MapViewport.tsx')];
-  const missing = ['phone/layout.ts', 'phone/native.ts', 'phone/back.ts', 'phone/PhoneFrame.tsx', 'phone/Drawer.tsx', 'phone/Sheet.tsx', 'phone/strip.ts', 'phone/sortLine.ts', 'phone/links.ts', 'phone/commands.ts', 'phone/routes.ts', 'phone/PhoneSettings.tsx', 'mindmap/zoom.ts', 'mindmap/MapViewport.tsx']
+  const missing = ['phone/layout.ts', 'phone/native.ts', 'phone/back.ts', 'phone/PhoneFrame.tsx', 'phone/Sheet.tsx', 'phone/strip.ts', 'phone/sortLine.ts', 'phone/links.ts', 'phone/commands.ts', 'phone/routes.ts', 'phone/PhoneSettings.tsx', 'mindmap/zoom.ts', 'mindmap/MapViewport.tsx']
     .filter((f) => !existsSync(join(SRC, f)));
   assert.deepEqual(missing, [], 'the phone layout\'s modules exist (contract §1)');
   const direct = mods.filter((f) => existsSync(f)).flatMap((f) => {

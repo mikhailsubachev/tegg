@@ -120,7 +120,6 @@ import { PageHeading } from './phone/PageHeading';
 import { isPhone } from './phone/layout';
 import { PhoneFrame, PhoneStartInsets } from './phone/PhoneFrame';
 import { PinsAlert } from './phone/PinsAlert';
-import { Drawer } from './phone/Drawer';
 import { PhoneSettingsList, PhoneStorageSettings, PhoneVaultSettings } from './phone/PhoneSettings';
 import { SyncSettings, SyncSkipped } from './phone/SyncSettings';
 import { SyncSetup } from './phone/SyncSetup';
@@ -132,7 +131,7 @@ import { installTestHooks, nativeState, onNative, syncWindow } from './phone/nat
 import { phoneRouteOffered } from './phone/routes';
 import { PhoneGraphPage, graphHooks, type PhoneGraphNav } from './phone/PhoneGraphPage';
 import { noteTabHooks, type PhoneTabsHost } from './phone/NoteTabs.tsx';
-import { commitFocusedProperty } from './phone/back';
+import { commitFocusedProperty, focusBlockingAlert } from './phone/back';
 import { NOTE_TAB_COMMANDS } from './phone/noteTabs';
 import { PHONE_GRAPH } from './phone/commands';
 import { onResolved, setSystemDark, resolve as resolveTheme } from './theme/apply';
@@ -313,14 +312,11 @@ export function App() {
   // pairing's open): otherwise closing the vault later (Remove from this phone) shows the setup, not the chooser.
   useEffect(() => { if (start?.state === 'open') setSyncSetup(false); }, [start?.state]);
   const sync = useSyncState();
-  // Slice AND-2 (android-phone §8): the phone's drawer, its `More actions` menu and the notice.
-  const [drawerOpen, setDrawerOpen] = useState(false);
+  // Slice AND-2 (android-phone §8): the phone's `More actions` menu and the notice.
   const [phoneMore, setPhoneMore] = useState<HTMLElement | null>(null);
   const [phoneNotice, setPhoneNotice] = useState<string | null>(null);
   const mapFull = useSyncExternalStore(subscribeMapFullScreen, mapFullScreen);
   const phone = isPhone();
-  // Another vault opened from the drawer's switcher closes the drawer.
-  useEffect(() => { setDrawerOpen(false); }, [vault?.path]);
   const [quitAsk, setQuitAsk] = useState<'unsaved' | 'keepBoth' | null>(null);
   // The note page stays mounted through a rename (FR-SYN-03 AC-18): it is keyed by navigation, not by path.
   const [navKey, setNavKey] = useState(0);
@@ -378,8 +374,6 @@ export function App() {
   const returnFocus = useRef<HTMLElement | null>(null);
   /** AND-2 (FR-NAV-03 AC-17): Back from a note to a list focuses that note's row on the phone. */
   const backRowFocus = useRef<string | null>(null);
-  /** The phone's Menu (button and `phone.menu`): set by the phone render, which owns the drawer's close (D-2477). */
-  const menuToggle = useRef<(() => void) | null>(null);
   const pendingFocus = useRef(false);
   /** "G3 in the panel" (FR-UX-03 AC-33): an object opened by key from the panel graph focuses the page heading (D-130). */
   const headingFocus = useRef(false);
@@ -481,10 +475,17 @@ export function App() {
     const r0 = forced ? parseRoute(forced) : null;
     // `today` lands on today's daily route, as `go` resolves it (AND-5a FR-UX-04 AC-12: `Today` is current there).
     const r = r0 ? (r0.id === 'today' ? todayRoute() : resolveRoute(r0)) : null;
-    const landing: Route = r ?? await ipc.vaultLast().then((last) => (last ? (parseRoute(last.path)?.id === DAILY ? parseRoute(last.path)! : { id: 'note/<path>', param: last.path }) : { id: 'inbox' }), () => ({ id: 'inbox' }));
+    // On the phone the Menu page is the app's home: shown with no last note, and the root of Back (D-3122, D-3126).
+    const home: Route = { id: isPhone() ? 'menu' : 'inbox' };
+    const landing: Route = r ?? await ipc.vaultLast().then((last) => (last ? (parseRoute(last.path)?.id === DAILY ? parseRoute(last.path)! : { id: 'note/<path>', param: last.path }) : home), () => home);
     if (navSeq.current !== since) return; // the user navigated while the vault opened: their page stays
     history.current.clear(); // D-171: the history starts with the landing route
-    history.current.push(landing);
+    if (isPhone()) {
+      history.current.reset({ id: 'menu' }, landing);
+      // The webview's history gets the second entry too, or Back from the landing would leave the page.
+      if (history.current.canBack()) browserNav.push();
+    }
+    else history.current.push(landing);
     setHistTick((n) => n + 1);
     setNavKey((n) => n + 1);
     setRoute(landing);
@@ -502,6 +503,8 @@ export function App() {
     setChooser(null);
     setRoute(null);
     history.current.clear(); // another vault: a new history (AC-7)
+    // The phone's root is there before the landing, which a page opened meanwhile replaces (D-3121, bug 199).
+    if (isPhone()) history.current.reset({ id: 'menu' });
     pendingFocus.current = true;
     headingFocus.current = false;
     // The landing page shows with the sidebar's types and counts (3D: the panel needs the type definitions).
@@ -640,7 +643,7 @@ export function App() {
   }, [vault === undefined]);
 
   // ------------------------------------------------------------------ navigation
-  const go = useCallback(async (r0: Route, o: { keepDialog?: boolean; graph?: GraphHandover; heading?: boolean } = {}) => {
+  const go = useCallback(async (r0: Route, o: { keepDialog?: boolean; graph?: GraphHandover; heading?: boolean; root?: boolean } = {}) => {
     const r = r0.id === 'today' ? todayRoute() : resolveRoute(r0);
     navSeq.current++;
     // QA review of AND-6 (FR-EDT-07 AC-28): a value typed into a Properties-tab field commits before the note is left,
@@ -661,7 +664,9 @@ export function App() {
     pendingScroll.current = null;
     pendingCaret.current = null;
     history.current.saveScroll(unrestored ?? centreScroll(), unrestored !== null ? unrestoredCaret : centreCaret());
-    history.current.push(r, o.graph);
+    // android-menu §2 (D-3125): the phone's `Menu` starts over.
+    if (o.root) history.current.reset(r);
+    else history.current.push(r, o.graph);
     browserNav.push();
     setHandover(o.graph ?? null);
     setHistTick((n) => n + 1);
@@ -1005,8 +1010,8 @@ export function App() {
   const panelFits = panelRoom >= PANEL_MIN;
   const showSidebar = ui.sidebarOpen && !focusMode;
   const showPanel = isObject && ui.rightPanel.open && panelFits && !focusMode;
-  /** 6A: Move to trash for the current route (FR-HIS-01 AC-1, AC-3): a note page saves first and goes Back (or to the
-   *  Inbox); the Trash page asks to delete the focused row; elsewhere the focused row or card with a `data-path`. */
+  /** 6A: Move to trash for the current route (FR-HIS-01 AC-1, AC-3): a note page saves first and goes Back (with no
+   *  earlier page, to the Inbox or the phone's Menu page); the Trash page asks to delete the focused row; elsewhere the focused row or card with a `data-path`. */
   const trashHere = async () => {
     if (route?.id === 'trash') { trashCommand.current?.('delete'); return; }
     if (route?.id === 'inbox') { inboxCommand.current?.('inbox.trash'); return; }
@@ -1019,7 +1024,8 @@ export function App() {
       const r = await moveToTrash([item], { onUndone: () => { if (back) void go(back); } });
       if (r.conflicts.length) { api.reload(); return; }
       if (!r.moved.length) return;
-      if (history.current.canBack()) actions.back(); else void go({ id: 'inbox' });
+      // `step`, not `actions.back`: the phone's Back would first show another tab of the trashed note.
+      if (history.current.canBack()) void step('back'); else void go({ id: isPhone() ? 'menu' : 'inbox' });
       return;
     }
     const el = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('main [data-path]');
@@ -1037,8 +1043,12 @@ export function App() {
   const actions: ShellActions = useMemo(() => ({
     // Slice AND-2 (android-phone §10): the phone's own commands run what their control does.
     phone: (id: string) => {
-      // Menu opens the drawer, or closes it as the other ways do (the focus back on Menu; FR-NAV-04 AC-14, D-2477).
-      if (id === 'phone.menu') { if (menuToggle.current) menuToggle.current(); else setDrawerOpen((o) => !o); return; }
+      // The Menu page, or its top when it shows (android-menu §2).
+      if (id === 'phone.menu') {
+        if (shownRoute.current === 'menu') document.querySelector('main.phone-main')?.scrollTo({ top: 0 });
+        else void go({ id: 'menu' }, { root: true });
+        return;
+      }
       // Slice AND-6 (android-note-tabs §8.1): the note tabs' commands.
       if (NOTE_TAB_COMMANDS.includes(id) && noteTabHooks.command?.(id)) return;
       // Slice AND-5a (§11.2): the graph page's controls while it is shown.
@@ -1048,11 +1058,9 @@ export function App() {
       el?.click();
     },
     phoneGraphStatus: () => phoneGraphStatus.current?.() ?? { types: [] },
-    // AND-2 (FR-UX-03 AC-58): a navigation run as a command closes the phone's drawer, as tapping its entry does.
-    go: (r: Route) => { if (isPhone()) setDrawerOpen(false); void go(r); },
+    go: (r: Route) => { void go(r); },
     openPalette: () => setDialog('palette'),
     openSearch: () => {
-      if (isPhone()) setDrawerOpen(false);
       void go({ id: 'search' });
       // Also when Search is already shown: the caret goes to its field with the query selected (D-760).
       requestAnimationFrame(() => { const i = searchInput.current; if (i && !live.current.dialog) { i.focus({ preventScroll: true }); i.select(); } });
@@ -1173,7 +1181,15 @@ export function App() {
       requestAnimationFrame(() => heading.current?.focus());
     },
     toggleSource: () => { if (isNoteRoute(route)) setSourceToggle((n) => n + 1); },
-    back: () => { void step('back'); },
+    back: () => {
+      // android-menu §4: on the phone the app bar's Back and the command do what system Back does after its layers.
+      if (isPhone()) {
+        if (focusBlockingAlert()) return;
+        commitFocusedProperty();
+        if (noteTabHooks.back?.()) return;
+      }
+      void step('back');
+    },
     forward: () => { void step('forward'); },
     toggleProperties: () => { if (isNoteRoute(route)) updateUi((u) => ({ ...u, propertiesOpen: !u.propertiesOpen })); },
     setPageWidth: (w) => { if (isNoteRoute(route)) noteApi.current?.setWidth(w); },
@@ -1327,7 +1343,7 @@ export function App() {
   useEffect(() => onNewObjectDialog(() => setNewObjectTick((n) => n + 1)), []);
   const list = useMemo(() => commands(ctx), [types, counts, vault, actions, routeKey, noteDaily?.path, noteDaily?.date, dailyFile, tagList, meta?.type, meta?.review, meta?.hasFrontmatter, showPanel, panelTab, showLinked, newObjectTick, dialog /* slice PIN: ⌥⌘↑/↓ listed when opened from a pinned row */]);
   const chooserShown = vault === null || chooser !== null;
-  // Slice AND-4 (android-sync §12.1, FR-SYN-04 AC-17): on Android the drawer counts the engine's rows with the index's pairs.
+  // Slice AND-4 (android-sync §12.1, FR-SYN-04 AC-17): on Android the Menu page counts the engine's rows with the index's pairs.
   const phoneConflicts = isAndroid() ? phoneConflictRows(indexConflicts, sync?.conflicts ?? []).length : conflicts;
   const available_commands = useMemo(() => (chooserShown ? list.filter((c) => !c.needsVault) : list), [list, chooserShown]);
 
@@ -1725,7 +1741,9 @@ export function App() {
         onOpenSource={(p) => { void go({ id: 'note/<path>', param: p.normalize('NFC'), selectEmbedOf: path.normalize('NFC') }); }}
         restoreScroll={restoreFor === routeKey ? (pendingScroll.current ?? undefined) : undefined}
         restoreCaret={restoreFor === routeKey ? (pendingCaret.current ?? undefined) : undefined}
-        onRestored={() => { pendingScroll.current = null; }}
+        // Only the page the step returned to takes the position: a note left while it still loaded must not (a Back to the
+        // phone's Menu page then opened at its top).
+        onRestored={() => { if (restoreFor === routeKey) pendingScroll.current = null; }}
         knownId={knownIds.current.get(path)}
         onId={(id) => knownIds.current.set(path, id)}
         types={types}
@@ -1952,41 +1970,49 @@ export function App() {
     const today = localDate(Date.now());
     const hasFile = route?.id === 'note/<path>' || (isDaily && !!dailyFile);
     const sourceShown = () => !!document.querySelector('main .source-view');
-    // Menu while the drawer is open closes it as the other ways do: the focus returns to Menu (FR-NAV-04 AC-14, D-2477).
-    menuToggle.current = () => { if (drawerOpen) closeDrawer(false); else setDrawerOpen(true); };
-    const closeDrawer = (navigated: boolean) => {
-      setDrawerOpen(false);
-      // D-130: after a navigation from the drawer the new page's heading gets the focus once the page isn't inert.
-      if (navigated) {
-        // Once the drawer's inert is gone and the new route is shown (or after 1 s), its heading takes the focus.
-        const from = shownRoute.current;
-        const t0 = performance.now();
-        const tick = () => {
-          const h = heading.current;
-          const ready = shownRoute.current !== from || performance.now() - t0 > 1000;
-          if (ready && h && h.isConnected && !h.closest('[inert]')) { h.focus({ preventScroll: true }); return; }
-          if (performance.now() - t0 < 2000) requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      }
-      if (!navigated) setTimeout(() => document.querySelector<HTMLElement>('.phone-bottombar [data-command="phone.menu"]')?.focus(), 40);
-    };
+    const onMenuPage = route?.id === 'menu';
+    if (onMenuPage) {
+      // android-menu §3 (RA35, D-3121): the sidebar's content as a page.
+      body = (
+        <div className="phone-menu">
+          <h1 ref={heading} tabIndex={-1} className="sr-only">{t('phone.menu')}</h1>
+          <Sidebar
+            variant="page"
+            route={route}
+            types={typeEntries(types, counts).filter((e) => e.key !== 'task')}
+            onGo={(r) => { void go(r); }}
+            onSearch={actions.openSearch}
+            onNewObject={() => {}}
+            onNewType={() => {}}
+            onAbout={() => {}}
+            conflicts={phoneConflicts}
+            taskCount={taskBadge}
+            inboxCount={inboxCount}
+            onTasks={() => { void go({ id: 'type/<type>', param: 'task' }); }}
+            onOpenPinned={(r) => { void go(r, { heading: true }); }}
+            pinnedCollapsed={!!(ui.vaults?.[vault.path.normalize('NFC')] as { sidebar?: { pinnedCollapsed?: boolean } } | undefined)?.sidebar?.pinnedCollapsed}
+            onPinnedCollapse={(c) => { const vp = vault.path.normalize('NFC'); updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [vp]: { ...(u.vaults?.[vp] ?? {}), sidebar: { ...((u.vaults?.[vp] as { sidebar?: object } | undefined)?.sidebar ?? {}), pinnedCollapsed: c } } } })); }}
+          />
+        </div>
+      );
+    }
     return withImport(
       <div className="app phone">
         <PhoneFrame
-          canBack={history.current.canBack()}
+          canBack={history.current.canBack() && route?.id !== 'search'}
+          canGoBack={history.current.canBack()}
           onBack={actions.back}
+          barContent={onMenuPage ? <VaultSwitcher vault={vault} onOpenPath={openVaultPath} onOpenFolder={actions.openFolder} onCreate={() => actions.openChooser(true)} onSettings={() => { void go({ id: 'settings/vault' }); }} /> : null}
           // android-edit §7.4: a draft and a virtual day show `More actions` too (Move to trash and Pin disabled there).
           more={hasFile || route?.id === 'new/<type>' || isDaily}
           moreOpen={!!phoneMore}
           onMore={(a) => setPhoneMore((m) => (m ? null : a))}
           progress={progress}
-          menuOpen={drawerOpen}
-          onMenu={() => menuToggle.current?.()}
+          onMenu={() => actions.phone?.('phone.menu')}
           onSearch={actions.openSearch}
           onToday={() => { void go({ id: 'today' }); }}
           onNew={() => actions.newObject()}
-          current={route?.id === 'search' ? 'search' : isDaily && route?.param === today ? 'today' : null}
+          current={onMenuPage ? 'menu' : route?.id === 'search' ? 'search' : isDaily && route?.param === today ? 'today' : null}
           fullScreen={mapFull}
           notice={phoneNotice}
           mainName={(route?.id === 'note/<path>' || isDaily) && !noteShown ? undefined : pageName}
@@ -1994,26 +2020,6 @@ export function App() {
           syncLine={isAndroid() ? <SyncStatusLine onOpen={() => { void go({ id: 'settings/sync' }); }} /> : null}
           overlays={(
             <>
-              <Drawer open={drawerOpen} onClose={closeDrawer}>
-                <VaultSwitcher vault={vault} onOpenPath={openVaultPath} onOpenFolder={actions.openFolder} onCreate={() => actions.openChooser(true)} onSettings={() => { setDrawerOpen(false); void go({ id: 'settings/vault' }); }} />
-                <Sidebar
-                  variant="drawer"
-                  route={route ?? { id: 'inbox' }}
-                  types={typeEntries(types, counts).filter((e) => e.key !== 'task')}
-                  onGo={(r) => { setDrawerOpen(false); if (route && sameRoute(r, route)) heading.current?.focus(); else void go(r); }}
-                  onSearch={actions.openSearch}
-                  onNewObject={() => {}}
-                  onNewType={() => {}}
-                  onAbout={() => {}}
-                  conflicts={phoneConflicts}
-                  taskCount={taskBadge}
-                  inboxCount={inboxCount}
-                  onTasks={() => { setDrawerOpen(false); const r: Route = { id: 'type/<type>', param: 'task' }; if (route && sameRoute(r, route)) heading.current?.focus(); else void go(r); }}
-                  onOpenPinned={(r) => { setDrawerOpen(false); if (route && sameRoute(r, route)) heading.current?.focus(); else void go(r, { heading: true }); }}
-                  pinnedCollapsed={!!(ui.vaults?.[vault.path.normalize('NFC')] as { sidebar?: { pinnedCollapsed?: boolean } } | undefined)?.sidebar?.pinnedCollapsed}
-                  onPinnedCollapse={(c) => { const vp = vault.path.normalize('NFC'); updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [vp]: { ...(u.vaults?.[vp] ?? {}), sidebar: { ...((u.vaults?.[vp] as { sidebar?: object } | undefined)?.sidebar ?? {}), pinnedCollapsed: c } } } })); }}
-                />
-              </Drawer>
               {/* fit: inside the screen and the insets (android-phone §8; bug 195). */}
               {phoneMore && (
                 <PopupMenu label={t('phone.more')} anchor={phoneMore} fit onClose={() => setPhoneMore(null)} entries={[
@@ -2044,7 +2050,7 @@ export function App() {
               <TrashMessages phone />
               {/* Slice AND-3 (android-edit §2.4 row 4): a view's refused task write shows the query alert (FR-SYN-03 AC-42). */}
               <QueryNotices />
-              <PinsAlert drawerOpen={drawerOpen} />
+              <PinsAlert menuShown={onMenuPage} />
               {/* Slice AND-3 (android-edit §10.3): the type sheet; in chooser mode (`as…`) it returns the key. */}
               {((dialog === 'newObject' && newPicker) || typeChooser) && (
                 <Sheet title={t('newPicker.title')} onClose={() => { if (typeChooser) setTypeChooser(null); else closeDialog(); }}>

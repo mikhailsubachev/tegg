@@ -3,18 +3,20 @@
 // - FR-UX-04 AC-1 (L5p part: every RA9 route at 360 × 800, 412 × 915 and 915 × 412 has `data-layout="phone"` and RA8's
 //   frame, no desktop chrome), AC-2 (the frame), AC-3 (L5p: injected insets), AC-4 (L5p: the keyboard's emulation),
 //   AC-5 (touch targets), AC-6 (no sideways page scroll), AC-7 (L5p: the viewport turned to landscape and back);
-// - FR-UX-07 AC-18 (the indexing line under the app bar), FR-UX-08 AC-28 (L5p: modal drawer and sheet, names).
+// - FR-UX-07 AC-18 (the indexing line under the app bar), FR-UX-08 AC-28 (L5p: the Menu page, modal sheet, names).
 // Contract docs/contracts/android-phone.md §8 (DOM), §12.2 (hooks), §14.1 (harness ./phone-helpers.ts).
 // Red-test readings (reported): every route of RA9 is opened by a fresh start with `__TEGG_ROUTE__` (the phone has no
 // palette to `go` with); `today` is today's virtual daily route; the note route is Mapa výletu; "a sheet and a menu"
-// (AC-5) are the note's `More actions` menu and its `Properties` sheet, and the drawer's `Vaults` menu.
+// (AC-5) are the note's `More actions` menu and its `Properties` sheet, and the Menu page's `Vaults` menu.
+// The drawer became the route `menu` (RA35, docs/acceptance/android-menu.md), a member of RA9_ROUTES
+// (AC-Test-Change: the phone's drawer becomes the Menu page, Back retraces tabs, Search follows board N7 (D-3120…D-3131); approved-by: owner).
 // Written from the ACs and the contract only (D-61).
 import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { addHromada, pageVault } from './search-page-helpers';
 import {
-  FRAME, INSETS, KEYBOARD, LANDSCAPE, NOW, PH, RA9_ROUTES, RA9_GRAPH_ROUTES, SMALL, TODAY, appBar, assertZeroWrites, barButton, bottomBar, controls, drawer, eventually,
-  fileStateOf, firstVisibleBlock, flat, hitArea, keyboard, loadVault, mainName, moreButton, moreMenu, must, nfc, openDrawer, pageHeading, phonePage,
+  FRAME, INSETS, KEYBOARD, LANDSCAPE, NOW, PH, RA9_ROUTES, RA9_GRAPH_ROUTES, SMALL, TODAY, appBar, assertZeroWrites, barButton, bottomBar, controls, eventually,
+  fileStateOf, firstVisibleBlock, flat, hitArea, keyboard, loadVault, mainName, moreButton, moreMenu, menuPage, must, nfc, openMenu, pageHeading, phonePage,
   rect, scrollBlockToTop, scrollPage, pageScrollerName, seen, sheet, sidewaysOverflow, sleep, startPhone, systemBack, verticalScrollers, type PhoneOptions, type Size,
   phoneVault, tap, runById,
 } from './phone-helpers';
@@ -32,6 +34,7 @@ async function tour(browser: Browser, routes: string[], fn: (page: Page, route: 
       if (RA9_GRAPH_ROUTES.includes(route)) await startPhoneGraph(page, { ...o, route });
       else await startPhone(page, { ...o, route });
       await eventually(() => mainName(page), (n) => !!n, 5000);
+      if (route === 'menu') assert.equal(await eventually(() => mainName(page), (n) => n === 'Menu' || n === '⟦Menu⟧', 3000).then((n) => (n ?? '').replace(/[⟦⟧]/g, '')), 'Menu', 'the route menu shows the Menu page (RA35)');
       await fn(page, route);
     } finally {
       await page.close();
@@ -39,9 +42,9 @@ async function tour(browser: Browser, routes: string[], fn: (page: Page, route: 
   }
 }
 
-/** RA8's absent parts while the drawer is closed (FR-UX-04 AC-1). */
+/** RA8's absent parts (FR-UX-04 AC-1). */
 async function noDesktopChrome(page: Page, how: string) {
-  assert.equal(await page.getByRole('navigation', { name: 'Sidebar' }).count(), 0, `${how}: no nav "Sidebar" while the drawer is closed`);
+  assert.equal(await page.getByRole('navigation', { name: 'Sidebar' }).count(), 0, `${how}: no nav "Sidebar"`);
   assert.equal(await page.getByRole('complementary', { name: 'Context panel' }).count(), 0, `${how}: no "Context panel"`);
   assert.equal(await page.getByRole('tablist', { name: 'Tabs' }).count(), 0, `${how}: no tab strip`);
   assert.equal(await page.getByRole('button', { name: 'New tab' }).count(), 0, `${how}: no "New tab"`);
@@ -72,6 +75,9 @@ test('fr_ux_04_ac1_phone_layout_on_android', async ({ browser }) => {
 test('fr_ux_04_ac2_phone_frame', async ({ browser }) => {
   // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): the route table gains RA9_GRAPH_ROUTES; five items, Graph never disabled.
   await tour(browser, [...RA9_ROUTES, ...RA9_GRAPH_ROUTES], async (page, route) => {
+    // RA8 as changed: Back shows on every page except `menu` and `search`, a cold start included (the root is `menu`)
+    const backs = route === 'menu' || route === 'search' ? 0 : 1;
+    assert.equal(await eventually(() => appBar(page).getByRole('button', { name: 'Back' }).count(), (n) => n === backs, 1000), backs, `${route}: ${backs ? 'Back' : 'no Back'} in the app bar after a cold start`);
     for (const size of [FRAME, SMALL]) {
       await page.setViewportSize(size);
       await sleep(100);
@@ -122,12 +128,12 @@ test('fr_ux_04_ac2_phone_frame', async ({ browser }) => {
     }
   });
 
-  // A tap on New changes nothing and sends no command; Back exactly when the history has an earlier entry.
+  // A tap on New changes nothing and sends no command; Back on every page but `menu` and `search`.
   const page = await phonePage(browser);
   const core = await startPhone(page, { route: 'inbox' });
   await must(page.getByRole('main', { name: 'Inbox' }), 'the cold start on inbox');
   const before = await fileStateOf(core);
-  assert.equal(await page.getByRole('banner').getByRole('button', { name: 'Back' }).count(), 0, 'after a cold start on inbox: no Back');
+  assert.equal(await page.getByRole('banner').getByRole('button', { name: 'Back' }).count(), 1, 'after a cold start on inbox: Back (to the Menu page)');
   // Slice AND-3 (contract §10.3, §20): a tap on New opens the type sheet; closing it keeps the route and writes nothing
   // (AC-Test-Change, approved by the owner with the contract, D-2541)
   await tap(page, barButton(page, 'New'), 'New');
@@ -158,7 +164,7 @@ async function underBars(page: Page, insets = INSETS): Promise<string[]> {
       const role = e.getAttribute('role') ?? ({ BUTTON: 'button', A: 'link', H1: 'heading', H2: 'heading', H3: 'heading', INPUT: 'textbox', TEXTAREA: 'textbox' } as Record<string, string>)[e.tagName] ?? '';
       const ownText = [...e.childNodes].some((c) => c.nodeType === 3 && (c.textContent ?? '').trim());
       if (!ownText && !ROLE.test(role)) continue;
-      // D-2450: only the part not clipped by a scrolling or clipping ancestor (the drawer's own list) counts.
+      // D-2450: only the part not clipped by a scrolling or clipping ancestor (the page's own list) counts.
       const b = e.getBoundingClientRect();
       const r = { top: b.top, bottom: b.bottom, width: b.width, height: b.height };
       for (let a = e.parentElement; a && a !== document.body; a = a.parentElement) {
@@ -175,10 +181,10 @@ async function underBars(page: Page, insets = INSETS): Promise<string[]> {
 }
 
 test('fr_ux_04_ac3_safe_areas', async ({ browser }) => {
-  await tour(browser, ['inbox', `note/${PH.mapa}`, 'type/book', 'search'], async (page, route) => {
+  await tour(browser, ['menu', 'inbox', `note/${PH.mapa}`, 'type/book', 'search'], async (page, route) => {
     assert.deepEqual(await underBars(page), [], `${route}: nothing with text or a role under the status or navigation bar`);
     // Slice AND-6 (RA31): on a note the app bar holds the tablist Note views instead of the h1 (AC-Test-Change, approved by the owner).
-    const bar = await rect(appBar(page).getByRole('heading', { level: 1 }).or(appBar(page).getByRole('search')).or(appBar(page).getByRole('tablist', { name: 'Note views' })).first());
+    const bar = await rect(appBar(page).getByRole('heading', { level: 1 }).or(appBar(page).getByRole('search')).or(appBar(page).getByRole('tablist', { name: 'Note views' })).or(appBar(page).getByRole('button', { name: /^Vault: .*\. Switch vault$/ })).first());
     assert.ok(bar && bar.top >= INSETS.top - 0.5, `${route}: the app bar's content starts below the 36 px status bar (${bar?.top})`);
     const buttons = await bottomBar(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getBoundingClientRect().bottom));
     assert.ok(buttons.length === 4 && /* AND-6 (D-3041): four items */ buttons.every((b) => b <= FRAME.height - INSETS.bottom + 0.5), `${route}: the bottom bar's buttons end above the 24 px navigation bar (${buttons})`);
@@ -189,11 +195,6 @@ test('fr_ux_04_ac3_safe_areas', async ({ browser }) => {
       return { under: e ? getComputedStyle(e).backgroundColor : getComputedStyle(document.body).backgroundColor, bg: getComputedStyle(document.body).backgroundColor };
     });
     assert.equal(bg.under, bg.bg, `${route}: under the status bar the theme's bg is drawn`);
-    await openDrawer(page);
-    const d = await rect(drawer(page));
-    assert.ok(d && d.top >= INSETS.top - 0.5 && d.bottom <= FRAME.height - INSETS.bottom + 0.5, `${route}: the drawer runs from the top inset to the bottom inset (${d?.top}…${d?.bottom})`);
-    assert.deepEqual(await underBars(page), [], `${route}, drawer open: nothing under the system bars`);
-    await page.keyboard.press('Escape');
   });
   // a sheet: the Properties sheet ended with D-3043, so the type sheet `New object` (android-edit.md RA18; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
   const page = await phonePage(browser);
@@ -256,15 +257,13 @@ test('fr_ux_04_ac5_touch_targets', async ({ browser }) => {
     await page.setViewportSize(SMALL);
     await sleep(150);
     await targetsOk(page, route);
-    await openDrawer(page);
-    await targetsOk(page, `${route}, drawer open`, drawer(page));
-    if (route === 'inbox') {
-      await (await must(drawer(page).getByRole('button', { name: /^Vault: .*\. Switch vault$/ }), 'the vault switcher')).click();
+    if (route === 'menu') {
+      await targetsOk(page, 'the Menu page\'s entries', await must(menuPage(page), 'the Menu page'));
+      await (await must(appBar(page).getByRole('button', { name: /^Vault: .*\. Switch vault$/ }), 'the vault switcher')).click();
       const menu = await must(page.getByRole('menu', { name: 'Vaults' }), 'menu "Vaults"');
       await targetsOk(page, 'the Vaults menu', menu);
       await page.keyboard.press('Escape');
     }
-    await page.keyboard.press('Escape');
     if (route.startsWith('note/')) {
       await (await must(moreButton(page), 'More actions')).click();
       await targetsOk(page, `${route}, More actions open`, await must(moreMenu(page), 'menu "More actions"'));
@@ -371,8 +370,7 @@ test('fr_ux_07_ac18_indexing_status_on_the_phone', async ({ page }) => {
   assert.ok(bar && r && Math.abs(r.top - bar.bottom) <= 1, `directly below the app bar (${r?.top} vs ${bar?.bottom})`);
   assert.equal(await line.getAttribute('aria-modal'), null, 'not modal');
   assert.equal(await page.locator('[aria-modal="true"]').count(), 0, 'no modal while indexing');
-  await openDrawer(page);
-  await page.keyboard.press('Escape');
+  await openMenu(page);
   await barButton(page, 'Search').click();
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Search', 3000), 'Search', 'the bottom bar works while indexing');
   await core.emit('index:progress', { done: 500, total: 500, state: 'done' });
@@ -393,17 +391,17 @@ test('fr_ux_08_ac28_talkback_reads_the_frame', async ({ page }) => {
   await (await must(page.getByRole('main').getByText('Koupit čaj', { exact: true }), 'the Inbox row Koupit čaj')).click();
   await must(appBar(page).getByRole('button', { name: 'Back' }), 'Back in the app bar after one navigation');
 
-  const d = await openDrawer(page);
-  assert.equal(await d.getAttribute('aria-modal'), 'true', 'the drawer is aria-modal');
+  // the Menu page: a page, not a modal layer (RA35)
+  await openMenu(page);
+  assert.equal(await mainName(page), 'Menu', 'main is named Menu');
+  assert.equal(await page.getByRole('main').getByRole('heading', { level: 1, name: 'Menu' }).count(), 1, 'its heading Menu is in the tree');
   const outside = await page.evaluate(() => {
-    const dlg = document.querySelector('[role="dialog"][aria-label="Navigation"]');
     const m = document.querySelector('main');
     const nav = document.querySelector('nav[aria-label="Main"]');
     const inert = (e: Element | null) => !e || !!e.closest('[inert]') || !document.body.contains(e);
-    return { main: inert(m), nav: inert(nav), dialogInert: !!dlg?.closest('[inert]') };
+    return { main: inert(m), nav: inert(nav), modals: document.querySelectorAll('[aria-modal="true"]').length };
   });
-  assert.deepEqual(outside, { main: true, nav: true, dialogInert: false }, 'behind the drawer the page is inert (main and the bottom bar), the drawer is not');
-  await page.keyboard.press('Escape');
+  assert.deepEqual(outside, { main: false, nav: false, modals: 0 }, 'on the Menu page nothing is inert (main and the bottom bar) and nothing is modal');
   // the sheet: the Properties sheet ended with D-3043, the type sheet `New object` is the phone's sheet (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
   await tap(page, barButton(page, 'New'), 'New');
   const s = await must(sheet(page, 'New object'), 'sheet "New object"');

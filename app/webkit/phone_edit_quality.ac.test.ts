@@ -123,11 +123,15 @@ test('fr_ux_03_ac60_commands_after_and3', async ({ browser }) => {
   await page.close();
   page = await phonePage(browser);
   core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
+  // the command exists once its row shows (D-3134)
+  await must(page.locator('[data-command="note.markReviewed:Quick Notes/Koupit mléko.md"]'), 'the Inbox item');
   assert.equal(await runById(page, 'note.markReviewed:Quick Notes/Koupit mléko.md'), 'ok', 'note.markReviewed:<path> runs');
   assert.ok(await eventually(async () => (await writeCalls(core)).length, (n) => n === 1, 2000), 'and writes the item');
   await page.close();
   page = await phonePage(browser);
   core = await startPhone(page, { vault: loadVault('Úkoly', ['tasks', 'new-empty/.tegg', 'views-tasks']), route: 'type/task', now: EDIT_NOW });
+  // the command exists once its row shows (D-3134)
+  await must(page.locator('[data-command="task.complete:Tasks/Zalít květiny.md"]'), 'the task');
   assert.equal(await runById(page, 'task.complete:Tasks/Zalít květiny.md'), 'ok', 'task.complete:<path> runs');
   assert.ok(await eventually(async () => (await writeCalls(core)).map((w) => w.path), (p) => p.includes('Tasks/Zalít květiny.md'), 2000), 'and completes the task');
   await page.close();

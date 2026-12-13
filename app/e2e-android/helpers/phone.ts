@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { inflateSync } from 'node:zlib';
 import { WRITE_COMMANDS } from '../../ui/test/phone-writes.ts';
 import {
-  adb, appops, clearPrivate, eventually, forceStop, pushVault, runAs, sh, sleep, start, TEST_ID, webview, writeShared, writeTestEnv, type WebView,
+  adb, appops, clearPrivate, eventually, forceStop, mainLabel, pushVault, runAs, sh, sleep, start, TEST_ID, webview, writeShared, writeTestEnv, type WebView,
 } from './device.ts';
 
 export { WRITE_COMMANDS };
@@ -17,7 +17,6 @@ export const IPC_LOG = 'ipc.jsonl';
 export const ipcLogPath = (id = TEST_ID) => `/data/user/0/${id}/files/${IPC_LOG}`;
 /** The phone frame's bottom bar (RA8), shown once a vault is open. */
 export const FRAME = 'nav[aria-label="Main"]';
-export const DRAWER = '[role="dialog"][aria-label="Navigation"]';
 
 export type Box = { left: number; top: number; right: number; bottom: number };
 const box = (m: RegExpExecArray | null): Box | null => (m ? { left: Number(m[1]), top: Number(m[2]), right: Number(m[3]), bottom: Number(m[4]) } : null);
@@ -193,6 +192,26 @@ export async function tapEl(v: WebView, selector: string): Promise<void> {
   tap(p.x, p.y);
 }
 export { sleep };
+
+// The Menu page (docs/contracts/android-menu.md §3, §8; RA35): the route `menu`, which replaces the drawer (D-3121).
+/** The Menu page's entries: the `navigation` `Navigation` in `main`. */
+export const MENU = 'main nav[aria-label="Navigation"]';
+/** The vault switcher in the Menu page's app bar. */
+export const SWITCHER = 'header[role="banner"] button[data-command="vault.switch"]';
+/** Whether the Menu page shows (`main` named `Menu`; its h1 is visually hidden in `main`, so `title` doesn't read it). */
+export async function menuShown(v: WebView, ms = 5000): Promise<boolean> {
+  return (await eventually(() => mainLabel(v).catch(() => null), (n) => n === 'Menu', ms, 150)) === 'Menu' && (await v.waitFor(MENU, 1000));
+}
+/** Goes to the Menu page with the bottom bar's `Menu`. */
+export async function openMenu(v: WebView): Promise<void> {
+  await v.click(`${FRAME} [data-command="phone.menu"]`);
+  assert.ok(await menuShown(v), 'the Menu page (navigation "Navigation" in main, RA35)');
+}
+/** Taps the Menu page's entry with the command `cmd` (going to the page first when another one shows). */
+export async function menuGo(v: WebView, cmd: string): Promise<void> {
+  if (!(await v.waitFor(MENU, 100))) await openMenu(v);
+  await v.click(`${MENU} [data-command="${cmd}"]`);
+}
 
 // ================================================================================================ slice AND-3
 // docs/contracts/android-edit.md §17.2: the renderer, background kills, Recents, recovery copies, temp files, the sync

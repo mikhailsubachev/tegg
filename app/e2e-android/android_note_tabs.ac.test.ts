@@ -242,6 +242,8 @@ test('fr_grp_03_ac15_tap_in_the_graph_tab', async () => {
 });
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-03 AC-21 (LA)
+// As changed by AC-23 (D-3123, docs/acceptance/android-menu.md): Back retraces a note's tabs before it leaves the note
+// (AC-Test-Change: the phone's drawer becomes the Menu page, Back retraces tabs, Search follows board N7 (D-3120…D-3131); approved-by: owner).
 
 test('fr_nav_03_ac21_back_with_tabs', async () => {
   ready();
@@ -256,15 +258,24 @@ test('fr_nav_03_ac21_back_with_tabs', async () => {
   assert.ok(await shownH1Is(v, 'Odkazy v textu'), 'Odkazy v textu opens');
   await clickTab(v, 'outline');
   await clickTab(v, 'note');
+  for (const [n, k] of [[1, 'outline'], [2, 'note']] as const) {
+    adb(['shell', 'input keyevent KEYCODE_BACK']);
+    assert.ok(await selectedIs(v, k), `Back ${n}: the ${k} tab`);
+    assert.ok(await shownH1Is(v, 'Odkazy v textu'), `Back ${n}: still on Odkazy v textu`);
+  }
   adb(['shell', 'input keyevent KEYCODE_BACK']);
-  assert.ok(await shownH1Is(v, 'Cíl'), 'Back 1: Cíl');
-  assert.ok(await selectedIs(v, 'links'), 'Back 1: Links');
-  assert.equal((await noteTab(v))?.links, 'backlinks', 'Back 1: › Backlinks');
-  assert.ok(Math.abs((await panelScroll(v, 'links')) - pos) <= 1, 'Back 1: its scroll position');
+  assert.ok(await shownH1Is(v, 'Cíl'), 'Back 3: Cíl');
+  assert.ok(await selectedIs(v, 'links'), 'Back 3: Links');
+  assert.equal((await noteTab(v))?.links, 'backlinks', 'Back 3: › Backlinks');
+  const at = await eventually(() => panelScroll(v, 'links'), (y) => Math.abs(y - pos) <= 1, 1000);
+  assert.ok(Math.abs(at - pos) <= 1, 'Back 3: its scroll position');
   edgeBack();
-  assert.ok(await routeIs(v, 'search'), 'Back 2 (edge gesture): search');
+  assert.ok(await selectedIs(v, 'note'), 'Back 4 (edge gesture): the Note tab');
+  assert.ok(await shownH1Is(v, 'Cíl'), 'Back 4: still on Cíl');
+  edgeBack();
+  assert.ok(await routeIs(v, 'search'), 'Back 5 (edge gesture): search');
   adb(['shell', 'input keyevent KEYCODE_BACK']);
-  assert.ok(await routeIs(v, 'inbox'), 'Back 3: inbox');
+  assert.ok(await routeIs(v, 'inbox'), 'Back 6: inbox');
   assert.deepEqual(fileState(vault), before, 'the vault is untouched');
 });
 

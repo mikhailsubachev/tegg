@@ -18,8 +18,8 @@ import { conflictsVault } from './editor-helpers';
 import { addHromada, pageVault } from './search-page-helpers';
 import { shellVault } from './helpers';
 import {
-  appBar, assertZeroWrites, barButton, bottomBar, desktopPage, drawer, drawerEntry, eventually, fileStateOf, flat, isChromium, loadVault, longPress, main,
-  mainName, must, nfc, openDrawer, pageHeading, phonePage, rect, seen, sleep, startDesktop, startPhone, systemBack, touchDrag, ui, SMALL,
+  appBar, assertZeroWrites, barButton, bottomBar, desktopPage, eventually, fileStateOf, flat, isChromium, loadVault, longPress, main,
+  mainName, menuEntry, menuPage, must, nfc, openMenu, pageHeading, phonePage, rect, seen, sleep, startDesktop, startPhone, systemBack, touchDrag, ui, SMALL,
 } from './phone-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
@@ -168,16 +168,16 @@ const DAILY_NOW = '2026-10-14T12:00:00+02:00';
 test('fr_dly_01_ac13_today_on_the_phone_writes_nothing', async ({ page }) => {
   const core = await startPhone(page, { vault: dailyVault(), route: 'inbox', now: DAILY_NOW });
   const before = await fileStateOf(core);
-  for (const how of ['bottom bar', 'drawer'] as const) {
+  for (const how of ['bottom bar', 'Menu page'] as const) {
     if (how === 'bottom bar') await barButton(page, 'Today').click();
-    else { await drawerEntry(page, 'Inbox'); await h1Is(page, 'Inbox'); await drawerEntry(page, 'Today'); }
+    else { await menuEntry(page, 'Inbox'); await h1Is(page, 'Inbox'); await menuEntry(page, 'Today'); }
     assert.equal(await h1Is(page, '2026-10-14'), '2026-10-14', `${how}'s Today opens daily/2026-10-14`);
     assert.equal(await barButton(page, 'Today').getAttribute('aria-current'), 'page', `${how}: Today is aria-current on today's route`);
     // the virtual day is the editor on AND-3's phone (android-edit.md §7.1; D-2554); opening it writes nothing (below)
     assert.ok(await seen(page.getByRole('textbox', { name: 'Note body' }), 3000), `${how}: the virtual day shows the editor (textbox "Note body")`);
     assert.equal(await main(page).getByRole('button', { name: /^(Reviewed|Mark reviewed)$/ }).count(), 0, `${how}: no review toggle`);
   }
-  await drawerEntry(page, 'Inbox');
+  await menuEntry(page, 'Inbox');
   await sleep(1000);
   assert.ok(!Object.keys(await core.files()).some((p) => p.startsWith('Daily/2026-10-14')), 'no file appears in Daily/ (also after leaving the page)');
   assert.deepEqual((await core.calls()).filter((c) => c.cmd === 'daily_create').length, 0, 'no daily_create');
@@ -227,8 +227,8 @@ const tagRows = (page: Page) => main(page).locator('[data-tag]').evaluateAll((rs
 test('fr_tag_07_ac7_all_tags_on_the_phone', async ({ page, browser }) => {
   const core = await startPhone(page, { vault: tagsVault(), route: 'inbox', now: TAGS_NOW });
   const before = await fileStateOf(core);
-  await drawerEntry(page, 'Tags');
-  assert.equal(await h1Is(page, 'Tags'), 'Tags', 'drawer Tags opens tags');
+  await menuEntry(page, 'Tags');
+  assert.equal(await h1Is(page, 'Tags'), 'Tags', 'the Menu page\'s Tags opens tags');
   const { page: desk, context } = await desktopPage(browser);
   await startDesktop(desk, { vault: tagsVault(), route: 'tags', now: TAGS_NOW });
   await must(desk.getByRole('main').getByRole('heading', { level: 1, name: 'Tags' }), 'desktop: All tags');
@@ -294,7 +294,7 @@ test('fr_src_03_ac22_search_page_on_the_phone', async ({ page }) => {
   assert.ok(fr && fr.width >= SMALL.width / 2, `Search query runs across the viewport (${fr?.width})`);
   assert.equal(await page.getByText('⇧⌘F').count(), 0, 'no ⇧⌘F hint');
   await must(main(page).getByRole('group', { name: 'Filters' }).getByRole('button', { name: 'Type: all' }), 'Filters: Type: all');
-  await must(main(page).getByRole('group', { name: 'Filters' }).getByRole('combobox', { name: 'Filter by tag' }), 'Filters: Filter by tag');
+  await must(main(page).getByRole('group', { name: 'Filters' }).getByRole('button', { name: 'Filter by tag' }), 'Filters: the chip Tags (FR-SRC-03 AC-23)');
   await field.fill('rozpočet');
   await must(region.getByRole('button', { name: 'Clear search' }), 'Clear search');
   await must(main(page).getByRole('status').filter({ hasText: /^5 results$/ }), 'rozpočet: 5 results', 3000);
@@ -308,13 +308,11 @@ test('fr_src_03_ac22_search_page_on_the_phone', async ({ page }) => {
   await field.fill('ostružiník');
   await must(main(page).getByRole('button', { name: 'Show next 10' }), 'ostružiník: Show next 10', 3000);
   await field.fill('rozpočet');
+  // the last query's rows stay until the answer arrives
+  await must(main(page).getByRole('status').filter({ hasText: /^5 results$/ }), 'rozpočet: 5 results again', 3000);
   await must(results(page).getByRole('listitem'), 'rozpočet rows', 3000);
-  const tagChip = results(page).getByRole('button', { name: /^#/ }).first();
-  if (await seen(tagChip, 1000)) {
-    const t = flat(await tagChip.innerText()).replace(/^#/, '');
-    await tagChip.click();
-    await must(main(page).getByRole('button', { name: `Remove #${t}` }), 'a tap on a row\'s tag chip adds the tag filter (FR-SRC-02 AC-18)');
-  }
+  // tags only through the `Tags` chip (FR-SRC-03 AC-24, D-3124)
+  assert.equal(await results(page).getByRole('button').count(), 0, 'a row has no tag chip');
   const rowsBefore = (await results(page).getByRole('listitem').allInnerTexts()).map(flat);
   await results(page).getByRole('link').first().click();
   await eventually(() => mainName(page), (n) => n !== 'Search', 3000);
@@ -356,9 +354,9 @@ test('fr_nav_01_ac24_search_from_the_bottom_bar', async ({ page }) => {
 test('fr_syn_04_ac13_conflicts_read_only_on_the_phone', async ({ page, browser }) => {
   const core = await startPhone(page, { vault: conflictsVault(), route: 'inbox', now: SEARCH_NOW });
   const before = await fileStateOf(core);
-  const d = await openDrawer(page);
+  const d = await openMenu(page);
   const entry = d.locator('[data-command="goto.conflicts"]');
-  assert.match(flat(await (await must(entry, 'drawer entry Conflicts')).innerText()), /Conflicts\s*3$/, 'Conflicts with the count of AC-5\'s list (3)');
+  assert.match(flat(await (await must(entry, 'the Menu page\'s entry Conflicts')).innerText()), /Conflicts\s*3$/, 'Conflicts with the count of AC-5\'s list (3)');
   await entry.click();
   const list = await must(main(page).getByRole('list', { name: 'Conflicts' }), 'list "Conflicts"');
   const { page: desk, context } = await desktopPage(browser);
@@ -382,11 +380,11 @@ test('fr_syn_04_ac13_conflicts_read_only_on_the_phone', async ({ page, browser }
   assert.equal(n, 0, 'an external removal of the copy removes its pair within 2 s');
   const { [nfc('Pages/Plán (conflicted copy 2026-10-07).md')]: _gone, ...rest } = before.files;
   await assertZeroWrites(core, { files: rest, bin: before.bin }, 'conflicts');
-  // with the last pair gone, the drawer entry disappears
+  // with the last pair gone, the Menu page's entry disappears
   await core.setConflicts([]);
   await core.emit('vault:changed', { paths: ['Pages/Plán.md'] });
-  await openDrawer(page);
-  assert.equal(await eventually(() => drawer(page).locator('[data-command="goto.conflicts"]').count(), (c) => c === 0, 2000), 0, 'the drawer entry disappears with the last pair');
+  await openMenu(page);
+  assert.equal(await eventually(() => menuPage(page).locator('[data-command="goto.conflicts"]').count(), (c) => c === 0, 2000), 0, 'the Menu page\'s entry disappears with the last pair');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-SET-01 AC-14
@@ -394,8 +392,8 @@ test('fr_syn_04_ac13_conflicts_read_only_on_the_phone', async ({ page, browser }
 test('fr_set_01_ac14_settings_on_the_phone', async ({ page }) => {
   const core = await startPhone(page, { route: 'inbox', uiState: ui({ extra: ISO }) });
   const before = await fileStateOf(core);
-  await drawerEntry(page, 'Settings');
-  assert.equal(await h1Is(page, 'Settings'), 'Settings', 'drawer Settings opens settings');
+  await menuEntry(page, 'Settings');
+  assert.equal(await h1Is(page, 'Settings'), 'Settings', 'the Menu page\'s Settings opens settings');
   const links = (await main(page).getByRole('link').allInnerTexts()).map(flat);
   // Slice AND-4 (android-sync.md FR-SET-01 AC-15; AC-Test-Change D-2784, approved by the owner): `Sync` is listed right
   // after `Vault`, no longer "Not listed".
@@ -429,7 +427,7 @@ test('fr_set_01_ac14_settings_on_the_phone', async ({ page }) => {
   await main(page).getByRole('link', { name: 'Date & time', exact: true }).click();
   const combo = await must(main(page).getByRole('combobox', { name: 'Date format' }), 'Date format');
   await combo.selectOption('long'); // D-2450: the Mac's native select, as contract §9.10 keeps it
-  await drawerEntry(page, 'Inbox');
+  await menuEntry(page, 'Inbox');
   const line = await eventually(async () => flat(await main(page).locator('li').first().innerText().catch(() => '')), (t) => /November 2026|listopadu 2026/.test(t), 1000);
   assert.match(line, /November 2026|listopadu 2026/, `the Inbox's dates follow Long within 1 s: "${line}"`);
   assert.equal((await core.uiState() as any)?.dateTime?.date, 'long', 'stored per machine (ui-state, D-566)');

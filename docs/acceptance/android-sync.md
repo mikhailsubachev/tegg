@@ -8,6 +8,8 @@ See [README](README.md) for conventions. Slice **AND-4 "Built-in Google Drive sy
 - attachments on demand, Settings › Sync, a status line, the Conflicts view's sync rows (board `Mobile` section 4, Y1…Y3);
 - network calls as the second allowed exception to NFR-SEC-01: opt-in, Google's API hosts only (D-2002).
 
+**Changed, 2026-12-12 (D-3120…D-3132, [android-menu.md](android-menu.md)):** "the drawer" here is now the Menu page.
+
 **Status: approved, 2026-12-04** (owner: "Approve all"). AP-2200…AP-2232 (end of this file) are decided as proposed (D-2700…D-2732, BRD v1.350): AP-22nn is D-27nn, the same last two digits. A criterion that names an AP follows its **proposal**, which is now that decision. The names used here (`tegg-sync`, `Remote`, `Transport`, `MemRemote`, `DirRemote`, `StubTransport`, the `sync_*` commands, the `sync.*` ids and keys, `settings/sync`, `TEGG_TEST_REMOTE`, `google-oauth.properties`) were proposals for the contract `docs/contracts/android-sync.md`, now accepted (2026-12-06, CP-1…CP-24 → D-2733…D-2756, BRD v1.351). **AC fixes after the contract (D-2733…D-2756)** are applied in place; the list is at the end of "Changes that follow the approval".
 
 **Sources of the screens.** The owner's board `Mobile` (and `MobileDark`), section 4 "Sync (AND-4)": Y1 Settings › Sync, Y2 Conflicts, Y3 the syncing status line. There is no Y4…Y6. Board text is design input only; all its content is invented.

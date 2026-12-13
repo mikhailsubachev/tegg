@@ -20,7 +20,7 @@ import { join } from 'node:path';
 import {
   adb, eventually, install, perfMarks, quote, REPO, requireDevice, sh, SHARED, sleep, TEST_APK, TEST_ID, type Mark, type WebView,
 } from './helpers/device.ts';
-import { FRAME, DRAWER, launchPhone } from './helpers/phone.ts';
+import { FRAME, launchPhone, menuGo } from './helpers/phone.ts';
 
 const views: WebView[] = [];
 let installed = false;
@@ -80,9 +80,7 @@ test('nightly_nfr_perf_05_ac6_reading_speed_on_the_emulator', async () => {
   for (const q of ['schůzka', 'rozpočet', 'projekt', 'zahrada', 'čaj', 'kniha', 'výlet', 'porada', 'nápad', 'úkol']) { await openBySearch(v, q); await sleep(800); }
   const search = durations(perfMarks(TEST_ID).slice(m1), (m) => m === 'route-ready:search');
   const m2 = perfMarks(TEST_ID).length;
-  await v.click(`${FRAME} [data-command="phone.menu"]`);
-  assert.ok(await v.waitFor(DRAWER, 3000), 'the drawer');
-  await v.click(`${DRAWER} [data-command="goto.type:page"]`);
+  await menuGo(v, 'goto.type:page');
   await sleep(3000);
   const type = durations(perfMarks(TEST_ID).slice(m2), (m) => m === 'route-ready:type/page');
   console.log(`NFR-PERF-05 AC-6 (report-only): note-ready p95 ${p95(notes)} ms over ${notes.length}; route-ready:search p95 ${p95(search)} ms over ${search.length}; route-ready:type/page ${type[0]} ms`);

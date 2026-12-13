@@ -1,12 +1,13 @@
 // Slice AND-2 (docs/contracts/android-phone.md §8.5; RA12, FR-NAV-03 AC-17, CP-3 → D-2431): what system Back does.
 // First match wins: close the topmost layer, else go back, else let the app go to the background.
 import { flushSync } from 'react-dom';
+import { hideKeyboard, nativeState } from './native';
 
 type Layer = { close(): void };
 
 const layers: Layer[] = [];
 
-/** A menu, the drawer, a sheet, the calendar or a full-screen map registers while open; the last one is on top. */
+/** A menu, a sheet, the calendar or a full-screen map registers while open; the last one is on top. */
 export function pushLayer(close: () => void): () => void {
   const l: Layer = { close };
   layers.push(l);
@@ -35,6 +36,9 @@ export function systemBack(): boolean {
   }
   // Slice AND-3 (android-edit §10.6, CP-10): unsaved edits wait for a choice in the merge banner or the deleted alert.
   if (focusBlockingAlert()) return true;
+  // FR-EDT-07 AC-28: with the keyboard up on a property field, Back closes the keyboard and keeps the typed text (Android
+  // does so itself; this holds when the gesture still reaches the page).
+  if (nativeState().keyboard && propertyField()) { hideKeyboard(); return true; }
   commitFocusedProperty();
   return backFn ? backFn() : false;
 }
@@ -42,9 +46,15 @@ export function systemBack(): boolean {
 /** Slice AND-6 (android-note-tabs §5, FR-EDT-07 AC-28): a value typed into a property field commits on blur; leaving
  *  the note by Back removes the field without a blur, so it is blurred first and the leaving note's flush writes it. */
 export function commitFocusedProperty(): void {
-  if (typeof document === 'undefined') return;
+  const a = propertyField();
+  if (a) flushSync(() => a.blur());
+}
+
+/** The focused property field, if any. */
+function propertyField(): HTMLElement | null {
+  if (typeof document === 'undefined') return null;
   const a = document.activeElement as HTMLElement | null;
-  if (a && a.matches('input, textarea, [contenteditable="true"]') && a.closest('[data-attribute-panel]')) flushSync(() => a.blur());
+  return a && a.matches('input, textarea, [contenteditable="true"]') && a.closest('[data-attribute-panel]') ? a : null;
 }
 
 /** Focuses the merge banner or the deleted alert when one is shown; true when it did. */

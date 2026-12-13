@@ -1,6 +1,6 @@
 // Slice AND-4, L5p (projects `phone-webkit`, `phone-chromium`): docs/acceptance/android-sync.md RA25:
 // - FR-SYN-04 AC-17 (L5p: `conflicts` lists the engine's rows with RA25's second lines; the app bar's `{count} notes
-//   need a choice` and the drawer's count equal the list's; the footer);
+//   need a choice` and the Menu page's count equal the list's; the footer);
 // - FR-SYN-04 AC-18 (L5p: `Keep` and `Move to trash` on D7 / D9 rows, `Keep this version` on a settings copy);
 // - FR-SYN-03 AC-47 (L5p: an edit flushed before a run, then the banner `Changed outside Tegg` with
 //   `phone.conflict.syncText`; `Keep mine`, `Keep theirs`, `Keep both`);
@@ -11,7 +11,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  appBar, editorText, eventually, flat, main, mergeBanner, must, needBody, nfc, openDrawer, setCaret, sleep, writeCalls,
+  appBar, editorText, eventually, flat, main, mergeBanner, must, needBody, nfc, openMenu, setCaret, sleep, writeCalls,
 } from './phone-helpers';
 import { P, startSyncPhone, syncFake, syncVault, T, type SyncConflictDto } from './phone-sync';
 
@@ -54,9 +54,9 @@ const has = async (page: Page, s: string, ms = 3000) => (await eventually(() => 
 
 test('fr_syn_04_ac17_every_sync_pair_is_listed', async ({ page }) => {
   await startSyncPhone(page, { vault: vault(), route: 'inbox', sync: syncFake({ conflicts: ROWS }) });
-  const d = await openDrawer(page);
-  const entry = await must(d.locator('[data-command="goto.conflicts"]'), 'drawer entry Conflicts');
-  assert.match(flat(await entry.innerText()), /Conflicts\s*7$/, 'the drawer\'s Conflicts count is 7');
+  const d = await openMenu(page);
+  const entry = await must(d.locator('[data-command="goto.conflicts"]'), 'the Menu page\'s entry Conflicts');
+  assert.match(flat(await entry.innerText()), /Conflicts\s*7$/, 'the Menu page\'s Conflicts count is 7');
   await entry.click();
   assert.ok(await eventually(async () => flat(await appBar(page).innerText()), (t) => t.includes(T.conflictsCount(7)), 3000).then((t) => t.includes(T.conflictsCount(7))), `the app bar: "${T.conflictsCount(7)}"`);
   const list = await must(main(page).getByRole('list', { name: 'Conflicts' }), 'list "Conflicts"');

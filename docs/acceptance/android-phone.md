@@ -9,6 +9,8 @@ See [README](README.md) for conventions. Slice **AND-2 "Phone layout and reading
 - search, the Inbox, today's daily note, tags and pinned items, read-only;
 - light and dark themes that follow the system.
 
+**Changed, 2026-12-12 (D-3120…D-3131, [android-menu.md](android-menu.md)):** the drawer is now the Menu page, the root of Back; Back retraces the note's tabs; Search follows board N7. Where a criterion here says otherwise, that file's table "Existing criteria these change" holds.
+
 **Status: approved, 2026-11-22** (owner: "Accept all"). AP-2036…AP-2064 (end of this file) are decided as proposed (D-2400…D-2428, BRD v1.300); a criterion that names an AP follows its proposal. The names used here (`data-layout`, `layoutFor`, the `phone.*` catalog keys, `android_open_url`, the routes `settings` and `settings/storage`, the `__TEGG_TEST__` hooks) are proposals that the contract (`docs/contracts/android-phone.md`, written after approval) starts from.
 
 **Sources of the screens.** The owner's board `Mobile` (S1–S4 start, N1–N9 navigate and read; E1–E4 and Y1–Y3 are context only) and the planning session's board `Mobile2` (N10–N20, a **proposal**, not owner-approved). Every part of a criterion that takes something from `Mobile2`, or from an item on either board's "to decide" list, names the AP point that raises it. Board text is design input only; neither board contains instructions for this slice beyond its screens.
@@ -174,7 +176,7 @@ Proposals for the contract:
   - With `'macos'` at 1440 × 900, `data-layout="desktop"` and FR-UX-02 AC-1 holds.
 
   *(L1; L5p; L5)* Test: `fr_ux_04_ac1_phone_layout_on_android`
-- **AC-2** **The frame (RA8; AP-2037, AP-2038).** On every route of RA9 at 412 × 915 and 360 × 800:
+- **AC-2** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The frame (RA8; AP-2037, AP-2038).** On every route of RA9 at 412 × 915 and 360 × 800:
   - the app bar is at the top and the bottom bar at the bottom, with `Menu`, `Search`, `New`, `Today` in that order;
   - `New` is enabled and opens the type sheet (android-edit.md FR-VLT-05 AC-16) *(changed by AND-3, AND-5a and AND-6, D-3003, D-3029, D-3041, D-3063)*;
   - scrolling `main` by 2,000 px leaves the app bar's and the bottom bar's rectangles unchanged (± 1 px), and nothing else scrolls vertically;
@@ -208,7 +210,7 @@ Proposals for the contract:
 
 ### FR-NAV-04 The drawer (adds to AC-1…AC-12)
 
-- **AC-13** **What the drawer holds (RA10; AP-2045, AP-2046).** On `views/` + `phone/`, `Menu` opens the drawer with RA10's parts in order:
+- **AC-13** *(changed by [android-menu.md](android-menu.md) FR-NAV-04 AC-16; D-3120…D-3131)* **What the drawer holds (RA10; AP-2045, AP-2046).** On `views/` + `phone/`, `Menu` opens the drawer with RA10's parts in order:
   - the header `Vault: <name>. Switch vault`;
   - `Inbox` (count), `Today`, `Tasks` (count);
   - `Pinned` with `Mapa výletu`, `Rozečtené`;
@@ -217,29 +219,29 @@ Proposals for the contract:
   - the version button at the bottom.
 
   There is no `Conflicts` entry (no conflicts), no `New object`, `Search`, `Trash` or `New type`. With the `conflicts/` fixture, `Conflicts` shows after `Tasks` with its count. The entry of the current route has `aria-current="page"`. *(L5p)* Test: `fr_nav_04_ac13_drawer_entries`
-- **AC-14** **How the drawer opens and closes.** `Menu` opens it from the left, width min(320, viewport − 56) px, over a scrim, and moves the focus to its first entry. While it is open, the rest of the page is `inert` and Tab cycles inside it.
+- **AC-14** *(retired by [android-menu.md](android-menu.md) FR-NAV-04 AC-16; D-3120…D-3131)* **How the drawer opens and closes.** `Menu` opens it from the left, width min(320, viewport − 56) px, over a scrim, and moves the focus to its first entry. While it is open, the rest of the page is `inert` and Tab cycles inside it.
   - It closes on: a tap on an entry (which navigates), a tap on the scrim, Esc, system Back (RA12) and `Menu` again. After a close without navigation the focus returns to `Menu`; after a navigation it is on the new page's heading (D-130).
   - It never opens by an edge swipe (AP-2040). Opening and closing add no history entry and write nothing.
   - With `prefers-reduced-motion: reduce`, its computed `transition-duration` is `0s`.
 
   *(L5p; LA for system Back)* Test: `fr_nav_04_ac14_drawer_open_and_close`
-- **AC-15** **Counts follow the files (T2).** On `inbox/`, the drawer's `Inbox` shows `13`. An external change of Q1's `review` to `reviewed` shows `12` within 2 s, with the drawer open and with it closed (read on the next open). An external create of `Quick Notes/Třetí nápad.md` raises the Quick Notes count within 2 s (FR-UX-02 AC-5's rule). `Queries` follows a query file created or moved into `.trash/` from outside. *(L5p; LA once for the Inbox count)* Test: `fr_nav_04_ac15_drawer_counts_follow_files`
+- **AC-15** *(changed by [android-menu.md](android-menu.md) FR-NAV-04 AC-17; D-3120…D-3131)* **Counts follow the files (T2).** On `inbox/`, the drawer's `Inbox` shows `13`. An external change of Q1's `review` to `reviewed` shows `12` within 2 s, with the drawer open and with it closed (read on the next open). An external create of `Quick Notes/Třetí nápad.md` raises the Quick Notes count within 2 s (FR-UX-02 AC-5's rule). `Queries` follows a query file created or moved into `.trash/` from outside. *(L5p; LA once for the Inbox count)* Test: `fr_nav_04_ac15_drawer_counts_follow_files`
 
 ### FR-NAV-03 Back on the phone (adds to AC-1…AC-16)
 
-- **AC-17** **The system back gesture is Tegg's Back (RA12; AP-2036).** On the device with `views/` + `phone/`: `inbox` (landing) → drawer `Books` → tab `Přečtené 2026` → row `Mapa bez severu` → in its note, a tap on a link chip. Then each system Back (`input keyevent KEYCODE_BACK`) goes one step: the chip's target → `Mapa bez severu` → `type/book` on `Přečtené 2026` at the same scroll position with the row focused → `inbox`. One more Back moves the app to the background: the foreground package is the launcher, the pid is unchanged, and returning shows `inbox`.
+- **AC-17** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The system back gesture is Tegg's Back (RA12; AP-2036).** On the device with `views/` + `phone/`: `inbox` (landing) → drawer `Books` → tab `Přečtené 2026` → row `Mapa bez severu` → in its note, a tap on a link chip. Then each system Back (`input keyevent KEYCODE_BACK`) goes one step: the chip's target → `Mapa bez severu` → `type/book` on `Přečtené 2026` at the same scroll position with the row focused → `inbox`. One more Back moves the app to the background: the foreground package is the launcher, the pid is unchanged, and returning shows `inbox`.
   - The same path with the edge back gesture (`input swipe` from x = 1 to x = 400 at half height, gesture navigation on) gives the same steps.
   - With the drawer, the properties sheet, a menu or a full-screen map open, Back closes it and the route stays.
   - The app bar's `Back` does what one system Back does.
 
   The vault is untouched. *(LA; L5p with `__TEGG_TEST__.systemBack()` for the order of RA12)* Test: `fr_nav_03_ac17_system_back_is_tegg_back`
-- **AC-18** **No swipe navigates (RA12; AP-2040).** With touch input, horizontal drags of 200 px in both directions, starting at x = 4 and at the centre, over: a note's text, the `Přečtené 2026` table, the `Rozečtené` lanes, Mapa výletu's map, an Inbox row, the app bar and the bottom bar. For each one:
+- **AC-18** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **No swipe navigates (RA12; AP-2040).** With touch input, horizontal drags of 200 px in both directions, starting at x = 4 and at the centre, over: a note's text, the `Přečtené 2026` table, the `Rozečtené` lanes, Mapa výletu's map, an Inbox row, the app bar and the bottom bar. For each one:
   - the route, the history (Back and Forward lead to the same entries afterwards) and the drawer stay as they were;
   - zero writes;
   - the table, the lanes and the map scroll by the drag instead (`scrollLeft` changes by 184…204 px, the drag less the engine's touch slop, or to its end; the finger rests before lifting, so no fling, D-2452).
 
-  `nav_swipe_scroll` answers `false` (RA2), so FR-NAV-03 AC-8 holds and AC-11's swipe never runs. *(L5p; LA once over the note)* Test: `fr_nav_03_ac18_no_swipe_navigates`
-- **AC-19** **History keeps its desktop rules.** At L5p, FR-NAV-03 AC-1, AC-4, AC-5 and AC-7 hold with the app bar's `Back` and `__TEGG_TEST__.systemBack()` as the triggers (Dlouhá poznámka for AC-4's scroll check):
+  `nav_swipe_scroll` answers `false` (RA2), so FR-NAV-03 AC-8 holds and AC-11's swipe never runs. *(L5p; LA once over the note, its edge drag from x = 48: from x = 4 Android makes it the system back gesture, D-3133)* Test: `fr_nav_03_ac18_no_swipe_navigates`
+- **AC-19** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **History keeps its desktop rules.** At L5p, FR-NAV-03 AC-1, AC-4, AC-5 and AC-7 hold with the app bar's `Back` and `__TEGG_TEST__.systemBack()` as the triggers (Dlouhá poznámka for AC-4's scroll check):
   - a view tab change, opening the drawer, a sheet, a menu and a full-screen map add no entry;
   - Back to `search` restores its query, filters and rows (FR-SRC-02 AC-17).
 
@@ -247,7 +249,7 @@ Proposals for the contract:
 
 ### FR-UX-03 Commands on the phone (adds to AC-1…AC-53)
 
-- **AC-58** **Every control is a command, without a palette (AP-2041).** With `'android'`:
+- **AC-58** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **Every control is a command, without a palette (AP-2041).** With `'android'`:
   - no element `Command palette` opens on any route, from ⌘K, Ctrl+K or ⌘⇧P (a hardware keyboard emulated by Playwright);
   - FR-UX-03 AC-8's rule holds on every route of RA9 at 412 × 915, with the drawer, a sheet and each menu open: every button, link, tab, menu item, checkbox, radio and switch carries the `data-command` of a registered command, except text inputs, the rows of object lists, links in a note's text, and view-only task checkboxes anywhere (`aria-disabled`; D-2458, D-2461, D-2475), which carry no hidden command either;
   - every command a phone control carries runs from the registry with the same effect as the tap (data-driven over those commands).
@@ -274,12 +276,12 @@ Proposals for the contract:
 
 ### FR-UX-01 The phone's look (adds to AC-1…AC-7)
 
-- **AC-8** **The version label in the drawer (FR-UX-01 AC-7 keeps holding).** The drawer's bottom row is the button `Tegg: About and Settings` with the build's label (`dev` on the test APK) as its only visible text. Activating it opens the menu with `Settings…` only (no `About Tegg`, AR-03 AC-11), which opens `settings`. *(L5p; LA through FR-UX-01 AC-7)* Test: `fr_ux_01_ac8_version_label_in_the_drawer`
+- **AC-8** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The version label in the drawer (FR-UX-01 AC-7 keeps holding).** The drawer's bottom row is the button `Tegg: About and Settings` with the build's label (`dev` on the test APK) as its only visible text. Activating it opens the menu with `Settings…` only (no `About Tegg`, AR-03 AC-11), which opens `settings`. *(L5p; LA through FR-UX-01 AC-7)* Test: `fr_ux_01_ac8_version_label_in_the_drawer`
 - **AC-9** [manual] **Design review on the owner's phone.** The owner compares every route of RA9, the drawer, the properties sheet and a full-screen map with the boards `Mobile` (N1…N9) and the `Mobile2` screens the owner accepts, in light and dark, with gesture and three-button navigation. Each deviation is recorded in `qa/manual/and-2.md` as an issue or as accepted. *(manual)*
 
 ### FR-VLT-01 The vault switcher on the phone (adds to AC-18…AC-28)
 
-- **AC-29** **The switcher is the drawer's header.** `Vault: <name>. Switch vault` opens the menu `Vaults` of FR-VLT-01 AC-16:
+- **AC-29** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The switcher is the drawer's header.** `Vault: <name>. Switch vault` opens the menu `Vaults` of FR-VLT-01 AC-16:
   - the recent vaults as `menuitemradio`s, a missing one `aria-disabled` with `Not found`;
   - `Open folder as vault…`, which shows the Android chooser (RA4);
   - `Create new vault…`, which shows its form;
@@ -289,7 +291,7 @@ Proposals for the contract:
 
 ### FR-HOM-04 The launch landing on the phone
 
-- **AC-1** **Last note, else the Inbox (D-132, D-614; AP-2057).**
+- **AC-1** *(changed by [android-menu.md](android-menu.md) FR-HOM-04 AC-2; D-3120…D-3131)* **Last note, else the Inbox (D-132, D-614; AP-2057).**
   - After Mapa výletu was the last note opened, a cold start (`am force-stop`, `am start -W`) shows `note/Pages/Mapa výletu.md`.
   - After Mapa výletu was deleted with `adb shell rm` while the app was stopped, the cold start shows `inbox` with no error.
   - With no note ever opened, it shows `inbox`.
@@ -298,7 +300,7 @@ Proposals for the contract:
 
 ### FR-HOM-02 Pinned items in the drawer (adds to AC-1…AC-31)
 
-- **AC-32** **Read-only Pinned section.** With the overlay's `pinned.yml`, the drawer's `Pinned` shows `Mapa výletu` and then `Rozečtené` (query icon), each opening its route. There is no pin menu, `Unpin`, grip or drop target, and a long press does nothing.
+- **AC-32** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **Read-only Pinned section.** With the overlay's `pinned.yml`, the drawer's `Pinned` shows `Mapa výletu` and then `Rozečtené` (query icon), each opening its route. There is no pin menu, `Unpin`, grip or drop target, and a long press does nothing.
   - An external change to `pinned.yml` that swaps the two items shows the new order within 2 s.
   - A pin whose target is missing shows pinned.md's missing state, without its `Unpin` action.
   - An empty pins file shows the section collapsed (D-1429).
@@ -478,7 +480,7 @@ Proposals for the contract:
 
 ### FR-SRC-03 Search on the phone (adds to AC-1…AC-21)
 
-- **AC-22** **The Search page, without create buttons (AP-2048).** On `search/` + `search-page/`, `search` shows:
+- **AC-22** *(changed by [android-menu.md](android-menu.md) FR-SRC-03 AC-23…AC-25; D-3120…D-3131)* **The Search page, without create buttons (AP-2048).** On `search/` + `search-page/`, `search` shows:
   - the `search` region with `Search query` across the viewport and `Clear search`, and no `⇧⌘F` hint;
   - the `Filters` group (`Type: all`, `Filter by tag`), the count line and the results.
 
@@ -537,7 +539,7 @@ Proposals for the contract:
 
 ### FR-UX-08 Accessibility on the phone (adds to AC-1…AC-25)
 
-- **AC-28** **TalkBack reads the frame.**
+- **AC-28** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **TalkBack reads the frame.**
   - On the device, `uiautomator dump` on `inbox` lists the nodes `Menu`, `Search`, `New` and `Today` in the bottom bar, each enabled, and `Back` in the app bar after one navigation *(changed by AND-3, AND-5a and AND-6, D-3029, D-3041, D-3063)*.
   - With the drawer open, the elements behind it are not in the dump.
   - At L5p the drawer and the sheet are `aria-modal`, the page behind them is `inert`, and their names are RA13's.
@@ -579,7 +581,7 @@ Proposals for the contract:
 
 ### FR-SYN-06 Reading on the phone writes nothing (adds to AC-50)
 
-- **AC-54** **A reading tour leaves the vault untouched (AP-2050; T1).** On `views/` + `phone/` the tour does:
+- **AC-54** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **A reading tour leaves the vault untouched (AP-2050; T1).** On `views/` + `phone/` the tour does:
   - every route of RA9 through the drawer and the bottom bar, every view tab, the `Rozečtené` lanes scrolled to their end, `Podle žánru` folded and unfolded;
   - five notes opened, each of their tabs and their source views *(changed by AND-6, D-3063)*;
   - Mapa výletu zoomed, panned, full screen and List;

@@ -18,7 +18,7 @@ import {
   adb, eventually, fileState, forceStop, home, install, pushVault, quote, REPO, requireDevice, resume, runAs, sh, SHARED, sleep, start, TEST_APK, TEST_ID, webview,
   writeShared, type WebView,
 } from './helpers/device.ts';
-import { DRAWER, FRAME, ipcWrites, launchPhone, pushPhone, swipe, tap, title, titleIs, toDevice, cssRect } from './helpers/phone.ts';
+import { FRAME, ipcWrites, launchPhone, MENU, menuGo, openMenu, pushPhone, swipe, tap, title, titleIs, toDevice, cssRect } from './helpers/phone.ts';
 
 const views: WebView[] = [];
 let installed = false;
@@ -36,10 +36,8 @@ function syncWrite(path: string, text: string) {
   sh(`mv ${quote(tmp)} ${quote(path)}`);
 }
 const changed = (a: Record<string, unknown>, b: Record<string, unknown>) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
-async function drawerGo(v: WebView, cmd: string) {
-  if (!(await v.waitFor(DRAWER, 100))) await v.click(`${FRAME} [data-command="phone.menu"]`);
-  assert.ok(await v.waitFor(DRAWER, 3000), 'the drawer');
-  await v.click(`${DRAWER} [data-command="${cmd}"]`);
+async function entryGo(v: WebView, cmd: string) {
+  await menuGo(v, cmd);
   await sleep(600);
 }
 const privateListing = () => runAs(TEST_ID, 'cd files && find . -type f | sort', false);
@@ -51,19 +49,19 @@ test('fr_syn_06_ac54_reading_on_the_phone_writes_nothing', async () => {
   const vault = pushPhone();
   const before = fileState(vault);
   const { v } = await launchPhone(vault, { TEGG_ROUTE: 'inbox' }, views);
-  // every RA9 route through the drawer and the bottom bar
-  for (const cmd of ['goto.inbox', 'daily.today', 'tasks.go', 'goto.type:book', 'tags.go', 'queries.go', 'goto.settings']) await drawerGo(v, cmd);
+  // every RA9 route through the Menu page and the bottom bar
+  for (const cmd of ['goto.inbox', 'daily.today', 'tasks.go', 'goto.type:book', 'tags.go', 'queries.go', 'goto.settings']) await entryGo(v, cmd);
   await v.click(`${FRAME} [data-command="goto.search"]`);
   await v.click(`${FRAME} [data-command="daily.today"]`);
   await sleep(500);
   // every view tab, lanes to their end, Podle žánru folded and unfolded
-  await drawerGo(v, 'goto.type:book');
+  await entryGo(v, 'goto.type:book');
   for (const t of ['Rozečtené', 'Přečtené 2026', 'Výborné knihy', '']) { await v.click(`main [role="tab"][data-view-tab="${t}"]`); await sleep(300); }
   await v.click('main [role="tab"][data-view-tab="Rozečtené"]');
   // The board renders just after the click (AC-Test-Change, approved by the owner).
   assert.ok(await v.waitFor('main [data-board]', 2000), 'the Rozečtené board');
   await v.eval(`(() => { const b = document.querySelector('main [data-board]'); for (const e of [b, ...b.querySelectorAll('*')]) if (e.scrollWidth > e.clientWidth + 1) e.scrollLeft = e.scrollWidth; return true; })()`);
-  await drawerGo(v, 'queries.go');
+  await entryGo(v, 'queries.go');
   await v.click('main [data-query-row="Podle žánru"]');
   await sleep(600);
   for (let i = 0; i < 2; i++) { await v.eval(`(() => { const b = [...document.querySelectorAll('main button')].find((x) => /^(Collapse|Expand) Poezie$/.test(x.getAttribute('aria-label') || x.innerText.trim())); b.click(); return true; })()`); await sleep(300); }
@@ -112,7 +110,7 @@ test('fr_syn_06_ac54_reading_on_the_phone_writes_nothing', async () => {
   for (const cmd of ['daily.previous', 'daily.next', 'daily.pickDate']) { await v.click(`main [data-command="${cmd}"]`).catch(() => undefined); await sleep(300); }
   await v.key('Escape');
   // Settings: the theme and the date format
-  await drawerGo(v, 'goto.settings');
+  await entryGo(v, 'goto.settings');
   await v.click('main [data-command="goto.settings/appearance"]');
   await v.click('[data-command="theme.dark"]').catch(() => undefined);
   // the app to the background and back, then a cold start
@@ -169,13 +167,13 @@ test('fr_syn_03_ac38_external_changes_on_the_phone', async () => {
   const shown = await eventually(() => v.eval<boolean>(`document.querySelector('main').innerText.includes('Připsáno na Macu')`), (x) => x, 2000, 100);
   assert.equal(shown, true, 'an appended paragraph shows in the read view within 2 s');
   assert.match(await first(), /^(Druhá kapitola|Další odstavec 1:|Odstavec 40:)/, 'the first visible block is unchanged (± one line)');
-  // a new unreviewed Quick Note: an Inbox row and the drawer count
-  await v.click(`${FRAME} [data-command="phone.menu"]`);
-  const count = () => v.eval<number>(`Number((document.querySelector('${DRAWER} [data-command="goto.inbox"]')?.innerText ?? '').replace(/\\D/g, '') || 0)`);
+  // a new unreviewed Quick Note: an Inbox row and the Menu page's count
+  await openMenu(v);
+  const count = () => v.eval<number>(`Number((document.querySelector('${MENU} [data-command="goto.inbox"]')?.innerText ?? '').replace(/\\D/g, '') || 0)`);
   const c0 = await count();
   syncWrite(`${vault}/Quick Notes/Z Macu.md`, '---\nid: 01JBAN2000000000000000N401\ntype: quick-note\ntitle: Z Macu\nreview: unreviewed\ncaptured: 2026-11-19T09:55:00+01:00\ncreated: 2026-11-19T09:55:00+01:00\n---\nNapsáno na Macu.\n');
-  assert.equal(await eventually(count, (c) => c === c0 + 1, 2000, 100), c0 + 1, 'the drawer count rises within 2 s');
-  await v.click(`${DRAWER} [data-command="goto.inbox"]`);
+  assert.equal(await eventually(count, (c) => c === c0 + 1, 2000, 100), c0 + 1, 'the Menu page\'s count rises within 2 s');
+  await v.click(`${MENU} [data-command="goto.inbox"]`);
   assert.ok(await eventually(() => v.eval<boolean>(`document.querySelector('main').innerText.includes('Z Macu')`), (x) => x, 2000, 100), 'its Inbox row');
   // the open note deleted
   await v.click(`main li a`);
@@ -223,10 +221,10 @@ test('fr_syn_03_ac39_partly_synced_vault_on_the_phone', async () => {
   await tapLink('Později');
   assert.equal(await titleIs(v, 'Později'), 'Později', 'and opens it');
   // the pin that hadn't arrived now resolves
-  await v.click(`${FRAME} [data-command="phone.menu"]`);
-  assert.notEqual(await eventually(() => v.eval<string>(`document.querySelector('${DRAWER} .sidebar-pinned [data-pinned-row="2"]')?.getAttribute('data-pin-state') ?? ''`), (s) => s !== '' && s !== 'missing', 2000, 100), 'missing', 'the pin resolves when its target arrives');
+  await openMenu(v);
+  assert.notEqual(await eventually(() => v.eval<string>(`document.querySelector('${MENU} .sidebar-pinned [data-pinned-row="2"]')?.getAttribute('data-pin-state') ?? ''`), (s) => s !== '' && s !== 'missing', 2000, 100), 'missing', 'the pin resolves when its target arrives');
   // a view whose query file isn't there yet
-  await v.click(`${DRAWER} [data-command="goto.type:book"]`);
+  await v.click(`${MENU} [data-command="goto.type:book"]`);
   await sleep(800);
   await v.click('main [role="tab"][data-view-tab="Chybí"]');
   await sleep(500);

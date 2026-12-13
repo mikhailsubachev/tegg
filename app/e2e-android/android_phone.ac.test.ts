@@ -21,9 +21,10 @@ import {
   sh, SHARED, sleep, socketsOf, start, TEST_APK, TEST_ID, uiDump, uidOf, webview, writeShared, writeTestEnv, type WebView,
 } from './helpers/device.ts';
 import {
-  actionModeShown, barAppearance, cssRect, DRAWER, edgeBack, fontScale, FRAME, imeShown, ipcLog, ipcLogPath, ipcWrites, launchPhone, logcatMark, logcatSince,
+  actionModeShown, barAppearance, cssRect, edgeBack, fontScale, FRAME, imeShown, ipcLog, ipcLogPath, ipcWrites, launchPhone, MENU, menuGo, menuShown, openMenu, logcatMark, logcatSince,
   nightMode, pixel, pushPhone, rotate, swipe, systemFrames, tap, tapEl, title, titleIs, toDevice, webViewRect,
 } from './helpers/phone.ts';
+import { selectedIs } from './helpers/tabs.ts';
 
 const views: WebView[] = [];
 let installed = false;
@@ -52,11 +53,8 @@ function syncWrite(path: string, text: string) {
   writeShared(tmp, text);
   sh(`mv ${quote(tmp)} ${quote(path)}`);
 }
-const go = async (v: WebView, cmd: string) => {
-  if (!(await v.waitFor(DRAWER, 100))) await v.click(`${FRAME} [data-command="phone.menu"]`);
-  assert.ok(await v.waitFor(DRAWER, 3000), 'the drawer opens');
-  await v.click(`${DRAWER} [data-command="${cmd}"]`);
-};
+// The drawer became the Menu page (RA35, docs/acceptance/android-menu.md) (AC-Test-Change: the phone's drawer becomes the Menu page, Back retraces tabs, Search follows board N7 (D-3120…D-3131); approved-by: owner).
+const go = menuGo;
 const route = (v: WebView) => title(v);
 const changed = (a: Record<string, unknown>, b: Record<string, unknown>) => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => JSON.stringify(a[k]) !== JSON.stringify(b[k])).sort();
 const dpr = (v: WebView) => v.eval<number>('devicePixelRatio');
@@ -101,7 +99,7 @@ async function safeOn(v: WebView, how: string) {
   assert.deepEqual(bad, [], `${how}: nothing with text or a role under the status bar, the navigation bar or a cutout`);
   const r = webViewRect();
   const d = await dpr(v);
-  const bar = await cssRect(v, 'header[role="banner"] h1, header[role="banner"] [role="search"]');
+  const bar = await cssRect(v, 'header[role="banner"] h1, header[role="banner"] [role="search"], header[role="banner"] button[data-command="vault.switch"]');
   if (bar && f.status) assert.ok(r.top + bar.top * d >= f.status.bottom - 1, `${how}: the app bar's content is at or below the status bar`);
   const nav = await cssRect(v, `${FRAME} button`);
   if (nav && f.nav && f.nav.top > 0) {
@@ -122,16 +120,10 @@ test('fr_ux_04_ac3_safe_areas', async () => {
   for (const turn of [0, 1] as const) {
     rotate(turn);
     const o = turn ? 'landscape' : 'portrait';
-    for (const r of ['inbox', `note/${MAPA}`, 'type/book', 'search']) {
+    for (const r of ['menu', 'inbox', `note/${MAPA}`, 'type/book', 'search']) {
       const { v } = await launchPhone(vault, { TEGG_ROUTE: r }, views);
       await sleep(800);
       await safeOn(v, `${o}, ${r}`);
-      if (r === 'inbox') {
-        await v.click(`${FRAME} [data-command="phone.menu"]`);
-        assert.ok(await v.waitFor(DRAWER, 3000), 'the drawer');
-        await sleep(400);
-        await safeOn(v, `${o}, drawer open`);
-      }
     }
     // the start screens: permission, Opening …, chooser
     forceStop(TEST_ID); clearPrivate(TEST_ID); appops(TEST_ID, 'deny'); writeTestEnv(TEST_ID, { TEGG_VAULT: vault });
@@ -241,27 +233,14 @@ test('fr_ux_04_ac7_rotation_keeps_the_place', async () => {
   assert.deepEqual(changed(before, fileState(vault)), [], 'the vault is untouched');
 });
 
-// ------------------------------------------------------------------------------------------------ FR-NAV-04 AC-14, AC-15
-
-test('fr_nav_04_ac14_drawer_open_and_close', async () => {
-  ready();
-  const vault = pushPhone();
-  const { v } = await launchPhone(vault, { TEGG_ROUTE: 'inbox' }, views);
-  await tapEl(v, `${FRAME} [data-command="phone.menu"]`);
-  assert.ok(await v.waitFor(DRAWER, 3000), 'Menu opens the drawer');
-  back();
-  assert.equal(await eventually(() => v.waitFor(DRAWER, 50), (x) => !x, 2000, 100), false, 'system Back closes the drawer');
-  assert.equal(await route(v), 'Inbox', 'the route stays');
-  assert.equal(foregroundPackage(), TEST_ID, 'the app stays in front');
-  assert.deepEqual(ipcWrites(), [], 'nothing written');
-});
+// ------------------------------------------------------------------------------------------------ FR-NAV-04 AC-15 (AC-14 is retired: AC-16)
 
 test('fr_nav_04_ac15_drawer_counts_follow_files', async () => {
   ready();
   const vault = pushClean(['tests/fixtures/vaults/inbox', 'tests/fixtures/vaults/new-empty/.tegg'], 'Doručené');
   const { v } = await launchPhone(vault, { TEGG_ROUTE: 'inbox' }, views);
-  await v.click(`${FRAME} [data-command="phone.menu"]`);
-  const count = () => v.eval<string>(`(document.querySelector('${DRAWER} [data-command="goto.inbox"]')?.innerText ?? '').replace(/\\D/g, '')`);
+  await openMenu(v);
+  const count = () => v.eval<string>(`(document.querySelector('${MENU} [data-command="goto.inbox"]')?.innerText ?? '').replace(/\\D/g, '')`);
   assert.equal(await eventually(count, (c) => c === '13', 30_000, 250), '13', 'Inbox 13');
   const q1 = `${vault}/Quick Notes/Koupit mléko.md`;
   syncWrite(q1, sh(`cat ${quote(q1)}`).replace('review: unreviewed', 'review: reviewed'));
@@ -276,7 +255,7 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async () => {
   const before = fileState(vault);
   for (const how of ['KEYCODE_BACK', 'the edge gesture'] as const) {
     const { pid, v } = await launchPhone(vault, {}, views);
-    await titleIs(v, 'Inbox', 10_000);
+    assert.ok(await menuShown(v, 10_000), `${how}: the landing: the Menu page`);
     await go(v, 'goto.type:book');
     await titleIs(v, 'Books');
     assert.ok(await v.waitFor('main [role="tab"][data-view-tab="Přečtené 2026"]', 10_000), 'the view tab Přečtené 2026');
@@ -292,22 +271,21 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async () => {
     const chipTarget = await title(v);
     assert.notEqual(chipTarget, 'Mapa bez severu', 'a chip opened its target');
     const press = how === 'KEYCODE_BACK' ? back : edgeBack;
-    for (const want of ['Mapa bez severu', 'Books', 'Inbox']) {
+    // the book's Properties tab, its Note tab (FR-NAV-03 AC-23), then the history down to the Menu page (AC-22)
+    for (const [want, tab] of [['Mapa bez severu', 'properties'], ['Mapa bez severu', 'note'], ['Books', null]] as const) {
       press();
+      if (tab) assert.ok(await selectedIs(v, tab), `${how}: back to its ${tab} tab`);
       assert.equal(await titleIs(v, want), want, `${how}: back to ${want}`);
     }
+    press();
+    assert.ok(await menuShown(v), `${how}: back to the Menu page`);
     press();
     await sleep(1500);
     assert.notEqual(foregroundPackage(), TEST_ID, `${how}: one more Back moves the app to the background (the launcher is in front)`);
     assert.equal(pidOf(TEST_ID), pid, `${how}: the same process`);
     resume(TEST_ID);
     await sleep(1500);
-    assert.equal(await route(v), 'Inbox', `${how}: returning shows inbox`);
-    // Back with the drawer, the sheet, a menu or a full-screen map open closes it; the route stays
-    await v.click(`${FRAME} [data-command="phone.menu"]`);
-    press();
-    assert.equal(await eventually(() => v.waitFor(DRAWER, 50), (x) => !x, 2000, 100), false, `${how}: Back closes the drawer`);
-    assert.equal(await route(v), 'Inbox', `${how}: the route stays`);
+    assert.ok(await menuShown(v), `${how}: returning shows the Menu page`);
   }
   assert.deepEqual(changed(before, fileState(vault)), [], 'the vault is untouched');
 });
@@ -319,13 +297,14 @@ test('fr_nav_03_ac18_no_swipe_navigates', async () => {
   const { v } = await launchPhone(vault, { TEGG_ROUTE: `note/${DLOUHA}` }, views);
   await titleIs(v, 'Dlouhá poznámka');
   const p = await cssRect(v, 'main p');
-  const a = await toDevice(v, 4, p!.top + 10);
+  // Inside Android's back-gesture area at the edge: a drag from x = 4 is the system's Back on a device (D-3133).
+  const a = await toDevice(v, 48, p!.top + 10);
   const c = await toDevice(v, p!.left + p!.width / 2, p!.top + 10);
   for (const [from, dx] of [[a, 1], [c, 1], [c, -1]] as const) {
     swipe(from.x, from.y, from.x + dx * 200 * (await v.eval<number>('devicePixelRatio')), from.y, 300);
     await sleep(600);
     assert.equal(await route(v), 'Dlouhá poznámka', 'a horizontal drag over the note never navigates');
-    assert.equal(await v.waitFor(DRAWER, 100), false, 'never opens the drawer');
+    assert.equal(await v.waitFor(MENU, 100), false, 'never opens the Menu page');
   }
   assert.deepEqual(ipcWrites(), [], 'zero writes');
   assert.deepEqual(changed(before, fileState(vault)), [], 'the vault is untouched');
@@ -341,9 +320,8 @@ test('fr_hom_04_ac1_phone_launch_landing', async () => {
   writeTestEnv(TEST_ID, { TEGG_VAULT: vault });
   start(TEST_ID);
   let v = await webview(TEST_ID); views.push(v);
-  assert.equal(await titleIs(v, 'Inbox', 20_000), 'Inbox', 'no note ever opened: inbox');
-  await v.click(`${FRAME} [data-command="phone.menu"]`);
-  await v.click(`${DRAWER} .sidebar-pinned [data-pinned-row="0"]`);
+  assert.ok(await menuShown(v, 20_000), 'no note ever opened: the Menu page');
+  await v.click(`${MENU} .sidebar-pinned [data-pinned-row="0"]`);
   await titleIs(v, 'Mapa výletu');
   await sleep(1000);
   forceStop(TEST_ID);
@@ -354,7 +332,7 @@ test('fr_hom_04_ac1_phone_launch_landing', async () => {
   sh(`rm ${quote(`${vault}/${MAPA}`)}`);
   sh(`am start -W -n ${TEST_ID}/.MainActivity`);
   v = await webview(TEST_ID); views.push(v);
-  assert.equal(await titleIs(v, 'Inbox', 20_000), 'Inbox', 'with Mapa výletu deleted while stopped: inbox');
+  assert.ok(await menuShown(v, 20_000), 'with Mapa výletu deleted while stopped: the Menu page');
   assert.equal(await v.eval<number>(`document.querySelectorAll('[role="alert"]').length`), 0, 'with no error');
   const now = fileState(vault);
   assert.deepEqual(changed(before, now), [MAPA], 'no start writes to the vault (only the test\'s removal differs)');
@@ -396,8 +374,7 @@ test('fr_dly_01_ac13_today_on_the_phone_writes_nothing', async () => {
   assert.equal(await titleIs(v, today), today, 'Today opens daily/<today>');
   await sleep(10_000);
   assert.deepEqual(daily(), list0, 'no file appears in Daily/ after 10 s');
-  await v.click(`${FRAME} [data-command="phone.menu"]`);
-  await v.click(`${DRAWER} [data-command="goto.inbox"]`);
+  await menuGo(v, 'goto.inbox');
   await sleep(2000);
   assert.deepEqual(daily(), list0, 'nor after leaving the page');
   assert.deepEqual(ipcWrites(), [], 'zero writes');
@@ -628,10 +605,10 @@ test('fr_ux_08_ac28_talkback_reads_the_frame', async () => {
   await v.click('main li a');
   await sleep(1000);
   assert.match(await eventually(async () => uiDump(), (d) => /(text|content-desc)="Back"/.test(d), 3000, 300), /(text|content-desc)="Back"/, 'Back in the app bar after one navigation');
-  await v.click(`${FRAME} [data-command="phone.menu"]`);
-  await sleep(800);
-  const d2 = uiDump();
-  assert.doesNotMatch(d2, /(text|content-desc)="New"/, 'with the drawer open, the elements behind it (the bottom bar) are not in the dump');
+  await openMenu(v);
+  const d2 = await eventually(async () => uiDump(), (d) => /(text|content-desc)="Tegg: About and Settings"|(text|content-desc)="Settings"/.test(d), 3000, 300);
+  for (const name of ['Menu', 'Search', 'New', 'Today']) assert.match(d2, new RegExp(`(text|content-desc)="${name}"`), `the Menu page is no modal layer: the dump still lists the bottom bar's ${name} (RA35)`);
+  assert.doesNotMatch(d2, /(text|content-desc)="Back"/, 'and has no Back');
 });
 
 test('fr_ux_08_ac29_system_font_size', async () => {

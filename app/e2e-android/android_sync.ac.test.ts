@@ -18,7 +18,7 @@
 // through `run-as` (helpers/drive.ts). No test touches the network or a Google account (D-60, D-62).
 // Red-test readings (reported): Drive's write requests are `requests.jsonl` lines whose `op` is a create, update, move
 // or trash (§4's `RemoteOp` names, any case); notes are opened through the Search page; the chooser is reached from an
-// open vault by the drawer's `Vault: <name>. Switch vault` → `Open folder as vault…` (AND-2 FR-VLT-01 AC-29); a
+// open vault by the Menu page's `Vault: <name>. Switch vault` → `Open folder as vault…` (AND-2 FR-VLT-01 AC-29); a
 // shared-storage vault is named to `sync_pair` by its path. Written from the ACs and the contract only (D-61).
 // 0.11.1 (D-2812, contract §24.1, §24.3; AC-Test-Change D-2812, approved by the owner): FR-SYN-20 AC-17 (a run keeps
 // going in the background under the foreground service `app.tegg.android.SyncService` with the notification
@@ -36,7 +36,7 @@ import {
   adb, adbRoot, appops, back, clearPrivate, eventually, fileState, forceStop, foregroundPackage, home, install, pushShell, quote, RELEASE_ID, releaseApk,
   requireDevice, resume, runAs, sh, SHARED, sleep, socketsOf, start, TEST_APK, TEST_ID, uiDump, uidOf, webview, writeTestEnv, type WebView,
 } from './helpers/device.ts';
-import { amKill, caretIn, DRAWER, FRAME, ipcLogPath, ipcWrites, logcatMark, logcatSince, titleIs } from './helpers/phone.ts';
+import { amKill, caretIn, FRAME, ipcLogPath, ipcWrites, logcatMark, logcatSince, menuGo, openMenu, SWITCHER, titleIs } from './helpers/phone.ts';
 import {
   ACCOUNT, appNotifications, driveCtl, driveInit, driveMove, drivePut, driveRequests, driveTree, notificationPermission, pairVault,
   permissionDialogWithin, privateState, readPrivate, REMOTE, REMOTE_ABS, shaTree, SYNC_FIXTURE, syncedAbs, syncService, syncState,
@@ -139,14 +139,12 @@ async function typeIn(v: WebView, anchor: string, text: string) {
   await v.type(text);
   assert.ok((await eventually(() => ipcWrites().length, (x) => x > n, 8000)) > n, `the edit after "${anchor}" saves`);
 }
-async function drawerGo(v: WebView, cmd: string) {
-  if (!(await v.waitFor(DRAWER, 100))) await v.click(`${FRAME} [data-command="phone.menu"]`);
-  assert.ok(await v.waitFor(DRAWER, 3000), 'the drawer');
-  await v.click(`${DRAWER} [data-command="${cmd}"]`);
+async function entryGo(v: WebView, cmd: string) {
+  await menuGo(v, cmd);
   await sleep(600);
 }
 async function settingsSync(v: WebView) {
-  await drawerGo(v, 'goto.settings');
+  await entryGo(v, 'goto.settings');
   assert.ok(await v.waitFor('[data-command="goto.settings/sync"]', 5000), 'settings lists Sync (goto.settings/sync)');
   await v.click('[data-command="goto.settings/sync"]');
   assert.ok(await v.waitFor('[data-command="sync.now"]', 5000), 'settings/sync with Sync now');
@@ -197,9 +195,8 @@ test('fr_syn_21_ac2_moving_from_the_sync_app', async () => {
   await sleep(2000);
   const before = fileState(shared);
   const listing = sh(`ls -laR ${quote(shared)}`, false);
-  await v.click(`${FRAME} [data-command="phone.menu"]`);
-  assert.ok(await v.waitFor(DRAWER, 3000), 'the drawer');
-  await v.click(`${DRAWER} [data-command="vault.switch"]`);
+  await openMenu(v);
+  await v.click(SWITCHER);
   const open = await eventually(() => v.eval<boolean>(`(() => { const m = [...document.querySelectorAll('[role="menuitem"]')].find((x) => x.innerText.trim() === 'Open folder as vault…'); if (!m) return false; m.click(); return true; })()`), (x) => x, 3000);
   assert.ok(open, 'Vaults: Open folder as vault…');
   await pairVault(v, { path: ['Tegg', 'shell'] });
@@ -782,7 +779,8 @@ test('fr_syn_20_ac17_asks_for_notifications_once', { timeout: 600_000 }, async (
     assert.ok(await c.v.waitFor(FRAME, 30_000), 'the vault opens after a cold start');
     assert.equal(await permissionDialogWithin(8000), false, 'a cold start doesn\'t ask again');
     runAs(TEST_ID, `cp -R ${REMOTE}/drive/Tegg/sync ${quote(`${REMOTE}/drive/Tegg/druhá`)}`);
-    await drawerGo(c.v, 'vault.switch');
+    await openMenu(c.v);
+    await c.v.click(SWITCHER);
     const open = await eventually(() => c.v.eval<boolean>(`(() => { const m = [...document.querySelectorAll('[role="menuitem"]')].find((x) => x.innerText.trim() === 'Open folder as vault…'); if (!m) return false; m.click(); return true; })()`), (x) => x, 3000);
     assert.ok(open, 'Vaults: Open folder as vault…');
     await pairVault(c.v, { path: ['Tegg', 'druhá'], noWait: true });
