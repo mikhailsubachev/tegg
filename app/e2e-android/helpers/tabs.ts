@@ -45,22 +45,12 @@ export async function shownH1Is(v: WebView, want: string, ms = 6000): Promise<bo
 /** The Links sub-tab and scroll position (`__TEGG_TEST__.noteTab()`). */
 export const noteTab = (v: WebView) => v.eval<{ tab: string; links: string } | null>('(window.__TEGG_TEST__?.noteTab?.() ?? null)');
 export const panelScroll = (v: WebView, k: TabKey) => v.eval<number>(`(document.querySelector('${panelSel(k)}')?.scrollTop ?? -1)`);
-export const scrollPanel = (v: WebView, k: TabKey, by: number) => v.eval<number>(`(() => { const p = document.querySelector('${panelSel(k)}'); if (!p) return -1; p.scrollTop += ${by}; return p.scrollTop; })()`);
+/** Scrolls a panel and waits until the app has had the scroll event (the next frames), as before any real tap. */
+export const scrollPanel = (v: WebView, k: TabKey, by: number) => v.eval<number>(`(async () => { const p = document.querySelector('${panelSel(k)}'); if (!p) return -1; p.scrollTop += ${by}; for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(r)); return p.scrollTop; })()`);
 /** The route through `__TEGG_TEST__.route()` (or the hash). */
 export const routeOf = (v: WebView) => v.eval<string>(`(window.__TEGG_TEST__?.route?.() ?? decodeURIComponent(location.hash.replace(/^#\\/?/, '')))`).then((r) => (r ?? '').normalize('NFC'));
 export async function routeIs(v: WebView, want: string, ms = 6000): Promise<boolean> {
   return (await eventually(() => routeOf(v), (r) => r === want.normalize('NFC'), ms, 150)) === want.normalize('NFC');
-}
-/** Opens a note from `search` by its title (the field, then the result). */
-export async function openFromSearch(v: WebView, title: string) {
-  await v.click('nav[aria-label="Main"] [data-command="nav.search"], nav[aria-label="Main"] button[aria-label="Search"]');
-  assert.ok(await v.waitFor('[role="search"] input, input[type="search"]', 8000), 'the search field');
-  await v.click('[role="search"] input, input[type="search"]');
-  await v.type(title);
-  const sel = `[role="main"] [role="option"], [role="main"] a[data-link-kind="note"], main [role="option"]`;
-  assert.ok(await v.waitFor(sel, 8000), `search lists ${title}`);
-  const ok = await v.eval<boolean>(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.innerText.normalize('NFC').trim().startsWith(${JSON.stringify(title.normalize('NFC'))})); if (!el) return false; el.click(); return true; })()`);
-  assert.ok(ok, `the search result ${title}`);
 }
 /** Opens a note from `search` by its title: the field, then the row `a.result` with that name (docs/contracts/android-menu.md §6). */
 export async function openResult(v: WebView, title: string) {
@@ -72,5 +62,7 @@ export async function openResult(v: WebView, title: string) {
   assert.ok(await v.waitFor(row, 8000), `search lists ${title}`);
   await v.click(row);
 }
+/** The same, by its older name (the result rows are `a.result` since slice 5B; they were never `option`s on the phone). */
+export const openFromSearch = openResult;
 /** The badge on `Links` ('' when none). */
 export const badge = (v: WebView) => v.eval<string>(`((document.querySelector('${tabSel('links')} .phone-tab-badge')?.textContent ?? '').trim())`).then((t) => t ?? '');
