@@ -30,7 +30,7 @@ const REMOVED = [
 const CHANGED: [string, string][] = [
   ['graph.canvas.help', 'Use the arrow keys to move between nodes.'],
   // Slice GP (R256; D-2913): `graph.preset.saveNote` is removed (AC-Test-Change, approved by the owner).
-  ['graph.tooMany.showing', 'Showing the {shown} most connected.'],
+  // Slice GT (R262, D-3141): `graph.tooMany.showing` is replaced by `graph.capped` (graph_catalog.ac.test.ts).
 ];
 
 // ------------------------------------------------------------------------------------------------ NFR-OTH-02 AC-31

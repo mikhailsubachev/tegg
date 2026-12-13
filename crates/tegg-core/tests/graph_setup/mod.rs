@@ -65,7 +65,7 @@ pub fn open(root: &Path, dirs: &AppDirs) -> Core {
 }
 
 pub fn req(centre: &str, depth: u8) -> GraphRequest {
-    GraphRequest { centre: tegg_format::nfc(centre), depth, cap: 150, ..Default::default() }
+    GraphRequest { centre: tegg_format::nfc(centre), depth, cap: 1000, ..Default::default() }
 }
 
 /// A local vault file system whose reads of notes (`.md` outside `.tegg/`) wait until `open()` (at most 20 s), so the

@@ -36,7 +36,7 @@ afterEach(async () => {
 /** R117's keys (G2) and R128's two footer keys (AP-964 as proposed). */
 const R117_KEYS = [
   'graph.panel.filters', 'graph.panel.filtersNote', 'graph.panel.openFull',
-  'graph.panel.openFullShortcut', 'graph.panel.loading', 'graph.panel.tooMany', 'graph.panel.tooManyCount', 'graph.panel.noFile',
+  'graph.panel.openFullShortcut', 'graph.panel.loading', 'graph.panel.noFile',
   'graph.panel.inFullGraph', 'graph.panel.footer',
 ];
 const R128: [string, Record<string, number>, string][] = [

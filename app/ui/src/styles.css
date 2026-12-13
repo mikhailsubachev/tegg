@@ -1341,6 +1341,8 @@ button.tag-tile { cursor: pointer; }
 .graph-panel-canvas { flex: 1 1 0; min-height: 0; position: relative; }
 .graph-panel-canvas > .graph-svg { position: absolute; left: 0; top: 0; width: auto; height: auto; border: 0; border-radius: 8px; }
 .graph-panel-canvas .graph-state { top: calc(50% + 44px); width: 90%; }
+/* R262 (D-3141): the line above 1,000 objects. */
+.graph-panel-capped { flex: none; padding: 6px 10px; font-size: 12px; }
 .graph-panel-footer { margin: 0; flex: none; font-size: 12px; color: var(--muted); }
 /* Slice GR-2 (v1-views §57.7, §58.1; D-2866): a type page's Graph display: the banner, the canvas (≥ 480 px, the
    window's height below the toolbar) and the footer under it. */
@@ -1350,7 +1352,6 @@ button.tag-tile { cursor: pointer; }
 .graph-panel-message { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; text-align: center; color: var(--muted); font-size: 13px; }
 .graph-panel-message p { margin: 0; }
 .graph-panel-title { color: var(--text); font-weight: 600; }
-.graph-panel-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
 .graph-panel-loading { border-radius: 8px; }
 .graph-panel-loading .graph-skeleton span { animation: none !important; }
 .graph-filters.graph-panel-popover { position: fixed; z-index: 40; max-height: calc(100vh - 16px); overflow: auto; background: var(--pop); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; box-shadow: 0 8px 24px color-mix(in srgb, var(--text) 18%, transparent); }

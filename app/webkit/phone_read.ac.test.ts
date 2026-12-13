@@ -180,11 +180,7 @@ test('fr_att_01_ac17_media_on_the_phone', async ({ browser }) => {
   await must(page.locator('section[role="tabpanel"][data-note-panel="properties"]:not([hidden])').getByText('Media type'), 'and its attribute rows');
   assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab again');
   for (const name of ['Open in Preview', 'Reveal in Finder']) assert.equal(await page.getByRole('button', { name }).count(), 0, `no ${name}`);
-  // Back retraces the tabs first (FR-NAV-03 AC-23, D-3123): Properties, Note, then the note with the card
-  for (const k of ['properties', 'note']) {
-    await systemBack(page);
-    assert.equal(await eventually(() => page.locator('[role="tab"][data-note-tab][aria-selected="true"]').getAttribute('data-note-tab'), (x) => x === k, 2000), k, `Back: the ${k} tab`);
-  }
+  // Back on the Note tab leaves the note (FR-NAV-03 AC-23, D-3153): the note with the card
   await systemBack(page);
   const card = main(page).locator('a, button, [role="link"], [role="button"]').filter({ hasText: 'Rozpočet' }).filter({ hasText: /\d+ pages?/ });
   await (await must(card, 'the Rozpočet.pdf card')).click();

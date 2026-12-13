@@ -22,16 +22,16 @@ import { Icon } from '../shell/Icon';
 import { SHORTCUTS } from '../shell/registry';
 import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
 import { GraphFilters } from './GraphFilters';
-import { buildModel, connectionPhrase, displayTitle, nodeDescription, positionOrder, type ModelNode, type NodeKey } from './graphModel';
+import { GRAPH_DRAWN_MAX, buildModel, connectionPhrase, displayTitle, layoutMode, nodeDescription, positionOrder, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
-import { drawnOf, layoutAttrs, layoutWithInfo, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
-import { PANEL_CAP, PANEL_NARROW_CANVAS, footerText, hiddenTypeCount, lowerDepthOffer, panelFit, panelState, stepDepth, type PanelState } from './panelModel';
-import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
+import { drawnOf, layoutAttrs, fitBoxes, keptDrawing, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
+import { PANEL_NARROW_CANVAS, footerText, hiddenTypeCount, panelFit, panelState, stepDepth, type PanelState } from './panelModel';
+import { GLIDE_MS, LARGE_FROM, LEAST_LARGE, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
 import type { GraphNodeDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
-import { installCanvasInput, zoomCentre } from './canvasInput';
-import { DEBOUNCE, LOADING_AFTER, ZOOM_STEP, fmt, graphRelevant, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
+import { fitted, installCanvasInput, zoomCentre } from './canvasInput';
+import { DEBOUNCE, LOADING_AFTER, ZOOM_STEP, fmt, graphRelevant, nextGraphState, once, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
 
 /** §15.5: what the panel hands to the full view, on the new history entry. */
 export type GraphHandover = { depth: 1 | 2 | 3; select: NodeIdDto | null };
@@ -153,7 +153,7 @@ export function GraphPanel(p: GraphPanelProps) {
   const size = height !== null && canvasW > 0 ? { width: canvasW, height } : null;
 
   const req: GraphRequestDto | null = useMemo(() => (centrePath
-    ? { centre: centrePath, depth, hiddenTypes, cap: PANEL_CAP, showAll: false }
+    ? { centre: centrePath, depth, hiddenTypes, cap: GRAPH_DRAWN_MAX, showAll: false }
     : null),
   // eslint-disable-next-line react-hooks/exhaustive-deps
   [centrePath, depth, JSON.stringify(hiddenTypes)]);
@@ -320,11 +320,10 @@ export function GraphPanel(p: GraphPanelProps) {
   const forCentre = !!result && !!centrePath && (result.req.centre === centrePath || result.req.centre === followed.current);
   const res = forCentre ? result!.res : null;
   // The day's file isn't known yet (`daily_view` pending): nothing, never No file (R115).
-  const state: ReturnType<typeof panelState> | 'broken' | null = p.pending ? null : broken ? 'broken' : panelState({ path: centrePath, error: failure ? (failure.kind === 'trash' ? 'CentreInTrash' : 'CentreNotFound') : error, waiting, result: res, cap: PANEL_CAP });
-  const drawable = !!res && res.total <= PANEL_CAP;
+  const state: ReturnType<typeof panelState> | 'broken' | null = p.pending ? null : broken ? 'broken' : panelState({ path: centrePath, error: failure ? (failure.kind === 'trash' ? 'CentreInTrash' : 'CentreNotFound') : error, waiting, result: res });
 
   // ------------------------------------------------------------------ model, layout and the first-paint fit (D-1031)
-  const model = useMemo(() => (res && drawable ? buildModel(res, { sizeByLinks, scale: 'panel' }) : null), [res, drawable, sizeByLinks]);
+  const model = useMemo(() => (res ? buildModel(res, { sizeByLinks, scale: 'panel' }) : null), [res, sizeByLinks]);
   const sizeReady = !!size;
   const outerSize = size;
   const sizeNowH = () => outerSize?.height ?? 0;
@@ -338,8 +337,8 @@ export function GraphPanel(p: GraphPanelProps) {
   const gliding = useRef(0);
   const stopGlide = () => { if (gliding.current) cancelAnimationFrame(gliding.current); gliding.current = 0; };
   const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
-    const boxes = new Map(m.nodes.map((n) => [n.key, nodeBox(n, 'panel')]));
-    return { zoom: panelFit(abs, boxes, s, ROOM_MARGIN.panel, s.width < PANEL_NARROW_CANVAS), panX: 0, panY: 0 };
+    const large = m.nodes.length > LARGE_FROM;
+    return fitted({ zoom: panelFit(abs, fitBoxes(m, s, (n) => nodeBox(n, 'panel')), s, ROOM_MARGIN.panel, !large && s.width < PANEL_NARROW_CANVAS, large ? LEAST_LARGE : undefined), panX: 0, panY: 0 });
   };
   useEffect(() => {
     if (!result || !res || !model || !sizeReady) return;
@@ -353,17 +352,18 @@ export function GraphPanel(p: GraphPanelProps) {
     const centreNode = result.res.nodes.find((n) => n.depth === 0);
     const prev = shown.current;
     const sameCentre = !!prev && (prev.centre === r.centre || (!!prev.objectId && prev.objectId === (centreNode?.objectId ?? null)));
-    const markMode = model.nodes[0]?.mode ?? 'tile';
+    const markMode = layoutMode(model);
     // CP-3 (D-2882): crossing the 14-node limit lays out fresh.
     const sameDepth = sameCentre && prev!.depth === r.depth && prev!.mode === markMode;
     const refit = !sameDepth || prev!.filters !== filterKey;
     const cx = size.width / 2, cy = size.height / 2;
     let keep: Map<NodeKey, Point> | undefined;
-    if (sameDepth && drawn.current) {
+    const kept = sameDepth ? keptDrawing(drawn.current, model, filterKey) : null;
+    if (kept) {
       keep = new Map();
-      for (const [k, v] of drawn.current.positions) keep.set(k, { x: v.x + cx, y: v.y + cy });
+      for (const [k, v] of kept.positions) keep.set(k, { x: v.x + cx, y: v.y + cy });
     }
-    const { positions: abs, info } = layoutWithInfo(model, size, keep, { ...PANEL_FORCES, scale: 'panel', sameDrawing: sameDrawing(drawn.current, model, size, filterKey) });
+    const { positions: abs, info } = layoutOnArea(model, size, keep, { ...PANEL_FORCES, scale: 'panel', sameDrawing: sameDrawing(drawn.current, model, size, filterKey) });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - cx, y: v.y - cy });
     const fresh = new Set<NodeKey>(sameDepth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
@@ -381,14 +381,6 @@ export function GraphPanel(p: GraphPanelProps) {
     requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, sizeReady]);
-  // §15.7 (D-2943): the Too many state lays out nothing, so it marks `graph-ready` itself once it is shown for a result,
-  // after two frames as above (NFR-PERF-11 AC-3's Too many report).
-  const tooManyMarked = useRef<typeof result>(null);
-  useEffect(() => {
-    if (state !== 'tooMany' || !result || tooManyMarked.current === result) return;
-    tooManyMarked.current = result;
-    requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); }));
-  }, [state, result]);
   // §20.4.7 (D-2924): while the canvas's size changes the drawing stays; 150 ms after the last change a fresh layout for
   // the new size, the `graph-relayout` mark and the first-paint camera, the nodes gliding there (at once under Reduce
   // motion). No request, nothing stored.
@@ -410,7 +402,7 @@ export function GraphPanel(p: GraphPanelProps) {
       if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
       stopGlide();
       const cx = s.width / 2, cy = s.height / 2;
-      const { positions: abs, info } = layoutWithInfo(m, s, undefined, { ...PANEL_FORCES, scale: 'panel' });
+      const { positions: abs, info } = layoutOnArea(m, s, undefined, { ...PANEL_FORCES, scale: 'panel' });
       setLaidInfo(info);
       const to = new Map<NodeKey, Point>();
       for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
@@ -420,7 +412,7 @@ export function GraphPanel(p: GraphPanelProps) {
       setLaidSize(laidRef.current);
       setView(firstCamera(abs, m, s));
       const from = new Map(posRef.current);
-      if (reduceMotion()) { setPositions(to); return; }
+      if (reduceMotion() || to.size > LARGE_FROM) { setPositions(to); return; }
       const t0 = performance.now();
       const frame = () => {
         const ms = performance.now() - t0;
@@ -440,18 +432,18 @@ export function GraphPanel(p: GraphPanelProps) {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [size?.width, size?.height]);
   useEffect(() => () => { window.clearTimeout(relayoutTimer.current); stopGlide(); }, []);
-  // A result the panel doesn't draw (Too many) forgets the picture.
-  useEffect(() => { if (res && !drawable) { shown.current = null; clearSelection(); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [res, drawable]);
 
 
   // Issue 112 g (FR-GRP-01 AC-41): the footer shows only beside a graph, so the canvas box changes height with the state.
   // The observer above reports that a frame later, and a graph coming back from Loading was drawn once around the
   // taller box's centre (every node 13 px low) and laid out for it. Measure in the commit that changes the footer.
+  // So does the line above 1,000 objects (slice GT, R262).
   const footerShown = state === 'graph' && !!model;
+  const cappedShown = state === 'graph' && !!res?.truncated;
   useLayoutEffect(() => {
     const b = canvasBox.current;
     if (b && b.clientHeight > 0) setHeight((h) => (h === b.clientHeight ? h : b.clientHeight));
-  }, [footerShown]);
+  }, [footerShown, cappedShown]);
 
   // ------------------------------------------------------------------ selection and the preview popover (§15.4)
   const lines = (n: GraphNodeDto, r: GraphResultDto): string[] => {
@@ -675,7 +667,7 @@ export function GraphPanel(p: GraphPanelProps) {
   }, [model]);
   const positionIndex = useMemo(() => new Map((res ? positionOrder(res) : []).map((k, i) => [k, i + 1])), [res]);
   const relTypes = useMemo(() => relationNames(types), [types]);
-  const describe = (n: ModelNode) => (res ? nodeDescription(n.node, res, relTypes, positionIndex.get(n.key) ?? null) : '');
+  const describe = useMemo(() => once((n: ModelNode) => (res ? nodeDescription(n.node, res, relTypes, positionIndex.get(n.key) ?? null) : '')), [res, relTypes, positionIndex]);
 
   // ------------------------------------------------------------------ view state (§15.3, §17.2)
   // D-2855, D-2930: the stored entry without `view`, `hiddenKinds` and `preset`, then the patch; unknown keys stay.
@@ -783,7 +775,6 @@ export function GraphPanel(p: GraphPanelProps) {
   const canvasName = state === 'noLinks' ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
   const drawState = state === 'graph' || state === 'noLinks' || state === 'allHidden';
   const showCanvas = drawState && !!model && !!size;
-  const offer = state === 'tooMany' && res ? lowerDepthOffer(res.depthTotals ?? [], depth, PANEL_CAP) : null;
   const openFullText = t('graph.panel.openFullShortcut', { shortcut: keys });
   const filterProps = {
     typeCounts: res?.typeCounts ?? lastCounts, hiddenTypes, sizeByLinks, disabled: false,
@@ -827,6 +818,17 @@ export function GraphPanel(p: GraphPanelProps) {
           <GraphFilters {...filterProps} variant="popover" allRef={allRef} />
         </div>
       )}
+      {/* R262 (D-3141): only above GRAPH_DRAWN_MAX objects. */}
+      {cappedShown && res && (
+        <div className="graph-banner graph-panel-capped">
+          <span role="status" data-graph-capped="">{t('graph.capped', { shown: res.nodes.length, count: res.total }, fmt)}</span>
+          {depth > 1 && res.depthTotals?.[depth - 2] !== undefined && (
+            <button type="button" data-command="graph.lowerDepth" className="link-button" tabIndex={0} onClick={() => setDepth((depth - 1) as 1 | 2)}>
+              {t('graph.lowerDepth', { depth: depth - 1, count: fmt(res.depthTotals[depth - 2]) })}
+            </button>
+          )}
+        </div>
+      )}
       {/* §21.6: the canvas box is the laid-out width (the panel's width less 28 px), so its centre is the layout's. */}
       <div ref={canvasBox} className="graph-panel-canvas" data-graph-canvas="" style={canvasW > 0 ? { width: canvasW, alignSelf: 'flex-start' } : undefined}>
         {showCanvas && (
@@ -842,7 +844,7 @@ export function GraphPanel(p: GraphPanelProps) {
         {state === 'noLinks' && <p className="graph-state">{t('graph.noLinks')}</p>}
         {state === 'allHidden' && res && (
           <div className="graph-state">
-            <p>{t('graph.allHidden.types', { count: res.hidden })}</p>
+            <p>{t('graph.allHidden.types', { count: res.hidden }, fmt)}</p>
             <button type="button" data-command="graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>
               {t('graph.showAllTypes')}
             </button>
@@ -852,20 +854,6 @@ export function GraphPanel(p: GraphPanelProps) {
           <div className="graph-loading graph-panel-loading">
             <div className="graph-skeleton" data-graph-skeleton="" aria-hidden="true"><span /><span /><span /><span /></div>
             <div role="status">{t('graph.panel.loading')}</div>
-          </div>
-        )}
-        {state === 'tooMany' && res && (
-          <div className="graph-panel-message">
-            <p className="graph-panel-title">{t('graph.panel.tooMany')}</p>
-            <p>{t('graph.panel.tooManyCount', { count: fmt(res.total), depth })}</p>
-            <div className="graph-panel-actions">
-              {offer !== null && (
-                <button type="button" data-command="graph.lowerDepth" className="button" onClick={() => setDepth(offer as 1 | 2)}>
-                  {t('graph.lowerDepth', { depth: offer, count: fmt(res.depthTotals![offer - 1]) })}
-                </button>
-              )}
-              <button type="button" className="button" onClick={() => openFull(null)}>{t('graph.panel.openFull')}</button>
-            </div>
           </div>
         )}
         {state === 'broken' && <p role="alert" className="graph-state">{t('graph.error')}</p>}

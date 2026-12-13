@@ -1,5 +1,7 @@
 # Acceptance Criteria: Local graph in the right panel (v1.0 slice G2)
 
+> **Changed by slice GT (D-3140, D-3141, D-3142).** The panel's cap of 60, its `Too many to show here` state and `Show all` are gone and tags are walked: `docs/acceptance/graph.md` part seven holds the criteria that replace those parts below.
+
 See [README](README.md) for conventions. Release v1.0 (BRD §11), slice **G2 "Graph in the panel"** (D-919; plan `docs/plans/v1-local-graph-plan.md` §3), after G1 ([graph.md](graph.md), the query, layout and full view) and slice P ([previews.md](previews.md)). G2 turns on the right panel's Graph tab (FR-NAV-05), with a depth and filters popover, the 60-node panel cap (D-912), the node preview as a popover beside the panel (D-917), the way from the panel to the full view (D-905), the palette command `Show local graph` (D-918) and the panel's empty, loading, too-many and deleted states. Like G1 it only reads: it writes nothing to the vault; its view state is machine-local (`ui-state.json`, `graph.panel`, D-906, D-993). Exit goal: on any note the owner sees what is linked to it beside the text, filters it, previews a neighbour without leaving the note, and moves to the full view in one step.
 
 **Status: approved, 2026-10-30.** The owner accepted AP-880…AP-893 (end of this file) as proposed: D-1030…D-1043 (BRD v1.116). Contract: `docs/contracts/v1-graph.md` §15.

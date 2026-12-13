@@ -43,7 +43,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`fr_ux_05_ac16_panel_graph_in_light_and_dark_${theme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: theme });
     await openPanel(page, P.plan, { theme, panel: { depth: 2 } });
-    await waitDrawn(page, 19, 4000, GP(page));
+    await waitDrawn(page, 21, 4000, GP(page));
     await clickNode(page, P.rozpocet, {}, GP(page));
     await mustPreview(page, 'Rozpočet 2027', 'Rozpočet previewed');
     await check(page, theme, 'Plán d2 with Rozpočet previewed');
@@ -69,7 +69,8 @@ for (const theme of ['light', 'dark'] as const) {
         await p.keyboard.press('Escape');
         await must(graphPanel(p).getByRole('status').filter({ hasText: 'Loading…' }), 'Loading', 1500);
       }],
-      ['Too many', async (p) => { await openPanel(p, P.rozcestnik, { theme, vault: graphVault({ hub: true }), panel: { depth: 2 } }); await must(graphPanel(p).getByText('Too many to show here', { exact: true }), 'Too many', 8000); }],
+      // Slice GT (D-3141): no Too many state; above 1,000 the line and its button.
+      ['Showing 1,000 of 1,361', async (p) => { await openPanel(p, P.rozcestnik, { theme, vault: graphVault({ hub: true }), panel: { depth: 3 } }); await waitDrawn(p, 1000, 10_000, GP(p)); await must(graphPanel(p).getByText('Showing 1,000 of 1,361', { exact: false }), 'the line', 2000); }],
       ['No file', async (p) => { await startPanel(p, 'new/page', { theme }); await must(graphPanel(p).getByText('The graph appears once this note is saved.', { exact: true }), 'No file', 5000); }],
       ['Deleted', async (p) => {
         const c = await openPanel(p, P.plan, { theme });

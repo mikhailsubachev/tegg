@@ -58,19 +58,19 @@ test('fr_grp_01_ac67_panel_depth_stepper', async ({ page }) => {
   await step(page, 'more');
   assert.equal(await seen(filtersDialog(page), 300), false, 'no popover appears');
   assert.ok(await depthIs(page, 2), 'the status reads `Depth 2`');
-  assert.equal((await waitDrawn(page, 19, 4000, graphPanel(page))).length, 19, '19 nodes at depth 2');
-  assert.equal((await drawnEdges(page, graphPanel(page))).length, 21, '21 edges at depth 2');
-  assert.ok(await footerIs(page, '19 objects · click a node to preview'), 'the footer');
+  assert.equal((await waitDrawn(page, 21, 4000, graphPanel(page))).length, 21, '21 nodes at depth 2');
+  assert.equal((await drawnEdges(page, graphPanel(page))).length, 24, '24 edges at depth 2');
+  assert.ok(await footerIs(page, '21 objects · click a node to preview'), 'the footer');
   const sent = (await requests(core)).slice(g0);
-  assert.deepEqual(sent.map(req), [{ centre: PLAN, depth: 2, hiddenTypes: [], cap: 60, showAll: false }], 'exactly one request for depth 2');
+  assert.deepEqual(sent.map(req), [{ centre: PLAN, depth: 2, hiddenTypes: [], cap: 1000, showAll: false }], 'exactly one request for depth 2');
   assert.equal(await uiSetCount(core), u0 + 1, 'one ui_state_set');
   assert.equal((await panelStored(core))?.depth, 2, 'graph.panel.depth: 2');
   assert.equal(await fullState(core), null, 'graph.full is neither written nor created');
   // (4) depth 3, the limit, back to 1
   await step(page, 'more');
   assert.ok(await depthIs(page, 3), '`Depth 3`');
-  assert.equal((await waitDrawn(page, 22, 4000, graphPanel(page))).length, 22, '22 nodes at depth 3');
-  assert.equal((await drawnEdges(page, graphPanel(page))).length, 25, '25 edges at depth 3');
+  assert.equal((await waitDrawn(page, 23, 4000, graphPanel(page))).length, 23, '23 nodes at depth 3');
+  assert.equal((await drawnEdges(page, graphPanel(page))).length, 26, '26 edges at depth 3');
   assert.equal(await ariaDisabled(moreBtn(page)), 'true', '`More depth` is aria-disabled at depth 3');
   const g3 = (await requests(core)).length, u3 = await uiSetCount(core);
   await moreBtn(page).first().click({ force: true });
@@ -93,7 +93,7 @@ test('fr_grp_01_ac67_panel_depth_stepper_fast_presses_and_keys', async ({ page }
   await more.first().click();
   await more.first().click({ force: true });
   assert.ok(await depthIs(page, 3, 4000), 'ends on `Depth 3`');
-  assert.equal((await waitDrawn(page, 22, 4000, graphPanel(page))).length, 22, 'the depth-3 graph is drawn');
+  assert.equal((await waitDrawn(page, 23, 4000, graphPanel(page))).length, 23, 'the depth-3 graph is drawn');
   assert.ok((await uiSetCount(core)) - u0 <= 2, `at most one ui_state_set per press that changed the depth: ${(await uiSetCount(core)) - u0}`);
   await core.graphDelay(0);
   // (6) + and − on Plán's node zoom and never step
@@ -117,11 +117,14 @@ test('fr_grp_01_ac67_panel_depth_stepper_too_many', async ({ page }) => {
   await openPanel(page, P.rozcestnik, { vault: graphVault({ hub: true }) });
   await step(page, 'more');
   assert.ok(await depthIs(page, 2), '`Depth 2`');
-  await must(graphPanel(page).getByText('161 objects at depth 2', { exact: false }), 'the Too many state (`161 objects at depth 2`)', 4000);
+  // Slice GT (D-3141): no Too many state; the 161 objects are drawn, and the offer shows above 1,000 only.
+  assert.equal((await waitDrawn(page, 161, 8000, graphPanel(page))).length, 161, '161 nodes at depth 2');
   assert.equal(await ariaDisabled(lessBtn(page)), null, '`Less depth` is enabled there');
   assert.equal(await ariaDisabled(moreBtn(page)), null, '`More depth` is enabled there');
-  await click(lowerBtn(page, 1, 41), '`Depth 1 · 41`');
-  assert.ok(await depthIs(page, 1), '`Depth 1 · 41` sets the status to `Depth 1`');
+  await step(page, 'more');
+  assert.equal((await waitDrawn(page, 1000, 10_000, graphPanel(page))).length, 1000, '1,000 nodes at depth 3');
+  await click(lowerBtn(page, 2, 161), '`Depth 2 · 161`');
+  assert.ok(await depthIs(page, 2), '`Depth 2 · 161` sets the status to `Depth 2`');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-68
@@ -184,9 +187,9 @@ test('fr_grp_01_ac68_stepper_and_filters_enabled_while_loading', async ({ page }
   await step(page, 'more');
   const sent = (await requests(core)).slice(g0).map((r) => r.depth);
   assert.deepEqual(sent, [2, 3], 'More depth while loading sends a new request');
-  assert.equal((await waitDrawn(page, 22, 4000, graphPanel(page))).length, 22, 'only the depth-3 answer is drawn');
+  assert.equal((await waitDrawn(page, 23, 4000, graphPanel(page))).length, 23, 'only the depth-3 answer is drawn');
   await sleep(900);
-  assert.equal((await waitDrawn(page, 22, 500, graphPanel(page))).length, 22, 'the late depth-2 answer is dropped');
+  assert.equal((await waitDrawn(page, 23, 500, graphPanel(page))).length, 23, 'the late depth-2 answer is dropped');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-44
@@ -305,7 +308,7 @@ test('fr_ux_03_ac68_graph_commands_after_gp_panel', async ({ page }) => {
   const u0 = await uiSetCount(core);
   await runCommand(page, 'Graph: Depth 2');
   assert.ok(await depthIs(page, 2), '(2) `Graph: Depth 2` sets the panel\'s depth; the status follows');
-  assert.equal((await waitDrawn(page, 19, 4000, graphPanel(page))).length, 19, '19 nodes');
+  assert.equal((await waitDrawn(page, 21, 4000, graphPanel(page))).length, 21, '21 nodes');
   assert.equal(await uiSetCount(core), u0 + 1, 'one ui_state_set');
   await runCommand(page, 'Graph: Depth 1');
   assert.ok(await depthIs(page, 1), '`Graph: Depth 1`');

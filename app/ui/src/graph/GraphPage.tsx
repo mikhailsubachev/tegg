@@ -17,21 +17,19 @@ import type { GraphCommandId, GraphStatus } from '../shell/commands';
 import { Icon } from '../shell/Icon';
 import { GraphCanvas, nodeBox, shapeHalf, type View } from './GraphCanvas';
 import { GraphFilters } from './GraphFilters';
-import { buildModel, connectionPhrase, displayTitle, headingCount, hiddenText, nodeDescription, positionOrder, sortKey, type ModelNode, type NodeKey } from './graphModel';
+import { GRAPH_DRAWN_MAX, buildModel, connectionPhrase, displayTitle, headingCount, hiddenText, layoutMode, nodeDescription, positionOrder, sortKey, type ModelNode, type NodeKey } from './graphModel';
 import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
-import { drawnOf, layoutAttrs, layoutWithInfo, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
+import { drawnOf, layoutAttrs, fitBoxes, keptDrawing, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
 import { panelFit } from './panelModel';
-import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
-import { installCanvasInput, zoomCentre } from './canvasInput';
-import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
+import { GLIDE_MS, LARGE_FROM, LEAST_LARGE, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
+import { fitted, installCanvasInput, zoomCentre } from './canvasInput';
+import { ZOOM_STEP, fmt, nextGraphState, once, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
 import type { GraphRequestDto, GraphViewStateDto, NodeIdDto } from './types';
 import { useGraphQuery } from './useGraphQuery';
 import { PageHeading } from '../phone/PageHeading';
 
-const CAP = 150;
-const MAX_DRAWN = 1000;
 const NARROW = 960;
 /** R120: the margin a focused node keeps from the canvas's edges after an arrow. */
 const PAN_MARGIN = 24;
@@ -75,7 +73,6 @@ export function GraphPage(p: GraphPageProps) {
   const depth = p.handover ? validDepth(p.handover.depth) : validDepth(p.view?.depth);
   const hiddenTypes = strings(p.view?.hiddenTypes);
   const sizeByLinks = sizeOn(p.view);
-  const [showAll, setShowAll] = useState(false);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
   const [entering, setEntering] = useState<Set<NodeKey>>(new Set());
   const [selected, setSelected] = useState<NodeKey | null>(null);
@@ -121,9 +118,9 @@ export function GraphPage(p: GraphPageProps) {
   const narrow = pageWidth < NARROW;
 
   // FR-GRP-01 AC-55 (D-2845): the walk follows every kind; the request holds no kinds.
-  const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, cap: CAP, showAll }),
+  const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, cap: GRAPH_DRAWN_MAX, showAll: false }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [centrePath, depth, JSON.stringify(hiddenTypes), showAll]);
+    [centrePath, depth, JSON.stringify(hiddenTypes)]);
 
   // ------------------------------------------------------------------ requests (§6): useGraphQuery (android-graph §1)
   const q = useGraphQuery({ req, onTitle: p.onTitle, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null) });
@@ -147,15 +144,12 @@ export function GraphPage(p: GraphPageProps) {
     return () => ro.disconnect();
   }, [narrow]);
 
-  // D-979: `Show all` lasts while centre, depth and filters stay.
-  useEffect(() => { setShowAll(false); }, [centrePath, depth, JSON.stringify(hiddenTypes)]);
-
   // ------------------------------------------------------------------ model and layout
   const model = useMemo(() => (result ? buildModel(result, { sizeByLinks }) : null), [result, sizeByLinks]);
   /** §20.4.5: the first-paint camera, the centre at the canvas's centre (R254's 24 px margin; zoom 1 for a fresh layout). */
   const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
-    const boxes = new Map(m.nodes.map((n) => [n.key, nodeBox(n)]));
-    return { zoom: panelFit(abs, boxes, s, ROOM_MARGIN.full), panX: 0, panY: 0 };
+    const large = m.nodes.length > LARGE_FROM;
+    return fitted({ zoom: panelFit(abs, fitBoxes(m, s, (n) => nodeBox(n)), s, ROOM_MARGIN.full, false, large ? LEAST_LARGE : undefined), panX: 0, panY: 0 });
   };
   const filterKey = JSON.stringify([hiddenTypes, sizeByLinks]);
   const shownFilters = useRef<string | null>(null);
@@ -174,17 +168,17 @@ export function GraphPage(p: GraphPageProps) {
       setSize(size);
     }
     const json = JSON.stringify(result);
-    const markMode = model.nodes[0]?.mode ?? 'tile';
+    const markMode = layoutMode(model);
     const sizeKey = `${size.width}x${size.height}`;
     const key = `${centrePath}\n${depth}\n${markMode}\n${sizeKey}`;
     const prev = shown.current;
     // Same centre, depth and mark mode: the nodes that stay keep their place (a filter change or a live update, D-913);
     // a new depth or a first paint: the session's last picture of it, else a fresh layout. CP-3 (D-2882): crossing the
     // 14-node limit lays out fresh, the picture a new open gives.
-    const keep = prev && prev.depth === depth && prev.mode === markMode ? drawn.current : placed.get(key);
+    const keep = keptDrawing(prev && prev.depth === depth && prev.mode === markMode ? drawn.current : placed.get(key), model, filterKey);
     const rel = new Map<NodeKey, Point>();
     if (keep) for (const [k, v] of keep.positions) rel.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
-    const { positions: abs, info } = layoutWithInfo(model, size, keep ? rel : undefined, { sameDrawing: sameDrawing(keep, model, size, filterKey) });
+    const { positions: abs, info } = layoutOnArea(model, size, keep ? rel : undefined, { sameDrawing: sameDrawing(keep, model, size, filterKey) });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && prev.depth === depth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
@@ -224,7 +218,7 @@ export function GraphPage(p: GraphPageProps) {
       if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
       stopGlide();
       const cx = s.width / 2, cy = s.height / 2;
-      const { positions: abs, info } = layoutWithInfo(m, s, undefined, {});
+      const { positions: abs, info } = layoutOnArea(m, s, undefined, {});
       setLaidInfo(info);
       const to = new Map<NodeKey, Point>();
       for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
@@ -237,7 +231,7 @@ export function GraphPage(p: GraphPageProps) {
       setLaidSize(laidRef.current);
       setView(firstCamera(abs, m, s));
       const from = new Map(posRef.current);
-      if (reduceMotion()) { setPositions(to); return; }
+      if (reduceMotion() || to.size > LARGE_FROM) { setPositions(to); return; }
       const t0 = performance.now();
       const frame = () => {
         const ms = performance.now() - t0;
@@ -502,7 +496,7 @@ export function GraphPage(p: GraphPageProps) {
   });
   const positionIndex = useMemo(() => new Map((result ? positionOrder(result) : []).map((k, i) => [k, i + 1])), [result]);
   const types = useMemo(() => relationNames(chipTypes()), [result]);
-  const describe = (n: ModelNode) => (result ? nodeDescription(n.node, result, types, positionIndex.get(n.key) ?? null) : '');
+  const describe = useMemo(() => once((n: ModelNode) => (result ? nodeDescription(n.node, result, types, positionIndex.get(n.key) ?? null) : '')), [result, types, positionIndex]);
 
   // ------------------------------------------------------------------ view state (D-993)
   // D-2855, D-2930: the stored entry without `view`, `hiddenKinds` and `preset`, then the patch; unknown keys stay.
@@ -589,22 +583,17 @@ export function GraphPage(p: GraphPageProps) {
     const lower = depth > 1 && result.depthTotals?.[depth - 2] !== undefined
       ? <button type="button" data-command="graph.lowerDepth" className="link-button" onClick={() => setDepth((depth - 1) as 1 | 2)}>{t('graph.lowerDepth', { depth: depth - 1, count: fmt(result.depthTotals![depth - 2]) })}</button>
       : null;
-    if (result.truncated) {
-      const over = result.total > MAX_DRAWN;
-      return (
-        <div role="status" className="graph-banner">
-          <span>{t('graph.tooMany', { count: fmt(result.total), depth })}</span>{' '}
-          <span>{over ? t('graph.tooMany.over') : t('graph.tooMany.showing', { shown: fmt(result.nodes.length) })}</span>
-          <span className="graph-banner-actions">
-            {lower}
-            <button type="button" data-command="graph.filterTypes" className="link-button" onClick={filterTypes}>{t('graph.filterTypes')}</button>
-            {!over && <button type="button" data-command="graph.showAll" className="link-button" onClick={() => setShowAll(true)}>{t('graph.showAll')}</button>}
-          </span>
-        </div>
-      );
-    }
-    if (showAll && result.total > CAP) return <div role="status" className="graph-banner">{t('graph.shownAll', { count: fmt(result.total) })}</div>;
-    return null;
+    if (!result.truncated) return null;
+    // R262 (D-3141): only above GRAPH_DRAWN_MAX objects.
+    return (
+      <div className="graph-banner">
+        <span role="status" data-graph-capped="">{t('graph.capped', { shown: result.nodes.length, count: result.total }, fmt)}</span>
+        <span className="graph-banner-actions">
+          {lower}
+          <button type="button" data-command="graph.filterTypes" className="link-button" onClick={filterTypes}>{t('graph.filterTypes')}</button>
+        </span>
+      </div>
+    );
   })();
 
   const filtersAside = <aside className="graph-filters side" aria-label={t('graph.filters')}><GraphFilters {...filterProps} /></aside>;
@@ -663,7 +652,7 @@ export function GraphPage(p: GraphPageProps) {
             {noLinks && <p className="graph-state">{t('graph.noLinks')}</p>}
             {allHidden && (
               <div className="graph-state">
-                <p>{t('graph.allHidden.types', { count: result!.hidden })}</p>
+                <p>{t('graph.allHidden.types', { count: result!.hidden }, fmt)}</p>
                 <button type="button" data-command="graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>
                   {t('graph.showAllTypes')}
                 </button>

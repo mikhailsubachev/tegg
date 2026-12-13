@@ -2,7 +2,7 @@
 // (docs/acceptance/graph.md part six, R257…R259; FR-GRP-01 AC-74 (1), AC-75 at the phone's sizes, AC-77 (b), (c), (4),
 // AC-80). Interface docs/contracts/v1-graph.md §21.6, §21.7 and docs/contracts/android-graph.md §8.3 (a node's
 // `translate(x y)` is its layout point minus half the canvas size), §14.1 (`graphCamera()` gives the canvas size).
-// The phone passes the full view's options with margin 24 and cap 60 (D-2947). Positions are compared with the app's
+// The phone passes the full view's options with margin 24 (D-2947) and cap 1,000 (slice GT, D-3141). Positions are compared with the app's
 // own `buildModel` + `layoutWithInfo` run in the same page on the result the fake core answered (so labels are measured
 // with the same font, ± 0.01), never with fixed positions. Sizes: 412 × 915 (the projects' phone), 360 × 800 and the
 // landscape 915 × 412. Written from the ACs and the contracts only (D-61); every lookup is asserted (TS-I1).

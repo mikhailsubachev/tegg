@@ -1019,6 +1019,10 @@
      2
     ],
     [
+     "Quick Notes/Nápad na výlet.md",
+     2
+    ],
+    [
      "PDFs/Smlouva.md",
      2
     ],
@@ -1028,6 +1032,10 @@
     ],
     [
      "Pages/Chybná hlavička.md",
+     2
+    ],
+    [
+     "Pages/Faktury.md",
      2
     ],
     [
@@ -1052,10 +1060,12 @@
     "E4",
     "E10",
     "E14",
+    "E25",
     "E15",
     "E17",
     "E22",
     "E27",
+    "E24",
     "E9",
     "E3",
     "E1",
@@ -1068,17 +1078,18 @@
     "E16",
     "E13",
     "E12",
+    "E26",
     "E18"
    ],
    "styles": {},
-   "total": 19,
-   "unfiltered": 19,
+   "total": 21,
+   "unfiltered": 21,
    "hidden": 0,
    "truncated": false,
    "typeCounts": [
-    5,
+    6,
     1,
-    0,
+    1,
     1,
     0,
     2,
@@ -1149,6 +1160,10 @@
      2
     ],
     [
+     "Quick Notes/Nápad na výlet.md",
+     2
+    ],
+    [
      "PDFs/Smlouva.md",
      2
     ],
@@ -1158,6 +1173,10 @@
     ],
     [
      "Pages/Chybná hlavička.md",
+     2
+    ],
+    [
+     "Pages/Faktury.md",
      2
     ],
     [
@@ -1175,10 +1194,6 @@
     [
      "tag:finance",
      2
-    ],
-    [
-     "Quick Notes/Nápad na výlet.md",
-     3
     ],
     [
      "Projekty/Projekt Beta.md",
@@ -1201,6 +1216,7 @@
     "E17",
     "E22",
     "E27",
+    "E24",
     "E9",
     "E3",
     "E1",
@@ -1217,12 +1233,12 @@
     "E18"
    ],
    "styles": {},
-   "total": 22,
-   "unfiltered": 22,
+   "total": 23,
+   "unfiltered": 23,
    "hidden": 0,
    "truncated": false,
    "typeCounts": [
-    5,
+    6,
     1,
     1,
     1,
@@ -1589,24 +1605,35 @@
     [
      "tag:účty",
      1
+    ],
+    [
+     "Pages/Plán čtvrtletí.md",
+     2
+    ],
+    [
+     "Projekty/Rozpočet 2027.md",
+     2
     ]
    ],
    "edges": [
-    "E24"
+    "E24",
+    "E1",
+    "E7",
+    "E12"
    ],
    "styles": {},
-   "total": 2,
-   "unfiltered": 2,
+   "total": 4,
+   "unfiltered": 4,
    "hidden": 0,
    "truncated": false,
    "typeCounts": [
+    2,
+    0,
+    0,
+    0,
+    0,
+    0,
     1,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
     0,
     0,
     0,
@@ -1631,29 +1658,92 @@
     [
      "tag:účty",
      1
+    ],
+    [
+     "Pages/Plán čtvrtletí.md",
+     2
+    ],
+    [
+     "Projekty/Rozpočet 2027.md",
+     2
+    ],
+    [
+     "Schůzky/Zápis z porady.md",
+     3
+    ],
+    [
+     "Pages/Shrnutí.md",
+     3
+    ],
+    [
+     "Osoby/Jana Nováková.md",
+     3
+    ],
+    [
+     "Daily/2026-10-07.md",
+     3
+    ],
+    [
+     "tag:nápad",
+     3
+    ],
+    [
+     "Images/Graf výdajů.md",
+     3
+    ],
+    [
+     "Pages/Recept na koláč.md",
+     3
+    ],
+    [
+     "Pages/Výdaje 2026.md",
+     3
+    ],
+    [
+     "Tasks/Zaplatit fakturu.md",
+     3
+    ],
+    [
+     "tag:finance",
+     3
     ]
    ],
    "edges": [
-    "E24"
+    "E6",
+    "E4",
+    "E10",
+    "E14",
+    "E24",
+    "E9",
+    "E3",
+    "E1",
+    "E2",
+    "E5",
+    "E8",
+    "E7",
+    "E11",
+    "E16",
+    "E13",
+    "E12"
    ],
    "styles": {},
-   "total": 2,
-   "unfiltered": 2,
+   "total": 14,
+   "unfiltered": 14,
    "hidden": 0,
    "truncated": false,
    "typeCounts": [
+    4,
     1,
     0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
-    0,
+    1,
     0,
     1,
-    0
+    1,
+    1,
+    1,
+    0,
+    3,
+    1
    ]
   },
   {
@@ -1891,6 +1981,10 @@
      1
     ],
     [
+     "Pages/Plán čtvrtletí.md",
+     2
+    ],
+    [
      "Schůzky/Zápis z porady.md",
      2
     ],
@@ -1903,15 +1997,17 @@
     "E25",
     "E15",
     "E20",
+    "E2",
+    "E8",
     "E26"
    ],
    "styles": {},
-   "total": 5,
-   "unfiltered": 5,
+   "total": 6,
+   "unfiltered": 6,
    "hidden": 0,
    "truncated": false,
    "typeCounts": [
-    0,
+    1,
     0,
     1,
     0,
@@ -1923,6 +2019,122 @@
     0,
     2,
     0
+   ]
+  },
+  {
+   "name": "vylet-d3",
+   "req": {
+    "centre": "Quick Notes/Nápad na výlet.md",
+    "depth": 3,
+    "hiddenTypes": [],
+    "cap": 150,
+    "showAll": false
+   },
+   "nodes": [
+    [
+     "Quick Notes/Nápad na výlet.md",
+     0
+    ],
+    [
+     "Osoby/Petr Dvořák.md",
+     1
+    ],
+    [
+     "tag:nápad",
+     1
+    ],
+    [
+     "Pages/Plán čtvrtletí.md",
+     2
+    ],
+    [
+     "Schůzky/Zápis z porady.md",
+     2
+    ],
+    [
+     "tag:zdraví",
+     2
+    ],
+    [
+     "Projekty/Rozpočet 2027.md",
+     3
+    ],
+    [
+     "Pages/Shrnutí.md",
+     3
+    ],
+    [
+     "Osoby/Jana Nováková.md",
+     3
+    ],
+    [
+     "tag:účty",
+     3
+    ],
+    [
+     "Daily/2026-10-07.md",
+     3
+    ],
+    [
+     "Images/Graf výdajů.md",
+     3
+    ],
+    [
+     "PDFs/Smlouva.md",
+     3
+    ],
+    [
+     "Pages/Recept na koláč.md",
+     3
+    ],
+    [
+     "Tasks/Zaplatit fakturu.md",
+     3
+    ],
+    [
+     "tag:cestování",
+     3
+    ]
+   ],
+   "edges": [
+    "E6",
+    "E4",
+    "E10",
+    "E14",
+    "E25",
+    "E15",
+    "E20",
+    "E17",
+    "E9",
+    "E3",
+    "E1",
+    "E2",
+    "E5",
+    "E8",
+    "E7",
+    "E16",
+    "E12",
+    "E26",
+    "E18"
+   ],
+   "styles": {},
+   "total": 16,
+   "unfiltered": 16,
+   "hidden": 0,
+   "truncated": false,
+   "typeCounts": [
+    2,
+    1,
+    1,
+    1,
+    0,
+    2,
+    1,
+    1,
+    1,
+    1,
+    4,
+    1
    ]
   },
   {
@@ -2196,13 +2408,13 @@
    ],
    "styles": {},
    "total": 14,
-   "unfiltered": 19,
-   "hidden": 5,
+   "unfiltered": 21,
+   "hidden": 7,
    "truncated": false,
    "typeCounts": [
-    5,
+    6,
     1,
-    0,
+    1,
     1,
     0,
     2,
@@ -2211,6 +2423,160 @@
     1,
     1,
     5,
+    1
+   ]
+  },
+  {
+   "name": "plan-tags-type-off-d3",
+   "req": {
+    "centre": "Pages/Plán čtvrtletí.md",
+    "depth": 3,
+    "hiddenTypes": [
+     "tag"
+    ],
+    "cap": 150,
+    "showAll": false
+   },
+   "nodes": [
+    [
+     "Pages/Plán čtvrtletí.md",
+     0
+    ],
+    [
+     "Projekty/Rozpočet 2027.md",
+     1
+    ],
+    [
+     "Schůzky/Zápis z porady.md",
+     1
+    ],
+    [
+     "Pages/Shrnutí.md",
+     1
+    ],
+    [
+     "Daily/2026-10-07.md",
+     1
+    ],
+    [
+     "Images/Graf výdajů.md",
+     1
+    ],
+    [
+     "Pages/Recept na koláč.md",
+     1
+    ],
+    [
+     "Tasks/Zaplatit fakturu.md",
+     1
+    ],
+    [
+     "Osoby/Jana Nováková.md",
+     2
+    ],
+    [
+     "Osoby/Petr Dvořák.md",
+     2
+    ],
+    [
+     "PDFs/Smlouva.md",
+     2
+    ],
+    [
+     "Pages/Bez hlavičky.md",
+     2
+    ],
+    [
+     "Pages/Chybná hlavička.md",
+     2
+    ],
+    [
+     "Pages/Výdaje 2026.md",
+     2
+    ],
+    [
+     "Quick Notes/Nápad na výlet.md",
+     3
+    ],
+    [
+     "Projekty/Projekt Beta.md",
+     3
+    ]
+   ],
+   "edges": [
+    "E6",
+    "E4",
+    "E19",
+    "E10",
+    "E14",
+    "E25",
+    "E15",
+    "E17",
+    "E22",
+    "E27",
+    "E9",
+    "E3",
+    "E1",
+    "E2",
+    "E5",
+    "E11",
+    "E16"
+   ],
+   "styles": {},
+   "total": 16,
+   "unfiltered": 23,
+   "hidden": 7,
+   "truncated": false,
+   "typeCounts": [
+    6,
+    1,
+    1,
+    1,
+    0,
+    2,
+    2,
+    1,
+    1,
+    1,
+    6,
+    1
+   ]
+  },
+  {
+   "name": "faktury-tags-type-off-d3",
+   "req": {
+    "centre": "Pages/Faktury.md",
+    "depth": 3,
+    "hiddenTypes": [
+     "tag"
+    ],
+    "cap": 150,
+    "showAll": false
+   },
+   "nodes": [
+    [
+     "Pages/Faktury.md",
+     0
+    ]
+   ],
+   "edges": [],
+   "styles": {},
+   "total": 1,
+   "unfiltered": 14,
+   "hidden": 13,
+   "truncated": false,
+   "typeCounts": [
+    4,
+    1,
+    0,
+    1,
+    0,
+    1,
+    1,
+    1,
+    1,
+    0,
+    3,
     1
    ]
   },
@@ -2271,6 +2637,10 @@
      2
     ],
     [
+     "Quick Notes/Nápad na výlet.md",
+     2
+    ],
+    [
      "PDFs/Smlouva.md",
      2
     ],
@@ -2280,6 +2650,10 @@
     ],
     [
      "Pages/Chybná hlavička.md",
+     2
+    ],
+    [
+     "Pages/Faktury.md",
      2
     ],
     [
@@ -2295,10 +2669,12 @@
     "E6",
     "E4",
     "E14",
+    "E25",
     "E15",
     "E17",
     "E22",
     "E27",
+    "E24",
     "E9",
     "E3",
     "E2",
@@ -2306,17 +2682,18 @@
     "E8",
     "E7",
     "E21",
+    "E26",
     "E18"
    ],
    "styles": {},
-   "total": 16,
-   "unfiltered": 19,
+   "total": 18,
+   "unfiltered": 21,
    "hidden": 3,
    "truncated": false,
    "typeCounts": [
-    5,
+    6,
     1,
-    0,
+    1,
     1,
     0,
     2,
@@ -2489,13 +2866,13 @@
    "edges": [],
    "styles": {},
    "total": 1,
-   "unfiltered": 19,
-   "hidden": 18,
+   "unfiltered": 21,
+   "hidden": 20,
    "truncated": false,
    "typeCounts": [
-    5,
+    6,
     1,
-    0,
+    1,
     1,
     0,
     2,

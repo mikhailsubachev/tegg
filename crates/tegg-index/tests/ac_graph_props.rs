@@ -1,6 +1,6 @@
 //! Slice G1 property tests (L2) of the neighbourhood query (docs/acceptance/graph.md R108; docs/contracts/v1-graph.md
-//! §1.1…§1.3): FR-GRP-01 AC-2 (templates, trash, self-links and unresolved links are never in a result), AC-4 (depth is
-//! the shortest distance in the graph where tag nodes and Daily Notes other than the centre have no onward step; every
+//! §1.1…§1.3, §22.1): FR-GRP-01 AC-2 (templates, trash, self-links and unresolved links are never in a result), AC-4 (depth is
+//! the shortest distance in the graph where only Daily Notes other than the centre have no onward step, D-3140; every
 //! node at depth ≥ 2 has a neighbour one step closer that is the centre or not a leaf), AC-6 (every edge among drawn
 //! nodes with a visible kind is returned, none with an end outside), FR-GRP-02 AC-2 (hidden types are not entered, every
 //! drawn node is joined to the centre through drawn nodes, `hidden = unfiltered − total`). Written from the ACs and the
@@ -200,7 +200,8 @@ fn pairs(w: &World) -> BTreeMap<(String, String), BTreeSet<EdgeKind>> {
     out
 }
 fn is_leaf(w: &World, key: &str) -> bool {
-    key.starts_with("tag:") || w.objs.iter().any(|o| o.daily && nfc(&o.path) == key)
+    // Slice GT (R261, D-3140): only Daily Notes are leaves; tags are walked.
+    w.objs.iter().any(|o| o.daily && nfc(&o.path) == key)
 }
 fn type_of(w: &World, key: &str) -> String {
     if key.starts_with("tag:") {
@@ -209,7 +210,7 @@ fn type_of(w: &World, key: &str) -> String {
     w.objs.iter().find(|o| nfc(&o.path) == key).map(|o| o.ty.to_string()).unwrap_or_default()
 }
 /// The walk the criteria describe, over the model: BFS from the centre over pairs with a visible kind, not entering
-/// hidden types, leaves (tags, Daily Notes) not expanded unless they are the centre.
+/// hidden types, leaves (Daily Notes) not expanded unless they are the centre.
 fn model_walk(w: &World, centre: &str, depth: u8, hidden_types: &[String], hidden_kinds: &[EdgeKind]) -> BTreeMap<String, u8> {
     let pairs = pairs(w);
     let mut adj: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
@@ -259,7 +260,7 @@ fn case(w: &World, rng: &mut Rng) -> Case {
     Case { centre: nfc(&w.objs[c].path), depth: 1 + rng.below(3) as u8, hidden_types, hidden_kinds }
 }
 fn ask(idx: &Index, c: &Case) -> Option<GraphResult> {
-    let r = GraphRequest { centre: c.centre.clone(), depth: c.depth, hidden_types: c.hidden_types.clone(), cap: 150, ..Default::default() };
+    let r = GraphRequest { centre: c.centre.clone(), depth: c.depth, hidden_types: c.hidden_types.clone(), cap: 1000, ..Default::default() };
     let flag: CancelFlag = Default::default();
     idx.graph_neighbourhood(&r, &flag).ok()
 }

@@ -30,6 +30,6 @@ layout.
 | Question | Answer |
 |---|---|
 | What the menu becomes | A full-screen page; the bottom bar's first item opens it; the drawer goes |
-| What shows on open | The last note; the first Back opens the menu page, the next leaves the app |
-| Back on a note's tabs | Retraces each tab, then leaves the note |
+| What shows on open | The last note; the first Back opens the menu page, the next leaves the app (since D-3154, 2026-12-13: it stays open) |
+| Back on a note's tabs | Retraces each tab, then leaves the note (since D-3153, 2026-12-13: shows the note's content, then leaves it) |
 | Search rows | N7's layout, with the matched words highlighted; no date, no tag chips |

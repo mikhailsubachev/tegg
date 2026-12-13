@@ -64,13 +64,13 @@ fn fr_grp_01_ac55_walk_follows_every_kind() {
         }
     }
     assert!(bad.is_empty(), "{} of {} golden results differ (every kind followed):\n{}", bad.len(), scen.len(), bad.join("\n"));
-    // Plán at depth 2 with no kinds argument: 19 nodes and 21 edges (scenario d's old filter can't be sent, D-2845).
+    // Plán at depth 2 with no kinds argument: 21 nodes and 24 edges (scenario d's old filter can't be sent, D-2845).
     let d2 = got(&idx, &req(PLAN, 2));
-    assert_eq!((d2.nodes.len(), d2.edges.len()), (19, 21), "Plán d2: 19 nodes and 21 edges");
+    assert_eq!((d2.nodes.len(), d2.edges.len()), (21, 24), "Plán d2: 21 nodes and 24 edges");
     for who in [JANA, PETR, VYDAJE] {
         assert!(node(&d2, &p(who)).is_some(), "Plán d2: {who} is drawn (reached by a relation)");
     }
-    let d1 = got(&idx, &GraphRequest { centre: nfc(PLAN), depth: 1, hidden_types: vec![], cap: 60, show_all: false, ..Default::default() });
+    let d1 = got(&idx, &GraphRequest { centre: nfc(PLAN), depth: 1, hidden_types: vec![], cap: 1000, show_all: false, ..Default::default() });
     assert_eq!((d1.nodes.len(), d1.edges.len()), (10, 11), "the panel's request: Plán's 10 nodes and 11 edges");
     // (5) The same answer twice and after a rebuild (FR-GRP-01 AC-8).
     let reqs: Vec<GraphRequest> = OBJECTS.iter().flat_map(|c| (1..=3u8).map(move |d| req(c, d))).chain(scen.iter().map(golden_req)).collect();

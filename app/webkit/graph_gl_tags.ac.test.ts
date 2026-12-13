@@ -139,8 +139,8 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot', async ({ page, browser }) => {
 test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot_dots_and_zoom', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const bad: string[] = [];
-  // (2), (6) Plán at depths 2 (19 drawn: 14 objects and 5 tags, dots) and 3 (22): every tag node a 10 px dot, no icon.
-  for (const [depth, n, keys] of [[2, 19, ['účty', 'nápad', 'finance', 'cestování', 'archiv']], [3, 22, TAGS6]] as const) {
+  // (2), (6) Plán at depths 2 (21 drawn: 16 objects and 5 tags, dots) and 3 (23): every tag node a 10 px dot, no icon.
+  for (const [depth, n, keys] of [[2, 21, ['účty', 'nápad', 'finance', 'cestování', 'archiv']], [3, 23, TAGS6]] as const) {
     const p = depth === 2 ? page : await browser.newPage();
     await openAt(p, 'full', P.plan, depth, n);
     await mustBeTagNode(p, 'účty', 'dot', `(2) Plán d${depth}`);
@@ -167,7 +167,7 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot_size_off_and_icon', async ({ pag
     if (m?.step !== 'default' || !near(m?.w, 28, 0.5)) bad.push(`(4) off, d1: #${k} default 28 px (${m?.step}, ${m?.w})`);
   }
   await click(depthBtn(page, 2), 'Depth 2');
-  await waitDrawn(page, 19, 4000);
+  await waitDrawn(page, 21, 4000);
   for (const k of ['účty', 'nápad', 'finance', 'cestování', 'archiv']) {
     const m = await eventually(() => tagMark(page, k), (x) => x?.shape === 'dot', 2000);
     if (m?.step !== 'default' || !near(m?.w, 10, 0.5) || m?.shape !== 'dot') bad.push(`(4) off, d2: #${k} a default 10 px dot (${m?.step}, ${m?.w}, ${m?.shape})`);
@@ -194,7 +194,7 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot_panel', async ({ page, browser }
   }
   if ((await pillsIn(page, at)) !== 0) bad.push('(8) panel d1: no pill');
   const p2 = await browser.newPage();
-  const o2 = await openAt(p2, 'panel', P.plan, 2, 19);
+  const o2 = await openAt(p2, 'panel', P.plan, 2, 21);
   for (const k of ['účty', 'nápad', 'finance', 'cestování', 'archiv']) {
     const m = await tagMark(p2, k, o2.at);
     if (m?.shape !== 'dot' || !near(m.w, 10, 0.5) || m.icons.length !== 0) bad.push(`(8) panel d2: #${k} a 10 px dot (${JSON.stringify(m && { shape: m.shape, w: m.w, icons: m.icons.length })})`);
@@ -221,7 +221,7 @@ for (const theme of ['light', 'dark'] as const) {
     }
     // (2) Dots: Plán at depth 3.
     const p3 = await browser.newPage();
-    await openAt(p3, 'full', P.plan, 3, 22, { theme });
+    await openAt(p3, 'full', P.plan, 3, 23, { theme });
     for (const k of TAGS6) bad.push(...(await dotProblems(p3, k, COLOUR[k], `${theme} (2) Plán d3`)));
     // (3) Never the Tag type's colour (the fixture's `color: green`): no neutral node, icon or label resolves to green.
     const greens = [await tokenColour(p3, 'type-green'), await tokenColour(p3, 'type-green-bg')];
@@ -236,7 +236,7 @@ for (const theme of ['light', 'dark'] as const) {
     bad.push(...(await tileProblems(p4, 'účty', 'blue', `${theme} (3) Tag type red, Plán d1`)), ...(await tileProblems(p4, 'nápad', null, `${theme} (3) Tag type red, Plán d1`)));
     await p4.close();
     const p5 = await browser.newPage();
-    await openAt(p5, 'full', P.plan, 3, 22, { theme, edit: (f) => setTagType(f, { color: 'red' }) });
+    await openAt(p5, 'full', P.plan, 3, 23, { theme, edit: (f) => setTagType(f, { color: 'red' }) });
     for (const k of TAGS6) bad.push(...(await dotProblems(p5, k, COLOUR[k], `${theme} (3) Tag type red, Plán d3`)));
     await p5.close();
     assert.deepEqual(bad, [] as string[], `FR-GRP-08 AC-9 (1)…(3), ${theme}: the tag's own colour, grey without one (R260; D-2983, D-2986)`);
@@ -257,7 +257,7 @@ test('fr_grp_08_ac9_tag_colour_or_grey_live', async ({ page, browser }) => {
   if ((await graphWrites(core)).length) bad.push(`(4) the graph writes nothing (${(await graphWrites(core)).join(', ')})`);
   // Depth 2: the dot and its label.
   const p2 = await browser.newPage();
-  const o2 = await openAt(p2, 'full', P.plan, 2, 19);
+  const o2 = await openAt(p2, 'full', P.plan, 2, 21);
   await o2.core.setFile(P.fUcty, swap(original(P.fUcty), 'color: blue', 'color: green'));
   bad.push(...(await eventually(() => dotProblems(p2, 'účty', 'green', '(4) d2 green'), (x) => x.length === 0, LIVE)));
   await o2.core.setFile(P.fUcty, swap(original(P.fUcty), 'color: blue\n', ''));
@@ -283,7 +283,7 @@ test('fr_grp_08_ac9_tag_colour_or_grey_panel', async ({ page, browser }) => {
   await mustBeTagNode(page, 'účty', 'tile', '(5) panel Plán d1', at);
   bad.push(...(await tileProblems(page, 'účty', 'blue', '(5) panel d1', at)), ...(await tileProblems(page, 'nápad', null, '(5) panel d1', at)));
   const p2 = await browser.newPage();
-  const o2 = await openAt(p2, 'panel', P.plan, 3, 22);
+  const o2 = await openAt(p2, 'panel', P.plan, 3, 23);
   for (const k of TAGS6) bad.push(...(await dotProblems(p2, k, COLOUR[k], '(5) panel d3', o2.at)));
   await p2.close();
   assert.deepEqual(bad, [] as string[], 'FR-GRP-08 AC-9 (5): the same colours in the panel');
@@ -316,7 +316,7 @@ for (const theme of ['light', 'dark'] as const) {
     test.setTimeout(90_000);
     const bad: string[] = [];
     // (1), (2) Plán at depth 3: every tag node's `#name` below its mark; 11.5 px on screen at 50 %, 100 % and 250 %.
-    await openAt(page, 'full', P.plan, 3, 22, { theme });
+    await openAt(page, 'full', P.plan, 3, 23, { theme });
     await mustBeTagNode(page, 'účty', 'dot', `${theme} Plán d3`);
     bad.push(...(await labelProblems(page, TAGS6, `${theme} (1), (2) Plán d3`)));
     const names = Object.fromEntries((await drawn(page)).filter((n) => n.tag).map((n) => [n.tag, n.name]));
@@ -351,7 +351,7 @@ test('fr_grp_08_ac10_tag_label_hash_name_below_cut', async ({ page, browser }) =
     const name1 = (await drawn(p)).find((n) => n.tag === nfc(LONG_TAG))?.name;
     if (name1 !== `#${LONG_TAG}, Tag`) bad.push(`(3) ${what}: the accessible name keeps #${LONG_TAG}, Tag (got ${name1})`);
     const q = await browser.newPage();
-    await openAt(q, 'full', P.plan, 2, 21, { edit: (f) => writeDlouhyStitek(f, { nfd }) });
+    await openAt(q, 'full', P.plan, 2, 23, { edit: (f) => writeDlouhyStitek(f, { nfd }) });
     const l2 = await tagLabel(q, LONG_TAG);
     if (l2?.text !== '#rozpočtové-pláno…') bad.push(`(3) ${what} from Plán d2: #rozpočtové-pláno… (got ${JSON.stringify(l2?.text)})`);
     const name2 = (await drawn(q)).find((n) => n.tag === nfc(LONG_TAG))?.name;
@@ -379,7 +379,7 @@ test('fr_grp_08_ac10_tag_label_hash_name_below_ranks', async ({ page, browser })
   test.setTimeout(120_000);
   const bad: string[] = [];
   // (4) Rozpočet selected on Plán's graph: at depth 2 Zápis 3, `#účty` 4, Jana 5, Výdaje 6, `#finance` 7.
-  await openAt(page, 'full', P.plan, 2, 19);
+  await openAt(page, 'full', P.plan, 2, 21);
   await mustBeTagNode(page, 'účty', 'dot', '(4) Plán d2');
   await clickNode(page, P.rozpocet);
   const rank = (ls: Awaited<ReturnType<typeof graphLabels>>, k: string) => ls.find((l) => l.k === nfc(k))?.rank ?? null;
@@ -401,7 +401,7 @@ test('fr_grp_08_ac10_tag_label_hash_name_below_ranks', async ({ page, browser })
   const ls1 = await eventually(() => graphLabels(page), (x) => rank(x, P.zapis) === 3, 1500);
   if (JSON.stringify([rank(ls1, P.zapis), rank(ls1, 'tag:účty')]) !== '[3,4]') bad.push(`(4) d1: Zápis 3, #účty 4 (got ${rank(ls1, P.zapis)}, ${rank(ls1, 'tag:účty')})`);
   // FR-GRP-05 AC-10's invariants 1…3 with the tag labels, at its graphs and zooms.
-  for (const [depth, n] of [[1, 10], [2, 19], [3, 22]] as const) {
+  for (const [depth, n] of [[1, 10], [2, 21], [3, 23]] as const) {
     const p = await browser.newPage();
     await openAt(p, 'full', P.plan, depth, n);
     await invariantsAtZooms(p, `(4) Plán d${depth}`, bad);
@@ -420,7 +420,7 @@ test('fr_grp_08_ac10_tag_label_hash_name_below_hover', async ({ page }) => {
   test.setTimeout(90_000);
   const bad: string[] = [];
   // (4) Hovering a tag whose label is hidden shows it at once; leaving restores the set. Plán at depth 3, zoomed out.
-  await openAt(page, 'full', P.plan, 3, 22);
+  await openAt(page, 'full', P.plan, 3, 23);
   await mustBeTagNode(page, 'účty', 'dot', 'Plán d3');
   let hidden: string | null = null;
   for (let i = 0; i < 8 && !hidden; i++) {
@@ -459,7 +459,7 @@ async function arrowTo(page: Page, k: string, from: string): Promise<boolean> {
 test('fr_grp_08_ac10_tag_label_hash_name_below_dot_icon', async ({ page }) => {
   const bad: string[] = [];
   // (5) Dot mode (Plán at depth 2): hovering `#účty` shows the `hash` icon before `#Účty`, in --type-blue.
-  await openAt(page, 'full', P.plan, 2, 19);
+  await openAt(page, 'full', P.plan, 2, 21);
   await mustBeTagNode(page, 'účty', 'dot', '(5) Plán d2');
   const blue = await tokenColour(page, 'type-blue');
   await pointAt(page, 'tag:účty');
@@ -499,7 +499,7 @@ test('fr_grp_08_ac10_tag_label_hash_name_below_panel', async ({ page, browser })
   bad.push(...(await labelProblems(page, D1_TAGS, '(7) panel d1', at)));
   for (const k of D1_TAGS) { const l = await tagLabel(page, k, at); if (!near(l?.screenPx, 11.5, 0.1)) bad.push(`(7) panel #${k}: 11.5 px on screen (${l?.screenPx})`); }
   const p2 = await browser.newPage();
-  const o2 = await openAt(p2, 'panel', P.plan, 2, 19);
+  const o2 = await openAt(p2, 'panel', P.plan, 2, 21);
   bad.push(...(await labelProblems(p2, ['účty', 'nápad', 'finance', 'cestování', 'archiv'], '(7) panel d2', o2.at)));
   await clickNode(p2, P.rozpocet, {}, o2.at);
   const rank = (ls: Awaited<ReturnType<typeof graphLabels>>, k: string) => ls.find((l) => l.k === nfc(k))?.rank ?? null;
@@ -628,7 +628,7 @@ test('fr_lnk_12_ac26_rings_on_tag_nodes', async ({ page, browser }) => {
   if (JSON.stringify(anims) !== '[1000]') bad.push(`hover d1: one running 1,000 ms animation (${JSON.stringify(anims)})`);
   // Depth 2: a circle 5 px outside the 10 px dot (20 px).
   const p2 = await browser.newPage();
-  await openAt(p2, 'full', P.plan, 2, 19, { previewMode: 'hover', install: true });
+  await openAt(p2, 'full', P.plan, 2, 21, { previewMode: 'hover', install: true });
   await pauseClock(p2);
   await pointAt(p2, 'tag:účty');
   await p2.clock.runFor(50);
@@ -644,7 +644,7 @@ test('fr_lnk_12_ac26_rings_on_tag_nodes', async ({ page, browser }) => {
   if ((await ringAnimations(p3)).length !== 0 || !(paint.dash === 'none' || parseFloat(paint.offset || '0') === 0)) bad.push(`Reduce motion: drawn full at once (${JSON.stringify(paint)})`);
   await p3.close();
   // Click mode: a click gives `[data-selection-ring]` 3 px outside the mark, as on Rozpočet; the focus ring 5.5 px outside.
-  for (const [depth, n, shape, obj] of [[1, 10, 'rect', P.shrnuti], [2, 19, 'circle', P.jana]] as const) {
+  for (const [depth, n, shape, obj] of [[1, 10, 'rect', P.shrnuti], [2, 21, 'circle', P.jana]] as const) {
     for (const where of ['full', 'panel'] as const) {
       const p = await browser.newPage();
       const o = await openAt(p, where, P.plan, depth, n);
@@ -690,7 +690,7 @@ for (const theme of ['light', 'dark'] as const) {
   test(`fr_tag_05_ac10_tag_nodes_contrast_${theme}`, async ({ browser }) => {
     test.setTimeout(400_000);
     const bad: string[] = [];
-    for (const where of ['full', 'panel'] as const) for (const [depth, n] of [[1, 10], [3, 22]] as const) {
+    for (const where of ['full', 'panel'] as const) for (const [depth, n] of [[1, 10], [3, 23]] as const) {
       const page = await browser.newPage();
       const { core, at } = await openAt(page, where, P.plan, depth, n, { theme });
       const what = `${theme} ${where} Plán d${depth}`;
@@ -743,7 +743,7 @@ for (const theme of ['light', 'dark'] as const) {
     test.setTimeout(180_000);
     const bad: string[] = [];
     // Plán at depths 1 and 3 with `#účty` selected and with `#účty` hovered.
-    for (const [depth, n] of [[1, 10], [3, 22]] as const) {
+    for (const [depth, n] of [[1, 10], [3, 23]] as const) {
       const page = await browser.newPage();
       await openAt(page, 'full', P.plan, depth, n, { theme });
       await mustBeTagNode(page, 'účty', depth === 1 ? 'tile' : 'dot', `${theme} Plán d${depth}`);

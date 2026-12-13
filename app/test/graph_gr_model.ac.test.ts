@@ -105,7 +105,7 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes', async () => {
   const b = await withSize(scenario('plan-b-tags-type-off-d2'), true);
   assert.equal(b.nodes.length, 14, 'scenario b: 14 nodes');
   assert.ok(b.nodes.every((n: any) => n.shape === 'tile'), `scenario b: every node a tile (${b.nodes.map((n: any) => n.shape).join(',')})`);
-  // Depth 2 with every type: 19 drawn (14 objects, 5 tags): dots, tag dots included (R260).
+  // Depth 2 with every type: 21 drawn (16 objects, 5 tags): dots, tag dots included (R260).
   const d2 = scenario('plan-d2');
   const m2 = await withSize(d2, true);
   assert.equal(m2.nodes.filter((n: any) => n.node.typeKey === 'tag' && n.shape === 'dot').length, 5, 'plan d2: 5 tag dots');
@@ -193,7 +193,7 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap', async () => {
     call('labelRanks', () => lb.labelRanks({ model: vm, centre: vm.centre, selected, hovered, order }) as Map<string, number>);
   const none = ranks(null, null);
   assert.equal(none.get(await k(PLAN)), 1, 'the centre has rank 1');
-  assert.equal(none.size, 19, 'every node has a rank, tag nodes included (R260, D-2984)');
+  assert.equal(none.size, 21, 'every node has a rank, tag nodes included (R260, D-2984)');
   assert.deepEqual([...none.entries()].sort((a, b) => a[1] - b[1]), [...(await expectedRanks(vm, await k(PLAN), null, null)).entries()].sort((a, b) => a[1] - b[1]), 'R243 ranks without a selection');
   const sel = ranks(await k(P.rozpocet), null);
   assert.deepEqual([P.rozpocet, P.zapis, 'tag:účty', P.jana, P.vydaje, 'tag:finance'].map((p) => sel.get(vm.nodes.find((n: any) => nodeIdKey(n.node.id) === p)?.key)), [2, 3, 4, 5, 6, 7],

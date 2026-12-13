@@ -1,7 +1,7 @@
 // Android v0.14.0 feedback, L1 (Vitest, Node): the pure parts of docs/acceptance/android-menu.md
 // - FR-NAV-03 AC-22 (the Menu page is the root): `createHistory().reset(root, then?)` and the route `menu` (contract
 //   docs/contracts/android-menu.md §1, §2);
-// - FR-NAV-03 AC-23 (Back retraces the tabs): `trailAfter`, `trailBack` of app/ui/src/phone/noteTabs.ts (§5).
+// - FR-NAV-03 AC-23 (Back goes to the note's content): `backTab` of app/ui/src/phone/noteTabs.ts (§5).
 // Written from the ACs and the contract only (D-61). Modules load inside the tests and every export is checked first, so
 // a missing one is an AssertionError (TS-I1).
 import { afterEach, test, vi } from 'vitest';
@@ -84,27 +84,12 @@ test('fr_nav_03_ac22_menu_is_a_phone_route', async () => {
   assert.notEqual(mac!.parseRoute('menu')?.id, 'menu', 'on the Mac `menu` stays unknown');
 });
 
-test('fr_nav_03_ac23_back_retraces_tabs', async () => {
+test('fr_nav_03_ac23_back_goes_to_the_note', async () => {
   const m = await load('../ui/src/phone/noteTabs.ts');
   assert.ok(m, 'app/ui/src/phone/noteTabs.ts loads');
-  for (const n of ['trailAfter', 'trailBack']) assert.equal(typeof m![n], 'function', `noteTabs.ts exports ${n} (contract §5)`);
-  const after = m!.trailAfter as (t: readonly string[], from: string, to: string) => string[];
-  const back = m!.trailBack as (t: readonly string[]) => { tab: string; trail: string[] } | null;
-  assert.equal(back([]), null, 'a fresh note has no step');
-  assert.deepEqual(after([], 'note', 'links'), ['note'], 'Note → Links remembers Note');
-  assert.deepEqual(after(['note'], 'links', 'links'), ['note'], 'a tap on the selected tab adds no step');
-  assert.deepEqual(after([], 'note', 'note'), [], 'nor on a fresh note');
-  // Links → Graph → Links, then Back: Graph, Links, Note
-  let trail: string[] = [];
-  let tab = 'note';
-  for (const to of ['links', 'graph', 'links']) { trail = after(trail, tab, to); tab = to; }
-  assert.deepEqual(trail, ['note', 'links', 'graph'], 'the trail of Links → Graph → Links');
-  const shown: string[] = [];
-  for (let step = back(trail); step; step = back(step.trail)) shown.push(step.tab);
-  assert.deepEqual(shown, ['graph', 'links', 'note'], 'Back shows Graph, Links, Note, then has nothing left');
-  // pure
-  const kept = Object.freeze(['note', 'links']) as readonly string[];
-  assert.deepEqual(after(kept, 'graph', 'outline'), ['note', 'links', 'graph'], 'trailAfter appends the tab that was left');
-  assert.deepEqual(back(kept), { tab: 'links', trail: ['note'] }, 'trailBack takes the last one');
-  assert.deepEqual([...kept], ['note', 'links'], 'neither changes its argument');
+  assert.equal(typeof m!.backTab, 'function', 'noteTabs.ts exports backTab (contract §5)');
+  const back = m!.backTab as (tab: string) => string | null;
+  for (const k of ['properties', 'outline', 'links', 'graph']) assert.equal(back(k), 'note', `Back on ${k} shows Note`);
+  assert.equal(back('note'), null, 'Back on Note leaves the note');
+  for (const n of ['trailAfter', 'trailBack']) assert.equal(n in m!, false, `${n} is gone (D-3153)`);
 });

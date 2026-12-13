@@ -38,8 +38,8 @@ const R112: [string, string][] = [
   // Slice GP (R256; D-2915): `graph.preview.empty`, `graph.preview.emptyNote` are removed (AC-Test-Change, approved by the owner).
   ['graph.centerHere', 'Center graph here'], ['graph.noLinks', 'No links yet'], ['graph.noLinks.canvas', 'Local graph: {title} has no links'],
   ['graph.showAllTypes', 'Show all types'], ['graph.loading', 'Building the graph…'],
-  ['graph.tooMany', '{count} objects at depth {depth}.'], ['graph.tooMany.showing', 'Showing the {shown} most connected.'],
-  ['graph.tooMany.over', 'Too many to show at once: choose a lower depth or filter types.'], ['graph.shownAll', 'Showing all {count} objects.'],
+  // Slice GT (R262, D-3141; v1-graph §22.3): one line above 1,000 objects; the old banner's keys are gone.
+  ['graph.capped', 'Showing {shown} of {count} · most connected first'],
   ['graph.lowerDepth', 'Depth {depth} · {count}'], ['graph.filterTypes', 'Filter types…'], ['graph.showAll', 'Show all'],
   ['graph.deleted', 'This object was deleted'], ['graph.deleted.trash', '“{title}” is in the trash, so there is no graph to show.'],
   ['graph.deleted.gone', '“{title}” no longer exists, so there is no graph to show.'], ['graph.back', 'Back'],

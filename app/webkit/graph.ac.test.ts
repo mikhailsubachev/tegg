@@ -22,13 +22,14 @@ import {
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
-/** Plán at depth 2: every pair and its R108 style (fixture README, E1…E22, E27). */
+/** Plán at depth 2: every pair and its R108 style (fixture README, E1…E18, E21, E22, E24…E27; slice GT: through tags). */
 const EDGES_D2: [string, string, string][] = [
   [P.plan, P.rozpocet, 'relation'], [P.plan, P.zapis, 'link'], [P.plan, P.shrnuti, 'embed'], [P.plan, P.graf, 'embed'], [P.plan, P.ukol, 'embed'],
   [P.plan, P.den, 'link'], [P.plan, 'tag:účty', 'tag'], [P.plan, 'tag:nápad', 'tag'], [P.recept, P.plan, 'link'], [P.rozpocet, P.jana, 'relation'],
   [P.rozpocet, P.vydaje, 'relation'], [P.rozpocet, 'tag:účty', 'tag'], [P.rozpocet, 'tag:finance', 'tag'], [P.zapis, P.jana, 'relation'],
   [P.zapis, P.petr, 'relation'], [P.zapis, P.rozpocet, 'embed'], [P.zapis, P.smlouva, 'embed'], [P.zapis, 'tag:cestování', 'tag'],
   [P.shrnuti, 'tag:archiv', 'tag'], [P.bez, P.shrnuti, 'link'], [P.chybna, P.shrnuti, 'link'],
+  [P.faktury, 'tag:účty', 'link'], [P.vylet, P.petr, 'link'], [P.vylet, 'tag:nápad', 'tag'],
 ];
 
 async function depth(page: Page, d: 1 | 2 | 3, n: number) {
@@ -52,7 +53,7 @@ test('fr_grp_01_ac10_graph_route_title_and_nfc', async ({ page }) => {
   await page.keyboard.press('Meta+Backslash');
   await sleep(300);
   assert.ok(!(await seen(page.getByRole('complementary', { name: 'Context panel' }), 300)), '⌘\\ does nothing there');
-  await depth(page, 2, 19);
+  await depth(page, 2, 21);
   const s = (await core.uiState()) as any;
   assert.deepEqual(Object.keys(s?.vaults ?? {}), [nfc(VAULT_PATH)], 'the `vaults` key is the NFC vault path (D-993)');
 });
@@ -124,7 +125,7 @@ test('fr_grp_01_ac14_depth_defaults_to_one_and_is_remembered', async ({ page, br
   const core = await openGraph(page, P.plan);
   assert.equal(await pressed(depthBtn(page, 1)), 'true', 'depth 1 pressed with no stored state (D-905)');
   assert.equal((await uiWrites(core)).length, 0, 'nothing written on open');
-  await depth(page, 2, 19);
+  await depth(page, 2, 21);
   assert.equal(await pressed(depthBtn(page, 2)), 'true', 'depth 2 pressed');
   assert.equal((await uiWrites(core)).length, 1, 'one ui_state_set for the change');
   assert.equal((await fullState(core))?.depth, 2, 'graph.full.depth = 2 for this vault (D-993)');
@@ -152,10 +153,10 @@ test('fr_grp_01_ac14_depth_defaults_to_one_and_is_remembered', async ({ page, br
 
 test('fr_grp_01_ac3_one_edge_per_pair_one_style', async ({ page }) => {
   await openGraph(page, P.plan);
-  await depth(page, 2, 19);
+  await depth(page, 2, 21);
   const all = await drawnEdges(page);
-  assert.equal(all.length, 21, `21 [data-graph-edge] at depth 2 (got ${all.length})`);
-  assert.equal(new Set(all.map((e) => e.pair)).size, 21, 'one per pair');
+  assert.equal(all.length, 24, `24 [data-graph-edge] at depth 2 (got ${all.length})`);
+  assert.equal(new Set(all.map((e) => e.pair)).size, 24, 'one per pair');
   const muted = await tokenColour(page, 'muted');
   for (const [a, b, style] of EDGES_D2) {
     const e = pairOf(all, a, b);
@@ -177,44 +178,41 @@ test('fr_grp_01_ac15_cap_keeps_the_most_connected_150', async ({ page }) => {
   const core = await openGraph(page, P.rozcestnik, { vault: graphVault({ hub: true }) });
   assert.equal((await waitDrawn(page, 41, 6000)).length, 41, 'depth 1: 41 nodes');
   assert.ok(!(await seen(banner(page), 500)), 'no banner at depth 1');
-  await depth(page, 2, 150);
-  assert.equal((await drawnEdges(page)).length, 149, '149 edges');
+  // Slice GT (R262, D-3141): every object up to 1,000 is drawn, so depth 2 is whole; the cap shows at depth 3.
+  await depth(page, 2, 161);
+  assert.equal((await drawnEdges(page)).length, 160, '160 edges');
+  assert.ok(!(await seen(banner(page), 500)), 'no line at depth 2');
+  await depth(page, 3, 1000);
+  assert.equal((await drawnEdges(page)).length, 999, '999 edges');
   const keys = await drawnKeys(page);
-  for (let n = 30; n <= 40; n++) assert.ok(!keys.includes(nfc(`Pages/Hub/Uzel ${n}-c.md`)), `Uzel ${n}-c is not drawn`);
-  for (let n = 1; n <= 29; n++) assert.ok(keys.includes(nfc(`Pages/Hub/Uzel ${String(n).padStart(2, '0')}-c.md`)), `Uzel ${n}-c is drawn`);
-  assert.ok(await headingIs(page, 'Local graph of Rozcestník · 150 of 161 objects'), `heading: ${await headingText(page)}`);
-  const b = flat(await textOf(banner(page)));
-  // GR-1 (D-2856): the banner no longer mentions hidden labels; labels follow R243.
-  assert.ok(b.includes('161 objects at depth 2.') && b.includes('Showing the 150 most connected.') && !/labels hidden/.test(b), `banner: ${b}`);
+  for (let n = 1; n <= 40; n++) assert.ok(keys.includes(nfc(`Pages/Hub/Uzel ${String(n).padStart(2, '0')}-c.md`)), `Uzel ${n}-c is drawn`);
+  assert.ok(await headingIs(page, 'Local graph of Rozcestník · 1,000 of 1,361 objects'), `heading: ${await headingText(page)}`);
+  assert.ok(flat(await textOf(banner(page))).includes('Showing 1,000 of 1,361 · most connected first'), `the line: ${await textOf(banner(page))}`);
   await must(main(page).getByRole('button', { name: 'Filter types…', exact: true }), '`Filter types…`');
-  await must(main(page).getByRole('button', { name: 'Show all', exact: true }), '`Show all`');
+  assert.ok(!(await seen(main(page).getByRole('button', { name: 'Show all', exact: true }), 300)), 'no `Show all`');
   await click(main(page).getByRole('button', { name: 'Filter types…', exact: true }), 'Filter types…');
   assert.equal(await page.evaluate(() => (document.activeElement?.textContent ?? '').trim()), 'All', 'the focus moves to the Types `All` button');
-  await click(main(page).getByRole('button', { name: 'Depth 1 · 41', exact: true }), '`Depth 1 · 41`');
-  assert.equal((await waitDrawn(page, 41)).length, 41, 'back at depth 1');
-  assert.equal((await fullState(core))?.depth, 1, 'and remembered');
+  await click(main(page).getByRole('button', { name: 'Depth 2 · 161', exact: true }), '`Depth 2 · 161`');
+  assert.equal((await waitDrawn(page, 161, 6000)).length, 161, 'back at depth 2');
+  assert.equal((await fullState(core))?.depth, 2, 'and remembered');
 });
 
 test('fr_grp_01_ac16_show_all_once_and_not_above_1000', async ({ page, browser }) => {
   const vault = graphVault({ hub: true });
   const core = await openGraph(page, P.rozcestnik, { vault });
-  await depth(page, 2, 150);
-  await click(main(page).getByRole('button', { name: 'Show all', exact: true }), 'Show all');
-  assert.equal((await waitDrawn(page, 161, 5000)).length, 161, 'Show all draws 161');
+  // Slice GT (D-3141): no `Show all`; depth 2 is drawn whole without asking.
+  await depth(page, 2, 161);
   assert.equal((await drawnEdges(page)).length, 160, '160 edges');
-  assert.equal(flat(await textOf(banner(page))), 'Showing all 161 objects.', 'the banner (D-979)');
+  assert.ok(!(await seen(main(page).getByRole('button', { name: 'Show all', exact: true }), 300)), 'no `Show all` at depth 2');
   assert.ok(!JSON.stringify(await core.uiState()).includes('showAll'), 'ui-state.json holds no show-all value');
-  await depth(page, 1, 41);
-  await depth(page, 2, 150);
-  await depth(page, 3, 150);
-  const b = flat(await textOf(banner(page)));
-  assert.ok(b.includes('1,361 objects at depth 3.') && b.includes('Too many to show at once: choose a lower depth or filter types.'), `banner above 1,000: ${b}`);
+  await depth(page, 3, 1000);
   await must(main(page).getByRole('button', { name: 'Depth 2 · 161', exact: true }), '`Depth 2 · 161`');
   assert.ok(!(await seen(main(page).getByRole('button', { name: 'Show all', exact: true }), 300)), 'no `Show all` above 1,000');
+  assert.deepEqual([...new Set(((await core.graphCalls()) as any[]).map((r) => r.showAll))], [false], 'no request asks for all');
   const p2 = await browser.newPage();
   await openGraph(p2, P.rozcestnik, { vault, region: 'cs', uiState: (await core.uiState())! });
-  await waitDrawn(p2, 150, 6000);
-  assert.ok(flat(await textOf(banner(p2))).includes('1 361 objects at depth 3.'), 'the region\'s grouping in `cs`');
+  await waitDrawn(p2, 1000, 8000);
+  assert.ok(flat(await textOf(banner(p2))).replace(/\s/g, ' ').includes('Showing 1 000 of 1 361'), `the region's grouping in \`cs\`: ${await textOf(banner(p2))}`);
   await p2.close();
 });
 
@@ -225,19 +223,16 @@ test('fr_grp_01_ac17_depth_one_is_never_cut', async ({ page }) => {
   assert.ok(!(await seen(banner(page), 500)), 'no banner');
   // GR-1 (R243; D-2848, D-2856): no label-by-count rule; labels by priority, never overlapping, the centre's always shown.
   assert.deepEqual(labelInvariants(await graphLabels(page), [nfc(P.siroky)]), [], 'labels follow R243');
-  await depth(page, 2, 161);
-  const b = flat(await textOf(banner(page)));
-  assert.ok(b.includes('241 objects at depth 2.') && b.includes('Showing the 161 most connected.') && !/labels hidden/.test(b), `banner: ${b}`); // D-2856
-  await must(main(page).getByRole('button', { name: 'Depth 1 · 161', exact: true }), '`Depth 1 · 161`');
-  await click(main(page).getByRole('button', { name: 'Show all', exact: true }), 'Show all');
-  assert.equal((await waitDrawn(page, 241, 5000)).length, 241, 'Show all draws 241');
+  // Slice GT (D-3141): depth 2 has 241 objects, all drawn.
+  await depth(page, 2, 241);
+  assert.ok(!(await seen(banner(page), 500)), 'no line at depth 2');
 });
 
 test('fr_grp_01_ac19_seeded_layout_centre_pinned_at_rest', async ({ page, browser }) => {
   const net: string[] = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith('http://localhost')) net.push(r.url()); });
   const core = await openGraph(page, P.plan);
-  await depth(page, 2, 19);
+  await depth(page, 2, 21);
   const c = await canvasCentre(page);
   const pos = await positions(page);
   assert.ok(c && pos[nfc(P.plan)] && Math.abs(pos[nfc(P.plan)].x - c.x) <= 0.5 && Math.abs(pos[nfc(P.plan)].y - c.y) <= 0.5, `the centre at the canvas centre: ${JSON.stringify(pos[nfc(P.plan)])} / ${JSON.stringify(c)}`);
@@ -247,7 +242,7 @@ test('fr_grp_01_ac19_seeded_layout_centre_pinned_at_rest', async ({ page, browse
   for (const s of samples) assert.deepEqual(samePlaces(samples[0], s, 0), [], 'no node moves after graph-ready');
   const p2 = await browser.newPage();
   await openGraph(p2, P.plan, { graph: { depth: 2 } });
-  await waitDrawn(p2, 19);
+  await waitDrawn(p2, 21);
   assert.deepEqual(samePlaces(pos, await positions(p2), 0.01), [], 'the same positions in a second page load (± 0.01 px)');
   await p2.close();
   for (const reduce of ['reduce', 'no-preference'] as const) {
@@ -283,7 +278,7 @@ test('fr_grp_01_ac24_loading_state_after_300_ms', async ({ page }) => {
   await core.graphDelay(250);
   await page.evaluate(() => { (window as any).__loadingSeen = []; });
   await click(depthBtn(page, 2), 'depth 2');
-  assert.equal((await waitDrawn(page, 19, 3000)).length, 19, 'the graph appears when the 250 ms answer arrives');
+  assert.equal((await waitDrawn(page, 21, 3000)).length, 21, 'the graph appears when the 250 ms answer arrives');
   assert.deepEqual(await page.evaluate(() => (window as any).__loadingSeen.length), 0, 'no loading element at any time for 250 ms');
   await core.graphDelay(800);
   await page.evaluate(() => { (window as any).__loadingSeen = []; });
@@ -295,7 +290,7 @@ test('fr_grp_01_ac24_loading_state_after_300_ms', async ({ page }) => {
   const first = await page.evaluate(() => (window as any).__loadingSeen[0] as number);
   assert.ok(first - sent >= 300 - 17, `loading appears no earlier than 300 ms after the request (± 1 frame): ${first - sent} ms`);
   assert.equal(await isDisabled(depthBtn(page, 1)), false, 'depth buttons stay enabled');
-  assert.equal((await waitDrawn(page, 22, 3000)).length, 22, 'replaced by the graph');
+  assert.equal((await waitDrawn(page, 23, 3000)).length, 23, 'replaced by the graph');
   assert.ok((await core.graphCalls()).length > n0, 'one more request');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await click(depthBtn(page, 1), 'depth 1');
@@ -382,11 +377,11 @@ test('fr_grp_02_ac1_type_list_order_and_counts', async ({ page }) => {
   const rows = await typeRows(page);
   assert.deepEqual(rows.map((r) => r.replace(/\s*\d+$/, '')), READMEROWS, 'the D-977 order');
   assert.deepEqual(rows.map((r) => Number(/(\d+)$/.exec(r)?.[1] ?? NaN)), [2, 1, 0, 1, 0, 0, 1, 1, 1, 0, 2, 1], 'counts at depth 1');
-  await depth(page, 2, 19);
-  assert.deepEqual((await typeRows(page)).map((r) => Number(/(\d+)$/.exec(r)?.[1] ?? NaN)), [5, 1, 0, 1, 0, 2, 1, 1, 1, 1, 5, 1], 'counts at depth 2');
+  await depth(page, 2, 21);
+  assert.deepEqual((await typeRows(page)).map((r) => Number(/(\d+)$/.exec(r)?.[1] ?? NaN)), [6, 1, 1, 1, 0, 2, 1, 1, 1, 1, 5, 1], 'counts at depth 2');
   await click(typeBox(page, 'Tags'), 'untick Tags');
   await waitDrawn(page, 14);
-  assert.deepEqual((await typeRows(page)).map((r) => Number(/(\d+)$/.exec(r)?.[1] ?? NaN)), [5, 1, 0, 1, 0, 2, 1, 1, 1, 1, 5, 1], 'counts don\'t change with a filter (D-976)');
+  assert.deepEqual((await typeRows(page)).map((r) => Number(/(\d+)$/.exec(r)?.[1] ?? NaN)), [6, 1, 1, 1, 0, 2, 1, 1, 1, 1, 5, 1], 'counts don\'t change with a filter (D-976)');
   const muted = await tokenColour(page, 'muted');
   const zero = await typesGroup(page).locator('label, [role="checkbox"]').filter({ hasText: /^Cesty/ }).first().evaluate((e) => {
     const c = [...e.querySelectorAll('*')].reverse().find((x) => /^\d+$/.test((x.textContent ?? '').trim()));
@@ -406,13 +401,13 @@ test('fr_grp_02_ac2_hidden_types_are_not_walked', async ({ page }) => {
   assert.equal(flat(await textOf(hiddenStatus(page))), '2 hidden', '`2 hidden`');
   await depth(page, 2, 14);
   assert.equal((await drawnEdges(page)).length, 15, '15 edges');
-  assert.equal(flat(await textOf(hiddenStatus(page))), '5 hidden', '`5 hidden`');
+  assert.equal(flat(await textOf(hiddenStatus(page))), '7 hidden', '`7 hidden`');
   await click(typeBox(page, 'Tags'), 'tick Tags again');
   await click(typeBox(page, 'Projekty'), 'untick Projekty');
-  const k = await waitDrawn(page, 16);
-  assert.equal(k.length, 16, 'Projekty off d2: 16 nodes');
+  const k = await waitDrawn(page, 18);
+  assert.equal(k.length, 18, 'Projekty off d2: 18 nodes');
   for (const gone of [P.rozpocet, P.vydaje, 'tag:finance']) assert.ok(!k.includes(nfc(gone)), `${gone} not drawn`);
-  assert.equal((await drawnEdges(page)).length, 15, '15 edges');
+  assert.equal((await drawnEdges(page)).length, 18, '18 edges');
   assert.equal(flat(await textOf(hiddenStatus(page))), '3 hidden', '`3 hidden`');
   await click(typeBox(page, 'Projekty'), 'tick Projekty');
   await depth(page, 1, 10);
@@ -435,10 +430,10 @@ test('fr_grp_02_ac4_all_none_and_all_hidden', async ({ page }) => {
   await click(allBtn(page), 'All');
   assert.equal((await waitDrawn(page, 10)).length, 10, '`All` ticks every type');
   // GR-1 (D-2830, D-2845): no connection kinds, so the kinds part (`Show everything`) goes.
-  await depth(page, 2, 19);
+  await depth(page, 2, 21);
   await click(noneBtn(page), 'None at depth 2');
   await waitDrawn(page, 1);
-  assert.ok((await mainText(page)).includes('All 18 linked objects are hidden by the type filter.'), 'depth 2: 18');
+  assert.ok((await mainText(page)).includes('All 20 linked objects are hidden by the type filter.'), 'depth 2: 20');
 });
 
 test('fr_grp_02_ac5_filters_remembered_per_view_and_vault', async ({ page, browser }) => {
@@ -473,7 +468,7 @@ test('fr_grp_02_ac6_filter_change_keeps_positions_and_selection', async ({ page 
   await openGraph(page, P.plan);
   // GR-1 (D-2852, D-2882): positions are kept only above 14 drawn nodes (crossing 14 lays out fresh; up to 14 is the
   // ring), so the filter change is made at depth 3, where the graph stays above 14 without Tags.
-  await depth(page, 3, 22);
+  await depth(page, 3, 23);
   const before = await positions(page);
   await clickNode(page, P.rozpocet);
   await click(typeBox(page, 'Tags'), 'untick Tags');
@@ -493,7 +488,7 @@ test('fr_grp_02_ac6_filter_change_keeps_positions_and_selection', async ({ page 
 
 test('fr_grp_03_ac1_click_selects_highlights_and_previews', async ({ page }) => {
   const core = await openGraph(page, P.plan);
-  await depth(page, 2, 19);
+  await depth(page, 2, 21);
   const n0 = (await core.calls()).length;
   await clickNode(page, P.rozpocet);
   assert.ok((await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'data-selected on Rozpočet');
@@ -536,7 +531,7 @@ for (const [k, route] of [[P.rozpocet, `note/${P.rozpocet}`], [P.den, 'daily/202
 
 test('fr_grp_03_ac2_double_click_opens_the_object_back_keeps_depth_filters_and_positions', async ({ page }) => {
   const core = await openGraph(page, P.plan);
-  await depth(page, 2, 19);
+  await depth(page, 2, 21);
   await click(typeBox(page, 'Tags'), 'untick Tags');
   await waitDrawn(page, 14);
   const before = await positions(page);
@@ -579,7 +574,7 @@ for (const mode of ['click'] as const) {
 
 test('fr_grp_03_ac4_g1_uses_click_mode_and_hover_highlights_neighbours', async ({ page }) => {
   await openGraph(page, P.plan);
-  await depth(page, 2, 19);
+  await depth(page, 2, 21);
   // GR-1: at depth 2 Jana is a 10 px dot (R242); point at its mark's centre.
   const box = await (await must(nodeAt(page, P.jana).locator('[data-node-mark]'), 'Jana')).boundingBox();
   await page.mouse.move(box!.x + box!.width / 2, box!.y + box!.height / 2);
@@ -613,7 +608,7 @@ const TYPE_PAINT: [string, string, string][] = [
 
 test('fr_grp_05_ac1_type_icon_and_colour_per_node', async ({ page, browser }) => {
   // GR-1 (R242; D-2832, D-2834): icons only up to 14 drawn nodes (tiles); dots carry none. Depth 2 without Tags draws 14
-  // tiles; depth 3 (22) draws dots in the type colour.
+  // tiles; depth 3 (23) draws dots in the type colour.
   await openGraph(page, P.plan, { graph: { depth: 2, hiddenTypes: ['tag'] } });
   await waitDrawn(page, 14);
   const tiles = await drawn(page);
@@ -629,7 +624,7 @@ test('fr_grp_05_ac1_type_icon_and_colour_per_node', async ({ page, browser }) =>
   assert.equal(TYPE_PAINT.filter(([k]) => tiles.some((x) => x.key === nfc(k))).length, 14, 'setup: 14 of them drawn as tiles');
   const p1 = await browser.newPage();
   await openGraph(p1, P.plan, { graph: { depth: 3 } });
-  await waitDrawn(p1, 22);
+  await waitDrawn(p1, 23);
   const dots = await drawn(p1);
   for (const [k, , colour] of TYPE_PAINT) {
     const n = dots.find((x) => x.key === nfc(k));
@@ -659,7 +654,7 @@ test('fr_grp_05_ac2_filter_list_is_the_legend', async ({ page }) => {
 
 test('fr_grp_05_ac3_labels_below_nodes_and_zoom', async ({ page }) => {
   await openGraph(page, P.plan, { graph: { depth: 2 } });
-  await waitDrawn(page, 19);
+  await waitDrawn(page, 21);
   // GR-1 (R243; D-2832, D-2848): the 4 px gap stands; the style is R243's (11.5 px on screen, 500 at depth 0–1, 400
   // deeper) instead of 14 / 12 / 11 px and 650. Labels are `[data-graph-label]`; the gap is measured from the mark
   // (`[data-node-mark]`, R243 "Style").
@@ -673,7 +668,7 @@ test('fr_grp_05_ac3_labels_below_nodes_and_zoom', async ({ page }) => {
     return { key: (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key')}`).normalize('NFC'), depth: Number(g.getAttribute('data-depth')),
       shapeBottom: shape?.getBoundingClientRect().bottom ?? NaN, labelTop: t?.getBoundingClientRect().top ?? NaN, size: s ? parseFloat(s.fontSize) * zoom : NaN, weight: s?.fontWeight ?? '', tag: !!g.getAttribute('data-tag-key') };
   }));
-  assert.equal(geo.length, 19, 'every node');
+  assert.equal(geo.length, 21, 'every node');
   // Slice GL (R260, D-2984; AC-Test-Change approved by the owner): tag nodes have a label below the mark too, so they
   // are no longer skipped.
   for (const n of geo) {
@@ -714,7 +709,7 @@ test('fr_grp_05_ac3_labels_below_nodes_and_zoom', async ({ page }) => {
 
 test('fr_grp_06_ac2_every_kind_of_node_previews', async ({ page }) => {
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
-  await waitDrawn(page, 19);
+  await waitDrawn(page, 21);
   // GR-1 (D-2835): the force layout above 14 nodes is wider than the canvas at 100 %; fit it so every node is clickable.
   await click(fitBtn(page), 'Fit to screen');
   const want: [string, string[]][] = [
@@ -744,7 +739,7 @@ test('fr_grp_06_ac2_every_kind_of_node_previews', async ({ page }) => {
 
 test('fr_grp_06_ac3_connection_in_words', async ({ page }) => {
   await openGraph(page, P.plan, { graph: { depth: 2 } });
-  await waitDrawn(page, 19);
+  await waitDrawn(page, 21);
   const want: [string, string][] = [
     [P.rozpocet, 'Links to Plán čtvrtletí by relation Podklady · Linked from Plán čtvrtletí'],
     [P.shrnuti, 'Embedded in Plán čtvrtletí · Links to Plán čtvrtletí'],
@@ -796,7 +791,7 @@ test('fr_grp_06_ac4_open_center_and_empty_column', async ({ page }) => {
 
 test('fr_grp_07_ac2_three_steps_by_vault_degree', async ({ page, browser }) => {
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
-  await waitDrawn(page, 19);
+  await waitDrawn(page, 21);
   // GR-1 (D-2832; FR-GRP-07 AC-5): size by links is on by default; nothing to tick, nothing stored.
   assert.equal(await checked(sizeBox(page)), true, '`Size nodes by links` is ticked by default');
   const steps = await eventually(async () => Object.fromEntries((await drawn(page)).map((n) => [n.key, n.step])), (s) => s[nfc(P.rozpocet)] === 'medium', 2000);
@@ -860,7 +855,7 @@ test('fr_grp_08_ac1_tag_pills_in_tag_colours', async ({ page, browser }) => {
   }
   await p1.close();
   await openGraph(page, P.plan, { graph: { depth: 3 } });
-  await waitDrawn(page, 22);
+  await waitDrawn(page, 23);
   for (const [key, text, colour] of TAGS) {
     await must(tagNode(page, key), `#${key}`);
     const m = await tagMark(page, key);
@@ -929,7 +924,7 @@ test('fr_syn_06_ac38_graph_tour_writes_nothing', async ({ page }) => {
 test('fr_ux_03_ac20_graph_commands_and_shortcut', async ({ page }) => {
   await openGraph(page, P.plan);
   await runCommand(page, 'Graph: Depth 2');
-  assert.equal((await waitDrawn(page, 19)).length, 19, '`Graph: Depth 2` from the palette');
+  assert.equal((await waitDrawn(page, 21)).length, 21, '`Graph: Depth 2` from the palette');
   await clickNode(page, P.rozpocet);
   await runCommand(page, 'Graph: Recenter');
   assert.ok((await eventually(() => headingText(page, 200), (t) => t.startsWith('Local graph of Rozpočet 2027 · '), 3000)).startsWith('Local graph of Rozpočet 2027 · '), '`Graph: Recenter` centres on the selected node');

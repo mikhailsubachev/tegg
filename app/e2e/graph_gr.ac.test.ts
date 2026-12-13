@@ -90,7 +90,7 @@ test('fr_syn_06_ac62_gr1_reads_old_state_without_writing', { timeout: 600_000 },
     const ui0 = readFileSync(join(c.sup, 'ui-state.json'), 'utf8');
     let d = await launchOn(c, graphRoute(PLAN));
     assert.ok(await graphReady(c), 'the full view on Plán');
-    assert.ok(await textShown(d, '19', 3000), 'stored hiddenKinds ignored: Plán at depth 2 draws 19 nodes');
+    assert.ok(await textShown(d, '21', 3000), 'stored hiddenKinds ignored: Plán at depth 2 draws 21 nodes');
     for (const k of ['right', 'right', 'down']) { press(k); await sleep(150); }
     for (let i = 0; i < 2; i++) { await (await need(d, 'Zoom in', 3000)).click(); await sleep(150); }
     await sleep(500);

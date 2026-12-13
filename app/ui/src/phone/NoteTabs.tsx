@@ -14,8 +14,8 @@ import type { GraphViewStateDto } from '../graph/types';
 import type { PhoneGraphNav } from './PhoneGraphPage';
 
 /** §4.2: in memory only, per history entry. */
-export type NoteTabState = { tab: NoteTab; links: LinksTab; scroll: Partial<Record<NoteTab, number>>; trail: NoteTab[]; jumps?: { at: number; scroll: number }[] };
-export const freshTabState = (): NoteTabState => ({ tab: 'note', links: 'backlinks', scroll: {}, trail: [] });
+export type NoteTabState = { tab: NoteTab; links: LinksTab; scroll: Partial<Record<NoteTab, number>> };
+export const freshTabState = (): NoteTabState => ({ tab: 'note', links: 'backlinks', scroll: {} });
 
 /** §10: each tab's catalog name. */
 export const TAB_NAME_KEY: Record<NoteTab, string> = {
@@ -29,7 +29,7 @@ export const noteTabHooks: {
   state: (() => { tab: NoteTab; links: LinksTab }) | null;
   fit: (() => { available: number; nameWidth: number; nameShown: boolean }) | null;
   command: ((id: string) => boolean) | null;
-  /** android-menu §5: shows the tab before this one; false when there is none. */
+  /** android-menu §5: shows the note's content (D-3153); false when it is shown already. */
   back: (() => boolean) | null;
 } = { state: null, fit: null, command: null, back: null };
 

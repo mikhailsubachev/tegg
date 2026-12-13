@@ -9,7 +9,9 @@ See [README](README.md) for conventions. Slice **AND-6 "Note tabs on the phone"*
 - **Graph**: AND-5a's canvas in the page, depth `1 2 3`, at most 60 nodes (D-3045), a tap selects and only the sheet's `Open` opens (D-3046), `Full screen` opens `graph/<path>`;
 - tabs only on notes (D-3048); the boards N6 and N15 of `Mobile` are redrawn (D-3047, design only).
 
-**Changed, 2026-12-12 (D-3120…D-3131, [android-menu.md](android-menu.md)):** the drawer is now the Menu page, the root of Back; Back retraces the note's tabs; Search follows board N7. Where a criterion here says otherwise, that file's table "Existing criteria these change" holds.
+**Changed, 2026-12-12 (D-3120…D-3131, [android-menu.md](android-menu.md)):** the drawer is now the Menu page, the root of Back; Back on a note's tab shows its Note tab (D-3153); Search follows board N7. Where a criterion here says otherwise, that file's table "Existing criteria these change" holds.
+
+**Changed, 2026-12-12 (slice GT, D-3140…D-3142, [graph.md](graph.md) part seven):** the tab's graph goes through tags and draws every object up to 1,000 (the request's `cap` is 1000). Plán at depth 2 draws 21 nodes (`21 objects`), with Tags hidden ` · 7 hidden`; Rozcestník draws 161 (`161 objects`) at depth 2 and `1,000 of 1,361 objects` at depth 3. Where FR-GRP-01 AC-81…AC-83 say 60, 19 or 5 hidden, these numbers hold.
 
 **Status: approved, 2026-12-11** (owner: "Accept all"). AP-2439…AP-2454 (end of this file) are decided as recommended: D-3049…D-3064 (BRD v1.399). A criterion that names one of these points follows its decision. The names used here (`phone.tab.*` catalog keys and commands, `data-note-tab`, the `__TEGG_TEST__` hooks) are proposals that the contract (`docs/contracts/android-note-tabs.md`, written after approval) starts from.
 

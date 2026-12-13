@@ -52,10 +52,10 @@ function order(m: Mod, r: GraphResultDto): string[] {
 const R = {
   rozpocet: 'Projekty/Rozpočet 2027.md', zapis: 'Schůzky/Zápis z porady.md', shrnuti: 'Pages/Shrnutí.md', den: 'Daily/2026-10-07.md', graf: 'Images/Graf výdajů.md',
   recept: 'Pages/Recept na koláč.md', ukol: 'Tasks/Zaplatit fakturu.md', jana: 'Osoby/Jana Nováková.md', petr: 'Osoby/Petr Dvořák.md', smlouva: 'PDFs/Smlouva.md',
-  bez: 'Pages/Bez hlavičky.md', chybna: 'Pages/Chybná hlavička.md', vydaje: 'Pages/Výdaje 2026.md',
+  bez: 'Pages/Bez hlavičky.md', chybna: 'Pages/Chybná hlavička.md', vydaje: 'Pages/Výdaje 2026.md', faktury: 'Pages/Faktury.md', vylet: 'Quick Notes/Nápad na výlet.md',
 };
 const D1 = [PLAN, R.rozpocet, R.zapis, R.shrnuti, 'tag:účty', R.den, 'tag:nápad', R.graf, R.recept, R.ukol].map(nfc);
-const D2 = [...D1, R.jana, R.petr, R.smlouva, R.bez, R.chybna, R.vydaje, 'tag:archiv', 'tag:cestování', 'tag:finance'].map(nfc);
+const D2 = [...D1, R.jana, R.petr, R.vylet, R.smlouva, R.bez, R.chybna, R.faktury, R.vydaje, 'tag:archiv', 'tag:cestování', 'tag:finance'].map(nfc);
 
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-1
 
@@ -64,13 +64,13 @@ test('fr_ux_08_ac1_node_descriptions_and_positions', async () => {
   const d1 = scenario('plan-d1');
   const d2 = scenario('plan-d2');
   assert.deepEqual(order(m, d1), D1, 'R121: the order at depth 1 (depth, degree descending, sort key)');
-  assert.deepEqual(order(m, d2), D2, 'R121: the order at depth 2 (19)');
+  assert.deepEqual(order(m, d2), D2, 'R121: the order at depth 2 (21)');
   const desc = (r: GraphResultDto, key: string, i: number | null) => run(`nodeDescription(${key})`, () => m.nodeDescription(must(r, key), r, RELATION_NAMES, i));
   assert.equal(desc(d1, PLAN, 1), '9 connections. Centre of the graph. 1 of 10.', 'the centre');
   assert.equal(desc(d1, R.rozpocet, 2), '6 connections. Links to Plán čtvrtletí by relation Podklady · Linked from Plán čtvrtletí. 2 of 10.', 'Rozpočet');
   assert.equal(desc(d1, 'tag:účty', 5), '3 connections. Tag of Plán čtvrtletí. 5 of 10.', '#účty');
   assert.equal(desc(d1, R.ukol, 10), '1 connection. Embedded in Plán čtvrtletí · Links to Plán čtvrtletí by relation Source. 10 of 10.', 'Úkol (the `one` plural form)');
-  assert.equal(desc(d2, R.jana, 11), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 19.', 'Jana at depth 2: to the first neighbour one step closer');
+  assert.equal(desc(d2, R.jana, 11), '3 connections. Linked from Rozpočet 2027 by relation Vlastník. 11 of 21.', 'Jana at depth 2: to the first neighbour one step closer');
   const noTags = scenario('plan-a-tags-type-off-d1');
   assert.equal(order(m, noTags).indexOf(nfc(R.den)) + 1, 5, 'with Tags hidden at depth 1, Den is 5th');
   const deg = must(noTags, R.den).degree;

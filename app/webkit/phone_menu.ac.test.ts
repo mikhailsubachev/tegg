@@ -2,9 +2,9 @@
 // - FR-UX-04 AC-22 (the bottom bar's items share the width), AC-23 (the note's tabs are centred);
 // - FR-NAV-04 AC-16 (the menu is a page, RA35), AC-17 (its counts follow the files);
 // - FR-HOM-04 AC-2 (the landing: the last note, else the Menu page);
-// - FR-NAV-03 AC-22 (the Menu page is the root), AC-23 (Back retraces the tabs).
+// - FR-NAV-03 AC-22 (the Menu page is the root), AC-23 (Back goes to the note's content).
 // Contract docs/contracts/android-menu.md §1…§5, §8. Search (FR-SRC-03 AC-23…AC-25) is in phone_search.ac.test.ts; the
-// device parts are in app/e2e-android/android_menu.ac.test.ts; `reset`, `trailAfter`, `trailBack` in
+// device parts are in app/e2e-android/android_menu.ac.test.ts; `reset`, `backTab` in
 // app/test/phone_menu.ac.test.ts.
 // Red-test readings (reported): "the group is centred between Back and More actions" is checked at a cold start too,
 // where RA35 now shows `Back`; "the keyboard is gone" is `__TEGG_TEST__.keyboard(false)` before Back; "that vault's" last
@@ -366,7 +366,8 @@ test('fr_hom_04_ac2_landing_or_menu', async ({ browser }) => {
     await needMenu(page, how);
     await must(appBar(page).getByRole('button', { name: 'Vault: Čtení. Switch vault', exact: true }), `${how}: the switcher names Čtení`);
     assert.equal(await page.getByRole('alert').count(), 0, `${how}: no error`);
-    assert.equal(await systemBack(page), 'background', `${how}: the Menu page is the root (the first vault's history is gone)`);
+    assert.equal(await systemBack(page), 'handled', `${how}: Back on the Menu page stays in the app (D-3154)`);
+    assert.equal(await mainName(page), 'Menu', `${how}: the Menu page is the root (the first vault's history is gone)`);
     await startsWithoutWrites(core, how);
     await page.close();
   }
@@ -398,8 +399,8 @@ test('fr_nav_03_ac22_menu_is_the_root', async ({ browser }) => {
     await back(page, 'from the cold start');
     await needMenu(page, `${by} from the cold start`);
     assert.equal(await backButton(page).count(), 0, 'the Menu page has no Back');
-    assert.equal(await systemBack(page), 'background', 'one more: the app moves to the background');
-    assert.equal(await mainName(page), 'Menu', 'returning shows the Menu page');
+    assert.equal(await systemBack(page), 'handled', 'one more: handled, the app stays in front (D-3154)');
+    assert.equal(await mainName(page), 'Menu', 'still the Menu page');
     // menu → Books → Mapa bez severu → Back → Back
     await openBook(page);
     await back(page, 'from the book');
@@ -411,7 +412,8 @@ test('fr_nav_03_ac22_menu_is_the_root', async ({ browser }) => {
     await openMenu(page);
     await needMenu(page, 'a tap on Menu');
     assert.equal(await backButton(page).count(), 0, 'after a tap on Menu there is nothing to go back to');
-    assert.equal(await systemBack(page), 'background', 'Menu starts over from the root: the app moves to the background');
+    assert.equal(await systemBack(page), 'handled', 'Back there stays in the app (D-3154)');
+    assert.equal(await mainName(page), 'Menu', 'Menu starts over from the root: still the Menu page');
     await assertZeroWrites(core, before, 'Menu and Back');
     await page.close();
   }
@@ -425,7 +427,8 @@ test('fr_nav_03_ac22_menu_is_the_root', async ({ browser }) => {
   await barButton(small, 'Menu').click();
   assert.equal(await eventually(() => mainScroll(small), (y) => y === 0, 1500), 0, 'Menu again: the page is at its top');
   assert.equal(await mainName(small), 'Menu', 'and still the Menu page');
-  assert.equal(await systemBack(small), 'background', 'it added nothing to the history');
+  assert.equal(await systemBack(small), 'handled', 'Back there stays in the app (D-3154)');
+  assert.equal(await mainName(small), 'Menu', 'it added nothing to the history');
   await small.close();
 
   // text typed right before leaving is saved once (T1)
@@ -457,9 +460,9 @@ async function backToTab(page: Page, k: TabKey, title: string, what: string) {
 }
 const SAMPLE_CHIP = 'Odkazy v textu';
 
-test('fr_nav_03_ac23_back_retraces_tabs', async ({ browser }) => {
+test('fr_nav_03_ac23_back_goes_to_the_note', async ({ browser }) => {
   test.setTimeout(300_000);
-  // Links → Graph → Links, then four Backs, with the scroll positions (360 × 800, where Note and Links scroll)
+  // Links → Graph → Links, then two Backs, with Note's scroll position (360 × 800, where Note and Links scroll)
   let page = await phonePage(browser);
   let core = await startTabs(page, { fixture: 'links', route: 'search', viewport: SMALL });
   const before = await fileStateOf(core);
@@ -472,16 +475,23 @@ test('fr_nav_03_ac23_back_retraces_tabs', async ({ browser }) => {
   await tapTab(page, 'graph');
   await tapTab(page, 'links');
   await scrollIs(() => panelScroll(page, 'links'), linksPos, 'Links again');
-  await backToTab(page, 'graph', 'Cíl', 'Back 1');
-  assert.ok(await eventually(() => panelOf(page, 'graph').getByRole('heading', { level: 1 }).first().evaluate((h) => h === document.activeElement), (v) => v, 1500), 'Back 1: the focus is on the shown page\'s h1 (contract §5)');
-  await backToTab(page, 'links', 'Cíl', 'Back 2');
-  await scrollIs(() => panelScroll(page, 'links'), linksPos, 'Back 2, Links');
-  await backToTab(page, 'note', 'Cíl', 'Back 3');
-  await scrollIs(() => panelScroll(page, 'note'), notePos, 'Back 3, Note');
-  assert.equal(await systemBack(page), 'handled', 'Back 4');
-  assert.ok(await routeIs(page, core, 'search'), 'Back 4: search');
+  await backToTab(page, 'note', 'Cíl', 'Back 1');
+  assert.ok(await eventually(() => panelOf(page, 'note').getByRole('heading', { level: 1 }).first().evaluate((h) => h === document.activeElement), (v) => v, 1500), 'Back 1: the focus is on the shown page\'s h1 (contract §5)');
+  await scrollIs(() => panelScroll(page, 'note'), notePos, 'Back 1, Note');
+  assert.equal(await systemBack(page), 'handled', 'Back 2');
+  assert.ok(await routeIs(page, core, 'search'), 'Back 2: search');
 
-  // a tap on the selected tab and the Links sub-tabs add no step
+  // the same from every tab
+  for (const k of ['properties', 'outline', 'links', 'graph'] as const) {
+    await openNote(page, 'Cíl');
+    await tapTab(page, k === 'graph' ? 'links' : 'graph');
+    await tapTab(page, k);
+    await backToTab(page, 'note', 'Cíl', `Back from ${k}`);
+    assert.equal(await systemBack(page), 'handled', `Back from ${k}, then from Note`);
+    assert.ok(await routeIs(page, core, 'search'), `Back from ${k}, then from Note: search`);
+  }
+
+  // from a Links sub-tab, also after a second tap on Links
   await openNote(page, 'Cíl');
   await tapTab(page, 'links');
   await tapTab(page, 'links');
@@ -501,19 +511,19 @@ test('fr_nav_03_ac23_back_retraces_tabs', async ({ browser }) => {
   await backToTab(page, 'links', 'Cíl', 'Back 2 after the chip');
   await backToTab(page, 'note', 'Cíl', 'Back 3 after the chip');
 
-  // a note opened from a chip has no steps of its own
+  // a note opened from a chip starts on its Note tab
   await tapTab(page, 'links');
   await (await must(panelOf(page, 'links').locator('a[data-link-kind="note"]').filter({ hasText: new RegExp(`^${SAMPLE_CHIP}$`) }).first(), `the chip ${SAMPLE_CHIP} again`)).click();
   assert.ok(await shownTitleIs(page, SAMPLE_CHIP), `the chip opens ${SAMPLE_CHIP} again`);
   await backToTab(page, 'links', 'Cíl', 'one Back from the fresh note');
   await (await must(backButton(page), 'the app bar\'s Back')).click();
-  assert.ok(await selectedIs(page, 'note'), 'the app bar\'s Back takes a tab step too');
+  assert.ok(await selectedIs(page, 'note'), 'the app bar\'s Back shows Note too');
   assert.ok(await shownTitleIs(page, 'Cíl'), 'on the same note');
   assert.deepEqual((await uiSets(core)).filter((s) => /trail/i.test(JSON.stringify(s ?? null))), [], 'the steps are stored nowhere (memory only)');
   await assertZeroWrites(core, before, 'the tab steps');
   await page.close();
 
-  // the outline's jump is a step, and keeps the Note tab's earlier position
+  // after the outline's jump the Note tab shows, so Back leaves the note
   page = await phonePage(browser);
   core = await startTabs(page, { fixture: 'outline', route: 'search' });
   await openNote(page, 'Plán offsitu 2026');
@@ -525,10 +535,7 @@ test('fr_nav_03_ac23_back_retraces_tabs', async ({ browser }) => {
   const at = await eventually(() => panelScroll(page, 'note'), (y) => Math.abs(y - was) > 20, 1500);
   assert.ok(Math.abs(at - was) > 20, `at the heading (${was} → ${at})`);
   await sleep(300);
-  await backToTab(page, 'outline', 'Plán offsitu 2026', 'Back after the jump');
-  await backToTab(page, 'note', 'Plán offsitu 2026', 'Back again');
-  await scrollIs(() => panelScroll(page, 'note'), was, 'Note where it was before the jump');
-  assert.equal(await systemBack(page), 'handled', 'and one more');
+  assert.equal(await systemBack(page), 'handled', 'Back after the jump');
   assert.ok(await routeIs(page, core, 'search'), 'leaves Plán to search');
   await page.close();
 
@@ -541,8 +548,7 @@ test('fr_nav_03_ac23_back_retraces_tabs', async ({ browser }) => {
   await (await must(fullScreenButton(page), 'Full screen', 6000)).click();
   assert.ok(await routeIs(page, core, `graph/${T.gPlan}`), 'Full screen opens the graph page');
   await backToTab(page, 'graph', 'Plán čtvrtletí', 'Back from Full screen');
-  await backToTab(page, 'properties', 'Plán čtvrtletí', 'Back to the tab before Graph');
-  await backToTab(page, 'note', 'Plán čtvrtletí', 'and to Note');
+  await backToTab(page, 'note', 'Plán čtvrtletí', 'then Back to Note');
   await page.close();
 
   // a typed property value is committed once by Back (T2)
@@ -555,14 +561,14 @@ test('fr_nav_03_ac23_back_retraces_tabs', async ({ browser }) => {
   await field.fill('Sál B');
   await keyboard(page, true);
   await keyboard(page, false);
-  await backToTab(page, 'outline', '2026-10-07 Porada', 'Back with Sál B typed');
+  await backToTab(page, 'note', '2026-10-07 Porada', 'Back with Sál B typed');
   await eventually(() => writeCalls(core), (w) => w.length >= 1, 2500);
   await sleep(1200);
   assert.deepEqual(await writeCalls(core), [{ cmd: 'note_write', path: nfc(T.porada) }], 'Sál B is committed by exactly one note_write');
   assert.equal(((await core.files())[nfc(T.porada)] ?? '').split('místo: Sál B').length - 1, 1, 'the file holds místo: Sál B once');
   await page.close();
 
-  // the merge banner and the deleted alert hold Back before any tab step
+  // the merge banner and the deleted alert hold Back
   for (const what of ['the merge banner', 'the deleted alert'] as const) {
     page = await phonePage(browser);
     const ec = await startPhone(page, { vault: editVault(), route: `note/${PE.psani}`, now: EDIT_NOW });
@@ -588,10 +594,8 @@ test('fr_nav_03_ac23_back_retraces_tabs', async ({ browser }) => {
     if (what === 'the merge banner') {
       await alert.getByRole('button', { name: 'Keep theirs', exact: true }).click();
       assert.equal(await eventually(() => alert.count(), (n) => n === 0, 3000), 0, 'Keep theirs ends the banner');
-      await backToTab(page, 'outline', 'Psaní', 'then Back takes the tab step');
-      await backToTab(page, 'note', 'Psaní', 'and the one before it');
-      assert.equal(await systemBack(page), 'handled', 'and then');
-      await needMenu(page, 'the last Back from the start\'s note');
+      assert.equal(await systemBack(page), 'handled', 'then Back from Note');
+      await needMenu(page, 'Back from the start\'s note');
     }
     await page.close();
   }

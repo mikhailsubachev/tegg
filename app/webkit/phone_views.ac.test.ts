@@ -125,7 +125,8 @@ test('fr_qry_07_ac36_view_tabs_on_the_phone', async ({ browser }) => {
   assert.equal(await eventually(async () => (await core.uiState())?.typeViews?.lastTab?.book, (v) => v === 'Rozečtené', 2000), 'Rozečtené', 'remembered in typeViews.lastTab');
   assert.equal(await systemBack(page), 'handled', 'one Back');
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Menu', 3000), 'Menu', 'selecting a chip adds no history entry: one Back shows the Menu page (D-3122)');
-  assert.equal(await systemBack(page), 'background', 'and the next leaves the app');
+  assert.equal(await systemBack(page), 'handled', 'and the next stays in the app (D-3154)');
+  assert.equal(await mainName(page), 'Menu', 'still the Menu page');
   await assertZeroWrites(core, before, 'chips');
   await page.close();
 

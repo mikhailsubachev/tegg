@@ -20,7 +20,8 @@ import { CENTRE_RING, DIM_OPACITY, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlig
 /** `scale` only sets the panel's chrome: marks and labels are the same in every view (D-2851, D-2982). */
 export type CanvasScale = 'full' | 'panel';
 
-export type View = { zoom: number; panX: number; panY: number };
+/** `min`: how far it zooms out when the first-paint fit is below ZOOM_MIN (slice GT, R263). */
+export type View = { zoom: number; panX: number; panY: number; min?: number };
 
 const colourOf = (typeKey: string) => typeColour(typeKey, chipTypes());
 
@@ -207,7 +208,8 @@ export function GraphCanvas(p: CanvasProps) {
       if (l.getAttribute('data-label-shown') !== String(on)) l.setAttribute('data-label-shown', String(on));
       l.style.visibility = on ? '' : 'hidden';
     }
-  });
+  // A pan moves every box alike, so it keeps the plan (slice GT: 1,000 names aren't measured at each step of a drag).
+  }, [model, positions, view.zoom, ranks, pointed, scale]);
 
   const depthOf = (id: Parameters<typeof sortKey>[0]) => bySort.get(sortKey(id))?.node.depth ?? 99;
   return (

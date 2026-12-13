@@ -1,6 +1,6 @@
 # Contract: the Menu page, Back and Search on the phone
 
-Implements [android-menu.md](../acceptance/android-menu.md) (D-3120…D-3131). It amends [android-phone.md](android-phone.md)
+Implements [android-menu.md](../acceptance/android-menu.md) (D-3120…D-3131; §4, §5 changed by D-3153, D-3154). It amends [android-phone.md](android-phone.md)
 §7, §8.2, §8.3, §8.5, §9.8, §10, §11 and [android-note-tabs.md](android-note-tabs.md) §4. Everything here is phone only
 (`isPhone()`); the desktop's DOM, history and commands don't change. No IPC, file format or stored state changes.
 
@@ -42,25 +42,24 @@ reset(root: Route, then?: Route): void;
 `systemBack()`, the app bar's `Back` and the command `nav.back`, first match wins:
 1. (system Back only) close the topmost layer;
 2. focus a blocking merge banner or deleted alert (android-edit §10.6);
-3. `noteTabHooks.back?.()` is true: a tab step was taken;
+3. `noteTabHooks.back?.()` is true: the Note tab was shown (§5);
 4. `history.canBack()`: the history's Back;
-5. `systemBack()` returns `false` (the plugin moves the app to the background).
+5. nothing: while the frame is shown `systemBack()` returns `true`, so the app stays in front on the Menu page (D-3154). On the
+   vault chooser with a vault open, Back returns to that vault. With no vault open (the chooser, no frame) `systemBack()`
+   returns `false` as before, and the plugin moves the app to the background.
 
-## 5. Tab steps
+## 5. Back on a note's tabs (D-3153)
 
 ```ts
 // noteTabs.ts, pure
-/** The trail after going from `from` to `to`: unchanged when they are the same. */
-export function trailAfter(trail: readonly NoteTab[], from: NoteTab, to: NoteTab): NoteTab[];
-/** The tab a Back shows and the trail left, or null when there is none. */
-export function trailBack(trail: readonly NoteTab[]): { tab: NoteTab; trail: NoteTab[] } | null;
+/** The tab Back shows from `tab`: `note` from any other tab, null on `note` (Back leaves the note). */
+export function backTab(tab: NoteTab): NoteTab | null;
 ```
 
-- `NoteTabState` and `NoteTabsMemo` gain `trail` (fresh: `[]`), kept on the history entry with the tab and the scroll positions. Memory only.
-- Every tab selection goes through `trailAfter` (a tap, a command, the outline's jump, `Show source`). The Links sub-tabs don't.
-- `noteTabHooks.back(): boolean` takes a step with the leave rules of a tab tap (android-note-tabs §4.2: commit a composition, commit a
-  property, hide the keyboard), without adding to the trail. The shown page's `h1` gets the focus, and its scroll position stays.
-- The outline's jump keeps the Note tab's position from before it; Back to `Outline` puts it back, so the next Back to `Note` shows it.
+- No tab keeps a trail: `NoteTabState` and `NoteTabsMemo` hold the tab, the Links sub-tab and the scroll positions only.
+- `noteTabHooks.back(): boolean` selects `backTab` with the leave rules of a tab tap (android-note-tabs §4.2: commit a composition, commit a
+  property, hide the keyboard). The shown page's `h1` gets the focus, and the Note tab's scroll position stays.
+- The outline's jump ends on the Note tab, so the next Back leaves the note.
 
 ## 6. Search
 

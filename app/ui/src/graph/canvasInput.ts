@@ -3,25 +3,27 @@
 // two-finger scroll pans the drawing by (−dx, −dy) screen pixels, as a scrolled page, at any zoom and without a limit; a
 // ⌘- or ctrl-wheel zooms by 1.25^(−deltaY ⁄ 120) around the pointer (a 120 px mouse notch is one × 1.25 step); a
 // WebKit pinch (`gesturestart` / `gesturechange`, `scale` relative to the start) zooms by its scale change around the
-// pointer. Zoom stays within 25–400 % (D-985). Every such event is prevented, so neither the page nor the panel behind
+// pointer. Zoom stays within 25–400 % (D-985), or down to a first fit below 25 % (slice GT, `View.min`). Every such event is prevented, so neither the page nor the panel behind
 // scrolls and WebKit doesn't zoom the page; any wheel over the canvas box also hides a hover preview (AP-941).
 import type { View } from './GraphCanvas';
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './viewState';
 
-const clampZoom = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(z * 10000) / 10000));
+const clampZoom = (z: number, min = ZOOM_MIN) => Math.min(ZOOM_MAX, Math.max(min, Math.round(z * 10000) / 10000));
+/** Slice GT (R263): a camera fitted below ZOOM_MIN keeps its zoom as the lower limit. */
+export const fitted = (v: View): View => (v.zoom < ZOOM_MIN ? { ...v, min: v.zoom } : v);
 /** Line and page wheel deltas in pixels (a mouse may report lines). */
 const pixels = (d: number, mode: number, page: number) => (mode === 1 ? d * 16 : mode === 2 ? d * page : d);
 
 /** `v` zoomed to `zoom` (clamped) with the drawing's point under `at` (canvas-local pixels) kept in place. */
 export function zoomAround(v: View, zoom: number, at: { x: number; y: number }, size: { width: number; height: number }): View {
-  const z = clampZoom(zoom);
+  const z = clampZoom(zoom, v.min);
   const f = z / v.zoom;
   const cx = size.width / 2, cy = size.height / 2;
-  return { zoom: z, panX: at.x - cx - f * (at.x - cx - v.panX), panY: at.y - cy - f * (at.y - cy - v.panY) };
+  return { ...v, zoom: z, panX: at.x - cx - f * (at.x - cx - v.panX), panY: at.y - cy - f * (at.y - cy - v.panY) };
 }
 /** `v` zoomed by `f` around the canvas's centre (the buttons and `+` / `−`, D-985). */
 export function zoomCentre(v: View, f: number, size: { width: number; height: number } | null): View {
-  return size ? zoomAround(v, v.zoom * f, { x: size.width / 2, y: size.height / 2 }, size) : { ...v, zoom: clampZoom(v.zoom * f) };
+  return size ? zoomAround(v, v.zoom * f, { x: size.width / 2, y: size.height / 2 }, size) : { ...v, zoom: clampZoom(v.zoom * f, v.min) };
 }
 
 type Input = {

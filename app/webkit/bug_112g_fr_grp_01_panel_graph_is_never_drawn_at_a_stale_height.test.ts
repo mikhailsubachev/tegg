@@ -52,7 +52,7 @@ test('bug_112g_fr_grp_01_the_graph_after_loading_is_drawn_at_the_canvas_centre',
   await chooseDepth(page, 2);
   await page.keyboard.press('Escape');
   await must(loading(page), 'Loading (the answer takes 800 ms)', 1500);
-  assert.equal((await waitDrawn(page, 19, 4000, GP(page))).length, 19, 'depth 2: 19 nodes');
+  assert.equal((await waitDrawn(page, 21, 4000, GP(page))).length, 21, 'depth 2: 21 nodes');
   await page.waitForTimeout(300);
   const ys = await centreYs(page);
   assert.equal(ys.length, 1, `the centre node stays at the canvas's centre (its y over time: ${JSON.stringify(ys)})`);

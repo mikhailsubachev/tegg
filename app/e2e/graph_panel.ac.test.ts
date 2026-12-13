@@ -39,12 +39,12 @@ test('fr_grp_01_ac31_panel_depth_default_and_remembered', { timeout: 300_000 }, 
     assert.ok(await graphReady(c.log), 'the panel draws Plán\'s graph (graph-ready)');
     assert.ok(await textShown(d, '10 objects · click a node to preview', 3000), 'depth 1 by default');
     await (await need(d, 'More depth', 5000)).click(); // D-2941: depth 2 by the toolbar's stepper
-    assert.ok(await textShown(d, '19 objects · click a node to preview', 3000), 'depth 2: 19 objects');
+    assert.ok(await textShown(d, '21 objects · click a node to preview', 3000), 'depth 2: 21 objects');
     assert.ok(await waitFor(() => graphStateOf(c.sup, c.vault, 'panel')?.depth === 2, 3000), `ui-state.json: graph.panel.depth 2 (${JSON.stringify(uiStateOf(c.sup)?.vaults)})`);
     assert.equal(graphStateOf(c.sup, c.vault, 'full'), null, 'graph.full is not created');
     await quit(c);
     const d2 = await launchOn(c, noteRoute(PLAN));
-    assert.ok(await textShown(d2, '19 objects · click a node to preview', 5000), 'after a relaunch the panel restores depth 2');
+    assert.ok(await textShown(d2, '21 objects · click a node to preview', 5000), 'after a relaunch the panel restores depth 2');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'no vault file is written');
   } finally { await cleanupGraph(c); }
 });
@@ -55,11 +55,11 @@ test('fr_grp_01_ac36_cmd_shift_g_uses_the_panel_when_it_shows_the_graph', { time
   try {
     let d = await launchOn(c, noteRoute(PLAN));
     await (await need(d, 'More depth', 5000)).click(); // D-2941: depth 2 by the toolbar's stepper
-    assert.ok(await textShown(d, '19 objects · click a node to preview', 3000), 'the panel at depth 2');
+    assert.ok(await textShown(d, '21 objects · click a node to preview', 3000), 'the panel at depth 2');
     press('escape');
     press('g', ['command', 'shift']);
     assert.ok(await waitRoute(c.log, graphRoute(PLAN), 5000), '⌘⇧G opens graph/Pages/Plán čtvrtletí.md');
-    assert.ok(await textShown(d, 'Local graph of Plán čtvrtletí · 19 objects', 3000), 'at the panel\'s depth 2 (R116 rule 3)');
+    assert.ok(await textShown(d, 'Local graph of Plán čtvrtletí · 21 objects', 3000), 'at the panel\'s depth 2 (R116 rule 3)');
     assert.equal(graphStateOf(c.sup, c.vault, 'full')?.depth ?? 1, 1, 'graph.full.depth is not written by the hand-over (D-1037)');
     await quit(c);
     d = await launchOn(c, noteRoute(PLAN));
@@ -141,7 +141,7 @@ test('fr_nav_05_ac3_graph_tab_remembered', { timeout: 300_000 }, async () => {
     assert.ok(await waitFor(() => graphStateOf(c.sup, c.vault, 'panel')?.depth === 2, 3000), 'graph.panel.depth 2 stored');
     await quit(c);
     d = await launchOn(c, noteRoute(PLAN));
-    assert.ok(await textShown(d, '19 objects · click a node to preview', 5000), 'after quitting and relaunching: the Graph tab with Plán\'s graph at the stored depth');
+    assert.ok(await textShown(d, '21 objects · click a node to preview', 5000), 'after quitting and relaunching: the Graph tab with Plán\'s graph at the stored depth');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'the vault\'s files are byte-identical with unchanged mtimes');
   } finally { await cleanupGraph(c); }
 });
@@ -192,7 +192,8 @@ test('fr_syn_06_ac39_panel_graph_tour_writes_nothing', { timeout: 900_000 }, asy
       await sleep(800);
       if (route.includes('Rozcestník')) {
         await (await need(di, 'More depth', 5000)).click(); // D-2941: depth 2 by the toolbar's stepper
-        await (await need(di, 'Depth 1 · 41', 5000)).click();
+        await (await need(di, 'More depth', 5000)).click();
+        await (await need(di, 'Depth 2 · 161', 10_000)).click(); // slice GT (D-3141): offered above 1,000 objects only
         await sleep(500);
       }
       await quit(c);

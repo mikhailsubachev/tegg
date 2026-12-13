@@ -1,5 +1,6 @@
 // Slice AND-2 (docs/contracts/android-phone.md §8.5; RA12, FR-NAV-03 AC-17, CP-3 → D-2431): what system Back does.
-// First match wins: close the topmost layer, else go back, else let the app go to the background.
+// First match wins: close the topmost layer, else the frame's Back (D-3153, D-3154: the note's content, the
+// history, the Menu page stays); without a frame the app goes to the background.
 import { flushSync } from 'react-dom';
 import { hideKeyboard, nativeState } from './native';
 
@@ -22,8 +23,8 @@ export const layerOpen = () => layers.length > 0;
 
 let backFn: (() => boolean) | null = null;
 
-/** The frame's history Back: true when it went back. */
-export function setHistoryBack(f: () => boolean): void {
+/** The frame's Back: true when the app stays in front; null when no frame is shown. */
+export function setHistoryBack(f: (() => boolean) | null): void {
   backFn = f;
 }
 

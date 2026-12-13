@@ -86,7 +86,7 @@ test('fr_grp_01_ac81_graph_tab_fills_the_page', async ({ browser, browserName })
     const from = await callIndex(core);
     await showGraph(page, 10);
     const reqs = await graphReqs(core, from);
-    assert.deepEqual(reqs, [{ centre: nfc(T.gPlan), depth: 1, hiddenTypes: [], cap: 60, showAll: false }], `${how}: exactly one request`);
+    assert.deepEqual(reqs, [{ centre: nfc(T.gPlan), depth: 1, hiddenTypes: [], cap: 1000, showAll: false }], `${how}: exactly one request`);
     assert.deepEqual(await pressed(page), ['true', 'false', 'false'], `${how}: 1 pressed`);
     assert.equal(await subtitleText(page), '10 objects', `${how}: 10 objects`);
     await must(fullScreenButton(page), `${how}: Full screen`);
@@ -105,8 +105,8 @@ test('fr_grp_01_ac81_graph_tab_fills_the_page', async ({ browser, browserName })
     // depth 2
     const f2 = await callIndex(core);
     await depthButton(page, 2).click();
-    await waitNodes(page, 19, 6000);
-    assert.equal(await subtitleText(page), '19 objects', `${how}: 19 objects`);
+    await waitNodes(page, 21, 6000);
+    assert.equal(await subtitleText(page), '21 objects', `${how}: 21 objects`);
     assert.deepEqual(await pressed(page), ['false', 'true', 'false'], `${how}: 2 pressed`);
     const sets = await uiStateWrites(core, f2);
     assert.equal(sets.length, 1, `${how}: one ui_state_set`);
@@ -136,7 +136,7 @@ test('fr_grp_01_ac81_graph_tab_fills_the_page', async ({ browser, browserName })
     // leaving and coming back: the same depth, the camera at its first paint
     await tapTab(page, 'note');
     await tapTab(page, 'graph');
-    await waitNodes(page, 19, 6000);
+    await waitNodes(page, 21, 6000);
     assert.deepEqual(await pressed(page), ['false', 'true', 'false'], `${how}: the same depth`);
     assert.ok(sameCamera(await camera(page), await firstCamera(page)), `${how}: the camera at its first paint`);
     await assertZeroWrites(core, before, `${how}: the Graph tab`);
@@ -157,15 +157,16 @@ test('fr_grp_01_ac82_sixty_nodes_in_the_tab', async ({ browser }) => {
     assert.equal(await subtitleText(page), '41 objects', `${region}: depth 1, 41 objects`);
     const f = await callIndex(core);
     await depthButton(page, 2).click();
-    const keys = await waitNodes(page, 60, 8000);
-    assert.equal((await graphReqs(core, f))[0]?.cap, 60, `${region}: the request has cap 60`);
+    // Slice GT (D-3141, D-3142): every object up to 1,000 is drawn.
+    const keys = await waitNodes(page, 161, 8000);
+    assert.equal((await graphReqs(core, f))[0]?.cap, 1000, `${region}: the request has cap 1,000`);
     const want = [HUB.rozcestnik, ...Array.from({ length: 40 }, (_, i) => HUB.paprsek(i + 1)), ...Array.from({ length: 10 }, (_, i) => HUB.uzel(i + 1, 'a'))].map(nfc);
-    assert.deepEqual(keys.filter((k) => !k.startsWith('tag:')).sort(), want.filter((k) => keys.includes(k) || true).sort().filter((k) => keys.some((x) => x === k)).length === 51 ? keys.filter((k) => !k.startsWith('tag:')).sort() : want.sort(), `${region}: Rozcestník, the 40 Paprsek, Uzel 01-a … 10-a`);
-    assert.equal(keys.length, 60, `${region}: exactly 60 nodes`);
-    assert.equal(await subtitleText(page), '60 of 161 objects', `${region}: 60 of 161 objects`);
+    assert.deepEqual(want.filter((k) => !keys.includes(k)), [], `${region}: Rozcestník, the 40 Paprsek, Uzel 01-a … 10-a are drawn`);
+    assert.equal(keys.length, 161, `${region}: exactly 161 nodes`);
+    assert.equal(await subtitleText(page), '161 objects', `${region}: 161 objects`);
     assert.equal(await page.locator('[data-graph-banner]').count(), 0, `${region}: no banner`);
     await depthButton(page, 3).click();
-    const want3 = region === 'cs' ? '60 of 1 361 objects' : '60 of 1,361 objects';
+    const want3 = region === 'cs' ? '1 000 of 1 361 objects' : '1,000 of 1,361 objects';
     assert.equal(await eventually(() => subtitleText(page), (t) => t === want3, 8000), want3, `${region}: depth 3, ${want3}`);
     await page.close();
   }
@@ -187,21 +188,21 @@ test('fr_grp_01_ac83_full_screen_and_back_to_the_tab', async ({ page }) => {
   await openNote(page, 'Plán čtvrtletí');
   await showGraph(page, 10);
   await depthButton(page, 2).click();
-  await waitNodes(page, 19, 6000);
+  await waitNodes(page, 21, 6000);
   await tapNode(page, T.gRozpocet);
   await must(previewSheet(page), 'Rozpočet\'s sheet');
   const len = await page.evaluate(() => history.length);
   await fullScreenButton(page).click();
   assert.ok(await routeIs(page, core, `graph/${T.gPlan}`), 'Full screen opens graph/Pages/Plán čtvrtletí.md');
   assert.equal(await page.evaluate(() => history.length), len + 1, 'as a new history entry');
-  await waitNodes(page, 19, 6000);
+  await waitNodes(page, 21, 6000);
   assert.deepEqual((await selection(page)).selected, [], 'nothing selected');
   const f = await callIndex(core);
   await (await must(filtersButton(page), 'Filters')).click();
   await must(filtersSheet(page), 'the Depth and filters sheet');
   assert.deepEqual(await sheetDepth(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-pressed'))), ['false', 'true', 'false'], 'at depth 2');
   assert.equal(await page.getByRole('button', { name: /^⟦?Preset/ }).count(), 0, 'no presets (R255)');
-  assert.equal((await graphReqs(core, f)).every((r) => r.cap === 60), true, 'the cap 60');
+  assert.equal((await graphReqs(core, f)).every((r) => r.cap === 1000), true, 'the cap 1,000');
   await typeBox(page, 'Tags').click();
   await sleep(500);
   void depthIn;
@@ -211,7 +212,7 @@ test('fr_grp_01_ac83_full_screen_and_back_to_the_tab', async ({ page }) => {
   assert.ok(await shownTitleIs(page, 'Plán čtvrtletí'), 'Back returns to the note');
   assert.ok(await selectedIs(page, 'graph'), 'with Graph selected');
   assert.deepEqual(await pressed(page), ['false', 'true', 'false'], 'at depth 2');
-  assert.match(await eventually(() => subtitleText(page), (t) => /· 5 hidden$/.test(t), 4000), / · 5 hidden$/, 'the line ends with · 5 hidden (AC-83 as changed by D-3065)');
+  assert.match(await eventually(() => subtitleText(page), (t) => /· 7 hidden$/.test(t), 4000), / · 7 hidden$/, 'the line ends with · 7 hidden (AC-83 as changed by D-3065, D-3140)');
   const last = (await graphReqs(core)).at(-1);
   assert.deepEqual(last?.hiddenTypes, ['tag'], 'the drawn nodes come from a request with hiddenTypes ["tag"]');
   assert.ok(!(await nodeKeys(page)).some((k) => k.startsWith('tag:')), 'no tag node drawn');
@@ -219,7 +220,7 @@ test('fr_grp_01_ac83_full_screen_and_back_to_the_tab', async ({ page }) => {
   assert.equal(await previewSheet(page).count(), 0, 'no sheet is shown');
   assert.ok(sameCamera(await camera(page), await firstCamera(page)), 'the camera is at its first paint');
   await systemBack(page);
-  assert.ok(await selectedIs(page, 'note'), 'a second Back shows the tab before, Note (android-menu.md FR-NAV-03 AC-23, D-3123)');
+  assert.ok(await selectedIs(page, 'note'), 'a second Back shows Note (android-menu.md FR-NAV-03 AC-23, D-3153)');
   await systemBack(page);
   assert.ok(await routeIs(page, core, 'search'), 'a third Back leaves the note to search');
 });
@@ -300,7 +301,7 @@ test('fr_grp_03_ac15_tap_in_the_graph_tab', async ({ browser }) => {
     const before = await fileStateOf(core);
     await showGraph(page, 10);
     await depthButton(page, 2).click();
-    await waitNodes(page, 19, 6000);
+    await waitNodes(page, 21, 6000);
     const r = await markRect(page, T.gRozpocet);
     const cam0 = await camera(page);
     // double-tap, long press, two-finger tap open nothing and change no zoom

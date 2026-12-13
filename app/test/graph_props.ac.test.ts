@@ -1,7 +1,7 @@
 // Slice G1, L2: the fast-check twin of crates/tegg-index/tests/ac_graph_props.rs for the fake core's TypeScript
 // reference walk (app/ui/test/fake-graph.ts; docs/contracts/v1-graph.md §1.1…§1.3, §8): FR-GRP-01 AC-2 (templates,
-// trash, self-links and unresolved links are never in a result), AC-4 (depth = the shortest distance where tag nodes and
-// Daily Notes other than the centre have no onward step; a node at depth ≥ 2 has a neighbour one step closer that is the
+// trash, self-links and unresolved links are never in a result), AC-4 (depth = the shortest distance where only
+// Daily Notes other than the centre have no onward step, slice GT, D-3140; a node at depth ≥ 2 has a neighbour one step closer that is the
 // centre or not a leaf), AC-6 (every edge among drawn nodes, none with an end outside; slice GR-1: no kinds), FR-GRP-02
 // AC-2 (hidden types aren't entered; every drawn node is joined to the centre through drawn nodes; hidden = unfiltered −
 // total). Random vaults are synthetic (Czech titles, D-50), small (never above the cap), with unique titles, so the test
@@ -92,7 +92,8 @@ function pairs(w: World): Map<string, Set<Kind>> {
   }
   return out;
 }
-const isLeaf = (w: World, k: string) => k.startsWith('tag:') || w.objs.some((o) => o.daily && o.path.normalize('NFC') === k);
+/** Slice GT (R261, D-3140): only Daily Notes are leaves; tags are walked. */
+const isLeaf = (w: World, k: string) => w.objs.some((o) => o.daily && o.path.normalize('NFC') === k);
 const typeOf = (w: World, k: string) => (k.startsWith('tag:') ? 'tag' : w.objs.find((o) => o.path.normalize('NFC') === k)?.type ?? '');
 /** Slice GR-1 (D-2845): the walk follows every kind; only hidden types stop it. */
 function modelWalk(w: World, centre: string, depth: number, hiddenTypes: string[]): Map<string, number> {
@@ -129,7 +130,7 @@ async function property(check: Check) {
         const c = { centre: w.objs[c0.centre % w.objs.length].path.normalize('NFC'), depth: c0.depth, hiddenTypes: c0.hiddenTypes };
         let r: any;
         try {
-          r = m!.graphNeighbourhood(w.files, { ...c, cap: 150, showAll: false }, []);
+          r = m!.graphNeighbourhood(w.files, { ...c, cap: 1000, showAll: false }, []);
         } catch (e) {
           assert.fail(`seed ${seed}: no answer for ${c.centre} d${c.depth}: ${JSON.stringify(e)}`);
         }

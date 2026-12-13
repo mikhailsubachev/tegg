@@ -2624,3 +2624,34 @@ and kept tests compile; `hoverRing` throws on a removed shape; `data-swatch="typ
 the legend's swatches, the Tag row found by its checkbox's name); an explicit `color: gray` tag is drawn in the type
 palette's grey (D-707's eight colours), D-2986's neutral tokens being for tags without a usable colour; `PANEL_SCALE`
 is removed rather than left empty.
+
+## 22. Slice GT: through tags, every object drawn (D-3140…D-3144)
+
+1. **Walk (replaces §1.2's leaf rule).** Only Daily Notes other than the centre are entered but not expanded. Tag nodes,
+   virtual ones too, are expanded. `unfiltered`, `type_counts` and `depth_totals` follow the same walk.
+2. **Cap.** §1.3 is unchanged in the core. Every caller of `graph_neighbourhood` (full view, panel, phone tab, phone page)
+   sends `cap: 1000, showAll: false`, from one constant `GRAPH_DRAWN_MAX = 1000` in `app/ui/src/graph/graphModel.ts`.
+   `showAll` stays on the wire, unused by the UI.
+3. **States.** `panelState` no longer answers `'tooMany'`; `PANEL_CAP`, `lowerDepthOffer` and the panel's `Too many` markup
+   go, with the keys `graph.panel.tooMany`, `graph.panel.tooManyCount`. The line is one `role="status"` element
+   (`data-graph-capped`) with the text key `graph.capped` `Showing {shown} of {count} · most connected first` (the phone's
+   `phone.graph.capped` text), shown when `truncated`. Its buttons: full view `graph.lowerDepth` (depth − 1) and
+   `graph.filterTypes`; panel `graph.lowerDepth`; phone page as before. The `graph.showAll` command stays for view graphs only.
+4. **Drawing area.** `app/ui/src/graph/room.ts` exports `LARGE_FROM = 150`, `AREA_PER_NODE = 1500` and
+   `drawingArea(n: number, size: Size): Size`: `size` itself for n ≤ 150 or k ≤ 1, else both sides × k rounded to whole
+   pixels, k = √(AREA_PER_NODE·n / (w·h)). Each view calls `layout(model, drawingArea(n, size), …)` and shifts the result by
+   `(size − area) / 2`, so positions stay in canvas coordinates about the same centre (`layoutOnArea` in `layout.ts`, used by
+   every local graph view). `data-layout-size` stays the canvas's size. With more than `LARGE_FROM` nodes on less than
+   2 × `AREA_PER_NODE` px² each, or more than 300 nodes on any canvas (`marksOnly`), the layout gives room to the marks only (no label boxes) and its collision pass searches at
+   most 48 px in a node's own cluster; the label plan (R243) still hides names that would meet (D-3145). Where the forces
+   reach past such a drawing's room, `spread` draws them into the room's ellipse: each free node in its own direction, in the
+   order of its distance, with even density, so nothing piles up at the edges (D-3148). A drawing above
+   `LARGE_FROM` nodes and one below never keep each other's places: the layout is fresh; above it a filter change lays out fresh
+   too (`keptDrawing`; a live update keeps the places), and a relayout doesn't glide (D-3146).
+5. **Camera.** Above `LARGE_FROM` nodes `panelFit` and the phone's `fitCamera` may return less than 0.25 (not below `LEAST_LARGE`
+   0.01) when the drawing needs it; a marks-only drawing is fitted by its marks (`fitBoxes`), not its names. The Graph
+   display of views keeps 25 % (v1-views §57.4): `panelFit`'s lower limit is a parameter, 0.25 by default. The zoom's
+   lower limit is then that fit (`View.min`), else 0.25 (D-3147). On the phone a new depth or filter fits the
+   camera again when either drawing is above `LARGE_FROM` (D-3146).
+6. **Fake core.** `app/ui/test/fake-graph.ts` follows 1.
+7. **Performance.** `graph-ready` marks every drawn result once, as now.

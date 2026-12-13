@@ -42,7 +42,7 @@ test('fr_grp_01_ac19_seeded_layout_centre_pinned_at_rest_positions', async () =>
   const r = scenario('plan-d2');
   const { pos: a, model } = await place(r);
   const { pos: b } = await place(scenario('plan-d2'));
-  assert.equal(a.size, 19, 'a position for every node');
+  assert.equal(a.size, 21, 'a position for every node');
   const c = a.get(keyOf(model, r, PLAN));
   assert.ok(close(c, { x: 410, y: 320 }, 0.5), `the centre at the canvas centre (410, 320): ${JSON.stringify(c)}`);
   for (const [k, p] of a) {
@@ -85,7 +85,7 @@ test('fr_grp_01_ac20_live_updates_within_two_seconds_layout_keeps_positions', as
   for (const k of [...ring, model.nodeKey(osamela) as string]) assert.ok(close(after.get(k), fresh.positions.get(k), 1), `${k} on the ring of 10 at a fresh layout's place (± 1 px): ${JSON.stringify(after.get(k))} vs ${JSON.stringify(fresh.positions.get(k))}`);
   const d2 = scenario('plan-d2');
   const { pos: before2 } = await place(d2);
-  assert.equal(before2.size, 19, 'positions for depth 2 (above 14)');
+  assert.equal(before2.size, 21, 'positions for depth 2 (above 14)');
   const { pos: after2 } = await place(grow(d2), before2);
   for (const [k, p] of before2) assert.ok(close(p, after2.get(k), 0.5), `${k} keeps its position (± 0.5 px) above 14 nodes`);
   const o = after2.get(model.nodeKey(osamela)), c2 = after2.get(model.nodeKey(plan));

@@ -10,9 +10,7 @@ export type Caret = { anchor: number; head: number; follow?: () => { anchor: num
 /** The Search page's state, carried by its entry only (v1-search §3, D-1217): Back restores it, nothing else keeps it. */
 export type SearchState = { text: string; type: string | null; tags: string[]; loaded: number; focusPath: string | null };
 /** Slice AND-6 (android-note-tabs §4.2): a note's tabs on the phone, carried by its entry only (in memory). */
-export type NoteTabsMemo = { tab: 'note' | 'properties' | 'outline' | 'links' | 'graph'; links: 'backlinks' | 'related'; scroll: Partial<Record<string, number>>;
-  /** android-menu §5 (D-3123): the tabs Back retraces, oldest first; the Note tab's place before each outline jump. */
-  trail: ('note' | 'properties' | 'outline' | 'links' | 'graph')[]; jumps?: { at: number; scroll: number }[] };
+export type NoteTabsMemo = { tab: 'note' | 'properties' | 'outline' | 'links' | 'graph'; links: 'backlinks' | 'related'; scroll: Partial<Record<string, number>> };
 export type HistoryEntry = { route: Route; scrollTop: number; graph?: GraphHandover; caret?: Caret; search?: SearchState; id?: number; tabs?: NoteTabsMemo };
 
 export function createHistory(): {
@@ -47,7 +45,7 @@ export function createHistory(): {
   const copy = (e: HistoryEntry): HistoryEntry => ({
     route: { ...e.route }, scrollTop: e.scrollTop, ...(e.graph ? { graph: { ...e.graph } } : {}), ...(e.caret ? { caret: { ...e.caret } } : {}),
     ...(e.search ? { search: { ...e.search, tags: [...e.search.tags] } } : {}),
-    ...(e.id !== undefined ? { id: e.id } : {}), ...(e.tabs ? { tabs: { ...e.tabs, scroll: { ...e.tabs.scroll }, trail: [...e.tabs.trail] } } : {}),
+    ...(e.id !== undefined ? { id: e.id } : {}), ...(e.tabs ? { tabs: { ...e.tabs, scroll: { ...e.tabs.scroll } } } : {}),
   });
   // D-521: an unsaved new object (`new/<type>`) is an entry only while it is shown; once left, it is dropped.
   const draft = (e: HistoryEntry | undefined) => e?.route.id === 'new/<type>';
@@ -104,7 +102,7 @@ export function createHistory(): {
     },
     setTabs(id, tabs) {
       const e = entries.find((x) => x.id === id);
-      if (e) e.tabs = { ...tabs, scroll: { ...tabs.scroll }, trail: [...tabs.trail] };
+      if (e) e.tabs = { ...tabs, scroll: { ...tabs.scroll } };
     },
     setSearch(search) {
       if (at >= 0 && entries[at].route.id === 'search') entries[at].search = { ...search, tags: [...search.tags] };

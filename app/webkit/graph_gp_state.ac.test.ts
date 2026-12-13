@@ -71,7 +71,7 @@ async function session(browser: import('@playwright/test').Browser, text: string
   const core = await openGraph(page, P.plan, { vault: presetsVault(text) });
   await waitDrawn(page, 10);
   await click(depthBtn(page, 2), 'depth 2');
-  await waitDrawn(page, 19);
+  await waitDrawn(page, 21);
   await click(typeBox(page, 'Tags'), 'untick Tags');
   await clickNode(page, P.rozpocet);
   await must(previewOf(page, P.rozpocet), 'Rozpočet\'s popover');
@@ -143,7 +143,7 @@ test('fr_grp_02_ac48_latest_setup_per_graph_across_restarts', async ({ page }) =
   assert.equal(await (await must(depthBtn(page, 1), 'depth 1')).first().getAttribute('aria-pressed'), 'true', '(2) the full view at depth 1');
   assert.ok((await drawnKeys(page)).some((k) => k.startsWith('tag:')), '(2) every type shown');
   await click(depthBtn(page, 3), 'depth 3');
-  await waitDrawn(page, 22);
+  await waitDrawn(page, 23);
   await click(typeBox(page, 'Projekty'), 'untick Projekty');
   const full = await eventually(() => fullState(core), (s) => Array.isArray((s as any)?.hiddenTypes) && (s as any).hiddenTypes.length === 1, 2000);
   assert.equal(full?.depth, 3, '(2) graph.full.depth 3');

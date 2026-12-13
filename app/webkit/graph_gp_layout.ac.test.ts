@@ -44,22 +44,22 @@ async function rel(page: Page, centre: string, at?: ReturnType<typeof graphPanel
 
 type Case = { centre: string; depth: 1 | 2 | 3; n?: number; edit?: 'dve' | 'kratke' };
 const FULL_FILL: Case[] = [
-  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 19 }, { centre: P.plan, depth: 3, n: 22 }, { centre: P.fUcty, depth: 2, n: 14 }, { centre: P.den, depth: 2, n: 11 },
+  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 21 }, { centre: P.plan, depth: 3, n: 23 }, { centre: P.fUcty, depth: 2, n: 14 }, { centre: P.den, depth: 2, n: 11 },
   { centre: P.rozpocet, depth: 1, n: 7 }, { centre: HUB.paprsek, depth: 1, n: 5 }, { centre: HUB.uzel, depth: 1, n: 17 }, { centre: HUB.uzel, depth: 2, n: 21 },
   { centre: TRICITKA.centre, depth: 1, n: 30 }, { centre: P.rozcestnik, depth: 1, n: 41 }, { centre: P.rozcestnik, depth: 2 },
 ];
 const PANEL_FILL: Case[] = [
-  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 19 }, { centre: P.plan, depth: 3, n: 22 }, { centre: P.rozpocet, depth: 1, n: 7 },
+  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 21 }, { centre: P.plan, depth: 3, n: 23 }, { centre: P.rozpocet, depth: 1, n: 7 },
   { centre: HUB.uzel, depth: 1, n: 17 }, { centre: HUB.uzel, depth: 2, n: 21 }, { centre: P.rozcestnik, depth: 1, n: 41 },
 ];
 const FULL_LABELS: Case[] = [
-  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 19 }, { centre: P.plan, depth: 3, n: 22 }, { centre: P.plan, depth: 1, n: 11, edit: 'dve' },
-  { centre: P.plan, depth: 2, n: 20, edit: 'kratke' }, { centre: P.fUcty, depth: 1 }, { centre: P.fUcty, depth: 2, n: 14 }, { centre: P.den, depth: 1, n: 3 },
+  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 21 }, { centre: P.plan, depth: 3, n: 23 }, { centre: P.plan, depth: 1, n: 11, edit: 'dve' },
+  { centre: P.plan, depth: 2, n: 22, edit: 'kratke' }, { centre: P.fUcty, depth: 1 }, { centre: P.fUcty, depth: 2, n: 14 }, { centre: P.den, depth: 1, n: 3 },
   { centre: P.den, depth: 2, n: 11 }, { centre: P.rozpocet, depth: 1, n: 7 }, { centre: HUB.paprsek, depth: 1, n: 5 }, { centre: HUB.uzel, depth: 1, n: 17 },
   { centre: HUB.uzel, depth: 2, n: 21 }, { centre: TRICITKA.centre, depth: 1, n: 30 },
 ];
 const PANEL_LABELS: Case[] = [
-  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 19 }, { centre: P.plan, depth: 3, n: 22 }, { centre: P.rozpocet, depth: 1, n: 7 },
+  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 21 }, { centre: P.plan, depth: 3, n: 23 }, { centre: P.rozpocet, depth: 1, n: 7 },
   // RT: R254's `#účty` at depth 2 is left out here: the right panel isn't shown on `tag/<key>` (D-127, D-1040), so the
   // panel can't be centred on a tag.
   { centre: P.den, depth: 2, n: 11 }, { centre: HUB.paprsek, depth: 1, n: 5 }, { centre: HUB.uzel, depth: 1, n: 17 }, { centre: HUB.uzel, depth: 2, n: 21 },
@@ -282,30 +282,30 @@ test('fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize', async ({ browser }) 
   const runs: Record<string, { x: number; y: number }>[] = [];
   for (let i = 0; i < 2; i++) {
     const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-    await full(p, { centre: P.plan, depth: 2, n: 19 });
+    await full(p, { centre: P.plan, depth: 2, n: 21 });
     runs.push(await layoutPoints(p));
     await p.close();
   }
   const diff = (a: Record<string, { x: number; y: number }>, b: Record<string, { x: number; y: number }>) =>
     Object.keys(a).filter((k) => !b[k] || Math.abs(a[k].x - b[k].x) > 0.01 || Math.abs(a[k].y - b[k].y) > 0.01);
-  assert.ok(Object.keys(runs[0]).length === 19, `setup: 19 positions (got ${Object.keys(runs[0]).length})`);
+  assert.ok(Object.keys(runs[0]).length === 21, `setup: 21 positions (got ${Object.keys(runs[0]).length})`);
   assert.deepEqual(diff(runs[0], runs[1]), [], '(1) the full view: the same positions in two loads');
   const pr: Record<string, { x: number; y: number }>[] = [];
   for (let i = 0; i < 2; i++) {
     const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-    await panel(p, { centre: P.plan, depth: 2, n: 19 });
+    await panel(p, { centre: P.plan, depth: 2, n: 21 });
     pr.push(await layoutPoints(p, graphPanel(p)));
     await p.close();
   }
   assert.deepEqual(diff(pr[0], pr[1]), [], '(1) the panel at 288 px: the same positions');
   // a fresh render at 480 px, for (2)
   const p480 = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-  await panel(p480, { centre: P.plan, depth: 2, n: 19 }, 480);
+  await panel(p480, { centre: P.plan, depth: 2, n: 21 }, 480);
   const fresh480 = await layoutPoints(p480, graphPanel(p480));
   await p480.close();
   // (2) drag the panel's width from 288 to 480
   const page = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-  const core = await panel(page, { centre: P.plan, depth: 2, n: 19 });
+  const core = await panel(page, { centre: P.plan, depth: 2, n: 21 });
   const g0 = (await core.graphCalls()).length;
   const sep = await must(page.getByRole('separator', { name: 'Resize panel', exact: true }), 'the separator `Resize panel`');
   const sb = (await sep.first().boundingBox())!;
@@ -411,7 +411,7 @@ test('fr_grp_05_ac13_every_label_after_fit_and_depth_change', async ({ page }) =
   assert.equal(await zoomOf(page), 1, 'after Fit to screen: scale 1');
   assert.deepEqual((await graphLabels(page)).filter((l) => l.shown !== 'true').map((l) => l.k), [], 'every label shown after Fit');
   await click(depthBtn(page, 2), 'depth 2');
-  await waitDrawn(page, 19, 4000);
+  await waitDrawn(page, 21, 4000);
   await sleep(300);
   assert.equal(await zoomOf(page), 1, 'after a depth change to Plán d2: scale 1');
   assert.deepEqual((await graphLabels(page)).filter((l) => l.shown !== 'true').map((l) => l.k), [], 'every label shown after the depth change');

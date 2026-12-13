@@ -59,8 +59,8 @@ function offStyle(paints: Awaited<ReturnType<typeof edgePaints>>, stroke: string
 }
 async function depth2(page: Page) {
   await click(main(page).getByRole('group', { name: 'Depth', exact: true }).getByRole('button', { name: '2', exact: true }), 'depth 2');
-  const k = await waitDrawn(page, 19, 4000);
-  assert.equal(k.length, 19, `depth 2: 19 nodes (got ${k.length})`);
+  const k = await waitDrawn(page, 21, 4000);
+  assert.equal(k.length, 21, `depth 2: 21 nodes (got ${k.length})`);
 }
 /** Dispatches a synthetic wheel at (x, y) on the element under it; returns whether it was `defaultPrevented`. */
 async function wheelAt(page: Page, x: number, y: number, dx: number, dy: number, mods: { meta?: boolean; ctrl?: boolean } = {}): Promise<boolean> {
@@ -131,8 +131,8 @@ for (const theme of ['light', 'dark'] as const) {
     await depth2(page);
     const muted = await tokenColour(page, 'muted');
     const all = await drawnEdges(page);
-    assert.equal(all.length, 21, `21 edges at depth 2 (got ${all.length})`);
-    assert.equal(new Set(all.map((e) => e.pair)).size, 21, 'exactly one [data-graph-edge] per pair');
+    assert.equal(all.length, 24, `24 edges at depth 2 (got ${all.length})`);
+    assert.equal(new Set(all.map((e) => e.pair)).size, 24, 'exactly one [data-graph-edge] per pair');
     assert.deepEqual(offStyle(await edgePaints(page), muted), [], `${theme}: every edge is 1 px, solid, ${muted} (--muted), no marker (D-1167), tag, embed, relation, date and attachment edges included`);
   });
 }
@@ -142,7 +142,7 @@ test('fr_grp_01_ac46_every_edge_one_solid_muted_line_with_filters', async ({ pag
   await depth2(page);
   const muted = await tokenColour(page, 'muted');
   // GR-1 (D-2830, D-2845): the connection toggles are gone, so the steps filter types (the only filters left).
-  for (const [type, n] of [['Tags', 15], ['Projekty', 15]] as const) {
+  for (const [type, n] of [['Tags', 15], ['Projekty', 18]] as const) {
     await click(typeBox(page, type), `${type} off`);
     assert.equal((await eventually(() => drawnEdges(page), (e) => e.length === n, 3000)).length, n, `${type} off: ${n} edges`);
     const e = await drawnEdges(page);

@@ -102,10 +102,10 @@ test('fr_grp_01_ac20_live_updates_within_two_seconds', async ({ page, browser })
   // Above 14 drawn nodes the other nodes still keep their positions (± 0.5 px; FR-GRP-01 AC-20, D-913, D-2852).
   const p2 = await browser.newPage();
   const c2 = await openGraph(p2, P.plan, { realTime: true, graph: { depth: 2 } });
-  await waitDrawn(p2, 19);
+  await waitDrawn(p2, 21);
   const q0 = await positions(p2);
   await c2.setFile(P.osamela, `${original(P.osamela).trimEnd()}\nViz [[Plán čtvrtletí]].\n`);
-  await waitDrawn(p2, 20, LIVE);
+  await waitDrawn(p2, 23, LIVE);
   assert.deepEqual(samePlaces(q0, await positions(p2), 0.5), [], 'depth 2 (above 14): the other nodes keep their positions (± 0.5 px)');
   await p2.close();
   await core.setFile(P.rozpocet, swap(original(P.rozpocet), 'podklady: "[[Plán čtvrtletí]]"\n', ''));
@@ -144,12 +144,12 @@ test('fr_grp_01_ac20_live_updates_within_two_seconds', async ({ page, browser })
 
 test('fr_grp_01_ac21_selected_node_removed_clears_selection', async ({ page }) => {
   const core = await openGraph(page, P.plan, { graph: { depth: 2 } });
-  await waitDrawn(page, 19);
+  await waitDrawn(page, 21);
   await clickNode(page, P.shrnuti);
   await must(previewOf(page, P.shrnuti), 'Shrnutí previewed');
   await core.renameFile(P.shrnuti, '.trash/Pages/Shrnutí.md');
-  const k = await waitDrawn(page, 15, LIVE);
-  assert.equal(k.length, 15, '15 objects within 2 s');
+  const k = await waitDrawn(page, 17, LIVE);
+  assert.equal(k.length, 17, '17 objects within 2 s');
   for (const gone of [P.shrnuti, P.bez, P.chybna, 'tag:archiv']) assert.ok(!k.includes(nfc(gone)), `${gone} removed`);
   assert.ok(!(await drawn(page)).some((n) => n.selected), 'no data-selected');
   for (const key of k) assert.equal(await eventually(() => opacity(page, key), (x) => x === 1, 1000), 1, `${key} at full opacity`);

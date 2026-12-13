@@ -1,5 +1,5 @@
 // Slice G2, L1: the right panel's pure model (app/ui/src/graph/panelModel.ts; docs/contracts/v1-graph.md §15.1, §15.2;
-// docs/acceptance/graph-panel.md R114…R117): the lower-depth offer of the 60 cap (FR-GRP-01 AC-32; D-1033), the R115
+// docs/acceptance/graph-panel.md R114…R117): no lower-depth offer and no Too many state since slice GT (FR-GRP-01 AC-32; D-3141, §22.3), the R115
 // states (FR-GRP-01 AC-29, AC-37, AC-38, AC-42), the trigger and footer texts (FR-GRP-01 AC-28, FR-GRP-02 AC-8) and the
 // first-paint fit (FR-GRP-01 AC-43; D-1031). Inputs are golden results (tests/fixtures/vaults/graph-golden) and the hub
 // totals of the fixture README's "Panel (G2)" table. Written from the ACs and the contract only (D-61). Modules load
@@ -27,7 +27,7 @@ afterEach(async () => {
   cat?.setCatalog?.(cat.en, 'en');
 });
 
-/** A result whose filtered walk has `total` objects (the panel never uses its nodes above 60, §15.1). */
+/** A result whose filtered walk has `total` objects (up to the hub-like result's 150 nodes). */
 function withTotal(total: number): GraphResultDto {
   const r = hubLike();
   return { ...r, nodes: r.nodes.slice(0, Math.min(total, r.nodes.length)), total, unfiltered: total, hidden: 0, truncated: false };
@@ -37,22 +37,17 @@ function withTotal(total: number): GraphResultDto {
 
 test('fr_grp_01_ac32_panel_cap_sixty_and_lower_depth_offer_lower_depth', async () => {
   const m = await panel();
-  // The fixture README's "Panel (G2)" table: totals at depth 1 / 2 / 3, centre included.
-  const cases: [string, number[], number, number | null][] = [
-    ['Rozcestník d2', [41, 161], 2, 1], ['Rozcestník d3', [41, 161, 1361], 3, 1], ['Uzel 01-a d3', [17, 21, 231], 3, 2],
-    ['Paprsek 01 d2', [5, 74], 2, 1], ['Paprsek 01 d3', [5, 74, 192], 3, 1], ['Široký d1', [161], 1, null], ['Široký d2', [161, 241], 2, null],
-    ['a lower depth of exactly 60 fits', [60, 61], 2, 1], ['61 at every lower depth', [61, 62, 70], 3, null], ['depth 1 never offers', [70], 1, null],
-  ];
-  for (const [what, totals, depth, want] of cases) {
-    assert.equal(m.lowerDepthOffer(totals, depth, 60), want, `${what}: lowerDepthOffer(${JSON.stringify(totals)}, ${depth}, 60) = ${want} (D-1033)`);
-  }
+  // Slice GT (D-3141; v1-graph §22.3): the panel draws every object up to 1,000, so the 60 cap and its offer are gone.
+  assert.equal(m.lowerDepthOffer, undefined, 'panelModel.lowerDepthOffer is gone');
+  assert.equal(m.PANEL_CAP, undefined, 'panelModel.PANEL_CAP is gone');
 });
 
 test('fr_grp_01_ac32_panel_cap_sixty_and_lower_depth_offer_sixty_is_drawn', async () => {
   const m = await panel();
-  const at = (r: GraphResultDto) => m.panelState({ path: 'Pages/Hub/Rozcestník.md', error: null, waiting: false, result: r, cap: 60 });
-  assert.equal(at(withTotal(60)), 'graph', 'exactly 60 objects are drawn: no Too many state, no offer (R116 rule 1)');
-  assert.equal(at(withTotal(61)), 'tooMany', '61 objects: Too many (D-912)');
+  const at = (r: GraphResultDto) => m.panelState({ path: 'Pages/Hub/Rozcestník.md', error: null, waiting: false, result: r, cap: 1000 });
+  assert.equal(at(withTotal(60)), 'graph', '60 objects are drawn');
+  for (const n of [61, 161, 1000]) assert.equal(at(withTotal(n)), 'graph', `${n} objects are drawn: no Too many state (D-3141)`);
+  assert.equal(at({ ...withTotal(1361), truncated: true }), 'graph', '1,361 objects: the graph with the line, no Too many state (R262)');
   assert.equal(at(withTotal(41)), 'graph', 'Rozcestník at depth 1 (41): the graph');
 });
 
@@ -60,13 +55,13 @@ test('fr_grp_01_ac32_panel_cap_sixty_and_lower_depth_offer_sixty_is_drawn', asyn
 
 test('fr_grp_01_ac29_panel_graph_on_each_route_no_file_state', async () => {
   const m = await panel();
-  assert.equal(m.panelState({ path: null, error: null, waiting: false, result: null, cap: 60 }), 'noFile', 'no file (new/<type>, a virtual day): No file (D-1038)');
-  assert.equal(m.panelState({ path: null, error: null, waiting: true, result: scenario('plan-d1'), cap: 60 }), 'noFile', 'No file wins over a stale result');
+  assert.equal(m.panelState({ path: null, error: null, waiting: false, result: null, cap: 1000 }), 'noFile', 'no file (new/<type>, a virtual day): No file (D-1038)');
+  assert.equal(m.panelState({ path: null, error: null, waiting: true, result: scenario('plan-d1'), cap: 1000 }), 'noFile', 'No file wins over a stale result');
 });
 
 test('fr_grp_01_ac37_panel_no_links_and_all_hidden_state', async () => {
   const m = await panel();
-  const st = (r: GraphResultDto) => m.panelState({ path: 'Pages/Plán čtvrtletí.md', error: null, waiting: false, result: r, cap: 60 });
+  const st = (r: GraphResultDto) => m.panelState({ path: 'Pages/Plán čtvrtletí.md', error: null, waiting: false, result: r, cap: 1000 });
   assert.equal(st(scenario('osamela-d1')), 'noLinks', 'Osamělá (no edge of any kind): No links');
   assert.equal(st(scenario('plan-h-types-none-d1')), 'allHidden', 'Plán with `None`: All hidden (the filters leave only the centre)');
   // Slice GR-1 (D-2831, D-2845): no kinds filter, so no `every kind off` scenario; only the type filter hides all.
@@ -77,15 +72,15 @@ test('fr_grp_01_ac37_panel_no_links_and_all_hidden_state', async () => {
 test('fr_grp_01_ac38_panel_loading_after_300_ms_and_while_indexing_state', async () => {
   const m = await panel();
   const p = 'Pages/Plán čtvrtletí.md';
-  assert.equal(m.panelState({ path: p, error: null, waiting: true, result: null, cap: 60 }), 'loading', 'no answer 300 ms after the request: Loading');
-  assert.equal(m.panelState({ path: p, error: 'NotReady', waiting: false, result: null, cap: 60 }), 'loading', 'the index isn\'t ready: Loading (D-990)');
+  assert.equal(m.panelState({ path: p, error: null, waiting: true, result: null, cap: 1000 }), 'loading', 'no answer 300 ms after the request: Loading');
+  assert.equal(m.panelState({ path: p, error: 'NotReady', waiting: false, result: null, cap: 1000 }), 'loading', 'the index isn\'t ready: Loading (D-990)');
 });
 
 test('fr_grp_01_ac42_panel_when_the_page_file_is_deleted_state', async () => {
   const m = await panel();
   const p = 'Pages/Plán čtvrtletí.md';
-  assert.equal(m.panelState({ path: p, error: 'CentreInTrash', waiting: false, result: scenario('plan-d1'), cap: 60 }), 'deleted', 'CentreInTrash: Deleted (D-1039)');
-  assert.equal(m.panelState({ path: p, error: 'CentreNotFound', waiting: false, result: null, cap: 60 }), 'deleted', 'CentreNotFound: Deleted');
+  assert.equal(m.panelState({ path: p, error: 'CentreInTrash', waiting: false, result: scenario('plan-d1'), cap: 1000 }), 'deleted', 'CentreInTrash: Deleted (D-1039)');
+  assert.equal(m.panelState({ path: p, error: 'CentreNotFound', waiting: false, result: null, cap: 1000 }), 'deleted', 'CentreNotFound: Deleted');
 });
 
 // ------------------------------------------------------------------------------------------------ texts (R117)
@@ -93,7 +88,7 @@ test('fr_grp_01_ac42_panel_when_the_page_file_is_deleted_state', async () => {
 test('fr_grp_01_ac28_panel_graph_tab_on_a_note_footer_text', async () => {
   const m = await panel();
   assert.equal(m.footerText(10), '10 objects · click a node to preview', 'Plán at depth 1');
-  assert.equal(m.footerText(19), '19 objects · click a node to preview', 'Plán at depth 2');
+  assert.equal(m.footerText(21), '21 objects · click a node to preview', 'Plán at depth 2');
   assert.equal(m.footerText(1), '1 object · click a node to preview', 'the singular (D-133)');
 });
 

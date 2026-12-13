@@ -89,43 +89,46 @@ System types come from `new-empty` (Page `file-text` gray, Task `check-square` b
 
 ## Expected walks (every type and kind visible)
 
-Nodes include the centre. Tag nodes and Daily Notes are leaves (D-903); the centre is walked whatever its type (D-974).
+Nodes include the centre. The walk goes through tags, also tags without a file (D-3140); Daily Notes are leaves (D-903); the centre is walked whatever its type (D-974).
 
 | Centre | Depth 1 | Depth 2 | Depth 3 |
 | --- | --- | --- | --- |
-| Plán | **10 nodes, 11 edges** (E1–E9, E12, E16): Rozpočet, Zápis, Shrnutí, Graf, Úkol, Den, #účty, #nápad, Recept | **19 nodes, 21 edges** (+ Jana, Výdaje, #finance, Petr, Smlouva, #cestování, #archiv, Bez hlavičky, Chybná; + E10, E11, E13, E14, E15, E17, E18, E21, E22, E27) | **22 nodes, 25 edges** (+ Beta, #zdraví, Výlet; + E19, E20, E25, E26). Never reached: Nákup (only through Den), Faktury (only through #účty), Osamělá |
+| Plán | **10 nodes, 11 edges** (E1–E9, E12, E16): Rozpočet, Zápis, Shrnutí, Graf, Úkol, Den, #účty, #nápad, Recept | **21 nodes, 24 edges** (+ Jana, Výdaje, #finance, Petr, Smlouva, #cestování, #archiv, Bez hlavičky, Chybná, Faktury (through #účty), Výlet (through #nápad); + E10, E11, E13, E14, E15, E17, E18, E21, E22, E24, E25, E26, E27) | **23 nodes, 26 edges** (+ Beta, #zdraví; + E19, E20). Never reached: Nákup (only through Den), Osamělá |
 | #účty (`Tags/Účty.md`) | 4 nodes, 4 edges (E1, E7, E12, E24): Plán, Rozpočet, Faktury | 14 nodes, 16 edges (+ Zápis, Shrnutí, Graf, Úkol, Den, #nápad, Recept, Jana, Výdaje, #finance; edges E1–E14, E16, E24) | — |
 | Den | 3 nodes, 2 edges (E6, E23): Plán, Nákup | 11 nodes, 12 edges (+ Rozpočet, Zápis, Shrnutí, Graf, Úkol, #účty, #nápad, Recept; E1–E9, E12, E16, E23) | — |
-| Faktury | 2 nodes (#účty), 1 edge (E24, style link) | 2 nodes, 1 edge (#účty is a leaf) | 2 nodes |
+| Faktury | 2 nodes (#účty), 1 edge (E24, style link) | 4 nodes, 4 edges (+ Plán, Rozpočet; + E1, E7, E12) | 14 nodes, 16 edges (+ Zápis, Shrnutí, Graf, Úkol, Den, #nápad, Recept, Jana, Výdaje, #finance; edges E1–E14, E16, E24) |
 | Graf | 2 nodes (Plán), 1 edge (E4) | — | — |
 | Jana | 4 nodes, 4 edges (E10, E14, E16, E19): Rozpočet, Zápis, Beta | — | — |
 | Rozpočet | 7 nodes (Plán, Jana, Výdaje, #účty, #finance, Zápis) | — | — |
-| Výlet | 3 nodes, 2 edges (E25, E26): Petr, #nápad | 5 nodes, 4 edges (+ Zápis, #zdraví; + E15, E20) | — |
+| Výlet | 3 nodes, 2 edges (E25, E26): Petr, #nápad | 6 nodes, 6 edges (+ Zápis, #zdraví, Plán (through #nápad); + E2, E8, E15, E20) | 16 nodes, 19 edges (+ Rozpočet, Jana, Smlouva, #cestování, Shrnutí, Graf, Úkol, Den, #účty, Recept; + E1, E3–E7, E9, E10, E12, E14, E16–E18) |
 | Osamělá | 1 node, 0 edges: **No links yet** | 1 | 1 |
 
-**Depth of each node from Plán:** 1: Rozpočet, Zápis, Shrnutí, Graf, Úkol, Den, #účty, #nápad, Recept; 2: Jana, Výdaje, #finance, Petr, Smlouva, #cestování, #archiv, Bez hlavičky, Chybná; 3: Beta, #zdraví, Výlet.
+**Depth of each node from Plán:** 1: Rozpočet, Zápis, Shrnutí, Graf, Úkol, Den, #účty, #nápad, Recept; 2: Jana, Výdaje, #finance, Petr, Smlouva, #cestování, #archiv, Bez hlavičky, Chybná, Faktury, Výlet; 3: Beta, #zdraví.
 
 **Type counts from Plán** (legend, unfiltered, centre included; order of D-977: Pages, Tasks, Quick Notes, Daily Notes, Cesty, Osoby, Projekty, Schůzky, Images, PDFs, Tags, recept):
 
 | Depth | Counts | Sum |
 | --- | --- | --- |
 | 1 | 2, 1, 0, 1, 0, 0, 1, 1, 1, 0, 2, 1 | 10 |
-| 2 | 5, 1, 0, 1, 0, 2, 1, 1, 1, 1, 5, 1 | 19 |
-| 3 | 5, 1, 1, 1, 0, 2, 2, 1, 1, 1, 6, 1 | 22 |
+| 2 | 6, 1, 1, 1, 0, 2, 1, 1, 1, 1, 5, 1 | 21 |
+| 3 | 6, 1, 1, 1, 0, 2, 2, 1, 1, 1, 6, 1 | 23 |
 
 ## Filter scenarios from Plán (D-904; `hidden` per D-976)
 
 | # | Filter | Depth | Drawn | Edges | Hidden |
 | --- | --- | --- | --- | --- | --- |
 | a | Tags type off | 1 | 8: Plán, Rozpočet, Zápis, Shrnutí, Graf, Úkol, Den, Recept | 8 (E1–E6, E9, E16) | 2 |
-| b | Tags type off | 2 | 14: (a) + Jana, Výdaje, Petr, Smlouva, Bez hlavičky, Chybná | 15 (E1–E6, E9, E10, E11, E14, E15, E16, E17, E22, E27) | 5 |
-| c | Projekty off | 2 | 16: Plán, Zápis, Shrnutí, Graf, Úkol, Den, #účty, #nápad, Recept, Jana, Petr, Smlouva, #cestování, #archiv, Bez hlavičky, Chybná (Výdaje and #finance are cut off behind Rozpočet) | 15 (E2–E9, E14, E15, E17, E18, E21, E22, E27) | 3 |
+| b | Tags type off | 2 | 14: (a) + Jana, Výdaje, Petr, Smlouva, Bez hlavičky, Chybná | 15 (E1–E6, E9, E10, E11, E14, E15, E16, E17, E22, E27) | 7 |
+| b3 | Tags type off | 3 | 16: (b) + Výlet (through Petr), Beta | 17 ((b) + E19, E25) | 7 |
+| c | Projekty off | 2 | 18: Plán, Zápis, Shrnutí, Graf, Úkol, Den, #účty, #nápad, Recept, Jana, Petr, Smlouva, #cestování, #archiv, Bez hlavičky, Chybná, Faktury, Výlet (Výdaje and #finance are cut off behind Rozpočet) | 18 (E2–E9, E14, E15, E17, E18, E21, E22, E24–E27) | 3 |
 | g | Pages off | 1 | 9: all of depth 1 but Shrnutí (Plán stays: the centre is always drawn) | 10 (E1, E2, E4–E9, E12, E16) | 1 |
-| h | Types `None` | 1 / 2 | 1: Plán | 0 | 9 / 18 |
+| h | Types `None` | 1 / 2 | 1: Plán | 0 | 9 / 20 |
+
+Faktury with the Tags type off draws itself alone at every depth: 1, 3, 13 hidden.
 
 ## Hub (generated at runtime, never committed)
 
-The cap criteria (FR-GRP-01 AC-9, AC-15…AC-18, FR-GRP-07 AC-2, NFR-PERF-11 AC-2, FR-SYN-06 AC-38) need more than 150 nodes. Following the previews fixture's `Pages/Dlouhá.md`, the tests that need it write these 1,362 files into the temporary copy before indexing; the rest of the fixture doesn't link to them, so no other count changes. Every file is
+The cap criteria (FR-GRP-01 AC-9, AC-15…AC-18, FR-GRP-07 AC-2, NFR-PERF-11 AC-2, FR-SYN-06 AC-38) need more than 150 nodes (since slice GT more than 1,000 for the cap itself, D-3141). Following the previews fixture's `Pages/Dlouhá.md`, the tests that need it write these 1,362 files into the temporary copy before indexing; the rest of the fixture doesn't link to them, so no other count changes. Every file is
 
 ```
 ---
@@ -150,15 +153,15 @@ modified: 2026-10-01T09:00:00+02:00
 
 **Degrees:** Rozcestník 40; Paprsek 4; Uzel NN-a / NN-b 16; Uzel NN-c 1; List NN-a-01, -a-02, -b-01, -b-02 2 (Uzel and Široký); other Lists 1; Široký 160.
 
-**Expected (R111, D-978):**
+**Expected (R111, D-978, with the cap of 1,000 of D-3141):**
 
 | Centre | Depth | Total | Drawn | Edges drawn | Notes |
 | --- | --- | --- | --- | --- | --- |
 | Rozcestník | 1 | 41 | 41 | 40 | labels shown (≤ 60) |
-| Rozcestník | 2 | 161 | 150: centre, 40 Paprsek, 80 Uzel a/b, Uzel 01-c…29-c | 149 | dropped: Uzel 30-c…40-c (11); `Show all` → 161 nodes, 160 edges |
-| Rozcestník | 3 | 1,361 | 150 (the same set as depth 2) | 149 | above 1,000: no `Show all`; `Depth 2 · 161` |
-| Široký | 1 | 161 | 161 (depth 1 is never cut) | 160 | no banner, labels hidden |
-| Široký | 2 | 241 (+ 80 Uzel a/b) | 161 | 160 | banner, `Depth 1 · 161`, `Show all` → 241 |
+| Rozcestník | 2 | 161 | 161: centre, 40 Paprsek, 120 Uzel | 160 | no line |
+| Rozcestník | 3 | 1,361 | 1,000: the 161 of depth 2 and 839 List: the 160 of degree 2 (List NN-a-01, -a-02, -b-01, -b-02), then 679 of degree 1 by path, List 01-a-03 … List 27-a-05 | 999 | `Showing 1,000 of 1,361 · most connected first`; `Depth 2 · 161` |
+| Široký | 1 | 161 | 161 (depth 1 is never cut) | 160 | no line, labels hidden |
+| Široký | 2 | 241 (+ 80 Uzel a/b) | 241 | 320 | no line |
 | Paprsek 01 | 1 | 5 | 5: Rozcestník (large), Uzel 01-a, 01-b (medium), Uzel 01-c (small) | 4 | size steps |
 | List 01-a-01 | 1 | 3 | 3: Uzel 01-a (medium), Široký (large) | 2 | size steps |
 
@@ -166,16 +169,16 @@ modified: 2026-10-01T09:00:00+02:00
 
 ## Panel (G2, `docs/acceptance/graph-panel.md`)
 
-No new file: the panel uses the objects, edges, filter scenarios and hub above. Its own expectations (cap 60, R116;
-the lower depth is the deepest one whose total is ≤ 60, D-1033; totals include the centre):
+No new file: the panel uses the objects, edges, filter scenarios and hub above. Since slice GT it draws up to 1,000 objects
+like the full view (D-3141; before, at most 60); totals include the centre:
 
 | Centre | Totals at depth 1 / 2 / 3 | Panel shows |
 | --- | --- | --- |
-| Plán | 10 / 19 / 22 | the graph at every depth (labels shown) |
-| Rozcestník | 41 / 161 / 1,361 | depth 1: 41 nodes, 40 edges; depth 2 and 3: Too many, `Depth 1 · 41` |
-| Uzel 01-a | 17 / 21 / 231 | depth 1: 17 nodes (Paprsek 01, List 01-a-01…15); depth 2: 21 nodes, 21 edges (+ Rozcestník, Uzel 01-b, Uzel 01-c, Široký); depth 3: Too many, `Depth 2 · 21` |
-| Paprsek 01 | 5 / 74 / 192 | depth 1: 5 nodes; depth 2 (+ Paprsek 02…40, List 01-a-*, List 01-b-*): Too many, `Depth 1 · 5`; depth 3 (+ Uzel 02…40-a/b/c, Široký): Too many, `Depth 1 · 5` |
-| Široký | 161 / 241 / — | depth 1: Too many, no lower depth, only `Open full view` |
+| Plán | 10 / 21 / 23 | the graph at every depth (labels shown) |
+| Rozcestník | 41 / 161 / 1,361 | depth 1: 41 nodes, 40 edges; depth 2: 161 nodes, 160 edges; depth 3: 1,000 nodes, the line and `Depth 2 · 161` |
+| Uzel 01-a | 17 / 21 / 231 | depth 1: 17 nodes (Paprsek 01, List 01-a-01…15); depth 2: 21 nodes, 21 edges (+ Rozcestník, Uzel 01-b, Uzel 01-c, Široký); depth 3: 231 nodes |
+| Paprsek 01 | 5 / 74 / 192 | depth 1: 5 nodes; depth 2 (+ Paprsek 02…40, List 01-a-*, List 01-b-*): 74 nodes; depth 3 (+ Uzel 02…40-a/b/c, Široký): 192 nodes |
+| Široký | 161 / 241 / — | depth 1: 161 nodes, 160 edges; depth 2: 241 nodes |
 
 Uzel 01-a at depth 3: 39 Paprsek (through Rozcestník) + 15 List 01-b-* (through Uzel 01-b) + 158 Lists through Široký
 (160 minus List 01-a-01, -02), of which List 01-b-01, -02 are already counted: 21 + 39 + 15 + 156 = 231.

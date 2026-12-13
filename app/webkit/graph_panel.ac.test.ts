@@ -24,7 +24,7 @@ import {
 import {
   FILTERS_NOTE, GP, P, VIEWPORT, anyLowerBtn, backlinksTab, chooseDepth, closePopover, ctxPanel, footerIs,
   footerText, graphOpenKeys, graphPanel, graphTab, lowerBtn, navCount, nodeGeometry, noteRoute, openFullBtn, openPanel, openPopover,
-  panelStored, panelText, pAll, pCanvas, pNone, popover, pSizeBox, pTypeBox, pTypes, requests, searchOpen, startPanel, stateOpenFull, stepOverSearch,
+  panelStored, panelText, pAll, pCanvas, pNone, popover, pSizeBox, pTypeBox, pTypes, requests, searchOpen, startPanel, stepOverSearch,
   lessBtn, moreBtn, tagRoute, trigger, triggerIs, triggerText, uiSetCount,
 } from './graph-panel-helpers';
 
@@ -74,7 +74,7 @@ test('fr_grp_01_ac28_panel_graph_tab_on_a_note', async ({ page }) => {
   assert.equal(await footerText(page), '10 objects · click a node to preview', 'the footer');
   // Slice GR-1 (graph.md part four, FR-GRP-01 AC-28 changed): labels per R243 (D-2836), the request without hiddenKinds (D-2845).
   await labelsPerR243(page, P.plan, 'Plán at depth 1');
-  assert.deepEqual(await lastRawReq(core), { centre: nfc(P.plan), depth: 1, hiddenTypes: [], cap: 60, showAll: false }, 'the request (§15.1, D-2845)');
+  assert.deepEqual(await lastRawReq(core), { centre: nfc(P.plan), depth: 1, hiddenTypes: [], cap: 1000, showAll: false }, 'the request (§15.1, D-2845)');
   assert.equal(await navCount(core), navBase, 'showing it calls nav_opened zero times');
 });
 
@@ -160,7 +160,7 @@ test('fr_grp_01_ac30_panel_centre_follows_navigation', async ({ page }) => {
   await chooseDepth(page, 2);
   await closePopover(page);
   await stepOverSearch(page, 'back'); // D-1348: over the Search entry Rozpočet was opened from
-  assert.equal((await waitIn(page, 19, LIVE)).length, 19, 'Back: Plán at the panel\'s depth 2 (D-906)');
+  assert.equal((await waitIn(page, 21, LIVE)).length, 21, 'Back: Plán at the panel\'s depth 2 (D-906)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-31
@@ -172,10 +172,10 @@ test('fr_grp_01_ac31_panel_depth_default_and_remembered', async ({ page }) => {
   // GP (FR-GRP-01 AC-31 changed, D-2911): the stepper sets the depth; the popover holds no `Depth` radiogroup.
   assert.equal(await popover(page).getByRole('radiogroup').count(), 0, 'no `Depth` radiogroup in the popover');
   const n0 = await uiSetCount(core);
-  await chooseDepth(page, 2, 19);
-  assert.equal((await drawnEdges(page, GP(page))).length, 21, '21 edges at depth 2');
+  await chooseDepth(page, 2, 21);
+  assert.equal((await drawnEdges(page, GP(page))).length, 24, '24 edges at depth 2');
   assert.ok(await triggerIs(page, 'Depth 2'), `trigger: ${await triggerText(page)}`);
-  assert.equal(await footerText(page), '19 objects · click a node to preview', 'footer');
+  assert.equal(await footerText(page), '21 objects · click a node to preview', 'footer');
   await sleep(300);
   assert.equal((await uiSetCount(core)) - n0, 1, 'one ui_state_set for the change');
   assert.equal((await panelStored(core))?.depth, 2, 'vaults[<vault>].graph.panel.depth = 2');
@@ -186,7 +186,7 @@ test('fr_grp_01_ac31_panel_depth_default_and_remembered', async ({ page }) => {
   const r = await eventually(() => lastReq(core), (x) => x?.centre === nfc(P.rozpocet), 3000);
   assert.equal(r?.depth, 2, 'its request has depth 2');
   await stepOverSearch(page, 'back'); // D-1348: over the Search entry Rozpočet was opened from
-  await waitIn(page, 19, LIVE);
+  await waitIn(page, 21, LIVE);
   await click(backlinksTab(page), 'tab "Backlinks"');
   await runCommand(page, 'Open graph');
   await must(graphHeading(page), 'the full view from the palette', 5000);
@@ -195,8 +195,8 @@ test('fr_grp_01_ac31_panel_depth_default_and_remembered', async ({ page }) => {
 
 test('fr_grp_01_ac31_panel_depth_default_and_remembered_depth_three', async ({ page }) => {
   await openPanel(page, P.plan);
-  await chooseDepth(page, 3, 22);
-  assert.equal((await drawnEdges(page, GP(page))).length, 25, 'depth 3: 25 edges');
+  await chooseDepth(page, 3, 23);
+  assert.equal((await drawnEdges(page, GP(page))).length, 26, 'depth 3: 26 edges');
 });
 
 for (const bad of [7, 'dva', null, 0]) {
@@ -211,6 +211,13 @@ for (const bad of [7, 'dva', null, 0]) {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-32, AC-33
 
+// Slice GT (R262, D-3141; graph-panel.md AC-32, AC-33 changed): the panel draws every object up to 1,000, with no
+// `Too many to show here` and no offer below 1,000. The test names keep their AC's old words.
+const noTooMany = async (page: Page, what: string) => {
+  assert.equal(await GP(page).getByText('Too many to show here', { exact: true }).count(), 0, `${what}: no \`Too many to show here\``);
+  assert.equal(await anyLowerBtn(page).count(), 0, `${what}: no offer`);
+};
+
 test('fr_grp_01_ac32_panel_cap_sixty_and_lower_depth_offer', async ({ page }) => {
   const core = await openPanel(page, P.rozcestnik, { vault: graphVault({ hub: true }) });
   assert.equal((await waitIn(page, 41, 8000)).length, 41, 'depth 1: all 41 nodes');
@@ -218,52 +225,48 @@ test('fr_grp_01_ac32_panel_cap_sixty_and_lower_depth_offer', async ({ page }) =>
   await labelsPerR243(page, P.rozcestnik, 'Rozcestník at depth 1'); // D-2832, D-2836: labels per R243, not each one
   await chooseDepth(page, 2);
   await closePopover(page);
-  await must(GP(page).getByText('Too many to show here', { exact: true }), 'Too many (R115)', 5000);
-  assert.equal(await eventually(async () => (await drawn(page, GP(page))).length, (n) => n === 0, 2000), 0, 'nothing drawn');
-  assert.ok((await panelText(page)).includes('161 objects at depth 2'), `\`161 objects at depth 2\`: ${await panelText(page)}`);
-  await must(lowerBtn(page, 1, 41), '`Depth 1 · 41`');
-  await must(stateOpenFull(page), '`Open full view`');
-  assert.equal(await footerText(page, 300), '', 'no footer');
+  assert.equal((await waitIn(page, 161, 8000)).length, 161, 'depth 2: all 161 nodes');
+  assert.equal((await drawnEdges(page, GP(page))).length, 160, '160 edges');
+  await noTooMany(page, 'depth 2');
+  assert.equal(await footerText(page), '161 objects · click a node to preview', 'the footer');
   const r = await lastReq(core);
-  assert.deepEqual([r?.depth, r?.cap, r?.showAll], [2, 60, false], 'the request had cap 60');
+  assert.deepEqual([r?.depth, r?.cap, r?.showAll], [2, 1000, false], 'the request had cap 1,000');
   await chooseDepth(page, 3);
   await closePopover(page);
-  assert.ok(await eventually(() => panelText(page), (t) => t.includes('1,361 objects at depth 3'), 5000).then((t) => t.includes('1,361 objects at depth 3')), '`1,361 objects at depth 3`');
-  await must(lowerBtn(page, 1, 41), 'still `Depth 1 · 41` (depth 2 doesn\'t fit either, D-1033)');
+  assert.equal((await waitIn(page, 1000, 10_000)).length, 1000, 'depth 3: 1,000 of 1,361');
+  await must(lowerBtn(page, 2, 161), '`Depth 2 · 161`');
   assert.equal(await anyLowerBtn(page).count(), 1, 'one offer');
 });
 
-for (const [path, depth, text, offer] of [
-  ['Pages/Hub/Uzel 01-a.md', 3, '231 objects at depth 3', [2, 21]],
-  ['Pages/Hub/Paprsek 01.md', 2, '74 objects at depth 2', [1, 5]],
-  [P.siroky, 1, '161 objects at depth 1', null],
+for (const [path, depth, nodes, edges] of [
+  ['Pages/Hub/Uzel 01-a.md', 3, 231, 233],
+  ['Pages/Hub/Paprsek 01.md', 2, 74, 73],
+  [P.siroky, 1, 161, 160],
 ] as const) {
   test(`fr_grp_01_ac32_panel_cap_sixty_and_lower_depth_offer_${path.replace(/[^a-z0-9]+/gi, '_')}`, async ({ page }) => {
     await openPanel(page, path, { vault: graphVault({ hub: true }), panel: { depth } });
-    await must(GP(page).getByText('Too many to show here', { exact: true }), `${path} at depth ${depth}: Too many`, 8000);
-    assert.ok((await panelText(page)).includes(text), `${text}: ${await panelText(page)}`);
-    if (offer) await must(lowerBtn(page, offer[0], offer[1]), `\`Depth ${offer[0]} · ${offer[1]}\``);
-    else assert.equal(await anyLowerBtn(page).count(), 0, 'no lower depth fits: no offer');
-    await must(stateOpenFull(page), '`Open full view`');
+    assert.equal((await waitIn(page, nodes, 8000)).length, nodes, `${path} at depth ${depth}: ${nodes} nodes`);
+    assert.equal((await drawnEdges(page, GP(page))).length, edges, `${edges} edges`);
+    await noTooMany(page, path);
   });
 }
 
 test('fr_grp_01_ac33_panel_offer_lower_depth_and_full_view', async ({ page, browser }) => {
   const vault = graphVault({ hub: true });
-  const core = await openPanel(page, 'Pages/Hub/Uzel 01-a.md', { vault, panel: { depth: 3 } });
-  await click(lowerBtn(page, 2, 21), '`Depth 2 · 21`', 8000);
-  assert.equal((await waitIn(page, 21, 5000)).length, 21, '21 nodes');
-  assert.equal((await drawnEdges(page, GP(page))).length, 21, '21 edges');
+  const core = await openPanel(page, P.rozcestnik, { vault, panel: { depth: 3 } });
+  await click(lowerBtn(page, 2, 161), '`Depth 2 · 161`', 10_000);
+  assert.equal((await waitIn(page, 161, 5000)).length, 161, '161 nodes');
+  assert.equal((await drawnEdges(page, GP(page))).length, 160, '160 edges');
   assert.equal(await eventually(async () => (await panelStored(core))?.depth, (d) => d === 2, 2000), 2, 'graph.panel.depth: 2 stored');
   const p2 = await browser.newPage();
   const c2 = await openPanel(p2, P.rozcestnik, { vault, panel: { depth: 2 } });
-  await click(stateOpenFull(p2), '`Open full view`', 8000);
+  await click(openFullBtn(p2), '`Open full view`', 8000);
   assert.ok(await routeReady(c2, `graph/${nfc(P.rozcestnik)}`, 6000), 'graph/Pages/Hub/Rozcestník.md');
-  assert.ok(await headingIs(p2, 'Local graph of Rozcestník · 150 of 161 objects', 6000), `at depth 2, G1's 150-node view: ${await headingText(p2)}`);
+  assert.ok(await headingIs(p2, 'Local graph of Rozcestník · 161 objects', 6000), `at depth 2, every object: ${await headingText(p2)}`);
   assert.equal(await pressed(depthBtn(p2, 2)), 'true', 'depth 2 pressed');
   await p2.keyboard.press('Meta+BracketLeft');
   assert.equal(await eventually(() => mainName(p2), (n) => n === 'Rozcestník', 4000), 'Rozcestník', 'Back: the note (a new history entry)');
-  await must(GP(p2).getByText('Too many to show here', { exact: true }), 'the panel on Graph at depth 2 with Too many', 5000);
+  assert.equal((await waitIn(p2, 161, 5000)).length, 161, 'the panel on Graph at depth 2 with its 161 nodes');
   assert.equal(await triggerText(p2), 'Depth 2', 'depth 2');
   await p2.close();
 });
@@ -288,7 +291,7 @@ test('fr_grp_01_ac34_panel_to_full_view_takes_depth_not_filters', async ({ page 
   await click(GP(page).getByRole('button', { name: `Open full view (${keys})`, exact: true }), `\`Open full view (${keys})\` (rendered from the registry)`);
   assert.ok(await routeReady(core, `graph/${nfc(P.plan)}`, 5000), 'graph/Pages/Plán čtvrtletí.md');
   assert.equal(await pressed(depthBtn(page, 2)), 'true', '`2` pressed: the panel\'s depth');
-  assert.ok(await headingIs(page, 'Local graph of Plán čtvrtletí · 19 objects', 4000), `19 objects: ${await headingText(page)}`);
+  assert.ok(await headingIs(page, 'Local graph of Plán čtvrtletí · 21 objects', 4000), `21 objects: ${await headingText(page)}`);
   assert.equal(await checked(typeBox(page, 'Tags')), true, 'Tags visible: the panel\'s filters are not copied');
   await sleep(300);
   assert.equal((await fullState(core))?.depth, 1, 'graph.full.depth stays 1 (D-1037)');
@@ -301,7 +304,7 @@ test('fr_grp_01_ac34_panel_to_full_view_takes_depth_not_filters', async ({ page 
   assert.deepEqual(await selectedIn(page), [], 'nothing selected');
   assert.deepEqual(await eventually(() => caret(page), (c) => JSON.stringify(c) === JSON.stringify(c0), 2000), c0, 'its caret is restored');
   await page.keyboard.press('Meta+BracketRight');
-  assert.ok(await headingIs(page, 'Local graph of Plán čtvrtletí · 19 objects', 4000), 'Forward: the full view at depth 2 again');
+  assert.ok(await headingIs(page, 'Local graph of Plán čtvrtletí · 21 objects', 4000), 'Forward: the full view at depth 2 again');
   assert.equal(await pressed(depthBtn(page, 2)), 'true', 'depth 2 on that entry');
   await page.keyboard.press('Meta+BracketLeft');
   await eventually(() => mainName(page), (n) => n === 'Plán čtvrtletí', 4000);
@@ -365,7 +368,7 @@ test('fr_grp_01_ac35_panel_selection_handed_to_the_full_view_hidden_there', asyn
 
 test('fr_grp_01_ac36_cmd_shift_g_uses_the_panel_when_it_shows_the_graph', async ({ page }) => {
   const core = await openPanel(page, P.plan, { panel: { depth: 2 }, full: { depth: 1 } });
-  await waitIn(page, 19);
+  await waitIn(page, 21);
   const back = async () => {
     await page.keyboard.press('Meta+BracketLeft');
     assert.equal(await eventually(() => mainName(page), (n) => n === 'Plán čtvrtletí', 4000), 'Plán čtvrtletí', 'Back on the note');
@@ -377,7 +380,7 @@ test('fr_grp_01_ac36_cmd_shift_g_uses_the_panel_when_it_shows_the_graph', async 
   await page.keyboard.press('Meta+Shift+g');
   await opened('⌘⇧G with the panel on Graph', 2);
   await back();
-  await waitIn(page, 19, 4000);
+  await waitIn(page, 21, 4000);
   await runCommand(page, 'Open graph');
   await opened('`Open graph` with the panel on Graph', 2);
   await back();
@@ -458,7 +461,7 @@ test('fr_grp_01_ac38_panel_loading_after_300_ms_and_while_indexing', async ({ pa
   await waitIn(page, 10);
   await core.graphDelay(250);
   await page.evaluate(() => { (window as any).__loadingSeen = []; });
-  await chooseDepth(page, 2, 19);
+  await chooseDepth(page, 2, 21);
   assert.equal(await page.evaluate(() => (window as any).__loadingSeen.length), 0, 'no Loading… and no skeleton for a 250 ms answer');
   for (const reduce of ['no-preference', 'reduce'] as const) {
     await page.emulateMedia({ reducedMotion: reduce });
@@ -473,16 +476,16 @@ test('fr_grp_01_ac38_panel_loading_after_300_ms_and_while_indexing', async ({ pa
     assert.ok(first - sent >= 300 - 17, `${reduce}: loading no earlier than 300 ms after the request (± 1 frame): ${first - sent} ms`);
     assert.equal(await runningIn(page), 0, `${reduce}: no running animation while loading`);
     assert.equal(await isDisabled(trigger(page)), false, 'the trigger stays enabled');
-    assert.equal((await waitIn(page, target === 3 ? 22 : 10, 3000)).length, target === 3 ? 22 : 10, `${reduce}: replaced by the graph`);
+    assert.equal((await waitIn(page, target === 3 ? 23 : 10, 3000)).length, target === 3 ? 23 : 10, `${reduce}: replaced by the graph`);
   }
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await core.graphDelay(1500);
   await chooseDepth(page, 3);
   await must(graphPanel(page).getByRole('status').filter({ hasText: 'Loading…' }), 'loading depth 3', 2000);
   await core.graphDelay(0);
-  await chooseDepth(page, 2, 19);
+  await chooseDepth(page, 2, 21);
   await sleep(2000);
-  assert.equal((await keysIn(page)).length, 19, 'only the depth-2 answer is drawn');
+  assert.equal((await keysIn(page)).length, 21, 'only the depth-2 answer is drawn');
   assert.equal((await lastReq(core))?.depth, 2, 'the last request is depth 2');
   await closePopover(page);
   await core.graphNotReady(true);
@@ -577,8 +580,8 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels_deeper_and_narrow', asyn
   assert.equal([...title].length, 80, 'setup: an 80-character title');
   const vault = graphVault({ edit: (f) => { f['Pages/Dlouhý.md'] = `---\nid: 01JBGR0000000000000000R033\ntype: page\ntitle: ${title}\n---\nViz [[Plán čtvrtletí]].\n`; } });
   await openPanel(page, P.plan, { vault, panel: { depth: 2 } });
-  await waitIn(page, 20);
-  // Slice GR-1 (D-2832; graph.md R242, FR-GRP-01 AC-56 (2)): 20 drawn nodes are dots, sized by links (on by default):
+  await waitIn(page, 23);
+  // Slice GR-1 (D-2832; graph.md R242, FR-GRP-01 AC-56 (2)): 22 drawn nodes are dots, sized by links (on by default):
   // small 10, medium 14, large 18 (layout units).
   const DOT: Record<string, number> = { small: 10, medium: 14, large: 18 };
   const depthOf = new Map((await drawn(page, GP(page))).map((n) => [n.key, n.depth]));
@@ -593,11 +596,11 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels_deeper_and_narrow', asyn
   const p2 = await page.context().newPage();
   await p2.setViewportSize(VIEWPORT);
   await openPanel(p2, P.plan, { width: 240, panel: { depth: 3 } });
-  await waitIn(p2, 22);
+  await waitIn(p2, 23);
   const cb = (await pCanvas(p2).first().boundingBox())!;
   // GL (BP-4; D-2956, D-2966): below a 260 px canvas only the height binds; the drawing may run past the canvas's sides.
   const out = (await nodeGeometry(p2)).filter((n) => n.box.t < cb.y + 12 - 0.5 || n.box.b > cb.y + cb.height - 12 + 0.5);
-  assert.deepEqual(out.map((n) => n.key), [], 'Plán at depth 3 (22 nodes) at 240 px: every node fits the height (D-1031, D-2966)');
+  assert.deepEqual(out.map((n) => n.key), [], 'Plán at depth 3 (23 nodes) at 240 px: every node fits the height (D-1031, D-2966)');
   const sc = (await markBoxes(p2, GP(p2))).find((b) => b.k === nfc(P.plan))?.scale ?? 999;
   assert.ok(sc <= 1.005, `the scale is at most 100 % (${sc})`);
   await p2.close();
@@ -607,7 +610,7 @@ test('fr_grp_01_ac44_panel_nfd_paths_are_one_centre', async ({ page, browser }) 
   const core = await startPanel(page, `note/${NFD(P.plan)}`);
   assert.deepEqual(await eventually(() => keysIn(page), (k) => same(k, D1), 5000), D1, 'an NFD route: the same 10 nodes');
   assert.equal((await lastReq(core))?.centre, nfc(P.plan), 'the request\'s centre is NFC');
-  await chooseDepth(page, 2, 19);
+  await chooseDepth(page, 2, 21);
   await sleep(300);
   assert.deepEqual(Object.keys(((await core.uiState()) as any)?.vaults ?? {}), [nfc(VAULT_PATH)], 'the `vaults` key is the NFC vault path');
   const nfdLink = `---\nid: 01JBGR0000000000000000R030\ntype: page\ntitle: NFD odkaz\ncreated: 2026-10-28T09:00:00+01:00\nmodified: 2026-10-28T09:00:00+01:00\n---\n[[${NFD('Plán čtvrtletí')}]]\n`;
@@ -678,16 +681,16 @@ test('fr_grp_02_ac8_panel_filters_drive_the_walk', async ({ page }) => {
   // D-2937 BP-17: no hidden-objects count in the panel (D-2918); the stepper reads `Depth <d>`.
   assert.ok(await triggerIs(page, 'Depth 1'), `trigger: ${await triggerText(page)}`);
   assert.deepEqual((await lastReq(core))?.hiddenTypes, ['tag'], 'the request carries hiddenTypes ["tag"]');
-  assert.equal((await lastReq(core))?.cap, 60, 'and cap 60');
+  assert.equal((await lastReq(core))?.cap, 1000, 'and cap 1,000');
   await chooseDepth(page, 2, 14);
   assert.equal((await drawnEdges(page, GP(page))).length, 15, '15 edges');
   assert.ok(await triggerIs(page, 'Depth 2'), `trigger: ${await triggerText(page)}`); // D-2937 BP-17
   await click(pTypeBox(page, 'Tags'), 'Tags on');
   await click(pTypeBox(page, 'Projekty'), 'Projekty off');
-  assert.equal((await waitIn(page, 16)).length, 16, 'Projekty off d2: 16 nodes');
+  assert.equal((await waitIn(page, 18)).length, 18, 'Projekty off d2: 18 nodes');
   assert.ok(await triggerIs(page, 'Depth 2'), `trigger: ${await triggerText(page)}`); // D-2937 BP-17
   await click(pTypeBox(page, 'Projekty'), 'Projekty on');
-  await waitIn(page, 19);
+  await waitIn(page, 21);
   // Slice GR-1: the `Relations` and `Links` scenarios go (D-2832, D-2845; FR-GRP-02 AC-8 changed); no request carries hiddenKinds.
   assert.deepEqual(((await core.graphCalls()) as Record<string, unknown>[]).filter((r) => 'hiddenKinds' in r).length, 0, 'no request carries hiddenKinds (D-2845)');
   await chooseDepth(page, 1, 10);
@@ -871,10 +874,10 @@ test('fr_grp_05_ac5_panel_type_icons_and_colours', async ({ page }) => {
   // Slice GR-1 (D-2832, D-2834; graph.md R242, FR-GRP-05 AC-7, AC-8): above 14 drawn nodes every object node is a dot
   // filled with --type-<c> and no icon; up to 14 a tile with the type icon, fill --type-<c>-bg and border --type-<c>.
   await openPanel(page, P.plan, { panel: { depth: 3 } });
-  await waitIn(page, 22);
+  await waitIn(page, 23);
   for (const [k, , colour] of TYPE_PAINT) {
     const paint = await markPaint(page, k);
-    assert.deepEqual([paint?.shape, paint?.icon], ['dot', null], `${k}: a dot without an icon at depth 3 (22 nodes)`);
+    assert.deepEqual([paint?.shape, paint?.icon], ['dot', null], `${k}: a dot without an icon at depth 3 (23 nodes)`);
     assert.equal(paint?.fill, await tokenColour(page, `type-${colour}`), `${k}: dot fill --type-${colour}`);
   }
   const tiles = async (what: string) => {
@@ -940,7 +943,7 @@ test('fr_grp_06_ac6_panel_preview_popover_content', async ({ page }) => {
   const p2 = await page.context().newPage();
   await p2.setViewportSize(VIEWPORT);
   await openPanel(p2, P.plan, { panel: { depth: 2 } });
-  await waitIn(p2, 19);
+  await waitIn(p2, 21);
   await clickNode(p2, P.chybna, {}, GP(p2));
   const dc = await mustPreview(p2, 'Chybná hlavička', 'Chybná previews');
   assert.ok((await eventually(async () => flat(await dc.innerText()), (x) => x.includes('can\'t be read'), 3000)).includes('This note\'s properties can\'t be read.'), 'Chybná with its notice');
@@ -1048,11 +1051,11 @@ test('fr_grp_06_ac8_panel_preview_closes_and_clears_the_selection', async ({ pag
 // ------------------------------------------------------------------------------------------------ FR-GRP-07 AC-4, FR-GRP-08 AC-6
 
 test('fr_grp_07_ac4_panel_size_by_links', async ({ page, browser }) => {
-  // Slice GR-1 (D-2832; graph.md R242, FR-GRP-07 AC-5, AC-6): size by links is on by default; at depth 2 (19 nodes) the
+  // Slice GR-1 (D-2832; graph.md R242, FR-GRP-07 AC-5, AC-6): size by links is on by default; at depth 2 (21 nodes) the
   // marks are dots: the centre 16, Rozpočet and Zápis 14 (`medium`), the rest 10 (`small`); unticking makes every
   // non-centre node `default` (10 px dots) and writes only graph.panel.
   const core = await openPanel(page, P.plan, { panel: { depth: 2 } });
-  await waitIn(page, 19);
+  await waitIn(page, 21);
   await openPopover(page);
   assert.equal(await checked(pSizeBox(page)), true, 'ticked with no stored state (D-2832)');
   for (const b of await markBoxes(page, GP(page))) {
@@ -1167,9 +1170,9 @@ test('fr_syn_06_ac39_panel_graph_tour_writes_nothing', async ({ page }) => {
   await page.keyboard.press('Meta+BracketLeft');
   await searchOpen(page, 'Osamělá');
   await searchOpen(page, 'Rozcestník');
-  await chooseDepth(page, 2);
-  await click(lowerBtn(page, 1, 41), '`Depth 1 · 41`', 8000);
-  await waitIn(page, 41, 5000);
+  await chooseDepth(page, 3);
+  await click(lowerBtn(page, 2, 161), '`Depth 2 · 161`', 10_000);
+  await waitIn(page, 161, 5000);
   const sep = await must(page.getByRole('separator', { name: 'Resize panel' }), 'separator "Resize panel"');
   await sep.focus();
   await page.keyboard.press('ArrowLeft');
@@ -1178,14 +1181,14 @@ test('fr_syn_06_ac39_panel_graph_tour_writes_nothing', async ({ page }) => {
   assert.equal(JSON.stringify(await core.files()), filesBefore, 'every vault file as before');
   const odd = (await core.calls()).map((c) => c.cmd).filter((c) => !c.startsWith('plugin:') && c !== 'ui_state_set' && /write|create|trash|rename|delete|patch/.test(c));
   assert.deepEqual(odd, [], 'no write command at all');
-  assert.ok((await requests(core)).some((r) => r.cap === 60), 'the panel asked graph_neighbourhood with cap 60');
+  assert.ok((await requests(core)).some((r) => r.cap === 1000), 'the panel asked graph_neighbourhood with cap 1,000');
 });
 
 test('fr_ux_03_ac21_panel_graph_commands', async ({ page }) => {
   const core = await openPanel(page, P.plan);
   await waitIn(page, 10);
   await runCommand(page, 'Graph: Depth 2');
-  assert.equal((await waitIn(page, 19)).length, 19, '`Graph: Depth 2` sets the panel\'s depth');
+  assert.equal((await waitIn(page, 21)).length, 21, '`Graph: Depth 2` sets the panel\'s depth');
   assert.equal(await eventually(async () => (await panelStored(core))?.depth, (d) => d === 2, 2000), 2, 'stored, as the popover');
   assert.equal(await listed(page, 'Graph: Recenter'), false, '`Graph: Recenter` is not listed on a note');
   assert.equal(await listed(page, 'Show local graph'), true, '`Show local graph` is listed');

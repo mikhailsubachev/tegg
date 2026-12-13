@@ -31,8 +31,9 @@ afterEach(async () => {
 const R117: [string, string][] = [
   ['graph.panel.filters', 'Depth and filters'], // GP (R256): no graph.panel.trigger
   ['graph.panel.filtersNote', 'Remembered for the panel; the full view keeps its own.'], ['graph.panel.openFull', 'Open full view'],
-  ['graph.panel.openFullShortcut', 'Open full view ({shortcut})'], ['graph.panel.loading', 'Loading…'], ['graph.panel.tooMany', 'Too many to show here'],
-  ['graph.panel.tooManyCount', '{count} objects at depth {depth}'], ['graph.panel.noFile', 'The graph appears once this note is saved.'],
+  ['graph.panel.openFullShortcut', 'Open full view ({shortcut})'], ['graph.panel.loading', 'Loading…'],
+  // Slice GT (D-3141; v1-graph §22.3): graph.panel.tooMany and graph.panel.tooManyCount are gone.
+  ['graph.panel.noFile', 'The graph appears once this note is saved.'],
   ['graph.panel.inFullGraph', 'In full graph'], ['cmd.graph.showLocal', 'Show local graph'],
 ];
 /** R117's plural keys (D-133). */

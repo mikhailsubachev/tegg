@@ -6,21 +6,20 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import { GraphCanvas, nodeBox, type View } from '../graph/GraphCanvas';
-import { buildModel, displayTitle, type ModelNode, type NodeKey } from '../graph/graphModel';
-import { drawnOf, layoutAttrs, layoutWithInfo, sameDrawing, type Drawn, type LayoutInfo, type Point } from '../graph/layout';
+import { GRAPH_DRAWN_MAX, buildModel, displayTitle, layoutMode, type ModelNode, type NodeKey } from '../graph/graphModel';
+import { drawnOf, layoutAttrs, fitBoxes, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from '../graph/layout';
 import type { GraphRequestDto, GraphViewStateDto } from '../graph/types';
 import { useGraphQuery } from '../graph/useGraphQuery';
 import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, strings, typesAfterAll, unknownHidden, validDepth } from '../graph/viewState';
 import { Icon } from '../shell/Icon';
 import { GraphFiltersSheet, DepthGroup } from './GraphFiltersSheet';
+import { LARGE_FROM } from '../graph/room';
 import { GraphSheet } from './GraphSheet';
 import { phoneNodeName } from './graphNames';
 import { fitCamera, installGraphTouch, liftAboveSheet, zoomStep, type HitMark } from './graphTouch';
 import { PageHeading, useHeadingSlot } from './PageHeading';
 import { createPortal } from 'react-dom';
 
-/** §8.6 (D-3015): at most 60 nodes drawn on the phone. */
-const CAP = 60;
 /** §8.5 (D-3019): the zoom group sits this far above the preview sheet. */
 const ZOOM_ABOVE_SHEET = 8;
 
@@ -93,7 +92,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
     void ipc.perfMark(`route-ready:graph/${centrePath}`).catch(() => {});
   };
 
-  const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, cap: CAP, showAll: false }),
+  const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, cap: GRAPH_DRAWN_MAX, showAll: false }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [centrePath, depth, JSON.stringify(hiddenTypes)]);
   const q = useGraphQuery({ req, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null) });
@@ -119,7 +118,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const [laidInfo, setLaidInfo] = useState<LayoutInfo | null>(null);
   /** §21.12.8 (D-2992): the picture last laid out. */
   const drawn = useRef<Drawn | null>(null);
-  const boxesOf = (m: NonNullable<typeof model>) => new Map(m.nodes.map((n) => [n.key, nodeBox(n)]));
+  const boxesOf = (m: NonNullable<typeof model>, s: { width: number; height: number }) => fitBoxes(m, s, (n) => nodeBox(n));
   const absolute = (pos: Map<NodeKey, Point>, s: { width: number; height: number }) => {
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of pos) out.set(k, { x: v.x + s.width / 2, y: v.y + s.height / 2 });
@@ -135,14 +134,19 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
       return;
     }
     const json = JSON.stringify(result);
-    const markMode = model.nodes[0]?.mode ?? 'tile';
+    const markMode = layoutMode(model);
     const sizeKey = `${size.width}x${size.height}`;
     const prev = shown.current;
     // The first paint of this entry: a fresh layout, no `previous` (D-913, D-2835). A live update, a depth or filter
     // change, a rotation: the nodes that stay keep their place relative to the centre.
     const filters = JSON.stringify([hiddenTypes, sizeByLinks, depth]);
-    const keep = prev && prev.mode === markMode ? positions : undefined;
-    const { positions: abs, info } = layoutWithInfo(model, size, keep ? absolute(keep, size) : undefined, { sameDrawing: sameDrawing(drawn.current, model, size, filters) });
+    // Slice GT (R263): above LARGE_FROM nodes a new depth or filter lays out fresh and fits the camera, as the drawing's
+    // area depends on their number; so does coming back from one.
+    const large = model.nodes.length > LARGE_FROM;
+    const changed = !!prev && (prev.mode !== markMode || drawn.current?.filters !== filters);
+    const refit = !prev || prev.sizeKey !== sizeKey || (changed && (large || prev.mode.endsWith('large')));
+    const keep = prev && prev.mode === markMode && !(changed && large) ? positions : undefined;
+    const { positions: abs, info } = layoutOnArea(model, size, keep ? absolute(keep, size) : undefined, { sameDrawing: sameDrawing(drawn.current, model, size, filters) });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
@@ -151,15 +155,15 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
     drawn.current = drawnOf(model, out, size, filters);
     setPositions(out);
     setLaidInfo(info);
-    // First paint and a rotation fit the camera (D-3014, D-3026); a depth or filter change keeps it.
-    if (!prev || prev.sizeKey !== sizeKey) setView(fitCamera(abs, boxesOf(model), size));
+    // First paint and a rotation fit the camera (D-3014, D-3026); a depth or filter change keeps it up to LARGE_FROM nodes.
+    if (refit) setView(fitCamera(abs, boxesOf(model, size), size));
     if (selected && !model.nodes.some((n) => n.key === selected)) setSelected(null);
     requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); markRoute(); }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, size?.width, size?.height]);
 
   // §14.1: the camera hooks.
-  const firstCamera = (): View | null => (model && size && positions.size ? fitCamera(absolute(positions, size), boxesOf(model), size) : null);
+  const firstCamera = (): View | null => (model && size && positions.size ? fitCamera(absolute(positions, size), boxesOf(model, size), size) : null);
   graphHooks.camera = () => (size ? { ...viewRef.current, width: size.width, height: size.height } : null);
   graphHooks.first = firstCamera;
   useEffect(() => () => { graphHooks.camera = null; graphHooks.first = null; }, []);
@@ -319,7 +323,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
         {noLinks && !deleted && <p className="graph-state">{t('graph.noLinks')}</p>}
         {allHidden && !deleted && (
           <div className="graph-state">
-            <p>{t('graph.allHidden.types', { count: result!.hidden })}</p>
+            <p>{t('graph.allHidden.types', { count: result!.hidden }, fmt)}</p>
             <button type="button" data-command="phone.graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>{t('graph.showAllTypes')}</button>
           </div>
         )}

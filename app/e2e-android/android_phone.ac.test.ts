@@ -281,11 +281,9 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async () => {
     assert.ok(await menuShown(v), `${how}: back to the Menu page`);
     press();
     await sleep(1500);
-    assert.notEqual(foregroundPackage(), TEST_ID, `${how}: one more Back moves the app to the background (the launcher is in front)`);
+    assert.equal(foregroundPackage(), TEST_ID, `${how}: one more Back stays in the app (D-3154)`);
     assert.equal(pidOf(TEST_ID), pid, `${how}: the same process`);
-    resume(TEST_ID);
-    await sleep(1500);
-    assert.ok(await menuShown(v), `${how}: returning shows the Menu page`);
+    assert.ok(await menuShown(v), `${how}: still the Menu page`);
   }
   assert.deepEqual(changed(before, fileState(vault)), [], 'the vault is untouched');
 });

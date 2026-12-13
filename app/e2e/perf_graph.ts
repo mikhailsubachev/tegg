@@ -58,7 +58,7 @@ export function lastRequestToReady(log: string, from = 0): number | null {
 
 /** The vault's graph estimated from the files' text (wikilinks and embeds by title, `tags:` and inline `#tags` as tag
  *  nodes; graph-panel.md NFR-PERF-11 AC-3, D-1043): adjacency over node keys (paths, `tag:<key>`), and the leaves of
- *  the walk (tag nodes and Daily Notes, D-903). An estimate, as `mostLinked` (red-test point AP-860). */
+ *  the walk (Daily Notes, D-903; tags are walked since slice GT, D-3140). An estimate, as `mostLinked` (red-test point AP-860). */
 export function textGraph(vault: string): { adj: Map<string, Set<string>>; leaves: Set<string> } {
   const all = notes(vault);
   const byTitle = new Map(all.map((n) => [n.title, n.path]));
@@ -78,7 +78,6 @@ export function textGraph(vault: string): { adj: Map<string, Set<string>>; leave
     const hashes = [...body.matchAll(/(?:^|\s)#([\p{L}\p{N}_-]+)/gu)].map((x) => x[1]);
     for (const t of [...inline, ...listed, ...hashes].map((x) => x.trim().replace(/^"|"$/g, '').toLowerCase().normalize('NFC')).filter(Boolean)) {
       const key = `tag:${t}`;
-      leaves.add(key);
       add(n.path, key);
     }
   }
