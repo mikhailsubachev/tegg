@@ -2,7 +2,7 @@
 // embedded file (or one `#Heading` section of it) with its own base version, autosave, conflict and deleted handling
 // and undo history. Leaving it saves it; other instances of the same file reload from its writes.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { parse as parseDoc } from '@tegg/doc';
+import { embedValue, parse as parseDoc } from '@tegg/doc';
 import { mindmapUi } from '../mindmap/mount';
 import { noteTitle } from '../read/ReadView';
 import { frontmatterId, mountQueryBlock, openQueryBlockAt, ordinalAt } from '../queries/mount';
@@ -59,7 +59,8 @@ export function EmbedEditor({ node, store, getPos, title, gone = false, taskCard
       open: (target, fragment) => {
         const l = links.get(nfc(target));
         if ((l?.kind === 'daily' || l?.kind === 'date-missing') && openDate(target)) return;
-        if (l?.path) store.host?.onOpen(l.path, fragment ?? undefined);
+        if (l?.kind === 'media' && l.object) store.host?.onOpen(l.object); // a file's Image or PDF object, as in the note
+        else if (l?.path) store.host?.onOpen(l.path, fragment ?? undefined);
       },
       offer: (target, chip) => requestOffer({ from: path, target, relationTo: null, anchor: chip.dom }),
       openTag: (key) => store.host?.onTag(key),
@@ -67,7 +68,7 @@ export function EmbedEditor({ node, store, getPos, title, gone = false, taskCard
     const ui: EditorUi = {
       resolve: (target) => {
         const l = links.get(nfc(target));
-        return l ? { kind: l.kind as 'note', path: l.path, type: l.type, title: l.title } : undefined;
+        return l ? { kind: l.kind as 'note', path: l.path, type: l.type, title: l.title, object: l.object ?? null } : undefined;
       },
       unresolved: (target) => t('link.noNote', { target }),
       sourceBlock: t('editor.sourceBlock'),
@@ -80,7 +81,7 @@ export function EmbedEditor({ node, store, getPos, title, gone = false, taskCard
       hint: t('embed.empty'),
       hideBlockIds: true,
       placeholder: (kind, value) => {
-        const v = value.replace(/^!\[\[|\]\]$/g, '');
+        const v = embedValue(value);
         const name = kind === 'query' ? t('ph.query') : /\.pdf(\||#|$)/i.test(v) ? t('ph.embedPdf') : /\.[A-Za-z0-9]{1,6}(\||#|$)/.test(v) && !/\.md(\||#|$)/i.test(v) && !/\.(png|jpe?g|gif|webp|svg|heic|avif|bmp|tiff?)(\||#|$)/i.test(v) ? t('ph.embedOther') : t('ph.embedImage');
         const id = kind !== 'embed' ? kind : name === t('ph.embedPdf') ? 'embed-pdf' : name === t('ph.embedOther') ? 'embed-other' : 'embed-image';
         return { name, text: kind === 'embed' ? `${name}: ${v}` : name, id };

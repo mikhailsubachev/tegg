@@ -241,14 +241,12 @@ pub(crate) type PathMap<'a> = std::collections::HashMap<&'a str, usize>;
 
 /// A link target from the query evaluator's index read (v1-views §24.4): `to` is the index's resolution of `target`.
 pub(crate) fn query_link(objs: &[tegg_index::QueryObject], by_path: &PathMap, target: String, to: Option<&str>) -> LinkTarget {
-    let date = {
-        let bare = target.split(['|', '#']).next().unwrap_or("").trim();
-        bare.len() == 10 && chrono::NaiveDate::parse_from_str(bare, "%Y-%m-%d").is_ok()
-    };
+    let by_path_of = tegg_format::standard::is_relative(target.trim());
+    let date = tegg_format::relative::date_of(&target).is_some();
     match to.and_then(|p| by_path.get(p)).map(|&i| &objs[i]) {
         Some(x) => LinkTarget {
             target,
-            kind: if date && x.daily.is_some() { crate::LinkKind::Daily } else { crate::LinkKind::Note },
+            kind: if (date || by_path_of) && x.daily.is_some() { crate::LinkKind::Daily } else { crate::LinkKind::Note },
             path: Some(x.path.to_string()),
             title: Some(x.title.to_string()),
             r#type: Some(x.r#type.to_string()),

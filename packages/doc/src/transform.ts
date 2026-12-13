@@ -6,6 +6,8 @@ import type { Link, Nodes } from 'mdast'
 import { applyPatches, entryKeyText, formatEntry, formatKey, type Patch, type Value } from './edit.js'
 import { wikilinks } from './links.js'
 import { parse, type Doc, type FrontmatterEntry, type Range } from './parse.js'
+import { decodePath, isRelativeTarget } from './standard.js'
+import { undocs } from './undocs.js'
 import { applyInboxChange, type InboxChange } from './inbox.js'
 import { mergeInto, removeTagPatches, renameTagPatches } from './tagops.js'
 import { relinkFenceLaneOrderPatches, renameSavedQueryPatches } from './queryfence.js'
@@ -60,8 +62,18 @@ const MOVE_OPS = new Set(['map-properties', 'keep-targets', 'change-type', 'hold
 type Relink = Extract<TextOp, { op: 'relink' }>
 type HoldTargets = Extract<TextOp, { op: 'hold-targets' }>
 
-/** Applies `ops` in order (D-82). Byte offsets in `edits` are UTF-8 offsets into the input. */
+/** Applies `ops` in order (D-82). Byte offsets in `edits` are UTF-8 offsets into the input.
+ *  Standard-markdown §1 (D-3162): a note Google Docs saved is changed as its cleaned text, in one edit; when the ops
+ *  change nothing it stays as it is. An import reads another program's text, and `replace` brings its own. */
 export function transform(source: string, text: string, ops: TextOp[]): Transformed {
+  const whole = ops.some((o) => o.op === 'import-scan' || o.op === 'import-note' || o.op === 'import-new' || o.op === 'replace')
+  const clean = whole ? text : undocs(text)
+  if (clean === text) return apply(source, text, ops)
+  const r = apply(source, clean, ops)
+  return r.kind === 'bytes' ? span(text, r.text) : r
+}
+
+function apply(source: string, text: string, ops: TextOp[]): Transformed {
   // I1 (v1-import §7.1): an import op makes a text, it doesn't edit one; it is never mixed with other ops.
   if (ops.some((o) => o.op === 'import-scan' || o.op === 'import-note' || o.op === 'import-new')) {
     if (ops.length !== 1) throw new Error('An import op is the only op of its call')
@@ -99,7 +111,7 @@ export function transform(source: string, text: string, ops: TextOp[]): Transfor
   if (ops.length > 1 && ops.some((o) => MOVE_OPS.has(o.op))) {
     let out = text
     for (const o of ops) {
-      const r = transform(source, out, [o])
+      const r = apply(source, out, [o])
       if (r.kind === 'bytes') out = r.text
     }
     return span(text, out)
@@ -248,7 +260,11 @@ function linkPatches(doc: Doc, source: string, op: Retarget): Patch[] {
   for (const m of markdownLinks(doc)) {
     if (!resolvesTo(source, m.target, true, op)) continue
     const url = doc.text.slice(m.url[0], m.url[1])
-    const next = moved ? relativeUrl(url, folder(source), op.toPath) : rewriteUrl(url, toStem)
+    // The written path stays, with a `./` in front (D-3101), when it names the note's place; a link that found the note
+    // by its name gets the path to it.
+    const exact = !moved && key(normalizePath(`${folder(source)}/${withMd(nfc(m.target))}`) ?? '') === key(op.fromPath)
+    const next = exact ? rewriteUrl(url, toStem) : relativeUrl(url, folder(source), op.toPath)
+    if (sameUrl(url, next)) continue // FR-SYN-06: it leads there already; `./` alone is no reason to write
     if (next !== url) out.push({ range: m.url, text: next })
   }
   return out
@@ -281,12 +297,15 @@ function rewriteUrl(url: string, stem: string): string {
   const slash = inner.lastIndexOf('/')
   const dir = slash === -1 ? '' : inner.slice(0, slash + 1)
   const ext = /\.md$/i.exec(inner.slice(slash + 1))?.[0] ?? ''
-  let s = stem
+  let s = stem.replace(/%/g, '%25') // a bare `%` could read as an escape
   if (encoded) s = encodeURIComponent(stem)
-  else if (!angle) s = stem.replace(/ /g, '%20')
-  const next = dir + s + ext + fragment
+  else if (!angle) s = s.replace(/ /g, '%20')
+  const next = (isRelativeTarget(dir) ? '' : './') + dir + s + ext + fragment
   return angle ? `<${next}>` : next
 }
+
+/** Two URLs that name the same file but for a `./` at the start. */
+const sameUrl = (a: string, b: string) => { const p = (u: string) => nfc(decodePath(u.replace(/^<|>$/g, ''))).replace(/^\.\//, ''); return p(a) === p(b) }
 
 /** A Markdown link URL pointing at `toPath` from a note in `fromFolder`: the relative path, `<…>` kept, encoding only
  *  the characters the original encoded (D-825; spaces and parentheses always when it isn't in `<…>`). */
@@ -301,11 +320,12 @@ function relativeUrl(url: string, fromFolder: string, toPath: string): string {
     }
   }
   const nonAscii = [...encoded].some((c) => c.codePointAt(0)! > 0x7f)
-  const rel = relPath(fromFolder, nfc(toPath))
+  const path = relPath(fromFolder, nfc(toPath))
+  const rel = isRelativeTarget(path) ? path : `./${path}` // D-3101
   let out = ''
   for (const ch of rel) {
     // Outside `<…>`, a space or a parenthesis (a ` (2)` name) would end or unbalance the destination: always encoded.
-    const enc = ch !== '/' && (encoded.has(ch) || (nonAscii && ch.codePointAt(0)! > 0x7f) || (!angle && (ch === ' ' || ch === '(' || ch === ')')))
+    const enc = ch !== '/' && (ch === '%' || encoded.has(ch) || (nonAscii && ch.codePointAt(0)! > 0x7f) || (!angle && (ch === ' ' || ch === '(' || ch === ')')))
     out += !enc ? ch : ch === '(' ? '%28' : ch === ')' ? '%29' : encodeURIComponent(ch) // encodeURIComponent keeps ( )
   }
   return angle ? `<${out}${fragment}>` : out + fragment
@@ -367,13 +387,7 @@ function destination(text: string, n: Link): MdLink | null {
   const hash = n.url.indexOf('#')
   // a `#` that only a character reference writes: nothing to cut in the source, so the link is left alone
   if (hash !== -1 && !urlParts(text.slice(s + i, s + j)).fragment) return null
-  let target = hash === -1 ? n.url : n.url.slice(0, hash)
-  try {
-    target = decodeURIComponent(target)
-  } catch {
-    /* keep as written */
-  }
-  return { target, url: [s + i, s + j] }
+  return { target: decodePath(hash === -1 ? n.url : n.url.slice(0, hash)), url: [s + i, s + j] }
 }
 
 // ---------------------------------------------------------------- map-properties (D-804, D-813, D-827)
@@ -477,7 +491,7 @@ function keepPatches(doc: Doc, op: KeepTargets): Patch[] {
     const b = was(l.target, false)
     if (b === null) continue
     const a = resolveFrom(op.toPath, l.target, false, after)
-    if (a !== null && key(a) === key(b)) continue
+    if (a !== null && key(a) === key(b) && !losesPath(l.target, false, op.fromPath, before, op.toPath, b)) continue
     const [s, e] = l.range
     const raw = doc.text.slice(s, e)
     const [ts, te] = [l.targetRange[0] - s, l.targetRange[1] - s]
@@ -495,11 +509,27 @@ function keepPatches(doc: Doc, op: KeepTargets): Patch[] {
     const b = was(m.target, true)
     if (b === null) continue
     const a = resolveFrom(op.toPath, m.target, true, after)
-    if (a !== null && key(a) === key(b)) continue
+    if (a !== null && key(a) === key(b) && !losesPath(m.target, true, op.fromPath, before, op.toPath, b)) continue
     const url = doc.text.slice(m.url[0], m.url[1])
     out.push({ range: m.url, text: relativeUrl(url, folder(op.toPath), b) })
   }
   return out
+}
+
+/** For a note that moves itself: a `../Pages/A.md` in a note that now lies in `Pages/` itself: it leads there, but out of the folder and back. */
+function detour(target: string, now: string, b: string): boolean {
+  const ups = (p: string) => /^(?:\.\.\/)*/.exec(p)![0].length
+  return ups(nfc(target)) > ups(relPath(folder(now), b))
+}
+
+/** A path (every Markdown link; `[[./…]]`, `[[../…]]`) that led to the note's place before the move and doesn't lead to
+ *  its new place `b` after it: the link still finds the note by its name, but not in another Markdown program, so it is
+ *  rewritten. One that only found it by its name before keeps its bytes. `from`, `now`: the linking note's paths. */
+function losesPath(target: string, markdown: boolean, from: string, before: string[], now: string, b: string): boolean {
+  if (!markdown && !isRelativeTarget(nfc(target))) return false
+  const at = (source: string) => key(normalizePath(`${folder(source)}/${withMd(nfc(target).trim())}`) ?? '')
+  const old = resolveFrom(from, target, true, before)
+  return old !== null && at(from) === key(old) && at(now) !== key(b)
 }
 
 /** `\|` inside a table cell (a bare `|` would end the cell), else `|`. */
@@ -521,7 +551,7 @@ function holdPatches(doc: Doc, source: string, op: HoldTargets): Patch[] {
     const b = was(l.target, false)
     if (b === null) continue
     const a = resolveFrom(source, l.target, false, after)
-    if (a !== null && key(a) === key(b)) continue
+    if (a !== null && key(a) === key(b) && !losesPath(l.target, false, source, before, source, b)) continue
     const [s, e] = l.range
     const raw = doc.text.slice(s, e)
     const [ts, te] = [l.targetRange[0] - s, l.targetRange[1] - s]
@@ -544,7 +574,7 @@ function holdPatches(doc: Doc, source: string, op: HoldTargets): Patch[] {
     const b = was(m.target, true)
     if (b === null) continue
     const a = resolveFrom(source, m.target, true, after)
-    if (a !== null && key(a) === key(b)) continue
+    if (a !== null && key(a) === key(b) && !losesPath(m.target, true, source, before, source, b)) continue
     out.push({ range: m.url, text: relativeUrl(doc.text.slice(m.url[0], m.url[1]), folder(source), b) })
   }
   return out
@@ -575,7 +605,7 @@ function relinkPatches(doc: Doc, source: string, op: Relink): Patch[] {
       continue
     }
     const a = resolveFrom(now, l.target, false, after)
-    if (a !== null && key(a) === key(b)) continue
+    if (a !== null && key(a) === key(b) && !losesPath(l.target, false, from, before, now, b)) continue
     const [s, e] = l.range
     const raw = doc.text.slice(s, e)
     const [ts, te] = [l.targetRange[0] - s, l.targetRange[1] - s]
@@ -610,7 +640,7 @@ function relinkPatches(doc: Doc, source: string, op: Relink): Patch[] {
       continue
     }
     const a = resolveFrom(now, m.target, true, after)
-    if (a !== null && key(a) === key(b)) continue
+    if (a !== null && key(a) === key(b) && !losesPath(m.target, true, from, before, now, b) && !(key(now) !== key(from) && detour(m.target, now, b))) continue
     out.push({ range: m.url, text: relativeUrl(doc.text.slice(m.url[0], m.url[1]), folder(now), b) })
   }
   return out
@@ -618,30 +648,55 @@ function relinkPatches(doc: Doc, source: string, op: Relink): Patch[] {
 
 // ---------------------------------------------------------------- resolution (D-291, ms3-shell §11.1)
 
+const withMd = (s: string) => (/\.md$/i.test(s) ? s : `${s}.md`)
 const excluded = (p: string) => /^(_templates|\.trash)\//i.test(p)
 const folder = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '')
+
+interface PathTable { size: number; byKey: Map<string, string>; byStem: Map<string, string[]> }
+const tables = new WeakMap<string[], PathTable>()
+/** The paths a link can lead to, by path and by name, kept per list: an op asks for each link of a note. */
+function tableOf(paths: string[]): PathTable {
+  const old = tables.get(paths)
+  if (old?.size === paths.length) return old
+  const t: PathTable = { size: paths.length, byKey: new Map(), byStem: new Map() }
+  for (const p of paths) {
+    if (excluded(p)) continue
+    const k = key(p)
+    if (!t.byKey.has(k)) t.byKey.set(k, p)
+    const stem = k.slice(k.lastIndexOf('/') + 1).replace(/\.md$/, '')
+    const same = t.byStem.get(stem)
+    if (same) same.push(p)
+    else t.byStem.set(stem, [p])
+  }
+  tables.set(paths, t)
+  return t
+}
 
 /** Where `target`, written in `source`, resolves among `paths`; `null` when nowhere or to a Daily Note date. */
 export function resolveFrom(source: string, target: string, markdown: boolean, paths: string[]): string | null {
   const t = nfc(target).trim()
   if (!t || /^\d{4}-\d{2}-\d{2}$/.test(t)) return null
-  const pool = paths.filter((p) => !excluded(p))
-  const byKey = (k: string) => pool.find((p) => key(p) === k) ?? null
-  const withMd = (s: string) => (/\.md$/i.test(s) ? s : `${s}.md`)
-  // D-3168: `./` and `../` are paths from the note's folder in `[[…]]` too, as in the Rust resolvers.
-  if (markdown || /^\.\.?\//.test(t)) {
-    const rel = normalizePath(`${folder(source)}/${t}`)
-    const hit = rel && byKey(key(withMd(rel)))
-    if (hit) return hit
+  const table = tableOf(paths)
+  const byKey = (k: string) => table.byKey.get(k) ?? null
+  // Standard-markdown §3: `./` and `../` are paths from the note's folder (D-3168, in `[[…]]` too, as in the Rust
+  // resolvers): the file there, else the day its name is, else the note with that name (D-3109, D-3163).
+  if (isRelativeTarget(t)) {
+    const rel = t.endsWith('/') ? null : normalizePath(`${folder(source)}/${t}`)
+    if (rel === null) return null
+    return byKey(key(withMd(rel))) ?? resolveFrom(source, t.slice(t.lastIndexOf('/') + 1).replace(/\.md$/i, ''), false, paths)
   }
+  // The linking note's folder first, for `[[…]]` too, as in the Rust resolvers (D-155).
+  const rel = normalizePath(`${folder(source)}/${t}`)
+  const beside = rel && byKey(key(withMd(rel)))
+  if (beside) return beside
   const asPath = byKey(key(withMd(t)))
   if (asPath) return asPath
   if (t.includes('/')) return null
   const stem = key(t.replace(/\.md$/i, ''))
-  const hits = pool.filter((p) => key(p.slice(p.lastIndexOf('/') + 1).replace(/\.md$/i, '')) === stem)
-  if (hits.length === 0) return null
+  const hits = table.byStem.get(stem)
+  if (!hits) return null
   const here = hits.filter((p) => key(folder(p)) === key(folder(source)))
-  const pick = (here.length ? here : hits).sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))
+  const pick = [...(here.length ? here : hits)].sort((a, b) => a.length - b.length || (a < b ? -1 : a > b ? 1 : 0))
   return pick[0]
 }
 

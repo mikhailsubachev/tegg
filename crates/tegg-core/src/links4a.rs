@@ -179,7 +179,9 @@ fn chip_text(l: &LinkRecord) -> String {
     if let Some(a) = l.alias.as_ref().filter(|a| !a.trim().is_empty()) {
         return a.clone();
     }
-    let base = l.resolved.title.clone().unwrap_or_else(|| l.target.clone());
+    // A standard image or PDF without a page of its own shows its file's name, not the path to it.
+    let written = if tegg_format::standard::is_relative(&l.target) { l.target.rsplit('/').next().unwrap_or(&l.target) } else { &l.target };
+    let base = l.resolved.title.clone().unwrap_or_else(|| written.to_string());
     match l.subpath.as_ref().filter(|s| !s.is_empty()) {
         Some(sp) => format!("{base} › {sp}"),
         None => base,
@@ -378,14 +380,13 @@ impl Core {
 
     /// D-348: the panel of a date without a Daily Note: every note whose date links name `date`.
     pub(crate) fn date_backlinks_panel(&self, date: chrono::NaiveDate) -> BacklinksPanel {
-        let want = tegg_format::format_date(date);
         let sources: Vec<NoteLinks> = {
             let idx = self.index();
             idx.date_link_sources(date).iter().filter_map(|s| idx.note_links(s)).collect()
         };
         let defs = self.type_names();
         let here = |l: &LinkRecord| {
-            l.resolved.kind == TargetKind::DateMissing && nfc(l.target.split(['|', '#']).next().unwrap_or("").trim()) == want
+            l.resolved.kind == TargetKind::DateMissing && tegg_format::relative::date_of(&nfc(&l.target)) == Some(date)
         };
         let entries: Vec<(BacklinkEntry, Option<String>)> = sources.iter().filter_map(|nl| self.entry_for(nl, &defs, &here).map(|e| (e, nl.type_raw.clone()))).collect();
         BacklinksPanel { objects: entries.len(), groups: self.group(entries, &defs) }
@@ -419,7 +420,9 @@ impl Core {
             }
             out
         };
-        let broken = |from: &str, l: &LinkRecord| l.resolved.kind == TargetKind::Unresolved && tegg_index::is_note_target(&l.target) && !trashed.contains(&key_of(from, l));
+        // A Markdown link or picture without `.md` names a file, whatever its extension (standard-markdown §4).
+        let file = |l: &LinkRecord| l.markdown && !l.target.trim().to_lowercase().ends_with(".md");
+        let broken = |from: &str, l: &LinkRecord| !file(l) && l.resolved.kind == TargetKind::Unresolved && tegg_index::is_note_target(&l.target) && !trashed.contains(&key_of(from, l));
         struct G {
             spellings: BTreeMap<String, usize>,
             count: usize,
@@ -560,6 +563,13 @@ impl Core {
                 return LinkCreatePlan::Exists { path: p };
             }
         }
+        // Standard-markdown §10: a relative path names a folder of the vault, worked out from the note's own.
+        let t = match tegg_format::relative_target(from.rsplit_once('/').map_or("", |(d, _)| d), &t) {
+            tegg_format::RelativeTarget::No => t,
+            tegg_format::RelativeTarget::Path(p) if p.contains('/') => p,
+            // Outside the vault, or at its root, which is no type's folder (D-222).
+            _ => return LinkCreatePlan::Forbidden { reason: CreateRefusal::Folder },
+        };
         let t = if t.len() > 3 && t.is_char_boundary(t.len() - 3) && t[t.len() - 3..].eq_ignore_ascii_case(".md") { t[..t.len() - 3].to_string() } else { t };
         let (folder_part, title) = match t.rsplit_once('/') {
             Some((f, n)) => (Some(f.to_string()), n.trim().to_string()),

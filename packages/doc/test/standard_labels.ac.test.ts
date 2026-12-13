@@ -48,7 +48,7 @@ const bare = (t: string) => { const x = extract(t, 'x'); return { links: links(t
 
 test('fr_fmt_14_ac7_a_labelled_callout_reads_as_its_old_form', () => {
   const ps = [...pair('a callout'), ...pair('a title')]
-  assert.equal(ps.length, 4, 'setup: four callout pairs')
+  assert.equal(ps.length, 6, 'setup: six callout pairs')
   for (const p of ps) {
     assert.deepEqual(kinds(p.label), ['callout'], p.name)
     // RT-5: the title's text in an excerpt has no `strong` mark: the `**` belongs to the label, as `[!type]` did.

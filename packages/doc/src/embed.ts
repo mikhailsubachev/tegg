@@ -3,6 +3,7 @@
 
 import { parse, type Doc } from './parse.js'
 import { wikilinks } from './links.js'
+import { soleFile } from './standard.js'
 
 export type EmbedMode = 'full' | 'card' | 'link'
 
@@ -99,7 +100,7 @@ export function embedsInDoc(doc: Doc, from = 0, to = doc.text.length): { block: 
   const block: { value: string; line: number }[] = []
   const blockRanges: [number, number][] = []
   for (const b of doc.blocks) {
-    if (b.kind !== 'embed' || b.range[0] < from || b.range[0] >= to) continue
+    if (b.kind !== 'embed' || b.range[0] < from || b.range[0] >= to || soleFile(b.node)) continue // a standard image or PDF is no note
     const t = b.raw.trim()
     blockRanges.push([b.range[0], b.range[1]])
     const value = t.slice(3, -2)

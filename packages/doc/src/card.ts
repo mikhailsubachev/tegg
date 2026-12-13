@@ -6,6 +6,7 @@
 import type { Nodes, RootContent } from 'mdast'
 import { isAttachmentTarget } from './embed.js'
 import { parse } from './parse.js'
+import { calloutLabel, fileLink, mapLabel, soleFile } from './standard.js'
 
 export type CardMark = 'strong' | 'em' | 'strike' | 'code'
 export type CardSpan =
@@ -32,6 +33,9 @@ function merged(spans: CardSpan[]): CardSpan[] {
   return out
 }
 
+const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+const MARKER = /^\[![^\]\n]*\][+-]?[ \t]*/
+const plainStart = (p: { children: Nodes[] }) => (p.children[0]?.type === 'text' ? p.children[0].value : '')
 const IMAGE = /\.(png|jpe?g|gif|webp|svg|heic|avif|bmp|tiff?)$/i
 
 /** The first blocks of `text`'s body (frontmatter skipped), at most `maxBlocks` blocks and about `maxChars` characters. */
@@ -78,6 +82,18 @@ export function cardBlocks(text: string, maxBlocks = 12, maxChars = 600): CardBl
     }
   }
   const spansOf = (nodes: readonly Nodes[]): CardSpan[] => { const s: CardSpan[] = []; inline(nodes, [], s); return merged(s) }
+  /** The first paragraph of a callout without its `[!type]` marker or its label's word and bold mark. */
+  const titled = (nodes: readonly Nodes[], word: string | null): CardSpan[] => {
+    const spans: CardSpan[] = []
+    const first = nodes[0]
+    if (word !== null && first.type === 'strong') {
+      const [head, ...rest] = first.children as Nodes[]
+      if (head.type === 'text') inline([{ ...head, value: head.value.slice(word.length).replace(/^: /, '') }, ...rest], [], spans)
+      inline(nodes.slice(1), [], spans)
+    } else if (first.type === 'text') inline([{ ...first, value: first.value.replace(MARKER, '') }, ...nodes.slice(1)], [], spans)
+    while (spans[0]?.kind === 'break') spans.shift()
+    return merged(spans)
+  }
   const push = (b: CardBlock) => {
     if (full()) return
     if (b.kind === 'list') { if (b.items.length === 0) return; for (const i of b.items) count(i.spans) } else { if (b.spans.length === 0) return; count(b.spans) }
@@ -86,7 +102,11 @@ export function cardBlocks(text: string, maxBlocks = 12, maxChars = 600): CardBl
   const block = (n: RootContent): void => {
     if (full()) return
     switch (n.type) {
-      case 'paragraph': push({ kind: 'paragraph', spans: spansOf(n.children) }); break
+      case 'paragraph': {
+        const file = soleFile(n)
+        push({ kind: 'paragraph', spans: file?.type === 'link' ? [{ kind: 'embed', name: baseName(fileLink(file.url)!.path) }] : spansOf(n.children) })
+        break
+      }
       case 'heading': push({ kind: 'heading', spans: spansOf(n.children) }); break
       case 'list': {
         const items: CardItem[] = []
@@ -97,7 +117,19 @@ export function cardBlocks(text: string, maxBlocks = 12, maxChars = 600): CardBl
         push({ kind: 'list', ordered: !!n.ordered, start: n.start ?? 1, items })
         break
       }
-      case 'blockquote': for (const c of n.children) block(c); break
+      case 'blockquote': {
+        // A callout's or mindmap's marker isn't text, in either form (standard-markdown §5): its title starts the card's text.
+        const raw = text.slice(n.position!.start.offset!, n.position!.end.offset!)
+        const first = n.children[0]
+        const line = raw.split(/\r?\n/, 1)[0]
+        if (mapLabel(line) !== null) { for (const c of n.children.slice(1)) block(c); break }
+        const word = calloutLabel(line)?.word
+        if (first?.type === 'paragraph' && (word || MARKER.test(plainStart(first)))) {
+          push({ kind: 'paragraph', spans: titled(first.children, word ?? null) })
+          for (const c of n.children.slice(1)) block(c)
+        } else for (const c of n.children) block(c)
+        break
+      }
       case 'code': { const line = n.value.split('\n')[0]; if (line) push({ kind: 'paragraph', spans: [{ kind: 'text', text: line, marks: ['code'] }] }); break }
       case 'math': { const line = n.value.split('\n')[0]; if (line) push({ kind: 'paragraph', spans: [{ kind: 'text', text: line, marks: ['code'] }] }); break }
       case 'html': push({ kind: 'paragraph', spans: [{ kind: 'text', text: n.value.split('\n')[0], marks: [] }] }); break

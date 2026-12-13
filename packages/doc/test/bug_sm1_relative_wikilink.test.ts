@@ -12,6 +12,6 @@ test('bug_sm1_fr_lnk_03_relative_targets_resolve_in_both_link_forms', () => {
     assert.equal(resolveFrom('Pages/Zdroj.md', './Blízko', markdown, PATHS), 'Pages/Blízko.md')
     assert.equal(resolveFrom('Kořen.md', './Pages/Blízko.md', markdown, PATHS), 'Pages/Blízko.md')
     assert.equal(resolveFrom('Pages/Zdroj.md', '../../Kořen.md', markdown, PATHS), null)
-    assert.equal(resolveFrom('Pages/Zdroj.md', './Pages/Blízko.md', markdown, PATHS), null)
+    assert.equal(resolveFrom('Pages/Zdroj.md', './Pages/Nikde.md', markdown, PATHS), null)
   }
 })

@@ -5,9 +5,9 @@ import { isPhone } from '../phone/layout';
 import { MapViewport } from '../mindmap/MapViewport';
 import { cloneElement, Fragment, isValidElement, useMemo, useState, type ReactNode } from 'react';
 import { chipIcon } from '../links/icons';
-import { chipParts, joinDescriptions } from '../links/ChipParts';
+import { chipParts, chipPreviewTarget, joinDescriptions } from '../links/ChipParts';
 import { requestOffer } from '../links/offer';
-import { calloutBody, displayTables, displayTablesAt, isMindmapBlock, isMindmapHint, markdownTree, mindmapTree, parse, savedName, wikilinks } from '@tegg/doc';
+import { calloutBody, calloutLabel, decodePath, displayTables, displayTablesAt, isMindmapBlock, isMindmapHint, fileLink, imageText, localPath, markdownTree, mindmapTree, parse, soleFile, savedName, wikilinks } from '@tegg/doc';
 import { MindmapMap } from '../mindmap/MindmapMap';
 import type { MindmapEdit, MindmapFolds } from '@tegg/editor';
 import { t } from '../i18n/catalog';
@@ -18,7 +18,8 @@ import { calloutType } from './callout';
 import { QueryBlock } from '../queries/QueryBlock';
 import { nameKey, type Usage } from '../views/usage';
 import { MediaView } from '../media/MediaView';
-import { openDate } from '../daily/open';
+import { dateOf, openDate } from '../daily/open';
+import { ipc } from '../ipc/client';
 import { useReference, type ReferenceOpts } from '../preview/useReference';
 import type { PreviewTarget } from '../preview/types';
 
@@ -74,19 +75,12 @@ const isAttachment = (target: string) => {
   return !!m && m[1].toLowerCase() !== 'md' && !/^\d{4}-\d{2}-\d{2}$/.test(target);
 };
 
-function decode(url: string): string {
-  try {
-    return decodeURIComponent(url);
-  } catch {
-    return url;
-  }
-}
-
-/** A Markdown link URL that points at a note in the vault (relative, no scheme, not a fragment). */
+/** A Markdown link URL that points at a note in the vault (relative, no scheme, not a fragment), or at one of its files
+ *  (standard-markdown §4). */
 function noteUrl(url: string): string | null {
   if (!url || url.startsWith('#') || SCHEME.test(url) || url.startsWith('//')) return null;
-  const path = decode(url.split('#')[0]);
-  if (path === '' || isAttachment(path)) return null;
+  const path = localPath(url)?.path ?? '';
+  if (path === '' || (isAttachment(path) && !fileLink(url))) return null;
   return path;
 }
 
@@ -108,6 +102,7 @@ export function linkTargets(text: string): string[] {
       const p = noteUrl(n.url);
       if (p) add(p);
     }
+    if (n.type === 'image') add(localPath(String(n.url))?.path ?? '');
     if (n.type === 'wikiLink' && !n.embed) add(splitWikilink(String(n.value)).target.trim()); // links of D-606 tables
   });
   return out;
@@ -199,6 +194,13 @@ function NoteLink({ c, target, subpath, shown }: { c: Ctx; target: string; subpa
     const pt: PreviewTarget = { path: info.path.normalize('NFC'), fragment: subpath, kind: 'note' };
     return <Chip kind={info.kind} name={name} type={info.type} info={info} reference={{ target: pt, kind: 'chip', open, menu: { name } }} />;
   }
+  if (info?.kind === 'media' && info.path) {
+    // Standard-markdown §5: a link to a file in a sentence opens its Image or PDF object, as its card does (R77).
+    const path = info.path;
+    const open = () => { if (info.object) c.onOpen(info.object); else if (!isPhone()) void ipc.mediaOpen(path).catch(() => {}); };
+    const name = shown ?? info.title ?? target;
+    return <Chip kind="media" name={name} type={info.type} info={info} reference={{ target: chipPreviewTarget(info, target), kind: 'chip', open, createOffer: open, menu: { name } }} />;
+  }
   if (info?.kind === 'trashed' && info.path) {
     // 6A (R74): only in the trash: struck through, `In trash`; opens the Trash with its row focused. Never previews (D-939).
     const name = shown ?? info.title ?? target;
@@ -208,7 +210,7 @@ function NoteLink({ c, target, subpath, shown }: { c: Ctx; target: string; subpa
   if (info?.kind === 'date-missing') {
     // FR-DLY-08 AC-5, AC-6 (D-142 ended): never broken; opens the virtual Daily Note, previews `No note for this day yet.`
     const name = shown ?? (subpath && !subpath.startsWith('^') ? `${target} › ${subpath}` : target);
-    return <Chip kind="date-missing" name={name} type="daily-note" reference={{ target: { path: '', fragment: null, kind: 'day', key: target.trim() }, kind: 'chip', open: () => void openDate(target) }} />;
+    return <Chip kind="date-missing" name={name} type="daily-note" reference={{ target: { path: '', fragment: null, kind: 'day', key: dateOf(target) ?? target.trim() }, kind: 'chip', open: () => void openDate(target) }} />;
   }
   return <Chip kind="unresolved" name={shown ?? (subpath && !subpath.startsWith('^') ? `${target} › ${subpath}` : target)} type={null} description={t('link.noNote', { target })}
     reference={{ target: null, kind: 'chip', open: () => {}, createOffer: (el) => requestOffer({ from: c.path, target, relationTo: null, anchor: el }), menu: { name: target } }} />;
@@ -260,10 +262,18 @@ function LinkModeEmbed({ c, value }: { c: Ctx; value: string }) {
   );
 }
 
-/** A Markdown image (`![alt](url)`): its alt text or file name, never loaded (no network, NFR-SEC-01; D-630). */
-function imagePlaceholder(n: Any, inline: boolean): ReactNode {
-  const file = decode(String(n.url).split(/[?#]/)[0]).split('/').pop() || n.url;
-  const text = <span className="md-image" data-user-content>{n.alt || file}</span>;
+/** A Markdown image (`![alt](url)`): a file of the vault as `![[a.png]]` shows it, with its own name and width (slice
+ *  SM-1, standard-markdown §5); a web image stays its description and is never loaded (no network, NFR-SEC-01). */
+function imagePlaceholder(c: Ctx, n: Any, inline: boolean): ReactNode {
+  const { text: name, width } = imageText(String(n.alt ?? ''));
+  const path = localPath(String(n.url))?.path ?? '';
+  if (isAttachment(path)) {
+    if (c.inMap) return embedPlaceholder(c, path, inline);
+    const view = <MediaView target={path} info={linkInfo(c, path) as never} onOpen={(p) => c.onOpen(p)} text={name} width={width} />;
+    return inline ? <span className="media-inline">{view}</span> : <div className="media-block">{view}</div>;
+  }
+  const file = decodePath(String(n.url).split(/[?#]/)[0]).split('/').pop() || n.url;
+  const text = <span className="md-image" data-user-content>{name || file}</span>;
   return inline ? text : <p className="md-image-block">{text}</p>;
 }
 
@@ -327,7 +337,7 @@ function inline(c: Ctx, n: Any): ReactNode {
       return <NoteLink c={c} target={w.target} subpath={w.subpath} shown={w.alias} />;
     }
     case 'image':
-      return imagePlaceholder(n, true);
+      return imagePlaceholder(c, n, true);
     case 'link': {
       const label = inlines({ ...c, inLink: true }, n.children);
       const url = String(n.url);
@@ -345,7 +355,7 @@ function inline(c: Ctx, n: Any): ReactNode {
       }
       const path = noteUrl(url);
       if (path) {
-        const sub = url.includes('#') ? decode(url.slice(url.indexOf('#') + 1)) : null;
+        const sub = url.includes('#') ? decodePath(url.slice(url.indexOf('#') + 1)) : null;
         return <NoteLink c={c} target={path} subpath={sub} shown={plainText(n) || null} />;
       }
       // Any other scheme (javascript:, file:, data:, …) is plain text with the URL shown (D-145).
@@ -387,13 +397,36 @@ function takeBlockId(n: Any): string | null {
   return id;
 }
 
-function Callout({ c, n, line, hint }: { c: Ctx; n: Any; line?: number; hint?: boolean }) {
-  const first = n.children[0] as Any;
+/** The `[!type] Title` line of a callout and the rest of its first paragraph. */
+function marked(first: Any): { head: string; rest: Any } {
   const firstText = first.children[0] as Any;
   const nl = firstText.value.indexOf('\n');
-  const info = calloutType(nl < 0 ? firstText.value : firstText.value.slice(0, nl));
+  return {
+    head: nl < 0 ? firstText.value : firstText.value.slice(0, nl),
+    rest: { ...first, children: [...(nl < 0 ? [] : [{ ...firstText, value: firstText.value.slice(nl + 1) }]), ...first.children.slice(1)] },
+  };
+}
+
+/** The same of a callout label (`> **Note: Title**`, standard-markdown §2); null for any other quote. */
+function labelled(c: Ctx, n: Any): { head: string; rest: Any; title: Any[] } | null {
+  const first = n.children?.[0] as Any | undefined;
+  const label = first?.type === 'paragraph' && first.children[0]?.type === 'strong' ? calloutLabel(src(c, n).split(/\r?\n/, 1)[0]) : null;
+  if (!label) return null;
+  const title = plainText(first!.children[0]).slice(label.word.length).replace(/^: /, '');
+  // The title with its links, without the label's word.
+  const [lead, ...others] = first!.children[0].children as Any[];
+  const nodes = [{ ...lead, value: String(lead.value ?? '').slice(label.word.length).replace(/^: /, '') }, ...others];
+  const [next, ...more] = first!.children.slice(1) as Any[];
+  const body = next?.type === 'text' ? [{ ...next, value: next.value.replace(/^\r?\n/, '') }, ...more] : more;
+  return { head: `[!${label.word.toLowerCase()}] ${title}`, rest: { ...first!, children: body }, title: nodes };
+}
+
+function Callout({ c, n, line, hint }: { c: Ctx; n: Any; line?: number; hint?: boolean }) {
+  const first = n.children[0] as Any;
+  const label = labelled(c, n);
+  const { head, rest } = label ?? marked(first);
+  const info = calloutType(head);
   const [open, setOpen] = useState(info.fold !== '-');
-  const rest: Any = { ...first, children: [...(nl < 0 ? [] : [{ ...firstText, value: firstText.value.slice(nl + 1) }]), ...first.children.slice(1)] };
   const body = [...(rest.children.length ? [rest] : []), ...n.children.slice(1)] as Any[];
   const name = info.title ?? info.label;
   return (
@@ -401,7 +434,7 @@ function Callout({ c, n, line, hint }: { c: Ctx; n: Any; line?: number; hint?: b
       <div className="callout-title">
         {hint && <Icon name="mindmap" size={14} />}
         <span className="callout-label">{hint ? t('callout.mindmap') : info.label}</span>
-        {info.title && <span className="callout-text" data-user-content>{info.title}</span>}
+        {info.title && <span className="callout-text" data-user-content>{label ? inlines(c, label.title) : info.title}</span>}
         {info.fold && (
           <button
             type="button"
@@ -502,8 +535,10 @@ function CodeBlock({ lang, children, className, line }: { lang?: string | null; 
   );
 }
 
-/** A paragraph that holds only one embed or image becomes a block placeholder. */
+/** A paragraph that holds only one embed, image or link to a PDF becomes a block placeholder. */
 function soleEmbed(n: Any): Any | null {
+  const file = soleFile(n as never) as Any | null;
+  if (file) return file;
   const kids = (n.children as Any[]).filter((k) => !(k.type === 'text' && k.value.trim() === ''));
   if (kids.length !== 1) return null;
   const k = kids[0];
@@ -527,8 +562,8 @@ function block(c: Ctx, n: Any, key: number): ReactNode {
       if (/^%%[\s\S]*%%$/.test(raw)) return null; // comment block (dialect §4)
       const sole = soleEmbed(n);
       // D-419: only a top-level sole-embed paragraph is a block embed; elsewhere the embed stays in its paragraph.
-      if (sole && (sole.type === 'image' || !c.renderEmbed || c.tops.has(n))) {
-        const ph = sole.type === 'image' ? imagePlaceholder(sole, false) : embedPlaceholder(c, sole.value, false, c.lineOffset + (sole.position?.start.line ?? 0));
+      if (sole && (sole.type === 'image' || (sole.type !== 'link' && !c.renderEmbed) || c.tops.has(n))) {
+        const ph = sole.type === 'image' ? imagePlaceholder(c, sole, false) : embedPlaceholder(c, sole.type === 'link' ? localPath(sole.url)!.path : sole.value, false, c.lineOffset + (sole.position?.start.line ?? 0));
         return isValidElement(ph) ? cloneElement(ph, { key }) : ph;
       }
       const id = takeBlockId(n);
@@ -576,7 +611,7 @@ function block(c: Ctx, n: Any, key: number): ReactNode {
       // Slice MM (D-680, D-769): a top-level `mindmap` callout holding one list is drawn; one holding anything else
       // is the hint callout. Nested ones are ordinary callouts.
       if (c.tops.has(n) && isMindmapBlock(src(c, n))) return <MindmapFigure key={key} c={c} raw={src(c, n)} />;
-      if (isCallout(n)) return <Callout key={key} c={c} n={n} hint={c.tops.has(n) && isMindmapHint(src(c, n))} />;
+      if (isCallout(n) || labelled(c, n)) return <Callout key={key} c={c} n={n} hint={c.tops.has(n) && isMindmapHint(src(c, n))} />;
       return <blockquote key={key}>{blocks(c, n.children)}</blockquote>;
     case 'code': {
       const lang = n.lang ? String(n.lang) : null;

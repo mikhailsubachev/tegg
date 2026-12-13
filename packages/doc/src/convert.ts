@@ -2,6 +2,7 @@
 // selection converts, the new object's title, tags and body, and the host text with the unit replaced by an embed.
 // These three functions are the only place that decides R51 (conversion.md); the editor applies their results.
 
+import { calloutLabel } from './standard.js'
 import type { List, ListItem, Nodes, PhrasingContent } from 'mdast'
 import { markdownTree, parse, type Block } from './parse.js'
 import { tagKey } from './links.js'
@@ -192,11 +193,14 @@ export function objectFromUnit(
     case 'quote': case 'callout': {
       const ls = lines(head)
       const callout = unit.first === 'callout'
-      const textAt = callout ? 1 : 0
+      // A label is often followed by an empty quote line: the text is on the first line that has some.
+      const label = callout ? calloutLabel(ls[0]) : null
+      const filled = label ? ls.findIndex((l, i) => i > 0 && !/^[ \t>]*$/.test(l)) : -1
+      const textAt = callout ? Math.max(filled, 1) : 0
       firstLine = (ls[textAt] ?? '').replace(/^>[ \t]?/, '')
-      const kept = callout ? [ls[0], ...ls.slice(2)] : ls.slice(1)
-      // D-532: a callout's custom title stays on its kept `[!type]` line.
-      if (kept.length > 1 || (callout ? /\][+-]?[ \t]*\S/.test(ls[0]) : kept.length > 0)) rest = [kept.join('\n')]
+      const kept = callout ? [ls[0], ...ls.slice(textAt + 1)] : ls.slice(1)
+      // D-532: a callout's custom title stays on its kept `[!type]` line, or its label.
+      if (kept.length > 1 || (callout ? (label ? label.title !== '' : /\][+-]?[ \t]*\S/.test(ls[0])) : kept.length > 0)) rest = [kept.join('\n')]
       break
     }
     default:

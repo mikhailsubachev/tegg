@@ -6,7 +6,7 @@
 // editor keeps its text, its pending save and its undo history (FR-EMB-03 AC-6).
 import { createRoot, type Root } from 'react-dom/client';
 import { useRef, useSyncExternalStore } from 'react';
-import { embedParts, type EmbedMode } from '@tegg/doc';
+import { embedParts, embedValue, type EmbedMode } from '@tegg/doc';
 import type { EmbedHandle } from '@tegg/editor';
 import { t } from '../i18n/catalog';
 import type { TypeDto } from '../ipc/types';
@@ -23,7 +23,7 @@ function badFrontmatter(text: string): boolean {
 }
 
 const nfc = (s: string) => s.normalize('NFC');
-const innerOf = (source: string) => source.trim().replace(/^!\[\[|\]\]$/g, '');
+const innerOf = embedValue;
 
 /** Which tree node a block embed shows: the k-th block embed with the same text in the editor. */
 type Pick = (value: string, k: number) => EmbedNode | null;

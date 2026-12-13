@@ -2,7 +2,7 @@
 // the new file text; callers re-parse. Nothing outside the patched ranges changes.
 
 import { gfmToMarkdown } from 'mdast-util-gfm'
-import { toMarkdown } from 'mdast-util-to-markdown'
+import { toMarkdown, type Handle } from 'mdast-util-to-markdown'
 import { isMap, isScalar, parseDocument, Scalar, stringify } from 'yaml'
 import type { RootContent } from 'mdast'
 import { wikilinks, nameKey } from './links.js'
@@ -50,6 +50,17 @@ function fit(doc: Doc, s: string): string {
 // written as typed (bug_3d_fr_edt_08_email_in_body_saves, FR-EDT-06 AC-8).
 const GFM = ((g) => ({ ...g, extensions: g.extensions?.map((e) => ({ ...e, unsafe: e.unsafe?.filter((u) => u.character !== '@') })) }))(gfmToMarkdown())
 
+/** Bold text written `__…__` (a node of type `strongUnderscore`): `> **Note**` would be a callout label (FR-FMT-14). */
+const strongUnderscore: Handle = (node, _parent, state, info) => {
+  const exit = state.enter('strong')
+  const tracker = state.createTracker(info)
+  let value = tracker.move('__')
+  value += tracker.move(state.containerPhrasing(node, { after: '_', before: value, ...tracker.current() }))
+  value += tracker.move('__')
+  exit()
+  return value
+}
+
 export function renderBlock(node: RootContent, originalRaw?: string): string {
   const marker = originalRaw?.trimStart().match(/^(?:([-*+])|\d+([.)]))[ \t]/)
   const md = toMarkdown(
@@ -63,6 +74,7 @@ export function renderBlock(node: RootContent, originalRaw?: string): string {
       fence: '`',
       fences: true,
       listItemIndent: 'one',
+      handlers: { strongUnderscore } as Record<string, Handle>,
       extensions: [GFM, mathToMarkdown(), wikiLinkToMarkdown, tagToMarkdown, inlineToMarkdown],
     },
   )

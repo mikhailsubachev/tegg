@@ -7,7 +7,7 @@ import type {
   BlockContent, Blockquote, Code, Heading, List, ListItem, Nodes, Paragraph, PhrasingContent,
   RootContent, Table, TableCell, TableRow,
 } from 'mdast'
-import { calloutBody, calloutHead, isMindmapBlock, markdownTree } from '@tegg/doc'
+import { calloutBody, calloutHead, calloutLabel, isMindmapBlock, LABEL_WORDS, markdownTree } from '@tegg/doc'
 
 type Mark = { type: string; attrs?: Record<string, unknown> }
 
@@ -81,7 +81,8 @@ export function blockToPM(node: RootContent, source: string): JSONContent {
  *  right after the title is still its list; an empty mindmap gets one empty item to hold the caret. */
 function mindmapToPM(raw: string): JSONContent | null {
   if (!isMindmapBlock(raw)) return null
-  const h = calloutHead(raw)!
+  const label = raw.split(/\r?\n/, 1)[0]
+  const h = calloutHead(raw) ?? { form: 'label', type: 'mindmap', fold: '', title: '', meta: /: (right|spider)\*\*/.exec(label)?.[1] ?? null }
   const titleTree = markdownTree(h.title)
   const first = titleTree.children[0]
   const title = first && first.type === 'paragraph' ? inlines(first.children, [], h.title) : []
@@ -94,7 +95,7 @@ function mindmapToPM(raw: string): JSONContent | null {
     j.content?.forEach(fill)
   }
   list.forEach(fill)
-  return { type: 'callout', attrs: { calloutType: h.type, calloutMeta: h.meta, fold: h.fold, joined: false }, content: [{ type: 'calloutTitle', content: title }, ...list] }
+  return { type: 'callout', attrs: { calloutType: h.type, form: h.form, calloutMeta: h.meta, fold: h.fold, joined: false }, content: [{ type: 'calloutTitle', content: title }, ...list] }
 }
 
 /** A blockquote whose first paragraph starts with `[!type]`: title = the rest of its first line. */
@@ -103,6 +104,8 @@ function calloutToPM(q: Blockquote, source: string): JSONContent | null {
   if (mm) return mm
   const first = q.children[0]
   if (!first || first.type !== 'paragraph') return null
+  const label = calloutLabel(slice(q, source).split(/\r?\n/, 1)[0])
+  if (label) return labelToPM(q, first, label.word, source)
   const lead = first.children[0]
   if (!lead || lead.type !== 'text') return null
   const m = CALLOUT_HEAD.exec(lead.value)
@@ -128,6 +131,38 @@ function calloutToPM(q: Blockquote, source: string): JSONContent | null {
   if (inBody) content.push({ type: 'paragraph', content: inlines(body, [], source) })
   content.push(...blocks(q.children.slice(1), source))
   return { type: 'callout', attrs: { calloutType: m[1], calloutMeta: m[2] ?? null, fold: m[3], joined: inBody }, content }
+}
+
+/** Standard-markdown §6: `> **Note: Title**`. The title is the label's text after the word; text that goes on in the same
+ *  paragraph is the body's first (`joined`), as after a `[!type]` line. */
+function labelToPM(q: Blockquote, first: Paragraph, word: string, source: string): JSONContent | null {
+  const [strong, ...after] = first.children
+  if (strong.type !== 'strong') return null
+  const lead = strong.children[0]
+  if (!lead || lead.type !== 'text') return null
+  const title = [{ ...lead, value: lead.value.slice(word.length).replace(/^: /, '') }, ...strong.children.slice(1)] as PhrasingContent[]
+  const [brk, ...more] = after
+  let body = more
+  if (brk?.type === 'text' && /^\r?\n/.test(brk.value)) body = [{ ...brk, value: brk.value.replace(/^\r?\n/, '') }, ...more]
+  else if (brk && brk.type !== 'break') return null
+  const content: JSONContent[] = [{ type: 'calloutTitle', content: inlines(title, [], source) }]
+  if (brk) content.push({ type: 'paragraph', content: inlines(body, [], source) })
+  content.push(...blocks(q.children.slice(1), source))
+  return { type: 'callout', attrs: { calloutType: word.toLowerCase(), form: 'label', calloutMeta: null, fold: '', joined: !!brk }, content }
+}
+
+/** The word of a callout type that has a label; null for `mindmap` and the types that have none. */
+export const labelWord = (type: unknown): string | null => LABEL_WORDS.find((w) => w.toLowerCase() === String(type).toLowerCase()) ?? null
+
+/** The label line of a callout node in label form. */
+export function labelLine(json: JSONContent): PhrasingContent[] {
+  if (String(json.attrs?.calloutType).toLowerCase() === 'mindmap') {
+    const meta = json.attrs?.calloutMeta
+    return [{ type: 'strong', children: [{ type: 'text', value: `Mindmap${meta ? `: ${String(meta)}` : ''}` }] }]
+  }
+  const title = trimEdges(phrasing(json.content?.[0]?.content ?? []))
+  const word = labelWord(json.attrs?.calloutType) ?? 'Note'
+  return [{ type: 'strong', children: [{ type: 'text', value: title.length ? `${word}: ` : word }, ...title] }]
 }
 
 function blocks(children: RootContent[], source: string): JSONContent[] {
@@ -171,6 +206,16 @@ function slice(n: Nodes, source: string): string {
 
 // ---------------------------------------------------------------- PM → mdast
 
+/** A quote that starts with a line in bold like `Note: a` is still a quote: the bold is written `__…__`, as `**…**` would
+ *  make it a callout (standard-markdown §2). */
+function noLabel(kids: RootContent[]): RootContent[] {
+  const [bold, next] = kids[0]?.type === 'paragraph' ? kids[0].children : []
+  if (bold?.type !== 'strong' || !(next === undefined || next.type === 'break' || (next.type === 'text' && /^[ \t]*\n/.test(next.value)))) return kids
+  const start = bold.children[0]?.type === 'text' ? bold.children[0].value : ''
+  if (LABEL_WORDS.some((w) => start === w || start.startsWith(`${w}: `))) (bold as { type: string }).type = 'strongUnderscore'
+  return kids
+}
+
 export function pmToBlock(json: JSONContent): RootContent {
   const content = json.content ?? []
   const attrs = json.attrs ?? {}
@@ -180,9 +225,20 @@ export function pmToBlock(json: JSONContent): RootContent {
     case 'heading':
       return { type: 'heading', depth: attrs.level as Heading['depth'], children: trimEdges(phrasing(content)) }
     case 'blockquote':
-      return { type: 'blockquote', children: content.map(pmToBlock) as BlockContent[] }
+      return { type: 'blockquote', children: noLabel(content.map(pmToBlock)) as BlockContent[] }
     case 'callout': {
       const [title, ...body] = content
+      if (attrs.form === 'label') {
+        const line = labelLine(json)
+        if (String(attrs.calloutType).toLowerCase() === 'mindmap') {
+          // Not a quote: the label and its list, one block of the file (standard-markdown §2).
+          const list = body.length ? body : [{ type: 'bulletList', attrs: { spread: false }, content: [{ type: 'listItem', attrs: { checked: null, spread: false }, content: [{ type: 'paragraph' }] }] }]
+          return { type: 'root', children: [{ type: 'paragraph', children: line }, ...list.map(pmToBlock)] } as unknown as RootContent
+        }
+        const kids = attrs.joined && body[0]?.type === 'paragraph' ? trimEdges(phrasing(body[0].content ?? [])) : []
+        const rest = attrs.joined && body[0]?.type === 'paragraph' ? body.slice(1) : body
+        return { type: 'blockquote', children: [{ type: 'paragraph', children: kids.length ? [...line, { type: 'break' }, ...kids] : line }, ...(rest.map(pmToBlock) as BlockContent[])] }
+      }
       const meta = attrs.calloutMeta === null || attrs.calloutMeta === undefined ? '' : `|${attrs.calloutMeta}`
       const head: PhrasingContent = { type: 'text', value: `[!${attrs.calloutType ?? 'note'}${meta}]${attrs.fold ?? ''}` }
       const titleKids = trimEdges(phrasing(title?.content ?? []))

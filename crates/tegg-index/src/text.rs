@@ -337,11 +337,20 @@ pub fn excerpt(body: &str) -> String {
     static MDLINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"!?\[([^\]]*)\]\([^)]*\)").expect("regex"));
     static MARKS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\*\*|__|~~|==|`)").expect("regex"));
     static BLOCK_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s\^[A-Za-z0-9-]+\s*$").expect("regex"));
+    static CALLOUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\[![^\]]*\][+-]?[ \t]*").expect("regex"));
+    static PDF: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\[[^\]]*\]\(<?([^)>#]*)[^)]*\)$").expect("regex"));
+    let maps = tegg_format::standard::mindmaps(body);
     let mut out = String::new();
     let mut fence = false;
+    let mut next = 0;
     for line in body.split('\n') {
+        let at = next;
+        next += line.len() + 1;
         let line = line.strip_suffix('\r').unwrap_or(line);
         let t = line.trim_start();
+        if maps.iter().any(|m| m.start >= at && m.start < next) {
+            continue; // a mindmap's label
+        }
         if t.starts_with("```") || t.starts_with("~~~") {
             fence = !fence;
             continue;
@@ -349,7 +358,18 @@ pub fn excerpt(body: &str) -> String {
         if fence || t.starts_with('#') && t.trim_start_matches('#').starts_with([' ', '\t']) || t.starts_with('|') || t.starts_with("<!--") {
             continue;
         }
-        let t = &line[marker_len(line)..];
+        let mut t = &line[marker_len(line)..];
+        // A callout's marker isn't text, in either form (standard-markdown §5): its title is.
+        let label = tegg_format::standard::callout_label(line).map(str::len);
+        if let Some(word) = label {
+            let title = &line[line.find("**").unwrap_or(0) + 2 + word..];
+            t = title.strip_prefix(": ").unwrap_or(title).trim_end_matches(['\\', ' ', '\t']);
+        } else if line.trim_start().starts_with('>') {
+            t = &t[CALLOUT.find(t).map_or(0, |m| m.end())..];
+        }
+        if PDF.captures(t.trim()).is_some_and(|c| tegg_format::standard::is_pdf(c[1].trim())) && !t.contains("://") {
+            continue; // the standard form of an embedded PDF
+        }
         if LINK.find(t.trim()).is_some_and(|m| m.as_str().starts_with('!') && m.len() == t.trim().len()) {
             continue; // an embed alone on its line
         }

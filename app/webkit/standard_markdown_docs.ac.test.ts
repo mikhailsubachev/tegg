@@ -70,7 +70,7 @@ async function shown(page: Page, text: string): Promise<{ core: FakeCoreHandle; 
     const links = (await art.locator('[data-link-kind]').allInnerTexts()).map(flat).filter((l) => l !== 'not a link');
     return {
       text: one(await art.innerText()), links,
-      callouts: await art.locator('[data-callout]').evaluateAll((l) => l.map((e) => e.getAttribute('data-callout') ?? '')),
+      callouts: await art.locator('[data-callout]:not([data-mindmap])').evaluateAll((l) => l.map((e) => e.getAttribute('data-callout') ?? '')),
       maps: await art.locator('[data-mindmap]').count(),
     };
   };

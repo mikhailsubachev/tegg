@@ -38,7 +38,7 @@ export function extract(text: string, stem: string): Extracted {
   }))
   const md = markdownLinks(doc).map((m) => ({
     range: m.range,
-    rec: { target: m.target, subpath: m.subpath, alias: m.alias, embed: false, inFrontmatter: false, attribute: null, markdown: true },
+    rec: { target: m.target, subpath: m.subpath, alias: m.alias, embed: m.embed, inFrontmatter: false, attribute: null, markdown: true },
   }))
   const fm = wiki.filter((w) => w.rec.inFrontmatter)
   const body = [...wiki.filter((w) => !w.rec.inFrontmatter), ...md].sort((a, b) => a.range[0] - b.range[0])

@@ -64,7 +64,7 @@ test('fr_fmt_14_ac5_standard_images_in_the_editor_open_their_object', async ({ p
     if (what === 'inside a line') await openMm(page, SM.obrazky, { vault: smVault(), now: NOW, panel: true });
     await (await must(editorBody(page).getByRole('img', { name, exact: true }), `the picture ${what}`)).dblclick();
     await mustBeOn(page, 'Věž', `a double-click on the picture ${what} opens its image object`);
-    await must(page.getByRole('tabpanel', { name: 'Backlinks' }).getByRole('article', { name: 'Obrázky', exact: true }), 'its Backlinks list the note');
+    await must(page.getByRole('tabpanel', { name: 'Backlinks' }).getByRole('link', { name: 'Obrázky', exact: true }), 'its Backlinks list the note');
   }
   assert.deepEqual(hits, [], 'no request leaves the Mac (NFR-SEC-01)');
 });

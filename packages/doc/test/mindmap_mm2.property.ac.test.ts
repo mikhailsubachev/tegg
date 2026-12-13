@@ -87,7 +87,7 @@ test('fr_fmt_07_ac25_property_metadata_round_trips_and_a_switch_changes_only_the
       const raw = doc.blocks[0].raw
       // (2) the token as written, the layout from it
       const head = calloutHead(raw)
-      const want = { type: c.spelling, fold: c.fold, title: c.title ?? '', meta: c.token }
+      const want = { form: 'obsidian', type: c.spelling, fold: c.fold, title: c.title ?? '', meta: c.token }
       if (JSON.stringify(head) !== JSON.stringify(want)) { failures.push(`${tag}: head ${JSON.stringify(head)} ≠ ${JSON.stringify(want)}`); continue }
       const tree = mindmapTree(raw, 'Mapa')
       if (!tree) { failures.push(`${tag}: no tree`); continue }
@@ -101,7 +101,7 @@ test('fr_fmt_07_ac25_property_metadata_round_trips_and_a_switch_changes_only_the
       const b = out.split(nl)
       if (a.length !== b.length || a.slice(1).join(nl) !== b.slice(1).join(nl)) { failures.push(`${tag}: the switch changed a list line`); continue }
       const h2 = calloutHead(out)
-      const want2 = { type: c.spelling, fold: c.fold, title: c.title ?? '', meta: other === 'spider' ? 'spider' : null }
+      const want2 = { form: 'obsidian', type: c.spelling, fold: c.fold, title: c.title ?? '', meta: other === 'spider' ? 'spider' : null }
       if (JSON.stringify(h2) !== JSON.stringify(want2)) { failures.push(`${tag}: head after ${other}: ${JSON.stringify(h2)}`); continue }
       const t2 = mindmapTree(out, 'Mapa')
       if (!t2 || t2.layout !== other) { failures.push(`${tag}: layout after the switch ${t2?.layout}`); continue }

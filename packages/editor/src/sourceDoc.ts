@@ -4,8 +4,8 @@
 
 import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as PMNode, Schema } from '@tiptap/pm/model'
-import { parse, queryFences, renderBlock, type Doc } from '@tegg/doc'
-import { blockToPM, edgeSpacesOutside, pmToBlock } from './convert'
+import { mapLabel, markdownTree, parse, queryFences, renderBlock, setMindmapLayout, type Doc } from '@tegg/doc'
+import { blockToPM, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
 
 export interface Loaded {
   doc: Doc
@@ -126,8 +126,10 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     const origin = src !== null && src < originals.length ? originals[src] : null
     const listKept = origin && !isRaw && patched === null && !sourcePatch ? listItemPatch(origin, node, doc.blocks[src!].raw) : null
     if (listKept) node = listKept.node
+    const labelled = !isRaw && patched === null && holdsLabel(node) ? labelPatch(original, node, srcRaw) : null
+    if (labelled) node = labelled.node
     const md = isRaw ? String(node.attrs.source) : patched ?? (sourcePatch || renderBlock(pmToBlock(node.toJSON()), srcRaw))
-    const kept = listKept?.text ?? (srcRaw !== undefined && !isRaw && patched === null ? paragraphPatch(original!, node, srcRaw, md) : null)
+    const kept = listKept?.text ?? labelled?.text ?? (srcRaw !== undefined && !isRaw && patched === null ? paragraphPatch(original!, node, srcRaw, md) : null)
     if (!isRaw && md.trim() === '') return // e.g. a paragraph of spaces: nothing to write
     // A raw block holds bytes the file already had (a copy, a moved or mode-changed embed): never re-normalized, so
     // an NFD embed line stays NFD when duplicated (AP-336, FR-FMT-07 AC-15). A query-fence patch keeps the container's
@@ -144,7 +146,13 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
   // Separators: keep the original gap between consecutive original blocks; otherwise a blank line. If verification
   // fails, escalate: 1. blank lines around every changed block; 2. give one of two adjacent same-marker lists another
   // marker (D-67); 3. an `<!-- -->` line after a list that is newly followed by an indented block (D-67).
-  for (const attempt of ['gaps', 'blank lines', 'list markers', 'end-list comment', 'divider style'] as const) {
+  for (const attempt of ['gaps', 'map label', 'blank lines', 'list markers', 'end-list comment', 'divider style'] as const) {
+    // A bold `Mindmap` that came to stand above a list (typed, or what was between them deleted) would read as a map.
+    if (attempt === 'map label') {
+      const like = items.filter((it, k) => it.node.type.name === 'paragraph' && mapLabel(it.text) !== null && /List$/.test(items[k + 1]?.node.type.name ?? ''))
+      if (!like.length) continue
+      for (const it of like) { it.base = it.text = it.text.replace(/\*\*/g, '__'); it.unchanged = false }
+    }
     if (attempt === 'list markers' && !separateLists(items, eol)) continue
     // A new `---` can pair with an opening `---` the file had into frontmatter; write new dividers as `***`.
     if (attempt === 'divider style') {
@@ -152,7 +160,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       if (!hrs.length) continue
       for (const it of hrs) it.base = it.text = '***'
     }
-    const blankAroundChanged = attempt !== 'gaps'
+    const blankAroundChanged = attempt !== 'gaps' && attempt !== 'map label'
     let out = prefix
     if (items.length && prefix && !prefix.endsWith('\n')) out += eol // e.g. frontmatter-only files
     items.forEach((it, k) => {
@@ -535,6 +543,116 @@ const LIST_MARKER = /^[ \t]*(?:([-*+])|\d+([.)]))(?=[ \t]|\r?\n|$)/
 function listMarker(text: string): string | null {
   const m = text.match(LIST_MARKER)
   return m ? (m[1] ?? m[2]) : null
+}
+
+// ------------------------------------------------------------------------------------------------ labels (SM-1)
+
+const inLabelForm = (n: PMNode) => n.type.name === 'callout' && n.attrs.form === 'label'
+
+function holdsLabel(node: PMNode): boolean {
+  let found = inLabelForm(node)
+  if (!found && !node.isTextblock) node.descendants((n) => { found ||= inLabelForm(n); return !found && !n.isTextblock })
+  return found
+}
+
+/**
+ * Standard-markdown §6, FR-FMT-14 AC-9: a changed callout or mindmap in label form keeps the form. Of its source only
+ * what changed is written again: the label line, the body's changed blocks, the list's changed items. When that doesn't
+ * read back as `node` the block is rendered whole, and content a label can't hold (a bold word in the title, a type
+ * without a word, a titled map, a map inside another block) is written in the old form: nothing the user wrote is lost.
+ */
+function labelPatch(original: PMNode | null, node: PMNode, raw: string | undefined): { text: string; node: PMNode } | null {
+  const reads = (text: string | null, as: PMNode): { text: string; node: PMNode } | null => {
+    if (text === null) return null
+    try {
+      const back = parse(text)
+      if (back.blocks.length !== 1) return null
+      const got = as.type.schema.nodeFromJSON(blockToPM(back.blocks[0].node, back.text))
+      return JSON.stringify(comparable(got.toJSON())) === JSON.stringify(comparable(as.toJSON())) ? { text, node: as } : null
+    } catch {
+      return null
+    }
+  }
+  const render = (n: PMNode) => { try { return renderBlock(pmToBlock(n.toJSON()), raw) } catch { return null } }
+  // A map without its list is the label and one empty item (D-3166).
+  let as = node
+  if (inLabelForm(node) && isMap(node) && node.childCount === 1) {
+    const s = node.type.schema.nodes
+    as = node.copy(node.content.addToEnd(s.bulletList.create({ spread: false }, s.listItem.create(null, s.paragraph.create()))))
+  }
+  const old = (j: JSONContent): JSONContent => ({
+    ...j,
+    ...(j.type === 'callout' && j.attrs ? { attrs: { ...j.attrs, form: 'obsidian' } } : {}),
+    ...(j.content ? { content: j.content.map(old) } : {}),
+  })
+  return (original && raw !== undefined && inLabelForm(original) && inLabelForm(as) ? reads(labelSourcePatch(original, as, raw.replace(/\r\n/g, '\n')), as) : null)
+    ?? (titled(as) ? null : reads(render(as), as))
+    ?? (() => { const o = node.type.schema.nodeFromJSON(old(as.toJSON())); return reads(render(o), o) })()
+}
+
+const isMap = (n: PMNode) => String(n.attrs.calloutType).toLowerCase() === 'mindmap'
+/** A callout whose type has no label word, or a map with a title: no label can hold it. */
+const titled = (n: PMNode) => inLabelForm(n) && (isMap(n) ? n.child(0).content.size > 0 : labelWord(n.attrs.calloutType) === null)
+
+function labelSourcePatch(original: PMNode, node: PMNode, raw: string): string | null {
+  if (isMap(original) !== isMap(node) || titled(node)) return null
+  const nl = raw.indexOf('\n')
+  const first = nl < 0 ? raw : raw.slice(0, nl)
+  if (isMap(node)) {
+    const line = original.attrs.calloutMeta === node.attrs.calloutMeta ? first : setMindmapLayout(first + '\n- x', node.attrs.calloutMeta === 'spider' ? 'spider' : 'right').split('\n')[0]
+    const at = nl + 1 + /^(?:[ \t]*\n)*/.exec(raw.slice(nl + 1))![0].length
+    const list = raw.slice(at)
+    const [a, b] = [original.childCount === 2 ? original.child(1) : null, node.childCount === 2 ? node.child(1) : null]
+    if (!a || !b) return null
+    const body = a.eq(b) ? list : listItemPatch(a, b, list)?.text ?? renderBlock(pmToBlock(b.toJSON()), list)
+    return line + raw.slice(first.length, at) + body
+  }
+  const quote = markdownTree(raw).children[0]
+  if (quote?.type !== 'blockquote') return null
+  const head = /^( {0,3}>[ \t]?)\*\*.*\*\*([ \t]*\\?)$/.exec(first)
+  if (!head) return null
+  const sameHead = original.child(0).eq(node.child(0)) && original.attrs.calloutType === node.attrs.calloutType
+  const line = sameHead ? first : head[1] + renderBlock({ type: 'paragraph', children: labelLine(node.toJSON()) }) + head[2]
+  if (line.includes('\n')) return null
+  // The source of each body block: the label's paragraph goes on as the first one when it is joined.
+  const joined = !!original.attrs.joined
+  if (joined !== !!node.attrs.joined) return null
+  // A list's range can take in the quote's empty lines after it: they stand between the blocks.
+  const spans = quote.children.slice(1).map((c) => {
+    const [from, to] = [c.position!.start.offset!, c.position!.end.offset!]
+    return [from, from + raw.slice(from, to).replace(/(?:\n[ \t>]*)+$/, '').length]
+  })
+  if (joined) spans.unshift([nl + 1, quote.children[0].position!.end.offset!])
+  const [m, n] = [original.childCount - 1, node.childCount - 1]
+  if (spans.length !== m) return null
+  let p = 0
+  while (p < m && p < n && original.child(p + 1).eq(node.child(p + 1))) p++
+  let q = 0
+  while (q < m - p && q < n - p && original.child(m - q).eq(node.child(n - q))) q++
+  if (joined && p === 0 && (m - q < 1 || n - q < 1)) return null
+  const inQuote = (md: string) => md.split('\n').map((l) => (l === '' ? '>' : `> ${l}`)).join('\n')
+  const written = (k: number, from: number) => {
+    const hint = from < raw.length ? raw.slice(from).replace(/^> ?/gm, '') : undefined
+    const md = inQuote(renderBlock(pmToBlock(node.child(k + 1).toJSON()), hint).normalize('NFC'))
+    // A block's range starts after its line's `> `; the joined text's starts at its line.
+    return raw[from - 1] === '\n' || from === 0 ? md : md.replace(/^> /, '')
+  }
+  let out = line
+  let at = first.length
+  if (m - q - p === n - q - p) {
+    for (let k = p; k < m - q; k++) {
+      if (original.child(k + 1).eq(node.child(k + 1))) continue
+      out += raw.slice(at, spans[k][0]) + written(k, spans[k][0])
+      at = spans[k][1]
+    }
+  } else {
+    const fresh = Array.from({ length: n - q - p }, (_x, k) => inQuote(renderBlock(pmToBlock(node.child(p + k + 1).toJSON())).normalize('NFC')))
+    const lineEnd = (i: number) => i + /^[ \t]*/.exec(raw.slice(i))![0].length // a block's range leaves out its last spaces
+    const before = p > 0 ? lineEnd(spans[p - 1][1]) : first.length
+    out += raw.slice(at, before) + fresh.map((f) => `\n>\n${f}`).join('')
+    at = m - q > p ? lineEnd(spans[m - q - 1][1]) : before
+  }
+  return out + raw.slice(at)
 }
 
 /** Re-render lists that would merge with an adjacent same-marker list. Returns true if any changed. */

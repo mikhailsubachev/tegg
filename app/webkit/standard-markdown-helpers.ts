@@ -127,7 +127,7 @@ export function lookDiff(a: Look, b: Look): string | null {
 
 /** Checks that `scope` shows the Docs-saved note without Docs' additions (AC-10). */
 export async function checkDocsNote(page: Page, scope: Locator, where: string) {
-  const callouts = scope.locator('[data-callout]');
+  const callouts = scope.locator('[data-callout]:not([data-mindmap])');
   const n = await eventually(() => callouts.count(), (c) => c === 1, 4000);
   assert.equal(n, 1, `${where}: the two quotes are one callout`);
   assert.equal(await callouts.first().getAttribute('data-callout'), 'note', `${where}: of type note`);

@@ -27,13 +27,17 @@ export function excerpt(body: string): string {
   const out: string[] = [];
   let fence = false;
   let len = 0;
-  for (const raw of body.split('\n')) {
+  const lines = body.split('\n');
+  for (const [i, raw] of lines.entries()) {
     const line = raw.replace(/\r$/, '');
     const t = line.trimStart();
     if (t.startsWith('```') || t.startsWith('~~~')) { fence = !fence; continue; }
     if (fence || /^#+[ \t]/.test(t) || t.startsWith('|') || t.startsWith('<!--')) continue;
+    // Slice SM-1: a callout's or mindmap's marker isn't text, in either form.
+    if (/^\*\*Mindmap(?:: (?:right|spider))?\*\*[ \t]*\\?$/.test(line) && /^ {0,3}(?:[-*+]|\d{1,9}[.)])(?: |$)/.test(lines.slice(i + 1).find((l) => l.trim() !== '') ?? '')) continue;
     let s = t.replace(/^(?:(?:> |[-*+] |\[[ xX]\] |\d+[.)] ))+/, '');
-    if (/^!\[\[[^\]]*\]\]$/.test(s.trim())) continue;
+    if (t.startsWith('>')) s = s.replace(/^\[![^\]]*\][+-]?[ \t]*/, '').replace(/^\*\*(?:Note|Abstract|Info|Todo|Tip|Success|Question|Warning|Failure|Danger|Bug|Example|Quote)(?:: (.+))?\*\*[ \t]*\\?$/, '$1');
+    if (/^!\[\[[^\]]*\]\]$/.test(s.trim()) || (/^\[[^\]]*\]\(<?[^)>#]*\.pdf(?:#[^)>]*)?>?\)$/i.test(s.trim()) && !s.includes('://'))) continue;
     s = s.replace(/!?\[\[([^\]|]*)(?:\|([^\]]*))?\]\]/g, (m, a, b) => (m.startsWith('!') ? '' : (b ?? a)));
     s = s.replace(/!?\[([^\]]*)\]\([^)]*\)/g, (m, a) => (m.startsWith('!') ? '' : a));
     s = s.replace(/(\*\*|__|~~|==|`)/g, '').replace(/\s\^[A-Za-z0-9-]+\s*$/, '').trim();

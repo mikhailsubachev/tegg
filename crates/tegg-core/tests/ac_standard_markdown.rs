@@ -109,7 +109,8 @@ fn fr_fmt_14_ac3_relative_day_links() {
     assert_eq!(sources(&core.daily_backlinks(day("2026-12-06"))), strs(&[NAPAD]), "and a day with a file");
     assert_eq!(core.broken_links().occurrences, 0, "no link of the vault is broken");
     // The day's file arrives: the same link now opens it.
-    write_raw(&root, "Daily/2026-12-05.md", &note("X2", "daily-note", "2026-12-05", ""));
+    let daily = String::from_utf8_lossy(&note("X2", "daily-note", "2026-12-05", "")).replace("type: daily-note\n", "type: daily-note\ndate: 2026-12-05\n");
+    write_raw(&root, "Daily/2026-12-05.md", daily.as_bytes());
     reread(&core, &["Daily/2026-12-05.md"]);
     assert_eq!(resolve(&core, VYLET, "../Daily/2026-12-05.md"), resolve(&core, VYLET, "2026-12-05"), "after the day got its file");
 }

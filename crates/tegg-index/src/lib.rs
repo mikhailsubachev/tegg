@@ -33,7 +33,7 @@ pub use text::fold;
 use text::{contains_item, contains_item_exact, contains_sequence, parse_query, tokens, within_one_edit, Item};
 
 /// Bump on any change to what is stored; a different version means rebuild (architecture §3.1).
-pub const SCHEMA_VERSION: i64 = 7; // 7: the `rel` stem table (slice REL, v1-related §1.5); 6: the `saved:` names of query fences (slice Q, v1-queries §1.3); 5: content hash and UTF-8 flag (5A-1, ms5-tasks §2.1); 2: matched type key, `type_raw`, `type_single` (3D, D-239); 3: link attributes (D-257);
+pub const SCHEMA_VERSION: i64 = 8; // 8: standard links, images and PDFs, labels, notes Google Docs saved (slice SM-1, standard-markdown §4); 7: the `rel` stem table (slice REL, v1-related §1.5); 6: the `saved:` names of query fences (slice Q, v1-queries §1.3); 5: content hash and UTF-8 flag (5A-1, ms5-tasks §2.1); 2: matched type key, `type_raw`, `type_single` (3D, D-239); 3: link attributes (D-257);
 // 4: link positions and block texts (4A, ms4-links §2.3)
 /// Frontmatter keys whose values are not searchable attribute text (they have their own fields or are ids/dates).
 const NOT_ATTRIBUTE_TEXT: &[&str] = &["id", "type", "title", "aliases", "tags", "created", "modified"];
@@ -670,7 +670,11 @@ pub fn prepare(path: &str, bytes: &[u8], version: &FileVersion) -> Option<Prepar
     if !is_indexable(path) {
         return None;
     }
-    let raw = String::from_utf8_lossy(bytes).into_owned();
+    // Standard-markdown §1: a note Google Docs saved is read cleaned; the version and hash stay the file's.
+    let raw = match tegg_format::undocs(&String::from_utf8_lossy(bytes)) {
+        std::borrow::Cow::Borrowed(t) => t.to_string(),
+        std::borrow::Cow::Owned(t) => t,
+    };
     let (_, stem) = split_path(path);
     let ex = tegg_format::extract(bytes, &stem);
     let attributes = match ex.attributes {
@@ -696,7 +700,8 @@ pub fn prepare(path: &str, bytes: &[u8], version: &FileVersion) -> Option<Prepar
         Some(_) => ("page".to_string(), false, None),
     };
     // The body is split into folded words once, line by line, for `fts` (all words in order, as `fts_text`) and `rel`.
-    let lines = stemming::body_lines(body);
+    let searched = tegg_format::standard::search_text(body);
+    let lines = stemming::body_lines(searched.as_ref().map_or(body, |s| s.text.as_str()));
     let body_fts = lines.iter().flat_map(|l| l.0.iter().map(String::as_str)).collect::<Vec<_>>().join(" ");
     let fts = [text::fts_text(&ex.title), text::fts_text(&aliases.join(" \n ")), text::fts_text(&attribute_text(&attributes)), body_fts];
     let stored = Stored {
@@ -746,6 +751,8 @@ struct Links {
     daily: HashMap<String, String>,
     /// Every Daily Note per date, winner first (D-319).
     daily_all: HashMap<String, Vec<String>>,
+    /// The path of every Daily Note with a date: a link by its path is a link to the day (standard-markdown §3).
+    daily_paths: std::collections::HashSet<String>,
     /// Sources of date links to dates without a Daily Note (D-348).
     date_sources: HashMap<String, BTreeSet<String>>,
     backlinks: HashMap<String, BTreeSet<String>>,
@@ -1338,7 +1345,8 @@ impl Index {
     fn lead_for(&self, m: &Meta) -> Result<Option<Snippet>, IndexError> {
         let Some(raw) = self.raw_of(m)? else { return Ok(None) };
         let body = raw.get(m.s.body_start..).unwrap_or("");
-        Ok(text::lead(body).map(|s| Snippet { text: s.text, highlights: s.highlights, line: m.s.body_line + s.body_line + 1, byte_in_line: s.byte_in_line }))
+        let searched = tegg_format::standard::search_text(body);
+        Ok(text::lead(searched.as_ref().map_or(body, |s| s.text.as_str())).map(|s| Snippet { text: s.text, highlights: s.highlights, line: m.s.body_line + s.body_line + 1, byte_in_line: s.byte_in_line }))
     }
 
     /// D-1208: the first non-reserved attribute value (a list item on its own) matching the query, in frontmatter order.
@@ -1364,7 +1372,16 @@ impl Index {
     fn snippet_for(&self, m: &Meta, items: &[Item]) -> Result<Option<Snippet>, IndexError> {
         let Some(raw) = self.raw_of(m)? else { return Ok(None) };
         let body = raw.get(m.s.body_start..).unwrap_or("");
-        Ok(text::snippet(body, items).map(|s| Snippet { text: s.text, highlights: s.highlights, line: m.s.body_line + s.body_line + 1, byte_in_line: s.byte_in_line }))
+        let searched = tegg_format::standard::search_text(body);
+        let found = text::snippet(searched.as_ref().map_or(body, |s| s.text.as_str()), items);
+        Ok(found.map(|s| {
+            // The place in the file of a match in the text with its addresses replaced (§4); lines are the same in both.
+            let byte_in_line = searched.as_ref().map_or(s.byte_in_line, |t| {
+                let start = |x: &str| if s.body_line == 0 { 0 } else { x.match_indices('\n').nth(s.body_line - 1).map_or(0, |(i, _)| i + 1) };
+                t.source(start(&t.text) + s.byte_in_line).saturating_sub(start(body))
+            });
+            Snippet { text: s.text, highlights: s.highlights, line: m.s.body_line + s.body_line + 1, byte_in_line }
+        }))
     }
 
     /// FR-SRC-02 filters, combined with AND (D-103, D-104, D-109).
@@ -1480,7 +1497,8 @@ impl Index {
             daily_all.entry(tegg_format::format_date(m.daily.expect("filtered"))).or_default().push(m.path.clone());
         }
         let daily: HashMap<String, String> = daily_all.iter().map(|(d, v)| (d.clone(), v[0].clone())).collect();
-        let mut l = Links { by_path, by_id, by_stem, stems, daily, daily_all, date_sources: HashMap::new(), backlinks: HashMap::new(), resolved: HashMap::new() };
+        let daily_paths = daily_all.values().flatten().cloned().collect();
+        let mut l = Links { by_path, by_id, by_stem, stems, daily, daily_all, daily_paths, date_sources: HashMap::new(), backlinks: HashMap::new(), resolved: HashMap::new() };
         let mut date_sources: HashMap<String, BTreeSet<String>> = HashMap::new();
         let mut back: HashMap<String, BTreeSet<String>> = HashMap::new();
         let mut resolved = HashMap::new();
@@ -1921,10 +1939,16 @@ fn resolve_from(l: &Links, from: &str, target: &str) -> Resolved {
     let from_dir = from.rsplit_once('/').map(|(d, _)| d.to_lowercase()).unwrap_or_default();
     let lower = t.to_lowercase();
     let key = lower.strip_suffix(".md").unwrap_or(&lower);
-    // D-3168: `./` and `../` are paths from the linking note's folder, and nothing else.
+    // D-3168, standard-markdown §3: `./` and `../` are paths from the linking note's folder; without a file there, the name.
     match tegg_format::relative_target(&from_dir, key) {
         tegg_format::RelativeTarget::No => {}
-        tegg_format::RelativeTarget::Path(p) => return l.by_path.get(&p).cloned().map_or(Resolved::Unresolved, Resolved::Note),
+        tegg_format::RelativeTarget::Path(p) => {
+            return match l.by_path.get(&p) {
+                Some(p) if l.daily_paths.contains(p) => Resolved::Daily(p.clone()),
+                Some(p) => Resolved::Note(p.clone()),
+                None => resolve_from(l, &from, tegg_format::relative::name_of(&t)),
+            };
+        }
         tegg_format::RelativeTarget::Outside => return Resolved::Unresolved,
     }
     if !from_dir.is_empty() {
@@ -1954,9 +1978,7 @@ fn resolve_from(l: &Links, from: &str, target: &str) -> Resolved {
 
 /// The date a link target names (D-332), without subpath and alias.
 fn date_key(target: &str) -> Option<String> {
-    let t = nfc(target.trim());
-    let t = t.split(['|', '#']).next().unwrap_or("").trim();
-    tegg_format::date::parse_date(t).map(tegg_format::format_date)
+    tegg_format::relative::date_of(&nfc(target)).map(tegg_format::format_date)
 }
 
 fn resolve(l: &Links, target: &str) -> Option<String> {

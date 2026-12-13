@@ -27,14 +27,17 @@ export function MediaMenu({ at, path, object, onOpen, onClose }: {
   );
 }
 
-export function MediaFigure({ path, title, object, onOpen }: { path: string; title: string; object: string | null; onOpen?: (p: string) => void }) {
+export function MediaFigure({ path, title, object, onOpen, width }: { path: string; title: string; object: string | null; onOpen?: (p: string) => void;
+  /** Slice SM-1 (AC-5): a standard image's `400` or `400x300`. */
+  width?: string | null }) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [w, h] = (width ?? '').split('x').map(Number);
   const open = () => { if (object && onOpen) onOpen(object); };
   return (
     // A double-click anywhere on the figure opens the object (FR-ATT-01 AC-13; slice P keeps it, D-938).
     <figure className="media-figure" data-media-path={path.normalize('NFC')} data-media-object={object ?? undefined}
       onDoubleClick={(e) => { e.preventDefault(); e.stopPropagation(); open(); }}>
-      <img src={mediaUrl(path)} alt={title} loading="lazy" draggable={false}
+      <img src={mediaUrl(path)} alt={title} loading="lazy" draggable={false} style={w ? { width: w, ...(h ? { height: h } : {}) } : undefined}
         onClick={(e) => { if (e.metaKey || isPhone()) { e.preventDefault(); e.stopPropagation(); open(); } }}
         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); setMenu({ x: e.clientX, y: e.clientY }); }}
         onLoad={() => { void ipc.perfMark(`media-ready:${path.normalize('NFC')}`).catch(() => {}); }} />

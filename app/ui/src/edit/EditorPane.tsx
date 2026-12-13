@@ -15,7 +15,7 @@ import { mountReadOnlyTable } from './readOnlyTable';
 import { listen } from '@tauri-apps/api/event';
 import { addMedia, pickMedia, type MediaTarget } from '../media/addMedia';
 import { mountMedia } from '../media/mount';
-import { isAttachmentTarget } from '@tegg/doc';
+import { embedValue, isAttachmentTarget, standardFile } from '@tegg/doc';
 import type { EmbedStore } from '../embeds/store';
 import { mountEmbed } from '../embeds/slot';
 import { taskWrites } from '../embeds/TaskEmbed';
@@ -249,7 +249,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       readOnlyTableHint: t('table.readOnly'),
       hint: t('editor.hint'),
       placeholder: (kind, value) => {
-        const v = value.replace(/^!\[\[|\]\]$/g, '');
+        const v = embedValue(value);
         const name = kind === 'query' ? t('ph.query') : kind === 'mindmap' ? t('ph.mindmap') : /\.(png|jpe?g|gif|webp|svg|heic|avif|bmp|tiff?)(\||#|$)/i.test(v) ? t('ph.embedImage') : /\.pdf(\||#|$)/i.test(v) ? t('ph.embedPdf') : t('ph.embedNote');
         const id = kind !== 'embed' ? kind : name === t('ph.embedImage') ? 'embed-image' : name === t('ph.embedPdf') ? 'embed-pdf' : 'embed-note';
         return { name, text: kind === 'embed' ? `${name}: ${v}` : name, id, note: id === 'embed-note' };
@@ -350,6 +350,12 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
         const tg = linkTarget(String(n.attrs.value)).target.normalize('NFC');
         if (tg && !links.current.has(tg)) targets.add(tg); // 6A: inline file embeds resolve too (R77)
       }
+      // Slice SM-1: an inline standard image resolves as an inline file embed does.
+      if (n.type.name === 'rawInline') {
+        const f = standardFile(String(n.attrs.source));
+        const tg = f ? linkTarget(f.value).target.normalize('NFC') : '';
+        if (tg && !links.current.has(tg)) targets.add(tg);
+      }
       // Slice P (R104 row 1): Markdown links to notes resolve in the same batch (their chips preview).
       if (n.isText) for (const m of n.marks) {
         const note = m.type.name === 'link' ? noteHref(String(m.attrs.href ?? '')) : null;
@@ -357,7 +363,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       }
       // 4F: block embeds resolve in the same batch as the links (FR-EMB-01 AC-2, NFR-PERF-05 AC-3).
       if (embeds && n.type.name === 'rawBlock' && n.attrs.kind === 'embed') {
-        const tg = linkTarget(String(n.attrs.source).trim().replace(/^!\[\[|\]\]$/g, '')).target.normalize('NFC');
+        const tg = linkTarget(embedValue(String(n.attrs.source))).target.normalize('NFC');
         if (tg && !links.current.has(tg)) targets.add(tg); // 6A: file embeds resolve too (R77)
       }
       return true;
@@ -385,6 +391,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     ed?.view.state.doc.descendants((n) => {
       if (n.type.name === 'rawBlock' && n.attrs.kind === 'embed') out.push(`b:${String(n.attrs.source)}`);
       if (n.type.name === 'wikiLink' && n.attrs.embed) out.push(`i:${String(n.attrs.value)}`);
+      if (n.type.name === 'rawInline') { const f = standardFile(String(n.attrs.source)); if (f) out.push(`i:${f.value}`); }
       return true;
     });
     return out;
@@ -408,7 +415,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     if (!ed || !embeds) return;
     const targets = new Set<string>();
     for (const s of embedSources()) {
-      const v = s.slice(2).trim().replace(/^!\[\[|\]\]$/g, '');
+      const v = s.startsWith('b:') ? embedValue(s.slice(2)) : s.slice(2);
       const tg = linkTarget(v).target.normalize('NFC');
       if (tg) targets.add(tg); // 6A: file embeds follow their files (R74, R77)
     }
@@ -506,7 +513,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   /** D-428: ⏎ / ⌘↩ / `Display embed as…` on a selected block embed. */
   /** Opens the target of an embed's `![[…]]` value through the note's link resolutions, as its card's Open does. */
   function openEmbedTarget(value: string): boolean {
-    const { target, fragment } = linkTarget(value.trim().replace(/^!\[\[|\]\]$/g, ''));
+    const { target, fragment } = linkTarget(embedValue(value));
     const r = links.current.get(target.normalize('NFC'));
     if ((r?.kind === 'daily' || r?.kind === 'date-missing') && openDate(target)) return true;
     if (!r?.path) return false;
@@ -1388,7 +1395,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     const names = new Set([host.replace(/\.md$/i, ''), host.replace(/\.md$/i, '').split('/').pop()!, ...(conv.current.daily ? [conv.current.daily] : [])]);
     const items: { title: string; plural: string }[] = [];
     for (const x of list) {
-      const node = embeds.blockNodes(x.source.trim().replace(/^!\[\[|\]\]$/g, ''))[0];
+      const node = embeds.blockNodes(embedValue(x.source))[0];
       const text = node?.note?.text;
       if (!node || !text) continue;
       const src = parse(text).frontmatter?.data?.source;
@@ -1482,8 +1489,8 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     const out: { index: number; target: string }[] = [];
     e.view.state.doc.forEach((n, _o, i) => {
       if (n.type.name !== 'rawBlock' || n.attrs.kind !== 'embed') return;
-      const m = /^!\[\[([^\]|#]*)/.exec(String(n.attrs.source ?? '').trim());
-      if (m && m[1].trim()) out.push({ index: i, target: m[1].trim() });
+      const tg = linkTarget(embedValue(String(n.attrs.source ?? ''))).target.trim();
+      if (tg) out.push({ index: i, target: tg });
     });
     return out;
   };

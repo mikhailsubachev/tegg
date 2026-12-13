@@ -1,6 +1,7 @@
 // Slice 4D-lite (docs/contracts/ms4-tags.md §4.2): the text side of the tag jobs and merge. Occurrences are exactly what
 // the extractor counts (`links.ts` `tags`, dialect §5, D-64): `tags:` entries and body tags outside code, math, links.
 
+import { undocs } from './undocs.js'
 import { flowList, formatScalar, setAttribute, setValue, type Patch, type Value } from './edit.js'
 import { tags as bodyAndFmTags, tagKey } from './links.js'
 import { parse, type Doc, type FrontmatterEntry } from './parse.js'
@@ -209,7 +210,8 @@ export function mergeInto(text: string, others: { path: string; title: string; t
   const addedKeys = new Set<string>()
   let bodyAdd = ''
   const eol = doc.eol
-  for (const o of others) {
+  for (const other of others) {
+    const o = { ...other, text: undocs(other.text) } // D-3162: a note Google Docs saved is merged cleaned
     const od = parse(o.text)
     const odata = (od.frontmatter?.data ?? {}) as Record<string, unknown>
     for (const e of od.frontmatter?.entries ?? []) {

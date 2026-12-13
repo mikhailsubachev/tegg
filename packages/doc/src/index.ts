@@ -25,6 +25,7 @@ export function wikilinks(doc: Doc): WikiLink[] {
 }
 export { extract, type Extracted } from './extract.js'
 export { undocs } from './undocs.js'
+export { calloutLabel, decodePath, embedValue, fileLink, imageText, isRelativeTarget, LABEL_WORDS, localPath, mapLabel, soleFile, standardFile } from './standard.js'
 export { embedParts, withEmbedMode, embedSection, embedsIn, embedsInDoc, isAttachmentTarget, type EmbedMode, type Section } from './embed.js'
 export { excerptWindow, atOf, type At, type BlockText, type Excerpt, type ExcerptSeg, type Mark, type Segment, type LinkTarget } from './excerpt.js'
 
@@ -220,7 +221,7 @@ export { mediaInfo, mediaNames, mediaObject, isGenericName, pastedImageName, san
 // ---------------------------------------------------------------- slice 4D-lite (ms4-tags §2)
 
 export { tagName, tagFile, setTagColor, type TagNameResult } from './tags.js'
-export { mindmapTree, wrapMindmap, unwrapMindmap, setMindmapLayout, layoutOf, calloutHead, mindmapLabel, calloutBody, isMindmapBlock, isMindmapHint, type MindInline, type MindItem, type MindRoot, type MindmapTree, type MindmapLayout } from './mindmap.js'
+export { mindmapTree, toObsidianForm, wrapMindmap, unwrapMindmap, setMindmapLayout, layoutOf, calloutHead, mindmapLabel, calloutBody, isMindmapBlock, isMindmapHint, type MindInline, type MindItem, type MindRoot, type MindmapTree, type MindmapLayout } from './mindmap.js'
 
 // ---------------------------------------------------------------- slice Q (v1-queries §3.1)
 
