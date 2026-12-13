@@ -41,6 +41,7 @@ async function column(page: Page) {
 // ------------------------------------------------------------------------------------------------ FR-EDT-16 AC-1
 
 test('fr_edt_16_ac1_when_the_rail_shows', async ({ page }) => {
+  test.setTimeout(180_000); // about 18 pages: 34 to 44 s on a quiet Mac, over the 60 s default on a busy one (D-3169)
   await startOutline(page, noteRoute(P.plan), { panel: null });
   const r = await must(rail(page), 'Plán, panel closed: the rail ([data-outline-rail])');
   assert.equal(await r.getAttribute('aria-hidden'), 'true', 'aria-hidden="true"');

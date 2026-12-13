@@ -2,6 +2,8 @@
 
 Status: validated by spike S1 (`spikes/s1-roundtrip/FINDINGS.md`, ADR 0001). Defines exactly what Tegg **reads** and **writes** in a vault `.md` file. Requirements: FR-FMT-01…12, FR-STO-02, FR-TYP-02, FR-TYP-15, D-05, D-51…D-55.
 
+**Changing (D-3101, slice SM):** Tegg will write standard Markdown links, images and headers instead of the Obsidian forms below, and keep reading both. This file describes what is built today; the new forms are in `docs/plans/sm-standard-markdown-plan.md` until they are.
+
 ## 1. Principles
 
 1. **Read generously, write conservatively.** Tegg reads CommonMark, GFM and Obsidian syntax plus the exports it imports. It writes only the canonical forms below, and only where the user changed something.
@@ -55,6 +57,10 @@ The Task type's attribute keys: `status` (a label from the vault's status list, 
 
 Reserved keys (FR-TYP-15): `id, type, title, description, aliases, tags, created, modified, source, review, icon, cover, previous, file, import-id, captured`. `id` is a 26-character ULID written on creation or on first edit of an untyped file (D-54). `modified` changes only when content changes (D-55). `tags` is a list of tag names without `#`.
 
+### Notes rewritten by Google Docs (FR-FMT-13, D-3100; draft)
+
+Google Docs saves a `.md` file with the frontmatter's lines joined (`---`, an empty line, then `id: … type: …` on one line, sometimes as a `## ` heading with no closing `---`) and with `[[`, `![[`, `#tag`, `==` and `[!type]` escaped. Such a file is read as its repaired text; the file itself changes only on `Repair` or with the first edit. Recognition, the header rules and the list of rewrites: `docs/acceptance/google-docs.md` GD1…GD3. Not built yet.
+
 ## 4. Blocks (body)
 
 A **block** is a top-level CommonMark/GFM construct. Text between blocks (blank lines) belongs to no block and is never rewritten.
@@ -82,7 +88,7 @@ A **block** is a top-level CommonMark/GFM construct. Text between blocks (blank 
 | --- | --- | --- |
 | Emphasis | `*em*`, `_em_`, `**strong**`, `__strong__` | written as `*` / `**` |
 | Strikethrough, highlight, code | `~~s~~`, `==h==`, `` `c` `` | |
-| Markdown link | `[text](url)`, `[text](path.md)` | relative `.md` links are read as links (URL-decoded) |
+| Markdown link | `[text](url)`, `[text](path.md)` | relative `.md` links are read as links (URL-decoded). A path that starts with `./` or `../` starts at the note's folder and names only that file (D-3168) |
 | Wikilink (FR-FMT-03) | `[[Target]]`, `[[Target\|alias]]`, `[[Target#Heading]]`, `[[Target#^blockid]]` | inside table cells the `\|` form |
 | Embed (FR-FMT-04) | `![[Target]]`, `![[Target#Heading]]`, `![[Target#^id]]`, `![[Target\|card]]`, `![[img.png\|400]]`, `![[img.png\|400x300]]`, `![[doc.pdf#page=3]]` | for a note embed, `full`, `card` or `link` after `\|` sets its display mode (read case-insensitively, written lower case); other text after `\|` is kept and ignored (D-416) |
 | Autolink literal (GFM) | `https://example.com`, `eva@example.com` | a bare URL or e-mail address is a link (GFM; an escape like `eva\@example.com` doesn't stop it). Written bare, as typed: no `\@` escape; a link whose text is its URL or address is written bare too. So typed text with an address and a `mailto:` link with the address as its text are the same content (bug fix 2026-10-15, FR-EDT-08) |

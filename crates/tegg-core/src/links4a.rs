@@ -394,7 +394,15 @@ impl Core {
     pub fn broken_links(&self) -> BrokenLinks {
         let sources = self.index().broken_sources();
         let defs = self.type_names();
-        let key_of = |l: &LinkRecord| nfc(l.target.trim()).to_lowercase();
+        // D-3168: `./` and `../` name a file from the source's folder, so the same text in two folders is two targets.
+        let key_of = |from: &str, l: &LinkRecord| {
+            let t = nfc(l.target.trim());
+            let folder = from.rsplit_once('/').map_or("", |(d, _)| d);
+            match tegg_format::relative_target(folder, &t) {
+                tegg_format::RelativeTarget::Path(p) => nfc(&p).to_lowercase(),
+                _ => t.to_lowercase(),
+            }
+        };
         // ms6-trash-media §2 (D-615): a target that resolves in `.trash/` isn't broken.
         let trashed: std::collections::HashSet<String> = {
             let unresolved = |l: &LinkRecord| l.resolved.kind == TargetKind::Unresolved && tegg_index::is_note_target(&l.target);
@@ -403,7 +411,7 @@ impl Core {
             let (cache, objs) = (self.file_cache(), self.objects());
             for nl in &sources {
                 for l in nl.links.iter().filter(|l| unresolved(l)) {
-                    let k = key_of(l);
+                    let k = key_of(&nl.path, l);
                     if seen.insert(k.clone()) && crate::trash6a::resolve_more(&cache, &objs, &self.shared, &nl.path, &l.target).is_some_and(|(t, _)| t.kind == crate::LinkKind::Trashed) {
                         out.insert(k);
                     }
@@ -411,7 +419,7 @@ impl Core {
             }
             out
         };
-        let broken = |l: &LinkRecord| l.resolved.kind == TargetKind::Unresolved && tegg_index::is_note_target(&l.target) && !trashed.contains(&key_of(l));
+        let broken = |from: &str, l: &LinkRecord| l.resolved.kind == TargetKind::Unresolved && tegg_index::is_note_target(&l.target) && !trashed.contains(&key_of(from, l));
         struct G {
             spellings: BTreeMap<String, usize>,
             count: usize,
@@ -423,10 +431,10 @@ impl Core {
         let (mut occurrences, mut objects) = (0, 0);
         for nl in &sources {
             let mut any = false;
-            for l in nl.links.iter().filter(|l| broken(l)) {
+            for l in nl.links.iter().filter(|l| broken(&nl.path, l)) {
                 any = true;
                 occurrences += 1;
-                let g = groups.entry(key_of(l)).or_insert_with(|| G { spellings: BTreeMap::new(), count: 0, sources: vec![], to: None, all_relations: true });
+                let g = groups.entry(key_of(&nl.path, l)).or_insert_with(|| G { spellings: BTreeMap::new(), count: 0, sources: vec![], to: None, all_relations: true });
                 *g.spellings.entry(nfc(l.target.trim())).or_default() += 1;
                 g.count += 1;
                 if !g.sources.contains(&nl.path) {
@@ -453,8 +461,12 @@ impl Core {
             .into_iter()
             .map(|(key, g)| {
                 let label = most_frequent(&g.spellings).unwrap_or_else(|| key.clone());
-                let here = |l: &LinkRecord| broken(l) && key_of(l) == key;
-                let entries: Vec<BacklinkEntry> = g.sources.iter().filter_map(|p| by_path.get(p.as_str())).filter_map(|nl| self.entry_for(nl, &defs, &here)).collect();
+                let entries: Vec<BacklinkEntry> = g
+                    .sources
+                    .iter()
+                    .filter_map(|p| by_path.get(p.as_str()))
+                    .filter_map(|nl| self.entry_for(nl, &defs, &|l: &LinkRecord| broken(&nl.path, l) && key_of(&nl.path, l) == key))
+                    .collect();
                 let first = g.sources.first().cloned().unwrap_or_default();
                 let rel = if g.all_relations { g.to } else { None };
                 let create = self.link_create_plan(&first, &label, rel.as_deref());

@@ -1210,6 +1210,17 @@ impl<'a> Resolver<'a> {
                 }
                 let lower = t.to_lowercase();
                 let key = lower.strip_suffix(".md").unwrap_or(&lower);
+                // D-3168: `./` and `../` are paths from the linking note's folder, and nothing else.
+                match tegg_format::relative_target(&from_dir, key) {
+                    tegg_format::RelativeTarget::No => {}
+                    tegg_format::RelativeTarget::Path(p) => {
+                        return match by_path.get(&p) {
+                            Some(&i) => found(target, i, LinkKind::Note),
+                            None => none(target, LinkKind::Unresolved),
+                        };
+                    }
+                    tegg_format::RelativeTarget::Outside => return none(target, LinkKind::Unresolved),
+                }
                 // D-155: relative to the linking note's folder first.
                 if !from_dir.is_empty() {
                     if let Some(&i) = by_path.get(&format!("{from_dir}/{key}")) {
