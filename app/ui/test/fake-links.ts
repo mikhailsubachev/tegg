@@ -36,7 +36,7 @@ export async function objects(files: Files): Promise<Obj[]> {
 export function objectsWith(files: Files, d: any, s: any): Obj[] {
   return Object.entries(files).filter(([p]) => !excluded(p)).map(([path, text]) => {
     const stem = path.split('/').pop()!.replace(/\.md$/, '');
-    const x = d.extract(text, stem);
+    const x = d.extract(d.undocs(text), stem);
     const attributes = (x.attributes ?? {}) as Record<string, any>;
     const m = s.typeMatch(x.attributes && 'type' in attributes ? attributes.type : undefined) as { key: string };
     const raw = typeof attributes.type === 'string' && attributes.type.trim() ? nfc(attributes.type.trim()) : null;
@@ -79,6 +79,17 @@ export function resolver(objs: Obj[], trashed: Trashed[] = []) {
     const cut = t.search(/[#|]/);
     if (cut >= 0) t = t.slice(0, cut).trim();
     if (!t) return { kind: 'unresolved', path: null };
+    // Slice SM-1 (standard-markdown §3): a path from the linking note's folder, else its date, else its file name.
+    if (/^\.\.?\//.test(t)) {
+      const at = fromFolder(nfc(from), t);
+      if (at === null) return { kind: 'unresolved', path: null };
+      const own = byPath.get(low(at).replace(/\.md$/, ''));
+      const day = own && [...daily].find(([, o]) => o === own)?.[0];
+      if (day) return { kind: 'daily', path: own.path };
+      if (own) return { kind: 'note', path: own.path };
+      t = at.split('/').pop()!.replace(/\.md$/i, '');
+      if (!t) return { kind: 'unresolved', path: null };
+    }
     if (isDate(t)) { const o = daily.get(t); return o ? { kind: 'daily', path: o.path } : { kind: 'date-missing', path: null }; }
     const fromDir = nfc(from).includes('/') ? low(from.slice(0, from.lastIndexOf('/'))) : '';
     const key = low(t).replace(/\.md$/, '');
@@ -98,6 +109,17 @@ export function resolver(objs: Obj[], trashed: Trashed[] = []) {
       ?? (!key.includes('/') ? (trashed.filter((o) => low(o.stem) === key).find((o) => low(o.folder) === fromDir) ?? trashed.filter((o) => low(o.stem) === key)[0]) : undefined);
     return th ? { kind: 'trashed', path: th.path } : { kind: 'unresolved', path: null };
   };
+}
+
+/** `./` and `../` worked out from the folder of `from`; null outside the vault. */
+export function fromFolder(from: string, t: string): string | null {
+  const out = from.split('/').slice(0, -1);
+  for (const seg of t.split('/')) {
+    if (seg === '..' && !out.length) return null;
+    if (seg === '..') out.pop();
+    else if (seg && seg !== '.') out.push(seg);
+  }
+  return out.join('/');
 }
 
 /** D-332: a valid `YYYY-MM-DD` calendar date. */
@@ -421,7 +443,7 @@ function relationAllows(ctx: Ctx, from: string, target: string, type: string): b
 async function brokenLinks(files: Files, ctx: Ctx) {
   const groups = new Map<string, { spellings: Map<string, number>; count: number; sources: string[]; to: string[] | null; allRel: boolean }>();
   let occurrences = 0, objects = 0;
-  const broken = (l: any, r: Res) => r.kind === 'unresolved' && isNoteTarget(l.target);
+  const broken = (l: any, r: Res) => r.kind === 'unresolved' && isNoteTarget(l.target) && !(l.markdown && !/\.md$/i.test(l.target));
   for (const o of [...ctx.objs].sort((a, b) => byCode(a.path, b.path))) {
     const rs = ctx.res.get(o.path)!;
     let any = false;
@@ -508,17 +530,11 @@ async function allTargets(text: string): Promise<string[]> {
   const d = await doc();
   const out: string[] = [];
   const add = (x: string) => { if (x !== '' && !out.includes(x)) out.push(x); };
+  text = d.undocs(text);
   const parsed = d.parse(text);
   for (const l of d.wikilinks(parsed)) add(String(l.target).trim());
   const walk = (n: any) => {
-    if (n.type === 'link') {
-      const url = String(n.url ?? '');
-      if (url && !url.startsWith('#') && !/^[A-Za-z][A-Za-z0-9+.-]*:/.test(url) && !url.startsWith('//')) {
-        let path = url.split('#')[0];
-        try { path = decodeURIComponent(path); } catch { /* keep */ }
-        if (path) add(path);
-      }
-    }
+    if (n.type === 'link' || n.type === 'image') add(d.localPath(String(n.url ?? ''))?.path ?? '');
     for (const c of n.children ?? []) walk(c);
   };
   walk(d.markdownTree(text.slice(parsed.bodyStart)));

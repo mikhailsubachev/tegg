@@ -50,9 +50,11 @@ fn bug_sm1_fr_lnk_02_relative_links_resolve() {
     assert_eq!(resolve(&core, SOURCE, ".././Kořen.md"), note(ROOT), "a note in the vault's root");
     assert_eq!(resolve(&core, ROOT, "./Pages/Blízko.md"), note(NEAR), "from a note in the vault's root");
     assert_eq!(resolve(&core, SOURCE, "../../Kořen.md").0, LinkKind::Unresolved, "a path that leaves the vault");
-    assert_eq!(resolve(&core, SOURCE, "./Pages/Blízko.md").0, LinkKind::Unresolved, "relative to the note's folder, never to the vault's root");
+    assert_eq!(resolve(&core, SOURCE, "./Pages/Nikde.md").0, LinkKind::Unresolved, "no file at the path, and none with the name");
     assert_eq!(resolve(&core, SOURCE, "../_attachments/záhon.png"), (LinkKind::Media, Some(PNG.to_string())), "a file");
-    assert_eq!(resolve(&core, SOURCE, "./_attachments/záhon.png").0, LinkKind::Unresolved, "no such file in Pages/");
+    // D-3109, D-3163 (slice SM-1): without a file at its path, a relative link finds one by its name.
+    assert_eq!(resolve(&core, SOURCE, "./Pages/Blízko.md"), note(NEAR), "a note by its name");
+    assert_eq!(resolve(&core, SOURCE, "./_attachments/záhon.png"), (LinkKind::Media, Some(PNG.to_string())), "a file by its name");
 }
 
 #[test]

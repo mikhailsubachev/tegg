@@ -13,6 +13,7 @@ import { inlineFromMarkdown, inlineSyntax, mathFromMarkdownObsidian, mathSyntax 
 import { tagFromMarkdown, tagSyntax } from './tag.js'
 import { wikiLinkFromMarkdown, wikiLinkSyntax } from './wikilink.js'
 import { isMindmapBlock } from './mindmap.js'
+import { calloutLabel, mapLabel, soleFile } from './standard.js'
 
 export type Range = readonly [start: number, end: number]
 
@@ -113,6 +114,7 @@ function parseMarkdown(text: string): Root {
   })
   expandHighlights(tree)
   mergeCommentRegions(tree, text)
+  joinMapLabels(tree, text)
   return tree
 }
 
@@ -139,6 +141,19 @@ function mergeCommentRegions(tree: Root, text: string): void {
     // Separate position objects: `shiftPositions` moves each node's own (a shared one would move twice).
     const merged: RootContent = { type: 'paragraph', children: [{ type: 'text', value, position: at() }], position: at() }
     kids.splice(i, close - i + 1, merged)
+  }
+}
+
+// Slice SM-1 (standard-markdown §2): a top-level `**Mindmap**` paragraph and the list after it, with only empty lines
+// between, are one block from the label to the end of the list. It is a `blockquote` node, as the old form is.
+function joinMapLabels(tree: Root, text: string): void {
+  const kids = tree.children
+  for (let i = 0; i + 1 < kids.length; i++) {
+    const [label, list] = [kids[i], kids[i + 1]]
+    if (label.type !== 'paragraph' || list.type !== 'list') continue
+    const [from, to] = [label.position!.start.offset!, label.position!.end.offset!]
+    if (mapLabel(text.slice(from, to)) === null || text.slice(to, list.position!.start.offset!).trim() !== '') continue
+    kids.splice(i, 2, { type: 'blockquote', children: [label, list], position: { start: { ...label.position!.start }, end: { ...list.position!.end } } })
   }
 }
 
@@ -243,7 +258,10 @@ function classify(node: RootContent, raw: string): BlockKind {
     case 'definition': return 'raw'
     case 'math': return 'raw' // $$ … $$ display math, preserved
     // D-680, D-765: a `mindmap` callout holding one list (or nothing) is a mindmap; any other callout is a callout.
-    case 'blockquote': return /^>\s*\[!\w[\w-]*(?:\|[^\]]*)?\][+-]?/.test(raw) ? (isMindmapBlock(raw) ? 'mindmap' : 'callout') : 'quote' // D-791: `[!type|metadata]`
+    case 'blockquote':
+      if (!raw.trimStart().startsWith('>')) return 'mindmap' // joinMapLabels
+      if (calloutLabel(raw.split(/\r?\n/, 1)[0])) return 'callout'
+      return /^>\s*\[!\w[\w-]*(?:\|[^\]]*)?\][+-]?/.test(raw) ? (isMindmapBlock(raw) ? 'mindmap' : 'callout') : 'quote' // D-791: `[!type|metadata]`
     case 'list': return node.children.some((i) => i.checked !== null && i.checked !== undefined) ? 'checklist' : 'list'
     case 'code': {
       // D-679: a Mermaid `mindmap` fence is preserved as written, never drawn.
@@ -259,6 +277,7 @@ function classify(node: RootContent, raw: string): BlockKind {
       const t = raw.trim()
       if (/^\$\$[\s\S]*\$\$$/.test(t) || /^%%[\s\S]*%%$/.test(t)) return 'raw'
       if (/^!\[\[[^\]\n]+\]\]$/.test(t)) return 'embed'
+      if (soleFile(node)) return 'embed' // standard-markdown §4
       return 'paragraph'
     }
     default: return 'raw'

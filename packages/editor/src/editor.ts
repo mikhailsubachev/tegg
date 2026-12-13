@@ -12,7 +12,7 @@ import { closeHistory, undoDepth } from '@tiptap/pm/history'
 import { ensureIdentity, parse, setAttribute, touchModified } from '@tegg/doc'
 import { embedSection, isAttachmentTarget, renderBlock, withEmbedMode, type EmbedMode } from '@tegg/doc'
 import { conversionUnit as unitOf, replaceUnitWithEmbed, type ConvertUnit, type Doc } from '@tegg/doc'
-import { calloutHead, newQueryFence, unwrapMindmap, wrapMindmap } from '@tegg/doc'
+import { embedValue, newQueryFence, toObsidianForm, unwrapMindmap, wrapMindmap } from '@tegg/doc'
 import { outlineHeadingsOf, type OutlineHeading } from '@tegg/doc'
 import type { Mapping } from '@tiptap/pm/transform'
 import type { List, ListItem } from 'mdast'
@@ -1066,7 +1066,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
           // D-767 (W7, W10): to or from `mindmap` only the type in the title line changes.
           if (isMindmap(node) || o.calloutType === 'mindmap') {
             const type = o.calloutType
-            return sourceStep(from, from, ([raw]) => { const h = calloutHead(raw); return h ? raw.replace(/\[!([^\]|\s]+)((?:\|[^\]]*)?)\]/, (_m, _t: string, meta: string) => `[!${type}${meta}]`) : raw })
+            return sourceStep(from, from, ([raw]) => toObsidianForm(raw, type))
           }
           dispatch(editor.state.tr.setNodeMarkup(start, undefined, { ...node.attrs, calloutType: o.calloutType }))
           return true
@@ -1792,7 +1792,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     const n = doc.child(index)
     if (n.type.name !== 'rawBlock' || n.attrs.kind !== 'embed') return null
     const source = String(n.attrs.source)
-    if (isAttachmentTarget(linkTargetOf(source.trim().replace(/^!\[\[|\]\]$/g, '')))) return null
+    if (isAttachmentTarget(linkTargetOf(embedValue(source)))) return null
     return { pos: blockPos(doc, index), index, source }
   }
 
@@ -1865,7 +1865,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
   /** A block embed of a note (not an attachment), which is selected as a block (D-428). */
   function noteEmbedAt(k: number): boolean {
     const source = String(editor.state.doc.child(k).attrs.source)
-    return !isAttachmentTarget(linkTargetOf(source.trim().replace(/^!\[\[|\]\]$/g, '')))
+    return !isAttachmentTarget(linkTargetOf(embedValue(source)))
   }
 
   const api: TeggEditor & { atEdge(dir: 'up' | 'down'): boolean; hasBlockSel(): boolean; intoEmbed(dir: 'up' | 'down'): boolean; atomStep(dir: 'up' | 'down'): boolean; opts: EditorOptions; selectedQuery(): { pos: number } | null } = {

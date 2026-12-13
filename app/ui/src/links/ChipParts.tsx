@@ -2,7 +2,7 @@
 // type icon, and the suffix after the title, for the read view, embeds and relation values.
 import type { AnchorHTMLAttributes, ReactNode } from 'react';
 import { requestOffer } from './offer';
-import { openDate } from '../daily/open';
+import { dateOf, openDate } from '../daily/open';
 import { useReference, type ReferenceOpts } from '../preview/useReference';
 import type { PreviewTarget } from '../preview/types';
 import type { LinkTargetDto } from '../ipc/types';
@@ -48,7 +48,7 @@ export function ChipSuffix({ state }: { state: ChipState }) {
 /** Slice P (R104 rows 2, 4, 5): what a resolved link chip previews; null when it doesn't resolve or is only in the
  *  trash (D-939). A date link without a note previews the virtual day (FR-LNK-10 AC-9). */
 export function chipPreviewTarget(info: { kind: string; path?: string | null; object?: string | null } | null | undefined, target: string, fragment: string | null = null): PreviewTarget | null {
-  if (info?.kind === 'date-missing') return { path: '', fragment: null, kind: 'day', key: target.trim() };
+  if (info?.kind === 'date-missing') return { path: '', fragment: null, kind: 'day', key: dateOf(target) ?? target.trim() };
   // A link to a file (`[[graf.png]]`) previews its Image or PDF object (FR-ATT-07 AC-2, D-938).
   if (info?.kind === 'media') return info.object ? { path: info.object.normalize('NFC'), fragment: null, kind: 'note' } : null;
   if (!info?.path || (info.kind !== 'note' && info.kind !== 'daily')) return null;

@@ -127,10 +127,11 @@ impl FileSet {
     /// §3.2: the exact path (case-insensitive, NFC), then the name in `from_dir`, then the unique name anywhere
     /// (several: the shortest path, then path order).
     pub fn resolve(&self, from_dir: &str, target: &str) -> Option<&str> {
-        // D-3168: `./` and `../` are paths from the linking note's folder, and nothing else.
+        // D-3168, standard-markdown §3: `./` and `../` are paths from the linking note's folder; without a file there,
+        // the name.
         match tegg_format::relative_target(from_dir, target.trim()) {
             tegg_format::RelativeTarget::No => {}
-            tegg_format::RelativeTarget::Path(p) => return self.by_path.get(&fold(&p)).map(|&i| self.paths[i].as_str()),
+            tegg_format::RelativeTarget::Path(p) => return self.by_path.get(&fold(&p)).map(|&i| self.paths[i].as_str()).or_else(|| self.resolve(from_dir, name(&p))),
             tegg_format::RelativeTarget::Outside => return None,
         }
         let t = fold(target.trim().trim_start_matches('/'));

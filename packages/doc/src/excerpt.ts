@@ -4,6 +4,7 @@
 
 import type { Nodes, Parents } from 'mdast'
 import type { Doc, Range } from './parse.js'
+import { calloutLabel, fileLink, imageText, isPdf, localPath, soleFile } from './standard.js'
 
 export type Mark = 'strong' | 'em' | 'code' | 'strike' | 'highlight'
 export type BlockTextKind = 'paragraph' | 'heading' | 'listItem' | 'tableRow' | 'quote' | 'callout'
@@ -37,7 +38,8 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
   const wiki = spans.filter((s) => !s.markdown)
   const mdAt = new Map(spans.filter((s) => s.markdown).map((s) => [s.range[0], s.index]))
 
-  const leaf = (kind: BlockTextKind, nodes: Nodes[]): void => {
+  // `label`: the nodes start with a callout label's `**Word: title**` (D-3175); its word and bold mark aren't text.
+  const leaf = (kind: BlockTextKind, nodes: Nodes[], label: string | null = null): void => {
     const segs: Segment[] = []
     const used: number[] = []
     const text = (t: string, marks: Mark[]) => { if (t) segs.push({ text: t, marks }) }
@@ -52,7 +54,12 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
         case 'delete': (n as Parents).children.forEach((c) => inline(c as Nodes, [...marks, 'strike'])); return
         case 'highlight': (n as Parents).children.forEach((c) => inline(c as Nodes, [...marks, 'highlight'])); return
         case 'break': text(' ', marks); return
-        case 'comment': case 'html': case 'image': case 'imageReference': case 'footnoteReference': return
+        case 'image': {
+          const i = p ? mdAt.get(p.start.offset!) : undefined
+          if (i !== undefined) link(i, marks)
+          return
+        }
+        case 'comment': case 'html': case 'imageReference': case 'footnoteReference': return
         case 'tag': case 'inlineMath': if (p) text(doc.text.slice(p.start.offset!, p.end.offset!), marks); return
         case 'wikiLink': {
           const s = p && wiki.find((w) => w.range[0] < p.end.offset! && w.range[1] > p.start.offset!)
@@ -71,7 +78,10 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
     }
     nodes.forEach((n, i) => {
       if (kind === 'tableRow' && i > 0) text(' · ', [])
-      inline(n, [])
+      if (label !== null && i === 0 && n.type === 'strong') {
+        n.children.forEach((c, k) => (k === 0 && c.type === 'text' ? text(c.value.slice(label.length).replace(/^: /, ''), []) : inline(c as Nodes, [])))
+      } else if (label !== null && i === 1 && n.type === 'break') text('\n', [])
+      else inline(n, [])
     })
     if (used.length === 0) return
     // Merge neighbours with equal marks.
@@ -91,10 +101,10 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
     blocks.push({ kind, segments: out })
   }
 
-  const walk = (n: Nodes, container: 'item' | 'quote' | 'callout' | null): void => {
+  const walk = (n: Nodes, container: 'item' | 'quote' | 'callout' | null, label: string | null = null): void => {
     switch (n.type as string) {
       case 'paragraph':
-        leaf(container === 'item' ? 'listItem' : container ?? 'paragraph', (n as Parents).children as Nodes[])
+        leaf(container === 'item' ? 'listItem' : container ?? 'paragraph', (n as Parents).children as Nodes[], label)
         return
       case 'heading': leaf('heading', (n as Parents).children as Nodes[]); return
       case 'table':
@@ -104,8 +114,9 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
       case 'blockquote': {
         const p = n.position
         const raw = p ? doc.text.slice(p.start.offset!, p.end.offset!) : ''
-        const kind = /^>\s*\[!/.test(raw) ? 'callout' : 'quote'
-        ;(n as Parents).children.forEach((c) => walk(c as Nodes, kind))
+        const word = calloutLabel(raw.split(/\r?\n/, 1)[0])?.word ?? null
+        const kind = word !== null || /^>\s*\[!/.test(raw) ? 'callout' : 'quote'
+        ;(n as Parents).children.forEach((c, i) => walk(c as Nodes, kind, i === 0 ? word : null))
         return
       }
       case 'code': case 'html': case 'math': return
@@ -117,24 +128,27 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
   return { blocks, blockOf }
 }
 
-/** D-155, D-298: an inline Markdown link to a `.md` path (no scheme), as a link record. */
-export function markdownLinks(doc: Doc): { range: Range; target: string; subpath: string | null; alias: string }[] {
-  const out: { range: Range; target: string; subpath: string | null; alias: string }[] = []
-  const decode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
-  const plain = (n: Nodes): string => (n.type === 'text' || n.type === 'inlineCode' ? (n as any).value : 'children' in n ? (n as Parents).children.map((c) => plain(c as Nodes)).join('') : '')
-  const walk = (n: Nodes): void => {
+/** D-155, D-298, standard-markdown §4: the Markdown links, images and PDFs of the body that are link records: a link to a
+ *  `.md` path, an image with a local path, a link to a local file. Alone in its top-level paragraph a PDF is an embed. */
+export function markdownLinks(doc: Doc): { range: Range; target: string; subpath: string | null; alias: string | null; embed: boolean }[] {
+  const out: ReturnType<typeof markdownLinks> = []
+  const plain = (n: Nodes): string => (n.type === 'text' || n.type === 'inlineCode' ? n.value : 'children' in n ? n.children.map((c) => plain(c as Nodes)).join('') : '')
+  const walk = (n: Nodes, sole: Nodes | null): void => {
     if (n.type === 'code' || n.type === 'html') return
-    if (n.type === 'link' && n.position) {
-      const url = n.url.trim()
-      const [path, sub] = url.includes('#') ? [url.slice(0, url.indexOf('#')), url.slice(url.indexOf('#') + 1)] : [url, null]
-      const first = path.split('/')[0]
-      if (url && !url.startsWith('#') && !first.includes(':') && /\.md$/i.test(path)) {
-        out.push({ range: [n.position.start.offset!, n.position.end.offset!], target: decode(path).trim().normalize('NFC'), subpath: sub === null ? null : decode(sub), alias: plain(n) })
+    const range = (): Range => [n.position!.start.offset!, n.position!.end.offset!]
+    if (n.type === 'image' && n.position) {
+      const l = localPath(n.url)
+      if (l) out.push({ range: range(), target: l.path, subpath: l.subpath, alias: imageText(n.alt ?? '').width, embed: true })
+    } else if (n.type === 'link' && n.position) {
+      const l = localPath(n.url)
+      if (l && (/\.md$/i.test(l.path) || fileLink(n.url))) {
+        const embed = n === sole && isPdf(l.path)
+        out.push({ range: range(), target: l.path, subpath: l.subpath, alias: embed ? null : plain(n), embed })
       }
     }
-    if ('children' in n) (n as Parents).children.forEach((c) => walk(c as Nodes))
+    if ('children' in n) for (const c of n.children) walk(c as Nodes, sole)
   }
-  walk(doc.mdast)
+  for (const n of doc.mdast.children) walk(n, soleFile(n))
   return out
 }
 

@@ -1,5 +1,6 @@
 // The only module that talks to the shell (architecture §10: UI ↔ core through one client).
 // Commands: docs/contracts/ms2-shell.md §2, ms3-shell.md §2.
+import { undocs } from '@tegg/doc';
 import { invoke } from './android';
 import { isAndroid } from '../platform';
 import { openUrlAllowed } from '../phone/links';
@@ -20,6 +21,15 @@ import type {
   StartStateDto, FoundVaultDto, StorageAccessDto,
   WindowStateDto,
 } from './types';
+
+/** Standard-markdown §1: what Google Docs added to a note it saved is taken out where its text enters the UI, with the
+ *  file's own version beside it. Nothing after this knows about Docs. */
+const cleaned = <T extends { text: string | null }>(n: T): T => (n.text === null ? n : { ...n, text: undocs(n.text) });
+const cleanTheirs = <T>(c: T): T => {
+  const x = c as { theirs?: unknown } | null;
+  return x && typeof x === 'object' && typeof x.theirs === 'string' ? { ...x, theirs: undocs(x.theirs) } as T : c;
+};
+const conflictCleaned = (e: unknown): never => { throw cleanTheirs(e); };
 
 export const ipc = {
   vaultCurrent: () => invoke<VaultInfo | null>('vault_current'),
@@ -48,7 +58,7 @@ export const ipc = {
   list: (type: string) => invoke<ObjectRowDto[]>('index_list', { type }),
   search: (query: SearchQueryDto) => invoke<SearchPageDto>('index_search', { query }),
   switcher: (q: string, limit = 30) => invoke<SwitcherItemDto[]>('index_switcher', { q, limit }),
-  noteRead: (path: string) => invoke<NoteDto>('note_read', { path }),
+  noteRead: (path: string) => invoke<NoteDto>('note_read', { path }).then(cleaned),
   /** 3D (ms3-shell §14.3): the one creation path's write; the core picks the type's folder and the file name. */
   noteCreate: (type: string, title: string, text: string) => invoke<string>('note_create', { type, title, text }),
   navOpened: (path: string | null, route?: string) => invoke<void>('nav_opened', route ? { path, route } : { path }),
@@ -66,7 +76,7 @@ export const ipc = {
   /** Slice OL (v1-outline §8): a refresh's rows painted, `ms` after the last printable key. */
   perfOutline: (frame: number, ms: number) => invoke<void>('perf_mark', { name: 'outline', mark: 'outline', frame, ms }),
   // 3C (ms3-shell §13.2).
-  noteWrite: (path: string, text: string, base: VersionDto | null) => invoke<WriteResultDto>('note_write', { path, text, base }),
+  noteWrite: (path: string, text: string, base: VersionDto | null) => invoke<WriteResultDto>('note_write', { path, text, base }).catch(conflictCleaned),
   noteCreateExact: (path: string, text: string) => invoke<VersionDto>('note_create_exact', { path, text }),
   noteTrash: (path: string, base: VersionDto) => invoke<string>('note_trash', { path, base }),
   // 6A (ms6-trash-media §4).
@@ -165,7 +175,7 @@ export const ipc = {
   editorOpen: (path: string) => invoke<void>('editor_open', { path }),
   editorClose: (path: string) => invoke<void>('editor_close', { path }),
   // 4F (ms4-embeds §4): one call per nesting level; records no recency.
-  embedLoad: (paths: string[], media = false) => invoke<EmbedNoteDto[]>('embed_load', media ? { paths, media } : { paths }),
+  embedLoad: (paths: string[], media = false) => invoke<EmbedNoteDto[]>('embed_load', media ? { paths, media } : { paths }).then((l) => l.map(cleaned)),
   /** Slice P (v1-previews §2, D-935): a previewed object's path after a rename, by its `id`. */
   indexPathById: (id: string) => invoke<string | null>('index_path_by_id', { id }),
   /** Slice G1 (v1-graph §2): the neighbourhood of an object; read-only, no recency. A newer call cancels this one. */
@@ -230,7 +240,7 @@ export const events = {
   vaultStart: (f: (s: StartStateDto) => void): Promise<UnlistenFn> => listen<StartStateDto>('vault:start', (e) => f(e.payload)),
   changed: (f: (c: ChangedDto) => void): Promise<UnlistenFn> => listen<ChangedDto>('vault:changed', (e) => f(e.payload)),
   trashChanged: (f: () => void): Promise<UnlistenFn> => listen('trash:changed', () => f()),
-  conflict: (f: (c: ConflictDto) => void): Promise<UnlistenFn> => listen<ConflictDto>('note:conflict', (e) => f(e.payload)),
+  conflict: (f: (c: ConflictDto) => void): Promise<UnlistenFn> => listen<ConflictDto>('note:conflict', (e) => f(cleanTheirs(e.payload))),
   /** The mouse's back/forward buttons, caught natively (WKWebView doesn't pass them to the page, FR-NAV-03). */
   navMouse: (f: (dir: 'back' | 'forward') => void): Promise<UnlistenFn> => listen<'back' | 'forward'>('nav:mouse', (e) => f(e.payload)),
   /** ⌘Q, the Quit Apple Event or closing the window: flush first (FR-EDT-08 AC-7). */

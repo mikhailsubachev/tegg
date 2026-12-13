@@ -2350,6 +2350,22 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
         let t = String(given).normalize('NFC').trim();
         const cut = t.search(/[#|]/);
         if (cut >= 0) t = t.slice(0, cut).trim();
+        // Slice SM-1 (standard-markdown §3): a path from the linking note's folder, else its date, else its file name.
+        if (/^\.\.?\//.test(t)) {
+          const out = fromDir ? fromDir.split('/') : [];
+          for (const seg of t.split('/')) {
+            if (seg === '..' && !out.length) return { target: given, kind: 'unresolved', path: null, title: null, type: null };
+            if (seg === '..') out.pop();
+            else if (seg && seg !== '.') out.push(seg);
+          }
+          const at = out.join('/');
+          const own = objs.find((o) => low(o.path) === low(at.toLowerCase().endsWith('.md') ? at : `${at}.md`));
+          const day = own ? Object.keys(winners).find((d) => winners[d] === own.path) : undefined;
+          if (own && day) return { target: given, kind: 'daily', path: own.path, title: own.title, type: own.type };
+          if (own) return { target: given, kind: 'note', path: own.path, title: own.title, type: own.type };
+          const file = Object.keys({ ...(state.vault?.files ?? {}), ...x.bin }).find((q) => low(q) === low(at) && !/\.md$/i.test(q));
+          t = file ? file.normalize('NFC') : out.length ? out[out.length - 1].replace(/\.md$/i, '') : '';
+        }
         // D-162: a date is a Daily Note link first.
         if (isDate(t)) {
           const daily = dailyWinner(t);

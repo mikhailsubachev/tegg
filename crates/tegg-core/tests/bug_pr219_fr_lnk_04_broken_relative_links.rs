@@ -33,9 +33,11 @@ fn groups(trashed: Option<&str>) -> Vec<Vec<String>> {
 }
 
 #[test]
-fn bug_pr219_fr_lnk_04_a_trashed_target_hides_only_its_own_links() {
-    assert_eq!(groups(Some("Pages")), vec![strs(&["Tasks/B zdroj.md"])]);
-    assert_eq!(groups(Some("Tasks")), vec![strs(&["Pages/A zdroj.md"])]);
+fn bug_pr219_fr_lnk_04_a_trashed_target_is_found_by_its_name() {
+    // Until slice SM-1 only the link whose path named the trashed file was left out; since D-3109 (standard-markdown §3)
+    // a link without a file at its path finds one by its name, in the trash too.
+    assert_eq!(groups(Some("Pages")), Vec::<Vec<String>>::new());
+    assert_eq!(groups(Some("Tasks")), Vec::<Vec<String>>::new());
 }
 
 #[test]

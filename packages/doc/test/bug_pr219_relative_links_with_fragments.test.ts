@@ -16,7 +16,7 @@ const FRAGMENTS = ['#Úvod', '#^b1', '#%C3%9Avod%20a%2Fb', '#a/b.md']
 test('bug_pr219_fr_lnk_03_rename_keeps_the_fragment', () => {
   for (const f of FRAGMENTS) {
     assert.equal(run('Pages/Zdroj.md', `[a](./Alfa.md${f})\n`, rename('Gama')), `[a](./Gama.md${f})\n`)
-    assert.equal(run('Pages/Zdroj.md', `[a](Alfa.md${f} "titul")\n`, rename('Nový text')), `[a](Nový%20text.md${f} "titul")\n`)
+    assert.equal(run('Pages/Zdroj.md', `[a](Alfa.md${f} "titul")\n`, rename('Nový text')), `[a](./Nový%20text.md${f} "titul")\n`)
     assert.equal(run('Tasks/Úkol.md', `[a](<../Pages/Alfa.md${f}>)\n`, rename('Nový text')), `[a](<../Pages/Nový text.md${f}>)\n`)
     assert.equal(run('Tasks/Úkol.md', `[a](../Pages/%41lfa.md${f})\n`, rename('Nový text')), `[a](../Pages/Nov%C3%BD%20text.md${f})\n`)
   }

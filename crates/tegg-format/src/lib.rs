@@ -13,11 +13,14 @@ pub mod usage;
 /// v1.0 slice REL (docs/contracts/v1-related.md §1.9): plain text of a body's eligible blocks (the excerpt).
 pub mod plain;
 pub mod relative;
+pub mod standard;
+pub mod undocs;
 
 use chrono::{DateTime, FixedOffset, NaiveDate};
 use unicode_normalization::UnicodeNormalization;
 
 pub use extract::{body_start, parse_yaml_value, tag_key, Extracted, FrontmatterError, Link};
+pub use undocs::undocs;
 pub use relative::{relative_target, RelativeTarget};
 pub use query_fence::{query_fences, QueryFence};
 pub use excerpt::{At, BlockKind, BlockText, Excerpt, LinkTargetInfo, Mark, RSeg, Segment, TargetKind};
@@ -113,9 +116,10 @@ pub fn is_reserved_key(key: &str) -> bool {
     RESERVED_KEYS.contains(&key.trim())
 }
 
-/// Read-only extraction (the index's view of a note). Invalid UTF-8 is read lossily.
+/// Read-only extraction (the index's view of a note). Invalid UTF-8 is read lossily; a note Google Docs saved is read as
+/// its cleaned text, so positions are positions in `undocs(text)`.
 pub fn extract(bytes: &[u8], stem: &str) -> Extracted {
-    extract::extract_text(&String::from_utf8_lossy(bytes), stem)
+    extract::extract_text(&undocs::undocs(&String::from_utf8_lossy(bytes)), stem) // standard-markdown §1
 }
 
 /// D-96 / D-239 (ms3-shell §14.1.2): the key of a type name or `type` value: NFC, trimmed, lower case, each

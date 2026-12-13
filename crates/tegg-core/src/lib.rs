@@ -1210,13 +1210,19 @@ impl<'a> Resolver<'a> {
                 }
                 let lower = t.to_lowercase();
                 let key = lower.strip_suffix(".md").unwrap_or(&lower);
-                // D-3168: `./` and `../` are paths from the linking note's folder, and nothing else.
+                // D-3168, standard-markdown §3: `./` and `../` are paths from the linking note's folder; without a file
+                // there, the name.
                 match tegg_format::relative_target(&from_dir, key) {
                     tegg_format::RelativeTarget::No => {}
                     tegg_format::RelativeTarget::Path(p) => {
                         return match by_path.get(&p) {
+                            // A Daily Note's path names the day.
+                            Some(&i) if objs[i].r#type == "daily-note" && lock(&self.shared.index).daily_date_of(&objs[i].path).is_some() => found(target, i, LinkKind::Daily),
                             Some(&i) => found(target, i, LinkKind::Note),
-                            None => none(target, LinkKind::Unresolved),
+                            None => {
+                                let named = self.resolve(&from, &[tegg_format::relative::name_of(&t).to_string()]).into_iter().next();
+                                named.map_or_else(|| none(target, LinkKind::Unresolved), |r| LinkTarget { target: target.to_string(), ..r })
+                            }
                         };
                     }
                     tegg_format::RelativeTarget::Outside => return none(target, LinkKind::Unresolved),

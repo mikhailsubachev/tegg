@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.452, for review                                            |
+| **Document status** | Draft v1.455, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -381,6 +381,9 @@
 | v1.450  | 2026-12-12 | Slice SM-1 contract accepted: CP-1…CP-8 → D-3161…D-3168. v1.426…v1.449 are left to the phone navigation slice (v1.430…v1.439) |
 | v1.451  | 2026-12-13 | QA review of PR 219 (`qa/reviews/pr219-relative-links.md`): D-3168 also covers links with `#…`, embeds of files, and the Broken links page. No new decisions |
 | v1.452  | 2026-12-13 | The outline rail test (FR-EDT-16 AC-1) has a 3-minute limit: D-3169 |
+| v1.453  | 2026-12-13 | Slice SM-1 red tests: changed tests D-3170, readings D-3171…D-3183 |
+| v1.454  | 2026-12-13 | Slice SM-1 build points D-3184…D-3191; QA review `qa/reviews/slice-sm1-build.md` |                             
+| v1.455  | 2026-12-13 | The SM-1 speed test's Daily Notes have dates: D-3192 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3042,6 +3045,29 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3167 | Search and link addresses (CP-7, owner, 2026-12-12: "Accept all"; slice SM-1, `docs/contracts/standard-markdown.md`) | The address of a local link isn't searched; its target's file name is. Web addresses stay searchable. |
 | D-3168 | `./` and `../` links in the index (CP-8, owner, 2026-12-12: "Accept all"; slice SM-1, `docs/contracts/standard-markdown.md`) | The index and `link_resolve` didn't follow them (against D-155, D-298). Fixed first, as its own bug fix, before the rest of SM-1. |
 | D-3169 | The outline rail test's time limit (owner, 2026-12-13: "Approve"; FR-EDT-16 AC-1) | `fr_edt_16_ac1_when_the_rail_shows` may take 180 s. It opens about 18 pages, takes 34 to 44 s, and passed the 60 s default on a busy Mac, so it was recorded as flaky twice. What it checks is unchanged. |
+| D-3170 | Existing tests that change for SM-1 (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | A rename writes `./Gama.md` (11 tests); `![…](obrázek.jpg)` is a link target (2 tests); `calloutHead` has `form` (2 tests); `extract/expected.json` gains image and PDF records. |
+| D-3171 | RT-1: who cleans a Docs note (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | In Rust `extract` does. In `@tegg/doc` the caller passes `undocs(text)`; `extract` itself doesn't. |
+| D-3172 | RT-2: an invalid `%` in a path (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | The valid parts are decoded, the rest stays. Both readers do the same. |
+| D-3173 | RT-3: a PDF link alone in a list item (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | A link, not an embed. Only alone in a top-level paragraph it is one. |
+| D-3174 | RT-4: which links `undocs` turns back into bare text (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | Only web and e-mail addresses (H3, B4). `[./A.md](./A.md)` stays a link. |
+| D-3175 | RT-5: a label's title in an excerpt (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | Has no bold mark, like the title of the old form. |
+| D-3176 | RT-6: what "count alike" leaves out (AC-14) (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | File versions, positions, targets as written, the order of search results, snippet text, and searches for a file extension. |
+| D-3177 | RT-50: "opens the PDF" inside a sentence (AC-6) (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | Opens the PDF's page in Tegg, as a click on the card does, not macOS Preview. |
+| D-3178 | RT-51: a web image "shows no picture" (AC-5) (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | Its description is shown as text and nothing is requested. |
+| D-3179 | RT-52: "looks like its old form" (AC-7, AC-8) (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | The same text, colours, borders and fonts, and every box within 1 px. |
+| D-3180 | RT-53: a conflict on a note Docs saved (AC-10) (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | The two cleaned texts are compared. `Keep mine` writes the cleaned note with the edit. |
+| D-3181 | RT-54: comparing a captured Docs file with its `before` file (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | By text, links, callout types and number of maps in the read view. |
+| D-3182 | A cleaned address before punctuation (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | Stays bare before `,` or `.`, without `<…>`. |
+| D-3183 | An emptied labelled map (D-3166) (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | The test deletes the map's list in the document, as the map itself refuses to remove its root. |
+| D-3184 | Links that only lack `./` (FR-SYN-06) (owner, 2026-12-13: "Accept all"; slice SM-1 build) | A rename or move never writes a note just to put `./` in front of a path that already leads to the right file. A link it has to change anyway starts with `./` or `../` (FR-FMT-14 AC-12). |
+| D-3185 | Markers of callouts and mindmaps on cards and in excerpts (owner, 2026-12-13: "Accept all"; slice SM-1 build) | `[!note]`, `[!mindmap\|spider]` and the label words are left out, in both forms; a callout shows its title. Until now the old markers were shown as text. |
+| D-3186 | Creating a note from a relative link (owner, 2026-12-13: "Accept all"; slice SM-1 build) | The path names the folder, as `[[Folder/Name]]` does. A path to the vault's root creates nothing: the root is no type's folder (D-222). |
+| D-3187 | Moving a note with relative links (owner, 2026-12-13: "Accept all"; slice SM-1 build) | A link whose path led to its note before the move and no longer does is rewritten, though Tegg would still find the note by its name: other programs would not. A link that was found only by its name before keeps its bytes. So a move can write more notes than before. In the moved note itself, a path that now goes out of the folder and back (`../Pages/A.md` in `Pages/`) is shortened; other notes' links that work are never touched. |
+| D-3188 | Links to PDFs in the read view (owner, 2026-12-13: "Accept all"; slice SM-1 build) | `[[file.pdf]]` and `[text](../_attachments/file.pdf)` in a sentence are chips that open the PDF's page (D-3177), or the file when it has no page. `[[file.pdf]]` was drawn as an unresolved link before. |
+| D-3189 | Size of standard images (owner, 2026-12-13: "Accept all"; slice SM-1 build) | Only a standard image's width (`![text\|300](…)`) is passed on as a size; `![[photo.png\|300]]` is drawn as before. |
+| D-3190 | Bold text that looks like a label (owner, 2026-12-13: "Accept all"; slice SM-1 build) | A quote that starts with a bold `Note` or `Todo: x`, or a bold `Mindmap` above a list, typed in the editor stays what it looks like: its bold is written `__Note__` instead of `**Note**`. Callouts and mindmaps are made from the menu. Without this the note couldn't be saved. |
+| D-3191 | Converting a labelled callout to an object (owner, 2026-12-13: "Accept all"; slice SM-1 build) | Works as for `> [!note]` (D-532): the first line of text is the title, and the callout's own title stays in the body. |
+| D-3192 | The speed test's Daily Notes (FR-FMT-14 AC-15) (owner, 2026-12-13: "Approve"; slice SM-1 build) | The test gives the generated vault's Daily Notes the `date` real ones have. Without it `[[2026-01-01]]` leads nowhere, while a link by path finds the file. What it checks is unchanged. |
 
 ---
 
@@ -3100,7 +3126,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | FR-FMT-11 | **Dates without time are stored as `YYYY-MM-DD`** (no time, no timezone), so they never shift a day across timezones. Date-times are stored as ISO 8601 with offset. Date ranges per FR-TYP-02.                                                                                                                                              | M   |
 | FR-FMT-12 | **Unicode normalization:** file names and link targets are written and compared in Unicode NFC, so names with diacritics or emoji (e.g. Czech `č`, `ř`) match regardless of how macOS, a zip tool or a sync provider encoded them (NFD vs NFC).                                                                                              | M   |
 | FR-FMT-13 | **Notes edited in Google Docs:** a note that Google Docs rewrote is recognised and read as repaired: its type, `id`, properties, links, tags, embeds and callouts work, and no edit made in Docs is lost. The file is written only on `Repair` or with the first edit (D-3100; `docs/acceptance/google-docs.md`). | M   |
-| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3168; `docs/acceptance/standard-markdown.md`). | M   |
+| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3192; `docs/acceptance/standard-markdown.md`). | M   |
 
 **Example: a task converted from a meeting note**
 

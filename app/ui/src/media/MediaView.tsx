@@ -13,7 +13,9 @@ import { fetchedPath, useSyncState } from '../phone/syncStore';
 
 export type MediaInfo = Pick<LinkTargetDto, 'kind' | 'path' | 'title' | 'type'> & { object?: string | null };
 
-export function MediaView({ target, info, onOpen }: { target: string; info: MediaInfo | null | undefined; onOpen?: (p: string) => void }) {
+export function MediaView({ target, info, onOpen, text, width }: { target: string; info: MediaInfo | null | undefined; onOpen?: (p: string) => void;
+  /** Slice SM-1 (standard-markdown §5): a standard image's own text, its accessible name, and its width. */
+  text?: string; width?: string | null }) {
   const name = target.split('/').pop() ?? target;
   // Slice AND-4 (android-sync §12.6): on the phone a file that is on Google Drive only shows the placeholder, never the
   // missing-file state; once it is down it shows as the image.
@@ -22,7 +24,7 @@ export function MediaView({ target, info, onOpen }: { target: string; info: Medi
     ? remoteOnlyFile(sync?.remoteOnly, target, info?.kind === 'media' ? info.path : null) : null;
   if (remote) return <AttachmentPlaceholder file={remote} />;
   const fetched = isAndroid() && (!info || info.kind !== 'media') && isImageFile(target) ? fetchedPath(target) : null;
-  if (fetched) return <MediaFigure path={fetched} title={name} object={null} onOpen={onOpen} />;
+  if (fetched) return <MediaFigure path={fetched} title={text || name} width={width} object={null} onOpen={onOpen} />;
   if (info?.kind === 'trashed') {
     const title = info.title ?? name;
     return (
@@ -51,6 +53,6 @@ export function MediaView({ target, info, onOpen }: { target: string; info: Medi
   }
   const object = info.object ?? null;
   const title = info.title ?? name;
-  if (info.type === 'image' || (!info.type && isImageFile(path))) return <MediaFigure path={path} title={title} object={object} onOpen={onOpen} />;
+  if (info.type === 'image' || (!info.type && isImageFile(path))) return <MediaFigure path={path} title={text || title} width={width} object={object} onOpen={onOpen} />;
   return <PdfCard path={path} title={title} object={object} onOpen={onOpen} />;
 }

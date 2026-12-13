@@ -779,7 +779,9 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     }
     if (n.text === diskTextRef.current) {
       // Same bytes with a new mtime: nothing changed (D-175); keep the newest version as base.
-      if (!s.isBlocked() && !s.pending) s.base = n.version;
+      // Also while an edit waits: Docs can save a note again with other bytes that read the same once cleaned (FR-FMT-14
+      // AC-10), and the edit must not meet that as a conflict. A write on its way sets the base itself.
+      if (!s.isBlocked() && s.writing === null) s.base = n.version;
       return;
     }
     // FR-SYN-03 AC-21 (v0.52 H9, H10): the watcher reporting this page's own save, on its way or just landed; the

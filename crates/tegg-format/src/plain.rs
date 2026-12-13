@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use regex::Regex;
 
+use crate::standard::{callout_label, mindmaps};
 use crate::extract::{math_blocks, md_options, COMMENT, WIKILINK};
 
 static BLOCK_ID_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+\^[A-Za-z0-9-]+\s*$").expect("regex"));
@@ -27,6 +28,9 @@ pub fn plain_blocks(body: &str) -> Vec<String> {
     let mut buf = String::new();
     let mut cell = 0usize;
     let mut skip_until = 0usize;
+    let maps = mindmaps(body);
+    // A callout label's word is not text, its title is (standard-markdown §2).
+    let mut label: Option<usize> = None;
     let finish = |buf: &mut String, out: &mut Vec<String>| {
         if let Some(b) = clean(buf) {
             out.push(b);
@@ -44,8 +48,13 @@ pub fn plain_blocks(body: &str) -> Vec<String> {
                 }
                 skip_until = r.end;
             }
+            Event::Start(Tag::Paragraph) if maps.iter().any(|m| m.start == r.start) => {
+                finish(&mut buf, &mut out);
+                skip_until = maps.iter().find(|m| m.start == r.start).map_or(r.end, |m| m.end);
+            }
             Event::Start(Tag::BlockQuote(_)) => {
                 finish(&mut buf, &mut out);
+                label = callout_label(body[r.start..].split('\n').next().unwrap_or("")).map(str::len);
                 let rest = body[r.start..].trim_start_matches(['>', ' ', '\t']);
                 if rest.get(..9).is_some_and(|p| p.eq_ignore_ascii_case("[!mindmap")) {
                     skip_until = r.end;
@@ -71,7 +80,11 @@ pub fn plain_blocks(body: &str) -> Vec<String> {
                 }
                 cell += 1;
             }
-            Event::Text(t) | Event::Code(t) => push_outside(&mut buf, body, &r, &t, &excluded),
+            Event::Text(t) | Event::Code(t) => {
+                let word = label.take().unwrap_or(0);
+                let cut = word + if word > 0 && t[word.min(t.len())..].starts_with(": ") { 2 } else { 0 };
+                push_outside(&mut buf, body, &((r.start + cut).min(r.end)..r.end), t.get(cut..).unwrap_or(""), &excluded);
+            }
             Event::SoftBreak | Event::HardBreak => buf.push(' '),
             _ => {}
         }

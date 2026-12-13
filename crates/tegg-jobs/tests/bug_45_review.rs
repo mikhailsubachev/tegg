@@ -197,6 +197,13 @@ fn bug_45_fr_syn_02_case_only_rename_never_leaves_the_note_only_in_a_temp_file()
 
 // ------------------------------------------------------------------------------------------------ undo of a note written through its editor
 
+/// Odkazy with its links written back to Alfa: a Markdown link Tegg writes starts with `./` (FR-FMT-14 AC-12, D-3101).
+fn odkazy_back() -> String {
+    let t = fixture_text(ODKAZY);
+    assert!(t.contains("[Alfa](Alfa.md)"), "setup: {t}");
+    t.replace("[Alfa](Alfa.md)", "[Alfa](./Alfa.md)")
+}
+
 #[test]
 fn bug_45_fr_lnk_03_ac14_undo_reverts_a_note_rewritten_through_its_editor() {
     let sb = sandbox();
@@ -228,7 +235,7 @@ fn bug_45_fr_lnk_03_ac14_undo_reverts_a_note_rewritten_through_its_editor() {
     assert_eq!(undo.phase, Phase::Done, "{undo:?}");
     assert_eq!(
         read_text(&root, ODKAZY),
-        Some(format!("{}Neuložený text.\n", fixture_text(ODKAZY))),
+        Some(format!("{}Neuložený text.\n", odkazy_back())),
         "Odkazy links to Alfa again and keeps the text the user saved"
     );
 }
@@ -247,7 +254,7 @@ fn bug_45_d385_retry_after_an_undo_reverses_the_link() {
     assert!(report.skipped.iter().any(|s| nfc(&s.path) == ODKAZY), "setup: Odkazy skipped: {report:?}");
     let out = ok!(core.jobs().retry(undo, ODKAZY), "Retry");
     assert_eq!(out, RetryOutcome::Written, "the retry writes");
-    assert_eq!(read_text(&root, ODKAZY), Some(format!("{}Externí změna.\n", fixture_text(ODKAZY))), "links back to Alfa, the external edit kept");
+    assert_eq!(read_text(&root, ODKAZY), Some(format!("{}Externí změna.\n", odkazy_back())), "links back to Alfa, the external edit kept");
 }
 
 #[test]

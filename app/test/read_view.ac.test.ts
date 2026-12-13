@@ -202,7 +202,7 @@ test('fr_edt_02_ac6_link_targets_are_one_batch_without_attachments', async () =>
   assert.ok(Array.isArray(odkazy), 'linkTargets returns a list');
   assert.equal(new Set(odkazy).size, odkazy.length, 'deduplicated');
   // D-630, D-632 (6A, trash-media.md R77): `![[file]]` embeds resolve as media, so attachments are in the one batch.
-  assert.deepEqual([...new Set(odkazy.map(norm))].sort(), ['2026-10-07', '2026-10-08', 'cíl', 'dokument.pdf', 'dvojník', 'fotka.png', 'neexistuje', 'reading list', 'smazaná', 'tabulka.xlsx', 'šablona'].sort(),
+  assert.deepEqual([...new Set(odkazy.map(norm))].sort(), ['2026-10-07', '2026-10-08', 'cíl', 'dokument.pdf', 'dvojník', 'fotka.png', 'neexistuje', 'obrázek.jpg', 'reading list', 'smazaná', 'tabulka.xlsx', 'šablona'].sort(),
     `targets of Odkazy (with the embedded attachments; nothing from code, math, comments or HTML): ${JSON.stringify(odkazy)}`);
   for (const t of odkazy) assert.ok(!/[#|]/.test(t), `target without subpath or alias: ${t}`);
   const vl = mod.linkTargets(fixture(F.vlastnosti)) as string[];

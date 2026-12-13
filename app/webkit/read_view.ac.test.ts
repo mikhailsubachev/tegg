@@ -584,7 +584,7 @@ test('nfr_perf_05_ac3_one_link_resolution_call_and_one_read', async ({ page }) =
   assert.equal(nfc(args.from), R.odkazy, 'from = the note');
   const norm = (t: string) => nfc(t).toLowerCase().replace(/\.md$/, '');
   // D-630, D-632 (6A, trash-media.md R77): `![[file]]` embeds resolve as media, so attachments are in the one call.
-  assert.deepEqual([...new Set(args.targets.map(norm))].sort(), ['2026-10-07', '2026-10-08', 'cíl', 'dokument.pdf', 'dvojník', 'fotka.png', 'neexistuje', 'reading list', 'smazaná', 'tabulka.xlsx', 'šablona'].sort(), 'all body links and embedded files in the one call');
+  assert.deepEqual([...new Set(args.targets.map(norm))].sort(), ['2026-10-07', '2026-10-08', 'cíl', 'dokument.pdf', 'dvojník', 'fotka.png', 'neexistuje', 'obrázek.jpg', 'reading list', 'smazaná', 'tabulka.xlsx', 'šablona'].sort(), 'all body links and embedded files in the one call');
   assert.deepEqual((await uiCalls(core, 'note_read')).map((c) => nfc(String((c.args as any)?.path))), [R.odkazy], 'note_read exactly once');
 
   await openNote(page, 'Vlastnosti');

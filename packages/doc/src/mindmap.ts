@@ -3,6 +3,7 @@
 // own, so an empty first item or a list starting at 2 right after the title is still the mindmap's list.
 import type { List, ListItem, Nodes, PhrasingContent, RootContent } from 'mdast'
 import { markdownTree } from './parse.js'
+import { calloutLabel, mapLabel } from './standard.js'
 
 export type MindInline =
   | { k: 'text'; text: string; marks: ('strong' | 'emphasis' | 'code' | 'mark' | 'delete')[] }
@@ -17,6 +18,8 @@ export type MindmapTree = {
   title: string | null; typeSpelling: string; fold: '' | '+' | '-'; ordered: boolean; items: MindItem[]; root: MindRoot
   /** Slice MM2 (mm-mindmap §6.1, D-791): the layout named by the callout metadata, and that metadata as written. */
   layout: MindmapLayout; meta: string | null
+  /** Slice SM-1 (standard-markdown §2): `> [!mindmap]` or a `**Mindmap**` label with its list. */
+  form: 'obsidian' | 'label'
 }
 
 // Slice MM2 (D-791): `[!type|metadata]` is Obsidian's callout metadata; the type is the text before `|`.
@@ -24,17 +27,36 @@ const HEAD = /^ {0,3}>[ \t]?\[!([^\]|\s]+)(?:\|([^\]]*))?\]([+-]?)[ \t]*(.*)$/
 
 /** The title line of a callout block: its type as written, fold marker and title; null for any other block.
  *  Slice MM2 (mm-mindmap §6.1): `meta` is the callout metadata after `|`, as written; null without one. */
-export function calloutHead(raw: string): { type: string; fold: '' | '+' | '-'; title: string; meta: string | null } | null {
+export function calloutHead(raw: string): { form: 'obsidian' | 'label'; type: string; fold: '' | '+' | '-'; title: string; meta: string | null } | null {
   const first = raw.split(/\r?\n/, 1)[0]
   const m = HEAD.exec(first)
-  if (!m) return null
-  return { type: m[1], fold: m[3] as '' | '+' | '-', title: m[4].replace(/[ \t]+$/, ''), meta: m[2] ?? null }
+  if (!m) {
+    const label = calloutLabel(first)
+    return label && { form: 'label', type: label.word.toLowerCase(), fold: '', title: label.title, meta: null }
+  }
+  return { form: 'obsidian', type: m[1], fold: m[3] as '' | '+' | '-', title: m[4].replace(/[ \t]+$/, ''), meta: m[2] ?? null }
+}
+
+/** Slice SM-1 (standard-markdown §2): the layout of a `**Mindmap: spider**` label; null for any other paragraph. */
+export function mindmapLabel(raw: string): { layout: MindmapLayout } | null {
+  const layout = mapLabel(raw)
+  return layout === null ? null : { layout: layoutOf(layout) }
+}
+
+/** The head of a mindmap in either form: a `[!mindmap]` callout, or a `**Mindmap**` label with more lines after it. */
+function mapHead(raw: string): ReturnType<typeof calloutHead> {
+  const h = calloutHead(raw)
+  if (h) return isMindmapType(h.type) ? h : null
+  const nl = raw.indexOf('\n')
+  const layout = nl < 0 ? null : mapLabel(raw.slice(0, nl).replace(/\r$/, ''))
+  return layout === null ? null : { form: 'label', type: 'mindmap', fold: '', title: '', meta: layout || null }
 }
 
 /** The lines after a callout's title line with one `>` (and one following space) removed (D-765). Lazy
- *  continuation lines, which have no `>`, are kept as they are. */
+ *  continuation lines, which have no `>`, are kept as they are. After a `**Mindmap**` label: its list. */
 export function calloutBody(raw: string): string {
   const lines = raw.split(/\r?\n/)
+  if (mapLabel(lines[0]) !== null) return lines.slice(1).join('\n').replace(/^(?:[ \t]*\n)+/, '')
   return lines.slice(1).map((l) => l.replace(/^ {0,3}>[ ]?/, '')).join('\n')
 }
 
@@ -49,10 +71,23 @@ function bodyList(raw: string): List | 'empty' | null {
   return null
 }
 
+/** A labelled callout or map in the old form, with the type `type` (standard-markdown §7: a callout turned into a map, or
+ *  the reverse, is written in the old form until SM-2). A block already in that form gets the type. */
+export function toObsidianForm(raw: string, type: string): string {
+  if (calloutHead(raw)?.form === 'obsidian') return raw.replace(/\[!([^\]|\s]+)((?:\|[^\]]*)?)\]/, (_m, _t: string, meta: string) => `[!${type}${meta}]`)
+  const h = mapHead(raw) ?? calloutHead(raw)
+  if (!h) return raw
+  const first = `> [!${type}${h.meta ? `|${h.meta}` : ''}]${h.title ? ` ${h.title}` : ''}`
+  const rest = calloutHead(raw) ? raw.split(/\r?\n/).slice(1) : calloutBody(raw).split('\n').map((l) => (l === '' ? '>' : `> ${l}`))
+  return [first, ...rest].join('\n')
+}
+
 /** D-680, D-765: a top-level block whose source is a `mindmap` callout holding one list (or nothing). */
 export function isMindmapBlock(raw: string): boolean {
-  const h = calloutHead(raw)
-  return !!h && isMindmapType(h.type) && bodyList(raw) !== null
+  const h = mapHead(raw)
+  if (!h) return false
+  const list = bodyList(raw)
+  return list !== null && (h.form === 'obsidian' || list !== 'empty')
 }
 
 /** A `mindmap` callout whose body is not one list (the hint callout of D-680). */
@@ -125,16 +160,16 @@ function item(li: ListItem, path: number[]): MindItem {
 
 /** The tree of a `mindmap` block's source, or null when the block isn't one (§1.2, D-681, D-774). */
 export function mindmapTree(raw: string, noteTitle: string): MindmapTree | null {
-  const h = calloutHead(raw)
-  if (!h || !isMindmapType(h.type)) return null
+  const h = mapHead(raw)
+  if (!h) return null
   const list = bodyList(raw)
-  if (list === null) return null
+  if (list === null || (h.form === 'label' && list === 'empty')) return null
   const items = list === 'empty' ? [] : list.children.map((li, i) => item(li, [i]))
   const title = h.title.trim() === '' ? null : nfc(h.title.trim())
   const root: MindRoot = items.length === 1 ? { kind: 'item', item: items[0] }
     : items.length === 0 ? { kind: 'empty' }
     : { kind: 'synthesized', text: title ?? nfc(noteTitle) }
-  return { title, typeSpelling: h.type, fold: h.fold, ordered: list !== 'empty' && !!list.ordered, items, root, layout: layoutOf(h.meta), meta: h.meta }
+  return { title, typeSpelling: h.type, fold: h.fold, ordered: list !== 'empty' && !!list.ordered, items, root, layout: layoutOf(h.meta), meta: h.meta, form: h.form }
 }
 
 // ------------------------------------------------------------------------------------------------ wrap / unwrap (D-767)
@@ -159,7 +194,7 @@ export function wrapMindmap(blocksRaw: string[], _gaps: string[]): string {
 /** D-767: the mindmap callout removed (§1.3): a non-empty title becomes a paragraph above the list; `keep` keeps the
  *  list's bytes, the other kinds re-mark every item (W6, W8, W8a). */
 export function unwrapMindmap(raw: string, to: 'bulletList' | 'orderedList' | 'checklist' | 'keep'): string {
-  const h = calloutHead(raw)
+  const h = calloutHead(raw) ?? mapHead(raw)
   if (!h) return raw
   let list = calloutBody(raw).replace(/\n+$/, '')
   const parsed = markdownTree(list).children[0]
@@ -198,10 +233,11 @@ export function layoutOf(meta: string | null | undefined): MindmapLayout {
  *  (`|spider`), or removes it for `right`; every other byte unchanged; `raw` itself when nothing changes (also for
  *  `|SPIDER` and `spider`, or unknown metadata and `right`, §6.6). */
 export function setMindmapLayout(raw: string, layout: MindmapLayout): string {
-  const h = calloutHead(raw)
+  const h = calloutHead(raw) ?? mapHead(raw)
   if (!h || layoutOf(h.meta) === layout) return raw
   const nl = raw.indexOf('\n')
   const first = nl < 0 ? raw : raw.slice(0, nl)
+  if (h.form === 'label') return isMindmapType(h.type) ? first.replace(/^\*\*Mindmap[^*]*\*\*/, layout === 'spider' ? '**Mindmap: spider**' : '**Mindmap**') + raw.slice(first.length) : raw
   const line = first.replace(/\[!([^\]|\s]+)(?:\|[^\]]*)?\]/, (_m, type: string) => (layout === 'spider' ? `[!${type}|spider]` : `[!${type}]`))
   return nl < 0 ? line : line + raw.slice(nl)
 }

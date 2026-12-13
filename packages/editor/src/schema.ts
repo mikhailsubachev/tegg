@@ -174,6 +174,8 @@ export const Callout = Node.create({
   addAttributes() {
     return {
       calloutType: { default: 'note', rendered: false },
+      /** Standard-markdown §6: `label` for `> **Note: Title**` and `**Mindmap**`, whose form an edit keeps. */
+      form: { default: 'obsidian', rendered: false },
       /** D-791: Obsidian callout metadata (`[!type|metadata]`), as written; null without one. */
       calloutMeta: { default: null, rendered: false },
       fold: { default: '', rendered: false },

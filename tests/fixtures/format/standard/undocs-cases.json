@@ -1,0 +1,233 @@
+{
+ "about": "Shared `undocs` cases (docs/contracts/standard-markdown.md §1, FR-FMT-14 AC-10, AC-11). Read by packages/doc/test/standard_docs.ac.test.ts and crates/tegg-format/tests/ac_standard_markdown.rs. `rule` names the contract's rule; `mark`: the text doesn't carry the Docs mark. Synthetic (D-50).",
+ "cases": [
+  {
+   "name": "the mark alone goes",
+   "rule": "H1",
+   "input": "---\n\ntype: page\n---\nText.\n",
+   "output": "---\ntype: page\n---\nText.\n"
+  },
+  {
+   "name": "a BOM stays first",
+   "rule": "H1",
+   "input": "﻿---\n\ntype: page\n---\nText.\n",
+   "output": "﻿---\ntype: page\n---\nText.\n"
+  },
+  {
+   "name": "the empty line between a key and its first item goes, others stay",
+   "rule": "H1",
+   "input": "---\n\nautoři:\n\n- Eva  \n- Petr\n\nštítek: a\n\n---\n\nText.\n",
+   "output": "---\nautoři:\n- Eva\n- Petr\n\nštítek: a\n\n---\n\nText.\n"
+  },
+  {
+   "name": "two spaces at the end stay on lines that are not list items",
+   "rule": "H2",
+   "input": "---\n\nid: X  \ntags:\n\n- výlet  \n\n---\n\nText.\n",
+   "output": "---\nid: X  \ntags:\n- výlet\n\n---\n\nText.\n"
+  },
+  {
+   "name": "an address in a value",
+   "rule": "H3",
+   "input": "---\n\nweb: [https\\://example.com/č\\_a](https://example.com/č_a)  \n---\n\nText.\n",
+   "output": "---\nweb: https://example.com/č_a  \n---\n\nText.\n"
+  },
+  {
+   "name": "an e-mail address in a value",
+   "rule": "H3",
+   "input": "---\n\nmail: [eva@example.com](mailto:eva@example.com)  \n---\n\nText.\n",
+   "output": "---\nmail: eva@example.com  \n---\n\nText.\n"
+  },
+  {
+   "name": "backslashes in keys and values",
+   "rule": "H4",
+   "input": "---\n\nmoje\\_pole: a\\-b \\*c\\* \\#1  \n---\n\nText.\n",
+   "output": "---\nmoje_pole: a-b *c* #1  \n---\n\nText.\n"
+  },
+  {
+   "name": "a double backslash outside quotes becomes one",
+   "rule": "H4",
+   "input": "---\n\ncesta: C:\\\\data\\\\nové  \n---\n\nText.\n",
+   "output": "---\ncesta: C:\\data\\nové  \n---\n\nText.\n"
+  },
+  {
+   "name": "a double backslash inside double quotes stays",
+   "rule": "H4",
+   "input": "---\n\ncesta: \"C:\\\\data\\\\nové\"  \n---\n\nText.\n",
+   "output": "---\ncesta: \"C:\\\\data\\\\nové\"  \n---\n\nText.\n"
+  },
+  {
+   "name": "quotes inside a quoted value",
+   "rule": "H5",
+   "input": "---\n\ntitle: \"Kniha \"Duna\": díl 1\"  \n---\n\nText.\n",
+   "output": "---\ntitle: \"Kniha \\\"Duna\\\": díl 1\"  \n---\n\nText.\n"
+  },
+  {
+   "name": "quotes inside an item of a list in brackets",
+   "rule": "H5",
+   "input": "---\n\nnázvy: \\[\"řekl \"ano\" a šel\", \"b c\"\\]  \n---\n\nText.\n",
+   "output": "---\nnázvy: [\"řekl \\\"ano\\\" a šel\", \"b c\"]  \n---\n\nText.\n"
+  },
+  {
+   "name": "links in values",
+   "rule": "H4",
+   "input": "---\n\nautor: \"\\[\\[Eva Malá\\|Eva\\]\\]\"  \nkde:\n\n- \"\\[\\[Brno\\#Plán\\]\\]\"\n\n---\n\nText.\n",
+   "output": "---\nautor: \"[[Eva Malá|Eva]]\"  \nkde:\n- \"[[Brno#Plán]]\"\n\n---\n\nText.\n"
+  },
+  {
+   "name": "tags",
+   "rule": "B1",
+   "input": "---\n\ntitle: T  \n---\n\n\\#výlet a (\\#cesta) a \\#můj\\_štítek/dva.\n",
+   "output": "---\ntitle: T  \n---\n\n#výlet a (#cesta) a #můj_štítek/dva.\n"
+  },
+  {
+   "name": "a decomposed tag",
+   "rule": "B1",
+   "input": "---\n\ntitle: T  \n---\n\nSlovo \\#čtení\\_a konec.\n",
+   "output": "---\ntitle: T  \n---\n\nSlovo #čtení_a konec.\n"
+  },
+  {
+   "name": "a hash where no tag could start keeps its backslash",
+   "rule": "B1",
+   "input": "---\n\ntitle: T  \n---\n\n\\# Není nadpis\n\na\\#b a \\#1 konec.\n",
+   "output": "---\ntitle: T  \n---\n\n\\# Není nadpis\n\na\\#b a \\#1 konec.\n"
+  },
+  {
+   "name": "wikilinks and embeds",
+   "rule": "B2",
+   "input": "---\n\ntitle: T  \n---\n\n\\[\\[Můj úkol\\]\\], \\[\\[A\\_b\\#Plán\\|text \\*x\\*\\]\\]\n\n\\!\\[\\[Můj úkol\\|card\\]\\]\n",
+   "output": "---\ntitle: T  \n---\n\n[[Můj úkol]], [[A_b#Plán|text *x*]]\n\n![[Můj úkol|card]]\n"
+  },
+  {
+   "name": "a wikilink in a table keeps its escaped pipe",
+   "rule": "B2",
+   "input": "---\n\ntitle: T  \n---\n\n| A |\n| :---- |\n| \\[\\[Můj úkol\\|úkol\\]\\] |\n",
+   "output": "---\ntitle: T  \n---\n\n| A |\n| :---- |\n| [[Můj úkol\\|úkol]] |\n"
+  },
+  {
+   "name": "brackets that are no wikilink on one line",
+   "rule": "B2",
+   "input": "---\n\ntitle: T  \n---\n\n\\[x\\] a \\[\\[přes\nřádek\\]\\] konec.\n",
+   "output": "---\ntitle: T  \n---\n\n\\[x\\] a \\[\\[přes\nřádek\\]\\] konec.\n"
+  },
+  {
+   "name": "highlights",
+   "rule": "B3",
+   "input": "---\n\ntitle: T  \n---\n\n\\==první== a \\==druhé *ano*\\== konec.\n",
+   "output": "---\ntitle: T  \n---\n\n==první== a ==druhé *ano*== konec.\n"
+  },
+  {
+   "name": "a highlight that does not close on its line",
+   "rule": "B3",
+   "input": "---\n\ntitle: T  \n---\n\na \\== b\n\na \\==c\nd== konec.\n",
+   "output": "---\ntitle: T  \n---\n\na \\== b\n\na \\==c\nd== konec.\n"
+  },
+  {
+   "name": "addresses",
+   "rule": "B4",
+   "input": "---\n\ntitle: T  \n---\n\n[https\\://example.com/a\\_b](https://example.com/a_b) a [eva@example.com](mailto:eva@example.com) konec.\n",
+   "output": "---\ntitle: T  \n---\n\nhttps://example.com/a_b a eva@example.com konec.\n"
+  },
+  {
+   "name": "an address followed by text that would join it",
+   "rule": "B4",
+   "input": "---\n\ntitle: T  \n---\n\n[https\\://example.com](https://example.com)text.\n",
+   "output": "---\ntitle: T  \n---\n\n<https://example.com>text.\n"
+  },
+  {
+   "name": "a link with its own text",
+   "rule": "B4",
+   "input": "---\n\ntitle: T  \n---\n\n[Příklad](https://example.com/a) a [https\\://example.com/a](https://example.com/b) konec.\n",
+   "output": "---\ntitle: T  \n---\n\n[Příklad](https://example.com/a) a [https\\://example.com/a](https://example.com/b) konec.\n"
+  },
+  {
+   "name": "a path as the text of a link to it is no web address (RT-4)",
+   "rule": "B4",
+   "input": "---\n\ntitle: T  \n---\n\n[./Soused.md](./Soused.md) konec.\n",
+   "output": "---\ntitle: T  \n---\n\n[./Soused.md](./Soused.md) konec.\n"
+  },
+  {
+   "name": "the parts of a callout",
+   "rule": "B5",
+   "input": "---\n\ntitle: T  \n---\n\n> **Note: Dvě části**  \n> První.\n\n> Druhá.\n\n> - bod\n",
+   "output": "---\ntitle: T  \n---\n\n> **Note: Dvě části**  \n> První.\n>\n> Druhá.\n>\n> - bod\n"
+  },
+  {
+   "name": "the next label starts another callout",
+   "rule": "B5",
+   "input": "---\n\ntitle: T  \n---\n\n> **Tip: A**\n\n> a\n\n> **Warning**\n\n> b\n",
+   "output": "---\ntitle: T  \n---\n\n> **Tip: A**\n>\n> a\n\n> **Warning**\n>\n> b\n"
+  },
+  {
+   "name": "another block ends a callout",
+   "rule": "B5",
+   "input": "---\n\ntitle: T  \n---\n\n> **Tip: A**\n\n> a\n\nOdstavec.\n\n> Citát.\n",
+   "output": "---\ntitle: T  \n---\n\n> **Tip: A**\n>\n> a\n\nOdstavec.\n\n> Citát.\n"
+  },
+  {
+   "name": "quotes without a label stay apart",
+   "rule": "B5",
+   "input": "---\n\ntitle: T  \n---\n\n> Citát.\n\n> Druhý.\n\n> **Important** text\n\n> Třetí.\n",
+   "output": "---\ntitle: T  \n---\n\n> Citát.\n\n> Druhý.\n\n> **Important** text\n\n> Třetí.\n"
+  },
+  {
+   "name": "two empty lines end a callout",
+   "rule": "B5",
+   "input": "---\n\ntitle: T  \n---\n\n> **Tip: A**\n\n\n> a\n",
+   "output": "---\ntitle: T  \n---\n\n> **Tip: A**\n\n\n> a\n"
+  },
+  {
+   "name": "code, math, HTML and comments are left alone",
+   "rule": "body",
+   "input": "---\n\ntitle: T  \n---\n\n`\\#x \\[\\[A\\]\\]` a $\\#y$ a %%\\#z%% konec.\n\n```\n\\#x \\==y\\==\n```\n\n    \\#odsazený\n\n$$\n\\#m\n$$\n\n<div>\\#html</div>\n\nKonec.\n",
+   "output": "---\ntitle: T  \n---\n\n`\\#x \\[\\[A\\]\\]` a $\\#y$ a %%\\#z%% konec.\n\n```\n\\#x \\==y\\==\n```\n\n    \\#odsazený\n\n$$\n\\#m\n$$\n\n<div>\\#html</div>\n\nKonec.\n"
+  },
+  {
+   "name": "what Docs writes and Tegg reads as it is",
+   "rule": "body",
+   "input": "---\n\ntitle: T  \n---\n\n1 \\* 2, a\\_b, \\~c\\~\n\n| A |\n| :---- |\n| b |\n\n- a  \n- b\n\n> \\[\\!note\\] Starý tvar\n\nBez konce",
+   "output": "---\ntitle: T  \n---\n\n1 \\* 2, a\\_b, \\~c\\~\n\n| A |\n| :---- |\n| b |\n\n- a  \n- b\n\n> \\[\\!note\\] Starý tvar\n\nBez konce"
+  },
+  {
+   "name": "no header",
+   "rule": "mark",
+   "input": "\\#x a \\==x\\== a \\[\\[x\\]\\]\n",
+   "output": "\\#x a \\==x\\== a \\[\\[x\\]\\]\n"
+  },
+  {
+   "name": "a header Tegg wrote",
+   "rule": "mark",
+   "input": "---\ntitle: \"a\\\\b\"\n---\n\n\\#x a \\==x\\== a \\[\\[x\\]\\] [https\\://example.com](https://example.com)\n\n> **Note: A**\n\n> b\n",
+   "output": "---\ntitle: \"a\\\\b\"\n---\n\n\\#x a \\==x\\== a \\[\\[x\\]\\] [https\\://example.com](https://example.com)\n\n> **Note: A**\n\n> b\n"
+  },
+  {
+   "name": "a divider and a paragraph",
+   "rule": "mark",
+   "input": "---\n\nOdstavec \\#x.\n\n---\n\nKonec.\n",
+   "output": "---\n\nOdstavec \\#x.\n\n---\n\nKonec.\n"
+  },
+  {
+   "name": "a header that is never closed",
+   "rule": "mark",
+   "input": "---\n\ntitle: T  \n\nText \\#x.\n",
+   "output": "---\n\ntitle: T  \n\nText \\#x.\n"
+  },
+  {
+   "name": "a joined old header",
+   "rule": "mark",
+   "input": "---\n\nid: X type: page title: T tags:\n\n- a  \n- b related: \"\\[\\[A\\]\\]\"\n\n---\n\nText \\#x.\n",
+   "output": "---\n\nid: X type: page title: T tags:\n\n- a  \n- b related: \"\\[\\[A\\]\\]\"\n\n---\n\nText \\#x.\n"
+  },
+  {
+   "name": "a header that stays broken after cleaning",
+   "rule": "mark",
+   "input": "---\n\nweb: [Eva](https://example.com)  \n---\n\nText \\#x.\n",
+   "output": "---\n\nweb: [Eva](https://example.com)  \n---\n\nText \\#x.\n"
+  },
+  {
+   "name": "an empty text",
+   "rule": "mark",
+   "input": "",
+   "output": ""
+  }
+ ]
+}

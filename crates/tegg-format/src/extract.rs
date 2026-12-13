@@ -7,6 +7,7 @@ use std::sync::LazyLock;
 
 use pulldown_cmark::{Event, LinkType, Options, Parser, Tag, TagEnd};
 
+use crate::standard::{callout_label, image_width, is_file_link, is_pdf, local_path};
 use crate::excerpt::{At, BlockKind, BlockText, Mark, Segment};
 use regex::Regex;
 use serde_json::{Map, Number, Value};
@@ -103,7 +104,7 @@ pub fn extract_text(text: &str, stem: &str) -> Extracted {
     scan_links(text, body_start..text.len(), &code, false, &mut links, &mut link_ranges);
     // D-298: Markdown links to `.md` paths are link records too, in file order with the wikilinks.
     let mut body: Vec<(Range<usize>, Link)> = link_ranges[fm_count..].iter().cloned().zip(links.drain(fm_count..)).collect();
-    body.extend(markdown_links(text, body_start));
+    body.extend(markdown_links(text, body_start, &code));
     body.sort_by_key(|(r, _)| r.start);
     let mut ranges: Vec<Range<usize>> = link_ranges[..fm_count].to_vec();
     for (r, l) in body {
@@ -142,6 +143,12 @@ pub fn extract_text(text: &str, stem: &str) -> Extracted {
         tag_spellings,
         blocks,
     }
+}
+
+/// Whether `text`, a whole header, is a readable map with at least one key.
+pub(crate) fn frontmatter_is_map(text: &str) -> bool {
+    let start = if text.starts_with('\u{feff}') { 3 } else { 0 };
+    frontmatter(text, start).is_some_and(|f| f.data.is_ok_and(|d| !d.is_empty()))
 }
 
 /// Byte offset where the body starts: after a closed frontmatter block (valid or not), else 0 (after a BOM).
@@ -649,78 +656,63 @@ fn at_of(text: &str, pos: usize) -> At {
     At { line, byte: (pos - line_start) as u32 }
 }
 
-/// `%XX` decoding (UTF-8); an invalid sequence is kept as written.
-fn percent_decode(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() + 0 && i + 2 <= b.len() - 1 {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8(out).unwrap_or_else(|_| s.to_string())
+/// The end of a block that can hold a skipped one: its range starts before the skipped block's, and it still closes.
+fn ends_container(ev: &Event) -> bool {
+    matches!(ev, Event::End(TagEnd::BlockQuote(_) | TagEnd::List(_) | TagEnd::Item | TagEnd::FootnoteDefinition))
 }
 
-/// D-155, D-298: an inline Markdown link to a `.md` path (no scheme), as a link record with its source range.
-fn markdown_links(text: &str, body_start: usize) -> Vec<(Range<usize>, Link)> {
+/// D-155, D-298, standard-markdown §4: the Markdown links, images and PDFs of the body that are link records, with their
+/// source ranges: a link to a `.md` path, an image with a local path, a link to a local file. Alone in its top-level
+/// paragraph a PDF is an embed. `code`: the ranges without links.
+fn markdown_links(text: &str, body_start: usize, code: &[Range<usize>]) -> Vec<(Range<usize>, Link)> {
     let body = &text[body_start..];
     let mut out = Vec::new();
     let mut open: Option<(Range<usize>, String, String)> = None; // (range, dest, link text)
+    let mut image: Option<(Range<usize>, String, String)> = None;
     let mut skip_until = 0;
+    let mut containers = 0usize;
+    let mut paragraph = 0..0;
     for (ev, r) in Parser::new_ext(body, md_options()).into_offset_iter() {
-        if r.start < skip_until {
+        if r.start < skip_until && !ends_container(&ev) {
             continue;
         }
         match ev {
             Event::Start(Tag::CodeBlock(_)) | Event::Start(Tag::HtmlBlock) => skip_until = r.end,
-            Event::Start(Tag::Link { link_type: LinkType::Inline, dest_url, .. }) => {
+            Event::Start(Tag::Paragraph) if containers == 0 => paragraph = r.start..r.start + body[r].trim_end().len(),
+            Event::Start(Tag::Image { link_type: LinkType::Inline, dest_url, .. }) if image.is_none() => {
+                image = Some((r.start + body_start..r.end + body_start, dest_url.to_string(), String::new()));
+            }
+            Event::Start(Tag::Link { link_type: LinkType::Inline, dest_url, .. }) if image.is_none() => {
                 open = Some((r.start + body_start..r.end + body_start, dest_url.to_string(), String::new()));
             }
             Event::Text(t) | Event::Code(t) => {
-                if let Some(o) = open.as_mut() {
+                if let Some(o) = image.as_mut().or(open.as_mut()) {
                     o.2.push_str(&t);
                 }
             }
-            Event::End(TagEnd::Link) => {
-                if let Some((range, dest, label)) = open.take() {
-                    if let Some(l) = markdown_link(&dest, &label) {
-                        out.push((range, l));
+            Event::End(TagEnd::Image) if image.as_ref().is_some_and(|i| i.0.end == r.end + body_start) => {
+                if let Some((range, dest, alt)) = image.take() {
+                    if let Some((target, subpath)) = local_path(&dest).filter(|_| !inside(code, range.start)) {
+                        out.push((range, Link { target, subpath, alias: image_width(&alt), markdown: true, embed: true, ..Link::default() }));
                     }
                 }
             }
+            Event::End(TagEnd::Link) if image.is_none() => {
+                if let Some((range, dest, label)) = open.take() {
+                    let Some((target, subpath)) = local_path(&dest).filter(|_| !inside(code, range.start)) else { continue };
+                    if !target.to_lowercase().ends_with(".md") && !is_file_link(&target) {
+                        continue;
+                    }
+                    let embed = is_pdf(&target) && range == (paragraph.start + body_start..paragraph.end + body_start);
+                    out.push((range, Link { target, subpath, alias: (!embed).then_some(label), markdown: true, embed, ..Link::default() }));
+                }
+            }
+            Event::Start(Tag::BlockQuote(_) | Tag::List(_) | Tag::FootnoteDefinition(_)) => containers += 1,
+            Event::End(TagEnd::BlockQuote(_) | TagEnd::List(_) | TagEnd::FootnoteDefinition) => containers = containers.saturating_sub(1),
             _ => {}
         }
     }
     out
-}
-
-fn markdown_link(dest: &str, label: &str) -> Option<Link> {
-    let dest = dest.trim();
-    if dest.is_empty() || dest.starts_with('#') {
-        return None;
-    }
-    let (path, sub) = match dest.split_once('#') {
-        Some((p, s)) => (p, Some(percent_decode(s))),
-        None => (dest, None),
-    };
-    // No scheme (`https:`, `mailto:`, `obsidian:`…) and a `.md` path (D-155).
-    if path.split('/').next().is_some_and(|first| first.contains(':')) || !path.to_lowercase().ends_with(".md") {
-        return None;
-    }
-    Some(Link {
-        target: nfc(percent_decode(path).trim()),
-        subpath: sub,
-        alias: Some(label.to_string()),
-        markdown: true,
-        ..Link::default()
-    })
 }
 
 struct Atom {
@@ -735,6 +727,8 @@ struct Atom {
 struct Leaf {
     kind: BlockKind,
     atoms: Vec<Atom>,
+    /// The word of the callout label this leaf starts with (standard-markdown §2); it isn't text.
+    label: Option<usize>,
 }
 
 static BLOCK_ID_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+\^[A-Za-z0-9-]+\s*$").unwrap());
@@ -763,8 +757,11 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
     let mut marks: Vec<Mark> = Vec::new();
     let mut leaf: Option<Leaf> = None;
     let mut md_open: Option<usize> = None;
+    let mut label: Option<usize> = None; // the word's length, until the labelled quote's first paragraph
+    let mut label_marks: Option<usize> = None; // the label's own `**` is open: the marks outside it
     let mut cell_in_row = 0usize;
     let mut skip_until = 0;
+    let mut image_end = 0;
 
     let leaf_kind = |containers: &[Container]| match containers.iter().rev().find(|c| **c != Container::Other) {
         Some(Container::Item) => BlockKind::ListItem,
@@ -786,7 +783,7 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
 
     for (ev, r) in Parser::new_ext(body, md_options()).into_offset_iter() {
         let r = r.start + body_start..r.end + body_start;
-        if r.start < skip_until {
+        if r.start < skip_until && !ends_container(&ev) {
             continue;
         }
         match ev {
@@ -799,7 +796,7 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
                     finish(&mut leaf, &mut blocks, links);
                 }
                 if leaf.is_none() {
-                    leaf = Some(Leaf { kind: leaf_kind(&containers), atoms: vec![] });
+                    leaf = Some(Leaf { kind: leaf_kind(&containers), atoms: vec![], label: label.take() });
                 }
             }
             Event::End(TagEnd::Paragraph) | Event::End(TagEnd::Heading(_)) | Event::End(TagEnd::TableHead) | Event::End(TagEnd::TableRow) => {
@@ -807,11 +804,11 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
             }
             Event::Start(Tag::Heading { .. }) => {
                 finish(&mut leaf, &mut blocks, links);
-                leaf = Some(Leaf { kind: BlockKind::Heading, atoms: vec![] });
+                leaf = Some(Leaf { kind: BlockKind::Heading, atoms: vec![], label: None });
             }
             Event::Start(Tag::TableHead) | Event::Start(Tag::TableRow) => {
                 finish(&mut leaf, &mut blocks, links);
-                leaf = Some(Leaf { kind: BlockKind::TableRow, atoms: vec![] });
+                leaf = Some(Leaf { kind: BlockKind::TableRow, atoms: vec![], label: None });
                 cell_in_row = 0;
             }
             Event::Start(Tag::TableCell) => {
@@ -840,20 +837,33 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
             Event::Start(Tag::BlockQuote(_)) => {
                 finish(&mut leaf, &mut blocks, links);
                 let rest = text[r.start..].trim_start_matches(['>', ' ', '\t']);
-                containers.push(Container::Quote { callout: rest.starts_with("[!") });
+                label = callout_label(text[r.start..].split('\n').next().unwrap_or("")).map(str::len);
+                containers.push(Container::Quote { callout: label.is_some() || rest.starts_with("[!") });
             }
             Event::End(TagEnd::BlockQuote(_)) => {
                 finish(&mut leaf, &mut blocks, links);
                 containers.pop();
             }
+            Event::Start(Tag::Strong) if leaf.as_ref().is_some_and(|l| l.label.is_some() && l.atoms.is_empty()) => label_marks = Some(marks.len()),
+            Event::End(TagEnd::Strong) if label_marks == Some(marks.len()) => label_marks = None,
             Event::Start(Tag::Strong) => marks.push(Mark::Strong),
             Event::Start(Tag::Emphasis) => marks.push(Mark::Em),
             Event::Start(Tag::Strikethrough) => marks.push(Mark::Strike),
             Event::End(TagEnd::Strong) | Event::End(TagEnd::Emphasis) | Event::End(TagEnd::Strikethrough) => {
                 marks.pop();
             }
+            Event::Start(Tag::Image { .. }) if md_at.contains_key(&r.start) => {
+                if leaf.is_none() && matches!(containers.last(), Some(Container::Item)) {
+                    leaf = Some(Leaf { kind: BlockKind::ListItem, atoms: vec![], label: None });
+                }
+                if let Some(l) = leaf.as_mut() {
+                    l.atoms.push(Atom { range: r.clone(), text: String::new(), marks: marks.clone(), code: false, md: md_at.get(&r.start).copied() });
+                }
+                image_end = r.end; // its description isn't text
+            }
             Event::Start(Tag::Link { .. }) => md_open = md_at.get(&r.start).copied(),
             Event::End(TagEnd::Link) => md_open = None,
+            Event::Text(_) | Event::Code(_) | Event::SoftBreak | Event::HardBreak if r.start < image_end => {}
             ev @ (Event::Text(_) | Event::Code(_)) => {
                 let (t, is_code) = match ev {
                     Event::Code(t) => (t, true),
@@ -861,14 +871,20 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
                     _ => unreachable!(),
                 };
                 if leaf.is_none() && matches!(containers.last(), Some(Container::Item)) {
-                    leaf = Some(Leaf { kind: BlockKind::ListItem, atoms: vec![] }); // a tight list item's own text
+                    leaf = Some(Leaf { kind: BlockKind::ListItem, atoms: vec![], label: None }); // a tight list item's own text
                 }
                 if let Some(l) = leaf.as_mut() {
                     let mut m = marks.clone();
                     if is_code {
                         m.push(Mark::Code);
                     }
-                    l.atoms.push(Atom { range: r.clone(), text: t.to_string(), marks: m, code: is_code, md: md_open });
+                    let (mut r, mut t) = (r.clone(), t.to_string());
+                    if let (Some(word), true) = (l.label, l.atoms.is_empty()) {
+                        let cut = word + if t[word.min(t.len())..].starts_with(": ") { 2 } else { 0 };
+                        t = t.get(cut..).unwrap_or("").to_string();
+                        r.start = (r.start + cut).min(r.end);
+                    }
+                    l.atoms.push(Atom { range: r, text: t, marks: m, code: is_code, md: md_open });
                 }
             }
             Event::SoftBreak | Event::HardBreak => {
@@ -963,18 +979,18 @@ fn segments(text: &str, leaf: Leaf, wiki: &[(Range<usize>, usize)], comments: &[
     if used.is_empty() {
         return None;
     }
-    // A callout's `[!type]` marker isn't text.
-    if leaf.kind == BlockKind::Callout {
-        if let Some(Segment::Text { text, .. }) = segs.first_mut() {
-            *text = CALLOUT_MARK.replace(text, "").into_owned();
-        }
-    }
     // Merge neighbours with equal marks.
     let mut merged: Vec<Segment> = Vec::new();
     for s in segs {
         match (merged.last_mut(), s) {
             (Some(Segment::Text { text: a, marks: ma }), Segment::Text { text: b, marks: mb }) if *ma == mb => a.push_str(&b),
             (_, s) => merged.push(s),
+        }
+    }
+    // A callout's `[!type]` marker isn't text (after merging: the parser gives it in pieces).
+    if leaf.kind == BlockKind::Callout && leaf.label.is_none() {
+        if let Some(Segment::Text { text, .. }) = merged.first_mut() {
+            *text = CALLOUT_MARK.replace(text, "").into_owned();
         }
     }
     // Trailing block id and whitespace (D-303), leading whitespace.

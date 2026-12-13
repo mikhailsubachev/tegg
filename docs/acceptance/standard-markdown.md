@@ -1,6 +1,6 @@
 # Acceptance Criteria: Standard Markdown, part one: reading (slice SM-1)
 
-See [README](README.md) for conventions. New requirement **FR-FMT-14**. Plan: `docs/plans/sm-standard-markdown-plan.md`; decisions D-3101…D-3119, D-3160…D-3168.
+See [README](README.md) for conventions. New requirement **FR-FMT-14**. Plan: `docs/plans/sm-standard-markdown-plan.md`; decisions D-3101…D-3119, D-3160…D-3192.
 
 SM-1 makes Tegg **read** the standard forms like its old ones. It writes none of them, with two exceptions: the `./` fix (AC-12) and the first edit of a note Google Docs saved (AC-10). Part two (SM-2, writing) is written after this part is approved. SM-1 ships on the Mac **and** the phone before SM-2 reaches either.
 

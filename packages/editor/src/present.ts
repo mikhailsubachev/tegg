@@ -7,7 +7,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { redo, undo } from '@tiptap/pm/history'
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from '@tiptap/pm/view'
-import { displayTable, isAttachmentTarget, layoutOf, markdownTree, queryFences, renderBlock, type MindmapLayout } from '@tegg/doc'
+import { displayTable, isAttachmentTarget, layoutOf, markdownTree, queryFences, renderBlock, type MindmapLayout, decodePath, embedValue, fileLink, standardFile } from '@tegg/doc'
 import { closeHistory } from '@tiptap/pm/history'
 import type { RootContent } from 'mdast'
 import type { JSONContent } from '@tiptap/core'
@@ -247,7 +247,7 @@ function decorations(doc: PMNode, ui: EditorUi): DecorationSet {
     }
     if (node.type.name === 'rawBlock' && node.attrs.kind === 'embed') {
       // D-310: the note embed's chip shows its target's resolution; a change re-renders the placeholder.
-      const { target } = linkTarget(String(node.attrs.source).replace(/^!\[\[|\]\]$/g, ''))
+      const { target } = linkTarget(embedValue(String(node.attrs.source)))
       decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-embed-kind': ui.resolve(target)?.kind ?? 'unresolved' }))
       return false
     }
@@ -271,7 +271,7 @@ function decorations(doc: PMNode, ui: EditorUi): DecorationSet {
 
 /** A block embed's inner text, or null for an attachment (which keeps its R5 placeholder). */
 function noteEmbed(source: string): string | null {
-  const inner = source.trim().replace(/^!\[\[|\]\]$/g, '')
+  const inner = embedValue(source)
   return isAttachmentTarget(linkTarget(inner).target) ? null : inner
 }
 
@@ -661,6 +661,21 @@ class WikiLinkView implements NodeView {
   ignoreMutation() {
     return true
   }
+}
+
+/** `![text](a.png)` inside a line, drawn by the app as an inline file embed is. */
+class InlineImageView implements NodeView {
+  dom: HTMLElement
+  private media: EmbedHandle | null
+  constructor(private node: PMNode, ui: EditorUi) {
+    this.dom = document.createElement('span')
+    this.dom.className = 'media-inline'
+    this.dom.setAttribute('data-raw-inline', String(node.attrs.source))
+    this.media = ui.media!(String(node.attrs.source), this.dom, () => undefined) ?? null
+  }
+  update(node: PMNode) { return node.type === this.node.type && node.attrs.source === this.node.attrs.source }
+  destroy() { this.media?.destroy() }
+  ignoreMutation() { return true }
 }
 
 class ListItemView implements NodeView {
@@ -1462,10 +1477,9 @@ class CalloutView implements NodeView {
 export function noteHref(url: string): { target: string; fragment: string | null } | null {
   if (!url || url.startsWith('#') || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(url) || url.startsWith('//')) return null
   const hash = url.indexOf('#')
-  const dec = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
-  const target = dec(hash < 0 ? url : url.slice(0, hash)).normalize('NFC')
-  if (!target || isAttachmentTarget(target)) return null
-  return { target, fragment: hash < 0 ? null : dec(url.slice(hash + 1)) || null }
+  const target = decodePath(hash < 0 ? url : url.slice(0, hash)).normalize('NFC')
+  if (!target || (isAttachmentTarget(target) && !fileLink(url))) return null // standard-markdown §4: a PDF of the vault
+  return { target, fragment: hash < 0 ? null : decodePath(url.slice(hash + 1)) || null }
 }
 
 /** The last click reported on a chip per editor (its position and time). */
@@ -1517,6 +1531,8 @@ export function presentation(ui: EditorUi) {
               codeBlock: ((node: PMNode, view: EditorView, getPos: () => number | undefined) =>
                 (isQueryCode(node) && ui.query ? new QueryCodeView(node, ui, getPos, view) : null)) as unknown as NodeViewConstructor,
               wikiLink: (node) => new WikiLinkView(node, ui),
+              // Slice SM-1 (standard-markdown §6): a picture of the vault inside a line is shown, never rewritten.
+              rawInline: ((node: PMNode) => (ui.media && String(node.attrs.source).startsWith('![') && standardFile(String(node.attrs.source)) ? new InlineImageView(node, ui) : null)) as unknown as NodeViewConstructor,
               listItem: (node, view, getPos) => new ListItemView(node, view, getPos as () => number | undefined, ui.checkbox ?? 'Done'),
             },
             handleClickOn(view, _pos, node, nodePos, event) {

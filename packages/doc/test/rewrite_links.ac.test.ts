@@ -49,7 +49,7 @@ test('fr_lnk_03_ac7_every_link_form_rewritten_exactly_in_odkazy', () => {
     .replace('![[Alfa#Úvod]]', '![[Gama#Úvod]]')
     .replace('[[Pages/Alfa]]', '[[Pages/Gama]]')
     .replace('[[Alfa.md]]', '[[Gama.md]]')
-    .replace('[Alfa](Alfa.md)', '[Alfa](Gama.md)')
+    .replace('[Alfa](Alfa.md)', '[Alfa](./Gama.md)')
     .replace('[jinak](../Pages/Alfa.md)', '[jinak](../Pages/Gama.md)')
   assert.ok(want.includes('[[Alfabet]]') && want.includes('[[Alfa (2)]]') && want.includes('\n#Alfa\n') && want.endsWith('\nAlfa\n'), 'setup: near misses')
   const r = rewriteLinks('Pages/Odkazy.md', src, GAMA)
@@ -68,7 +68,7 @@ test('fr_lnk_03_ac7_table_of_link_forms', () => {
     ['[[Pages/Alfa]]', '[[Pages/Gama]]'],
     ['[[Alfa.md]]', '[[Gama.md]]'],
     ['[[alfa]]', '[[Gama]]'],
-    ['[Alfa](Alfa.md)', '[Alfa](Gama.md)'],
+    ['[Alfa](Alfa.md)', '[Alfa](./Gama.md)'],
     ['[jinak](../Pages/Alfa.md)', '[jinak](../Pages/Gama.md)'],
     ['[[Alfabet]]', '[[Alfabet]]'],
     ['[[Alfa (2)]]', '[[Alfa (2)]]'],

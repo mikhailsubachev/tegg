@@ -47,7 +47,7 @@ function objectsOf(files: Record<string, string>): Obj[] {
   return Object.keys(files).filter(indexed).map((path) => {
     const text = files[path];
     const stem = stemOf(path);
-    const x = doc.extract(text, stem);
+    const x = doc.extract(doc.undocs(text), stem);
     const attributes = (x.attributes ?? {}) as Record<string, unknown>;
     const m = doc.typeMatch(x.attributes && 'type' in attributes ? attributes.type : undefined);
     const date = m.key === 'daily-note' && attributes.date != null ? doc.parseDate(String(attributes.date).trim().slice(0, 10)) : null;
@@ -88,7 +88,7 @@ function resolver(objs: Obj[]) {
     const d = o.attributes.date != null ? doc.parseDate(String(o.attributes.date).trim().slice(0, 10)) : null;
     if (d && !daily.has(d)) daily.set(d, o);
   }
-  return (from: string, target: string): Res => {
+  const at = (from: string, target: string): Res => {
     let t = nfc(target.trim());
     const cut = t.search(/[|#]/);
     if (cut >= 0) t = t.slice(0, cut);
@@ -100,7 +100,7 @@ function resolver(objs: Obj[]) {
     }
     const fromDir = from.includes('/') ? low(from.slice(0, from.lastIndexOf('/'))) : '';
     const key = low(t).replace(/\.md$/, '');
-    // D-3168: `./` and `../` are paths from the linking note's folder, and nothing else.
+    // `./` and `../` are paths from the linking note's folder.
     if (/^\.\.?\//.test(key)) {
       const out: string[] = [];
       for (const seg of `${fromDir}/${key}`.split('/')) {
@@ -109,12 +109,14 @@ function resolver(objs: Obj[]) {
         else if (seg && seg !== '.') out.push(seg);
       }
       const o = byPath.get(out.join('/'));
-      return o ? { kind: 'note', path: o.path } : { kind: 'unresolved', path: null };
+      // Slice SM-1 (standard-markdown §3): else the date or the name the file had.
+      return o ? { kind: 'note', path: o.path } : out.length ? at(from, out[out.length - 1]) : { kind: 'unresolved', path: null };
     }
     const hit = (fromDir ? byPath.get(`${fromDir}/${key}`) : undefined) ?? byPath.get(key) ?? byId.get(t)
       ?? (!key.includes('/') ? ((byStem.get(key) ?? []).find((o) => low(o.folder) === fromDir) ?? (byStem.get(key) ?? [])[0]) : undefined);
     return hit ? { kind: 'note', path: hit.path } : { kind: 'unresolved', path: null };
   };
+  return at;
 }
 
 type Info = Omit<GraphNodeDto, 'depth' | 'degree'> & { leaf: boolean };
