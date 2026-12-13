@@ -1,0 +1,13 @@
+# Tegg saved query (FR-QRY-06). Edit it in Tegg: Queries › Odkazováno odsud.
+version: 1
+title: Odkazováno odsud
+types: []
+match: all
+filters:
+  - linked_from: this
+sort: { by: title, order: asc }
+limit: 50
+view: list
+columns: [type, tags]
+created: 2026-12-01T09:00:00+01:00
+modified: 2026-12-01T09:00:00+01:00

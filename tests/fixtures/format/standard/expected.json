@@ -1,0 +1,1125 @@
+{
+ "about": "What both readers give for each file (docs/contracts/standard-markdown.md §1…§4; FR-FMT-14 AC-1, AC-2, AC-5…AC-8, AC-10). Read by packages/doc/test/standard_*.ac.test.ts and crates/tegg-format/tests/ac_standard_markdown.rs. Paths are relative to tests/fixtures/format/. Synthetic (D-50).",
+ "rules": [
+  "files: every link record in file order (target, subpath, alias, embed, markdown, attribute), every tag key, and the kinds of the top-level blocks (`parse`, TypeScript only). A `.docs.md` file is read after `undocs`",
+  "relative: the records whose target starts with `./` or `../`, for files where other links are not this slice's subject",
+  "pairs: a labelled form and its old form; links (but their positions), tags and excerpt blocks are equal"
+ ],
+ "files": {
+  "standard/links.md": {
+   "links": [
+    {
+     "target": "./Čajovna (2).md",
+     "subpath": null,
+     "alias": "kódovaná",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./Čajovna (2).md",
+     "subpath": null,
+     "alias": "surová",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./Čajovna (2).md",
+     "subpath": null,
+     "alias": "v závorkách",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./Čajovna (2).md",
+     "subpath": null,
+     "alias": "rozložená",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./Sleva 20%.md",
+     "subpath": null,
+     "alias": "procento",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./Kód %41.md",
+     "subpath": null,
+     "alias": "kód v názvu",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./100%zz hotovo.md",
+     "subpath": null,
+     "alias": "neplatná",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../Tasks/Koupit lístky.md",
+     "subpath": "Co s sebou",
+     "alias": "nadpis",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../Tasks/Koupit lístky.md",
+     "subpath": "^b1",
+     "alias": "blok",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../Daily/2026-10-16.md",
+     "subpath": null,
+     "alias": "2026-10-16",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./Čajovna.md",
+     "subpath": null,
+     "alias": "tučný text",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    }
+   ],
+   "tags": [],
+   "kinds": [
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph"
+   ]
+  },
+  "standard/images.md": {
+   "links": [
+    {
+     "target": "../_attachments/záhon.png",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/záhon.png",
+     "subpath": null,
+     "alias": "400",
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/záhon.png",
+     "subpath": null,
+     "alias": "400x300",
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/záhon.png",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/záhon.png",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/záhon.png",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/záhon.png",
+     "subpath": null,
+     "alias": "300",
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/záhon.png",
+     "subpath": null,
+     "alias": "120",
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "mapa.png",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/záhon.png",
+     "subpath": null,
+     "alias": "80",
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    }
+   ],
+   "tags": [],
+   "kinds": [
+    "embed",
+    "embed",
+    "embed",
+    "embed",
+    "embed",
+    "embed",
+    "embed",
+    "paragraph",
+    "embed",
+    "table",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "code"
+   ]
+  },
+  "standard/pdfs.md": {
+   "links": [
+    {
+     "target": "../_attachments/smlouva.pdf",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/smlouva.pdf",
+     "subpath": "page=3",
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/smlouva.pdf",
+     "subpath": null,
+     "alias": "smlouvu",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/smlouva.pdf",
+     "subpath": null,
+     "alias": "v seznamu",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/výdaje.xlsx",
+     "subpath": null,
+     "alias": "tady",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    }
+   ],
+   "tags": [],
+   "kinds": [
+    "embed",
+    "embed",
+    "paragraph",
+    "list",
+    "paragraph",
+    "paragraph"
+   ]
+  },
+  "standard/callouts.md": {
+   "links": [
+    {
+     "target": "./Brno.md",
+     "subpath": null,
+     "alias": "Brna",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../Tasks/Koupit lístky.md",
+     "subpath": null,
+     "alias": "úkol",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "Čajovna",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "Brno",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": null
+    }
+   ],
+   "tags": [
+    "cestování",
+    "bod_a"
+   ],
+   "kinds": [
+    "callout",
+    "callout",
+    "callout",
+    "callout",
+    "quote",
+    "quote",
+    "paragraph"
+   ]
+  },
+  "standard/mindmaps.md": {
+   "links": [
+    {
+     "target": "../Tasks/Koupit lístky.md",
+     "subpath": null,
+     "alias": "úkol",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "Čajovna",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": null
+    }
+   ],
+   "tags": [
+    "bod_b"
+   ],
+   "kinds": [
+    "mindmap",
+    "mindmap",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "list"
+   ]
+  },
+  "standard/escapes.md": {
+   "links": [],
+   "tags": [],
+   "kinds": [
+    "paragraph",
+    "callout",
+    "quote"
+   ]
+  },
+  "google-docs/standard-forms.before.md": {
+   "links": [
+    {
+     "target": "../Tasks/my task.md",
+     "subpath": null,
+     "alias": "my task",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": null,
+     "alias": "another page",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../Daily/2026-10-16.md",
+     "subpath": null,
+     "alias": "16 October 2026",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../Tasks/my task.md",
+     "subpath": null,
+     "alias": "my task",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": null,
+     "alias": "notes",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/Pasted image 20260102030405.png",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    }
+   ],
+   "tags": [
+    "travel",
+    "výlet",
+    "travel"
+   ],
+   "kinds": [
+    "paragraph",
+    "heading",
+    "callout",
+    "callout",
+    "checklist",
+    "list",
+    "heading",
+    "mindmap",
+    "heading",
+    "table",
+    "paragraph",
+    "embed",
+    "divider",
+    "paragraph",
+    "paragraph"
+   ]
+  },
+  "google-docs/standard-forms.docs.md": {
+   "links": [
+    {
+     "target": "../Tasks/my task.md",
+     "subpath": null,
+     "alias": "my task",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": null,
+     "alias": "another page",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../Daily/2026-10-16.md",
+     "subpath": null,
+     "alias": "16 October 2026",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../Tasks/my task.md",
+     "subpath": null,
+     "alias": "my task",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": null,
+     "alias": "notes",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/Pasted image 20260102030405.png",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    }
+   ],
+   "tags": [
+    "travel",
+    "výlet",
+    "travel"
+   ],
+   "kinds": [
+    "paragraph",
+    "heading",
+    "callout",
+    "callout",
+    "checklist",
+    "list",
+    "heading",
+    "mindmap",
+    "heading",
+    "table",
+    "paragraph",
+    "embed",
+    "divider",
+    "paragraph",
+    "paragraph"
+   ]
+  },
+  "google-docs/standard-forms-2.before.md": {
+   "links": [
+    {
+     "target": "Test note",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": "source"
+    },
+    {
+     "target": "My idea",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": "authors"
+    },
+    {
+     "target": "my page (2)",
+     "subpath": null,
+     "alias": "my page",
+     "embed": false,
+     "markdown": false,
+     "attribute": "authors"
+    },
+    {
+     "target": "../Quick Notes/Nápad bez názvu.md",
+     "subpath": null,
+     "alias": "raw diacritics",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./my page (2).md",
+     "subpath": null,
+     "alias": "brackets raw",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./my page (2).md",
+     "subpath": null,
+     "alias": "brackets encoded",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": "Můj nadpis 2",
+     "alias": "heading with spaces",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": "^abc123",
+     "alias": "block",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": null,
+     "alias": "title with [brackets] and _ and *",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": null,
+     "alias": "emoji 🎉",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/Pasted image 20260102030405.png",
+     "subpath": null,
+     "alias": "400",
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/Pasted image 20260102030405.png",
+     "subpath": null,
+     "alias": "400",
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/file.pdf",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "my task",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "my page (2)",
+     "subpath": null,
+     "alias": "card",
+     "embed": true,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "../Tasks/my task.md",
+     "subpath": null,
+     "alias": "my task",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    }
+   ],
+   "tags": [
+    "můj_štítek",
+    "tag_one"
+   ],
+   "kinds": [
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "embed",
+    "embed",
+    "embed",
+    "embed",
+    "paragraph",
+    "callout",
+    "callout",
+    "callout",
+    "callout",
+    "callout",
+    "quote",
+    "mindmap",
+    "mindmap",
+    "paragraph",
+    "paragraph"
+   ]
+  },
+  "google-docs/standard-forms-2.docs.md": {
+   "links": [
+    {
+     "target": "Test note",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": "source"
+    },
+    {
+     "target": "My idea",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": "authors"
+    },
+    {
+     "target": "my page (2)",
+     "subpath": null,
+     "alias": "my page",
+     "embed": false,
+     "markdown": false,
+     "attribute": "authors"
+    },
+    {
+     "target": "../Quick Notes/Nápad bez názvu.md",
+     "subpath": null,
+     "alias": "raw diacritics",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./my page (2).md",
+     "subpath": null,
+     "alias": "brackets raw",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./my page (2).md",
+     "subpath": null,
+     "alias": "brackets encoded",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": "Můj nadpis 2",
+     "alias": "heading with spaces",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": "^abc123",
+     "alias": "block",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": null,
+     "alias": "title with [brackets] and _ and *",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "./My page.md",
+     "subpath": null,
+     "alias": "emoji 🎉",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/Pasted image 20260102030405.png",
+     "subpath": null,
+     "alias": "400",
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/Pasted image 20260102030405.png",
+     "subpath": null,
+     "alias": "400",
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "../_attachments/file.pdf",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": true,
+     "attribute": null
+    },
+    {
+     "target": "my task",
+     "subpath": null,
+     "alias": null,
+     "embed": true,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "my page (2)",
+     "subpath": null,
+     "alias": "card",
+     "embed": true,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "../Tasks/my task.md",
+     "subpath": null,
+     "alias": "my task",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    }
+   ],
+   "tags": [
+    "můj_štítek",
+    "tag_one"
+   ],
+   "kinds": [
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "paragraph",
+    "embed",
+    "embed",
+    "embed",
+    "embed",
+    "paragraph",
+    "callout",
+    "callout",
+    "callout",
+    "callout",
+    "callout",
+    "mindmap",
+    "mindmap",
+    "paragraph",
+    "paragraph"
+   ]
+  },
+  "google-docs/header-values.before.md": {
+   "links": [
+    {
+     "target": "My idea",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": "flow-q"
+    },
+    {
+     "target": "my page (2)",
+     "subpath": "Plan",
+     "alias": "x",
+     "embed": false,
+     "markdown": false,
+     "attribute": "link"
+    },
+    {
+     "target": "my page (2)",
+     "subpath": null,
+     "alias": "x",
+     "embed": false,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "My idea",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "../Tasks/my task.md",
+     "subpath": null,
+     "alias": "my task",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    }
+   ],
+   "tags": [
+    "a",
+    "paren",
+    "a-b/c",
+    "end",
+    "cell",
+    "tag_two"
+   ],
+   "kinds": [
+    "paragraph",
+    "paragraph",
+    "table",
+    "list",
+    "paragraph",
+    "paragraph",
+    "code",
+    "callout",
+    "quote",
+    "paragraph"
+   ]
+  },
+  "google-docs/header-values.docs.md": {
+   "links": [
+    {
+     "target": "My idea",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": "flow-q"
+    },
+    {
+     "target": "my page (2)",
+     "subpath": "Plan",
+     "alias": "x",
+     "embed": false,
+     "markdown": false,
+     "attribute": "link"
+    },
+    {
+     "target": "not a link",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "my page (2)",
+     "subpath": null,
+     "alias": "x",
+     "embed": false,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "My idea",
+     "subpath": null,
+     "alias": null,
+     "embed": false,
+     "markdown": false,
+     "attribute": null
+    },
+    {
+     "target": "../Tasks/my task.md",
+     "subpath": null,
+     "alias": "my task",
+     "embed": false,
+     "markdown": true,
+     "attribute": null
+    }
+   ],
+   "tags": [
+    "a",
+    "nottag",
+    "paren",
+    "a-b/c",
+    "end",
+    "cell",
+    "tag_two"
+   ],
+   "kinds": [
+    "paragraph",
+    "paragraph",
+    "table",
+    "list",
+    "paragraph",
+    "paragraph",
+    "code",
+    "callout",
+    "table",
+    "quote",
+    "paragraph"
+   ]
+  }
+ },
+ "relative": {
+  "google-docs/link-forms.before.md": [
+   {
+    "target": "./My page.md",
+    "subpath": null,
+    "alias": "dot slash",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Tasks/my task.md",
+    "subpath": null,
+    "alias": "parent",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Tasks/my task.md",
+    "subpath": null,
+    "alias": "angle",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Tasks/my task.md",
+    "subpath": null,
+    "alias": "with title",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Quick Notes/Nápad bez názvu.md",
+    "subpath": null,
+    "alias": "diacritics",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Tasks/my task.md",
+    "subpath": "Plan",
+    "alias": "heading",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../_attachments/Pasted image 20260102030405.png",
+    "subpath": null,
+    "alias": null,
+    "embed": true,
+    "markdown": true,
+    "attribute": null
+   }
+  ],
+  "google-docs/link-forms.docs.md": [
+   {
+    "target": "./My page.md",
+    "subpath": null,
+    "alias": "dot slash",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Tasks/my task.md",
+    "subpath": null,
+    "alias": "parent",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Tasks/my task.md",
+    "subpath": null,
+    "alias": "angle",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Tasks/my task.md",
+    "subpath": null,
+    "alias": "with title",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Tasks/my task.md",
+    "subpath": null,
+    "alias": "reference",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Quick Notes/Nápad bez názvu.md",
+    "subpath": null,
+    "alias": "diacritics",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../Tasks/my task.md",
+    "subpath": "Plan",
+    "alias": "heading",
+    "embed": false,
+    "markdown": true,
+    "attribute": null
+   },
+   {
+    "target": "../_attachments/Pasted image 20260102030405.png",
+    "subpath": null,
+    "alias": null,
+    "embed": true,
+    "markdown": true,
+    "attribute": null
+   }
+  ]
+ },
+ "pairs": [
+  {
+   "name": "a callout with a title and a link in it",
+   "label": "> **Note: Jízdenky do [Brna](./Brno.md)**  \n> Koupit do pátku, viz [úkol](./Koupit%20l%C3%ADstky.md) a #cestování.\n",
+   "old": "> [!note] Jízdenky do [Brna](./Brno.md)\n> Koupit do pátku, viz [úkol](./Koupit%20l%C3%ADstky.md) a #cestování.\n"
+  },
+  {
+   "name": "a callout without a title",
+   "label": "> **Warning**  \n> Viz [[Čajovna]].\n",
+   "old": "> [!warning]\n> Viz [[Čajovna]].\n"
+  },
+  {
+   "name": "a callout with a list",
+   "label": "> **Tip: S sebou**\n>\n> - [[Stan]]\n> - láhev #voda\n",
+   "old": "> [!tip] S sebou\n>\n> - [[Stan]]\n> - láhev #voda\n"
+  },
+  {
+   "name": "a title that is only a link",
+   "label": "> **Info: [[Čajovna]]**\n",
+   "old": "> [!info] [[Čajovna]]\n"
+  },
+  {
+   "name": "a map",
+   "label": "**Mindmap: spider**\n\n- Brno\n  - [[Čajovna]] #čaj\n  - Hrad\n",
+   "old": "> [!mindmap|spider]\n> - Brno\n>   - [[Čajovna]] #čaj\n>   - Hrad\n"
+  },
+  {
+   "name": "a numbered map with several roots",
+   "label": "**Mindmap**\n\n1. První\n   1. [[Brno]]\n2. Druhý\n",
+   "old": "> [!mindmap]\n> 1. První\n>    1. [[Brno]]\n> 2. Druhý\n"
+  }
+ ]
+}
