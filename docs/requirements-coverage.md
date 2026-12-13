@@ -49,7 +49,7 @@ Requirements in several milestones are built in the first and gated again later 
 | FR-FMT-11 | Dates without time are stored as `YYYY-MM-DD` (no time, no timezone), so they never shift a day across timezon… | 4 ACs, 3 proven in a spike |
 | FR-FMT-12 | Unicode normalization: file names and link targets are written and compared in Unicode NFC, so names with diac… | 4 ACs, 2 proven in a spike |
 | FR-FMT-13 | Notes edited in Google Docs are recognised and read as repaired; written only on `Repair` or the first edit (D-3100) | 17 ACs, draft, on hold (D-3101) |
-| FR-FMT-14 | Standard Markdown forms are read (SM-1) and written (SM-2); old forms stay readable (D-3101) | 16 ACs for SM-1, approved |
+| FR-FMT-14 | Standard Markdown forms are read (SM-1) and written (SM-2); old forms stay readable (D-3101) | 16 ACs for SM-1, approved; 21 for SM-2 and SM-3, draft |
 | FR-STO-01 | All user content lives in one vault folder chosen by the user; the app may create sub-folders. | 6 ACs |
 | FR-STO-02 | Each object is stored as one `.md` file (UTF-8, LF line endings). | 2 ACs, 2 proven in a spike |
 | FR-STO-03 | The app places each object in a folder named after its type (D-13), e.g. `Pages/`, `Books/`, `Tasks/`, `Meetin… | 6 ACs |

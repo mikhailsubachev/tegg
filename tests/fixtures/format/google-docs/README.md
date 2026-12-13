@@ -16,3 +16,4 @@ Real output of Google Docs' Markdown mode, captured 2026-12-12 from synthetic no
 | `link-forms` | Eleven ways to write a relative link, and an image. Docs breaks paths that don't start with `./` or `../` |
 | `standard-forms-2` | Standard forms, second round: paths with diacritics and brackets, heading and block links, header values with links, `_` and a web address, embeds, highlights, callouts with several parts, both mindmap labels |
 | `header-values` | Header values with quotes, backslashes, lists in brackets, a comment, an e-mail address; literal `\#x`; links and tags in a table and in code; a table inside a callout |
+| `multi-line` | A property with several lines, written six ways. Docs joins a `|-` block and swallows the next property into it; only `"a\nb"` (and `<br>`) comes back whole, as `"a\\nb"` |

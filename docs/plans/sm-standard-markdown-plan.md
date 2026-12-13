@@ -1,6 +1,6 @@
 # Plan: slice SM, Tegg writes standard Markdown
 
-Status: **direction decided** (owner, 2026-12-12: "yes, switch to standard markdown"; D-3101, BRD v1.421). AP-2520…AP-2531 (end of this file) accepted as recommended, "Accept all": D-3102…D-3113, BRD v1.422. ACs for SM-1: `docs/acceptance/standard-markdown.md` (approved; AP-2540…AP-2545 → D-3114…D-3119). SM-2 and SM-3 ship together (D-3160, BRD v1.424). Contract for SM-1: `docs/contracts/standard-markdown.md` (accepted; CP-1…CP-8 → D-3161…D-3168). Tests are not written yet.
+Status: **direction decided** (owner, 2026-12-12: "yes, switch to standard markdown"; D-3101, BRD v1.421). AP-2520…AP-2531 (end of this file) accepted as recommended, "Accept all": D-3102…D-3113, BRD v1.422. ACs for SM-1: `docs/acceptance/standard-markdown.md` (approved; AP-2540…AP-2545 → D-3114…D-3119). SM-2 and SM-3 ship together (D-3160, BRD v1.424). Contract for SM-1: `docs/contracts/standard-markdown.md` (accepted; CP-1…CP-8 → D-3161…D-3168). SM-1 is merged (PR #222). ACs for SM-2 and SM-3: `docs/acceptance/standard-markdown-writing.md` (draft, AP-2560…AP-2570).
 
 Why: the owner edits notes in Google Docs (Drive folder) and other Markdown editors. Tegg writes Obsidian's syntax, which those show as raw text, and Google Docs breaks it on save (D-3100). Standard forms show properly and survived a Docs edit in tests.
 
@@ -65,7 +65,7 @@ Each slice: ACs, contract, red tests, build.
 - Changed, and undone when reading: backslashes in header values and property names; a web address in a property becomes a Markdown link, which is invalid YAML; `![[A]]`, `==text==` and `#tag` are escaped.
 - Split: a callout with a second paragraph or a list becomes several quotes (AP-2541).
 - Third probe, `header-values`: Docs drops the backslashes before quotes in a property (`"Book \"Dune\""` becomes invalid YAML) and moves a table out of its callout. Single-quoted values survive.
-- Untested: a property with several lines (`|-`); test it before SM-2's criteria.
+- Tested 2026-12-13 (`multi-line`): a property written as a `|-` block is destroyed, its lines are joined and the next property is swallowed into it. `"a\nb"` survives (AP-2562).
 - Still open: the sample in Obsidian (not installed on this Mac) and VS Code, by hand (FR-FMT-14 AC-16).
 
 ## 6. Risks
