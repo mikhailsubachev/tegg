@@ -1,6 +1,6 @@
 # Plan: slice SM, Tegg writes standard Markdown
 
-Status: **direction decided** (owner, 2026-12-12: "yes, switch to standard markdown"; D-3101, BRD v1.421). AP-2520…AP-2531 (end of this file) accepted as recommended, "Accept all": D-3102…D-3113, BRD v1.422. ACs for SM-1: `docs/acceptance/standard-markdown.md` (approved; AP-2540…AP-2545 → D-3114…D-3119). SM-2 and SM-3 ship together (D-3160, BRD v1.424). Contract for SM-1: `docs/contracts/standard-markdown.md` (accepted; CP-1…CP-8 → D-3161…D-3168). SM-1 is merged (PR #222). ACs for SM-2 and SM-3: `docs/acceptance/standard-markdown-writing.md` (approved, AP-2560…AP-2570 → D-3193…D-3203).
+Status: **direction decided** (owner, 2026-12-12: "yes, switch to standard markdown"; D-3101, BRD v1.421). AP-2520…AP-2531 (end of this file) accepted as recommended, "Accept all": D-3102…D-3113, BRD v1.422. ACs for SM-1: `docs/acceptance/standard-markdown.md` (approved; AP-2540…AP-2545 → D-3114…D-3119). SM-2 and SM-3 ship together (D-3160, BRD v1.424). Contract for SM-1: `docs/contracts/standard-markdown.md` (accepted; CP-1…CP-8 → D-3161…D-3168). SM-1 is merged (PR #222). ACs for SM-2 and SM-3: `docs/acceptance/standard-markdown-writing.md` (approved, AP-2560…AP-2570 → D-3193…D-3203); contract `docs/contracts/standard-markdown-writing.md` (draft, CP-1, CP-2).
 
 Why: the owner edits notes in Google Docs (Drive folder) and other Markdown editors. Tegg writes Obsidian's syntax, which those show as raw text, and Google Docs breaks it on save (D-3100). Standard forms show properly and survived a Docs edit in tests.
 

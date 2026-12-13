@@ -1,6 +1,6 @@
 # Acceptance Criteria: Standard Markdown, part two: writing and conversion (slices SM-2, SM-3)
 
-See [README](README.md) for conventions. **FR-FMT-14**, continued from [part one](standard-markdown.md) (AC-1…AC-16). Plan: `docs/plans/sm-standard-markdown-plan.md`; decisions D-3101…D-3119, D-3160, D-3193…D-3203.
+See [README](README.md) for conventions. **FR-FMT-14**, continued from [part one](standard-markdown.md) (AC-1…AC-16). Plan: `docs/plans/sm-standard-markdown-plan.md`; contract: `docs/contracts/standard-markdown-writing.md`; decisions D-3101…D-3119, D-3160, D-3193…D-3203.
 
 SM-2 makes Tegg **write** the standard forms, on the Mac and the phone. SM-3 offers to convert a whole vault, on the Mac. They ship in one release (D-3160), after SM-1 has reached both devices.
 
