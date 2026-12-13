@@ -68,6 +68,18 @@ mod nfr_perf_standard {
         links
     }
 
+    /// gen-vault's Daily Notes have no `date`, so they are no day's notes and `[[2026-01-01]]` leads nowhere, while a link
+    /// by path finds the file. Both copies get the date a real Daily Note has.
+    fn date_days(root: &Path) {
+        for p in indexable_notes(root).iter().filter(|p| p.starts_with("Daily/")) {
+            let day = p.trim_start_matches("Daily/").trim_end_matches(".md");
+            let text = std::fs::read_to_string(root.join(p)).expect("setup: read a Daily Note");
+            let rest = text.strip_prefix("---\n").expect("setup: a Daily Note has a header");
+            assert!(!rest.contains("\ndate:"), "setup: {p} has no date yet");
+            std::fs::write(root.join(p), format!("---\ndate: {day}\n{rest}")).expect("setup: write a Daily Note");
+        }
+    }
+
     fn media(root: &Path) {
         let (from, to) = (reference_vault().join("_attachments"), root.join("_attachments"));
         std::fs::create_dir_all(&to).expect("setup: _attachments");
@@ -90,6 +102,8 @@ mod nfr_perf_standard {
         let (old_root, new_root) = (reference_vault_copy(&sa), reference_vault_copy(&sb));
         media(&old_root);
         media(&new_root);
+        date_days(&old_root);
+        date_days(&new_root);
         let links = convert_vault(&new_root);
         if links < 10_000 {
             panic!("setup: only {links} links converted");
