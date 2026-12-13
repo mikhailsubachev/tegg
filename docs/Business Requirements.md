@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.451, for review                                            |
+| **Document status** | Draft v1.452, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -374,6 +374,7 @@
 | v1.434  | 2026-12-13 | D-3134, a flaky phone test waits for its rows (FR-UX-03 AC-60) |
 | v1.450  | 2026-12-12 | Slice SM-1 contract accepted: CP-1…CP-8 → D-3161…D-3168. v1.426…v1.449 are left to the phone navigation slice (v1.430…v1.439) |
 | v1.451  | 2026-12-13 | QA review of PR 219 (`qa/reviews/pr219-relative-links.md`): D-3168 also covers links with `#…`, embeds of files, and the Broken links page. No new decisions |
+| v1.452  | 2026-12-13 | The outline rail test (FR-EDT-16 AC-1) has a 3-minute limit: D-3169 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3017,6 +3018,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3166 | The last node of a labelled mindmap deleted (CP-6, owner, 2026-12-12: "Accept all"; slice SM-1, `docs/contracts/standard-markdown.md`) | The label and one empty item stay, as an empty map. |
 | D-3167 | Search and link addresses (CP-7, owner, 2026-12-12: "Accept all"; slice SM-1, `docs/contracts/standard-markdown.md`) | The address of a local link isn't searched; its target's file name is. Web addresses stay searchable. |
 | D-3168 | `./` and `../` links in the index (CP-8, owner, 2026-12-12: "Accept all"; slice SM-1, `docs/contracts/standard-markdown.md`) | The index and `link_resolve` didn't follow them (against D-155, D-298). Fixed first, as its own bug fix, before the rest of SM-1. |
+| D-3169 | The outline rail test's time limit (owner, 2026-12-13: "Approve"; FR-EDT-16 AC-1) | `fr_edt_16_ac1_when_the_rail_shows` may take 180 s. It opens about 18 pages, takes 34 to 44 s, and passed the 60 s default on a busy Mac, so it was recorded as flaky twice. What it checks is unchanged. |
 
 ---
 
