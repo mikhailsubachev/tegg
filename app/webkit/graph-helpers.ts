@@ -12,6 +12,7 @@ import {
   absent, callsOf, click, eventually, flat, isDisabled, main, mainName, must, nfc, runCommand, seen, sleep, textOf, type FakeCoreHandle,
 } from './capture-helpers';
 import { start, type StartOptions } from './helpers';
+import { dlouhyStitekFiles, hubsFiles, pristavFiles, souhvezdiFiles } from '../test/graph-data';
 
 export { absent, callsOf, click, eventually, flat, isDisabled, main, mainName, must, nfc, runCommand, seen, sleep, textOf };
 export type { FakeCoreHandle, FakeVault };
@@ -215,7 +216,7 @@ export function pairOf(edgesNow: DrawnEdge[], x: string, y: string): DrawnEdge |
   const alt = (k: string) => [nfc(k), k.startsWith('tag:') ? nfc(k.slice(4)) : nfc(k)];
   return edgesNow.find((e) => alt(x).some((p) => alt(y).some((q) => (e.a === p && e.b === q) || (e.a === q && e.b === p))));
 }
-/** Centres of the drawn nodes' shapes (the circle or the pill), in page pixels. */
+/** Centres of the drawn nodes' marks (the tile or the dot), in page pixels. */
 export async function positions(page: Page, at?: Scope): Promise<Record<string, { x: number; y: number }>> {
   return within(page, at).evaluate((m) => {
     const out: Record<string, { x: number; y: number }> = {};
@@ -747,4 +748,182 @@ export function writeTricitka(files: Record<string, string>) {
   for (let n = 1; n <= 29; n++) {
     files[nfc(TRICITKA.page(n))] = `---\nid: ${id(n)}\ntype: page\ntitle: ${TRICITKA.title(n)}\ncreated: 2026-10-20T09:00:00+02:00\nmodified: 2026-10-20T09:00:00+02:00\n---\nBod ${n} porady.\n`;
   }
+}
+
+// ------------------------------------------------------------------------------------------------ slice GL
+// Slice GL (docs/acceptance/graph.md part six R257…R259; docs/contracts/v1-graph.md §21.6, §21.7): the overlay
+// graph-hubs and the runtime sets Souhvězdí and Přístav in the fake core's files, the app's own `buildModel` and
+// `layoutWithInfo` run in the page (the module is in the built bundle's EXPOSED list, so labels are measured with the
+// real font), and AC-70's least-squares ring fit. No AC assertions here except `must`-based lookups (TS-I1).
+
+/** Adds the overlay graph-hubs (without its README and `expected/`) to a vault's files. */
+export function withHubs(files: Record<string, string>) { Object.assign(files, hubsFiles()); }
+/** Writes Souhvězdí (graph-hubs README; runtime only, never committed). */
+export function writeSouhvezdi(files: Record<string, string>) { Object.assign(files, souhvezdiFiles()); }
+/** Writes Přístav (graph-hubs README, D-2961; runtime only, never committed). */
+export function writePristav(files: Record<string, string>) { Object.assign(files, pristavFiles()); }
+
+/** Part six's short names (graph-hubs README). */
+export const GL = {
+  domacnost: 'Pages/Domácnost/Domácnost.md', tri: 'Pages/Tři sousedé/Tři sousedé.md', sklep: 'Pages/Tři sousedé/Sklep.md',
+  pud: 'Pages/Tři sousedé/Půda.md', balkon: 'Pages/Tři sousedé/Balkon.md', souhvezdi: 'Pages/Souhvězdí/Souhvězdí.md', pristav: 'Pages/Přístav/Přístav.md',
+  kotva: 'Pages/Přístav/Kotva.md', majak: 'Pages/Přístav/Maják.md', d: (name: string) => `Pages/Domácnost/${name}.md`,
+  hubs: ['Zahrada', 'Dílna', 'Knihovna', 'Kuchyně', 'Garáž'], leaves: { Zahrada: 8, Dílna: 7, Knihovna: 9, Kuchyně: 6, Garáž: 6 } as Record<string, number>,
+  paprsek01: 'Pages/Hub/Paprsek 01.md', uzel01a: 'Pages/Hub/Uzel 01-a.md',
+} as const;
+
+export type LaidOut = {
+  /** Positions by page key (an NFC path, or `tag:<key>`), in the drawn nodes' frame: the canvas's centre at (0, 0). */
+  positions: Record<string, { x: number; y: number }>;
+  info: {
+    fill: string; hubMode: boolean; heavy: string[];
+    ring: null | { r: number; capX: number; capY: number; rx: number; ry: number; slots: string[] };
+    hubRing: null | { radius: number; slots: string[] };
+  } | null;
+  error: string | null;
+};
+/** The last `graph_neighbourhood` answer the fake core gave (the result the canvas drew). */
+export async function lastGraphResult(core: FakeCoreHandle): Promise<unknown> {
+  const c = [...(await core.calls())].reverse().find((x) => x.cmd === 'graph_neighbourhood' && x.ok);
+  assert.ok(c && (c.result as any)?.nodes, 'the fake core answered graph_neighbourhood');
+  return c!.result;
+}
+/** Runs the app's `buildModel(result, { sizeByLinks, scale })` and `layoutWithInfo(model, size, undefined, opts)` in the
+ *  page (the view's options: the panel `{ distance: 72, charge: -150, scale: 'panel' }`, the full view and the phone
+ *  none), and maps the model's keys to page keys. A missing export or a thrown error comes back in `error`. */
+export async function layoutInPage(page: Page, result: unknown, size: { width: number; height: number }, view: 'full' | 'panel', o: { sizeByLinks?: boolean; extra?: Record<string, unknown> } = {}): Promise<LaidOut> {
+  return page.evaluate(async ({ result, size, view, sizeByLinks, extra }) => {
+    try {
+      const gm = await import('/src/graph/graphModel.ts' as string);
+      const lay = await import('/src/graph/layout.ts' as string);
+      if (typeof lay.layoutWithInfo !== 'function') return { positions: {}, info: null, error: 'layout.ts has no layoutWithInfo' };
+      const vm = gm.buildModel(result, { sizeByLinks, scale: view });
+      const opts = { ...(view === 'panel' ? { distance: 72, charge: -150, scale: 'panel' } : {}), ...extra };
+      const out = lay.layoutWithInfo(vm, size, undefined, opts);
+      const keyOf = new Map<string, string>(vm.nodes.map((n: any) => [n.key, (n.node.tagKey ? `tag:${n.node.tagKey}` : n.node.path).normalize('NFC')]));
+      const k = (x: string) => keyOf.get(x) ?? x;
+      const positions: Record<string, { x: number; y: number }> = {};
+      for (const [key, p] of out.positions as Map<string, { x: number; y: number }>) positions[k(key)] = { x: p.x - size.width / 2, y: p.y - size.height / 2 };
+      const i = out.info ?? null;
+      const info = i && {
+        fill: i.fill, hubMode: i.hubMode, heavy: (i.heavy ?? []).map(k),
+        ring: i.ring ? { ...i.ring, slots: i.ring.slots.map(k) } : null, hubRing: i.hubRing ? { ...i.hubRing, slots: i.hubRing.slots.map(k) } : null,
+      };
+      return { positions, info, error: null };
+    } catch (e) {
+      return { positions: {}, info: null, error: String((e as Error)?.message ?? e) };
+    }
+  }, { result, size, view, sizeByLinks: o.sizeByLinks ?? true, extra: o.extra ?? {} });
+}
+/** AC-70's least-squares radii for `slots` (θk = −90° + k·360°/n) around `centre`, and the worst distance (px). */
+export function ringFit(positions: Record<string, { x: number; y: number }>, centre: string, slots: string[]): { rx: number; ry: number; worst: number } {
+  const c = positions[nfc(centre)] ?? { x: NaN, y: NaN };
+  const n = slots.length;
+  const th = slots.map((_, k) => ((-90 + (k * 360) / n) * Math.PI) / 180);
+  const sc = th.reduce((a, t) => a + Math.cos(t) ** 2, 0), ss = th.reduce((a, t) => a + Math.sin(t) ** 2, 0);
+  const pts = slots.map((k) => positions[nfc(k)] ?? { x: NaN, y: NaN });
+  const rx = sc > 1e-9 ? pts.reduce((a, p, i) => a + (p.x - c.x) * Math.cos(th[i]), 0) / sc : NaN;
+  const ry = ss > 1e-9 ? pts.reduce((a, p, i) => a + (p.y - c.y) * Math.sin(th[i]), 0) / ss : NaN;
+  const worst = Math.max(...pts.map((p, i) => Math.hypot(p.x - c.x - (Number.isNaN(rx) ? 0 : rx) * Math.cos(th[i]), p.y - c.y - (Number.isNaN(ry) ? 0 : ry) * Math.sin(th[i]))));
+  return { rx, ry, worst };
+}
+/** The canvas `svg`'s GL attributes (§21.6): `data-layout-fill` and `data-hub-mode`, null when missing. */
+export async function layoutReport(page: Page, at?: Scope): Promise<{ fill: string | null; hubMode: string | null }> {
+  if (!(await seen(canvasSvg(page, at), 1500))) return { fill: null, hubMode: null };
+  const s = canvasSvg(page, at).first();
+  return { fill: await s.getAttribute('data-layout-fill').catch(() => null), hubMode: await s.getAttribute('data-hub-mode').catch(() => null) };
+}
+
+// ------------------------------------------------------------------------------------------------ slice GL tags as nodes
+// docs/acceptance/graph.md part six "Tags as nodes" (R260); docs/contracts/v1-graph.md §21.12.9: the runtime note
+// Dlouhý štítek and the Tag type edits in the fake core's files, and lookups of a tag node's mark and label. No AC
+// assertions here except `must`-based lookups (TS-I1).
+
+export { DLOUHY_STITEK, LONG_TAG, setTagType } from '../test/graph-data';
+/** Writes Dlouhý štítek into the fake core's files before the route opens (`nfd`: the `tags:` value in NFD bytes). */
+export function writeDlouhyStitek(files: Record<string, string>, o: { nfd?: boolean } = {}) { Object.assign(files, dlouhyStitekFiles(o)); }
+
+export type TagMark = {
+  shape: string | null; step: string | null; mode: string | null; depth: number | null; path: string | null; type: string | null; name: string;
+  /** The mark's box in layout units (`getBBox()`), its screen box and the canvas's scale. */
+  w: number; h: number; screen: ScreenBox | null; scale: number;
+  /** The tile's `rect` or the dot's `circle`: computed fill, stroke and stroke width. */
+  element: string | null; fill: string | null; stroke: string | null; strokeWidth: number | null;
+  /** Every `[data-icon]` inside the mark: its name, its size in layout units and its computed colour. */
+  icons: { name: string; w: number; colour: string }[];
+  centreRing: boolean; pill: boolean;
+};
+/** A tag node's `[data-node-mark]` (R260 DOM), or null when no node has `data-tag-key="<key>"`. */
+export async function tagMark(page: Page, key: string, at?: Scope): Promise<TagMark | null> {
+  if (!(await seen(tagNode(page, key, at), 500))) return null;
+  return tagNode(page, key, at).first().evaluate((g) => {
+    const mark = g.querySelector('[data-node-mark]') as SVGGraphicsElement | null;
+    const bb = mark ? mark.getBBox() : null;
+    const r = mark ? mark.getBoundingClientRect() : null;
+    const scale = bb && bb.width > 0 && r ? r.width / bb.width : 1;
+    const shape = (mark?.matches('rect, circle') ? mark : mark?.querySelector('rect, circle')) as SVGGraphicsElement | null;
+    const s = shape ? getComputedStyle(shape) : null;
+    const icons = mark ? ([...mark.querySelectorAll('[data-icon]')] as SVGGraphicsElement[]).map((i) => {
+      // D-2999 (BP-3): WebKit gives a nested svg the bounds of its strokes, so the icon's size is its `width` attribute.
+      const ir = i.getBoundingClientRect();
+      const cs = getComputedStyle(i);
+      const colour = cs.stroke && cs.stroke !== 'none' ? cs.stroke : cs.color;
+      return { name: i.getAttribute('data-icon') ?? '', w: i.hasAttribute('width') ? Number(i.getAttribute('width')) : Math.round((ir.width / scale) * 100) / 100, colour };
+    }) : [];
+    return {
+      shape: g.getAttribute('data-shape'), step: g.getAttribute('data-size-step'), mode: g.getAttribute('data-mode'),
+      depth: g.hasAttribute('data-depth') ? Number(g.getAttribute('data-depth')) : null, path: g.getAttribute('data-path'), type: g.getAttribute('data-type'),
+      name: (g.getAttribute('aria-label') ?? '').normalize('NFC'),
+      w: bb ? Math.round(bb.width * 100) / 100 : -1, h: bb ? Math.round(bb.height * 100) / 100 : -1,
+      screen: r ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null, scale,
+      element: shape ? shape.tagName.toLowerCase() : null, fill: s ? s.fill : null, stroke: s ? s.stroke : null, strokeWidth: s ? parseFloat(s.strokeWidth) : null,
+      icons, centreRing: !!g.querySelector('[data-centre-ring]'),
+      pill: g.getAttribute('data-shape') === 'pill' || !!g.querySelector('.graph-pill, .graph-pill-text'),
+    };
+  }).catch(() => null);
+}
+/** A tag node's `[data-graph-label]` (shown, rank, text, computed style, the icon in it), or null. */
+export async function tagLabel(page: Page, key: string, at?: Scope): Promise<(LabelInfo & { iconColour: string | null }) | null> {
+  const l = await labelOf(page, `tag:${nfc(key)}`, at);
+  if (!l) return null;
+  const iconColour = await tagNode(page, key, at).first().evaluate((g) => {
+    const i = g.querySelector('[data-graph-label] [data-icon]') as Element | null;
+    if (!i) return null;
+    const cs = getComputedStyle(i);
+    return cs.stroke && cs.stroke !== 'none' ? cs.stroke : cs.color;
+  }).catch(() => null);
+  return { ...l, iconColour };
+}
+/** Whether any canvas element in the area is a pill (`.graph-pill`, `.graph-pill-text`, `data-shape="pill"`). */
+export async function pillsIn(page: Page, at?: Scope): Promise<number> {
+  return within(page, at).locator('.graph-pill, .graph-pill-text, [data-shape="pill"]').count().catch(() => -1);
+}
+
+// ------------------------------------------------------------------------------------------------ GL tags: the legend
+// Slice GL, tags as nodes (docs/contracts/v1-graph.md §21.12.6; D-2989, D-2993): every Types row draws one
+// `span.graph-swatch[data-swatch="type"]` holding the type's `[data-icon]`; no `data-swatch="pill"`.
+
+export type LegendSwatch = { swatch: string | null; icon: string | null; bg: string; color: string; border: string };
+/** The Types group's swatches in row order, and how many `[data-swatch="pill"]` / `.pill` elements it holds. */
+export async function legendSwatches(group: Locator): Promise<{ swatches: LegendSwatch[]; pills: number }> {
+  return group.evaluate((g) => ({
+    swatches: ([...g.querySelectorAll('[data-swatch]')] as HTMLElement[]).map((e) => {
+      const s = getComputedStyle(e);
+      return { swatch: e.getAttribute('data-swatch'), icon: e.querySelector('[data-icon]')?.getAttribute('data-icon') ?? e.getAttribute('data-icon'), bg: s.backgroundColor, color: s.color, border: s.borderTopColor };
+    }),
+    pills: g.querySelectorAll('[data-swatch="pill"], .pill, .graph-swatch.pill').length,
+  })).catch(() => ({ swatches: [], pills: -1 }));
+}
+/** The problems of the Tags row's swatch (row 11 of the D-977 order): a type swatch with `hash` on D-2986's neutral
+ *  colours (`background` `--hover`, `color` and `border-color` `--muted`), and no pill swatch anywhere. */
+export async function tagSwatchProblems(page: Page, group: Locator, icon = 'hash'): Promise<string[]> {
+  const { swatches, pills } = await legendSwatches(group);
+  const bad: string[] = [];
+  if (pills !== 0) bad.push(`no data-swatch="pill" or .pill in the Types group (${pills})`);
+  if (swatches.length !== READMEROWS.length || swatches.some((s) => s.swatch !== 'type')) bad.push(`one data-swatch="type" per row (${JSON.stringify(swatches.map((s) => s.swatch))})`);
+  const t = swatches[READMEROWS.indexOf('Tags')];
+  const want = { icon, bg: await tokenColour(page, 'hover'), color: await tokenColour(page, 'muted'), border: await tokenColour(page, 'muted') };
+  const got = t && { icon: t.icon, bg: t.bg, color: t.color, border: t.border };
+  if (JSON.stringify(got) !== JSON.stringify(want)) bad.push(`the Tags row: ${JSON.stringify(want)} (got ${JSON.stringify(got)})`);
+  return bad;
 }

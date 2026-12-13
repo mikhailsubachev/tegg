@@ -3,21 +3,21 @@
 // `layout.ts`; this component only draws them. G3 (v1-graph §16.3, §16.5): roving focus (one node with `tabindex="0"`,
 // the centre by default, AP-935), the `--focus` ring (`:focus-visible`), the hover ring `[data-hover-ring]` filling over
 // the delay (AP-942), the accessible descriptions (R121) and one `keydown` listener that hands the keys to the page.
-// Slice GR-1 (v1-graph §19.4.4, §19.7; graph.md R242…R244): tiles up to 14 drawn nodes, dots above, pills for tags
-// (`marks.ts`); labels in 11.5 px on screen with a halo, shown by rank without overlaps (`labels.ts`); quiet edges in
-// two tiers and the highlight of the selected, else hovered or focused node, the rest at 0.25 (D-2847).
+// Slice GR-1 (v1-graph §19.4.4, §19.7; graph.md R242…R244): tiles up to 14 drawn nodes, dots above (`marks.ts`); labels
+// in 11.5 px on screen with a halo, shown by rank without overlaps (`labels.ts`); quiet edges in two tiers and the
+// highlight of the selected, else hovered or focused node, the rest at 0.25 (D-2847). Slice GL (§21.12.4; R260): tag
+// nodes are drawn like any node, with `#name` below, in the tag's colour.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { chipIcon, chipTypes, typeNameOf } from '../links/icons';
 import { Icon } from '../shell/Icon';
 import { displayTitle, typeColour, sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
-import { cutTitle, labelPlan, labelRanks, tieOrder, LABEL, type Rect } from './labels';
+import { labelPlan, labelRanks, labelText, tieOrder, LABEL, type Rect } from './labels';
 import type { Point } from './layout';
 import { footprint, textWidth } from './room';
-import { CENTRE_RING, DIM_OPACITY, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlightSets, hoverRing, markBox, pillOf } from './marks';
+import { CENTRE_RING, DIM_OPACITY, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlightSets, hoverRing, markBox, markPaint } from './marks';
 
-const TAG_COLORS = new Set(['gray', 'blue', 'green', 'orange', 'purple', 'red', 'teal', 'yellow']);
-/** `scale` only sets the pill height and the panel's chrome since slice GR-1 (D-2851). */
+/** `scale` only sets the panel's chrome: marks and labels are the same in every view (D-2851, D-2982). */
 export type CanvasScale = 'full' | 'panel';
 
 export type View = { zoom: number; panX: number; panY: number };
@@ -119,7 +119,7 @@ export type CanvasProps = {
   /** Nodes added by a live update or a filter change fade in (D-992). */
   entering: Set<NodeKey>;
   contentRef: React.RefObject<SVGGElement | null>;
-  /** Slice G2 (R114): the panel; since slice GR-1 only the pill height (22 px) and the chrome (D-2851). */
+  /** Slice G2 (R114): the panel; only the chrome (D-2851, D-2982). */
   scale?: CanvasScale;
   /** Slice GR-2 (v1-views §56.2, D-2868): the label ranks' tie order (default R243's `tieOrder`). */
   order?: (a: ModelNode, b: ModelNode) => number;
@@ -135,27 +135,6 @@ export type CanvasProps = {
   /** Each node's role (default `img`; the phone's `button`, D-3032). */
   nodeRole?: 'img' | 'button';
 };
-
-const cuts = new Map<string, string>();
-/** A pill's text cut with `…` to fit its width (R113; the full title stays in the accessible name). */
-function cutToWidth(text: string, px: number, weight: number, max: number): string {
-  const key = `${weight}|${px}|${max}|${text}`;
-  const known = cuts.get(key);
-  if (known !== undefined) return known;
-  let out = text;
-  if (textWidth(text, px, weight) > max - 2) {
-    const chars = [...text];
-    let lo = 0, hi = chars.length;
-    while (lo < hi) {
-      const mid = Math.ceil((lo + hi) / 2);
-      if (textWidth(`${chars.slice(0, mid).join('').trimEnd()}…`, px, weight) <= max - 6) lo = mid; else hi = mid - 1;
-    }
-    out = `${chars.slice(0, lo).join('').trimEnd()}…`;
-  }
-  if (cuts.size > 5000) cuts.clear();
-  cuts.set(key, out);
-  return out;
-}
 
 export function GraphCanvas(p: CanvasProps) {
   const { model, positions, size, view } = p;
@@ -339,40 +318,27 @@ export function GraphCanvas(p: CanvasProps) {
             const hoverEl = hr && (hr.kind === 'circle'
               ? <circle key={ring!.seq} data-hover-ring="" r={hr.w / 2} pathLength={100} transform="rotate(-90)" className="graph-hover-ring" style={{ animationDuration: `${ring!.ms}ms` }} />
               : <rect key={ring!.seq} data-hover-ring="" x={-hr.w / 2} y={-hr.h / 2} width={hr.w} height={hr.h} rx={hr.rx} pathLength={100} className="graph-hover-ring" style={{ animationDuration: `${ring!.ms}ms` }} />);
-            if (isTag) {
-              const c = n.node.color && TAG_COLORS.has(n.node.color) ? n.node.color : null;
-              const text = `#${n.node.title}`;
-              const pill = pillOf(text, scale);
-              return (
-                <g key={n.key} {...common} data-tag-key={n.node.tagKey ?? ''} data-path={undefined}>
-                  <rect data-node-mark="" x={-w / 2} y={-h / 2} width={w} height={h} rx={h / 2} className="graph-pill" style={{ fill: c ? `var(--type-${c}-bg)` : 'var(--hover)', stroke: c ? `var(--type-${c})` : 'var(--muted)' }} />
-                  {selected && <rect data-selection-ring="" x={-w / 2 - CENTRE_RING.gap} y={-h / 2 - CENTRE_RING.gap} width={w + 2 * CENTRE_RING.gap} height={h + 2 * CENTRE_RING.gap} rx={h / 2 + CENTRE_RING.gap} className="graph-centre-ring" />}
-                  {focusRing && <rect x={-w / 2 - 5.5} y={-h / 2 - 5.5} width={w + 11} height={h + 11} rx={h / 2 + 5.5} className="graph-focus-ring" />}
-                  {hoverEl}
-                  <text className="graph-pill-text" data-user-content="" textAnchor="middle" dominantBaseline="central" style={{ fill: c ? `var(--type-${c})` : 'var(--muted)', fontSize: pill.font }}>{cutToWidth(text, pill.font, 600, w - 4)}</text>
-                </g>
-              );
-            }
-            const colour = colourOf(n.node.typeKey);
+            // R260 (§21.12.4): one branch for every node; a tag node differs in its attributes and its paint only.
+            const paint = markPaint(n.node, colourOf(n.node.typeKey));
             const icon = chipIcon(n.node.typeKey);
             const dot = n.shape === 'dot';
             const cr = n.centre ? CENTRE_RING.gap : 0;
             const near = n.node.depth <= 1;
             const weight = near ? LABEL.weightNear : LABEL.weightFar;
-            const label = cutTitle(n.node.title, n.node.depth);
+            const label = labelText(n.node);
             // D-2832: in dot mode the hovered or focused node's label carries its type icon before the text.
             const labelIcon = dot && pointed === n.key;
             const iconPx = 12 / zoom;
             const textW = labelIcon ? textWidth(label, LABEL.font, weight) / zoom : 0;
             const tileIcon = n.centre ? 20 : 16;
             return (
-              <g key={n.key} {...common} data-path={n.node.path ?? undefined}>
+              <g key={n.key} {...common} data-tag-key={isTag ? n.node.tagKey ?? '' : undefined} data-path={isTag ? undefined : n.node.path ?? undefined}>
                 {dot
-                  ? <circle data-node-mark="" r={w / 2} className="graph-mark-dot" style={{ fill: `var(--type-${colour})` }} />
+                  ? <circle data-node-mark="" r={w / 2} className="graph-mark-dot" style={{ fill: paint.dot }} />
                   : (
                     <g data-node-mark="" className="graph-mark-tile">
-                      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={TILE_RADIUS} style={{ fill: `var(--type-${colour}-bg)`, stroke: `var(--type-${colour})`, strokeWidth: 1.5 }} />
-                      <g transform={`translate(${-tileIcon / 2} ${-tileIcon / 2})`} style={{ color: `var(--type-${colour})` }}>
+                      <rect x={-w / 2} y={-h / 2} width={w} height={h} rx={TILE_RADIUS} style={{ fill: paint.tileFill, stroke: paint.tileStroke, strokeWidth: 1.5 }} />
+                      <g transform={`translate(${-tileIcon / 2} ${-tileIcon / 2})`} style={{ color: paint.icon }}>
                         <Icon name={icon.glyph} dataIcon={icon.def} size={tileIcon} />
                       </g>
                     </g>
@@ -394,9 +360,9 @@ export function GraphCanvas(p: CanvasProps) {
                 {centreless && <rect data-node-hit="" x={-w / 2} y={-h / 2} width={w} height={h + (LABEL.gap + LABEL.font * 1.4) / zoom} style={{ fill: 'transparent', stroke: 'none' }} />}
                 <g data-graph-label="" data-label-key={n.key} data-label-rank={ranks.get(n.key)} className="graph-label"
                   transform={`translate(0 ${h / 2 + (n.centre ? cr + CENTRE_RING.width : 0) + LABEL.gap / zoom})`}
-                  style={{ fontSize: LABEL.font / zoom, fontWeight: weight, fill: near ? 'var(--text)' : 'var(--muted)', stroke: 'var(--canvas)', strokeWidth: LABEL.halo, paintOrder: 'stroke', strokeLinejoin: 'round' }}>
+                  style={{ fontSize: LABEL.font / zoom, fontWeight: weight, fill: paint.label, stroke: 'var(--canvas)', strokeWidth: LABEL.halo, paintOrder: 'stroke', strokeLinejoin: 'round' }}>
                   {labelIcon && (
-                    <g transform={`translate(${-textW / 2 - iconPx - 3 / zoom} 0)`} style={{ color: `var(--type-${colour})`, stroke: 'none' }}>
+                    <g transform={`translate(${-textW / 2 - iconPx - 3 / zoom} 0)`} style={{ color: paint.icon, stroke: 'none' }}>
                       <Icon name={icon.glyph} dataIcon={icon.def} size={iconPx} />
                     </g>
                   )}

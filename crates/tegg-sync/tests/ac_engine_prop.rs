@@ -219,6 +219,11 @@ impl World {
         for p in self.remote.tree(&self.folder).into_keys().filter(|p| synced(p)) {
             for id in self.remote.ids_at(&self.folder, &p) {
                 let b = self.remote.bytes(&id);
+                // D-3071: a cut run can move the phone's file to where Drive has it and stop before it downloads Drive's
+                // newer bytes: it still holds this Drive file's last synced bytes, so nothing changed on the phone.
+                for (q, here) in lt.iter().filter(|(q, here)| by_id.get(&id) == Some(*here) && held_as(q, &p)) {
+                    by_path.insert(q.clone(), here.clone());
+                }
                 for (q, here) in lt.iter().filter(|(q, here)| **here == b && held_as(q, &p)) {
                     by_id.insert(id.clone(), here.clone());
                     by_path.insert(q.clone(), here.clone());

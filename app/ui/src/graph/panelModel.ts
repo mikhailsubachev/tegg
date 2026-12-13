@@ -24,13 +24,6 @@ export type PanelStateInput = {
 /** R116: the panel draws at most this many objects. */
 export const PANEL_CAP = 60;
 
-/** R114 panel scale: since slice GR-1 only the pill's height and font; marks and labels are the full view's (D-2851,
- *  v1-graph §19.4.5). */
-export const PANEL_SCALE = {
-  pill: 22,
-  pillFont: 11,
-} as const;
-
 /** D-1033: the largest d' < depth with depthTotals[d'−1] ≤ cap, or null. */
 export function lowerDepthOffer(depthTotals: number[], depth: number, cap: number): number | null {
   for (let d = depth - 1; d >= 1; d--) {

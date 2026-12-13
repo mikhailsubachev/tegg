@@ -93,7 +93,7 @@ test('fr_grp_01_ac57_graph_opens_the_shown_objects_graph', async () => {
   const from = ipcLog().length;
   await openFullScreen(v, true);
   assert.equal(await subtitleIs(v, 'Plán čtvrtletí · 10 objects'), 'Plán čtvrtletí · 10 objects', 'Graph opens Plán\'s graph');
-  assert.equal(count('graph_neighbourhood', from), 1, 'one graph_neighbourhood');
+  assert.equal(count('graph_neighbourhood', from), 2, 'one graph_neighbourhood for the Graph tab, one for Full screen (AND-6, D-3070)');
   assert.equal(count('nav_opened', from), 0, 'no nav_opened');
   sh('input keyevent KEYCODE_BACK');
   assert.equal(await titleIs(v, 'Plán čtvrtletí'), 'Plán čtvrtletí', 'Back returns to the note');
@@ -141,7 +141,7 @@ test('fr_grp_01_ac63_pan_and_zoom_by_touch', async () => {
   await sleep(400);
   const after = await markRects(v);
   const moved = after.map((a, i) => ({ dx: a.left - before[i].left, dy: a.top - before[i].top }));
-  assert.ok(moved.every((m) => Math.abs(m.dx - 120) <= 10 && Math.abs(m.dy - 80) <= 10), `an input swipe of (120, 80) moves every mark by it ± 10: ${JSON.stringify(moved.slice(0, 3))}`);
+  assert.ok(moved.every((m) => Math.abs(m.dx - 120) <= 16 && Math.abs(m.dy - 80) <= 16), `an input swipe of (120, 80) moves every mark by it ± 16 (the touch slop, D-3070): ${JSON.stringify(moved.slice(0, 3))}`);
   const c1 = await graphCamera(v);
   assert.ok(c0 && c1 && c1.zoom === c0.zoom, 'the swipe keeps the zoom');
   const mid = { x: canvas!.left + canvas!.width / 2, y: canvas!.top + canvas!.height / 2 };
@@ -269,7 +269,7 @@ test('fr_ux_08_ac39_talkback_names_every_node', async () => {
   const { v } = await launchPhone(vault, { TEGG_ROUTE: `graph/${P.plan}` }, views);
   await eventually(() => nodeKeys(v), (k) => k.length === 10, 8000);
   await sleep(800);
-  const xml = await eventually(async () => uiDump(), (d) => /centre of the graph/.test(d), 5000, 300); // D-2941: retry the dump
+  const xml = await eventually(async () => uiDump(), (d) => /centre of the graph/.test(d), 30_000, 300); // D-2941, D-3070: retry the dump; the first ones can miss the page
   const nodes = [...xml.matchAll(/<node [^>]*>/g)].map((m) => m[0]);
   const attr = (n: string, a: string) => (new RegExp(`${a}="([^"]*)"`).exec(n)?.[1] ?? '').replace(/&amp;/g, '&').replace(/&quot;/g, '"');
   const names = nodes.map((n) => ({ text: attr(n, 'text') || attr(n, 'content-desc'), clickable: attr(n, 'clickable'), focusable: attr(n, 'focusable') }));

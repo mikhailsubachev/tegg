@@ -11,7 +11,7 @@ import { goToQuery, mustPreview, anyPreviewDialog } from './helpers';
 import { commit, typeTitle } from './rename-helpers';
 import {
   callsOf, drawn, drawnEdges, ellipseOf, drawnKeys, eventually, flat, graphVault, mainName, must, nfc, nodeAt, original, pairOf, positions, routeReady,
-  samePlaces, seen, sleep, swap, waitDrawn, clickNode, isDisabled, markBoxes, type MarkBox,
+  samePlaces, seen, sleep, swap, waitDrawn, clickNode, isDisabled, markBoxes, lastGraphResult, layoutInPage, layoutPoints, layoutSizeOf, type MarkBox,
 } from './graph-helpers';
 import {
   GP, P, VIEWPORT, backlinksTab, ctxPanel, footerIs, footerText, graphPanel, graphTab, noteRoute, openFullBtn, openPanel, panelText, requests,
@@ -58,20 +58,19 @@ test('fr_grp_01_ac39_panel_live_updates_within_two_seconds', async ({ page }) =>
   // Slice GR-1 (D-2835, graph.md R245, AP-2265): with 11 nodes (≤ 14) Osamělá joins the depth-1 ring, so the other
   // nodes move to make room; "keep their positions" and "within 100 px of Plán" hold only above 14 nodes.
   const ring = D1.filter((k) => k !== nfc(P.plan)).concat(nfc(P.osamela));
-  // D-2937 BP-4: the ring is R254's ellipse; the ring of 10 keeps the 9's rx and ry (± 1 px; FR-GRP-01 AC-70 (5)).
-  const offsets = (b: MarkBox[], keys: string[]) => {
-    const c = b.find((x) => x.k === nfc(P.plan));
-    return keys.map((k) => { const m = b.find((x) => x.k === k); return c && m ? { x: m.cx - c.cx, y: m.cy - c.cy } : { x: NaN, y: NaN }; });
-  };
-  const e0 = ellipseOf(offsets(b0, ring.filter((k) => k !== nfc(P.osamela))));
-  const onRing = (b: MarkBox[]) => {
-    const o = offsets(b, ring);
-    if (!o.every((p) => Number.isFinite(p.x))) return false;
-    const e = ellipseOf(o);
-    return e.worst <= 1 && Math.abs(e.rx - e0.rx) <= 1 && Math.abs(e.ry - e0.ry) <= 1;
-  };
-  const b1 = await eventually(() => markBoxes(page, GP(page)), onRing, LIVE);
-  assert.ok(onRing(b1), `Osamělá joins the ring: the 10 depth-1 nodes on the 9's ellipse (± 1 px; ${JSON.stringify({ e0, e1: ellipseOf(offsets(b1, ring)) })})`);
+  // Slice GL (graph-panel.md FR-GRP-01 AC-39 changed, R257 Live updates; D-2958, D-2959; AC-Test-Change approved by the
+  // owner): the ring re-spaces on the radii, order and slots a fresh layout of the new result gives for the panel's
+  // canvas (± 1 px, layout units), and the centre stays at the canvas's centre.
+  void b0; void ring; void ellipseOf;
+  const size = await layoutSizeOf(page, GP(page));
+  assert.ok(size, 'the panel\'s svg[data-layout-size]');
+  await sleep(400);
+  const lay = await layoutInPage(page, await lastGraphResult(core), size!, 'panel');
+  assert.ok(!lay.error && lay.info?.ring, `the fresh layout reports info.ring (${lay.error ?? JSON.stringify(lay.info)})`);
+  const lp = await layoutPoints(page, GP(page));
+  const off = [nfc(P.plan), ...lay.info!.ring!.slots].filter((k) => !(lp[k] && lay.positions[k] && Math.abs(lp[k].x - lay.positions[k].x) <= 1 && Math.abs(lp[k].y - lay.positions[k].y) <= 1));
+  assert.ok(lay.info!.ring!.slots.length === 10 && off.length === 0, `Osamělá joins the ring: the 10 and the centre at a fresh layout's places (± 1 px): ${off.join(', ')}`);
+  assert.ok(lp[nfc(P.plan)] && Math.abs(lp[nfc(P.plan)].x) <= 0.5 && Math.abs(lp[nfc(P.plan)].y) <= 0.5, `the centre stays at the canvas's centre (${JSON.stringify(lp[nfc(P.plan)])})`);
   // Ten external changes within 500 ms: at most 3 requests, and the final graph equals a fresh query.
   const n0 = (await core.graphCalls()).length;
   const base = (await core.files())[nfc(P.plan)];

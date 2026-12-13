@@ -47,17 +47,15 @@ export function GraphFilters(p: FilterProps) {
           <button type="button" tabIndex={0} data-command={phone ? 'phone.graph.types.none' : 'graph.types.none'} className="link-button" aria-disabled={off} onClick={() => { if (!p.disabled) p.onAll(false); }}>{t('graph.types.none')}</button>
         </div>
         {p.typeCounts.map(([key, count]) => {
-          const tag = key === 'tag';
-          const colour = tag ? 'gray' : colourOf(key);
+          // D-2989: the Tag row's swatch is neutral, as a tag without a colour is in the graph (D-2986).
+          const [fill, ink] = key === 'tag' ? ['var(--hover)', 'var(--muted)'] : [`var(--type-${colourOf(key)}-bg)`, `var(--type-${colourOf(key)})`];
           const icon = chipIcon(key);
           return (
             <label key={key} className="graph-type-row" data-user-content>
               <input type="checkbox" tabIndex={0} data-command={phone ? `phone.graph.type:${key.normalize('NFC')}` : 'graph.type'} checked={!p.hiddenTypes.includes(key)} aria-disabled={off}
                 aria-label={`${pluralOf(key)} ${new Intl.NumberFormat(region() ?? 'en-US').format(count)}`}
                 onChange={(e) => { if (p.disabled) { e.preventDefault(); return; } p.onType(key, e.currentTarget.checked); }} />
-              {tag
-                ? <span className="graph-swatch pill" data-swatch="pill" aria-hidden="true" />
-                : <span className="graph-swatch" aria-hidden="true" style={{ background: `var(--type-${colour}-bg)`, color: `var(--type-${colour})`, borderColor: `var(--type-${colour})` }}><Icon name={icon.glyph} dataIcon={icon.def} size={12} /></span>}
+              <span className="graph-swatch" data-swatch="type" aria-hidden="true" style={{ background: fill, color: ink, borderColor: ink }}><Icon name={icon.glyph} dataIcon={icon.def} size={12} /></span>
               <span className="graph-type-name">{pluralOf(key)}</span>
               <span className={`graph-type-count${count === 0 ? ' zero' : ''}`}>{new Intl.NumberFormat(region() ?? 'en-US').format(count)}</span>
             </label>

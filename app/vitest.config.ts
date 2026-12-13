@@ -1,5 +1,11 @@
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { resolve } from 'node:path';
+
+// Slice GL, CP-4 (D-2972): NFR-PERF-11 AC-6's 60 ms benchmark runs alone in the push step `app-ui-perf` with one
+// worker, not among `app-ui-test`'s files. It is left out of a run unless the command line names it (the step, and
+// `check-red`'s runner, pass the file).
+const PERF = 'test/graph_gl_perf.ac.test.ts';
+const perfNamed = process.argv.some((a) => a.includes('graph_gl_perf'));
 
 // L0 static rules and L1 unit tests of the UI modules (docs/contracts/ms3-shell.md §3). The node --test files in
 // test/ (bug_*.test.ts) and the Playwright suite in webkit/ are run by their own steps.
@@ -15,5 +21,9 @@ export default defineConfig({
   },
   // `*.contract.test.ts`: checks that a fake follows a shared corpus (D-512), not AC tests. `test/regress/`: regression
   // tests (bug_*) of UI modules that need vitest's resolution and mocks.
-  test: { include: ['test/**/*.ac.test.ts', 'test/**/*.contract.test.ts', 'test/regress/**/*.test.ts'], environment: 'node' },
+  test: {
+    include: ['test/**/*.ac.test.ts', 'test/**/*.contract.test.ts', 'test/regress/**/*.test.ts'],
+    exclude: [...configDefaults.exclude, ...(perfNamed ? [] : [PERF])],
+    environment: 'node',
+  },
 });

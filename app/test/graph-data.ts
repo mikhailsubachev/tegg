@@ -81,3 +81,78 @@ export function hubLike(): GraphResultDto {
   }
   return { nodes, edges, total: 161, unfiltered: 161, hidden: 0, truncated: true, typeCounts: [['page', 161]] };
 }
+
+// ------------------------------------------------------------------------------------------------ slice GL
+// Slice GL (docs/acceptance/graph.md part six; docs/contracts/v1-graph.md §21.7): the overlay
+// tests/fixtures/vaults/graph-hubs (without its README and its `expected/` folder, which holds the golden file, not a
+// vault file) and the README's runtime sets Souhvězdí and Přístav, byte for byte. Never committed as files.
+
+/** The overlay `graph-hubs/` as NFC paths → text (the README and `expected/` left out). */
+export function hubsFiles(): Record<string, string> {
+  const files: Record<string, string> = {};
+  const root = join(FX, 'graph-hubs');
+  const walk = (d: string) => {
+    for (const name of readdirSync(d)) {
+      const p = join(d, name);
+      const rel = relative(root, p).normalize('NFC');
+      if (rel === 'README.md' || rel === 'expected' || rel.startsWith('expected/')) continue;
+      if (statSync(p).isDirectory()) { walk(p); continue; }
+      files[rel] = readFileSync(p, 'utf8');
+    }
+  };
+  walk(root);
+  return files;
+}
+const glFile = (id: string, title: string, body: string) =>
+  `---\nid: 01JBGL0000000000000000${id}\ntype: page\ntitle: ${title}\ncreated: 2026-10-01T10:00:00+02:00\nmodified: 2026-10-01T10:00:00+02:00\n---\n${body}\n`;
+const two = (n: number) => String(n).padStart(2, '0');
+const three = (n: number) => String(n).padStart(3, '0');
+/** Souhvězdí (graph-hubs README): a centre, 10 hubs `Hvězda 01`…`10` with 13 leaves each, 9 `Mlhovina NN`. */
+export function souhvezdiFiles(): Record<string, string> {
+  const f: Record<string, string> = {};
+  const put = (name: string, id: number, body: string) => { f[`Pages/Souhvězdí/${name}.md`.normalize('NFC')] = glFile(`S${three(id)}`, name, body); };
+  put('Souhvězdí', 0, Array.from({ length: 10 }, (_, i) => `[[Hvězda ${two(i + 1)}]]`).join(' '));
+  for (let nn = 1; nn <= 10; nn++) {
+    put(`Hvězda ${two(nn)}`, nn, Array.from({ length: 13 }, (_, i) => `[[Hvězda ${two(nn)}-${two(i + 1)}]]`).join(' '));
+    for (let mm = 1; mm <= 13; mm++) put(`Hvězda ${two(nn)}-${two(mm)}`, 10 + 13 * (nn - 1) + mm, 'Konec.');
+  }
+  for (let nn = 1; nn <= 9; nn++) put(`Mlhovina ${two(nn)}`, 140 + nn, `[[Hvězda ${two(nn)}]] [[Hvězda ${two(nn + 1)}]]`);
+  return f;
+}
+/** Přístav (graph-hubs README; D-2961): a ring of 11 depth-1 nodes, Kotva and Maják heavy. */
+export function pristavFiles(): Record<string, string> {
+  const f: Record<string, string> = {};
+  const put = (name: string, id: number, body: string) => { f[`Pages/Přístav/${name}.md`.normalize('NFC')] = glFile(`P${three(id)}`, name, body); };
+  const boje = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `[[Bóje ${from + i}]]`).join(' ');
+  put('Přístav', 0, `[[Kotva]] [[Maják]] ${boje(1, 9)}`);
+  put('Kotva', 1, `${boje(1, 5)} [[Maják]]`);
+  put('Maják', 2, boje(6, 9));
+  for (let n = 1; n <= 9; n++) put(`Bóje ${n}`, 2 + n, 'Konec.');
+  return f;
+}
+
+// ------------------------------------------------------------------------------------------------ slice GL tags as nodes
+// docs/acceptance/graph.md part six "Tags as nodes", "Fixtures"; docs/contracts/v1-graph.md §21.12.9: the runtime note
+// Dlouhý štítek (never committed) and the Tag type edits of the copy's `.tegg/types/tag.yml`.
+
+export const DLOUHY_STITEK = 'Pages/Dlouhý štítek.md';
+export const LONG_TAG = 'rozpočtové-plánování-na-rok-2027';
+/** Dlouhý štítek, byte for byte (LF, one final newline); `nfd` writes the `tags:` line's value in NFD bytes. */
+export function dlouhyStitekFiles(o: { nfd?: boolean } = {}): Record<string, string> {
+  const tag = o.nfd ? LONG_TAG.normalize('NFD') : LONG_TAG;
+  return { [DLOUHY_STITEK.normalize('NFC')]: `---\ntype: page\ntags: [${tag}]\n---\nSouvisí s [[Plán čtvrtletí]].\n` };
+}
+export const TAG_TYPE_FILE = '.tegg/types/tag.yml';
+/** Rewrites the `icon:` / `color:` line of the copy's `.tegg/types/tag.yml` (the fixture's file from `new-empty`). */
+export function setTagType(files: Record<string, string>, o: { icon?: string; color?: string }) {
+  const text = files[TAG_TYPE_FILE];
+  if (text === undefined) throw new Error(`setup: ${TAG_TYPE_FILE} in the vault`);
+  let out = text;
+  for (const [key, value] of [['icon', o.icon], ['color', o.color]] as const) {
+    if (value === undefined) continue;
+    const re = new RegExp(`^${key}: .*$`, 'm');
+    if (!re.test(out)) throw new Error(`setup: ${TAG_TYPE_FILE} has a ${key}: line`);
+    out = out.replace(re, `${key}: ${value}`);
+  }
+  files[TAG_TYPE_FILE] = out;
+}
