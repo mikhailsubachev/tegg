@@ -11,7 +11,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  GRAPH_YML, P, VAULT_PATH, callsOf, click, clickNode, depthBtn, drawnKeys, eventually, filters, filtersBtn, flat, fullState, graphVault, layoutPoints, main, must, nfc,
+  GRAPH_YML, P, VAULT_PATH, callsOf, click, clickNode, depthBtn, drawnKeys, eventually, closeFilters, filters, filtersBtn, flat, fullState, graphVault, layoutPoints, main, must, nfc,
   openGraph, presetsText, presetsVault, previewOf, seen, sizeBox, sleep, typeBox, typeRows, waitDrawn, allBtn, noneBtn, zoomIn, zoomOut, fitBtn, centerHereBtn, recenterBtn,
   writeTricitka, type FakeCoreHandle, type GraphState,
 } from './graph-helpers';
@@ -32,7 +32,7 @@ test('fr_grp_02_ac45_no_presets_on_the_mac', async ({ page, browser }) => {
   const core = await openGraph(page, P.plan, { vault: presetsVault(presetsText('valid')) });
   await waitDrawn(page, 10);
   // (1) the filter column: exactly Types, then Size nodes by links
-  const col = await must(filters(page), 'the filter column');
+  const col = await must(filters(page), 'the Filters popover');
   const parts = await col.first().evaluate((c) => [...c.querySelectorAll('fieldset, [role="group"], [role="radiogroup"], input[type="checkbox"]:not(fieldset input), [role="checkbox"]')]
     .filter((e) => !e.closest('fieldset, [role="group"]') || e.matches('fieldset, [role="group"], [role="radiogroup"]'))
     .map((e) => (e.getAttribute('aria-label') ?? e.querySelector('legend')?.textContent ?? e.closest('label')?.textContent ?? '').replace(/\s+/g, ' ').trim()));
@@ -40,6 +40,7 @@ test('fr_grp_02_ac45_no_presets_on_the_mac', async ({ page, browser }) => {
   assert.equal(await main(page).getByRole('button', { name: /^Preset:/ }).count(), 0, '(1) no `Preset:` button');
   assert.equal(await page.getByRole('menu', { name: 'Presets' }).count(), 0, 'no menu `Presets`');
   assert.equal(await page.getByRole('menuitemradio').count(), 0, 'no menuitemradio');
+  await closeFilters(page);
   // (2) hiding and showing types never shows `modified`
   for (const t of ['Tags', 'Projekty']) { await click(typeBox(page, t), `untick ${t}`); await click(typeBox(page, t), `tick ${t}`); }
   await clickNode(page, P.rozpocet);

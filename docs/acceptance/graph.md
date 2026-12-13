@@ -82,7 +82,7 @@ Accessible names are catalog strings (R112) except titles, type names and tag na
 | Heading | `h1` | `Local graph of` and the centre as a chip (type icon and title), then `· <n> objects` (`<shown> of <n> objects` when truncated; D-976) |
 | Depth | `group` `Depth` | three `button`s `1`, `2`, `3` with `aria-pressed`; after it a `status` text `<n> hidden` when the filters removed objects at this depth, absent when 0 (D-976) |
 | Recenter | `button` `Recenter` | centres on the selected node; `aria-disabled` with no selection or the centre selected (D-984) |
-| Filter column | `complementary` `Graph filters` | fieldset `Types` (buttons `All`, `None`, one `checkbox` per type: swatch in the type colour with its icon, a pill swatch for Tag, the plural name, the count); fieldset `Connections` (four `checkbox`es `Links`, `Relations`, `Embeds`, `Tags`, each with its R108 line sample *(changed by D-1167: no line sample, the checkbox and its label only; FR-GRP-02 AC-35)*); `checkbox` `Size nodes by links`. No preset select (G3). Below 960 px of centre-pane width: a `Filters` button opens the column as a popover (D-988) |
+| Filter column | `complementary` `Graph filters` | fieldset `Types` (buttons `All`, `None`, one `checkbox` per type: swatch in the type colour with its icon, a pill swatch for Tag, the plural name, the count); fieldset `Connections` (four `checkbox`es `Links`, `Relations`, `Embeds`, `Tags`, each with its R108 line sample *(changed by D-1167: no line sample, the checkbox and its label only; FR-GRP-02 AC-35)*); `checkbox` `Size nodes by links`. No preset select (G3). Below 960 px of centre-pane width: a `Filters` button opens the column as a popover (D-988) *(changed by D-3155: no column at any width; FR-GRP-02 AC-51)* |
 | Canvas | SVG, `role="group"` named `Local graph: <title> and the objects linked to it, <d> level(s) deep` | one element per node (`[data-graph-node]` with `data-path` (none for a virtual tag), `data-tag-key` for tag nodes, `data-type`, `data-depth`, `data-size-step`, `data-selected`; accessible name `<title>, <Type>`), one per edge (`[data-graph-edge]` with `data-a`, `data-b`, `data-kinds`, `data-style`); no arrowhead markers |
 | Zoom | `button`s `Zoom in`, `Zoom out`, `Fit to screen` | bottom right of the canvas (D-985 for the limits) |
 | Hint | text | `Click to preview · double-click to open` (bottom left; the board's `⌘-double-click opens in a new tab` waits for tabs, D-970) |
@@ -150,7 +150,7 @@ Accessible names are catalog strings (R112) except titles, type names and tag na
 - **AC-24** **Loading only after 300 ms (D-912; board `GraphStates` 2).** With the fake core answering after 250 ms, no loading element (`status` `Building the graph…`, skeleton nodes) is in the DOM at any time and the graph appears when the answer arrives. With 800 ms, the loading state appears no earlier than 300 ms after the request (± 1 frame) and is replaced by the graph; its ring doesn't rotate under `prefers-reduced-motion` (no running animation, `getAnimations()` empty); the depth buttons and filters stay enabled, and using one cancels the request (AC-9). *(L5)* Test: `fr_grp_01_ac24_loading_state_after_300_ms`
 - **AC-25** **Index not ready, files that can't be read (D-990).** While the vault's first index build runs (L5: the fake core reports `indexing`), the graph shows the loading state and draws once the index is ready, without a reload. Chybná (invalid frontmatter) is a Page node with the title `Chybná hlavička` and its body link to Shrnutí (as backlinks do, D-278); a file whose bytes aren't valid UTF-8 (made at runtime, linking `[[Shrnutí]]`) is a node with its stem title and the links the index has; no error dialog. *(L4; L5)* Test: `fr_grp_01_ac25_indexing_and_unreadable_files`
 - **AC-26** **Czech names and NFC (FR-FMT-12; T2).** A runtime note `Pages/NFD odkaz.md` whose body is `[[Plán čtvrtletí]]` in NFD bytes is a node at depth 1 of Plán (the heading reads `11 objects`) with one link edge to Plán, not a ghost and not a second Plán; `Pages/Shrnutí.md` renamed at runtime to its NFD name (APFS keeps one file) is the same node `Shrnutí` (NFC title and path in the result); every path and title in every result is NFC. Results are the same with region `cs` and `en-US` (ties use the path, not a locale's collation, R111). *(L4; L5)* Test: `fr_grp_01_ac26_nfd_names_and_links_are_one_node`
-- **AC-27** **Narrow windows (D-988).** With the window at 800 × 500 (centre-pane width below 960 px) on Plán's graph: the filter column is not shown and a `button` `Filters` (`aria-haspopup="dialog"`, `aria-expanded`) opens it as a popover with the same fieldsets; Esc or a click outside closes it and returns focus to the button; a filter change inside it redraws as FR-GRP-02 AC-6. A click on Rozpočet shows the preview column over the canvas from the right edge (the canvas keeps its size; the node stays visible); a click on empty canvas or Esc closes it. At 1,440 × 980 the button is absent and both columns are beside the canvas. *(L5)* Test: `fr_grp_01_ac27_narrow_window_filters_popover_and_preview_overlay`
+- **AC-27** **Narrow windows (D-988).** With the window at 800 × 500 (centre-pane width below 960 px) on Plán's graph: the filter column is not shown and a `button` `Filters` (`aria-haspopup="dialog"`, `aria-expanded`) opens it as a popover with the same fieldsets; Esc or a click outside closes it and returns focus to the button; a filter change inside it redraws as FR-GRP-02 AC-6. A click on Rozpočet shows the preview column over the canvas from the right edge (the canvas keeps its size; the node stays visible); a click on empty canvas or Esc closes it. At 1,440 × 980 the button is absent and both columns are beside the canvas. *(L5)* Test: `fr_grp_01_ac27_narrow_window_filters_popover_and_preview_overlay` *(changed by D-3155: at 1,440 × 980 the button stays and there is no filter column)*
 
 ### FR-GRP-02 Filters (without presets)
 
@@ -1233,7 +1233,7 @@ Removed: every `graph.preset.*` key of R124 and part four, `cmd.graph.applyPrese
   2. The toolbar still holds the `Depth` group with `1`, `2`, `3` (AP-2297), the hidden status and `Recenter`; the zoom buttons sit at the canvas's bottom right and the hint at its bottom left.
   3. At 800 × 500: the filter column is hidden and the `Filters` button opens it as a popover (D-988, unchanged); the canvas takes the centre pane's full content width (± 1 px); a click on Rozpočet opens the popover of FR-GRP-06 AC-17 beside its node and no element slides in from the right edge; the canvas's size doesn't change when a node is selected.
 
-  *(L5)* Test: `fr_grp_01_ac73_canvas_takes_the_column_width`
+  *(L5)* Test: `fr_grp_01_ac73_canvas_takes_the_column_width` *(changed by D-3155: no filter column, so the canvas takes the whole content width at every window width)*
 
 ### FR-GRP-02 The panel's filters, no presets, the latest setup (adds to AC-1…AC-43)
 
@@ -2123,3 +2123,24 @@ The Mac real-app graph tests (L6) and the Android ones (LA) are adjusted where t
 after the owner's OK.
 
 Every changed test carries `AC-Test-Change: slice GT walks through tags and draws every object up to 1,000 (D-3140…D-3143); approved-by: owner`; a changed fixture README or golden file carries `Fixture-Change:`.
+
+## Part eight: the full view's filters behind the button (D-3155)
+
+The owner, 2026-12-13: "one more small change on fullscreen graph on desktop - make object filters hidden under the filter
+icon by default (the same as in the right panel) so both views are consistent".
+
+- **FR-GRP-02 AC-51** **The full view's filters open from `Filters`, as the panel's (D-3155; adds to AC-44).** On Plán's graph, at
+  1,440 × 980 and at 800 × 500:
+  1. No `complementary` `Graph filters`; the filters are closed. Right after the `Depth` group stands the panel's `Filters`
+     button (funnel, chevron, no text), `aria-expanded="false"`. The canvas takes the page's whole content width.
+  2. Pressing it opens the `dialog` `Filters`, 8 px under the button and inside the window, with the focus on `All`; it holds
+     `Types` and `Size nodes by links`. The canvas keeps its size.
+  3. Unticking Tags redraws (8 nodes) behind the open popover and shows the pill `1` with the description `1 type hidden`.
+     `<n> hidden` in the toolbar stays.
+  4. Esc closes it and puts the focus on `Filters`; a click on the canvas closes it.
+  5. With no links, and when the object was deleted, `Filters` is `aria-disabled` and doesn't open.
+
+  *(L5)* Test: `fr_grp_02_ac51_full_view_filters_behind_the_button_1440`, `…_800`, `fr_grp_02_ac51_filters_are_off_without_links`
+
+Read with it: "filter column" in the parts above is this popover; FR-UX-03 AC-22's Tab into the canvas starts from `Filters`;
+FR-GRP-01 AC-22 and AC-23 check `Filters` instead of the type checkboxes.

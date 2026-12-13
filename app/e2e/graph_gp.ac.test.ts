@@ -97,6 +97,7 @@ test('fr_grp_02_ac48_latest_setup_per_graph_across_restarts', { timeout: 600_000
     await sleep(1200);
     await (await need(d, '3', 3000)).click();
     await sleep(500);
+    await (await need(d, 'Filters', 3000)).click(); // D-3155: the full view's filters are behind the button
     await (await needStarting(d, 'Types', 'Projekty')).click(); // D-2941: the row by its prefix
     assert.ok(await waitFor(() => fullOf(c)?.depth === 3 && JSON.stringify(fullOf(c)?.hiddenTypes) === '["projekt"]', 3000), `(2) graph.full: ${JSON.stringify(fullOf(c))}`);
     assert.deepEqual(panelOf(c), { depth: 2, hiddenTypes: ['tag'], sizeByLinks: false }, '(2) graph.panel unchanged');
@@ -111,6 +112,7 @@ test('fr_grp_02_ac48_latest_setup_per_graph_across_restarts', { timeout: 600_000
     assert.ok(await shown(d, 'Depth 2', 3000), '(3) the panel shows `Depth 2`');
     press('g', ['command', 'shift']);
     await sleep(1500);
+    await (await need(d, 'Filters', 3000)).click(); // D-3155: the full view's filters are behind the button
     // D-2941: the Tags row at depth 2 is `Tags 5`; found by its prefix
     assert.ok(await shown(d, 'Tags 5', 3000) || await needStarting(d, 'Types', 'Tags', 1000).then(() => true, () => false), '(3) the full view: Tags shown (its own filters)');
     assert.equal(graphOf(), g0, '(3) the hand-over and the relaunch wrote no graph state (D-1037)');

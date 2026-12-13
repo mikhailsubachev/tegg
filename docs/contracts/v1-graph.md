@@ -2655,3 +2655,15 @@ is removed rather than left empty.
    camera again when either drawing is above `LARGE_FROM` (D-3146).
 6. **Fake core.** `app/ui/test/fake-graph.ts` follows 1.
 7. **Performance.** `graph-ready` marks every drawn result once, as now.
+
+## 23. The full view's filters behind `Filters` (D-3155)
+
+Replaces the filter column of §4, §15 and §20.3.1 (`aside.graph-filters.side`) and the 960 px switch (D-988).
+
+- `graph/FilterButton.tsx` is the button of §20.2.1 (`data-graph-filters-button`, the pill, the chevron), used by
+  `GraphPanel.tsx` and `GraphPage.tsx`. In the full view it follows the `Depth` group.
+- The full view's popover is `div[role="dialog"][aria-label="Filters"][data-graph-filters-popover]`, 268 px wide, 8 px under
+  the button, inside the window; it holds `GraphFilters` without the panel's note. Opening puts the focus on `All`.
+  `Filter types` in the cap's banner opens it.
+- `aria-disabled` without links and for a deleted object; it closes when it turns so.
+- Open or closed is never stored: the filters are closed whenever the page opens.

@@ -81,7 +81,9 @@ const ps = (t: string) => new RegExp(`^⟦?${t.replace(/[.*+?^${}()|[\]\\]/g, '\
 test('nfr_oth_02_ac14_g3_strings_in_the_catalog', async ({ page }) => {
   await openGraph(page, P.plan, { prelude: pseudoLocale, vault: presetsVault(presetsText('valid')), uiState: uiG3({ full: { ...BEZ, hiddenTypes: ['kniha'] } }) });
   // D-2938 BP-23: under the pseudo-locale the group is `⟦Types⟧`; find it by a pseudo-locale-tolerant name.
-  await must(page.getByRole('group', { name: ps('Types') }).getByRole('checkbox', { name: /^Pages\b/ }), 'the filter column');
+  assert.deepEqual(await leaks(page), [], 'the graph with its filters closed');
+  await (await must(page.getByRole('button', { name: ps('Filters') }), '`Filters`')).click();
+  await must(page.getByRole('group', { name: ps('Types') }).getByRole('checkbox', { name: /^Pages\b/ }), 'the filters');
   assert.deepEqual(await leaks(page), [], 'the graph: every text, name and description in ⟦ ⟧ except user content');
   assert.equal(await page.getByRole('button', { name: ps('Preset: Default') }).count() + await page.getByRole('button', { name: /^⟦?Preset: / }).count(), 0, 'no preset control (GP)');
 });

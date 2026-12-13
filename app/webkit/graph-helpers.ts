@@ -9,12 +9,12 @@ import { join, relative, resolve } from 'node:path';
 import { hubFiles } from '../../tests/fixtures/vaults/graph/make-hub.mjs';
 import { type FakeVault, type UiStateDto } from '../ui/test/fake-core';
 import {
-  absent, callsOf, click, eventually, flat, isDisabled, main, mainName, must, nfc, runCommand, seen, sleep, textOf, type FakeCoreHandle,
+  absent, callsOf, click as clickShown, eventually, flat, isDisabled, main, mainName, must as mustShow, nfc, runCommand, seen, sleep, textOf, type FakeCoreHandle,
 } from './capture-helpers';
 import { start, type StartOptions } from './helpers';
 import { dlouhyStitekFiles, hubsFiles, pristavFiles, souhvezdiFiles } from '../test/graph-data';
 
-export { absent, callsOf, click, eventually, flat, isDisabled, main, mainName, must, nfc, runCommand, seen, sleep, textOf };
+export { absent, callsOf, eventually, flat, isDisabled, main, mainName, nfc, runCommand, seen, sleep, textOf };
 export type { FakeCoreHandle, FakeVault };
 
 export const REPO = resolve(import.meta.dirname, '../..');
@@ -154,15 +154,42 @@ export const depthGroup = (page: Page) => main(page).getByRole('group', { name: 
 export const depthBtn = (page: Page, d: 1 | 2 | 3) => depthGroup(page).getByRole('button', { name: String(d), exact: true });
 export const hiddenStatus = (page: Page) => main(page).getByRole('status').filter({ hasText: /^\s*\d[\d,  ]* hidden\s*$/ });
 export const recenterBtn = (page: Page) => main(page).getByRole('button', { name: 'Recenter', exact: true });
-export const filters = (page: Page) => page.getByRole('complementary', { name: 'Graph filters', exact: true });
+/** D-3155: the filters are a popover behind `Filters` in the full view too, closed until it is pressed. A locator made by
+ *  `inFilters` is looked up there: `must` opens the popover, `click` and `checked` open it and close it again. */
+const filterLocators = new WeakSet<Locator>();
+const inFilters = (l: Locator): Locator => { filterLocators.add(l); return l; };
+const fullFiltersBtn = (page: Page) => page.locator('.graph-page [data-graph-filters-button]');
+/** Opens the full view's filters; `true` when this call opened them (already open, or not on the full view: `false`). */
+export async function openFilters(page: Page): Promise<boolean> {
+  const b = fullFiltersBtn(page);
+  if (!(await b.count()) || (await b.getAttribute('aria-expanded')) !== 'false' || (await b.getAttribute('aria-disabled')) === 'true') return false;
+  await b.click();
+  await mustShow(filters(page), 'the Filters popover');
+  return true;
+}
+export async function closeFilters(page: Page) {
+  const b = fullFiltersBtn(page);
+  if ((await b.count()) && (await b.getAttribute('aria-expanded')) === 'true') await b.click();
+}
+export async function must(loc: Locator, what: string, ms = 3000): Promise<Locator> {
+  if (filterLocators.has(loc)) await openFilters(loc.page());
+  return mustShow(loc, what, ms);
+}
+export async function click(loc: Locator, what: string, ms = 3000) {
+  const opened = filterLocators.has(loc) && await openFilters(loc.page());
+  await clickShown(loc, what, ms);
+  if (opened) await closeFilters(loc.page());
+}
+/** The full view's `Filters` popover. */
+export const filters = (page: Page) => inFilters(page.getByRole('dialog', { name: 'Filters', exact: true }));
 export const filtersBtn = (page: Page) => page.getByRole('button', { name: 'Filters', exact: true });
-export const typesGroup = (page: Page) => page.getByRole('group', { name: 'Types', exact: true });
+export const typesGroup = (page: Page) => inFilters(page.getByRole('group', { name: 'Types', exact: true }));
 export const kindsGroup = (page: Page) => page.getByRole('group', { name: 'Connections', exact: true });
-export const typeBox = (page: Page, plural: string) => typesGroup(page).getByRole('checkbox', { name: new RegExp(`^${plural.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`) });
+export const typeBox = (page: Page, plural: string) => inFilters(typesGroup(page).getByRole('checkbox', { name: new RegExp(`^${plural.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`) }));
 export const kindBox = (page: Page, label: 'Links' | 'Relations' | 'Embeds' | 'Tags') => kindsGroup(page).getByRole('checkbox', { name: label, exact: true });
-export const allBtn = (page: Page) => typesGroup(page).getByRole('button', { name: 'All', exact: true });
-export const noneBtn = (page: Page) => typesGroup(page).getByRole('button', { name: 'None', exact: true });
-export const sizeBox = (page: Page) => page.getByRole('checkbox', { name: 'Size nodes by links', exact: true });
+export const allBtn = (page: Page) => inFilters(typesGroup(page).getByRole('button', { name: 'All', exact: true }));
+export const noneBtn = (page: Page) => inFilters(typesGroup(page).getByRole('button', { name: 'None', exact: true }));
+export const sizeBox = (page: Page) => inFilters(page.getByRole('checkbox', { name: 'Size nodes by links', exact: true }));
 /** `at`: the area the graph is drawn in (default: the main area; slice G2 passes the panel's `tabpanel` `Graph`). */
 export type Scope = Locator;
 const within = (page: Page, at?: Scope) => at ?? main(page);
@@ -334,8 +361,11 @@ export async function pressed(loc: Locator): Promise<string | null> {
   return loc.first().getAttribute('aria-pressed');
 }
 export async function checked(loc: Locator): Promise<boolean> {
-  await must(loc, 'a checkbox');
-  return loc.first().evaluate((e) => (e as HTMLInputElement).checked === true || e.getAttribute('aria-checked') === 'true');
+  const opened = filterLocators.has(loc) && await openFilters(loc.page());
+  await mustShow(loc, 'a checkbox');
+  const on = await loc.first().evaluate((e) => (e as HTMLInputElement).checked === true || e.getAttribute('aria-checked') === 'true');
+  if (opened) await closeFilters(loc.page());
+  return on;
 }
 /** The R110 / R111 texts present in the main area (flattened). */
 export async function mainText(page: Page): Promise<string> {
@@ -343,12 +373,14 @@ export async function mainText(page: Page): Promise<string> {
 }
 /** Types fieldset rows: plural name and count, in order (each checkbox's accessible name, e.g. `Pages 2`). */
 export async function typeRows(page: Page): Promise<string[]> {
+  const opened = await openFilters(page);
   if (!(await seen(typesGroup(page), 1000))) return [];
-  return typesGroup(page).evaluate((g) => ([...g.querySelectorAll('input[type="checkbox"], [role="checkbox"]')] as HTMLElement[]).map((e) => {
+  const rows = await typesGroup(page).evaluate((g) => ([...g.querySelectorAll('input[type="checkbox"], [role="checkbox"]')] as HTMLElement[]).map((e) => {
     const id = e.getAttribute('id');
     const lab = e.getAttribute('aria-label') ?? (id ? document.querySelector(`label[for="${id}"]`)?.textContent : null) ?? e.closest('label')?.textContent ?? '';
     return lab.replace(/\s+/g, ' ').trim().normalize('NFC');
-  }));
+  }));  if (opened) await closeFilters(page);
+  return rows;
 }
 export const READMEROWS = ['Pages', 'Tasks', 'Quick Notes', 'Daily Notes', 'Cesty', 'Osoby', 'Projekty', 'Schůzky', 'Images', 'PDFs', 'Tags', 'recept'];
 

@@ -9,7 +9,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  P, callsOf, canvas, clickEmpty, clickNode, drawn, eventually, filters, focused, hint, hoverRing, main, must, nfc, nodeOf, opacity,
+  P, callsOf, canvas, clickEmpty, clickNode, drawn, eventually, graphHeading, focused, hint, hoverRing, main, must, nfc, nodeOf, opacity,
   openGraph, pauseClock, pointAt, previewCol, previewDialogs, previewOf, ringAnimations, routeReady, runCommand, seen, sleep, tokenColour, waitDrawn,
 } from './graph-helpers';
 
@@ -27,10 +27,10 @@ async function tick(page: Page, ms: number) {
 async function hoverOpen(page: Page, delay = 400) {
   return openGraph(page, P.plan, { previewMode: 'hover', hoverDelay: delay, install: true });
 }
-/** A point outside the canvas and the preview column (the filter column's empty bottom, else the window corner). */
+/** A point outside the canvas and the preview column (the heading's empty right end). */
 async function outside(page: Page): Promise<{ x: number; y: number }> {
-  const f = await filters(page).boundingBox().catch(() => null);
-  return f ? { x: f.x + 8, y: f.y + f.height - 8 } : { x: 2, y: 890 };
+  const h = (await (await must(graphHeading(page), 'the heading')).boundingBox())!;
+  return { x: h.x + h.width - 8, y: h.y + h.height / 2 };
 }
 
 // ------------------------------------------------------------------------------------------------ FR-LNK-12 AC-8
