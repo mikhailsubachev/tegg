@@ -14,8 +14,8 @@ import type { GraphViewStateDto } from '../graph/types';
 import type { PhoneGraphNav } from './PhoneGraphPage';
 
 /** §4.2: in memory only, per history entry. */
-export type NoteTabState = { tab: NoteTab; links: LinksTab; scroll: Partial<Record<NoteTab, number>>; trail: NoteTab[]; jumps?: { at: number; scroll: number }[] };
-export const freshTabState = (): NoteTabState => ({ tab: 'note', links: 'backlinks', scroll: {}, trail: [] });
+export type NoteTabState = { tab: NoteTab; links: LinksTab; scroll: Partial<Record<NoteTab, number>> };
+export const freshTabState = (): NoteTabState => ({ tab: 'note', links: 'backlinks', scroll: {} });
 
 /** §10: each tab's catalog name. */
 export const TAB_NAME_KEY: Record<NoteTab, string> = {

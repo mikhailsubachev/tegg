@@ -92,9 +92,12 @@ export function PhoneFrame(props: {
   const back = useRef(props);
   back.current = props;
   useEffect(() => {
-    // android-menu §4: a note's tab step first, then the history.
-    setHistoryBack(() => { if (noteTabHooks.back?.()) return true; if (!back.current.canGoBack) return false; back.current.onBack(); return true; });
+    // android-menu §4: the note's content first, then the history; on the Menu page Back does nothing and the app stays
+    // in front (D-3154).
+    setHistoryBack(() => { if (!noteTabHooks.back?.() && back.current.canGoBack) back.current.onBack(); return true; });
     setBackHandler(systemBack);
+    // Without the frame (no vault open) Back leaves the app.
+    return () => setHistoryBack(null);
   }, []);
   // §8.5: a long press does nothing: no WebView context menu anywhere on the phone.
   // The click that ends a long press is dropped too, so a long press on a row or card doesn't open it.
