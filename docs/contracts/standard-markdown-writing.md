@@ -45,12 +45,14 @@ export function isStandardHeader(text: string): boolean   // standardHeader(text
 | `key:` before a list | No spaces at the end |
 | A list of one-line items | `- item` without indent, values as below; one empty line after it |
 | A list in brackets on one line | Unchanged, two spaces at the end |
+| A value with a backslash before punctuation | Double quotes with `\x5C`; Docs drops the backslash otherwise |
 | A value with line breaks | `"a\nb"` (D-3195) |
 | A double-quoted value with `\"` or `\\` | Unquoted or in single quotes where YAML reads the same text back, else double quotes with `\x22`, `\x5C` |
 | Comments, empty lines, nested maps, other shapes | Unchanged. Docs can still break a nested map; Tegg never writes one |
 
 - One empty line precedes the closing `---`. Line endings and the BOM stay. Every value reads back equal, checked by parsing; otherwise the text comes back unchanged. An invalid or missing header, and one Docs joined, come back unchanged.
 - **Writers of values** (`formatEntry`, `setValue`, `setAttribute`, `setFlowList`, `setRange`, `entryPatches`) write an entry in this layout when the file's header has it. New entries go before the last empty line. In an old header they write as today; only `standardHeader` changes a layout, and only the conversion calls it on an existing note (D-3206).
+- **A first header** on a note without one has this layout (D-3211).
 - **New files** are in this layout: `newNote`, `newObject`, `newDailyNote`, `tagFile`, `mediaObject` and its Rust twin, `importNote`, `importNew`.
 - **Reading after Docs** changes rule H4 of standard-markdown §1 (D-3195): inside a double-quoted value, `\\n`, `\\t`, `\\x22`, `\\x5C` and `\\xNN` of a control character lose one backslash; any other `\\` stays. This ends the `\n` exception of AC-10.
 
@@ -77,9 +79,11 @@ Text copied to another program is the Markdown as in the file.
 - `EditorUi` gains `standardTarget: TargetLookup`, answered at once from the loaded link records and the index; `undefined` while unknown.
 - **New text is inserted in its final form.** Choosing from `[[` or `@`, `Link to…`, typing `[[A]]` in full and pasting text insert a standard link node when `standardTarget` knows the target, else the `[[…]]` node. Saving changes no form: `reconcile` writes what the document holds (AC-18).
 - Chips look and behave alike in both forms: open, preview, change the target, edit the text, create a missing note.
-- `wrapInMindmap`, `/mindmap`, `/callout`, `setMindmapLayout`, media inserts and resizing write SM3's forms directly.
+- `wrapInMindmap`, `/mindmap`, `/callout` and media inserts write SM3's forms directly. Changing an old callout's type, an old map's layout, an old image's width or an old link's target keeps the old form (D-3210).
 - **Quick Capture, Inbox and tasks:** the capture field shows `[[A]]` while typing; saving runs `standardize` with the new note's path. `append-link` gains `toPath` and `toTitle`.
 - **Importer:** `import-note` and `import-new` end with `standardize`; the planner already knows every target. The scan is unchanged.
+
+- **`EditorUi.source?: () => string`** gives the open note's vault path, which relative links start from. Without `source` or `standardTarget` the editor writes the old forms.
 
 ## 5. Conversion job
 
@@ -107,7 +111,7 @@ impl Core {
 ## 6. UI
 
 - **Dialog** `alertdialog`, `Convert notes to standard Markdown?`, default button `Not now`:
-  > {n} notes would change. Google Docs and other Markdown apps can then show and edit them. Tegg makes a backup first.
+  > {n} notes would change (`notes` + `templates`, D-3214). Google Docs and other Markdown apps can then show and edit them. Tegg makes a backup first.
   > Before you convert, update Tegg on your phone and let sync finish. In Obsidian, callouts and mindmaps will show as plain quotes and lists.
 - It opens on its own only when no other dialog is open and nobody has typed for 3 seconds; otherwise it waits.
 - **Command** `vault.convertMarkdown`, `Convert notes to standard Markdown…`, Mac only. **Settings › Vault:** a row with the same name and the button `Convert…`. Both show `Checking notes…` until the count is known; at 0 the dialog says `All notes already use standard Markdown.` with `OK`.

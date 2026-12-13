@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.458, for review                                            |
+| **Document status** | Draft v1.459, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -387,6 +387,7 @@
 | v1.456  | 2026-12-13 | Acceptance criteria for slices SM-2 and SM-3 approved (`docs/acceptance/standard-markdown-writing.md`): AP-2560…AP-2570 → D-3193…D-3203 |
 | v1.457  | 2026-12-13 | Contract for slices SM-2 and SM-3 accepted (`docs/contracts/standard-markdown-writing.md`): CP-2 → D-3204; CP-1 is a contract choice |
 | v1.458  | 2026-12-13 | Slices SM-2 and SM-3 simplified, as the vault conversion covers old notes: D-3205…D-3208; slice GD (FR-FMT-13) cancelled |
+| v1.459  | 2026-12-13 | Slices SM-2 and SM-3: red-test readings and test changes, D-3209…D-3215 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3087,6 +3088,13 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3206 | An old header changes only in the vault conversion (owner, 2026-12-13: "Accept all four"; replaces D-3194) | Neither an edit nor a job changes the layout of an existing header. New files have the new layout. |
 | D-3207 | An interrupted vault conversion (owner, 2026-12-13: "Accept all four"; slice SM-3) | It has no recovery record and no banner. Tegg asks again at the next start with the number of notes left, and makes a new backup. |
 | D-3208 | Slice GD is cancelled (owner, 2026-12-13: "Accept all four"; replaces D-3100, D-3111; FR-FMT-13 dropped) | Converted notes no longer break in Google Docs. Notes it already broke are listed after the conversion and fixed by hand. |
+| D-3209 | What counts as added text (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3; refines D-3205) | Text that comes from a template, a paste, a capture or the Inbox, and text turned into an object, is added text: its old links become standard links when their target is known. The source keeps its form. |
+| D-3210 | Changing an old block's marker (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3; refines D-3205) | An old callout whose type, an old mindmap whose layout or an old link whose target is changed keeps its old form until the vault is converted. |
+| D-3211 | A first header (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3; refines D-3206) | A note without a header that gets its first one gets the standard layout. |
+| D-3212 | Forms that stay old (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3) | A PDF embedded inside a sentence and an image inside a mindmap keep the old form, also in the conversion: the new form doesn't read back the same. |
+| D-3213 | Search after the conversion (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3; follows D-3202) | `[!important]` is written as `Tip`, so a search for "tip" then finds the note too. AC-32 leaves this word out. |
+| D-3214 | Counts in the conversion (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3) | The question counts notes and templates together, as the status does. |
+| D-3215 | Existing tests that change (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3) | The changes in `docs/plans/sm-2-test-changes.md`, of its five kinds only, and the load order in the red speed test. Any other failing test comes back to the owner. |
 
 ---
 
@@ -3145,7 +3153,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | FR-FMT-11 | **Dates without time are stored as `YYYY-MM-DD`** (no time, no timezone), so they never shift a day across timezones. Date-times are stored as ISO 8601 with offset. Date ranges per FR-TYP-02.                                                                                                                                              | M   |
 | FR-FMT-12 | **Unicode normalization:** file names and link targets are written and compared in Unicode NFC, so names with diacritics or emoji (e.g. Czech `č`, `ř`) match regardless of how macOS, a zip tool or a sync provider encoded them (NFD vs NFC).                                                                                              | M   |
 | FR-FMT-13 | **Notes edited in Google Docs:** dropped (D-3208). Notes in the standard forms survive a Google Docs edit (FR-FMT-14), and the vault conversion lists notes it broke earlier. | W   |
-| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3208; `docs/acceptance/standard-markdown.md`, `docs/acceptance/standard-markdown-writing.md`). | M   |
+| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3215; `docs/acceptance/standard-markdown.md`, `docs/acceptance/standard-markdown-writing.md`). | M   |
 
 **Example: a task converted from a meeting note**
 
