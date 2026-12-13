@@ -1,0 +1,875 @@
+{
+ "about": "Old text and what Tegg writes for it (docs/contracts/standard-markdown-writing.md §1, §2, §8; docs/acceptance/standard-markdown-writing.md SM3…SM5, FR-FMT-14 AC-17…AC-23, AC-31, AC-32). Expected texts worked out by hand from the contract, never by running code. Synthetic (D-50).",
+ "rules": [
+  "targets: what `TargetLookup` answers for the part of a link before `#` and `|`, in NFC; null: no such target; a name that is not listed here is not known yet (undefined)",
+  "body: `standardize(source, old, lookup)` is `new`; the texts have no header",
+  "links: `standardLink(source, target, opts)` is `out`",
+  "headers: `standardHeader(old)` is `new`",
+  "notes: whole files, `standardize(source, <old file>, lookup)` is <new file>; paths are relative to this folder",
+  "every `new` text stays as it is when it is standardized again, and gives the same links, tags, tasks, callouts and maps as `old`"
+ ],
+ "targets": {
+  "my task": {
+   "path": "Tasks/my task.md",
+   "title": "my task",
+   "kind": "note"
+  },
+  "Čajovna": {
+   "path": "Pages/Čajovna.md",
+   "title": "Čajovna",
+   "kind": "note"
+  },
+  "Pages/Čajovna": {
+   "path": "Pages/Čajovna.md",
+   "title": "Čajovna",
+   "kind": "note"
+  },
+  "Čajovna.md": {
+   "path": "Pages/Čajovna.md",
+   "title": "Čajovna",
+   "kind": "note"
+  },
+  "čajovna": {
+   "path": "Pages/Čajovna.md",
+   "title": "Čajovna",
+   "kind": "note"
+  },
+  "Koupit lístky": {
+   "path": "Tasks/Koupit lístky.md",
+   "title": "Koupit lístky",
+   "kind": "note"
+  },
+  "Tasks/Koupit lístky": {
+   "path": "Tasks/Koupit lístky.md",
+   "title": "Koupit lístky",
+   "kind": "note"
+  },
+  "Kořen": {
+   "path": "Kořen.md",
+   "title": "Kořen",
+   "kind": "note"
+  },
+  "Brno": {
+   "path": "Projekty/Města/Brno.md",
+   "title": "Brno",
+   "kind": "note"
+  },
+  "Sleva 20%": {
+   "path": "Pages/Sleva 20%.md",
+   "title": "Sleva 20%",
+   "kind": "note"
+  },
+  "Kniha (2)": {
+   "path": "Books/Kniha (2).md",
+   "title": "Kniha",
+   "kind": "note"
+  },
+  "C tips": {
+   "path": "Pages/C tips.md",
+   "title": "C# tips",
+   "kind": "note"
+  },
+  "Plán x": {
+   "path": "Pages/Plán x.md",
+   "title": "Plán [x]",
+   "kind": "note"
+  },
+  "Příkaz ls": {
+   "path": "Pages/Příkaz ls.md",
+   "title": "Příkaz `ls`",
+   "kind": "note"
+  },
+  "Oslava": {
+   "path": "Quick Notes/🎉 Oslava.md",
+   "title": "🎉 Oslava",
+   "kind": "note"
+  },
+  "2026-10-16": {
+   "path": "Daily/2026-10-16.md",
+   "title": "2026-10-16",
+   "kind": "day"
+  },
+  "2026-12-31": {
+   "path": "Daily/2026-12-31.md",
+   "title": "2026-12-31",
+   "kind": "day"
+  },
+  "záhon.png": {
+   "path": "_attachments/záhon.png",
+   "title": "Záhon",
+   "kind": "file"
+  },
+  "foto 1.png": {
+   "path": "_attachments/foto 1.png",
+   "title": "",
+   "kind": "file"
+  },
+  "plán.png": {
+   "path": "_attachments/plán.png",
+   "title": "Plán [x]",
+   "kind": "file"
+  },
+  "smlouva.pdf": {
+   "path": "_attachments/smlouva.pdf",
+   "title": "Smlouva o dílo",
+   "kind": "file"
+  },
+  "Ještě nenapsaná": null,
+  "V koši": null,
+  "chybí.png": null,
+  "Můj nápad": {
+   "path": "Quick Notes/Můj nápad.md",
+   "title": "Můj nápad",
+   "kind": "note"
+  }
+ },
+ "links": [
+  {
+   "name": "a note",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "Tasks/Koupit lístky.md",
+    "title": "Koupit lístky",
+    "kind": "note"
+   },
+   "opts": {},
+   "out": "[Koupit lístky](../Tasks/Koupit%20lístky.md)"
+  },
+  {
+   "name": "a note in the same folder with its own text",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "Pages/Čajovna.md",
+    "title": "Čajovna",
+    "kind": "note"
+   },
+   "opts": {
+    "text": "u řeky"
+   },
+   "out": "[u řeky](./Čajovna.md)"
+  },
+  {
+   "name": "a heading",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "Pages/Čajovna.md",
+    "title": "Čajovna",
+    "kind": "note"
+   },
+   "opts": {
+    "subpath": "Co mají"
+   },
+   "out": "[Čajovna](./Čajovna.md#Co%20mají)"
+  },
+  {
+   "name": "a block",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "Pages/Čajovna.md",
+    "title": "Čajovna",
+    "kind": "note"
+   },
+   "opts": {
+    "subpath": "^b1"
+   },
+   "out": "[Čajovna](./Čajovna.md#^b1)"
+  },
+  {
+   "name": "a day",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "Daily/2026-10-16.md",
+    "title": "2026-10-16",
+    "kind": "day"
+   },
+   "opts": {},
+   "out": "[2026-10-16](../Daily/2026-10-16.md)"
+  },
+  {
+   "name": "an image with a width",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "_attachments/záhon.png",
+    "title": "Záhon",
+    "kind": "file"
+   },
+   "opts": {
+    "embed": true,
+    "width": "400"
+   },
+   "out": "![Záhon|400](../_attachments/záhon.png)"
+  },
+  {
+   "name": "an image with a width in a table",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "_attachments/záhon.png",
+    "title": "Záhon",
+    "kind": "file"
+   },
+   "opts": {
+    "embed": true,
+    "width": "400",
+    "inTable": true
+   },
+   "out": "![Záhon\\|400](../_attachments/záhon.png)"
+  },
+  {
+   "name": "a pipe in a table cell",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "Pages/Čajovna.md",
+    "title": "Čajovna",
+    "kind": "note"
+   },
+   "opts": {
+    "text": "a|b",
+    "inTable": true
+   },
+   "out": "[a\\|b](./Čajovna.md)"
+  },
+  {
+   "name": "a PDF",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "_attachments/smlouva.pdf",
+    "title": "Smlouva o dílo",
+    "kind": "file"
+   },
+   "opts": {
+    "embed": true,
+    "subpath": "page=3"
+   },
+   "out": "[smlouva.pdf](../_attachments/smlouva.pdf#page=3)"
+  },
+  {
+   "name": "a PDF with its own text",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "_attachments/smlouva.pdf",
+    "title": "Smlouva o dílo",
+    "kind": "file"
+   },
+   "opts": {
+    "text": "smlouva"
+   },
+   "out": "[smlouva](../_attachments/smlouva.pdf)"
+  },
+  {
+   "name": "every character that is encoded",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "Pages/a ()[]<>%#?\\\"\u0001b.md",
+    "title": "vše",
+    "kind": "note"
+   },
+   "opts": {},
+   "out": "[vše](./a%20%28%29%5B%5D%3C%3E%25%23%3F%5C%22%01b.md)"
+  },
+  {
+   "name": "characters that stay",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "Pages/Žluťoučký kůň, 1+1=2 & a@b;c:d!$'*~_-.md",
+    "title": "kůň",
+    "kind": "note"
+   },
+   "opts": {},
+   "out": "[kůň](./Žluťoučký%20kůň,%201+1=2%20&%20a@b;c:d!$'*~_-.md)"
+  },
+  {
+   "name": "an NFD file name is written in NFC",
+   "source": "Pages/Zdroj.md",
+   "target": {
+    "path": "Pages/Žluťoučký kůň.md",
+    "title": "kůň",
+    "kind": "note"
+   },
+   "opts": {},
+   "out": "[kůň](./Žluťoučký%20kůň.md)"
+  },
+  {
+   "name": "up two folders",
+   "source": "A/B/C.md",
+   "target": {
+    "path": "Kořen.md",
+    "title": "Kořen",
+    "kind": "note"
+   },
+   "opts": {},
+   "out": "[Kořen](../../Kořen.md)"
+  }
+ ],
+ "body": [
+  {
+   "name": "a note in another folder",
+   "rule": "SM3 note",
+   "source": "Pages/Zdroj.md",
+   "old": "Viz [[my task]].\n",
+   "new": "Viz [my task](../Tasks/my%20task.md).\n"
+  },
+  {
+   "name": "with an alias",
+   "rule": "SM3 note",
+   "source": "Pages/Zdroj.md",
+   "old": "[[my task|úkol na pátek]]\n",
+   "new": "[úkol na pátek](../Tasks/my%20task.md)\n"
+  },
+  {
+   "name": "a note in the same folder",
+   "rule": "SM3 note",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Čajovna]]\n",
+   "new": "[Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "the title as Tegg shows it, not as written",
+   "rule": "SM3 note",
+   "source": "Pages/Zdroj.md",
+   "old": "[[čajovna]]\n",
+   "new": "[Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "with its folder, and with .md",
+   "rule": "SM3 note",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Tasks/Koupit lístky]] a [[Čajovna.md]]\n",
+   "new": "[Koupit lístky](../Tasks/Koupit%20lístky.md) a [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "from two folders down",
+   "rule": "path",
+   "source": "Projekty/Brno/Plán.md",
+   "old": "[[Čajovna]]\n",
+   "new": "[Čajovna](../../Pages/Čajovna.md)\n"
+  },
+  {
+   "name": "from the vault root",
+   "rule": "path",
+   "source": "Kořen.md",
+   "old": "[[Čajovna]]\n",
+   "new": "[Čajovna](./Pages/Čajovna.md)\n"
+  },
+  {
+   "name": "to the vault root",
+   "rule": "path",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Kořen]]\n",
+   "new": "[Kořen](../Kořen.md)\n"
+  },
+  {
+   "name": "into a subfolder of the own folder",
+   "rule": "path",
+   "source": "Projekty/Plán.md",
+   "old": "[[Brno]]\n",
+   "new": "[Brno](./Města/Brno.md)\n"
+  },
+  {
+   "name": "a title other than the file name",
+   "rule": "SM3 note",
+   "source": "Pages/Zdroj.md",
+   "old": "[[C tips]]\n",
+   "new": "[C# tips](./C%20tips.md)\n"
+  },
+  {
+   "name": "a percent sign",
+   "rule": "encoding",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Sleva 20%]]\n",
+   "new": "[Sleva 20%](./Sleva%2020%25.md)\n"
+  },
+  {
+   "name": "round brackets",
+   "rule": "encoding",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Kniha (2)]]\n",
+   "new": "[Kniha](../Books/Kniha%20%282%29.md)\n"
+  },
+  {
+   "name": "an emoji stays readable",
+   "rule": "encoding",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Oslava]]\n",
+   "new": "[🎉 Oslava](../Quick%20Notes/🎉%20Oslava.md)\n"
+  },
+  {
+   "name": "a target written in NFD",
+   "rule": "encoding",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Čajovna]]\n",
+   "new": "[Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a heading",
+   "rule": "SM3 heading",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Čajovna#Menu]]\n",
+   "new": "[Čajovna](./Čajovna.md#Menu)\n"
+  },
+  {
+   "name": "a heading with spaces, letters and brackets",
+   "rule": "SM3 heading",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Koupit lístky#Cena vstupného (2026)]]\n",
+   "new": "[Koupit lístky](../Tasks/Koupit%20lístky.md#Cena%20vstupného%20%282026%29)\n"
+  },
+  {
+   "name": "a heading with an alias",
+   "rule": "SM3 heading",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Čajovna#Menu|co mají]]\n",
+   "new": "[co mají](./Čajovna.md#Menu)\n"
+  },
+  {
+   "name": "a block",
+   "rule": "SM3 block",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Čajovna#^b1]]\n",
+   "new": "[Čajovna](./Čajovna.md#^b1)\n"
+  },
+  {
+   "name": "a heading of the same note",
+   "rule": "same note (D-3201)",
+   "source": "Pages/Výlet do Brna.md",
+   "old": "Viz [[#Plán cesty]].\n",
+   "new": "Viz [Plán cesty](./Výlet%20do%20Brna.md#Plán%20cesty).\n"
+  },
+  {
+   "name": "a heading of the same note with an alias",
+   "rule": "same note (D-3201)",
+   "source": "Pages/Zdroj.md",
+   "old": "[[#Plán cesty|níže]]\n",
+   "new": "[níže](./Zdroj.md#Plán%20cesty)\n"
+  },
+  {
+   "name": "a day",
+   "rule": "SM3 day",
+   "source": "Pages/Zdroj.md",
+   "old": "[[2026-10-16]]\n",
+   "new": "[2026-10-16](../Daily/2026-10-16.md)\n"
+  },
+  {
+   "name": "a day without a note, with an alias",
+   "rule": "SM3 day",
+   "source": "Pages/Zdroj.md",
+   "old": "[[2026-12-31|Silvestr]]\n",
+   "new": "[Silvestr](../Daily/2026-12-31.md)\n"
+  },
+  {
+   "name": "an alias with characters of Markdown",
+   "rule": "escaping",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Čajovna|*dnes* a _zítra_]]\n",
+   "new": "[\\*dnes\\* a \\_zítra\\_](./Čajovna.md)\n"
+  },
+  {
+   "name": "a title with square brackets",
+   "rule": "escaping",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Plán x]]\n",
+   "new": "[Plán \\[x\\]](./Plán%20x.md)\n"
+  },
+  {
+   "name": "a title with a code span",
+   "rule": "escaping",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Příkaz ls]]\n",
+   "new": "[Příkaz \\`ls\\`](./Příkaz%20ls.md)\n"
+  },
+  {
+   "name": "only the link changes in its line",
+   "rule": "patch",
+   "source": "Pages/Zdroj.md",
+   "old": "*  Viz  [[Čajovna]]   dnes, *rychle* __ano__\n*  druhý\n",
+   "new": "*  Viz  [Čajovna](./Čajovna.md)   dnes, *rychle* __ano__\n*  druhý\n"
+  },
+  {
+   "name": "in a heading, a checklist and a quote",
+   "rule": "place",
+   "source": "Pages/Zdroj.md",
+   "old": "## [[Čajovna]]\n\n- [ ] [[my task]]\n- [x] hotovo\n\n> [[Čajovna]]\n",
+   "new": "## [Čajovna](./Čajovna.md)\n\n- [ ] [my task](../Tasks/my%20task.md)\n- [x] hotovo\n\n> [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "in table cells",
+   "rule": "table",
+   "source": "Pages/Zdroj.md",
+   "old": "| Kde | Foto |\n| --- | --- |\n| [[Čajovna\\|u řeky]] | ![[záhon.png\\|200]] |\n| [[my task]] | nic |\n",
+   "new": "| Kde | Foto |\n| --- | --- |\n| [u řeky](./Čajovna.md) | ![Záhon\\|200](../_attachments/záhon.png) |\n| [my task](../Tasks/my%20task.md) | nic |\n"
+  },
+  {
+   "name": "CRLF lines",
+   "rule": "line endings",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Čajovna]]\r\n\r\n> [!note] A\r\n> b\r\n",
+   "new": "[Čajovna](./Čajovna.md)\r\n\r\n> **Note: A**  \r\n> b\r\n"
+  },
+  {
+   "name": "no such note",
+   "rule": "kept (D-3193)",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Ještě nenapsaná]] a [[V koši|stará]], ale [[Čajovna]]\n",
+   "new": "[[Ještě nenapsaná]] a [[V koši|stará]], ale [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a target not known yet",
+   "rule": "kept (D-3193)",
+   "source": "Pages/Zdroj.md",
+   "old": "[[Zatím neznámá]] a [[Čajovna]]\n",
+   "new": "[[Zatím neznámá]] a [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a missing image",
+   "rule": "kept (D-3193)",
+   "source": "Pages/Zdroj.md",
+   "old": "![[chybí.png]]\n\n[[Čajovna]]\n",
+   "new": "![[chybí.png]]\n\n[Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "embedded notes",
+   "rule": "kept (D-3104)",
+   "source": "Pages/Zdroj.md",
+   "old": "![[Čajovna]]\n\n![[Čajovna|card]]\n\n![[Čajovna#Menu]]\n\n[[Čajovna]]\n",
+   "new": "![[Čajovna]]\n\n![[Čajovna|card]]\n\n![[Čajovna#Menu]]\n\n[Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a highlight",
+   "rule": "kept (D-3107)",
+   "source": "Pages/Zdroj.md",
+   "old": "==zvýrazněno== a [[Čajovna]]\n",
+   "new": "==zvýrazněno== a [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "code, math and comments",
+   "rule": "kept",
+   "source": "Pages/Zdroj.md",
+   "old": "`[[Čajovna]]` $a_1$ %%[[Čajovna]]%% [[Čajovna]]\n\n```\n[[Čajovna]]\n> [!note] A\n```\n\n$$\n[[Čajovna]]\n$$\n\n<div>[[Čajovna]]</div>\n",
+   "new": "`[[Čajovna]]` $a_1$ %%[[Čajovna]]%% [Čajovna](./Čajovna.md)\n\n```\n[[Čajovna]]\n> [!note] A\n```\n\n$$\n[[Čajovna]]\n$$\n\n<div>[[Čajovna]]</div>\n"
+  },
+  {
+   "name": "a query block",
+   "rule": "kept (D-3108)",
+   "source": "Pages/Zdroj.md",
+   "old": "```query\ntype: task\nwhere:\n  projekt: \"[[Čajovna]]\"\n```\n\n[[Čajovna]]\n",
+   "new": "```query\ntype: task\nwhere:\n  projekt: \"[[Čajovna]]\"\n```\n\n[Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "links that are standard already, and web addresses",
+   "rule": "kept",
+   "source": "Pages/Zdroj.md",
+   "old": "[a](./Čajovna.md) <https://example.com/a_b> [w](https://example.com) ![o](https://example.com/o.png) [[Čajovna]]\n",
+   "new": "[a](./Čajovna.md) <https://example.com/a_b> [w](https://example.com) ![o](https://example.com/o.png) [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "an image",
+   "rule": "SM3 image",
+   "source": "Pages/Zdroj.md",
+   "old": "![[záhon.png]]\n",
+   "new": "![Záhon](../_attachments/záhon.png)\n"
+  },
+  {
+   "name": "an image with a width",
+   "rule": "SM3 image",
+   "source": "Pages/Zdroj.md",
+   "old": "![[záhon.png|400]]\n\n![[záhon.png|400x300]]\n",
+   "new": "![Záhon|400](../_attachments/záhon.png)\n\n![Záhon|400x300](../_attachments/záhon.png)\n"
+  },
+  {
+   "name": "an image without an object: its file name",
+   "rule": "SM3 image",
+   "source": "Pages/Zdroj.md",
+   "old": "![[foto 1.png]]\n",
+   "new": "![foto 1](../_attachments/foto%201.png)\n"
+  },
+  {
+   "name": "an image inside a line",
+   "rule": "SM3 image",
+   "source": "Pages/Zdroj.md",
+   "old": "Vlevo ![[záhon.png|80]] je záhon.\n",
+   "new": "Vlevo ![Záhon|80](../_attachments/záhon.png) je záhon.\n"
+  },
+  {
+   "name": "an image whose title has brackets",
+   "rule": "escaping",
+   "source": "Pages/Zdroj.md",
+   "old": "![[plán.png]]\n",
+   "new": "![Plán \\[x\\]](../_attachments/plán.png)\n"
+  },
+  {
+   "name": "a PDF: its file name, not its title",
+   "rule": "SM3 PDF",
+   "source": "Pages/Zdroj.md",
+   "old": "![[smlouva.pdf]]\n\n![[smlouva.pdf#page=3]]\n",
+   "new": "[smlouva.pdf](../_attachments/smlouva.pdf)\n\n[smlouva.pdf](../_attachments/smlouva.pdf#page=3)\n"
+  },
+  {
+   "name": "a callout with a title",
+   "rule": "SM3 callout",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!note] Jízdenky do Brna\n> Koupit do pátku.\n>\n> - první\n> - [[Čajovna]]\n",
+   "new": "> **Note: Jízdenky do Brna**  \n> Koupit do pátku.\n>\n> - první\n> - [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a callout without a title",
+   "rule": "SM3 callout",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!warning]\n> Pozor, led.\n",
+   "new": "> **Warning**  \n> Pozor, led.\n"
+  },
+  {
+   "name": "only a title",
+   "rule": "SM3 callout",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!tip] Jen titulek\n\nKonec.\n",
+   "new": "> **Tip: Jen titulek**  \n\nKonec.\n"
+  },
+  {
+   "name": "the type in capitals",
+   "rule": "SM3 callout",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!INFO] Otevřeno\n> 9–17\n",
+   "new": "> **Info: Otevřeno**  \n> 9–17\n"
+  },
+  {
+   "name": "other names of a type",
+   "rule": "callout alias (D-3202)",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!important] A\n> b\n\n---\n\n> [!summary]\n> b\n\n---\n\n> [!error] C\n> b\n\n---\n\n> [!cite]\n> b\n",
+   "new": "> **Tip: A**  \n> b\n\n---\n\n> **Abstract**  \n> b\n\n---\n\n> **Danger: C**  \n> b\n\n---\n\n> **Quote**  \n> b\n"
+  },
+  {
+   "name": "a link and emphasis in the title",
+   "rule": "SM3 callout",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!question] Kam *zítra*: [[Čajovna]]?\n> Nevím.\n",
+   "new": "> **Question: Kam *zítra*: [Čajovna](./Čajovna.md)?**  \n> Nevím.\n"
+  },
+  {
+   "name": "a callout that starts with an empty line",
+   "rule": "SM3 callout",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!example]\n>\n> Text.\n",
+   "new": "> **Example**  \n>\n> Text.\n"
+  },
+  {
+   "name": "two callouts and a quote",
+   "rule": "SM3 callout",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!bug] A\n> b\n\n> [!todo] C\n> d\n\n> Citace.\n",
+   "new": "> **Bug: A**  \n> b\n\n> **Todo: C**  \n> d\n\n> Citace.\n"
+  },
+  {
+   "name": "bold text in the title: only the links",
+   "rule": "read-back",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!note] Pozor **led**\n> Viz [[Čajovna]].\n",
+   "new": "> [!note] Pozor **led**\n> Viz [Čajovna](./Čajovna.md).\n"
+  },
+  {
+   "name": "an unknown type: only the links",
+   "rule": "read-back",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!recept] Guláš\n> Viz [[Čajovna]].\n",
+   "new": "> [!recept] Guláš\n> Viz [Čajovna](./Čajovna.md).\n"
+  },
+  {
+   "name": "foldable callouts: only the links",
+   "rule": "kept (D-3114)",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!note]- Složené\n> [[Čajovna]]\n\n---\n\n> [!tip]+ Otevřené\n> b\n",
+   "new": "> [!note]- Složené\n> [Čajovna](./Čajovna.md)\n\n---\n\n> [!tip]+ Otevřené\n> b\n"
+  },
+  {
+   "name": "other metadata",
+   "rule": "kept",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!note|wide] Široké\n> [[Čajovna]]\n",
+   "new": "> [!note|wide] Široké\n> [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a callout inside a list item: only the links",
+   "rule": "read-back",
+   "source": "Pages/Zdroj.md",
+   "old": "- bod\n\n  > [!note] V bodu\n  > [[Čajovna]]\n",
+   "new": "- bod\n\n  > [!note] V bodu\n  > [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a mindmap",
+   "rule": "SM3 mindmap",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!mindmap]\n> - Brno\n>   - Hrad\n>   - [[Čajovna]]\n",
+   "new": "**Mindmap**\n\n- Brno\n  - Hrad\n  - [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a mindmap with a layout",
+   "rule": "SM3 mindmap",
+   "source": "Pages/Zdroj.md",
+   "old": "Úvod.\n\n> [!mindmap|spider]\n> - Brno\n>   - Trh #jídlo\n\nKonec.\n",
+   "new": "Úvod.\n\n**Mindmap: spider**\n\n- Brno\n  - Trh #jídlo\n\nKonec.\n"
+  },
+  {
+   "name": "a numbered mindmap after an empty quote line",
+   "rule": "SM3 mindmap",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!mindmap]\n>\n> 1. První\n>    1. dítě\n> 2. Druhý\n",
+   "new": "**Mindmap**\n\n1. První\n   1. dítě\n2. Druhý\n"
+  },
+  {
+   "name": "a mindmap with a title: only the links",
+   "rule": "read-back",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!mindmap] Výlet\n> - Brno\n>   - [[Čajovna]]\n",
+   "new": "> [!mindmap] Výlet\n> - Brno\n>   - [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a mindmap directly followed by a list: only the links",
+   "rule": "read-back",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!mindmap]\n> - Brno\n>   - [[my task]]\n\n- obyčejný [[Čajovna]]\n",
+   "new": "> [!mindmap]\n> - Brno\n>   - [my task](../Tasks/my%20task.md)\n\n- obyčejný [Čajovna](./Čajovna.md)\n"
+  },
+  {
+   "name": "a mindmap callout that holds no single list",
+   "rule": "read-back",
+   "source": "Pages/Zdroj.md",
+   "old": "> [!mindmap]\n> Odstavec [[Čajovna]].\n",
+   "new": "> [!mindmap]\n> Odstavec [Čajovna](./Čajovna.md).\n"
+  }
+ ],
+ "headers": [
+  {
+   "name": "one line per key",
+   "rule": "one-line value",
+   "old": "---\nid: 01JBSW0000000000000000H001\ntitle: Výlet do Brna\nhotovo: true\nprázdné:\n---\nText.\n",
+   "new": "---\nid: 01JBSW0000000000000000H001  \ntitle: Výlet do Brna  \nhotovo: true  \nprázdné:  \n\n---\nText.\n"
+  },
+  {
+   "name": "spaces at the end become two",
+   "rule": "one-line value",
+   "old": "---\na: 1 \nb: 2   \nc: 3    \nd: 4  \n---\n",
+   "new": "---\na: 1  \nb: 2  \nc: 3  \nd: 4  \n\n---\n"
+  },
+  {
+   "name": "quotes that are needed stay as they are",
+   "rule": "one-line value",
+   "old": "---\nčas: \"10:30\"\nčíslo: \"123\"\nvztah: \"[[Čajovna]]\"\njiné: 'It''s'\n---\n",
+   "new": "---\nčas: \"10:30\"  \nčíslo: \"123\"  \nvztah: \"[[Čajovna]]\"  \njiné: 'It''s'  \n\n---\n"
+  },
+  {
+   "name": "a list in the middle and one at the end",
+   "rule": "list",
+   "old": "---\nautoři:\n  - \"[[Můj nápad]]\"\n  - Eva\nstav: Nový\ntags:\n  - cestování\n  - můj_štítek\n---\n\nText.\n",
+   "new": "---\nautoři:\n- \"[[Můj nápad]]\"\n- Eva\n\nstav: Nový  \ntags:\n- cestování\n- můj_štítek\n\n---\n\nText.\n"
+  },
+  {
+   "name": "a list that isn't indented, two lists in a row",
+   "rule": "list",
+   "old": "---\na:\n- x\n- y\nb:\n- z\nc: 1\n---\n",
+   "new": "---\na:\n- x\n- y\n\nb:\n- z\n\nc: 1  \n\n---\n"
+  },
+  {
+   "name": "a list in brackets",
+   "rule": "flow list",
+   "old": "---\ntags: [cestování, \"a b\"]\nnic: []\n---\n",
+   "new": "---\ntags: [cestování, \"a b\"]  \nnic: []  \n\n---\n"
+  },
+  {
+   "name": "a value with several lines",
+   "rule": "line breaks (D-3195)",
+   "old": "---\npopis: |-\n  První řádek\n  Druhý řádek: s #tagem\nstav: Nový\n---\n",
+   "new": "---\npopis: \"První řádek\\nDruhý řádek: s #tagem\"  \nstav: Nový  \n\n---\n"
+  },
+  {
+   "name": "an empty line inside, and a line break at the end",
+   "rule": "line breaks (D-3195)",
+   "old": "---\npopis: |\n  První\n\n  Třetí\nstav: Nový\n---\n",
+   "new": "---\npopis: \"První\\n\\nTřetí\\n\"  \nstav: Nový  \n\n---\n"
+  },
+  {
+   "name": "several lines with a quote and a backslash",
+   "rule": "line breaks (D-3195)",
+   "old": "---\npopis: |-\n  Řekl \"ano\"\n  C:\\nové\n---\n",
+   "new": "---\npopis: \"Řekl \\x22ano\\x22\\nC:\\x5Cnové\"  \n\n---\n"
+  },
+  {
+   "name": "quotes that Docs would break",
+   "rule": "quotes",
+   "old": "---\ntitle: \"Kniha \\\"Duna\\\": díl 1\"\nkód: \"#1 \\\"první\\\"\"\n---\n",
+   "new": "---\ntitle: 'Kniha \"Duna\": díl 1'  \nkód: '#1 \"první\"'  \n\n---\n"
+  },
+  {
+   "name": "quotes in a list",
+   "rule": "quotes",
+   "old": "---\ncitace:\n  - \"Říká: \\\"ano\\\"\"\n  - prostá\n---\n",
+   "new": "---\ncitace:\n- 'Říká: \"ano\"'\n- prostá\n\n---\n"
+  },
+  {
+   "name": "a comment, an empty line and a nested map stay",
+   "rule": "other shapes",
+   "old": "---\n# poznámka\na: 1\n\nsouřadnice:\n  lat: 49.2\n  lon: 16.6\nb: 2\n---\n",
+   "new": "---\n# poznámka\na: 1  \n\nsouřadnice:\n  lat: 49.2\n  lon: 16.6\nb: 2  \n\n---\n"
+  },
+  {
+   "name": "CRLF and a BOM",
+   "rule": "line endings",
+   "old": "﻿---\r\na: 1\r\ntags:\r\n  - x\r\n---\r\nText.\r\n",
+   "new": "﻿---\r\na: 1  \r\ntags:\r\n- x\r\n\r\n---\r\nText.\r\n"
+  },
+  {
+   "name": "the standard layout already",
+   "rule": "unchanged",
+   "old": "---\na: 1  \ntags:\n- x\n\nb: 2  \n\n---\nText.\n",
+   "new": "---\na: 1  \ntags:\n- x\n\nb: 2  \n\n---\nText.\n"
+  },
+  {
+   "name": "no header",
+   "rule": "unchanged",
+   "old": "Text.\n\n---\n\nDalší.\n",
+   "new": "Text.\n\n---\n\nDalší.\n"
+  },
+  {
+   "name": "an invalid header",
+   "rule": "unchanged",
+   "old": "---\na: \"neuzavřené\nb: [1\n---\nText.\n",
+   "new": "---\na: \"neuzavřené\nb: [1\n---\nText.\n"
+  },
+  {
+   "name": "a header without its end",
+   "rule": "unchanged",
+   "old": "---\na: 1\n\nText.\n",
+   "new": "---\na: 1\n\nText.\n"
+  },
+  {
+   "name": "a header Google Docs joined",
+   "rule": "unchanged",
+   "old": "---\n\n## id: 01JBSW0000000000000000H002 type: page title: Spojená\n\nText.\n",
+   "new": "---\n\n## id: 01JBSW0000000000000000H002 type: page title: Spojená\n\nText.\n"
+  }
+ ],
+ "notes": [
+  {
+   "name": "Všechny formy",
+   "source": "Projekty/Kniha Duna díl 1.md",
+   "old": "notes/Všechny formy.old.md",
+   "new": "../google-docs/written-note.before.md"
+  },
+  {
+   "name": "Zachované formy",
+   "source": "Pages/Zachované formy.md",
+   "old": "notes/Zachované formy.old.md",
+   "new": "notes/Zachované formy.new.md"
+  },
+  {
+   "name": "Šablona projektu",
+   "source": "_templates/Projekt/Projekt.md",
+   "old": "notes/Šablona projektu.old.md",
+   "new": "notes/Šablona projektu.new.md"
+  },
+  {
+   "name": "Windows",
+   "source": "Pages/Windows.md",
+   "old": "notes/Windows.old.md",
+   "new": "notes/Windows.new.md"
+  }
+ ]
+}
