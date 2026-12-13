@@ -100,6 +100,17 @@ function resolver(objs: Obj[]) {
     }
     const fromDir = from.includes('/') ? low(from.slice(0, from.lastIndexOf('/'))) : '';
     const key = low(t).replace(/\.md$/, '');
+    // D-3168: `./` and `../` are paths from the linking note's folder, and nothing else.
+    if (/^\.\.?\//.test(key)) {
+      const out: string[] = [];
+      for (const seg of `${fromDir}/${key}`.split('/')) {
+        if (seg === '..' && !out.length) return { kind: 'unresolved', path: null };
+        if (seg === '..') out.pop();
+        else if (seg && seg !== '.') out.push(seg);
+      }
+      const o = byPath.get(out.join('/'));
+      return o ? { kind: 'note', path: o.path } : { kind: 'unresolved', path: null };
+    }
     const hit = (fromDir ? byPath.get(`${fromDir}/${key}`) : undefined) ?? byPath.get(key) ?? byId.get(t)
       ?? (!key.includes('/') ? ((byStem.get(key) ?? []).find((o) => low(o.folder) === fromDir) ?? (byStem.get(key) ?? [])[0]) : undefined);
     return hit ? { kind: 'note', path: hit.path } : { kind: 'unresolved', path: null };

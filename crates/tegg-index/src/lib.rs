@@ -1921,6 +1921,12 @@ fn resolve_from(l: &Links, from: &str, target: &str) -> Resolved {
     let from_dir = from.rsplit_once('/').map(|(d, _)| d.to_lowercase()).unwrap_or_default();
     let lower = t.to_lowercase();
     let key = lower.strip_suffix(".md").unwrap_or(&lower);
+    // D-3168: `./` and `../` are paths from the linking note's folder, and nothing else.
+    match tegg_format::relative_target(&from_dir, key) {
+        tegg_format::RelativeTarget::No => {}
+        tegg_format::RelativeTarget::Path(p) => return l.by_path.get(&p).cloned().map_or(Resolved::Unresolved, Resolved::Note),
+        tegg_format::RelativeTarget::Outside => return Resolved::Unresolved,
+    }
     if !from_dir.is_empty() {
         if let Some(p) = l.by_path.get(&format!("{from_dir}/{key}")) {
             return Resolved::Note(p.clone());
