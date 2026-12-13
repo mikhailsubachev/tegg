@@ -53,7 +53,7 @@
       "run": "node scripts/commands-json.mjs && npx vitest run --maxWorkers 2 --reporter=default --reporter=junit --outputFile.junit=\"$VERIFY_RESULTS/app-ui.xml\"",
       "level": "push" },
     { "id": "app-ui-perf", "lane": "browser", "inputs": ["app","packages","crates","tests/fixtures","tools/gen-vault"], "dir": "app",
-      "run": "npx vitest run test/graph_gl_perf.ac.test.ts --maxWorkers 1 --reporter=default --reporter=junit --outputFile.junit=\"$VERIFY_RESULTS/app-ui-perf.xml\"",
+      "run": "npx vitest run test/graph_gl_perf.ac.test.ts test/graph_gt_perf.ac.test.ts --maxWorkers 1 --reporter=default --reporter=junit --outputFile.junit=\"$VERIFY_RESULTS/app-ui-perf.xml\"",
       "level": "push" },
     { "id": "app-webkit", "lane": "browser", "inputs": ["app","packages","crates","tests/fixtures","tools/gen-vault","tools/qa/src/port.ts","tools/qa/src/gate-lock.ts"], "dir": "app",
       "timeout": 3600, "testFiles": "^app/webkit/[^/]+\\.test\\.ts$",

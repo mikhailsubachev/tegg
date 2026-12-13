@@ -42,11 +42,21 @@ export const TITLE: Record<string, string> = {
   [P.vylet]: 'Nápad na výlet', [P.recept]: 'Recept na koláč', [P.osamela]: 'Osamělá', [P.chybna]: 'Chybná hlavička',
   [P.rozcestnik]: 'Rozcestník', [P.siroky]: 'Široký rozcestník',
 };
+/** Slice GT (R262, D-978; fixture README "The hub"): the 1,000 objects kept of Rozcestník's 1,361 at depth 3: depths
+ *  0…2 (161), the `List` of degree 2 (160), then 679 of the others by path. */
+export const KEPT_1000: string[] = (() => {
+  const nn = Array.from({ length: 40 }, (_, i) => String(i + 1).padStart(2, '0'));
+  const all = [P.rozcestnik, ...nn.map((n) => `Pages/Hub/Paprsek ${n}.md`), ...nn.flatMap((n) => ['a', 'b', 'c'].map((x) => `Pages/Hub/Uzel ${n}-${x}.md`))];
+  const lists = nn.flatMap((n) => ['a', 'b'].flatMap((x) => Array.from({ length: 15 }, (_, m) => ({ m: m + 1, path: `Pages/Hub/List ${n}-${x}-${String(m + 1).padStart(2, '0')}.md` }))));
+  const two = lists.filter((l) => l.m <= 2).map((l) => l.path), one = lists.filter((l) => l.m > 2).map((l) => l.path);
+  return [...all, ...two, ...one.slice(0, 1000 - all.length - two.length)].map((k) => k.normalize('NFC')).sort();
+})();
 /** Depth of each node from Plán (README). */
 export const FROM_PLAN: Record<string, number> = {
   [P.plan]: 0, [P.rozpocet]: 1, [P.zapis]: 1, [P.shrnuti]: 1, [P.graf]: 1, [P.ukol]: 1, [P.den]: 1, 'tag:účty': 1, 'tag:nápad': 1, [P.recept]: 1,
+  [P.faktury]: 2, [P.vylet]: 2, // slice GT: through #účty and #nápad (D-3140)
   [P.jana]: 2, [P.vydaje]: 2, 'tag:finance': 2, [P.petr]: 2, [P.smlouva]: 2, 'tag:cestování': 2, 'tag:archiv': 2, [P.bez]: 2, [P.chybna]: 2,
-  [P.beta]: 3, 'tag:zdraví': 3, [P.vylet]: 3,
+  [P.beta]: 3, 'tag:zdraví': 3,
 };
 export const atDepth = (d: number) => Object.entries(FROM_PLAN).filter(([, x]) => x <= d).map(([k]) => nfc(k)).sort();
 
@@ -171,7 +181,7 @@ export const fitBtn = (page: Page) => main(page).getByRole('button', { name: 'Fi
 export const previewCol = (page: Page) => page.getByRole('dialog', { name: /^⟦?Preview: / });
 export const centerHereBtn = (page: Page) => previewCol(page).getByRole('button', { name: 'Center graph here', exact: true });
 export const openBtn = (page: Page, title: string) => previewCol(page).getByRole('button', { name: `Open ${title}`, exact: true });
-export const banner = (page: Page) => main(page).getByRole('status').filter({ hasText: /objects at depth|Showing all/ });
+export const banner = (page: Page) => main(page).getByRole('status').filter({ hasText: /objects at depth|Showing / });
 export const loadingStatus = (page: Page) => page.getByRole('status').filter({ hasText: 'Building the graph…' });
 /** An R110 state's text (no links, all hidden, deleted). */
 export const stateText = (page: Page) => main(page).getByText(/^(No links yet|This object was deleted|All \d+ linked objects? (is|are) hidden)/);

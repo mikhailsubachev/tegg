@@ -171,7 +171,8 @@ pub fn flag() -> CancelFlag {
     Arc::new(AtomicBool::new(false))
 }
 pub fn req(centre: &str, depth: u8) -> GraphRequest {
-    GraphRequest { centre: nfc(centre), depth, cap: 150, ..Default::default() }
+    // Slice GT (R262, D-3141): every view asks with a cap of 1,000.
+    GraphRequest { centre: nfc(centre), depth, cap: 1000, ..Default::default() }
 }
 pub fn kind(s: &str) -> EdgeKind {
     match s {
