@@ -29,7 +29,7 @@ export const noteTabHooks: {
   state: (() => { tab: NoteTab; links: LinksTab }) | null;
   fit: (() => { available: number; nameWidth: number; nameShown: boolean }) | null;
   command: ((id: string) => boolean) | null;
-  /** android-menu §5: shows the tab before this one; false when there is none. */
+  /** android-menu §5: shows the note's content (D-3153); false when it is shown already. */
   back: (() => boolean) | null;
 } = { state: null, fit: null, command: null, back: null };
 

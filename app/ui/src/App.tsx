@@ -131,7 +131,7 @@ import { installTestHooks, nativeState, onNative, syncWindow } from './phone/nat
 import { phoneRouteOffered } from './phone/routes';
 import { PhoneGraphPage, graphHooks, type PhoneGraphNav } from './phone/PhoneGraphPage';
 import { noteTabHooks, type PhoneTabsHost } from './phone/NoteTabs.tsx';
-import { commitFocusedProperty, focusBlockingAlert } from './phone/back';
+import { commitFocusedProperty, focusBlockingAlert, setHistoryBack } from './phone/back';
 import { NOTE_TAB_COMMANDS } from './phone/noteTabs';
 import { PHONE_GRAPH } from './phone/commands';
 import { onResolved, setSystemDark, resolve as resolveTheme } from './theme/apply';
@@ -1343,6 +1343,13 @@ export function App() {
   useEffect(() => onNewObjectDialog(() => setNewObjectTick((n) => n + 1)), []);
   const list = useMemo(() => commands(ctx), [types, counts, vault, actions, routeKey, noteDaily?.path, noteDaily?.date, dailyFile, tagList, meta?.type, meta?.review, meta?.hasFrontmatter, showPanel, panelTab, showLinked, newObjectTick, dialog /* slice PIN: ⌥⌘↑/↓ listed when opened from a pinned row */]);
   const chooserShown = vault === null || chooser !== null;
+  // android-menu §4 (D-3154): Back on the vault chooser returns to the open vault; without one it leaves the app.
+  const chooserOverVault = isAndroid() && !!vault && chooser !== null && !syncSetup;
+  useEffect(() => {
+    if (!chooserOverVault) return undefined;
+    setHistoryBack(() => { setChooser(null); return true; });
+    return () => setHistoryBack(null);
+  }, [chooserOverVault]);
   // Slice AND-4 (android-sync §12.1, FR-SYN-04 AC-17): on Android the Menu page counts the engine's rows with the index's pairs.
   const phoneConflicts = isAndroid() ? phoneConflictRows(indexConflicts, sync?.conflicts ?? []).length : conflicts;
   const available_commands = useMemo(() => (chooserShown ? list.filter((c) => !c.needsVault) : list), [list, chooserShown]);

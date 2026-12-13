@@ -20,3 +20,12 @@ commits after it; tests in `app/test/regress/bug_gt_fr_grp_01_large_graphs.test.
 
 Found while looking at the screens, after the review began: at 1,000 objects most dots were pressed against the edges
 (D-3148, `spread`), fixed and tested.
+
+## Addendum, 2026-12-13: Back on the phone (D-3153, D-3154)
+
+Reviewed separately, read only, at cac99a2a. Findings and what was done:
+- **major, fixed**: with a vault open, Back on the vault chooser closed the app. It returns to the open vault now
+  (`bug_gtqa_fr_nav_03_back_on_the_vault_chooser_phone.test.ts`, contract `android-menu.md` §4).
+- **minor, fixed**: comments and documents that still described the tab steps (`NoteTabs.tsx`, `android-note-tabs.md` §4.2,
+  `android-menu.md`, the feedback table).
+- Read without findings: typed text on Back, the order of the frame's and the sync setup's handlers, day notes, the outline's jump.
