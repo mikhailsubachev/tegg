@@ -1,6 +1,6 @@
 # Google Docs rewrites (FR-FMT-13)
 
-Real output of Google Docs' Markdown mode, captured 2026-12-12 from synthetic notes written for this purpose. Byte-exact: don't open and re-save these files in an editor.
+Real output of Google Docs' Markdown mode, captured 2026-12-12 from synthetic notes written for this purpose. Three names (a note's file, a note's ID, a pasted image) were replaced by made-up ones in both files of a pair on 2026-12-13. Otherwise byte-exact: don't open and re-save these files in an editor.
 
 `<name>.before.md` is the note as Tegg (or a hand-written variant) had it. `<name>.docs.md` is what Drive held after the note was opened in Google Docs and ` EDITED` was typed at the end of its last paragraph, once. Nothing else was changed by hand.
 

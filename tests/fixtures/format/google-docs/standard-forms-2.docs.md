@@ -20,7 +20,7 @@ tags:
 
 ---
 
-A [raw diacritics](../Quick%20Notes/abc%20defBez%20hlavního%20okna.md) end.
+A [raw diacritics](../Quick%20Notes/Nápad%20bez%20názvu.md) end.
 
 B [brackets raw](./my%20page%20\(2\).md) end.
 
@@ -34,9 +34,9 @@ F [title with \[brackets\] and \_ and \*](./My%20page.md) end.
 
 G [emoji 🎉](./My%20page.md) end.
 
-H ![shot\|400](../_attachments/Pasted%20image%2020261025224514.png) inline image.
+H ![shot\|400](../_attachments/Pasted%20image%2020260102030405.png) inline image.
 
-![shot\|400](../_attachments/Pasted%20image%2020261025224514.png)
+![shot\|400](../_attachments/Pasted%20image%2020260102030405.png)
 
 [file.pdf](../_attachments/file.pdf)
 

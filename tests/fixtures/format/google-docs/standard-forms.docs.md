@@ -51,7 +51,7 @@ A sample note in standard Markdown. It links to [my task](../Tasks/my%20task.md)
 
 **Keep the total under 5,000 Kč.** The rest is optional, ~~including the zoo~~.
 
-![Screenshot](../_attachments/Pasted%20image%2020261025224514.png)
+![Screenshot](../_attachments/Pasted%20image%2020260102030405.png)
 
 ---
 

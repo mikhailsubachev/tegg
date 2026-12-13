@@ -88,7 +88,7 @@ A **block** is a top-level CommonMark/GFM construct. Text between blocks (blank 
 | --- | --- | --- |
 | Emphasis | `*em*`, `_em_`, `**strong**`, `__strong__` | written as `*` / `**` |
 | Strikethrough, highlight, code | `~~s~~`, `==h==`, `` `c` `` | |
-| Markdown link | `[text](url)`, `[text](path.md)` | relative `.md` links are read as links (URL-decoded) |
+| Markdown link | `[text](url)`, `[text](path.md)` | relative `.md` links are read as links (URL-decoded). A path that starts with `./` or `../` starts at the note's folder and names only that file (D-3168) |
 | Wikilink (FR-FMT-03) | `[[Target]]`, `[[Target\|alias]]`, `[[Target#Heading]]`, `[[Target#^blockid]]` | inside table cells the `\|` form |
 | Embed (FR-FMT-04) | `![[Target]]`, `![[Target#Heading]]`, `![[Target#^id]]`, `![[Target\|card]]`, `![[img.png\|400]]`, `![[img.png\|400x300]]`, `![[doc.pdf#page=3]]` | for a note embed, `full`, `card` or `link` after `\|` sets its display mode (read case-insensitively, written lower case); other text after `\|` is kept and ignored (D-416) |
 | Autolink literal (GFM) | `https://example.com`, `eva@example.com` | a bare URL or e-mail address is a link (GFM; an escape like `eva\@example.com` doesn't stop it). Written bare, as typed: no `\@` escape; a link whose text is its URL or address is written bare too. So typed text with an address and a `mailto:` link with the address as its text are the same content (bug fix 2026-10-15, FR-EDT-08) |

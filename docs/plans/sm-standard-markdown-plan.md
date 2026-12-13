@@ -35,7 +35,7 @@ Checked in the code and with the sample note, before and after a Docs edit.
 
 | Already there | Missing |
 | --- | --- |
-| The index reads `[text](path.md)` as a link (D-298) | The index and the link display don't follow `./` and `../` (found 2026-12-12; contract §0), so such links have no backlinks and a rename misses them |
+| The index reads `[text](path.md)` as a link (D-298), and since D-3168 also `./` and `../` paths | |
 |  | All writers: the `[[` and `@` panels, new objects, `Link to…`, capture, conversion, media, the importer, query-block links |
 | The editor and the read view show it as a link chip with a preview | The chip's editing actions for that form |
 | Rename and move rewrite relative links and image paths | `relPath` in `packages/doc/src/transform.ts` omits `./` for the same folder, which Docs then breaks |

@@ -263,10 +263,20 @@ function renameLast(name: string, stem: string): string {
   return dir + stem + ext
 }
 
-/** A Markdown link URL with its file stem replaced; encoding style kept, spaces encoded when it had none (D-383, D-413). */
-function rewriteUrl(url: string, stem: string): string {
+/** A Markdown link URL as written: its path, and its `#…` (with `#`; `""` without one). A character reference's `#`
+ *  (`&#38;`) isn't a fragment. */
+function urlParts(url: string): { angle: boolean; path: string; fragment: string } {
   const angle = url.startsWith('<') && url.endsWith('>')
   const inner = angle ? url.slice(1, -1) : url
+  for (const m of inner.matchAll(/&#x?[0-9a-f]+;|\\?#/gi)) {
+    if (!m[0].startsWith('&')) return { angle, path: inner.slice(0, m.index), fragment: inner.slice(m.index) }
+  }
+  return { angle, path: inner, fragment: '' }
+}
+
+/** A Markdown link URL with its file stem replaced; encoding style kept, spaces encoded when it had none (D-383, D-413). */
+function rewriteUrl(url: string, stem: string): string {
+  const { angle, path: inner, fragment } = urlParts(url)
   const encoded = /%[0-9A-Fa-f]{2}/.test(inner)
   const slash = inner.lastIndexOf('/')
   const dir = slash === -1 ? '' : inner.slice(0, slash + 1)
@@ -274,15 +284,14 @@ function rewriteUrl(url: string, stem: string): string {
   let s = stem
   if (encoded) s = encodeURIComponent(stem)
   else if (!angle) s = stem.replace(/ /g, '%20')
-  const next = dir + s + ext
+  const next = dir + s + ext + fragment
   return angle ? `<${next}>` : next
 }
 
 /** A Markdown link URL pointing at `toPath` from a note in `fromFolder`: the relative path, `<…>` kept, encoding only
  *  the characters the original encoded (D-825; spaces and parentheses always when it isn't in `<…>`). */
 function relativeUrl(url: string, fromFolder: string, toPath: string): string {
-  const angle = url.startsWith('<') && url.endsWith('>')
-  const inner = angle ? url.slice(1, -1) : url
+  const { angle, path: inner, fragment } = urlParts(url)
   const encoded = new Set<string>()
   for (const run of inner.match(/(?:%[0-9A-Fa-f]{2})+/g) ?? []) {
     try {
@@ -299,7 +308,7 @@ function relativeUrl(url: string, fromFolder: string, toPath: string): string {
     const enc = ch !== '/' && (encoded.has(ch) || (nonAscii && ch.codePointAt(0)! > 0x7f) || (!angle && (ch === ' ' || ch === '(' || ch === ')')))
     out += !enc ? ch : ch === '(' ? '%28' : ch === ')' ? '%29' : encodeURIComponent(ch) // encodeURIComponent keeps ( )
   }
-  return angle ? `<${out}>` : out
+  return angle ? `<${out}${fragment}>` : out + fragment
 }
 
 /** `to` (a vault path) relative to the folder `from`. */
@@ -313,7 +322,8 @@ export function relPath(from: string, to: string): string {
 
 type MdLink = { target: string; url: Range }
 
-/** Inline Markdown links in the body with a local destination; `url` is the destination's source range. */
+/** Inline Markdown links in the body with a local destination: `target` is the decoded path without `#…`, as in the
+ *  index (contract standard-markdown §3); `url` is the destination's whole source range. */
 function markdownLinks(doc: Doc): MdLink[] {
   const out: MdLink[] = []
   const walk = (n: Nodes): void => {
@@ -354,9 +364,12 @@ function destination(text: string, n: Link): MdLink | null {
     }
   }
   if (j <= i) return null
-  let target = n.url
+  const hash = n.url.indexOf('#')
+  // a `#` that only a character reference writes: nothing to cut in the source, so the link is left alone
+  if (hash !== -1 && !urlParts(text.slice(s + i, s + j)).fragment) return null
+  let target = hash === -1 ? n.url : n.url.slice(0, hash)
   try {
-    target = decodeURIComponent(n.url)
+    target = decodeURIComponent(target)
   } catch {
     /* keep as written */
   }
@@ -554,7 +567,13 @@ function relinkPatches(doc: Doc, source: string, op: Relink): Patch[] {
   const files = new Set((op.files ?? []).map(key))
   for (const l of wikilinks(doc)) {
     const b = was(l.target, false)
-    if (b === null) continue
+    if (b === null) {
+      // A `./` or `../` target that names another file (`![[./photo.png]]`) when the note itself moves (D-3168).
+      if (key(now) === key(from) || !/^\.\.?\//.test(l.target)) continue
+      const abs = normalizePath(`${folder(from)}/${nfc(l.target)}`)
+      if (abs !== null && files.has(key(abs))) out.push({ range: l.targetRange, text: abs })
+      continue
+    }
     const a = resolveFrom(now, l.target, false, after)
     if (a !== null && key(a) === key(b)) continue
     const [s, e] = l.range

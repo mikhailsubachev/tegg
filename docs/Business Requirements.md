@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.450, for review                                            |
+| **Document status** | Draft v1.451, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -373,6 +373,7 @@
 | v1.433  | 2026-12-12 | Menu page: D-3133, the on-device swipe test starts outside Android's back-gesture area |
 | v1.434  | 2026-12-13 | D-3134, a flaky phone test waits for its rows (FR-UX-03 AC-60) |
 | v1.450  | 2026-12-12 | Slice SM-1 contract accepted: CP-1…CP-8 → D-3161…D-3168. v1.426…v1.449 are left to the phone navigation slice (v1.430…v1.439) |
+| v1.451  | 2026-12-13 | QA review of PR 219 (`qa/reviews/pr219-relative-links.md`): D-3168 also covers links with `#…`, embeds of files, and the Broken links page. No new decisions |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 

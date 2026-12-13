@@ -7,11 +7,11 @@
 
 Until a part is implemented it exists as a stub that compiles and returns a deliberately wrong result, so a test fails on its assertion.
 
-## 0. What the code does today
+## 0. What the code did when this was written
 
-Checked 2026-12-12 with a throwaway core test:
+Checked 2026-12-12 with a throwaway core test. The first point is fixed since (D-3168, PR 219); the others stand:
 
-- **The index and `link_resolve` don't follow `./` or `../`.** From `Pages/Zdroj.md`, `[a](Cil%20A.md)` resolves, but `./Cil A.md`, `../Tasks/Cil B.md`, `../_attachments/záhon.png` and `../Daily/2026-10-16.md` are unresolved. Such a link gives no backlink, is shown as broken, and a rename doesn't find the note that holds it. `@tegg/doc`'s `resolveFrom` does follow them. This is a bug against D-155 and D-298; §3 fixes it.
+- **The index and `link_resolve` don't follow `./` or `../`.** From `Pages/Zdroj.md`, `[a](Cil%20A.md)` resolves, but `./Cil A.md`, `../Tasks/Cil B.md`, `../_attachments/záhon.png` and `../Daily/2026-10-16.md` are unresolved. Such a link gives no backlink, is shown as broken, and a rename doesn't find the note that holds it. `@tegg/doc`'s `resolveFrom` does follow them. This was a bug against D-155 and D-298. Fixed with one rule, `relative_target` (`tegg-format`) and `resolveFrom` (`@tegg/doc`); a rename and a move also keep a link's `#…`. Tests: `bug_sm1_*`, `bug_pr219_*`.
 - Standard images and PDF links are not link records, and the read view shows an image as its description.
 - The whole body, link addresses included, goes into the search text.
 
@@ -160,3 +160,10 @@ A Daily Note reached by its path counts as the day, so it gives the same record 
 **AC fixes,** approved with them: AC-4 says "a path starting with `./` or `../`" (CP-3); AC-10 covers `header-values` too and names the exceptions of D-3115, CP-1, CP-4 and CP-5.
 
 **For SM-2.** A property with several lines is written as a YAML block (`|-`), which depends on indentation and is untested in Docs. Test it before SM-2's criteria.
+
+## 10. Found in the QA review of PR 219, for the SM-1 build
+
+- **Creating from a broken relative link:** `[x](../Tasks/Nový.md)` can't be created from its link (`Forbidden { Folder }`). The path has to be worked out first.
+- **Invalid `%` sequences:** in `./100%%20A.md`, Rust decodes the valid parts and `decodeURIComponent` keeps the whole text, so the index lists the link and a rename misses it. Both readers need one decoder.
+- **A trailing slash:** `[[./A.md/]]` resolves in `@tegg/doc` and not in Rust.
+- **AC-1's list of forms** leaves out F (no `.md`, not a note link) and H (a reference link, not a link record; Docs rewrites it as an inline link).

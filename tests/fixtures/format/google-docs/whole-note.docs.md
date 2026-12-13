@@ -55,7 +55,7 @@ Block with id ^abc123
 
 \!\[\[my task\]\]
 
-\!\[\[Pasted image 20261025224514.png\|400\]\]
+\!\[\[Pasted image 20260102030405.png\|400\]\]
 
 ```js
 const a = "[[not a link]]";
