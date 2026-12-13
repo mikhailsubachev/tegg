@@ -13,14 +13,16 @@
 // id as a phone control does; for each control's command, a fresh page tapped and a fresh page run by id end with the
 // same route, the same open dialogs and menus, and the same IPC commands (perf marks aside). `run` rejects for an id the
 // phone doesn't list.
+// The state "drawer open" is the route `menu` now, a member of RA9_ROUTES; Search's tag filter is the sheet `Tags`
+// (AC-Test-Change: the phone's drawer becomes the Menu page, Back retraces tabs, Search follows board N7 (D-3120…D-3131); approved-by: owner).
 // Written from the ACs and the contract only (D-61).
 import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
 import {
-  B, NOT_OFFERED, PH, RA9_ROUTES, RA9_GRAPH_ROUTES, assertZeroWrites, barButton, bottomBar, controls, drawer, drawerEntry, eventually, fileStateOf, flat, main, mainName, moreButton,
-  moreMenu, must, nfc, openDrawer, phonePage, rect, seen, sheet, sleep, startPhone, systemBack, touchDrag, ui, unwrappedTexts, writesSeen,
+  B, NOT_OFFERED, PH, RA9_ROUTES, RA9_GRAPH_ROUTES, assertZeroWrites, barButton, bottomBar, controls, eventually, fileStateOf, flat, main, mainName, menuEntry, menuPage, moreButton,
+  moreMenu, must, nfc, openMenu, phonePage, rect, seen, sheet, sleep, startPhone, systemBack, touchDrag, ui, unwrappedTexts, writesSeen,
 } from './phone-helpers';
 import { startPhoneGraph } from './phone-graph-helpers';
 
@@ -71,17 +73,15 @@ const NOT_OFFERED_COMMANDS = ['goto.home', 'goto.graph', 'goto.trash', 'goto.hel
 // RA9_GRAPH_ROUTES, opened on the graph vault.
 const ROUTES = [...RA9_ROUTES, ...RA9_GRAPH_ROUTES];
 const startOn = (page: Page, o: Parameters<typeof startPhone>[1] & { route: string }) => (RA9_GRAPH_ROUTES.includes(o.route) ? startPhoneGraph(page, o) : startPhone(page, o));
-/** Opens each RA9 route and runs `fn` with the page in each state: plain, drawer open, note menu and sheet open. */
+/** Opens each RA9 route and runs `fn` with the page in each state: plain, note menu and sheet open. */
 async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Promise<void>, o: Parameters<typeof startPhone>[1] = {}) {
   for (const route of ROUTES) {
     const page = await phonePage(browser);
     try {
       await startOn(page, { ...o, route });
       await eventually(() => mainName(page), (n) => !!n, 5000);
+      if (route === 'menu') assert.equal(await eventually(() => mainName(page), (n) => n === 'Menu' || n === '⟦Menu⟧', 3000).then((n) => (n ?? '').replace(/[⟦⟧]/g, '')), 'Menu', 'the route menu shows the Menu page (RA35)');
       await fn(page, route);
-      await openDrawer(page);
-      await fn(page, `${route}, drawer open`);
-      await page.keyboard.press('Escape');
       if (route.startsWith('note/')) {
         await (await must(moreButton(page), 'More actions')).click();
         await must(moreMenu(page), 'menu More actions');
@@ -125,7 +125,7 @@ test('fr_ux_05_ac28_contrast_on_phone_surfaces', async ({ browser }) => {
 test('nfr_oth_02_ac26_phone_strings', async ({ browser }) => {
   test.setTimeout(240_000);
   await eachSurface(browser, async (page, how) => {
-    for (const [what, loc] of [['the app bar', page.getByRole('banner')], ['the bottom bar', bottomBar(page)], ['main', main(page)], ['the drawer', drawer(page)], ['a sheet', page.getByRole('dialog')], ['a menu', page.getByRole('menu')]] as const) {
+    for (const [what, loc] of [['the app bar', page.getByRole('banner')], ['the bottom bar', bottomBar(page)], ['main', main(page)], ['a sheet', page.getByRole('dialog')], ['a menu', page.getByRole('menu')]] as const) {
       if (!(await seen(loc, 100))) continue;
       assert.deepEqual(await unwrappedTexts(loc), [], `${how}, ${what}: every visible text is inside ⟦ ⟧ (user content aside)`);
     }
@@ -144,7 +144,7 @@ test('fr_ux_03_ac58_commands_without_a_palette', async ({ browser }) => {
     }
     const registered = new Set(await page.evaluate(() => ((window as any).__TEGG_TEST__?.commands?.() ?? []) as string[]));
     assert.ok(registered.size > 0, `${how}: __TEGG_TEST__.commands() lists the registry`);
-    const scope = (await seen(drawer(page), 100)) ? drawer(page) : (await seen(moreMenu(page), 100)) ? moreMenu(page) : undefined;
+    const scope = (await seen(moreMenu(page), 100)) ? moreMenu(page) : undefined;
     // D-2458, D-2461: links and read-only task checkboxes in a note's text are content, not controls.
     // Slice AND-5a (android-graph §15.2, FR-UX-03 AC-67; AC-Test-Change, approved by the owner): graph nodes and pills are
     // exempt as map nodes are (no data-command).
@@ -163,42 +163,35 @@ test('fr_ux_03_ac58_commands_without_a_palette', async ({ browser }) => {
   };
   const done = new Set<string>();
   for (const route of ROUTES) {
-    for (const inDrawer of [false, true]) {
-      const probe = await phonePage(browser);
-      await startOn(probe, { route });
-      await eventually(() => mainName(probe), (n) => !!n, 5000);
-      if (inDrawer) await openDrawer(probe);
-      const scope = inDrawer ? drawer(probe) : undefined;
-      const cmds = [...new Set((await controls(probe, scope)).filter((c) => !c.inert && !c.text && !c.row && !((c.role === 'link' || c.role === 'checkbox') && c.exempt) && c.command && c.command !== 'phone.menu').map((c) => c.command!))];
-      await probe.close();
-      for (const id of cmds) {
-        const key = `${inDrawer ? 'drawer' : 'page'}|${id}`;
-        if (done.has(key)) continue;
-        done.add(key);
-        const how = `${route}${inDrawer ? ', drawer' : ''}: ${id}`;
-        // the tap
-        const tapPage = await phonePage(browser);
-        const c1 = await startOn(tapPage, { route });
-        await eventually(() => mainName(tapPage), (n) => !!n, 5000);
-        if (inDrawer) await drawerSettled(tapPage); // D-2462
-        const n1 = (await c1.calls()).length;
-        await (inDrawer ? drawer(tapPage) : tapPage.locator('body')).locator(`[data-command="${id.replace(/"/g, '\\"')}"]`).first().click({ force: true });
-        const byTap = await effect(tapPage, c1, n1);
-        await tapPage.close();
-        // the command by id
-        const runPage = await phonePage(browser);
-        const c2 = await startOn(runPage, { route });
-        await eventually(() => mainName(runPage), (n) => !!n, 5000);
-        if (inDrawer) await drawerSettled(runPage); // D-2462
-        const hasRun = await runPage.evaluate(() => typeof (window as any).__TEGG_TEST__?.run === 'function');
-        assert.ok(hasRun, `${how}: window.__TEGG_TEST__.run(id) exists (contract §12.2, D-2447)`);
-        const n2 = (await c2.calls()).length;
-        const ran = await runPage.evaluate((cmd) => (window as any).__TEGG_TEST__.run(cmd).then(() => 'ok', (e: unknown) => `rejected: ${String((e as Error)?.message ?? e)}`), id);
-        assert.equal(ran, 'ok', `${how}: run(id) resolves for a command a phone control carries`);
-        const byRun = await effect(runPage, c2, n2);
-        await runPage.close();
-        assert.deepEqual(byRun, byTap, `${how}: running the command by id has the tap's effect (route, open dialogs and menus, IPC calls)`);
-      }
+    const probe = await phonePage(browser);
+    await startOn(probe, { route });
+    await eventually(() => mainName(probe), (n) => !!n, 5000);
+    const cmds = [...new Set((await controls(probe)).filter((c) => !c.inert && !c.text && !c.row && !((c.role === 'link' || c.role === 'checkbox') && c.exempt) && c.command && c.command !== 'phone.menu').map((c) => c.command!))];
+    await probe.close();
+    for (const id of cmds) {
+      if (done.has(id)) continue;
+      done.add(id);
+      const how = `${route}: ${id}`;
+      // the tap
+      const tapPage = await phonePage(browser);
+      const c1 = await startOn(tapPage, { route });
+      await eventually(() => mainName(tapPage), (n) => !!n, 5000);
+      const n1 = (await c1.calls()).length;
+      await tapPage.locator('body').locator(`[data-command="${id.replace(/"/g, '\\"')}"]`).first().click({ force: true });
+      const byTap = await effect(tapPage, c1, n1);
+      await tapPage.close();
+      // the command by id
+      const runPage = await phonePage(browser);
+      const c2 = await startOn(runPage, { route });
+      await eventually(() => mainName(runPage), (n) => !!n, 5000);
+      const hasRun = await runPage.evaluate(() => typeof (window as any).__TEGG_TEST__?.run === 'function');
+      assert.ok(hasRun, `${how}: window.__TEGG_TEST__.run(id) exists (contract §12.2, D-2447)`);
+      const n2 = (await c2.calls()).length;
+      const ran = await runPage.evaluate((cmd) => (window as any).__TEGG_TEST__.run(cmd).then(() => 'ok', (e: unknown) => `rejected: ${String((e as Error)?.message ?? e)}`), id);
+      assert.equal(ran, 'ok', `${how}: run(id) resolves for a command a phone control carries`);
+      const byRun = await effect(runPage, c2, n2);
+      await runPage.close();
+      assert.deepEqual(byRun, byTap, `${how}: running the command by id has the tap's effect (route, open dialogs and menus, IPC calls)`);
     }
   }
   assert.ok(done.size > 0, 'the phone controls carry commands');
@@ -248,12 +241,12 @@ test('fr_syn_06_ac54_reading_on_the_phone_writes_nothing', async ({ page }) => {
   };
   // Slice AND-6 (RA31): a note's title is its shown tab page's h1 (AC-Test-Change, approved by the owner).
   const h1 = async () => flat(await page.locator('section[role="tabpanel"][data-note-panel]:not([hidden]) h1').or(page.getByRole('banner').getByRole('heading', { level: 1 })).first().innerText().catch(() => ''));
-  const go = async (entry: string, title: string) => { await drawerEntry(page, entry); await eventually(h1, (t) => t === title, 3000); };
-  // every route through the drawer and the bottom bar
-  for (const [entry, title] of [['Inbox', 'Inbox'], ['Tasks', 'Tasks'], ['Books', 'Books'], ['Autoři', 'Autoři'], ['Tags', 'Tags'], ['Queries', 'Queries'], ['Settings', 'Settings']] as const) await step(`drawer ${entry}`, () => go(entry, title));
+  const go = async (entry: string, title: string) => { await menuEntry(page, entry); await eventually(h1, (t) => t === title, 3000); };
+  // every route through the Menu page and the bottom bar
+  for (const [entry, title] of [['Inbox', 'Inbox'], ['Tasks', 'Tasks'], ['Books', 'Books'], ['Autoři', 'Autoři'], ['Tags', 'Tags'], ['Queries', 'Queries'], ['Settings', 'Settings']] as const) await step(`the Menu page\'s ${entry}`, () => go(entry, title));
   await step('bottom bar Search', () => barButton(page, 'Search').click());
   await step('bottom bar Today', () => barButton(page, 'Today').click());
-  await step('the pinned query', async () => { await openDrawer(page); await drawer(page).locator('.sidebar-pinned [data-pinned-row]').nth(1).click(); });
+  await step('the pinned query', async () => { await openMenu(page); await menuPage(page).locator('.sidebar-pinned [data-pinned-row]').nth(1).click(); });
   await step('a tag page', async () => { await go('Tags', 'Tags'); await main(page).locator('[data-tag]').first().click(); });
   await step('Back', async () => { await systemBack(page); });
   // every view tab, lanes to their end, Podle žánru folded and unfolded
@@ -308,10 +301,13 @@ test('fr_syn_06_ac54_reading_on_the_phone_writes_nothing', async ({ page }) => {
       const filters = main(page).getByRole('group', { name: 'Filters' });
       await filters.getByRole('button', { name: /^Type: / }).click();
       await page.getByRole('menu', { name: 'Type' }).getByRole('menuitemradio').nth(1).click();
-      const tag = filters.getByRole('combobox', { name: 'Filter by tag' });
-      await tag.click();
+      await filters.getByRole('button', { name: 'Filter by tag', exact: true }).click();
+      const tags = await must(sheet(page, 'Tags'), 'the sheet Tags');
+      await tags.getByRole('combobox', { name: 'Filter by tag' }).click();
       await page.keyboard.type('dop');
       await page.keyboard.press('Enter');
+      await systemBack(page);
+      assert.equal(await eventually(() => sheet(page, 'Tags').count(), (c) => c === 0, 1000), 0, 'Back closes the sheet');
     });
   }
   // Today, previous and next day, the calendar
@@ -347,15 +343,3 @@ test('fr_syn_06_ac54_reading_on_the_phone_writes_nothing', async ({ page }) => {
   assert.deepEqual(calls.filter((c) => RA2_EXCLUDED.includes(c)), [], 'no invoke of an RA2-excluded command during the tour (AR-03 AC-13)');
   assert.equal(await page.getByText('This isn’t available yet.').count(), 0, 'error.unsupported is never shown');
 });
-
-/** D-2462: opens the drawer and waits until its 200 ms slide (contract §8) has ended: its left edge stays put. */
-async function drawerSettled(page: Page): Promise<void> {
-  const d = await openDrawer(page);
-  let last = NaN;
-  for (let i = 0; i < 40; i++) {
-    const x = (await rect(d))?.x ?? NaN;
-    if (x === last && x >= -0.5) return;
-    last = x;
-    await sleep(50);
-  }
-}

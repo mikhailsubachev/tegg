@@ -4,7 +4,7 @@
 // (the vault chooser's note, D-2910). Written from the AC and the contract only (D-61).
 import { test } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { bottomBar, eventually, flat, must, openDrawer } from './phone-helpers';
+import { appBar, bottomBar, eventually, flat, must, openMenu } from './phone-helpers';
 import { startSyncPhone, SYNCED_PATH, T } from './phone-sync';
 
 test.use({ timezoneId: 'Europe/Prague' });
@@ -17,8 +17,8 @@ test('fr_vlt_01_ac35_synced_vault_in_the_switcher', async ({ page }) => {
     recent: [{ name: 'sync', path: SYNCED_PATH, exists: true, synced: true } as any, { name: 'Knihovna', path: KNIHOVNA, exists: true, synced: false } as any],
   });
   await must(bottomBar(page), 'the synced vault opens', 8000);
-  const d = await openDrawer(page);
-  await (await must(d.getByRole('button', { name: 'Vault: sync. Switch vault', exact: true }), 'the drawer header\'s vault switcher')).click();
+  await openMenu(page);
+  await (await must(appBar(page).getByRole('button', { name: 'Vault: sync. Switch vault', exact: true }), 'the vault switcher in the Menu page\'s app bar')).click();
   const menu = await must(page.getByRole('menu', { name: 'Vaults' }), 'menu "Vaults"');
   const rows = menu.locator('[role^="menuitem"]');
   const texts = (await eventually(() => rows.allInnerTexts(), (t) => t.length >= 2, 3000)).map(flat);

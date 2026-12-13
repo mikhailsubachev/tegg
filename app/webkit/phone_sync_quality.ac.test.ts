@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
 import {
-  controls, drawerEntry, eventually, flat, goNote, h1Is, main, mainName, must, needBody, phonePage, runById, seen, setCaret, sleep, ui, unwrappedTexts,
+  controls, menuEntry, eventually, flat, goNote, h1Is, main, mainName, must, needBody, phonePage, runById, seen, setCaret, sleep, ui, unwrappedTexts,
   type PhoneOptions,
 } from './phone-helpers';
 import { needCommand, P, startSyncPhone, statusLine, switchNamed, syncFake, syncVault, T, type SyncFake } from './phone-sync';
@@ -180,7 +180,7 @@ test('fr_syn_07_ac4_everything_works_offline', async ({ page }) => {
   await goNote(page, 'Rozpočet výletu');
   assert.ok(await h1Is(page, 'Rozpočet výletu'), 'offline: opening a note works');
   assert.equal(await page.getByRole('alertdialog').count(), 0, 'offline: no error dialog');
-  await drawerEntry(page, 'Settings');
+  await menuEntry(page, 'Settings');
   await (await must(main(page).getByRole('link', { name: T.title, exact: true }), 'Settings lists Sync')).click();
   assert.ok(await h1Is(page, T.title), 'settings/sync');
   const text = await eventually(async () => flat(await main(page).innerText()), (t) => t.includes(T.offline) && t.includes(T.pending(2)), 3000);
@@ -202,7 +202,7 @@ test('nfr_sec_01_ac7_opt_in_and_google_hosts_only', async ({ page }) => {
   await setCaret(page, 'Plán cesty.', 'end');
   await page.keyboard.type(' Bez sítě.');
   await eventually(() => core.writesTo(), (w) => w.length > 0, 5000);
-  await drawerEntry(page, 'Settings');
+  await menuEntry(page, 'Settings');
   await (await must(main(page).getByRole('link', { name: T.title, exact: true }), 'Settings lists Sync')).click();
   assert.ok(await h1Is(page, T.title), 'settings/sync without signing in');
   await sleep(800);

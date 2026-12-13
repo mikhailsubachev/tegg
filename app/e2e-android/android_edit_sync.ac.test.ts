@@ -174,6 +174,9 @@ test('fr_syn_06_ac56_editing_tour_on_the_phone', async () => {
   await v.click('header[role="banner"] [data-command="phone.tab.properties"]');
   await sleep(300);
   await v.click('header[role="banner"] [data-command="phone.tab.note"]');
+  // android-menu.md FR-NAV-03 AC-23 (D-3123): Back retraces the tabs: Properties, then Note again.
+  sh('input keyevent KEYCODE_BACK');
+  await sleep(300);
   sh('input keyevent KEYCODE_BACK');
   await v.click('[data-command="object.new"]');
   await sleep(300);

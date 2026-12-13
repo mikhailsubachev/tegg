@@ -29,6 +29,7 @@ import { linkTargets, noteTitle, ReadView } from '../read/ReadView';
 import { clearAlerts } from '../convert/alerts';
 import { PageAlerts } from '../convert/PageAlerts';
 import { Properties } from '../read/PropertiesStrip';
+import { trailAfter, trailBack } from '../phone/noteTabs';
 import { freshTabState, NoteTabsBar, noteTabHooks, type NoteTabState, type PhoneTabsHost } from '../phone/NoteTabs.tsx';
 import { graphTabCommand, noteTabsFor, type LinksTab as LinksSub, type NoteTab } from '../phone/noteTabs';
 import { PropertiesTab } from '../phone/PropertiesTab';
@@ -351,8 +352,9 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   const saveTabs = (next: NoteTabState) => { noteTabsRef.current = next; phoneTabsRef.current?.onState(next); };
   /** §4.2: selecting a tab adds no history entry and writes nothing; leaving Note commits a composition and hides the
    *  keyboard, leaving Properties commits a typed value (D-3062). */
-  const selectTab = useRef<(k: NoteTab, focus?: 'tab' | 'page' | null) => void>(() => {});
-  selectTab.current = (k, focus = null) => {
+  const selectTab = useRef<(k: NoteTab, focus?: 'tab' | 'page' | null, back?: NoteTab[]) => void>(() => {});
+  /** `back`: the trail left by a Back step (android-menu §5), which adds nothing to it. */
+  selectTab.current = (k, focus = null, back) => {
     const cur = noteTabsRef.current;
     const inPanel = (name: NoteTab) => {
       const a = document.activeElement as HTMLElement | null;
@@ -370,15 +372,31 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     // QA review of AND-6 (FR-EDT-11 AC-22): the Outline tab opens on the section of the Note tab's scroll now, not the
     // last frame's (a tap right after a scroll found the previous section).
     if (k === 'outline') syncTracker();
-    const next: NoteTabState = { ...cur, tab: k, links: cur.tab === 'links' && k !== 'links' ? 'backlinks' : cur.links, scroll: { ...cur.scroll } };
+    const next: NoteTabState = { ...cur, tab: k, links: cur.tab === 'links' && k !== 'links' ? 'backlinks' : cur.links, scroll: { ...cur.scroll },
+      trail: back ?? trailAfter(cur.trail, cur.tab, k) };
     if (cur.tab !== k || next.links !== cur.links) flushSync(() => setNoteTabs(next));
     saveTabs(next);
     if (focus === 'tab') document.getElementById(`note-tab-${k}`)?.focus();
     else if (focus === 'page') root.current?.querySelector<HTMLElement>(`[data-note-panel="${k}"] h1`)?.focus({ preventScroll: true });
   };
+  /** android-menu §5 (D-3123, D-3127): Back shows the tab before this one. Undoing an outline jump (Back to
+   *  Outline) puts the Note tab where it was before the jump. */
+  const tabBack = (): boolean => {
+    const step = trailBack(noteTabsRef.current.trail);
+    if (!step) return false;
+    const cur = noteTabsRef.current;
+    const undone = cur.jumps?.find((j) => j.at > step.trail.length);
+    if (undone) {
+      const sec = root.current?.querySelector<HTMLElement>('section[data-note-panel="note"]');
+      if (sec) sec.scrollTop = undone.scroll;
+      saveTabs({ ...cur, jumps: cur.jumps!.filter((j) => j.at <= step.trail.length), scroll: { ...cur.scroll, note: undone.scroll } });
+    }
+    selectTab.current(step.tab, 'page', step.trail);
+    return true;
+  };
   const selectLinks = (sub: LinksSub) => {
     const cur = noteTabsRef.current;
-    const next: NoteTabState = { ...cur, tab: 'links', links: sub, scroll: { ...cur.scroll } };
+    const next: NoteTabState = { ...cur, tab: 'links', links: sub, scroll: { ...cur.scroll }, trail: trailAfter(cur.trail, cur.tab, 'links') };
     flushSync(() => setNoteTabs(next));
     saveTabs(next);
   };
@@ -396,9 +414,11 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     };
     noteTabHooks.state = state;
     noteTabHooks.command = command;
+    noteTabHooks.back = tabBack;
     return () => {
       if (noteTabHooks.state === state) noteTabHooks.state = null;
       if (noteTabHooks.command === command) noteTabHooks.command = null;
+      if (noteTabHooks.back === tabBack) noteTabHooks.back = null;
     };
   }, [tabsOn]); // eslint-disable-line react-hooks/exhaustive-deps
   // §4.2: each panel's scroll position is kept on the entry; Back puts it back once the panel is tall enough.
@@ -1686,7 +1706,11 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
       el.focus({ preventScroll: true });
     };
     const jump = (i: number) => {
+      // android-menu §5: the Note tab's place before the jump, for Back.
+      const before = noteTabsRef.current;
+      const was = root.current?.querySelector<HTMLElement>('section[data-note-panel="note"]')?.scrollTop ?? 0;
       selectTab.current('note');
+      if (before.tab !== 'note') saveTabs({ ...noteTabsRef.current, jumps: [...(before.jumps ?? []), { at: noteTabsRef.current.trail.length, scroll: was }] });
       const src = outlineRef.current;
       if (src) {
         if (src.jump(i, src.version, { caret: false }) !== 'ok') { src.refresh(); return; }

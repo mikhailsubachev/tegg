@@ -15,7 +15,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   EDIT_NOW, PE, appBar, assertZeroWrites, backButton, bodyFocused, caretInfo, desktopPage, editVault, editorText, eventually, fileStateOf, flat,
-  formatBar, formatButton, goNote, h1Text, keyboard, loadVault, mainScroll, mergeBanner, must, needBody, nfc, noteBody, openDrawer, panel, phonePage, runById,
+  formatBar, formatButton, goNote, h1Text, keyboard, loadVault, mainScroll, mergeBanner, must, needBody, nfc, noteBody, openMenu, panel, phonePage, runById,
   savedText, seen, setCaret, sleep, startDesktop, startPhone, systemBack, tap, tapToEdit, titleField, typeSheet, writeCalls, writesPerPath, main,
   type PhoneHandle,
 } from './phone-helpers';
@@ -122,8 +122,8 @@ test('fr_syn_03_ac41_both_changed_banner_on_the_phone', async ({ browser }) => {
       assert.deepEqual(w, [{ cmd: 'note_create_exact', path: 'Pages/Psaní (conflict 2026-10-14 12-00).md' }], 'Keep both creates the conflict copy beside it');
       assert.match((await core.files())['Pages/Psaní (conflict 2026-10-14 12-00).md'] ?? '', /^id: 01JBAN3000000000000000E001$/m, 'with the same id');
       assert.ok(await eventually(async () => ((await editorText(page)) ?? '').includes('Konec z jiného zařízení.'), (v) => v, 2000), 'the note shows the disk version');
-      const d = await openDrawer(page);
-      assert.ok(await seen(d.locator('[data-command="goto.conflicts"]'), 2000), 'the drawer shows Conflicts within 2 s');
+      const d = await openMenu(page);
+      assert.ok(await seen(d.locator('[data-command="goto.conflicts"]'), 2000), 'the Menu page shows Conflicts within 2 s');
     }
     await noBulk(core, `AC-41 ${choice}`);
     await page.close();
@@ -309,6 +309,10 @@ test('fr_syn_03_ac44_new_files_on_a_partly_synced_vault', async ({ page, browser
   // the [[ panel lists both Lisabon objects with their details
   await systemBack(p2);
   await needBody(p2, 'Psaní');
+  // Back restored the scroll position; the word is brought out from under the app bar, whose `Back` a tap would hit.
+  await sleep(800);
+  await p2.evaluate(() => { const s = document.querySelector('section[data-note-panel="note"]'); if (s) s.scrollTop = 0; });
+  await sleep(200);
   await tapToEdit(p2, 'Nákup');
   await setCaret(p2, 'Nákup', 'end');
   await ime(p2, [{ text: ' [[Lisabon' }]);
@@ -325,8 +329,8 @@ const conflictsVault = () => loadVault('Konflikty', ['conflicts', 'new-empty/.te
 const PLAN = 'Pages/Plán.md';
 const COPY = 'Pages/Plán (conflicted copy 2026-10-07).md';
 async function openPair(page: Page, copy: string) {
-  const d = await openDrawer(page);
-  await (await must(d.locator('[data-command="goto.conflicts"]'), 'the drawer\'s Conflicts')).click();
+  const d = await openMenu(page);
+  await (await must(d.locator('[data-command="goto.conflicts"]'), 'the Menu page\'s Conflicts')).click();
   const list = await must(main(page).getByRole('list', { name: 'Conflicts' }), 'list "Conflicts"');
   await list.getByRole('link').filter({ hasText: copy.split('/').pop()! }).first().click();
   return must(page.getByRole('region', { name: 'Compare versions' }), 'the stacked compare');
@@ -360,9 +364,9 @@ test('fr_syn_04_ac14_keep_one_on_the_phone', async ({ browser }) => {
     const files = await core.files();
     assert.match(files[PLAN] ?? '', /^id: 01JB0K0000000000000000K001$/m, 'Plán.md keeps the id');
     if (keep === 'copy') assert.ok(files[PLAN]?.includes('Řádek 3 změněný na druhém Macu.'), 'with the copy\'s text');
-    const d = await openDrawer(page);
+    const d = await openMenu(page);
     const count = async () => flat(await d.locator('[data-command="goto.conflicts"]').innerText().catch(() => ''));
-    assert.ok(await eventually(count, (t) => /2$/.test(t), 2000), 'the drawer\'s count drops within 2 s');
+    assert.ok(await eventually(count, (t) => /2$/.test(t), 2000), 'the Menu page\'s count drops within 2 s');
     await noBulk(core, `AC-14 keep ${keep}`);
     await page.close();
   }

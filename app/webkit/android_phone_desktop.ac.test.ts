@@ -18,7 +18,7 @@ import { phoneVault, PH, VAULT_PATH } from './phone-helpers';
 
 const PHONE_ONLY_TEXTS = [
   'Creating objects comes with editing on the phone.', 'View only on the phone', ' · Android', 'Storage access', 'Switch vault…',
-  'Open or close navigation', 'Close sheet', 'Show properties', 'Zoom in on the mindmap', 'Open the mindmap full screen',
+  'Open the menu', 'Close sheet', 'Show properties', 'Zoom in on the mindmap', 'Open the mindmap full screen',
 ];
 async function startMac(page: Page, route: string) {
   await page.addInitScript((r) => { (window as any).__TEGG_REGION__ = 'cs'; (window as any).__TEGG_ROUTE__ = r; }, route);

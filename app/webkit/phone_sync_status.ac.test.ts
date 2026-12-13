@@ -8,7 +8,7 @@
 // only (D-61).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { appBar, drawer, eventually, flat, h1Is, main, needBody, nfc, openDrawer, rect, seen, sleep } from './phone-helpers';
+import { appBar, eventually, flat, h1Is, main, menuPage, needBody, nfc, openMenu, rect, seen, sleep } from './phone-helpers';
 import { needCommand, P, startSyncPhone, statusLine, syncFake, T, type SyncStatus } from './phone-sync';
 
 test.use({ timezoneId: 'Europe/Prague' });
@@ -33,10 +33,9 @@ test('fr_ux_07_ac19_sync_status_line', async ({ page }) => {
   assert.ok(bar && box && Math.abs(box.top - bar.bottom) <= 1, `directly below the app bar (bar bottom ${bar?.bottom}, line top ${box?.top})`);
   const later = await eventually(() => lineText(page), (t) => /^Syncing (\d+) files?…$/.test(t) && Number(/\d+/.exec(t)?.[0]) < 12, 2500);
   assert.ok(/^Syncing \d+ files?…$/.test(later) && Number(/\d+/.exec(later)?.[0]) < 12, `it counts down: "${later}"`);
-  // not modal: the drawer opens during the run, and the note takes a tap
-  await openDrawer(page);
-  assert.ok(await seen(drawer(page), 1000), 'the drawer opens during a run');
-  await page.keyboard.press('Escape');
+  // not modal: the Menu page opens during the run (RA35), and the line goes on above it
+  await openMenu(page);
+  assert.ok(await seen(menuPage(page), 1000), 'the Menu page opens during a run');
   await run;
   const t0 = Date.now();
   const gone = await eventually(() => statusLine(page).count(), (n) => n === 0, 1500);

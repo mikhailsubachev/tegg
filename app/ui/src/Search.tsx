@@ -24,6 +24,7 @@ import type { SearchState } from './shell/history';
 import type { DuplicateDetailsDto, SwitcherItemDto } from './ipc/types';
 import { prepareObject, type Prepared } from './types/create';
 import { chooseType } from './phone/chooser';
+import { Sheet } from './phone/Sheet';
 
 const PAGE = 50;
 
@@ -118,6 +119,8 @@ export function Search({ onOpen, onCreate, onLeave, refresh, inputRef, tag, type
   const prepared = useRef<{ key: string; p: Prepared | null } | null>(null);
   const [counts, setCounts] = useState<Record<string, number>>({});
   const [menuOpen, setMenuOpen] = useState(false);
+  /** The phone's `Tags` sheet (android-menu §6). */
+  const [tagSheet, setTagSheet] = useState(false);
   const typeButton = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLUListElement>(null);
   const keepScroll = useRef<{ el: HTMLElement; top: number } | null>(null);
@@ -329,9 +332,11 @@ export function Search({ onOpen, onCreate, onLeave, refresh, inputRef, tag, type
     const r = button.getBoundingClientRect();
     setAsMenu({ left: r.left, top: r.bottom + 4, button });
   };
-  const createButtons = () => noCreate ? null : (
+  /** `short`: the phone's count line (D-3131). */
+  const createButtons = (short = false) => noCreate ? null : (
     <>
-      <button type="button" tabIndex={0} className="text-button create" data-command="search.create" onClick={() => void createDefault()}>{withUser('search.create', {}, { q: createTitle() })}</button>
+      <button type="button" tabIndex={0} className="text-button create" data-command="search.create" onClick={() => void createDefault()}
+        {...(short ? { 'aria-label': t('search.create', { q: createTitle() }) } : {})}>{short ? t('search.phone.create') : withUser('search.create', {}, { q: createTitle() })}</button>
       <button type="button" tabIndex={0} className="text-button create-as" data-command="search.createAs" aria-haspopup="menu" aria-expanded={!!asMenu}
         onClick={(e) => openAs(e.currentTarget)}>{t('search.createAs')}</button>
     </>
@@ -341,6 +346,54 @@ export function Search({ onOpen, onCreate, onLeave, refresh, inputRef, tag, type
     const day = r.modified ? localDay(r.modified) : null;
     return day ? formatDate(day, dateTime) : '';
   };
+
+  /** android-menu §6 (board N7): the two chips, `All types` and `Tags`; the tags are chosen in a sheet. */
+  const phoneFilters = () => (
+    <div className="phone-search-chips" role="group" aria-label={t('search.filters')}>
+      <button ref={typeButton} type="button" tabIndex={0} className="phone-chip" data-command="search.type" aria-haspopup="menu" aria-expanded={menuOpen} data-active={type !== null || undefined}
+        aria-label={type === null ? t('search.typeAll') : t('search.typeOne', { type: typeName(type) })} onClick={() => setMenuOpen((o) => !o)}>
+        <span className="phone-chip-box"><Icon name="query" size={14} />{type === null ? t('search.phone.allTypes') : <span data-user-content>{typeName(type)}</span>}</span>
+      </button>
+      {menuOpen && <PopupMenu label={t('search.typeLabel')} anchor={typeButton.current} entries={menu} onClose={() => setMenuOpen(false)} />}
+      <button type="button" tabIndex={0} className="phone-chip" data-command="search.tags" aria-haspopup="dialog" data-active={tagFilter.length > 0 || undefined}
+        aria-label={t('tasks.tagFilter')} aria-description={tagsText || undefined} onClick={() => setTagSheet(true)}>
+        <span className="phone-chip-box">{!tagFilter.length && <Icon name="hash" size={14} />}
+          {!tagFilter.length ? t('search.phone.tags')
+            : <span data-user-content>{tagFilter.length === 1 ? `#${tagName(tagFilter[0])}` : t('search.phone.tagsMore', { tag: tagName(tagFilter[0]), count: tagFilter.length - 1 })}</span>}</span>
+      </button>
+      {hasFilter && <button type="button" tabIndex={0} className="text-button" data-command="search.clearFilters" onClick={clearFilters}>{t('search.clearFilters')}</button>}
+      {tagSheet && (
+        <Sheet title={t('search.phone.tags')} onClose={() => setTagSheet(false)}>
+          <TagFilter tags={options} selected={tagFilter} onChange={setTagFilter} colors={colors} allHint={t('search.tagAll')} alwaysOpen />
+        </Sheet>
+      )}
+    </div>
+  );
+  const around = (key: string, vars: Record<string, string>, part: string, node: React.ReactNode) => {
+    const [before, after = ''] = t(key, { ...vars, [part]: '\u0001' }).split('\u0001');
+    return <>{before}{node}{after}</>;
+  };
+  /** The one line that says why the row matched (android-menu §6). */
+  const phoneWhy = (r: SearchResultDto, label: string): React.ReactNode => {
+    const dup = details[r.path.normalize('NFC')];
+    if (dup) return <DuplicateDetails details={dup} typeName={typeNameOf(r.type)} />;
+    const hit = (x: { text: string; highlights: [number, number][] }) => <span data-user-content><Highlighted text={x.text} ranges={x.highlights} /></span>;
+    if (hasText && r.snippet?.highlights.length) return hit(r.snippet);
+    if (r.attribute) return around('search.attribute', { label }, 'value', hit(r.attribute.value));
+    if (r.alias) return around('search.alias', {}, 'alias', hit(r.alias));
+    if (r.file_name) return around('search.fileName', {}, 'stem', hit(r.file_name));
+    const ty = <span data-user-content>{typeName(r.type)}</span>;
+    return hasText ? around('search.phone.titleMatch', {}, 'type', ty) : ty;
+  };
+  const phoneText = (r: SearchResultDto, label: string) => (
+    <span className="phone-result-text">
+      <span className="phone-result-title">
+        <span className="title" data-user-content><Highlighted text={r.title} ranges={r.title_highlights} /></span>
+        {r.typo && <span className="typo">{t('search.typo')}</span>}
+      </span>
+      <span className="phone-result-why">{phoneWhy(r, label)}</span>
+    </span>
+  );
 
   return (
     <section className="search"
@@ -370,7 +423,7 @@ export function Search({ onOpen, onCreate, onLeave, refresh, inputRef, tag, type
         {!noCreate && !phone && <span className="shortcut-hint" aria-hidden="true">{t('search.shortcut')}</span>}
       </div>
       ); return fieldSlot ? createPortal(field, fieldSlot) : field; })()}
-      <div className="filters" role="group" aria-label={t('search.filters')}>
+      {phone ? phoneFilters() : <div className="filters" role="group" aria-label={t('search.filters')}>
         <button ref={typeButton} type="button" tabIndex={0} className="type-filter" data-command="search.type" aria-haspopup="menu" aria-expanded={menuOpen} data-active={type !== null || undefined}
           aria-label={type === null ? t('search.typeAll') : t('search.typeOne', { type: typeName(type) })}
           onClick={() => setMenuOpen((o) => !o)}
@@ -382,12 +435,12 @@ export function Search({ onOpen, onCreate, onLeave, refresh, inputRef, tag, type
         {menuOpen && <PopupMenu label={t('search.typeLabel')} anchor={typeButton.current} entries={menu} onClose={() => setMenuOpen(false)} />}
         <TagFilter tags={options} selected={tagFilter} onChange={setTagFilter} colors={colors} allHint={t('search.tagAll')} />
         {hasFilter && <button type="button" tabIndex={0} className="text-button" data-command="search.clearFilters" onClick={clearFilters}>{t('search.clearFilters')}</button>}
-      </div>
+      </div>}
       {!empty && total !== null && (
         // D-1344: the create buttons follow the `status`, so the live region announces only the count.
         <div className="count-line">
           <div className="count" role="status">{countLine()}</div>
-          {hasText && createButtons()}
+          {hasText && createButtons(phone)}
         </div>
       )}
       {empty && (
@@ -411,7 +464,7 @@ export function Search({ onOpen, onCreate, onLeave, refresh, inputRef, tag, type
         {!empty && rows.map((r) => {
           const label = r.attribute ? (types.find((x) => x.key === r.type)?.attributes.find((a) => a.key === r.attribute!.key)?.name ?? r.attribute.key) : '';
           return (
-            <li key={r.path} className={r.tags.length ? 'has-tags' : undefined}>
+            <li key={r.path} className={r.tags.length && !phone ? 'has-tags' : undefined}>
               {/* A link row, not a <button>: WebKit centres a flex button's content (3C preview feedback). */}
               {/* Slice P (R104 row 8, D-930): a click anywhere on the row previews; ⏎ and a double-click open it. */}
               <RefElement as="a" reference={{ target: { path: r.path.normalize('NFC'), fragment: null, kind: 'note' }, kind: 'row', open: () => onOpen(r.path) }}
@@ -422,7 +475,8 @@ export function Search({ onOpen, onCreate, onLeave, refresh, inputRef, tag, type
                   if (e.key === 'F10' && e.shiftKey) { e.preventDefault(); setRowMenu({ path: r.path, title: r.title, anchor: e.currentTarget }); return; }
                   if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); moveRow(e.currentTarget, e.key === 'ArrowDown' ? 1 : -1); }
                 }}>
-                <span className="icon"><TypeIcon type={r.type} /></span>
+                <span className="icon"><TypeIcon type={r.type} size={phone ? 20 : undefined} /></span>
+                {phone ? phoneText(r, label) : <>
                 <span className="head">
                   <span className="title" data-user-content><Highlighted text={r.title} ranges={r.title_highlights} /></span>
                   {r.typo && <span className="typo">{t('search.typo')}</span>}
@@ -461,8 +515,9 @@ export function Search({ onOpen, onCreate, onLeave, refresh, inputRef, tag, type
                     <Highlighted text={r.snippet.text} ranges={r.snippet.highlights} />
                   </span>
                 )}
+                </>}
               </RefElement>
-              {r.tags.length > 0 && (
+              {!phone && r.tags.length > 0 && (
                 <span className="tags">
                   {tagOrder(r.tags).map((k) => (
                     <button key={k} type="button" tabIndex={0} className="tag-chip" data-command="search.filterTag" style={tagChipStyle(colors[k])} aria-label={t('search.filterTag', { tag: tagName(k) })}

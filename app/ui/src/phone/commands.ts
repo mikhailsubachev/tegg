@@ -84,7 +84,7 @@ function own(ctx: ShellContext): Command[] {
   const list: Command[] = [
     { id: 'phone.menu', title: 'cmd.phone.menu', section: 'navigate', needsVault: true, run: p('phone.menu') },
     { id: 'phone.sheet.close', title: 'cmd.phone.closeSheet', section: 'view', needsVault: true, run: p('phone.sheet.close') },
-    // The drawer's Pinned header and rows (§10: kept page controls).
+    // The Menu page's Pinned header and rows (§10: kept page controls).
     { id: 'sidebar.pinned.toggle', title: 'pinned.section', section: 'view', needsVault: true, run: p('sidebar.pinned.toggle') },
     { id: 'sidebar.pinned.open', title: 'pinned.section', section: 'navigate', needsVault: true, run: p('sidebar.pinned.open') },
     { id: 'goto.settings', title: 'cmd.goto.settings', section: 'navigate', needsVault: true, run: (c) => a(c)?.go({ id: 'settings' }) },
@@ -117,6 +117,7 @@ function own(ctx: ShellContext): Command[] {
     { id: 'tagPage.c6', title: 'tag.sortMenu', section: 'view', needsVault: true, run: p('tagPage.c6') },
     { id: 'tagPage.c5', title: 'tag.noGrouping', section: 'view', needsVault: true, run: p('tagPage.c5') },
     { id: 'search.type', title: 'search.typeLabel', section: 'view', needsVault: true, run: p('search.type') },
+    ...(route === 'search' ? [{ id: 'search.tags', title: 'tasks.tagFilter', section: 'view', needsVault: true, run: p('search.tags') } as Command] : []),
   ];
   // D-2474, D-2475: the page-local commands the shown page's controls carry (content folds and embeds, board cards,
   // lane folds, view tabs), each running its control's tap.

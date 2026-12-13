@@ -1,5 +1,7 @@
 # Contract: Note tabs on the phone (slice AND-6)
 
+> §4 are amended by [android-menu.md](android-menu.md) (D-3120…D-3131, 2026-12-12).
+
 **Status: accepted, 2026-12-11** (no contract points: every choice follows D-3040…D-3064). The red tests are written from the ACs and this contract only (D-61).
 
 Public interfaces of slice AND-6, for the test author and the build. ACs: `docs/acceptance/android-note-tabs.md`

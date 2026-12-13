@@ -1,0 +1,140 @@
+# Acceptance Criteria: The Menu page, Back and Search on the phone (v0.14.0 feedback)
+
+See [README](README.md) for conventions. Owner feedback on the Android app 0.14.0 ([android-v0140-navigation.md](../feedback/android-v0140-navigation.md), F1…F5), decided as D-3120…D-3124 (BRD v1.430):
+- the bottom bar and a note's tabs are centred (D-3120);
+- the drawer becomes a full-screen **Menu page**, the root of the app (D-3121);
+- the app still opens on the last note; Back from the first page opens the Menu page, Back there leaves the app (D-3122);
+- Back on a note retraces the tabs (D-3123);
+- Search follows board `Mobile` N7 and `Mobile2` N19 (D-3124).
+
+**Status: approved, 2026-12-12** (owner: "Accept all", with the changes to the existing tests listed below). AP-2600…AP-2606 are decided as proposed: D-3125…D-3131 (BRD v1.431). Contract: `docs/contracts/android-menu.md`.
+
+**Out of scope.** The Mac (unchanged by every criterion); the edge swipe as anything but the system's Back (D-2404); which routes the phone offers, except the new `menu`.
+
+**Risk.** T2: a typed property value or a composing word lost when Back changes the tab (FR-NAV-03 AC-23); Back leaving the app with unsaved text (FR-NAV-03 AC-22). The rest is T3.
+
+**Layers, clock, fixtures:** as [android-phone.md](android-phone.md) (L5p, LA) and [android-note-tabs.md](android-note-tabs.md). No new fixture.
+
+## Reference table
+
+### RA35. The Menu page (route `menu`, phone only; replaces RA10's drawer)
+
+| Part | Rules |
+| --- | --- |
+| Heading | `h1` `Menu`, visually hidden; the focus goes to it when the page opens (D-130) |
+| App bar | the vault switcher `button` `Vault: <name>. Switch vault` (RA10 item 1); no `Back`, no `More actions` |
+| Content | RA10 items 2…6 in the same order, full width; every entry ≥ 48 px high; no shortcut hints (`⌘D`) |
+| Bottom bar | as on every page; `Menu` has `aria-current="page"` and no `aria-haspopup` / `aria-expanded` |
+
+### Back (replaces RA12 rows 3 and 4)
+
+| Input | Effect, first matching row wins |
+| --- | --- |
+| System Back with the on-screen keyboard shown | the system hides the keyboard |
+| … with a menu, a sheet or a full-screen map open | closes it |
+| … on a note whose tabs have an earlier step | shows the tab before it |
+| … with an earlier history entry | `Go back` |
+| … on the Menu page | the app moves to the background; nothing is written |
+
+---
+
+### FR-UX-04 Centred navigation (adds to AC-1…AC-21)
+
+- **AC-22** **The bottom bar's items share the width (D-3120; board N7).** At 360 × 800, 412 × 915 and 915 × 412, on `menu`, `inbox`, `search` and a note, with insets 0 and with left and right insets of 24 px: the four buttons have equal widths (± 1 px) and together fill the bar between its side insets (± 1 px); each icon's and each label's centre is its button's centre (± 1 px). The current item and `New` look as on board N7: an icon on a pill with the label below (AP-2605). *(L5p)* Test: `fr_ux_04_ac22_bottom_bar_is_centred`
+- **AC-23** **The note's tabs are centred (D-3120).** On `backlinks/`, Cíl with each tab selected in turn, at the three sizes of AC-22: the group from the first tab's left edge to the last tab's right edge is centred between `Back` and `More actions` (± 1 px). FR-UX-04 AC-16 still holds (targets, no overlap, no scrolling, the name only when it fits). *(L5p)* Test: `fr_ux_04_ac23_note_tabs_are_centred`
+
+### FR-NAV-04 The Menu page (adds to AC-1…AC-15; replaces AC-14)
+
+- **AC-16** **The menu is a page (RA35; D-3121).** On `views/` + `phone/`, `Menu` opens the route `menu`:
+  - it fills the area between the app bar and the bottom bar; there is no `dialog` `Navigation`, no scrim, and nothing is `inert`;
+  - it holds RA35's parts in order, with FR-NAV-04 AC-13's names, counts and collation (`cs`, `en`), and no `⌘` text;
+  - the focus is on its `h1`; `Menu` has `aria-current="page"`;
+  - a tap on each of `Inbox`, `Today`, `Tasks`, a pin, a type, `Tags`, `Queries`, `Settings` opens its route; one Back returns to `menu` with the scroll position it had (± 1 px);
+  - on 360 × 800 with every type of the fixture, the page scrolls and its last row is fully above the bottom bar.
+
+  Zero writes. *(L5p)* Test: `fr_nav_04_ac16_menu_is_a_page`
+- **AC-17** **Counts follow the files while the page shows (T2).** FR-NAV-04 AC-15's changes show on the Menu page within 2 s, without losing its scroll position. *(L5p; LA once for the Inbox count)* Test: `fr_nav_04_ac17_menu_counts_follow_files`
+
+### FR-HOM-04 What opens (adds to AC-1)
+
+- **AC-2** **The last note, else the Menu page (D-3122; AP-2601).** A cold start shows the last opened note, as FR-HOM-04 AC-1. When that file is gone, or no note was ever opened, it shows `menu` with no error. Opening another vault does the same for that vault. No start writes to the vault. *(L5p for each core answer; LA)* Test: `fr_hom_04_ac2_landing_or_menu`
+
+### FR-NAV-03 Back on the phone (adds to AC-1…AC-21)
+
+- **AC-22** **The Menu page is the root (D-3121, D-3122; AP-2600).** On the device with `views/` + `phone/`, Mapa výletu the last note:
+  - cold start on Mapa výletu: the app bar has `Back`; one system Back shows `menu`; one more moves the app to the background (same pid), and returning shows `menu`;
+  - `menu` → `Books` → `Mapa bez severu` → Back → Back shows `Books`, then `menu`;
+  - `Books` → `Mapa bez severu` → a tap on `Menu`, then one Back: the app moves to the background, because `Menu` starts over from the root;
+  - a tap on `Menu` while `menu` shows scrolls it to the top and adds nothing;
+  - a text typed into a note's body right before Back or `Menu` is saved once (`note_write`), as any navigation saves it (T1).
+
+  The edge gesture and the app bar's `Back` do the same. *(LA; L5p with `__TEGG_TEST__.systemBack()`)* Test: `fr_nav_03_ac22_menu_is_the_root`
+- **AC-23** **Back retraces the tabs (D-3123; AP-2602).** On `backlinks/`, Cíl opened from `search`:
+  - `Links` → `Graph` → `Links`, then Back four times: `Graph`, `Links`, `Note`, `search`. Each tab shows its earlier scroll position (± 1 px);
+  - a tap on the selected tab adds no step; `Backlinks` / `Related` add none (Back from `Related` shows the tab before `Links`);
+  - on Plán (outline fixture), `Outline` → a heading: the Note tab at the heading; Back shows `Outline`, Back again `Note` where it was before;
+  - `Links` → chip `Odkazy v textu` → `Outline` → Back → Back → Back: `Note` of Odkazy v textu, then Cíl on `Links`, then Cíl on `Note`;
+  - the graph's `Full screen` → Back shows the Graph tab, then Back the tab before it;
+  - `Sál B` typed into a property and not committed: Back (after the keyboard is gone) commits it once (one `note_write`) and shows the tab before `Properties`;
+  - with the merge banner or the deleted alert shown, Back focuses it and changes neither tab nor route, as before (android-edit §10.6);
+  - a note opened from a row, link or chip starts on `Note` with no steps; the steps live in memory only.
+
+  *(L5p; LA for the first and the last-but-two step with `KEYCODE_BACK`)* Test: `fr_nav_03_ac23_back_retraces_tabs`
+
+### FR-SRC-03 Search as on the board (adds to AC-1…AC-22)
+
+- **AC-23** **The field and the filter chips (D-3124; board N7; AP-2603).** On `search/` + `search-page/` at 360 × 800 and 412 × 915:
+  - the app bar holds only the field: a fully rounded box on `--hover`, 52 px high, 16 px from both edges, with the search icon, the text and, once there is text, exactly one clear button (`Clear search`, ≥ 48 × 48 px); no `Back` button (system Back and the bottom bar leave the page) and no second clear control of the browser's;
+  - below it one row with two chips, `All types` and `Tags`, each with its icon; their hit areas are ≥ 48 px high and don't overlap;
+  - `All types` (accessible name `Type: all`) opens the type menu; with a type chosen the chip shows its name and looks selected;
+  - `Tags` (accessible name `Filter by tag`) opens the sheet `Tags`: the search field and the list of tags with counts; a tap adds or removes a tag and keeps the sheet open; with tags chosen the chip reads `#finance`, or `#finance +1` for two; Back closes the sheet;
+  - with a filter on, `Clear filters` follows the chips.
+
+  *(L5p)* Test: `fr_src_03_ac23_phone_search_field_and_chips`
+- **AC-24** **The rows (D-3124; board N7; AP-2604).** `rozpočet` gives the rows of FR-SRC-03 AC-22 in the same order, each:
+  - the type's icon in its colour, then two lines, each cut with `…` when too long, at least 62 px high, with a 1 px divider below, over the full width;
+  - first line: the title, matches highlighted; `typo` stays after it when the match is a typo;
+  - second line: the one line that says why it matched, matches highlighted: the excerpt, else the attribute, the alias or the file name, else `<Type> · title match`. Two results with the same title show their duplicate details (FR-LNK-14) there instead;
+  - no date, no tag chips, no type name beside the title. The row's accessible description still has the type and the date.
+
+  Empty filter-only search shows the type name as the second line. *(L5p)* Test: `fr_src_03_ac24_phone_search_rows`
+- **AC-25** **Count, create and no results (D-3124, D-1343; board N19; AP-2606).**
+  - The count line reads `5 results`, small and bold, with `+ Create` and `as…` at its right end; their accessible names stay `Create “rozpočet”` and `as…`.
+  - `borůvkový koláč` shows `No results for “borůvkový koláč”` and `No matches. Create “borůvkový koláč”?`, aligned left, 16 px from the edge, then `Create “borůvkový koláč”` and `as…` as two full-width rounded buttons ≥ 48 px high, one under the other.
+  - With no text and no filter the page shows the field, the chips and the hint `Search all your objects`.
+  - What the buttons do is unchanged (FR-NAV-01 AC-25).
+
+  *(L5p)* Test: `fr_src_03_ac25_phone_search_count_create_empty`
+
+## Checks every page already has
+
+The existing phone criteria for targets (FR-UX-04 AC-5), safe areas (AC-3), contrast in both themes (FR-UX-05 AC-28), TalkBack (FR-UX-08 AC-28), strings (NFR-OTH-02 AC-26), commands (FR-UX-03 AC-58) and "reading writes nothing" (FR-SYN-06 AC-54) run on `menu` and the new Search too: `menu` joins RA9's route table.
+
+**Owner check [manual], OC-20:** on the phone, the edge gesture from a note's third tab back to the launcher, step by step; Menu, Search and a note in both themes beside boards N2 and N7.
+
+## Existing criteria these change
+
+| Criterion | Now | Becomes |
+| --- | --- | --- |
+| RA8, RA10, RA12, FR-UX-04 AC-2, FR-UX-08 AC-28 | the drawer, a modal `dialog` | the Menu page (RA35); `Back` shows on every page except `menu` and `search` |
+| FR-NAV-04 AC-13, AC-15; FR-VLT-01 AC-29; FR-UX-01 AC-8; FR-HOM-02 AC-32 | "the drawer" | "the Menu page", same content |
+| FR-NAV-04 AC-14 | opening and closing the drawer | retired (AC-16) |
+| FR-NAV-03 AC-17, AC-18, AC-19 | Back from the landing leaves the app; Back closes the drawer | Back from the landing shows `menu`; `Menu` starts over from the root (AC-22) |
+| FR-NAV-03 AC-21 | tabs are not history; Back never returns to the outline | AC-23 |
+| FR-HOM-04 AC-1 | else the Inbox | else `menu` (AC-2) |
+| FR-SRC-03 AC-22 | the desktop's filters; a row's tag chip adds a filter | AC-23…AC-25; tags only through the `Tags` chip |
+| FR-VLT-05 AC-16, AC-17; FR-HIS-01 AC-16; FR-QRY-07 AC-36; FR-GRP-01 AC-83; FR-SYN-06 AC-56; FR-SYN-03 AC-44; the AND-6 property regression test (D-3132) | Back from the landing leaves the app or lands on the Inbox; Back leaves a note from any tab | `menu` first; the tab before first |
+| FR-UX-04 AC-17 | `Menu` has `aria-haspopup="dialog"` | RA35 |
+| FR-SYN-06 AC-54, FR-UX-03 AC-58 and the other tours | "drawer open" as a state | the route `menu` |
+
+## Points for the owner (AP-2600…AP-2606 → D-3125…D-3131, accepted as proposed)
+
+| AP | Point | Proposal | Alternative |
+| --- | --- | --- | --- |
+| AP-2600 | What a tap on `Menu` does to Back | It starts over: Back on the Menu page always leaves the app, as Android apps do with their home tab | Keep the trail, so Back on the Menu page returns to the page before it |
+| AP-2601 | Opening with no last note | The Menu page instead of the Inbox, as it is the app's home | Keep the Inbox |
+| AP-2602 | What counts as a tab step | The five tabs, and the outline's jump to the Note tab. Not `Backlinks` / `Related` | Those two as steps as well |
+| AP-2603 | `Back` in the app bar on Search | None, as N7 draws it: the field takes the whole bar. The gesture still works | Keep the arrow left of the field |
+| AP-2604 | Filtering by a tag from a result row | Gone on the phone with the rows' tag chips; the `Tags` chip does it | – |
+| AP-2605 | The bar's look and name | The item stays `Menu`, with board N7's icon (three lines), the current item on a tinted pill and `New` on a dark one | The house icon and `Home` |
+| AP-2606 | Creating from Search | Board N7 has no create button beside results. Keep D-1343's two, small, at the end of the count line | Only when nothing matches (N19) |
