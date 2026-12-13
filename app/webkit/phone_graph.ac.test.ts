@@ -13,7 +13,7 @@
 // Red-test readings (reported as RT points): the route shown is read from `route-ready:<route>` marks (AND-2 §12.3's
 // repeating marks) when no `__TEGG_TEST__.route()` hook exists; "zoomed to 200 %" (AC-60) is three `Zoom in` taps from
 // the first paint (≈ 195 % of it); "a new vault" (AC-59) is a second vault holding only `new-empty/.tegg/`, switched to
-// through the drawer; the cold starts of AC-58 and AC-61 are LA's (app/e2e-android/android_graph.ac.test.ts).
+// through the Menu page; the cold starts of AC-58 and AC-61 are LA's (app/e2e-android/android_graph.ac.test.ts).
 // Written from the ACs and the contract only (D-61).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';

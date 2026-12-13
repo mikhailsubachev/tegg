@@ -3,6 +3,8 @@
 import type { RouteDef } from '../shell/registry';
 
 export const PHONE_ROUTES: RouteDef[] = [
+  // The app's home, the root of Back (docs/contracts/android-menu.md §1, D-3121).
+  { id: 'menu', name: 'phone.menu', purpose: 'purpose.phone.menu', status: { built: true }, reqs: ['FR-NAV-04', 'FR-UX-04'], design: 'Mobile N2' },
   { id: 'settings', name: 'phone.settings', purpose: 'purpose.phone.settings', status: { built: true }, reqs: ['FR-SET-01'], design: 'Mobile2 N20' },
   { id: 'settings/storage', name: 'phone.settings.storage', purpose: 'purpose.phone.settingsStorage', status: { built: true }, reqs: ['FR-SET-01', 'FR-VLT-01'], design: 'Mobile2 N20' },
   // Slice AND-4 (docs/contracts/android-sync.md §12.2): Settings › Sync, its list of skipped items, and the setup.

@@ -21,6 +21,16 @@ export function selectedNameFits(available: number, nameWidth: number): boolean 
   return 4 * TAB_TARGET + TAB_TARGET + nameWidth + NAME_PAD <= available;
 }
 
+/** android-menu §5 (D-3123): the trail after going from `from` to `to`: unchanged when they are the same. */
+export function trailAfter(trail: readonly NoteTab[], from: NoteTab, to: NoteTab): NoteTab[] {
+  return from === to ? [...trail] : [...trail, from];
+}
+
+/** The tab a Back shows and the trail left, or null when there is none. */
+export function trailBack(trail: readonly NoteTab[]): { tab: NoteTab; trail: NoteTab[] } | null {
+  return trail.length ? { tab: trail[trail.length - 1], trail: trail.slice(0, -1) } : null;
+}
+
 /** §3.4 (D-3060): the Links badge's text, or null for none; above 99 it reads `99+`. */
 export function badgeText(n: number, locale: string): string | null {
   if (!(n > 0)) return null;

@@ -15,7 +15,7 @@
 import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  appBar, assertZeroWrites, backButton, barButton, bottomBar, controls, desktopPage, eventually, fileStateOf, flat, formatButton, keyboard, mainName,
+  appBar, assertZeroWrites, backButton, barButton, bottomBar, controls, desktopPage, eventually, fileStateOf, flat, formatButton, keyboard, mainName, menuPage,
   moreButton, moreMenu, must, nfc, noteBody, phonePage, rect, runById, seen, setCaret, sidewaysOverflow, sleep, startDesktop, unwrappedTexts,
   writeCalls, FRAME, LANDSCAPE, RA9_ROUTES, SMALL, WRITE_COMMANDS, mergeBanner, touchDrag, rx,
 } from './phone-helpers';
@@ -132,7 +132,8 @@ test('fr_ux_04_ac15_five_note_tabs_in_the_app_bar', async ({ browser }) => {
   });
   void core;
   await (await must(barButton(pinned, 'Menu'), 'Menu')).click();
-  await (await must(pinned.getByRole('dialog', { name: 'Navigation' }).getByRole('link', { name: /^Cíl$/ }), 'the pinned Cíl in the drawer')).click();
+  // the Menu page replaced the drawer (D-3121)
+  await (await must(menuPage(pinned).getByRole('link', { name: /^Cíl$/ }), 'the pinned Cíl on the Menu page')).click();
   await needTabs(pinned, 'Cíl from a pin');
   assert.ok(await selectedIs(pinned, 'note'), 'Cíl from a pinned item opens on Note');
   await pinned.close();
@@ -199,12 +200,12 @@ test('fr_ux_04_ac16_tab_targets_and_the_name_fit_rule', async ({ browser }) => {
     await fitChecks(page, `915 × 412, ${lang}`, pseudo ? null : 'all');
     await page.close();
   }
-  // without Back (a cold start landing on Cíl): the tablist is wider, the rules hold
+  // a cold start landing on Cíl has Back too, to the Menu page (RA35, FR-NAV-03 AC-22): the rules hold
   const page = await phonePage(browser);
   await startTabs(page, { fixture: 'links', route: `note/${T.cil}` });
   await needTabs(page, 'Cíl at a cold start');
-  assert.equal(await backButton(page).count(), 0, 'setup: no Back at a cold start');
-  await fitChecks(page, 'no Back, 412 × 915', ['note', 'links', 'graph']);
+  assert.equal(await backButton(page).count(), 1, 'setup: Back at a cold start');
+  await fitChecks(page, 'a cold start, 412 × 915', ['note', 'links', 'graph']);
   await page.close();
 });
 
@@ -213,9 +214,10 @@ test('fr_ux_04_ac16_tab_targets_and_the_name_fit_rule', async ({ browser }) => {
 async function barChecks(page: Page, route: string, size: { width: number; height: number }) {
   const how = `${route} at ${size.width} × ${size.height}`;
   const nav = await must(bottomBar(page), `${how}: navigation "Main"`, 6000);
-  const btns = await nav.getByRole('button').evaluateAll((bs) => bs.map((b) => ({ name: (b.getAttribute('aria-label') ?? (b as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim(), label: ((b as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim(), current: b.getAttribute('aria-current'), icon: !!b.querySelector('svg') })));
+  const btns = await nav.getByRole('button').evaluateAll((bs) => bs.map((b) => ({ name: (b.getAttribute('aria-label') ?? (b as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim(), label: ((b as HTMLElement).innerText ?? '').replace(/\s+/g, ' ').trim(), current: b.getAttribute('aria-current'), icon: !!b.querySelector('svg'), layer: b.hasAttribute('aria-haspopup') || b.hasAttribute('aria-expanded') })));
   assert.deepEqual(btns.map((b) => b.name), ['Menu', 'Search', 'New', 'Today'], `${how}: exactly Menu, Search, New, Today`);
   assert.ok(btns.every((b) => b.icon && b.label.length > 0), `${how}: each is an icon with a visible label`);
+  assert.equal(btns[0].layer, false, `${how}: Menu has no aria-haspopup and no aria-expanded (RA35)`);
   for (const n of ['Menu', 'Search', 'New', 'Today'] as const) {
     const h = await hitBox(barButton(page, n));
     assert.ok(h.right - h.left >= 47.5 && h.bottom - h.top >= 47.5, `${how}: ${n}'s hit area is at least 48 × 48`);
@@ -243,7 +245,7 @@ test('fr_ux_04_ac17_four_item_bottom_bar', async ({ browser }) => {
       await startTabs(page, { fixture: 'phone', route, viewport: size });
       await sleep(300);
       const current = await barChecks(page, route, size);
-      const want = route === 'search' ? ['Search'] : route === 'today' || route === `daily/${'2026-11-19'}` ? ['Today'] : [];
+      const want = route === 'menu' ? ['Menu'] : route === 'search' ? ['Search'] : route === 'today' || route === `daily/${'2026-11-19'}` ? ['Today'] : [];
       assert.deepEqual(current, want, `${route} at ${size.width}: aria-current="page" on ${want.join() || 'nothing'}`);
       await page.close();
     }
@@ -509,6 +511,8 @@ test('fr_ux_04_ac21_title_and_save_state_on_tab_pages', async ({ browser }) => {
 });
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-03 AC-21 (L5p)
+// As changed by AC-23 (D-3123, docs/acceptance/android-menu.md): Back retraces a note's tabs before it leaves the note; the
+// tabs are still no history entries. (AC-Test-Change: the phone's drawer becomes the Menu page, Back retraces tabs, Search follows board N7 (D-3120…D-3131); approved-by: owner).
 
 test('fr_nav_03_ac21_back_with_tabs', async ({ browser }) => {
   test.setTimeout(120_000);
@@ -524,20 +528,28 @@ test('fr_nav_03_ac21_back_with_tabs', async ({ browser }) => {
   await tapTab(page, 'outline');
   await tapTab(page, 'note');
   assert.equal((await historyState(page)).length, len, 'switching among Odkazy v textu\'s tabs adds no entry');
-  assert.equal(await systemBack(page), 'handled', 'Back 1');
-  assert.ok(await shownTitleIs(page, 'Cíl'), 'Back 1: Cíl');
-  assert.ok(await selectedIs(page, 'links'), 'Back 1: Links selected');
-  assert.equal((await noteTabHook(page) as any)?.links, 'backlinks', 'Back 1: Links › Backlinks');
-  // D-3073: the restore runs each frame until the position holds (D-3066 point 14): read it once it has settled, within 1 s
-  const back1 = await eventually(() => panelScroll(page, 'links'), (y) => Math.abs(y - pos) <= 1, 1000);
-  assert.ok(Math.abs(back1 - pos) <= 1, `Back 1: with its scroll position (${pos}, got ${back1})`);
-  assert.equal(await systemBack(page), 'handled', 'Back 2');
-  assert.ok(await routeIs(page, core, 'search'), 'Back 2: search');
+  for (const [n, k] of [[1, 'outline'], [2, 'note']] as const) {
+    assert.equal(await systemBack(page), 'handled', `Back ${n}`);
+    assert.ok(await selectedIs(page, k), `Back ${n}: ${TAB_NAME[k]} selected`);
+    assert.ok(await shownTitleIs(page, 'Odkazy v textu'), `Back ${n}: still on Odkazy v textu`);
+  }
   assert.equal(await systemBack(page), 'handled', 'Back 3');
-  assert.ok(await routeIs(page, core, 'inbox'), 'Back 3: inbox');
+  assert.ok(await shownTitleIs(page, 'Cíl'), 'Back 3: Cíl');
+  assert.ok(await selectedIs(page, 'links'), 'Back 3: Links selected');
+  assert.equal((await noteTabHook(page) as any)?.links, 'backlinks', 'Back 3: Links › Backlinks');
+  // D-3073: the restore runs each frame until the position holds (D-3066 point 14): read it once it has settled, within 1 s
+  const back3 = await eventually(() => panelScroll(page, 'links'), (y) => Math.abs(y - pos) <= 1, 1000);
+  assert.ok(Math.abs(back3 - pos) <= 1, `Back 3: with its scroll position (${pos}, got ${back3})`);
+  assert.equal(await systemBack(page), 'handled', 'Back 4');
+  assert.ok(await selectedIs(page, 'note'), 'Back 4: Cíl\'s Note tab');
+  assert.ok(await shownTitleIs(page, 'Cíl'), 'Back 4: still on Cíl');
+  assert.equal(await systemBack(page), 'handled', 'Back 5');
+  assert.ok(await routeIs(page, core, 'search'), 'Back 5: search');
+  assert.equal(await systemBack(page), 'handled', 'Back 6');
+  assert.ok(await routeIs(page, core, 'inbox'), 'Back 6: inbox');
   await assertZeroWrites(core, before, 'Back with tabs');
   await page.close();
-  // a jump from the Outline tab adds no entry
+  // a jump from the Outline tab adds no history entry: Back shows Outline, then Note, then leaves Plán
   const o = await phonePage(browser);
   const oc = await startTabs(o, { fixture: 'outline', route: 'search' });
   await openNote(o, 'Plán offsitu 2026');
@@ -545,7 +557,12 @@ test('fr_nav_03_ac21_back_with_tabs', async ({ browser }) => {
   await (await must(outlineItems(o).filter({ hasText: /^Den 2$/ }).first(), 'the row Den 2')).click();
   assert.ok(await selectedIs(o, 'note'), 'the jump selects Note');
   assert.equal(await systemBack(o), 'handled', 'Back after the jump');
-  assert.ok(await routeIs(o, oc, 'search'), 'one Back leaves Plán (the jump added no entry)');
+  assert.ok(await selectedIs(o, 'outline'), 'Back after the jump: Outline');
+  assert.ok(await routeIs(o, oc, `note/${T.plan}`), 'still on Plán');
+  assert.equal(await systemBack(o), 'handled', 'the second Back');
+  assert.ok(await selectedIs(o, 'note'), 'the second Back: Note');
+  assert.equal(await systemBack(o), 'handled', 'the third Back');
+  assert.ok(await routeIs(o, oc, 'search'), 'the third Back leaves Plán (the jump added no entry)');
   // with a menu, the keyboard or a sheet shown, Back first closes it
   await openNote(o, 'Plán offsitu 2026');
   await (await must(moreButton(o), 'More actions')).click();

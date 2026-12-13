@@ -17,7 +17,7 @@
 //   the app to write there (contract §7.1).
 // - Slice AND-2 (docs/contracts/android-phone.md CP-6 → D-2434; AC-Test-Change approved by the owner): the phone
 //   layout replaces the sidebar on Android (D-2416), so "the vault is open" is the bottom bar `nav[aria-label="Main"]`,
-//   the version label and the vault switcher are read in the drawer (FR-UX-01 AC-8, FR-VLT-01 AC-29), and the tests that
+//   the version label and the vault switcher are read on the Menu page (FR-UX-01 AC-8, FR-VLT-01 AC-29), and the tests that
 //   type into the editor (FR-VLT-01 AC-22, FR-EDT-08 AC-14) start with `TEGG_LAYOUT=desktop` (contract §12.1), as the
 //   phone layout has no editor in AND-2 (D-2415).
 // Written from the ACs and the contract only (D-61).
@@ -32,6 +32,7 @@ import {
   SHELL_COUNTS, sleep, socketsOf, start, tapText, TEST_APK, TEST_ID, typeCounts, uiDump, uidOf, webview, writeShared, writeTestEnv,
   inputText, deviceAttached, type WebView,
 } from './helpers/device.ts';
+import { MENU, openMenu, SWITCHER } from './helpers/phone.ts';
 import { startMonitor } from './helpers/socket-monitor.ts';
 
 const UVODNI = 'Pages/Úvodní stránka.md';
@@ -90,12 +91,6 @@ async function launch(o: { vault?: string; access?: 'allow' | 'deny'; env?: Reco
 const text = (v: WebView, selector: string) => v.eval<string>(`(document.querySelector(${JSON.stringify(selector)})?.innerText ?? '')`);
 const hasText = (v: WebView, t: string) => v.eval<boolean>(`document.body.innerText.includes(${JSON.stringify(t)})`);
 const vaultOpen = (v: WebView, ms = 30_000, frame = FRAME) => v.waitFor(frame, ms);
-/** AND-2 (RA10, CP-6): opens the drawer with the bottom bar's `Menu`. */
-async function openDrawer(v: WebView) {
-  await v.click('nav[aria-label="Main"] [data-command="phone.menu"]');
-  assert.ok(await v.waitFor('[role="dialog"][aria-label="Navigation"]', 3000), 'the drawer (dialog "Navigation") opens');
-}
-const DRAWER = '[role="dialog"][aria-label="Navigation"]';
 const privateFiles = () => runAs(TEST_ID, 'cd files && find . -type f -exec stat -c "%n %s" {} \\;', false).split('\n').filter(Boolean).sort();
 const ok = <T>(r: { ok: boolean; v?: T; e?: unknown }, what: string): T => { assert.ok(r.ok, `${what}: ${JSON.stringify(r.e)}`); return r.v as T; };
 
@@ -424,14 +419,14 @@ test('fr_vlt_01_ac28_vault_rules_on_android', async () => {
   const index = privateFiles().filter((f) => !filesBefore.includes(f) && !/perf\.jsonl|test-env\.json|ui-state\.json|recent|last-vault/.test(f));
   assert.ok(index.length > 0, `its index lives in the private files dir (FR-STO-07 AC-13): ${index.join(', ')}`);
   assert.equal(sh(`find ${quote(vault)} -newer ${quote(`${vault}/.tegg/vault.yml`)} -type f`, false).trim(), '', 'no file in the vault is newer than before');
-  await openDrawer(v);
-  await v.click(`${DRAWER} button[aria-label$=". Switch vault"]`);
+  await openMenu(v);
+  await v.click(SWITCHER);
   assert.ok(await v.waitFor('[role="menu"][aria-label="Vaults"]', 3000), 'the switcher menu');
   await v.eval(`(() => { const i = [...document.querySelectorAll('[role="menu"][aria-label="Vaults"] [role="menuitem"]')].find((e) => e.textContent.trim().startsWith('Open folder as vault')); i.click(); return true; })()`);
   await openTyped(v, second);
   assert.ok(await v.waitFor(FRAME, 10_000), 'a vault is open after the switch');
-  if (!(await v.waitFor(DRAWER, 300))) await openDrawer(v);
-  assert.ok(await v.waitFor(`${DRAWER} button[aria-label="Vault: Můj trezor. Switch vault"]`, 10_000), 'the second vault opens from the switcher');
+  if (!(await v.waitFor(MENU, 300))) await openMenu(v);
+  assert.ok(await v.waitFor(`header[role="banner"] button[aria-label="Vault: Můj trezor. Switch vault"]`, 10_000), 'the second vault opens from the switcher');
   assert.deepEqual(fileState(vault), before, 'the first vault is closed untouched (AC-8)');
   const recent = ok(await v.invoke('vault_recent'), 'vault_recent') as { path: string; exists: boolean }[];
   for (const p of [vault, second]) {
@@ -515,8 +510,8 @@ test('fr_ux_01_ac7_version_label_on_android', async () => {
   const vault = pushShell();
   const { v } = await launch({ vault });
   assert.ok(await vaultOpen(v), 'the test APK opens the vault');
-  await openDrawer(v);
-  assert.equal((await text(v, `${DRAWER} button[aria-label="Tegg: About and Settings"]`)).trim(), 'dev', 'the test APK shows dev (in the drawer, FR-UX-01 AC-8)');
+  await openMenu(v);
+  assert.equal((await text(v, `${MENU} button[aria-label="Tegg: About and Settings"]`)).trim(), 'dev', 'the test APK shows dev (on the Menu page, FR-UX-01 AC-8)');
 
   install(releaseApk());
   adb(['shell', `pm clear ${RELEASE_ID}`]);
@@ -531,8 +526,8 @@ test('fr_ux_01_ac7_version_label_on_android', async () => {
   const rv = await webview(RELEASE_ID);
   views.push(rv);
   assert.ok(await rv.waitFor(FRAME, 30_000), 'the release-variant APK opens the vault');
-  await openDrawer(rv);
-  assert.equal((await text(rv, `${DRAWER} button[aria-label="Tegg: About and Settings"]`)).trim(), 'v0.5.0', 'the release APK built for 0.5.0 shows v0.5.0 on the drawer\'s version button (FR-UX-01 AC-8)');
+  await openMenu(rv);
+  assert.equal((await text(rv, `${MENU} button[aria-label="Tegg: About and Settings"]`)).trim(), 'v0.5.0', 'the release APK built for 0.5.0 shows v0.5.0 on the Menu page\'s version button (FR-UX-01 AC-8)');
 });
 
 // ------------------------------------------------------------------------------------------------ NFR-SEC-01 AC-3

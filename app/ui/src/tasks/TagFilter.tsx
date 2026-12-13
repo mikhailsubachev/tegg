@@ -7,6 +7,7 @@ import { useId, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { Icon } from '../shell/Icon';
 import { tagChipStyle } from '../theme/tagChip';
+import { isPhone } from '../phone/layout';
 
 type Tag = { key: string; label: string; count: number };
 
@@ -38,16 +39,18 @@ export function TagFilter({ tags, selected, onChange, colors, allHint, alwaysOpe
 
   const q = fold(query.trim());
   const matches = q ? tags.filter((x) => fold(x.label).includes(q) || fold(x.key).includes(q)) : tags;
-  const options = matches.slice(0, MAX_OPTIONS);
+  const options = alwaysOpen && isPhone() ? matches : matches.slice(0, MAX_OPTIONS); // the phone's sheet scrolls
   const at = Math.min(active, Math.max(0, options.length - 1));
   const labelOf = (key: string) => tags.find((x) => x.key === key)?.label ?? key;
 
   const show = (i = 0) => { setOpen(true); setActive(i); };
   const close = () => { if (!alwaysOpen) setOpen(false); setQuery(''); setActive(0); };
+  // On the phone a tap on a tag, its × or Clear doesn't bring the keyboard up (docs/contracts/android-menu.md §6).
+  const refocus = () => { if (!isPhone()) input.current?.focus(); };
   const toggle = (key: string) => {
     onChange(selected.includes(key) ? selected.filter((k) => k !== key) : [...selected, key]);
     close();
-    input.current?.focus();
+    refocus();
   };
 
   const onKey = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -81,7 +84,7 @@ export function TagFilter({ tags, selected, onChange, colors, allHint, alwaysOpe
           <span key={k} className="tf-chip" data-tag={k} style={colors ? tagChipStyle(colors[k]) : undefined}>
             <span data-user-content>#{labelOf(k)}</span>
             <button type="button" className="tf-chip-remove" data-command="tasks.tagFilter" aria-label={t('tasks.tagRemove', { tag: labelOf(k) })}
-              onClick={() => { onChange(selected.filter((x) => x !== k)); input.current?.focus(); }}>×</button>
+              onClick={() => { onChange(selected.filter((x) => x !== k)); refocus(); }}>×</button>
           </span>
         ))}
         <input ref={input} type="text" role="combobox" className="tf-input" aria-label={t('tasks.tagFilter')} aria-haspopup="listbox" aria-expanded={open}
@@ -98,7 +101,7 @@ export function TagFilter({ tags, selected, onChange, colors, allHint, alwaysOpe
         )}
         {selected.length > 0 && (
           <button type="button" className="tf-clear" data-command="tasks.tagClear" aria-label={t('tasks.tagClear')} title={t('tasks.tagClear')}
-            onClick={() => { onChange([]); close(); input.current?.focus(); }}>×</button>
+            onClick={() => { onChange([]); close(); refocus(); }}>×</button>
         )}
       </div>
       {open && (

@@ -62,5 +62,15 @@ export async function openFromSearch(v: WebView, title: string) {
   const ok = await v.eval<boolean>(`(() => { const el = [...document.querySelectorAll(${JSON.stringify(sel)})].find((e) => e.innerText.normalize('NFC').trim().startsWith(${JSON.stringify(title.normalize('NFC'))})); if (!el) return false; el.click(); return true; })()`);
   assert.ok(ok, `the search result ${title}`);
 }
+/** Opens a note from `search` by its title: the field, then the row `a.result` with that name (docs/contracts/android-menu.md §6). */
+export async function openResult(v: WebView, title: string) {
+  await v.click('nav[aria-label="Main"] [data-command="goto.search"]');
+  assert.ok(await v.waitFor('[role="search"] input', 8000), 'the search field');
+  await v.eval(`(() => { const i = document.querySelector('[role="search"] input'); i.focus(); i.select(); return true; })()`);
+  await v.type(title);
+  const row = `main li a.result[aria-label="${title.normalize('NFC')}"]`;
+  assert.ok(await v.waitFor(row, 8000), `search lists ${title}`);
+  await v.click(row);
+}
 /** The badge on `Links` ('' when none). */
 export const badge = (v: WebView) => v.eval<string>(`((document.querySelector('${tabSel('links')} .phone-tab-badge')?.textContent ?? '').trim())`).then((t) => t ?? '');

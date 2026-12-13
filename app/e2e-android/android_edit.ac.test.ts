@@ -22,7 +22,7 @@ import {
 } from './helpers/device.ts';
 import {
   actionModeShown, amKill, caretIn, cssRect, editorTextOf, imeShown, ipcLog, ipcWrites, killRenderer, launchPhone, pushEdit, pushReplace,
-  recoveryFiles, removeTask, rendererPid, rotate, systemFrames, tapEl, tapWord, title, titleIs, tmpFiles, toDevice, uiDumpWindows, uiEditable, uiNode, webViewRect,
+  recoveryFiles, removeTask, rendererPid, rotate, systemFrames, tapEl, tapWord, title, menuShown, titleIs, tmpFiles, toDevice, uiDumpWindows, uiEditable, uiNode, webViewRect,
 } from './helpers/phone.ts';
 import { imeCommit, imeCompose, imeDelete, imeFinish, imeKey, imeRestore, imeUse, KEYCODE_DEL, KEYCODE_ENTER } from './helpers/ime.ts';
 
@@ -601,7 +601,7 @@ test('fr_his_01_ac16_move_one_note_to_the_trash_on_the_phone', async () => {
   assert.equal(sh(`ls ${quote(`${vault}/${PSANI}`)} 2>/dev/null`, false).trim(), '', 'Pages/Psaní.md is gone');
   const after = fileState(`${vault}/.trash/Pages`)['Psaní.md'];
   assert.ok(after && before && after.sha256 === before.sha256 && after.mtime === before.mtime, '.trash/Pages/Psaní.md keeps its bytes and mtime');
-  assert.ok(await titleIs(v, 'Inbox', 3000), 'the app goes Back to the Inbox');
+  assert.ok(await menuShown(v, 3000), 'the app goes Back to the Menu page (D-3122)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-30, NFR-SEC-01 AC-5

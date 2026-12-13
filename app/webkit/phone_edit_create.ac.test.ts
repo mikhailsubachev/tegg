@@ -13,7 +13,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  EDIT_NOW, assertWritesExactly, assertZeroWrites, barButton, bodyFocused, eventually, fileStateOf, flat, h1Is, h1Text, keyboard, loadVault, main,
+  EDIT_NOW, assertWritesExactly, assertZeroWrites, barButton, bodyFocused, eventually, fileStateOf, flat, h1Is, h1Text, keyboard, loadVault, main, mainName,
   must, needBody, nfc, noteBody, notice, panel, phonePage, runById, saveState, searchField, seen, settledWriteCalls, sleep, startPhone, systemBack, tap, titleField, typeSheet,
   visibility, writeCalls, writesSeen,
 } from './phone-helpers';
@@ -50,8 +50,7 @@ test('fr_vlt_05_ac16_new_opens_the_type_sheet', async ({ page, browser }) => {
     if (how === 'scrim') await page.touchscreen.tap(206, 60);
     else if (how === 'Close') await sheet.getByRole('button', { name: 'Close' }).click();
     else await systemBack(page);
-    if (how !== 'command') assert.ok(!(await seen(typeSheet(page), 500)), `${how} closes it`);
-    else await systemBack(page);
+    assert.ok(!(await seen(typeSheet(page), 500)), `${how} closes it`);
     assert.equal(await h1Text(page), 'Inbox', `${how}: the route stays`);
   }
   // after a tap on the field, typing filters (AC-11)
@@ -85,7 +84,9 @@ test('fr_vlt_05_ac17_choice_opens_an_unsaved_draft', async ({ page, browser }) =
   await must(main(page).getByText(NOT_SAVED, { exact: true }), 'Not saved yet…');
   await systemBack(page);
   assert.ok(await h1Is(page, 'Inbox'), 'Back leaves the draft');
-  assert.equal(await systemBack(page), 'background', 'the draft\'s history entry is dropped (Back from the Inbox goes to the background)');
+  assert.equal(await systemBack(page), 'handled', 'Back from the Inbox');
+  assert.ok(await eventually(() => mainName(page), (n) => n === 'Menu', 3000) === 'Menu', 'the draft\'s history entry is dropped (Back from the Inbox shows the Menu page, D-3122)');
+  assert.equal(await systemBack(page), 'background', 'and Back from the Menu page leaves the app');
   await assertZeroWrites(core, before, 'an untouched draft');
   // the first write creates Nápady/<title>.md with the template's values
   await tap(page, barButton(page, 'New'), 'New');

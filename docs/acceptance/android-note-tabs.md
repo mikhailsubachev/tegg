@@ -9,6 +9,8 @@ See [README](README.md) for conventions. Slice **AND-6 "Note tabs on the phone"*
 - **Graph**: AND-5a's canvas in the page, depth `1 2 3`, at most 60 nodes (D-3045), a tap selects and only the sheet's `Open` opens (D-3046), `Full screen` opens `graph/<path>`;
 - tabs only on notes (D-3048); the boards N6 and N15 of `Mobile` are redrawn (D-3047, design only).
 
+**Changed, 2026-12-12 (D-3120…D-3131, [android-menu.md](android-menu.md)):** the drawer is now the Menu page, the root of Back; Back retraces the note's tabs; Search follows board N7. Where a criterion here says otherwise, that file's table "Existing criteria these change" holds.
+
 **Status: approved, 2026-12-11** (owner: "Accept all"). AP-2439…AP-2454 (end of this file) are decided as recommended: D-3049…D-3064 (BRD v1.399). A criterion that names one of these points follows its decision. The names used here (`phone.tab.*` catalog keys and commands, `data-note-tab`, the `__TEGG_TEST__` hooks) are proposals that the contract (`docs/contracts/android-note-tabs.md`, written after approval) starts from.
 
 **Sources.** Board `design/edit-note-page/MobileGraph.dc.html` (+ `MobileGraphDark`) section 1 (V1 Note, V2 Properties, V3 Outline, V4 Links, V5 Graph), 1b (O1 the jump, O2 no headings), 1c (R1…R3 Related) and section 2 (the full-screen graph as AND-5a built it). The rules this slice reuses are referenced, not restated:
@@ -139,7 +141,7 @@ New commands (each `needsVault: true`, offered only on a route with tabs): `phon
   - without `Back` (a cold start landing on Cíl), the tablist is wider and the rules above hold.
 
   *(L1; L5p)* Test: `fr_ux_04_ac16_tab_targets_and_the_name_fit_rule`
-- **AC-17** **The bottom bar has four items again (D-3041).** On every route of RA9 (as changed below) at 412 × 915, 360 × 800 and 915 × 412:
+- **AC-17** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The bottom bar has four items again (D-3041).** On every route of RA9 (as changed below) at 412 × 915, 360 × 800 and 915 × 412:
   - the `navigation` `Main` holds exactly four `button`s in this order: `Menu`, `Search`, `New`, `Today`, each an icon with a visible label, each hit area ≥ 48 × 48 px, each label whole in at most two lines at 360 px;
   - no element on any route has the accessible name `Graph` outside a note's tablist and the graph page's `h1`, and no control carries `data-command="phone.graph"`;
   - `aria-current="page"` is on `Search` exactly on `search` and on `Today` exactly on today's daily route; on `graph/<path>` no item is current;
@@ -320,7 +322,7 @@ New commands (each `needsVault: true`, offered only on a route with tabs): `phon
 
 ### FR-NAV-03 Back with tabs (adds to AC-1…AC-20)
 
-- **AC-21** **Tabs are not history; Back restores the tab (AP-2445).** On the device with `backlinks/`: cold start on `inbox` → Cíl from `search` → `Links` → chip `Odkazy v textu` → `Outline` on Odkazy v textu → back to `Note`. Then each system Back (`input keyevent KEYCODE_BACK`):
+- **AC-21** *(changed by [android-menu.md](android-menu.md) FR-NAV-03 AC-23; D-3120…D-3131)* **Tabs are not history; Back restores the tab (AP-2445).** On the device with `backlinks/`: cold start on `inbox` → Cíl from `search` → `Links` → chip `Odkazy v textu` → `Outline` on Odkazy v textu → back to `Note`. Then each system Back (`input keyevent KEYCODE_BACK`):
   1. returns to Cíl with `Links › Backlinks` selected and its scroll position;
   2. returns to `search`;
   3. returns to `inbox`.

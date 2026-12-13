@@ -13,7 +13,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { drawerEntry, eventually, fileStateOf, flat, goNote, h1Is, main, must, REPO, rect, sleep } from './phone-helpers';
+import { menuEntry, eventually, fileStateOf, flat, goNote, h1Is, main, must, REPO, rect, sleep } from './phone-helpers';
 import { P, startSyncPhone, switchNamed, syncFake, syncVault, T } from './phone-sync';
 
 test.use({ timezoneId: 'Europe/Prague' });
@@ -90,7 +90,7 @@ test('fr_vlt_03_ac7_opening_a_note_fetches_what_it_shows', async ({ page }) => {
   assert.ok(await eventually(async () => flat(await big.innerText().catch(() => '')), (t) => t.includes(T.offlineMedia), 2000).then((t) => t.includes(T.offlineMedia)), `offline: "${T.offlineMedia}"`);
   assert.equal(await page.getByRole('alertdialog').count(), 0, 'offline: no error');
   // Download all attachments: the switch on Settings › Sync
-  await drawerEntry(page, 'Settings');
+  await menuEntry(page, 'Settings');
   await (await must(main(page).getByRole('link', { name: T.title, exact: true }), 'Settings lists Sync')).click();
   assert.ok(await h1Is(page, T.title), 'settings/sync');
   await (await must(switchNamed(page, T.allAttachments), T.allAttachments)).click();
@@ -112,7 +112,7 @@ test('fr_vlt_03_ac9_drive_only_files_are_not_online_only', async ({ page }) => {
   await sleep(800);
   assert.equal(await offline.count(), 0, 'no region "Offline files" for files only on Drive');
   // Settings › Sync: `3 attachments not downloaded`, and no iCloud line.
-  await drawerEntry(page, 'Settings');
+  await menuEntry(page, 'Settings');
   await (await must(main(page).getByRole('link', { name: T.title, exact: true }), 'Settings lists Sync')).click();
   assert.ok(await h1Is(page, T.title), 'settings/sync');
   const text = await eventually(async () => flat(await main(page).first().innerText().catch(() => '')), (t) => t.includes(T.notDownloaded(3)), 3000);

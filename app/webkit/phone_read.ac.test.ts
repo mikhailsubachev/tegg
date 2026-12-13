@@ -12,8 +12,8 @@
 import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  B, PH, SMALL, appBar, assertZeroWrites, desktopPage, drawer, eventually, fileStateOf, flat, loadVault, longPress, main, mainName, moreButton, moreMenu, must, nfc,
-  notice, openDrawer, phonePage, phoneVault, rect, seen, sheet, sleep, startDesktop, startPhone, systemBack, barButton, firstVisibleBlock, ui, runById,
+  B, PH, SMALL, appBar, assertZeroWrites, desktopPage, eventually, fileStateOf, flat, loadVault, longPress, main, mainName, moreButton, moreMenu, must, nfc,
+  notice, menuPage, openMenu, phonePage, phoneVault, rect, seen, sheet, sleep, startDesktop, startPhone, systemBack, barButton, firstVisibleBlock, ui, runById,
 } from './phone-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
@@ -180,6 +180,11 @@ test('fr_att_01_ac17_media_on_the_phone', async ({ browser }) => {
   await must(page.locator('section[role="tabpanel"][data-note-panel="properties"]:not([hidden])').getByText('Media type'), 'and its attribute rows');
   assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab again');
   for (const name of ['Open in Preview', 'Reveal in Finder']) assert.equal(await page.getByRole('button', { name }).count(), 0, `no ${name}`);
+  // Back retraces the tabs first (FR-NAV-03 AC-23, D-3123): Properties, Note, then the note with the card
+  for (const k of ['properties', 'note']) {
+    await systemBack(page);
+    assert.equal(await eventually(() => page.locator('[role="tab"][data-note-tab][aria-selected="true"]').getAttribute('data-note-tab'), (x) => x === k, 2000), k, `Back: the ${k} tab`);
+  }
   await systemBack(page);
   const card = main(page).locator('a, button, [role="link"], [role="button"]').filter({ hasText: 'Rozpočet' }).filter({ hasText: /\d+ pages?/ });
   await (await must(card, 'the Rozpočet.pdf card')).click();
@@ -222,8 +227,8 @@ test('fr_nav_08_ac3_no_previews_on_the_phone', async ({ browser }) => {
     await (await must(res, `${mode}: a search result`, 3000)).click();
     assert.equal(await eventually(() => mainName(page), (n) => n === 'Mapa výletu', 1000), 'Mapa výletu', `${mode}: a search result opens at once`);
     assert.equal(await anyPreview(page).count(), 0, `${mode}: no preview`);
-    await openDrawer(page);
-    await drawer(page).locator('.sidebar-pinned [data-pinned-row]').nth(1).click();
+    await openMenu(page);
+    await menuPage(page).locator('.sidebar-pinned [data-pinned-row]').nth(1).click();
     assert.equal(await eventually(() => mainName(page), (n) => n === 'Rozečtené', 1000), 'Rozečtené', `${mode}: a pinned item opens at once`);
     const c = main(page).locator(`article[data-board-card="${nfc(B('Noční vlak'))}"]`).first();
     await (await must(c, `${mode}: a card`)).click();
@@ -282,8 +287,8 @@ test('fr_syn_03_ac39_partly_synced_vault_on_the_phone', async ({ browser }) => {
   const n = await eventually(() => panel.locator('li[data-query-result], tr[data-query-result]').count(), (c) => c === 17, 2000);
   assert.equal(n, 17, 'its results within 2 s of the file\'s arrival');
   // a pin whose target hasn't arrived
-  await openDrawer(page);
-  const rows = drawer(page).locator('.sidebar-pinned [data-pinned-row]');
+  await openMenu(page);
+  const rows = menuPage(page).locator('.sidebar-pinned [data-pinned-row]');
   assert.equal(await rows.nth(2).getAttribute('data-pin-state'), 'missing', 'a pin whose target hasn\'t arrived shows the missing state');
   await core.setFile('Pages/Později.md', POZDEJI);
   assert.notEqual(await eventually(() => rows.nth(2).getAttribute('data-pin-state'), (s) => s !== 'missing', 2000), 'missing', 'and resolves when it arrives');
