@@ -57,9 +57,9 @@ The Task type's attribute keys: `status` (a label from the vault's status list, 
 
 Reserved keys (FR-TYP-15): `id, type, title, description, aliases, tags, created, modified, source, review, icon, cover, previous, file, import-id, captured`. `id` is a 26-character ULID written on creation or on first edit of an untyped file (D-54). `modified` changes only when content changes (D-55). `tags` is a list of tag names without `#`.
 
-### Notes rewritten by Google Docs (FR-FMT-13, D-3100; draft)
+### Notes saved by Google Docs
 
-Google Docs saves a `.md` file with the frontmatter's lines joined (`---`, an empty line, then `id: … type: …` on one line, sometimes as a `## ` heading with no closing `---`) and with `[[`, `![[`, `#tag`, `==` and `[!type]` escaped. Such a file is read as its repaired text; the file itself changes only on `Repair` or with the first edit. Recognition, the header rules and the list of rewrites: `docs/acceptance/google-docs.md` GD1…GD3. Not built yet.
+Google Docs adds backslashes, empty lines and links around web addresses. In a note with the standard header layout Tegg undoes them when reading (FR-FMT-14, `docs/contracts/standard-markdown.md` §1). It joins the lines of a header with the old layout, and such a note stays broken until it is fixed by hand (D-3208).
 
 ## 4. Blocks (body)
 

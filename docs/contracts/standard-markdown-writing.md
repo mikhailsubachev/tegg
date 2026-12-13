@@ -1,6 +1,6 @@
 # Slices SM-2 and SM-3 Interface Contract (writing standard Markdown, converting a vault)
 
-- **Status:** accepted (owner, 2026-12-13; CP-2 → D-3204, BRD v1.457; CP-1 is a contract choice, §10). Written before the red tests (D-61), from `docs/acceptance/standard-markdown-writing.md` (FR-FMT-14 AC-17…AC-37, D-3193…D-3203).
+- **Status:** accepted (owner, 2026-12-13; CP-2 → D-3204, BRD v1.457; simplified by D-3205…D-3208, BRD v1.458). Written before the red tests (D-61), from `docs/acceptance/standard-markdown-writing.md` (FR-FMT-14 AC-17…AC-37, D-3193…D-3203).
 - **Builds on** [standard-markdown.md](standard-markdown.md) (reading), [ms4-jobs.md](ms4-jobs.md) (jobs, backups, recovery), [ms3-shell.md](ms3-shell.md) §13, §14.5 (editor, header values), [ms5-capture.md](ms5-capture.md) §3, [v1-import.md](v1-import.md) §7.
 - **One writer.** New bytes come only from `@tegg/doc` (D-82), through §1 and §2. The one Rust twin is `media_object`, as today.
 
@@ -15,13 +15,13 @@ export type StandardTarget = { path: string; title: string; kind: 'note' | 'day'
 /** null: no such target; undefined: not known yet. In both cases the link keeps its form (D-3193). */
 export type TargetLookup = (written: string, embed: boolean) => StandardTarget | null | undefined
 
-export function standardize(source: string, text: string, target: TargetLookup, opts?: { blocks?: number[]; header?: boolean }): string
+export function standardize(source: string, text: string, target: TargetLookup, opts?: { header?: boolean }): string
 
 /** One link or image in SM3's form: the only place that builds one. */
 export function standardLink(source: string, t: StandardTarget, opts?: { text?: string; subpath?: string; embed?: boolean; width?: string; inTable?: boolean }): string
 ```
 
-- `source` is the vault path of the note the text is in. `blocks` limits the change to those top-level blocks of `parse(text)`; without it every block is converted. `header` (default `true`) applies §2.
+- `source` is the vault path of the note the text is in. `header` (default `true`) applies §2. Called by the conversion on whole notes, and on text Tegg is about to add (a capture, a pasted text, an imported note); never on old text that is being edited (D-3205).
 - **`target`** is asked with the part of the link before `#` and `|`, in NFC. It answers as the link resolves today from `source`, so `standardize` never resolves names itself.
 - **Text of a link:** the alias, else the title; for a day its date; for a PDF its file name. An image: the title of its object, else the file name without extension.
 - **Path:** worked out from `source`'s folder, always starting with `./` or `../`. Encoded as `%XX`: space, `(`, `)`, `[`, `]`, `<`, `>`, `%`, `#`, `?`, `\`, `"`, control characters. All else stays, in NFC (D-3196). A day's path is the one its note has or would get.
@@ -50,7 +50,7 @@ export function isStandardHeader(text: string): boolean   // standardHeader(text
 | Comments, empty lines, nested maps, other shapes | Unchanged. Docs can still break a nested map; Tegg never writes one |
 
 - One empty line precedes the closing `---`. Line endings and the BOM stay. Every value reads back equal, checked by parsing; otherwise the text comes back unchanged. An invalid or missing header, and one Docs joined, come back unchanged.
-- **Writers of values** (`formatEntry`, `setValue`, `setAttribute`, `setFlowList`, `setRange`, `entryPatches`) write an entry in this layout when the file's header has it. New entries go before the last empty line. In an old header they write as today.
+- **Writers of values** (`formatEntry`, `setValue`, `setAttribute`, `setFlowList`, `setRange`, `entryPatches`) write an entry in this layout when the file's header has it. New entries go before the last empty line. In an old header they write as today; only `standardHeader` changes a layout, and only the conversion calls it on an existing note (D-3206).
 - **New files** are in this layout: `newNote`, `newObject`, `newDailyNote`, `tagFile`, `mediaObject` and its Rust twin, `importNote`, `importNew`.
 - **Reading after Docs** changes rule H4 of standard-markdown §1 (D-3195): inside a double-quoted value, `\\n`, `\\t`, `\\x22`, `\\x5C` and `\\xNN` of a control character lose one backslash; any other `\\` stays. This ends the `\n` exception of AC-10.
 
@@ -75,8 +75,7 @@ Text copied to another program is the Markdown as in the file.
 ## 4. Editor and other writers
 
 - `EditorUi` gains `standardTarget: TargetLookup`, answered at once from the loaded link records and the index; `undefined` while unknown.
-- **On save** the changed blocks, and only those, go through `standardize`, then §2 applies to the header. `reconcile` treats a block that only changed form as unchanged afterwards. The caret, the selection and the undo history don't move, and the form change isn't an undo step. Undoing an edit leaves the block in the new form.
-- `checkboxPatch` and the other byte patches of unchanged structure stay: ticking a box converts nothing (AC-18).
+- **New text is inserted in its final form.** Choosing from `[[` or `@`, `Link to…`, typing `[[A]]` in full and pasting text insert a standard link node when `standardTarget` knows the target, else the `[[…]]` node. Saving changes no form: `reconcile` writes what the document holds (AC-18).
 - Chips look and behave alike in both forms: open, preview, change the target, edit the text, create a missing note.
 - `wrapInMindmap`, `/mindmap`, `/callout`, `setMindmapLayout`, media inserts and resizing write SM3's forms directly.
 - **Quick Capture, Inbox and tasks:** the capture field shows `[[A]]` while typing; saving runs `standardize` with the new note's path. `append-link` gains `toPath` and `toTitle`.
@@ -97,11 +96,12 @@ impl Core {
 ```
 
 - **IPC:** `convert_check`, `convert_dismiss` and `vault_convert`, which starts the job and confirms it (`Convert` is the confirmation). `convert_check` ends with `Cancelled` when the vault is closed.
-- **The check** runs the same transform as the job and counts the files it would change, so 0 means there is nothing to do. It runs at low priority and doesn't occupy the job queue. `ask` is false on the phone, when the count is 0, and once this vault was asked about on this Mac. A count of 0 also marks it as asked.
+- **The check** runs the same transform as the job and counts the files it would change, so 0 means there is nothing to do. It runs at low priority and doesn't occupy the job queue. `ask` is false on the phone, when the count is 0, and once the question was answered for this vault on this Mac. A count of 0 also marks it as asked.
 - **Plan:** every `.md` file the index knows, and those under `_templates/`. Left out: `.trash/`, `.tegg/`, files with an invalid or joined header, not-downloaded and read-only files, files with an open conflict. A Docs-saved note in the new forms is cleaned and converted in one write (D-3162).
 - **Writes:** one file at a time through the base-checked write (ms4-jobs §3, §5). `modified` isn't changed (D-3197). An open note is changed through its editor (ms4-jobs §9).
 - **Backup:** the zip of ms4-jobs §6, label `Convert notes to standard Markdown`, with `"keep": true` in `tegg-backup.json`. Rotation neither deletes nor counts such a zip (D-3199).
-- **Recovery:** a small journal names the job and its numbers, without file contents. `VaultInfo.interrupted` lists it with `kind: "vault-convert"`, and the banner offers `Finish` only. `Finish` plans again and makes its own kept backup; files already converted are unchanged by definition.
+- **After a crash** there is no journal and no banner (D-3207): `ask` is only cleared by `Not now`, `Cancel` or a finished run, so the next start counts again and asks. A new run makes its own kept backup.
+- **`Not converted`** (D-3208): the report lists notes left out for an invalid header (`its properties can't be read`) or one Google Docs joined (`damaged by Google Docs`).
 - **No `Undo`;** the way back is the backup (D-3199).
 
 ## 6. UI
@@ -137,5 +137,5 @@ Nothing is released before all three are done (D-3160), and SM-1 must be install
 
 ## 10. Settled points
 
-- **CP-1, jobs and old headers (contract choice).** A rename, tag rename or move changes only its own lines in a note with an old header; only the owner's own edits rewrite the header (D-3194). The owner asked on 2026-12-13 whether this matters, as the conversion rewrites every header. It matters only for notes the conversion didn't reach: after `Not now`, skipped ones, and ones that arrive later from other programs.
+- **CP-1, jobs and old headers.** Gone with D-3206: no edit and no job changes an old header's layout.
 - **CP-2, deleting the conversion backup (D-3204).** In Finder, and Settings › Backups says so. No `Delete…` button.

@@ -1,6 +1,6 @@
 # Plan: slice SM, Tegg writes standard Markdown
 
-Status: **direction decided** (owner, 2026-12-12: "yes, switch to standard markdown"; D-3101, BRD v1.421). AP-2520…AP-2531 (end of this file) accepted as recommended, "Accept all": D-3102…D-3113, BRD v1.422. ACs for SM-1: `docs/acceptance/standard-markdown.md` (approved; AP-2540…AP-2545 → D-3114…D-3119). SM-2 and SM-3 ship together (D-3160, BRD v1.424). Contract for SM-1: `docs/contracts/standard-markdown.md` (accepted; CP-1…CP-8 → D-3161…D-3168). SM-1 is merged (PR #222). ACs for SM-2 and SM-3: `docs/acceptance/standard-markdown-writing.md` (approved, AP-2560…AP-2570 → D-3193…D-3203); contract `docs/contracts/standard-markdown-writing.md` (accepted, D-3204).
+Status: **direction decided** (owner, 2026-12-12: "yes, switch to standard markdown"; D-3101, BRD v1.421). AP-2520…AP-2531 (end of this file) accepted as recommended, "Accept all": D-3102…D-3113, BRD v1.422. ACs for SM-1: `docs/acceptance/standard-markdown.md` (approved; AP-2540…AP-2545 → D-3114…D-3119). SM-2 and SM-3 ship together (D-3160, BRD v1.424). Contract for SM-1: `docs/contracts/standard-markdown.md` (accepted; CP-1…CP-8 → D-3161…D-3168). SM-1 is merged (PR #222). ACs for SM-2 and SM-3: `docs/acceptance/standard-markdown-writing.md` (approved, AP-2560…AP-2570 → D-3193…D-3203); contract `docs/contracts/standard-markdown-writing.md` (accepted, D-3204; simplified by D-3205…D-3208).
 
 Why: the owner edits notes in Google Docs (Drive folder) and other Markdown editors. Tegg writes Obsidian's syntax, which those show as raw text, and Google Docs breaks it on save (D-3100). Standard forms show properly and survived a Docs edit in tests.
 
@@ -25,7 +25,7 @@ A link's path always starts with `./` or `../`. Google Docs turns `My%20page.md`
 
 ## 2. What stays
 
-- Tegg **reads** every old form as today. No note changes until it is edited, and then only the edited blocks (FR-FMT-07, FR-SYN-06), or until the owner converts the vault (SM-3).
+- Tegg **reads** every old form as today. Old text keeps its form until the owner converts the vault (SM-3); editing it doesn't change the form (D-3205, D-3206).
 - A vault can hold both forms. Links, backlinks, search, queries and the graph treat them alike.
 - A Tegg vault still opens in Obsidian without data loss (NFR-POR-01): it reads standard links and images. What changes there: new callouts are plain quotes and new mindmaps plain lists.
 
@@ -48,14 +48,14 @@ About 310 of the 794 acceptance-test files contain old forms. Most check reading
 ## 4. Slices
 
 1. **SM-1, reading.** Every new form is read like its old one: callout and mindmap labels, images, PDFs, `\#tag`, Docs' escapes in the header. Nothing writes the new forms yet. Must be on **both** Mac and phone before SM-2 reaches either.
-2. **SM-2, writing.** New notes and edited blocks use section 1. Includes the `./` fix. Released only together with SM-3 (D-3160).
+2. **SM-2, writing.** New notes and new text use section 1; old text keeps its form (D-3205). Includes the `./` fix. Released only together with SM-3 (D-3160).
 3. **SM-3, existing notes.** Tegg offers to convert a vault (D-3160):
    - The Mac asks the first time each vault is opened in the new version, and shows how many notes would change. Nothing is written before `Convert`. `Not now` is safe, because old forms stay readable.
    - `Convert` makes a restore point (FR-HIS-04), then rewrites only the notes that hold old forms.
    - The phone never runs it (no bulk jobs there); it gets the converted notes through sync.
    - Kept as they are: embedded notes, highlights, links in properties, foldable callouts (D-3104, D-3107, D-3108, D-3114), and notes Google Docs already damaged (slice GD).
    - For its ACs: how to start it after `Not now` (it must be in the command palette, FR-UX-03), a warning to update the phone and let sync finish first, edits that arrive while it runs, and a stopped run.
-4. **GD, smaller.** The repair of broken old notes (`docs/acceptance/google-docs.md`) is on hold until SM-2 (AP-2529).
+4. **GD: cancelled (D-3208).** Converted notes no longer break in Google Docs. Notes it already broke are listed after the conversion.
 
 Each slice: ACs, contract, red tests, build.
 
