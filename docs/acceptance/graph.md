@@ -2137,10 +2137,14 @@ icon by default (the same as in the right panel) so both views are consistent".
      `Types` and `Size nodes by links`. The canvas keeps its size.
   3. Unticking Tags redraws (8 nodes) behind the open popover and shows the pill `1` with the description `1 type hidden`.
      `<n> hidden` in the toolbar stays.
-  4. Esc closes it and puts the focus on `Filters`; a click on the canvas closes it.
-  5. With no links, and when the object was deleted, `Filters` is `aria-disabled` and doesn't open.
+  4. Esc closes it wherever the focus is, also on a node, and puts the focus on `Filters`; a click on the canvas closes it and the
+     focus goes to `Filters`.
+  5. With no links, and when the object was deleted, `Filters` is `aria-disabled` and doesn't open; open filters close then, and a
+     focus inside them goes to `Filters`.
+  6. While the filters are open, resting on a node shows no preview and no ring (as the panel's, AP-970).
 
-  *(L5)* Test: `fr_grp_02_ac51_full_view_filters_behind_the_button_1440`, `…_800`, `fr_grp_02_ac51_filters_are_off_without_links`
+  *(L5)* Test: `fr_grp_02_ac51_full_view_filters_behind_the_button_1440`, `…_800`, `fr_grp_02_ac51_filters_are_off_without_links`, `…_esc_closes_the_filters_with_the_focus_on_a_node`,
+  `…_filters_close_when_the_object_is_deleted`, `…_no_hover_preview_while_the_filters_are_open`
 
 Read with it: "filter column" in the parts above is this popover; FR-UX-03 AC-22's Tab into the canvas starts from `Filters`;
 FR-GRP-01 AC-22 and AC-23 check `Filters` instead of the type checkboxes.
