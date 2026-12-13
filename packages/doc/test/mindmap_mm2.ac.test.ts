@@ -39,14 +39,14 @@ test('fr_fmt_05_ac7_fixture_bytes_and_kinds_of_the_mm2_notes', () => {
 })
 
 test('fr_fmt_05_ac7_callout_head_reads_the_metadata_and_the_type_before_the_bar', () => {
-  assert.deepEqual(calloutHead(PAVOUK()), { type: 'mindmap', fold: '', title: 'Pavouk', meta: 'spider' }, 'Pavouk')
-  assert.deepEqual(calloutHead(NEZNAMA()), { type: 'mindmap', fold: '', title: 'Cizí', meta: 'foo' }, 'Neznámé metadata')
-  assert.deepEqual(calloutHead(METADATA()[0]), { type: 'note', fold: '', title: 'Poznámka', meta: 'wide' }, 'Metadata (1): every callout keeps its metadata')
-  assert.deepEqual(calloutHead(METADATA()[1]), { type: 'Mindmap', fold: '+', title: 'Velká písmena', meta: 'SPIDER' }, 'Metadata (2): spelling, fold and metadata as written')
-  assert.deepEqual(calloutHead(VYJEZD()), { type: 'mindmap', fold: '', title: 'Výjezd 2026', meta: null }, 'Výjezd: no `|` → null')
-  assert.deepEqual(calloutHead('> [!mindmap|] Prázdné\n> - a'), { type: 'mindmap', fold: '', title: 'Prázdné', meta: '' }, 'an empty `|` → the empty string')
-  assert.deepEqual(calloutHead('> [!mindmap|spider]-\n> - a'), { type: 'mindmap', fold: '-', title: '', meta: 'spider' }, 'metadata, fold, no title')
-  assert.deepEqual(calloutHead(crlf(PAVOUK())), { type: 'mindmap', fold: '', title: 'Pavouk', meta: 'spider' }, 'CRLF')
+  assert.deepEqual(calloutHead(PAVOUK()), { form: 'obsidian', type: 'mindmap', fold: '', title: 'Pavouk', meta: 'spider' }, 'Pavouk')
+  assert.deepEqual(calloutHead(NEZNAMA()), { form: 'obsidian', type: 'mindmap', fold: '', title: 'Cizí', meta: 'foo' }, 'Neznámé metadata')
+  assert.deepEqual(calloutHead(METADATA()[0]), { form: 'obsidian', type: 'note', fold: '', title: 'Poznámka', meta: 'wide' }, 'Metadata (1): every callout keeps its metadata')
+  assert.deepEqual(calloutHead(METADATA()[1]), { form: 'obsidian', type: 'Mindmap', fold: '+', title: 'Velká písmena', meta: 'SPIDER' }, 'Metadata (2): spelling, fold and metadata as written')
+  assert.deepEqual(calloutHead(VYJEZD()), { form: 'obsidian', type: 'mindmap', fold: '', title: 'Výjezd 2026', meta: null }, 'Výjezd: no `|` → null')
+  assert.deepEqual(calloutHead('> [!mindmap|] Prázdné\n> - a'), { form: 'obsidian', type: 'mindmap', fold: '', title: 'Prázdné', meta: '' }, 'an empty `|` → the empty string')
+  assert.deepEqual(calloutHead('> [!mindmap|spider]-\n> - a'), { form: 'obsidian', type: 'mindmap', fold: '-', title: '', meta: 'spider' }, 'metadata, fold, no title')
+  assert.deepEqual(calloutHead(crlf(PAVOUK())), { form: 'obsidian', type: 'mindmap', fold: '', title: 'Pavouk', meta: 'spider' }, 'CRLF')
   assert.equal(calloutHead('Odstavec.'), null, 'not a callout')
 })
 
@@ -71,7 +71,7 @@ test('fr_fmt_05_ac7_spider_metadata_with_a_body_that_is_not_one_list_is_a_hint',
   assert.deepEqual(kinds('> [!mindmap|spider] T\n> Odstavec.\n'), ['callout'], 'a paragraph body: a hint callout (R90)')
   assert.deepEqual(kinds('> [!mindmap|spider] T\n> - a\n>\n> * b\n'), ['callout'], 'two lists: a hint callout')
   assert.equal(mindmapTree('> [!mindmap|spider] T\n> Odstavec.', 'X'), null, 'no tree for a hint')
-  assert.deepEqual(calloutHead('> [!mindmap|spider] T\n> Odstavec.'), { type: 'mindmap', fold: '', title: 'T', meta: 'spider' }, 'the head still reads the metadata')
+  assert.deepEqual(calloutHead('> [!mindmap|spider] T\n> Odstavec.'), { form: 'obsidian', type: 'mindmap', fold: '', title: 'T', meta: 'spider' }, 'the head still reads the metadata')
   assert.deepEqual(kinds('> [!mindmap|spider] T\n'), ['mindmap'], 'title line only: the empty state (D-765)')
 })
 
