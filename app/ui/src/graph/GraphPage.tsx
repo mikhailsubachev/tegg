@@ -416,7 +416,10 @@ export function GraphPage(p: GraphPageProps) {
   useEffect(() => { hover.cancel(); setRing(null); }, [mode, hover]);
   const onNodePointer = (n: ModelNode, over: boolean) => {
     if (previewRef.current.mode !== 'hover') return;
-    if (over) { cancelHoverGrace(); hover.move(n.key); } else hover.leave(n.key);
+    if (!over) { hover.leave(n.key); return; }
+    if (filtersOpen) return; // AC-51 (6): while the filters are open, a node is only highlighted (as the panel's, AP-970)
+    cancelHoverGrace();
+    hover.move(n.key);
   };
   // R120: a click previews in click mode; in hover and Off, and with ⌘ in every mode, it opens.
   const onNodeClick = (n: ModelNode, el: Element, e: React.MouseEvent) => {
@@ -542,11 +545,18 @@ export function GraphPage(p: GraphPageProps) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || e.defaultPrevented) return;
+      // AC-51 (4): the open filters close first, also with the focus on a node.
+      if (filtersOpen && getCurrent()?.origin !== 'hover') {
+        e.preventDefault();
+        e.stopPropagation();
+        setFiltersOpen(false);
+        filtersBtn.current?.focus();
+        return;
+      }
       // The graph handles its own Esc.
       if ((e.target as Element | null)?.closest?.('svg[role="group"]')) return;
       // Esc hides a hover preview wherever the focus is (AP-941).
-      if (getCurrent()?.origin === 'hover') { e.preventDefault(); hover.cancel(); return; }
-      if (filtersOpen) { e.preventDefault(); setFiltersOpen(false); filtersBtn.current?.focus(); }
+      if (getCurrent()?.origin === 'hover') { e.preventDefault(); hover.cancel(); }
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
@@ -556,6 +566,8 @@ export function GraphPage(p: GraphPageProps) {
     const onDown = (e: PointerEvent) => {
       if (popover.current?.contains(e.target as Node) || filtersBtn.current?.contains(e.target as Node)) return;
       setFiltersOpen(false);
+      // As the panel's (§20.2.2); a control or a field the press focused keeps it.
+      setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) filtersBtn.current?.focus({ preventScroll: true }); }, 0);
     };
     window.addEventListener('pointerdown', onDown, true);
     return () => window.removeEventListener('pointerdown', onDown, true);
@@ -644,7 +656,7 @@ export function GraphPage(p: GraphPageProps) {
         {result && !deleted && hiddenText(result) && <span role="status" className="graph-hidden">{hiddenText(result)}</span>}
         <button type="button" data-command="graph.recenter" className="button" aria-disabled={!selNode || selNode.centre || !selNode.node.path ? 'true' : undefined} onClick={recenter}>{t('graph.recenter')}</button>
       </div>
-      {filtersOpen && !controlsOff && (
+      {filtersOpen && (
         <div ref={popover} role="dialog" aria-modal="false" aria-label={t('graph.filtersButton')} className="graph-filters graph-panel-popover" data-graph-filters-popover=""
           style={{ left: popPos?.left ?? -9999, top: popPos?.top ?? 0, width: POPOVER_W, maxHeight: `calc(100vh - ${(popPos?.top ?? 0) + GAP}px)` }}>
           <GraphFilters {...filterProps} />
