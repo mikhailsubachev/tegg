@@ -11,10 +11,10 @@ import type { EdgeKindDto, GraphEdgeDto, GraphNodeDto, GraphResultDto, GraphWayD
 /** Slice GT (R263): a drawing above LARGE_FROM nodes and one below never keep each other's places, as tiles and dots. */
 export const layoutMode = (m: GraphModel): string => `${m.nodes[0]?.mode ?? 'tile'}${m.nodes.length > LARGE_FROM ? ' large' : ''}`;
 
-/** `objectId` when present, else the sort key (§4): a renamed node keeps its place and its selection. */
 /** Slice GT (R262, D-3141): every view asks `graph_neighbourhood` for at most this many objects. */
 export const GRAPH_DRAWN_MAX = 1000;
 
+/** `objectId` when present, else the sort key (§4): a renamed node keeps its place and its selection. */
 export type NodeKey = string;
 export type SizeStep = 'centre' | 'default' | 'small' | 'medium' | 'large';
 export type ModelNode = {
@@ -115,7 +115,7 @@ export function headingCount(result: GraphResultDto): string {
 }
 /** R109 depth status: `<n> hidden`, or null when the filters removed nothing at this depth (D-976). */
 export function hiddenText(result: GraphResultDto): string | null {
-  return result.hidden > 0 ? t('graph.hidden', { count: result.hidden }) : null;
+  return result.hidden > 0 ? t('graph.hidden', { count: result.hidden }, fmt) : null;
 }
 
 // ------------------------------------------------------------------------------------------------ slice G3
@@ -133,7 +133,7 @@ export function positionOrder(result: GraphResultDto): NodeKey[] {
 export function nodeDescription(node: GraphNodeDto, result: GraphResultDto, types: RelationNames, index: number | null): string {
   const connections = t('graph.connectionsCount', { count: node.degree });
   const vars: Record<string, string> = { connections };
-  if (index !== null) vars.position = t('graph.a11y.position', { index, total: result.nodes.length });
+  if (index !== null) vars.position = t('graph.a11y.position', { index, total: result.nodes.length }, fmt);
   if (node.depth !== 0) vars.relation = connectionPhrase(node, result, types) ?? '';
   const text = t(node.depth === 0 ? 'graph.a11y.centre' : 'graph.a11y.node', vars);
   return index === null ? text.replace(/\s*\{position\}\.?/, '') : text;

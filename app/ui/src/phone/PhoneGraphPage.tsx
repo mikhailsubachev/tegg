@@ -7,7 +7,7 @@ import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import { GraphCanvas, nodeBox, type View } from '../graph/GraphCanvas';
 import { GRAPH_DRAWN_MAX, buildModel, displayTitle, layoutMode, type ModelNode, type NodeKey } from '../graph/graphModel';
-import { drawnOf, layoutAttrs, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from '../graph/layout';
+import { drawnOf, layoutAttrs, fitBoxes, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from '../graph/layout';
 import type { GraphRequestDto, GraphViewStateDto } from '../graph/types';
 import { useGraphQuery } from '../graph/useGraphQuery';
 import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, strings, typesAfterAll, unknownHidden, validDepth } from '../graph/viewState';
@@ -118,7 +118,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const [laidInfo, setLaidInfo] = useState<LayoutInfo | null>(null);
   /** §21.12.8 (D-2992): the picture last laid out. */
   const drawn = useRef<Drawn | null>(null);
-  const boxesOf = (m: NonNullable<typeof model>) => new Map(m.nodes.map((n) => [n.key, nodeBox(n)]));
+  const boxesOf = (m: NonNullable<typeof model>, s: { width: number; height: number }) => fitBoxes(m, s, (n) => nodeBox(n));
   const absolute = (pos: Map<NodeKey, Point>, s: { width: number; height: number }) => {
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of pos) out.set(k, { x: v.x + s.width / 2, y: v.y + s.height / 2 });
@@ -155,15 +155,15 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
     drawn.current = drawnOf(model, out, size, filters);
     setPositions(out);
     setLaidInfo(info);
-    // First paint and a rotation fit the camera (D-3014, D-3026); a depth or filter change keeps it.
-    if (refit) setView(fitCamera(abs, boxesOf(model), size));
+    // First paint and a rotation fit the camera (D-3014, D-3026); a depth or filter change keeps it up to LARGE_FROM nodes.
+    if (refit) setView(fitCamera(abs, boxesOf(model, size), size));
     if (selected && !model.nodes.some((n) => n.key === selected)) setSelected(null);
     requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); markRoute(); }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, size?.width, size?.height]);
 
   // §14.1: the camera hooks.
-  const firstCamera = (): View | null => (model && size && positions.size ? fitCamera(absolute(positions, size), boxesOf(model), size) : null);
+  const firstCamera = (): View | null => (model && size && positions.size ? fitCamera(absolute(positions, size), boxesOf(model, size), size) : null);
   graphHooks.camera = () => (size ? { ...viewRef.current, width: size.width, height: size.height } : null);
   graphHooks.first = firstCamera;
   useEffect(() => () => { graphHooks.camera = null; graphHooks.first = null; }, []);
@@ -323,7 +323,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
         {noLinks && !deleted && <p className="graph-state">{t('graph.noLinks')}</p>}
         {allHidden && !deleted && (
           <div className="graph-state">
-            <p>{t('graph.allHidden.types', { count: result!.hidden })}</p>
+            <p>{t('graph.allHidden.types', { count: result!.hidden }, fmt)}</p>
             <button type="button" data-command="phone.graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>{t('graph.showAllTypes')}</button>
           </div>
         )}

@@ -1,5 +1,7 @@
 # Acceptance Criteria: Local graph, core and full view (v1.0 slice G1)
 
+> **Changed by slice GT (D-3140, D-3141, D-3142).** The cap of 150, `Show all` and tags as dead ends in parts one to six are replaced by part seven.
+
 See [README](README.md) for conventions. Release v1.0 (BRD §11), slice **G1 "Graph core and full view"** (D-919; plan `docs/plans/v1-local-graph-plan.md` §3), the second graph slice after slice P (object previews, [previews.md](previews.md)). G1 builds the neighbourhood query in `tegg-index` (D-911), its d3-force layout (D-913), the full-view route `graph/<path>` (D-914) with the filter column, the canvas and the preview column, the empty, loading, too-many and deleted states, and live updates. The graph only reads: it writes nothing to the vault, ever; its view state is machine-local (`ui-state.json`, D-906). Exit goal: from any object the owner opens its neighbourhood as a full view, filters it by type and connection, and previews and opens what is near it.
 
 **Status: approved, 2026-10-29.** The owner accepted AP-827…AP-850 (end of this file) as proposed: D-970…D-993 (BRD v1.111). Contract: `docs/contracts/v1-graph.md`; ADR 0004 (`docs/adr/0004-graph-layout-d3-force-svg.md`).

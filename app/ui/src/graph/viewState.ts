@@ -19,6 +19,11 @@ export const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x
 export const sizeOn = (v: GraphViewStateDto | undefined): boolean => v?.sizeByLinks !== false;
 export const stemOf = (p: string) => (p.split('/').pop() ?? p).replace(/\.md$/, '');
 export const fmt = (n: number) => new Intl.NumberFormat(region() ?? 'en-US').format(n);
+/** `f` called once per object (slice GT: a pan redraws 1,000 nodes without building their descriptions again). */
+export function once<K extends object, V>(f: (k: K) => V): (k: K) => V {
+  const seen = new Map<K, V>();
+  return (k) => { let v = seen.get(k); if (v === undefined) { v = f(k); seen.set(k, v); } return v; };
+}
 export const reduceMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** `All` / `None` (FR-GRP-02 AC-3): every type of the walk shown or hidden; hidden keys the walk doesn't know are kept

@@ -84,7 +84,7 @@ pub struct GraphRequest {
     /// Type keys, `tag` for tag nodes; unknown keys are ignored (D-977).
     pub hidden_types: Vec<String>,
     // `hidden_kinds` is removed (v1-graph §19.2, D-2845): the walk follows every kind.
-    /// 150 in the full view (D-912); G2 passes 60.
+    /// 1,000 in every local graph view (D-3141).
     pub cap: usize,
     /// D-979: draw the whole walk up to 1,000.
     pub show_all: bool,

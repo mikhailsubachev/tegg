@@ -299,7 +299,7 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
     const narrow = size.width < NARROW_WIDTH;
     const moving = nodes.filter((n) => !n.fixed || n.hub);
     const snap = moving.map((n) => ({ n, x: n.x!, y: n.y! }));
-    fill(nodes, capped, cx, cy);
+    if (!large || !spread(nodes, capped, cx, cy)) fill(nodes, capped, cx, cy);
     clamp(capped);
     const lost = settle(nodes, narrow ? capped : room, cx, cy, ellipse, prefer, large);
     let back = fallback === 'always';
@@ -344,10 +344,20 @@ function keptRing(ring: RingRadii, keys: NodeKey[], at: Map<NodeKey, Point>): Ri
   return { ...ring, rx, ry, slots };
 }
 
-/** Slice GT (§22.4): more than LARGE_FROM nodes with less than TIGHT × AREA_PER_NODE px² each. */
-const TIGHT = 2;
-const marksOnly = (n: number, size: { width: number; height: number }) =>
-  n > LARGE_FROM && size.width * size.height < TIGHT * AREA_PER_NODE * n;
+/** Slice GT (§22.4): whether the names take no room: more than LARGE_FROM nodes with less than TIGHT × AREA_PER_NODE px²
+ *  each, or more than NAMES_UP_TO on any canvas (the search for room for that many names is too slow). */
+const TIGHT = 2, NAMES_UP_TO = 300;
+export const marksOnly = (n: number, size: { width: number; height: number }) =>
+  n > NAMES_UP_TO || (n > LARGE_FROM && size.width * size.height < TIGHT * AREA_PER_NODE * n);
+/** The node boxes a first camera fits: without the names where the layout gave them no room. */
+export function fitBoxes<B extends { lw?: number; lbelow?: number }>(m: GraphModel, size: { width: number; height: number }, box: (n: ModelNode) => B): Map<NodeKey, B> {
+  const bare = marksOnly(m.nodes.length, size);
+  return new Map(m.nodes.map((n) => [n.key, bare ? { ...box(n), lw: 0, lbelow: 0 } : box(n)]));
+}
+/** D-3146: a drawing above LARGE_FROM nodes is laid out fresh after a filter change, as its area follows their number; a
+ *  live update keeps the places. */
+export const keptDrawing = (drawn: Drawn | null | undefined, m: GraphModel, filters: string): Drawn | null =>
+  (drawn && !(m.nodes.length > LARGE_FROM && drawn.filters !== filters) ? drawn : null);
 
 /** Slice GT (R263, D-3143): `layoutWithInfo` on the drawing area of the model's nodes, the positions (and `previous`) in
  *  the canvas's coordinates, about the same centre. Up to LARGE_FROM nodes it is `layoutWithInfo` itself. */
@@ -391,6 +401,23 @@ function fill(nodes: RoomNode[], room: Rect, cx: number, cy: number) {
   side((n) => cx - n.x!, half, cx - room.l, (n, k) => { n.x = cx - (cx - n.x!) * k; });
   side((n) => n.y! - cy, (n) => n.f.bottom + n.f.lbelow, room.b - cy, (n, k) => { n.y = cy + (n.y! - cy) * k; });
   side((n) => cy - n.y!, (n) => n.f.top, cy - room.t, (n, k) => { n.y = cy - (cy - n.y!) * k; });
+}
+
+/** Slice GT (§22.4): a large graph whose forces reach past the room is drawn into the room's ellipse, each free node in its
+ *  own direction and in the order of its distance, with even density, so nothing piles up at the edges. Returns whether
+ *  it did; the hub ring keeps its place. */
+function spread(nodes: RoomNode[], room: Rect, cx: number, cy: number): boolean {
+  const free = nodes.filter((n) => !n.fixed);
+  const within = (n: RoomNode) => n.x! - n.f.w / 2 >= room.l && n.x! + n.f.w / 2 <= room.r && n.y! - n.f.top >= room.t && n.y! + n.f.bottom <= room.b;
+  if (free.every(within)) return false;
+  const half = Math.max(...free.map((n) => n.f.w / 2)), up = Math.max(...free.map((n) => n.f.top)), down = Math.max(...free.map((n) => n.f.bottom));
+  const a = Math.max(1, Math.min(room.r - cx, cx - room.l) - half), b = Math.max(1, Math.min(room.b - cy - down, cy - room.t - up));
+  const at = free.map((n) => ({ n, d: Math.hypot(n.x! - cx, n.y! - cy) })).sort((p, q) => p.d - q.d || p.n.order - q.n.order);
+  at.forEach(({ n, d }, i) => {
+    const k = Math.sqrt((i + 1) / at.length) / (d || 1);
+    n.x = cx + (n.x! - cx) * k * a; n.y = cy + (n.y! - cy) * k * b;
+  });
+  return true;
 }
 
 const CELL = 64;

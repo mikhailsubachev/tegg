@@ -208,7 +208,8 @@ export function GraphCanvas(p: CanvasProps) {
       if (l.getAttribute('data-label-shown') !== String(on)) l.setAttribute('data-label-shown', String(on));
       l.style.visibility = on ? '' : 'hidden';
     }
-  });
+  // A pan moves every box alike, so it keeps the plan (slice GT: 1,000 names aren't measured at each step of a drag).
+  }, [model, positions, view.zoom, ranks, pointed, scale]);
 
   const depthOf = (id: Parameters<typeof sortKey>[0]) => bySort.get(sortKey(id))?.node.depth ?? 99;
   return (

@@ -4,7 +4,7 @@ import { t } from '../i18n/catalog';
 import type { GraphResultDto } from './types';
 import type { NodeKey } from './graphModel';
 import type { Point } from './layout';
-import { LARGE_FROM } from './room';
+import { fmt } from './viewState';
 
 export type PanelState = 'graph' | 'noLinks' | 'allHidden' | 'loading' | 'noFile' | 'deleted';
 /** D-1048: the input of `panelState`. */
@@ -33,17 +33,17 @@ export function panelState(input: PanelStateInput): PanelState | null {
 
 /** `<n> objects · click a node to preview` (R117); per Object preview setting (R128, AP-964 = D-1134). */
 export function footerText(count: number, mode: 'click' | 'hover' | 'off' = 'click'): string {
-  return t(mode === 'hover' ? 'graph.panel.footerHover' : mode === 'off' ? 'graph.panel.footerOff' : 'graph.panel.footer', { count });
+  return t(mode === 'hover' ? 'graph.panel.footerHover' : mode === 'off' ? 'graph.panel.footerOff' : 'graph.panel.footer', { count }, fmt);
 }
 
 /** D-2937 BP-3: below a 288 px panel (a canvas narrower than 260 px) the fill binds the height only: the first-paint
  *  camera fits the height and lets the drawing run past the canvas's sides (pan to see them). */
 export const PANEL_NARROW_CANVAS = 260;
 
-/** D-1031, D-1047: the largest scale in [0.25, 1] at which every node's box (at 100 %), scaled about the canvas centre
+/** D-1031, D-1047: the largest scale in [`least`, 1] (`least` 0.25; LEAST_LARGE for a local graph above LARGE_FROM nodes, R263) at which every node's box (at 100 %), scaled about the canvas centre
  *  (where the centre is pinned), lies inside `size` with `margin`; with `heightOnly` (BP-3) only the vertical extent
  *  counts. */
-export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey, { w: number; top: number; bottom: number; lw?: number; lbelow?: number }>, size: { width: number; height: number }, margin = 12, heightOnly = false): number {
+export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey, { w: number; top: number; bottom: number; lw?: number; lbelow?: number }>, size: { width: number; height: number }, margin = 12, heightOnly = false, least = 0.25): number {
   // Boxes scale with the zoom; a label's `lw` / `lbelow` are screen pixels and don't (R243, D-2884): the largest zoom
   // ≤ 100 % that keeps every node inside the margin, found by bisection (the extent only grows with the zoom).
   const cx = size.width / 2, cy = size.height / 2;
@@ -61,8 +61,7 @@ export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey,
   if (fits(1)) return 1;
   let lo = 0, hi = 1;
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
-  // Slice GT (R263): a graph drawn on a larger area may need less than 25 % to show all of it.
-  return Math.min(1, positions.size > LARGE_FROM ? lo : Math.max(0.25, lo));
+  return Math.min(1, Math.max(least, lo));
 }
 
 // Slice GP (docs/contracts/v1-graph.md §20.2.3; D-2911, D-2917).

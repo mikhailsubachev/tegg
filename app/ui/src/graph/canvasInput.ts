@@ -3,7 +3,7 @@
 // two-finger scroll pans the drawing by (−dx, −dy) screen pixels, as a scrolled page, at any zoom and without a limit; a
 // ⌘- or ctrl-wheel zooms by 1.25^(−deltaY ⁄ 120) around the pointer (a 120 px mouse notch is one × 1.25 step); a
 // WebKit pinch (`gesturestart` / `gesturechange`, `scale` relative to the start) zooms by its scale change around the
-// pointer. Zoom stays within 25–400 % (D-985). Every such event is prevented, so neither the page nor the panel behind
+// pointer. Zoom stays within 25–400 % (D-985), or down to a first fit below 25 % (slice GT, `View.min`). Every such event is prevented, so neither the page nor the panel behind
 // scrolls and WebKit doesn't zoom the page; any wheel over the canvas box also hides a hover preview (AP-941).
 import type { View } from './GraphCanvas';
 import { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './viewState';

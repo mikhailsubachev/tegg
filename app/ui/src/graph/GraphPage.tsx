@@ -21,11 +21,11 @@ import { GRAPH_DRAWN_MAX, buildModel, connectionPhrase, displayTitle, headingCou
 import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
-import { drawnOf, layoutAttrs, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
+import { drawnOf, layoutAttrs, fitBoxes, keptDrawing, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
 import { panelFit } from './panelModel';
-import { GLIDE_MS, LARGE_FROM, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
+import { GLIDE_MS, LARGE_FROM, LEAST_LARGE, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
 import { fitted, installCanvasInput, zoomCentre } from './canvasInput';
-import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
+import { ZOOM_STEP, fmt, nextGraphState, once, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
 import type { GraphRequestDto, GraphViewStateDto, NodeIdDto } from './types';
 import { useGraphQuery } from './useGraphQuery';
 import { PageHeading } from '../phone/PageHeading';
@@ -148,8 +148,8 @@ export function GraphPage(p: GraphPageProps) {
   const model = useMemo(() => (result ? buildModel(result, { sizeByLinks }) : null), [result, sizeByLinks]);
   /** §20.4.5: the first-paint camera, the centre at the canvas's centre (R254's 24 px margin; zoom 1 for a fresh layout). */
   const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
-    const boxes = new Map(m.nodes.map((n) => [n.key, nodeBox(n)]));
-    return fitted({ zoom: panelFit(abs, boxes, s, ROOM_MARGIN.full), panX: 0, panY: 0 });
+    const large = m.nodes.length > LARGE_FROM;
+    return fitted({ zoom: panelFit(abs, fitBoxes(m, s, (n) => nodeBox(n)), s, ROOM_MARGIN.full, false, large ? LEAST_LARGE : undefined), panX: 0, panY: 0 });
   };
   const filterKey = JSON.stringify([hiddenTypes, sizeByLinks]);
   const shownFilters = useRef<string | null>(null);
@@ -175,7 +175,7 @@ export function GraphPage(p: GraphPageProps) {
     // Same centre, depth and mark mode: the nodes that stay keep their place (a filter change or a live update, D-913);
     // a new depth or a first paint: the session's last picture of it, else a fresh layout. CP-3 (D-2882): crossing the
     // 14-node limit lays out fresh, the picture a new open gives.
-    const keep = prev && prev.depth === depth && prev.mode === markMode ? drawn.current : placed.get(key);
+    const keep = keptDrawing(prev && prev.depth === depth && prev.mode === markMode ? drawn.current : placed.get(key), model, filterKey);
     const rel = new Map<NodeKey, Point>();
     if (keep) for (const [k, v] of keep.positions) rel.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
     const { positions: abs, info } = layoutOnArea(model, size, keep ? rel : undefined, { sameDrawing: sameDrawing(keep, model, size, filterKey) });
@@ -496,7 +496,7 @@ export function GraphPage(p: GraphPageProps) {
   });
   const positionIndex = useMemo(() => new Map((result ? positionOrder(result) : []).map((k, i) => [k, i + 1])), [result]);
   const types = useMemo(() => relationNames(chipTypes()), [result]);
-  const describe = (n: ModelNode) => (result ? nodeDescription(n.node, result, types, positionIndex.get(n.key) ?? null) : '');
+  const describe = useMemo(() => once((n: ModelNode) => (result ? nodeDescription(n.node, result, types, positionIndex.get(n.key) ?? null) : '')), [result, types, positionIndex]);
 
   // ------------------------------------------------------------------ view state (D-993)
   // D-2855, D-2930: the stored entry without `view`, `hiddenKinds` and `preset`, then the patch; unknown keys stay.
@@ -652,7 +652,7 @@ export function GraphPage(p: GraphPageProps) {
             {noLinks && <p className="graph-state">{t('graph.noLinks')}</p>}
             {allHidden && (
               <div className="graph-state">
-                <p>{t('graph.allHidden.types', { count: result!.hidden })}</p>
+                <p>{t('graph.allHidden.types', { count: result!.hidden }, fmt)}</p>
                 <button type="button" data-command="graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>
                   {t('graph.showAllTypes')}
                 </button>

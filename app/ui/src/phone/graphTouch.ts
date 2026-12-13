@@ -6,7 +6,7 @@ import { screenExtent, type NodeBox, type View } from '../graph/GraphCanvas';
 import type { NodeKey } from '../graph/graphModel';
 import type { Rect } from '../graph/labels';
 import type { Point } from '../graph/layout';
-import { LARGE_FROM } from '../graph/room';
+import { LARGE_FROM, LEAST_LARGE } from '../graph/room';
 import { ZOOM_MAX, ZOOM_MIN } from '../graph/viewState';
 
 export const TAP_SLOP = 8;
@@ -64,7 +64,7 @@ export function pinchView(start: View, from: readonly [Pt, Pt], to: readonly [Pt
   return { ...v, panX: v.panX + (b.x - a.x), panY: v.panY + (b.y - a.y) };
 }
 
-/** The zoom buttons (§4.3, FR-GRP-01 AC-63): × `f` around the canvas centre, clamped to 25 %…400 %. As `zoomCentre`
+/** The zoom buttons (§4.3, FR-GRP-01 AC-63): × `f` around the canvas centre, clamped to 25 % (or the fit below it, `min`)…400 %. As `zoomCentre`
  *  but without its 4-decimal rounding, so one step is exactly × 1.25 from a fitted (non-round) zoom. */
 export function zoomStep(v: View, f: number, _size: Size): View {
   const z = clamp(v.zoom * f, v.min);
@@ -73,11 +73,11 @@ export function zoomStep(v: View, f: number, _size: Size): View {
 }
 
 /** §4.4 (RT-10, D-3035): `positions` as `layout()` returns them (the canvas centre at `size / 2`); the largest zoom ≤
- *  `max` at which every box fits inside the canvas less `margin` a side, never below ZOOM_MIN; the extent centred. */
+ *  `max` at which every box fits inside the canvas less `margin` a side, never below ZOOM_MIN (LEAST_LARGE above LARGE_FROM nodes, R263); the extent centred. */
 export function fitCamera(positions: Map<NodeKey, Point>, boxes: Map<NodeKey, NodeBox>, size: Size, o: { margin?: number; max?: number } = {}): View {
   const margin = o.margin ?? FIT_MARGIN;
   // Slice GT (R263): a graph drawn on a larger area may need less than 25 % to show all of it.
-  const least = positions.size > LARGE_FROM ? 0.01 : ZOOM_MIN;
+  const least = positions.size > LARGE_FROM ? LEAST_LARGE : ZOOM_MIN;
   const max = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, o.max ?? 1));
   const rel = new Map<NodeKey, Point>();
   for (const [k, p] of positions) rel.set(k, { x: p.x - size.width / 2, y: p.y - size.height / 2 });
