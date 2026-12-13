@@ -158,7 +158,8 @@ Generated from Rust like the other DTOs (architecture §6). No new event.
   path to NFC. Page `app/ui/src/graph/GraphPage.tsx`. Title `Graph · <title>` (`graph.tabTitle`) for the title bar's
   tab and the window. `route-ready:graph/<path>` is written once the first graph (or state) has painted.
 - No right panel on this route (D-988): `Frame` hides it and ⌘\ is a no-op there. Below 960 px of centre-pane width the
-  filter column collapses into a `Filters` popover button and the preview column overlays the canvas.
+  filter column collapses into a `Filters` popover button and the preview column overlays the canvas *(superseded: §20.3.1,
+  §23)*.
 - Opened by `graph.open` (⌘⇧G, palette `Open graph`) from `note/<path>`, `daily/<date>` with a file, `tag/<key>` with
   a Tag file (the winning file's path) and media notes; disabled elsewhere (D-987). Until tabs (D-970) it pushes a
   history entry in the current view.
@@ -1484,7 +1485,7 @@ Every name is a catalog string (§20.8). Order inside `.graph-panel-toolbar`: th
 
 `data-command` values on the stepper's buttons are control ids, not registry ids (FR-UX-03 AC-8 needs a non-empty
 `data-command` on every control; `graph.type`, `graph.types.all` are the same kind). `graph.filters` is reused: the full
-view's narrow `Filters` button already carries it, and the panel never shows on `graph/<path>` (D-988).
+view's `Filters` button already carries it (at every width since §23), and the panel never shows on `graph/<path>` (D-988).
 
 #### 20.2.2 Behaviour
 
@@ -1536,7 +1537,8 @@ note). The phone's sheet passes no variant and keeps its `Depth` group and its n
 - `GraphPage.tsx` renders no preview column: `columnEl`, `.graph-preview-column`, `.graph-overlay`,
   `.graph-preview-host`, the empty texts, `pendingShow`, the narrow "keep the selected node left of the overlay"
   effect and the `columnBox` area listeners go. No `complementary` named `Preview` exists at any width.
-- `.graph-body` is the filter column (`aside.graph-filters.side`, `complementary` `Graph filters`, unchanged) then
+- *(The filter column and the 960 px rule: superseded by §23.)* `.graph-body` is the filter column
+  (`aside.graph-filters.side`, `complementary` `Graph filters`, unchanged) then
   `.graph-canvas-wrap` to the page's content edge: the page keeps its 20 px side padding (D-2937 BP-8); below 960 px of
   page width the column hides and `Filters` opens it as a popover (D-988, unchanged). The canvas box `.graph-canvas` gets
   `data-graph-canvas` (the phone's canvas has it already) and `data-preview-side="beside"`; it fills the window's height
@@ -2655,3 +2657,18 @@ is removed rather than left empty.
    camera again when either drawing is above `LARGE_FROM` (D-3146).
 6. **Fake core.** `app/ui/test/fake-graph.ts` follows 1.
 7. **Performance.** `graph-ready` marks every drawn result once, as now.
+
+## 23. The full view's filters behind `Filters` (D-3155)
+
+Replaces the filter column of §4, §15 and §20.3.1 (`aside.graph-filters.side`) and the 960 px switch (D-988).
+
+- `graph/FilterButton.tsx` is the button of §20.2.1 (`data-graph-filters-button`, the pill, the chevron), used by
+  `GraphPanel.tsx` and `GraphPage.tsx`. In the full view it follows the `Depth` group.
+- The full view's popover is `div[role="dialog"][aria-label="Filters"][data-graph-filters-popover]`, 268 px wide, 8 px under
+  the button, inside the window; it holds `GraphFilters` without the panel's note. Opening puts the focus on `All`.
+  `Filter types` in the cap's banner opens it.
+- `aria-disabled` without links and for a deleted object; the popover closes when it turns so, and a focus inside it goes to
+  the button.
+- Esc closes it first wherever the focus is, also on a node. A pointer-down outside closes it; the focus goes to the button
+  unless the press focused something else. While it is open, resting on a node opens no preview (AP-970).
+- Open or closed is never stored: the filters are closed whenever the page opens.

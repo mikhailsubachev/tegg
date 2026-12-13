@@ -11,7 +11,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   CUT, P, VAULT_PATH, banner, canvas, checked, click, clickEmpty, clickNode, closestGap, depthBtn, drawn, drawnEdges,
-  edgeInfos, eventually, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants,
+  edgeInfos, eventually, closeFilters, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants,
   labelOf, main, markBox, markBoxes, must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, pauseClock, pointAt,
   presetsText, presetsVault, ringAnimations, ringCentre, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3,
   uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, lastGraphResult, layoutInPage, layoutSizeOf, type MarkBox,
@@ -199,7 +199,9 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap_hub', async ({ page, brows
   // 100 % (D-2897, BP-6): the zoom steps above end at 195 %, where the hub's labels have room; three steps out return.
   for (let i = 0; i < 3; i++) await click(zoomOut(p2), 'zoom out to 100 %');
   await sleep(200);
-  const hidden = (await graphLabels(p2)).find((l) => l.shown === 'false');
+  // D-3155: without the filter column the canvas is wider, so every label may have room at 100 %: zoom out until one hasn't.
+  let hidden = (await graphLabels(p2)).find((l) => l.shown === 'false');
+  for (let i = 0; i < 4 && !hidden; i++) { await click(zoomOut(p2), 'zoom out'); await sleep(200); hidden = (await graphLabels(p2)).find((l) => l.shown === 'false'); }
   assert.ok(hidden, 'setup: a hidden label at depth 2');
   const before = (await graphLabels(p2)).filter((l) => l.shown === 'true').map((l) => l.k).sort();
   await pointAt(p2, hidden!.k);
@@ -496,7 +498,7 @@ test('fr_grp_03_ac10_highlight_in_the_accent_rest_at_a_quarter_hover', async ({ 
 
 test('fr_grp_02_ac36_no_connection_toggles', async ({ page }) => {
   await openGraph(page, P.plan, FX);
-  const col = await must(filters(page), 'the filter column');
+  const col = await must(filters(page), 'the Filters popover');
   const order = await col.evaluate((c) => ([...c.querySelectorAll('[data-graph-preset], fieldset, [role="group"], input[type="checkbox"], [role="checkbox"]')] as HTMLElement[])
     .filter((e) => !e.parentElement?.closest('fieldset, [role="group"]'))
     .map((e) => (e.getAttribute('aria-label') ?? e.querySelector('legend')?.textContent ?? e.closest('label')?.textContent ?? e.getAttribute('data-graph-preset') ?? '').trim()));
@@ -506,6 +508,7 @@ test('fr_grp_02_ac36_no_connection_toggles', async ({ page }) => {
   assert.equal(await col.locator('[data-graph-preset]').count() + await page.getByRole('button', { name: /^Preset: / }).count(), 0, '(1) no preset control');
   for (const n of ['Links', 'Relations', 'Embeds']) assert.equal(await page.getByRole('checkbox', { name: n, exact: true }).count(), 0, `(1) no ${n} checkbox`);
   assert.equal(await page.getByRole('checkbox', { name: /^Tags\b/ }).count(), 1, '(1) the only tags checkbox is the Tags type row');
+  await closeFilters(page);
   await page.setViewportSize({ width: 800, height: 500 });
   await click(filtersBtn(page), 'Filters');
   await must(typesGroup(page), '(2) the Filters popover');

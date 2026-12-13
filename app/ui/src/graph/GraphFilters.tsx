@@ -18,9 +18,8 @@ export type FilterProps = {
   onSize: (on: boolean) => void;
   /** `All`: the panel's popover puts the focus there when it opens (D-2931). */
   allRef?: React.RefObject<HTMLButtonElement | null>;
-  /** `column` (the full view's filter column and its narrow popover) or `popover` (the panel's `Filters`: the note last,
-   *  slice GP §20.2.4). */
-  variant?: 'column' | 'popover';
+  /** `popover`: the panel's `Filters`, with its note last (§20.2.4); without it the full view's and the phone's (D-3155). */
+  variant?: 'popover';
   /** Slice AND-5a (android-graph §10.2): `phone.graph` gives `All`, `None`, the type rows (`:<key>`) and `Size nodes by
    *  links` the phone's ids; default `graph` (today's ids). */
   commandPrefix?: 'graph' | 'phone.graph';

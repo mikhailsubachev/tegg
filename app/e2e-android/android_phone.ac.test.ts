@@ -74,6 +74,8 @@ async function textBoxes(v: WebView): Promise<{ what: string; left: number; top:
       const role = e.getAttribute('role') || ({ BUTTON: 'button', A: 'link', H1: 'heading', H2: 'heading', INPUT: 'textbox' })[e.tagName] || '';
       const own = [...e.childNodes].some((c) => c.nodeType === 3 && c.textContent.trim());
       if (!own && !ROLE.test(role)) continue;
+      // Text for screen readers only is a clipped 1 px box: nothing of it shows.
+      if (e.closest('.visually-hidden')) continue;
       const r = e.getBoundingClientRect();
       // Clipped by every ancestor that clips (a scroller shows only what is inside it; AC-Test-Change, approved by
       // the owner, as D-2450 at L5p).
@@ -217,8 +219,8 @@ test('fr_ux_04_ac7_rotation_keeps_the_place', async () => {
   const before = fileState(vault);
   const { pid, v } = await launchPhone(vault, { TEGG_ROUTE: `note/${DLOUHA}` }, views);
   await titleIs(v, 'Dlouhá poznámka');
-  await v.eval(`(() => { const m = [...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0); const h = [...m.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((x) => x.innerText.trim() === 'Druhá kapitola'); m.scrollTop += h.getBoundingClientRect().top - m.getBoundingClientRect().top; return true; })()`);
-  const first = () => v.eval<string>(`(() => { const m = [...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0); const t = m.getBoundingClientRect().top; const b = [...m.querySelectorAll('p, h1, h2, h3, h4, h5, h6')].find((x) => x.getBoundingClientRect().bottom > t + 2); return b ? b.innerText.trim().slice(0, 30) : ''; })()`);
+  await v.eval(`(() => { const m = document.querySelector('section[data-note-panel="note"]'); const h = [...m.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((x) => x.innerText.trim() === 'Druhá kapitola'); m.scrollTop += h.getBoundingClientRect().top - m.getBoundingClientRect().top; return true; })()`);
+  const first = () => v.eval<string>(`(() => { const m = document.querySelector('section[data-note-panel="note"]'); const t = m.getBoundingClientRect().top; const b = [...m.querySelectorAll('p, h1, h2, h3, h4, h5, h6')].find((x) => x.getBoundingClientRect().bottom > t + 2); return b ? b.innerText.trim().slice(0, 30) : ''; })()`);
   assert.match(await first(), /^Druhá kapitola/, 'setup: Druhá kapitola first');
   const ok = (b: string) => /^(Druhá kapitola|Další odstavec 1:|Odstavec 40:)/.test(b);
   for (const turn of [1, 0] as const) {
@@ -632,8 +634,8 @@ test('fr_ux_08_ac29_system_font_size', async () => {
       const o = await w.eval<{ sw: number; iw: number }>(`({ sw: document.scrollingElement.scrollWidth, iw: innerWidth })`);
       assert.equal(o.sw, o.iw, `${s}, ${r}: no sideways page scroll`);
       const labels = await w.eval<{ ok: boolean; lines: number }[]>(`[...document.querySelectorAll('${FRAME} .phone-tab-label')].map((l) => ({ ok: l.scrollWidth <= l.clientWidth, lines: Math.round(l.getBoundingClientRect().height / parseFloat(getComputedStyle(l).lineHeight || '16')) }))`);
-      // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): five labels.
-      assert.ok(labels.length === 5 && labels.every((l) => l.ok && l.lines <= 2), `${s}, ${r}: each bottom-bar label is shown whole, in at most two lines (${JSON.stringify(labels)})`);
+      // Slice AND-6 (D-3041): four labels, without Graph.
+      assert.ok(labels.length === 4 && labels.every((l) => l.ok && l.lines <= 2), `${s}, ${r}: each bottom-bar label is shown whole, in at most two lines (${JSON.stringify(labels)})`);
     }
   }
   fontScale(1);
@@ -678,8 +680,11 @@ test('nfr_sec_01_ac4_external_links_leave_through_the_system', async () => {
   assert.equal(await route(v), 'Odkazy ven', 'the route is unchanged');
   mark = logcatMark();
   assert.ok(await tapLink('mailto:eva@example.org') || await tapLink('eva@example.org'), 'the mailto link');
-  await sleep(2000);
-  assert.ok(logcatSince(mark, /START u0 \{act=android\.intent\.action\.(VIEW|SENDTO)[^}]*dat=mailto:/).length > 0, 'mailto:eva@example.org starts a VIEW intent for it');
+  // The mail app can take longer than 2 s to start on the emulator.
+  const mail = await eventually(async () => logcatSince(mark, /START u0 \{act=android\.intent\.action\.(VIEW|SENDTO)[^}]*dat=mailto:/), (l) => l.length > 0, 10_000, 500);
+  assert.ok(mail.length > 0, 'mailto:eva@example.org starts a VIEW intent for it');
+  // Gmail's welcome screen stays above Tegg on a fresh emulator: it is closed, as a user leaving it.
+  sh('am force-stop com.google.android.gm', false);
   resume(TEST_ID);
   await sleep(1000);
   for (const text of ['skript', 'soubor']) {

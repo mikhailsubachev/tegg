@@ -114,6 +114,7 @@ test('fr_grp_02_ac10_panel_and_full_view_state_are_separate', { timeout: 300_000
     await (await need(d, 'Open full view (⇧⌘G)', 3000)).click(); // AP-896: the shortcut as the registry renders it
     assert.ok(await waitRoute(c.log, graphRoute(PLAN), 5000), 'the full view');
     // Slice GR-1 (D-2831): no kinds; the full view hides Pages, the panel keeps Tags only.
+    await popover(d); // D-3155: the full view's filters are behind the same button
     await (await needStarting(d, 'Types', 'Pages')).click();
     assert.ok(await waitFor(() => JSON.stringify(graphStateOf(c.sup, c.vault, 'full')?.hiddenTypes) === '["page"]', 3000), 'graph.full.hiddenTypes ["page"]');
     assert.equal(JSON.stringify(graphStateOf(c.sup, c.vault, 'panel')?.hiddenTypes), '["tag"]', 'graph.panel keeps its types');
@@ -123,6 +124,7 @@ test('fr_grp_02_ac10_panel_and_full_view_state_are_separate', { timeout: 300_000
     await quit(c);
     d = await launchOn(c, graphRoute(PLAN));
     assert.ok(await textShown(d, '1 hidden', 5000), 'the full view with its own filters (Tags visible, Pages off: Shrnutí hidden, scenario g)');
+    await popover(d);
     const pages = await needStarting(d, 'Types', 'Pages', 5000);
     assert.equal(String(await pages.getAttribute('value')), '0', 'and Pages still off there after the relaunch');
   } finally { await cleanupGraph(c); }

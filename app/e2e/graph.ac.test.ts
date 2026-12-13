@@ -169,6 +169,7 @@ test('fr_grp_02_ac5_filters_remembered_per_view_and_vault', { timeout: 300_000 }
   try {
     const d = await launch(c, graphRoute(PLAN));
     assert.ok(await textShown(d, '10 objects', 3000), 'Plán\'s graph');
+    await (await need(d, 'Filters', 3000)).click(); // D-3155: the full view's filters are behind the button
     await (await needStarting(d, 'Types', 'Tags')).click();
     assert.ok(await textShown(d, '2 hidden', 3000), 'Tags off: `2 hidden`');
     // Slice GR-1 (D-2831, D-2845): no Connections group; types are the only filter.
@@ -200,14 +201,17 @@ test('fr_syn_06_ac38_graph_tour_writes_nothing', { timeout: 900_000 }, async () 
     const uiBefore = lstatSync(join(c.sup, 'ui-state.json')).ino;
     const d = await launch(c, graphRoute(PLAN));
     for (const n of ['2', '3', '1']) await (await needInGroup(d, 'Depth', n)).click();
+    await (await need(d, 'Filters', 3000)).click(); // D-3155: the full view's filters are behind the button
     for (const t of ['Pages', 'Tasks', 'Quick Notes', 'Daily Notes', 'Cesty', 'Osoby', 'Projekty', 'Schůzky', 'Images', 'PDFs', 'Tags', 'recept']) {
       await (await needStarting(d, 'Types', t)).click();
       await (await needStarting(d, 'Types', t)).click();
     }
     await (await needInGroup(d, 'Types', 'None')).click();
     await (await need(d, 'Show all types')).click();
+    await (await need(d, 'Filters', 3000)).click(); // the click on the canvas closed them
     await (await needInGroup(d, 'Types', 'All')).click();
     await (await need(d, 'Size nodes by links')).click();
+    press('escape');
     for (const z of ['Zoom in', 'Zoom out', 'Fit to screen']) await (await need(d, z)).click();
     for (const node of ['Rozpočet 2027, Projekt', '#Účty, Tag', '#nápad, Tag', '2026-10-07, Daily Note', 'Graf výdajů, Image']) {
       await (await need(d, node)).click();

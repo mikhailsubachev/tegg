@@ -16,6 +16,11 @@ process.on('exit', appiumDown);
 
 const enforce = process.env.TEGG_PERF_REF === '1';
 const TARGET_MS = 1500;
+/** The capped line, with the thousands separator of this Mac's region (`1,000` in en-US, `1 000` in en-CZ). */
+async function cappedShown(d: Parameters<typeof textShown>[0]): Promise<boolean> {
+  for (const s of [',', '\u00a0', '\u202f', ' ', '.', '’']) if (await textShown(d, `Showing 1${s}000 of 1${s}361`, 1000)) return true;
+  return false;
+}
 const ROZCESTNIK = 'Pages/Hub/Rozcestník.md';
 
 for (const view of ['full view', 'panel'] as const) {
@@ -39,7 +44,7 @@ for (const view of ['full view', 'panel'] as const) {
       const times: number[] = [];
       for (let i = 0; i < 20; i++) {
         times.push(await go(3));
-        if (i === 0) assert.ok(await textShown(d, 'Showing 1,000 of 1,361', 5000), `${view}: 1,000 of 1,361 are drawn`);
+        if (i === 0) assert.ok(await cappedShown(d), `${view}: 1,000 of 1,361 are drawn`);
         await go(2);
       }
       const line = `NFR-PERF-11 AC-8 (2): ${view}, Rozcestník at depth 3, graph-request → graph-ready p95 ${p95(times).toFixed(0)} ms of 20 runs (${times.map((t) => t.toFixed(0)).join(', ')} ms)`;

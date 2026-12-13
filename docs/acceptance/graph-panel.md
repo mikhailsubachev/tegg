@@ -125,7 +125,7 @@ Accessible names are catalog strings (R117) except titles, type names and tag na
 
 ### NFR-PERF-11 The panel (AC-1, AC-2 in graph.md)
 
-- **AC-3** **Panel benchmark (D-912, D-986; D-1043).** On the reference machine and vault, with the panel on Graph, from `perfMark('graph-request')` (a depth click in the popover) to `perfMark('graph-ready')`, for depth 2 around the reference vault's object with the highest vault-wide degree whose depth-2 total is at most 60 (found by the bench from the files), p95 of 20 runs is under **225 ms**; report-only before the v1.0 release gate, enforced at it (as D-940). The Too many state for the highest-degree object is reported too (no layout). *(L6 benchmark, `app/e2e/nfr_perf_11_graph_panel.ac.test.ts`, outside the push run)* Test: `nfr_perf_11_ac3_panel_depth_two_under_225_ms`
+- **AC-3** **Panel benchmark (D-912, D-986; D-1043).** On the reference machine and vault, with the panel on Graph, from `perfMark('graph-request')` (a depth click in the popover) to `perfMark('graph-ready')`, for depth 2 around the reference vault's object with the highest vault-wide degree whose depth-2 total is at most 150 *(was 60, D-3156)* (found by the bench from the files), p95 of 20 runs is under **225 ms**; report-only before the v1.0 release gate, enforced at it (as D-940). The Too many state for the highest-degree object is reported too (no layout). *(L6 benchmark, `app/e2e/nfr_perf_11_graph_panel.ac.test.ts`, outside the push run)* Test: `nfr_perf_11_ac3_panel_depth_two_under_225_ms`
 
 ### FR-SYN-06 No writes from the panel graph (slice G2)
 

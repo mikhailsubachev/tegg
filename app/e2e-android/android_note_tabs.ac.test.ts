@@ -232,7 +232,7 @@ test('fr_grp_03_ac15_tap_in_the_graph_tab', async () => {
   await tapNode(v, P.rozpocet);
   assert.ok(await v.waitFor('aside[aria-label="Preview"]', 5000), 'the preview sheet');
   const from = ipcLog().length;
-  await v.click('aside[aria-label="Preview"] [data-command="graph.open"], aside[aria-label="Preview"] button[aria-label="Open"]');
+  await v.click('aside[aria-label="Preview"] [data-command="phone.graph.open"]');
   assert.ok(await routeIs(v, `note/${P.rozpocet}`), 'Open opens Rozpočet 2027');
   assert.ok(await selectedIs(v, 'note'), 'with Note selected');
   assert.equal(count('nav_opened', from), 1, 'one nav_opened');
@@ -250,6 +250,8 @@ test('fr_nav_03_ac21_back_with_tabs', async () => {
   const vault = pushLinks();
   const before = fileState(vault);
   const v = await openRoute(vault, 'inbox');
+  // A page opened before the landing replaces it (D-3121): Inbox shows first, so it is the entry the last Back shows.
+  assert.ok(await routeIs(v, 'inbox'), 'setup: the Inbox shows');
   await openFromSearch(v, 'Cíl');
   await needTabs(v, 'Cíl');
   await clickTab(v, 'links');
@@ -265,7 +267,7 @@ test('fr_nav_03_ac21_back_with_tabs', async () => {
   assert.ok(await selectedIs(v, 'links'), 'Back 2: Links');
   assert.equal((await noteTab(v))?.links, 'backlinks', 'Back 2: › Backlinks');
   const at = await eventually(() => panelScroll(v, 'links'), (y) => Math.abs(y - pos) <= 1, 1000);
-  assert.ok(Math.abs(at - pos) <= 1, 'Back 2: its scroll position');
+  assert.ok(Math.abs(at - pos) <= 1, `Back 2: its scroll position (${pos}, got ${at})`);
   edgeBack();
   assert.ok(await selectedIs(v, 'note'), 'Back 3 (edge gesture): the Note tab');
   assert.ok(await shownH1Is(v, 'Cíl'), 'Back 3: still on Cíl');
@@ -287,13 +289,11 @@ test('ar_03_ac19_related_on_android_and_no_last_note', async () => {
   // an existing last-note.json is left as it is
   runAs(TEST_ID, `mkdir -p files && printf '%s' '{"path":"Pages/Souhvězdí.md","id":null}' > files/last-note.json`);
   const lastBefore = runAs(TEST_ID, 'sha256sum files/last-note.json', false);
-  const rel = await v.invoke<any>('index_related', { path: 'Pages/Rozpočet na offsite 2027.md', showLinked: false });
-  const items = Array.isArray(rel) ? rel : rel?.items ?? rel?.entries ?? [];
-  assert.equal(items.length, 2, 'index_related answers Rozpočet\'s 2 entries (positive control)');
+  const rel = await v.invoke<{ ok: boolean; v?: { entries: unknown[] } }>('index_related', { path: 'Pages/Rozpočet na offsite 2027.md', showLinked: false });
+  assert.ok(rel.ok, `index_related: ${JSON.stringify(rel)}`);
+  assert.equal(rel.v?.entries.length, 2, 'index_related answers Rozpočet\'s 2 entries (positive control)');
   for (const cmd of ['graph_among', 'trash_empty']) {
-    let failed = false;
-    try { await v.invoke(cmd, {}); } catch { failed = true; }
-    assert.ok(failed, `${cmd} returns an error`);
+    assert.equal((await v.invoke<{ ok: boolean }>(cmd, {})).ok, false, `${cmd} returns an error`);
   }
   assert.equal(pidOf(TEST_ID), pid, 'same pid');
   assert.deepEqual(fileState(vault), before, 'vault untouched');
@@ -313,7 +313,8 @@ test('fr_ux_08_ac44_tabs_on_the_device', async () => {
   await needTabs(v, 'Cíl');
   await sleep(800);
   const node = (xml: string, name: string) => new RegExp(`<node[^>]*(?:text|content-desc)="${name}"[^>]*>`).exec(xml)?.[0] ?? '';
-  let xml = uiDump();
+  // The WebView builds its accessibility tree lazily: the first dump can be empty (as FR-UX-08 AC-28).
+  let xml = await eventually(async () => uiDump(), (d) => !!node(d, 'Back'), 15_000, 300);
   for (const n of ['Back', 'More actions', 'Menu', 'Search', 'New', 'Today']) assert.ok(node(xml, n), `the dump lists ${n}`);
   for (const n of ['Menu', 'Search', 'New', 'Today']) assert.match(node(xml, n), /enabled="true"/, `${n} is enabled`);
   assert.equal(node(xml, 'Graph') && /bottom|nav/i.test(node(xml, 'Graph')) ? 'bar' : 'tab', 'tab', 'Graph is a tab, not a bar item');

@@ -1278,9 +1278,6 @@ button.tag-tile { cursor: pointer; }
 .preview-body .read-view .chip .icon { vertical-align: -2px; margin-right: 3px; }
 
 /* Slice G1, the local graph's full view (graph.md R109…R113; boards Graph, GraphStates, GraphDetails A). */
-.graph-page { container-type: inline-size; }
-@container (min-width: 920px) { .graph-filters-btn { display: none; } }
-@container (max-width: 919.98px) { .graph-filters.side { display: none; } }
 .graph-page { display: flex; flex-direction: column; height: 100%; min-height: 0; padding: 16px 20px 12px; box-sizing: border-box; gap: 10px; }
 .graph-heading { font-size: 18px; font-weight: 650; margin: 0; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .graph-centre-chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 12px; background: var(--hover); }
@@ -1295,7 +1292,6 @@ button.tag-tile { cursor: pointer; }
 .graph-banner-actions { display: inline-flex; gap: 10px; }
 .graph-body { flex: 1; min-height: 0; display: flex; gap: 12px; position: relative; }
 .graph-filters { width: 220px; flex: none; overflow: auto; font-size: 13px; color: var(--text); }
-.graph-filters.popover { position: absolute; z-index: 20; right: 0; top: 0; max-height: 100%; background: var(--pop); border: 1px solid var(--border); border-radius: 8px; padding: 8px 12px; }
 .graph-fieldset { border: 0; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .graph-fieldset legend { font-weight: 600; color: var(--muted); font-size: 12px; margin-bottom: 4px; padding: 0; }
 .graph-all-none { display: flex; gap: 8px; margin-bottom: 2px; }
@@ -1367,7 +1363,6 @@ button.tag-tile { cursor: pointer; }
 
 /* Slice G3 (graph.md R119…R122; boards Graph B8, B9, GraphDetails B, C, D): the focus ring and the hover ring (slice GP
    removed the preset control, D-2913). */
-.graph-filters.side { order: 0; }
 .graph-canvas-wrap { order: 1; }
 .graph-focus-ring { fill: none; stroke: var(--focus); stroke-width: 2.5; display: none; pointer-events: none; }
 .graph-svg:not([data-pointer]) .graph-node:focus-visible .graph-focus-ring, .graph-svg:not([data-pointer]) .graph-node[data-focus-held] .graph-focus-ring { display: inline; }
