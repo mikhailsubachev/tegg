@@ -75,18 +75,21 @@ test('fr_edt_07_ac27_properties_tab_rows_and_icons', async ({ browser }) => {
   assert.ok(rows.length > 0, 'the list Properties has rows');
   assert.equal(rows[0].key, 'type', 'the first row is Type');
   assert.match(rows[0].value, /Výlet/, 'Type shows Výlet');
-  assert.equal(rows[0].icon, 'map', 'Type shows the type\'s map icon');
+  // Slice NH (docs/acceptance/note-header.md FR-EDT-07 AC-31, D-3301): the row's own icon is `shapes`, the type's is in its
+  // value chip, and a property without an icon of its own shows its kind's
+  assert.equal(rows[0].icon, 'shapes', 'the Type row starts with the shapes icon');
+  assert.equal(await propRow(page, 'type').locator('[data-row-value] svg[data-icon="map"]').count(), 1, 'Type shows the type\'s map icon in its value');
   const want = await desktopRows(browser, `note/${T.snezka}`);
   const got = rows.slice(1).map((r) => ({ label: r.label, value: r.value, icon: r.icon }));
   assert.deepEqual(got.map((r) => r.label), want.map((r) => r.label), 'the same rows as the desktop panel, in its order');
   assert.deepEqual(got.map((r) => r.value), want.map((r) => r.value), 'the same displayed values as the desktop panel');
-  assert.deepEqual(got.map((r) => r.icon), want.map((r) => r.icon), 'the same icon per row as the desktop panel');
   const labels = got.map((r) => r.label);
   // the labels are the attributes' names in cards/.tegg/types/výlet.yml (`Stav`, …; D-3065)
   for (const l of ['Stav', 'Náročnost', 'Kraj', 'Vybavení', 'Délka v km', 'Termín', 'Odkaz', 'Průvodce', 'Poznámka', 'Tags', 'Created', 'Modified']) assert.ok(labels.includes(l), `the row ${l}`);
   const iconOf = (l: string) => got.find((r) => r.label === l)?.icon ?? null;
   assert.deepEqual([iconOf('Stav'), iconOf('Kraj'), iconOf('Vybavení'), iconOf('Termín'), iconOf('Odkaz')], ['circle-dot', 'map-pin', 'backpack', 'calendar', 'link'], 'rows with icon: start with that icon');
-  assert.deepEqual([iconOf('Náročnost'), iconOf('Průvodce'), iconOf('Poznámka')], [null, null, null], 'Náročnost, Průvodce, Poznámka have no icon');
+  assert.deepEqual([iconOf('Náročnost'), iconOf('Délka v km'), iconOf('Průvodce'), iconOf('Poznámka')], ['circle-dot', 'hash', 'link-2', 'align-left'], 'rows without a known icon: show their kind\'s icon');
+  assert.deepEqual(got.filter((r) => !r.icon).map((r) => r.label), [], 'every row has an icon');
   const hiddenIcons = await propsList(page).locator('li svg:not([aria-hidden="true"])').count();
   assert.equal(hiddenIcons, 0, 'every icon is aria-hidden');
   assert.deepEqual(rows.filter((r) => r.name !== r.label && r.key !== 'type').map((r) => r.key), [], 'a row\'s accessible name is its label');

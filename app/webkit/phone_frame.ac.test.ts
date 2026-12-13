@@ -236,7 +236,8 @@ test('fr_ux_04_ac4_keyboard_never_hides_the_field', async ({ page }) => {
 const ROLES_48 = new Set(['button', 'link', 'tab', 'menuitem', 'menuitemradio', 'checkbox', 'radio', 'switch', 'option']);
 async function targetsOk(page: Page, how: string, scope?: ReturnType<Page['locator']>) {
   const all = (await controls(page, scope)).filter((c) => !c.inert);
-  const small = all.filter((c) => ROLES_48.has(c.role) && !c.exempt && (c.hitW < 48 || c.hitH < 48))
+  // Slice NH (docs/acceptance/note-header.md, D-3300): a checklist item's box follows FR-UX-04 AC-24 instead.
+  const small = all.filter((c) => ROLES_48.has(c.role) && !c.exempt && !c.checklist && (c.hitW < 48 || c.hitH < 48))
     .map((c) => `${c.role} "${c.name.slice(0, 30)}" ${Math.round(c.hitW)}×${Math.round(c.hitH)}`);
   assert.deepEqual(small, [], `${how}: every control has a 48 × 48 hit area`);
   const exempt = all.filter((c) => c.exempt);

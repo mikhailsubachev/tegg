@@ -384,6 +384,7 @@
 | v1.453  | 2026-12-13 | Slice SM-1 red tests: changed tests D-3170, readings D-3171…D-3183 |
 | v1.454  | 2026-12-13 | Slice SM-1 build points D-3184…D-3191; QA review `qa/reviews/slice-sm1-build.md` |                             
 | v1.455  | 2026-12-13 | The SM-1 speed test's Daily Notes have dates: D-3192 |
+| v1.480  | 2026-12-13 | Slice NH plan accepted (`docs/plans/nh-note-header-plan.md`: tags under the title, Created and Modified in `⋯`, optional Aliases and Source, phone fixes): AP-2620…AP-2627 → D-3300…D-3307. v1.456…v1.479 are left to slice SM |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3068,6 +3069,14 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3190 | Bold text that looks like a label (owner, 2026-12-13: "Accept all"; slice SM-1 build) | A quote that starts with a bold `Note` or `Todo: x`, or a bold `Mindmap` above a list, typed in the editor stays what it looks like: its bold is written `__Note__` instead of `**Note**`. Callouts and mindmaps are made from the menu. Without this the note couldn't be saved. |
 | D-3191 | Converting a labelled callout to an object (owner, 2026-12-13: "Accept all"; slice SM-1 build) | Works as for `> [!note]` (D-532): the first line of text is the title, and the callout's own title stays in the body. |
 | D-3192 | The speed test's Daily Notes (FR-FMT-14 AC-15) (owner, 2026-12-13: "Approve"; slice SM-1 build) | The test gives the generated vault's Daily Notes the `date` real ones have. Without it `[[2026-01-01]]` leads nowhere, while a link by path finds the file. What it checks is unchanged. |
+| D-3300 | Checklist rows on the phone (AP-2620, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | Checklist rows are as close as bulleted rows. The box's tap area is 48 px wide and as tall as its row, and never reaches a neighbouring row. Amends FR-UX-04 AC-11 and D-2418 for checklists only. |
+| D-3301 | Property icons on the phone (AP-2621, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | On the phone's Properties tab a property without a chosen icon shows the icon of its kind. The Mac's panel is unchanged. Amends D-3064. |
+| D-3302 | Editing a property on the phone (AP-2622, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | Select, Multi-select, relation and date open a sheet (board `MobileGraph` P3); text, number, URL and e-mail are edited in the row. |
+| D-3303 | Where the tags row shows (AP-2623, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | Under the title of every object with a file, Daily Notes, Images and PDFs included, and of a new unsaved object. A read-only note shows its tags without `+`, and no row when it has none. Inline `#tags` stay in the text. |
+| D-3304 | Hidden Tags, Created and Modified (AP-2624, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | `hidden:` no longer applies to these three: they leave the `Hidden properties` list, and their keys stay in the type file and are ignored. Amends FR-TYP-17 and D-316. |
+| D-3305 | Removing Aliases or Source from a type (AP-2625, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | As for any property (D-807): the dialog shows how many notes have a value, a backup is made, then the values are removed. |
+| D-3306 | Where Aliases and Source start out absent (AP-2626, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | In types created from this version on and in every type of a new vault, except Source on Task, which `Turn into object` writes. Existing vaults keep both on every type until the user removes them; the update writes nothing. Amends FR-TYP-08. |
+| D-3307 | A value of Aliases or Source its type doesn't have (AP-2627, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | Shown read-only under `Other properties`, as any unknown key; never removed. |
 
 ---
 

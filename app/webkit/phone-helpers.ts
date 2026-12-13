@@ -417,10 +417,11 @@ export async function verticalScrollers(page: Page): Promise<string[]> {
     return out;
   });
 }
-export type Control = { role: string; name: string; command: string | null; width: number; height: number; hitW: number; hitH: number; x: number; y: number; exempt: boolean; row: boolean; text: boolean; inert: boolean; html: string };
+export type Control = { role: string; name: string; command: string | null; width: number; height: number; hitW: number; hitH: number; x: number; y: number; exempt: boolean; row: boolean; text: boolean; inert: boolean; checklist: boolean; html: string };
 /** Every visible control (button, link, tab, menuitem, menuitemradio, checkbox, radio, switch, option) in `scope`
  *  (default the document), outside inert subtrees. `exempt`: a link or chip in a note's running text, or a map node
- *  (FR-UX-04 AC-5); `row`: a row of an object list (FR-UX-03 AC-8's exception); `text`: a text input. */
+ *  (FR-UX-04 AC-5); `row`: a row of an object list (FR-UX-03 AC-8's exception); `text`: a text input; `checklist`: a
+ *  checklist item's box in the editor, whose hit area is FR-UX-04 AC-24's (slice NH, D-3300). */
 export async function controls(page: Page, scope?: Locator): Promise<Control[]> {
   const fn = (root: Element) => {
     const ROLES: Record<string, string> = { BUTTON: 'button', A: 'link', SUMMARY: 'button', SELECT: 'combobox', TEXTAREA: 'textbox' };
@@ -465,7 +466,7 @@ export async function controls(page: Page, scope?: Locator): Promise<Control[]> 
         hitW, hitH, html: e.outerHTML.slice(0, 120),
         role, name, command: e.getAttribute('data-command') ?? (e.closest('[data-command]') as HTMLElement | null)?.getAttribute('data-command') ?? null,
         width: r.width, height: r.height, x: r.left + r.width / 2, y: r.top + r.height / 2, exempt: inText || mapNode, row,
-        text: ['textbox', 'searchbox', 'combobox'].includes(role), inert: !!e.closest('[inert]'),
+        text: ['textbox', 'searchbox', 'combobox'].includes(role), inert: !!e.closest('[inert]'), checklist: e.matches('li.checklist-item > .check[role="checkbox"]'),
       });
     }
     return out;

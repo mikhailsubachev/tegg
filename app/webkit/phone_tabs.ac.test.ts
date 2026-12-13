@@ -464,11 +464,12 @@ test('fr_ux_04_ac21_title_and_save_state_on_tab_pages', async ({ browser }) => {
     await sleep(150);
     assert.ok(!(await core.imeCalls()).slice(ime0).includes(true), `${TAB_NAME[k]}: a tap on the title shows no keyboard`);
     const st = await must(tabSaveState(page, k), `${TAB_NAME[k]}: the status Save state`);
+    // Slice NH (docs/acceptance/note-header.md RA36, FR-UX-04 AC-25): on Note, Save state is on the line above the h1
     const order = await panelOf(page, k).first().evaluate((p) => {
       const h = p.querySelector('h1'), s = p.querySelector('[role="status"][aria-label="Save state"]');
-      return !!h && !!s && !!(h.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return !h || !s ? 'missing' : h.compareDocumentPosition(s) & Node.DOCUMENT_POSITION_FOLLOWING ? 'h1, Save state' : 'Save state, h1';
     });
-    assert.ok(order, `${TAB_NAME[k]}: Save state follows the h1`);
+    assert.equal(order, k === 'note' ? 'Save state, h1' : 'h1, Save state', `${TAB_NAME[k]}: Save state ${k === 'note' ? 'is above' : 'follows'} the h1`);
     void st;
   }
   // on Note the h1 comes after the type chip
@@ -769,7 +770,8 @@ test('fr_ux_05_ac38_tabs_in_both_themes', async ({ browser }) => {
     await tapTab(pr, 'properties');
     await check(pr, 'Sněžka z Pece, Properties');
     await (await must(propRow(pr, 'termín').locator('button, [role="button"]').first(), 'the termín row\'s date opener')).click();
-    await must(pr.getByRole('dialog', { name: /Pick date/ }), 'the date picker');
+    // Slice NH (docs/acceptance/note-header.md FR-EDT-07 AC-32, contract §1.4): the picker is a sheet named by the property
+    await must(pr.getByRole('dialog', { name: /^⟦?Termín⟧?$/ }).filter({ has: pr.getByRole('grid') }), 'the date picker\'s sheet Termín');
     await check(pr, 'Sněžka z Pece, the date picker');
     await pr.close();
     // Plán's Outline with a current row and during the jump's flash
