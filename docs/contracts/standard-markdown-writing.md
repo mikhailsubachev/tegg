@@ -1,6 +1,6 @@
 # Slices SM-2 and SM-3 Interface Contract (writing standard Markdown, converting a vault)
 
-- **Status:** draft; CP-1 and CP-2 (§10) are open. Written before the red tests (D-61), from `docs/acceptance/standard-markdown-writing.md` (FR-FMT-14 AC-17…AC-37, D-3193…D-3203).
+- **Status:** accepted (owner, 2026-12-13; CP-2 → D-3204, BRD v1.457; CP-1 is a contract choice, §10). Written before the red tests (D-61), from `docs/acceptance/standard-markdown-writing.md` (FR-FMT-14 AC-17…AC-37, D-3193…D-3203).
 - **Builds on** [standard-markdown.md](standard-markdown.md) (reading), [ms4-jobs.md](ms4-jobs.md) (jobs, backups, recovery), [ms3-shell.md](ms3-shell.md) §13, §14.5 (editor, header values), [ms5-capture.md](ms5-capture.md) §3, [v1-import.md](v1-import.md) §7.
 - **One writer.** New bytes come only from `@tegg/doc` (D-82), through §1 and §2. The one Rust twin is `media_object`, as today.
 
@@ -135,9 +135,7 @@ impl Core {
 
 Nothing is released before all three are done (D-3160), and SM-1 must be installed on both devices first.
 
-## 10. Points for the owner
+## 10. Settled points
 
-| # | Issue | Recommendation | Alternative |
-| --- | --- | --- | --- |
-| CP-1 | **Jobs and old headers.** A rename also changes notes that only link to the renamed one. D-3194 says a note's first edit rewrites its header. | **Only your own edits do that.** A rename, tag rename or move changes just its own lines, so fewer bytes change in notes you didn't open. | Jobs rewrite the header too; those notes are then safe in Docs sooner |
-| CP-2 | **Deleting the conversion backup.** Settings › Backups has no delete button, only `Show in Finder`. | **Delete it in Finder,** and say so on that page. | Add a `Delete…` button for every backup |
+- **CP-1, jobs and old headers (contract choice).** A rename, tag rename or move changes only its own lines in a note with an old header; only the owner's own edits rewrite the header (D-3194). The owner asked on 2026-12-13 whether this matters, as the conversion rewrites every header. It matters only for notes the conversion didn't reach: after `Not now`, skipped ones, and ones that arrive later from other programs.
+- **CP-2, deleting the conversion backup (D-3204).** In Finder, and Settings › Backups says so. No `Delete…` button.

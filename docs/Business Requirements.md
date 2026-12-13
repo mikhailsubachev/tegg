@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.456, for review                                            |
+| **Document status** | Draft v1.457, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -385,6 +385,7 @@
 | v1.454  | 2026-12-13 | Slice SM-1 build points D-3184…D-3191; QA review `qa/reviews/slice-sm1-build.md` |                             
 | v1.455  | 2026-12-13 | The SM-1 speed test's Daily Notes have dates: D-3192 |
 | v1.456  | 2026-12-13 | Acceptance criteria for slices SM-2 and SM-3 approved (`docs/acceptance/standard-markdown-writing.md`): AP-2560…AP-2570 → D-3193…D-3203 |
+| v1.457  | 2026-12-13 | Contract for slices SM-2 and SM-3 accepted (`docs/contracts/standard-markdown-writing.md`): CP-2 → D-3204; CP-1 is a contract choice |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3080,6 +3081,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3201 | Links to a heading in the same note (AP-2568, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Write `[Plan](./This%20note.md#Plan)`, which Docs keeps. A rename updates it like any other link. |
 | D-3202 | Obsidian's other callout names (AP-2569, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Write the type Tegg shows, `Tip: …`. The original word is lost; names Tegg doesn't know keep their old form. |
 | D-3203 | Speed of the vault conversion (AP-2570, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | 5,000 notes within 2 minutes. |
+| D-3204 | Deleting the vault conversion's backup (CP-2, owner, 2026-12-13: "cp-2 accepted"; slice SM-3, `docs/contracts/standard-markdown-writing.md`) | It is deleted in Finder, and Settings › Backups says so. There is no delete button. |
 
 ---
 
@@ -3138,7 +3140,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | FR-FMT-11 | **Dates without time are stored as `YYYY-MM-DD`** (no time, no timezone), so they never shift a day across timezones. Date-times are stored as ISO 8601 with offset. Date ranges per FR-TYP-02.                                                                                                                                              | M   |
 | FR-FMT-12 | **Unicode normalization:** file names and link targets are written and compared in Unicode NFC, so names with diacritics or emoji (e.g. Czech `č`, `ř`) match regardless of how macOS, a zip tool or a sync provider encoded them (NFD vs NFC).                                                                                              | M   |
 | FR-FMT-13 | **Notes edited in Google Docs:** a note that Google Docs rewrote is recognised and read as repaired: its type, `id`, properties, links, tags, embeds and callouts work, and no edit made in Docs is lost. The file is written only on `Repair` or with the first edit (D-3100; `docs/acceptance/google-docs.md`). | M   |
-| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3203; `docs/acceptance/standard-markdown.md`, `docs/acceptance/standard-markdown-writing.md`). | M   |
+| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3204; `docs/acceptance/standard-markdown.md`, `docs/acceptance/standard-markdown-writing.md`). | M   |
 
 **Example: a task converted from a meeting note**
 
