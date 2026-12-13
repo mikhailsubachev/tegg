@@ -511,7 +511,7 @@ test('fr_ux_04_ac21_title_and_save_state_on_tab_pages', async ({ browser }) => {
 });
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-03 AC-21 (L5p)
-// As changed by AC-23 (D-3123, docs/acceptance/android-menu.md): Back retraces a note's tabs before it leaves the note; the
+// As changed by AC-23 (D-3153, docs/acceptance/android-menu.md): Back on a tab shows Note, Back on Note leaves the note; the
 // tabs are still no history entries. (AC-Test-Change: the phone's drawer becomes the Menu page, Back retraces tabs, Search follows board N7 (D-3120…D-3131); approved-by: owner).
 
 test('fr_nav_03_ac21_back_with_tabs', async ({ browser }) => {
@@ -528,28 +528,27 @@ test('fr_nav_03_ac21_back_with_tabs', async ({ browser }) => {
   await tapTab(page, 'outline');
   await tapTab(page, 'note');
   assert.equal((await historyState(page)).length, len, 'switching among Odkazy v textu\'s tabs adds no entry');
-  for (const [n, k] of [[1, 'outline'], [2, 'note']] as const) {
-    assert.equal(await systemBack(page), 'handled', `Back ${n}`);
-    assert.ok(await selectedIs(page, k), `Back ${n}: ${TAB_NAME[k]} selected`);
-    assert.ok(await shownTitleIs(page, 'Odkazy v textu'), `Back ${n}: still on Odkazy v textu`);
-  }
-  assert.equal(await systemBack(page), 'handled', 'Back 3');
-  assert.ok(await shownTitleIs(page, 'Cíl'), 'Back 3: Cíl');
-  assert.ok(await selectedIs(page, 'links'), 'Back 3: Links selected');
-  assert.equal((await noteTabHook(page) as any)?.links, 'backlinks', 'Back 3: Links › Backlinks');
+  await tapTab(page, 'outline');
+  assert.equal(await systemBack(page), 'handled', 'Back 1');
+  assert.ok(await selectedIs(page, 'note'), 'Back 1: Note selected');
+  assert.ok(await shownTitleIs(page, 'Odkazy v textu'), 'Back 1: still on Odkazy v textu');
+  assert.equal(await systemBack(page), 'handled', 'Back 2');
+  assert.ok(await shownTitleIs(page, 'Cíl'), 'Back 2: Cíl');
+  assert.ok(await selectedIs(page, 'links'), 'Back 2: Links selected');
+  assert.equal((await noteTabHook(page) as any)?.links, 'backlinks', 'Back 2: Links › Backlinks');
   // D-3073: the restore runs each frame until the position holds (D-3066 point 14): read it once it has settled, within 1 s
-  const back3 = await eventually(() => panelScroll(page, 'links'), (y) => Math.abs(y - pos) <= 1, 1000);
-  assert.ok(Math.abs(back3 - pos) <= 1, `Back 3: with its scroll position (${pos}, got ${back3})`);
+  const back2 = await eventually(() => panelScroll(page, 'links'), (y) => Math.abs(y - pos) <= 1, 1000);
+  assert.ok(Math.abs(back2 - pos) <= 1, `Back 2: with its scroll position (${pos}, got ${back2})`);
+  assert.equal(await systemBack(page), 'handled', 'Back 3');
+  assert.ok(await selectedIs(page, 'note'), 'Back 3: Cíl\'s Note tab');
+  assert.ok(await shownTitleIs(page, 'Cíl'), 'Back 3: still on Cíl');
   assert.equal(await systemBack(page), 'handled', 'Back 4');
-  assert.ok(await selectedIs(page, 'note'), 'Back 4: Cíl\'s Note tab');
-  assert.ok(await shownTitleIs(page, 'Cíl'), 'Back 4: still on Cíl');
+  assert.ok(await routeIs(page, core, 'search'), 'Back 4: search');
   assert.equal(await systemBack(page), 'handled', 'Back 5');
-  assert.ok(await routeIs(page, core, 'search'), 'Back 5: search');
-  assert.equal(await systemBack(page), 'handled', 'Back 6');
-  assert.ok(await routeIs(page, core, 'inbox'), 'Back 6: inbox');
+  assert.ok(await routeIs(page, core, 'inbox'), 'Back 5: inbox');
   await assertZeroWrites(core, before, 'Back with tabs');
   await page.close();
-  // a jump from the Outline tab adds no history entry: Back shows Outline, then Note, then leaves Plán
+  // a jump from the Outline tab adds no history entry: the Note tab shows, so one Back leaves Plán
   const o = await phonePage(browser);
   const oc = await startTabs(o, { fixture: 'outline', route: 'search' });
   await openNote(o, 'Plán offsitu 2026');
@@ -557,12 +556,7 @@ test('fr_nav_03_ac21_back_with_tabs', async ({ browser }) => {
   await (await must(outlineItems(o).filter({ hasText: /^Den 2$/ }).first(), 'the row Den 2')).click();
   assert.ok(await selectedIs(o, 'note'), 'the jump selects Note');
   assert.equal(await systemBack(o), 'handled', 'Back after the jump');
-  assert.ok(await selectedIs(o, 'outline'), 'Back after the jump: Outline');
-  assert.ok(await routeIs(o, oc, `note/${T.plan}`), 'still on Plán');
-  assert.equal(await systemBack(o), 'handled', 'the second Back');
-  assert.ok(await selectedIs(o, 'note'), 'the second Back: Note');
-  assert.equal(await systemBack(o), 'handled', 'the third Back');
-  assert.ok(await routeIs(o, oc, 'search'), 'the third Back leaves Plán (the jump added no entry)');
+  assert.ok(await routeIs(o, oc, 'search'), 'Back after the jump leaves Plán (the jump added no entry)');
   // with a menu, the keyboard or a sheet shown, Back first closes it
   await openNote(o, 'Plán offsitu 2026');
   await (await must(moreButton(o), 'More actions')).click();

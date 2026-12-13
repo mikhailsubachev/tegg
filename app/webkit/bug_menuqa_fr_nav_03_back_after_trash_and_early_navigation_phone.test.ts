@@ -1,7 +1,7 @@
 // QA review of the phone's Menu page (2026-12-12, docs/acceptance/android-menu.md): regressions found before the merge.
-// - FR-HIS-01 AC-16: after `Move to trash` the app leaves the note also when Back would first retrace a tab.
+// - FR-HIS-01 AC-16: after `Move to trash` the app leaves the note also when Back on its tab would show Note.
 // - FR-NAV-03 AC-22 (D-3121): the Menu page is the root also when the user navigates before the last note is restored.
-// - FR-NAV-03 AC-23 (D-3123): an outline jump that Back undid doesn't move the Note tab's place later.
+// - FR-NAV-03 AC-23 (D-3153): Back from a tab shows the Note tab where it was left, also after an outline jump.
 // - FR-SRC-03 AC-23: the Tags sheet lists every tag, and removing one doesn't bring the keyboard up.
 import { test } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -40,10 +40,11 @@ test('bug_menuqa_fr_nav_03_menu_is_the_root_after_an_early_navigation', async ({
   await must(backButton(page), 'Back on the page opened early');
   assert.equal(await systemBack(page), 'handled', 'one Back');
   assert.ok(await isMenu(page), 'shows the Menu page');
-  assert.equal(await systemBack(page), 'background', 'and the next leaves the app');
+  assert.equal(await systemBack(page), 'handled', 'and the next stays in the app (D-3154)');
+  assert.ok(await isMenu(page), 'on the Menu page');
 });
 
-test('bug_menuqa_fr_nav_03_undone_outline_jump_keeps_the_note_place', async ({ page }) => {
+test('bug_menuqa_fr_nav_03_outline_jump_keeps_the_note_place', async ({ page }) => {
   await startTabs(page, { fixture: 'outline', route: 'search' });
   await openNote(page, 'Plán offsitu 2026');
   await scrollPanel(page, 'note', { to: 40 });
@@ -52,11 +53,6 @@ test('bug_menuqa_fr_nav_03_undone_outline_jump_keeps_the_note_place', async ({ p
   await (await must(outlineItems(page).filter({ hasText: /^Den 2$/ }).first(), 'the row Den 2')).click();
   assert.ok(await selectedIs(page, 'note'), 'the jump selects Note');
   await sleep(300);
-  await systemBack(page);
-  assert.ok(await selectedIs(page, 'outline'), 'Back: Outline');
-  await systemBack(page);
-  assert.ok(await selectedIs(page, 'links'), 'Back: Links');
-  await tapTab(page, 'note');
   const there = await scrollPanel(page, 'note', { to: 200 });
   assert.ok(there > 100, `setup: scrolled on (${there})`);
   await sleep(200);

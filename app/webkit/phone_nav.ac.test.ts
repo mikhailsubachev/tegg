@@ -158,7 +158,7 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async ({ page }) => {
   assert.equal(await sheet(page, 'New object').count(), 0, 'closes the sheet');
   assert.equal(await mainName(page), 'Eva Lindová', 'the route stays');
 
-  // one step back each: the note's earlier tab, then the history (FR-NAV-03 AC-23, AC-22)
+  // the history; a note's tab goes to its Note tab first (FR-NAV-03 AC-23, AC-22)
   const tabOf = () => page.locator('[role="tab"][data-note-tab][aria-selected="true"]').getAttribute('data-note-tab');
   assert.equal(await systemBack(page), 'handled', 'Back 1');
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Mapa bez severu', 3000), 'Mapa bez severu', 'Back 1: Mapa bez severu');
@@ -176,8 +176,8 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async ({ page }) => {
   assert.equal(nfc(focusedRow ?? ''), nfc(B('Mapa bez severu')), 'with the row focused');
   assert.equal(await systemBack(page), 'handled', 'Back 4');
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Menu', 3000), 'Menu', 'Back 4: the Menu page');
-  assert.equal(await systemBack(page), 'background', 'one more Back: the app moves to the background');
-  assert.equal(await mainName(page), 'Menu', 'returning shows the Menu page');
+  assert.equal(await systemBack(page), 'handled', 'one more Back: the app stays in front (D-3154)');
+  assert.equal(await mainName(page), 'Menu', 'still the Menu page');
   await assertZeroWrites(core, before, 'Back');
 });
 
@@ -228,7 +228,8 @@ test('fr_nav_03_ac18_no_swipe_navigates', async ({ browser }) => {
         const sc1 = at!.scroller ? await scrollLeftOf(page, at!.scroller) : null;
         assert.equal(await systemBack(page), 'handled', `${how}: Back`);
         assert.equal(await eventually(() => mainName(page), (n) => n === 'Menu', 3000), 'Menu', `${how}: one Back shows the Menu page (no entry added)`);
-        assert.equal(await systemBack(page), 'background', `${how}: the history is as before (no entry added or taken)`);
+        assert.equal(await systemBack(page), 'handled', `${how}: Back on the Menu page`);
+        assert.equal(await mainName(page), 'Menu', `${how}: the history is as before (no entry added or taken)`);
         await assertZeroWrites(core, before, how);
         if (sc0 && sc1 && start === 'centre' && isChromium(page)) {
           // A finger moving left scrolls the content forward (scrollLeft up by 200 or to its end); one moving right from
@@ -279,7 +280,8 @@ test('fr_nav_03_ac19_history_rules_on_the_phone', async ({ page }) => {
   assert.match(await firstVisibleBlock(page), /^(Druhá kapitola|Další odstavec 1:|Odstavec 40:)/, 'Druhá kapitola is the first visible block again (AC-4)');
   assert.equal(await systemBack(page), 'handled', 'Back from the first entry');
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Menu', 3000), 'Menu', 'the first entry: Back shows the Menu page');
-  assert.equal(await systemBack(page), 'background', 'the Menu page: background');
+  assert.equal(await systemBack(page), 'handled', 'Back on the Menu page stays there (D-3154)');
+  assert.equal(await mainName(page), 'Menu', 'the Menu page is the root');
   // a view tab change adds no entry
   await menuEntry(page, 'Books');
   await eventually(() => mainName(page), (n) => n === 'Books', 3000);

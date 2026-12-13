@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.443, for review                                            |
+| **Document status** | Draft v1.444, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -370,6 +370,7 @@
 | v1.441  | 2026-12-13 | Slice GT build and QA points: D-3145…D-3149 (contract `docs/contracts/v1-graph.md` §22.4, §22.5) |
 | v1.442  | 2026-12-13 | Slice GT test changes approved by the owner: D-3150 |
 | v1.443  | 2026-12-13 | Slice GT's gate points: D-3151, D-3152 |
+| v1.444  | 2026-12-13 | Back on the phone, the owner's change: D-3153 (a note's tabs go to the note's content), D-3154 (Back on the Menu page keeps the app open) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2971,12 +2972,12 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3073 | FR-NAV-03 AC-21's test reads the Links tab's scroll position once it settles, within 1 s (owner, 2026-12-12: "Yes, approve"; as FR-LNK-01 AC-30's test, D-3066) | The app restores the position over a few frames after Back and the test read it at once, so it failed and passed on a retry in two gate runs. The app isn't changed |
 | D-3120 | The phone's navigation is centred (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | The bottom bar's four items share its whole width (AND-5a's fifth column was left behind by D-3041: a bug); the note's tabs are centred between `Back` and `More actions` |
 | D-3121 | The menu is the phone app's home: a full-screen page (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | The drawer of D-2409 / RA10 becomes the route `menu`, with the same content, opened by the bottom bar's first item. The drawer goes. Not the dropped Home page of D-800. Phone only |
-| D-3122 | Opening and Back on the phone (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | The app still opens on the last note; Back from the first page opens the Menu page, and Back there leaves the app. Amends D-2400 (Back with no earlier entry) |
-| D-3123 | Back retraces a note's tabs (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | System Back on a note shows the tab before, step by step, then leaves the note. Reverses D-3055's "system Back on any tab leaves the note" and "Back after the outline's jump doesn't return to the outline"; restoring the tab on Back to a note stays |
+| D-3122 | Opening and Back on the phone (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | The app still opens on the last note; Back from the first page opens the Menu page, and Back there leaves the app. Amends D-2400 (Back with no earlier entry) *(changed by D-3154: Back on the Menu page stays there)* |
+| D-3123 | Back retraces a note's tabs (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | System Back on a note shows the tab before, step by step, then leaves the note. Reverses D-3055's "system Back on any tab leaves the note" and "Back after the outline's jump doesn't return to the outline"; restoring the tab on Back to a note stays *(replaced by D-3153)* |
 | D-3124 | Search on the phone follows boards `Mobile` N7 and `Mobile2` N19 (owner, 2026-12-12; `docs/feedback/android-v0140-navigation.md`) | Rounded field over the whole app bar, filters as chips, two-line rows with dividers. The matched words stay highlighted; the rows have no date and no tag chips. Amends D-1200…D-1222 and D-2412 for the phone |
-| D-3125 | `Menu` starts Back over (AP-2600) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | A tap on `Menu` makes the Menu page the only history entry: Back there always leaves the app |
+| D-3125 | `Menu` starts Back over (AP-2600) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | A tap on `Menu` makes the Menu page the only history entry: Back there always leaves the app *(changed by D-3154: Back there does nothing)* |
 | D-3126 | Opening with no last note (AP-2601) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The Menu page instead of the Inbox. Amends D-2421 |
-| D-3127 | What counts as a tab step (AP-2602) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The five tabs and the outline's jump to the Note tab; not `Backlinks` / `Related` |
+| D-3127 | What counts as a tab step (AP-2602) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The five tabs and the outline's jump to the Note tab; not `Backlinks` / `Related` *(replaced by D-3153)* |
 | D-3128 | No `Back` in the app bar on Search (AP-2603) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The field takes the whole bar (N7); system Back works |
 | D-3129 | No tag filter from a result row on the phone (AP-2604) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The rows have no tag chips; the `Tags` chip filters |
 | D-3130 | The bottom bar's look (AP-2605) (owner, 2026-12-12: "Accept all"; `docs/acceptance/android-menu.md`) | The item stays `Menu`, with three lines as its icon; the current item on a tinted pill, `New` on a dark one |
@@ -2997,6 +2998,8 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3150 | Slice GT test changes | Approved by the owner: FR-GRP-01 AC-71's unit test checks only the names the app shows; on the phone AC-89 asks for the drawing to be centred, as `Fit` centres the whole drawing (D-3014); the two AC-89 screen tests use the panel's keys, skip the zoom buttons the phone's Graph tab doesn't have, and take the app's own canvas size; NFR-PERF-11 AC-1 measures an object whose depth-2 graph has at most 150 objects; the catalog test no longer allows the removed banner texts |
 | D-3151 | NFR-PERF-11 AC-6 runs in the nightly gate (owner, 2026-12-13: "Yes, approve both"; as D-2972 allows) | The 60 ms benchmark of a 150-node layout failed at random in the push and merge gates of three branches, where it runs beside the cargo lane. `graph_gl_perf.ac.test.ts` moves to the nightly step `app-ui-perf-nightly`; the limit stays 60 ms. AC-8 (1), 1,000 nodes within 1,000 ms, stays in `app-ui-perf` |
 | D-3152 | Two core tests of slice GT that pass before the build (owner, 2026-12-13: "Yes, approve both") | FR-GRP-01 AC-87 and AC-88 at L4: the core already took a cap of 1,000, so `crates/tegg-index/tests/ac_graph_gt_drawn.rs` is committed on its own with `Red-First-Exempt`. The L1, L5 and L5p tests of both criteria failed before the build |
+| D-3153 | Back on a note's tab goes to the note's content (owner, 2026-12-13; `docs/acceptance/android-menu.md` FR-NAV-03 AC-23) | On the phone, Back on `Properties`, `Outline`, `Links` or `Graph` shows the `Note` tab where it was left; Back on `Note` goes to the page before, or to the Menu page when there is none. Replaces D-3123 and D-3127: no tab steps are kept. A note reached by Back still shows the tab it was left on |
+| D-3154 | Back on the Menu page keeps the app open (owner, 2026-12-13; `docs/acceptance/android-menu.md` FR-NAV-03 AC-22) | Back there does nothing and the app stays in front; Home and the app switcher leave it. Replaces the part of D-3122 and D-3125 where Back there leaves the app. The vault chooser, shown with no vault open, still lets Back leave |
 
 ---
 

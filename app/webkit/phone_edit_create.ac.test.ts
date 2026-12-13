@@ -86,7 +86,8 @@ test('fr_vlt_05_ac17_choice_opens_an_unsaved_draft', async ({ page, browser }) =
   assert.ok(await h1Is(page, 'Inbox'), 'Back leaves the draft');
   assert.equal(await systemBack(page), 'handled', 'Back from the Inbox');
   assert.ok(await eventually(() => mainName(page), (n) => n === 'Menu', 3000) === 'Menu', 'the draft\'s history entry is dropped (Back from the Inbox shows the Menu page, D-3122)');
-  assert.equal(await systemBack(page), 'background', 'and Back from the Menu page leaves the app');
+  assert.equal(await systemBack(page), 'handled', 'and Back on the Menu page stays in the app (D-3154)');
+  assert.equal(await mainName(page), 'Menu', 'still the Menu page');
   await assertZeroWrites(core, before, 'an untouched draft');
   // the first write creates Nápady/<title>.md with the template's values
   await tap(page, barButton(page, 'New'), 'New');

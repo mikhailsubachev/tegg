@@ -9,7 +9,7 @@ See [README](README.md) for conventions. Slice **AND-2 "Phone layout and reading
 - search, the Inbox, today's daily note, tags and pinned items, read-only;
 - light and dark themes that follow the system.
 
-**Changed, 2026-12-12 (D-3120…D-3131, [android-menu.md](android-menu.md)):** the drawer is now the Menu page, the root of Back; Back retraces the note's tabs; Search follows board N7. Where a criterion here says otherwise, that file's table "Existing criteria these change" holds.
+**Changed, 2026-12-12 (D-3120…D-3131, [android-menu.md](android-menu.md)):** the drawer is now the Menu page, the root of Back; Back on a note's tab shows its Note tab (D-3153); Search follows board N7. Where a criterion here says otherwise, that file's table "Existing criteria these change" holds.
 
 **Status: approved, 2026-11-22** (owner: "Accept all"). AP-2036…AP-2064 (end of this file) are decided as proposed (D-2400…D-2428, BRD v1.300); a criterion that names an AP follows its proposal. The names used here (`data-layout`, `layoutFor`, the `phone.*` catalog keys, `android_open_url`, the routes `settings` and `settings/storage`, the `__TEGG_TEST__` hooks) are proposals that the contract (`docs/contracts/android-phone.md`, written after approval) starts from.
 

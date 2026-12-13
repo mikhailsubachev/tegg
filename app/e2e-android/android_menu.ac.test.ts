@@ -1,21 +1,18 @@
 // Android v0.14.0 feedback, LA (the test APK on the arm64 emulator `tegg-and-35`; adb + CDP): the device parts of
-// docs/acceptance/android-menu.md: FR-NAV-03 AC-22 (the Menu page is the root), AC-23 (Back retraces the tabs: the first
-// and the last-but-two step with KEYCODE_BACK), FR-NAV-04 AC-17 (the Inbox count once), FR-HOM-04 AC-2 (the landing).
+// docs/acceptance/android-menu.md: FR-NAV-03 AC-22 (the Menu page is the root), AC-23 (Back goes to the note's content, then
+// leaves the note: KEYCODE_BACK, then the edge gesture), FR-NAV-04 AC-17 (the Inbox count once), FR-HOM-04 AC-2 (the landing).
 // Contract docs/contracts/android-menu.md §1…§5, §8. The L5p parts are in app/webkit/phone_menu.ac.test.ts.
 // Each test pushes a fresh fixture copy to shared storage (D-62) and starts with `ready()` (requireDevice): without an
 // emulator it fails, never skips.
-// Red-test reading (reported): "the first and the last-but-two step" of AC-23 is read on its first bullet's trail
-// (Links → Graph → Links, four Backs): Back 1 (Graph) and Back 2 (Links) go through KEYCODE_BACK; Back 3 and 4, through
-// the edge gesture, finish the sequence.
 // Written from the ACs and the contract only (D-61).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  adb, appops, back, clearPrivate, eventually, fileState, forceStop, foregroundPackage, install, pidOf, pushVault, quote, requireDevice, resume, sh, sleep,
+  adb, appops, back, clearPrivate, eventually, fileState, forceStop, foregroundPackage, install, pidOf, pushVault, quote, requireDevice, sh, sleep,
   start, TEST_APK, TEST_ID, webview, writeShared, writeTestEnv, type WebView,
 } from './helpers/device.ts';
 import { caretIn, edgeBack, FRAME, imeShown, ipcLog, ipcLogPath, ipcWrites, launchPhone, MENU, menuGo, menuShown, openMenu, pushPhone, title, titleIs } from './helpers/phone.ts';
-import { clickTab, needTabs, openResult, panelScroll, pushLinks, routeIs, scrollPanel, selectedIs, shownH1Is } from './helpers/tabs.ts';
+import { clickTab, needTabs, openResult, pushLinks, routeIs, selectedIs, shownH1Is } from './helpers/tabs.ts';
 
 const views: WebView[] = [];
 let installed = false;
@@ -38,9 +35,12 @@ async function restart(how: string): Promise<{ pid: number; v: WebView }> {
   assert.ok(await v.waitFor(FRAME, 30_000), `${how}: the vault opens on the phone layout`);
   return { pid, v };
 }
-async function inBackground(pid: number, how: string) {
-  assert.notEqual(await eventually(() => foregroundPackage(), (p) => p !== TEST_ID, 4000, 200), TEST_ID, `${how}: the app moves to the background`);
+/** D-3154: Back on the Menu page does nothing: the app stays in front, on the Menu page. */
+async function staysInFront(pid: number, v: WebView, how: string) {
+  await sleep(1500);
+  assert.equal(foregroundPackage(), TEST_ID, `${how}: the app stays in front`);
   assert.equal(pidOf(TEST_ID), pid, `${how}: the same process`);
+  assert.ok(await menuShown(v), `${how}: the Menu page shows`);
 }
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-03 AC-22
@@ -64,9 +64,7 @@ test('fr_nav_03_ac22_menu_is_the_root', async () => {
     assert.ok(await menuShown(v), `${how}: one Back shows the Menu page`);
     assert.equal(foregroundPackage(), TEST_ID, `${how}: in the app`);
     press();
-    await inBackground(pid, `${how}, from the Menu page`);
-    resume(TEST_ID);
-    assert.ok(await menuShown(v), `${how}: returning shows the Menu page`);
+    await staysInFront(pid, v, `${how}, on the Menu page`);
     // menu → Books → Mapa bez severu → Back → Back
     const openBook = async () => {
       await menuGo(v, 'goto.type:book');
@@ -80,19 +78,17 @@ test('fr_nav_03_ac22_menu_is_the_root', async () => {
     assert.equal(await titleIs(v, 'Books'), 'Books', `${how}: Back from the book shows Books`);
     press();
     assert.ok(await menuShown(v), `${how}: then the Menu page`);
-    // Books → Mapa bez severu → Menu → Back leaves the app
+    // Books → Mapa bez severu → Menu → Back stays on the Menu page
     await openBook();
     await openMenu(v);
     press();
-    await inBackground(pid, `${how}, after a tap on Menu`);
-    resume(TEST_ID);
-    assert.ok(await menuShown(v), `${how}: returning shows the Menu page again`);
+    await staysInFront(pid, v, `${how}, after a tap on Menu`);
     // a tap on Menu while it shows: to the top, nothing added
     await v.eval(`(() => { const m = document.querySelector('${MENU}').closest('main'); m.scrollTop = 40; return true; })()`);
     await v.click(`${FRAME} [data-command="phone.menu"]`);
     assert.equal(await eventually(() => v.eval<number>(`document.querySelector('${MENU}').closest('main').scrollTop`), (y) => y === 0, 2000), 0, `${how}: Menu again scrolls to the top`);
     press();
-    await inBackground(pid, `${how}, after Menu twice`);
+    await staysInFront(pid, v, `${how}, after Menu twice`);
   }
   assert.deepEqual(ipcWrites(), [], 'no write command');
   assert.deepEqual(changed(before, fileState(vault)), [], 'the vault is untouched');
@@ -115,7 +111,7 @@ test('fr_nav_03_ac22_menu_is_the_root', async () => {
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-03 AC-23
 
-test('fr_nav_03_ac23_back_retraces_tabs', async () => {
+test('fr_nav_03_ac23_back_goes_to_the_note', async () => {
   ready();
   const vault = pushLinks();
   const before = fileState(vault);
@@ -125,21 +121,13 @@ test('fr_nav_03_ac23_back_retraces_tabs', async () => {
   await eventually(() => imeShown(), (s) => !s, 3000);
   await clickTab(v, 'links');
   await sleep(500);
-  const pos = await scrollPanel(v, 'links', 80);
   await clickTab(v, 'graph');
   await clickTab(v, 'links');
   back();
-  assert.ok(await selectedIs(v, 'graph'), 'Back 1 (KEYCODE_BACK): Graph');
+  assert.ok(await selectedIs(v, 'note'), 'Back 1 (KEYCODE_BACK): Note');
   assert.ok(await shownH1Is(v, 'Cíl'), 'Back 1: still on Cíl');
-  back();
-  assert.ok(await selectedIs(v, 'links'), 'Back 2 (KEYCODE_BACK): Links');
-  const got = await eventually(() => panelScroll(v, 'links'), (y) => Math.abs(y - pos) <= 1, 1000);
-  assert.ok(Math.abs(got - pos) <= 1, `Back 2: with its scroll position (${pos}, got ${got})`);
   edgeBack();
-  assert.ok(await selectedIs(v, 'note'), 'Back 3 (the edge gesture): Note');
-  assert.ok(await shownH1Is(v, 'Cíl'), 'Back 3: still on Cíl');
-  edgeBack();
-  assert.ok(await routeIs(v, 'search'), 'Back 4 (the edge gesture): search');
+  assert.ok(await routeIs(v, 'search'), 'Back 2 (the edge gesture): search');
   assert.equal(foregroundPackage(), TEST_ID, 'the app stays in front');
   assert.deepEqual(ipcWrites(), [], 'no write command');
   assert.deepEqual(fileState(vault), before, 'the vault is untouched');

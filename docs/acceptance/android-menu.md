@@ -4,14 +4,16 @@ See [README](README.md) for conventions. Owner feedback on the Android app 0.14.
 - the bottom bar and a note's tabs are centred (D-3120);
 - the drawer becomes a full-screen **Menu page**, the root of the app (D-3121);
 - the app still opens on the last note; Back from the first page opens the Menu page, Back there leaves the app (D-3122);
-- Back on a note retraces the tabs (D-3123);
+- Back on a note goes to its content, then leaves the note (D-3153, was D-3123);
 - Search follows board `Mobile` N7 and `Mobile2` N19 (D-3124).
+
+**Changed, 2026-12-13 (D-3153, D-3154; BRD v1.444):** Back on a note's tab goes to the note's content instead of the tab before it, and Back on the Menu page does nothing: the app stays open. This replaces D-3123, D-3127 and the parts of D-3122 and D-3125 that say Back leaves the app.
 
 **Status: approved, 2026-12-12** (owner: "Accept all", with the changes to the existing tests listed below). AP-2600…AP-2606 are decided as proposed: D-3125…D-3131 (BRD v1.431). Contract: `docs/contracts/android-menu.md`.
 
 **Out of scope.** The Mac (unchanged by every criterion); the edge swipe as anything but the system's Back (D-2404); which routes the phone offers, except the new `menu`.
 
-**Risk.** T2: a typed property value or a composing word lost when Back changes the tab (FR-NAV-03 AC-23); Back leaving the app with unsaved text (FR-NAV-03 AC-22). The rest is T3.
+**Risk.** T2: a typed property value or a composing word lost when Back changes the tab (FR-NAV-03 AC-23); Back leaving a note with unsaved text (FR-NAV-03 AC-22). The rest is T3.
 
 **Layers, clock, fixtures:** as [android-phone.md](android-phone.md) (L5p, LA) and [android-note-tabs.md](android-note-tabs.md). No new fixture.
 
@@ -32,9 +34,9 @@ See [README](README.md) for conventions. Owner feedback on the Android app 0.14.
 | --- | --- |
 | System Back with the on-screen keyboard shown | the system hides the keyboard |
 | … with a menu, a sheet or a full-screen map open | closes it |
-| … on a note whose tabs have an earlier step | shows the tab before it |
+| … on a note's `Properties`, `Outline`, `Links` or `Graph` tab | shows its `Note` tab (D-3153) |
 | … with an earlier history entry | `Go back` |
-| … on the Menu page | the app moves to the background; nothing is written |
+| … on the Menu page | nothing: the Menu page stays, and the app stays in front (D-3154) |
 
 ---
 
@@ -62,24 +64,23 @@ See [README](README.md) for conventions. Owner feedback on the Android app 0.14.
 ### FR-NAV-03 Back on the phone (adds to AC-1…AC-21)
 
 - **AC-22** **The Menu page is the root (D-3121, D-3122; AP-2600).** On the device with `views/` + `phone/`, Mapa výletu the last note:
-  - cold start on Mapa výletu: the app bar has `Back`; one system Back shows `menu`; one more moves the app to the background (same pid), and returning shows `menu`;
+  - cold start on Mapa výletu: the app bar has `Back`; one system Back shows `menu`; one more changes nothing: `menu` stays and the app stays in front (D-3154);
   - `menu` → `Books` → `Mapa bez severu` → Back → Back shows `Books`, then `menu`;
-  - `Books` → `Mapa bez severu` → a tap on `Menu`, then one Back: the app moves to the background, because `Menu` starts over from the root;
+  - `Books` → `Mapa bez severu` → a tap on `Menu`, then one Back: `menu` stays, because `Menu` starts over from the root;
   - a tap on `Menu` while `menu` shows scrolls it to the top and adds nothing;
   - a text typed into a note's body right before Back or `Menu` is saved once (`note_write`), as any navigation saves it (T1).
 
   The edge gesture and the app bar's `Back` do the same. *(LA; L5p with `__TEGG_TEST__.systemBack()`)* Test: `fr_nav_03_ac22_menu_is_the_root`
-- **AC-23** **Back retraces the tabs (D-3123; AP-2602).** On `backlinks/`, Cíl opened from `search`:
-  - `Links` → `Graph` → `Links`, then Back four times: `Graph`, `Links`, `Note`, `search`. Each tab shows its earlier scroll position (± 1 px);
-  - a tap on the selected tab adds no step; `Backlinks` / `Related` add none (Back from `Related` shows the tab before `Links`);
-  - on Plán (outline fixture), `Outline` → a heading: the Note tab at the heading; Back shows `Outline`, Back again `Note` where it was before;
-  - `Links` → chip `Odkazy v textu` → `Outline` → Back → Back → Back: `Note` of Odkazy v textu, then Cíl on `Links`, then Cíl on `Note`;
-  - the graph's `Full screen` → Back shows the Graph tab, then Back the tab before it;
-  - `Sál B` typed into a property and not committed: Back (after the keyboard is gone) commits it once (one `note_write`) and shows the tab before `Properties`;
-  - with the merge banner or the deleted alert shown, Back focuses it and changes neither tab nor route, as before (android-edit §10.6);
-  - a note opened from a row, link or chip starts on `Note` with no steps; the steps live in memory only.
+- **AC-23** *(rewritten 2026-12-13, D-3153; was "Back retraces the tabs", D-3123)* **Back goes to the note's content, then leaves the note.** On `backlinks/`, Cíl opened from `search`:
+  - from each of `Properties`, `Outline`, `Links` and `Graph`, whatever tabs were shown before: one Back shows `Note` at its earlier scroll position (± 1 px), the next shows `search`;
+  - Back from `Related` shows `Note` too;
+  - on Plán (outline fixture), `Outline` → a heading: the Note tab at the heading; one Back leaves Plán;
+  - `Links` → chip `Odkazy v textu` → `Outline` → Back → Back → Back: `Note` of Odkazy v textu, then Cíl on `Links` (as it was left), then Cíl on `Note`;
+  - the graph's `Full screen` → Back shows the Graph tab, then Back shows `Note`;
+  - `Sál B` typed into a property and not committed: Back (after the keyboard is gone) commits it once (one `note_write`) and shows `Note`;
+  - with the merge banner or the deleted alert shown, Back focuses it and changes neither tab nor route, as before (android-edit §10.6).
 
-  *(L5p; LA for the first and the last-but-two step with `KEYCODE_BACK`)* Test: `fr_nav_03_ac23_back_retraces_tabs`
+  *(L5p; LA: one Back with `KEYCODE_BACK`, one with the edge gesture)* Test: `fr_nav_03_ac23_back_goes_to_the_note`
 
 ### FR-SRC-03 Search as on the board (adds to AC-1…AC-22)
 
@@ -110,7 +111,7 @@ See [README](README.md) for conventions. Owner feedback on the Android app 0.14.
 
 The existing phone criteria for targets (FR-UX-04 AC-5), safe areas (AC-3), contrast in both themes (FR-UX-05 AC-28), TalkBack (FR-UX-08 AC-28), strings (NFR-OTH-02 AC-26), commands (FR-UX-03 AC-58) and "reading writes nothing" (FR-SYN-06 AC-54) run on `menu` and the new Search too: `menu` joins RA9's route table.
 
-**Owner check [manual], OC-20:** on the phone, the edge gesture from a note's third tab back to the launcher, step by step; Menu, Search and a note in both themes beside boards N2 and N7.
+**Owner check [manual], OC-20:** on the phone, the edge gesture from a note's third tab back to the Menu page, step by step, and one more there, which keeps the app open; Menu, Search and a note in both themes beside boards N2 and N7.
 
 ## Existing criteria these change
 
@@ -123,7 +124,7 @@ The existing phone criteria for targets (FR-UX-04 AC-5), safe areas (AC-3), cont
 | FR-NAV-03 AC-21 | tabs are not history; Back never returns to the outline | AC-23 |
 | FR-HOM-04 AC-1 | else the Inbox | else `menu` (AC-2) |
 | FR-SRC-03 AC-22 | the desktop's filters; a row's tag chip adds a filter | AC-23…AC-25; tags only through the `Tags` chip |
-| FR-VLT-05 AC-16, AC-17; FR-HIS-01 AC-16; FR-QRY-07 AC-36; FR-GRP-01 AC-83; FR-SYN-06 AC-56; FR-SYN-03 AC-44; the AND-6 property regression test (D-3132) | Back from the landing leaves the app or lands on the Inbox; Back leaves a note from any tab | `menu` first; the tab before first |
+| FR-VLT-05 AC-16, AC-17; FR-HIS-01 AC-16; FR-QRY-07 AC-36; FR-GRP-01 AC-83; FR-SYN-06 AC-56; FR-SYN-03 AC-44; the AND-6 property regression test (D-3132) | Back from the landing leaves the app or lands on the Inbox; Back leaves a note from any tab | `menu` first; the Note tab first; Back on `menu` stays there (D-3153, D-3154) |
 | FR-UX-04 AC-17 | `Menu` has `aria-haspopup="dialog"` | RA35 |
 | FR-SYN-06 AC-54, FR-UX-03 AC-58 and the other tours | "drawer open" as a state | the route `menu` |
 
@@ -131,9 +132,9 @@ The existing phone criteria for targets (FR-UX-04 AC-5), safe areas (AC-3), cont
 
 | AP | Point | Proposal | Alternative |
 | --- | --- | --- | --- |
-| AP-2600 | What a tap on `Menu` does to Back | It starts over: Back on the Menu page always leaves the app, as Android apps do with their home tab | Keep the trail, so Back on the Menu page returns to the page before it |
+| AP-2600 | What a tap on `Menu` does to Back | It starts over: Back on the Menu page always leaves the app, as Android apps do with their home tab *(since D-3154: does nothing)* | Keep the trail, so Back on the Menu page returns to the page before it |
 | AP-2601 | Opening with no last note | The Menu page instead of the Inbox, as it is the app's home | Keep the Inbox |
-| AP-2602 | What counts as a tab step | The five tabs, and the outline's jump to the Note tab. Not `Backlinks` / `Related` | Those two as steps as well |
+| AP-2602 | What counts as a tab step | The five tabs, and the outline's jump to the Note tab. Not `Backlinks` / `Related` *(no steps since D-3153)* | Those two as steps as well |
 | AP-2603 | `Back` in the app bar on Search | None, as N7 draws it: the field takes the whole bar. The gesture still works | Keep the arrow left of the field |
 | AP-2604 | Filtering by a tag from a result row | Gone on the phone with the rows' tag chips; the `Tags` chip does it | – |
 | AP-2605 | The bar's look and name | The item stays `Menu`, with board N7's icon (three lines), the current item on a tinted pill and `New` on a dark one | The house icon and `Home` |
