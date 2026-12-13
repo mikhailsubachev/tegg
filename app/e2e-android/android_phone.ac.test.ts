@@ -683,6 +683,8 @@ test('nfr_sec_01_ac4_external_links_leave_through_the_system', async () => {
   // The mail app can take longer than 2 s to start on the emulator.
   const mail = await eventually(async () => logcatSince(mark, /START u0 \{act=android\.intent\.action\.(VIEW|SENDTO)[^}]*dat=mailto:/), (l) => l.length > 0, 10_000, 500);
   assert.ok(mail.length > 0, 'mailto:eva@example.org starts a VIEW intent for it');
+  // Gmail's welcome screen stays above Tegg on a fresh emulator: it is closed, as a user leaving it.
+  sh('am force-stop com.google.android.gm', false);
   resume(TEST_ID);
   await sleep(1000);
   for (const text of ['skript', 'soubor']) {
