@@ -13,7 +13,8 @@ export type InboxChange =
   /** Flow list append, unique by tagKey. */
   | { op: 'add-tags'; tags: string[]; now: string }
   /** Blank line + `[[target]]` paragraph (D-559). */
-  | { op: 'append-link'; target: string; now: string }
+  /** standard-markdown-writing §4: with `source`, `toPath` and `toTitle` the link is written in the standard form. */
+  | { op: 'append-link'; target: string; now: string; source?: string; toPath?: string; toTitle?: string }
 
 const scalar = (v: unknown): string | null => (typeof v === 'string' ? v.normalize('NFC').trim() : null)
 const writable = (d: Doc) => !(d.frontmatter?.error || d.frontmatterError)

@@ -153,6 +153,8 @@ export function objectFromUnit(
   text: string,
   unit: ConvertUnit,
   linkTitle: (target: string) => string | null,
+  /** standard-markdown-writing §3: the vault paths of the note and of the new object. */
+  _paths?: { source: string; note: string },
 ): { title: string; tags: string[]; body: string; checked: boolean | null } {
   const doc = parse(text)
   // The pieces of the unit, each as written: blocks, or (for items) one piece per top-level item.

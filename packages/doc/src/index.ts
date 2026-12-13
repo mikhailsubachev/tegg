@@ -25,6 +25,7 @@ export function wikilinks(doc: Doc): WikiLink[] {
 }
 export { extract, type Extracted } from './extract.js'
 export { undocs } from './undocs.js'
+export { standardize, standardLink, standardHeader, isStandardHeader, moveText, type StandardTarget, type TargetLookup } from './standardize.js'
 export { calloutLabel, decodePath, embedValue, fileLink, imageText, isRelativeTarget, LABEL_WORDS, localPath, mapLabel, soleFile, standardFile } from './standard.js'
 export { embedParts, withEmbedMode, embedSection, embedsIn, embedsInDoc, isAttachmentTarget, type EmbedMode, type Section } from './embed.js'
 export { excerptWindow, atOf, type At, type BlockText, type Excerpt, type ExcerptSeg, type Mark, type Segment, type LinkTarget } from './excerpt.js'
@@ -89,6 +90,8 @@ export function newObject(opts: {
   type: { key: string; attributes: { key: string; type: string; default?: unknown; options?: { label: string; color?: string | null; state?: string | null }[] }[]; review: 'off' | 'on' | 'locked' }
   title: string
   template: string | null
+  /** standard-markdown-writing §3: the vault paths of the template and the new object, for the template's links. */
+  paths?: { template: string; note: string }
   now: string
   newId: () => string
   /** ms5-tasks §5 (D-470): explicit values that win over template and default. Values for keys that aren't schema

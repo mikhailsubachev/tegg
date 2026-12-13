@@ -118,7 +118,7 @@ function expandVariables(text: string, date: string): string {
 const isFence = (line: string | undefined) => (line ?? '').replace(/\r?\n$/, '') === '---'
 
 /** §6.1: the daily template expanded for `date` (D-270, D-325, D-346, D-362). */
-export function expandDailyTemplate(templateText: string, date: string): { keys: [string, string][]; body: string; invalid: boolean } {
+export function expandDailyTemplate(templateText: string, date: string, _paths?: { template: string; note: string }): { keys: [string, string][]; body: string; invalid: boolean } {
   const lines = templateText.match(/[^\n]*\n|[^\n]+$/g) ?? []
   if (lines.length === 0 || !isFence(lines[0])) return { keys: [], body: expandVariables(templateText, date), invalid: false }
   const close = lines.findIndex((l, i) => i > 0 && isFence(l))

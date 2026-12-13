@@ -7,7 +7,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { redo, undo } from '@tiptap/pm/history'
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from '@tiptap/pm/view'
-import { displayTable, isAttachmentTarget, layoutOf, markdownTree, queryFences, renderBlock, type MindmapLayout, decodePath, embedValue, fileLink, standardFile } from '@tegg/doc'
+import { displayTable, isAttachmentTarget, layoutOf, markdownTree, queryFences, renderBlock, type MindmapLayout, decodePath, embedValue, fileLink, standardFile, type TargetLookup } from '@tegg/doc'
 import { closeHistory } from '@tiptap/pm/history'
 import type { RootContent } from 'mdast'
 import type { JSONContent } from '@tiptap/core'
@@ -79,6 +79,8 @@ export type MindmapHandle = {
 export interface EditorUi {
   /** Resolution of a wikilink target (the part before `#`/`|`); undefined while unknown. */
   resolve(target: string): LinkInfo | undefined
+  /** Slice SM-2 (standard-markdown-writing §4): the target of a link being added; undefined while unknown. */
+  standardTarget?: TargetLookup
   /** Accessible description of a chip that doesn't resolve (D-142). */
   unresolved(target: string): string
   sourceBlock: string

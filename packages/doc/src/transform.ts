@@ -8,6 +8,7 @@ import { wikilinks } from './links.js'
 import { parse, type Doc, type FrontmatterEntry, type Range } from './parse.js'
 import { decodePath, isRelativeTarget } from './standard.js'
 import { undocs } from './undocs.js'
+import type { StandardTarget } from './standardize.js'
 import { applyInboxChange, type InboxChange } from './inbox.js'
 import { mergeInto, removeTagPatches, renameTagPatches } from './tagops.js'
 import { relinkFenceLaneOrderPatches, renameSavedQueryPatches } from './queryfence.js'
@@ -50,6 +51,8 @@ export type TextOp =
   // Slice I1 (v1-import §7.1, D-1534): the Capacities import. Each is the only op of its call and answers `bytes` with
   // no edits: `import-scan` the scan as JSON (never written to disk), the other two a new file's whole text.
   | { op: 'import-scan' }
+  // Slice SM-3 (standard-markdown-writing §5): the whole note in the standard forms. A stub until the build.
+  | { op: 'standardize'; targets: Record<string, StandardTarget | null> }
   | { op: 'import-note'; spec: ImportNoteSpec }
   | { op: 'import-new'; spec: ImportNewSpec }
 

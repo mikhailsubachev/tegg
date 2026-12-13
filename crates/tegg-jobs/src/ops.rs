@@ -41,6 +41,11 @@ pub fn op_json(op: &TextOp) -> Value {
         // v1-queries §3.1 (slice Q).
         TextOp::RenameSavedQuery { from, to } => json!({ "op": "rename-saved-query", "from": from, "to": to }),
         // v1-import §7.1 (slice I1).
+        // standard-markdown-writing §5 (slice SM-3).
+        TextOp::Standardize { targets } => json!({
+            "op": "standardize",
+            "targets": targets.iter().map(|(k, t)| (k.clone(), t.as_ref().map_or(Value::Null, |t| json!({ "path": t.path, "title": t.title, "kind": t.kind })))).collect::<serde_json::Map<String, Value>>(),
+        }),
         TextOp::ImportScan => json!({ "op": "import-scan" }),
         TextOp::ImportNote { spec } => json!({ "op": "import-note", "spec": &**spec }),
         TextOp::ImportNew { spec } => json!({ "op": "import-new", "spec": &**spec }),
@@ -102,6 +107,16 @@ pub fn op_from_json(v: &Value) -> Option<TextOp> {
         }),
         "remove-key" => Some(TextOp::RemoveKey { key: s("key")? }),
         "rename-saved-query" => Some(TextOp::RenameSavedQuery { from: s("from")?, to: s("to")? }),
+        "standardize" => Some(TextOp::Standardize {
+            targets: v["targets"]
+                .as_object()?
+                .iter()
+                .map(|(k, t)| {
+                    let s = |f: &str| t[f].as_str().map(str::to_string);
+                    Some((k.clone(), if t.is_null() { None } else { Some(crate::StandardTarget { path: s("path")?, title: s("title")?, kind: s("kind")? }) }))
+                })
+                .collect::<Option<_>>()?,
+        }),
         "import-scan" => Some(TextOp::ImportScan),
         "import-note" => Some(TextOp::ImportNote { spec: std::sync::Arc::new(v.get("spec")?.clone()) }),
         "import-new" => Some(TextOp::ImportNew { spec: std::sync::Arc::new(v.get("spec")?.clone()) }),

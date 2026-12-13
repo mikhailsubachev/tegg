@@ -109,6 +109,10 @@ export const ipc = {
   // 4E-2 (ms4-jobs §14.9.6): both stop in `confirm`; the dialogs read `jobPlan`.
   valueRemoveStart: (type: string, key: string) => invoke<JobStartDto>('value_remove_start', { type, key }),
   typeDeleteStart: (type: string) => invoke<JobStartDto>('type_delete_start', { type }),
+  // Slice SM-3 (standard-markdown-writing §5).
+  convertCheck: () => invoke<{ notes: number; templates: number; ask: boolean }>('convert_check'),
+  convertDismiss: () => invoke<void>('convert_dismiss'),
+  vaultConvert: () => invoke<JobStartDto>('vault_convert'),
   mergeStart: (keep: string, others: string[]) => invoke<JobStartDto>('merge_start', { keep, others }),
   jobPlan: (jobId: number) => invoke<JobPlanDto | null>('job_plan', { jobId }),
   backupReveal: (name: string) => invoke<void>('backup_reveal', { name }),

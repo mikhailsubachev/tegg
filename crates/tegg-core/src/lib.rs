@@ -1331,6 +1331,8 @@ pub mod pinned;
 pub mod queries_q;
 /// Slice OC (docs/contracts/v1-cards.md §3.2): card data.
 pub mod cards;
+mod convert;
+pub use convert::ConvertCheck;
 /// v1-views §25 (Q2-T, R202): the default task views, their migration and `Restore default views`.
 pub mod taskviews;
 mod yaml_text;
