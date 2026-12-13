@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.453, for review                                            |
+| **Document status** | Draft v1.454, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -381,6 +381,7 @@
 | v1.451  | 2026-12-13 | QA review of PR 219 (`qa/reviews/pr219-relative-links.md`): D-3168 also covers links with `#…`, embeds of files, and the Broken links page. No new decisions |
 | v1.452  | 2026-12-13 | The outline rail test (FR-EDT-16 AC-1) has a 3-minute limit: D-3169 |
 | v1.453  | 2026-12-13 | Slice SM-1 red tests: changed tests D-3170, readings D-3171…D-3183 |
+| v1.454  | 2026-12-13 | Slice SM-1 build points D-3184…D-3191; QA review `qa/reviews/slice-sm1-build.md` |                             
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3054,6 +3055,14 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3181 | RT-54: comparing a captured Docs file with its `before` file (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | By text, links, callout types and number of maps in the read view. |
 | D-3182 | A cleaned address before punctuation (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | Stays bare before `,` or `.`, without `<…>`. |
 | D-3183 | An emptied labelled map (D-3166) (owner, 2026-12-13: "Accept all"; slice SM-1 red tests) | The test deletes the map's list in the document, as the map itself refuses to remove its root. |
+| D-3184 | Links that only lack `./` (FR-SYN-06) (owner, 2026-12-13: "Accept all"; slice SM-1 build) | A rename or move never writes a note just to put `./` in front of a path that already leads to the right file. A link it has to change anyway starts with `./` or `../` (FR-FMT-14 AC-12). |
+| D-3185 | Markers of callouts and mindmaps on cards and in excerpts (owner, 2026-12-13: "Accept all"; slice SM-1 build) | `[!note]`, `[!mindmap\|spider]` and the label words are left out, in both forms; a callout shows its title. Until now the old markers were shown as text. |
+| D-3186 | Creating a note from a relative link (owner, 2026-12-13: "Accept all"; slice SM-1 build) | The path names the folder, as `[[Folder/Name]]` does. A path to the vault's root creates nothing: the root is no type's folder (D-222). |
+| D-3187 | Moving a note with relative links (owner, 2026-12-13: "Accept all"; slice SM-1 build) | A link whose path led to its note before the move and no longer does is rewritten, though Tegg would still find the note by its name: other programs would not. A link that was found only by its name before keeps its bytes. So a move can write more notes than before. In the moved note itself, a path that now goes out of the folder and back (`../Pages/A.md` in `Pages/`) is shortened; other notes' links that work are never touched. |
+| D-3188 | Links to PDFs in the read view (owner, 2026-12-13: "Accept all"; slice SM-1 build) | `[[file.pdf]]` and `[text](../_attachments/file.pdf)` in a sentence are chips that open the PDF's page (D-3177), or the file when it has no page. `[[file.pdf]]` was drawn as an unresolved link before. |
+| D-3189 | Size of standard images (owner, 2026-12-13: "Accept all"; slice SM-1 build) | Only a standard image's width (`![text\|300](…)`) is passed on as a size; `![[photo.png\|300]]` is drawn as before. |
+| D-3190 | Bold text that looks like a label (owner, 2026-12-13: "Accept all"; slice SM-1 build) | A quote that starts with a bold `Note` or `Todo: x`, or a bold `Mindmap` above a list, typed in the editor stays what it looks like: its bold is written `__Note__` instead of `**Note**`. Callouts and mindmaps are made from the menu. Without this the note couldn't be saved. |
+| D-3191 | Converting a labelled callout to an object (owner, 2026-12-13: "Accept all"; slice SM-1 build) | Works as for `> [!note]` (D-532): the first line of text is the title, and the callout's own title stays in the body. |
 
 ---
 
@@ -3112,7 +3121,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | FR-FMT-11 | **Dates without time are stored as `YYYY-MM-DD`** (no time, no timezone), so they never shift a day across timezones. Date-times are stored as ISO 8601 with offset. Date ranges per FR-TYP-02.                                                                                                                                              | M   |
 | FR-FMT-12 | **Unicode normalization:** file names and link targets are written and compared in Unicode NFC, so names with diacritics or emoji (e.g. Czech `č`, `ř`) match regardless of how macOS, a zip tool or a sync provider encoded them (NFD vs NFC).                                                                                              | M   |
 | FR-FMT-13 | **Notes edited in Google Docs:** a note that Google Docs rewrote is recognised and read as repaired: its type, `id`, properties, links, tags, embeds and callouts work, and no edit made in Docs is lost. The file is written only on `Repair` or with the first edit (D-3100; `docs/acceptance/google-docs.md`). | M   |
-| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3183; `docs/acceptance/standard-markdown.md`). | M   |
+| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3191; `docs/acceptance/standard-markdown.md`). | M   |
 
 **Example: a task converted from a meeting note**
 

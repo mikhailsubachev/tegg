@@ -127,7 +127,8 @@ A Daily Note reached by its path counts as the day, so it gives the same record 
 | `unwrapMindmap` on a label | The list without its label |
 | `Callout` type changed on a label | The word changes, the title stays |
 | A labelled callout turned into a mindmap, or the reverse; any new callout or mindmap | The old form until SM-2 |
-| A path written by rename, move or relink (`rewriteUrl`, `relativeUrl`, `relPath`) | Starts with `./` or `../` (AC-12); otherwise as D-383 and D-825 say |
+| A path written by rename, move or relink (`rewriteUrl`, `relativeUrl`, `relPath`) | Starts with `./` or `../` (AC-12); otherwise as D-383 and D-825 say. A path that already leads there isn't rewritten for `./` alone (D-3184). `%` in a name is written `%25` |
+| A quote or paragraph whose bold text looks like a label | `__…__` instead of `**…**` (D-3190) |
 
 ## 8. Tests
 
@@ -161,7 +162,7 @@ A Daily Note reached by its path counts as the day, so it gives the same record 
 
 **For SM-2.** A property with several lines is written as a YAML block (`|-`), which depends on indentation and is untested in Docs. Test it before SM-2's criteria.
 
-**Red-test readings:** D-3170…D-3183 (BRD v1.453).
+**Red-test readings:** D-3170…D-3183 (BRD v1.453). **Build points:** D-3184…D-3191 (BRD v1.454).
 
 ## 10. Found in the QA review of PR 219, for the SM-1 build
 
