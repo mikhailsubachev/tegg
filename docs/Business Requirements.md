@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.455, for review                                            |
+| **Document status** | Draft v1.456, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -384,6 +384,7 @@
 | v1.453  | 2026-12-13 | Slice SM-1 red tests: changed tests D-3170, readings D-3171…D-3183 |
 | v1.454  | 2026-12-13 | Slice SM-1 build points D-3184…D-3191; QA review `qa/reviews/slice-sm1-build.md` |                             
 | v1.455  | 2026-12-13 | The SM-1 speed test's Daily Notes have dates: D-3192 |
+| v1.456  | 2026-12-13 | Acceptance criteria for slices SM-2 and SM-3 approved (`docs/acceptance/standard-markdown-writing.md`): AP-2560…AP-2570 → D-3193…D-3203 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3068,6 +3069,17 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3190 | Bold text that looks like a label (owner, 2026-12-13: "Accept all"; slice SM-1 build) | A quote that starts with a bold `Note` or `Todo: x`, or a bold `Mindmap` above a list, typed in the editor stays what it looks like: its bold is written `__Note__` instead of `**Note**`. Callouts and mindmaps are made from the menu. Without this the note couldn't be saved. |
 | D-3191 | Converting a labelled callout to an object (owner, 2026-12-13: "Accept all"; slice SM-1 build) | Works as for `> [!note]` (D-532): the first line of text is the title, and the callout's own title stays in the body. |
 | D-3192 | The speed test's Daily Notes (FR-FMT-14 AC-15) (owner, 2026-12-13: "Approve"; slice SM-1 build) | The test gives the generated vault's Daily Notes the `date` real ones have. Without it `[[2026-01-01]]` leads nowhere, while a link by path finds the file. What it checks is unchanged. |
+| D-3193 | Links to notes that don't exist (AP-2560, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Keep `[[…]]` until the note exists. Docs shows such a link as plain text, and Tegg still reads it afterwards. |
+| D-3194 | When an old note's header changes (AP-2561, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Rewrite the whole header at the note's first edit, once. Only spacing and quoting change. |
+| D-3195 | Properties with several lines (AP-2562, owner, 2026-12-13: "Accept all"; amends D-3165; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Write them on one line, `"First\nSecond"`, which survives. `\n` in double quotes is then always a line break, which changes D-3165. Accepted cost: a value like `"C:\new"` that Tegg wrote earlier in double quotes is misread if Docs edits that note before its header is rewritten. |
+| D-3196 | Czech letters in paths (AP-2563, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Keep letters readable, encode only spaces and special characters. |
+| D-3197 | `modified` during the vault conversion (AP-2564, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Leave it unchanged; otherwise every note looks edited today and lists sorted by it lose their order. |
+| D-3198 | After `Not now` (AP-2565, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Tegg doesn't ask again. You start it from the command palette or Settings › Vault. |
+| D-3199 | Undoing the vault conversion (AP-2566, owner, 2026-12-13: "Accept all"; amends D-57 for this zip; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Through the backup in Settings › Backups, as for tag renames. Keep that zip until you delete it: Tegg normally keeps only the newest 10. |
+| D-3200 | Templates in the vault conversion (AP-2567, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Convert them too, so new notes start in the new form. |
+| D-3201 | Links to a heading in the same note (AP-2568, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Write `[Plan](./This%20note.md#Plan)`, which Docs keeps. A rename updates it like any other link. |
+| D-3202 | Obsidian's other callout names (AP-2569, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | Write the type Tegg shows, `Tip: …`. The original word is lost; names Tegg doesn't know keep their old form. |
+| D-3203 | Speed of the vault conversion (AP-2570, owner, 2026-12-13: "Accept all"; slices SM-2, SM-3, `docs/acceptance/standard-markdown-writing.md`) | 5,000 notes within 2 minutes. |
 
 ---
 
@@ -3126,7 +3138,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | FR-FMT-11 | **Dates without time are stored as `YYYY-MM-DD`** (no time, no timezone), so they never shift a day across timezones. Date-times are stored as ISO 8601 with offset. Date ranges per FR-TYP-02.                                                                                                                                              | M   |
 | FR-FMT-12 | **Unicode normalization:** file names and link targets are written and compared in Unicode NFC, so names with diacritics or emoji (e.g. Czech `č`, `ř`) match regardless of how macOS, a zip tool or a sync provider encoded them (NFD vs NFC).                                                                                              | M   |
 | FR-FMT-13 | **Notes edited in Google Docs:** a note that Google Docs rewrote is recognised and read as repaired: its type, `id`, properties, links, tags, embeds and callouts work, and no edit made in Docs is lost. The file is written only on `Repair` or with the first edit (D-3100; `docs/acceptance/google-docs.md`). | M   |
-| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3192; `docs/acceptance/standard-markdown.md`). | M   |
+| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3203; `docs/acceptance/standard-markdown.md`, `docs/acceptance/standard-markdown-writing.md`). | M   |
 
 **Example: a task converted from a meeting note**
 

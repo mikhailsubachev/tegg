@@ -1,10 +1,10 @@
 # Acceptance Criteria: Standard Markdown, part two: writing and conversion (slices SM-2, SM-3)
 
-See [README](README.md) for conventions. **FR-FMT-14**, continued from [part one](standard-markdown.md) (AC-1…AC-16). Plan: `docs/plans/sm-standard-markdown-plan.md`; decisions D-3101…D-3119, D-3160.
+See [README](README.md) for conventions. **FR-FMT-14**, continued from [part one](standard-markdown.md) (AC-1…AC-16). Plan: `docs/plans/sm-standard-markdown-plan.md`; decisions D-3101…D-3119, D-3160, D-3193…D-3203.
 
 SM-2 makes Tegg **write** the standard forms, on the Mac and the phone. SM-3 offers to convert a whole vault, on the Mac. They ship in one release (D-3160), after SM-1 has reached both devices.
 
-**Status: draft.** AP-2560…AP-2570 are open; the criteria are written as recommended.
+**Status: approved** (owner, 2026-12-13: "Accept all"). AP-2560…AP-2570 accepted as recommended: D-3193…D-3203, in order.
 
 **Sources.** Captured Google Docs output in `tests/fixtures/format/google-docs/`, with `multi-line` added on 2026-12-13; ms4-jobs (backup, progress, skipped notes, interrupted jobs); AP-288 (link text on a rename); D-55 (`modified`), D-57 (backup zips).
 
@@ -96,7 +96,7 @@ A block is written in a new form only if Tegg reads it back with the same meanin
 
 ---
 
-## Points for the owner
+## Decided points (D-3193…D-3203 in order)
 
 | # | Issue | Recommendation | Alternative | Affects |
 | --- | --- | --- | --- | --- |
