@@ -38,7 +38,7 @@ So a joined old header (slice GD) and a note whose header stays broken are retur
 | --- | --- |
 | H1 | The empty second line goes, and an empty line between `key:` and its first `- ` item |
 | H2 | Two spaces at the end of a `- ` line go. Other lines keep theirs |
-| H3 | `[T](U)` where `T` without its backslashes equals `U`, or `mailto:T` equals `U`, becomes `T` without its backslashes |
+| H3 | `[T](U)` where `U` is a web address equal to `T` without its backslashes, or equals `mailto:T`, becomes `T` without its backslashes (D-3174) |
 | H4 | A backslash before ASCII punctuation goes. Inside a double-quoted value, `\\` stays `\\` |
 | H5 | In a value that starts and ends with `"`, each `"` in between gets its backslash back. In a list in brackets this applies to each item |
 
@@ -49,14 +49,14 @@ So a joined old header (slice GD) and a note whose header stays broken are retur
 | B1 | `\#` where a tag could start: the backslash goes, and those inside the tag's name (`\#tag\_one` → `#tag_one`) |
 | B2 | `\[\[…\]\]` and `\!\[\[…\]\]` on one line: all backslashes inside go. In a table cell `\|` stays |
 | B3 | `\==…==` and `\==…\==` on one line become `==…==` |
-| B4 | `[T](U)` as in H3 becomes the bare address; `<U>` when the next character would be read as part of it |
+| B4 | `[T](U)` as in H3 becomes the bare address; `<U>` when the next character would be read as part of it, but not before punctuation such as `,` or `.` (D-3182) |
 | B5 | After a callout label (§2), quotes separated by one empty line are one callout: that line becomes `>`. It ends at the next label or at any other block |
 
 Everything else stays as Docs wrote it: `\_`, `| :---- |`, spaces at the end of body list items, the missing last line break.
 
 **Where it is called.** Nothing after these points knows about Docs:
 
-- **Rust:** `tegg_format::extract` and `tegg_index::prepare` work on `undocs(text)`, so positions, search text and snippets are those of the cleaned text. The stored content hash stays that of the file.
+- **Rust:** `tegg_format::extract` and `tegg_index::prepare` work on `undocs(text)`, so positions, search text and snippets are those of the cleaned text. The stored content hash stays that of the file. `extract` in `@tegg/doc` doesn't clean; its caller passes `undocs(text)` (D-3171).
 - **UI:** `ipc.noteRead`, `ipc.embedLoad` and a Conflict error's `theirs` return the cleaned text with the file's own version. A note that isn't edited is never written; the first save writes the cleaned text with the edit in it, against that version (AC-10).
 - **Jobs:** `transform` applies its ops to `undocs(text)`. If they change nothing the answer is `unchanged`, even when `undocs` did something; else it is one edit over the changed span (CP-2).
 
@@ -82,7 +82,7 @@ export function mindmapLabel(raw: string): { layout: MindmapLayout } | null
 
 A **relative target** starts with `./` or `../`. All four resolvers (`resolveFrom` in `@tegg/doc`; the index's `resolve_from`; the core's `Resolver`; the file lookup of ms6-trash-media §3.2) treat it alike, through one function in `tegg-format` and its twin:
 
-1. Decode `%XX` once, NFC, drop `#fragment`. `.` and `..` are worked out from the linking note's folder. A path that leaves the vault is unresolved.
+1. Decode `%XX` once (an invalid one stays as it is, D-3172), NFC, drop `#fragment`. `.` and `..` are worked out from the linking note's folder. A path that leaves the vault is unresolved.
 2. The file at that path, matched case-insensitively. It always wins.
 3. Else, if the file name is a date (`YYYY-MM-DD.md`), the target is that date, as in `[[2026-10-16]]` (D-162): the day's note, or the day without a file.
 4. Else the last path segment is resolved as `[[name]]` is, files and images included (D-3109). `_templates/` and `.trash/` are excluded as there.
@@ -160,6 +160,8 @@ A Daily Note reached by its path counts as the day, so it gives the same record 
 **AC fixes,** approved with them: AC-4 says "a path starting with `./` or `../`" (CP-3); AC-10 covers `header-values` too and names the exceptions of D-3115, CP-1, CP-4 and CP-5.
 
 **For SM-2.** A property with several lines is written as a YAML block (`|-`), which depends on indentation and is untested in Docs. Test it before SM-2's criteria.
+
+**Red-test readings:** D-3170…D-3183 (BRD v1.453).
 
 ## 10. Found in the QA review of PR 219, for the SM-1 build
 
