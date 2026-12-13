@@ -13,11 +13,13 @@ pub mod usage;
 /// v1.0 slice REL (docs/contracts/v1-related.md §1.9): plain text of a body's eligible blocks (the excerpt).
 pub mod plain;
 pub mod relative;
+pub mod undocs;
 
 use chrono::{DateTime, FixedOffset, NaiveDate};
 use unicode_normalization::UnicodeNormalization;
 
 pub use extract::{body_start, parse_yaml_value, tag_key, Extracted, FrontmatterError, Link};
+pub use undocs::undocs;
 pub use relative::{relative_target, RelativeTarget};
 pub use query_fence::{query_fences, QueryFence};
 pub use excerpt::{At, BlockKind, BlockText, Excerpt, LinkTargetInfo, Mark, RSeg, Segment, TargetKind};

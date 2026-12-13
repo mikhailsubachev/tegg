@@ -17,6 +17,8 @@ export type MindmapTree = {
   title: string | null; typeSpelling: string; fold: '' | '+' | '-'; ordered: boolean; items: MindItem[]; root: MindRoot
   /** Slice MM2 (mm-mindmap §6.1, D-791): the layout named by the callout metadata, and that metadata as written. */
   layout: MindmapLayout; meta: string | null
+  /** Slice SM-1 (standard-markdown §2): `> [!mindmap]` or a `**Mindmap**` label with its list. */
+  form: 'obsidian' | 'label'
 }
 
 // Slice MM2 (D-791): `[!type|metadata]` is Obsidian's callout metadata; the type is the text before `|`.
@@ -24,11 +26,16 @@ const HEAD = /^ {0,3}>[ \t]?\[!([^\]|\s]+)(?:\|([^\]]*))?\]([+-]?)[ \t]*(.*)$/
 
 /** The title line of a callout block: its type as written, fold marker and title; null for any other block.
  *  Slice MM2 (mm-mindmap §6.1): `meta` is the callout metadata after `|`, as written; null without one. */
-export function calloutHead(raw: string): { type: string; fold: '' | '+' | '-'; title: string; meta: string | null } | null {
+export function calloutHead(raw: string): { form: 'obsidian' | 'label'; type: string; fold: '' | '+' | '-'; title: string; meta: string | null } | null {
   const first = raw.split(/\r?\n/, 1)[0]
   const m = HEAD.exec(first)
   if (!m) return null
-  return { type: m[1], fold: m[3] as '' | '+' | '-', title: m[4].replace(/[ \t]+$/, ''), meta: m[2] ?? null }
+  return { form: 'obsidian', type: m[1], fold: m[3] as '' | '+' | '-', title: m[4].replace(/[ \t]+$/, ''), meta: m[2] ?? null }
+}
+
+/** Slice SM-1 (standard-markdown §2): the layout of a `**Mindmap: spider**` label; null for any other paragraph. STUB (red). */
+export function mindmapLabel(_raw: string): { layout: MindmapLayout } | null {
+  return null
 }
 
 /** The lines after a callout's title line with one `>` (and one following space) removed (D-765). Lazy
@@ -134,7 +141,7 @@ export function mindmapTree(raw: string, noteTitle: string): MindmapTree | null 
   const root: MindRoot = items.length === 1 ? { kind: 'item', item: items[0] }
     : items.length === 0 ? { kind: 'empty' }
     : { kind: 'synthesized', text: title ?? nfc(noteTitle) }
-  return { title, typeSpelling: h.type, fold: h.fold, ordered: list !== 'empty' && !!list.ordered, items, root, layout: layoutOf(h.meta), meta: h.meta }
+  return { title, typeSpelling: h.type, fold: h.fold, ordered: list !== 'empty' && !!list.ordered, items, root, layout: layoutOf(h.meta), meta: h.meta, form: h.form }
 }
 
 // ------------------------------------------------------------------------------------------------ wrap / unwrap (D-767)
