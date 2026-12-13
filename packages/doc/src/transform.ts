@@ -609,7 +609,8 @@ export function resolveFrom(source: string, target: string, markdown: boolean, p
   const pool = paths.filter((p) => !excluded(p))
   const byKey = (k: string) => pool.find((p) => key(p) === k) ?? null
   const withMd = (s: string) => (/\.md$/i.test(s) ? s : `${s}.md`)
-  if (markdown) {
+  // D-3168: `./` and `../` are paths from the note's folder in `[[…]]` too, as in the Rust resolvers.
+  if (markdown || /^\.\.?\//.test(t)) {
     const rel = normalizePath(`${folder(source)}/${t}`)
     const hit = rel && byKey(key(withMd(rel)))
     if (hit) return hit
