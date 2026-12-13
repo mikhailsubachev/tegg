@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 // Slice GL, CP-4 (D-2972): NFR-PERF-11 AC-6's 60 ms benchmark runs alone in the push step `app-ui-perf` with one
 // worker, not among `app-ui-test`'s files. It is left out of a run unless the command line names it (the step, and
 // `check-red`'s runner, pass the file).
-// Slice GT (NFR-PERF-11 AC-8 (1), D-3144): `graph_gt_perf` (1,000 nodes) runs there too.
+// Slice GT (NFR-PERF-11 AC-8 (1), D-3144): `graph_gt_perf` (1,000 nodes) runs in `app-ui-perf`; AC-6's `graph_gl_perf` moved to
+// the nightly step `app-ui-perf-nightly` (D-3151).
 const PERF = ['test/graph_gl_perf.ac.test.ts', 'test/graph_gt_perf.ac.test.ts'];
 const perfNamed = PERF.filter((f) => process.argv.some((a) => a.includes(f.slice('test/'.length).replace('.ac.test.ts', ''))));
 

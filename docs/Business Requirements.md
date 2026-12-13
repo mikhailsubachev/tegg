@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.442, for review                                            |
+| **Document status** | Draft v1.443, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -369,6 +369,7 @@
 | v1.440  | 2026-12-12 | Slice GT, the graph goes through tags and draws every object up to 1,000: D-3140…D-3144 (ACs `docs/acceptance/graph.md` part seven, contract `docs/contracts/v1-graph.md` §22, plan `docs/plans/gt-graph-through-tags-plan.md`) |
 | v1.441  | 2026-12-13 | Slice GT build and QA points: D-3145…D-3149 (contract `docs/contracts/v1-graph.md` §22.4, §22.5) |
 | v1.442  | 2026-12-13 | Slice GT test changes approved by the owner: D-3150 |
+| v1.443  | 2026-12-13 | Slice GT's gate points: D-3151, D-3152 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2994,6 +2995,8 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3148 | A large graph fills an ellipse (slice GT, build point) | Seen on screen at 1,000 objects: most dots were pressed into the corners and along the edges. Where the forces reach past the drawing area, the objects are now spread evenly over an ellipse in it, each in its own direction from the centre, so the clusters stay visible |
 | D-3149 | Slice GT QA review (`qa/reviews/slice-gt-build.md`) | The first view of a large graph fits the dots, not the names, most of which are hidden. Above 150 objects a filter change lays out fresh; a vault change keeps the places. Names take no room above 300 objects on any window. The Graph display of views keeps its 25 % limit. A note with more than 1,000 direct links draws itself and 1,000 of them |
 | D-3150 | Slice GT test changes | Approved by the owner: FR-GRP-01 AC-71's unit test checks only the names the app shows; on the phone AC-89 asks for the drawing to be centred, as `Fit` centres the whole drawing (D-3014); the two AC-89 screen tests use the panel's keys, skip the zoom buttons the phone's Graph tab doesn't have, and take the app's own canvas size; NFR-PERF-11 AC-1 measures an object whose depth-2 graph has at most 150 objects; the catalog test no longer allows the removed banner texts |
+| D-3151 | NFR-PERF-11 AC-6 runs in the nightly gate (owner, 2026-12-13: "Yes, approve both"; as D-2972 allows) | The 60 ms benchmark of a 150-node layout failed at random in the push and merge gates of three branches, where it runs beside the cargo lane. `graph_gl_perf.ac.test.ts` moves to the nightly step `app-ui-perf-nightly`; the limit stays 60 ms. AC-8 (1), 1,000 nodes within 1,000 ms, stays in `app-ui-perf` |
+| D-3152 | Two core tests of slice GT that pass before the build (owner, 2026-12-13: "Yes, approve both") | FR-GRP-01 AC-87 and AC-88 at L4: the core already took a cap of 1,000, so `crates/tegg-index/tests/ac_graph_gt_drawn.rs` is committed on its own with `Red-First-Exempt`. The L1, L5 and L5p tests of both criteria failed before the build |
 
 ---
 
