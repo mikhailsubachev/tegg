@@ -1,11 +1,12 @@
 // Slice AND-5a (docs/contracts/android-graph.md §4.1…§4.4, §8.4; FR-GRP-01 AC-63, AC-64, FR-GRP-03 AC-12, FR-GRP-06
 // AC-13; D-3006, D-3009, D-3018, D-3019, D-3027): touch on the phone's graph. Pure functions, and `installGraphTouch`,
 // the only DOM code here: one finger pans, two pinch, a tap selects the nearest mark within 24 px.
-import { zoomAround } from '../graph/canvasInput';
+import { fitted, zoomAround } from '../graph/canvasInput';
 import { screenExtent, type NodeBox, type View } from '../graph/GraphCanvas';
 import type { NodeKey } from '../graph/graphModel';
 import type { Rect } from '../graph/labels';
 import type { Point } from '../graph/layout';
+import { LARGE_FROM } from '../graph/room';
 import { ZOOM_MAX, ZOOM_MIN } from '../graph/viewState';
 
 export const TAP_SLOP = 8;
@@ -49,7 +50,7 @@ export function panView(v: View, dx: number, dy: number): View {
   return { ...v, panX: v.panX + dx, panY: v.panY + dy };
 }
 
-const clamp = (z: number) => Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, z));
+const clamp = (z: number, min = ZOOM_MIN) => Math.min(ZOOM_MAX, Math.max(min, z));
 const mid = (a: Pt, b: Pt): Pt => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -57,24 +58,26 @@ const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
  *  under from's midpoint is drawn under to's midpoint. */
 export function pinchView(start: View, from: readonly [Pt, Pt], to: readonly [Pt, Pt], size: Size): View {
   const d0 = dist(from[0], from[1]);
-  const zoom = clamp(d0 > 0 ? start.zoom * (dist(to[0], to[1]) / d0) : start.zoom);
+  const zoom = clamp(d0 > 0 ? start.zoom * (dist(to[0], to[1]) / d0) : start.zoom, start.min);
   const a = mid(from[0], from[1]), b = mid(to[0], to[1]);
   const v = zoomAround(start, zoom, a, size);
-  return { zoom: v.zoom, panX: v.panX + (b.x - a.x), panY: v.panY + (b.y - a.y) };
+  return { ...v, panX: v.panX + (b.x - a.x), panY: v.panY + (b.y - a.y) };
 }
 
 /** The zoom buttons (§4.3, FR-GRP-01 AC-63): × `f` around the canvas centre, clamped to 25 %…400 %. As `zoomCentre`
  *  but without its 4-decimal rounding, so one step is exactly × 1.25 from a fitted (non-round) zoom. */
 export function zoomStep(v: View, f: number, _size: Size): View {
-  const z = clamp(v.zoom * f);
+  const z = clamp(v.zoom * f, v.min);
   const k = z / v.zoom;
-  return { zoom: z, panX: k * v.panX, panY: k * v.panY };
+  return { ...v, zoom: z, panX: k * v.panX, panY: k * v.panY };
 }
 
 /** §4.4 (RT-10, D-3035): `positions` as `layout()` returns them (the canvas centre at `size / 2`); the largest zoom ≤
  *  `max` at which every box fits inside the canvas less `margin` a side, never below ZOOM_MIN; the extent centred. */
 export function fitCamera(positions: Map<NodeKey, Point>, boxes: Map<NodeKey, NodeBox>, size: Size, o: { margin?: number; max?: number } = {}): View {
   const margin = o.margin ?? FIT_MARGIN;
+  // Slice GT (R263): a graph drawn on a larger area may need less than 25 % to show all of it.
+  const least = positions.size > LARGE_FROM ? 0.01 : ZOOM_MIN;
   const max = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, o.max ?? 1));
   const rel = new Map<NodeKey, Point>();
   for (const [k, p] of positions) rel.set(k, { x: p.x - size.width / 2, y: p.y - size.height / 2 });
@@ -82,10 +85,10 @@ export function fitCamera(positions: Map<NodeKey, Point>, boxes: Map<NodeKey, No
   const ok = (z: number) => { const e = at(z); return !!e && e.r - e.l <= size.width - 2 * margin && e.b - e.t <= size.height - 2 * margin; };
   let zoom: number;
   if (ok(max)) zoom = max;
-  else if (!ok(ZOOM_MIN)) zoom = ZOOM_MIN;
-  else { let lo = ZOOM_MIN, hi = max; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; } zoom = lo; }
+  else if (!ok(least)) zoom = least;
+  else { let lo = least, hi = max; for (let i = 0; i < 50; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; } zoom = lo; }
   const e = at(zoom);
-  return e ? { zoom, panX: -(e.l + e.r) / 2, panY: -(e.t + e.b) / 2 } : { zoom, panX: 0, panY: 0 };
+  return fitted(e ? { zoom, panX: -(e.l + e.r) / 2, panY: -(e.t + e.b) / 2 } : { zoom, panX: 0, panY: 0 });
 }
 
 /** D-3019: a mark whose bottom is lower than `sheetTop − margin` lifts the view by the difference (zoom unchanged). */

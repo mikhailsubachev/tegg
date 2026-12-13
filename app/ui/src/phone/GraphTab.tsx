@@ -1,6 +1,6 @@
 // Slice AND-6 (docs/contracts/android-note-tabs.md §5.5; FR-GRP-01 AC-81…AC-84, FR-GRP-03 AC-15; D-3045, D-3046,
 // D-3057): a note's Graph tab. Mounted only while shown (no `graph_neighbourhood` otherwise); the phone's graph with
-// `cap: 60` and the shared `graph.full` state; `Full screen` opens `graph/<path>` (a new history entry).
+// `cap: GRAPH_DRAWN_MAX` (D-3141) and the shared `graph.full` state; `Full screen` opens `graph/<path>` (a new history entry).
 import { useEffect, useRef } from 'react';
 import { graphTabCommand } from './noteTabs';
 import type { GraphViewStateDto } from '../graph/types';

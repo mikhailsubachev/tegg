@@ -147,7 +147,7 @@ function build(objs: Obj[]): Graph {
     if (wo) g.byPath.set(wo.path, id);
     g.nodes.set(sortKey(id), {
       id, objectId: wo?.id ?? null, path: wo?.path ?? null, title: wo ? str(wo.attributes.title) ?? wo.stem : nfc(best), typeKey: 'tag', tagKey: key,
-      color: color && TAG_COLORS.includes(color) ? color : null, leaf: true,
+      color: color && TAG_COLORS.includes(color) ? color : null, leaf: false, // D-3140: tags are walked
     });
   }
   // FR-ATT-07: Image and PDF objects by the file their `file:` names.

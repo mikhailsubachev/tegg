@@ -20,7 +20,8 @@ import { CENTRE_RING, DIM_OPACITY, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlig
 /** `scale` only sets the panel's chrome: marks and labels are the same in every view (D-2851, D-2982). */
 export type CanvasScale = 'full' | 'panel';
 
-export type View = { zoom: number; panX: number; panY: number };
+/** `min`: how far it zooms out when the first-paint fit is below ZOOM_MIN (slice GT, R263). */
+export type View = { zoom: number; panX: number; panY: number; min?: number };
 
 const colourOf = (typeKey: string) => typeColour(typeKey, chipTypes());
 

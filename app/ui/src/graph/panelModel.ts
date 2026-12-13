@@ -1,12 +1,12 @@
-// Slice G2 (docs/contracts/v1-graph.md §15.2; graph-panel.md R114…R116): the right panel's pure model — the lower-depth
-// offer (D-1033), the R115 state (D-1048), the footer text (R117) and the first-paint fit (D-1031, D-1047; GP §20.4.5:
+// Slice G2 (docs/contracts/v1-graph.md §15.2; graph-panel.md R114…R116): the right panel's pure model: the R115 state (D-1048), the footer text (R117) and the first-paint fit (D-1031, D-1047; GP §20.4.5:
 // both views). Slice GP (§20.2.3): the stepper's step and the `Filters` count.
 import { t } from '../i18n/catalog';
 import type { GraphResultDto } from './types';
 import type { NodeKey } from './graphModel';
 import type { Point } from './layout';
+import { LARGE_FROM } from './room';
 
-export type PanelState = 'graph' | 'noLinks' | 'allHidden' | 'loading' | 'tooMany' | 'noFile' | 'deleted';
+export type PanelState = 'graph' | 'noLinks' | 'allHidden' | 'loading' | 'noFile' | 'deleted';
 /** D-1048: the input of `panelState`. */
 export type PanelStateInput = {
   /** The page's object path; null on `new/<type>` and a virtual day (R115 No file). */
@@ -17,30 +17,15 @@ export type PanelStateInput = {
   waiting: boolean;
   /** The latest answer, or null. */
   result: GraphResultDto | null;
-  /** The panel's cap (R116: 60). */
-  cap?: number;
 };
 
-/** R116: the panel draws at most this many objects. */
-export const PANEL_CAP = 60;
-
-/** D-1033: the largest d' < depth with depthTotals[d'−1] ≤ cap, or null. */
-export function lowerDepthOffer(depthTotals: number[], depth: number, cap: number): number | null {
-  for (let d = depth - 1; d >= 1; d--) {
-    const n = depthTotals[d - 1];
-    if (typeof n === 'number' && n <= cap) return d;
-  }
-  return null;
-}
-
-/** D-1048 precedence: No file, Deleted, Loading, Too many, No links / All hidden, Graph; null before any answer. */
+/** D-1048 precedence (D-3141: no Too many state): No file, Deleted, Loading, No links / All hidden, Graph; null before any answer. */
 export function panelState(input: PanelStateInput): PanelState | null {
   if (input.path === null) return 'noFile';
   if (input.error === 'CentreInTrash' || input.error === 'CentreNotFound') return 'deleted';
   if (input.waiting || input.error === 'NotReady') return 'loading';
   const r = input.result;
   if (!r) return null;
-  if (r.total > (input.cap ?? PANEL_CAP)) return 'tooMany';
   if (r.unfiltered <= 1) return 'noLinks';
   if (r.total <= 1) return 'allHidden';
   return 'graph';
@@ -76,7 +61,8 @@ export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey,
   if (fits(1)) return 1;
   let lo = 0, hi = 1;
   for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
-  return Math.min(1, Math.max(0.25, lo));
+  // Slice GT (R263): a graph drawn on a larger area may need less than 25 % to show all of it.
+  return Math.min(1, positions.size > LARGE_FROM ? lo : Math.max(0.25, lo));
 }
 
 // Slice GP (docs/contracts/v1-graph.md §20.2.3; D-2911, D-2917).

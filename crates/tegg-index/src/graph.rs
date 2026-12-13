@@ -167,7 +167,7 @@ pub enum GraphError {
 const TAG_COLORS: [&str; 8] = ["gray", "blue", "green", "orange", "purple", "red", "teal", "yellow"];
 /// D-971: frontmatter keys whose links are never edges (`file:` is the object itself; `icon`, `cover` unused, D-217).
 const NOT_EDGE_KEYS: [&str; 3] = ["file", "icon", "cover"];
-/// D-912: `Show all` and depth 1 never draw more.
+/// D-912, D-3141: no graph draws more.
 const MAX_DRAWN: usize = 1000;
 
 #[derive(Debug, Clone)]
@@ -178,7 +178,7 @@ struct NodeInfo {
     type_key: String,
     tag_key: Option<String>,
     color: Option<String>,
-    /// D-903: Tag nodes and Daily Notes are shown but not walked through (the centre always is).
+    /// D-903, D-3140: Daily Notes are shown but not walked through (the centre always is); tags are walked.
     leaf: bool,
 }
 
@@ -285,7 +285,7 @@ impl GraphData {
             if let Some(p) = &path {
                 g.by_path.insert(p.clone(), id.clone());
             }
-            g.nodes.insert(id, NodeInfo { object_id, path, title, type_key: "tag".into(), tag_key: Some(key), color, leaf: true });
+            g.nodes.insert(id, NodeInfo { object_id, path, title, type_key: "tag".into(), tag_key: Some(key), color, leaf: false });
         }
         // Image and PDF objects by the file their `file:` names (FR-ATT-07: an attachment embed is an embed of them).
         let mut media: HashMap<String, NodeId> = HashMap::new();

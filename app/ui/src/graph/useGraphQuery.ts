@@ -4,7 +4,7 @@
 // 300 ms loading rule (D-912), R110's deleted and error states, an external rename followed by `objectId` (D-981), live
 // updates debounced with an equal result not redrawn (D-980) and the `graph-request` mark (D-986). Slice GP (v1-graph
 // §20.7, D-2913): no presets; a change re-asks unless every path is portable config outside `.tegg/types/`
-// (`graphRelevant`). The desktop asks with `cap: 150`, the phone with `cap: 60` (D-3015).
+// (`graphRelevant`). Every view asks with `cap: GRAPH_DRAWN_MAX` (D-3141).
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { events, ipc } from '../ipc/client';
 import { displayTitle } from './graphModel';

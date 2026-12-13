@@ -3,8 +3,13 @@
 // and the heading and depth-status texts (R109, D-976). Slice GR-1 (§19.4.1): mark modes, shapes and sizes come from
 // `marks.ts` (R242); the label rules are `labels.ts`'s (R243).
 import { t } from '../i18n/catalog';
+import { fmt } from './viewState';
 import { markMode, markSize, shapeOf, type MarkMode, type Shape } from './marks';
+import { LARGE_FROM } from './room';
 import type { EdgeKindDto, GraphEdgeDto, GraphNodeDto, GraphResultDto, GraphWayDto, NodeIdDto } from './types';
+
+/** Slice GT (R263): a drawing above LARGE_FROM nodes and one below never keep each other's places, as tiles and dots. */
+export const layoutMode = (m: GraphModel): string => `${m.nodes[0]?.mode ?? 'tile'}${m.nodes.length > LARGE_FROM ? ' large' : ''}`;
 
 /** `objectId` when present, else the sort key (§4): a renamed node keeps its place and its selection. */
 /** Slice GT (R262, D-3141): every view asks `graph_neighbourhood` for at most this many objects. */
@@ -106,7 +111,7 @@ export function connectionPhrase(node: GraphNodeDto, result: GraphResultDto, typ
 }
 /** R109 heading: `<n> objects`, or `<shown> of <n> objects` when the cap dropped nodes (D-976). */
 export function headingCount(result: GraphResultDto): string {
-  return result.truncated ? t('graph.countTruncated', { shown: result.nodes.length, count: result.total }) : t('graph.count', { count: result.nodes.length });
+  return result.truncated ? t('graph.countTruncated', { shown: result.nodes.length, count: result.total }, fmt) : t('graph.count', { count: result.nodes.length }, fmt);
 }
 /** R109 depth status: `<n> hidden`, or null when the filters removed nothing at this depth (D-976). */
 export function hiddenText(result: GraphResultDto): string | null {
