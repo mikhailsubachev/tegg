@@ -3,7 +3,7 @@
 See [README](README.md) for conventions. Owner feedback on the Android app 0.14.0 ([android-v0140-navigation.md](../feedback/android-v0140-navigation.md), F1…F5), decided as D-3120…D-3124 (BRD v1.430):
 - the bottom bar and a note's tabs are centred (D-3120);
 - the drawer becomes a full-screen **Menu page**, the root of the app (D-3121);
-- the app still opens on the last note; Back from the first page opens the Menu page, Back there leaves the app (D-3122);
+- the app still opens on the last note; Back from the first page opens the Menu page (D-3122), Back there keeps the app open (D-3154, was: leaves the app);
 - Back on a note goes to its content, then leaves the note (D-3153, was D-3123);
 - Search follows board `Mobile` N7 and `Mobile2` N19 (D-3124).
 

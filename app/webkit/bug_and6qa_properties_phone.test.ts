@@ -113,7 +113,7 @@ for (const how of ['app bar Back', 'bottom bar Search'] as const) for (const pre
     };
     await activate();
     if (how === 'app bar Back') {
-      // android-menu.md FR-NAV-03 AC-23 (D-3123): the first Back shows the tab before, the next one leaves the note.
+      // android-menu.md FR-NAV-03 AC-23 (D-3153): the first Back shows the Note tab, the next one leaves the note.
       const onNote = () => page.locator('#note-tab-note').getAttribute('aria-selected');
       assert.equal(await eventually(onNote, (v) => v === 'true', 3000), 'true', `${how}: the Note tab first`);
       await activate();

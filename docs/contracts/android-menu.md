@@ -44,8 +44,9 @@ reset(root: Route, then?: Route): void;
 2. focus a blocking merge banner or deleted alert (android-edit §10.6);
 3. `noteTabHooks.back?.()` is true: the Note tab was shown (§5);
 4. `history.canBack()`: the history's Back;
-5. nothing: while the frame is shown `systemBack()` returns `true`, so the app stays in front on the Menu page (D-3154). With no vault
-   open (the chooser, no frame) it returns `false` as before, and the plugin moves the app to the background.
+5. nothing: while the frame is shown `systemBack()` returns `true`, so the app stays in front on the Menu page (D-3154). On the
+   vault chooser with a vault open, Back returns to that vault. With no vault open (the chooser, no frame) `systemBack()`
+   returns `false` as before, and the plugin moves the app to the background.
 
 ## 5. Back on a note's tabs (D-3153)
 

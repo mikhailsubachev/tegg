@@ -112,7 +112,8 @@ never returns `phone.graph`, and `PHONE_FRAME_COMMANDS` no longer contains it.
   (`editor.view.domObserver.flush()` then blur), the keyboard hidden (`hideKeyboard()`); the autosave stays as it is
   (pending edits are written by the normal saver, exactly once). Leaving `properties` commits a field typed but not
   committed (AND-3 §10.5's commit) before the switch.
-- System Back on any tab: closes a sheet, menu or keyboard first (AND-2's order), then leaves the note (D-3055).
+- System Back on any tab: closes a sheet, menu or keyboard first (AND-2's order), then shows `Note`; on `Note` it leaves the note
+  (D-3153, [android-menu.md](android-menu.md) §5; was D-3055).
 
 ### 4.3 Test hooks (`window.__TEGG_TEST__`, phone only)
 - `noteTab(): { tab: NoteTab; links: LinksTab } | null` (null on routes without tabs).
