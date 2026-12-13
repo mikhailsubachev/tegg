@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.440, for review                                            |
+| **Document status** | Draft v1.441, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -362,6 +362,7 @@
 | v1.414  | 2026-12-12 | Quick ⌥↑ / ⌥↓ presses on a Task option keep every step: D-3072 |
 | v1.415  | 2026-12-12 | The phone's Back test waits for the restored scroll position: D-3073 |
 | v1.440  | 2026-12-12 | Slice GT, the graph goes through tags and draws every object up to 1,000: D-3140…D-3144 (ACs `docs/acceptance/graph.md` part seven, contract `docs/contracts/v1-graph.md` §22, plan `docs/plans/gt-graph-through-tags-plan.md`) |
+| v1.441  | 2026-12-13 | Slice GT build points: D-3145…D-3147 (contract `docs/contracts/v1-graph.md` §22.4, §22.5) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2966,6 +2967,9 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3142 | Graph criteria and tests follow D-3140 and D-3141 (owner, 2026-12-12) | The criteria and tests listed in `docs/plans/gt-graph-through-tags-plan.md` change to the new counts and the removed caps. Any other kind of test change goes back to the owner |
 | D-3143 | Large graphs get a larger drawing area (AP-2458, owner, 2026-12-12: "Yes, approve both") | Above 150 drawn objects the drawing grows with their number (1,500 px² each) and the first camera and `Fit` show all of it; zooming out may go below 25 % when the fit needs it. Up to 150 the layout doesn't change |
 | D-3144 | Speed of large graphs (AP-2459, owner, 2026-12-12: "Yes, approve both") | NFR-PERF-11 keeps < 300 ms p95 at depth 2 for up to 150 drawn objects and adds: 1,000 objects drawn in < 1.5 s p95 on the reference Mac, in the full view and the panel. The phone's time is measured and reported, with no target yet |
+| D-3145 | Names in a large graph take no room (slice GT, build point) | With more than 150 drawn objects on a tight area (less than 3,000 px² each) the layout spaces the marks only, and R243 hides the names that would meet. Giving every name room made 1,000 objects take 7 to 9 s to lay out on the test vault; this way it is about 0.3 s |
+| D-3146 | Large and small drawings don't share places (slice GT, build point) | A graph that crosses 150 drawn objects is laid out fresh, as its area changes, and a drawing above 150 moves to a new layout at once instead of gliding. On the phone the camera fits again then |
+| D-3147 | The lower zoom limit of a large graph (slice GT, build point; D-3143) | When the first camera is below 25 %, that zoom is the limit for zooming out; otherwise the limit stays 25 % |
 
 ---
 

@@ -2640,8 +2640,14 @@ is removed rather than left empty.
 4. **Drawing area.** `app/ui/src/graph/room.ts` exports `LARGE_FROM = 150`, `AREA_PER_NODE = 1500` and
    `drawingArea(n: number, size: Size): Size`: `size` itself for n ≤ 150 or k ≤ 1, else both sides × k rounded to whole
    pixels, k = √(AREA_PER_NODE·n / (w·h)). Each view calls `layout(model, drawingArea(n, size), …)` and shifts the result by
-   `(size − area) / 2`, so positions stay in canvas coordinates about the same centre. `layout()` itself doesn't change.
-5. **Camera.** `panelFit` and the phone's `fitCamera` may return less than 0.25 when the drawing needs it; the zoom's lower
-   limit is `min(0.25, fit)`.
+   `(size − area) / 2`, so positions stay in canvas coordinates about the same centre (`layoutOnArea` in `layout.ts`, used by
+   every local graph view). `data-layout-size` stays the canvas's size. With more than `LARGE_FROM` nodes on less than
+   2 × `AREA_PER_NODE` px² each, the layout gives room to the marks only (no label boxes) and its collision pass searches at
+   most 48 px in a node's own cluster; the label plan (R243) still hides names that would meet (D-3145). A drawing above
+   `LARGE_FROM` nodes and one below never keep each other's places: the layout is fresh, and above it a relayout doesn't glide
+   (D-3146).
+5. **Camera.** Above `LARGE_FROM` nodes `panelFit` and the phone's `fitCamera` may return less than 0.25 when the drawing needs
+   it; the zoom's lower limit is then that fit (`View.min`), else 0.25 (D-3147). On the phone a new depth or filter fits the
+   camera again when either drawing is above `LARGE_FROM` (D-3146).
 6. **Fake core.** `app/ui/test/fake-graph.ts` follows 1.
 7. **Performance.** `graph-ready` marks every drawn result once, as now.
