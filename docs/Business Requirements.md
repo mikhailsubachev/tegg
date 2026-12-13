@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.441, for review                                            |
+| **Document status** | Draft v1.442, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -363,6 +363,7 @@
 | v1.415  | 2026-12-12 | The phone's Back test waits for the restored scroll position: D-3073 |
 | v1.440  | 2026-12-12 | Slice GT, the graph goes through tags and draws every object up to 1,000: D-3140…D-3144 (ACs `docs/acceptance/graph.md` part seven, contract `docs/contracts/v1-graph.md` §22, plan `docs/plans/gt-graph-through-tags-plan.md`) |
 | v1.441  | 2026-12-13 | Slice GT build and QA points: D-3145…D-3149 (contract `docs/contracts/v1-graph.md` §22.4, §22.5) |
+| v1.442  | 2026-12-13 | Slice GT test changes approved by the owner: D-3150 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -2972,6 +2973,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3147 | The lower zoom limit of a large graph (slice GT, build point; D-3143) | When the first camera is below 25 %, that zoom is the limit for zooming out; otherwise the limit stays 25 % |
 | D-3148 | A large graph fills an ellipse (slice GT, build point) | Seen on screen at 1,000 objects: most dots were pressed into the corners and along the edges. Where the forces reach past the drawing area, the objects are now spread evenly over an ellipse in it, each in its own direction from the centre, so the clusters stay visible |
 | D-3149 | Slice GT QA review (`qa/reviews/slice-gt-build.md`) | The first view of a large graph fits the dots, not the names, most of which are hidden. Above 150 objects a filter change lays out fresh; a vault change keeps the places. Names take no room above 300 objects on any window. The Graph display of views keeps its 25 % limit. A note with more than 1,000 direct links draws itself and 1,000 of them |
+| D-3150 | Slice GT test changes | Approved by the owner: FR-GRP-01 AC-71's unit test checks only the names the app shows; on the phone AC-89 asks for the drawing to be centred, as `Fit` centres the whole drawing (D-3014); the two AC-89 screen tests use the panel's keys, skip the zoom buttons the phone's Graph tab doesn't have, and take the app's own canvas size; NFR-PERF-11 AC-1 measures an object whose depth-2 graph has at most 150 objects; the catalog test no longer allows the removed banner texts |
 
 ---
 

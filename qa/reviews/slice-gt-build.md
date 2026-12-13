@@ -16,7 +16,7 @@ commits after it; tests in `app/test/regress/bug_gt_fr_grp_01_large_graphs.test.
 | M1 the line's button not reachable by Tab; M3 zoom 0 on a tiny canvas; M4 ungrouped numbers; M6, M7 comments; M9 old criteria without a pointer | minor | fixed |
 | M2: VoiceOver may not read the new line | minor | on the owner's manual check |
 | M5: 1,001 objects for a centre with more than 1,000 neighbours | minor | kept, written down in D-3149 |
-| M8: `GT_UNUSED` in `graph_catalog.ac.test.ts` tolerates removed keys | minor | needs the owner's approval (an AC test) |
+| M8: `GT_UNUSED` in `graph_catalog.ac.test.ts` tolerates removed keys | minor | fixed: approved by the owner, D-3150 |
 
 Found while looking at the screens, after the review began: at 1,000 objects most dots were pressed against the edges
 (D-3148, `spread`), fixed and tested.

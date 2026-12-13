@@ -224,7 +224,8 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
       if (empty(la)) continue;
       for (const b of keys) if (a !== b && hit(la, marks.get(b)!)) problems.push(`${name}: ${a}'s label meets ${b}'s mark`);
     }
-    const objs = keys.filter((k) => !empty(labels.get(k)!));
+    // Slice GT (AC-Test-Change approved by the owner): the names the app shows, as AC-71 says ("no two shown labels intersect").
+    const objs = keys.filter((k) => shown.has(k) && !empty(labels.get(k)!));
     for (let i = 0; i < objs.length; i++) for (let j = i + 1; j < objs.length; j++) {
       if (hit(labels.get(objs[i])!, labels.get(objs[j])!)) problems.push(`${name}: the labels of ${objs[i]} and ${objs[j]} meet (§20.4.3 rule 9)`);
     }

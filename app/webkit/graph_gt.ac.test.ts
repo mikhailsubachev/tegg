@@ -128,7 +128,11 @@ for (const view of ['full', 'panel'] as const) for (const [depth, n] of [[2, 161
     await sleep(300);
     const c = (await canvasRect(x.page, x.at))!;
     assert.ok(c, 'the canvas');
-    const size = { width: Math.round(c.r - c.l), height: Math.round(c.b - c.t) };
+    // The size the app laid out for (the full view's canvas has a 1 px border, so its box is 2 px larger).
+    const ls = await (x.at ?? main(x.page)).locator('svg[data-layout-size]').first().getAttribute('data-layout-size');
+    const [w, h] = (ls ?? '').split('x').map(Number);
+    const size = { width: w, height: h };
+    assert.ok(Math.abs(w - (c.r - c.l)) <= 2 && Math.abs(h - (c.b - c.t)) <= 2, `the layout's size is the canvas's (${ls})`);
     const z0 = await zoomOf(x.page, x.at);
     const bs = await screenBoxes(x.page, x.at);
     const out = bs.filter((b) => !b.mark || b.mark.l < c.l - 0.5 || b.mark.t < c.t - 0.5 || b.mark.r > c.r + 0.5 || b.mark.b > c.b + 0.5).map((b) => b.k);
@@ -152,12 +156,12 @@ for (const view of ['full', 'panel'] as const) for (const [depth, n] of [[2, 161
     const off = Object.keys(lay.positions).filter((key) => !pos[key] || Math.abs(pos[key].x - lay.positions[key].x) > 0.6 || Math.abs(pos[key].y - lay.positions[key].y) > 0.6);
     if (off.length) bad.push(`${off.length} positions aren't the layout's on the drawing area (${off.slice(0, 3).join(', ')})`);
     // Fit after zooming in gives the first camera's zoom again.
-    const fit = view === 'full' ? fitBtn(x.page) : GP(x.page).getByRole('button', { name: 'Fit to screen', exact: true });
-    const plus = view === 'full' ? zoomIn(x.page) : GP(x.page).getByRole('button', { name: 'Zoom in', exact: true });
-    await click(plus, 'Zoom in');
+    // The panel has no zoom buttons: `+` and `0` with the focus on the centre (D-1133).
+    const press = async (key: string) => { await x.scope.locator('[data-graph-node][data-depth="0"]').first().focus(); await x.page.keyboard.press(key); };
+    if (view === 'full') await click(zoomIn(x.page), 'Zoom in'); else await press('+');
     const z1 = await eventually(() => zoomOf(x.page, x.at), (z) => z > z0 * 1.1, 1500);
     if (!(z1 > z0 * 1.1)) bad.push(`Zoom in zooms (${z0} → ${z1})`);
-    await click(fit, 'Fit to screen');
+    if (view === 'full') await click(fitBtn(x.page), 'Fit to screen'); else await press('0');
     const z2 = await eventually(() => zoomOf(x.page, x.at), (z) => Math.abs(z - z0) <= 0.01, 1500);
     if (!(Math.abs(z2 - z0) <= 0.01)) bad.push(`Fit gives the first zoom again (${z0} → ${z2})`);
     await x.page.close();

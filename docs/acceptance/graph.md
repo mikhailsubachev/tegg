@@ -204,7 +204,7 @@ Accessible names are catalog strings (R112) except titles, type names and tag na
 
 ### NFR-PERF-11 Local graph at depth 2 drawn in < 300 ms
 
-- **AC-1** **Benchmark (D-912; D-986).** On the reference machine and vault, from the request (a depth click, `perfMark('graph-request')`) to the `graph-ready` mark (nodes and edges painted with the layout at rest), for depth 2 around the reference vault's object with the highest vault-wide degree (cap 150 applied), p95 of 20 runs is under **225 ms** (75 % of 300 ms, D-59); report-only before the v1.0 release gate, enforced at it (as D-940). `Show all` is outside the target and only reported. *(L6 benchmark, `app/e2e/nfr_perf_11_graph.ac.test.ts`, outside the push run)* Test: `nfr_perf_11_ac1_depth_two_under_225_ms`
+- **AC-1** **Benchmark (D-912; D-986).** On the reference machine and vault, from the request (a depth click, `perfMark('graph-request')`) to the `graph-ready` mark (nodes and edges painted with the layout at rest), for depth 2 around the reference vault's most linked object whose depth-2 graph has at most 150 objects (slice GT, D-3144, D-3150), p95 of 20 runs is under **225 ms** (75 % of 300 ms, D-59); report-only before the v1.0 release gate, enforced at it (as D-940). Larger graphs are AC-8's. *(L6 benchmark, `app/e2e/nfr_perf_11_graph.ac.test.ts`, outside the push run)* Test: `nfr_perf_11_ac1_depth_two_under_225_ms`
 - **AC-2** **Query and layout parts.** The L4 bench reports the query time alone (`graph_neighbourhood`, depth 2, same centre) and the L1 bench the layout time alone for the same result; both are reported with the AC-1 total, so a regression shows where it is. *(L4, L1 benchmarks; reported)* Test: `nfr_perf_11_ac2_query_and_layout_reported`
 
 ### FR-SYN-06 No writes from the graph (slice G1)
@@ -2091,7 +2091,8 @@ whole drawing. Zooming out stops at 25 %, or at the fit's zoom when that is lowe
   the 161 and the line goes. *(L4; L5; L5p)* Test: `fr_grp_01_ac88_above_a_thousand`
 - **FR-GRP-01 AC-89** **A large graph gets a larger drawing area (D-3143, R263; T3).** For Rozcestník at depth 2 (161) and depth
   3 (1,000) in the full view, the panel (320 px) and the phone (412 × 915): after the first paint every mark lies inside
-  the canvas; no two marks overlap; the centre is at the canvas's centre ± 2 px; after zooming in, `Fit` gives the first
+  the canvas; no two marks overlap; the centre is at the canvas's centre ± 2 px (on the phone, where `Fit` centres the
+  whole drawing, D-3014: the drawing is centred in the canvas ± 24 px); after zooming in, `Fit` gives the first
   camera's zoom again (± 0.01); the same graph opened twice has the same positions. At 150 nodes and below the layout
   gets the canvas's own size, so its positions are part six's. *(L1; L5; L5p)*
   Test: `fr_grp_01_ac89_large_graph_drawing_area`

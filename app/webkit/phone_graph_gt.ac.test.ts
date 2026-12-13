@@ -87,8 +87,9 @@ for (const where of ['tab', 'page'] as const) {
         if (a.left + 0.1 < b.right && b.left + 0.1 < a.right && a.top + 0.1 < b.bottom && b.top + 0.1 < a.bottom) { hits++; first ||= `${ms[i].key} / ${ms[j].key}`; }
       }
       if (hits) bad.push(`${hits} pairs of marks overlap (${first})`);
-      const m = ms.find((x) => x.key === nfc(HUB.rozcestnik))?.rect;
-      if (!m || Math.abs((m.left + m.right) / 2 - (c.x + c.width / 2)) > 2 || Math.abs((m.top + m.bottom) / 2 - (c.y + c.height / 2)) > 2) bad.push('the centre at the canvas\'s centre ± 2 px');
+      // The phone's fit centres the drawing, not its centre node (D-3014, android-graph §4.4); labels hang below the marks.
+      const ext = { l: Math.min(...ms.map((m) => m.rect.left)), r: Math.max(...ms.map((m) => m.rect.right)), t: Math.min(...ms.map((m) => m.rect.top)), b: Math.max(...ms.map((m) => m.rect.bottom)) };
+      if (Math.abs((ext.l + ext.r) / 2 - (c.x + c.width / 2)) > 24 || Math.abs((ext.t + ext.b) / 2 - (c.y + c.height / 2)) > 24) bad.push(`the drawing is centred in the canvas ± 24 px (${JSON.stringify(ext)} in ${JSON.stringify(c)})`);
       // §22.4: the positions are layout()'s on the drawing area of the canvas's size, about its centre.
       const cam = await camera(page);
       assert.ok(cam?.width && cam?.height, 'graphCamera() gives the canvas size');
@@ -102,12 +103,15 @@ for (const where of ['tab', 'page'] as const) {
       if (off.length) bad.push(`${off.length} positions aren't the layout's on the drawing area (${off.slice(0, 3).join(', ')})`);
       const z0 = cam!.zoom;
       const zoom = async () => (await camera(page))?.zoom ?? NaN;
+      // The Graph tab has no zoom buttons (android-note-tabs): the zoom steps are the full-screen page's.
+      if (where === 'page') {
       await (await must(zoomButton(page, 'Zoom in'), 'Zoom in')).click();
       const z1 = await eventually(zoom, (z) => z > z0 * 1.1, 1500);
       if (!(z1 > z0 * 1.1)) bad.push(`Zoom in zooms (${z0} → ${z1})`);
       await (await must(zoomButton(page, 'Fit to screen'), 'Fit to screen')).click();
       const z2 = await eventually(zoom, (z) => Math.abs(z - z0) <= 0.01, 1500);
       if (!(Math.abs(z2 - z0) <= 0.01)) bad.push(`Fit gives the first zoom again (${z0} → ${z2})`);
+      }
       await page.close();
       const again = await open(browser, where, HUB.rozcestnik, depth, n, true);
       await sleep(300);
