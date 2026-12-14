@@ -33,7 +33,10 @@ test('fr_fmt_14_ac10_docs_saved_note_reads_whole', () => {
   for (const name of MARKED) {
     const [was, now] = [extract(readFormat(`google-docs/${name}.before.md`), 'Poznámka'), extract(undocs(docsOf(name)), 'Poznámka')]
     assert.equal(now.frontmatterError, false, `${name}: the header is valid`)
-    assert.deepEqual([now.id, now.type, now.title, now.attributes], [was.id, was.type, was.title, was.attributes], `${name}: the same properties`)
+    // D-3195: `\\n` in double quotes is always a line break after Docs, so this one path, quoted before SM-2, is misread (AP-2562).
+    if (name === 'header-values') assert.equal(was.attributes?.['path-q'], 'C:\\dir\\new', 'setup: path-q')
+    const attributes = name === 'header-values' ? { ...was.attributes, 'path-q': 'C:\\dir\new' } : was.attributes
+    assert.deepEqual([now.id, now.type, now.title, now.attributes], [was.id, was.type, was.title, attributes], `${name}: the same properties`)
   }
   for (const name of ['standard-forms', 'standard-forms-2', 'header-values']) {
     const rel = `google-docs/${name}.docs.md`
@@ -114,7 +117,7 @@ test('fr_fmt_14_ac11_every_fixture_keeps_its_bytes', () => {
     assert.ok(Buffer.from(encode(serialize(parse(text)))).equals(bytes), `${relative(FORMAT, p)}: read and written back without an edit`)
     if (undocs(text) !== text) changed.push(relative(FORMAT, p))
   }
-  assert.deepEqual(changed.sort(), MARKED.map((n) => `google-docs/${n}.docs.md`).sort(), 'only the five notes Docs saved with a readable header are cleaned')
+  assert.deepEqual(changed.sort(), MARKED.map((n) => `google-docs/${n}.docs.md`).sort(), 'only the six notes Docs saved with a readable header are cleaned')
 })
 
 // ------------------------------------------------------------------------------------------------ properties (§8)

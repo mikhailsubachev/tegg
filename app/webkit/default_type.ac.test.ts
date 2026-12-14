@@ -101,7 +101,7 @@ test('fr_vlt_05_ac2_with_default_napad_every_path_creates_a_napad', async ({ pag
   const c = await eventually(() => creates(core), (x) => x.length === 1, 3000);
   assert.equal(c[0]?.type, 'nápad', 'note_create with the type nápad');
   const t = c[0]?.text ?? '';
-  for (const line of ['type: nápad', 'hodnocení: 3', 'oblast: osobní', 'review: unreviewed']) assert.ok(t.includes(`\n${line}\n`), `${line} (FR-TYP-12, D-232)`);
+  for (const line of ['type: nápad', 'hodnocení: 3', 'oblast: osobní', 'review: unreviewed']) assert.ok(t.includes(`\n${line}  \n`), `${line} (FR-TYP-12, D-232)`);
   assert.ok((await core.writesTo()).includes('Nápady/Nový nápad.md'), 'written in Nápady/');
   // `[[` in the editor.
   await page.keyboard.press('Meta+BracketLeft'); // the app's Back (⌘[), not the browser's: to Search (D-1217)
@@ -125,7 +125,7 @@ test('fr_vlt_05_ac3_the_create_offer_type_combobox', async ({ page }) => {
   else { await combo.click(); await click(page.getByRole('option', { name: 'Schůzka', exact: true }), 'option Schůzka'); }
   await click(offer.getByRole('button', { name: 'Create "Neexistuje"', exact: true }), 'Create "Neexistuje"');
   const t = await eventually(() => fileText(core, 'Schůzky/Neexistuje.md'), (x) => x !== undefined, 3000);
-  assert.ok(t?.includes('\ntype: schůzka\n'), 'Schůzky/Neexistuje.md with type: schůzka');
+  assert.ok(t?.includes('\ntype: schůzka  \n'), 'Schůzky/Neexistuje.md with type: schůzka');
 });
 
 test('fr_vlt_05_ac3_create_as_in_the_switcher', async ({ page }) => {
@@ -137,7 +137,7 @@ test('fr_vlt_05_ac3_create_as_in_the_switcher', async ({ page }) => {
   const menu = await must(page.getByRole('menu', { name: 'Type', exact: true }), 'menu Type (the shared TypeMenu)');
   await click(menu.getByRole('menuitemradio', { name: 'Page', exact: true }), 'Page');
   const t = await eventually(() => fileText(core, 'Pages/Výlet.md'), (x) => x !== undefined, 3000);
-  assert.ok(t?.includes('\ntype: page\n'), 'Pages/Výlet.md');
+  assert.ok(t?.includes('\ntype: page  \n'), 'Pages/Výlet.md');
   // From the keyboard, ⏎ on `as…` opens the same menu (D-1343: ⌥⏎ in the field now creates with the default type,
   // FR-NAV-01 AC-22; before it ⌥⏎ on the create row opened this menu).
   await switcherRows(page, 'Další');
@@ -154,9 +154,9 @@ test('fr_vlt_05_ac3_create_as_in_link_autocomplete', async ({ page }) => {
   await click(linkSuggestions(page).getByRole('option', { name: 'Create "Stránka nová" as…', exact: true }), 'Create "Stránka nová" as…');
   await click(page.getByRole('menu', { name: 'Type', exact: true }).getByRole('menuitemradio', { name: 'Page', exact: true }), 'Page');
   const t = await eventually(() => fileText(core, 'Pages/Stránka nová.md'), (x) => x !== undefined, 3000);
-  assert.ok(t?.includes('\ntype: page\n'), 'created as a Page');
-  const host = await eventually(() => fileText(core, ROZBITA), (x) => !!x?.includes('[[Stránka nová]]'), 3000);
-  assert.ok(host?.includes('[[Stránka nová]]'), 'the link is inserted (D-184)');
+  assert.ok(t?.includes('\ntype: page  \n'), 'created as a Page');
+  const host = await eventually(() => fileText(core, ROZBITA), (x) => !!x?.includes('[Stránka nová](./Stránka%20nová.md)'), 3000);
+  assert.ok(host?.includes('[Stránka nová](./Stránka%20nová.md)'), 'the link is inserted (D-184)');
 });
 
 // ------------------------------------------------------------------------------------------------ AC-4
@@ -174,7 +174,7 @@ test('fr_vlt_05_ac4_changing_a_drafts_type_writes_nothing', async ({ page }) => 
   assert.deepEqual(await vaultWrites(core), [], 'nothing written');
   await (await must(page.getByRole('textbox', { name: 'Title', exact: true }), 'Title')).press('Enter');
   const t = await eventually(() => fileText(core, 'Nápady/Plán výletu.md'), (x) => x !== undefined, 3000);
-  assert.ok(t?.includes('\nhodnocení: 3\n'), 'the first write creates Nápady/Plán výletu.md');
+  assert.ok(t?.includes('\nhodnocení: 3  \n'), 'the first write creates Nápady/Plán výletu.md');
 });
 
 // ------------------------------------------------------------------------------------------------ AC-5

@@ -114,7 +114,7 @@ test('fr_edt_06_ac13_choose_and_create_on_the_phone', async ({ page, browser }) 
     await p.getByRole('listbox', { name: 'Link suggestions' }).getByRole('option').filter({ hasText: /^Cíl/ }).first().click();
   });
   assert.equal(phone, desk, 'the tap saves the desktop\'s bytes for the same choice (editor FR-EDT-06 AC-3)');
-  assert.ok(phone?.includes('Konec. [[Cíl]]\n'), 'Konec. [[Cíl]]');
+  assert.ok(phone?.includes('Konec. [Cíl](./Cíl.md)\n'), 'Konec. [Cíl](./Cíl.md)');
   assert.ok(await absent(panel(page, 'Link suggestions'), 500), 'the panel closes');
   assert.ok(await bodyFocused(page), 'the keyboard stays (the body keeps the focus)');
   assert.deepEqual((await core.imeCalls()).filter((s) => !s), [], 'nothing hides the keyboard');
@@ -126,7 +126,7 @@ test('fr_edt_06_ac13_choose_and_create_on_the_phone', async ({ page, browser }) 
   await tap(page, rows(page, 'Link suggestions').filter({ hasText: 'Create "Nová stránka"' }).first(), 'Create "Nová stránka"');
   const w = await eventually(() => writeCalls(core, n0), (x) => x.length >= 2, 3000);
   assert.deepEqual(w.map((x) => ({ cmd: x.cmd, path: x.path })), [{ cmd: 'note_create', path: 'Quick Notes/Nová stránka.md' }, { cmd: 'note_write', path: PE.psani }], 'note_create of Quick Notes/Nová stránka.md, then the edited note');
-  assert.ok((await core.files())[nfc(PE.psani)]?.includes('[[Nová stránka]]'), 'Psaní holds [[Nová stránka]]');
+  assert.ok((await core.files())[nfc(PE.psani)]?.includes('[Nová stránka](../Quick%20Notes/Nová%20stránka.md)'), 'Psaní holds the link to Nová stránka');
   assert.equal(await h1Text(page), 'Psaní', 'no navigation');
   // as… › Page
   const n1 = (await core.calls()).length;

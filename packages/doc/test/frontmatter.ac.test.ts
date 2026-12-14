@@ -20,11 +20,12 @@ test('fr_fmt_01_ac1_new_note_starts_with_frontmatter_delimited_by_dash_lines', (
   const text = newNote({ type: 'Page', title: 'Říční poznámka', now: NOW, newId: idSource(ID), body: 'Tělo.\n' })
   expect(text).toBe(
     '---\n' +
-    `id: ${ID}\n` +
-    'type: page\n' +
-    'title: Říční poznámka\n' +
-    `created: ${NOW}\n` +
-    `modified: ${NOW}\n` +
+    `id: ${ID}  \n` +
+    'type: page  \n' +
+    'title: Říční poznámka  \n' +
+    `created: ${NOW}  \n` +
+    `modified: ${NOW}  \n` +
+    '\n' +
     '---\n' +
     'Tělo.\n',
   )
@@ -52,25 +53,26 @@ test('fr_fmt_01_ac2_new_note_writes_every_value_type_as_obsidian_properties', ()
   })
   expect(text).toBe(
     '---\n' +
-    `id: ${ID}\n` +
-    'type: book\n' +
-    'title: Čtení o systémech\n' +
-    'autor: "[[Jana Nováková]]"\n' +
-    'podtitul: Úvod do zpětných vazeb\n' +
-    'stran: 320\n' +
-    'hodnoceni: 4.5\n' +
-    'precteno: true\n' +
-    'pujceno: false\n' +
-    'dokonceno: 2026-10-09\n' +
-    'zacato: 2026-10-01T08:15:00+02:00\n' +
+    `id: ${ID}  \n` +
+    'type: book  \n' +
+    'title: Čtení o systémech  \n' +
+    'autor: "[[Jana Nováková]]"  \n' +
+    'podtitul: Úvod do zpětných vazeb  \n' +
+    'stran: 320  \n' +
+    'hodnoceni: 4.5  \n' +
+    'precteno: true  \n' +
+    'pujceno: false  \n' +
+    'dokonceno: 2026-10-09  \n' +
+    'zacato: 2026-10-01T08:15:00+02:00  \n' +
     'temata:\n' +
-    '  - systémy\n' +
-    '  - čtení\n' +
+    '- systémy\n' +
+    '- čtení\n\n' +
     'lide:\n' +
-    '  - "[[Jana]]"\n' +
-    '  - "[[Tomáš]]"\n' +
-    `created: ${NOW}\n` +
-    `modified: ${NOW}\n` +
+    '- "[[Jana]]"\n' +
+    '- "[[Tomáš]]"\n\n' +
+    `created: ${NOW}  \n` +
+    `modified: ${NOW}  \n` +
+    '\n' +
     '---\n' +
     'Úvodní odstavec.\n',
   )
@@ -104,7 +106,7 @@ test('fr_fmt_01_ac2_set_attribute_list_is_a_yaml_block_list', () => {
 
 test('fr_fmt_02_ac1_new_object_has_ulid_id_type_created_and_modified', () => {
   const text = newNote({ type: 'Quick Note', title: 'Zavolat Tomášovi', now: NOW, newId: idSource(ID) })
-  expect(text).toBe(`---\nid: ${ID}\ntype: quick-note\ntitle: Zavolat Tomášovi\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`)
+  expect(text).toBe(`---\nid: ${ID}  \ntype: quick-note  \ntitle: Zavolat Tomášovi  \ncreated: ${NOW}  \nmodified: ${NOW}  \n\n---\n`)
   const ex = extract(text, 'Zavolat Tomášovi')
   expect(ex.id).toBe(ID)
   expect(ex.id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/)
@@ -131,7 +133,7 @@ test('fr_fmt_02_ac3_untyped_file_is_unchanged_by_open', () => {
 
 test('fr_fmt_02_ac3_first_edit_adds_only_id_and_type_page', () => {
   const out = ensureIdentity(parse(UNTYPED), { now: NOW, newId: idSource(ID) })
-  expect(out).toBe(`---\nid: ${ID}\ntype: page\n---\n` + UNTYPED)
+  expect(out).toBe(`---\nid: ${ID}  \ntype: page  \n\n---\n` + UNTYPED)
 })
 
 test('fr_fmt_02_ac3_first_edit_of_file_with_frontmatter_but_no_id_adds_only_id_and_type', () => {
@@ -178,7 +180,7 @@ test('fr_fmt_02_ac4_modified_updated_when_attribute_changed', () => {
 
 test('fr_fmt_08_ac4_title_with_forbidden_characters_is_kept_in_title_key', () => {
   const text = newNote({ type: 'page', title: 'Q3: plan/budget', now: NOW, newId: idSource(ID) })
-  expect(text).toBe(`---\nid: ${ID}\ntype: page\ntitle: "Q3: plan/budget"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`)
+  expect(text).toBe(`---\nid: ${ID}  \ntype: page  \ntitle: "Q3: plan/budget"  \ncreated: ${NOW}  \nmodified: ${NOW}  \n\n---\n`)
   expect(extract(text, 'Q3 plan budget').title).toBe('Q3: plan/budget')
 })
 

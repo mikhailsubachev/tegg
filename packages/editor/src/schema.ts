@@ -78,7 +78,8 @@ const TeggListItem = ListItem.extend({
   },
 })
 
-/** `[[Target|alias]]` or `![[embed]]`; `value` is the inner text verbatim. */
+/** `[[Target|alias]]` or `![[embed]]`; `value` is the inner text verbatim. A standard link `[text](./Target.md)` is the
+ *  same chip (standard-markdown-writing §4): `href` is its URL as written and `value` is `<path>#<section>|<text>`. */
 export const WikiLink = Node.create({
   name: 'wikiLink',
   group: 'inline',
@@ -86,16 +87,16 @@ export const WikiLink = Node.create({
   atom: true,
   selectable: true,
   addAttributes() {
-    return { value: { default: '' }, embed: { default: false } }
+    return { value: { default: '' }, embed: { default: false }, href: { default: null } }
   },
   parseHTML() {
-    return [{ tag: 'span[data-wikilink]', getAttrs: (el) => ({ value: el.getAttribute('data-wikilink'), embed: el.hasAttribute('data-embed') }) }]
+    return [{ tag: 'span[data-wikilink]', getAttrs: (el) => ({ value: el.getAttribute('data-wikilink'), embed: el.hasAttribute('data-embed'), href: el.getAttribute('data-href') }) }]
   },
   renderHTML({ node, HTMLAttributes }) {
     const v = String(node.attrs.value)
-    return ['span', mergeAttributes(HTMLAttributes, { 'data-wikilink': v, ...(node.attrs.embed ? { 'data-embed': '' } : {}) }), wikiLabel(v, !!node.attrs.embed)]
+    return ['span', mergeAttributes(HTMLAttributes, { 'data-wikilink': v, ...(node.attrs.embed ? { 'data-embed': '' } : {}), ...(node.attrs.href ? { 'data-href': node.attrs.href } : {}) }), wikiLabel(v, !!node.attrs.embed)]
   },
-  renderText: ({ node }) => `${node.attrs.embed ? '!' : ''}[[${node.attrs.value}]]`,
+  renderText: ({ node }) => (node.attrs.href ? `[${wikiLabel(String(node.attrs.value), false)}](${node.attrs.href})` : `${node.attrs.embed ? '!' : ''}[[${node.attrs.value}]]`),
 })
 
 /** The text a link chip shows: the alias, else the target without its subpath. */

@@ -82,7 +82,7 @@ test('fr_nav_01_ac22_create_button_creates_the_file_once', { timeout: 300_000 },
     await (await need(d, 'Create “cteni”', 5000)).click();
     assert.ok(await waitMark(log, `route-ready:note/${NEW}`), 'the new object opens (note/Quick Notes/cteni.md)');
     const text = await waitFile(join(vault, NEW), (t) => t !== null, 5000);
-    assert.ok(text?.includes('\ntitle: cteni\n') && text.includes('\ntype: quick-note\n'), `Quick Notes/cteni.md with title: cteni, type: quick-note: ${text}`);
+    assert.ok(text?.includes('\ntitle: cteni  \n') && text.includes('\ntype: quick-note  \n'), `Quick Notes/cteni.md with title: cteni, type: quick-note: ${text}`);
     await sleep(1000);
   } finally {
     await end(d);

@@ -218,7 +218,11 @@ export type FakeCoreHandle = FakeImportHandle & {
   relatedNotReady(on: boolean): Promise<void>;
 };
 /** ms4-jobs §4 (4C). */
-export type SkipReason = 'changed' | 'missing' | 'placeholder' | 'readOnly' | 'io';
+export type SkipReason = 'changed' | 'missing' | 'placeholder' | 'readOnly' | 'io' | 'invalidHeader' | 'damagedHeader'; // the last two: slice SM-3, "Not converted" (D-3208)
+/** Slice SM-3 (standard-markdown-writing §5, §6): `window.__teggFake.convert`, what `convert_check` answers and what the
+ *  job `vault-convert` writes. `files`: path → the converted text, or a list of ops for a note that is open in an editor
+ *  (its app answers `job:transform`). The default is a vault with nothing to convert, so no test sees the question. */
+export type FakeConvert = { notes: number; templates: number; ask: boolean; files: Record<string, string | unknown[]>; notConverted: { path: string; reason: 'invalidHeader' | 'damagedHeader' }[]; delayMs?: number /* the count takes this long */ };
 export type JobReportDto = {
   jobId: number; kind: string; phase: 'done' | 'cancelled' | 'failed';
   renamed?: { from: string; to: string };
@@ -242,6 +246,8 @@ export type FakeOptions = {
   /** 4E-1 (D-819): the core watches the vault, so it runs the tidy job (at open, after quiet periods). Off by default,
    *  as a Rust test core opened without its watcher: older fixtures keep objects outside their type's folder. */
   tidy?: boolean;
+  /** Slice SM-3: the vault's answers for the conversion to standard Markdown (`FakeConvert`). */
+  vaultConvert?: Partial<FakeConvert>;
   /** Answer of `vault_pick_dir`; `null` = the user cancelled. */
   pickDir?: string | null;
   /** Folders `vault_open` can open: path → vault, or `null` for a folder without `.tegg/` (NotATeggVault). */
@@ -591,6 +597,7 @@ export function setPreviewMode(mode: 'click' | 'hover' | 'off', opts: FakeOption
 function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: Record<string, string>; empty: Record<string, string>; starter: Record<string, string> }) {
   const w = window as any;
   const READS = new Set([
+    'convert_check', 'convert_dismiss', // SM-3 (standard-markdown-writing §5): a dry run / machine-local
     'embed_load', // ms4-embeds §4: read-only (G1 FR-SYN-06 AC-38 previews every kind of node)
     'vault_current', 'vault_last', 'vault_types', 'vault_pick_dir', 'index_type_counts', 'index_list', 'index_search',
     'index_switcher', 'note_read', 'ui_state_get', 'ui_state_set', 'nav_opened', 'perf_mark', 'vault_open',
@@ -607,7 +614,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     // 5B (ms5-capture §2.2, §5, §7.1): read-only, or machine-local only (never a vault write).
     'vault_settings', 'vault_reveal', 'shell_settings', 'shell_settings_set', 'hotkeys', 'hotkeys_retry', 'inbox_list', 'inbox_count', 'index_versions',
     'capture_open', 'capture_context', 'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get',
-    'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', // v0.52 (ms5-capture §16.1, D-603): read-only suggestions
+    'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_links', // v0.52 (ms5-capture §16.1, D-603): read-only suggestions
     'trash_list', 'media_pick', 'media_open', 'media_reveal', // 6A (ms6-trash-media §4): read-only / a dialog / the shell opens a file
     'tag_objects', 'index_tagged_objects', 'tag_usage', 'tag_new_path', 'job_plan', 'backup_reveal', // 4D-lite (ms4-tags §3, §4.4, §5.2): read-only
     'graph_neighbourhood', // G1 (v1-graph §2): read-only, no recency
@@ -651,6 +658,8 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     tidyOpened: false,
     jobHeld: [] as (() => void)[],
     jobSkips: {} as Record<string, string>,
+    convertRetry: {} as Record<number, Record<string, string | unknown[]>>,
+    convert: { notes: 0, templates: 0, ask: false, files: {}, notConverted: [], ...(opts.vaultConvert ?? {}) } as FakeConvert, // SM-3
     jobSeq: 0,
     editors: new Set<string>(),
     reports: {} as Record<number, any>,
@@ -1331,7 +1340,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     const manifest: BackupManifest = { version: 1, kind, label, vault: state.vault!.name, time: new Date(Date.now()).toISOString().replace(/\.\d+Z$/, 'Z'), job: jobId, planned, done: null };
     const rec: BackupRecord = { name, kind, time: isoLocal(at), label, files: Object.keys(entries).length, manifest, entries };
     state.backups.push(rec);
-    const others = state.backups.filter((b) => b.name !== exempt).sort((p, q) => (p.name < q.name ? -1 : 1));
+    const others = state.backups.filter((b) => b.name !== exempt && b.kind !== 'vault-convert').sort((p, q) => (p.name < q.name ? -1 : 1));
     while (others.length > 10) { const old = others.shift()!; state.backups = state.backups.filter((b) => b !== old); }
     return rec;
   };
@@ -1714,6 +1723,51 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       }
       state.undo[jobId] = { op: null, kind: plan.kind, files: rows };
       await finish('done', total, zip, undefined, { renames: [], creates: [], trashes: rows.filter((r) => r.trashed).map((r) => [r.before, r.trashed]), written: [] });
+    })();
+    return { jobId };
+  };
+  /** Slice SM-3: the job `vault-convert`: no confirm phase, a kept zip, then one file at a time; what was written before
+   *  a Cancel stays (AC-35), and the question counts as answered after a Cancel or a finished run. */
+  const startConvert = () => {
+    const c = state.convert;
+    const plan = Object.entries(c.files).map(([p, next]) => [p.normalize('NFC'), next] as const);
+    const jobId = ++state.jobSeq;
+    const { j, report, progress, finish } = jobRun(jobId, 'vault-convert', { kind: 'vault-convert' });
+    state.plans[jobId] = { op: null, files: {} };
+    void (async () => {
+      const files = state.vault!.files;
+      const total = plan.length;
+      await progress('planning', 0, 0);
+      await jobs.hold('planning');
+      const stop = (zip: BackupRecord | null) => { c.ask = false; return finish('cancelled', total, zip); };
+      if (j.cancelled) return stop(null);
+      await progress('backup', 0, total);
+      const zip = makeZip('vault-convert', jobId, { key: 'backups.label.vaultConvert', args: {} }, { renames: [], creates: [], trashes: [] });
+      if (!zip) return finish('failed', total, null, 'BackupFailed: fake: Application Support is read-only');
+      await jobs.hold('backup');
+      if (j.cancelled) return stop(zip);
+      await progress('writing', 0, total);
+      let n = 0;
+      for (const [p, next] of plan) {
+        await jobs.hold('writing');
+        if (j.cancelled) return stop(zip);
+        const skip = state.jobSkips[p];
+        if (skip) { delete state.jobSkips[p]; state.convertRetry[jobId] = { ...state.convertRetry[jobId], [p]: next }; report.skipped.push({ path: p, reason: skip }); }
+        else if (files[p] === undefined) report.skipped.push({ path: p, reason: 'missing' });
+        else {
+          if (typeof next !== 'string' && state.editors.has(p)) {
+            if ((await jobs.live(p, next)) === 'written') report.written.push(p); else report.skipped.push({ path: p, reason: 'changed' });
+          } else {
+            const out = typeof next === 'string' ? next : await w.__teggJobs('transform', { source: p, text: files[p], ops: next }, files);
+            if (out === null || out === files[p]) report.unchanged.push(p); else { jobs.write(p, out); report.written.push(p); }
+          }
+          if (report.written.includes(p)) { if (p.startsWith('_templates/')) c.templates--; else c.notes--; }
+        }
+        await progress('writing', ++n, total);
+      }
+      report.skipped.push(...c.notConverted);
+      c.ask = false;
+      await finish('done', total, zip, undefined, { renames: [], creates: [], trashes: [], written: [] });
     })();
     return { jobId };
   };
@@ -2434,7 +2488,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       const t = tagJobs[a.jobId];
       if (t) {
         // 4E-2 (ms4-jobs §14.9.1): value-remove and type-delete are cancellable while writing too (boards D3, F2).
-        const allowed = t.plan?.kind === 'restore' || t.kind === 'restore' ? ['queued', 'planning', 'backup'] : t.kind === 'value-remove' || t.kind === 'type-delete' ? ['queued', 'planning', 'confirm', 'backup', 'writing'] : ['queued', 'planning', 'confirm', 'backup'];
+        const allowed = t.plan?.kind === 'restore' || t.kind === 'restore' ? ['queued', 'planning', 'backup'] : t.kind === 'value-remove' || t.kind === 'type-delete' || t.kind === 'vault-convert' ? ['queued', 'planning', 'confirm', 'backup', 'writing'] : ['queued', 'planning', 'confirm', 'backup'];
         if (!allowed.includes(t.phase)) throw err('NotCancellable', 'fake: the job is writing');
         t.cancelled = true;
         t.go?.();
@@ -2453,6 +2507,13 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     job_report: (a) => state.reports[a.jobId] ?? null,
     job_retry: async (a) => {
       const p = String(a.path).normalize('NFC');
+      const again = state.convertRetry[a.jobId]?.[p]; // SM-3: a note the conversion skipped, with its converted text
+      if (typeof again === 'string' && state.vault?.files[p] !== undefined) {
+        jobs.write(p, again);
+        const r = state.reports[a.jobId];
+        r.skipped = r.skipped.filter((x: any) => x.path !== p); r.written.push(p);
+        return { outcome: 'written' };
+      }
       const ops = state.plans[a.jobId]?.files[p];
       if (!ops || !state.vault) throw err('NotFound', 'fake: no such planned file');
       const cur = state.vault.files[p];
@@ -2485,6 +2546,10 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     },
     job_resolve_interrupted: () => { throw err('NotFound', 'fake: no interrupted job'); },
     // 4E-2 (ms4-jobs §14.9.6, §14.9.8): both stop in confirm (startDeleteJob).
+    // Slice SM-3 (standard-markdown-writing §5).
+    convert_check: async () => { if (state.convert.delayMs) await new Promise((r) => setTimeout(r, state.convert.delayMs)); const { notes, templates, ask } = state.convert; return { notes, templates, ask: ask && notes + templates > 0 }; },
+    convert_dismiss: () => { state.convert.ask = false; return null; },
+    vault_convert: () => startConvert(),
     value_remove_start: (a) => startDeleteJob('plan_value_remove', { type: a.type, key: a.key }),
     type_delete_start: (a) => startDeleteJob('plan_type_delete', { type: a.type }),
     // ms4-tags §5.2: newest first; the label and file count of each zip (zips without a manifest: `backups.label.unknown`).
@@ -2657,7 +2722,11 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
           const name = x.staged.find((s0: any) => s0.token === tk)?.name ?? tk;
           if (b64 === undefined) throw err('Io', `fake: no staged file ${tk}`);
           const added: any = await addMedia({ b64, name, owner: plan.path, ownerTitle: title || null, date: isoLocal(Date.now()).slice(0, 10) });
-          embeds.push(`![[${added.embed}]]`);
+          // Slice SM-2: `tegg_format::standard::media_link`.
+          const depth = String(plan.path).split('/').length - 1;
+          const enc = String(added.file).replace(/[\x00-\x20()[\]<>%#?\\"]/g, (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+          const pdf = /\.pdf$/i.test(added.file);
+          embeds.push(`${pdf ? '' : '!'}[${pdf ? String(added.file).split('/').pop() : added.title}](${depth ? '../'.repeat(depth) : './'}${enc})`);
         }
         text = [text.replace(/\n+$/, ''), ...embeds].filter((part) => part !== '').join('\n\n') + '\n';
         x.staged = [];
@@ -2680,6 +2749,11 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
         link: (stems[stemOf(x.path)] ?? 0) > 1 ? String(x.path).replace(/\.md$/, '') : String(x.path).split('/').pop()!.replace(/\.md$/, ''),
         title: x.title, type: x.type, alias: x.matched_alias ?? null,
       }));
+    },
+    // Slice SM-2 (standard-markdown-writing §4): `link_resolve` for the links of a capture being saved.
+    capture_links: async (a) => {
+      if (!state.vault) throw err('NoVault', 'fake: no vault');
+      return ((await handlers.link_resolve(a)) as any[]).map((r) => ({ target: r.target, kind: r.kind, path: r.path, title: r.title }));
     },
     // 6A (ms6-trash-media §5): stages files in the page's memory, never the vault; reads no vault file.
     capture_media_add: async (a) => {

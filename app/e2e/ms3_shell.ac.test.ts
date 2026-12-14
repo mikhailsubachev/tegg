@@ -600,7 +600,7 @@ test('fr_typ_09_ac17_d_cmd_q_writes_an_uncommitted_draft_title_once', { timeout:
     await sleep(3000);
     const added = Object.keys(tree(vault)).filter((p) => !files0.includes(p));
     assert.deepEqual(added, [NEW], '(d) ⌘Q wrote exactly one new file, named by the typed title');
-    assert.match(readFileSync(join(vault, NEW), 'utf8'), /^title: Rozepsaný nápad$/m, '(d) with that title');
+    assert.match(readFileSync(join(vault, NEW), 'utf8'), /^title: Rozepsaný nápad {2}$/m, '(d) with that title');
   } finally {
     await end(d);
     rmSync(base, { recursive: true, force: true });

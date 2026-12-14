@@ -277,7 +277,7 @@ test('fr_edt_07_ac12_first_edit_of_a_file_without_frontmatter', async ({ page })
   await page.getByRole('combobox', { name: 'Tag' }).fill('nový');
   await page.keyboard.press('Enter');
   const t = await written(core, P.bez, (x) => x.includes('nový'));
-  assert.match(t ?? '', /^---\ntags:\n {2}- nový\nid: \S+\ntype: page\nmodified: \S+\n---\n/, 'tags, then id, type: page, modified');
+  assert.match(t ?? '', /^---\ntags:\n- nový\n\nid: \S+ {2}\ntype: page {2}\nmodified: \S+ {2}\n\n---\n/, 'tags, then id, type: page, modified');
   assert.ok((t ?? '').endsWith(`---\n${original(P.bez)}`), 'body byte-identical');
 });
 

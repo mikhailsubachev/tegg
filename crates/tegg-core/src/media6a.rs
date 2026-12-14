@@ -341,25 +341,51 @@ pub(crate) fn yaml_scalar(v: &str) -> String {
     out
 }
 
-/// §3.5: the object's bytes (twin of `@tegg/doc` `mediaObject`).
+/// The same text in the form Google Docs keeps (twin of `@tegg/doc` `standardScalar`, standard-markdown-writing §2): no
+/// `\"` or `\\`, and no backslash before punctuation.
+fn standard_scalar(v: &str) -> String {
+    let v = nfc(v);
+    let escape = |s: &str| s.as_bytes().windows(2).any(|w| w[0] == b'\\' && w[1].is_ascii_punctuation());
+    if !v.chars().any(|c| c.is_control()) {
+        let mut out = yaml_scalar(&v);
+        if out.starts_with('"') && out.contains('\\') {
+            out = format!("'{}'", v.replace('\'', "''"));
+        }
+        if !escape(&out) {
+            return out;
+        }
+    }
+    let mut out = String::from("\"");
+    for c in v.chars() {
+        match c {
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            c if c.is_control() || c == '"' || c == '\\' => out.push_str(&format!("\\x{:02X}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+/// §3.5: the object's bytes (twin of `@tegg/doc` `mediaObject`), its header in the standard layout (FR-FMT-14 AC-22).
 pub fn media_object(f: &MediaObjectFields) -> String {
     let ty = if f.info.media_type == "application/pdf" { "pdf" } else { "image" };
-    let mut s = format!("---\nid: {}\ntype: {ty}\ntitle: {}\ncreated: {}\nmodified: {}\n", f.id, yaml_scalar(&f.title), f.now, f.now);
-    s.push_str(&format!("file: \"[[{}]]\"\nmedia-type: {}\nsize: {}\n", nfc(&f.embed), f.info.media_type, f.size));
-    if let Some(w) = f.info.width {
-        s.push_str(&format!("width: {w}\n"));
-    }
-    if let Some(h) = f.info.height {
-        s.push_str(&format!("height: {h}\n"));
-    }
-    if let Some(p) = f.info.pages {
-        s.push_str(&format!("pages: {p}\n"));
-    }
-    if let Some(src) = &f.source {
-        s.push_str(&format!("source: \"[[{}]]\"\n", nfc(src)));
-    }
-    s.push_str("---\n");
-    s
+    let mut lines = vec![
+        format!("id: {}", f.id),
+        format!("type: {ty}"),
+        format!("title: {}", standard_scalar(&f.title)),
+        format!("created: {}", f.now),
+        format!("modified: {}", f.now),
+        format!("file: \"[[{}]]\"", nfc(&f.embed)),
+        format!("media-type: {}", f.info.media_type),
+        format!("size: {}", f.size),
+    ];
+    lines.extend(f.info.width.map(|w| format!("width: {w}")));
+    lines.extend(f.info.height.map(|h| format!("height: {h}")));
+    lines.extend(f.info.pages.map(|p| format!("pages: {p}")));
+    lines.extend(f.source.as_ref().map(|s| format!("source: \"[[{}]]\"", nfc(s))));
+    format!("---\n{}\n---\n", lines.iter().map(|l| format!("{l}  \n")).collect::<String>())
 }
 
 /// A ULID (Crockford base 32): 48 bits of milliseconds, 80 random bits.

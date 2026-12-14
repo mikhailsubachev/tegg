@@ -109,29 +109,18 @@ impl Core {
         self.index().daily_dates(year, month)
     }
 
-    /// FR-FMT-09, D-336: the stem from `daily-format` and whether it fell back to `YYYY-MM-DD`.
     fn daily_stem(&self, date: NaiveDate) -> (String, bool) {
-        let fmt: Option<Option<String>> = self.shared.vault.read(".tegg/vault.yml").ok().and_then(|(b, _)| {
-            let docs = yaml_rust2::YamlLoader::load_from_str(&String::from_utf8_lossy(&b)).ok()?;
-            let v = &docs.first()?["daily-format"];
-            if v.is_badvalue() || v.is_null() {
-                None
-            } else {
-                Some(v.as_str().map(str::to_string))
-            }
-        });
-        match fmt {
-            None => (file_stem(DEFAULT_FORMAT, date).unwrap_or_default(), false),
-            Some(Some(f)) => match file_stem(&f, date) {
-                Ok(s) => (s, false),
-                Err(_) => (file_stem(DEFAULT_FORMAT, date).unwrap_or_default(), true),
-            },
-            Some(None) => (file_stem(DEFAULT_FORMAT, date).unwrap_or_default(), true),
-        }
+        self.shared.daily_stem(date)
     }
 
     fn daily_folder(&self) -> String {
-        self.type_get("daily-note").filter(|t| !t.invalid).map(|t| t.folder.trim_end_matches('/').to_string()).unwrap_or_else(|| "Daily".into())
+        self.shared.daily_folder()
+    }
+
+    /// Where the note of a day without one would be, for a standard link to it (standard-markdown-writing §1). `None` when
+    /// its file name isn't the date itself: such a link couldn't name the day before its note exists (D-3225).
+    pub fn day_path(&self, target: &str) -> Option<String> {
+        self.shared.day_path(target)
     }
 
     pub fn daily_draft(&self, date: NaiveDate) -> Result<DailyDraft, CoreError> {
@@ -289,4 +278,39 @@ pub fn window(date: NaiveDate, tz: &str) -> DayWindow {
     let tz: chrono_tz::Tz = tz.parse().unwrap_or(chrono_tz::UTC);
     let at = |d: NaiveDate| tz.from_local_datetime(&d.and_hms_opt(0, 0, 0).expect("midnight")).earliest().expect("local midnight").fixed_offset();
     DayWindow { date, start: at(date), end: at(date.succ_opt().expect("next day")) }
+}
+
+impl crate::Shared {
+    /// FR-FMT-09, D-336: the stem from `daily-format` and whether it fell back to `YYYY-MM-DD`.
+    pub(crate) fn daily_stem(&self, date: NaiveDate) -> (String, bool) {
+        let fmt: Option<Option<String>> = self.vault.read(".tegg/vault.yml").ok().and_then(|(b, _)| {
+            let docs = yaml_rust2::YamlLoader::load_from_str(&String::from_utf8_lossy(&b)).ok()?;
+            let v = &docs.first()?["daily-format"];
+            if v.is_badvalue() || v.is_null() {
+                None
+            } else {
+                Some(v.as_str().map(str::to_string))
+            }
+        });
+        match fmt {
+            None => (file_stem(DEFAULT_FORMAT, date).unwrap_or_default(), false),
+            Some(Some(f)) => match file_stem(&f, date) {
+                Ok(s) => (s, false),
+                Err(_) => (file_stem(DEFAULT_FORMAT, date).unwrap_or_default(), true),
+            },
+            Some(None) => (file_stem(DEFAULT_FORMAT, date).unwrap_or_default(), true),
+        }
+    }
+
+    pub(crate) fn daily_folder(&self) -> String {
+        self.read_type("daily-note").filter(|t| !t.invalid).map(|t| t.folder.trim_end_matches('/').to_string()).unwrap_or_else(|| "Daily".into())
+    }
+
+    /// `Core::day_path`.
+    pub(crate) fn day_path(&self, target: &str) -> Option<String> {
+        let day = nfc(target.trim());
+        let (stem, _) = self.daily_stem(tegg_format::date::parse_date(&day)?);
+        let folder = self.daily_folder();
+        (stem == day).then(|| if folder.is_empty() { format!("{stem}.md") } else { format!("{folder}/{stem}.md") })
+    }
 }

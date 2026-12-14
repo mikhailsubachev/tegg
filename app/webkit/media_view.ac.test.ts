@@ -155,8 +155,9 @@ test('fr_att_01_ac14_copy_paste_duplicates_the_embed_text', async ({ page }) => 
     dt.setData('text/plain', txt);
     (document.activeElement as HTMLElement | null ?? document.body).dispatchEvent(new ClipboardEvent('paste', { clipboardData: dt, bubbles: true, cancelable: true }));
   }, copied);
-  const t = await eventually(async () => (await core.files())[nfc(TM.plan)], (x) => !!x && x.split('![[záhon.png]]').length === 3, 3000);
-  assert.equal(t?.split('![[záhon.png]]').length, 3, 'the embed text twice');
+  const t = await eventually(async () => (await core.files())[nfc(TM.plan)], (x) => !!x && x.includes('![Záhon](../_attachments/záhon.png)'), 3000);
+  // D-3209: the pasted one is added text and gets the standard form; the one beside it keeps its form.
+  assert.deepEqual([t?.split('![[záhon.png]]').length, t?.split('![Záhon](../_attachments/záhon.png)').length], [2, 2], 'the image twice');
   assert.equal((await callsOf(core, 'media_add')).length + (await callsOf(core, 'media_add_paths')).length, 0, 'no new file');
 });
 

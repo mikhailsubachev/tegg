@@ -88,7 +88,7 @@ for (const tz of ZONES) {
       const c = await created(core);
       const a = c.find((x) => x.ok)?.args as any;
       assert.equal(a?.date, '2026-10-14', 'typing still goes into 14 Oct');
-      assert.match(String(a?.text ?? ''), /^date: 2026-10-14$/m, 'its first write has date: 2026-10-14');
+      assert.match(String(a?.text ?? ''), /^date: 2026-10-14 {2}$/m, 'its first write has date: 2026-10-14');
       await page.clock.runFor(60_000);
       assert.equal(await description(sidebarToday(page)), LONG_15_EN, 'the sidebar Today description becomes 15 Oct within 60 s');
       await cmdD(page, '2026-10-15', 'the next ⌘D');
@@ -346,14 +346,14 @@ test.describe('virtual note', () => {
         const t = await fileText(core, D.new14);
         assert.ok(t, 'Daily/2026-10-14.md written');
         assert.deepEqual(keysOf(t), ['id', 'type', 'title', 'date', 'tags', 'review', 'created', 'modified'], 'D-324 order');
-        assert.match(t!, /^type: daily-note$/m);
-        assert.match(t!, /^title: "2026-10-14"$/m);
-        assert.match(t!, /^date: 2026-10-14$/m);
-        assert.match(t!, /^tags: \[deník\]$/m);
-        assert.match(t!, /^review: unreviewed$/m);
-        assert.ok(t!.includes(`created: ${NOW_IN[tz]}\nmodified: ${NOW_IN[tz]}\n`), `the instants with the zone's offset: ${NOW_IN[tz]}`);
+        assert.match(t!, /^type: daily-note {2}$/m);
+        assert.match(t!, /^title: "2026-10-14" {2}$/m);
+        assert.match(t!, /^date: 2026-10-14 {2}$/m);
+        assert.match(t!, /^tags: \[deník\] {2}$/m);
+        assert.match(t!, /^review: unreviewed {2}$/m);
+        assert.ok(t!.includes(`created: ${NOW_IN[tz]}  \nmodified: ${NOW_IN[tz]}  \n`), `the instants with the zone's offset: ${NOW_IN[tz]}`);
         const body = bodyOf(t);
-        assert.ok(body.startsWith('# Deník 14. 10. 2026\n\nVčera: [[2026-10-13]] · Zítra: [[2026-10-15]] · Dnes: 2026-10-14 · {{time}}\n\n## Poznámky'), `the expanded template body: ${JSON.stringify(body)}`);
+        assert.ok(body.startsWith('# Deník 14. 10. 2026\n\nVčera: [2026-10-13](./2026-10-13.md) · Zítra: [2026-10-15](./2026-10-15.md) · Dnes: 2026-10-14 · {{time}}\n\n## Poznámky'), `the expanded template body: ${JSON.stringify(body)}`);
         assert.ok(body.includes('Dnes'), 'with the typed text');
         assert.ok(await absent(virtualMarker(page), 1000), 'the virtual marker disappears');
         await page.keyboard.type(' a zítra');
@@ -587,8 +587,8 @@ test.describe('template and format', () => {
     await page.keyboard.type('Dnes');
     const t = await fileWhen(core, 'Daily/14.10.2026.md', (x) => !!x);
     assert.ok(t, 'Daily/14.10.2026.md');
-    assert.match(t!, /^title: "2026-10-14"$/m);
-    assert.match(t!, /^date: 2026-10-14$/m);
+    assert.match(t!, /^title: "2026-10-14" {2}$/m);
+    assert.match(t!, /^date: 2026-10-14 {2}$/m);
   });
 
   test('fr_fmt_09_ac5_an_invalid_format_shows_one_message', async ({ page }) => {

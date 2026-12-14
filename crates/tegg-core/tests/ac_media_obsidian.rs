@@ -140,7 +140,7 @@ fn fr_att_01_ac10_the_vault_after_adding_media_opens_in_obsidian() {
         let mut uniq = keys.clone();
         uniq.dedup();
         assert_eq!(uniq.len(), keys.len(), "{o}: no duplicate keys");
-        let file = t.lines().find_map(|l| l.strip_prefix("file: \"[[").and_then(|r| r.strip_suffix("]]\""))).map(|s| s.to_string());
+        let file = t.lines().find_map(|l| l.trim_end().strip_prefix("file: \"[[").and_then(|r| r.strip_suffix("]]\""))).map(|s| s.to_string());
         assert!(file.as_deref().and_then(|f| obsidian(&all, f)).is_some_and(|p| root.join(p).is_file()), "{o}: file: resolves to its file ({file:?})");
     }
 }

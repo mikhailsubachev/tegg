@@ -402,7 +402,7 @@ for (const region of ['cs', 'en-US'] as const) {
       await page.keyboard.press('Enter');
       const f = await eventually(async () => Object.keys(await core.files()).find((k) => k.startsWith('Projekty/Nový projekt')), (x) => !!x, 3000);
       const due = region === 'cs' ? '2026-10-18' : '2026-10-17';
-      assert.ok(f && (await fileText(core, f))?.includes(`due: ${due}\n`), `the first change writes \`due: ${due}\` (YYYY-MM-DD)`);
+      assert.ok(f && (await fileText(core, f))?.includes(`due: ${due}  \n`), `the first change writes \`due: ${due}\` (YYYY-MM-DD)`);
       if (region === 'cs') {
         // As FR-TSK-10 AC-13 (b) for Schedule: Today & overdue 14 Oct, Later 19 Oct, Not scheduled none.
         for (const [id, want] of [['period:today', '2026-10-14'], ['period:later', '2026-10-19'], ['none', null]] as const) {
@@ -415,7 +415,7 @@ for (const region of ['cs', 'en-US'] as const) {
           const g = await eventually(async () => Object.keys(await core.files()).find((k) => k.startsWith(`Tasks/Úkol ${id.replace(':', ' ')}`)), (x) => !!x, 3000);
           const t = g ? await fileText(core, g) : undefined;
           assert.ok(t !== undefined, `${id}: created`);
-          if (want) assert.ok(t!.includes(`due: ${want}\n`), `${id}: due ${want}`); else assert.ok(!/^due:/m.test(t!), `${id}: no due`);
+          if (want) assert.ok(t!.includes(`due: ${want}  \n`), `${id}: due ${want}`); else assert.ok(!/^due:/m.test(t!), `${id}: no due`);
         }
       }
     });

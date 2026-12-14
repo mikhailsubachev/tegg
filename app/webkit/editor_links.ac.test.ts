@@ -88,12 +88,12 @@ test('fr_edt_06_ac2_duplicates_are_distinguishable', async ({ page }) => {
 });
 
 const CHOICES: [string, (o: string) => boolean, string, string][] = [
-  ['Cíl', (o) => o.startsWith('Cíl') && !o.includes('Reading'), '[[Cíl]]', E.cil],
-  ['reading', (o) => o.includes('Reading list'), '[[Cíl|Reading list]]', E.cil],
-  ['C# tips', (o) => o.includes('C# tips'), '[[C tips|C# tips]]', E.ctips],
-  ['Senior', (o) => o.includes('Senior') && (o.includes('2026-10-02') || o.includes('Oct 2, 2026')), '[[Senior Product Manager (2)|Senior Product Manager]]', E.spm2],
-  ['Dvojník', (o) => o.includes('Dvojník') && /\bPage\b/.test(o) && !o.includes('Quick'), '[[Dvojník]]', E.dvojnikP],
-  ['Dvojník', (o) => o.includes('Dvojník') && o.includes('Quick Note'), '[[Quick Notes/Dvojník|Dvojník]]', E.dvojnikQ],
+  ['Cíl', (o) => o.startsWith('Cíl') && !o.includes('Reading'), '[Cíl](./Cíl.md)', E.cil],
+  ['reading', (o) => o.includes('Reading list'), '[Reading list](./Cíl.md)', E.cil],
+  ['C# tips', (o) => o.includes('C# tips'), '[C# tips](./C%20tips.md)', E.ctips],
+  ['Senior', (o) => o.includes('Senior') && (o.includes('2026-10-02') || o.includes('Oct 2, 2026')), '[Senior Product Manager](./Senior%20Product%20Manager%20%282%29.md)', E.spm2],
+  ['Dvojník', (o) => o.includes('Dvojník') && /\bPage\b/.test(o) && !o.includes('Quick'), '[Dvojník](./Dvojník.md)', E.dvojnikP],
+  ['Dvojník', (o) => o.includes('Dvojník') && o.includes('Quick Note'), '[Dvojník](../Quick%20Notes/Dvojník.md)', E.dvojnikQ],
 ];
 
 for (const [k, [q, pick, want, target]] of CHOICES.entries()) {
@@ -107,16 +107,16 @@ for (const [k, [q, pick, want, target]] of CHOICES.entries()) {
     await lb.getByRole('option').nth(i).click();
     const t = await saved(page, core, E.prazdna);
     assert.equal(await bodyOf(t), `${want}\n`, `${q} → ${want}`);
-    const inner = want.slice(2, -2).split('|')[0];
+    const inner = decodeURIComponent(want.slice(want.indexOf('](') + 2, -1));
     const res = await page.evaluate(async ([from, tg]) => (window as any).__TAURI_INTERNALS__.invoke('link_resolve', { from, targets: [tg] }), [E.prazdna, inner] as const);
     assert.equal(res[0]?.path, target, `${want} resolves to ${target}`);
   });
 }
 
 for (const [q, file, link] of [
-  ['Nová stránka', 'Quick Notes/Nová stránka.md', '[[Nová stránka]]'],
-  ['C# nápad', 'Quick Notes/C nápad.md', '[[C nápad|C# nápad]]'],
-  ['Dvojník', 'Quick Notes/Dvojník (2).md', '[[Dvojník (2)|Dvojník]]'],
+  ['Nová stránka', 'Quick Notes/Nová stránka.md', '[Nová stránka](../Quick%20Notes/Nová%20stránka.md)'],
+  ['C# nápad', 'Quick Notes/C nápad.md', '[C# nápad](../Quick%20Notes/C%20nápad.md)'],
+  ['Dvojník', 'Quick Notes/Dvojník (2).md', '[Dvojník](../Quick%20Notes/Dvojník%20%282%29.md)'],
 ] as const) {
   test(`fr_edt_06_ac4_create_from_the_link_${file.slice(12, -3).replace(/\W+/g, '_')}`, async ({ page }) => {
     const core = await startEmpty(page);
@@ -131,7 +131,7 @@ for (const [q, file, link] of [
     assert.equal(await mainName(page), 'Prázdná', 'no navigation');
     const created = (await core.calls()).filter((c) => c.cmd === 'note_create');
     assert.equal(created.length, 1, 'note_create used (same path as New object)');
-    assert.match(String((created[0].args as any).text), /^---\nid: \S+\ntype: quick-note\n/, 'default type Quick Note');
+    assert.match(String((created[0].args as any).text), /^---\nid: \S+ {2}\ntype: quick-note {2}\n/, 'default type Quick Note');
     // Two files, not two writes: autosave may write the edited note more than once, also while the query is typed
     // (D-179, 300 ms idle / 1 s max wait). The new note is written once, before the edited note's last write.
     const w = await core.writesTo();
@@ -149,14 +149,14 @@ test('fr_edt_06_ac5_keyboard_escape_and_closing_brackets', async ({ page }) => {
   await page.keyboard.press('ArrowUp');
   await page.keyboard.press('Tab');
   let t = await saved(page, core, E.prazdna);
-  assert.equal(await bodyOf(t), '[[Dvojník]]\n', 'Tab chooses the selected row');
+  assert.equal(await bodyOf(t), '[Dvojník](./Dvojník.md)\n', 'Tab chooses the selected row');
   await page.keyboard.press('Enter');
   await page.keyboard.type('[[Cí');
   await page.keyboard.press('Escape');
   assert.ok(await absent(linkSuggestions(page)), 'Esc closes');
   t = await saved(page, core, E.prazdna);
   const { wikilinks, parse } = await import('@tegg/doc');
-  assert.equal(wikilinks(parse(t)).length, 1, 'the Esc text is not a link');
+  assert.equal(wikilinks(parse(t)).length, 0, 'the Esc text is not a link'); // the chosen one is a standard link (asserted above)
   assert.ok(flat(await tree(await bodyOf(t))).includes('[[Cí'), '[[Cí reads back as text');
   await page.keyboard.press('Enter');
   await page.keyboard.type('[[Neexistuje]]');
@@ -182,7 +182,7 @@ test('fr_edt_06_ac6_undo_after_choose_and_after_create', async ({ page }) => {
   await mustBeSaved(page);
   await page.keyboard.press('Meta+z');
   t = await saved(page, core, E.prazdna);
-  assert.ok(!t.includes('[[Úplně nová]]'), '⌘Z removes the link');
+  assert.ok(!t.includes('[[Úplně nová]]') && !t.includes(']('), '⌘Z removes the link');
   assert.ok((await core.files())['Quick Notes/Úplně nová.md'] !== undefined, 'the new note stays (undo never deletes a file)');
 });
 
@@ -194,7 +194,7 @@ test('fr_edt_06_ac7_alias_link_in_a_table_cell_escapes_the_pipe', async ({ page 
   await page.keyboard.type(' [[C# tips');
   await linkSuggestions(page).getByRole('option').filter({ hasText: 'C# tips' }).first().click();
   const t = await saved(page, core, E.deset);
-  assert.ok(t.includes('| a \\| b | 1 [[C tips\\|C# tips]] |'), 'escaped pipe in the cell');
+  assert.ok(t.includes('| a \\| b | 1 [C# tips](./C%20tips.md) |'), 'the link, and the escaped pipe beside it, keep the cells');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-EDT-15
@@ -277,7 +277,7 @@ for (const [name, clip] of [['lf', MD], ['crlf', MD.replace(/\n/g, '\r\n')]] as 
     await must(editorBody(page).getByRole('heading', { name: 'Nadpis' }), 'heading created');
     await must(editorBody(page).getByRole('link', { name: 'Cíl' }), 'link chip');
     const t = await saved(page, core, E.prazdna);
-    assert.equal(await bodyOf(t), `${MD}\n`, 'canonical form, the note keeps LF');
+    assert.equal(await bodyOf(t), `${MD.replace('[[Cíl]]', '[Cíl](./Cíl.md)')}\n`, 'canonical form, the note keeps LF');
   });
 }
 
@@ -344,8 +344,8 @@ test('fr_edt_14_ac5_images_are_added_from_6a', async ({ page }) => {
   const objects = await eventually(async () => Object.keys(await core.files()).filter((p) => p.startsWith('Images/')), (l) => l.length > 0, 3000);
   assert.equal(objects.length, 1, 'an Image object');
   assert.ok(Object.keys(await core.binary()).some((p) => /^_attachments\/Pasted image \d{14}\.png$/.test(p)), 'the file in _attachments/');
-  const w = await eventually(() => writes(core), (x) => x.some((c) => String((c.args as any)?.text ?? '').includes('![[Pasted image ')), 3000);
-  assert.ok(w.some((c) => String((c.args as any)?.text ?? '').includes('![[Pasted image ')), 'the note gets the embed');
+  const w = await eventually(() => writes(core), (x) => x.some((c) => String((c.args as any)?.text ?? '').match(/!\[Prázdná 1\]\(\.\.\/_attachments\/Pasted%20image%20\d{14}\.png\)/)), 3000);
+  assert.ok(w.some((c) => String((c.args as any)?.text ?? '').match(/!\[Prázdná 1\]\(\.\.\/_attachments\/Pasted%20image%20\d{14}\.png\)/)), 'the note gets the embed');
 });
 
 test('fr_edt_14_ac6_nfd_paste_saved_in_nfc', async ({ page }) => {

@@ -7,7 +7,7 @@ import { isAndroid } from '../platform';
 export const ANDROID_EXCLUDED: readonly string[] = [
   // P1 capture
   'capture_context', 'capture_create', 'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get',
-  'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_open', 'capture_media_add',
+  'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_links', 'capture_open', 'capture_media_add',
   // P2 status item, hotkeys
   'hotkeys', 'hotkeys_retry', 'shell_settings', 'shell_settings_set',
   // P3 import window
@@ -19,7 +19,7 @@ export const ANDROID_EXCLUDED: readonly string[] = [
   'vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit',
   // J bulk jobs, schema (D-2007)
   'note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start',
-  'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete',
+  'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'convert_check', 'convert_dismiss', 'vault_convert', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete',
   // V views, queries (D-2006)
   'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore',
   // O not in this version (`trash_restore` left O in AND-3: the phone's Undo of Move to trash, android-edit §2.1, D-2514;
@@ -37,7 +37,7 @@ const QUIET = new Set(['hotkeys', 'shell_settings', 'capture_context', 'capture_
 /** Palette commands whose only action is a refused command: not listed on Android (AR-03 AC-11). */
 export const ANDROID_HIDDEN_COMMANDS: ReadonlySet<string> = new Set([
   'import.open', 'capture.quick', 'capture.task', 'app.about',
-  'type.new', 'vault.addStarterTypes', 'tag.rename', 'tag.delete', 'duplicates.merge', 'note.changeType',
+  'type.new', 'vault.addStarterTypes', 'vault.convertMarkdown', 'tag.rename', 'tag.delete', 'duplicates.merge', 'note.changeType',
   'job.undoRename', 'job.undo.typeChange', 'job.undo.move', 'job.undo.valueRemove', 'job.undo.typeDelete', 'settings.backups',
   'queries.new', 'views.new', 'query.edit', 'query.rename', 'query.trash',
   // Views and sort controls that write the type or query file (D-2006).

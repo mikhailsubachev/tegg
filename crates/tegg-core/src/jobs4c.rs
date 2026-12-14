@@ -1,17 +1,17 @@
 //! ms4-jobs §2–§9: the core's side of the job engine. `CoreHost` gives `tegg-jobs` the vault, the index and the event
 //! hub; the engine never edits Markdown (D-82) and the core never plans a job.
 
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tegg_format::{extract, nfc, type_key};
 use tegg_index::is_indexable;
 use tegg_jobs::host::{Host, HostProperty, ReadError, WriteError, Wrote};
-use tegg_jobs::{JobProgress, TextOp};
+use tegg_jobs::{JobProgress, StandardTarget, TextOp};
 use tegg_vault::{FileVersion, VaultError, WriteOutcome};
 
-use crate::{lock, CoreEvent, Resolver, Shared};
+use crate::{lock, CoreEvent, LinkKind, Resolver, Shared};
 
 pub(crate) struct CoreHost {
     pub(crate) shared: Arc<Shared>,
@@ -372,8 +372,35 @@ impl Host for CoreHost {
     }
 
     fn has_conflict(&self, path: &str) -> bool {
-        let path = nfc(path);
-        lock(&self.shared.index).conflicts().iter().any(|c| nfc(&c.primary) == path || c.others.iter().any(|o| nfc(o) == path))
+        self.conflicted().contains(&nfc(path))
+    }
+
+    fn conflicted(&self) -> std::collections::BTreeSet<String> {
+        let all = lock(&self.shared.index).conflicts();
+        all.iter().flat_map(|c| c.others.iter().chain([&c.primary])).map(|p| nfc(p)).collect()
+    }
+
+    fn standard_targets(&self, notes: &[(String, Vec<String>)]) -> Vec<BTreeMap<String, Option<StandardTarget>>> {
+        let objs = lock(&self.shared.index).objects();
+        let resolver = Resolver::new(&objs, &self.shared);
+        let files = self.shared.file_cache();
+        notes
+            .iter()
+            .map(|(from, targets)| {
+                let found = resolver.resolve(from, targets).into_iter().zip(targets).map(|(t, written)| {
+                    let t = match t.kind {
+                        LinkKind::Unresolved => crate::trash6a::resolve_more(&files, &objs, &self.shared, from, &t.target).map_or(t, |(t, _)| t),
+                        _ => t,
+                    };
+                    (nfc(written), crate::convert::standard_target(&self.shared, written, t))
+                });
+                found.collect()
+            })
+            .collect()
+    }
+
+    fn convert_answered(&self) {
+        crate::convert::set_answered(&self.shared);
     }
 
     fn local_exempt(&self) -> Vec<String> {

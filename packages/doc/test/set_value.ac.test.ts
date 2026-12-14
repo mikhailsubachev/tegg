@@ -149,7 +149,7 @@ test('fr_edt_07_ac9_clearing_removes_the_entry_and_false_is_a_value', async () =
 
 test('fr_edt_07_ac12_first_edit_of_a_file_without_frontmatter_gets_one', async () => {
   const b = T(BEZ)
-  assert.equal(await set(b, 'tags', ['nový']), `---\ntags:\n  - nový\n---\n${b}`, 'a new frontmatter with the block list; body byte-identical')
+  assert.equal(await set(b, 'tags', ['nový']), `---\ntags:\n- nový\n\n---\n${b}`, 'a new frontmatter with the block list; body byte-identical')
 })
 
 test('fr_edt_07_ac3_invalid_frontmatter_is_never_rewritten', async () => {
@@ -210,7 +210,7 @@ test('fr_typ_07_ac5_type_change_replaces_only_the_type_line', async () => {
 
 test('fr_typ_07_ac7_untyped_file_gets_a_frontmatter_with_the_type', async () => {
   const b = T(BEZ)
-  assert.equal(await set(b, 'type', 'schůzka'), `---\ntype: schůzka\n---\n${b}`, 'the edited key first; identity keys come from the editor (D-174)')
+  assert.equal(await set(b, 'type', 'schůzka'), `---\ntype: schůzka  \n\n---\n${b}`, 'the edited key first; identity keys come from the editor (D-174)')
 })
 
 test('fr_typ_07_ac10_a_type_list_becomes_one_string', async () => {

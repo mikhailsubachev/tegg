@@ -423,7 +423,7 @@ test('fr_qry_08_ac2_new_object_from_a_lane', async ({ page }) => {
   await page.keyboard.type('Nová kniha');
   await page.keyboard.press('Enter');
   const p = await eventually(async () => Object.keys(await core.files()).find((k) => k.startsWith('Books/Nová kniha')), (x) => !!x, 3000);
-  assert.ok(p && (await fileText(core, p))?.includes('status: Reading\n'), 'the first keystroke writes the book with status: Reading');
+  assert.ok(p && (await fileText(core, p))?.includes('status: Reading  \n'), 'the first keystroke writes the book with status: Reading');
   await page.goBack();
   b = await openBoard(page, Q.roz);
   assert.ok(await eventually(async () => (await lanes(b))[0]?.cards.includes(p!), (x) => x, 1000), 'its card shows in Reading within 1 s');
@@ -434,7 +434,7 @@ test('fr_qry_08_ac2_new_object_from_a_lane', async ({ page }) => {
     await page.keyboard.type(`Kniha ${view}`);
     await page.keyboard.press('Enter');
     const f = await eventually(async () => Object.keys(await core.files()).find((k) => k.startsWith(`Books/Kniha ${view}`)), (x) => !!x, 3000);
-    assert.ok(f && (await fileText(core, f))?.includes(`${want}\n`), `${view}: pre-filled ${want}`);
+    assert.ok(f && (await fileText(core, f))?.includes(`${want}  \n`), `${view}: pre-filled ${want}`);
     await page.goBack();
   }
   b = await openBoard(page, Q.zanr);

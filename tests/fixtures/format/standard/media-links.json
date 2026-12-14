@@ -1,0 +1,6 @@
+[
+  { "source": "Quick Notes/Semínka.md", "file": "_attachments/Pasted image 20261213100000.png", "title": "Semínka 1", "want": "![Semínka 1](../_attachments/Pasted%20image%2020261213100000.png)" },
+  { "source": "Quick Notes/A.md", "file": "_attachments/Cena (1).pdf", "title": "Cena", "want": "[Cena (1).pdf](../_attachments/Cena%20%281%29.pdf)" },
+  { "source": "A.md", "file": "_attachments/a#b?.png", "title": "[x] *a* _b_ snake_case 50% == #tag &amp; `k` $1 <b a~b", "want": "![\\[x\\] \\*a\\* \\_b\\_ snake_case 50% \\=\\= \\#tag \\&amp; \\`k\\` \\$1 \\<b a~b](./_attachments/a%23b%3F.png)" },
+  { "source": "Osoby/Rodina/Jan.md", "file": "Osoby/Foto/ž & &lt;.jpg", "title": "", "want": "![ž & \\&lt;](../Foto/ž%20&%20%26lt;.jpg)" }
+]

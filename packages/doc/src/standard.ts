@@ -7,6 +7,11 @@ import { markdownTree } from './parse.js'
 const WORDS = 'Note|Abstract|Info|Todo|Tip|Success|Question|Warning|Failure|Danger|Bug|Example|Quote'
 /** The words, for a callout type Tegg can write as a label. */
 export const LABEL_WORDS: readonly string[] = WORDS.split('|')
+/** The label word of each callout type and of its other names in Obsidian (D-157, D-3202), in lower case. */
+export const CALLOUT_WORDS: Readonly<Record<string, string | undefined>> = Object.assign(Object.create(null), Object.fromEntries(LABEL_WORDS.map((w) => [w.toLowerCase(), w])), {
+  summary: 'Abstract', tldr: 'Abstract', hint: 'Tip', important: 'Tip', check: 'Success', done: 'Success', help: 'Question', faq: 'Question',
+  caution: 'Warning', attention: 'Warning', fail: 'Failure', missing: 'Failure', error: 'Danger', cite: 'Quote',
+})
 const CALLOUT = new RegExp(`^ {0,3}>[ \\t]?\\*\\*(${WORDS})(?:: (.+))?\\*\\*[ \\t]*\\\\?$`)
 const MINDMAP = /^\*\*Mindmap(?:: (right|spider))?\*\*[ \t]*\\?$/
 
@@ -59,6 +64,7 @@ export const isRelativeTarget = (target: string): boolean => /^\.\.?\//.test(tar
 
 const FILE_EXT = /\.([A-Za-z0-9]{1,6})$/
 const isFile = (path: string) => { const m = FILE_EXT.exec(path); return !!m && m[1].toLowerCase() !== 'md' }
+export const isImage = (path: string): boolean => /\.(?:png|jpe?g|gif|webp|svg|heic|avif|bmp|tiff?)$/i.test(path)
 export const isPdf = (path: string): boolean => /\.pdf$/i.test(path)
 
 /** The width at the end of an image's text (`shot|400`, `shot|400x300`), and the text without it (§4, AC-5). */

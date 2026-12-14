@@ -10,9 +10,9 @@ const NOW = '2026-10-14T10:00:00+02:00'
 
 test('bug_3d_fr_edt_07_nonascii_key_quoted_new_note', () => {
   const text = newNote({ type: 'Schůzka', title: 'Porada', attributes: [['účastníci', 'Jana'], ['místo', 'Praha'], ['klíč s mezerou', 'x']], now: NOW, newId: () => '01JB0T0000000000000000B001' })
-  assert.match(text, /\núčastníci: Jana\n/, 'unquoted non-ASCII key')
-  assert.match(text, /\nmísto: Praha\n/, 'unquoted non-ASCII key')
-  assert.match(text, /\nklíč s mezerou: x\n/, 'letters and spaces stay plain')
+  assert.match(text, /\núčastníci: Jana {2}\n/, 'unquoted non-ASCII key')
+  assert.match(text, /\nmísto: Praha {2}\n/, 'unquoted non-ASCII key')
+  assert.match(text, /\nklíč s mezerou: x {2}\n/, 'letters and spaces stay plain')
 })
 
 test('bug_3d_fr_edt_07_nonascii_key_quoted_set_attribute', () => {

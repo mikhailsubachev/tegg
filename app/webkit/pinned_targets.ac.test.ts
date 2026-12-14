@@ -212,7 +212,7 @@ test('fr_lnk_03_ac22_idless_rename_adds_the_id', async ({ page }) => {
   await mustBeOn(page, 'Bez hlavičky', 'Bez hlavičky');
   await retitle(page, 'Bez hlavičky 2');
   const note = await eventually(async () => (await core.files())['Pages/Bez hlavičky 2.md'], (t) => !!t, 5000);
-  assert.equal(/^id: (\S+)$/m.exec(note ?? '')?.[1], BEZ_ID, 'the renamed note keeps the id its first edit saved');
+  assert.equal(/^id: (\S+)(?: {2})?$/m.exec(note ?? '')?.[1], BEZ_ID, 'the renamed note keeps the id its first edit saved');
   const want = pinsFx('expected/stale-after-rename-bez-hlavicky.yml').replace('<ID>', BEZ_ID);
   assert.equal(await eventually(() => pinsText(core), (t) => t === want, 5000), want, 'expected/stale-after-rename-bez-hlavicky.yml');
 });

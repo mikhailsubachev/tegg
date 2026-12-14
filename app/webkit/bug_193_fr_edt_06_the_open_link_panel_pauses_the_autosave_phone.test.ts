@@ -30,7 +30,7 @@ test('bug_193_fr_edt_06_create_after_a_pause_writes_the_note_once', async ({ pag
   const w = await eventually(() => writeCalls(core, n0), (x) => x.length >= 2, 3000);
   await sleep(1500);
   assert.deepEqual((await writeCalls(core, n0)).map((x) => ({ cmd: x.cmd, path: x.path })), [{ cmd: 'note_create', path: 'Quick Notes/Nová stránka.md' }, { cmd: 'note_write', path: PE.psani }], `note_create, then the edited note once (${w.length})`);
-  assert.ok((await core.files())[nfc(PE.psani)]?.includes('Konec. [[Nová stránka]]\n'), 'Psaní holds [[Nová stránka]]');
+  assert.ok((await core.files())[nfc(PE.psani)]?.includes('Konec. [Nová stránka](../Quick%20Notes/Nová%20stránka.md)\n'), 'Psaní holds the link to Nová stránka');
 });
 
 test('bug_193_fr_edt_06_closing_the_link_panel_saves_the_typed_text', async ({ page }) => {

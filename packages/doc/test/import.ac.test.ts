@@ -112,8 +112,8 @@ test('fr_imp_10_ac9_import_note_changes_only_link_spans_and_never_code', () => {
   const text = src(TVARY)
   const out = note('Pages/Tvary odkazů.md', text, tvarySpec(scan(text)))
   assert.equal(out, want('c22-link-shapes/Pages/Tvary odkazů.md'), 'the written note, byte for byte (capacities-expected/c22-link-shapes)')
-  assert.ok(out.includes('[[Cíl|první řádek druhý řádek]]') && out.includes('[[Cíl|tučný cíl]]') && out.includes('[[Cíl|logo]]'), 'three wikilinks with the plain text as the alias')
-  assert.ok(out.includes('[viz [poznámka] zde](Cíl.md)'), 'text with brackets stays a Markdown link, only its destination rewritten (D-1552)')
+  assert.ok(out.includes('[první řádek druhý řádek](./Cíl.md)') && out.includes('[tučný cíl](./Cíl.md)') && out.includes('[logo](./Cíl.md)'), 'three standard links with the plain text as their text')
+  assert.ok(out.includes('[viz [poznámka] zde](./Cíl.md)'), 'text with brackets stays a Markdown link, only its destination rewritten (D-1552)')
   assert.ok(out.includes('V kódu: `[[Cíl]]` a `[x](../Pages/C%C3%ADl.md)`\n\n```\n[[Cíl]]\n[x](../Pages/C%C3%ADl.md)\n```\n'), 'the code span and the fenced block are byte-identical')
 })
 
@@ -130,7 +130,7 @@ test('fr_imp_10_ac12_import_note_leaves_unlisted_and_external_links_alone', () =
     frontmatter: fmOf('01JB5V00000000000000000002', 'page', 'Rust book', [['description', 'The book'], ['url', 'https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml'], ['topic', 'Programming'], ['tags', []]], 'Weblinks/Rust book.md'),
     links: [], paths: [],
   })
-  assert.ok(w.includes('\nurl: https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml\n'), 'the folded URL is one line (FR-IMP-24 AC-3)')
+  assert.ok(w.includes('\nurl: https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml  \n'), 'the folded URL is one line (FR-IMP-24 AC-3)')
   assert.ok(w.endsWith('---\n\n[[Reading list]]\n'), 'an unlisted wikilink stays as written')
 })
 
@@ -150,7 +150,7 @@ test('fr_imp_10_ac9_import_note_link_edit_forms', () => {
     ],
     paths: ['Pages/Plán.md', 'Tasks/Plán.md', 'Pages/Formy.md'],
   })
-  assert.equal(out, `---\nid: 01JB5V00000000000000000001\ntype: page\ntitle: Formy\nstav: rozpracováno\ncreated: ${NOW}\nmodified: ${NOW}\n---\n\n[[2026-02-03]] ![[Mapa řeky (2).jpeg]]  [[Tasks/Plán|Plán]]\n\n| A |\n| --- |\n| [[Tasks/Plán\\|úkol]] |\n`, 'date link, embed with the planned file name, dropped reference, D-184 path form, \\| in a table cell')
+  assert.equal(out, `---\nid: 01JB5V00000000000000000001  \ntype: page  \ntitle: Formy  \nstav: rozpracováno  \ncreated: ${NOW}  \nmodified: ${NOW}  \n\n---\n\n[2026-02-03](../Daily/2026-02-03.md) ![Mapa řeky (2)](../_attachments/Mapa%20řeky%20%282%29.jpeg)  [Plán](../Tasks/Plán.md)\n\n| A |\n| --- |\n| [úkol](../Tasks/Plán.md) |\n`, 'date link, embed with the planned file name, dropped reference, a link to another folder, a link in a table cell')
 })
 
 test('fr_imp_15_ac6_import_note_frontmatter_shape', () => {
@@ -174,7 +174,7 @@ test('fr_imp_15_ac6_import_note_frontmatter_shape', () => {
   const parsed = D.parse(shaped)
   const value = (k: string) => parsed.frontmatter?.entries?.find((e: any) => e.key === k)?.value
   assert.deepEqual([value('description'), value('podtitul'), value('pages-text')], tricky, 'strings round-trip to the same string, quoted only as YAML needs')
-  for (const line of ['pages: 0123', 'cena: 1.50', 'finished: false', 'autor: "[[Jana]]"', 'lidé: ["[[Jana]]", "[[Tomáš]]"]', 'seznam: [Jana, Eva]', 'tags: []']) assert.ok(shaped.includes(`\n${line}\n`), `the line ${line}`)
+  for (const line of ['pages: 0123', 'cena: 1.50', 'finished: false', 'autor: "[[Jana]]"', 'lidé: ["[[Jana]]", "[[Tomáš]]"]', 'seznam: [Jana, Eva]', 'tags: []']) assert.ok(shaped.includes(`\n${line}  \n`), `the line ${line}`)
   const keys = shaped.slice(4, shaped.indexOf('\n---\n')).split('\n').filter((l) => /^[^\s:#-][^:]*:/.test(l)).map((l) => l.slice(0, l.indexOf(':')))
   assert.deepEqual(keys, ['id', 'type', 'title', 'description', 'podtitul', 'pages-text', 'pages', 'cena', 'finished', 'autor', 'lidé', 'seznam', 'tags', 'created', 'modified'], 'the keys in the spec\'s order, none twice')
   assert.ok(shaped.endsWith('---\nText.\n'), 'the body is kept')
@@ -187,17 +187,17 @@ test('fr_imp_15_ac6_import_note_copies_nested_values_as_stored', () => {
     frontmatter: [['id', '01JB5V00000000000000000001'], ['type', 'book'], ['title', 'Kniha'], ['rozměry', { asStored: 'rozměry' }], ['popis-text', { asStored: 'popis' }], ['created', { datetime: NOW }], ['modified', { datetime: NOW }]],
     links: [], paths: [],
   })
-  assert.equal(out, `---\nid: 01JB5V00000000000000000001\ntype: book\ntitle: Kniha\nrozměry:\n  šířka: 10 # cm\n  výška: 20\npopis-text: |\n  první\n  druhý\ncreated: ${NOW}\nmodified: ${NOW}\n---\nText.\n`, 'the value text is copied byte for byte under the target key (§7.1)')
+  assert.equal(out, `---\nid: 01JB5V00000000000000000001  \ntype: book  \ntitle: Kniha  \nrozměry:\n  šířka: 10 # cm\n  výška: 20\npopis-text: "první\\ndruhý\\n"  \ncreated: ${NOW}  \nmodified: ${NOW}  \n\n---\nText.\n`, 'a map is copied byte for byte under the target key (§7.1); a value with line breaks is written on one line (D-3195)')
 })
 
 test('fr_imp_17_ac4_import_note_removes_invisible_characters_but_never_in_code', () => {
   const plan = note('Pages/Plan.md', src('c17-invisible-chars/PKM/Pages/Plan.md'), {
     frontmatter: fmOf('01JB5V00000000000000000001', 'page', 'Plan', [['tags', []]], 'Pages/Plan.md'), links: [], paths: [],
   })
-  assert.equal(plan, `---\nid: 01JB5V00000000000000000001\ntype: page\ntitle: Plan\ntags: []\nimport-id: capacities:PKM/Pages/Plan.md\ncreated: ${NOW}\nmodified: ${NOW}\n---\n\nPlan: flights, hotel. Coder 👩‍💻 stays.\n`, 'BOM and U+200B removed, the 👩‍💻 sequence byte-identical')
+  assert.equal(plan, `---\nid: 01JB5V00000000000000000001  \ntype: page  \ntitle: Plan  \ntags: []  \nimport-id: capacities:PKM/Pages/Plan.md  \ncreated: ${NOW}  \nmodified: ${NOW}  \n\n---\n\nPlan: flights, hotel. Coder 👩‍💻 stays.\n`, 'BOM and U+200B removed, the 👩‍💻 sequence byte-identical')
   const text = '---\r\ntype: Page\r\ntitle: Kód\r\n---\r\n\r\nVen​ `uvnitř​` ‌\r\n\r\n```\r\nblok​﻿\r\n```\r\n'
   const out = note('Pages/Kód.md', text, { frontmatter: [['id', '01JB5V00000000000000000001'], ['type', 'page'], ['title', 'Kód']], links: [], paths: [] })
-  assert.equal(out, '---\nid: 01JB5V00000000000000000001\ntype: page\ntitle: Kód\n---\n\nVen `uvnitř​` \n\n```\nblok​﻿\n```\n', 'code keeps its invisible characters; CRLF becomes LF everywhere, code included')
+  assert.equal(out, '---\nid: 01JB5V00000000000000000001  \ntype: page  \ntitle: Kód  \n\n---\n\nVen `uvnitř​` \n\n```\nblok​﻿\n```\n', 'code keeps its invisible characters; CRLF becomes LF everywhere, code included')
 })
 
 test('fr_imp_16_ac1_import_note_writes_a_query_stub', () => {
@@ -206,7 +206,7 @@ test('fr_imp_16_ac1_import_note_writes_a_query_stub', () => {
     frontmatter: fmOf('01JB5V00000000000000000002', 'page', 'Open tasks', [['description', 'Tasks not done'], ['tags', ['needs-rebuilding']]], 'Queries/Open tasks.md'),
     links: [], paths: [], stub: { note: line },
   })
-  assert.equal(out, `---\nid: 01JB5V00000000000000000002\ntype: page\ntitle: Open tasks\ndescription: Tasks not done\ntags: [needs-rebuilding]\nimport-id: capacities:PKM/Queries/Open tasks.md\ncreated: ${NOW}\nmodified: ${NOW}\n---\n${line}\n\n\`\`\`query\n\`\`\`\n`, 'the note line, a blank line and an empty query fence')
+  assert.equal(out, `---\nid: 01JB5V00000000000000000002  \ntype: page  \ntitle: Open tasks  \ndescription: Tasks not done  \ntags: [needs-rebuilding]  \nimport-id: capacities:PKM/Queries/Open tasks.md  \ncreated: ${NOW}  \nmodified: ${NOW}  \n\n---\n${line}\n\n\`\`\`query\n\`\`\`\n`, 'the note line, a blank line and an empty query fence')
   const fences = fn<(t: string) => { body: string; saved: string | null }[]>('queryFences')(out)
   assert.deepEqual(fences.map((f) => [f.body.trim(), f.saved]), [['', null]], 'one empty query fence (queries.md R140 "Empty")')
 })
@@ -215,7 +215,7 @@ test('fr_imp_16_ac1_import_note_writes_a_query_stub', () => {
 
 test('fr_imp_14_ac6_import_new_writes_a_media_object', () => {
   const out = fresh('Images/Untitled (44).md', { kind: 'media', frontmatter: [['id', '01JB5V00000000000000000004'], ['type', 'image'], ['title', 'Untitled (44)'], ['file', { link: 'Untitled (44).png' }], ['import-id', 'capacities:PKM/Images/Media/Untitled (44).png'], ['created', { datetime: NOW }], ['modified', { datetime: NOW }]], file: 'Untitled (44).png' })
-  assert.equal(out, `---\nid: 01JB5V00000000000000000004\ntype: image\ntitle: Untitled (44)\nfile: "[[Untitled (44).png]]"\nimport-id: capacities:PKM/Images/Media/Untitled (44).png\ncreated: ${NOW}\nmodified: ${NOW}\n---\n![[Untitled (44).png]]\n`, 'frontmatter as given, body the embed of the file (as 6A\'s mediaObject)')
+  assert.equal(out, `---\nid: 01JB5V00000000000000000004  \ntype: image  \ntitle: Untitled (44)  \nfile: "[[Untitled (44).png]]"  \nimport-id: capacities:PKM/Images/Media/Untitled (44).png  \ncreated: ${NOW}  \nmodified: ${NOW}  \n\n---\n![Untitled (44)](../_attachments/Untitled%20%2844%29.png)\n`, 'frontmatter as given, body the embed of the file (as 6A\'s mediaObject)')
 })
 
 /** Catalog keys as the report's words: `⟦key⟧`, under both spellings of the key (with and without `import.report.`). */
@@ -254,7 +254,7 @@ const heads = (text: string) => text.split('\n').filter((l) => l.startsWith('## 
 
 test('fr_imp_19_ac8_import_new_report_layout', () => {
   const out = report(reportData())
-  assert.ok(out.startsWith(`---\nid: 01JB5V00000000000000000004\ntype: page\ntitle: Import report 2026-11-12 PKM\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`), 'a Page with an id and no import-id')
+  assert.ok(out.startsWith(`---\nid: 01JB5V00000000000000000004  \ntype: page  \ntitle: Import report 2026-11-12 PKM  \ncreated: ${NOW}  \nmodified: ${NOW}  \n\n---\n`), 'a Page with an id and no import-id')
   assert.ok(!out.includes('import-id'), 'no import-id')
   assert.deepEqual(heads(out), ['## ⟦section.summary⟧', '## ⟦section.types⟧', '## ⟦section.unresolved⟧', '## ⟦section.notExported⟧'], 'R150\'s sections in order, empty ones left out')
   assert.deepEqual(rows(out), [
@@ -266,12 +266,12 @@ test('fr_imp_19_ac8_import_new_report_layout', () => {
     '- ⟦summary.links⟧ · 2 ⟦summary.imported⟧ · 5 ⟦summary.reported⟧ · 7 ⟦summary.total⟧',
     '- DailyNote · 1 · Daily Note',
     '- Trip · 2 · Trip · ⟦word.new⟧',
-    '- [[2026-02-01]] · `[[NOTE/3f2c9a1e-0000-4000-8000-000000000001]]` · ⟦reason.notInExport⟧',
-    '- [[Lisbon]] · `[Missing](../Pages/Gone.md)` · ⟦reason.otherSpace Work⟧',
+    '- [2026-02-01](../Daily/2026-02-01.md) · `[[NOTE/3f2c9a1e-0000-4000-8000-000000000001]]` · ⟦reason.notInExport⟧',
+    '- [Lisbon](../Trips/Lisbon.md) · `[Missing](../Pages/Gone.md)` · ⟦reason.otherSpace Work⟧',
     '- ⟦notExported.queries⟧',
     '- ⟦notExported.tags⟧',
     '- ⟦notExported.comments⟧',
-  ], 'every row: "- " and its fields joined by " · " (§5.3); objects as wikilinks in D-184 form, quoted text in code spans, words from the catalog')
+  ], 'every row: "- " and its fields joined by " · " (§5.3); objects as standard links, quoted text in code spans, words from the catalog')
   assert.ok(out.includes('## ⟦section.summary⟧\n\n- ⟦summary.source⟧'), 'a section is its heading, a blank line, then the rows')
   assert.ok(out.endsWith('- ⟦notExported.comments⟧\n'), 'one final newline')
   assert.ok(!/\[\[NOTE\//.test(out.replace(/`[^`\n]*`/g, '')), 'a link text quoted from the source is only inside a code span: the report adds no link to a missing target')
@@ -314,8 +314,8 @@ test('fr_imp_19_ac8_import_new_report_every_section_and_row_kind', () => {
     cleanup: { u200b: 3, ufeff: 1, u200c: 0, u200d: 0, crlfFiles: 2 },
   })
   // The report spec's `objects` map (v1-import §7.4): each row's source path → the planned vault path of its object, so
-  // rows link to renamed and suffixed objects. `Pages/` holds notes with the same stems as the two Image objects, so
-  // from the report's folder their links take the path form (D-184 with the folder).
+  // rows link to renamed and suffixed objects. `Pages/` holds notes with the same stems as the two Image objects; the
+  // rows' paths lead to the Images (FR-FMT-14 SM3).
   const out = report(data, ['Trips/Lisbon.md', 'Trips/Oslo.md', 'Images/Untitled (44).md', 'Images/Whiteboard sketch.md', 'Pages/Untitled (44).md', 'Pages/Whiteboard sketch.md'], {
     'Trips/Lisbon.md': 'Trips/Lisbon.md', 'Trips/Oslo.md': 'Trips/Oslo.md',
     'Images/Media/Untitled (44).png': 'Images/Untitled (44).md', 'Images/Media/image (3).png': 'Images/Whiteboard sketch.md',
@@ -325,12 +325,12 @@ test('fr_imp_19_ac8_import_new_report_every_section_and_row_kind', () => {
     '- ⟦summary.objects⟧ · 1240 ⟦summary.imported⟧ · 3 ⟦summary.reported⟧ · 1243 ⟦summary.total⟧', // plain digits, no grouping (§7.4)
     '- Person · 2 · ⟦word.notImported⟧',
     '- `Pages/Pryč.md` · ```kód `s` zpětnými ``apostrofy`` ``` · ⟦reason.inSkippedNote⟧', // a note that isn't imported: its source path in a code span; a backtick run longer than any in the text
-    '- [[Lisbon]] · `` `začíná` `` · ⟦reason.missingFile⟧', // padding spaces when the text starts or ends with a backtick
-    '- [[Lisbon]] · `[[Tomáš]]` · ⟦reason.targetNotImported⟧',
-    '- [[Lisbon]] · `Oslo` · [[Oslo]]',
-    '- [[Lisbon]] · `[[oslo]]` · [[Oslo]] · ⟦word.confirmed⟧',
-    '- [[Oslo]] · `[[lisbon]]` · [[Lisbon]] · ⟦word.leftUnresolved⟧',
-    '- [[Lisbon]] · `[**tučný** cíl](Oslo.md)` · `tučný cíl`',
+    '- [Lisbon](../Trips/Lisbon.md) · `` `začíná` `` · ⟦reason.missingFile⟧', // padding spaces when the text starts or ends with a backtick
+    '- [Lisbon](../Trips/Lisbon.md) · `[[Tomáš]]` · ⟦reason.targetNotImported⟧',
+    '- [Lisbon](../Trips/Lisbon.md) · `Oslo` · [Oslo](../Trips/Oslo.md)',
+    '- [Lisbon](../Trips/Lisbon.md) · `[[oslo]]` · [Oslo](../Trips/Oslo.md) · ⟦word.confirmed⟧',
+    '- [Oslo](../Trips/Oslo.md) · `[[lisbon]]` · [Lisbon](../Trips/Lisbon.md) · ⟦word.leftUnresolved⟧',
+    '- [Lisbon](../Trips/Lisbon.md) · `[**tučný** cíl](Oslo.md)` · `tučný cíl`',
     '- Idea · `source` · ⟦attr.renamed⟧ · `source-text` · ⟦key.reserved⟧',
     '- Image · `mimeType` · ⟦attr.dropped⟧ · 3',
     '- Book · `author` · ⟦attr.new⟧ · `author` · text',
@@ -340,13 +340,13 @@ test('fr_imp_19_ac8_import_new_report_every_section_and_row_kind', () => {
     '- Task · `people` · ⟦attr.splitUnmatched⟧ · `Eva` · 1',
     '- Book · `rozměry` · ⟦attr.asStored⟧ · 1',
     '- Task · `priority` · `HIgh`, `High` · `High`',
-    '- [[Oslo]] · `date` · `Jun 26` · ⟦date.unreadable⟧',
+    '- [Oslo](../Trips/Oslo.md) · `date` · `Jun 26` · ⟦date.unreadable⟧',
     '- ⟦date.importTime⟧ · 3',
-    '- [[Lisbon]] · `![Preview](./Media/Manual%20preview.png)` · ⟦file.droppedReference⟧',
-    '- [[Images/Untitled (44)|Untitled (44)]] · ⟦file.unreferenced⟧',
-    '- [[Images/Whiteboard sketch|Whiteboard sketch]] · `image (3).png` · ⟦file.genericName⟧',
-    '- [[Oslo]] · `CON_.md` · ⟦name.reserved⟧, ⟦name.suffix⟧',
-    '- [[Oslo]]',
+    '- [Lisbon](../Trips/Lisbon.md) · `![Preview](./Media/Manual%20preview.png)` · ⟦file.droppedReference⟧',
+    '- [Untitled (44)](../Images/Untitled%20%2844%29.md) · ⟦file.unreferenced⟧',
+    '- [Whiteboard sketch](../Images/Whiteboard%20sketch.md) · `image (3).png` · ⟦file.genericName⟧',
+    '- [Oslo](../Trips/Oslo.md) · `CON_.md` · ⟦name.reserved⟧, ⟦name.suffix⟧',
+    '- [Oslo](../Trips/Oslo.md)',
     '- `Pages/Broken frontmatter.md` · ⟦skip.yaml⟧ · 3',
     '- `Images/Media/x.png` · ⟦skip.read⟧',
     '- `#` · ⟦skip.traversal⟧',
@@ -378,5 +378,5 @@ test('fr_imp_10_ac7_transform_dispatches_the_three_import_ops', () => {
   assert.deepEqual([n?.kind, n?.text], ['bytes', want('c22-link-shapes/Pages/Tvary odkazů.md')], 'import-note answers importNote\'s text')
   const media = { kind: 'media', frontmatter: [['id', '01JB5V00000000000000000004'], ['type', 'image'], ['title', 'Obrázek']], file: 'Obrázek.png' }
   const m = D.transform('Images/Obrázek.md', '', [{ op: 'import-new', spec: media }])
-  assert.deepEqual([m?.kind, m?.text], ['bytes', '---\nid: 01JB5V00000000000000000004\ntype: image\ntitle: Obrázek\n---\n![[Obrázek.png]]\n'], 'import-new answers importNew\'s text')
+  assert.deepEqual([m?.kind, m?.text], ['bytes', '---\nid: 01JB5V00000000000000000004  \ntype: image  \ntitle: Obrázek  \n\n---\n![Obrázek](../_attachments/Obrázek.png)\n'], 'import-new answers importNew\'s text')
 })

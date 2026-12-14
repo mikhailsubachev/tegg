@@ -12,7 +12,7 @@ import type { ImportProgressDto, ImportResultDto, ImportStatusDto, ImportTransfo
 import type { QueryDefDto, QueryDto, QueryEnvDto, QueryResultDto, QuerySourceDto, QueryStaleDto, QuerySummaryDto, QueryUsageDto, TaskViewsRestoreDto, ViewUsageDto } from './queries';
 import type {
   ChangedDto, ConflictDto, ConflictRowDto, LastOpenedDto, LinkTargetDto, NoteDto, ObjectRowDto, ProgressDto, RecentVaultDto, SearchPageDto,
-  SearchQueryDto, StarterPlanDto, SwitcherItemDto, TagRowDto, TagObjectRowDto, TagUsageDto, TagNewPathDto, JobStartDto, JobPlanDto, BackupDto, TypeDefDto, TypeDto, TypeOpDto, TypeRowDto, TypeTemplateDto, TypeUsageDto,
+  SearchQueryDto, StarterPlanDto, SwitcherItemDto, ConvertCheckDto, TagRowDto, TagObjectRowDto, TagUsageDto, TagNewPathDto, JobStartDto, JobPlanDto, BackupDto, TypeDefDto, TypeDto, TypeOpDto, TypeRowDto, TypeTemplateDto, TypeUsageDto,
   AttributeInputDto, UiStateDto, VaultInfo, VersionDto, WriteResultDto, BacklinksPanelDto, BrokenLinksDto, DuplicateGroupDto,
   LinkCreatePlanDto, LinkCreatedDto, DailyViewDto, DailyDraftDto, DailyCreatedDto, DailyContextDto, EmbedNoteDto,
   NoteRenameDto, JobIdDto, JobReportDto, JobProgressDto, RetryDto, InterruptedDto, TaskListDto, DailyTasksDto,
@@ -109,6 +109,11 @@ export const ipc = {
   // 4E-2 (ms4-jobs §14.9.6): both stop in `confirm`; the dialogs read `jobPlan`.
   valueRemoveStart: (type: string, key: string) => invoke<JobStartDto>('value_remove_start', { type, key }),
   typeDeleteStart: (type: string) => invoke<JobStartDto>('type_delete_start', { type }),
+  // Slice SM-3 (standard-markdown-writing §5).
+  /** `atOpen`: the check the app makes on its own; a vault whose question was answered isn't counted. */
+  convertCheck: (atOpen = false) => invoke<ConvertCheckDto>('convert_check', { atOpen }),
+  convertDismiss: () => invoke<void>('convert_dismiss'),
+  vaultConvert: () => invoke<JobStartDto>('vault_convert'),
   mergeStart: (keep: string, others: string[]) => invoke<JobStartDto>('merge_start', { keep, others }),
   jobPlan: (jobId: number) => invoke<JobPlanDto | null>('job_plan', { jobId }),
   backupReveal: (name: string) => invoke<void>('backup_reveal', { name }),

@@ -24,6 +24,8 @@ use tegg_app_lib::commands::{ANDROID, ANDROID_ONLY, DESKTOP};
 const P1: &[&str] = &[
     "capture_context", "capture_create", "capture_ready", "capture_hide", "capture_resize", "capture_open_main", "capture_draft_get",
     "capture_draft_set", "capture_saved_show", "capture_saved_hover", "capture_suggest", "capture_open", "capture_media_add",
+    // Slice SM-2 (D-3216; AC-Test-Change, approved by the owner): the capture window's read of link targets.
+    "capture_links",
 ];
 const P2: &[&str] = &["hotkeys", "hotkeys_retry", "shell_settings", "shell_settings_set"];
 const P3: &[&str] = &[
@@ -35,6 +37,8 @@ const P5: &[&str] = &["vault_reveal", "media_reveal", "backup_reveal", "media_op
 const J: &[&str] = &[
     "note_rename", "tag_rename", "tag_delete", "merge_start", "type_move_plan", "type_move", "folder_move_preview", "tidy_now", "value_remove_start",
     "type_delete_start", "inbox_bulk", "starter_add", "backup_restore", "job_undo", "job_redo", "type_create", "type_patch", "type_delete",
+    // Slice SM-3: the conversion runs on the Mac only (FR-FMT-14 AC-29, AC-30).
+    "convert_check", "convert_dismiss", "vault_convert",
 ];
 const V: &[&str] = &["query_apply", "query_revert", "query_create", "query_duplicate", "query_rename", "query_trash", "query_restore", "task_views_restore"];
 // Slice AND-3 (docs/contracts/android-edit.md §2.1, §20; AP-2079 → D-2514): group O loses `trash_restore` (the phone's

@@ -15,7 +15,7 @@ mod ops;
 pub mod testing;
 mod zip;
 
-pub use engine::{ImportCtx, ImportJob, Jobs, JobsRef};
+pub use engine::{ConvertCount, ImportCtx, ImportJob, Jobs, JobsRef};
 pub use ops::{op_from_json, op_json};
 
 pub type JobId = u64;
@@ -43,6 +43,8 @@ pub enum JobKind {
     QueryRename,
     /// v1-import §9.1 (slice I1, D-1554): a Capacities import, run through `Jobs::start_import`.
     Import,
+    /// standard-markdown-writing §5 (slice SM-3, D-3160): the whole vault in the standard Markdown forms.
+    VaultConvert,
 }
 
 impl JobKind {
@@ -63,6 +65,7 @@ impl JobKind {
             JobKind::Restore => "restore",
             JobKind::QueryRename => "query-rename",
             JobKind::Import => "import",
+            JobKind::VaultConvert => "vault-convert",
         }
     }
 
@@ -85,6 +88,8 @@ impl JobKind {
             // makes no zip (a bulk one does, like the inbox convert); both are undoable.
             JobKind::TypeMove => KindFlags { needs_confirm: false, backup: false, undoable: true, cancellable: vec![Phase::Planning, Phase::Backup] },
             JobKind::FolderMove => KindFlags { needs_confirm: false, backup: true, undoable: true, cancellable: vec![Phase::Planning, Phase::Backup] },
+            // standard-markdown-writing §5: the dialog's `Convert` is the confirmation; a kept zip, no undo (D-3199).
+            JobKind::VaultConvert => KindFlags { needs_confirm: false, backup: true, undoable: false, cancellable: vec![Phase::Planning, Phase::Backup, Phase::Writing] },
             // ms4-jobs §14.9.1: confirm, zip, undoable in memory; cancellable while writing (boards D3, F2).
             JobKind::ValueRemove | JobKind::TypeDelete => KindFlags { needs_confirm: true, backup: true, undoable: true, cancellable: vec![Phase::Planning, Phase::Confirm, Phase::Backup, Phase::Writing] },
             _ => KindFlags { needs_confirm: true, backup: true, undoable: false, cancellable: vec![Phase::Planning, Phase::Confirm, Phase::Backup] },
@@ -167,6 +172,8 @@ pub enum JobOp {
     Restore { name: String },
     /// v1-queries §1.8 (slice Q): rename the saved query `name` (as listed) to `title` (as typed; trimmed, NFC by the core).
     QueryRename { name: String, title: String },
+    /// standard-markdown-writing §5 (slice SM-3): converts every note with an old form.
+    Convert,
 }
 
 /// ms4-jobs §14.2 (D-813): one schema property of the old type; only schema properties are mapped.
@@ -269,6 +276,14 @@ pub struct PlanCounts {
     pub templates: usize,
 }
 
+/// standard-markdown-writing §1: what a written link leads to. `kind`: `note`, `day` or `file`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StandardTarget {
+    pub path: String,
+    pub title: String,
+    pub kind: String,
+}
+
 /// §2.2: what a transformer applies to one file. The TypeScript twin is `@tegg/doc` `TextOp`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TextOp {
@@ -324,6 +339,8 @@ pub enum TextOp {
     /// v1-queries §3.1 (slice Q): in every query fence, each `saved:` value with `from`'s name key gets `to`; no
     /// `modified` change. `@tegg/doc` `{ op: 'rename-saved-query', from, to }`.
     RenameSavedQuery { from: String, to: String },
+    /// standard-markdown-writing §5 (slice SM-3): the whole note in the standard forms; `targets` by the written name.
+    Standardize { targets: std::collections::BTreeMap<String, Option<StandardTarget>> },
     /// v1-import §7.1 (slice I1): read-only. `Transformed::Bytes(json, [])`: the text is an `ImportScanDto` as JSON,
     /// never written to disk. `@tegg/doc` `{ op: 'import-scan' }`.
     ImportScan,
@@ -370,6 +387,9 @@ pub enum SkipReason {
     Io,
     /// D-849: an undo or redo whose target path exists again.
     Taken,
+    /// D-3208: the conversion leaves a note out whose header isn't valid, or whose header Google Docs joined.
+    InvalidHeader,
+    DamagedHeader,
 }
 
 impl SkipReason {
@@ -381,6 +401,8 @@ impl SkipReason {
             SkipReason::ReadOnly => "readOnly",
             SkipReason::Io => "io",
             SkipReason::Taken => "taken",
+            SkipReason::InvalidHeader => "invalidHeader",
+            SkipReason::DamagedHeader => "damagedHeader",
         }
     }
 }

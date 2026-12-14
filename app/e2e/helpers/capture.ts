@@ -406,9 +406,9 @@ export async function ready() {
 const ISO_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:\d{2}$/;
 /** The bytes with `id` masked after checking it is a ULID. */
 export function maskId(t: string | null): string {
-  const m = /^id: (.*)$/m.exec(t ?? '');
+  const m = /^id: (.*?)(?: {2})?$/m.exec(t ?? '');
   assert.ok(m && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(m[1]), `id is a new ULID: ${m?.[1]}`);
-  return (t ?? '').replace(m![0], 'id: <ULID>');
+  return (t ?? '').replace(`id: ${m![1]}`, 'id: <ULID>');
 }
 export { ISO_OFFSET };
 

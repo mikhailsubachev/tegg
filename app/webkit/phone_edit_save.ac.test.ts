@@ -85,7 +85,7 @@ test('fr_edt_08_ac16_flush_calls_on_hidden', async ({ browser }) => {
   await visibility(page, 'hidden');
   const made = await settledWriteCalls(core, 1, 1000);
   assert.deepEqual(made, [{ cmd: 'note_create', path: 'Quick Notes/Nákup.md' }], '(b) the flush is the first write, Quick Notes/Nákup.md, once');
-  assert.match((await core.files())['Quick Notes/Nákup.md'] ?? '', /^title: Nákup$/m, '(b) title: Nákup');
+  assert.match((await core.files())['Quick Notes/Nákup.md'] ?? '', /^title: Nákup {2}$/m, '(b) title: Nákup');
   await page.close();
   // (c) Porada with Sál B typed into the sheet's místo, not committed: the flush commits it, one write
   page = await phonePage(browser);
@@ -467,12 +467,12 @@ test('fr_fmt_08_ac11_names_of_objects_made_on_the_phone', async ({ browser }) =>
   await ime(page, [{ text: 'Q3: plán? #1' }, { enter: true }]);
   const made = await settledWriteCalls(core, 1, 3000);
   assert.deepEqual(made[0], { cmd: 'note_create', path: 'Quick Notes/Q3 plán 1.md' }, 'the draft title Q3: plán? #1 → Quick Notes/Q3 plán 1.md');
-  assert.match((await core.files())['Quick Notes/Q3 plán 1.md'] ?? '', /^title: "Q3: plán\? #1"$/m, 'with title: "Q3: plán? #1"');
+  assert.match((await core.files())['Quick Notes/Q3 plán 1.md'] ?? '', /^title: "Q3: plán\? #1" {2}$/m, 'with title: "Q3: plán? #1"');
   // no later phone action changes the name or title
   await ime(page, [{ text: 'Tělo.' }]);
   await sleep(1500);
   const after = await core.files();
-  assert.ok(after['Quick Notes/Q3 plán 1.md']?.includes('Tělo.') && /^title: "Q3: plán\? #1"$/m.test(after['Quick Notes/Q3 plán 1.md']), 'a body edit keeps the name and title');
+  assert.ok(after['Quick Notes/Q3 plán 1.md']?.includes('Tělo.') && /^title: "Q3: plán\? #1" {2}$/m.test(after['Quick Notes/Q3 plán 1.md']), 'a body edit keeps the name and title');
   assert.ok(!(await core.calls()).some((c) => c.cmd === 'note_rename'), 'no note_rename');
   await page.close();
   // Search's Create with a 250-byte Czech title: the stem ≤ 200 bytes, cut at a character boundary

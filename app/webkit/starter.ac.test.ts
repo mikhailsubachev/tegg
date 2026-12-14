@@ -63,12 +63,12 @@ test('fr_vlt_02_ac8_starter_types_listed_and_usable', async ({ page }) => {
   await sleep(300);
   const files = await core.files();
   const m = files['Meetings/Kick-off.md'] ?? '';
-  assert.match(m, /^---\nid: \S+\ntype: meeting\ntitle: Kick-off\ncreated: \S+\nmodified: \S+\n---\n## Agenda\n\n## Notes\n\n## Decisions\n$/);
+  assert.match(m, /^---\nid: \S+ {2}\ntype: meeting {2}\ntitle: Kick-off {2}\ncreated: \S+ {2}\nmodified: \S+ {2}\n\n---\n## Agenda\n\n## Notes\n\n## Decisions\n$/);
   await runCommand(page, 'Go to type: Books');
   await main(page).getByRole('button', { name: 'New Book', exact: true }).click();
   await createFromDraft(page, 'Řeka', 'New Book');
   await sleep(300);
-  assert.ok(((await core.files())['Books/Řeka.md'] ?? '').includes('\nstatus: To read\n'), 'a new Book gets status: To read');
+  assert.ok(((await core.files())['Books/Řeka.md'] ?? '').includes('\nstatus: To read  \n'), 'a new Book gets status: To read');
 });
 
 test('fr_vlt_02_ac9_add_starter_types_skips_name_and_folder', async ({ page }) => {

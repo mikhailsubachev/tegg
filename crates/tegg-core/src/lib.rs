@@ -62,6 +62,10 @@ pub enum CoreError {
     /// D-180: the file's last read wasn't valid UTF-8; it is never written.
     NotUtf8,
     NotImplemented,
+    /// standard-markdown-writing §5: the vault was closed before the check ended.
+    Cancelled,
+    /// standard-markdown-writing §5: the job engine's answer to a check.
+    Job(String),
     /// ms3-shell §14.2.2 (3D).
     Schema(tegg_schema::SchemaError),
     SystemType,
@@ -1331,6 +1335,8 @@ pub mod pinned;
 pub mod queries_q;
 /// Slice OC (docs/contracts/v1-cards.md §3.2): card data.
 pub mod cards;
+mod convert;
+pub use convert::ConvertCheck;
 /// v1-views §25 (Q2-T, R202): the default task views, their migration and `Restore default views`.
 pub mod taskviews;
 mod yaml_text;

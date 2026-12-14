@@ -3,6 +3,7 @@
 // type_get → type_template → @tegg/doc newObject → note_create(type, title, text). The bytes come from @tegg/doc
 // (D-82); the core picks the folder (re-read at the call, FR-TYP-01 AC-5), the file name and indexes it.
 import { newObject, type Value } from '@tegg/doc';
+import { standardBody } from '../edit/standard';
 import { ipc } from '../ipc/client';
 import { localIso, ulid } from '../newNote';
 
@@ -19,6 +20,11 @@ export type Prepared = {
   createWithBody: (title: string, values: [string, Value][], body: string) => Promise<{ path: string; text: string }>;
 };
 
+/** standard-markdown-writing §3: where a template's links lead from, and from where the new object's do (its folder;
+ *  the name isn't known yet and no link needs it). */
+const templatePaths = (template: string | undefined, folder: string | undefined) =>
+  (template === undefined ? undefined : { template, note: `${folder ? `${folder}/` : ''}x.md` });
+
 /** The first two steps of the path (type_get, type_template), for an entry point that knows its type in advance. */
 export async function prepareObject(typeKey: string): Promise<Prepared> {
   const key = typeKey.normalize('NFC');
@@ -26,10 +32,13 @@ export async function prepareObject(typeKey: string): Promise<Prepared> {
   const tpl = await ipc.typeTemplate(key).catch(() => null);
   const review = (type?.review === 'on' || type?.review === 'locked' ? type.review : 'off') as 'off' | 'on' | 'locked';
   const k = type?.key ?? key;
+  const paths = templatePaths(tpl?.path, type?.folder);
+  const template = tpl ? await standardBody(tpl.path, tpl.text, paths?.note, false) : null;
   const render = (title: string, now: string, values?: [string, Value][], body?: string) => newObject({
     type: { key: k, attributes: (type?.attributes ?? []).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined, options: a.options })), review },
     title: title.normalize('NFC').trim(),
-    template: tpl ? tpl.text : null,
+    template,
+    paths,
     now,
     newId: () => ulid(Date.now()),
     values,
@@ -72,7 +81,8 @@ export async function createObjectForLink(
   const text = newObject({
     type: { key: type?.key ?? key, attributes: (type?.attributes ?? []).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined })), review },
     title: plan.title.normalize('NFC').trim(),
-    template: tpl ? tpl.text : null,
+    template: tpl ? await standardBody(tpl.path, tpl.text, plan.path, false) : null,
+    paths: tpl ? { template: tpl.path, note: plan.path } : undefined,
     now: localIso(new Date(Date.now())),
     newId: () => ulid(Date.now()),
   });

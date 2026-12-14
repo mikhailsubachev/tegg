@@ -1,0 +1,2 @@
+> [!tip] Nápověda
+> Viz [[Čajovna]].

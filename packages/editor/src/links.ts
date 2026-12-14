@@ -3,6 +3,8 @@
 // the vault path without `.md`; `|title` is added when the title differs from the written target, `|alias` when the
 // object was matched through an alias.
 
+import { decodePath, fileLink, isAttachmentTarget } from '@tegg/doc'
+
 export type LinkChoice = { path: string; title: string; viaAlias?: string; fromPath: string; stemResolves: boolean }
 
 export function linkText(c: LinkChoice): string {
@@ -22,4 +24,14 @@ export function linkText(c: LinkChoice): string {
 export function embedTarget(c: LinkChoice): string {
   const path = c.path.normalize('NFC').replace(/\.md$/i, '')
   return c.stemResolves ? path.slice(path.lastIndexOf('/') + 1) : path
+}
+
+/** A Markdown link URL that names a note in the vault (relative, no scheme, not an attachment): its decoded path and
+ *  fragment, as the read view resolves it (ms3-shell §11.1). */
+export function noteHref(url: string): { target: string; fragment: string | null } | null {
+  if (!url || url.startsWith('#') || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(url) || url.startsWith('//')) return null
+  const hash = url.indexOf('#')
+  const target = decodePath(hash < 0 ? url : url.slice(0, hash)).normalize('NFC')
+  if (!target || (isAttachmentTarget(target) && !fileLink(url))) return null // standard-markdown §4: a PDF of the vault
+  return { target, fragment: hash < 0 ? null : decodePath(url.slice(hash + 1)) || null }
 }

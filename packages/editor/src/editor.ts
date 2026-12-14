@@ -16,9 +16,11 @@ import { embedValue, newQueryFence, toObsidianForm, unwrapMindmap, wrapMindmap }
 import { outlineHeadingsOf, type OutlineHeading } from '@tegg/doc'
 import type { Mapping } from '@tiptap/pm/transform'
 import type { List, ListItem } from 'mdast'
-import { pmToBlock } from './convert'
+import { labelWord, pmToBlock } from './convert'
+import { encodePath, moveText, standardize } from '@tegg/doc'
+import { addedEmbed, addedWikiLink, chosenLink, isPending, markPending, pendingKey, pendingLinks, settlePending, standardOf, uiOfView } from './added'
 import { htmlToMarkdown } from './html'
-import { linkText, type LinkChoice } from './links'
+import { noteHref, type LinkChoice } from './links'
 import { calloutFolds, chipAtCaret as chipAt, focusedMindmap, hintElement, isQueryCode, isQueryNode, linkTarget as linkParts, mindmapViews, PENDING_EMBED, presentation, QUERY_SOURCE_META, querySource, uiRefresh, type EditorUi } from './present'
 import { TeggRules } from './rules'
 import { teggExtensions, wikiLabel } from './schema'
@@ -176,7 +178,8 @@ export interface TeggEditor {
     convertUnit(unit: ConvertUnit, target: string, record: ConversionRecord, opts?: { keepSelection?: boolean }): number | false
     setUrlLink(href: string): boolean
     removeLink(): boolean
-    pasteText(text: string, plain?: boolean): boolean
+    /** `from`: the note the text was copied from; its relative paths then lead to the same files (slice SM-2). */
+    pasteText(text: string, plain?: boolean, from?: string): boolean
     pasteHtml(html: string): boolean
     tableAction(a: 'addRowBelow' | 'addColumnRight' | 'deleteRow' | 'deleteColumn'): boolean
     insertBlock(kind: string, opts?: { level?: number }): boolean
@@ -367,6 +370,11 @@ function endOf(doc: PMNode, k: number): number {
   return TextSelection.near(doc.resolve(Math.max(pos - 1, 0)), -1).from
 }
 
+/** The note a Tegg copy comes from (`data-tegg-source`, §3). */
+const copiedFrom = (html: string): string | undefined => new DOMParser().parseFromString(html, 'text/html').querySelector('[data-tegg-source]')?.getAttribute('data-tegg-source') ?? undefined
+
+const sizeOf = (nodes: PMNode[]) => nodes.reduce((n, x) => n + x.nodeSize, 0)
+
 const SAFE_URL = /^(https?:\/\/|mailto:)/i
 
 /** Markdown text → editor blocks, through the real @tegg/doc parser and the load path's lossless check, so a pasted
@@ -490,7 +498,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
   let scrolledFor: object = NO_SCROLL_ASK
   const editor = new Editor({
     element: opts.element ?? document.createElement('div'),
-    extensions: teggExtensions([embedKeys(() => api), QueryGuard, ScrollAsk, MindmapKeys, TeggRules, BlockSelection, ...(ui ? [presentation(ui)] : []), ...(opts.emptyHint !== undefined && !ui ? [emptyHint(opts.emptyHint)] : []), ...(opts.protectMindmaps ? [protectMindmaps(() => loading)] : []), ...(opts.extensions ?? [])]),
+    extensions: teggExtensions([embedKeys(() => api), QueryGuard, ScrollAsk, MindmapKeys, TeggRules.configure({ ui: () => ui }), BlockSelection, ...(ui ? [presentation(ui)] : []), ...(opts.emptyHint !== undefined && !ui ? [emptyHint(opts.emptyHint)] : []), ...(opts.protectMindmaps ? [protectMindmaps(() => loading)] : []), ...(opts.extensions ?? [])]),
     content: { type: 'doc', content: [{ type: 'paragraph' }] },
     editable: opts.editable ?? true,
     enableInputRules: false,
@@ -519,7 +527,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         }
         // Our own copies carry the Markdown source as text/plain; HTML from elsewhere is converted (FR-EDT-14 AC-3).
         if (html && !html.includes('data-tegg-copy')) return commands.pasteHtml(html) || true
-        if (plain) return commands.pasteText(plain) || true
+        if (plain) return commands.pasteText(plain, false, /data-tegg-source=/.test(html) ? copiedFrom(html) : undefined) || true
         return false
       },
       handleTextInput: (view) => inSourceBlock(view.state) || inEmbedDom(view),
@@ -575,6 +583,8 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
   editor.schema.nodes.wikiLink.spec.leafText = (n) => wikiLabel(String(n.attrs.value), !!n.attrs.embed)
   let plainNext = false
   const view = editor.view
+  if (ui) uiOfView.set(view, ui)
+  editor.registerPlugin(pendingLinks())
   // Bug v0.123 (FR-EDT-08): ProseMirror redraws the whole document when the document node's attributes change (its
   // view only updates in place for the same markup). The `frontmatter` attribute changes after every save (`modified:`,
   // `syncHead`) and with every panel edit (`applyFrontmatter`, its undo and redo), so each autosave destroyed and
@@ -629,8 +639,11 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         if (only && only.type.name === 'wikiLink' && only.attrs.embed && !only.marks.length) {
           tr ??= state.tr
           const at = tr.mapping.map(pos)
-          const embed = state.schema.nodes.rawBlock.create({ source: `![[${String(only.attrs.value)}]]`, kind: 'embed' })
+          // An embed just typed takes its final form (slice SM-2); one that was there keeps its own.
+          const added = isPending(state, pos + 1) ? addedEmbed(ui, String(only.attrs.value)) : { source: `![[${String(only.attrs.value)}]]`, pending: false }
+          const embed = state.schema.nodes.rawBlock.create({ source: added.source, kind: 'embed' })
           tr.replaceWith(at, at + n.nodeSize, embed)
+          if (added.pending) tr.setMeta(pendingKey, { add: [at] })
           const after = at + embed.nodeSize
           // Typing goes on below the embed: at the end of the note in a new empty paragraph (never written).
           if (after >= tr.doc.content.size) tr.insert(after, state.schema.nodes.paragraph.create())
@@ -865,17 +878,51 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     return unitOf(text, from, to)
   }
 
+  /** §3: the copied HTML, with the note it comes from. */
+  function copiedHtml(slice: Slice): string {
+    const div = document.createElement('div')
+    div.setAttribute('data-tegg-copy', '')
+    const from = standardOf(ui)?.source
+    if (from) div.setAttribute('data-tegg-source', from)
+    div.innerHTML = editor.view.serializeForClipboard(slice).dom.innerHTML
+    return div.outerHTML
+  }
+
+  /** §3: selected text holding links or pictures of the vault is copied as its Markdown, so its targets can follow it. */
+  function copyText(event: ClipboardEvent, cut: boolean): boolean {
+    const { selection, doc, schema } = editor.state
+    if (!event.clipboardData || !standardOf(ui) || !(selection instanceof TextSelection) || selection.empty || blockSel() || inEmbedDom(view) || inSourceBlock(editor.state)) return false
+    const { $from, $to, from, to } = selection
+    let linked = false
+    doc.nodesBetween(from, to, (n) => {
+      if (['wikiLink', 'rawInline', 'rawBlock'].includes(n.type.name) || n.marks.some((m) => m.type.name === 'link' && noteHref(String(m.attrs.href)))) linked = true
+      return !linked
+    })
+    if (!linked || $from.parent.type.spec.code) return false
+    const part = $from.sameParent($to) ? schema.nodes.paragraph.create(null, $from.parent.cut($from.parentOffset, $to.parentOffset).content) : null
+    const blocks: PMNode[] = []
+    if (part) blocks.push(part)
+    else doc.cut(from, to).forEach((n) => { blocks.push(n) })
+    let md: string
+    try { md = blocks.map((n) => (n.type.name === 'rawBlock' ? String(n.attrs.source) : renderBlock(pmToBlock(n.toJSON())))).join('\n\n') } catch { return false }
+    event.clipboardData.setData('text/plain', md)
+    event.clipboardData.setData('text/html', copiedHtml(selection.content()))
+    event.preventDefault()
+    if (cut && editor.isEditable) dispatch(editor.state.tr.deleteSelection().scrollIntoView())
+    return true
+  }
+
   function copyBlocks(event: ClipboardEvent, cut: boolean): boolean {
     const src = selectedSource()
-    if (src === null || !event.clipboardData) return false
+    if (src === null) return copyText(event, cut)
+    if (!event.clipboardData) return false
     const s = blockSel()!
     const from = Math.min(s.anchor, s.head)
     const to = Math.max(s.anchor, s.head)
     const start = blockPos(editor.state.doc, from)
     const end = blockPos(editor.state.doc, to) + editor.state.doc.child(to).nodeSize
-    const html = editor.view.serializeForClipboard(editor.state.doc.slice(start, end)).dom.innerHTML
     event.clipboardData.setData('text/plain', src)
-    event.clipboardData.setData('text/html', `<div data-tegg-copy="">${html}</div>`)
+    event.clipboardData.setData('text/html', copiedHtml(editor.state.doc.slice(start, end)))
     event.preventDefault()
     if (cut) commands.deleteBlocks()
     return true
@@ -1039,7 +1086,19 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     if (same(t0, cur.target) && same(keep, cur.fragment) && same(text, cur.alias)) return true
     const frag = target.includes('#') || cur.fragment === null ? '' : `#${cur.fragment}`
     const value = `${target}${frag}${text ? `|${text}` : ''}`
+    if (node.attrs.href) return relink(pos, node, value, same(t0, cur.target) ? String(node.attrs.href).replace(/#.*$/, '') : null, keep, text)
     dispatch(editor.state.tr.replaceWith(pos, pos + node.nodeSize, editor.schema.nodes.wikiLink.create({ ...node.attrs, value }, null, node.marks)))
+    return true
+  }
+  /** Standard-markdown-writing §4: a standard link stays one (D-3210 for the old form): the same path with another
+   *  text or section, or the path of its new target; `[[…]]` until the app knows that target. */
+  const relink = (pos: number, node: PMNode, value: string, path: string | null, fragment: string | null, text: string | null): boolean => {
+    const tr = editor.state.tr
+    const shown = text ?? (path === null ? null : ui?.resolve(linkParts(value).target)?.title ?? linkParts(value).target.split('/').pop()!.replace(/\.md$/i, ''))
+    const nodes = path !== null && shown
+      ? [editor.schema.nodes.wikiLink.create({ embed: false, value: `${value.split('|')[0]}|${shown}`, href: path + (fragment ? `#${encodePath(fragment)}` : '') }, null, node.marks)]
+      : addedWikiLink(ui, editor.schema, value, false, editor.state.doc.resolve(pos), node.marks).nodes
+    dispatch(markPending(ui, tr.replaceWith(pos, pos + node.nodeSize, nodes)))
     return true
   }
   const commands: TeggEditor['commands'] = {
@@ -1073,7 +1132,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         }
         if (from !== to || !node.isTextblock) return false
         const s = editor.schema
-        const callout = s.nodes.callout.create({ calloutType: o.calloutType ?? 'note', fold: '', joined: false, srcIndex: node.attrs.srcIndex }, [s.nodes.calloutTitle.create(null, node.content)])
+        const callout = s.nodes.callout.create({ calloutType: o.calloutType ?? 'note', form: labelWord(o.calloutType ?? 'note') ? 'label' : 'obsidian', fold: '', joined: false, srcIndex: node.attrs.srcIndex }, [s.nodes.calloutTitle.create(null, node.content)])
         const tr = editor.state.tr.replaceWith(start, end, callout)
         tr.setSelection(TextSelection.near(tr.doc.resolve(start + 2)))
         dispatch(tr)
@@ -1198,17 +1257,10 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     insertLink(target) {
       const { from, to, empty } = editor.state.selection
       if (editor.state.selection.$from.parent.type.spec.code) return false
-      let value = linkText(target)
-      if (!empty) {
-        const sel = editor.state.doc.textBetween(from, to, ' ').normalize('NFC')
-        const t = value.split('|')[0]
-        const shown = value.includes('|') ? value.slice(value.indexOf('|') + 1) : t
-        if (sel && sel !== shown) value = `${t}|${sel}`
-        else if (sel === shown) value = t === shown ? t : `${t}|${shown}`
-      }
-      const node = editor.schema.nodes.wikiLink.create({ value, embed: false })
-      const tr = editor.state.tr.replaceWith(from, to, node)
-      tr.setSelection(TextSelection.near(tr.doc.resolve(from + node.nodeSize)))
+      const text = empty ? '' : editor.state.doc.textBetween(from, to, ' ').normalize('NFC')
+      const nodes = chosenLink(ui, editor.schema, target, text || undefined)
+      const tr = editor.state.tr.replaceWith(from, to, nodes)
+      tr.setSelection(TextSelection.near(tr.doc.resolve(from + sizeOf(nodes))))
       dispatch(tr.scrollIntoView())
       return true
     },
@@ -1216,6 +1268,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       const node = editor.state.doc.nodeAt(pos)
       if (!node || node.type.name !== 'wikiLink') return false
       const value = text.replace(/^\[\[|\]\]$/g, '').normalize('NFC')
+      if (node.attrs.href) { return relink(pos, node, value, null, null, null) }
       const next = editor.schema.nodes.wikiLink.create({ value, embed: !!node.attrs.embed })
       dispatch(editor.state.tr.replaceWith(pos, pos + node.nodeSize, next))
       return true
@@ -1263,10 +1316,18 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       if (editor.isActive('link')) return editor.chain().extendMarkRange('link').unsetMark('link').run()
       return false
     },
-    pasteText(text, plain = false) {
+    pasteText(text, plain = false, from) {
       const state = editor.state
       if (inSourceBlock(state)) return false
       const norm = text.replace(/\r\n?/g, '\n').normalize('NFC')
+      const std = standardOf(ui)
+      /** Added Markdown in its final form: its paths lead on from this note, its old forms are SM3's (D-3205). */
+      const added = (md: string): string => {
+        if (!std) return md
+        const inMap = !!mindmapItem(state)
+        return standardize(std.source, from === undefined ? md : moveText(md, from, std.source), (w, embed) => (embed && inMap ? null : std.target(w, embed)), { header: false })
+      }
+      const dispatch = (tr: Transaction) => view.dispatch(markPending(ui, tr))
       // Pasting over a block selection replaces those blocks (D-496: the removal guard sees the embeds it removes).
       const bs = blockSel()
       if (bs) {
@@ -1274,7 +1335,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         const b = Math.max(bs.anchor, bs.head)
         const nodes = plain
           ? norm.split('\n').map((l) => state.schema.nodes.paragraph.create(null, l ? state.schema.text(l) : null))
-          : markdownToNodes(norm, state.schema)
+          : markdownToNodes(added(norm), state.schema)
         if (!nodes.length) return false
         const start = blockPos(state.doc, a)
         const tr = state.tr.replaceWith(start, blockPos(state.doc, b) + state.doc.child(b).nodeSize, nodes)
@@ -1304,12 +1365,19 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         dispatch(state.tr.insertText(one).scrollIntoView())
         return true
       }
-      const nodes = markdownToNodes(norm, state.schema)
+      const nodes = markdownToNodes(added(norm), state.schema)
       if (!nodes.length) return false
       if (nodes.length === 1 && nodes[0].type.name === 'paragraph' && $from.parent.isTextblock) {
         // One paragraph: its inline content goes in at the caret (marks, links and tags kept).
         const lead = norm.match(/^[ \t]+/)?.[0] ?? ''
-        const content = lead ? Fragment.from(state.schema.text(lead)).append(nodes[0].content) : nodes[0].content
+        let inline = nodes[0].content
+        // In a table cell a picture's width stands after `\|` (dialect §6).
+        if (/^table(Cell|Header)$/.test($from.depth > 1 ? $from.node(-1).type.name : '')) {
+          const list: PMNode[] = []
+          inline.forEach((c) => { list.push(c.type.name === 'rawInline' && String(c.attrs.source).startsWith('![') ? c.type.create({ source: String(c.attrs.source).replace(/(?<!\\)\|/g, '\\|') }, null, c.marks) : c) })
+          inline = Fragment.from(list)
+        }
+        const content = lead ? Fragment.from(state.schema.text(lead)).append(inline) : inline
         dispatch(state.tr.replaceSelection(new Slice(content, 0, 0)).scrollIntoView())
         return true
       }
@@ -1409,9 +1477,9 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
           case 'orderedList': return s.nodes.orderedList.create({ start: 1 }, s.nodes.listItem.create(null, s.nodes.paragraph.create()))
           case 'checklist': return s.nodes.bulletList.create(null, s.nodes.listItem.create({ checked: false }, s.nodes.paragraph.create()))
           case 'blockquote': return s.nodes.blockquote.create(null, s.nodes.paragraph.create())
-          case 'callout': return s.nodes.callout.create({ calloutType: 'note', fold: '', joined: false }, s.nodes.calloutTitle.create())
+          case 'callout': return s.nodes.callout.create({ calloutType: 'note', form: 'label', fold: '', joined: false }, s.nodes.calloutTitle.create())
           // Slice MM (W1, D-765): an empty mindmap with one empty item for the caret; it opens in List (D-776).
-          case 'mindmap': return s.nodes.callout.create({ calloutType: 'mindmap', fold: '', joined: false }, [
+          case 'mindmap': return s.nodes.callout.create({ calloutType: 'mindmap', form: 'label', fold: '', joined: false }, [
             s.nodes.calloutTitle.create(), s.nodes.bulletList.create(null, s.nodes.listItem.create(null, s.nodes.paragraph.create()))])
           case 'codeBlock': return s.nodes.codeBlock.create()
           case 'divider': return [s.nodes.horizontalRule.create(), s.nodes.paragraph.create()]
@@ -1458,9 +1526,9 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       return true
     },
     replaceWithLink(from, to, target) {
-      const node = editor.schema.nodes.wikiLink.create({ value: linkText(target), embed: false })
-      const tr = closeHistory(editor.state.tr).replaceWith(from, to, node)
-      tr.setSelection(TextSelection.near(tr.doc.resolve(from + node.nodeSize)))
+      const nodes = chosenLink(ui, editor.schema, target)
+      const tr = closeHistory(editor.state.tr).replaceWith(from, to, nodes)
+      tr.setSelection(TextSelection.near(tr.doc.resolve(from + sizeOf(nodes))))
       dispatch(tr.scrollIntoView())
       return true
     },
@@ -1474,9 +1542,9 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       while (from < to && /\s/.test(doc.textBetween(from, from + 1, '\n', '\ufffc'))) from++
       // The trigger and query go outside the history (D-2631: undo never brings them back); the link is its own step.
       if (to > from) dispatch(editor.state.tr.delete(from, to).setMeta('addToHistory', false))
-      const node = editor.schema.nodes.wikiLink.create({ value: linkText(c), embed: false })
-      const tr = closeHistory(editor.state.tr).replaceWith(from, from, node)
-      tr.setSelection(TextSelection.near(tr.doc.resolve(from + node.nodeSize)))
+      const nodes = chosenLink(ui, editor.schema, c)
+      const tr = closeHistory(editor.state.tr).replaceWith(from, from, nodes)
+      tr.setSelection(TextSelection.near(tr.doc.resolve(from + sizeOf(nodes))))
       dispatch(tr.scrollIntoView())
       return true
     },
@@ -1521,7 +1589,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       const k = topIndex(editor.state.apply(tr), tr.mapping.map(from))
       const node = tr.doc.child(k)
       const at = blockPos(tr.doc, k)
-      const embed = editor.schema.nodes.rawBlock.create({ source: `![[${value}]]`, kind: 'embed' })
+      const embed = editor.schema.nodes.rawBlock.create({ source: addedEmbed(ui, value).source, kind: 'embed' })
       let embedAt: number
       if (node.type.name === 'paragraph' && node.textContent.trim() === '' && !hasInline(node)) {
         tr.replaceWith(at, at + node.nodeSize, embed)
@@ -1533,7 +1601,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       const after = embedAt + embed.nodeSize
       tr.setSelection(after < tr.doc.content.size ? TextSelection.near(tr.doc.resolve(after)) : NodeSelection.create(tr.doc, embedAt))
       tr.setMeta(blockSelKey, null)
-      dispatch(closeHistory(tr).scrollIntoView())
+      dispatch(closeHistory(markPending(ui, tr)).scrollIntoView())
       return true
     },
     convertUnit(unit, target, record, opts) {
@@ -1902,6 +1970,8 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       const t = parse(text).frontmatter?.data?.title
       if (pendingTitle !== null && t === pendingTitle) pendingTitle = null
       dirty = false
+      // D-3193: a link saved as `[[A]]` stays so when its note appears.
+      if (pendingKey.getState(editor.state)?.length) view.dispatch(editor.state.tr.setMeta(pendingKey, { set: [] }).setMeta('addToHistory', false))
       opts.onChange?.(false)
     },
     reload(text) {
@@ -1987,6 +2057,8 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     },
     refreshUi() {
       view.dispatch(editor.state.tr.setMeta(uiRefresh, true).setMeta('addToHistory', false))
+      const settled = view.composing ? null : settlePending(ui, editor.state)
+      if (settled) view.dispatch(settled)
     },
     focusAfterChip(pos) {
       const node = editor.state.doc.nodeAt(pos)

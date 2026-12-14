@@ -15,6 +15,9 @@ mod tagjobs;
 mod movejobs;
 #[path = "deletejobs.rs"]
 mod deletejobs;
+#[path = "convertjob.rs"]
+mod convertjob;
+pub use convertjob::ConvertCount;
 
 use crate::host::{Host, PinPatch, QueryPatch, QueryRenamePlan, ReadError, WriteError, Wrote, PINS_PATH};
 use crate::{
@@ -397,6 +400,7 @@ impl Jobs {
     pub fn retry(&self, job: JobId, path: &str) -> Result<RetryOutcome, JobError> {
         let host = self.inner.host.clone().ok_or(JobError::NotImplemented)?;
         let path = nfc(path);
+        let convert;
         let ops = {
             let s = lock(&self.inner.state);
             let j = s.jobs.get(&job).ok_or(JobError::NotFound)?;
@@ -414,11 +418,26 @@ impl Jobs {
             if plan.renames.iter().any(|(a, b)| nfc(a) == path || nfc(b) == path) {
                 return Ok(RetryOutcome::Skipped(SkipReason::Changed));
             }
-            plan.files
+            convert = j.kind == JobKind::VaultConvert;
+            // Not in the conversion's backup: a new conversion, with its own, takes it.
+            if convert && j.report.as_ref().is_some_and(|r| r.skipped.iter().any(|k| nfc(&k.path) == path && k.reason == SkipReason::Placeholder)) {
+                return Ok(RetryOutcome::Skipped(SkipReason::Placeholder));
+            }
+            if convert {
+                Vec::new() // found below, for the note as it is now
+            } else { plan.files
                 .iter()
                 .find(|f| nfc(&f.path) == path)
                 .map(|f| f.ops.clone())
-                .ok_or(JobError::NotFound)?
+                .ok_or(JobError::NotFound)? }
+        };
+        let ops = if convert {
+            match self.inner.convert_ops(&path) {
+                Ok(ops) => ops,
+                Err(reason) => return Ok(RetryOutcome::Skipped(reason)),
+            }
+        } else {
+            ops
         };
         if host.is_placeholder(&path) {
             return Ok(RetryOutcome::Skipped(SkipReason::Placeholder));
@@ -567,6 +586,7 @@ fn enqueue_in(inner: &Arc<Inner>, op: JobOp, from_title: Option<String>) -> Resu
                 host.query_rename_plan(name, title)?;
                 JobKind::QueryRename
             }
+            JobOp::Convert => JobKind::VaultConvert,
             _ => return Err(JobError::NotImplemented),
         };
         push_job(inner, kind, Work::Op(op, from_title))
@@ -870,6 +890,10 @@ impl Inner {
             moved: run.moved.renames.iter().map(|(a, b, _)| (a.clone(), b.clone())).collect(),
             kept_type: run.kept_type,
         };
+        // standard-markdown-writing §5: a finished or cancelled conversion answers the question about this vault.
+        if op == JobOp::Convert && matches!(phase, Phase::Done | Phase::Cancelled) {
+            self.host().convert_answered();
+        }
         // D-812: notes a folder move put back stay where they are at later tidy runs (written before the report is out).
         if let (Phase::Done, JobOp::Undo { job }) = (phase, &op) {
             let files = lock(&self.state).jobs.get(job).filter(|o| o.kind == JobKind::FolderMove).and_then(|o| o.undo.clone()).filter(|r| r.exempt).map(|r| r.files);
@@ -1099,6 +1123,7 @@ impl Inner {
             JobOp::ValueRemove { r#type, key } => self.plan_value_remove(id, run, r#type, key),
             JobOp::TypeDelete { r#type } => self.plan_type_delete(id, r#type),
             JobOp::QueryRename { name, title } => self.plan_query_rename(id, run, name, title)?,
+            JobOp::Convert => self.plan_convert(id, run)?,
             _ => return Err("NotImplemented".into()),
         };
         let mut plan = plan;
@@ -1141,7 +1166,7 @@ impl Inner {
             JobOp::TypeMove { paths, bulk, .. } => paths.len() > 1 || *bulk,
             JobOp::FolderMove { .. } => !plan.renames.is_empty(),
             // §14.9.2: a property no object has a value of changes only the type file, without a zip.
-            JobOp::ValueRemove { .. } => !plan.files.is_empty(),
+            JobOp::ValueRemove { .. } | JobOp::Convert => !plan.files.is_empty(),
             _ => true,
         };
         let bulk_move = matches!(op, JobOp::TypeMove { paths, bulk, .. } if paths.len() > 1 || *bulk);
@@ -1189,6 +1214,7 @@ impl Inner {
             // §14.9.4: `false` is a cancel while writing, after its rows were reversed.
             JobOp::ValueRemove { r#type, key } if !self.write_value_remove(run, &plan, r#type, key)? => return Ok(Phase::Cancelled),
             JobOp::TypeDelete { r#type } if !self.write_type_delete(run, &plan, r#type)? => return Ok(Phase::Cancelled),
+            JobOp::Convert if !self.write_convert(run, &plan) => return Ok(Phase::Cancelled),
             JobOp::QueryRename { .. } => self.write_query_rename(run, &plan)?,
             _ => {}
         }
@@ -2041,7 +2067,9 @@ impl Inner {
         host.local_write(&path, &zip).map_err(|e| e.to_string())?;
         // Keep the newest ten (names start with the UTC time).
         // D-725: the zip being restored is exempt from the rotation its pre-restore backup triggers.
-        let mut zips: Vec<PathBuf> = host.local_list(&dir).into_iter().filter(|p| p.extension().is_some_and(|x| x == "zip") && Some(p.as_path()) != keep).collect();
+        // D-3199: a conversion's zip (`"keep": true`) is neither counted nor deleted; its name says so without reading it.
+        let kept = format!("-{}.zip", JobKind::VaultConvert.as_str());
+        let mut zips: Vec<PathBuf> = host.local_list(&dir).into_iter().filter(|p| p.extension().is_some_and(|x| x == "zip") && Some(p.as_path()) != keep && !p.to_string_lossy().ends_with(&kept)).collect();
         zips.sort();
         while zips.len() > KEEP_BACKUPS {
             host.local_remove(&zips.remove(0));

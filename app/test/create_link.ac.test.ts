@@ -69,7 +69,7 @@ test('fr_lnk_04_ac7_the_rewrite_goes_through_the_editor', async () => {
   assert.equal(path, 'Quick Notes/Q3 plán.md');
   const text = String(calls.find((c) => c.cmd === 'link_create')?.args.text ?? '');
   assert.equal(fm(text).title, 'Q3: plán?', 'the full title');
-  assert.match(text, /^title: "Q3: plán\?"$/m, 'quoted title');
+  assert.match(text, /^title: "Q3: plán\?" {2}$/m, 'quoted title');
   assert.deepEqual(replaced, [[42, 'Q3 plán|Q3: plán?']], 'replaceLink(chipPos, rewrite): one editor change');
 });
 

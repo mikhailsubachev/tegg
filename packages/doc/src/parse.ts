@@ -175,6 +175,11 @@ function expandHighlights(tree: Nodes): void {
 
 // ---------------------------------------------------------------- frontmatter
 
+/** Only the header, without reading the body. */
+export function frontmatterOf(text: string): Frontmatter | null {
+  return parseFrontmatter(text, text.startsWith('\ufeff') ? 1 : 0).frontmatter
+}
+
 const OPEN = /^---\r?\n/
 const CLOSE = /^(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/gm
 

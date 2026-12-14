@@ -119,7 +119,7 @@ test('fr_inb_02_ac5_convert_to', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ AC-6, AC-7
 
-const APPENDED = `\n## Bez stavu\n\nViz [[Quick Notes/Dvojník|Dvojník]] a [[Plán webu]].\n`;
+const APPENDED = `\n## Bez stavu\n\nViz [Dvojník](../Quick%20Notes/Dvojník.md) a [Plán webu](./Plán%20webu.md).\n`;
 
 test('fr_inb_02_ac6_append_to_writes_the_target_then_the_item', async ({ page }) => {
   const core = await startInbox(page);
@@ -182,7 +182,7 @@ test('fr_inb_02_ac8_link_to', async ({ page }) => {
   await click(triageMenu(page).getByRole('menuitem', { name: 'Link to…', exact: true }), 'Link to…');
   await pick(page, 'Link', 'Koupit mléko', 'Plán', /Plán webu/);
   const base = original(I.Q1).replace(/^modified: .*$/m, `modified: ${NOW}`);
-  assert.equal(await eventually(() => fileText(core, I.Q1), (t) => t === `${base}\n[[Plán webu]]\n`, 2000), `${base}\n[[Plán webu]]\n`, 'only Q1: a blank line and [[Plán webu]]; review unchanged');
+  assert.equal(await eventually(() => fileText(core, I.Q1), (t) => t === `${base}\n[Plán webu](../Pages/Plán%20webu.md)\n`, 2000), `${base}\n[Plán webu](../Pages/Plán%20webu.md)\n`, 'only Q1: a blank line and the link to Plán webu; review unchanged');
   assert.deepEqual(await core.writesTo(), [nfc(I.Q1)], 'only the item');
   assert.ok(await liveSays(page, 'Linked "Koupit mléko" to "Plán webu"'), 'live region');
   // DP from Quick Notes/ is written with its D-184 target.
@@ -195,7 +195,7 @@ test('fr_inb_02_ac8_link_to', async ({ page }) => {
   const i = options.findIndex((o) => /Dvojník/.test(o) && /\bPage\b/.test(o));
   assert.ok(i >= 0, `DP among ${options.join(' | ')}`);
   await d.getByRole('option').nth(i).click();
-  assert.ok((await eventually(() => fileText(core, I.Q1), (t) => !!t?.includes('[[Pages/Dvojník|Dvojník]]'), 2000))?.endsWith('\n[[Pages/Dvojník|Dvojník]]\n'), '[[Pages/Dvojník|Dvojník]] (D-184)');
+  assert.ok((await eventually(() => fileText(core, I.Q1), (t) => !!t?.includes('[Dvojník](../Pages/Dvojník.md)'), 2000))?.endsWith('\n[Dvojník](../Pages/Dvojník.md)\n'), 'the Page Dvojník, not the Quick Note (D-184)');
 });
 
 test('fr_inb_02_ac9_add_tags', async ({ page }) => {

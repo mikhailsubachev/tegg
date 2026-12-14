@@ -729,3 +729,33 @@ pub fn wikilink_targets(text: &str) -> Vec<String> {
     }
     out
 }
+/// A vault path's part as SM3 writes it: a space, brackets and `%`, `#`, `?`, `\\`, `"`, `<`, `>` as `%XX`, all else readable.
+pub fn encoded(path: &str) -> String {
+    path.chars().map(|c| if " ()[]<>%#?\\\"".contains(c) { format!("%{:02X}", c as u32) } else { c.to_string() }).collect()
+}
+/// The decoded paths of every `[text](./….md)` and `[text](../….md)` in a text (SM3's links to notes, with `./` or `../`
+/// kept), in order: a plain scan for test checks, as [`wikilink_targets`].
+pub fn standard_targets(text: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    for part in text.split("](").skip(1) {
+        let Some(dest) = part.split(')').next().filter(|d| d.starts_with("./") || d.starts_with("../")) else { continue };
+        let (b, mut bytes, mut i) = (dest.as_bytes(), Vec::new(), 0);
+        while i < b.len() {
+            match (b[i], dest.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok())) {
+                (b'%', Some(x)) => (bytes.push(x), i += 3).1,
+                (c, _) => (bytes.push(c), i += 1).1,
+            }
+        }
+        let path = String::from_utf8_lossy(&bytes).into_owned();
+        if path.ends_with(".md") {
+            out.push(path);
+        }
+    }
+    out
+}
+/// The targets of every link to a note in a text, in both forms.
+pub fn link_targets(text: &str) -> Vec<String> {
+    let mut out = wikilink_targets(text);
+    out.extend(standard_targets(text));
+    out
+}

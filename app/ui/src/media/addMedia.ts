@@ -6,11 +6,12 @@ import { pastedImageName } from '@tegg/doc';
 type EditorView = Parameters<typeof insertEmbeds>[0];
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
+import type { MediaAddedDto } from '../ipc/types';
 import { showAlert } from '../trash/toast';
 import { localIso } from '../zone';
 
 export type MediaSource = { kind: 'paste'; files: File[] } | { kind: 'paths'; paths: string[] }
-export type MediaTarget = { view: EditorView; owner: { path: string; title: string } | null }
+export type MediaTarget = { view: EditorView; owner: { path: string; title: string } | null; added?: (m: MediaAddedDto) => void }
 
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/heic': 'heic', 'image/svg+xml': 'svg', 'application/pdf': 'pdf' };
 const baseName = (p: string) => p.replace(/\/+$/, '').split('/').pop() ?? p;
@@ -20,6 +21,7 @@ export async function addMedia(target: MediaTarget, source: MediaSource, pos?: n
   const now = localIso(Date.now());
   const date = now.slice(0, 10);
   const embeds: string[] = [];
+  const take = (m: MediaAddedDto) => { target.added?.(m); embeds.push(m.embed); };
   const refused = (name: string) => showAlert(t('media.refused', { name }));
   const failed = (name: string, retry: () => void) => showAlert(t('media.failed', { name }), { label: t('save.tryAgain'), run: retry });
   if (source.kind === 'paste') {
@@ -29,7 +31,7 @@ export async function addMedia(target: MediaTarget, source: MediaSource, pos?: n
       // R72: a pasted image has no name of its own: `Pasted image <local time>.<ext>`.
       const name = f.type.startsWith('image/') ? pastedImageName(now.slice(0, 19), EXT[f.type] ?? 'png') : f.name || `Pasted file ${n++}`;
       try {
-        embeds.push((await ipc.mediaAdd(bytes, name, target.owner, date)).embed);
+        take(await ipc.mediaAdd(bytes, name, target.owner, date));
       } catch (e) {
         const kind = (e as { kind?: string })?.kind;
         if (kind === 'Refused' || kind === 'TooLarge') refused(f.name || name);
@@ -39,7 +41,7 @@ export async function addMedia(target: MediaTarget, source: MediaSource, pos?: n
   } else {
     const results = await ipc.mediaAddPaths(source.paths, target.owner, date).catch(() => source.paths.map((p) => ({ error: 'Io', name: baseName(p) })));
     results.forEach((r, i) => {
-      if ('ok' in r) embeds.push(r.ok.embed);
+      if ('ok' in r) take(r.ok);
       else if (r.error === 'Refused' || r.error === 'TooLarge') refused(r.name || baseName(source.paths[i]));
       else failed(r.name || baseName(source.paths[i]), () => void addMedia(target, { kind: 'paths', paths: [source.paths[i]] }, pos));
     });

@@ -169,7 +169,7 @@ test('fr_lnk_14_ac10_new_object_never_takes_a_stem_in_use', async ({ page }) => 
   await page.keyboard.press('Enter');
   const w = await eventually(() => core.writesTo(), (x) => x.length > 0, 3000);
   assert.deepEqual(w, ['Quick Notes/Jana Nováková (2).md'], 'a stem used in Osoby/ is not taken (D-291)');
-  assert.match((await fileText(core, 'Quick Notes/Jana Nováková (2).md')) ?? '', /^title: Jana Nováková$/m, 'title unchanged');
+  assert.match((await fileText(core, 'Quick Notes/Jana Nováková (2).md')) ?? '', /^title: Jana Nováková {2}$/m, 'title unchanged');
   await gotoNote(page, 'Cíl');
   const chip = editorBody(page).locator('[data-link-kind="note"]').filter({ hasText: 'Jana Nováková' });
   assert.ok(await seen(chip, 2000), "Cíl's [[Jana Nováková]] still resolves");

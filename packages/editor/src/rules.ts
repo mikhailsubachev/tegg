@@ -8,6 +8,8 @@ import { InputRule, inputRules, undoInputRule } from '@tiptap/pm/inputrules'
 import type { MarkType, NodeType, Node as PMNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
 import { findWrapping } from '@tiptap/pm/transform'
+import { addedWikiLink, pendingKey } from './added'
+import type { EditorUi } from './present'
 
 /** The caret at the start or end of the textblock holding it (Home / End). */
 function caretTo(state: EditorState, dispatch: (tr: Transaction) => void, where: 'start' | 'end'): boolean {
@@ -73,7 +75,7 @@ const flank = (open: string, word: string) => {
 }
 const W = '\\p{L}\\p{N}'
 
-export function teggInputRules(schema: import('@tiptap/pm/model').Schema) {
+export function teggInputRules(schema: import('@tiptap/pm/model').Schema, ui: () => EditorUi | undefined) {
   const m = schema.marks
   const n = schema.nodes
   return inputRules({
@@ -121,7 +123,16 @@ export function teggInputRules(schema: import('@tiptap/pm/model').Schema) {
       // A typed `[[target]]` / `![[target]]` becomes a link or embed (FR-EDT-06 AC-5, FR-EDT-02 AC-21).
       new InputRule(/(!?)\[\[([^[\]\n]+)\]\]$/, (state, match, start, end) => {
         if (state.doc.resolve(start).parent.type.spec.code) return null
-        return joined(state.tr.replaceWith(start, end, n.wikiLink.create({ value: match[2].normalize('NFC'), embed: match[1] === '!' })), state)
+        const value = match[2].normalize('NFC')
+        const embed = match[1] === '!'
+        const $at = state.doc.resolve(start)
+        // Alone in its paragraph an embed becomes a block (the editor's own step), which then takes the final form.
+        const sole = embed && $at.depth === 1 && $at.parentOffset === 0 && $at.parent.textContent.trim().length <= match[0].length
+        const r = sole ? null : addedWikiLink(ui(), state.schema, value, embed, $at, state.doc.nodeAt(start)?.marks)
+        if (r && (r.nodes[0].type !== n.wikiLink || r.nodes[0].attrs.href)) return joined(state.tr.replaceWith(start, end, r.nodes), state)
+        const tr = state.tr.replaceWith(start, end, n.wikiLink.create({ value, embed }))
+        if (!r || r.pending) tr.setMeta(pendingKey, { add: [start] })
+        return joined(tr, state)
       }),
     ],
   })
@@ -192,11 +203,12 @@ const leadingSpaces = new Plugin({
   },
 })
 
-export const TeggRules = Extension.create({
+export const TeggRules = Extension.create<{ ui: () => EditorUi | undefined }>({
   name: 'teggRules',
+  addOptions: () => ({ ui: () => undefined }),
   priority: 1000,
   addProseMirrorPlugins() {
-    return [teggInputRules(this.editor.schema), leadingSpaces]
+    return [teggInputRules(this.editor.schema, this.options.ui), leadingSpaces]
   },
   addKeyboardShortcuts() {
     return {

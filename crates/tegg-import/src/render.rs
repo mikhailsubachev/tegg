@@ -36,6 +36,13 @@ fn frontmatter(planned: &[(String, FmValue)], id: &str, now: &str) -> Value {
     Value::Array(fm.into_iter().map(|(k, v)| json!([k, v])).collect())
 }
 
+/// The title of the Image object of an attachment: an image's text in the standard form (FR-FMT-14 AC-27).
+fn object_title(plan: &Plan, file: &str) -> Option<String> {
+    let source = plan.attachments.iter().find(|a| a.path.as_deref() == Some(file))?.object.as_ref()?;
+    let object = plan.objects.iter().find(|o| o.source == *source)?;
+    object.frontmatter.iter().find_map(|(k, v)| if let ("title", FmValue::Text(t)) = (k.as_str(), v) { Some(t.clone()) } else { None })
+}
+
 /// `ImportNoteSpec` of one source note (§7.1, §8). `Err`: the note's links aren't the plan's any more.
 pub(crate) fn note_spec(plan: &Plan, o: &PlannedObject, scan: &ScanDto, id: &str, now: &str, paths: &Paths, strings: &ReportStrings) -> Result<Value, ()> {
     let mut edits: Vec<Value> = Vec::new();
@@ -48,7 +55,7 @@ pub(crate) fn note_spec(plan: &Plan, o: &PlannedObject, scan: &ScanDto, id: &str
         }
         let embed = matches!(l.form, LinkForm::Image | LinkForm::Embed);
         match (&l.outcome, &l.to) {
-            (LinkOutcome::Attachment, Some(to)) if embed => edits.push(json!({ "n": l.n, "do": "embed", "file": base_name(to) })),
+            (LinkOutcome::Attachment, Some(to)) if embed => edits.push(json!({ "n": l.n, "do": "embed", "file": base_name(to), "title": object_title(plan, to) })),
             (LinkOutcome::Resolved | LinkOutcome::Ambiguous | LinkOutcome::CaseMismatch { confirmed: true } | LinkOutcome::Attachment, Some(to)) => {
                 stems.push(to);
                 edits.push(json!({ "n": l.n, "do": "link", "toPath": to, "shown": fresh.text }));
@@ -105,21 +112,24 @@ pub(crate) fn report_spec(plan: &Plan, data: &ReportData, id: &str, now: &str, p
     let title = link_stem(&plan.report_path).to_string();
     let fm = vec![("type".to_string(), FmValue::Text("page".into())), ("title".to_string(), FmValue::Text(title))];
     let mut objects: BTreeMap<&str, &str> = BTreeMap::new();
-    for o in plan.objects.iter().filter(|o| o.outcome == ObjectOutcome::Imported) {
-        if let Some(p) = &o.path {
-            objects.insert(&o.source, p);
-        }
-    }
-    for a in &plan.attachments {
-        let object = a.object.as_ref().and_then(|s| plan.objects.iter().find(|o| o.source == *s)).and_then(|o| o.path.as_deref());
-        if let Some(p) = object {
-            objects.insert(&a.source, p);
+    // The links' texts (slice SM-2, standard-markdown-writing §1), by planned path.
+    let mut titles: BTreeMap<&str, &str> = BTreeMap::new();
+    let notes = plan.objects.iter().filter(|o| o.outcome == ObjectOutcome::Imported).map(|o| (&o.source, o));
+    let files = plan.attachments.iter().filter_map(|a| {
+        let object = a.object.as_ref()?;
+        Some((&a.source, plan.objects.iter().find(|o| o.source == *object)?))
+    });
+    for (source, o) in notes.chain(files) {
+        let Some(p) = &o.path else { continue };
+        objects.insert(source, p);
+        if let Some(t) = &o.title {
+            titles.insert(p, t);
         }
     }
     let mut all: Vec<&String> = objects.values().flat_map(|p| paths.same_stem(p)).collect();
     all.sort();
     all.dedup();
-    json!({ "kind": "report", "frontmatter": frontmatter(&fm, id, now), "data": data, "strings": strings.0, "paths": all, "objects": objects })
+    json!({ "kind": "report", "frontmatter": frontmatter(&fm, id, now), "data": data, "strings": strings.0, "paths": all, "objects": objects, "titles": titles })
 }
 
 /// A type file the run writes.

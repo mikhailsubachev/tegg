@@ -50,10 +50,10 @@
    "output": "---\ncesta: C:\\data\\nové  \n---\n\nText.\n"
   },
   {
-   "name": "a double backslash inside double quotes stays",
+   "name": "a double backslash inside double quotes stays, but not before an n (D-3195)",
    "rule": "H4",
    "input": "---\n\ncesta: \"C:\\\\data\\\\nové\"  \n---\n\nText.\n",
-   "output": "---\ncesta: \"C:\\\\data\\\\nové\"  \n---\n\nText.\n"
+   "output": "---\ncesta: \"C:\\\\data\\nové\"  \n---\n\nText.\n"
   },
   {
    "name": "quotes inside a quoted value",

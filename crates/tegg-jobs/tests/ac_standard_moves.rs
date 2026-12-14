@@ -143,7 +143,7 @@ fn fr_fmt_14_ac10_a_rename_writes_the_cleaned_note() {
     let (_, report) = ok!(rename(&core, "Tasks/my task.md", "Koupit"), "rename my task");
     assert_eq!(report.phase, Phase::Done, "{report:?}");
     let golden = std::fs::read_to_string(fx.join("standard/undocs/standard-forms.md")).expect("setup: golden file");
-    assert_eq!(read_text(&root, "Pages/Brno.md"), Some(with(&golden, &[("../Tasks/my%20task.md", "../Tasks/Koupit.md")])), "the note that links it: without Docs' additions, with the new path");
+    assert_eq!(read_text(&root, "Pages/Brno.md"), Some(with(&golden, &[("[my task](../Tasks/my%20task.md)", "[Koupit](../Tasks/Koupit.md)")])), "the note that links it: without Docs' additions, with the new path, and the text that was the old title (AC-25)");
     assert_eq!(read_bytes(&root, "Pages/Jiná.md"), Some(docs("header-hard-breaks")), "a Docs-saved note with nothing to change stays as it is");
 }
 

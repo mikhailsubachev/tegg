@@ -12,7 +12,7 @@ use tegg_format::excerpt::{BlockKind, Segment};
 use tegg_format::plain::plain_blocks;
 use tegg_format::{extract, undocs, Extracted};
 
-const MARKED: [&str; 5] = ["standard-forms", "standard-forms-2", "header-hard-breaks", "header-blank-lines", "header-values"];
+const MARKED: [&str; 6] = ["standard-forms", "standard-forms-2", "header-hard-breaks", "header-blank-lines", "header-values", "written-note"];
 
 fn format_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/format")
@@ -152,7 +152,13 @@ fn fr_fmt_14_ac10_docs_saved_note_reads_whole() {
     for name in MARKED {
         let (was, now) = (ex(&read(&format!("google-docs/{name}.before.md"))), ex(&read(&format!("google-docs/{name}.docs.md"))));
         assert_eq!(now.frontmatter_error, None, "{name}: the header is valid");
-        assert_eq!((&now.id, &now.r#type, &now.title, &now.attributes), (&was.id, &was.r#type, &was.title, &was.attributes), "{name}: the same properties");
+        let mut attributes = was.attributes.clone();
+        // D-3195: `\\n` in double quotes is always a line break after Docs, so this one path, quoted before SM-2, is misread (AP-2562).
+        if let Some(a) = attributes.as_mut().filter(|_| name == "header-values") {
+            assert_eq!(a["path-q"], "C:\\dir\\new", "setup: path-q");
+            a["path-q"] = json!("C:\\dir\new");
+        }
+        assert_eq!((&now.id, &now.r#type, &now.title, &now.attributes), (&was.id, &was.r#type, &was.title, &attributes), "{name}: the same properties");
     }
     for name in ["standard-forms", "standard-forms-2", "header-values"] {
         check_file(&expected, &format!("google-docs/{name}.before.md"));

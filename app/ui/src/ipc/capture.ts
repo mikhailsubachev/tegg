@@ -2,7 +2,7 @@
 // capability allows and the events it listens to. The main window's `ipc/client.ts` is never imported here.
 import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
-import type { CaptureContextDto, CaptureDraftDto, CapturedDto, CaptureSuggestDto, DateTimeUiDto, StagedMediaResultDto } from './types';
+import type { CaptureContextDto, CaptureDraftDto, CapturedDto, CaptureLinkDto, CaptureSuggestDto, DateTimeUiDto, StagedMediaResultDto } from './types';
 
 export type CaptureOpen = { seq: number; trigger: string; kind: 'default' | 'task' };
 export type CaptureSaved = { typeName: string; title: string; path: string; heading?: string | null };
@@ -22,6 +22,8 @@ export const captureIpc = {
   draftSet: (draft: CaptureDraftDto | null) => invoke<void>('capture_draft_set', { draft }),
   /** D-603: link suggestions for `[[` and `@` (no body, excerpt or path). */
   suggest: (query: string) => invoke<CaptureSuggestDto[]>('capture_suggest', { query }),
+  /** Slice SM-2 (standard-markdown-writing §4): asked once at save, for the `[[links]]` in the text. */
+  links: (from: string, targets: string[]) => invoke<CaptureLinkDto[]>('capture_links', { from, targets }),
   /** `heading`: D-604's `Saved to <plural>` on a type without the review workflow (default `Saved to Inbox`). */
   savedShow: (typeName: string, title: string, path: string, heading?: string) => invoke<void>('capture_saved_show', { typeName, title, path, heading: heading ?? null }),
   /** D-1358: the pointer is over the panel (it stays) or left it (it hides 1.5 s later). */

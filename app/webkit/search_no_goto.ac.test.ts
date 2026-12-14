@@ -257,7 +257,7 @@ test('fr_nav_01_ac22_create_buttons_end_the_count_line', async ({ page }) => {
   assert.deepEqual(w, ['Quick Notes/cteni.md'], 'one write: Quick Notes/cteni.md (the default type), although Čtení matches');
   assert.equal((await vaultWrites(core)).length, 1, 'one vault-write command (the one creation path, D-232)');
   const text = (await core.files())['Quick Notes/cteni.md'] ?? '';
-  assert.ok(text.includes('\ntitle: cteni\n') && text.includes('\ntype: quick-note\n'), `title: cteni, type: quick-note: ${text}`);
+  assert.ok(text.includes('\ntitle: cteni  \n') && text.includes('\ntype: quick-note  \n'), `title: cteni, type: quick-note: ${text}`);
   assert.deepEqual(await eventually(() => titleCaretAtEnd(page), (c) => c.inTitle && c.atEnd && c.collapsed, 2000), { inTitle: true, atEnd: true, collapsed: true },
     'the caret at the end of the title (editor.md AC-13, D-367)');
 });
@@ -269,7 +269,7 @@ test('fr_nav_01_ac22_as_menu_creates_with_the_chosen_type', async ({ page }) => 
   const menu = await must(typeMenu(page), 'menu "Type" (D-550, FR-VLT-05 AC-3)');
   await click(menu.getByRole('menuitemradio', { name: 'Page', exact: true }).or(menu.getByRole('menuitem', { name: 'Page', exact: true })), 'Page');
   const t = await eventually(async () => (await core.files())['Pages/cteni.md'], (x) => x !== undefined, 3000);
-  assert.ok(t?.includes('\ntype: page\n'), `Pages/cteni.md with type: page: ${t}`);
+  assert.ok(t?.includes('\ntype: page  \n'), `Pages/cteni.md with type: page: ${t}`);
   assert.deepEqual(await core.writesTo(), ['Pages/cteni.md'], 'one write');
   await mustBeOn(page, 'cteni', 'it opens');
 });

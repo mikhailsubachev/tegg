@@ -450,6 +450,11 @@ export type LinkTargetDto = { target: string,
  */
 kind: string, path: string | null, title: string | null, type: string | null, 
 /**
+ * Slice SM-2: for `date-missing`, the path the day's note would get (`Core::day_path`); `""`: none a link can use. Only
+ * where the editor takes link targets from.
+ */
+dayPath?: string, 
+/**
  * D-601: the target's `review`, `status`, `due` and `completed` (trimmed strings), for its chip. Only
  * `link_resolve` fills them; other payloads send null.
  */
@@ -632,6 +637,16 @@ link: string, title: string, type: string,
  * The matched alias, if the match was by alias.
  */
 alias: string | null, };
+export type CaptureLinkDto = { target: string, 
+/**
+ * As `LinkTargetDto`.
+ */
+kind: string, path: string | null, title: string | null, 
+/**
+ * As `LinkTargetDto`.
+ */
+dayPath?: string, };
+export type ConvertCheckDto = { notes: number, templates: number, ask: boolean, };
 export type CapturedDto = { path: string, title: string, typeName: string, };
 export type CaptureDraftDto = { text: string, type: string, tags: Array<string>, due: string | null, priority: string | null, savedAt: string, };
 export type DefaultTypeDto = { raw: string | null, key: string, valid: boolean, };

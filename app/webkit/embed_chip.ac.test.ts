@@ -59,8 +59,8 @@ test('fr_lnk_04_ac6_editor_embed_placeholder_chip_creates_chybi_writes_one_file'
   assert.deepEqual(await eventually(() => core.writesTo(), (w) => w.length > 0, 3000), [FILE], 'exactly Quick Notes/Chybí.md');
   assert.equal((await writeCalls(core)).length, 1, 'one write command');
   const t = (await fileText(core, FILE)) ?? '';
-  assert.match(t, /^type: quick-note$/m);
-  assert.match(t, new RegExp(`^title: ${TARGET}$`, 'm'), 'title: Chybí');
+  assert.match(t, /^type: quick-note {2}$/m);
+  assert.match(t, new RegExp(`^title: ${TARGET} {2}$`, 'm'), 'title: Chybí');
   assert.equal((await core.files())[nfc(B.rozbite)], before[nfc(B.rozbite)], 'Rozbité odkazy keeps its bytes');
 });
 
@@ -87,7 +87,7 @@ test('fr_lnk_04_ac6_read_view_embed_placeholder_chip_creates_chybi', async ({ pa
   const offer = await offerFrom(page, scope);
   await (await must(offer.getByRole('button', { name: `Create "${TARGET}"`, exact: true }), 'Create "Chybí"')).click();
   assert.deepEqual(await eventually(() => core.writesTo(), (w) => w.length > 0, 3000), [FILE], 'exactly Quick Notes/Chybí.md');
-  assert.match((await fileText(core, FILE)) ?? '', new RegExp(`^title: ${TARGET}$`, 'm'));
+  assert.match((await fileText(core, FILE)) ?? '', new RegExp(`^title: ${TARGET} {2}$`, 'm'));
 });
 
 test('fr_lnk_04_ac12_read_view_embed_placeholder_chip_esc_writes_nothing', async ({ page }) => {

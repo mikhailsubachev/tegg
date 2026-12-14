@@ -533,7 +533,7 @@ test('fr_qry_08_ac1_new_object_from_the_block', async ({ page }) => {
   await click(page.getByRole('dialog', { name: 'Pick date' }).getByRole('textbox', { name: 'Date' }), 'the picker\'s Date field');
   await page.keyboard.type('2026-11-20');
   await page.keyboard.press('Enter');
-  assert.ok((await eventually(() => core.files().then((f) => f[path!]), (x) => !!x && /^due: 2026-11-20$/m.test(x), 3000))?.match(/^due: 2026-11-20$/m), '`due: 2026-11-20` written');
+  assert.ok((await eventually(() => core.files().then((f) => f[path!]), (x) => !!x && /^due: 2026-11-20 {2}$/m.test(x), 3000))?.match(/^due: 2026-11-20 {2}$/m), '`due: 2026-11-20` written');
   await page.goBack();
   await mustBeOn(page, '2026-10-07 Týdenní porada', 'back on Porada 7');
   // FR-QRY-08 AC-1: the block that created it lists it within 1 s.

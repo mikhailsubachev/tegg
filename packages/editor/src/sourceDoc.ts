@@ -573,7 +573,14 @@ function labelPatch(original: PMNode | null, node: PMNode, raw: string | undefin
       return null
     }
   }
-  const render = (n: PMNode) => { try { return renderBlock(pmToBlock(n.toJSON()), raw) } catch { return null } }
+  // SM3: the label line of a new callout ends with two spaces, the line break other editors and Docs keep.
+  const added = !original || !inLabelForm(original)
+  const render = (n: PMNode) => {
+    try {
+      const md = renderBlock(pmToBlock(n.toJSON()), raw)
+      return added && inLabelForm(n) && !isMap(n) ? md.replace(/^(> \*\*.*\*\*)(?:[ \t]*|\\)(?=\n|$)/, '$1  ') : md
+    } catch { return null }
+  }
   // A map without its list is the label and one empty item (D-3166).
   let as = node
   if (inLabelForm(node) && isMap(node) && node.childCount === 1) {
@@ -728,7 +735,8 @@ export function comparable(json: JSONContent): JSONContent {
   delete attrs.srcIndex
   // In a table cell a link's pipe is written `\|`; it is the same link (dialect §6).
   // A rendered block's link target is written in NFC (FR-FMT-12; issue #179): an NFD target is the same link.
-  if (json.type === 'wikiLink' && typeof attrs.value === 'string') attrs.value = attrs.value.replace(/\\\|/g, '|').normalize('NFC')
+  if (json.type === 'wikiLink' && typeof attrs.value === 'string') attrs.value = (attrs.href ? attrs.value : attrs.value.replace(/\\\|/g, '|')).normalize('NFC')
+  if (json.type === 'wikiLink' && typeof attrs.href === 'string') attrs.href = attrs.href.normalize('NFC')
   // A table without alignment reads back as one `null` per column.
   if (json.type === 'table' && Array.isArray(attrs.align) && attrs.align.every((a: unknown) => a === null)) attrs.align = null
   const out: JSONContent = { type: json.type }

@@ -305,7 +305,7 @@ test('fr_syn_06_ac9_keyboard_tour_writes_nothing_then_one_create', { timeout: 90
     assert.ok(create, 'button Create "Neexistuje"');
     await create.click();
     const t = await waitFile(join(vault, 'Quick Notes/Neexistuje.md'), (x) => x !== null, 3000);
-    assert.ok(t && /^title: Neexistuje$/m.test(t) && /^type: quick-note$/m.test(t), 'Quick Notes/Neexistuje.md written');
+    assert.ok(t && /^title: Neexistuje {2}$/m.test(t) && /^type: quick-note {2}$/m.test(t), 'Quick Notes/Neexistuje.md written');
   } finally {
     await end(d);
   }
@@ -327,8 +327,8 @@ test('fr_lnk_01_ac10_an_own_link_shows_in_the_targets_panel', { timeout: 300_000
     paste(' [[Cíl');
     assert.ok(await shown(d, 'Link suggestions', 3000), 'Link suggestions');
     press('enter');
-    const t = await waitFile(join(vault, 'Pages/Osamělá.md'), (x) => (x ?? '').includes('[[Cíl]]'), 5000);
-    assert.ok((t ?? '').includes('[[Cíl]]'), 'saved with the link');
+    const t = await waitFile(join(vault, 'Pages/Osamělá.md'), (x) => (x ?? '').includes('[Cíl](./Cíl.md)'), 5000);
+    assert.ok((t ?? '').includes('[Cíl](./Cíl.md)'), 'saved with the link');
     await openByTitle(d, 'Cíl');
     assert.ok(await shown(d, '10 objects link here', 1000), "Osamělá in Cíl's panel within 1 s");
     assert.ok(await firstShown(d, 'Osamělá'), 'entry Osamělá');
@@ -392,9 +392,9 @@ test('fr_lnk_04_ac5_create_writes_one_file_atomically_on_the_real_core', { timeo
     await create.click();
     const t = await waitFile(target, (x) => x !== null, 3000);
     assert.ok(t !== null, 'Quick Notes/Neexistuje.md written');
-    assert.match(t!, /^---\nid: [0-9A-HJKMNP-TV-Z]{26}\n/, 'starts with frontmatter and a new id');
-    assert.match(t!, /^type: quick-note$/m, 'the default type Quick Note');
-    assert.match(t!, /^title: Neexistuje$/m, 'title from the link');
+    assert.match(t!, /^---\nid: [0-9A-HJKMNP-TV-Z]{26} {2}\n/, 'starts with frontmatter and a new id');
+    assert.match(t!, /^type: quick-note {2}$/m, 'the default type Quick Note');
+    assert.match(t!, /^title: Neexistuje {2}$/m, 'title from the link');
     assert.ok(await waitMark(log, 'route-ready:note/Quick Notes/Neexistuje.md', 5000), 'the route becomes the new note');
     await new Promise((r) => poller!.on('exit', r));
     poller = undefined;

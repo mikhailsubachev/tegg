@@ -398,7 +398,7 @@ test('fr_edt_08_ac16_android_may_stop_the_app', async () => {
     imeCommit('Nákup');
     amKill();
     await sleep(1500);
-    assert.match(read(`${vault}/Quick Notes/Nákup.md`), /^title: Nákup$/m, '(b) Quick Notes/Nákup.md with title: Nákup');
+    assert.match(read(`${vault}/Quick Notes/Nákup.md`), /^title: Nákup {2}$/m, '(b) Quick Notes/Nákup.md with title: Nákup');
     assert.equal(ipcLog().filter((x) => x.cmd === 'note_create').length, 1, '(b) written once');
   }
   // (c) Porada with Sál B typed into místo, not committed
@@ -550,7 +550,7 @@ test('fr_vlt_05_ac17_choice_opens_an_unsaved_draft', async () => {
   imeCommit('Čajovna');
   imeKey(KEYCODE_ENTER);
   const t = await waitFile(`${vault}/Nápady/Čajovna.md`, (x) => x.includes('hodnocení'), 4000);
-  for (const re of [/^hodnocení: 3$/m, /^oblast: osobní$/m, /^review: unreviewed$/m]) assert.match(t, re, `the first write holds ${re.source}`);
+  for (const re of [/^hodnocení: 3 {2}$/m, /^oblast: osobní {2}$/m, /^review: unreviewed {2}$/m]) assert.match(t, re, `the first write holds ${re.source}`);
 });
 
 test('fr_dly_02_ac11_today_virtual_until_a_keystroke_on_the_phone', async () => {
@@ -564,7 +564,7 @@ test('fr_dly_02_ac11_today_virtual_until_a_keystroke_on_the_phone', async () => 
   assert.ok(await eventually(() => imeShown(), (s) => s, 1000), 'a tap shows the keyboard');
   imeCommit('Dnes');
   const t = await waitFile(`${vault}/Daily/2026-10-14.md`, (x) => x.includes('Dnes'), 4000);
-  assert.match(t, /^date: 2026-10-14$/m, 'Daily/2026-10-14.md');
+  assert.match(t, /^date: 2026-10-14 {2}$/m, 'Daily/2026-10-14.md');
   assert.equal(ipcLog().filter((x) => x.cmd === 'daily_create').length, 1, 'once, through daily_create');
 });
 

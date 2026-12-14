@@ -11,6 +11,7 @@ import { inlineToMarkdown } from './inline.js'
 import { tagToMarkdown } from './tag.js'
 import { wikiLinkToMarkdown } from './wikilink.js'
 import { parse, type Doc, type Range } from './parse.js'
+import { headerLayout } from './header.js'
 
 export interface Patch {
   range: Range
@@ -203,17 +204,11 @@ export function formatScalar(v: Value): string {
 export function setAttribute(doc: Doc, key: string, value: Value): string {
   const fm = doc.frontmatter
   const entry = fit(doc, formatEntry(key, value))
-  if (!fm) {
-    const at = doc.bom ? 1 : 0
-    return applyPatches(doc.text, [{ range: [at, at], text: fit(doc, `---\n`) + entry + fit(doc, `---\n`) }])
-  }
-  if (fm.error) throw new Error('Frontmatter is invalid; it is never rewritten automatically (NFR-REL-03)')
-  const existing = fm.entries.find((e) => e.key === key)
-  if (existing) return applyPatches(doc.text, [{ range: existing.range, text: entryKeyText(doc, existing.range) + fit(doc, formatValuePart(value)) }])
-  // Append before the closing delimiter; make sure the previous line is terminated.
-  const end = fm.innerRange[1]
-  const needsNl = end > fm.innerRange[0] && doc.text[end - 1] !== '\n'
-  return applyPatches(doc.text, [{ range: [end, end], text: (needsNl ? doc.eol : '') + entry }])
+  const layout = headerLayout(doc)
+  if (fm?.error) throw new Error('Frontmatter is invalid; it is never rewritten automatically (NFR-REL-03)')
+  const existing = fm?.entries.find((e) => e.key === key)
+  if (existing) return applyPatches(doc.text, [layout.replace(existing, entryKeyText(doc, existing.range) + fit(doc, formatValuePart(value)))])
+  return applyPatches(doc.text, [layout.append(entry)])
 }
 
 /** Date range attribute → `<key>-start` and `<key>-end` (FR-TYP-02, FR-FMT-11 AC-4). */
@@ -224,7 +219,7 @@ export function setDateRange(doc: Doc, key: string, start: string, end: string):
 
 export function removeAttribute(doc: Doc, key: string): string {
   const entry = doc.frontmatter?.entries.find((e) => e.key === key)
-  return entry ? applyPatches(doc.text, [{ range: entry.range, text: '' }]) : doc.text
+  return entry ? applyPatches(doc.text, [headerLayout(doc).replace(entry, '')]) : doc.text
 }
 
 // ---------------------------------------------------------------- links
@@ -294,22 +289,16 @@ function checkWritable(doc: Doc): void {
 function entryPatch(doc: Doc, key: string, value: Value): Patch | null {
   const e = doc.frontmatter?.entries.find((x) => x.key === key)
   if (!e) return null
-  if (isClear(value)) return { range: e.range, text: '' }
+  const layout = headerLayout(doc)
+  if (isClear(value)) return layout.replace(e, '')
   const keyText = entryKeyText(doc, e.range)
   const raw = doc.text.slice(e.range[0], e.range[1])
-  return { range: e.range, text: keyText + fit(doc, styledValuePart(raw, keyText.length, value)) }
+  return layout.replace(e, keyText + fit(doc, styledValuePart(raw, keyText.length, value)))
 }
 
 /** New entries appended after the last entry (a file without frontmatter gets one, D-174). */
 function appendEntries(doc: Doc, text: string, extra: Patch[] = []): string {
-  const fm = doc.frontmatter
-  if (!fm) {
-    const at = doc.bom ? 1 : 0
-    return applyPatches(doc.text, [...extra, { range: [at, at], text: fit(doc, `---\n`) + text + fit(doc, `---\n`) }])
-  }
-  const end = fm.innerRange[1]
-  const needsNl = end > fm.innerRange[0] && doc.text[end - 1] !== '\n'
-  return applyPatches(doc.text, [...extra, { range: [end, end], text: (needsNl ? doc.eol : '') + text }])
+  return applyPatches(doc.text, [...extra, headerLayout(doc).append(text)])
 }
 
 /** D-230: set one frontmatter value (contract §14.5). */
@@ -353,12 +342,12 @@ export function setRange(doc: Doc, key: string, start: string | null, end: strin
   if (pe) patches.push(pe)
   if (!es && vs !== null) {
     const line = fit(doc, formatEntry(ks, vs))
-    if (ee) patches.unshift({ range: [ee.range[0], ee.range[0]], text: line })
+    if (ee) patches.unshift({ range: [ee.range[0], ee.range[0]], text: headerLayout(doc).lines(line) })
     else append += line
   }
   if (!ee && ve !== null) {
     const line = fit(doc, formatEntry(ke, ve))
-    if (es) patches.unshift({ range: [es.range[1], es.range[1]], text: line })
+    if (es) patches.unshift({ range: [es.range[1], es.range[1]], text: headerLayout(doc).lines(line) })
     else append += line
   }
   if (append) return appendEntries(doc, append, patches)

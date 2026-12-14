@@ -420,7 +420,7 @@ pub(crate) async fn capture_create(state: State<'_, AppState>, vault: String, r#
         let owner = format!("{folder}/{}.md", tegg_format::sanitize_file_stem(title.trim()));
         let date = chrono::Local::now().format("%Y-%m-%d").to_string();
         let embeds = crate::shell6a::write_staged(&core, &media, &owner, if untitled { "" } else { title.trim() }, &date)?;
-        let body: String = embeds.iter().map(|e| format!("![[{e}]]\n")).collect::<Vec<_>>().join("\n");
+        let body: String = embeds.iter().map(|e| format!("{e}\n")).collect::<Vec<_>>().join("\n");
         if !text.ends_with('\n') {
             text.push('\n');
         }
@@ -959,6 +959,22 @@ mod macos {
     pub fn launched_as_login_item() -> bool {
         false
     }
+}
+
+/// `capture_links` (slice SM-2, standard-markdown-writing §4): where the `[[links]]` of a capture being saved lead, so
+/// the capture window writes them in the standard form (D-82: the bytes come from `@tegg/doc`).
+#[cfg(desktop)]
+#[tauri::command]
+pub(crate) async fn capture_links(state: State<'_, AppState>, from: String, targets: Vec<String>) -> Result<Vec<CaptureLinkDto>, IpcError> {
+    let core = core(&state)?;
+    Ok(core
+        .resolve_links(&from, &targets)
+        .into_iter()
+        .map(|t| {
+            let t = crate::with_day(&core, crate::link_dto(t));
+            CaptureLinkDto { target: t.target, kind: t.kind, path: t.path, title: t.title, day_path: t.day_path }
+        })
+        .collect())
 }
 
 /// `capture_suggest` (D-603, ms5-capture §16.1): at most 8 switcher matches as link text, title, type and the matched

@@ -35,7 +35,7 @@ fn fr_imp_10_ac1_wikilinks_bind_by_source_file() {
     let src = source(&sb, "c06-weblinks");
     append(&src, "PKM/Pages/Reading list.md", "\nTaké [[Rust book|kniha o Rustu]].\n");
     let run = ok!(import_src(&sb, &src), "import c06");
-    assert_eq!(body(&some!(written(&run, "Pages/Reading list.md"), "Reading list")), "\n[[Rust book]]\n\nTaké [[Rust book|kniha o Rustu]].\n", "[[Title]] and [[Title|alias]] are wikilinks to the imported file");
+    assert_eq!(body(&some!(written(&run, "Pages/Reading list.md"), "Reading list")), "\n[Rust book](./Rust%20book.md)\n\nTaké [kniha o Rustu](./Rust%20book.md).\n", "[[Title]] and [[Title|alias]] are standard links to the imported file");
     for l in links_of(&run.plan, "Pages/Reading list.md") {
         assert_eq!((&l.outcome, l.to.as_deref(), &l.form), (&LinkOutcome::Resolved, Some("Pages/Rust book.md"), &LinkForm::Wikilink), "{}: resolved to the imported Weblink's Page", l.written);
     }
@@ -47,7 +47,7 @@ fn fr_imp_10_ac1_wikilinks_bind_by_source_file() {
     let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c11-file-names")), "import c11");
     let stem = sanitize_file_stem("1:1 2026-03-19 Jana");
     assert_eq!(stem, "1 1 2026-03-19 Jana", "setup: the stem of the title (AP-2)");
-    assert_eq!(body(&some!(written(&run, "People/Jana.md"), "Jana")), format!("\n[[{stem}|1:1 2026-03-19 Jana]]\n"), "the link names the file and keeps the title as its text (D-184)");
+    assert_eq!(body(&some!(written(&run, "People/Jana.md"), "Jana")), format!("\n[1:1 2026-03-19 Jana](../Meetings/{}.md)\n", encoded(&stem)), "the link names the file and keeps the title as its text");
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");
     assert_eq!(resolves(&core, "People/Jana.md", &stem), Some(format!("Meetings/{stem}.md")), "and resolves to the meeting");
 }
@@ -58,7 +58,7 @@ fn fr_imp_10_ac2_relative_markdown_links_become_wikilinks() {
     let src = source(&sb, "c12-task-dates");
     append(&src, "PKM/Tasks/Write report.md", "Navazuje na [text](../Tasks/Plan%20the%20release.md).\n");
     let run = ok!(import_src(&sb, &src), "import c12 with a path link");
-    assert!(some!(written(&run, "Tasks/Write report.md"), "Write report").ends_with("\nNavazuje na [[Plan the release|text]].\n"), "`[text](../Tasks/Plan%20the%20release.md)` → `[[Plan the release|text]]`");
+    assert!(some!(written(&run, "Tasks/Write report.md"), "Write report").ends_with("\nNavazuje na [text](./Plan%20the%20release.md).\n"), "`[text](../Tasks/Plan%20the%20release.md)` → `[text](./Plan%20the%20release.md)`");
     let l = some!(link(&run.plan, "Tasks/Write report.md", "[text](../Tasks/Plan%20the%20release.md)"), "the planned link");
     assert_eq!((l.form.clone(), l.target.as_str(), l.outcome.clone(), l.to.as_deref()), (LinkForm::Markdown, "../Tasks/Plan the release.md", LinkOutcome::Resolved, Some("Tasks/Plan the release.md")), "the destination decoded, bound to the Task");
     // Other escapes (c10): diacritics and unencoded parentheses.
@@ -67,7 +67,7 @@ fn fr_imp_10_ac2_relative_markdown_links_become_wikilinks() {
     let second = some!(path_of(&run.plan, "Meetings/Tomáš  Eva (1).md"), "the meeting exported as `… (1).md`");
     let stem = second.trim_start_matches("Meetings/").trim_end_matches(".md").to_string();
     let text = some!(written(&run, "People/Tomáš.md"), "Tomáš");
-    assert!(text.contains(&format!("\n[[{stem}|Tomáš : Eva]]\n")), "the path link is a wikilink to that file with the link's text: {text}");
+    assert!(text.contains(&format!("\n[Tomáš : Eva](../Meetings/{}.md)\n", encoded(&stem))), "the path link is a standard link to that file with the link's text: {text}");
 }
 
 #[test]
@@ -77,7 +77,7 @@ fn fr_imp_10_ac3_date_links_become_daily_note_links() {
     let l = some!(link(&run.plan, "DailyNotes/2026-02-01.md", "[[Date/2026-02-03]]"), "the date link");
     assert_eq!(l.outcome, LinkOutcome::DateMention, "a date mention, also with no Daily Note of that date in the export");
     assert!(!run.plan.report.unresolved.iter().any(|r| r.written == "[[Date/2026-02-03]]"), "it isn't unresolved");
-    assert!(some!(written(&run, "DailyNotes/2026-02-01.md"), "the day").contains("Mentioned [[2026-02-03]] and"), "written as [[2026-02-03]]");
+    assert!(some!(written(&run, "DailyNotes/2026-02-01.md"), "the day").contains("Mentioned [2026-02-03](./2026-02-03.md) and"), "written as a link to the day");
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");
     let broken: Vec<String> = core.broken_links().groups.iter().map(|g| g.key.clone()).collect();
     assert!(!broken.iter().any(|k| k.contains("2026-02-03")), "the date link is not a broken link (it opens the virtual Daily Note): {broken:?}");
@@ -138,7 +138,7 @@ fn fr_imp_10_ac6_ambiguous_and_case_only_links() {
     let run = ok!(import_new(&sb2, &src, SPACE, &m, &ok!(env(&sb2), "env")), "import with the link confirmed");
     let l = some!(link(&run.plan, "Pages/Odkazy.md", "[[tomáš]]"), "the case-only link");
     assert_eq!((l.outcome.clone(), l.to.as_deref()), (LinkOutcome::CaseMismatch { confirmed: true }, Some("People/Tomáš.md")), "confirmed and bound");
-    assert!(some!(written(&run, "Pages/Odkazy.md"), "Odkazy").contains("Odkaz: [[Tomáš|tomáš]]\n"), "written as a link to the Person, the source text as its alias");
+    assert!(some!(written(&run, "Pages/Odkazy.md"), "Odkazy").contains("Odkaz: [tomáš](../People/Tomáš.md)\n"), "written as a link to the Person, the source text as its alias");
     assert_eq!(run.plan.report.case_links.iter().map(|r| r.confirmed).collect::<Vec<_>>(), [true], "reported as confirmed");
 }
 
@@ -182,7 +182,7 @@ fn fr_imp_10_ac8_nfd_targets_resolve() {
     let l = some!(link(&run.plan, "Pages/Odkazy.md", &nfd_link), "the NFD link, as written");
     assert_eq!((l.outcome.clone(), l.to.as_deref(), l.target.as_str()), (LinkOutcome::Resolved, Some("People/Tomáš.md"), "Tomáš"), "it resolves to the Person; the target is read as NFC");
     let text = some!(written(&run, "Pages/Odkazy.md"), "Odkazy");
-    assert!(text.contains("Odkaz: [[Tomáš]]\n") && nfc(&text) == text, "the written link is NFC");
+    assert!(text.contains("Odkaz: [Tomáš](../People/Tomáš.md)\n") && nfc(&text) == text, "the written link is NFC");
     // A zip whose entry names are NFD gives the same plan as the NFC folder.
     let dir = fixtures().join("c20-file-name-edges");
     let mut entries = entries_of(&dir, "");
@@ -219,7 +219,7 @@ fn fr_imp_10_ac9_only_link_spans_change() {
     let code = "V kódu: `[[Cíl]]` a `[x](../Pages/C%C3%ADl.md)`\n\n```\n[[Cíl]]\n[x](../Pages/C%C3%ADl.md)\n```\n";
     assert!(src.contains(code) && out.contains(code), "the code span and the fenced block are byte-identical to the source");
     let (src_lines, out_lines): (Vec<&str>, Vec<&str>) = (body(&src).lines().map(|_| "").collect(), body(&out).lines().map(|_| "").collect());
-    assert_eq!(out_lines.len() + 1, src_lines.len(), "one line fewer: the two-line link is one wikilink");
+    assert_eq!(out_lines.len() + 1, src_lines.len(), "one line fewer: the two-line link is one link on one line");
     for l in body(&src).lines().filter(|l| !l.contains("](../Pages/") || l.starts_with("V kódu") || l.starts_with("[x]")) {
         if l != "Text přes dva řádky: [první řádek" {
             assert!(body(&out).lines().any(|o| o == l), "the line without a link is byte-identical: {l:?}");
@@ -231,7 +231,7 @@ fn fr_imp_10_ac9_only_link_spans_change() {
     let rows: Vec<(&str, &str)> = run.plan.report.simplified.iter().map(|r| (r.written.as_str(), r.kept.as_str())).collect();
     assert_eq!(rows, [("[![logo](https://example.com/logo.png)](../Pages/C%C3%ADl.md)", "logo"), ("[**tučný** cíl](../Pages/C%C3%ADl.md)", "tučný cíl")], "the report lists the two simplified links with the plain text kept");
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");
-    assert_eq!(core.backlinks("Pages/Cíl.md").iter().map(|p| nfc(p)).collect::<Vec<_>>(), [note], "Cíl has the note as its backlink (the wikilinks and the kept Markdown link resolve)");
+    assert_eq!(core.backlinks("Pages/Cíl.md").iter().map(|p| nfc(p)).collect::<Vec<_>>(), [note], "Cíl has the note as its backlink (every link to it resolves)");
     assert_eq!(core.broken_links().occurrences, 0, "no broken link in the written vault");
 }
 
@@ -246,7 +246,7 @@ fn fr_imp_10_ac10_written_links_resolve() {
             let to = some!(l.to.clone(), format!("{at}: a resolved link names its file"));
             let from = some!(path_of(&run.plan, &l.note), format!("{at}: the linking note is written"));
             let text = some!(read_text(&run.root, &from), format!("{at}: {from}"));
-            let mut targets = wikilink_targets(&text);
+            let mut targets = link_targets(&text);
             if l.kept_as_markdown {
                 targets.push(to.clone()); // a kept Markdown link: checked through the backlink below
             }
@@ -262,8 +262,8 @@ fn fr_imp_10_ac10_written_links_resolve() {
     let run = ok!(import_src(&sb, &src), "import c10 with links to every duplicate");
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");
     let hub = some!(read_text(&run.root, "Pages/Rozcestník.md"), "the hub");
-    let targets = wikilink_targets(&hub);
-    assert_eq!(targets.len(), 5, "five wikilinks: {hub}");
+    let targets = standard_targets(&hub);
+    assert_eq!(targets.len(), 5, "five links: {hub}");
     for (t, source) in targets.iter().zip(["Weblinks/Article.md", "Weblinks/Article (1).md", "Weblinks/Article (2).md", "Meetings/Tomáš  Eva.md", "Meetings/Tomáš  Eva (1).md"]) {
         let planned = some!(path_of(&run.plan, source), format!("{source} is planned"));
         assert_eq!(resolves(&core, "Pages/Rozcestník.md", t), Some(planned.clone()), "the link written for {source} resolves to its own file {planned}");
@@ -310,10 +310,10 @@ fn fr_imp_10_ac12_external_links_untouched() {
     let r = &c22.plan.report;
     let listed = |w: &str| r.unresolved.iter().any(|x| x.written == w) || r.simplified.iter().any(|x| x.written == w) || r.ambiguous.iter().any(|x| x.title == w) || r.case_links.iter().any(|x| x.written == w);
     assert!(!listed("[příklad](https://example.com/)"), "an external link is in no report list");
-    // The one exception: an external image inside a link that is rewritten to a wikilink.
+    // The one exception: an external image inside a link that is rewritten to a link to the note.
     let img = some!(link(&c22.plan, note, "![logo](https://example.com/logo.png)"), "the image inside the link");
     assert_eq!(img.outcome, LinkOutcome::External, "counted with the outcome external");
-    assert!(!out.contains("logo.png") && out.contains("[[Cíl|logo]]"), "it is not in the written body: the wikilink keeps only its alt text");
+    assert!(!out.contains("logo.png") && out.contains("[logo](./Cíl.md)"), "it is not in the written body: the link keeps only its alt text");
     assert!(listed("[![logo](https://example.com/logo.png)](../Pages/C%C3%ADl.md)"), "its link is in the report as simplified");
     assert_eq!((c22.plan.totals.links.total, c22.plan.totals.links.imported, c22.plan.totals.links.reported), (6, 6, 0), "externals are counted as imported (R147)");
 
@@ -374,12 +374,12 @@ fn fr_imp_11_ac3_seventeen_articles() {
     assert_eq!(articles[0].path.as_deref(), Some("Pages/Article.md"), "the first by source path is Article.md");
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");
     let hub = some!(read_text(&run.root, "Pages/Seznam.md"), "the list");
-    let targets = wikilink_targets(&hub);
-    assert_eq!(targets.len(), 17, "17 wikilinks");
+    let targets = standard_targets(&hub);
+    assert_eq!(targets.len(), 17, "17 links");
     for (i, t) in targets.iter().enumerate() {
         let to = some!(resolves(&core, "Pages/Seznam.md", t), format!("link {i} resolves"));
         assert_eq!(fm_get(&some!(read_text(&run.root, &to), &to), "url"), Some(format!("https://example.com/{i}")), "link {i} points at the Article with url …/{i}");
-        assert!(hub.contains(&format!("[[{t}|{i}]]")), "written with the link's text as the alias");
+        assert!(hub.contains(&format!("[{i}](./{})", encoded(to.trim_start_matches("Pages/")))), "written with the link's text");
     }
     for p in &want {
         assert_eq!(fm_get(&some!(read_text(&run.root, p), p), "title").as_deref(), Some("Article"), "{p} is titled Article");
@@ -395,7 +395,7 @@ fn fr_imp_11_ac4_reserved_and_empty_names() {
     assert_eq!(unquoted(fm_get(&some!(read_text(&run.root, "Pages/Untitled.md"), "Untitled.md"), "title")).as_deref(), Some("???"), "title: \"???\"");
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");
     let odkazy = some!(read_text(&run.root, "Pages/Odkazy.md"), "Odkazy");
-    assert_eq!(body(&odkazy), "\nOdkaz: [[Tomáš]]\n\n[[CON_|CON]] a [[Untitled|???]]\n", "the links name the files and keep the titles as their text");
+    assert_eq!(body(&odkazy), "\nOdkaz: [Tomáš](../People/Tomáš.md)\n\n[CON](./CON_.md) a [???](./Untitled.md)\n", "the links name the files and keep the titles as their text");
     assert_eq!((resolves(&core, "Pages/Odkazy.md", "CON_").as_deref(), resolves(&core, "Pages/Odkazy.md", "Untitled").as_deref()), (Some("Pages/CON_.md"), Some("Pages/Untitled.md")), "[[CON]] and [[???]] resolve to them");
     let rows: Vec<(&str, &FileChange)> = run.plan.report.files.iter().map(|r| (r.source.as_str(), &r.change)).collect();
     assert_eq!(rows, [("Pages/CON.md", &FileChange::NameChanged { name: "CON_.md".into(), reasons: vec![NameChange::Reserved] }), ("Pages/Otazníky.md", &FileChange::NameChanged { name: "Untitled.md".into(), reasons: vec![NameChange::Empty] })], "the report's Files section lists both names");
@@ -428,7 +428,7 @@ fn fr_imp_11_ac5_long_and_special_titles() {
     let run = ok!(import_src(&sb, &src), "import c11 with a link to the long title");
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");
     let jana = some!(read_text(&run.root, "People/Jana.md"), "Jana");
-    assert!(jana.contains(&format!("[[{stem}|{title}]]")), "the link names the cut file name and keeps the title as its text");
+    assert!(jana.contains(&format!("[{title}](../Pages/{}.md)", encoded(&stem))), "the link names the cut file name and keeps the title as its text");
     assert_eq!(resolves(&core, "People/Jana.md", &stem), Some(path.clone()), "and resolves");
 }
 
@@ -449,7 +449,7 @@ fn fr_imp_11_ac6_daily_notes() {
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");
     let d = chrono::NaiveDate::from_ymd_opt(2026, 2, 2).expect("setup: date");
     assert_eq!(core.daily_note(d).as_deref(), Some("Daily/2026-02-02.md"), "Tegg's index finds the day's note by `date`");
-    assert!(some!(read_text(&run.root, "Pages/Týden.md"), "Týden").ends_with("\nV pondělí [[2026-02-02]].\n"), "the date link is written as [[2026-02-02]]");
+    assert!(some!(read_text(&run.root, "Pages/Týden.md"), "Týden").ends_with("\nV pondělí [2026-02-02](../Daily/2026-02-02.md).\n"), "the date link is written as a link to the day");
     assert_eq!(resolves(&core, "Pages/Týden.md", "2026-02-02").as_deref(), Some("Daily/2026-02-02.md"), "and resolves to the imported day");
     assert_eq!(some!(link(&run.plan, "Pages/Týden.md", "[[Date/2026-02-02]]"), "the planned link").outcome, LinkOutcome::DateMention, "a date mention");
 }
@@ -487,7 +487,7 @@ fn fr_imp_16_ac2_the_report_lists_all_stubs() {
     let report = some!(read_text(&run.root, REPORT), "the report");
     let rows = rows(&report, "⟦section.stubs⟧");
     assert_eq!(rows.len(), 2, "two rows in the Query stubs section: {rows:?}");
-    assert!(rows[1] == "[[Open tasks]]" && rows[0].starts_with("[[") && rows[0].ends_with("]]"), "each row links to its stub: {rows:?}");
+    assert!(rows[1] == "[Open tasks](./Open%20tasks.md)" && rows[0].starts_with("[All Books where") && rows[0].ends_with("](./All%20Books%20where.md)"), "each row links to its stub: {rows:?}");
     assert!(run.plan.report.not_exported.contains(&tegg_import::NotExported::QueryDefinitions), "and the losses name the query definitions");
 }
 

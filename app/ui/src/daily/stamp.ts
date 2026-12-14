@@ -8,7 +8,7 @@ export function restampDraft(text: string, openStamp: string, now: string): stri
   const fm = text
     .slice(0, end)
     .split('\n')
-    .map((line) => (line === `created: ${openStamp}` || line === `modified: ${openStamp}` ? line.replace(openStamp, now) : line))
+    .map((line) => (/^(created|modified): /.test(line) && line.trimEnd().endsWith(`: ${openStamp}`) ? line.replace(openStamp, now) : line))
     .join('\n');
   return fm + text.slice(end);
 }

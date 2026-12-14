@@ -64,8 +64,8 @@ async function expectTitleCaretThenType(page: Page, core: FakeCoreHandle, title:
   const writesBefore = (await core.writesTo()).length;
   assert.deepEqual(await core.writesTo(), [path], `${how}: placing the caret writes nothing; the creation write is the only write`);
   await page.keyboard.type(' 2');
-  const t = await eventually(() => fileText(core, path), (x) => (x ?? '').includes(`title: ${title} 2\n`), 3000);
-  assert.equal(noModified(t ?? ''), noModified(created!.replace(`title: ${title}\n`, `title: ${title} 2\n`)), `${how}: typing " 2" saves title: ${title} 2 and nothing else but modified`);
+  const t = await eventually(() => fileText(core, path), (x) => (x ?? '').includes(`title: ${title} 2  \n`), 3000);
+  assert.equal(noModified(t ?? ''), noModified(created!.replace(`title: ${title}  \n`, `title: ${title} 2  \n`)), `${how}: typing " 2" saves title: ${title} 2 and nothing else but modified`);
   assert.ok((await core.writesTo()).length > writesBefore, `${how}: the edit is saved`);
 }
 

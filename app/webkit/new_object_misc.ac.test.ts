@@ -15,6 +15,7 @@ import {
   seen, selectedName, sleep, slashMenu, swap,
 } from './new-object-helpers';
 import { caretInfo } from './mindmap-helpers';
+import { stdLink } from './standard-expect-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
@@ -84,7 +85,7 @@ test('fr_syn_06_ac59_browsing_the_menu_and_the_dialog_writes_nothing', async ({ 
   assert.deepEqual((await callsOf(core, 'note_create')).filter((c) => c.ok !== false).length, 0, 'zero note_create (the failed one created nothing)');
   assert.deepEqual(await created(core), [], 'nothing created');
   const hostWrites = (await callsOf(core, 'note_write')).map((c) => String((c.args as { text?: string }).text ?? ''));
-  assert.ok(hostWrites.every((t) => !/\+pro|\[\[/.test(t)), `no write holds a trigger or a link: ${JSON.stringify(hostWrites.map((t) => t.slice(0, 80)))}`);
+  assert.ok(hostWrites.every((t) => !/\+pro|\[\[|\]\(/.test(t)), `no write holds a trigger or a link: ${JSON.stringify(hostWrites.map((t) => t.slice(0, 80)))}`);
 });
 
 test('fr_syn_06_ac59_a_create_writes_the_object_then_the_host', async ({ page }) => {
@@ -96,7 +97,7 @@ test('fr_syn_06_ac59_a_create_writes_the_object_then_the_host', async ({ page })
   await needDialog(page, 'Page', '⏎');
   await page.keyboard.insertText('Nový plán');
   await page.keyboard.press('Enter');
-  await saved(page, core, BLOKY, (x) => !!x?.includes('[[Nový plán]]'), 3000);
+  await saved(page, core, BLOKY, (x) => !!x?.includes(stdLink(BLOKY, 'Pages/Nový plán.md', 'Nový plán')), 3000);
   await sleep(1300);
   assert.deepEqual((await core.writesTo()).map(nfc), ['Pages/Nový plán.md', BLOKY], 'exactly two files: the new object (create-exclusive, first), then the host');
 });
@@ -121,7 +122,7 @@ test('fr_ux_03_ac61_keyboard_only', async ({ page }) => {
   assert.deepEqual(carried.filter(([n]) => /^(Create|Cancel)$/.test(n!)).map(([, c]) => c).sort(), ['newObject.cancel', 'newObject.create'], 'Create and Cancel carry newObject.create / newObject.cancel (R238)');
   await page.keyboard.type('Spuštění webu');
   await page.keyboard.press('Enter');
-  const n8 = line1(' [[Spuštění webu]]');
+  const n8 = line1(` ${stdLink(BLOKY, 'Projekty/Spuštění webu.md', 'Spuštění webu')}`);
   assert.equal(noMod(await saved(page, core, BLOKY, (x) => noMod(x) === noMod(n8), 3000)), noMod(n8), 'N8 by keyboard');
   await page.keyboard.type(' /new');
   const { menu } = await needMenu(page, ' /new');
@@ -137,8 +138,8 @@ test('fr_ux_03_ac61_keyboard_only', async ({ page }) => {
   assert.equal(f, 'Create', 'Tab, Tab: Create (Title → Cancel → Create)');
   await page.keyboard.press(' ');
   assert.ok((await fileExists(core, 'Quick Notes/Nápad.md')) !== undefined, 'Space creates Quick Notes/Nápad.md');
-  const both = line1(' [[Spuštění webu]] [[Nápad]]');
-  assert.equal(noMod(await saved(page, core, BLOKY, (x) => noMod(x) === noMod(both), 3000)), noMod(both), 'and inserts [[Nápad]]');
+  const both = line1(` ${stdLink(BLOKY, 'Projekty/Spuštění webu.md', 'Spuštění webu')} ${stdLink(BLOKY, 'Quick Notes/Nápad.md', 'Nápad')}`);
+  assert.equal(noMod(await saved(page, core, BLOKY, (x) => noMod(x) === noMod(both), 3000)), noMod(both), 'and inserts the link to Nápad');
   await page.keyboard.type(' +pa');
   await needMenu(page, ' +pa');
   await page.keyboard.press('Enter');
