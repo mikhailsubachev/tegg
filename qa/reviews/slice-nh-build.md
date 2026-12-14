@@ -45,3 +45,11 @@ Open: with `⋯` open on the phone while an edit is being saved, `Modified` chan
 | Browser run: the labels of Aliases and Source skipped the catalog (NFR-OTH-02) | `attrName` in `types/optional.ts` | `nfr_oth_02_ac36_note_tab_strings` (existing) |
 
 Open: F5, deleting a property from Page counts notes without a `type:` line, but the job doesn't change them (D-811, older than this slice); their values stay under `Other properties`. A Task's card shows the source chip also when Task is without Source.
+
+## Real-app tests on the Mac (L6)
+
+2026-12-14, 53 files without the performance and nightly ones, code of e48b7e06: 285 passed, 47 failed.
+
+- 44 failures also happen at fab3f058, before this slice (one run there by another session), so this run can't confirm those areas: mainly the Tasks page, capture settings and hotkeys, views on type pages, and moving objects between types.
+- 3 came from the shorter note header: fixed click and drop positions in `fr_syn_06_ac6`, `fr_emb_03_ac9` and `fr_att_01_ac2`. The tests were corrected (0444c2a1, owner-approved) and pass; no app bug.
+- Found on the way, older than this slice: a broken link's Create question stays open when the note is left by keyboard. Proposed as its own task.

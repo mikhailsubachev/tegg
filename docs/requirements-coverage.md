@@ -104,14 +104,14 @@ Delivered in slices 3A–3E (D-115); the requirement for each slice is in `docs/
 
 | Requirement | Summary | ACs / evidence |
 | --- | --- | --- |
-| AR-07 | Schema/type definitions are versioned so future migrations are possible. | no ACs yet |
+| AR-07 | Schema/type definitions are versioned so future migrations are possible. | AC-14 in note-header.md (slice NH, D-3312) |
 | FR-EDT-01 | Block-based WYSIWYG editor. Each block has a drag handle, can be reordered by drag & drop or keyboard, and has… | no ACs yet |
 | FR-EDT-02 | Block types: paragraph, heading 1–3, bulleted list, numbered list, checklist item (plain checkbox; see FR-TSK-… | no ACs yet |
 | FR-EDT-03 | Slash menu (`/`) to insert any block type, object embed, or query. | no ACs yet |
 | FR-EDT-04 | Markdown shortcuts while typing (`#`, `-`, `1.`, `[]`, `>`, ```` ``` ````, `bold`, etc.). | no ACs yet |
 | FR-EDT-05 | Inline formatting: bold, italic, strikethrough, inline code, highlight, link; a floating toolbar on text selec… | no ACs yet |
 | FR-EDT-06 | Typing `[[` opens link autocomplete across all objects (fuzzy match, type icon shown). Choosing a name that do… | no ACs yet |
-| FR-EDT-07 | Attribute panel at the top of each object, showing the type's attributes as editable fields (not raw YAML). Mi… | no ACs yet |
+| FR-EDT-07 | Attribute panel at the top of each object, showing the type's attributes as editable fields (not raw YAML). Mi… | AC-31, AC-32 in note-header.md (slice NH, D-3301, D-3302) |
 | FR-EDT-08 | Autosave (debounced, ≤ 1 s after the last keystroke) using atomic writes (FR-SYN-02). No "Save" button. | 3 ACs |
 | FR-EDT-09 | Undo/redo across block operations, including block-to-object conversion (FR-CNV-06). | no ACs yet |
 | FR-EDT-10 | Raw Markdown source view toggle per note, for power users and debugging. | no ACs yet |
@@ -126,9 +126,9 @@ Delivered in slices 3A–3E (D-115); the requirement for each slice is in `docs/
 | FR-TYP-03 | Each attribute can have: name, key (frontmatter key), type, default value, required flag, options (for selects… | no ACs yet |
 | FR-TYP-04 | Schema changes propagate: renaming an attribute key rewrites the frontmatter of all objects of that type (with… | 3 ACs |
 | FR-TYP-05 | Deleting a type requires choosing a target type for its existing objects (or moving them to trash). | no ACs yet |
-| FR-TYP-06 | System types (cannot be deleted; built-in attributes cannot be renamed, retyped or removed): Page (generic not… | no ACs yet |
+| FR-TYP-06 | System types (cannot be deleted; built-in attributes cannot be renamed, retyped or removed): Page (generic not… | AC-6 in note-header.md (slice NH, D-3316) |
 | FR-TYP-07 | Every object can have its type changed after creation. Matching attributes are kept, and non-matching ones are… | 3 ACs |
-| FR-TYP-08 | Universal attributes available on all types: title, description (short summary), aliases (alternative names us… | no ACs yet |
+| FR-TYP-08 | Universal attributes available on all types: title, description (short summary), aliases (alternative names us… | AC-16…AC-23 in note-header.md (slice NH, D-3308…D-3316) |
 | FR-TYP-09 | Each type has an automatically generated Type page (like Capacities): a list/table of all objects of that type… | no ACs yet |
 | FR-TYP-11 | Each type defines its card: Title always, plus any properties the user picks, in order (reworded by D-2054)… | ACs in `docs/acceptance/types.md` (AC-1…AC-3) and `docs/acceptance/cards.md` (the card, its defaults and the `Card` section, AC-5…AC-29; slice OC, D-2054…D-2073); AC-4 in `docs/acceptance/type-columns.md` |
 | FR-TYP-12 | Review workflow setting per type (on/off, D-30). When on, new objects of that type get `review: unreviewed` an… | no ACs yet |

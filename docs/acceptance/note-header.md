@@ -170,7 +170,7 @@ See [README](README.md) for conventions. Plan `docs/plans/nh-note-header-plan.md
 
 # Part three: optional Aliases and Source (NH-3)
 
-**Status:** the owner answered every point on 2026-12-14 (D-3312…D-3316, BRD v1.483; table at the end): Aliases and Source are regular properties of a type.
+**Status:** the owner answered every point on 2026-12-14 (D-3312…D-3316, BRD v1.483; table at the end): Aliases and Source are regular properties of a type. Built 2026-12-14 (ef09c024, e48b7e06; build points D-3317, D-3318; Tag unchanged, D-3320); QA review `qa/reviews/slice-nh-build.md`.
 
 **Scope.** FR-TYP-04 (removing), FR-TYP-08 (the two properties), AR-07 (the type file), FR-STO-06 (new vaults), FR-TYP-06 (Task). Type settings are on the Mac only; the phone follows the type file.
 
