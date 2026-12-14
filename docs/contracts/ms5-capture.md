@@ -86,6 +86,7 @@ A refused call never reaches a command function (NFR-SEC-03 AC-2, tested through
 | `capture_draft_get` / `capture_draft_set` | — / `draft: CaptureDraftDto \| null` | `CaptureDraftDto \| null` / — | `capture-draft.json` in Application Support (FR-STO-07, FR-CAP-01 AC-8); `null` deletes it. |
 | `capture_saved_show` | `typeName`, `title`, `path` | — | Fills and shows `capture-saved` for 1.5 s (§1.2; D-1358, §17). |
 | `capture_suggest` | `query: string` | `CaptureSuggestDto[]` (≤ 8) | D-603 (amends D-553): the switcher's matching (`Core::switcher`, aliases included, no create rows, no templates, no trash) as `{ link, title, type, alias }`: `link` the D-184 link text from the vault root, `alias` the matched alias or null. No body, excerpt or path field. Errors: `NoVault`. |
+| `capture_links` | `from: string, targets: string[]` | `CaptureLinkDto[]` | D-3216 (amends D-553): the kind, path and title of each link target in the text being saved, so that it is written as a standard link. Nothing else is read. Errors: `NoVault`. |
 
 ```ts
 type CaptureContextDto = {

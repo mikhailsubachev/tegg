@@ -99,6 +99,8 @@ See [README](README.md) for conventions. Milestone MS5 (BRD §11.2: FR-MMP-01, -
 
 Byte strings with `\n` for LF. "Block" is the top-level block's source range; every byte outside it, and the gaps between blocks, are unchanged; the frontmatter changes only in `modified` (D-55).
 
+**Since slices SM-2 and SM-3** a new or wrapped mindmap is written in the standard form (`docs/acceptance/standard-markdown-writing.md` SM3): the label `**Mindmap**`, an empty line and the list. W1 is then `**Mindmap**`, an empty line and `-` (D-3224). Old maps keep the forms below (D-3205).
+
 | # | Action | Before (block) | After (block) |
 | --- | --- | --- | --- |
 | W1 | `/mindmap` in Prázdná's empty body (AP-726) | — (body empty) | `> [!mindmap]\n` |

@@ -388,6 +388,7 @@
 | v1.457  | 2026-12-13 | Contract for slices SM-2 and SM-3 accepted (`docs/contracts/standard-markdown-writing.md`): CP-2 → D-3204; CP-1 is a contract choice |
 | v1.458  | 2026-12-13 | Slices SM-2 and SM-3 simplified, as the vault conversion covers old notes: D-3205…D-3208; slice GD (FR-FMT-13) cancelled |
 | v1.459  | 2026-12-13 | Slices SM-2 and SM-3: red-test readings and test changes, D-3209…D-3215 |
+| v1.460  | 2026-12-14 | Slices SM-2 and SM-3: build points D-3216…D-3228, four test corrections D-3229 (D-3216 amends D-553 and D-603, D-3224 amends D-765) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3095,6 +3096,20 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3213 | Search after the conversion (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3; follows D-3202) | `[!important]` is written as `Tip`, so a search for "tip" then finds the note too. AC-32 leaves this word out. |
 | D-3214 | Counts in the conversion (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3) | The question counts notes and templates together, as the status does. |
 | D-3215 | Existing tests that change (owner, 2026-12-13: "Accept all"; slices SM-2 and SM-3) | The changes in `docs/plans/sm-2-test-changes.md`, of its five kinds only, and the load order in the red speed test. Any other failing test comes back to the owner. |
+| D-3216 | Links saved from Quick Capture (amends D-553, D-603) (build point; slices SM-2 and SM-3) | The capture window gets one more read command, `capture_links`: for the link targets in the text being saved it returns each note's path and title, the kind of match and a day's file path, never any text of a note. Without it the app can't write standard links from a capture. |
+| D-3217 | One chip for both link forms (build point; slices SM-2 and SM-3) | In the editor a standard link is the same chip as `[[A]]`. A link with formatted text inside stays ordinary link text. |
+| D-3218 | Copying (build point; slices SM-2 and SM-3) | Selected text that holds links to notes or files is copied as Markdown, as in the file. Other selections copy as before. |
+| D-3219 | Imported PDFs (build point; slices SM-2 and SM-3) | The Capacities import writes every PDF as a standard link, also one inside a line (AC-27). D-3212 stays for a PDF in text added or converted in Tegg. |
+| D-3220 | A header joined by Google Docs (build point; slices SM-2 and SM-3) | Such a header is recognized when its first line holds two properties, the second one a key Tegg uses (`id`, `type`, `tags`…), and the header can't be read. The conversion leaves the note out and lists it (D-3208). |
+| D-3221 | The check when a vault opens (build point; slices SM-2 and SM-3) | A vault whose question was answered on this Mac isn't counted again at start. The palette command and the Settings button always count. |
+| D-3222 | `Not converted` (build point; slices SM-2 and SM-3) | The list opens by itself after a conversion that left out notes with a header it can't use. It has no `Retry`: those notes are fixed by hand. Notes with an open conflict, not downloaded, read-only or changed meanwhile are in `Notes not updated` with `Retry`, as for other jobs; one not downloaded has no `Retry`, as the conversion's backup doesn't hold it, and a new conversion takes it. |
+| D-3223 | The text engine in the check (build point; slices SM-2 and SM-3) | The check is a dry run of the job, so it waits up to 30 seconds for the app's text engine after the start. |
+| D-3224 | A new empty mindmap (amends D-765 (b); follows D-3166) (build point; slices SM-2 and SM-3) | `/mindmap` writes the label, an empty line and one empty item `-`. The label alone would be read as a paragraph. |
+| D-3225 | A link to a day without a note, when daily notes have another file name (build point; slices SM-2 and SM-3) | A standard link to a missing day finds the day by its file name, `2026-10-14.md`. In a vault whose daily notes are named differently (FR-FMT-09), a link to a day without a note therefore stays `[[2026-10-14]]`. |
+| D-3226 | Links in the import report (build point; slices SM-2 and SM-3) | Their text is the object's title, no longer its file name. |
+| D-3227 | A link to a heading of the same note in text for a note without a file name yet (build point; slices SM-2 and SM-3) | `[[#Plan]]` in a template, a capture or a text being converted to an object stays `[[#Plan]]`: the new note's file name isn't known yet, and the standard form needs it. Amends D-3201. |
+| D-3228 | A link inside a heading (build point; slices SM-2 and SM-3) | `[[Note#my-task]]` finds a heading by its text. A link in a heading therefore keeps its old form when the standard one would show another text, such as a title that differs from the file name. |
+| D-3229 | Four corrections to AC tests (owner, 2026-12-14: "Accept all"; slices SM-2 and SM-3) | (1) Text turned into a task links to another task in `Tasks/` with `./`, not `../Tasks/` (AC-24). (2) The speed test loads the text engine before it counts the notes (AC-36, D-3223). (3) The five tests with exact command lists allow `capture_links` (D-3216). (4) The import test reads its expected files in the new header layout (AC-27). |
 
 ---
 
@@ -3153,7 +3168,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | FR-FMT-11 | **Dates without time are stored as `YYYY-MM-DD`** (no time, no timezone), so they never shift a day across timezones. Date-times are stored as ISO 8601 with offset. Date ranges per FR-TYP-02.                                                                                                                                              | M   |
 | FR-FMT-12 | **Unicode normalization:** file names and link targets are written and compared in Unicode NFC, so names with diacritics or emoji (e.g. Czech `č`, `ř`) match regardless of how macOS, a zip tool or a sync provider encoded them (NFD vs NFC).                                                                                              | M   |
 | FR-FMT-13 | **Notes edited in Google Docs:** dropped (D-3208). Notes in the standard forms survive a Google Docs edit (FR-FMT-14), and the vault conversion lists notes it broke earlier. | W   |
-| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3215; `docs/acceptance/standard-markdown.md`, `docs/acceptance/standard-markdown-writing.md`). | M   |
+| FR-FMT-14 | **Standard Markdown:** notes are written with links, images and a header that other Markdown editors and Google Docs show and keep; the Obsidian forms stay readable and count the same (D-3101…D-3119, D-3160…D-3229; `docs/acceptance/standard-markdown.md`, `docs/acceptance/standard-markdown-writing.md`). | M   |
 
 **Example: a task converted from a meeting note**
 

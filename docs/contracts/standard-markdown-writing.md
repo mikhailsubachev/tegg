@@ -24,8 +24,8 @@ export function standardLink(source: string, t: StandardTarget, opts?: { text?: 
 - `source` is the vault path of the note the text is in. `header` (default `true`) applies §2. Called by the conversion on whole notes, and on text Tegg is about to add (a capture, a pasted text, an imported note); never on old text that is being edited (D-3205).
 - **`target`** is asked with the part of the link before `#` and `|`, in NFC. It answers as the link resolves today from `source`, so `standardize` never resolves names itself.
 - **Text of a link:** the alias, else the title; for a day its date; for a PDF its file name. An image: the title of its object, else the file name without extension.
-- **Path:** worked out from `source`'s folder, always starting with `./` or `../`. Encoded as `%XX`: space, `(`, `)`, `[`, `]`, `<`, `>`, `%`, `#`, `?`, `\`, `"`, control characters. All else stays, in NFC (D-3196). A day's path is the one its note has or would get.
-- `[[#Plan]]` becomes a link to `source` itself (D-3201).
+- **Path:** worked out from `source`'s folder, always starting with `./` or `../`. Encoded as `%XX`: space, `(`, `)`, `[`, `]`, `<`, `>`, `%`, `#`, `?`, `\`, `"`, control characters. All else stays, in NFC (D-3196). A day's path is the one its note has or would get. Without a note and with file names that aren't dates, the link stays `[[2026-10-14]]` (D-3225).
+- `[[#Plan]]` becomes a link to `source` itself (D-3201). It stays in a text whose note has no file name yet (D-3227). In a heading, a link whose standard form would show another text stays (D-3228).
 - **Escaping:** `\`, `[`, `]`, `*`, `_`, `` ` ``, `<`, `~`, `=`, `$`, `#`, `!` in a link's text are escaped where they would be read as Markdown; `|` in a table cell.
 - **Callouts:** the type is the one Tegg shows (`calloutType`, which moves from the app's `read/callout.ts` to `@tegg/doc`). A name it doesn't know, `[!x]-`, `[!x]+` and metadata other than a mindmap layout stay (D-3114, D-3202).
 - **Skipped:** code, math, HTML, comments, query fences, `![[note]]`, `==x==`, properties.
@@ -100,7 +100,7 @@ impl Core {
 ```
 
 - **IPC:** `convert_check`, `convert_dismiss` and `vault_convert`, which starts the job and confirms it (`Convert` is the confirmation). `convert_check` ends with `Cancelled` when the vault is closed.
-- **The check** runs the same transform as the job and counts the files it would change, so 0 means there is nothing to do. It runs at low priority and doesn't occupy the job queue. `ask` is false on the phone, when the count is 0, and once the question was answered for this vault on this Mac. A count of 0 also marks it as asked.
+- **The check** runs the same transform as the job and counts the files it would change, so 0 means there is nothing to do. It runs at low priority and doesn't occupy the job queue. `convert_check(atOpen)`: the app's own check at vault open doesn't count a vault whose question was answered (D-3221), and waits for the text engine (D-3223). `ask` is false on the phone, when the count is 0, and once the question was answered for this vault on this Mac. A count of 0 also marks it as asked.
 - **Plan:** every `.md` file the index knows, and those under `_templates/`. Left out: `.trash/`, `.tegg/`, files with an invalid or joined header, not-downloaded and read-only files, files with an open conflict. A Docs-saved note in the new forms is cleaned and converted in one write (D-3162).
 - **Writes:** one file at a time through the base-checked write (ms4-jobs §3, §5). `modified` isn't changed (D-3197). An open note is changed through its editor (ms4-jobs §9).
 - **Backup:** the zip of ms4-jobs §6, label `Convert notes to standard Markdown`, with `"keep": true` in `tegg-backup.json`. Rotation neither deletes nor counts such a zip (D-3199).
@@ -115,7 +115,7 @@ impl Core {
   > Before you convert, update Tegg on your phone and let sync finish. In Obsidian, callouts and mindmaps will show as plain quotes and lists.
 - It opens on its own only when no other dialog is open and nobody has typed for 3 seconds; otherwise it waits.
 - **Command** `vault.convertMarkdown`, `Convert notes to standard Markdown…`, Mac only. **Settings › Vault:** a row with the same name and the button `Convert…`. Both show `Checking notes…` until the count is known; at 0 the dialog says `All notes already use standard Markdown.` with `OK`.
-- **Status:** `Converting {done} of {n} notes` with `Cancel`, `Converted {n} notes`, and the not-updated list with `Retry`.
+- **Status:** `Converting {done} of {n} notes` with `Cancel`, `Converted {n} notes`, and the not-updated list with `Retry`. `Not converted` is its own section of that list, without `Retry`, and opens by itself after the run (D-3222).
 - **Settings › Backups:** the line becomes `Tegg makes a backup before every change to many notes. The newest 10 are kept, and the one made before converting the vault stays until you delete it in Finder.` (CP-2)
 - The fake core gets `convertCheck`, `convertDismiss` and the job, and `window.__teggFake.convert` to set the counts.
 
