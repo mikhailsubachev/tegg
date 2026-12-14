@@ -125,9 +125,10 @@ for (const theme of ['light', 'dark'] as const) {
       const c = await chipColours(loc, colour);
       if (c.bg !== c.wantBg || c.fg !== c.wantFg) bad.push(`${what}: ${c.fg} on ${c.bg}, want ${c.wantFg} on ${c.wantBg}`);
     };
-    const panel = page.getByRole('region', { name: 'Properties', exact: true });
-    await want('attribute panel #Účty', chip(panel, 'Účty').first(), 'blue');
-    await want('attribute panel #finance (virtual, neutral)', chip(panel, 'finance').first(), null);
+    // Slice NH (docs/acceptance/note-header.md RA37): the note's chips stand in the row under the title.
+    const panel = main(page).locator('[role="group"][aria-label="Tags"][data-note-tags]');
+    await want('tags row #Účty', chip(panel, 'Účty').first(), 'blue');
+    await want('tags row #finance (virtual, neutral)', chip(panel, 'finance').first(), null);
     bad.push(...(await SURFACES(page, 'blue', 'Účty')));
     await runCommand(page, 'Go to Tags');
     await want('All tags chip #Účty', chip(tagRowEl(page, 'účty'), 'Účty').first(), 'blue');
@@ -173,7 +174,7 @@ for (const colour of ['gray', 'blue', 'green', 'orange', 'purple', 'red', 'teal'
 for (const theme of ['light', 'dark'] as const) {
   test(`fr_tag_05_ac7_axe_contrast_on_all_tags_and_a_note (${theme})`, async ({ page }) => {
     await openNote(page, P.rozpocet, 'Rozpočet', { theme });
-    await must(chip(page.getByRole('region', { name: 'Properties', exact: true }), 'Účty'), 'coloured chips on the note');
+    await must(chip(page.locator('[data-note-tags]'), 'Účty'), 'coloured chips on the note');
     assert.deepEqual(await axeContrast(page), [], 'a note with coloured chips');
     await runCommand(page, 'Go to Tags');
     await must(tagRowEl(page, 'účty'), 'All tags');

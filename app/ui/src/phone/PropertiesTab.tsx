@@ -17,11 +17,10 @@ export function PropertiesTab(p: {
   onCommit: Commit;
   onOpen: (path: string) => void;
   onOpenSource?: (path: string) => void;
-  onTag: (key: string) => void;
 }) {
   return (
     <AttributePanel text={p.text} type={p.type} types={p.types} path={p.path} editable={p.editable} variant="tab" open otherOpen={false}
-      onToggleOther={() => {}} onCommit={p.onCommit} onOpen={p.onOpen} onOpenSource={p.onOpenSource} onTag={p.onTag}
+      onToggleOther={() => {}} onCommit={p.onCommit} onOpen={p.onOpen} onOpenSource={p.onOpenSource}
       readOnlyReason={p.readOnlyReason} review={p.review} />
   );
 }

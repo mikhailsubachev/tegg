@@ -829,7 +829,13 @@ test('nfr_oth_02_ac36_note_tab_strings', async ({ browser }) => {
   await tapTab(page, 'graph');
   assert.match(await fullScreenButton(page).getAttribute('aria-label') ?? '', /^⟦Open graph full screen⟧$/, 'Full screen\'s name is wrapped');
   await tapTab(page, 'properties');
-  for (const label of ['Type', 'Tags', 'Created', 'Modified']) await must(panelOf(page, 'properties').getByText(`⟦${label}⟧`, { exact: true }).first(), `the built-in row ${label} in the pseudo-locale`);
+  // Slice NH (docs/acceptance/note-header.md FR-TYP-08 AC-16, AC-18, AC-19): the tags stand on the Note tab, the dates in `More actions`
+  for (const label of ['Type', 'Aliases', 'Source']) await must(panelOf(page, 'properties').getByText(`⟦${label}⟧`, { exact: true }).first(), `the built-in row ${label} in the pseudo-locale`);
+  await tapTab(page, 'note');
+  await must(panelOf(page, 'note').getByRole('group', { name: '⟦Tags⟧', exact: true }), 'the tags row in the pseudo-locale');
+  await (await must(appBar(page).getByRole('button', { name: '⟦More actions⟧', exact: true }), 'More actions')).click();
+  for (const label of ['Created', 'Modified']) await must(page.getByRole('menu').locator('[data-note-dates]').getByText(`⟦${label}⟧`, { exact: true }).first(), `the line ${label} of More actions in the pseudo-locale`);
+  await page.keyboard.press('Escape');
   await page.close();
   // the outline's empty state; Review on a Quick Note
   const o = await phonePage(browser);

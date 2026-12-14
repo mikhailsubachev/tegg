@@ -9,6 +9,8 @@ import { PopupMenu } from '../shell/Menu';
 import { Icon, typeIconName } from '../shell/Icon';
 import { typeEntries } from '../shell/types';
 import { colorName, nfc } from './util';
+import { NOTE_DATES_ID, noteDateEntries } from './NoteDatesLines';
+import type { NoteDates } from './noteDates';
 import { usePinMenuEntry, type PinTargetOf } from '../pinned/PinMenu';
 
 const FIXED = new Set(['daily-note', 'tag', 'image', 'pdf']);
@@ -17,7 +19,9 @@ export type TypeChipApi = { open: () => void };
 
 /** D-369: the chip is a link to `type/<key>` (FR-TYP-07 AC-11); `Change type…` lives in the `More` menu and the
  *  palette (AC-12), with AC-4's targets and disabled cases. */
-export function TypeChip({ apiRef, type, typeKey, types, readOnly, onChange, onOpenType, pin }: {
+export function TypeChip({ apiRef, type, typeKey, types, readOnly, onChange, onOpenType, pin, dates }: {
+  /** Slice NH (FR-TYP-08 AC-19): Created and Modified, the menu's last lines; null without a file. */
+  dates: NoteDates | null;
   /** Slice PIN (R134): the note's pin target; its entry is the More menu's first item. */
   pin?: PinTargetOf | null;
   apiRef?: Ref<TypeChipApi>;
@@ -42,6 +46,7 @@ export function TypeChip({ apiRef, type, typeKey, types, readOnly, onChange, onO
   const opened = () => { const a = document.activeElement as HTMLElement | null; return a && a !== document.body ? a : moreBtn.current; };
   useImperativeHandle(apiRef, () => ({ open: () => show(opened()) }));
   const targets = typeEntries(types, {}).filter((e) => e.defined && !e.invalid && !FIXED.has(e.key) && nfc(e.key) !== nfc(typeKey));
+  const dateLines = more ? noteDateEntries(dates) : [];
   const back = () => { const el = opener.current; if (el?.isConnected) el.focus(); };
   return (
     <>
@@ -56,7 +61,7 @@ export function TypeChip({ apiRef, type, typeKey, types, readOnly, onChange, onO
         <Icon name="more-horizontal" size={14} />
       </button>
       {more && (
-        <PopupMenu label={t('note.more')} anchor={moreBtn.current} onClose={() => { setMore(false); moreBtn.current?.focus(); }}
+        <PopupMenu label={t('note.more')} describedBy={dateLines.length ? NOTE_DATES_ID : undefined} anchor={moreBtn.current} onClose={() => { setMore(false); moreBtn.current?.focus(); }}
           entries={[...(() => { const e = pinEntry(pin ?? null, () => { setMore(false); moreBtn.current?.focus(); }); return e ? [e] : []; })(), {
             kind: 'item' as const, key: 'changeType', label: t('note.more.changeType'), disabled: !!disabledWhy, description: disabledWhy ?? undefined,
             content: <span className="menu-title">{t('note.more.changeType')}</span>,
@@ -66,7 +71,7 @@ export function TypeChip({ apiRef, type, typeKey, types, readOnly, onChange, onO
             kind: 'item' as const, key: 'trash', label: t('cmd.trash'),
             content: <><span className="menu-title">{t('cmd.trash')}</span><span className="menu-kbd" aria-hidden="true">⌘⌫</span></>,
             onChoose: () => { setMore(false); trashRequest.current?.(); },
-          }]} />
+          }, ...dateLines]} />
       )}
       {open && (
         <PopupMenu label={t('panel.changeTypeMenu')} anchor={moreBtn.current ?? opener.current} onClose={() => { setOpen(false); back(); }}

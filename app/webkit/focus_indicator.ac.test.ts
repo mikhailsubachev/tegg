@@ -199,7 +199,7 @@ test('fr_ux_03_ac13_keyboard_focus_shows_the_neutral_indicator', async ({ page }
   const table = await must(typeTable(page, 'Quick Notes'), 'table "Quick Notes"', 5000);
   states.push(await keyboard(page, table.getByRole('row').nth(2), 'type table row'));
   await openNote(page, 'Koupit mléko');
-  states.push(await keyboard(page, props(page).getByRole('link', { name: /nákup/ }), 'tag chip #nákup'));
+  states.push(await keyboard(page, page.locator('[data-note-tags]').getByRole('link', { name: /nákup/ }), 'tag chip #nákup'));
   states.push(await keyboard(page, logoButton(page), 'logo button'));
   // The logo menu by keyboard: Enter opens it, ArrowDown moves between its items.
   await (await must(logoButton(page), 'logo button')).focus();

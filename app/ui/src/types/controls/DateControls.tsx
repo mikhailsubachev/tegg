@@ -3,13 +3,13 @@
 // can also be typed. Dates never shift with the time zone. A date-time is that date and a time field in the machine's
 // zone, written with that moment's offset; a time that doesn't exist is refused. A date range is one row with two date
 // buttons, committed together once both are set (FR-TYP-02 AC-3).
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { parseDateRange, parseDateTime } from '@tegg/schema';
 import { t } from '../../i18n/catalog';
 import { PickDate } from '../../dates/PickDate';
 import { localDate } from '../../zone';
 import { Icon } from '../../shell/Icon';
-import { pushLayer } from '../../phone/back';
+import { Sheet } from '../../phone/Sheet';
 import { isPhone } from '../../phone/layout';
 import { dateText, dateTimeParts, rawText } from '../util';
 import { FieldError, WarnIcon, useErrorId, useField, type Value } from './common';
@@ -35,9 +35,6 @@ function DateButton({ name, label, desc, shown, value, invalid, disabled, onPick
   const btn = useRef<HTMLButtonElement | null>(null);
   const text = shown || t('capture.noDate');
   const back = () => { setOpen(false); btn.current?.focus(); };
-  // QA review of AND-6 (android-phone RA12 row 2): on the phone, system Back closes the open picker first; on the
-  // Properties tab no sheet holds it. (Here, not in PickDate: the capture page imports PickDate, NFR-SEC-03 AC-4.)
-  useEffect(() => (open && isPhone() ? pushLayer(() => setOpen(false)) : undefined), [open]);
   return (
     <>
       <button ref={(e) => { btn.current = e; btnRef?.(e); }} type="button" data-command="panel.date.open" className={`date-button${shown ? '' : ' empty'}${invalid ? ' invalid' : ''}`}
@@ -46,7 +43,13 @@ function DateButton({ name, label, desc, shown, value, invalid, disabled, onPick
         <Icon name="calendar" size={13} />
         <span data-user-content={shown ? '' : undefined}>{text}</span>
       </button>
-      {open && (
+      {open && isPhone() && (
+        <Sheet title={name} userTitle opener={btn.current} onClose={() => setOpen(false)}>
+          <PickDate inline inSheet label={name} today={localDate(Date.now())} value={value}
+            onPick={(d) => { back(); onPick(d); }} onClear={() => { back(); onClear(); }} onClose={back} />
+        </Sheet>
+      )}
+      {open && !isPhone() && (
         <PickDate label={t('date.pick')} today={localDate(Date.now())} value={value} anchor={btn.current}
           onPick={(d) => { back(); onPick(d); }} onClear={() => { back(); onClear(); }} onClose={back} />
       )}

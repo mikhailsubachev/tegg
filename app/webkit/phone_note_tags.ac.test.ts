@@ -15,7 +15,7 @@
 import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  assertZeroWrites, eventually, fileStateOf, flat, FRAME, h1Is, KEYBOARD, keyboard, main, mergeBanner, moreButton, moreMenu, must, needBody, nfc, noteBody, phonePage,
+  assertZeroWrites, eventually, fileStateOf, flat as flatText, FRAME, h1Is, KEYBOARD, keyboard, main, mergeBanner, moreButton, moreMenu, must, needBody, nfc, noteBody, phonePage,
   rect, runById, rx, seen, setCaret, sidewaysOverflow, sleep, SMALL, systemBack, tap, titleField, type PhoneHandle, type Size,
 } from './phone-helpers';
 import { needTabs, panelH1, panelOf, propsList, routeIs, selectedIs, startTabs, T, TAB_KEYS, tabsUi, tapTab, type TabsOptions } from './phone-tabs-helpers';
@@ -37,6 +37,8 @@ function swap(text: string | undefined, from: string, to: string): string {
   assert.ok(text !== undefined && text.includes(from), `setup: ${JSON.stringify(from)} is in the text`);
   return text!.replace(from, to);
 }
+/** The text on one line; WebKit's Intl writes `2026, at 8:00 AM`, Chromium's `2026, 8:00 AM` (RA37). */
+const flat = (s: string) => flatText(s).replace(/,? at (?=\d{1,2}:\d\d)/g, ', ');
 const stamped = (text: string, at = NOW) => swap(text, /^modified: .*$/m.exec(text)![0], `modified: ${at}`);
 
 // ------------------------------------------------------------------------------------------------ helpers (contract §2.1, §2.3)
@@ -157,7 +159,7 @@ test('fr_typ_08_ac16_tags_row_under_the_title', async ({ browser }) => {
 test('fr_typ_08_ac16_tags_row_under_the_title_where_it_is_shown', async ({ browser }) => {
   test.setTimeout(240_000);
   for (const [fixture, route, want] of [
-    ['types', `note/${OBYCEJNA}`, ['Add tag']], ['types', 'daily/2026-10-07', ['Add tag']], ['types', 'new/page', ['Add tag']],
+    ['types', `note/${OBYCEJNA}`, ['Add tag']], ['types', 'daily/2026-10-07', ['Add tag']],
     ['cards', 'note/Images/Vyhlídka na Pálavě.md', ['Add tag']], ['cards', 'note/PDFs/Pravidla tábora.md', ['#tábor', 'Remove tag tábor', 'Add tag']],
   ] as const) {
     const page = await phonePage(browser);
@@ -276,22 +278,20 @@ test('fr_typ_08_ac17_editing_tags_under_the_title', async ({ browser }) => {
 
 test('fr_typ_08_ac17_editing_tags_under_the_title_draft_body_edit_and_conflict', async ({ browser }) => {
   test.setTimeout(180_000);
-  // a new unsaved object keeps the tag, and the file its first save creates holds it
+  // D-3311: a new object has no row until its first save; a tag added then is in its file
   const d = await phonePage(browser);
   const dc = await open(d, 'new/page');
-  await needRow(d, 'new/page');
-  const before = await fileStateOf(dc);
-  await addTyped(d, 'dílna');
-  await must(chipLink(d, 'dílna'), 'the draft keeps the chip #dílna');
-  await closeField(d);
-  await sleep(1300);
-  await assertZeroWrites(dc, before, 'a tag on an unsaved object');
   await (await must(titleField(d), 'the draft\'s Title')).tap();
+  await noRow(d, 'new/page before its first save');
   await ime(d, [{ text: 'Nákup na chatu' }, { enter: true }]);
-  const t = await eventually(async () => (await dc.files())[nfc('Pages/Nákup na chatu.md')], (x) => x !== undefined, 4000);
-  assert.match(t ?? '(no file)', /^tags:(?: \[dílna\]|\n {2}- dílna)$/m, 'the file the first save creates holds the tag');
-  await sleep(1300);
-  assert.deepEqual(await dc.writesTo(), [nfc('Pages/Nákup na chatu.md')], 'and that save is the only write');
+  const made = nfc('Pages/Nákup na chatu.md');
+  assert.ok(await eventually(async () => (await dc.files())[made], (x) => x !== undefined, 4000), 'the title creates the file');
+  await needRow(d, 'the new object after its first save');
+  await addTyped(d, 'dílna');
+  await must(chipLink(d, 'dílna'), 'the chip #dílna');
+  const t = await eventually(async () => (await dc.files())[made], (x) => /dílna/.test(x ?? ''), 4000);
+  assert.match(t ?? '(no file)', /^tags:(?: \[dílna\]|\n {2}- dílna)$/m, 'the tag is in its file');
+  assert.deepEqual([...new Set(await dc.writesTo())], [made], 'no other file is written');
   await d.close();
   // a body edit and a tag edit within 1 s: one write; then a conflicting change on disk
   const page = await phonePage(browser);

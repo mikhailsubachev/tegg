@@ -21,6 +21,10 @@ const subtitle = (page: Page) => page.getByRole('textbox', { name: 'Description'
 async function written(core: Awaited<ReturnType<typeof openTypes>>, path: string, ok: (t: string) => boolean, ms = 2000): Promise<string | null> {
   return eventually(() => lastWrite(core, path), (t) => t !== null && ok(t), ms);
 }
+// Slice NH (docs/acceptance/note-header.md RA37): the tags stand in a row under the title, the dates at the end of `More`.
+const tagsRow = (page: Page) => page.getByRole('main').locator('[role="group"][aria-label="Tags"][data-note-tags]');
+const moreBtn = (page: Page) => page.getByRole('main').getByRole('button', { name: 'More', exact: true });
+const noteDates = (page: Page) => page.getByRole('menu', { name: 'More', exact: true }).locator('[data-note-dates]');
 async function textControl(page: Page, name: string) {
   return must(control(page, 'textbox', name), `panel textbox "${name}"`);
 }
@@ -34,10 +38,11 @@ test('fr_edt_07_ac1_rows_in_order_between_title_and_body', async ({ page }) => {
   const [t, r, b] = [await titleField(page).boundingBox(), await region.boundingBox(), await editorBody(page).boundingBox()];
   assert.ok(t && r && b && t.y < r.y && r.y + r.height <= b.y + 1, 'between the title and the body');
   const text = await region.innerText();
-  const order = ['Datum', 'Začátek', 'Účastníci', 'Projekt', 'Místo', 'Tags', 'Aliases', 'Source', 'Created', 'Modified', 'Other properties (1)'];
+  const order = ['Datum', 'Začátek', 'Účastníci', 'Projekt', 'Místo', 'Aliases', 'Source', 'Other properties (1)'];
   const pos = order.map((l) => text.indexOf(l));
   assert.ok(pos.every((p) => p >= 0), `every row shown: ${order.filter((_, i) => pos[i] < 0).join(', ')}`);
-  assert.deepEqual([...pos].sort((x, y) => x - y), pos, 'schema order, then Tags, Aliases, Source, Created, Modified, then Other properties');
+  assert.deepEqual([...pos].sort((x, y) => x - y), pos, 'schema order, then Aliases, Source, then Other properties');
+  assert.ok(!/(^|\n)(Tags|Created|Modified)(\n|$)/.test(text), 'no Tags, Created or Modified row (note-header.md FR-TYP-08 AC-18)');
   assert.ok(!/\bReview\b/.test(text), 'no Review row (workflow off, no review key)');
   for (const hidden of ['01JB0T0000000000000000T001', 'type', 'title']) assert.ok(!new RegExp(`(^|\\n)${hidden}(\\n|$)`).test(text), `${hidden} hidden`);
 });
@@ -236,7 +241,9 @@ test('fr_edt_07_ac10_keyboard_order_and_edit_properties_command', async ({ page 
   await must(control(page, 'textbox', 'Místo'), 'the 3D panel');
   await titleField(page).focus();
   await page.keyboard.press('Tab');
-  assert.ok((await focused(page)).label.startsWith('Datum'), 'title → the first value control (no description, D-313)');
+  assert.equal((await focused(page)).label.replace(/\s+/g, ' ').trim(), '#finance', 'title → the first control of the tags row (note-header.md FR-TYP-08 AC-20; no description, D-313)');
+  for (let i = 0; i < 6 && (await page.evaluate(() => !!document.activeElement?.closest('[data-note-tags]'))); i++) await page.keyboard.press('Tab');
+  assert.ok((await focused(page)).label.startsWith('Datum'), 'tags row → the first value control');
   const seenLabels: string[] = [(await focused(page)).label];
   for (let i = 0; i < 12; i++) {
     await page.keyboard.press('Tab');
@@ -273,7 +280,7 @@ test('fr_edt_07_ac11_read_only_files_have_no_editable_panel', async ({ page }) =
 
 test('fr_edt_07_ac12_first_edit_of_a_file_without_frontmatter', async ({ page }) => {
   const core = await openTypes(page, P.bez);
-  await (await must(props(page).getByRole('button', { name: 'Add tag', exact: true }), 'Add tag')).click();
+  await (await must(tagsRow(page).getByRole('button', { name: 'Add tags', exact: true }), 'Add tags under the title')).click();
   await page.getByRole('combobox', { name: 'Tag' }).fill('nový');
   await page.keyboard.press('Enter');
   const t = await written(core, P.bez, (x) => x.includes('nový'));
@@ -353,7 +360,7 @@ test('fr_typ_08_ac7_superseded_by_d313_no_description_field', async ({ page }) =
 
 test('fr_typ_08_ac8_tags_row', async ({ page, browser }) => {
   const core = await openTypes(page, P.porada);
-  const tags = await must(props(page).getByRole('group', { name: 'Tags' }), 'group Tags');
+  const tags = await must(tagsRow(page), 'group Tags under the title');
   assert.ok(await seen(tags.getByRole('link', { name: '#finance' })), 'chip #finance');
   await tags.getByRole('button', { name: 'Add tag', exact: true }).click();
   await must(page.getByRole('listbox', { name: 'Tag suggestions' }), 'Tag suggestions');
@@ -369,7 +376,7 @@ test('fr_typ_08_ac8_tags_row', async ({ page, browser }) => {
   assert.ok(!(await written(core, P.porada, (x) => !x.includes('tags:')))?.includes('tags:'), 'removing the last tag removes the key');
   const p2 = await browser.newPage();
   const o = await openTypes(p2, P.obycejna);
-  await props(p2).getByRole('group', { name: 'Tags' }).getByRole('button', { name: 'Add tag', exact: true }).click();
+  await (await must(tagsRow(p2).getByRole('button', { name: 'Add tags', exact: true }), 'Add tags')).click();
   await p2.getByRole('combobox', { name: 'Tag' }).fill('rozpočet');
   await p2.keyboard.press('Enter');
   assert.ok((await written(o, P.obycejna, (x) => x.includes('tags:')))?.includes('tags:\n  - rozpočet\n'), 'block list on a note without tags');
@@ -379,7 +386,7 @@ test('fr_typ_08_ac8_tags_row', async ({ page, browser }) => {
 test('fr_typ_08_ac8_tag_chip_opens_the_tag_page', async ({ page }) => {
   // D-943: the D-218 step runs with Object preview Off; click mode (AP-819) follows.
   const core = await openTypes(page, P.porada, setPreviewMode('off'));
-  const chip = await must(props(page).getByRole('group', { name: 'Tags' }).getByRole('link', { name: '#finance' }), '#finance chip');
+  const chip = await must(tagsRow(page).getByRole('link', { name: '#finance' }), '#finance chip');
   await chip.click();
   assert.notEqual(await eventually(() => mainName(page), (n) => n !== '2026-10-07 Porada', 2000), '2026-10-07 Porada', 'opens the tag page (D-218)');
   const tagPage = await mainName(page);
@@ -388,7 +395,7 @@ test('fr_typ_08_ac8_tag_chip_opens_the_tag_page', async ({ page }) => {
   await page.keyboard.press('Meta+BracketLeft');
   await mustBeOn(page, '2026-10-07 Porada', 'Back to Porada');
   await switchPreviewMode(page, core, 'click');
-  const chip2 = props(page).getByRole('group', { name: 'Tags' }).getByRole('link', { name: '#finance' });
+  const chip2 = tagsRow(page).getByRole('link', { name: '#finance' });
   await (await must(chip2, '#finance chip (click mode)')).click();
   await mustPreview(page, /^Preview: #finance$/i, 'click mode: a click on the tag chip previews the Tag');
   assert.equal(await mainName(page), '2026-10-07 Porada', 'click mode: the click keeps the route');
@@ -425,15 +432,20 @@ test('fr_typ_08_ac11_review_select', async ({ page }) => {
 test('fr_typ_08_ac12_created_and_modified_read_only_and_modified_updates', async ({ page }) => {
   const core = await openTypes(page, P.porada, { region: 'cs' });
   await must(control(page, 'textbox', 'Místo'), 'the 3D panel');
+  // note-header.md FR-TYP-08 AC-19: the two dates are lines of the `More` menu.
+  await moreBtn(page).click();
+  const before = await (await must(noteDates(page), 'the dates at the end of the More menu')).innerText();
   for (const l of ['Created', 'Modified']) {
-    assert.equal(await props(page).getByRole('textbox', { name: l }).count(), 0, `${l} is no control`);
+    assert.ok(before.includes(l), `${l} is shown`);
+    assert.equal(await page.getByRole('textbox', { name: l }).count() + await page.getByRole('menuitem', { name: l }).count(), 0, `${l} is no control`);
   }
-  const before = await props(page).innerText();
+  await page.keyboard.press('Escape');
   await (await textControl(page, 'Místo')).fill('Jinde');
   await page.keyboard.press('Enter');
   const t = await written(core, P.porada, (x) => x.includes('Jinde'));
   const mod = /^modified: (\S+)$/m.exec(t ?? '')?.[1] ?? '';
-  const shown = await eventually(() => props(page).innerText(), (x) => x !== before, 1000);
+  await moreBtn(page).click();
+  const shown = await eventually(() => noteDates(page).innerText(), (x) => x !== before, 1000);
   assert.notEqual(shown, before, `modified (${mod}) shown within 1 s of the save`);
 });
 

@@ -1049,8 +1049,8 @@ function EmbedsSection({ type, ro, w, setType }: { type: TypeDto; ro: boolean; w
 
 // ------------------------------------------------------------------------------------------------ hidden
 
-/** The universal properties a type can hide, in panel order (FR-TYP-17, D-316). */
-const UNIVERSAL_HIDDEN: [string, string][] = [['tags', 'attr.tags'], ['aliases', 'attr.aliases'], ['source', 'attr.source'], ['review', 'attr.review'], ['created', 'attr.created'], ['modified', 'attr.modified']];
+/** The universal properties a type can hide, in panel order (FR-TYP-17, D-316; not Tags, Created, Modified, D-3304). */
+const UNIVERSAL_HIDDEN: [string, string][] = [['aliases', 'attr.aliases'], ['source', 'attr.source'], ['review', 'attr.review']];
 
 /** Hidden properties (FR-TYP-17 AC-1, D-316): one checkbox per property; a checked one leaves the attribute panel's
  *  rows for its Other properties group. Keys in `hidden` that aren't properties are kept as they are (AC-3). */

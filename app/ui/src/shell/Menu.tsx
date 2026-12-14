@@ -11,8 +11,10 @@ export type MenuEntry =
   | { kind: 'note'; key: string; content: React.ReactNode }
   | { kind: 'item' | 'radio' | 'checkbox'; key: string; content: React.ReactNode; label?: string; checked?: boolean; disabled?: boolean; description?: string; onChoose: () => void; /** The item's registered command (FR-UX-03 AC-8). */ command?: string };
 
-export function PopupMenu({ label, anchor, entries, onClose, placement = 'below', restoreFocus = true, disabledFocusable = false, scrollable = false, fit = false, popupId, openerKind = 'menu', at, head, onItemHover, keepOpenOn, onKeyDownExtra }: {
+export function PopupMenu({ label, anchor, entries, onClose, placement = 'below', restoreFocus = true, disabledFocusable = false, scrollable = false, fit = false, popupId, openerKind = 'menu', at, head, onItemHover, keepOpenOn, onKeyDownExtra, describedBy }: {
   label: string;
+  /** The id of a line in the menu that describes it (the note's dates, FR-TYP-08 AC-19). */
+  describedBy?: string;
   anchor: HTMLElement | null;
   entries: MenuEntry[];
   /** Called with whether focus should go back to the opener (always, except when a chosen item moves it). */
@@ -99,12 +101,12 @@ export function PopupMenu({ label, anchor, entries, onClose, placement = 'below'
 
   const menu = (
     // A scrollable menu taller than the window scrolls; focusing an item keeps it in view.
-    <div ref={ref} className="popup-menu" role="menu" aria-label={label} onKeyDown={onKeyDown} data-popup={popupId}
+    <div ref={ref} className="popup-menu" role="menu" aria-label={label} aria-describedby={describedBy} onKeyDown={onKeyDown} data-popup={popupId}
       style={fit ? fitStyle : { left: pos.left, top: pos.top, bottom: pos.bottom, ...(scrollable ? { maxHeight: `calc(100vh - ${(pos.top ?? pos.bottom ?? 0) + 8}px)`, overflowY: 'auto' as const } : {}) }}>
       {head}
       {entries.map((m, i) => {
         if (m.kind === 'separator') return <div key={`sep${i}`} role="separator" className="menu-sep" />;
-        if (m.kind === 'note') return <div key={m.key} className="menu-note">{m.content}</div>;
+        if (m.kind === 'note') return <div key={m.key} className="menu-note" onMouseDown={(e) => e.preventDefault() /* the focus stays on its item */}>{m.content}</div>;
         const choose = () => { if (!m.disabled) m.onChoose(); };
         return (
           <div

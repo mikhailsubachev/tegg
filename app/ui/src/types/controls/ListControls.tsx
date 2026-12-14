@@ -1,10 +1,9 @@
-// Relation and Source (link chips and the picker, FR-EDT-07 AC-6, FR-TYP-08 AC-10), Tags (FR-TYP-08 AC-8) and Aliases
-// (AC-9). Lists keep their style through @tegg/doc setValue (D-230); removing the last item removes the key (AC-9).
-import { chipParts, chipReference, RefAnchor, TagRef } from '../../links/ChipParts';
-import { useEffect, useRef, useState } from 'react';
+// Relation and Source (link chips and the picker, FR-EDT-07 AC-6, FR-TYP-08 AC-10) and Aliases (AC-9);
+// the tags are `../NoteTags`. Lists keep their style through @tegg/doc setValue (D-230); removing the last item removes the key (AC-9).
+import { chipParts, chipReference, RefAnchor } from '../../links/ChipParts';
+import { useRef, useState } from 'react';
 import { t } from '../../i18n/catalog';
-import { ipc } from '../../ipc/client';
-import type { LinkTargetDto, TagRowDto, TypeDto } from '../../ipc/types';
+import type { LinkTargetDto, TypeDto } from '../../ipc/types';
 import { Icon } from '../../shell/Icon';
 import { chipIcon } from '../../links/icons';
 import { requestOffer } from '../../links/offer';
@@ -13,7 +12,6 @@ import { RelationPicker } from '../RelationPicker';
 import { nfc, rawText, wiki } from '../util';
 import { EmptyMark, WarnIcon, type Value } from './common';
 import { TextControl } from './TextControl';
-import { useTagLook } from '../../tags/store';
 
 const asList = (raw: unknown): unknown[] => (raw === null || raw === undefined || raw === '' ? [] : Array.isArray(raw) ? raw : [raw]);
 
@@ -95,102 +93,13 @@ export function RelationControl({ name, desc, raw, to, multiple, links, types, p
         </button>
       )}
       {picking && (
-        <RelationPicker name={name} to={to} exclude={[path, ...chosen]} from={path} types={types}
+        <RelationPicker anchor={add.current} name={name} to={to} exclude={[path, ...chosen]} from={path} types={types}
           onClose={() => { setPicking(false); add.current?.focus(); }}
           onPick={(p) => {
             setPicking(false);
             add.current?.focus();
             onValue(multiple ? [...items.map(keep), { link: p.text }] : { link: p.text });
           }} />
-      )}
-    </span>
-  );
-}
-
-/** Tags of the frontmatter (inline body tags stay in the body, D-229), with the editor's tag suggestions. */
-export function TagsControl({ raw, disabled, onValue, onTag, inputRef }: {
-  raw: unknown;
-  disabled?: boolean;
-  onValue: (v: Value) => boolean | void;
-  onTag: (key: string) => void;
-  inputRef?: (el: HTMLElement | null) => void;
-}) {
-  const look = useTagLook();
-  const list = asList(raw).map((x) => rawText(x));
-  const [adding, setAdding] = useState(false);
-  const [q, setQ] = useState('');
-  const [all, setAll] = useState<TagRowDto[]>([]);
-  const [sel, setSel] = useState(-1);
-  const add = useRef<HTMLButtonElement | null>(null);
-  const field = useRef<HTMLInputElement | null>(null);
-  useEffect(() => {
-    if (!adding) return;
-    field.current?.focus();
-    ipc.tags().then(setAll, () => setAll([]));
-  }, [adding]);
-  const has = (name: string) => list.some((x) => nfc(x.replace(/^#/, '')).toLowerCase() === nfc(name).toLowerCase());
-  const query = nfc(q.trim().replace(/^#+/, ''));
-  const fold = (s: string) => nfc(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
-  const sugg = all.filter((x) => !has(x.name) && (!query || fold(x.name).includes(fold(query)))).slice(0, 8);
-  const commit = (name: string) => {
-    const n = nfc(name.trim().replace(/^#+/, ''));
-    setAdding(false);
-    setQ('');
-    setSel(-1);
-    add.current?.focus();
-    if (!n || has(n)) return;
-    onValue([...list, n]);
-  };
-  return (
-    <span role="group" aria-label={t('attr.tags')} className="field-wrap chips-field">
-      {list.map((x, i) => {
-        const name = x.replace(/^#/, '');
-        return (
-          <span key={`${i}:${x}`} className="chip tag-chip" style={look(name).style}>
-            <TagRef data-command="panel.list.a4" tagKey={nfc(name).toLowerCase()} style={look(name).style} onTag={onTag}
-              onKeyDown={(e) => { if (!disabled && (e.key === 'Backspace' || e.key === 'Delete')) { e.preventDefault(); onValue(list.filter((_, j) => j !== i)); } }}>
-              <span data-user-content>#{look(name).name}</span>
-            </TagRef>
-            {!disabled && (
-              <button data-command="panel.list.button5" type="button" tabIndex={-1} className="chip-remove" aria-label={t('panel.removeTag', { name })} onClick={() => onValue(list.filter((_, j) => j !== i))}>
-                <Icon name="x" size={11} />
-              </button>
-            )}
-          </span>
-        );
-      })}
-      {list.length === 0 && !adding && <EmptyMark onActivate={() => add.current?.focus()} />}
-      {!disabled && !adding && (
-        <button data-command="panel.list.button6" ref={(e) => { add.current = e; inputRef?.(e); }} type="button" className="chip-add" aria-label={t('panel.addTag')} onClick={() => setAdding(true)}>
-          <Icon name="plus" size={12} />
-        </button>
-      )}
-      {adding && (
-        <span className="tag-add">
-          <input ref={(e) => { field.current = e; inputRef?.(e); }} type="text" role="combobox" aria-label={t('panel.tagField')} aria-expanded="true" aria-autocomplete="list"
-            value={q} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" className="pfield"
-            onChange={(e) => { setQ(e.target.value); setSel(-1); }}
-            onBlur={() => { setAdding(false); setQ(''); }}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setAdding(false); setQ(''); add.current?.focus(); }
-              else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setSel((s) => Math.max(-1, Math.min(sugg.length, s + (e.key === 'ArrowDown' ? 1 : -1)))); }
-              else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); commit(sel >= 0 && sel < sugg.length ? sugg[sel].name : q); }
-            }} />
-          <div role="listbox" aria-label={t('suggest.tags')} className="popover suggestions tag-suggestions">
-            {sugg.map((x, i) => (
-              <div key={x.key} role="option" aria-selected={i === sel} className={`option ${i === sel ? 'selected' : ''}`}
-                onMouseDown={(e) => e.preventDefault()} onClick={() => commit(x.name)}>
-                <span data-user-content style={look(x.name).style}>#{x.name}</span>
-              </div>
-            ))}
-            {query && !has(query) && !sugg.some((x) => nfc(x.name).toLowerCase() === query.toLowerCase()) && (
-              <div role="option" aria-selected={sel === sugg.length} className={`option ${sel === sugg.length ? 'selected' : ''}`}
-                onMouseDown={(e) => e.preventDefault()} onClick={() => commit(query)}>
-                {t('suggest.createTag', { query: query.normalize('NFC') })}
-              </div>
-            )}
-          </div>
-        </span>
       )}
     </span>
   );

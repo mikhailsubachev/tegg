@@ -33,7 +33,8 @@ const KOS = '.trash/Pages/Stará cesta.md';
 const KOS_BEZ = '.trash/Pages/Starý lístek.md';
 const trashed = (title: string, n: string, tags: string) =>
   `---\nid: 01JB0T0000000000000000N${n}\ntype: page\ntitle: ${title}\n${tags}created: 2026-09-10T08:00:00+02:00\nmodified: 2026-09-11T18:05:00+02:00\n---\nText v koši.\n`;
-const flat = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().normalize('NFC');
+/** One-line text; WebKit's Intl joins a medium date and a time with ` at `, Node's with `, `: both read the same. */
+const flat = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').replace(/(\d{4}),? at (?=\d)/, '$1, ').trim().normalize('NFC');
 
 // ------------------------------------------------------------------------------------------------ helpers (contract §2.1, §2.3)
 
@@ -364,17 +365,16 @@ test('fr_typ_08_ac17_editing_tags_under_the_title_before_the_first_save', async 
   const core = await go(page, 'new/page');
   await mustBeDraft(page, 'new/page', 8000);
   await needRow(page, 'new/page');
-  await noWrite(core, 'a tag on an unsaved object', () => addTyped(page, 'dílna', 'Add tags'));
-  await must(chipLink(page, 'dílna'), 'the draft keeps the chip #dílna');
-  await closeField(page);
-  await titleField(page).click();
-  await page.keyboard.type('Nákup na chatu');
-  await page.keyboard.press('Enter');
-  const t = await fileWhen(core, 'Pages/Nákup na chatu.md', (x) => x !== undefined, 4000);
-  assert.match(t ?? '(no file)', /^tags:(?: \[dílna\]|\n {2}- dílna)$/m, 'the file the first save creates holds the tag');
-  assert.equal([...(t ?? '').matchAll(/dílna/g)].length, 1, 'once');
+  const files = Object.keys(await core.files());
+  await addTyped(page, 'dílna', 'Add tags');
+  await must(chipLink(page, 'dílna'), 'the chip #dílna');
+  // D-522: a property change is the first write of a new object
+  const made = await eventually(async () => Object.entries(await core.files()).filter(([k]) => !files.includes(k)), (m) => m.length > 0, 4000);
+  assert.equal(made.length, 1, 'the tag creates one file');
+  assert.match(made[0][1], /^tags:(?: \[dílna\]|\n {2}- dílna)$/m, 'which holds the tag');
+  assert.equal([...made[0][1].matchAll(/dílna/g)].length, 1, 'once');
   await sleep(1300);
-  assert.deepEqual(await core.writesTo(), ['Pages/Nákup na chatu.md'], 'and that save is the only write');
+  assert.deepEqual(await core.writesTo(), [made[0][0]], 'and that save is the only write');
 });
 
 test('fr_typ_08_ac17_editing_tags_under_the_title_with_a_body_edit_and_a_conflict', async ({ page }) => {

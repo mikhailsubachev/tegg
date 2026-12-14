@@ -46,7 +46,8 @@ test('fr_typ_08_ac15_captured_is_not_shown_in_the_attribute_panel', async ({ pag
   const core = await startMain(page, { at: I.Q1 });
   await mustBeOn(page, 'Koupit mléko', 'landing on Q1', 5000);
   const text = await panelText(page);
-  assert.ok(/(^|\n)Created(\n|$)/.test(text), `the panel shows its rows (Created): ${JSON.stringify(flat(text))}`);
+  // Slice NH (note-header.md FR-TYP-08 AC-18): Created is no row any more; Source stands for "the rows are shown".
+  assert.ok(/(^|\n)Source(\n|$)/.test(text), `the panel shows its rows (Source): ${JSON.stringify(flat(text))}`);
   assert.ok(!/captured/i.test(text), `no captured row in the attribute panel (properties or Other properties): ${JSON.stringify(flat(text))}`);
   // The source view (FR-EDT-10) shows the line.
   await (await must(toSource(page), 'toggle "Show Markdown source"')).click();
@@ -64,7 +65,8 @@ test('fr_typ_08_ac15_captured_is_not_shown_in_the_read_view_properties', async (
   const core = await startMain(page, { at: I.Q1 });
   await mustBeOn(page, 'Koupit mléko', 'landing on Q1 (read view)', 5000);
   const text = await panelText(page);
-  assert.ok(/(^|\n)Created(\n|$)/.test(text), `the read view shows its properties (Created): ${JSON.stringify(flat(text))}`);
+  // Slice NH (note-header.md FR-TYP-08 AC-18): Created is no row any more; Review stands for "the rows are shown".
+  assert.ok(/(^|\n)Review(\n|$)/.test(text), `the read view shows its properties (Review): ${JSON.stringify(flat(text))}`);
   assert.ok(!/captured/i.test(text), `no captured row in the read view's properties: ${JSON.stringify(flat(text))}`);
   await (await must(toSource(page), 'toggle "Show Markdown source"')).click();
   const src = await must(sourceRegion(page), 'region "Markdown source"');

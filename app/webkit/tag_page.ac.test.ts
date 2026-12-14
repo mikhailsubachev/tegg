@@ -346,8 +346,9 @@ test('fr_tag_01_ac2_no_description_or_properties_on_the_tag_page', async ({ page
 test('fr_tag_02_ac4_applying_a_tag_in_the_attribute_panel', async ({ page }) => {
   // D-949: references are opened with a single click, so the steps run under preview.mode = off.
   const core = await openNote(page, vypln(2), 'Výplň 02', OFF());
-  const tags = await must(page.getByRole('region', { name: 'Properties', exact: true }).getByRole('group', { name: 'Tags' }), 'group Tags');
-  await tags.getByRole('button', { name: 'Add tag', exact: true }).click();
+  // Slice NH (docs/acceptance/note-header.md RA37): the tags stand under the title; a note without tags shows `Add tags`.
+  const tags = await must(main(page).locator('[role="group"][aria-label="Tags"][data-note-tags]'), 'group Tags under the title');
+  await (await must(tags.getByRole('button', { name: 'Add tags', exact: true }), 'Add tags')).click();
   await page.getByRole('combobox', { name: 'Tag' }).fill('finance');
   await page.keyboard.press('Enter');
   const t = await eventually(async () => (await core.files())[vypln(2)], (x) => !!x?.includes('finance'), 3000);

@@ -364,7 +364,7 @@ test('fr_edt_07_ac31_every_property_row_has_an_icon', async ({ browser }) => {
     assert.deepEqual(icons, {
       type: 'shapes', stav: 'circle-dot', náročnost: 'circle-dot', kraj: 'map-pin', vybavení: 'backpack',
       délka: 'hash', // its `icon:` is unknown, so its kind's (RA36)
-      termín: 'calendar', odkaz: 'link', průvodce: 'link-2', poznámka: 'align-left', tags: 'tag', aliases: 'at-sign', source: 'book-open', created: 'clock', modified: 'clock',
+      termín: 'calendar', odkaz: 'link', průvodce: 'link-2', poznámka: 'align-left', aliases: 'at-sign', source: 'book-open', // no tags, created, modified rows since NH-2 (FR-TYP-08 AC-18)
     }, `${at(size)}: the icon of every row: its known icon:, else its kind's`);
     assert.equal(rows[0].key, 'type', 'Type is the first row');
     assert.equal(rows[0].valueIcon, 'map', 'the Type row\'s value chip keeps the type\'s own map icon');
@@ -417,10 +417,11 @@ async function openSheet(page: Page, c: Choice, how: string): Promise<{ dlg: Loc
   await sleep(250);
   await must(dialogs(page), `${how}: ${c.what} opens a dialog`, 2000);
   const dlg = await must(chosen(page, c.dialog), `${how}: ${c.what} opens the modal dialog "${c.dialog}"`, 2000);
-  // the sheet may slide in: read its place once it is still
-  const g = await eventually(() => rect(dlg), (r) => !!r && near(r.bottom, page.viewportSize()!.height, 1), 1500);
+  // the sheet ends above the system's navigation bar (android-phone.md FR-UX-04 AC-3); it may slide in: read its place once it is still
   const v = page.viewportSize()!;
-  assert.ok(g && near(g.left, 0, 1) && near(g.right, v.width, 1) && near(g.bottom, v.height, 1), `${how}: ${c.what}: the sheet's sides and bottom are the window's (${g && [g.left, g.right, g.bottom].map(r1).join(', ')})`);
+  const navTop = v.height - await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--inset-bottom')) || 0);
+  const g = await eventually(() => rect(dlg), (r) => !!r && near(r.bottom, navTop, 1), 1500);
+  assert.ok(g && near(g.left, 0, 1) && near(g.right, v.width, 1) && near(g.bottom, navTop, 1), `${how}: ${c.what}: the sheet's sides are the window's and its bottom the navigation bar's top, ${navTop} (${g && [g.left, g.right, g.bottom].map(r1).join(', ')})`);
   const bar = await appBar(page).first().evaluate((e) => e.getBoundingClientRect().bottom).catch(() => 0);
   assert.ok(g!.top >= bar - 0.5, `${how}: ${c.what}: the sheet stays below the app bar (${r1(g!.top)}, ${r1(bar)})`);
   const behind = await page.evaluate(() => ['header, [role="banner"]', 'main', 'nav[aria-label="Main"]'].filter((s) => { const e = document.querySelector(s); return !!e && !e.closest('[inert]'); }));

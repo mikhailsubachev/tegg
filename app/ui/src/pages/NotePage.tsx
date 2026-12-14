@@ -29,6 +29,8 @@ import { linkTargets, noteTitle, ReadView } from '../read/ReadView';
 import { clearAlerts } from '../convert/alerts';
 import { PageAlerts } from '../convert/PageAlerts';
 import { Properties } from '../read/PropertiesStrip';
+import { NoteTags, type NoteTagsApi } from '../types/NoteTags';
+import type { NoteDates } from '../types/noteDates';
 import { freshTabState, NoteTabsBar, noteTabHooks, type NoteTabState, type PhoneTabsHost } from '../phone/NoteTabs.tsx';
 import { backTab, graphTabCommand, noteTabsFor, type LinksTab as LinksSub, type NoteTab } from '../phone/noteTabs';
 import { PropertiesTab } from '../phone/PropertiesTab';
@@ -139,6 +141,8 @@ export type NotePageApi = {
   flushHidden?: () => Promise<void>;
   /** Slice AND-3 (§7.1): why the note is read-only on the phone (null when editable), and whether by its NFD name. */
   readOnly?: () => { reason: string; nfd: boolean } | null;
+  /** Slice NH (FR-TYP-08 AC-19): Created and Modified as the note has them now; null without a file. */
+  dates?: () => NoteDates | null;
   edit: (a: EditAction) => void;
   pending: () => boolean;
   /** The merge dialog is open (FR-SYN-03 AC-19). */
@@ -255,6 +259,8 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   const [gone, setGone] = useState(false);
   /** Slice AND-3 (§7.2): the draft's first write landed; on the phone its title is fixed from then on. */
   const [draftDone, setDraftDone] = useState(false);
+  const datesNow = useRef<NoteDates | null>(null);
+  const tagsApi = useRef<NoteTagsApi | null>(null);
   const statusSlot = useStatusSlot();
   /** Slice AND-3 (§11.2): a recovery copy found when the note loaded, shown once the editor is ready. */
   const recovered = useRef<{ text: string; title: string } | null>(null);
@@ -667,6 +673,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   const readOnlyNow = useRef<string | null>(null);
   useImperativeHandle(apiRef, () => ({
     flush,
+    dates: () => datesNow.current,
     readOnly: () => (readOnlyNow.current ? { reason: readOnlyNow.current, nfd: !!live.current.loaded?.nfd } : null),
     flushHidden: async () => {
       const s = saver.current, ed = edRef.current;
@@ -1572,6 +1579,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   }, [!!loaded]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (gone) {
+    datesNow.current = null;
     // Slice OL (FR-EDT-11 AC-18): a page that shows no note text has no editor; its test hook goes with it.
     const w = window as { __TEGG_TEST__?: { editor?: unknown } };
     if (w.__TEGG_TEST__?.editor && edHook.current === w.__TEGG_TEST__.editor) delete w.__TEGG_TEST__.editor;
@@ -1597,7 +1605,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   const quiet = shownState === 'saved' || shownState === 'saving';
   const saveStatus = (
     <span role="status" aria-live="polite" aria-label={t('save.label')} className={`save-state ${shownState}`}>
-      {shownState === 'saved' && <Icon name="check" size={16} />}
+      {shownState === 'saved' && <Icon name="check" size={phone && tabsOn ? 20 : 16} />}
       {shownState === 'saving' && <span className="save-dot" aria-hidden="true" />}
       <span className={quiet ? 'sr-only visually-hidden' : undefined}>{saveText}</span>
     </span>
@@ -1605,6 +1613,16 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   // 3D: the type in effect (FR-TYP-13): the panel's frontmatter in the editor, else the file.
   const fmDoc = parse(editable ? head : (diskText || loaded.text));
   const fmData = fmDoc.frontmatter?.data ?? {};
+  // Slice NH (RA37): the tags row under the title and the dates of the `⋯` menu.
+  const unsaved = !!daily?.virtual || (!!draft && !draftDone);
+  const header = fmData as Record<string, unknown>;
+  datesNow.current = unsaved ? null : { created: header.created, modified: header.modified };
+  // D-3311: on the phone a new object has no row until its first save, where its title gets fixed (D-2503).
+  const noteTags = showSource || daily?.virtual || (phone && unsaved) ? null : (
+    <NoteTags apiRef={tagsApi} raw={header.tags} editable={editable && !merge && !deleted && !moving} onTag={onTag}
+      onValue={(v) => commit((d) => setValue(d, 'tags', v))} onBack={phone ? undefined : () => heading.current?.focus()}
+      onNext={phone ? undefined : () => { if (!propertiesOpen || !panelApi.current) return false; panelApi.current.focusFirst(); return true; }} />
+  );
   const typed = typeOfValue(types, (fmData as Record<string, unknown>).type);
   const chipType = typed.single ? typed.type : pageFallback(types);
   const chipKey = typed.single ? typed.key : 'page';
@@ -1676,11 +1694,12 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
       ? { role: 'tabpanel', id: `note-panel-${k}`, 'aria-labelledby': `note-tab-${k}`, hidden: tab !== k, inert: tab !== k ? true : undefined, 'data-note-panel': k }
       : { 'data-note-panel': k });
     const titleRow = (k: NoteTab) => (
-      <div className="phone-title-row">
+      <div className="phone-title-row" data-title-line={k === 'note' ? undefined : ''}>
+        {k !== 'note' && <Icon name={typeIconName(chipKey, chipType?.icon)} size={18} typeColor={colorName(chipType?.color)} />}
         <h1 ref={k === tab ? heading : undefined} tabIndex={-1} className="note-title" id={k === 'note' && editable ? titleId : undefined} aria-description={fixedDesc}>
           <span data-user-content>{name}</span>
         </h1>
-        {saveStatus}
+        {k !== 'note' && saveStatus}
       </div>
     );
     // §5.3: the outline the Note tab shows; the read view's headings in their order (a page the editor doesn't show).
@@ -1745,13 +1764,14 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
           <section key="note" {...panel('note')} data-note-scroller={tabsOn ? '' : undefined} className="phone-note-panel">
             <div className="note-column" data-width={pageWidth}>
               {tabsOn && (
-                <div className="phone-type-row">
+                <div className="phone-type-row" data-title-line="">
                   <a href="#" className="type-chip" aria-label={t('panel.typeChip', { name: typeName })} data-command="note.openType"
                     style={{ ['--type' as string]: `var(--type-${colorName(chipType?.color)})` }}
                     onClick={(e) => { e.preventDefault(); onType(chipKey); }}>
                     <Icon name={typeIconName(chipKey, chipType?.icon)} size={13} />
                     <span data-user-content>{typeName}</span>
                   </a>
+                  {saveStatus}
                 </div>
               )}
               {daily && (
@@ -1779,6 +1799,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
                   />
                 </div>
               )}
+              {noteTags}
               {(chipKey === 'image' || chipKey === 'pdf') && !draft && (
                 <MediaObjectView path={path} type={chipKey} title={meta.title} data={fmData as Record<string, unknown>} />
               )}
@@ -1860,7 +1881,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
                 {titleRow('properties')}
                 <PropertiesTab text={editable ? (head || loaded.text) : (diskText || loaded.text)} type={panelType} types={types} path={path}
                   editable={editable && !merge && !deleted && !moving} readOnlyReason={editable ? null : readOnlyReason} review={reviewRow}
-                  onCommit={commit} onOpen={(p) => onOpen(p)} onOpenSource={onOpenSource} onTag={onTag} />
+                  onCommit={commit} onOpen={(p) => onOpen(p)} onOpenSource={onOpenSource} />
               </section>
               <section key="outline" {...panel('outline')} className="phone-note-panel phone-outline-panel">
                 {titleRow('outline')}
@@ -1911,7 +1932,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
       )}
       <div className="note-column" data-width={pageWidth}>
         {!isPhone() && <div className="note-type-row">
-          <TypeChip apiRef={chipApi} type={chipType} typeKey={chipKey} types={types} readOnly={!editable || showSource || moving}
+          <TypeChip dates={datesNow.current} apiRef={chipApi} type={chipType} typeKey={chipKey} types={types} readOnly={!editable || showSource || moving}
             pin={{ request: daily?.virtual || draft ? 'unsaved' : { kind: 'object', path: path.normalize('NFC') }, label: title || (daily?.date ?? path.split('/').pop()!.replace(/\.md$/, '')) }}
             onChange={(key) => { void changeType(key); }} onOpenType={onType} />
           {moveError && <span className="warning-text" role="alert">{moveError}</span>}
@@ -1976,7 +1997,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
               onChange={onTitle}
               onLeave={onTitleBlur}
               onDown={() => { onTitleBlur(); pane.current?.focus(); }}
-              onTab={() => { onTitleBlur(); if (propertiesOpen) panelApi.current?.focusFirst(); else pane.current?.focus(); }}
+              onTab={() => { onTitleBlur(); if (tagsApi.current?.focusFirst()) return; if (propertiesOpen) panelApi.current?.focusFirst(); else pane.current?.focus(); }}
             />
           </PageHeading>
           </div>
@@ -1985,6 +2006,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
             <span data-user-content>{meta.title}</span>
           </PageHeading>
         )}
+        {noteTags}
         {(chipKey === 'image' || chipKey === 'pdf') && !draft && (
           <MediaObjectView path={path} type={chipKey} title={meta.title} data={fmData as Record<string, unknown>} />
         )}
@@ -2047,7 +2069,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
             {!typed.single && <p role="status" className="type-warning">{t('panel.typeWarning')}</p>}
             {!phone && <AttributePanel apiRef={panelApi} text={head} type={panelType} types={types} path={path} editable={!merge && !deleted && !moving}
               open={propertiesOpen} onToggle={onToggleProperties}
-              otherOpen={otherOpen} onToggleOther={() => onToggleOther?.()} onCommit={commit} onOpen={(p) => onOpen(p)} onOpenSource={onOpenSource} onTag={onTag}
+              otherOpen={otherOpen} onToggleOther={() => onToggleOther?.()} onCommit={commit} onOpen={(p) => onOpen(p)} onOpenSource={onOpenSource}
               onLeaveLast={() => pane.current?.focus()} />}
             {bodyFrame(
             <EditorPane

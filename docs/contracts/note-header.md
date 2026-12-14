@@ -1,6 +1,6 @@
 # Contract: the note header (slice NH)
 
-Criteria: [note-header.md](../acceptance/note-header.md). Plan: `docs/plans/nh-note-header-plan.md`. Decisions D-3300…D-3307. Tests are written against this file and the criteria only (D-61).
+Criteria: [note-header.md](../acceptance/note-header.md). Plan: `docs/plans/nh-note-header-plan.md`. Decisions D-3300…D-3316. Tests are written against this file and the criteria only (D-61).
 
 ## 1. Part one: phone fixes (NH-1)
 
@@ -57,3 +57,52 @@ The last entry of the menu is `[data-note-dates]`, after a separator, with one `
 ### 2.4 Hidden properties (FR-TYP-17 AC-5)
 
 Type settings list `aliases`, `source`, `review` after the attributes. A write keeps every key of `hidden:` it doesn't show.
+
+## 3. Part three: optional Aliases and Source (NH-3)
+
+### 3.1 The type file (RA38, AR-07 AC-14)
+
+`K` is `aliases` or `source`. For one type, `K` is:
+
+| State | When | Definition |
+| --- | --- | --- |
+| item | `attributes` has an item with the key `K` | the item |
+| implicit | no item, `removed` doesn't name `K` | Aliases: `{ key: aliases, name: Aliases, type: text, multiple: true }`; Source: `{ key: source, name: Source, type: text }`; after all items, Aliases first |
+| absent | no item, `removed` names `K` | none |
+
+`type: text` with `multiple: true` is allowed for `aliases` only: a list of names. `removed` comes after `hidden` in the canonical order. `CURRENT_VERSION` stays 1.
+
+`builtin(key)` and `tests/fixtures/vaults/new-empty/` don't change: they are what a missing file stands for, and what a write that creates it starts from, so neither has a `removed` line. A new vault's files are another set, `new_vault_file(key)`, byte-equal to `tests/fixtures/vaults/new-vault/.tegg/types/<key>.yml`.
+
+A `removed` value that isn't a list of strings is replaced by the list when a removal writes the line.
+
+### 3.2 `tegg-schema`
+
+- `TypeFile.removed: Vec<String>`: the entries as read; a value that isn't a list of strings gives an empty list.
+- `pub const OPTIONAL_KEYS: [&str; 2] = ["aliases", "source"]`.
+- `pub fn optional_state(def: &TypeFile, key: &str) -> OptionalState`, `enum OptionalState { Item, Implicit, Absent }`.
+- `pub fn new_vault_file(key: &str) -> Option<&'static str>` for the system types.
+- `pub fn effective_attributes(def: &TypeFile) -> Vec<AttrDef>`: the items, then the implicit ones.
+- `TypeOp::AddAttribute` with a `K`: allowed only when absent, else `AttrKeyTaken`; any kind for `source`, for `aliases` the kind is always the one of §3.1. It takes `K` out of `removed`.
+- `TypeOp::RemoveAttribute(K)`: allowed on every type, system types included; §3.1's `removed` plus what it does today for `preview`, `hidden`, `columns` and `card`. On an absent one: no change.
+- `TypeOp::UpdateAttribute`, `SetAttributeIcon`, `MoveAttribute` on an implicit `K` write its item first, then apply the change, in one patch. `MoveAttribute`'s `to` is an index into `effective_attributes`; a move that would leave the other implicit one before an item writes that one's item too. A move to the place it already has writes nothing.
+- `check_attr_key` refuses the other reserved keys as today.
+- `new_type_file`, `new_type_file_in`: `removed: [aliases, source]`.
+
+`@tegg/schema` exports the same three names in camelCase (`OPTIONAL_KEYS`, `optionalState` giving `'item' | 'implicit' | 'absent'`, `effectiveAttributes`), and its key check follows the same rule.
+
+### 3.3 Commands
+
+`TypeDto` gains `removed: string[]`. `TypeDto.attributes` is `effective_attributes`, so a type's lists, rows, columns, card and the job see both as ordinary attributes; `builtIn` is false for them. No command is new: `type_patch` and `value_remove_start` take them. `value_remove_start` writes the note lines, then the type file as `RemoveAttribute`; for an absent one it answers `UnknownProperty`.
+
+### 3.4 The panel and the lists
+
+`UNIVERSAL_KEYS` in `panel.ts` becomes `['review']`; the rows of Aliases and Source come from the attributes. `data-row="aliases"`, `data-row="source"` and their controls stay: Aliases the control it has today, Source as a Text attribute unless its kind says otherwise. An absent one's value goes to `Other properties`. `UNIVERSAL_COLUMNS`, the card's built-ins and the query keys lose `aliases` and `source` for a type where they are absent. Where they are offered, they come among the type's properties, in `effective_attributes` order, not among the built-ins. Queries over several types or all types don't offer them, even when every type has them (D-3313); a saved query that already uses one keeps working and shows it as today, also when one of its types is without the property (that type's notes match by what their files hold). The exported `CARD_BUILT_INS` and `UNIVERSAL_COLUMNS` no longer hold the two.
+
+### 3.5 Files of a new vault
+
+`new-vault/` is `new-empty/` with `removed: [aliases, source]` after `preview` in each type file, in `task.yml` `removed: [aliases]`. `Vault::create` writes it, and so does an import into a new vault. `new-starter/.tegg/types/*.yml` get `removed: [aliases, source]` after `preview`; Idea's `preview` loses `source` (D-3306). The import's new types leave out of `removed` each `K` an imported object of the type has a non-empty value for; an import still maps no own attribute to a reserved key.
+
+### 3.6 `Turn into object` (D-3316)
+
+`source` is written only when the new object's type isn't `Absent` for it. Nothing else of the conversion changes.

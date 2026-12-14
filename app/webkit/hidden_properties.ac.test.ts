@@ -16,7 +16,8 @@ import {
 import { goToQuery, searchResultsList } from './helpers'; // D-1345: the Search page's results (D-1340)
 
 type Core = Awaited<ReturnType<typeof openTypes>>;
-const UNIVERSAL = ['Tags', 'Aliases', 'Source', 'Review', 'Created', 'Modified'];
+// Slice NH (docs/acceptance/note-header.md FR-TYP-17 AC-5, D-3304): Tags, Created and Modified can't be hidden.
+const UNIVERSAL = ['Aliases', 'Source', 'Review'];
 const SCHUZKA_ATTRS = ['Datum', 'Začátek', 'Účastníci', 'Projekt', 'Místo'];
 const pageYml = () => fixture('vaults/new-empty/.tegg/types/page.yml');
 const schuzka = () => original(typeFile('schůzka'));
@@ -127,31 +128,31 @@ test('fr_typ_17_ac1_all_unchecked_on_the_starter_types', async ({ page }) => {
   assert.deepEqual(await nonReadCalls(core), [], 'nothing written');
 });
 
-test('fr_typ_17_ac1_checking_created_then_modified_writes_the_hidden_line', async ({ page }) => {
+test('fr_typ_17_ac1_checking_aliases_then_source_writes_the_hidden_line', async ({ page }) => {
   const core = await openTypes(page);
   await gotoSettings(page, 'Pages', 'Page');
-  await toggle(page, 'Created');
+  await toggle(page, 'Aliases');
   const one = await fileWhen(core, typeFile('page'), (t) => !!t?.includes('hidden:'));
-  assert.equal(one, swap(pageYml(), 'preview: []\n', 'preview: []\nhidden: [created]\n'), 'hidden after preview; only that line');
-  await toggle(page, 'Modified');
-  const two = await fileWhen(core, typeFile('page'), (t) => !!t?.includes('modified]'));
-  assert.equal(two, swap(pageYml(), 'preview: []\n', 'preview: []\nhidden: [created, modified]\n'), 'only the hidden line changes');
+  assert.equal(one, swap(pageYml(), 'preview: []\n', 'preview: []\nhidden: [aliases]\n'), 'hidden after preview; only that line');
+  await toggle(page, 'Source');
+  const two = await fileWhen(core, typeFile('page'), (t) => !!t?.includes('source]'));
+  assert.equal(two, swap(pageYml(), 'preview: []\n', 'preview: []\nhidden: [aliases, source]\n'), 'only the hidden line changes');
   const ops = (await callsOf(core, 'type_patch')).map((c) => (c.args as any)?.ops);
-  assert.deepEqual(ops, [[{ op: 'hidden', keys: ['created'] }], [{ op: 'hidden', keys: ['created', 'modified'] }]], 'one type_patch per change with the hidden op');
-  assert.equal(await hiddenBox(page, 'Created').isChecked(), true, 'Created checked');
-  assert.equal(await hiddenBox(page, 'Modified').isChecked(), true, 'Modified checked');
+  assert.deepEqual(ops, [[{ op: 'hidden', keys: ['aliases'] }], [{ op: 'hidden', keys: ['aliases', 'source'] }]], 'one type_patch per change with the hidden op');
+  assert.equal(await hiddenBox(page, 'Aliases').isChecked(), true, 'Aliases checked');
+  assert.equal(await hiddenBox(page, 'Source').isChecked(), true, 'Source checked');
   assert.deepEqual(await writtenOutside(core, [typeFile('page')]), [], 'no note written (values stay in the notes)');
 });
 
 test('fr_typ_17_ac1_unchecking_both_writes_an_empty_list', async ({ page }) => {
   // types.md FR-TYP-17 AC-1: "unchecking both writes `hidden: []`. Only that line changes."
-  const core = await openTypes(page, undefined, { vault: withHidden('page', ['created', 'modified']) });
+  const core = await openTypes(page, undefined, { vault: withHidden('page', ['aliases', 'source']) });
   await gotoSettings(page, 'Pages', 'Page');
-  assert.equal(await (await must(hiddenBox(page, 'Created'), 'Created')).isChecked(), true, 'the file state is shown checked');
-  await toggle(page, 'Created');
-  await fileWhen(core, typeFile('page'), (t) => !!t?.includes('hidden: [modified]\n'));
-  await toggle(page, 'Modified');
-  const t = await fileWhen(core, typeFile('page'), (x) => !x?.includes('modified]'));
+  assert.equal(await (await must(hiddenBox(page, 'Aliases'), 'Aliases')).isChecked(), true, 'the file state is shown checked');
+  await toggle(page, 'Aliases');
+  await fileWhen(core, typeFile('page'), (t) => !!t?.includes('hidden: [source]\n'));
+  await toggle(page, 'Source');
+  const t = await fileWhen(core, typeFile('page'), (x) => !x?.includes('source]'));
   assert.equal(t, swap(pageYml(), 'preview: []\n', 'preview: []\nhidden: []\n'));
 });
 
@@ -161,35 +162,35 @@ test('fr_typ_17_ac1_a_system_type_without_a_file_gets_one', async ({ page }) => 
   await gotoSettings(page, 'Pages', 'Page');
   assert.deepEqual(await hiddenItems(page), UNIVERSAL.map((n) => [n, false]), 'built-in defaults (D-90)');
   assert.deepEqual(await nonReadCalls(core), [], 'opening writes nothing');
-  await toggle(page, 'Created');
+  await toggle(page, 'Source');
   const t = await fileWhen(core, typeFile('page'), (x) => x !== undefined);
-  assert.equal(t, swap(pageYml(), 'preview: []\n', 'preview: []\nhidden: [created]\n'), 'the whole default file with only that change');
+  assert.equal(t, swap(pageYml(), 'preview: []\n', 'preview: []\nhidden: [source]\n'), 'the whole default file with only that change');
   assert.equal(((await callsOf(core, 'type_patch'))[0]?.args as any)?.base, null, 'base null for a system type without a file');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-TYP-17 AC-2
 
-test('fr_typ_17_ac2_hidden_created_and_modified_move_into_other_properties', async ({ page }) => {
-  const core = await openTypes(page, P.obycejna, { vault: withHidden('page', ['created', 'modified']) });
-  await must(props(page).getByRole('textbox', { name: 'Source', exact: true }), 'the panel (Source row)');
+test('fr_typ_17_ac2_hidden_aliases_and_source_move_into_other_properties', async ({ page }) => {
+  const core = await openTypes(page, P.obycejna, { vault: withHidden('page', ['aliases', 'source'], (f) => { f[P.obycejna] = swap(f[P.obycejna], 'nálada: klidná\n', 'nálada: klidná\nsource: Kniha výletů\nreview: reviewed\n'); }) });
+  await must(props(page).getByRole('combobox', { name: 'Review', exact: true }), 'the panel (Review row)');
   const rows = await rowsText(page);
-  assert.ok(hasLabel(rows, 'Tags') && hasLabel(rows, 'Source'), `the other rows stay: ${rows}`);
-  assert.ok(!hasLabel(rows, 'Created'), 'no Created row');
-  assert.ok(!hasLabel(rows, 'Modified'), 'no Modified row');
+  assert.ok(hasLabel(rows, 'Review'), `the other rows stay: ${rows}`);
+  assert.ok(!hasLabel(rows, 'Aliases'), 'no Aliases row');
+  assert.ok(!hasLabel(rows, 'Source'), 'no Source row');
   // D-316: n = hidden rows + other keys. Obyčejná (Page, no attributes) has the other keys místo and nálada.
   const btn = await must(otherProps(page), 'Other properties (n)');
-  assert.equal((await btn.innerText()).trim(), 'Other properties (4)', 'Created, Modified + místo, nálada');
+  assert.equal((await btn.innerText()).trim(), 'Other properties (4)', 'Aliases, Source + místo, nálada');
   assert.equal(await btn.getAttribute('aria-expanded'), 'false', 'collapsed by default');
   await btn.click();
   const list = await must(otherList(page), 'list Other properties');
   const text = await list.innerText();
-  const pos = ['Created', 'Modified', 'místo', 'nálada'].map((l) => text.indexOf(l));
+  const pos = ['Aliases', 'Source', 'místo', 'nálada'].map((l) => text.indexOf(l));
   assert.ok(pos.every((p) => p >= 0), `all listed: ${text}`);
-  assert.deepEqual([...pos].sort((a, b) => a - b), pos, 'Created, Modified, then the other keys in file order');
-  for (const l of ['Created', 'Modified']) {
-    assert.equal(await list.getByRole('textbox', { name: l }).count(), 0, `${l} stays read-only (D-160)`);
+  assert.deepEqual([...pos].sort((a, b) => a - b), pos, 'Aliases, Source, then the other keys in file order');
+  for (const l of ['Aliases', 'Source']) {
+    assert.equal(await list.getByRole('textbox', { name: l, exact: true }).count(), 1, `${l} keeps its control there`);
   }
-  assert.ok(/2026/.test(text.slice(pos[0], pos[2])), 'their values are shown');
+  assert.equal(await valueOf(list.getByRole('textbox', { name: 'Source', exact: true })), 'Kniha výletů', 'its value is shown');
   assert.deepEqual(await nonReadCalls(core), [], 'nothing is written by opening');
 });
 
@@ -312,13 +313,15 @@ test('fr_edt_07_ac20_no_description_on_objects', async ({ page }) => {
   await must(props(page).getByRole('textbox', { name: 'Source', exact: true }), 'the panel (Source row)');
   assert.equal(await page.getByRole('textbox', { name: 'Description', exact: true }).count(), 0, 'no Description field');
   assert.equal(await main(page).getByText('Krátké shrnutí.').count(), 0, 'no description subtitle');
-  // Tab from the title goes to the first value control of the panel.
+  // Tab from the title goes to the tags row (note-header.md FR-TYP-08 AC-20), then to the first value control of the panel.
   const title = await must(page.getByRole('textbox', { name: 'Title', exact: true }), 'Title');
   await title.click();
   await page.keyboard.press('End');
   await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => (document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.textContent ?? '').trim()), 'Add tags', 'first the tags row');
+  await page.keyboard.press('Tab');
   const inPanel = await props(page).evaluate((r) => !!document.activeElement && r.contains(document.activeElement));
-  assert.equal(inPanel, true, 'focus in the Properties panel after Tab from the title');
+  assert.equal(inPanel, true, 'focus in the Properties panel after the tags row');
   // Other properties: místo, nálada; never description.
   const btn = await must(otherProps(page), 'Other properties (n)');
   assert.equal((await btn.innerText()).trim(), 'Other properties (2)', 'description not counted');
@@ -335,7 +338,7 @@ test('fr_edt_07_ac20_no_description_on_objects', async ({ page }) => {
 test('fr_edt_07_ac21_no_other_properties_button_when_there_are_none', async ({ page }) => {
   await openTypes(page, P.dvaTypy);
   const region = await must(props(page), 'region Properties');
-  assert.ok(await seen(region.getByText('Created', { exact: true }), 2000), 'the panel rows are shown');
+  assert.ok(await seen(region.getByText('Source', { exact: true }), 2000), 'the panel rows are shown');
   await sleep(300);
   assert.equal(await page.getByRole('button', { name: /^Other properties/ }).count(), 0, 'Dva typy: no Other properties button');
   await openTypes(page, P.porada);

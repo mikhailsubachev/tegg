@@ -30,6 +30,18 @@ export function formatDate(date: string, setting?: DateTimeSetting): string {
   return new Intl.DateTimeFormat(locale(), { dateStyle: 'medium', timeZone: 'UTC' }).format(at);
 }
 
+/** The time of an instant in `zone` by the `time` choice. */
+export function formatTime(ms: number, setting?: DateTimeSetting, zone?: string): string {
+  const s = setting ?? REGION_SETTING;
+  const hour12 = s.time === '12' ? true : s.time === '24' ? false : undefined;
+  return new Intl.DateTimeFormat(hour12 === true ? 'en-US' : hour12 === false ? 'en-GB' : locale(), {
+    hour: hour12 === false ? '2-digit' : 'numeric',
+    minute: '2-digit',
+    timeZone: zone,
+    ...(hour12 === undefined ? {} : { hour12 }),
+  }).format(ms);
+}
+
 /** An ISO 8601 date-time → date and time text in `zone` (D-104) by the `date` and `time` choices. */
 export function formatDateTime(instant: string, setting?: DateTimeSetting, zone?: string): string {
   const ms = Date.parse(instant);
@@ -43,13 +55,7 @@ export function formatDateTime(instant: string, setting?: DateTimeSetting, zone?
   const parts = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: tz }).formatToParts(ms);
   const get = (t: string) => parts.find((x) => x.type === t)?.value ?? '';
   const day = formatDate(`${get('year')}-${get('month')}-${get('day')}`, s);
-  const time = new Intl.DateTimeFormat(hour12 === true ? 'en-US' : hour12 === false ? 'en-GB' : locale(), {
-    hour: hour12 === false ? '2-digit' : 'numeric',
-    minute: '2-digit',
-    timeZone: tz,
-    ...(hour12 === undefined ? {} : { hour12 }),
-  }).format(ms);
-  return `${day} ${time}`;
+  return `${day} ${formatTime(ms, s, zone)}`;
 }
 
 /** The first day of the week, ISO weekday (1 = Monday … 7 = Sunday): the `week` choice or the region's (D-329). */

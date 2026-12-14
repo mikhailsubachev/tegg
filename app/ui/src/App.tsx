@@ -130,6 +130,7 @@ import { syncEvents, syncIpc } from './ipc/sync';
 import { installTestHooks, nativeState, onNative, syncWindow } from './phone/native';
 import { phoneRouteOffered } from './phone/routes';
 import { PhoneGraphPage, graphHooks, type PhoneGraphNav } from './phone/PhoneGraphPage';
+import { NOTE_DATES_ID, noteDateEntries } from './types/NoteDatesLines';
 import { noteTabHooks, type PhoneTabsHost } from './phone/NoteTabs.tsx';
 import { commitFocusedProperty, focusBlockingAlert, setHistoryBack } from './phone/back';
 import { NOTE_TAB_COMMANDS } from './phone/noteTabs';
@@ -2003,6 +2004,7 @@ export function App() {
         </div>
       );
     }
+    const phoneDates = phoneMore ? noteDateEntries(noteApi.current?.dates?.() ?? null) : []; // FR-TYP-08 AC-19
     return withImport(
       <div className="app phone">
         <PhoneFrame
@@ -2029,7 +2031,7 @@ export function App() {
             <>
               {/* fit: inside the screen and the insets (android-phone §8; bug 195). */}
               {phoneMore && (
-                <PopupMenu label={t('phone.more')} anchor={phoneMore} fit onClose={() => setPhoneMore(null)} entries={[
+                <PopupMenu label={t('phone.more')} describedBy={phoneDates.length ? NOTE_DATES_ID : undefined} anchor={phoneMore} fit onClose={() => setPhoneMore(null)} entries={[
                   // Slice AND-6 (§6, D-3063): no Properties item (the tab); the source view is shown on the Note tab.
                   { kind: 'item', key: 'source', command: 'note.toggleSource', content: <span className="menu-title">{t(sourceShown() ? 'phone.showFormatted' : 'phone.showSource')}</span>,
                     onChoose: () => { setPhoneMore(null); noteTabHooks.command?.('phone.tab.note'); actions.toggleSource(); } },
@@ -2050,6 +2052,7 @@ export function App() {
                     }
                     return out;
                   })(),
+                  ...phoneDates,
                 ]} />
               )}
               {calendar && <Calendar selected={calendar.selected} anchor={calendar.anchor} onChoose={calendar.onChoose}

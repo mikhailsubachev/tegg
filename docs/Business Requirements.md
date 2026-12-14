@@ -386,6 +386,8 @@
 | v1.455  | 2026-12-13 | The SM-1 speed test's Daily Notes have dates: D-3192 |
 | v1.480  | 2026-12-13 | Slice NH plan accepted (`docs/plans/nh-note-header-plan.md`: tags under the title, Created and Modified in `⋯`, optional Aliases and Source, phone fixes): AP-2620…AP-2627 → D-3300…D-3307. v1.456…v1.479 are left to slice SM |
 | v1.481  | 2026-12-14 | Slice NH part two (tags under the title, dates in `⋯`): the owner's answers on removing a tag, the `#` sign and empty days → D-3308…D-3310; ACs `docs/acceptance/note-header.md` part two |
+| v1.482  | 2026-12-14 | Slice NH part two: on the phone a new note has no tags row until its first save → D-3311 |
+| v1.483  | 2026-12-14 | Slice NH part three: Aliases and Source are regular properties of a type → D-3312…D-3316 (AP-2628…AP-2632) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3081,6 +3083,12 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3308 | Removing a tag under the title (owner, 2026-12-14: "× on every chip"; slice NH) | On the phone each tag chip has a `×`. The tag and its `×` each have a 40 px tall area that never overlaps the other's; amends FR-UX-04 AC-5 for this row only. On the Mac the `×` shows on hover and on focus, and ⌫ removes the focused tag as before. |
 | D-3309 | Tags under the title keep `#` (owner, 2026-12-14: "Keep #"; slice NH) | On the Mac and the phone, as everywhere else (D-709), although the board `Main` draws them without it. |
 | D-3310 | Empty days have no tags row (owner, 2026-12-14: "Only once it has a file"; slice NH) | A Daily Note without a file shows no tags row; only typing in the day creates its file, as before. |
+| D-3311 | A new note on the phone has no tags row until it is saved (owner, 2026-12-14: "hide it until the note is saved"; slice NH) | A property change creates the file (D-522), and the phone can't change a title once the file exists (D-2503), so a tag added before the title would leave the note named `Untitled`. The Mac shows the row on an unsaved note, where a tag creates the file. Amends D-3303. |
+| D-3312 | Aliases and Source in Type settings (AP-2628, owner, 2026-12-14; slice NH part three, `docs/acceptance/note-header.md`) | Regular attributes: renamed, reordered, hidden and deleted as any other, and added with `Add property`; no button of their own. Aliases is always a list of names. Their two keys are no longer refused as reserved when a property is added to a type that doesn't have them. Amends D-223, FR-TYP-15. |
+| D-3313 | Lists that offer properties (AP-2629, owner, 2026-12-14; slice NH part three, `docs/acceptance/note-header.md`) | As for a regular property: not offered for a type without it, nor by queries across several types. |
+| D-3314 | Types the Capacities import creates (AP-2630, owner, 2026-12-14; slice NH part three, `docs/acceptance/note-header.md`) | They keep Aliases or Source when the imported notes have a value for it. Amends D-3306. |
+| D-3315 | Removing Source from Task (AP-2631, owner, 2026-12-14; slice NH part three, `docs/acceptance/note-header.md`) | Allowed, as on any type. |
+| D-3316 | `Turn into object` and `source` (AP-2632, owner, 2026-12-14; slice NH part three, `docs/acceptance/note-header.md`) | It writes `source` only when the new object's type has Source. The origin note's embed still gives the backlink. Amends D-257. |
 
 ---
 

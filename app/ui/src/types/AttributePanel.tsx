@@ -12,12 +12,13 @@ import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import type { AttributeDto, LinkTargetDto, TypeDto } from '../ipc/types';
 import { formatDate, formatDateTime } from '../read/PropertiesStrip';
+import { propIcon } from '../phone/propIcons';
 import { DISABLED_CONTROLS, showDue } from '../shell/registry';
 import { Icon, LucideIcon, typeIconName } from '../shell/Icon';
 import { CheckboxControl, MultiSelectControl, SelectControl } from './controls/ChoiceControls';
 import { joinDesc, WarnIcon, type Value } from './controls/common';
 import { DateControl, DateRangeControl, DateTimeControl } from './controls/DateControls';
-import { AliasesControl, RelationControl, TagsControl } from './controls/ListControls';
+import { AliasesControl, RelationControl } from './controls/ListControls';
 import { TextControl, type TextKind } from './controls/TextControl';
 import { linkParts } from './controls/LinkedText';
 import { panelRows, type PanelRow } from './panel';
@@ -38,13 +39,18 @@ function readOnlyReason(row: PanelRow): string {
   return t('panel.unsupported', { type: attrTypeLabel(row.attr?.type ?? '') });
 }
 
-/** Relation targets of the note's frontmatter (rows and Other properties), resolved once per change of the head. */
-
 /** Slice OC (FR-TYP-01 AC-13, FR-EDT-07 AC-22; D-2070): a property's icon before its label, hidden from the
  *  accessibility tree (the label's name stays the Name). */
 function labelIcon(attr: AttributeDto | null | undefined) {
   return attr?.resolvedIcon ? <LucideIcon icon={attr.resolvedIcon} dataIcon={attr.icon ?? attr.resolvedIcon.name} size={12} className="attr-icon" /> : null;
 }
+/** Slice NH (note-header §1.3; RA36, D-3301): every row of the phone's Properties tab starts with an icon. */
+function rowIcon(key: string, attr: AttributeDto | null | undefined) {
+  const { icon, dataIcon } = propIcon(key, attr);
+  return <span className="phone-prop-icon" data-row-icon="" aria-hidden="true"><LucideIcon icon={icon} dataIcon={dataIcon} size={18} /></span>;
+}
+
+/** Relation targets of the note's frontmatter (rows and Other properties), resolved once per change of the head. */
 export function useLinks(path: string, text: string): Map<string, LinkTargetDto> {
   const [links, setLinks] = useState<Map<string, LinkTargetDto>>(new Map());
   const targets = useMemo(() => {
@@ -68,7 +74,7 @@ export function useLinks(path: string, text: string): Map<string, LinkTargetDto>
   return links;
 }
 
-export function AttributePanel({ apiRef, text, type, types, path, editable, open = true, onToggle, otherOpen, onToggleOther, onCommit, onOpen, onOpenSource, onTag, onLeaveLast, variant, readOnlyReason: roReason, review }: {
+export function AttributePanel({ apiRef, text, type, types, path, editable, open = true, onToggle, otherOpen, onToggleOther, onCommit, onOpen, onOpenSource, onLeaveLast, variant, readOnlyReason: roReason, review }: {
   /** Slice AND-3 (android-edit §10.5, FR-EDT-07 AC-24, AC-25): the phone's `Properties` sheet: no collapse head, the
    *  read-only rows Type (a link to the type page), Title, Created and Modified, rows of at least 48 px, every control
    *  but a text input carrying `phone.prop:<key>`, Other properties shown without their button. The desktop passes
@@ -94,7 +100,6 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
   onToggleOther: () => void;
   onCommit: Commit;
   onOpen: (path: string) => void;
-  onTag: (key: string) => void;
   /** ⏎ in the last row: the body gets the focus. */
   onLeaveLast?: () => void;
 }) {
@@ -152,16 +157,12 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
         </button>
       );
     }
-    if (row.key === 'created' || row.key === 'modified') {
-      return <span className="value-text">{typeof row.raw === 'string' ? formatDateTime(row.raw) : rawText(row.raw)}</span>;
-    }
     if (a && (!a.supported || a.readOnlyReason)) {
       return <span className="raw-value" tabIndex={0} aria-description={readOnlyReason(row)} data-user-content>{rawText(row.raw)}</span>;
     }
     // Slice AND-6 (§5.2, FR-EDT-07 AC-29): a read-only note's Properties tab shows its controls aria-disabled with the reason.
     if (!editable && !(variant === 'tab' && roReason)) return <span className="value-text" data-user-content>{rawText(row.raw)}</span>;
     if (!a) {
-      if (row.key === 'tags') return <TagsControl raw={row.raw} disabled={disabled} inputRef={ref} onTag={onTag} onValue={(v) => set('tags', v)} />;
       if (row.key === 'aliases') return <AliasesControl raw={row.raw} desc={desc} disabled={disabled} inputRef={ref} onNext={next} onValue={(v) => set('aliases', v)} />;
       if (row.key === 'source') {
         // D-248, D-256: free text on every type, with links (D-257).
@@ -254,6 +255,7 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
     return (
       <ul ref={(el) => { box.current = el; }} role="list" aria-label={t('phone.properties.list')} className="attr-panel attr-panel-tab phone-properties" data-attribute-panel="">
         <li data-row="type" aria-label={t('ts.type')} className="attr-row attr-fixed">
+          {rowIcon('type', null)}
           <span className="attr-label" data-row-label="">{t('ts.type')}</span>
           <span className="attr-value" data-row-value="">
             <a href="#" className="attr-type-link" data-command={`goto.type:${type.key}`} onClick={(e) => { e.preventDefault(); queryNav()?.go({ id: 'type/<type>', param: type.key }); }}>
@@ -265,7 +267,8 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
           const emptyRequired = row.required && row.validity.state === 'empty';
           return (
             <li key={row.key} className={`attr-row ${row.required ? 'required' : ''}`} data-key={row.key} data-attribute={row.key} data-row={row.key} aria-label={row.label}>
-              <span className="attr-label" data-row-label="" data-user-content={row.attr ? '' : undefined}>{labelIcon(row.attr)}{row.label}</span>
+              {rowIcon(row.key, row.attr)}
+              <span className="attr-label" data-row-label="" data-user-content={row.attr ? '' : undefined}>{row.label}</span>
               <span className="attr-value" data-row-value="" data-overdue={row.key === 'due' && overdue ? 'true' : undefined}>
                 {rowControl(row, i)}
                 {emptyRequired && editable && <span className="required-warning"><WarnIcon />{t('panel.required')}</span>}
@@ -284,7 +287,8 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
               <ul className="other-list" aria-label={t('panel.otherList')}>
                 {model.hidden.map((row, j) => (
                   <li key={`h:${row.key}`} className={`attr-row ${row.required ? 'required' : ''}`} data-key={row.key} data-attribute={row.key} aria-label={row.label}>
-                    <span className="attr-label" data-user-content={row.attr ? '' : undefined}>{labelIcon(row.attr)}{row.label}</span>
+                    {rowIcon(row.key, row.attr)}
+                    <span className="attr-label" data-user-content={row.attr ? '' : undefined}>{row.label}</span>
                     <span className="attr-value">{rowControl(row, model.rows.length + j)}</span>
                   </li>
                 ))}
@@ -311,8 +315,8 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
             </a>
           ))}
           {fixedRow('title', t('typePage.title'), <span className="value-text" data-user-content>{rawText(data.title ?? '')}</span>)}
-          {!model.rows.some((r) => r.key === 'created') && data.created !== undefined && fixedRow('created', t('attr.created'), <span className="value-text">{stamp('created')}</span>)}
-          {!model.rows.some((r) => r.key === 'modified') && data.modified !== undefined && fixedRow('modified', t('attr.modified'), <span className="value-text">{stamp('modified')}</span>)}
+          {data.created !== undefined && fixedRow('created', t('attr.created'), <span className="value-text">{stamp('created')}</span>)}
+          {data.modified !== undefined && fixedRow('modified', t('attr.modified'), <span className="value-text">{stamp('modified')}</span>)}
         </div>
       )}
       {onToggle && variant !== 'sheet' && (
