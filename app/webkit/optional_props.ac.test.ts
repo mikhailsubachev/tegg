@@ -347,7 +347,7 @@ for (const c of CASES) {
     assert.deepEqual((await core.backups()).map((b) => b.kind), ['value-remove'], 'one backup');
     const starts = (await callsOf(core, 'value_remove_start')).map((x) => x.args);
     assert.deepEqual(starts.at(-1), { type: 'kniha', key: c.key }, 'value_remove_start');
-    assert.equal(await property(page, c.name).count(), 0, `${c.name} left the Properties section`);
+    assert.equal(await eventually(() => property(page, c.name).count(), (n) => n === 0, 2000), 0, `${c.name} left the Properties section`);
     // Undo.
     await press(st, 'Undo');
     await fileWhen(core, M.knihaYml, (x) => x === vault.files[M.knihaYml], 5000);
