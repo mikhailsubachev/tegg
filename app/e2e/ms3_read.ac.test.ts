@@ -234,6 +234,8 @@ test('fr_syn_06_ac6_read_view_tour_leaves_the_vault_untouched', { timeout: 900_0
     for (const l of labels) {
       await openBySwitcher(d, 'Odkazy');
       if (await clickLabel(d, l)) clicked++;
+      press('escape'); // an unresolved link's Create question must not lie over the next link
+      await sleep(100);
     }
     assert.ok(clicked >= labels.length - 1, `links found and activated: ${clicked}/${labels.length}`);
     // Every fixture note: open and toggle the source view on and off.

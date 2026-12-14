@@ -237,9 +237,22 @@ async function clickLabel(d: Driver, label: string): Promise<boolean> {
   await sleep(300);
   return true;
 }
+/** Clicks the first `label` that isn't scrolled under the title bar and the note's toolbar (a click there misses the text). */
+async function clickInView(d: Driver, label: string): Promise<boolean> {
+  const win = await d.$('-ios class chain:**/XCUIElementTypeWindow[1]');
+  const top = (await win.getLocation()).y + 100;
+  const q = `(label == "${label}" OR title == "${label}" OR value == "${label}")`;
+  for (const e of await d.$$(`-ios predicate string:${q}`).catch(() => [] as any[])) {
+    if (!(await e.isDisplayed().catch(() => false)) || (await e.getLocation()).y < top) continue;
+    await e.click().catch(() => {});
+    await sleep(300);
+    return true;
+  }
+  return clickLabel(d, label);
+}
 /** Puts the caret at the end of the line whose text is `text` (click, then ⌘→). */
 async function caretAtEnd(d: Driver, text: string) {
-  assert.ok(await clickLabel(d, text), `text "${text}" found`);
+  assert.ok(await clickInView(d, text), `text "${text}" found`);
   press('right', ['command']);
   await sleep(100);
 }
