@@ -98,6 +98,12 @@ pub async fn tag_delete(state: State<'_, AppState>, key: String) -> Result<JobSt
 #[cfg(desktop)]
 #[tauri::command]
 pub async fn convert_check(app: AppHandle, state: State<'_, AppState>, at_open: bool) -> Result<ConvertCheckDto, IpcError> {
+    // The real-app tests' older fixtures would all show the question, which blocks the window behind it. As the tidy job
+    // (D-835), it is asked at open only where a test turns it on. Without `TEGG_TEST=1` this is never read.
+    let env = |name: &str| std::env::var(name).ok();
+    if at_open && env("TEGG_TEST").as_deref() == Some("1") && env("TEGG_TEST_CONVERT_ASK").as_deref() != Some("1") {
+        return Ok(ConvertCheckDto { notes: 0, templates: 0, ask: false });
+    }
     let core = core(&state)?;
     tauri::async_runtime::spawn_blocking(move || {
         let wanted = || app.state::<AppState>().core.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|c| Arc::ptr_eq(c, &core));
