@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.459, for review                                            |
+| **Document status** | Draft v1.461, for review                                            |
 | **Date**            | 2026-12-08                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -389,6 +389,7 @@
 | v1.458  | 2026-12-13 | Slices SM-2 and SM-3 simplified, as the vault conversion covers old notes: D-3205…D-3208; slice GD (FR-FMT-13) cancelled |
 | v1.459  | 2026-12-13 | Slices SM-2 and SM-3: red-test readings and test changes, D-3209…D-3215 |
 | v1.460  | 2026-12-14 | Slices SM-2 and SM-3: build points D-3216…D-3228, four test corrections D-3229 (D-3216 amends D-553 and D-603, D-3224 amends D-765) |
+| v1.461  | 2026-12-14 | D-3230: real-app tests start with slice SM-3's conversion question off |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3110,6 +3111,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3227 | A link to a heading of the same note in text for a note without a file name yet (build point; slices SM-2 and SM-3) | `[[#Plan]]` in a template, a capture or a text being converted to an object stays `[[#Plan]]`: the new note's file name isn't known yet, and the standard form needs it. Amends D-3201. |
 | D-3228 | A link inside a heading (build point; slices SM-2 and SM-3) | `[[Note#my-task]]` finds a heading by its text. A link in a heading therefore keeps its old form when the standard one would show another text, such as a title that differs from the file name. |
 | D-3229 | Four corrections to AC tests (owner, 2026-12-14: "Accept all"; slices SM-2 and SM-3) | (1) Text turned into a task links to another task in `Tasks/` with `./`, not `../Tasks/` (AC-24). (2) The speed test loads the text engine before it counts the notes (AC-36, D-3223). (3) The five tests with exact command lists allow `capture_links` (D-3216). (4) The import test reads its expected files in the new header layout (AC-27). |
+| D-3230 | The conversion question in real-app tests (owner, 2026-12-14: "Approve"; slice SM-3) | With `TEGG_TEST=1` the app's own check at vault open (FR-FMT-14 AC-28) finds nothing unless `TEGG_TEST_CONVERT_ASK=1` is set too, as the tidy job in D-835. The older fixtures have old forms, so the question opened in nearly every real-app test and blocked the window behind it. `app/e2e/convert_question.ac.test.ts` turns it on and checks it. Without `TEGG_TEST=1` the variable is never read; `Convert notes to standard Markdown…` from the palette works in tests as always. |
 
 ---
 
