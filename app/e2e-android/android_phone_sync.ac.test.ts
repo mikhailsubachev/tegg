@@ -160,8 +160,10 @@ test('fr_syn_03_ac38_external_changes_on_the_phone', async () => {
   const vault = pushPhone();
   const { v } = await launchPhone(vault, { TEGG_ROUTE: 'note/Pages/Dlouhá poznámka.md' }, views);
   await titleIs(v, 'Dlouhá poznámka');
-  await v.eval(`(() => { const m = [...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0); const h = [...m.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((x) => x.innerText.trim() === 'Druhá kapitola'); m.scrollTop += h.getBoundingClientRect().top - m.getBoundingClientRect().top; return true; })()`);
-  const first = () => v.eval<string>(`(() => { const m = [...document.querySelectorAll('main')].find((e) => e.getClientRects().length > 0); const t = m.getBoundingClientRect().top; const b = [...m.querySelectorAll('p, h1, h2, h3, h4, h5, h6')].find((x) => x.getBoundingClientRect().bottom > t + 2); return b ? b.innerText.trim().slice(0, 30) : ''; })()`);
+  // Slice AND-6: the Note tab's panel scrolls, not `main`.
+  const scrolled = await v.eval<number>(`(() => { const m = document.querySelector('section[data-note-panel="note"]'); const h = [...m.querySelectorAll('h1, h2, h3, h4, h5, h6')].find((x) => x.innerText.trim() === 'Druhá kapitola'); m.scrollTop += h.getBoundingClientRect().top - m.getBoundingClientRect().top; return m.scrollTop; })()`);
+  assert.ok(scrolled > 0, 'setup: the note is scrolled');
+  const first = () => v.eval<string>(`(() => { const m = document.querySelector('section[data-note-panel="note"]'); const t = m.getBoundingClientRect().top; const b = [...m.querySelectorAll('p, h1, h2, h3, h4, h5, h6')].find((x) => x.getBoundingClientRect().bottom > t + 2); return b ? b.innerText.trim().slice(0, 30) : ''; })()`);
   const p = `${vault}/Pages/Dlouhá poznámka.md`;
   syncWrite(p, `${sh(`cat ${quote(p)}`)}\nPřipsáno na Macu: žluťoučký kůň.\n`);
   const shown = await eventually(() => v.eval<boolean>(`document.querySelector('main').innerText.includes('Připsáno na Macu')`), (x) => x, 2000, 100);

@@ -53,3 +53,12 @@ Open: F5, deleting a property from Page counts notes without a `type:` line, but
 - 44 failures also happen at fab3f058, before this slice (one run there by another session), so this run can't confirm those areas: mainly the Tasks page, capture settings and hotkeys, views on type pages, and moving objects between types.
 - 3 came from the shorter note header: fixed click and drop positions in `fr_syn_06_ac6`, `fr_emb_03_ac9` and `fr_att_01_ac2`. The tests were corrected (0444c2a1, owner-approved) and pass; no app bug.
 - Found on the way, older than this slice: a broken link's Create question stays open when the note is left by keyboard. Proposed as its own task.
+
+## Android tests on the emulator (LA)
+
+2026-12-14, 16 files (the nightly ones not included), code of 3bc540ec: 135 of 140 passed.
+
+- `fr_ux_04_ac4` failed once, then passed 3 of 3.
+- `fr_syn_06_ac69`, `fr_syn_03_ac51`, `fr_syn_06_ac65` and `fr_syn_03_ac38` failed every time, also on a test APK of 2026-12-13 without this slice. The tests were stale since slice AND-6 or never typed their text; corrected (owner-approved), no app bug.
+- `fr_syn_06_ac69` (T1): a scripted tab click could overtake the text the test keyboard had just sent. With a real touch the text was in the file in 15 of 15 runs, also after `kill -9`.
+- The phone's Properties tab with and without Aliases and Source was looked at in light and dark: fine.
