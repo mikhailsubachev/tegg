@@ -105,7 +105,7 @@ export function embedsVault(edit?: (files: Record<string, string>) => void): Fak
   return v;
 }
 export const original = (path: string) => embedsVault().files[nfc(path)];
-export const idOf = (text: string | undefined) => /^id: (\S+)$/m.exec(text ?? '')?.[1] ?? null;
+export const idOf = (text: string | undefined) => /^id: (\S+)(?: {2})?$/m.exec(text ?? '')?.[1] ?? null;
 export function swap(text: string | undefined, from: string, to: string): string {
   assert.ok(text !== undefined && text.includes(from), `fixture text contains ${JSON.stringify(from)}`);
   return text!.replace(from, to);

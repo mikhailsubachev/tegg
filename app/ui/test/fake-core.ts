@@ -614,7 +614,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     // 5B (ms5-capture §2.2, §5, §7.1): read-only, or machine-local only (never a vault write).
     'vault_settings', 'vault_reveal', 'shell_settings', 'shell_settings_set', 'hotkeys', 'hotkeys_retry', 'inbox_list', 'inbox_count', 'index_versions',
     'capture_open', 'capture_context', 'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get',
-    'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', // v0.52 (ms5-capture §16.1, D-603): read-only suggestions
+    'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_links', // v0.52 (ms5-capture §16.1, D-603): read-only suggestions
     'trash_list', 'media_pick', 'media_open', 'media_reveal', // 6A (ms6-trash-media §4): read-only / a dialog / the shell opens a file
     'tag_objects', 'index_tagged_objects', 'tag_usage', 'tag_new_path', 'job_plan', 'backup_reveal', // 4D-lite (ms4-tags §3, §4.4, §5.2): read-only
     'graph_neighbourhood', // G1 (v1-graph §2): read-only, no recency
@@ -2722,7 +2722,11 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
           const name = x.staged.find((s0: any) => s0.token === tk)?.name ?? tk;
           if (b64 === undefined) throw err('Io', `fake: no staged file ${tk}`);
           const added: any = await addMedia({ b64, name, owner: plan.path, ownerTitle: title || null, date: isoLocal(Date.now()).slice(0, 10) });
-          embeds.push(`![[${added.embed}]]`);
+          // Slice SM-2: `tegg_format::standard::media_link`.
+          const depth = String(plan.path).split('/').length - 1;
+          const enc = String(added.file).replace(/[\x00-\x20()[\]<>%#?\\"]/g, (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+          const pdf = /\.pdf$/i.test(added.file);
+          embeds.push(`${pdf ? '' : '!'}[${pdf ? String(added.file).split('/').pop() : added.title}](${depth ? '../'.repeat(depth) : './'}${enc})`);
         }
         text = [text.replace(/\n+$/, ''), ...embeds].filter((part) => part !== '').join('\n\n') + '\n';
         x.staged = [];
@@ -2745,6 +2749,11 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
         link: (stems[stemOf(x.path)] ?? 0) > 1 ? String(x.path).replace(/\.md$/, '') : String(x.path).split('/').pop()!.replace(/\.md$/, ''),
         title: x.title, type: x.type, alias: x.matched_alias ?? null,
       }));
+    },
+    // Slice SM-2 (standard-markdown-writing §4): `link_resolve` for the links of a capture being saved.
+    capture_links: async (a) => {
+      if (!state.vault) throw err('NoVault', 'fake: no vault');
+      return ((await handlers.link_resolve(a)) as any[]).map((r) => ({ target: r.target, kind: r.kind, path: r.path, title: r.title }));
     },
     // 6A (ms6-trash-media §5): stages files in the page's memory, never the vault; reads no vault file.
     capture_media_add: async (a) => {

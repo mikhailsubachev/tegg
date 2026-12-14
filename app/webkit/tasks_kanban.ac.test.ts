@@ -247,14 +247,14 @@ test('fr_tsk_05_ac11_new_task_in_a_column', async ({ page }) => {
   await page.keyboard.type('Zalít zahradu');
   await page.keyboard.press('Enter');
   const t = await fileWhen(core, 'Tasks/Zalít zahradu.md', (x) => x !== undefined);
-  assert.ok(t && /^status: Waiting$/m.test(t) && !/^due:/m.test(t), `status: Waiting, no due: ${t}`);
+  assert.ok(t && /^status: Waiting {2}$/m.test(t) && !/^due:/m.test(t), `status: Waiting, no due: ${t}`);
   await gotoKanban(page, 'Tag');
   await click(column(page, '#doma').getByRole('button', { name: 'New Task in doma', exact: true }), 'New Task in doma');
   await mustBeDraft(page, 'New Task in doma');
   await page.keyboard.type('Vynést koš');
   await page.keyboard.press('Enter');
   const t2 = await fileWhen(core, 'Tasks/Vynést koš.md', (x) => x !== undefined);
-  assert.ok(t2 && /^tags: \[doma\]$/m.test(t2), `tags: [doma]: ${t2}`);
+  assert.ok(t2 && /^tags: \[doma\] {2}$/m.test(t2), `tags: [doma]: ${t2}`);
   await gotoKanban(page, 'Tag');
   const n = (await core.writesTo()).length;
   await click(column(page, '#doma').getByRole('button', { name: 'New Task in doma', exact: true }), 'New Task in doma again');

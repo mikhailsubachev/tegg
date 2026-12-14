@@ -16,7 +16,7 @@ import {
 
 test.use({ timezoneId: 'Europe/Prague' });
 
-const W2 = ['* Kořen\n    * Větev s odsazením čtyř mezer\n* Druhý', '> [!mindmap]\n> * Kořen\n>     * Větev s odsazením čtyř mezer\n> * Druhý'];
+const W2 = ['* Kořen\n    * Větev s odsazením čtyř mezer\n* Druhý', '**Mindmap**\n\n* Kořen\n    * Větev s odsazením čtyř mezer\n* Druhý'];
 const W6 = ['> [!mindmap] Titulek mapy\n> * Kořen\n>     * Větev', 'Titulek mapy\n\n* Kořen\n    * Větev'];
 
 /** Waits until the file holds `want` (modified aside) and the save state reads Saved; returns the text. */
@@ -45,14 +45,14 @@ test('fr_mmp_01_ac1_slash_mindmap_inserts_a_list_view_block', async ({ page }) =
   assert.deepEqual([c.inBody, c.text], [true, ''], 'the caret in its single empty item');
   assert.ok(await seen(fig.getByText('Type the central topic').first(), 1000), 'the empty item shows "Type the central topic"');
   const orig = original(MM.prazdna);
-  await savedAs(page, core, MM.prazdna, orig + '> [!mindmap]\n');
-  assert.equal(noModified(await fileText(core, MM.prazdna)), noModified(orig + '> [!mindmap]\n'), 'W1');
+  await savedAs(page, core, MM.prazdna, orig + '**Mindmap**\n\n-\n');
+  assert.equal(noModified(await fileText(core, MM.prazdna)), noModified(orig + '**Mindmap**\n\n-\n'), 'W1');
   await page.keyboard.type('Výlet do Brna');
-  assert.equal(noModified(await savedAs(page, core, MM.prazdna, orig + '> [!mindmap]\n> - Výlet do Brna\n')), noModified(orig + '> [!mindmap]\n> - Výlet do Brna\n'), 'W1a');
+  assert.equal(noModified(await savedAs(page, core, MM.prazdna, orig + '**Mindmap**\n\n- Výlet do Brna\n')), noModified(orig + '**Mindmap**\n\n- Výlet do Brna\n'), 'W1a');
   await page.keyboard.press('Enter');
   await page.keyboard.press('Tab');
   await page.keyboard.type('Doprava');
-  const w1b = orig + '> [!mindmap]\n> - Výlet do Brna\n>   - Doprava\n';
+  const w1b = orig + '**Mindmap**\n\n- Výlet do Brna\n  - Doprava\n';
   assert.equal(noModified(await savedAs(page, core, MM.prazdna, w1b)), noModified(w1b), 'W1b');
   const names = await namesWhen(fig, (n) => n.join() === 'Výlet do Brna,Doprava', 1000);
   assert.deepEqual(names, ['Výlet do Brna', 'Doprava'], 'the map below the list shows Výlet do Brna › Doprava');
@@ -65,7 +65,7 @@ test('fr_mmp_01_ac1_slash_mindmap_after_text_goes_after_the_paragraph', async ({
   await must(slashMenu(page), 'listbox "Insert block"');
   await page.keyboard.press('Enter');
   await needFigure(page, null);
-  const want = original(MM.prazdna) + 'Text\n\n> [!mindmap]\n';
+  const want = original(MM.prazdna) + 'Text\n\n**Mindmap**\n\n-\n';
   assert.equal(noModified(await savedAs(page, core, MM.prazdna, want)), noModified(want), '`/mindmap` removed, the block after the paragraph');
 });
 
@@ -74,7 +74,7 @@ test('fr_mmp_01_ac1_slash_mindmap_after_text_goes_after_the_paragraph', async ({
 test('fr_mmp_01_ac2_turn_into_mindmap_wraps_lists_w2_w3', async ({ page }) => {
   for (const [after, before, wrapped, kids] of [
     ['Druhý', W2[0], W2[1], ['Převody', 'Kořen', 'Větev s odsazením čtyř mezer', 'Druhý']],
-    ['Druhý krok', '1) První krok\n2) Druhý krok', '> [!mindmap]\n> 1) První krok\n> 2) Druhý krok', ['Převody', 'První krok', 'Druhý krok']],
+    ['Druhý krok', '1) První krok\n2) Druhý krok', '**Mindmap**\n\n1) První krok\n2) Druhý krok', ['Převody', 'První krok', 'Druhý krok']],
   ] as const) {
     const core = await openMm(page, MM.prevody);
     await mustCaret(p(page, after), after, `end of ${after}`);
@@ -90,7 +90,7 @@ test('fr_mmp_01_ac3_turn_into_mindmap_on_text_blocks_w4_w5', async ({ page }) =>
   let core = await openMm(page, MM.prevody);
   await mustCaret(p(page, 'Úvodní odstavec.'), 'Úvodní', 'in block 1');
   await turnInto(page, 'Mindmap');
-  let want = swap(original(MM.prevody), 'Úvodní odstavec.', '> [!mindmap]\n> - Úvodní odstavec.');
+  let want = swap(original(MM.prevody), 'Úvodní odstavec.', '**Mindmap**\n\n- Úvodní odstavec.');
   assert.equal(noModified(await savedAs(page, core, MM.prevody, want)), noModified(want), 'W4');
   assert.deepEqual(await treeNames(await needFigure(page, null)), ['Úvodní odstavec.'], 'root Úvodní odstavec.');
   core = await openMm(page, MM.prevody);
@@ -99,7 +99,7 @@ test('fr_mmp_01_ac3_turn_into_mindmap_on_text_blocks_w4_w5', async ({ page }) =>
   await page.keyboard.press('Shift+ArrowDown');
   await page.keyboard.press('Shift+ArrowDown');
   await turnInto(page, 'Mindmap');
-  want = swap(original(MM.prevody), '## Nadpis jedna\n\nOdstavec dva.\n\nOdstavec tři.', '> [!mindmap]\n> - Nadpis jedna\n> - Odstavec dva.\n> - Odstavec tři.');
+  want = swap(original(MM.prevody), '## Nadpis jedna\n\nOdstavec dva.\n\nOdstavec tři.', '**Mindmap**\n\n- Nadpis jedna\n- Odstavec dva.\n- Odstavec tři.');
   assert.equal(noModified(await savedAs(page, core, MM.prevody, want)), noModified(want), 'W5: one block between the original gaps');
   assert.deepEqual(await treeNames(await needFigure(page, null)), ['Převody', 'Nadpis jedna', 'Odstavec dva.', 'Odstavec tři.'], 'root Převody, three children');
 });
@@ -255,7 +255,7 @@ test('fr_mmp_01_ac7_slash_mindmap_inside_containers_goes_after_the_top_level_blo
   await page.keyboard.type(' /mindmap');
   await must(slashMenu(page), 'slash menu in a quote');
   await page.keyboard.press('Enter');
-  const want = swap(original(MM.prevody), '> Obyčejná citace.', '> Obyčejná citace.\n\n> [!mindmap]');
+  const want = swap(original(MM.prevody), '> Obyčejná citace.', '> Obyčejná citace.\n\n**Mindmap**\n\n-');
   const t = await fileWhen(c2, MM.prevody, (x) => noModified(x) === noModified(want), 4000);
   assert.equal(noModified(t), noModified(want), 'in a quote: after the quote');
 });
@@ -355,7 +355,7 @@ test('fr_mmp_02_ac18_c_first_edit_of_hola_mapa_adds_identity', async ({ page }) 
   await mustCaret(fig.locator('li').filter({ hasText: /^Jih$/ }).last(), 'Jih', 'end of Jih');
   await page.keyboard.type(' a západ');
   const t = await fileWhen(core, MM.hola, (x) => !!x && x.includes('Jih a západ'), 4000);
-  assert.match(t ?? '', /^---\nid: [0-9A-HJKMNP-TV-Z]{26}\ntype: page\nmodified: \S+\n---\n/, 'the first-edit frontmatter (FR-FMT-02 AC-5)');
+  assert.match(t ?? '', /^---\nid: [0-9A-HJKMNP-TV-Z]{26} {2}\ntype: page {2}\nmodified: \S+ {2}\n\n---\n/, 'the first-edit frontmatter (FR-FMT-02 AC-5)');
   assert.equal((t ?? '').replace(/^---\n[\s\S]*?\n---\n/, ''), original(MM.hola).replace('> - Jih\n', '> - Jih a západ\n'), 'the original body with only that line changed');
 });
 

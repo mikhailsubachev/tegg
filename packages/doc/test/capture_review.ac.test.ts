@@ -5,6 +5,7 @@
 // Written from the AC and the contract only (D-61). The module loads inside each test (TS-I1).
 import { test } from 'vitest'
 import assert from 'node:assert/strict'
+import { sm4 } from './sm4.js'
 
 const NOW = '2026-10-14T12:00:00+02:00'
 const ID = '01JB5B0000000000000000N052'
@@ -35,24 +36,24 @@ const stamps = `created: ${NOW}\nmodified: ${NOW}\n`
 test('fr_cap_04_ac9_types_without_the_review_workflow_get_no_review_line', async () => {
   assert.equal(
     await capture(TASK, 'Zavolat kominíkovi', { values: [['priority', 'High'], ['due', { date: '2026-10-15' }], ['tags', ['doma']]] }),
-    `---\nid: ${ID}\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\npriority: High\ndue: 2026-10-15\ntags: [doma]\n${stamps}---\n`,
+    sm4(`---\nid: ${ID}\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\npriority: High\ndue: 2026-10-15\ntags: [doma]\n${stamps}---\n`),
     'Task (review off): … tags, created, modified, no review (D-604)')
   assert.equal(
     await capture(PAGE, 'Koupit dárek pro Janu', { values: [['tags', ['nákup']]], body: 'Něco do 500 Kč, viz [[Plán webu]].\n' }),
-    `---\nid: ${ID}\ntype: page\ntitle: Koupit dárek pro Janu\ntags: [nákup]\n${stamps}---\nNěco do 500 Kč, viz [[Plán webu]].\n`,
+    sm4(`---\nid: ${ID}\ntype: page\ntitle: Koupit dárek pro Janu\ntags: [nákup]\n${stamps}---\nNěco do 500 Kč, viz [[Plán webu]].\n`),
     'Page (review off): no review line')
   assert.equal(
     await capture(SCHUZKA, 'Porada o rozpočtu', { template: '---\nreview: unreviewed\n---\n' }),
-    `---\nid: ${ID}\ntype: schůzka\ntitle: Porada o rozpočtu\n${stamps}---\n`,
+    sm4(`---\nid: ${ID}\ntype: schůzka\ntitle: Porada o rozpočtu\n${stamps}---\n`),
     'Schůzka (review off): a template review key is ignored too (D-346), no review line')
 })
 
 test('fr_cap_04_ac9_review_types_keep_review_unreviewed', async () => {
   // Red guard first: a Task capture has no review line (D-604).
   assert.ok(!/^review:/m.test(await capture(TASK, 'Zavolat kominíkovi')), 'guard: a Task capture has no review line')
-  assert.equal(await capture(QUICK, 'Koupit chleba'), `---\nid: ${ID}\ntype: quick-note\ntitle: Koupit chleba\nreview: unreviewed\n${stamps}---\n`, 'Quick Note (locked): review: unreviewed')
+  assert.equal(await capture(QUICK, 'Koupit chleba'), sm4(`---\nid: ${ID}\ntype: quick-note\ntitle: Koupit chleba\nreview: unreviewed\n${stamps}---\n`), 'Quick Note (locked): review: unreviewed')
   assert.equal(
     await capture(NAPAD, 'Čajovna', { template: '---\nreview: reviewed\nhodnocení: 3\n---\n' }),
-    `---\nid: ${ID}\ntype: nápad\ntitle: Čajovna\nhodnocení: 3\nreview: unreviewed\n${stamps}---\n`,
+    sm4(`---\nid: ${ID}\ntype: nápad\ntitle: Čajovna\nhodnocení: 3\nreview: unreviewed\n${stamps}---\n`),
     'Nápad (review: true): review: unreviewed, whatever the template says')
 })

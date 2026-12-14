@@ -37,7 +37,7 @@ for (const tz of ZONES) {
     test(`fr_his_04_ac7_the_list_newest_first (${tz})`, async ({ page }) => {
       const core = await startTags(page, { route: 'tags', backups: seeded() });
       await gotoBackups(page);
-      await must(main(page).getByText('Tegg makes a backup before every change to many notes. The newest 10 are kept.', { exact: true }), 'the intro line');
+      await must(main(page).getByText('Tegg makes a backup before every change to many notes. The newest 10 are kept, and the one made before converting the vault stays until you delete it in Finder.', { exact: true }), 'the intro line');
       await must(backupsList(page), 'list "Backups"');
       const rows = await backupRows(page);
       assert.equal(rows.length, 2, `two rows: ${rows.join(' | ')}`);

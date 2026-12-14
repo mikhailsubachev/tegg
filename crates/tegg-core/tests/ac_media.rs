@@ -53,13 +53,14 @@ fn masked(t: &str) -> String {
     let mut out = Vec::new();
     for line in t.split_inclusive('\n') {
         if let Some(id) = line.strip_prefix("id: ") {
+            let end = &id[id.trim_end().len()..]; // the line's end is part of the layout (SM4)
             let id = id.trim_end();
             assert!(id.len() == 26 && id.chars().all(|c| "0123456789ABCDEFGHJKMNPQRSTVWXYZ".contains(c)), "id is a ULID: {id}");
-            out.push("id: <ULID>\n".to_string());
+            out.push(format!("id: <ULID>{end}"));
         } else if let Some(v) = line.strip_prefix("created: ").or_else(|| line.strip_prefix("modified: ")) {
             let at = chrono::DateTime::parse_from_rfc3339(v.trim_end());
             assert!(at.is_ok_and(|a| a.timestamp() == chrono::DateTime::parse_from_rfc3339(NOW).map(|n| n.timestamp()).unwrap_or(0)), "an ISO date-time with offset at now: {v}");
-            out.push(format!("{}: <now>\n", if line.starts_with("created") { "created" } else { "modified" }));
+            out.push(format!("{}: <now>{}", if line.starts_with("created") { "created" } else { "modified" }, &v[v.trim_end().len()..]));
         } else {
             out.push(line.to_string());
         }
@@ -200,7 +201,7 @@ fn fr_att_01_ac1_paste_writes_the_file_then_the_object() {
     assert_eq!(ops.iter().filter(|o| o.starts_with("create")).cloned().collect::<Vec<_>>(), vec![format!("create _attachments/{PASTED}"), "create Images/Plán zahrady 1.md".to_string()], "create-exclusive, the file first");
     assert!(!ops.iter().any(|o| o.starts_with("replace") || o.starts_with("remove")), "no replace, no remove: {ops:?}");
     assert_eq!(read(&root, &format!("_attachments/{PASTED}")), Some(fixture(PNG)), "the clipboard bytes, unchanged");
-    let want = "---\nid: <ULID>\ntype: image\ntitle: Plán zahrady 1\ncreated: <now>\nmodified: <now>\nfile: \"[[Pasted image 20261022100000.png]]\"\nmedia-type: image/png\nsize: 1234\nwidth: 64\nheight: 48\nsource: \"[[Plán zahrady]]\"\n---\n";
+    let want = "---\nid: <ULID>  \ntype: image  \ntitle: Plán zahrady 1  \ncreated: <now>  \nmodified: <now>  \nfile: \"[[Pasted image 20261022100000.png]]\"  \nmedia-type: image/png  \nsize: 1234  \nwidth: 64  \nheight: 48  \nsource: \"[[Plán zahrady]]\"  \n\n---\n";
     assert_eq!(masked(&text(&root, "Images/Plán zahrady 1.md")), want, "§3.5 bytes");
     let mut diff = changed(&before, &snap(&root));
     diff.retain(|p| !p.ends_with('/'));

@@ -63,7 +63,7 @@ export function linksVault(edit?: (files: Record<string, string>) => void): Fake
   return v;
 }
 export const original = (path: string) => linksVault().files[nfc(path)];
-export const idOf = (text: string | undefined) => /^id: (\S+)$/m.exec(text ?? '')?.[1] ?? null;
+export const idOf = (text: string | undefined) => /^id: (\S+)(?: {2})?$/m.exec(text ?? '')?.[1] ?? null;
 
 export const ui = (o: { open?: boolean; theme?: UiStateDto['theme'] } = {}): UiStateDto =>
   ({ version: 1, theme: o.theme ?? 'light', sidebarOpen: true, rightPanel: { open: o.open ?? true, tab: 'backlinks' } });

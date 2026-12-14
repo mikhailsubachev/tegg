@@ -36,7 +36,7 @@ fn bug_qa50_fr_inb_02_bulk_link_to_writes_the_d184_text_per_folder() {
     assert_eq!(changed(&before, &snapshot(&root)), want, "exactly the two items");
     let q1 = read_text(&root, Q1).unwrap_or_default();
     let p1 = read_text(&root, P1).unwrap_or_default();
-    assert!(q1.ends_with("\n\n[[Pages/Dvojník|Dvojník]]\n"), "from Quick Notes/ the stem is DQ, so the path form:\n{q1}");
-    assert!(p1.ends_with("\n\n[[Dvojník]]\n"), "from Pages/ the stem resolves to DP:\n{p1}");
+    assert!(q1.ends_with("\n\n[Dvojník](../Pages/Dvojník.md)\n"), "from Quick Notes/ the path leads to DP, not to DQ:\n{q1}");
+    assert!(p1.ends_with("\n\n[Dvojník](./Dvojník.md)\n"), "from Pages/ the path leads to DP:\n{p1}");
     assert!(q1.contains(&format!("modified: {NOW}")) && p1.contains(&format!("modified: {NOW}")), "modified set");
 }

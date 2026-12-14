@@ -244,7 +244,7 @@ pub fn odkazy_after_gama() -> String {
         .replace("![[Alfa#Úvod]]", "![[Gama#Úvod]]")
         .replace("[[Pages/Alfa]]", "[[Pages/Gama]]")
         .replace("[[Alfa.md]]", "[[Gama.md]]")
-        .replace("[Alfa](Alfa.md)", "[Alfa](./Gama.md)")
+        .replace("[Alfa](Alfa.md)", "[Gama](./Gama.md)")
         .replace("[jinak](../Pages/Alfa.md)", "[jinak](../Pages/Gama.md)")
 }
 

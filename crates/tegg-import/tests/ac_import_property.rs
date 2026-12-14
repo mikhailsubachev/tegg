@@ -71,7 +71,7 @@ fn one_export(seed: u64, notes: usize) -> Result<Vec<String>, String> {
         bad(nfc(p) == *p, format!("{p}: an NFC path"));
         bad(!stem.is_empty() && stem.len() <= 200 && !stem.contains(['\\', '/', ':', '*', '?', '"', '<', '>', '|', '#', '[', ']', '^']) && !stem.ends_with(['.', ' ']) && !stem.starts_with(['.', ' ']), format!("{p}: a valid name by FR-FMT-08"));
         bad(names.insert(p.to_lowercase()), format!("{p}: unique, compared case-insensitively"));
-        bad(wikilink_targets(&text).iter().all(|t| nfc(t) == *t), format!("{p}: NFC link targets"));
+        bad(link_targets(&text).iter().all(|t| nfc(t) == *t), format!("{p}: NFC link targets"));
         let indexed = core.object(p);
         bad(indexed.as_ref().is_some_and(|o| o.type_single && fm_get(&text, "type").as_deref() == Some(o.r#type.as_str())), format!("{p}: Tegg reads it with its type key"));
     }
@@ -82,7 +82,7 @@ fn one_export(seed: u64, notes: usize) -> Result<Vec<String>, String> {
             continue;
         };
         let text = read_text(&run.root, &from).unwrap_or_default();
-        let hit = wikilink_targets(&text).iter().any(|t| resolves(&core, &from, t).as_deref() == Some(to.as_str()));
+        let hit = link_targets(&text).iter().any(|t| resolves(&core, &from, t).as_deref() == Some(to.as_str()));
         bad(hit || l.kept_as_markdown, format!("{from}: the link {:?} resolves in the index to {to}", l.written));
     }
     // An unchanged save changes nothing (FR-FMT-07).

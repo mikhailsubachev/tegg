@@ -86,11 +86,11 @@ test('fr_fmt_07_ac1_import_note_output_round_trips_and_keeps_code', { timeout },
       assert.ok(!rest.includes('​') && !rest.includes('﻿'), `no U+200B or U+FEFF outside code. ${at}`)
       assert.ok(rest.includes('👩‍💻') === g.text.includes('👩‍💻'), `the emoji sequence keeps its ZWJ. ${at}`)
       const again = D.importScan(out)
-      const wantLinks = s.links.map((l: any) => (l.external ? l.written : l.form === 'image' ? '![[Obrázek.png]]' : null))
+      const wantLinks = s.links.map((l: any) => (l.external ? l.written : l.form === 'image' ? '![Obrázek](../_attachments/Obrázek.png)' : null))
       assert.equal(again.links.length, s.links.length, `the output has as many links as the source. ${at}`)
       again.links.forEach((l: any, k: number) => {
         if (wantLinks[k] !== null) assert.equal(l.written, wantLinks[k], `link ${k}. ${at}`)
-        else assert.ok(l.form === 'wikilink' && l.target === 'Cíl', `link ${k} is a wikilink to Cíl: ${l.written}. ${at}`)
+        else assert.ok(l.form === 'markdown' && l.written === `[${s.links[k].text.normalize('NFC')}](./Cíl.md)`, `link ${k} is a standard link to Cíl with the source's text: ${l.written}. ${at}`)
       })
     }
   }

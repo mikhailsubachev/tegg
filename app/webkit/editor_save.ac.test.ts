@@ -619,7 +619,7 @@ test('fr_fmt_02_ac5_first_edit_of_a_file_without_id', async ({ page }) => {
   await caretIn(page, 1);
   await page.keyboard.type(' Doplněno.');
   const t = await saved(page, core, E.bez);
-  const m = /^---\nid: ([0-9A-HJKMNP-TV-Z]{26})\ntype: page\nmodified: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d\n---\n/.exec(t);
+  const m = /^---\nid: ([0-9A-HJKMNP-TV-Z]{26}) {2}\ntype: page {2}\nmodified: \d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d {2}\n\n---\n/.exec(t);
   assert.ok(m, `id, type: page, modified only: ${JSON.stringify(t.slice(0, 120))}`);
   assert.equal(t.slice(m![0].length), original(E.bez).replace('jen text.', 'jen text. Doplněno.'), 'original body with the edit');
   await page.keyboard.type(' Znovu.');
@@ -872,7 +872,8 @@ test('fr_ux_03_ac14_writing_by_keyboard_only', async ({ page }) => {
   const types: string[] = [];
   const walk = (n: any) => { types.push(n.type); (n.children ?? []).forEach(walk); };
   walk(tr.children[1]);
-  for (const ty of ['wikiLink', 'tag', 'strong']) assert.ok(types.includes(ty), `paragraph contains ${ty}`);
+  for (const ty of ['link', 'tag', 'strong']) assert.ok(types.includes(ty), `paragraph contains ${ty}`);
+  assert.ok(body.includes('[Cíl](../Pages/Cíl.md)'), 'the link to Cíl');
   assert.equal(tr.children[2].children[0].checked, true, 'checked checklist item');
   assert.deepEqual(await page.evaluate(() => (window as any).__pointerEvents ?? 0), 0, 'no pointer events');
 });

@@ -137,7 +137,7 @@
       "body": "# Deník 14. 10. 2026\n\nVčera: [[2026-10-13]] · Zítra: [[2026-10-15]] · Dnes: 2026-10-14 · {{time}}\n\n## Poznámky\n",
       "id": "01JB4B0000000000000000N001",
       "now": "2026-10-14T12:00:00+02:00",
-      "text": "---\nid: 01JB4B0000000000000000N001\ntype: daily-note\ntitle: \"2026-10-14\"\ndate: 2026-10-14\ntags: [deník]\nreview: unreviewed\ncreated: 2026-10-14T12:00:00+02:00\nmodified: 2026-10-14T12:00:00+02:00\n---\n# Deník 14. 10. 2026\n\nVčera: [[2026-10-13]] · Zítra: [[2026-10-15]] · Dnes: 2026-10-14 · {{time}}\n\n## Poznámky\n"
+      "text": "---\nid: 01JB4B0000000000000000N001  \ntype: daily-note  \ntitle: \"2026-10-14\"  \ndate: 2026-10-14  \ntags: [deník]  \nreview: unreviewed  \ncreated: 2026-10-14T12:00:00+02:00  \nmodified: 2026-10-14T12:00:00+02:00  \n\n---\n# Deník 14. 10. 2026\n\nVčera: [[2026-10-13]] · Zítra: [[2026-10-15]] · Dnes: 2026-10-14 · {{time}}\n\n## Poznámky\n"
     },
     {
       "name": "no template, 14 Oct, Los Angeles",
@@ -146,7 +146,7 @@
       "body": "",
       "id": "01JB4B0000000000000000N002",
       "now": "2026-10-14T03:00:00-07:00",
-      "text": "---\nid: 01JB4B0000000000000000N002\ntype: daily-note\ntitle: \"2026-10-14\"\ndate: 2026-10-14\nreview: unreviewed\ncreated: 2026-10-14T03:00:00-07:00\nmodified: 2026-10-14T03:00:00-07:00\n---\n"
+      "text": "---\nid: 01JB4B0000000000000000N002  \ntype: daily-note  \ntitle: \"2026-10-14\"  \ndate: 2026-10-14  \nreview: unreviewed  \ncreated: 2026-10-14T03:00:00-07:00  \nmodified: 2026-10-14T03:00:00-07:00  \n\n---\n"
     },
     {
       "name": "draft placeholders, 16 Oct",
@@ -160,7 +160,7 @@
       "body": "# Deník 16. 10. 2026\n\nVčera: [[2026-10-15]] · Zítra: [[2026-10-17]] · Dnes: 2026-10-16 · {{time}}\n\n## Poznámky\n",
       "id": "{{id}}",
       "now": "{{now}}",
-      "text": "---\nid: {{id}}\ntype: daily-note\ntitle: \"2026-10-16\"\ndate: 2026-10-16\ntags: [deník]\nreview: unreviewed\ncreated: {{now}}\nmodified: {{now}}\n---\n# Deník 16. 10. 2026\n\nVčera: [[2026-10-15]] · Zítra: [[2026-10-17]] · Dnes: 2026-10-16 · {{time}}\n\n## Poznámky\n"
+      "text": "---\nid: {{id}}  \ntype: daily-note  \ntitle: \"2026-10-16\"  \ndate: 2026-10-16  \ntags: [deník]  \nreview: unreviewed  \ncreated: {{now}}  \nmodified: {{now}}  \n\n---\n# Deník 16. 10. 2026\n\nVčera: [[2026-10-15]] · Zítra: [[2026-10-17]] · Dnes: 2026-10-16 · {{time}}\n\n## Poznámky\n"
     }
   ]
 }

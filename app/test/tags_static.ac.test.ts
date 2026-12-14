@@ -19,10 +19,10 @@ function fields(ts: string, name: string): Record<string, string> | null {
 test('fr_tag_05_ac8_capture_window_reads_name_and_colour_only', () => {
   const cap = JSON.parse(read('src-tauri/capabilities/capture.json'));
   assert.deepEqual([...cap.permissions].sort(), [
-    'allow-capture-context', 'allow-capture-create', 'allow-capture-draft-get', 'allow-capture-draft-set', 'allow-capture-hide',
+    'allow-capture-context', 'allow-capture-create', 'allow-capture-draft-get', 'allow-capture-draft-set', 'allow-capture-hide', 'allow-capture-links',
     'allow-capture-media-add', 'allow-capture-open-main', 'allow-capture-ready', 'allow-capture-resize', 'allow-capture-saved-hover', 'allow-capture-saved-show',
     'allow-capture-suggest', 'core:event:allow-listen', 'core:event:allow-unlisten', 'core:window:allow-start-dragging',
-  ], 'the capture capability gains no read (no index_tags, tag_objects, note_read)');
+  ], 'the capture capability gains no read but capture_links, paths and titles of link targets (D-3216; no index_tags, tag_objects, note_read)');
   const ts = read('ui/src/ipc/types.ts');
   assert.deepEqual(fields(ts, 'CaptureTagDto'), { name: 'string', color: 'string | null' }, 'CaptureTagDto is { name, color } and nothing else');
   assert.equal(fields(ts, 'CaptureContextDto')?.tags, 'Array<CaptureTagDto>', 'capture_context answers CaptureTagDto[] (was string[])');

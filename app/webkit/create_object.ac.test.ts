@@ -12,6 +12,7 @@ import {
   P, callsOf, eventually, gotoTypePage, main, must, openTypes, props, runCommand, sleep, typeFile, typesVault, swap, dialog,
 } from './types-helpers';
 import { goToQuery, searchCreateButton } from './helpers'; // D-1345: the Search page's results and create buttons (D-1340)
+import { sm4Layout } from './standard-expect-helpers';
 
 const NOW = '2026-10-14T10:00:00+02:00';
 test.use({ timezoneId: 'Europe/Prague' });
@@ -29,7 +30,7 @@ async function created(core: Core): Promise<{ type: string; title: string; text:
   assert.equal(typeof a.type, 'string', 'note_create(type, title, text) (§14.3)');
   return { type: a.type, title: a.title, text: a.text, path: String(last.result ?? '') };
 }
-const mask = (t: string) => t.replace(/^id: \S+$/m, 'id: <id>');
+const mask = (t: string) => t.replace(/^id: \S+/m, 'id: <id>');
 const head = (key: string, title: string) => `---\nid: <id>\ntype: ${key}\ntitle: ${title}\n`;
 const tail = `created: ${NOW}\nmodified: ${NOW}\n---\n`;
 async function onePathCalls(core: Core, key: string) {
@@ -49,7 +50,7 @@ test('fr_typ_03_ac12_type_page_new_napad_writes_template_values_review_and_body'
   const c = await created(core);
   await onePathCalls(core, 'nápad');
   assert.equal(c.type, 'nápad');
-  assert.equal(mask(c.text), `${head('nápad', 'Nový nápad')}hodnocení: 3\nzdroj-nápadu: kniha\nreview: unreviewed\n${tail}## Proč na tom záleží\n`);
+  assert.equal(mask(c.text), sm4Layout(`${head('nápad', 'Nový nápad')}hodnocení: 3\nzdroj-nápadu: kniha\nreview: unreviewed\n${tail}## Proč na tom záleží\n`));
   assert.equal(c.path, 'Nápady/Nový nápad.md');
 });
 
@@ -59,12 +60,12 @@ test('fr_typ_03_ac12_type_page_new_projekt_and_schuzka', async ({ page }) => {
   await gotoTypePage(page, 'Projekty');
   await main(page).getByRole('button', { name: 'New Projekt', exact: true }).click();
   await createFromDraft(page, 'Nový projekt', 'draft');
-  assert.equal(mask((await created(core)).text), `${head('projekt', 'Nový projekt')}stav: Plánovaný\n${tail}`);
+  assert.equal(mask((await created(core)).text), sm4Layout(`${head('projekt', 'Nový projekt')}stav: Plánovaný\n${tail}`));
   await gotoTypePage(page, 'Schůzky');
   await main(page).getByRole('button', { name: 'New Schůzka', exact: true }).click();
   await createFromDraft(page, 'Plánování', 'draft');
   const s = await created(core);
-  assert.equal(mask(s.text), `${head('schůzka', 'Plánování')}${tail}`, 'only identity keys, empty body, no review (FR-TYP-12 AC-3)');
+  assert.equal(mask(s.text), sm4Layout(`${head('schůzka', 'Plánování')}${tail}`), 'only identity keys, empty body, no review (FR-TYP-12 AC-3)');
 });
 
 test('fr_typ_03_ac12_cmd_n_creates_the_default_type_quick_note_unreviewed', async ({ page }) => {
@@ -74,7 +75,7 @@ test('fr_typ_03_ac12_cmd_n_creates_the_default_type_quick_note_unreviewed', asyn
   await createFromDraft(page, 'Rychlý nápad', 'draft');
   const c = await created(core);
   await onePathCalls(core, 'quick-note');
-  assert.equal(mask(c.text), `${head('quick-note', 'Rychlý nápad')}review: unreviewed\n${tail}`, 'locked → review: unreviewed');
+  assert.equal(mask(c.text), sm4Layout(`${head('quick-note', 'Rychlý nápad')}review: unreviewed\n${tail}`), 'locked → review: unreviewed');
   assert.equal(c.path, 'Quick Notes/Rychlý nápad.md');
 });
 
@@ -86,7 +87,7 @@ test('fr_typ_03_ac12_switcher_create_item_uses_the_same_path', async ({ page }) 
   await searchCreateButton(page).click(); // D-1343, D-1345: the Search page's `Create “…”` button (before it the Go to create row)
   const c = await created(core);
   await onePathCalls(core, 'quick-note');
-  assert.equal(mask(c.text), `${head('quick-note', 'Úplně nový')}review: unreviewed\n${tail}`);
+  assert.equal(mask(c.text), sm4Layout(`${head('quick-note', 'Úplně nový')}review: unreviewed\n${tail}`));
 });
 
 test('fr_typ_03_ac12_link_create_in_the_editor_uses_the_same_path', async ({ page }) => {
@@ -99,7 +100,7 @@ test('fr_typ_03_ac12_link_create_in_the_editor_uses_the_same_path', async ({ pag
   await lb.getByRole('option', { name: 'Create "Odkazovaná"', exact: true }).click();
   const c = await created(core);
   await onePathCalls(core, 'quick-note');
-  assert.equal(mask(c.text), `${head('quick-note', 'Odkazovaná')}review: unreviewed\n${tail}`);
+  assert.equal(mask(c.text), sm4Layout(`${head('quick-note', 'Odkazovaná')}review: unreviewed\n${tail}`));
   assert.equal(await mainName(page), 'Obyčejná stránka', 'no navigation');
 });
 
@@ -113,7 +114,7 @@ test('fr_typ_03_ac12_relation_create_uses_the_first_allowed_type', async ({ page
   await pick.getByRole('option', { name: 'Create "Nová stavba"', exact: true }).click();
   const c = await created(core);
   await onePathCalls(core, 'projekt');
-  assert.equal(mask(c.text), `${head('projekt', 'Nová stavba')}stav: Plánovaný\n${tail}`);
+  assert.equal(mask(c.text), sm4Layout(`${head('projekt', 'Nová stavba')}stav: Plánovaný\n${tail}`));
   assert.equal(c.path, 'Projekty/Nová stavba.md');
 });
 
@@ -126,7 +127,7 @@ test('fr_typ_03_ac12_defaults_are_written_in_schema_order', async ({ page }) => 
   await gotoTypePage(page, 'Projekty');
   await main(page).getByRole('button', { name: 'New Projekt', exact: true }).click();
   await createFromDraft(page, 'Pořadí', 'draft');
-  assert.equal(mask((await created(core)).text), `${head('projekt', 'Pořadí')}stav: Plánovaný\nweb: https://example.com\n${tail}`);
+  assert.equal(mask((await created(core)).text), sm4Layout(`${head('projekt', 'Pořadí')}stav: Plánovaný\nweb: https://example.com\n${tail}`));
 });
 
 test('fr_typ_12_ac3_turning_review_on_applies_to_new_objects_only', async ({ page }) => {
@@ -136,7 +137,7 @@ test('fr_typ_12_ac3_turning_review_on_applies_to_new_objects_only', async ({ pag
   await gotoTypePage(page, 'Schůzky');
   await main(page).getByRole('button', { name: 'New Schůzka', exact: true }).click();
   await createFromDraft(page, 'Se schválením', 'draft');
-  assert.equal(mask((await created(core)).text), `${head('schůzka', 'Se schválením')}review: unreviewed\n${tail}`);
+  assert.equal(mask((await created(core)).text), sm4Layout(`${head('schůzka', 'Se schválením')}review: unreviewed\n${tail}`));
   assert.ok(!(await core.files())[P.porada].includes('review:'), 'Porada stays without it');
 });
 

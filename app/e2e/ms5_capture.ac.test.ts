@@ -27,10 +27,10 @@ after(appiumDown);
 process.on('exit', appiumDown);
 
 // D-504: the test clock starts at TEGG_NOW and runs on, so a stamp a few seconds later is the same test minute.
-const clk = (t: string | null) => t?.replace(/^(captured|created|modified): (\d{4}-\d\d-\d\dT\d\d:\d\d):\d\d([+-]\d\d:\d\d)$/gm, (_m, k, hm, o) => `${k}: ${hm}:00${o}`) ?? null;
-const stamps = (now = NOW) => `review: unreviewed\ncreated: ${now}\nmodified: ${now}\n`; // D-595: no `captured`
+const clk = (t: string | null) => t?.replace(/^(captured|created|modified): (\d{4}-\d\d-\d\dT\d\d:\d\d):\d\d([+-]\d\d:\d\d)(?= *$)/gm, (_m, k, hm, o) => `${k}: ${hm}:00${o}`) ?? null;
+const stamps = (now = NOW) => `review: unreviewed  \ncreated: ${now}  \nmodified: ${now}  \n\n`; // D-595: no `captured`
 /** D-604: a Task capture (review workflow off) has no `review` line. */
-const plain = (now = NOW) => `created: ${now}\nmodified: ${now}\n`;
+const plain = (now = NOW) => `created: ${now}  \nmodified: ${now}  \n\n`;
 type Ctx = { base: string; vault: string; sup: string; log: string; d?: Driver };
 function fresh(name: string, o: { shell?: { showStatusItem: boolean; openAtLogin: boolean }; ui?: Record<string, unknown> } = {}): Ctx {
   const base = tmp(name);
@@ -236,7 +236,7 @@ test('fr_cap_01_ac12_a_pasted_image_is_saved_with_the_capture', { timeout: 300_0
     execFileSync('osascript', ['-e', `set the clipboard to (read (POSIX file "${png}") as «class PNGf»)`]);
     press('v', ['command']);
     press('enter', ['command']);
-    const note = await waitFile(join(c.vault, 'Quick Notes/Obrazek z menu.md'), (t) => !!t && /!\[\[Pasted image \d{14}\.png\]\]\n$/.test(t), 5000);
+    const note = await waitFile(join(c.vault, 'Quick Notes/Obrazek z menu.md'), (t) => !!t && /!\[Obrazek z menu 1\]\(\.\.\/_attachments\/Pasted%20image%20\d{14}\.png\)\n$/.test(t), 5000);
     assert.ok(note, 'the capture ends with the embed');
     const changed = changedPaths(before, tree(c.vault)).filter((p) => !p.endsWith('/'));
     assert.equal(changed.length, 3, `one capture writes the note, the Image object and the file: ${changed.join(', ')}`);
@@ -413,7 +413,7 @@ test('fr_cap_04_ac1_the_file_on_disk', { timeout: 300_000 }, async () => {
     press('enter');
     press('enter', ['command']);
     const t = await waitFile(join(c.vault, 'Quick Notes/Koupit dárek pro Janu.md'), (x) => x !== null, 3000);
-    assert.equal(clk(maskId(t)), `---\nid: <ULID>\ntype: quick-note\ntitle: Koupit dárek pro Janu\ntags: [nákup]\n${stamps()}---\nNěco do 500 Kč, viz [[Plán webu]].\n`, 'FR-CAP-04 AC-1 bytes');
+    assert.equal(clk(maskId(t)), `---\nid: <ULID>  \ntype: quick-note  \ntitle: Koupit dárek pro Janu  \ntags: [nákup]  \n${stamps()}---\nNěco do 500 Kč, viz [Plán webu](../Pages/Plán%20webu.md).\n`, 'FR-CAP-04 AC-1 bytes');
     assert.deepEqual(changedPaths(before, tree(c.vault)), ['Quick Notes/Koupit dárek pro Janu.md'], 'exactly one file');
   } finally { await cleanup(c); }
 });
@@ -582,7 +582,7 @@ test('fr_tsk_10_ac9_the_task_bytes_on_disk', { timeout: 300_000 }, async () => {
     await typeCapture('Zavolat kominíkovi tomorrow !high #doma');
     press('enter', ['command']);
     const t = await waitFile(join(c.vault, 'Tasks/Zavolat kominíkovi.md'), (x) => x !== null, 3000);
-    assert.equal(clk(maskId(t)), `---\nid: <ULID>\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\npriority: High\ndue: 2026-10-15\ntags: [doma]\n${plain()}---\n`, 'FR-TSK-10 AC-9 bytes');
+    assert.equal(clk(maskId(t)), `---\nid: <ULID>  \ntype: task  \ntitle: Zavolat kominíkovi  \nstatus: To do  \npriority: High  \ndue: 2026-10-15  \ntags: [doma]  \n${plain()}---\n`, 'FR-TSK-10 AC-9 bytes');
   } finally { await cleanup(c); }
 });
 
@@ -619,7 +619,7 @@ test('fr_vlt_05_ac2_cmd_n_and_the_hotkey_follow_default_napad', { timeout: 300_0
     paste('Nápad z klávesnice');
     press('enter');
     const t = await waitFile(join(c.vault, 'Nápady/Nápad z klávesnice.md'), (x) => x !== null, 3000);
-    for (const l of ['type: nápad', 'hodnocení: 3', 'oblast: osobní', 'review: unreviewed']) assert.ok(t?.includes(`\n${l}\n`), l);
+    for (const l of ['type: nápad', 'hodnocení: 3', 'oblast: osobní', 'review: unreviewed']) assert.ok(t?.includes(`\n${l}  \n`), l);
     await openByHotkey(d);
     assert.ok(await shown(d, 'Type: Nápad', 1000), '⌃⌥Space: Type: Nápad');
   } finally { await cleanup(c); }

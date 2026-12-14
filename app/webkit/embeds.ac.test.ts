@@ -317,7 +317,7 @@ for (const c of [{ slug: 'nova_kapitola', q: 'Nová kapitola', file: 'Quick Note
     await choose(page, `Create "${c.q}"`);
     const created = await fileWhen(core, c.file, (x) => x !== undefined, 3000);
     assert.ok(created !== undefined, `${c.file} is created`);
-    assert.match(created!, /^type: quick-note$/m, 'with the default type Quick Note');
+    assert.match(created!, /^type: quick-note {2}$/m, 'with the default type Quick Note');
     assert.equal(idOf(created) !== null, true, 'with an id');
     const t = await savedFile(page, core, M.vkladani, (x) => (x ?? '').includes(c.line));
     assert.equal(bodyOf(t), VK_WITH(c.line), `writes ${c.line}`);

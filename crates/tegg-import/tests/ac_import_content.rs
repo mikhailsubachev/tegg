@@ -45,7 +45,7 @@ fn fr_imp_14_ac1_image_object_with_its_file() {
 fn fr_imp_14_ac2_media_line_becomes_an_embed() {
     let sb = sandbox();
     let run = ok!(import_fixture(&sb, "c05-media-objects"), "import c05");
-    assert_eq!(body(&some!(read_text(&run.root, "Images/Mapa řeky.md"), "the Image object")), "\n\nMedia: ![[Mapa řeky.jpeg]]\n", "`Media: ![Image](./Media/Mapa%20%C5%99eky.jpeg)` → `![[Mapa řeky.jpeg]]`; the rest of the line stays");
+    assert_eq!(body(&some!(read_text(&run.root, "Images/Mapa řeky.md"), "the Image object")), "\n\nMedia: ![Mapa řeky](../_attachments/Mapa%20řeky.jpeg)\n", "`Media: ![Image](./Media/Mapa%20%C5%99eky.jpeg)` → the standard image with its object's title; the rest of the line stays");
     let l = some!(link(&run.plan, "Images/Mapa řeky.md", "![Image](./Media/Mapa%20%C5%99eky.jpeg)"), "the planned link");
     assert_eq!((l.outcome.clone(), l.to.as_deref(), l.target.as_str()), (LinkOutcome::Attachment, Some("_attachments/Mapa řeky.jpeg"), "./Media/Mapa řeky.jpeg"), "outcome attachment, bound to the copied file; the destination is decoded");
 }
@@ -59,7 +59,7 @@ fn fr_imp_14_ac3_generic_names_are_renamed_after_the_owning_note() {
     assert_eq!(read_bytes(&run.root, "_attachments/Whiteboard sketch 1.png"), Some(media_bytes("Images/Media/image (3).png")), "the renamed file holds the source bytes");
     assert!(!files(&run.root).contains("_attachments/image (3).png"), "no file under the generic name");
     let obj = some!(read_text(&run.root, "Images/Whiteboard sketch.md"), "the Image object, named after its title");
-    assert_eq!((fm_get(&obj, "file").as_deref(), body(&obj).as_str()), (Some("\"[[Whiteboard sketch 1.png]]\""), "\n\nMedia: ![[Whiteboard sketch 1.png]]\n"), "its `file` and its embed follow the new name");
+    assert_eq!((fm_get(&obj, "file").as_deref(), body(&obj).as_str()), (Some("\"[[Whiteboard sketch 1.png]]\""), "\n\nMedia: ![Whiteboard sketch](../_attachments/Whiteboard%20sketch%201.png)\n"), "its `file` and its embed follow the new name");
     assert!(run.plan.report.files.iter().any(|r| r.source == "Images/Media/image (3).png" && r.change == FileChange::GenericName { name: "Whiteboard sketch 1.png".into() }), "the report's Files section lists the renamed generic name");
     // An unreferenced file keeps its name, generic or not (D-77).
     assert_eq!(some!(attachment(&run, "Images/Media/Untitled (44).png"), "the unreferenced file").path.as_deref(), Some("_attachments/Untitled (44).png"), "`Untitled (44).png` has no owning note: it keeps its name");
@@ -74,7 +74,7 @@ fn fr_imp_14_ac4_missing_file_reference_is_dropped_and_reported() {
     assert_eq!((l.outcome.clone(), l.to.clone()), (LinkOutcome::MissingFile, None), "outcome `missing file`");
     let text = some!(read_text(&run.root, "PDFs/Manual.md"), "PDFs/Manual.md");
     assert!(!text.contains("Preview") && !text.contains("preview.png"), "the reference is dropped from the body");
-    assert!(body(&text).starts_with("\n\nMedia: ![[Manual.pdf]]\n"), "the rest of the body stays");
+    assert!(body(&text).starts_with("\n\nMedia: [Manual.pdf](../_attachments/Manual.pdf)\n"), "the rest of the body stays");
     assert!(run.plan.report.files.iter().any(|r| r.source == "PDFs/Manual.md" && matches!(&r.change, FileChange::DroppedReference { written, .. } if written == w)), "listed in the report's Files section");
     assert!(run.plan.report.unresolved.iter().any(|r| r.note == "PDFs/Manual.md" && r.written == w && r.reason == UnresolvedReason::MissingFile), "and as an unresolved link, reason `missing file`");
     assert!(!files(&run.root).iter().any(|p| p.contains("preview")), "no file is invented for it");
@@ -93,7 +93,7 @@ fn fr_imp_14_ac6_unreferenced_media_is_imported_with_an_object() {
     let o = some!(object(&run.plan, "Images/Media/Untitled (44).png"), "its Image object (source: the media file's path)");
     assert_eq!((o.kind.clone(), o.outcome.clone(), o.r#type.as_deref(), o.title.as_deref(), o.path.as_deref(), o.import_id.as_str()), (ObjectKind::OrphanMedia, ObjectOutcome::Imported, Some("image"), Some("Untitled (44)"), Some("Images/Untitled (44).md"), "capacities:PKM/Images/Media/Untitled (44).png"), "titled after the file");
     let text = some!(read_text(&run.root, "Images/Untitled (44).md"), "Images/Untitled (44).md");
-    assert_eq!((fm_get(&text, "type").as_deref(), fm_get(&text, "title").as_deref(), fm_get(&text, "file").as_deref(), body(&text).as_str()), (Some("image"), Some("Untitled (44)"), Some("\"[[Untitled (44).png]]\""), "![[Untitled (44).png]]\n"), "an Image object with `file` and the embed as its body");
+    assert_eq!((fm_get(&text, "type").as_deref(), fm_get(&text, "title").as_deref(), fm_get(&text, "file").as_deref(), body(&text).as_str()), (Some("image"), Some("Untitled (44)"), Some("\"[[Untitled (44).png]]\""), "![Untitled (44)](../_attachments/Untitled%20%2844%29.png)\n"), "an Image object with `file` and the embed as its body");
     assert_eq!(read_bytes(&run.root, "_attachments/Untitled (44).png"), Some(media_bytes("Images/Media/Untitled (44).png")), "the file, byte for byte");
     assert!(run.plan.report.files.iter().any(|r| r.source == "Images/Media/Untitled (44).png" && r.change == FileChange::Unreferenced), "listed in the report (D-77)");
     assert_eq!((run.plan.totals.attachments.total, run.plan.totals.attachments.imported, run.plan.totals.objects.total), (4, 4, 4), "it is an attachment, not one of R147's objects (every .md of the space)");
@@ -119,7 +119,7 @@ fn fr_imp_14_ac7_attachments_copied_whole() {
         assert_eq!(a.bytes as usize, read_bytes(&src, &format!("PKM/{}", a.source)).map(|b| b.len()).unwrap_or(0), "{}: the planned size", a.source);
     }
     let trip = some!(read_text(&run.root, "Pages/Trip notes.md"), "Trip notes");
-    assert_eq!(body(&trip), "\n![[Mapa řeky.jpeg]]\n\n[[Mapa řeky]]\n\n![[MAPA ŘEKY (2).jpeg]]\n", "each embed points at its own file");
+    assert_eq!(body(&trip), "\n![Mapa řeky](../_attachments/Mapa%20řeky.jpeg)\n\n[Mapa řeky](../Images/Mapa%20řeky.md)\n\n![MAPA ŘEKY](../_attachments/MAPA%20ŘEKY%20%282%29.jpeg)\n", "each embed points at its own file");
     assert_eq!(read_bytes(&run.root, "_attachments/MAPA ŘEKY (2).jpeg").as_deref(), Some(second), "the second file has its own bytes");
     assert!(run.plan.report.files.iter().any(|r| r.source == "Pages/Media/MAPA ŘEKY.jpeg" && matches!(&r.change, FileChange::NameChanged { name, reasons } if name == "MAPA ŘEKY (2).jpeg" && reasons == &[tegg_import::NameChange::Suffix])), "the changed name is a Files row");
     assert_eq!(temp_files(&run.root), Vec::<String>::new(), "no partly copied file is left");
@@ -135,7 +135,7 @@ fn fr_imp_14_ac8_pdf_objects_and_embeds() {
     assert_eq!((fm_get(&pdf, "type").as_deref(), fm_get(&pdf, "title").as_deref(), fm_get(&pdf, "file").as_deref(), fm_get(&pdf, "source").as_deref()), (Some("pdf"), Some("Manual"), Some("\"[[Manual.pdf]]\""), Some("upload")), "a PDF object in PDFs/ with `file: \"[[Manual.pdf]]\"`");
     assert_eq!(read_bytes(&run.root, "_attachments/Manual.pdf"), Some(media_bytes("PDFs/Media/Manual.pdf")), "the PDF file is in _attachments/");
     let trip = some!(read_text(&run.root, "Pages/Trip notes.md"), "Trip notes");
-    assert_eq!(body(&trip), "\n![[Mapa řeky.jpeg]]\n\n[[Mapa řeky]]\n\nNávod: [[Manual.pdf|Manual]]\n", "image syntax → an embed of the file; the wikilink → the Image object; a plain link to a media file stays a link (D-1560)");
+    assert_eq!(body(&trip), "\n![Mapa řeky](../_attachments/Mapa%20řeky.jpeg)\n\n[Mapa řeky](../Images/Mapa%20řeky.md)\n\nNávod: [Manual](../_attachments/Manual.pdf)\n", "image syntax → an embed of the file; the wikilink → the Image object; a plain link to a media file stays a link (D-1560)");
     let l = some!(link(&run.plan, "Pages/Trip notes.md", "[Manual](../PDFs/Media/Manual.pdf)"), "the plain link");
     assert_eq!((l.outcome.clone(), l.to.as_deref()), (LinkOutcome::Attachment, Some("_attachments/Manual.pdf")), "outcome attachment");
     let w = some!(link(&run.plan, "Pages/Trip notes.md", "[[Mapa řeky]]"), "the wikilink");
@@ -316,7 +316,7 @@ fn fr_imp_17_ac1_invisible_characters_are_removed_and_counted() {
     let o = some!(object(&run.plan, "Pages/Plan.md"), "the note");
     assert_eq!((o.title.as_deref(), o.path.as_deref(), o.name_changes.clone()), (Some("Plan"), Some("Pages/Plan.md"), Vec::new()), "title `Plan`, file `Plan.md`");
     let text = some!(read_text(&run.root, "Pages/Plan.md"), "Pages/Plan.md");
-    assert_eq!(text, format!("---\nid: {}\ntype: page\ntitle: Plan\ntags: []\nimport-id: capacities:PKM/Pages/Plan.md\ncreated: {NOW}\nmodified: {NOW}\n---\n\nPlan: flights, hotel. Coder 👩\u{200d}💻 stays.\n", id(1)), "BOM and U+200B removed from the title and the body; the 👩‍💻 sequence byte-identical");
+    assert_eq!(text, format!("---\nid: {}  \ntype: page  \ntitle: Plan  \ntags: []  \nimport-id: capacities:PKM/Pages/Plan.md  \ncreated: {NOW}  \nmodified: {NOW}  \n\n---\n\nPlan: flights, hotel. Coder 👩\u{200d}💻 stays.\n", id(1)), "BOM and U+200B removed from the title and the body; the 👩‍💻 sequence byte-identical");
     assert_eq!(run.plan.report.cleanup, Cleanup { u200b: 3, ufeff: 1, u200c: 0, u200d: 0, crlf_files: 0 }, "the count is reported");
     // U+200C / U+200D outside an emoji sequence, and in an attribute value.
     let sb = sandbox();
@@ -325,7 +325,7 @@ fn fr_imp_17_ac1_invisible_characters_are_removed_and_counted() {
     edit(&src, "PKM/Pages/Plan.md", "tags: []\n", "tags: []\npoznámka: 'ti\u{200b}chá'\n");
     let run = ok!(import_new(&sb, &src, SPACE, &Mapping::default(), &ok!(env(&sb), "env")), "import the changed c17");
     let text = some!(read_text(&run.root, "Pages/Plan.md"), "Pages/Plan.md");
-    assert!(text.ends_with("\nSlovoslovo a spojka.\n") && text.contains("\npoznámka: tichá\n"), "removed from bodies and attributes");
+    assert!(text.ends_with("\nSlovoslovo a spojka.\n") && text.contains("\npoznámka: tichá  \n"), "removed from bodies and attributes");
     assert_eq!(run.plan.report.cleanup, Cleanup { u200b: 4, ufeff: 1, u200c: 1, u200d: 1, crlf_files: 0 }, "each character counted");
 }
 
@@ -346,7 +346,7 @@ fn fr_imp_17_ac2_nfc_and_lf() {
     let out = some!(read_text(&run.root, "Pages/Záhrada.md"), "the written file");
     assert!(!out.contains('\r'), "line endings are LF");
     assert_eq!(nfc(&out), out, "all text is NFC");
-    assert_eq!((fm_get(&out, "title").as_deref(), body(&out).as_str()), (Some("Záhrada"), "\nPlan. [[Záhrada]]\n"), "the title and the link target are NFC; the link resolves to the note itself");
+    assert_eq!((fm_get(&out, "title").as_deref(), body(&out).as_str()), (Some("Záhrada"), "\nPlan. [Záhrada](./Záhrada.md)\n"), "the title and the link target are NFC; the link resolves to the note itself");
     assert_eq!(run.plan.report.cleanup.crlf_files, 1, "the file with CRLF is counted");
     assert_eq!(some!(link(&run.plan, "Pages/Záhrada.md", "[[Za\u{301}hrada]]"), "the NFD link").outcome, LinkOutcome::Resolved, "an NFD target resolves");
 }

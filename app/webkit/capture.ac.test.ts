@@ -15,12 +15,13 @@ import {
 } from './capture-helpers';
 import { pseudoLocale } from './helpers';
 import { axeContrast } from './read-helpers';
+import { sm4Layout } from './standard-expect-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
-const ID = /^id: [0-9A-HJKMNP-TV-Z]{26}$/m;
+const ID = /^id: [0-9A-HJKMNP-TV-Z]{26} {2}$/m;
 /** The bytes of a capture call with its new id masked. */
-const masked = (t: string) => t.replace(/^id: .*$/m, 'id: <ULID>');
+const masked = (t: string) => t.replace(/^id: \S+/m, 'id: <ULID>');
 const stamps = (now = NOW) => `review: unreviewed\ncreated: ${now}\nmodified: ${now}\n`; // D-595: no `captured`
 /** D-604: a Task capture (review workflow off) has no `review` line. */
 const plain = (now = NOW) => `created: ${now}\nmodified: ${now}\n`;
@@ -134,7 +135,7 @@ test('fr_cap_01_ac5_markdown_is_kept_in_the_call', async ({ page }) => {
   await saveWithKeys(page);
   const c = await creates(core);
   assert.equal(c.length, 1, 'one capture_create');
-  assert.equal(masked(c[0].text), `---\nid: <ULID>\ntype: quick-note\ntitle: Schůzka k webu\n${stamps()}---\n**Program:**\n- [ ] projít [[Plán webu]]\n- termín #práce\n`, 'R57 bytes');
+  assert.equal(masked(c[0].text), sm4Layout(`---\nid: <ULID>\ntype: quick-note\ntitle: Schůzka k webu\n${stamps()}---\n**Program:**\n- [ ] projít [Plán webu](../Pages/Plán%20webu.md)\n- termín #práce\n`), 'R57 bytes');
 });
 
 test('fr_cap_04_ac1_the_capture_call', async ({ page }) => {
@@ -149,7 +150,7 @@ test('fr_cap_04_ac1_the_capture_call', async ({ page }) => {
   assert.equal(c[0].type, 'quick-note', 'type key');
   assert.equal(c[0].title, 'Koupit dárek pro Janu', 'title');
   assert.match(c[0].text, ID, 'a new ULID');
-  assert.equal(masked(c[0].text), `---\nid: <ULID>\ntype: quick-note\ntitle: Koupit dárek pro Janu\ntags: [nákup]\n${stamps()}---\nNěco do 500 Kč, viz [[Plán webu]].\n`, 'FR-CAP-04 AC-1 bytes');
+  assert.equal(masked(c[0].text), sm4Layout(`---\nid: <ULID>\ntype: quick-note\ntitle: Koupit dárek pro Janu\ntags: [nákup]\n${stamps()}---\nNěco do 500 Kč, viz [Plán webu](../Pages/Plán%20webu.md).\n`), 'FR-CAP-04 AC-1 bytes');
   assert.equal(c[0].vault, (await callsOf(core, 'capture_context')).map((x) => (x.result as any)?.vault?.id).find(Boolean), 'the vault id the window showed');
   assert.deepEqual(await core.writesTo(), ['Quick Notes/Koupit dárek pro Janu.md'], 'one file');
 });
@@ -468,7 +469,7 @@ async function taskCapture(page: Page, o: { title: string; due?: string; priorit
     await page.keyboard.press('Enter');
   }
 }
-const TASK_BYTES = `---\nid: <ULID>\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\npriority: High\ndue: 2026-10-15\ntags: [doma]\n${plain()}---\n`;
+const TASK_BYTES = sm4Layout(`---\nid: <ULID>\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\npriority: High\ndue: 2026-10-15\ntags: [doma]\n${plain()}---\n`);
 
 test('fr_tsk_10_ac9_the_task_bytes', async ({ page }) => {
   const core = await startCapture(page, { kind: 'task' });
@@ -489,7 +490,7 @@ test('fr_tsk_10_ac9_no_priority_and_cleared_due_write_no_key', async ({ page }) 
   await saveWithKeys(page);
   const c = await creates(core);
   assert.equal(c.length, 1, 'one capture');
-  assert.equal(masked(c[0].text), `---\nid: <ULID>\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\n${plain()}---\n`, 'no priority, no due');
+  assert.equal(masked(c[0].text), sm4Layout(`---\nid: <ULID>\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\n${plain()}---\n`), 'no priority, no due');
 });
 
 test('fr_tsk_10_ac10_quick_add_tokens_in_the_first_line', async ({ page }) => {
@@ -511,7 +512,7 @@ test('fr_tsk_10_ac10_quick_add_tokens_in_the_first_line', async ({ page }) => {
   const core3 = await startCapture(page3);
   await typeInCapture(page3, 'Zavolat kominíkovi tomorrow !high #doma');
   await saveWithKeys(page3);
-  assert.equal(masked((await creates(core3))[0]?.text ?? ''), `---\nid: <ULID>\ntype: quick-note\ntitle: Zavolat kominíkovi tomorrow !high\ntags: [doma]\n${stamps()}---\n`, 'Quick Note bytes');
+  assert.equal(masked((await creates(core3))[0]?.text ?? ''), sm4Layout(`---\nid: <ULID>\ntype: quick-note\ntitle: Zavolat kominíkovi tomorrow !high\ntags: [doma]\n${stamps()}---\n`), 'Quick Note bytes');
   assert.deepEqual(await creates(core), [], 'nothing saved by the first window');
 });
 
@@ -523,7 +524,7 @@ for (const [zone, due, now] of [['Europe/Prague', '2026-10-16', '2026-10-15T00:3
       await typeInCapture(page, 'Zavolat kominíkovi tomorrow');
       await saveWithKeys(page);
       const t = (await creates(core))[0]?.text ?? '';
-      assert.equal(masked(t), `---\nid: <ULID>\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\ndue: ${due}\n${plain(now)}---\n`, `${zone}: due ${due}, stamps ${now}`);
+      assert.equal(masked(t), sm4Layout(`---\nid: <ULID>\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\ndue: ${due}\n${plain(now)}---\n`), `${zone}: due ${due}, stamps ${now}`);
     });
   });
 }

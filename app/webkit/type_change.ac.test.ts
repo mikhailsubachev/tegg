@@ -98,7 +98,7 @@ test('fr_typ_07_ac7_untyped_file_gets_type_then_identity', async ({ page }) => {
   const core = await openTypes(page, P.bez);
   await changeTo(page, 'Schůzka');
   const t = await moved(core, 'Schůzky/Bez hlavičky.md', (x) => x.includes('type: schůzka'));
-  assert.match(t ?? '', /^---\ntype: schůzka\nid: \S+\nmodified: \S+\n---\n/, 'type, then id and modified (D-174); no title or created');
+  assert.match(t ?? '', /^---\ntype: schůzka {2}\nid: \S+ {2}\nmodified: \S+ {2}\n\n---\n/, 'type, then id and modified (D-174); no title or created');
   assert.ok((t ?? '').endsWith(`---\n${original(P.bez)}`), 'body byte-identical');
   assert.equal(await fileText(core, P.bez), undefined, 'moved to Schůzky/');
 });

@@ -47,7 +47,7 @@ export function renameVault(edit?: (files: Record<string, string>) => void): Fak
   return v;
 }
 export const original = (path: string) => renameVault().files[nfc(path)];
-export const idOf = (text: string | undefined) => /^id: (\S+)$/m.exec(text ?? '')?.[1] ?? null;
+export const idOf = (text: string | undefined) => /^id: (\S+)(?: {2})?$/m.exec(text ?? '')?.[1] ?? null;
 
 /** Odkazy after Alfa → Gama (FR-LNK-03 AC-7). */
 export function odkazyAfterGama(): string {
@@ -60,7 +60,7 @@ export function odkazyAfterGama(): string {
     .replace('![[Alfa#Úvod]]', '![[Gama#Úvod]]')
     .replace('[[Pages/Alfa]]', '[[Pages/Gama]]')
     .replace('[[Alfa.md]]', '[[Gama.md]]')
-    .replace('[Alfa](Alfa.md)', '[Alfa](./Gama.md)')
+    .replace('[Alfa](Alfa.md)', '[Gama](./Gama.md)')
     .replace('[jinak](../Pages/Alfa.md)', '[jinak](../Pages/Gama.md)');
 }
 

@@ -430,7 +430,7 @@ test('fr_cnv_04_ac1_source_link_text_from_the_new_files_folder', async () => {
   for (const [c, want, what] of cases) {
     const text = m.linkText(c);
     const bytes: string = d.newObject({ type: { key: 'task', attributes: [], review: 'off' }, title: 'X', template: null, now: NOW, newId: () => 'ID', values: [['source', { link: text }]] });
-    assert.equal(/^source: (.*)$/m.exec(bytes)?.[1] ?? null, want, what);
+    assert.equal(/^source: (.*) {2}$/m.exec(bytes)?.[1] ?? null, want, what);
   }
 });
 

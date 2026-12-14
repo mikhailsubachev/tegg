@@ -114,7 +114,7 @@ function dtoOf(args: unknown): any {
   if (a && typeof a === 'object' && 'version' in a) return a;
   return Object.values(a ?? {}).find((v: any) => v && typeof v === 'object' && 'version' in v) ?? null;
 }
-const idOf = (text: string | undefined) => /^id: (\S+)$/m.exec(text ?? '')?.[1] ?? null;
+const idOf = (text: string | undefined) => /^id: (\S+)(?: {2})?$/m.exec(text ?? '')?.[1] ?? null;
 
 /** Records `data-width` mutations in the centre pane and the last pointer/key time, for "within 100 ms". */
 async function armTimer(page: Page) {

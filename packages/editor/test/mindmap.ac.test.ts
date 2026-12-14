@@ -148,13 +148,13 @@ test('fr_mmp_01_ac1_insert_mindmap_writes_w1_then_w1a_and_w1b', async () => {
   assert.equal(caretText(ed).text, '', 'the item is empty');
   assert.equal(log.ctls.length, 1, 'the app is asked to draw one map (EditorUi.mindmap)');
   assert.equal(log.ctls[0].view(), 'list', 'a new mindmap starts in List (D-776)');
-  assert.equal(await saved(ed), touched(orig) + '> [!mindmap]\n', 'W1: the title line alone, never an empty item (D-765)');
+  assert.equal(await saved(ed), touched(orig) + '**Mindmap**\n\n-\n', 'W1: the label and one empty item, as a label alone is no mindmap (D-3166)');
   type(ed, 'Výlet do Brna');
-  assert.equal(await saved(ed), touched(orig) + '> [!mindmap]\n> - Výlet do Brna\n', 'W1a');
+  assert.equal(await saved(ed), touched(orig) + '**Mindmap**\n\n- Výlet do Brna\n', 'W1a');
   press(ed, 'Enter');
   press(ed, 'Tab');
   type(ed, 'Doprava');
-  assert.equal(await saved(ed), touched(orig) + '> [!mindmap]\n> - Výlet do Brna\n>   - Doprava\n', 'W1b');
+  assert.equal(await saved(ed), touched(orig) + '**Mindmap**\n\n- Výlet do Brna\n  - Doprava\n', 'W1b');
   const t = await ctlTree(log.ctls[log.ctls.length - 1], 'Prázdná');
   assert.equal(t?.root?.kind, 'item', 'the map below the list: root item');
   assert.equal(t.root.item.children.length, 1, 'with one child (AP-737: the live map)');
@@ -166,15 +166,15 @@ test('fr_mmp_01_ac1_slash_mindmap_after_a_paragraph_with_text', async () => {
   caretAfter(ed, 'Text /mindmap');
   const from = ed.view.state.selection.from;
   assert.equal(ed.commands.slashInsert(from - '/mindmap'.length, from, 'mindmap'), true, 'slashInsert(\'mindmap\') runs');
-  assert.equal(await saved(ed), touched(PRAZDNA()) + 'Text\n\n> [!mindmap]\n', '`/mindmap` removed, the block inserted after that paragraph (FR-EDT-03 AC-4)');
+  assert.equal(await saved(ed), touched(PRAZDNA()) + 'Text\n\n**Mindmap**\n\n-\n', '`/mindmap` removed, the block inserted after that paragraph (FR-EDT-03 AC-4)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-MMP-01 AC-2, AC-3
 
 test('fr_mmp_01_ac2_turn_into_mindmap_wraps_a_list_w2_w3', async () => {
   for (const [k, before, after] of [
-    [1, '* Kořen\n    * Větev s odsazením čtyř mezer\n* Druhý', '> [!mindmap]\n> * Kořen\n>     * Větev s odsazením čtyř mezer\n> * Druhý'],
-    [2, '1) První krok\n2) Druhý krok', '> [!mindmap]\n> 1) První krok\n> 2) Druhý krok'],
+    [1, '* Kořen\n    * Větev s odsazením čtyř mezer\n* Druhý', '**Mindmap**\n\n* Kořen\n    * Větev s odsazením čtyř mezer\n* Druhý'],
+    [2, '1) První krok\n2) Druhý krok', '**Mindmap**\n\n1) První krok\n2) Druhý krok'],
   ] as const) {
     const log = fresh();
     const orig = PREVODY();
@@ -192,12 +192,12 @@ test('fr_mmp_01_ac3_turn_into_mindmap_on_text_blocks_w4_w5', async () => {
   let ed = await openMm(orig);
   caretIn(ed, 0);
   assert.equal(ed.commands.turnInto('mindmap'), true, 'turnInto(\'mindmap\') on block 1');
-  assert.equal(await saved(ed), touched(sw(orig, 'Úvodní odstavec.', '> [!mindmap]\n> - Úvodní odstavec.')), 'W4');
+  assert.equal(await saved(ed), touched(sw(orig, 'Úvodní odstavec.', '**Mindmap**\n\n- Úvodní odstavec.')), 'W4');
   ed = await openMm(orig);
   assert.equal(ed.commands.selectBlockRange(3, 5), true, 'block selection 4–6');
   assert.equal(ed.commands.turnInto('mindmap'), true, 'turnInto(\'mindmap\') on the selection');
   const out = await saved(ed);
-  assert.equal(out, touched(sw(orig, '## Nadpis jedna\n\nOdstavec dva.\n\nOdstavec tři.', '> [!mindmap]\n> - Nadpis jedna\n> - Odstavec dva.\n> - Odstavec tři.')), 'W5: one block, the gaps to blocks 3 and 7 kept');
+  assert.equal(out, touched(sw(orig, '## Nadpis jedna\n\nOdstavec dva.\n\nOdstavec tři.', '**Mindmap**\n\n- Nadpis jedna\n- Odstavec dva.\n- Odstavec tři.')), 'W5: one block, the gaps to blocks 3 and 7 kept');
   assert.equal((await rawBlocks(out ?? '')).length, 6, 'eight blocks become six');
 });
 

@@ -84,7 +84,7 @@ test('fr_edt_07_ac12_first_panel_edit_of_a_file_without_frontmatter_adds_identit
   const ed: any = await open(bez);
   await apply(ed, 'tags', ['nový']);
   const saved = (await ed.save()) ?? '';
-  assert.match(saved, /^---\ntags:\n  - nový\nid: 01\w{24}\ntype: page\nmodified: [^\n]+\n---\n/, 'tags, then id, type: page, modified (D-174)');
+  assert.match(saved, /^---\ntags:\n- nový\n\nid: 01\w{24} {2}\ntype: page {2}\nmodified: [^\n]*[^\n ] {2}\n\n---\n/, 'tags, then id, type: page, modified (D-174)');
   assert.ok(saved.endsWith(`---\n${bez}`), 'body byte-identical');
   ed.destroy();
 });

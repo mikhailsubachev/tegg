@@ -128,8 +128,8 @@ test('fr_att_01_ac1_paste_a_png_from_nspasteboard', { timeout: 300_000 }, async 
     assert.equal(att.length, 1, `one pasted file: ${att.join(', ')}`);
     assert.match(att[0], /^Pasted image 2026102210\d{4}\.png$/, 'Obsidian\'s name on the test clock');
     assert.ok(await waitMark(c.log, `media-ready:_attachments/${att[0]}`, 1000), 'the image shows within 1 s (media-ready)');
-    const plan = await waitFile(join(c.vault, P.plan), (t) => !!t && t.includes(`![[${att[0]}]]`), 3000);
-    assert.ok(plan?.includes(`Záhon u plotu.\n\n![[${att[0]}]]\n\n`), 'the paragraph after the caret\'s block');
+    const plan = await waitFile(join(c.vault, P.plan), (t) => !!t && t.includes(`](../_attachments/${encodeURI(att[0])})`), 3000);
+    assert.ok(plan?.includes(`Záhon u plotu.\n\n![Plán zahrady 1](../_attachments/${encodeURI(att[0])})\n\n`), 'the paragraph after the caret\'s block');
     assert.deepEqual(readFileSync(join(c.vault, '_attachments', att[0])), fx(P.png), 'the clipboard bytes (PNG data unchanged)');
     assert.deepEqual(files(before, tree(c.vault)), [`_attachments/${att[0]}`, 'Images/Plán zahrady 1.md', P.plan].sort(), 'file, object, note; nothing else');
   } finally { await cleanup(c); }
@@ -144,8 +144,8 @@ test('fr_att_01_ac2_drop_files_through_the_drop_hook', { timeout: 300_000 }, asy
   writeFileSync(join(desk, 'Rozpočet 2026.pdf'), fx('_attachments/Rozpočet.pdf'));
   try {
     await launch(c, `note/${P.plan}`, { TEGG_TEST_DROP: `${join(desk, 'Záhon 2.PNG')}:${join(desk, 'Rozpočet 2026.pdf')}@600,760` }); // D-751: a point in the note's body (it starts below the title and properties)
-    const plan = await waitFile(join(c.vault, P.plan), (t) => !!t && t.includes('![[Rozpočet 2026.pdf]]'), 5000);
-    assert.ok(plan?.includes('![[Záhon 2.PNG]]\n\n![[Rozpočet 2026.pdf]]'), 'two paragraphs at the drop point, in drop order');
+    const plan = await waitFile(join(c.vault, P.plan), (t) => !!t && t.includes('[Rozpočet 2026.pdf](../_attachments/Rozpočet%202026.pdf)'), 5000);
+    assert.ok(plan?.includes('![Záhon 2](../_attachments/Záhon%202.PNG)\n\n[Rozpočet 2026.pdf](../_attachments/Rozpočet%202026.pdf)'), 'two paragraphs at the drop point, in drop order');
     assert.ok(existsSync(join(c.vault, 'Images/Záhon 2.md')) && existsSync(join(c.vault, 'PDFs/Rozpočet 2026.md')), 'the objects');
     assert.ok(existsSync(join(desk, 'Záhon 2.PNG')), 'the original is left where it was');
   } finally { await cleanup(c); }
@@ -160,8 +160,8 @@ test('fr_att_01_ac3_the_picker_through_the_pick_hook', { timeout: 300_000 }, asy
     const d = await launch(c, `note/${P.plan}`, { TEGG_TEST_PICK_FILES: pick });
     await (await need(d, 'Záhon u plotu.')).click();
     press('a', ['shift', 'command']);
-    const plan = await waitFile(join(c.vault, P.plan), (t) => !!t && t.includes('![[Záhon 2.PNG]]'), 5000);
-    assert.ok(plan?.includes('![[Záhon 2.PNG]]'), '⇧⌘A: the picked file is added at the caret');
+    const plan = await waitFile(join(c.vault, P.plan), (t) => !!t && t.includes('![Záhon 2](../_attachments/Záhon%202.PNG)'), 5000);
+    assert.ok(plan?.includes('![Záhon 2](../_attachments/Záhon%202.PNG)'), '⇧⌘A: the picked file is added at the caret');
   } finally { await cleanup(c); }
 });
 
@@ -185,7 +185,7 @@ test('fr_att_01_ac11_capture_window_saves_a_pasted_image', { timeout: 300_000 },
     }
     assert.ok(removeShown, 'a thumbnail with Remove');
     press('enter', ['command']);
-    const note = await waitFile(join(c.vault, 'Quick Notes/Seminka na jaro.md'), (t) => !!t && /!\[\[Pasted image 2026102210\d{4}\.png\]\]\n$/.test(t), 5000);
+    const note = await waitFile(join(c.vault, 'Quick Notes/Seminka na jaro.md'), (t) => !!t && /!\[Seminka na jaro 1\]\(\.\.\/_attachments\/Pasted%20image%202026102210\d{4}\.png\)\n$/.test(t), 5000);
     assert.ok(note, 'the captured note ends with the embed');
     const changed = files(before, tree(c.vault));
     assert.equal(changed.length, 3, `the pair and the note: ${changed.join(', ')}`);

@@ -11,6 +11,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { sm4 } from './sm4.js'
 
 const REPO = resolve(import.meta.dirname, '../../..')
 const F = (rel: string) => readFileSync(resolve(REPO, 'tests/fixtures/vaults/tasks', rel), 'utf8')
@@ -165,7 +166,7 @@ test('fr_cnv_02_ac3_checklist_item_with_children_and_markup', async () => {
   assert.equal(o.checked, false)
   assert.equal(
     await newBytes(TASK, o, 'Bloky'),
-    `---\nid: ${ID}\ntype: task\ntitle: Objednat nový projektor pro Zasedačka\nstatus: To do\ntags: [práce]\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\nObjednat **nový** projektor pro [[Zasedačka]]\n\n- zjistit cenu\n- porovnat nabídky\n`,
+    sm4(`---\nid: ${ID}\ntype: task\ntitle: Objednat nový projektor pro Zasedačka\nstatus: To do\ntags: [práce]\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\nObjednat **nový** projektor pro [[Zasedačka]]\n\n- zjistit cenu\n- porovnat nabídky\n`),
     'the new task file',
   )
 })
@@ -183,15 +184,15 @@ test('fr_cnv_02_ac4_checklist_items_one_action', async () => {
   const b = BLOKY()
   const k = await obj(b, await need(b, at(b, 'lepidlo')))
   assert.deepEqual(k, { title: 'Koupit lepidlo', tags: [], body: '', checked: false })
-  assert.equal(await newBytes(TASK, k, 'Bloky'), `---\nid: ${ID}\ntype: task\ntitle: Koupit lepidlo\nstatus: To do\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`, '[ ] → To do (AP-400), empty body')
+  assert.equal(await newBytes(TASK, k, 'Bloky'), sm4(`---\nid: ${ID}\ntype: task\ntitle: Koupit lepidlo\nstatus: To do\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`), '[ ] → To do (AP-400), empty body')
   const v = await obj(b, await need(b, at(b, 'nářadí')))
   assert.deepEqual(v, { title: 'Vrátit nářadí', tags: [], body: '', checked: true })
   assert.equal(
     await newBytes(TASK, v, 'Bloky'),
-    `---\nid: ${ID}\ntype: task\ntitle: Vrátit nářadí\nstatus: Done\ncompleted: ${NOW}\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`,
+    sm4(`---\nid: ${ID}\ntype: task\ntitle: Vrátit nářadí\nstatus: Done\ncompleted: ${NOW}\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`),
     '[x] → the first Done-state status and completed now (AP-425)',
   )
-  assert.equal(await newBytes(PAGE, v, 'Bloky'), `---\nid: ${ID}\ntype: page\ntitle: Vrátit nářadí\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`, 'into a Page only the title: no check state')
+  assert.equal(await newBytes(PAGE, v, 'Bloky'), sm4(`---\nid: ${ID}\ntype: page\ntitle: Vrátit nářadí\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`), 'into a Page only the title: no check state')
   // A run of items: the items after the first stay list items with their markers.
   const run = await obj(b, await need(b, at(b, 'lepidlo'), at(b, 'nářadí')))
   assert.deepEqual([run.title, run.body], ['Koupit lepidlo', '- [x] Vrátit nářadí\n'], 'the second item keeps its marker')
@@ -204,7 +205,7 @@ test('fr_cnv_02_ac5_blocks_without_text_first', async () => {
   const e = await obj(b, await need(b, at(b, '![[Zasedačka]]') + 3))
   assert.deepEqual(e, { title: '', tags: [], body: '![[Zasedačka]]\n', checked: null }, 'the embed byte for byte')
   // The title the user types in R50 is passed to newObject; the body is the same (FR-CNV-02 AC-6).
-  assert.equal(await newBytes(PAGE, { ...code, title: 'Skript' }, 'Bloky'), `---\nid: ${ID}\ntype: page\ntitle: Skript\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n\`\`\`js\nkód();\n\`\`\`\n`)
+  assert.equal(await newBytes(PAGE, { ...code, title: 'Skript' }, 'Bloky'), sm4(`---\nid: ${ID}\ntype: page\ntitle: Skript\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n\`\`\`js\nkód();\n\`\`\`\n`))
 })
 
 test('fr_cnv_02_ac7_nfd_text_gives_an_nfc_title', async () => {
@@ -237,17 +238,17 @@ test('fr_cnv_03_ac1_the_new_task_bytes', async () => {
   const o = await obj(b, await need(b, at(b, 'servisu')))
   assert.equal(
     await newBytes(TASK, o, 'Bloky'),
-    `---\nid: ${ID}\ntype: task\ntitle: Zavolat do servisu kvůli kolu\nstatus: To do\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\na domluvit termín.\n`,
+    sm4(`---\nid: ${ID}\ntype: task\ntitle: Zavolat do servisu kvůli kolu\nstatus: To do\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\na domluvit termín.\n`),
     'FR-CNV-03 AC-1 exactly',
   )
   assert.equal(
     await newBytes(QUICK, o, 'Bloky'),
-    `---\nid: ${ID}\ntype: quick-note\ntitle: Zavolat do servisu kvůli kolu\nsource: "[[Bloky]]"\nreview: unreviewed\ncreated: ${NOW}\nmodified: ${NOW}\n---\na domluvit termín.\n`,
+    sm4(`---\nid: ${ID}\ntype: quick-note\ntitle: Zavolat do servisu kvůli kolu\nsource: "[[Bloky]]"\nreview: unreviewed\ncreated: ${NOW}\nmodified: ${NOW}\n---\na domluvit termín.\n`),
     'a Quick Note: its review rule, the same source',
   )
   assert.equal(
     await newBytes(PAGE, o, 'Bloky'),
-    `---\nid: ${ID}\ntype: page\ntitle: Zavolat do servisu kvůli kolu\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\na domluvit termín.\n`,
+    sm4(`---\nid: ${ID}\ntype: page\ntitle: Zavolat do servisu kvůli kolu\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\na domluvit termín.\n`),
     'a Page',
   )
 })
@@ -260,8 +261,8 @@ test('fr_cnv_03_ac1_a_template_contributes_its_frontmatter_the_converted_blocks_
   const tpl = '---\nstatus: Waiting\n---\nKroky:\n'
   const out = await newBytes(TASK, o, 'Bloky', tpl)
   const head = `---\nid: ${ID}\ntype: task\ntitle: Zavolat do servisu kvůli kolu\n`
-  const withTpl = `${head}status: Waiting\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`
-  const ignored = `${head}status: To do\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`
+  const withTpl = sm4(`${head}status: Waiting\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`)
+  const ignored = sm4(`${head}status: To do\nsource: "[[Bloky]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`)
   const allowed = [`${withTpl}a domluvit termín.\n`, `${withTpl}Kroky:\na domluvit termín.\n`, `${withTpl}Kroky:\n\na domluvit termín.\n`, `${ignored}a domluvit termín.\n`]
   assert.ok(allowed.includes(out), `a template with a body (AP-452): got\n${out}`)
 })

@@ -326,7 +326,7 @@ test('fr_edt_02_ac16_editor_looks_like_read_view_and_links_open', async ({ page 
 const SLASH_BUILT: [string, string][] = [
   ['Text', 'Žluťoučký kůň'], ['Heading 1', '# Žluťoučký kůň'], ['Heading 2', '## Žluťoučký kůň'], ['Heading 3', '### Žluťoučký kůň'],
   ['Bulleted list', '- Žluťoučký kůň'], ['Numbered list', '1. Žluťoučký kůň'], ['Checklist', '- [ ] Žluťoučký kůň'],
-  ['Quote', '> Žluťoučký kůň'], ['Callout', '> [!note] Žluťoučký kůň'], ['Code block', '```\nŽluťoučký kůň\n```'],
+  ['Quote', '> Žluťoučký kůň'], ['Callout', '> **Note: Žluťoučký kůň**  '], ['Code block', '```\nŽluťoučký kůň\n```'],
 ];
 const KIND: Record<string, string> = {
   Text: 'paragraph', 'Heading 1': 'heading', 'Heading 2': 'heading', 'Heading 3': 'heading', 'Bulleted list': 'list',
@@ -701,7 +701,7 @@ test('fr_edt_05_ac3_link_to_a_note', async ({ page }) => {
   await field.fill('Cíl');
   await (await must(linkSuggestions(page).getByRole('option').filter({ hasText: 'Cíl' }), 'Cíl suggested')).first().click();
   const t = await savedText(page, core, E.deset);
-  assert.ok(t.includes('Pátý [[Cíl|blok]], který'), 'saves [[Cíl|blok]]');
+  assert.ok(t.includes('Pátý [blok](./Cíl.md), který'), 'saves [blok](./Cíl.md)');
   await page.reload(); // the fake core starts again from the fixture
   await must(editorBody(page), 'editor after reload');
   await caretIn(page, 5);
@@ -711,7 +711,7 @@ test('fr_edt_05_ac3_link_to_a_note', async ({ page }) => {
   await page.getByRole('combobox', { name: 'Link', exact: true }).fill('Cíl');
   await linkSuggestions(page).getByRole('option').filter({ hasText: 'Cíl' }).first().click();
   const t2 = await savedText(page, core, E.deset);
-  assert.ok(/upraví\.? \[\[Cíl\]\]/.test(t2), 'with Cíl selected: [[Cíl]]');
+  assert.ok(/upraví\.? \[Cíl\]\(\.\/Cíl\.md\)/.test(t2), 'with Cíl selected: [Cíl](./Cíl.md)');
 });
 
 test('fr_edt_05_ac4_link_to_url_and_refused_schemes', async ({ page }) => {

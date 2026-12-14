@@ -4,7 +4,7 @@ type: page
 title: "Book \"Dune\": part 1"  
 description: 'It''s a "test" #1'  
 path: C:\dir\new  
-path-q: "C:\\dir\\new"  
+path-q: "C:\\dir\new"  
 plain: a *b* c_d ~ e & f < g  
 flow: [one, two_x]  
 flow-q: ["[[My idea]]", "b c"]  

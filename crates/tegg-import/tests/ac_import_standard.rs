@@ -1,6 +1,6 @@
 //! Slice SM-2, L4 (the Capacities importer): FR-FMT-14 AC-27 (docs/acceptance/standard-markdown-writing.md; D-3113;
 //! docs/contracts/standard-markdown-writing.md §4): an imported vault is in the forms of SM3 and the header layout of SM4.
-//! The expected headers are those of tests/fixtures/import/capacities-expected/ in SM4's layout; the expected bodies are
+//! The expected headers are those of tests/fixtures/import/capacities-expected/, in SM4's layout; the expected bodies are
 //! written out here. Written from the ACs, the contract and the fixtures only (D-61).
 //!
 //! Reading (reported): the link whose text holds brackets (c22, `[viz [poznámka] zde](…)`), which the importer kept as a
@@ -14,11 +14,10 @@ use tegg_core::LinkKind;
 use tegg_format::{extract, nfc};
 use tegg_import::LinkOutcome;
 
-/// A header of one-line entries in SM4's layout, the body after it left out.
-fn sm4_header(old: &str) -> String {
-    let inner = old.strip_prefix("---\n").and_then(|t| t.split_once("\n---\n")).map(|(h, _)| h).unwrap_or_default();
-    assert_setup(!inner.is_empty() && inner.lines().all(|l| l.contains(": ")), "the expected file has a header of one-line entries");
-    format!("---\n{}\n---\n", inner.lines().map(|l| format!("{l}  \n")).collect::<String>())
+/// The header of an expected file, which is in SM4's layout, the body after it left out.
+fn sm4_header(expected: &str) -> String {
+    assert_setup(header_fault(expected).is_none(), "the expected file has a header in SM4's layout");
+    expected.strip_suffix(after_header(expected).as_str()).unwrap_or_default().to_string()
 }
 fn after_header(text: &str) -> String {
     text.split_once("\n---\n").map(|(_, b)| b.to_string()).unwrap_or_default()
@@ -65,10 +64,10 @@ fn fr_fmt_14_ac27_importer_writes_standard_forms() {
     let run = ok!(import_weblinks_as_pages(&sb, &fixtures().join("c22-link-shapes")), "import c22");
     let old = some!(read_text(&expected_dir("c22-link-shapes"), "Pages/Tvary odkazů.md"), "the expected page");
     let got = some!(read_text(&run.root, "Pages/Tvary odkazů.md"), "the imported page");
-    let body = after_header(&old)
-        .replace("v odkazu: [[Cíl|logo]]", "v odkazu: [logo](./Cíl.md)")
-        .replace("[[Cíl|první řádek druhý řádek]]", "[první řádek druhý řádek](./Cíl.md)")
-        .replace("[[Cíl|tučný cíl]]", "[tučný cíl](./Cíl.md)");
+    let body = after_header(&old);
+    for link in ["v odkazu: [logo](./Cíl.md)", "[první řádek druhý řádek](./Cíl.md)", "[tučný cíl](./Cíl.md)"] {
+        assert_setup(body.contains(link), "the expected page has the standard links");
+    }
     let brackets = |t: &str| t.lines().filter(|l| !l.starts_with("Závorky v textu: ")).collect::<Vec<_>>().join("\n");
     assert_eq!(brackets(&got), brackets(&(sm4_header(&old) + &body)), "links with their own text; code and the web address stay");
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");

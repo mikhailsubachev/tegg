@@ -28,12 +28,17 @@ mod nfr_perf_convert {
         let core = Core::open(&root, &sb.dirs, CoreOptions { watch: false, sync: None }).expect("setup: Core::open");
         assert!(core.wait_idle(Duration::from_secs(1200)), "indexing ends");
 
+        // The check is a dry run of the job, so it needs the text engine too.
+        let engine = NodeTransformer::from_repo(&repo_root());
+        assert!(engine.is_ok(), "npm run build --prefix packages/doc: {:?}", engine.as_ref().err());
+        if let Ok(engine) = engine {
+            core.jobs().set_transformer(Arc::new(engine));
+        }
         let t0 = Instant::now();
         let check = core.convert_check();
         let t_check = t0.elapsed();
         let notes = check.as_ref().map(|c| c.notes).unwrap_or_default();
         assert!(notes >= 5_000, "gen-vault writes old headers, so every note changes: {check:?}");
-        core.jobs().set_transformer(Arc::new(NodeTransformer::from_repo(&repo_root()).expect("setup: npm run build --prefix packages/doc")));
 
         let t0 = Instant::now();
         let job = core.jobs().start(JobOp::Convert);

@@ -53,7 +53,7 @@ export const fixtureText = (rel: string) => readFileSync(resolve(REPO, rel), 'ut
 export const original = (path: string) => editorVault().files[path];
 
 export function idOf(text: string): string | null {
-  return /^id: (\S+)$/m.exec(text)?.[1] ?? null;
+  return /^id: (\S+)(?: {2})?$/m.exec(text)?.[1] ?? null;
 }
 
 // ------------------------------------------------------------------------------------------------ locators

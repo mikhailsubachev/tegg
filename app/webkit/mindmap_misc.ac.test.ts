@@ -231,7 +231,7 @@ test('fr_ux_03_ac15_keyboard_only_run', async ({ page }) => {
   assert.equal((await focusedWhen(page, (x) => x.name === 'Větev')).name, 'Větev', '→ to Větev');
   await runCommand(page, 'Show mindmap as list'); // slice MM2 (D-787): ⏎ edits the node; the palette returns to List
   assert.equal(await viewWhen(fig, 'list'), 'list', 'the palette returns to List');
-  const want = original(MM.prazdna) + '> [!mindmap]\n> - Kořen\n>   - Větev\n';
+  const want = original(MM.prazdna) + '**Mindmap**\n\n- Kořen\n  - Větev\n';
   const t = await fileWhen(core, MM.prazdna, (x) => noModified(x) === noModified(want), 4000);
   assert.equal(noModified(t), noModified(want), 'the saved block');
   assert.equal(await page.evaluate(() => (window as any).__pointer), 0, 'no pointer events');

@@ -62,7 +62,7 @@ export function tagsVault(edit?: (files: Record<string, string>) => void): FakeV
   return { name: 'Štítky', files };
 }
 export const original = (path: string) => tagsVault().files[nfc(path)];
-export const idOf = (text: string | undefined) => /^id: (\S+)$/m.exec(text ?? '')?.[1] ?? null;
+export const idOf = (text: string | undefined) => /^id: (\S+)(?: {2})?$/m.exec(text ?? '')?.[1] ?? null;
 export function swap(text: string | undefined, from: string, to: string): string {
   assert.ok(text !== undefined && text.includes(from), `setup: ${JSON.stringify(from)} in the text`);
   return text!.replace(from, to);

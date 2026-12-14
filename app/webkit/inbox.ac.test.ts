@@ -284,7 +284,7 @@ test('fr_inb_03_ac2_every_quick_note_path_writes_unreviewed', async ({ page }) =
     const f = await core.files();
     return ['Quick Notes/Z kláves.md', 'Quick Notes/Z přepínače.md'].map((p) => f[p] ?? '');
   }, (x) => x.every(Boolean), 3000);
-  for (const t of texts) assert.ok(/\nreview: unreviewed\n/.test(t), `review: unreviewed in ${t.split('\n')[3]}`);
+  for (const t of texts) assert.ok(/\nreview: unreviewed {2}\n/.test(t), `review: unreviewed in ${t.split('\n')[3]}`);
   await gotoInbox(page);
   for (const p of ['Quick Notes/Z kláves.md', 'Quick Notes/Z přepínače.md']) assert.ok(await seen(cardAt(page, p), 2000), `${p} is in the Inbox within 2 s`);
 });

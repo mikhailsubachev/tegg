@@ -228,7 +228,8 @@ test('fr_fmt_14_ac24_text_turned_into_an_object', async ({ page }) => {
   await clickConvert(convertButton(page), 'button "Convert"');
   const t = await eventually(async () => Object.entries(await core.files()).find(([p]) => p.startsWith('Tasks/') && !(p in before)), (x) => x !== undefined, 4000);
   assert.ok(t, 'the new task is written');
-  assert.ok(body(t![1]).includes(MOVED), `its links lead to the same notes: ${JSON.stringify(t![1])}`);
+  // The task lies in Tasks/, beside the task it links to (SM3: `./` in the same folder).
+  assert.ok(body(t![1]).includes(MOVED.replace('../Tasks/', './')), `its links lead to the same notes: ${JSON.stringify(t![1])}`);
   assert.equal(headerFault(t![1]), null, 'SM4\'s header (AC-22)');
 });
 

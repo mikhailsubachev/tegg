@@ -14,6 +14,7 @@ import {
   NOW_IN, PASTED, TM, alertWith, block, callsOf, caretIn, click, editorBody, eventually, fixtureBytes, imgNamed, must, nfc, openTM, original,
   runCommand, sample, seen, sleep, tmVault, waitLoaded, type FakeCoreHandle,
 } from './trash-media-helpers';
+import { sm4Layout, stdImage } from './standard-expect-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
@@ -31,12 +32,14 @@ const OUTSIDE = () => ({
   [`${DESK}/zprava.docx`]: sample('zprava.docx'),
   [`${DESK}/Složka/fotka.png`]: PNG(),
 });
-const ID_LINE = /^id: ([0-9A-HJKMNP-TV-Z]{26})$/m;
+const ID_LINE = /^id: ([0-9A-HJKMNP-TV-Z]{26})/m;
 const masked = (t: string | undefined) => (t ?? '').replace(ID_LINE, 'id: <ULID>');
 /** §3.5 bytes of an Image object (R72's key order). */
 function imageObject(o: { title: string; now: string; file: string; size: number; w: number; h: number; source?: string }): string {
-  return `---\nid: <ULID>\ntype: image\ntitle: ${o.title}\ncreated: ${o.now}\nmodified: ${o.now}\nfile: "[[${o.file}]]"\nmedia-type: image/png\nsize: ${o.size}\nwidth: ${o.w}\nheight: ${o.h}\n${o.source ? `source: "[[${o.source}]]"\n` : ''}---\n`;
+  return sm4Layout(`---\nid: <ULID>\ntype: image\ntitle: ${o.title}\ncreated: ${o.now}\nmodified: ${o.now}\nfile: "[[${o.file}]]"\nmedia-type: image/png\nsize: ${o.size}\nwidth: ${o.w}\nheight: ${o.h}\n${o.source ? `source: "[[${o.source}]]"\n` : ''}---\n`);
 }
+/** The pasted image in Plán zahrady, with its object's title. */
+const IMAGE = stdImage(TM.plan, `_attachments/${PASTED}`, 'Plán zahrady 1');
 const planBody = () => original(TM.plan);
 async function openPlan(page: Page, o: Parameters<typeof openTM>[3] = {}): Promise<FakeCoreHandle> {
   const core = await openTM(page, TM.plan, PLAN, { files: OUTSIDE(), ...o });
@@ -58,8 +61,8 @@ test('fr_att_01_ac1_paste_a_screenshot', async ({ page }) => {
   const core = await openPlan(page);
   await caretIn(page, 1, 'Záhon u plotu.');
   await core.paste(page, { files: [{ name: 'image.png', type: 'image/png', bytes: PNG() }] });
-  const want = planBody().replace('Záhon u plotu.\n\n', `Záhon u plotu.\n\n![[${PASTED}]]\n\n`);
-  const text = await planText(core, (t) => t !== undefined && t.includes(PASTED), 3000);
+  const want = planBody().replace('Záhon u plotu.\n\n', `Záhon u plotu.\n\n${IMAGE}\n\n`);
+  const text = await planText(core, (t) => t !== undefined && t.includes(encodeURI(PASTED)), 3000);
   assert.equal(text?.replace(/^modified: .*$/m, 'modified: <x>'), want.replace(/^modified: .*$/m, 'modified: <x>'), 'Plán gets the new paragraph after the caret\'s block');
   assert.deepEqual(await core.writesTo(), [`_attachments/${PASTED}`, 'Images/Plán zahrady 1.md', nfc(TM.plan)], 'file, object, note, in this order');
   const bin = await core.binary();
@@ -74,8 +77,8 @@ test('fr_att_01_ac1_the_image_wins_over_text', async ({ page }) => {
   const core = await openPlan(page);
   await caretIn(page, 1, 'Záhon u plotu.');
   await core.paste(page, { files: [{ name: 'image.png', type: 'image/png', bytes: PNG() }], text: 'Jen text ze schránky' });
-  const text = await planText(core, (t) => t !== undefined && t.includes(PASTED), 3000);
-  assert.ok(text?.includes(`![[${PASTED}]]`), 'the image is added (D-186 changed)');
+  const text = await planText(core, (t) => t !== undefined && t.includes(encodeURI(PASTED)), 3000);
+  assert.ok(text?.includes(IMAGE), 'the image is added (D-186 changed)');
   assert.ok(!text?.includes('Jen text ze schránky'), 'the text is not pasted');
   assert.equal(await page.getByRole('status').filter({ hasText: /MS6/ }).count(), 0, 'the MS6 notice is retired');
 });
@@ -87,9 +90,9 @@ test('fr_att_01_ac2_drop_files_in_drop_order', async ({ page }) => {
   await dropOn(page, core, 1, [`${DESK}/Záhon 2.PNG`, `${DESK}/Rozpočet 2026.pdf`]);
   const calls = await eventually(() => callsOf(core, 'media_add_paths'), (c) => c.length > 0, 2000);
   assert.deepEqual(((calls[0]?.args as any)?.paths ?? []).map(nfc), [`${DESK}/Záhon 2.PNG`, `${DESK}/Rozpočet 2026.pdf`], 'media_add_paths in drop order');
-  const text = await planText(core, (t) => !!t && t.includes('![[Rozpočet 2026.pdf]]'), 3000);
-  assert.ok(text?.includes('![[Záhon 2.PNG]]\n\n![[Rozpočet 2026.pdf]]'), 'two paragraphs at the drop point, in drop order');
-  assert.equal(text?.replace('![[Záhon 2.PNG]]\n\n![[Rozpočet 2026.pdf]]\n\n', '').replace(/^modified: .*$/m, ''), planBody().replace(/^modified: .*$/m, ''), 'nothing else changes');
+  const text = await planText(core, (t) => !!t && t.includes('[Rozpočet 2026.pdf](../_attachments/Rozpočet%202026.pdf)'), 3000);
+  assert.ok(text?.includes('![Záhon 2](../_attachments/Záhon%202.PNG)\n\n[Rozpočet 2026.pdf](../_attachments/Rozpočet%202026.pdf)'), 'two paragraphs at the drop point, in drop order');
+  assert.equal(text?.replace('![Záhon 2](../_attachments/Záhon%202.PNG)\n\n[Rozpočet 2026.pdf](../_attachments/Rozpočet%202026.pdf)\n\n', '').replace(/^modified: .*$/m, ''), planBody().replace(/^modified: .*$/m, ''), 'nothing else changes');
   const files = await core.files();
   assert.ok(files['Images/Záhon 2.md']?.includes('title: Záhon 2'), 'Images/Záhon 2.md (R72)');
   assert.ok(files['PDFs/Rozpočet 2026.md']?.includes('title: Rozpočet 2026'), 'PDFs/Rozpočet 2026.md');
@@ -120,8 +123,8 @@ test('fr_att_01_ac3_slash_image_opens_the_picker', async ({ page }) => {
   const menu = await must(page.getByRole('listbox', { name: 'Insert block', exact: true }), 'the slash menu');
   await click(menu.getByRole('option', { name: /^Image/ }).first(), 'option Image');
   assert.equal((await eventually(() => callsOf(core, 'media_pick'), (c) => c.length > 0, 2000)).length, 1, 'the system file dialog');
-  const text = await planText(core, (t) => !!t && t.includes('![[Záhon 2.PNG]]'), 3000);
-  assert.ok(text?.includes('Záhon u plotu.\n\n![[Záhon 2.PNG]]'), 'added at the caret');
+  const text = await planText(core, (t) => !!t && t.includes('![Záhon 2](../_attachments/Záhon%202.PNG)'), 3000);
+  assert.ok(text?.includes('Záhon u plotu.\n\n![Záhon 2](../_attachments/Záhon%202.PNG)'), 'added at the caret');
 });
 
 test('fr_att_01_ac3_palette_and_shortcut_and_cancel', async ({ page }) => {
@@ -145,7 +148,7 @@ test('fr_att_01_ac3_slash_pdf_offers_pdfs', async ({ page }) => {
   await click(page.getByRole('listbox', { name: 'Insert block', exact: true }).getByRole('option', { name: /^PDF/ }).first(), 'option PDF');
   const picks = await eventually(() => callsOf(core, 'media_pick'), (c) => c.length > 0, 2000);
   assert.equal((picks[0]?.args as any)?.kind, 'pdf', 'the dialog filtered to PDFs');
-  assert.ok((await planText(core, (t) => !!t && t.includes('![[Rozpočet 2026.pdf]]'), 3000))?.includes('![[Rozpočet 2026.pdf]]'), 'added');
+  assert.ok((await planText(core, (t) => !!t && t.includes('[Rozpočet 2026.pdf](../_attachments/Rozpočet%202026.pdf)'), 3000))?.includes('[Rozpočet 2026.pdf](../_attachments/Rozpočet%202026.pdf)'), 'added');
 });
 
 // ------------------------------------------------------------------------------------------------ AC-4 (TZ)
@@ -200,7 +203,7 @@ test('fr_att_01_ac7_a_failed_object_write_leaves_nothing', async ({ page }) => {
   assert.equal((await core.binary())['_attachments/Záhon 2.PNG'], undefined, 'the file written first is removed again');
   assert.equal((await core.files())[nfc(TM.plan)], planBody(), 'the note is not changed');
   await click(alert.getByRole('button', { name: 'Try again', exact: true }), 'Try again');
-  assert.ok((await planText(core, (t) => !!t && t.includes('![[Záhon 2.PNG]]'), 3000))?.includes('![[Záhon 2.PNG]]'), 'Try again adds it');
+  assert.ok((await planText(core, (t) => !!t && t.includes('![Záhon 2](../_attachments/Záhon%202.PNG)'), 3000))?.includes('![Záhon 2](../_attachments/Záhon%202.PNG)'), 'Try again adds it');
 });
 
 test('fr_att_01_ac7_a_failed_note_write_keeps_the_pair', async ({ page }) => {
@@ -219,14 +222,14 @@ test('fr_att_01_ac8_undo_removes_the_paragraph_only', async ({ page }) => {
   const core = await openPlan(page);
   await caretIn(page, 1, 'Záhon u plotu.');
   await core.paste(page, { files: [{ name: 'image.png', type: 'image/png', bytes: PNG() }] });
-  await planText(core, (t) => !!t && t.includes(PASTED), 3000);
+  await planText(core, (t) => !!t && t.includes(encodeURI(PASTED)), 3000);
   await page.keyboard.press('Meta+z');
-  const back = await planText(core, (t) => !!t && !t.includes(PASTED), 3000);
+  const back = await planText(core, (t) => !!t && !t.includes(encodeURI(PASTED)), 3000);
   assert.equal(back?.replace(/^modified: .*$/m, ''), planBody().replace(/^modified: .*$/m, ''), '⌘Z removes the embed paragraph only');
   assert.ok((await core.binary())[`_attachments/${PASTED}`], 'the file stays');
   assert.ok((await core.files())['Images/Plán zahrady 1.md'], 'the object stays (FR-ATT-04)');
   await page.keyboard.press('Meta+Shift+z');
-  assert.ok((await planText(core, (t) => !!t && t.includes(PASTED), 3000))?.includes(`![[${PASTED}]]`), '⇧⌘Z puts it back');
+  assert.ok((await planText(core, (t) => !!t && t.includes(encodeURI(PASTED)), 3000))?.includes(IMAGE), '⇧⌘Z puts it back');
 });
 
 // ------------------------------------------------------------------------------------------------ AC-9
@@ -239,5 +242,5 @@ test('fr_att_01_ac9_the_attachments_folder_setting', async ({ page }) => {
   const w = await eventually(() => core.writesTo(), (x) => x.length >= 2, 3000);
   assert.equal(w[0], `Přílohy/${PASTED}`, 'new files go to Přílohy/');
   assert.ok((await core.binary())[nfc(TM.png)], 'existing files are not moved');
-  assert.ok((await planText(core, (t) => !!t && t.includes(PASTED), 3000))?.includes(`![[${PASTED}]]`), 'the embed names the file');
+  assert.ok((await planText(core, (t) => !!t && t.includes(encodeURI(PASTED)), 3000))?.includes(stdImage(TM.plan, `Přílohy/${PASTED}`, 'Plán zahrady 1')), 'the embed names the file');
 });

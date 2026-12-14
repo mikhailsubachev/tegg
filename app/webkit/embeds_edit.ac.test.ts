@@ -156,7 +156,7 @@ test('fr_emb_03_ac5_first_edit_of_a_file_without_id', async ({ page }) => {
   const ws = await waitWrites(core, M.bez, 1);
   const t = (await fileWhen(core, M.bez, (x) => (x ?? '').includes('Doplněno'), 3000)) ?? '';
   assert.ok(ws.length >= 1, 'Pages/Bez hlavičky.md is written');
-  assert.match(t, /^---\nid: [0-9A-HJKMNP-TV-Z]{26}\ntype: page\nmodified: 2026-10-17T10:00:00\+02:00\n---\nText bez hlavičky\. Doplněno\.\n$/, 'exactly the D-54 first-edit form');
+  assert.match(t, /^---\nid: [0-9A-HJKMNP-TV-Z]{26} {2}\ntype: page {2}\nmodified: 2026-10-17T10:00:00\+02:00 {2}\n\n---\nText bez hlavičky\. Doplněno\.\n$/, 'exactly the D-54 first-edit form');
   assert.equal((await writes(core, M.upravy)).length, 0, 'Úpravy is not written');
 });
 

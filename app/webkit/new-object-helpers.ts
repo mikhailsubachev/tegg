@@ -7,6 +7,7 @@
 import type { Locator, Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { C, NOW, caretAfter, convertVault, eventually, fileText, flat, must, nfc, original, seen, sleep, swap, type FakeCoreHandle, type FakeVault } from './convert-helpers';
+import { sm4Layout } from './standard-expect-helpers';
 
 export { C, NOW, caretAfter, convertVault, eventually, fileText, flat, must, nfc, original, seen, sleep, swap };
 export type { FakeCoreHandle, FakeVault };
@@ -70,14 +71,14 @@ export async function needDialog(page: Page, type: string, what: string, ms = 20
 }
 /** The new-object bytes of R238 (id masked) for a Page or a Task at NOW. */
 export function newBytes(type: 'page' | 'task' | 'quick-note', title: string, titleYaml = title): string {
-  return '---\nid: <id>\n' + `type: ${type}\n` + `title: ${titleYaml}\n` + (type === 'task' ? 'status: To do\n' : '') + (type === 'quick-note' ? 'review: unreviewed\n' : '')
-    + `created: ${NOW}\nmodified: ${NOW}\n---\n`;
+  return sm4Layout('---\nid: <id>\n' + `type: ${type}\n` + `title: ${titleYaml}\n` + (type === 'task' ? 'status: To do\n' : '') + (type === 'quick-note' ? 'review: unreviewed\n' : '')
+    + `created: ${NOW}\nmodified: ${NOW}\n---\n`);
 }
 /** The text with its `id` checked as a ULID and masked. */
 export function masked(text: string | undefined): string {
-  const id = /^id: (\S+)$/m.exec(text ?? '')?.[1];
+  const id = /^id: (\S+)(?: {2})?$/m.exec(text ?? '')?.[1];
   assert.ok(id && /^[0-9A-HJKMNP-TV-Z]{26}$/.test(id), `id is a ULID: ${id}`);
-  return (text ?? '').replace(/^id: .*$/m, 'id: <id>');
+  return (text ?? '').replace(/^id: \S+/m, 'id: <id>');
 }
 /** Waits for a file to exist. */
 export async function fileExists(core: FakeCoreHandle, path: string, ms = 3000): Promise<string | undefined> {

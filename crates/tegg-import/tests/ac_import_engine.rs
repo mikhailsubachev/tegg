@@ -82,7 +82,7 @@ fn fr_imp_03_ac1_engine_is_platform_neutral_and_offline() {
     assert!(points.seen().iter().any(|p| matches!(p, ImportPoint::Renamed { .. })), "the run raised its file points (samples were taken while it wrote)");
     assert_eq!(*seen.lock().unwrap_or_else(|p| p.into_inner()), Vec::<String>::new(), "no socket in this process or the transformer's during scan, plan and write (NFR-SEC-01, D-43)");
     let rust = some!(read_text(&sb.new_vault(), "Pages/Rust book.md"), "the Weblink is written as a Page");
-    assert!(rust.contains("\nurl: https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml\n"), "its URL is kept, unfetched");
+    assert!(rust.contains("\nurl: https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml  \n"), "its URL is kept, unfetched");
 }
 
 #[test]

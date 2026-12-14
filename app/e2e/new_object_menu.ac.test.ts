@@ -48,9 +48,9 @@ test('fr_syn_06_ac59_n1_changes_exactly_two_files_in_the_real_app', { timeout: 6
     paste('Nový plán');
     await sleep(300);
     press('enter');
-    const host = await waitFile(join(vault, BLOKY), (t) => !!t?.includes('Úvodní odstavec. [[Nový plán]]\n'), 8000);
-    assert.ok(host?.includes('Úvodní odstavec. [[Nový plán]]\n'), 'Bloky gains the link');
-    assert.ok(read(vault, 'Pages/Nový plán.md')?.includes('\ntitle: Nový plán\n'), 'Pages/Nový plán.md');
+    const host = await waitFile(join(vault, BLOKY), (t) => !!t?.includes('Úvodní odstavec. [Nový plán](./Nový%20plán.md)\n'), 8000);
+    assert.ok(host?.includes('Úvodní odstavec. [Nový plán](./Nový%20plán.md)\n'), 'Bloky gains the link');
+    assert.ok(read(vault, 'Pages/Nový plán.md')?.includes('\ntitle: Nový plán  \n'), 'Pages/Nový plán.md');
     await sleep(2500);
   } finally {
     await end(d);
