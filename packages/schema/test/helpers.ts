@@ -38,7 +38,7 @@ export function typeDto(t: any): any {
     key, name: t.name ?? key, plural: t.plural ?? t.folder ?? key, folder: t.folder ?? key, icon: 'file-text', color: 'gray',
     system: ['page', 'task', 'quick-note', 'daily-note', 'tag', 'image', 'pdf'].includes(key), invalid: false, exists: true,
     version: null, state: 'ok', error: null, declaredVersion: 1, description: null, review: 'off', preview: [], previewIgnored: [],
-    template: null, attributes: (t.attributes ?? []).map(attributeDto),
+    template: null, removed: [], attributes: (t.attributes ?? []).map(attributeDto),
   };
 }
 

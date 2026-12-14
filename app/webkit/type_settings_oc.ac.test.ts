@@ -93,7 +93,7 @@ test('fr_typ_11_ac22_add_property', async ({ page }) => {
   await must(addPopover(page), 'the popover');
   assert.equal((await focusName(page)).name.replace(/[⟦⟧]/g, ''), 'Find a property…', 'Find a property… is focused');
   assert.deepEqual(await addPopover(page).getByRole('group').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label'))), ['Výlet properties', 'Built in'], 'the two groups');
-  assert.deepEqual(await addOptions(page), ['poznámka', 'body', 'source', 'aliases', 'created'], 'Poznámka; Body, Source, Aliases, Created');
+  assert.deepEqual(await addOptions(page), ['poznámka', 'aliases', 'source', 'body', 'created'], 'Poznámka, Aliases, Source; Body, Created');
   for (const q of ['poz', 'POZNAMKA', 'poznámka'.normalize('NFD')]) {
     await addFind(page).fill(q);
     assert.deepEqual(await eventually(() => addOptions(page), (o) => o.length === 1), ['poznámka'], `${JSON.stringify(q)} leaves Poznámka`);

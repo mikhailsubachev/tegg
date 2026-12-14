@@ -133,6 +133,17 @@ pub(crate) struct TypeWrite {
     pub new: bool,
 }
 
+/// A frontmatter value that isn't empty.
+fn has_value(v: &FmValue) -> bool {
+    match v {
+        FmValue::Text(s) => !s.trim().is_empty(),
+        FmValue::List(a) => a.iter().any(|s| !s.trim().is_empty()),
+        FmValue::Links { links } => !links.is_empty(),
+        FmValue::Raw { raw } => !["", "''", "\"\"", "[]", "{}", "~", "null"].contains(&raw.trim()),
+        _ => true,
+    }
+}
+
 /// §7.2: the new type files and the extended ones, in the plan's type order. `base`: the text of an existing type
 /// file (a new vault: `EMPTY_VAULT`'s).
 pub(crate) fn type_files(plan: &Plan, base: &dyn Fn(&str) -> Option<String>) -> Result<Vec<TypeWrite>, String> {
@@ -169,6 +180,14 @@ pub(crate) fn type_files(plan: &Plan, base: &dyn Fn(&str) -> Option<String>) -> 
             let (name, plural, folder) = (t.name.as_deref().unwrap_or(key), t.plural.as_deref().unwrap_or(key), t.folder.as_deref());
             let mut def = tegg_schema::parse(key, &tegg_schema::new_type_file_in(name, plural, folder)).def;
             def.attributes = attrs;
+            // D-3314: the type keeps Aliases or Source when an imported object of it has a value.
+            def.removed.retain(|k| {
+                !plan
+                    .objects
+                    .iter()
+                    .filter(|o| o.source_type.as_deref().is_some_and(|st| plan.types.iter().any(|x| x.source_type == st && x.key.as_deref() == Some(key))))
+                    .any(|o| o.frontmatter.iter().any(|(fk, v)| fk == k && has_value(v)))
+            });
             out.push(TypeWrite { key: key.to_string(), path, text: tegg_schema::serialize(&def), new: true });
         } else if !attrs.is_empty() {
             let text = base(key).ok_or_else(|| format!("the type file of `{key}` can't be read"))?;

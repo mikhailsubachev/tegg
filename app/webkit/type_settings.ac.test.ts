@@ -332,7 +332,7 @@ test('fr_typ_03_ac1_a_key_edited_by_hand_stops_following_the_name', async ({ pag
 test('fr_typ_03_ac2_reserved_and_invalid_keys_are_refused', async ({ page }) => {
   const core = await openTypes(page);
   await gotoSettings(page, 'Projekty', 'Projekt');
-  for (const [k, msg] of [['source', '"source" is a built-in property'], ['ID', null], ['file', null], ['captured', null], ['stav', null], ['1rok', null], ['a.b', null], ['období-start', null], ['období-end', null]] as const) {
+  for (const [k, msg] of [['source', 'Another property already uses this key.'], ['ID', null], ['file', null], ['captured', null], ['stav', null], ['1rok', null], ['a.b', null], ['období-start', null], ['období-end', null]] as const) {
     await addProperty(page, 'Nová');
     const key = section(page, 'Properties').getByRole('textbox', { name: 'Key in frontmatter', exact: true }).last();
     await key.fill(k);

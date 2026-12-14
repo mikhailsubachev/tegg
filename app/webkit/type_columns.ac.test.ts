@@ -262,7 +262,7 @@ test('fr_typ_09_ac19_columns_menu_contents_on_schuzka', async ({ page }) => {
   await gotoTypePage(page, S);
   const m = await openColumns(page);
   const items = await menuItems(page);
-  assert.deepEqual(items.map((i) => i.name), ['Title', 'Datum', 'Začátek', 'Účastníci', 'Projekt', 'Místo', 'Tags', 'Source', 'Aliases', 'Created', 'Modified'], 'R130 order');
+  assert.deepEqual(items.map((i) => i.name), ['Title', 'Datum', 'Začátek', 'Účastníci', 'Projekt', 'Místo', 'Aliases', 'Source', 'Tags', 'Created', 'Modified'], 'R130 order');
   assert.deepEqual(items.filter((i) => i.checked).map((i) => i.name), ['Title', 'Datum', 'Účastníci', 'Modified'], 'the fallback is checked');
   assert.deepEqual(items.filter((i) => i.disabled).map((i) => i.name), ['Title'], 'only Title is aria-disabled');
   assert.equal(await description(item(page, 'Title')), 'Always shown', 'Title: Always shown');
@@ -281,7 +281,7 @@ test('fr_typ_09_ac19_menu_items_on_napad_quick_note_and_task', async ({ page }) 
   await openTypes(page);
   await gotoTypePage(page, 'Nápady');
   await openColumns(page);
-  assert.deepEqual((await menuItems(page)).map((i) => i.name), ['Title', 'Hodnocení', 'Tags', 'Source', 'Aliases', 'Review', 'Created', 'Modified'], 'nápad (review on)');
+  assert.deepEqual((await menuItems(page)).map((i) => i.name), ['Title', 'Hodnocení', 'Aliases', 'Source', 'Tags', 'Review', 'Created', 'Modified'], 'nápad (review on)');
   await page.keyboard.press('Escape');
   await gotoTypePage(page, 'Quick Notes');
   await openColumns(page);
@@ -433,9 +433,9 @@ test('fr_typ_09_ac21_no_limit_on_columns', async ({ page }) => {
   }
   assert.equal(n, 9, 'nine unchecked items');
   const t = await fileWhen(core, typeFile('projekt'), (x) => !!x?.includes('created]'));
-  assert.equal(t, swap(typesVault().files[typeFile('projekt')], 'preview: [stav, období]\n', `preview: [stav, období]\n${PROJEKT_ALL}`), '12 columns; preview unchanged');
+  assert.equal(t, swap(typesVault().files[typeFile('projekt')], 'preview: [stav, období]\n', `preview: [stav, období]\n${PROJEKT_ALL.replace('tags, source, aliases', 'aliases, source, tags')}`), '12 columns; preview unchanged');
   assert.deepEqual(await headersWhen(page, (h) => h.length === 13, 'Projekty'),
-    ['Title', 'Stav', 'Období', 'Modified', 'Rozpočet', 'Aktivní', 'Oblasti', 'Web', 'Poznámka', 'Tags', 'Source', 'Aliases', 'Created'], '13 headers');
+    ['Title', 'Stav', 'Období', 'Modified', 'Rozpočet', 'Aktivní', 'Oblasti', 'Web', 'Poznámka', 'Aliases', 'Source', 'Tags', 'Created'], '13 headers');
   assert.deepEqual((await menuItems(page)).filter((i) => i.disabled).map((i) => i.name), ['Title'], 'nothing but Title is aria-disabled');
   assert.equal(await page.getByText(/Up to 4 columns/).count(), 0, 'no limit text');
 });

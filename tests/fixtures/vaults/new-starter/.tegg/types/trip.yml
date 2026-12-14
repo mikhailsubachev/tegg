@@ -9,6 +9,7 @@ color: blue
 description: Trips you plan or remember.
 review: false
 preview: [destination, dates]
+removed: [aliases, source]
 template: _templates/Trip/Trip.md
 attributes:
   - key: destination

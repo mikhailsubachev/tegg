@@ -194,7 +194,7 @@ fn fr_typ_08_ac22_a_type_without_aliases_and_source() {
     assert_eq!(states(&core, "projekt"), NONE, "Projekt has neither");
     assert_eq!(states(&core, "schůzka"), BOTH, "another type keeps both");
     // The switcher and backlinks never depend on the type.
-    let found: Vec<(Option<String>, Option<String>)> = core.switcher("Alfa", 10).into_iter().map(|i| (i.path.map(|p| tegg_format::nfc(&p)), i.matched_alias)).collect();
+    let found: Vec<(Option<String>, Option<String>)> = core.switcher("Alfa", 10).into_iter().filter(|i| i.path.is_some()).map(|i| (i.path.map(|p| tegg_format::nfc(&p)), i.matched_alias)).collect();
     assert_eq!(found, vec![(Some(CESTA.to_string()), Some("Alfa".to_string()))], "the switcher finds it by its alias");
     assert!(core.backlinks(PORADA).iter().any(|p| tegg_format::nfc(p) == CESTA), "`source:` still gives Porada a backlink");
     assert_eq!(changed(&before, &snapshot(&root)), Vec::<String>::new(), "opening writes nothing");

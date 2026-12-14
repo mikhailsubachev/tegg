@@ -9,6 +9,7 @@ color: orange
 description: Work with a goal and a time frame.
 review: false
 preview: [status, timeframe]
+removed: [aliases, source]
 template: _templates/Project/Project.md
 attributes:
   - key: status

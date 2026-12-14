@@ -117,7 +117,8 @@ export function parseAliases(text: string): string[] {
 }
 
 /** Aliases as one single-line text field (D-312, FR-TYP-08 AC-15); written as a YAML list, cleared = key removed. */
-export function AliasesControl({ raw, desc, disabled, onValue, onNext, inputRef }: {
+export function AliasesControl({ name, raw, desc, disabled, onValue, onNext, inputRef }: {
+  name: string;
   raw: unknown;
   desc?: string;
   disabled?: boolean;
@@ -127,7 +128,7 @@ export function AliasesControl({ raw, desc, disabled, onValue, onNext, inputRef 
 }) {
   const list = asList(raw).map((x) => rawText(x));
   return (
-    <TextControl kind="text" name={t('attr.aliases')} desc={desc} raw={list.join(', ')} disabled={disabled} inputRef={inputRef} onNext={onNext}
+    <TextControl kind="text" name={name} desc={desc} raw={list.join(', ')} disabled={disabled} inputRef={inputRef} onNext={onNext}
       onValue={(v) => {
         const next = parseAliases(typeof v === 'string' ? v : '');
         if (next.length === list.length && next.every((a, i) => a === nfc(list[i]))) return true; // same aliases: no write

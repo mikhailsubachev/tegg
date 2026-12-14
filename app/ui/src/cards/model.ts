@@ -6,6 +6,7 @@ import { catalogLocale, t } from '../i18n/catalog';
 import type { AttributeDto, CardDataDto, DateTimeUiDto, LinkTargetDto, ResolvedIconDto, TaskRowDto, TypeDto } from '../ipc/types';
 import { sizeText } from '../media/format';
 import { dueLabel } from '../tasks/views';
+import { attrName, drawnAs } from '../types/optional';
 import { taskRules, type TaskRules } from './task';
 
 const nfc = (s: string) => s.normalize('NFC');
@@ -186,13 +187,13 @@ function attrOf(type: TypeDto | null | undefined, key: string): AttributeDto | u
 
 function nameOf(type: TypeDto | null | undefined, key: string): string {
   const a = attrOf(type, key);
-  if (a) return a.name;
+  if (a) return attrName(a);
   return BUILT_IN_NAMES[key] ? t(BUILT_IN_NAMES[key]) : key;
 }
 
 /** The kind a key is drawn as (R212): its attribute's, or the built-in's. */
 function kindOf(type: TypeDto | null | undefined, key: string): string {
-  const a = attrOf(type, key);
+  const a = drawnAs(attrOf(type, key));
   if (a) return a.type;
   if (key === 'aliases') return 'multi-select';
   if (key === 'source') return 'source';
@@ -286,7 +287,7 @@ export function cardParts(input: CardInput): CardParts {
       const vs = (Array.isArray(values.get(k)) ? (values.get(k) as unknown[]) : [values.get(k)]).filter((x): x is string => typeof x === 'string' && !isEmpty(x));
       const ls = vs.map((x) => linkValue(k, x, card.links ?? [], true)).filter((x): x is CardLink => !!x);
       if (ls.length === 0) continue;
-      footerLink = { ...ls[0], more: ls.slice(1).map((x) => x.text), name: kind === 'source' ? t('card.source') : nameOf(type, k) };
+      footerLink = { ...ls[0], more: ls.slice(1).map((x) => x.text), name: nameOf(type, k) };
       footerKey = k;
       break;
     }
@@ -308,7 +309,7 @@ export function cardParts(input: CardInput): CardParts {
   const pillsFor = (k: string, v: unknown, override?: Partial<PillItem>) => {
     const a = attrOf(type, k);
     const kind = kindOf(type, k);
-    const name = kind === 'source' ? t('card.source') : nameOf(type, k);
+    const name = nameOf(type, k);
     const icon = a?.resolvedIcon ?? null;
     const dataIcon = icon ? (a?.icon ?? icon.name) : null;
     const pill = (value: string, o: { dot?: string | null; invalid?: boolean } = {}): PillItem => ({

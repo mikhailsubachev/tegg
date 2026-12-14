@@ -6,6 +6,8 @@
 import { formatScalar, typeKey as docTypeKey, typeMatch as docTypeMatch, type Value } from '@tegg/doc';
 
 export type { Value };
+import { OPTIONAL_KEYS, optionalState } from './optional';
+export { OPTIONAL_KEYS, effectiveAttributes, optionalState } from './optional';
 export { CARD_BUILT_INS, CARD_FALLBACK, cardIgnored, cardKeys, cardList, defaultCard, isEmpty } from './cards';
 export type { CardList, CardListInput, CardTypeInput } from './cards';
 
@@ -26,7 +28,11 @@ export type TypeDto = {
   key: string; name: string; plural: string; folder: string; icon: string; color: string; system: boolean; invalid: boolean;
   exists: boolean; version: unknown | null; state: 'ok' | 'newer' | 'invalid'; error: { message: string; line: number } | null;
   declaredVersion: number | null; description: string | null; review: 'off' | 'on' | 'locked'; preview: string[];
-  previewIgnored: string[]; template: string | null; attributes: AttributeDto[];
+  previewIgnored: string[]; template: string | null;
+  /** The type's properties, Aliases and Source among them unless the type is without them (D-3312). */
+  attributes: AttributeDto[];
+  /** The type file's `removed:` entries (D-3305). */
+  removed?: string[];
   /** Slice OC (v1-cards §4.2, R209): the card list, whether it is the default, the effective keys, the ignored entries,
    *  an unreadable `card` value, and the type icon's drawing. */
   cardList?: string[]; cardDefault?: boolean; cardKeys?: string[]; cardIgnored?: string[]; cardUnreadable?: boolean;
@@ -163,7 +169,10 @@ export function checkFolder(folder: string, types: TypeDto[], selfKey?: string):
 export function checkAttrKey(key: string, type: TypeDto, attrType: string): RuleError | null {
   const k = nfc(key);
   if (k === '') return { reason: 'empty', field: 'attrKey' };
-  if (RESERVED.has(k.toLowerCase())) return { reason: 'reservedKey', key };
+  // D-3312: Aliases and Source can be added to a type that is without them.
+  const low = k.toLowerCase();
+  if (OPTIONAL_KEYS.includes(low) && optionalState(type, low) !== 'absent') return { reason: 'attrKeyTaken' };
+  if (RESERVED.has(low) && !OPTIONAL_KEYS.includes(k)) return { reason: 'reservedKey', key };
   if (!/^\p{L}[\p{L}\p{N}_-]*$/u.test(k)) return { reason: 'attrKeyInvalid' };
   const keys = type.attributes.map((a) => nfc(a.key));
   if (keys.includes(k)) return { reason: 'attrKeyTaken' };

@@ -280,7 +280,7 @@ fn fr_typ_11_ac25_the_example_card() {
     let core = open(&root, &sb.dirs, false);
     let ex = some!(core.type_card_example("výlet"), "type_card_example(výlet)");
     assert_eq!(ex.path, SNEZKA, "the most recently modified Výlet");
-    assert_eq!(ex.card.keys, s(&["stav", "náročnost", "kraj", "vybavení", "délka", "termín", "odkaz", "průvodce", "poznámka", "tags", "body", "description", "source", "aliases", "created", "modified"]), "every candidate key: attributes in schema order, then CARD_BUILT_INS");
+    assert_eq!(ex.card.keys, s(&["stav", "náročnost", "kraj", "vybavení", "délka", "termín", "odkaz", "průvodce", "poznámka", "aliases", "source", "tags", "body", "description", "created", "modified"]), "every candidate key: attributes in schema order, then CARD_BUILT_INS");
     assert_eq!(ex.card.excerpt.as_deref(), Some("Z Pece přes Obří důl na vrchol a zpět lanovkou."), "the excerpt is always read");
     assert_eq!(core.type_card_example("článek").map(|e| e.path), Some(BEZ.to_string()), "Článek: Bez zdroje");
     assert_eq!(core.type_card_example("prázdný"), None, "no object: None");

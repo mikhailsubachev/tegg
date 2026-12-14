@@ -33,7 +33,7 @@ test('fr_edt_07_ac1_schema_rows_in_order_then_universal_rows', async () => {
 test('fr_edt_07_ac1_empty_schema_rows_on_prazdna_schuzka', async () => {
   const r = await rows('Schůzky/Prázdná schůzka.md', 'schůzka');
   const schema = r.rows.filter((x) => x.attr);
-  assert.deepEqual(schema.map((x) => x.key), ['datum', 'začátek', 'účastníci', 'projekt', 'místo']);
+  assert.deepEqual(schema.map((x) => x.key), ['datum', 'začátek', 'účastníci', 'projekt', 'místo', ...UNIVERSAL]);
   for (const x of schema) assert.deepEqual(x.validity, { state: 'empty' }, `${x.key} is Empty`);
   assert.deepEqual(r.other, []);
 });
@@ -43,7 +43,7 @@ test('fr_edt_07_ac1_date_range_is_one_row_and_required_is_marked', async () => {
   assert.deepEqual(r.rows.map((x) => x.key), ['stav', 'období', 'rozpočet', 'aktivní', 'oblasti', 'web', 'poznámka', ...UNIVERSAL]);
   assert.deepEqual(r.rows.find((x) => x.key === 'období')?.raw, { start: '2027-01-01', end: '2027-12-31' });
   assert.equal(r.rows.find((x) => x.key === 'stav')?.required, true);
-  assert.deepEqual(r.rows.filter((x) => x.attr).map((x) => x.validity.state), ['valid', 'valid', 'valid', 'valid', 'valid', 'valid', 'valid']);
+  assert.deepEqual(r.rows.filter((x) => x.attr).map((x) => x.validity.state), ['valid', 'valid', 'valid', 'valid', 'valid', 'valid', 'valid', 'empty', 'empty']);
 });
 
 test('fr_edt_07_ac1_hidden_keys_and_subtitle', async () => {

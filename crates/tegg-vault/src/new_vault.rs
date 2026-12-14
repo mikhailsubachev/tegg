@@ -1,5 +1,5 @@
 //! Files of a new empty vault (FR-VLT-02 AC-1, D-89, D-90). Must equal the owner-approved fixture
-//! `tests/fixtures/vaults/new-empty/` (D-99), which FR-VLT-02 AC-3 checks byte for byte.
+//! `tests/fixtures/vaults/new-vault/` (D-99, D-3306: without Aliases and Source), which FR-VLT-02 AC-3 checks byte for byte.
 
 pub const EMPTY_VAULT: &[(&str, &str)] = &[
     (".tegg/types/daily-note.yml", r#"# Tegg type definition (FR-TYP-01, FR-STO-06, D-90). Edit it in Tegg's type settings.
@@ -12,6 +12,7 @@ icon: calendar
 color: purple
 review: locked
 preview: [date]
+removed: [aliases, source]
 attributes:
   - key: date
     name: Date
@@ -27,6 +28,7 @@ icon: image
 color: teal
 review: false
 preview: [width, height]
+removed: [aliases, source]
 attributes:
   - key: file
     name: File
@@ -54,6 +56,7 @@ icon: file-text
 color: gray
 review: false
 preview: []
+removed: [aliases, source]
 attributes: []
 "#),
     (".tegg/types/pdf.yml", r#"# Tegg type definition (FR-TYP-01, FR-STO-06, D-90). Edit it in Tegg's type settings.
@@ -66,6 +69,7 @@ icon: file
 color: red
 review: false
 preview: [pages]
+removed: [aliases, source]
 attributes:
   - key: file
     name: File
@@ -90,6 +94,7 @@ icon: zap
 color: yellow
 review: locked
 preview: []
+removed: [aliases, source]
 attributes: []
 "#),
     (".tegg/types/tag.yml", r#"# Tegg type definition (FR-TYP-01, FR-STO-06, D-90). Edit it in Tegg's type settings.
@@ -102,6 +107,7 @@ icon: hash
 color: green
 review: false
 preview: [color]
+removed: [aliases, source]
 attributes:
   - key: color
     name: Color
@@ -117,6 +123,7 @@ icon: check-square
 color: blue
 review: false
 preview: [status, priority, due]
+removed: [aliases]
 attributes:
   - key: status
     name: Status

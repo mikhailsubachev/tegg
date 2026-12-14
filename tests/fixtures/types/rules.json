@@ -542,8 +542,7 @@
    "key": "source",
    "attrType": "text",
    "expect": {
-    "reason": "reservedKey",
-    "key": "source"
+    "reason": "attrKeyTaken"
    }
   },
   {
@@ -571,8 +570,7 @@
    "key": "Source",
    "attrType": "text",
    "expect": {
-    "reason": "reservedKey",
-    "key": "Source"
+    "reason": "attrKeyTaken"
    }
   },
   {

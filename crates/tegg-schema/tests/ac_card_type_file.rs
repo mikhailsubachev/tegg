@@ -147,7 +147,7 @@ fn fr_typ_11_ac5_default_card_lists() {
         }
     }
     assert!(bad.is_empty(), "R209, R210 (card-lists.json):\n{}", bad.join("\n"));
-    assert_eq!((CARD_BUILT_INS.to_vec(), CARD_FALLBACK.to_vec()), (vec!["tags", "body", "description", "source", "aliases", "created", "modified"], vec!["tags", "body", "modified"]), "the constants of §2.2");
+    assert_eq!((CARD_BUILT_INS.to_vec(), CARD_FALLBACK.to_vec()), (vec!["tags", "body", "description", "created", "modified"], vec!["tags", "body", "modified"]), "the constants of §2.2");
     // default_card for a defined type (system table, user types from preview).
     assert_eq!(default_card(&parse("book", &views("book")).def), s(&["tags", "body", "author", "status", "modified"]), "Book's default");
     assert_eq!(default_card(&parse("task", &new_empty("task")).def), s(&["tags", "body", "status", "due", "priority", "recurrence", "source"]), "Task's default");

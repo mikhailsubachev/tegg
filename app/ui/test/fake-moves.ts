@@ -84,8 +84,10 @@ export async function handle(cmd: string, a: any, files: Files): Promise<any> {
   if (cmd === 'type_move_plan') {
     const paths = (a.paths as string[]).map(nfc);
     const from = typeOf(files[paths[0]]) ?? 'page';
-    const old = typeDef(from)?.attributes ?? [];
-    const nu = typeDef(a.toType)?.attributes ?? [];
+    // D-3317: Aliases and Source are never mapped; their lines stay in the note.
+    const mapped = (l: any[] | undefined) => (l ?? []).filter((x: any) => !['aliases', 'source'].includes(nfc(x.key)));
+    const old = mapped(typeDef(from)?.attributes);
+    const nu = mapped(typeDef(a.toType)?.attributes);
     const targetNames: Record<string, string> = {};
     let needsDialog = false;
     const rows = old.map((p: any) => {

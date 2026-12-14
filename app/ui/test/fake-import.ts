@@ -9,7 +9,7 @@ import { parse as parseYaml } from 'yaml';
 
 const REPO = resolve(import.meta.dirname, '../../..');
 const WINDOW = resolve(REPO, 'tests/fixtures/import/window');
-const NEW_EMPTY = resolve(REPO, 'tests/fixtures/vaults/new-empty/.tegg/types');
+const NEW_VAULT = resolve(REPO, 'tests/fixtures/vaults/new-vault/.tegg/types');
 
 export type TargetTypeDto = {
   key: string; name: string; plural: string; system: boolean;
@@ -64,16 +64,16 @@ export function typesOfFiles(files: Record<string, string>): TargetTypeDto[] {
     const status = m[1] === 'task' ? attrs.find((a: any) => a?.key === 'status') : null;
     out.push({
       key: m[1].normalize('NFC'), name: y.name, plural: y.plural, system: y.system === true,
-      attributes: attrs.filter((a: any) => a && typeof a.key === 'string').map((a: any) => ({ key: a.key, name: String(a.name ?? a.key), type: String(a.type ?? 'text') })),
+      attributes: attrs.filter((a: any) => a && typeof a.key === 'string' && !['aliases', 'source'].includes(a.key)).map((a: any) => ({ key: a.key, name: String(a.name ?? a.key), type: String(a.type ?? 'text') })),
       statuses: status ? (status.options ?? []).map((o: any) => ({ label: String(o.label), state: stateOf(o.state) })) : null,
     });
   }
   return out.sort((a, b) => a.key.localeCompare(b.key));
 }
-/** The seven system types a new vault gets (`Vault::create` writes new-empty's `.tegg/`). */
+/** The seven system types a new vault gets (`Vault::create` writes new-vault's `.tegg/`). */
 export function systemTypes(): TargetTypeDto[] {
   const files: Record<string, string> = {};
-  for (const k of ['page', 'task', 'quick-note', 'daily-note', 'tag', 'image', 'pdf']) files[`.tegg/types/${k}.yml`] = readFileSync(join(NEW_EMPTY, `${k}.yml`), 'utf8');
+  for (const k of ['page', 'task', 'quick-note', 'daily-note', 'tag', 'image', 'pdf']) files[`.tegg/types/${k}.yml`] = readFileSync(join(NEW_VAULT, `${k}.yml`), 'utf8');
   return typesOfFiles(files);
 }
 

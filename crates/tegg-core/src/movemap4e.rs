@@ -69,8 +69,9 @@ impl Core {
         let defs = self.shared.type_defs();
         let objects: Vec<_> = paths.iter().filter_map(|p| self.object(&nfc(p))).collect();
         let from_key = objects.first().map(|o| o.r#type.clone()).unwrap_or_default();
-        let old = defs.get(&from_key).map(|d| d.attributes.clone()).unwrap_or_default();
-        let new = defs.get(&type_key(to_type)).map(|d| d.attributes.clone()).unwrap_or_default();
+        // D-3317: Aliases and Source are never mapped: their lines stay in the note as they are, whatever the new type has.
+        let mapped = |k: &str| defs.get(k).map(|d| d.attributes.iter().filter(|a| !tegg_schema::OPTIONAL_KEYS.contains(&nfc(&a.key).as_str())).cloned().collect::<Vec<_>>()).unwrap_or_default();
+        let (old, new) = (mapped(&from_key), mapped(&type_key(to_type)));
         let mut rows = Vec::new();
         let mut needs_dialog = false;
         for a in &old {

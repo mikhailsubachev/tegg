@@ -1893,7 +1893,11 @@ fn kind_of_attr(t: &str) -> Kind {
 /// The attribute `key` of one type: universal attributes, schema attributes (date-range halves `<key>-start` /
 /// `<key>-end`); None when the type lacks it.
 fn attr_of(t: Option<&tegg_schema::TypeFile>, key: &str) -> Option<AttrInfo> {
-    if let Some(kind) = universal(key) {
+    // D-3312: Aliases and Source keep their own kinds, also for a type without them (D-3313: a saved query that uses one
+    // keeps working), unless the type's Source was added as another kind.
+    let other_kind = tegg_schema::OPTIONAL_KEYS.contains(&key)
+        && t.is_some_and(|t| t.attributes.iter().any(|a| nfc(&a.key) == key && !matches!(a.r#type, tegg_schema::AttrType::Text)));
+    if let Some(kind) = universal(key).filter(|_| !other_kind) {
         return Some(AttrInfo { kind, options: Vec::new() });
     }
     for a in &t?.attributes {
@@ -1928,11 +1932,11 @@ fn ops_of(kind: Kind) -> &'static [Op] {
 fn effective_columns(t: Option<&tegg_schema::TypeFile>) -> Vec<String> {
     let Some(t) = t else { return vec!["modified".into()] };
     let review = matches!(t.review, tegg_schema::Review::On | tegg_schema::Review::Locked);
-    let attrs: Vec<String> = t.attributes.iter().map(|a| nfc(&a.key)).collect();
+    let attrs: Vec<String> = tegg_schema::effective_attributes(t).iter().map(|a| nfc(&a.key)).collect();
     let mut out: Vec<String> = Vec::new();
     if let Some(cols) = &t.columns {
         let mut choices: HashSet<String> = attrs.iter().cloned().collect();
-        choices.extend(["tags", "source", "aliases", "created", "modified"].iter().map(|s| s.to_string()));
+        choices.extend(["tags", "created", "modified"].iter().map(|s| s.to_string()));
         if review {
             choices.insert("review".into());
         }
@@ -1944,7 +1948,7 @@ fn effective_columns(t: Option<&tegg_schema::TypeFile>) -> Vec<String> {
         return out;
     }
     for k in t.preview.iter().map(|c| nfc(c)) {
-        if (attrs.contains(&k) || ["tags", "source", "aliases", "created"].contains(&k.as_str())) && !out.contains(&k) {
+        if (attrs.contains(&k) || ["tags", "created"].contains(&k.as_str())) && !out.contains(&k) {
             out.push(k);
         }
     }
@@ -2160,6 +2164,11 @@ fn check(key: &str, op: Op, v: &Value, chosen: &[String], defs: &Defs) -> Result
             None => return Err((BrokenReason::NotAttribute, None)),
         }
     } else {
+        // D-3312, D-3313: Aliases or Source is a property of the query's types while one of them has it.
+        let absent = |t: &String| defs.get(t).is_some_and(|d| tegg_schema::optional_state(d, key) == tegg_schema::OptionalState::Absent);
+        if tegg_schema::OPTIONAL_KEYS.contains(&key) && chosen.iter().all(absent) {
+            return Err((BrokenReason::NotAttribute, Some(chosen[0].clone())));
+        }
         for t in chosen {
             let Some(a) = attr_of(defs.get(t), key) else { return Err((BrokenReason::NotAttribute, Some(t.clone()))) };
             if info.as_ref().is_some_and(|i| i.kind != a.kind) {

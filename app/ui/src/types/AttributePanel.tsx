@@ -22,6 +22,7 @@ import { AliasesControl, RelationControl } from './controls/ListControls';
 import { TextControl, type TextKind } from './controls/TextControl';
 import { linkParts } from './controls/LinkedText';
 import { panelRows, type PanelRow } from './panel';
+import { isPlainOptional } from './optional';
 import { attrTypeLabel, nfc, rawText } from './util';
 import { queryNav } from '../queries/nav';
 
@@ -143,7 +144,7 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
     const a = row.attr;
     const invalidWhole = row.validity.state === 'invalid' && row.validity.items.length === 0;
     const invalidItems = row.validity.state === 'invalid' ? row.validity.items : [];
-    const label = a ? attrTypeLabel(a.type) : row.key === 'source' ? attrTypeLabel('text') : row.key === 'review' ? attrTypeLabel('select') : '';
+    const label = a ? attrTypeLabel(a.type) : row.key === 'review' ? attrTypeLabel('select') : '';
     const validityMsg = invalidWhole ? (a?.type === 'select' || row.key === 'review' ? t('panel.notOption') : t('panel.invalid', { type: label })) : null;
     const desc = joinDesc(a?.description, row.required ? t('panel.required') : null, validityMsg);
     const disabled = !editable || !row.editable;
@@ -162,14 +163,14 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
     }
     // Slice AND-6 (§5.2, FR-EDT-07 AC-29): a read-only note's Properties tab shows its controls aria-disabled with the reason.
     if (!editable && !(variant === 'tab' && roReason)) return <span className="value-text" data-user-content>{rawText(row.raw)}</span>;
+    if (isPlainOptional(a)) {
+      if (row.key === 'aliases') return <AliasesControl name={row.label} raw={row.raw} desc={desc} disabled={disabled} inputRef={ref} onNext={next} onValue={(v) => set('aliases', v)} />;
+      // D-248, D-256: free text on every type that has it, with links (D-257).
+      const toSource = onOpenSource ? { ...linked, onOpen: (p: string) => onOpenSource(p), scrollToEmbedOf: path } : linked;
+      return <TextControl name={row.label} desc={desc} raw={row.raw} kind="text" disabled={disabled} inputRef={ref} onNext={next} linked={toSource}
+        onValue={(v) => set('source', v)} />;
+    }
     if (!a) {
-      if (row.key === 'aliases') return <AliasesControl raw={row.raw} desc={desc} disabled={disabled} inputRef={ref} onNext={next} onValue={(v) => set('aliases', v)} />;
-      if (row.key === 'source') {
-        // D-248, D-256: free text on every type, with links (D-257).
-        const toSource = onOpenSource ? { ...linked, onOpen: (p: string) => onOpenSource(p), scrollToEmbedOf: path } : linked;
-        return <TextControl name={row.label} desc={desc} raw={row.raw} kind="text" disabled={disabled} inputRef={ref} onNext={next} linked={toSource}
-          onValue={(v) => set('source', v)} />;
-      }
       if (row.key === 'review') {
         if (variant === 'tab' && review) return review;
         return <SelectControl name={row.label} desc={desc} raw={row.raw} invalid={invalidWhole} disabled={disabled} inputRef={ref}

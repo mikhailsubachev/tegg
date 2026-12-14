@@ -91,9 +91,9 @@ fn fr_imp_03_ac2_new_vault_opens_clean() {
     let outside_before = snapshot(&sb.base);
     let run = ok!(import_fixture(&sb, "c02-typed-frontmatter"), "import c02 into a new vault");
     assert_eq!(run.root, sb.new_vault(), "the vault is at the chosen place under its final name");
-    let empty = repo_root().join("tests/fixtures/vaults/new-empty/.tegg");
+    let empty = repo_root().join("tests/fixtures/vaults/new-vault/.tegg");
     for f in ["vault.yml", "types/page.yml", "types/task.yml", "types/daily-note.yml", "types/quick-note.yml", "types/tag.yml", "types/image.yml", "types/pdf.yml"] {
-        assert_eq!(read_bytes(&run.root, &format!(".tegg/{f}")), read_bytes(&empty, f), ".tegg/{f} is byte-equal to new-empty's (no system type gained an attribute)");
+        assert_eq!(read_bytes(&run.root, &format!(".tegg/{f}")), read_bytes(&empty, f), ".tegg/{f} is byte-equal to new-vault's (no system type gained an attribute)");
     }
     let tegg: BTreeSet<String> = files(&run.root).into_iter().filter(|p| p.starts_with(".tegg/")).collect();
     assert_eq!(tegg.len(), 10, "vault.yml, seven system type files, book.yml and idea.yml, nothing else under .tegg/: {tegg:?}");

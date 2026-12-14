@@ -106,3 +106,7 @@ A `removed` value that isn't a list of strings is replaced by the list when a re
 ### 3.6 `Turn into object` (D-3316)
 
 `source` is written only when the new object's type isn't `Absent` for it. Nothing else of the conversion changes.
+
+### 3.7 Jobs (D-3317, D-3318)
+
+A type change's plan has no row for either key and its mapping ignores them; their lines stay. `Host::remove_property` takes `base: Option<&FileVersion>`: `None` is a system type whose file was missing at planning. It is created from `builtin(key)` with the change, and `Conflict` is answered when the file exists by then.

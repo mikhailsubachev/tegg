@@ -328,6 +328,9 @@ export function newEmptyVault(name: string): FakeVault {
   return { ...loadFixtureVault('tests/fixtures/vaults/new-empty/.tegg'), name };
 }
 
+/** What `vault_create` writes (FR-VLT-02 AC-3, D-3306): the types start without Aliases and Source. */
+const newVaultFiles = () => loadFixtureVault('tests/fixtures/vaults/new-vault/.tegg').files;
+
 const MOCKS = resolve(import.meta.dirname, '../../node_modules/@tauri-apps/api/mocks.js');
 /** 5B: pages installed with the same vault object (main window and capture window of one test). */
 const GROUPS = new WeakMap<FakeVault, Set<Page>>();
@@ -435,8 +438,8 @@ export async function installFakeCore(page: Page, vault: FakeVault | null, opts:
   const outside = Object.fromEntries(Object.entries(opts.files ?? {}).map(([k, v]) => [k.normalize('NFC'), Buffer.from(v).toString('base64')]));
   // Slice I2 (v1-import-window §7): canned scans and plans and `applyMapping` in Node (fake-import.ts).
   await page.exposeFunction('__teggImport', (op: string, a: unknown) => handleImport(op, a)).catch(() => {});
-  await page.addInitScript(fakeMain, { vault, opts: { ...opts, prelude: undefined, files: undefined, import: undefined }, outside, empty: newEmptyVault('').files, starter: STARTER });
-  await page.addInitScript(fakeImportMain, { opts: opts.import ?? {}, empty: newEmptyVault('').files });
+  await page.addInitScript(fakeMain, { vault, opts: { ...opts, prelude: undefined, files: undefined, import: undefined }, outside, empty: newVaultFiles(), starter: STARTER });
+  await page.addInitScript(fakeImportMain, { opts: opts.import ?? {}, empty: newVaultFiles() });
   if (opts.prelude) {
     const prelude = opts.prelude;
     // The prelude is a module of its own, imported first by the page entry: pasted into the entry it would share a

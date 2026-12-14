@@ -29,3 +29,19 @@ No silent loss of a note found. Fixed before the merge:
 Owner decision from the review: D-3311 (a new note on the phone has no tags row until its first save).
 
 Open: with `⋯` open on the phone while an edit is being saved, `Modified` changes when the menu is opened again.
+
+## Part three (NH-3, optional Aliases and Source)
+
+2026-12-14, read-only review by the `qa-reviewer` agent on the uncommitted build. Fixed before the release, each from a failing test:
+
+| Finding | Fix | Test |
+| --- | --- | --- |
+| F1 (T1, the type file): renaming, moving or giving an icon to an implicit Aliases or Source replaced a hand-written one-line `attributes: [{…}]`, so the type lost its other properties | A change of properties that aren't one `- ` item each is refused; deleting a property checks that before any note is touched | `bug_nhqa_fr_typ_04_properties_on_one_line_are_never_overwritten`, `bug_nhqa_fr_typ_04_properties_on_one_line_refuse_the_deletion_before_the_notes` |
+| F2: `source` was written before `tags` in new objects (D-470) | A plain Aliases or Source isn't written in schema order | `bug_nhqa_fr_typ_08_tags_come_before_source` |
+| F3: an imported property could be mapped onto a `source` item, giving two `source:` keys | Refused as a reserved key, and not offered | `bug_nhqa_fr_imp_08_source_and_aliases_are_never_targets` |
+| F4: LF lines in a CRLF type file; the comment on the `removed` line lost | Both kept | `bug_nhqa_ar_07_crlf_and_comments_stay` |
+| F6: a type change's mapping could name either key | Ignored (D-3317) | `bug_nhqa_fr_sto_04_a_mapping_of_source_is_ignored` |
+| F7: a Source re-added as a Select wasn't pre-filled by a query | Pre-filled | `bug_nhqa_fr_qry_08_a_select_source_is_prefilled` |
+| Browser run: the labels of Aliases and Source skipped the catalog (NFR-OTH-02) | `attrName` in `types/optional.ts` | `nfr_oth_02_ac36_note_tab_strings` (existing) |
+
+Open: F5, deleting a property from Page counts notes without a `type:` line, but the job doesn't change them (D-811, older than this slice); their values stay under `Other properties`. A Task's card shows the source chip also when Task is without Source.

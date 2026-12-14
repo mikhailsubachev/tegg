@@ -86,7 +86,7 @@ export function sortChoices(type: TypeDto | null | undefined): string[] {
 type OrderKind = 'text' | 'date' | 'number' | 'check' | 'option';
 function orderKind(key: string, type: TypeDto | null | undefined): { kind: OrderKind; options: string[] } {
   const k = nfc(key);
-  if (k === 'title' || k === 'tags' || k === 'aliases' || k === 'source') return { kind: 'text', options: [] };
+  if (k === 'title' || k === 'tags') return { kind: 'text', options: [] };
   if (k === 'created' || k === 'modified') return { kind: 'date', options: [] };
   const a = type?.attributes.find((x) => nfc(x.key) === k);
   if (!a) return { kind: 'text', options: [] };

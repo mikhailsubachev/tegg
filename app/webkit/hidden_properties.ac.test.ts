@@ -123,7 +123,7 @@ test('fr_typ_17_ac1_all_unchecked_on_the_starter_types', async ({ page }) => {
   for (const [plural, name, attrs] of types) {
     await gotoSettings(page, plural, name);
     const items = await hiddenItems(page);
-    assert.deepEqual(items, [...attrs, ...UNIVERSAL].map((n) => [n, false]), `${name}: one checkbox per property, labelled with its Name, all unchecked`);
+    assert.deepEqual(items, [...attrs, 'Review'].map((n) => [n, false]), `${name} (no Aliases or Source on a new type, FR-STO-06): one checkbox per property, labelled with its Name, all unchecked`);
   }
   assert.deepEqual(await nonReadCalls(core), [], 'nothing written');
 });

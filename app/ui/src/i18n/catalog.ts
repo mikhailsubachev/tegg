@@ -1271,6 +1271,7 @@ export const en: Catalog = {
   'ts.drag': 'Drag to reorder {name}',
   'ts.edit': 'Edit {name}',
   'ts.collapse': 'Collapse {name}',
+  'ts.aliasesKind': 'Aliases is always a list of names',
   'ts.builtInBadge': 'Built in',
   'ts.key': 'Key in frontmatter',
   'ts.type': 'Type',

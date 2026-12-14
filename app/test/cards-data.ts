@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { parse as yamlParse } from 'yaml';
+import { effectiveAttributes } from '../../packages/schema/src/optional';
 
 export const REPO = resolve(import.meta.dirname, '../..');
 export const read = (rel: string) => readFileSync(resolve(REPO, rel), 'utf8');
@@ -38,16 +39,18 @@ export function typeDto(key: string, text: string | null, state: Corpus['state']
   try { doc = text ? yamlParse(text) ?? {} : {}; } catch { doc = {}; }
   const hasCard = doc && typeof doc === 'object' && 'card' in doc;
   const cardOk = hasCard && Array.isArray(doc.card) && doc.card.every((x: unknown) => typeof x === 'string');
-  const attributes = (Array.isArray(doc.attributes) ? doc.attributes : []).map((a: any) => ({
+  const removed: string[] = Array.isArray(doc.removed) ? doc.removed : [];
+  // Slice NH (note-header §3.3): the effective attributes, Aliases and Source among them.
+  const attributes = effectiveAttributes({ removed, attributes: (Array.isArray(doc.attributes) ? doc.attributes : []).map((a: any) => ({
     key: String(a.key), name: String(a.name ?? a.key), type: String(a.type ?? 'text'), supported: true, readOnlyReason: AREADONLY[a.type] ?? null, default: a.default ?? null,
     required: false, options: (a.options ?? []).map((o: any) => ({ label: String(o.label), color: o.color ?? null, state: o.state ?? null })), to: a.to ?? null, multiple: !!a.multiple,
     description: null, builtIn: false, icon: typeof a.icon === 'string' ? a.icon : null, resolvedIcon: resolvedIcon(typeof a.icon === 'string' ? a.icon : null),
-  }));
+  })) });
   const review = doc.review === true ? 'on' : doc.review === 'locked' ? 'locked' : 'off';
   return {
     key, name: doc.name ?? key, plural: doc.plural ?? key, folder: doc.folder ?? key, icon: doc.icon ?? 'file-text', color: doc.color ?? 'gray', system: !!doc.system,
     invalid: state === 'invalid', exists: text !== null, version: null, state: state === 'undefined' ? 'ok' : state, error: null, declaredVersion: doc.version ?? null,
-    description: doc.description ?? null, review, preview: Array.isArray(doc.preview) ? doc.preview : [], previewIgnored: [], template: null, attributes,
+    description: doc.description ?? null, review, preview: Array.isArray(doc.preview) ? doc.preview : [], previewIgnored: [], template: null, attributes, removed,
     hidden: [], columns: null, columnsIgnored: [], columnsUnreadable: false, embed: 'card', embedRaw: null, views: doc.views ?? null, viewsUnreadable: false,
     card: cardOk ? doc.card : null, cardUnreadable: hasCard && !cardOk,
     cardList: expected?.list ?? [], cardDefault: expected?.default ?? true, cardKeys: expected?.keys ?? [], cardIgnored: expected?.ignored ?? [],

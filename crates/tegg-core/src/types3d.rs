@@ -250,13 +250,20 @@ pub(crate) fn write_folder(shared: &Shared, key: &str, folder: &str) -> Result<O
 
 /// ms4-jobs §14.9.2 (4E-2): the type file of `key` without the attribute `attr` and its `preview` entry, written
 /// against `base` (the version a `value-remove` read at planning). Returns the new version.
-pub(crate) fn remove_attr(shared: &Shared, key: &str, attr: &str, base: &FileVersion) -> Result<FileVersion, CoreError> {
+pub(crate) fn remove_attr(shared: &Shared, key: &str, attr: &str, base: Option<&FileVersion>) -> Result<FileVersion, CoreError> {
     let key = nfc(key);
     let path = type_path(&key);
-    let (bytes, disk) = shared.vault.read(&path)?;
-    if !base.same_content(&disk) {
-        return Err(CoreError::Vault(VaultError::Conflict { disk }));
-    }
+    let (bytes, disk) = match (shared.vault.read(&path), base) {
+        (Ok((bytes, disk)), Some(b)) if b.same_content(&disk) => (bytes, disk),
+        (Ok((_, disk)), _) => return Err(CoreError::Vault(VaultError::Conflict { disk })),
+        // FR-TYP-04 AC-12: a system type without a file: the built-in text with the one difference is created.
+        (Err(VaultError::NotFound), None) => {
+            let bytes = tegg_schema::builtin(&key).ok_or(CoreError::UnknownType)?.as_bytes().to_vec();
+            let v = FileVersion::of(&bytes);
+            (bytes, v)
+        }
+        (Err(e), _) => return Err(e.into()),
+    };
     let text = String::from_utf8(bytes).map_err(|_| schema(SchemaError::Invalid))?;
     let types = shared.read_types();
     let names = names_of(&types, &key);
@@ -264,7 +271,7 @@ pub(crate) fn remove_attr(shared: &Shared, key: &str, attr: &str, base: &FileVer
     let Some(new) = tegg_schema::patch_with_usage(&key, &text, &[TypeOp::RemoveAttribute(nfc(attr))], &PatchContext { others: &others }, &[]).map_err(schema)? else {
         return Ok(disk);
     };
-    shared.vault.write(&path, new.as_bytes(), Some(base))?;
+    shared.vault.write(&path, new.as_bytes(), base)?;
     shared.refresh_types();
     shared.load_default_type();
     shared.emit(CoreEvent::VaultChanged { paths: vec![path.clone()] });
@@ -558,7 +565,7 @@ impl Core {
     pub fn type_usage(&self, key: &str) -> TypeUsage {
         let key = type_key(key);
         let objects = self.objects_of(&key);
-        let attrs = self.shared.type_defs().remove(&key).map(|d| d.attributes).unwrap_or_default();
+        let attrs = self.shared.type_defs().remove(&key).map(|d| tegg_schema::effective_attributes(&d)).unwrap_or_default();
         let mut u = TypeUsage { objects: objects.len(), ..Default::default() };
         for a in &attrs {
             u.values.insert(a.key.clone(), 0);

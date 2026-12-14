@@ -69,7 +69,7 @@ test('fr_typ_08_ac18_no_rows_for_tags_and_dates_in_the_row_model', async () => {
 
 test('fr_typ_17_ac5_hiding_skips_tags_and_dates_in_the_row_model', async () => {
   const m = await need(PANEL, 'panelRows', 'UNIVERSAL_KEYS');
-  assert.deepEqual([...m.UNIVERSAL_KEYS], ['aliases', 'source', 'review'], 'UNIVERSAL_KEYS');
+  assert.deepEqual([...m.UNIVERSAL_KEYS], ['review'], 'UNIVERSAL_KEYS');
   const type = { ...typeDto('page'), hidden: ['created', 'tags', 'místo'] };
   const text = typesNote(OBYCEJNA).replace('nálada: klidná\n', 'nálada: klidná\ntags: [cesty]\n');
   const r = await panel(text, type);

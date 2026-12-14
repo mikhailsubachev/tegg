@@ -23,11 +23,12 @@ import { CheckboxControl, OptionsPopup, SelectControl } from '../types/controls/
 import { FieldError, useErrorId, type Value } from '../types/controls/common';
 import { DateControl } from '../types/controls/DateControls';
 import { TextControl, type TextKind } from '../types/controls/TextControl';
+import { isPlainOptional } from '../types/optional';
 import { attrTypeLabel, colorName, nfc, typeErrorMessage } from '../types/util';
 import { PageHeading } from '../phone/PageHeading';
 
 type Save = 'saved' | 'saving' | 'failed';
-const BUILT_IN_ROWS = ['title', 'description', 'aliases', 'tags', 'source', 'review', 'created', 'modified'];
+const BUILT_IN_ROWS = ['title', 'description', 'tags', 'review', 'created', 'modified'];
 // Slice OC (types.md R12 after OC, FR-TYP-01 AC-22; D-2071): ten sections; Tag has no Card, Hidden or Views (D-693, D-728).
 const SECTIONS = ['general', 'properties', 'builtIn', 'card', 'hidden', 'embeds', 'review', 'templates', 'views', 'delete'] as const;
 type SectionId = (typeof SECTIONS)[number];
@@ -559,14 +560,16 @@ function NewPropertyForm({ type, onAdd, onCancel, error }: {
   const errId = useErrorId();
   useEffect(() => { nameRef.current?.focus(); }, []);
   const shown = msg ?? error;
+  // D-3312: Aliases is always a list of names.
+  const names = key.normalize('NFC').trim() === 'aliases';
   const add = async () => {
     const n = name.normalize('NFC').trim();
     const k = key.normalize('NFC').trim();
     if (!n) { setMsg(t('typeRule.empty')); return; }
-    const r = checkAttrKey(k, type as never, kind);
+    const r = checkAttrKey(k, type as never, names ? 'text' : kind);
     if (r) { setMsg(t(`typeRule.${r.reason}`, { key: r.key ?? k })); return; }
     setMsg(null);
-    const err = await onAdd({ key: k, name: n, type: kind, default: null, required: false, options: [], to: null, multiple: false, description: null });
+    const err = await onAdd({ key: k, name: n, type: names ? 'text' : kind, default: null, required: false, options: [], to: null, multiple: names, description: null });
     if (err) setMsg(err);
   };
   return (
@@ -584,8 +587,8 @@ function NewPropertyForm({ type, onAdd, onCancel, error }: {
       </label>
       <div className="ts-field"><span className="ts-label">{t('ts.type')}</span>
         <button data-command="typeSettings.button7" ref={typeBtn} type="button" role="combobox" aria-label={t('ts.type')} aria-haspopup="listbox" aria-expanded={typeOpen} className="pfield select"
-          onClick={() => setTypeOpen((o) => !o)}>
-          <span>{attrTypeLabel(kind)}</span><Icon name="chevron-down" size={12} />
+          aria-disabled={names || undefined} aria-description={names ? t('ts.aliasesKind') : undefined} onClick={() => { if (!names) setTypeOpen((o) => !o); }}>
+          <span>{attrTypeLabel(names ? 'text' : kind)}</span><Icon name="chevron-down" size={12} />
         </button>
         {typeOpen && (
           <OptionsPopup label={t('ts.type')} anchor={typeBtn.current} current={kind} choices={ATTR_TYPES.map((x) => ({ value: x.type, label: t(x.label) }))}
@@ -646,6 +649,8 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
   const unsupported = !a.supported;
   const off = ro || locked;
   const lockedDesc = locked ? t('ts.builtInLocked') : undefined;
+  // D-3312: Aliases is always a list of names: no other type, no default.
+  const names = nfc(a.key) === 'aliases' && isPlainOptional(a);
   const [typeOpen, setTypeOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const typeBtn = useRef<HTMLButtonElement | null>(null);
@@ -678,7 +683,7 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
     void update({ type: to }, t('ts.type'));
   };
   const defaultControl = () => {
-    if (unsupported || a.type === 'relation' || a.type === 'date-time' || a.type === 'date-range' || a.type === 'multi-select') return null;
+    if (unsupported || names || a.type === 'relation' || a.type === 'date-time' || a.type === 'date-range' || a.type === 'multi-select') return null;
     const name = t('ts.default');
     const onValue = (v: Value) => { const d = v && typeof v === 'object' && 'date' in v ? (v as { date: string }).date : v; void update({ default: d === '' ? null : d }, name); };
     switch (a.type) {
@@ -728,7 +733,7 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
           <TextSetting label={t('ts.key')} value={a.key} disabled desc={locked ? t('ts.builtInLocked') : t('ts.renameKeys')} onCommit={() => {}} />
           <div className="ts-field"><span className="ts-label">{t('ts.type')}</span>
             <button data-command="typeSettings.button12" ref={typeBtn} type="button" role="combobox" aria-label={t('ts.type')} aria-haspopup="listbox" aria-expanded={typeOpen} className="pfield select"
-              aria-disabled={off || unsupported || undefined} aria-description={lockedDesc} onClick={() => { if (!off && !unsupported) setTypeOpen((o) => !o); }}>
+              aria-disabled={off || unsupported || names || undefined} aria-description={names ? t('ts.aliasesKind') : lockedDesc} onClick={() => { if (!off && !unsupported && !names) setTypeOpen((o) => !o); }}>
               <span>{attrTypeLabel(a.type)}</span><Icon name="chevron-down" size={12} />
             </button>
             {typeOpen && (
@@ -1050,7 +1055,7 @@ function EmbedsSection({ type, ro, w, setType }: { type: TypeDto; ro: boolean; w
 // ------------------------------------------------------------------------------------------------ hidden
 
 /** The universal properties a type can hide, in panel order (FR-TYP-17, D-316; not Tags, Created, Modified, D-3304). */
-const UNIVERSAL_HIDDEN: [string, string][] = [['aliases', 'attr.aliases'], ['source', 'attr.source'], ['review', 'attr.review']];
+const UNIVERSAL_HIDDEN: [string, string][] = [['review', 'attr.review']];
 
 /** Hidden properties (FR-TYP-17 AC-1, D-316): one checkbox per property; a checked one leaves the attribute panel's
  *  rows for its Other properties group. Keys in `hidden` that aren't properties are kept as they are (AC-3). */

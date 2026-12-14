@@ -211,7 +211,7 @@ test('fr_typ_08_ac22_the_lists_dont_offer_them', async ({ page }) => {
     assert.equal(await main(page).getByRole('button', { name: `Add ${n}`, exact: true }).count(), 0, `no button "Add ${n}" of its own`);
   }
   await must(section(page, 'Hidden properties').getByRole('checkbox', { name: 'Web', exact: true }), 'Hidden properties: the others');
-  assert.deepEqual(await cardRowKeys(page), ['body', 'stav'], 'the card: without Source');
+  assert.deepEqual(await cardRowKeys(page), ['title', 'body', 'stav'], 'the card: without Source');
   await (await must(addCardProperty(page), 'Card: Add property')).click();
   const offered = await eventually(() => addOptions(page), (o) => o.length > 0);
   assert.deepEqual(offered.filter((k) => ['aliases', 'source'].includes(k)), [], `the card's Add property offers neither: ${offered.join(', ')}`);
@@ -231,7 +231,7 @@ test('fr_typ_08_ac22_a_saved_query_over_several_types_keeps_its_source_filter', 
   const file = Q.queryText({ title: NAME, types: ['projekt', 'task'], filters: ['source: { links_to: "[[2026-10-07 Týdenní porada]]" }'], view: 'table', columns: ['type', 'source'] });
   vault.files[Q.qfile(NAME)] = file;
   const core = await Q.startQueries(page, { vault, route: Q.queryRoute(NAME) });
-  const want = ['Poslat návrh rozpočtu Janě', 'Připravit program výjezdu', 'Uzavřít zápis z porady', 'Zeptat se Jany na limit cest'];
+  const want = ['Poslat návrh rozpočtu Janě', 'Připravit program výjezdu', 'Uzavřít zápis z porady', 'Zeptat se Jany na limit cest'].map((n) => `Tasks/${n}.md`);
   assert.deepEqual((await Q.resultsAre(main(page), want, 8000)).slice().sort(), want.map(nfc).slice().sort(), 'the filter counts');
   assert.deepEqual((await Q.headers(main(page))).map((h) => h.replace(/[↑↓]/g, '').trim()), ['Title', 'Type', 'Source'], 'its Source column shows');
   await Q.click(Q.editQueryButton(page), 'Edit query');
@@ -411,10 +411,10 @@ test('fr_typ_04_ac11_without_a_value_only_the_type_file_changes', async ({ page 
 test('fr_typ_04_ac12_removing_on_built_in_types', async ({ page }) => {
   test.setTimeout(180_000);
   const builtIns: Record<string, [string, string[]]> = {
-    page: ['Page', []], 'quick-note': ['Quick Note', []], 'daily-note': ['Daily Note', ['Date']], tag: ['Tag', ['Color']], image: ['Image', ['Width', 'Height']], pdf: ['PDF', ['Pages']],
+    page: ['Page', []], 'quick-note': ['Quick Note', []], 'daily-note': ['Daily Note', ['Date']], image: ['Image', ['Width', 'Height']], pdf: ['PDF', ['Pages']],
   };
   for (const [key, [name, own]] of Object.entries(builtIns)) {
-    for (const missing of key === 'page' || key === 'tag' ? [false, true] : [false]) {
+    for (const missing of key === 'page' || key === 'image' ? [false, true] : [false]) {
       const what = `${name}${missing ? ' without its file' : ''}`;
       const p = await another(page);
       const rel = typeFile(key);
@@ -544,7 +544,7 @@ test('fr_typ_04_ac14_aliases_and_source_are_regular_properties', async ({ page }
   await commit(f, 'článek');
   assert.equal(noModified(await fileWhen(core, CESTA, (t) => !!t?.includes('článek'), 3000)), noModified(swap(CESTA_TEXT, 'source: kniha\n', 'source: článek\n')), 'an edit writes the key `source`');
   const order = await props(page).evaluate((r) => {
-    const at = (n: string) => ([...r.querySelectorAll('*')] as HTMLElement[]).find((e) => e.children.length === 0 && (e.textContent ?? '').trim().normalize('NFC') === n)?.getBoundingClientRect().top ?? null;
+    const at = (n: string) => ([...r.querySelectorAll('.attr-label')] as HTMLElement[]).find((e) => (e.textContent ?? '').trim().normalize('NFC') === n)?.getBoundingClientRect().top ?? null;
     return ['Web', 'Zdroj', 'Poznámka', 'Aliases'].map(at);
   });
   assert.ok(order.every((y) => y !== null) && order.every((y, i) => i === 0 || y! > order[i - 1]!), `the rows in the type's order Web, Zdroj, Poznámka, Aliases: ${order.join(', ')}`);

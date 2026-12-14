@@ -446,10 +446,10 @@ test('fr_vlt_01_ac11_new_vault_in_the_real_app', { timeout: 180_000 }, async () 
   assert.deepEqual(readdirSync(parent).map((n) => n.normalize('NFC')), ['Můj trezor'], 'only the vault folder in the parent');
   assert.deepEqual(readdirSync(parent), ['Můj trezor'], 'folder name written in NFC');
   const got = tree(join(parent, 'Můj trezor'));
-  const want = tree(join(FX, 'new-empty'));
-  assert.deepEqual(Object.keys(got).sort(), Object.keys(want).sort(), 'same file list as tests/fixtures/vaults/new-empty');
+  const want = tree(join(FX, 'new-vault'));
+  assert.deepEqual(Object.keys(got).sort(), Object.keys(want).sort(), 'same file list as tests/fixtures/vaults/new-vault');
   for (const f of Object.keys(want).filter((k) => !k.endsWith('/'))) {
-    assert.equal(maskIds(readFileSync(join(parent, 'Můj trezor', f), 'utf8')), maskIds(readFileSync(join(FX, 'new-empty', f), 'utf8')), `${f} bytes`);
+    assert.equal(maskIds(readFileSync(join(parent, 'Můj trezor', f), 'utf8')), maskIds(readFileSync(join(FX, 'new-vault', f), 'utf8')), `${f} bytes`);
   }
   const log2 = join(base, 'perf2.jsonl');
   const child = spawnApp(testEnv(support, log2));

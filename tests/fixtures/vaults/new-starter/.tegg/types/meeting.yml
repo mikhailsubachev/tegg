@@ -9,6 +9,7 @@ color: teal
 description: Meetings and calls, with who was there and what was decided.
 review: false
 preview: [date, attendees]
+removed: [aliases, source]
 template: _templates/Meeting/Meeting.md
 attributes:
   - key: date

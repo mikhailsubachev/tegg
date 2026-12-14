@@ -3,12 +3,15 @@
 // for the fake core and L1 tests; tied to the Rust crates by tests/fixtures/types/card-lists.json and card-empty.json.
 // Pure TypeScript, platform-neutral (AR-03).
 
-/** R209: the built-in keys a card list may hold besides attribute keys, in the order `Add property` offers them. */
-export const CARD_BUILT_INS: readonly string[] = ['tags', 'body', 'description', 'source', 'aliases', 'created', 'modified'];
+import { effectiveAttributes } from './optional';
+
+/** R209: the built-in keys a card list may hold besides the type's properties, in the order `Add property` offers them.
+ *  Aliases and Source are properties of the type (D-3312). */
+export const CARD_BUILT_INS: readonly string[] = ['tags', 'body', 'description', 'created', 'modified'];
 /** R210: undefined types, invalid type files. */
 export const CARD_FALLBACK: readonly string[] = ['tags', 'body', 'modified'];
 const TAG_CARD = ['body', 'modified'];
-const PREVIEW_BUILT_INS = ['tags', 'source', 'aliases', 'created'];
+const PREVIEW_BUILT_INS = ['tags', 'created'];
 /** R210 (D-2079): the system types' default lists. */
 const SYSTEM_DEFAULTS: Readonly<Record<string, readonly string[]>> = {
   page: ['tags', 'body', 'modified'],
@@ -27,6 +30,8 @@ export type CardTypeInput = {
   key: string;
   preview?: readonly string[] | null;
   attributes?: readonly { key: string; type: string }[] | null;
+  /** The type file's `removed:` (D-3305). */
+  removed?: readonly string[] | null;
 };
 
 export type CardListInput = CardTypeInput & {
@@ -42,13 +47,13 @@ export type CardListInput = CardTypeInput & {
 export type CardList = { list: string[]; default: boolean; keys: string[] };
 
 /** R210 for a defined type: the system table for system keys (whatever their `preview` says); a user type `tags`, `body`,
- *  then each `preview` key that is an attribute key or one of `tags`, `source`, `aliases`, `created`, then `modified`;
+ *  then each `preview` key that is a property of the type or one of `tags`, `created`, then `modified`;
  *  a repeated key counts once. */
 export function defaultCard(type: CardTypeInput): string[] {
   const key = nfc(type.key);
   const sys = SYSTEM_DEFAULTS[key];
   if (sys) return [...sys];
-  const attrs = (type.attributes ?? []).map((a) => nfc(a.key));
+  const attrs = effectiveAttributes(type).map((a) => nfc(a.key));
   const out = ['tags', 'body'];
   for (const p of (type.preview ?? []).map(nfc)) {
     if ((attrs.includes(p) || PREVIEW_BUILT_INS.includes(p)) && !out.includes(p)) out.push(p);
@@ -64,7 +69,7 @@ type Entry = { kind: 'attribute' | 'builtIn' | 'skipped' | 'unknown'; key: strin
 function entry(type: CardTypeInput, e: string): Entry {
   const n = nfc(e);
   if (n === 'title' || n === 'review') return { kind: 'skipped', key: n };
-  const a = (type.attributes ?? []).find((x) => nfc(x.key) === n);
+  const a = effectiveAttributes(type).find((x) => nfc(x.key) === n);
   if (a) return a.type === 'file' ? { kind: 'skipped', key: n } : { kind: 'attribute', key: nfc(a.key) };
   if (CARD_BUILT_INS.includes(n)) return { kind: 'builtIn', key: n };
   return { kind: 'unknown', key: n };

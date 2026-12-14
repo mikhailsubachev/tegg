@@ -99,7 +99,7 @@ test('fr_qry_05_ac4_mixed_types_table', async ({ page }) => {
   for (const p of [P.dotaz, P.t2, P.porada7, P.bez]) assert.ok(await b.locator(`tr[data-query-result="${p}"] [data-icon]`).count() >= 1, `${p}: its own type icon`);
   await click(blockColumns(b), 'Columns');
   const menu = await must(columnsMenu(page), 'the mixed Columns menu');
-  assert.deepEqual((await menuItems(menu)).filter((x) => !x.startsWith('Mixed')), ['Title', 'Type', 'Tags', 'Source', 'Aliases', 'Created', 'Modified'], 'only the universal rows plus Type');
+  assert.deepEqual((await menuItems(menu)).filter((x) => !x.startsWith('Mixed')), ['Title', 'Type', 'Tags', 'Created', 'Modified'], 'only the universal rows plus Type');
   assert.ok((await textOf(menu)).includes('Mixed types: only columns every object has.'), 'the mixed note');
   assert.ok(!(await textOf(menu)).includes('New property'), 'no `New property…`');
 });

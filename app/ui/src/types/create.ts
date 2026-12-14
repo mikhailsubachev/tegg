@@ -4,6 +4,8 @@
 // (D-82); the core picks the folder (re-read at the call, FR-TYP-01 AC-5), the file name and indexes it.
 import { newObject, type Value } from '@tegg/doc';
 import { ipc } from '../ipc/client';
+import type { TypeDto } from '../ipc/types';
+import { isPlainOptional } from './optional';
 import { localIso, ulid } from '../newNote';
 
 /** A type read for creating objects: `create(title)` renders the bytes and sends `note_create` at once. */
@@ -19,6 +21,9 @@ export type Prepared = {
   createWithBody: (title: string, values: [string, Value][], body: string) => Promise<{ path: string; text: string }>;
 };
 
+/** The attributes a new object writes in schema order; a plain Aliases or Source comes with the other keys (D-470). */
+const schemaOf = (type: TypeDto | null | undefined) => (type?.attributes ?? []).filter((a) => !isPlainOptional(a) || (a.default ?? null) !== null);
+
 /** The first two steps of the path (type_get, type_template), for an entry point that knows its type in advance. */
 export async function prepareObject(typeKey: string): Promise<Prepared> {
   const key = typeKey.normalize('NFC');
@@ -27,7 +32,7 @@ export async function prepareObject(typeKey: string): Promise<Prepared> {
   const review = (type?.review === 'on' || type?.review === 'locked' ? type.review : 'off') as 'off' | 'on' | 'locked';
   const k = type?.key ?? key;
   const render = (title: string, now: string, values?: [string, Value][], body?: string) => newObject({
-    type: { key: k, attributes: (type?.attributes ?? []).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined, options: a.options })), review },
+    type: { key: k, attributes: schemaOf(type).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined, options: a.options })), review },
     title: title.normalize('NFC').trim(),
     template: tpl ? tpl.text : null,
     now,
@@ -70,7 +75,7 @@ export async function createObjectForLink(
   const tpl = await ipc.typeTemplate(key).catch(() => null);
   const review = (type?.review === 'on' || type?.review === 'locked' ? type.review : 'off') as 'off' | 'on' | 'locked';
   const text = newObject({
-    type: { key: type?.key ?? key, attributes: (type?.attributes ?? []).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined })), review },
+    type: { key: type?.key ?? key, attributes: schemaOf(type).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined })), review },
     title: plan.title.normalize('NFC').trim(),
     template: tpl ? tpl.text : null,
     now: localIso(new Date(Date.now())),

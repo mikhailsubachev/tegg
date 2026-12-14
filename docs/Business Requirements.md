@@ -388,6 +388,7 @@
 | v1.481  | 2026-12-14 | Slice NH part two (tags under the title, dates in `⋯`): the owner's answers on removing a tag, the `#` sign and empty days → D-3308…D-3310; ACs `docs/acceptance/note-header.md` part two |
 | v1.482  | 2026-12-14 | Slice NH part two: on the phone a new note has no tags row until its first save → D-3311 |
 | v1.483  | 2026-12-14 | Slice NH part three: Aliases and Source are regular properties of a type → D-3312…D-3316 (AP-2628…AP-2632) |
+| v1.484  | 2026-12-14 | Slice NH part three built: build points → D-3317, D-3318; released before SM-2 and SM-3 as 0.17.0 → D-3319; Tag's settings unchanged → D-3320 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3089,6 +3090,10 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3314 | Types the Capacities import creates (AP-2630, owner, 2026-12-14; slice NH part three, `docs/acceptance/note-header.md`) | They keep Aliases or Source when the imported notes have a value for it. Amends D-3306. |
 | D-3315 | Removing Source from Task (AP-2631, owner, 2026-12-14; slice NH part three, `docs/acceptance/note-header.md`) | Allowed, as on any type. |
 | D-3316 | `Turn into object` and `source` (AP-2632, owner, 2026-12-14; slice NH part three, `docs/acceptance/note-header.md`) | It writes `source` only when the new object's type has Source. The origin note's embed still gives the backlink. Amends D-257. |
+| D-3317 | A type change and Aliases or Source (build point, slice NH part three, `docs/contracts/note-header.md` §3.7) | Never mapped and never asked about: the `aliases` and `source` lines stay in the note. When the new type is without the property, its value is listed under `Other properties`. |
+| D-3318 | Deleting Aliases or Source on a system type without a file (build point, slice NH part three, FR-TYP-04 AC-12) | The job creates the file from the built-in text with `removed`. `Undo` writes the built-in text back and leaves the file there; it means the same as no file. |
+| D-3319 | Release order (owner, 2026-12-14: "yes, release it as 0.17.0 for both") | 0.17.0 for the Mac and Android is slice NH with SM-1 (reading standard Markdown), built from slice NH's branch, not from main. SM-2 and SM-3 follow as 0.18.0. An exception to releasing from a checkout of main (D-1514); the branch is merged into main afterwards. |
+| D-3320 | Aliases and Source on the Tag type (owner, 2026-12-14: "leave Tag as it is"; slice NH part three) | Tag's type settings keep showing no properties (D-693), so neither can be removed there. A new vault's Tag starts without both. Amends FR-TYP-04 AC-12. |
 
 ---
 

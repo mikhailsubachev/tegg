@@ -108,7 +108,7 @@ Route `type-settings/<key>`. Heading `<Name> type settings` (h1), the line `Appl
 | --- | --- | --- |
 | General | `Name`, `Plural name`, `Change icon` (opens `Icon` listbox, R14), `Color` (radiogroup, R14), `Folder in the vault`, `Description` | built; `Move existing objects` (folder change) disabled `Coming in v1.0` (D-226); Name and Plural disabled on system types (FR-TYP-06) |
 | Properties | `Add property`; per property: `Drag to reorder <name>`, `Edit <name>` / `Collapse <name>`, `Name`, `Key in frontmatter`, `Type`, `Options` (`Add option`, `Change color of <label>`, `Remove option <label>`), `Default value`, `Required`, `Description`, relation `Allowed types` and `Multiple`, `Delete property…` | built; the key of an existing property read-only `Renaming keys comes in v1.0` (FR-TYP-04); built-in attributes of system types locked |
-| Built in on every type | read-only list `title`, `description`, `aliases`, `tags`, `source`, `review`, `created`, `modified` | built (no `icon`, `cover`: D-217) |
+| Built in on every type | read-only list `title`, `description`, `tags`, `review`, `created`, `modified` | built (no `icon`, `cover`: D-217; `aliases` and `source` are properties of the type, D-3312) |
 | Preview properties | chips with `Remove <name> from preview`, `Add (<n> left)` | built |
 | Review workflow | switch `Review workflow` | built; locked on Quick Note and Daily Note |
 | Templates | the default template's path as text; `New template`, `Edit` | text built; controls disabled `Coming in v1.0` (FR-TPL) |

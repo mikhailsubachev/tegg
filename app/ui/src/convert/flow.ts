@@ -4,6 +4,7 @@
 // recreates it before the embed comes back (D-498: a crash never leaves an embed of a missing file).
 import { embedTarget, linkText, type ConversionRecord, type TeggEditor } from '@tegg/editor';
 import { objectFromUnit, parse, type ConvertUnit, type Value } from '@tegg/doc';
+import { optionalState } from '@tegg/schema';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import type { TypeDefDto } from '../ipc/types';
@@ -95,7 +96,8 @@ export async function convert(host: ConvertHost, unit: ConvertUnit | null, title
       if (done) values.push(['status', done], ['completed', { datetime: localIso(new Date(Date.now())) }]);
     }
     if (obj.tags.length) values.push(['tags', obj.tags]);
-    values.push(['source', { link: await sourceLink(host, prepared.folder) }]);
+    // D-3316: `source` only where the new object's type has it; the origin's embed keeps it in the backlinks anyway.
+    if (optionalState(type, 'source') !== 'absent') values.push(['source', { link: await sourceLink(host, prepared.folder) }]);
     made = await prepared.createWithBody(title, values, obj.body);
   } catch {
     pushAlert(t('convert.failed', { title }));

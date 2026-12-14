@@ -922,7 +922,9 @@ type AttrInfo = { kind: Kind; options: { label: string; state: string | null }[]
 /** The attribute `key` of one type: schema attributes (date-range halves `<key>-start` / `<key>-end`), the universal
  *  ones; null when the type lacks it. */
 function attrOf(t: TypeDto | undefined, key: string): AttrInfo | null {
-  if (key in UNIVERSAL) return { kind: UNIVERSAL[key], options: [] };
+  // Aliases and Source keep their kinds unless the type's item has another one (note-header §3.4).
+  const other = (key === 'source' || key === 'aliases') && (t?.attributes ?? []).some((a: any) => nfc(String(a.key)) === key && a.type !== 'text');
+  if (key in UNIVERSAL && !other) return { kind: UNIVERSAL[key], options: [] };
   if (!t) return null;
   for (const a of (t.attributes ?? []) as any[]) {
     const k = nfc(String(a.key));
@@ -935,7 +937,7 @@ function attrOf(t: TypeDto | undefined, key: string): AttrInfo | null {
 export function effectiveColumnsOf(t: TypeDto | undefined): string[] {
   if (!t) return ['modified'];
   const review = t.review === 'on' || t.review === 'locked';
-  const choices = new Set([...(t.attributes ?? []).map((a: any) => nfc(String(a.key))), 'tags', 'source', 'aliases', ...(review ? ['review'] : []), 'created', 'modified']);
+  const choices = new Set([...(t.attributes ?? []).map((a: any) => nfc(String(a.key))), 'tags', ...(review ? ['review'] : []), 'created', 'modified']);
   if (Array.isArray(t.columns)) {
     const out: string[] = [];
     for (const k of (t.columns as string[]).map(nfc)) if (choices.has(k) && !out.includes(k)) out.push(k);
@@ -943,7 +945,7 @@ export function effectiveColumnsOf(t: TypeDto | undefined): string[] {
   }
   const attrs = new Set((t.attributes ?? []).map((a: any) => nfc(String(a.key))));
   const out: string[] = [];
-  for (const k of ((t.preview ?? []) as string[]).map(nfc)) if ((attrs.has(k) || ['tags', 'source', 'aliases', 'created'].includes(k)) && !out.includes(k)) out.push(k);
+  for (const k of ((t.preview ?? []) as string[]).map(nfc)) if ((attrs.has(k) || ['tags', 'created'].includes(k)) && !out.includes(k)) out.push(k);
   return [...out, 'modified'];
 }
 export function columnsDefault(types: TypeDto[]) {
@@ -1008,6 +1010,8 @@ function check(f: Extract<FilterItemDto, { kind: 'filter' }>, chosen: string[], 
   let info: AttrInfo | null = null;
   if (chosen.length === 0) { if (key in UNIVERSAL) info = attrOf(undefined, key); else return { broken: 'notAttribute', type: null, kind: null, needsDate: false }; }
   else {
+    // D-3312, D-3313: Aliases or Source is a property of the query's types while one of them has it.
+    if ((key === 'source' || key === 'aliases') && chosen.every((t) => (ctx.types.find((x) => x.key === t)?.removed ?? []).includes(key) && !ctx.types.find((x) => x.key === t)!.attributes.some((a: any) => nfc(a.key) === key))) return { broken: 'notAttribute', type: chosen[0], kind: null, needsDate: false };
     for (const t of chosen) {
       const a = attrOf(ctx.types.find((x) => x.key === t), key);
       if (!a) return { broken: 'notAttribute', type: t, kind: null, needsDate: false };

@@ -297,7 +297,7 @@ fn fr_vlt_02_ac3_new_vault_files_are_lf_utf8_without_bom() {
 
 #[test]
 fn fr_vlt_02_ac3_new_empty_vault_matches_the_committed_fixture() {
-    let fixture = repo_root().join("tests/fixtures/vaults/new-empty");
+    let fixture = repo_root().join("tests/fixtures/vaults/new-vault");
     assert!(fixture.is_dir(), "fixture {fixture:?} must be committed (FR-VLT-02 AC-3)");
     let sb = sandbox();
     let parent = parent_in(&sb, "Dokumenty");

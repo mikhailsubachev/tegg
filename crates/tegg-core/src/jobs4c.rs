@@ -363,7 +363,7 @@ impl Host for CoreHost {
         let defs = self.shared.type_defs();
         defs.get(&k)
             .map(|d| {
-                d.attributes
+                tegg_schema::effective_attributes(d)
                     .iter()
                     .map(|a| HostProperty { key: a.key.clone(), name: a.name.clone(), kind: a.r#type.as_str().to_string(), to: a.to.clone().unwrap_or_default(), built_in: a.built_in })
                     .collect()
@@ -434,7 +434,7 @@ impl Host for CoreHost {
         self.shared.load_default_type();
     }
 
-    fn remove_property(&self, r#type: &str, key: &str, base: &FileVersion) -> Result<FileVersion, WriteError> {
+    fn remove_property(&self, r#type: &str, key: &str, base: Option<&FileVersion>) -> Result<FileVersion, WriteError> {
         crate::types3d::remove_attr(&self.shared, r#type, key, base).map_err(|e| match e {
             crate::CoreError::Vault(VaultError::Conflict { .. }) => WriteError::Changed,
             crate::CoreError::Vault(VaultError::Gone) | crate::CoreError::Vault(VaultError::NotFound) => WriteError::Missing,

@@ -2,6 +2,7 @@
 // has no icon of its own: the icon of its kind, or of the row every type has. The drawings are copied from the bundled
 // Lucide set (version 0.460.0), which loads only with the icon picker (v1-cards §5.5); the L1 test of AC-31 checks the names.
 import type { AttributeDto, ResolvedIconDto } from '../ipc/types';
+import { isPlainOptional } from '../types/optional';
 
 /** An attribute's `type` → Lucide name. */
 export const KIND_ICONS: Record<string, string> = {
@@ -39,5 +40,5 @@ const drawn = (name: string) => ({ icon: { name, node: NODES[name] } as Resolved
 /** The icon of the row `key` (`attr` null for a row every type has). */
 export function propIcon(key: string, attr: AttributeDto | null | undefined): { icon: ResolvedIconDto; dataIcon: string } {
   if (attr?.resolvedIcon) return { icon: attr.resolvedIcon, dataIcon: attr.icon ?? attr.resolvedIcon.name };
-  return drawn((attr ? KIND_ICONS[attr.type] : ROW_ICONS[key]) ?? OTHER_KIND_ICON);
+  return drawn((attr && !isPlainOptional({ key, type: attr.type }) ? KIND_ICONS[attr.type] : ROW_ICONS[key]) ?? OTHER_KIND_ICON);
 }
