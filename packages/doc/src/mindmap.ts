@@ -164,7 +164,9 @@ export function mindmapTree(raw: string, noteTitle: string): MindmapTree | null 
   if (!h) return null
   const list = bodyList(raw)
   if (list === null || (h.form === 'label' && list === 'empty')) return null
-  const items = list === 'empty' ? [] : list.children.map((li, i) => item(li, [i]))
+  // D-3224: a labelled map without nodes is written with one empty item.
+  const bare = list !== 'empty' && h.form === 'label' && list.children.length === 1 && !list.children[0].children.length && typeof list.children[0].checked !== 'boolean'
+  const items = list === 'empty' || bare ? [] : list.children.map((li, i) => item(li, [i]))
   const title = h.title.trim() === '' ? null : nfc(h.title.trim())
   const root: MindRoot = items.length === 1 ? { kind: 'item', item: items[0] }
     : items.length === 0 ? { kind: 'empty' }
@@ -174,21 +176,17 @@ export function mindmapTree(raw: string, noteTitle: string): MindmapTree | null 
 
 // ------------------------------------------------------------------------------------------------ wrap / unwrap (D-767)
 
-const quote = (line: string) => (line.trim() === '' ? '>' : `> ${line}`)
-
-/** D-767: the given blocks wrapped in `> [!mindmap]` (§1.3). One list keeps its own bytes, each line prefixed with
- *  `> `; paragraphs and headings become one bulleted item each. */
+/** D-767: the given blocks as a `**Mindmap**` with its list (§1.3, SM3). One list keeps its own bytes; paragraphs and headings become one bulleted item each. */
 export function wrapMindmap(blocksRaw: string[], _gaps: string[]): string {
-  const head = '> [!mindmap]'
   const one = blocksRaw.length === 1 ? blocksRaw[0] : null
   if (one !== null && markdownTree(one).children[0]?.type === 'list') {
-    return [head, ...one.split(/\r?\n/).map(quote)].join('\n')
+    return ['**Mindmap**', '', ...one.split(/\r?\n/)].join('\n')
   }
   const items = blocksRaw.map((b) => {
     const text = b.split(/\r?\n/).map((l) => l.trim()).join(' ').replace(/^#{1,6}[ \t]+/, '').replace(/[ \t]+#+[ \t]*$/, '')
-    return `> - ${text}`
+    return `- ${text}`
   })
-  return [head, ...items].join('\n')
+  return ['**Mindmap**', '', ...items].join('\n')
 }
 
 /** D-767: the mindmap callout removed (§1.3): a non-empty title becomes a paragraph above the list; `keep` keeps the

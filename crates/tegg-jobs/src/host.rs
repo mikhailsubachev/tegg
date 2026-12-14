@@ -143,6 +143,11 @@ pub trait Host: Send + Sync {
         let _ = r#type;
         Vec::new()
     }
+    /// Every note in an open conflict, NFC: one look at the whole index, for a job over the whole vault (slice SM-3).
+    fn conflicted(&self) -> std::collections::BTreeSet<String> {
+        Default::default()
+    }
+
     /// A pending FR-SYN-04 conflict on `path`.
     fn has_conflict(&self, path: &str) -> bool {
         let _ = path;
@@ -250,6 +255,16 @@ pub trait Host: Send + Sync {
         let _ = (name, title);
         Err(crate::JobError::NotImplemented)
     }
+
+    // -------------------------------------------------------------------------------- slice SM-3 (standard-markdown-writing §5)
+
+    /// What each written target leads to from its note, for `TextOp::Standardize`; one map per note, in order. `None`:
+    /// no such note, or only in the trash.
+    fn standard_targets(&self, notes: &[(String, Vec<String>)]) -> Vec<std::collections::BTreeMap<String, Option<crate::StandardTarget>>> {
+        notes.iter().map(|_| Default::default()).collect()
+    }
+    /// The question about converting this vault is answered on this Mac (machine-local, D-3198).
+    fn convert_answered(&self) {}
 
     // -------------------------------------------------------------------------------- slice I1 (v1-import §12.1)
     // Default bodies are stubs (TS-I1): every write is refused, nothing is found, nothing is removed.

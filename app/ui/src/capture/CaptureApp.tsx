@@ -11,6 +11,7 @@ import { captureParts, newObject, tagKey, type Value } from '@tegg/doc';
 import { parseDate as parseRegionDate } from '@tegg/schema';
 import { collator, region } from '../i18n/collate';
 import { t } from '../i18n/catalog';
+import { standardizeWith } from './standardTarget';
 import { captureEvents, captureIpc, type CaptureOpen } from '../ipc/capture';
 import type { CaptureContextDto, CaptureTypeDto } from '../ipc/types';
 import { Icon, typeIconName } from '../shell/Icon';
@@ -299,6 +300,9 @@ export function CaptureApp() {
       if (s.type === 'task' && s.due) values.push(['due', { date: s.due }]);
       if (tags.length) values.push(['tags', tags]);
       const now = localIso(Date.now());
+      // Slice SM-2 (FR-FMT-14 AC-17, AC-19): the links lead from the new note's folder; one without a note stays `[[…]]`.
+      const note = `${def.folder ? `${def.folder.replace(/\/+$/, '')}/` : ''}x.md`;
+      const body = await standardizeWith(note, parts.body, (targets) => captureIpc.links(note, targets), false);
       const bytes = newObject({
         type: { key: def.key, attributes: def.attributes.map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined, options: a.options })), review: def.review as 'off' | 'on' | 'locked' },
         title,
@@ -307,7 +311,7 @@ export function CaptureApp() {
         capture: true,
         newId: () => ulid(Date.now()),
         values,
-        body: parts.body,
+        body,
       });
       const vaultId = shownVault.current?.id ?? vault.id;
       // 6A (D-624): the staged files are written first by the shell; `''` tells it the capture has no title.

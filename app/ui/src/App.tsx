@@ -61,6 +61,8 @@ import type { DailyInfo } from './daily/DailyHeader';
 import { setDateHandler } from './daily/open';
 import { resetJobs, setMoveTypes, showList, startJobs, undoLast, undoLastMove } from './jobs/jobs';
 import { startBridge } from './jobs/bridge';
+import { openVaultConvert } from './vaultConvert/state';
+import { VaultConvertHost } from './vaultConvert/VaultConvert';
 import { NotUpdatedList } from './jobs/notUpdated';
 import { useTaskBadge } from './tasks/useTasks';
 import { InboxPage } from './inbox/InboxPage';
@@ -1091,6 +1093,7 @@ export function App() {
         .then((key) => { if (isPhone()) defaultTypeKey.current = key; setNewPicker((p) => (p ? { ...p, defaultKey: key } : p)); });
     },
     newType: () => { returnFocus.current = document.activeElement as HTMLElement | null; pendingFocus.current = false; setDefineValue(null); setDialog('newType'); },
+    convertVault: openVaultConvert,
     addStarterTypes: () => { returnFocus.current = document.activeElement as HTMLElement | null; pendingFocus.current = false; setDialog('starter'); },
     newObjectOfType: (key: string) => newOf(key),
     openTypeSettings: () => {
@@ -2190,6 +2193,7 @@ export function App() {
           onChoose={(key) => { closeDialog(); newOf(key); }} />
       )}
       {dialog === 'starter' && <StarterTypesDialog onClose={closeDialog} onAdded={() => { closeDialog(); loadTypes(); }} />}
+      {vault && !phone && <VaultConvertHost key={vault.path} vault={vault.path} />}
       {/* Slice Q: the query editor, the name dialogs, the `Choose a query` picker, the live region and the alert. */}
       <QueryEditorHost types={types} />
       <QueryDialogs />

@@ -4,6 +4,7 @@
 import { setValue } from './edit.js'
 import { wikilinks } from './links.js'
 import { parse, type Doc } from './parse.js'
+import { linkTarget, standardLink } from './standardize.js'
 import { applyTaskChange } from './task.js'
 
 export type InboxChange =
@@ -32,7 +33,9 @@ export function applyInboxChange(text: string, change: InboxChange): { kind: 'by
   const data = doc.frontmatter?.data ?? {}
   if (change.op === 'append-link') {
     // `modified` first, then the paragraph at the very end of the body.
-    return { kind: 'bytes', text: appendParagraph(setValue(doc, 'modified', { datetime: change.now }), doc.eol, `[[${change.target.normalize('NFC')}]]`) }
+    const { source, toPath, toTitle } = change
+    const link = source && toPath ? standardLink(source, linkTarget(toPath, toTitle ?? '')) : `[[${change.target.normalize('NFC')}]]`
+    return { kind: 'bytes', text: appendParagraph(setValue(doc, 'modified', { datetime: change.now }), doc.eol, link) }
   }
   let out = text
   switch (change.op) {

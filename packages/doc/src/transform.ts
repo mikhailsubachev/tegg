@@ -4,11 +4,13 @@
 
 import type { Link, Nodes } from 'mdast'
 import { applyPatches, entryKeyText, formatEntry, formatKey, type Patch, type Value } from './edit.js'
+import { headerLayout, keepLayout } from './header.js'
 import { wikilinks } from './links.js'
 import { parse, type Doc, type FrontmatterEntry, type Range } from './parse.js'
+import { inlineUrl, normalizePath, relPath } from './paths.js'
 import { decodePath, isRelativeTarget } from './standard.js'
 import { undocs } from './undocs.js'
-import type { StandardTarget } from './standardize.js'
+import { encodePath, linkText, moveText, standardize, standardLink, standardPath, type StandardTarget } from './standardize.js'
 import { applyInboxChange, type InboxChange } from './inbox.js'
 import { mergeInto, removeTagPatches, renameTagPatches } from './tagops.js'
 import { relinkFenceLaneOrderPatches, renameSavedQueryPatches } from './queryfence.js'
@@ -51,7 +53,7 @@ export type TextOp =
   // Slice I1 (v1-import §7.1, D-1534): the Capacities import. Each is the only op of its call and answers `bytes` with
   // no edits: `import-scan` the scan as JSON (never written to disk), the other two a new file's whole text.
   | { op: 'import-scan' }
-  // Slice SM-3 (standard-markdown-writing §5): the whole note in the standard forms. A stub until the build.
+  // Slice SM-3 (standard-markdown-writing §5): the whole note in the standard forms, the only op of its call.
   | { op: 'standardize'; targets: Record<string, StandardTarget | null> }
   | { op: 'import-note'; spec: ImportNoteSpec }
   | { op: 'import-new'; spec: ImportNewSpec }
@@ -71,9 +73,11 @@ type HoldTargets = Extract<TextOp, { op: 'hold-targets' }>
 export function transform(source: string, text: string, ops: TextOp[]): Transformed {
   const whole = ops.some((o) => o.op === 'import-scan' || o.op === 'import-note' || o.op === 'import-new' || o.op === 'replace')
   const clean = whole ? text : undocs(text)
-  if (clean === text) return apply(source, text, ops)
   const r = apply(source, clean, ops)
-  return r.kind === 'bytes' ? span(text, r.text) : r
+  if (r.kind === 'unchanged' || whole) return r
+  // A change inside the header's own text (a tag, a list) leaves the layout it found (D-3206).
+  const out = keepLayout(clean, r.text)
+  return clean === text && out === r.text ? r : span(text, out)
 }
 
 function apply(source: string, text: string, ops: TextOp[]): Transformed {
@@ -84,19 +88,25 @@ function apply(source: string, text: string, ops: TextOp[]): Transformed {
     const out = o.op === 'import-scan' ? JSON.stringify(importScan(text)) : o.op === 'import-note' ? importNote(source, text, o.spec) : o.op === 'import-new' ? importNew(source, o.spec) : text
     return { kind: 'bytes', text: out, edits: [] }
   }
+  // Slice SM-3: the whole note in the standard forms; the edit is the changed span.
+  if (ops.some((o) => o.op === 'standardize')) {
+    let out = text
+    for (const o of ops) if (o.op === 'standardize') out = standardize(source, out, (w) => (Object.hasOwn(o.targets, w) ? o.targets[w] : undefined))
+    return span(text, out)
+  }
   // 4D-lite (ms4-tags §4.2): merge and replace are whole-text changes; the edit is the changed span.
   if (ops.some((o) => o.op === 'merge-into' || o.op === 'replace')) {
     let out = text
     for (const o of ops) {
       if (o.op === 'replace') out = o.text
-      else if (o.op === 'merge-into') out = mergeInto(out, o.others, o.now)
+      else if (o.op === 'merge-into') out = mergeInto(out, o.others.map((x) => ({ ...x, text: moveText(undocs(x.text), x.path, source) })), o.now)
     }
     return span(text, out)
   }
   // 5B Inbox ops (ms5-capture §7.3) are whole-text changes of `applyInboxChange`; the edit is the changed span.
   if (ops.length > 0 && ops.every((o) => o.op === 'set-review' || o.op === 'set-type' || o.op === 'add-tags' || o.op === 'append-link' || o.op === 'append-link-to')) {
     let out = text
-    const changes = ops.map((o): InboxChange => (o.op === 'append-link-to' ? { op: 'append-link', target: d184Text(source, o.toPath, o.toTitle, o.paths), now: o.now } : (o as InboxChange)))
+    const changes = ops.map((o): InboxChange => (o.op === 'append-link-to' ? { op: 'append-link', target: d184Text(source, o.toPath, o.toTitle, o.paths), now: o.now, source, toPath: o.toPath, toTitle: o.toTitle } : (o as InboxChange)))
     for (const op of changes) {
       const r = applyInboxChange(out, op)
       if (r.kind === 'bytes') out = r.text
@@ -191,25 +201,17 @@ function titlePatches(doc: Doc, title: string, now: string): Patch[] {
 function entryPatches(doc: Doc, values: [string, Value][]): Patch[] {
   const fm = doc.frontmatter
   // A note without frontmatter (common in Obsidian vaults, D-05) gets one with the title, as editor AC-10 does.
-  if (!fm && !doc.frontmatterError) {
-    const at = doc.bom ? 1 : 0
-    const head = fit(doc, `---\n${values.map(([k, v]) => formatEntry(k, v)).join('')}---\n`)
-    return [{ range: [at, at], text: head }]
-  }
-  if (!fm || fm.error) throw new Error('No valid frontmatter to write in (NFR-REL-03)')
+  if (fm ? fm.error : doc.frontmatterError) throw new Error('No valid frontmatter to write in (NFR-REL-03)')
+  const layout = headerLayout(doc)
   const out: Patch[] = []
-  const missing: string[] = []
+  let missing = ''
   for (const [key, value] of values) {
-    const e = fm.entries.find((x) => x.key === key)
+    const e = fm?.entries.find((x) => x.key === key)
     const entry = fit(doc, formatEntry(key, value))
-    if (e) out.push({ range: e.range, text: entryKeyText(doc, e.range) + entry.slice(entry.indexOf(':')) })
-    else missing.push(entry)
+    if (e) out.push(layout.replace(e, entryKeyText(doc, e.range) + entry.slice(entry.indexOf(':'))))
+    else missing += entry
   }
-  if (missing.length) {
-    const end = fm.innerRange[1]
-    const needsNl = end > fm.innerRange[0] && doc.text[end - 1] !== '\n'
-    out.push({ range: [end, end], text: (needsNl ? doc.eol : '') + missing.join('') })
-  }
+  if (missing) out.push(layout.append(missing))
   return out
 }
 
@@ -267,8 +269,11 @@ function linkPatches(doc: Doc, source: string, op: Retarget): Patch[] {
     // by its name gets the path to it.
     const exact = !moved && key(normalizePath(`${folder(source)}/${withMd(nfc(m.target))}`) ?? '') === key(op.fromPath)
     const next = exact ? rewriteUrl(url, toStem) : relativeUrl(url, folder(source), op.toPath)
-    if (sameUrl(url, next)) continue // FR-SYN-06: it leads there already; `./` alone is no reason to write
-    if (next !== url) out.push({ range: m.url, text: next })
+    // AP-288: a text that was the note's title follows it; any other text is the user's own.
+    const retitled = m.label !== null && m.text === nfc(op.fromTitle) && toTitle !== m.text
+    if (sameUrl(url, next) && !retitled) continue // FR-SYN-06: `./` alone is no reason to write
+    if (!retitled) out.push({ range: m.url, text: next })
+    else out.push({ range: [m.label![0], m.url[1]], text: linkText(toTitle, pipeAt(doc, m.url[0]) === '\\|') + doc.text.slice(m.label![1], m.url[0]) + next })
   }
   return out
 }
@@ -296,6 +301,7 @@ function urlParts(url: string): { angle: boolean; path: string; fragment: string
 /** A Markdown link URL with its file stem replaced; encoding style kept, spaces encoded when it had none (D-383, D-413). */
 function rewriteUrl(url: string, stem: string): string {
   const { angle, path: inner, fragment } = urlParts(url)
+  if (isStandardUrl(url)) return inner.slice(0, inner.lastIndexOf('/') + 1) + encodePath(stem) + (/\.md$/i.exec(inner)?.[0] ?? '') + fragment
   const encoded = /%[0-9A-Fa-f]{2}/.test(inner)
   const slash = inner.lastIndexOf('/')
   const dir = slash === -1 ? '' : inner.slice(0, slash + 1)
@@ -307,6 +313,12 @@ function rewriteUrl(url: string, stem: string): string {
   return angle ? `<${next}>` : next
 }
 
+/** An address as Tegg writes it (D-3196): it is written so again. */
+function isStandardUrl(url: string): boolean {
+  const { angle, path } = urlParts(url)
+  return !angle && isRelativeTarget(path) && encodePath(decodePath(path)) === nfc(path)
+}
+
 /** Two URLs that name the same file but for a `./` at the start. */
 const sameUrl = (a: string, b: string) => { const p = (u: string) => nfc(decodePath(u.replace(/^<|>$/g, ''))).replace(/^\.\//, ''); return p(a) === p(b) }
 
@@ -314,6 +326,7 @@ const sameUrl = (a: string, b: string) => { const p = (u: string) => nfc(decodeP
  *  the characters the original encoded (D-825; spaces and parentheses always when it isn't in `<…>`). */
 function relativeUrl(url: string, fromFolder: string, toPath: string): string {
   const { angle, path: inner, fragment } = urlParts(url)
+  if (isStandardUrl(url)) return standardPath(`${fromFolder}/x`.replace(/^\//, ''), toPath) + fragment
   const encoded = new Set<string>()
   for (const run of inner.match(/(?:%[0-9A-Fa-f]{2})+/g) ?? []) {
     try {
@@ -334,16 +347,7 @@ function relativeUrl(url: string, fromFolder: string, toPath: string): string {
   return angle ? `<${out}${fragment}>` : out + fragment
 }
 
-/** `to` (a vault path) relative to the folder `from`. */
-export function relPath(from: string, to: string): string {
-  const a = from ? from.split('/') : []
-  const b = to.split('/')
-  let i = 0
-  while (i < a.length && i < b.length - 1 && key(a[i]) === key(b[i])) i++
-  return '../'.repeat(a.length - i) + b.slice(i).join('/')
-}
-
-type MdLink = { target: string; url: Range }
+type MdLink = { target: string; url: Range; /** A link's text and where it is, when it has no formatting. */ label: Range | null; text: string | null }
 
 /** Inline Markdown links in the body with a local destination: `target` is the decoded path without `#…`, as in the
  *  index (contract standard-markdown §3); `url` is the destination's whole source range. */
@@ -361,36 +365,21 @@ function markdownLinks(doc: Doc): MdLink[] {
   return out
 }
 
+function plainLabel(n: Link): { label: Range | null; text: string | null } {
+  if (n.type !== 'link' || !n.children.length || n.children.some((c) => c.type !== 'text')) return { label: null, text: null }
+  const text = n.children.map((c) => (c as { value: string }).value).join('')
+  return { label: [n.children[0].position!.start.offset!, n.children[n.children.length - 1].position!.end.offset!], text: nfc(text) }
+}
+
 function destination(text: string, n: Link): MdLink | null {
   const p = n.position
   if (!p || /^[a-z][a-z0-9+.-]*:/i.test(n.url) || n.url.startsWith('#')) return null
-  const s = p.start.offset!
-  const e = p.end.offset!
-  const raw = text.slice(s, e)
-  if (!raw.endsWith(')')) return null // reference or autolink
-  const open = raw.lastIndexOf('](')
-  if (open === -1) return null
-  let i = open + 2
-  while (raw[i] === ' ' || raw[i] === '\t') i++
-  let j: number
-  if (raw[i] === '<') j = raw.indexOf('>', i) + 1
-  else {
-    j = i
-    let depth = 0
-    while (j < raw.length - 1 && !/\s/.test(raw[j])) {
-      if (raw[j] === '(') depth++
-      else if (raw[j] === ')') {
-        if (depth === 0) break
-        depth--
-      }
-      j++
-    }
-  }
-  if (j <= i) return null
+  const range = inlineUrl(text, n)
+  if (!range) return null
   const hash = n.url.indexOf('#')
   // a `#` that only a character reference writes: nothing to cut in the source, so the link is left alone
-  if (hash !== -1 && !urlParts(text.slice(s + i, s + j)).fragment) return null
-  return { target: decodePath(hash === -1 ? n.url : n.url.slice(0, hash)), url: [s + i, s + j] }
+  if (hash !== -1 && !urlParts(text.slice(range[0], range[1])).fragment) return null
+  return { target: decodePath(hash === -1 ? n.url : n.url.slice(0, hash)), url: range, ...plainLabel(n) }
 }
 
 // ---------------------------------------------------------------- map-properties (D-804, D-813, D-827)
@@ -414,7 +403,8 @@ function mapPatches(doc: Doc, op: MapProps): Patch[] {
     if (to === 'content') {
       // R101: an empty value writes no Content line; its key leaves with the old type's other properties.
       if (!isEmpty(value)) lines.push(contentLine(op.labels[m.from] ?? m.from, value))
-      out.push({ range: [commentStart(doc, entries, at), e.range[1]], text: '' })
+      const gone = headerLayout(doc).replace(e, '')
+      out.push({ range: [commentStart(doc, entries, at), gone.range[1]], text: gone.text })
     } else if (nfc(to) !== nfc(m.from)) {
       const keyText = entryKeyText(doc, e.range)
       out.push({ range: [e.range[0], e.range[0] + keyText.length], text: nfc(formatKey(to)) })
@@ -434,7 +424,7 @@ function removeKeyPatches(doc: Doc, key: string): Patch[] {
   if (!fm || fm.error) return []
   const e = fm.entries.find((x) => nfc(x.key) === nfc(key))
   if (!e || storedValues(doc).anchored.has(e.key)) return []
-  return [{ range: e.range, text: '' }]
+  return [headerLayout(doc).replace(e, '')]
 }
 
 /** D-813: each frontmatter value as stored: strings as their value (quotes dropped), every other scalar as written
@@ -703,20 +693,18 @@ export function resolveFrom(source: string, target: string, markdown: boolean, p
   return pick[0]
 }
 
-function normalizePath(p: string): string | null {
-  const out: string[] = []
-  for (const seg of p.split('/')) {
-    if (seg === '' || seg === '.') continue
-    if (seg === '..') {
-      if (!out.length) return null
-      out.pop()
-    } else out.push(seg)
-  }
-  return out.join('/')
+const known = new WeakMap<string[], { from: string; paths: string[] }>()
+/** The op's paths, with the one its links still name. */
+function withOld(op: Retarget): string[] {
+  const old = known.get(op.paths)
+  if (old?.from === op.fromPath) return old.paths
+  const paths = op.paths.some((p) => key(p) === key(op.fromPath)) ? op.paths : [...op.paths, op.fromPath]
+  known.set(op.paths, { from: op.fromPath, paths })
+  return paths
 }
 
 function resolvesTo(source: string, target: string, markdown: boolean, op: Retarget): boolean {
-  const hit = resolveFrom(source, target, markdown, op.paths)
+  const hit = resolveFrom(source, target, markdown, withOld(op))
   return hit !== null && key(hit) === key(op.fromPath)
 }
 

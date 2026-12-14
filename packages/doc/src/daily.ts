@@ -2,6 +2,8 @@
 // bytes, the D-334 title fix and `@` date rows. The Rust twins are `tegg_format::date` and `tegg_format::daily`; both
 // follow the shared corpora in tests/fixtures/format/dates/.
 
+import { standardHeader } from './header.js'
+import { moveText } from './standardize.js'
 import { parseDocument } from 'yaml'
 
 const pad = (n: number, w = 2) => String(n).padStart(w, '0')
@@ -118,24 +120,25 @@ function expandVariables(text: string, date: string): string {
 const isFence = (line: string | undefined) => (line ?? '').replace(/\r?\n$/, '') === '---'
 
 /** §6.1: the daily template expanded for `date` (D-270, D-325, D-346, D-362). */
-export function expandDailyTemplate(templateText: string, date: string, _paths?: { template: string; note: string }): { keys: [string, string][]; body: string; invalid: boolean } {
+export function expandDailyTemplate(templateText: string, date: string, paths?: { template: string; note: string }): { keys: [string, string][]; body: string; invalid: boolean } {
+  const text = (s: string) => { const out = expandVariables(s, date); return paths ? moveText(out, paths.template, paths.note) : out }
   const lines = templateText.match(/[^\n]*\n|[^\n]+$/g) ?? []
-  if (lines.length === 0 || !isFence(lines[0])) return { keys: [], body: expandVariables(templateText, date), invalid: false }
+  if (lines.length === 0 || !isFence(lines[0])) return { keys: [], body: text(templateText), invalid: false }
   const close = lines.findIndex((l, i) => i > 0 && isFence(l))
-  if (close < 0) return { keys: [], body: expandVariables(templateText, date), invalid: true }
+  if (close < 0) return { keys: [], body: text(templateText), invalid: true }
   const fm = lines.slice(1, close).join('')
   const body = lines.slice(close + 1).join('')
   const doc = parseDocument(fm, { uniqueKeys: true })
   const top = doc.contents
   const valid = doc.errors.length === 0 && (top === null || (top as { items?: unknown }).items !== undefined && !Array.isArray(doc.toJS()))
-  if (!valid) return { keys: [], body: expandVariables(body, date), invalid: true }
+  if (!valid) return { keys: [], body: text(body), invalid: true }
   const keys: [string, string][] = []
   for (const line of lines.slice(1, close)) {
     const isTop = !/^[ \t#\-\r\n]/.test(line) && line.includes(':')
     if (isTop) keys.push([line.slice(0, line.indexOf(':')).trim().replace(/^["']|["']$/g, ''), line])
     else if (keys.length > 0) keys[keys.length - 1][1] += line
   }
-  return { keys: keys.filter(([k]) => !IGNORED.includes(k)), body: expandVariables(body, date), invalid: false }
+  return { keys: keys.filter(([k]) => !IGNORED.includes(k)), body: text(body), invalid: false }
 }
 
 /** §6.2: the bytes of a Daily Note's first write (D-324, D-347). */
@@ -143,7 +146,7 @@ export function newDailyNote(opts: { date: string; keys: [string, string][]; bod
   const { date, keys, body, id, now } = opts
   let s = `---\nid: ${id}\ntype: daily-note\ntitle: "${date}"\ndate: ${date}\n`
   for (const [, lines] of keys) s += lines.endsWith('\n') ? lines : `${lines}\n`
-  return `${s}review: unreviewed\ncreated: ${now}\nmodified: ${now}\n---\n${body}`
+  return standardHeader(`${s}review: unreviewed\ncreated: ${now}\nmodified: ${now}\n---\n`) + body
 }
 
 /** §6.3: sets `title: "<date>"` when the title differs from `date` (D-334); changes only that line, in the file's line
@@ -161,6 +164,7 @@ export function fixDailyTitle(text: string): string {
   const dm = di >= 0 ? /^date:[ \t]*["']?([0-9]{4}-[0-9]{2}-[0-9]{2})/.exec(fm[di]) : null
   const date = dm && parseDate(dm[1])
   if (!date) return text
+  const ends = (l: string) => (/  \r?\n$/.test(l) ? '  ' : '') // the standard layout (SM4)
   const want = `title: "${date}"`
   const ti = fm.findIndex((l) => /^title:/.test(l))
   if (ti >= 0) {
@@ -171,10 +175,10 @@ export function fixDailyTitle(text: string): string {
     const plainOne = raw !== '' && !continued && !/^[|>]/.test(raw) && !/\s#/.test(raw) && (/^"[^"]*"$/.test(raw) || /^'[^']*'$/.test(raw) || !/^["']/.test(raw))
     if (!plainOne) return text
     if (raw.replace(/^["']|["']$/g, '').normalize('NFC') === date) return text
-    fm[ti] = `${want}${nl}`
+    fm[ti] = `${want}${ends(fm[ti])}${nl}`
   } else {
     const at = fm.findIndex((l) => /^type:/.test(l))
-    fm.splice(at >= 0 ? at + 1 : 0, 0, `${want}${nl}`)
+    fm.splice(at >= 0 ? at + 1 : 0, 0, `${want}${ends(fm[di])}${nl}`)
   }
   return [lines[0], ...fm, ...lines.slice(close)].join('')
 }

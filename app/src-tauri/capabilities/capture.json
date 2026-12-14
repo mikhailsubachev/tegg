@@ -24,6 +24,7 @@
     "allow-capture-saved-show",
     "allow-capture-saved-hover",
     "allow-capture-suggest",
+    "allow-capture-links",
     "allow-capture-media-add"
   ]
 }

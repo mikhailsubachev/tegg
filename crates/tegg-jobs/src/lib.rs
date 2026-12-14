@@ -15,7 +15,7 @@ mod ops;
 pub mod testing;
 mod zip;
 
-pub use engine::{ImportCtx, ImportJob, Jobs, JobsRef};
+pub use engine::{ConvertCount, ImportCtx, ImportJob, Jobs, JobsRef};
 pub use ops::{op_from_json, op_json};
 
 pub type JobId = u64;
@@ -172,7 +172,7 @@ pub enum JobOp {
     Restore { name: String },
     /// v1-queries §1.8 (slice Q): rename the saved query `name` (as listed) to `title` (as typed; trimmed, NFC by the core).
     QueryRename { name: String, title: String },
-    /// standard-markdown-writing §5 (slice SM-3): converts every note with an old form. `NotImplemented` until the build.
+    /// standard-markdown-writing §5 (slice SM-3): converts every note with an old form.
     Convert,
 }
 
@@ -387,6 +387,9 @@ pub enum SkipReason {
     Io,
     /// D-849: an undo or redo whose target path exists again.
     Taken,
+    /// D-3208: the conversion leaves a note out whose header isn't valid, or whose header Google Docs joined.
+    InvalidHeader,
+    DamagedHeader,
 }
 
 impl SkipReason {
@@ -398,6 +401,8 @@ impl SkipReason {
             SkipReason::ReadOnly => "readOnly",
             SkipReason::Io => "io",
             SkipReason::Taken => "taken",
+            SkipReason::InvalidHeader => "invalidHeader",
+            SkipReason::DamagedHeader => "damagedHeader",
         }
     }
 }

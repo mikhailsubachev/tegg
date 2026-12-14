@@ -2,6 +2,7 @@
 // selection converts, the new object's title, tags and body, and the host text with the unit replaced by an embed.
 // These three functions are the only place that decides R51 (conversion.md); the editor applies their results.
 
+import { moveText } from './standardize.js'
 import { calloutLabel } from './standard.js'
 import type { List, ListItem, Nodes, PhrasingContent } from 'mdast'
 import { markdownTree, parse, type Block } from './parse.js'
@@ -154,7 +155,7 @@ export function objectFromUnit(
   unit: ConvertUnit,
   linkTitle: (target: string) => string | null,
   /** standard-markdown-writing §3: the vault paths of the note and of the new object. */
-  _paths?: { source: string; note: string },
+  paths?: { source: string; note: string },
 ): { title: string; tags: string[]; body: string; checked: boolean | null } {
   const doc = parse(text)
   // The pieces of the unit, each as written: blocks, or (for items) one piece per top-level item.
@@ -223,6 +224,7 @@ export function objectFromUnit(
   let out = body.filter((b) => b.trim() !== '').join('\n\n')
   if (others.length > 0) out = out === '' ? others.join(sep) : out + '\n\n' + others.join(sep)
   out = out.normalize('NFC').replace(/\s+$/, '')
+  if (paths) out = moveText(out, paths.source, paths.note)
   return { title: title.normalize('NFC').trim(), tags, body: out === '' ? '' : out + '\n', checked: unit.checked }
 }
 

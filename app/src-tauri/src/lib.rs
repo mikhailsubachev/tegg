@@ -313,6 +313,8 @@ pub(crate) fn core_err(e: CoreError) -> IpcError {
         CoreError::Vault(VaultError::NameTaken) => err("NameTaken", "the name is taken"),
         // android-edit §2.3 (D-2512, CP-7): a write to a file stored under an NFD name, refused on Android only.
         CoreError::Vault(VaultError::Io(e)) if tegg_vault::is_read_only_name(&e) => err("ReadOnlyName", "this note's file name can't be written on this device"),
+        // standard-markdown-writing §5: the vault was closed during the check.
+        CoreError::Cancelled => err("Cancelled", "the vault was closed"),
         CoreError::NotUtf8 => err("NotUtf8", "the file isn't valid UTF-8"),
         // ms3-shell §14.3 (3D).
         CoreError::Schema(SchemaError::Rule(r)) => rule_err(r),
@@ -1004,7 +1006,7 @@ async fn link_resolve(state: State<'_, AppState>, from: String, targets: Vec<Str
     Ok(core
         .resolve_links_with_fields(&from, &targets)
         .into_iter()
-        .map(|(t, f)| LinkTargetDto { review: f.review, status: f.status, due: f.due, completed: f.completed, object: f.object, ..link_dto(t) })
+        .map(|(t, f)| LinkTargetDto { review: f.review, status: f.status, due: f.due, completed: f.completed, object: f.object, ..with_day(&core, link_dto(t)) })
         .collect())
 }
 
@@ -1035,7 +1037,7 @@ async fn embed_load(state: State<'_, AppState>, paths: Vec<String>, media: Optio
             text: n.text,
             version: n.version.as_ref().map(version_dto),
             utf8: n.utf8,
-            links: n.links.into_iter().map(link_dto).collect(),
+            links: n.links.into_iter().map(|t| with_day(&core, link_dto(t))).collect(),
             card: n.card.map(shellcards::card_dto),
             nfd_name: n.nfd_name,
         })
@@ -1064,7 +1066,7 @@ fn target_info_dto(t: tegg_core::LinkTargetInfo) -> LinkTargetDto {
         DateMissing => "date-missing",
         Unresolved => "unresolved",
     };
-    LinkTargetDto { target: t.target, kind: kind.into(), path: t.path, title: t.title, type_key: t.r#type, review: None, status: None, due: None, completed: None, object: None }
+    LinkTargetDto { target: t.target, kind: kind.into(), path: t.path, title: t.title, type_key: t.r#type, day_path: None, review: None, status: None, due: None, completed: None, object: None }
 }
 
 fn excerpt_dto(e: tegg_core::Excerpt) -> ExcerptDto {
@@ -1712,6 +1714,12 @@ fn type_op(op: TypeOpDto) -> Result<TypeOp, IpcError> {
     })
 }
 
+/// Slice SM-2: a day without a note gets the path its note would have.
+pub(crate) fn with_day(core: &tegg_core::Core, t: LinkTargetDto) -> LinkTargetDto {
+    let day_path = (t.kind == "date-missing").then(|| core.day_path(&t.target).unwrap_or_default());
+    LinkTargetDto { day_path, ..t }
+}
+
 pub(crate) fn link_dto(t: LinkTarget) -> LinkTargetDto {
     LinkTargetDto {
         target: t.target,
@@ -1727,6 +1735,7 @@ pub(crate) fn link_dto(t: LinkTarget) -> LinkTargetDto {
         .into(),
         path: t.path,
         title: t.title,
+        day_path: None,
         type_key: t.r#type,
         review: None,
         status: None,
@@ -1841,7 +1850,7 @@ async fn index_type_rows(state: State<'_, AppState>, r#type: String) -> Result<V
             created: r.created,
             modified: r.modified,
             values: r.values,
-            links: r.links.into_iter().map(link_dto).collect(),
+            links: r.links.into_iter().map(|t| with_day(&core, link_dto(t))).collect(),
             type_single: r.type_single,
             tags: r.tags,
         })
@@ -2121,14 +2130,14 @@ fn desktop_run() {
             job_resolve_interrupted, backups_list, backup_restore, editor_open, editor_close,
             task_list, daily_tasks,
             shell5b::capture_context, shell5b::capture_create, shell5b::capture_ready, shell5b::capture_hide, shell5b::capture_resize,
-            shell5b::capture_open_main, shell5b::capture_draft_get, shell5b::capture_draft_set, shell5b::capture_saved_show, shell5b::capture_saved_hover, shell5b::capture_suggest,
+            shell5b::capture_open_main, shell5b::capture_draft_get, shell5b::capture_draft_set, shell5b::capture_saved_show, shell5b::capture_saved_hover, shell5b::capture_suggest, shell5b::capture_links,
             shell5b::vault_settings, shell5b::vault_settings_patch, shell5b::vault_reveal, shell5b::shell_settings,
             shell5b::shell_settings_set, shell5b::hotkeys, shell5b::hotkeys_retry, shell5b::inbox_list, shell5b::inbox_count,
             shell5b::inbox_bulk, shell5b::capture_open, shell5b::index_versions,
             shell6a::trash_list, shell6a::object_trash, shell6a::trash_restore, shell6a::trash_delete, shell6a::trash_empty,
             shell6a::media_add, shell6a::media_add_paths, shell6a::media_pick, shell6a::media_open, shell6a::media_reveal,
             shell6a::capture_media_add,
-            shell4d::tag_objects, shell4d::index_tagged_objects, shell4d::tag_usage, shell4d::tag_new_path, shell4d::tag_rename, shell4d::tag_delete,
+            shell4d::tag_objects, shell4d::index_tagged_objects, shell4d::tag_usage, shell4d::tag_new_path, shell4d::tag_rename, shell4d::tag_delete, shell4d::convert_check, shell4d::convert_dismiss, shell4d::vault_convert,
             shell4e::type_move_plan, shell4e::type_move, shell4e::folder_move_preview, shell4e::tidy_now, shell4e::jobs_ready,
             shell4e::value_remove_start, shell4e::type_delete_start,
             shell4d::merge_start, shell4d::job_plan, shell4d::backup_reveal,

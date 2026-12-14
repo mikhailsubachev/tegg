@@ -1,12 +1,19 @@
 //! Slice 4D-lite shell (docs/contracts/ms4-tags.md §3, §4.4, §5.2; D-690…D-740): the tag, merge and backup IPC
 //! commands of the main window.
 
+#[cfg(desktop)]
+use std::sync::Arc;
+
 use tauri::State;
+#[cfg(desktop)]
+use tauri::{AppHandle, Manager};
 use tegg_core::tegg_jobs::{JobError, JobOp, PlanWarning, TextOp};
 use tegg_core::TagRow;
 use tegg_format::{nfc, sanitize_file_stem};
 
 use crate::dto::*;
+#[cfg(desktop)]
+use crate::core_err;
 use crate::{core, err, job_err, version_dto, AppState};
 
 pub(crate) fn tag_row_dto(r: TagRow) -> TagRowDto {
@@ -84,6 +91,35 @@ pub async fn tag_rename(state: State<'_, AppState>, from: String, to: String) ->
 #[tauri::command]
 pub async fn tag_delete(state: State<'_, AppState>, key: String) -> Result<JobStartDto, IpcError> {
     started(core(&state)?.jobs().start(JobOp::TagDelete { tag: key, keep_text: false }))
+}
+
+/// Slice SM-3 (standard-markdown-writing §5): how many notes the vault conversion would change. `at_open`: the app's own
+/// check at vault open, which skips a vault whose question was answered.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn convert_check(app: AppHandle, state: State<'_, AppState>, at_open: bool) -> Result<ConvertCheckDto, IpcError> {
+    let core = core(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let wanted = || app.state::<AppState>().core.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|c| Arc::ptr_eq(c, &core));
+        let c = core.convert_check_while(at_open, &wanted).map_err(core_err)?;
+        Ok(ConvertCheckDto { notes: c.notes as u32, templates: c.templates as u32, ask: c.ask })
+    })
+    .await
+    .map_err(|_| err("Io", "the check stopped"))?
+}
+
+/// `Not now` (D-3198).
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn convert_dismiss(state: State<'_, AppState>) -> Result<(), IpcError> {
+    core(&state)?.convert_dismiss().map_err(core_err)
+}
+
+/// The dialog's `Convert` is the confirmation: the job doesn't wait for another.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn vault_convert(state: State<'_, AppState>) -> Result<JobStartDto, IpcError> {
+    started(core(&state)?.jobs().start(JobOp::Convert))
 }
 
 #[cfg(desktop)]

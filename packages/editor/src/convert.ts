@@ -4,10 +4,11 @@
 
 import type { JSONContent } from '@tiptap/core'
 import type {
-  BlockContent, Blockquote, Code, Heading, List, ListItem, Nodes, Paragraph, PhrasingContent,
+  BlockContent, Blockquote, Code, Heading, Link, List, ListItem, Nodes, Paragraph, PhrasingContent,
   RootContent, Table, TableCell, TableRow,
 } from 'mdast'
 import { calloutBody, calloutHead, calloutLabel, isMindmapBlock, LABEL_WORDS, markdownTree } from '@tegg/doc'
+import { noteHref } from './links'
 
 type Mark = { type: string; attrs?: Record<string, unknown> }
 
@@ -179,9 +180,12 @@ function inlines(children: PhrasingContent[], marks: Mark[], source: string): JS
       case 'emphasis': out.push(...inlines(c.children, [...marks, { type: 'italic' }], source)); break
       case 'strong': out.push(...inlines(c.children, [...marks, { type: 'bold' }], source)); break
       case 'delete': out.push(...inlines(c.children, [...marks, { type: 'strike' }], source)); break
-      case 'link':
+      case 'link': {
+        const value = chipValue(c)
+        if (value !== null && !marks.some((m) => m.type === 'link')) { out.push({ type: 'wikiLink', attrs: { value, embed: false, href: c.url }, ...(marks.length ? { marks } : {}) }); break }
         out.push(...inlines(c.children, [...marks, { type: 'link', attrs: { href: c.url, title: c.title ?? null } }], source))
         break
+      }
       case 'inlineCode': if (c.value) out.push(text(c.value, [...marks, { type: 'code' }])); break
       case 'break': out.push({ type: 'hardBreak', ...(marks.length ? { marks } : {}) }); break
       default: {
@@ -196,6 +200,16 @@ function inlines(children: PhrasingContent[], marks: Mark[], source: string): JS
     }
   }
   return out
+}
+
+/** A standard link to a note, a day or a PDF of the vault with plain text is the same chip as `[[…]]`: its `value`. Null
+ *  when the link can't be one: text with formatting, a title, or a `#` or `|` in its path. */
+function chipValue(c: Link): string | null {
+  const only = c.children.length === 1 && c.children[0].type === 'text' ? c.children[0].value : ''
+  if (c.title || !only.trim() || /[\r\n]/.test(only) || !/^\.\.?\//.test(c.url)) return null
+  const note = noteHref(c.url)
+  if (!note || /[#|]/.test(note.target) || note.fragment?.includes('|')) return null
+  return `${note.target}${note.fragment ? `#${note.fragment}` : ''}|${only}`
 }
 
 const text = (value: string, marks: Mark[]): JSONContent => ({ type: 'text', text: value, ...(marks.length ? { marks } : {}) })
@@ -424,7 +438,9 @@ function leaf(n: JSONContent): PhrasingContent {
     case 'text':
       return n.marks?.some((m) => m.type === 'code') ? { type: 'inlineCode', value: n.text ?? '' } : { type: 'text', value: n.text ?? '' }
     case 'hardBreak': return { type: 'break' }
-    case 'wikiLink': return { type: 'wikiLink', value: String(n.attrs?.value), embed: !!n.attrs?.embed } as unknown as PhrasingContent
+    case 'wikiLink':
+      if (n.attrs?.href) return { type: 'link', url: String(n.attrs.href), title: null, children: [{ type: 'text', value: String(n.attrs.value).slice(String(n.attrs.value).indexOf('|') + 1) }] }
+      return { type: 'wikiLink', value: String(n.attrs?.value), embed: !!n.attrs?.embed } as unknown as PhrasingContent
     case 'tag': return { type: 'tag', value: String(n.attrs?.value) } as unknown as PhrasingContent
     case 'rawInline': return { type: 'html', value: String(n.attrs?.source) } // written verbatim
     default: throw new Error(`No Markdown mapping for inline node ${n.type}`)

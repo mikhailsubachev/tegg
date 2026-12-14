@@ -2,7 +2,8 @@
 // change edits only its own lines; the caller applies `touchModified` (D-506).
 
 import { parse as parseYaml } from 'yaml'
-import { flowList, removeAttribute, setFlowList, setValue, type Value } from './edit.js'
+import { headerLayout } from './header.js'
+import { applyPatches, flowList, removeAttribute, setFlowList, setValue, type Value } from './edit.js'
 import { tagKey, tags } from './links.js'
 import { parse } from './parse.js'
 
@@ -124,7 +125,8 @@ function editTagsRaw(doc: ReturnType<typeof parse>, from: string | null, to: str
     if (m.some((x) => x === null)) return null
     const kept = items.filter((_, i) => from === null || itemKey(m[i]![2]) !== from)
     if (newItem !== null) kept.push(`${m[0]![1]}- ${newItem}${eol}`)
-    const out = kept.length ? lines[0] + kept.join('') : lines[0].replace(/[ \t]*(\r?\n)$/, ` []$1`)
+    if (!kept.length) return applyPatches(doc.text, [headerLayout(doc).replace(e, lines[0].replace(/[ \t]*(\r?\n)$/, ` []$1`))])
+    const out = lines[0] + kept.join('')
     return doc.text.slice(0, e.range[0]) + out + doc.text.slice(e.range[1])
   }
   return null

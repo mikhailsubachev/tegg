@@ -20,7 +20,7 @@ use chrono::{DateTime, FixedOffset, NaiveDate};
 use unicode_normalization::UnicodeNormalization;
 
 pub use extract::{body_start, parse_yaml_value, tag_key, Extracted, FrontmatterError, Link};
-pub use undocs::undocs;
+pub use undocs::{joined_header, undocs};
 pub use relative::{relative_target, RelativeTarget};
 pub use query_fence::{query_fences, QueryFence};
 pub use excerpt::{At, BlockKind, BlockText, Excerpt, LinkTargetInfo, Mark, RSeg, Segment, TargetKind};
@@ -79,6 +79,10 @@ pub fn daily_note_file_name(date: NaiveDate, format: &str) -> String {
 
 /// FR-FMT-12.
 pub fn nfc(s: &str) -> String {
+    // Most text already is: the check costs a fraction of composing it again.
+    if s.is_ascii() || unicode_normalization::is_nfc_quick(s.chars()) == unicode_normalization::IsNormalized::Yes {
+        return s.to_string();
+    }
     s.nfc().collect()
 }
 

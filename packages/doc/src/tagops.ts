@@ -2,6 +2,7 @@
 // the extractor counts (`links.ts` `tags`, dialect §5, D-64): `tags:` entries and body tags outside code, math, links.
 
 import { undocs } from './undocs.js'
+import { headerLayout } from './header.js'
 import { flowList, formatScalar, setAttribute, setValue, type Patch, type Value } from './edit.js'
 import { tags as bodyAndFmTags, tagKey } from './links.js'
 import { parse, type Doc, type FrontmatterEntry } from './parse.js'
@@ -110,7 +111,7 @@ export function removeTagPatches(doc: Doc, key: string): Patch[] {
   if (fm) {
     const keep = fm.items.filter((it) => keyOf(it.value) !== key)
     if (keep.length !== fm.items.length) {
-      if (keep.length === 0) out.push({ range: fm.entry.range, text: '' })
+      if (keep.length === 0) out.push(headerLayout(doc).replace(fm.entry, ''))
       else if (fm.style === 'flow') {
         const removed = new Set(fm.items.filter((it) => !keep.includes(it)))
         // Each removed item takes the separator after it, or before it when it is last.

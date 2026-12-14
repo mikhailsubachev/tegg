@@ -14,6 +14,7 @@ import { Disabled } from '../shell/Disabled';
 import { SHORTCUTS } from '../shell/registry';
 import { appZone } from '../zone';
 import { SettingsRow } from '../settings/SettingsLayout';
+import { openVaultConvert } from '../vaultConvert/state';
 
 const nfc = (s: string) => s.normalize('NFC');
 
@@ -132,6 +133,9 @@ export function VaultSettings({ vault, types, refresh, onStarter, onOpenFolder }
         onCommit={(v) => { const bad = folderOf(v); if (bad) return setErrors((e) => ({ ...e, attachments: bad })); void patch('attachments', v); }} />
       <SettingsRow>
         <button type="button" tabIndex={0} data-command="vault.addStarterTypes" onClick={onStarter}>{t('settings.vault.starter')}</button>
+      </SettingsRow>
+      <SettingsRow label={t('settings.vault.convert')}>
+        <button type="button" tabIndex={0} data-command="vault.convertMarkdown" onClick={openVaultConvert}>{t('settings.vault.convertButton')}</button>
       </SettingsRow>
       {/* Slice PW (page-width.md FR-SET-01 AC-11, AP-754): the vault default for notes without their own choice; below
           `Add starter types…` so R58's Tab order (FR-SET-01 AC-10) is unchanged. */}

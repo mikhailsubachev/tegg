@@ -5,10 +5,11 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import { addDays } from '@tegg/doc';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
-import type { DailyDraftDto, VersionDto } from '../ipc/types';
-import { localIso, ulid } from '../newNote';
+import type { VersionDto } from '../ipc/types';
+import { localIso } from '../newNote';
 import type { NotePageApi } from '../pages/NotePage';
 import type { DailyInfo } from './DailyHeader';
+import { draftText } from './draft';
 
 /** D-336: the invalid-format message is shown once per session, by the first page that finds the format invalid. */
 let warnedBy: object | null = null;
@@ -21,9 +22,6 @@ type State = {
   /** Remounts the note page: a different note (or a new draft) is shown. */
   gen: number;
 };
-
-/** The draft's placeholders filled when the virtual note opens (§4, D-324); the first write restamps (stamp.ts). */
-const fill = (d: DailyDraftDto, stamp: string) => d.text.replace('{{id}}', ulid(Date.now())).split('{{now}}').join(stamp);
 
 export function DailyPage({ date, refresh, apiRef, render, nav }: {
   date: string;
@@ -72,7 +70,10 @@ export function DailyPage({ date, refresh, apiRef, render, nav }: {
       return;
     }
     const stamp = localIso(new Date(Date.now()));
-    setS({ path: d.path, virtual: { text: fill(d, stamp), raw: d.text, stamp }, duplicates: [], messages, gen: (cur?.gen ?? 0) + 1 });
+    const text = await draftText(d, stamp);
+    const now = sRef.current;
+    if (now && (!now.virtual || (apiRef.current?.touched() ?? false))) return; // written or typed into meanwhile
+    setS({ path: d.path, virtual: { text, raw: d.text, stamp }, duplicates: [], messages, gen: (cur?.gen ?? 0) + 1 });
   };
   const updateRef = useRef(update);
   updateRef.current = update;

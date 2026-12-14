@@ -2,6 +2,8 @@
 // Public interface: docs/contracts/ms1-core.md §4. Ported from spike S1 (D-83).
 
 import { parse, type Doc } from './parse.js'
+import { isStandardHeader, standardHeader } from './header.js'
+import { moveText } from './standardize.js'
 import { flowList, formatEntry, formatKey, setAttribute, type Value } from './edit.js'
 
 export type { Range, BlockKind, Block, FrontmatterEntry, Frontmatter, Doc } from './parse.js'
@@ -25,8 +27,9 @@ export function wikilinks(doc: Doc): WikiLink[] {
 }
 export { extract, type Extracted } from './extract.js'
 export { undocs } from './undocs.js'
-export { standardize, standardLink, standardHeader, isStandardHeader, moveText, type StandardTarget, type TargetLookup } from './standardize.js'
-export { calloutLabel, decodePath, embedValue, fileLink, imageText, isRelativeTarget, LABEL_WORDS, localPath, mapLabel, soleFile, standardFile } from './standard.js'
+export { standardize, standardLink, standardWikiLink, encodePath, linkTarget, moveText, type StandardTarget, type TargetLookup } from './standardize.js'
+export { standardHeader, isStandardHeader }
+export { CALLOUT_WORDS, calloutLabel, decodePath, embedValue, fileLink, imageText, isRelativeTarget, LABEL_WORDS, localPath, mapLabel, soleFile, standardFile } from './standard.js'
 export { embedParts, withEmbedMode, embedSection, embedsIn, embedsInDoc, isAttachmentTarget, type EmbedMode, type Section } from './embed.js'
 export { excerptWindow, atOf, type At, type BlockText, type Excerpt, type ExcerptSeg, type Mark, type Segment, type LinkTarget } from './excerpt.js'
 
@@ -53,7 +56,7 @@ export function newNote(opts: { type: string; title: string; attributes?: [strin
   const body = (opts.body ?? '').normalize('NFC')
   const head = '---\n' + entries.map(([k, v]) => formatEntry(k, v)).join('') + '---\n'
   // Canonical style: the body starts on the line after the closing `---` (as the Tegg fixtures).
-  return body === '' ? head : head + (body.endsWith('\n') ? body : body + '\n')
+  return standardHeader(head) + (body === '' || body.endsWith('\n') ? body : body + '\n')
 }
 
 /** FR-FMT-02 AC-3, D-54: the first edit of a file without `id` adds `id` and `type: page`, nothing else. */
@@ -154,10 +157,14 @@ export function newObject(opts: {
   }
   if (opts.type.review !== 'off') out += formatEntry('review', 'unreviewed') // a capture too only on review types (D-604)
   out += formatEntry('created', { datetime: opts.now }) + formatEntry('modified', { datetime: opts.now }) + '---\n'
+  out = standardHeader(out)
   if (opts.body !== undefined) {
     const body = opts.body.normalize('NFC')
     if (body !== '') out += body.endsWith('\n') ? body : body + '\n'
-  } else if (tpl && !opts.capture) out += tpl.text.slice(tpl.bodyStart)
+  } else if (tpl && !opts.capture) {
+    const body = tpl.text.slice(tpl.bodyStart)
+    out += opts.paths ? moveText(body, opts.paths.template, opts.paths.note) : body
+  }
   return out
 }
 

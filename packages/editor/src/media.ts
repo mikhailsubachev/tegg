@@ -1,8 +1,9 @@
 // Slice 6A (docs/contracts/ms6-trash-media.md §6.1; FR-ATT-01 AC-1…AC-3, AC-8): media paragraphs in the editor.
 import { NodeSelection, TextSelection } from '@tiptap/pm/state'
 import type { EditorView } from '@tiptap/pm/view'
+import { addedEmbed, markPending, uiOfView } from './added'
 
-/** Inserts one paragraph `![[<embed>]]` per item at `pos` (default: after the caret's block) as one transaction (one
+/** Inserts one paragraph per item (SM3's form of `![[<embed>]]`) at `pos` (default: after the caret's block) as one transaction (one
  *  undo step); the caret goes after the last one. An empty paragraph at the insertion point is replaced. Returns
  *  whether anything was inserted. */
 export function insertEmbeds(view: EditorView, embeds: string[], pos?: number): boolean {
@@ -11,7 +12,7 @@ export function insertEmbeds(view: EditorView, embeds: string[], pos?: number): 
   const { state } = view
   const raw = state.schema.nodes.rawBlock
   if (!raw) return false
-  const nodes = values.map((v) => raw.create({ source: `![[${v}]]`, kind: 'embed' }))
+  const nodes = values.map((v) => raw.create({ source: addedEmbed(uiOfView.get(view), v).source, kind: 'embed' }))
   const doc = state.doc
   const $p = doc.resolve(Math.max(0, Math.min(pos ?? state.selection.from, doc.content.size)))
   const k = $p.depth === 0 ? Math.min($p.index(0), doc.childCount - 1) : $p.index(0)
@@ -31,6 +32,6 @@ export function insertEmbeds(view: EditorView, embeds: string[], pos?: number): 
   }
   const end = start + nodes.reduce((n, x) => n + x.nodeSize, 0)
   tr.setSelection(end < tr.doc.content.size ? TextSelection.near(tr.doc.resolve(end)) : NodeSelection.create(tr.doc, end - nodes[nodes.length - 1].nodeSize))
-  view.dispatch(tr.scrollIntoView())
+  view.dispatch(markPending(uiOfView.get(view), tr).scrollIntoView())
   return true
 }

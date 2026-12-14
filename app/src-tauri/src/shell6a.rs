@@ -425,7 +425,7 @@ pub(crate) fn write_staged(core: &Core, tokens: &[String], owner_path: &str, own
             zone_date: date.to_string(),
         };
         match core.media_add(req) {
-            Ok(a) => embeds.push(a.embed),
+            Ok(a) => embeds.push(tegg_format::standard::media_link(owner_path, &a.file, &a.title)),
             Err(_) => return Err(err("Io", format!("Couldn't add \"{name}\""))),
         }
     }

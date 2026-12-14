@@ -13,6 +13,7 @@ import type { RootContent } from 'mdast'
 import type { JSONContent } from '@tiptap/core'
 import type { Transaction } from '@tiptap/pm/state'
 import { blockToPM, pmToBlock } from './convert'
+import { noteHref } from './links'
 import { wikiLabel } from './schema'
 import { protectKey } from './protect'
 import { clearFoldsMeta, foldedPaths, foldPlugin, hasChildren, isFolded, itemPaths, setFoldMeta } from './mindmapFolds'
@@ -81,6 +82,8 @@ export interface EditorUi {
   resolve(target: string): LinkInfo | undefined
   /** Slice SM-2 (standard-markdown-writing §4): the target of a link being added; undefined while unknown. */
   standardTarget?: TargetLookup
+  /** Slice SM-2: the open note's vault path, where relative links start. Without both, the old forms are written. */
+  source?: () => string
   /** Accessible description of a chip that doesn't resolve (D-142). */
   unresolved(target: string): string
   sourceBlock: string
@@ -1472,16 +1475,6 @@ class CalloutView implements NodeView {
     // re-creation (if any) has registered itself, an entry that still names this view is dropped.
     queueMicrotask(() => { const m = liveMindmaps.get(this.pm); if (m?.get(this.at) === this) m.delete(this.at) })
   }
-}
-
-/** A Markdown link URL that names a note in the vault (relative, no scheme, not an attachment): its decoded path and
- *  fragment, as the read view resolves it (ms3-shell §11.1). */
-export function noteHref(url: string): { target: string; fragment: string | null } | null {
-  if (!url || url.startsWith('#') || /^[A-Za-z][A-Za-z0-9+.-]*:/.test(url) || url.startsWith('//')) return null
-  const hash = url.indexOf('#')
-  const target = decodePath(hash < 0 ? url : url.slice(0, hash)).normalize('NFC')
-  if (!target || (isAttachmentTarget(target) && !fileLink(url))) return null // standard-markdown §4: a PDF of the vault
-  return { target, fragment: hash < 0 ? null : decodePath(url.slice(hash + 1)) || null }
 }
 
 /** The last click reported on a chip per editor (its position and time). */

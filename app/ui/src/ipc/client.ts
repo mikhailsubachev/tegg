@@ -12,7 +12,7 @@ import type { ImportProgressDto, ImportResultDto, ImportStatusDto, ImportTransfo
 import type { QueryDefDto, QueryDto, QueryEnvDto, QueryResultDto, QuerySourceDto, QueryStaleDto, QuerySummaryDto, QueryUsageDto, TaskViewsRestoreDto, ViewUsageDto } from './queries';
 import type {
   ChangedDto, ConflictDto, ConflictRowDto, LastOpenedDto, LinkTargetDto, NoteDto, ObjectRowDto, ProgressDto, RecentVaultDto, SearchPageDto,
-  SearchQueryDto, StarterPlanDto, SwitcherItemDto, TagRowDto, TagObjectRowDto, TagUsageDto, TagNewPathDto, JobStartDto, JobPlanDto, BackupDto, TypeDefDto, TypeDto, TypeOpDto, TypeRowDto, TypeTemplateDto, TypeUsageDto,
+  SearchQueryDto, StarterPlanDto, SwitcherItemDto, ConvertCheckDto, TagRowDto, TagObjectRowDto, TagUsageDto, TagNewPathDto, JobStartDto, JobPlanDto, BackupDto, TypeDefDto, TypeDto, TypeOpDto, TypeRowDto, TypeTemplateDto, TypeUsageDto,
   AttributeInputDto, UiStateDto, VaultInfo, VersionDto, WriteResultDto, BacklinksPanelDto, BrokenLinksDto, DuplicateGroupDto,
   LinkCreatePlanDto, LinkCreatedDto, DailyViewDto, DailyDraftDto, DailyCreatedDto, DailyContextDto, EmbedNoteDto,
   NoteRenameDto, JobIdDto, JobReportDto, JobProgressDto, RetryDto, InterruptedDto, TaskListDto, DailyTasksDto,
@@ -110,7 +110,8 @@ export const ipc = {
   valueRemoveStart: (type: string, key: string) => invoke<JobStartDto>('value_remove_start', { type, key }),
   typeDeleteStart: (type: string) => invoke<JobStartDto>('type_delete_start', { type }),
   // Slice SM-3 (standard-markdown-writing §5).
-  convertCheck: () => invoke<{ notes: number; templates: number; ask: boolean }>('convert_check'),
+  /** `atOpen`: the check the app makes on its own; a vault whose question was answered isn't counted. */
+  convertCheck: (atOpen = false) => invoke<ConvertCheckDto>('convert_check', { atOpen }),
   convertDismiss: () => invoke<void>('convert_dismiss'),
   vaultConvert: () => invoke<JobStartDto>('vault_convert'),
   mergeStart: (keep: string, others: string[]) => invoke<JobStartDto>('merge_start', { keep, others }),

@@ -20,6 +20,8 @@ import { mountEmbed } from './slot';
 import type { EmbedStore } from './store';
 import type { EmbedNode } from './tree';
 import { editorChips } from '../preview/editorChips';
+import { standardLookup } from '../edit/standard';
+import { resolveAdded } from './resolveAdded';
 import { NestedNewObject } from '../edit/NestedNewObject';
 import { openDate } from '../daily/open';
 import { requestOffer } from '../links/offer';
@@ -70,6 +72,9 @@ export function EmbedEditor({ node, store, getPos, title, gone = false, taskCard
         const l = links.get(nfc(target));
         return l ? { kind: l.kind as 'note', path: l.path, type: l.type, title: l.title, object: l.object ?? null } : undefined;
       },
+      // Slice SM-2: what is added to the embedded note leads from that note, in the standard forms.
+      source: () => path,
+      standardTarget: standardLookup((target) => links.get(target)),
       unresolved: (target) => t('link.noNote', { target }),
       sourceBlock: t('editor.sourceBlock'),
       checkbox: t('editor.checkbox'),
@@ -126,7 +131,11 @@ export function EmbedEditor({ node, store, getPos, title, gone = false, taskCard
         section: sub,
         convertible: false, // D-494: open the embedded note to convert its blocks
         ...(taskCard ? { emptyHint: t('task.addDetails') } : {}),
-        onChange: (dirty) => { if (dirty) saverRef.current?.changed(); },
+        onChange: (dirty) => {
+          if (!dirty) return;
+          saverRef.current?.changed();
+          void resolveAdded(ed.view.state.doc, path, links).then((found) => { if (found && edRef.current === ed) ed.refreshUi(); });
+        },
         onLeave: (how) => {
           const pos = getPos();
           if (pos === undefined) return false;

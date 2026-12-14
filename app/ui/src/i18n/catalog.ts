@@ -861,6 +861,24 @@ export const en: Catalog = {
   'job.skip.readOnly': 'read-only',
   'job.skip.io': 'could not be written',
   'job.skip.taken': 'its place is taken', // D-849
+  // Slice SM-3 (standard-markdown-writing §6).
+  'job.skip.invalidHeader': 'its properties can\'t be read',
+  'job.skip.damagedHeader': 'damaged by Google Docs',
+  'job.notConverted.title': 'Not converted',
+  'job.notConverted.count': { one: '{count} note not converted', other: '{count} notes not converted' },
+  'job.vaultConvert.running': { one: 'Converting {done} of {count} note', other: 'Converting {done} of {count} notes' },
+  'job.vaultConvert.done': { one: 'Converted {count} note', other: 'Converted {count} notes' },
+  'vaultConvert.title': 'Convert notes to standard Markdown?',
+  'vaultConvert.checking': 'Checking notes…',
+  'vaultConvert.nothing': 'All notes already use standard Markdown.',
+  'vaultConvert.count': {
+    one: '{count} note would change. Google Docs and other Markdown apps can then show and edit it. Tegg makes a backup first.',
+    other: '{count} notes would change. Google Docs and other Markdown apps can then show and edit them. Tegg makes a backup first.',
+  },
+  'vaultConvert.before': 'Before you convert, update Tegg on your phone and let sync finish. In Obsidian, callouts and mindmaps will show as plain quotes and lists.',
+  'vaultConvert.notNow': 'Not now',
+  'vaultConvert.convert': 'Convert',
+  'vaultConvert.ok': 'OK',
   'job.open': 'Open',
   'job.retry': 'Retry',
   'job.retryOne': 'Retry {title}',
@@ -931,6 +949,7 @@ export const en: Catalog = {
   'cmd.changeType': 'Change type…',
   'cmd.editProperties': 'Edit properties',
   'cmd.addStarterTypes': 'Add starter types…',
+  'cmd.vaultConvert': 'Convert notes to standard Markdown…',
 
   'attrType.text': 'Text',
   'attrType.long-text': 'Long text',
@@ -1665,6 +1684,8 @@ export const en: Catalog = {
   'settings.vault.attachments': 'Attachments folder',
   'settings.vault.attachmentsNote': 'Applies to new attachments. Existing files aren\'t moved.',
   'settings.vault.starter': 'Add starter types…',
+  'settings.vault.convert': 'Convert notes to standard Markdown…',
+  'settings.vault.convertButton': 'Convert…',
   'settings.vault.pageWidth': 'Page width',
   'settings.vault.pageWidthNote': 'For notes without their own choice.',
   'settings.vault.changedOutside': 'Changed outside Tegg. Your change to {field} wasn\'t saved.',
@@ -1890,7 +1911,7 @@ export const en: Catalog = {
   'tag.changedOutside': '"{title}" changed outside Tegg. The colour wasn\'t changed.',
   'search.tagFilter': 'Filter by tag',
   'backups.title': 'Backups',
-  'backups.intro': 'Tegg makes a backup before every change to many notes. The newest 10 are kept.',
+  'backups.intro': 'Tegg makes a backup before every change to many notes. The newest 10 are kept, and the one made before converting the vault stays until you delete it in Finder.',
   'backups.list': 'Backups',
   'backups.restore': 'Restore "{label}"…',
   'backups.show': 'Show in Finder',
@@ -1915,6 +1936,7 @@ export const en: Catalog = {
   'backups.label.tidy': 'Tidy folders',
   'backups.label.valueRemove': 'Delete property {name}', // ms4-jobs §14.9.1
   'backups.label.typeDelete': 'Delete type {name}',
+  'backups.label.vaultConvert': 'Convert notes to standard Markdown',
   'backups.label.import': 'Import · {space}', // v1-import §9.3, D-1566 (5)
   'tag.duplicateWarning': 'Another Tag file for #{tag} exists: {path}. Merge them on Duplicate titles first.',
   'tag.unknownColour': 'Unknown colour "{value}"',

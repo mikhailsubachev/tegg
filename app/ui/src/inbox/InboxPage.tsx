@@ -337,7 +337,7 @@ export function InboxPage({ refresh, heading, types, filter, onFilter, dateTime,
     for (let i = 0; i < paths.length; i++) {
       const r = rowOf(paths[i]);
       if (!r || r.readOnly) continue;
-      const res = await changeItem(r.path, r.version, { op: 'append-link', target: texts[i], now });
+      const res = await changeItem(r.path, r.version, { op: 'append-link', target: texts[i], source: r.path, toPath: target.path, toTitle: target.title, now });
       if (!res.ok) { outcomeAlert(r, res.reason, () => void link([r.path], target)); continue; }
       say(t('inbox.done.linked', { title: r.title, target: target.title }));
     }
