@@ -14,6 +14,8 @@ mod views;
 pub use views::{relink_view_lane_orders, rename_view, views_source};
 // Slice OC (docs/contracts/v1-cards.md §2.2, §2.4): the card list and the Lucide icon names.
 pub mod card;
+mod optional;
+pub use optional::{effective_attributes, new_vault_file, optional_state, OptionalState, OPTIONAL_KEYS};
 pub use card::{card_list, card_list_undefined, default_card, CardList, CARD_BUILT_INS, CARD_FALLBACK};
 pub mod icons;
 pub use tegg_format::usage::{GroupPer, UsageGroupBy, UsageLanes, UsageOrder, UsageSort, UsageValue, UsageView};
@@ -172,6 +174,8 @@ pub struct TypeFile {
     pub preview: Vec<String>,
     /// Properties not shown among the attribute panel's rows on this type's objects (FR-TYP-17, D-316).
     pub hidden: Vec<String>,
+    /// Aliases and Source the type doesn't have (D-3312, note-header contract §3.1), as read: other entries are kept.
+    pub removed: Vec<String>,
     /// The type page's columns after Title, as written (D-1240); None = key absent (the page falls back to `preview`).
     pub columns: Option<Vec<String>>,
     /// The type page's view tabs, query names in order (v1-views §1.3, D-1782); None = key absent (or unreadable).
@@ -339,6 +343,7 @@ fn fallback_def(key: &str) -> TypeFile {
         review: Review::Off,
         preview: Vec::new(),
         hidden: Vec::new(),
+        removed: Vec::new(),
         columns: None,
         views: None,
         card: None,
@@ -618,6 +623,7 @@ fn read_def(key: &str, text: &str) -> Result<ReadDef, (String, usize)> {
             Some(Value::Array(a)) => a.iter().filter_map(scalar_text).collect(),
             _ => Vec::new(),
         },
+        removed: Vec::new(),
         hidden: match top.get("hidden") {
             Some(Value::Array(a)) => a.iter().filter_map(scalar_text).collect(),
             _ => Vec::new(),
@@ -1150,6 +1156,7 @@ pub fn new_type_file_in(name: &str, plural: &str, folder: Option<&str>) -> Strin
         review: Review::Off,
         preview: Vec::new(),
         hidden: Vec::new(),
+        removed: Vec::new(),
         columns: None,
         views: None,
         card: None,

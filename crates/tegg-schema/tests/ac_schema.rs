@@ -179,6 +179,7 @@ fn type_from_json(v: &Value) -> TypeFile {
         review: Review::Off,
         preview: vec![],
         hidden: vec![],
+        removed: vec![],
         columns: None,
         views: None,
         card: None,
