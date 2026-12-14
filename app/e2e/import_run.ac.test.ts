@@ -122,7 +122,7 @@ test('fr_ux_07_ac15_hidden_import_continues_real_app', { timeout: 900_000 }, asy
   try {
     const src = exportCopy(c.base, 'c05-media-objects');
     const NOTE = 'Pages/Týden.md';
-    const d = await launchImport(c, { TEGG_TEST_PICK_SOURCE_DIR: src, TEGG_TEST_IMPORT_PACE: '600' }, `note/${NOTE}`);
+    const d = await launchImport(c, { TEGG_TEST_PICK_SOURCE_DIR: src, TEGG_TEST_IMPORT_PACE: '3000' }, `note/${NOTE}`);
     assert.ok(await waitFor(() => marks(c.log).includes(`route-ready:note/${NOTE}`), 20_000), 'the note is open');
     // A save without an import: the baseline.
     const baseline = await saveDelay(c, NOTE, ' zakladni ulozeni');
@@ -171,7 +171,7 @@ test('fr_ux_07_ac16_switching_vaults_during_an_import_real_app', { timeout: 900_
   try {
     const src = exportCopy(c.base, 'c05-media-objects');
     const other = existingVault(ensureDir(join(c.base, 'jinde')), 'Knihovna');
-    const d = await launchImport(c, { TEGG_TEST_PICK_SOURCE_DIR: src, TEGG_TEST_PICK_DIR: other, TEGG_TEST_IMPORT_PACE: '600' });
+    const d = await launchImport(c, { TEGG_TEST_PICK_SOURCE_DIR: src, TEGG_TEST_PICK_DIR: other, TEGG_TEST_IMPORT_PACE: '3000' });
     await toPreview(c, 'current');
     const from = await pressImport(c);
     assert.ok(await waitFor(async () => !(await enabled(d, 'Cancel', 100)), 30_000), 'writing has begun');

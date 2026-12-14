@@ -25,6 +25,8 @@ process.on('exit', appiumDown);
 
 /** The slice Q test clock (queries.md): Tuesday 10 Nov 2026, 10:00 in Prague (testEnv's TZ). */
 const NOW_Q = '2026-11-10T10:00:00+01:00';
+/** The bytes without the seconds of `created` and `modified`: the test clock runs on from TEGG_NOW (D-504). */
+const noSeconds = (t: string | null) => (t ?? '').replace(/^((?:created|modified): \S+T\d{2}:\d{2}):\d{2}/gm, '$1');
 const EXPECTED = join(REPO, 'tests/fixtures/queries-files/expected');
 const EXTERNAL = resolve(import.meta.dirname, 'helpers/external.ts');
 const expected = (name: string) => readFileSync(join(EXPECTED, name), 'utf8');
@@ -477,7 +479,7 @@ test('fr_syn_06_ac44_only_query_actions_write_in_the_real_app', { timeout: 900_0
     paste('Úkoly na víkend');
     await sleep(300);
     press('enter');
-    assert.equal(await waitText(c, Q('Úkoly na víkend'), (t) => t !== null, 5000), expected('created.yml'), 'New query: expected/created.yml');
+    assert.equal(noSeconds(await waitText(c, Q('Úkoly na víkend'), (t) => t !== null, 5000)), noSeconds(expected('created.yml')), 'New query: expected/created.yml');
     press('escape'); // the editor opens on the new query page; Esc without a change writes nothing
     await sleep(1000);
     assert.deepEqual(changedPaths(pre, tree(c.vault)), [Q('Úkoly na víkend').normalize('NFC')], 'New query: only the new file');
@@ -486,7 +488,7 @@ test('fr_syn_06_ac44_only_query_actions_write_in_the_real_app', { timeout: 900_0
     pre = tree(c.vault);
     await (await need(d, 'Query actions', 5000)).click();
     await (await needMenuItem(d, 'Duplicate')).click();
-    assert.equal(await waitText(c, Q('Projekty v běhu (2)'), (t) => t !== null, 5000), expected('duplicate-projekty-v-behu-2.yml'), 'Duplicate: expected bytes');
+    assert.equal(noSeconds(await waitText(c, Q('Projekty v běhu (2)'), (t) => t !== null, 5000)), noSeconds(expected('duplicate-projekty-v-behu-2.yml')), 'Duplicate: expected bytes');
     await sleep(1000);
     assert.deepEqual(changedPaths(pre, tree(c.vault)), [Q('Projekty v běhu (2)').normalize('NFC')], 'Duplicate: only the copy');
 

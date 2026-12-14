@@ -51,7 +51,7 @@ type Ctx = { base: string; vault: string; sup: string; log: string; d?: Driver; 
 function fresh(name: string, o: { overlay?: boolean; books?: boolean; ui?: Record<string, unknown>; env?: Env } = {}): Ctx {
   const base = tmp(`vt-${name}`);
   const vault = o.books ? booksCopy(base) : vaultCopy(base, o.overlay ?? true);
-  return { base, vault, sup: support(base, { ui: { preview: { mode: 'off' }, ...(o.ui ?? {}) } }), log: join(base, 'perf.jsonl'), n: 0, env: o.env ?? {} };
+  return { base, vault, sup: support(base, { ui: { preview: { mode: 'off' }, ...(o.ui ?? {}) } }), log: join(base, 'perf.jsonl'), n: 0, env: { TEGG_TEST_REGION: 'cs-CZ', ...(o.env ?? {}) } };
 }
 async function launch(c: Ctx, route = 'type/task'): Promise<Driver> {
   c.n += 1;

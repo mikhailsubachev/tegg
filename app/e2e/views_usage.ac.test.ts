@@ -20,6 +20,8 @@ after(appiumDown);
 process.on('exit', appiumDown);
 
 const NOW_V = '2026-11-19T10:00:00+01:00';
+/** The bytes without the seconds of `created` and `modified`: the test clock runs on from TEGG_NOW (D-504). */
+const noSeconds = (t: string | null) => (t ?? '').replace(/^((?:created|modified): \S+T\d{2}:\d{2}):\d{2}/gm, '$1');
 const EXPECTED = join(REPO, 'tests/fixtures/queries-files/expected/views-usage');
 const EXTERNAL = resolve(import.meta.dirname, 'helpers/external.ts');
 const expected = (name: string) => readFileSync(join(EXPECTED, name), 'utf8');
@@ -158,8 +160,9 @@ test('fr_qry_07_ac20_trash_from_the_view_menu_removes_the_tab', { timeout: 300_0
     await (await need(d, 'Move to trash', 3000)).click();
     const got = await waitText(c, BOOK, (t) => t === expected('types/book-trash-vyborne.yml'), 5000);
     assert.equal(got, expected('types/book-trash-vyborne.yml'), 'book.yml: line 13 only');
-    const after = tree(c.vault);
     const t = `.trash/${Q('Výborné knihy')}`;
+    assert.ok(await waitFor(() => existsSync(join(c.vault, t)), 5000), 'the query file is in the trash'); // book.yml is written first
+    const after = tree(c.vault);
     assert.deepEqual(changedPaths(before, after).sort(), [BOOK, Q('Výborné knihy'), t].sort(), 'book.yml and the move, nothing else');
     const q0 = before[Q('Výborné knihy')], q1 = after[t];
     assert.ok(q0 !== 'dir' && q1 && q1 !== 'dir' && q0.ino === q1.ino && q0.sha === q1.sha, 'the query file moved: same bytes and inode');
@@ -180,7 +183,8 @@ test('fr_qry_01_ac14_block_sort_is_its_own', { timeout: 300_000 }, async () => {
     const before = tree(c.vault);
     const d = await launch(c, `note/${CTENI}`);
     await (await need(d, 'Rating', 8000)).click();
-    assert.equal(await waitText(c, CTENI, (t) => t === expected('notes/cteni-2026-click-rating.md'), 5000), expected('notes/cteni-2026-click-rating.md'), 'Čtení: one line and modified:');
+    const want = noSeconds(expected('notes/cteni-2026-click-rating.md'));
+    assert.equal(noSeconds(await waitText(c, CTENI, (t) => noSeconds(t) === want, 5000)), want, 'Čtení: one line and modified:');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [CTENI], 'only the note; the query file and book.yml untouched');
   } finally { await cleanup(c); }
 });

@@ -11,6 +11,8 @@
 // behave the same. A test that needs another point passes coordinates itself, which is left as it is.
 import * as wdio from 'webdriverio';
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join } from 'node:path';
 
 export * from 'webdriverio';
 
@@ -37,18 +39,30 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
     // Only a centre outside the window counts: title-bar and bottom-bar controls are inside it and don't scroll.
     const top = win.y, bottom = win.y + win.height;
     const mid = { x: Math.round(win.x + win.width / 2), y: Math.round(win.y + win.height / 2) };
+    const outside = () => c.y < top || c.y > bottom;
+    // Text, links and images in a note scroll on until they are clear of the window's header and bottom bar, which cover
+    // the first and last part of the page (a link scrolled just inside the edge is clicked through the header). What is
+    // well inside from the start, or a header control, never scrolls.
+    const inPage = ['42', '43', '48'].includes(type);
+    const covered = () => inPage && (c.y < top + 130 || c.y > bottom - 60);
     let sign = -1, stuck = 0;
-    for (let i = 0; i < 40 && stuck < 2 && (c.y < top || c.y > bottom); i++) {
+    const scrolls = outside() || (inPage && c.y > bottom - 60);
+    for (let i = 0; scrolls && i < 40 && stuck < 2 && (outside() || covered()); i++) {
       const off = c.y - mid.y;
+      const wasInside = !outside();
       await d.execute('macos: scroll', { ...mid, deltaX: 0, deltaY: sign * Math.sign(off) * Math.min(Math.abs(off), 400) });
       await new Promise((r) => setTimeout(r, 150));
       const next = centre(await rect(id));
-      // Moved away, or didn't move: try the other direction once, then give up (the element doesn't scroll).
-      if (Math.abs(next.y - mid.y) >= Math.abs(off)) { sign = -sign; stuck++; } else stuck = 0;
+      const moved = Math.abs(next.y - mid.y) < Math.abs(off);
       c = next;
+      // Already inside and at the page's end: that is as far as it goes.
+      if (wasInside && !moved) break;
+      // Moved away, or didn't move: try the other direction once, then give up (the element doesn't scroll).
+      if (!moved) { sign = -sign; stuck++; } else stuck = 0;
     }
     return atTop(c);
   };
+  let dumps = 0;
   for (const [command, script] of [['click', 'macos: click'], ['doubleClick', 'macos: doubleClick']] as const) {
     d.overwriteCommand(command, async function (this: any) {
       await d.execute(script, await inView(this.elementId));
@@ -56,6 +70,18 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
   }
   d.overwriteCommand('execute', async function (orig: any, script: any, ...rest: any[]) {
     const a = rest[0];
+    // TEGG_L6_DUMP=<dir>: what the app showed at the end of each session (a failed test ends its session right away):
+    // the accessibility tree and a screenshot. Off unless asked for; never on a vault other than the tests' synthetic ones.
+    if (script === 'macos: terminateApp' && process.env.TEGG_L6_DUMP) {
+      const env = ((args[0] as any)?.capabilities?.['appium:environment'] ?? {}) as Record<string, string>;
+      const name = `${Date.now()}-${basename(dirname(env.TEGG_APP_SUPPORT ?? 'app'))}-${++dumps}`;
+      const cap = <T>(p: Promise<T>) => Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), 60_000).unref())]).catch(() => null);
+      mkdirSync(process.env.TEGG_L6_DUMP, { recursive: true });
+      const xml = await cap(d.getPageSource());
+      if (xml) writeFileSync(join(process.env.TEGG_L6_DUMP, `${name}.xml`), xml);
+      const png = await cap(d.takeScreenshot());
+      if (png) writeFileSync(join(process.env.TEGG_L6_DUMP, `${name}.png`), Buffer.from(png, 'base64'));
+    }
     if (typeof script === 'string' && a && typeof a === 'object') {
       // `macos: hover` brings the app under test to the front, which a pointer moving over a window never does
       // (the capture confirmation panel must not take the focus, FR-CAP-01 AC-13). A hover is plain mouse-moved

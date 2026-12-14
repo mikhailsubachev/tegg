@@ -149,14 +149,14 @@ test('fr_qry_07_ac13_last_tab_per_type_is_machine_local', { timeout: 300_000 }, 
     await selectTab(d, 'Rozečtené');
     assert.ok(await waitFor(() => uiState(c)?.typeViews?.lastTab?.book === 'Rozečtené', 3000), 'ui-state.json: typeViews.lastTab.book "Rozečtené"');
     d = await relaunch(c, 'type/book');
-    assert.ok(await shown(d, 'Reading, 3 cards', 8000), 'after a relaunch the Rozečtené tab opens (its board)');
+    assert.ok(await shown(d, 'Reading, 3 Books', 8000), 'after a relaunch the Rozečtené tab opens (its board)');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'no vault file changes');
     const c2 = fresh('q07ac13b');
     try {
       c2.vault = c.vault;
       const d2 = await launch(c2, 'type/book');
       assert.ok(await shown(d2, 'Noční vlak', 8000), 'a fresh Application Support opens on All Books');
-      assert.equal(await shown(d2, 'Reading, 3 cards', 1000), false, 'not on the board');
+      assert.equal(await shown(d2, 'Reading, 3 Books', 1000), false, 'not on the board');
       await end(d2);
     } finally { rmSync(c2.base, { recursive: true, force: true }); }
   } finally { await cleanup(c); }
@@ -211,15 +211,15 @@ test('fr_qry_09_ac6_cards_follow_edits', { timeout: 300_000 }, async () => {
   try {
     const d = await launch(c, 'type/book');
     await selectTab(d, 'Rozečtené');
-    assert.ok(await shown(d, 'Reading, 3 cards', 8000), 'Reading, 3 cards');
+    assert.ok(await shown(d, 'Reading, 3 Books', 8000), 'Reading, 3 Books');
     const before = tree(c.vault);
     externalWrite(c, 'Books/Noční vlak.md', fixture('Books/Noční vlak.md').replace('status: Reading', 'status: Read'));
     externalWrite(c, 'Books/Nová kniha.md', '---\nid: 01JB5V00000000000000000099\ntype: book\ntitle: Nová kniha\nstatus: To read\ncreated: 2026-11-19T09:00:00+01:00\nmodified: 2026-11-19T09:00:00+01:00\n---\nNová.\n');
     externalWrite(c, KNIHA, null);
-    assert.ok(await shown(d, 'Reading, 2 cards', 2500), 'Noční vlak leaves Reading within 2 s');
+    assert.ok(await shown(d, 'Reading, 2 Books', 2500), 'Noční vlak leaves Reading within 2 s');
     assert.ok(await shown(d, 'Book: Nová kniha', 2500), 'the new book shows');
     assert.equal(await shown(d, 'Book: Kniha o horách', 500), false, 'the deleted book is gone');
-    assert.ok(await shown(d, 'To read, 2 cards', 1000), 'counts included');
+    assert.ok(await shown(d, 'To read, 2 Books', 1000), 'counts included');
     const changed = changedPaths(before, tree(c.vault));
     assert.deepEqual(changed, ['Books/Kniha o horách.md', 'Books/Nová kniha.md', 'Books/Noční vlak.md'].map((p) => p.normalize('NFC')).sort(), 'the board writes nothing');
   } finally { await cleanup(c); }
@@ -235,7 +235,7 @@ test('fr_qry_05_ac13_card_drag_writes_once', { timeout: 300_000 }, async () => {
     const d = await launch(c, 'type/book');
     await selectTab(d, 'Rozečtené');
     const from = await rectOf(d, 'Book: Kniha o horách', 8000);
-    const to = await rectOf(d, 'Reading, 3 cards');
+    const to = await rectOf(d, 'Reading, 3 Books');
     await dragFromTo(d, { x: from.x + from.width / 2, y: from.y + 12 }, { x: to.x + to.width / 2, y: to.y + to.height - 30 });
     assert.equal(await waitText(c, KNIHA, (t) => t === expected('books/kniha-o-horach-reading.md'), 5000), expected('books/kniha-o-horach-reading.md'), 'exactly line 6 and line 9 change');
     await sleep(800);
@@ -243,7 +243,7 @@ test('fr_qry_05_ac13_card_drag_writes_once', { timeout: 300_000 }, async () => {
     assert.deepEqual(changedPaths(before, after), [KNIHA.normalize('NFC')], 'every other vault file untouched');
     const a = before[KNIHA.normalize('NFC')], b = after[KNIHA.normalize('NFC')];
     assert.ok(a !== 'dir' && b !== 'dir' && a.ino !== b.ino && b.mtimeMs >= a.mtimeMs, 'a temporary file renamed in Books/ (new inode)');
-    assert.ok(await shown(d, 'Reading, 4 cards', 2000), 'Reading shows 4');
+    assert.ok(await shown(d, 'Reading, 4 Books', 2000), 'Reading shows 4');
     assert.ok(await textShown(d, 'Moved "Kniha o horách" to Reading', 2000) || await shown(d, 'Moved "Kniha o horách" to Reading', 500), 'the live region');
   } finally { await cleanup(c); }
 });
@@ -273,7 +273,7 @@ test('fr_qry_05_ac21_board_in_a_note', { timeout: 300_000 }, async () => {
     const before = tree(c.vault);
     const d = await launch(c, `note/${CTENI}`);
     const from = await rectOf(d, 'Book: Kniha o horách', 8000);
-    const to = await rectOf(d, 'Reading, 3 cards');
+    const to = await rectOf(d, 'Reading, 3 Books');
     await dragFromTo(d, { x: from.x + from.width / 2, y: from.y + 12 }, { x: to.x + to.width / 2, y: to.y + to.height - 30 });
     assert.equal(await waitText(c, KNIHA, (t) => t === expected('books/kniha-o-horach-reading.md'), 5000), expected('books/kniha-o-horach-reading.md'), 'a drag in the block writes AC-13\'s bytes');
     await sleep(1000);
@@ -369,10 +369,10 @@ test('fr_ux_08_ac24_views_for_voiceover', { timeout: 300_000 }, async () => {
     for (const t of ['All Books', 'Rozečtené', 'Přečtené 2026', 'Výborné knihy', 'Add view']) assert.ok(await shown(d, t, 3000), `${t} in the accessibility tree`);
     await selectTab(d, 'Rozečtené');
     // Slice Q3 (AC-Test-Change, D-2196; FR-UX-08 AC-27): the display switch and `Group` instead of the Lanes radios.
-    for (const l of ['Reading, 3 cards', 'To read, 2 cards', 'Read, 0 cards', 'Book: Noční vlak', 'Book: Účetní ze Žižkova', 'Display', 'List', 'Table', 'Wall', 'Group']) {
+    for (const l of ['Reading, 3 Books', 'To read, 2 Books', 'Read, 0 Books', 'Book: Noční vlak', 'Book: Účetní ze Žižkova', 'Display', 'List', 'Table', 'Wall', 'Group']) {
       assert.ok(await shown(d, l, 3000), `${l} by name`);
     }
-    assert.ok(await inside(d, 'Book: Noční vlak', 'Reading, 3 cards'), 'Noční vlak is inside the Reading lane');
+    assert.ok(await inside(d, 'Book: Noční vlak', 'Reading, 3 Books'), 'Noční vlak is inside the Reading lane');
     const roz = await need(d, 'Rozečtené');
     assert.ok(String(await roz.getAttribute('selected').catch(() => '')).match(/true|1/) || String(await roz.getAttribute('value').catch(() => '')).match(/1|true/), 'Rozečtené reads as selected');
     void needMenuItem;

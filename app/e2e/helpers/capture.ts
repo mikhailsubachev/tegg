@@ -64,7 +64,9 @@ export function tree(root: string): Record<string, Entry> {
   const walk = (d: string) => {
     for (const n of readdirSync(d)) {
       const p = join(d, n);
-      const st = lstatSync(p);
+      // Gone between the listing and here: the app just moved or replaced it.
+      const st = lstatSync(p, { throwIfNoEntry: false });
+      if (!st) continue;
       const rel = relative(root, p).normalize('NFC');
       if (st.isDirectory()) { out[`${rel}/`] = 'dir'; walk(p); }
       else out[rel] = { sha: createHash('sha256').update(readFileSync(p)).digest('hex'), mtimeMs: st.mtimeMs, ino: st.ino };
@@ -135,7 +137,7 @@ export function appPids(): string[] {
 // ------------------------------------------------------------------------------------------------ keys, apps, pasteboard
 
 export const KEY: Record<string, number> = {
-  a: 0, d: 2, k: 40, n: 45, t: 17, v: 9, w: 13, q: 12, r: 15, space: 49, enter: 36, escape: 53, tab: 48, delete: 51, down: 125, up: 126, left: 123, right: 124, lbracket: 33, i: 34,
+  a: 0, d: 2, k: 40, n: 45, t: 17, v: 9, w: 13, q: 12, r: 15, space: 49, enter: 36, return: 36, escape: 53, tab: 48, delete: 51, down: 125, up: 126, left: 123, right: 124, lbracket: 33, i: 34,
   g: 5, backslash: 42, // slice G2 (graph-panel.md): ⌘⇧G and ⌘\ in the real-app tests
   home: 115, end: 119, // slice "G3 in the panel" (graph-panel-g3.md FR-UX-03 AC-38): the tree's Home / End
   s: 1, // slice I2 (import_run.ac.test.ts FR-UX-07 AC-15): ⌘S, kVK_ANSI_S
@@ -251,22 +253,32 @@ export async function end(d: Driver | undefined) {
   await d?.execute('macos: terminateApp', { bundleId: BUNDLE_ID }).catch(() => {});
   await d?.deleteSession().catch(() => {});
 }
+/** The first displayed element whose label, title or value is `label`: controls first, then anything. 40 is a switch
+ *  (`role="switch"`): a Settings row also shows the setting's name as plain text, which must not win over its switch.
+ *  A search field that only holds `label` as the typed query (the icon picker, D-2065) comes last, after the result of
+ *  that name. */
 export async function firstShown(d: Driver, label: string): Promise<any | null> {
   const l = label.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
   const q = `(label == "${l}" OR title == "${l}" OR value == "${l}")`;
-  for (const sel of [`-ios predicate string:elementType IN {9, 10, 12, 17, 41, 42, 49, 80} AND ${q}`, `-ios predicate string:${q}`]) {
+  let query: any | null = null;
+  for (const sel of [`-ios predicate string:elementType IN {9, 10, 12, 17, 40, 41, 42, 49, 80} AND ${q}`, `-ios predicate string:${q}`]) {
     for (const e of await d.$$(sel).catch(() => [] as any[])) {
       if (!(await e.isDisplayed().catch(() => false))) continue;
+      const type = String(await e.getAttribute('elementType').catch(() => ''));
       // A menu item of a closed menu (the app menu's `Quit Tegg`) reports as displayed with an empty frame; the one
       // in an open menu (the status item's) has a size. Take only what can be clicked.
-      if (String(await e.getAttribute('elementType').catch(() => '')) === '54') {
+      if (type === '54') {
         const r = await d.getElementRect(e.elementId).catch(() => null);
         if (!r || r.width === 0 || r.height === 0) continue;
+      }
+      if (['15', '45', '49'].includes(type)) {
+        const names = await Promise.all(['label', 'title', 'placeholderValue'].map((a) => e.getAttribute(a).then(String, () => '')));
+        if (!names.includes(label) && (type !== '49' || names.some((n: string) => /^Search/.test(n)))) { query ??= e; continue; }
       }
       return e;
     }
   }
-  return null;
+  return query;
 }
 export async function shown(d: Driver, label: string, ms = 3000): Promise<boolean> {
   const endAt = Date.now() + ms;
