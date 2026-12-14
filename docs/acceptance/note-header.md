@@ -1,8 +1,8 @@
 # Acceptance Criteria: The note header (slice NH)
 
-See [README](README.md) for conventions. Plan `docs/plans/nh-note-header-plan.md`; owner decisions D-3300…D-3307 (2026-12-13, BRD v1.480); boards `MobileGraph` (sections 1 and 1a) and `Main`, `MainDark`, `MainProperties`, `MainNoTags`. Three parts, built in this order:
+See [README](README.md) for conventions. Plan `docs/plans/nh-note-header-plan.md`; owner decisions D-3300…D-3310 (BRD v1.480, v1.481); boards `MobileGraph` (sections 1 and 1a) and `Main`, `MainDark`, `MainProperties`, `MainNoTags`. Three parts, built in this order:
 - **NH-1, phone fixes** (this file's part one): checklist spacing, the Properties tab's look and sheets, the title line with `Save state`;
-- **NH-2**, tags under the title and the dates in `⋯`, on the Mac and the phone (criteria to be written);
+- **NH-2**, tags under the title and the dates in `⋯`, on the Mac and the phone (part two);
 - **NH-3**, optional Aliases and Source (criteria to be written).
 
 **Status, part one:** written from the accepted plan, 2026-12-13.
@@ -80,3 +80,88 @@ See [README](README.md) for conventions. Plan `docs/plans/nh-note-header-plan.md
 | android-note-tabs.md FR-EDT-07 AC-27 | The icons follow AC-31; labels, values and order are still the Mac panel's |
 | android-note-tabs.md FR-UX-05 AC-38 (test) | The date picker opened from a property row is named after the property, not `Pick date` (AC-32, contract §1.4) |
 | android-note-tabs.md FR-EDT-07 AC-28 | "over the tab" is a sheet (AC-32) |
+
+# Part two: tags under the title, dates in `⋯` (NH-2)
+
+**Scope.** FR-TYP-08 (Tags, Created, Modified), FR-TYP-17 (hiding), FR-UX-04 (the row on the phone). The Mac and the phone, editor and read view.
+
+**Not in part two.** Cards, table columns, queries, sorting, embeds, previews and the tag page keep tags and both dates as they are. Files don't change form. Aliases and Source stay as they are until NH-3.
+
+**Risk.** T1: a tag edit that loses or rewrites other frontmatter, or writes by opening. T2: a tap that removes a tag instead of opening it. The rest is T3.
+
+**Layers, clock, fixtures:** L1; L5 (WebKit, 1440 × 900) and L5p as part one. Fixtures `types/`, `cards/`, `daily/`, `tags/`; other notes are written at runtime into the test's copy.
+
+## Reference table
+
+### RA37. The tags row and the dates
+
+| Part | Rules |
+| --- | --- |
+| Where | A `group` named `Tags` directly below the title, above everything else on the page: a new object's `Not saved yet…` line, an image or PDF, the properties, the body. On the phone on the Note tab only |
+| Shown for | Every object with a file (Daily Note, Image and PDF included) and a new unsaved object (D-3303). Not for a day without a file (D-3310), not while the Markdown source is shown |
+| Chip | `#<display name>` in the tag's colour (D-709, D-3309); a `link` that opens `tag/<key>`; `Remove tag <name>` (`×`) inside it |
+| `×` | Phone: always drawn. Mac: drawn while the pointer is on the chip or the focus is in it; always in the accessibility tree |
+| Add | `+`, the button `Add tag`, after the last chip. Without tags it is one chip with visible text: `Add tags` on the Mac, `Add tag` on the phone, which is also its name. It opens today's field with suggestions (types.md FR-TYP-08 AC-8) |
+| Read-only note | The chips without `×` and without `+`; no row when the note has no tags. Read-only: a file the editor can't open, a note in `.trash/`, one whose merge, deletion or move waits for an answer |
+| Dates | At the end of the `⋯` menu, after a separator: a line `Created` and a line `Modified`, label and value, not items (no focus, no action). Mac: the `More` menu beside the type chip. Phone: `More actions` |
+| Date value | `Today, <time>` for a moment on the current day in the app's zone, else the date and time, both by the Date & time setting; a value that isn't a date-time as written. A missing date has no line; with neither, no separator either |
+
+---
+
+### FR-TYP-08 (adds to AC-1…AC-15)
+
+- **AC-16** **The tags row (RA37; D-3303, D-3309, D-3310).** On the Mac and on the phone:
+  - Porada (`tags: [finance, q4]`) shows the `group` `Tags` with `#finance`, `#q4` and `Add tag`, in this order, below the title and above the properties (phone: above the body), left-aligned with the title (± 2 px); Obyčejná stránka (no `tags`) shows one button, `Add tags` (phone `Add tag`);
+  - the written Daily Note 2026-10-07, an Image, a PDF and a new unsaved object (`new/page`) show the row; a day without a file shows none, and after the first typed text and its save it does;
+  - a note in `.trash/` with tags shows the chips without `×` and `+`; one without tags, and Neplatná hlavička, whose frontmatter can't be read, show no `group` `Tags`;
+  - with `Show Markdown source` on, the row isn't shown;
+  - an inline `#tag` in the body isn't added to the row and stays in the text (D-229);
+  - activating a chip opens its tag's page; opening notes, and a chip's page and back, writes nothing.
+
+  *(L5; L5p)* Test: `fr_typ_08_ac16_tags_row_under_the_title`
+- **AC-17** **Editing tags there (T1).** On the Mac and on the phone, each action is one `note_write` through the note's save path, with the note's version as base, changing only the `tags` entry and `modified`, with the bytes AC-8 of types.md names:
+  - adding `rozpočet` to Porada by typing, adding an existing tag by choosing its suggestion, and `Create tag "<text>"`; a tag already there (other case, NFD) writes nothing; `#` typed first is dropped;
+  - adding to a note without `tags` writes a block list; removing the last tag removes the key and shows the `Add tags` chip;
+  - removing: `×` by click and by tap; on the Mac also ⌫ on the focused chip; the focus then goes to the next chip, else `Add tag`, never to the page's start;
+  - Esc (phone: Back) closes the field, writes nothing and gives the focus back to `Add tag`;
+  - on a new unsaved object a tag is kept like any other property set before the first save, and is in the file that save creates;
+  - a tag edit and a body edit within 1 s are one write; a conflicting change on disk is never overwritten (NFR-REL-02).
+
+  *(L5; L5p; L1 for the bytes)* Test: `fr_typ_08_ac17_editing_tags_under_the_title`
+- **AC-18** **No Tags, Created or Modified rows (amends FR-EDT-07 AC-1, AC-27 and read-view AC-1).** The Mac's `Properties`, the phone's Properties tab and the read view's `Properties` have no row with the key `tags`, `created` or `modified`, and don't count or list them under `Other properties`. Jen systémové (read view) has no `Properties` region. All other rows keep their order. *(L1 for the row model; L5; L5p)* Test: `fr_typ_08_ac18_no_rows_for_tags_and_dates`
+- **AC-19** **The dates in `⋯` (RA37; boards `Main`, P1).** With the clock at 2026-10-20 09:30, Europe/Prague:
+  - on Obyčejná stránka the menu ends with a separator, `Created` `Sep 10, 2026, 8:00 AM` and `Modified` with its value (region en-US), and after a saved edit `Modified` reads `Today, 9:30 AM` without reopening the note;
+  - the two lines aren't menu items: ↑ and ↓ skip them, a click on them does nothing and keeps the menu open; they are the menu's description for VoiceOver and TalkBack;
+  - a note without `created` shows only `Modified`; a new unsaved object and a day without a file show no dates and no separator for them; `created: včera` is shown as `včera`;
+  - the Date & time setting and the zone apply; `Today` follows the app's zone, not UTC;
+  - a read-only note shows them too; opening the menu writes nothing.
+
+  *(L5; L5p; L1 for the value)* Test: `fr_typ_08_ac19_dates_in_the_more_menu`
+- **AC-20** **Keyboard on the Mac.** Tab from the title goes to the first control of the tags row (a chip, else `Add tags`), then through the chips and `Add tag` to the properties; ⇧Tab goes back the same way; ⏎ and ↓ in the title still go to the body. ⏎ on a chip opens its page. Every control shows its focus ring. *(L5)* Test: `fr_typ_08_ac20_tags_row_keyboard`
+
+### FR-TYP-17 (adds to AC-1…AC-4)
+
+- **AC-5** **Hiding doesn't apply to the three (D-3304).** `Hidden properties` lists the attributes, then `Aliases`, `Source`, `Review`. With Page's file holding `hidden: [created, tags, místo]`: the tags row and both dates are shown; opening the note and the settings writes nothing; ticking `Source` writes `hidden: [created, tags, místo, source]`, unticking it restores the bytes. *(L5; L1)* Test: `fr_typ_17_ac5_hiding_skips_tags_and_dates`
+
+### FR-UX-04 (adds to AC-1…AC-25)
+
+- **AC-26** **The tags row under a finger (D-3308; board P2; T2).** On the Note tab, for a note with eight tags, one of them 40 characters long, at 412 × 915 and 360 × 800, in both themes:
+  - the chips wrap onto further lines inside the page, nothing scrolls sideways, and a long name ends with an ellipsis before its `×`;
+  - each tag and each `×` has a hit area at least 40 px tall and 32 px wide, `+` one of 48 × 40, and no two overlap: a tap at the centre of each `×` removes that tag and no other, a tap at the centre of each tag opens its page;
+  - the field opened by `+` is at least 16 px text, stays above the keyboard with its suggestions, each suggestion ≥ 48 px high; Back closes it first.
+
+  *(L5p)* Test: `fr_ux_04_ac26_tags_row_on_the_phone`
+
+## Existing criteria part two changes
+
+| Criterion | Change |
+| --- | --- |
+| types.md FR-EDT-07 AC-1, AC-12, AC-20, AC-21; read-view.md FR-TYP-08 AC-1, AC-3, AC-4 | No `Tags`, `Created`, `Modified` rows (AC-18) |
+| types.md FR-TYP-08 AC-12 | Created and Modified are read in `⋯` (AC-19) |
+| tags.md FR-TAG-02 AC-4; types.md FR-TYP-08 AC-8 | The `Tags` row is the row under the title (AC-16, AC-17) |
+| types.md FR-TYP-17 AC-1, AC-2 | The list and the example no longer hold `Tags`, `Created`, `Modified` (AC-5) |
+| types.md FR-EDT-07 AC-10 (Tab from the title) | Tab goes to the tags row first (AC-20) |
+| tags.md FR-TAG-05 AC-6, FR-TAG-06 AC-1 | "attribute panel Tags chips" are the row's chips |
+| android-note-tabs.md FR-EDT-07 AC-27, AC-29, AC-30, FR-INB-02 AC-19, NFR-OTH-02 AC-36; android-edit.md FR-EDT-07 AC-24, AC-25 | The same rows leave the Properties tab; tags are edited on the Note tab |
+| android-phone.md FR-UX-04 AC-5 | The tags row follows AC-26 |
+| note-header.md RA36, FR-EDT-07 AC-31 | The icons of `Tags`, `Created`, `Modified` are unused |

@@ -35,3 +35,25 @@ Select, Multi-select, relation and date choices opened from the Properties tab a
 | Date, the date buttons of a Date-time and a Date range | `<Name>` | the one date picker, unchanged |
 
 The controls that open them, their names and `data-command`s are unchanged. The commit path is the attribute panel's `onCommit`, unchanged.
+
+## 2. Part two: tags under the title, dates in `⋯` (NH-2)
+
+No command, file format or stored state changes.
+
+### 2.1 The tags row (RA37, FR-TYP-08 AC-16, AC-17, AC-20)
+
+`[role="group"][aria-label="Tags"][data-note-tags]`, a sibling after the title's row in `.note-column` (phone: in `section[data-note-panel="note"]`). Inside, in order: one `[data-tag-chip]` per tag, holding the `link` `#<name>` and the `button` `Remove tag <name>`; then the `button` `Add tag` (`Add tags` on the Mac without tags). While adding: the `combobox` `Tag` field and the `listbox` `Tag suggestions`, with their names of today. At most one `group` `Tags` on a page.
+
+Commits go through the note page's `commit`, the attribute panel's path. On the phone `+` has `data-command="phone.prop:tags"`, the other controls `phone.prop:tags:<n>` in document order.
+
+### 2.2 The row model (AC-18)
+
+`panelRows(doc, type)` returns no row, hidden row or other entry with the key `tags`, `created` or `modified`. `UNIVERSAL_KEYS` is `['aliases', 'source', 'review']`. The phone's `ROW_ICONS` (§1.3) is unchanged.
+
+### 2.3 The dates (AC-19)
+
+The last entry of the menu is `[data-note-dates]`, after a separator, with one `[data-note-date="created"]` and one `[data-note-date="modified"]`, each holding the label and `[data-note-date-value]`. The menu's `aria-describedby` names it. `app/ui/src/types/noteDates.ts` exports `noteDateText(raw: unknown, now: number): string | null` (null: no line). New catalog text `date.todayAt`: `Today, {time}`.
+
+### 2.4 Hidden properties (FR-TYP-17 AC-5)
+
+Type settings list `aliases`, `source`, `review` after the attributes. A write keeps every key of `hidden:` it doesn't show.

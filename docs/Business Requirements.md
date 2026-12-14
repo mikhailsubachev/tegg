@@ -385,6 +385,7 @@
 | v1.454  | 2026-12-13 | Slice SM-1 build points D-3184…D-3191; QA review `qa/reviews/slice-sm1-build.md` |                             
 | v1.455  | 2026-12-13 | The SM-1 speed test's Daily Notes have dates: D-3192 |
 | v1.480  | 2026-12-13 | Slice NH plan accepted (`docs/plans/nh-note-header-plan.md`: tags under the title, Created and Modified in `⋯`, optional Aliases and Source, phone fixes): AP-2620…AP-2627 → D-3300…D-3307. v1.456…v1.479 are left to slice SM |
+| v1.481  | 2026-12-14 | Slice NH part two (tags under the title, dates in `⋯`): the owner's answers on removing a tag, the `#` sign and empty days → D-3308…D-3310; ACs `docs/acceptance/note-header.md` part two |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3077,6 +3078,9 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3305 | Removing Aliases or Source from a type (AP-2625, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | As for any property (D-807): the dialog shows how many notes have a value, a backup is made, then the values are removed. |
 | D-3306 | Where Aliases and Source start out absent (AP-2626, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | In types created from this version on and in every type of a new vault, except Source on Task, which `Turn into object` writes. Existing vaults keep both on every type until the user removes them; the update writes nothing. Amends FR-TYP-08. |
 | D-3307 | A value of Aliases or Source its type doesn't have (AP-2627, owner, 2026-12-13: "Accept all"; slice NH, `docs/plans/nh-note-header-plan.md`) | Shown read-only under `Other properties`, as any unknown key; never removed. |
+| D-3308 | Removing a tag under the title (owner, 2026-12-14: "× on every chip"; slice NH) | On the phone each tag chip has a `×`. The tag and its `×` each have a 40 px tall area that never overlaps the other's; amends FR-UX-04 AC-5 for this row only. On the Mac the `×` shows on hover and on focus, and ⌫ removes the focused tag as before. |
+| D-3309 | Tags under the title keep `#` (owner, 2026-12-14: "Keep #"; slice NH) | On the Mac and the phone, as everywhere else (D-709), although the board `Main` draws them without it. |
+| D-3310 | Empty days have no tags row (owner, 2026-12-14: "Only once it has a file"; slice NH) | A Daily Note without a file shows no tags row; only typing in the day creates its file, as before. |
 
 ---
 
