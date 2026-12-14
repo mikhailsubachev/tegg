@@ -429,6 +429,7 @@ pub(crate) fn open_vault_with(
         None => {
             // D-2025: no tidy job and no bulk job on the phone (`open_vault`'s extras).
             let core = Arc::new(open(&path, &state.dirs).map_err(core_err)?);
+            core.set_clock(now_iso); // D-504 (issue 130)
             forward_events(app.clone(), &core);
             // v1-views §25.2 (R202, CP-27, D-1919): the default task views, once per newly opened core, before
             // `VaultInfo` is returned (`vault_create` comes through here too). Never alerts; the outcome is only logged.
