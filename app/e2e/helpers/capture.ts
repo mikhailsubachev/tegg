@@ -263,7 +263,8 @@ export async function firstShown(d: Driver, label: string): Promise<any | null> 
   const q = `(label == "${l}" OR title == "${l}" OR value == "${l}")`;
   let query: any | null = null;
   const fields: { x: number; y: number; width: number; height: number }[] = [];
-  for (const sel of [`-ios predicate string:elementType IN {9, 10, 12, 17, 40, 41, 42, 49, 80} AND ${q}`, `-ios predicate string:${q}`]) {
+  const controls = `-ios predicate string:elementType IN {9, 10, 12, 17, 40, 41, 42, 49, 80} AND ${q}`;
+  for (const sel of [controls, `-ios predicate string:${q}`]) {
     for (const e of await d.$$(sel).catch(() => [] as any[])) {
       if (!(await e.isDisplayed().catch(() => false))) continue;
       const type = String(await e.getAttribute('elementType').catch(() => ''));
@@ -284,6 +285,13 @@ export async function firstShown(d: Driver, label: string): Promise<any | null> 
       if (type === '48' && query) {
         const r = await d.getElementRect(e.elementId).catch(() => null);
         if (r && fields.some((f) => r.x >= f.x && r.y >= f.y && r.x + r.width <= f.x + f.width + 1 && r.y + r.height <= f.y + f.height + 1)) continue;
+      }
+      // A page drawn between the two queries: its text is found although the control of that name is there by now.
+      if (type === '48') {
+        for (const c of await d.$$(controls).catch(() => [] as any[])) {
+          if (['49'].includes(String(await c.getAttribute('elementType').catch(() => '')))) continue;
+          if (await c.isDisplayed().catch(() => false)) return c;
+        }
       }
       return e;
     }
