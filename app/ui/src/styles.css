@@ -939,6 +939,10 @@ html:has(body.capture-body), body.capture-body { background: transparent; }
 .task-completed { font-size: 12px; color: var(--muted); white-space: nowrap; }
 /* D-607 (MainUnreviewed board): the review checkbox. */
 .note-type-row > .spacer { flex: 1; }
+/* FR-DLY-03 AC-9 (phone), AC-10 (Mac): the Daily Note's day buttons on one line, the Mac's review control at its right end. */
+.daily-nav { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.daily-nav > .spacer { flex: 1; }
+.daily-nav .text-button { display: inline-flex; align-items: center; gap: 6px; }
 .review-check { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--unrev-ring); background: var(--unrev-bg); color: var(--unrev); font-size: 12px; font-weight: 600; cursor: pointer; }
 .review-check .review-box { width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid var(--unrev); background: transparent; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; color: var(--bg); }
 .review-check.on { border-color: var(--border); background: var(--bg); color: var(--accent); }
