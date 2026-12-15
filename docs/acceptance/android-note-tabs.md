@@ -199,7 +199,7 @@ New commands (each `needsVault: true`, offered only on a route with tabs): `phon
 
   *(L5p)* Test: `fr_edt_07_ac29_read_only_rows_and_no_add_property`
 - **AC-30** **The Note tab keeps only the type chip (D-3043; board V1).** On Mapa bez severu (`views/` + `phone/`; Book with `preview: [author, status]`) and on Sněžka z Pece:
-  - between the app bar and the body the Note tab shows the type chip (`Book` with its icon; `Výlet`), the `h1` and `Save state`, and nothing else: no `Eva Lindová` chip, no `Status` value, no button whose name starts with `+` and ends with `properties`/`property`;
+  - between the app bar and the body the Note tab shows the type chip (`Book` with its icon; `Výlet`), the `h1` and `Save state`, and nothing else (a note with a review state also has the review button, D-3326): no `Eva Lindová` chip, no `Status` value, no button whose name starts with `+` and ends with `properties`/`property`;
   - the type chip is a link that opens `type/book` (`type/výlet`);
   - no `dialog` named `Properties` exists on any route, and the catalog has no `phone.moreProperties`.
 
@@ -207,7 +207,7 @@ New commands (each `needsVault: true`, offered only on a route with tabs): `phon
 
 ### FR-INB-02 Reviewing from the Properties tab (adds to AC-1…AC-18)
 
-- **AC-19** **The review control is the `Review` row (AP-2444; T1).** On `inbox/`, Q1 (a Quick Note with `review: unreviewed`) opened from its Inbox row:
+- **AC-19** **The review control is the `Review` row (AP-2444; T1).** *(Replaced by D-3326: the control is the button on the Note tab's title line, note-header.md FR-INB-02 AC-20; what it writes, the Inbox count and the notes that have it stay as here.)* On `inbox/`, Q1 (a Quick Note with `review: unreviewed`) opened from its Inbox row:
   - its Note tab has no review control; its Properties tab has the row `Review` with the `checkbox` `Mark reviewed` (48 × 48 px hit area), in the desktop panel's place for it (types.md FR-EDT-07 AC-1);
   - checking it writes as android-edit.md FR-INB-02 AC-18 says (one `note_write`, `review: reviewed`), the checkbox becomes `Reviewed`, and the Inbox count in the drawer drops within 1 s; unchecking writes `review: unreviewed`;
   - a Daily Note with a file (`daily/2026-10-07`) has the row as well; a Page without the review workflow (Cíl) has none;

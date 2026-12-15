@@ -847,8 +847,7 @@ test('nfr_oth_02_ac36_note_tab_strings', async ({ browser }) => {
   const q = await phonePage(browser);
   await startTabs(q, { fixture: 'inbox', route: `note/${T.q1}`, prelude: pseudoLocale });
   await needTabs(q, 'Q1');
-  await tapTab(q, 'properties');
-  await must(panelOf(q, 'properties').getByText('⟦Review⟧', { exact: true }).first(), 'the Review row in the pseudo-locale');
+  await must(panelOf(q, 'note').getByText('⟦Review⟧', { exact: true }).first(), 'the Note tab\'s review button in the pseudo-locale'); // D-3326
   await q.close();
   // Czech test catalog: the Links description takes three forms
   for (const [n, text] of [[1, '1 objekt sem odkazuje'], [3, '3 objekty sem odkazují'], [5, '5 objektů sem odkazuje']] as const) {

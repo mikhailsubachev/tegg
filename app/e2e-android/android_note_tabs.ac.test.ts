@@ -95,9 +95,8 @@ test('fr_inb_02_ac19_review_row_on_the_properties_tab', async () => {
   const vault = pushInbox();
   const v = await openRoute(vault, 'note/Quick Notes/Koupit mléko.md');
   await needTabs(v, 'Koupit mléko');
-  await clickTab(v, 'properties');
-  const box = `${panelSel('properties')} li[data-row="review"] [role="checkbox"], ${panelSel('properties')} li[data-row="review"] input[type="checkbox"]`;
-  assert.ok(await v.waitFor(box, 5000), 'the Review row\'s checkbox');
+  const box = `${panelSel('note')} [data-title-line] [role="checkbox"]`; // D-3326: the button on the Note tab
+  assert.ok(await v.waitFor(box, 5000), 'the note\'s review checkbox');
   await tapEl(v, box);
   await sleep(2000);
   assert.match(sh(`cat '${vault}/Quick Notes/Koupit mléko.md'`), /^review: reviewed$/m, 'review: reviewed written');

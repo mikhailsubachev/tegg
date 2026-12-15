@@ -10,6 +10,9 @@ test('bug_40_fr_typ_07_palette_change_type_esc_keeps_the_focus_in_the_note', asy
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
   await runCommand(page, 'Change type…');
   assert.ok(await eventually(() => changeTypeMenu(page).count(), (n) => n === 1, 2000) === 1, 'the menu opens');
+  // The menu takes the focus just after it is drawn; an Esc before that goes to <body> and leaves it open.
+  const inMenu = () => changeTypeMenu(page).evaluate((m) => m.contains(document.activeElement)).catch(() => false);
+  assert.ok(await eventually(inMenu, (x) => x, 2000), 'the menu has the focus');
   await page.keyboard.press('Escape');
   await eventually(() => changeTypeMenu(page).count(), (n) => n === 0, 1000);
   const where = await page.evaluate(() => {

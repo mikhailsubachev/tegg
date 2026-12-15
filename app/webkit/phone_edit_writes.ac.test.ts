@@ -147,9 +147,9 @@ test('fr_inb_02_ac18_reviewed_on_the_phone', async ({ page, browser }) => {
   // on a Quick Note's page the Properties tab's Review row holds the checkbox (FR-INB-02 AC-18 as changed by AND-6;
   // AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner)
   await tap(page, main(page).getByRole('link', { name: /Nápad na článek/ }).first(), 'Q2');
-  assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
-  const first = propsSheet(page).locator('li[data-row="review"]').locator('input[type="checkbox"], [role="checkbox"]').first();
-  await must(first, 'the Review row\'s checkbox');
+  // D-3326: the checkbox is the button on the Note tab's title line
+  const first = main(page).locator('section[data-note-panel="note"] [data-title-line] [role="checkbox"]').first();
+  await must(first, 'the note\'s review checkbox');
   assert.match(flat(await first.getAttribute('aria-label') ?? ''), /^(Mark reviewed|Reviewed)$/, 'Mark reviewed / Reviewed (AC-16)');
   // a read-only item stays aria-disabled
   const p2 = await phonePage(browser);

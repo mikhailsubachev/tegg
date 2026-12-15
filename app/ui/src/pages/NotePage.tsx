@@ -1736,10 +1736,10 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
       focusHeading(el);
     };
     const host = phoneTabs;
-    const reviewRow = editable && !merge && !deleted && !moving
-      ? <ReviewCheck reviewed={reviewed} onToggle={(r) => setReviewedRef.current(r)} commands={daily ? ['daily.markReviewed', 'daily.markUnreviewed'] : ['note.markReviewed', 'note.markUnreviewed']} />
-      : undefined;
     const typeName = chipType?.name ?? chipKey;
+    // FR-INB-02 AC-20 (D-3326): the review button at the right end of the title line; Save state moves beside the chip.
+    const onTop = editable && !merge && !deleted && !moving && !showSource && !draft && !daily?.virtual
+      && reviewable({ path, type: chipKey, hasFrontmatter: !!fmDoc.frontmatter, review: header.review, typeReview: (chipType as { review?: string } | undefined)?.review });
     return (
       <div ref={root} className={`note-root phone-note-root${tabsOn ? ' phone-tabs-root' : ''}`} data-focus-target={focusTarget ?? undefined} onKeyDownCapture={onRenameKey}>
         {merge && (
@@ -1764,7 +1764,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
           <section key="note" {...panel('note')} data-note-scroller={tabsOn ? '' : undefined} className="phone-note-panel">
             <div className="note-column" data-width={pageWidth}>
               {tabsOn && (
-                <div className="phone-type-row" data-title-line="">
+                <div className={`phone-type-row${onTop ? ' phone-type-row-review' : ''}`} data-title-line="">
                   <a href="#" className="type-chip" aria-label={t('panel.typeChip', { name: typeName })} data-command="note.openType"
                     style={{ ['--type' as string]: `var(--type-${colorName(chipType?.color)})` }}
                     onClick={(e) => { e.preventDefault(); onType(chipKey); }}>
@@ -1772,6 +1772,10 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
                     <span data-user-content>{typeName}</span>
                   </a>
                   {saveStatus}
+                  {onTop && (
+                    <ReviewCheck reviewed={reviewed} onToggle={(r) => setReviewedRef.current(r)}
+                      commands={daily ? ['daily.markReviewed', 'daily.markUnreviewed'] : ['note.markReviewed', 'note.markUnreviewed']} />
+                  )}
                 </div>
               )}
               {daily && (
@@ -1880,7 +1884,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
               <section key="properties" {...panel('properties')} className="phone-note-panel phone-properties-panel">
                 {titleRow('properties')}
                 <PropertiesTab text={editable ? (head || loaded.text) : (diskText || loaded.text)} type={panelType} types={types} path={path}
-                  editable={editable && !merge && !deleted && !moving} readOnlyReason={editable ? null : readOnlyReason} review={reviewRow}
+                  editable={editable && !merge && !deleted && !moving} readOnlyReason={editable ? null : readOnlyReason} reviewOnTop={onTop}
                   onCommit={commit} onOpen={(p) => onOpen(p)} onOpenSource={onOpenSource} />
               </section>
               <section key="outline" {...panel('outline')} className="phone-note-panel phone-outline-panel">

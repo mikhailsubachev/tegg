@@ -421,6 +421,7 @@ export const en: Catalog = {
   'cmd.type.changeIcon': 'Change type icon…',
   'review.unreviewed': 'Unreviewed',
   'review.reviewed': 'Reviewed',
+  'review.short': 'Review', // the phone's button (D-3326)
   'link.noNote': 'No note named {target}',
   'link.external': 'Opens in your browser',
   'callout.note': 'Note',
