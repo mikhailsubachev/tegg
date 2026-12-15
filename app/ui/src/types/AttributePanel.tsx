@@ -105,7 +105,15 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
   onLeaveLast?: () => void;
 }) {
   const doc = useMemo(() => parse(text.replace(/^﻿/, '')), [text]);
-  const model = useMemo(() => panelRows(doc, type), [doc, type]);
+  // FR-EDT-07 AC-34 (D-3325): on the Mac the review control at the top of the note stands for the `Review` row. The row
+  // stays for a value that control can't show, and in templates, which have no such control.
+  const reviewOnTop = variant === undefined && !path?.normalize('NFC').startsWith('_templates/');
+  const model = useMemo(() => {
+    const m = panelRows(doc, type);
+    if (!reviewOnTop) return m;
+    const keep = (r: PanelRow) => r.key !== 'review' || r.attr !== null || r.validity.state === 'invalid';
+    return { ...m, rows: m.rows.filter(keep), hidden: m.hidden.filter(keep) };
+  }, [doc, type, reviewOnTop]);
   const otherCount = model.hidden.length + model.other.length;
   const links = useLinks(path, text);
   const linked = { links, types, onOpen, path };

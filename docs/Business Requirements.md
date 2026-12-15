@@ -398,6 +398,7 @@
 | v1.485  | 2026-12-15 | Main (slices SM-2, SM-3) merged into slice NH: two tag tests read the new header layout → D-3321 |
 | v1.486  | 2026-12-15 | No empty `Properties` link on a note without properties → D-3322 |
 | v1.487  | 2026-12-15 | 0.17.0 and 0.17.1 published → D-3323; a layout test waits for its rows → D-3324 |
+| v1.488  | 2026-12-15 | No `Review` row in the Mac's note details → D-3325 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3145,6 +3146,7 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3322 | No empty `Properties` (owner, 2026-12-15, feedback on 0.17.0; slice NH) | A note with no properties besides tags, Created and Modified shows no `Properties` link on the Mac, as the read view already does. Extends D-314. |
 | D-3323 | 0.17.1 (owner, 2026-12-15: "release without new md format"; "put release on git"; "Yes, publish 0.17.0") | 0.17.1 is for the Mac only: 0.17.0 with D-3322 and the menu fix of issue 225, built from `claude/release-0.17.1` (`--no-apk`). Both versions are on GitHub; the Android file is in 0.17.0. SM-2 and SM-3 follow as 0.18.0. Adds to D-3319. |
 | D-3324 | A test of the type settings layout (owner, 2026-12-15: "Yes, approved") | `fr_typ_01_ac22_ten_sections_in_the_shared_layout` waits for the rows of `settings/vault` before it compares their columns. What it checks is unchanged. |
+| D-3325 | No `Review` row on the Mac (owner, 2026-12-15, feedback on 0.17.1: "make sure review property is not displayed on the detail of the note as it has its space on the top of the note") | The Mac's note details leave out `Review`, as the control at the top of the note shows and changes it. The row stays for a value that control can't show and in templates; the phone keeps it, as it has no control on the note itself. Amends D-229, D-316. |
 
 ---
 

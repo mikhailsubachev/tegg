@@ -172,9 +172,9 @@ test('fr_typ_17_ac1_a_system_type_without_a_file_gets_one', async ({ page }) => 
 
 test('fr_typ_17_ac2_hidden_aliases_and_source_move_into_other_properties', async ({ page }) => {
   const core = await openTypes(page, P.obycejna, { vault: withHidden('page', ['aliases', 'source'], (f) => { f[P.obycejna] = swap(f[P.obycejna], 'nálada: klidná\n', 'nálada: klidná\nsource: Kniha výletů\nreview: reviewed\n'); }) });
-  await must(props(page).getByRole('combobox', { name: 'Review', exact: true }), 'the panel (Review row)');
+  await must(otherProps(page), 'the panel');
   const rows = await rowsText(page);
-  assert.ok(hasLabel(rows, 'Review'), `the other rows stay: ${rows}`);
+  assert.ok(!hasLabel(rows, 'Review'), `no Review row, its control is at the top of the note (D-3325): ${rows}`);
   assert.ok(!hasLabel(rows, 'Aliases'), 'no Aliases row');
   assert.ok(!hasLabel(rows, 'Source'), 'no Source row');
   // D-316: n = hidden rows + other keys. Obyčejná (Page, no attributes) has the other keys místo and nálada.

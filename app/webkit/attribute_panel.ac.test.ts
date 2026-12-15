@@ -420,11 +420,10 @@ test('fr_typ_08_ac9_aliases_row_and_switcher', async ({ page }) => {
 
 test('fr_typ_08_ac11_review_select', async ({ page }) => {
   const core = await openTypes(page, P.napadKOvereni);
-  const r = await must(control(page, 'combobox', 'Review'), 'combobox Review');
+  // D-3325: the control at the top of the note replaces the row's select.
+  const r = await must(main(page).getByRole('checkbox', { name: 'Mark reviewed', exact: true }), 'the review control at the top');
+  assert.equal(await r.getAttribute('aria-checked'), 'false', 'not reviewed yet');
   await r.click();
-  const opts = (await page.getByRole('listbox', { name: 'Review options' }).getByRole('option').allInnerTexts()).map((t) => t.trim());
-  assert.deepEqual(opts.filter((o) => o !== 'Clear'), ['Unreviewed', 'Reviewed']);
-  await page.getByRole('option', { name: 'Reviewed', exact: true }).click();
   const t = await written(core, P.napadKOvereni, (x) => x.includes('review: reviewed'));
   assert.equal(noModified(t ?? ''), noModified(swap(original(P.napadKOvereni), 'review: unreviewed\n', 'review: reviewed\n')), 'only that line and modified');
 });

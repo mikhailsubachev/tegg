@@ -236,6 +236,7 @@ See [README](README.md) for conventions. Plan `docs/plans/nh-note-header-plan.md
 ### FR-EDT-07 (adds to AC-1…AC-32)
 
 - **AC-33** **No empty `Properties` (D-3322; adds to AC-21).** On the Mac a note whose type has no properties, and which has no value for `Other properties` either, shows no `Properties` link; tags stay under the title and dates in `⋯`. ⏎ in the title goes to the body. With a row or another value the region is there as before. The phone's Properties tab always has its `Type` row. *(L5)* Test: `fr_edt_07_ac33_no_properties_region_without_rows`
+- **AC-34** **No `Review` row on the Mac (D-3325; amends types.md FR-TYP-08 AC-11, inbox.md FR-INB-03 AC-1 and AC-6).** The Mac's `Properties` have no `Review` row, also not under `Other properties` when the type hides it: the review control at the top of the note (D-591, D-607; a Daily Note's header, D-330) shows and changes the state. The row stays for a value that isn't `unreviewed` or `reviewed`, and in templates, which have no control at the top. The phone's Properties tab keeps its `Review` row (android-note-tabs.md FR-INB-02 AC-19), the read view its read-only one. Opening a note writes nothing. *(L5)* Test: `fr_edt_07_ac34_no_review_row_beside_the_control_on_top`
 
 ### FR-TYP-06 (adds to AC-1…AC-5)
 
