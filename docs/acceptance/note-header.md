@@ -233,6 +233,10 @@ See [README](README.md) for conventions. Plan `docs/plans/nh-note-header-plan.md
 - **AC-13** **Adding it again.** With Source removed, `Add property` with the Name `Source` (key `source`) adds it in one write of the type file, without a job: the row is on every note of the type, a value under `Other properties` moves to its row, and no note is written. While the type has it, the same name is refused as a key in use. The other reserved keys stay refused (types.md FR-TYP-03 AC-2). *(L1; L5)* Test: `fr_typ_04_ac13_adding_aliases_or_source_again`
 - **AC-14** **Like any other property (AP-2628).** On a type that has them, renaming Source to `Zdroj`, giving it an icon, a description, and moving it above another property each change only the type file, and the notes' rows follow; the key stays `source`. *(L4; L5)* Test: `fr_typ_04_ac14_aliases_and_source_are_regular_properties`
 
+### FR-EDT-07 (adds to AC-1…AC-32)
+
+- **AC-33** **No empty `Properties` (D-3322; adds to AC-21).** On the Mac a note whose type has no properties, and which has no value for `Other properties` either, shows no `Properties` link; tags stay under the title and dates in `⋯`. ⏎ in the title goes to the body. With a row or another value the region is there as before. The phone's Properties tab always has its `Type` row. *(L5)* Test: `fr_edt_07_ac33_no_properties_region_without_rows`
+
 ### FR-TYP-06 (adds to AC-1…AC-5)
 
 - **AC-6** **Task too (AP-2631).** Source and Aliases can be removed from Task as from any type; Task's Status, Priority, Due date, Completed and Recurrence still can't (AC-2). *(L4; L5)* Test: `fr_typ_06_ac6_source_can_be_removed_from_task`

@@ -396,6 +396,8 @@
 | v1.483  | 2026-12-14 | Slice NH part three: Aliases and Source are regular properties of a type → D-3312…D-3316 (AP-2628…AP-2632) |
 | v1.484  | 2026-12-14 | Slice NH part three built: build points → D-3317, D-3318; released before SM-2 and SM-3 as 0.17.0 → D-3319; Tag's settings unchanged → D-3320 |
 | v1.485  | 2026-12-15 | Main (slices SM-2, SM-3) merged into slice NH: two tag tests read the new header layout → D-3321 |
+| v1.486  | 2026-12-15 | No empty `Properties` link on a note without properties → D-3322 |
+| v1.487  | 2026-12-15 | 0.17.0 and 0.17.1 published → D-3323 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3140,6 +3142,8 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3319 | Release order (owner, 2026-12-14: "yes, release it as 0.17.0 for both") | 0.17.0 for the Mac and Android is slice NH with SM-1 (reading standard Markdown), built from slice NH's branch, not from main. SM-2 and SM-3 follow as 0.18.0. An exception to releasing from a checkout of main (D-1514); the branch is merged into main afterwards. |
 | D-3320 | Aliases and Source on the Tag type (owner, 2026-12-14: "leave Tag as it is"; slice NH part three) | Tag's type settings keep showing no properties (D-693), so neither can be removed there. A new vault's Tag starts without both. Amends FR-TYP-04 AC-12. |
 | D-3321 | Tags under the title in the new header layout (owner, 2026-12-15: "Yes, approved"; merging main into slice NH) | A new note's header has the standard layout (D-3206), so the two FR-TYP-08 AC-17 tests that read the file after adding a tag accept `tags:` followed by `- dílna` without indent, or `[dílna]` with two spaces at the end. What they check is unchanged. |
+| D-3322 | No empty `Properties` (owner, 2026-12-15, feedback on 0.17.0; slice NH) | A note with no properties besides tags, Created and Modified shows no `Properties` link on the Mac, as the read view already does. Extends D-314. |
+| D-3323 | 0.17.1 (owner, 2026-12-15: "release without new md format"; "put release on git"; "Yes, publish 0.17.0") | 0.17.1 is for the Mac only: 0.17.0 with D-3322 and the menu fix of issue 225, built from `claude/release-0.17.1` (`--no-apk`). Both versions are on GitHub; the Android file is in 0.17.0. SM-2 and SM-3 follow as 0.18.0. Adds to D-3319. |
 
 ---
 
