@@ -82,7 +82,7 @@ test('fr_edt_10_ac1_toggle_by_button_shortcut_and_palette', async ({ page }) => 
   await sleep(200);
   assert.equal(await mainName(page), 'Search', 'without a note the command changes nothing');
   assert.equal(await page.getByRole('alert').count(), 0, 'and shows no error');
-  assert.deepEqual((await cmds(core, before)).filter((c) => !['index_search', 'ui_state_get', 'perf_mark'].includes(c)), [], 'and sends nothing');
+  assert.deepEqual((await cmds(core, before)).filter((c) => !['index_search', 'ui_state_get', 'perf_mark', 'convert_check'].includes(c)), [], 'and sends nothing'); // slice SM-3's dry run after a vault opens
 });
 
 test('fr_edt_10_ac3_source_is_read_only_selectable_and_copyable', async ({ page }) => {
