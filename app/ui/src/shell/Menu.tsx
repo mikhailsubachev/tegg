@@ -47,15 +47,17 @@ export function PopupMenu({ label, anchor, entries, onClose, placement = 'below'
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
   useEffect(() => (isPhone() ? pushLayer(() => closeRef.current()) : undefined), []);
-  const [pos, setPos] = useState<{ left: number; top?: number; bottom?: number }>({ left: 0, top: 0 });
+  const [pos, setPos] = useState<{ left: number; bottom: number }>({ left: 0, bottom: 0 });
 
   const opener: PopupOpener = openerKind === 'context' && at ? at : anchor;
-  const fitStyle = usePopupPlacement(fit ? ref : { current: null }, fit ? opener : null, openerKind);
+  // Every menu below its button stays in the window (issue 225); `fit` also puts it in a body portal.
+  const placed = fit || placement === 'below';
+  const fitStyle = usePopupPlacement(placed ? ref : { current: null }, placed ? opener : null, openerKind);
   useLayoutEffect(() => {
-    if (!anchor || fit) return;
+    if (!anchor || placed) return;
     const r = anchor.getBoundingClientRect();
-    setPos(placement === 'below' ? { left: r.left, top: r.bottom + 4 } : { left: r.left, bottom: window.innerHeight - r.top + 4 });
-  }, [anchor, placement]);
+    setPos({ left: r.left, bottom: window.innerHeight - r.top + 4 });
+  }, [anchor, placed]);
 
   const items = () => [...(ref.current?.querySelectorAll<HTMLElement>(disabledFocusable ? '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]'
     : '[role="menuitem"]:not([aria-disabled="true"]), [role="menuitemradio"]:not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([aria-disabled="true"])') ?? [])];
@@ -102,7 +104,7 @@ export function PopupMenu({ label, anchor, entries, onClose, placement = 'below'
   const menu = (
     // A scrollable menu taller than the window scrolls; focusing an item keeps it in view.
     <div ref={ref} className="popup-menu" role="menu" aria-label={label} aria-describedby={describedBy} onKeyDown={onKeyDown} data-popup={popupId}
-      style={fit ? fitStyle : { left: pos.left, top: pos.top, bottom: pos.bottom, ...(scrollable ? { maxHeight: `calc(100vh - ${(pos.top ?? pos.bottom ?? 0) + 8}px)`, overflowY: 'auto' as const } : {}) }}>
+      style={placed ? fitStyle : { left: pos.left, bottom: pos.bottom, ...(scrollable ? { maxHeight: `calc(100vh - ${pos.bottom + 8}px)`, overflowY: 'auto' as const } : {}) }}>
       {head}
       {entries.map((m, i) => {
         if (m.kind === 'separator') return <div key={`sep${i}`} role="separator" className="menu-sep" />;
