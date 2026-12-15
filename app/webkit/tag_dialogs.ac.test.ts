@@ -15,7 +15,7 @@ import {
 } from './tags-helpers';
 import { goToQuery } from './helpers'; // D-760: the Search page's Go to list replaces ⌘O
 
-const R86 = (title: string, now: string) => new RegExp(`^---\\nid: [0-9A-HJKMNP-TV-Z]{26}\\ntype: tag\\ntitle: ${title}\\ncreated: ${now.replace(/[+]/g, '\\+')}\\nmodified: ${now.replace(/[+]/g, '\\+')}\\n---\\n$`);
+const R86 = (title: string, now: string) => new RegExp(`^---\\nid: [0-9A-HJKMNP-TV-Z]{26} {2}\\ntype: tag {2}\\ntitle: ${title} {2}\\ncreated: ${now.replace(/[+]/g, '\\+')} {2}\\nmodified: ${now.replace(/[+]/g, '\\+')} {2}\\n\\n---\\n$`);
 const createBtn = (page: import('@playwright/test').Page) => newTagDialog(page).getByRole('button', { name: 'Create', exact: true });
 
 // ------------------------------------------------------------------------------------------------ FR-TAG-03
@@ -88,7 +88,7 @@ test('fr_tag_03_ac4_a_taken_stem_and_a_file_that_appears_meanwhile', async ({ pa
   await page.keyboard.press('Enter');
   await must(tagHeading(page, 'Rozpočet'), 'tag/rozpočet');
   const t = (await core.files())['Tags/Rozpočet (2).md'];
-  assert.ok(t?.includes('\ntitle: Rozpočet\n'), 'Tags/Rozpočet (2).md with title Rozpočet (free vault-wide)');
+  assert.ok(t?.includes('\ntitle: Rozpočet  \n'), 'Tags/Rozpočet (2).md with title Rozpočet (free vault-wide)');
   await runCommand(page, 'New tag…');
   await must(newTagDialog(page), 'New tag again');
   await core.setFile('Tags/Účetnictví.md', '---\ntype: tag\ntitle: Účetnictví\n---\n', { silent: true });

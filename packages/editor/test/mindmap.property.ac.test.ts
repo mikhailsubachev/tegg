@@ -161,7 +161,7 @@ test('fr_fmt_07_ac24_c_untitled_wrap_then_unwrap_returns_the_original_list', { t
         const list = lines.join('\n');
         if (parse(list).blocks.length !== 1) return true; // the generated list is one block (guard)
         const w = wrapMindmap([list], []);
-        if (!w.startsWith('> [!mindmap]\n')) failures.push(`wrap: ${JSON.stringify(w)}`);
+        if (!w.startsWith('**Mindmap**\n\n')) failures.push(`wrap: ${JSON.stringify(w)}`);
         const back = unwrapMindmap(w, 'keep');
         if (back !== list) failures.push(`unwrap(wrap(${JSON.stringify(list)})) = ${JSON.stringify(back)}`);
         return back === list;

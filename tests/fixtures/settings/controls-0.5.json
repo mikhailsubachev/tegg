@@ -1,5 +1,5 @@
 {
- "$comment": "app-shell.md FR-UX-02 AC-24: every control of every settings/* route in DOM order, recorded from the 0.5.x UI (before slice OC) by app/webkit/settings-helpers.ts settingsControls on the inbox vault at its clock, region cs, 1,440 x 900. Section links (navigation) excluded.",
+ "$comment": "app-shell.md FR-UX-02 AC-24: every control of every settings/* route in DOM order, recorded from the 0.5.x UI (before slice OC) by app/webkit/settings-helpers.ts settingsControls on the inbox vault at its clock, region cs, 1,440 x 900. Section links (navigation) excluded. Slice SM-3 (standard-markdown-writing §6) adds settings/vault's `Convert…`.",
  "routes": {
   "settings/appearance": [
    {
@@ -121,6 +121,13 @@
    {
     "role": "button",
     "name": "Add starter types…",
+    "description": "",
+    "value": null,
+    "disabled": false
+   },
+   {
+    "role": "button",
+    "name": "Convert…",
     "description": "",
     "value": null,
     "disabled": false

@@ -301,7 +301,7 @@ fn fr_imp_19_ac8_report_page() {
         // Every link of the report resolves to an imported object; quoted source text adds no link.
         let core = ok!(open_core(&run.root, &sb.dirs), format!("{fixture}: open the written vault"));
         let imported: BTreeSet<String> = run.plan.objects.iter().filter(|o| o.outcome == ObjectOutcome::Imported).filter_map(|o| o.path.clone()).collect();
-        let targets = wikilink_targets(&outside_code(&report));
+        let targets = link_targets(&outside_code(&report));
         // c14's report has only Summary, Types, Attributes and Not in the export, none of which names an object: no
         // link is required there.
         if fixture != "c14-reserved-keys" {
@@ -309,7 +309,7 @@ fn fr_imp_19_ac8_report_page() {
         }
         for t in &targets {
             let to = resolves(&core, REPORT, t);
-            assert!(to.as_ref().is_some_and(|p| imported.contains(p)), "{fixture}: the report's link [[{t}]] resolves to an imported object, got {to:?}");
+            assert!(to.as_ref().is_some_and(|p| imported.contains(p)), "{fixture}: the report's link to {t} resolves to an imported object, got {to:?}");
         }
         let broken = core.broken_links();
         let from_report = broken.groups.iter().filter(|g| format!("{g:?}").contains("Import report")).count();
@@ -323,11 +323,11 @@ fn fr_imp_19_ac8_report_page() {
     let c09 = ok!(import_new(&sb, &fixtures().join("c09-unresolved-links"), SPACE, &ok!(weblinks_as_pages_for(&fixtures().join("c09-unresolved-links")), "mapping"), &ok!(key_env(&sb), "env")), "import c09");
     let report = some!(read_text(&c09.root, REPORT), "the c09 report");
     assert_eq!(rows(&report, &sec("unresolved")), [
-        "[[2026-02-01]] · `[[NOTE/3f2c9a1e-0000-4000-8000-000000000001]]` · ⟦reason.notInExport⟧",
-        "[[2026-02-01]] · `[[Never exported]]` · ⟦reason.notInExport⟧",
-        "[[Lisbon]] · `[[in progress]]` · ⟦reason.notInExport⟧",
-        "[[Lisbon]] · `[Missing](../Pages/Gone.md)` · ⟦reason.notInExport⟧",
-        "[[Oslo]] · `[[planned]]` · ⟦reason.notInExport⟧",
+        "[2026-02-01](../Daily/2026-02-01.md) · `[[NOTE/3f2c9a1e-0000-4000-8000-000000000001]]` · ⟦reason.notInExport⟧",
+        "[2026-02-01](../Daily/2026-02-01.md) · `[[Never exported]]` · ⟦reason.notInExport⟧",
+        "[Lisbon](../Trips/Lisbon.md) · `[[in progress]]` · ⟦reason.notInExport⟧",
+        "[Lisbon](../Trips/Lisbon.md) · `[Missing](../Pages/Gone.md)` · ⟦reason.notInExport⟧",
+        "[Oslo](../Trips/Oslo.md) · `[[planned]]` · ⟦reason.notInExport⟧",
     ], "c09's Unresolved links rows: the linking object, the link text as written, the reason; by note, then position");
     assert_eq!(rows(&report, &sec("summary"))[..3], ["⟦summary.source⟧ · `c09-unresolved-links`", "⟦summary.space⟧ · PKM", "⟦summary.date⟧ · 2026-11-12"], "the Summary starts with source, space and the import day");
     let sb = sandbox();
@@ -336,10 +336,10 @@ fn fr_imp_19_ac8_report_page() {
     let first = some!(path_of(&c10.plan, "Meetings/Tomáš  Eva (1).md"), "the first meeting by source path").trim_end_matches(".md").to_string();
     let amb = rows(&report, &sec("ambiguous"));
     assert_eq!(amb.len(), 1, "one ambiguous link: {amb:?}");
-    // The object chosen is written in D-184 short form: only one note has the stem `Tomáš Eva` as seen from `Pages/`.
+    // The object chosen is a standard link: its text is the title, its path the file (standard-markdown-writing §1).
     let stem = first.rsplit('/').next().unwrap_or(&first).to_string();
-    assert_eq!(stem, "Tomáš Eva", "the first meeting by source path is written as `Tomáš Eva`: {first}");
-    assert_eq!(amb[0], format!("[[Tomáš]] · `Tomáš : Eva` · [[{stem}]]"), "the linking object, the title, the object chosen (the first by source path, D-76) as its link text: {amb:?}");
+    assert_eq!(stem, "Tomáš Eva", "the first meeting by source path is the file `Tomáš Eva`: {first}");
+    assert_eq!(amb[0], format!("[Tomáš](../People/Tomáš.md) · `Tomáš : Eva` · [Tomáš : Eva](../Meetings/{}.md)", encoded(&stem)), "the linking object, the title, the object chosen (the first by source path, D-76): {amb:?}");
 
     // A second import on the same day gets ` (2)`.
     let sb = sandbox();
@@ -404,8 +404,10 @@ fn nfr_oth_02_ac18_report_words_come_from_the_catalog() {
         while let (Some(a), Some(b)) = (rest.find('⟦'), rest.find('⟧')) {
             rest.replace_range(a..b + '⟧'.len_utf8(), "");
         }
-        while let (Some(a), Some(b)) = (rest.find("[["), rest.find("]]")) {
-            rest.replace_range(a..b + 2, "");
+        // A link to an object, `[title](../Folder/file.md)`: content, its path too.
+        while let (Some(a), Some(m)) = (rest.find('['), rest.find("](.")) {
+            let b = m + rest[m..].find(')').expect("a link's closing bracket");
+            rest.replace_range(a..b + 1, "");
         }
         let words: Vec<&str> = rest.split(|c: char| !c.is_alphabetic()).filter(|w| w.len() > 1 && !["Image", "PDF", "Page", "PKM", "image", "pdf", "text", "number"].contains(w)).collect();
         assert_eq!(words, Vec::<&str>::new(), "no text outside the catalog in the row {l:?}");

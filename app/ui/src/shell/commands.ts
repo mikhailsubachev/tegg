@@ -51,6 +51,8 @@ export type ShellActions = {
   changeType?: () => void;
   editProperties?: () => void;
   addStarterTypes?: () => void;
+  /** Slice SM-3: the question before the vault conversion. */
+  convertVault?: () => void;
   /** 4A (R16): opens the Context panel on Backlinks and focuses its first entry. */
   showBacklinks?: () => void;
   /** 4B (R17): the calendar of the open daily route (or of today), and the review toggle. */
@@ -509,6 +511,7 @@ export function commands(ctx: ShellContext): Command[] {
   list.push(
     { id: 'type.new', title: 'cmd.newType', section: 'create', needsVault: true, run: (c) => a(c)?.newType?.() },
     { id: 'vault.addStarterTypes', title: 'cmd.addStarterTypes', section: 'vault', needsVault: true, run: (c) => a(c)?.addStarterTypes?.() },
+    { id: 'vault.convertMarkdown', title: 'cmd.vaultConvert', section: 'vault', needsVault: true, run: (c) => a(c)?.convertVault?.() },
   );
   const onNote = route?.id === 'note/<path>' || route?.id === 'new/<type>' || route?.id === 'daily/YYYY-MM-DD';
   if (definedType || onNote) {

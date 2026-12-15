@@ -58,7 +58,7 @@ test('fr_cap_01_ac12_a_pasted_image_is_saved_with_the_capture', async ({ page })
   const w = await eventually(() => core.writesTo(), (x) => x.length >= 3, 3000);
   assert.deepEqual(w, [`_attachments/${PASTED}`, 'Images/Semínka na jaro 1.md', 'Quick Notes/Semínka na jaro.md'], 'the pair first, then the note (R72 capture row)');
   const note = (await core.files())['Quick Notes/Semínka na jaro.md'] ?? '';
-  assert.ok(note.endsWith(`\n![[${PASTED}]]\n`), `the capture's body ends with the embed: ${JSON.stringify(note.slice(-80))}`);
+  assert.ok(note.endsWith(`\n![Semínka na jaro 1](../_attachments/${encodeURI(PASTED)})\n`), `the capture's body ends with the embed: ${JSON.stringify(note.slice(-80))}`);
   const obj = (await core.files())['Images/Semínka na jaro 1.md'] ?? '';
   assert.ok(obj.includes('source: "[[Semínka na jaro]]"'), 'the object\'s source is the captured note');
   assert.equal((await creates(core)).length, 1, 'one capture');

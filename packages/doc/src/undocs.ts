@@ -91,6 +91,8 @@ function value(v: string): string {
   return plain(t) + tail
 }
 
+const OWN_ESCAPE = /^(?:n|t|x(?:22|5[Cc]|[0189][0-9A-Fa-f]|7[Ff]))/
+
 function quoted(t: string): string {
   const whole = t.length > 1 && t.endsWith('"')
   const inner = whole ? t.slice(1, -1) : t.slice(1)
@@ -99,6 +101,8 @@ function quoted(t: string): string {
     let c = inner[i]
     if (c === '\\' && isPunct(inner[i + 1])) c = inner[++i]
     else if (c === '\\') { out += c; continue }
+    // D-3195: Tegg writes `\\n`, `\\t`, `\\x22`, `\\x5C` and control characters so; Docs doubled their backslash.
+    if (c === '\\' && OWN_ESCAPE.test(inner.slice(i + 1, i + 4))) { out += c; continue }
     out += c === '\\' ? '\\\\' : c === '"' && whole ? '\\"' : c
   }
   return whole ? `${out}"` : out

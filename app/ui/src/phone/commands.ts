@@ -30,7 +30,7 @@ export const PHONE_HIDDEN_COMMANDS: readonly string[] = [
   'media.add', 'trash.*', 'goto.trash', 'goto.brokenLinks', 'goto.duplicateTitles',
   'goto.settings/shortcuts', 'goto.settings/menu-bar', 'goto.settings/trash-history', 'goto.settings/previews',
   'settings.backups', 'job.*', 'capture.*', 'import.open', 'inbox.*', 'duplicates.merge', 'vault.open',
-  'vault.addStarterTypes', 'app.about', 'nav.newTab', 'edit.copyBlockLink', 'typeSettings.*', 'panel.editRecurrence',
+  'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink', 'typeSettings.*', 'panel.editRecurrence',
   'settings.font', 'settings.fontSize', 'settings.accentColor', 'settings.changeShortcut',
   // Slice OC's card command that opens type settings, a route the phone doesn't offer (D-2480).
   'card.edit',

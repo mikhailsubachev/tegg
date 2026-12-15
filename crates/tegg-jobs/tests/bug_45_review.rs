@@ -286,7 +286,7 @@ fn bug_45_fr_fmt_08_a_note_without_frontmatter_is_renamed() {
     let (_, report) = ok!(rename(&core, "Pages/Holá.md", "Oblečená"), "rename");
     assert_eq!(report.renamed, Some(("Pages/Holá.md".to_string(), "Pages/Oblečená.md".to_string())), "{report:?}");
     let t = read_text(&root, "Pages/Oblečená.md").unwrap_or_default();
-    assert!(t.starts_with("---\n") && t.contains("\ntitle: Oblečená\n") && t.ends_with("Jen text, žádná hlavička.\n"), "frontmatter added with the title, body kept: {t}");
+    assert!(t.starts_with("---\n") && t.contains("\ntitle: Oblečená  \n") && t.ends_with("Jen text, žádná hlavička.\n"), "frontmatter added with the title, body kept: {t}");
 }
 
 // ------------------------------------------------------------------------------------------------ re-review majors (D-433)

@@ -125,8 +125,8 @@ test('fr_dly_02_ac2_ts_new_daily_note_bytes_match_the_shared_corpus', async () =
 test('fr_dly_02_ac2_ts_first_write_title_is_a_quoted_string_and_date_bare', async () => {
   const m = await doc('newDailyNote', 'extract')
   const t = m.newDailyNote({ date: '2026-10-14', keys: [], body: 'Dnes\n', id: '01JB4B0000000000000000N003', now: '2026-10-14T12:00:00+02:00' })
-  assert.match(t, /^title: "2026-10-14"$/m, 'title double-quoted (D-324)')
-  assert.match(t, /^date: 2026-10-14$/m, 'date bare YYYY-MM-DD (FR-FMT-11)')
+  assert.match(t, /^title: "2026-10-14" {2}$/m, 'title double-quoted (D-324)')
+  assert.match(t, /^date: 2026-10-14 {2}$/m, 'date bare YYYY-MM-DD (FR-FMT-11)')
   const x = m.extract(t, '2026-10-14')
   assert.equal(typeof x.attributes?.title, 'string', 'YAML reads the title as a string')
   assert.equal(x.attributes?.type, 'daily-note')

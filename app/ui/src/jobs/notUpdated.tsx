@@ -4,20 +4,21 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n/catalog';
-import { retry, retryAll, showList, useJobs } from './jobs';
+import { leftOut, retry, retryAll, showList, useJobs, type SkipRow } from './jobs';
 
 export function NotUpdatedEntry() {
   const { rows, listOpen } = useJobs();
   if (rows.length === 0) return null;
   return (
     <button type="button" className="link-button not-updated-entry" aria-expanded={listOpen} onClick={() => showList(!listOpen)}>
-      {t('job.notUpdated.count', { count: rows.length })}
+      {rows.every(leftOut) ? t('job.notConverted.count', { count: rows.length }) : t('job.notUpdated.count', { count: rows.filter((r) => !leftOut(r)).length })}
     </button>
   );
 }
 
 const REASONS: Record<string, string> = {
   changed: 'job.skip.changed', missing: 'job.skip.missing', placeholder: 'job.skip.placeholder', readOnly: 'job.skip.readOnly', io: 'job.skip.io',
+  invalidHeader: 'job.skip.invalidHeader', damagedHeader: 'job.skip.damagedHeader',
 };
 
 export function NotUpdatedList({ onOpen }: { onOpen: (path: string) => void }) {
@@ -31,26 +32,33 @@ export function NotUpdatedList({ onOpen }: { onOpen: (path: string) => void }) {
     return () => window.removeEventListener('keydown', key);
   }, [listOpen]);
   if (!listOpen || rows.length === 0) return null;
+  // `Not converted` (slice SM-3) is a list of its own: those notes are fixed by hand.
+  const groups: [string, SkipRow[]][] = [[t('job.notUpdated.title'), rows.filter((r) => !leftOut(r))], [t('job.notConverted.title'), rows.filter(leftOut)]];
+  const close = <button type="button" className="icon-button" aria-label={t('job.close')} onClick={() => showList(false)}>×</button>;
   // A popover at the body level: fixed over the page, and shallow in the accessibility tree.
   return createPortal(
-    <section ref={ref} className="not-updated popover" aria-label={t('job.notUpdated.title')}>
-      <header>
-        <h2>{t('job.notUpdated.title')}</h2>
-        <button type="button" onClick={() => void retryAll()}>{t('job.retryAll')}</button>
-        <button type="button" className="icon-button" aria-label={t('job.close')} onClick={() => showList(false)}>×</button>
-      </header>
-      <ul>
-        {rows.map((r) => (
-          <li key={r.path}>
-            <span className="title" data-user-content>{r.title}</span>
-            <span className="path" title={r.path} data-user-content>{r.path}</span>
-            <span className="reason">{t(REASONS[r.reason] ?? 'job.skip.io')}</span>
-            <button type="button" onClick={() => { showList(false); onOpen(r.path); }}>{t('job.open')}</button>
-            {r.retry !== false && <button type="button" aria-label={t('job.retryOne', { title: r.title })} disabled={r.reason === 'missing'} onClick={() => void retry(r.path)}>{t('job.retry')}</button>}
-          </li>
-        ))}
-      </ul>
-    </section>,
+    <div className="not-updated popover">
+      {groups.filter(([, g]) => g.length > 0).map(([title, g], i) => (
+        <section key={title} ref={i === 0 ? ref : undefined} aria-label={title}>
+          <header>
+            <h2>{title}</h2>
+            {!leftOut(g[0]) && <button type="button" onClick={() => void retryAll()}>{t('job.retryAll')}</button>}
+            {i === 0 && close}
+          </header>
+          <ul>
+            {g.map((r) => (
+              <li key={r.path}>
+                <span className="title" data-user-content>{r.title}</span>
+                <span className="path" title={r.path} data-user-content>{r.path}</span>
+                <span className="reason">{t(REASONS[r.reason] ?? 'job.skip.io')}</span>
+                <button type="button" onClick={() => { showList(false); onOpen(r.path); }}>{t('job.open')}</button>
+                {r.retry !== false && <button type="button" aria-label={t('job.retryOne', { title: r.title })} disabled={r.reason === 'missing'} onClick={() => void retry(r.path)}>{t('job.retry')}</button>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>,
     document.body,
   );
 }

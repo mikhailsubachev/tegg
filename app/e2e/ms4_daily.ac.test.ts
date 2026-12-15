@@ -324,8 +324,8 @@ test('fr_dly_02_ac4_cmd_q_right_after_the_first_keystroke_writes_the_file_once',
   const name = added.find((p) => p.startsWith('Daily/'));
   assert.deepEqual(added.length, 1, `exactly one file written: ${added.join(', ')}`);
   const t = name ? readFileSync(join(vault, name), 'utf8') : '';
-  assert.match(t, new RegExp(`^date: ${today}$`, 'm'), 'its date');
-  assert.match(t, /^review: unreviewed$/m, 'the AC-2 frontmatter');
+  assert.match(t, new RegExp(`^date: ${today} {2}$`, 'm'), 'its date');
+  assert.match(t, /^review: unreviewed {2}$/m, 'the AC-2 frontmatter');
   assert.ok(/\ba\s*$/.test(t) || t.includes('a\n'), 'with the typed character');
   rmSync(base, { recursive: true, force: true });
 });
@@ -369,8 +369,8 @@ function offsetIn(tz: string, ms: number): string {
   const name = new Intl.DateTimeFormat('en-US', { timeZone: tz, timeZoneName: 'longOffset' }).formatToParts(ms).find((p) => p.type === 'timeZoneName')!.value;
   return name === 'GMT' ? '+00:00' : name.replace('GMT', '');
 }
-const FIRST_WRITE = /^---\nid: [0-9A-HJKMNP-TV-Z]{26}\ntype: daily-note\ntitle: "2026-10-14"\ndate: 2026-10-14\ntags: \[deník\]\nreview: unreviewed\ncreated: (\S+)\nmodified: (\S+)\n---\n([\s\S]*)$/;
-const TEMPLATE_BODY = '# Deník 14. 10. 2026\n\nVčera: [[2026-10-13]] · Zítra: [[2026-10-15]] · Dnes: 2026-10-14 · {{time}}\n\n## Poznámky';
+const FIRST_WRITE = /^---\nid: [0-9A-HJKMNP-TV-Z]{26} {2}\ntype: daily-note {2}\ntitle: "2026-10-14" {2}\ndate: 2026-10-14 {2}\ntags: \[deník\] {2}\nreview: unreviewed {2}\ncreated: (\S+) {2}\nmodified: (\S+) {2}\n\n---\n([\s\S]*)$/;
+const TEMPLATE_BODY = '# Deník 14. 10. 2026\n\nVčera: [2026-10-13](./2026-10-13.md) · Zítra: [2026-10-15](./2026-10-15.md) · Dnes: 2026-10-14 · {{time}}\n\n## Poznámky';
 /** The typed text the body holds after the expanded template (D-322: where the caret was, the end of the body). */
 function typedPart(text: string): string | null {
   const m = FIRST_WRITE.exec(text);

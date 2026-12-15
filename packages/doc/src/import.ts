@@ -7,7 +7,10 @@ import type { Nodes } from 'mdast'
 import { isAlias, isMap, isScalar, isSeq, parseDocument, visit, type Pair, type Scalar } from 'yaml'
 import { entryKeyText, flowList, formatKey, formatScalar, type Patch, type Value } from './edit.js'
 import { markdownTree, parse, type Doc, type Range } from './parse.js'
-import { d184Text, relPath } from './transform.js'
+import { standardHeader } from './header.js'
+import { isImage, isPdf } from './standard.js'
+import { linkTarget, standardize, standardLink, standardPath } from './standardize.js'
+import { d184Text } from './transform.js'
 
 // ---------------------------------------------------------------- types (v1-import §7.1)
 
@@ -43,7 +46,8 @@ export type FmValue =
 
 export type LinkEdit =
   | { n: number; do: 'link'; toPath: string; shown: string }
-  | { n: number; do: 'embed'; file: string }
+  /** `title`: the image's object's title (standard-markdown-writing §1). */
+  | { n: number; do: 'embed'; file: string; title?: string }
   | { n: number; do: 'date'; date: string }
   | { n: number; do: 'drop' }
   | { n: number; do: 'text'; value: string }
@@ -79,8 +83,9 @@ export type ReportData = {
 export type ImportNewSpec =
   | { kind: 'media'; frontmatter: [string, FmValue][]; file: string }
   /** `objects` (v1-import §7.4): a map from a row's source path to the planned vault path of its object. When given
-   *  it alone decides which objects are imported and where they are (the engine always passes it). */
-  | { kind: 'report'; frontmatter: [string, FmValue][]; data: ReportData; strings: Record<string, string>; paths: string[]; objects?: Record<string, string> }
+   *  it alone decides which objects are imported and where they are (the engine always passes it). `titles`: a planned
+   *  path to its object's title, the text of its links; without it the file name is. */
+  | { kind: 'report'; frontmatter: [string, FmValue][]; data: ReportData; strings: Record<string, string>; paths: string[]; objects?: Record<string, string>; titles?: Record<string, string> }
 
 // ---------------------------------------------------------------- the one parse (scan and write share it)
 
@@ -366,9 +371,7 @@ export function importScan(text: string): ImportScanDto {
 
 const folder = (p: string) => (p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '')
 
-/** D-825: a destination as Tegg writes it: spaces and parentheses encoded, a `%` that would read as an escape too. */
-const encodeDestination = (rel: string) =>
-  rel.replace(/%(?=[0-9A-Fa-f]{2})/g, '%25').replace(/ /g, '%20').replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/</g, '%3C').replace(/>/g, '%3E')
+const attachment = (file: string, title?: string) => ({ path: `_attachments/${nfc(file)}`, title: title ?? '', kind: 'file' as const })
 
 /** The patch of one `LinkEdit` (§8), or null when the link stays as written. */
 function linkPatch(hit: Hit, edit: LinkEdit, source: string, paths: string[]): Patch | null {
@@ -377,22 +380,25 @@ function linkPatch(hit: Hit, edit: LinkEdit, source: string, paths: string[]): P
   const whole = (text: string): Patch => ({ range: hit.range!, text })
   if (edit.do === 'drop') return whole('')
   if (edit.do === 'text') return whole(edit.value)
-  if (edit.do === 'embed') return whole(`![[${nfc(edit.file)}]]`)
+  const body = l.place === 'body' // a property keeps `[[…]]` (D-3108)
+  if (edit.do === 'embed') return whole(body && (isImage(edit.file) || isPdf(edit.file)) ? standardLink(source, attachment(edit.file, edit.title), { embed: true, inTable: l.inTable }) : `![[${nfc(edit.file)}]]`)
   if (edit.do === 'date') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(edit.date)) throw new Error(`import-note: link ${l.n}: not a date`)
-    return whole(`[[${edit.date}]]`)
+    return whole(body ? standardLink(source, linkTarget(`Daily/${edit.date}.md`, edit.date), { inTable: l.inTable }) : `[[${edit.date}]]`)
   }
   if (edit.do !== 'link') throw new Error(`import-note: link ${l.n}: unknown edit`)
   const shown = strip(edit.shown ?? '').replace(/\s*\r?\n\s*/g, ' ')
   const pipe = (inner: string) => (l.inTable ? inner.replace(/\|/g, '\\|') : inner) // §8 (8), dialect §5
   if (hit.inner === null) {
     // D-1552: text that can't be an alias keeps the Markdown link; only its destination changes.
-    if (!l.aliasSafe || /[[\]|]/.test(shown)) return hit.url ? { range: hit.url, text: encodeDestination(relPath(folder(source), nfc(edit.toPath))) } : null
+    if (!l.aliasSafe || /[[\]|]/.test(shown)) return hit.url ? { range: hit.url, text: standardPath(source, edit.toPath) } : null
+    if (body) return whole(standardLink(source, linkTarget(edit.toPath, shown), { text: shown, inTable: l.inTable }))
     return whole(`[[${pipe(d184Text(source, edit.toPath, shown, paths))}]]`)
   }
   const was = wikiParts(hit.inner)
   // An embed keeps its `|size` or mode: that isn't a title. A subpath is kept as written.
   if (l.form === 'embed') return whole(`![[${pipe(d184Text(source, edit.toPath, '', paths) + was.sub + (was.alias === null ? '' : `|${was.alias}`))}]]`)
+  if (body) return whole(standardLink(source, linkTarget(edit.toPath, shown), { text: shown, subpath: was.sub ? was.sub.slice(1) : undefined, inTable: l.inTable }))
   const text = d184Text(source, edit.toPath, shown, paths)
   const cut = text.indexOf('|')
   return whole(`[[${pipe(cut === -1 ? text + was.sub : text.slice(0, cut) + was.sub + text.slice(cut))}]]`)
@@ -450,7 +456,7 @@ function frontmatterBlock(entries: [string, FmValue][], stored: (key: string) =>
     else if ('asStored' in v) out += stored(v.asStored)
     else throw new Error(`import: the value of ${JSON.stringify(key)} has no form`)
   }
-  return out + '---\n'
+  return standardHeader(out + '---\n')
 }
 
 /** The text must read back with the frontmatter it was given (FR-IMP-03 AC-10); else the run fails before a write. */
@@ -491,7 +497,9 @@ export function importNote(source: string, text: string, spec: ImportNoteSpec): 
   const head = frontmatterBlock(spec.frontmatter, asStored)
   // §7.1 step 4: the body is every byte after the frontmatter's closing line, changed only by steps 2 and 3.
   const body = spec.stub ? `${spec.stub.note}\n\n\`\`\`query\n\`\`\`\n` : rewrite(a, doc.frontmatter ? doc.bodyStart : 0, text.length, patches)
-  const out = head + body
+  // Files alone in their line, callouts and mindmaps: what is left of the old forms.
+  const files = new Map((spec.links ?? []).flatMap((e) => (e.do === 'embed' ? [[nfc(e.file), e.title] as const] : [])))
+  const out = head + standardize(source, body, (w, embed) => (embed && files.has(w) ? attachment(w, files.get(w)) : undefined))
   return checked(out.endsWith('\n') ? out : out + '\n', spec.frontmatter)
 }
 
@@ -503,7 +511,10 @@ const noStored = (): string => {
 
 export function importNew(source: string, spec: ImportNewSpec): string {
   const head = frontmatterBlock(spec.frontmatter, noStored)
-  if (spec.kind === 'media') return checked(`${head}![[${nfc(spec.file)}]]\n`, spec.frontmatter)
+  if (spec.kind === 'media') {
+    const title = spec.frontmatter.find(([k]) => k === 'title')?.[1]
+    return checked(`${head}${standardLink(source, attachment(spec.file, typeof title === 'string' ? title : undefined), { embed: true })}\n`, spec.frontmatter)
+  }
   if (spec.kind === 'report') return checked(head + report(source, spec), spec.frontmatter)
   throw new Error('import-new: unknown kind')
 }
@@ -542,13 +553,12 @@ function report(source: string, spec: Extract<ImportNewSpec, { kind: 'report' }>
     const same = paths.filter((p) => pathKey(stemOf(p)) === pathKey(stemOf(src)))
     return same.length === 1 ? same[0] : null
   }
-  /** An object: a wikilink in D-184 form from the report's folder when it is imported, else its source path quoted. */
+  /** An object: a link when it is imported, else its source path quoted. */
   const object = (src: string): string => {
     const path = vaultPath(src)
     if (path === null) return codeSpan(src)
-    const stem = nfc(baseName(path).replace(/\.md$/i, ''))
-    if (/^Daily\/\d{4}-\d{2}-\d{2}\.md$/i.test(nfc(path))) return `[[${stem}]]` // §8 (6): a day's note is its date link
-    return `[[${d184Text(source, path, stem, paths)}]]`
+    const title = spec.titles?.[path] ?? nfc(baseName(path).replace(/\.md$/i, ''))
+    return standardLink(source, linkTarget(path, title))
   }
 
   const sections: [string, string[], string?][] = []

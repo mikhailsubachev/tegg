@@ -373,5 +373,5 @@ test('fr_tsk_05_ac16_drag_and_new_task_while_searching', async ({ page }) => {
   await page.keyboard.type('Koupit mléko');
   await page.keyboard.press('Enter');
   const t = await fileWhen(core, 'Tasks/Koupit mléko.md', (x) => x !== undefined);
-  assert.ok(t && /^status: Waiting$/m.test(t), `created as AC-11 although the title doesn't match: ${t}`);
+  assert.ok(t && /^status: Waiting {2}$/m.test(t), `created as AC-11 although the title doesn't match: ${t}`);
 });

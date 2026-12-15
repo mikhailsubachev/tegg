@@ -514,7 +514,7 @@ test('fr_cnv_02_ac3_checklist_item_with_children_and_markup', async ({ page }) =
   const t = await needFile(core, path);
   assert.equal(fm(t, 'title'), 'Objednat nový projektor pro Zasedačka', 'plain-text title');
   assert.equal(fm(t, 'tags'), '[práce]', 'tags: [práce]');
-  assert.equal(bodyOf(t), 'Objednat **nový** projektor pro [[Zasedačka]]\n\n- zjistit cenu\n- porovnat nabídky\n', 'the line kept with its link, children de-indented');
+  assert.equal(bodyOf(t), 'Objednat **nový** projektor pro [Zasedačka](../Pages/Zasedačka.md)\n\n- zjistit cenu\n- porovnat nabídky\n', 'the line kept with its link, children de-indented');
   await saved(page, core, C.bloky, (x) => x !== B0);
   await switchTo(page, 'Zasedačka');
   await mustBeOn(page, 'Zasedačka', 'Zasedačka', 5000);

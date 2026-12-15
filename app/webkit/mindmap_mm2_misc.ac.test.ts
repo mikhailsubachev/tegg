@@ -222,7 +222,7 @@ test('fr_ux_03_ac16_keyboard_only_run', async ({ page }) => {
   }
   assert.equal(reached, true, '⇧Tab reaches the layout switch');
   await page.keyboard.press('ArrowRight');
-  const want = original(MM.prazdna) + '> [!mindmap|spider]\n> - Kořen\n>   - Větev\n>   - Druhá\n';
+  const want = original(MM.prazdna) + '**Mindmap: spider**\n\n- Kořen\n  - Větev\n  - Druhá\n';
   const t = await fileWhen(core, MM.prazdna, (x) => noModified(x) === noModified(want), 4000);
   assert.equal(noModified(t), noModified(want), 'the saved block');
   assert.equal(await layoutOf(fig), 'spider', 'drawn in spider');

@@ -45,7 +45,7 @@ export function mindmapVault(edit?: (files: Record<string, string>) => void): Fa
   return v;
 }
 export const original = (path: string) => mindmapVault().files[nfc(path)];
-export const idOf = (text: string | undefined) => /^id: (\S+)$/m.exec(text ?? '')?.[1] ?? null;
+export const idOf = (text: string | undefined) => /^id: (\S+)(?: {2})?$/m.exec(text ?? '')?.[1] ?? null;
 export function swap(text: string | undefined, from: string, to: string): string {
   assert.ok(text !== undefined && text.includes(from) && text.indexOf(from) === text.lastIndexOf(from), `setup: ${JSON.stringify(from)} once in the text`);
   return text!.replace(from, () => to);

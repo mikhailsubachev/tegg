@@ -236,7 +236,7 @@ test('fr_edt_01_ac18_title_fixed_once_the_file_exists', async ({ page, browser }
   await ime(p2, [{ enter: true, via: '229' }]);
   const made = await settledWriteCalls(c2, 1, 3000);
   assert.deepEqual(made, [{ cmd: 'note_create', path: 'Pages/Výlet.md' }], 'Enter commits it: one note_create of Pages/Výlet.md');
-  assert.match((await c2.files())['Pages/Výlet.md'] ?? '', /^title: Výlet$/m, 'title: Výlet (D-522)');
+  assert.match((await c2.files())['Pages/Výlet.md'] ?? '', /^title: Výlet {2}$/m, 'title: Výlet (D-522)');
   assert.ok(await h1Is(p2, 'Výlet'), 'the title becomes the fixed h1');
   assert.equal(await titleField(p2).count(), 0, 'no Title field any more');
   assert.ok(await eventually(() => bodyFocused(p2), (v) => v, 1500), 'the caret moves to the body');
@@ -249,7 +249,7 @@ test('fr_edt_01_ac18_title_fixed_once_the_file_exists', async ({ page, browser }
   await ime(p3, [{ text: 'Obsah' }]);
   const m3 = await settledWriteCalls(c3, 1, 3000);
   assert.deepEqual(m3.slice(0, 1), [{ cmd: 'note_create', path: 'Pages/Untitled.md' }], 'a body change first writes Pages/Untitled.md (D-523)');
-  assert.match((await c3.files())['Pages/Untitled.md'] ?? '', /^title: Untitled$/m, 'title: Untitled');
+  assert.match((await c3.files())['Pages/Untitled.md'] ?? '', /^title: Untitled {2}$/m, 'title: Untitled');
   assert.ok(await h1Is(p3, 'Untitled'), 'its title is the fixed h1');
   assert.equal(await titleField(p3).count(), 0, 'and not editable');
   // the calls are read before the pages close (D-2555)

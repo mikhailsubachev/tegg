@@ -110,11 +110,11 @@ test('fr_edt_06_ac8_at_in_code_and_in_the_title_does_not_open', async ({ page })
 // ------------------------------------------------------------------------------------------------ AC-9
 
 const CHOICES: [string, (o: string) => boolean, string, string][] = [
-  ['Cíl', (o) => o.startsWith('Cíl') && !o.includes('Reading'), '[[Cíl]]', E.cil],
-  ['reading', (o) => o.includes('Reading list'), '[[Cíl|Reading list]]', E.cil],
-  ['C# tips', (o) => o.includes('C# tips'), '[[C tips|C# tips]]', E.ctips],
-  ['Senior', (o) => o.includes('Senior') && (o.includes('2026-10-02') || o.includes('Oct 2, 2026')), '[[Senior Product Manager (2)|Senior Product Manager]]', E.spm2],
-  ['Dvojník', (o) => o.includes('Dvojník') && o.includes('Quick Note'), '[[Quick Notes/Dvojník|Dvojník]]', E.dvojnikQ],
+  ['Cíl', (o) => o.startsWith('Cíl') && !o.includes('Reading'), '[Cíl](./Cíl.md)', E.cil],
+  ['reading', (o) => o.includes('Reading list'), '[Reading list](./Cíl.md)', E.cil],
+  ['C# tips', (o) => o.includes('C# tips'), '[C# tips](./C%20tips.md)', E.ctips],
+  ['Senior', (o) => o.includes('Senior') && (o.includes('2026-10-02') || o.includes('Oct 2, 2026')), '[Senior Product Manager](./Senior%20Product%20Manager%20%282%29.md)', E.spm2],
+  ['Dvojník', (o) => o.includes('Dvojník') && o.includes('Quick Note'), '[Dvojník](../Quick%20Notes/Dvojník.md)', E.dvojnikQ],
 ];
 
 for (const [k, [q, pick, want, target]] of CHOICES.entries()) {
@@ -129,7 +129,7 @@ for (const [k, [q, pick, want, target]] of CHOICES.entries()) {
     const t = await saved(page, core, E.prazdna);
     assert.equal(await bodyOf(t), `${want}\n`, `@${q} → ${want} (no @ written)`);
     assert.equal(noModified(t).replace(`${want}\n`, ''), noModified(original(E.prazdna)), 'only the edited block and modified change');
-    const inner = want.slice(2, -2).split('|')[0];
+    const inner = decodeURIComponent(want.slice(want.indexOf('](') + 2, -1));
     const res = await page.evaluate(async ([from, tg]) => (window as any).__TAURI_INTERNALS__.invoke('link_resolve', { from, targets: [tg] }), [E.prazdna, inner] as const);
     assert.equal(res[0]?.path, target, `${want} resolves to ${target}`);
   });
@@ -143,7 +143,7 @@ test('fr_edt_06_ac9_at_in_a_table_cell_escapes_the_pipe', async ({ page }) => {
   await page.keyboard.type(' @C# tips');
   await (await must(linkSuggestions(page).getByRole('option').filter({ hasText: 'C# tips' }).first(), 'option C# tips')).click();
   const t = await saved(page, core, E.deset);
-  assert.ok(t.includes('| a \\| b | 1 [[C tips\\|C# tips]] |'), 'escaped pipe in the cell, no @');
+  assert.ok(t.includes('| a \\| b | 1 [C# tips](./C%20tips.md) |'), 'the link, and the escaped pipe beside it, keep the cells, no @');
 });
 
 // ------------------------------------------------------------------------------------------------ AC-10
@@ -155,7 +155,7 @@ test('fr_edt_06_ac10_at_create_writes_two_files', async ({ page }) => {
   assert.equal(o[o.length - 2], 'Create "Novinka"', `Create, then Create … as… last: ${o.join(' | ')}`); // 5B: `Create "…" as…` follows the create row (FR-VLT-05 AC-3)
   await (await must(linkSuggestions(page).getByRole('option', { name: 'Create "Novinka"', exact: true }), 'Create row')).click();
   const t = await saved(page, core, E.prazdna);
-  assert.equal(await bodyOf(t), '[[Novinka]]\n');
+  assert.equal(await bodyOf(t), '[Novinka](../Quick%20Notes/Novinka.md)\n');
   assert.equal(await mainName(page), 'Prázdná', 'no navigation');
   assert.deepEqual(await core.writesTo(), ['Quick Notes/Novinka.md', E.prazdna], 'exactly two files written');
 });
@@ -185,7 +185,7 @@ test('fr_edt_06_ac10_undo_restores_the_at_query_in_one_step', async ({ page }) =
   await must(linkSuggestions(page), 'Link suggestions');
   await (await must(linkSuggestions(page).getByRole('option').first(), 'first option')).click();
   await mustBeSaved(page);
-  assert.equal(await bodyOf((await fileText(core, E.prazdna)) ?? ''), '[[Cíl]]\n', 'chosen');
+  assert.equal(await bodyOf((await fileText(core, E.prazdna)) ?? ''), '[Cíl](./Cíl.md)\n', 'chosen');
   await page.keyboard.press('Meta+z');
   const t = await saved(page, core, E.prazdna);
   assert.equal(await bodyOf(t), '@Cíl\n', '⌘Z restores @Cíl as text in one step');

@@ -358,7 +358,7 @@ test('fr_emb_01_ac7_create_from_the_picker_writes_two_files', { timeout: 300_000
     paste('Nová kapitola');
     assert.ok(await shown(s.d, 'Create "Nová kapitola"', 2000), 'Create "Nová kapitola"');
     press('enter');
-    const a = await waitFile(s.vault, 'Quick Notes/Nová kapitola.md', (t) => /^type: quick-note$/m.test(t), 3000);
+    const a = await waitFile(s.vault, 'Quick Notes/Nová kapitola.md', (t) => /^type: quick-note {2}$/m.test(t), 3000);
     assert.ok(a, 'Quick Notes/Nová kapitola.md created with the default type');
     assert.ok(await waitFile(s.vault, VK, (t) => t.includes('![[Nová kapitola]]'), 3000), 'Vkládání holds ![[Nová kapitola]]');
     await sleep(1500);
@@ -375,7 +375,7 @@ test('fr_emb_01_ac7_create_from_the_picker_writes_two_files', { timeout: 300_000
     paste('C# nápad');
     assert.ok(await shown(s.d, 'Create "C# nápad"', 2000), 'Create "C# nápad"');
     press('enter');
-    assert.ok(await waitFile(s.vault, 'Quick Notes/C nápad.md', (t) => /^type: quick-note$/m.test(t), 3000), 'Quick Notes/C nápad.md created');
+    assert.ok(await waitFile(s.vault, 'Quick Notes/C nápad.md', (t) => /^type: quick-note {2}$/m.test(t), 3000), 'Quick Notes/C nápad.md created');
     assert.ok(await waitFile(s.vault, VK, (t) => t.includes('![[C nápad]]'), 3000), 'Vkládání holds ![[C nápad]]');
     await sleep(1500);
   } finally {

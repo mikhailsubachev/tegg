@@ -2,6 +2,7 @@
 // the fake core and the L1 tests: media metadata from the bytes (`mediaInfo`), names and titles of a new Image or PDF
 // object (`mediaNames`, R72, R73) and the object's bytes (`mediaObject`). Rust and TS give identical results for the
 // same inputs (L1 + L4 twin table).
+import { standardHeader } from './header.js'
 import { formatScalar } from './edit.js'
 
 /** §3.1: what the bytes are (R72's types only). */
@@ -264,7 +265,7 @@ export function mediaObject(f: MediaObjectFields): string {
   if (f.info.pages !== null) lines.push(`pages: ${f.info.pages}`)
   if (f.source !== null) lines.push(`source: "[[${f.source.normalize('NFC')}]]"`)
   lines.push('---')
-  return `${lines.join('\n')}\n`
+  return standardHeader(`${lines.join('\n')}\n`)
 }
 
 /** R72: the name of a pasted image, `Pasted image <yyyyMMddHHmmss>.<ext>` from a local date-time

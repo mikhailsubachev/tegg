@@ -87,7 +87,7 @@ export function tmVault(edit?: (files: Record<string, string>, bin: Record<strin
 export const original = (path: string) => tmVault().files[nfc(path)];
 export const fixtureBytes = (rel: string) => new Uint8Array(readFileSync(resolve(FX, rel)));
 export const sample = (name: string) => new Uint8Array(readFileSync(resolve(SAMPLES, name)));
-export const idOf = (text: string | undefined) => /^id: (\S+)$/m.exec(text ?? '')?.[1] ?? null;
+export const idOf = (text: string | undefined) => /^id: (\S+)(?: {2})?$/m.exec(text ?? '')?.[1] ?? null;
 
 export const ui = (o: { theme?: UiStateDto['theme']; panel?: boolean } = {}): UiStateDto =>
   ({ version: 1, theme: o.theme ?? 'light', sidebarOpen: true, rightPanel: { open: o.panel ?? false, tab: 'backlinks' } });

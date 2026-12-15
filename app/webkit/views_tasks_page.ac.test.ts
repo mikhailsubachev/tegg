@@ -237,10 +237,10 @@ test('fr_tsk_10_ac13_new_tasks_without_quick_add', async ({ page }) => {
   const p = 'Tasks/Zavolat do servisu.md';
   const text = await fileWhen(core, p, (x) => x !== undefined);
   assert.ok(text !== undefined, 'Tasks/Zavolat do servisu.md is created');
-  assert.ok(text!.includes('type: task\n') && text!.includes('title: Zavolat do servisu\n') && text!.includes('status: To do\n'), 'status: To do');
+  assert.ok(text!.includes('type: task  \n') && text!.includes('title: Zavolat do servisu  \n') && text!.includes('status: To do  \n'), 'status: To do');
   assert.ok(!/^due:/m.test(text!), 'no due');
   // RT-6 (D-1927): the generated `id:` line after `---` is removed before comparing the whole file.
-  assert.equal(text!.replace(/^---\nid: [0-9A-Z]{26}\n/, '---\n'), expectedTasks('tasks/zavolat-do-servisu-new.md'), 'the whole file without its `id:` line (RT-6)');
+  assert.equal(text!.replace(/^---\nid: [0-9A-Z]{26} {2}\n/, '---\n'), expectedTasks('tasks/zavolat-do-servisu-new.md'), 'the whole file without its `id:` line (RT-6)');
   assert.deepEqual((await writesTo(core)).filter((x) => x === p), [p], 'created once');
   await runCommand(page, 'Go to Tasks');
   const b = await openTasks(page, SCHEDULE);
@@ -263,7 +263,7 @@ test('fr_tsk_10_ac13_new_tasks_without_quick_add_lane_tiles', async ({ page }) =
     const f = await fileStarting(core, `Tasks/Úkol z dlaždice ${i + 1}`);
     const t = f ? await fileText(core, f) : undefined;
     assert.ok(t !== undefined, `${label}: the task is created`);
-    if (due) assert.ok(t!.includes(`due: ${due}\n`), `${label}: pre-filled \`due: ${due}\` (${JSON.stringify(t)})`);
+    if (due) assert.ok(t!.includes(`due: ${due}  \n`), `${label}: pre-filled \`due: ${due}\` (${JSON.stringify(t)})`);
     else assert.ok(!/^due:/m.test(t!), `${label}: no due`);
     await runCommand(page, 'Go to Tasks');
   }
@@ -280,7 +280,7 @@ test('fr_tsk_10_ac13_new_tasks_without_quick_add_lane_tiles', async ({ page }) =
   const t = f ? await fileText(core, f) : '';
   assert.ok(/^title: .*tomorrow !high/m.test(t ?? ''), `the title keeps the tokens (${JSON.stringify(t)})`);
   assert.ok(!/^priority:/m.test(t ?? '') && !/^due:/m.test(t ?? '') && !/^tags:/m.test(t ?? ''), 'no priority, due or tags parsed');
-  assert.ok((t ?? '').includes('status: Waiting\n'), 'status: Waiting');
+  assert.ok((t ?? '').includes('status: Waiting  \n'), 'status: Waiting');
 });
 
 test('fr_tsk_10_ac13_new_tasks_without_quick_add_en_us', async ({ page }) => {
@@ -292,7 +292,7 @@ test('fr_tsk_10_ac13_new_tasks_without_quick_add_en_us', async ({ page }) => {
     await page.keyboard.type(`Úkol ${id.replace('period:', '')}`);
     await page.keyboard.press('Enter');
     const f = await fileStarting(core, `Tasks/Úkol ${id.replace('period:', '')}`);
-    assert.ok(f && (await fileText(core, f))?.includes(`due: ${due}\n`), `en-US ${id}: due ${due}`);
+    assert.ok(f && (await fileText(core, f))?.includes(`due: ${due}  \n`), `en-US ${id}: due ${due}`);
     await runCommand(page, 'Go to Tasks');
   }
 });

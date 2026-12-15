@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-convert-check"
+description = "Enables the convert_check command without any pre-configured scope."
+commands.allow = ["convert_check"]
+
+[[permission]]
+identifier = "deny-convert-check"
+description = "Denies the convert_check command without any pre-configured scope."
+commands.deny = ["convert_check"]

@@ -43,7 +43,7 @@ test('fr_cap_01_ac19_a_click_on_due_opens_the_calendar_and_this_week_is_saved', 
     press('enter', ['command']);
     const text = await waitFor(() => (read(vault, 'Tasks/Zavolat kominíkovi.md') ?? '').includes('\ndue: '), 3000);
     assert.ok(text, 'the task is written');
-    assert.match(read(vault, 'Tasks/Zavolat kominíkovi.md') ?? '', /^due: 2026-10-16$/m, 'due: 2026-10-16 (the Friday after Wed 14 Oct)');
+    assert.match(read(vault, 'Tasks/Zavolat kominíkovi.md') ?? '', /^due: 2026-10-16 {2}$/m, 'due: 2026-10-16 (the Friday after Wed 14 Oct)');
   } finally {
     await end(d);
     rmSync(base, { recursive: true, force: true });

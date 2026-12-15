@@ -290,7 +290,7 @@ test('fr_typ_08_ac17_editing_tags_under_the_title_draft_body_edit_and_conflict',
   await addTyped(d, 'dílna');
   await must(chipLink(d, 'dílna'), 'the chip #dílna');
   const t = await eventually(async () => (await dc.files())[made], (x) => /dílna/.test(x ?? ''), 4000);
-  assert.match(t ?? '(no file)', /^tags:(?: \[dílna\]|\n {2}- dílna)$/m, 'the tag is in its file');
+  assert.match(t ?? '(no file)', /^tags:(?: \[dílna\] {2}|\n- dílna)$/m, 'the tag is in its file');
   assert.deepEqual([...new Set(await dc.writesTo())], [made], 'no other file is written');
   await d.close();
   // a body edit and a tag edit within 1 s: one write; then a conflicting change on disk

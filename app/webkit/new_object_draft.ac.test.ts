@@ -18,6 +18,7 @@ import {
 import {
   gotoTasks, heading, quickAdd, startTasks, swap, tasksVault, viewTab, writeCalls, startTasksPage, tasksViewsVault,
 } from './tasks-helpers';
+import { sm4Layout } from './standard-expect-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
@@ -30,8 +31,8 @@ const TEMPLATE_BODY = '## Proč na tom záleží\n';
 
 /** FR-TYP-03 AC-12 bytes of a new Nápad, `id` masked. */
 const napadBytes = (title: string, at: string, body = TEMPLATE_BODY) =>
-  `---\nid: <id>\ntype: nápad\ntitle: ${title}\nhodnocení: 3\nzdroj-nápadu: kniha\nreview: unreviewed\ncreated: ${at}\nmodified: ${at}\n---\n${body}`;
-const maskId = (t: string | undefined) => (t ?? '').replace(/^id: \S+$/m, 'id: <id>');
+  sm4Layout(`---\nid: <id>\ntype: nápad\ntitle: ${title}\nhodnocení: 3\nzdroj-nápadu: kniha\nreview: unreviewed\ncreated: ${at}\nmodified: ${at}\n---\n${body}`);
+const maskId = (t: string | undefined) => (t ?? '').replace(/^id: \S+/m, 'id: <id>');
 
 type Core = Awaited<ReturnType<typeof openTypes>>;
 

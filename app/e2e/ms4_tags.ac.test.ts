@@ -96,7 +96,7 @@ test('fr_tag_03_ac1_new_tag_writes_one_file_in_the_real_app', { timeout: 300_000
     paste('Účetnictví');
     press('enter');
     const t = await waitFile(join(c.vault, 'Tags/Účetnictví.md'), (x) => x !== null, 3000);
-    assert.match(t ?? '', /^---\nid: [0-9A-HJKMNP-TV-Z]{26}\ntype: tag\ntitle: Účetnictví\ncreated: 2026-10-22T10:00:\d\d\+02:00\nmodified: 2026-10-22T10:00:\d\d\+02:00\n---\n$/, 'R86 bytes');
+    assert.match(t ?? '', /^---\nid: [0-9A-HJKMNP-TV-Z]{26} {2}\ntype: tag {2}\ntitle: Účetnictví {2}\ncreated: 2026-10-22T10:00:\d\d\+02:00 {2}\nmodified: 2026-10-22T10:00:\d\d\+02:00 {2}\n\n---\n$/, 'R86 bytes');
     assert.deepEqual(files(before, tree(c.vault)), ['Tags/Účetnictví.md'], 'one file written; every other file\'s bytes, mtime and inode unchanged');
     assert.ok(await waitRoute(c.log, tagRoute('účetnictví'), 3000), 'tag/účetnictví opens');
   } finally { await cleanup(c); }

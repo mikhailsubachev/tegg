@@ -101,8 +101,8 @@ test('fr_lnk_04_ac5_create_writes_one_file_and_links_resolve', async ({ page }) 
   const after = await core.files();
   for (const p of [B.rozbite, B.dalsi]) assert.equal(after[nfc(p)], before[nfc(p)], `${p} keeps its bytes`);
   const t = await fileText(core, 'Quick Notes/Neexistuje.md');
-  assert.match(t ?? '', /^type: quick-note$/m);
-  assert.match(t ?? '', /^title: Neexistuje$/m);
+  assert.match(t ?? '', /^type: quick-note {2}$/m);
+  assert.match(t ?? '', /^title: Neexistuje {2}$/m);
   // D-367 changed AP-214: the caret is at the end of the title (editor.md FR-EDT-01 AC-13).
   assert.equal(await page.evaluate(() => document.querySelector('[data-focus-target]')?.getAttribute('data-focus-target')), 'title', 'caret at the end of the title (D-367)');
   await mustPanel(page);
@@ -125,7 +125,7 @@ test('fr_lnk_04_ac5_create_the_osoba_of_a_relation', async ({ page }) => {
   const offer = await offerFor(page, props(page), 'Chybějící osoba');
   await (await createButton(offer, 'Chybějící osoba')).click();
   assert.deepEqual(await eventually(() => core.writesTo(), (w) => w.length > 0), ['Osoby/Chybějící osoba.md']);
-  assert.match((await fileText(core, 'Osoby/Chybějící osoba.md')) ?? '', /^type: osoba$/m);
+  assert.match((await fileText(core, 'Osoby/Chybějící osoba.md')) ?? '', /^type: osoba {2}$/m);
 });
 
 for (const [n, text, file, title] of [[1, 'Kapitola', 'Quick Notes/Neexistuje.md', 'Neexistuje'], [2, 'neexistuje', 'Quick Notes/neexistuje.md', 'neexistuje']] as const) {
@@ -136,7 +136,7 @@ for (const [n, text, file, title] of [[1, 'Kapitola', 'Quick Notes/Neexistuje.md
     const offer = await offerFor(page, editorBody(page), label);
     await (await createButton(offer, title)).click();
     assert.deepEqual(await eventually(() => core.writesTo(), (w) => w.length > 0), [file]);
-    assert.match((await fileText(core, file)) ?? '', new RegExp(`^title: ${title}$`, 'm'), 'title from the target, without subpath');
+    assert.match((await fileText(core, file)) ?? '', new RegExp(`^title: ${title} {2}$`, 'm'), 'title from the target, without subpath');
     assert.ok(!((await fileText(core, file)) ?? '').includes('Kapitola'), 'no heading created');
   });
 }
@@ -149,7 +149,7 @@ test('fr_lnk_04_ac7_a_target_that_is_not_a_file_name_rewrites_that_one_link', as
   assert.ok(await seen(offer.getByText('The file will be named "Q3 plán" and this link changed to point to it.', { exact: true }), 1000), 'the offer says so beforehand');
   await (await createButton(offer, 'Q3: plán?')).click();
   assert.ok((await eventually(() => core.writesTo(), (w) => w.includes('Quick Notes/Q3 plán.md'))).includes('Quick Notes/Q3 plán.md'), 'Quick Notes/Q3 plán.md');
-  assert.match((await fileText(core, 'Quick Notes/Q3 plán.md')) ?? '', /^title: "Q3: plán\?"$/m);
+  assert.match((await fileText(core, 'Quick Notes/Q3 plán.md')) ?? '', /^title: "Q3: plán\?" {2}$/m);
   await page.keyboard.press('Meta+BracketLeft');
   await mustBeOn(page, 'Rozbité odkazy', 'Back to the source', 5000);
   const t = await eventually(() => fileText(core, B.rozbite), (x) => (x ?? '').includes('[[Q3 plán|Q3: plán?]]'), 4000);
@@ -181,7 +181,7 @@ test('fr_lnk_04_ac8_folder_targets', async ({ page }) => {
   assert.ok(await seen(offer.getByText('Type: Osoba', { exact: true }), 1000), "Osoby is Osoba's folder");
   await (await createButton(offer, 'Osoby/Eva Malá')).click();
   assert.ok((await eventually(() => core.writesTo(), (w) => w.length === 2)).includes('Osoby/Eva Malá.md'));
-  assert.match((await fileText(core, 'Osoby/Eva Malá.md')) ?? '', /^type: osoba$/m);
+  assert.match((await fileText(core, 'Osoby/Eva Malá.md')) ?? '', /^type: osoba {2}$/m);
 });
 
 test('fr_lnk_04_ac8_forbidden_folders_disable_create', async ({ page }) => {

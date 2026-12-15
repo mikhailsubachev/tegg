@@ -18,7 +18,7 @@ export const EXPECTED = JSON.parse(readFormat('standard/expected.json')) as Expe
 export const CASES = (JSON.parse(readFormat('standard/undocs-cases.json')) as { cases: { name: string; rule: string; input: string; output: string }[] }).cases
 
 /** The captured files `undocs` changes; every other file of the corpora doesn't carry the Docs mark, or stays as it is (§8). */
-export const MARKED = ['standard-forms', 'standard-forms-2', 'header-hard-breaks', 'header-blank-lines', 'header-values']
+export const MARKED = ['standard-forms', 'standard-forms-2', 'header-hard-breaks', 'header-blank-lines', 'header-values', 'written-note']
 
 /** A file as Tegg reads it: a note Google Docs saved without Docs' additions. `extract` itself knows nothing about Docs
  *  in TypeScript (RT-1: §1 "Where it is called" names the UI and the jobs, not `@tegg/doc`'s `extract`). */

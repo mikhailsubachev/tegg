@@ -14,6 +14,7 @@ import {
   openButton, saveState, selectedBlocks, slashMenu, addBelow,
 } from './embeds-helpers';
 import { goToQuery } from './helpers'; // D-1345: the Search page's first result (D-1340)
+import { sm4Layout } from './standard-expect-helpers';
 
 export { absent, eventually, mainName, must, mustBeOn, runCommand, seen, sleep };
 export { embedList, topEmbeds, blockMenu, caretAt, description, displayAsButton, editorBody, embedBody, focusInside, frame, hostBlock, isDisabled, linkEmbed, mergeDialog, nestedEditors, openButton, saveState, selectedBlocks, slashMenu, addBelow };
@@ -61,7 +62,7 @@ export function convertVault(edit?: (files: Record<string, string>) => void): Fa
   return tasksVault(edit);
 }
 export const original = (path: string) => convertVault().files[nfc(path)];
-export const idOf = (text: string | undefined) => /^id: (\S+)$/m.exec(text ?? '')?.[1] ?? null;
+export const idOf = (text: string | undefined) => /^id: (\S+)(?: {2})?$/m.exec(text ?? '')?.[1] ?? null;
 export function swap(text: string | undefined, from: string, to: string): string {
   assert.ok(text !== undefined && text.includes(from), `text contains ${JSON.stringify(from)}`);
   return text!.replace(from, to);
@@ -70,23 +71,23 @@ export function swap(text: string | undefined, from: string, to: string): string
 export const touched = (text: string, now = NOW) => text.replace(/^modified: .*$/m, `modified: ${now}`);
 export const bodyOf = (text: string | undefined) => (text ?? '').replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '');
 export const frontOf = (text: string | undefined) => (text ?? '').slice(0, (text ?? '').length - bodyOf(text).length);
-/** A frontmatter value as written (the line after `key: `), or null. */
-export const fm = (text: string | undefined, key: string) => new RegExp(`^${esc(key)}: (.*)$`, 'm').exec(text ?? '')?.[1] ?? null;
+/** A frontmatter value as written (the line after `key: `, without the two spaces that end it in SM4's layout), or null. */
+export const fm = (text: string | undefined, key: string) => new RegExp(`^${esc(key)}: (.*?)(?: {2})?$`, 'm').exec(text ?? '')?.[1] ?? null;
 /** The text with its `id` value checked as a ULID and masked (a new object's id is random). */
 export function maskId(text: string | undefined): string {
   const id = idOf(text);
   assert.ok(id && ULID.test(id), `id is a ULID: ${id}`);
-  return (text ?? '').replace(/^id: .*$/m, 'id: <id>');
+  return (text ?? '').replace(/^id: \S+/m, 'id: <id>');
 }
 /** The FR-CNV-03 AC-1 bytes of a new Task created by a conversion at NOW (id masked). */
 export function taskBytes(title: string, o: { status?: string; tags?: string; source: string; completed?: boolean; body?: string; titleYaml?: string }): string {
-  return '---\nid: <id>\ntype: task\n'
+  return sm4Layout('---\nid: <id>\ntype: task\n'
     + `title: ${o.titleYaml ?? title}\n`
     + `status: ${o.status ?? 'To do'}\n`
     + (o.completed ? `completed: ${NOW}\n` : '')
     + (o.tags ? `tags: ${o.tags}\n` : '')
     + `source: ${o.source}\n`
-    + `created: ${NOW}\nmodified: ${NOW}\n---\n${o.body ?? ''}`;
+    + `created: ${NOW}\nmodified: ${NOW}\n---\n${o.body ?? ''}`);
 }
 
 export const ui = (o: { theme?: UiStateDto['theme']; convert?: UiStateDto['convert']; panel?: boolean; tasks?: UiStateDto['tasks'] } = {}): UiStateDto =>

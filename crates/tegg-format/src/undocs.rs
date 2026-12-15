@@ -15,6 +15,7 @@ macro_rules! re {
     };
 }
 re!(FIRST, r"^[^\s:#-][^:\n]*:(?: |\n)");
+re!(JOINED, r"^(?:#{1,6} )?[^\s:#-][^:]*: .* (?:id|type|title|description|aliases|tags|created|modified|source|review|captured):(?: |$)");
 re!(CLOSE, r"\n---[ \t]*(?:\n|$)");
 re!(HEADER, r"(?s)^( *)(- |[^ \t:][^:]*:(?: |$))(.*)$");
 re!(KEY_ONLY, r"^[^\n]*: *$");
@@ -62,6 +63,14 @@ pub fn undocs(text: &str) -> Cow<'_, str> {
         return Cow::Borrowed(text);
     }
     Cow::Owned(format!("{}{}", &head[..head.len() - 1], body(&rest[end + 3..])))
+}
+
+/// Whether Google Docs joined the lines of this text's header into one (docs/plans/sm-standard-markdown-plan.md, D-3208):
+/// Docs' mark, then two or more of Tegg's keys on the first line, as a paragraph or as a heading. `text` is after `undocs`.
+pub fn joined_header(text: &str) -> bool {
+    let Some(rest) = text.trim_start_matches('\u{feff}').strip_prefix("---\n\n") else { return false };
+    let first = rest.trim_start_matches('\n').lines().next().unwrap_or_default();
+    JOINED.is_match(first) && !frontmatter_is_map(text)
 }
 
 /// Backslashes before ASCII punctuation removed.
@@ -169,6 +178,15 @@ fn value(v: &str) -> String {
     plain(t) + tail
 }
 
+fn own_escape(b: &[u8]) -> bool {
+    match b {
+        [b'n' | b't', ..] => true,
+        [b'x', b'2', b'2', ..] | [b'x', b'5', b'C' | b'c', ..] | [b'x', b'7', b'F' | b'f', ..] => true,
+        [b'x', b'0' | b'1' | b'8' | b'9', h, ..] => h.is_ascii_hexdigit(),
+        _ => false,
+    }
+}
+
 fn quoted(t: &str) -> String {
     let whole = t.len() > 1 && t.ends_with('"');
     let inner = if whole { &t[1..t.len() - 1] } else { &t[1..] };
@@ -184,6 +202,12 @@ fn quoted(t: &str) -> String {
             }
             i += 1;
             c = b[i] as char;
+        }
+        // D-3195: Tegg writes `\n`, `\t`, `\x22`, `\x5C` and control characters so; Docs doubled their backslash.
+        if c == '\\' && own_escape(&b[i + 1..]) {
+            out.push(c);
+            i += 1;
+            continue;
         }
         match c {
             '\\' => out.push_str("\\\\"),

@@ -136,11 +136,11 @@ test('fr_fmt_02_ac5_first_edit_adds_id_type_modified_only', async () => {
   caret(ed, 0);
   type(ed, ' Doplněno.');
   const out = await ed.save();
-  assert.equal(out, `---\nid: ${ids[0]}\ntype: page\nmodified: ${NOW}\n---\n${bez.replace(/\n$/, '')} Doplněno.\n`, 'Bez hlavičky');
+  assert.equal(out, `---\nid: ${ids[0]}  \ntype: page  \nmodified: ${NOW}  \n\n---\n${bez.replace(/\n$/, '')} Doplněno.\n`, 'Bez hlavičky');
   ed.markSaved(out!);
   type(ed, ' Ještě.');
   const out2 = await ed.save();
-  assert.match(out2 ?? '', new RegExp(`^---\\nid: ${ids[0]}\\n`), 'the id stays the same in later saves');
+  assert.match(out2 ?? '', new RegExp(`^---\\nid: ${ids[0]} {2}\\n`), 'the id stays the same in later saves');
 
   const cizi = editorNote('Cizí hlavička');
   const ed2 = m.createEditor({ text: cizi, now: () => NOW, newId: () => ids[1] });

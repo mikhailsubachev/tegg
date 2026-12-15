@@ -6,10 +6,11 @@
 import { test } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { NOW, chips, click, creates, eventually, must, removeChip, sleep, startCapture, tagInput, tagsList, typeInCapture } from './capture-helpers';
+import { sm4Layout } from './standard-expect-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
-const masked = (t: string) => t.replace(/^id: .*$/m, 'id: <ULID>');
+const masked = (t: string) => t.replace(/^id: \S+/m, 'id: <ULID>');
 
 test('fr_cap_01_ac6_the_tag_field', async ({ page }) => {
   const core = await startCapture(page);
@@ -42,7 +43,7 @@ test('fr_cap_01_ac6_the_tag_field', async ({ page }) => {
   await sleep(300);
   const c = await creates(core);
   assert.equal(c.length, 1, 'one capture');
-  assert.equal(masked(c[0].text), `---\nid: <ULID>\ntype: quick-note\ntitle: Výlet na Sněžku\ntags: [výlet, nákup]\nreview: unreviewed\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`, 'tags in chip order');
+  assert.equal(masked(c[0].text), sm4Layout(`---\nid: <ULID>\ntype: quick-note\ntitle: Výlet na Sněžku\ntags: [výlet, nákup]\nreview: unreviewed\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`), 'tags in chip order');
   assert.ok(!(await core.writesTo()).some((p) => p.startsWith('Tags/')), 'no Tags/ file (D-185)');
 });
 

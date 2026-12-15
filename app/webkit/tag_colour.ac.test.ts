@@ -73,7 +73,7 @@ test('fr_tag_05_ac3_a_colour_for_a_virtual_tag_creates_its_file', async ({ page 
   await click(colourTile(page), 'tile');
   await click(swatch(page, 'Orange'), 'Orange');
   const t = await fileWhen(core, 'Tags/finance.md', (x) => !!x);
-  assert.match(t ?? '', /^---\nid: [0-9A-HJKMNP-TV-Z]{26}\ntype: tag\ntitle: finance\ncolor: orange\ncreated: 2026-10-22T10:00:00\+02:00\nmodified: 2026-10-22T10:00:00\+02:00\n---\n$/, 'R86 with color: orange');
+  assert.match(t ?? '', /^---\nid: [0-9A-HJKMNP-TV-Z]{26} {2}\ntype: tag {2}\ntitle: finance {2}\ncolor: orange {2}\ncreated: 2026-10-22T10:00:00\+02:00 {2}\nmodified: 2026-10-22T10:00:00\+02:00 {2}\n\n---\n$/, 'R86 with color: orange');
   assert.deepEqual((await core.writesTo()), ['Tags/finance.md'], 'exactly one file, no object file');
   await must(main(page).getByText('2 objects of 2 types', { exact: true }), 'the tag keeps count 2');
 });

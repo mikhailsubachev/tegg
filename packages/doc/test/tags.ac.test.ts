@@ -7,6 +7,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { sm4 } from './sm4.js'
 
 const REPO = resolve(import.meta.dirname, '../../..')
 const fx = (rel: string) => readFileSync(resolve(REPO, 'tests/fixtures/vaults/tags', rel), 'utf8')
@@ -52,7 +53,7 @@ test('fr_tag_03_ac3_one_leading_hash_is_dropped_and_names_are_nfc', async () => 
 
 test('fr_tag_03_ac1_new_tag_file_bytes_r86', async () => {
   const { tagFile } = await doc()
-  const want = `---\nid: ${ID}\ntype: tag\ntitle: Účetnictví\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`
+  const want = sm4(`---\nid: ${ID}\ntype: tag\ntitle: Účetnictví\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`)
   assert.equal(tagFile({ id: ID, title: 'Účetnictví', now: NOW }), want, 'R86: no color, created = modified, ends with ---\\n')
   assert.equal(tagFile({ id: ID, title: 'Účetnictví'.normalize('NFD'), now: NOW }), want, 'the title is written NFC')
 })
@@ -61,7 +62,7 @@ test('fr_tag_03_ac1_tz_los_angeles_offset_is_written', async () => {
   const { tagFile } = await doc()
   assert.equal(
     tagFile({ id: ID, title: 'Účetnictví', now: NOW_LA }),
-    `---\nid: ${ID}\ntype: tag\ntitle: Účetnictví\ncreated: ${NOW_LA}\nmodified: ${NOW_LA}\n---\n`,
+    sm4(`---\nid: ${ID}\ntype: tag\ntitle: Účetnictví\ncreated: ${NOW_LA}\nmodified: ${NOW_LA}\n---\n`),
     '(TZ) the -07:00 offset of that instant',
   )
 })
@@ -69,7 +70,7 @@ test('fr_tag_03_ac1_tz_los_angeles_offset_is_written', async () => {
 test('fr_tag_03_ac1_title_is_quoted_when_yaml_would_misread_it', async () => {
   const { tagFile, formatScalar } = await doc()
   const t = tagFile({ id: ID, title: 'true', now: NOW })
-  assert.equal(t, `---\nid: ${ID}\ntype: tag\ntitle: "true"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`, 'title: "true" (formatScalar)')
+  assert.equal(t, sm4(`---\nid: ${ID}\ntype: tag\ntitle: "true"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`), 'title: "true" (formatScalar)')
   assert.equal(`title: ${formatScalar('true')}`, 'title: "true"', 'the same quoting as formatScalar')
 })
 
@@ -79,7 +80,7 @@ test('fr_tag_05_ac3_virtual_tag_colour_file_bytes', async () => {
   const { tagFile } = await doc()
   assert.equal(
     tagFile({ id: ID, title: 'finance', color: 'orange', now: NOW }),
-    `---\nid: ${ID}\ntype: tag\ntitle: finance\ncolor: orange\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`,
+    sm4(`---\nid: ${ID}\ntype: tag\ntitle: finance\ncolor: orange\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`),
     'R86 with color: orange after title',
   )
 })
@@ -117,5 +118,5 @@ test('fr_tag_10_ac1_slash_is_part_of_one_name', async () => {
   const { tagName, tagFile } = await doc()
   assert.deepEqual(tagName('x/y'), { ok: true, name: 'x/y', key: 'x/y' }, 'x/y is one name')
   assert.deepEqual(tagName('#a/b'), { ok: true, name: 'a/b', key: 'a/b' }, '#a/b is one name')
-  assert.match(tagFile({ id: ID, title: 'x/y', now: NOW }), /\ntitle: x\/y\n/, 'title: x/y')
+  assert.match(tagFile({ id: ID, title: 'x/y', now: NOW }), /\ntitle: x\/y {2}\n/, 'title: x/y')
 })

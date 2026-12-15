@@ -205,7 +205,9 @@ test('ar_03_ac12_desktop_build_unchanged', () => {
   const cap = now('app/src-tauri/capabilities/capture.json');
   const { platforms: capPlatforms, ...capRest } = cap;
   assert.ok(capPlatforms === undefined || JSON.stringify(capPlatforms) === '["macOS"]', `(b) capture.json: at most platforms ["macOS"] added, got ${JSON.stringify(capPlatforms)}`);
-  assert.deepEqual(capRest, noPlatforms(atBase('app/src-tauri/capabilities/capture.json')), '(b) capture.json equals main at the merge-base');
+  // Slice SM-2 (D-3216; AC-Test-Change, approved by the owner): the capture window's one new read, `capture_links`.
+  const noLinks = (c: any) => ({ ...c, permissions: c.permissions.filter((p: unknown) => p !== 'allow-capture-links') });
+  assert.deepEqual(noLinks(capRest), noLinks(noPlatforms(atBase('app/src-tauri/capabilities/capture.json'))), '(b) capture.json equals main at the merge-base, but for capture_links');
   const conf = now('app/src-tauri/tauri.conf.json');
   if (conf.bundle) delete conf.bundle.android;
   const baseConf = atBase('app/src-tauri/tauri.conf.json');

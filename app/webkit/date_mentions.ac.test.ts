@@ -53,8 +53,8 @@ for (const tz of ZONES) {
       assert.equal(o[0], 'Today, 2026-10-14', `the first row is Today, 2026-10-14: ${o.join(' | ')}`);
       assert.ok(await seen(linkSuggestions(page).getByRole('option').first().locator('[data-icon="calendar"], [data-icon="date"], svg'), 500), 'with the date icon');
       await page.keyboard.press('Enter');
-      const t = await savedZminky(core, 'Kolize [[2026-10-16]]. [[2026-10-14]]');
-      assert.ok(t?.includes('Kolize [[2026-10-16]]. [[2026-10-14]]'), '@today is replaced with [[2026-10-14]] and saved');
+      const t = await savedZminky(core, 'Kolize [[2026-10-16]]. [2026-10-14](../Daily/2026-10-14.md)');
+      assert.ok(t?.includes('Kolize [[2026-10-16]]. [2026-10-14](../Daily/2026-10-14.md)'), '@today is replaced with the link to 2026-10-14 and saved');
       assert.ok(!t?.includes('@today'), 'the @ text is gone');
     });
 
@@ -65,7 +65,7 @@ for (const tz of ZONES) {
         const o = await mention(page, q);
         assert.ok(o[0]?.endsWith(want), `@${q}: the first row is for ${want}: ${o.join(' | ')}`);
         await page.keyboard.press('Enter');
-        assert.ok((await savedZminky(core, `. [[${want}]]`))?.includes(`. [[${want}]]`), `[[${want}]] inserted`); // Zmínky already holds [[2026-10-14]]: wait for the new one
+        assert.ok((await savedZminky(core, `. [${want}](../Daily/${want}.md)`))?.includes(`. [${want}](../Daily/${want}.md)`), `the link to ${want} inserted`);
       });
     }
 
@@ -119,7 +119,7 @@ test.describe('@ in Czech and dates', () => {
       const o = await mention(page, typed);
       assert.equal(o[0], '2026-10-20', `@${typed} gives the row 2026-10-20`);
       await page.keyboard.press('Enter');
-      assert.ok((await savedZminky(core, '. [[2026-10-20]]'))?.includes('Kolize [[2026-10-16]]. [[2026-10-20]]'), '[[2026-10-20]]');
+      assert.ok((await savedZminky(core, '. [2026-10-20](../Daily/2026-10-20.md)'))?.includes('Kolize [[2026-10-16]]. [2026-10-20](../Daily/2026-10-20.md)'), 'the link to 2026-10-20');
     });
   }
 
@@ -136,8 +136,8 @@ test.describe('@ in Czech and dates', () => {
     assert.ok(back.length > 0 && (await editorBody(page).innerText()).includes('@Ko'), 'Esc returns to the list with the query intact');
     await (await must(linkSuggestions(page).getByRole('option', { name: 'Pick a date…', exact: true }), 'row Pick a date…')).click();
     await (await must(picker.getByRole('grid').getByRole('button', { name: longDate('2026-10-20', 'en'), exact: true }), 'day 20')).click();
-    const t = await savedZminky(core, '. [[2026-10-20]]');
-    assert.ok(t?.includes('Kolize [[2026-10-16]]. [[2026-10-20]]'), '[[2026-10-20]] at the @ position');
+    const t = await savedZminky(core, '. [2026-10-20](../Daily/2026-10-20.md)');
+    assert.ok(t?.includes('Kolize [[2026-10-16]]. [2026-10-20](../Daily/2026-10-20.md)'), 'the link to 2026-10-20 at the @ position');
     assert.ok(!t?.includes('@Ko'), 'the query is replaced');
   });
 
@@ -159,7 +159,7 @@ test.describe('@ in Czech and dates', () => {
     assert.ok(await seen(linkSuggestions(page), 300), 'a space keeps the list open while a date row matches (D-263)');
     await page.keyboard.press('Backspace');
     await page.keyboard.press('Enter');
-    await savedZminky(core, '[[2026-10-14]]');
+    await savedZminky(core, '[2026-10-14](../Daily/2026-10-14.md)');
     await page.keyboard.press('Meta+z');
     assert.ok(await eventually(async () => (await editorBody(page).innerText()).includes('@today'), (v) => v, 1000), '⌘Z restores @today as text');
   });

@@ -8,6 +8,8 @@ import { t as t_ } from '../i18n/catalog';
 
 /** `retry: false`: a row Retry can't redo (a type delete's skipped object, FR-TYP-05 AC-9 asks only for Show). */
 export type SkipRow = { jobId: number; path: string; title: string; reason: string; retry?: false };
+/** `Not converted` (slice SM-3, D-3208): a note the vault conversion leaves out for its header. */
+export const leftOut = (r: { reason: string }) => r.reason === 'invalidHeader' || r.reason === 'damagedHeader';
 /** A finished rename, undo or redo that moved a note (the open note page follows it). */
 export type Moved = { jobId: number; from: string; to: string };
 
@@ -23,6 +25,8 @@ type Tracked = {
   moveKind?: UndoKind; typeName?: string; folderType?: string;
   /** 4E-2 (ms4-jobs §14.9.1): cancellable while writing too; the done status offers Undo (and Show with skips). */
   undoable?: boolean;
+  /** Slice SM-3: cancellable while writing, without an Undo. */
+  cancellable?: boolean;
 };
 /** 4E-1: a type as the move status texts name it (R99: the Name for 1, the plural otherwise, in lower case). */
 export type MoveType = { key: string; name: string; plural: string; folder: string };
@@ -371,7 +375,7 @@ export function resetJobs(): void {
 
 async function confirmedProgress(p: JobProgressDto, t: Tracked) {
   const n = t.count ?? p.total;
-  if (p.phase === 'writing' && t.running) set({ status: { phase: 'running', count: n, jobId: p.jobId, text: t.running(n, p.done), cancel: t.undoable } });
+  if (p.phase === 'writing' && t.running) set({ status: { phase: 'running', count: n, jobId: p.jobId, text: t.running(n, p.done), cancel: t.undoable || t.cancellable } });
   if (p.phase !== 'done' && p.phase !== 'cancelled' && p.phase !== 'failed') return;
   tracked.delete(p.jobId);
   const r = await ipc.jobReport(p.jobId).catch(() => null);
@@ -380,9 +384,11 @@ async function confirmedProgress(p: JobProgressDto, t: Tracked) {
 
 function confirmedFinished(jobId: number, t: Tracked, r: JobReportDto | null) {
   if (!r) { t.done?.(null); return; }
-  const rows = state.rows.filter((x) => !r.skipped.some((s) => s.path.normalize('NFC') === x.path.normalize('NFC')));
-  // Rows Retry can't redo: a type delete's skipped objects, a property delete's anchored entries (D-858, D-859).
-  const noRetry = (reason: string) => t.moveKind === 'type-delete' || (t.moveKind === 'value-remove' && reason === 'readOnly') ? { retry: false as const } : {};
+  // A new conversion reports the notes it leaves out again (slice SM-3).
+  const rows = state.rows.filter((x) => !r.skipped.some((s) => s.path.normalize('NFC') === x.path.normalize('NFC')) && !(r.kind === 'vault-convert' && leftOut(x)));
+  // Rows Retry can't redo: a type delete's skipped objects, a property delete's anchored entries (D-858, D-859),
+  // a note the conversion's backup doesn't hold.
+  const noRetry = (reason: string) => leftOut({ reason }) || t.moveKind === 'type-delete' || (t.moveKind === 'value-remove' && reason === 'readOnly') || (r.kind === 'vault-convert' && reason === 'placeholder') ? { retry: false as const } : {};
   for (const s of r.skipped) rows.push({ jobId, path: s.path.normalize('NFC'), title: stem(s.path), reason: s.reason, ...noRetry(s.reason) });
   const failed = r.phase === 'failed' && /BackupFailed/.test(r.error ?? '');
   // D-857, D-859: a 4E-2 job that failed after writing put everything back; the status says so.
@@ -408,15 +414,15 @@ function confirmedFinished(jobId: number, t: Tracked, r: JobReportDto | null) {
 /** Starts a job that waits in `confirm` and confirms it at once: the dialog's button was the confirmation (tag rename,
  *  tag delete, merge). Resolves with the job id (null when nothing starts) once the job is confirmed; `done` gets the
  *  report when it has finished. Start errors are thrown to the dialog. */
-export async function runConfirmed(start: () => Promise<{ jobId: number | null }>, o: { count?: number; running?: (count: number) => string; done?: (r: JobReportDto) => string | null; finished?: (r: JobReportDto | null) => void; confirm?: boolean; started?: (jobId: number) => void }): Promise<number | null> {
+export async function runConfirmed(start: () => Promise<{ jobId: number | null }>, o: { count?: number; running?: (count: number, done: number) => string; done?: (r: JobReportDto) => string | null; finished?: (r: JobReportDto | null) => void; confirm?: boolean; cancellable?: boolean; started?: (jobId: number) => void }): Promise<number | null> {
   startJobs();
   const { jobId } = await start();
   if (jobId === null) { o.finished?.(null); return null; }
   o.started?.(jobId);
-  const t: Tracked = { kind: 'confirmed', path: '', running: o.running, doneText: o.done, done: o.finished, count: o.count };
+  const t: Tracked = { kind: 'confirmed', path: '', running: o.running, doneText: o.done, done: o.finished, count: o.count, cancellable: o.cancellable };
   tracked.set(jobId, t);
   // Until it writes, the job can be cancelled from its status (ms4-jobs §1: planning, confirm, backup).
-  if (o.running) set({ status: { phase: 'running', count: o.count ?? 0, jobId, text: o.running(o.count ?? 0), cancel: true } });
+  if (o.running) set({ status: { phase: 'running', count: o.count ?? 0, jobId, text: o.running(o.count ?? 0, 0), cancel: true } });
   if (o.confirm !== false) {
     const end = Date.now() + 30_000;
     for (;;) {

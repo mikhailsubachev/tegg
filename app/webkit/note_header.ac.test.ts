@@ -371,7 +371,7 @@ test('fr_typ_08_ac17_editing_tags_under_the_title_before_the_first_save', async 
   // D-522: a property change is the first write of a new object
   const made = await eventually(async () => Object.entries(await core.files()).filter(([k]) => !files.includes(k)), (m) => m.length > 0, 4000);
   assert.equal(made.length, 1, 'the tag creates one file');
-  assert.match(made[0][1], /^tags:(?: \[dílna\]|\n {2}- dílna)$/m, 'which holds the tag');
+  assert.match(made[0][1], /^tags:(?: \[dílna\] {2}|\n- dílna)$/m, 'which holds the tag');
   assert.equal([...made[0][1].matchAll(/dílna/g)].length, 1, 'once');
   await sleep(1300);
   assert.deepEqual(await core.writesTo(), [made[0][0]], 'and that save is the only write');

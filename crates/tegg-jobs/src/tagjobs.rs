@@ -496,9 +496,10 @@ impl Inner {
             }
             JobOp::TypeMove { .. } | JobOp::FolderMove { .. } => (self.move_label(op, plan), None),
             JobOp::ValueRemove { .. } | JobOp::TypeDelete { .. } => (self.delete_label(op), None),
+            JobOp::Convert => (json!({ "key": "backups.label.vaultConvert", "args": {} }), None),
             _ => return (None, None),
         };
-        let m = json!({
+        let mut m = json!({
             "version": 1,
             "kind": run.kind.as_str(),
             "label": label,
@@ -512,6 +513,9 @@ impl Inner {
             },
             "done": Value::Null,
         });
+        if matches!(op, JobOp::Convert) {
+            m["keep"] = json!(true); // D-3199
+        }
         (Some(m), keep)
     }
 

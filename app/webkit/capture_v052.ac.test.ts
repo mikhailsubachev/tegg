@@ -12,10 +12,11 @@ import {
 } from './capture-helpers';
 import { tokenColour } from './read-helpers';
 import { shortDate } from './tasks-helpers';
+import { sm4Layout } from './standard-expect-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
-const masked = (t: string) => t.replace(/^id: .*$/m, 'id: <ULID>');
+const masked = (t: string) => t.replace(/^id: \S+/m, 'id: <ULID>');
 async function saveWithKeys(page: Page) {
   await page.keyboard.press('Meta+Enter');
   await sleep(250);
@@ -113,7 +114,7 @@ test('fr_cap_01_ac19_the_saved_file_has_the_chosen_due', async ({ page }) => {
   await saveWithKeys(page);
   const c = await creates(core);
   assert.equal(c.length, 1, 'one capture');
-  assert.match(c[0].text, /^due: 2026-10-16$/m, 'due: 2026-10-16 (R57)');
+  assert.match(c[0].text, /^due: 2026-10-16 {2}$/m, 'due: 2026-10-16 (R57)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-CAP-01 AC-21
@@ -208,7 +209,7 @@ test('fr_cap_04_ac9_a_task_capture_has_no_review_and_stays_out_of_the_inbox', as
   await saveWithKeys(capPage);
   const c = await creates(cap);
   assert.equal(c.length, 1, 'one capture_create');
-  assert.equal(masked(c[0].text), `---\nid: <ULID>\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`, 'no review line (… created, modified)');
+  assert.equal(masked(c[0].text), sm4Layout(`---\nid: <ULID>\ntype: task\ntitle: Zavolat kominíkovi\nstatus: To do\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`), 'no review line (… created, modified)');
   assert.deepEqual(await cap.writesTo(), ['Tasks/Zavolat kominíkovi.md'], 'the file is written');
   await sleep(1200);
   assert.equal(await sidebarCount(mainPage), before, 'the Inbox count doesn\'t change');
@@ -224,7 +225,7 @@ test('fr_cap_04_ac9_page_has_no_review_and_review_types_keep_it', async ({ page 
   await saveWithKeys(page);
   const c = await creates(core);
   assert.equal(c.length, 1, 'one capture');
-  assert.equal(masked(c[0].text), `---\nid: <ULID>\ntype: page\ntitle: Koupit dárek pro Janu\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`, 'Page: no review line');
+  assert.equal(masked(c[0].text), sm4Layout(`---\nid: <ULID>\ntype: page\ntitle: Koupit dárek pro Janu\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`), 'Page: no review line');
   // Review types keep `review: unreviewed` and the Inbox hint.
   for (const [type, folder] of [['Quick Note', 'Quick Notes'], ['Nápad', 'Nápady']] as const) {
     const p = await page.context().newPage();
@@ -235,7 +236,7 @@ test('fr_cap_04_ac9_page_has_no_review_and_review_types_keep_it', async ({ page 
     await saveWithKeys(p);
     const x = await creates(k);
     assert.equal(x.length, 1, `${type}: one capture`);
-    assert.match(x[0].text, /^review: unreviewed$/m, `${type}: review: unreviewed`);
+    assert.match(x[0].text, /^review: unreviewed {2}$/m, `${type}: review: unreviewed`);
     assert.deepEqual(await k.writesTo(), [`${folder}/Čajovna u řeky.md`], `${type}: written`);
     await p.close();
   }

@@ -444,7 +444,7 @@ fn fr_imp_08_ac17_a_daily_note_without_a_day_becomes_a_page() {
     assert!(!files(&run.root).iter().any(|p| p.starts_with("Daily/") && p.contains("Poznámky")), "nothing for it in Daily/");
     // The other day is still a Daily Note, and its link resolves to the Page.
     let day = some!(read_text(&run.root, "Daily/2026-02-02.md"), "Daily/2026-02-02.md");
-    assert!(day.ends_with("\nViz [[Poznámky bez data]].\n"), "the link to it is written as a link to the Page");
+    assert!(day.ends_with("\nViz [Poznámky bez data](../Pages/Poznámky%20bez%20data.md).\n"), "the link to it is written as a link to the Page");
     let l = some!(link(&run.plan, "DailyNotes/2026-02-02.md", "[[Poznámky bez data]]"), "the planned link");
     assert_eq!((l.outcome.clone(), l.to.as_deref()), (LinkOutcome::Resolved, Some("Pages/Poznámky bez data.md")), "resolved to the Page");
     let core = ok!(open_core(&run.root, &sb.dirs), "open the written vault");
@@ -454,7 +454,7 @@ fn fr_imp_08_ac17_a_daily_note_without_a_day_becomes_a_page() {
     let report = some!(read_text(&run.root, REPORT), "the report");
     let types = rows(&report, "⟦section.types⟧");
     let row = types.iter().find(|r| r.contains("⟦type.noDay⟧"));
-    assert!(row.is_some_and(|r| r.contains("[[Poznámky bez data]]")), "a Types-section row with the reason key and a link to the object: {types:?}");
+    assert!(row.is_some_and(|r| r.contains("[Poznámky bez data](./Poznámky%20bez%20data.md)")), "a Types-section row with the reason key and a link to the object: {types:?}");
     // The accounting holds: nothing skipped.
     assert_eq!((run.plan.totals.objects.total, run.plan.totals.objects.imported, run.plan.totals.objects.reported), (2, 2, 0), "both notes are imported");
     assert!(run.plan.report.skipped.is_empty(), "nothing skipped");
@@ -625,7 +625,7 @@ fn fr_imp_24_ac3_weblink_url() {
     let sb = sandbox();
     let run = ok!(import_with(&sb, &fixtures().join("c06-weblinks"), WEBLINKS_AS_PAGES), "import c06, Weblinks as Pages (D-2810)");
     let text = some!(written(&run, "Weblinks/Rust book.md"), "Rust book");
-    assert!(text.contains("\nurl: https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml\n"), "the folded `>-` URL is written as one line");
+    assert!(text.contains("\nurl: https://example.com/a-very-long-article-url-that-capacities-folds-into-multiple-lines-of-yaml  \n"), "the folded `>-` URL is written as one line");
     assert!(!text.contains(">-") && !text.contains("category"), "no block scalar, and `category: null` is omitted");
     assert_eq!(attr(&run, "Weblink", "category").map(|a| a.action.clone()), Some(AttrAction::NotCreated), "`category` has only null values: not created");
     assert!(links_of(&run.plan, "Weblinks/Rust book.md").iter().all(|l| l.written == "[[Reading list]]"), "the URL value is not a link of the plan (a bare URL in frontmatter isn't one)");

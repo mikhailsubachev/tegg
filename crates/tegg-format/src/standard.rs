@@ -216,3 +216,79 @@ mod tests {
         assert!(search_text("[w](https://e.cz/q)").is_none());
     }
 }
+
+/// The address of the vault path `to` in a note at `source` (twin of `@tegg/doc` `standardPath`, D-3196).
+pub fn standard_path(source: &str, to: &str) -> String {
+    let (source, to) = (nfc(source), nfc(to));
+    let from: Vec<&str> = source.split('/').collect();
+    let from = &from[..from.len() - 1];
+    let parts: Vec<&str> = to.split('/').collect();
+    let same = from.iter().zip(&parts[..parts.len() - 1]).take_while(|(a, b)| a.trim().to_lowercase() == b.trim().to_lowercase()).count();
+    let up = from.len() - same;
+    let rel = format!("{}{}", if up == 0 { "./".to_string() } else { "../".repeat(up) }, parts[same..].join("/"));
+    static ENTITY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^&#?[A-Za-z0-9]+;").expect("regex"));
+    let mut out = String::new();
+    for (i, c) in rel.char_indices() {
+        if c <= ' ' || ('\u{7f}'..='\u{9f}').contains(&c) || "()[]<>%#?\\\"".contains(c) || (c == '&' && ENTITY.is_match(&rel[i..])) {
+            out.extend(c.to_string().bytes().map(|b| format!("%{b:02X}")));
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// A link's text, escaped where Markdown or the dialect would read it as something else (twin of `linkText`).
+fn link_text(text: &str) -> String {
+    static LINES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s*[\r\n]+\s*").expect("regex"));
+    static ENTITY: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^&#?[A-Za-z0-9]+;").expect("regex"));
+    let s = LINES.replace_all(&nfc(text), " ").into_owned();
+    let strikes = s.matches('~').count() > 1;
+    let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
+    let mut out = String::new();
+    let mut before: Option<char> = None;
+    for (i, c) in s.char_indices() {
+        let after = s[i + c.len_utf8()..].chars().next();
+        let escape = match c {
+            '_' => !(word(before) && word(after)),
+            '*' => !(before == Some(' ') && after == Some(' ')),
+            '<' => after.is_some_and(|a| a.is_ascii_alphabetic() || "/!?".contains(a)),
+            '~' => strikes,
+            '=' | '%' => before == Some(c) || after == Some(c),
+            '#' => before.is_none_or(|b| b.is_whitespace() || b == '('),
+            '&' => ENTITY.is_match(&s[i..]),
+            '\\' | '[' | ']' | '`' | '$' => true,
+            _ => false,
+        };
+        if escape {
+            out.push('\\');
+        }
+        out.push(c);
+        before = Some(c);
+    }
+    out
+}
+
+/// A file of the vault embedded in the note at `source` (twin of `standardLink` with `embed`; standard-markdown-writing
+/// §1): an image with its object's title, a PDF as a link with its file name.
+pub fn media_link(source: &str, file: &str, title: &str) -> String {
+    let name = file.rsplit('/').next().unwrap_or(file);
+    let stem = name.rsplit_once('.').map_or(name, |(s, _)| s);
+    let (bang, text) = if is_pdf(name) { ("", name) } else if title.trim().is_empty() || WIDTH.is_match(title.trim_end()) { ("!", stem) } else { ("!", title) };
+    format!("{bang}[{}]({})", link_text(text), standard_path(source, file))
+}
+
+#[cfg(test)]
+mod write_tests {
+    use super::*;
+
+    /// The same links as `@tegg/doc` `standardLink` (its twin test: packages/doc/test/media_link.test.ts).
+    #[test]
+    fn fr_fmt_14_ac17_media_link_twin() {
+        let cases: Vec<serde_json::Value> = serde_json::from_str(include_str!("../../../tests/fixtures/format/standard/media-links.json")).expect("json");
+        for c in cases {
+            let s = |k: &str| c[k].as_str().expect("text").to_string();
+            assert_eq!(media_link(&s("source"), &s("file"), &s("title")), s("want"));
+        }
+    }
+}

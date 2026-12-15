@@ -5,6 +5,7 @@
 import { embedTarget, linkText, type ConversionRecord, type TeggEditor } from '@tegg/editor';
 import { objectFromUnit, parse, type ConvertUnit, type Value } from '@tegg/doc';
 import { optionalState } from '@tegg/schema';
+import { standardBody } from '../edit/standard';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import type { TypeDefDto } from '../ipc/types';
@@ -82,12 +83,14 @@ export async function convert(host: ConvertHost, unit: ConvertUnit | null, title
   // D-689: the selection at Convert; if it has changed when the embed lands, the user moved on. A transaction that only
   // maps the selection (one not made by the user) also counts as moved: the embed is then not selected, nothing else.
   const startSel = host.ed.view.state.selection;
-  const obj = unit ? objectFromUnit(text, unit, host.linkTitle) : { title: '', tags: [], body: '', checked: null };
   let made: { path: string; text: string };
   let key: string;
   try {
     const prepared = await prepareObject(type.key);
     key = prepared.key;
+    // Slice SM-2 (D-3209, FR-FMT-14 AC-24): the text is added to the new object: its links lead on from there.
+    const note = `${prepared.folder ? `${prepared.folder}/` : ''}x.md`;
+    const obj = unit ? objectFromUnit(text, unit, host.linkTitle, { source: host.source, note }) : { title: '', tags: [], body: '', checked: null };
     const values: [string, Value][] = [];
     if (key === 'task' && obj.checked === true) {
       // D-495: a checked item becomes Done (the first Done-state status) with `completed` now.
@@ -98,7 +101,7 @@ export async function convert(host: ConvertHost, unit: ConvertUnit | null, title
     if (obj.tags.length) values.push(['tags', obj.tags]);
     // D-3316: `source` only where the new object's type has it; the origin's embed keeps it in the backlinks anyway.
     if (optionalState(type, 'source') !== 'absent') values.push(['source', { link: await sourceLink(host, prepared.folder) }]);
-    made = await prepared.createWithBody(title, values, obj.body);
+    made = await prepared.createWithBody(title, values, await standardBody(note, obj.body, host.source, false));
   } catch {
     pushAlert(t('convert.failed', { title }));
     return false;

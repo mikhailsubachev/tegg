@@ -1,6 +1,7 @@
 // Slice 4D-lite (docs/contracts/ms4-tags.md §2): tag names and Tag file bytes. The name rule is the micromark tag
 // construct's (tag.ts, dialect §5), so a name `New tag` accepts is exactly a tag the editor recognises (D-712).
 
+import { headerLayout, standardHeader } from './header.js'
 import { formatScalar, setAttribute, removeAttribute } from './edit.js'
 import { parse } from './parse.js'
 import { touchModified } from './index.js'
@@ -34,7 +35,7 @@ export function tagFile(f: { id: string; title: string; color?: string; now: str
   const lines = [`id: ${f.id}`, 'type: tag', `title: ${formatScalar(f.title.normalize('NFC'))}`]
   if (f.color) lines.push(`color: ${f.color}`)
   lines.push(`created: ${f.now}`, `modified: ${f.now}`)
-  return `---\n${lines.join('\n')}\n---\n`
+  return standardHeader(`---\n${lines.join('\n')}\n---\n`)
 }
 
 /** D-707: sets or removes `color` and touches `modified` (only those lines change). The same colour again returns the
@@ -56,7 +57,7 @@ export function setTagColor(text: string, color: string | null, now: string): st
       const at = after.range[1]
       const eol = doc.eol
       const needsNl = text[at - 1] !== '\n'
-      out = text.slice(0, at) + (needsNl ? eol : '') + `color: ${color}${eol}` + text.slice(at)
+      out = text.slice(0, at) + (needsNl ? eol : '') + headerLayout(doc).lines(`color: ${color}${eol}`) + text.slice(at)
     } else {
       out = setAttribute(doc, 'color', color)
     }

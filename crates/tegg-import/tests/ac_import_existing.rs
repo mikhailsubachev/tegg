@@ -82,10 +82,10 @@ fn fr_imp_03_ac7_collisions_get_suffixes_and_links_stay_right() {
     assert_eq!((path_of(&c01.plan, "Tasks/PKM task.md").as_deref(), path_of(&c01.plan, "Pages/PKM home.md").as_deref(), path_of(&c01.plan, "Pages/Links across spaces.md").as_deref()), (Some("Tasks/PKM task (2).md"), Some("Pages/PKM home (2).md"), Some("Pages/Links across spaces.md")), "the user's Task and the already imported Page keep their files; the same-named file in .trash/ doesn't count");
     assert!(c01.plan.report.files.iter().any(|r| r.source == "Tasks/PKM task.md" && r.change == FileChange::NameChanged { name: "PKM task (2).md".into(), reasons: vec![NameChange::Suffix] }), "the suffix is a Files row");
     let home2 = some!(read_text(&v.root, "Pages/PKM home (2).md"), "the imported PKM home");
-    assert_eq!(body(&home2), "\n[[PKM task (2)|PKM task]]\n", "the imported link names the imported Task's file");
+    assert_eq!(body(&home2), "\n[PKM task](../Tasks/PKM%20task%20%282%29.md)\n", "the imported link names the imported Task's file");
     assert_eq!(resolves(&v.core, "Pages/PKM home (2).md", "PKM task (2)").as_deref(), Some("Tasks/PKM task (2).md"), "and resolves to the imported object, never to the user's same-named one");
     let across = some!(read_text(&v.root, "Pages/Links across spaces.md"), "the imported Links across spaces");
-    assert!(across.ends_with("\nDomů: [[PKM home (2)|PKM home]].\n"), "a link to PKM home names the new copy");
+    assert!(across.ends_with("\nDomů: [PKM home](./PKM%20home%20%282%29.md).\n"), "a link to PKM home names the new copy");
     assert_eq!(resolves(&v.core, "Pages/Links across spaces.md", "PKM home (2)").as_deref(), Some("Pages/PKM home (2).md"), "and resolves to it");
 
     let c02_src = source(&v.sb, "c02-typed-frontmatter");
@@ -93,7 +93,7 @@ fn fr_imp_03_ac7_collisions_get_suffixes_and_links_stay_right() {
     let c02 = ok!(import(&v, &c02_src, SPACE), "import c02");
     assert_eq!((path_of(&c02.plan, "Books/Book 1.md").as_deref(), path_of(&c02.plan, "Books/Book 2.md").as_deref(), path_of(&c02.plan, "Books/Book 3.md").as_deref()), (Some("Books/Book 1 (2).md"), Some("Books/Book 2 (2).md"), Some("Books/Book 3.md")), "Book 1 collides in its folder, Book 2 with the user's Pages/Book 2.md (vault-wide, D-1558)");
     let idea = some!(read_text(&v.root, "Ideas/Idea.md"), "the imported Idea");
-    assert!(idea.ends_with("\nViz [[Book 1 (2)|Book 1]] a [[Book 2 (2)|Book 2]].\n"), "the imported links name the imported files: {idea}");
+    assert!(idea.ends_with("\nViz [Book 1](../Books/Book%201%20%282%29.md) a [Book 2](../Books/Book%202%20%282%29.md).\n"), "the imported links name the imported files: {idea}");
     for (t, to) in [("Book 1 (2)", "Books/Book 1 (2).md"), ("Book 2 (2)", "Books/Book 2 (2).md")] {
         assert_eq!(resolves(&v.core, "Ideas/Idea.md", t).as_deref(), Some(to), "[[{t}]] resolves to the imported Book");
     }
@@ -170,7 +170,7 @@ fn fr_imp_11_ac7_day_that_already_has_a_daily_note() {
         assert_eq!(core.daily_note(next).as_deref(), Some("Daily/2026-02-03.md"), "{what}: 3 Feb opens the imported note");
     };
     check(&v.core, "after the import");
-    assert!(some!(read_text(&v.root, "Pages/Pondělí.md"), "the imported Page").ends_with("\nZápis z [[2026-02-02]].\n"), "the imported date mention is written as [[2026-02-02]], never as a path to the imported note");
+    assert!(some!(read_text(&v.root, "Pages/Pondělí.md"), "the imported Page").ends_with("\nZápis z [2026-02-02](../Daily/2026-02-02.md).\n"), "the imported date mention is written as a link to the day's note, never to the imported `2026-02-02 (2).md`");
     assert!(run.plan.report.files.iter().any(|r| r.source == "DailyNotes/2026-02-02.md" && r.change == FileChange::NameChanged { name: "2026-02-02 (2).md".into(), reasons: vec![NameChange::Suffix] }), "the report's Files section lists the day");
     // The same after the index is deleted and rebuilt (AR-01).
     let rebuilt = ok!(open_core(&v.root, &fresh_dirs(&v.sb, "Jiný Mac")), "open the vault with no index");
@@ -197,8 +197,8 @@ fn fr_imp_14_ac9_existing_attachment_is_never_replaced() {
         let source_bytes = std::fs::read(fixtures().join("c05-media-objects/PKM/Images/Media/Mapa řeky.jpeg")).expect("setup: source image");
         assert_eq!(read_bytes(&v.root, "_attachments/Mapa řeky (2).jpeg"), Some(source_bytes), "NFD copy {nfd_copy}: the imported image is `Mapa řeky (2).jpeg`, with the source file's bytes (same SHA-256)");
         let image = some!(read_text(&v.root, "Images/Mapa řeky.md"), "the Image object");
-        assert_eq!((fm_get(&image, "file").as_deref(), body(&image).as_str()), (Some("\"[[Mapa řeky (2).jpeg]]\""), "\n\nMedia: ![[Mapa řeky (2).jpeg]]\n"), "NFD copy {nfd_copy}: the Image object's `file` and its body follow the new name");
-        assert!(body(&some!(read_text(&v.root, "Pages/Trip notes.md"), "Trip notes")).starts_with("\n![[Mapa řeky (2).jpeg]]\n"), "NFD copy {nfd_copy}: Trip notes embeds the imported file");
+        assert_eq!((fm_get(&image, "file").as_deref(), body(&image).as_str()), (Some("\"[[Mapa řeky (2).jpeg]]\""), "\n\nMedia: ![Mapa řeky](../_attachments/Mapa%20řeky%20%282%29.jpeg)\n"), "NFD copy {nfd_copy}: the Image object's `file` and its body follow the new name");
+        assert!(body(&some!(read_text(&v.root, "Pages/Trip notes.md"), "Trip notes")).starts_with("\n![Mapa řeky](../_attachments/Mapa%20řeky%20%282%29.jpeg)\n"), "NFD copy {nfd_copy}: Trip notes embeds the imported file");
         assert!(run.plan.report.files.iter().any(|r| r.source == "Images/Media/Mapa řeky.jpeg" && r.change == FileChange::NameChanged { name: "Mapa řeky (2).jpeg".into(), reasons: vec![NameChange::Suffix] }), "NFD copy {nfd_copy}: the report's Files section lists the changed name");
         let l = some!(link(&run.plan, "Pages/Trip notes.md", "![Map](../Images/Media/Mapa%20%C5%99eky.jpeg)"), "the embed");
         assert_eq!((l.outcome.clone(), l.to.as_deref()), (LinkOutcome::Attachment, Some("_attachments/Mapa řeky (2).jpeg")), "NFD copy {nfd_copy}: bound to the imported file");

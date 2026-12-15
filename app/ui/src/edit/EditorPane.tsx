@@ -27,6 +27,7 @@ import { chipIcon } from '../links/icons';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import type { LinkTargetDto, SwitcherItemDto, TagRowDto, TypeDefDto } from '../ipc/types';
+import { rememberLink, standardLookup } from './standard';
 import { localIso, ulid } from '../newNote';
 import { openDate } from '../daily/open';
 import { PickDate } from '../dates/PickDate';
@@ -179,7 +180,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   const chipTrack = useRef<(() => number | null) | null>(null);
   const [, setTick] = useState(0);
   const rerender = useCallback(() => setTick((n) => n + 1), []);
-  const links = useRef(new Map<string, LinkInfo & { path?: string | null }>());
+  const links = useRef(new Map<string, LinkInfo & { path?: string | null; dayPath?: string }>());
   const mediaViews = useRef(new Set<() => void>());
   // 6A (FR-ATT-01 AC-2): files dropped from Finder (Tauri's window drag-drop event) go in at the drop point.
   useEffect(() => {
@@ -206,7 +207,11 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     const data = (parse(ed.text()).frontmatter?.data ?? {}) as Record<string, unknown>;
     const stem = (pathRef.current.split('/').pop() ?? '').replace(/\.md$/i, '');
     const title = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : stem;
-    return { view: ed.view, owner: { path: pathRef.current, title } };
+    return {
+      view: ed.view, owner: { path: pathRef.current, title },
+      // Slice SM-2: the file is known before its embed lands, so it is inserted in the standard form at once.
+      added: (m) => rememberLink(links.current, pathRef.current, m.embed, { kind: 'media', path: m.file, title: m.title, object: m.object, type: m.mediaType === 'application/pdf' ? 'pdf' : 'image' }),
+    };
   };
   const pathRef = useRef(path);
   pathRef.current = path;
@@ -240,6 +245,9 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     if (!host.current) return;
     const ui: EditorUi = {
       resolve: (target) => links.current.get(target.normalize('NFC')),
+      // Slice SM-2 (standard-markdown-writing §4): what is added to the note is written in the standard forms.
+      source: () => pathRef.current,
+      standardTarget: standardLookup((target) => links.current.get(target)),
       unresolved: (target) => t('link.noNote', { target }),
       sourceBlock: t('editor.sourceBlock'),
       checkbox: t('editor.checkbox'),
@@ -372,7 +380,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     resolving.current = true;
     try {
       const res = await ipc.linkResolve(pathRef.current, [...targets]);
-      for (const r of res) links.current.set(r.target.normalize('NFC'), { kind: r.kind as LinkInfo['kind'], path: r.path, type: r.type, title: r.title, review: r.review ?? null, status: r.status ?? null, due: r.due ?? null, completed: r.completed ?? null, object: r.object ?? null });
+      for (const r of res) links.current.set(r.target.normalize('NFC'), { kind: r.kind as LinkInfo['kind'], path: r.path, type: r.type, title: r.title, dayPath: r.dayPath, review: r.review ?? null, status: r.status ?? null, due: r.due ?? null, completed: r.completed ?? null, object: r.object ?? null });
       edRef.current?.refreshUi();
       mediaViews.current.forEach((f) => f());
     } catch { /* chips stay unresolved */ } finally {
@@ -426,7 +434,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     });
     if (targets.size) {
       const res = await ipc.linkResolve(pathRef.current, [...targets]).catch(() => [] as LinkTargetDto[]);
-      for (const r of res) links.current.set(r.target.normalize('NFC'), { kind: r.kind as LinkInfo['kind'], path: r.path, type: r.type, title: r.title, review: r.review ?? null, status: r.status ?? null, due: r.due ?? null, completed: r.completed ?? null, object: r.object ?? null });
+      for (const r of res) links.current.set(r.target.normalize('NFC'), { kind: r.kind as LinkInfo['kind'], path: r.path, type: r.type, title: r.title, dayPath: r.dayPath, review: r.review ?? null, status: r.status ?? null, due: r.due ?? null, completed: r.completed ?? null, object: r.object ?? null });
     }
     buildEmbeds(true);
     edRef.current?.refreshUi();
@@ -1014,17 +1022,22 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   const caretAtLink = (at: { line: number; byte: number }, text: string): boolean => {
     const ed = edRef.current;
     if (!ed) return false;
-    // The n-th body wikilink of the file is the n-th wikiLink node of the editor's document.
-    const body = extract(text, '').links.filter((l) => !l.inFrontmatter && !l.markdown);
-    const n = body.findIndex((l) => l.at.line === at.line && l.at.byte === at.byte);
-    if (n < 0) return false;
+    // The n-th body link to this target in this form is the n-th such chip of the editor's document; a standard link
+    // (slice SM) is a chip with `href`.
+    const found = extract(text, '').links.filter((l) => !l.inFrontmatter);
+    const here = found.find((l) => l.at.line === at.line && l.at.byte === at.byte);
+    if (!here) return false;
+    const key = (s: string) => s.normalize('NFC');
+    const n = found.filter((l) => !!l.markdown === !!here.markdown && key(l.target) === key(here.target)).indexOf(here);
     let k = 0;
     let pos: number | null = null;
     ed.view.state.doc.descendants((node, p) => {
       if (pos !== null) return false;
       if (node.type.name === 'wikiLink') {
-        if (k === n) pos = p;
-        k++;
+        if (!!node.attrs.href === !!here.markdown && key(linkTarget(String(node.attrs.value)).target) === key(here.target)) {
+          if (k === n) pos = p;
+          k++;
+        }
         return false;
       }
       return true;
@@ -1209,7 +1222,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     const stem = path.split('/').pop()!.replace(/\.md$/, '');
     const res = await ipc.linkResolve(pathRef.current, [stem]).catch(() => []);
     const stemResolves = res[0]?.path?.normalize('NFC') === path.normalize('NFC');
-    links.current.set(stemResolves ? stem.normalize('NFC') : path.replace(/\.md$/, '').normalize('NFC'), { kind: 'note', path, type: n.type.key });
+    rememberLink(links.current, pathRef.current, stemResolves ? stem : path.replace(/\.md$/, ''), { kind: 'note', path, title, type: n.type.key });
     const r = newObjRange(n, e);
     try {
       if (r) e.commands.insertObjectLink(r[0], r[1], { path, title, fromPath: pathRef.current, stemResolves });
@@ -1249,15 +1262,19 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   const prepared = useRef<{ key: string; p: Prepared | null } | null>(null);
   /** FR-DLY-08 AC-1…AC-3: a date row inserts `[[YYYY-MM-DD]]` at the `@` (D-333); `Pick a date…` opens the calendar. */
   const [pick, setPick] = useState<{ at: { left: number; top: number } } | null>(null);
-  const insertDate = (date: string) => {
+  const insertDate = async (date: string) => {
     const e = edRef.current;
     const s = live.current.suggest;
     if (!e || !s || s.kind !== 'link') return;
     setSuggest(null);
     setPick(null);
     dismissed.current = `${s.at ? 'a' : 'l'}${s.from}`;
-    links.current.set(date, { kind: 'date-missing', type: 'daily-note' });
-    e.commands.replaceWithLink(s.from, e.view.state.selection.from, { path: date, title: date, fromPath: pathRef.current, stemResolves: true });
+    const to = e.view.state.selection.from;
+    // The day's note, or the path it would get (standard-markdown-writing §1).
+    const info = (await ipc.linkResolve(pathRef.current, [date]).catch(() => []))[0] ?? { target: date, kind: 'date-missing', path: null, title: null, type: 'daily-note' };
+    if (edRef.current !== e) return;
+    rememberLink(links.current, pathRef.current, date, info as LinkInfo);
+    e.commands.replaceWithLink(s.from, to, { path: info.path ?? (info.dayPath || `Daily/${date}.md`), title: date, fromPath: pathRef.current, stemResolves: true });
     focusEditor();
   };
   const chooseLink = async (row: Row, asType?: string) => {
@@ -1272,7 +1289,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       setAsType({ row, at: { left: c.left, top: c.bottom + 4 } });
       return;
     }
-    if (row.kind === 'date') { insertDate((row as { date: string }).date); return; }
+    if (row.kind === 'date') { void insertDate((row as { date: string }).date); return; }
     if (row.kind === 'pickDate') {
       const c = e.view.coordsAtPos(s.from);
       setPick({ at: { left: c.left, top: c.bottom + 4 } });
@@ -1296,7 +1313,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     const stem = path.split('/').pop()!.replace(/\.md$/, '');
     const r = await ipc.linkResolve(pathRef.current, [stem]).catch(() => []);
     const stemResolves = r[0]?.path?.normalize('NFC') === path.normalize('NFC');
-    links.current.set(stemResolves ? stem.normalize('NFC') : path.replace(/\.md$/, '').normalize('NFC'), { kind: 'note', path, type: asType ?? item.type });
+    rememberLink(links.current, pathRef.current, stemResolves ? stem : path.replace(/\.md$/, ''), { kind: 'note', path, title, type: asType ?? item.type });
     // 4F (FR-EMB-01 AC-9, D-426): `![[` writes an embed with the D-184 target, never an alias.
     const bang = !s.at && s.from > 0 && e.view.state.doc.textBetween(s.from - 1, s.from) === '!';
     if (bang && embeds) {
@@ -1893,7 +1910,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
             const stem = item.path.split('/').pop()!.replace(/\.md$/, '');
             const r = await ipc.linkResolve(pathRef.current, [stem]).catch(() => []);
             const stemResolves = r[0]?.path?.normalize('NFC') === item.path.normalize('NFC');
-            links.current.set(stemResolves ? stem.normalize('NFC') : item.path.replace(/\.md$/, '').normalize('NFC'), { kind: 'note', path: item.path, type: item.type });
+            rememberLink(links.current, pathRef.current, stemResolves ? stem : item.path.replace(/\.md$/, ''), { kind: 'note', path: item.path, title: item.title, type: item.type });
             ed.commands.insertLink({ path: item.path, title: item.title, fromPath: pathRef.current, stemResolves });
             focusEditor();
           }}

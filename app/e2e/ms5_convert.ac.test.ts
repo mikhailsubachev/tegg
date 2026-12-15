@@ -286,16 +286,16 @@ const ISO_OFFSET = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?[+-]\d{2}:\d{2}$
 function masked(t: string | null, keys: ('id' | 'created' | 'modified' | 'completed')[] = ['modified']): string {
   let out = t ?? '';
   for (const k of keys) {
-    const m = new RegExp(`^${k}: (.*)$`, 'm').exec(out);
+    const m = new RegExp(`^${k}: (.*?)(?: {2})?$`, 'm').exec(out);
     assert.ok(m, `${k} is present`);
     if (k === 'id') assert.match(m![1], /^[0-9A-HJKMNP-TV-Z]{26}$/, 'id is a ULID');
     else assert.match(m![1], ISO_OFFSET, `${k} is an ISO 8601 date-time with offset`);
-    out = out.replace(m![0], `${k}: <x>`);
+    out = out.replace(`${k}: ${m![1]}`, `${k}: <x>`);
   }
   return out;
 }
 /** FR-CNV-03 AC-1 bytes with id, created and modified masked. */
-const TASK_AC1 = `---\nid: <x>\ntype: task\ntitle: ${ZAVOLAT}\nstatus: To do\nsource: "[[Bloky]]"\ncreated: <x>\nmodified: <x>\n---\na domluvit termín.\n`;
+const TASK_AC1 = `---\nid: <x>  \ntype: task  \ntitle: ${ZAVOLAT}  \nstatus: To do  \nsource: "[[Bloky]]"  \ncreated: <x>  \nmodified: <x>  \n\n---\na domluvit termín.\n`;
 /** FR-CNV-03 AC-2 bytes of Bloky with modified masked. */
 const BLOKY_AC2 = () => masked(fx(BLOKY)).replace(ZAVOLAT_PARA, `![[${ZAVOLAT}]]\n`);
 
@@ -347,8 +347,8 @@ test('fr_cnv_03_ac7_killed_during_a_conversion_cycles', { timeout: 60 * 60_000 }
       if (!original && !converted) problems.push(`cycle ${c} (${point}): Bloky is neither its original bytes nor the AC-2 bytes`);
       const task = existsSync(join(vault, TASK)) ? read(vault, TASK) : null;
       if (converted && (task === null || masked(task, ['id', 'created', 'modified']) !== TASK_AC1)) problems.push(`cycle ${c} (${point}): Bloky has the embed but the task isn't the AC-1 bytes`);
-      if (original && task !== null && !/^source: "\[\[Bloky\]\]"$/m.test(task)) problems.push(`cycle ${c} (${point}): the orphan task has no source "[[Bloky]]"`);
-      if (original && task !== null && /^type: task$/m.test(task) === false) problems.push(`cycle ${c} (${point}): the orphan isn't a normal task`);
+      if (original && task !== null && !/^source: "\[\[Bloky\]\]" {2}$/m.test(task)) problems.push(`cycle ${c} (${point}): the orphan task has no source "[[Bloky]]"`);
+      if (original && task !== null && /^type: task {2}$/m.test(task) === false) problems.push(`cycle ${c} (${point}): the orphan isn't a normal task`);
       if (tempFiles(vault).length) problems.push(`cycle ${c} (${point}): .tegg-tmp left after the cleanup: ${tempFiles(vault).length}`);
     } finally {
       await end(d);

@@ -326,7 +326,7 @@ test('fr_edt_05_ac9_link_from_the_bar', async ({ page }) => {
   assert.equal(await field.getAttribute('enterkeyhint'), 'done', 'enterkeyhint="done"');
   await field.fill('Cíl');
   await tap(page, linkPanel.getByRole('listbox', { name: 'Link suggestions' }).getByRole('option', { name: /Cíl/ }).first(), 'Cíl');
-  assert.equal(await saved(core, PE.deset), edited(PE.deset, 'Pátý blok,', 'Pátý [[Cíl|blok]],'), 'choosing Cíl saves `[[Cíl|blok]]`');
+  assert.equal(await saved(core, PE.deset), edited(PE.deset, 'Pátý blok,', 'Pátý [blok](./Cíl.md),'), 'choosing Cíl saves `[blok](./Cíl.md)`');
   await press(page, 'Undo');
   await saved(core, PE.deset, 2);
   // a URL and Done

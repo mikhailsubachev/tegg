@@ -934,6 +934,11 @@ pub struct LinkTargetDto {
     #[serde(rename = "type")]
     #[ts(rename = "type")]
     pub type_key: Option<String>,
+    /// Slice SM-2: for `date-missing`, the path the day's note would get (`Core::day_path`); `""`: none a link can use. Only
+    /// where the editor takes link targets from.
+    #[serde(rename = "dayPath", skip_serializing_if = "Option::is_none")]
+    #[ts(rename = "dayPath", optional)]
+    pub day_path: Option<String>,
     /// D-601: the target's `review`, `status`, `due` and `completed` (trimmed strings), for its chip. Only
     /// `link_resolve` fills them; other payloads send null.
     #[ts(optional = nullable)]
@@ -1390,6 +1395,33 @@ pub struct CaptureTypeDto {
 }
 
 /// ms5-capture §2.2 (D-553): everything the capture window may read.
+/// Slice SM-3 (standard-markdown-writing §5): the files the vault conversion would change, and whether to ask now.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase")]
+pub struct ConvertCheckDto {
+    pub notes: u32,
+    pub templates: u32,
+    pub ask: bool,
+}
+
+/// Slice SM-2 (standard-markdown-writing §4): what a `[[link]]` of a capture being saved leads to. Only for links the user
+/// wrote, never a body or an excerpt.
+#[derive(Debug, Clone, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(rename_all = "camelCase")]
+pub struct CaptureLinkDto {
+    pub target: String,
+    /// As `LinkTargetDto`.
+    pub kind: String,
+    pub path: Option<String>,
+    pub title: Option<String>,
+    /// As `LinkTargetDto`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub day_path: Option<String>,
+}
+
 /// D-603 (amends D-553): one link suggestion of the capture window: never a body, an excerpt or a path field.
 #[derive(Debug, Clone, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
@@ -1869,6 +1901,8 @@ pub fn typescript() -> String {
         CaptureTypeDto::decl(),
         CaptureContextDto::decl(),
         CaptureSuggestDto::decl(),
+        CaptureLinkDto::decl(),
+        ConvertCheckDto::decl(),
         CapturedDto::decl(),
         CaptureDraftDto::decl(),
         DefaultTypeDto::decl(),

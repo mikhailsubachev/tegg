@@ -662,8 +662,8 @@ test('fr_edt_06_ac4_create_nova_stranka_on_the_real_core', { timeout: 240_000 },
     assert.ok(await clickLabel(d, 'Create "Nová stránka"'), 'choose Create');
     await sleep(2500);
     assert.ok(existsSync(join(vault, 'Quick Notes/Nová stránka.md')), 'Quick Notes/Nová stránka.md created');
-    assert.match(read(vault, 'Quick Notes/Nová stránka.md'), /^---\nid: \S+\ntype: quick-note\n/, 'default type Quick Note');
-    assert.ok(read(vault, 'Pages/Prázdná.md').includes('[[Nová stránka]]'), 'link saved');
+    assert.match(read(vault, 'Quick Notes/Nová stránka.md'), /^---\nid: \S+ {2}\ntype: quick-note {2}\n/, 'default type Quick Note');
+    assert.ok(read(vault, 'Pages/Prázdná.md').includes('[Nová stránka](../Quick%20Notes/Nová%20stránka.md)'), 'link saved');
   } finally {
     await end(d);
   }

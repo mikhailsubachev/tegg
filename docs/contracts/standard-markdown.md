@@ -160,7 +160,7 @@ A Daily Note reached by its path counts as the day, so it gives the same record 
 
 **AC fixes,** approved with them: AC-4 says "a path starting with `./` or `../`" (CP-3); AC-10 covers `header-values` too and names the exceptions of D-3115, CP-1, CP-4 and CP-5.
 
-**For SM-2.** A property with several lines is written as a YAML block (`|-`), which depends on indentation and is untested in Docs. Test it before SM-2's criteria.
+**For SM-2.** A property with several lines is written as a YAML block (`|-`), which depends on indentation and which Docs destroys (tested 2026-12-13, fixture `multi-line`; AP-2562).
 
 **Red-test readings:** D-3170…D-3183 (BRD v1.453). **Build points:** D-3184…D-3191 (BRD v1.454).
 

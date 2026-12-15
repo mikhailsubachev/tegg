@@ -91,5 +91,5 @@ test('fr_tsk_10_ac5_titles_are_kept_whole', async () => {
   assert.equal(parse(long).title, long, 'a 250-byte title is not cut (the stem is, at L4)');
   const d = (await import(/* @vite-ignore */ String('@tegg/doc'))) as Mod;
   const bytes: string = d.newObject({ type: { key: 'task', attributes: [], review: 'off' }, title: parse('Q3: plán/rozpočet').title, template: null, now: '2026-10-14T12:00:00+02:00', newId: () => '01JB5A0000000000000000N010' });
-  assert.ok(bytes.includes('title: "Q3: plán/rozpočet"\n'), 'written quoted (FR-FMT-08)');
+  assert.ok(bytes.includes('title: "Q3: plán/rozpočet"  \n'), 'written quoted (FR-FMT-08)');
 });

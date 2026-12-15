@@ -336,7 +336,7 @@ test('fr_vlt_02_ac8_starter_vault_on_the_real_core', { timeout: 300_000 }, async
     paste('Kick-off');
     press('enter');
     const m = await waitFile(join(root, 'Meetings/Kick-off.md'), (t) => t !== null, 3000);
-    assert.match(m ?? '', /\ntype: meeting\n[\s\S]*---\n## Agenda\n\n## Notes\n\n## Decisions\n$/);
+    assert.match(m ?? '', /\ntype: meeting {2}\n[\s\S]*---\n## Agenda\n\n## Notes\n\n## Decisions\n$/);
   } finally {
     await end(d);
   }

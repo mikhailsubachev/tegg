@@ -97,7 +97,7 @@ test('fr_vlt_05_ac17_choice_opens_an_unsaved_draft', async ({ page, browser }) =
   const w = await settledWriteCalls(core, 1, 3000);
   assert.deepEqual(w, [{ cmd: 'note_create', path: 'Nápady/Čajovna.md' }], 'D-522\'s first write: Nápady/Čajovna.md');
   const t = (await core.files())['Nápady/Čajovna.md'] ?? '';
-  for (const re of [/^type: nápad$/m, /^hodnocení: 3$/m, /^oblast: osobní$/m, /^review: unreviewed$/m]) assert.match(t, re, `the first write holds ${re.source}`);
+  for (const re of [/^type: nápad {2}$/m, /^hodnocení: 3 {2}$/m, /^oblast: osobní {2}$/m, /^review: unreviewed {2}$/m]) assert.match(t, re, `the first write holds ${re.source}`);
   // Task: new/task; its first write holds status: To do
   const p2 = await phonePage(browser);
   const c2 = await startPhone(p2, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
@@ -107,7 +107,7 @@ test('fr_vlt_05_ac17_choice_opens_an_unsaved_draft', async ({ page, browser }) =
   assert.equal(await h1Text(p2), 'New Task', 'new/task');
   await ime(p2, [{ text: 'Zalít kytky' }, { enter: true }]);
   await settledWriteCalls(c2, 1, 3000);
-  assert.match((await c2.files())['Tasks/Zalít kytky.md'] ?? '', /^status: To do$/m, 'status: To do (D-470)');
+  assert.match((await c2.files())['Tasks/Zalít kytky.md'] ?? '', /^status: To do {2}$/m, 'status: To do (D-470)');
   await p2.close();
   // default-type: Daily Note: the default row opens today's Daily Note
   const p3 = await phonePage(browser);
@@ -262,7 +262,7 @@ test('fr_dly_02_ac11_today_virtual_until_a_keystroke_on_the_phone', async ({ pag
   const t = (await core.files())['Daily/2026-10-14.md'] ?? '';
   const keys = t.split('\n').slice(1, t.indexOf('\n---') > 0 ? undefined : 0).map((l) => l.split(':')[0]).filter((k) => /^[a-z]+$/.test(k));
   assert.deepEqual(keys.filter((k) => ['id', 'type', 'title', 'date', 'review', 'created', 'modified'].includes(k)), ['id', 'type', 'title', 'date', 'review', 'created', 'modified'], 'AC-2\'s frontmatter order');
-  assert.match(t, /^date: 2026-10-14$/m, 'date: 2026-10-14');
+  assert.match(t, /^date: 2026-10-14 {2}$/m, 'date: 2026-10-14');
   assert.ok(!(await seen(main(page).getByText(NOT_SAVED, { exact: true }), 300)), 'the marker goes');
   // HOME within 50 ms of the keystroke flushes it (AC-4)
   const p2 = await phonePage(browser);

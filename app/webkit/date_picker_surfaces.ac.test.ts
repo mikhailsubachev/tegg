@@ -124,17 +124,17 @@ test('fr_dly_08_ac9_pick_a_date_in_the_at_list', async ({ page }) => {
   await click(linkSuggestions(page).getByRole('option', { name: 'Pick a date…', exact: true }), 'row Pick a date… again');
   dlg = await must(pickDialog(page), 'Pick date again');
   await (await must(dayIn(dlg, '2026-10-20', 'cs'), 'day 20')).click();
-  const t = await dailyFile(core, D.zminky, (x) => !!x?.includes('. [[2026-10-20]]'), 3000);
-  assert.ok(t?.includes('Kolize [[2026-10-16]]. [[2026-10-20]]') && !t.includes('@Ko'), '[[2026-10-20]] at the @ position');
-  const before = count(t, '[[2026-10-16]]');
+  const t = await dailyFile(core, D.zminky, (x) => !!x?.includes('. [2026-10-20](../Daily/2026-10-20.md)'), 3000);
+  assert.ok(t?.includes('Kolize [[2026-10-16]]. [2026-10-20](../Daily/2026-10-20.md)') && !t.includes('@Ko'), 'the link to 2026-10-20 at the @ position');
+  const before = count(t, '[2026-10-16](../Daily/2026-10-16.md)');
   await mention(page, 'Ko');
   await click(linkSuggestions(page).getByRole('option', { name: 'Pick a date…', exact: true }), 'row Pick a date…');
   dlg = await must(pickDialog(page), 'Pick date (typed)');
   const f = await must(dateField(dlg), 'textbox "Date"');
   await f.fill('fri');
   await f.press('Enter');
-  const t2 = await dailyFile(core, D.zminky, (x) => count(x, '[[2026-10-16]]') === before + 1, 3000);
-  assert.equal(count(t2, '[[2026-10-16]]'), before + 1, '"fri" inserts [[2026-10-16]]');
+  const t2 = await dailyFile(core, D.zminky, (x) => count(x, '[2026-10-16](../Daily/2026-10-16.md)') === before + 1, 3000);
+  assert.equal(count(t2, '[2026-10-16](../Daily/2026-10-16.md)'), before + 1, '"fri" inserts the link to 2026-10-16');
   assert.ok(!t2?.includes('@Ko'), 'the query is replaced');
 });
 

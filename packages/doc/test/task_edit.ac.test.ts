@@ -11,6 +11,7 @@ import { test } from 'vitest'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { sm4 } from './sm4.js'
 
 const REPO = resolve(import.meta.dirname, '../../..')
 const F = (rel: string) => readFileSync(resolve(REPO, 'tests/fixtures/vaults/tasks', rel), 'utf8')
@@ -112,7 +113,7 @@ test('fr_tsk_01_ac3_recurrence_written_elsewhere_is_kept_by_every_write', async 
   }
   const m = await doc()
   const fresh: string = m.newObject({ type: { key: 'task', attributes: TASK_ATTRS, review: 'off' }, title: 'Nový', template: null, now: NOW, newId: () => ID, values: [] })
-  assert.ok(!/^recurrence:/m.test(fresh) && /^status: To do$/m.test(fresh), 'a new task writes no recurrence and gets To do')
+  assert.ok(!/^recurrence:/m.test(fresh) && /^status: To do {2}$/m.test(fresh), 'a new task writes no recurrence and gets To do')
 })
 
 test('fr_tsk_01_ac4_completed_rule_in_both_zones', async () => {
@@ -221,16 +222,16 @@ test('fr_tsk_10_ac1_new_task_bytes_with_values', async () => {
     type: { key: 'task', attributes: TASK_ATTRS, review: 'off' }, title: 'Zavolat do servisu', template: null, now: NOW, newId: () => ID,
     values: [['priority', 'High'], ['due', { date: '2026-10-15' }], ['tags', ['auto']]],
   })
-  assert.equal(out, `---\nid: ${ID}\ntype: task\ntitle: Zavolat do servisu\nstatus: To do\npriority: High\ndue: 2026-10-15\ntags: [auto]\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`, 'FR-TSK-10 AC-1 bytes (D-470)')
+  assert.equal(out, sm4(`---\nid: ${ID}\ntype: task\ntitle: Zavolat do servisu\nstatus: To do\npriority: High\ndue: 2026-10-15\ntags: [auto]\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`), 'FR-TSK-10 AC-1 bytes (D-470)')
   const withSource: string = m.newObject({
     type: { key: 'task', attributes: TASK_ATTRS, review: 'off' }, title: 'Z porady', template: null, now: NOW, newId: () => ID,
     values: [['source', { link: 'Porada' }], ['tags', ['práce']]],
   })
-  assert.equal(withSource, `---\nid: ${ID}\ntype: task\ntitle: Z porady\nstatus: To do\ntags: [práce]\nsource: "[[Porada]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`, 'tags before source, after the schema attributes')
+  assert.equal(withSource, sm4(`---\nid: ${ID}\ntype: task\ntitle: Z porady\nstatus: To do\ntags: [práce]\nsource: "[[Porada]]"\ncreated: ${NOW}\nmodified: ${NOW}\n---\n`), 'tags before source, after the schema attributes')
   const tpl = '---\nstatus: Waiting\npriority: Low\n---\nKroky:\n'
   const fromTpl: string = m.newObject({
     type: { key: 'task', attributes: TASK_ATTRS, review: 'off' }, title: 'Podle šablony', template: tpl, now: NOW, newId: () => ID,
     values: [['priority', 'High']],
   })
-  assert.equal(fromTpl, `---\nid: ${ID}\ntype: task\ntitle: Podle šablony\nstatus: Waiting\npriority: High\ncreated: ${NOW}\nmodified: ${NOW}\n---\nKroky:\n`, 'a value wins over the template; the template status wins over the default')
+  assert.equal(fromTpl, sm4(`---\nid: ${ID}\ntype: task\ntitle: Podle šablony\nstatus: Waiting\npriority: High\ncreated: ${NOW}\nmodified: ${NOW}\n---\nKroky:\n`), 'a value wins over the template; the template status wins over the default')
 })

@@ -388,13 +388,13 @@ fn fr_imp_03_ac12_arriving_file_is_never_replaced() {
     assert_eq!(report.renamed, [("Pages/PKM home (2).md".to_string(), "Pages/PKM home (3).md".to_string())], "the run reports the changed path");
     let home = some!(read_text(&root, "Pages/PKM home (3).md"), "the imported object under its new name");
     assert_eq!(fm_get(&home, "import-id").as_deref(), Some("capacities:PKM/Pages/PKM home.md"), "it is the imported PKM home");
-    assert!(some!(read_text(&root, "Pages/Links across spaces.md"), "the linking note").ends_with("\nDomů: [[PKM home (3)|PKM home]].\n"), "every imported link to it is written with the new name");
+    assert!(some!(read_text(&root, "Pages/Links across spaces.md"), "the linking note").ends_with("\nDomů: [PKM home](./PKM%20home%20%283%29.md).\n"), "every imported link to it is written with the new name");
     let _ = core.wait_idle(Duration::from_secs(30));
     assert_eq!(resolves(&core, "Pages/Links across spaces.md", "PKM home (3)").as_deref(), Some("Pages/PKM home (3).md"), "and resolves to the imported object");
     assert_eq!(added(&before, &after), report.written.iter().cloned().collect(), "the written files are the plan's as re-checked, plus the report (FR-IMP-05 AC-7)");
     assert!(report.written.contains(&"Pages/PKM home (3).md".to_string()) && !report.written.contains(&"Pages/PKM home (2).md".to_string()), "with the new path");
     let text = some!(read_text(&root, &some!(report.report_path.clone(), "the report's path")), "the report");
-    assert!(text.lines().any(|l| l.starts_with("- [[PKM home (3)") && l.contains("`PKM home (3).md`")), "the report's Files section lists the changed name: {text}");
+    assert!(text.lines().any(|l| l.starts_with("- [PKM home") && l.contains("](./PKM%20home%20%283%29.md)") && l.contains("`PKM home (3).md`")), "the report's Files section lists the changed name: {text}");
 
     // (b) During the write phase: a file put at a planned, not yet written path fails that create; nothing is replaced.
     type Put = (&'static str, &'static str, fn(&ImportPoint) -> bool, &'static str);
