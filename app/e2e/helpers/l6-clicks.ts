@@ -14,7 +14,7 @@
 // behave the same. A test that needs another point passes coordinates itself, which is left as it is.
 import * as wdio from 'webdriverio';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
 import { osa } from './osa.ts';
 import { basename, dirname, join } from 'node:path';
 
@@ -29,8 +29,19 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
   // An element below or above the window's visible part (a paragraph in the middle of a long note) reports a centre
   // outside the window, and a click there lands on whatever is at that point. XCTest's own click scrolled to the
   // element first; this does the same with wheel events over the window's centre, until the centre is inside.
-  const inView = async (id: string): Promise<{ x: number; y: number }> => {
+  /** The centre once the element stands still: a page that still scrolls, or a menu being placed, reports an old place. */
+  const settled = async (id: string): Promise<{ x: number; y: number }> => {
     let c = centre(await rect(id));
+    for (let i = 0; i < 10; i++) {
+      await new Promise((r) => setTimeout(r, 80));
+      const next = centre(await rect(id));
+      if (next.x === c.x && next.y === c.y) break;
+      c = next;
+    }
+    return c;
+  };
+  const inView = async (id: string): Promise<{ x: number; y: number }> => {
+    let c = await settled(id);
     // Menus and the menu bar (menu 53, menu item 54, menu bar 55, menu bar item 56, status item 80) are outside the
     // window by design and never scroll; a wheel event would close an open menu.
     const type = String(await d.getElementAttribute(id, 'elementType').catch(() => ''));
@@ -67,14 +78,17 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
       return atTop(c);
     }
     const scrolls = wasOutside || (inPage && c.y > bottom - 60);
+    let at = mid;
     for (let i = 0; scrolls && i < 40 && stuck < 2 && (outside() || !clear()); i++) {
       const off = c.y - mid.y;
       const wasInside = !outside();
-      await d.execute('macos: scroll', { ...mid, deltaX: 0, deltaY: sign * Math.sign(off) * Math.min(Math.abs(off), 400) });
+      await d.execute('macos: scroll', { ...at, deltaX: 0, deltaY: sign * Math.sign(off) * Math.min(Math.abs(off), 400) });
       await new Promise((r) => setTimeout(r, 150));
-      const next = centre(await rect(id));
+      const next = await settled(id);
       const moved = Math.abs(next.y - mid.y) < Math.abs(off);
       c = next;
+      // A preview open over the middle takes the wheel there: the same scroll once more at the page's right edge.
+      if (!moved && at === mid) { at = { x: win.x + win.width - 24, y: mid.y }; continue; }
       // Already inside and at the page's end: that is as far as it goes.
       if (wasInside && !moved) break;
       // Moved away, or didn't move: try the other direction once, then give up (the element doesn't scroll).
@@ -109,6 +123,9 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
     };
     const ok = (p: { y: number }) => p.y >= lo && p.y <= hi;
     if (ok(s()) && ok(e())) return { s: s(), e: e() };
+    // Two given points: the button goes down clear of the edges and up inside the window. A popover's resize handle near
+    // the bottom edge is such a drag, and no scrolling moves it.
+    if (area.height === 0 && ok(s()) && area.y >= lo && area.y < win.y + win.height) return { s: s(), e: { x: Math.round(area.x), y: Math.round(area.y) } };
     if (!ref) throw new Error(`a drag from ${start.x},${start.y} starts or ends outside the window, and no element there can be scrolled`);
     const y0 = (await rect(ref)).y;
     const mid = { x: Math.round(win.x + win.width / 2), y: Math.round(win.y + win.height / 2) };
@@ -139,11 +156,20 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
     const over = execFileSync('osascript', ['-l', 'JavaScript', '-e', js], { encoding: 'utf8', timeout: 10_000 }).trim();
     if (over !== 'ok') throw new Error(`a click at ${p.x},${p.y} would reach ${over}, not Tegg: the element is outside the window there`);
   };
+  /** TEGG_L6_DUMP: what was clicked or hovered, where and when. */
+  const note = async (what: string, id: string | null, p: { x: number; y: number }) => {
+    const dir = process.env.TEGG_L6_DUMP;
+    if (!dir) return;
+    const of = async (n: string) => (id ? String(await d.getElementAttribute(id, n).catch(() => '')) : '');
+    mkdirSync(dir, { recursive: true });
+    appendFileSync(join(dir, 'clicks.log'), `${new Date().toISOString()} ${what} ${p.x},${p.y} type=${await of('elementType')} ${JSON.stringify((await of('label')) || (await of('title')))}\n`);
+  };
   let dumps = 0;
   for (const [command, script] of [['click', 'macos: click'], ['doubleClick', 'macos: doubleClick']] as const) {
     d.overwriteCommand(command, async function (this: any) {
       const p = await inView(this.elementId);
       overTegg(p);
+      await note(command, this.elementId, p);
       await d.execute(script, p);
     } as any, { attachToElement: true });
   }
@@ -174,6 +200,7 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
       if (script === 'macos: hover') {
         const to = typeof a.elementId === 'string' ? await inView(a.elementId) : { x: Number(a.x), y: Number(a.y) };
         if (!Number.isFinite(to.x) || !Number.isFinite(to.y)) throw new Error(`macos: hover needs an element or a point: ${JSON.stringify(a)}`);
+        await note('hover', typeof a.elementId === 'string' ? a.elementId : null, to);
         const js = `ObjC.import('CoreGraphics'); for (const dx of [-6, -4, -2, 0]) { const e = $.CGEventCreateMouseEvent(null, $.kCGEventMouseMoved, {x: ${to.x} + dx, y: ${to.y}}, 0); $.CGEventPost($.kCGHIDEventTap, e); delay(0.03); }`;
         execFileSync('osascript', ['-l', 'JavaScript', '-e', js], { timeout: 10_000 });
         return null;
