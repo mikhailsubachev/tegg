@@ -514,9 +514,14 @@ html[data-layout="phone"] .inbox-zero-actions button {
 }
 
 /* ---------------------------------------------------------------- daily (§9.8) */
+/* FR-DLY-03 AC-9: the day's buttons on one line. */
 html[data-layout="phone"] .daily-nav {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 8px;
 }
+html[data-layout="phone"] .daily-nav .text-button { gap: 6px; }
 html[data-layout="phone"] .daily-nav button {
   min-width: 48px;
   min-height: 48px;
