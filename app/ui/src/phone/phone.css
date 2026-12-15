@@ -1595,6 +1595,21 @@ html[data-layout="phone"] .phone-type-row {
   min-height: 48px;
 }
 html[data-layout="phone"] [data-title-line] .save-state { flex: none; margin-left: auto; }
+/* FR-INB-02 AC-20 (D-3326): the review button ends the line and Save state stands beside the type chip. The button is
+   drawn 34 px high inside its 48 px hit area, as the chip is. */
+html[data-layout="phone"] .phone-type-row-review { justify-content: flex-start; }
+html[data-layout="phone"] .phone-type-row-review .type-chip { flex-shrink: 1; min-width: 48px; }
+html[data-layout="phone"] .phone-type-row-review .save-state { margin-left: 0; }
+html[data-layout="phone"] .phone-type-row-review .review-check {
+  position: relative; z-index: 0; flex: none; margin-left: auto; height: 48px; min-width: 48px; box-sizing: border-box;
+  border-color: transparent; background: none; font-size: 13px; white-space: nowrap;
+}
+html[data-layout="phone"] .phone-type-row-review .review-check::before {
+  content: ""; position: absolute; z-index: -1; inset: 7px -1px; box-sizing: border-box; border-radius: 8px;
+  border: 1px solid var(--unrev-ring); background: var(--unrev-bg);
+}
+html[data-layout="phone"] .phone-type-row-review .review-check.on { color: var(--muted); }
+html[data-layout="phone"] .phone-type-row-review .review-check.on::before { border-color: var(--border); background: var(--bg); }
 html[data-layout="phone"] .phone-title-row[data-title-line] {
   align-items: center;
   min-height: 48px;
@@ -1755,7 +1770,6 @@ html[data-layout="phone"] .phone-links-tabs [data-links-tab] .count { margin-lef
 
 /* §5.5: the Graph tab; the canvas fills the rest of the panel. */
 html[data-layout="phone"] section[data-note-panel="graph"] .phone-graph { flex: 1; min-height: 0; height: auto; }
-html[data-layout="phone"] ul.phone-properties .review-check { min-height: 48px; min-width: 48px; box-sizing: border-box; }
 html[data-layout="phone"] .phone-links-page .related-switch { height: auto; min-height: 48px; }
 html[data-layout="phone"] .phone-links-page .group-header { min-height: 48px; }
 /* §3.3: with the tabs the row has no gaps, so the tablist spans Back…More actions. */

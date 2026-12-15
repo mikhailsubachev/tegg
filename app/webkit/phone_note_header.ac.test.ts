@@ -371,7 +371,7 @@ test('fr_edt_07_ac31_every_property_row_has_an_icon', async ({ browser }) => {
     await assertZeroWrites(core, before, 'showing the Properties tab');
     await page.close();
   }
-  // RA36's other kinds and the Review row
+  // RA36's other kinds and the Review row, which is there only for a value the Note tab's button can't show (D-3326)
   for (const [fixture, path, want] of [
     ['types', T.tRozpocet, { stav: 'circle-dot', období: 'calendar', rozpočet: 'hash', aktivní: 'square-check', oblasti: 'list-checks', web: 'link', poznámka: 'align-left' }],
     ['types', T.porada, { datum: 'calendar', začátek: 'calendar', účastníci: 'link-2', projekt: 'link-2', místo: 'type' }],
@@ -379,7 +379,7 @@ test('fr_edt_07_ac31_every_property_row_has_an_icon', async ({ browser }) => {
     ['inbox', T.q1, { review: 'circle-check' }],
   ] as [Fixture, string, Record<string, string>][]) {
     const page = await phonePage(browser);
-    await startTabs(page, { fixture, route: `note/${path}` });
+    await startTabs(page, { fixture, route: `note/${path}`, edit: (f) => { if (path === T.q1) f[nfc(path)] = f[nfc(path)].replace(/^review: .*$/m, 'review: maybe'); } });
     await needTabs(page, path);
     const { icons } = await checkRows(page, path);
     assert.deepEqual(Object.fromEntries(Object.keys(want).map((k) => [k, icons[nfc(k)] ?? null])), want, `${path}: each kind's icon (RA36)`);

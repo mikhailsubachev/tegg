@@ -75,14 +75,14 @@ export function useLinks(path: string, text: string): Map<string, LinkTargetDto>
   return links;
 }
 
-export function AttributePanel({ apiRef, text, type, types, path, editable, open = true, onToggle, otherOpen, onToggleOther, onCommit, onOpen, onOpenSource, onLeaveLast, variant, readOnlyReason: roReason, review }: {
+export function AttributePanel({ apiRef, text, type, types, path, editable, open = true, onToggle, otherOpen, onToggleOther, onCommit, onOpen, onOpenSource, onLeaveLast, variant, readOnlyReason: roReason, reviewOnTop }: {
   /** Slice AND-3 (android-edit §10.5, FR-EDT-07 AC-24, AC-25): the phone's `Properties` sheet: no collapse head, the
    *  read-only rows Type (a link to the type page), Title, Created and Modified, rows of at least 48 px, every control
    *  but a text input carrying `phone.prop:<key>`, Other properties shown without their button. The desktop passes
    *  nothing. */
   variant?: 'sheet' | 'tab';
-  /** Slice AND-6 (android-note-tabs §5.2): the Properties tab's `Review` row control (`ReviewCheck`). */
-  review?: React.ReactNode;
+  /** D-3326: on the phone, the Note tab has the review button, so this panel has no `Review` row. */
+  reviewOnTop?: boolean;
   /** Slice AND-3 (§7.1): why the sheet's controls are disabled (a read-only mode), for `aria-description`. */
   readOnlyReason?: string | null;
   /** 5A-1 (FR-TSK-08 AC-3, D-486): the Source chip opens its note at this note's embed. */
@@ -105,15 +105,15 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
   onLeaveLast?: () => void;
 }) {
   const doc = useMemo(() => parse(text.replace(/^﻿/, '')), [text]);
-  // FR-EDT-07 AC-34 (D-3325): on the Mac the review control at the top of the note stands for the `Review` row. The row
-  // stays for a value that control can't show, and in templates, which have no such control.
-  const reviewOnTop = variant === undefined && !path?.normalize('NFC').startsWith('_templates/');
+  // FR-EDT-07 AC-34, FR-INB-02 AC-20 (D-3325, D-3326): the review control at the top of the note stands for the `Review`
+  // row. The row stays for a value that control can't show, and where there is no such control (templates on the Mac).
+  const onTop = reviewOnTop ?? (variant === undefined && !path?.normalize('NFC').startsWith('_templates/'));
   const model = useMemo(() => {
     const m = panelRows(doc, type);
-    if (!reviewOnTop) return m;
+    if (!onTop) return m;
     const keep = (r: PanelRow) => r.key !== 'review' || r.attr !== null || r.validity.state === 'invalid';
     return { ...m, rows: m.rows.filter(keep), hidden: m.hidden.filter(keep) };
-  }, [doc, type, reviewOnTop]);
+  }, [doc, type, onTop]);
   const otherCount = model.hidden.length + model.other.length;
   const links = useLinks(path, text);
   const linked = { links, types, onOpen, path };
@@ -180,7 +180,6 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
     }
     if (!a) {
       if (row.key === 'review') {
-        if (variant === 'tab' && review) return review;
         return <SelectControl name={row.label} desc={desc} raw={row.raw} invalid={invalidWhole} disabled={disabled} inputRef={ref}
           choices={[{ value: 'unreviewed', label: t('review.unreviewed') }, { value: 'reviewed', label: t('review.reviewed') }]} onValue={(v) => set('review', v)} />;
       }

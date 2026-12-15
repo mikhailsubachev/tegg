@@ -236,7 +236,18 @@ See [README](README.md) for conventions. Plan `docs/plans/nh-note-header-plan.md
 ### FR-EDT-07 (adds to AC-1…AC-32)
 
 - **AC-33** **No empty `Properties` (D-3322; adds to AC-21).** On the Mac a note whose type has no properties, and which has no value for `Other properties` either, shows no `Properties` link; tags stay under the title and dates in `⋯`. ⏎ in the title goes to the body. With a row or another value the region is there as before. The phone's Properties tab always has its `Type` row. *(L5)* Test: `fr_edt_07_ac33_no_properties_region_without_rows`
-- **AC-34** **No `Review` row on the Mac (D-3325; amends types.md FR-TYP-08 AC-11, inbox.md FR-INB-03 AC-1 and AC-6).** The Mac's `Properties` have no `Review` row, also not under `Other properties` when the type hides it: the review control at the top of the note (D-591, D-607; a Daily Note's header, D-330) shows and changes the state. The row stays for a value that isn't `unreviewed` or `reviewed`, and in templates, which have no control at the top. The phone's Properties tab keeps its `Review` row (android-note-tabs.md FR-INB-02 AC-19), the read view its read-only one. Opening a note writes nothing. *(L5)* Test: `fr_edt_07_ac34_no_review_row_beside_the_control_on_top`
+- **AC-34** **No `Review` row on the Mac (D-3325; amends types.md FR-TYP-08 AC-11, inbox.md FR-INB-03 AC-1 and AC-6).** The Mac's `Properties` have no `Review` row, also not under `Other properties` when the type hides it: the review control at the top of the note (D-591, D-607; a Daily Note's header, D-330) shows and changes the state. The row stays for a value that isn't `unreviewed` or `reviewed`, and in templates, which have no control at the top. On the phone FR-INB-02 AC-20 applies; the read view keeps its read-only row. Opening a note writes nothing. *(L5)* Test: `fr_edt_07_ac34_no_review_row_beside_the_control_on_top`
+
+### FR-INB-02 (adds to AC-1…AC-18, replaces AC-19)
+
+- **AC-20** **The phone's review button (D-3326).** On the Note tab the title line ends with a button (a `checkbox` named `Mark reviewed` or `Reviewed`):
+  - not reviewed it reads `Review`, amber with an empty box; reviewed it reads `Reviewed`, neutral with a ticked box. A tap writes `review: reviewed`, another `review: unreviewed`, each in one `note_write`;
+  - `Save state` stands beside the type chip then, and at the right end of the line on a note without the button;
+  - the button, the chip and `Save state` share one line at 360 px, and the button has a 48 × 48 px hit area clear of the chip's;
+  - it shows on Quick Notes, on Daily Notes with a file, on types with the review workflow and on notes with a review state (D-591); not on a new unsaved note, a day without a file, or a read-only note;
+  - the Properties tab has no `Review` row then, except for a value that isn't `unreviewed` or `reviewed`. The Inbox rows are unchanged.
+
+  *(L5p; LA once)* Tests: `fr_inb_02_ac20_review_button_on_the_title_line`, `fr_inb_02_ac20_where_the_button_shows`
 
 ### FR-TYP-06 (adds to AC-1…AC-5)
 

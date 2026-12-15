@@ -362,33 +362,37 @@ test('fr_inb_02_ac19_review_row_on_the_properties_tab', async ({ browser }) => {
   const row = await must(page.getByRole('main').getByRole('link', { name: /Koupit mléko/ }).first(), 'Q1\'s Inbox row');
   await row.click();
   await needTabs(page, 'Q1');
-  assert.equal(await panelOf(page, 'note').getByRole('checkbox', { name: /^(Mark reviewed|Reviewed)$/ }).count(), 0, 'the Note tab has no review control');
-  await tapTab(page, 'properties');
-  const box = await must(propRow(page, 'review').getByRole('checkbox', { name: 'Mark reviewed' }), 'the Review row\'s checkbox Mark reviewed');
+  // D-3326: the control is the button on the Note tab's title line, no longer the Properties tab's row
+  const onNote = (name: string) => panelOf(page, 'note').getByRole('checkbox', { name, exact: true });
+  const box = await must(onNote('Mark reviewed'), 'the Note tab\'s checkbox Mark reviewed');
   const r = await rect(box);
   const { hitBox } = await import('./phone-tabs-helpers');
   const h = await hitBox(box);
   assert.ok(r && h.right - h.left >= 47.5 && h.bottom - h.top >= 47.5, 'a 48 × 48 hit area');
+  await tapTab(page, 'properties');
   const keys = await propsList(page).locator(':scope > li').evaluateAll((ls) => ls.map((l) => l.getAttribute('data-row')));
   // Slice NH (note-header.md FR-TYP-08 AC-18): no Created row follows it any more
-  assert.ok(keys.includes('source') && keys.indexOf('review') === keys.indexOf('source') + 1 && !keys.includes('created'), `Review sits right after Source, with no Created row (${keys.join()})`);
+  assert.ok(keys.includes('source') && !keys.includes('review') && !keys.includes('created'), `no Review and no Created row (${keys.join()})`);
+  await tapTab(page, 'note');
   await box.click();
   await sleep(1300);
   const w = await writesOf(core);
   assert.equal(w.length, 1, 'one note_write');
   assert.match((await core.files())[nfc(T.q1)] ?? '', /^review: reviewed$/m, 'review: reviewed');
-  await must(propRow(page, 'review').getByRole('checkbox', { name: 'Reviewed' }), 'the checkbox becomes Reviewed');
-  await propRow(page, 'review').getByRole('checkbox', { name: 'Reviewed' }).click();
+  await must(onNote('Reviewed'), 'the checkbox becomes Reviewed');
+  await onNote('Reviewed').click();
   await sleep(1300);
   assert.match((await core.files())[nfc(T.q1)] ?? '', /^review: unreviewed$/m, 'unchecking writes review: unreviewed');
   await page.close();
-  // a Daily Note with a file has the row; Cíl has none
+  // a Daily Note with a file has the button; Cíl has none
   const d = await phonePage(browser);
   await startTabs(d, { fixture: 'links', route: 'daily/2026-10-07' });
   await needTabs(d, 'the day');
-  await tapTab(d, 'properties');
-  await must(propRow(d, 'review'), 'the Daily Note has the Review row');
+  const dayBox = panelOf(d, 'note').getByRole('checkbox', { name: /^(Mark reviewed|Reviewed)$/ });
+  await must(dayBox, 'the Daily Note has the review button');
   await openNote(d, 'Cíl');
+  await eventually(() => dayBox.count(), (n) => n === 0, 2000);
+  assert.equal(await dayBox.count(), 0, 'Cíl has no review button');
   await tapTab(d, 'properties');
   await must(propsList(d), 'Cíl\'s list');
   assert.equal(await propRow(d, 'review').count(), 0, 'Cíl has no Review row');
