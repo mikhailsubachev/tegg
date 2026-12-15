@@ -4,6 +4,7 @@
 // makes the column the only sort level, ⇧-click adds or flips a level (markers `↑²`, `aria-sort` on the first level only),
 // a header drag reorders `columns` (Title stays first), and the resize handles keep widths per query, shared by every
 // table of that query (machine-local).
+import { attrName } from '../types/optional';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import type { QueryDefDto, QueryRowDto } from '../ipc/queries';
@@ -15,7 +16,7 @@ import { HeaderCell } from '../tables/HeaderCell';
 import { WIDTH, useColumnWidths, type WidthScope } from '../tables/widths';
 import { TypeCell } from '../types/cell';
 import type { Grouped } from './Grouped';
-import { columnChoices, UNIVERSAL } from './model';
+import { labelOfKey, shownColumns } from './model';
 import { queryNav } from './nav';
 import { levels, markers } from './sort';
 import { isPhone } from '../phone/layout';
@@ -66,15 +67,14 @@ export function ResultsTable({ def: fileDef, rows, types, typeOf, typeName, titl
   const mixed = def.types.length !== 1;
   const cols: Col[] = useMemo(() => {
     const out: Col[] = [{ key: 'title', label: t('typePage.title'), userNamed: false, sortable: true }];
-    const choices = new Set(columnChoices(def, types));
+    const choices = shownColumns(def, types);
     for (const k0 of def.columns) {
       const k = nfc(k0);
       if (!choices.has(k) || out.some((c) => c.key === k)) continue; // unknown keys are kept in the file, not shown
       if (k === 'type') { out.push({ key: k, label: t('ts.type'), userNamed: false, sortable: false }); continue; }
       const a = one?.attributes.find((x) => nfc(x.key) === k);
-      if (a) { out.push({ key: k, label: a.name, userNamed: true, sortable: a.type !== 'date-range', attr: a }); continue; }
-      const u = UNIVERSAL.find((x) => x.key === k);
-      out.push({ key: k, label: k === 'modified' ? t('typePage.modified') : t(u?.label ?? k), userNamed: false, sortable: true });
+      if (a) { out.push({ key: k, label: attrName(a), userNamed: true, sortable: a.type !== 'date-range', attr: a }); continue; }
+      out.push({ key: k, label: k === 'modified' ? t('typePage.modified') : t(labelOfKey(k) ?? k), userNamed: false, sortable: true });
     }
     return out;
   }, [def, types, one]);

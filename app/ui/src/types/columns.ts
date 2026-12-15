@@ -6,13 +6,13 @@ import type { TypeDto } from '../ipc/types';
 /** The open type page's handler for the palette commands `Choose columns…` and `Reset column widths` (D-1249). */
 export const columnsRequest: { current: ((what: 'choose' | 'reset') => void) | null } = { current: null };
 
-export const UNIVERSAL_COLUMNS = ['tags', 'source', 'aliases', 'review', 'created', 'modified'] as const;
+export const UNIVERSAL_COLUMNS = ['tags', 'review', 'created', 'modified'] as const;
 /** The universal keys a preview fallback shows (D-260: Modified is appended, Review isn't shown there). */
-const FALLBACK_UNIVERSAL = ['tags', 'source', 'aliases', 'created'];
+const FALLBACK_UNIVERSAL = ['tags', 'created'];
 
 const nfc = (s: string) => s.normalize('NFC');
 
-/** R130 menu choices in order (Title excluded): attributes in schema order, then the universal keys; `review` only
+/** R130 menu choices in order (Title excluded): the type's properties in order, then the universal keys; `review` only
  *  when the workflow is on or locked (D-1242). */
 export function columnChoices(type: TypeDto): string[] {
   const review = type.review === 'on' || type.review === 'locked';

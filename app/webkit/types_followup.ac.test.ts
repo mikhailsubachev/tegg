@@ -79,9 +79,9 @@ test('fr_typ_01_ac10_create_type_from_an_undefined_value', async ({ page }) => {
   assert.ok(entries.some(([l, n]) => l === 'Recepty' && n === 1), `sidebar entry Recepty 1 within 1 s (after ${Date.now() - t0} ms): ${JSON.stringify(entries)}`);
   assert.ok(!entries.some(([l]) => l === 'recept'), 'the "no definition" entry is gone');
   await openNoteByTitle(page, 'Svíčková');
-  const region = await must(props(page), 'Properties');
-  const editable = region.locator('input:not([disabled]):not([readonly]), [contenteditable="true"], [role="combobox"]:not([aria-disabled="true"])');
-  assert.ok(await seen(editable.first(), 2000), 'Svíčková shows the editable panel (FR-EDT-07)');
+  // A new type has no properties (AR-07 AC-14, D-3312): the note shows its type and the tags row.
+  await must(main(page).locator('a.type-chip').filter({ hasText: /^Recept$/ }), 'Svíčková shows its type Recept', 2000);
+  await must(main(page).locator('[data-note-tags]').getByRole('button', { name: 'Add tags', exact: true }), 'and Add tags under the title');
 });
 
 test('fr_typ_01_ac10_cancel_esc_and_close_write_nothing', async ({ page }) => {

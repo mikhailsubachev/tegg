@@ -2,7 +2,9 @@
 // the new-object footer. R139's attribute list and operators, the run-time validity of a row (as the core's evaluator
 // reads it, §1.6), the columns rules of FR-QRY-05 AC-3…AC-5 (AP-1294), the footer's pre-filled values (D-1439) and the
 // Limit field (1…1000). No IPC, no DOM.
+import { OPTIONAL_KEYS, optionalState } from '@tegg/schema';
 import { columnChoices as typeColumnChoices } from '../types/columns';
+import { attrName, isPlainOptional } from '../types/optional';
 import type { TypeDto } from '../ipc/types';
 import type { BrokenReason, FilterItemDto, QueryDefDto, QueryOp } from '../ipc/queries';
 
@@ -21,9 +23,15 @@ export const UNIVERSAL: { key: string; kind: QueryKind; label: string }[] = [
   { key: 'created', kind: 'datetime', label: 'attr.created' },
   { key: 'modified', kind: 'datetime', label: 'attr.modified' },
   { key: 'review', kind: 'review', label: 'attr.review' },
-  { key: 'source', kind: 'relation', label: 'attr.source' },
-  { key: 'aliases', kind: 'text', label: 'attr.aliases' },
 ];
+/** Aliases and Source are properties of the type (D-3312), read in their own kinds; a saved query over several types that
+ *  uses one keeps working (D-3313). */
+const OPTIONAL: { key: string; kind: QueryKind; label: string }[] = [
+  { key: 'aliases', kind: 'text', label: 'attr.aliases' },
+  { key: 'source', kind: 'relation', label: 'attr.source' },
+];
+/** The catalog label of a key that isn't named by a type (null: none). */
+export const labelOfKey = (key: string): string | null => [...UNIVERSAL, ...OPTIONAL].find((x) => x.key === key)?.label ?? null;
 export const LINK_KEYS: { key: 'links_to' | 'linked_from'; label: string }[] = [
   { key: 'links_to', label: 'query.editor.linksTo' },
   { key: 'linked_from', label: 'query.editor.linkedFrom' },
@@ -55,6 +63,12 @@ function attrOf(type: TypeDto | undefined, key: string): AttrItem | 'unsupported
   const k = nfc(key);
   const u = UNIVERSAL.find((x) => x.key === k);
   if (u) return { key: u.key, kind: u.kind, label: u.label, userNamed: false, options: [], to: null };
+  const o = OPTIONAL.find((x) => x.key === k);
+  const own = (type?.attributes ?? []).find((a) => nfc(a.key) === k);
+  if (o && (!own || isPlainOptional(own))) {
+    // Without it the type says so; the several types of a saved query still read it (`absentEverywhere`).
+    return { key: o.key, kind: o.kind, label: own ? attrName(own) : o.label, userNamed: !!own, options: [], to: null };
+  }
   if (!type) return null;
   for (const a of type.attributes ?? []) {
     const ak = nfc(a.key);
@@ -68,7 +82,12 @@ function attrOf(type: TypeDto | undefined, key: string): AttrItem | 'unsupported
   return null;
 }
 
-/** The chosen types' shared attributes (same key and kind), in the first type's schema order. */
+/** Aliases or Source with every chosen type without it: not a property of the query's types (R139). */
+const absentEverywhere = (chosen: (TypeDto | undefined)[], key: string): boolean =>
+  OPTIONAL_KEYS.includes(key) && chosen.length > 0 && chosen.every((t) => !!t && optionalState(t, key) === 'absent');
+
+/** The chosen types' shared attributes (same key and kind), in the first type's schema order; Aliases and Source for one
+ *  type only (D-3313). */
 function sharedAttributes(types: TypeDto[], chosen: string[]): AttrItem[] {
   const ts = chosen.map((c) => types.find((t) => nfc(t.key) === nfc(c)));
   if (!ts.length || ts.some((t) => !t)) return [];
@@ -76,6 +95,7 @@ function sharedAttributes(types: TypeDto[], chosen: string[]): AttrItem[] {
   for (const a of ts[0]!.attributes ?? []) {
     const keys = a.type === 'date-range' ? [`${nfc(a.key)}-start`, `${nfc(a.key)}-end`] : [nfc(a.key)];
     for (const key of keys) {
+      if (ts.length > 1 && OPTIONAL_KEYS.includes(key)) continue;
       const first = attrOf(ts[0], key);
       if (!first || first === 'unsupported') continue;
       const all = ts.every((t) => { const x = attrOf(t, key); return x && x !== 'unsupported' && x.kind === first.kind; });
@@ -105,6 +125,7 @@ export function attributeOf(types: TypeDto[], chosen: string[], key: string): At
   const k = nfc(key);
   if (k === 'links_to' || k === 'linked_from') return { key: k, kind: 'links', label: LINK_KEYS.find((l) => l.key === k)!.label, userNamed: false, options: [], to: null };
   if (!chosen.length) { const u = attrOf(undefined, k); return u && u !== 'unsupported' ? u : null; }
+  if (absentEverywhere(chosen.map((c) => types.find((t) => nfc(t.key) === nfc(c))), k)) return null;
   let first: AttrItem | null = null;
   for (const c of chosen) {
     const a = attrOf(types.find((t) => nfc(t.key) === nfc(c)), k);
@@ -146,6 +167,7 @@ export function isValidRow(row: FilterItemDto, chosenTypes: TypeDto[]): BrokenRe
     if (!u) return 'notAttribute';
     info = u as AttrItem;
   } else {
+    if (absentEverywhere(chosenTypes, key)) return 'notAttribute';
     for (const t of chosenTypes) {
       const a = attrOf(t, key);
       if (!a) return 'notAttribute';
@@ -190,8 +212,8 @@ export function isValidRow(row: FilterItemDto, chosenTypes: TypeDto[]): BrokenRe
 }
 
 /** Column keys every object has (the mixed table's choices, AP-1294), `type` first. */
-const MIXED_KEYS = ['type', 'tags', 'source', 'aliases', 'created', 'modified'];
-const UNIVERSAL_COLUMN = new Set(['title', 'type', 'tags', 'source', 'aliases', 'review', 'created', 'modified']);
+const MIXED_KEYS = ['type', 'tags', 'created', 'modified'];
+const UNIVERSAL_COLUMN = new Set(['title', 'type', 'tags', 'review', 'created', 'modified']);
 
 /** FR-QRY-05 AC-5: one type → several (or all): the universal keys stay in order and `type` is appended; several → one
  *  and mixed → mixed: unchanged. */
@@ -211,6 +233,11 @@ export function columnChoices(def: QueryDefDto, types: TypeDto[]): string[] {
     if (t) return ['title', ...typeColumnChoices(t)];
   }
   return ['title', ...MIXED_KEYS];
+}
+
+/** The keys a table shows of `def.columns`: the choices, and over several types a saved Aliases or Source (D-3313). */
+export function shownColumns(def: QueryDefDto, types: TypeDto[]): Set<string> {
+  return new Set([...columnChoices(def, types), ...(def.types.length === 1 ? [] : OPTIONAL_KEYS)]);
 }
 
 /** The `columns` list to write for a toggle: a checked key is appended, an unchecked one removed. */
@@ -236,7 +263,7 @@ export function prefill(def: QueryDefDto, host: string | null, types?: TypeDto[]
   for (const f of top) {
     const key = nfc(f.key);
     if (f.op !== 'is' || typeof f.value !== 'string' || f.value === 'this') continue;
-    if (key === 'links_to' || key === 'linked_from' || UNIVERSAL.some((u) => u.key === key)) continue;
+    if (key === 'links_to' || key === 'linked_from' || (labelOfKey(key) !== null && !(OPTIONAL.some((x) => x.key === key) && t))) continue;
     if (t) {
       const a = t.attributes.find((x) => nfc(x.key) === key);
       if (!a || a.type !== 'select') continue;

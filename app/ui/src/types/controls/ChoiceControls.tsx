@@ -5,6 +5,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { t } from '../../i18n/catalog';
 import { pushLayer } from '../../phone/back';
 import { isPhone } from '../../phone/layout';
+import { Sheet } from '../../phone/Sheet';
 import { Icon } from '../../shell/Icon';
 import { rawText } from '../util';
 import { EmptyMark, WarnIcon, joinDesc, type Value } from './common';
@@ -63,6 +64,48 @@ export function OptionsPopup({ label, anchor, choices, current, onChoose, onClos
   );
 }
 
+/** Slice NH (note-header §1.4, FR-EDT-07 AC-32; D-3302): the same options as a bottom sheet named after the property. */
+function OptionsSheet({ title, label, anchor, choices, current, onChoose, onClose }: {
+  title: string;
+  label: string;
+  anchor: HTMLElement | null;
+  choices: (Choice & { clear?: boolean })[];
+  current?: string | null;
+  onChoose: (c: Choice & { clear?: boolean }) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const base = `opt-${useId().replace(/:/g, '')}`;
+  const cur = current?.normalize('NFC') ?? null;
+  const is = (c: Choice & { clear?: boolean }) => !c.clear && cur !== null && c.value === cur;
+  /** The row the arrow keys are on (a hardware keyboard); -1 until one is pressed. */
+  const [sel, setSel] = useState(-1);
+  useEffect(() => { ref.current?.focus(); }, []);
+  useEffect(() => { ref.current?.children[sel]?.scrollIntoView({ block: 'nearest' }); }, [sel]);
+  const step = (d: 1 | -1) => setSel((s) => {
+    const from = s >= 0 ? s : choices.findIndex(is);
+    return from < 0 ? (d === 1 ? 0 : choices.length - 1) : (from + d + choices.length) % Math.max(1, choices.length);
+  });
+  return (
+    <Sheet title={title} userTitle opener={anchor} onClose={onClose}>
+      {choices.length === 0 && <p className="options-none">{t('panel.allChosen')}</p>}
+      <div ref={ref} role="listbox" aria-label={label} tabIndex={-1} className="options-sheet" aria-activedescendant={sel >= 0 ? `${base}-${sel}` : undefined}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); step(e.key === 'ArrowDown' ? 1 : -1); }
+          else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); const c = choices[sel >= 0 ? sel : choices.findIndex(is)]; if (c) onChoose(c); }
+        }}>
+        {choices.map((c, i) => (
+          <div key={c.clear ? 'clear' : c.value} id={`${base}-${i}`} role="option" aria-selected={is(c)} className={`option${i === sel ? ' selected' : ''}${c.clear ? ' clear-option' : ''}`} onClick={() => onChoose(c)}>
+            {!c.clear && <span className="option-dot" aria-hidden="true" style={{ background: c.color ? `var(--type-${c.color})` : 'var(--muted)' }} />}
+            <span className="option-text" data-user-content={c.clear ? undefined : ''}>{c.label}</span>
+            {is(c) && <Icon name="check" size={18} />}
+          </div>
+        ))}
+      </div>
+    </Sheet>
+  );
+}
+
 export function CheckboxControl({ name, desc, raw, invalid, disabled, onValue, inputRef }: {
   name: string; desc?: string; raw: unknown; invalid?: boolean; disabled?: boolean;
   onValue: (v: Value) => boolean | void; inputRef?: (el: HTMLElement | null) => void;
@@ -97,7 +140,11 @@ export function SelectControl({ name, desc, raw, choices, invalid, disabled, onV
         <Icon name="chevron-down" size={12} />
       </button>
       {invalid && <WarnIcon />}
-      {open && (
+      {open && isPhone() && (
+        <OptionsSheet title={name} label={t('panel.options', { name })} anchor={btn.current} choices={all} current={cur} onClose={() => setOpen(false)}
+          onChoose={(c) => { setOpen(false); onValue(c.clear ? null : c.value); }} />
+      )}
+      {open && !isPhone() && (
         <OptionsPopup label={t('panel.options', { name })} anchor={btn.current} choices={all} current={cur}
           onClose={(refocus) => { setOpen(false); if (refocus) btn.current?.focus(); }}
           onChoose={(c) => { setOpen(false); btn.current?.focus(); onValue(c.clear ? null : c.value); }} />
@@ -142,7 +189,11 @@ export function MultiSelectControl({ name, desc, raw, choices, invalidItems, dis
           <Icon name="plus" size={12} />
         </button>
       )}
-      {open && (
+      {open && isPhone() && (
+        <OptionsSheet title={name} label={t('panel.options', { name })} anchor={add.current} choices={left} onClose={() => setOpen(false)}
+          onChoose={(c) => { setOpen(false); onValue([...list, c.value]); }} />
+      )}
+      {open && !isPhone() && (
         <OptionsPopup label={t('panel.options', { name })} anchor={add.current} choices={left}
           onClose={(refocus) => { setOpen(false); if (refocus) add.current?.focus(); }}
           onChoose={(c) => { setOpen(false); add.current?.focus(); onValue([...list, c.value]); }} />

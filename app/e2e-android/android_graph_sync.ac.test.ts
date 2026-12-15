@@ -81,13 +81,13 @@ test('fr_syn_06_ac65_graph_on_the_phone_writes_nothing', async () => {
   sh('input keyevent KEYCODE_BACK');
   await sleep(600);
   assert.equal(writesUi(), u1, 'taps, zooms, sheets, Center graph here and Open write no ui-state.json');
-  // background and back, then a cold start on inbox (the last note's graph)
+  // background and back, then a cold start on the note and its graph (slice AND-6: no last note's graph, D-3041)
   home();
   await sleep(1500);
   resume(TEST_ID);
   await sleep(1500);
   forceStop(TEST_ID);
-  writeTestEnv(TEST_ID, { TEGG_VAULT: vault, TEGG_IPC_LOG: ipcLogPath(), TEGG_ROUTE: 'inbox' });
+  writeTestEnv(TEST_ID, { TEGG_VAULT: vault, TEGG_IPC_LOG: ipcLogPath(), TEGG_ROUTE: `note/${P.plan}` });
   start(TEST_ID, { cold: true, wait: true });
   const c = await webview(TEST_ID);
   views.push(c);

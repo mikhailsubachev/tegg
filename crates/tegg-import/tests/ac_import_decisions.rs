@@ -52,7 +52,7 @@ fn fr_imp_15_ac3_date_beside_deadline_is_kept_as_date_text() {
     );
     let yml = some!(read_text(&run.root, ".tegg/types/task.yml"), "task.yml");
     assert!(!type_attrs(&yml).iter().any(|(k, _)| k == "date-text" || k == "date"), "`date-text` is undeclared: task.yml has no such attribute");
-    assert_eq!(read_bytes(&run.root, ".tegg/types/task.yml"), read_bytes(&repo_root().join("tests/fixtures/vaults/new-empty/.tegg"), "types/task.yml"), "task.yml is unchanged by it");
+    assert_eq!(read_bytes(&run.root, ".tegg/types/task.yml"), read_bytes(&repo_root().join("tests/fixtures/vaults/new-vault/.tegg"), "types/task.yml"), "task.yml is unchanged by it");
     // A Task with only one of the two dates gets no `date-text`.
     for other in ["Tasks/Prepare budget review.md", "Tasks/Write report.md", "Tasks/Call the plumber.md"] {
         let t = some!(read_text(&run.root, other), other);
@@ -75,7 +75,7 @@ fn fr_imp_15_ac3_date_text_keeps_a_value_that_is_no_date() {
         attr_rows(&run, &["date"]).contains(&("Task".to_string(), "date".to_string(), AttrChange::Renamed { key: "date-text".into(), reason: KeyReason::KeyTaken })),
         "the rename is reported"
     );
-    assert_eq!(read_bytes(&run.root, ".tegg/types/task.yml"), read_bytes(&repo_root().join("tests/fixtures/vaults/new-empty/.tegg"), "types/task.yml"), "task.yml is unchanged");
+    assert_eq!(read_bytes(&run.root, ".tegg/types/task.yml"), read_bytes(&repo_root().join("tests/fixtures/vaults/new-vault/.tegg"), "types/task.yml"), "task.yml is unchanged");
 }
 
 #[test]

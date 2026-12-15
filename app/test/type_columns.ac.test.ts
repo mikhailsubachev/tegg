@@ -64,12 +64,12 @@ test('fr_typ_09_ac18_effective_columns_come_from_columns_else_the_preview_fallba
 
 test('fr_typ_09_ac19_column_choices_follow_r130', async () => {
   const m = await model();
-  assert.deepEqual([...(m.UNIVERSAL_COLUMNS ?? [])], ['tags', 'source', 'aliases', 'review', 'created', 'modified'], 'UNIVERSAL_COLUMNS (§3)');
-  assert.deepEqual(m.columnChoices(dto('schůzka')), ['datum', 'začátek', 'účastníci', 'projekt', 'místo', 'tags', 'source', 'aliases', 'created', 'modified'],
-    'schůzka (review off): attributes in schema order, then Tags, Source, Aliases, Created, Modified; no Review');
-  assert.deepEqual(m.columnChoices(dto('nápad')), ['hodnocení', 'tags', 'source', 'aliases', 'review', 'created', 'modified'], 'nápad (review on): Review between Aliases and Created');
+  assert.deepEqual([...(m.UNIVERSAL_COLUMNS ?? [])], ['tags', 'review', 'created', 'modified'], 'UNIVERSAL_COLUMNS (§3)');
+  assert.deepEqual(m.columnChoices(dto('schůzka')), ['datum', 'začátek', 'účastníci', 'projekt', 'místo', 'aliases', 'source', 'tags', 'created', 'modified'],
+    'schůzka (review off): attributes in schema order, Aliases and Source last among them, then Tags, Created, Modified; no Review');
+  assert.deepEqual(m.columnChoices(dto('nápad')), ['hodnocení', 'aliases', 'source', 'tags', 'review', 'created', 'modified'], 'nápad (review on): Review between Tags and Created');
   assert.ok((m.columnChoices(dto('quick-note')) as string[]).includes('review'), 'quick-note (locked): Review listed');
-  assert.deepEqual(m.columnChoices(dto('task')), ['status', 'priority', 'due', 'completed', 'recurrence', 'tags', 'source', 'aliases', 'created', 'modified'],
+  assert.deepEqual(m.columnChoices(dto('task')), ['status', 'priority', 'due', 'completed', 'recurrence', 'aliases', 'source', 'tags', 'created', 'modified'],
     'task: the built-in attributes in schema order');
   for (const k of ['title', 'description', 'id', 'type', 'icon', 'cover', 'previous', 'file', 'import-id', 'captured']) {
     assert.ok(!(m.columnChoices(dto('schůzka')) as string[]).includes(k), `${k} is not a choice (AP-1140)`);
@@ -106,7 +106,7 @@ test('fr_typ_09_ac21_checking_every_item_has_no_limit', async () => {
     writes++;
   }
   assert.equal(writes, 9, 'nine unchecked items in menu order');
-  assert.deepEqual(t.columns, ['stav', 'období', 'modified', 'rozpočet', 'aktivní', 'oblasti', 'web', 'poznámka', 'tags', 'source', 'aliases', 'created'], '12 columns, no limit');
+  assert.deepEqual(t.columns, ['stav', 'období', 'modified', 'rozpočet', 'aktivní', 'oblasti', 'web', 'poznámka', 'aliases', 'source', 'tags', 'created'], '12 columns, no limit');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-TYP-09 AC-22

@@ -12,7 +12,7 @@ import { Icon } from '../shell/Icon';
 import { usePopupPlacement } from '../shell/usePopupPlacement';
 import { announceQuery, editorClosed, queryAlert, useEditorRequest, type EditorRequest } from './editorHost';
 import { queryEnv, nowIso } from './env';
-import { FLAG_OPS, UNIVERSAL, attributeGroups, attributeOf, columnsAfterTypes, defEquals, isValidRow, operatorsFor, parseLimit, type AttrItem } from './model';
+import { FLAG_OPS, attributeGroups, attributeOf, columnsAfterTypes, defEquals, isValidRow, operatorsFor, parseLimit, type AttrItem } from './model';
 import { Chooser, type ListOption } from './Listbox';
 import { doneLaneOffered, stateOps } from '../views/model';
 import { sortKeyName } from './SortPopover';
@@ -418,8 +418,7 @@ function QueryEditor({ req, types }: { req: EditorRequest; types: TypeDefDto[] }
 /** An attribute of some type (a broken row still shows its own name and operators). */
 function anyAttr(types: TypeDefDto[], key: string): AttrItem | null {
   for (const ty of types) { const a = attributeOf(types, [ty.key], key); if (a) return a; }
-  const u = UNIVERSAL.find((x) => x.key === key);
-  return u ? { key: u.key, kind: u.kind, label: u.label, userNamed: false, options: [], to: null } : null;
+  return attributeOf(types, [], key);
 }
 
 const LIST_OPS = new Set(['is_any_of', 'has_any_of', 'has_all_of', 'has_none_of']);

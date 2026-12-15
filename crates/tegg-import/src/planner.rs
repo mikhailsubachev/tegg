@@ -413,6 +413,15 @@ fn attr_def(key: &str, name: &str, kind: AttrType) -> AttrDef {
     AttrDef { key: key.to_string(), name: name.to_string(), r#type: kind, default: None, required: false, options: Vec::new(), to: None, multiple: false, description: None, built_in: false, icon: None }
 }
 
+/// `check_attr_key` for an imported attribute: an import maps none to a reserved key, `aliases` and `source` included,
+/// also where the type is without them (note-header.md §3.5).
+fn check_import_key(key: &str, def: &TypeFile, kind: &AttrType) -> Result<(), RuleError> {
+    if tegg_schema::OPTIONAL_KEYS.contains(&tegg_format::nfc(key.trim()).to_lowercase().as_str()) {
+        return Err(RuleError::ReservedKey { key: key.to_string() });
+    }
+    tegg_schema::check_attr_key(key, def, kind)
+}
+
 /// §4.1 "Key of a new attribute": the final key of a default name, with the reason when it differs.
 fn default_key(name: &str, def: &TypeFile, kind: &AttrType, reserved: &BTreeSet<String>) -> (String, Option<KeyReason>) {
     let mut probe = def.clone();
@@ -421,7 +430,7 @@ fn default_key(name: &str, def: &TypeFile, kind: &AttrType, reserved: &BTreeSet<
     let mut reason = None;
     let mut base: Option<String> = None;
     for round in 0..10_000 {
-        match tegg_schema::check_attr_key(&key, &probe, kind) {
+        match check_import_key(&key, &probe, kind) {
             Ok(()) => break,
             Err(RuleError::AttrKeyInvalid) | Err(RuleError::Empty { .. }) if base.is_none() && round < 3 => {
                 let derived = tegg_schema::derive_attr_key(&key);
@@ -507,6 +516,8 @@ fn plan_attrs(source_type: &str, target: Option<&str>, given: Option<&TypeMappin
         } else {
             match g.and_then(|g| g.to.as_ref()) {
                 Some(AttrTarget::Drop) => Pick::Drop,
+                // Contract §3.5: the export's own aliases and source go there (D-2811), never another property.
+                Some(AttrTarget::Existing { key: k }) if tegg_schema::OPTIONAL_KEYS.contains(&k.as_str()) => return bad(MappingReason::ReservedKey),
                 Some(AttrTarget::Existing { key: k }) => {
                     let Some(attr) = def.attributes.iter().find(|a| a.key == *k) else { return bad(MappingReason::UnknownTargetAttribute) };
                     if !mapping::fits(attr, &values, ctx.zone) || (attr.r#type != AttrType::Text && attr.r#type != AttrType::LongText && values.iter().any(|v| matches!(v, Val::Nested))) {
@@ -576,7 +587,7 @@ fn plan_attrs(source_type: &str, target: Option<&str>, given: Option<&TypeMappin
         let cand = candidate_key(name);
         let kind = kind.clone().or_else(|| mapping::infer(&values_of(key), ctx.zone).map(|k| k.0)).unwrap_or(AttrType::Text);
         let defaults = keys.iter().zip(&picks).any(|(k, p)| k != key && matches!(p, Pick::New { name: other, given: false, .. } if candidate_key(other) == cand));
-        match tegg_schema::check_attr_key(&cand, def, &kind) {
+        match check_import_key(&cand, def, &kind) {
             Ok(()) if !defaults => {}
             Err(RuleError::RangeCollision) => return Err(invalid(source_type, Some(key), MappingReason::RangeCollision)),
             Err(RuleError::ReservedKey { .. }) => return Err(invalid(source_type, Some(key), MappingReason::ReservedKey)),

@@ -6,16 +6,18 @@
 
 use tegg_format::nfc;
 
+use crate::optional::has_property;
 use crate::{AttrType, Parsed, Readability, TypeFile, SYSTEM_KEYS};
 
-/// R209: the built-in keys a card list may hold besides attribute keys, in the order `Add property` offers them.
-pub const CARD_BUILT_INS: [&str; 7] = ["tags", "body", "description", "source", "aliases", "created", "modified"];
+/// R209: the built-in keys a card list may hold besides the type's properties, in the order `Add property` offers them.
+/// Aliases and Source are properties of the type (D-3312).
+pub const CARD_BUILT_INS: [&str; 5] = ["tags", "body", "description", "created", "modified"];
 /// R210: undefined types, invalid type files.
 pub const CARD_FALLBACK: [&str; 3] = ["tags", "body", "modified"];
 /// R210: Tag's card is fixed whatever its file says (contract §15 item 3).
 const TAG_CARD: [&str; 2] = ["body", "modified"];
 /// R210: the built-in keys a user type's `preview` may add to its default card (`modified` closes the list).
-const PREVIEW_BUILT_INS: [&str; 4] = ["tags", "source", "aliases", "created"];
+const PREVIEW_BUILT_INS: [&str; 2] = ["tags", "created"];
 
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CardList {
@@ -57,7 +59,7 @@ pub fn default_card(def: &TypeFile) -> Vec<String> {
     }
     let mut out: Vec<String> = strings(&["tags", "body"]);
     for p in def.preview.iter().map(|p| nfc(p)) {
-        let known = def.attributes.iter().any(|a| nfc(&a.key) == p) || PREVIEW_BUILT_INS.contains(&p.as_str());
+        let known = has_property(def, &p) || PREVIEW_BUILT_INS.contains(&p.as_str());
         if known && !out.contains(&p) {
             out.push(p);
         }
@@ -85,6 +87,9 @@ fn entry(def: &TypeFile, e: &str) -> Entry {
     }
     if let Some(a) = def.attributes.iter().find(|a| nfc(&a.key) == n) {
         return if a.r#type == AttrType::File { Entry::Skipped } else { Entry::Attribute(nfc(&a.key)) };
+    }
+    if has_property(def, &n) {
+        return Entry::Attribute(n);
     }
     if CARD_BUILT_INS.contains(&n.as_str()) {
         return Entry::BuiltIn(n);

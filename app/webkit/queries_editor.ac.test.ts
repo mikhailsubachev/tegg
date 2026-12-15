@@ -72,7 +72,7 @@ test('fr_qry_01_ac2_attribute_list_by_types', async ({ page }) => {
   const groups = await lb.getByRole('group').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label') ?? ''));
   assert.deepEqual(groups, ['Links', 'Every object', 'Task'], 'groups Links, Every object, Task');
   const opts = (await lb.getByRole('option').allInnerTexts()).map((t) => t.split('\n')[0].trim());
-  assert.deepEqual(opts, ['Links to', 'Linked from', 'Title', 'Tags', 'Created', 'Modified', 'Review', 'Source', 'Aliases', 'Status', 'Priority', 'Due date', 'Completed'], 'R139\'s list for Task');
+  assert.deepEqual(opts, ['Links to', 'Linked from', 'Title', 'Tags', 'Created', 'Modified', 'Review', 'Status', 'Priority', 'Due date', 'Completed', 'Aliases', 'Source'], 'R139\'s list for Task');
   await page.keyboard.type('pri');
   const left = (await lb.getByRole('option').allInnerTexts()).map((t) => t.split('\n')[0].trim());
   assert.deepEqual(left, ['Priority'], 'typing `pri` leaves Priority');

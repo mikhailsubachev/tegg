@@ -321,6 +321,8 @@ pub struct TypeDto {
     pub embed_raw: Option<String>,
     pub template: Option<String>,
     pub attributes: Vec<AttributeDto>,
+    /// D-3305: the type file's `removed:` entries.
+    pub removed: Vec<String>,
     /// Slice Q2 (v1-views §2, R184): the type file's `views:` names as written (NFC); null when the key is absent or
     /// unreadable.
     pub views: Option<Vec<String>>,

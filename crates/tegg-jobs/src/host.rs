@@ -203,9 +203,10 @@ pub trait Host: Send + Sync {
     /// The type definitions changed on disk (a type file trashed or restored by a job): the core re-reads them.
     fn types_changed(&self) {}
     /// Removes the item `key` and its `preview` entry from the type file of `r#type` (as `type_patch` does), checked
-    /// against `base` (the version read at planning). Returns the type file's new version. A host without type files
+    /// against `base` (the version read at planning; `None`: a system type without a file, which is created from the
+    /// built-in text, FR-TYP-04 AC-12). Returns the type file's new version. A host without type files
     /// can't remove one.
-    fn remove_property(&self, r#type: &str, key: &str, base: &FileVersion) -> Result<FileVersion, WriteError> {
+    fn remove_property(&self, r#type: &str, key: &str, base: Option<&FileVersion>) -> Result<FileVersion, WriteError> {
         let _ = (r#type, key, base);
         Err(WriteError::Io("this host has no type files".into()))
     }

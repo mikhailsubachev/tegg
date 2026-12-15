@@ -9,6 +9,7 @@ color: orange
 description: Books you read or want to read.
 review: false
 preview: [author, status]
+removed: [aliases, source]
 template: _templates/Book/Book.md
 attributes:
   - key: author

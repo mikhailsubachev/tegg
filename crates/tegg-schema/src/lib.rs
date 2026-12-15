@@ -14,6 +14,8 @@ mod views;
 pub use views::{relink_view_lane_orders, rename_view, views_source};
 // Slice OC (docs/contracts/v1-cards.md §2.2, §2.4): the card list and the Lucide icon names.
 pub mod card;
+mod optional;
+pub use optional::{effective_attributes, new_vault_file, optional_state, OptionalState, OPTIONAL_KEYS};
 pub use card::{card_list, card_list_undefined, default_card, CardList, CARD_BUILT_INS, CARD_FALLBACK};
 pub mod icons;
 pub use tegg_format::usage::{GroupPer, UsageGroupBy, UsageLanes, UsageOrder, UsageSort, UsageValue, UsageView};
@@ -172,6 +174,8 @@ pub struct TypeFile {
     pub preview: Vec<String>,
     /// Properties not shown among the attribute panel's rows on this type's objects (FR-TYP-17, D-316).
     pub hidden: Vec<String>,
+    /// Aliases and Source the type doesn't have (D-3312, note-header contract §3.1), as read: other entries are kept.
+    pub removed: Vec<String>,
     /// The type page's columns after Title, as written (D-1240); None = key absent (the page falls back to `preview`).
     pub columns: Option<Vec<String>>,
     /// The type page's view tabs, query names in order (v1-views §1.3, D-1782); None = key absent (or unreadable).
@@ -287,8 +291,9 @@ fn embed_raw(text: &str) -> Option<String> {
 
 pub const SYSTEM_KEYS: [&str; 7] = ["page", "task", "quick-note", "daily-note", "tag", "image", "pdf"];
 
-/// Keys every object has besides its type's attributes; they may be previewed (FR-TYP-11, ms3-shell §14.7).
-pub const UNIVERSAL_KEYS: [&str; 6] = ["tags", "aliases", "source", "review", "created", "modified"];
+/// Keys every object has besides its type's properties; they may be previewed (FR-TYP-11, ms3-shell §14.7). Aliases and
+/// Source are properties of the type (D-3312).
+pub const UNIVERSAL_KEYS: [&str; 4] = ["tags", "review", "created", "modified"];
 
 /// The built-in default file of a system type, byte-equal to `new-empty/.tegg/types/<key>.yml` (D-90, D-99).
 pub fn builtin(key: &str) -> Option<&'static str> {
@@ -339,6 +344,7 @@ fn fallback_def(key: &str) -> TypeFile {
         review: Review::Off,
         preview: Vec::new(),
         hidden: Vec::new(),
+        removed: Vec::new(),
         columns: None,
         views: None,
         card: None,
@@ -471,12 +477,12 @@ fn parse_uncached(key: &str, text: &str) -> Parsed {
             let preview_ignored = def
                 .preview
                 .iter()
-                .filter(|p| !def.attributes.iter().any(|a| &a.key == *p) && !UNIVERSAL_KEYS.contains(&p.as_str()))
+                .filter(|p| !optional::has_property(&def, p) && !UNIVERSAL_KEYS.contains(&p.as_str()))
                 .cloned()
                 .collect();
             let mut columns_ignored: Vec<String> = Vec::new();
             for c in def.columns.iter().flatten().map(|c| nfc(c)) {
-                if c != "title" && !def.attributes.iter().any(|a| a.key == c) && !UNIVERSAL_KEYS.contains(&c.as_str()) && !columns_ignored.contains(&c) {
+                if c != "title" && !optional::has_property(&def, &c) && !UNIVERSAL_KEYS.contains(&c.as_str()) && !columns_ignored.contains(&c) {
                     columns_ignored.push(c);
                 }
             }
@@ -616,6 +622,10 @@ fn read_def(key: &str, text: &str) -> Result<ReadDef, (String, usize)> {
         },
         preview: match top.get("preview") {
             Some(Value::Array(a)) => a.iter().filter_map(scalar_text).collect(),
+            _ => Vec::new(),
+        },
+        removed: match top.get("removed") {
+            Some(Value::Array(a)) if a.iter().all(Value::is_string) => a.iter().filter_map(scalar_text).collect(),
             _ => Vec::new(),
         },
         hidden: match top.get("hidden") {
@@ -812,7 +822,12 @@ pub fn check_attr_key(key: &str, def: &TypeFile, new_type: &AttrType) -> Result<
     if k.trim().is_empty() {
         return Err(RuleError::Empty { field: Field::AttrKey });
     }
-    if tegg_format::RESERVED_KEYS.contains(&k.to_lowercase().as_str()) {
+    // D-3312: Aliases and Source can be added to a type that is without them.
+    let low = k.to_lowercase();
+    if OPTIONAL_KEYS.contains(&low.as_str()) && optional_state(def, &low) != OptionalState::Absent {
+        return Err(RuleError::AttrKeyTaken);
+    }
+    if tegg_format::RESERVED_KEYS.contains(&low.as_str()) && !OPTIONAL_KEYS.contains(&k.as_str()) {
         return Err(RuleError::ReservedKey { key: key.to_string() });
     }
     let valid_chars = k.chars().all(|c| c.is_alphabetic() || c.is_numeric() || c == '-' || c == '_');
@@ -1031,7 +1046,7 @@ fn option_text(o: &OptionDef) -> String {
 
 /// Canonical top-level order (§14.1.4, from the approved fixtures).
 /// v1-cards §2.3 (D-2076): `card` after `preview`.
-const TOP_ORDER: [&str; 17] = ["version", "name", "plural", "system", "folder", "icon", "color", "description", "review", "preview", "card", "hidden", "columns", "views", "embed", "template", "attributes"];
+const TOP_ORDER: [&str; 18] = ["version", "name", "plural", "system", "folder", "icon", "color", "description", "review", "preview", "card", "hidden", "removed", "columns", "views", "embed", "template", "attributes"];
 /// Canonical attribute item order; v1-cards §2.3 (D-2070): `icon` after `type`.
 const ITEM_ORDER: [&str; 10] = ["key", "name", "type", "icon", "default", "required", "options", "to", "multiple", "description"];
 const ITEM_INDENT: usize = 2;
@@ -1054,6 +1069,7 @@ fn render_top(field: &str, def: &TypeFile) -> Option<Vec<String>> {
         }),
         "preview" => one(flow_list(&def.preview)),
         "hidden" => one(flow_list(&def.hidden)), // FR-TYP-17, D-316
+        "removed" => (!def.removed.is_empty()).then(|| vec![format!("{field}: {}", flow_list(&def.removed))]), // D-3305
         "card" => def.card.as_ref().and_then(|c| one(flow_list(c))),       // D-2059
         "columns" => def.columns.as_ref().and_then(|c| one(flow_list(c))), // D-1240
         "views" => def.views.as_ref().and_then(|v| one(flow_list(v))),     // v1-views §1.3, D-1782
@@ -1150,6 +1166,7 @@ pub fn new_type_file_in(name: &str, plural: &str, folder: Option<&str>) -> Strin
         review: Review::Off,
         preview: Vec::new(),
         hidden: Vec::new(),
+        removed: OPTIONAL_KEYS.iter().map(|k| k.to_string()).collect(), // D-3306
         columns: None,
         views: None,
         card: None,
@@ -1280,6 +1297,12 @@ fn patch_inner(key: &str, text: &str, ops: &[TypeOp], ctx: &PatchContext, used: 
     let mut def = parsed.def;
     let (mut lines, final_nl) = split_lines(text);
     let original = lines.clone();
+    // Properties written any other way than one `- ` item each (a one-line list) can't be edited line by line: refused,
+    // never replaced (FR-FMT-07).
+    if ops.iter().any(|o| edits_items(&def, o)) && attr_items(&lines).1.len() != def.attributes.len() {
+        return Err(SchemaError::Invalid);
+    }
+    let all_crlf = original.len() > 1 && original[..original.len() - 1].iter().all(|l| l.ends_with('\r')) && (!final_nl || original.last().is_some_and(|l| l.ends_with('\r')));
     let before = def.clone();
     let system = SYSTEM_KEYS.contains(&key.as_str());
     for op in ops {
@@ -1296,6 +1319,13 @@ fn patch_inner(key: &str, text: &str, ops: &[TypeOp], ctx: &PatchContext, used: 
         let at = leading_comments_end(&lines);
         lines.insert(at, format!("version: {CURRENT_VERSION}"));
     }
+    if all_crlf {
+        // AR-07 AC-14: a file with CRLF line ends keeps them on the lines written now.
+        let n = lines.len() - usize::from(!final_nl);
+        for l in lines[..n].iter_mut().filter(|l| !l.ends_with('\r')) {
+            l.push('\r');
+        }
+    }
     let out = join_lines(&lines, final_nl || original.is_empty());
     if parse(&key, &out).readability != Readability::Ok {
         return Err(SchemaError::Invalid); // never write a file Tegg itself couldn't read
@@ -1303,7 +1333,32 @@ fn patch_inner(key: &str, text: &str, ops: &[TypeOp], ctx: &PatchContext, used: 
     Ok(Some(out))
 }
 
+/// `op` reads or writes the lines of an `attributes` item (removing an implicit Aliases or Source doesn't).
+fn edits_items(def: &TypeFile, op: &TypeOp) -> bool {
+    match op {
+        TypeOp::RemoveAttribute(k) => def.attributes.iter().any(|a| a.key == nfc(k)),
+        TypeOp::AddAttribute(_) | TypeOp::UpdateAttribute { .. } | TypeOp::SetAttributeIcon { .. } | TypeOp::MoveAttribute { .. } => true,
+        TypeOp::SetOptionState { .. } | TypeOp::AddOption { .. } | TypeOp::SetOptionColor { .. } | TypeOp::MoveOption { .. } | TypeOp::RemoveOption { .. } | TypeOp::RenameOption { .. } => true,
+        _ => false,
+    }
+}
+
 fn apply(def: &mut TypeFile, lines: &mut Vec<String>, op: &TypeOp, system: bool, ctx: &PatchContext, used: &[(&str, usize)]) -> Result<(), SchemaError> {
+    // §3.2: the first change to an implicit Aliases or Source writes its item; one that changes nothing writes nothing.
+    if let TypeOp::UpdateAttribute { key, .. } | TypeOp::SetAttributeIcon { key, .. } = op {
+        let key = nfc(key);
+        if OPTIONAL_KEYS.contains(&key.as_str()) && optional_state(def, &key) == OptionalState::Implicit {
+            let item = optional::implicit_def(&key);
+            let (mut d, mut l) = (def.clone(), lines.clone());
+            add_item(&mut l, &item);
+            d.attributes.push(item.clone());
+            apply(&mut d, &mut l, op, system, ctx, used)?;
+            if d.attributes.last() != Some(&item) {
+                (*def, *lines) = (d, l);
+            }
+            return Ok(());
+        }
+    }
     match op {
         TypeOp::SetName(n) => {
             if system {
@@ -1458,12 +1513,20 @@ fn apply(def: &mut TypeFile, lines: &mut Vec<String>, op: &TypeOp, system: bool,
             a.name = nfc(a.name.trim());
             a.built_in = false;
             check_attr_key(&a.key, def, &a.r#type)?;
+            if a.key == "aliases" {
+                // D-3312: always a list of names.
+                a = AttrDef { name: a.name, description: a.description, icon: a.icon, ..optional::implicit_def("aliases") };
+            }
             if a.name.is_empty() {
                 return Err(RuleError::Empty { field: Field::AttrName }.into());
             }
             check_options(&a.options, &[])?;
             a.options = a.options.iter().map(|o| OptionDef { label: nfc(o.label.trim()), ..o.clone() }).collect();
             add_item(lines, &a);
+            if def.removed.contains(&a.key) {
+                def.removed.retain(|k| *k != a.key);
+                write_flow(lines, "removed", Some(&def.removed).filter(|r| !r.is_empty()));
+            }
             def.attributes.push(a);
         }
         TypeOp::UpdateAttribute { key, change } => {
@@ -1526,6 +1589,9 @@ fn apply(def: &mut TypeFile, lines: &mut Vec<String>, op: &TypeOp, system: bool,
             if let Some(d) = &change.description {
                 new.description = d.as_ref().map(|d| nfc(d.trim())).filter(|d| !d.is_empty());
             }
+            if key == "aliases" {
+                (new.r#type, new.multiple) = (old.r#type.clone(), old.multiple); // D-3312: always a list of names
+            }
             if new == old {
                 return Ok(());
             }
@@ -1542,14 +1608,25 @@ fn apply(def: &mut TypeFile, lines: &mut Vec<String>, op: &TypeOp, system: bool,
         }
         TypeOp::RemoveAttribute(key) => {
             let key = nfc(key);
-            let Some(i) = def.attributes.iter().position(|a| a.key == key) else { return Ok(()) };
-            if def.attributes[i].built_in {
-                return Err(SchemaError::BuiltInChanged);
+            let optional = OPTIONAL_KEYS.contains(&key.as_str());
+            match def.attributes.iter().position(|a| a.key == key) {
+                Some(i) => {
+                    if def.attributes[i].built_in {
+                        return Err(SchemaError::BuiltInChanged);
+                    }
+                    remove_item(lines, i);
+                    def.attributes.remove(i);
+                    if def.attributes.is_empty() {
+                        set_top(lines, "attributes", render_top("attributes", def));
+                    }
+                }
+                None if optional && optional_state(def, &key) == OptionalState::Implicit => {}
+                None => return Ok(()),
             }
-            remove_item(lines, i);
-            def.attributes.remove(i);
-            if def.attributes.is_empty() {
-                set_top(lines, "attributes", render_top("attributes", def));
+            // D-3305: the file says that the type is without it.
+            if optional && !def.removed.contains(&key) {
+                def.removed.push(key.clone());
+                write_flow(lines, "removed", Some(&def.removed).filter(|r| !r.is_empty()));
             }
             // FR-TYP-04 AC-4, FR-TYP-11 AC-2: its preview key goes in the same write.
             if def.preview.contains(&key) {
@@ -1573,13 +1650,32 @@ fn apply(def: &mut TypeFile, lines: &mut Vec<String>, op: &TypeOp, system: bool,
             }
         }
         TypeOp::MoveAttribute { key, to } => {
+            // §3.2: `to` counts the effective properties; an implicit one that is moved, or that an item now follows,
+            // gets its item.
             let key = nfc(key);
-            let Some(i) = def.attributes.iter().position(|a| a.key == key) else { return Ok(()) };
-            let to = (*to).min(def.attributes.len().saturating_sub(1));
+            let mut order = effective_attributes(def);
+            let Some(i) = order.iter().position(|a| a.key == key) else { return Ok(()) };
+            let to = (*to).min(order.len().saturating_sub(1));
             if i != to {
-                move_item(lines, i, to);
-                let a = def.attributes.remove(i);
-                def.attributes.insert(to, a);
+                let a = order.remove(i);
+                order.insert(to, a);
+                let is_item = |d: &TypeFile, k: &str| d.attributes.iter().any(|a| a.key == k);
+                let last = order.iter().rposition(|a| a.key == key || is_item(def, &a.key)).unwrap_or(0);
+                order.truncate(last + 1);
+                for a in &order {
+                    if !is_item(def, &a.key) {
+                        add_item(lines, a);
+                        def.attributes.push(a.clone());
+                    }
+                }
+                for (t, a) in order.iter().enumerate() {
+                    let from = def.attributes.iter().position(|x| x.key == a.key).unwrap_or(t);
+                    if from != t {
+                        move_item(lines, from, t);
+                        let x = def.attributes.remove(from);
+                        def.attributes.insert(t, x);
+                    }
+                }
             }
         }
         TypeOp::SetOptionState { attr, label, state } => {
@@ -1919,14 +2015,18 @@ fn crlf(lines: &[String]) -> bool {
 /// v1-cards §2.3 (D-2076): the `card` key as one flow line from `def.card` (removed when None). A one-line value keeps
 /// its trailing comment (and the spaces before it) and its line end; a new line goes to its TOP place.
 fn write_card(lines: &mut Vec<String>, def: &TypeFile) {
-    let span = top_span(lines, "card");
-    let Some(keys) = &def.card else {
+    write_flow(lines, "card", def.card.as_ref());
+}
+
+fn write_flow(lines: &mut Vec<String>, key: &str, keys: Option<&Vec<String>>) {
+    let span = top_span(lines, key);
+    let Some(keys) = keys else {
         if let Some((s, e)) = span {
             lines.drain(s..e);
         }
         return;
     };
-    let flow = format!("card: {}", flow_list(keys));
+    let flow = format!("{key}: {}", flow_list(keys));
     match span {
         Some((s, e)) => {
             let head = &lines[s];
@@ -1946,7 +2046,7 @@ fn write_card(lines: &mut Vec<String>, def: &TypeFile) {
         }
         None => {
             let line = if crlf(lines) { format!("{flow}\r") } else { flow };
-            set_top(lines, "card", Some(vec![line]));
+            set_top(lines, key, Some(vec![line]));
         }
     }
 }

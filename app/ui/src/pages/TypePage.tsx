@@ -46,6 +46,7 @@ const MAX_ROWS = 100;
 const UNIVERSAL: Record<string, string> = { tags: 'attr.tags', aliases: 'attr.aliases', source: 'attr.source', created: 'attr.created', modified: 'attr.modified', review: 'attr.review' };
 
 import { TypeCell as Cell, type TypeColumn as Column } from '../types/cell';
+import { attrName } from '../types/optional';
 import { usePinMenuEntry } from '../pinned/PinMenu';
 import { pinDragSource } from '../pinned/drag';
 import { typeIconName as pinIconName } from '../shell/Icon';
@@ -581,7 +582,7 @@ function columnEntries(type: TypeDto, toggle: (key: string, on: boolean) => void
 /** The label and attribute of a column key (R130 names: an attribute's Name, else the universal label). */
 function columnOf(type: TypeDto | undefined, key: string): Column {
   const a = type?.attributes.find((x) => nfc(x.key) === key);
-  if (a) return { key: a.key, label: a.name, attr: a as AttributeDto, userNamed: true };
+  if (a) return { key: a.key, label: attrName(a), attr: a as AttributeDto, userNamed: true };
   return { key, label: key === 'modified' ? t('typePage.modified') : t(UNIVERSAL[key] ?? key), attr: null, userNamed: false };
 }
 

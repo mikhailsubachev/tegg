@@ -149,7 +149,7 @@ pub(crate) fn card_data(o: &QueryObject, objs: &[QueryObject], by_path: &PathMap
         let v = fm_get(fm, k);
         values.insert(k.clone(), v.cloned().unwrap_or(Value::Null));
         // Links: relation values and `source`, in key order then value order (the index's own resolution).
-        let is_link_key = a.is_some_and(|a| a.r#type == AttrType::Relation) || (a.is_none() && k == "source");
+        let is_link_key = a.is_some_and(|a| a.r#type == AttrType::Relation) || k == "source";
         if is_link_key {
             let mut resolved = o.attr_links.iter().filter(|(ak, _, _)| nfc(ak) == *k).map(|(_, _, to)| *to);
             for s in strings(v) {
@@ -216,13 +216,13 @@ pub(crate) fn detail_values(o: &crate::ObjectInfo, cd: &CardDefs) -> Vec<(String
             continue; // drawn from `k-start` / `k-end`, not one value
         }
         let Some(v) = fm_get(fm, &k) else { continue };
-        if a.is_none() && k == "source" && source_is_link(v) {
+        if k == "source" && source_is_link(v) {
             continue;
         }
         if kind == Some(AttrType::Checkbox) && v != &Value::Bool(true) {
             continue;
         }
-        let multi = kind == Some(AttrType::MultiSelect) || (a.is_none() && k == "aliases");
+        let multi = kind == Some(AttrType::MultiSelect) || k == "aliases";
         match v {
             Value::Array(items) if multi => {
                 for it in items.iter().filter(|x| !is_empty_value(x)) {
@@ -277,7 +277,7 @@ impl Core {
         let key = nfc(key);
         let cd = self.shared.card_defs();
         let def = cd.def(&key);
-        let mut keys: Vec<String> = def.map(|d| d.attributes.iter().filter(|a| a.r#type != AttrType::File).map(|a| nfc(&a.key)).collect()).unwrap_or_default();
+        let mut keys: Vec<String> = def.map(|d| tegg_schema::effective_attributes(d).iter().filter(|a| a.r#type != AttrType::File).map(|a| nfc(&a.key)).collect()).unwrap_or_default();
         for b in CARD_BUILT_INS {
             if !keys.iter().any(|k| k == b) {
                 keys.push(b.to_string());

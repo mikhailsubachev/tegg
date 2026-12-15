@@ -6,9 +6,18 @@ import { t } from '../i18n/catalog';
 import { Icon } from '../shell/Icon';
 import { pushLayer } from './back';
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Sheet({ title, userTitle, opener: from, onClose, children }: {
+  title: string;
+  /** The title is the user's text (a property's name), not the app's. */
+  userTitle?: boolean;
+  /** Slice NH (note-header §1.4): the control that gets the focus back however the sheet closes, a choice included. A tap
+   *  doesn't focus a button on WebKit, so the sheet can't find it by itself. */
+  opener?: HTMLElement | null;
+  onClose: () => void;
+  children: ReactNode;
+}) {
   const box = useRef<HTMLDivElement>(null);
-  const opener = useRef<Element | null>(typeof document !== 'undefined' ? document.activeElement : null);
+  const opener = useRef<Element | null>(from ?? (typeof document !== 'undefined' ? document.activeElement : null));
   const close = useRef(onClose);
   close.current = onClose;
   // A layout effect: the rest of the app is inert from the sheet's first paint until it unmounts, so the focus can go back
@@ -25,10 +34,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
     const root = layer?.parentElement;
     const others = root ? [...root.children].filter((c) => c !== layer) : [];
     for (const o of others) o.setAttribute('inert', '');
-    box.current?.querySelector<HTMLElement>('button')?.focus();
+    if (!box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>('button')?.focus();
     return () => {
       pop();
       for (const o of others) o.removeAttribute('inert');
+      if (from?.isConnected) from.focus({ preventScroll: true });
     };
   }, []);
   const closeNow = () => {
@@ -43,7 +53,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
       <div ref={box} role="dialog" aria-modal="true" aria-label={title} className="phone-sheet"
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeNow(); } }}>
         <div className="phone-sheet-head">
-          <h2>{title}</h2>
+          <h2 data-user-content={userTitle ? '' : undefined}>{title}</h2>
           <button type="button" className="icon-button" aria-label={t('phone.close')} data-command="phone.sheet.close" onClick={closeNow}>
             <Icon name="x" />
           </button>

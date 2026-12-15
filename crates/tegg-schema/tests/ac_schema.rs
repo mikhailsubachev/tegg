@@ -179,6 +179,7 @@ fn type_from_json(v: &Value) -> TypeFile {
         review: Review::Off,
         preview: vec![],
         hidden: vec![],
+        removed: vec![],
         columns: None,
         views: None,
         card: None,
@@ -588,7 +589,7 @@ fn fr_typ_03_ac2_attribute_key_rules_from_the_corpus() {
 fn fr_typ_03_ac2_add_with_a_refused_key_writes_nothing() {
     let orig = ty("projekt");
     for (key, want) in [
-        ("source", RuleError::ReservedKey { key: "source".into() }),
+        ("source", RuleError::AttrKeyTaken), // D-3312: the type has it
         ("stav", RuleError::AttrKeyTaken),
         ("období-start", RuleError::RangeCollision),
         ("1rok", RuleError::AttrKeyInvalid),

@@ -14,6 +14,7 @@ import { computeAccessibleName } from 'dom-accessibility-api';
 import { need } from './read-helpers';
 import { resolveIn, type LinkTargetDto } from './embeds-helpers';
 import { cardsFor } from '../ui/test/fake-cards';
+import { effectiveAttributes } from '../../packages/schema/src/optional';
 
 export const REPO = resolve(import.meta.dirname, '../..');
 export const FIXTURE = join(REPO, 'tests/fixtures/vaults/previews');
@@ -121,13 +122,14 @@ export function typeDto(key: string, yml?: string): any {
     system, invalid: false, exists: true, version: { mtimeNs: '1', size: 1, hash: '00' }, state: 'ok', error: null, declaredVersion: y.version ?? null,
     description: null, review: y.review === 'locked' ? 'locked' : y.review === true ? 'on' : 'off', preview: y.preview ?? [], previewIgnored: [],
     hidden: y.hidden ?? [], embed: mode, embedRaw: raw, template: null,
-    attributes: (y.attributes ?? []).map((a: any) => ({
+    // Slice NH (note-header §3.3): the effective attributes, Aliases and Source among them.
+    removed: y.removed ?? [], attributes: effectiveAttributes({ removed: y.removed, attributes: (y.attributes ?? []).map((a: any) => ({
       key: a.key, name: a.name ?? a.key, type: a.type, supported: R10.includes(a.type),
       readOnlyReason: R10.includes(a.type) ? null : ['file', 'color', 'recurrence'].includes(a.type) ? a.type : 'unsupported',
       default: a.default ?? null, required: a.required === true,
       options: (a.options ?? []).map((o: any) => ({ label: o.label, color: o.color ?? null })),
       to: a.to ?? null, multiple: a.multiple === true, description: a.description ?? null, builtIn: system,
-    })),
+    })) }),
   };
 }
 export const TYPES = () => [...SYSTEM, 'osoba', 'projekt'].map((k) => typeDto(k));

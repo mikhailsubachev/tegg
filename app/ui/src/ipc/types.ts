@@ -214,6 +214,10 @@ embed: string,
  */
 embedRaw: string | null, template: string | null, attributes: Array<AttributeDto>, 
 /**
+ * D-3305: the type file's `removed:` entries.
+ */
+removed: Array<string>, 
+/**
  * Slice Q2 (v1-views §2, R184): the type file's `views:` names as written (NFC); null when the key is absent or
  * unreadable.
  */

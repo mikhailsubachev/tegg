@@ -17,14 +17,15 @@ async function rows(note: string, type: string, text?: string): Promise<Rows> {
   const m = await need(PANEL, 'panelRows');
   return m.panelRows(parse(text ?? typesNote(note)), typeDto(type)) as Rows;
 }
-const UNIVERSAL = ['tags', 'aliases', 'source', 'created', 'modified'];
+// Slice NH (docs/acceptance/note-header.md FR-TYP-08 AC-18, D-3304): Tags stand under the title, Created and Modified in `⋯`.
+const UNIVERSAL = ['aliases', 'source'];
 
 test('fr_edt_07_ac1_schema_rows_in_order_then_universal_rows', async () => {
   const r = await rows('Schůzky/2026-10-07 Porada.md', 'schůzka');
   assert.deepEqual(r.rows.map((x) => x.key), ['datum', 'začátek', 'účastníci', 'projekt', 'místo', ...UNIVERSAL]);
-  assert.deepEqual(r.rows.map((x) => x.label), ['Datum', 'Začátek', 'Účastníci', 'Projekt', 'Místo', 'Tags', 'Aliases', 'Source', 'Created', 'Modified'], 'Names and catalog labels');
+  assert.deepEqual(r.rows.map((x) => x.label), ['Datum', 'Začátek', 'Účastníci', 'Projekt', 'Místo', 'Aliases', 'Source'], 'Names and catalog labels');
   assert.equal(r.subtitle, null, 'no description on Porada');
-  assert.deepEqual(r.rows.filter((x) => !x.editable).map((x) => x.key), ['created', 'modified'], 'Created and Modified read-only');
+  assert.deepEqual(r.rows.filter((x) => !x.editable).map((x) => x.key), [], 'no read-only row: Created and Modified are in the ⋯ menu (note-header.md FR-TYP-08 AC-18)');
   assert.deepEqual(r.rows.find((x) => x.key === 'účastníci')?.raw, ['[[Jana Nováková]]', '[[Petr Dvořák]]']);
   assert.equal(r.typeWarning, false);
 });
@@ -32,7 +33,7 @@ test('fr_edt_07_ac1_schema_rows_in_order_then_universal_rows', async () => {
 test('fr_edt_07_ac1_empty_schema_rows_on_prazdna_schuzka', async () => {
   const r = await rows('Schůzky/Prázdná schůzka.md', 'schůzka');
   const schema = r.rows.filter((x) => x.attr);
-  assert.deepEqual(schema.map((x) => x.key), ['datum', 'začátek', 'účastníci', 'projekt', 'místo']);
+  assert.deepEqual(schema.map((x) => x.key), ['datum', 'začátek', 'účastníci', 'projekt', 'místo', ...UNIVERSAL]);
   for (const x of schema) assert.deepEqual(x.validity, { state: 'empty' }, `${x.key} is Empty`);
   assert.deepEqual(r.other, []);
 });
@@ -42,7 +43,7 @@ test('fr_edt_07_ac1_date_range_is_one_row_and_required_is_marked', async () => {
   assert.deepEqual(r.rows.map((x) => x.key), ['stav', 'období', 'rozpočet', 'aktivní', 'oblasti', 'web', 'poznámka', ...UNIVERSAL]);
   assert.deepEqual(r.rows.find((x) => x.key === 'období')?.raw, { start: '2027-01-01', end: '2027-12-31' });
   assert.equal(r.rows.find((x) => x.key === 'stav')?.required, true);
-  assert.deepEqual(r.rows.filter((x) => x.attr).map((x) => x.validity.state), ['valid', 'valid', 'valid', 'valid', 'valid', 'valid', 'valid']);
+  assert.deepEqual(r.rows.filter((x) => x.attr).map((x) => x.validity.state), ['valid', 'valid', 'valid', 'valid', 'valid', 'valid', 'valid', 'empty', 'empty']);
 });
 
 test('fr_edt_07_ac1_hidden_keys_and_subtitle', async () => {
@@ -68,7 +69,7 @@ test('fr_edt_07_ac2_other_properties_are_the_rest_in_file_order', async () => {
 
 test('fr_edt_07_ac1_review_row_only_when_on_locked_or_present', async () => {
   const n = await rows('Nápady/Nápad k ověření.md', 'nápad');
-  assert.deepEqual(n.rows.map((x) => x.key), ['hodnocení', 'tags', 'aliases', 'source', 'review', 'created', 'modified']);
+  assert.deepEqual(n.rows.map((x) => x.key), ['hodnocení', 'aliases', 'source', 'review']);
   const q = await rows('', 'quick-note', '---\nid: 01JB0T0000000000000000P003\ntype: quick-note\ntitle: Q\n---\n');
   assert.ok(q.rows.some((x) => x.key === 'review'), 'locked → Review row');
   const d = await rows('Daily/2026-10-07.md', 'daily-note');

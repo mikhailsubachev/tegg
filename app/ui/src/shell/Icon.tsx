@@ -43,22 +43,26 @@ export function typeIconInUse(key: string): ResolvedIconDto | null | undefined {
 /** R14's generic type glyph (shell/Icon.tsx `type`). */
 export const GENERIC_TYPE = 'M5 5h14v4M12 5v14M9 19h6';
 
+/** Slice NH (note-header §1.2): the icon of the note's type on the phone's title line, in the type's colour. */
+const typeTint = (color?: string) => (color ? { 'data-type-icon': '', style: { color: `var(--type-${color})` } } : undefined);
+
 const camel = (k: string) => (k.startsWith('data-') || k.startsWith('aria-') ? k : k.replace(/-([a-z])/g, (_m, c: string) => c.toUpperCase()));
 const attrsOf = (a: Record<string, string>) => Object.fromEntries(Object.entries(a).filter(([k]) => k !== 'key').map(([k, v]) => [camel(k), v]));
 
-export function LucideIcon({ icon, dataIcon, size = 16, className }: { icon: ResolvedIconDto | null | undefined; dataIcon?: string | null; size?: number; className?: string }) {
+export function LucideIcon({ icon, dataIcon, size = 16, className, typeColor }: { icon: ResolvedIconDto | null | undefined; dataIcon?: string | null; size?: number; className?: string; typeColor?: string }) {
+  const tint = typeTint(typeColor);
   const di = dataIcon ?? icon?.name ?? 'type';
   if (!icon) {
     return (
       <svg className={`icon${className ? ` ${className}` : ''}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}
-        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={di}>
+        strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={di} {...tint}>
         <path d={GENERIC_TYPE} />
       </svg>
     );
   }
   return (
     <svg className={`icon lucide${className ? ` ${className}` : ''}`} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}
-      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={di}>
+      strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={di} {...tint}>
       {icon.node.map(([tag, attrs], i) => createElement(tag, { key: i, ...attrsOf(attrs) }))}
     </svg>
   );
@@ -227,15 +231,15 @@ function lucideName(name: string): { fallback: string; written: string } | null 
 }
 
 /** `dataIcon`: the `data-icon` value when it differs from the glyph (link chips name the type's icon, FR-LNK-07). */
-export function Icon({ name, size = 16, dataIcon }: { name: string; size?: number; dataIcon?: string }) {
+export function Icon({ name, size = 16, dataIcon, typeColor }: { name: string; size?: number; dataIcon?: string; typeColor?: string }) {
   const l = lucideName(name);
   if (l) {
     const r = iconInUse(l.written);
-    if (r !== undefined && (r !== null || l.fallback === 'type')) return <LucideIcon icon={r} dataIcon={dataIcon ?? l.fallback} size={size} />;
+    if (r !== undefined && (r !== null || l.fallback === 'type')) return <LucideIcon icon={r} dataIcon={dataIcon ?? l.fallback} size={size} typeColor={typeColor} />;
     name = l.fallback;
   }
   return (
-    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={dataIcon ?? name}>
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={dataIcon ?? name} {...typeTint(typeColor)}>
       <path d={PATHS[name] ?? PATHS.dot} />
     </svg>
   );

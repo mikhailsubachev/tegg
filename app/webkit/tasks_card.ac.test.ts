@@ -363,10 +363,12 @@ test('fr_tsk_01_ac2_panel_rows_and_due_bytes', async ({ page }) => {
   await mustBeOn(page, 'Zavolat Janě', 'T01', 5000);
   const p = await must(props(page), 'Properties');
   const text = await p.innerText();
-  const order = ['Status', 'Priority', 'Due date', 'Completed', 'Recurrence', 'Tags', 'Source'];
+  const order = ['Status', 'Priority', 'Due date', 'Completed', 'Recurrence', 'Source'];
   const pos = order.map((l) => text.indexOf(l));
-  assert.ok(pos.every((x) => x >= 0) && pos.every((v, i) => i === 0 || v > pos[i - 1]), `schema order, then Tags and Source: ${order.map((l, i) => `${l}@${pos[i]}`).join(' ')}`);
-  assert.ok(text.includes('To do') && text.includes('High') && text.includes('práce') && text.includes('Porada'), 'the values');
+  assert.ok(pos.every((x) => x >= 0) && pos.every((v, i) => i === 0 || v > pos[i - 1]), `schema order, then Source: ${order.map((l, i) => `${l}@${pos[i]}`).join(' ')}`);
+  assert.ok(text.includes('To do') && text.includes('High') && text.includes('Porada'), 'the values');
+  assert.equal(text.indexOf('Tags'), -1, 'no Tags row (note-header.md FR-TYP-08 AC-18)');
+  await must(page.locator('[data-note-tags]').getByRole('link', { name: '#práce', exact: true }), 'the tag in the row under the title');
   assert.equal(await p.locator('[data-overdue="true"]').count(), 1, 'Due date with the overdue highlight (FR-TSK-09 AC-2)');
   // D-763: the panel's date is a `Pick date` opener `Due date: …`; the date is typed in the picker's `Date` field.
   await (await must(p.getByRole('button', { name: /^Due date: / }), 'Due date opener')).click();

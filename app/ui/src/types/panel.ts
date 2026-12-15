@@ -1,12 +1,13 @@
 // The attribute panel's row model (FR-EDT-07 AC-1, AC-2, D-229; ms3-shell §14.7.1). Rows: the type's attributes in
-// schema order (a date range once), then the universal Tags, Aliases, Source, Review (when the workflow is on or
-// locked, or the note has `review`), Created, Modified. Other properties are the remaining non-empty keys in file
-// order. The type's hidden properties (FR-TYP-17, D-316) leave the rows for the Other properties group. Validity comes
+// schema order (a date range once; Aliases and Source among them unless the type is without them, D-3312), then Review
+// (when the workflow is on or locked, or the note has `review`). Tags are the row under the title, Created and Modified lines of the `⋯` menu (slice NH, D-3303,
+// D-3304): no row, whatever `hidden:` says. Other properties are the remaining non-empty keys in file order. The type's hidden properties (FR-TYP-17, D-316) leave the rows for the Other properties group. Validity comes
 // from @tegg/schema (D-231); nothing here writes.
 import type { Doc } from '@tegg/doc';
 import { typeMatch, validate, type Validity } from '@tegg/schema';
 import { t } from '../i18n/catalog';
 import type { AttributeDto, TypeDto } from '../ipc/types';
+import { attrName, isPlainOptional } from './optional';
 
 export type PanelRow = {
   key: string;
@@ -20,19 +21,13 @@ export type PanelRow = {
 
 /** Keys never shown as rows (read-view FR-TYP-08 AC-1); `description` is the subtitle. */
 export const HIDDEN_KEYS = new Set(['id', 'type', 'title', 'description', 'icon', 'cover', 'import-id', 'previous', 'captured']); // captured: D-595
-export const UNIVERSAL_KEYS = ['tags', 'aliases', 'source', 'review', 'created', 'modified'] as const;
-const LABEL: Record<string, string> = {
-  tags: 'attr.tags', aliases: 'attr.aliases', source: 'attr.source', review: 'attr.review', created: 'attr.created', modified: 'attr.modified',
-};
+export const UNIVERSAL_KEYS = ['review'] as const;
+/** Shown in the note's header instead (FR-TYP-08 AC-18). */
+const HEADER_KEYS = ['tags', 'created', 'modified'];
+const LABEL: Record<string, string> = { review: 'attr.review' };
 
 const nfc = (s: string) => s.normalize('NFC');
 const isEmpty = (v: unknown) => v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0);
-
-/** The universal Source attribute: free text on every type (D-248; FR-TYP-08 AC-13). */
-export const SOURCE_ATTR: AttributeDto = {
-  key: 'source', name: 'Source', type: 'text', supported: true, readOnlyReason: null, default: null, required: false,
-  options: [], to: null, multiple: false, description: null, builtIn: false, icon: null, resolvedIcon: null,
-};
 
 function lookup(data: Record<string, unknown>, key: string): unknown {
   if (key in data) return data[key];
@@ -45,7 +40,7 @@ function universalValidity(key: string, v: unknown): Validity {
   if (isEmpty(v)) return { state: 'empty' };
   if (key === 'source') return { state: 'valid' }; // any value is text (D-248)
   if (key === 'review') return v === 'unreviewed' || v === 'reviewed' ? { state: 'valid' } : { state: 'invalid', items: [] };
-  if (key === 'tags' || key === 'aliases') {
+  if (key === 'aliases') {
     if (typeof v === 'string') return { state: 'valid' };
     if (!Array.isArray(v)) return { state: 'invalid', items: [] };
     const items = v.flatMap((x, i) => (typeof x === 'string' || typeof x === 'number' ? [] : [i]));
@@ -68,9 +63,10 @@ export function panelRows(doc: Doc, type: TypeDto): {
   const desc = data.description;
   const subtitle = typeof desc === 'string' && desc.trim() !== '' ? desc : null;
   const rows: PanelRow[] = [];
-  const claimed = new Set<string>();
+  const claimed = new Set<string>(HEADER_KEYS);
   for (const a of type.attributes) {
     const key = nfc(a.key);
+    if (HEADER_KEYS.includes(key)) continue; // a hand-written type file
     let raw: unknown;
     if (a.type === 'date-range') {
       claimed.add(`${key}-start`);
@@ -83,7 +79,7 @@ export function panelRows(doc: Doc, type: TypeDto): {
       raw = lookup(data, key);
     }
     rows.push({
-      key, label: a.name, attr: a as AttributeDto, raw: raw ?? null, validity: validate(a as never, data) as Validity,
+      key, label: attrName(a), attr: a as AttributeDto, raw: raw ?? null, validity: isPlainOptional(a) ? universalValidity(key, raw) : validate(a as never, data) as Validity,
       editable: writable && a.readOnlyReason === null && a.supported, required: a.required,
     });
   }
@@ -95,7 +91,7 @@ export function panelRows(doc: Doc, type: TypeDto): {
     const raw = lookup(data, key);
     rows.push({
       key, label: t(LABEL[key]), attr: null, raw: raw ?? null, validity: universalValidity(key, raw),
-      editable: writable && key !== 'created' && key !== 'modified', required: false,
+      editable: writable, required: false,
     });
   }
   const other: { key: string; value: unknown }[] = [];

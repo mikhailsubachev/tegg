@@ -6,7 +6,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { adb, eventually, fileState, forceStop, home, install, requireDevice, resume, sh, SHARED, sleep, start, TEST_APK, TEST_ID, webview, writeTestEnv, type WebView } from './helpers/device.ts';
-import { amKill, caretIn, FRAME, ipcLog, ipcLogPath, ipcWrites, launchPhone, pushEdit, pushReplace, rotate } from './helpers/phone.ts';
+import { amKill, caretIn, FRAME, imeShown, tapEl, tapWord, ipcLog, ipcLogPath, ipcWrites, launchPhone, pushEdit, pushReplace, rotate } from './helpers/phone.ts';
 import { clickDepth, nodeKeys, P, pushGraphVault, uiState } from './helpers/graph.ts';
 import { imeCommit, imeRestore, imeUse } from './helpers/ime.ts';
 import { badge, clickTab, needTabs, panelSel, pushLinks, pushOutline, pushRelated, pushTypes, selectedIs, subTabSel, TAB_KEYS } from './helpers/tabs.ts';
@@ -76,9 +76,15 @@ test('fr_syn_06_ac69_switching_tabs_never_loses_an_edit', async () => {
   const vault = pushEdit();
   const v = await openRoute(vault, 'note/Pages/Psaní.md');
   await needTabs(v, 'Psaní');
+  // Without a tap the keyboard has no connection to the editor and the text goes nowhere (as FR-EDT-08 AC-16).
+  await tapWord(v, 'Konec');
+  assert.ok(await eventually(() => imeShown(), (s) => s, 1500), 'the keyboard');
+  await sleep(300);
   await caretIn(v, 'Konec.', 'end');
   imeCommit(' Zachováno');
-  await clickTab(v, 'outline');
+  // A real touch stays behind the typed text in Android's input queue; a scripted click can overtake it.
+  await tapEl(v, '[role="tab"][data-note-tab="outline"]');
+  assert.ok(await selectedIs(v, 'outline'), 'Outline is selected');
   home();
   await sleep(150);
   amKill(TEST_ID);
@@ -128,7 +134,7 @@ test('fr_syn_03_ac51_sync_app_changes_in_the_shown_tab', async () => {
   await v.click(subTabSel('related'));
   await sleep(1000);
   const listed = await v.eval<string>(`(document.querySelector('${panelSel('links')}')?.innerText ?? '')`);
-  const prohlidka = /Prohlídka/.test(listed ?? '');
+  const prohlidka = /Jarní prohlídka úlu/.test(listed ?? '');
   assert.ok(prohlidka, 'Related: Prohlídka is listed first (positive control)');
   const from = sh(`ls '${vault}/Pages' | grep -i prohl`, false).trim();
   sh(`mkdir -p '${vault}/.trash/Pages' && mv '${vault}/Pages/${from}' '${vault}/.trash/Pages/${from}'`);

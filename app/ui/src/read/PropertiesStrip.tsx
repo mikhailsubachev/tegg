@@ -115,7 +115,9 @@ function Value({ row, p }: { row: AttrRow; p: Props }) {
 export function Properties(p: Props) {
   const doc = parse(p.text.replace(/^﻿/, ''));
   if (doc.frontmatter?.error || doc.frontmatterError) return null;
-  const { rows } = attributeRows(doc); // no description subtitle on objects (D-313)
+  // No description subtitle on objects (D-313). Tags are the row under the title, the dates are in `⋯` (FR-TYP-08
+  // AC-18); previews share `attributeRows` and keep them.
+  const rows = attributeRows(doc).rows.filter((r) => !['tags', 'created', 'modified'].includes(r.key));
   return (
     <>
       {rows.length > 0 && (

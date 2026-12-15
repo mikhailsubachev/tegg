@@ -15,6 +15,7 @@ const isEmpty = (v: unknown) => v === undefined || v === null || v === '' || (Ar
 
 import { tagChipStyle } from '../theme/tagChip';
 import { useTagLook } from '../tags/store';
+import { drawnAs } from './optional';
 
 export type TypeColumn = { key: string; label: string; attr: AttributeDto | null; userNamed: boolean };
 type Column = TypeColumn;
@@ -61,7 +62,7 @@ export function TypeCell({ row, col, type, types, onOpen, onTag, typeKey, refs, 
     if (r === 'unreviewed' || r === 'reviewed') return <span>{t(r === 'reviewed' ? 'review.reviewed' : 'review.unreviewed')}</span>;
     return <span className="raw-value"><span data-user-content>{rawText(r)}</span><span className="warn-icon" title={t('panel.invalid', { type: attrTypeLabel('select') })}><Icon name="warning" size={12} /></span></span>;
   }
-  const a = col.attr;
+  const a = drawnAs(col.attr);
   const v = a?.type === 'date-range' ? null : row.values[col.key];
   const validity = a ? validate(a as never, row.values) : { state: isEmpty(v) ? 'empty' : 'valid' };
   if (validity.state === 'empty') return null;

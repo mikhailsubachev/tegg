@@ -8,4 +8,5 @@ icon: file-text
 color: gray
 review: false
 preview: []
+removed: [aliases, source]
 attributes: []

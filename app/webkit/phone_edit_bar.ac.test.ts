@@ -12,7 +12,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  EDIT_NOW, LANDSCAPE, PE, SMALL, appBar, barButton, bottomBar, goNote, hitArea, blockTypeGroup, bodyFocused, caretInfo, controls, editVault, editorText, eventually, fileStateOf, flat, formatBar,
+  EDIT_NOW, LANDSCAPE, PE, SMALL, appBar, barButton, bottomBar, goNote, blockTypeGroup, bodyFocused, caretInfo, controls, editVault, editorText, eventually, fileStateOf, flat, formatBar,
   formatButton, injectInsets, keyboard, main, must, needBody, nfc, noteBody, panel, propsSheet, rect, runById, savedText, searchField, seen, setCaret, sleep,
   startPhone, systemBack, tap, tapText, tapToEdit, textRect, titleField, typeSheet, writeCalls, writesSeen, type PhoneHandle, assertZeroWrites, phoneVault, PH,
 } from './phone-helpers';
@@ -196,8 +196,14 @@ test('fr_ux_04_ac11_touch_targets_while_editing', async ({ page }) => {
   const boxes = noteBody(page).getByRole('checkbox');
   assert.ok((await boxes.count()) >= 3, 'Úkoly\'s checklist checkboxes');
   for (const b of await boxes.all()) {
-    const r = await hitArea(b);
-    assert.ok(r.width >= 48 - 0.5 && r.height >= 48 - 0.5, `a checklist checkbox's hit area is ≥ 48 × 48 (${r.width} × ${r.height})`);
+    // Slice NH (docs/acceptance/note-header.md FR-UX-04 AC-24, D-3300): 48 px wide and as tall as the item's first line
+    // (the height and the neighbours are checked there)
+    const wide = await b.evaluate((e) => {
+      const r = e.getBoundingClientRect();
+      const hit = (dx: number) => { const t = document.elementFromPoint(r.left + r.width / 2 + dx, r.top + r.height / 2); return !!t && (t === e || e.contains(t)); };
+      return [-23.5, 0, 23.5].every(hit);
+    });
+    assert.ok(wide, 'a checklist checkbox\'s hit area is at least 48 px wide');
   }
   await tapToEdit(page, 'Koupit');
   await page.setViewportSize({ width: 360, height: 420 });

@@ -75,18 +75,23 @@ test('fr_edt_07_ac27_properties_tab_rows_and_icons', async ({ browser }) => {
   assert.ok(rows.length > 0, 'the list Properties has rows');
   assert.equal(rows[0].key, 'type', 'the first row is Type');
   assert.match(rows[0].value, /Výlet/, 'Type shows Výlet');
-  assert.equal(rows[0].icon, 'map', 'Type shows the type\'s map icon');
+  // Slice NH (docs/acceptance/note-header.md FR-EDT-07 AC-31, D-3301): the row's own icon is `shapes`, the type's is in its
+  // value chip, and a property without an icon of its own shows its kind's
+  assert.equal(rows[0].icon, 'shapes', 'the Type row starts with the shapes icon');
+  assert.equal(await propRow(page, 'type').locator('[data-row-value] svg[data-icon="map"]').count(), 1, 'Type shows the type\'s map icon in its value');
   const want = await desktopRows(browser, `note/${T.snezka}`);
   const got = rows.slice(1).map((r) => ({ label: r.label, value: r.value, icon: r.icon }));
   assert.deepEqual(got.map((r) => r.label), want.map((r) => r.label), 'the same rows as the desktop panel, in its order');
   assert.deepEqual(got.map((r) => r.value), want.map((r) => r.value), 'the same displayed values as the desktop panel');
-  assert.deepEqual(got.map((r) => r.icon), want.map((r) => r.icon), 'the same icon per row as the desktop panel');
   const labels = got.map((r) => r.label);
   // the labels are the attributes' names in cards/.tegg/types/výlet.yml (`Stav`, …; D-3065)
-  for (const l of ['Stav', 'Náročnost', 'Kraj', 'Vybavení', 'Délka v km', 'Termín', 'Odkaz', 'Průvodce', 'Poznámka', 'Tags', 'Created', 'Modified']) assert.ok(labels.includes(l), `the row ${l}`);
+  for (const l of ['Stav', 'Náročnost', 'Kraj', 'Vybavení', 'Délka v km', 'Termín', 'Odkaz', 'Průvodce', 'Poznámka', 'Aliases', 'Source']) assert.ok(labels.includes(l), `the row ${l}`);
+  // Slice NH (docs/acceptance/note-header.md FR-TYP-08 AC-18): the tags stand on the Note tab, the dates in `More actions`
+  for (const l of ['Tags', 'Created', 'Modified']) assert.ok(!labels.includes(l), `no row ${l}`);
   const iconOf = (l: string) => got.find((r) => r.label === l)?.icon ?? null;
   assert.deepEqual([iconOf('Stav'), iconOf('Kraj'), iconOf('Vybavení'), iconOf('Termín'), iconOf('Odkaz')], ['circle-dot', 'map-pin', 'backpack', 'calendar', 'link'], 'rows with icon: start with that icon');
-  assert.deepEqual([iconOf('Náročnost'), iconOf('Průvodce'), iconOf('Poznámka')], [null, null, null], 'Náročnost, Průvodce, Poznámka have no icon');
+  assert.deepEqual([iconOf('Náročnost'), iconOf('Délka v km'), iconOf('Průvodce'), iconOf('Poznámka')], ['circle-dot', 'hash', 'link-2', 'align-left'], 'rows without a known icon: show their kind\'s icon');
+  assert.deepEqual(got.filter((r) => !r.icon).map((r) => r.label), [], 'every row has an icon');
   const hiddenIcons = await propsList(page).locator('li svg:not([aria-hidden="true"])').count();
   assert.equal(hiddenIcons, 0, 'every icon is aria-hidden');
   assert.deepEqual(rows.filter((r) => r.name !== r.label && r.key !== 'type').map((r) => r.key), [], 'a row\'s accessible name is its label');
@@ -102,16 +107,13 @@ test('fr_edt_07_ac27_properties_tab_rows_and_icons', async ({ browser }) => {
   assert.ok(await shownTitleIs(page, 'Eva Lindová'), 'the chip opens Eva Lindová');
   assert.ok(await selectedIs(page, 'note'), 'on its Note tab');
   await systemBack(page);
-  // a tag chip opens tag/<key>
+  // a tag chip opens tag/<key>; slice NH (note-header.md RA37): the chips stand on the Note tab, under the title
   await needTabs(page, 'Sněžka z Pece again');
-  await tapTab(page, 'properties');
-  const tag = propRow(page, 'tags').getByRole('link').first();
-  if (await seen(tag, 500)) {
-    await tag.click();
-    // the route is read from `__TEGG_TEST__.route()` (contract §10), not the hash (D-3065)
-    assert.match(await eventually(() => routeNow(page, core), (r) => r.startsWith('tag/'), 3000), /^tag\//, 'a tag chip opens tag/<key>');
-    await systemBack(page);
-  }
+  await tapTab(page, 'note');
+  await (await must(panelOf(page, 'note').locator('[data-note-tags]').getByRole('link').first(), 'a tag chip under the title')).click();
+  // the route is read from `__TEGG_TEST__.route()` (contract §10), not the hash (D-3065)
+  assert.match(await eventually(() => routeNow(page, core), (r) => r.startsWith('tag/'), 3000), /^tag\//, 'a tag chip opens tag/<key>');
+  await systemBack(page);
   await assertZeroWrites(core, before, 'showing the Properties tab');
   await page.close();
   // with the zone America/Los_Angeles termín still shows 14 February 2026
@@ -273,18 +275,12 @@ test('fr_edt_07_ac29_read_only_rows_and_no_add_property', async ({ browser }) =>
   await needTabs(page, 'Porada');
   const before = await fileStateOf(core);
   await tapTab(page, 'properties');
-  for (const key of ['type', 'created', 'modified']) {
-    const ctl = await propRow(page, key).locator('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="combobox"]').count();
-    assert.equal(ctl, 0, `${key}: no control`);
-  }
+  assert.equal(await propRow(page, 'type').locator('input, textarea, select, [contenteditable="true"], [role="listbox"], [role="combobox"]').count(), 0, 'type: no control');
+  // Slice NH (docs/acceptance/note-header.md FR-TYP-08 AC-18): the tags and both dates have no row
+  for (const key of ['tags', 'created', 'modified']) assert.equal(await propRow(page, key).count(), 0, `${key}: no row`);
   assert.equal(await propsList(page).count(), 1, 'the list Properties');
   const other = panelOf(page, 'properties').locator('li[data-row="other"], [data-row^="other"]');
   assert.equal(await other.locator('input, textarea, select, [contenteditable="true"]').count(), 0, 'Other properties has no control');
-  for (const key of ['created', 'modified']) {
-    await propRow(page, key).click();
-    await sleep(200);
-    assert.ok(await selectedIs(page, 'properties', 300), `a tap on ${key} does nothing`);
-  }
   for (const name of ['Add property', 'Change type…', 'Delete property', 'Add to type']) {
     assert.equal(await page.getByRole('button', { name }).count() + await page.getByRole('menuitem', { name }).count(), 0, `no ${name}`);
   }
@@ -332,18 +328,18 @@ test('fr_edt_07_ac30_note_tab_shows_only_the_type_chip', async ({ browser }) => 
     const chip = await must(typeChipOf(page), `${title}: the type chip`);
     assert.match(flat(await chip.innerText()), new RegExp(`^${typeName}$`), `${title}: the chip reads ${typeName}`);
     assert.equal(await chip.locator('svg').count(), 1, `${title}: with its icon`);
-    // between the app bar and the body: the chip, the h1, Save state, nothing else
+    // between the app bar and the body: the chip, the h1, Save state and slice NH's tags row (note-header.md RA37), nothing else
     const between = await panelOf(page, 'note').first().evaluate((p) => {
       const body = p.querySelector('[role="textbox"][aria-label="Note body"], .read-view, [data-read-view]');
       const out: string[] = [];
       for (const e of p.querySelectorAll('a, button, [role="button"], [role="checkbox"], [role="link"], h1, [role="status"]') as NodeListOf<HTMLElement>) {
         if (body && (body === e || body.contains(e) || !(e.compareDocumentPosition(body) & Node.DOCUMENT_POSITION_FOLLOWING))) continue;
-        if (e.getClientRects().length === 0) continue;
+        if (e.getClientRects().length === 0 || e.closest('[data-note-tags]')) continue;
         out.push(e.tagName === 'H1' ? 'h1' : e.getAttribute('role') === 'status' ? 'status' : e.classList.contains('type-chip') ? 'chip' : `other:${(e.getAttribute('aria-label') ?? e.innerText ?? '').trim().slice(0, 30)}`);
       }
       return [...new Set(out)];
     });
-    assert.deepEqual(between.filter((x) => x.startsWith('other:')), [], `${title}: nothing but the chip, the h1 and Save state before the body`);
+    assert.deepEqual(between.filter((x) => x.startsWith('other:')), [], `${title}: nothing but the chip, the h1, Save state and the tags row before the body`);
     assert.ok(between.includes('chip') && between.includes('h1'), `${title}: the chip and the h1 are there`);
     assert.equal(await panelOf(page, 'note').getByRole('button', { name: /^\+.*propert(y|ies)$/ }).count(), 0, `${title}: no +N properties`);
     assert.equal(await panelOf(page, 'note').locator('[data-command^="phone.prop.show:"]').count(), 0, `${title}: no property value`);
@@ -374,7 +370,8 @@ test('fr_inb_02_ac19_review_row_on_the_properties_tab', async ({ browser }) => {
   const h = await hitBox(box);
   assert.ok(r && h.right - h.left >= 47.5 && h.bottom - h.top >= 47.5, 'a 48 × 48 hit area');
   const keys = await propsList(page).locator(':scope > li').evaluateAll((ls) => ls.map((l) => l.getAttribute('data-row')));
-  assert.ok(keys.indexOf('review') > keys.indexOf('source') && keys.indexOf('review') < keys.indexOf('created'), `Review sits after Source and before Created (${keys.join()})`);
+  // Slice NH (note-header.md FR-TYP-08 AC-18): no Created row follows it any more
+  assert.ok(keys.includes('source') && keys.indexOf('review') === keys.indexOf('source') + 1 && !keys.includes('created'), `Review sits right after Source, with no Created row (${keys.join()})`);
   await box.click();
   await sleep(1300);
   const w = await writesOf(core);

@@ -314,7 +314,7 @@ test('fr_qry_07_ac27_a_new_vault_gets_default_views', async ({ page }) => {
   const files = await eventually(() => core.files(), (f) => f[qfile(SCHEDULE)] !== undefined && f[qfile(KANBAN)] !== undefined, 3000);
   assert.equal(files[qfile(SCHEDULE)], expectedTasks('queries/schedule-default.yml'), 'Schedule.yml: R202\'s bytes, the clock as stamp');
   assert.equal(files[qfile(KANBAN)], expectedTasks('queries/kanban-default.yml'), 'Kanban.yml: R202\'s bytes');
-  assert.equal(files[TASK_YML], expectedTasks('types/task-migrated.yml'), 'task.yml: new-empty\'s plus line 11 `views: [Schedule, Kanban]`');
+  assert.equal(files[TASK_YML], expectedTasks('types/task-migrated.yml').replace('views: [Schedule, Kanban]\n', 'removed: [aliases]\nviews: [Schedule, Kanban]\n'), 'task.yml: new-vault\'s plus the line `views: [Schedule, Kanban]`');
   await click(sidebarTasks(page), 'the sidebar entry Tasks');
   await mustBeOn(page, 'Tasks', 'type/task');
   assert.equal(await eventually(() => selectedTab(page), (s) => s === SCHEDULE, 5000), SCHEDULE, 'on Schedule');

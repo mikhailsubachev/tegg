@@ -728,9 +728,9 @@ fn fr_vlt_02_ac7_starter_vault_is_new_empty_plus_new_starter_byte_for_byte() {
     let _ = Vault::create(&parent, "Startovní", VaultKind::Starter(tegg_schema::STARTER_FILES), &sb.dirs);
     let got: BTreeMap<String, Vec<u8>> = if parent.join("Startovní").exists() { files_with_bytes(&parent.join("Startovní")).into_iter().map(|(p, b)| (tegg_format::nfc(&p), b)).collect() } else { BTreeMap::new() };
     let fx = repo_root().join("tests/fixtures/vaults");
-    let mut want: BTreeMap<String, Vec<u8>> = files_with_bytes(&fx.join("new-empty")).into_iter().map(|(p, b)| (tegg_format::nfc(&p), b)).collect();
+    let mut want: BTreeMap<String, Vec<u8>> = files_with_bytes(&fx.join("new-vault")).into_iter().map(|(p, b)| (tegg_format::nfc(&p), b)).collect();
     want.extend(files_with_bytes(&fx.join("new-starter")).into_iter().map(|(p, b)| (tegg_format::nfc(&p), b)));
-    assert_eq!(want.len(), 8 + 14, "setup: 8 new-empty files + 7 types + 7 templates");
+    assert_eq!(want.len(), 8 + 14, "setup: 8 new-vault files + 7 types + 7 templates");
     assert_eq!(got.keys().collect::<Vec<_>>(), want.keys().collect::<Vec<_>>(), "exactly these files, no notes, no type folders");
     assert!(got == want, "byte for byte");
     // STARTER_FILES is the overlay, type files first, then templates.

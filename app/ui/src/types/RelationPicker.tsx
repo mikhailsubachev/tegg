@@ -8,6 +8,8 @@ import { linkText } from '@tegg/editor';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import type { SwitcherItemDto, TypeDto } from '../ipc/types';
+import { isPhone } from '../phone/layout';
+import { Sheet } from '../phone/Sheet';
 import { Icon, typeIconName } from '../shell/Icon';
 import { prepareObject, type Prepared } from './create';
 import { nfc } from './util';
@@ -22,7 +24,9 @@ export async function linkFor(from: string, path: string, title: string, alias?:
   return linkText({ path, title, viaAlias: alias ?? undefined, fromPath: from, stemResolves });
 }
 
-export function RelationPicker({ name, to, exclude, from, types, onPick, onClose }: {
+export function RelationPicker({ name, to, exclude, from, types, onPick, onClose, anchor }: {
+  /** The control that opened it (the phone's sheet gives it the focus back). */
+  anchor?: HTMLElement | null;
   name: string;
   /** Allowed type keys; null = any type. */
   to: string[] | null;
@@ -38,6 +42,9 @@ export function RelationPicker({ name, to, exclude, from, types, onPick, onClose
   const [sel, setSel] = useState(0);
   const input = useRef<HTMLInputElement | null>(null);
   const busy = useRef(false);
+  /** Closed while a choice was still being resolved: nothing is linked (FR-EDT-07 AC-32). */
+  const gone = useRef(false);
+  useEffect(() => { gone.current = false; return () => { gone.current = true; }; }, []);
   // The create row's type is read when the picker opens, so `Create` sends note_create at once (D-243, D-232).
   const prepared = useRef<Promise<Prepared> | null>(null);
   const ready = useRef<Prepared | null>(null);
@@ -63,31 +70,31 @@ export function RelationPicker({ name, to, exclude, from, types, onPick, onClose
   const titles = new Map<string, number>();
   for (const it of items) titles.set(it.title, (titles.get(it.title) ?? 0) + 1);
 
+  const pick = (p: Picked) => { if (!gone.current) onPick(p); };
   const choose = async (row: SwitcherItemDto | 'create') => {
     if (busy.current) return;
     busy.current = true;
     try {
       if (row === 'create') {
         const p = ready.current ?? (await prepared.current!);
+        if (gone.current) return;
         const path = await p.create(query);
-        onPick({ path, text: await linkFor(from, path, query) });
+        pick({ path, text: await linkFor(from, path, query) });
       } else if (row.path) {
-        onPick({ path: row.path, text: await linkFor(from, row.path, row.title, row.matched_alias) });
+        pick({ path: row.path, text: await linkFor(from, row.path, row.title, row.matched_alias) });
       }
     } catch { /* nothing chosen */ } finally {
       busy.current = false;
     }
   };
 
-  return (
-    <div className="overlay" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={t('picker.title', { name })} className="dialog relation-picker" onMouseDown={(e) => e.stopPropagation()}
-        onKeyDown={(e) => {
+  const onKey = (e: React.KeyboardEvent) => {
           if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
           else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); setSel((s) => (s + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % Math.max(1, rows.length)); }
           else if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); if (rows[sel]) void choose(rows[sel]); }
-        }}>
-        <h2 data-user-content>{t('picker.title', { name })}</h2>
+  };
+  const content = (
+    <>
         <input ref={input} type="text" role="combobox" aria-label={t('picker.search')} aria-expanded="true" aria-controls="picker-results" aria-autocomplete="list"
           value={q} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" onChange={(e) => setQ(e.target.value)} />
         <div id="picker-results" role="listbox" aria-label={t('picker.results')} className="picker-results">
@@ -114,6 +121,21 @@ export function RelationPicker({ name, to, exclude, from, types, onPick, onClose
             );
           })}
         </div>
+    </>
+  );
+  // Slice NH (note-header §1.4, D-3302): a bottom sheet on the phone.
+  if (isPhone()) {
+    return (
+      <Sheet title={t('picker.title', { name })} userTitle opener={anchor} onClose={onClose}>
+        <div className="relation-picker" onKeyDown={onKey}>{content}</div>
+      </Sheet>
+    );
+  }
+  return (
+    <div className="overlay" onMouseDown={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={t('picker.title', { name })} className="dialog relation-picker" onMouseDown={(e) => e.stopPropagation()} onKeyDown={onKey}>
+        <h2 data-user-content>{t('picker.title', { name })}</h2>
+        {content}
       </div>
     </div>
   );

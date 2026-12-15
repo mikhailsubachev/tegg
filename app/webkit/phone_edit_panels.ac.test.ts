@@ -161,7 +161,7 @@ test('fr_edt_06_ac14_closing_the_link_panel', async ({ page }) => {
   await setCaret(page, '[[Lis', 'end');
   await ime(page, [{ text: 'a' }]);
   await must(panel(page, 'Link suggestions'), 'the panel again');
-  await tapText(page, 'Nákup');
+  await tapText(page, 'mléko');
   assert.ok(await absent(panel(page, 'Link suggestions'), 1000), 'a tap out of the trigger closes it');
   // typing ]] closes it and makes a chip
   await setCaret(page, 'Konec.', 'end');

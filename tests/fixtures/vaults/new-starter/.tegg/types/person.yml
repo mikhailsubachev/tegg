@@ -9,6 +9,7 @@ color: purple
 description: People you work with or meet.
 review: false
 preview: [organization, role]
+removed: [aliases, source]
 template: _templates/Person/Person.md
 attributes:
   - key: email

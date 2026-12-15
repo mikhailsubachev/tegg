@@ -8,12 +8,13 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { parseDocument, parse as parseYaml } from 'yaml';
 import { cardIgnored, cardList } from '../../../packages/schema/src/cards.ts';
+import { OPTIONAL_KEYS, effectiveAttributes, optionalState } from '../../../packages/schema/src/optional.ts';
 
 const REPO = resolve(import.meta.dirname, '../../..');
 const SYSTEM = ['page', 'task', 'quick-note', 'daily-note', 'tag', 'image', 'pdf'];
 const R10 = ['text', 'long-text', 'number', 'checkbox', 'date', 'date-time', 'date-range', 'select', 'multi-select', 'url', 'email', 'relation'];
-const UNIVERSAL_PREVIEW = ['tags', 'source', 'aliases', 'created', 'modified'];
-const TOP = ['version', 'name', 'plural', 'system', 'folder', 'icon', 'color', 'description', 'review', 'preview', 'card', 'hidden', 'columns', 'views', 'embed', 'template', 'attributes'];
+const UNIVERSAL_PREVIEW = ['tags', 'created', 'modified'];
+const TOP = ['version', 'name', 'plural', 'system', 'folder', 'icon', 'color', 'description', 'review', 'preview', 'card', 'hidden', 'removed', 'columns', 'views', 'embed', 'template', 'attributes'];
 /** R31 (D-417): the built-in default embed mode of a type key. */
 const defaultEmbed = (key: string) => (['page', 'quick-note', 'daily-note'].includes(key) ? 'full' : 'card');
 const embedMode = (raw: unknown): string | null => { const m = typeof raw === 'string' ? raw.trim().toLowerCase() : ''; return ['full', 'card', 'link'].includes(m) ? m : null; };
@@ -88,7 +89,7 @@ export function readType(key: string, text: string, exists: boolean, version: Ve
   const system = SYSTEM.includes(key);
   const base: TypeDto = {
     key, name: key, plural: key, folder: key, icon: 'file-text', color: 'gray', system, invalid: false, exists, version,
-    state: 'ok', error: null, declaredVersion: null, description: null, review: 'off', preview: [], previewIgnored: [], hidden: [], columns: null, columnsIgnored: [], columnsUnreadable: false, embed: defaultEmbed(key), embedRaw: null, template: null, attributes: [],
+    state: 'ok', error: null, declaredVersion: null, description: null, review: 'off', preview: [], previewIgnored: [], hidden: [], columns: null, columnsIgnored: [], columnsUnreadable: false, embed: defaultEmbed(key), embedRaw: null, template: null, attributes: effectiveAttributes({}), removed: [],
     views: null, viewsUnreadable: false, viewItems: null, viewsSource: null,
     // Slice OC (v1-cards §4.2): a type without a readable file draws R210's fallback; `resolvedIcon` of `file-text`.
     cardList: ['tags', 'body', 'modified'], cardDefault: true, cardKeys: ['tags', 'body', 'modified'], cardIgnored: [], cardUnreadable: false, resolvedIcon: resolvedIcon('file-text'),
@@ -119,7 +120,9 @@ export function readType(key: string, text: string, exists: boolean, version: Ve
     keys.add(a.key);
   }
   const builtinKeys = system && BUILTIN[key] ? ((parseYaml(BUILTIN[key]) as any).attributes ?? []).map((a: any) => a.key) : [];
-  const attributes = (y.attributes ?? []).map((a: any) => ({
+  // Slice NH (note-header §3.3, D-3305): `removed:` as read, and the effective attributes.
+  const removed: string[] = Array.isArray(y.removed) && y.removed.every((x: unknown) => typeof x === 'string') ? y.removed.map(nfc) : [];
+  const attributes = effectiveAttributes<any>({ removed, attributes: (y.attributes ?? []).map((a: any) => ({
     key: nfc(a.key), name: a.name ?? a.key, type: a.type, supported: R10.includes(a.type),
     readOnlyReason: R10.includes(a.type) ? null : ['file', 'color', 'recurrence'].includes(a.type) ? a.type : 'unsupported',
     default: a.default ?? null, required: a.required === true,
@@ -127,18 +130,18 @@ export function readType(key: string, text: string, exists: boolean, version: Ve
     to: Array.isArray(a.to) ? a.to : null, multiple: a.multiple === true, description: a.description ?? null, builtIn: builtinKeys.includes(a.key),
     // Slice OC (v1-cards §4.2, D-2070): `icon:` as written (trimmed; not a string → null) and its drawing.
     icon: typeof a.icon === 'string' && a.icon.trim() ? a.icon.trim() : null, resolvedIcon: typeof a.icon === 'string' ? resolvedIcon(a.icon) : null,
-  }));
+  })) });
   const preview: string[] = Array.isArray(y.preview) ? y.preview.map(String) : [];
   const declared = typeof y.version === 'number' ? y.version : null;
   // Slice OC (v1-cards §2.1, §2.2; D-2076): `card:` as `columns`, the card list from @tegg/schema's twin.
   const cardOk = Array.isArray(y.card) && y.card.every((x: unknown) => typeof x === 'string');
   const card: string[] | null = cardOk ? y.card : null;
   const cardUnreadable = y.card !== undefined && y.card !== null && !cardOk;
-  const cl = cardList({ key, state: declared !== null && declared > 1 ? 'newer' : 'ok', card, cardUnreadable, preview: preview.map((p) => nfc(p)), attributes });
+  const cl = cardList({ key, state: declared !== null && declared > 1 ? 'newer' : 'ok', card, cardUnreadable, preview: preview.map((p) => nfc(p)), attributes, removed });
   const iconText = y.icon ?? 'file-text';
   return {
     ...base,
-    cardList: cl.list, cardDefault: cl.default, cardKeys: cl.keys, cardIgnored: cardIgnored({ key, attributes }, card ?? []), cardUnreadable,
+    cardList: cl.list, cardDefault: cl.default, cardKeys: cl.keys, cardIgnored: cardIgnored({ key, attributes, removed }, card ?? []), cardUnreadable,
     resolvedIcon: resolvedIcon(typeof iconText === 'string' ? iconText : String(iconText)),
     name: y.name ?? key, plural: y.plural ?? y.name ?? key, folder: y.folder ?? y.plural ?? y.name ?? key,
     icon: y.icon ?? 'file-text', color: y.color ?? 'gray', system: typeof y.system === 'boolean' ? y.system : system,
@@ -150,7 +153,7 @@ export function readType(key: string, text: string, exists: boolean, version: Ve
     ...columnsOf(y, attributes),
     // 4F (D-417, ms4-embeds §3): the raw value and the effective mode.
     embed: embedMode(y.embed) ?? defaultEmbed(key), embedRaw: y.embed === undefined || y.embed === null || String(y.embed).trim() === '' ? null : String(y.embed).trim(),
-    template: y.template ?? null, attributes,
+    template: y.template ?? null, attributes, removed,
     // Slice Q2 (v1-views §1.3, R184) and Q2.1 (§14.1, R196): `views` as written (NFC names), its items and its lines.
     ...viewsOf(text),
   };
@@ -486,7 +489,7 @@ function q3Op(it: VItem, op: any, all: VItem[]): VItem | null {
   return { ...it, q3, plain: fs.every((f) => f.key === 'name'), out: fs };
 }
 
-const UNIVERSAL_COLUMNS = ['tags', 'source', 'aliases', 'review', 'created', 'modified'];
+const UNIVERSAL_COLUMNS = ['tags', 'review', 'created', 'modified'];
 function columnsOf(y: any, attributes: { key: string }[]) {
   const v = y.columns;
   const ok = Array.isArray(v) && v.every((x: unknown) => typeof x === 'string');
@@ -703,15 +706,29 @@ async function patchText(key: string, text: string, ops: any[], t: TypeDto, all:
       const ai = es.findIndex((e) => e.key === 'attributes');
       const its = items(es[ai]);
       const find = (k: string) => its.findIndex((it) => it.fields[0]?.lines[0].replace(/^ {4}key:\s*/, '').trim().replace(/^"|"$/g, '') === nfc(k));
+      // Slice NH (note-header §3.2): the state of Aliases and Source on the text so far.
+      const removedNow = (): string[] => { const v = (parseYaml(join_(es)) as any)?.removed; return Array.isArray(v) && v.every((x: unknown) => typeof x === 'string') ? v.map(nfc) : []; };
+      const setRemoved = (l: string[]) => setTop(es, 'removed', l.length ? `removed: ${flow(l)}\n` : null);
+      const keysNow = () => its.map((it) => ({ key: nfc(it.fields[0]?.lines[0].replace(/^ {4}key:\s*/, '').trim().replace(/^"|"$/g, '') ?? ''), type: 'text' }));
+      const implicit = (k: string) => OPTIONAL_KEYS.includes(nfc(k)) && optionalState({ attributes: keysNow(), removed: removedNow() }, nfc(k)) === 'implicit';
+      const implicitItem = (k: string) => itemFrom(effectiveAttributes({}).find((a: any) => a.key === nfc(k)));
+      // The first change to an implicit one writes its item; one that changes nothing writes nothing.
+      const seeded = ['updateAttribute', 'attributeIcon'].includes(op.op) && implicit(op.key) ? implicitItem(op.key) : null;
+      const bare = seeded ? itemText(seeded) : '';
+      if (seeded) its.push(seeded);
       if (op.op === 'addAttribute') {
         const r = s.checkAttrKey(op.attribute.key, t, op.attribute.type);
         if (r) return rule(r);
-        its.push(itemFrom(op.attribute));
+        const k = nfc(op.attribute.key);
+        its.push(itemFrom(k === 'aliases' ? { ...effectiveAttributes<any>({})[0], name: op.attribute.name, description: op.attribute.description } : op.attribute));
+        if (OPTIONAL_KEYS.includes(k) && removedNow().includes(k)) setRemoved(removedNow().filter((x) => x !== k));
       } else if (op.op === 'removeAttribute') {
         if (builtIn(op.key)) return { error: err('BuiltInChanged', 'built-in attribute') };
         const i = find(op.key);
-        if (i < 0) continue;
-        its.splice(i, 1);
+        const wasImplicit = implicit(op.key);
+        if (i < 0 && !wasImplicit) continue;
+        if (i >= 0) its.splice(i, 1);
+        if (OPTIONAL_KEYS.includes(nfc(op.key)) && !removedNow().includes(nfc(op.key))) setRemoved([...removedNow(), nfc(op.key)]);
         if (t.preview.includes(op.key)) setTop(es, 'preview', `preview: ${flow(t.preview.filter((p: string) => p !== op.key))}\n`);
         if (t.hidden.includes(nfc(op.key))) {
           const rest = t.hidden.filter((p: string) => p !== nfc(op.key));
@@ -733,10 +750,16 @@ async function patchText(key: string, text: string, ops: any[], t: TypeDto, all:
         if ((cur === null && next === null) || (cur !== null && next !== null && sameIcon(cur, next))) continue;
         setField(its[i], 'icon', next === null ? null : [`    icon: ${scalar(next)}\n`]);
       } else if (op.op === 'moveAttribute') {
-        const i = find(op.key);
-        if (i < 0 || i === op.to) continue;
-        const [it] = its.splice(i, 1);
-        its.splice(Math.max(0, Math.min(op.to, its.length)), 0, it);
+        // §3.2: `to` counts the effective attributes; the moved one, and an implicit one an item now follows, get items.
+        const order = effectiveAttributes({ attributes: keysNow(), removed: removedNow() }).map((a) => a.key);
+        const i = order.indexOf(nfc(op.key));
+        const to = Math.max(0, Math.min(op.to, order.length - 1));
+        if (i < 0 || i === to) continue;
+        order.splice(to, 0, ...order.splice(i, 1));
+        const has = new Set(keysNow().map((a) => a.key));
+        const last = order.reduce((m, k, n) => (has.has(k) || k === nfc(op.key) ? n : m), 0);
+        const next = order.slice(0, last + 1).map((k) => { const at = find(k); return at >= 0 ? its[at] : implicitItem(k); });
+        its.splice(0, its.length, ...next);
       } else if (OPTION_OPS.includes(op.op)) {
         // ms5-tasks §2.2 (D-473): one option line per op, also on built-in options; the Task status keeps an Open and a
         // Done state; a used label isn't renamed (D-501).
@@ -772,7 +795,8 @@ async function patchText(key: string, text: string, ops: any[], t: TypeDto, all:
         const i = find(op.key);
         if (i < 0) continue;
         const it = its[i];
-        const c = op.change ?? {};
+        const c = { ...(op.change ?? {}) };
+        if (nfc(op.key) === 'aliases') { delete c.type; delete c.multiple; } // always a list of names (§3.1)
         const cur = t.attributes.find((a: any) => a.key === nfc(op.key));
         if (c.name !== undefined && c.name !== cur.name) setField(it, 'name', [`    name: ${scalar(c.name)}\n`]);
         if (c.type !== undefined && c.type !== cur.type) {
@@ -792,9 +816,10 @@ async function patchText(key: string, text: string, ops: any[], t: TypeDto, all:
           setField(it, 'options', c.options.length ? ['    options:\n', ...c.options.map(optionLine)] : null);
         }
       }
+      if (seeded && itemText(seeded) === bare) continue;
       const body = its.map(itemText).join('');
       // One line per entry, so a later op of the same patch reads the items again (D-512).
-      es[ai] = { key: 'attributes', lines: body ? ['attributes:\n', ...body.split(/(?<=\n)/)] : ['attributes: []\n'] };
+      es[es.findIndex((e) => e.key === 'attributes')] = { key: 'attributes', lines: body ? ['attributes:\n', ...body.split(/(?<=\n)/)] : ['attributes: []\n'] };
     }
   }
   if (key === 'task' && working.status) {
@@ -876,7 +901,7 @@ export function renameView(key: string, text: string, from: string, to: string):
 }
 
 function newTypeFile(name: string, plural: string, folder?: string): string {
-  return `${HEADER}version: 1\nname: ${scalar(name)}\nplural: ${scalar(plural)}\nsystem: false\nfolder: ${scalar(folder || plural)}\nicon: file-text\ncolor: gray\nreview: false\npreview: []\nattributes: []\n`;
+  return `${HEADER}version: 1\nname: ${scalar(name)}\nplural: ${scalar(plural)}\nsystem: false\nfolder: ${scalar(folder || plural)}\nicon: file-text\ncolor: gray\nreview: false\npreview: []\nremoved: [aliases, source]\nattributes: []\n`;
 }
 
 /** Mirrors the real core's `sanitize_file_stem` (crates/tegg-format; D-51, D-52, D-80, FR-FMT-08): forbidden and control

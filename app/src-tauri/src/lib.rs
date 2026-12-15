@@ -1487,6 +1487,8 @@ pub(crate) fn type_dto(t: TypeInfo) -> TypeDto {
         Readability::Invalid { message, line } => ("invalid", Some(TypeFileErrorDto { message: message.clone(), line: *line as u32 })),
     };
     let d = t.def;
+    // note-header.md §3.3 (D-3312): Aliases and Source are the type's properties, unless it is without them.
+    let attributes = tegg_schema::effective_attributes(&d).into_iter().map(attribute_dto).collect();
     let resolved_icon = shellcards::icon_dto(Some(&t.icon));
     TypeDto {
         resolved_icon,
@@ -1528,7 +1530,8 @@ pub(crate) fn type_dto(t: TypeInfo) -> TypeDto {
         embed: t.embed.as_str().into(),
         embed_raw: t.embed_raw,
         template: d.template,
-        attributes: d.attributes.into_iter().map(attribute_dto).collect(),
+        attributes,
+        removed: d.removed,
     }
 }
 

@@ -234,6 +234,8 @@ test('fr_syn_06_ac6_read_view_tour_leaves_the_vault_untouched', { timeout: 900_0
     for (const l of labels) {
       await openBySwitcher(d, 'Odkazy');
       if (await clickLabel(d, l)) clicked++;
+      press('escape'); // an unresolved link's Create question must not lie over the next link
+      await sleep(100);
     }
     assert.ok(clicked >= labels.length - 1, `links found and activated: ${clicked}/${labels.length}`);
     // Every fixture note: open and toggle the source view on and off.
@@ -344,10 +346,10 @@ test('fr_typ_08_ac5_properties_state_survives_relaunch', { timeout: 240_000 }, a
   try {
     d = await session(testEnv(support, log, { TEGG_VAULT: vault, TEGG_ROUTE: 'note/Pages/Vlastnosti.md' }));
     assert.ok(await waitMark(log, 'note-ready'), 'Vlastnosti shown');
-    // 3D (FR-EDT-07 AC-2): `stav` isn't a Page property, so it sits under the collapsed Other properties; `Review` is always a row.
-    assert.ok(await shown(d, 'Review'), 'strip expanded by default');
+    // 3D (FR-EDT-07 AC-2): `stav` isn't a Page property, so it sits under the collapsed Other properties; `Aliases` is a row (D-3325: `Review` is not).
+    assert.ok(await shown(d, 'Aliases'), 'strip expanded by default');
     assert.ok(await clickLabel(d, 'Properties'), 'header button Properties');
-    assert.equal(await shown(d, 'Review', 1000), false, 'collapsed');
+    assert.equal(await shown(d, 'Aliases', 1000), false, 'collapsed');
     await sleep(500);
     await end(d);
     d = undefined;
@@ -356,7 +358,7 @@ test('fr_typ_08_ac5_properties_state_survives_relaunch', { timeout: 240_000 }, a
     d = await session(testEnv(support, join(base, 'perf2.jsonl'), { TEGG_VAULT: vault, TEGG_ROUTE: 'note/Pages/Vlastnosti.md' }));
     assert.ok(await waitMark(join(base, 'perf2.jsonl'), 'note-ready'), 'relaunch');
     assert.ok(await shown(d, 'Properties'), 'strip header shown');
-    assert.equal(await shown(d, 'Review', 1000), false, 'still collapsed after relaunch');
+    assert.equal(await shown(d, 'Aliases', 1000), false, 'still collapsed after relaunch');
   } finally {
     await end(d);
   }

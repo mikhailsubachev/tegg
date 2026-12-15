@@ -605,7 +605,7 @@ fn target_type(t: &tegg_schema::TypeFile) -> TargetTypeDto {
         name: t.name.clone(),
         plural: t.plural.clone(),
         system: t.system,
-        attributes: t.attributes.iter().map(|a| TargetAttrDto { key: a.key.clone(), name: a.name.clone(), r#type: a.r#type.as_str().to_string() }).collect(),
+        attributes: t.attributes.iter().filter(|a| !tegg_schema::OPTIONAL_KEYS.contains(&a.key.as_str())).map(|a| TargetAttrDto { key: a.key.clone(), name: a.name.clone(), r#type: a.r#type.as_str().to_string() }).collect(),
         statuses,
     }
 }

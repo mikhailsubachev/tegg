@@ -119,7 +119,9 @@ impl Inner {
             let schema = host.type_of(&p).map(|t| host.schema(&t)).unwrap_or_default();
             let order = |k: &str| schema.iter().position(|s| nfc(&s.key) == nfc(k)).unwrap_or(usize::MAX);
             // D-813, D-837: only the old type's schema properties are mapped, in its order (an untyped note: none).
-            let mut map: Vec<&PropertyMap> = mapping.iter().filter(|m| order(&m.from) != usize::MAX).collect();
+            // D-3317: never Aliases or Source; their lines stay.
+            let kept = |k: &str| tegg_schema::OPTIONAL_KEYS.contains(&nfc(k).as_str());
+            let mut map: Vec<&PropertyMap> = mapping.iter().filter(|m| order(&m.from) != usize::MAX && !kept(&m.from)).collect();
             map.sort_by_key(|m| order(&m.from));
             // D-808: a target of a narrower value type is never written; such a row goes into the content.
             let target_schema = host.schema(to_type);
@@ -129,7 +131,7 @@ impl Inner {
                         let from = schema.iter().find(|s| nfc(&s.key) == nfc(&m.from));
                         let to = target_schema.iter().find(|s| nfc(&s.key) == nfc(k));
                         match (from, to) {
-                            (Some(a), Some(b)) if widens(a, b) => k.clone(),
+                            (Some(a), Some(b)) if widens(a, b) && !kept(k) => k.clone(),
                             _ => "content".into(),
                         }
                     }

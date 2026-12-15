@@ -8,7 +8,8 @@ icon: lightbulb
 color: yellow
 description: Atomic notes, one idea each, linked to each other.
 review: false
-preview: [status, tags, source]
+preview: [status, tags]
+removed: [aliases, source]
 template: _templates/Idea/Idea.md
 attributes:
   - key: status

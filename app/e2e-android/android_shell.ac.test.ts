@@ -338,13 +338,13 @@ test('fr_vlt_01_ac26_new_vault_on_android', async () => {
   const added = listHex(`${SHARED}/Documents`).filter((n) => !docsBefore.includes(n));
   assert.deepEqual(added, [hex('Můj trezor'.normalize('NFC'))], 'exactly /storage/emulated/0/Documents/Můj trezor/ is created, NFC');
   const mask = (t: string) => t.replace(/^(id|created|modified):.*$/gm, '$1: *');
-  const expected = resolve(REPO, 'tests/fixtures/vaults/new-empty');
+  const expected = resolve(REPO, 'tests/fixtures/vaults/new-vault');
   const walk = (d: string, rel = ''): string[] => readdirSync(d).flatMap((n) => statSync(join(d, n)).isDirectory() ? walk(join(d, n), `${rel}${n}/`) : [`${rel}${n}`]);
   const files = walk(expected).sort();
   const onPhone = sh(`cd ${quote(target)} && find . -type f | sed 's#^./##' | sort`).split('\n').filter(Boolean);
-  assert.deepEqual(onPhone, files, 'the files of new-empty, nothing else');
+  assert.deepEqual(onPhone, files, 'the files of new-vault, nothing else');
   for (const f of files) {
-    assert.equal(mask(sh(`cat ${quote(`${target}/${f}`)}`)), mask(readFileSync(join(expected, f), 'utf8')), `${f} equals new-empty byte for byte (ids, timestamps aside)`);
+    assert.equal(mask(sh(`cat ${quote(`${target}/${f}`)}`)), mask(readFileSync(join(expected, f), 'utf8')), `${f} equals new-vault byte for byte (ids, timestamps aside)`);
   }
   forceStop(TEST_ID);
   start(TEST_ID);

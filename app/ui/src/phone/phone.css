@@ -260,7 +260,8 @@ html[data-layout="phone"] .phone-sheet {
   left: 0;
   right: 0;
   bottom: var(--inset-bottom);
-  max-height: 85vh;
+  box-sizing: border-box;
+  max-height: min(85vh, calc(100% - var(--inset-top) - var(--inset-bottom) - 57px));
   display: flex;
   flex-direction: column;
   background: var(--bg);
@@ -983,17 +984,17 @@ html[data-layout="phone"] .phone-merge-head h2 { flex: 1; margin: 0; font-size: 
 html[data-layout="phone"] .phone-merge-scroll { flex: 1; overflow-y: auto; padding: 8px 16px 64px; }
 html[data-layout="phone"] .phone-merge-other { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--border); }
 
-/* §7.7, FR-UX-04 AC-11: a checklist box's hit area is 48 × 48 around the 14 px box (::before; ::after is the tick). */
+/* Slice NH (FR-UX-04 AC-24, D-3300): checklist rows are as close as bulleted ones. The box's hit area (::before; ::after is
+   the tick) is 48 px wide and as tall as the item's first line, so it never reaches a neighbouring row. */
 html[data-layout="phone"] .checklist-item > .check::before {
   content: "";
   position: absolute;
-  left: -18px;
-  top: -18px;
+  left: 50%;
+  top: 50%;
   width: 48px;
-  height: 48px;
+  height: 1lh;
+  transform: translate(-50%, -50%);
 }
-/* Build point: checklist rows are at least 48 px apart on the phone, so neighbouring boxes' hit areas never overlap. */
-html[data-layout="phone"] .ProseMirror .checklist-item { min-height: 52px; box-sizing: border-box; padding-top: 14px; }
 
 /* ---------------------------------------------------------------- the Properties sheet's controls (android-edit §10.5) */
 html[data-layout="phone"] .attr-panel-sheet { padding: 0 16px 16px; }
@@ -1584,7 +1585,23 @@ html[data-layout="phone"] .phone-tabs-root section[data-note-panel][hidden] {
 }
 html[data-layout="phone"][data-format-bar] .phone-tabs-root section[data-note-panel="note"] { padding-bottom: 48px; }
 html[data-layout="phone"] .phone-tabs-root:has(.phone-panel, .phone-link-panel) section[data-note-panel="note"] { padding-bottom: 50vh; }
-html[data-layout="phone"] .phone-type-row { padding-top: 4px; }
+/* Slice NH (RA36, FR-UX-04 AC-25): the title line; the type chip and Save state on Note, the type's icon, a small title
+   and Save state on the other tabs. */
+html[data-layout="phone"] .phone-type-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+}
+html[data-layout="phone"] [data-title-line] .save-state { flex: none; margin-left: auto; }
+html[data-layout="phone"] .phone-title-row[data-title-line] {
+  align-items: center;
+  min-height: 48px;
+  padding: 4px 0;
+  box-sizing: border-box;
+}
+html[data-layout="phone"] .phone-title-row[data-title-line] > .icon { flex: none; }
 html[data-layout="phone"] .phone-title-row {
   display: flex;
   align-items: baseline;
@@ -1601,29 +1618,34 @@ html[data-layout="phone"] .phone-title-row h1 {
   font-weight: 700;
   overflow-wrap: anywhere;
 }
-html[data-layout="phone"] .phone-title-row .save-state { flex: none; }
+html[data-layout="phone"] section[data-note-panel="note"] .phone-title-row { padding: 0 0 8px; }
+html[data-layout="phone"] section[data-note-panel="note"] .phone-title-row h1 { font-size: 27px; line-height: 1.25; }
+html[data-layout="phone"] .phone-title-row[data-title-line] h1 { font-size: 16px; line-height: 1.4; }
 
 /* §5.2: the Properties rows, each ≥ 48 px. */
 html[data-layout="phone"] ul.phone-properties {
   list-style: none;
-  margin: 0;
+  /* The rows and their hairlines are as wide as the page (FR-EDT-07 AC-31). */
+  margin: 0 calc(-16px - var(--inset-right)) 0 calc(-16px - var(--inset-left));
   padding: 0;
 }
 html[data-layout="phone"] ul.phone-properties > li {
   display: flex;
   align-items: center;
   gap: 12px;
-  min-height: 48px;
-  padding: 4px 0;
+  min-height: 52px;
+  padding: 2px calc(16px + var(--inset-right)) 2px calc(16px + var(--inset-left));
   box-sizing: border-box;
   border-bottom: 1px solid var(--border);
 }
+html[data-layout="phone"] ul.phone-properties .phone-prop-icon { flex: none; display: inline-flex; color: var(--muted); }
 html[data-layout="phone"] ul.phone-properties > li > .attr-label,
 html[data-layout="phone"] ul.phone-properties > li > [data-row-label] {
-  flex: 0 0 38%;
+  flex: 0 0 29%;
   min-width: 0;
   color: var(--muted);
-  font-size: 14px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
 }
 html[data-layout="phone"] ul.phone-properties > li > .attr-value,
 html[data-layout="phone"] ul.phone-properties > li > [data-row-value] {
@@ -1631,7 +1653,37 @@ html[data-layout="phone"] ul.phone-properties > li > [data-row-value] {
   min-width: 0;
   color: var(--text);
 }
-html[data-layout="phone"] ul.phone-properties > li[data-row="other"] { flex-wrap: wrap; }
+html[data-layout="phone"] ul.phone-properties > li[data-row="other"] { flex-wrap: wrap; border-bottom: 0; }
+html[data-layout="phone"] ul.phone-properties > li[data-row="other"] > .other-props { flex: 1 0 100%; padding: 0; font-size: 15px; }
+/* Values: a type, an option and a link are chips; dates and text are plain text (RA36, board V2). Each control keeps a
+   48 px hit area around its look. */
+html[data-layout="phone"] ul.phone-properties .attr-value { font-size: 16px; }
+html[data-layout="phone"] ul.phone-properties .pfield.select,
+html[data-layout="phone"] ul.phone-properties .date-button,
+html[data-layout="phone"] ul.phone-properties .attr-type-link {
+  position: relative;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+}
+html[data-layout="phone"] ul.phone-properties .pfield.select:has(> [data-user-content]),
+html[data-layout="phone"] ul.phone-properties .attr-type-link { z-index: 0; padding: 0 10px; }
+html[data-layout="phone"] ul.phone-properties .pfield.select:has(> [data-user-content])::before,
+html[data-layout="phone"] ul.phone-properties .attr-type-link::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 10px 0;
+  border-radius: 8px;
+  background: var(--row);
+}
+html[data-layout="phone"] ul.phone-properties .pfield.select > .icon,
+html[data-layout="phone"] ul.phone-properties .date-button > .icon { display: none; }
+html[data-layout="phone"] ul.phone-properties input.pfield,
+html[data-layout="phone"] ul.phone-properties textarea.pfield { width: 100%; min-width: 0; padding-left: 0; font-size: 16px; }
 html[data-layout="phone"] ul.phone-properties .other-props {
   min-height: 48px;
   border: 0;
@@ -1718,9 +1770,75 @@ html[data-layout="phone"] .phone-links-page a[data-link-kind="note"] { display: 
    doesn't clamp it (as the Note tab scrolls past its end, D-140). */
 html[data-layout="phone"] .phone-links-page .panel-body.backlinks { padding-bottom: 40vh; }
 /* FR-UX-04 AC-5: the Note tab's type chip has a 48 px hit area (the chip keeps its look inside it). */
-html[data-layout="phone"] .phone-type-row .type-chip { display: inline-flex; align-items: center; min-height: 48px; min-width: 48px; box-sizing: border-box; background-clip: content-box; }
+html[data-layout="phone"] .phone-type-row .type-chip {
+  position: relative; z-index: 0; display: inline-flex; align-items: center; min-height: 48px; min-width: 48px; box-sizing: border-box;
+  border: 0; background: none; color: var(--type, var(--text)); font-size: 13px; font-weight: 600; text-decoration: none;
+}
+html[data-layout="phone"] .phone-type-row .type-chip::before { content: ""; position: absolute; z-index: -1; inset: 12px 0; border-radius: 6px; background: var(--row); }
 /* FR-UX-04 AC-11: the Properties tab's Type link and its add buttons have a 48 × 48 hit area. */
 html[data-layout="phone"] ul.phone-properties > li[data-row="type"] a,
 html[data-layout="phone"] ul.phone-properties .chip-add { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; min-width: 48px; box-sizing: border-box; }
 /* §5.3 (FR-EDT-10 AC-10): the phone's source view keeps the file's text exactly; its line spans are inline. */
 html[data-layout="phone"] .phone-source .source-line { display: inline; flex: none; }
+
+/* Slice NH (note-header §1.4, board P3): the choices of a property as a sheet. */
+html[data-layout="phone"] .options-sheet { margin: 0 -16px; outline: none; }
+html[data-layout="phone"] .options-sheet .option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 4px 20px 4px 16px;
+  box-sizing: border-box;
+  color: var(--text);
+  font-size: 16px;
+}
+html[data-layout="phone"] .options-sheet .option.selected { background: var(--sel); }
+html[data-layout="phone"] .options-sheet .option-dot { width: 10px; height: 10px; }
+html[data-layout="phone"] .options-sheet .option-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+html[data-layout="phone"] .options-sheet .option > .icon { flex: none; }
+html[data-layout="phone"] .options-sheet .clear-option { color: var(--muted); }
+html[data-layout="phone"] .options-sheet .option + .clear-option { margin-top: 4px; border-top: 1px solid var(--border); }
+html[data-layout="phone"] .phone-sheet .relation-picker { padding: 0; }
+html[data-layout="phone"] .phone-sheet .relation-picker > input { width: 100%; min-height: 48px; box-sizing: border-box; font-size: 16px; }
+html[data-layout="phone"] .phone-sheet .picker-results { max-height: none; padding: 8px 0 0; }
+html[data-layout="phone"] .phone-sheet .picker-results .option { min-height: 48px; box-sizing: border-box; font-size: 16px; }
+html[data-layout="phone"] .phone-sheet .pick-date { display: flex; flex-direction: column; gap: 12px; }
+html[data-layout="phone"] .phone-sheet .pick-date input[type="text"] { height: 48px; font-size: 16px; }
+html[data-layout="phone"] .phone-sheet .pick-date .cal-quick button { flex: 1; height: 48px; font-size: 14px; }
+html[data-layout="phone"] .phone-sheet .pick-date .cal-head .icon-button { width: 48px; height: 48px; }
+html[data-layout="phone"] .phone-sheet .pick-date .cal-month { font-size: 16px; }
+html[data-layout="phone"] .phone-sheet .pick-date .cal-day { height: 48px; font-size: 16px; }
+html[data-layout="phone"] .phone-sheet .pick-date .cal-foot .text-button { height: 48px; font-size: 15px; }
+/* FR-UX-04 AC-24: the read view's ticked box sat 4 px above its line: its hidden source letter moved its baseline. */
+html[data-layout="phone"] .read-view .check-src { position: absolute; }
+/* Slice NH (board V2): every value starts at one left edge and one-line rows are equally high. */
+html[data-layout="phone"] ul.phone-properties .attr-value > .field-wrap:not(.chips-field) { display: flex; flex-wrap: wrap; align-items: center; width: 100%; min-width: 0; }
+html[data-layout="phone"] ul.phone-properties .field-wrap.linkable > input.pfield { min-width: 0; }
+html[data-layout="phone"] ul.phone-properties .attr-type-link { display: inline-flex; vertical-align: middle; }
+html[data-layout="phone"] ul.phone-properties .empty-mark { padding-left: 0; padding-right: 0; }
+html[data-layout="phone"] ul.phone-properties .option-chip { border: 0; border-radius: 8px; padding: 2px 8px; }
+html[data-layout="phone"] ul.phone-properties .empty-mark { left: 0; font-size: 16px; }
+html[data-layout="phone"] ul.phone-properties textarea.pfield { resize: none; }
+
+/* Slice NH (FR-UX-04 AC-26, D-3308; board P1, P2): the tags row. A chip looks 26 px high; its tag and its × are hit over
+   40 px, the rows are 40 px apart, so no two hit areas meet. */
+html[data-layout="phone"] .note-tags { gap: 14px 6px; min-height: 26px; margin: 7px 0 19px; }
+html[data-layout="phone"] .note-tag { height: 26px; border-radius: 8px; font-size: 14px; }
+html[data-layout="phone"] .note-tag > a { height: 40px; min-width: 32px; box-sizing: border-box; padding: 0 0 0 9px; border-radius: 8px; }
+html[data-layout="phone"] .note-tag > a:last-child { padding-right: 9px; }
+html[data-layout="phone"] .note-tag-remove { position: static; flex: none; width: 32px; height: 40px; background: none; opacity: 1; }
+html[data-layout="phone"] .tag-add-button { display: inline-flex; align-items: center; min-width: 48px; height: 40px; margin: -7px 0; padding: 0; background: none; }
+html[data-layout="phone"] .tag-add-look { min-width: 26px; height: 26px; box-sizing: border-box; border: 1px dashed var(--border); border-radius: 8px; }
+html[data-layout="phone"] .tag-add-button.empty .tag-add-look { padding: 0 10px 0 8px; gap: 5px; font-size: 14px; }
+html[data-layout="phone"] .note-tags .tag-add { flex: 1 1 160px; }
+html[data-layout="phone"] .note-tags .tag-add .pfield { width: 100%; height: 40px; margin: -7px 0; font-size: 16px; }
+html[data-layout="phone"] .tag-suggestions { top: 38px; min-width: 0; width: 100%; box-sizing: border-box; max-height: 208px; overflow-y: auto; }
+html[data-layout="phone"] .tag-suggestions .option { display: flex; align-items: center; min-height: 48px; box-sizing: border-box; font-size: 16px; }
+html[data-layout="phone"] .note-date { font-size: 14px; }
+/* Slice NH, the review of part one. */
+html[data-layout="phone"] ul.phone-properties input.pfield.time { width: 70px; }
+html[data-layout="phone"] ul.phone-properties .option-chip.invalid { border: 1px solid var(--danger); }
+html[data-layout="phone"] ul.phone-properties .pfield.select:focus-visible,
+html[data-layout="phone"] ul.phone-properties .date-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+html[data-layout="phone"] .options-sheet .options-none { margin: 0; padding: 12px 16px 20px; color: var(--muted); font-size: 16px; }

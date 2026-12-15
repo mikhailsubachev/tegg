@@ -9,7 +9,7 @@ const attr = (key: string, name: string, type: string, o: { options?: { label: s
 });
 const base = (o: Record<string, unknown>) => ({
   system: false, invalid: false, exists: true, version: V, state: 'ok', error: null, declaredVersion: 1n, description: null, review: 'off', previewIgnored: [],
-  hidden: [], columns: null, columnsIgnored: [], columnsUnreadable: false, embed: 'full', embedRaw: null, template: null, views: null, viewsUnreadable: false, ...o,
+  hidden: [], columns: null, columnsIgnored: [], columnsUnreadable: false, embed: 'full', embedRaw: null, template: null, views: null, viewsUnreadable: false, removed: ['aliases', 'source'], ...o,
 });
 export const BOOK: any = base({
   key: 'book', name: 'Book', plural: 'Books', folder: 'Books', icon: 'book', color: 'purple', description: 'Knihy, které jsem četl, čtu nebo chci číst.',

@@ -261,11 +261,12 @@ test('fr_edt_07_ac24_properties_sheet_edits_values', async ({ page, browser }) =
   await tap(page, picker.getByRole('gridcell', { name: /(^|\D)8\D/ }).first(), '8 Oct');
   await sleep(1200);
   await line(PRAZDNA_S, /^datum: 2026-10-08$/m, '(e) datum 2026-10-08');
-  // the universal rows: Tags
-  sh = await sheetOf(page);
-  // the Tags row's Add tag first, then its field, as on the desktop (FR-TYP-08 AC-8; AC-Test-Change, D-2557)
-  await tap(page, sh.getByRole('button', { name: 'Add tag', exact: true }).first(), 'the Tags row\'s Add tag');
-  const tags = await must(sh.getByRole('combobox', { name: /^Tags?$/ }).or(sh.getByRole('textbox', { name: /^Tags?$/ })).or(page.getByRole('combobox', { name: 'Tag', exact: true })).first(), 'the Tags row\'s field');
+  // Tags: slice NH (docs/acceptance/note-header.md RA37) puts them on the Note tab, under the title
+  assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab');
+  const nt = await must(main(page).locator('[role="group"][aria-label="Tags"][data-note-tags]'), 'the tags row under the title');
+  // Add tag first, then its field, as on the desktop (FR-TYP-08 AC-8; AC-Test-Change, D-2557)
+  await tap(page, nt.getByRole('button', { name: 'Add tag', exact: true }).first(), 'the tags row\'s Add tag');
+  const tags = await must(nt.getByRole('combobox', { name: /^Tags?$/ }).or(nt.getByRole('textbox', { name: /^Tags?$/ })).or(page.getByRole('combobox', { name: 'Tag', exact: true })).first(), 'the Tags row\'s field');
   await tags.tap();
   await tags.fill('porada');
   await tags.press('Enter');
@@ -281,7 +282,8 @@ test('fr_edt_07_ac25_read_only_rows_on_the_phone', async ({ page }) => {
   assert.equal(await main(page).locator('[data-command^="phone.prop.show:"]').count(), 0, 'no properties strip on the Note tab');
   assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
   const s = await must(propsSheet(page), 'the Properties tab');
-  // read-only rows: Type (a link to type/schůzka), Title, Created, Modified
+  // read-only rows: Type (a link to type/schůzka), Title; Created and Modified are no rows (slice NH, note-header.md FR-TYP-08 AC-18)
+  for (const key of ['created', 'modified']) assert.equal(await s.locator(`li[data-row="${key}"]`).count(), 0, `no ${key} row`);
   for (const name of ['Title', 'Created', 'Modified']) {
     assert.equal(await s.getByRole('textbox', { name }).count() + await s.locator(`[data-command="phone.prop:${name.toLowerCase()}"]`).count(), 0, `${name} has no control`);
   }

@@ -8,6 +8,7 @@ import { t } from '../i18n/catalog';
 import { typeCardExample } from '../ipc/cards';
 import type { CardDataDto, CardExampleDto, TypeDto, TypeOpDto } from '../ipc/types';
 import { LucideIcon } from '../icons/LucideIcon';
+import { attrName, isPlainOptional } from '../types/optional';
 import { ObjectCard } from './ObjectCard';
 import { addChoices, cardAdd, cardDrop, cardMove, cardRemove } from './write';
 import './cards.css';
@@ -46,14 +47,14 @@ export function CardSection({ type: given, ro, send, apiRef }: {
   const attrs = type.attributes;
   const nameOf = (k: string) => {
     const a = attrs.find((x) => nfc(x.key) === nfc(k));
-    return a ? a.name : BUILT_IN_LABEL[k] ? t(BUILT_IN_LABEL[k]) : k;
+    return a ? attrName(a) : BUILT_IN_LABEL[k] ? t(BUILT_IN_LABEL[k]) : k;
   };
   const kindOf = (k: string) => {
     if (k === 'tags') return 'tags';
     if (k === 'body' || k === 'description') return 'text';
     if (k === 'created' || k === 'modified') return 'date';
-    if (k === 'source') return 'link';
     const a = attrs.find((x) => nfc(x.key) === nfc(k));
+    if (k === 'source' && (!a || isPlainOptional(a))) return 'link';
     return a && (a.type === 'relation' || a.type === 'url') ? 'link' : 'pill';
   };
   const reason = type.state === 'newer' ? t('ts.newer') : ro ? t('typePage.columnsInvalid')

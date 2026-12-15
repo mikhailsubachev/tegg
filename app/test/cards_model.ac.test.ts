@@ -53,7 +53,7 @@ test('fr_typ_11_ac5_default_card_lists', async () => {
   }
   assert.deepEqual(bad, [], '@tegg/schema cardList equals the corpus (contract §2.2)');
   assert.deepEqual(s.defaultCard(typeDto('book', read('tests/fixtures/vaults/views/.tegg/types/book.yml'))), ['tags', 'body', 'author', 'status', 'modified'], 'defaultCard(Book)');
-  assert.deepEqual([s.CARD_BUILT_INS, s.CARD_FALLBACK], [['tags', 'body', 'description', 'source', 'aliases', 'created', 'modified'], ['tags', 'body', 'modified']], 'the constants');
+  assert.deepEqual([s.CARD_BUILT_INS, s.CARD_FALLBACK], [['tags', 'body', 'description', 'created', 'modified'], ['tags', 'body', 'modified']], 'the constants');
 });
 
 test('fr_typ_11_ac6_card_key_is_read', async () => {
@@ -328,7 +328,7 @@ test('fr_typ_11_ac17_one_component_everywhere', async () => {
 
 test('fr_typ_11_ac22_add_property', async () => {
   const w = await write();
-  assert.deepEqual(w.addChoices(fixtureType('výlet')), { attributes: ['poznámka'], builtIns: ['body', 'source', 'aliases', 'created'] }, 'Výlet: Poznámka and the built-ins not on the list');
+  assert.deepEqual(w.addChoices(fixtureType('výlet')), { attributes: ['poznámka', 'aliases', 'source'], builtIns: ['body', 'created'] }, 'Výlet: Poznámka, Aliases, Source (FR-TYP-08 AC-21) and the built-ins not on the list');
   const img = w.addChoices(fixtureType('image'));
   assert.ok(!img.attributes.includes('file') && img.attributes.includes('media-type'), 'Image: File (file kind) isn\'t offered, Media type is');
   assert.ok(![...img.attributes, ...img.builtIns].includes('review'), 'review is never offered');

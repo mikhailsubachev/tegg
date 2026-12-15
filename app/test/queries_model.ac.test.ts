@@ -75,9 +75,9 @@ test('fr_qry_01_ac2_attribute_list_by_types', async () => {
   assert.deepEqual(task.map((g) => g.label), ['Links', 'Every object', 'Task'], 'Show Task: Links, Every object, Task');
   assert.deepEqual(task[0].items.map((i) => i.key), ['links_to', 'linked_from'], 'Links: Links to, Linked from');
   assert.deepEqual(task[0].items.map((i) => i.label), ['Links to', 'Linked from'], 'their labels');
-  assert.deepEqual(task[1].items.map((i) => i.key), ['title', 'tags', 'created', 'modified', 'review', 'source', 'aliases'], 'Every object: Title, Tags, Created, Modified, Review, Source, Aliases');
-  assert.deepEqual(task[2].items.map((i) => i.key), ['status', 'priority', 'due', 'completed'], 'Task: Status, Priority, Due date, Completed (schema order; recurrence isn\'t offered)');
-  assert.deepEqual(task[2].items.map((i) => i.label), ['Status', 'Priority', 'Due date', 'Completed'], 'the attributes\' names');
+  assert.deepEqual(task[1].items.map((i) => i.key), ['title', 'tags', 'created', 'modified', 'review'], 'Every object: Title, Tags, Created, Modified, Review');
+  assert.deepEqual(task[2].items.map((i) => i.key), ['status', 'priority', 'due', 'completed', 'aliases', 'source'], 'Task: Status, Priority, Due date, Completed, Aliases, Source (schema order; recurrence isn\'t offered)');
+  assert.deepEqual(task[2].items.map((i) => i.label), ['Status', 'Priority', 'Due date', 'Completed', 'Aliases', 'Source'], 'the attributes\' names');
   for (const g of task) for (const i of g.items) assert.ok(i.kind !== '', `${i.key} has its kind`);
   const kinds = Object.fromEntries(task.flatMap((g) => g.items).map((i) => [i.key, i.kind]));
   assert.notEqual(kinds.status, kinds.due, 'Status (select) and Due date (date) differ in kind');
@@ -86,7 +86,7 @@ test('fr_qry_01_ac2_attribute_list_by_types', async () => {
   assert.deepEqual(groups(m, cat, ['projekt', 'schůzka']).map((g) => g.label), ['Links', 'Every object'], 'Projekt and Schůzka share no attribute: no third group');
   assert.deepEqual(groups(m, cat, []).map((g) => g.label), ['Links', 'Every object'], 'no type: only the first two groups');
   const proj = groups(m, cat, ['projekt']);
-  assert.deepEqual(proj[2]?.items.map((i) => i.key), ['stav', 'rozpočet', 'vlastník'], 'Projekt: its attributes in schema order');
+  assert.deepEqual(proj[2]?.items.map((i) => i.key), ['stav', 'rozpočet', 'vlastník', 'aliases', 'source'], 'Projekt: its attributes in schema order, Aliases and Source last');
   // A filter on an attribute that isn't one of every chosen type is broken (R139).
   const hod: FilterItemDto = { kind: 'filter', key: 'hodnocení', op: 'gt', value: 3, src: [0] };
   assert.equal(m.isValidRow(hod, typesOf('kniha')), 'notAttribute', 'hodnocení on Kniha: notAttribute');
@@ -175,8 +175,8 @@ test('fr_qry_05_ac3_columns_menu_per_query', async () => {
   const d = read('Úkoly z této schůzky');
   assert.deepEqual(d.columns, ['status', 'priority', 'due', 'modified'], 'fixture columns');
   const choices = keysOf(m.columnChoices(d, TYPES));
-  assert.deepEqual(choices.filter((k) => k !== 'title'), ['status', 'priority', 'due', 'completed', 'recurrence', 'tags', 'source', 'aliases', 'created', 'modified'],
-    'one type: the type\'s attributes in schema order, Tags, Source, Aliases, Created, Modified (R130; Review only when on)');
+  assert.deepEqual(choices.filter((k) => k !== 'title'), ['status', 'priority', 'due', 'completed', 'recurrence', 'aliases', 'source', 'tags', 'created', 'modified'],
+    'one type: the type\'s attributes in schema order (Aliases and Source among them), Tags, Created, Modified (R130; Review only when on)');
   const on = m.toggleColumn(d, 'tags', true);
   assert.deepEqual(on, ['status', 'priority', 'due', 'modified', 'tags'], 'checking Tags appends it');
   const off = m.toggleColumn({ ...d, columns: on }, 'modified', false);
@@ -186,9 +186,9 @@ test('fr_qry_05_ac3_columns_menu_per_query', async () => {
 test('fr_qry_05_ac4_mixed_types_table', async () => {
   const m = await model();
   const d = read('Vše, co sem odkazuje');
-  assert.deepEqual(keysOf(m.columnChoices(d, TYPES)).filter((k) => k !== 'title'), ['type', 'tags', 'source', 'aliases', 'created', 'modified'], 'all types: Type, Tags, Source, Aliases, Created, Modified');
+  assert.deepEqual(keysOf(m.columnChoices(d, TYPES)).filter((k) => k !== 'title'), ['type', 'tags', 'created', 'modified'], 'all types: Type, Tags, Created, Modified');
   const mixed = def({ types: ['task', 'schůzka'], view: 'table', columns: ['modified', 'type'] });
-  assert.deepEqual(keysOf(m.columnChoices(mixed, TYPES)).filter((k) => k !== 'title'), ['type', 'tags', 'source', 'aliases', 'created', 'modified'], 'Task and Schůzka: the universal rows plus Type');
+  assert.deepEqual(keysOf(m.columnChoices(mixed, TYPES)).filter((k) => k !== 'title'), ['type', 'tags', 'created', 'modified'], 'Task and Schůzka: the universal rows plus Type');
 });
 
 test('fr_qry_05_ac5_mixed_view_drops_type_columns', async () => {

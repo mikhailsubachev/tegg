@@ -22,6 +22,12 @@ pub(super) fn check_value_remove(host: &dyn Host, r#type: &str, key: &str) -> Re
     if prop.built_in {
         return Err(JobError::BuiltIn); // FR-TYP-06 AC-2
     }
+    // The type file is written last: one that can't take the change is refused here, before any note is touched.
+    if let Ok((bytes, _)) = host.read(&type_path(r#type)) {
+        let text = String::from_utf8(bytes).map_err(|_| JobError::Core("the type file isn't UTF-8".into()))?;
+        tegg_schema::patch(&nfc(r#type), &text, &[tegg_schema::TypeOp::RemoveAttribute(nfc(key))], &tegg_schema::PatchContext { others: &[] })
+            .map_err(|_| JobError::Core(format!("{}: its properties can't be edited", type_path(r#type))))?;
+    }
     Ok(JobKind::ValueRemove)
 }
 
@@ -107,18 +113,21 @@ impl Inner {
             w.direct = true;
         }
         // D-857: a type file that can't be written (changed or gone since planning) reverses the job: vault as before.
-        let Some((tp, base)) = run.type_base.clone() else {
-            self.reverse_rows(run);
-            return Err(format!("{}: no type file", type_path(r#type)));
+        // FR-TYP-04 AC-12: a system type may have no file; it is created, and Undo writes the built-in text.
+        let (tp, base) = match run.type_base.clone() {
+            Some((tp, v)) => (tp, Some(v)),
+            None => (type_path(r#type), None),
         };
-        let pre = match host.read(&tp) {
-            Ok(x) => x,
-            Err(e) => {
+        let built_in = || tegg_schema::builtin(&nfc(r#type)).map(|t| (t.as_bytes().to_vec(), tegg_vault::FileVersion::of(t.as_bytes())));
+        let pre = match (host.read(&tp), built_in()) {
+            (Ok(x), _) => x,
+            (Err(crate::host::ReadError::Missing), Some(x)) if base.is_none() => x,
+            (Err(e), _) => {
                 self.reverse_rows(run);
                 return Err(format!("{tp}: {e:?}"));
             }
         };
-        match host.remove_property(r#type, key_, &base) {
+        match host.remove_property(r#type, key_, base.as_ref()) {
             Ok(post_v) => {
                 let post = host.read(&tp).map(|(b, _)| b).unwrap_or_default();
                 run.written.push(tp.clone());

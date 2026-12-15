@@ -108,7 +108,7 @@ function card(ctx: Ctx, o: Obj, keys: string[], withExcerpt: boolean): CardDataD
     }
     const v = fmGet(fm, k);
     values[k] = v === undefined ? null : v;
-    if (a?.type === 'relation' || (!a && k === 'source')) {
+    if (a?.type === 'relation' || k === 'source') {
       for (const s of strings(v)) {
         const t = linkInner(s);
         if (t === null) continue;
@@ -189,9 +189,9 @@ export function detailValues(o: Obj, types: any[]): [string, unknown][] {
     if (a && ['relation', 'url', 'date-range'].includes(a.type)) continue;
     const v = fmGet(fm, k);
     if (v === undefined) continue;
-    if (!a && k === 'source' && typeof v === 'string' && (linkInner(v) !== null || /^(https?:\/\/|file:)/i.test(v.trim()))) continue;
+    if (k === 'source' && typeof v === 'string' && (linkInner(v) !== null || /^(https?:\/\/|file:)/i.test(v.trim()))) continue;
     if (a?.type === 'checkbox' && v !== true) continue;
-    const multi = a?.type === 'multi-select' || (!a && k === 'aliases');
+    const multi = a?.type === 'multi-select' || k === 'aliases';
     if (multi && Array.isArray(v)) {
       for (const it of v) if (!empty(it) && out.length < 2) out.push([k, it]);
     } else if (!empty(v)) out.push([k, v]);

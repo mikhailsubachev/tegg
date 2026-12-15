@@ -9,6 +9,7 @@ color: purple
 description: Notes on what you read, one per book or article.
 review: false
 preview: [book]
+removed: [aliases, source]
 template: _templates/Reading Note/Reading Note.md
 attributes:
   - key: book

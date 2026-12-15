@@ -6,6 +6,7 @@
 // the new-object footer (D-1439). Used by the read view, the editor (`EditorUi.query`), embeds and the query page.
 import { lazy, Suspense, useEffect, useRef, useState, type MutableRefObject } from 'react';
 import { createPortal } from 'react-dom';
+import { OPTIONAL_KEYS } from '@tegg/schema';
 import { newQueryFence, referenceFence, savedName, withSavedName } from '@tegg/doc';
 import { t } from '../i18n/catalog';
 import { events, ipc } from '../ipc/client';
@@ -35,7 +36,7 @@ import { useQueryApply } from './useQueryApply';
 import { announceQuery, dismissQueryEditor, openQueryEditor, queryAlert, queryEditorOpen } from './editorHost';
 import { openNameDialog } from './dialogs';
 import { nowIso, queryEnv } from './env';
-import { attributeOf, columnChoices, prefill, toggleColumn, UNIVERSAL } from './model';
+import { attributeOf, columnChoices, labelOfKey, prefill, toggleColumn } from './model';
 import { queryNav } from './nav';
 import { openQueryPicker } from './QueryPicker';
 import { blockMounted } from './ready';
@@ -698,13 +699,15 @@ export function ColumnsMenu({ def, types, anchor, onToggle, onNewProperty, onClo
   const one = def.types.length === 1 ? types.find((x) => nfc(x.key) === nfc(def.types[0])) : undefined;
   const mixed = def.types.length !== 1;
   const shownCols = new Set((columns ?? def.columns).map(nfc));
-  const choices = columnChoices(def, types).filter((k) => k !== 'title');
+  const offered = columnChoices(def, types).filter((k) => k !== 'title');
+  // D-3313: a saved Aliases or Source column over several types isn't offered, but while it shows it can be unchecked.
+  const choices = [...offered, ...(mixed ? [...shownCols].filter((k) => OPTIONAL_KEYS.includes(k) && !offered.includes(k)) : [])];
   const labelOf = (k: string): { label: string; user: boolean } => {
     if (k === 'type') return { label: t('ts.type'), user: false };
     const a = one?.attributes.find((x) => nfc(x.key) === k);
     if (a) return { label: a.name, user: true };
     if (k === 'modified') return { label: t('typePage.modified'), user: false };
-    return { label: t(UNIVERSAL.find((u) => u.key === k)?.label ?? k), user: false };
+    return { label: t(labelOfKey(k) ?? k), user: false };
   };
   const items = () => [...(ref.current?.querySelectorAll<HTMLElement>('[data-menu-item]') ?? [])];
   useEffect(() => {

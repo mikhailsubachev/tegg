@@ -531,10 +531,12 @@ test.describe('in America/Los_Angeles with region cs-CZ', () => {
     assert.ok(txt.includes(want.date), `termín 2026-10-20 as "${want.date}" (not shifted): ${txt}`);
     assert.ok(txt.includes(want.dt), `schůzka-v in the machine zone, "${want.dt}"`);
     assert.ok(txt.includes(want.start) && txt.includes(want.end), 'cesta shows both dates in one row');
-    for (const l of ['Tags', 'Aliases', 'stav', 'počet', 'Source', 'Review', 'Created', 'Modified', 'Unreviewed', 'Rozpracováno', 'hodnota']) assert.ok(txt.includes(l), `shows ${l}`);
+    for (const l of ['Aliases', 'stav', 'počet', 'Source', 'Review', 'Unreviewed', 'Rozpracováno', 'hodnota']) assert.ok(txt.includes(l), `shows ${l}`);
+    // Slice NH (docs/acceptance/note-header.md FR-TYP-08 AC-16, AC-18): no row for the three; the tags stand under the title.
+    for (const l of ['Tags', 'Created', 'Modified']) assert.ok(!new RegExp(`(^|\\n)${l}(\\n|$)`).test(txt), `no ${l} row`);
     for (const hidden of ['abc-123', 'obal.jpg', 'prázdné', 'seznam', '01JB0R0000000000000000R007']) assert.ok(!txt.includes(hidden), `hides ${hidden}`);
     assert.equal(await page.locator('main [data-user-content]', { hasText: 'Poznámka se všemi druhy vlastností.' }).count(), 0, 'no description subtitle (D-313)');
-    assert.ok(await seen(strip.getByRole('link', { name: '#projekt' })), 'tags as tag chips');
+    assert.ok(await seen(page.getByRole('main').locator('[role="group"][aria-label="Tags"][data-note-tags]').getByRole('link', { name: '#projekt' })), 'tags as tag chips, under the title');
     assert.ok(await seen(strip.getByRole('link', { name: 'Dvojník', exact: true })), 'relations as link chips');
     const box = await must(strip.getByRole('checkbox'), 'hotovo as a read-only checkbox');
     assert.equal(await box.getAttribute('aria-checked') ?? String(await box.isChecked()), 'true');
@@ -553,7 +555,7 @@ test('fr_typ_08_ac5_properties_collapse_is_machine_local_for_every_note', async 
   assert.ok(await absent(strip.getByText('Rozpracováno')), 'content hidden');
   const stored = await eventually(() => core.uiState(), (s) => s?.propertiesOpen === false, 1000);
   assert.equal(stored?.propertiesOpen, false, 'stored in UI state (machine-local)');
-  await openNote(page, 'Jen systémové');
+  await openNote(page, 'Cíl'); // a note whose strip has rows (Jen systémové has none since FR-TYP-08 AC-18)
   const other = await must(propsRegion(page).getByRole('button', { name: 'Properties', exact: true }), 'strip of another note');
   assert.equal(await other.getAttribute('aria-expanded'), 'false', 'the state applies to every note');
   assert.deepEqual(await nonReadCalls(core), [], 'no vault write');

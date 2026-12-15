@@ -134,7 +134,7 @@ fn fr_imp_08_ac4_task_statuses_map_to_semantic_states() {
     maps.sort_by(|a, b| a.value.cmp(&b.value));
     let m = |value: &str, to: &str, state: &str, fallback: bool| StatusMap { value: value.into(), to: to.into(), state: state.into(), count: 1, fallback };
     assert_eq!(maps, [m("", "To do", "open", true), m("Done", "Done", "done", false), m("In Progress", "In progress", "in progress", false), m("Not Started", "To do", "open", true)], "each source value with its status, state and count; `Not Started` and the empty value by fallback (D-1527 (3))");
-    assert_eq!(read_bytes(&run.root, ".tegg/types/task.yml"), read_bytes(&repo_root().join("tests/fixtures/vaults/new-empty/.tegg"), "types/task.yml"), "task.yml gains no status");
+    assert_eq!(read_bytes(&run.root, ".tegg/types/task.yml"), read_bytes(&repo_root().join("tests/fixtures/vaults/new-vault/.tegg"), "types/task.yml"), "task.yml gains no status");
     // A mapping names another existing status; an unknown one is refused.
     let sb = sandbox();
     let run = ok!(import_with(&sb, &fixtures().join("c12-task-dates"), r#"{"types":{"Task":{"attributes":{"status":{"values":{"Not Started":"Waiting","":"Cancelled"}}}}}}"#), "import with status values");
@@ -319,7 +319,7 @@ fn fr_imp_08_ac10_value_variants() {
     assert!(off.plan.report.merged.is_empty(), "no Merged values row");
     // c21's `people` is rightly appended to the Task type (R148): task.yml gains exactly the planned attribute(s), appended,
     // and nothing else in it changes (the merge being off doesn't touch the priority options).
-    let before = some!(read_text(&repo_root().join("tests/fixtures/vaults/new-empty/.tegg"), "types/task.yml"), "the fixture's task.yml");
+    let before = some!(read_text(&repo_root().join("tests/fixtures/vaults/new-vault/.tegg"), "types/task.yml"), "the fixture's task.yml");
     let after = some!(read_text(&off.root, ".tegg/types/task.yml"), "the written task.yml");
     let planned: Vec<(String, String)> = off.plan.types.iter().filter(|t| t.source_type == "Task").flat_map(|t| t.attributes.iter()).filter(|a| a.action == AttrAction::New).map(|a| (a.key.clone().unwrap_or_default(), a.r#type.clone().unwrap_or_default())).collect();
     assert_eq!(planned.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(), ["people"], "the plan's only new Task attribute is c21's people: {planned:?}");

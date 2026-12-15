@@ -5,6 +5,8 @@
 import { newObject, type Value } from '@tegg/doc';
 import { standardBody } from '../edit/standard';
 import { ipc } from '../ipc/client';
+import type { TypeDto } from '../ipc/types';
+import { isPlainOptional } from './optional';
 import { localIso, ulid } from '../newNote';
 
 /** A type read for creating objects: `create(title)` renders the bytes and sends `note_create` at once. */
@@ -20,6 +22,8 @@ export type Prepared = {
   createWithBody: (title: string, values: [string, Value][], body: string) => Promise<{ path: string; text: string }>;
 };
 
+/** The attributes a new object writes in schema order; a plain Aliases or Source comes with the other keys (D-470). */
+const schemaOf = (type: TypeDto | null | undefined) => (type?.attributes ?? []).filter((a) => !isPlainOptional(a) || (a.default ?? null) !== null);
 /** standard-markdown-writing §3: where a template's links lead from, and from where the new object's do (its folder;
  *  the name isn't known yet and no link needs it). */
 const templatePaths = (template: string | undefined, folder: string | undefined) =>
@@ -35,7 +39,7 @@ export async function prepareObject(typeKey: string): Promise<Prepared> {
   const paths = templatePaths(tpl?.path, type?.folder);
   const template = tpl ? await standardBody(tpl.path, tpl.text, paths?.note, false) : null;
   const render = (title: string, now: string, values?: [string, Value][], body?: string) => newObject({
-    type: { key: k, attributes: (type?.attributes ?? []).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined, options: a.options })), review },
+    type: { key: k, attributes: schemaOf(type).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined, options: a.options })), review },
     title: title.normalize('NFC').trim(),
     template,
     paths,
@@ -79,7 +83,7 @@ export async function createObjectForLink(
   const tpl = await ipc.typeTemplate(key).catch(() => null);
   const review = (type?.review === 'on' || type?.review === 'locked' ? type.review : 'off') as 'off' | 'on' | 'locked';
   const text = newObject({
-    type: { key: type?.key ?? key, attributes: (type?.attributes ?? []).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined })), review },
+    type: { key: type?.key ?? key, attributes: schemaOf(type).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined })), review },
     title: plan.title.normalize('NFC').trim(),
     template: tpl ? await standardBody(tpl.path, tpl.text, plan.path, false) : null,
     paths: tpl ? { template: tpl.path, note: plan.path } : undefined,
