@@ -306,6 +306,8 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
       </ul>
     );
   }
+  // FR-EDT-07 AC-33 (D-3322): no `Properties` link with nothing under it, as in the read view.
+  if (!sheet && model.rows.length === 0 && otherCount === 0) return null;
   return (
     <section ref={box} className={`attr-panel${sheet ? ' attr-panel-sheet' : ''}`} data-attribute-panel="" aria-label={t('props.title')}>
       {sheet && (
