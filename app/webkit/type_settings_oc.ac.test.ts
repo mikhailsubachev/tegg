@@ -273,6 +273,7 @@ test('fr_typ_01_ac22_ten_sections_in_the_shared_layout', async ({ page }) => {
   const mine = await cols(page);
   const vs = await another(page, { route: 'settings/vault' });
   await must(settingsNav(vs.page), 'settings/vault: the section list', 8000);
+  await must(vs.page.locator('div.settings-row'), 'settings/vault: its rows', 8000); // D-3324: the section list shows before the rows
   const ref = (await cols(vs.page))[0];
   assert.ok(mine.length > 0 && ref && mine.every(([l, c]) => Math.abs(l - ref[0]) <= 1 && Math.abs(c - ref[1]) <= 1), `every labelled control sits in R219's columns (${JSON.stringify(mine.slice(0, 3))} vs ${ref})`);
   await nav.getByRole('link', { name: /^⟦?Views⟧?$/ }).click();
