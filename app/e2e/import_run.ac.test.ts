@@ -58,12 +58,13 @@ async function toPreview(c: ImportCtx, destination: 'new' | 'current'): Promise<
   assert.ok(await stepAfter(c, '0', from0), 'step 0');
   await clickTo(c, 'Continue', '1');
   await (await need(c.d!, 'Choose folder…')).click();
-  await clickTo(c, 'Continue', '3', 20_000);
-  if (destination === 'current') await (await need(c.d!, 'This vault · Osobní', 5000)).click();
-  await clickTo(c, 'Continue', '4a');
+  // T13 (issue 132): with TEGG_TEST_IMPORT_PACE=3000 reading the export's 8 files takes about 25 s.
+  await clickTo(c, 'Continue', '3', 60_000);
+  if (destination === 'current') await (await need(c.d!, 'This vault · Osobní', 60_000)).click(); // shown after a paced plan (import_where)
+  await clickTo(c, 'Continue', '4a', 60_000);
   const from = markCount(c);
   await (await need(c.d!, 'Continue')).click();
-  assert.ok(await waitFor(() => marks(c.log).slice(from).some((m) => m === 'import-step:5' || m === 'import-step:4c'), 10_000), '4a → 4c or 5');
+  assert.ok(await waitFor(() => marks(c.log).slice(from).some((m) => m === 'import-step:5' || m === 'import-step:4c'), 60_000), '4a → 4c or 5');
   if (marks(c.log).slice(from).includes('import-step:4c')) await clickTo(c, 'Continue', '5');
 }
 /** Step 5's `Import <n> objects`. */

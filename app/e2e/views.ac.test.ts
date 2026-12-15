@@ -77,6 +77,8 @@ async function waitText(c: Ctx, rel: string, ok: (t: string | null) => boolean, 
   await waitFor(() => ok(read(c, rel)), ms);
   return read(c, rel);
 }
+// D-504: the test clock runs on from TEGG_NOW, so the seconds of a stamp written by a drag vary (issue 132, T10).
+const noSeconds = (t: string | null) => (t ?? '').replace(/^((?:created|modified): \S+T\d{2}:\d{2}):\d{2}/gm, '$1');
 const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 async function rectOf(d: Driver, label: string, ms = 5000) {
   const e = await need(d, label, ms);
@@ -85,6 +87,10 @@ async function rectOf(d: Driver, label: string, ms = 5000) {
 /** A pointer drag in the real app (`macos: clickAndDrag`, coordinates). */
 async function dragFromTo(d: Driver, from: { x: number; y: number }, to: { x: number; y: number }) {
   await d.execute('macos: clickAndDrag', { startX: Math.round(from.x), startY: Math.round(from.y), endX: Math.round(to.x), endY: Math.round(to.y), duration: 0.6 });
+}
+/** The Title column's width: the value of its splitter `Resize Title` (v1-views §19.1). */
+async function titleWidth(d: Driver): Promise<number> {
+  return Number(await (await need(d, 'Resize Title', 3000)).getAttribute('value'));
 }
 const mid = (r: { x: number; y: number; width: number; height: number }) => ({ x: r.x + r.width / 2, y: r.y + r.height / 2 });
 /** Whether an element labelled `label` lies inside the element labelled `region` (by its rectangle). */
@@ -237,7 +243,7 @@ test('fr_qry_05_ac13_card_drag_writes_once', { timeout: 300_000 }, async () => {
     const from = await rectOf(d, 'Book: Kniha o horách', 8000);
     const to = await rectOf(d, 'Reading, 3 Books');
     await dragFromTo(d, { x: from.x + from.width / 2, y: from.y + 12 }, { x: to.x + to.width / 2, y: to.y + to.height - 30 });
-    assert.equal(await waitText(c, KNIHA, (t) => t === expected('books/kniha-o-horach-reading.md'), 5000), expected('books/kniha-o-horach-reading.md'), 'exactly line 6 and line 9 change');
+    assert.equal(noSeconds(await waitText(c, KNIHA, (t) => noSeconds(t) === noSeconds(expected('books/kniha-o-horach-reading.md')), 5000)), noSeconds(expected('books/kniha-o-horach-reading.md')), 'exactly line 6 and line 9 change');
     await sleep(800);
     const after = tree(c.vault);
     assert.deepEqual(changedPaths(before, after), [KNIHA.normalize('NFC')], 'every other vault file untouched');
@@ -275,7 +281,7 @@ test('fr_qry_05_ac21_board_in_a_note', { timeout: 300_000 }, async () => {
     const from = await rectOf(d, 'Book: Kniha o horách', 8000);
     const to = await rectOf(d, 'Reading, 3 Books');
     await dragFromTo(d, { x: from.x + from.width / 2, y: from.y + 12 }, { x: to.x + to.width / 2, y: to.y + to.height - 30 });
-    assert.equal(await waitText(c, KNIHA, (t) => t === expected('books/kniha-o-horach-reading.md'), 5000), expected('books/kniha-o-horach-reading.md'), 'a drag in the block writes AC-13\'s bytes');
+    assert.equal(noSeconds(await waitText(c, KNIHA, (t) => noSeconds(t) === noSeconds(expected('books/kniha-o-horach-reading.md')), 5000)), noSeconds(expected('books/kniha-o-horach-reading.md')), 'a drag in the block writes AC-13\'s bytes');
     await sleep(1000);
     assert.deepEqual(changedPaths(before, tree(c.vault)), [KNIHA.normalize('NFC')], 'the note holding the block is never written');
     assert.equal(read(c, CTENI), fixture(CTENI), 'Čtení byte-identical');
@@ -289,19 +295,21 @@ test('fr_qry_05_ac23_widths_per_query_shared_by_tab_and_blocks', { timeout: 300_
     const before = tree(c.vault);
     let d = await launch(c, `note/${CTENI}`);
     const h = await rectOf(d, 'Resize Title', 8000);
-    const title = await rectOf(d, 'Title');
-    await dragFromTo(d, mid(h), { x: mid(h).x + (200 - title.width), y: mid(h).y });
+    // T11 (issue 132): `Title` is also the note's title field; the column's width is its resize handle's value.
+    await dragFromTo(d, mid(h), { x: mid(h).x + (200 - await titleWidth(d)), y: mid(h).y });
     // Q2.1 (D-1836 amends D-1767; R198): widths are per usage; the tab keeps its own. Slice Q3 (AC-Test-Change, D-2196;
     // D-2177): the block's widths go into its fence once, when the drag ends (a vault write, not ui-state.json).
     const key = 'block:id:01JB5V00000000000000000029/přečtené 2026#1';
     assert.ok(await waitFor(() => !!read(c, CTENI)?.includes('saved: Přečtené 2026\nwidths: { title: 200 }\n'), 3000), `the fence gets \`widths: { title: 200 }\``);
     assert.equal(uiState(c)?.usageColumnWidths?.[key], undefined, `no usageColumnWidths["${key}"]`);
     d = await relaunch(c, `note/${CTENI}`);
-    const w = (await rectOf(d, 'Title', 8000)).width;
+    await rectOf(d, 'Resize Title', 8000);
+    const w = await titleWidth(d);
     assert.ok(Math.abs(w - 200) <= 2, `after a relaunch the block's Title is 200 px (${w})`);
     d = await relaunch(c, 'type/book');
     await selectTab(d, 'Přečtené 2026');
-    const wt = (await rectOf(d, 'Title', 5000)).width;
+    await rectOf(d, 'Resize Title', 5000);
+    const wt = await titleWidth(d);
     assert.ok(Math.abs(wt - 200) > 2, `the tab keeps its own Title width (${wt})`);
     assert.deepEqual(changedPaths(before, tree(c.vault)), [CTENI.normalize('NFC')], 'only Čtení changes');
   } finally { await cleanup(c); }

@@ -77,6 +77,8 @@ async function waitText(c: Ctx, rel: string, ok: (t: string | null) => boolean, 
   return read(c, rel);
 }
 /** Changed files only (new folders such as `.tegg/queries/` aside). */
+// D-504: the test clock runs on from TEGG_NOW, so the seconds of a stamp written by a drag vary (issue 132, T10).
+const noSeconds = (t: string | null) => (t ?? '').replace(/^((?:created|modified): \S+T\d{2}:\d{2}):\d{2}/gm, '$1');
 const changedFiles = (a: Record<string, Entry>, b: Record<string, Entry>) => changedPaths(a, b).filter((p) => !p.endsWith('/'));
 async function rectOf(d: Driver, label: string, ms = 5000, prefix = false) {
   if (!prefix) { const e = await need(d, label, ms); return d.getElementRect(e.elementId); }
@@ -153,7 +155,7 @@ test('fr_tsk_04_ac25_period_drags_write_due_once', { timeout: 300_000 }, async (
     const d = await launch(c);
     await cardDrag(d, 'Task: Přečíst knihu', 'pátek 16.', true);
     const want = expected('tasks/precist-knihu-due-16.md');
-    assert.equal(await waitText(c, T08, (t) => t === want, 5000), want, '`due: 2026-10-16` appended, modified');
+    assert.equal(noSeconds(await waitText(c, T08, (t) => noSeconds(t) === noSeconds(want), 5000)), noSeconds(want), '`due: 2026-10-16` appended, modified');
     await sleep(800);
     const after = tree(c.vault);
     assert.deepEqual(changedPaths(before, after), [T08], 'every other vault file untouched');
@@ -305,6 +307,9 @@ test('fr_syn_06_ac50_tasks_views_write_only_what_the_user_changes', { timeout: 6
     await step('checkbox', T03, async () => { await (await need(d, 'Complete "Zalít květiny"', 5000)).click(); });
     await step('period drag', T08, async () => { await cardDrag(d, 'Task: Přečíst knihu', 'pátek 16.', true); });
     await (await need(d, 'Expand Done', 3000)).click(); await sleep(300);
+    // T15 (issue 132): with every lane open, Done is more than a window's height below the card; folding two lanes
+    // writes only ui-state.json.
+    for (const l of ['Collapse This week', 'Collapse Not scheduled']) { await (await need(d, l, 3000)).click(); await sleep(300); }
     await step('done-lane drop', T02, async () => { await cardDrag(d, 'Task: Poslat rozpočet', 'Done, ', true); });
     await selectTab(d, 'Kanban');
     await step('status drag', T04, async () => { await cardDrag(d, 'Task: Koupit dárek', 'In progress, ', true); });

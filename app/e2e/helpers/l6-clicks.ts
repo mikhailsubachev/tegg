@@ -3,7 +3,10 @@
 // session's element clicks changed:
 // - `element.click()` and `element.doubleClick()` become `macos: click` / `macos: doubleClick` at the element's centre;
 // - `macos: click`, `doubleClick`, `rightClick`, `hover` and `scroll` given an `elementId`, and `clickAndDrag` given
-//   `sourceElementId` / `destinationElementId`, get the elements' centres instead.
+//   `sourceElementId` / `destinationElementId`, get the elements' centres instead;
+// - a drag whose start or end is outside the window scrolls the page first (`draggable` below);
+// - `element.setValue()` becomes a click and a paste: XCTest's typing into an element dies in the same SkyLight call;
+// - no mouse button goes down over another app's window (`overTegg` below).
 // Why: with Xcode 27.2 on macOS 26.6, XCTest's element click asserts in SkyLight (`SLSGetDisplaysWithRect`, from
 // `XCElementSnapshot displayID`) and kills WebDriverAgent for elements inside Tegg's web content (a mind-map node, a
 // note's text, the graph), while its coordinate events work (L6 run of 2026-11-01). D-751's helper already clicks at the
@@ -12,6 +15,7 @@
 import * as wdio from 'webdriverio';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { osa } from './osa.ts';
 import { basename, dirname, join } from 'node:path';
 
 export * from 'webdriverio';
@@ -46,8 +50,24 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
     const inPage = ['42', '43', '48'].includes(type);
     const covered = () => inPage && (c.y < top + 130 || c.y > bottom - 60);
     let sign = -1, stuck = 0;
-    const scrolls = outside() || (inPage && c.y > bottom - 60);
-    for (let i = 0; scrolls && i < 40 && stuck < 2 && (outside() || covered()); i++) {
+    // What is not a text, link or image and has to scroll in from outside also has to clear the header.
+    const wasOutside = outside();
+    const clear = () => (wasOutside ? c.y >= top + 130 && c.y <= bottom - 60 : !covered());
+    // Near the top it may be a header control or a page already at its start, where scrolling up does nothing.
+    if (!wasOutside && inPage && c.y < top + 130) {
+      // A preview open over the middle takes the wheel there (hovering links, FR-LNK-10): then the page's right edge.
+      const at = [mid, { x: win.x + win.width - 24, y: mid.y }];
+      for (let i = 0, p = 0; i < 6 && p < at.length && c.y < top + 130; i++) {
+        await d.execute('macos: scroll', { ...at[p], deltaX: 0, deltaY: 200 });
+        await new Promise((r) => setTimeout(r, 250));
+        const next = centre(await rect(id));
+        if (next.y <= c.y) p++;
+        c = next;
+      }
+      return atTop(c);
+    }
+    const scrolls = wasOutside || (inPage && c.y > bottom - 60);
+    for (let i = 0; scrolls && i < 40 && stuck < 2 && (outside() || !clear()); i++) {
       const off = c.y - mid.y;
       const wasInside = !outside();
       await d.execute('macos: scroll', { ...mid, deltaX: 0, deltaY: sign * Math.sign(off) * Math.min(Math.abs(off), 400) });
@@ -62,16 +82,83 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
     }
     return atTop(c);
   };
+  // The elements whose place a test asked for last: a drag given coordinates scrolls by the one under its start point.
+  const asked = new Map<string, Rect>();
+  d.overwriteCommand('getElementRect' as any, async function (orig: any, id: string) {
+    const r = await orig(id);
+    asked.delete(id);
+    asked.set(id, r);
+    if (asked.size > 40) asked.delete(asked.keys().next().value!);
+    return r;
+  } as any);
+  const holds = (r: Rect, p: { x: number; y: number }) => p.x >= r.x && p.x <= r.x + r.width && p.y >= r.y && p.y <= r.y + r.height;
+  /** The start and end of a drag, both inside the window: where one of them is outside it (or under the header), the page
+   *  scrolls until the two are around its middle. A drag that can't fit fails instead of reaching the app behind. `end` may
+   *  be a rectangle: the drop goes to the point of it nearest to its centre that is in the window. */
+  const draggable = async (start: { x: number; y: number }, ref: string | null, end: { x: number; y: number } | Rect): Promise<{ s: { x: number; y: number }; e: { x: number; y: number } }> => {
+    const win = await d.$('//XCUIElementTypeWindow').then((w: any) => d.getElementRect(w.elementId));
+    const lo = win.y + 130, hi = win.y + win.height - 12;
+    const area = 'width' in end ? end : { ...end, width: 0, height: 0 };
+    const pad = Math.min(16, area.height / 4);
+    let by = 0;
+    const s = () => ({ x: start.x, y: start.y + by });
+    const e = () => {
+      const c = area.y + area.height / 2 + by;
+      const y = Math.min(Math.max(c, lo), hi);
+      return { x: Math.round(area.x + area.width / 2), y: Math.round(Math.min(Math.max(y, area.y + by + pad), area.y + area.height + by - pad)) };
+    };
+    const ok = (p: { y: number }) => p.y >= lo && p.y <= hi;
+    if (ok(s()) && ok(e())) return { s: s(), e: e() };
+    if (!ref) throw new Error(`a drag from ${start.x},${start.y} starts or ends outside the window, and no element there can be scrolled`);
+    const y0 = (await rect(ref)).y;
+    const mid = { x: Math.round(win.x + win.width / 2), y: Math.round(win.y + win.height / 2) };
+    // The end point nearest to the start, so a tall target needs no more room than it has to.
+    const near = Math.min(Math.max(start.y, area.y + pad), area.y + area.height - pad);
+    const want = (lo + hi) / 2 - (start.y + near) / 2;
+    for (let i = 0; i < 20 && Math.abs(want - by) > 20; i++) {
+      const was = by;
+      await d.execute('macos: scroll', { ...mid, deltaX: 0, deltaY: Math.sign(want - by) * Math.min(Math.abs(want - by), 400) });
+      await new Promise((r) => setTimeout(r, 200));
+      by = (await rect(ref)).y - y0;
+      if (Math.abs(by - was) < 2) break;
+    }
+    if (!ok(s()) || !ok(e())) throw new Error(`a drag from y ${s().y} to y ${e().y} doesn't fit into the window (${lo}…${hi})`);
+    return { s: s(), e: e() };
+  };
+  /** A mouse button never goes down over another app: the topmost ordinary window at the point has to be the test app's
+   *  (its menus lie above, the menu bar at the top of the screen). A menu that opens past the window's edge, or an element
+   *  that is scrolled away, fails the test here; before, the click reached the app behind Tegg. */
+  const overTegg = (p: { x: number; y: number }) => {
+    if (p.y < 40) return;
+    const js = `ObjC.import('CoreGraphics'); ObjC.import('AppKit');
+      const l = ObjC.deepUnwrap(ObjC.castRefToObject($.CGWindowListCopyWindowInfo($.kCGWindowListOptionOnScreenOnly | $.kCGWindowListExcludeDesktopElements, 0)));
+      const own = ObjC.deepUnwrap($.NSRunningApplication.runningApplicationsWithBundleIdentifier('app.tegg.desktop').valueForKey('processIdentifier')) || [];
+      const at = l.filter((w) => { const b = w.kCGWindowBounds; return ${p.x} >= b.X && ${p.x} <= b.X + b.Width && ${p.y} >= b.Y && ${p.y} <= b.Y + b.Height && w.kCGWindowAlpha > 0; })
+        .filter((w) => own.includes(w.kCGWindowOwnerPID) || w.kCGWindowLayer === 0)[0];
+      !at ? 'the desktop' : own.includes(at.kCGWindowOwnerPID) ? 'ok' : at.kCGWindowOwnerName;`;
+    const over = execFileSync('osascript', ['-l', 'JavaScript', '-e', js], { encoding: 'utf8', timeout: 10_000 }).trim();
+    if (over !== 'ok') throw new Error(`a click at ${p.x},${p.y} would reach ${over}, not Tegg: the element is outside the window there`);
+  };
   let dumps = 0;
   for (const [command, script] of [['click', 'macos: click'], ['doubleClick', 'macos: doubleClick']] as const) {
     d.overwriteCommand(command, async function (this: any) {
-      await d.execute(script, await inView(this.elementId));
+      const p = await inView(this.elementId);
+      overTegg(p);
+      await d.execute(script, p);
     } as any, { attachToElement: true });
   }
+  d.overwriteCommand('setValue', async function (this: any, _orig: any, value: any) {
+    const p = await inView(this.elementId);
+    overTegg(p);
+    await d.execute('macos: click', p);
+    execFileSync('pbcopy', { input: String(value), env: { ...process.env, LANG: 'en_US.UTF-8' } });
+    osa('tell application "System Events" to key code 0 using {command down}', 'delay 0.1', 'tell application "System Events" to key code 9 using {command down}');
+    await new Promise((r) => setTimeout(r, 200));
+  } as any, { attachToElement: true });
   d.overwriteCommand('execute', async function (orig: any, script: any, ...rest: any[]) {
     const a = rest[0];
     // TEGG_L6_DUMP=<dir>: what the app showed at the end of each session (a failed test ends its session right away):
-    // the accessibility tree and a screenshot. Off unless asked for; never on a vault other than the tests' synthetic ones.
+    // the accessibility tree of the test app. No screenshot: it would hold the whole desktop.
     if (script === 'macos: terminateApp' && process.env.TEGG_L6_DUMP) {
       const env = ((args[0] as any)?.capabilities?.['appium:environment'] ?? {}) as Record<string, string>;
       const name = `${Date.now()}-${basename(dirname(env.TEGG_APP_SUPPORT ?? 'app'))}-${++dumps}`;
@@ -79,8 +166,6 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
       mkdirSync(process.env.TEGG_L6_DUMP, { recursive: true });
       const xml = await cap(d.getPageSource());
       if (xml) writeFileSync(join(process.env.TEGG_L6_DUMP, `${name}.xml`), xml);
-      const png = await cap(d.takeScreenshot());
-      if (png) writeFileSync(join(process.env.TEGG_L6_DUMP, `${name}.png`), Buffer.from(png, 'base64'));
     }
     if (typeof script === 'string' && a && typeof a === 'object') {
       // `macos: hover` brings the app under test to the front, which a pointer moving over a window never does
@@ -95,11 +180,21 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
       }
       if (/^macos: (click|doubleClick|rightClick|hover|scroll)$/.test(script) && typeof a.elementId === 'string') {
         const { elementId, ...other } = a;
-        return orig(script, { ...other, ...(script === 'macos: scroll' ? centre(await rect(elementId)) : await inView(elementId)) });
+        const p = script === 'macos: scroll' ? centre(await rect(elementId)) : await inView(elementId);
+        if (script !== 'macos: scroll') overTegg(p);
+        return orig(script, { ...other, ...p });
       }
       if (script === 'macos: clickAndDrag' && typeof a.sourceElementId === 'string' && typeof a.destinationElementId === 'string') {
         const { sourceElementId, destinationElementId, ...other } = a;
-        const s = centre(await rect(sourceElementId)), e = centre(await rect(destinationElementId));
+        const { s, e } = await draggable(centre(await rect(sourceElementId)), sourceElementId, await rect(destinationElementId));
+        overTegg(s);
+        return orig(script, { ...other, startX: s.x, startY: s.y, endX: e.x, endY: e.y });
+      }
+      if (script === 'macos: clickAndDrag' && typeof a.startX === 'number') {
+        const { startX, startY, endX, endY, ...other } = a;
+        const ref = [...asked].reverse().find(([, r]) => holds(r, { x: startX, y: startY }))?.[0] ?? null;
+        const { s, e } = await draggable({ x: startX, y: startY }, ref, { x: endX, y: endY });
+        overTegg(s);
         return orig(script, { ...other, startX: s.x, startY: s.y, endX: e.x, endY: e.y });
       }
     }
