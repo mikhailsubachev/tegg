@@ -266,9 +266,11 @@ test('fr_syn_06_ac54_reading_on_the_phone_writes_nothing', async ({ page }) => {
   // five notes, their tabs and source views (FR-SYN-06 AC-54 as changed by AND-6; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner)
   for (const p of [PH.mapa, PH.siroky, PH.ven, PH.dlouha, B('Mapa bez severu')]) {
     await step(`the note ${p}`, async () => {
-      if (p.startsWith('Books/')) { await go('Books', 'Books'); await main(page).locator('[role="tab"][data-view-tab=""]').click(); /* D-2456: All Books */ await main(page).locator(`[data-query-result="${nfc(p)}"]`).first().click(); }
+      if (p.startsWith('Books/')) { await go('Books', 'Books'); await main(page).locator('[role="tab"][data-view-tab=""]').click(); /* D-2456: All Books */ await main(page).locator(`[data-query-result="${nfc(p)}"]`).first().locator('td').first().click(); /* its title: the row's links act themselves (FR-QRY-05 AC-58) */ }
       else { await barButton(page, 'Search').click(); await page.getByRole('search').getByRole('searchbox').or(page.getByRole('search').getByRole('textbox')).first().fill(p.split('/').pop()!.replace(/\.md$/, '')); await page.keyboard.press('Enter'); }
-      await eventually(h1, (t) => t === nfc(p.split('/').pop()!.replace(/\.md$/, '')), 3000);
+      const title = nfc(p.split('/').pop()!.replace(/\.md$/, ''));
+      const shown = await eventually(h1, (t) => t === title, 3000);
+      if (p.startsWith('Books/')) assert.equal(shown, title, 'the row opens its book');
       for (const k of ['properties', 'outline', 'links', 'graph', 'note']) { await page.locator(`header[role="banner"] [role="tab"][data-note-tab="${k}"]`).first().click(); await sleep(250); }
       await moreButton(page).click();
       await moreMenu(page).getByRole('menuitem', { name: 'Show Markdown source' }).click();
