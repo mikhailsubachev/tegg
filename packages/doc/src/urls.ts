@@ -29,14 +29,17 @@ export function urlKind(text: string): 'web' | 'file' | null {
 
 /** Punctuation after a URL belongs to the sentence: `.,;:!?'` and a closing bracket the URL doesn't open. */
 function trimEnd(url: string): string {
-  for (let s = url; ; s = s.slice(0, -1)) {
-    const last = s.at(-1)
-    if (last === undefined) return s
+  const count = { '(': 0, ')': 0, '[': 0, ']': 0 } as Record<string, number>
+  for (const c of url) if (c in count) count[c]++
+  let end = url.length
+  for (; end > 0; end--) {
+    const last = url[end - 1]
     if ('.,;:!?\''.includes(last)) continue
     const open = last === ')' ? '(' : last === ']' ? '[' : null
-    if (open && s.split(last).length > s.split(open).length) continue
-    return s
+    if (!open || count[last] <= count[open]) break
+    count[last]--
   }
+  return url.slice(0, end)
 }
 
 /** The URLs of a text with the text between them, in order. */

@@ -469,7 +469,8 @@ html[data-layout="phone"] .query-table td:not(:first-child) {
 }
 html[data-layout="phone"] .cell-link {
   position: relative;
-  overflow: visible;
+  overflow-x: clip; /* not hidden: the hit area reaches above and below the text */
+  overflow-y: visible;
 }
 html[data-layout="phone"] .cell-link::after {
   content: "";

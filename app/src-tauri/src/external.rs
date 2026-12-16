@@ -26,12 +26,15 @@ pub fn plan_open(url: &str) -> Result<OpenPlan, OpenRefusal> {
     }
     let path = local_path(url).ok_or(OpenRefusal::Unsupported)?;
     // The path without `.`, `//` and a trailing `/`: with a trailing slash the file system would follow a symbolic
-    // link, and the link itself is what Finder must select. `..` depends on links, so the file system resolves it.
-    let plain = if path.split('/').any(|s| s == "..") {
-        std::fs::canonicalize(&path).map_err(|_| OpenRefusal::NotFound)?
-    } else {
-        PathBuf::from(format!("/{}", path.split('/').filter(|s| !s.is_empty() && *s != ".").collect::<Vec<_>>().join("/")))
-    };
+    // link, and the link itself is what Finder must select. `..` depends on links, so the file system resolves it, but
+    // for the last name, which may be a link.
+    let mut names: Vec<&str> = path.split('/').filter(|s| !s.is_empty() && *s != ".").collect();
+    let last = names.pop_if(|s| *s != "..");
+    let mut plain = PathBuf::from(format!("/{}", names.join("/")));
+    if names.contains(&"..") {
+        plain = std::fs::canonicalize(&plain).map_err(|_| OpenRefusal::NotFound)?;
+    }
+    plain.extend(last);
     let meta = std::fs::symlink_metadata(&plain).map_err(|_| OpenRefusal::NotFound)?;
     // An app is a folder too: only a folder whose name has no extension, and that isn't laid out as a bundle, is opened.
     let bundle = plain.extension().is_some() || plain.join("Contents/Info.plist").exists();

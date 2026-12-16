@@ -12,6 +12,12 @@ test('a URL ends before the punctuation of its sentence', () => {
   expect(urls('Viz file:///Users/test/Jaro%202027/, dál')).toEqual(['file:///Users/test/Jaro%202027/'])
 })
 
+test('a very long run of brackets is quick', () => {
+  const t = Date.now()
+  expect(urls(`file:///a${')'.repeat(200_000)}`)).toEqual(['file:///a'])
+  expect(Date.now() - t).toBeLessThan(500)
+})
+
 test('joining the parts gives the text back', () => {
   for (const s of ['', 'nic', 'a https://x.cz/b. c file:///d, file://server/e', 'https://x.cz']) {
     expect(urlParts(s).map((p) => ('url' in p ? p.url : p.text)).join('')).toBe(s)
