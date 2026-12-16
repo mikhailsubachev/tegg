@@ -7,6 +7,7 @@ import { t } from '../../i18n/catalog';
 import type { LinkTargetDto, TypeDto } from '../../ipc/types';
 import { Icon } from '../../shell/Icon';
 import { chipIcon } from '../../links/icons';
+import { hasUrl, UrlText } from '../../links/external';
 import { nfc } from '../util';
 
 /** `path`: the note being edited (link text and resolution are relative to it, D-73). */
@@ -35,13 +36,14 @@ export function linkParts(text: string): Part[] {
   return out;
 }
 
-export const hasLinks = (text: string) => linkParts(text).some((p) => 'target' in p);
+/** `[[links]]` or URLs (FR-EDT-07 AC-35): the value is drawn over the field out of edit mode. */
+export const hasLinks = (text: string) => linkParts(text).some((p) => 'target' in p || hasUrl(p.text));
 
 export function LinkedText({ text, ctx }: { text: string; ctx: LinkContext }) {
   return (
     <>
       {linkParts(text).map((p, i) => {
-        if ('text' in p) return <span key={i} aria-hidden="true" data-user-content>{p.text}</span>;
+        if ('text' in p) return <UrlText key={i} text={p.text} form="value" tabIndex={-1} textHidden />;
         const info = ctx.links.get(nfc(p.target));
         const ok = !!info?.path && (info.kind === 'note' || info.kind === 'daily' || info.kind === 'trashed');
         const dated = info?.kind === 'date-missing'; // never broken (FR-DLY-08 AC-8)

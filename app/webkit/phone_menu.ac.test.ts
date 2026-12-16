@@ -380,7 +380,7 @@ const bookRow = (page: Page) => main(page).locator(`[data-query-result="${nfc(B(
 async function openBook(page: Page) {
   await menuEntry(page, 'Books');
   await shows(page, 'Books', 'the entry Books');
-  await (await must(bookRow(page), 'the row Mapa bez severu')).click();
+  await (await must(bookRow(page), 'the row Mapa bez severu')).locator('td').first().click(); // its title: the row's links act themselves (FR-QRY-05 AC-58)
   await shows(page, 'Mapa bez severu', 'the row opens the book');
 }
 

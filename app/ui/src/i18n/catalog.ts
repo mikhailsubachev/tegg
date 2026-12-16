@@ -174,7 +174,6 @@ export const en: Catalog = {
   'note.showFormatted': 'Show formatted note',
   'note.gone': 'This note was moved or deleted',
   'cmd.toggleSource': 'Toggle Markdown source',
-  'cmd.toggleProperties': 'Toggle properties',
   'ctl.turnIntoObject': 'Turn into object',
   'ctl.copyBlockLink': 'Copy link to block',
 
@@ -424,6 +423,8 @@ export const en: Catalog = {
   'review.short': 'Review', // the phone's button (D-3326)
   'link.noNote': 'No note named {target}',
   'link.external': 'Opens in your browser',
+  'link.finder': 'Opens in Finder',
+  'link.fileMissing': 'Not found on this Mac: {path}',
   'callout.note': 'Note',
   'callout.abstract': 'Abstract',
   'callout.info': 'Info',

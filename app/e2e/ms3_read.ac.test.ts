@@ -245,8 +245,6 @@ test('fr_syn_06_ac6_read_view_tour_leaves_the_vault_untouched', { timeout: 900_0
       await sleep(200);
       press('u', ['option', 'command']);
     }
-    await openBySwitcher(d, 'Vlastnosti');
-    assert.ok(await clickLabel(d, 'Properties'), 'attribute strip collapsed');
     await openBySwitcher(d, 'Bloky');
     for (const c of ['Složené', 'Rozbalené']) await clickLabel(d, c);
 
@@ -328,37 +326,6 @@ test('fr_edt_10_ac5_formatted_view_after_relaunch', { timeout: 240_000 }, async 
     assert.ok(await waitMark(join(base, 'perf2.jsonl'), 'note-ready'), 'relaunch');
     assert.ok(await shown(d, 'Show Markdown source'), 'relaunch opens the formatted view');
     assert.equal(await shown(d, 'Markdown source', 500), false, 'no source view after relaunch');
-  } finally {
-    await end(d);
-  }
-  assert.deepEqual(tree(vault), before, 'vault unchanged');
-  rmSync(base, { recursive: true, force: true });
-});
-
-test('fr_typ_08_ac5_properties_state_survives_relaunch', { timeout: 240_000 }, async () => {
-  await ready();
-  const base = tmp('typ08');
-  const vault = readCopy(base);
-  const support = join(base, 'support');
-  const log = join(base, 'perf.jsonl');
-  const before = tree(vault);
-  let d: Driver | undefined;
-  try {
-    d = await session(testEnv(support, log, { TEGG_VAULT: vault, TEGG_ROUTE: 'note/Pages/Vlastnosti.md' }));
-    assert.ok(await waitMark(log, 'note-ready'), 'Vlastnosti shown');
-    // 3D (FR-EDT-07 AC-2): `stav` isn't a Page property, so it sits under the collapsed Other properties; `Aliases` is a row (D-3325: `Review` is not).
-    assert.ok(await shown(d, 'Aliases'), 'strip expanded by default');
-    assert.ok(await clickLabel(d, 'Properties'), 'header button Properties');
-    assert.equal(await shown(d, 'Aliases', 1000), false, 'collapsed');
-    await sleep(500);
-    await end(d);
-    d = undefined;
-    const stored = JSON.parse(readFileSync(join(support, 'ui-state.json'), 'utf8'));
-    assert.equal(stored.propertiesOpen, false, 'stored per machine in ui-state.json');
-    d = await session(testEnv(support, join(base, 'perf2.jsonl'), { TEGG_VAULT: vault, TEGG_ROUTE: 'note/Pages/Vlastnosti.md' }));
-    assert.ok(await waitMark(join(base, 'perf2.jsonl'), 'note-ready'), 'relaunch');
-    assert.ok(await shown(d, 'Properties'), 'strip header shown');
-    assert.equal(await shown(d, 'Aliases', 1000), false, 'still collapsed after relaunch');
   } finally {
     await end(d);
   }

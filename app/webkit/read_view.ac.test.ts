@@ -433,10 +433,11 @@ test('fr_edt_02_ac10_external_links_open_outside_and_no_network', async ({ page 
   await page.keyboard.press('Enter');
   const opened = await eventually(() => core.externalOpened(), (v) => v.length >= 3, 1000);
   assert.deepEqual(opened.map((u) => u.replace(/\/$/, '')), ['https://example.com/a?b=c', 'https://example.com', 'mailto:eva@example.com'], 'open_external with each URL');
-  for (const [label, url] of [['skript', 'javascript:alert(1)'], ['soubor', 'file:///etc/hosts'], ['data', 'data:text/html,x']]) {
+  for (const [label, url] of [['skript', 'javascript:alert(1)'], ['data', 'data:text/html,x']]) {
     assert.equal(await art.getByRole('link', { name: label, exact: true }).count(), 0, `${label}: never a link`);
     assert.ok(await seen(art.getByText(url, { exact: false })), `${label}: the URL is shown as text`);
   }
+  assert.equal(await art.getByRole('link', { name: 'soubor', exact: true }).count(), 1, 'a local file: URL is a link (D-3327, property-links.md FR-EDT-02 AC-28)');
   const all = (await core.calls()).filter((c) => c.cmd === 'open_external').map((c) => String((c.args as any)?.url));
   assert.ok(all.every((u) => /^(https?:|mailto:)/.test(u)), `only http(s)/mailto passed to open_external: ${all.join(', ')}`);
   assert.equal(await mainName(page), 'Odkazy', 'route unchanged');
@@ -542,24 +543,6 @@ test.describe('in America/Los_Angeles with region cs-CZ', () => {
     assert.equal(await box.getAttribute('aria-checked') ?? String(await box.isChecked()), 'true');
     assert.ok(await seen(strip.locator('code', { hasText: 'b: dvě' })), 'nested map as YAML source in code style');
   });
-});
-
-test('fr_typ_08_ac5_properties_collapse_is_machine_local_for_every_note', async ({ page }) => {
-  const core = await openAt(page, R.vlastnosti);
-  const strip = await must(propsRegion(page), 'region "Properties"');
-  const head = await must(strip.getByRole('button', { name: 'Properties', exact: true }), 'header button "Properties"');
-  assert.equal(await head.getAttribute('aria-expanded'), 'true', 'expanded by default');
-  const files = await core.files();
-  await head.click();
-  assert.equal(await head.getAttribute('aria-expanded'), 'false', 'collapsed');
-  assert.ok(await absent(strip.getByText('Rozpracováno')), 'content hidden');
-  const stored = await eventually(() => core.uiState(), (s) => s?.propertiesOpen === false, 1000);
-  assert.equal(stored?.propertiesOpen, false, 'stored in UI state (machine-local)');
-  await openNote(page, 'Cíl'); // a note whose strip has rows (Jen systémové has none since FR-TYP-08 AC-18)
-  const other = await must(propsRegion(page).getByRole('button', { name: 'Properties', exact: true }), 'strip of another note');
-  assert.equal(await other.getAttribute('aria-expanded'), 'false', 'the state applies to every note');
-  assert.deepEqual(await nonReadCalls(core), [], 'no vault write');
-  assert.deepEqual(await core.files(), files);
 });
 
 test('fr_typ_08_ac6_attribute_values_not_editable', async ({ page }) => {
@@ -727,9 +710,6 @@ test('fr_syn_06_ac6_read_view_tour_sends_zero_write_commands', async ({ page }) 
     await page.keyboard.press(TOGGLE);
     await page.keyboard.press(TOGGLE);
   }
-  await openNote(page, 'Vlastnosti');
-  const head = propsRegion(page).getByRole('button', { name: 'Properties', exact: true });
-  if (await seen(head, 1000)) await head.click();
   await openNote(page, 'Bloky');
   for (const b of await article(page, 'Bloky').locator('[data-callout] button[aria-expanded]').all()) await b.click();
   assert.deepEqual(await nonReadCalls(core), [], 'zero write commands during the tour');

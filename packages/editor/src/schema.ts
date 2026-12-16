@@ -264,9 +264,24 @@ const CodeBlockExit = Extension.create({
   },
 })
 
+/** D-145, D-3327: a URL with a scheme Tegg doesn't open is no link in the DOM (a local `file:` URL gets its link from
+ *  `present.ts`, which knows the platform). The mark keeps the URL as written. */
+const LinkedStarterKit = StarterKit.extend({
+  addExtensions() {
+    return (this.parent?.() ?? []).map((e) => (e.name !== 'link' ? e : (e as Mark).extend({
+      renderHTML(props) {
+        const href = String(props.HTMLAttributes.href ?? '')
+        if (!/^[A-Za-z][A-Za-z0-9+.-]*:/.test(href)) return this.parent!(props)
+        if (!/^(https?|mailto):/i.test(href)) return ['span', { class: 'unsafe-link' }, 0]
+        return this.parent!({ ...props, HTMLAttributes: { ...props.HTMLAttributes, 'data-link-kind': 'external' } })
+      },
+    })))
+  },
+})
+
 export function teggExtensions(extra: AnyExtension[] = []): AnyExtension[] {
   return [
-    StarterKit.configure({
+    LinkedStarterKit.configure({
       underline: false, // not Markdown
       trailingNode: false, // would add an empty paragraph to every note
       listItem: false, // replaced by TeggListItem

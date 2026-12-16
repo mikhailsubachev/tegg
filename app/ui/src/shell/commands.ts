@@ -28,7 +28,6 @@ export type ShellActions = {
   toggleSource: () => void;
   back: () => void;
   forward: () => void;
-  toggleProperties: () => void;
   /** Slice PW (page-width.md, AP-756): the open note page's width; nothing off a note route. */
   setPageWidth?: (width: 'normal' | 'wide') => void;
   openChooser: (form: boolean) => void;
@@ -239,7 +238,6 @@ export function commands(ctx: ShellContext): Command[] {
     { id: 'view.toggleSidebar', title: 'cmd.toggleSidebar', section: 'view', shortcut: shortcutOf('view.toggleSidebar'), needsVault: true, run: (c) => a(c)?.toggleSidebar() },
     { id: 'view.toggleRightPanel', title: 'cmd.toggleRightPanel', section: 'view', shortcut: shortcutOf('view.toggleRightPanel'), needsVault: true, run: (c) => a(c)?.toggleRightPanel() },
     { id: 'view.toggleFocus', title: 'cmd.toggleFocus', section: 'view', shortcut: shortcutOf('view.toggleFocus'), needsVault: true, run: (c) => a(c)?.toggleFocus() },
-    { id: 'note.toggleProperties', title: 'cmd.toggleProperties', section: 'view', needsVault: true, run: (c) => a(c)?.toggleProperties() },
     { id: 'note.toggleSource', title: 'cmd.toggleSource', section: 'view', shortcut: shortcutOf('note.toggleSource'), needsVault: true, run: (c) => a(c)?.toggleSource() },
     { id: 'vault.open', title: 'cmd.openVault', section: 'vault', needsVault: false, run: (c) => a(c)?.openChooser(false) },
     { id: 'vault.create', title: 'cmd.createVault', section: 'vault', needsVault: false, run: (c) => a(c)?.openChooser(true) },

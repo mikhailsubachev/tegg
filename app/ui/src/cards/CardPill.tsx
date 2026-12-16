@@ -2,7 +2,7 @@
 // item, `Unreviewed`, and `+N more`. The preview's `Preview properties` region draws its items with these too (D-2093).
 import type { ReactNode } from 'react';
 import { t } from '../i18n/catalog';
-import { ipc } from '../ipc/client';
+import { openUrl } from '../links/external';
 import { chipReference, RefAnchor } from '../links/ChipParts';
 import { chipIcon } from '../links/icons';
 import { LucideIcon } from '../icons/LucideIcon';
@@ -79,7 +79,7 @@ export function CardLinkChip({ link, opts, footer, extra }: { link: CardLink; op
     return (
       <a href={opts.plain ? undefined : '#'} className="chip link-chip kind-external" data-link-kind="external" data-command="card.openLink" {...common}
         onMouseDown={(e) => e.stopPropagation()}
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!opts.inert) void ipc.openExternal(link.url).catch(() => {}); }}>
+        onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!opts.inert) openUrl(link.url); }}>
         <span data-user-content>{link.text}</span>{more}{extra}
       </a>
     );

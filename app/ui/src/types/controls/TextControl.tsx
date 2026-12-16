@@ -1,7 +1,7 @@
 // Text, Long text, Number, URL and Email (R10). The typed text is committed with ⏎ (single line; ⌘↩ for Long text),
 // Tab or leaving the field (FR-EDT-07 AC-4); Esc reverts to the saved value and keeps the focus (AC-10). The input is
 // parsed with @tegg/schema (D-230); a refused value shows its catalog message and writes nothing (AC-5).
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { parseEmail, parseNumber, parseUrl, type Parsed } from '@tegg/schema';
 import { t } from '../../i18n/catalog';
 import { locale, rawText } from '../util';
@@ -34,7 +34,7 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
   onNext?: () => void;
   inputRef?: (el: HTMLElement | null) => void;
   describedBy?: string;
-  /** Text and Long text: `[[links]]` show as chips out of edit mode (D-249, D-257). */
+  /** Text, Long text, Source and URL: `[[links]]` and URLs show as links out of edit mode (D-249, D-257, D-3329). */
   linked?: LinkContext;
 }) {
   const saved = rawText(raw);
@@ -61,7 +61,15 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
   // the control (typing, Playwright `fill`, screen readers), and a click beside a chip still focuses it.
   const [chipsFocused, setChipsFocused] = useState(false); // after ⌘↩ in Long text: chips while the focus stays
   const chips = !!linked && !disabled && f.value === saved && hasLinks(saved) && (!focused || chipsFocused);
+  // A Long text that doesn't fit scrolls in its textarea; the drawn text follows (their line breaks may differ).
+  const overlay = useRef<HTMLSpanElement | null>(null);
+  const follow = () => {
+    const a = el.current, b = overlay.current;
+    if (a && b) b.scrollTop = (a.scrollTop / Math.max(1, a.scrollHeight - a.clientHeight)) * (b.scrollHeight - b.clientHeight);
+  };
+  useLayoutEffect(() => { if (chips && kind === 'long-text') follow(); });
   // `[[` and `@` open the link list in Text, Long text and Source (D-250, D-258; FR-EDT-06 AC-11).
+  const suggests = !!linked && kind !== 'url';
   const sug = useLinkSuggest({ path: linked?.path ?? '', value: f.value, setValue: f.set, field: el });
   const common = {
     ref: (e: HTMLInputElement | HTMLTextAreaElement | null) => { el.current = e; inputRef?.(e); },
@@ -78,8 +86,8 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
     autoCapitalize: 'off',
     onFocus: () => { setFocused(true); last.current = null; },
     onBlur: () => { setFocused(false); setChipsFocused(false); sug.close(); commit(); },
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setChipsFocused(false); f.set(e.target.value); if (linked) sug.update(); },
-    onSelect: () => { if (linked && sug.open) sug.update(); },
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setChipsFocused(false); f.set(e.target.value); if (suggests) sug.update(); },
+    onSelect: () => { if (suggests && sug.open) sug.update(); },
     // A single-line field gets pasted line breaks as spaces (FR-EDT-07 AC-5, D-256).
     onPaste: (e: React.ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const text = e.clipboardData.getData('text/plain');
@@ -90,7 +98,7 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
       f.set(f.value.slice(0, a) + text.replace(/\s*\r?\n\s*/g, ' ') + f.value.slice(b));
     },
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      if (linked && sug.onKeyDown(e)) return;
+      if (suggests && sug.onKeyDown(e)) return;
       if (f.history(e)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -113,14 +121,14 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
   return (
     <span className={`field-wrap ${linked ? 'linkable' : ''}`} {...(chips ? { role: 'group', 'aria-label': name } : {})}>
       {kind === 'long-text'
-        ? <textarea {...common} aria-multiline="true" rows={Math.min(8, Math.max(1, f.value.split('\n').length))} />
+        ? <textarea {...common} onScroll={follow} aria-multiline="true" rows={Math.min(8, Math.max(1, f.value.split('\n').length))} />
         : <input {...common} type="text" inputMode={kind === 'number' ? 'decimal' : kind === 'url' ? 'url' : kind === 'email' ? 'email' : undefined} />}
       {chips && (
-        <span className={`linked-overlay ${kind === 'long-text' ? 'multi' : ''}`}>
+        <span ref={overlay} className={`linked-overlay ${kind === 'long-text' ? 'multi' : ''}`}>
           <span className="linked-line"><LinkedText text={saved} ctx={linked!} /></span>
         </span>
       )}
-      {linked && sug.list}
+      {suggests && sug.list}
       {f.value === '' && !focused && !disabled && <EmptyMark onActivate={() => el.current?.focus()} />}
       {invalid && f.value === saved && <WarnIcon />}
       <FieldError id={errId} text={error} />

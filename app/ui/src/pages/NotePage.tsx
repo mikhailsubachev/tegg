@@ -19,6 +19,7 @@ import { typeMatch } from '@tegg/schema';
 import type { TeggEditor } from '@tegg/editor';
 import { t } from '../i18n/catalog';
 import { errorKind, events, ipc } from '../ipc/client';
+import { openUrl } from '../links/external';
 import { syncEvents } from '../ipc/sync';
 import { isAndroid } from '../platform';
 import type { LinkTargetDto, TypeDefDto, VersionDto } from '../ipc/types';
@@ -192,7 +193,7 @@ function stamp(): string {
   return `${t.slice(0, 10)} ${t.slice(11, 13)}-${t.slice(14, 16)}`;
 }
 
-export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, propertiesOpen, onToggleProperties, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
+export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
   /** Slice AND-6 (android-note-tabs §4, §5): the phone's note tabs (App's part); absent on the desktop. */
   phoneTabs?: PhoneTabsHost;
   apiRef?: Ref<NotePageApi>;
@@ -220,8 +221,6 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   focusMode: boolean;
   onTogglePanel: () => void;
   onFocus: () => void;
-  propertiesOpen: boolean;
-  onToggleProperties: () => void;
   onRestored?: () => void;
   knownId?: string;
   onId?: (id: string) => void;
@@ -710,10 +709,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     mergeOpen: () => !!live.current.merge,
     keepBoth: () => keepBothRef.current(),
     changeType: () => chipApi.current?.open(),
-    editProperties: () => {
-      if (!propertiesOpen) { onToggleProperties(); setTimeout(() => panelApi.current?.focusFirst(), 0); }
-      else panelApi.current?.focusFirst();
-    },
+    editProperties: () => panelApi.current?.focusFirst(),
     placeFocus: () => { wantFocus.current = true; placeFocus.current(); },
     setWidth: (w) => chooseWidthRef.current(w),
     touched: () => !!saver.current?.pending || !!edRef.current?.dirty() || !!(saver.current && !saver.current.create && (live.current.daily?.virtual || live.current.draft)),
@@ -754,7 +750,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     discardDraft: () => { if (isDraft()) saver.current?.discard(); },
     // D-494: only the note's own editor converts; the read view, the source view and read-only files don't.
     convertBlocked: () => (pane.current && live.current.loaded?.mode === 'edit' ? pane.current.convertBlocked() : t('convert.readOnly')),
-  }), [flush, propertiesOpen, onToggleProperties]);
+  }), [flush]);
 
   // ------------------------------------------------------------------ external changes (FR-SYN-03)
   const external = useCallback(async () => {
@@ -1621,7 +1617,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   const noteTags = showSource || daily?.virtual || (phone && unsaved) ? null : (
     <NoteTags apiRef={tagsApi} raw={header.tags} editable={editable && !merge && !deleted && !moving} onTag={onTag}
       onValue={(v) => commit((d) => setValue(d, 'tags', v))} onBack={phone ? undefined : () => heading.current?.focus()}
-      onNext={phone ? undefined : () => { if (!propertiesOpen || !panelApi.current) return false; panelApi.current.focusFirst(); return true; }} />
+      onNext={phone ? undefined : () => { if (!panelApi.current) return false; panelApi.current.focusFirst(); return true; }} />
   );
   const typed = typeOfValue(types, (fmData as Record<string, unknown>).type);
   const chipType = typed.single ? typed.type : pageFallback(types);
@@ -1839,11 +1835,11 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
                   {/* Slice AND-3 (android-edit §7.1; FR-FMT-12 AC-18): why a note with an NFD file name is read-only here. */}
                   {loaded.nfd && <div role="alert" className="save-alert phone-nfd">{t('phone.nfdReadOnly')}</div>}
                   <ReadView text={loaded.text} path={path} links={loaded.links} onOpen={onOpen} onTag={onTag}
-                    onExternal={(url) => void ipc.openExternal(url).catch(() => {})} onScrollInNote={(f) => scrollToFragment(root.current, f)}
+                    onExternal={openUrl} onScrollInNote={(f) => scrollToFragment(root.current, f)}
                     renderEmbed={(value, line, inline) => {
                       const n = embeds.getSnapshot().tree?.embeds.find((x) => x.line === line && x.inline === inline && nfc(x.value) === nfc(value));
                       return n ? <Embed node={n} host={path} editable={false} modeDisabled={t('embed.cantEdit')} onOpen={(p, f) => onOpen(p, f)} onTag={onTag}
-                        onExternal={(url) => void ipc.openExternal(url).catch(() => {})} /> : null;
+                        onExternal={openUrl} /> : null;
                     }} />
                 </>
               )}
@@ -1870,7 +1866,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
                     }}
                     onOpen={onOpen}
                     onTag={onTag}
-                    onExternal={(url) => void ipc.openExternal(url).catch(() => {})}
+                    onExternal={openUrl}
                     onImagePaste={() => { setNotice(t('phone.imagesLater')); setTimeout(() => setNotice(null), 4000); }}
                     onFailedLoad={() => { setLoaded((l) => (l ? { ...l, mode: 'editorFailed' } : l)); setSave({ state: 'readOnly', failure: null }); }}
                   />)}
@@ -2001,7 +1997,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
               onChange={onTitle}
               onLeave={onTitleBlur}
               onDown={() => { onTitleBlur(); pane.current?.focus(); }}
-              onTab={() => { onTitleBlur(); if (tagsApi.current?.focusFirst()) return; if (propertiesOpen) panelApi.current?.focusFirst(); else pane.current?.focus(); }}
+              onTab={() => { onTitleBlur(); if (tagsApi.current?.focusFirst()) return; panelApi.current?.focusFirst(); }}
             />
           </PageHeading>
           </div>
@@ -2058,13 +2054,13 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
             {warning && <WarningBanner warning={warning} />}
             {/* Slice AND-3 (android-edit §7.1; FR-FMT-12 AC-18): why a note with an NFD file name is read-only here. */}
             {isPhone() && loaded.nfd && <div role="alert" className="save-alert phone-nfd">{t('phone.nfdReadOnly')}</div>}
-            <Properties text={loaded.text} links={loaded.links} open={propertiesOpen} onToggle={onToggleProperties} onOpen={(p: string) => onOpen(p)} onTag={onTag} />
+            <Properties text={loaded.text} links={loaded.links} onOpen={(p: string) => onOpen(p)} onTag={onTag} />
             <ReadView text={loaded.text} path={path} links={loaded.links} onOpen={onOpen} onTag={onTag}
-              onExternal={(url) => void ipc.openExternal(url).catch(() => {})} onScrollInNote={(f) => scrollToFragment(root.current, f)}
+              onExternal={openUrl} onScrollInNote={(f) => scrollToFragment(root.current, f)}
               renderEmbed={(value, line, inline) => {
                 const n = embeds.getSnapshot().tree?.embeds.find((x) => x.line === line && x.inline === inline && nfc(x.value) === nfc(value));
                 return n ? <Embed node={n} host={path} editable={false} modeDisabled={t('embed.cantEdit')} onOpen={(p, f) => onOpen(p, f)} onTag={onTag}
-                  onExternal={(url) => void ipc.openExternal(url).catch(() => {})} /> : null;
+                  onExternal={openUrl} /> : null;
               }} />
           </>
         )}
@@ -2072,7 +2068,6 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
           <div hidden={showSource}>
             {!typed.single && <p role="status" className="type-warning">{t('panel.typeWarning')}</p>}
             {!phone && <AttributePanel apiRef={panelApi} text={head} type={panelType} types={types} path={path} editable={!merge && !deleted && !moving}
-              open={propertiesOpen} onToggle={onToggleProperties}
               otherOpen={otherOpen} onToggleOther={() => onToggleOther?.()} onCommit={commit} onOpen={(p) => onOpen(p)} onOpenSource={onOpenSource}
               onLeaveLast={() => pane.current?.focus()} />}
             {bodyFrame(
@@ -2095,7 +2090,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
               }}
               onOpen={onOpen}
               onTag={onTag}
-              onExternal={(url) => void ipc.openExternal(url).catch(() => {})}
+              onExternal={openUrl}
               onImagePaste={() => { setNotice(t(phone ? 'phone.imagesLater' : 'paste.images')); setTimeout(() => setNotice(null), 4000); }}
               onFailedLoad={() => { setLoaded((l) => (l ? { ...l, mode: 'editorFailed' } : l)); setSave({ state: 'readOnly', failure: null }); }}
             />)}

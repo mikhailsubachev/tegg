@@ -64,18 +64,3 @@ test('bug_3d_fr_src_01_search_opens_with_the_field_focused', async ({ page }) =>
   await page.keyboard.type('Porada');
   assert.equal(await page.getByRole('searchbox', { name: 'Search query' }).inputValue(), 'Porada');
 });
-
-test('bug_3d_fr_typ_08_ac5_edit_panel_collapses_like_the_strip', async ({ page }) => {
-  await openTypes(page);
-  await openNoteByTitle(page, '2026-10-07 Porada');
-  const region = await must(props(page), 'Properties');
-  const head = await must(region.getByRole('button', { name: 'Properties', exact: true }), 'header button Properties');
-  assert.equal(await head.getAttribute('aria-expanded'), 'true');
-  // Slice NH (note-header.md FR-TYP-08 AC-18): Created is no row any more; Source stands for the rows.
-  assert.ok(await seen(region.getByText('Source', { exact: true }), 1000), 'rows shown');
-  await head.click();
-  assert.equal(await head.getAttribute('aria-expanded'), 'false');
-  assert.equal(await region.getByText('Source', { exact: true }).count(), 0, 'rows hidden');
-  await head.click();
-  assert.ok(await seen(region.getByText('Source', { exact: true }), 1000), 'rows shown again');
-});

@@ -2691,7 +2691,9 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     media_reveal: () => null,
     open_external: (a) => {
       const url = String(a.url);
-      if (!/^(https?:|mailto:)/i.test(url)) throw err('Unsupported', `fake: scheme not allowed: ${url}`);
+      const local = /^file:\/\/(?:localhost)?(\/[^?#]*)/i.exec(url); // D-3327
+      if (!local && !/^(https?:|mailto:)/i.test(url)) throw err('Unsupported', `fake: scheme not allowed: ${url}`);
+      if (local && decodeURIComponent(local[1]).normalize('NFC').startsWith('/chybí/')) throw err('NotFound', `fake: no such path: ${url}`);
       state.external.push(url);
       return null;
     },

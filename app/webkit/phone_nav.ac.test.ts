@@ -137,7 +137,7 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async ({ page }) => {
   const row = page.getByRole('main').locator(`[data-query-result="${nfc(B('Mapa bez severu'))}"]`).first();
   await must(row, 'the row Mapa bez severu');
   const scroll = await mainScroll(page);
-  await row.click();
+  await row.locator('td').first().click(); // its title: the row's links act themselves (FR-QRY-05 AC-58)
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Mapa bez severu', 3000), 'Mapa bez severu', 'the row opens the book');
   // the author chip is on the Properties tab: the Note tab keeps only the type chip (android-note-tabs.md FR-EDT-07 AC-30;
   // AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)

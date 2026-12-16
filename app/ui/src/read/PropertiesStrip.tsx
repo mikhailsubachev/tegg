@@ -1,8 +1,8 @@
 // The note's subtitle and read-only Properties strip (FR-TYP-08 display, D-147, D-154, D-160; ms3-shell §11.3).
-// Placed between the title and the body; collapsible, the state is machine-local UI state (D-127).
+// Placed between the title and the body, always shown (D-3332).
 import { chipParts, chipReference, RefAnchor, TagRef } from '../links/ChipParts';
 import { parse } from '@tegg/doc';
-import { ipc } from '../ipc/client';
+import { openUrl, UrlText } from '../links/external';
 import { t } from '../i18n/catalog';
 import { region } from '../i18n/collate';
 import type { LinkTargetDto, TypeDto } from '../ipc/types';
@@ -38,8 +38,6 @@ export function formatDateTime(iso: string): string {
 type Props = {
   text: string;
   links: Map<string, LinkTargetDto>;
-  open: boolean;
-  onToggle: () => void;
   onOpen: (path: string) => void;
   onTag: (key: string) => void;
 };
@@ -74,6 +72,7 @@ function Value({ row, p }: { row: AttrRow; p: Props }) {
   const v = row.value;
   switch (v.kind) {
     case 'text':
+      return <span><UrlText text={v.text} form="value" /></span>;
     case 'number':
       return <span data-user-content>{v.text}</span>;
     case 'checkbox':
@@ -104,7 +103,7 @@ function Value({ row, p }: { row: AttrRow; p: Props }) {
         </span>
       );
     case 'list':
-      return <span data-user-content>{v.items.join(', ')}</span>;
+      return <span><UrlText text={v.items.join(', ')} form="value" /></span>;
     case 'review':
       return <span>{v.value === 'unreviewed' || v.value === 'reviewed' ? t(`review.${v.value}`) : v.value}</span>;
     case 'yaml':
@@ -122,31 +121,25 @@ export function Properties(p: Props) {
     <>
       {rows.length > 0 && (
         <section className="properties" aria-label={t('props.title')}>
-          <button type="button" className="properties-head" aria-expanded={p.open} data-command="note.toggleProperties" onClick={p.onToggle}>
-            <Icon name={p.open ? 'chevron-down' : 'chevron-right'} size={12} />
-            {t('props.title')}
-          </button>
-          {p.open && (
-            <dl className="properties-grid">
-              {rows.map((r) => (
-                <div key={r.key} className="property">
-                  <dt data-user-content={r.label === r.key ? '' : undefined}>{r.label}</dt>
-                  <dd>
-                    <Value row={r} p={p} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
+          <dl className="properties-grid">
+            {rows.map((r) => (
+              <div key={r.key} className="property">
+                <dt data-user-content={r.label === r.key ? '' : undefined}>{r.label}</dt>
+                <dd>
+                  <Value row={r} p={p} />
+                </dd>
+              </div>
+            ))}
+          </dl>
         </section>
       )}
     </>
   );
 }
 
-/** Slice P (D-936 a): a preview of an empty body shows every attribute, read-only, without the collapse toggle. */
+/** Slice P (D-936 a): a preview of an empty body shows every attribute, read-only. */
 export function PropertyRows({ rows, links, from, emails }: { rows: AttrRow[]; links: Map<string, LinkTargetDto>; from: string; emails?: Set<string> }) {
-  const p: Props = { text: '', links, open: true, onToggle: () => {}, onOpen: () => {}, onTag: () => {} };
+  const p: Props = { text: '', links, onOpen: () => {}, onTag: () => {} };
   void from;
   if (rows.length === 0) return null;
   return (
@@ -157,7 +150,7 @@ export function PropertyRows({ rows, links, from, emails }: { rows: AttrRow[]; l
             <dt data-user-content>{r.label}</dt>
             <dd>
               {emails?.has(r.key) && r.value.kind === 'text'
-                ? <a href="#" className="external-link" data-user-content onClick={(e) => { e.preventDefault(); void ipc.openExternal(`mailto:${(r.value as { text: string }).text.trim()}`).catch(() => {}); }}>{r.value.text}</a>
+                ? <a href="#" className="external-link" data-user-content onClick={(e) => { e.preventDefault(); openUrl(`mailto:${(r.value as { text: string }).text.trim()}`); }}>{r.value.text}</a>
                 : <Value row={r} p={p} />}
             </dd>
           </div>
