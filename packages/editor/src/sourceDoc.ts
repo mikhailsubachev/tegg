@@ -219,7 +219,7 @@ function withoutEmptyLines(j: JSONContent): JSONContent {
  * setext heading underline and `1.` as more text. Like an empty paragraph, it lives only in the editor until it has
  * text (D-1428, as D-765 (b) for mindmaps); `node` is returned unchanged when it holds none.
  */
-function writable(node: PMNode): PMNode {
+export function writable(node: PMNode): PMNode {
   // Lists at any depth: in a quote or a callout too.
   if (node.isTextblock || node.isAtom) return node
   let found = false
