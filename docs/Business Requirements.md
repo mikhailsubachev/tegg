@@ -401,6 +401,7 @@
 | v1.488  | 2026-12-15 | No `Review` row in the Mac's note details → D-3325 |
 | v1.489  | 2026-12-15 | The review button on the phone's note → D-3326 |
 | v1.490  | 2026-12-16 | Owner feedback on 0.18.0: URLs and `file:` links in properties, tables and note text, relation lists in tables, no `Properties` toggle → D-3327…D-3332 (`docs/acceptance/property-links.md`) |
+| v1.491  | 2026-12-16 | Owner report on 0.19.0 (a checklist note wasn't saved): blank lines never stop a save → D-3333…D-3337 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3156,6 +3157,11 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3330 | A relation to one object that holds a list (owner, 2026-12-16: "Related projects are not displayed correctly on the views") | Tables show its links as chips without a warning, as the panel does. They showed the raw `[[…]]` text with a warning. The type and the notes aren't changed. Amends FR-TYP-09 AC-2 |
 | D-3331 | Links in table cells (owner, 2026-12-16: "I expect them to be displayed as clickabel links"; answer "Yes, tappable links") | URLs in cells are links, shown as `<host>/<last segment>` as on cards (D-2085) with the whole URL as the tooltip. On the phone chips and `http(s)` URLs in cells are tappable; a tap elsewhere on the row opens the row |
 | D-3332 | No `Properties` toggle on the Mac (owner, 2026-12-16: "there should be no toggle for propoerties on a note detail", board `Main`) | The panel and the read view's strip always show their rows, without the `Properties` head; the command `Toggle properties` goes, and a stored collapsed state is ignored. `Other properties` still folds. Amends D-127 |
+| D-3333 | Blank lines in lists never stop a save (owner, 2026-12-16: "yes, record them all"; report on 0.19.0: "Tegg couldn't save this change safely" while typing a checklist item) | The save check ignores whether a list or an item is spaced (its blank lines), which the editor doesn't show. Text, structure, boxes and list kinds are still compared. What the user didn't touch keeps its bytes. FR-EDT-08, FR-FMT-07; regression tests `bug_v0190_*` |
+| D-3334 | Empty lines inside quotes, callouts and list items (owner, 2026-12-16: "yes, record them all") | They live only in the editor until they have text, as empty lines between blocks do (D-191). A line that holds only a no-break space is text and is written. Extends D-1428 |
+| D-3335 | The cleared first line of a list item (owner, 2026-12-16: "yes, record them all") | When a plain item has another paragraph below it, that paragraph becomes the item's first line in the file. A checklist item keeps its empty box (`- [ ]`) with what follows it in place. An item with only lists below it is written as a bare marker over them |
+| D-3336 | A cleared quote (owner, 2026-12-16: "yes, record them all") | It stays in the file as an empty quote (`>`) |
+| D-3337 | Empty quotes and items that hold only a list (`- - a`) are editable (owner, 2026-12-16: "yes, record them all") | They opened read-only. Opening them writes nothing; `[ ]` is an empty box only when the source says so (`\[ ]` is text), with or without a space after it |
 
 ---
 
