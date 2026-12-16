@@ -400,6 +400,7 @@
 | v1.487  | 2026-12-15 | 0.17.0 and 0.17.1 published → D-3323; a layout test waits for its rows → D-3324 |
 | v1.488  | 2026-12-15 | No `Review` row in the Mac's note details → D-3325 |
 | v1.489  | 2026-12-15 | The review button on the phone's note → D-3326 |
+| v1.490  | 2026-12-16 | Owner feedback on 0.18.0: URLs and `file:` links in properties, tables and note text, relation lists in tables, no `Properties` toggle → D-3327…D-3332 (`docs/acceptance/property-links.md`) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3149,6 +3150,12 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3324 | A test of the type settings layout (owner, 2026-12-15: "Yes, approved") | `fr_typ_01_ac22_ten_sections_in_the_shared_layout` waits for the rows of `settings/vault` before it compares their columns. What it checks is unchanged. |
 | D-3325 | No `Review` row on the Mac (owner, 2026-12-15, feedback on 0.17.1: "make sure review property is not displayed on the detail of the note as it has its space on the top of the note") | The Mac's note details leave out `Review`, as the control at the top of the note shows and changes it. The row stays for a value that control can't show and in templates; the phone keeps it, as it has no control on the note itself. Amends D-229, D-316. |
 | D-3326 | The review button on the phone (owner, 2026-12-15: "go for A") | At the right end of the Note tab's type line, as on the Mac: `Review` (amber, empty box), after a tap `Reviewed` (neutral, ticked box). `Save state` moves beside the type chip on these notes, so two ticks never stand side by side. The Properties tab has no `Review` row then, except for a value the button can't show. The Inbox's checkboxes stay. Replaces D-3054; amends D-3043, D-3325. |
+| D-3327 | `file:` links on the Mac (owner, 2026-12-16: "links int he format file:///… are not dispalyed as such"; answer "Folder opens, file is revealed") | A local `file:` URL is a link in note text, property values and tables. A click opens a folder in Finder and only selects anything else there, so a click in a note never runs a program. Other hosts stay refused. Amends D-145, which refused every `file:` link |
+| D-3328 | `file:` links on the phone (owner, 2026-12-16: "Name only, not tappable") | In properties and tables `↗` and the last path segment, as on cards (D-2085); in note text the text as written. Never a link there: the path is on the Mac |
+| D-3329 | URLs in property values (owner, 2026-12-16: "links used in the properties (text) are not displayed on the detail of the note as links") | Text, Long text, URL and Source show `http`, `https` and `file:` URLs as links out of edit mode, on the Mac and the phone; a click beside the link edits the value. Nothing is fetched (D-43). Amends AP-188 (D-248) |
+| D-3330 | A relation to one object that holds a list (owner, 2026-12-16: "Related projects are not displayed correctly on the views") | Tables show its links as chips without a warning, as the panel does. They showed the raw `[[…]]` text with a warning. The type and the notes aren't changed. Amends FR-TYP-09 AC-2 |
+| D-3331 | Links in table cells (owner, 2026-12-16: "I expect them to be displayed as clickabel links"; answer "Yes, tappable links") | URLs in cells are links, shown as `<host>/<last segment>` as on cards (D-2085) with the whole URL as the tooltip. On the phone chips and `http(s)` URLs in cells are tappable; a tap elsewhere on the row opens the row |
+| D-3332 | No `Properties` toggle on the Mac (owner, 2026-12-16: "there should be no toggle for propoerties on a note detail", board `Main`) | The panel and the read view's strip always show their rows, without the `Properties` head; the command `Toggle properties` goes, and a stored collapsed state is ignored. `Other properties` still folds. Amends D-127 |
 
 ---
 

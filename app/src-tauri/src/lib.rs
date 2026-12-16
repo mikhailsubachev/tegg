@@ -16,6 +16,7 @@ mod mobilesync;
 mod transport;
 // docs/contracts/android-shell.md §1: compiled on every target, host-tested.
 pub mod commands;
+pub mod external;
 pub mod platform;
 pub mod start;
 pub mod vaultfind;

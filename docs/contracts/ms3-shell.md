@@ -281,7 +281,7 @@ ACs: [docs/acceptance/read-view.md](../acceptance/read-view.md) (FR-EDT-10, FR-E
 | Command | Arguments | Returns | Notes |
 | --- | --- | --- | --- |
 | `link_resolve` | `from` (vault path of the note), `targets: string[]` | `LinkTargetDto[]`, same order and length as `targets` | One call per opened note for all its body links, embeds and frontmatter relations (NFR-PERF-05 AC-3). Calls `Core::resolve_links`. Read-only, records no recency. D-601: each DTO also has `review`, `status`, `due`, `completed: string \| null` (the trimmed string values of those frontmatter keys of the resolved object; null when unresolved or not a string). |
-| `open_external` | `url` | — | Opens `http:`, `https:` or `mailto:` in the default macOS handler (`/usr/bin/open`; with `TEGG_TEST=1` nothing is launched). Any other scheme returns `Unsupported` and opens nothing; the shell checks the scheme itself, not only the UI (D-145). No network access by the app. |
+| `open_external` | `url` | — | Opens `http:`, `https:` or `mailto:` in the default macOS handler (`/usr/bin/open`; with `TEGG_TEST=1` nothing is launched). A local `file:` URL of a folder opens it in Finder, any other existing path is only selected there (`open -R`; D-3327, NFR-SEC-01 AC-9); a path that doesn't exist returns `NotFound`. Any other scheme or host returns `Unsupported` and opens nothing; the shell checks the URL itself, not only the UI (D-145). The decision is the pure `tegg_app_lib::external::plan_open(url) -> Result<OpenPlan, OpenRefusal>` with `OpenPlan::{Url(String), Folder(PathBuf), Reveal(PathBuf)}` and `OpenRefusal::{Unsupported, NotFound}`. No network access by the app. |
 
 ```ts
 type LinkTargetDto = {
@@ -303,7 +303,7 @@ type LinkTargetDto = {
 
 `note_read` is unchanged. `Core::read_note` keeps recording recency (§10): 3B has no reads that aren't opens (no previews, D-140; embeds are placeholders, D-144).
 
-Commands the fake core must implement (§5): `link_resolve` by the same rules over its in-memory files, `open_external` recording the URL (`FakeCoreHandle.externalOpened(): Promise<string[]>`) and rejecting other schemes with `Unsupported`.
+Commands the fake core must implement (§5): `link_resolve` by the same rules over its in-memory files, `open_external` recording the URL (`FakeCoreHandle.externalOpened(): Promise<string[]>`) and rejecting other schemes with `Unsupported`. Since D-3327 it also records local `file:` URLs, and rejects one whose decoded path starts with `/chybí/` with `NotFound`.
 
 ### 11.2 Routes, shortcut, UI state
 

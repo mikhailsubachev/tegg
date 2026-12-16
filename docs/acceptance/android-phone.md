@@ -357,7 +357,7 @@ Proposals for the contract:
 
 - **AC-50** **Table, as saved (T2).** `Přečtené 2026` shows R193's 8 rows in order, the headers `Title ↑³`, `Author`, `Rating ↑²`, `Finished ↓¹`, and the line `Finished: Newest first +2 · View only on the phone`.
   - The table scrolls sideways inside its container with Title sticky (as FR-TYP-09 AC-38).
-  - There are no resize separators; a tap or long press on a header changes nothing; a tap on a row opens it.
+  - There are no resize separators; a tap or long press on a header changes nothing; a tap on a row opens it. *(changed by D-3331: links in cells are tappable, property-links.md FR-QRY-05 AC-58)*
   - (C) With `en-US`, Čarovná mapa comes before Cizí přístavy.
 
   *(L5p)* Test: `fr_qry_05_ac50_table_read_only_on_the_phone`
