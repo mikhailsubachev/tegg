@@ -5,6 +5,7 @@ import { validate } from '@tegg/schema';
 import { chipIcon } from '../links/icons';
 import { t } from '../i18n/catalog';
 import type { AttributeDto, LinkTargetDto, TypeDto, TypeRowDto } from '../ipc/types';
+import { hasUrl, UrlText } from '../links/external';
 import { Icon, typeIconName } from '../shell/Icon';
 import { attrTypeLabel, dateText, dateTimeText, nfc, rawText, wiki } from './util';
 
@@ -24,7 +25,8 @@ export function TypeCell({ row, col, type, types, onOpen, onTag, typeKey, refs, 
   row: TypeRowDto; col: Column; type: TypeDto | undefined; types: TypeDto[]; onOpen: (p: string) => void; onTag: (k: string) => void; typeKey: string;
   /** A preview's strip (v1-previews §3.4): its relation chips are references like the body's links (D-932, D-1170). */
   refs?: boolean;
-  /** Slice AND-2 (android-phone §9.5): a phone table's cell: its chips are plain text (a tap opens the row). */
+  /** Slice AND-2 (android-phone §9.5): a phone table's cell: its tag chips are plain text (a tap opens
+   *  the row); links are links (FR-QRY-05 AC-58), but for a broken one, which has nothing to open. */
   inert?: boolean;
 }) {
   const look = useTagLook();
@@ -66,9 +68,12 @@ export function TypeCell({ row, col, type, types, onOpen, onTag, typeKey, refs, 
   const v = a?.type === 'date-range' ? null : row.values[col.key];
   const validity = a ? validate(a as never, row.values) : { state: isEmpty(v) ? 'empty' : 'valid' };
   if (validity.state === 'empty') return null;
-  const invalid = validity.state === 'invalid' && (validity as { items: number[] }).items.length === 0;
+  // D-3330: a relation to one object that holds a list of links shows them all, as the panel does.
+  const linkList = a?.type === 'relation' && Array.isArray(v) && v.every((x) => wiki(x));
+  const invalid = !linkList && validity.state === 'invalid' && (validity as { items: number[] }).items.length === 0;
   const warn = invalid ? <span className="warn-icon" title={t('panel.invalid', { type: attrTypeLabel(a?.type ?? 'text') })}><Icon name="warning" size={12} /></span> : null;
-  if (invalid) return <span className="raw-value"><span data-user-content>{rawText(v)}</span>{warn}</span>;
+  const urls = col.key === 'source' || a?.type === 'url' || a?.type === 'text' || a?.type === 'long-text'; // D-3331
+  if (invalid) return <span className="raw-value">{urls ? <span><UrlText text={rawText(v)} form="cell" /></span> : <span data-user-content>{rawText(v)}</span>}{warn}</span>;
   if (a?.type === 'date-range') {
     const s = row.values[`${col.key}-start`], e = row.values[`${col.key}-end`];
     return <span data-user-content>{dateText(s)}{!isEmpty(e) ? ` – ${dateText(e)}` : ''}</span>;
@@ -76,13 +81,15 @@ export function TypeCell({ row, col, type, types, onOpen, onTag, typeKey, refs, 
   if (a?.type === 'date') return <span data-user-content>{dateText(v)}</span>;
   if (a?.type === 'date-time') return <span data-user-content>{dateTimeText(v)}</span>;
   if (a?.type === 'checkbox') return <span>{t(v === true ? 'panel.checked' : 'panel.unchecked')}</span>;
-  if (typeof v === 'string' && (col.key === 'source' || a?.type === 'text' || a?.type === 'long-text') && TEXT_LINK.test(v)) {
-    // Links inside a text value are chips, the rest stays text (D-249, D-257).
+  const chipsInText = typeof v === 'string' && urls && a?.type !== 'url' && TEXT_LINK.test(v);
+  if (typeof v === 'string' && urls && !chipsInText && hasUrl(v)) return <span className="url-text"><UrlText text={v} form="cell" /></span>;
+  if (chipsInText) {
+    // Links inside a text value are chips, its URLs links, the rest stays text (D-249, D-257, D-3331).
     return (
       <span className="linked-text">
-        {v.split(TEXT_LINK).map((p, i) => (i % 2
+        {(v as string).split(TEXT_LINK).map((p, i) => (i % 2
           ? <LinkCell key={i} value={p.replace(/^!/, '')} links={row.links} types={types} onOpen={onOpen} refs={refs} inert={inert} />
-          : p && <span key={i} data-user-content>{p}</span>))}
+          : p && <UrlText key={i} text={p} form="cell" />))}
       </span>
     );
   }
@@ -90,7 +97,7 @@ export function TypeCell({ row, col, type, types, onOpen, onTag, typeKey, refs, 
     const list = Array.isArray(v) ? v : [v];
     return (
       <span className="chips">
-        {list.map((x, i) => <LinkCell key={i} value={x} links={row.links} types={types} onOpen={onOpen} refs={refs} inert={inert} />)}
+        {list.map((x, i) => <span key={i} className="chip-slot"><LinkCell value={x} links={row.links} types={types} onOpen={onOpen} refs={refs} inert={inert} /></span>)}
       </span>
     );
   }
@@ -99,7 +106,7 @@ export function TypeCell({ row, col, type, types, onOpen, onTag, typeKey, refs, 
 
 function LinkCell({ value, links, types, onOpen, refs, inert = false }: { value: unknown; links: LinkTargetDto[]; types: TypeDto[]; onOpen: (p: string) => void; refs?: boolean; inert?: boolean }) {
   const w = wiki(value);
-  if (!w) return <span data-user-content>{rawText(value)}</span>;
+  if (!w) return <UrlText text={rawText(value)} form="cell" />;
   const info = links.find((l) => [nfc(w.target), nfc(w.inner), nfc(String(value))].includes(nfc(l.target)));
   const ok = !!info?.path && (info.kind === 'note' || info.kind === 'daily' || info.kind === 'trashed');
   const shown = w.alias ?? (ok ? info!.title ?? w.target : w.target);
@@ -111,7 +118,7 @@ function LinkCell({ value, links, types, onOpen, refs, inert = false }: { value:
       {parts?.suffix}
     </>
   );
-  if (inert) return <span className={`chip link-chip ${ok ? '' : 'kind-unresolved'}`} data-link-kind={ok ? info!.kind : 'unresolved'}>{inner}</span>;
+  if (inert && !ok) return <span className="chip link-chip kind-unresolved" data-link-kind="unresolved">{inner}</span>;
   if (refs && ok && info!.kind !== 'trashed') {
     // D-1189: in a preview's strip a relation chip is a reference: a click replaces the content in click mode (D-932),
     // resting on it in hover mode does (D-1170), and the preview's click-to-open leaves it alone (R129).
@@ -124,7 +131,7 @@ function LinkCell({ value, links, types, onOpen, refs, inert = false }: { value:
     );
   }
   return (
-    <a data-command="typePage.a1" href="#" className={`chip link-chip ${ok ? '' : 'kind-unresolved'}`} aria-description={ok ? parts?.description ?? undefined : t('link.noNote', { target: w.target })} {...parts?.attrs}
+    <a data-command={inert ? undefined : 'typePage.a1'} href="#" className={`chip link-chip cell-link ${ok ? '' : 'kind-unresolved'}`} aria-description={ok ? parts?.description ?? undefined : t('link.noNote', { target: w.target })} {...parts?.attrs}
       data-link-kind={ok ? info!.kind : 'unresolved'}
       onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (ok) onOpen(info!.path!); }}>
       {inner}

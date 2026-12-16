@@ -1874,37 +1874,27 @@ async fn starter_add(state: State<'_, AppState>) -> Result<StarterPlanDto, IpcEr
     core.starter_add().map(starter_dto).map_err(core_err)
 }
 
-fn external_allowed(url: &str) -> bool {
-    let lower = url.trim().to_ascii_lowercase();
-    lower.starts_with("https://") || lower.starts_with("http://") || lower.starts_with("mailto:")
-}
-
-/// `open_external` (ms3-shell §11.1, D-145): the default macOS handler opens the URL; Tegg fetches nothing
-/// (NFR-SEC-01). With `TEGG_TEST=1` nothing is launched.
+/// `open_external` (ms3-shell §11.1, D-145, D-3327): the default macOS handler opens a web or mail URL, Finder opens a
+/// local folder or selects any other local path; Tegg fetches and launches nothing (NFR-SEC-01 AC-9). With
+/// `TEGG_TEST=1` nothing is opened.
 #[cfg(desktop)]
 #[tauri::command]
 async fn open_external(url: String) -> Result<(), IpcError> {
-    if !external_allowed(&url) {
-        return Err(err("Unsupported", "only http, https and mailto links are opened"));
-    }
+    use external::{plan_open, OpenPlan, OpenRefusal};
+    let plan = plan_open(&url).map_err(|e| match e {
+        OpenRefusal::Unsupported => err("Unsupported", "only http, https, mailto and local file links are opened"),
+        OpenRefusal::NotFound => err("NotFound", "nothing at this path"),
+    })?;
     if crate::test_mode() {
         return Ok(());
     }
-    std::process::Command::new("/usr/bin/open").arg(url.trim()).spawn().map(|_| ()).map_err(|e| err("Io", e.to_string()))
-}
-
-#[cfg(test)]
-mod external_tests {
-    use super::external_allowed;
-    #[test]
-    fn only_http_https_mailto() {
-        for u in ["https://example.com", "http://x", "MAILTO:a@b.c"] {
-            assert!(external_allowed(u), "{u}");
-        }
-        for u in ["javascript:alert(1)", "file:///etc/hosts", "data:text/html,x", "vbscript:x", "ftp://x", "/etc"] {
-            assert!(!external_allowed(u), "{u}");
-        }
-    }
+    let mut open = std::process::Command::new("/usr/bin/open");
+    match plan {
+        OpenPlan::Url(u) => open.arg(u),
+        OpenPlan::Folder(p) => open.args(["-b", "com.apple.finder"]).arg(p),
+        OpenPlan::Reveal(p) => open.arg("-R").arg(p),
+    };
+    open.spawn().map(|_| ()).map_err(|e| err("Io", e.to_string()))
 }
 
 /// D-511 (T2, AP-440): an options edit from the UI keeps each option's `state`, also for a renamed label.

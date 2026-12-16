@@ -1,6 +1,8 @@
 // The nested editor of an editable full embed (FR-EMB-03, D-421; docs/contracts/ms4-embeds.md §6): an editor on the
 // embedded file (or one `#Heading` section of it) with its own base version, autosave, conflict and deleted handling
 // and undo history. Leaving it saves it; other instances of the same file reload from its writes.
+import { linkHint } from '../links/external';
+import { isAndroid } from '../platform';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { embedValue, parse as parseDoc } from '@tegg/doc';
 import { mindmapUi } from '../mindmap/mount';
@@ -68,6 +70,7 @@ export function EmbedEditor({ node, store, getPos, title, gone = false, taskCard
       openTag: (key) => store.host?.onTag(key),
     });
     const ui: EditorUi = {
+      ...(isAndroid() ? {} : { fileLinkHint: () => linkHint('file') }), // D-3327, D-3328
       resolve: (target) => {
         const l = links.get(nfc(target));
         return l ? { kind: l.kind as 'note', path: l.path, type: l.type, title: l.title, object: l.object ?? null } : undefined;

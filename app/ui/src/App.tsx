@@ -48,6 +48,7 @@ import { typeEntries } from './shell/types';
 import { applyTheme } from './theme/apply';
 import { BrokenLinksPage } from './links/BrokenLinksPage';
 import { CreateLinkOffer } from './links/CreateLinkOffer';
+import { openUrl } from './links/external';
 import { DuplicateTitlesPage } from './links/DuplicateTitlesPage';
 import { setChipTypes } from './links/icons';
 import { setOfferHandler, type OfferRequest } from './links/offer';
@@ -763,7 +764,7 @@ export function App() {
         openNote(tg.path, tg.fragment ?? undefined);
       },
       setPrefs: (p) => updateUi((u) => ({ ...u, preview: p })),
-      external: (url) => { void ipc.openExternal(url).catch(() => {}); },
+      external: openUrl,
     });
     return () => setPreviewHost(null);
   }, [openNote, openDay, go, updateUi]);
@@ -1195,7 +1196,6 @@ export function App() {
       void step('back');
     },
     forward: () => { void step('forward'); },
-    toggleProperties: () => { if (isNoteRoute(route)) updateUi((u) => ({ ...u, propertiesOpen: !u.propertiesOpen })); },
     setPageWidth: (w) => { if (isNoteRoute(route)) noteApi.current?.setWidth(w); },
     openImport: () => openImportWindow(pendingReturn.current ?? returnFocus.current ?? (document.activeElement as HTMLElement | null)),
     openChooser: (form: boolean) => { setDialog(null); void flushNote().then(() => setChooser({ form })); },
@@ -1774,8 +1774,6 @@ export function App() {
         focusMode={focusMode}
         onTogglePanel={actions.toggleRightPanel}
         onFocus={actions.toggleFocus}
-        propertiesOpen={ui.propertiesOpen}
-        onToggleProperties={actions.toggleProperties}
         otherOpen={!!ui.otherPropertiesOpen}
         onToggleOther={() => updateUi((u) => ({ ...u, otherPropertiesOpen: !u.otherPropertiesOpen }))}
         widths={ui.noteWidth}

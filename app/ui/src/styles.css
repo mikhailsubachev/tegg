@@ -318,6 +318,7 @@ code, pre, .source-view { font-family: ui-monospace, 'SF Mono', Menlo, monospace
 .link-chip.kind-date-missing { cursor: pointer; }
 .tag-chip { color: var(--accent); background: var(--accent-bg); }
 .external-link { color: var(--link); text-decoration: underline; text-decoration-color: var(--link); display: inline-flex; align-items: center; gap: 2px; }
+.external-link.url-link { display: inline; overflow-wrap: anywhere; } /* D-3329: a URL in a property value */
 .unsafe-link { color: var(--text); }
 .callout { --cfg: var(--type-blue); --cbg: var(--type-blue-bg); margin: 0.6em 0; padding: 8px 12px; border-left: 3px solid var(--cfg); background: var(--cbg); border-radius: 6px; }
 .callout-title { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--cfg); }
@@ -342,7 +343,6 @@ code, pre, .source-view { font-family: ui-monospace, 'SF Mono', Menlo, monospace
 .source-gutter { flex: none; width: 3.2em; padding-right: 1em; text-align: right; color: var(--muted); user-select: none; -webkit-user-select: none; }
 .source-text { flex: 1; min-width: 0; }
 .properties { margin: 0 0 16px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
-.properties-head { display: inline-flex; align-items: center; gap: 4px; background: none; border: none; padding: 2px 0; color: var(--muted); font-size: 12px; cursor: pointer; }
 .properties-grid { display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 12px; row-gap: 4px; margin: 6px 0 0; font-size: 14px; }
 .property { display: contents; }
 .property dt { color: var(--muted); }
@@ -502,6 +502,10 @@ input.pfield.time { width: 70px; }
 .linked-overlay.multi { align-items: flex-start; padding: 5px 7px; white-space: pre-wrap; }
 .linked-overlay.subtitle { padding: 2px 0; font-size: 15px; bottom: 8px; }
 .linked-overlay .link-chip { pointer-events: auto; margin: 0 2px; }
+.linked-overlay .url-link { pointer-events: auto; }
+/* FR-EDT-07 AC-36: a free strip at the right end, so a URL longer than the field leaves room to click into it. */
+.linked-overlay:has(.url-link) { right: 28px; padding-right: 0; }
+.linked-overlay:not(.multi) > .linked-line { text-overflow: ellipsis; }
 textarea.pfield { width: 100%; min-width: 320px; height: auto; padding: 4px 6px; resize: vertical; font: inherit; }
 .pfield.select { display: inline-flex; align-items: center; gap: 6px; min-width: 120px; border-color: var(--border); }
 .pfield.select .muted, .muted { color: var(--muted); }
@@ -554,11 +558,18 @@ textarea.pfield { width: 100%; min-width: 320px; height: auto; padding: 4px 6px;
 .type-table th.sorted { color: var(--text); }
 .type-table th.reordering { cursor: grabbing; color: var(--text); }
 .type-table td { padding: 6px 8px; border-bottom: 1px solid var(--border); color: var(--text); vertical-align: top; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.type-table td .chips { flex-wrap: nowrap; }
+.type-table td .chips, .query-table td .chips { display: inline-flex; gap: 4px; flex-wrap: nowrap; max-width: 100%; vertical-align: top; }
+/* D-3330: several links in one cell share its width, so each can be seen and clicked. */
+.chip-slot { display: block; min-width: 36px; }
 /* D-249 in a cell: text with link chips as one row; inline chips after text in an ellipsis cell miss clicks in WebKit. */
-.type-table td .linked-text { display: inline-flex; align-items: center; max-width: 100%; overflow: hidden; vertical-align: top; }
-.type-table td .linked-text > * { flex: none; }
-.type-table td .linked-text > [data-user-content] { white-space: pre; }
+.type-table td .linked-text, .query-table td .linked-text { display: inline-flex; align-items: center; max-width: 100%; overflow: hidden; vertical-align: top; }
+.type-table td .linked-text > *, .query-table td .linked-text > * { flex: none; }
+.type-table td .linked-text > [data-user-content], .query-table td .linked-text > [data-user-content] { white-space: pre; }
+/* D-3331: text with a URL in a cell: long text gives way, so the link after it can be seen and clicked. */
+.url-text { white-space: pre; }
+.url-text > * { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; }
+.url-text > :not(:only-child) { max-width: 50%; }
+.url-text > .url-link { display: inline-block; }
 /* D-1247: Title stays on the left, opaque, while the other columns pass under it. */
 .type-table th:first-child, .type-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
 .type-table th:first-child { z-index: 3; } /* above the other headers' resize handles */

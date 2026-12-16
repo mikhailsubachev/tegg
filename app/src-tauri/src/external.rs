@@ -18,11 +18,50 @@ pub enum OpenRefusal {
     NotFound,
 }
 
-/// Stub (red tests first, D-61): only what `open_external` did before D-3327.
 pub fn plan_open(url: &str) -> Result<OpenPlan, OpenRefusal> {
-    let lower = url.trim().to_ascii_lowercase();
+    let url = url.trim();
+    let lower = url.to_ascii_lowercase();
     if ["https://", "http://", "mailto:"].iter().any(|s| lower.starts_with(s)) {
-        return Ok(OpenPlan::Url(url.trim().to_string()));
+        return Ok(OpenPlan::Url(url.to_string()));
     }
-    Err(OpenRefusal::Unsupported)
+    let path = local_path(url).ok_or(OpenRefusal::Unsupported)?;
+    // The path without `.`, `//` and a trailing `/`: with a trailing slash the file system would follow a symbolic
+    // link, and the link itself is what Finder must select. `..` depends on links, so the file system resolves it.
+    let plain = if path.split('/').any(|s| s == "..") {
+        std::fs::canonicalize(&path).map_err(|_| OpenRefusal::NotFound)?
+    } else {
+        PathBuf::from(format!("/{}", path.split('/').filter(|s| !s.is_empty() && *s != ".").collect::<Vec<_>>().join("/")))
+    };
+    let meta = std::fs::symlink_metadata(&plain).map_err(|_| OpenRefusal::NotFound)?;
+    // An app is a folder too: only a folder whose name has no extension, and that isn't laid out as a bundle, is opened.
+    let bundle = plain.extension().is_some() || plain.join("Contents/Info.plist").exists();
+    Ok(if meta.is_dir() && !bundle { OpenPlan::Folder(plain) } else { OpenPlan::Reveal(plain) })
+}
+
+/// The decoded absolute path of a local `file:` URL (`file:///…`, `file://localhost/…`), without `?…` and `#…`.
+fn local_path(url: &str) -> Option<String> {
+    let rest = url.get(..7).filter(|s| s.eq_ignore_ascii_case("file://")).map(|_| &url[7..])?;
+    let slash = rest.find('/')?;
+    let (host, path) = rest.split_at(slash);
+    if !host.is_empty() && !host.eq_ignore_ascii_case("localhost") {
+        return None;
+    }
+    let path = path.split(['?', '#']).next()?;
+    let mut bytes = Vec::with_capacity(path.len());
+    let raw = path.as_bytes();
+    let hex = |i: usize| raw.get(i).and_then(|b| (*b as char).to_digit(16));
+    let mut i = 0;
+    while i < raw.len() {
+        match (raw[i], hex(i + 1), hex(i + 2)) {
+            (b'%', Some(a), Some(b)) => {
+                bytes.push((a * 16 + b) as u8);
+                i += 3;
+            }
+            (b, ..) => {
+                bytes.push(b);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8(bytes).ok().filter(|p| !p.contains('\0'))
 }

@@ -34,7 +34,7 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
   onNext?: () => void;
   inputRef?: (el: HTMLElement | null) => void;
   describedBy?: string;
-  /** Text and Long text: `[[links]]` show as chips out of edit mode (D-249, D-257). */
+  /** Text, Long text, Source and URL: `[[links]]` and URLs show as links out of edit mode (D-249, D-257, D-3329). */
   linked?: LinkContext;
 }) {
   const saved = rawText(raw);
@@ -62,6 +62,7 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
   const [chipsFocused, setChipsFocused] = useState(false); // after ⌘↩ in Long text: chips while the focus stays
   const chips = !!linked && !disabled && f.value === saved && hasLinks(saved) && (!focused || chipsFocused);
   // `[[` and `@` open the link list in Text, Long text and Source (D-250, D-258; FR-EDT-06 AC-11).
+  const suggests = !!linked && kind !== 'url';
   const sug = useLinkSuggest({ path: linked?.path ?? '', value: f.value, setValue: f.set, field: el });
   const common = {
     ref: (e: HTMLInputElement | HTMLTextAreaElement | null) => { el.current = e; inputRef?.(e); },
@@ -78,8 +79,8 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
     autoCapitalize: 'off',
     onFocus: () => { setFocused(true); last.current = null; },
     onBlur: () => { setFocused(false); setChipsFocused(false); sug.close(); commit(); },
-    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setChipsFocused(false); f.set(e.target.value); if (linked) sug.update(); },
-    onSelect: () => { if (linked && sug.open) sug.update(); },
+    onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setChipsFocused(false); f.set(e.target.value); if (suggests) sug.update(); },
+    onSelect: () => { if (suggests && sug.open) sug.update(); },
     // A single-line field gets pasted line breaks as spaces (FR-EDT-07 AC-5, D-256).
     onPaste: (e: React.ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
       const text = e.clipboardData.getData('text/plain');
@@ -90,7 +91,7 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
       f.set(f.value.slice(0, a) + text.replace(/\s*\r?\n\s*/g, ' ') + f.value.slice(b));
     },
     onKeyDown: (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      if (linked && sug.onKeyDown(e)) return;
+      if (suggests && sug.onKeyDown(e)) return;
       if (f.history(e)) return;
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -120,7 +121,7 @@ export function TextControl({ kind, name, desc, raw, invalid, disabled, onValue,
           <span className="linked-line"><LinkedText text={saved} ctx={linked!} /></span>
         </span>
       )}
-      {linked && sug.list}
+      {suggests && sug.list}
       {f.value === '' && !focused && !disabled && <EmptyMark onActivate={() => el.current?.focus()} />}
       {invalid && f.value === saved && <WarnIcon />}
       <FieldError id={errId} text={error} />

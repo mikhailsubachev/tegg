@@ -2,6 +2,8 @@
 // block menu (FR-EDT-01 AC-3…AC-6), the slash menu (FR-EDT-03), the formatting toolbar and link field (FR-EDT-05),
 // `[[` and `#` autocomplete (FR-EDT-06, -15), block selection (FR-EDT-13) and paste notices (FR-EDT-14). The editor
 // itself is @tegg/editor; every visible text comes from the catalog (NFR-OTH-02).
+import { linkHint } from '../links/external';
+import { isAndroid } from '../platform';
 import { noteScroller } from '../phone/scroller';
 import { importOpen } from '../import/store';
 import { chipPinRequest } from '../pinned/editorDrag';
@@ -244,6 +246,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   useLayoutEffect(() => {
     if (!host.current) return;
     const ui: EditorUi = {
+      ...(isAndroid() ? {} : { fileLinkHint: () => linkHint('file') }), // D-3327, D-3328
       resolve: (target) => links.current.get(target.normalize('NFC')),
       // Slice SM-2 (standard-markdown-writing §4): what is added to the note is written in the standard forms.
       source: () => pathRef.current,

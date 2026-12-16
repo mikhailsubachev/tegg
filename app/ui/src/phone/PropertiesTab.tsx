@@ -18,7 +18,7 @@ export function PropertiesTab(p: {
   onOpenSource?: (path: string) => void;
 }) {
   return (
-    <AttributePanel text={p.text} type={p.type} types={p.types} path={p.path} editable={p.editable} variant="tab" open otherOpen={false}
+    <AttributePanel text={p.text} type={p.type} types={p.types} path={p.path} editable={p.editable} variant="tab" otherOpen={false}
       onToggleOther={() => {}} onCommit={p.onCommit} onOpen={p.onOpen} onOpenSource={p.onOpenSource}
       readOnlyReason={p.readOnlyReason} reviewOnTop={p.reviewOnTop} />
   );

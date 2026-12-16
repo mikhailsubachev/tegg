@@ -456,6 +456,26 @@ html[data-layout="phone"] .type-page .type-table td:not(:first-child) *,
 html[data-layout="phone"] .query-table td:not(:first-child) * {
   pointer-events: none;
 }
+/* FR-QRY-05 AC-58: links act in a phone table; each fills its row's height (at least 40 px). */
+html[data-layout="phone"] .type-page .type-table td:not(:first-child) .cell-link,
+html[data-layout="phone"] .type-page .type-table td:not(:first-child) .cell-link *,
+html[data-layout="phone"] .query-table td:not(:first-child) .cell-link,
+html[data-layout="phone"] .query-table td:not(:first-child) .cell-link * {
+  pointer-events: auto;
+}
+html[data-layout="phone"] .type-table td:not(:first-child),
+html[data-layout="phone"] .query-table td:not(:first-child) {
+  vertical-align: middle;
+}
+html[data-layout="phone"] .cell-link {
+  position: relative;
+  overflow: visible;
+}
+html[data-layout="phone"] .cell-link::after {
+  content: "";
+  position: absolute;
+  inset: calc(50% - 20px) 0;
+}
 
 /* ---------------------------------------------------------------- the Inbox (§9.7) */
 html[data-layout="phone"] .inbox-rows {

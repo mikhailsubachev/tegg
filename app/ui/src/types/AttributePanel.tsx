@@ -21,6 +21,7 @@ import { DateControl, DateRangeControl, DateTimeControl } from './controls/DateC
 import { AliasesControl, RelationControl } from './controls/ListControls';
 import { TextControl, type TextKind } from './controls/TextControl';
 import { linkParts } from './controls/LinkedText';
+import { UrlText } from '../links/external';
 import { panelRows, type PanelRow } from './panel';
 import { isPlainOptional } from './optional';
 import { attrTypeLabel, nfc, rawText } from './util';
@@ -75,7 +76,7 @@ export function useLinks(path: string, text: string): Map<string, LinkTargetDto>
   return links;
 }
 
-export function AttributePanel({ apiRef, text, type, types, path, editable, open = true, onToggle, otherOpen, onToggleOther, onCommit, onOpen, onOpenSource, onLeaveLast, variant, readOnlyReason: roReason, reviewOnTop }: {
+export function AttributePanel({ apiRef, text, type, types, path, editable, otherOpen, onToggleOther, onCommit, onOpen, onOpenSource, onLeaveLast, variant, readOnlyReason: roReason, reviewOnTop }: {
   /** Slice AND-3 (android-edit §10.5, FR-EDT-07 AC-24, AC-25): the phone's `Properties` sheet: no collapse head, the
    *  read-only rows Type (a link to the type page), Title, Created and Modified, rows of at least 48 px, every control
    *  but a text input carrying `phone.prop:<key>`, Other properties shown without their button. The desktop passes
@@ -94,9 +95,6 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
   types: TypeDto[];
   path: string;
   editable: boolean;
-  /** D-127: the `Properties` header collapses the panel, as in the read view; the state is per machine. */
-  open?: boolean;
-  onToggle?: () => void;
   otherOpen: boolean;
   onToggleOther: () => void;
   onCommit: Commit;
@@ -170,7 +168,7 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
       return <span className="raw-value" tabIndex={0} aria-description={readOnlyReason(row)} data-user-content>{rawText(row.raw)}</span>;
     }
     // Slice AND-6 (§5.2, FR-EDT-07 AC-29): a read-only note's Properties tab shows its controls aria-disabled with the reason.
-    if (!editable && !(variant === 'tab' && roReason)) return <span className="value-text" data-user-content>{rawText(row.raw)}</span>;
+    if (!editable && !(variant === 'tab' && roReason)) return <span className="value-text"><UrlText text={rawText(row.raw)} form="value" /></span>;
     if (isPlainOptional(a)) {
       if (row.key === 'aliases') return <AliasesControl name={row.label} raw={row.raw} desc={desc} disabled={disabled} inputRef={ref} onNext={next} onValue={(v) => set('aliases', v)} />;
       // D-248, D-256: free text on every type that has it, with links (D-257).
@@ -189,7 +187,9 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
     switch (a.type) {
       case 'text': case 'long-text':
         return <TextControl {...common} kind={a.type as TextKind} invalid={invalidWhole} onNext={next} linked={linked} onValue={(v) => set(a.key, v)} />;
-      case 'number': case 'url': case 'email':
+      case 'url':
+        return <TextControl {...common} kind="url" invalid={invalidWhole} onNext={next} linked={linked} onValue={(v) => set(a.key, v)} />;
+      case 'number': case 'email':
         return <TextControl {...common} kind={a.type as TextKind} invalid={invalidWhole} onNext={next} onValue={(v) => set(a.key, v)} />;
       case 'checkbox':
         return <CheckboxControl {...common} invalid={invalidWhole} onValue={(v) => set(a.key, v)} />;
@@ -303,7 +303,7 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
                 {model.other.map((o) => (
                   <li key={o.key} className="attr-row" aria-label={o.key}>
                     <span className="attr-label" data-user-content>{o.key}</span>
-                    <span className="attr-value value-text" data-user-content>{otherText(o.value)}</span>
+                    <span className="attr-value value-text" data-user-content><UrlText text={otherText(o.value)} form="value" /></span>
                   </li>
                 ))}
               </ul>
@@ -329,13 +329,6 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
           {data.modified !== undefined && fixedRow('modified', t('attr.modified'), <span className="value-text">{stamp('modified')}</span>)}
         </div>
       )}
-      {onToggle && variant !== 'sheet' && (
-        <button type="button" className="properties-head" aria-expanded={open} data-command="note.toggleProperties" onClick={onToggle}>
-          <Icon name={open ? 'chevron-down' : 'chevron-right'} size={12} />
-          {t('props.title')}
-        </button>
-      )}
-      {open && (<>
       <div className="attr-grid">
         {model.rows.map((row, i) => {
           const userNamed = !!row.attr;
@@ -369,12 +362,11 @@ export function AttributePanel({ apiRef, text, type, types, path, editable, open
           {model.other.map((o) => (
             <li key={o.key} className="attr-row">
               <span className="attr-label" data-user-content>{o.key}</span>
-              <span className="attr-value value-text" data-user-content>{otherText(o.value)}</span>
+              <span className="attr-value value-text" data-user-content><UrlText text={otherText(o.value)} form="value" /></span>
             </li>
           ))}
         </ul>
       )}
-      </>)}
     </section>
   );
 }

@@ -6,8 +6,10 @@ import { MapViewport } from '../mindmap/MapViewport';
 import { cloneElement, Fragment, isValidElement, useMemo, useState, type ReactNode } from 'react';
 import { chipIcon } from '../links/icons';
 import { chipParts, chipPreviewTarget, joinDescriptions } from '../links/ChipParts';
+import { linkHint } from '../links/external';
 import { requestOffer } from '../links/offer';
-import { calloutBody, calloutLabel, decodePath, displayTables, displayTablesAt, isMindmapBlock, isMindmapHint, fileLink, imageText, localPath, markdownTree, mindmapTree, parse, soleFile, savedName, wikilinks } from '@tegg/doc';
+import { isAndroid } from '../platform';
+import { calloutBody, calloutLabel, decodePath, displayTables, displayTablesAt, isMindmapBlock, isMindmapHint, fileLink, imageText, localFilePath, localPath, markdownTree, mindmapTree, parse, soleFile, savedName, urlParts, wikilinks } from '@tegg/doc';
 import { MindmapMap } from '../mindmap/MindmapMap';
 import type { MindmapEdit, MindmapFolds } from '@tegg/editor';
 import { t } from '../i18n/catalog';
@@ -301,10 +303,27 @@ function inlines(c: Ctx, nodes: Any[]): ReactNode[] {
   return out;
 }
 
+/** A link that opens outside Tegg: in the browser, or a local `file:` URL in Finder. */
+function outside(c: Ctx, url: string, label: ReactNode): ReactNode {
+  const act = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    c.onExternal(url);
+  };
+  return (
+    <a href="#" className="external-link" data-link-kind="external" aria-description={linkHint(/^file:/i.test(url) ? 'file' : 'web')} title={url} onClick={act} onKeyDown={(e) => e.key === 'Enter' && act(e)}>
+      {label}
+      <Icon name="external" size={12} />
+    </a>
+  );
+}
+
 function inline(c: Ctx, n: Any): ReactNode {
   switch (n.type) {
-    case 'text':
-      return n.value;
+    case 'text': {
+      // D-3327: a bare `file:` URL is a link, as the editor draws it.
+      if (c.inLink || isAndroid() || !/file:\/\//i.test(n.value)) return n.value;
+      return urlParts(n.value).map((p, i) => ('url' in p && p.kind === 'file' ? <Fragment key={i}>{outside(c, p.url, p.url)}</Fragment> : 'url' in p ? p.url : p.text));
+    }
     case 'emphasis':
       return <em>{inlines(c, n.children)}</em>;
     case 'strong':
@@ -341,24 +360,15 @@ function inline(c: Ctx, n: Any): ReactNode {
     case 'link': {
       const label = inlines({ ...c, inLink: true }, n.children);
       const url = String(n.url);
-      if (EXTERNAL.test(url)) {
-        const act = (e: React.SyntheticEvent) => {
-          e.preventDefault();
-          c.onExternal(url);
-        };
-        return (
-          <a href="#" className="external-link" data-link-kind="external" aria-description={t('link.external')} title={url} onClick={act} onKeyDown={(e) => e.key === 'Enter' && act(e)}>
-            {label}
-            <Icon name="external" size={12} />
-          </a>
-        );
-      }
+      const file = localFilePath(url) !== null;
+      if (file && isAndroid()) return label; // D-3328: the phone can't open the Mac's files
+      if (file || EXTERNAL.test(url)) return outside(c, url, label);
       const path = noteUrl(url);
       if (path) {
         const sub = url.includes('#') ? decodePath(url.slice(url.indexOf('#') + 1)) : null;
         return <NoteLink c={c} target={path} subpath={sub} shown={plainText(n) || null} />;
       }
-      // Any other scheme (javascript:, file:, data:, …) is plain text with the URL shown (D-145).
+      // Any other scheme (javascript:, file: on another host, data:, …) is plain text with the URL shown (D-145).
       return (
         <span className="unsafe-link">
           {label} <span data-user-content>({url})</span>

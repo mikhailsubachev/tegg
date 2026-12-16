@@ -7,7 +7,7 @@ import type { Node as PMNode } from '@tiptap/pm/model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from '@tiptap/pm/state'
 import { redo, undo } from '@tiptap/pm/history'
 import { Decoration, DecorationSet, type EditorView, type NodeView, type NodeViewConstructor } from '@tiptap/pm/view'
-import { displayTable, isAttachmentTarget, layoutOf, markdownTree, queryFences, renderBlock, type MindmapLayout, decodePath, embedValue, fileLink, standardFile, type TargetLookup } from '@tegg/doc'
+import { displayTable, isAttachmentTarget, localFilePath, urlParts, layoutOf, markdownTree, queryFences, renderBlock, type MindmapLayout, decodePath, embedValue, fileLink, standardFile, type TargetLookup } from '@tegg/doc'
 import { closeHistory } from '@tiptap/pm/history'
 import type { RootContent } from 'mdast'
 import type { JSONContent } from '@tiptap/core'
@@ -128,6 +128,9 @@ export interface EditorUi {
   /** Slice P (R104 row 12): with the chip and the gesture, so a tag click previews the Tag. */
   onTag(value: string, chip?: { pos: number; dom: HTMLElement | null }, gesture?: LinkGesture): void
   onExternal(href: string): void
+  /** D-3327 (FR-EDT-02 AC-28): the description of a local `file:` URL drawn as a link; absent (the phone, D-3328):
+   *  such a URL is text. */
+  fileLinkHint?(): string
   /** 4F (ms4-embeds §7): renders a block embed (`rawBlock` kind `embed`); null keeps the 3C placeholder. */
   embed?(source: string, dom: HTMLElement, getPos: () => number | undefined): EmbedHandle | null
   /** 4F (FR-EMB-02 AC-2): hide trailing ` ^id` block ids (an embedded note shows its content as the read view does). */
@@ -206,6 +209,30 @@ export function linkTarget(value: string): { target: string; fragment: string | 
 
 const EMBED_KIND = (value: string): 'embed' => (void value, 'embed')
 
+/** D-3327: a local `file:` URL of a text block, in a Markdown link or bare, is drawn as a link; the document keeps its
+ *  text. The URL is in `data-file-url`, never in `href`, so nothing but Tegg's click handler can follow it. */
+function fileLinks(block: PMNode, start: number, hint: string, decos: Decoration[]): void {
+  const add = (from: number, to: number, url: string) => decos.push(Decoration.inline(from, to, {
+    nodeName: 'a', href: '#', class: 'file-link', 'data-link-kind': 'external', 'data-file-url': url, title: localFilePath(url) ?? url, 'aria-description': hint,
+  }))
+  block.forEach((node, offset) => {
+    if (!node.isText || node.marks.some((m) => m.type.name === 'code')) return
+    const link = node.marks.find((m) => m.type.name === 'link')
+    if (link) {
+      const href = String(link.attrs.href)
+      if (localFilePath(href) !== null) add(start + offset, start + offset + node.nodeSize, href)
+      return
+    }
+    if (!/file:\/\//i.test(node.text!)) return
+    let at = start + offset
+    for (const p of urlParts(node.text!)) {
+      const len = 'url' in p ? p.url.length : p.text.length
+      if ('url' in p && p.kind === 'file') add(at, at + len, p.url)
+      at += len
+    }
+  })
+}
+
 function decorations(doc: PMNode, ui: EditorUi): DecorationSet {
   const decos: Decoration[] = []
   doc.descendants((node, pos) => {
@@ -256,6 +283,7 @@ function decorations(doc: PMNode, ui: EditorUi): DecorationSet {
       decos.push(Decoration.node(pos, pos + node.nodeSize, { 'data-embed-kind': ui.resolve(target)?.kind ?? 'unresolved' }))
       return false
     }
+    if (ui.fileLinkHint && node.isTextblock && !node.type.spec.code) fileLinks(node, pos + 1, ui.fileLinkHint(), decos)
     return true
   })
   if (ui.hideBlockIds) {
@@ -1640,6 +1668,8 @@ export function presentation(ui: EditorUi) {
                 const a = (event.target as HTMLElement | null)?.closest?.('a[href]') as HTMLAnchorElement | null
                 if (!a) return false
                 event.preventDefault()
+                const file = a.getAttribute('data-file-url')
+                if (file) { if (event.detail <= 1) ui.onExternal(file); return true }
                 const href = a.getAttribute('href') ?? ''
                 // Slice P (R104 row 1): a Markdown link to a note is a link chip; any other URL opens outside.
                 const note = noteHref(href)
