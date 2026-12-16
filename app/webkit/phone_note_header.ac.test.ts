@@ -604,7 +604,10 @@ test('fr_edt_07_ac32_choices_open_as_a_sheet', async ({ browser }) => {
     await tapTab(page, 'properties');
     for (const name of names) {
       const field = await propField(page, name);
-      await tap(page, field, `the field ${name}`);
+      if (name === 'Web') { // beside its link, which opens the URL (FR-EDT-07 AC-35, AC-36)
+        const r = await rect(field);
+        await page.touchscreen.tap(r!.right - 6, (r!.top + r!.bottom) / 2);
+      } else await tap(page, field, `the field ${name}`);
       await sleep(250);
       assert.ok(await field.evaluate((e) => e === document.activeElement && !!e.closest('li[data-row]')), `${name}: edited in its row, with the focus`);
       assert.equal(await dialogs(page).count(), 0, `${name}: no dialog`);

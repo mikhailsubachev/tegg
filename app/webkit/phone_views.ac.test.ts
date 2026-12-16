@@ -96,7 +96,7 @@ test('fr_typ_09_ac38_all_tab_read_only_on_the_phone', async ({ page, browser }) 
   await sleep(400);
   assert.deepEqual(await panelRows(page), ALL_BOOKS.map(nfc), 'a tap on a header sorts nothing');
   assert.equal(JSON.stringify(await core.uiState()), uiBefore, 'and changes no ui-state');
-  await main(page).locator(`[data-query-result="${nfc(VB('Kniha o čaji'))}"]`).first().click();
+  await main(page).locator(`[data-query-result="${nfc(VB('Kniha o čaji'))}"]`).first().locator('td').first().click(); // beside its links (FR-QRY-05 AC-58)
   assert.equal(await eventually(() => mainName(page), (n) => n === 'Kniha o čaji', 3000), 'Kniha o čaji', 'a tap on a row opens the book');
   await assertZeroWrites(core, before, 'All Books');
 });
@@ -170,8 +170,8 @@ test('fr_qry_05_ac50_table_read_only_on_the_phone', async ({ browser }) => {
   assert.deepEqual(await panelRows(page), P26_ROWS.map(nfc), 'a tap or long press on a header changes nothing');
   assert.equal(JSON.stringify(await core.uiState()), uiBefore, 'no ui-state change');
   assert.equal(await page.getByRole('menu').count(), 0, 'no menu');
-  await main(page).locator(`[data-query-result="${nfc(VB('Tiché město'))}"]`).first().click();
-  assert.equal(await eventually(() => mainName(page), (n) => n === 'Tiché město', 3000), 'Tiché město', 'a tap on a row opens it');
+  await main(page).locator(`[data-query-result="${nfc(VB('Tiché město'))}"]`).first().locator('td').first().click();
+  assert.equal(await eventually(() => mainName(page), (n) => n === 'Tiché město', 3000), 'Tiché město', 'a tap on a row (beside its links, FR-QRY-05 AC-58) opens it');
   await assertZeroWrites(core, before, 'Přečtené 2026');
   await page.close();
   // (C) en-US

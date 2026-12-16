@@ -274,10 +274,11 @@ test('fr_edt_07_ac37_properties_are_always_open', async ({ page: first }) => {
     const how = `${where}, ${stored} stored`;
     got[how] = {
       toggle: await region.getByRole('button', { name: 'Properties', exact: true }).count(),
-      rows: await seen(region.getByText('Datum', { exact: true }), 1500) && await seen(linkNamed(region, 'Petr Dvořák'), 1500),
+      // the read view names attributes by their keys and lists every one, without `Other properties` (read-view.md FR-TYP-08 AC-3)
+      rows: await seen(region.getByText(where === 'editor' ? 'Datum' : 'datum', { exact: true }), 1500) && await seen(linkNamed(region, 'Petr Dvořák'), 1500),
     };
     // `Other properties` still folds
-    const other = await must(otherProps(page), `${how}: Other properties (1)`).catch(() => null);
+    const other = where === 'editor' ? await must(otherProps(page), `${how}: Other properties (1)`) : null;
     const folds: (string | null)[] = [];
     if (other) for (let i = 0; i < 3; i++) { folds.push(await other.getAttribute('aria-expanded')); await other.click(); await sleep(100); }
     (got[how] as any).other = folds;
@@ -292,8 +293,7 @@ test('fr_edt_07_ac37_properties_are_always_open', async ({ page: first }) => {
     await page.keyboard.press('Escape');
     assert.deepEqual(await nonReadCalls(core), [], `${how}: nothing is written`);
   }
-  const want = { toggle: 0, rows: true, other: ['false', 'true', 'false'], command: [] };
-  assert.deepEqual(got, Object.fromEntries(Object.keys(got).map((k) => [k, want])), 'no toggle, the rows shown, Other properties folds, no command');
+  assert.deepEqual(got, Object.fromEntries(Object.keys(got).map((k) => [k, { toggle: 0, rows: true, other: k.startsWith('editor') ? ['false', 'true', 'false'] : [], command: [] }])), 'no toggle, the rows shown, Other properties folds, no command');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-TYP-09 AC-41, AC-42
