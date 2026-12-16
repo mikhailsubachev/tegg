@@ -33,7 +33,8 @@ for (const [name, text] of [
     press(ed, 'Enter')
     assert.equal(await saved(ed, text), text, 'nothing to write for the empty line')
     type(ed, 'Dál')
-    assert.equal(await saved(ed, text), `${text}>\n> Dál\n`, 'written once it has text')
+    // (A changed callout is written with an empty line after its title, as after any edit.)
+    assert.equal(await saved(ed, text), `${text.replace('Titulek\n', 'Titulek\n>\n')}>\n> Dál\n`, 'written once it has text')
   })
 }
 
@@ -60,6 +61,28 @@ for (const box of [' ', 'x']) {
     const again = await open(FM + out)
     const item = again.view.state.doc.child(0).child(1)
     assert.deepEqual([item.attrs.checked, item.child(0).content.size, item.child(1).textContent], [box === 'x', 0, 'C'], 'reads back as the empty checklist item')
+  })
+}
+
+// Text cleared to be typed again: the item keeps the items under it, the quote stays a quote.
+for (const [name, text, word, written] of [
+  ['a_parent_item', '- A\n- B\n  - C\n', 'B', '- A\n- - C\n'],
+  ['the_only_parent_item', '- B\n  - C\n', 'B', '- - C\n'],
+  ['a_numbered_parent_item', '1. A\n2. B\n   1. C\n', 'B', '1. A\n2. 1. C\n'],
+  ['a_quote', 'A\n\n> B\n', 'B', 'A\n\n>\n'],
+] as const) {
+  test(`bug_v0190_fr_edt_08_${name}_cleared_saves_and_reopens_editable`, async () => {
+    const ed = await open(FM + text)
+    let at = -1
+    ed.view.state.doc.descendants((n: any, p: number) => { if (n.isText && n.text === word) at = p })
+    ed.view.dispatch(ed.view.state.tr.delete(at, at + 1))
+    const shape = JSON.stringify(ed.view.state.doc.toJSON().content)
+    const out = await saved(ed, text)
+    assert.equal(out, written)
+    const again = await open(FM + out)
+    assert.equal(JSON.stringify(again.view.state.doc.toJSON().content), shape, 'reads back as what was shown')
+    assert.deepEqual(again.readonlyBlocks(), [], 'and can be edited')
+    assert.equal(await again.save(), null, 'opening it writes nothing')
   })
 }
 
