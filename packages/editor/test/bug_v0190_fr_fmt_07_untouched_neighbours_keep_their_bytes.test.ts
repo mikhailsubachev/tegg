@@ -85,3 +85,21 @@ test('bug_v0190_fr_cnv_01_the_item_after_an_empty_line_is_converted', async () =
   replace(ed, 'e', '')
   assert.equal(await unitAt(ed, 'c'), '  - c')
 })
+
+// Other editors (Obsidian) leave a space after the box of an item without text: it is still an empty checklist item.
+for (const [name, text, checked] of [
+  ['open', '- [ ] \n- y\n', false],
+  ['checked', '- [x] \n- y\n', true],
+  ['with_items_under_it', '- [ ] \n  - [ ] C\n- y\n', false],
+  ['crlf', '- [ ] \r\n- y\r\n', false],
+] as const) {
+  test(`bug_v0190_fr_edt_02_an_empty_box_with_a_trailing_space_is_a_checklist_item_${name}`, async () => {
+    const fm = text.includes('\r') ? FM.replace(/\n/g, '\r\n') : FM
+    const ed = await open(fm + text)
+    const item = ed.view.state.doc.child(0).child(0)
+    assert.deepEqual([item.attrs.checked, item.child(0).content.size], [checked, 0], 'an empty checklist item')
+    assert.equal(await ed.save(), null, 'opening it writes nothing')
+    replace(ed, 'y', 'yy')
+    assert.equal(await body((await ed.save())!), text.replace(/y(\r?\n)$/, 'yy$1'), 'an edit next to it keeps its space')
+  })
+}
