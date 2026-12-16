@@ -733,6 +733,9 @@ function verify(out: string, items: Item[]): boolean {
 export function comparable(json: JSONContent): JSONContent {
   const attrs = { ...(json.attrs ?? {}) }
   delete attrs.srcIndex
+  // A one-item list has no items to put a blank line between, so it never reads back as loose; one left over from a
+  // loose list (split, or its other items removed) still has the flag, which the editor doesn't show (bug_v0190).
+  if (/List$/.test(json.type ?? '') && json.content?.length === 1) delete attrs.spread
   // In a table cell a link's pipe is written `\|`; it is the same link (dialect §6).
   // A rendered block's link target is written in NFC (FR-FMT-12; issue #179): an NFD target is the same link.
   if (json.type === 'wikiLink' && typeof attrs.value === 'string') attrs.value = (attrs.href ? attrs.value : attrs.value.replace(/\\\|/g, '|')).normalize('NFC')
