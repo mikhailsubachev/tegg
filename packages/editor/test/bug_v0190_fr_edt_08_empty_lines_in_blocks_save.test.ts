@@ -49,6 +49,21 @@ test('bug_v0190_fr_edt_08_an_emptied_second_paragraph_of_an_item_saves', async (
   assert.equal(await saved(ed, text), '- [ ] Úkol\n\n  c\n- [ ] Další\n')
 })
 
+test('bug_v0190_fr_edt_08_the_first_line_of_a_callout_cleared_saves', async () => {
+  const text = '> [!note] Titulek\n> a\n>\n> - b\n'
+  const ed = await open(FM + text)
+  let at = -1
+  ed.view.state.doc.descendants((n: any, p: number) => { if (n.isText && n.text === 'a') at = p })
+  ed.view.dispatch(ed.view.state.tr.delete(at, at + 1))
+  assert.equal(await saved(ed, text), '> [!note] Titulek\n>\n> - b\n')
+  const line = ed.view.state.doc.resolve(at)
+  const removed = await open(FM + text)
+  removed.view.dispatch(removed.view.state.tr.delete(line.before(), line.after() + 1))
+  assert.equal(await saved(removed, text), '> [!note] Titulek\n>\n> - b\n', 'the line removed altogether')
+  ed.view.dispatch(ed.view.state.tr.insertText('c', at))
+  assert.equal(await saved(ed, text), '> [!note] Titulek\n> c\n>\n> - b\n')
+})
+
 for (const box of [' ', 'x']) {
   test(`bug_v0190_fr_edt_08_an_empty_checklist_item_with_items_under_it_saves_${box === 'x' ? 'checked' : 'open'}`, async () => {
     const text = `- [ ] A\n- [${box}] B\n  - [ ] C\n`
@@ -66,9 +81,10 @@ for (const box of [' ', 'x']) {
 
 // Text cleared to be typed again: the item keeps the items under it, the quote stays a quote.
 for (const [name, text, word, written] of [
-  ['a_parent_item', '- A\n- B\n  - C\n', 'B', '- A\n- - C\n'],
-  ['the_only_parent_item', '- B\n  - C\n', 'B', '- - C\n'],
-  ['a_numbered_parent_item', '1. A\n2. B\n   1. C\n', 'B', '1. A\n2. 1. C\n'],
+  ['a_parent_item', '- A\n- B\n  - C\n', 'B', '- A\n-\n  - C\n'],
+  ['the_only_parent_item', '- B\n  - C\n', 'B', '-\n  - C\n'],
+  ['a_spaced_parent_item', '- A\n- B\n\n  - C\n', 'B', '- A\n-\n  - C\n'],
+  ['a_numbered_parent_item', '1. A\n2. B\n   1. C\n', 'B', '1. A\n2.\n   1. C\n'],
   ['a_quote', 'A\n\n> B\n', 'B', 'A\n\n>\n'],
 ] as const) {
   test(`bug_v0190_fr_edt_08_${name}_cleared_saves_and_reopens_editable`, async () => {
@@ -76,11 +92,13 @@ for (const [name, text, word, written] of [
     let at = -1
     ed.view.state.doc.descendants((n: any, p: number) => { if (n.isText && n.text === word) at = p })
     ed.view.dispatch(ed.view.state.tr.delete(at, at + 1))
-    const shape = JSON.stringify(ed.view.state.doc.toJSON().content)
+    // The blank line under the item isn't written (it would end the item), so its hidden flag isn't compared.
+    const shown = (e: TeggEditor) => JSON.stringify(e.view.state.doc.toJSON().content).replace(/"spread":(true|false)/g, '')
+    const shape = shown(ed)
     const out = await saved(ed, text)
     assert.equal(out, written)
     const again = await open(FM + out)
-    assert.equal(JSON.stringify(again.view.state.doc.toJSON().content), shape, 'reads back as what was shown')
+    assert.equal(shown(again), shape, 'reads back as what was shown')
     assert.deepEqual(again.readonlyBlocks(), [], 'and can be edited')
     assert.equal(await again.save(), null, 'opening it writes nothing')
   })
