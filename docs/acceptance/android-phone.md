@@ -333,6 +333,7 @@ Proposals for the contract:
   - Choosing a day opens `daily/<date>`.
 
   Zero writes. *(L5p)* Test: `fr_dly_03_ac8_day_navigation_on_the_phone`
+- **AC-9** **The day's buttons stand on one line.** At 360 and 412 px, in light and dark, `Previous day`, `Next day`, `Today` and `Pick date` have the same top and height and at least 4 px between them, `Pick date` has a gap between its icon and its text, and nothing is cut or scrolls sideways. *(L5p)* Test: `fr_dly_03_ac9_day_buttons_on_one_line`
 
 ### FR-TYP-09 The type page on the phone (adds to AC-1…AC-36)
 

@@ -82,7 +82,7 @@ test('fr_edt_10_ac1_toggle_by_button_shortcut_and_palette', async ({ page }) => 
   await sleep(200);
   assert.equal(await mainName(page), 'Search', 'without a note the command changes nothing');
   assert.equal(await page.getByRole('alert').count(), 0, 'and shows no error');
-  assert.deepEqual((await cmds(core, before)).filter((c) => !['index_search', 'ui_state_get', 'perf_mark'].includes(c)), [], 'and sends nothing');
+  assert.deepEqual((await cmds(core, before)).filter((c) => !['index_search', 'ui_state_get', 'perf_mark', 'convert_check'].includes(c)), [], 'and sends nothing'); // slice SM-3's dry run after a vault opens
 });
 
 test('fr_edt_10_ac3_source_is_read_only_selectable_and_copyable', async ({ page }) => {
@@ -126,7 +126,7 @@ test('fr_edt_10_ac3_source_is_read_only_selectable_and_copyable', async ({ page 
   await page.keyboard.type('ž');
   assert.equal(await region.innerText(), before, 'typing, paste and ⌫ change nothing');
   assert.deepEqual(await nonReadCalls(core), [], 'no write command');
-  assert.deepEqual((await cmds(core, callsBefore)).filter((c) => !['perf_mark', 'ui_state_get'].includes(c)), [], 'no IPC command at all');
+  assert.deepEqual((await cmds(core, callsBefore)).filter((c) => !['perf_mark', 'ui_state_get', 'convert_check'].includes(c)), [], 'no IPC command at all'); // slice SM-3's dry run after a vault opens
 });
 
 test('fr_edt_10_ac4_line_numbers_in_a_gutter_not_copied', async ({ page }) => {

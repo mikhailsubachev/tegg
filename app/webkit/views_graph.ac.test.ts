@@ -409,10 +409,20 @@ test('fr_qry_09_ac11_graph_display_is_live', async ({ page }) => {
   await core.renameFile(ATLAS, `.trash/${ATLAS}`);
   const t = await graphWhen(page, (x) => !!x && !x.nodes.includes(ATLAS), 2000);
   assert.ok(t && !t.nodes.includes(ATLAS), 'Atlas moved to the trash: its node gone');
-  assert.equal(await popover(page).count(), 0, 'the preview closed');
+  assert.equal(await eventually(() => popover(page).count(), (n) => n === 0, 1000), 0, 'the preview closed'); // a moment after the node
   // Ten changes within 500 ms: at most 3 graph_among calls.
   const c0 = (await amongCalls(core)).length;
-  for (let i = 0; i < 10; i++) { await core.setFile(horach, ((await fileText(core, horach)) ?? '') + `\nŘádek ${i}.\n`); await sleep(40); }
+  // Sent from inside the page, one every 40 ms: a trip from the test for each made them take 1 to 2 s on a busy Mac.
+  const h0 = (await fileText(core, horach)) ?? '';
+  const texts = Array.from({ length: 10 }, (_, i) => h0 + Array.from({ length: i + 1 }, (_x, n) => `\nŘádek ${n}.\n`).join(''));
+  await page.evaluate(async ([path, all]) => {
+    const t0 = performance.now();
+    for (const [i, text] of all.entries()) {
+      const wait = t0 + i * 40 - performance.now();
+      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+      (window as any).__teggFake.setFile(path, text);
+    }
+  }, [horach, texts] as const);
   await sleep(1500);
   assert.ok((await amongCalls(core)).length - c0 <= 3, `ten changes: at most 3 calls (got ${(await amongCalls(core)).length - c0})`);
   // On Rozečtené as Graph, Mlhy set to Read removes its node.

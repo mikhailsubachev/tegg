@@ -514,9 +514,7 @@ html[data-layout="phone"] .inbox-zero-actions button {
 }
 
 /* ---------------------------------------------------------------- daily (§9.8) */
-html[data-layout="phone"] .daily-nav {
-  flex-wrap: wrap;
-}
+html[data-layout="phone"] .daily-nav { margin-top: 0; }
 html[data-layout="phone"] .daily-nav button {
   min-width: 48px;
   min-height: 48px;
