@@ -105,7 +105,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     if (shown.type.name === 'rawBlock' && shown.attrs.draft) return // D-1471: a draft query block lives only in the editor
     const src = shown.attrs.srcIndex as number | null
     const original = src !== null && src < originals.length && !used.has(src) ? originals[src] : null
-    let node = original && shown.eq(original) ? shown : writable(shown) // an untouched block keeps its bytes
+    let node = original && shown.eq(original) ? shown : writable(shown, src !== null ? originals[src] ?? null : null) // an untouched block keeps its bytes
     if (src !== null && original) used.add(src)
     if (original && node.eq(original)) {
       const raw = doc.blocks[src!].raw
@@ -188,13 +188,15 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
 
 /** Containers whose empty lines aren't written: what they hold besides a callout's title. */
 const isContainer = (j: JSONContent) => ['blockquote', 'callout', 'listItem'].includes(j.type ?? '')
-/** A paragraph with nothing to write: no content, or only spaces and line breaks. */
-const isEmptyLine = (j: JSONContent | undefined) => j?.type === 'paragraph' && (j.content ?? []).every((c) => c.type === 'hardBreak' || (c.type === 'text' && !c.text?.trim()))
+/** A paragraph with nothing to write: no content, or only spaces and line breaks. A no-break space or a code span is
+ *  text in Markdown, so it is written. */
+export const isEmptyLine = (j: JSONContent | undefined) => j?.type === 'paragraph' && (j.content ?? []).every((c) => c.type === 'hardBreak' || (c.type === 'text' && /^[ \t\r\n]*$/.test(c.text ?? '') && !c.marks?.some((m) => m.type === 'code')))
 
 /**
  * An empty line inside a quote, a callout or a list item has no Markdown: like one between blocks, it lives only in the
  * editor until it has text (FR-EDT-08; bug_v0190_fr_edt_08_empty_lines). A container keeps at least one block, and an
- * item its first empty paragraph unless a paragraph follows that can take its place.
+ * item its first empty paragraph unless a paragraph follows that can take its place. A checklist item's box is its first
+ * line (`- [ ]`), so what follows it stays as it is.
  */
 function withoutEmptyLines(j: JSONContent): JSONContent {
   if (!isContainer(j) || !j.content) return j
@@ -202,9 +204,10 @@ function withoutEmptyLines(j: JSONContent): JSONContent {
   if (j.type === 'listItem') {
     const [head, ...rest] = content
     const kept = rest.filter((c) => !isEmptyLine(c))
-    content = isEmptyLine(head) && kept[0]?.type === 'paragraph' ? kept : [head, ...kept]
-    // A blank line after a bare marker would end the item, so the list under it follows at once.
-    if (content.length === 2 && isEmptyLine(content[0]) && /List$/.test(content[1].type ?? '') && j.attrs?.spread) return { ...j, attrs: { ...j.attrs, spread: false }, content }
+    const boxed = (j.attrs?.checked ?? null) !== null
+    content = !boxed && isEmptyLine(head) && kept[0]?.type === 'paragraph' ? kept : [head, ...kept]
+    // A blank line after a bare marker would end the item, so the lists under it follow at once.
+    if (!boxed && content.length > 1 && isEmptyLine(content[0]) && content.slice(1).every((c) => /List$/.test(c.type ?? '')) && j.attrs?.spread) return { ...j, attrs: { ...j.attrs, spread: false }, content }
   } else {
     const kept = content.filter((c) => !isEmptyLine(c))
     content = kept.length ? kept : content.slice(0, 1)
@@ -219,15 +222,18 @@ function withoutEmptyLines(j: JSONContent): JSONContent {
  * setext heading underline and `1.` as more text. Like an empty paragraph, it lives only in the editor until it has
  * text (D-1428, as D-765 (b) for mindmaps); `node` is returned unchanged when it holds none.
  */
-export function writable(node: PMNode): PMNode {
+export function writable(node: PMNode, original: PMNode | null = null): PMNode {
   // Lists at any depth: in a quote or a callout too.
   if (node.isTextblock || node.isAtom) return node
+  // What still is as the file has it (an untouched item or quote) is never changed.
+  const untouched = new Set<string>()
+  original?.descendants((n) => { if (!n.isTextblock && !n.isAtom) untouched.add(JSON.stringify(n.toJSON())); return !n.isTextblock })
   let found = false
   // An item with no box whose first child is an empty paragraph; what it holds after that paragraph (a deeper list)
   // takes its place in the file, so no text is lost (its children read one level up until the item has text).
   const emptyHead = (j: JSONContent) => j.type === 'listItem' && (j.attrs?.checked ?? null) === null && j.content?.[0]?.type === 'paragraph' && !j.content[0].content?.length
   const strip = (j: JSONContent): JSONContent => {
-    if (!j.content) return j
+    if (!j.content || untouched.has(JSON.stringify(j))) return j
     const full = { ...j, content: j.content.map(strip) }
     const lines = withoutEmptyLines(full)
     if (lines !== full) found = true
@@ -236,7 +242,9 @@ export function writable(node: PMNode): PMNode {
       const out: JSONContent[] = []
       for (const c of content) {
         const prev = out[out.length - 1]
-        if (prev?.type !== 'paragraph' || !/List$/.test(c.type ?? '') || !c.content?.length || !emptyHead(c.content[0])) { out.push(c); continue }
+        // Under a parent without text (`- - - c`) a bare marker can be written; under a box (`- [ ]`) it can't.
+        const underText = prev?.type === 'paragraph' && (!isEmptyLine(prev) || (j.attrs?.checked ?? null) !== null)
+        if (!underText || !/List$/.test(c.type ?? '') || !c.content?.length || !emptyHead(c.content[0])) { out.push(c); continue }
         const kids = [...c.content]
         const lifted: JSONContent[] = []
         while (kids.length && emptyHead(kids[0]) && !lifted.length) { lifted.push(...kids.shift()!.content!.slice(1)); found = true }
@@ -514,7 +522,7 @@ export function queryWritesFit(loaded: Loaded, pmDoc: PMNode): boolean {
     const original = src !== null && src < loaded.originals.length && !used.has(src) ? loaded.originals[src] : null
     if (src === null || !original) return
     used.add(src)
-    const node = shown.eq(original) ? shown : writable(shown)
+    const node = shown.eq(original) ? shown : writable(shown, original)
     if (node.eq(original) || !onlyQueryBodiesChanged(original, node)) return
     if (queryBodyPatch(original, node, loaded.doc.blocks[src]!.raw) === null) ok = false
   })

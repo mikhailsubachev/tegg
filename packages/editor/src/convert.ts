@@ -41,7 +41,8 @@ export function blockToPM(node: RootContent, source: string): JSONContent {
           // It is shown, and read back after a save, as the empty checklist item it is, with what is under it (bug_3c,
           // FR-EDT-08, FR-EDT-02 AC-17).
           const only = item.checked == null && item.children[0]?.type === 'paragraph' ? item.children[0].children : null
-          const box = only && only.length === 1 && only[0].type === 'text' ? /^\[( |x|X)\]$/.exec(only[0].value) : null
+          // The source decides: `\[ ]` is text.
+          const box = only && only.length === 1 && only[0].type === 'text' ? /^\[( |x|X)\]$/.exec(slice(item.children[0], source)) : null
           if (box) return { type: 'listItem', attrs: { checked: box[1] !== ' ', spread: !!item.spread }, content: [{ type: 'paragraph' }, ...blocks(item.children.slice(1), source)] }
           return {
             type: 'listItem',

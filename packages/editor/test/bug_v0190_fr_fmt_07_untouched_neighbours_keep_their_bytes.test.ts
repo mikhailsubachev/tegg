@@ -78,10 +78,10 @@ async function unitAt(ed: any, word: string): Promise<string | null> {
 }
 test('bug_v0190_fr_cnv_01_the_item_under_an_empty_parent_is_converted', async () => {
   const ed: any = await open(FM + '-\n  - C\n')
-  assert.equal(await unitAt(ed, 'C'), '- C')
+  assert.equal(await unitAt(ed, 'C'), '  - C')
 })
 test('bug_v0190_fr_cnv_01_the_item_after_an_empty_line_is_converted', async () => {
   const ed: any = await open(FM + '- a\n\n  e\n\n  - c\n\n  1. d\n')
   replace(ed, 'e', '')
-  assert.equal(await unitAt(ed, 'c'), '- c')
+  assert.equal(await unitAt(ed, 'c'), '  - c')
 })

@@ -84,6 +84,7 @@ for (const [name, text, word, written] of [
   ['a_parent_item', '- A\n- B\n  - C\n', 'B', '- A\n-\n  - C\n'],
   ['the_only_parent_item', '- B\n  - C\n', 'B', '-\n  - C\n'],
   ['a_spaced_parent_item', '- A\n- B\n\n  - C\n', 'B', '- A\n-\n  - C\n'],
+  ['a_parent_item_of_two_lists', '- B\n\n  - C\n\n  1. D\n', 'B', '-\n  - C\n  1. D\n'],
   ['a_numbered_parent_item', '1. A\n2. B\n   1. C\n', 'B', '1. A\n2.\n   1. C\n'],
   ['a_quote', 'A\n\n> B\n', 'B', 'A\n\n>\n'],
 ] as const) {
