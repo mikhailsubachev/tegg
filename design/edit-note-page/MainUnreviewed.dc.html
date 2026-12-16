@@ -66,7 +66,7 @@ Q4 Budget
 </sc-for>
 </div>
 <div style="display: flex; flex-direction: column; gap: 1px">
-<div style="display: flex; align-items: center; padding: 0 4px 2px 10px"><span style="font-size: 12px; font-weight: 600; color: var(--muted); flex: 1">Types</span><button aria-label="New type" title="New type" style="width: 26px; height: 26px; border-radius: 6px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+<div style="display: flex; align-items: center; padding: 0 4px 2px 10px"><span style="font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); flex: 1">Types</span><button aria-label="New type" title="New type" style="width: 26px; height: 26px; border-radius: 6px; color: var(--muted); display: flex; align-items: center; justify-content: center"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button></div>
 <sc-for list="{{types}}" as="t" hint-placeholder-count="7">
 <a href="#" style="display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 7px; font-size: 13px; background: {{t.bg}}; font-weight: {{t.weight}}">
 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{t.color}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg>
@@ -113,15 +113,18 @@ Saved
 Meeting
 </span>
 <!-- Add icon / Add cover removed: objects show their type's icon (D-217) -->
-<!-- Object ⋯ menu: convert to another type, move to trash -->
+<!-- Object ⋯ menu as built: Pin to sidebar, Change type…, Move to trash; plus Created / Modified (owner, 2026-12-13) -->
 <span style="position: relative; display: inline-flex">
-<button aria-label="Object actions" aria-haspopup="menu" aria-expanded="{{objMenuAttr}}" title="More · convert, delete" style="width: 26px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); background: {{objMenuBg}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg></button>
+<button aria-label="Object actions" aria-haspopup="menu" aria-expanded="{{objMenuAttr}}" title="More actions" style="width: 26px; height: 24px; border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--muted); background: {{objMenuBg}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"></path></svg></button>
 <sc-if value="{{showObjMenu}}" hint-placeholder-val="{{ false }}">
 <div role="menu" aria-label="Object actions" style="position: absolute; left: 0; top: 30px; z-index: 6; width: 250px; padding: 6px; border-radius: 12px; background: var(--pop); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 13px">
-<div style="padding: 4px 8px 4px; font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">Convert to <span style="text-transform: none; letter-spacing: 0; font-weight: 400">· keeps content, id, links</span></div>
-<div role="menuitemradio" aria-checked="true" style="display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border-radius: 6px; background: var(--hover)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11a3 3 0 1 0 0-6a3 3 0 0 0 0 6zM3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 .5 3 2.5 3 5"></path></svg><span style="flex: 1">Meeting</span><span style="font-size: 12px; color: var(--muted)">current</span></div><div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border-radius: 6px; background: transparent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--muted)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5"></path></svg><span style="flex: 1">Page</span><span style="font-size: 12px; color: var(--muted)"></span></div><div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border-radius: 6px; background: transparent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--link)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v14H5zM9 12l2 2 4-4"></path></svg><span style="flex: 1">Task</span><span style="font-size: 12px; color: var(--muted)"></span></div><div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border-radius: 6px; background: transparent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9A5B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"></path></svg><span style="flex: 1">Idea</span><span style="font-size: 12px; color: var(--muted)"></span></div><div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border-radius: 6px; background: transparent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--o)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"></path></svg><span style="flex: 1">Project</span><span style="font-size: 12px; color: var(--muted)"></span></div><div role="menuitemradio" aria-checked="false" style="display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border-radius: 6px; background: transparent"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--p)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 11a4 4 0 1 0 0-8a4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6"></path></svg><span style="flex: 1">Person</span><span style="font-size: 12px; color: var(--muted)"></span></div>
+<div role="menuitem" style="display: flex; align-items: center; height: 30px; padding: 0 8px; border-radius: 6px; background: var(--hover)"><span style="flex: 1">Pin to sidebar</span></div>
+<div role="menuitem" style="display: flex; align-items: center; height: 30px; padding: 0 8px; border-radius: 6px; background: transparent"><span style="flex: 1">Change type…</span></div>
 <div aria-hidden="true" style="height: 1px; background: var(--border); margin: 6px 4px"></div>
-<div role="menuitem" style="display: flex; align-items: center; gap: 10px; height: 30px; padding: 0 8px; border-radius: 6px; color: var(--broken)"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"></path></svg><span style="flex: 1">Move to trash</span><span style="font-size: 12px; color: var(--muted)">⌘⌫</span></div>
+<div role="menuitem" style="display: flex; align-items: center; height: 30px; padding: 0 8px; border-radius: 6px"><span style="flex: 1">Move to trash</span><span style="font-size: 12px; color: var(--muted)">⌘⌫</span></div>
+<div aria-hidden="true" style="height: 1px; background: var(--border); margin: 6px 4px"></div>
+<!-- Created / Modified: read-only, moved here from the property grid (owner, 2026-12-13) -->
+<div style="padding: 4px 8px 6px; font-size: 12px; line-height: 1.7; color: var(--muted)"><div style="display: flex"><span style="flex: 1">Created</span><span>7 Oct 2026, 10:02</span></div><div style="display: flex"><span style="flex: 1">Modified</span><span>Today, 9:12</span></div></div>
 </div>
 </sc-if>
 </span>
@@ -129,7 +132,13 @@ Meeting
 <span style="flex: 1"></span>
 <button role="checkbox" onClick="{{toggleRev}}" aria-checked="{{revAttr}}" title="{{revTitle}}" style="display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; border: 1px solid {{btnBorder}}; background: {{btnBg}}; color: {{revFg}}; font-size: 12px; font-weight: 600"><span aria-hidden="true" style="width: 14px; height: 14px; border-radius: 4px; border: 1.5px solid {{boxBorder}}; background: {{boxBg}}; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" style="opacity: {{tickOpacity}}"><path d="M5 12l5 5 9-10"></path></svg></span>{{revLabel}} <span style="opacity: .6; font-weight: 400">R</span></button>
 </div>
-<h1 style="margin: 0 0 20px; font-size: 34px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em">2026-10-07 Weekly Sync</h1>
+<h1 style="margin: 0 0 10px; font-size: 34px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em">2026-10-07 Weekly Sync</h1>
+<!-- Tags: always under the title (owner, 2026-12-13); not a row of the property grid -->
+<div aria-label="Tags" style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 24px; margin: 0 0 18px">
+<a href="TagPage.dc.html" style="height: 22px; padding: 0 8px; border-radius: 11px; background: var(--o-bg); color: var(--o); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center">finance</a>
+<a href="TagPage.dc.html" style="height: 22px; padding: 0 8px; border-radius: 11px; background: var(--p-bg); color: var(--p); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center">q4</a>
+<button aria-label="Add tag" style="width: 22px; height: 22px; border-radius: 11px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
 
 <!-- Attribute panel (FR-EDT-07) -->
 <section aria-label="Properties" style="display: grid; grid-template-columns: 132px minmax(0, 1fr); column-gap: 16px; row-gap: 2px; padding-bottom: 16px; margin-bottom: 24px; border-bottom: 1px solid var(--border); font-size: 13px">
@@ -165,13 +174,6 @@ Meeting
 <a href="#" style="display: inline-flex; align-items: center; gap: 4px; color: var(--link); padding: 0 6px; border-radius: 5px; background: var(--link-bg); line-height: 1.5"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"></path></svg>Q4 Budget</a>
 </div>
 
-<div style="color: var(--muted); display: flex; align-items: center; min-height: 32px">Tags</div>
-<div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; min-height: 32px">
-<a href="TagPage.dc.html" style="height: 22px; padding: 0 8px; border-radius: 11px; background: var(--o-bg); color: var(--o); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center">finance</a>
-<a href="TagPage.dc.html" style="height: 22px; padding: 0 8px; border-radius: 11px; background: var(--p-bg); color: var(--p); font-size: 12px; font-weight: 500; display: inline-flex; align-items: center">q4</a>
-<button aria-label="Add tag" style="width: 22px; height: 22px; border-radius: 11px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></button>
-</div>
-
 <div style="color: var(--muted); display: flex; align-items: center; height: 32px">Location</div>
 <div style="display: flex; align-items: center; height: 32px; color: var(--faint)">Empty</div>
 
@@ -190,10 +192,12 @@ Meeting
 <a href="#" style="display: inline-flex; align-items: center; gap: 4px; color: var(--link); padding: 0 6px; border-radius: 5px; line-height: 1.5; background: {{prevLinkBg}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"></path></svg>Q4 Budget</a>
 <sc-if value="{{showPreview}}" hint-placeholder-val="{{ false }}">
 <div role="dialog" aria-label="Preview: Q4 Budget" style="position: absolute; top: calc(100% + 8px); left: 0; z-index: 20; width: 380px; max-width: 80vw; background: var(--pop); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); font-size: 14px; line-height: 1.5; overflow: hidden">
+<div style="height: 56px; background: linear-gradient(0deg, var(--o-bg), var(--o-bg))"></div>
 <div style="padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 8px">
-<div style="display: flex; align-items: flex-start; gap: 10px">
-<span style="width: 28px; height: 28px; border-radius: 7px; flex: none; display: flex; align-items: center; justify-content: center; background: var(--o-bg)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--o)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"></path></svg></span>
-<div style="flex: 1; min-width: 0"><div style="font-weight: 650; font-size: 16px; line-height: 1.3">Q4 Budget</div><div style="font-size: 12px; color: var(--muted)">Project</div></div>
+<div style="display: flex; align-items: center; gap: 8px">
+<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--o)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"></path></svg>
+<span style="font-weight: 650; font-size: 16px; flex: 1">Q4 Budget</span>
+<span style="font-size: 12px; color: var(--muted)">Project</span>
 </div>
 <div style="display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--muted)">
 <span>Status <b style="color: var(--text); font-weight: 500">Active</b></span>
@@ -395,7 +399,7 @@ plan. <a href="TagPage.dc.html" style="color: var(--o); font-weight: 500">#finan
 </div>
 </sc-if>
 <sc-if value="{{showEmptyHint}}" hint-placeholder-val="{{ true }}">
-<p style="margin: 0; color: var(--faint)">Type here</p>
+<p style="margin: 0; color: var(--faint)">Type / for blocks, [[ to link, # to tag</p>
 </sc-if>
 </div>
 

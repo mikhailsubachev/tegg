@@ -12,11 +12,27 @@
     "CardAnatomy.dc.html": {
       "h": 1520,
       "is_interactive": true,
+      "page": "page-cards",
       "title": "Universal object card · earlier proposal (replaced?)",
       "w": 1680,
       "x": 0,
-      "y": 1280,
-      "page": "page-cards"
+      "y": 1280
+    },
+    "CardSettings.dc.html": {
+      "h": 7700,
+      "page": "page-card-settings",
+      "title": "Object settings · all type settings + card defaults",
+      "w": 1680,
+      "x": 0,
+      "y": 0
+    },
+    "CardSettingsDark.dc.html": {
+      "h": 7700,
+      "page": "page-card-settings",
+      "title": "Object settings (dark)",
+      "w": 1680,
+      "x": 1760,
+      "y": 0
     },
     "Graph.dc.html": {
       "expand": "fill",
@@ -68,6 +84,22 @@
       "x": 0,
       "y": 2900
     },
+    "GraphRedesign.dc.html": {
+      "h": 5200,
+      "page": "page-n7qph1",
+      "title": "Graph redesign · Capacities vs Tegg, readability at depth 2+",
+      "w": 1680,
+      "x": 5360,
+      "y": 0
+    },
+    "GraphRedesignDark.dc.html": {
+      "h": 5200,
+      "page": "page-n7qph1",
+      "title": "Graph redesign (dark)",
+      "w": 1680,
+      "x": 7120,
+      "y": 0
+    },
     "GraphStates.dc.html": {
       "h": 1660,
       "page": "page-n7qph1",
@@ -92,6 +124,22 @@
       "w": 1440,
       "x": 0,
       "y": 1960
+    },
+    "IconSet.dc.html": {
+      "h": 6920,
+      "page": "page-card-settings",
+      "title": "Icon set · Lucide, all 1,539 icons",
+      "w": 1680,
+      "x": 3520,
+      "y": 0
+    },
+    "IconSetDark.dc.html": {
+      "h": 6920,
+      "page": "page-card-settings",
+      "title": "Icon set (dark)",
+      "w": 1680,
+      "x": 5280,
+      "y": 0
     },
     "Ideas.dc.html": {
       "expand": "fill",
@@ -207,6 +255,15 @@
       "x": 9840,
       "y": 0
     },
+    "MainNoTags.dc.html": {
+      "expand": "fill",
+      "h": 1840,
+      "is_interactive": true,
+      "title": "Edit note · Meeting (no tags)",
+      "w": 1440,
+      "x": 11360,
+      "y": 0
+    },
     "MainProperties.dc.html": {
       "expand": "fill",
       "h": 1840,
@@ -226,11 +283,90 @@
       "y": 3540
     },
     "MindmapLayouts.dc.html": {
-      "h": 2920,
+      "h": 2940,
       "page": "page-mindmap",
       "title": "Mindmap · layouts, editing, fold, add and drag (MM2, MM3)",
       "w": 1680,
       "x": 0,
+      "y": 0
+    },
+    "MindmapLayoutsDark.dc.html": {
+      "h": 2940,
+      "page": "page-mindmap",
+      "title": "Mindmap · layouts, editing, fold, add and drag (dark)",
+      "w": 1680,
+      "x": 1760,
+      "y": 0
+    },
+    "Mobile.dc.html": {
+      "h": 7480,
+      "page": "page-android",
+      "title": "Android · phone screens AND-1…AND-4",
+      "w": 2000,
+      "x": 0,
+      "y": 0
+    },
+    "Mobile2.dc.html": {
+      "h": 7300,
+      "page": "page-android",
+      "title": "Android · more phone screens (review)",
+      "w": 2000,
+      "x": 0,
+      "y": 7600
+    },
+    "Mobile2Dark.dc.html": {
+      "h": 7300,
+      "page": "page-android",
+      "title": "Android · more phone screens (dark)",
+      "w": 2000,
+      "x": 2080,
+      "y": 7600
+    },
+    "MobileDark.dc.html": {
+      "h": 7480,
+      "page": "page-android",
+      "title": "Android · phone screens (dark)",
+      "w": 2000,
+      "x": 2080,
+      "y": 0
+    },
+    "MobileGraph.dc.html": {
+      "h": 8000,
+      "page": "page-android-graph",
+      "title": "Android · note tabs and graph (proposal)",
+      "w": 2000,
+      "x": 0,
+      "y": 0
+    },
+    "MobileGraphDark.dc.html": {
+      "h": 8000,
+      "page": "page-android-graph",
+      "title": "Android · note tabs and graph (dark)",
+      "w": 2000,
+      "x": 2080,
+      "y": 0
+    },
+    "MobileSync.dc.html": {
+      "h": 7500,
+      "page": "page-android",
+      "title": "Android · Drive sync as built (AND-4)",
+      "w": 2000,
+      "x": 4160,
+      "y": 0
+    },
+    "MobileSyncDark.dc.html": {
+      "h": 7500,
+      "page": "page-android",
+      "title": "Android · Drive sync as built (dark)",
+      "w": 2000,
+      "x": 6240,
+      "y": 0
+    },
+    "ObjectMenu.dc.html": {
+      "h": 2960,
+      "title": "Editor · new objects from / and + (D-2490, D-2491)",
+      "w": 1680,
+      "x": 4800,
       "y": 0
     },
     "Outline.dc.html": {
@@ -329,6 +465,22 @@
       "x": 3040,
       "y": 5100
     },
+    "Related.dc.html": {
+      "h": 2080,
+      "page": "page-related",
+      "title": "Related notes · right panel tab (FR-LNK-15)",
+      "w": 1680,
+      "x": 0,
+      "y": 0
+    },
+    "RelatedDark.dc.html": {
+      "h": 2080,
+      "page": "page-related",
+      "title": "Related notes (dark)",
+      "w": 1680,
+      "x": 1760,
+      "y": 0
+    },
     "Search.dc.html": {
       "expand": "fill",
       "h": 1120,
@@ -388,6 +540,42 @@
       "w": 1440,
       "x": 1520,
       "y": 1200
+    },
+    "Settings.dc.html": {
+      "h": 3900,
+      "page": "page-settings",
+      "title": "Settings · all sections as built (FR-SET)",
+      "w": 1680,
+      "x": 0,
+      "y": 0
+    },
+    "SettingsApp.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "page-settings",
+      "title": "Settings › Vault · full app",
+      "w": 1440,
+      "x": 0,
+      "y": 3980
+    },
+    "SettingsAppDark.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "page-settings",
+      "title": "Settings › Vault · full app (dark)",
+      "w": 1440,
+      "x": 1520,
+      "y": 3980
+    },
+    "SettingsDark.dc.html": {
+      "h": 3900,
+      "page": "page-settings",
+      "title": "Settings · all sections (dark)",
+      "w": 1680,
+      "x": 1760,
+      "y": 0
     },
     "SidebarPinned.dc.html": {
       "h": 1880,
@@ -459,13 +647,77 @@
       "x": 1520,
       "y": 4640
     },
-    "TypeCards.dc.html": {
-      "h": 1180,
+    "TasksQKanban.dc.html": {
+      "expand": "fill",
+      "h": 1210,
+      "is_interactive": true,
+      "page": "page-tasks-kanban",
+      "title": "Tasks · Kanban as a query view · full app",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "TasksQKanbanDark.dc.html": {
+      "expand": "fill",
+      "h": 1210,
+      "is_interactive": true,
+      "page": "page-tasks-kanban",
+      "title": "Tasks · Kanban as a query view (dark)",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "TasksQSchedule.dc.html": {
+      "expand": "fill",
+      "h": 1560,
+      "is_interactive": true,
+      "page": "page-tasks-schedule",
+      "title": "Tasks · Schedule as a query view · full app",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "TasksQScheduleDark.dc.html": {
+      "expand": "fill",
+      "h": 1560,
+      "is_interactive": true,
+      "page": "page-tasks-schedule",
+      "title": "Tasks · Schedule as a query view (dark)",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "TasksQSpec.dc.html": {
+      "h": 1320,
+      "page": "page-tasks-schedule",
+      "title": "Tasks · Schedule and Kanban as saved queries (spec)",
       "w": 1680,
       "x": 0,
-      "y": 0,
+      "y": 1660
+    },
+    "TasksQSpecDark.dc.html": {
+      "h": 1320,
+      "page": "page-tasks-schedule",
+      "title": "Tasks · Schedule and Kanban as saved queries (dark)",
+      "w": 1680,
+      "x": 1760,
+      "y": 1660
+    },
+    "TypeCards.dc.html": {
+      "h": 1180,
       "page": "page-cards",
-      "title": "Object cards · task-card style"
+      "title": "Object cards · task-card style",
+      "w": 1680,
+      "x": 0,
+      "y": 0
+    },
+    "TypeCardsDark.dc.html": {
+      "h": 1180,
+      "page": "page-cards",
+      "title": "Object cards (dark)",
+      "w": 1680,
+      "x": 1760,
+      "y": 0
     },
     "TypeJobs.dc.html": {
       "h": 4300,
@@ -490,36 +742,12 @@
       "x": 0,
       "y": 3520
     },
-    "Related.dc.html": {
-      "h": 2080,
-      "w": 1680,
-      "x": 0,
-      "y": 0,
-      "page": "page-related",
-      "title": "Related notes · right panel tab (FR-LNK-15)"
-    },
-    "RelatedDark.dc.html": {
-      "h": 2080,
-      "w": 1680,
-      "x": 1760,
-      "y": 0,
-      "page": "page-related",
-      "title": "Related notes (dark)"
-    },
     "Views.dc.html": {
-      "h": 9150,
+      "h": 8000,
       "page": "page-views",
       "title": "Views on a type page (FR-QRY-07, slice Q2)",
       "w": 1680,
       "x": 0,
-      "y": 0
-    },
-    "ViewsDark.dc.html": {
-      "h": 9150,
-      "page": "page-views",
-      "title": "Views on a type page (dark)",
-      "w": 1680,
-      "x": 1760,
       "y": 0
     },
     "ViewsApp.dc.html": {
@@ -542,232 +770,13 @@
       "x": 1520,
       "y": 9230
     },
-    "TasksQSchedule.dc.html": {
-      "expand": "fill",
-      "h": 1560,
-      "w": 1440,
-      "x": 0,
-      "y": 0,
-      "is_interactive": true,
-      "page": "page-tasks-schedule",
-      "title": "Tasks · Schedule as a query view · full app"
-    },
-    "TasksQScheduleDark.dc.html": {
-      "expand": "fill",
-      "h": 1560,
-      "w": 1440,
-      "x": 1520,
-      "y": 0,
-      "is_interactive": true,
-      "page": "page-tasks-schedule",
-      "title": "Tasks · Schedule as a query view (dark)"
-    },
-    "TasksQSpec.dc.html": {
-      "h": 1320,
-      "w": 1680,
-      "x": 0,
-      "y": 1660,
-      "page": "page-tasks-schedule",
-      "title": "Tasks · Schedule and Kanban as saved queries (spec)"
-    },
-    "TasksQSpecDark.dc.html": {
-      "h": 1320,
+    "ViewsDark.dc.html": {
+      "h": 8000,
+      "page": "page-views",
+      "title": "Views on a type page (dark)",
       "w": 1680,
       "x": 1760,
-      "y": 1660,
-      "page": "page-tasks-schedule",
-      "title": "Tasks · Schedule and Kanban as saved queries (dark)"
-    },
-    "TasksQKanban.dc.html": {
-      "expand": "fill",
-      "h": 1210,
-      "w": 1440,
-      "x": 0,
-      "y": 0,
-      "is_interactive": true,
-      "page": "page-tasks-kanban",
-      "title": "Tasks · Kanban as a query view · full app"
-    },
-    "TasksQKanbanDark.dc.html": {
-      "expand": "fill",
-      "h": 1210,
-      "w": 1440,
-      "x": 1520,
-      "y": 0,
-      "is_interactive": true,
-      "page": "page-tasks-kanban",
-      "title": "Tasks · Kanban as a query view (dark)"
-    },
-    "Settings.dc.html": {
-      "h": 3900,
-      "w": 1680,
-      "x": 0,
-      "y": 0,
-      "page": "page-settings",
-      "title": "Settings · all sections as built (FR-SET)"
-    },
-    "SettingsDark.dc.html": {
-      "h": 3900,
-      "w": 1680,
-      "x": 1760,
-      "y": 0,
-      "page": "page-settings",
-      "title": "Settings · all sections (dark)"
-    },
-    "SettingsApp.dc.html": {
-      "expand": "fill",
-      "h": 900,
-      "w": 1440,
-      "x": 0,
-      "y": 3980,
-      "is_interactive": true,
-      "page": "page-settings",
-      "title": "Settings › Vault · full app"
-    },
-    "SettingsAppDark.dc.html": {
-      "expand": "fill",
-      "h": 900,
-      "w": 1440,
-      "x": 1520,
-      "y": 3980,
-      "is_interactive": true,
-      "page": "page-settings",
-      "title": "Settings › Vault · full app (dark)"
-    },
-    "TypeCardsDark.dc.html": {
-      "h": 1180,
-      "w": 1680,
-      "x": 1760,
-      "y": 0,
-      "page": "page-cards",
-      "title": "Object cards (dark)"
-    },
-    "CardSettings.dc.html": {
-      "h": 7700,
-      "w": 1680,
-      "x": 0,
-      "y": 0,
-      "page": "page-card-settings",
-      "title": "Object settings · all type settings + card defaults"
-    },
-    "CardSettingsDark.dc.html": {
-      "h": 7700,
-      "w": 1680,
-      "x": 1760,
-      "y": 0,
-      "page": "page-card-settings",
-      "title": "Object settings (dark)"
-    },
-    "IconSet.dc.html": {
-      "h": 6920,
-      "w": 1680,
-      "x": 3520,
-      "y": 0,
-      "page": "page-card-settings",
-      "title": "Icon set · Lucide, all 1,539 icons"
-    },
-    "IconSetDark.dc.html": {
-      "h": 6920,
-      "w": 1680,
-      "x": 5280,
-      "y": 0,
-      "page": "page-card-settings",
-      "title": "Icon set (dark)"
-    },
-    "Mobile.dc.html": {
-      "h": 8740,
-      "w": 2000,
-      "x": 0,
-      "y": 0,
-      "page": "page-android",
-      "title": "Android · phone screens AND-1…AND-4"
-    },
-    "MobileDark.dc.html": {
-      "h": 8740,
-      "w": 2000,
-      "x": 2080,
-      "y": 0,
-      "page": "page-android",
-      "title": "Android · phone screens (dark)"
-    },
-    "Mobile2.dc.html": {
-      "h": 7300,
-      "w": 2000,
-      "x": 0,
-      "y": 8860,
-      "page": "page-android",
-      "title": "Android · more phone screens (review)"
-    },
-    "Mobile2Dark.dc.html": {
-      "h": 7300,
-      "w": 2000,
-      "x": 2080,
-      "y": 8860,
-      "page": "page-android",
-      "title": "Android · more phone screens (dark)"
-    },
-    "ObjectMenu.dc.html": {
-      "x": 4800,
-      "y": 0,
-      "w": 1680,
-      "h": 2960,
-      "title": "Editor · new objects from / and + (D-2490, D-2491)"
-    },
-    "MindmapLayoutsDark.dc.html": {
-      "h": 2920,
-      "w": 1680,
-      "x": 1760,
-      "y": 0,
-      "page": "page-mindmap",
-      "title": "Mindmap · layouts, editing, fold, add and drag (dark)"
-    },
-    "MobileSync.dc.html": {
-      "h": 7500,
-      "w": 2000,
-      "x": 4160,
-      "y": 0,
-      "page": "page-android",
-      "title": "Android · Drive sync as built (AND-4)"
-    },
-    "MobileSyncDark.dc.html": {
-      "h": 7500,
-      "w": 2000,
-      "x": 6240,
-      "y": 0,
-      "page": "page-android",
-      "title": "Android · Drive sync as built (dark)"
-    },
-    "GraphRedesign.dc.html": {
-      "h": 5200,
-      "w": 1680,
-      "x": 5360,
-      "y": 0,
-      "page": "page-n7qph1",
-      "title": "Graph redesign · Capacities vs Tegg, readability at depth 2+"
-    },
-    "GraphRedesignDark.dc.html": {
-      "h": 5200,
-      "w": 1680,
-      "x": 7120,
-      "y": 0,
-      "page": "page-n7qph1",
-      "title": "Graph redesign (dark)"
-    },
-    "MobileGraph.dc.html": {
-      "h": 2660,
-      "w": 2000,
-      "x": 0,
-      "y": 0,
-      "page": "page-android-graph",
-      "title": "Android · local graph (proposal)"
-    },
-    "MobileGraphDark.dc.html": {
-      "h": 2660,
-      "w": 2000,
-      "x": 2080,
-      "y": 0,
-      "page": "page-android-graph",
-      "title": "Android · local graph (dark)"
+      "y": 0
     }
   },
   "createdOnFiles": {
@@ -788,6 +797,8 @@
     "GraphPanelDark.dc.html",
     "GraphStatesDark.dc.html",
     "GraphDetailsDark.dc.html",
+    "GraphRedesign.dc.html",
+    "GraphRedesignDark.dc.html",
     "Main.dc.html",
     "Ideas.dc.html",
     "TypeSettings.dc.html",
@@ -809,6 +820,7 @@
     "TagPage.dc.html",
     "TagPagePostMVP.dc.html",
     "MainProperties.dc.html",
+    "MainNoTags.dc.html",
     "MainDark.dc.html",
     "LogoDots.dc.html",
     "MindmapLayouts.dc.html",
@@ -862,11 +874,9 @@
     "MobileDark.dc.html",
     "Mobile2.dc.html",
     "Mobile2Dark.dc.html",
-    "ObjectMenu.dc.html",
     "MobileSync.dc.html",
     "MobileSyncDark.dc.html",
-    "GraphRedesign.dc.html",
-    "GraphRedesignDark.dc.html",
+    "ObjectMenu.dc.html",
     "MobileGraph.dc.html",
     "MobileGraphDark.dc.html"
   ],
@@ -949,7 +959,7 @@
     },
     {
       "id": "page-android-graph",
-      "name": "Android · Graph"
+      "name": "Android · sub-navigation"
     },
     {
       "id": "page-outline-archive",
