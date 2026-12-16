@@ -103,9 +103,9 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
   const used = new Set<number>()
   pmDoc.forEach((shown) => {
     if (shown.type.name === 'rawBlock' && shown.attrs.draft) return // D-1471: a draft query block lives only in the editor
-    let node = writable(shown)
-    const src = node.attrs.srcIndex as number | null
+    const src = shown.attrs.srcIndex as number | null
     const original = src !== null && src < originals.length && !used.has(src) ? originals[src] : null
+    let node = original && shown.eq(original) ? shown : writable(shown, src !== null ? originals[src] ?? null : null) // an untouched block keeps its bytes
     if (src !== null && original) used.add(src)
     if (original && node.eq(original)) {
       const raw = doc.blocks[src!].raw
@@ -186,26 +186,65 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
   throw new VerifyError()
 }
 
+/** Containers whose empty lines aren't written: what they hold besides a callout's title. */
+const isContainer = (j: JSONContent) => ['blockquote', 'callout', 'listItem'].includes(j.type ?? '')
+/** A paragraph with nothing to write: no content, or only spaces and line breaks. A no-break space or a code span is
+ *  text in Markdown, so it is written. */
+export const isEmptyLine = (j: JSONContent | undefined) => j?.type === 'paragraph' && (j.content ?? []).every((c) => c.type === 'hardBreak' || (c.type === 'text' && /^[ \t\r\n]*$/.test(c.text ?? '') && !c.marks?.some((m) => m.type === 'code')))
+
+/**
+ * An empty line inside a quote, a callout or a list item has no Markdown: like one between blocks, it lives only in the
+ * editor until it has text (FR-EDT-08; bug_v0190_fr_edt_08_empty_lines). A container keeps at least one block, and an
+ * item its first empty paragraph unless a paragraph follows that can take its place. A checklist item's box is its first
+ * line (`- [ ]`), so what follows it stays as it is.
+ */
+function withoutEmptyLines(j: JSONContent): JSONContent {
+  if (!isContainer(j) || !j.content) return j
+  let content = j.content
+  if (j.type === 'listItem') {
+    const [head, ...rest] = content
+    const kept = rest.filter((c) => !isEmptyLine(c))
+    const boxed = (j.attrs?.checked ?? null) !== null
+    content = !boxed && isEmptyLine(head) && kept[0]?.type === 'paragraph' ? kept : [head, ...kept]
+    // A blank line after a bare marker would end the item, so the lists under it follow at once.
+    if (!boxed && content.length > 1 && isEmptyLine(content[0]) && content.slice(1).every((c) => /List$/.test(c.type ?? '')) && j.attrs?.spread) return { ...j, attrs: { ...j.attrs, spread: false }, content }
+  } else {
+    const kept = content.filter((c) => !isEmptyLine(c))
+    content = kept.length ? kept : content.slice(0, 1)
+    // The line joined to a callout's title went (emptied or removed): nothing is joined any more.
+    if (j.attrs?.joined && (j.content[1]?.type !== 'paragraph' || isEmptyLine(j.content[1]))) return { ...j, attrs: { ...j.attrs, joined: false }, content }
+  }
+  return content.length === j.content.length ? j : { ...j, content }
+}
+
 /**
  * An empty item that opens a nested list right under its parent's text can't be written: a bare `-` there reads as a
  * setext heading underline and `1.` as more text. Like an empty paragraph, it lives only in the editor until it has
  * text (D-1428, as D-765 (b) for mindmaps); `node` is returned unchanged when it holds none.
  */
-function writable(node: PMNode): PMNode {
+export function writable(node: PMNode, original: PMNode | null = null): PMNode {
   // Lists at any depth: in a quote or a callout too.
   if (node.isTextblock || node.isAtom) return node
+  // What still is as the file has it (an untouched item or quote) is never changed.
+  const untouched = new Set<string>()
+  original?.descendants((n) => { if (!n.isTextblock && !n.isAtom) untouched.add(JSON.stringify(n.toJSON())); return !n.isTextblock })
   let found = false
   // An item with no box whose first child is an empty paragraph; what it holds after that paragraph (a deeper list)
   // takes its place in the file, so no text is lost (its children read one level up until the item has text).
   const emptyHead = (j: JSONContent) => j.type === 'listItem' && (j.attrs?.checked ?? null) === null && j.content?.[0]?.type === 'paragraph' && !j.content[0].content?.length
   const strip = (j: JSONContent): JSONContent => {
-    if (!j.content) return j
-    let content = j.content.map(strip)
+    if (!j.content || untouched.has(JSON.stringify(j))) return j
+    const full = { ...j, content: j.content.map(strip) }
+    const lines = withoutEmptyLines(full)
+    if (lines !== full) found = true
+    let content = lines.content!
     if (j.type === 'listItem' && !j.attrs?.spread) {
       const out: JSONContent[] = []
       for (const c of content) {
         const prev = out[out.length - 1]
-        if (prev?.type !== 'paragraph' || !/List$/.test(c.type ?? '') || !c.content?.length || !emptyHead(c.content[0])) { out.push(c); continue }
+        // Under a parent without text (`- - - c`) a bare marker can be written; under a box (`- [ ]`) it can't.
+        const underText = prev?.type === 'paragraph' && (!isEmptyLine(prev) || (j.attrs?.checked ?? null) !== null)
+        if (!underText || !/List$/.test(c.type ?? '') || !c.content?.length || !emptyHead(c.content[0])) { out.push(c); continue }
         const kids = [...c.content]
         const lifted: JSONContent[] = []
         while (kids.length && emptyHead(kids[0]) && !lifted.length) { lifted.push(...kids.shift()!.content!.slice(1)); found = true }
@@ -217,7 +256,7 @@ function writable(node: PMNode): PMNode {
       }
       content = out
     }
-    return { ...j, content }
+    return { ...lines, content }
   }
   // A lifted list can open with an empty item too, so repeat until nothing changes.
   let json = node.toJSON()
@@ -483,7 +522,7 @@ export function queryWritesFit(loaded: Loaded, pmDoc: PMNode): boolean {
     const original = src !== null && src < loaded.originals.length && !used.has(src) ? loaded.originals[src] : null
     if (src === null || !original) return
     used.add(src)
-    const node = writable(shown)
+    const node = shown.eq(original) ? shown : writable(shown, original)
     if (node.eq(original) || !onlyQueryBodiesChanged(original, node)) return
     if (queryBodyPatch(original, node, loaded.doc.blocks[src]!.raw) === null) ok = false
   })
@@ -733,9 +772,10 @@ function verify(out: string, items: Item[]): boolean {
 export function comparable(json: JSONContent): JSONContent {
   const attrs = { ...(json.attrs ?? {}) }
   delete attrs.srcIndex
-  // A one-item list has no items to put a blank line between, so it never reads back as loose; one left over from a
-  // loose list (split, or its other items removed) still has the flag, which the editor doesn't show (bug_v0190).
-  if (/List$/.test(json.type ?? '') && json.content?.length === 1) delete attrs.spread
+  // `spread` is only the blank lines between a list's items or an item's blocks. The editor doesn't show it, a split, a
+  // join or a deletion can leave it where it can't be written, and the parser doesn't always read it back: a save is
+  // never refused for it (FR-EDT-08; bug_v0190). Items, blocks, boxes and text are all compared.
+  if (/^(bulletList|orderedList|listItem)$/.test(json.type ?? '')) delete attrs.spread
   // In a table cell a link's pipe is written `\|`; it is the same link (dialect §6).
   // A rendered block's link target is written in NFC (FR-FMT-12; issue #179): an NFD target is the same link.
   if (json.type === 'wikiLink' && typeof attrs.value === 'string') attrs.value = (attrs.href ? attrs.value : attrs.value.replace(/\\\|/g, '|')).normalize('NFC')

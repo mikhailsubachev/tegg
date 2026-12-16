@@ -25,7 +25,7 @@ import { calloutFolds, chipAtCaret as chipAt, focusedMindmap, hintElement, isQue
 import { TeggRules } from './rules'
 import { teggExtensions, wikiLabel } from './schema'
 import { protectMindmaps } from './protect'
-import { attach, END_LIST, loadDoc, queryWritesFit, reconcile, VerifyError, type Loaded } from './sourceDoc'
+import { attach, END_LIST, isEmptyLine, loadDoc, queryWritesFit, reconcile, VerifyError, type Loaded } from './sourceDoc'
 
 export type Now = () => string
 
@@ -844,8 +844,16 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     let md: List | ListItem = b.node as List
     let item: ListItem | null = null
     for (let d = 2; d <= $p.depth; d++) {
-      const child = (md.children as unknown[])[$p.index(d - 1)] as List | ListItem | undefined
       const n = $p.node(d)
+      if (n.type.name !== 'listItem' && !/List$/.test(n.type.name)) break
+      // An item's empty lines aren't in the file (but a box is its first line): count the others.
+      const parent = $p.node(d - 1)
+      const inFile: number[] = []
+      parent.forEach((c, _o, i) => {
+        if (parent.type.name !== 'listItem' || !isEmptyLine(c.toJSON()) || (i === 0 && parent.attrs.checked !== null)) inFile.push(i)
+      })
+      if (inFile.length !== md.children.length) return null // a shape the file can't show: no item is surely the caret's
+      const child = (md.children as unknown[])[inFile.indexOf($p.index(d - 1))] as List | ListItem | undefined
       if (!child) break
       if (n.type.name === 'listItem' && child.type === 'listItem') { item = child; md = child }
       else if (/List$/.test(n.type.name) && child.type === 'list') md = child
