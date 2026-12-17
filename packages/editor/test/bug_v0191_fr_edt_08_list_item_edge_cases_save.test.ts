@@ -1,0 +1,159 @@
+// The editing cases left after 0.19.1 (found by the search over editing steps, 2026-12-16): a save was refused, rewrote
+// list markers, or left out a line of text. FR-EDT-08 (autosave), FR-FMT-07, FR-SYN-06; D-1428, D-3334, D-3335.
+import { test } from 'vitest'
+import assert from 'node:assert/strict'
+import { body, open, type TeggEditor } from './helpers'
+
+const FM = '---\nid: 01JB0Z00000000000000000099\ntype: page\ntitle: Seznam\ncreated: 2026-10-01T09:00:00+02:00\nmodified: 2026-10-01T09:00:00+02:00\n---\n'
+
+async function saved(ed: TeggEditor, text: string): Promise<string> {
+  let out: string | null = null
+  let err: unknown = null
+  try { out = await ed.save() } catch (e) { err = e }
+  assert.equal(err, null, `the save is verified, not refused: ${String(err)}`)
+  return body(out ?? FM + text)
+}
+function find(ed: TeggEditor, word: string): number {
+  let at = -1
+  ed.view.state.doc.descendants((n: any, p: number) => { if (n.isText && n.text === word) at = p })
+  assert.ok(at >= 0, `"${word}" is editable text`)
+  return at
+}
+const replace = (ed: TeggEditor, word: string, by: string) => {
+  const at = find(ed, word)
+  const tr = ed.view.state.tr
+  ed.view.dispatch(by ? tr.insertText(by, at, at + word.length) : tr.delete(at, at + word.length))
+  return at
+}
+
+// An item's text cleared while a block other than a list is under it: a bare marker over the block, as over a list
+// (D-3335). Such items (`- > q` too) open editable, with an empty line for the text (as D-3337's items with a list).
+for (const [name, text, written] of [
+  ['a_quote', '- A\n- B\n  > q\n- C\n', '- A\n-\n  > q\n- C\n'],
+  ['code', '- A\n- B\n  ```js\n  if (a)\n    b\n  ```\n- C\n', '- A\n-\n  ```js\n  if (a)\n    b\n  ```\n- C\n'],
+  ['a_quote_in_a_numbered_item', '1. A\n2. B\n   > q\n', '1. A\n2.\n   > q\n'],
+  ['a_quote_and_a_list', '- B\n  > q\n\n  - c\n', null],
+  ['a_quote_and_a_paragraph', '- B\n\n  > q\n\n  c\n', '-\n  > q\n\n  c\n'],
+  ['a_table', '- B\n\n  | a |\n  | --- |\n  | b |\n', null],
+  ['a_heading', '- B\n  # h\n', '-\n  # h\n'],
+] as const) {
+  test(`bug_v0191_fr_edt_08_an_item_cleared_over_${name}_saves`, async () => {
+    const ed = await open(FM + text)
+    const at = replace(ed, 'B', '')
+    const out = await saved(ed, text)
+    if (written) assert.equal(out, written)
+    const again = await open(FM + out)
+    assert.deepEqual(again.readonlyBlocks(), [], 'it can still be edited')
+    assert.equal(again.view.state.doc.textContent, ed.view.state.doc.textContent, 'no text is lost')
+    assert.equal(await again.save(), null, 'opening it writes nothing')
+    ed.view.dispatch(ed.view.state.tr.insertText('B', at))
+    const back = await open(FM + await saved(ed, text))
+    assert.equal(back.view.state.doc.textContent, ed.view.state.doc.textContent, 'text typed again is written')
+  })
+}
+
+test('bug_v0191_fr_fmt_07_an_item_that_holds_only_a_quote_opens_editable_and_keeps_its_bytes', async () => {
+  for (const [text, after] of [
+    ['- > q\n- y\n', '- > q\n- yy\n'],
+    ['- ```js\n  x\n  ```\n- y\n', '- ```js\n  x\n  ```\n- yy\n'],
+    ['1. # h\n2. y\n', '1. # h\n2. yy\n'],
+  ] as const) {
+    const ed = await open(FM + text)
+    assert.deepEqual(ed.readonlyBlocks(), [], `${JSON.stringify(text)} is editable`)
+    assert.equal(await ed.save(), null, 'opening it writes nothing')
+    replace(ed, 'y', 'yy')
+    assert.equal(await saved(ed, text), after, 'an edit next to it leaves it alone')
+  }
+})
+
+// A numbered list that doesn't start at 1 can't follow text directly (it reads as more text): a blank line goes between.
+for (const [name, text, from, to, written] of [
+  ['a_start_other_than_1', '- a\n  1. x\n  2. y\n', 'start', '3', '- a\n\n  3. x\n  4. y\n'],
+  ['a_removed_paragraph', '- a\n\n  b\n\n  3. x\n- c\n', 'b', '', '- a\n\n  3. x\n- c\n'],
+  ['a_checklist_item', '- [ ] a\n\n  b\n\n  0. x\n', 'b', '', '- [ ] a\n\n  0. x\n'],
+] as const) {
+  test(`bug_v0191_fr_edt_08_a_numbered_list_under_text_saves_${name}`, async () => {
+    const ed = await open(FM + text)
+    if (from === 'start') {
+      let pos = -1
+      ed.view.state.doc.descendants((n: any, p: number) => { if (n.type.name === 'orderedList') pos = p })
+      ed.view.dispatch(ed.view.state.tr.setNodeAttribute(pos, 'start', Number(to)))
+    } else replace(ed, from, to)
+    const out = await saved(ed, text)
+    assert.equal(out, written)
+    assert.equal(await (await open(FM + out)).save(), null, 'opening it writes nothing')
+  })
+}
+test('bug_v0191_fr_edt_08_a_numbered_list_moved_under_text_saves', async () => {
+  // The item holding the list is joined: its tight parent now has text right above `3.`.
+  const text = '- a\n-\n  3. x\n- c\n'
+  const ed = await open(FM + text)
+  const item = ed.view.state.doc.child(0).child(1)
+  let at = -1
+  ed.view.state.doc.descendants((n: any, p: number) => { if (n === item) at = p })
+  ed.view.dispatch(ed.view.state.tr.insertText('b', at + 2))
+  assert.equal(await saved(ed, text), '- a\n- b\n\n  3. x\n- c\n')
+})
+
+// The list's marker is what the file has, also when its first item has no text.
+for (const [name, text, written] of [
+  ['star', '*\n* b\n* c\n', '* a\n* b\n* c\n'],
+  ['plus', '+\n+ b\n', '+ a\n+ b\n'],
+  ['parenthesis', '1)\n2) b\n', '1) a\n2) b\n'],
+] as const) {
+  test(`bug_v0191_fr_fmt_07_typing_in_an_empty_first_item_keeps_the_marker_${name}`, async () => {
+    const ed = await open(FM + text)
+    ed.view.dispatch(ed.view.state.tr.insertText('a', 3))
+    assert.equal(await saved(ed, text), written)
+  })
+  test(`bug_v0191_fr_fmt_07_moving_text_in_a_list_with_an_empty_first_item_keeps_the_marker_${name}`, async () => {
+    const ed = await open(FM + text)
+    replace(ed, 'b', 'bb')
+    ed.view.dispatch(ed.view.state.tr.insertText('a', 3))
+    assert.equal(await saved(ed, text), written.replace('b', 'bb'))
+  })
+}
+
+// D-3334 for a line of the note itself: a no-break space is text (⌥Space types one), so the line is written.
+test('bug_v0191_fr_edt_08_a_line_with_only_a_no_break_space_is_written', async () => {
+  const text = 'a\n\nx\n\nb\n'
+  const ed = await open(FM + text)
+  replace(ed, 'x', ' ')
+  const out = await saved(ed, text)
+  assert.match(out, /^a\n\n(&nbsp;| )\n\nb\n$/)
+  const spaces = await open(FM + text)
+  replace(spaces, 'x', '  ')
+  assert.equal(await saved(spaces, text), 'a\n\nb\n', 'spaces alone are still nothing to write')
+})
+
+// ------------------------------------------------------------------------------------------------ convert to object
+
+async function unitAt(ed: any, at: number): Promise<string | null> {
+  ed.editor.commands.setTextSelection(at)
+  const u = ed.conversionUnit()
+  return u === null ? null : ed.text().slice(u.from, u.to)
+}
+test('bug_v0191_fr_cnv_01_below_a_line_with_only_a_no_break_space', async () => {
+  for (const line of ['&nbsp;', ' ']) {
+    const ed: any = await open(FM + `a\n\n${line}\n\n- b\n- c\n`)
+    assert.equal(await unitAt(ed, find(ed, 'c')), '- c')
+  }
+})
+test('bug_v0191_fr_cnv_01_among_nested_empty_items', async () => {
+  // The file can't show the empty first sub-item, so `c` takes its place there: one sub-item in both, not the same one.
+  const text = '- a\n  - b\n    - c\n  - d\n'
+  const ed: any = await open(FM + text)
+  replace(ed, 'b', '')
+  assert.equal(ed.text().slice(FM.length), '- a\n  - c\n  - d\n', 'what the save writes')
+  assert.equal(await unitAt(ed, find(ed, 'c')), '  - c')
+  assert.equal(await unitAt(ed, find(ed, 'd')), '  - d')
+  let empty = -1
+  ed.view.state.doc.descendants((n: any, p: number) => { if (n.type.name === 'paragraph' && !n.content.size) empty = p + 1 })
+  assert.equal(await unitAt(ed, empty), null, 'the empty item is not in the file: nothing to convert')
+})
+test('bug_v0191_fr_cnv_01_an_item_cleared_over_a_quote', async () => {
+  const ed: any = await open(FM + '- A\n- B\n  > q\n- C\n')
+  const at = replace(ed, 'B', '')
+  assert.equal(await unitAt(ed, at), '-\n  > q')
+  assert.equal(await unitAt(ed, find(ed, 'C')), '- C')
+})
