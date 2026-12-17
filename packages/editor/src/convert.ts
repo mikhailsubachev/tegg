@@ -47,9 +47,9 @@ export function blockToPM(node: RootContent, source: string): JSONContent {
           return {
             type: 'listItem',
             attrs: { checked: item.checked ?? null, spread: !!item.spread },
-            // An item without text of its own (`- - a`) starts with an empty paragraph, as the editor shows one whose text
+            // An item without text of its own (`- - a`, `- > a`) starts with an empty paragraph, as the editor shows one whose text
             // was cleared (bug_v0190).
-            content: [...(!item.children.length || item.children[0].type === 'list' ? [{ type: 'paragraph' }] : []), ...blocks(item.children, source)],
+            content: [...(item.children[0]?.type !== 'paragraph' ? [{ type: 'paragraph' }] : []), ...blocks(item.children, source)],
           }
         }),
       }

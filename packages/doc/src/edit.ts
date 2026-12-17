@@ -63,7 +63,7 @@ const strongUnderscore: Handle = (node, _parent, state, info) => {
 }
 
 export function renderBlock(node: RootContent, originalRaw?: string): string {
-  const marker = originalRaw?.trimStart().match(/^(?:([-*+])|\d+([.)]))[ \t]/)
+  const marker = originalRaw?.trimStart().match(/^(?:([-*+])|\d+([.)]))(?=[ \t\r\n]|$)/) // also a bare marker (an item without text)
   const md = toMarkdown(
     { type: 'root', children: [node] },
     {
@@ -76,6 +76,8 @@ export function renderBlock(node: RootContent, originalRaw?: string): string {
       fences: true,
       listItemIndent: 'one',
       handlers: { strongUnderscore } as Record<string, Handle>,
+      // A blank line after a bare marker would end the item: what an item without text holds follows at once.
+      join: [(left, _right, parent) => (parent.type === 'listItem' && left === parent.children[0] && left.type === 'paragraph' && !left.children.length ? 0 : undefined)],
       extensions: [GFM, mathToMarkdown(), wikiLinkToMarkdown, tagToMarkdown, inlineToMarkdown],
     },
   )

@@ -5,6 +5,7 @@
 import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as PMNode, Schema } from '@tiptap/pm/model'
 import { mapLabel, markdownTree, parse, queryFences, renderBlock, setMindmapLayout, type Doc } from '@tegg/doc'
+import type { List, ListItem } from 'mdast'
 import { blockToPM, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
 
 export interface Loaded {
@@ -112,7 +113,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       items.push({ base: raw, text: raw, src, unchanged: true, node, srcRaw: raw, hint: raw })
       return
     }
-    if (node.type.name === 'paragraph' && node.textContent.trim() === '' && !hasAtoms(node)) return // empty line: nothing to write
+    if (isUnwritten(node)) return // empty line: nothing to write
     const srcRaw = original ? doc.blocks[src!].raw : undefined
     const isRaw = node.type.name === 'rawBlock'
     // D-1885 (v1-views §13.3): a container whose only change is the text of nested query fences is written by
@@ -130,7 +131,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     if (labelled) node = labelled.node
     const md = isRaw ? String(node.attrs.source) : patched ?? (sourcePatch || renderBlock(pmToBlock(node.toJSON()), srcRaw))
     const kept = listKept?.text ?? labelled?.text ?? (srcRaw !== undefined && !isRaw && patched === null ? paragraphPatch(original!, node, srcRaw, md) : null)
-    if (!isRaw && md.trim() === '') return // e.g. a paragraph of spaces: nothing to write
+    if (!isRaw && /^[ \t\r\n]*$/.test(md)) return // e.g. a paragraph of spaces: nothing to write
     // A raw block holds bytes the file already had (a copy, a moved or mode-changed embed): never re-normalized, so
     // an NFD embed line stays NFD when duplicated (AP-336, FR-FMT-07 AC-15). A query-fence patch keeps the container's
     // bytes too (its new lines come from `withUsage` in NFC, D-1885). Rendered blocks are written in NFC.
@@ -191,6 +192,8 @@ const isContainer = (j: JSONContent) => ['blockquote', 'callout', 'listItem'].in
 /** A paragraph with nothing to write: no content, or only spaces and line breaks. A no-break space or a code span is
  *  text in Markdown, so it is written. */
 export const isEmptyLine = (j: JSONContent | undefined) => j?.type === 'paragraph' && (j.content ?? []).every((c) => c.type === 'hardBreak' || (c.type === 'text' && /^[ \t\r\n]*$/.test(c.text ?? '') && !c.marks?.some((m) => m.type === 'code')))
+/** A top-level line a save leaves out: it lives only in the editor (D-191). A no-break space is text (D-3334). */
+export const isUnwritten = (node: PMNode): boolean => node.type.name === 'paragraph' && /^[ \t\r\n]*$/.test(node.textContent) && !hasAtoms(node)
 
 /**
  * An empty line inside a quote, a callout or a list item has no Markdown: like one between blocks, it lives only in the
@@ -206,7 +209,7 @@ function withoutEmptyLines(j: JSONContent): JSONContent {
     const kept = rest.filter((c) => !isEmptyLine(c))
     const boxed = (j.attrs?.checked ?? null) !== null
     content = !boxed && isEmptyLine(head) && kept[0]?.type === 'paragraph' ? kept : [head, ...kept]
-    // A blank line after a bare marker would end the item, so the lists under it follow at once.
+    // Only lists under a bare marker: they follow each other at once, as they follow the marker.
     if (!boxed && content.length > 1 && isEmptyLine(content[0]) && content.slice(1).every((c) => /List$/.test(c.type ?? '')) && j.attrs?.spread) return { ...j, attrs: { ...j.attrs, spread: false }, content }
   } else {
     const kept = content.filter((c) => !isEmptyLine(c))
@@ -225,6 +228,46 @@ function withoutEmptyLines(j: JSONContent): JSONContent {
 export function writable(node: PMNode, original: PMNode | null = null): PMNode {
   // Lists at any depth: in a quote or a callout too.
   if (node.isTextblock || node.isAtom) return node
+  const { json, changed } = writableJSON(node, original)
+  return changed ? node.type.schema.nodeFromJSON(json) : node
+}
+
+/** The position (relative to the block's start) of the editor node a piece of `writableJSON` comes from. A symbol, so
+ *  it is no part of the content (JSON.stringify leaves it out) and copies carry it along. */
+const FROM: unique symbol = Symbol('from')
+type Placed = JSONContent & { [FROM]?: number }
+function placed(node: PMNode, at: number): Placed {
+  const json = { ...(node.toJSON() as JSONContent), [FROM]: at } as Placed
+  if (node.isTextblock || node.isAtom) return json
+  const content: Placed[] = []
+  node.forEach((c, off) => content.push(placed(c, at + 1 + off)))
+  if (content.length) json.content = content
+  return json
+}
+
+/**
+ * The list item of the file that the editor's list item at `item` (its position relative to `list`'s start) is written
+ * as, or null when the file doesn't have it (an empty item that lives only in the editor). `md` is the parsed list.
+ */
+export function writtenItem(list: PMNode, original: PMNode | null, md: List, item: number): ListItem | null {
+  const walk = (j: Placed, m: List | ListItem): ListItem | null => {
+    if (j[FROM] === item && m.type === 'listItem') return m
+    let kids = (j.content ?? []) as Placed[]
+    // An item without text of its own has an empty line in the editor only.
+    if (m.type === 'listItem' && m.children[0]?.type !== 'paragraph' && kids[0]?.type === 'paragraph') kids = kids.slice(1)
+    if (kids.length !== m.children.length) return null // a shape the file can't show
+    for (let i = 0; i < kids.length; i++) {
+      const c = m.children[i]
+      if (c.type !== 'list' && c.type !== 'listItem') continue
+      const hit = walk(kids[i], c)
+      if (hit) return hit
+    }
+    return null
+  }
+  return walk(writableJSON(list, original).json, md)
+}
+
+function writableJSON(node: PMNode, original: PMNode | null): { json: Placed; changed: boolean } {
   // What still is as the file has it (an untouched item or quote) is never changed.
   const untouched = new Set<string>()
   original?.descendants((n) => { if (!n.isTextblock && !n.isAtom) untouched.add(JSON.stringify(n.toJSON())); return !n.isTextblock })
@@ -238,12 +281,13 @@ export function writable(node: PMNode, original: PMNode | null = null): PMNode {
     const lines = withoutEmptyLines(full)
     if (lines !== full) found = true
     let content = lines.content!
+    const boxed = (j.attrs?.checked ?? null) !== null
     if (j.type === 'listItem' && !j.attrs?.spread) {
       const out: JSONContent[] = []
       for (const c of content) {
         const prev = out[out.length - 1]
         // Under a parent without text (`- - - c`) a bare marker can be written; under a box (`- [ ]`) it can't.
-        const underText = prev?.type === 'paragraph' && (!isEmptyLine(prev) || (j.attrs?.checked ?? null) !== null)
+        const underText = prev?.type === 'paragraph' && (!isEmptyLine(prev) || boxed)
         if (!underText || !/List$/.test(c.type ?? '') || !c.content?.length || !emptyHead(c.content[0])) { out.push(c); continue }
         const kids = [...c.content]
         const lifted: JSONContent[] = []
@@ -255,14 +299,19 @@ export function writable(node: PMNode, original: PMNode | null = null): PMNode {
         out.push(...lifted)
       }
       content = out
+      // A numbered list that doesn't start at 1 reads as more text right under a paragraph: it needs a blank line.
+      if (content.some((c, i) => c.type === 'orderedList' && (c.attrs?.start ?? 1) !== 1 && content[i - 1]?.type === 'paragraph' && (!isEmptyLine(content[i - 1]) || boxed))) {
+        found = true
+        return { ...lines, attrs: { ...lines.attrs, spread: true }, content }
+      }
     }
     return { ...lines, content }
   }
   // A lifted list can open with an empty item too, so repeat until nothing changes.
-  let json = node.toJSON()
-  let any = false
-  do { found = false; json = strip(json); any ||= found } while (found)
-  return any ? node.type.schema.nodeFromJSON(json) : node
+  let json: Placed = placed(node, 0)
+  let changed = false
+  do { found = false; json = strip(json); changed ||= found } while (found)
+  return { json, changed }
 }
 
 function hasAtoms(node: PMNode): boolean {

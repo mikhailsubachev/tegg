@@ -15,7 +15,7 @@ import { conversionUnit as unitOf, replaceUnitWithEmbed, type ConvertUnit, type 
 import { embedValue, newQueryFence, toObsidianForm, unwrapMindmap, wrapMindmap } from '@tegg/doc'
 import { outlineHeadingsOf, type OutlineHeading } from '@tegg/doc'
 import type { Mapping } from '@tiptap/pm/transform'
-import type { List, ListItem } from 'mdast'
+import type { List } from 'mdast'
 import { labelWord, pmToBlock } from './convert'
 import { encodePath, moveText, standardize } from '@tegg/doc'
 import { addedEmbed, addedWikiLink, chosenLink, isPending, markPending, pendingKey, pendingLinks, settlePending, standardOf, uiOfView } from './added'
@@ -25,7 +25,7 @@ import { calloutFolds, chipAtCaret as chipAt, focusedMindmap, hintElement, isQue
 import { TeggRules } from './rules'
 import { teggExtensions, wikiLabel } from './schema'
 import { protectMindmaps } from './protect'
-import { attach, END_LIST, isEmptyLine, loadDoc, queryWritesFit, reconcile, VerifyError, type Loaded } from './sourceDoc'
+import { attach, END_LIST, isUnwritten, loadDoc, queryWritesFit, reconcile, VerifyError, writtenItem, type Loaded } from './sourceDoc'
 
 export type Now = () => string
 
@@ -827,7 +827,9 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     const at: (Doc['blocks'][number] | null)[] = []
     let j = 0
     editor.state.doc.forEach((n) => {
-      if (n.type.name === 'paragraph' && n.textContent.trim() === '' && !hasInline(n)) { at.push(null); return }
+      const src = n.attrs.srcIndex as number | null | undefined
+      const original = typeof src === 'number' ? loaded.originals[src] : null
+      if ((n.type.name === 'rawBlock' && n.attrs.draft) || (isUnwritten(n) && !original?.eq(n))) { at.push(null); return }
       while (j < d.blocks.length && d.blocks[j].raw === END_LIST && !(n.type.name === 'rawBlock' && n.attrs.source === END_LIST)) j++
       at.push(d.blocks[j++] ?? null)
     })
@@ -841,25 +843,14 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     const b = map.at[k]
     if (!b) return null
     if (b.node.type !== 'list' || $p.depth < 2) return b.range[0]
-    let md: List | ListItem = b.node as List
-    let item: ListItem | null = null
-    for (let d = 2; d <= $p.depth; d++) {
-      const n = $p.node(d)
-      if (n.type.name !== 'listItem' && !/List$/.test(n.type.name)) break
-      // An item's empty lines aren't in the file (but a box is its first line): count the others.
-      const parent = $p.node(d - 1)
-      const inFile: number[] = []
-      parent.forEach((c, _o, i) => {
-        if (parent.type.name !== 'listItem' || !isEmptyLine(c.toJSON()) || (i === 0 && parent.attrs.checked !== null)) inFile.push(i)
-      })
-      if (inFile.length !== md.children.length) return null // a shape the file can't show: no item is surely the caret's
-      const child = (md.children as unknown[])[inFile.indexOf($p.index(d - 1))] as List | ListItem | undefined
-      if (!child) break
-      if (n.type.name === 'listItem' && child.type === 'listItem') { item = child; md = child }
-      else if (/List$/.test(n.type.name) && child.type === 'list') md = child
-      else break
-    }
-    return item ? item.position!.start.offset! : b.range[0]
+    // The deepest list item around the position, as the file has it.
+    let d = $p.depth
+    while (d > 1 && $p.node(d).type.name !== 'listItem') d--
+    if (d < 2) return b.range[0]
+    const list = $p.node(1)
+    const src = list.attrs.srcIndex as number | null
+    const item = writtenItem(list, src !== null ? loaded.originals[src] ?? null : null, b.node as List, $p.before(d) - $p.before(1))
+    return item ? item.position!.start.offset! : null
   }
 
   /** §11.3: the unit the caret, text selection or block selection converts (R51, D-490, D-493, D-494). */
@@ -2163,7 +2154,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     const nodes: { node: PMNode; pos: number }[] = []
     editor.state.doc.forEach((n, off) => {
       if (n.type.name === 'rawBlock' && n.attrs.draft) return
-      if (n.type.name === 'paragraph' && n.textContent.trim() === '' && !inlineAtoms(n)) return
+      if (isUnwritten(n)) return
       nodes.push({ node: n, pos: off })
     })
     const pairOf: number[] = []
@@ -2205,13 +2196,6 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     }
     return { headings, pos, heading }
   }
-}
-
-/** A node holds an inline leaf other than text and hard breaks (a chip): an "empty" paragraph that is still written. */
-function inlineAtoms(node: PMNode): boolean {
-  let found = false
-  node.descendants((n) => { if (!n.isText && n.isInline && n.type.name !== 'hardBreak') found = true; return !found })
-  return found
 }
 
 /** Slice P (§5.3): a wikilink chip's target, section and alias at `pos`. */

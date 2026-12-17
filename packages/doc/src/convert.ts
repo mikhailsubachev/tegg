@@ -32,6 +32,8 @@ const lineStartOf = (text: string, i: number) => {
 /** Caret semantics: a position touches a range when it lies in it or at either end. */
 const touches = (s: number, e: number, from: number, to: number) => s <= to && e >= from
 const MARKER = /^([ \t]*)([-*+]|\d+[.)])([ \t]+)(\[[ xX]\][ \t]+)?/
+/** The marker line of an item that has no text: a bare marker, or one over an empty box. */
+const BARE = /^([ \t]*)([-*+]|\d+[.)])(?:[ \t]*$|([ \t]+)\[[ xX]\][ \t]*$)/
 
 function firstKind(b: Block): ConvertUnit['first'] {
   switch (b.kind) {
@@ -43,7 +45,12 @@ function firstKind(b: Block): ConvertUnit['first'] {
     default: return 'other'
   }
 }
-const checkedOf = (i: ListItem): boolean | null => (i.checked === true || i.checked === false ? i.checked : null)
+const checkedOf = (text: string, i: ListItem): boolean | null => {
+  if (i.checked === true || i.checked === false) return i.checked
+  // GFM reads a box without text after it as the text `[ ]`; the editor shows it as the empty checklist item it is.
+  const box = i.children[0]?.type === 'paragraph' ? /^\[( |x|X)\][ \t]*$/.exec(text.slice(start(i.children[0]), end(i.children[0]))) : null
+  return box ? box[1] !== ' ' : null
+}
 
 /** The deepest list item containing `from…to`, with its depth (1 = top level), or null. */
 function deepestItem(text: string, list: List, from: number, to: number, depth = 1): { item: ListItem; depth: number } | null {
@@ -75,18 +82,18 @@ export function conversionUnit(text: string, selFrom: number, selTo: number): Co
     const list = first.node as List
     const deep = deepestItem(text, list, from, to)
     if (deep && deep.depth > 1) {
-      return { kind: 'nested-item', from: lineStartOf(text, start(deep.item)), to: end(deep.item), count: 1, first: 'item', checked: checkedOf(deep.item) }
+      return { kind: 'nested-item', from: lineStartOf(text, start(deep.item)), to: end(deep.item), count: 1, first: 'item', checked: checkedOf(text, deep.item) }
     }
     const items = list.children.filter((i) => touches(start(i), end(i), from, to))
     if (items.length > 0) {
       return {
-        kind: 'items', from: lineStartOf(text, start(items[0])), to: end(items[items.length - 1]), count: items.length, first: 'item', checked: checkedOf(items[0]),
+        kind: 'items', from: lineStartOf(text, start(items[0])), to: end(items[items.length - 1]), count: items.length, first: 'item', checked: checkedOf(text, items[0]),
       }
     }
   }
   const last = hit[hit.length - 1]
   const kind = firstKind(first)
-  const checked = kind === 'item' ? checkedOf((first.node as List).children[0]) : null
+  const checked = kind === 'item' ? checkedOf(text, (first.node as List).children[0]) : null
   return { kind: 'blocks', from: lineStartOf(text, first.range[0]), to: last.range[1], count: hit.length, first: kind, checked }
 }
 
@@ -134,9 +141,28 @@ export function trailingTags(line: string): { rest: string; tags: string[] } {
   return { rest, tags }
 }
 
+/** The type of the first block of the item `raw`. */
+function firstOwnBlock(raw: string): string | null {
+  const list = markdownTree(raw).children[0]
+  return list?.type === 'list' ? (list.children[0]?.children[0]?.type ?? null) : 'paragraph'
+}
+
 /** Lines of an item without its marker line's indent and marker; the rest de-indented by the content offset. */
 function itemParts(raw: string): { first: string; continuation: string[]; children: string[] } {
   const ls = lines(raw)
+  const bare = BARE.exec(ls[0])
+  // An item without text of its own (`-`, `- [ ]`, `- > quote`, `- - a`): all it holds is under it, as written.
+  const own = bare ? null : firstOwnBlock(raw)
+  if (bare || own !== 'paragraph') {
+    const m = bare ?? MARKER.exec(ls[0])!
+    const offset = m[1].length + m[2].length + (m[3]?.length ?? 1)
+    const under = ls.slice(1).map((l) => l.slice(Math.min(offset, l.length - l.trimStart().length)))
+    // Its text can start on the next line.
+    if (bare && under[0]?.trim() && markdownTree(under.join('\n')).children[0]?.type === 'paragraph') return itemParts(`- ${under.join('\n').replace(/\n(?=.)/g, '\n  ')}`)
+    const children = bare ? under : [ls[0].slice(offset), ...under]
+    while (children.length > 0 && children[0].trim() === '') children.shift()
+    return { first: '', continuation: [], children }
+  }
   const m = MARKER.exec(ls[0])!
   const offset = m[1].length + m[2].length + m[3].length
   const strip = (l: string) => l.slice(Math.min(offset, l.length - l.trimStart().length))
