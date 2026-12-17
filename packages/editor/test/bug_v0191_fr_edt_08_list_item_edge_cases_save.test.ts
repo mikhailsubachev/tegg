@@ -301,3 +301,60 @@ test('bug_v0191_fr_edt_08_a_block_with_an_indent_keeps_it', async () => {
     assert.equal(await saved(ed, text), written)
   }
 })
+
+// A block's indent: every line keeps it once, whatever is edited, and it goes along when the block moves.
+for (const [name, text, word, by, written] of [
+  ['table', '  | a |\n  | - |\n  | b |\n', 'b', 'c', '  | a |\n  | - |\n  | c |\n'],
+  ['table_further_down', 'x\n\n  | a |\n  | - |\n  | b |\n', 'b', 'c', 'x\n\n  | a |\n  | - |\n  | c |\n'],
+  ['labelled_callout', '  > **Note**\n  >\n  > a\n  >\n  > b\n', 'a', 'aa', '  > **Note**\n  >\n  > aa\n  >\n  > b\n'],
+  ['list_with_one_space', ' - a\n - b\n', 'a', 'aa', ' - aa\n - b\n'],
+  ['list_with_a_loose_gap', ' - a\n - b\n\n - _c_\n', 'a', 'aa', ' - aa\n - b\n\n - _c_\n'],
+] as const) {
+  test(`bug_v0191_fr_fmt_07_an_indented_${name}_keeps_its_other_lines`, async () => {
+    const ed = await open(FM + text)
+    replace(ed, word, by)
+    assert.equal(await saved(ed, text), written)
+  })
+}
+const above = (ed: any, k: number) => {
+  let at = 0
+  for (let i = 0; i < k; i++) at += ed.view.state.doc.child(i).nodeSize
+  ed.view.dispatch(ed.view.state.tr.insert(at, ed.view.state.schema.nodes.paragraph.create(null, ed.view.state.schema.text('y'))))
+}
+test('bug_v0191_fr_fmt_07_indented_code_keeps_its_content_when_text_is_added_above', async () => {
+  const code = '  ```js\n  x\n  ```\n'
+  let ed = await open(FM + 'a\n\n' + code)
+  above(ed, 1)
+  assert.equal(await saved(ed, 'a\n\n' + code), 'a\n\ny\n\n' + code)
+  ed = await open(FM + code)
+  above(ed, 0)
+  assert.equal(await saved(ed, code), 'y\n\n' + code)
+  ed = await open(FM + '- a\n\nb\n\n' + code) // right under a list its indent would put it in the last item
+  const p = find(ed, 'b')
+  ed.view.dispatch(ed.view.state.tr.delete(p - 1, p + 2))
+  assert.equal(await saved(ed, code), '- a\n\n```js\nx\n```\n')
+})
+test('bug_v0191_fr_fmt_07_a_byte_order_mark_is_no_line_of_its_own', async () => {
+  for (const [text, written] of [['  - a\n  - b\n\nx\n', '  - a\n  - b\n\nxx\n'], ['# a\n\nx\n', '# a\n\nxx\n']] as const) {
+    const ed = await open('\ufeff' + text)
+    replace(ed, 'x', 'xx')
+    const out = (await ed.save())!
+    assert.ok(out.startsWith('\ufeff'))
+    assert.ok(out.endsWith(written) && !/\n[ \t]+\n/.test(out) && (await body(out)) === written, JSON.stringify(out))
+  }
+})
+test('bug_v0191_fr_edt_08_a_toggled_indented_list_that_gets_another_marker_saves', async () => {
+  const ed = await open(FM + '- x\n\np\n\n  - [ ] a\n    - [ ] n\n')
+  let at = -1
+  ed.view.state.doc.descendants((n: any, q: number) => { if (n.attrs.checked === false && at < 0) at = q })
+  ed.view.dispatch(ed.view.state.tr.setNodeAttribute(at, 'checked', true))
+  const p = find(ed, 'p')
+  ed.view.dispatch(ed.view.state.tr.delete(p - 1, p + 2))
+  assert.equal(await saved(ed, ''), '- x\n\n* [x] a\n  * [ ] n\n')
+})
+test('bug_v0191_fr_edt_08_an_indented_list_that_comes_under_a_list_gets_no_comment', async () => {
+  const ed = await open(FM + '- a\n\nx\n\n  - b\n')
+  const p = find(ed, 'x')
+  ed.view.dispatch(ed.view.state.tr.delete(p - 1, p + 2))
+  assert.ok(!(await saved(ed, '')).includes('<!--'))
+})

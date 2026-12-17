@@ -24,6 +24,8 @@ for (const [name, text, at, want] of [
   ['a_quote_that_opens_with_code', '- > ```js\n  > x\n  > ```\n', 0, { title: '', body: '> ```js\n> x\n> ```\n', checked: null }],
   ['a_quote_that_opens_with_a_table', '- > | a |\n  > | - |\n  > | b |\n', 0, { title: '', body: '> | a |\n> | - |\n> | b |\n', checked: null }],
   ['a_quote_with_code_outside_a_list', '> ```js\n> x\n> ```\n', 0, { title: '', body: '> ```js\n> x\n> ```\n', checked: null }],
+  ['a_quote_that_opens_with_a_list', '> - Koupit\n> - Prodat\n', 0, { title: 'Koupit', body: '> - Prodat\n', checked: null }],
+  ['an_underlined_heading_of_two_lines', 'A\nB\n===\n', 0, { title: 'A', body: 'B\n', checked: null }],
   ['an_underlined_heading', '- Nadpis\n  ---\n  b\n', 0, { title: 'Nadpis', body: 'b\n', checked: null }],
   ['indented_code', '-     code\n        more\n', 0, { title: '', body: '    code\n      more\n', checked: null }],
   ['items_on_one_line_the_outer', '- - C\n  - D\n- y\n', 0, { title: '', body: '- C\n- D\n', checked: null }],

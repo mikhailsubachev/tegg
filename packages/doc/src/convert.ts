@@ -147,8 +147,8 @@ export function trailingTags(line: string): { rest: string; tags: string[] } {
   return { rest, tags }
 }
 
-/** A quote that opens with a line of text, which can be a title: not with code, a table or a list. */
-const opensWithText = (q: Nodes | undefined) => q?.type === 'blockquote' && (q.children[0]?.type === 'paragraph' || q.children[0]?.type === 'heading')
+/** A quote that opens with a line of text, which can be a title: not with code or a table. */
+const opensWithText = (q: Nodes | undefined) => q?.type === 'blockquote' && /^(?:paragraph|heading|list)$/.test(q.children[0]?.type ?? '')
 
 /** The first block of the item `raw` when it opens with a line that can be a title: a paragraph, a heading or a quote
  *  (not a callout). */
@@ -230,6 +230,8 @@ export function objectFromUnit(
     }
     case 'heading':
       firstLine = lines(head)[0].replace(/^#{1,6}[ \t]*/, '').replace(/[ \t]+#+[ \t]*$/, '')
+      // An underlined heading can have more lines; the underline goes with the title.
+      if (!/^[ \t]*#/.test(head)) rest = lines(head).slice(1, -1).length ? [lines(head).slice(1, -1).join('\n')] : []
       break
     case 'item': {
       // A whole list as a block (D-528): its first item is the head, the other items follow as written.

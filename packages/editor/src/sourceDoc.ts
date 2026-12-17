@@ -110,23 +110,28 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     if (src !== null && original) used.add(src)
     if (original && node.eq(original)) {
       const raw = doc.blocks[src!].raw
-      items.push({ base: raw, text: raw, src, unchanged: true, node, srcRaw: raw, hint: raw })
+      items.push({ base: raw, text: raw, src, unchanged: true, node, srcRaw: raw, hint: raw, asIs: true })
       return
     }
     if (isUnwritten(node)) return // empty line: nothing to write
-    const srcRaw = original ? doc.blocks[src!].raw : undefined
+    // Patches of the source work on it without the block's indent, which every line gets back below; lines with less than
+    // that stay as they are (`asIs`).
+    const ind = src !== null && src < originals.length ? indentAt(doc.text, doc.blocks[src].range[0]) : ''
+    const flat = ind ? dedent(doc.blocks[src!].raw, ind) : null
+    const raw = src !== null && src < originals.length ? flat ?? doc.blocks[src].raw : undefined
+    const srcRaw = original ? raw : undefined
     const isRaw = node.type.name === 'rawBlock'
     // D-1885 (v1-views §13.3): a container whose only change is the text of nested query fences is written by
     // patching those fences' lines in its source, and never re-rendered: its other bytes (NFD text, prefixes) are kept.
     const bodiesOnly = srcRaw !== undefined && !isRaw && onlyQueryBodiesChanged(original!, node)
     const patched = bodiesOnly ? queryBodyPatch(original!, node, srcRaw!) : null
     if (bodiesOnly && patched === null) throw new VerifyError(QUERY_PATCH_FAILED)
-    const boxPatch = !isRaw && patched === null && srcRaw !== undefined ? checkboxPatch(original!, node, doc.blocks[src!]) : null
-    const sourcePatch = boxPatch || (!isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null)
+    const boxed = !isRaw && patched === null && srcRaw !== undefined ? checkboxPatch(original!, node, doc.blocks[src!]) : null
+    const sourcePatch = boxed !== null ? (flat === null ? boxed : dedent(boxed, ind)) : !isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null
     // Bug AND-3: a changed list keeps its unchanged items' bytes (and with them its spacing). Issue #173: so does each
     // half of a split list, the second half too, though the first half already took its `srcIndex`.
     const origin = src !== null && src < originals.length ? originals[src] : null
-    const listKept = origin && !isRaw && patched === null && !sourcePatch ? listItemPatch(origin, node, doc.blocks[src!].raw) : null
+    const listKept = origin && !isRaw && patched === null && !sourcePatch ? listItemPatch(origin, node, raw!) : null
     if (listKept) node = listKept.node
     const labelled = !isRaw && patched === null && holdsLabel(node) ? labelPatch(original, node, srcRaw) : null
     if (labelled) node = labelled.node
@@ -137,7 +142,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     // an NFD embed line stays NFD when duplicated (AP-336, FR-FMT-07 AC-15). A query-fence patch keeps the container's
     // bytes too (its new lines come from `withUsage` in NFC, D-1885). Rendered blocks are written in NFC.
     const written = isRaw || patched !== null ? fitEol(md, eol) : kept !== null ? fitEol(kept, eol) : fit(md, eol)
-    items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw, ...(boxPatch ? { indent: indentAt(doc.text, doc.blocks[src!].range[0]) } : {}) })
+    items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw, asIs: isRaw || (ind !== '' && flat === null && (patched !== null || !!sourcePatch || kept !== null)) })
   })
 
   const changedBlocks = items.filter((i) => !i.unchanged).length
@@ -163,30 +168,30 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       for (const it of hrs) it.base = it.text = '***'
     }
     const blankAroundChanged = attempt !== 'gaps' && attempt !== 'map label'
-    // The first block's indent stands before its range. A list takes its indent along when it moves: its other items have
-    // it too, and would read as nested under the first without it.
-    const lead = (it: Item | undefined) => (it && it.src !== null && ((it === items[0] && it.src === 0) || /List$/.test(it.node.type.name)) ? indentAt(doc.text, doc.blocks[it.src].range[0]) : '')
+    // A block's indent stands before its range; it goes where the block goes, as its other lines have it too.
+    const lead = (it: Item) => (it.src !== null ? indentAt(doc.text, doc.blocks[it.src].range[0]) : '')
     let out = first && items.length ? prefix.slice(0, prefix.length - indentAt(prefix, prefix.length).length) : prefix
-    if (items.length && out && !out.endsWith('\n')) out += eol // e.g. frontmatter-only files
-    out += lead(items[0])
+    if (items.length && out && out !== '\ufeff' && !out.endsWith('\n')) out += eol // e.g. frontmatter-only files
+    if (items.length) out += lead(items[0])
     items.forEach((it, k) => {
       if (k > 0) {
         const prev = items[k - 1]
+        // Right under a list an indent would put the block in the last item: there it goes without one.
         const consecutive = prev.src !== null && it.src !== null && (it.src === prev.src + 1 || (it.src === prev.src + 2 && loaded.hidden.has(prev.src + 1)))
-        let gap = consecutive ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + lead(it)
-        if (blankAroundChanged && (!it.unchanged || !prev.unchanged) && !/\n[ \t]*\r?\n/.test(gap)) gap = eol + eol + lead(it)
+        const flat = !consecutive && /List$/.test(prev.node.type.name) && lead(it) ? (it.asIs ? dedent(it.base, lead(it)) : it.base) : null
+        const indent = flat === null ? lead(it) : ''
+        if (it.asIs || flat !== null) it.text = flat ?? it.base
+        let gap = consecutive ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
+        if (blankAroundChanged && (!it.unchanged || !prev.unchanged) && !/\n[ \t]*\r?\n/.test(gap)) gap = eol + eol + indent
         const sameLists = prev.node.type.name === it.node.type.name && /List$/.test(it.node.type.name) && listMarker(prev.text) === listMarker(it.text)
         // Two indented code blocks in a row would also merge into one.
         const indentedPair = /^( {4}|\t)/.test(prev.text) && /^[ \t]/.test(it.text)
-        if (attempt === 'end-list comment' && !consecutive && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists || lead(it) !== '')) || indentedPair)) {
-          gap = eol + eol + END_LIST + eol + eol + lead(it)
+        if (attempt === 'end-list comment' && !consecutive && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists || indent !== '')) || indentedPair)) {
+          gap = eol + eol + END_LIST + eol + eol + indent
         }
         out += gap
       }
-      if (!it.unchanged && it.node.type.name !== 'rawBlock') {
-        const indent = indentAt(out, out.length)
-        it.text = it.indent === indent ? it.base : indentContinuation(it.base, indent)
-      }
+      if (!it.asIs) it.text = indentContinuation(it.base, indentAt(out, out.length))
       out += it.text
     })
     out += items.length ? (suffix || (doc.blocks.length ? '' : eol)) : suffix
@@ -331,14 +336,21 @@ interface Item {
   node: PMNode
   srcRaw: string | undefined
   hint: string | undefined
-  /** The indent the text's other lines already have (a patched source): not added again. */
-  indent?: string
+  /** The text's other lines have the block's indent already (source bytes); otherwise it is added to them. */
+  asIs: boolean
 }
 
 function indentAt(text: string, start: number): string {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1
-  const indent = text.slice(lineStart, start)
+  const indent = text.slice(lineStart, start).replace(/^\ufeff/, '') // a byte order mark isn't part of the line
   return /^[ \t]*$/.test(indent) ? indent : ''
+}
+
+/** `text` without the indent every line after the first has, or null when one has less. */
+function dedent(text: string, indent: string): string | null {
+  const ls = text.split('\n')
+  if (ls.some((l, k) => k > 0 && l.trim() !== '' && !l.startsWith(indent))) return null
+  return ls.map((l, k) => (k > 0 && l.startsWith(indent) ? l.slice(indent.length) : l)).join('\n')
 }
 
 function indentContinuation(md: string, indent: string): string {
@@ -806,7 +818,7 @@ function separateLists(items: Item[], eol: string): boolean {
     const hint = ordered ? `1${marker} x` : `${marker} x`
     victim.base = victim.text = fit(renderBlock(pmToBlock(victim.node.toJSON()), hint), eol)
     victim.hint = hint
-    victim.unchanged = false
+    victim.unchanged = victim.asIs = false
     changed = true
   }
   return changed
