@@ -428,7 +428,7 @@ export async function callsSince(core: FakeCoreHandle, from: number): Promise<st
 /** The commands that write vault files (everything but reads and machine-local state). */
 const WRITES = /^(note_write|note_create|note_create_exact|note_delete|note_rename|object_|trash_|pins_apply|job_|value_|type_|tag_|media_add|vault_create|daily_create|attachment_)/;
 export async function vaultWrites(core: FakeCoreHandle): Promise<string[]> {
-  return (await core.calls()).map((c) => c.cmd).filter((c) => WRITES.test(c) && !/^(type_get|type_template|type_usage|type_misfits|type_move_plan|job_report|job_plan|job_cancel|value_remove_start|type_delete_start)$/.test(c));
+  return (await core.calls()).map((c) => c.cmd).filter((c) => WRITES.test(c) && !/^(type_get|type_template|type_usage|type_misfits|type_move_plan|job_report|job_plan|job_cancel|value_remove_start|review_switch_start|type_delete_start)$/.test(c));
 }
 export async function uiSets(core: FakeCoreHandle): Promise<number> {
   return count(core, 'ui_state_set');

@@ -136,10 +136,11 @@ pub fn folder_save(r#type: &str, folder: &str) -> JobOp {
 
 // ------------------------------------------------------------------------------------------------ expected bytes
 
-/// Plán after › Kniha (FR-STO-04 AC-4, AC-8): `type: kniha`, its own links kept on their targets (`modified` masked).
+/// Plán after › Kniha (FR-STO-04 AC-4, AC-8, AC-15): `type: kniha`, no `review` (D-3341: Kniha has no workflow), its own links kept on their targets (`modified` masked).
 pub fn plan_moved() -> String {
     masked(&fx_swap(PLAN, &[
         ("type: quick-note", "type: kniha"),
+        ("review: unreviewed\n", ""),
         ("Viz [[Plán cesty]].", "Viz [[Quick Notes/Plán cesty|Plán cesty]]."),
         ("[Rozpis](<Plán cesty.md>)", "[Rozpis](<../Quick Notes/Plán cesty.md>)"),
     ]))

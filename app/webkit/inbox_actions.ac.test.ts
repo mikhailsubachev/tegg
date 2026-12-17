@@ -99,9 +99,10 @@ test('fr_inb_02_ac5_convert_to', async ({ page }) => {
   assert.deepEqual(items.map((x) => /(\d)$/.exec(x)?.[1]), ['1', '2', '3', '4'], 'numbered 1…4');
   await click(group.getByRole('menuitem', { name: /^Task/ }), 'Task');
   // 4E (D-803, D-804, D-817): the convert moves the file to the new type's folder.
-  const want = swap(reviewedText(I.Q1), 'type: quick-note', 'type: task');
+  // D-3342: Task has no review workflow, so the convert removes the review line.
+  const want = swap(swap(reviewedText(I.Q1), 'type: quick-note', 'type: task'), 'review: reviewed\n', '');
   const toQ1 = nfc(I.Q1.replace(/^Quick Notes\//, 'Tasks/'));
-  assert.equal(await eventually(() => fileText(core, toQ1), (t) => t === want, 2000), want, 'type, review and modified only; no status');
+  assert.equal(await eventually(() => fileText(core, toQ1), (t) => t === want, 2000), want, 'type and modified only, the review line removed; no status');
   assert.equal(await fileText(core, I.Q1), undefined, 'moved from Quick Notes/ to Tasks/');
   assert.ok(await liveSays(page, 'Converted "Koupit mléko" to Task'), 'live region');
   // N1 to Page keeps hodnocení; D1 can't be converted.

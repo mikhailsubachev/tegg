@@ -87,6 +87,8 @@ fn bulk_ops() -> Vec<(&'static str, JobOp)> {
         ("Merge", JobOp::Merge { keep: "Pages/Bez hlavičky.md".into(), others: vec![UVODNI.into()] }),
         ("KeyRename", JobOp::KeyRename { r#type: "task".into(), from: "status".into(), to: "stav".into() }),
         ("ValueRemove", JobOp::ValueRemove { r#type: "task".into(), key: "status".into() }),
+        // ms4-jobs §15.5 (FR-TYP-12 AC-10, D-3340): the review switch is a bulk job too.
+        ("ReviewSwitch", JobOp::ReviewSwitch { r#type: "task".into(), on: true }),
         ("TypeMove", JobOp::TypeMove { paths: vec![STRAY.into()], to_type: "page".into(), mapping: vec![], review: false, bulk: true }),
         ("TypeDelete", JobOp::TypeDelete { r#type: "recept".into() }),
         (

@@ -49,7 +49,7 @@ fn fr_sto_04_ac4_no_dialog_case_moves_plan_to_knihy_at_once() {
     assert_eq!(report.kind, JobKind::TypeMove, "kind type-move");
     assert!(!root.join(PLAN).exists(), "Quick Notes/Plán.md is gone");
     let t = some!(read_text(&root, "Knihy/Plán.md"), "Knihy/Plán.md");
-    assert_eq!(masked(&t), plan_moved(), "type: kniha, a new modified, no Kniha property added, review unchanged (D-224), same id");
+    assert_eq!(masked(&t), plan_moved(), "type: kniha, a new modified, no Kniha property added (D-224), its review line removed (D-3341), same id");
     let m = some!(modified_of(&t), "modified");
     assert_ne!(Some(m.clone()), modified_of(&fx(PLAN)), "modified changes");
     assert!(is_iso_with_offset(m.trim_start_matches("modified: ")), "modified is ISO 8601 with offset: {m}");
@@ -390,7 +390,7 @@ fn fr_sto_04_ac14_crash_between_the_rename_and_odkazy_then_undo() {
 // ------------------------------------------------------------------------------------------------ FR-INB-02 AC-17
 
 #[test]
-fn fr_inb_02_ac17_convert_maps_moves_and_marks_reviewed() {
+fn fr_inb_02_ac17_convert_maps_moves_and_removes_the_review_line() {
     let sb = sandbox();
     let root = moves_vault(&sb);
     let core = ok!(open_core(&root, &sb.dirs, false), "open");
@@ -398,7 +398,7 @@ fn fr_inb_02_ac17_convert_maps_moves_and_marks_reviewed() {
     assert_eq!(report.phase, Phase::Done, "{report:?}");
     assert_eq!(report.kind, JobKind::TypeMove, "one type-move job (replaces the inbox SetType, ms4-jobs §14.1)");
     let t = some!(read_text(&root, "Knihy/Plán.md"), "Knihy/Plán.md");
-    assert_eq!(masked(&t), plan_moved().replace("review: unreviewed", "review: reviewed"), "type: kniha, review: reviewed and modified; links as AC-8");
+    assert_eq!(masked(&t), plan_moved(), "type: kniha and modified, no review line (D-3342: Kniha has no review workflow); links as AC-8");
     assert_eq!(read_text(&root, ODKAZY), Some(odkazy_after_plan()), "linking notes as AC-7");
     assert_eq!(core.jobs().last_undoable(), Some(job), "undoable");
     assert_eq!(zip_names(&sb.dirs), Vec::<String>::new(), "a single convert makes no zip");
