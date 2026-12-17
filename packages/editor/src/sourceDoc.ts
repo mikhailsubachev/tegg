@@ -180,7 +180,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       if (k > 0) {
         const prev = items[k - 1]
         const consecutive = prev.src !== null && it.src !== null && (it.src === prev.src + 1 || (it.src === prev.src + 2 && loaded.hidden.has(prev.src + 1)))
-        const flat = flatten && lead(it) && !(consecutive && prev.unchanged && it.unchanged) ? (it.asIs ? dedent(it.base, lead(it)) : it.base) : null
+        const flat = flatten && lead(it) && !(consecutive && prev.unchanged && it.unchanged) ? (it.asIs ? outdent(it.base, lead(it)) : it.base) : null
         const indent = flat === null ? lead(it) : ''
         if (it.asIs || flat !== null) it.text = flat ?? it.base
         let gap = consecutive && flat === null ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
@@ -354,6 +354,12 @@ function dedent(text: string, indent: string): string | null {
   const ls = text.split('\n')
   if (ls.some((l, k) => k > 0 && l !== '' && l !== '\r' && (!l.startsWith(indent) || l === indent || l === indent + '\r'))) return null
   return ls.map((l, k) => (k > 0 && l.startsWith(indent) ? l.slice(indent.length) : l)).join('\n')
+}
+
+/** `text` with up to `indent` taken off every line after the first, as Markdown reads the lines of indented code. */
+function outdent(text: string, indent: string): string {
+  const own = (l: string) => { let n = 0; while (n < indent.length && l[n] === indent[n]) n++; return n }
+  return text.split('\n').map((l, k) => (k > 0 ? l.slice(own(l)) : l)).join('\n')
 }
 
 function indentContinuation(md: string, indent: string): string {
