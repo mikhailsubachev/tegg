@@ -32,16 +32,16 @@ for (const [name, text, written] of [
   ['a_quote', '- A\n- B\n  > q\n- C\n', '- A\n-\n  > q\n- C\n'],
   ['code', '- A\n- B\n  ```js\n  if (a)\n    b\n  ```\n- C\n', '- A\n-\n  ```js\n  if (a)\n    b\n  ```\n- C\n'],
   ['a_quote_in_a_numbered_item', '1. A\n2. B\n   > q\n', '1. A\n2.\n   > q\n'],
-  ['a_quote_and_a_list', '- B\n  > q\n\n  - c\n', null],
+  ['a_quote_and_a_list', '- B\n  > q\n\n  - c\n', '-\n  > q\n\n  - c\n'],
   ['a_quote_and_a_paragraph', '- B\n\n  > q\n\n  c\n', '-\n  > q\n\n  c\n'],
-  ['a_table', '- B\n\n  | a |\n  | --- |\n  | b |\n', null],
+  ['a_table', '- B\n\n  | a |\n  | --- |\n  | b |\n', '-\n  | a |\n  | --- |\n  | b |\n'],
   ['a_heading', '- B\n  # h\n', '-\n  # h\n'],
 ] as const) {
   test(`bug_v0191_fr_edt_08_an_item_cleared_over_${name}_saves`, async () => {
     const ed = await open(FM + text)
     const at = replace(ed, 'B', '')
     const out = await saved(ed, text)
-    if (written) assert.equal(out, written)
+    assert.equal(out, written)
     const again = await open(FM + out)
     assert.deepEqual(again.readonlyBlocks(), [], 'it can still be edited')
     assert.equal(again.view.state.doc.textContent, ed.view.state.doc.textContent, 'no text is lost')
@@ -176,4 +176,73 @@ test('bug_v0191_fr_cnv_01_an_item_cleared_over_a_quote', async () => {
   const at = replace(ed, 'B', '')
   assert.equal(await unitAt(ed, at), '-\n  > q')
   assert.equal(await unitAt(ed, find(ed, 'C')), '- C')
+})
+test('bug_v0191_fr_cnv_01_in_a_list_in_a_quote_in_an_item', async () => {
+  const ed: any = await open(FM + '- a\n  > - x\n- y\n')
+  assert.equal(await unitAt(ed, find(ed, 'x')), '- a\n  > - x')
+})
+test('bug_v0191_fr_cnv_01_items_on_one_line', async () => {
+  const ed: any = await open(FM + '- - C\n  - D\n- y\n')
+  assert.equal(await unitAt(ed, 3), '- - C\n  - D')
+  assert.equal(await unitAt(ed, find(ed, 'C')), '- C')
+  assert.equal(await unitAt(ed, find(ed, 'D')), '  - D')
+})
+
+// ------------------------------------------------------------------------------------------------ QA review
+
+test('bug_v0191_fr_fmt_07_a_callout_in_an_item_stays_one_for_obsidian', async () => {
+  for (const [text, written] of [
+    ['- > [!note] T\n  > b\n- y\n', /^-\n  > \[!note\] T\n(  >\n)?  > bb\n- y\n$/],
+    ['- a\n  > [!warning]- T\n  > b\n', /^- a\n  > \[!warning\]- T\n(  >\n)?  > bb\n$/],
+    ['> q\n>\n> > [!note] T\n> > b\n', /^> q\n>\n> > \[!note\] T\n(> >\n)?> > bb\n$/],
+  ] as const) {
+    const ed = await open(FM + text)
+    replace(ed, 'b', 'bb')
+    assert.match(await saved(ed, text), written)
+  }
+})
+
+test('bug_v0191_fr_edt_01_tight_text_after_a_finished_block_stays_editable', async () => {
+  for (const text of [
+    '- a\n  <!-- c -->\n  b\n- y\n',
+    '- a\n  - b\n    ```\n    x\n    ```\n  c\n- y\n',
+    '- a\n  > # h\n  c\n- y\n',
+  ]) {
+    const ed = await open(FM + text)
+    assert.deepEqual(ed.readonlyBlocks(), [], JSON.stringify(text))
+    replace(ed, 'a', 'aa')
+    assert.equal(await saved(ed, text), text.replace('- a', '- aa'))
+  }
+})
+
+for (const [name, text, word, written] of [
+  ['an_open_box', '- [ ] a\n- y\n', 'a', '- [ ]\n- y\n'],
+  ['a_checked_box', '- [x] a\n- y\n', 'a', '- [x]\n- y\n'],
+  ['a_nested_item', '- a\n  - b\n', 'b', '- a\n'],
+  ['an_item', '- a\n- b\n', 'b', '- a\n-\n'],
+  ['an_item_over_a_quote', '- b\n  > q\n', 'b', '-\n  > q\n'],
+] as const) {
+  test(`bug_v0191_fr_edt_08_only_a_space_left_in_${name}_saves`, async () => {
+    const ed = await open(FM + text)
+    replace(ed, word, ' ')
+    assert.equal(await saved(ed, text), written)
+  })
+}
+
+test('bug_v0191_fr_edt_08_a_box_toggles_next_to_code_that_shows_one', async () => {
+  const text = '- - [ ] a\n- ```\n  - [ ] z\n  ```\n'
+  const ed = await open(FM + text)
+  let at = -1
+  ed.view.state.doc.descendants((n: any, p: number) => { if (n.attrs.checked === false) at = p })
+  ed.view.dispatch(ed.view.state.tr.setNodeAttribute(at, 'checked', true))
+  const out = await saved(ed, text)
+  assert.match(out, /\[x\] a/)
+  assert.match(out, /- \[ \] z/)
+})
+
+test('bug_v0191_fr_fmt_07_crlf_items_without_text', async () => {
+  const text = '* a\r\n* B\r\n  > q\r\n* c\r\n'
+  const ed = await open(FM.replace(/\n/g, '\r\n') + text)
+  replace(ed, 'B', '')
+  assert.equal(await saved(ed, text), '* a\r\n*\r\n  > q\r\n* c\r\n')
 })
