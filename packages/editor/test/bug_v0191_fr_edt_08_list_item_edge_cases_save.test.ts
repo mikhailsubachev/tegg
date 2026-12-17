@@ -251,7 +251,7 @@ test('bug_v0191_fr_fmt_07_crlf_items_without_text', async () => {
 
 for (const [name, text, nth, written] of [
   ['an_indented_list', '  - [ ] _a_\n  - [ ] b\n', 1, '  - [ ] _a_\n  - [x] b\n'],
-  ['a_list_with_a_reference_link', '* [ ] a [**x**][r]\n* [ ]   b\n\n[r]: https://x.cz\n', 0, '* [x] a [**x**][r]\n* [ ]   b\n\n[r]: https://x.cz\n'],
+  ['an_unevenly_indented_list', '  - [ ] _a_\n - [ ] b\n\nx\n', 1, '  - [ ] _a_\n - [x] b\n\nx\n'],
   ['a_list_with_a_box_in_code', '- [ ] _a_\n- ```\n  - [ ] z\n  ```\n', 0, '- [x] _a_\n- ```\n  - [ ] z\n  ```\n'],
   ['items_on_one_line', '- - [ ] _a_\n*\n', 0, '- - [x] _a_\n*\n'],
   ['a_list_with_a_link_named_x', '- [x](u) _b_\n- [ ] a\n', 0, '- [x](u) _b_\n- [x] a\n'],

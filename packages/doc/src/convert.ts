@@ -147,15 +147,19 @@ export function trailingTags(line: string): { rest: string; tags: string[] } {
   return { rest, tags }
 }
 
-/** The item `raw` opens with a line of text that can be a title: a paragraph, a heading or a quote (not a callout). */
-function hasFirstLine(raw: string): boolean {
+/** A quote that opens with a line of text, which can be a title: not with code, a table or a list. */
+const opensWithText = (q: Nodes | undefined) => q?.type === 'blockquote' && (q.children[0]?.type === 'paragraph' || q.children[0]?.type === 'heading')
+
+/** The first block of the item `raw` when it opens with a line that can be a title: a paragraph, a heading or a quote
+ *  (not a callout). */
+function firstText(raw: string): Nodes | null {
   const list = markdownTree(raw).children[0]
   const first = list?.type === 'list' ? list.children[0]?.children[0] : undefined
   if (first?.type === 'blockquote') {
     const line = raw.slice(start(first)).split('\n')[0]
-    return first.children.length > 0 && !/^>[ \t]?\[!/.test(line) && !calloutLabel(line)
+    return opensWithText(first) && !/^>[ \t]?\[!/.test(line) && !calloutLabel(line) ? first : null
   }
-  return first?.type === 'paragraph' || first?.type === 'heading'
+  return first?.type === 'paragraph' || first?.type === 'heading' ? first : null
 }
 
 /** Lines of an item without its marker line's indent and marker; the rest de-indented by the content offset. */
@@ -163,7 +167,8 @@ function itemParts(raw: string): { first: string; continuation: string[]; childr
   const ls = lines(raw)
   const bare = BARE.exec(ls[0])
   // An item without text of its own (`-`, `- [ ]`, `- - a`, `-` over code): all it holds is under it, as written.
-  if (bare || !hasFirstLine(raw)) {
+  const text = bare ? null : firstText(raw)
+  if (bare || !text) {
     const m = bare ?? MARKER.exec(ls[0])!
     // More than four spaces after the marker: one belongs to it, the rest is indented code.
     const offset = m[1].length + m[2].length + (m[3] && m[3].length <= 4 ? m[3].length : 1)
@@ -171,12 +176,14 @@ function itemParts(raw: string): { first: string; continuation: string[]; childr
     // Its text can start on the next line.
     if (bare && under[0]?.trim()) {
       const next = `- ${under.join('\n').replace(/\n(?=.)/g, '\n  ')}`
-      if (hasFirstLine(next)) return itemParts(next)
+      if (firstText(next)) return itemParts(next)
     }
     const children = bare ? under : [ls[0].slice(offset), ...under]
     while (children.length > 0 && children[0].trim() === '') children.shift()
     return { first: '', continuation: [], children }
   }
+  // An underlined heading (`Title` over `---`): its underline goes with it.
+  if (text.type === 'heading' && raw[start(text)] !== '#') ls.splice(raw.slice(0, end(text)).split('\n').length - 1, 1)
   const m = MARKER.exec(ls[0])!
   const offset = m[1].length + m[2].length + m[3].length
   const strip = (l: string) => l.slice(Math.min(offset, l.length - l.trimStart().length))
@@ -237,6 +244,10 @@ export function objectFromUnit(
     case 'quote': case 'callout': {
       const ls = lines(head)
       const callout = unit.first === 'callout'
+      if (!callout && !opensWithText(markdownTree(head).children[0])) {
+        rest = [head] // a quote that opens with code or a table has no line for a title (D-495)
+        break
+      }
       // A label is often followed by an empty quote line: the text is on the first line that has some.
       const label = callout ? calloutLabel(ls[0]) : null
       const filled = label ? ls.findIndex((l, i) => i > 0 && !/^[ \t>]*$/.test(l)) : -1

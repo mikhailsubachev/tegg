@@ -121,7 +121,8 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     const bodiesOnly = srcRaw !== undefined && !isRaw && onlyQueryBodiesChanged(original!, node)
     const patched = bodiesOnly ? queryBodyPatch(original!, node, srcRaw!) : null
     if (bodiesOnly && patched === null) throw new VerifyError(QUERY_PATCH_FAILED)
-    const sourcePatch = !isRaw && patched === null && srcRaw !== undefined ? checkboxPatch(original!, node, srcRaw) || tablePatch(original!, node, srcRaw) : null
+    const boxPatch = !isRaw && patched === null && srcRaw !== undefined ? checkboxPatch(original!, node, doc.blocks[src!]) : null
+    const sourcePatch = boxPatch || (!isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null)
     // Bug AND-3: a changed list keeps its unchanged items' bytes (and with them its spacing). Issue #173: so does each
     // half of a split list, the second half too, though the first half already took its `srcIndex`.
     const origin = src !== null && src < originals.length ? originals[src] : null
@@ -136,7 +137,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     // an NFD embed line stays NFD when duplicated (AP-336, FR-FMT-07 AC-15). A query-fence patch keeps the container's
     // bytes too (its new lines come from `withUsage` in NFC, D-1885). Rendered blocks are written in NFC.
     const written = isRaw || patched !== null ? fitEol(md, eol) : kept !== null ? fitEol(kept, eol) : fit(md, eol)
-    items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw })
+    items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw, ...(boxPatch ? { indent: indentAt(doc.text, doc.blocks[src!].range[0]) } : {}) })
   })
 
   const changedBlocks = items.filter((i) => !i.unchanged).length
@@ -178,7 +179,10 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
         }
         out += gap
       }
-      if (!it.unchanged && it.node.type.name !== 'rawBlock') it.text = indentContinuation(it.base, indentAt(out, out.length))
+      if (!it.unchanged && it.node.type.name !== 'rawBlock') {
+        const indent = indentAt(out, out.length)
+        it.text = it.indent === indent ? it.base : indentContinuation(it.base, indent)
+      }
       out += it.text
     })
     out += items.length ? (suffix || (doc.blocks.length ? '' : eol)) : suffix
@@ -323,6 +327,8 @@ interface Item {
   node: PMNode
   srcRaw: string | undefined
   hint: string | undefined
+  /** The indent the text's other lines already have (a patched source): not added again. */
+  indent?: string
 }
 
 function indentAt(text: string, start: number): string {
@@ -335,13 +341,29 @@ function indentContinuation(md: string, indent: string): string {
   return indent ? md.split('\n').map((l, k) => (k === 0 || l === '' ? l : indent + l)).join('\n') : md
 }
 
-const CHECKBOX = /^([ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[)([ xX])(\])/gm
+/** The box of the item that starts here. */
+const CHECKBOX = /^(?:[-*+]|\d+[.)])[ \t]+\[(?=[ xX]\](?:[ \t\r\n]|$))/
+
+/** Where the box characters of a list's items are in its source, in document order (never box-like text in code). */
+function boxPositions(block: Doc['blocks'][number]): number[] {
+  const out: number[] = []
+  const walk = (n: { type: string; children?: unknown[]; position?: { start: { offset?: number } } }) => {
+    if (n.type === 'listItem') {
+      const at = n.position!.start.offset! - block.range[0]
+      const m = CHECKBOX.exec(block.raw.slice(at))
+      if (m) out.push(at + m[0].length)
+    }
+    n.children?.forEach((c) => walk(c as typeof n))
+  }
+  walk(block.node)
+  return out
+}
 
 /**
  * D-192: a list whose only change is checkbox state is written by patching the marker characters of its original
  * source, so toggling one item never re-renders (and normalizes) the rest of the list.
  */
-function checkboxPatch(original: PMNode, node: PMNode, raw: string): string | null {
+function checkboxPatch(original: PMNode, node: PMNode, block: Doc['blocks'][number]): string | null {
   if (!/List$/.test(node.type.name)) return null
   const strip = (j: JSONContent): JSONContent => ({
     ...j,
@@ -353,22 +375,16 @@ function checkboxPatch(original: PMNode, node: PMNode, raw: string): string | nu
   const after: boolean[] = []
   original.descendants((n) => { if (n.type.name === 'listItem' && n.attrs.checked !== null) before.push(!!n.attrs.checked); return true })
   node.descendants((n) => { if (n.type.name === 'listItem' && n.attrs.checked !== null) after.push(!!n.attrs.checked); return true })
-  const marks = [...raw.matchAll(CHECKBOX)]
-  if (marks.length !== after.length) return null
+  const boxes = boxPositions(block)
+  if (boxes.length !== after.length) return null
   let out = ''
   let at = 0
-  marks.forEach((m, i) => {
+  boxes.forEach((pos, i) => {
     if (before[i] === after[i]) return
-    const pos = m.index! + m[1].length
-    out += raw.slice(at, pos) + (after[i] ? 'x' : ' ')
+    out += block.raw.slice(at, pos) + (after[i] ? 'x' : ' ')
     at = pos + 1
   })
-  const text = (out + raw.slice(at)).replace(/\r\n/g, '\n')
-  // Box-like text in code can stand for a box the pattern missed: then the list is written by its items.
-  const back = parse(text)
-  if (back.blocks.length !== 1) return null
-  const got = node.type.schema.nodeFromJSON(blockToPM(back.blocks[0].node, back.text))
-  return JSON.stringify(comparable(got.toJSON())) === JSON.stringify(comparable(node.toJSON())) ? text : null
+  return (out + block.raw.slice(at)).replace(/\r\n/g, '\n')
 }
 
 /**
