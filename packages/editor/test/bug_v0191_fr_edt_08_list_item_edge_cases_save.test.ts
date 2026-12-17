@@ -389,3 +389,16 @@ test('bug_v0191_fr_syn_06_blank_lines_of_an_indented_list_stay', async () => {
   replace(ed, 'a', 'aa')
   assert.equal(await saved(ed, crlf), ' - aa\r\n\r\n - b\r\n')
 })
+
+test('bug_v0191_fr_edt_08_an_unevenly_indented_block_under_a_map_or_a_read_only_list_saves', async () => {
+  for (const [list, block, flat] of [
+    ['**Mindmap**\n\n- a\n', '  b\nc\n', 'b\nc\n'],
+    ['**Mindmap**\n\n- a\n', '  ```js\n  y\n  \n  z\n  ```\n', '```js\ny\n\nz\n```\n'],
+    ['1) [ ] a\n', '   b\nc\n', 'b\nc\n'],
+    ['- a\n', '  b\nc\n', 'b\nc\n'],
+  ]) {
+    const ed = await open(FM + list + '\nx\n\n' + block)
+    gone(ed, 'x')
+    assert.equal(await saved(ed, ''), list + '\n' + flat)
+  }
+})
