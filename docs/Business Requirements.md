@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.492, for review                                            |
+| **Document status** | Draft v1.493, for review                                            |
 | **Date**            | 2026-12-17                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -403,6 +403,7 @@
 | v1.490  | 2026-12-16 | Owner feedback on 0.18.0: URLs and `file:` links in properties, tables and note text, relation lists in tables, no `Properties` toggle → D-3327…D-3332 (`docs/acceptance/property-links.md`) |
 | v1.491  | 2026-12-16 | Owner report on 0.19.0 (a checklist note wasn't saved): blank lines never stop a save → D-3333…D-3337 |
 | v1.492  | 2026-12-17 | Owner feedback on 0.19.1: the review state follows the review workflow of the type → D-3338…D-3342 (`docs/acceptance/types.md` FR-TYP-12 AC-5…AC-11, `docs/acceptance/type-moves.md` FR-STO-04 AC-15…AC-17, FR-INB-02 AC-21) |
+| v1.493  | 2026-12-17 | Owner approval of two editor rules: list items without text of their own, nested callouts with an escaped head → D-3343, D-3344; a title line with an image or web link keeps it (D-491) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -3168,6 +3169,8 @@ A fast, clean, modern **object-based** note-taking app for people who work with 
 | D-3340 | The switch asks first and can be undone (owner, 2026-12-17: "Ask, with the count") | A dialog gives the number of objects that change; none when no object changes. One job: a backup zip first, one minimal write per object, the type file last, `Undo` of all of it. `modified` stays as it is and templates are not touched (as deleting a property, D-807, D-814). An object without frontmatter is not touched |
 | D-3341 | A type change sets the review state (owner, 2026-12-17: "remove the attribute", "set the attribute to Unreviewed", "Keep its state") | To a type without the review workflow: the `review` entry is removed. From a type without it to one with it: `review: unreviewed`. Between two types with it: the state is kept, and a note without a valid one gets `unreviewed`. In the same write as the type. A workflow that is always on (Quick Note, Daily Note) counts as on; a missing type definition as off. Amends D-224, D-826 |
 | D-3342 | Converting in the Inbox counts as reviewing (owner, 2026-12-17: "Reviewed, as today") | To a type with the review workflow the item gets `review: reviewed`, as D-557; to a type without it the `review` entry is removed. It leaves the Inbox either way. Amends D-557, D-826 |
+| D-3343 | List items that hold only a block (owner, 2026-12-17: "Approve") | An item whose only content is a quote, callout, code block, heading or table can be edited. It is written as a bare marker with the block indented below it where the marker's line can't hold it. Converted to an object, its title is the first line of the quote or heading; with only code or a table the title is empty (D-495) and the block is the body. Extends D-3335, D-3337 |
+| D-3344 | A nested callout with an escaped head is repaired (owner, 2026-12-17: "Yes, repair it") | `\[!note]` as the first line of a quote inside a list or another quote is written `[!note]` when its block is edited, so it is a callout again. Blocks that aren't edited keep their bytes (FR-FMT-07) |
 
 ---
 
