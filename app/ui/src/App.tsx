@@ -874,8 +874,10 @@ export function App() {
       if (!live) return;
       const stamp = localIso(new Date(Date.now()));
       const onCreate = async (text: string) => {
-        const title = String(parseDoc(text).frontmatter?.data?.title ?? '').trim();
-        const made = await ipc.noteCreate(p.key, title, text);
+        const data = parseDoc(text).frontmatter?.data;
+        const title = String(data?.title ?? '').trim();
+        // The draft's type can have changed in place, when its first save had failed.
+        const made = await ipc.noteCreate(typeof data?.type === 'string' && data.type.trim() ? data.type.normalize('NFC') : p.key, title, text);
         const n = await ipc.noteRead(made);
         const path = made.normalize('NFC');
         keepMeta.current = path;
@@ -2194,7 +2196,7 @@ export function App() {
       {draftType && (
         <TypeMenu at={draftType.at} current={route?.id === 'new/<type>' ? route.param : undefined}
           onClose={() => { setDraftType(null); noteApi.current?.placeFocus(); }}
-          onChoose={(ty) => { setDraftType(null); draftAs(ty.key); }} />
+          onChoose={(ty) => { setDraftType(null); noteApi.current?.toType(ty.key); }} />
       )}
       {dialog === 'newObject' && newPicker && (
         <NewObjectPicker types={newPicker.types.length ? newPicker.types : types} defaultKey={newPicker.defaultKey} at={newPicker.at} onClose={closeDialog}

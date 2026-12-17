@@ -87,28 +87,50 @@ pub(super) fn review_state(v: Option<&Value>) -> Option<&'static str> {
     }
 }
 
-/// `post` without the one header change that made `pre` into `mid`. Where the user changed that entry too, theirs stays.
-fn without_change(pre: &[u8], mid: &[u8], post: &[u8]) -> Vec<u8> {
-    let (Ok(pre), Ok(mid), Ok(text)) = (std::str::from_utf8(pre), std::str::from_utf8(mid), std::str::from_utf8(post)) else { return post.to_vec() };
-    let (a, b): (Vec<&str>, Vec<&str>) = (pre.split_inclusive('\n').collect(), mid.split_inclusive('\n').collect());
-    let mut out: Vec<&str> = text.split_inclusive('\n').collect();
+/// The key of a header line that starts a top-level entry; None for an item, an indented, blank or comment line.
+fn entry_key(line: &str) -> Option<String> {
+    if line.starts_with([' ', '\t', '#', '-']) {
+        return None;
+    }
+    line.split_once(':').map(|(k, _)| nfc(k.trim().trim_matches(['"', '\''])))
+}
+
+/// `post` without the one change of the entry `key` that made `pre` into `mid`. The entry goes back between two entries,
+/// and the result is used only if its header reads as `post`'s with `key` as in `pre`; else None (the user changed that
+/// entry too, or the header can't be read).
+fn without_change(pre: &[u8], mid: &[u8], post: &[u8], key: &str) -> Option<Vec<u8>> {
+    let (a, b): (Vec<&str>, Vec<&str>) = (std::str::from_utf8(pre).ok()?.split_inclusive('\n').collect(), std::str::from_utf8(mid).ok()?.split_inclusive('\n').collect());
+    let mut out: Vec<&str> = std::str::from_utf8(post).ok()?.split_inclusive('\n').collect();
+    let close_of = |l: &[&str]| l.iter().skip(1).position(|x| matches!(x.trim_end(), "---" | "...")).map(|i| i + 1);
+    let (close, close_a) = (close_of(&out)?, close_of(&a)?);
     let head = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
     let tail = a[head..].iter().rev().zip(b[head..].iter().rev()).take_while(|(x, y)| x == y).count();
     let (gone, added) = (&a[head..a.len() - tail], &b[head..b.len() - tail]);
-    let Some(close) = out.iter().skip(1).position(|l| matches!(l.trim_end(), "---" | "...")).map(|i| i + 1) else { return post.to_vec() };
     let at = if added.is_empty() {
-        // Back where it was: under the line above it, over the one below it, else last.
-        let line = |l: Option<&&str>| l.and_then(|l| out[..close].iter().position(|x| x == l));
-        let above = head.checked_sub(1).and_then(|i| line(b.get(i))).map(|i| i + 1);
-        above.or_else(|| line(b.get(head))).unwrap_or(close).max(1)
+        // Above the entry that followed it, else under the whole entry it followed, else last.
+        let line_of = |k: &str| out[1..close].iter().position(|l| entry_key(l).as_deref() == Some(k)).map(|i| i + 1);
+        let next = a[head + gone.len()..close_a.max(head + gone.len())].iter().find_map(|l| entry_key(l));
+        let before = a[1..head.max(1)].iter().rev().find_map(|l| entry_key(l));
+        let under = |i: usize| out[i + 1..close].iter().position(|l| entry_key(l).is_some()).map_or(close, |n| i + 1 + n);
+        next.and_then(|k| line_of(&k)).or_else(|| before.and_then(|k| line_of(&k)).map(under)).unwrap_or(close)
     } else {
-        match out[..close].windows(added.len()).position(|w| w == added) {
-            Some(i) => i,
-            None => return post.to_vec(),
-        }
+        out[..close].windows(added.len()).position(|w| w == added)?
     };
     out.splice(at..at + added.len(), gone.iter().copied());
-    out.concat().into_bytes()
+    let out = out.concat().into_bytes();
+    let header = |bytes: &[u8]| match extract(bytes, "x").attributes {
+        Some(Value::Object(m)) => Some(m.into_iter().map(|(k, v)| (nfc(&k), v)).collect::<std::collections::BTreeMap<_, _>>()),
+        _ => None,
+    };
+    let (was, mut want) = (header(pre)?, header(post)?);
+    if added.is_empty() && want.contains_key(&nfc(key)) {
+        return None;
+    }
+    match was.get(&nfc(key)) {
+        Some(v) => want.insert(nfc(key), v.clone()),
+        None => want.remove(&nfc(key)),
+    };
+    (header(&out)? == want).then_some(out)
 }
 
 impl Inner {
@@ -242,9 +264,21 @@ impl Inner {
             Ok(crate::Transformed::Bytes(b, _)) => b,
             _ => w.pre.clone(),
         };
-        if mid != w.post {
-            w.pre = without_change(&w.pre, &mid, &w.post);
-            w.pre_v = tegg_vault::FileVersion::of(&w.pre);
+        let key = f.ops.iter().find_map(|o| match o {
+            TextOp::RemoveKey { key } => Some(key.as_str()),
+            TextOp::PutReview { .. } => Some("review"),
+            _ => None,
+        });
+        if mid == w.post {
+            return;
+        }
+        match key.and_then(|k| without_change(&w.pre, &mid, &w.post, k)) {
+            Some(pre) => {
+                w.pre_v = tegg_vault::FileVersion::of(&pre);
+                w.pre = pre;
+            }
+            // Can't be taken back: the note stays as saved. A base no file has makes Undo and Cancel list it as skipped.
+            None => w.post_v = tegg_vault::FileVersion { size: u64::MAX, ..w.post_v.clone() },
         }
     }
 

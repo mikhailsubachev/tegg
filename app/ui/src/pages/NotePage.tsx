@@ -152,6 +152,8 @@ export type NotePageApi = {
   keepBoth: () => Promise<void>;
   /** 3D (R13): the `Change type` menu and `Edit properties`. */
   changeType: () => void;
+  /** Gives the object this type, as its `Change type…` menu does. */
+  toType: (key: string) => void;
   editProperties: () => void;
   /** D-247, D-255: put the focus where an opened note wants it (after navigation; App calls it instead of focusing
    *  the heading): a new note's title, else the start of the first editable body block, else the heading (D-130). */
@@ -332,6 +334,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   const live = useRef({ path, loaded, merge, deleted, daily, draft });
   live.current = { path, loaded, merge, deleted, daily, draft };
   /** D-522: still an unwritten draft (typing its title writes nothing until the commit). */
+  const changeTypeRef = useRef<(key: string) => Promise<void>>(async () => {});
   const isDraft = () => !!(live.current.draft && saver.current?.create);
   // 3D: the frontmatter in effect in the editor (saved or committed by the panel, §14.6), for the panel and the chip.
   const [head, setHead] = useState<string>('');
@@ -711,6 +714,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     mergeOpen: () => !!live.current.merge,
     keepBoth: () => keepBothRef.current(),
     changeType: () => chipApi.current?.open(),
+    toType: (key) => void changeTypeRef.current(key),
     editProperties: () => panelApi.current?.focusFirst(),
     placeFocus: () => { wantFocus.current = true; placeFocus.current(); },
     setWidth: (w) => chooseWidthRef.current(w),
@@ -1628,7 +1632,8 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   // property needs an answer, then the move. Templates and unsaved drafts keep the in-place change (D-829, D-520).
   const changeType = async (key: string) => {
     const p = live.current.path;
-    if (isDraft() && onDraftType) { onDraftType(key); return; } // FR-VLT-05 AC-4: the new type's own draft
+    // FR-VLT-05 AC-4: the new type's own draft; one with text (its first save failed) keeps it and only changes its type.
+    if (isDraft() && onDraftType && !edRef.current?.historyDepth()) { onDraftType(key); return; }
     if (isDraft() || p.startsWith('_templates/')) { commit((d) => setValue(d, 'type', key)); return; }
     const plan = await ipc.typeMovePlan([p], key).catch(() => null);
     if (!plan) { setMoveError(t('typeMove.failed')); return; } // never a silent in-place change (QA 4E-1)
@@ -1636,6 +1641,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     if (plan.needsDialog) setMapping({ plan: { rows: plan.rows, needsDialog: true }, names: {}, key, toName });
     else void startMove(key, toName, []);
   };
+  changeTypeRef.current = changeType;
   const startMove = async (key: string, toName: string, map: { from: string; to: string }[]) => {
     const p = live.current.path;
     const sv = saver.current;
