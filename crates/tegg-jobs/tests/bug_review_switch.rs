@@ -87,3 +87,94 @@ fn bug_v0191_fr_typ_12_ac9_retry_after_the_workflow_was_switched_back_writes_not
     assert_eq!(r, RetryOutcome::Skipped(SkipReason::Changed), "the workflow is off now");
     assert_eq!(read_text(&root, PORADA_T), before, "no review state in a type without the workflow");
 }
+
+const N: &str = "Nápady/Seznamy.md";
+fn note(header: &str, modified: &str, body: &str) -> String {
+    format!("---\nid: 01JB0T00000000000000RS0901\ntype: nápad\ntitle: Seznamy\n{}---\n{body}", header.replace("{M}", modified))
+}
+
+/// Nápad N with `text` is open with `live` in the editor, which saves it with the job's change and then `after`. Cancel
+/// before that save when `cancel`, else Undo. Answers what N then holds and whether it was listed as skipped.
+fn reversed(op: JobOp, text: &str, live: &str, after: impl Fn(String) -> String, cancel: bool) -> (String, bool) {
+    let sb = sandbox();
+    let root = types_vault(&sb);
+    write_raw(&root, N, text.as_bytes());
+    let core = ok!(open_core(&root, &sb.dirs, false), "open");
+    let (_, base) = ok!(core.read_note(N, std::time::SystemTime::now()), "read");
+    core.jobs().editor_open(N);
+    let events = core.events();
+    let job = ok!(core.jobs().start(op), "start");
+    ok!(confirm_when_asked(&core, job), "confirm");
+    let engine = ok!(NodeTransformer::from_repo(&repo_root()), "NodeTransformer");
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while Instant::now() < deadline {
+        if let Ok(CoreEvent::JobTransform { source, ops, live: true, .. }) = events.recv_timeout(Duration::from_millis(200)) {
+            if tegg_format::nfc(&source) == N {
+                let Ok(Transformed::Bytes(bytes, _)) = engine.transform(N, live.as_bytes(), &ops) else { panic!("setup: the op changes the text") };
+                if cancel {
+                    ok!(core.jobs().cancel(job), "cancel");
+                }
+                ok!(core.write_note(N, after(String::from_utf8(bytes).expect("setup: UTF-8")).as_bytes(), Some(&base)), "the editor saves");
+                break;
+            }
+        }
+    }
+    let mut report = some!(core.jobs().wait(job, Duration::from_secs(30)), "report");
+    core.jobs().editor_close(N);
+    if cancel {
+        assert_eq!(report.phase, Phase::Cancelled, "{report:?}");
+    } else {
+        assert_eq!(report.phase, Phase::Done, "{report:?}");
+        report = ok!(run_job(&core, JobOp::Undo { job }), "Undo").1;
+    }
+    let skipped = report.skipped.iter().any(|k| tegg_format::nfc(&k.path) == N);
+    (some!(read_text(&root, N), "the note"), skipped)
+}
+
+#[test]
+fn bug_v0191_fr_typ_12_ac8_undo_puts_the_review_entry_back_between_entries() {
+    // The editor's save also stamps `modified`.
+    for (name, header) in [
+        ("the line above occurs twice", "tags:\n  - b\n  - c\nautoři:\n  - b\nreview: unreviewed\nmodified: {M}\n"),
+        ("the last entry", "modified: {M}\nreview: unreviewed\n"),
+        ("the last entry under a list", "modified: {M}\ntags:\n  - a\nreview: unreviewed\n"),
+        ("under a text of several lines", "popis: |\n  a\n\n  b\n\nreview: unreviewed\nmodified: {M}\n"),
+        ("a quoted value", "tags:\n  - b\n  - c\nautoři:\n  - b\nreview: \"unreviewed\"\nmodified: {M}\n"),
+    ] {
+        for nl in ["\n", "\r\n"] {
+            for cancel in [false, true] {
+                let eol = |s: String| s.replace('\n', nl);
+                let (a, b) = (eol(note(header, "2026-10-02", "Text.\n")), eol(note(header, "2026-10-02", "Text.\nPsáno.\n")));
+                let (t, _) = reversed(switch("nápad", false), &a, &b, |s| s.replace("2026-10-02", "2026-12-17"), cancel);
+                assert_eq!(t, eol(note(header, "2026-12-17", "Text.\nPsáno.\n")), "{name}, cancel: {cancel}");
+            }
+        }
+    }
+}
+
+#[test]
+fn bug_v0191_fr_typ_12_ac8_undo_keeps_a_list_that_grew() {
+    let h = "tags:\n  - a\nreview: unreviewed\nmodified: {M}\n";
+    let grown = "tags:\n  - a\n  - b\nreview: unreviewed\nmodified: {M}\n";
+    let (t, _) = reversed(switch("nápad", false), &note(h, "1", "x\n"), &note(grown, "2", "x\n"), |s| s, false);
+    assert_eq!(t, note(grown, "2", "x\n"));
+}
+
+#[test]
+fn bug_v0191_fr_typ_12_ac8_a_state_set_meanwhile_stays_and_the_note_is_listed() {
+    let h = "modified: {M}\nreview: unreviewed\n";
+    let theirs = note("modified: {M}\nreview: reviewed\n", "2", "x\n");
+    for cancel in [false, true] {
+        let (t, skipped) = reversed(switch("nápad", false), &note(h, "1", "x\n"), &note(h, "2", "x\n"), |_| theirs.clone(), cancel);
+        assert_eq!(t, theirs, "no second review entry");
+        assert!(skipped, "listed as not restored");
+    }
+}
+
+#[test]
+fn bug_v0191_fr_typ_04_ac9_undo_of_a_value_removal_keeps_lists_apart_and_typed_text() {
+    let h = "tags:\n  - x\n  - y\nautoři:\n  - x\nhodnocení:\n  - x\nmodified: {M}\n";
+    let op = JobOp::ValueRemove { r#type: "nápad".into(), key: "hodnocení".into() };
+    let (t, _) = reversed(op, &note(h, "1", "x\n"), &note(h, "2", "x\nPsáno.\n"), |s| s, false);
+    assert_eq!(t, note(h, "2", "x\nPsáno.\n"));
+}
