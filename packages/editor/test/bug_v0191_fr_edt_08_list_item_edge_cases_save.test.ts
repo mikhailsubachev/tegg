@@ -207,6 +207,8 @@ test('bug_v0191_fr_edt_01_tight_text_after_a_finished_block_stays_editable', asy
     '- a\n  <!-- c -->\n  b\n- y\n',
     '- a\n  - b\n    ```\n    x\n    ```\n  c\n- y\n',
     '- a\n  > # h\n  c\n- y\n',
+    '- a\n  >\n  x\n- y\n',
+    '- a\n  - b\n  -\n  x\n- y\n',
   ]) {
     const ed = await open(FM + text)
     assert.deepEqual(ed.readonlyBlocks(), [], JSON.stringify(text))
@@ -245,4 +247,43 @@ test('bug_v0191_fr_fmt_07_crlf_items_without_text', async () => {
   const ed = await open(FM.replace(/\n/g, '\r\n') + text)
   replace(ed, 'B', '')
   assert.equal(await saved(ed, text), '* a\r\n*\r\n  > q\r\n* c\r\n')
+})
+
+for (const [name, text, nth, written] of [
+  ['an_indented_list', '  - [ ] _a_\n  - [ ] b\n', 1, '  - [ ] _a_\n  - [x] b\n'],
+  ['a_list_with_a_reference_link', '* [ ] a [**x**][r]\n* [ ]   b\n\n[r]: https://x.cz\n', 0, '* [x] a [**x**][r]\n* [ ]   b\n\n[r]: https://x.cz\n'],
+  ['a_list_with_a_box_in_code', '- [ ] _a_\n- ```\n  - [ ] z\n  ```\n', 0, '- [x] _a_\n- ```\n  - [ ] z\n  ```\n'],
+  ['items_on_one_line', '- - [ ] _a_\n*\n', 0, '- - [x] _a_\n*\n'],
+  ['a_list_with_a_link_named_x', '- [x](u) _b_\n- [ ] a\n', 0, '- [x](u) _b_\n- [x] a\n'],
+] as const) {
+  test(`bug_v0191_fr_syn_06_a_toggled_box_changes_one_character_in_${name}`, async () => {
+    const ed = await open(FM + text)
+    const at: number[] = []
+    ed.view.state.doc.descendants((n: any, p: number) => { if (n.attrs.checked === false) at.push(p) })
+    ed.view.dispatch(ed.view.state.tr.setNodeAttribute(at[nth], 'checked', true))
+    assert.equal(await saved(ed, text), written)
+  })
+}
+
+test('bug_v0191_fr_edt_08_a_mindmap_in_an_item_follows_its_title_line', async () => {
+  for (const [text, written] of [
+    ['- a\n  > [!mindmap]\n  > - x\n', '- a\n  > [!mindmap]\n  > - xx\n'],
+    ['> [!mindmap] M\n> - x\n', '> [!mindmap] M\n> - xx\n'],
+    ['> [!mindmap]\n>\n> 3. x\n', '> [!mindmap]\n>\n> 3. xx\n'],
+    ['> [!mindmap]\n> - a\n>\n>   3. x\n', '> [!mindmap]\n> - a\n>\n>   3. xx\n'],
+  ] as const) {
+    const ed = await open(FM + text)
+    replace(ed, 'x', 'xx')
+    assert.equal(await saved(ed, text), written)
+  }
+})
+
+test('bug_v0191_fr_cnv_03_a_nested_item_without_text_converts_in_the_editor', async () => {
+  const text = '- a\n  - b\n  -\n    > q\n'
+  const ed: any = await open(FM + text)
+  ed.editor.commands.setTextSelection(find(ed, 'q'))
+  const unit = ed.conversionUnit()
+  assert.ok(unit)
+  assert.notEqual(ed.commands.convertUnit(unit, 'T', { path: 'Pages/T.md', created: '', type: 'page', title: 'T' }), false)
+  assert.equal(await saved(ed, text), '- a\n  - b\n  - ![[T]]\n')
 })
