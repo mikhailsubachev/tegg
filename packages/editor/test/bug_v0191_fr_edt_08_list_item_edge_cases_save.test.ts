@@ -358,3 +358,34 @@ test('bug_v0191_fr_edt_08_an_indented_list_that_comes_under_a_list_gets_no_comme
   ed.view.dispatch(ed.view.state.tr.delete(p - 1, p + 2))
   assert.ok(!(await saved(ed, '')).includes('<!--'))
 })
+
+// The same, under anything that ends in a list, and in lists with uneven or blank lines.
+const gone = (ed: any, word: string) => { const p = find(ed, word); ed.view.dispatch(ed.view.state.tr.delete(p - 1, p + word.length + 1)) }
+for (const [name, text, edit, written] of [
+  ['under_a_mindmap_with_a_label', '**Mindmap**\n\n- a\n\nx\n\n  b\n', (ed: any) => gone(ed, 'x'), '**Mindmap**\n\n- a\n\nb\n'],
+  ['under_a_text_made_a_list', 'x\n\n  b\n', (ed: any) => { ed.editor.commands.setTextSelection(find(ed, 'x')); ed.editor.commands.toggleBulletList() }, '- x\n\nb\n'],
+  ['with_sub_items_and_uneven_lines', '  - a\n    - n\n - b\n', (ed: any) => replace(ed, 'a', 'aa'), '  - aa\n    - n\n  - b\n'],
+] as const) {
+  test(`bug_v0191_fr_edt_08_an_indented_block_${name}_saves`, async () => {
+    const ed = await open(FM + text)
+    edit(ed)
+    assert.equal(await saved(ed, text), written)
+  })
+}
+test('bug_v0191_fr_syn_06_blank_lines_of_an_indented_list_stay', async () => {
+  for (const [nl, text, written] of [
+    ['\r\n', '  - [ ] a\r\n\r\n  - [ ] b\r\n', '  - [x] a\r\n\r\n  - [ ] b\r\n'],
+    ['\n', '  - [ ] a\n  \n  - [ ] b\n', '  - [x] a\n  \n  - [ ] b\n'],
+    ['\n', '  - [ ] a\n \n  - [ ] b\n', '  - [x] a\n \n  - [ ] b\n'],
+  ] as const) {
+    const ed = await open(FM.replace(/\n/g, nl) + text)
+    let at = -1
+    ed.view.state.doc.descendants((n: any, q: number) => { if (n.attrs.checked === false && at < 0) at = q })
+    ed.view.dispatch(ed.view.state.tr.setNodeAttribute(at, 'checked', true))
+    assert.equal(await saved(ed, text), written)
+  }
+  const crlf = ' - a\r\n\r\n - b\r\n'
+  const ed = await open(FM.replace(/\n/g, '\r\n') + crlf)
+  replace(ed, 'a', 'aa')
+  assert.equal(await saved(ed, crlf), ' - aa\r\n\r\n - b\r\n')
+})
