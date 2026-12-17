@@ -95,6 +95,26 @@ test('bug_v0191_fr_edt_08_a_numbered_list_moved_under_text_saves', async () => {
   assert.equal(await saved(ed, text), '- a\n- b\n\n  3. x\n- c\n')
 })
 
+// Text right after a quote, a list or a table would read as part of it: a blank line goes between, and nowhere else.
+for (const [name, text, word, written] of [
+  ['a_quote', '- a\n  > q\n- c\n', 'q', '- a\n  > q\n\n  x\n- c\n'],
+  ['a_quote_in_an_item_without_text', '- > q\n- c\n', 'q', '-\n  > q\n\n  x\n- c\n'],
+  ['a_list', '- a\n  - b\n- c\n', 'b', '- a\n  - b\n\n  x\n- c\n'],
+  ['code', '- a\n  ```\n  q\n  ```\n- c\n', 'q', '- a\n  ```\n  q\n  ```\n  x\n- c\n'],
+] as const) {
+  test(`bug_v0191_fr_edt_08_text_after_${name}_in_an_item_saves`, async () => {
+    const ed = await open(FM + text)
+    const $at = ed.view.state.doc.resolve(find(ed, word))
+    const end = $at.after(3) // the block under the item's text
+    const x = ed.view.state.schema.nodes.paragraph.create(null, ed.view.state.schema.text('x'))
+    ed.view.dispatch(ed.view.state.tr.insert(end, x))
+    const out = await saved(ed, text)
+    assert.equal(out, written)
+    const again = await open(FM + out)
+    assert.deepEqual([again.view.state.doc.child(0).child(0).lastChild.textContent, again.readonlyBlocks()], ['x', []])
+  })
+}
+
 // The list's marker is what the file has, also when its first item has no text.
 for (const [name, text, written] of [
   ['star', '*\n* b\n* c\n', '* a\n* b\n* c\n'],
