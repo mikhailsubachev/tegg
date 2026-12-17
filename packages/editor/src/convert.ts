@@ -259,7 +259,8 @@ export function pmToBlock(json: JSONContent): RootContent {
         return { type: 'blockquote', children: [{ type: 'paragraph', children: kids.length ? [...line, { type: 'break' }, ...kids] : line }, ...(rest.map(pmToBlock) as BlockContent[])] }
       }
       const meta = attrs.calloutMeta === null || attrs.calloutMeta === undefined ? '' : `|${attrs.calloutMeta}`
-      const head: PhrasingContent = { type: 'text', value: `[!${attrs.calloutType ?? 'note'}${meta}]${attrs.fold ?? ''}` }
+      // Written as it is at any depth: escaped (`\[!note]`) it is a plain quote in Obsidian.
+      const head: PhrasingContent = { type: 'html', value: `[!${attrs.calloutType ?? 'note'}${meta}]${attrs.fold ?? ''}` }
       const titleKids = trimEdges(phrasing(title?.content ?? []))
       const first: PhrasingContent[] = [head]
       if (titleKids.length) first.push({ type: 'text', value: ' ' } as PhrasingContent, ...titleKids)
@@ -287,7 +288,7 @@ export function pmToBlock(json: JSONContent): RootContent {
           const kids = item.content ?? []
           // An empty checklist item: GFM writes no box without text, so the box is written verbatim (`- [ ]`); it reads
           // back as the same empty item (blockToPM above; bug_3c, FR-EDT-08).
-          if (checked !== null && kids[0]?.type === 'paragraph' && !kids[0].content?.length) {
+          if (checked !== null && kids[0]?.type === 'paragraph' && !trimEdges(phrasing(kids[0].content ?? [])).length) {
             return { type: 'listItem', checked: null, spread: !!item.attrs?.spread, children: [{ type: 'paragraph', children: [{ type: 'html', value: checked ? '[x]' : '[ ]' }] }, ...(kids.slice(1).map(pmToBlock) as BlockContent[])] }
           }
           return { type: 'listItem', checked, spread: !!item.attrs?.spread, children: kids.map(pmToBlock) as BlockContent[] }

@@ -52,11 +52,17 @@ const checkedOf = (text: string, i: ListItem): boolean | null => {
   return box ? box[1] !== ' ' : null
 }
 
+/** Where an item's unit starts: its line, or its marker when it opens on its parent's line (`- - C`). */
+const itemFrom = (text: string, item: ListItem) => {
+  const line = lineStartOf(text, start(item))
+  return /^[ \t]*$/.test(text.slice(line, start(item))) ? line : start(item)
+}
+
 /** The deepest list item containing `from…to`, with its depth (1 = top level), or null. */
 function deepestItem(text: string, list: List, from: number, to: number, depth = 1): { item: ListItem; depth: number } | null {
   for (const item of list.children) {
     // From the item's line start, so a unit (which starts there) gives itself back.
-    if (lineStartOf(text, start(item)) <= from && to <= end(item)) {
+    if (itemFrom(text, item) <= from && to <= end(item)) {
       for (const child of item.children) {
         if (child.type === 'list') {
           const inner = deepestItem(text, child, from, to, depth + 1)
@@ -82,7 +88,7 @@ export function conversionUnit(text: string, selFrom: number, selTo: number): Co
     const list = first.node as List
     const deep = deepestItem(text, list, from, to)
     if (deep && deep.depth > 1) {
-      return { kind: 'nested-item', from: lineStartOf(text, start(deep.item)), to: end(deep.item), count: 1, first: 'item', checked: checkedOf(text, deep.item) }
+      return { kind: 'nested-item', from: itemFrom(text, deep.item), to: end(deep.item), count: 1, first: 'item', checked: checkedOf(text, deep.item) }
     }
     const items = list.children.filter((i) => touches(start(i), end(i), from, to))
     if (items.length > 0) {
@@ -141,24 +147,32 @@ export function trailingTags(line: string): { rest: string; tags: string[] } {
   return { rest, tags }
 }
 
-/** The type of the first block of the item `raw`. */
-function firstOwnBlock(raw: string): string | null {
+/** The item `raw` opens with a line of text that can be a title: a paragraph, a heading or a quote (not a callout). */
+function hasFirstLine(raw: string): boolean {
   const list = markdownTree(raw).children[0]
-  return list?.type === 'list' ? (list.children[0]?.children[0]?.type ?? null) : 'paragraph'
+  const first = list?.type === 'list' ? list.children[0]?.children[0] : undefined
+  if (first?.type === 'blockquote') {
+    const line = raw.slice(start(first)).split('\n')[0]
+    return first.children.length > 0 && !/^>[ \t]?\[!/.test(line) && !calloutLabel(line)
+  }
+  return first?.type === 'paragraph' || first?.type === 'heading'
 }
 
 /** Lines of an item without its marker line's indent and marker; the rest de-indented by the content offset. */
 function itemParts(raw: string): { first: string; continuation: string[]; children: string[] } {
   const ls = lines(raw)
   const bare = BARE.exec(ls[0])
-  // An item without text of its own (`-`, `- [ ]`, `- > quote`, `- - a`): all it holds is under it, as written.
-  const own = bare ? null : firstOwnBlock(raw)
-  if (bare || own !== 'paragraph') {
+  // An item without text of its own (`-`, `- [ ]`, `- - a`, `-` over code): all it holds is under it, as written.
+  if (bare || !hasFirstLine(raw)) {
     const m = bare ?? MARKER.exec(ls[0])!
-    const offset = m[1].length + m[2].length + (m[3]?.length ?? 1)
+    // More than four spaces after the marker: one belongs to it, the rest is indented code.
+    const offset = m[1].length + m[2].length + (m[3] && m[3].length <= 4 ? m[3].length : 1)
     const under = ls.slice(1).map((l) => l.slice(Math.min(offset, l.length - l.trimStart().length)))
     // Its text can start on the next line.
-    if (bare && under[0]?.trim() && markdownTree(under.join('\n')).children[0]?.type === 'paragraph') return itemParts(`- ${under.join('\n').replace(/\n(?=.)/g, '\n  ')}`)
+    if (bare && under[0]?.trim()) {
+      const next = `- ${under.join('\n').replace(/\n(?=.)/g, '\n  ')}`
+      if (hasFirstLine(next)) return itemParts(next)
+    }
     const children = bare ? under : [ls[0].slice(offset), ...under]
     while (children.length > 0 && children[0].trim() === '') children.shift()
     return { first: '', continuation: [], children }
@@ -190,7 +204,8 @@ export function objectFromUnit(
     pieces = doc.blocks.filter((b) => b.range[0] >= unit.from && b.range[1] <= unit.to).map((b) => text.slice(lineStartOf(text, b.range[0]), b.range[1]))
   } else if (unit.kind === 'nested-item') {
     const raw = text.slice(unit.from, unit.to)
-    const indent = /^[ \t]*/.exec(raw)![0].length
+    // Its own indent, counted from its parent's line when it opens there (`- - C`).
+    const indent = unit.from - lineStartOf(text, unit.from) + /^[ \t]*/.exec(raw)![0].length
     pieces = [lines(raw).map((l) => l.slice(Math.min(indent, l.length - l.trimStart().length))).join('\n')]
   } else {
     const list = doc.blocks.find((b) => b.range[0] <= unit.from && unit.to <= b.range[1])!.node as List
@@ -268,7 +283,8 @@ export function replaceUnitWithEmbed(text: string, unit: ConvertUnit, target: st
   const eol = doc.eol
   const embed = `![[${target.normalize('NFC')}]]`
   if (unit.kind === 'nested-item') {
-    const m = MARKER.exec(text.slice(unit.from, unit.to))!
+    const raw = text.slice(unit.from, unit.to)
+    const m = MARKER.exec(raw) ?? BARE.exec(raw.split(/\r?\n/)[0])!
     const line = `${m[1]}${m[2]} ${embed}`
     return { text: text.slice(0, unit.from) + line + text.slice(unit.to), embedFrom: unit.from, embedTo: unit.from + line.length }
   }

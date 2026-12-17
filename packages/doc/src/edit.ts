@@ -4,7 +4,7 @@
 import { gfmToMarkdown } from 'mdast-util-gfm'
 import { toMarkdown, type Handle, type Join } from 'mdast-util-to-markdown'
 import { isMap, isScalar, parseDocument, Scalar, stringify } from 'yaml'
-import type { RootContent } from 'mdast'
+import type { Nodes, RootContent } from 'mdast'
 import { wikilinks, nameKey } from './links.js'
 import { mathToMarkdown } from 'mdast-util-math'
 import { inlineToMarkdown } from './inline.js'
@@ -62,13 +62,24 @@ const strongUnderscore: Handle = (node, _parent, state, info) => {
   return value
 }
 
+/** A line of text right under `node` would be read as part of it. */
+function takesNextLine(node: Nodes): boolean {
+  if (node.type === 'blockquote' || node.type === 'list' || node.type === 'listItem') {
+    const last = node.children.at(-1)
+    return !!last && (last.type === 'paragraph' || takesNextLine(last))
+  }
+  // These HTML blocks end on their own line; the others go on to a blank line.
+  if (node.type === 'html') return !/^<(?:!--|\?|![A-Za-z]|!\[CDATA\[|(?:script|pre|style|textarea)[\s>])/i.test(node.value)
+  return node.type === 'table'
+}
+
 /** The blank lines a list item needs between what it holds, also in a tight list. Others are left to its `spread`. */
 const inItem: Join = (left, right, parent) => {
   if (parent.type !== 'listItem') return undefined
   // After a bare marker a blank line would end the item.
   if (left === parent.children[0] && left.type === 'paragraph' && !left.children.length) return 0
   // Text right under these would read as part of them (lazy continuation, a table's next row).
-  if (right.type === 'paragraph' && ['blockquote', 'list', 'table', 'html'].includes(left.type)) return 1
+  if (right.type === 'paragraph' && takesNextLine(left)) return 1
   // A numbered list that doesn't start at 1 would read as more text.
   if (left.type === 'paragraph' && right.type === 'list' && right.ordered && (right.start ?? 1) !== 1) return 1
   return undefined

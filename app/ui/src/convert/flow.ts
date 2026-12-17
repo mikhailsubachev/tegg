@@ -111,7 +111,9 @@ export async function convert(host: ConvertHost, unit: ConvertUnit | null, title
   const record: ConversionRecord = { path: made.path, created: made.text, type: key, title };
   if (unit) {
     const moved = !host.ed.view.state.selection.eq(startSel);
-    if (host.ed.commands.convertUnit(unit, target, record, { keepSelection: moved }) === false) {
+    let placed = false;
+    try { placed = host.ed.commands.convertUnit(unit, target, record, { keepSelection: moved }) !== false; } catch { /* as below: never an object without its place in the source */ }
+    if (!placed) {
       // D-689: the blocks changed while the object was created: the new file goes, nothing in the source changed.
       if (await dropNew(made.path, made.text, title)) pushAlert(t('convert.failed', { title }));
       return false;

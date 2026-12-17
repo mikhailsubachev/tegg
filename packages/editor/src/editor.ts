@@ -843,9 +843,9 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     const b = map.at[k]
     if (!b) return null
     if (b.node.type !== 'list' || $p.depth < 2) return b.range[0]
-    // The deepest list item around the position, as the file has it.
-    let d = $p.depth
-    while (d > 1 && $p.node(d).type.name !== 'listItem') d--
+    // The deepest list item around the position that only lists hold (not one in a quote), as the file has it.
+    let d = 1
+    for (let k = 2; k <= $p.depth && /^(listItem|.*List)$/.test($p.node(k).type.name); k++) if ($p.node(k).type.name === 'listItem') d = k
     if (d < 2) return b.range[0]
     const list = $p.node(1)
     const src = list.attrs.srcIndex as number | null

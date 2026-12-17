@@ -274,7 +274,7 @@ function writableJSON(node: PMNode, original: PMNode | null): { json: Placed; ch
   let found = false
   // An item with no box whose first child is an empty paragraph; what it holds after that paragraph (a deeper list)
   // takes its place in the file, so no text is lost (its children read one level up until the item has text).
-  const emptyHead = (j: JSONContent) => j.type === 'listItem' && (j.attrs?.checked ?? null) === null && j.content?.[0]?.type === 'paragraph' && !j.content[0].content?.length
+  const emptyHead = (j: JSONContent) => j.type === 'listItem' && (j.attrs?.checked ?? null) === null && isEmptyLine(j.content?.[0])
   const strip = (j: JSONContent): JSONContent => {
     if (!j.content || untouched.has(JSON.stringify(j))) return j
     const full = { ...j, content: j.content.map(strip) }
@@ -363,7 +363,12 @@ function checkboxPatch(original: PMNode, node: PMNode, raw: string): string | nu
     out += raw.slice(at, pos) + (after[i] ? 'x' : ' ')
     at = pos + 1
   })
-  return (out + raw.slice(at)).replace(/\r\n/g, '\n')
+  const text = (out + raw.slice(at)).replace(/\r\n/g, '\n')
+  // Box-like text in code can stand for a box the pattern missed: then the list is written by its items.
+  const back = parse(text)
+  if (back.blocks.length !== 1) return null
+  const got = node.type.schema.nodeFromJSON(blockToPM(back.blocks[0].node, back.text))
+  return JSON.stringify(comparable(got.toJSON())) === JSON.stringify(comparable(node.toJSON())) ? text : null
 }
 
 /**

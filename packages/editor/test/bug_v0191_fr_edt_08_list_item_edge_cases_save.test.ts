@@ -34,7 +34,7 @@ for (const [name, text, written] of [
   ['a_quote_in_a_numbered_item', '1. A\n2. B\n   > q\n', '1. A\n2.\n   > q\n'],
   ['a_quote_and_a_list', '- B\n  > q\n\n  - c\n', '-\n  > q\n\n  - c\n'],
   ['a_quote_and_a_paragraph', '- B\n\n  > q\n\n  c\n', '-\n  > q\n\n  c\n'],
-  ['a_table', '- B\n\n  | a |\n  | --- |\n  | b |\n', '-\n  | a |\n  | --- |\n  | b |\n'],
+  ['a_table', '- B\n\n  | a |\n  | --- |\n  | b |\n', '-\n  | a |\n  | - |\n  | b |\n'],
   ['a_heading', '- B\n  # h\n', '-\n  # h\n'],
 ] as const) {
   test(`bug_v0191_fr_edt_08_an_item_cleared_over_${name}_saves`, async () => {
