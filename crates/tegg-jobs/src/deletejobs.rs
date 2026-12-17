@@ -112,7 +112,10 @@ fn without_change(pre: &[u8], mid: &[u8], post: &[u8], key: &str) -> Option<Vec<
         let next = a[head + gone.len()..close_a.max(head + gone.len())].iter().find_map(|l| entry_key(l));
         let before = a[1..head.max(1)].iter().rev().find_map(|l| entry_key(l));
         let under = |i: usize| out[i + 1..close].iter().position(|l| entry_key(l).is_some()).map_or(close, |n| i + 1 + n);
-        next.and_then(|k| line_of(&k)).or_else(|| before.and_then(|k| line_of(&k)).map(under)).unwrap_or(close)
+        // Comments between the two belong to the following entry.
+        let notes = a[head + gone.len()..].iter().take_while(|l| l.starts_with('#')).count();
+        let over = |i: usize| i - out[1..i].iter().rev().take(notes).take_while(|l| l.starts_with('#')).count();
+        next.and_then(|k| line_of(&k)).map(over).or_else(|| before.and_then(|k| line_of(&k)).map(under)).unwrap_or(close)
     } else {
         out[..close].windows(added.len()).position(|w| w == added)?
     };

@@ -11,7 +11,7 @@ import { Embed } from '../embeds/Embed';
 import { restampDraft } from '../daily/stamp';
 import { noteReady } from '../readiness';
 import { localIso } from '../zone';
-import { fixDailyTitle, parse, parseDate, setAttribute, setValue, transform, type TextOp } from '@tegg/doc';
+import { fixDailyTitle, parse, parseDate, removeAttribute, setAttribute, setValue, transform, type TextOp } from '@tegg/doc';
 import { lastJobOf, moveNotes, onMoved, onRewritten, redoLast, renameNote, undoLast, undoMove } from '../jobs/jobs';
 import { ChangeTypeDialog, type TypeMovePlanDto } from '../types/ChangeTypeDialog';
 import { registerLive } from '../jobs/bridge';
@@ -1634,7 +1634,17 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     const p = live.current.path;
     // FR-VLT-05 AC-4: the new type's own draft; one with text (its first save failed) keeps it and only changes its type.
     if (isDraft() && onDraftType && !edRef.current?.historyDepth()) { onDraftType(key); return; }
-    if (isDraft() || p.startsWith('_templates/')) { commit((d) => setValue(d, 'type', key)); return; }
+    if (isDraft()) {
+      // D-3341: its review state follows the type, as in a type move.
+      const reviews = types.find((x) => x.key === key)?.review;
+      commit((d) => {
+        const next = parse(setValue(d, 'type', key));
+        const has = (next.frontmatter?.data as Record<string, unknown> | undefined)?.review !== undefined;
+        return reviews === 'off' ? (has ? removeAttribute(next, 'review') : next.text) : has ? next.text : setValue(next, 'review', 'unreviewed');
+      });
+      return;
+    }
+    if (p.startsWith('_templates/')) { commit((d) => setValue(d, 'type', key)); return; }
     const plan = await ipc.typeMovePlan([p], key).catch(() => null);
     if (!plan) { setMoveError(t('typeMove.failed')); return; } // never a silent in-place change (QA 4E-1)
     const toName = types.find((x) => x.key === key)?.name ?? key;
