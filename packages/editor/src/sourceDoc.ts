@@ -163,19 +163,23 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       for (const it of hrs) it.base = it.text = '***'
     }
     const blankAroundChanged = attempt !== 'gaps' && attempt !== 'map label'
-    let out = prefix
-    if (items.length && prefix && !prefix.endsWith('\n')) out += eol // e.g. frontmatter-only files
+    // The first block's indent stands before its range. A list takes its indent along when it moves: its other items have
+    // it too, and would read as nested under the first without it.
+    const lead = (it: Item | undefined) => (it && it.src !== null && ((it === items[0] && it.src === 0) || /List$/.test(it.node.type.name)) ? indentAt(doc.text, doc.blocks[it.src].range[0]) : '')
+    let out = first && items.length ? prefix.slice(0, prefix.length - indentAt(prefix, prefix.length).length) : prefix
+    if (items.length && out && !out.endsWith('\n')) out += eol // e.g. frontmatter-only files
+    out += lead(items[0])
     items.forEach((it, k) => {
       if (k > 0) {
         const prev = items[k - 1]
         const consecutive = prev.src !== null && it.src !== null && (it.src === prev.src + 1 || (it.src === prev.src + 2 && loaded.hidden.has(prev.src + 1)))
-        let gap = consecutive ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol
-        if (blankAroundChanged && (!it.unchanged || !prev.unchanged) && !/\n[ \t]*\r?\n/.test(gap)) gap = eol + eol
+        let gap = consecutive ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + lead(it)
+        if (blankAroundChanged && (!it.unchanged || !prev.unchanged) && !/\n[ \t]*\r?\n/.test(gap)) gap = eol + eol + lead(it)
         const sameLists = prev.node.type.name === it.node.type.name && /List$/.test(it.node.type.name) && listMarker(prev.text) === listMarker(it.text)
         // Two indented code blocks in a row would also merge into one.
         const indentedPair = /^( {4}|\t)/.test(prev.text) && /^[ \t]/.test(it.text)
-        if (attempt === 'end-list comment' && !consecutive && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists)) || indentedPair)) {
-          gap = eol + eol + END_LIST + eol + eol
+        if (attempt === 'end-list comment' && !consecutive && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists || lead(it) !== '')) || indentedPair)) {
+          gap = eol + eol + END_LIST + eol + eol + lead(it)
         }
         out += gap
       }

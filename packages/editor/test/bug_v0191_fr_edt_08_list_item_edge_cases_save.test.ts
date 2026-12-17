@@ -287,3 +287,17 @@ test('bug_v0191_fr_cnv_03_a_nested_item_without_text_converts_in_the_editor', as
   assert.notEqual(ed.commands.convertUnit(unit, 'T', { path: 'Pages/T.md', created: '', type: 'page', title: 'T' }), false)
   assert.equal(await saved(ed, text), '- a\n  - b\n  - ![[T]]\n')
 })
+
+test('bug_v0191_fr_edt_08_a_block_with_an_indent_keeps_it', async () => {
+  for (const [head, text, typed, written] of [
+    [FM, '  - a\n  - b\n\nx\n', false, '  - a\n  - bb\n\nx\n'],
+    ['', '  - a\n  - b\n\nx\n', false, '  - a\n  - bb\n\nx\n'],
+    [FM, ' b\n\nx\n', false, ' bb\n\nx\n'],
+    [FM, '  - a\n  - c\n\nb\n', true, 'y\n\n  - a\n  - c\n\nb\n'],
+  ] as const) {
+    const ed = await open(head + text)
+    if (typed) ed.view.dispatch(ed.view.state.tr.insert(0, ed.view.state.schema.nodes.paragraph.create(null, ed.view.state.schema.text('y'))))
+    else replace(ed, 'b', 'bb')
+    assert.equal(await saved(ed, text), written)
+  }
+})
