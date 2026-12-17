@@ -147,8 +147,14 @@ export function trailingTags(line: string): { rest: string; tags: string[] } {
   return { rest, tags }
 }
 
-/** A quote that opens with a line of text, which can be a title: not with code or a table. */
-const opensWithText = (q: Nodes | undefined) => q?.type === 'blockquote' && /^(?:paragraph|heading|list)$/.test(q.children[0]?.type ?? '')
+/** A quote whose first line is text, also in a list or a quote in it, and so can be a title: not code or a table. */
+function opensWithText(q: Nodes | undefined): boolean {
+  let n = q
+  while (n && (n.type === 'blockquote' || n.type === 'list' || n.type === 'listItem')) n = n.children[0]
+  return q?.type === 'blockquote' && (n?.type === 'paragraph' || n?.type === 'heading')
+}
+/** The heading is written `# …`, not with an underline. */
+const HASHES = /^[ \t]*#{1,6}(?:[ \t]|$)/m
 
 /** The first block of the item `raw` when it opens with a line that can be a title: a paragraph, a heading or a quote
  *  (not a callout). */
@@ -183,7 +189,7 @@ function itemParts(raw: string): { first: string; continuation: string[]; childr
     return { first: '', continuation: [], children }
   }
   // An underlined heading (`Title` over `---`): its underline goes with it.
-  if (text.type === 'heading' && raw[start(text)] !== '#') ls.splice(raw.slice(0, end(text)).split('\n').length - 1, 1)
+  if (text.type === 'heading' && !HASHES.test(raw.slice(start(text)).split('\n')[0])) ls.splice(raw.slice(0, end(text)).split('\n').length - 1, 1)
   const m = MARKER.exec(ls[0])!
   const offset = m[1].length + m[2].length + m[3].length
   const strip = (l: string) => l.slice(Math.min(offset, l.length - l.trimStart().length))
@@ -229,9 +235,9 @@ export function objectFromUnit(
       break
     }
     case 'heading':
-      firstLine = lines(head)[0].replace(/^#{1,6}[ \t]*/, '').replace(/[ \t]+#+[ \t]*$/, '')
+      firstLine = HASHES.test(lines(head)[0]) ? lines(head)[0].replace(/^[ \t]*#{1,6}[ \t]*/, '').replace(/[ \t]+#+[ \t]*$/, '') : lines(head)[0]
       // An underlined heading can have more lines; the underline goes with the title.
-      if (!/^[ \t]*#/.test(head)) rest = lines(head).slice(1, -1).length ? [lines(head).slice(1, -1).join('\n')] : []
+      if (!HASHES.test(lines(head)[0])) rest = lines(head).slice(1, -1).length ? [lines(head).slice(1, -1).join('\n')] : []
       break
     case 'item': {
       // A whole list as a block (D-528): its first item is the head, the other items follow as written.

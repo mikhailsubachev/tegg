@@ -127,11 +127,11 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     const patched = bodiesOnly ? queryBodyPatch(original!, node, srcRaw!) : null
     if (bodiesOnly && patched === null) throw new VerifyError(QUERY_PATCH_FAILED)
     const boxed = !isRaw && patched === null && srcRaw !== undefined ? checkboxPatch(original!, node, doc.blocks[src!]) : null
-    const sourcePatch = boxed !== null ? (flat === null ? boxed : dedent(boxed, ind)) : !isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null
+    const sourcePatch = boxed !== null ? boxed : !isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null
     // Bug AND-3: a changed list keeps its unchanged items' bytes (and with them its spacing). Issue #173: so does each
     // half of a split list, the second half too, though the first half already took its `srcIndex`.
     const origin = src !== null && src < originals.length ? originals[src] : null
-    const listKept = origin && !isRaw && patched === null && !sourcePatch ? listItemPatch(origin, node, raw!) : null
+    const listKept = origin && !(ind && flat === null) && !isRaw && patched === null && !sourcePatch ? listItemPatch(origin, node, raw!) : null
     if (listKept) node = listKept.node
     const labelled = !isRaw && patched === null && holdsLabel(node) ? labelPatch(original, node, srcRaw) : null
     if (labelled) node = labelled.node
@@ -142,7 +142,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     // an NFD embed line stays NFD when duplicated (AP-336, FR-FMT-07 AC-15). A query-fence patch keeps the container's
     // bytes too (its new lines come from `withUsage` in NFC, D-1885). Rendered blocks are written in NFC.
     const written = isRaw || patched !== null ? fitEol(md, eol) : kept !== null ? fitEol(kept, eol) : fit(md, eol)
-    items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw, asIs: isRaw || (ind !== '' && flat === null && (patched !== null || !!sourcePatch || kept !== null)) })
+    items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw, asIs: isRaw || boxed !== null || (ind !== '' && flat === null && (patched !== null || !!sourcePatch || kept !== null)) })
   })
 
   const changedBlocks = items.filter((i) => !i.unchanged).length
@@ -151,9 +151,12 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
   if (nothingChanged && !opts.forceVerifyFailure) return { text: doc.text, changed: false, changedBlocks: 0 }
 
   // Separators: keep the original gap between consecutive original blocks; otherwise a blank line. If verification
-  // fails, escalate: 1. blank lines around every changed block; 2. give one of two adjacent same-marker lists another
+  // fails, escalate: 1. blank lines around every changed block, then changed blocks and their neighbours without an indent
+  // (under a list it would put them in its last item); 2. give one of two adjacent same-marker lists another
   // marker (D-67); 3. an `<!-- -->` line after a list that is newly followed by an indented block (D-67).
-  for (const attempt of ['gaps', 'map label', 'blank lines', 'list markers', 'end-list comment', 'divider style'] as const) {
+  // A block's indent stands before its range; it goes where the block goes, as its other lines have it too.
+  const lead = (it: Item) => (it.src !== null ? indentAt(doc.text, doc.blocks[it.src].range[0]) : '')
+  for (const attempt of ['gaps', 'map label', 'blank lines', 'no indents', 'list markers', 'end-list comment', 'divider style'] as const) {
     // A bold `Mindmap` that came to stand above a list (typed, or what was between them deleted) would read as a map.
     if (attempt === 'map label') {
       const like = items.filter((it, k) => it.node.type.name === 'paragraph' && mapLabel(it.text) !== null && /List$/.test(items[k + 1]?.node.type.name ?? ''))
@@ -167,21 +170,20 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       if (!hrs.length) continue
       for (const it of hrs) it.base = it.text = '***'
     }
+    if (attempt === 'no indents' && !items.some((it) => lead(it) !== '')) continue
+    const flatten = !['gaps', 'map label', 'blank lines'].includes(attempt)
     const blankAroundChanged = attempt !== 'gaps' && attempt !== 'map label'
-    // A block's indent stands before its range; it goes where the block goes, as its other lines have it too.
-    const lead = (it: Item) => (it.src !== null ? indentAt(doc.text, doc.blocks[it.src].range[0]) : '')
     let out = first && items.length ? prefix.slice(0, prefix.length - indentAt(prefix, prefix.length).length) : prefix
     if (items.length && out && out !== '\ufeff' && !out.endsWith('\n')) out += eol // e.g. frontmatter-only files
     if (items.length) out += lead(items[0])
     items.forEach((it, k) => {
       if (k > 0) {
         const prev = items[k - 1]
-        // Right under a list an indent would put the block in the last item: there it goes without one.
         const consecutive = prev.src !== null && it.src !== null && (it.src === prev.src + 1 || (it.src === prev.src + 2 && loaded.hidden.has(prev.src + 1)))
-        const flat = !consecutive && /List$/.test(prev.node.type.name) && lead(it) ? (it.asIs ? dedent(it.base, lead(it)) : it.base) : null
+        const flat = flatten && lead(it) && !(consecutive && prev.unchanged && it.unchanged) ? (it.asIs ? dedent(it.base, lead(it)) : it.base) : null
         const indent = flat === null ? lead(it) : ''
         if (it.asIs || flat !== null) it.text = flat ?? it.base
-        let gap = consecutive ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
+        let gap = consecutive && flat === null ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
         if (blankAroundChanged && (!it.unchanged || !prev.unchanged) && !/\n[ \t]*\r?\n/.test(gap)) gap = eol + eol + indent
         const sameLists = prev.node.type.name === it.node.type.name && /List$/.test(it.node.type.name) && listMarker(prev.text) === listMarker(it.text)
         // Two indented code blocks in a row would also merge into one.
@@ -346,15 +348,16 @@ function indentAt(text: string, start: number): string {
   return /^[ \t]*$/.test(indent) ? indent : ''
 }
 
-/** `text` without the indent every line after the first has, or null when one has less. */
+/** `text` without the indent every line after the first has, or null when a line has less (`indentContinuation` couldn't
+ *  give it back). A blank line has none; one of a few spaces is a line too. */
 function dedent(text: string, indent: string): string | null {
   const ls = text.split('\n')
-  if (ls.some((l, k) => k > 0 && l.trim() !== '' && !l.startsWith(indent))) return null
+  if (ls.some((l, k) => k > 0 && l !== '' && l !== '\r' && (!l.startsWith(indent) || l === indent || l === indent + '\r'))) return null
   return ls.map((l, k) => (k > 0 && l.startsWith(indent) ? l.slice(indent.length) : l)).join('\n')
 }
 
 function indentContinuation(md: string, indent: string): string {
-  return indent ? md.split('\n').map((l, k) => (k === 0 || l === '' ? l : indent + l)).join('\n') : md
+  return indent ? md.split('\n').map((l, k) => (k === 0 || l === '' || l === '\r' ? l : indent + l)).join('\n') : md
 }
 
 /** The box of the item that starts here. */
