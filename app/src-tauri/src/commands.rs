@@ -21,7 +21,7 @@ pub const DESKTOP: &[&str] = &[
     "index_versions", "trash_list", "object_trash", "trash_restore", "trash_delete", "trash_empty", "media_add",
     "media_add_paths", "media_pick", "media_open", "media_reveal", "capture_media_add", "tag_objects",
     "index_tagged_objects", "tag_usage", "tag_new_path", "tag_rename", "tag_delete", "convert_check", "convert_dismiss", "vault_convert", "type_move_plan", "type_move",
-    "folder_move_preview", "tidy_now", "jobs_ready", "value_remove_start", "type_delete_start", "merge_start",
+    "folder_move_preview", "tidy_now", "jobs_ready", "value_remove_start", "review_switch_start", "type_delete_start", "merge_start",
     "job_plan", "backup_reveal", "graph_neighbourhood", "graph_among", "pins_get",
     "pins_apply", "index_related", "type_card_example", "queries_list", "query_get", "query_run", "query_apply", "query_revert",
     "query_create", "query_duplicate", "query_rename", "query_trash", "query_restore", "query_usages",

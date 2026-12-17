@@ -905,6 +905,11 @@ export const en: Catalog = {
   'job.valueRemove.skipped': { one: '· {count} not changed (changed meanwhile)', other: '· {count} not changed (changed meanwhile)' }, // D-844
   'job.valueRemove.leftAsWritten': { one: '· {count} left as written (a value other properties use)', other: '· {count} left as written (a value other properties use)' }, // D-858, D-859
   'job.delete.failed': "Couldn't delete {name}. Nothing was changed.", // D-857, D-859
+  // ms4-jobs §15.5 (FR-TYP-12 AC-8).
+  'job.reviewSwitch.runningOn': 'Marking {plural} as Reviewed · {done} of {n}',
+  'job.reviewSwitch.runningOff': 'Removing the review state from {plural} · {done} of {n}',
+  'job.reviewSwitch.doneOn': { one: 'Review turned on · {count} note marked Reviewed', other: 'Review turned on · {count} notes marked Reviewed' },
+  'job.reviewSwitch.doneOff': { one: 'Review turned off · removed from {count} note', other: 'Review turned off · removed from {count} notes' },
   'job.typeDelete.running': 'Deleting {name} · {done} of {n}',
   'job.typeDelete.done': 'Deleted {name} · {n} {plural} in the trash',
   'job.typeDelete.keptType': { one: '{count} object was not changed, so the type was kept.', other: '{count} objects were not changed, so the type was kept.' }, // D-815
@@ -922,6 +927,7 @@ export const en: Catalog = {
   'cmd.undoMove': 'Undo move',
   'cmd.undoValueRemove': 'Undo delete property', // R100 (ms4-jobs §14.9.4)
   'cmd.undoTypeDelete': 'Undo delete type',
+  'cmd.undoReviewSwitch': 'Undo review workflow change', // ms4-jobs §15.5
   'cmd.undoRename': 'Undo rename',
   'cmd.showNotUpdated': 'Show notes not updated', // D-737
   'search.typo': 'similar spelling',
@@ -1332,6 +1338,14 @@ export const en: Catalog = {
   'newType.create': 'Create',
   'newType.cancel': 'Cancel',
   'newType.exists': 'A type with this name already exists',
+  // FR-TYP-12 AC-7 (D-3340).
+  'reviewSwitch.onTitle': 'Turn on review for {plural}?',
+  'reviewSwitch.offTitle': 'Turn off review for {plural}?',
+  'reviewSwitch.on': 'Marks {n} {plural} as Reviewed. New ones start as Unreviewed and show in the Inbox.',
+  'reviewSwitch.off': 'Removes the review state from {n} {plural}.',
+  'reviewSwitch.backup': 'A backup is made first.',
+  'reviewSwitch.turnOn': 'Turn on',
+  'reviewSwitch.turnOff': 'Turn off',
   'delProp.title': 'Delete property "{name}"?',
   // R99 D (D-807, D-845): the counts are the core's plan; the `; <m> …` clause only when m > 0.
   'delProp.removes': 'Removes the {key} line from {n} {plural}.',
@@ -1941,6 +1955,8 @@ export const en: Catalog = {
   'backups.label.folderMove': 'Move {plural} to {folder}',
   'backups.label.tidy': 'Tidy folders',
   'backups.label.valueRemove': 'Delete property {name}', // ms4-jobs §14.9.1
+  'backups.label.reviewOn': 'Turn on review for {plural}', // ms4-jobs §15.1
+  'backups.label.reviewOff': 'Turn off review for {plural}',
   'backups.label.typeDelete': 'Delete type {name}',
   'backups.label.vaultConvert': 'Convert notes to standard Markdown',
   'backups.label.import': 'Import · {space}', // v1-import §9.3, D-1566 (5)

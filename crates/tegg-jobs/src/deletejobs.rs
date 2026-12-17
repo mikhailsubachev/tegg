@@ -1,5 +1,6 @@
 //! Slice 4E-2 (docs/contracts/ms4-jobs.md §14.9): the `value-remove` job (delete a property and its values, D-807,
-//! D-814) and the `type-delete` job (delete a type with its objects, D-809, D-815).
+//! D-814) and the `type-delete` job (delete a type with its objects, D-809, D-815). Also §15: the `review-switch` job (a
+//! type's review workflow turned on or off with its objects, D-3338…D-3340), which writes as `value-remove` does.
 
 use serde_json::{json, Value};
 use tegg_format::{extract, nfc};
@@ -31,6 +32,25 @@ pub(super) fn check_value_remove(host: &dyn Host, r#type: &str, key: &str) -> Re
     Ok(JobKind::ValueRemove)
 }
 
+/// §15.1: the refusals of `review-switch`.
+pub(super) fn check_review_switch(host: &dyn Host, r#type: &str, on: bool) -> Result<JobKind, JobError> {
+    if !host.defined_types().iter().any(|t| nfc(t) == nfc(r#type)) {
+        return Err(JobError::UnknownType);
+    }
+    let bytes = match host.read(&type_path(r#type)) {
+        Ok((b, _)) => Some(b),
+        Err(_) => tegg_schema::builtin(&nfc(r#type)).map(|t| t.as_bytes().to_vec()),
+    };
+    if let Some(b) = bytes {
+        let text = String::from_utf8(b).map_err(|_| JobError::Core("the type file isn't UTF-8".into()))?;
+        tegg_schema::patch(&nfc(r#type), &text, &[tegg_schema::TypeOp::SetReview(on)], &tegg_schema::PatchContext { others: &[] }).map_err(|e| match e {
+            tegg_schema::SchemaError::ReviewLocked => JobError::ReviewLocked, // FR-TYP-12 AC-2
+            _ => JobError::Core(format!("{}: it can't be edited", type_path(r#type))),
+        })?;
+    }
+    Ok(JobKind::ReviewSwitch)
+}
+
 /// §14.9.1 (D-853): the refusals of `type-delete` (FR-TYP-06 AC-1: system types; no definition).
 pub(super) fn check_type_delete(host: &dyn Host, r#type: &str) -> Result<JobKind, JobError> {
     if host.is_system_type(&nfc(r#type)) {
@@ -55,6 +75,15 @@ fn has_value(v: Option<&Value>) -> Option<bool> {
         Value::String(s) => Some(!s.trim().is_empty()),
         Value::Array(a) => Some(!a.is_empty()),
         _ => Some(true),
+    }
+}
+
+/// A `review` value that is exactly one of the two states (trimmed).
+pub(super) fn review_state(v: Option<&Value>) -> Option<&'static str> {
+    match v?.as_str()?.trim() {
+        "reviewed" => Some("reviewed"),
+        "unreviewed" => Some("unreviewed"),
+        _ => None,
     }
 }
 
@@ -86,9 +115,48 @@ impl Inner {
         JobPlan { job: id, kind: JobKind::ValueRemove, files, renames: Vec::new(), creates: Vec::new(), trashes: Vec::new(), counts: PlanCounts { files: n, links: 0, empty, ..Default::default() }, warnings: Vec::new() }
     }
 
+    /// §15.3: on: every object with a valid header that isn't `reviewed` yet gets `put-review`; off: every one with a
+    /// `review` entry gets `remove-key`. Nothing when the type already has the state (FR-TYP-12 AC-11).
+    pub(super) fn plan_review_switch(&self, id: JobId, run: &mut Run, r#type: &str, on: bool) -> JobPlan {
+        let host = self.host();
+        let mut files = Vec::new();
+        if host.reviews(r#type) != on {
+            let mut objects = host.objects_of(r#type);
+            objects.sort();
+            for p in objects.into_iter().map(|p| nfc(&p)) {
+                if p.starts_with("_templates/") || p.starts_with(".trash/") {
+                    continue;
+                }
+                let Ok((bytes, version)) = host.read(&p) else { continue };
+                let Some(Value::Object(attrs)) = extract(&bytes, &stem_of(&p)).attributes else { continue };
+                let op = match (on, attrs.get("review")) {
+                    (true, v) if review_state(v) != Some("reviewed") => TextOp::PutReview { value: "reviewed".into() },
+                    (false, Some(_)) => TextOp::RemoveKey { key: "review".into() },
+                    _ => continue,
+                };
+                files.push(PlannedFile { path: p, version, ops: vec![op] });
+            }
+        }
+        let tp = type_path(r#type);
+        run.type_base = host.read(&tp).ok().map(|(_, v)| (tp, v));
+        let n = files.len();
+        JobPlan { job: id, kind: JobKind::ReviewSwitch, files, renames: Vec::new(), creates: Vec::new(), trashes: Vec::new(), counts: PlanCounts { files: n, links: 0, ..Default::default() }, warnings: Vec::new() }
+    }
+
+    pub(super) fn write_review_switch(&self, run: &mut Run, plan: &JobPlan, r#type: &str, on: bool) -> Result<bool, String> {
+        if plan.files.is_empty() && self.host().reviews(r#type) == on {
+            return Ok(true); // FR-TYP-12 AC-11
+        }
+        self.write_then_type_file(run, plan, r#type, |host, base| host.set_review(r#type, on, base))
+    }
+
+    pub(super) fn write_value_remove(&self, run: &mut Run, plan: &JobPlan, r#type: &str, key_: &str) -> Result<bool, String> {
+        self.write_then_type_file(run, plan, r#type, |host, base| host.remove_property(r#type, key_, base))
+    }
+
     /// §14.9.2, §14.9.4: each object (through its editor when open, D-386), then the type file last (skipped objects
     /// too, FR-TYP-04 AC-9). Cancel between files reverses what was written (board D3) and never writes the type file.
-    pub(super) fn write_value_remove(&self, run: &mut Run, plan: &JobPlan, r#type: &str, key_: &str) -> Result<bool, String> {
+    fn write_then_type_file(&self, run: &mut Run, plan: &JobPlan, r#type: &str, write: impl FnOnce(&dyn Host, Option<&crate::FileVersion>) -> Result<crate::FileVersion, WriteError>) -> Result<bool, String> {
         let host = self.host();
         for (i, f) in plan.files.iter().enumerate() {
             if self.cancelled(run.id) {
@@ -127,7 +195,7 @@ impl Inner {
                 return Err(format!("{tp}: {e:?}"));
             }
         };
-        match host.remove_property(r#type, key_, base.as_ref()) {
+        match write(host.as_ref(), base.as_ref()) {
             Ok(post_v) => {
                 let post = host.read(&tp).map(|(b, _)| b).unwrap_or_default();
                 run.written.push(tp.clone());
@@ -304,6 +372,10 @@ impl Inner {
             JobOp::ValueRemove { r#type, key: k } => {
                 let name = host.schema(r#type).into_iter().find(|p| nfc(&p.key) == nfc(k)).map(|p| p.name).unwrap_or_else(|| k.clone());
                 json!({ "key": "backups.label.valueRemove", "args": { "name": name } })
+            }
+            JobOp::ReviewSwitch { r#type, on } => {
+                let plural = host.type_names(r#type).map(|(_, p)| p).unwrap_or_else(|| r#type.clone());
+                json!({ "key": if *on { "backups.label.reviewOn" } else { "backups.label.reviewOff" }, "args": { "plural": plural } })
             }
             JobOp::TypeDelete { r#type } => {
                 let name = host.type_names(r#type).map(|(n, _)| n).unwrap_or_else(|| r#type.clone());

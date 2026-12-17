@@ -248,9 +248,9 @@ pub(crate) fn write_folder(shared: &Shared, key: &str, folder: &str) -> Result<O
     Ok(Some(path))
 }
 
-/// ms4-jobs §14.9.2 (4E-2): the type file of `key` without the attribute `attr` and its `preview` entry, written
-/// against `base` (the version a `value-remove` read at planning). Returns the new version.
-pub(crate) fn remove_attr(shared: &Shared, key: &str, attr: &str, base: Option<&FileVersion>) -> Result<FileVersion, CoreError> {
+/// ms4-jobs §14.9.2, §15.3: the type file of `key` after `op` (a property removed, the review workflow switched), written
+/// against `base` (the version the job read at planning). Returns the new version.
+pub(crate) fn patch_type_file(shared: &Shared, key: &str, op: TypeOp, base: Option<&FileVersion>) -> Result<FileVersion, CoreError> {
     let key = nfc(key);
     let path = type_path(&key);
     let (bytes, disk) = match (shared.vault.read(&path), base) {
@@ -268,7 +268,7 @@ pub(crate) fn remove_attr(shared: &Shared, key: &str, attr: &str, base: Option<&
     let types = shared.read_types();
     let names = names_of(&types, &key);
     let others = as_names(&names);
-    let Some(new) = tegg_schema::patch_with_usage(&key, &text, &[TypeOp::RemoveAttribute(nfc(attr))], &PatchContext { others: &others }, &[]).map_err(schema)? else {
+    let Some(new) = tegg_schema::patch_with_usage(&key, &text, &[op], &PatchContext { others: &others }, &[]).map_err(schema)? else {
         return Ok(disk);
     };
     shared.vault.write(&path, new.as_bytes(), base)?;

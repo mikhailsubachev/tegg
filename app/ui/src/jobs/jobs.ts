@@ -17,7 +17,7 @@ export type Moved = { jobId: number; from: string; to: string };
  *  the status opens the not-updated list. */
 type Status = { phase: 'running' | 'done'; count: number; jobId: number; text?: string; cancel?: boolean; alert?: boolean; undo?: number; show?: boolean; hideAfter?: number } | null;
 /** The undoable 4E jobs (D-812): ⌘Z after a type change, the status's `Undo`, the palette's `Undo <operation>`. */
-export type UndoKind = 'type-move' | 'folder-move' | 'value-remove' | 'type-delete';
+export type UndoKind = 'type-move' | 'folder-move' | 'value-remove' | 'type-delete' | 'review-switch';
 type Tracked = {
   kind: 'rename' | 'undo' | 'redo' | 'confirmed' | 'move'; of?: number; path: string; done?: (r: JobReportDto | null) => void;
   running?: (count: number, done: number) => string; doneText?: (r: JobReportDto) => string | null; count?: number;
@@ -388,7 +388,7 @@ function confirmedFinished(jobId: number, t: Tracked, r: JobReportDto | null) {
   const rows = state.rows.filter((x) => !r.skipped.some((s) => s.path.normalize('NFC') === x.path.normalize('NFC')) && !(r.kind === 'vault-convert' && leftOut(x)));
   // Rows Retry can't redo: a type delete's skipped objects, a property delete's anchored entries (D-858, D-859),
   // a note the conversion's backup doesn't hold.
-  const noRetry = (reason: string) => leftOut({ reason }) || t.moveKind === 'type-delete' || (t.moveKind === 'value-remove' && reason === 'readOnly') || (r.kind === 'vault-convert' && reason === 'placeholder') ? { retry: false as const } : {};
+  const noRetry = (reason: string) => leftOut({ reason }) || t.moveKind === 'type-delete' || ((t.moveKind === 'value-remove' || t.moveKind === 'review-switch') && reason === 'readOnly') || (r.kind === 'vault-convert' && reason === 'placeholder') ? { retry: false as const } : {};
   for (const s of r.skipped) rows.push({ jobId, path: s.path.normalize('NFC'), title: stem(s.path), reason: s.reason, ...noRetry(s.reason) });
   const failed = r.phase === 'failed' && /BackupFailed/.test(r.error ?? '');
   // D-857, D-859: a 4E-2 job that failed after writing put everything back; the status says so.
@@ -442,7 +442,7 @@ export async function runConfirmed(start: () => Promise<{ jobId: number | null }
 
 // ---------------------------------------------------------------- 4E-2 (ms4-jobs §14.9.6, R99 D, F)
 
-/** Starts a `value-remove` or `type-delete` job and waits until it stops in `confirm`: its plan has the counts the
+/** Starts a `value-remove`, `review-switch` or `type-delete` job and waits until it stops in `confirm`: its plan has the counts the
  *  dialog shows (FR-TYP-04 AC-6, FR-TYP-05 AC-6). Null when no job starts or it ends before confirm; start errors are
  *  thrown to the dialog. */
 export async function planDelete(start: () => Promise<{ jobId: number | null }>): Promise<{ jobId: number; plan: JobPlanDto } | null> {
@@ -462,7 +462,7 @@ export async function planDelete(start: () => Promise<{ jobId: number | null }>)
 }
 
 /** The dialog's confirm button: the job writes, with its R99 status (count while writing, Cancel; done with Undo). */
-export async function confirmDelete(jobId: number, kind: 'value-remove' | 'type-delete', o: { name: string; count: number; running: (n: number, done: number) => string; done: (r: JobReportDto) => string | null; finished?: (r: JobReportDto | null) => void }): Promise<void> {
+export async function confirmDelete(jobId: number, kind: 'value-remove' | 'type-delete' | 'review-switch', o: { name: string; count: number; running: (n: number, done: number) => string; done: (r: JobReportDto) => string | null; finished?: (r: JobReportDto | null) => void }): Promise<void> {
   const t: Tracked = { kind: 'confirmed', path: '', moveKind: kind, typeName: o.name, undoable: true, count: o.count, running: o.running, doneText: o.done, done: o.finished };
   tracked.set(jobId, t);
   await ipc.jobConfirm(jobId).catch(() => {});
