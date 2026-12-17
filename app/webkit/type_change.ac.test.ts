@@ -103,11 +103,13 @@ test('fr_typ_07_ac7_untyped_file_gets_type_then_identity', async ({ page }) => {
   assert.equal(await fileText(core, P.bez), undefined, 'moved to Schůzky/');
 });
 
-test('fr_typ_07_ac8_no_values_added', async ({ page }) => {
+test('fr_typ_07_ac8_no_defaults_added', async ({ page }) => {
   const core = await openTypes(page, P.obycejna);
   await changeTo(page, 'Nápad');
   const t = await moved(core, 'Nápady/Obyčejná stránka.md', (x) => x.includes('type: nápad'));
-  assert.ok(t && !t.includes('review:') && !t.includes('hodnocení'), 'neither review nor the default');
+  assert.ok(t && !t.includes('hodnocení'), 'not the default');
+  // D-3341 (amends D-224): Nápad has the review workflow and Page hasn't, so the note starts as Unreviewed.
+  assert.deepEqual(t.match(/^review:.*$/gm), ['review: unreviewed'], 'review follows the new type');
 });
 
 test('fr_typ_07_ac9_undo_and_redo_a_type_change', async ({ page }) => {

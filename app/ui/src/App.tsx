@@ -859,6 +859,12 @@ export function App() {
 
   // D-520: a draft's bytes come from the creation path (D-232) with an empty title; its first write creates the file
   // and the route becomes the note's without remounting the page (as a rename, FR-FMT-08 AC-5).
+  /** FR-VLT-05 AC-4: the unwritten draft becomes one of another type and keeps its title; nothing is written. */
+  const draftAs = (key: string) => {
+    carryTitle.current = noteApi.current?.title() ?? null;
+    noteApi.current?.discardDraft();
+    void go({ id: 'new/<type>', param: key });
+  };
   useEffect(() => {
     if (route?.id !== 'new/<type>' || !route.param) return;
     const key = route.param;
@@ -868,8 +874,10 @@ export function App() {
       if (!live) return;
       const stamp = localIso(new Date(Date.now()));
       const onCreate = async (text: string) => {
-        const title = String(parseDoc(text).frontmatter?.data?.title ?? '').trim();
-        const made = await ipc.noteCreate(p.key, title, text);
+        const data = parseDoc(text).frontmatter?.data;
+        const title = String(data?.title ?? '').trim();
+        // The draft's type can have changed in place, when its first save had failed.
+        const made = await ipc.noteCreate(typeof data?.type === 'string' && data.type.trim() ? data.type.normalize('NFC') : p.key, title, text);
         const n = await ipc.noteRead(made);
         const path = made.normalize('NFC');
         keepMeta.current = path;
@@ -1761,6 +1769,7 @@ export function App() {
         heading={heading}
         onMeta={(m) => { setMeta(m); setNoteShown(true); }}
         onType={(k) => { void go({ id: 'type/<type>', param: k }); void ipc.navOpened(null, `type/${k}`).catch(() => {}); }} // D-369: the chip's open is recorded (FR-TYP-07 AC-11)
+        onDraftType={route?.id === 'new/<type>' ? draftAs : undefined}
         onOpen={openNote}
         onTag={openTag}
         onRenamed={(p) => {
@@ -2187,7 +2196,7 @@ export function App() {
       {draftType && (
         <TypeMenu at={draftType.at} current={route?.id === 'new/<type>' ? route.param : undefined}
           onClose={() => { setDraftType(null); noteApi.current?.placeFocus(); }}
-          onChoose={(ty) => { setDraftType(null); carryTitle.current = noteApi.current?.title() ?? null; noteApi.current?.discardDraft(); void go({ id: 'new/<type>', param: ty.key }); }} />
+          onChoose={(ty) => { setDraftType(null); noteApi.current?.toType(ty.key); }} />
       )}
       {dialog === 'newObject' && newPicker && (
         <NewObjectPicker types={newPicker.types.length ? newPicker.types : types} defaultKey={newPicker.defaultKey} at={newPicker.at} onClose={closeDialog}

@@ -52,6 +52,7 @@ function shown(v: unknown): string | null {
 export async function handle(cmd: string, a: any, files: Files): Promise<any> {
   const d = await doc();
   const types = listTypes(files, {});
+  const reviewState = (v: unknown) => (typeof v === 'string' && /^(reviewed|unreviewed)$/.test(v.trim()) ? v.trim() : null);
   const typeDef = (k: string) => types.find((t) => t.key === typeKey(k) && !t.invalid) ?? null;
   const notes = notePaths(files);
 
@@ -129,6 +130,21 @@ export async function handle(cmd: string, a: any, files: Files): Promise<any> {
     }
     return { kind: 'value-remove', type: k, key: nfc(attr.key), name: attr.name, files: out, empty, typePath: `.tegg/types/${k}.yml`, trashes: [], renames: [], label: { key: 'backups.label.valueRemove', args: { name: attr.name } } };
   }
+  // ms4-jobs §15.3: on: every object with a header that isn't `reviewed` yet; off: every one with a `review` entry.
+  if (cmd === 'plan_review_switch') {
+    const k = typeKey(a.type);
+    const def = typeDef(k);
+    if (!def) return { error: { kind: 'UnknownType', message: 'fake: no such type' } };
+    if (def.review === 'locked') return { error: { kind: 'ReviewLocked', message: 'fake: review is always on' } };
+    const out: any[] = [];
+    if ((def.review !== 'off') !== a.on) for (const p of objectsOf(k)) {
+      const attrs = d.extract(files[p] ?? '', stemOf(p)).attributes as Record<string, unknown> | null;
+      if (!attrs) continue;
+      if (a.on && reviewState(attrs.review) !== 'reviewed') out.push({ path: p, ops: [{ op: 'put-review', value: 'reviewed' }] });
+      if (!a.on && Object.hasOwn(attrs, 'review')) out.push({ path: p, ops: [{ op: 'remove-key', key: 'review' }] });
+    }
+    return { kind: 'review-switch', type: k, on: a.on, files: out, typePath: `.tegg/types/${k}.yml`, trashes: [], renames: [], label: { key: a.on ? 'backups.label.reviewOn' : 'backups.label.reviewOff', args: { plural: def.plural } } };
+  }
   if (cmd === 'plan_type_delete') {
     const k = typeKey(a.type);
     if (SYSTEM.includes(k)) return { error: { kind: 'SystemType', message: 'fake: a system type' } };
@@ -174,7 +190,13 @@ export async function handle(cmd: string, a: any, files: Files): Promise<any> {
       if (map.length) ops.push({ op: 'map-properties', map, labels: Object.fromEntries(schema.map((s: any) => [s.key, s.name])) });
       const id = /^id:/m.test(/^---\r?\n([\s\S]*?)\r?\n---/.exec(files[p] ?? '')?.[1] ?? '') ? undefined : `01JB4E${Date.now().toString(36).toUpperCase().padStart(10, '0')}${Math.random().toString(36).slice(2, 12).toUpperCase()}`.slice(0, 26);
       ops.push({ op: 'change-type', type: to, now: a.now, ...(id ? { id } : {}) });
-      if (a.review) ops.push({ op: 'set-review', value: 'reviewed', now: a.now });
+      // ms4-jobs §15.4 (D-3341, D-3342): the state follows the new type.
+      const attrs = (d.extract(files[p] ?? '', stemOf(p)).attributes ?? {}) as Record<string, unknown>;
+      const from = typeOf(files[p]);
+      const had = from ? typeDef(from)?.review ?? 'off' : 'off';
+      if (def.review === 'off') { if (Object.hasOwn(attrs, 'review')) ops.push({ op: 'remove-key', key: 'review' }); }
+      else if (a.review) ops.push({ op: 'set-review', value: 'reviewed', now: a.now });
+      else if (had === 'off' || !reviewState(attrs.review)) ops.push({ op: 'put-review', value: 'unreviewed' });
       let dest: string | null = null;
       if (folder && !inside(p, folder)) {
         dest = target(p, folder, taken);

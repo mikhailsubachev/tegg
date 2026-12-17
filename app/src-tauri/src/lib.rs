@@ -1308,6 +1308,7 @@ pub(crate) fn job_err(e: JobError) -> IpcError {
         JobError::UnknownType => err("UnknownType", "no such type"),
         JobError::NoChange => err("NoChange", "the note already has this type"),
         // ms4-jobs §14.9.1 (4E-2).
+        JobError::ReviewLocked => err("ReviewLocked", "review is always on for this type"),
         JobError::SystemType => err("SystemType", "system types can't be changed this way"),
         JobError::BuiltIn => err("BuiltIn", "built-in properties can't be removed"),
         JobError::UnknownProperty => err("UnknownProperty", "no such property"),
@@ -2133,7 +2134,7 @@ fn desktop_run() {
             shell6a::capture_media_add,
             shell4d::tag_objects, shell4d::index_tagged_objects, shell4d::tag_usage, shell4d::tag_new_path, shell4d::tag_rename, shell4d::tag_delete, shell4d::convert_check, shell4d::convert_dismiss, shell4d::vault_convert,
             shell4e::type_move_plan, shell4e::type_move, shell4e::folder_move_preview, shell4e::tidy_now, shell4e::jobs_ready,
-            shell4e::value_remove_start, shell4e::type_delete_start,
+            shell4e::value_remove_start, shell4e::review_switch_start, shell4e::type_delete_start,
             shell4d::merge_start, shell4d::job_plan, shell4d::backup_reveal,
             shellg1::graph_neighbourhood, shellg1::graph_among,
             shellpin::pins_get, shellpin::pins_apply,

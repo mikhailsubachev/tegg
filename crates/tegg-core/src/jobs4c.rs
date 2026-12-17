@@ -462,11 +462,16 @@ impl Host for CoreHost {
     }
 
     fn remove_property(&self, r#type: &str, key: &str, base: Option<&FileVersion>) -> Result<FileVersion, WriteError> {
-        crate::types3d::remove_attr(&self.shared, r#type, key, base).map_err(|e| match e {
-            crate::CoreError::Vault(VaultError::Conflict { .. }) => WriteError::Changed,
-            crate::CoreError::Vault(VaultError::Gone) | crate::CoreError::Vault(VaultError::NotFound) => WriteError::Missing,
-            other => WriteError::Io(format!("{other:?}")),
-        })
+        crate::types3d::patch_type_file(&self.shared, r#type, tegg_schema::TypeOp::RemoveAttribute(nfc(key)), base).map_err(type_file_error)
+    }
+
+    fn set_review(&self, r#type: &str, on: bool, base: Option<&FileVersion>) -> Result<FileVersion, WriteError> {
+        crate::types3d::patch_type_file(&self.shared, r#type, tegg_schema::TypeOp::SetReview(on), base).map_err(type_file_error)
+    }
+
+    fn reviews(&self, r#type: &str) -> bool {
+        let k = type_key(r#type);
+        self.shared.read_types().into_iter().any(|t| t.key == k && t.def.review != tegg_schema::Review::Off)
     }
 
     // ---------------------------------------------------------------- slice Q (v1-queries §1.8)
@@ -634,6 +639,14 @@ fn write_error(e: VaultError) -> WriteError {
         VaultError::Gone => WriteError::Missing,
         VaultError::NameTaken => WriteError::NameTaken,
         VaultError::NotFound => WriteError::Missing,
+        other => WriteError::Io(format!("{other:?}")),
+    }
+}
+
+fn type_file_error(e: crate::CoreError) -> WriteError {
+    match e {
+        crate::CoreError::Vault(VaultError::Conflict { .. }) => WriteError::Changed,
+        crate::CoreError::Vault(VaultError::Gone) | crate::CoreError::Vault(VaultError::NotFound) => WriteError::Missing,
         other => WriteError::Io(format!("{other:?}")),
     }
 }

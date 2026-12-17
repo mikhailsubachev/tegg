@@ -3,7 +3,7 @@
 // All ops of one call are computed as patches on the original text, so `edits` are ranges of the input.
 
 import type { Link, Nodes } from 'mdast'
-import { applyPatches, entryKeyText, formatEntry, formatKey, type Patch, type Value } from './edit.js'
+import { applyPatches, entryKeyText, entryPatch, formatEntry, formatKey, type Patch, type Value } from './edit.js'
 import { headerLayout, keepLayout } from './header.js'
 import { wikilinks } from './links.js'
 import { parse, type Doc, type FrontmatterEntry, type Range } from './parse.js'
@@ -47,6 +47,8 @@ export type TextOp =
   // comments above it stay; `modified` is not touched. Any entry it is given goes, empty or not (D-843: the planner
   // never gives it an empty one).
   | { op: 'remove-key'; key: string }
+  /** ms4-jobs §15.2: sets `review` to `value` and nothing else (no `modified`). */
+  | { op: 'put-review'; value: 'reviewed' | 'unreviewed' }
   // Slice Q (v1-queries §3.1, D-1468): the `query-rename` job's usages: every `saved:` line of a query fence (any depth)
   // naming `from` (name key: NFC, case-insensitive) gets `to`; nothing else, no `modified` change.
   | { op: 'rename-saved-query'; from: string; to: string }
@@ -148,6 +150,7 @@ function apply(source: string, text: string, ops: TextOp[]): Transformed {
     else if (op.op === 'rename-tag') patches.push(...renameTagPatches(doc, op.key, op.to))
     else if (op.op === 'remove-tag') patches.push(...removeTagPatches(doc, op.key))
     else if (op.op === 'remove-key') patches.push(...removeKeyPatches(doc, op.key))
+    else if (op.op === 'put-review') patches.push(...putReviewPatches(doc, op.value))
     else if (op.op === 'rename-saved-query') patches.push(...renameSavedQueryPatches(text, op.from, op.to))
   }
   const changed = patches.filter((p) => text.slice(p.range[0], p.range[1]) !== p.text)
@@ -425,6 +428,22 @@ function removeKeyPatches(doc: Doc, key: string): Patch[] {
   const e = fm.entries.find((x) => nfc(x.key) === nfc(key))
   if (!e || storedValues(doc).anchored.has(e.key)) return []
   return [headerLayout(doc).replace(e, '')]
+}
+
+/** ms4-jobs §15.2 (D-3338, D-3341): `review` set to `value` in place (quotes and a comment after it kept) or appended.
+ *  An entry whose anchor an alias uses stays, as in `removeKeyPatches`. */
+function putReviewPatches(doc: Doc, value: 'reviewed' | 'unreviewed'): Patch[] {
+  const fm = doc.frontmatter
+  if (!fm || fm.error) return []
+  const now = fm.data?.review
+  if (typeof now === 'string' && now.trim() === value) return []
+  const e = fm.entries.find((x) => x.key === 'review')
+  if (!e) return [headerLayout(doc).append(fit(doc, formatEntry('review', value)))]
+  if (storedValues(doc).anchored.has(e.key)) return []
+  const p = entryPatch(doc, 'review', value)!
+  const comment = /^[^\n]*?[ \t](#[^\r\n]*?)[ \t]*\r?\n?$/.exec(doc.text.slice(e.range[0], e.range[1]))?.[1]
+  if (comment && !p.text.includes(comment)) p.text = p.text.replace(/([ \t]*(?:\r?\n)?)$/, (end) => ` ${comment}${end}`)
+  return [p]
 }
 
 /** D-813: each frontmatter value as stored: strings as their value (quotes dropped), every other scalar as written

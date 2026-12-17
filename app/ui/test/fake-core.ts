@@ -1655,7 +1655,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     const { j, report, progress, finish } = jobRun(jobId, plan.kind, plan);
     state.plans[jobId] = { op: null, files: Object.fromEntries(plan.files.map((f: any) => [f.path, f.ops])) };
     // ms4-jobs §14.9.2: the type file's version at planning is its write's base (QA 4E-2 N6, as the core).
-    const typeBase = plan.kind === 'value-remove' ? state.ver(plan.typePath) : null;
+    const typeBase = plan.kind !== 'type-delete' ? state.ver(plan.typePath) : null;
     void (async () => {
       const files = state.vault!.files;
       const total = plan.files.length;
@@ -1706,11 +1706,11 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
         await progress('writing', ++n, total);
       }
       if (j.cancelled) { reverse(); return finish('cancelled', total, zip); }
-      if (plan.kind === 'value-remove') {
+      if (plan.kind !== 'type-delete') {
         const tp = plan.typePath;
         const pre = files[tp];
         // D-857: a type file that can't be written reverses the job, which then fails with the vault as before.
-        try { await viaNode('type_patch')({ key: plan.type, base: typeBase, ops: [{ op: 'removeAttribute', key: plan.key }] }); }
+        try { await viaNode('type_patch')({ key: plan.type, base: typeBase, ops: [plan.kind === 'review-switch' ? { op: 'review', on: plan.on } : { op: 'removeAttribute', key: plan.key }] }); }
         catch (e) { reverse(); return finish('failed', total, zip, `fake: ${tp}: ${String((e as any)?.message ?? e)}`); }
         rows.push({ before: tp, after: tp, pre, post: files[tp] });
         report.written.push(tp);
@@ -2491,7 +2491,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       const t = tagJobs[a.jobId];
       if (t) {
         // 4E-2 (ms4-jobs §14.9.1): value-remove and type-delete are cancellable while writing too (boards D3, F2).
-        const allowed = t.plan?.kind === 'restore' || t.kind === 'restore' ? ['queued', 'planning', 'backup'] : t.kind === 'value-remove' || t.kind === 'type-delete' || t.kind === 'vault-convert' ? ['queued', 'planning', 'confirm', 'backup', 'writing'] : ['queued', 'planning', 'confirm', 'backup'];
+        const allowed = t.plan?.kind === 'restore' || t.kind === 'restore' ? ['queued', 'planning', 'backup'] : t.kind === 'value-remove' || t.kind === 'review-switch' || t.kind === 'type-delete' || t.kind === 'vault-convert' ? ['queued', 'planning', 'confirm', 'backup', 'writing'] : ['queued', 'planning', 'confirm', 'backup'];
         if (!allowed.includes(t.phase)) throw err('NotCancellable', 'fake: the job is writing');
         t.cancelled = true;
         t.go?.();
@@ -2554,6 +2554,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     convert_dismiss: () => { state.convert.ask = false; return null; },
     vault_convert: () => startConvert(),
     value_remove_start: (a) => startDeleteJob('plan_value_remove', { type: a.type, key: a.key }),
+    review_switch_start: (a) => startDeleteJob('plan_review_switch', { type: a.type, on: a.on }),
     type_delete_start: (a) => startDeleteJob('plan_type_delete', { type: a.type }),
     // ms4-tags §5.2: newest first; the label and file count of each zip (zips without a manifest: `backups.label.unknown`).
     backups_list: () => [...state.backups].sort((p, q) => (p.name < q.name ? 1 : p.name > q.name ? -1 : 0)).map((b) => ({

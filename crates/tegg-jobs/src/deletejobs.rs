@@ -1,5 +1,6 @@
 //! Slice 4E-2 (docs/contracts/ms4-jobs.md §14.9): the `value-remove` job (delete a property and its values, D-807,
-//! D-814) and the `type-delete` job (delete a type with its objects, D-809, D-815).
+//! D-814) and the `type-delete` job (delete a type with its objects, D-809, D-815). Also §15: the `review-switch` job (a
+//! type's review workflow turned on or off with its objects, D-3338…D-3340), which writes as `value-remove` does.
 
 use serde_json::{json, Value};
 use tegg_format::{extract, nfc};
@@ -31,6 +32,25 @@ pub(super) fn check_value_remove(host: &dyn Host, r#type: &str, key: &str) -> Re
     Ok(JobKind::ValueRemove)
 }
 
+/// §15.1: the refusals of `review-switch`.
+pub(super) fn check_review_switch(host: &dyn Host, r#type: &str, on: bool) -> Result<JobKind, JobError> {
+    if !host.defined_types().iter().any(|t| nfc(t) == nfc(r#type)) {
+        return Err(JobError::UnknownType);
+    }
+    let bytes = match host.read(&type_path(r#type)) {
+        Ok((b, _)) => Some(b),
+        Err(_) => tegg_schema::builtin(&nfc(r#type)).map(|t| t.as_bytes().to_vec()),
+    };
+    if let Some(b) = bytes {
+        let text = String::from_utf8(b).map_err(|_| JobError::Core("the type file isn't UTF-8".into()))?;
+        tegg_schema::patch(&nfc(r#type), &text, &[tegg_schema::TypeOp::SetReview(on)], &tegg_schema::PatchContext { others: &[] }).map_err(|e| match e {
+            tegg_schema::SchemaError::ReviewLocked => JobError::ReviewLocked, // FR-TYP-12 AC-2
+            _ => JobError::Core(format!("{}: it can't be edited", type_path(r#type))),
+        })?;
+    }
+    Ok(JobKind::ReviewSwitch)
+}
+
 /// §14.9.1 (D-853): the refusals of `type-delete` (FR-TYP-06 AC-1: system types; no definition).
 pub(super) fn check_type_delete(host: &dyn Host, r#type: &str) -> Result<JobKind, JobError> {
     if host.is_system_type(&nfc(r#type)) {
@@ -56,6 +76,64 @@ fn has_value(v: Option<&Value>) -> Option<bool> {
         Value::Array(a) => Some(!a.is_empty()),
         _ => Some(true),
     }
+}
+
+/// A `review` value that is exactly one of the two states (trimmed).
+pub(super) fn review_state(v: Option<&Value>) -> Option<&'static str> {
+    match v?.as_str()?.trim() {
+        "reviewed" => Some("reviewed"),
+        "unreviewed" => Some("unreviewed"),
+        _ => None,
+    }
+}
+
+/// The key of a header line that starts a top-level entry; None for an item, an indented, blank or comment line.
+fn entry_key(line: &str) -> Option<String> {
+    if line.starts_with([' ', '\t', '#', '-']) {
+        return None;
+    }
+    line.split_once(':').map(|(k, _)| nfc(k.trim().trim_matches(['"', '\''])))
+}
+
+/// `post` without the one change of the entry `key` that made `pre` into `mid`. The entry goes back between two entries,
+/// and the result is used only if its header reads as `post`'s with `key` as in `pre`; else None (the user changed that
+/// entry too, or the header can't be read).
+fn without_change(pre: &[u8], mid: &[u8], post: &[u8], key: &str) -> Option<Vec<u8>> {
+    let (a, b): (Vec<&str>, Vec<&str>) = (std::str::from_utf8(pre).ok()?.split_inclusive('\n').collect(), std::str::from_utf8(mid).ok()?.split_inclusive('\n').collect());
+    let mut out: Vec<&str> = std::str::from_utf8(post).ok()?.split_inclusive('\n').collect();
+    let close_of = |l: &[&str]| l.iter().skip(1).position(|x| matches!(x.trim_end(), "---" | "...")).map(|i| i + 1);
+    let (close, close_a) = (close_of(&out)?, close_of(&a)?);
+    let head = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let tail = a[head..].iter().rev().zip(b[head..].iter().rev()).take_while(|(x, y)| x == y).count();
+    let (gone, added) = (&a[head..a.len() - tail], &b[head..b.len() - tail]);
+    let at = if added.is_empty() {
+        // Above the entry that followed it, else under the whole entry it followed, else last.
+        let line_of = |k: &str| out[1..close].iter().position(|l| entry_key(l).as_deref() == Some(k)).map(|i| i + 1);
+        let next = a[head + gone.len()..close_a.max(head + gone.len())].iter().find_map(|l| entry_key(l));
+        let before = a[1..head.max(1)].iter().rev().find_map(|l| entry_key(l));
+        let under = |i: usize| out[i + 1..close].iter().position(|l| entry_key(l).is_some()).map_or(close, |n| i + 1 + n);
+        // Comments between the two belong to the following entry.
+        let notes = a[head + gone.len()..].iter().take_while(|l| l.starts_with('#')).count();
+        let over = |i: usize| i - out[1..i].iter().rev().take(notes).take_while(|l| l.starts_with('#')).count();
+        next.and_then(|k| line_of(&k)).map(over).or_else(|| before.and_then(|k| line_of(&k)).map(under)).unwrap_or(close)
+    } else {
+        out[..close].windows(added.len()).position(|w| w == added)?
+    };
+    out.splice(at..at + added.len(), gone.iter().copied());
+    let out = out.concat().into_bytes();
+    let header = |bytes: &[u8]| match extract(bytes, "x").attributes {
+        Some(Value::Object(m)) => Some(m.into_iter().map(|(k, v)| (nfc(&k), v)).collect::<std::collections::BTreeMap<_, _>>()),
+        _ => None,
+    };
+    let (was, mut want) = (header(pre)?, header(post)?);
+    if added.is_empty() && want.contains_key(&nfc(key)) {
+        return None;
+    }
+    match was.get(&nfc(key)) {
+        Some(v) => want.insert(nfc(key), v.clone()),
+        None => want.remove(&nfc(key)),
+    };
+    (header(&out)? == want).then_some(out)
 }
 
 impl Inner {
@@ -86,9 +164,48 @@ impl Inner {
         JobPlan { job: id, kind: JobKind::ValueRemove, files, renames: Vec::new(), creates: Vec::new(), trashes: Vec::new(), counts: PlanCounts { files: n, links: 0, empty, ..Default::default() }, warnings: Vec::new() }
     }
 
+    /// §15.3: on: every object with a valid header that isn't `reviewed` yet gets `put-review`; off: every one with a
+    /// `review` entry gets `remove-key`. Nothing when the type already has the state (FR-TYP-12 AC-11).
+    pub(super) fn plan_review_switch(&self, id: JobId, run: &mut Run, r#type: &str, on: bool) -> JobPlan {
+        let host = self.host();
+        let mut files = Vec::new();
+        if host.reviews(r#type) != on {
+            let mut objects = host.objects_of(r#type);
+            objects.sort();
+            for p in objects.into_iter().map(|p| nfc(&p)) {
+                if p.starts_with("_templates/") || p.starts_with(".trash/") {
+                    continue;
+                }
+                let Ok((bytes, version)) = host.read(&p) else { continue };
+                let Some(Value::Object(attrs)) = extract(&bytes, &stem_of(&p)).attributes else { continue };
+                let op = match (on, attrs.get("review")) {
+                    (true, v) if review_state(v) != Some("reviewed") => TextOp::PutReview { value: "reviewed".into() },
+                    (false, Some(_)) => TextOp::RemoveKey { key: "review".into() },
+                    _ => continue,
+                };
+                files.push(PlannedFile { path: p, version, ops: vec![op] });
+            }
+        }
+        let tp = type_path(r#type);
+        run.type_base = host.read(&tp).ok().map(|(_, v)| (tp, v));
+        let n = files.len();
+        JobPlan { job: id, kind: JobKind::ReviewSwitch, files, renames: Vec::new(), creates: Vec::new(), trashes: Vec::new(), counts: PlanCounts { files: n, links: 0, ..Default::default() }, warnings: Vec::new() }
+    }
+
+    pub(super) fn write_review_switch(&self, run: &mut Run, plan: &JobPlan, r#type: &str, on: bool) -> Result<bool, String> {
+        if plan.files.is_empty() && self.host().reviews(r#type) == on {
+            return Ok(true); // FR-TYP-12 AC-11
+        }
+        self.write_then_type_file(run, plan, r#type, |host, base| host.set_review(r#type, on, base))
+    }
+
+    pub(super) fn write_value_remove(&self, run: &mut Run, plan: &JobPlan, r#type: &str, key_: &str) -> Result<bool, String> {
+        self.write_then_type_file(run, plan, r#type, |host, base| host.remove_property(r#type, key_, base))
+    }
+
     /// §14.9.2, §14.9.4: each object (through its editor when open, D-386), then the type file last (skipped objects
     /// too, FR-TYP-04 AC-9). Cancel between files reverses what was written (board D3) and never writes the type file.
-    pub(super) fn write_value_remove(&self, run: &mut Run, plan: &JobPlan, r#type: &str, key_: &str) -> Result<bool, String> {
+    fn write_then_type_file(&self, run: &mut Run, plan: &JobPlan, r#type: &str, write: impl FnOnce(&dyn Host, Option<&crate::FileVersion>) -> Result<crate::FileVersion, WriteError>) -> Result<bool, String> {
         let host = self.host();
         for (i, f) in plan.files.iter().enumerate() {
             if self.cancelled(run.id) {
@@ -96,6 +213,7 @@ impl Inner {
                 return Ok(false);
             }
             self.write_one(run, f);
+            self.keep_typed_text(run, f);
             self.step(run.id, i + 1);
         }
         if self.cancelled(run.id) {
@@ -127,7 +245,7 @@ impl Inner {
                 return Err(format!("{tp}: {e:?}"));
             }
         };
-        match host.remove_property(r#type, key_, base.as_ref()) {
+        match write(host.as_ref(), base.as_ref()) {
             Ok(post_v) => {
                 let post = host.read(&tp).map(|(b, _)| b).unwrap_or_default();
                 run.written.push(tp.clone());
@@ -138,6 +256,32 @@ impl Inner {
                 self.reverse_rows(run);
                 Err(format!("{tp}: {}", reason_text(&e)))
             }
+        }
+    }
+
+    /// A note saved through its editor also holds what the user typed since the last save: the row's `pre` becomes the
+    /// saved text with only the job's entry taken back, so no undo or cancel drops that text (NFR-REL-02).
+    fn keep_typed_text(&self, run: &mut Run, f: &PlannedFile) {
+        let Some(w) = run.undo.files.last_mut().filter(|w| w.via_op && nfc(&w.after) == nfc(&f.path)) else { return };
+        let mid = match self.transform(&f.path, &w.pre, &f.ops) {
+            Ok(crate::Transformed::Bytes(b, _)) => b,
+            _ => w.pre.clone(),
+        };
+        let key = f.ops.iter().find_map(|o| match o {
+            TextOp::RemoveKey { key } => Some(key.as_str()),
+            TextOp::PutReview { .. } => Some("review"),
+            _ => None,
+        });
+        if mid == w.post {
+            return;
+        }
+        match key.and_then(|k| without_change(&w.pre, &mid, &w.post, k)) {
+            Some(pre) => {
+                w.pre_v = tegg_vault::FileVersion::of(&pre);
+                w.pre = pre;
+            }
+            // Can't be taken back: the note stays as saved. A base no file has makes Undo and Cancel list it as skipped.
+            None => w.post_v = tegg_vault::FileVersion { size: u64::MAX, ..w.post_v.clone() },
         }
     }
 
@@ -304,6 +448,10 @@ impl Inner {
             JobOp::ValueRemove { r#type, key: k } => {
                 let name = host.schema(r#type).into_iter().find(|p| nfc(&p.key) == nfc(k)).map(|p| p.name).unwrap_or_else(|| k.clone());
                 json!({ "key": "backups.label.valueRemove", "args": { "name": name } })
+            }
+            JobOp::ReviewSwitch { r#type, on } => {
+                let plural = host.type_names(r#type).map(|(_, p)| p).unwrap_or_else(|| r#type.clone());
+                json!({ "key": if *on { "backups.label.reviewOn" } else { "backups.label.reviewOff" }, "args": { "plural": plural } })
             }
             JobOp::TypeDelete { r#type } => {
                 let name = host.type_names(r#type).map(|(n, _)| n).unwrap_or_else(|| r#type.clone());

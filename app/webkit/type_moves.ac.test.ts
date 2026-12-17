@@ -57,7 +57,7 @@ test('fr_sto_04_ac4_change_type_without_a_dialog_moves_and_replaces_the_route', 
   assert.deepEqual(args(call), { paths: [M.plan], toType: 'kniha', mapping: [], review: false }, 'one type_move, no mapping (ms4-jobs §14.7)');
   assert.equal(await seen(mappingDialog(page), 300), false, 'no dialog: nothing needs mapping');
   const t = await fileWhen(core, 'Knihy/Plán.md', (x) => x !== undefined);
-  assert.equal(noModified(t), noModified(original(M.plan).replace('type: quick-note', 'type: kniha').replace('Viz [[Plán cesty]].', 'Viz [[Quick Notes/Plán cesty|Plán cesty]].').replace('[Rozpis](<Plán cesty.md>)', '[Rozpis](<../Quick Notes/Plán cesty.md>)')), 'Knihy/Plán.md: type and modified, links kept (AC-8)');
+  assert.equal(noModified(t), noModified(original(M.plan).replace('type: quick-note', 'type: kniha').replace('review: unreviewed\n', '').replace('Viz [[Plán cesty]].', 'Viz [[Quick Notes/Plán cesty|Plán cesty]].').replace('[Rozpis](<Plán cesty.md>)', '[Rozpis](<../Quick Notes/Plán cesty.md>)')), 'Knihy/Plán.md: type and modified, no review line (D-3341, AC-15), links kept (AC-8)');
   assert.equal(await fileText(core, M.plan), undefined, 'Quick Notes/Plán.md is gone');
   await mustBeOn(page, 'Plán', 'the page stays open');
   const st = await must(jobStatus(page, 'Now a Kniha'), 'status "Now a Kniha"');
@@ -164,7 +164,7 @@ test('fr_inb_02_ac17_inbox_convert_moves_the_file_in_one_job', async ({ page }) 
   const call = await typeMoveCall(core);
   assert.deepEqual(args(call), { paths: [M.plan], toType: 'kniha', mapping: [], review: true }, 'the convert is a type_move with review (replaces the set-type write)');
   const t = await fileWhen(core, 'Knihy/Plán.md', (x) => x !== undefined);
-  assert.ok(t?.includes('\ntype: kniha\n') && t.includes('\nreview: reviewed\n'), 'type: kniha, review: reviewed');
+  assert.ok(t?.includes('\ntype: kniha\n') && !/^review:/m.test(t), 'type: kniha and no review line (D-3342: Kniha has no review workflow)');
   assert.equal(await fileText(core, M.odkazy), original(M.odkazy).replace('viz: "[[Quick Notes/Plán]]"', 'viz: "[[Knihy/Plán]]"').replace('\n[[Quick Notes/Plán]]\n', '\n[[Knihy/Plán]]\n').replace('[text](../Quick%20Notes/Plán.md)', '[text](../Knihy/Plán.md)'), 'Odkazy as AC-7');
   assert.ok(await liveSays(page, 'Converted "Plán" to Kniha'), 'live region');
 });

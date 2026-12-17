@@ -106,6 +106,13 @@ pub async fn value_remove_start(state: State<'_, AppState>, r#type: String, key:
     crate::shell4d::started(core(&state)?.jobs().start(JobOp::ValueRemove { r#type, key }))
 }
 
+/// ms4-jobs §15.5: starts a `review-switch` job (FR-TYP-12 AC-5…AC-11) that stops in `confirm`.
+#[cfg(desktop)]
+#[tauri::command]
+pub async fn review_switch_start(state: State<'_, AppState>, r#type: String, on: bool) -> Result<JobStartDto, IpcError> {
+    crate::shell4d::started(core(&state)?.jobs().start(JobOp::ReviewSwitch { r#type, on }))
+}
+
 /// Starts a `type-delete` job (FR-TYP-05 AC-6…AC-9) that stops in `confirm`.
 #[cfg(desktop)]
 #[tauri::command]

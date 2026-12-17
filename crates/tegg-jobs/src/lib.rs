@@ -30,6 +30,8 @@ pub enum JobKind {
     Merge,
     KeyRename,
     ValueRemove,
+    /// ms4-jobs §15 (D-3338…D-3340): a type's review workflow turned on or off, with its objects.
+    ReviewSwitch,
     TypeMove,
     FolderMove,
     TypeDelete,
@@ -57,6 +59,7 @@ impl JobKind {
             JobKind::Merge => "merge",
             JobKind::KeyRename => "key-rename",
             JobKind::ValueRemove => "value-remove",
+            JobKind::ReviewSwitch => "review-switch",
             JobKind::TypeMove => "type-move",
             JobKind::FolderMove => "folder-move",
             JobKind::TypeDelete => "type-delete",
@@ -91,7 +94,7 @@ impl JobKind {
             // standard-markdown-writing §5: the dialog's `Convert` is the confirmation; a kept zip, no undo (D-3199).
             JobKind::VaultConvert => KindFlags { needs_confirm: false, backup: true, undoable: false, cancellable: vec![Phase::Planning, Phase::Backup, Phase::Writing] },
             // ms4-jobs §14.9.1: confirm, zip, undoable in memory; cancellable while writing (boards D3, F2).
-            JobKind::ValueRemove | JobKind::TypeDelete => KindFlags { needs_confirm: true, backup: true, undoable: true, cancellable: vec![Phase::Planning, Phase::Confirm, Phase::Backup, Phase::Writing] },
+            JobKind::ValueRemove | JobKind::ReviewSwitch | JobKind::TypeDelete => KindFlags { needs_confirm: true, backup: true, undoable: true, cancellable: vec![Phase::Planning, Phase::Confirm, Phase::Backup, Phase::Writing] },
             _ => KindFlags { needs_confirm: true, backup: true, undoable: false, cancellable: vec![Phase::Planning, Phase::Confirm, Phase::Backup] },
         }
     }
@@ -155,6 +158,9 @@ pub enum JobOp {
     /// ms4-jobs §14.9.2 (4E-2, D-807, D-814): removes `key` from every object of `r#type` that has a value, then the
     /// property from the type file.
     ValueRemove { r#type: String, key: String },
+    /// ms4-jobs §15.1 (D-3338…D-3340): turns the review workflow of `r#type` on (every object gets `review: reviewed`) or
+    /// off (every object's `review` entry goes), then writes the type file.
+    ReviewSwitch { r#type: String, on: bool },
     /// ms4-jobs §14.2 (4E-1): one or more notes to `to_type` (a type key). `mapping` applies to every note (D-813: one
     /// mapping per type pair); `review`: write `review: reviewed` too (an Inbox convert, D-557).
     TypeMove { paths: Vec<String>, to_type: String, mapping: Vec<PropertyMap>, review: bool, bulk: bool },
@@ -336,6 +342,8 @@ pub enum TextOp {
     /// ms4-jobs §14.4, §14.9.2 (4E-2, D-814): removes the frontmatter entry `key` with its value lines; full-line
     /// comments above it stay; no `modified` change.
     RemoveKey { key: String },
+    /// ms4-jobs §15.2: sets `review` to `value` and nothing else (no `modified`).
+    PutReview { value: String },
     /// v1-queries §3.1 (slice Q): in every query fence, each `saved:` value with `from`'s name key gets `to`; no
     /// `modified` change. `@tegg/doc` `{ op: 'rename-saved-query', from, to }`.
     RenameSavedQuery { from: String, to: String },
@@ -504,6 +512,8 @@ pub enum JobError {
     NoChange,
     /// ms4-jobs §14.9.1 (4E-2): a system type (FR-TYP-06 AC-1); nothing is planned.
     SystemType,
+    /// ms4-jobs §15.1: the type's review workflow is always on (FR-TYP-12 AC-2).
+    ReviewLocked,
     /// ms4-jobs §14.9.1 (4E-2): a built-in attribute (FR-TYP-06 AC-2); nothing is planned.
     BuiltIn,
     /// ms4-jobs §14.9.1 (4E-2): the type has no item with that key.

@@ -77,9 +77,10 @@ test('fr_sto_04_ac4_change_type_moves_the_file_in_the_real_app', { timeout: 300_
     const t = await waitFile(join(c.vault, 'Knihy/Plán.md'), (x) => x !== null, 5000);
     const want = fx(P.plan)
       .replace('type: quick-note', 'type: kniha')
+      .replace('review: unreviewed\n', '') // D-3341: Kniha has no review workflow (FR-STO-04 AC-15)
       .replace('Viz [[Plán cesty]].', 'Viz [[Quick Notes/Plán cesty|Plán cesty]].')
       .replace('[Rozpis](<Plán cesty.md>)', '[Rozpis](<../Quick Notes/Plán cesty.md>)');
-    assert.equal(masked(t), masked(want), 'Knihy/Plán.md: type: kniha, a new modified, links kept (AC-8)');
+    assert.equal(masked(t), masked(want), 'Knihy/Plán.md: type: kniha, a new modified, no review line, links kept (AC-8)');
     assert.match(t ?? '', /^modified: 2026-10-27T10:0\d:\d\d\+01:00$/m, 'modified from the test clock (FR-FMT-11)');
     assert.equal(existsSync(join(c.vault, P.plan)), false, 'Quick Notes/Plán.md is gone');
     const odkazy = fx(P.odkazy).replace('viz: "[[Quick Notes/Plán]]"', 'viz: "[[Knihy/Plán]]"').replace('\n[[Quick Notes/Plán]]\n', '\n[[Knihy/Plán]]\n').replace('[text](../Quick%20Notes/Plán.md)', '[text](../Knihy/Plán.md)');

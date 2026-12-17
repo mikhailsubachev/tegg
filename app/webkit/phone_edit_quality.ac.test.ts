@@ -145,7 +145,7 @@ test('fr_ux_03_ac60_commands_after_and3', async ({ browser }) => {
 
 // ------------------------------------------------------------------------------------------------ AR-03 AC-15
 
-const EXCLUDED = ['note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete', 'trash_delete', 'trash_empty', 'open_external', 'media_pick'];
+const EXCLUDED = ['note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'review_switch_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete', 'trash_delete', 'trash_empty', 'open_external', 'media_pick'];
 
 test('ar_03_ac15_platform_layer_after_and3', async ({ browser }) => {
   test.setTimeout(600_000);
