@@ -124,6 +124,15 @@ export function plain(line: string, linkTitle: (t: string) => string | null): { 
         const target = value.split('#')[0].trim()
         return linkTitle(target) ?? target
       }
+      case 'image': case 'imageReference': case 'footnoteReference':
+        link = true // the title can't show it
+        return ''
+      case 'link': case 'linkReference': {
+        const shown = n.children.map(walk).join('')
+        // An address that is its own text is in the title already.
+        if (n.type === 'linkReference' || !['', 'mailto:', 'http://'].some((s) => n.url === s + shown)) link = true
+        return shown
+      }
       default:
         return 'children' in n ? (n.children as Nodes[]).map(walk).join('') : 'value' in n && typeof n.value === 'string' ? n.value : ''
     }
