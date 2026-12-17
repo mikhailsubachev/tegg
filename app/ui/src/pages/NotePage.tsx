@@ -11,7 +11,7 @@ import { Embed } from '../embeds/Embed';
 import { restampDraft } from '../daily/stamp';
 import { noteReady } from '../readiness';
 import { localIso } from '../zone';
-import { fixDailyTitle, parse, parseDate, setAttribute, setValue, transform, type TextOp } from '@tegg/doc';
+import { fixDailyTitle, parse, parseDate, removeAttribute, setAttribute, setValue, transform, type TextOp } from '@tegg/doc';
 import { lastJobOf, moveNotes, onMoved, onRewritten, redoLast, renameNote, undoLast, undoMove } from '../jobs/jobs';
 import { ChangeTypeDialog, type TypeMovePlanDto } from '../types/ChangeTypeDialog';
 import { registerLive } from '../jobs/bridge';
@@ -152,6 +152,8 @@ export type NotePageApi = {
   keepBoth: () => Promise<void>;
   /** 3D (R13): the `Change type` menu and `Edit properties`. */
   changeType: () => void;
+  /** Gives the object this type, as its `Change type…` menu does. */
+  toType: (key: string) => void;
   editProperties: () => void;
   /** D-247, D-255: put the focus where an opened note wants it (after navigation; App calls it instead of focusing
    *  the heading): a new note's title, else the start of the first editable body block, else the heading (D-130). */
@@ -193,7 +195,7 @@ function stamp(): string {
   return `${t.slice(0, 10)} ${t.slice(11, 13)}-${t.slice(14, 16)}`;
 }
 
-export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
+export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onDraftType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
   /** Slice AND-6 (android-note-tabs §4, §5): the phone's note tabs (App's part); absent on the desktop. */
   phoneTabs?: PhoneTabsHost;
   apiRef?: Ref<NotePageApi>;
@@ -213,6 +215,8 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   types: TypeDefDto[];
   heading: React.RefObject<HTMLHeadingElement | null>;
   onType: (key: string) => void;
+  /** An unwritten new object becomes one of another type (a new draft that keeps the title). */
+  onDraftType?: (key: string) => void;
   onMeta: (m: NoteMeta | null) => void;
   onOpen: (path: string, fragment?: string) => void;
   onTag: (key: string) => void;
@@ -330,6 +334,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   const live = useRef({ path, loaded, merge, deleted, daily, draft });
   live.current = { path, loaded, merge, deleted, daily, draft };
   /** D-522: still an unwritten draft (typing its title writes nothing until the commit). */
+  const changeTypeRef = useRef<(key: string) => Promise<void>>(async () => {});
   const isDraft = () => !!(live.current.draft && saver.current?.create);
   // 3D: the frontmatter in effect in the editor (saved or committed by the panel, §14.6), for the panel and the chip.
   const [head, setHead] = useState<string>('');
@@ -709,6 +714,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
     mergeOpen: () => !!live.current.merge,
     keepBoth: () => keepBothRef.current(),
     changeType: () => chipApi.current?.open(),
+    toType: (key) => void changeTypeRef.current(key),
     editProperties: () => panelApi.current?.focusFirst(),
     placeFocus: () => { wantFocus.current = true; placeFocus.current(); },
     setWidth: (w) => chooseWidthRef.current(w),
@@ -1626,13 +1632,26 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   // property needs an answer, then the move. Templates and unsaved drafts keep the in-place change (D-829, D-520).
   const changeType = async (key: string) => {
     const p = live.current.path;
-    if (isDraft() || p.startsWith('_templates/')) { commit((d) => setValue(d, 'type', key)); return; }
+    // FR-VLT-05 AC-4: the new type's own draft; one with text (its first save failed) keeps it and only changes its type.
+    if (isDraft() && onDraftType && !edRef.current?.historyDepth()) { onDraftType(key); return; }
+    if (isDraft()) {
+      // D-3341: its review state follows the type, as in a type move.
+      const reviews = types.find((x) => x.key === key)?.review;
+      commit((d) => {
+        const next = parse(setValue(d, 'type', key));
+        const has = (next.frontmatter?.data as Record<string, unknown> | undefined)?.review !== undefined;
+        return reviews === 'off' ? (has ? removeAttribute(next, 'review') : next.text) : has ? next.text : setValue(next, 'review', 'unreviewed');
+      });
+      return;
+    }
+    if (p.startsWith('_templates/')) { commit((d) => setValue(d, 'type', key)); return; }
     const plan = await ipc.typeMovePlan([p], key).catch(() => null);
     if (!plan) { setMoveError(t('typeMove.failed')); return; } // never a silent in-place change (QA 4E-1)
     const toName = types.find((x) => x.key === key)?.name ?? key;
     if (plan.needsDialog) setMapping({ plan: { rows: plan.rows, needsDialog: true }, names: {}, key, toName });
     else void startMove(key, toName, []);
   };
+  changeTypeRef.current = changeType;
   const startMove = async (key: string, toName: string, map: { from: string; to: string }[]) => {
     const p = live.current.path;
     const sv = saver.current;

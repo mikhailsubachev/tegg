@@ -69,7 +69,7 @@ export type ShellActions = {
   /** 4C (ms4-jobs §10): undo the last rename; open the "Links not updated" list. */
   undoRename?: () => void;
   /** 4E-1 (R100, D-830): undo the last undoable job of `kind`, if it is the last undoable job. */
-  undoJob?: (kind: 'type-move' | 'folder-move' | 'value-remove' | 'type-delete') => void;
+  undoJob?: (kind: 'type-move' | 'folder-move' | 'value-remove' | 'type-delete' | 'review-switch') => void;
   showNotUpdated?: () => void;
   /** 5B (inbox.md R62, D-578): open the capture window (`default` or `task`). */
   capture?: (kind: 'default' | 'task') => void;
@@ -266,6 +266,7 @@ export function commands(ctx: ShellContext): Command[] {
     { id: 'job.undo.move', title: 'cmd.undoMove', section: 'edit', needsVault: true, run: (c) => a(c)?.undoJob?.('folder-move') },
     { id: 'job.undo.valueRemove', title: 'cmd.undoValueRemove', section: 'edit', needsVault: true, run: (c) => a(c)?.undoJob?.('value-remove') },
     { id: 'job.undo.typeDelete', title: 'cmd.undoTypeDelete', section: 'edit', needsVault: true, run: (c) => a(c)?.undoJob?.('type-delete') },
+    { id: 'job.undo.reviewSwitch', title: 'cmd.undoReviewSwitch', section: 'edit', needsVault: true, run: (c) => a(c)?.undoJob?.('review-switch') },
   );
   // R207 (Q2-T, v1-views §30.4; D-1771, D-1905, D-1922): palette only, no shortcut. The Tasks page is `type/task`;
   // the card commands run on the focused Task card of any board through the shown views (one write queue, §26).

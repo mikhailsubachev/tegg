@@ -134,6 +134,7 @@ const COMMANDS: &[&str] = &[
     "tidy_now",
     "jobs_ready",
     "value_remove_start",
+    "review_switch_start",
     "type_delete_start",
     // Slice Q (v1-queries §2, D-1479).
     "queries_list",

@@ -401,6 +401,7 @@ impl Jobs {
         let host = self.inner.host.clone().ok_or(JobError::NotImplemented)?;
         let path = nfc(path);
         let convert;
+        let review;
         let ops = {
             let s = lock(&self.inner.state);
             let j = s.jobs.get(&job).ok_or(JobError::NotFound)?;
@@ -419,6 +420,7 @@ impl Jobs {
                 return Ok(RetryOutcome::Skipped(SkipReason::Changed));
             }
             convert = j.kind == JobKind::VaultConvert;
+            review = j.kind == JobKind::ReviewSwitch;
             // Not in the conversion's backup: a new conversion, with its own, takes it.
             if convert && j.report.as_ref().is_some_and(|r| r.skipped.iter().any(|k| nfc(&k.path) == path && k.reason == SkipReason::Placeholder)) {
                 return Ok(RetryOutcome::Skipped(SkipReason::Placeholder));
@@ -448,6 +450,15 @@ impl Jobs {
         };
         if std::str::from_utf8(&bytes).is_err() {
             return Ok(RetryOutcome::Skipped(SkipReason::ReadOnly));
+        }
+        // The note's type may have been switched back, or changed, since the job: its state then follows the type.
+        if review {
+            let on = ops.iter().any(|o| matches!(o, TextOp::PutReview { .. }));
+            let attrs = tegg_format::extract(&bytes, "x").attributes;
+            let r#type = attrs.as_ref().and_then(|a| a.get("type")).and_then(|t| t.as_str()).unwrap_or_default();
+            if host.reviews(r#type) != on {
+                return Ok(RetryOutcome::Skipped(SkipReason::Changed));
+            }
         }
         let out = match self.inner.transform(&path, &bytes, &ops) {
             Ok(Transformed::Bytes(b, _)) => b,
@@ -574,6 +585,7 @@ fn enqueue_in(inner: &Arc<Inner>, op: JobOp, from_title: Option<String>) -> Resu
             JobOp::TypeMove { paths, to_type, .. } => movejobs::check_type_move(host.as_ref(), paths, to_type)?,
             JobOp::FolderMove { .. } => JobKind::FolderMove,
             JobOp::ValueRemove { r#type, key } => deletejobs::check_value_remove(host.as_ref(), r#type, key)?,
+            JobOp::ReviewSwitch { r#type, on } => deletejobs::check_review_switch(host.as_ref(), r#type, *on)?,
             JobOp::TypeDelete { r#type } => deletejobs::check_type_delete(host.as_ref(), r#type)?,
             JobOp::TestBackup { .. } => JobKind::TestBackup,
             JobOp::Inbox { .. } => JobKind::Inbox,
@@ -913,7 +925,7 @@ impl Inner {
                     }
                 }
             }
-            let undoable = phase == Phase::Done && matches!(op, JobOp::NoteRename { .. } | JobOp::TypeMove { .. } | JobOp::FolderMove { .. } | JobOp::ValueRemove { .. } | JobOp::TypeDelete { .. } | JobOp::QueryRename { .. });
+            let undoable = phase == Phase::Done && matches!(op, JobOp::NoteRename { .. } | JobOp::TypeMove { .. } | JobOp::FolderMove { .. } | JobOp::ValueRemove { .. } | JobOp::ReviewSwitch { .. } | JobOp::TypeDelete { .. } | JobOp::QueryRename { .. });
             if undoable && !run.undo.files.is_empty() {
                 s.last_undoable = Some(id);
             }
@@ -1121,6 +1133,7 @@ impl Inner {
             JobOp::TypeMove { paths, to_type, mapping, review, .. } => self.plan_type_move(id, run, paths, to_type, mapping, *review),
             JobOp::FolderMove { r#type, to_folder } => self.plan_folder_move(id, run, r#type.as_deref(), to_folder.as_deref()),
             JobOp::ValueRemove { r#type, key } => self.plan_value_remove(id, run, r#type, key),
+            JobOp::ReviewSwitch { r#type, on } => self.plan_review_switch(id, run, r#type, *on),
             JobOp::TypeDelete { r#type } => self.plan_type_delete(id, r#type),
             JobOp::QueryRename { name, title } => self.plan_query_rename(id, run, name, title)?,
             JobOp::Convert => self.plan_convert(id, run)?,
@@ -1166,7 +1179,7 @@ impl Inner {
             JobOp::TypeMove { paths, bulk, .. } => paths.len() > 1 || *bulk,
             JobOp::FolderMove { .. } => !plan.renames.is_empty(),
             // §14.9.2: a property no object has a value of changes only the type file, without a zip.
-            JobOp::ValueRemove { .. } | JobOp::Convert => !plan.files.is_empty(),
+            JobOp::ValueRemove { .. } | JobOp::ReviewSwitch { .. } | JobOp::Convert => !plan.files.is_empty(),
             _ => true,
         };
         let bulk_move = matches!(op, JobOp::TypeMove { paths, bulk, .. } if paths.len() > 1 || *bulk);
@@ -1213,6 +1226,7 @@ impl Inner {
             JobOp::TypeMove { .. } | JobOp::FolderMove { .. } => self.write_moves(run, &mut plan, op)?,
             // §14.9.4: `false` is a cancel while writing, after its rows were reversed.
             JobOp::ValueRemove { r#type, key } if !self.write_value_remove(run, &plan, r#type, key)? => return Ok(Phase::Cancelled),
+            JobOp::ReviewSwitch { r#type, on } if !self.write_review_switch(run, &plan, r#type, *on)? => return Ok(Phase::Cancelled),
             JobOp::TypeDelete { r#type } if !self.write_type_delete(run, &plan, r#type)? => return Ok(Phase::Cancelled),
             JobOp::Convert if !self.write_convert(run, &plan) => return Ok(Phase::Cancelled),
             JobOp::QueryRename { .. } => self.write_query_rename(run, &plan)?,

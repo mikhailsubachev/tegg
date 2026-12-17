@@ -640,6 +640,9 @@ test('fr_typ_09_ac26_rename_and_review_off_keep_the_columns_line', async ({ page
   assert.deepEqual(await headersWhen(page, (h) => h.includes('Review'), 'Nápady'), ['Title', 'Hodnocení', 'Review'], 'review on: the Review column');
   await gotoSettings(page, 'Nápady', 'Nápad');
   await (await must(section(page, 'Review workflow').getByRole('switch', { name: 'Review workflow' }), 'switch')).click();
+  // D-3339, D-3340: Nápad k ověření has a state, so turning the workflow off asks first.
+  const off = await must(page.getByRole('dialog', { name: 'Turn off review for Nápady?' }).or(page.getByRole('alertdialog', { name: 'Turn off review for Nápady?' })), 'Turn off review dialog');
+  await (await must(off.getByRole('button', { name: 'Turn off', exact: true }), 'Turn off')).click();
   const n = await fileWhen(core, typeFile('nápad'), (x) => !!x?.includes('review: false'));
   assert.ok(n?.includes('columns: [hodnocení, review]\n'), '(d) review off keeps the key in the file');
   await gotoTypePage(page, 'Nápady');

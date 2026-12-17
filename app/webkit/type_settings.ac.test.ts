@@ -676,12 +676,20 @@ test('fr_typ_11_ac2_unknown_preview_keys_warn_and_stay', async ({ page }) => {
 });
 
 test('fr_typ_12_ac1_review_switch_writes_only_review', async ({ page }) => {
-  const core = await openSchuzka(page);
+  // D-3338…D-3340: existing objects follow the switch, so AC-1 covers a type without objects to change (Prázdný); a type
+  // with objects asks first (AC-7, review_switch.ac.test.ts).
+  const core = await openTypes(page);
+  await gotoSettings(page, 'Prázdné', 'Prázdný');
   const sw = await must(section(page, 'Review workflow').getByRole('switch', { name: 'Review workflow' }), 'switch');
-  assert.equal(await sw.isChecked(), false, 'off');
-  await sw.click();
-  assert.equal(await fileWhen(core, typeFile('schůzka'), (t) => !!t?.includes('review: true')), swap(schuzka(), 'review: false\n', 'review: true\n'));
-  assert.deepEqual(await writtenOutside(core, [typeFile('schůzka')]), [], 'no note written');
+  for (const [checked, from, to] of [[false, 'review: false\n', 'review: true\n'], [true, 'review: true\n', 'review: false\n']] as const) {
+    assert.equal(await eventually(() => sw.isChecked(), (c) => c === checked), checked, checked ? 'on' : 'off');
+    const want = swap((await core.files())[typeFile('prázdný')], from, to);
+    await sw.click();
+    assert.equal(await fileWhen(core, typeFile('prázdný'), (t) => t === want), want, `only \`${to.trim()}\``);
+  }
+  assert.equal(await seen(page.getByRole('dialog').or(page.getByRole('alertdialog')), 300), false, 'no dialog');
+  assert.deepEqual(await writtenOutside(core, [typeFile('prázdný')]), [], 'no note written');
+  assert.deepEqual(await core.backups(), [], 'no backup');
 });
 
 test('fr_typ_12_ac2_locked_on_quick_and_daily_notes', async ({ page }) => {

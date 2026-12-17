@@ -24,8 +24,9 @@ const RA2: Record<string, string[]> = {
   P3: ['import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_start', 'import_status', 'import_discard', 'import_transform_result'],
   P4: ['vault_pick_dir', 'media_pick'],
   P5: ['vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit'],
+  // ms4-jobs §15.5 (FR-TYP-12 AC-10, D-3340): `review_switch_start` joins group J.
   // Slice SM-3 (standard-markdown-writing §6): the vault conversion is the Mac's, so its three commands join group J.
-  J: ['convert_check', 'convert_dismiss', 'vault_convert', 'note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete'],
+  J: ['convert_check', 'convert_dismiss', 'vault_convert', 'note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'review_switch_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete'],
   V: ['query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore'],
   // Slice AND-3 (docs/contracts/android-edit.md §2.1, §20; D-2514): group O loses trash_restore (AC-Test-Change,
   // approved by the owner with the contract, D-2541).

@@ -286,7 +286,7 @@ function checkWritable(doc: Doc): void {
 }
 
 /** One entry's patch: replace (keeping key text and style), remove, or nothing when absent. */
-function entryPatch(doc: Doc, key: string, value: Value): Patch | null {
+export function entryPatch(doc: Doc, key: string, value: Value): Patch | null {
   const e = doc.frontmatter?.entries.find((x) => x.key === key)
   if (!e) return null
   const layout = headerLayout(doc)

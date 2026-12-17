@@ -330,6 +330,8 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
     if (request.focus) (document.querySelector(`main [data-command="${CSS.escape(request.focus)}"]`) as HTMLElement | null)?.focus();
   }, [request?.nonce]); // eslint-disable-line react-hooks/exhaustive-deps
   const [deleting, setDeleting] = useState(false);
+  /** The review state the switch was asked for, while its dialog (or its count) is open. */
+  const [switching, setSwitching] = useState<boolean | null>(null);
   const objects = usage?.objects ?? 0;
   const color = colorName(type.color);
   // 4E-1 (D-805, R99 B1): typing a new folder shows how many objects saving it moves; the save moves them (a job).
@@ -449,11 +451,12 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
               <button data-command="typeSettings.button4" type="button" role="switch" aria-label={t('ts.review')} aria-checked={type.review !== 'off'}
                 aria-disabled={ro || type.review === 'locked' || undefined} aria-description={type.review === 'locked' ? t('ts.reviewLocked') : undefined}
                 className={`switch ${type.review !== 'off' ? 'on' : ''}`}
-                onClick={() => { if (!ro && type.review !== 'locked') void w.send([{ op: 'review', on: type.review === 'off' }], t('ts.review'), 'review'); }}>
+                onClick={() => { if (!ro && type.review !== 'locked') setSwitching(type.review === 'off'); }}>
                 <span className="switch-knob" aria-hidden="true" />
               </button>
               <span className="hint">{type.review === 'locked' ? t('ts.reviewLocked') : t('ts.reviewHelp')}</span>
             </div>
+            {switching !== null && <ReviewSwitchDialog type={type} on={switching} onClose={() => setSwitching(null)} onEmpty={() => void w.send([{ op: 'review', on: switching }], t('ts.review'), 'review')} />}
           </section>
 
           <section id="ts-templates" aria-labelledby="ts-templates-h" className="ts-section">
@@ -1096,49 +1099,107 @@ const typeWord = (type: { name: string; plural: string }, n: number) => (n === 1
 /** Types this session deleted with their objects (the deleted-type route, R99 F2): key → the job and its count. */
 const deletedTypes = new Map<string, { jobId: number; name: string; count: number }>();
 
-/** R99 D (D-807, FR-TYP-04 AC-6…AC-9): with values the core's `value-remove` plan gives the counts and the button runs
- *  the job; without values the definition alone changes (no job, no zip). */
-function DeletePropertyDialog({ attr, type, values, onClose, onRemoveDefinition, onConfirmed }: { attr: AttributeDto; type: TypeDto; values: number; onClose: () => void; onRemoveDefinition: () => void; onConfirmed?: () => void }) {
-  const restore = useRef(true);
-  const [plan, setPlan] = useState<{ jobId: number; plan: JobPlanDto } | null | undefined>(values > 0 ? undefined : null);
+/** A 4E-2 job that stops in `confirm` for its dialog: undefined until its plan arrives, null when no job waits. One job
+ *  per dialog, also when React runs the effect twice (StrictMode); a dialog that closes unconfirmed cancels its job, so it
+ *  never waits in confirm and holds the job queue (QA 4E-2 m5). */
+function useWaitingJob(start: (() => Promise<{ jobId: number | null }>) | null) {
+  const [plan, setPlan] = useState<{ jobId: number; plan: JobPlanDto } | null | undefined>(start ? undefined : null);
   const [msg, setMsg] = useState<string | null>(null);
   const job = useRef<number | null>(null);
-  const confirmed = useRef(false);
+  const settled = useRef(false);
   const started = useRef(false);
   const mounted = useRef(false);
-  // Cancel is the default (R99); focused after the dialog's own mount effects (it restores its opener on cleanup).
-  const cancelBtn = useRef<HTMLButtonElement | null>(null);
-  useEffect(() => { cancelBtn.current?.focus(); }, [plan]);
+  const cancel = () => {
+    if (job.current === null || settled.current) return;
+    settled.current = true;
+    void ipc.jobCancel(job.current).catch(() => {});
+  };
   useEffect(() => {
-    if (values === 0) return;
-    // One job per dialog, also when React runs this effect twice (StrictMode); a dialog closed before the plan came
-    // cancels the job it started.
+    if (!start) return;
     mounted.current = true;
     if (!started.current) {
       started.current = true;
-      planDelete(() => ipc.valueRemoveStart(type.key, attr.key)).then((p) => {
+      planDelete(start).then((p) => {
         job.current = p?.jobId ?? null;
         if (mounted.current) setPlan(p);
-        else if (p) void ipc.jobCancel(p.jobId).catch(() => {});
+        else cancel();
       }, (e) => { if (mounted.current) { setPlan(null); setMsg(typeErrorMessage(e)); } });
     }
     return () => {
       mounted.current = false;
-      // A real close (not React's StrictMode re-run, which mounts again at once) cancels an unconfirmed job, so it never
-      // waits in confirm and holds the job queue (QA 4E-2 m5).
-      setTimeout(() => { if (!mounted.current && !confirmed.current && job.current !== null) void ipc.jobCancel(job.current).catch(() => {}); }, 0);
+      setTimeout(() => { if (!mounted.current) cancel(); }, 0);
     };
   }, []);
-  const cancel = () => {
-    if (job.current !== null && !confirmed.current) void ipc.jobCancel(job.current).catch(() => {});
+  return { plan, msg, cancel, confirmed: () => { settled.current = true; } };
+}
+
+/** FR-TYP-12 AC-7, AC-8 (D-3340, ms4-jobs §15.5): the switch asks with the count of the objects that change; with none it
+ *  only writes the type file, without a dialog (`onEmpty`). */
+function ReviewSwitchDialog({ type, on, onClose, onEmpty }: { type: TypeDto; on: boolean; onClose: () => void; onEmpty: () => void }) {
+  const restore = useRef(true);
+  const { plan, msg, cancel, confirmed } = useWaitingJob(() => ipc.reviewSwitchStart(type.key, on));
+  const cancelBtn = useRef<HTMLButtonElement | null>(null);
+  const n = plan?.plan.files ?? 0;
+  useEffect(() => {
+    if (plan === undefined || msg) return;
+    if (n > 0) return void cancelBtn.current?.focus(); // the default, as in the delete dialogs (R99)
+    cancel();
     onClose();
+    if (plan) onEmpty();
+  }, [plan, msg]);
+  if (!msg && n === 0) return null;
+  const close = () => { cancel(); onClose(); };
+  const run = () => {
+    if (!plan) return;
+    confirmed();
+    onClose();
+    const plural = type.plural;
+    void confirmDelete(plan.jobId, 'review-switch', {
+      name: type.name, count: n,
+      running: (total, done) => t(on ? 'job.reviewSwitch.runningOn' : 'job.reviewSwitch.runningOff', { plural, done, n: total }),
+      done: (r) => {
+        const kept = r.skipped.filter((s) => s.reason === 'readOnly').length;
+        const changed = r.skipped.length - kept;
+        return [
+          t(on ? 'job.reviewSwitch.doneOn' : 'job.reviewSwitch.doneOff', { count: r.written.filter((p) => !p.startsWith('.tegg/')).length }),
+          changed ? t('job.valueRemove.skipped', { count: changed }) : null, kept ? t('job.valueRemove.leftAsWritten', { count: kept }) : null,
+        ].filter(Boolean).join(' ');
+      },
+    });
   };
+  const title = on ? 'reviewSwitch.onTitle' : 'reviewSwitch.offTitle';
+  return (
+    <Dialog label={t(title, { plural: type.plural })} onCancel={close} restore={restore}>
+      <h2>{withUser(title, 'plural', type.plural)}</h2>
+      {msg ? <p role="alert" className="field-error">{msg}</p> : (
+        <>
+          <p>{t(on ? 'reviewSwitch.on' : 'reviewSwitch.off', { n, plural: typeWord(type, n) })}</p>
+          <p>{t('reviewSwitch.backup')}</p>
+        </>
+      )}
+      <div className="dialog-buttons">
+        <button data-command="typeSettings.reviewCancel" ref={cancelBtn} type="button" onClick={close}>{t('delProp.cancel')}</button>
+        {!msg && <button data-command="typeSettings.reviewConfirm" type="button" className={on ? 'primary' : 'danger'} onClick={run}>{t(on ? 'reviewSwitch.turnOn' : 'reviewSwitch.turnOff')}</button>}
+      </div>
+    </Dialog>
+  );
+}
+
+/** R99 D (D-807, FR-TYP-04 AC-6…AC-9): with values the core's `value-remove` plan gives the counts and the button runs
+ *  the job; without values the definition alone changes (no job, no zip). */
+function DeletePropertyDialog({ attr, type, values, onClose, onRemoveDefinition, onConfirmed }: { attr: AttributeDto; type: TypeDto; values: number; onClose: () => void; onRemoveDefinition: () => void; onConfirmed?: () => void }) {
+  const restore = useRef(true);
+  const { plan, msg, cancel: cancelJob, confirmed } = useWaitingJob(values > 0 ? () => ipc.valueRemoveStart(type.key, attr.key) : null);
+  // Cancel is the default (R99); focused after the dialog's own mount effects (it restores its opener on cleanup).
+  const cancelBtn = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => { cancelBtn.current?.focus(); }, [plan]);
+  const cancel = () => { cancelJob(); onClose(); };
   if (plan === undefined) return null; // the plan arrives in a moment; the dialog shows the core's counts
   const n = plan?.plan.files ?? 0;
   const m = plan?.plan.empty ?? 0;
   const run = () => {
     if (!plan) return;
-    confirmed.current = true;
+    confirmed();
     restore.current = false;
     onClose();
     onConfirmed?.();
@@ -1167,7 +1228,7 @@ function DeletePropertyDialog({ attr, type, values, onClose, onRemoveDefinition,
         <button data-command="typeSettings.button17" ref={cancelBtn} type="button" onClick={cancel}>{t('delProp.cancel')}</button>
         {msg ? null : plan && n > 0
           ? <button data-command="typeSettings.button16" type="button" className="danger" onClick={run}>{t('delProp.okCount', { count: n })}</button>
-          : <button data-command="typeSettings.button16" type="button" className="danger" onClick={() => { if (plan) void ipc.jobCancel(plan.jobId).catch(() => {}); onClose(); onRemoveDefinition(); }}>{t('delProp.ok')}</button>}
+          : <button data-command="typeSettings.button16" type="button" className="danger" onClick={() => { cancel(); onRemoveDefinition(); }}>{t('delProp.ok')}</button>}
       </div>
     </Dialog>
   );

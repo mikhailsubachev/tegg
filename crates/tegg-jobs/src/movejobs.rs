@@ -146,10 +146,19 @@ impl Inner {
                 });
             }
             // D-174: a file without an `id` (an Obsidian note) gets one with its type.
-            let id = host.read(&p).ok().filter(|(b, _)| extract(b, &stem_of(&p)).id.is_none()).map(|_| host.new_id()).filter(|i| !i.is_empty());
+            let read = host.read(&p).ok().map(|(b, _)| extract(&b, &stem_of(&p)));
+            let id = read.as_ref().filter(|x| x.id.is_none()).map(|_| host.new_id()).filter(|i| !i.is_empty());
             ops.push(TextOp::ChangeType { r#type: to_type.to_string(), now: Some(now.clone()), id });
-            if review {
+            // §15.4 (D-3341, D-3342): the state follows the new type.
+            let state = read.as_ref().and_then(|x| x.attributes.as_ref()).and_then(|a| a.get("review"));
+            if !host.reviews(to_type) {
+                if state.is_some() {
+                    ops.push(TextOp::RemoveKey { key: "review".into() });
+                }
+            } else if review {
                 ops.push(TextOp::SetReview { value: "reviewed".into(), now: now.clone() });
+            } else if !host.type_of(&p).is_some_and(|t| host.reviews(&t)) || super::deletejobs::review_state(state).is_none() {
+                ops.push(TextOp::PutReview { value: "unreviewed".into() });
             }
             if !folder.is_empty() && !inside(&p, &folder) {
                 let to = self.move_target(&p, &folder, &notes, &mut reserved);

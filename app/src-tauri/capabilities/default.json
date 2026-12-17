@@ -120,6 +120,7 @@
     "allow-tidy-now",
     "allow-jobs-ready",
     "allow-value-remove-start",
+    "allow-review-switch-start",
     "allow-type-delete-start",
     "allow-queries-list",
     "allow-query-get",

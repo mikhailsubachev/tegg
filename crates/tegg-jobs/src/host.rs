@@ -210,6 +210,17 @@ pub trait Host: Send + Sync {
         let _ = (r#type, key, base);
         Err(WriteError::Io("this host has no type files".into()))
     }
+    /// ms4-jobs §15.3: writes `review: true` / `false` in the type file of `r#type`, checked against `base` as
+    /// `remove_property`. Returns the type file's new version.
+    fn set_review(&self, r#type: &str, on: bool, base: Option<&FileVersion>) -> Result<FileVersion, WriteError> {
+        let _ = (r#type, on, base);
+        Err(WriteError::Io("this host has no type files".into()))
+    }
+    /// ms4-jobs §15.4: the review workflow of `r#type` is on or locked; `false` without a definition.
+    fn reviews(&self, r#type: &str) -> bool {
+        let _ = r#type;
+        false
+    }
 
     // -------------------------------------------------------------------------------- slice PIN (v1-pinned §1.6)
 
