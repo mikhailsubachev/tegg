@@ -1308,6 +1308,7 @@ pub(crate) fn job_err(e: JobError) -> IpcError {
         JobError::UnknownType => err("UnknownType", "no such type"),
         JobError::NoChange => err("NoChange", "the note already has this type"),
         // ms4-jobs §14.9.1 (4E-2).
+        JobError::ReviewLocked => err("ReviewLocked", "review is always on for this type"),
         JobError::SystemType => err("SystemType", "system types can't be changed this way"),
         JobError::BuiltIn => err("BuiltIn", "built-in properties can't be removed"),
         JobError::UnknownProperty => err("UnknownProperty", "no such property"),

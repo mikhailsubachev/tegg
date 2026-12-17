@@ -47,6 +47,8 @@ export type TextOp =
   // comments above it stay; `modified` is not touched. Any entry it is given goes, empty or not (D-843: the planner
   // never gives it an empty one).
   | { op: 'remove-key'; key: string }
+  /** ms4-jobs §15.2: sets `review` to `value` and nothing else (no `modified`). */
+  | { op: 'put-review'; value: 'reviewed' | 'unreviewed' }
   // Slice Q (v1-queries §3.1, D-1468): the `query-rename` job's usages: every `saved:` line of a query fence (any depth)
   // naming `from` (name key: NFC, case-insensitive) gets `to`; nothing else, no `modified` change.
   | { op: 'rename-saved-query'; from: string; to: string }

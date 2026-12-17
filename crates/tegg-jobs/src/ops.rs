@@ -38,6 +38,7 @@ pub fn op_json(op: &TextOp) -> Value {
         TextOp::Relink { moves, paths, files } => json!({ "op": "relink", "moves": moves.iter().map(|(f, t)| json!({ "from": f, "to": t })).collect::<Vec<_>>(), "paths": &**paths, "files": &**files }),
         // ms4-jobs §14.9.2 (4E-2).
         TextOp::RemoveKey { key } => json!({ "op": "remove-key", "key": key }),
+        TextOp::PutReview { value } => json!({ "op": "put-review", "value": value }),
         // v1-queries §3.1 (slice Q).
         TextOp::RenameSavedQuery { from, to } => json!({ "op": "rename-saved-query", "from": from, "to": to }),
         // v1-import §7.1 (slice I1).
@@ -106,6 +107,7 @@ pub fn op_from_json(v: &Value) -> Option<TextOp> {
             paths: v["paths"].as_array()?.iter().filter_map(|p| p.as_str().map(str::to_string)).collect(),
         }),
         "remove-key" => Some(TextOp::RemoveKey { key: s("key")? }),
+        "put-review" => Some(TextOp::PutReview { value: s("value")? }),
         "rename-saved-query" => Some(TextOp::RenameSavedQuery { from: s("from")?, to: s("to")? }),
         "standardize" => Some(TextOp::Standardize {
             targets: v["targets"]
