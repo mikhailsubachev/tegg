@@ -139,6 +139,8 @@ fn bug_v0191_fr_typ_12_ac8_undo_puts_the_review_entry_back_between_entries() {
         ("the last entry", "modified: {M}\nreview: unreviewed\n"),
         ("the last entry under a list", "modified: {M}\ntags:\n  - a\nreview: unreviewed\n"),
         ("under a text of several lines", "popis: |\n  a\n\n  b\n\nreview: unreviewed\nmodified: {M}\n"),
+        ("over a commented entry", "review: unreviewed\n# místo konání\nmísto: Řež\nmodified: {M}\n"),
+        ("under its own comment", "# stav\nreview: unreviewed\nmísto: Řež\nmodified: {M}\n"),
         ("a quoted value", "tags:\n  - b\n  - c\nautoři:\n  - b\nreview: \"unreviewed\"\nmodified: {M}\n"),
     ] {
         for nl in ["\n", "\r\n"] {
