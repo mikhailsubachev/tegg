@@ -2,7 +2,7 @@
 // the new file text; callers re-parse. Nothing outside the patched ranges changes.
 
 import { gfmToMarkdown } from 'mdast-util-gfm'
-import { toMarkdown, type Handle } from 'mdast-util-to-markdown'
+import { toMarkdown, type Handle, type Join } from 'mdast-util-to-markdown'
 import { isMap, isScalar, parseDocument, Scalar, stringify } from 'yaml'
 import type { RootContent } from 'mdast'
 import { wikilinks, nameKey } from './links.js'
@@ -62,6 +62,18 @@ const strongUnderscore: Handle = (node, _parent, state, info) => {
   return value
 }
 
+/** The blank lines a list item needs between what it holds, also in a tight list. Others are left to its `spread`. */
+const inItem: Join = (left, right, parent) => {
+  if (parent.type !== 'listItem') return undefined
+  // After a bare marker a blank line would end the item.
+  if (left === parent.children[0] && left.type === 'paragraph' && !left.children.length) return 0
+  // Text right under these would read as part of them (lazy continuation, a table's next row).
+  if (right.type === 'paragraph' && ['blockquote', 'list', 'table', 'html'].includes(left.type)) return 1
+  // A numbered list that doesn't start at 1 would read as more text.
+  if (left.type === 'paragraph' && right.type === 'list' && right.ordered && (right.start ?? 1) !== 1) return 1
+  return undefined
+}
+
 export function renderBlock(node: RootContent, originalRaw?: string): string {
   const marker = originalRaw?.trimStart().match(/^(?:([-*+])|\d+([.)]))(?=[ \t\r\n]|$)/) // also a bare marker (an item without text)
   const md = toMarkdown(
@@ -76,8 +88,7 @@ export function renderBlock(node: RootContent, originalRaw?: string): string {
       fences: true,
       listItemIndent: 'one',
       handlers: { strongUnderscore } as Record<string, Handle>,
-      // A blank line after a bare marker would end the item: what an item without text holds follows at once.
-      join: [(left, _right, parent) => (parent.type === 'listItem' && left === parent.children[0] && left.type === 'paragraph' && !left.children.length ? 0 : undefined)],
+      join: [inItem],
       extensions: [GFM, mathToMarkdown(), wikiLinkToMarkdown, tagToMarkdown, inlineToMarkdown],
     },
   )

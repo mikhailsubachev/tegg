@@ -299,11 +299,6 @@ function writableJSON(node: PMNode, original: PMNode | null): { json: Placed; ch
         out.push(...lifted)
       }
       content = out
-      // A numbered list that doesn't start at 1 reads as more text right under a paragraph: it needs a blank line.
-      if (content.some((c, i) => c.type === 'orderedList' && (c.attrs?.start ?? 1) !== 1 && content[i - 1]?.type === 'paragraph' && (!isEmptyLine(content[i - 1]) || boxed))) {
-        found = true
-        return { ...lines, attrs: { ...lines.attrs, spread: true }, content }
-      }
     }
     return { ...lines, content }
   }
