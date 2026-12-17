@@ -401,6 +401,7 @@ impl Jobs {
         let host = self.inner.host.clone().ok_or(JobError::NotImplemented)?;
         let path = nfc(path);
         let convert;
+        let review;
         let ops = {
             let s = lock(&self.inner.state);
             let j = s.jobs.get(&job).ok_or(JobError::NotFound)?;
@@ -419,6 +420,7 @@ impl Jobs {
                 return Ok(RetryOutcome::Skipped(SkipReason::Changed));
             }
             convert = j.kind == JobKind::VaultConvert;
+            review = j.kind == JobKind::ReviewSwitch;
             // Not in the conversion's backup: a new conversion, with its own, takes it.
             if convert && j.report.as_ref().is_some_and(|r| r.skipped.iter().any(|k| nfc(&k.path) == path && k.reason == SkipReason::Placeholder)) {
                 return Ok(RetryOutcome::Skipped(SkipReason::Placeholder));
@@ -448,6 +450,15 @@ impl Jobs {
         };
         if std::str::from_utf8(&bytes).is_err() {
             return Ok(RetryOutcome::Skipped(SkipReason::ReadOnly));
+        }
+        // The note's type may have been switched back, or changed, since the job: its state then follows the type.
+        if review {
+            let on = ops.iter().any(|o| matches!(o, TextOp::PutReview { .. }));
+            let attrs = tegg_format::extract(&bytes, "x").attributes;
+            let r#type = attrs.as_ref().and_then(|a| a.get("type")).and_then(|t| t.as_str()).unwrap_or_default();
+            if host.reviews(r#type) != on {
+                return Ok(RetryOutcome::Skipped(SkipReason::Changed));
+            }
         }
         let out = match self.inner.transform(&path, &bytes, &ops) {
             Ok(Transformed::Bytes(b, _)) => b,

@@ -193,7 +193,7 @@ function stamp(): string {
   return `${t.slice(0, 10)} ${t.slice(11, 13)}-${t.slice(14, 16)}`;
 }
 
-export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
+export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onDraftType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
   /** Slice AND-6 (android-note-tabs §4, §5): the phone's note tabs (App's part); absent on the desktop. */
   phoneTabs?: PhoneTabsHost;
   apiRef?: Ref<NotePageApi>;
@@ -213,6 +213,8 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   types: TypeDefDto[];
   heading: React.RefObject<HTMLHeadingElement | null>;
   onType: (key: string) => void;
+  /** An unwritten new object becomes one of another type (a new draft that keeps the title). */
+  onDraftType?: (key: string) => void;
   onMeta: (m: NoteMeta | null) => void;
   onOpen: (path: string, fragment?: string) => void;
   onTag: (key: string) => void;
@@ -1626,6 +1628,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   // property needs an answer, then the move. Templates and unsaved drafts keep the in-place change (D-829, D-520).
   const changeType = async (key: string) => {
     const p = live.current.path;
+    if (isDraft() && onDraftType) { onDraftType(key); return; } // FR-VLT-05 AC-4: the new type's own draft
     if (isDraft() || p.startsWith('_templates/')) { commit((d) => setValue(d, 'type', key)); return; }
     const plan = await ipc.typeMovePlan([p], key).catch(() => null);
     if (!plan) { setMoveError(t('typeMove.failed')); return; } // never a silent in-place change (QA 4E-1)

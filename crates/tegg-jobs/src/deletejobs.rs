@@ -87,6 +87,30 @@ pub(super) fn review_state(v: Option<&Value>) -> Option<&'static str> {
     }
 }
 
+/// `post` without the one header change that made `pre` into `mid`. Where the user changed that entry too, theirs stays.
+fn without_change(pre: &[u8], mid: &[u8], post: &[u8]) -> Vec<u8> {
+    let (Ok(pre), Ok(mid), Ok(text)) = (std::str::from_utf8(pre), std::str::from_utf8(mid), std::str::from_utf8(post)) else { return post.to_vec() };
+    let (a, b): (Vec<&str>, Vec<&str>) = (pre.split_inclusive('\n').collect(), mid.split_inclusive('\n').collect());
+    let mut out: Vec<&str> = text.split_inclusive('\n').collect();
+    let head = a.iter().zip(&b).take_while(|(x, y)| x == y).count();
+    let tail = a[head..].iter().rev().zip(b[head..].iter().rev()).take_while(|(x, y)| x == y).count();
+    let (gone, added) = (&a[head..a.len() - tail], &b[head..b.len() - tail]);
+    let Some(close) = out.iter().skip(1).position(|l| matches!(l.trim_end(), "---" | "...")).map(|i| i + 1) else { return post.to_vec() };
+    let at = if added.is_empty() {
+        // Back where it was: under the line above it, over the one below it, else last.
+        let line = |l: Option<&&str>| l.and_then(|l| out[..close].iter().position(|x| x == l));
+        let above = head.checked_sub(1).and_then(|i| line(b.get(i))).map(|i| i + 1);
+        above.or_else(|| line(b.get(head))).unwrap_or(close).max(1)
+    } else {
+        match out[..close].windows(added.len()).position(|w| w == added) {
+            Some(i) => i,
+            None => return post.to_vec(),
+        }
+    };
+    out.splice(at..at + added.len(), gone.iter().copied());
+    out.concat().into_bytes()
+}
+
 impl Inner {
     /// §14.9.2: every object of the type with a non-empty value of `key` gets `remove-key`; `counts.empty` are the objects
     /// with the key and no value. The type file's version is kept for its write, last.
@@ -164,6 +188,7 @@ impl Inner {
                 return Ok(false);
             }
             self.write_one(run, f);
+            self.keep_typed_text(run, f);
             self.step(run.id, i + 1);
         }
         if self.cancelled(run.id) {
@@ -206,6 +231,20 @@ impl Inner {
                 self.reverse_rows(run);
                 Err(format!("{tp}: {}", reason_text(&e)))
             }
+        }
+    }
+
+    /// A note saved through its editor also holds what the user typed since the last save: the row's `pre` becomes the
+    /// saved text with only the job's entry taken back, so no undo or cancel drops that text (NFR-REL-02).
+    fn keep_typed_text(&self, run: &mut Run, f: &PlannedFile) {
+        let Some(w) = run.undo.files.last_mut().filter(|w| w.via_op && nfc(&w.after) == nfc(&f.path)) else { return };
+        let mid = match self.transform(&f.path, &w.pre, &f.ops) {
+            Ok(crate::Transformed::Bytes(b, _)) => b,
+            _ => w.pre.clone(),
+        };
+        if mid != w.post {
+            w.pre = without_change(&w.pre, &mid, &w.post);
+            w.pre_v = tegg_vault::FileVersion::of(&w.pre);
         }
     }
 
