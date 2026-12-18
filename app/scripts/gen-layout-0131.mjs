@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Slice GL (docs/contracts/v1-graph.md §21.8; graph.md FR-GRP-01 AC-78 (2); D-2954, D-2965): writes the golden file
 // tests/fixtures/vaults/graph-hubs/expected/layout-0131.json, the positions 0.13.1's `layout()` gives for the force
-// graphs without a heavy node, on canvases whose capped room equals the room.
+// graphs without a heavy node, on canvases whose capped room equals the room; since slice GS with GS's footprints (a dot
+// other than the centre takes room for its mark only, D-3401, D-3402).
 //
 // It always lays out with 0.13.1's code, whatever the working tree holds: it extracts `app/ui`, the graph fixture and
 // `new-empty/.tegg` from commit SOURCE (main at 0.13.1's layout, before slice GL) into a temporary folder inside `app/`
@@ -86,7 +87,7 @@ for (const [view, size, cap, opts] of VIEWS) {
   }
 }
 const out = {
-  about: "Positions of 0.13.1's layout() (commit " + source + ') for the force graphs without a heavy node, in canvas coordinates (px), rounded to 1e-4; labels measured at 0.55 em per UTF-16 unit (no DOM). Graph fixture with the hub (make-hub.mjs) and Třicítka; walk = app/ui/test/fake-graph.ts graphNeighbourhood. Written by app/scripts/gen-layout-0131.mjs; graph.md FR-GRP-01 AC-78 (2), D-2965, contract v1-graph.md §21.8.',
+  about: "Positions of 0.13.1's layout() (commit " + source + ') with slice GS\'s footprints (a dot other than the centre takes room for its mark only; D-3401) for the force graphs without a heavy node, in canvas coordinates (px), rounded to 1e-4; labels measured at 0.55 em per UTF-16 unit (no DOM). Graph fixture with the hub (make-hub.mjs) and Třicítka; walk = app/ui/test/fake-graph.ts graphNeighbourhood. Written by app/scripts/gen-layout-0131.mjs; graph.md FR-GRP-01 AC-78 (2), D-2965, contract v1-graph.md §21.8.',
   source,
   cases,
   skipped,
@@ -98,6 +99,13 @@ const tmp = mkdtempSync(join(APP, '.gen-layout-0131-'));
 try {
   const tar = execFileSync('git', ['-C', REPO, 'archive', '--format=tar', SOURCE, 'app/ui', 'tests/fixtures/vaults/graph', 'tests/fixtures/vaults/new-empty'], { maxBuffer: 1 << 30 });
   execFileSync('tar', ['-x', '-C', tmp], { input: tar });
+  // Slice GS (v1-graph §26.1; D-3401, D-3402): 0.13.1's forces with GS's footprints: a dot other than the centre takes
+  // room for its mark only. The one line of SOURCE's layout.ts that builds the footprint map is replaced.
+  const lay = join(tmp, 'app/ui/src/graph/layout.ts');
+  const FOOT = 'const foot = new Map(model.nodes.map((n) => [n.key, footprint(n, scale)]));';
+  const src = readFileSync(lay, 'utf8');
+  if (!src.includes(FOOT)) throw new Error('gen-layout-0131: SOURCE layout.ts has no footprint map line');
+  writeFileSync(lay, src.replace(FOOT, "const foot = new Map(model.nodes.map((n) => [n.key, n.mode === 'dot' && !n.centre ? { ...footprint(n, scale), lw: 0, lbelow: 0 } : footprint(n, scale)]));"));
   const entry = join(tmp, 'entry.ts');
   writeFileSync(entry, ENTRY);
   const bundle = join(tmp, 'entry.mjs');

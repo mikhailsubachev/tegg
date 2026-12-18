@@ -9,6 +9,23 @@ export type Rect = { left: number; top: number; right: number; bottom: number };
 export const LABEL = { font: 11.5, weightNear: 500, weightFar: 400, halo: 3.5, gap: 4 } as const;
 /** D-2849: the cut lengths at depth 0–1 and at depth ≥ 2, in grapheme clusters. */
 export const LABEL_CUT = { near: 22, far: 18 } as const;
+/** D-3404: px on screen a shown label keeps inside the canvas. */
+export const LABEL_EDGE = 4;
+
+/** Slice GS (v1-graph §26.3; R276; D-3404): where a label box goes so it stays inside `canvas`, all on screen. `dx` moves
+ *  it sideways to lie at least LABEL_EDGE inside the left and right edges (centred on the canvas when it is wider than
+ *  the canvas less 2 × LABEL_EDGE); when its bottom would pass `canvas.bottom - LABEL_EDGE` it goes above the mark, its
+ *  bottom LABEL.gap above `mark.top`. A box that fits gives { dx: 0, dy: 0, above: false }. */
+export function labelShift(label: Rect, mark: Rect, canvas: Rect): { dx: number; dy: number; above: boolean } {
+  const lo = canvas.left + LABEL_EDGE, hi = canvas.right - LABEL_EDGE;
+  let dx = 0;
+  if (label.right - label.left > hi - lo) dx = (canvas.left + canvas.right) / 2 - (label.left + label.right) / 2;
+  else if (label.left < lo) dx = lo - label.left;
+  else if (label.right > hi) dx = hi - label.right;
+  const above = label.bottom > canvas.bottom - LABEL_EDGE;
+  const dy = above ? mark.top - LABEL.gap - label.bottom : 0;
+  return { dx, dy, above };
+}
 
 let segmenter: Intl.Segmenter | null = null;
 const graphemes = (s: string): string[] => {

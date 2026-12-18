@@ -61,9 +61,13 @@ test('bug_gt_fr_grp_01_no_room_at_all_still_gives_a_usable_zoom', () => {
 
 test('bug_gt_fr_grp_01_hidden_names_dont_shrink_the_first_view', () => {
   const box = () => ({ w: 10, top: 5, bottom: 5, lw: 120, lbelow: 18 });
-  const bare = [...fitBoxes(model(1000), PANEL, box).values()], named = [...fitBoxes(model(150), PANEL, box).values()];
+  const bare = [...fitBoxes(model(1000), PANEL, box).values()];
+  const m150 = model(150), named = fitBoxes(m150, PANEL, box);
   assert.ok(bare.every((b) => b.lw === 0 && b.lbelow === 0), 'above 150 on a tight canvas: the marks only');
-  assert.ok(named.every((b) => b.lw === 120 && b.lbelow === 18), 'up to 150: marks and names');
+  // Slice GS (D-3401): up to 150 the centre keeps its name's room; every other dot's name is hidden at rest (D-3354), so
+  // it takes room for its mark only.
+  assert.ok(m150.centre && named.get(m150.centre)!.lw === 120 && named.get(m150.centre)!.lbelow === 18, 'up to 150: the centre, mark and name');
+  assert.ok([...named].every(([k, b]) => k === m150.centre || (b.lw === 0 && b.lbelow === 0)), 'up to 150: every other dot, its mark only (D-3401)');
 });
 
 test('bug_gt_fr_grp_01_crossing_150_objects', () => {

@@ -20,7 +20,7 @@ import { r270Check } from './graph-labels-helpers';
 import {
   NFD, READMEROWS, VAULT_PATH, callsOf, checked, click, clickEmpty, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, flat,
   fullState, graphHeading, graphVault, headingIs, headingText, isDisabled, mainName, marks, must, nfc, nodeAt, nodeOf, nodePaint, opacity, pairOf,
-  positions, pressed, markCount, layoutSizeOf, previewCol, previewDialogs, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, typeRows, waitDrawn, markBoxes, graphLabels, labelInvariants, labelOf, tagSwatchProblems,
+  positions, pressed, markCount, layoutSizeOf, previewCol, previewDialogs, routeReady, runCommand, samePlaces, seen, sleep, tagNode, tokenColour, typeBox, typeRows, waitDrawn, markBoxes, graphLabels, labelInvariants, labelOf, tagSwatchProblems, screenBoxes,
 } from './graph-helpers';
 import {
   FILTERS_NOTE, GP, P, VIEWPORT, anyLowerBtn, backlinksTab, chooseDepth, closePopover, ctxPanel, footerIs,
@@ -602,7 +602,11 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels_deeper_and_narrow', asyn
   await waitIn(p2, 23);
   const cb = (await pCanvas(p2).first().boundingBox())!;
   // GL (BP-4; D-2956, D-2966): below a 260 px canvas only the height binds; the drawing may run past the canvas's sides.
-  const out = (await nodeGeometry(p2)).filter((n) => n.box.t < cb.y + 12 - 0.5 || n.box.b > cb.y + cb.height - 12 + 0.5);
+  // R276 (D-3401): a node's room is its mark and its label when shown; a dot's hidden label takes none.
+  const out = (await screenBoxes(p2, GP(p2))).map((n) => {
+    const bs = [n.mark, n.shown ? n.label : null].filter((x): x is NonNullable<typeof x> => !!x);
+    return { key: n.k, box: { t: Math.min(...bs.map((x) => x.t)), b: Math.max(...bs.map((x) => x.b)) } };
+  }).filter((n) => n.box.t < cb.y + 12 - 0.5 || n.box.b > cb.y + cb.height - 12 + 0.5);
   assert.deepEqual(out.map((n) => n.key), [], 'Plán at depth 3 (23 nodes) at 240 px: every node fits the height (D-1031, D-2966)');
   const sc = (await markBoxes(p2, GP(p2))).find((b) => b.k === nfc(P.plan))?.scale ?? 999;
   assert.ok(sc <= 1.005, `the scale is at most 100 % (${sc})`);

@@ -12,7 +12,7 @@ import { t } from '../i18n/catalog';
 import { chipIcon, chipTypes, typeNameOf } from '../links/icons';
 import { Icon } from '../shell/Icon';
 import { displayTitle, typeColour, sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
-import { labelCandidates, labelPlan, labelRanks, labelText, tieOrder, LABEL, type Rect } from './labels';
+import { labelCandidates, labelPlan, labelRanks, labelShift, labelText, tieOrder, LABEL, type Rect } from './labels';
 import type { Point } from './layout';
 import { footprint, textWidth } from './room';
 import { CENTRE_RING, DIM_OPACITY, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlightSets, hoverRing, markBox, markPaint } from './marks';
@@ -195,17 +195,39 @@ export function GraphCanvas(p: CanvasProps) {
     if (!svg) return;
     const items: { key: NodeKey; rank: number; box: Rect }[] = [];
     const els = new Map<NodeKey, SVGGElement>();
+    // Slice VG (§25, D-3354): in dot mode only the centre and the shown node's neighbourhood are candidates.
+    const cand = labelCandidates(model, { centre: model.centre, selected: p.selected, pointed });
+    // Slice GS (§26.4, D-3404): a candidate's label that would leave the canvas moves inside it; measured unmoved.
+    const shifts = [...svg.querySelectorAll<SVGGElement>('[data-graph-label] > [data-label-shift]')];
+    for (const g of shifts) if (g.hasAttribute('transform')) g.removeAttribute('transform');
+    const c = svg.getBoundingClientRect();
+    const canvas: Rect = { left: c.left, top: c.top, right: c.right, bottom: c.bottom };
+    const box = (r: DOMRect): Rect => ({ left: r.left, top: r.top, right: r.right, bottom: r.bottom });
+    const moves: [SVGGElement, SVGGElement, { dx: number; dy: number; above: boolean }][] = [];
     for (const l of svg.querySelectorAll<SVGGElement>('[data-graph-label]')) {
       const key = l.getAttribute('data-label-key');
       const text = l.querySelector('text');
       if (key === null || !text) continue;
-      const r = text.getBoundingClientRect();
+      let r = box(text.getBoundingClientRect());
       els.set(key, l);
-      items.push({ key, rank: Number(l.getAttribute('data-label-rank')), box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } });
+      // Only a candidate can show, so only a candidate is moved; every other label is left unmoved (cleared above).
+      if (!cand || cand.has(key)) {
+        const inner = l.querySelector<SVGGElement>(':scope > [data-label-shift]');
+        const mark = l.parentElement?.querySelector('[data-node-mark]');
+        if (inner && mark) {
+          const move = labelShift(box(l.getBoundingClientRect()), box(mark.getBoundingClientRect()), canvas);
+          r = { left: r.left + move.dx, top: r.top + move.dy, right: r.right + move.dx, bottom: r.bottom + move.dy };
+          moves.push([l, inner, move]);
+        }
+      } else if (l.hasAttribute('data-label-above')) l.removeAttribute('data-label-above');
+      items.push({ key, rank: Number(l.getAttribute('data-label-rank')), box: r });
+    }
+    for (const [l, inner, m] of moves) {
+      if (m.dx || m.dy) inner.setAttribute('transform', `translate(${m.dx / zoom} ${m.dy / zoom})`);
+      if (m.above) l.setAttribute('data-label-above', 'true');
+      else if (l.hasAttribute('data-label-above')) l.removeAttribute('data-label-above');
     }
     const always = [model.centre, pointed].filter((k): k is NodeKey => k !== null);
-    // Slice VG (§25, D-3354): in dot mode only the centre and the shown node's neighbourhood are candidates.
-    const cand = labelCandidates(model, { centre: model.centre, selected: p.selected, pointed });
     const shown = labelPlan(cand ? items.filter((it) => cand.has(it.key)) : items, always);
     for (const [k, l] of els) {
       const on = shown.has(k);
@@ -367,13 +389,16 @@ export function GraphCanvas(p: CanvasProps) {
                 <g data-graph-label="" data-label-key={n.key} data-label-rank={ranks.get(n.key)} className="graph-label"
                   transform={`translate(0 ${h / 2 + (n.centre ? cr + CENTRE_RING.width : 0) + LABEL.gap / zoom})`}
                   style={{ fontSize: LABEL.font / zoom, fontWeight: weight, fill: paint.label, stroke: 'var(--canvas)', strokeWidth: LABEL.halo, paintOrder: 'stroke', strokeLinejoin: 'round' }}>
-                  {labelIcon && (
-                    <g transform={`translate(${-textW / 2 - iconPx - 3 / zoom} 0)`} style={{ color: paint.icon, stroke: 'none' }}>
-                      <Icon name={icon.glyph} dataIcon={icon.def} size={iconPx} />
-                    </g>
-                  )}
-                  {/* R243: the halo is 3.5 px on screen; the text's own width undoes the zoom (the group states the on-screen value). */}
-                  <text data-user-content="" textAnchor="middle" dominantBaseline="text-before-edge" style={{ strokeWidth: LABEL.halo / zoom }}>{label}</text>
+                  {/* §26.4 (D-3404): R243's pass sets this group's transform when the label would leave the canvas; React never does. */}
+                  <g data-label-shift="">
+                    {labelIcon && (
+                      <g transform={`translate(${-textW / 2 - iconPx - 3 / zoom} 0)`} style={{ color: paint.icon, stroke: 'none' }}>
+                        <Icon name={icon.glyph} dataIcon={icon.def} size={iconPx} />
+                      </g>
+                    )}
+                    {/* R243: the halo is 3.5 px on screen; the text's own width undoes the zoom (the group states the on-screen value). */}
+                    <text data-user-content="" textAnchor="middle" dominantBaseline="text-before-edge" style={{ strokeWidth: LABEL.halo / zoom }}>{label}</text>
+                  </g>
                 </g>
               </g>
             );

@@ -2799,4 +2799,31 @@ vault graph) and in `views/ViewGraph.tsx`.
 3. At rest (nothing selected or pointed) a dot-mode graph shows the centre's label alone in a local graph (D-3355) and none
    in the vault graph or a view's Graph display; zoom adds none (D-3356).
 4. A selection lasts until Esc, a click or tap on empty canvas, or a new selection (D-3357), as R244's highlight.
-5. `room.ts`'s footprints and the layout are unchanged: hidden labels already take no room above `LARGE_FROM` (§22.4).
+5. `room.ts`'s footprints are unchanged; since slice GS the layout gives a dot other than the centre no room for its
+   hidden label (§26).
+
+## 26. Slice GS: dots take room for their mark only (D-3401…D-3404; `docs/acceptance/graph-spread.md` R276)
+
+1. **Footprints** (`graph/layout.ts`). In `layoutWithInfo` the footprint map gives a node `{ ...footprint(n, scale), lw: 0,
+   lbelow: 0 }` when the graph is `marksOnly` (§22.4, as before) **or** `n.mode === 'dot' && !n.centre`; every other node
+   keeps `footprint(n, scale)`. Every step that reads the map (the room clamp, the hub ring's `half`/`down`, the fill step,
+   `settle`) follows. `fitBoxes(m, size, box)` drops `lw` and `lbelow` under the same condition, so the first camera fits
+   the same boxes. `room.footprint`, `markRect`, `labelRect` are unchanged. Tile mode and the centre are unchanged.
+2. **Fill** (D-3378 reversed). `fillOnScreen(page, margin, at?)` in `app/webkit/graph-helpers.ts` counts the marks and
+   the shown labels only; the `laid` parameter is removed.
+3. **Names at the edge** (`graph/labels.ts`). New exports:
+   ```ts
+   export const LABEL_EDGE = 4; // px on screen a shown label keeps inside the canvas (D-3404)
+   /** Where a label box goes so it stays inside `canvas` (all on screen): `dx` moves it sideways so that it lies at least
+    *  LABEL_EDGE inside the left and right edges (centred on the canvas when it is wider than the canvas less
+    *  2 × LABEL_EDGE); when its bottom would pass `canvas.bottom - LABEL_EDGE` it goes above the mark: `above` is true and
+    *  `dy` puts its bottom LABEL.gap above `mark.top`. A box that fits gives { dx: 0, dy: 0, above: false }. */
+   export function labelShift(label: Rect, mark: Rect, canvas: Rect): { dx: number; dy: number; above: boolean };
+   ```
+4. **`GraphCanvas`**. Each label's contents sit in an inner `<g data-label-shift="">` whose `transform` React never sets.
+   In R243's layout effect the canvas measures each label's box with no shift (the inner group's transform cleared), the
+   node's `[data-node-mark]` box and the `<svg>`'s box, applies `labelShift`, and sets the inner group's transform to
+   `translate(dx / zoom, dy / zoom)` (empty when both are 0) and `data-label-above="true"` on the label group when
+   `above`; `labelPlan` gets the moved boxes. It runs on the same dependencies as R243's pass; a pan keeps the plan as now
+   (§22.4), so a label moved at the edge may leave the canvas during a drag until the next pass.
+

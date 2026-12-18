@@ -120,8 +120,9 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
   }
   const rnd = seeded(0x7e99);
   // Slice GT (§22.4): a large graph on a tight area gives room to the marks only; its labels are left to R243's plan.
+  // Slice GS (§26.1, D-3401): so does a dot other than the centre, whose name shows only when pointed or selected.
   const large = marksOnly(model.nodes.length, size);
-  const foot = new Map(model.nodes.map((n) => [n.key, large ? { ...footprint(n, scale), lw: 0, lbelow: 0 } : footprint(n, scale)]));
+  const foot = new Map(model.nodes.map((n) => [n.key, bareFoot(n, large) ? { ...footprint(n, scale), lw: 0, lbelow: 0 } : footprint(n, scale)]));
   const heavySet = new Set(cfg.heavy);
   const keepsNode = !!previous && model.nodes.some((n) => previous!.has(n.key));
   const fresh = !keepsNode;
@@ -352,8 +353,11 @@ export const marksOnly = (n: number, size: { width: number; height: number }) =>
 /** The node boxes a first camera fits: without the names where the layout gave them no room. */
 export function fitBoxes<B extends { lw?: number; lbelow?: number }>(m: GraphModel, size: { width: number; height: number }, box: (n: ModelNode) => B): Map<NodeKey, B> {
   const bare = marksOnly(m.nodes.length, size);
-  return new Map(m.nodes.map((n) => [n.key, bare ? { ...box(n), lw: 0, lbelow: 0 } : box(n)]));
+  return new Map(m.nodes.map((n) => [n.key, bareFoot(n, bare) ? { ...box(n), lw: 0, lbelow: 0 } : box(n)]));
 }
+/** §26.1 (D-3401): whether a node takes room for its mark alone: every node of a `marksOnly` graph, and a dot other than
+ *  the centre (its name is hidden at rest, D-3354; a shown one stays inside the canvas by `labelShift`, D-3404). */
+const bareFoot = (n: ModelNode, large: boolean) => large || (n.mode === 'dot' && !n.centre);
 /** D-3146: a drawing above LARGE_FROM nodes is laid out fresh after a filter change, as its area follows their number; a
  *  live update keeps the places. */
 export const keptDrawing = (drawn: Drawn | null | undefined, m: GraphModel, filters: string): Drawn | null =>
@@ -466,7 +470,7 @@ class Buckets {
  *  first); when the room has no such place, the nearest position whose mark keeps MARK_GAP from every placed mark
  *  (FR-GRP-01 AC-54), its label then left to the label plan (R243). `ok` adds the ellipse rule (rule 5). The
  *  candidate tests work on numbers (no rectangle per candidate; NFR-PERF-11), with the same bounds as `footRect` and
- *  `markRect`. Returns how many free nodes got no footprint room (they took the mark-only search, §21.4.4). */
+ *  `markRect`. Returns how many free nodes with label room got none (they took the mark-only search, §21.4.4; §26.1). */
 function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: number, y: number) => boolean,
   prefer?: (n: RoomNode) => ((x: number, y: number) => boolean) | null, large = false): number {
   let lost = 0;
@@ -479,6 +483,8 @@ function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: n
   const rl = room.l - 0.01, rr = room.r + 0.01, rt = room.t - 0.01, rb = room.b + 0.01;
   for (const n of free) {
     const f = n.f;
+    // §26.1 (D-2949, D-3401): only a node with room for its label can lose it; a mark-only node never calls the fallback.
+    const named = f.lw > 0 ? 1 : 0;
     // footRect's and markRect's extents about the node's position (room.ts).
     const fh = f.lw <= 0 ? f.w / 2 : Math.max(f.w, f.lw) / 2, fb = f.lw <= 0 ? f.bottom : f.bottom + f.lbelow, mh = f.w / 2;
     const inside = (x: number, y: number) => x - fh >= rl && x + fh <= rr && y - f.top >= rt && y + fb <= rb;
@@ -500,15 +506,15 @@ function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: n
       }, large ? SEARCH_LARGE : nodes.length <= TICKS_UP_TO ? SEARCH : SEARCH_HUB);
       // Marks alone (§22.4): a place without room for the footprint has none for the mark either.
       if (!best && !large) markOwn ??= search(n.x!, n.y!, cx, cy, (x, y) => own(x, y) && markFree(x, y), maxR);
-      if (!best && markOwn) { best = markOwn; lost++; }
+      if (!best && markOwn) { best = markOwn; lost += named; }
       best ??= anyFoot;
-      if (!best) { lost++; best = search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR); }
+      if (!best) { lost += named; best = search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR); }
       if (best) { n.x = best.x; n.y = best.y; }
       put(n);
       continue;
     }
     best ??= search(n.x!, n.y!, cx, cy, footFree, SEARCH);
-    if (!best) { lost++; best = search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR); }
+    if (!best) { lost += named; best = search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR); }
     if (best) { n.x = best.x; n.y = best.y; }
     put(n);
   }

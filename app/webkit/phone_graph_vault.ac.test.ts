@@ -178,7 +178,10 @@ test('fr_nav_03_ac24_back_returns_to_the_vault_graph', async ({ page }) => {
   for (let i = 0; i < 2; i++) await (await must(zoomButton(page, 'Zoom in'), 'Zoom in')).click();
   const e = await emptyPoint(page);
   assert.ok(e, 'an empty point');
-  await drag(page, e!, 50, 30);
+  // The pan goes towards the canvas's centre from Rozpočet, so its mark stays on the canvas (D-2926 clears a selection
+  // whose mark leaves it); since slice GS the dots spread to the canvas's sides (D-3401).
+  const cv = (await canvasBox(page).first().boundingBox())!, rz = centreOf(await markRect(page, P.rozpocet));
+  await drag(page, e!, rz.x > cv.x + cv.width / 2 ? -50 : 50, rz.y > cv.y + cv.height / 2 ? -30 : 30);
   await sleep(300);
   await tapNode(page, P.rozpocet);
   const cam = await camera(page);
