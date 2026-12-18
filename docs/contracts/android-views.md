@@ -13,10 +13,10 @@ else there stands. The desktop is unchanged: it never reads `phoneViewSort` and 
 /// (NFC, lower case, as `tag_filter`); a list of levels. Machine-local, never in the vault; missing reads as empty.
 #[serde(default, skip_serializing_if = "Option::is_none")]
 #[ts(optional)]
-pub phone_view_sort: Option<std::collections::BTreeMap<String, Vec<crate::shellq::SortDto>>>,
+pub phone_view_sort: Option<std::collections::BTreeMap<String, Vec<UsageSortDto>>>,
 ```
 
-On `UiStateDto`, after `tag_filter`. TS: `phoneViewSort?: { [key in string]?: Array<SortDto> }` (generated binding).
+On `UiStateDto`, after `tag_filter`. TS: `phoneViewSort?: { [key in string]?: Array<UsageSortDto> }` (generated binding; same shape as `SortDto`).
 `ui_state_get` / `ui_state_set` are unchanged; a write that doesn't name the field keeps it (the UI always sends the
 whole state, as today). The desktop build reads and writes it through unchanged.
 

@@ -14,3 +14,8 @@ export function phoneSortLine(sort: readonly SortDto[], type: TypeDto | null | u
   if (sort.length > 1) line += ' ' + t('sort.more', { count: sort.length - 1 });
   return t('phone.sortLineJoin', { sort: line, viewOnly: t('phone.viewOnly') });
 }
+
+/** Slice AND-7 (android-views §3; D-3384, D-3390): the type page's line, the sort in force without `View only on the phone`. Stub. */
+export function phoneTypeSortLine(_sort: readonly SortDto[], _type: TypeDto | null | undefined): string {
+  throw new Error('not implemented: phoneTypeSortLine');
+}

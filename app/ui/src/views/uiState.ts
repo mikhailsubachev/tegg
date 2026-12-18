@@ -134,3 +134,20 @@ export function graphSizeByLinks(): boolean {
   const v = impl?.get()?.vaults?.[vaultNow] as { graph?: { full?: { sizeByLinks?: unknown } } } | undefined;
   return v?.graph?.full?.sizeByLinks !== false;
 }
+
+// ---------------------------------------------------------------- slice AND-7 (android-views §1.2; D-3381, D-3393, D-3394)
+
+/** The storage key of a view tab's phone sort: `tab:<type key>/<name key>`, NFC, the name in lower case. */
+export function phoneSortKey(typeKey: string, tabName: string): string {
+  throw new Error(`not implemented: phoneSortKey(${typeKey}, ${tabName})`);
+}
+
+/** The phone's sort of a view tab; null when it has none. */
+export function phoneSortOf(_key: string): import('../ipc/queries').SortDto[] | null {
+  throw new Error('not implemented: phoneSortOf');
+}
+
+/** One `ui_state_set` when the stored value changes; null or [] removes the entry. */
+export function setPhoneSort(_key: string, _levels: import('../ipc/queries').SortDto[] | null): void {
+  throw new Error('not implemented: setPhoneSort');
+}
