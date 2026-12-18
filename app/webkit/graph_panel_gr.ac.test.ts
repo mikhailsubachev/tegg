@@ -11,7 +11,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   CUT, P, VAULT_PATH, checked, click, clickNode, closestGap, edgeInfos, edgeTier, eventually, flat, graphLabels,
-  graphVault, labelInvariants, labelOf, markBoxes, must, nfc, nodeOf, pauseClock, ringAnimations, seen, sleep,
+  graphVault, labelOf, markBoxes, must, nfc, nodeOf, pauseClock, ringAnimations, seen, sleep,
   tokenColour, uiWrites, writeCutNotes, type MarkBox,
 } from './graph-helpers';
 import {
@@ -20,6 +20,7 @@ import {
 } from './graph-panel-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
+import { r270Check } from './graph-labels-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
@@ -50,7 +51,8 @@ test('fr_grp_01_ac56_panel_draws_the_same_marks_and_labels', async ({ page }) =>
     await sleep(200);
     const ls = await graphLabels(page, at(page));
     assert.equal(ls.find((l) => l.k === nfc(P.plan))?.shown, 'true', `(3) ${w} px: Plán's label shown`);
-    assert.deepEqual(labelInvariants(ls, [nfc(P.plan)]), [], `(3) ${w} px: invariants 2 and 3`);
+    // D-3363 (graph-vault.md R270; AC-Test-Change approved by the owner): 21 dots, so R270 at rest, only Plán's label.
+    assert.deepEqual(await r270Check(page, { centre: P.plan }, at(page)), [], `(3) ${w} px: R270 at rest`);
   }
   assert.equal((await core.graphCalls()).length, n0, '(4) a width change sends no graph_neighbourhood');
 });

@@ -23,6 +23,7 @@ import {
   tagNode, tokenColour, typeBox, waitDrawn, writeDlouhyStitek, zoomIn, zoomOf, zoomOut, boxesHit, type FakeCoreHandle, type Scope,
 } from './graph-helpers';
 import { graphPanel, openPanel } from './graph-panel-helpers';
+import { r270Check } from './graph-labels-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: { width: 1440, height: 980 } });
@@ -371,7 +372,10 @@ async function invariantsAtZooms(page: Page, what: string, bad: string[]) {
     if (!centre || centre.shown !== 'true') { bad.push(`${what} ${step}: the centre's label shown with rank 1`); continue; }
     const missing = (await drawn(page)).filter((n) => n.tag && !ls.some((l) => l.k === n.key)).map((n) => n.key);
     if (missing.length) bad.push(`${what} ${step}: every tag node has a label in the plan (${missing.join(', ')})`);
-    bad.push(...labelInvariants(ls, [centre.k]).map((x) => `${what} after zoom ${step || 'none'}: ${x}`));
+    // D-3363 (graph-vault.md R270; AC-Test-Change approved by the owner): in dot mode (more than 14 drawn) R270's
+    // invariants at rest, only the centre's label shown; tile mode unchanged.
+    if (ls.length > 14) bad.push(...(await r270Check(page, { centre: centre.k })).map((x) => `${what} after zoom ${step || 'none'}: ${x}`));
+    else bad.push(...labelInvariants(ls, [centre.k]).map((x) => `${what} after zoom ${step || 'none'}: ${x}`));
   }
 }
 
@@ -386,7 +390,9 @@ test('fr_grp_08_ac10_tag_label_hash_name_below_ranks', async ({ page, browser })
   const ls2 = await eventually(() => graphLabels(page), (x) => rank(x, P.rozpocet) === 2 && rank(x, 'tag:účty') !== null, 1500);
   const got2 = [P.plan, P.rozpocet, P.zapis, 'tag:účty', P.jana, P.vydaje, 'tag:finance'].map((k) => rank(ls2, k));
   if (JSON.stringify(got2) !== '[1,2,3,4,5,6,7]') bad.push(`(4) d2: Plán 1, Rozpočet 2, Zápis 3, #účty 4, Jana 5, Výdaje 6, #finance 7 (got ${JSON.stringify(got2)})`);
-  bad.push(...labelInvariants(ls2, [nfc(P.plan)]).map((x) => `(4) d2 with a selection: ${x}`));
+  // D-3363 (R270; AC-Test-Change approved by the owner): R270's invariants with Rozpočet selected (the pointer rests on it).
+  void ls2;
+  bad.push(...(await r270Check(page, { centre: P.plan, selected: P.rozpocet, pointed: P.rozpocet })).map((x) => `(4) d2 with a selection: ${x}`));
   // (6) Highlight: `#nápad`, `#cestování`, `#archiv` dimmed with their labels (0.25); `#účty`, `#finance` not.
   for (const k of ['nápad', 'cestování', 'archiv', 'účty', 'finance']) {
     const l = await tagLabel(page, k);

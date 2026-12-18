@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import { description } from './capture-helpers';
 import { anyPreviewDialog, mustPreview, previewDialog, pseudoLocale } from './helpers';
 import { colourTile, swatch } from './tags-helpers';
+import { r270Check } from './graph-labels-helpers';
 import {
   NFD, READMEROWS, VAULT_PATH, callsOf, checked, click, clickEmpty, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, flat,
   fullState, graphHeading, graphVault, headingIs, headingText, isDisabled, mainName, marks, must, nfc, nodeAt, nodeOf, nodePaint, opacity, pairOf,
@@ -222,7 +223,9 @@ test('fr_grp_01_ac32_panel_cap_sixty_and_lower_depth_offer', async ({ page }) =>
   const core = await openPanel(page, P.rozcestnik, { vault: graphVault({ hub: true }) });
   assert.equal((await waitIn(page, 41, 8000)).length, 41, 'depth 1: all 41 nodes');
   assert.equal((await drawnEdges(page, GP(page))).length, 40, '40 edges');
-  await labelsPerR243(page, P.rozcestnik, 'Rozcestník at depth 1'); // D-2832, D-2836: labels per R243, not each one
+  // D-3363 (graph-vault.md R270, graph-panel.md AC-32; AC-Test-Change approved by the owner): 41 dots, so only the
+  // centre's label at rest and R270's invariant (iv) instead of "every hidden label meets a shown one".
+  assert.deepEqual(await r270Check(page, { centre: P.rozcestnik }, GP(page)), [], 'Rozcestník at depth 1: R270, only the centre\'s label at rest');
   await chooseDepth(page, 2);
   await closePopover(page);
   assert.equal((await waitIn(page, 161, 8000)).length, 161, 'depth 2: all 161 nodes');

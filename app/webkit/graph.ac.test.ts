@@ -11,13 +11,14 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { pseudoLocale } from './helpers';
+import { r270Check } from './graph-labels-helpers';
 import {
   NFD, P, TITLE, allBtn, atDepth, banner, callsOf, canvas, canvasCentre, centerHereBtn, checked, click, clickEmpty, clickNode, depthBtn,
   depthGroup, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, closeFilters, filters, filtersBtn, openFilters, fitBtn, flat, fullState, graphHeading, graphRoute, graphVault,
   headingIs, headingText, hiddenStatus, isDisabled, loadingStatus, main, mainName, mainText, marks, must, nfc, nodeAt,
   nodeOf, nodePaint, noneBtn, opacity, openBtn, openGraph, pairOf, positions, pressed, previewCol, previewDialogs, previewOf, recenterBtn, routeReady, runCommand,
   samePlaces, seen, sizeBox, sleep, startGraph, tagNode, textOf, titleTab, tokenColour, typeBox, typeRows, typesGroup, ui, uiWrites,
-  closeCovering, waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, graphLabels, labelInvariants, markBox, tagSwatchProblems, tagLabel, tagMark,
+  closeCovering, waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, markBox, tagSwatchProblems, tagLabel, tagMark,
 } from './graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
@@ -223,7 +224,8 @@ test('fr_grp_01_ac17_depth_one_is_never_cut', async ({ page }) => {
   assert.equal((await drawnEdges(page)).length, 160, '160 edges');
   assert.ok(!(await seen(banner(page), 500)), 'no banner');
   // GR-1 (R243; D-2848, D-2856): no label-by-count rule; labels by priority, never overlapping, the centre's always shown.
-  assert.deepEqual(labelInvariants(await graphLabels(page), [nfc(P.siroky)]), [], 'labels follow R243');
+  // D-3363 (graph-vault.md R270; AC-Test-Change approved by the owner): in dot mode only the centre's label at rest.
+  assert.deepEqual(await r270Check(page, { centre: P.siroky }), [], 'labels follow R270 (only the centre\'s at rest)');
   // Slice GT (D-3141): depth 2 has 241 objects, all drawn.
   await depth(page, 2, 241);
   assert.ok(!(await seen(banner(page), 500)), 'no line at depth 2');
