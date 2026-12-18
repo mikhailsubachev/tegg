@@ -26,7 +26,7 @@ The earlier review said "not ready" only because `./verify push` had not passed.
 ## Findings (all minor)
 
 - **Stale review base:** `review-prep`'s base was a stale local `main`, so the diff also held slice VG, which is already merged and reviewed. The real AND-7 range is 61611a69..HEAD.
-- **Change-log version:** AND-7's change-log row uses BRD v1.499. The unmerged slice GS worktree also claims v1.499, so whichever merges second renumbers its version.
+- **Change-log version:** AND-7's change-log row uses BRD v1.499. The unmerged slice GS worktree also claims v1.499, so whichever merges second renumbers its version. Resolved on the rebase onto slice GS: GS kept v1.499 and AND-7 took v1.500.
 - **AC numbering gaps:** the "adds to AC-1…AC-n" headings in `docs/acceptance/android-views.md` don't explain the skipped AC numbers. Duplicates are ruled out by `ac-ids`.
 - **Slice entry:** it named neither D-3410 nor this review. Fixed.
 
