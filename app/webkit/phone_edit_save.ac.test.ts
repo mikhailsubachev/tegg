@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import {
-  EDIT_NOW, PE, REPO, assertZeroWrites, desktopPage, editVault, eventually, fileStateOf, goNote, h1Is, keyboard, loadVault,
+  EDIT_NOW, PE, REPO, assertZeroWrites, desktopPage, editVault, eventually, fileStateOf, goNote, h1Is, h1Text, keyboard, loadVault,
   main, mergeBanner, must, needBody, nfc, noteBody, phonePage, propsSheet, rect, runById, saveState, savedText, searchField, seen,
   setCaret, settledWriteCalls, sleep, startDesktop, startPhone, systemBack, tap, tapField, tapToEdit, titleField, visibility, writeCalls, writesSeen, type PhoneHandle, type RecoveryDto,
   VAULT_PATH, panel,
@@ -387,6 +387,11 @@ test('fr_fmt_07_ac38_opening_on_the_phone_writes_nothing', async ({ page, browse
   for (const stem of stems) {
     const chip = noteBody(page).locator(`[data-wikilink="${stem.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"]`).first();
     await tap(page, chip, stem);
+    // D-3421 (issue #240): under load the chip can still be moving when its box is read, so the tap lands beside it and
+    // the later Back leaves Rozcestník itself. Wait for the chip's note; re-read its box and tap once more if it didn't open.
+    const left = async () => (await eventually(() => h1Text(page), (t) => !!t && t !== nfc('Rozcestník'), 3000)) !== nfc('Rozcestník');
+    if (!(await left())) await tap(page, chip, stem);
+    assert.ok(await left(), `${stem}: its chip opens the note`);
     await sleep(400);
     const body = noteBody(page);
     if (await seen(body, 1500)) {
