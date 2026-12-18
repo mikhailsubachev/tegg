@@ -109,6 +109,9 @@ test('fr_grp_04_ac11_vault_graph_on_the_phone', async ({ browser }) => {
       await pinchAt(page, e!, 60, 240);
       await sleep(300);
       assert.deepEqual(await shownLabels(page), [], `${what} (2): pinched in at rest, no label`);
+      // D-3375: the pinch takes Rozpočet off the canvas; fit again so step (3) can tap it.
+      await (await must(zoomButton(page, 'Fit to screen'), 'Fit to screen')).click();
+      await sleep(400);
     }
     // (3) Local graph and Back
     const cam0 = await camera(page);
@@ -369,8 +372,9 @@ test('nfr_oth_02_ac37_vault_graph_strings', async ({ page }) => {
   for (const [what, loc] of [['the app bar', appBar(page)], ['main', main(page)]] as const) {
     assert.deepEqual((await unwrappedTexts(loc)).filter((t) => !user.includes(t)), [], `graph, ${what}: every string inside ⟦ ⟧`);
   }
-  const names = (await nodeNames(page)).filter((n) => !/^Plán čtvrtletí, ⟦Page⟧?, ⟦?9 connections⟧?$/.test(n.name)).length;
-  assert.ok(names < 25, 'node names come from the catalog (pseudo-locale applies)');
+  // D-3375: the catalog's name template is pseudo-localized, so every node's name is wrapped (titles are user content).
+  const plain = (await nodeNames(page)).filter((n) => !n.name.startsWith('⟦')).map((n) => n.name);
+  assert.deepEqual(plain, [], 'node names come from the catalog (pseudo-locale applies)');
   await tapNode(page, P.rozpocet);
   await must(previewSheet(page), 'the sheet');
   assert.deepEqual(await unwrappedTexts(previewSheet(page)), [], 'the sheet: every string inside ⟦ ⟧ (user content aside)');

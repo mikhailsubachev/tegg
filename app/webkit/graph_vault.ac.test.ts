@@ -7,7 +7,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { pseudoLocale, sidebar, start } from './helpers';
-import { axeContrast, colourLeaks } from './read-helpers';
+import { axeContrast, colourLeaks, contrastWhenSettled } from './read-helpers';
 import {
   P, axeKnown, click, clickNode, closestGap, drawn, drawnEdges, edgeInfos, eventually, filtersBtn, fitBtn, focused, graphLabels, graphVault, labelOf,
   layoutPoints, loadingStatus, main, markBoxes, must, nfc, nodeDescription, nodeOf, paletteEntry, pointAt, positions, previewDialogs, previewOf,
@@ -197,8 +197,17 @@ test('fr_grp_04_ac6_no_titles_at_rest_in_the_vault_graph', async ({ page }) => {
   await page.mouse.move(2, 2);
   await sleep(200);
   assert.ok(!(await shownLabels(page)).includes(nfc(P.den)), '(4) leaving Den restores Rozpočet\'s set');
-  for (let i = 0; i < 6; i++) await click(zoomIn(page), 'Zoom in');
-  assert.deepEqual(await r270Check(page, { centre: null, selected: P.rozpocet }), [], '(3) at 400 % the invariants hold');
+  // D-3375: zoom around Rozpočet (⌘-wheel at its mark), so it stays on the canvas and selected (D-2926 clears a
+  // selection whose mark leaves the visible canvas).
+  await pointAt(page, P.rozpocet);
+  await page.keyboard.down('Meta');
+  for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, -120); await sleep(60); }
+  await page.keyboard.up('Meta');
+  await sleep(300);
+  assert.deepEqual((await drawn(page)).filter((n) => n.selected).map((n) => n.key), [nfc(P.rozpocet)], '(3) zoomed in, Rozpočet still selected');
+  assert.deepEqual(await r270Check(page, { centre: null, selected: P.rozpocet, pointed: P.rozpocet }), [], '(3) at about 400 % the invariants hold');
+  await page.mouse.move(2, 2);
+  await sleep(200);
   await page.keyboard.press('Escape');
   await sleep(200);
   assert.deepEqual(await shownLabels(page), [], '(3) Esc clears: no label');
@@ -282,7 +291,8 @@ test('fr_grp_04_ac7_preview_offers_local_graph_and_open', async ({ page }) => {
   assert.ok(nfc((await dn.innerText()).replace(/\s+/g, ' ')).includes('Tag · 2 connections'), '(4) `Tag · 2 connections`');
   assert.equal(await localGraphBtn(page).count(), 0, '(4) no Local graph for a virtual tag');
   await click(previewOpenBtn(page), 'Open');
-  assert.ok(await routeReady(core, 'tag/nápad', 4000), '(4) Open goes to tag/nápad');
+  // D-3375: the route mark may carry the key encoded, as the other graph tests accept.
+  assert.ok(await routeReady(core, `tag/${encodeURIComponent('nápad')}`, 4000) || await routeReady(core, 'tag/nápad', 200), '(4) Open goes to tag/nápad');
   await page.goBack();
   await waitN(page, 25);
   await clickNode(page, 'tag:účty');
@@ -700,6 +710,7 @@ test('fr_ux_08_ac45_vault_graph_for_voiceover', async ({ page }) => {
   assert.deepEqual((await axe()).filter((v: string) => !v.includes('data-dimmed') && !axeKnown(v)), [], 'axe: no violation on graph');
   await clickNode(page, P.rozpocet);
   await must(PREVIEW('Rozpočet 2027')(page), 'the dialog `Preview: Rozpočet 2027`');
+  await contrastWhenSettled(page, null); // D-3375: once the popover has faded in, as graph_gp_preview's check does
   assert.deepEqual((await axe()).filter((v: string) => !v.includes('data-dimmed') && !axeKnown(v)), [], 'axe: no violation with the popover');
   await page.keyboard.press('Escape');
   // Reduce motion: no animated transition on a filter change or a live update
