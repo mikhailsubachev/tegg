@@ -86,7 +86,8 @@ function HeaderCellImpl({ col, first, width, sortable = true, ariaSort, marker, 
       aria-description={description} aria-disabled={disabled ? 'true' : undefined}
       className={[ariaSort && ariaSort !== 'none' ? 'sorted' : '', marker ? 'marked' : '', first ? 'col-title' : '', reordering ? 'reordering' : '', sortable ? 'sortable' : ''].filter(Boolean).join(' ') || undefined}
       onFocus={(e) => { if (e.target === e.currentTarget) reveal(e.currentTarget); }}
-      onClick={(e) => { if (dragged.current) { dragged.current = false; return; } if (sortable && !disabled) onSort(e.shiftKey); }}
+      // AND-7 (RA39, D-3384): a header that neither sorts nor moves has no click handler (on the phone the headers are inert).
+      onClick={sortable || canDrag ? (e) => { if (dragged.current) { dragged.current = false; return; } if (sortable && !disabled) onSort(e.shiftKey); } : undefined}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (sortable && !disabled) onSort(e.shiftKey); }

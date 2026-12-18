@@ -4,7 +4,7 @@
 // notice (D-1763); the Table, List or Board; the toolbar `Filter <plural>…`, `Filter by tag` (narrowing only, kept per
 // tab while the page is open, D-1796), the sort button (R188), `Columns` (Table) or the `Lanes` radiogroup (Board) and
 // `View actions`. Viewing writes nothing; sort, columns, lanes, lane order and card moves write their one file.
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
 import { t, catalogLocale } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import type { QueryDefDto, QueryResultDto, QueryRowDto, SortDto, GroupPerDto } from '../ipc/queries';
@@ -17,7 +17,7 @@ import { keepRow } from './tagFilter';
 import { QueryWall, type BoardControl } from '../queries/board/QueryWall';
 import { DisplayControls, type DisplayControlsApi } from '../queries/GroupMenu';
 import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, type Display } from './display';
-import { ColumnsMenu, ResultChip, noticeOf } from '../queries/QueryBlock';
+import { ColumnsMenu, ResultChip, phoneRowTap, noticeOf } from '../queries/QueryBlock';
 import { ResultsTable } from '../queries/ResultsTable';
 import { GroupedList, useGrouped, type GroupControl } from '../queries/Grouped';
 import { SortPopover, sortKeyName } from '../queries/SortPopover';
@@ -35,12 +35,14 @@ import { registerUsage } from './usageHook';
 import { useUsageWrite, type TypePatch } from './useUsageWrite';
 import { NewPropertyDialog } from '../pages/TypeSettingsPage';
 import { isPhone } from '../phone/layout';
-import { phoneSortLine } from '../phone/sortLine';
+import { phoneSortLine, phoneTypeSortLine } from '../phone/sortLine';
+import { effectiveSort, resortResult, samePhoneSort } from '../phone/phoneSort';
+import { PhoneSortSheet } from '../phone/PhoneSortSheet';
 import type { ViewsStatus } from '../shell/commands';
 import { requestMark, useRowsReady } from './marks';
 import { offeredDisplays, shownDisplay } from './viewGraphModel';
 import { ViewGraph } from './ViewGraph';
-import { graphSizeByLinks } from './uiState';
+import { graphSizeByLinks, phoneSortKey, phoneSortOf, setPhoneSort } from './uiState';
 import { writeTask } from '../tasks/write';
 import { pushAlert } from '../convert/alerts';
 
@@ -117,11 +119,11 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
 }) {
   // Slice Q2.1 (CP-11, D-1853): the tab runs as a usage, its own sort and columns read from its `views:` item.
   const run = useQueryRun(draft ? null : { kind: 'view', type: typeKey, name }, null);
-  const result = live ?? run.result;
-  const state = viewStateOf(result, typeKey, draft && !live);
+  const result0 = live ?? run.result;
+  const state = viewStateOf(result0, typeKey, draft && !live);
   const readOnly = state === 'newer' ? t('query.block.readOnly') : null;
   useEffect(() => { onState(state); }, [state]); // eslint-disable-line react-hooks/exhaustive-deps
-  const def = result?.def ?? null;
+  const def = result0?.def ?? null;
   const writer = useQueryApply(!draft && !readOnly && def ? name : null, run.result, () => run.rerun());
   const apply = (p: Parameters<typeof writer.apply>[0]) => { if (!readOnly && !draft) writer.apply(p); };
   // ---- Slice Q2.1 (R194, R197): the tab's own sort and columns, written to its `views:` item.
@@ -130,6 +132,17 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
   const uKey = usage ? usageKey(usage) : null;
   const usageRun = !live ? run.result?.usage ?? null : null;
   const effSort = def ? (live || draft ? def.sort : uw.current().sort) : [];
+  // Slice AND-7 (android-views §2, §3; D-3381…D-3384, D-3398): on the phone, the tab's sort on this phone is in force over
+  // its saved sort; the rows, the lanes' and groups' cards follow it, lanes and groups keep their order.
+  const phoneKey = isPhone() && !draft && !live && def ? phoneSortKey(typeKey, name) : null;
+  const [phoneLevels, setPhoneLevels] = useState<SortDto[] | null>(() => (phoneKey ? phoneSortOf(phoneKey) : null));
+  useEffect(() => { setPhoneLevels(phoneKey ? phoneSortOf(phoneKey) : null); }, [phoneKey]);
+  const sortInForce = phoneKey ? effectiveSort(effSort, phoneLevels, type) : effSort;
+  const phoneSorted = !!phoneKey && !samePhoneSort(sortInForce, effSort);
+  const inForceKey = JSON.stringify(sortInForce);
+  const result = useMemo(() => (phoneSorted && result0 ? resortResult(result0, sortInForce, type, collator()) : result0), [result0, phoneSorted, inForceKey, type]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sortSheet, setSortSheet] = useState(false);
+  const sortLine = useRef<HTMLButtonElement | null>(null);
   const effColumns = def ? (live || draft ? def.columns : uw.current().columns) : [];
   const disabled = draft ? null : uw.disabled;
   const ownSort: boolean | 'broken' = usageRun ? (usageRun.broken.some((b) => b.key === 'sort') ? 'broken' : usageRun.own.sort !== null) : false;
@@ -240,9 +253,9 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
   // A sort just written shows at once (R222: within 300 ms), before the next run answers: the rows in the pending
   // sort's order, the type page's comparison (title, then path, last).
   const runSort = run.result?.usage?.sort ?? def?.sort ?? [];
-  const sortPending = !plainRun && !!def && !sameSort(effSort, runSort);
+  const sortPending = !plainRun && !!def && !sameSort(sortInForce, runSort);
   const narrowed0 = all.filter(keep);
-  const narrowed = sortPending ? sortTypeRows(narrowed0 as unknown as TypeRowDto[], effSort, type, collator()) as unknown as QueryRowDto[] : narrowed0;
+  const narrowed = sortPending ? sortTypeRows(narrowed0 as unknown as TypeRowDto[], sortInForce, type, collator()) as unknown as QueryRowDto[] : narrowed0;
   // ---- Slice Q3 (R225, §41.5): a grouped Table or List draws the run's groups.
   const groupCtl = useRef<GroupControl | null>(null);
   const groupedBody = useGrouped({
@@ -266,7 +279,11 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
   // Slice AND-2 (android-phone §9.5, RA11): on the phone the toolbar is the view-only line (no filter, tags, sort, columns,
   // lanes or view menu).
   const phone = isPhone();
-  const toolbar = phone ? (def ? <p className="phone-sort-line">{phoneSortLine(effSort, type)}</p> : null) : (
+  const toolbar = phone ? (def ? (phoneKey && showResults
+    // Slice AND-7 (android-views §3, D-3384, D-3395): the sort in force, a button that opens the sort sheet.
+    ? <button ref={sortLine} type="button" className="phone-sort-line" aria-haspopup="dialog" aria-expanded={sortSheet} data-command="phone.sortView"
+        onClick={() => setSortSheet(true)}>{phoneTypeSortLine(sortInForce, type)}</button>
+    : phoneKey ? null : <p className="phone-sort-line">{phoneSortLine(effSort, type)}</p>) : null) : (
     <div className="view-toolbar">
       <input type="search" role="searchbox" className="type-filter view-filter" aria-label={t('typePage.filter', { plural })} placeholder={t('typePage.filter', { plural })}
         data-command={nfc(typeKey) === 'task' ? 'tasks.search' : undefined}
@@ -376,7 +393,7 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
     }
     if (display === 'table') {
       return <ResultsTable def={def} rows={rows} types={types} typeOf={typeOf} typeName={typeName} title={def.title} name={draft ? null : name} readOnly={disabled}
-        sort={effSort} columns={effColumns} widthKey={uKey} widthScope={widthScope}
+        sort={sortInForce} columns={effColumns} widthKey={uKey} widthScope={widthScope}
         onOpen={(p) => queryNav()?.openNote(p)}
         onSort={(by, shift) => { const cur = uw.current().sort; const next = headerClick(cur, by, shift); if (!sameSort(next, cur) || !ownSort) void uw.sort(next); }}
         onColumns={(columns) => { void uw.columns(columns); }} grouped={grouped ? groupedBody : null}
@@ -393,7 +410,7 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
     if (grouped) return <GroupedList grouped={groupedBody} title={def.title} />;
     return (
       <ul className="query-list view-list" aria-label={def.title}>
-        {rows.map((r) => <li key={r.path} data-query-result={nfc(r.path)}><ResultChip row={r} onOpen={(p) => queryNav()?.openNote(p)} /></li>)}
+        {rows.map((r) => <li key={r.path} data-query-result={nfc(r.path)} {...phoneRowTap(r.path, (p) => queryNav()?.openNote(p))}><ResultChip row={r} onOpen={(p) => queryNav()?.openNote(p)} /></li>)}
       </ul>
     );
   })();
@@ -427,6 +444,11 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
           )}
         </div>
       </div>
+      {sortSheet && phoneKey && sortLine.current && (
+        <PhoneSortSheet type={type} levels={sortInForce} saved={effSort} opener={sortLine.current}
+          onChange={(levels) => { setPhoneSort(phoneKey, levels); setPhoneLevels(levels); }}
+          onClose={() => setSortSheet(false)} />
+      )}
       {sortOpen && def && (
         <SortPopover sort={effSort} type={type} anchor={sortBtn.current} addOnOpen={sortOpen.add} disabled={disabled} scope="tab"
           onUseQuery={run.result && canUseQuery(run.result, 'sort') ? () => { void uw.sort(null); } : null}

@@ -83,11 +83,15 @@ export function PhoneSortSheet(props: {
 
 - Built on `phone/Sheet.tsx`: title `sort.dialog` (`Sort`), `aria-description` `phone.sortScope`. Close: `phone.close`,
   scrim, Esc, system Back (android-phone §8.4).
-- The level editor is the desktop `SortPopover`'s, factored out as `queries/SortLevels.tsx` (`export function
-  SortLevels(props: { sort, type, onChange, phone?: boolean })`) and used by both; `SortPopover`'s behaviour on the
-  desktop does not change. `phone` true: choosers open their `listbox` in place inside the sheet, rows ≥ 48 px, the
-  grip starts a touch drag at once (no long press), the only level's `×` is `aria-disabled` (D-3391), no `Use the
-  query's sort` item.
+- The level editor is `queries/SortLevels.tsx` (`export function SortLevels(props: { sort, type, onChange, onClear?,
+  phone?: boolean })`), a phone editor built on `SortPopover`'s helpers in `queries/sort.ts` (`levels`, `addLevel`,
+  `removeLevel`, `moveLevel`, `sortChoices`, `orderLabels`); the desktop `SortPopover` is unchanged. Choosers open their
+  `listbox` in place inside the sheet, named as their button; rows ≥ 48 px; the grip starts a touch drag at once (no
+  long press) and a tap on it runs its move command (§5); the only level's `×` is `aria-disabled` (D-3391); no `Use the
+  query's sort` item. Esc and system Back with a list open close only the list (a `phone/back.ts` layer). The sheet
+  opens with the focus on level 1's property chooser and shows the scope note under the levels (board N3a).
+- `SortLevels.tsx` also exports `sortSheetMoves: { count, run }`, set by the open sheet, which the registry reads for
+  the move commands (§5).
 - `onChange` is called once per add, remove, move, property or order change, and per `Clear` (D-3397). The view
   re-sorts within 300 ms.
 - Strings: RA40's new keys `phone.sortScope`, `phone.sortRemove`, `phone.sortMoveUp`, `phone.sortMoveDown`,
@@ -102,7 +106,7 @@ Registered by the phone's registry (android-phone §10), Android only, no shortc
 | `phone.sortView` | `cmd.phoneSortView` | `type/<key>`, the selected tab shows results |
 | `phone.sort.property:<n>`, `phone.sort.order:<n>` | — | the sheet is open, level n exists |
 | `phone.sort.remove:<n>` | `phone.sortRemove` | the sheet is open, two or more levels |
-| `phone.sort.moveUp:<n>` (n ≥ 2), `phone.sort.moveDown:<n>` (n < count) | `phone.sortMoveUp` / `phone.sortMoveDown` | the sheet is open, two or more levels |
+| `phone.sort.moveUp:<n>` (n ≥ 2), `phone.sort.moveDown:1` | `phone.sortMoveUp` / `phone.sortMoveDown` | the sheet is open, two or more levels; each is level n's grip, whose tap runs it (AP-2726, D-3392) |
 | `phone.sort.add` | `sort.add` | the sheet is open, an unused property exists |
 | `phone.sort.clear` | `sort.clear` | the sheet is open |
 
@@ -111,14 +115,17 @@ unlisted on the phone.
 
 ## 6. Link-chip Lists (D-3380, D-3386…D-3388, D-3398)
 
-No new component: the List keeps `queries/Grouped.tsx`'s and the flat List's `ResultChip` rows. On the phone
+The List keeps `queries/Grouped.tsx`'s and the flat List's `ResultChip` rows. `ResultChip` draws `ObjectChip`
+(`queries/QueryBlock.tsx`), which the phone tag page uses too; `phoneRowTap(path, open)` gives a List `li` its tap. On the phone
 (`html[data-layout="phone"]`), `phone/phone.css`:
 - `.query-list li`: min-height 48 px, no full-width bar look (no row border, no row background); the whole `li` is the
   tap target (a tap outside the chip opens the same object; `ResultChip`'s `onOpen`).
 - The chip keeps its desktop look (`.chip` sizing as android-phone §9.1 minus the 56 px row rule for Lists).
 - Task chips keep box, due date and status; the box is `aria-disabled` with `phone.viewOnly` (D-3388).
 - Grouped Lists keep their group headers and folding (D-3398).
-- The tag page's rows: the object's chip, then its other tags' chips, wrapping (D-3387).
+- The tag page's rows (`tags/TagPage.tsx`, phone only): `li.tag-list-row[data-path]` with the object's `ObjectChip`
+  (`rowPath`: no `data-path` on the chip), then its other tags' chips, wrapping; type groups keep their heading (D-3387).
+- The phone hides `display.*` and `group.*` with the other write commands (`PHONE_HIDDEN_COMMANDS`, D-3385).
 
 ## 7. Test hooks
 

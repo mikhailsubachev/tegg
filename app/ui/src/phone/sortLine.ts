@@ -15,7 +15,13 @@ export function phoneSortLine(sort: readonly SortDto[], type: TypeDto | null | u
   return t('phone.sortLineJoin', { sort: line, viewOnly: t('phone.viewOnly') });
 }
 
-/** Slice AND-7 (android-views §3; D-3384, D-3390): the type page's line, the sort in force without `View only on the phone`. Stub. */
-export function phoneTypeSortLine(_sort: readonly SortDto[], _type: TypeDto | null | undefined): string {
-  throw new Error('not implemented: phoneTypeSortLine');
+/** Slice AND-7 (android-views §3; D-3384, D-3390): the type page's line, the sort in force without `View only on the
+ *  phone`; with no levels, the default `Modified: Newest first`. */
+export function phoneTypeSortLine(sort: readonly SortDto[], type: TypeDto | null | undefined): string {
+  const levels = sort.length ? sort : [{ by: 'modified', order: 'desc' as const }];
+  const [first] = levels;
+  const labels = orderLabels(first.by, type);
+  let line = t('phone.sortLine', { column: sortKeyName(first.by, type).label, order: first.order === 'asc' ? labels.asc : labels.desc });
+  if (levels.length > 1) line += ' ' + t('sort.more', { count: levels.length - 1 });
+  return line;
 }

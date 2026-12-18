@@ -27,6 +27,8 @@ const PHONE_OWN: readonly string[] = [
   'note.markReviewed', 'note.markUnreviewed', 'daily.markReviewed', 'daily.markUnreviewed',
   // Slice AND-4: the sync confirmations' buttons (`sync.confirm`, `sync.cancel`).
   'sync.confirm', 'sync.cancel',
+  // Slice AND-7 (android-views §5): the sort sheet's controls (the sheet is outside `main`).
+  'phone.sort.',
 ];
 
 function set(el: Element, id: string) {

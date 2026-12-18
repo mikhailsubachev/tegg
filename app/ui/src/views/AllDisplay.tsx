@@ -9,7 +9,7 @@ import type { AllViewDto, TypeDto } from '../ipc/types';
 import type { QueryRowDto, SortDto } from '../ipc/queries';
 import { QueryWall, type BoardControl } from '../queries/board/QueryWall';
 import { DisplayControls, type DisplayControlsApi } from '../queries/GroupMenu';
-import { ResultChip } from '../queries/QueryBlock';
+import { ResultChip, phoneRowTap } from '../queries/QueryBlock';
 import { GroupedList, useGrouped } from '../queries/Grouped';
 import { ResultsTable } from '../queries/ResultsTable';
 import { headerClick } from '../queries/sort';
@@ -121,7 +121,7 @@ export function useAllDisplay({ type, typeKey, plural, sort, filterText, tags, t
     if (grouped) return <GroupedList grouped={groupedBody} title={plural} />;
     return (
       <ul className="query-list view-list" aria-label={plural}>
-        {rows.map((r) => <li key={r.path} data-query-result={nfc(r.path)}><ResultChip row={r} onOpen={(p) => queryNav()?.openNote(p)} /></li>)}
+        {rows.map((r) => <li key={r.path} data-query-result={nfc(r.path)} {...phoneRowTap(r.path, (p) => queryNav()?.openNote(p))}><ResultChip row={r} onOpen={(p) => queryNav()?.openNote(p)} /></li>)}
       </ul>
     );
   })();

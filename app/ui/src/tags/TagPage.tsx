@@ -23,6 +23,7 @@ import { ColourPopover, DeleteTagDialog, RenameTagDialog } from './TagDialogs';
 import { useTags, syncTags } from './store';
 import { PageHeading } from '../phone/PageHeading';
 import { isPhone } from '../phone/layout';
+import { ObjectChip, phoneRowTap } from '../queries/QueryBlock';
 
 export type TagPageProps = {
   tagKey: string;
@@ -256,6 +257,28 @@ export function TagPage(p: TagPageProps) {
         <button data-command="tagPage.c5" tabIndex={0} type="button" className="text-button" aria-haspopup="menu" onClick={open('group')}>{ui.grouping === 'type' ? t('tag.groupedByType') : t('tag.noGrouping')}</button>
       </div>
       {objects && filter.trim() && flat.length === 0 && <p role="status" className="empty">{t('tag.noMatch', { text: filter.trim() })}</p>}
+      {phone ? (
+        // Slice AND-7 (D-3380, D-3387; FR-TAG-06 AC-15): on the phone each row is the object's link chip, then its other
+        // tags' chips, wrapping below; a tap on the row's free space opens the object. Same order and groups as the table.
+        <div className="tag-list" aria-label={t('tag.table', { tag: name })} role="region">
+          {grouped.groups.map((g) => (
+            <section key={g.type ?? 'all'} className="tag-list-group">
+              {g.type !== null && <h3 className="tag-list-head"><span data-user-content>{typeNames[g.type] ?? g.type}</span> {g.rows.length}</h3>}
+              <ul className="query-list tag-list-rows">
+                {g.rows.map((r) => (
+                  <li key={r.path} className="tag-list-row" data-path={r.path.normalize('NFC')} {...phoneRowTap(r.path, p.onOpen)}>
+                    <ObjectChip path={r.path} title={r.title} type={r.type} review={r.review} status={r.status} due={r.due} completed={r.completed} onOpen={p.onOpen} rowPath />
+                    {[...r.tags].filter((k) => k !== p.tagKey).sort(collator().compare).map((k) => (
+                      <RefElement as="a" reference={{ target: { path: '', fragment: null, kind: 'tag', key: k }, kind: 'chip', open: () => p.onTag(k) }}
+                        data-command="tagPage.c3" key={k} href="#" className="tag-chip" style={tagChipStyle(colourOf(k))}>#{tagName(k)}</RefElement>
+                    ))}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+      ) : (
       <div className="table-scroll">
         <table ref={tbody} className="type-table tag-table" aria-label={t('tag.table', { tag: name })}>
           <thead>
@@ -313,6 +336,7 @@ export function TagPage(p: TagPageProps) {
           })}
         </table>
       </div>
+      )}
       {objects && all.length === 0 && <p className="empty">{t('tag.none', { tag: name })}</p>}
       {menu && <PopupMenu label={menuLabel} anchor={anchors.current[menu] ?? null} entries={menuEntries()} onClose={() => setMenu(null)} />}
       {dialog === 'rename' && row && <RenameTagDialog row={row} usage={usage} onClose={() => setDialog(null)} onRenamed={p.onRenamed} />}

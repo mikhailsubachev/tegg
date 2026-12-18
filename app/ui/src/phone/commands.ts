@@ -5,6 +5,7 @@ import type { Command, ShellContext } from '../shell/commands';
 import { pageCommandIds } from './contentCommands';
 import { isAndroid } from '../platform';
 import { graphTabCommand, noteTabCommandsOffered } from './noteTabs';
+import { sortSheetMoves } from '../queries/SortLevels';
 
 /** The frame's commands, new or kept (`goto.type:<key>` stands for each type entry). */
 export const PHONE_FRAME_COMMANDS: readonly string[] = [
@@ -25,7 +26,7 @@ export const PHONE_HIDDEN_COMMANDS: readonly string[] = [
   'preview.*', 'link.edit', 'link.remove', 'outline.*', 'panel.*', 'related.toggleLinked', 'graph.*',
   'sidebar.pinned.moveUp', 'sidebar.pinned.moveDown', 'tags.new', 'tag.*', 'queries.new', 'query.edit',
   'query.rename', 'query.trash', 'query.saveAs', 'query.columns', 'views.new', 'views.menu', 'views.remove', 'views.edit',
-  'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*', 'typePage.*', 'type.*', 'task.*',
+  'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*', 'display.*', 'group.*', 'typePage.*', 'type.*', 'task.*',
   'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews', 'note.changeType', 'note.editProperties',
   'media.add', 'trash.*', 'goto.trash', 'goto.brokenLinks', 'goto.duplicateTitles',
   'goto.settings/shortcuts', 'goto.settings/menu-bar', 'goto.settings/trash-history', 'goto.settings/previews',
@@ -79,6 +80,13 @@ function firstOf(id: string): void {
   el?.click();
 }
 
+/** Slice AND-7: the type page's sort line is drawn (its tab shows results). Without a page (a listing outside the app)
+ *  the route decides alone. */
+function sortLineShown(): boolean {
+  if (typeof document === 'undefined' || !document.querySelector('[role="tablist"]')) return true;
+  return !!document.querySelector('button.phone-sort-line');
+}
+
 /** The phone's own commands (§10), run through `actions.phone(id)` or the shared actions. */
 function own(ctx: ShellContext): Command[] {
   const p = (id: string) => (c: ShellContext) => a(c)?.phone?.(id);
@@ -120,6 +128,9 @@ function own(ctx: ShellContext): Command[] {
     { id: 'tagPage.c5', title: 'tag.noGrouping', section: 'view', needsVault: true, run: p('tagPage.c5') },
     { id: 'search.type', title: 'search.typeLabel', section: 'view', needsVault: true, run: p('search.type') },
     ...(route === 'search' ? [{ id: 'search.tags', title: 'tasks.tagFilter', section: 'view', needsVault: true, run: p('search.tags') } as Command] : []),
+    // Slice AND-7 (android-views §5; RA40, D-3392): `Sort this view…` on a type page, while its tab shows results (the
+    // sort line is drawn); it runs the line's tap.
+    ...(isAndroid() && route === 'type/<type>' && sortLineShown() ? [{ id: 'phone.sortView', title: 'cmd.phoneSortView', section: 'view', needsVault: true, run: p('phone.sortView') } as Command] : []),
   ];
   // D-2474, D-2475: the page-local commands the shown page's controls carry (content folds and embeds, board cards,
   // lane folds, view tabs), each running its control's tap.
@@ -138,7 +149,15 @@ function own(ctx: ShellContext): Command[] {
     'attachment.download:': 'cmd.attachment.download', 'phone.conflict.keepFile:': 'cmd.conflict.keepFile', 'phone.conflict.trashFile:': 'cmd.conflict.trashFile',
     'sync.confirm': 'cmd.sync.confirm', 'sync.cancel': 'cmd.sync.cancel',
     'read.fold:': 'cmd.phone.fold', 'read.openEmbed:': 'cmd.phone.openEmbed', 'board.openCard:': 'cmd.phone.openCard', 'board.openSource:': 'cmd.phone.openSource', 'views.tab:': 'cmd.phone.viewTab', 'board.toggleLane': 'cmd.phone.foldLane',
-    'phone.links.group:': 'cmd.phone.foldGroup' };
+    'phone.links.group:': 'cmd.phone.foldGroup',
+    // Slice AND-7 (android-views §5): the sort sheet's controls while it is open.
+    'phone.sort.property:': 'sort.by', 'phone.sort.order:': 'phone.sortOrder', 'phone.sort.remove:': 'phone.sortRemove', 'phone.sort.moveUp:': 'phone.sortMoveUp',
+    'phone.sort.moveDown:': 'phone.sortMoveDown', 'phone.sort.add': 'sort.add', 'phone.sort.clear': 'sort.clear' };
+  // Slice AND-7 (android-views §5, D-3392): the sort sheet's move commands while it is open with two or more levels.
+  for (let n = 1; n <= sortSheetMoves.count && sortSheetMoves.count > 1; n++) {
+    if (n >= 2) list.push({ id: `phone.sort.moveUp:${n}`, title: 'phone.sortMoveUp', section: 'view', needsVault: true, run: () => sortSheetMoves.run?.(n - 1, n - 2) });
+    if (n === 1) list.push({ id: `phone.sort.moveDown:${n}`, title: 'phone.sortMoveDown', section: 'view', needsVault: true, run: () => sortSheetMoves.run?.(n - 1, n) });
+  }
   const known = new Set(list.map((c) => c.id));
   for (const id of pageCommandIds()) {
     if (known.has(id)) continue;

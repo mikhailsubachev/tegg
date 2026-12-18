@@ -52,7 +52,8 @@ import { pinDragSource } from '../pinned/drag';
 import { typeIconName as pinIconName } from '../shell/Icon';
 import { PageHeading } from '../phone/PageHeading';
 import { isPhone } from '../phone/layout';
-import { phoneSortLine } from '../phone/sortLine';
+import { phoneTypeSortLine } from '../phone/sortLine';
+import { PhoneSortSheet } from '../phone/PhoneSortSheet';
 import { Checkbox } from '../tasks/TaskCard';
 import { writeTask } from '../tasks/write';
 import { clearAlerts, pushAlert } from '../convert/alerts';
@@ -118,6 +119,9 @@ export function TypePage({ typeKey, type, types, plural, refresh, heading, sort,
   const chooseTags = (tags: string[]) => { setTagSel(tags); setTagFilter(allTagKey, tags); };
   const [sortOpen, setSortOpen] = useState(false);
   const sortBtn = useRef<HTMLButtonElement | null>(null);
+  // Slice AND-7 (android-views §3, §4; D-3381, D-3384): on the phone `All <plural>`'s sort line opens the sort sheet.
+  const [phoneSheet, setPhoneSheet] = useState(false);
+  const phoneLine = useRef<HTMLButtonElement | null>(null);
   const [adding, setAdding] = useState(false);
   const [rowMenu, setRowMenu] = useState<HTMLElement | null>(null);
   const pinEntry = usePinMenuEntry();
@@ -483,7 +487,10 @@ export function TypePage({ typeKey, type, types, plural, refresh, heading, sort,
             </div>
           </>
         );
-        const sortLine = phone ? <p className="phone-sort-line">{phoneSortLine(levels, type)}</p> : null;
+        const sortLine = phone
+          ? <button ref={phoneLine} type="button" className="phone-sort-line" aria-haspopup="dialog" aria-expanded={phoneSheet} data-command="phone.sortView"
+              onClick={() => setPhoneSheet(true)}>{phoneTypeSortLine(levels, type)}</button>
+          : null;
         if (views && type) {
           if (sortLine) return <TypeViews typeKey={typeKey} type={type} types={types} plural={pluralName} tab={tab} tabNonce={tabNonce} all={{ toolbar: sortLine, body }} />;
           const st = buttonText(levels, (k) => sortKeyName(k, type).label);
@@ -527,6 +534,10 @@ export function TypePage({ typeKey, type, types, plural, refresh, heading, sort,
             { kind: 'separator' },
             { kind: 'item', key: 'trash', label: t('cmd.trash'), content: t('cmd.trash'),
             onChoose: () => { const el = rowMenu; setRowMenu(null); el.focus(); trashRequest.current?.(); } }]} />
+      )}
+      {phoneSheet && phone && type && phoneLine.current && (
+        <PhoneSortSheet type={type} levels={levels.length ? levels : [{ by: 'modified', order: 'desc' }]} saved={[{ by: 'modified', order: 'desc' }]}
+          opener={phoneLine.current} onChange={(next) => onSort(next)} onClose={() => setPhoneSheet(false)} />
       )}
       {sortOpen && type && (
         <SortPopover sort={levels} type={type} anchor={sortBtn.current} scope="thisMac" onUseQuery={null}
