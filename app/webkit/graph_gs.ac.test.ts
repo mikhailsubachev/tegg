@@ -12,7 +12,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  P, canvasSvg, drawnKeys, eventually, fillOnScreen, graphLabels, graphVault, labelOf, layoutPoints, must, nfc, nodeOf, openGraph, screenBoxes, sleep, waitDrawn,
+  P, canvasSvg, eventually, fillOnScreen, graphLabels, graphVault, labelOf, layoutPoints, must, nfc, nodeOf, openGraph, screenBoxes, sleep, waitDrawn,
   type ScreenBox, type Scope,
 } from './graph-helpers';
 import { graphPanel, openPanel } from './graph-panel-helpers';
@@ -66,29 +66,19 @@ test('fr_grp_01_ac90_dots_take_room_for_their_mark_only', async ({ browser }) =>
 
 test('fr_grp_05_ac21_shown_names_stay_inside_the_canvas', async ({ page }) => {
   test.setTimeout(120_000);
-  // (2) The side panel at 288 px, click mode: Rozcestník at depth 1 (41 dots) for the leftmost and rightmost dots; the
-  // lowest dot on Rozcestník at depth 2, whose drawing reaches the canvas's bottom (at depth 1 it sits in R257's capped
-  // room, mid-height, D-3403, so no label there meets the bottom).
+  // (2) The side panel at 288 px, Rozcestník at depth 1 (41 dots), click mode: the leftmost and the rightmost dot as
+  // laid out; then the lowest dot after a pan of the empty canvas puts its mark 12 px above the canvas's bottom (the
+  // drawing sits mid-height in R257's capped room, D-3403, so as laid out no name meets the bottom).
+  await openPanel(page, P.rozcestnik, { ...FX, vault: graphVault({ hub: true }), panel: { depth: 1 }, width: 288 });
+  const at = graphPanel(page);
+  await waitDrawn(page, 41, 8000, at);
+  await sleep(300);
   const centre = nfc(P.rozcestnik);
   const bad: string[] = [];
-  const first = page;
-  for (const depth of [1, 2] as const) {
-  // Depth 2 on a fresh page of the same context (the fake core and stored state start anew).
-  const page = depth === 1 ? first : await first.context().newPage();
-  const at = graphPanel(page);
-  await openPanel(page, P.rozcestnik, { ...FX, vault: graphVault({ hub: true }), panel: { depth }, width: 288 });
-  const drawn = depth === 1 ? await waitDrawn(page, 41, 8000, at) : await eventually(() => drawnKeys(page, at), (k) => k.length > 41, 8000);
-  await sleep(300);
-  const boxes = (await screenBoxes(page, at)).filter((b) => b.k !== centre && b.mark);
-  assert.equal(boxes.length, drawn.length - 1, `setup: depth ${depth}: ${drawn.length - 1} dots besides the centre`);
-  if (depth === 1) assert.equal(boxes.length, 40, 'setup: 40 dots besides the centre');
-  const leftmost = boxes.reduce((a, b) => (b.mark!.l < a.mark!.l ? b : a));
-  const rightmost = boxes.reduce((a, b) => (b.mark!.r > a.mark!.r ? b : a));
-  const lowest = boxes.reduce((a, b) => (b.mark!.b > a.mark!.b ? b : a));
+  const dots = async () => (await screenBoxes(page, at)).filter((b) => b.k !== centre && b.mark);
   const before = await layoutPoints(page, at);
   const canvasBefore = await svgBox(page, at);
-  const tour = depth === 1 ? [['leftmost', leftmost], ['rightmost', rightmost]] as const : [['lowest', lowest]] as const;
-  for (const [what, b] of tour) {
+  const tour = async (what: 'leftmost' | 'rightmost' | 'lowest', b: Awaited<ReturnType<typeof dots>>[number], boxes: Awaited<ReturnType<typeof dots>>) => {
     const m = b.mark!;
     await page.mouse.move((m.l + m.r) / 2 - 2, (m.t + m.b) / 2);
     await page.mouse.move((m.l + m.r) / 2, (m.t + m.b) / 2);
@@ -102,6 +92,9 @@ test('fr_grp_05_ac21_shown_names_stay_inside_the_canvas', async ({ page }) => {
       if (lb.l < c.l + EDGE - 0.5) bad.push(`(2) ${what} ${b.k}: the label ${fmt(lb)} lies ≥ 4 px inside the canvas's left edge ${c.l.toFixed(1)}`);
       if (lb.r > c.r - EDGE + 0.5) bad.push(`(2) ${what} ${b.k}: the label ${fmt(lb)} lies ≥ 4 px inside the canvas's right edge ${c.r.toFixed(1)}`);
       if (lb.b > c.b - EDGE + 0.5) bad.push(`(2) ${what} ${b.k}: the label ${fmt(lb)} lies ≥ 4 px inside the canvas's bottom ${c.b.toFixed(1)}`);
+      // The case is one the rule has to act on: the label was moved (§26.4's inner group has a transform).
+      const tr = await nodeOf(page, b.k, at).locator('[data-graph-label] > [data-label-shift]').first().getAttribute('transform').catch(() => null);
+      if (!tr) bad.push(`(2) ${what} ${b.k}: its unmoved label would leave the canvas, so it is moved (g[data-label-shift] has a transform; got ${JSON.stringify(tr)})`);
       if (what === 'lowest') {
         const mk = (await screenBoxes(page, at)).find((x) => x.k === b.k)?.mark;
         if (!mk || lb.b > mk.t + 0.5) bad.push(`(2) lowest ${b.k}: its label ${fmt(lb)} lies above its mark ${fmt(mk)}`);
@@ -110,19 +103,35 @@ test('fr_grp_05_ac21_shown_names_stay_inside_the_canvas', async ({ page }) => {
       }
     }
     // The pointer leaves: the label is hidden again and nothing else moved.
-    await page.mouse.move(3, 3);
+    const c0 = await svgBox(page, at);
+    await page.mouse.move(c0.l + 3, c0.t + 3);
     const gone = await eventually(() => labelOf(page, b.k, at), (x) => x?.shown !== 'true', 1000);
     if (gone?.shown === 'true') bad.push(`(2) ${what} ${b.k}: the label is hidden after the pointer leaves`);
     const after = await layoutPoints(page, at);
     const moved = Object.keys(before).filter((k) => !after[k] || Math.abs(after[k].x - before[k].x) > 0.5 || Math.abs(after[k].y - before[k].y) > 0.5);
-    if (moved.length || Object.keys(before).length !== drawn.length) bad.push(`(2) ${what}: no mark moved (± 0.5 px; ${moved.length} moved: ${moved.slice(0, 3).join(', ')})`);
+    if (moved.length || Object.keys(before).length !== 41) bad.push(`(2) ${what}: no mark moved (± 0.5 px; ${moved.length} moved: ${moved.slice(0, 3).join(', ')})`);
     const marksNow = await screenBoxes(page, at);
     const shifted = boxes.filter((x) => { const y = marksNow.find((z) => z.k === x.k)?.mark; return !y || Math.abs(y.l - x.mark!.l) > 0.5 || Math.abs(y.t - x.mark!.t) > 0.5; });
     if (shifted.length) bad.push(`(2) ${what}: no mark moved on screen (${shifted.length}: ${shifted.slice(0, 3).map((x) => x.k).join(', ')})`);
     const c2 = await svgBox(page, at);
     if (Math.abs(c2.l - canvasBefore.l) > 0.5 || Math.abs(c2.r - canvasBefore.r) > 0.5 || Math.abs(c2.b - canvasBefore.b) > 0.5) bad.push(`(2) ${what}: the canvas didn't change`);
-  }
-  }
+  };
+  const laid = await dots();
+  assert.equal(laid.length, 40, 'setup: 40 dots besides the centre');
+  await tour('leftmost', laid.reduce((a, b) => (b.mark!.l < a.mark!.l ? b : a)), laid);
+  await tour('rightmost', laid.reduce((a, b) => (b.mark!.r > a.mark!.r ? b : a)), laid);
+  // Pan the empty canvas (top-left corner, D-985) so the lowest mark's bottom is 12 px above the canvas's bottom.
+  const c = await svgBox(page, at);
+  const low0 = laid.reduce((a, b) => (b.mark!.b > a.mark!.b ? b : a));
+  const dy = c.b - 12 - low0.mark!.b;
+  assert.ok(dy > 0, `setup: the lowest mark ${fmt(low0.mark!)} lies more than 12 px above the canvas's bottom ${c.b.toFixed(1)}`);
+  await page.mouse.move(c.l + 6, c.t + 6);
+  await page.mouse.down(); await page.mouse.move(c.l + 6, c.t + 6 + dy, { steps: 8 }); await page.mouse.up();
+  await sleep(200);
+  const panned = await dots();
+  const low = panned.find((x) => x.k === low0.k)!;
+  assert.ok(low && Math.abs(c.b - 12 - low.mark!.b) <= 2, `setup: after the pan the lowest mark's bottom is 12 px above the canvas's bottom (${low ? fmt(low.mark!) : 'none'})`);
+  await tour('lowest', low, panned);
   assert.deepEqual(bad, [], 'R276 Name inside the canvas: a hovered dot\'s name lies 4 px inside the canvas, the lowest above its mark (FR-GRP-05 AC-21 (2))');
 
   // (3) The full view at 1,440 × 980, Plán at depth 1 (tiles): no label is moved when it fits. Every label's contents sit

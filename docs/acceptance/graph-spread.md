@@ -4,7 +4,7 @@ See [README](README.md) for conventions. Slice **GS** (plan `docs/plans/gs-graph
 dot shows no name at rest except the centre's (D-3354, D-3355); this slice stops the layout keeping room for those hidden
 names, so narrow canvases fill again, and keeps a name that does show inside the canvas.
 
-**Status: approved by the owner's decisions D-3401…D-3404, 2026-12-18** (BRD v1.499; AP-2717…AP-2719: "accept all
+**Status: approved by the owner's decisions D-3401…D-3406, 2026-12-18** (BRD v1.499; AP-2717…AP-2719: "accept all
 recommendations").
 
 **Scope.** FR-GRP-01 (the layout's footprints in dot mode, the fill checks), FR-GRP-05 (a shown name at the canvas's
@@ -57,16 +57,16 @@ L5 Playwright on WebKit with the fake core, L5p the phone frame.
      sideways shift and whether the label goes above the mark: inside → no shift, not above; 30 px past the left edge →
      shift +34; 30 px past the right → −34; wider than the canvas less 8 px → centred; bottom past the canvas's bottom
      less 4 px → above, its bottom 4 px above the mark's top.
-  2. L5, the side panel at 288 px, click mode: hovering, in turn, the leftmost and the rightmost dot of Rozcestník at
-     depth 1 (41 dots), and the lowest dot of Rozcestník at depth 2 (its drawing reaches the canvas's bottom; at depth 1
-     it sits in the capped room, mid-height, D-3403): the hovered dot's `[data-graph-label]` is shown and its text box
-     lies at least 4 px inside the canvas on the left, right and bottom (± 0.5 px); the lowest one's label lies above its
-     mark.
+  2. L5, the side panel at 288 px, Rozcestník at depth 1 (41 dots), click mode: hovering, in turn, the leftmost and the
+     rightmost dot, then, after a pan of the empty canvas puts the lowest mark 12 px above the canvas's bottom (the drawing
+     sits mid-height in the capped room, D-3403), the lowest dot: the hovered dot's `[data-graph-label]` is shown, it was
+     moved (`g[data-label-shift]` has a transform), and its text box lies at least 4 px inside the canvas on the left,
+     right and bottom (± 0.5 px); the lowest one's label lies above its mark (D-3406).
      After the pointer leaves, the label is hidden and nothing else moved (mark positions ± 0.5 px).
   3. L5, the full view at 1,440 × 980, Plán at depth 1 (tiles): every label's box equals its box before GS (no shown
      label is moved when it fits; ± 0.5 px).
-  4. L5p, the phone at 360 × 800, Rozcestník at depth 1: a tap on the rightmost dot shows its label inside the canvas
-     with the same 4 px.
+  4. L5p, the phone at 360 × 800, Rozcestník at depth 1: a tap on the rightmost dot shows its label, moved, inside the
+     canvas with the same 4 px.
   *(L1; L5, L5p)* Test: `fr_grp_05_ac21_shown_names_stay_inside_the_canvas`
 
 ## Existing criteria and tests GS changes (D-3402)

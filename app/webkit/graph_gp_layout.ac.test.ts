@@ -335,8 +335,8 @@ test('fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize', async ({ browser }) 
   await sleep(400);
   assert.deepEqual(await layoutSizeOf(page, graphPanel(page)).then((s) => s && Math.round(s.width)), 452, '(2) laid out for the 452 px canvas');
   assert.deepEqual(diff(await layoutPoints(page, graphPanel(page)), fresh480), [], '(2) the layout of a fresh render at 480 px (± 0.01)');
-  const f = await fillOnScreen(page, 12, graphPanel(page));
-  assert.ok(f.width >= 0.8 && f.height >= 0.8 && f.inside, `(2) AC-69 holds at 480 px: ${JSON.stringify(f)}`);
+  // AC-69 as R257's Fill row measures it (the capped room without the fallback; D-3403: a dot graph sits in it).
+  assert.equal(await fillProblem(page, '(2) AC-69 holds at 480 px', 12, graphPanel(page)), null);
   assert.equal((await core.graphCalls()).length, g0, '(2) no graph_neighbourhood');
   // (5) positions are stored nowhere
   const st = JSON.stringify(await core.uiState());
