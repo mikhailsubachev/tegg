@@ -109,6 +109,7 @@
     "allow-job-plan",
     "allow-backup-reveal",
     "allow-graph-neighbourhood",
+    "allow-graph-vault",
     "allow-graph-among",
     "allow-pins-get",
     "allow-pins-apply",

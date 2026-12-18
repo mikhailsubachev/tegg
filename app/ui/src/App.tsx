@@ -324,6 +324,9 @@ export function App() {
   const [quitAsk, setQuitAsk] = useState<'unsaved' | 'keepBoth' | null>(null);
   // The note page stays mounted through a rename (FR-SYN-03 AC-18): it is keyed by navigation, not by path.
   const [navKey, setNavKey] = useState(0);
+  /** Slice VG (FR-NAV-03 AC-24): whether the shown entry was reached by Back or Forward (the vault graph shows itself as
+   *  it was left). Set wherever `navKey` moves. */
+  const byHistory = useRef(false);
   const noteApi = useRef<NotePageApi | null>(null);
   const justCreated = useRef<string | null>(null);
   /** Saves the open note before leaving it (FR-EDT-08 AC-7). */
@@ -491,7 +494,7 @@ export function App() {
     }
     else history.current.push(landing);
     setHistTick((n) => n + 1);
-    setNavKey((n) => n + 1);
+    byHistory.current = false; setNavKey((n) => n + 1);
     setRoute(landing);
   }, []);
 
@@ -674,7 +677,7 @@ export function App() {
     browserNav.push();
     setHandover(o.graph ?? null);
     setHistTick((n) => n + 1);
-    setNavKey((n) => n + 1);
+    byHistory.current = false; setNavKey((n) => n + 1);
     justCreated.current = settleCreated(justCreated.current, r); // D-367: a marker of a route not landed on goes
     setRoute(r);
   }, []);
@@ -710,6 +713,7 @@ export function App() {
     pendingScroll.current = e.scrollTop;
     pendingCaret.current = e.caret ?? null;
     setHistTick((n) => n + 1);
+    byHistory.current = true;
     setNavKey((n) => n + 1);
     justCreated.current = settleCreated(justCreated.current, e.route);
     setHandover(e.graph ?? null);
@@ -790,7 +794,7 @@ export function App() {
       if (v.path && v.path.normalize('NFC') === path.normalize('NFC')) {
         const r: Route = { id: DAILY, param: date };
         history.current.replace(r);
-        setNavKey((n) => n + 1);
+        byHistory.current = false; setNavKey((n) => n + 1);
         setRoute(r);
       } else {
         setNoteDaily({ path, date, duplicates: [v.path, ...v.duplicates].filter((p): p is string => !!p && p.normalize('NFC') !== path.normalize('NFC')) });
@@ -803,7 +807,7 @@ export function App() {
   const replaceRoute = useCallback((r: Route) => {
     navSeq.current++;
     history.current.replace(r);
-    setNavKey((n) => n + 1);
+    byHistory.current = false; setNavKey((n) => n + 1);
     setRoute(r);
   }, []);
 
@@ -1907,7 +1911,7 @@ export function App() {
   } else if (route?.id === 'graph' && vault) {
     // Slice VG (v1-graph §24.3, §24.4): the graph of the vault.
     body = (
-      <GraphPage key={navKey} path={null} vaultName={vault.name} heading={heading} commandRef={graphCommand} statusRef={graphStatus}
+      <GraphPage key={navKey} path={null} vaultName={vault.name} byHistory={byHistory.current} heading={heading} commandRef={graphCommand} statusRef={graphStatus}
         view={vaultGraphView} onView={setVaultGraphView} onTitle={() => {}}
         nav={{
           open: (n) => {
@@ -2009,7 +2013,7 @@ export function App() {
     // Slice VG (§24.6, D-3351): the vault graph's page.
     if (route?.id === 'graph') {
       body = (
-        <PhoneGraphPage key={navKey} path={null} heading={heading}
+        <PhoneGraphPage key={navKey} path={null} vaultName={vault?.name} byHistory={byHistory.current} heading={heading}
           commandRef={phoneGraphCommand} statusRef={phoneGraphStatus}
           view={vaultGraphView} onView={setVaultGraphView} nav={phoneGraphNav(null)} />
       );

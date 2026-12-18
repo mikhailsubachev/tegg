@@ -19,6 +19,8 @@ export type GraphResultDto = {
   typeCounts: [string, number][];
   /** D-999: the filtered total at each depth from 1 to the requested one, centre included. */
   depthTotals?: number[];
+  /** Slice VG (v1-graph §24.2, D-3365): `graph_vault` only, the vault's links with no filter. */
+  linksUnfiltered?: number;
 };
 /** §5 (D-993): the full view's (and G2's panel's) stored state, under `vaults[<vault path, NFC>].graph`. Slice GR-1
  *  (§19.5, D-2855): a stored `view` or `hiddenKinds` is never read and is dropped by the view's next write. */

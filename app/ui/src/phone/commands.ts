@@ -50,6 +50,8 @@ export const PHONE_GRAPH: readonly string[] = ['graph.depth1', 'graph.depth2', '
 export function phoneHidden(id: string): boolean {
   if (id === 'inbox.open' || /^board\..*(fold|collapse|expand)/i.test(id)) return false;
   if (PHONE_GRAPH.includes(id)) return false;
+  // Slice VG (graph-vault.md R273, v1-graph §24.5): the vault graph's command is listed on the phone too.
+  if (id === 'graph.vault') return false;
   // Slice AND-6 (android-note-tabs §8.2): the Links tab's Related shows `Show linked notes`.
   if (id === 'related.toggleLinked') return false;
   if (PHONE_EDIT.some((e) => id === e || id.startsWith(`${e}:`))) return false;

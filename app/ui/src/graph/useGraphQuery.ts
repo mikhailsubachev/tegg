@@ -26,6 +26,8 @@ export type GraphQueryOptions = {
   onReplace: (path: string) => void;
   /** The centre was deleted (the page clears its selection). */
   onFailure?: () => void;
+  /** Slice VG (FR-NAV-03 AC-24): an answer kept for Back; given, the first request isn't sent. */
+  initial?: GraphResultDto | null;
 };
 
 export type GraphQuery = {
@@ -41,8 +43,8 @@ export type GraphQuery = {
 };
 
 export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
-  const [result, setResult] = useState<GraphResultDto | null>(null);
-  const [lastCounts, setLastCounts] = useState<[string, number][]>([]);
+  const [result, setResult] = useState<GraphResultDto | null>(o.initial ?? null);
+  const [lastCounts, setLastCounts] = useState<[string, number][]>(o.initial?.typeCounts ?? []);
   const [failure, setFailure] = useState<GraphFailure | null>(null);
   const [loading, setLoading] = useState(false);
   const [broken, setBroken] = useState(false);
@@ -103,7 +105,7 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
 
   // One request per request object: React's StrictMode (the dev server, D-1882) runs this effect twice on mount, which
   // sent two identical `graph_neighbourhood` calls (phone FR-GRP-01 AC-57: exactly one). A ref survives that re-run.
-  const askedFor = useRef<AnyGraphRequest | null>(null);
+  const askedFor = useRef<AnyGraphRequest | null>(o.initial ? o.req : null);
   useEffect(() => {
     if (askedFor.current === o.req) return;
     askedFor.current = o.req;

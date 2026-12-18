@@ -384,7 +384,10 @@ export function graphVault(files: Record<string, string>, req: GraphVaultRequest
   const order = typeOrder(files, objs);
   const typeCounts: [string, number][] = order.map((k) => [k, counts.get(k) ?? 0]);
   for (const [k, n] of [...counts.entries()].sort((a, b) => byCode(a[0], b[0]))) if (!order.includes(k)) typeCounts.push([k, n]);
-  return { nodes, edges, total: kept.length, unfiltered: every.length, hidden: every.length - kept.length, truncated: false, typeCounts, depthTotals: [kept.length] };
+  // Slice VG (§24.2, D-3365): the vault's links with no filter, as the shell answers them.
+  let linksUnfiltered = 0;
+  for (const { id: a } of every) for (const b of g.adj.get(sortKey(a)) ?? []) if (sortKey(a) < sortKey(b) && g.nodes.has(sortKey(b)) && (g.pairs.get(pairKey(a, b)) ?? []).length) linksUnfiltered++;
+  return { nodes, edges, total: kept.length, unfiltered: every.length, hidden: every.length - kept.length, truncated: false, typeCounts, depthTotals: [kept.length], linksUnfiltered };
 }
 
 export async function handle(cmd: string, a: any, files: Record<string, string>, bin: string[]): Promise<{ result?: unknown; error?: GraphErr }> {

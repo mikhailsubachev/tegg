@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-graph-vault"
+description = "Enables the graph_vault command without any pre-configured scope."
+commands.allow = ["graph_vault"]
+
+[[permission]]
+identifier = "deny-graph-vault"
+description = "Denies the graph_vault command without any pre-configured scope."
+commands.deny = ["graph_vault"]

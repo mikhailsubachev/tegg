@@ -68,6 +68,11 @@ impl Core {
         result
     }
 
+    /// v1-graph §24.1 (D-3365): the vault's links with no filter (the phone's `<m> links`).
+    pub fn graph_vault_links(&self) -> usize {
+        lock(&self.shared.index).graph_data().vault_links()
+    }
+
     /// v1-views part six §53.1, §53.4 (slice GR-2): `graph_among`, read-only, no recency. One in-flight call per window
     /// in its own slot `among:<window>` (CP-7, D-2892): a new `graph_among` cancels the running one, and it never
     /// cancels a `graph_neighbourhood` (nor the other way). `NotReady` while the first index build runs (D-990).

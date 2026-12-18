@@ -70,6 +70,9 @@ pub struct GraphResultDto {
     pub type_counts: Vec<(String, u32)>,
     /// D-999: the filtered total at each depth from 1 to the requested one.
     pub depth_totals: Vec<u32>,
+    /// Slice VG (v1-graph §24.2, D-3365): `graph_vault` only, the vault's links with no filter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub links_unfiltered: Option<u32>,
 }
 
 /// Slice GR-2 (v1-views part six §55.2): `graph_among`'s request, the view's results in the view's order.
@@ -160,6 +163,7 @@ fn result_out(r: GraphResult) -> GraphResultDto {
         truncated: r.truncated,
         type_counts: r.type_counts.into_iter().map(|(k, n)| (k, n as u32)).collect(),
         depth_totals: r.depth_totals.into_iter().map(|n| n as u32).collect(),
+        links_unfiltered: None,
     }
 }
 fn graph_err(e: GraphError) -> IpcError {
@@ -200,7 +204,10 @@ pub struct GraphVaultRequestDto {
 pub async fn graph_vault(window: tauri::Window, state: State<'_, AppState>, req: GraphVaultRequestDto) -> Result<GraphResultDto, IpcError> {
     let core = core(&state)?;
     let r = VaultRequest { hidden_types: req.hidden_types, ..Default::default() };
-    core.graph_vault(window.label(), r).map(result_out).map_err(graph_err)
+    let hidden = !r.hidden_types.is_empty();
+    let mut out = core.graph_vault(window.label(), r).map(result_out).map_err(graph_err)?;
+    out.links_unfiltered = Some(if hidden { core.graph_vault_links() as u32 } else { out.edges.len() as u32 });
+    Ok(out)
 }
 
 /// Slice GR-2 (v1-views part six §53, §55.1): the edges among a view's results. Read-only, no recency; a new call from

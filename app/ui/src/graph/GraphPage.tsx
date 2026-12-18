@@ -30,6 +30,7 @@ import { GLIDE_MS, LARGE_FROM, LEAST_LARGE, RELAYOUT_DELAY, ROOM_MARGIN, glide }
 import { fitted, installCanvasInput, zoomCentre } from './canvasInput';
 import { ZOOM_STEP, fmt, nextGraphState, once, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
 import type { GraphViewStateDto, NodeIdDto } from './types';
+import { keepVault, keptVault } from './vaultKept';
 import { useGraphQuery, type AnyGraphRequest } from './useGraphQuery';
 import { PageHeading } from '../phone/PageHeading';
 
@@ -73,6 +74,8 @@ export type GraphPageProps = {
   handover?: { depth: 1 | 2 | 3; select: NodeIdDto | null } | null;
   /** A depth change on an entry with a hand-over: the entry keeps what was last seen. */
   onHandoverDepth?: (d: 1 | 2 | 3) => void;
+  /** Slice VG (FR-NAV-03 AC-24): reached by Back or Forward; the vault graph shows the answer and camera it was left with. */
+  byHistory?: boolean;
 };
 
 
@@ -84,6 +87,9 @@ export function GraphPage(p: GraphPageProps) {
   const depth = vault ? 1 : p.handover ? validDepth(p.handover.depth) : validDepth(p.view?.depth);
   const hiddenTypes = strings(p.view?.hiddenTypes);
   const sizeByLinks = sizeOn(p.view);
+  const keepScope = `mac\n${p.vaultName ?? ''}`;
+  /** Slice VG (FR-NAV-03 AC-24): on Back or Forward, the vault graph as it was left. Read once, at mount. */
+  const restore = useRef(vault ? keptVault(keepScope, !!p.byHistory, JSON.stringify([hiddenTypes, sizeByLinks])) : null);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
   const [entering, setEntering] = useState<Set<NodeKey>>(new Set());
   const [selected, setSelected] = useState<NodeKey | null>(null);
@@ -132,7 +138,7 @@ export function GraphPage(p: GraphPageProps) {
     [vault, centrePath, depth, JSON.stringify(hiddenTypes)]);
 
   // ------------------------------------------------------------------ requests (§6): useGraphQuery (android-graph §1)
-  const q = useGraphQuery({ req, onTitle: p.onTitle, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null) });
+  const q = useGraphQuery({ req, onTitle: p.onTitle, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null), initial: restore.current?.result });
   const { result, lastCounts, failure, loading, broken, shown } = q;
   useEffect(() => { if (failure) requestAnimationFrame(() => markRoute()); });
   // G3 build note: the mark goes with the commit that first shows the result's heading count, so a test that saw the
@@ -160,6 +166,8 @@ export function GraphPage(p: GraphPageProps) {
   };
   const filterKey = JSON.stringify([hiddenTypes, sizeByLinks]);
   const shownFilters = useRef<string | null>(null);
+  // Slice VG (FR-NAV-03 AC-24): what Back shows again.
+  useEffect(() => { if (vault && result) keepVault(keepScope, { result, view, filters: filterKey }); }, [vault, result, view, filterKey, keepScope]);
   const sizeReady = !!size;
   const sizeNow0 = useRef(size);
   sizeNow0.current = size;
@@ -202,7 +210,9 @@ export function GraphPage(p: GraphPageProps) {
     setLaidInfo(info);
     laidRef.current = { width: size.width, height: size.height };
     setLaidSize(laidRef.current);
-    if (refit) setView(firstCamera(abs, model, size));
+    // Slice VG (FR-NAV-03 AC-24): Back to the vault graph keeps the camera it was left with.
+    if (refit) setView(!prev && restore.current ? restore.current.view : firstCamera(abs, model, size));
+    restore.current = null;
     if (selected && !model.nodes.some((n) => n.key === selected)) clearSelection();
     requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); markRoute(); }));
   // eslint-disable-next-line react-hooks/exhaustive-deps

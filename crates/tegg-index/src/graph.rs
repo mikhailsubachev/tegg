@@ -645,6 +645,19 @@ pub struct VaultRequest {
 impl GraphData {
     /// §24.1: every object and tag node (templates and `.trash/` are never indexed), the hidden types left out, no cap;
     /// every node at depth 1, by vault-wide degree descending, then sort key; one edge per pair.
+    /// v1-graph §24.1 (D-3365): the vault's links with no filter, one per pair, the number the phone's subtitle shows.
+    pub fn vault_links(&self) -> usize {
+        let mut n = 0usize;
+        for (a, bs) in &self.adj {
+            for b in bs {
+                if a.sort_key() < b.sort_key() && self.nodes.contains_key(b) && !self.ways(a, b).is_empty() {
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+
     pub fn vault(&self, req: &VaultRequest, cancel: &CancelFlag) -> Result<GraphResult, GraphError> {
         let types: HashSet<String> = req.hidden_types.iter().map(|t| nfc(t)).collect();
         let mut all: Vec<&NodeId> = self.nodes.keys().collect();

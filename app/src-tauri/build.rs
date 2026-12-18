@@ -119,6 +119,7 @@ const COMMANDS: &[&str] = &[
     "backup_reveal",
     // G1 (v1-graph §2).
     "graph_neighbourhood",
+    "graph_vault",
     // GR-2 (v1-views part six §55.1).
     "graph_among",
     // Slice PIN (v1-pinned §2).
