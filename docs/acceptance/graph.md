@@ -2,7 +2,7 @@
 
 > **Changed by slice GT (D-3140, D-3141, D-3142).** The cap of 150, `Show all` and tags as dead ends in parts one to six are replaced by part seven.
 
-See [README](README.md) for conventions. Release v1.0 (BRD §11), slice **G1 "Graph core and full view"** (D-919; plan `docs/plans/v1-local-graph-plan.md` §3), the second graph slice after slice P (object previews, [previews.md](previews.md)). G1 builds the neighbourhood query in `tegg-index` (D-911), its d3-force layout (D-913), the full-view route `graph/<path>` (D-914) with the filter column, the canvas and the preview column, the empty, loading, too-many and deleted states, and live updates. The graph only reads: it writes nothing to the vault, ever; its view state is machine-local (`ui-state.json`, D-906). Exit goal: from any object the owner opens its neighbourhood as a full view, filters it by type and connection, and previews and opens what is near it.
+See [README](README.md) for conventions. Release v1.0 (BRD §11), slice **G1 "Graph core and full view"** (D-919; plan `docs/archive/plans/v1-local-graph-plan.md` §3), the second graph slice after slice P (object previews, [previews.md](previews.md)). G1 builds the neighbourhood query in `tegg-index` (D-911), its d3-force layout (D-913), the full-view route `graph/<path>` (D-914) with the filter column, the canvas and the preview column, the empty, loading, too-many and deleted states, and live updates. The graph only reads: it writes nothing to the vault, ever; its view state is machine-local (`ui-state.json`, D-906). Exit goal: from any object the owner opens its neighbourhood as a full view, filters it by type and connection, and previews and opens what is near it.
 
 **Status: approved, 2026-10-29.** The owner accepted AP-827…AP-850 (end of this file) as proposed: D-970…D-993 (BRD v1.111). Contract: `docs/contracts/v1-graph.md`; ADR 0004 (`docs/adr/0004-graph-layout-d3-force-svg.md`).
 
@@ -304,7 +304,7 @@ Raised while writing these criteria. **Decided 2026-10-29: all accepted as propo
 
 # Part two: slice G3 "Presets, keyboard, List"
 
-Release v1.0, slice **G3** (D-919; plan `docs/plans/v1-local-graph-plan.md` §3), in parallel with G2 (the panel, [graph-panel.md](graph-panel.md)). G3 adds filter presets stored in the vault file `.tegg/graph.yml` (FR-GRP-02, D-906, D-907; board `GraphDetails` D and `Graph` / `GraphDark` B9), the graph's keyboard map and VoiceOver reading (D-916, FR-UX-03, FR-UX-08; board `GraphDetails` C), the `Graph` / `List` switch and the List view (D-916), and hover mode and Off in the graph (FR-LNK-12; D-917, D-923, D-942; board `GraphDetails` B), replacing G1's interim rule D-983. Exit goal: the owner saves the filters they use as named presets that sync with the vault, and reads and moves through a neighbourhood without the pointer.
+Release v1.0, slice **G3** (D-919; plan `docs/archive/plans/v1-local-graph-plan.md` §3), in parallel with G2 (the panel, [graph-panel.md](graph-panel.md)). G3 adds filter presets stored in the vault file `.tegg/graph.yml` (FR-GRP-02, D-906, D-907; board `GraphDetails` D and `Graph` / `GraphDark` B9), the graph's keyboard map and VoiceOver reading (D-916, FR-UX-03, FR-UX-08; board `GraphDetails` C), the `Graph` / `List` switch and the List view (D-916), and hover mode and Off in the graph (FR-LNK-12; D-917, D-923, D-942; board `GraphDetails` B), replacing G1's interim rule D-983. Exit goal: the owner saves the filters they use as named presets that sync with the vault, and reads and moves through a neighbourhood without the pointer.
 
 **Status: approved, 2026-10-30.** The owner accepted AP-920…AP-945 (end of this part) as proposed: D-1080…D-1105 (BRD v1.126; AP-n → D-(n+160)); the criteria cite the AP numbers. Contract: `docs/contracts/v1-graph.md` §16. Fixtures: `tests/fixtures/vaults/graph/` (G1, unchanged) and `tests/fixtures/graph-presets/` (new: sample `graph.yml` files and the expected bytes after each write).
 
@@ -680,7 +680,7 @@ The graph side of the owner's v0.94 feedback ([ms6-v094-graph-previews.md](../fe
 
 # Part four: slice GR-1, the redesign and the removals (D-2830…D-2846)
 
-Slice **GR-1** of the graph redesign (plan `docs/plans/gr-graph-redesign-plan.md`; owner decisions D-2830…D-2846, BRD v1.364). D-2846 splits slice GR: **GR-1** is the new look of the local graph in the full view and in the panel, with the List view and the connection kinds removed; **GR-2** is the Graph display on type-page views ([views.md part seven](views.md#part-seven-slice-gr-2-a-graph-display-on-type-page-views-d-2838d-2844)). Boards (`design/edit-note-page/`, commit d4a8bc1d): `GraphRedesign` / `GraphRedesignDark` B (rules), C1…C3 (full view), D1 (panel); `Graph`, `GraphDetails`, `GraphPanel`, `GraphStates` (+ dark), redrawn. Where a board and a decision differ, the decision wins; where neither decides, a point goes to the owner (end of this part) and the criterion names it.
+Slice **GR-1** of the graph redesign (plan `docs/archive/plans/gr-graph-redesign-plan.md`; owner decisions D-2830…D-2846, BRD v1.364). D-2846 splits slice GR: **GR-1** is the new look of the local graph in the full view and in the panel, with the List view and the connection kinds removed; **GR-2** is the Graph display on type-page views ([views.md part seven](views.md#part-seven-slice-gr-2-a-graph-display-on-type-page-views-d-2838d-2844)). Boards (`design/edit-note-page/`, commit d4a8bc1d): `GraphRedesign` / `GraphRedesignDark` B (rules), C1…C3 (full view), D1 (panel); `Graph`, `GraphDetails`, `GraphPanel`, `GraphStates` (+ dark), redrawn. Where a board and a decision differ, the decision wins; where neither decides, a point goes to the owner (end of this part) and the criterion names it.
 
 **Status: approved, 2026-12-09.** The owner accepted AP-2260…AP-2271 (end of this part) as proposed: D-2847…D-2858 (BRD v1.365). Contract: `docs/contracts/v1-graph.md` §19 (approved: CP-1…CP-5 → D-2880…D-2884), which fixes the DOM attributes this part names; the contract's AC fixes AF-1…AF-3 (D-2885, BRD v1.366) are applied in R243 and FR-GRP-05 AC-10.
 
@@ -1082,7 +1082,7 @@ Expected not to change: FR-GRP-01 AC-2, AC-6, AC-7, AC-9…AC-14, AC-21…AC-27,
 
 # Part five: slice GP, graph polish (D-2911…D-2916)
 
-Slice **GP** (plan `docs/plans/gp-graph-polish-plan.md`; owner decisions D-2911…D-2916, BRD v1.388), the owner's feedback on 0.13.0's graph. Board `design/edit-note-page/GraphPanel.dc.html` A ("Depth in one click": `− Depth 1 +` and the filter button with the hidden-types count) and C (the node preview as a popover beside the panel). Where the board and a decision differ, the decision wins: board B still draws `Depth` and `Preset` in the popover, and every board draws a `Recenter` in the panel (AP-2296). Where neither decides, a point goes to the owner (end of this part) and the criterion names it.
+Slice **GP** (plan `docs/archive/plans/gp-graph-polish-plan.md`; owner decisions D-2911…D-2916, BRD v1.388), the owner's feedback on 0.13.0's graph. Board `design/edit-note-page/GraphPanel.dc.html` A ("Depth in one click": `− Depth 1 +` and the filter button with the hidden-types count) and C (the node preview as a popover beside the panel). Where the board and a decision differ, the decision wins: board B still draws `Depth` and `Preset` in the popover, and every board draws a `Recenter` in the panel (AP-2296). Where neither decides, a point goes to the owner (end of this part) and the criterion names it.
 
 **Status: approved, 2026-12-10.** The owner accepted AP-2293…AP-2299 and AP-2303…AP-2311 (end of this part) as recommended ("accepted"): D-2917…D-2932 (BRD v1.389). AC fixes AF-1…AF-3: D-2935 (BRD v1.390). AP-2300…AP-2302 are taken (D-2900…D-2902), so the numbering skips them. Criteria that depend on a point follow its recommendation and name it.
 
@@ -1580,7 +1580,7 @@ AP-2300…AP-2302 are taken (D-2900…D-2902).
 
 # Part six: slice GL, the graph's layout (D-2944…D-2959)
 
-Slice **GL** (plan `docs/plans/gl-graph-layout-plan.md`; owner decisions D-2944…D-2946, and D-2947…D-2959 for AP-2312…AP-2324, BRD v1.401), the owner's feedback on 0.13.1's graph: a note with three neighbours is stretched over a tall panel, and heavy nodes clump at depth 2. GL changes where nodes are placed, not how they look, so it has no board. Where the decisions left a point open, it went to the owner (end of this part) and the criterion names it.
+Slice **GL** (plan `docs/archive/plans/gl-graph-layout-plan.md`; owner decisions D-2944…D-2946, and D-2947…D-2959 for AP-2312…AP-2324, BRD v1.401), the owner's feedback on 0.13.1's graph: a note with three neighbours is stretched over a tall panel, and heavy nodes clump at depth 2. GL changes where nodes are placed, not how they look, so it has no board. Where the decisions left a point open, it went to the owner (end of this part) and the criterion names it.
 
 **Status: approved, 2026-12-11.** The owner accepted AP-2325…AP-2333 (end of this part) as recommended ("Accept all"): D-2960…D-2968 (BRD v1.402). Criteria that depend on a point follow its answer and name it. The contract (`docs/contracts/v1-graph.md` §21) fixes the names used here that §20 doesn't have (`heavyNodes`, the force configuration, the fallback flag, the forced-fallback test option).
 
@@ -2052,7 +2052,7 @@ Decided 2026-12-12: the owner accepted every point as recommended (D-2985…D-29
 
 # Part seven: slice GT, the graph goes through tags and draws everything (D-3140…D-3144)
 
-Status: **approved** (owner, 2026-12-12). Plan `docs/plans/gt-graph-through-tags-plan.md`; contract
+Status: **approved** (owner, 2026-12-12). Plan `docs/archive/plans/gt-graph-through-tags-plan.md`; contract
 `docs/contracts/v1-graph.md` §22. The Graph display of type-page views (`graph_among`, D-2841) isn't part of it.
 
 ## Reference (part seven)

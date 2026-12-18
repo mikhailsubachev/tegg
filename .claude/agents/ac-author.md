@@ -18,3 +18,7 @@ You are the **AC author** for Tegg. You turn requirements from `docs/Business Re
 ## Output
 
 Return: the files you changed, the list of new AC IDs, and any AP-n points needing an owner decision.
+
+## Context budget
+
+The documents are large (`CLAUDE.md` § "Context budget"). Don't read a whole file in `docs/`: find the requirement, AC or decision ID with Grep, then Read only that section with `offset` and `limit`. Older decisions are in `docs/archive/decisions/`.

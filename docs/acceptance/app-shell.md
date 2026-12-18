@@ -1,6 +1,6 @@
 # Acceptance Criteria: App frame and page flow (MS3 slice 3A)
 
-See [README](README.md) for conventions. Milestone MS3 (BRD §11.2), slice **3A "Frame and page flow"** (D-115, D-116, D-120; plan `docs/plans/ms3-implementation-plan.md` §3, §4). Later slices (3B…3E) add their own criteria to the same requirements; FR-NAV-02, -04 and -05 stay MS5 and get no criteria here (D-120).
+See [README](README.md) for conventions. Milestone MS3 (BRD §11.2), slice **3A "Frame and page flow"** (D-115, D-116, D-120; plan `docs/archive/plans/ms3-implementation-plan.md` §3, §4). Later slices (3B…3E) add their own criteria to the same requirements; FR-NAV-02, -04 and -05 stay MS5 and get no criteria here (D-120).
 
 **Decided points.** Writing these criteria raised AP-65…AP-82 ([README](README.md#points-from-writing-the-ms3-slice-3a-acs-accepted-2026-10-12-ap-65ap-82--d-121d-138)), all accepted as D-121…D-138 (BRD v1.26). A criterion that cites an AP follows its decision.
 
@@ -262,7 +262,7 @@ History is in memory only: one list of visited routes per window, with the note 
 
 ## Slice OC: the Settings layout (v1.0, 0.6.0; approved; D-2071)
 
-Slice **OC** (plan `docs/plans/oc-object-cards-and-settings-plan.md` §7, step OC-d; boards `Settings`, `SettingsApp` and their Dark variants; `CardSettings` A for type settings). Settings and type settings share one layout: a section list on the left, a label column, a control column, notes under the control. **No setting is added, removed or changed** (D-2071): every control, label, default, storage place and command stays. **Status: approved, 2026-11-22**; AP-1601 (the numbers and the design entries) is D-2106 ([cards.md](cards.md)). Type settings' criteria are types.md FR-TYP-01 AC-22…AC-28; the slice's themes and strings checks are cards.md FR-UX-05 AC-26 and NFR-OTH-02 AC-24. Changed tests: cards.md's table "Existing criteria this slice changes" (R1's design column, Settings tests tied to the old markup).
+Slice **OC** (plan `docs/archive/plans/oc-object-cards-and-settings-plan.md` §7, step OC-d; boards `Settings`, `SettingsApp` and their Dark variants; `CardSettings` A for type settings). Settings and type settings share one layout: a section list on the left, a label column, a control column, notes under the control. **No setting is added, removed or changed** (D-2071): every control, label, default, storage place and command stays. **Status: approved, 2026-11-22**; AP-1601 (the numbers and the design entries) is D-2106 ([cards.md](cards.md)). Type settings' criteria are types.md FR-TYP-01 AC-22…AC-28; the slice's themes and strings checks are cards.md FR-UX-05 AC-26 and NFR-OTH-02 AC-24. Changed tests: cards.md's table "Existing criteria this slice changes" (R1's design column, Settings tests tied to the old markup).
 
 **Fixture:** the shell fixture (as this file), and for `settings/vault` the inbox vault (capture.md R58) where a criterion of capture.md needs it. **Snapshot:** before the build, the test author records, from the 0.5.x build on the same fixture and clock, every control of every `settings/*` route as `tests/fixtures/settings/controls-0.5.json` (route; then per control in DOM order: role, accessible name, accessible description, value or checked state, disabled state); committed with a `Fixture-Change:` trailer and reviewed by the owner (AC-24).
 

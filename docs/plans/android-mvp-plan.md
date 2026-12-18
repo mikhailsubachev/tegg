@@ -203,7 +203,7 @@ Releases follow the desktop convention (D-1514): the same version number, an `.a
 
 ## 8. Not in this version
 
-- The graph's right panel and any graph on a note page, Related notes, Backlinks panel, object previews (except the graph's own preview sheet), the outline rail. The full-screen local graph is no longer here: it is slice AND-5 (D-3000; plan `docs/plans/and-5-android-graph-plan.md`, ACs `docs/acceptance/android-graph.md`), opened from the bottom bar's fifth item `Graph` (D-2833).
+- The graph's right panel and any graph on a note page, Related notes, Backlinks panel, object previews (except the graph's own preview sheet), the outline rail. The full-screen local graph is no longer here: it is slice AND-5 (D-3000; plan `docs/archive/plans/and-5-android-graph-plan.md`, ACs `docs/acceptance/android-graph.md`), opened from the bottom bar's fifth item `Graph` (D-2833).
 - Creating or editing saved queries and views; the query block renders but its settings can't be changed.
 - Type settings, schema changes, type moves, title rename, tag rename (§3.8).
 - Capacities import, the capture window, the menu bar item, global hotkeys.

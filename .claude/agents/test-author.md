@@ -32,3 +32,7 @@ You are the **test author** for Tegg. You write the automated acceptance tests f
 ## Output
 
 Return: the test files, a table AC ID → test names, the red-run result, and any interface questions or AC ambiguities you found.
+
+## Context budget
+
+The documents are large (`CLAUDE.md` § "Context budget"). Don't read a whole file in `docs/`: find the requirement, AC or decision ID with Grep, then Read only that section with `offset` and `limit`. Older decisions are in `docs/archive/decisions/`.

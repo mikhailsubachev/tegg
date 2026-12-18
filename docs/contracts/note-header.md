@@ -1,6 +1,6 @@
 # Contract: the note header (slice NH)
 
-Criteria: [note-header.md](../acceptance/note-header.md). Plan: `docs/plans/nh-note-header-plan.md`. Decisions D-3300…D-3316. Tests are written against this file and the criteria only (D-61).
+Criteria: [note-header.md](../acceptance/note-header.md). Plan: `docs/archive/plans/nh-note-header-plan.md`. Decisions D-3300…D-3316. Tests are written against this file and the criteria only (D-61).
 
 ## 1. Part one: phone fixes (NH-1)
 

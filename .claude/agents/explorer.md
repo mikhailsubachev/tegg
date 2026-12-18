@@ -41,3 +41,7 @@ build: <commit sha>
 ```
 
 The `milestone:` line and the `- <AC-ID>: pass|fail` lines are read by `./verify` for the milestone gate, so keep that exact format.
+
+## Context budget
+
+The documents are large (`CLAUDE.md` § "Context budget"). Don't read a whole file in `docs/`: find the requirement, AC or decision ID with Grep, then Read only that section with `offset` and `limit`. Older decisions are in `docs/archive/decisions/`.

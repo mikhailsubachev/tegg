@@ -12,7 +12,7 @@ Run by the main session after `./verify review-prep` (or `./verify merge`, the p
 - `.verify/review/diff.patch`: the full diff against the base branch;
 - `.verify/review/context.md`: branch, base, head commit, tree hash, and the last `./verify push` result with its tree hash.
 
-Read those, then whatever repository files you need (BRD, ACs, strategy, changed files in full).
+Read those, then whatever repository files you need (the parts of the BRD, ACs and strategy that the change touches; changed code files in full).
 
 ## Checklist
 
@@ -38,3 +38,7 @@ Verdict: ready | ready with notes | not ready
 ## AC coverage of touched requirements
 - <AC-ID>: <test name | missing>
 ```
+
+## Context budget
+
+The documents are large (`CLAUDE.md` § "Context budget"). Don't read a whole file in `docs/`: find the requirement, AC or decision ID with Grep, then Read only that section with `offset` and `limit`. Older decisions are in `docs/archive/decisions/`.

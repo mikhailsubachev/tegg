@@ -1,6 +1,6 @@
 # Acceptance Criteria: New objects from `/` and `+` (the slash menu as reviewed)
 
-See [README](README.md) for conventions. Editor, FR-EDT-03 (the slash menu) with its FR-VLT-05 (default type and create paths), FR-CNV-01, FR-FMT-07, FR-FMT-12, FR-SYN-06, FR-UX-03, FR-UX-05 and NFR-OTH-02 parts. Built with slice MM3 (`docs/plans/mm3-map-navigation-and-plus-menu.md`). Decisions: **D-2602, D-2603, D-2609, D-2610** (BRD v1.323) and **D-2611** (BRD v1.324), which amends D-2609 where they differ: the menu's groups are Blocks, Objects (without a `Task` row), Media, Advanced, then **New object**; `Mindmap` moves into Blocks; `+` opens the same menu scrolled to New object; `/task` finds `New Task`. Boards: `design/edit-note-page/ObjectMenu.dc.html` A–H (and `Main`).
+See [README](README.md) for conventions. Editor, FR-EDT-03 (the slash menu) with its FR-VLT-05 (default type and create paths), FR-CNV-01, FR-FMT-07, FR-FMT-12, FR-SYN-06, FR-UX-03, FR-UX-05 and NFR-OTH-02 parts. Built with slice MM3 (`docs/archive/plans/mm3-map-navigation-and-plus-menu.md`). Decisions: **D-2602, D-2603, D-2609, D-2610** (BRD v1.323) and **D-2611** (BRD v1.324), which amends D-2609 where they differ: the menu's groups are Blocks, Objects (without a `Task` row), Media, Advanced, then **New object**; `Mindmap` moves into Blocks; `+` opens the same menu scrolled to New object; `/task` finds `New Task`. Boards: `design/edit-note-page/ObjectMenu.dc.html` A–H (and `Main`).
 
 **Status: approved, 2026-11-25.** AP-2124…AP-2133 are D-2625…D-2634, each as proposed (BRD v1.325).
 

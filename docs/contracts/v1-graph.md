@@ -986,7 +986,7 @@ Interfaces of slice GR-1 for the test author (D-61) and the build. ACs: `docs/ac
 FR-GRP-01 AC-51…AC-56, FR-GRP-02 AC-36…AC-41, FR-GRP-03 AC-10, FR-GRP-05 AC-7…AC-11, FR-GRP-07 AC-5, AC-6, FR-GRP-08
 AC-7, FR-LNK-12 AC-22, FR-UX-08 AC-33…AC-35, FR-UX-03 AC-64, FR-SYN-06 AC-62, FR-FMT-07 AC-43, FR-UX-05 AC-33,
 NFR-OTH-02 AC-31, and the table "Existing criteria GR-1 retires or changes"). Decisions: D-2830…D-2837, D-2845
-(plan `docs/plans/gr-graph-redesign-plan.md`, BRD v1.364) and D-2847…D-2858 (BRD v1.365). Boards `GraphRedesign` /
+(plan `docs/archive/plans/gr-graph-redesign-plan.md`, BRD v1.364) and D-2847…D-2858 (BRD v1.365). Boards `GraphRedesign` /
 `GraphRedesignDark` B, C1…C3, D1; `Graph`, `GraphDetails`, `GraphPanel`, `GraphStates` (+ dark). Fixtures
 `tests/fixtures/vaults/graph/` (unchanged), `tests/fixtures/graph-presets/` with `expected-gr/`. Slice GR-2 (the Graph
 display on type-page views) is `docs/contracts/v1-views.md` part six; it reuses §19.4's modules.
@@ -1437,7 +1437,7 @@ Interfaces of slice GP for the test author (D-61) and the build. ACs: `docs/acce
 FR-GRP-01 AC-67…AC-73, FR-GRP-02 AC-44…AC-48, FR-GRP-03 AC-14, FR-GRP-05 AC-13…AC-15, FR-GRP-06 AC-17…AC-19,
 FR-LNK-12 AC-24, AC-25, FR-SYN-03 AC-50, FR-SYN-06 AC-66, AC-67, FR-STO-07 AC-21, FR-FMT-07 AC-45, AR-03 AC-18,
 FR-UX-03 AC-68, AC-69, FR-UX-08 AC-41, AC-42, FR-UX-05 AC-37, NFR-OTH-02 AC-35, and the table "Existing criteria GP
-retires or changes"). Decisions: D-2911…D-2916 (plan `docs/plans/gp-graph-polish-plan.md`, BRD v1.388) and
+retires or changes"). Decisions: D-2911…D-2916 (plan `docs/archive/plans/gp-graph-polish-plan.md`, BRD v1.388) and
 D-2917…D-2932 (BRD v1.389). Boards `GraphPanel` A, C; `Graph`, `GraphRedesign` (+ dark). Fixtures
 `tests/fixtures/vaults/graph/` (unchanged) with the runtime set **Třicítka** (§20.9), and the five input files of
 `tests/fixtures/graph-presets/` (inputs only, D-2930).
@@ -1938,7 +1938,7 @@ name; the L0 rule is a static L1 test; the stepper's `data-command`s are control
 
 Interfaces of slice GL for the test author (D-61) and the build. ACs: `docs/acceptance/graph.md` part six (R257…R259;
 FR-GRP-01 AC-74…AC-80, FR-GRP-05 AC-16, AC-17, NFR-PERF-11 AC-6, and the table "Existing criteria GL retires or
-changes"). Decisions: D-2944…D-2946 (plan `docs/plans/gl-graph-layout-plan.md`), D-2947…D-2959 (BRD v1.401),
+changes"). Decisions: D-2944…D-2946 (plan `docs/archive/plans/gl-graph-layout-plan.md`), D-2947…D-2959 (BRD v1.401),
 D-2960…D-2968 (BRD v1.402). No board: GL changes where nodes are placed, not how they look. Fixtures
 `tests/fixtures/vaults/graph/` (unchanged), the overlay `tests/fixtures/vaults/graph-hubs/` with its runtime sets
 **Souhvězdí** and **Přístav** (its README), and the golden file of §21.8.

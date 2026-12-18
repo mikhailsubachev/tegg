@@ -65,7 +65,7 @@ pub fn undocs(text: &str) -> Cow<'_, str> {
     Cow::Owned(format!("{}{}", &head[..head.len() - 1], body(&rest[end + 3..])))
 }
 
-/// Whether Google Docs joined the lines of this text's header into one (docs/plans/sm-standard-markdown-plan.md, D-3208):
+/// Whether Google Docs joined the lines of this text's header into one (docs/archive/plans/sm-standard-markdown-plan.md, D-3208):
 /// Docs' mark, then two or more of Tegg's keys on the first line, as a paragraph or as a heading. `text` is after `undocs`.
 pub fn joined_header(text: &str) -> bool {
     let Some(rest) = text.trim_start_matches('\u{feff}').strip_prefix("---\n\n") else { return false };

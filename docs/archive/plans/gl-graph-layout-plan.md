@@ -37,7 +37,7 @@ here or in fixtures, D-62):
 
 ### 1.3 Where
 The panel, the full view and the phone's graph page share `graph/layout.ts` and `graph/room.ts`, so all three change;
-AND-6's planned Graph tab on the phone (`docs/plans/and-6-note-tabs-plan.md`, another branch) gets the change with
+AND-6's planned Graph tab on the phone (`docs/archive/plans/and-6-note-tabs-plan.md`, another branch) gets the change with
 them. The type-page **Graph display** (`ViewGraph`, GR-2) does not: it uses its own `graph/layoutAmong.ts` (no
 centre, one force cluster, unlinked results on a circle; only `seeded`, `separate` and `ringRadius` are shared, and GL
 doesn't change them). It is out of GL (AP-2320).

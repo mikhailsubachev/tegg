@@ -6,7 +6,7 @@
 
 Public interfaces of slice AND-6, for the test author and the build. ACs: `docs/acceptance/android-note-tabs.md`
 (approved; RA31…RA34, and the table "Existing criteria AND-6 changes"). Decisions: D-3040…D-3048 (plan
-`docs/plans/and-6-note-tabs-plan.md`), D-3049…D-3064 (the ACs' AP-2439…AP-2454), BRD v1.399. Board `MobileGraph` /
+`docs/archive/plans/and-6-note-tabs-plan.md`), D-3049…D-3064 (the ACs' AP-2439…AP-2454), BRD v1.399. Board `MobileGraph` /
 `MobileGraphDark` section 1.
 
 Builds on [android-phone.md](android-phone.md) (AND-2: the frame, `isPhone()`, `PageHeading`, sheets, Back, the

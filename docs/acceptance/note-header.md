@@ -1,6 +1,6 @@
 # Acceptance Criteria: The note header (slice NH)
 
-See [README](README.md) for conventions. Plan `docs/plans/nh-note-header-plan.md`; owner decisions D-3300…D-3316 (BRD v1.480…v1.483); boards `MobileGraph` (sections 1 and 1a) and `Main`, `MainDark`, `MainProperties`, `MainNoTags`. Three parts, built in this order:
+See [README](README.md) for conventions. Plan `docs/archive/plans/nh-note-header-plan.md`; owner decisions D-3300…D-3316 (BRD v1.480…v1.483); boards `MobileGraph` (sections 1 and 1a) and `Main`, `MainDark`, `MainProperties`, `MainNoTags`. Three parts, built in this order:
 - **NH-1, phone fixes** (this file's part one): checklist spacing, the Properties tab's look and sheets, the title line with `Save state`;
 - **NH-2**, tags under the title and the dates in `⋯`, on the Mac and the phone (part two);
 - **NH-3**, optional Aliases and Source (part three; AP-2628…AP-2632 → D-3312…D-3316).

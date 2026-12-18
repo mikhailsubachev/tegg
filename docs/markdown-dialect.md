@@ -2,7 +2,7 @@
 
 Status: validated by spike S1 (`spikes/s1-roundtrip/FINDINGS.md`, ADR 0001). Defines exactly what Tegg **reads** and **writes** in a vault `.md` file. Requirements: FR-FMT-01…12, FR-STO-02, FR-TYP-02, FR-TYP-15, D-05, D-51…D-55.
 
-**Changing (D-3101, slice SM):** Tegg will write standard Markdown links, images and headers instead of the Obsidian forms below, and keep reading both. This file describes what is built today; the new forms are in `docs/plans/sm-standard-markdown-plan.md` until they are.
+**Changing (D-3101, slice SM):** Tegg will write standard Markdown links, images and headers instead of the Obsidian forms below, and keep reading both. This file describes what is built today; the new forms are in `docs/archive/plans/sm-standard-markdown-plan.md` until they are.
 
 ## 1. Principles
 
