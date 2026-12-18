@@ -5,6 +5,7 @@
 import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as PMNode, Schema } from '@tiptap/pm/model'
 import { mapLabel, markdownTree, parse, queryFences, renderBlock, setMindmapLayout, type Doc } from '@tegg/doc'
+import type { List, ListItem } from 'mdast'
 import { blockToPM, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
 
 export interface Loaded {
@@ -109,33 +110,39 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     if (src !== null && original) used.add(src)
     if (original && node.eq(original)) {
       const raw = doc.blocks[src!].raw
-      items.push({ base: raw, text: raw, src, unchanged: true, node, srcRaw: raw, hint: raw })
+      items.push({ base: raw, text: raw, src, unchanged: true, node, srcRaw: raw, hint: raw, asIs: true })
       return
     }
-    if (node.type.name === 'paragraph' && node.textContent.trim() === '' && !hasAtoms(node)) return // empty line: nothing to write
-    const srcRaw = original ? doc.blocks[src!].raw : undefined
+    if (isUnwritten(node)) return // empty line: nothing to write
+    // Patches of the source work on it without the block's indent, which every line gets back below; lines with less than
+    // that stay as they are (`asIs`).
+    const ind = src !== null && src < originals.length ? indentAt(doc.text, doc.blocks[src].range[0]) : ''
+    const flat = ind ? dedent(doc.blocks[src!].raw, ind) : null
+    const raw = src !== null && src < originals.length ? flat ?? doc.blocks[src].raw : undefined
+    const srcRaw = original ? raw : undefined
     const isRaw = node.type.name === 'rawBlock'
     // D-1885 (v1-views §13.3): a container whose only change is the text of nested query fences is written by
     // patching those fences' lines in its source, and never re-rendered: its other bytes (NFD text, prefixes) are kept.
     const bodiesOnly = srcRaw !== undefined && !isRaw && onlyQueryBodiesChanged(original!, node)
     const patched = bodiesOnly ? queryBodyPatch(original!, node, srcRaw!) : null
     if (bodiesOnly && patched === null) throw new VerifyError(QUERY_PATCH_FAILED)
-    const sourcePatch = !isRaw && patched === null && srcRaw !== undefined ? checkboxPatch(original!, node, srcRaw) || tablePatch(original!, node, srcRaw) : null
+    const boxed = !isRaw && patched === null && srcRaw !== undefined ? checkboxPatch(original!, node, doc.blocks[src!]) : null
+    const sourcePatch = boxed !== null ? boxed : !isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null
     // Bug AND-3: a changed list keeps its unchanged items' bytes (and with them its spacing). Issue #173: so does each
     // half of a split list, the second half too, though the first half already took its `srcIndex`.
     const origin = src !== null && src < originals.length ? originals[src] : null
-    const listKept = origin && !isRaw && patched === null && !sourcePatch ? listItemPatch(origin, node, doc.blocks[src!].raw) : null
+    const listKept = origin && !(ind && flat === null) && !isRaw && patched === null && !sourcePatch ? listItemPatch(origin, node, raw!) : null
     if (listKept) node = listKept.node
     const labelled = !isRaw && patched === null && holdsLabel(node) ? labelPatch(original, node, srcRaw) : null
     if (labelled) node = labelled.node
     const md = isRaw ? String(node.attrs.source) : patched ?? (sourcePatch || renderBlock(pmToBlock(node.toJSON()), srcRaw))
     const kept = listKept?.text ?? labelled?.text ?? (srcRaw !== undefined && !isRaw && patched === null ? paragraphPatch(original!, node, srcRaw, md) : null)
-    if (!isRaw && md.trim() === '') return // e.g. a paragraph of spaces: nothing to write
+    if (!isRaw && /^[ \t\r\n]*$/.test(md)) return // e.g. a paragraph of spaces: nothing to write
     // A raw block holds bytes the file already had (a copy, a moved or mode-changed embed): never re-normalized, so
     // an NFD embed line stays NFD when duplicated (AP-336, FR-FMT-07 AC-15). A query-fence patch keeps the container's
     // bytes too (its new lines come from `withUsage` in NFC, D-1885). Rendered blocks are written in NFC.
     const written = isRaw || patched !== null ? fitEol(md, eol) : kept !== null ? fitEol(kept, eol) : fit(md, eol)
-    items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw })
+    items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw, asIs: isRaw || boxed !== null || (ind !== '' && flat === null && (patched !== null || !!sourcePatch || kept !== null)) })
   })
 
   const changedBlocks = items.filter((i) => !i.unchanged).length
@@ -144,9 +151,12 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
   if (nothingChanged && !opts.forceVerifyFailure) return { text: doc.text, changed: false, changedBlocks: 0 }
 
   // Separators: keep the original gap between consecutive original blocks; otherwise a blank line. If verification
-  // fails, escalate: 1. blank lines around every changed block; 2. give one of two adjacent same-marker lists another
+  // fails, escalate: 1. blank lines around every changed block, then changed blocks and their neighbours without an indent
+  // (under a list it would put them in its last item); 2. give one of two adjacent same-marker lists another
   // marker (D-67); 3. an `<!-- -->` line after a list that is newly followed by an indented block (D-67).
-  for (const attempt of ['gaps', 'map label', 'blank lines', 'list markers', 'end-list comment', 'divider style'] as const) {
+  // A block's indent stands before its range; it goes where the block goes, as its other lines have it too.
+  const lead = (it: Item) => (it.src !== null ? indentAt(doc.text, doc.blocks[it.src].range[0]) : '')
+  for (const attempt of ['gaps', 'map label', 'blank lines', 'no indents', 'list markers', 'end-list comment', 'divider style'] as const) {
     // A bold `Mindmap` that came to stand above a list (typed, or what was between them deleted) would read as a map.
     if (attempt === 'map label') {
       const like = items.filter((it, k) => it.node.type.name === 'paragraph' && mapLabel(it.text) !== null && /List$/.test(items[k + 1]?.node.type.name ?? ''))
@@ -160,24 +170,30 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       if (!hrs.length) continue
       for (const it of hrs) it.base = it.text = '***'
     }
+    if (attempt === 'no indents' && !items.some((it) => lead(it) !== '')) continue
+    const flatten = !['gaps', 'map label', 'blank lines'].includes(attempt)
     const blankAroundChanged = attempt !== 'gaps' && attempt !== 'map label'
-    let out = prefix
-    if (items.length && prefix && !prefix.endsWith('\n')) out += eol // e.g. frontmatter-only files
+    let out = first && items.length ? prefix.slice(0, prefix.length - indentAt(prefix, prefix.length).length) : prefix
+    if (items.length && out && out !== '\ufeff' && !out.endsWith('\n')) out += eol // e.g. frontmatter-only files
+    if (items.length) out += lead(items[0])
     items.forEach((it, k) => {
       if (k > 0) {
         const prev = items[k - 1]
         const consecutive = prev.src !== null && it.src !== null && (it.src === prev.src + 1 || (it.src === prev.src + 2 && loaded.hidden.has(prev.src + 1)))
-        let gap = consecutive ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol
-        if (blankAroundChanged && (!it.unchanged || !prev.unchanged) && !/\n[ \t]*\r?\n/.test(gap)) gap = eol + eol
+        const flat = flatten && lead(it) && !(consecutive && prev.unchanged && it.unchanged) ? (it.asIs ? outdent(it.base, lead(it)) : it.base) : null
+        const indent = flat === null ? lead(it) : ''
+        if (it.asIs || flat !== null) it.text = flat ?? it.base
+        let gap = consecutive && flat === null ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
+        if (blankAroundChanged && (!it.unchanged || !prev.unchanged) && !/\n[ \t]*\r?\n/.test(gap)) gap = eol + eol + indent
         const sameLists = prev.node.type.name === it.node.type.name && /List$/.test(it.node.type.name) && listMarker(prev.text) === listMarker(it.text)
         // Two indented code blocks in a row would also merge into one.
         const indentedPair = /^( {4}|\t)/.test(prev.text) && /^[ \t]/.test(it.text)
-        if (attempt === 'end-list comment' && !consecutive && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists)) || indentedPair)) {
-          gap = eol + eol + END_LIST + eol + eol
+        if (attempt === 'end-list comment' && !consecutive && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists || indent !== '')) || indentedPair)) {
+          gap = eol + eol + END_LIST + eol + eol + indent
         }
         out += gap
       }
-      if (!it.unchanged && it.node.type.name !== 'rawBlock') it.text = indentContinuation(it.base, indentAt(out, out.length))
+      if (!it.asIs) it.text = indentContinuation(it.base, indentAt(out, out.length))
       out += it.text
     })
     out += items.length ? (suffix || (doc.blocks.length ? '' : eol)) : suffix
@@ -191,6 +207,8 @@ const isContainer = (j: JSONContent) => ['blockquote', 'callout', 'listItem'].in
 /** A paragraph with nothing to write: no content, or only spaces and line breaks. A no-break space or a code span is
  *  text in Markdown, so it is written. */
 export const isEmptyLine = (j: JSONContent | undefined) => j?.type === 'paragraph' && (j.content ?? []).every((c) => c.type === 'hardBreak' || (c.type === 'text' && /^[ \t\r\n]*$/.test(c.text ?? '') && !c.marks?.some((m) => m.type === 'code')))
+/** A top-level line a save leaves out: it lives only in the editor (D-191). A no-break space is text (D-3334). */
+export const isUnwritten = (node: PMNode): boolean => node.type.name === 'paragraph' && /^[ \t\r\n]*$/.test(node.textContent) && !hasAtoms(node)
 
 /**
  * An empty line inside a quote, a callout or a list item has no Markdown: like one between blocks, it lives only in the
@@ -206,7 +224,7 @@ function withoutEmptyLines(j: JSONContent): JSONContent {
     const kept = rest.filter((c) => !isEmptyLine(c))
     const boxed = (j.attrs?.checked ?? null) !== null
     content = !boxed && isEmptyLine(head) && kept[0]?.type === 'paragraph' ? kept : [head, ...kept]
-    // A blank line after a bare marker would end the item, so the lists under it follow at once.
+    // Only lists under a bare marker: they follow each other at once, as they follow the marker.
     if (!boxed && content.length > 1 && isEmptyLine(content[0]) && content.slice(1).every((c) => /List$/.test(c.type ?? '')) && j.attrs?.spread) return { ...j, attrs: { ...j.attrs, spread: false }, content }
   } else {
     const kept = content.filter((c) => !isEmptyLine(c))
@@ -225,25 +243,66 @@ function withoutEmptyLines(j: JSONContent): JSONContent {
 export function writable(node: PMNode, original: PMNode | null = null): PMNode {
   // Lists at any depth: in a quote or a callout too.
   if (node.isTextblock || node.isAtom) return node
+  const { json, changed } = writableJSON(node, original)
+  return changed ? node.type.schema.nodeFromJSON(json) : node
+}
+
+/** The position (relative to the block's start) of the editor node a piece of `writableJSON` comes from. A symbol, so
+ *  it is no part of the content (JSON.stringify leaves it out) and copies carry it along. */
+const FROM: unique symbol = Symbol('from')
+type Placed = JSONContent & { [FROM]?: number }
+function placed(node: PMNode, at: number): Placed {
+  const json = { ...(node.toJSON() as JSONContent), [FROM]: at } as Placed
+  if (node.isTextblock || node.isAtom) return json
+  const content: Placed[] = []
+  node.forEach((c, off) => content.push(placed(c, at + 1 + off)))
+  if (content.length) json.content = content
+  return json
+}
+
+/**
+ * The list item of the file that the editor's list item at `item` (its position relative to `list`'s start) is written
+ * as, or null when the file doesn't have it (an empty item that lives only in the editor). `md` is the parsed list.
+ */
+export function writtenItem(list: PMNode, original: PMNode | null, md: List, item: number): ListItem | null {
+  const walk = (j: Placed, m: List | ListItem): ListItem | null => {
+    if (j[FROM] === item && m.type === 'listItem') return m
+    let kids = (j.content ?? []) as Placed[]
+    // An item without text of its own has an empty line in the editor only.
+    if (m.type === 'listItem' && m.children[0]?.type !== 'paragraph' && kids[0]?.type === 'paragraph') kids = kids.slice(1)
+    if (kids.length !== m.children.length) return null // a shape the file can't show
+    for (let i = 0; i < kids.length; i++) {
+      const c = m.children[i]
+      if (c.type !== 'list' && c.type !== 'listItem') continue
+      const hit = walk(kids[i], c)
+      if (hit) return hit
+    }
+    return null
+  }
+  return walk(writableJSON(list, original).json, md)
+}
+
+function writableJSON(node: PMNode, original: PMNode | null): { json: Placed; changed: boolean } {
   // What still is as the file has it (an untouched item or quote) is never changed.
   const untouched = new Set<string>()
   original?.descendants((n) => { if (!n.isTextblock && !n.isAtom) untouched.add(JSON.stringify(n.toJSON())); return !n.isTextblock })
   let found = false
   // An item with no box whose first child is an empty paragraph; what it holds after that paragraph (a deeper list)
   // takes its place in the file, so no text is lost (its children read one level up until the item has text).
-  const emptyHead = (j: JSONContent) => j.type === 'listItem' && (j.attrs?.checked ?? null) === null && j.content?.[0]?.type === 'paragraph' && !j.content[0].content?.length
+  const emptyHead = (j: JSONContent) => j.type === 'listItem' && (j.attrs?.checked ?? null) === null && isEmptyLine(j.content?.[0])
   const strip = (j: JSONContent): JSONContent => {
     if (!j.content || untouched.has(JSON.stringify(j))) return j
     const full = { ...j, content: j.content.map(strip) }
     const lines = withoutEmptyLines(full)
     if (lines !== full) found = true
     let content = lines.content!
+    const boxed = (j.attrs?.checked ?? null) !== null
     if (j.type === 'listItem' && !j.attrs?.spread) {
       const out: JSONContent[] = []
       for (const c of content) {
         const prev = out[out.length - 1]
         // Under a parent without text (`- - - c`) a bare marker can be written; under a box (`- [ ]`) it can't.
-        const underText = prev?.type === 'paragraph' && (!isEmptyLine(prev) || (j.attrs?.checked ?? null) !== null)
+        const underText = prev?.type === 'paragraph' && (!isEmptyLine(prev) || boxed)
         if (!underText || !/List$/.test(c.type ?? '') || !c.content?.length || !emptyHead(c.content[0])) { out.push(c); continue }
         const kids = [...c.content]
         const lifted: JSONContent[] = []
@@ -259,10 +318,10 @@ export function writable(node: PMNode, original: PMNode | null = null): PMNode {
     return { ...lines, content }
   }
   // A lifted list can open with an empty item too, so repeat until nothing changes.
-  let json = node.toJSON()
-  let any = false
-  do { found = false; json = strip(json); any ||= found } while (found)
-  return any ? node.type.schema.nodeFromJSON(json) : node
+  let json: Placed = placed(node, 0)
+  let changed = false
+  do { found = false; json = strip(json); changed ||= found } while (found)
+  return { json, changed }
 }
 
 function hasAtoms(node: PMNode): boolean {
@@ -279,25 +338,57 @@ interface Item {
   node: PMNode
   srcRaw: string | undefined
   hint: string | undefined
+  /** The text's other lines have the block's indent already (source bytes); otherwise it is added to them. */
+  asIs: boolean
 }
 
 function indentAt(text: string, start: number): string {
   const lineStart = text.lastIndexOf('\n', start - 1) + 1
-  const indent = text.slice(lineStart, start)
+  const indent = text.slice(lineStart, start).replace(/^\ufeff/, '') // a byte order mark isn't part of the line
   return /^[ \t]*$/.test(indent) ? indent : ''
 }
 
-function indentContinuation(md: string, indent: string): string {
-  return indent ? md.split('\n').map((l, k) => (k === 0 || l === '' ? l : indent + l)).join('\n') : md
+/** `text` without the indent every line after the first has, or null when a line has less (`indentContinuation` couldn't
+ *  give it back). A blank line has none; one of a few spaces is a line too. */
+function dedent(text: string, indent: string): string | null {
+  const ls = text.split('\n')
+  if (ls.some((l, k) => k > 0 && l !== '' && l !== '\r' && (!l.startsWith(indent) || l === indent || l === indent + '\r'))) return null
+  return ls.map((l, k) => (k > 0 && l.startsWith(indent) ? l.slice(indent.length) : l)).join('\n')
 }
 
-const CHECKBOX = /^([ \t>]*(?:[-*+]|\d+[.)])[ \t]+\[)([ xX])(\])/gm
+/** `text` with up to `indent` taken off every line after the first, as Markdown reads the lines of indented code. */
+function outdent(text: string, indent: string): string {
+  const own = (l: string) => { let n = 0; while (n < indent.length && l[n] === indent[n]) n++; return n }
+  return text.split('\n').map((l, k) => (k > 0 ? l.slice(own(l)) : l)).join('\n')
+}
+
+function indentContinuation(md: string, indent: string): string {
+  return indent ? md.split('\n').map((l, k) => (k === 0 || l === '' || l === '\r' ? l : indent + l)).join('\n') : md
+}
+
+/** The box of the item that starts here. */
+const CHECKBOX = /^(?:[-*+]|\d+[.)])[ \t]+\[(?=[ xX]\](?:[ \t\r\n]|$))/
+
+/** Where the box characters of a list's items are in its source, in document order (never box-like text in code). */
+function boxPositions(block: Doc['blocks'][number]): number[] {
+  const out: number[] = []
+  const walk = (n: { type: string; children?: unknown[]; position?: { start: { offset?: number } } }) => {
+    if (n.type === 'listItem') {
+      const at = n.position!.start.offset! - block.range[0]
+      const m = CHECKBOX.exec(block.raw.slice(at))
+      if (m) out.push(at + m[0].length)
+    }
+    n.children?.forEach((c) => walk(c as typeof n))
+  }
+  walk(block.node)
+  return out
+}
 
 /**
  * D-192: a list whose only change is checkbox state is written by patching the marker characters of its original
  * source, so toggling one item never re-renders (and normalizes) the rest of the list.
  */
-function checkboxPatch(original: PMNode, node: PMNode, raw: string): string | null {
+function checkboxPatch(original: PMNode, node: PMNode, block: Doc['blocks'][number]): string | null {
   if (!/List$/.test(node.type.name)) return null
   const strip = (j: JSONContent): JSONContent => ({
     ...j,
@@ -309,17 +400,16 @@ function checkboxPatch(original: PMNode, node: PMNode, raw: string): string | nu
   const after: boolean[] = []
   original.descendants((n) => { if (n.type.name === 'listItem' && n.attrs.checked !== null) before.push(!!n.attrs.checked); return true })
   node.descendants((n) => { if (n.type.name === 'listItem' && n.attrs.checked !== null) after.push(!!n.attrs.checked); return true })
-  const marks = [...raw.matchAll(CHECKBOX)]
-  if (marks.length !== after.length) return null
+  const boxes = boxPositions(block)
+  if (boxes.length !== after.length) return null
   let out = ''
   let at = 0
-  marks.forEach((m, i) => {
+  boxes.forEach((pos, i) => {
     if (before[i] === after[i]) return
-    const pos = m.index! + m[1].length
-    out += raw.slice(at, pos) + (after[i] ? 'x' : ' ')
+    out += block.raw.slice(at, pos) + (after[i] ? 'x' : ' ')
     at = pos + 1
   })
-  return (out + raw.slice(at)).replace(/\r\n/g, '\n')
+  return (out + block.raw.slice(at)).replace(/\r\n/g, '\n')
 }
 
 /**
@@ -737,7 +827,7 @@ function separateLists(items: Item[], eol: string): boolean {
     const hint = ordered ? `1${marker} x` : `${marker} x`
     victim.base = victim.text = fit(renderBlock(pmToBlock(victim.node.toJSON()), hint), eol)
     victim.hint = hint
-    victim.unchanged = false
+    victim.unchanged = victim.asIs = false
     changed = true
   }
   return changed

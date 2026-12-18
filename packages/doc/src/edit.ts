@@ -2,9 +2,9 @@
 // the new file text; callers re-parse. Nothing outside the patched ranges changes.
 
 import { gfmToMarkdown } from 'mdast-util-gfm'
-import { toMarkdown, type Handle } from 'mdast-util-to-markdown'
+import { toMarkdown, type Handle, type Join } from 'mdast-util-to-markdown'
 import { isMap, isScalar, parseDocument, Scalar, stringify } from 'yaml'
-import type { RootContent } from 'mdast'
+import type { Nodes, RootContent } from 'mdast'
 import { wikilinks, nameKey } from './links.js'
 import { mathToMarkdown } from 'mdast-util-math'
 import { inlineToMarkdown } from './inline.js'
@@ -62,8 +62,41 @@ const strongUnderscore: Handle = (node, _parent, state, info) => {
   return value
 }
 
+/** A line of text right under `node` would be read as part of it. */
+function takesNextLine(node: Nodes): boolean {
+  if (node.type === 'blockquote' || node.type === 'list' || node.type === 'listItem') {
+    const last = node.children.at(-1)
+    return !!last && (last.type === 'paragraph' ? last.children.length > 0 : takesNextLine(last))
+  }
+  // These HTML blocks end on their own line; the others go on to a blank line.
+  if (node.type === 'html') return !/^<(?:!--|\?|![A-Za-z]|!\[CDATA\[|(?:script|pre|style|textarea)[\s>])/i.test(node.value)
+  return node.type === 'table'
+}
+
+/** D-765 (mm-mindmap §3.1): a mindmap's list follows its title line directly. Only a list: a hint callout's text keeps
+ *  its blank line (D-680), and so does a list that a number other than 1 would turn into more text of the title. */
+const underMindmapTitle: Join = (left, right, parent) => {
+  if (parent.type !== 'blockquote' || left !== parent.children[0] || left.type !== 'paragraph') return undefined
+  if (right.type !== 'list' || (right.ordered && (right.start ?? 1) !== 1)) return undefined
+  const [head] = left.children
+  if (!head || !('value' in head) || !/^\[!mindmap(?:\|[^\]]*)?\]/i.test(head.value)) return undefined
+  return left.children.some((c) => c.type === 'break' || ('value' in c && c.value.includes('\n'))) ? undefined : 0
+}
+
+/** The blank lines a list item needs between what it holds, also in a tight list. Others are left to its `spread`. */
+const inItem: Join = (left, right, parent) => {
+  if (parent.type !== 'listItem') return undefined
+  // After a bare marker a blank line would end the item.
+  if (left === parent.children[0] && left.type === 'paragraph' && !left.children.length) return 0
+  // Text right under these would read as part of them (lazy continuation, a table's next row).
+  if (right.type === 'paragraph' && takesNextLine(left)) return 1
+  // A numbered list that doesn't start at 1 would read as more text.
+  if (left.type === 'paragraph' && right.type === 'list' && right.ordered && (right.start ?? 1) !== 1) return 1
+  return undefined
+}
+
 export function renderBlock(node: RootContent, originalRaw?: string): string {
-  const marker = originalRaw?.trimStart().match(/^(?:([-*+])|\d+([.)]))[ \t]/)
+  const marker = originalRaw?.trimStart().match(/^(?:([-*+])|\d+([.)]))(?=[ \t\r\n]|$)/) // also a bare marker (an item without text)
   const md = toMarkdown(
     { type: 'root', children: [node] },
     {
@@ -76,15 +109,13 @@ export function renderBlock(node: RootContent, originalRaw?: string): string {
       fences: true,
       listItemIndent: 'one',
       handlers: { strongUnderscore } as Record<string, Handle>,
+      join: [inItem, underMindmapTitle],
       extensions: [GFM, mathToMarkdown(), wikiLinkToMarkdown, tagToMarkdown, inlineToMarkdown],
     },
   )
   let out = md.replace(/\n+$/, '') // a block's range never includes the separating newline
   // Callouts: to-markdown escapes the `[` of `> [!note]`, which would turn the callout into a quote.
   if (node.type === 'blockquote') out = out.replace(/^> \\\[!/, '> [!')
-  // D-765 (mm-mindmap §3.1): a mindmap's list follows its title line directly; its body is read on its own. Only a
-  // body that starts with a list: a hint callout's text keeps its blank line (D-680).
-  if (node.type === 'blockquote' && /^> \[!mindmap(?:\|[^\]]*)?\]/i.test(out)) out = out.replace(/^([^\n]*)\n>\n(?=> {0,3}(?:[-*+]|\d{1,9}[.)])(?:[ \t]|\n|$))/, '$1\n')
   // Keep trailing empty quote lines (`>`): they stop the next line from becoming a lazy
   // continuation of the quote when no blank line follows (finding from S1).
   const trailing = node.type === 'blockquote' ? originalRaw?.match(/(?:\r?\n>[ \t]*)+$/)?.[0] : undefined

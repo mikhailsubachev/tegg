@@ -32,6 +32,8 @@ const lineStartOf = (text: string, i: number) => {
 /** Caret semantics: a position touches a range when it lies in it or at either end. */
 const touches = (s: number, e: number, from: number, to: number) => s <= to && e >= from
 const MARKER = /^([ \t]*)([-*+]|\d+[.)])([ \t]+)(\[[ xX]\][ \t]+)?/
+/** The marker line of an item that has no text: a bare marker, or one over an empty box. */
+const BARE = /^([ \t]*)([-*+]|\d+[.)])(?:[ \t]*$|([ \t]+)\[[ xX]\][ \t]*$)/
 
 function firstKind(b: Block): ConvertUnit['first'] {
   switch (b.kind) {
@@ -43,13 +45,24 @@ function firstKind(b: Block): ConvertUnit['first'] {
     default: return 'other'
   }
 }
-const checkedOf = (i: ListItem): boolean | null => (i.checked === true || i.checked === false ? i.checked : null)
+const checkedOf = (text: string, i: ListItem): boolean | null => {
+  if (i.checked === true || i.checked === false) return i.checked
+  // GFM reads a box without text after it as the text `[ ]`; the editor shows it as the empty checklist item it is.
+  const box = i.children[0]?.type === 'paragraph' ? /^\[( |x|X)\][ \t]*$/.exec(text.slice(start(i.children[0]), end(i.children[0]))) : null
+  return box ? box[1] !== ' ' : null
+}
+
+/** Where an item's unit starts: its line, or its marker when it opens on its parent's line (`- - C`). */
+const itemFrom = (text: string, item: ListItem) => {
+  const line = lineStartOf(text, start(item))
+  return /^[ \t]*$/.test(text.slice(line, start(item))) ? line : start(item)
+}
 
 /** The deepest list item containing `from…to`, with its depth (1 = top level), or null. */
 function deepestItem(text: string, list: List, from: number, to: number, depth = 1): { item: ListItem; depth: number } | null {
   for (const item of list.children) {
     // From the item's line start, so a unit (which starts there) gives itself back.
-    if (lineStartOf(text, start(item)) <= from && to <= end(item)) {
+    if (itemFrom(text, item) <= from && to <= end(item)) {
       for (const child of item.children) {
         if (child.type === 'list') {
           const inner = deepestItem(text, child, from, to, depth + 1)
@@ -75,18 +88,18 @@ export function conversionUnit(text: string, selFrom: number, selTo: number): Co
     const list = first.node as List
     const deep = deepestItem(text, list, from, to)
     if (deep && deep.depth > 1) {
-      return { kind: 'nested-item', from: lineStartOf(text, start(deep.item)), to: end(deep.item), count: 1, first: 'item', checked: checkedOf(deep.item) }
+      return { kind: 'nested-item', from: itemFrom(text, deep.item), to: end(deep.item), count: 1, first: 'item', checked: checkedOf(text, deep.item) }
     }
     const items = list.children.filter((i) => touches(start(i), end(i), from, to))
     if (items.length > 0) {
       return {
-        kind: 'items', from: lineStartOf(text, start(items[0])), to: end(items[items.length - 1]), count: items.length, first: 'item', checked: checkedOf(items[0]),
+        kind: 'items', from: lineStartOf(text, start(items[0])), to: end(items[items.length - 1]), count: items.length, first: 'item', checked: checkedOf(text, items[0]),
       }
     }
   }
   const last = hit[hit.length - 1]
   const kind = firstKind(first)
-  const checked = kind === 'item' ? checkedOf((first.node as List).children[0]) : null
+  const checked = kind === 'item' ? checkedOf(text, (first.node as List).children[0]) : null
   return { kind: 'blocks', from: lineStartOf(text, first.range[0]), to: last.range[1], count: hit.length, first: kind, checked }
 }
 
@@ -111,6 +124,15 @@ export function plain(line: string, linkTitle: (t: string) => string | null): { 
         const target = value.split('#')[0].trim()
         return linkTitle(target) ?? target
       }
+      case 'image': case 'imageReference': case 'footnoteReference':
+        link = true // the title can't show it
+        return ''
+      case 'link': case 'linkReference': {
+        const shown = n.children.map(walk).join('')
+        // An address that is its own text is in the title already.
+        if (n.type === 'linkReference' || !['', 'mailto:', 'http://'].some((s) => n.url === s + shown)) link = true
+        return shown
+      }
       default:
         return 'children' in n ? (n.children as Nodes[]).map(walk).join('') : 'value' in n && typeof n.value === 'string' ? n.value : ''
     }
@@ -134,9 +156,49 @@ export function trailingTags(line: string): { rest: string; tags: string[] } {
   return { rest, tags }
 }
 
+/** A quote whose first line is text, also in a list or a quote in it, and so can be a title: not code or a table. */
+function opensWithText(q: Nodes | undefined): boolean {
+  let n = q
+  while (n && (n.type === 'blockquote' || n.type === 'list' || n.type === 'listItem')) n = n.children[0]
+  return q?.type === 'blockquote' && (n?.type === 'paragraph' || n?.type === 'heading')
+}
+/** The heading is written `# …`, not with an underline. */
+const HASHES = /^[ \t]*#{1,6}(?:[ \t]|$)/m
+
+/** The first block of the item `raw` when it opens with a line that can be a title: a paragraph, a heading or a quote
+ *  (not a callout). */
+function firstText(raw: string): Nodes | null {
+  const list = markdownTree(raw).children[0]
+  const first = list?.type === 'list' ? list.children[0]?.children[0] : undefined
+  if (first?.type === 'blockquote') {
+    const line = raw.slice(start(first)).split('\n')[0]
+    return opensWithText(first) && !/^>[ \t]?\[!/.test(line) && !calloutLabel(line) ? first : null
+  }
+  return first?.type === 'paragraph' || first?.type === 'heading' ? first : null
+}
+
 /** Lines of an item without its marker line's indent and marker; the rest de-indented by the content offset. */
 function itemParts(raw: string): { first: string; continuation: string[]; children: string[] } {
   const ls = lines(raw)
+  const bare = BARE.exec(ls[0])
+  // An item without text of its own (`-`, `- [ ]`, `- - a`, `-` over code): all it holds is under it, as written.
+  const text = bare ? null : firstText(raw)
+  if (bare || !text) {
+    const m = bare ?? MARKER.exec(ls[0])!
+    // More than four spaces after the marker: one belongs to it, the rest is indented code.
+    const offset = m[1].length + m[2].length + (m[3] && m[3].length <= 4 ? m[3].length : 1)
+    const under = ls.slice(1).map((l) => l.slice(Math.min(offset, l.length - l.trimStart().length)))
+    // Its text can start on the next line.
+    if (bare && under[0]?.trim()) {
+      const next = `- ${under.join('\n').replace(/\n(?=.)/g, '\n  ')}`
+      if (firstText(next)) return itemParts(next)
+    }
+    const children = bare ? under : [ls[0].slice(offset), ...under]
+    while (children.length > 0 && children[0].trim() === '') children.shift()
+    return { first: '', continuation: [], children }
+  }
+  // An underlined heading (`Title` over `---`): its underline goes with it.
+  if (text.type === 'heading' && !HASHES.test(raw.slice(start(text)).split('\n')[0])) ls.splice(raw.slice(0, end(text)).split('\n').length - 1, 1)
   const m = MARKER.exec(ls[0])!
   const offset = m[1].length + m[2].length + m[3].length
   const strip = (l: string) => l.slice(Math.min(offset, l.length - l.trimStart().length))
@@ -164,7 +226,8 @@ export function objectFromUnit(
     pieces = doc.blocks.filter((b) => b.range[0] >= unit.from && b.range[1] <= unit.to).map((b) => text.slice(lineStartOf(text, b.range[0]), b.range[1]))
   } else if (unit.kind === 'nested-item') {
     const raw = text.slice(unit.from, unit.to)
-    const indent = /^[ \t]*/.exec(raw)![0].length
+    // Its own indent, counted from its parent's line when it opens there (`- - C`).
+    const indent = unit.from - lineStartOf(text, unit.from) + /^[ \t]*/.exec(raw)![0].length
     pieces = [lines(raw).map((l) => l.slice(Math.min(indent, l.length - l.trimStart().length))).join('\n')]
   } else {
     const list = doc.blocks.find((b) => b.range[0] <= unit.from && unit.to <= b.range[1])!.node as List
@@ -181,7 +244,9 @@ export function objectFromUnit(
       break
     }
     case 'heading':
-      firstLine = lines(head)[0].replace(/^#{1,6}[ \t]*/, '').replace(/[ \t]+#+[ \t]*$/, '')
+      firstLine = HASHES.test(lines(head)[0]) ? lines(head)[0].replace(/^[ \t]*#{1,6}[ \t]*/, '').replace(/[ \t]+#+[ \t]*$/, '') : lines(head)[0]
+      // An underlined heading can have more lines; the underline goes with the title.
+      if (!HASHES.test(lines(head)[0])) rest = lines(head).slice(1, -1).length ? [lines(head).slice(1, -1).join('\n')] : []
       break
     case 'item': {
       // A whole list as a block (D-528): its first item is the head, the other items follow as written.
@@ -196,6 +261,10 @@ export function objectFromUnit(
     case 'quote': case 'callout': {
       const ls = lines(head)
       const callout = unit.first === 'callout'
+      if (!callout && !opensWithText(markdownTree(head).children[0])) {
+        rest = [head] // a quote that opens with code or a table has no line for a title (D-495)
+        break
+      }
       // A label is often followed by an empty quote line: the text is on the first line that has some.
       const label = callout ? calloutLabel(ls[0]) : null
       const filled = label ? ls.findIndex((l, i) => i > 0 && !/^[ \t>]*$/.test(l)) : -1
@@ -242,7 +311,8 @@ export function replaceUnitWithEmbed(text: string, unit: ConvertUnit, target: st
   const eol = doc.eol
   const embed = `![[${target.normalize('NFC')}]]`
   if (unit.kind === 'nested-item') {
-    const m = MARKER.exec(text.slice(unit.from, unit.to))!
+    const raw = text.slice(unit.from, unit.to)
+    const m = MARKER.exec(raw) ?? BARE.exec(raw.split(/\r?\n/)[0])!
     const line = `${m[1]}${m[2]} ${embed}`
     return { text: text.slice(0, unit.from) + line + text.slice(unit.to), embedFrom: unit.from, embedTo: unit.from + line.length }
   }
