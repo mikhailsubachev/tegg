@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.497, for review                                            |
+| **Document status** | Draft v1.498, for review                                            |
 | **Date**            | 2026-12-18                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -40,6 +40,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.493  | 2026-12-17 | Owner approval of two editor rules: list items without text of their own, nested callouts with an escaped head → D-3343, D-3344; a title line with an image or web link keeps it (D-491) |
 | v1.494  | 2026-12-18 | Owner request: sessions use less context → D-3345: older decisions, change-log rows and resolved questions moved to `docs/archive/`, slice history out of `CLAUDE.md`, plans of built slices archived |
 | v1.497  | 2026-12-18 | Owner request and board `GraphVault`: the graph of the vault on Mac and phone, no titles on dots at rest in every graph view → D-3350…D-3364 (AP-2700…AP-2709), FR-GRP-04 reworded and moved from v1.x |
+| v1.498  | 2026-12-18 | Owner answers on slice VG's criteria → D-3365…D-3371 (AP-2710…AP-2716): hidden types go and the vault graph redraws, no circle for unlinked objects |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -258,6 +259,13 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3362 | Tabs and history of the vault graph (AP-2707, owner, 2026-12-18: "Accept all") | Route `graph` without an object; tab title `Graph of the vault`; in history like any page; Back from a `Local graph` opened from it returns to it with its camera |
 | D-3363 | Test changes for D-3354 (AP-2708, owner, 2026-12-18: "Accept all") | The criteria and tests that count titles shown in dot mode change as one decision, listed in `docs/acceptance/graph-vault.md`, with the trailer `AC-Test-Change: D-3354 hides titles on dots at rest; approved-by: owner`; any other kind of change goes back to the owner |
 | D-3364 | Slice VG ships as 0.20.0 (AP-2709, owner, 2026-12-18: "Accept all") | Mac and APK together |
+| D-3365 | Counts of the vault graph under a filter (AP-2710, owner, 2026-12-18: "all other accepted") | `<n> objects` (Mac header) and `<n> objects · <m> links` (phone) are the vault's totals, unfiltered; the hidden count shows apart: `<k> hidden` in the Mac toolbar, ` · <k> hidden` after the phone subtitle (R109, RA28) |
+| D-3366 | Hidden types go and the vault graph redraws (AP-2711, owner, 2026-12-18: "hide, when the object type is filtered out or added - graph redraws") | A type unticked in Filters is removed from the vault graph, not faded (board B2's fade is not built); every filter change, either way, lays the vault graph out fresh at any size. Amends D-3361 for filters; a vault change still keeps the places |
+| D-3367 | No placement rule for unlinked objects (AP-2712, owner, 2026-12-18: "all other accepted") | The vault graph uses the local graph's force layout without a centre; no outer circle for unlinked objects (the type-page display's D-2867 doesn't apply) |
+| D-3368 | Commands and keys on the vault graph (AP-2713, owner, 2026-12-18) | ⇧⌘G and `Open graph` listed disabled with `Open an object first`; `Graph: Depth` and `Graph: Recenter` not listed; Tab lands on the most connected node; the order is degree, then title (as views.md AP-2272, AP-2283) |
+| D-3369 | Empty states of the vault graph (AP-2714, owner, 2026-12-18) | No objects: `There are no objects in this vault yet.` with `Filters` disabled; every type hidden: `All {count} objects are hidden by the type filter.` with `Show all types` |
+| D-3370 | The vault graph's hint (AP-2715, owner, 2026-12-18) | The full view's hint by mode, unchanged; the phone has no hint line |
+| D-3371 | Edges of the vault graph (AP-2716, owner, 2026-12-18) | One tier: every edge at `stroke-opacity` 0.5, as the type-page display |
 
 ---
 

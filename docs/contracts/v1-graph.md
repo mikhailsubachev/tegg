@@ -2733,15 +2733,19 @@ impl Index { pub fn graph_vault(&self, req: &VaultRequest, cancel: &CancelFlag) 
   `req: GraphRequestDto | GraphVaultRequestDto` and calls `ipc.graphVault` when `!('centre' in req)`; with no centre there
   is no title callback, rename or deleted state.
 - The page is `[data-graph-page][data-graph-scope="vault"]` (`"local"` on `graph/<path>`). Header: `h1` `Graph of the vault`
-  (`graph.vault.heading`), then `· <vault name> · <n> objects` (`graph.vault.count`, the drawn count, grouped digits).
+  (`graphVault.title`), then `· <vault name> · <n> objects` (`graphVault.count`; `<n>` = `unfiltered`, D-3365); the toolbar's
+  `<k> hidden` as the full view's (`graph.hidden`).
   No `Depth` group, no `Recenter`, no `Fit to centre`; `Fit`, the zoom buttons and `Filters` as the full view's (§23).
 - The model is `buildModel(result, …)`: with no depth-0 node `centre` is `null`; marks per R242 (tiles up to 14, dots above).
 - The layout is `layoutOnArea(model, size, previous, { scale: 'full' })`; `layoutWithInfo` already runs without a
-  centre (no pin, the ring of depth-1 nodes in tile mode). Unlinked nodes are placed by the forces with the rest (D-3353):
-  no extra rule. The first paint fits the whole drawing (`fitBoxes` on marks above `LARGE_FROM`, §22.5).
-- Live updates and filters: `keptDrawing` as §22.4 (D-3361). Loading after `LOADING_AFTER` (D-3358).
-- The empty vault: the canvas shows `graph.vault.empty` `No objects yet.` (`role="status"`), `Filters` disabled.
-- The preview (click, FR-GRP-06): the same popover; its actions are `Local graph` (`graph.vault.localGraph`, opens
+  centre (no pin, the ring of depth-1 nodes in tile mode). Unlinked nodes are placed by the forces with the rest (D-3353,
+  D-3367): no extra rule, not `layoutAmong`. The first paint fits the whole drawing (`fitBoxes` on marks above `LARGE_FROM`, §22.5).
+- Live updates keep the places (`previous`, D-3361); a filter change lays out fresh at any size (D-3366): the page passes
+  no `previous` when the filters differ from the drawn ones. Every edge `data-edge-tier="rest"` drawn at `stroke-opacity`
+  0.5 (`data-graph-scope="vault"` styles it; D-3371). Loading after `LOADING_AFTER` (D-3358).
+- The empty vault: `graphVault.empty` (`role="status"`), `Filters` `aria-disabled`; every type hidden: `graphVault.allHidden`
+  with `Show all types` (D-3369).
+- The preview (click, FR-GRP-06): the same popover; its actions are `Local graph` (`graphVault.localGraph`, opens
   `graph/<path>` of the node; for a tag node `tag/<key>`'s graph is its winning file's path, a virtual tag has no `Local graph`)
   and the popover's own `Open`. No `Center graph here`.
 - Stored state (D-3360): `vaults[<vault>].graph.vault`, a `GraphViewStateDto` without `depth`, read with §5's rules
@@ -2751,26 +2755,28 @@ impl Index { pub fn graph_vault(&self, req: &VaultRequest, cancel: &CancelFlag) 
 
 - `shell/Frame.tsx`: `SidebarGraph` after `SidebarQueries`, on the Mac and on the Menu page (`variant="page"`): an `a.entry`
   with `data-command="graph.vault"`, the icon `network` (Lucide, `[data-icon="graph"]`), the label `Graph`
-  (`frame.graph`), no count; `.current` and `aria-current="page"` while the route is `graph`.
-- `shell/commands.ts`: `{ id: 'graph.vault', title: 'cmd.graph.vault' ("Open graph of the vault"), section: 'navigate',
+  (`nav.graph`), no count; `.current` and `aria-current="page"` while the route is `graph`.
+- `shell/commands.ts`: `{ id: 'graph.vault', title: 'cmd.graph.openVault' ("Open graph of the vault"), section: 'navigate',
   needsVault: true, run: go({ id: 'graph' }) }`, no shortcut (⇧⌘G stays `graph.open`). On the phone it is in the Android
-  command list (`ipc/android.ts`).
+  command list (`ipc/android.ts`). On `graph` the commands follow D-3368: `graph.open` disabled with `cmd.needsObject`,
+  `Graph: Depth n` and `Graph: Recenter` not listed.
 
 ### 24.6 The phone
 
 - `phone/routes.ts`: `graph` leaves `PHONE_NOT_OFFERED`. `PhoneGraphPage` takes `path: string | null`; `null` is the vault
   graph: app bar Back and `Filters` (the Types sheet, `GraphFiltersSheet`, without depth), title `Graph of the vault`,
-  subtitle `<n> objects · <m> links` (`phone.graph.vault.subtitle`, m = the drawn edges).
+  subtitle `<n> objects · <m> links` (`graphVault.count`, `graphVault.links`; unfiltered totals, then ` · <k> hidden`, D-3365).
 - A tap on a dot selects it (R244 highlight, D-3354 labels) and opens `GraphSheet` with `Local graph`
   (`go({ id: 'graph/<path>' })`) and `Open`; no `Center`. A tap on empty canvas or Back closes the sheet and clears it.
 - Stored state: `vaults[<vault>].graph.vault`, as 24.4. One finger pans, two zoom (`graphTouch.ts`).
 
 ### 24.7 Strings (`app/ui/src/i18n/catalog.ts`)
 
-`route.graphVault` `Graph of the vault`; `purpose.graphVault` `Every object of the vault and its links.`;
-`frame.graph` `Graph`; `cmd.graph.vault` `Open graph of the vault`; `graph.vault.heading` `Graph of the vault`;
-`graph.vault.count` `· {vault} · {count} objects`; `graph.vault.localGraph` `Local graph`; `graph.vault.empty`
-`No objects yet.`; `phone.graph.vault.subtitle` `{count} objects · {links} links`. Plural forms as the catalog's other counts.
+The keys of graph-vault.md R275 with D-3369's texts: `graphVault.title`, `graphVault.count`, `graphVault.links`,
+`graphVault.canvas`, `graphVault.localGraph`, `graphVault.a11y.node`, `graphVault.empty` `There are no objects in this vault
+yet.`, `graphVault.allHidden` `All {count} objects are hidden by the type filter.`, `nav.graph`, `cmd.graph.openVault`,
+`phone.graph.vaultNodeName`, `route.graphVault` (= `Graph of the vault`) and `purpose.graphVault` `Every object of the vault
+and its links.`. Plural forms as the catalog's other counts.
 
 ## 25. No titles at rest on dots (D-3354…D-3357)
 

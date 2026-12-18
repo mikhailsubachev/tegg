@@ -5,8 +5,9 @@ See [README](README.md) for conventions. Slice **VG** (plan `docs/plans/vg-vault
 graph of the whole vault (FR-GRP-04) on the Mac and the phone, and hides the titles of dots at rest in every graph view
 (D-3354). Planned as 0.20.0, Mac and APK together (D-3364).
 
-**Status: approved by the owner's decisions D-3350…D-3364, 2026-12-18** (BRD v1.497). The points AP-2710 onward at the end
-of this file are open; the criteria that depend on one name it.
+**Status: approved by the owner's decisions D-3350…D-3371, 2026-12-18** (BRD v1.498; AP-2710…AP-2716 → D-3365…D-3371). The points AP-2710…AP-2716 at the end
+of this file are decided (owner, 2026-12-18: "AP-2711 - hide, when the object type is filtered out or added - graph redraws;
+all other accepted"); where a criterion says "per AP-27xx" the decision is the proposal, except AP-2711 and AP-2712 as noted there.
 
 **Scope.** FR-GRP-04 (new), FR-GRP-05 (labels in dot mode, every view), FR-QRY-07 (the type-page Graph display's labels),
 NFR-PERF-11 (the vault graph's time), and the slice's checks of AR-03, FR-NAV-03, FR-NAV-04, FR-STO-07, FR-SYN-06,
@@ -92,7 +93,7 @@ as it is. Every `[data-graph-label]` stays in the DOM with its text, `data-label
 | Toolbar | | the `<k> hidden` status (`graph.hidden`, absent when 0) and the `Filters` button as the full view's (graph.md FR-GRP-02 AC-51): funnel, chevron, the pill `<k>` and the description `<k> types hidden` when types are hidden. **No** `Depth` group, no `Recenter` (board A1) |
 | Filters popover | `dialog` `Filters` | fieldset `Types` (`All`, `None`, one `checkbox` per type with swatch, plural name and count, R271 (4)'s order and counts), `checkbox` `Size nodes by links`. As AC-51's popover: placement, focus, Esc, a click on the canvas |
 | Canvas | SVG `role="group"` named `Graph of the vault: <n> objects` | R242's marks and sizes (by vault-wide degree when size by links is on) without a centre: no `[data-centre-ring]`, no `data-size-step="centre"`, no `data-depth`; R244's edges in one tier: every edge `stroke-opacity` 0.5 as the type-page display (views.md FR-QRY-07 AC-43 (4)) — see AP-2716; R270's labels; zoom buttons `Zoom in`, `Zoom out`, `Fit to screen` |
-| Layout | | the centre-less layout of the type-page Graph display (views.md R247) on graph.md R263's drawing area (1,500 px² per node above 150; D-3143, D-3147, D-3148); seeded, the same positions for the same answer and canvas; the first camera and `Fit` show every mark (inside the canvas, 24 px margin up to 150 nodes). Unlinked nodes per AP-2712 |
+| Layout | | the local graph's force layout (graph.md R245, R257) without a centre: no pinned node, no ring other than R245's tile-mode ring of the (all depth-1) nodes, no circle for unlinked nodes (D-3367), on graph.md R263's drawing area (1,500 px² per node above 150; D-3143, D-3147, D-3148); seeded, the same positions for the same answer and canvas; the first camera and `Fit` show every mark (inside the canvas, 24 px margin up to 150 nodes). A filter change lays the graph out fresh at any size (D-3366); a vault change keeps the places (D-3361) |
 | Hint | text | the full view's hint by mode (`Click to preview · double-click to open`, `Hover to preview · click to open`, `Click to open`; R120). See AP-2715 |
 | Preview | slice P's popover `Preview: <title>`, placed as graph.md R253 | first line `<Type> · <n> connections` (vault-wide degree), no connection phrase (no centre), then `Local graph` and `Open` (board B1); no `Center graph here`, no `In full graph`. Opening and closing by mode as R253 |
 | `Local graph` | | `graph/<that object's path>` (NFC) as a new history entry; absent on a virtual tag (it has no path, so no `graph/<path>`) |
@@ -187,9 +188,10 @@ user content. Counts use the region's grouping (`1,387` / `1 387`).
   positions (± 0.01 px); for the hub the zoom-out limit is the first camera's zoom when that is below 25 % (D-3147). Edges
   are 1 px `--muted`, no marker, one per pair. *(L1 with the real d3-force; L5)* Test: `fr_grp_04_ac4_first_paint_fits_the_vault`
 - **AC-5** **Unlinked objects sit where the layout puts them (D-3353; AP-2712).** On the fixture, Osamělá (degree 0) is
-  drawn like any node, with no other mark, badge, colour or group than its type's dot. Under AP-2712's proposal: with Tags
-  hidden, Osamělá and Faktury lie on the layout's outer circle, farther from the canvas's centre than every linked node
-  (as views.md FR-QRY-07 AC-42); no other placement rule is checked. *(L1; L5)* Test: `fr_grp_04_ac5_unlinked_objects_get_no_special_treatment`
+  drawn like any node, with no other mark, badge, colour or group than its type's dot. No placement rule of its own
+  (D-3367): with Tags hidden, Osamělá and Faktury are not on a common circle around the canvas's centre (their distances
+  from it differ by more than 2 px or they aren't the only nodes outside every linked node), and the positions of every node
+  equal the local graph's force layout of the same answer without a centre (± 0.01 px). *(L1; L5)* Test: `fr_grp_04_ac5_unlinked_objects_get_no_special_treatment`
 - **AC-6** **No titles at rest; the pointed node shows its neighbourhood (R270; D-3354…D-3357; board B1; T3).** On the
   fixture (25 dots), click mode:
   1. At rest no `[data-graph-label]` has `data-label-shown="true"`, at 25 %, 100 %, 250 % and 400 % and after `Fit to
@@ -227,13 +229,13 @@ user content. Counts use the region's grouping (`1,387` / `1 387`).
      Notes 1, Cesty 0, Osoby 2, Projekty 2, Schůzky 1, Images 1, PDFs 1, Tags 6, recept 1, each ticked; `Size nodes by
      links` is ticked.
   2. Unticking Tags redraws behind the open popover: 19 nodes, 18 edges, no tag node; the pill `1` and the description `1
-     type hidden`; `6 hidden` in the toolbar; the other 19 nodes keep their positions (± 0.5 px, ≤ 150 nodes); a selected
-     node that stays drawn stays selected.
+     type hidden`; `6 hidden` in the toolbar; the graph redraws: the positions equal a fresh layout of the new answer
+     (± 0.01 px; D-3366); a selected node that stays drawn stays selected. Ticking Tags again redraws fresh with the 25.
   3. `None` draws AP-2714's all-hidden state; `All` brings the 25 back.
   4. Unticking `Size nodes by links` makes every dot 10 px.
   5. With the hub, unticking Tags draws 1,381 nodes and lays them out fresh (the positions equal a fresh layout of the new
      answer, ± 0.01 px; D-3149).
-  6. Under AP-2711's proposal, a hidden type's nodes are removed, not faded.
+  6. A hidden type's nodes are removed, not faded (D-3366).
 
   *(L5; L1 for the layout choice)* Test: `fr_grp_04_ac8_filters_types_and_size`
 - **AC-9** **Live updates (D-3361; T2).** With `graph` shown, another program (the fake core's change in L5, the helper
@@ -494,6 +496,10 @@ check).
 ---
 
 ## Points for the owner (AP-2710…AP-2716)
+
+Decided 2026-12-18: AP-2710 → D-3365, AP-2711 → D-3366 (hidden types are removed and the graph redraws, laid out fresh, on
+every filter change), AP-2712 → D-3367 (no circle: the force layout alone), AP-2713 → D-3368, AP-2714 → D-3369,
+AP-2715 → D-3370, AP-2716 → D-3371 (one tier, 0.5). The table keeps the proposals as asked.
 
 | # | Point | Proposal | Affects |
 | --- | --- | --- | --- |
