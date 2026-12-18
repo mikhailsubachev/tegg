@@ -147,7 +147,7 @@ function own(ctx: ShellContext): Command[] {
   }
   // Slice AND-5a (android-graph §11.2): the graph page's controls on `graph/<path>` (a route with a centre), each
   // running its control's tap through `actions.phone(id)`; the listing context's actions when a run gets none.
-  if (onGraphPage(ctx)) list.push(...graphCommands(ctx, (id) => (c) => { (a(c) ?? a(ctx))?.phone?.(id); }));
+  if (onGraphPage(ctx) || onVaultGraph(ctx)) list.push(...graphCommands(ctx, (id) => (c) => { (a(c) ?? a(ctx))?.phone?.(id); }, onVaultGraph(ctx)));
   if (route === 'note/<path>' || route === 'daily/YYYY-MM-DD' || route === 'today') {
     list.push({ id: 'phone.more', title: 'cmd.phone.more', section: 'view', needsVault: true, run: p('phone.more') });
   }
@@ -189,6 +189,8 @@ function relatedSwitchShown(): boolean {
 
 /** `graph/<path>`: the route `parseRoute` gives, or `graph` with a centre. */
 const onGraphPage = (ctx: ShellContext) => ctx.route?.id === 'graph/<path>' || (ctx.route?.id === 'graph' && !!ctx.route.param);
+/** Slice VG: `graph` with no centre, the vault graph (FR-UX-03: its controls are commands too; QA review). */
+const onVaultGraph = (ctx: ShellContext) => ctx.route?.id === 'graph' && !ctx.route.param;
 
 const GRAPH_BARE: readonly [string, string][] = [
   ['phone.graph.filters', 'cmd.phone.graph.filters'], ['phone.graph.zoomIn', 'cmd.phone.graph.zoomIn'], ['phone.graph.zoomOut', 'cmd.phone.graph.zoomOut'],
@@ -202,13 +204,14 @@ const PHONE_GRAPH_TITLES: Record<string, string> = {
 
 /** §11.2: the graph page's commands; the keyed forms from `actions.phoneGraphStatus` while shown (slice GP: no preset
  *  forms, D-2913). */
-function graphCommands(ctx: ShellContext, p: (id: string) => Command['run']): Command[] {
+function graphCommands(ctx: ShellContext, p: (id: string) => Command['run'], vault = false): Command[] {
   const out: Command[] = GRAPH_BARE.map(([id, title]): Command => ({ id, title, section: 'view', needsVault: true, run: p(id) }));
   const status = (a(ctx) as { phoneGraphStatus?: () => { types: string[] } } | undefined)?.phoneGraphStatus?.();
   if (status) {
     for (const key of status.types) out.push({ id: `phone.graph.type:${key.normalize('NFC')}`, title: 'cmd.phone.graph.type', section: 'view', needsVault: true, run: p(`phone.graph.type:${key.normalize('NFC')}`) });
   }
-  for (const id of PHONE_GRAPH) out.push({ id, title: PHONE_GRAPH_TITLES[id], section: 'view', needsVault: true, run: p(id) });
+  // The vault graph has no depth and no centre (§24).
+  if (!vault) for (const id of PHONE_GRAPH) out.push({ id, title: PHONE_GRAPH_TITLES[id], section: 'view', needsVault: true, run: p(id) });
   return out;
 }
 

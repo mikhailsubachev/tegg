@@ -117,6 +117,10 @@ below ran on the real app for the first time. Logs stay local (not committed).
     66–77 % of the width. Next: a slice where a dot other than the centre takes room for its mark alone (R254's
     footprint rule in FR-GRP-01 AC-69, AC-71, AC-72, AC-75, AC-77, AC-78, AC-85; owner decides how a hovered name at
     the edge stays readable), then R257's fill checks count only what is visible again (`fillOnScreen(…, laid)`).
+13. **Graph headers join their parts with a hard-coded ` · `.** The local graph's header (`GraphPage.tsx`, `headingCount`),
+    the vault graph's header and the phone's vault subtitle put ` · ` and the order of their parts in code, so a locale
+    can't reorder them (NFR-OTH-02; slice VG's second QA review, minor). Next: catalog templates for these lines, with
+    the catalog tests that list the graph keys.
 
 ## Running elsewhere
 

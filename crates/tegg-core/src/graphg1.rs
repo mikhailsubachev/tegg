@@ -48,6 +48,12 @@ impl Core {
     /// v1-graph §24.1 (slice VG): `graph_vault`, read-only, no recency. It shares the window's slot with
     /// `graph_neighbourhood`: a new request of either kind from the same window cancels the running one.
     pub fn graph_vault(&self, window: &str, req: VaultRequest) -> Result<GraphResult, GraphError> {
+        self.graph_vault_counted(window, req).map(|(r, _)| r)
+    }
+
+    /// `graph_vault` and the vault's links with no filter (§24.1, D-3365; the phone's `<m> links`), both from one read
+    /// of the index, so the two numbers always describe the same state (QA review).
+    pub fn graph_vault_counted(&self, window: &str, req: VaultRequest) -> Result<(GraphResult, usize), GraphError> {
         if !self.shared.graph_ready.load(Ordering::SeqCst) {
             return Err(GraphError::NotReady);
         }
@@ -65,12 +71,11 @@ impl Core {
         if flags.get(window).is_some_and(|f| Arc::ptr_eq(f, &flag)) {
             flags.remove(window);
         }
-        result
-    }
-
-    /// v1-graph §24.1 (D-3365): the vault's links with no filter (the phone's `<m> links`).
-    pub fn graph_vault_links(&self) -> usize {
-        lock(&self.shared.index).graph_data().vault_links()
+        let links = if req.hidden_types.is_empty() { None } else { Some(data.vault_links()) };
+        result.map(|r| {
+            let n = links.unwrap_or(r.edges.len());
+            (r, n)
+        })
     }
 
     /// v1-views part six §53.1, §53.4 (slice GR-2): `graph_among`, read-only, no recency. One in-flight call per window

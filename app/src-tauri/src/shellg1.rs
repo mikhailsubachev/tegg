@@ -204,9 +204,9 @@ pub struct GraphVaultRequestDto {
 pub async fn graph_vault(window: tauri::Window, state: State<'_, AppState>, req: GraphVaultRequestDto) -> Result<GraphResultDto, IpcError> {
     let core = core(&state)?;
     let r = VaultRequest { hidden_types: req.hidden_types, ..Default::default() };
-    let hidden = !r.hidden_types.is_empty();
-    let mut out = core.graph_vault(window.label(), r).map(result_out).map_err(graph_err)?;
-    out.links_unfiltered = Some(if hidden { core.graph_vault_links() as u32 } else { out.edges.len() as u32 });
+    let (r, links) = core.graph_vault_counted(window.label(), r).map_err(graph_err)?;
+    let mut out = result_out(r);
+    out.links_unfiltered = Some(links as u32);
     Ok(out)
 }
 

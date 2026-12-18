@@ -2756,7 +2756,8 @@ impl Index { pub fn graph_vault(&self, req: &VaultRequest, cancel: &CancelFlag) 
   `graph/<path>` of the node; for a tag node `tag/<key>`'s graph is its winning file's path, a virtual tag has no `Local graph`)
   and the popover's own `Open`. No `Center graph here`.
 - Stored state (D-3360): `vaults[<vault>].graph.vault`, a `GraphViewStateDto` without `depth`, read with §5's rules
-  (`strings`, `sizeOn`), written with `nextGraphState`.
+  (`strings`, `sizeOn`), written as exactly `{ hiddenTypes, sizeByLinks }` (R273: at most these two keys; no
+  `nextGraphState`, so a key stored there by an older or newer build is not carried; QA review).
 
 ### 24.5 Sidebar and commands
 
