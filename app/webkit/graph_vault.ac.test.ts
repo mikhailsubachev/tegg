@@ -220,9 +220,13 @@ test('fr_grp_04_ac6_no_titles_at_rest_in_the_vault_graph', async ({ page }) => {
   assert.deepEqual(await shownLabels(page), [], '(3) a click on empty canvas clears too');
   // (5) the arrows to Jana
   await nodeOf(page, P.plan).first().evaluate((e) => ((e.getAttribute('tabindex') !== null ? e : e.querySelector('[tabindex]')) as SVGElement | null)?.focus());
-  let at = '';
+  // D-3376: each press goes the way Jana lies from the focused node (the route depends on the layout, not the criterion).
+  let at = nfc(P.plan);
   for (let i = 0; i < 40 && at !== nfc(P.jana); i++) {
-    await page.keyboard.press(i < 20 ? 'ArrowRight' : 'ArrowDown');
+    const pts = await layoutPoints(page);
+    const from = pts[at], to = pts[nfc(P.jana)];
+    const dx = to.x - from.x, dy = to.y - from.y;
+    await page.keyboard.press(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'ArrowRight' : 'ArrowLeft') : (dy > 0 ? 'ArrowDown' : 'ArrowUp'));
     at = (await focused(page)).key ?? '';
   }
   assert.equal(at, nfc(P.jana), '(5) the arrows reach Jana');

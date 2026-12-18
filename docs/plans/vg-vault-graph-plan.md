@@ -1,6 +1,6 @@
 # Slice VG: the graph of the vault, and no titles on dots
 
-Status: **approved by the owner** (2026-12-18: "Accept all"), AP-2700…AP-2709 → D-3355…D-3364; board decisions D-3350…D-3354 (BRD v1.497). Mac and phone, planned as 0.20.0.
+Status: **approved by the owner** (2026-12-18: "Accept all"), AP-2700…AP-2709 → D-3355…D-3364; board decisions D-3350…D-3354 (BRD v1.497). Mac and phone; released together with AND-7 in one release from main after both merge (D-3376).
 Board: `design/edit-note-page/GraphVault.dc.html` and `GraphVaultDark.dc.html` (A1, B1, B2, C1, C2, D1, D2).
 
 **Why.** Owner, 2026-12-18: "Implement global graph on desktop and android" and "make changes to all graph views
