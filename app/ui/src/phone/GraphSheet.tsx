@@ -106,7 +106,7 @@ export function GraphSheet(p: GraphSheetProps) {
   const centreOff = p.node.centre || !n.path;
   const openOff = m?.state === 'gone';
   return (
-    <aside ref={p.boxRef as React.RefObject<HTMLElement>} className="graph-sheet" aria-label={t('graph.preview.label')} data-graph-sheet="">
+    <aside ref={p.boxRef as React.RefObject<HTMLElement>} role="complementary" className="graph-sheet" aria-label={t('graph.preview.label')} data-graph-sheet="">
       <header className="graph-sheet-head">
         {m ? <HeaderIcon m={m} /> : <span className="preview-icon" aria-hidden="true" />}
         <div className="graph-sheet-titles">

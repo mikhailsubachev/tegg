@@ -239,7 +239,10 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   }, [selected, sheetHeight]);
 
   // ------------------------------------------------------------------ view state (§6.1, D-3013)
-  const write = (patch: Partial<GraphViewStateDto>) => p.onView(nextGraphState(p.view as Record<string, unknown> | undefined, patch));
+  // Slice VG (§24.6, FR-STO-07 AC-23): `graph.vault` holds both settings, never a depth.
+  const write = (patch: Partial<GraphViewStateDto>) => p.onView(vault
+    ? { hiddenTypes: patch.hiddenTypes ?? hiddenTypes, sizeByLinks: patch.sizeByLinks ?? sizeByLinks }
+    : nextGraphState(p.view as Record<string, unknown> | undefined, patch));
   const setDepth = (d: 1 | 2 | 3) => { if (d !== depth) write({ depth: d }); };
   const known = (result?.typeCounts ?? []).map(([k]) => k);
   const unknown = unknownHidden(hiddenTypes, known);
@@ -342,9 +345,9 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
           </div>
         )}
         {size && !deleted && !broken && model && (
-          <GraphCanvas model={model} positions={positions} size={size} view={view} onView={setView} input="touch"
+          <GraphCanvas markUnlinked={!vault} model={model} positions={positions} size={size} view={view} onView={setView} input="touch"
             svgAttrs={layoutAttrs(laidInfo)}
-            nodeName={(n) => phoneNodeName(n.node)} nodeRole="button"
+            nodeName={(n) => phoneNodeName(n.node, vault)} nodeRole="button"
             selected={selected} hovered={null} onHover={() => {}} entering={entering} contentRef={content} name={canvasName}
             onNodeClick={(n) => select(n.key, true)} onOpen={() => {}} onEmpty={() => {}} />
         )}

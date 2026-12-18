@@ -133,6 +133,8 @@ export type CanvasProps = {
   input?: 'mouse' | 'touch';
   /** Each node's accessible name (default `graph.a11y.name`). */
   nodeName?: (n: ModelNode) => string;
+  /** Slice VG (D-3353): false in the vault graph, where an object with no link gets no mark of its own. */
+  markUnlinked?: boolean;
   /** Each node's role (default `img`; the phone's `button`, D-3032). */
   nodeRole?: 'img' | 'button';
 };
@@ -174,11 +176,11 @@ export function GraphCanvas(p: CanvasProps) {
   // every edge is a spoke (stroke-opacity 0.5, D-2868), and a node with no edge carries `data-unlinked` (D-2867).
   const centreless = model.centre === null;
   const linked = useMemo(() => {
-    if (!centreless) return null;
+    if (!centreless || p.markUnlinked === false) return null;
     const out = new Set<string>();
     for (const e of model.edges) { out.add(sortKey(e.a)); out.add(sortKey(e.b)); }
     return out;
-  }, [model, centreless]);
+  }, [model, centreless, p.markUnlinked]);
   const tx = size.width / 2 + view.panX, ty = size.height / 2 + view.panY;
   const zoom = view.zoom > 0 ? view.zoom : 1;
   // Without a keyboard map (`onKey`) the canvas draws no focus ring and no tab stop (v1-graph §16 seams).

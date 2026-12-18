@@ -203,7 +203,7 @@ function SidebarGraph({ route, onGo }: { route: Route; onGo: (r: Route) => void 
   return (
     <div className="sidebar-group">
       <a tabIndex={0} href="#" className={`entry ${current ? 'current' : ''}`} aria-current={current ? 'page' : undefined} data-command="graph.vault"
-        onClick={(ev) => { ev.preventDefault(); onGo({ id: 'graph' }); }}>
+        onClick={(ev) => { ev.preventDefault(); if (!current) onGo({ id: 'graph' }); }}>
         <Icon name="network" dataIcon="graph" />
         <span className="entry-label">{t('nav.graph')}</span>
       </a>

@@ -319,7 +319,9 @@ export function GraphPage(p: GraphPageProps) {
       // The focus left the page (the palette opened over it): `Graph: Recenter` from there still acts on this node.
       const away = !root.current?.contains(document.activeElement);
       paletteSel.current = away && selected ? selected : null;
-      if (selected) setSelected(null);
+      // Slice VG (FR-GRP-04 AC-8 (2)): the Filters popover replaces the preview; the node stays selected.
+      if (selected && !(vault && filtersPress.current === selected)) setSelected(null);
+      filtersPress.current = null;
     }
   }, [preview.current]);
   // A live update or a filter change: the selected node's lines follow (D-982).
@@ -348,6 +350,8 @@ export function GraphPage(p: GraphPageProps) {
   // FR-GRP-06 AC-18 (2): a depth change keeps the popover when the node stays drawn. The depth button's pointer-down
   // closes it as a press outside (slice P AC-11), so the selection is read first and shown again once redrawn.
   const reopen = useRef<NodeKey | null>(null);
+  /** Slice VG: the selection when `Filters` was pressed (its popover closes the preview). */
+  const filtersPress = useRef<NodeKey | null>(null);
   const pressedSel = useRef<NodeKey | null | undefined>(undefined);
   const depthRef = useRef(depth);
   depthRef.current = depth;
@@ -359,6 +363,8 @@ export function GraphPage(p: GraphPageProps) {
       pressedSel.current = rc && root.current?.contains(rc) ? selectedRef.current : undefined;
       const b = (e.target as Element | null)?.closest?.('[data-command^="graph.depth"]');
       const d = Number(b?.getAttribute('data-command')?.slice('graph.depth'.length));
+      const fb = (e.target as Element | null)?.closest?.('[data-graph-filters-button]');
+      filtersPress.current = fb && root.current?.contains(fb) ? selectedRef.current : null;
       reopen.current = b && d !== depthRef.current && b.getAttribute('aria-disabled') !== 'true' && root.current?.contains(b) && selectedRef.current && getCurrent() ? selectedRef.current : null;
     };
     window.addEventListener('pointerdown', onDown, true);
@@ -527,7 +533,10 @@ export function GraphPage(p: GraphPageProps) {
 
   // ------------------------------------------------------------------ view state (D-993)
   // D-2855, D-2930: the stored entry without `view`, `hiddenKinds` and `preset`, then the patch; unknown keys stay.
-  const write = (patch: Partial<GraphViewStateDto>) => p.onView(nextGraphState(p.view as Record<string, unknown> | undefined, patch));
+  // Slice VG (§24.3, FR-STO-07 AC-23): `graph.vault` holds both settings, never a depth.
+  const write = (patch: Partial<GraphViewStateDto>) => p.onView(vault
+    ? { hiddenTypes: patch.hiddenTypes ?? hiddenTypes, sizeByLinks: patch.sizeByLinks ?? sizeByLinks }
+    : nextGraphState(p.view as Record<string, unknown> | undefined, patch));
   const setDepth = (d: 1 | 2 | 3) => {
     if (d === depth) return;
     write({ depth: d });
@@ -699,7 +708,7 @@ export function GraphPage(p: GraphPageProps) {
           <div ref={canvasBox} className="graph-canvas" data-graph-canvas="" data-preview-side="beside">
             {broken && !deleted && <p role="alert" className="graph-state">{t('graph.error')}</p>}
             {size && !(broken && !deleted) && (
-              <GraphCanvas model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} layoutSize={laidSize ?? undefined} view={view} onView={setView}
+              <GraphCanvas markUnlinked={!vault} model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} layoutSize={laidSize ?? undefined} view={view} onView={setView}
                 svgAttrs={layoutAttrs(deleted || !model ? null : laidInfo)}
                 selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName} help={t('graph.canvas.help')}
                 describe={describe} focusKey={focusKey ?? (vault ? model?.nodes[0]?.key ?? null : null)} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}

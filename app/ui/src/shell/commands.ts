@@ -351,7 +351,7 @@ export function commands(ctx: ShellContext): Command[] {
   list.push(
     { id: 'queries.go', title: 'cmd.goQueries', section: 'navigate', needsVault: true, run: (c) => a(c)?.go({ id: 'queries' }) },
     // Slice VG (v1-graph §24.5, D-3350): no shortcut; ⇧⌘G stays the local graph.
-    { id: 'graph.vault', title: 'cmd.graph.openVault', section: 'navigate', needsVault: true, run: (c) => a(c)?.go({ id: 'graph' }) },
+    { id: 'graph.vault', title: 'cmd.graph.openVault', section: 'navigate', needsVault: true, run: (c) => { if (c.route?.id !== 'graph') a(c)?.go({ id: 'graph' }); } }, // R273: again while shown does nothing
     { id: 'queries.new', title: 'cmd.newQuery', section: 'create', needsVault: true, run: (c) => a(c)?.newQuery?.() },
   );
   const onNoteQ = ctx.route?.id === 'note/<path>' || ctx.route?.id === 'daily/YYYY-MM-DD';
