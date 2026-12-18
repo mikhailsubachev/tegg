@@ -5,6 +5,7 @@ import type { Command, ShellContext } from '../shell/commands';
 import { pageCommandIds } from './contentCommands';
 import { isAndroid } from '../platform';
 import { graphTabCommand, noteTabCommandsOffered } from './noteTabs';
+import { sortSheetMoves } from '../queries/SortLevels';
 
 /** The frame's commands, new or kept (`goto.type:<key>` stands for each type entry). */
 export const PHONE_FRAME_COMMANDS: readonly string[] = [
@@ -55,8 +56,13 @@ export function phoneHidden(id: string): boolean {
   // Slice AND-6 (android-note-tabs §8.2): the Links tab's Related shows `Show linked notes`.
   if (id === 'related.toggleLinked') return false;
   if (PHONE_EDIT.some((e) => id === e || id.startsWith(`${e}:`))) return false;
+  if (PHONE_VIEW_HIDDEN.some((h) => id.startsWith(h))) return true;
   return PHONE_HIDDEN_COMMANDS.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
 }
+
+/** Slice AND-7 (android-views §6, D-3385): the view's display and grouping controls, which the phone never lists
+ *  (the sort is the phone's only view change). Kept apart from `PHONE_HIDDEN_COMMANDS`, whose list AND-2 and AND-3 fix. */
+export const PHONE_VIEW_HIDDEN: readonly string[] = ['display.', 'group.'];
 
 /** Routes whose `goto.*` command the phone never lists: not offered (§7) or the desktop's right-panel tabs. */
 const NO_PHONE_GOTO = new Set(['goto.backlinks', 'goto.related', 'goto.graph', 'goto.embed-image', 'goto.chooser', 'goto.home']);
@@ -77,6 +83,13 @@ function firstOf(id: string): void {
   if (typeof document === 'undefined') return;
   const el = [...document.querySelectorAll<HTMLElement>(`[data-command^="${id}:"]`)].find((e) => e.getClientRects().length > 0);
   el?.click();
+}
+
+/** Slice AND-7: the type page's sort line is drawn (its tab shows results). Without a page (a listing outside the app)
+ *  the route decides alone. */
+function sortLineShown(): boolean {
+  if (typeof document === 'undefined' || !document.querySelector('[role="tablist"]')) return true;
+  return !!document.querySelector('button.phone-sort-line');
 }
 
 /** The phone's own commands (§10), run through `actions.phone(id)` or the shared actions. */
@@ -120,6 +133,9 @@ function own(ctx: ShellContext): Command[] {
     { id: 'tagPage.c5', title: 'tag.noGrouping', section: 'view', needsVault: true, run: p('tagPage.c5') },
     { id: 'search.type', title: 'search.typeLabel', section: 'view', needsVault: true, run: p('search.type') },
     ...(route === 'search' ? [{ id: 'search.tags', title: 'tasks.tagFilter', section: 'view', needsVault: true, run: p('search.tags') } as Command] : []),
+    // Slice AND-7 (android-views §5; RA40, D-3392): `Sort this view…` on a type page, while its tab shows results (the
+    // sort line is drawn); it runs the line's tap.
+    ...(isAndroid() && route === 'type/<type>' && sortLineShown() ? [{ id: 'phone.sortView', title: 'cmd.phoneSortView', section: 'view', needsVault: true, run: p('phone.sortView') } as Command] : []),
   ];
   // D-2474, D-2475: the page-local commands the shown page's controls carry (content folds and embeds, board cards,
   // lane folds, view tabs), each running its control's tap.
@@ -138,12 +154,22 @@ function own(ctx: ShellContext): Command[] {
     'attachment.download:': 'cmd.attachment.download', 'phone.conflict.keepFile:': 'cmd.conflict.keepFile', 'phone.conflict.trashFile:': 'cmd.conflict.trashFile',
     'sync.confirm': 'cmd.sync.confirm', 'sync.cancel': 'cmd.sync.cancel',
     'read.fold:': 'cmd.phone.fold', 'read.openEmbed:': 'cmd.phone.openEmbed', 'board.openCard:': 'cmd.phone.openCard', 'board.openSource:': 'cmd.phone.openSource', 'views.tab:': 'cmd.phone.viewTab', 'board.toggleLane': 'cmd.phone.foldLane',
-    'phone.links.group:': 'cmd.phone.foldGroup' };
+    'phone.links.group:': 'cmd.phone.foldGroup',
+    // Slice AND-7 (android-views §5): the sort sheet's controls while it is open.
+    'phone.sort.property:': 'sort.by', 'phone.sort.order:': 'sort.orderLabel', 'phone.sort.remove:': 'phone.sortRemove', 'phone.sort.moveUp:': 'phone.sortMoveUp',
+    'phone.sort.moveDown:': 'phone.sortMoveDown', 'phone.sort.add': 'sort.add', 'phone.sort.clear': 'sort.clear' };
+  // Slice AND-7 (android-views §5, D-3392): the sort sheet's move commands while it is open with two or more levels.
+  for (let n = 1; n <= sortSheetMoves.count && sortSheetMoves.count > 1; n++) {
+    if (n >= 2) list.push({ id: `phone.sort.moveUp:${n}`, title: 'phone.sortMoveUp', section: 'view', needsVault: true, run: () => sortSheetMoves.run?.(n - 1, n - 2) });
+    if (n === 1) list.push({ id: `phone.sort.moveDown:${n}`, title: 'phone.sortMoveDown', section: 'view', needsVault: true, run: () => sortSheetMoves.run?.(n - 1, n) });
+  }
   const known = new Set(list.map((c) => c.id));
   for (const id of pageCommandIds()) {
     if (known.has(id)) continue;
     const title = Object.entries(titles).find(([k]) => id.startsWith(k))?.[1] ?? 'cmd.phone.more';
-    list.push({ id, title, section: 'view', needsVault: true, run: p(id) });
+    // `Remove sort level {n}` gets its level number (no raw placeholder in a listed title).
+    const n = id.startsWith('phone.sort.remove:') ? id.slice('phone.sort.remove:'.length) : null;
+    list.push({ id, title, section: 'view', needsVault: true, run: p(id), ...(n ? { vars: { n } } : {}) });
   }
   // Slice AND-5a (android-graph §11.2): the graph page's controls on `graph/<path>` (a route with a centre), each
   // running its control's tap through `actions.phone(id)`; the listing context's actions when a run gets none.

@@ -20,7 +20,7 @@ import { laneLabelKey } from './board/period';
 import { queryNav } from './nav';
 import { queryEnv } from './env';
 import { groupHeader, rowDateText } from '../views/dateGroups';
-import { ResultChip } from './QueryBlock';
+import { ResultChip, phoneRowTap } from './QueryBlock';
 
 const nfc = (s: string) => s.normalize('NFC');
 
@@ -333,7 +333,7 @@ export function GroupedList({ grouped, title }: { grouped: Grouped; title: strin
             {!grouped.folded.has(g.id) && (
               <ul className="query-list view-list">
                 {grouped.items.filter((x): x is Extract<GroupItem, { kind: 'row' }> => x.kind === 'row' && x.g === g.id).map((x) => (
-                  <li key={x.row.path} className="query-group-row"><ResultChip row={x.row} onOpen={(p) => queryNav()?.openNote(p)} /></li>
+                  <li key={x.row.path} className="query-group-row" {...phoneRowTap(x.row.path, (p) => queryNav()?.openNote(p))}><ResultChip row={x.row} onOpen={(p) => queryNav()?.openNote(p)} /></li>
                 ))}
               </ul>
             )}

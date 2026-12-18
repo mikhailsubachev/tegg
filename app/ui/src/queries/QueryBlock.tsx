@@ -583,7 +583,7 @@ export function QueryBlock(p: QueryBlockProps) {
     if (grouped && def) return <GroupedList grouped={groupedBody} title={title} />;
     return (
       <ul className="query-list" aria-label={title}>
-        {rows.map((r) => <li key={r.path}><ResultChip row={r} onOpen={openRow} /></li>)}
+        {rows.map((r) => <li key={r.path} {...phoneRowTap(r.path, openRow)}><ResultChip row={r} onOpen={openRow} /></li>)}
       </ul>
     );
   })();
@@ -671,16 +671,38 @@ export function QueryBlock(p: QueryBlockProps) {
 
 /** A List row: the object's link chip exactly as in the Backlinks panel (D-368): type icon, title and, for a Task, its
  *  due date and status after a divider. */
+/** Slice AND-7 (android-views §6, D-3386): on the phone a tap anywhere on a List row opens its object, not only the chip
+ *  (the chip, a link or a button inside the row handle their own taps). Nothing on the Mac. */
+export function phoneRowTap(path: string, open: (path: string) => void): { onClick?: (e: { target: EventTarget | null }) => void } {
+  if (!isPhone()) return {};
+  return { onClick: (e) => { if (!(e.target instanceof Element) || !e.target.closest('a, button, [role="link"], [role="button"], input')) open(path); } };
+}
+
 export function ResultChip({ row, onOpen }: { row: QueryRowDto; onOpen: (path: string) => void }) {
-  const icon = chipIcon(row.type);
-  const parts = chipParts({ kind: 'note', type: row.type, review: (row.values.review as string | undefined) ?? null, status: row.task?.status ?? null, due: row.task?.due ?? null, completed: (row.values.completed as string | undefined) ?? null });
+  return <ObjectChip path={row.path} title={row.title} type={row.type} review={(row.values.review as string | undefined) ?? null} status={row.task?.status ?? null}
+    due={row.task?.due ?? null} completed={(row.values.completed as string | undefined) ?? null} onOpen={onOpen} />;
+}
+
+/** An object's link chip as a List draws it (the type's icon, a Task's box, due date and status). Slice AND-7 (D-3387):
+ *  also the phone tag page's rows. */
+export function ObjectChip({ path, title, type, review, status, due, completed, onOpen, rowPath = false }: {
+  /** The row carries `data-path` itself (the tag page's rows), so the chip doesn't. */
+  rowPath?: boolean;
+  path: string; title: string; type: string; review: string | null; status: string | null; due: string | null; completed: string | null; onOpen: (path: string) => void;
+}) {
+  const icon = chipIcon(type);
+  const parts = chipParts({ kind: 'note', type, review, status, due, completed });
   return (
-    <RefElement as="a" href="#" tabIndex={0} className="chip link-chip kind-note" data-link-kind="note" data-query-result={nfc(row.path)} data-path={nfc(row.path)}
-      data-title={row.title} data-icon={icon.def} title={row.title} aria-label={row.title} aria-description={parts.description ?? undefined} {...parts.attrs}
-      reference={{ target: { path: nfc(row.path), fragment: null, kind: 'note' }, kind: 'chip', open: () => onOpen(row.path) }}
+    <RefElement as="a" href="#" tabIndex={0} className="chip link-chip kind-note" data-link-kind="note" data-query-result={nfc(path)} data-path={rowPath ? undefined : nfc(path)}
+      data-title={title} data-icon={icon.def} title={title} aria-label={title} aria-description={parts.description ?? undefined} {...parts.attrs}
+      reference={{ target: { path: nfc(path), fragment: null, kind: 'note' }, kind: 'chip', open: () => onOpen(path) }}
       onClick={(e: React.MouseEvent) => e.preventDefault()}>
-      {parts.icon ?? <Icon name={icon.glyph} dataIcon={icon.def} size={13} />}
-      <span className="chip-text"><span data-user-content>{row.title}</span>{parts.suffix}</span>
+      {parts.icon && parts.state.task && isPhone()
+        // D-3388 (AP-2722): on the phone a Task's box in a List is a checkbox drawn `aria-disabled` (view only).
+        ? <span role="checkbox" aria-checked={parts.state.task.state === 'done'} aria-disabled="true" aria-label={title}
+            aria-description={t('phone.viewOnly')} className="chip-task-box">{parts.icon}</span>
+        : parts.icon ?? <Icon name={icon.glyph} dataIcon={icon.def} size={13} />}
+      <span className="chip-text"><span data-user-content>{title}</span>{parts.suffix}</span>
     </RefElement>
   );
 }

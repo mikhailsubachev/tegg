@@ -2,11 +2,12 @@
 // D-1767, D-1797; FR-STO-07, never in the vault): the remembered tab per type, the column widths per saved query and
 // the folded lanes per board; Q2.1 keys widths and folds by usage (R198). The app owns the UI state and registers how to read and change it, so one writer keeps
 // the whole state and each change is one `ui_state_set`.
+import type { SortDto } from '../ipc/queries';
 import type { AllViewDto, UiStateDto } from '../ipc/types';
 import { allViewOf as allViewIn } from './display';
 import { movedUsageState } from './usage';
 
-type ViewsUi = Pick<UiStateDto, 'typeViews' | 'usageColumnWidths' | 'usageFolded' | 'tagFilter' | 'allView' | 'vaults'>;
+type ViewsUi = Pick<UiStateDto, 'typeViews' | 'usageColumnWidths' | 'usageFolded' | 'tagFilter' | 'allView' | 'vaults' | 'phoneViewSort'>;
 let impl: { get: () => ViewsUi | undefined; update: (f: <U extends ViewsUi>(u: U) => U) => void } | null = null;
 
 export function registerViewsUiState(i: typeof impl): void {
@@ -133,4 +134,31 @@ export function graphSizeByLinks(): boolean {
   if (!vaultNow) return true;
   const v = impl?.get()?.vaults?.[vaultNow] as { graph?: { full?: { sizeByLinks?: unknown } } } | undefined;
   return v?.graph?.full?.sizeByLinks !== false;
+}
+
+// ---------------------------------------------------------------- slice AND-7 (android-views §1.2; D-3381, D-3393, D-3394)
+
+/** The storage key of a view tab's phone sort: `tab:<type key>/<name key>`, NFC, the name in lower case. */
+export function phoneSortKey(typeKey: string, tabName: string): string {
+  return `tab:${nfc(typeKey)}/${nfc(tabName).toLowerCase()}`;
+}
+
+/** The phone's sort of a view tab; null when it has none. */
+export function phoneSortOf(key: string): SortDto[] | null {
+  const v = impl?.get()?.phoneViewSort?.[nfc(key)];
+  return v && v.length ? v.map((l) => ({ by: l.by, order: l.order === 'desc' ? 'desc' : 'asc' })) : null;
+}
+
+/** One `ui_state_set` when the stored value changes; null or [] removes the entry. */
+export function setPhoneSort(key: string, levels: SortDto[] | null): void {
+  if (!impl) return;
+  const k = nfc(key);
+  const next = (levels ?? []).map((l) => ({ by: nfc(l.by), order: l.order }));
+  const cur = impl.get()?.phoneViewSort?.[k] ?? [];
+  if (cur.length === next.length && cur.every((x, i) => nfc(x.by) === next[i].by && x.order === next[i].order)) return;
+  impl.update((u) => {
+    const all = { ...(u.phoneViewSort ?? {}) };
+    if (next.length) all[k] = next; else delete all[k];
+    return { ...u, phoneViewSort: all };
+  });
 }

@@ -435,6 +435,11 @@ usageFolded?: { [key in string]?: Array<string> },
  */
 tagFilter?: { [key in string]?: Array<string> }, 
 /**
+ * Slice AND-7 (android-views §1.1, D-3381): the phone's sort per view tab, keyed `tab:<type key>/<name key>` (NFC,
+ * lower case, as `tag_filter`); a list of levels. Machine-local, never in the vault; missing reads as empty.
+ */
+phoneViewSort?: { [key in string]?: Array<UsageSortDto> }, 
+/**
  * Slice Q3 (v1-views §39.2, §42.3; D-2178): `All <plural>`'s display and grouping per type key; missing reads as a
  * Table, not grouped.
  */

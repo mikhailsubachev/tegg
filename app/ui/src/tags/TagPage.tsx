@@ -23,6 +23,7 @@ import { ColourPopover, DeleteTagDialog, RenameTagDialog } from './TagDialogs';
 import { useTags, syncTags } from './store';
 import { PageHeading } from '../phone/PageHeading';
 import { isPhone } from '../phone/layout';
+import { ObjectChip, phoneRowTap } from '../queries/QueryBlock';
 
 export type TagPageProps = {
   tagKey: string;
@@ -61,7 +62,8 @@ export function TagPage(p: TagPageProps) {
   const [cursor, setCursor] = useState(0);
   const anchors = useRef<Record<string, HTMLElement | null>>({});
   const tile = useRef<HTMLButtonElement | null>(null);
-  const tbody = useRef<HTMLTableElement | null>(null);
+  // The table on the Mac, the List on the phone (AND-7): the windowing and the `tag-rows` mark read their rows.
+  const tbody = useRef<HTMLElement | null>(null);
   // Slice AND-2 (AP-2059): the phone has no Type filter, so it shows every type.
   const ui: TagPageUi = { ...DEFAULT_TAG_PAGE, ...(p.ui ?? {}), ...(isPhone() ? { type: null } : {}) };
 
@@ -117,7 +119,7 @@ export function TagPage(p: TagPageProps) {
       if (!table) return;
       const next = { top: Math.round(main.scrollTop - tableTop(table, main)), height: main.clientHeight };
       setView((v) => (v.top === next.top && v.height === next.height ? v : next));
-      const h = table.querySelector<HTMLElement>('tr[data-path]')?.getBoundingClientRect().height;
+      const h = table.querySelector<HTMLElement>('[data-index][data-path]')?.getBoundingClientRect().height;
       if (h && Math.abs(h - rowH) > 0.5) setRowH(h);
     };
     const on = () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; measure(); }); };
@@ -128,7 +130,7 @@ export function TagPage(p: TagPageProps) {
   }, [windowed, rowH]); // eslint-disable-line react-hooks/exhaustive-deps
   const from = windowed ? Math.max(0, Math.floor(view.top / rowH) - OVERSCAN) : 0;
   const to = windowed ? Math.min(flat.length, Math.ceil((view.top + view.height) / rowH) + OVERSCAN) : flat.length;
-  const rowAt = (i: number) => tbody.current?.querySelector<HTMLElement>(`tr[data-index="${i}"]`) ?? null;
+  const rowAt = (i: number) => tbody.current?.querySelector<HTMLElement>(`[data-path][data-index="${i}"]`) ?? null;
   const focusRow = (i: number) => {
     if (!flat.length) return;
     const at = Math.max(0, Math.min(flat.length - 1, i));
@@ -151,7 +153,7 @@ export function TagPage(p: TagPageProps) {
   useEffect(() => {
     if (objects === null || marked.current === p.tagKey) return;
     marked.current = p.tagKey;
-    const n = tbody.current?.querySelectorAll('tr[data-path]').length ?? 0;
+    const n = tbody.current?.querySelectorAll('[data-index][data-path]').length ?? 0;
     void ipc.perfMark(`tag-rows:${n}`).catch(() => {});
   }, [objects, p.tagKey]);
   const today = localDate(Date.now(), appZone());
@@ -256,8 +258,40 @@ export function TagPage(p: TagPageProps) {
         <button data-command="tagPage.c5" tabIndex={0} type="button" className="text-button" aria-haspopup="menu" onClick={open('group')}>{ui.grouping === 'type' ? t('tag.groupedByType') : t('tag.noGrouping')}</button>
       </div>
       {objects && filter.trim() && flat.length === 0 && <p role="status" className="empty">{t('tag.noMatch', { text: filter.trim() })}</p>}
+      {phone ? (
+        // Slice AND-7 (D-3380, D-3387; FR-TAG-06 AC-15): on the phone each row is the object's link chip, then its other
+        // tags' chips, wrapping below; a tap on the row's free space opens the object. Same order and groups as the table.
+        <div ref={(el) => { tbody.current = el; }} className="tag-list" aria-label={t('tag.table', { tag: name })} role="region">
+          {grouped.groups.map((g) => {
+            // FR-TAG-06 AC-11: the same window as the table; spacers hold the height of the rows left out.
+            const first = flat.indexOf(g.rows[0]);
+            const shown = g.rows.filter((_, k) => first + k >= from && first + k < to);
+            const before = shown.length ? flat.indexOf(shown[0]) - first : Math.max(0, Math.min(g.rows.length, from - first));
+            const after = g.rows.length - before - shown.length;
+            return (
+              <section key={g.type ?? 'all'} className="tag-list-group">
+                {/* As the Mac's group row: the type's name, then the count. */}
+                {g.type !== null && <h3 className="tag-list-head"><span data-user-content>{typeNames[g.type] ?? g.type}</span> {g.rows.length}</h3>}
+                <ul className="query-list tag-list-rows">
+                  {before > 0 && <li aria-hidden="true" className="spacer-row" style={{ height: before * rowH }} />}
+                  {shown.map((r) => (
+                    <li key={r.path} className="tag-list-row" data-index={flat.indexOf(r)} data-path={r.path.normalize('NFC')} {...phoneRowTap(r.path, p.onOpen)}>
+                      <ObjectChip path={r.path} title={r.title} type={r.type} review={r.review} status={r.status} due={r.due} completed={r.completed} onOpen={p.onOpen} rowPath />
+                      {[...r.tags].filter((k) => k !== p.tagKey).sort(collator().compare).map((k) => (
+                        <RefElement as="a" reference={{ target: { path: '', fragment: null, kind: 'tag', key: k }, kind: 'chip', open: () => p.onTag(k) }}
+                          data-command="tagPage.c3" key={k} href="#" className="tag-chip" style={tagChipStyle(colourOf(k))}>#{tagName(k)}</RefElement>
+                      ))}
+                    </li>
+                  ))}
+                  {after > 0 && <li aria-hidden="true" className="spacer-row" style={{ height: after * rowH }} />}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      ) : (
       <div className="table-scroll">
-        <table ref={tbody} className="type-table tag-table" aria-label={t('tag.table', { tag: name })}>
+        <table ref={(el) => { tbody.current = el; }} className="type-table tag-table" aria-label={t('tag.table', { tag: name })}>
           <thead>
             <tr>
               {COLUMNS.map((c) => {
@@ -313,6 +347,7 @@ export function TagPage(p: TagPageProps) {
           })}
         </table>
       </div>
+      )}
       {objects && all.length === 0 && <p className="empty">{t('tag.none', { tag: name })}</p>}
       {menu && <PopupMenu label={menuLabel} anchor={anchors.current[menu] ?? null} entries={menuEntries()} onClose={() => setMenu(null)} />}
       {dialog === 'rename' && row && <RenameTagDialog row={row} usage={usage} onClose={() => setDialog(null)} onRenamed={p.onRenamed} />}

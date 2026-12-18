@@ -362,6 +362,49 @@ html[data-layout="phone"] .phone-sort-line {
   font-size: 13px;
   color: var(--muted);
 }
+/* Slice AND-7 (android-views §3, RA39): on a type page the line is a button that opens the sort sheet; 48 px hit area. */
+html[data-layout="phone"] button.phone-sort-line {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+  min-width: 48px;
+  margin: 0;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--text);
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* The sort sheet's levels (RA39, board N3a, N3b): rows of 48 px controls; a chooser's list opens in place below its row. */
+html[data-layout="phone"] .phone-sort-levels .psort-level { display: block; padding: 4px 0; }
+html[data-layout="phone"] .phone-sort-levels .psort-level.dragging { opacity: 0.6; }
+html[data-layout="phone"] .phone-sort-levels .psort-level.drop-over { box-shadow: inset 0 2px 0 var(--accent); }
+html[data-layout="phone"] .phone-sort-levels .psort-row { display: flex; align-items: center; gap: 4px; }
+html[data-layout="phone"] .phone-sort-levels .psort-grip {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 48px; height: 48px; touch-action: none; color: var(--muted);
+}
+html[data-layout="phone"] .phone-sort-levels .psort-chooser {
+  min-height: 48px; padding: 0 8px; border: 1px solid var(--border); border-radius: 8px;
+  background: none; color: var(--text); font: inherit; text-align: left;
+}
+html[data-layout="phone"] .phone-sort-levels .psort-column { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; }
+html[data-layout="phone"] .phone-sort-levels .psort-column .psort-lead { font-size: 12px; color: var(--muted); }
+html[data-layout="phone"] .phone-sort-levels .psort-order { flex: none; }
+html[data-layout="phone"] .phone-sort-levels .psort-remove { flex: none; width: 48px; height: 48px; }
+html[data-layout="phone"] .phone-sort-levels .psort-remove[aria-disabled="true"] { opacity: 0.4; }
+html[data-layout="phone"] .phone-sort-scope { margin: 12px 0 4px; font-size: 13px; color: var(--muted); }
+html[data-layout="phone"] .phone-sort-listbox { list-style: none; margin: 4px 0 4px 52px; padding: 4px 0; border: 1px solid var(--border); border-radius: 8px; }
+html[data-layout="phone"] .phone-sort-listbox [role="option"] { min-height: 48px; display: flex; align-items: center; padding: 0 12px; color: var(--text); }
+html[data-layout="phone"] .phone-sort-listbox [role="option"][aria-selected="true"] { font-weight: 600; color: var(--accent); }
+html[data-layout="phone"] .phone-sort-levels .psort-actions { display: flex; gap: 8px; padding-top: 8px; }
+html[data-layout="phone"] .phone-sort-levels .psort-action { min-width: 48px; padding: 0 12px; border: 0; border-radius: 8px; background: none; color: var(--accent); font: inherit; font-weight: 600; }
+html[data-layout="phone"] .phone-sort-levels .psort-actions button { min-height: 48px; }
 
 /* ---------------------------------------------------------------- the note (§9.1; FR-UX-04 AC-2: the text column is the
    viewport minus 16 px on each side) */
@@ -379,9 +422,18 @@ html[data-layout="phone"] .view-bar {
   border-bottom: 0;
   margin: 12px 0 4px;
 }
+/* Slice AND-7 (board N3): the sort line is on its own row under the tabs, not on the tab row (the tabs would take its taps). */
+html[data-layout="phone"] .view-area { grid-template-columns: minmax(0, 1fr) 0; }
+html[data-layout="phone"] .view-area > .view-bar { grid-column: 1 / span 2; }
+html[data-layout="phone"] .view-toolbar-cell, html[data-layout="phone"] .view-area.stacked .view-toolbar-cell { grid-row: 2; grid-column: 1 / span 2; justify-content: flex-start; border-bottom: none; margin: 0 0 4px; padding: 0; }
 html[data-layout="phone"] .view-tabs-wrap {
   border-bottom: 1px solid var(--border);
+  /* AND-7: the strip scrolls inside itself; it never widens the page (the page scrolled sideways, off the rows). */
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
+html[data-layout="phone"] .view-tabs { flex: 1 1 auto; min-width: 0; }
 html[data-layout="phone"] .view-tabs .view-tab {
   flex: none;
   min-height: 48px;
@@ -421,17 +473,18 @@ html[data-layout="phone"] .query-table td {
   height: 40px;
 }
 
-/* Lists (§9.5): rows at least 56 px. */
+/* Lists (§9.5; android-views §6, D-3380, D-3386): each object is its link chip, one per row, in the chip's own look;
+   rows at least 48 px, the whole row taps (no bar row: no divider, no background). */
 html[data-layout="phone"] .query-list {
   align-items: stretch;
   gap: 0;
   padding: 0;
 }
 html[data-layout="phone"] .query-list li {
-  min-height: 56px;
+  min-height: 48px;
   display: flex;
   align-items: center;
-  border-bottom: 1px solid var(--border);
+  cursor: pointer;
 }
 
 /* Boards (§9.5): vertical lanes 300 px that scroll freely (D-2449); horizontal rows with 300 px card columns. */
@@ -1875,3 +1928,14 @@ html[data-layout="phone"] ul.phone-properties .option-chip.invalid { border: 1px
 html[data-layout="phone"] ul.phone-properties .pfield.select:focus-visible,
 html[data-layout="phone"] ul.phone-properties .date-button:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 html[data-layout="phone"] .options-sheet .options-none { margin: 0; padding: 12px 16px 20px; color: var(--muted); font-size: 16px; }
+
+/* Slice AND-7 (D-3387; FR-TAG-06 AC-15): the tag page's rows, each the object's chip and then its other tags' chips, which
+   wrap below it; no row background or divider. */
+html[data-layout="phone"] .tag-list-head { margin: 16px 0 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
+html[data-layout="phone"] .tag-list-rows { margin: 0; padding: 0; list-style: none; }
+html[data-layout="phone"] .tag-list-row { flex-wrap: wrap; gap: 6px; padding: 6px 0; box-sizing: border-box; }
+html[data-layout="phone"] .tag-list-row .tag-chip {
+  display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 13px; text-decoration: none;
+}
+/* D-3388: a Task chip's box in a phone List (a view-only checkbox around the desktop's glyph). */
+html[data-layout="phone"] .chip-task-box { display: inline-flex; align-items: center; }

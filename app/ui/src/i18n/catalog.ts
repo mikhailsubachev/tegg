@@ -555,6 +555,14 @@ export const en: Catalog = {
   'phone.viewOnly': 'View only on the phone',
   'phone.sortLine': '{column}: {order}',
   'phone.sortLineJoin': '{sort} · {viewOnly}',
+  // Slice AND-7 (android-views RA40; D-3384…D-3398): the sort of a type page's tab on this phone.
+  'phone.sortScope': 'Sort of this page on this phone',
+  'phone.sortRemove': 'Remove sort level {n}',
+  'phone.sortMoveUp': 'Move sort level up',
+  'phone.sortMoveDown': 'Move sort level down',
+  'phone.sortProperty': '{level}: {property}',
+  'phone.sortOrder': 'Order: {order}',
+  'cmd.phoneSortView': 'Sort this view…',
   'phone.properties': 'Properties',
   // Slice AND-6 (docs/contracts/android-note-tabs.md §9; NFR-OTH-02): the note tabs.
   'phone.tabs': 'Note views',
