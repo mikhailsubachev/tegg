@@ -203,7 +203,9 @@ async function ringProblems(name: string, x: Opened, centre: string): Promise<st
   if (rep.hubMode !== (lay.info.hubMode ? 'on' : 'off')) bad.push(`${name}: svg[data-hub-mode] "${lay.info.hubMode ? 'on' : 'off'}" (got ${rep.hubMode})`);
   return bad;
 }
-/** AC-75 (6): every footprint (mark and label box, shown or not) inside the room on screen, and the scale exactly 1. */
+/** AC-75 (6): every footprint inside the room on screen, and the scale exactly 1. Slice GS (R276, D-3401; AC-Test-Change
+ *  approved by the owner): the footprint is the mark box and the label box (shown or not) in tile mode and for the
+ *  centre; a dot other than the centre (`data-mode="dot"`) has its mark box alone. */
 async function roomProblems(name: string, x: Opened): Promise<string[]> {
   const bad: string[] = [];
   const z = await zoomOf(x.page, x.at);
@@ -212,8 +214,11 @@ async function roomProblems(name: string, x: Opened): Promise<string[]> {
   if (!c) return [...bad, `${name}: the canvas`];
   const m = MARGIN(x.view);
   const rr = { l: c.l + m, t: c.t + m, r: c.r - m, b: c.b - m };
+  const mode = new Map((await markBoxes(x.page, x.at)).map((m) => [m.k, { dot: m.mode === 'dot', centre: m.step === 'centre' }]));
   for (const b of await screenBoxes(x.page, x.at)) {
-    const f = [b.mark, b.label].filter(Boolean) as Box[];
+    const md = mode.get(b.k);
+    const markOnly = !!md && md.dot && !md.centre;
+    const f = (markOnly ? [b.mark] : [b.mark, b.label]).filter(Boolean) as Box[];
     if (f.length && !inside(union(f), rr)) bad.push(`${name}: ${b.k}'s footprint leaves the room`);
   }
   return bad;
@@ -225,7 +230,7 @@ async function fillProblems(name: string, x: Opened): Promise<string[]> {
   const lay = await fresh(x);
   if (lay.info && rep.fill !== lay.info.fill) bad.push(`${name}: svg[data-layout-fill] "${rep.fill}" is the layout's report "${lay.info.fill}"`);
   const c = await canvasRect(x.page, x.at);
-  const f = await fillOnScreen(x.page, MARGIN(x.view), x.at, true); // D-3378: the labels' laid-out room counts
+  const f = await fillOnScreen(x.page, MARGIN(x.view), x.at); // R276 (D-3401, D-3378 reversed): shown labels only
   if (!c || !f.union) return [...bad, `${name}: the canvas and the drawing`];
   const cap = cappedOnScreen(c, MARGIN(x.view));
   const u = f.union;

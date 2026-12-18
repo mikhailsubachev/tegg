@@ -131,7 +131,10 @@ const withLine = (files: Record<string, string>, path: string, line: string) => 
 // ------------------------------------------------------------------------------------------------ placing
 
 type Info = { fill: string; hubMode: boolean; heavy: string[]; ring: null | { r: number; capX: number; capY: number; rx: number; ry: number; slots: string[] }; hubRing: null | { radius: number; slots: string[] } };
-type Placed = { r: GraphResultDto; vm: any; pos: Map<string, Pt>; info: Info; view: View; key: (path: string) => string; path: (key: string) => string; fp: (key: string) => F };
+/** `fp`: `room.footprint` (mark and label, the label as drawn). `lf`: the layout's footprint since slice GS (R276, D-3401;
+ *  v1-graph.md §26.1; AC-Test-Change approved by the owner): in dot mode a node other than the centre has its mark box
+ *  alone (lw = lbelow = 0); in tile mode, and for the centre, `fp`. */
+type Placed = { r: GraphResultDto; vm: any; pos: Map<string, Pt>; info: Info; view: View; key: (path: string) => string; path: (key: string) => string; fp: (key: string) => F; lf: (key: string) => F };
 async function model(r: GraphResultDto, view: View) {
   const gm = await gmodel();
   return call('buildModel', () => gm.buildModel(r, { sizeByLinks: true, scale: view.scale }));
@@ -149,6 +152,11 @@ async function place(r: GraphResultDto, view: View, previous?: Map<string, Pt>, 
     key: (p) => { const k = byPath.get(nfc(p)); assert.ok(k, `setup: ${p} is drawn`); return k!; },
     path: (k) => nodeIdKey(byKey.get(k)?.node.id ?? { path: k }),
     fp: (k) => call(`footprint(${k})`, () => rm.footprint(byKey.get(k), view.scale) as F),
+    lf: (k) => {
+      const n = byKey.get(k);
+      const f = call(`footprint(${k})`, () => rm.footprint(n, view.scale) as F);
+      return n && n.mode === 'dot' && !n.centre ? { ...f, lw: 0, lbelow: 0 } : f;
+    },
   };
 }
 
@@ -233,7 +241,10 @@ async function ringGaps(ring: F[], centre: F, rx: number, ry: number): Promise<{
   }
   return { adjacent, centre: toCentre };
 }
-/** The boxes R257's Fill row measures: every mark and every shown label (ranks from `labelRanks`, the centre always). */
+/** The boxes R257's Fill row measures: every mark and every shown label (ranks from `labelRanks`, the centre always).
+ *  Slice GS (R276, D-3401, D-3378 reversed; AC-Test-Change approved by the owner): only R270's candidates at rest
+ *  (`labelCandidates`, nothing selected or pointed: in dot mode the centre alone) go to `labelPlan`, as `GraphCanvas`
+ *  does (v1-graph.md §25.2); `foot` is the layout's footprint (`lf`). */
 async function shownBoxes(p: Placed): Promise<{ marks: Map<string, R>; labels: Map<string, R>; shown: Set<string>; foot: Map<string, R> }> {
   const rm = await room(['markRect', 'labelRect', 'footRect']);
   const lb = await glabels();
@@ -244,10 +255,11 @@ async function shownBoxes(p: Placed): Promise<{ marks: Map<string, R>; labels: M
     const f = p.fp(n.key);
     marks.set(n.key, rm.markRect(at, f) as R);
     labels.set(n.key, rm.labelRect(at, f) as R);
-    foot.set(n.key, rm.footRect(at, f) as R);
+    foot.set(n.key, rm.footRect(at, p.lf(n.key)) as R);
   }
   const ranks = call('labelRanks', () => lb.labelRanks({ model: p.vm, centre: p.vm.centre, selected: null, hovered: null, order: lb.tieOrder }) as Map<string, number>);
-  const items = [...ranks.entries()].filter(([k]) => !empty(labels.get(k)!)).map(([key, rank]) => ({ key, rank, box: { left: labels.get(key)!.l, top: labels.get(key)!.t, right: labels.get(key)!.r, bottom: labels.get(key)!.b } }));
+  const cand = call('labelCandidates', () => lb.labelCandidates(p.vm, { centre: p.vm.centre, selected: null, pointed: null }) as Set<string> | null);
+  const items = [...ranks.entries()].filter(([k]) => !empty(labels.get(k)!) && (cand === null || cand.has(k))).map(([key, rank]) => ({ key, rank, box: { left: labels.get(key)!.l, top: labels.get(key)!.t, right: labels.get(key)!.r, bottom: labels.get(key)!.b } }));
   const shown = call('labelPlan', () => lb.labelPlan(items, p.vm.centre ? [p.vm.centre] : []) as Set<string>);
   return { marks, labels, shown, foot };
 }
@@ -500,12 +512,13 @@ test('fr_grp_01_ac75_aspect_limit_for_rings_and_force_layouts', async () => {
       if (never.info.fill !== 'capped') bad.push(`${what}: fallback 'never' reports 'capped' (got ${never.info.fill})`);
       if (always.info.fill !== 'room') bad.push(`${what}: fallback 'always' reports 'room' (got ${always.info.fill})`);
       if (p.info.fill === 'room') {
-        // The fallback runs only when it must: kept in the capped room, a label meets a mark or leaves it.
+        // The fallback runs only when it must: kept in the capped room, a label meets a mark or leaves it. Slice GS (R276;
+        // AC-Test-Change approved by the owner): only a label the layout gives room (`lf`) can lose it.
         forced++;
         const { marks, labels, foot } = await shownBoxes(never);
         const cap = cappedR(view);
         const keys = [...marks.keys()];
-        const lost = keys.some((a) => !empty(labels.get(a)!) && keys.some((b) => a !== b && hit(labels.get(a)!, marks.get(b)!))) || keys.some((k) => !inside(foot.get(k)!, cap));
+        const lost = keys.some((a) => !empty(labels.get(a)!) && never.lf(a).lw > 0 && keys.some((b) => a !== b && hit(labels.get(a)!, marks.get(b)!))) || keys.some((k) => !inside(foot.get(k)!, cap));
         if (!lost) bad.push(`${what}: the fallback ran, but 'never' gives no label meeting a mark and no footprint leaving the capped room`);
       }
     }
@@ -774,9 +787,10 @@ test('fr_grp_01_ac77_hubs_keep_apart', async () => {
     if (!hr) bad.push(`${view.name}: info.hubRing is reported (h = 5)`);
     else {
       if (JSON.stringify(hr.slots) !== JSON.stringify(order)) bad.push(`${view.name}: the hub ring's slots Dílna, Knihovna, Zahrada, Garáž, Kuchyně (got ${JSON.stringify(hr.slots.map(p.path))})`);
-      // R = min(R_h, capX', capY') (CP-3): the caps on the capped room for the hubs' footprints, × 0.75.
+      // R = min(R_h, capX', capY') (CP-3): the caps on the capped room for the hubs' footprints, × 0.75. Slice GS (R276,
+      // D-3401; AC-Test-Change approved by the owner): the hubs are dots (47 drawn), so their mark boxes alone (`lf`).
       const cap = cappedR(view);
-      const fps = order.map((k) => p.fp(k));
+      const fps = order.map((k) => p.lf(k));
       const capX = ((cap.r - cap.l) / 2 - Math.max(...fps.map((f) => Math.max(f.w, f.lw))) / 2) * 0.75;
       const capY = ((cap.b - cap.t) / 2 - Math.max(...fps.map((f) => Math.max(f.top, f.bottom + f.lbelow)))) * 0.75;
       const Rh = Math.max(ringMinOf(view.size), (5 * 2.2 * view.distance) / (2 * Math.PI));

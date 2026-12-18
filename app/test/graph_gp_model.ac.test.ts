@@ -105,7 +105,16 @@ const hit = (a: R, b: R) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 const empty = (x: R) => x.r - x.l <= 0 || x.b - x.t <= 0;
 const deg = (rad: number) => (rad * 180) / Math.PI;
 
-/** The boxes of §20.4.3 rule 10: every mark and the labels `labelPlan` shows (ranks from `labelRanks`, the centre always). */
+/** Slice GS (R276, D-3401; v1-graph.md §26.1; AC-Test-Change approved by the owner): the layout's footprint of a node. In
+ *  dot mode a node other than the centre has its mark box alone (lw = lbelow = 0); in tile mode, and for the centre,
+ *  `room.footprint` (mark and label). */
+function layoutFoot(rm: Mod, n: any, view: 'full' | 'panel') {
+  const f = call(`footprint(${n.key})`, () => rm.footprint(n, view));
+  return n.mode === 'dot' && !n.centre ? { ...f, lw: 0, lbelow: 0 } : f;
+}
+/** The boxes of §20.4.3 rule 10: every mark and the labels `labelPlan` shows (ranks from `labelRanks`, the centre always).
+ *  Slice GS (R276; AC-Test-Change approved by the owner): only R270's candidates at rest (`labelCandidates` with nothing
+ *  selected or pointed: in dot mode the centre alone) go to `labelPlan`, as `GraphCanvas` does (v1-graph.md §25.2). */
 async function shownBoxes(p: Placed, view: 'full' | 'panel'): Promise<{ marks: Map<string, R>; labels: Map<string, R>; shown: Set<string> }> {
   const rm = await room(['footprint', 'markRect', 'labelRect']);
   const lb = await glabels();
@@ -118,7 +127,8 @@ async function shownBoxes(p: Placed, view: 'full' | 'panel'): Promise<{ marks: M
     labels.set(n.key, call('labelRect', () => rm.labelRect(at, f) as R));
   }
   const ranks = call('labelRanks', () => lb.labelRanks({ model: p.vm, centre: p.vm.centre, selected: null, hovered: null, order: lb.tieOrder }) as Map<string, number>);
-  const items = [...ranks.entries()].filter(([k]) => !empty(labels.get(k)!)).map(([key, rank]) => ({ key, rank, box: toLabelRect(labels.get(key)!) }));
+  const cand = call('labelCandidates', () => lb.labelCandidates(p.vm, { centre: p.vm.centre, selected: null, pointed: null }) as Set<string> | null);
+  const items = [...ranks.entries()].filter(([k]) => !empty(labels.get(k)!) && (cand === null || cand.has(k))).map(([key, rank]) => ({ key, rank, box: toLabelRect(labels.get(key)!) }));
   const shown = call('labelPlan', () => lb.labelPlan(items, p.vm.centre ? [p.vm.centre] : []) as Set<string>);
   return { marks, labels, shown };
 }
@@ -213,15 +223,19 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
     if (!c || Math.abs(c.x - size.width / 2) > 0.5 || Math.abs(c.y - size.height / 2) > 0.5) problems.push(`${name}: the centre at (${size.width / 2}, ${size.height / 2}) ± 0.5 (got ${JSON.stringify(c)})`);
     const { marks, labels, shown } = await shownBoxes(p, view);
     const rr = call('roomOf', () => rm.roomOf(size, MARGIN[view]) as R);
+    // Slice GS (R276, D-3401; AC-Test-Change approved by the owner): the layout's footprints, a dot other than the centre
+    // by its mark alone; its hidden label gets no room, so only labels with room or shown are checked against marks.
+    const roomed = new Set<string>();
     for (const n of p.vm.nodes) {
-      const f = rm.footprint(n, view);
+      const f = layoutFoot(rm, n, view);
+      if (f.lw > 0) roomed.add(n.key);
       const u = rm.footRect(p.pos.get(n.key), f) as R;
       if (u.l < rr.l - 0.5 || u.t < rr.t - 0.5 || u.r > rr.r + 0.5 || u.b > rr.b + 0.5) problems.push(`${name}: ${n.key}'s footprint leaves the room (§20.4.3 rule 3)`);
     }
     const keys = [...marks.keys()];
     for (const a of keys) {
       const la = labels.get(a)!;
-      if (empty(la)) continue;
+      if (empty(la) || !(roomed.has(a) || shown.has(a))) continue;
       for (const b of keys) if (a !== b && hit(la, marks.get(b)!)) problems.push(`${name}: ${a}'s label meets ${b}'s mark`);
     }
     // Slice GT (AC-Test-Change approved by the owner): the names the app shows, as AC-71 says ("no two shown labels intersect").
@@ -262,7 +276,8 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
       const r: GraphResultDto = { nodes, edges, total: c.n, unfiltered: c.n, hidden: 0, truncated: false, typeCounts: [['page', c.n]] } as GraphResultDto;
       const vm = gm.buildModel(r, { sizeByLinks: true, scale: 'full' });
       const pos = lay.layout(vm, FULL) as Map<string, Pt>;
-      const rects = vm.nodes.map((n: any) => { const f = rm.footprint(n, 'full'); const at = pos.get(n.key)!; return { k: n.key as string, m: rm.markRect(at, f) as R, l: rm.labelRect(at, f) as R }; });
+      // Slice GS (R276; AC-Test-Change approved by the owner): above 14 a dot other than the centre has no label room.
+      const rects = vm.nodes.map((n: any) => { const f = layoutFoot(rm, n, 'full'); const at = pos.get(n.key)!; return { k: n.key as string, m: rm.markRect(at, f) as R, l: rm.labelRect(at, f) as R }; });
       for (const a of rects) {
         if (empty(a.l)) continue;
         for (const b of rects) if (a.k !== b.k && hit(a.l, b.m)) throw new Error(`n = ${c.n}: ${a.k}'s label meets ${b.k}'s mark`);
@@ -297,6 +312,8 @@ async function placeInfo(r: GraphResultDto, view: 'full' | 'panel', size: Size):
 
 test('fr_grp_01_ac69_drawing_fills_the_canvas', async () => {
   const rm = await room(['fillOf', 'FILL_MIN', 'roomOf', 'footprint']);
+  // Slice GS (R276, D-3401, D-3378 reversed; AC-Test-Change approved by the owner): the fill counts every mark and the
+  // labels shown at rest (R270's candidates: in dot mode the centre's alone, `shownBoxes`).
   assert.equal(rm.FILL_MIN, 0.8, 'FILL_MIN is 0.8 (D-2912)');
   // fillOf by hand.
   const canvas = { l: 0, t: 0, r: 900, b: 640 };
@@ -435,7 +452,8 @@ test('fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize', async () => {
       assert.ok(q && Math.abs(p.x - q.x) <= 0.01 && Math.abs(p.y - q.y) <= 0.01, `${view}: ${k} the same on a second layout`);
     }
   }
-  // (2) A new size gives the layout of that size, which fills it (AC-69 at 480 px).
+  // (2) A new size gives the layout of that size, which fills it (AC-69 at 480 px). Slice GS (R276; AC-Test-Change approved
+  // by the owner): with R276's footprints, the marks and the labels shown at rest (`shownBoxes`).
   const r = await walk(P.plan, 2, { cap: 60 });
   const at480 = await place(r, 'panel', PANEL_480);
   const { marks, labels, shown } = await shownBoxes(at480, 'panel');

@@ -376,7 +376,10 @@ const V = {
   p480: panel(452, 600, 'panel 480 (452×600)'), p240: panel(212, 600, 'panel 240 (212×600)'), ph412: phone(412, 915), ph360: phone(360, 800),
 };
 type Info = { fill: string; hubMode: boolean; heavy: string[]; ring: null | { r: number; capX: number; capY: number; rx: number; ry: number; slots: string[] } };
-type Placed = { r: GraphResultDto; vm: any; pos: Map<string, Pt>; info: Info; view: View; path: (key: string) => string; fp: (key: string) => F };
+/** `fp`: `room.footprint` (mark and label). `lf`: the layout's footprint since slice GS (R276, D-3401; v1-graph.md §26.1;
+ *  AC-Test-Change approved by the owner): in dot mode a node other than the centre, a tag dot included, has its mark box
+ *  alone (lw = lbelow = 0); in tile mode, and for the centre, `fp`. */
+type Placed = { r: GraphResultDto; vm: any; pos: Map<string, Pt>; info: Info; view: View; path: (key: string) => string; fp: (key: string) => F; lf: (key: string) => F };
 async function place(r: GraphResultDto, view: View, previous?: Map<string, Pt>): Promise<Placed> {
   const vm = await model(r, true, view.scale);
   const lay = await glayout(['layoutWithInfo']);
@@ -388,6 +391,11 @@ async function place(r: GraphResultDto, view: View, previous?: Map<string, Pt>):
     r, vm, pos: out.positions, info: out.info, view,
     path: (k) => nodeIdKey(byKey.get(k)?.node.id ?? { path: k }),
     fp: (k) => call(`footprint(${k})`, () => rm.footprint(byKey.get(k), view.scale) as F),
+    lf: (k) => {
+      const n = byKey.get(k);
+      const f = call(`footprint(${k})`, () => rm.footprint(n, view.scale) as F);
+      return n && n.mode === 'dot' && !n.centre ? { ...f, lw: 0, lbelow: 0 } : f;
+    },
   };
 }
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
@@ -466,9 +474,11 @@ async function ringGaps(ring: F[], centre: F, rx: number, ry: number): Promise<{
   }
   return { adjacent, centre: toCentre };
 }
+/** Slice GS (R276, D-3401; AC-Test-Change approved by the owner): `foot` is the layout's footprint (`lf`), and only
+ *  R270's candidates at rest (`labelCandidates`: in dot mode the centre alone) go to `labelPlan` (v1-graph.md §25.2). */
 async function shownBoxes(p: Placed): Promise<{ marks: Map<string, R>; labels: Map<string, R>; shown: Set<string>; foot: Map<string, R> }> {
   const rm = await room(['markRect', 'labelRect', 'footRect']);
-  const lb = await glabels(['labelRanks', 'labelPlan', 'tieOrder']);
+  const lb = await glabels(['labelRanks', 'labelPlan', 'tieOrder', 'labelCandidates']);
   const marks = new Map<string, R>(), labels = new Map<string, R>(), foot = new Map<string, R>();
   for (const n of p.vm.nodes) {
     const at = p.pos.get(n.key);
@@ -476,10 +486,11 @@ async function shownBoxes(p: Placed): Promise<{ marks: Map<string, R>; labels: M
     const f = p.fp(n.key);
     marks.set(n.key, rm.markRect(at, f) as R);
     labels.set(n.key, rm.labelRect(at, f) as R);
-    foot.set(n.key, rm.footRect(at, f) as R);
+    foot.set(n.key, rm.footRect(at, p.lf(n.key)) as R);
   }
   const ranks = call('labelRanks', () => lb.labelRanks({ model: p.vm, centre: p.vm.centre, selected: null, hovered: null, order: lb.tieOrder }) as Map<string, number>);
-  const items = [...ranks.entries()].filter(([k]) => !emptyR(labels.get(k)!)).map(([key, rank]) => ({ key, rank, box: { left: labels.get(key)!.l, top: labels.get(key)!.t, right: labels.get(key)!.r, bottom: labels.get(key)!.b } }));
+  const cand = call('labelCandidates', () => lb.labelCandidates(p.vm, { centre: p.vm.centre, selected: null, pointed: null }) as Set<string> | null);
+  const items = [...ranks.entries()].filter(([k]) => !emptyR(labels.get(k)!) && (cand === null || cand.has(k))).map(([key, rank]) => ({ key, rank, box: { left: labels.get(key)!.l, top: labels.get(key)!.t, right: labels.get(key)!.r, bottom: labels.get(key)!.b } }));
   const shown = call('labelPlan', () => lb.labelPlan(items, p.vm.centre ? [p.vm.centre] : []) as Set<string>);
   return { marks, labels, shown, foot };
 }
@@ -538,7 +549,7 @@ async function ringProblems(name: string, p: Placed): Promise<string[]> {
 async function footprintsInRoom(name: string, p: Placed): Promise<string[]> {
   const { foot } = await shownBoxes(p);
   const rr = roomR(p.view);
-  return [...foot].filter(([, f]) => !inside(f, rr)).map(([k]) => `${name}: ${p.path(k)}'s footprint (with its label) leaves the room`);
+  return [...foot].filter(([, f]) => !inside(f, rr)).map(([k]) => `${name}: ${p.path(k)}'s layout footprint (R276) leaves the room`);
 }
 /** R257 Fill on a force layout (AP-2331, AP-2332); returns problems. */
 async function fillProblems(name: string, p: Placed): Promise<string[]> {
@@ -587,7 +598,9 @@ test('fr_grp_01_ac85_layout_counts_the_tag_label', async () => {
   }
   assert.deepEqual(bad, [] as string[], 'FR-GRP-01 AC-85 (1): tag footprints carry their label (R257, R260; D-2982)');
 
-  // (2) R257 with those footprints: the ring graphs with a tag node at every view; the force layouts Plán d2, d3.
+  // (2) R257 with those footprints: the ring graphs with a tag node at every view; the force layouts Plán d2, d3. Slice GS
+  // (R276, D-3401; AC-Test-Change approved by the owner): in the force layouts (dot mode) a tag dot other than the centre
+  // carries no label in its layout footprint (`lf`), and the fill counts the labels shown at rest.
   const withLong = files({ dlouhy: true });
   const rings: [string, (v: View) => Promise<GraphResultDto>][] = [
     ['Plán d1', (v) => walk(P.plan, 1, { cap: v.cap })], ['Rozpočet d1', (v) => walk(P.rozpocet, 1, { cap: v.cap })], ['Zápis d1', (v) => walk(P.zapis, 1, { cap: v.cap })],
