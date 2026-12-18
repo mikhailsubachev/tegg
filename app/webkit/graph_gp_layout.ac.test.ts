@@ -12,10 +12,11 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  CUT, P, TRICITKA, boxesHit, canvasRect, click, clickNode, depthBtn, drawnKeys, eventually, fillOnScreen, fitBtn, graphLabels, graphVault, labelInvariants, lastGraphResult,
+  CUT, P, TRICITKA, boxesHit, canvasRect, click, clickNode, depthBtn, drawnKeys, eventually, fillOnScreen, fitBtn, graphLabels, graphVault, lastGraphResult,
   layoutInPage, layoutPoints, layoutReport, layoutSizeOf, markCount, must, nfc, openGraph, previewOf, screenBoxes, seen, sleep, typeBox, waitDrawn, writeCutNotes, writeTricitka, zoomOf, type FakeCoreHandle,
 } from './graph-helpers';
 import { graphPanel, openPanel, startPanel } from './graph-panel-helpers';
+import { r270Check } from './graph-labels-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: { width: 1440, height: 980 } });
 
@@ -118,7 +119,7 @@ function cappedOnScreen(c: { l: number; t: number; r: number; b: number }, m: nu
   return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
 }
 async function fillProblem(p: Page, what: string, margin: number, at?: ReturnType<typeof graphPanel>): Promise<string | null> {
-  const f = await fillOnScreen(p, margin, at);
+  const f = await fillOnScreen(p, margin, at, true); // D-3378: the labels' laid-out room counts
   const fill = await layoutReport(p, at);
   if (!f.canvas || !f.union) return `${what}: the canvas and the drawing`;
   const cap = cappedOnScreen(f.canvas, margin), u = f.union;
@@ -269,7 +270,8 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async ({ browser }) => {
 test('fr_grp_01_ac71_spacing_leaves_room_for_labels_rozcestnik', async ({ page }) => {
   await full(page, { centre: P.rozcestnik, depth: 2 });
   const ls = await graphLabels(page);
-  assert.deepEqual(labelInvariants(ls, [nfc(P.rozcestnik)]), [], 'FR-GRP-05 AC-10\'s invariants 1…3 hold');
+  // D-3363 (graph-vault.md R270; AC-Test-Change approved by the owner): R270's invariants, only the centre's label at rest.
+  assert.deepEqual(await r270Check(page, { centre: P.rozcestnik }), [], 'R270\'s invariants hold at rest');
   assert.ok(ls.find((l) => l.k === nfc(P.rozcestnik))?.shown === 'true', 'the centre\'s label is shown');
   centreAtCanvasCentre(await canvasRect(page), (await screenBoxes(page)).find((b) => b.k === nfc(P.rozcestnik))?.mark, 'Rozcestník d2');
 });
@@ -388,8 +390,17 @@ test('fr_grp_05_ac13_every_label_up_to_thirty_nodes', async ({ browser }) => {
     await full(p, c);
     const z = await zoomOf(p);
     if (Math.abs(z - 1) > 0.0005) bad.push(`${label(c)}: scale ${z}`);
-    const hidden = (await graphLabels(p)).filter((l) => l.shown !== 'true').map((l) => l.k);
-    if (hidden.length) bad.push(`${label(c)}: hidden labels ${JSON.stringify(hidden.slice(0, 4))}`);
+    // D-3363 (graph-vault.md R270, R254 row Full-view label target; AC-Test-Change approved by the owner): "every label"
+    // only up to 14 drawn nodes; in dot mode only the centre's label at rest.
+    const ls = await graphLabels(p);
+    const centreKey = c.centre === P.fUcty ? nfc('tag:účty') : nfc(c.centre);
+    if (ls.length > 14) {
+      const shown = ls.filter((l) => l.shown === 'true').map((l) => l.k);
+      if (JSON.stringify(shown) !== JSON.stringify([centreKey])) bad.push(`${label(c)}: dot mode, shown labels ${JSON.stringify(shown.slice(0, 4))}, want only the centre's`);
+    } else {
+      const hidden = ls.filter((l) => l.shown !== 'true').map((l) => l.k);
+      if (hidden.length) bad.push(`${label(c)}: hidden labels ${JSON.stringify(hidden.slice(0, 4))}`);
+    }
     if (c.centre === TRICITKA.centre) {
       const texts = (await graphLabels(p)).filter((l) => l.k !== nfc(TRICITKA.centre)).map((l) => l.text).sort();
       const want = Array.from({ length: 29 }, (_, i) => TRICITKA.title(i + 1)).sort();
@@ -401,7 +412,7 @@ test('fr_grp_05_ac13_every_label_up_to_thirty_nodes', async ({ browser }) => {
     }
     await p.close();
   }
-  assert.deepEqual(bad, [], 'scale exactly 1 and every label shown (R254 full-view target list)');
+  assert.deepEqual(bad, [], 'scale exactly 1; every label shown up to 14 drawn nodes, only the centre\'s in dot mode (R254 full-view target list, R270)');
 });
 
 test('fr_grp_05_ac13_every_label_after_fit_and_depth_change', async ({ page }) => {
@@ -414,7 +425,8 @@ test('fr_grp_05_ac13_every_label_after_fit_and_depth_change', async ({ page }) =
   await waitDrawn(page, 21, 4000);
   await sleep(300);
   assert.equal(await zoomOf(page), 1, 'after a depth change to Plán d2: scale 1');
-  assert.deepEqual((await graphLabels(page)).filter((l) => l.shown !== 'true').map((l) => l.k), [], 'every label shown after the depth change');
+  // D-3363 (R270; AC-Test-Change approved by the owner): Plán d2 has 21 dots, so only the centre's label at rest.
+  assert.deepEqual((await graphLabels(page)).filter((l) => l.shown === 'true').map((l) => l.k), [nfc(P.plan)], 'only the centre\'s label shown after the depth change (R270)');
   void typeBox;
 });
 
@@ -434,11 +446,17 @@ test('fr_grp_05_ac14_every_depth_one_label_in_the_panel', async ({ browser }) =>
     const centreKey = c.centre === P.fUcty ? nfc('tag:účty') : nfc(c.centre);
     // D-2998 (GL tags BP-1): on Plán at depth 1 `#nápad`'s label has no room beside Den's at 288 px; hover and selection show it.
     const noRoom = (k: string) => c.centre === P.plan && c.depth === 1 && k === nfc('tag:nápad');
-    const notShown = boxes.filter((b) => (b.depth === 1 || b.k === centreKey) && !b.shown && !noRoom(b.k)).map((b) => b.k);
-    if (notShown.length) bad.push(`${label(c)}: depth-1 or centre labels hidden ${JSON.stringify(notShown.slice(0, 4))}`);
-    if (c.centre === HUB.uzel && c.depth === 1 && boxes.filter((b) => b.depth === 1 && b.shown).length !== 16) bad.push(`Uzel 01-a d1: ${boxes.filter((b) => b.depth === 1 && b.shown).length} depth-1 labels shown, want 16`);
+    // D-3363 (graph-vault.md R270, R254 row Panel label target; AC-Test-Change approved by the owner): in dot mode (Plán
+    // d2, d3, Uzel 01-a d1 (17) and d2 (21)) only the centre's label at rest; up to 14 drawn nodes unchanged.
+    if (boxes.length > 14) {
+      const shown = boxes.filter((b) => b.shown).map((b) => b.k);
+      if (JSON.stringify(shown) !== JSON.stringify([centreKey])) bad.push(`${label(c)}: dot mode, shown labels ${JSON.stringify(shown.slice(0, 4))}, want only the centre's`);
+    } else {
+      const notShown = boxes.filter((b) => (b.depth === 1 || b.k === centreKey) && !b.shown && !noRoom(b.k)).map((b) => b.k);
+      if (notShown.length) bad.push(`${label(c)}: depth-1 or centre labels hidden ${JSON.stringify(notShown.slice(0, 4))}`);
+    }
     await p.close();
   }
-  assert.deepEqual(bad, [], 'at 288 px: scale exactly 1, every depth-1 label and the centre\'s shown (R254 panel target list)');
+  assert.deepEqual(bad, [], 'at 288 px: scale exactly 1; up to 14 drawn nodes every depth-1 label and the centre\'s shown, in dot mode only the centre\'s (R254 panel target list, R270)');
   void vaultAll;
 });

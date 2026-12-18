@@ -228,7 +228,8 @@ async function barChecks(page: Page, route: string, size: { width: number; heigh
   }
   const graphNamed = await page.evaluate(() => [...document.querySelectorAll('button, a, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [aria-label]')]
     .filter((e) => (e.getAttribute('aria-label') ?? (e as HTMLElement).innerText ?? '').trim() === 'Graph')
-    .filter((e) => !e.closest('[role="tablist"][aria-label="Note views"]') && !(e.tagName === 'H1'))
+    // D-3377: the Menu page's Graph entry (the vault graph, D-3351) is named Graph too.
+    .filter((e) => !e.closest('[role="tablist"][aria-label="Note views"]') && !(e.tagName === 'H1') && e.getAttribute('data-command') !== 'graph.vault')
     .map((e) => e.outerHTML.slice(0, 80)));
   assert.deepEqual(graphNamed, [], `${how}: no element is named Graph outside a note's tablist and the graph page's h1`);
   assert.equal(await page.locator('[data-command="phone.graph"]').count(), 0, `${how}: no control carries data-command="phone.graph"`);
@@ -261,16 +262,11 @@ test('fr_ux_04_ac17_four_item_bottom_bar', async ({ browser }) => {
   await startCil(note);
   await barChecks(note, 'note/Pages/Cíl.md', FRAME);
   await note.close();
-  // the route `graph` lands as an unknown route does, and no control links to it (AP-2451)
-  const unknown = await phonePage(browser);
-  await startTabs(unknown, { fixture: 'graph', route: 'tohle-neexistuje' });
-  const want = await eventually(() => mainName(unknown), (n) => !!n, 5000);
-  await unknown.close();
+  // Slice VG (D-3351, D-3379; was AP-2451's not-offered `graph`): the route `graph` opens the vault graph.
   const g = await phonePage(browser);
   await startTabs(g, { fixture: 'graph', route: 'graph' });
-  assert.equal(await eventually(() => mainName(g), (n) => n === want, 5000), want, `graph lands as an unknown route (${want})`);
-  assert.equal(await g.locator('[data-graph-canvas]').count(), 0, 'graph: no graph page');
-  assert.equal(await g.locator('a[href$="#/graph"], a[href$="#graph"]').count(), 0, 'no control links to graph');
+  assert.ok(await eventually(() => g.getByRole('heading', { name: 'Graph of the vault', exact: true }).count(), (n) => n > 0, 5000), 'graph opens the vault graph');
+  assert.ok(await eventually(() => g.locator('[data-graph-canvas]').count(), (n) => n > 0, 5000), 'graph: the graph page');
   await g.close();
   // hidden while the keyboard is shown
   const k = await phonePage(browser);

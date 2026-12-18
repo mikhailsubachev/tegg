@@ -214,7 +214,7 @@ export const CONTROL_COMMANDS: Record<string, string> = {
   'card.reset': 'card.reset',
 };
 
-const NO_GOTO = new Set(['queries', 'query/<name>', 'tags', 'tag/<key>', 'settings/backups', 'help/shortcuts', 'tasks', 'tasks/kanban', 'chooser', 'type/<type>', 'type-settings/<type>', 'note/<path>', 'new/<type>', 'broken-links', 'duplicate-titles', 'today', 'daily/YYYY-MM-DD', 'graph/<path>']);
+const NO_GOTO = new Set(['queries', 'query/<name>', 'tags', 'tag/<key>', 'settings/backups', 'help/shortcuts', 'tasks', 'tasks/kanban', 'chooser', 'type/<type>', 'type-settings/<type>', 'note/<path>', 'new/<type>', 'broken-links', 'duplicate-titles', 'today', 'daily/YYYY-MM-DD', 'graph/<path>', 'graph']);
 const gotoKey = (id: string) => `cmd.goto.${id.replace(/^settings\//, 'settings.').replace(/-(\w)/g, (_, c: string) => c.toUpperCase())}`;
 
 export function commands(ctx: ShellContext): Command[] {
@@ -350,6 +350,8 @@ export function commands(ctx: ShellContext): Command[] {
   // with a selected query block).
   list.push(
     { id: 'queries.go', title: 'cmd.goQueries', section: 'navigate', needsVault: true, run: (c) => a(c)?.go({ id: 'queries' }) },
+    // Slice VG (v1-graph §24.5, D-3350): no shortcut; ⇧⌘G stays the local graph.
+    { id: 'graph.vault', title: 'cmd.graph.openVault', section: 'navigate', needsVault: true, run: (c) => { if (c.route?.id !== 'graph') a(c)?.go({ id: 'graph' }); } }, // R273: again while shown does nothing
     { id: 'queries.new', title: 'cmd.newQuery', section: 'create', needsVault: true, run: (c) => a(c)?.newQuery?.() },
   );
   const onNoteQ = ctx.route?.id === 'note/<path>' || ctx.route?.id === 'daily/YYYY-MM-DD';

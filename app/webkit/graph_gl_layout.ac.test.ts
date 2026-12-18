@@ -225,7 +225,7 @@ async function fillProblems(name: string, x: Opened): Promise<string[]> {
   const lay = await fresh(x);
   if (lay.info && rep.fill !== lay.info.fill) bad.push(`${name}: svg[data-layout-fill] "${rep.fill}" is the layout's report "${lay.info.fill}"`);
   const c = await canvasRect(x.page, x.at);
-  const f = await fillOnScreen(x.page, MARGIN(x.view), x.at);
+  const f = await fillOnScreen(x.page, MARGIN(x.view), x.at, true); // D-3378: the labels' laid-out room counts
   if (!c || !f.union) return [...bad, `${name}: the canvas and the drawing`];
   const cap = cappedOnScreen(c, MARGIN(x.view));
   const u = f.union;

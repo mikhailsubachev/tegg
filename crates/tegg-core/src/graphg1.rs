@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use tegg_format::nfc;
-use tegg_index::{AmongRequest, AmongResult, GraphError, GraphRequest, GraphResult, NodeId};
+use tegg_index::{AmongRequest, AmongResult, GraphError, GraphRequest, GraphResult, NodeId, VaultRequest};
 
 use crate::{lock, Core};
 
@@ -43,6 +43,39 @@ impl Core {
             Err(GraphError::CentreNotFound) => Err(self.trashed_centre(&req.centre).map_or(GraphError::CentreNotFound, |title| GraphError::CentreInTrash { title })),
             other => other,
         }
+    }
+
+    /// v1-graph §24.1 (slice VG): `graph_vault`, read-only, no recency. It shares the window's slot with
+    /// `graph_neighbourhood`: a new request of either kind from the same window cancels the running one.
+    pub fn graph_vault(&self, window: &str, req: VaultRequest) -> Result<GraphResult, GraphError> {
+        self.graph_vault_counted(window, req).map(|(r, _)| r)
+    }
+
+    /// `graph_vault` and the vault's links with no filter (§24.1, D-3365; the phone's `<m> links`), both from one read
+    /// of the index, so the two numbers always describe the same state (QA review).
+    pub fn graph_vault_counted(&self, window: &str, req: VaultRequest) -> Result<(GraphResult, usize), GraphError> {
+        if !self.shared.graph_ready.load(Ordering::SeqCst) {
+            return Err(GraphError::NotReady);
+        }
+        let flag: tegg_index::CancelFlag = Arc::new(AtomicBool::new(false));
+        if let Some(old) = lock(&self.shared.graph_flags).insert(window.to_string(), flag.clone()) {
+            old.store(true, Ordering::SeqCst);
+        }
+        let data = lock(&self.shared.index).graph_data();
+        let mut req = req;
+        if req.type_order.is_empty() {
+            req.type_order = self.graph_type_order(&data);
+        }
+        let result = data.vault(&req, &flag);
+        let mut flags = lock(&self.shared.graph_flags);
+        if flags.get(window).is_some_and(|f| Arc::ptr_eq(f, &flag)) {
+            flags.remove(window);
+        }
+        let links = if req.hidden_types.is_empty() { None } else { Some(data.vault_links()) };
+        result.map(|r| {
+            let n = links.unwrap_or(r.edges.len());
+            (r, n)
+        })
     }
 
     /// v1-views part six §53.1, §53.4 (slice GR-2): `graph_among`, read-only, no recency. One in-flight call per window

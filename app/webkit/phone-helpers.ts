@@ -94,8 +94,7 @@ export const RA9_GRAPH_ROUTES = ['graph/Pages/Plán čtvrtletí.md'];
 export const NOT_OFFERED = [
   'home', 'trash', 'type-settings/book', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar',
   'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles',
-  // Slice AND-6 (§7): `graph` (no path)
-  'graph',
+  // Slice AND-6 (§7) had `graph` (no path) here; slice VG offers it, the vault graph (D-3351, D-3379).
 ];
 
 export const ui = (o: { theme?: UiStateDto['theme']; extra?: Record<string, unknown> } = {}): UiStateDto =>

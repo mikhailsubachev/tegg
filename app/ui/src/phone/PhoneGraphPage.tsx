@@ -8,8 +8,9 @@ import { ipc } from '../ipc/client';
 import { GraphCanvas, nodeBox, type View } from '../graph/GraphCanvas';
 import { GRAPH_DRAWN_MAX, buildModel, displayTitle, layoutMode, type ModelNode, type NodeKey } from '../graph/graphModel';
 import { drawnOf, layoutAttrs, fitBoxes, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from '../graph/layout';
-import type { GraphRequestDto, GraphViewStateDto } from '../graph/types';
-import { useGraphQuery } from '../graph/useGraphQuery';
+import type { GraphViewStateDto } from '../graph/types';
+import { keepVault, keptVault, vaultChanges } from '../graph/vaultKept';
+import { useGraphQuery, type AnyGraphRequest } from '../graph/useGraphQuery';
 import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, strings, typesAfterAll, unknownHidden, validDepth } from '../graph/viewState';
 import { Icon } from '../shell/Icon';
 import { GraphFiltersSheet, DepthGroup } from './GraphFiltersSheet';
@@ -17,7 +18,7 @@ import { LARGE_FROM } from '../graph/room';
 import { GraphSheet } from './GraphSheet';
 import { phoneNodeName } from './graphNames';
 import { fitCamera, installGraphTouch, liftAboveSheet, zoomStep, type HitMark } from './graphTouch';
-import { PageHeading, useHeadingSlot } from './PageHeading';
+import { PageHeading, useHeadingSlot, useStatusSlot } from './PageHeading';
 import { createPortal } from 'react-dom';
 
 /** §8.5 (D-3019): the zoom group sits this far above the preview sheet. */
@@ -40,8 +41,14 @@ export type PhoneGraphNav = {
 };
 
 export type PhoneGraphPageProps = {
-  /** The centre's path (slice AND-6, D-3061: the route `graph` without a path is gone). */
-  path: string;
+  /** The centre's path; `null` is the graph of the vault (slice VG, v1-graph §24.6, D-3351). */
+  path: string | null;
+  /** Slice VG: the vault's name, which keys what Back shows again. */
+  vaultName?: string;
+  /** Slice VG: the vault's path, which keys the kept record (§24.3). */
+  vaultPath?: string;
+  /** Slice VG (FR-NAV-03 AC-24): reached by Back or Forward; the vault graph shows the answer and camera it was left with. */
+  byHistory?: boolean;
   view: GraphViewStateDto | undefined;
   onView: (next: GraphViewStateDto) => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
@@ -54,7 +61,7 @@ export type PhoneGraphPageProps = {
 
 export function PhoneGraphPage(p: PhoneGraphPageProps) {
   const slot = useHeadingSlot();
-  const heading = <PageHeading ref={p.heading} tabIndex={-1}>{t('phone.graph')}</PageHeading>;
+  const heading = <PageHeading ref={p.heading} tabIndex={-1}>{t(p.path === null ? 'graphVault.title' : 'phone.graph')}</PageHeading>;
   return <PhoneGraphView {...p} headingEl={heading} slot={slot} />;
 }
 
@@ -63,10 +70,15 @@ export function PhoneGraphPage(p: PhoneGraphPageProps) {
  *  row, the canvas filling the rest; no zoom group, `Fit`, `Filters`, banner or `Recenter`. */
 export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headingEl: React.ReactNode; slot: HTMLElement | null; variant?: 'tab'; onFullScreen?: () => void }) {
   const tab = p.variant === 'tab';
-  const centrePath = p.path.normalize('NFC');
-  const depth = validDepth(p.view?.depth);
+  const vault = p.path === null;
+  const statusSlot = useStatusSlot();
+  const centrePath = p.path?.normalize('NFC') ?? '';
+  const depth = vault ? 1 : validDepth(p.view?.depth);
   const hiddenTypes = strings(p.view?.hiddenTypes);
   const sizeByLinks = sizeOn(p.view);
+  const keepScope = `phone\n${(p.vaultPath ?? '').normalize('NFC')}`;
+  /** Slice VG (FR-NAV-03 AC-24): on Back or Forward, the vault graph as it was left. Read once, at mount. */
+  const restore = useRef(vault ? keptVault(keepScope, !!p.byHistory, JSON.stringify([hiddenTypes, sizeByLinks, depth])) : null);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
   const [entering, setEntering] = useState<Set<NodeKey>>(new Set());
   const [selected, setSelected] = useState<NodeKey | null>(null);
@@ -89,13 +101,13 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const markRoute = () => {
     if (routeMarked.current) return;
     routeMarked.current = true;
-    void ipc.perfMark(`route-ready:graph/${centrePath}`).catch(() => {});
+    void ipc.perfMark(vault ? 'route-ready:graph' : `route-ready:graph/${centrePath}`).catch(() => {});
   };
 
-  const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, cap: GRAPH_DRAWN_MAX, showAll: false }),
+  const req: AnyGraphRequest = useMemo(() => (vault ? { hiddenTypes } : { centre: centrePath, depth, hiddenTypes, cap: GRAPH_DRAWN_MAX, showAll: false }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [centrePath, depth, JSON.stringify(hiddenTypes)]);
-  const q = useGraphQuery({ req, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null) });
+    [vault, centrePath, depth, JSON.stringify(hiddenTypes)]);
+  const q = useGraphQuery({ req, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null), initial: restore.current?.result });
   const { result, lastCounts, failure, loading, broken, shown } = q;
   useLayoutEffect(() => { if (result || failure || broken) markRoute(); }, [result, failure, broken]);
 
@@ -145,8 +157,12 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
     const large = model.nodes.length > LARGE_FROM;
     const changed = !!prev && (prev.mode !== markMode || drawn.current?.filters !== filters);
     const refit = !prev || prev.sizeKey !== sizeKey || (changed && (large || prev.mode.endsWith('large')));
-    const keep = prev && prev.mode === markMode && !(changed && large) ? positions : undefined;
-    const { positions: abs, info } = layoutOnArea(model, size, keep ? absolute(keep, size) : undefined, { sameDrawing: sameDrawing(drawn.current, model, size, filters) });
+    // Slice VG (D-3366): the vault graph lays out fresh and fits again on every filter change.
+    const vaultFilter = vault && !!prev && drawn.current?.filters !== filters;
+    const keep = prev && prev.mode === markMode && !(changed && large) && !vaultFilter ? positions : undefined;
+    // Slice VG (FR-NAV-03 AC-24): Back to the vault graph at the same canvas size keeps its drawing and camera.
+    const back = !prev && restore.current?.positions && restore.current.sizeKey === sizeKey ? restore.current : null;
+    const { positions: abs, info } = layoutOnArea(model, size, back ? absolute(back.positions!, size) : keep ? absolute(keep, size) : undefined, { sameDrawing: back ? true : sameDrawing(drawn.current, model, size, filters) });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
@@ -156,11 +172,21 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
     setPositions(out);
     setLaidInfo(info);
     // First paint and a rotation fit the camera (D-3014, D-3026); a depth or filter change keeps it up to LARGE_FROM nodes.
-    if (refit) setView(fitCamera(abs, boxesOf(model, size), size));
+    if (back) setView(back.view);
+    else if (refit || vaultFilter) setView(fitCamera(abs, boxesOf(model, size), size));
+    restore.current = null;
     if (selected && !model.nodes.some((n) => n.key === selected)) setSelected(null);
     requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); markRoute(); }));
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, size?.width, size?.height]);
+
+  // Slice VG (FR-NAV-03 AC-24): what Back shows again; `at` is the change count when this answer arrived (R273).
+  const resultAt = useMemo(() => vaultChanges(), [result]);
+  useEffect(() => {
+    if (!vault || !result || !size || !shown.current) return;
+    keepVault(keepScope, { result, view, filters: JSON.stringify([hiddenTypes, sizeByLinks, depth]), at: resultAt, positions, sizeKey: `${size.width}x${size.height}` });
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vault, result, view, positions, size?.width, size?.height, keepScope, resultAt]);
 
   // §14.1: the camera hooks.
   const firstCamera = (): View | null => (model && size && positions.size ? fitCamera(absolute(positions, size), boxesOf(model, size), size) : null);
@@ -216,7 +242,10 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   }, [selected, sheetHeight]);
 
   // ------------------------------------------------------------------ view state (§6.1, D-3013)
-  const write = (patch: Partial<GraphViewStateDto>) => p.onView(nextGraphState(p.view as Record<string, unknown> | undefined, patch));
+  // Slice VG (§24.6, FR-STO-07 AC-23): `graph.vault` holds both settings, never a depth.
+  const write = (patch: Partial<GraphViewStateDto>) => p.onView(vault
+    ? { hiddenTypes: patch.hiddenTypes ?? hiddenTypes, sizeByLinks: patch.sizeByLinks ?? sizeByLinks }
+    : nextGraphState(p.view as Record<string, unknown> | undefined, patch));
   const setDepth = (d: 1 | 2 | 3) => { if (d !== depth) write({ depth: d }); };
   const known = (result?.typeCounts ?? []).map(([k]) => k);
   const unknown = unknownHidden(hiddenTypes, known);
@@ -226,16 +255,17 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   // ------------------------------------------------------------------ what to show
   const centre = result?.nodes.find((n) => n.depth === 0) ?? null;
   const title = centre ? displayTitle(centre) : centrePath.split('/').pop()!.replace(/\.md$/i, '');
-  const noLinks = !!result && result.unfiltered <= 1;
-  const allHidden = !!result && !noLinks && result.total <= 1;
+  const noLinks = !!result && (vault ? result.unfiltered === 0 : result.unfiltered <= 1);
+  const allHidden = !!result && !noLinks && (vault ? result.total === 0 : result.total <= 1);
   const deleted = !!failure;
   const controlsOff = deleted || noLinks;
-  const canvasName = noLinks ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
+  const canvasName = vault ? t('graphVault.canvas', { count: result?.nodes.length ?? 0 }, fmt) : noLinks ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
   const selNode = model?.nodes.find((n) => n.key === selected) ?? null;
   const zoomBy = (f: number) => setView((v) => (size ? zoomStep(v, f, size) : v));
   const fit = () => { const v = firstCamera(); if (v) setView(v); };
   const open = () => { if (selNode) p.nav.open(selNode); };
-  const recentre = () => { if (selNode && !selNode.centre && selNode.node.path) { focusCentreNext = true; p.nav.centre(selNode.node.path); } };
+  const recentre = () => { if (selNode && !selNode.centre && selNode.node.path) {
+    if (vault) { p.nav.centre(selNode.node.path); return; } focusCentreNext = true; p.nav.centre(selNode.node.path); } };
   useEffect(() => {
     if (!focusCentre.current || !model?.centre || !positions.size) return;
     const el = elementOf(model.centre);
@@ -248,7 +278,9 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const count = result ? (result.truncated ? t('graph.countTruncated', { shown: result.nodes.length, count: result.total }, fmt) : t('graph.count', { count: result.nodes.length }, fmt)) : '';
   // The tab's count line (§5.5): `<n> objects` (or `<shown> of <n> objects`), then ` · <k> hidden`.
   const tabCount = result && !deleted ? (result.hidden > 0 ? t('phone.graph.tabCount', { count, hidden: t('graph.hidden', { count: result.hidden }, fmt) }) : count) : '';
-  const subtitle = result && !deleted ? (result.hidden > 0
+  // Slice VG (D-3365): `<n> objects · <m> links` of the whole vault, then ` · <k> hidden`.
+  const vaultLine = result ? `${t('graphVault.count', { count: result.unfiltered }, fmt)} · ${t('graphVault.links', { count: result.linksUnfiltered ?? result.edges.length }, fmt)}${result.hidden > 0 ? ` · ${t('graph.hidden', { count: result.hidden }, fmt)}` : ''}` : null;
+  const subtitle = vault ? vaultLine : result && !deleted ? (result.hidden > 0
     ? t('phone.graph.subtitleHidden', { title, count, hidden: t('graph.hidden', { count: result.hidden }, fmt) })
     : t('phone.graph.subtitle', { title, count })) : null;
 
@@ -267,7 +299,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
     if (id === 'phone.graph.sizeByLinks') { if (!controlsOff) write({ sizeByLinks: !sizeByLinks }); return true; }
     if (id === 'phone.graph.showAllTypes') { if (allHidden) write({ hiddenTypes: unknown }); return true; }
     if (id === 'phone.graph.open') { open(); return true; }
-    if (/^graph\.depth[123]$/.test(id)) { if (!controlsOff) setDepth(Number(id.slice(-1)) as 1 | 2 | 3); return true; }
+    if (/^graph\.depth[123]$/.test(id)) { if (!controlsOff && !vault) setDepth(Number(id.slice(-1)) as 1 | 2 | 3); return true; }
     if (id === 'graph.recenter') { recentre(); return true; }
     return false;
   };
@@ -291,6 +323,9 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
           <button type="button" className="button phone-graph-full" data-command="phone.graph.fullScreen" aria-label={t('phone.graph.fullScreenName')}
             onClick={() => p.onFullScreen?.()}>{t('phone.graph.fullScreen')}</button>
         </div>
+      ) : vault ? (
+        // Slice VG (R274, board D1): no control row; `Filters` in the app bar.
+        statusSlot ? createPortal(filtersButton('button phone-graph-filters-btn', filtersBtn, true), statusSlot) : filtersButton('button phone-graph-filters-btn', filtersBtn, true)
       ) : (
         <div className="phone-graph-controls">
           <DepthGroup depth={depth} disabled={controlsOff} onDepth={setDepth} />
@@ -313,17 +348,17 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
           </div>
         )}
         {size && !deleted && !broken && model && (
-          <GraphCanvas model={model} positions={positions} size={size} view={view} onView={setView} input="touch"
+          <GraphCanvas markUnlinked={!vault} model={model} positions={positions} size={size} view={view} onView={setView} input="touch"
             svgAttrs={layoutAttrs(laidInfo)}
-            nodeName={(n) => phoneNodeName(n.node)} nodeRole="button"
+            nodeName={(n) => phoneNodeName(n.node, vault)} nodeRole="button"
             selected={selected} hovered={null} onHover={() => {}} entering={entering} contentRef={content} name={canvasName}
             onNodeClick={(n) => select(n.key, true)} onOpen={() => {}} onEmpty={() => {}} />
         )}
         {loading && <div role="status" className="graph-loading">{t('graph.loading')}</div>}
-        {noLinks && !deleted && <p className="graph-state">{t('graph.noLinks')}</p>}
+        {noLinks && !deleted && <p role={vault ? 'status' : undefined} className="graph-state">{t(vault ? 'graphVault.empty' : 'graph.noLinks')}</p>}
         {allHidden && !deleted && (
           <div className="graph-state">
-            <p>{t('graph.allHidden.types', { count: result!.hidden }, fmt)}</p>
+            <p>{vault ? t('graphVault.allHidden', { count: result!.unfiltered }, fmt) : t('graph.allHidden.types', { count: result!.hidden }, fmt)}</p>
             <button type="button" data-command="phone.graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>{t('graph.showAllTypes')}</button>
           </div>
         )}
@@ -334,11 +369,11 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
         </div>}
         {selNode && result && !deleted && (
           <GraphSheet key={selNode.key} node={selNode} result={result} focusSeq={focusSeq} boxRef={sheetRef} onHeight={setSheetHeight}
-            onOpen={open} onCentre={recentre} onClose={closeSheet} />
+            onOpen={open} onCentre={recentre} onClose={closeSheet} vault={vault} />
         )}
       </div>
       {!tab && filtersOpen && (
-        <GraphFiltersSheet depth={depth} onDepth={setDepth} disabled={controlsOff}
+        <GraphFiltersSheet depth={vault ? null : depth} onDepth={setDepth} disabled={controlsOff}
           filters={{ typeCounts: typeRows, hiddenTypes, sizeByLinks, disabled: controlsOff, onType: setType, onAll: setAll, onSize: (on) => write({ sizeByLinks: on }) }}
           onClose={() => setFiltersOpen(false)} />
       )}

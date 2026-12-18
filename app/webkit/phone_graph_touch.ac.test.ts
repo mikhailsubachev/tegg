@@ -144,16 +144,28 @@ test('fr_grp_01_ac63_pan_and_zoom_by_touch', async ({ page }) => {
     assert.equal(await visualScale(page), 1, 'after a pinch visualViewport.scale is 1');
   }
   assert.deepEqual(await uiStateWrites(core, from), [], 'the zoom and the pan are never written to ui-state.json');
-  // at 250 % more labels are shown than at 100 %
+  // D-3363 (graph-vault.md R270, android-graph.md AC-63 last bullet; AC-Test-Change approved by the owner): in dot mode
+  // at rest no more labels are shown at 250 % than at 100 % (only the centre's, D-3356); in tile mode no fewer.
   await (await must(zoomButton(page, 'Fit to screen'), 'Fit to screen')).click();
   await sleep(200);
-  const shown = () => canvasBox(page).locator('[data-graph-label][data-label-shown="true"]').count();
-  const at1 = await shown();
+  if ((await selection(page)).selected.length) {
+    const pt = await emptyPoint(page);
+    assert.ok(pt, 'setup: an empty spot to clear the selection');
+    await tapAt(page, pt!.x, pt!.y);
+    await eventually(() => selection(page), (x) => x.selected.length === 0, 2000);
+  }
+  const shownKeys = () => canvasBox(page).locator('[data-graph-label][data-label-shown="true"]').evaluateAll((ls) => ls.map((l) => {
+    const g = l.closest('[data-graph-node]');
+    return (g?.getAttribute('data-path') ?? `tag:${g?.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
+  }).sort());
+  const at1 = await shownKeys();
   const all = await canvasBox(page).locator('[data-graph-label]').count();
   await zoomTimes(page, 'Zoom in', 5);
-  // D-2937 BP-19: when every label shows at 100 % already (GP's room, D-2912), a higher zoom shows no fewer.
-  if (at1 === all) assert.ok((await shown()) >= at1, `no fewer labels at a higher zoom, all ${all} shown at 100 % (${at1} → ${await shown()})`);
-  else assert.ok((await shown()) > at1, `more labels at a higher zoom (${at1} → ${await shown()})`);
+  const at250 = await shownKeys();
+  if (all > 14) {
+    assert.deepEqual(at1, [nfc(P.plan)], `dot mode at rest at 100 %: only the centre's label (${JSON.stringify(at1)})`);
+    assert.deepEqual(at250, [nfc(P.plan)], `dot mode at rest at 250 %: no more labels than at 100 % (${JSON.stringify(at250)})`);
+  } else assert.ok(at250.length >= at1.length, `tile mode: no fewer labels at a higher zoom (${at1.length} → ${at250.length})`);
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-64

@@ -13,9 +13,10 @@ import {
   CUT, P, VAULT_PATH, banner, canvas, checked, click, clickEmpty, clickNode, closestGap, depthBtn, drawn, drawnEdges,
   edgeInfos, eventually, closeFilters, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants,
   labelOf, main, markBox, markBoxes, must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, pauseClock, pointAt,
-  presetsText, presetsVault, ringAnimations, ringCentre, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3,
+  fitBtn, presetsText, presetsVault, ringAnimations, ringCentre, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3,
   uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, lastGraphResult, layoutInPage, layoutSizeOf, type MarkBox,
 } from './graph-helpers';
+import { nextFrame, r270Check } from './graph-labels-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
 import { hubFiles } from '../../tests/fixtures/vaults/graph/make-hub.mjs';
@@ -174,41 +175,49 @@ async function invariantsAtZooms(page: Page, what: string) {
     assert.deepEqual(labelInvariants(ls, [centre!.k]), [], `${what} after zoom ${step || 'none'}: invariants 2 and 3`);
   }
 }
+/** D-3363 (graph-vault.md R270; AC-Test-Change approved by the owner): in dot mode at rest only the centre's label is
+ *  shown at every zoom, R270's invariants (i)…(iv) hold and the centre keeps rank 1. */
+async function restAtZooms(page: Page, centre: string, what: string) {
+  for (const step of ['', 'out', 'out', 'in', 'in', 'in', 'in', 'in']) {
+    if (step) await click(step === 'in' ? zoomIn(page) : zoomOut(page), `zoom ${step}`).catch(() => {});
+    await sleep(120);
+    const ls = await graphLabels(page);
+    assert.deepEqual([ls.find((l) => l.k === nfc(centre))?.rank, ls.find((l) => l.k === nfc(centre))?.shown], [1, 'true'], `${what} ${step}: the centre's label is shown with rank 1`);
+    assert.deepEqual(await r270Check(page, { centre }), [], `${what} after zoom ${step || 'none'}: R270 at rest`);
+  }
+}
 
 test('fr_grp_05_ac10_labels_by_priority_never_overlap', async ({ page }) => {
   await openGraph(page, P.plan, FX);
   await marksDrawn(page, 10);
   await invariantsAtZooms(page, 'Plán d1');
   await depth(page, 2, 21);
-  await invariantsAtZooms(page, 'Plán d2');
+  await restAtZooms(page, P.plan, 'Plán d2');
   await depth(page, 3, 23);
-  await invariantsAtZooms(page, 'Plán d3');
+  await restAtZooms(page, P.plan, 'Plán d3');
 });
 
 test('fr_grp_05_ac10_labels_by_priority_never_overlap_hub', async ({ page, browser }) => {
   await hubAt(page, P.rozcestnik, 1);
   await waitDrawn(page, 41, 6000);
-  await invariantsAtZooms(page, 'Rozcestník d1');
+  await restAtZooms(page, P.rozcestnik, 'Rozcestník d1');
   const p2 = await browser.newPage();
   await hubAt(p2, P.rozcestnik, 2);
   await waitDrawn(p2, 161, 8000);
-  await invariantsAtZooms(p2, 'Rozcestník d2');
-  const shown = (await graphLabels(p2)).filter((l) => l.shown === 'true').length;
-  assert.ok(shown > 1, `(7) Rozcestník d2 shows more than the centre's label (${shown})`);
-  // (5) Hovering a node whose label is hidden shows it at once; leaving restores the set. The hidden label is picked at
-  // 100 % (D-2897, BP-6): the zoom steps above end at 195 %, where the hub's labels have room; three steps out return.
-  for (let i = 0; i < 3; i++) await click(zoomOut(p2), 'zoom out to 100 %');
-  await sleep(200);
-  // D-3155: without the filter column the canvas is wider, so every label may have room at 100 %: zoom out until one hasn't.
-  let hidden = (await graphLabels(p2)).find((l) => l.shown === 'false');
-  for (let i = 0; i < 4 && !hidden; i++) { await click(zoomOut(p2), 'zoom out'); await sleep(200); hidden = (await graphLabels(p2)).find((l) => l.shown === 'false'); }
-  assert.ok(hidden, 'setup: a hidden label at depth 2');
-  const before = (await graphLabels(p2)).filter((l) => l.shown === 'true').map((l) => l.k).sort();
-  await pointAt(p2, hidden!.k);
-  assert.equal((await eventually(() => labelOf(p2, hidden!.k), (l) => l?.shown === 'true', 200))?.shown, 'true', '(5) the hovered label is shown at once');
-  assert.deepEqual(labelInvariants(await graphLabels(p2), [nfc(P.rozcestnik), hidden!.k]), [], '(5) invariants with the hovered label always shown');
+  await restAtZooms(p2, P.rozcestnik, 'Rozcestník d2');
+  assert.deepEqual((await graphLabels(p2)).filter((l) => l.shown === 'true').map((l) => l.k), [nfc(P.rozcestnik)], '(7) Rozcestník d2 at rest: only the centre\'s label');
+  // (5) Hovering a node (its label hidden at rest) shows it within one frame; leaving leaves only the centre's.
+  const spoke = 'Pages/Hub/Paprsek 01.md';
+  assert.equal((await graphLabels(p2)).find((l) => l.k === nfc(spoke))?.shown, 'false', 'setup: Paprsek 01\'s label hidden at rest');
+  // D-3377: back to the whole drawing first; zoomed in, Paprsek 01 is above the window and can't be hovered.
+  await click(fitBtn(p2), 'Fit');
+  await sleep(300);
+  await pointAt(p2, spoke);
+  await nextFrame(p2);
+  assert.equal((await graphLabels(p2)).find((l) => l.k === nfc(spoke))?.shown, 'true', '(5) the hovered label is shown within one frame');
+  assert.deepEqual(await r270Check(p2, { centre: P.rozcestnik, pointed: spoke }), [], '(5) R270 with the hovered label always shown');
   await p2.mouse.move(3, 3);
-  assert.deepEqual(await eventually(async () => (await graphLabels(p2)).filter((l) => l.shown === 'true').map((l) => l.k).sort(), (s) => JSON.stringify(s) === JSON.stringify(before), 1000), before, '(5) leaving restores the set');
+  assert.deepEqual(await eventually(async () => (await graphLabels(p2)).filter((l) => l.shown === 'true').map((l) => l.k).sort(), (s) => s.length === 1, 1000), [nfc(P.rozcestnik)], '(5) leaving: only the centre\'s label');
   await p2.close();
 });
 
@@ -220,7 +229,10 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap_selection', async ({ page 
   // Slice GL (R260, D-2984; AC-Test-Change approved by the owner): tag labels take ranks; invariants include them.
   assert.deepEqual([P.plan, P.rozpocet, P.zapis, 'tag:účty', P.jana, P.vydaje, 'tag:finance'].map((k) => ls.find((l) => l.k === nfc(k))?.rank), [1, 2, 3, 4, 5, 6, 7],
     '(6) d2: Plán 1, Rozpočet 2, Zápis 3, #účty 4, Jana 5, Výdaje 6, #finance 7');
-  assert.deepEqual(labelInvariants(ls, [nfc(P.plan)]), [], '(6) invariants with a selection');
+  // D-3363 (R270; AC-Test-Change approved by the owner): the checks run over Rozpočet's candidates.
+  await page.mouse.move(3, 3);
+  await sleep(150);
+  assert.deepEqual(await r270Check(page, { centre: P.plan, selected: P.rozpocet }), [], '(6) R270 with Rozpočet selected');
   await depth(page, 1, 10);
   await clickNode(page, P.rozpocet);
   const l1 = await eventually(() => graphLabels(page), (x) => x.find((l) => l.k === nfc(P.zapis))?.rank === 3, 1500);
@@ -383,13 +395,13 @@ test('fr_grp_01_ac53_cap_banner_without_hidden_labels', async ({ page, browser }
   assert.ok(text.includes('Showing 1,000 of 1,361 · most connected first'), `the line: ${text}`);
   assert.ok(!/labels? hidden/i.test(text), `the banner says nothing about labels: ${text}`);
   for (const name of ['Depth 2 · 161', 'Filter types…']) await must(main(page).getByRole('button', { name, exact: true }), `banner button ${name}`);
-  assert.deepEqual(labelInvariants(await graphLabels(page), [nfc(P.rozcestnik)]), [], 'labels follow R243');
+  // D-3363 (R270; AC-Test-Change approved by the owner): labels follow R270, only the centre's at rest.
+  assert.deepEqual(await r270Check(page, { centre: P.rozcestnik }), [], 'labels follow R270 (only the centre\'s at rest)');
   const p2 = await browser.newPage();
   await hubAt(p2, P.siroky, 1);
   await waitDrawn(p2, 161, 8000);
   assert.equal(await seen(banner(p2), 300), false, 'Široký d1: no banner');
-  const ls = await graphLabels(p2);
-  assert.deepEqual(labelInvariants(ls, [nfc(P.siroky)]), [], 'Široký d1: labels follow R243');
+  assert.deepEqual(await r270Check(p2, { centre: P.siroky }), [], 'Široký d1: labels follow R270 (only the centre\'s at rest)');
   await p2.close();
 });
 

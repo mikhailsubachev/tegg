@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
-use tegg_core::{AmongRequest, AmongResult, EdgeKind, GraphEdge, GraphError, GraphRequest, GraphResult, NodeId};
+use tegg_core::{AmongRequest, AmongResult, EdgeKind, GraphEdge, GraphError, GraphRequest, GraphResult, NodeId, VaultRequest};
 
 use crate::{core, err, AppState, IpcError};
 
@@ -70,6 +70,9 @@ pub struct GraphResultDto {
     pub type_counts: Vec<(String, u32)>,
     /// D-999: the filtered total at each depth from 1 to the requested one.
     pub depth_totals: Vec<u32>,
+    /// Slice VG (v1-graph §24.2, D-3365): `graph_vault` only, the vault's links with no filter.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub links_unfiltered: Option<u32>,
 }
 
 /// Slice GR-2 (v1-views part six §55.2): `graph_among`'s request, the view's results in the view's order.
@@ -160,6 +163,7 @@ fn result_out(r: GraphResult) -> GraphResultDto {
         truncated: r.truncated,
         type_counts: r.type_counts.into_iter().map(|(k, n)| (k, n as u32)).collect(),
         depth_totals: r.depth_totals.into_iter().map(|n| n as u32).collect(),
+        links_unfiltered: None,
     }
 }
 fn graph_err(e: GraphError) -> IpcError {
@@ -185,6 +189,25 @@ pub async fn graph_neighbourhood(window: tauri::Window, state: State<'_, AppStat
         ..Default::default()
     };
     core.graph_neighbourhood(window.label(), &r).map(result_out).map_err(graph_err)
+}
+
+/// Slice VG (v1-graph §24.2): the request of `graph_vault`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphVaultRequestDto {
+    pub hidden_types: Vec<String>,
+}
+
+/// Slice VG (v1-graph §24.1, §24.2; D-3352, D-3359): every object of the vault and its links, read-only, no recency;
+/// Mac and Android. It shares the window's slot with `graph_neighbourhood`.
+#[tauri::command]
+pub async fn graph_vault(window: tauri::Window, state: State<'_, AppState>, req: GraphVaultRequestDto) -> Result<GraphResultDto, IpcError> {
+    let core = core(&state)?;
+    let r = VaultRequest { hidden_types: req.hidden_types, ..Default::default() };
+    let (r, links) = core.graph_vault_counted(window.label(), r).map_err(graph_err)?;
+    let mut out = result_out(r);
+    out.links_unfiltered = Some(links as u32);
+    Ok(out)
 }
 
 /// Slice GR-2 (v1-views part six §53, §55.1): the edges among a view's results. Read-only, no recency; a new call from

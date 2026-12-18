@@ -11,8 +11,9 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { colourLeaks } from './read-helpers';
+import { r270Check } from './graph-labels-helpers';
 import { FRAME, SMALL } from './phone-helpers';
-import { graphLabels, labelInvariants, lastGraphResult, layoutInPage, tagLabel, tagMark, tokenColour, type FakeCoreHandle } from './graph-helpers';
+import { graphLabels, lastGraphResult, layoutInPage, tagLabel, tagMark, tokenColour, type FakeCoreHandle } from './graph-helpers';
 import {
   P, camera, canvasBox, centreOf, eventually, flat, layoutPositions, markRect, nfc, nodeNames, openPhoneGraph,
   previewSheet, selection, sleep, tapAt, tapNode, waitNodes, type GraphPhoneHandle,
@@ -93,7 +94,8 @@ for (const size of [FRAME, SMALL]) {
     const got = [P.zapis, 'tag:účty', P.jana, P.vydaje, 'tag:finance'].map(rank);
     if (JSON.stringify(got) !== '[3,4,5,6,7]') bad.push(`(2) d2, Rozpočet selected: Zápis 3, #účty 4, Jana 5, Výdaje 6, #finance 7 (got ${JSON.stringify(got)})`);
     if (ls.filter((l) => l.k.startsWith('tag:')).length !== 5) bad.push('(2) every tag node has a label');
-    bad.push(...labelInvariants(ls, [nfc(P.plan)]).filter((x) => !/always-shown/.test(x)).map((x) => `(2) ${x}`));
+    // D-3363 (graph-vault.md R270; AC-Test-Change approved by the owner): R270's invariants with Rozpočet selected.
+    bad.push(...(await r270Check(page, { centre: P.plan, selected: P.rozpocet }, canvasBox(page))).filter((x) => !/always-shown/.test(x)).map((x) => `(2) ${x}`));
     bad.push(...(await layoutProblems(page, core, `${tag} d2`)));
     await page.close();
     assert.deepEqual(bad, [] as string[], `FR-GRP-08 AC-11 at ${tag}: tags as tiles and dots with a coloured #name on the phone (R260; D-2981)`);

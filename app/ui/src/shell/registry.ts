@@ -61,6 +61,8 @@ export const ROUTES: RouteDef[] = [
   // D-520 (ms5-tasks §12.2): an unsaved new object; becomes `note/<path>` on its first write.
   { id: 'new/<type>', name: 'route.new', purpose: 'purpose.new', status: { built: true, due: { milestone: 'MS5' } }, reqs: ['FR-TYP-09', 'FR-EDT-01'], design: 'Main' },
   // G1 (graph.md R109, D-914): the local graph's full view.
+  // Slice VG (v1-graph §24.3, D-3350): the graph of the vault, no object.
+  { id: 'graph', name: 'route.graphVault', purpose: 'purpose.graphVault', status: { built: true }, reqs: ['FR-GRP-04'], design: 'GraphVault' },
   { id: 'graph/<path>', name: 'route.graph', purpose: 'purpose.graph', status: { built: true, due: { milestone: 'v1.0' } }, reqs: ['FR-GRP-01…08'], design: 'Graph' },
   { id: 'trash', name: 'route.trash', purpose: 'purpose.trash', status: { built: true, due: { milestone: 'MS6' } }, reqs: ['FR-HIS-01', 'FR-HIS-02'], design: null }, // built in 6A (R75)
   // Slice I2 (import-capacities.md R154, D-1531): `import` is a window opened by `import.open`, not a route.

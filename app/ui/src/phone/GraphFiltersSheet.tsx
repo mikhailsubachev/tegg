@@ -19,7 +19,8 @@ export function DepthGroup(p: { depth: 1 | 2 | 3; disabled: boolean; onDepth: (d
 }
 
 export type GraphFiltersSheetProps = {
-  depth: 1 | 2 | 3;
+  /** `null`: the vault graph's sheet, without `Depth` (slice VG, R274). */
+  depth: 1 | 2 | 3 | null;
   onDepth: (d: 1 | 2 | 3) => void;
   disabled: boolean;
   filters: Omit<FilterProps, 'variant' | 'commandPrefix'>;
@@ -28,14 +29,14 @@ export type GraphFiltersSheetProps = {
 
 export function GraphFiltersSheet(p: GraphFiltersSheetProps) {
   return (
-    <Sheet title={t('graph.panel.filters')} onClose={p.onClose}>
+    <Sheet title={t(p.depth === null ? 'graph.filtersButton' : 'graph.panel.filters')} onClose={p.onClose}>
       <div className="phone-graph-filters">
         {/* board MobileGraph G5 (D-3036 BP-14): a `Depth` label on the left, the segment on the right. */}
-        <div className="phone-graph-depth-row">
+        {p.depth !== null && <div className="phone-graph-depth-row">
           {/* The group carries the name (RA28); the visible label isn't read twice. */}
           <span className="phone-graph-depth-label" aria-hidden="true">{t('graph.depth')}</span>
           <DepthGroup depth={p.depth} disabled={p.disabled} onDepth={p.onDepth} />
-        </div>
+        </div>}
         <GraphFilters {...p.filters} commandPrefix="phone.graph" />
       </div>
     </Sheet>

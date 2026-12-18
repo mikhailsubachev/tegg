@@ -81,6 +81,7 @@
     "allow-jobs-ready",
     "allow-job-plan",
     "allow-graph-neighbourhood",
+    "allow-graph-vault",
     "allow-pins-get",
     "allow-pins-apply",
     "allow-index-related",

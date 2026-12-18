@@ -5,7 +5,9 @@ import { typeNameOf } from '../links/icons';
 import { displayTitle } from '../graph/graphModel';
 import type { GraphNodeDto } from '../graph/types';
 
-export function phoneNodeName(node: GraphNodeDto): string {
+export function phoneNodeName(node: GraphNodeDto, vault = false): string {
+  // Slice VG (R275): the vault graph has no depths, so no depth part.
+  if (vault) return t('phone.graph.vaultNodeName', { title: displayTitle(node), type: typeNameOf(node.typeKey), connections: t('graph.connectionsCount', { count: node.degree }) });
   return t('phone.graph.nodeName', {
     title: displayTitle(node),
     type: typeNameOf(node.typeKey),

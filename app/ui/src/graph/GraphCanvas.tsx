@@ -12,7 +12,7 @@ import { t } from '../i18n/catalog';
 import { chipIcon, chipTypes, typeNameOf } from '../links/icons';
 import { Icon } from '../shell/Icon';
 import { displayTitle, typeColour, sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
-import { labelPlan, labelRanks, labelText, tieOrder, LABEL, type Rect } from './labels';
+import { labelCandidates, labelPlan, labelRanks, labelText, tieOrder, LABEL, type Rect } from './labels';
 import type { Point } from './layout';
 import { footprint, textWidth } from './room';
 import { CENTRE_RING, DIM_OPACITY, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlightSets, hoverRing, markBox, markPaint } from './marks';
@@ -133,6 +133,8 @@ export type CanvasProps = {
   input?: 'mouse' | 'touch';
   /** Each node's accessible name (default `graph.a11y.name`). */
   nodeName?: (n: ModelNode) => string;
+  /** Slice VG (D-3353): false in the vault graph, where an object with no link gets no mark of its own. */
+  markUnlinked?: boolean;
   /** Each node's role (default `img`; the phone's `button`, D-3032). */
   nodeRole?: 'img' | 'button';
 };
@@ -174,11 +176,11 @@ export function GraphCanvas(p: CanvasProps) {
   // every edge is a spoke (stroke-opacity 0.5, D-2868), and a node with no edge carries `data-unlinked` (D-2867).
   const centreless = model.centre === null;
   const linked = useMemo(() => {
-    if (!centreless) return null;
+    if (!centreless || p.markUnlinked === false) return null;
     const out = new Set<string>();
     for (const e of model.edges) { out.add(sortKey(e.a)); out.add(sortKey(e.b)); }
     return out;
-  }, [model, centreless]);
+  }, [model, centreless, p.markUnlinked]);
   const tx = size.width / 2 + view.panX, ty = size.height / 2 + view.panY;
   const zoom = view.zoom > 0 ? view.zoom : 1;
   // Without a keyboard map (`onKey`) the canvas draws no focus ring and no tab stop (v1-graph §16 seams).
@@ -202,14 +204,16 @@ export function GraphCanvas(p: CanvasProps) {
       items.push({ key, rank: Number(l.getAttribute('data-label-rank')), box: { left: r.left, top: r.top, right: r.right, bottom: r.bottom } });
     }
     const always = [model.centre, pointed].filter((k): k is NodeKey => k !== null);
-    const shown = labelPlan(items, always);
+    // Slice VG (§25, D-3354): in dot mode only the centre and the shown node's neighbourhood are candidates.
+    const cand = labelCandidates(model, { centre: model.centre, selected: p.selected, pointed });
+    const shown = labelPlan(cand ? items.filter((it) => cand.has(it.key)) : items, always);
     for (const [k, l] of els) {
       const on = shown.has(k);
       if (l.getAttribute('data-label-shown') !== String(on)) l.setAttribute('data-label-shown', String(on));
       l.style.visibility = on ? '' : 'hidden';
     }
   // A pan moves every box alike, so it keeps the plan (slice GT: 1,000 names aren't measured at each step of a drag).
-  }, [model, positions, view.zoom, ranks, pointed, scale]);
+  }, [model, positions, view.zoom, ranks, pointed, scale, p.selected]);
 
   const depthOf = (id: Parameters<typeof sortKey>[0]) => bySort.get(sortKey(id))?.node.depth ?? 99;
   return (

@@ -629,6 +629,109 @@ impl GraphData {
     }
 }
 
+/// Slice VG (v1-graph §24.1; D-3352, D-3359): `graph_vault`, every node of the vault. Construct with
+/// `..Default::default()` so the test-hook field stays optional.
+#[derive(Debug, Clone, Default)]
+pub struct VaultRequest {
+    /// As `GraphRequest.hidden_types`: type keys, `tag` for tag nodes; unknown keys ignored (D-977).
+    pub hidden_types: Vec<String>,
+    /// As `GraphRequest.type_order` (D-994), filled by the core.
+    pub type_order: Vec<String>,
+    /// Called with 1 after the nodes are chosen, 2 after the edges (L4 cancellation).
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub pause: Option<PauseHook>,
+}
+
+impl GraphData {
+    /// v1-graph §24.1 (D-3365): the vault's links with no filter, one per pair, the number the phone's subtitle shows.
+    pub fn vault_links(&self) -> usize {
+        let mut n = 0usize;
+        for (a, bs) in &self.adj {
+            for b in bs {
+                if a.sort_key() < b.sort_key() && self.nodes.contains_key(b) && !self.ways(a, b).is_empty() {
+                    n += 1;
+                }
+            }
+        }
+        n
+    }
+
+    /// §24.1: every object and tag node (templates and `.trash/` are never indexed), the hidden types left out, no cap;
+    /// every node at depth 1, by vault-wide degree descending, then sort key; one edge per pair.
+    pub fn vault(&self, req: &VaultRequest, cancel: &CancelFlag) -> Result<GraphResult, GraphError> {
+        let types: HashSet<String> = req.hidden_types.iter().map(|t| nfc(t)).collect();
+        let mut all: Vec<&NodeId> = self.nodes.keys().collect();
+        all.sort_by(|a, b| self.degree(b).cmp(&self.degree(a)).then_with(|| a.sort_key().cmp(&b.sort_key())));
+        let mut kept: Vec<&NodeId> = Vec::with_capacity(all.len());
+        for (i, id) in all.iter().enumerate() {
+            if i % 256 == 255 && cancel.load(Ordering::SeqCst) {
+                return Err(GraphError::Cancelled);
+            }
+            if !types.contains(&self.nodes[*id].type_key) {
+                kept.push(id);
+            }
+        }
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(h) = &req.pause {
+            (h.0)(1);
+        }
+        if cancel.load(Ordering::SeqCst) {
+            return Err(GraphError::Cancelled);
+        }
+        let kept_set: HashSet<&NodeId> = kept.iter().copied().collect();
+        let nodes: Vec<GraphNode> = kept
+            .iter()
+            .map(|id| {
+                let i = &self.nodes[*id];
+                GraphNode {
+                    id: (*id).clone(),
+                    object_id: i.object_id.clone(),
+                    path: i.path.clone(),
+                    title: i.title.clone(),
+                    type_key: i.type_key.clone(),
+                    depth: 1,
+                    degree: self.degree(id),
+                    tag_key: i.tag_key.clone(),
+                    color: i.color.clone(),
+                }
+            })
+            .collect();
+        let mut edges: Vec<GraphEdge> = Vec::new();
+        let mut rows = 0usize;
+        for a in &kept {
+            for b in self.adj.get(*a).map_or(&[][..], Vec::as_slice) {
+                rows += 1;
+                if rows % 256 == 0 && cancel.load(Ordering::SeqCst) {
+                    return Err(GraphError::Cancelled);
+                }
+                if !kept_set.contains(b) || a.sort_key() >= b.sort_key() {
+                    continue;
+                }
+                let ways = self.ways(a, b);
+                let Some(style) = ways.iter().map(|w| w.kind).min_by_key(|k| k.strength()) else { continue };
+                edges.push(GraphEdge { a: (*a).clone(), b: b.clone(), ways: ways.to_vec(), style });
+            }
+        }
+        edges.sort_by(|x, y| (x.a.sort_key(), x.b.sort_key()).cmp(&(y.a.sort_key(), y.b.sort_key())));
+        #[cfg(any(test, feature = "test-hooks"))]
+        if let Some(h) = &req.pause {
+            (h.0)(2);
+        }
+        if cancel.load(Ordering::SeqCst) {
+            return Err(GraphError::Cancelled);
+        }
+        let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+        for info in self.nodes.values() {
+            *counts.entry(info.type_key.clone()).or_default() += 1;
+        }
+        let mut type_counts: Vec<(String, usize)> = req.type_order.iter().map(|k| (k.clone(), counts.remove(k).unwrap_or(0))).collect();
+        type_counts.extend(counts);
+        let total = nodes.len();
+        let unfiltered = self.nodes.len();
+        Ok(GraphResult { nodes, edges, total, unfiltered, hidden: unfiltered - total, truncated: false, type_counts, depth_totals: vec![total] })
+    }
+}
+
 impl Index {
     /// The vault-wide graph, derived on first use after a change (module comment).
     pub fn graph_data(&self) -> Arc<GraphData> {
@@ -648,6 +751,11 @@ impl Index {
     /// v1-views part six §53: D-2845's `graph_among(paths, cap)`.
     pub fn graph_among(&self, req: &AmongRequest, cancel: &CancelFlag) -> Result<AmongResult, GraphError> {
         self.graph_data().among(req, cancel)
+    }
+
+    /// v1-graph §24.1 (slice VG): the graph of the vault.
+    pub fn graph_vault(&self, req: &VaultRequest, cancel: &CancelFlag) -> Result<GraphResult, GraphError> {
+        self.graph_data().vault(req, cancel)
     }
 
     /// Vault-wide degree of one object (D-975); the same number as `GraphNode.degree`.

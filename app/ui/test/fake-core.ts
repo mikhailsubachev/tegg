@@ -622,6 +622,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     'tag_objects', 'index_tagged_objects', 'tag_usage', 'tag_new_path', 'job_plan', 'backup_reveal', // 4D-lite (ms4-tags §3, §4.4, §5.2): read-only
     'graph_neighbourhood', // G1 (v1-graph §2): read-only, no recency
     'graph_among', // slice GR-2 (v1-views §55.1): read-only, no recency
+    'graph_vault', // slice VG (v1-graph §24.2): read-only, no recency
     'pins_get', // slice PIN (v1-pinned §2): read-only
     'index_related', // slice REL (v1-related §2, §6): read-only, no recency
     'queries_list', 'query_get', 'query_run', 'query_usages', // slice Q (v1-queries §2): read-only
@@ -2070,6 +2071,26 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       // D-2804 (#157): the walk in Node runs while the delay runs, so `graphDelay(ms)` is the answer's time, not ms plus a
       // round trip to Node that a loaded machine stretches past the UI's 300 ms loading threshold.
       const walk = w.__teggGraph('graph_neighbourhood', a ?? {}, state.vault.files, Object.keys(x.bin ?? {}));
+      if (ms > 0) {
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => { x.graphCancel = null; resolve(); }, ms);
+          x.graphCancel = () => { clearTimeout(timer); reject(err('Cancelled', 'fake: a newer graph request')); };
+        }).catch((e) => { void walk.catch(() => {}); throw e; });
+      }
+      const r = await walk;
+      if (r.error) throw r.error;
+      return r.result;
+    },
+    // Slice VG (v1-graph §24.1 (5), §24.2): the `graph_vault` twin in Node. It shares the window's in-flight slot with
+    // `graph_neighbourhood` (a new request of either kind cancels the waiting one); `graphDelay` / `graphNotReady` /
+    // `graphFail` as there.
+    graph_vault: async (a) => {
+      if (typeof x.graphCancel === 'function') { const c = x.graphCancel; x.graphCancel = null; c(); }
+      if (x.graphNotReady) throw err('NotReady', 'fake: the index is being built');
+      if (typeof x.graphFail === 'string') throw err(x.graphFail, 'fake: graphFail');
+      const ms = Number(x.graphDelayMs ?? 0);
+      if (!state.vault) throw err('NoVault', 'fake: no vault');
+      const walk = w.__teggGraph('graph_vault', a ?? {}, state.vault.files, Object.keys(x.bin ?? {}));
       if (ms > 0) {
         await new Promise<void>((resolve, reject) => {
           const timer = setTimeout(() => { x.graphCancel = null; resolve(); }, ms);

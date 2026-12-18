@@ -23,6 +23,8 @@ export type GraphSheetProps = {
   focusSeq: number;
   onOpen: () => void;
   onCentre: () => void;
+  /** Slice VG: the vault graph's sheet (`Local graph` instead of `Center graph here`). */
+  vault?: boolean;
   /** Back (or a layer close): the selection is cleared. */
   onClose: () => void;
   /** The sheet's element, for the zoom group and the lift (D-3019). */
@@ -104,7 +106,7 @@ export function GraphSheet(p: GraphSheetProps) {
   const centreOff = p.node.centre || !n.path;
   const openOff = m?.state === 'gone';
   return (
-    <aside ref={p.boxRef as React.RefObject<HTMLElement>} className="graph-sheet" aria-label={t('graph.preview.label')} data-graph-sheet="">
+    <aside ref={p.boxRef as React.RefObject<HTMLElement>} role="complementary" className="graph-sheet" aria-label={t('graph.preview.label')} data-graph-sheet="">
       <header className="graph-sheet-head">
         {m ? <HeaderIcon m={m} /> : <span className="preview-icon" aria-hidden="true" />}
         <div className="graph-sheet-titles">
@@ -118,8 +120,11 @@ export function GraphSheet(p: GraphSheetProps) {
         {m && <PreviewBody model={m} target={target} scrollToEmbedOf={null} scroller={body} />}
       </article>
       <footer className="graph-sheet-actions">
-        <button type="button" className="button" data-command="graph.recenter" aria-disabled={centreOff ? 'true' : undefined}
-          onClick={() => { if (!centreOff) p.onCentre(); }}>{t('graph.centerHere')}</button>
+        {p.vault
+          // Slice VG (R274, board D2): `Local graph` of the node; a virtual tag (no path) has none.
+          ? (n.path && <button type="button" className="button" data-command="graph.localGraph" onClick={() => p.onCentre()}>{t('graphVault.localGraph')}</button>)
+          : <button type="button" className="button" data-command="graph.recenter" aria-disabled={centreOff ? 'true' : undefined}
+            onClick={() => { if (!centreOff) p.onCentre(); }}>{t('graph.centerHere')}</button>}
         <button type="button" className="button primary" data-command="phone.graph.open" aria-disabled={openOff ? 'true' : undefined}
           onClick={() => { if (!openOff) p.onOpen(); }}>{t('preview.openShort')}</button>
       </footer>

@@ -20,7 +20,8 @@ import {
   viewCanvas, viewGraph, viewPanel, viewsVault, wallIn, writtenPaths, zoomBtn, type FakeCoreHandle, type ViewGraphProbe,
 } from './views-graph-helpers';
 import { axeContrast } from './read-helpers';
-import { edgeInfos, graphLabels, labelInvariants, markBoxes, positions } from './graph-helpers';
+import { edgeInfos, graphLabels, markBoxes, positions } from './graph-helpers';
+import { r270Check } from './graph-labels-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 const flat = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().normalize('NFC');
@@ -232,14 +233,24 @@ test('fr_qry_07_ac43_graph_display_uses_gr1_look', async ({ page }) => {
   const es = await edgeInfos(page, panel(page));
   assert.equal(es.length, 6, '(4) 6 edges');
   assert.ok(es.every((e) => e.width === 1 && e.strokeOpacity === 0.5 && e.markers === 0 && e.tier === 'spoke'), `(4) 1 px, stroke-opacity 0.5, no marker: ${JSON.stringify(es.map((e) => [e.width, e.strokeOpacity, e.markers, e.tier]))}`);
+  // D-3363 (graph-vault.md R270, FR-QRY-07 AC-49; AC-Test-Change approved by the owner): `All Books` (19 dots) shows no
+  // label at rest; the weight and cut checks move to a hovered Atlas.
   for (const z of ['50', '100', '250']) {
     void z;
     const ls = await graphLabels(page, panel(page));
-    assert.ok(ls.some((l) => l.shown === 'true'), '(5) at least one label');
-    assert.deepEqual(labelInvariants(ls, []), [], '(5) labels never overlap a mark or each other');
-    assert.ok(ls.filter((l) => l.shown === 'true').every((l) => l.weight === '500' && [...l.text].length <= 22), '(5) depth 1\'s style: 500, cut at 22');
+    assert.deepEqual(ls.filter((l) => l.shown === 'true').map((l) => l.k), [], '(5) All Books at rest: no label shown (R270)');
+    assert.deepEqual(await r270Check(page, { centre: null }, panel(page)), [], '(5) R270 at rest');
     await click(zoomBtn(panel(page), 'Zoom in'), 'Zoom in');
   }
+  const atlasMark = await must(viewCanvas(panel(page)).locator(`[data-graph-node][data-path="${ATLAS}"] [data-node-mark]`), 'Atlas\'s mark');
+  const ab = await atlasMark.first().boundingBox();
+  assert.ok(ab, 'Atlas\'s mark has a box');
+  await page.mouse.move(ab!.x + ab!.width / 2 - 2, ab!.y + ab!.height / 2);
+  await page.mouse.move(ab!.x + ab!.width / 2, ab!.y + ab!.height / 2);
+  const hov = await eventually(() => graphLabels(page, panel(page)), (x) => x.find((l) => l.k === nfc(ATLAS))?.shown === 'true', 1000);
+  assert.equal(hov.find((l) => l.k === nfc(ATLAS))?.shown, 'true', '(5) hovering Atlas shows its label');
+  assert.ok(hov.filter((l) => l.shown === 'true').every((l) => l.weight === '500' && [...l.text].length <= 22), '(5) depth 1\'s style on the shown labels: 500, cut at 22');
+  assert.deepEqual(await r270Check(page, { centre: null, pointed: ATLAS }, panel(page)), [], '(5) R270 with Atlas hovered');
   await viewCanvas(panel(page)).locator(`[data-graph-node][data-path="${ATLAS}"]`).click();
   const hi = await edgeInfos(page, panel(page));
   assert.equal(hi.filter((e) => e.highlighted === 'true').length, 5, '(6) Atlas\'s 5 edges highlighted');

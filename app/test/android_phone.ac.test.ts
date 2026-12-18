@@ -144,7 +144,8 @@ const FRAME_TABLE = [
 // Slice AND-3 (docs/contracts/android-edit.md §13.1, §20): `new/<type>` is offered (AC-Test-Change, D-2541).
 // Slice AND-5a (docs/contracts/android-graph.md §3, §18): `graph/<path>` is offered (AC-Test-Change, approved by the owner).
 // Slice AND-6 (android-note-tabs.md §7, AP-2451): `graph` (no path) is not offered (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
-const NOT_OFFERED_TABLE = ['home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles', 'graph'];
+const NOT_OFFERED_TABLE = ['home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles'];
+// Slice VG (D-3351, D-3373): `graph` is the vault graph, offered on the phone too.
 /** RA2's excluded commands (android-shell.md RA2, as AND-1's android_platform test). */
 const RA2 = [
   'capture_context', 'capture_create', 'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get', 'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_links', 'capture_open', 'capture_media_add',
@@ -161,7 +162,8 @@ const RA2 = [
 /** §13.2 of docs/contracts/android-edit.md: the exceptions inside hidden prefixes (with their `:` forms). */
 // Slice AND-5a (docs/contracts/android-graph.md §11.1, §18): and PHONE_GRAPH (AC-Test-Change, approved by the owner).
 const SHOWN = ['inbox.open', 'task.complete', 'edit.undo', 'edit.redo', 'edit.bold', 'edit.italic', 'edit.link', 'edit.blockType', 'edit.tag', 'edit.bulletList', 'edit.checklist', 'edit.indent', 'edit.outdent',
-  'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter']; // GP (D-2913): no graph.preset.apply
+  'graph.depth1', 'graph.depth2', 'graph.depth3', 'graph.recenter', // GP (D-2913): no graph.preset.apply
+  'graph.vault']; // VG (R273, D-3373): the vault graph's command is listed on the phone
 const hidden = (id: string) => !SHOWN.includes(id.split(':')[0]) && !/^board\..*(fold|collapse|expand)/i.test(id) && HIDDEN_TABLE.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
 const sorted = (xs: Iterable<string>) => [...xs].sort();
 

@@ -713,19 +713,21 @@ export async function canvasRect(page: Page, at?: Scope): Promise<ScreenBox | nu
 export type Fill = { width: number; height: number; inside: boolean; canvas: ScreenBox | null; union: ScreenBox | null; outside: string[] };
 /** R254's measure on screen: the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box, as
  *  fractions of the canvas's width and height, and whether it lies inside the canvas less `margin` (± 0.5 px). */
-export async function fillOnScreen(page: Page, margin: number, at?: Scope): Promise<Fill> {
+/** `laid` (D-3378): count every label's laid-out box, shown or hidden at rest (D-3354 hides names on dots; their room
+ *  stays in the layout), not only the shown ones. */
+export async function fillOnScreen(page: Page, margin: number, at?: Scope, laid = false): Promise<Fill> {
   const canvasR = await canvasRect(page, at);
-  const boxes = await within(page, at).evaluate((m) => {
+  const boxes = await within(page, at).evaluate((m, all) => {
     const out: { k: string; l: number; t: number; r: number; b: number }[] = [];
     for (const g of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {
       const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
       const mark = g.querySelector('[data-node-mark]');
       if (mark) { const r = mark.getBoundingClientRect(); out.push({ k, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
-      const lab = g.querySelector('[data-graph-label][data-label-shown="true"]');
+      const lab = g.querySelector(all ? '[data-graph-label]' : '[data-graph-label][data-label-shown="true"]');
       if (lab) { const t = (lab.querySelector('text') ?? lab) as Element; const r = t.getBoundingClientRect(); if (r.width > 0) out.push({ k: `${k} (label)`, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
     }
     return out;
-  }).catch(() => []);
+  }, laid).catch(() => []);
   if (!canvasR || !boxes.length) return { width: 0, height: 0, inside: false, canvas: canvasR, union: null, outside: [] };
   const u = { l: Math.min(...boxes.map((b) => b.l)), t: Math.min(...boxes.map((b) => b.t)), r: Math.max(...boxes.map((b) => b.r)), b: Math.max(...boxes.map((b) => b.b)) };
   const W = canvasR.r - canvasR.l, H = canvasR.b - canvasR.t;
