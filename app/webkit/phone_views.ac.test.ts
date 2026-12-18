@@ -89,7 +89,8 @@ test('fr_typ_09_ac38_all_tab_read_only_on_the_phone', async ({ page, browser }) 
   await context.close();
   assert.deepEqual(await panelHeaders(page), deskHeaders, 'R193\'s headers (as the desktop)');
   await titleSticky(page, main(page).getByRole('table').first(), 'All Books');
-  assert.equal(flat(await (await must(sortLine(page), 'the view-only line')).innerText()), 'Modified: Newest first · View only on the phone', 'the line of RA13');
+  // AC-Test-Change (D-3384, D-3399): the type page's sort line is a button without "View only on the phone".
+  assert.equal(flat(await (await must(main(page).locator('button.phone-sort-line'), 'the sort line')).innerText()), 'Modified: Newest first', 'the line of RA13 (android-views RA40)');
   await typeControlsHidden(page, 'Books', 'type/book');
   const uiBefore = JSON.stringify(await core.uiState());
   await main(page).getByRole('columnheader').nth(1).click({ force: true });
@@ -158,7 +159,8 @@ test('fr_qry_05_ac50_table_read_only_on_the_phone', async ({ browser }) => {
   await tab(page, 'Přečtené 2026').click();
   assert.deepEqual(await panelRowsAre(page, P26_ROWS), P26_ROWS.map(nfc), 'R193\'s 8 rows in order');
   assert.deepEqual(await panelHeaders(page), ['Title ↑³', 'Author', 'Rating ↑²', 'Finished ↓¹'], 'the headers with their sort marks');
-  assert.equal(flat(await (await must(sortLine(page), 'the view-only line')).innerText()), 'Finished: Newest first +2 · View only on the phone', 'the line');
+  // AC-Test-Change (D-3384, D-3399): the type page's sort line is a button without "View only on the phone".
+  assert.equal(flat(await (await must(main(page).locator('button.phone-sort-line'), 'the sort line')).innerText()), 'Finished: Newest first +2', 'the line');
   await titleSticky(page, main(page).getByRole('table').first(), 'Přečtené 2026');
   assert.equal(await main(page).locator('[role="separator"]').count(), 0, 'no resize separators');
   const uiBefore = JSON.stringify(await core.uiState());
