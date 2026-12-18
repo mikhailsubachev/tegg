@@ -299,7 +299,7 @@
       "y": 0
     },
     "Mobile.dc.html": {
-      "h": 7480,
+      "h": 7640,
       "page": "page-android",
       "title": "Android · phone screens AND-1…AND-4",
       "w": 2000,
@@ -312,7 +312,7 @@
       "title": "Android · more phone screens (review)",
       "w": 2000,
       "x": 0,
-      "y": 7600
+      "y": 7760
     },
     "Mobile2Dark.dc.html": {
       "h": 7300,
@@ -320,10 +320,10 @@
       "title": "Android · more phone screens (dark)",
       "w": 2000,
       "x": 2080,
-      "y": 7600
+      "y": 7760
     },
     "MobileDark.dc.html": {
-      "h": 7480,
+      "h": 7640,
       "page": "page-android",
       "title": "Android · phone screens (dark)",
       "w": 2000,
