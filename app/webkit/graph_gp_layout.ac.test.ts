@@ -119,7 +119,7 @@ function cappedOnScreen(c: { l: number; t: number; r: number; b: number }, m: nu
   return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
 }
 async function fillProblem(p: Page, what: string, margin: number, at?: ReturnType<typeof graphPanel>): Promise<string | null> {
-  const f = await fillOnScreen(p, margin, at);
+  const f = await fillOnScreen(p, margin, at, true); // D-3378: the labels' laid-out room counts
   const fill = await layoutReport(p, at);
   if (!f.canvas || !f.union) return `${what}: the canvas and the drawing`;
   const cap = cappedOnScreen(f.canvas, margin), u = f.union;

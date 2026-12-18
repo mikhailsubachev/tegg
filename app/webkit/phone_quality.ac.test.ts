@@ -64,6 +64,8 @@ const isFold = (id: string) => /^board\..*(fold|collapse|expand)/i.test(id);
 function hiddenCommand(id: string): boolean {
   // D-2475: a board card's board.openCard:<path> and board.openSource:<path> are exceptions inside board.* (AC-Test-Change,
   // approved by the owner).
+  // D-3377: the vault graph's command is listed on the phone (R273, D-3373).
+  if (id === 'graph.vault') return false;
   if (id === 'inbox.open' || AND3_SHOWN.includes(id.split(':')[0]) || isFold(id) || id.startsWith('board.openCard:') || id.startsWith('board.openSource:')) return false;
   return HIDDEN.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
 }

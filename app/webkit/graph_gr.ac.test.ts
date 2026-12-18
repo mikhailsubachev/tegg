@@ -13,7 +13,7 @@ import {
   CUT, P, VAULT_PATH, banner, canvas, checked, click, clickEmpty, clickNode, closestGap, depthBtn, drawn, drawnEdges,
   edgeInfos, eventually, closeFilters, filters, filtersBtn, flat, fullState, graphLabels, graphVault, hoverRing, labelInvariants,
   labelOf, main, markBox, markBoxes, must, nfc, nodeDescription, nodeOf, noneBtn, openGraph, pauseClock, pointAt,
-  presetsText, presetsVault, ringAnimations, ringCentre, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3,
+  fitBtn, presetsText, presetsVault, ringAnimations, ringCentre, seen, sizeBox, sleep, tokenColour, typeBox, typesGroup, uiG3,
   uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, lastGraphResult, layoutInPage, layoutSizeOf, type MarkBox,
 } from './graph-helpers';
 import { nextFrame, r270Check } from './graph-labels-helpers';
@@ -209,6 +209,9 @@ test('fr_grp_05_ac10_labels_by_priority_never_overlap_hub', async ({ page, brows
   // (5) Hovering a node (its label hidden at rest) shows it within one frame; leaving leaves only the centre's.
   const spoke = 'Pages/Hub/Paprsek 01.md';
   assert.equal((await graphLabels(p2)).find((l) => l.k === nfc(spoke))?.shown, 'false', 'setup: Paprsek 01\'s label hidden at rest');
+  // D-3377: back to the whole drawing first; zoomed in, Paprsek 01 is above the window and can't be hovered.
+  await click(fitBtn(p2), 'Fit');
+  await sleep(300);
   await pointAt(p2, spoke);
   await nextFrame(p2);
   assert.equal((await graphLabels(p2)).find((l) => l.k === nfc(spoke))?.shown, 'true', '(5) the hovered label is shown within one frame');
