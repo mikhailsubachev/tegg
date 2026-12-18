@@ -697,7 +697,11 @@ export function ObjectChip({ path, title, type, review, status, due, completed, 
       data-title={title} data-icon={icon.def} title={title} aria-label={title} aria-description={parts.description ?? undefined} {...parts.attrs}
       reference={{ target: { path: nfc(path), fragment: null, kind: 'note' }, kind: 'chip', open: () => onOpen(path) }}
       onClick={(e: React.MouseEvent) => e.preventDefault()}>
-      {parts.icon ?? <Icon name={icon.glyph} dataIcon={icon.def} size={13} />}
+      {parts.icon && parts.state.task && isPhone()
+        // D-3388 (AP-2722): on the phone a Task's box in a List is a checkbox drawn `aria-disabled` (view only).
+        ? <span role="checkbox" aria-checked={parts.state.task.state === 'done'} aria-disabled="true" aria-label={title}
+            aria-description={t('phone.viewOnly')} className="chip-task-box">{parts.icon}</span>
+        : parts.icon ?? <Icon name={icon.glyph} dataIcon={icon.def} size={13} />}
       <span className="chip-text"><span data-user-content>{title}</span>{parts.suffix}</span>
     </RefElement>
   );

@@ -1937,3 +1937,5 @@ html[data-layout="phone"] .tag-list-row { flex-wrap: wrap; gap: 6px; padding: 6p
 html[data-layout="phone"] .tag-list-row .tag-chip {
   display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: 12px; font-size: 13px; text-decoration: none;
 }
+/* D-3388: a Task chip's box in a phone List (a view-only checkbox around the desktop's glyph). */
+html[data-layout="phone"] .chip-task-box { display: inline-flex; align-items: center; }
