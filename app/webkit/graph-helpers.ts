@@ -712,9 +712,8 @@ export async function canvasRect(page: Page, at?: Scope): Promise<ScreenBox | nu
 }
 export type Fill = { width: number; height: number; inside: boolean; canvas: ScreenBox | null; union: ScreenBox | null; outside: string[] };
 /** R254's measure on screen: the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box, as
- *  fractions of the canvas's width and height, and whether it lies inside the canvas less `margin` (± 0.5 px). */
-/** Slice GS (R276, D-3401; v1-graph.md §26.2; D-3378 reversed): a hidden label's box does not count; there is no `laid`
- *  mode. */
+ *  fractions of the canvas's width and height, and whether it lies inside the canvas less `margin` (± 0.5 px). A hidden
+ *  label's box does not count; there is no `laid` mode (slice GS: R276, D-3401; v1-graph.md §26.2; D-3378 reversed). */
 export async function fillOnScreen(page: Page, margin: number, at?: Scope): Promise<Fill> {
   const canvasR = await canvasRect(page, at);
   const boxes = await within(page, at).evaluate((m) => {

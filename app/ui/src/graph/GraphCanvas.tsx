@@ -210,14 +210,16 @@ export function GraphCanvas(p: CanvasProps) {
       if (key === null || !text) continue;
       let r = box(text.getBoundingClientRect());
       els.set(key, l);
-      const inner = l.querySelector<SVGGElement>(':scope > [data-label-shift]');
-      const mark = l.parentElement?.querySelector('[data-node-mark]');
-      let move = { dx: 0, dy: 0, above: false };
-      if (inner && mark && (!cand || cand.has(key))) {
-        move = labelShift(box(l.getBoundingClientRect()), box(mark.getBoundingClientRect()), canvas);
-        r = { left: r.left + move.dx, top: r.top + move.dy, right: r.right + move.dx, bottom: r.bottom + move.dy };
-      }
-      if (inner) moves.push([l, inner, move]);
+      // Only a candidate can show, so only a candidate is moved; every other label is left unmoved (cleared above).
+      if (!cand || cand.has(key)) {
+        const inner = l.querySelector<SVGGElement>(':scope > [data-label-shift]');
+        const mark = l.parentElement?.querySelector('[data-node-mark]');
+        if (inner && mark) {
+          const move = labelShift(box(l.getBoundingClientRect()), box(mark.getBoundingClientRect()), canvas);
+          r = { left: r.left + move.dx, top: r.top + move.dy, right: r.right + move.dx, bottom: r.bottom + move.dy };
+          moves.push([l, inner, move]);
+        }
+      } else if (l.hasAttribute('data-label-above')) l.removeAttribute('data-label-above');
       items.push({ key, rank: Number(l.getAttribute('data-label-rank')), box: r });
     }
     for (const [l, inner, m] of moves) {
