@@ -371,6 +371,7 @@ export const READ_COMMANDS = new Set([
   'value_remove_start', 'review_switch_start', 'type_delete_start', 'job_plan', 'job_cancel',
   'graph_neighbourhood', // G1 (v1-graph §2): read-only, no recency
   'graph_among', // slice GR-2 (v1-views §55.1): read-only, no recency
+  'graph_vault', // slice VG (v1-graph §24.2): read-only, no recency
   'index_path_by_id', // slice P (v1-previews §2): read-only, no recency
   'pins_get', // slice PIN (v1-pinned §2; AP-1270, D-1413): read-only, never creates `.tegg/pinned.yml`
   'index_related', // slice REL (v1-related §2): read-only, no recency

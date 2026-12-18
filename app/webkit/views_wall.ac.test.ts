@@ -10,7 +10,7 @@ import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   AUTOR_LANES, BOOK_YML, Q, ZED, ZOB, block, click, displayVault, drag, eventually, expectedDisplay, fileText, lanesOf, main, must, nfc, noteRoute, P26_ROWS, panelOf, paths,
-  selectTab, sleep, startViews, tab, typeRoute, wallCards, wallHook, wallIn, writtenPaths, writes, pressed,
+  selectTab, selectedTab, sleep, startViews, tab, typeRoute, wallCards, wallHook, wallIn, writtenPaths, writes, pressed,
 } from './views-display-helpers';
 const flat = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim().normalize('NFC');
 import { lanes as boardLanes } from './views-helpers';
@@ -237,7 +237,9 @@ test('nfr_perf_07_ac7_ungrouped_wall_largest_type', async ({ page }) => {
   });
   await startViews(page, { route: typeRoute('book'), vault });
   await must(tab(page, 'Zeď'), 'tab Zeď', 15000);
-  await selectTab(page, 'Zeď');
+  // D-3400: 2,000 books under six workers can take more than selectTab's 3 s to select; wait as long as for the tab.
+  await click(tab(page, 'Zeď'), 'the tab Zeď');
+  assert.equal(await eventually(() => selectedTab(page), (s) => s === nfc('Zeď'), 15000), nfc('Zeď'), 'Zeď is selected');
   await must(wallIn(tabRoot(page)), 'the wall', 8000);
   let max = 0;
   for (let i = 0; i < 80; i++) {
