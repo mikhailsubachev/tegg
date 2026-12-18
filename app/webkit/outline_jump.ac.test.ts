@@ -130,14 +130,9 @@ test('fr_edt_11_ac11_jump_targets_by_position', async ({ page }) => {
   assert.ok(await seen(fold, 1000), 'Skrytý nadpis expands the folded callout: its button reads `Collapse Sbalený callout`');
   assert.equal(await fold.first().getAttribute('aria-expanded'), 'true', 'aria-expanded="true" (D-159)');
   assert.ok(c && c.block === 'Skrytý nadpis' && c.offset === c.len, `the caret at the end of Skrytý nadpis: ${JSON.stringify(c)}`);
-  // A heading inside a list item is a read-only raw block in the editor: the jump scrolls to it, the caret stays (D-1629, D-1652).
-  const c0 = await caret(page);
+  // A list item that holds only a heading is editable (D-3343): the caret goes to the end of the heading in the list.
   c = await jump('Nadpis v seznamu');
-  // The read-only block is flashed and scrolled as a heading would be (contract CP-2); find it by its flash.
-  const rawBlk = page.locator('main [data-outline-flash]').filter({ hasText: 'Nadpis v seznamu' });
-  const lst = await topIn(rawBlk);
-  assert.ok(near(lst, 24, 8), `Nadpis v seznamu: the note scrolls its block to 24 ± 8 px below the viewport's top (${lst})`);
-  assert.deepEqual(c, c0, 'Nadpis v seznamu: the caret is unchanged');
+  assert.ok(c && c.block === 'Nadpis v seznamu' && c.offset === c.len && c.inList, `Nadpis v seznamu: inside the list item: ${JSON.stringify(c)}`);
   c = await jump('Nadpis v calloutu');
   assert.ok(c && c.block === 'Nadpis v calloutu' && c.offset === c.len && c.inCallout, `Nadpis v calloutu: inside the callout: ${JSON.stringify(c)}`);
   c = await jump('Nadpis podtržený');

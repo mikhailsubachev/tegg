@@ -291,7 +291,7 @@ Where a criterion says "the outline lists", it is observed through `__TEGG_TEST_
   - The second (level 3) lands in `### Poznámky`.
   - `Skrytý nadpis` expands `Sbalený callout`: its button becomes `Collapse Sbalený callout` with `aria-expanded="true"` (D-159). The caret lands at the end of `Skrytý nadpis`. The file stays untouched and still contains `> [!tip]- Sbalený callout` when the note is left.
   - `Nadpis v calloutu` puts the caret at the end of that heading, inside the callout.
-  - `Nadpis v seznamu` (`- položka` / `- ## Nadpis v seznamu`) is inside a list item the editor shows as a read-only raw block: the note scrolls that block to 24 px (± 8) below the viewport's top and the caret doesn't move (D-1629, D-1652).
+  - `Nadpis v seznamu` (`- položka` / `- ## Nadpis v seznamu`): the caret at the end of the heading inside the list item, which is editable (D-3343; until 0.19.2 a read-only raw block where the caret didn't move, D-1629, D-1652).
   - `Nadpis podtržený` (setext) puts it at the end of its text line.
   - With the outline refresh held (`__TEGG_TEST__.outline.hold(true)`, D-1640), a card row whose heading was deleted just before the click does nothing (the caret and scroll are unchanged), and the outline is refreshed within 250 ms: the hold blocks only the debounced refresh after typing; a click on a stale row always refreshes (D-1644).
 
