@@ -62,7 +62,7 @@ A mindmap block is a callout of type `mindmap` whose body is one list. The title
 - `docs/acceptance/file-format.md`: FR-FMT-05 AC-1 and AC-3.
 - `docs/acceptance/read-view.md`: the R5 `mindmap` placeholder row goes (the block renders).
 - `docs/acceptance/editor.md`: the R3/R6 slash row; Surové bloky keeps its Mermaid fence as a source block.
-- `docs/requirements-coverage.md`, `docs/plans/mvp-daily-use-plan.md` row 6b, `docs/plans/mvp-design-review.md` MM row.
+- `docs/requirements-coverage.md`, `docs/archive/plans/mvp-daily-use-plan.md` row 6b, `docs/archive/plans/mvp-design-review.md` MM row.
 - A new `docs/acceptance/mindmap.md` for slice MM, written after these decisions.
 
 **AC tests that change** (each needs an `AC-Test-Change: …; approved-by: owner` trailer):

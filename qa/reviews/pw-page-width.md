@@ -38,7 +38,7 @@ the minor findings below were applied in the follow-up commit where marked.
 
 - [blocker] The last `./verify push` for the head tree failed in `app-webkit` on two tests outside the slice (above).
   Required: a passing gate on the merged tree (D-612). *Follow-up: both pass alone; the gate was rerun.*
-- [major] `docs/plans/page-width.md`, BRD FR-SET-02 row and D-565, `docs/requirements-coverage.md`: AP-753…AP-760 are
+- [major] `docs/archive/plans/page-width.md`, BRD FR-SET-02 row and D-565, `docs/requirements-coverage.md`: AP-753…AP-760 are
   built as proposed but have no D-xx; the FR-SET-02 row and D-565 still say editor width is a v1.0 Appearance
   setting, and AP-761 retires the control D-565 defines. Plan §5 lists the BRD and coverage edits that follow the
   decision. *Follow-up: the plan's status line now says so; the BRD rows wait for the owner's decision pass.*

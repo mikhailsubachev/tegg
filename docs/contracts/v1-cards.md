@@ -6,7 +6,7 @@ AC-15, FR-SYN-02 AC-14, FR-SYN-03 AC-35, FR-SYN-06 AC-51, FR-STO-07 AC-15, NFR-P
 AC-54, AC-55, FR-UX-08 AC-26, FR-UX-05 AC-26, NFR-OTH-02 AC-24) and the table "Existing criteria this slice changes";
 `types.md` slice OC part (R12 after OC, FR-TYP-01 AC-22…AC-28, FR-EDT-07 AC-22); `views.md` part four (FR-QRY-05 AC-30,
 AC-31); `embeds.md` FR-EMB-02 AC-19…AC-21; `previews.md` part four (FR-LNK-10 AC-17…AC-19); `app-shell.md` R219, R1
-changes, FR-UX-02 AC-22…AC-26. Decisions D-2054…D-2074 (plan `docs/plans/oc-object-cards-and-settings-plan.md`, BRD
+changes, FR-UX-02 AC-22…AC-26. Decisions D-2054…D-2074 (plan `docs/archive/plans/oc-object-cards-and-settings-plan.md`, BRD
 v1.238, v1.239), D-2075 (2 MiB commit limit), AP-1571…AP-1604 = D-2076…D-2109 (BRD v1.241). Boards
 `design/edit-note-page/TypeCards`, `CardSettings` (A, B, D, E; **the content of sections C and D is never copied**, D-2074, D-2171), `IconSet`,
 `Settings`, `SettingsApp` and their Dark variants. Fixtures: `tests/fixtures/vaults/views/` + `new-empty/.tegg/` + the

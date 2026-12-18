@@ -1,6 +1,6 @@
 # Acceptance Criteria: Read view (MS3 slice 3B)
 
-See [README](README.md) for conventions. Milestone MS3 (BRD §11.2), slice **3B "Read view"** (D-115, D-117; plan `docs/plans/ms3-implementation-plan.md` §3). The note route stops showing the raw file and shows it **formatted and read-only**: blocks, inline formatting, clickable `[[links]]` and `#tags`, frontmatter as a read-only attribute strip, and a source view toggle. Slice 3C replaces the rendered body with the editor; the read view stays as the view for files the editor can't open safely (NFR-REL-03, D-117).
+See [README](README.md) for conventions. Milestone MS3 (BRD §11.2), slice **3B "Read view"** (D-115, D-117; plan `docs/archive/plans/ms3-implementation-plan.md` §3). The note route stops showing the raw file and shows it **formatted and read-only**: blocks, inline formatting, clickable `[[links]]` and `#tags`, frontmatter as a read-only attribute strip, and a source view toggle. Slice 3C replaces the rendered body with the editor; the read view stays as the view for files the editor can't open safely (NFR-REL-03, D-117).
 
 **Status: accepted, 2026-10-13.** Writing these criteria raised AP-84…AP-95 (end of this file); the owner accepted all proposals as D-140…D-151 (BRD v1.28). A criterion that cites an AP follows its decision.
 

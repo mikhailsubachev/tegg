@@ -3,7 +3,7 @@
 Public interfaces of slice REL, for the test author (D-61) and the build. ACs: `docs/acceptance/related.md` (approved;
 R178…R183; FR-LNK-15 AC-1…AC-35, NFR-PERF-13 AC-1…AC-3, NFR-PERF-06 AC-7, FR-NAV-05 AC-6, AC-7, FR-STO-07 AC-9,
 FR-SYN-06 AC-47, FR-FMT-07 AC-31, FR-FMT-12 AC-11, FR-SRC-04 AC-12, FR-UX-03 AC-48, AC-49, FR-UX-08 AC-23, FR-UX-05
-AC-23, NFR-OTH-02 AC-20). Decisions: D-1677…D-1695 (plan `docs/plans/related-notes-plan.md`), D-1696…D-1724 (the
+AC-23, NFR-OTH-02 AC-20). Decisions: D-1677…D-1695 (plan `docs/archive/plans/related-notes-plan.md`), D-1696…D-1724 (the
 ACs' AP-1449…AP-1477; AP-n → D-(n−1449+1696)). Boards: `design/edit-note-page/Related.dc.html`, `RelatedDark.dc.html`
 A–F. Fixtures: `tests/fixtures/format/stem/cs.tsv` (+ README, the rule set) and `tests/fixtures/vaults/related/`
 (+ README, the expected lists). Precedents: [v1-graph.md](v1-graph.md) §15 (a right-panel tab), [v1-pinned.md](v1-pinned.md)

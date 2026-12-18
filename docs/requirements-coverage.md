@@ -98,7 +98,7 @@ Requirements in several milestones are built in the first and gated again later 
 
 ### MS3: Types, attributes, editor
 
-Delivered in slices 3A–3E (D-115); the requirement for each slice is in `docs/plans/ms3-implementation-plan.md` §3.
+Delivered in slices 3A–3E (D-115); the requirement for each slice is in `docs/archive/plans/ms3-implementation-plan.md` §3.
 
 37 requirements · 6 with ACs · 0 with spike evidence · 0 implemented
 
@@ -399,7 +399,7 @@ Found by the first run of this check: needed by the MVP but owned by no mileston
 | FR-HOM-02 | M | Pinned objects and saved queries can be added to Home and the sidebar. | D-376: with saved queries; sidebar only, Home dropped (D-800) |
 | FR-EDT-11 | S | Outline (table of contents) of the current note's headings in the side panel. | D-376 ; slice OL, ACs `docs/acceptance/outline.md` (D-1600…D-1627) |
 | FR-EDT-16 | S | Outline rail on the note's right edge; hover or ⌘J opens the outline card. | D-1600 (new, 2026-11-13); slice OL with FR-EDT-11 |
-| FR-LNK-15 | S | Related notes: objects with similar text, in the right panel's `Related` tab. | D-1677 (new, 2026-11-14); slice REL, built now as 0.3.0 (D-1678); plan `docs/plans/related-notes-plan.md` |
+| FR-LNK-15 | S | Related notes: objects with similar text, in the right panel's `Related` tab. | D-1677 (new, 2026-11-14); slice REL, built now as 0.3.0 (D-1678); plan `docs/archive/plans/related-notes-plan.md` |
 | NFR-PERF-13 | S | Related notes list ready < 100 ms p95 on the 20,000-note reference vault. | Added by D-1687; slice REL with FR-LNK-15 |
 | FR-SET-04 | S | Keyboard shortcuts customization, including the global hotkeys (FR-CAP-05). | D-376: the D-71 hotkey-failure display stays in MS5 with FR-CAP-05 |
 | FR-ATT-03 | M | Image resize (stored as `\|width`), alignment, caption (stored as alt text), click to open full-size. | D-376 |
@@ -473,7 +473,7 @@ Could requirements listed in BRD §11 as an explicit backlog.
 
 ## 6. Daily-use re-plan (owner, 2026-10-16, D-370…D-377)
 
-The owner starts daily use from an empty vault, so the Capacities importer and everything that reshapes existing data left the critical path. Moved from MVP milestones to v1.0: FR-TAG-05 (D-370), FR-STO-04, FR-TYP-04, the file-move part of FR-TYP-07 (D-372), FR-TSK-06 (D-371; the board FR-TSK-05 stays, D-378), FR-HOM-02, FR-EDT-11, FR-SET-04, FR-ATT-03, -09, FR-HIS-02 (D-376), FR-IMP-01, FR-STO-10 (D-373), FR-UX-04 (D-374), FR-HOM-01 (D-515, 2026-10-17). Moved in: FR-MMP-01, -02 (render + outline editing), -04 (D-377). Order of the remaining slices: `docs/plans/mvp-daily-use-plan.md` (D-375). The MS1–MS3 tables are unchanged; FR-TYP-07 stays in MS3 for the type change that writes only `type:`.
+The owner starts daily use from an empty vault, so the Capacities importer and everything that reshapes existing data left the critical path. Moved from MVP milestones to v1.0: FR-TAG-05 (D-370), FR-STO-04, FR-TYP-04, the file-move part of FR-TYP-07 (D-372), FR-TSK-06 (D-371; the board FR-TSK-05 stays, D-378), FR-HOM-02, FR-EDT-11, FR-SET-04, FR-ATT-03, -09, FR-HIS-02 (D-376), FR-IMP-01, FR-STO-10 (D-373), FR-UX-04 (D-374), FR-HOM-01 (D-515, 2026-10-17). Moved in: FR-MMP-01, -02 (render + outline editing), -04 (D-377). Order of the remaining slices: `docs/archive/plans/mvp-daily-use-plan.md` (D-375). The MS1–MS3 tables are unchanged; FR-TYP-07 stays in MS3 for the type change that writes only `type:`.
 
 **Update 2026-10-27 (owner, D-800…D-803).** Home is dropped in every phase (FR-HOM-01, -03 → W; the Inbox or today's daily note is the start page; FR-HOM-02 pinning is sidebar-only). The Capacities importer (MS7, 17 requirements) and the Notion / Anytype importers move to v1.0 ("Tier 2"), templates stay there. Slice 4E (type moves and schema rewrites: FR-STO-04, FR-TYP-04, FR-TYP-05 AC-4, the file-move part of FR-TYP-07) returns to the MVP as the next slice and takes the MS7 row of §11.2.
 

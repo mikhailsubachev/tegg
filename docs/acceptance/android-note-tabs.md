@@ -1,6 +1,6 @@
 # Acceptance Criteria: Note tabs on the phone (slice AND-6)
 
-See [README](README.md) for conventions. Slice **AND-6 "Note tabs on the phone"** of the Android track (plan `docs/plans/and-6-note-tabs-plan.md`; owner decisions D-3040…D-3048, BRD v1.399). It brings to the phone what the Mac keeps beside a note, plus the note's properties, as five tabs in the note's app bar (board `MobileGraph` / `MobileGraphDark` section 1: V1…V5, 1b, 1c; section 3, the bottom sheet, was not chosen):
+See [README](README.md) for conventions. Slice **AND-6 "Note tabs on the phone"** of the Android track (plan `docs/archive/plans/and-6-note-tabs-plan.md`; owner decisions D-3040…D-3048, BRD v1.399). It brings to the phone what the Mac keeps beside a note, plus the note's properties, as five tabs in the note's app bar (board `MobileGraph` / `MobileGraphDark` section 1: V1…V5, 1b, 1c; section 3, the bottom sheet, was not chosen):
 - on a note, the app bar holds `Back`, five tabs **Note, Properties, Outline, Links, Graph**, and `More actions` (D-3040); the selected tab shows its icon and name, the others their icon; `Links` carries the backlinks count;
 - the bottom bar goes back to **Menu, Search, New, Today**; AND-5a's `Graph` item and its "last note's graph" rule end (D-3041);
 - **Properties**: every property as a row with its icon, edited in place with AND-3's editors and save path; it replaces the `+N properties` strip and the Properties sheet; under the title on **Note** only the type chip stays (D-3043);

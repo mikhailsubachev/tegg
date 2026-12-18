@@ -8,7 +8,7 @@ Public interfaces of slice AND-5a, for the test author (D-61) and the build. ACs
 FR-GRP-05 AC-12, FR-GRP-06 AC-13…AC-16, FR-GRP-07 AC-7, FR-NAV-03 AC-20, FR-UX-03 AC-67, AR-03 AC-17, FR-UX-08 AC-39,
 AC-40, FR-UX-05 AC-36, NFR-OTH-02 AC-34, FR-SYN-06 AC-65, FR-STO-07 AC-20, FR-SYN-03 AC-49, NFR-PERF-11 AC-5, FR-UX-01
 AC-12, and the table "Existing criteria AND-5a changes"). Decisions: D-2830…D-2833 (slice GR), D-3000…D-3014 (plan
-`docs/plans/and-5-android-graph-plan.md`, BRD v1.380), D-3015…D-3029 (the ACs' AP-2415…AP-2429, BRD v1.381). Boards
+`docs/archive/plans/and-5-android-graph-plan.md`, BRD v1.380), D-3015…D-3029 (the ACs' AP-2415…AP-2429, BRD v1.381). Boards
 `MobileGraph` / `MobileGraphDark` G1…G5 and the five-item bottom bar of `Mobile`, `Mobile2`, `MobileSync`.
 
 Builds on [android-shell.md](android-shell.md) (AND-1: RA2, the command lists, the LA harness), [android-phone.md](android-phone.md)
