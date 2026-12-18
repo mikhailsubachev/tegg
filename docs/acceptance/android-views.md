@@ -274,7 +274,7 @@ Recorded in `qa/manual/and-7.md`; not criteria. On an AND-7 test build (`dev`), 
 
 `app/e2e-android/android_phone_views.ac.test.ts`: FR-STO-07 AC-27 (the only LA test, with the owner's OK right before the run).
 
-The L5p tests are `app/webkit/phone_views.ac.test.ts` (FR-QRY-05 AC-59…AC-62, FR-TAG-06 AC-15, FR-QRY-06 AC-31, FR-QRY-09 AC-12) and `app/webkit/phone_views_sort.ac.test.ts` (FR-TYP-09 AC-43, AC-44, FR-QRY-07 AC-52…AC-57, FR-SYN-06 AC-73, FR-UX-03 AC-74, FR-UX-08 AC-49, FR-UX-05 AC-43, NFR-OTH-02 AC-40, the L5p part of FR-STO-07 AC-26), on WebKit and Chromium. L1: `app/test/phone_views.ac.test.ts` (`phoneSortLine`, the command list). Rust: `app/src-tauri/tests/ac_phone_views.rs` (FR-STO-07 AC-26).
+The L5p tests are `app/webkit/phone_views_lists.ac.test.ts` (FR-QRY-05 AC-59…AC-62, FR-TAG-06 AC-15, FR-QRY-06 AC-31, FR-QRY-09 AC-12), `app/webkit/phone_views_sort.ac.test.ts` (FR-TYP-09 AC-43, AC-44, FR-QRY-07 AC-52…AC-57, FR-STO-07 AC-26's L5p and L5 parts) and `app/webkit/phone_views_quality.ac.test.ts` (FR-SYN-06 AC-73, FR-UX-03 AC-74, FR-UX-08 AC-49, FR-UX-05 AC-43, NFR-OTH-02 AC-40); the L0/L1 parts are in `app/test/phone_views.ac.test.ts`, the Rust part in `app/src-tauri/tests/ac_phone_view_sort.rs`. (`app/webkit/phone_views.ac.test.ts` is AND-2's.)
 
 ---
 
