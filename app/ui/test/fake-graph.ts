@@ -3,6 +3,7 @@
 // colours as fake-tags.ts. Runs in Node (installFakeCore exposes it to the page as `__teggGraph`). Checked against the
 // Rust query on the graph fixture through tests/fixtures/vaults/graph-golden/expected.json
 // (app/test/graph_reference.ac.test.ts). The rules mirror crates/tegg-index/src/graph.rs. Test code, not product code.
+// Slice VG (§24.2): also `graph_vault`, the vault graph of §24.1 over the same extraction (`graphVault`).
 import * as doc from '@tegg/doc';
 import type { EdgeKindDto, GraphAmongRequestDto, GraphAmongResultDto, GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto, GraphWayDto, NodeIdDto } from '../src/graph/types';
 
@@ -350,12 +351,49 @@ export function graphAmong(files: Record<string, string>, req: GraphAmongRequest
   return { nodes, edges, total, truncated: kept.length < total };
 }
 
+/** Slice VG (docs/contracts/v1-graph.md §24.2): the vault graph's request, as `app/ui/src/graph/types.ts` names it. */
+export type GraphVaultRequestDto = { hiddenTypes: string[] };
+
+/** Slice VG (v1-graph §24.1, §24.2; D-3352, D-3359): `graph_vault`, the twin of `GraphData::vault`: every node of the
+ *  vault graph (objects of every type, one node per tag), less the hidden types; no centre (every node at depth 1), no
+ *  cap; nodes by vault-wide degree descending, then sort key; every edge among the returned nodes with all its ways and
+ *  the strongest kind as its style; the type counts over every node in the vault's D-977 order. */
+export function graphVault(files: Record<string, string>, req: GraphVaultRequestDto): GraphResultDto & { depthTotals: number[] } {
+  const objs = objectsOf(files);
+  const g = build(objs);
+  const hidden = new Set((req?.hiddenTypes ?? []).map(nfc));
+  const degree = (id: NodeIdDto) => (g.adj.get(sortKey(id)) ?? []).length;
+  const every = [...g.nodes.values()];
+  const kept = every.filter((i) => !hidden.has(i.typeKey))
+    .sort((a, b) => degree(b.id) - degree(a.id) || byCode(sortKey(a.id), sortKey(b.id)));
+  const keptSet = new Set(kept.map((i) => sortKey(i.id)));
+  const nodes: GraphNodeDto[] = kept.map((i) => ({ id: i.id, objectId: i.objectId, path: i.path, title: i.title, typeKey: i.typeKey, depth: 1, degree: degree(i.id), tagKey: i.tagKey, color: i.color }));
+  const edges: GraphEdgeDto[] = [];
+  for (const { id: a } of kept) {
+    for (const b of g.adj.get(sortKey(a)) ?? []) {
+      if (!keptSet.has(sortKey(b)) || sortKey(a) >= sortKey(b)) continue;
+      const ways = g.pairs.get(pairKey(a, b)) ?? [];
+      if (!ways.length) continue;
+      const style = [...ways].sort((x, y) => STRENGTH[x.kind] - STRENGTH[y.kind])[0].kind;
+      edges.push({ a, b, style, ways });
+    }
+  }
+  edges.sort((x, y) => byCode(sortKey(x.a), sortKey(y.a)) || byCode(sortKey(x.b), sortKey(y.b)));
+  const counts = new Map<string, number>();
+  for (const i of every) counts.set(i.typeKey, (counts.get(i.typeKey) ?? 0) + 1);
+  const order = typeOrder(files, objs);
+  const typeCounts: [string, number][] = order.map((k) => [k, counts.get(k) ?? 0]);
+  for (const [k, n] of [...counts.entries()].sort((a, b) => byCode(a[0], b[0]))) if (!order.includes(k)) typeCounts.push([k, n]);
+  return { nodes, edges, total: kept.length, unfiltered: every.length, hidden: every.length - kept.length, truncated: false, typeCounts, depthTotals: [kept.length] };
+}
+
 export async function handle(cmd: string, a: any, files: Record<string, string>, bin: string[]): Promise<{ result?: unknown; error?: GraphErr }> {
   void bin;
   try {
     switch (cmd) {
       case 'graph_neighbourhood': return { result: query(files, a.req as GraphRequestDto) };
       case 'graph_among': return { result: graphAmong(files, a.req as GraphAmongRequestDto) };
+      case 'graph_vault': return { result: graphVault(files, a.req as GraphVaultRequestDto) }; // slice VG (§24.2)
       default: return { error: { kind: 'CentreNotFound', message: `fake-graph: unknown command ${cmd}` } };
     }
   } catch (e) {
