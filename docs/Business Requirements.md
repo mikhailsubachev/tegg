@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.499, for review                                            |
+| **Document status** | Draft v1.500, for review                                            |
 | **Date**            | 2026-12-18                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -42,6 +42,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.497  | 2026-12-18 | Owner request and board `GraphVault`: the graph of the vault on Mac and phone, no titles on dots at rest in every graph view → D-3350…D-3364 (AP-2700…AP-2709), FR-GRP-04 reworded and moved from v1.x |
 | v1.498  | 2026-12-18 | Owner answers on slice VG's criteria → D-3365…D-3371 (AP-2710…AP-2716): hidden types go and the vault graph redraws, no circle for unlinked objects |
 | v1.499  | 2026-12-18 | Owner answers on slice GS (graph dots take room for their mark only; plan `docs/plans/gs-graph-spread-dots-plan.md`) → D-3401…D-3406 (AP-2717…AP-2719, test corrections); D-3378 reversed |
+| v1.500  | 2026-12-18 | Owner design change on the Android board: Lists as link chips, a sort sheet on type pages → D-3380…D-3385 (slice AND-7) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -285,6 +286,12 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3420 | The review switch test waits for its switch (owner, 2026-12-18: "fix the flaky tests"; issue #241) | `webkit/review_switch.ac.test.ts` FR-TYP-12 AC-8 waits up to 3 s for the review switch to be on after the type file is written: the switch follows the file's change event, which under a gate can arrive after the check. Recorded flaky twice on 2026-12-18; 40 runs under load pass with the wait. The assertions are unchanged |
 | D-3421 | The phone round-trip tour waits for each chip's note (owner, 2026-12-18: "fix the flaky tests"; issue #240) | `webkit/phone_edit_save.ac.test.ts` FR-FMT-07 AC-38: after tapping a link chip it waits up to 3 s for the chip's note and taps once more if it didn't open, then asserts it did. Under load the chip could still be moving when its box was read, so the tap missed and the later Back left Rozcestník for the Menu (2 of 12 runs under load failed; 36 of 36 pass with the wait). The zero-writes assertion is unchanged |
 | D-3422 | The link preview's resize test is quarantined (owner, 2026-12-18: "yes, fix or quarantine the preview resize test"; issue #242) | `webkit/previews_behaviour.ac.test.ts` FR-LNK-11 AC-4 is tagged `@flaky` (test-strategy §8.4): flaky in push gates on 2026-11-24 and 2026-12-18, while 12 runs under load passed, so no cause could be fixed. It runs in the flaky lane until issue #242 is fixed |
+| D-3380 | Lists on the phone are link chips (owner, 2026-12-18: board Android N3 and Mobile2; slice AND-7, `docs/plans/and-7-phone-views-plan.md`) | A List on the phone shows each object as its link chip, as on the desktop: type icon and title, one per row, at least 44 px high. Type-page tabs, query pages, query blocks and tag pages. |
+| D-3381 | The phone's sort is kept per view tab, on this phone (owner, 2026-12-18: "Per view tab"; slice AND-7) | Each tab of a type page keeps its own sort on the phone, in private storage (`ui_state`), never in the vault and not synced. `All <plural>` uses its machine-local sort (`typeSort`). |
+| D-3382 | The sort sheet is on type pages only (owner, 2026-12-18: "Type pages only"; slice AND-7) | Query pages and query blocks in notes show their view as saved, with no sort control (board Mobile2). |
+| D-3383 | Tables and boards follow the phone's sort (owner, 2026-12-18: "Rows and cards"; slice AND-7) | Table rows and the cards inside each lane follow it; the Table headers show its arrows; a tap on a header still does nothing; lanes keep their order. |
+| D-3384 | The sort line and Clear (owner, 2026-12-18: "Show sort; Clear = saved"; slice AND-7) | On a type page the line shows the sort in force (`Author A→Z`), without `View only on the phone`, and a tap opens the sort sheet (board N3a, N3b). `Clear` drops the phone's sort, so the view's saved sort applies again (`All <plural>`: Modified, Newest first). |
+| D-3385 | D-2006 amended: the sort is the phone's only view change (owner, 2026-12-18; slice AND-7) | Columns, grouping, filters, lanes, display and tabs still can't be changed on the phone, and the phone writes nothing to `.tegg/queries/` or a type file. Replaces D-2006's view-only sort and D-2424's line on type pages. |
 
 ---
 
