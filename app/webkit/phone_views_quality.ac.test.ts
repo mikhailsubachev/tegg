@@ -32,6 +32,15 @@ const ALLOWED = new Set(['phoneViewSort', 'typeSort', 'typeViews', 'usageFolded'
 
 // ------------------------------------------------------------------------------------------------ FR-SYN-06 AC-73
 
+/** Chooses level 1's other order, whatever its property (an option property's orders are `To read first` / …). */
+async function otherOrder(p: Page, what: string) {
+  const cur = (await sheetLevels(p))[0][1].replace(/^Order: /, '');
+  const offered = await openChooser(p, orderAt(p, 0), what).then((l) => l.getByRole('option').allInnerTexts());
+  await p.keyboard.press('Escape');
+  await eventually(() => listboxIn(sortSheet(p)).count(), (n) => n === 0, 1000);
+  await choose(p, orderAt(p, 0), offered.map((o) => o.trim()).find((o) => o !== cur)!, what);
+}
+
 test('fr_syn_06_ac73_sorting_on_the_phone_writes_nothing', async ({ browser }) => {
   test.setTimeout(300_000);
   const sets: { how: string; from: any; to: any }[] = [];
@@ -87,7 +96,7 @@ test('fr_syn_06_ac73_sorting_on_the_phone_writes_nothing', async ({ browser }) =
       await tap(p, sheetButton(sortSheet(p), '+ Add sort'), '+ Add sort');
       const n = await propButtons(sortSheet(p)).count();
       await tap(p, sheetButton(sortSheet(p), `Remove sort level ${n}`), `Remove sort level ${n}`);
-      await choose(p, orderAt(p, 0), (await sheetLevels(p))[0][1].includes('Z → A') ? 'A → Z' : 'Z → A', `${t}: level 1's order`);
+      await otherOrder(p, `${t}: level 1's order`);
       if (t !== P26) await tap(p, sheetButton(sortSheet(p), 'Clear'), 'Clear');
       await closeWays(p);
     }
@@ -103,7 +112,7 @@ test('fr_syn_06_ac73_sorting_on_the_phone_writes_nothing', async ({ browser }) =
     for (const t of [ROZ, P26, VYB, ZANR, 'Podle autora', 'Celá zeď']) {
       await selectTabByTap(p, t);
       await openSheet(p);
-      await choose(p, orderAt(p, 0), (await sheetLevels(p))[0][1].includes('Z → A') ? 'A → Z' : 'Z → A', `overlay ${t}`);
+      await otherOrder(p, `overlay ${t}`);
       await tap(p, sheetButton(sortSheet(p), 'Close'), 'Close');
     }
     await selectTabByTap(p, ZANR);
@@ -114,11 +123,13 @@ test('fr_syn_06_ac73_sorting_on_the_phone_writes_nothing', async ({ browser }) =
     for (const t of [KANBAN, 'Čeká na ostatní']) {
       await selectTabByTap(p, t);
       await openSheet(p);
-      await choose(p, orderAt(p, 0), (await sheetLevels(p))[0][1].includes('Z → A') ? 'A → Z' : 'Z → A', `type/task ${t}`);
+      await otherOrder(p, `type/task ${t}`);
       await closeWays(p);
     }
   });
-  const bad = sets.map((s) => ({ how: s.how, keys: changedKeys(s.from, s.to) })).filter((x) => x.keys.some((k) => !ALLOWED.has(k)));
+  // The app's first write also stores its read defaults (as phone_tabs.ac.test.ts's UI_DEFAULTS); those don't count.
+  const DEFAULTS: Record<string, unknown> = { typeSort: {}, otherPropertiesOpen: false, propertiesOpen: true };
+  const bad = sets.map((s) => ({ how: s.how, keys: changedKeys({ ...DEFAULTS, ...(s.from ?? {}) }, { ...DEFAULTS, ...(s.to ?? {}) }) })).filter((x) => x.keys.some((k) => !ALLOWED.has(k)));
   assert.deepEqual(bad, [], 'every ui_state_set changes only phoneViewSort, typeSort, typeViews.lastTab or usageFolded');
   const tv = sets.filter((s) => JSON.stringify(s.from?.typeViews) !== JSON.stringify(s.to?.typeViews)).flatMap((s) => changedKeys(s.from?.typeViews, s.to?.typeViews));
   assert.deepEqual([...new Set(tv)].filter((k) => k !== 'lastTab'), [], 'inside typeViews only lastTab changes');

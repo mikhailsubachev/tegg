@@ -85,8 +85,8 @@ export async function lineIs(page: Page, want: string, ms = 2000): Promise<strin
 }
 /** RA39: the `dialog` `Sort`. */
 export const sortSheet = (page: Page) => page.getByRole('dialog', { name: rx('Sort') });
-export const PROP = /^⟦?(Sort by|then by): /;
-export const ORDER = /^⟦?Order: /;
+export const PROP = /^⟦*(Sort by|then by)⟧?: /;
+export const ORDER = /^⟦*Order: /;
 export const propButtons = (s: Locator) => s.getByRole('button', { name: PROP });
 export const orderButtons = (s: Locator) => s.getByRole('button', { name: ORDER });
 export const sheetButton = (s: Locator, name: string) => s.getByRole('button', { name: rx(name) });
@@ -167,7 +167,9 @@ export async function oneSet(core: PhoneHandle, what: string, key: string, act: 
   await sleep(300);
   const all = await uiSets(core, n);
   assert.equal(all.length, 1, `${what}: one ui_state_set (${all.length}; ${sets.length} at first)`);
-  assert.deepEqual(changedKeys(before, all[0]), [key], `${what}: the stored ui-state differs only in ${key}`);
+  // The app's first write also stores its read defaults (as phone_tabs.ac.test.ts's UI_DEFAULTS); those don't count.
+  const DEFAULTS: Record<string, unknown> = { typeSort: {}, otherPropertiesOpen: false, propertiesOpen: true };
+  assert.deepEqual(changedKeys({ ...DEFAULTS, ...(before ?? {}) }, { ...DEFAULTS, ...all[0] }), [key], `${what}: the stored ui-state differs only in ${key}`);
   return all[0];
 }
 /** Asserts no `ui_state_set` since call index `from`. */

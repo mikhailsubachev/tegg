@@ -108,7 +108,8 @@ test('fr_qry_05_ac59_list_tab_is_link_chips', async ({ page, browser }) => {
     const sets = await eventually(() => uiSets(core, n), (s) => s.length > 0, 2000);
     assert.ok(sets.length > 0 && /option:Poezie/.test(JSON.stringify(sets.at(-1)?.usageFolded ?? {})), `${how}: the fold is stored in usageFolded (private storage)`);
     await tap(p, groupChevron(panel, 'option:Poezie'), `${how}: the chevron of Poezie again`);
-    // a tap on the row beside the chip opens the object, with one history entry
+    // a tap on the row beside the chip opens the object, with one history entry (the row in view, clear of the app bar)
+    await row.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     const r2 = await rect(row);
     const c2 = await rect(chip);
     assert.ok(r2 && c2 && r2.right - c2.right > 24, `${how}: free space beside the chip`);
@@ -207,6 +208,7 @@ test('fr_qry_05_ac60_query_lists_are_link_chips', async ({ page, browser }) => {
   assert.equal(await eventually(() => blocks.count(), (n) => n === 3, 5000), 3, 'Čtení: three query blocks');
   await chipsOnly(blocks.nth(2), [B('Mapa bez severu'), B('Noční vlak')], 'Čtení block 3');
   assert.deepEqual(await chipRowProblems(blocks.nth(2), 'Čtení block 3'), [], 'Čtení block 3: the look and target rules');
+  await rowOf(blocks.nth(2), B('Noční vlak')).evaluate((e) => e.scrollIntoView({ block: 'center' }));
   const r = await rect(rowOf(blocks.nth(2), B('Noční vlak')));
   await p.touchscreen.tap(r!.right - 12, r!.top + r!.height / 2);
   assert.equal(await eventually(() => mainName(p), (n) => n === 'Noční vlak', 3000), 'Noční vlak', 'a tap on the row opens it');
@@ -524,8 +526,10 @@ test('fr_qry_09_ac12_live_views_under_the_phone_sort', async ({ page, browser })
   await (await must(queriesRow(page, P26).first(), 'the Queries page row Přečtené 2026')).click();
   const qr = await eventually(() => main(page).locator('[data-query-result]').evaluateAll((es) => es.map((e) => (e.getAttribute('data-query-result') ?? '').normalize('NFC'))), (x) => JSON.stringify(titles(x)) === JSON.stringify(byTitle.map(nfc)), 2000);
   assert.deepEqual(titles(qr), byTitle.map(nfc), '(b) query/Přečtené 2026 shows the new title order');
+  // query page → Queries page → the Menu page, which Back doesn't leave (D-3153, D-3154); Books from there
   await systemBack(page);
   await systemBack(page);
+  await menuEntry(page, 'Books');
   assert.equal(await h1Is(page, 'Books'), 'Books', 'back on type/book');
   await selectTabByTap(page, P26);
   await rowsAre(page, nine);

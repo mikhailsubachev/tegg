@@ -90,7 +90,8 @@ test('fr_ux_03_ac74_sort_sheet_commands', async () => {
   const onBook = await listOn('android', { id: 'type/<type>', param: 'book' });
   const sv = onBook.find((c) => c.id === 'phone.sortView');
   assert.ok(sv, 'phone.sortView is listed on type/book on Android (RA40)');
-  assert.equal(sv!.title, 'Sort this view…', 'titled "Sort this view…"');
+  // Command titles are catalog keys (the registry's convention); the key's English text is checked below.
+  assert.equal(sv!.title, 'cmd.phoneSortView', 'titled cmd.phoneSortView ("Sort this view…")');
   assert.ok(!sv!.shortcut, 'no shortcut');
   const onTask = await listOn('android', { id: 'type/<type>', param: 'task' });
   assert.ok(onTask.some((c) => c.id === 'phone.sortView'), 'phone.sortView is listed on type/task');
