@@ -22,6 +22,9 @@ whole state, as today). The desktop build reads and writes it through unchanged.
 
 `All <plural>` keeps using `typeSort[<type key>]` (R206); no new field for it.
 
+`tegg_app` re-exports `UiStateDto` and `UsageSortDto` (`pub use dto::{UiStateDto, UsageSortDto}`) so the Rust AC test
+can serialize and parse `ui-state.json` (D-3399).
+
 ### 1.2 UI accessors (`app/ui/src/views/uiState.ts`)
 
 ```ts

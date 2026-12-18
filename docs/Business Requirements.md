@@ -42,7 +42,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.497  | 2026-12-18 | Owner request and board `GraphVault`: the graph of the vault on Mac and phone, no titles on dots at rest in every graph view → D-3350…D-3364 (AP-2700…AP-2709), FR-GRP-04 reworded and moved from v1.x |
 | v1.498  | 2026-12-18 | Owner answers on slice VG's criteria → D-3365…D-3371 (AP-2710…AP-2716): hidden types go and the vault graph redraws, no circle for unlinked objects |
 | v1.499  | 2026-12-18 | Owner answers on slice GS (graph dots take room for their mark only; plan `docs/plans/gs-graph-spread-dots-plan.md`) → D-3401…D-3406 (AP-2717…AP-2719, test corrections); D-3378 reversed |
-| v1.500  | 2026-12-18 | Owner design change on the Android board: Lists as link chips, a sort sheet on type pages → D-3380…D-3385; owner answers AP-2720…AP-2732 → D-3386…D-3398 (slice AND-7) |
+| v1.500  | 2026-12-18 | Owner design change on the Android board: Lists as link chips, a sort sheet on type pages → D-3380…D-3385; owner answers AP-2720…AP-2732 → D-3386…D-3398; test changes D-3399 (slice AND-7) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -305,6 +305,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3396 | The design source and the chooser order (AP-2730, owner, 2026-12-18: "Accept all"; slice AND-7, `docs/acceptance/android-views.md`) | The sheet follows the owner's board of 2026-12-18 (N3a, N3b), committed to the repository; the property chooser keeps the desktop popover's order (Title, Created, Modified, then attributes; used ones not offered). |
 | D-3397 | When a phone sort change applies (AP-2731, owner, 2026-12-18: "Accept all"; slice AND-7, `docs/acceptance/android-views.md`) | At once, as on the desktop: the view re-sorts within 300 ms, one `ui_state` write per change. |
 | D-3398 | Grouped Lists and Tables on the phone (AP-2732, owner, 2026-12-18: "Accept all"; slice AND-7, `docs/acceptance/android-views.md`) | Group headers and their order stay as on the desktop (folding works); only the rows become chips and follow the sort. |
+| D-3399 | Tests that follow AND-7 (owner, 2026-12-18: "Approve both", "Real round-trip + exempt") | `fr_typ_09_ac38_all_tab_read_only_on_the_phone` and `fr_qry_05_ac50_table_read_only_on_the_phone` expect the sort-line button of D-3384 without `View only on the phone`; their other checks stay (AC-Test-Change). `fr_sto_07_ac26` in Rust is a real JSON round-trip of `UiStateDto`, which the shell re-exports for it; it is exempt from red-first, as the stubs already hold the field. |
 
 ---
 

@@ -31,6 +31,8 @@ mod strings;
 
 pub use shell5b::{acl_probe, AclProbe};
 pub use shell6a::{media_scheme_probe, MediaResponse};
+/// Slice AND-7 (android-views §1.1, D-3399): the ui-state types, public so `tests/ac_phone_view_sort.rs` can round-trip them.
+pub use dto::{UiStateDto, UsageSortDto};
 mod shell4d;
 mod shell4e;
 // Slice AND-5a (android-graph §2.1): `graph_neighbourhood` on every target; `graph_among` stays desktop-only.
