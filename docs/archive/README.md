@@ -2,14 +2,23 @@
 
 Documents a task rarely needs, kept out of the files every session loads (D-3345). Nothing here is obsolete: archived decisions are still in force. Don't read these files whole; search them.
 
-| What | Where | How to find something |
-| --- | --- | --- |
-| Decisions older than the BRD's §3 | `decisions/D-<from>-<to>.md`, 500 numbers per file | `grep -rn "^\| D-1234 " "docs/Business Requirements.md" docs/archive/decisions/` |
-| Older BRD versions | `brd-changelog.md` | `grep -n "^\| v1.230 " docs/archive/brd-changelog.md` |
-| Resolved questions (OQ-…) | `resolved-questions.md` | `grep -n "^\| OQ-12 " docs/archive/resolved-questions.md` |
-| Built slices and feedback rounds: their ACs, contract, plan, decisions, red-test commits | `slices.md` | `grep -n "Slice Q3" docs/archive/slices.md` |
-| Plans of built slices | `plans/` | by file name; `slices.md` names each slice's plan |
-| Preview build notes of MS3 | `previews/` | by file name |
+| What | Where |
+| --- | --- |
+| Decisions older than the BRD's §3 | `decisions/D-<from>-<to>.md`, 500 numbers per file |
+| Older BRD versions | `brd-changelog.md` |
+| Resolved questions (OQ-…) | `resolved-questions.md` |
+| Built slices and feedback rounds: their ACs, contract, plan, decisions, red-test commits | `slices.md` |
+| Plans of built slices | `plans/`; `slices.md` names each slice's plan |
+| Preview build notes of MS3 | `previews/` |
+
+## How to find something
+
+```sh
+grep -rn "^| D-1234 " "docs/Business Requirements.md" docs/archive/decisions/   # a decision
+grep -n "^| v1.230 " "docs/Business Requirements.md" docs/archive/brd-changelog.md   # a BRD version
+grep -n "^| OQ-12 " docs/archive/resolved-questions.md                           # a resolved question
+grep -n "Slice Q3" docs/archive/slices.md | cut -c1-300                          # a slice
+```
 
 ## Rules
 
