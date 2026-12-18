@@ -1,6 +1,6 @@
 # Acceptance Criteria: the graph of the vault, and no titles on dots (slice VG)
 
-See [README](README.md) for conventions. Slice **VG** (plan `docs/plans/vg-vault-graph-plan.md`; boards
+See [README](README.md) for conventions. Slice **VG** (plan `docs/archive/plans/vg-vault-graph-plan.md`; boards
 `design/edit-note-page/GraphVault.dc.html` and `GraphVaultDark.dc.html`, panels A1, B1, B2, C1, C2, D1, D2). It builds the
 graph of the whole vault (FR-GRP-04) on the Mac and the phone, and hides the titles of dots at rest in every graph view
 (D-3354). Planned as 0.20.0, Mac and APK together (D-3364).

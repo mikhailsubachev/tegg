@@ -153,7 +153,8 @@ test('fr_typ_12_ac8_turn_on_marks_the_notes_and_undo_restores_them', async ({ pa
   for (const p of THREE) assert.equal(await fileText(core, p), append(original(p), 'review: reviewed\n'), `${p}: one line, modified unchanged`);
   assert.equal(await fileText(core, typeFile('schůzka')), schuzkaOn(), 'schůzka.yml: review: true');
   assert.deepEqual(await differs(core, vault), [...THREE.map(nfc), typeFile('schůzka')].sort(), 'nothing else');
-  assert.equal(await reviewSwitch(page).isChecked(), true, 'the switch is on');
+  // D-3420: the switch follows the type file once its change event arrives; under a gate that can take a moment.
+  assert.equal(await eventually(() => reviewSwitch(page).isChecked(), (on) => on, 3000), true, 'the switch is on');
   assert.deepEqual((await core.backups()).map((b) => b.kind), ['review-switch'], 'one backup');
   assert.equal((await callsOf(core, 'job_confirm')).length, 1, 'one job, confirmed by the dialog');
   await (await must(btn(st, 'Undo'), 'Undo in the status')).click();

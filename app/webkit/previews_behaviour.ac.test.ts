@@ -171,7 +171,9 @@ test('fr_lnk_11_ac3_the_body_is_the_only_scroll_container_and_scrolls_by_wheel_a
 
 // ------------------------------------------------------------------------------------------------ AC-4
 
-test('fr_lnk_11_ac4_default_size_resize_by_drag_and_keys_and_the_remembered_size', async ({ page }) => {
+// Quarantined (@flaky, test-strategy §8.4, D-3422): flaky twice in push gates (2026-11-24, 2026-12-18); 12 runs under load
+// passed, so the cause wasn't reproduced; fix tracked in issue #242.
+test('fr_lnk_11_ac4_default_size_resize_by_drag_and_keys_and_the_remembered_size', { tag: ['@flaky'] }, async ({ page }) => {
   const { core, dlg } = await openRozpocet(page);
   let b = (await dlg.boundingBox())!;
   assert.ok(Math.abs(b.width - 380) <= 1, `default width 380 px (${b.width})`);
