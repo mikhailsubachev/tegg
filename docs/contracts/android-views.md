@@ -125,7 +125,7 @@ The List keeps `queries/Grouped.tsx`'s and the flat List's `ResultChip` rows. `R
 - Grouped Lists keep their group headers and folding (D-3398).
 - The tag page's rows (`tags/TagPage.tsx`, phone only): `li.tag-list-row[data-path]` with the object's `ObjectChip`
   (`rowPath`: no `data-path` on the chip), then its other tags' chips, wrapping; type groups keep their heading (D-3387).
-- The phone hides `display.*` and `group.*` with the other write commands (`PHONE_HIDDEN_COMMANDS`, D-3385).
+- The phone hides `display.*` and `group.*` with the other write commands (`phoneHidden`, through its own list `PHONE_VIEW_HIDDEN`; `PHONE_HIDDEN_COMMANDS` stays as AND-2 and AND-3 fix it; D-3385).
 
 ## 7. Test hooks
 

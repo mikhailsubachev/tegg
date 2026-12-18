@@ -26,7 +26,7 @@ export const PHONE_HIDDEN_COMMANDS: readonly string[] = [
   'preview.*', 'link.edit', 'link.remove', 'outline.*', 'panel.*', 'related.toggleLinked', 'graph.*',
   'sidebar.pinned.moveUp', 'sidebar.pinned.moveDown', 'tags.new', 'tag.*', 'queries.new', 'query.edit',
   'query.rename', 'query.trash', 'query.saveAs', 'query.columns', 'views.new', 'views.menu', 'views.remove', 'views.edit',
-  'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*', 'display.*', 'group.*', 'typePage.*', 'type.*', 'task.*',
+  'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*', 'typePage.*', 'type.*', 'task.*',
   'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews', 'note.changeType', 'note.editProperties',
   'media.add', 'trash.*', 'goto.trash', 'goto.brokenLinks', 'goto.duplicateTitles',
   'goto.settings/shortcuts', 'goto.settings/menu-bar', 'goto.settings/trash-history', 'goto.settings/previews',
@@ -56,8 +56,13 @@ export function phoneHidden(id: string): boolean {
   // Slice AND-6 (android-note-tabs §8.2): the Links tab's Related shows `Show linked notes`.
   if (id === 'related.toggleLinked') return false;
   if (PHONE_EDIT.some((e) => id === e || id.startsWith(`${e}:`))) return false;
+  if (PHONE_VIEW_HIDDEN.some((h) => id.startsWith(h))) return true;
   return PHONE_HIDDEN_COMMANDS.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
 }
+
+/** Slice AND-7 (android-views §6, D-3385): the view's display and grouping controls, which the phone never lists
+ *  (the sort is the phone's only view change). Kept apart from `PHONE_HIDDEN_COMMANDS`, whose list AND-2 and AND-3 fix. */
+export const PHONE_VIEW_HIDDEN: readonly string[] = ['display.', 'group.'];
 
 /** Routes whose `goto.*` command the phone never lists: not offered (§7) or the desktop's right-panel tabs. */
 const NO_PHONE_GOTO = new Set(['goto.backlinks', 'goto.related', 'goto.graph', 'goto.embed-image', 'goto.chooser', 'goto.home']);
