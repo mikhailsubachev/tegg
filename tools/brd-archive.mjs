@@ -3,8 +3,8 @@
 //   §3 Decision Log rows  → docs/archive/decisions/D-<from>-<to>.md  (one file per 500 numbers)
 //   Change log rows       → docs/archive/brd-changelog.md
 // The newest rows stay in the BRD. Rows are moved as they are, only the padding at the end of a row is cut.
-// Safe to run again: rows are appended to the archive files that exist, and a row whose ID a file already
-// holds is not added twice.
+// Safe to run again: rows are appended to the archive files that exist, and a row a file already holds word
+// for word is not added twice. A row whose ID is archived with another text stops the run before any write.
 //
 //   node tools/brd-archive.mjs [--keep-decisions 150] [--keep-versions 20] [--dry-run]
 
@@ -47,15 +47,28 @@ function tableRows(heading, rowPattern) {
   return { first, end };
 }
 
-/** Rows to add to an archive file: those whose ID (first cell) the file doesn't hold yet. */
+/**
+ * Plans the rows to add to an archive file. A row the file already holds word for word is skipped; a row whose ID
+ * (first cell) the file holds with another text is a clash, and the run stops before it writes anything.
+ */
 const writes = [];
+const clashes = [];
+let skipped = 0;
+const rowId = (row) => /^\| (\S+) /.exec(row)?.[1];
 function plan(file, header, rows) {
   const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
-  const have = new Set(old.split('\n').map((l) => /^\| (\S+) /.exec(l)?.[1]).filter(Boolean));
-  const fresh = rows.filter((r) => !have.has(/^\| (\S+) /.exec(r)[1]));
-  if (fresh.length < rows.length) console.warn(`${path.relative(root, file)}: ${rows.length - fresh.length} row(s) were already archived and are only removed from the BRD`);
-  const base = old.trim() === '' ? header : old.replace(/\n+$/, '\n');
-  writes.push([file, base + fresh.join('\n') + (fresh.length > 0 ? '\n' : '')]);
+  const held = new Map();
+  for (const line of old.split('\n')) if (rowId(line)) held.set(rowId(line), trimRow(line));
+  const fresh = [];
+  for (const row of rows) {
+    const id = rowId(row);
+    if (!held.has(id)) fresh.push(row);
+    else if (held.get(id) === row) skipped++;
+    else clashes.push(`${id} (${path.relative(root, file)})`);
+  }
+  if (fresh.length === 0) return;
+  const base = old.trim() === '' ? header : old.replace(/\n*$/, '\n');
+  writes.push([file, base + fresh.join('\n') + '\n']);
 }
 
 // The change log comes first in the file, so cut the decision rows first: the line numbers above them stay valid.
@@ -90,7 +103,13 @@ if (logRows.length > 0) {
   );
 }
 
-// Everything is worked out before the first write, so a failure above leaves all files as they were.
+if (clashes.length > 0) {
+  console.error(`Nothing was written. These rows are in the BRD and in the archive with different text; make them equal, or remove the wrong one, and run again:\n  ${clashes.join('\n  ')}`);
+  process.exit(1);
+}
+
+// Everything is worked out before the first write, so a failure above leaves all files as they were. If the run
+// dies between two writes, rows can be in the BRD and in the archive; the next run then skips them as equal.
 if (!dryRun) {
   for (const [file, text] of writes) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
@@ -98,4 +117,5 @@ if (!dryRun) {
   }
   fs.writeFileSync(brdFile, lines.join('\n'));
 }
-console.log(`${dryRun ? 'would move' : 'moved'} ${decRows.length} decisions into ${buckets.size} files and ${logRows.length} change log rows`);
+const already = skipped > 0 ? ` (${skipped} of them were in the archive already)` : '';
+console.log(`${dryRun ? 'would move' : 'moved'} ${decRows.length} decisions and ${logRows.length} change log rows out of the BRD${already}`);
