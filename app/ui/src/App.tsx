@@ -1840,6 +1840,9 @@ export function App() {
       sort: ui.typeSort?.[key],
       // Q2-T (§29.7, §30.3): the whole list of levels in one `ui_state_set`; null deletes the key (the page's default).
       onSort: (s: SortDto[] | null) => updateUi((u) => {
+        // AND-7 (D-3393, FR-SYN-06): nothing to change, no `ui_state_set` (the same state object isn't written).
+        const had = (u.typeSort ?? {})[key];
+        if (s ? JSON.stringify(had) === JSON.stringify(s) : had === undefined) return u;
         const all = { ...(u.typeSort ?? {}) };
         if (s) all[key] = s; else delete all[key];
         return { ...u, typeSort: all };

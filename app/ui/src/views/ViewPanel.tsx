@@ -135,8 +135,8 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
   // Slice AND-7 (android-views §2, §3; D-3381…D-3384, D-3398): on the phone, the tab's sort on this phone is in force over
   // its saved sort; the rows, the lanes' and groups' cards follow it, lanes and groups keep their order.
   const phoneKey = isPhone() && !draft && !live && def ? phoneSortKey(typeKey, name) : null;
-  const [phoneLevels, setPhoneLevels] = useState<SortDto[] | null>(() => (phoneKey ? phoneSortOf(phoneKey) : null));
-  useEffect(() => { setPhoneLevels(phoneKey ? phoneSortOf(phoneKey) : null); }, [phoneKey]);
+  // Read on every render (machine-local state, cheap): the first commit with results already shows the phone sort.
+  const phoneLevels = phoneKey ? phoneSortOf(phoneKey) : null;
   const sortInForce = phoneKey ? effectiveSort(effSort, phoneLevels, type) : effSort;
   const phoneSorted = !!phoneKey && !samePhoneSort(sortInForce, effSort);
   const inForceKey = JSON.stringify(sortInForce);
@@ -446,7 +446,7 @@ export function ViewPanel({ name, typeKey, type, types, plural, filter, onFilter
       </div>
       {sortSheet && phoneKey && sortLine.current && (
         <PhoneSortSheet type={type} levels={sortInForce} saved={effSort} opener={sortLine.current}
-          onChange={(levels) => { setPhoneSort(phoneKey, levels); setPhoneLevels(levels); }}
+          onChange={(levels) => { setPhoneSort(phoneKey, levels); }}
           onClose={() => setSortSheet(false)} />
       )}
       {sortOpen && def && (

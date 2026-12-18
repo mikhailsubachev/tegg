@@ -32,7 +32,7 @@ export function resortResult(r: QueryResultDto, sort: readonly SortDto[], type: 
   if (!r.rows.length || !sort.length) return r;
   const order = sortTypeRows(r.rows as unknown as TypeRowDto[], [...sort], type, coll) as unknown as QueryRowDto[];
   const at = new Map<QueryRowDto, number>(order.map((row, i) => [row, i]));
-  const moved = r.rows.map((row) => at.get(row) ?? 0);
+  const moved = r.rows.map((row, i) => at.get(row) ?? i);
   const cards = (cs: LaneCardDto[]) => cs.map((c) => ({ ...c, row: moved[c.row] ?? c.row })).sort((a, b) => a.row - b.row);
   const group = r.group ? { ...r.group, lanes: r.group.lanes.map((l) => ({ ...l, cards: cards(l.cards), days: l.days.map((d) => ({ ...d, cards: cards(d.cards) })) })) } : r.group;
   return { ...r, rows: order, group };

@@ -425,7 +425,7 @@ html[data-layout="phone"] .view-bar {
 /* Slice AND-7 (board N3): the sort line is on its own row under the tabs, not on the tab row (the tabs would take its taps). */
 html[data-layout="phone"] .view-area { grid-template-columns: minmax(0, 1fr) 0; }
 html[data-layout="phone"] .view-area > .view-bar { grid-column: 1 / span 2; }
-html[data-layout="phone"] .view-toolbar-cell { grid-row: 2; grid-column: 1 / span 2; justify-content: flex-start; border-bottom: none; margin: 0 0 4px; padding: 0; }
+html[data-layout="phone"] .view-toolbar-cell, html[data-layout="phone"] .view-area.stacked .view-toolbar-cell { grid-row: 2; grid-column: 1 / span 2; justify-content: flex-start; border-bottom: none; margin: 0 0 4px; padding: 0; }
 html[data-layout="phone"] .view-tabs-wrap {
   border-bottom: 1px solid var(--border);
   /* AND-7: the strip scrolls inside itself; it never widens the page (the page scrolled sideways, off the rows). */

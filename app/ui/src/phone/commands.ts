@@ -151,7 +151,7 @@ function own(ctx: ShellContext): Command[] {
     'read.fold:': 'cmd.phone.fold', 'read.openEmbed:': 'cmd.phone.openEmbed', 'board.openCard:': 'cmd.phone.openCard', 'board.openSource:': 'cmd.phone.openSource', 'views.tab:': 'cmd.phone.viewTab', 'board.toggleLane': 'cmd.phone.foldLane',
     'phone.links.group:': 'cmd.phone.foldGroup',
     // Slice AND-7 (android-views §5): the sort sheet's controls while it is open.
-    'phone.sort.property:': 'sort.by', 'phone.sort.order:': 'phone.sortOrder', 'phone.sort.remove:': 'phone.sortRemove', 'phone.sort.moveUp:': 'phone.sortMoveUp',
+    'phone.sort.property:': 'sort.by', 'phone.sort.order:': 'sort.orderLabel', 'phone.sort.remove:': 'phone.sortRemove', 'phone.sort.moveUp:': 'phone.sortMoveUp',
     'phone.sort.moveDown:': 'phone.sortMoveDown', 'phone.sort.add': 'sort.add', 'phone.sort.clear': 'sort.clear' };
   // Slice AND-7 (android-views §5, D-3392): the sort sheet's move commands while it is open with two or more levels.
   for (let n = 1; n <= sortSheetMoves.count && sortSheetMoves.count > 1; n++) {
@@ -162,7 +162,9 @@ function own(ctx: ShellContext): Command[] {
   for (const id of pageCommandIds()) {
     if (known.has(id)) continue;
     const title = Object.entries(titles).find(([k]) => id.startsWith(k))?.[1] ?? 'cmd.phone.more';
-    list.push({ id, title, section: 'view', needsVault: true, run: p(id) });
+    // `Remove sort level {n}` gets its level number (no raw placeholder in a listed title).
+    const n = id.startsWith('phone.sort.remove:') ? id.slice('phone.sort.remove:'.length) : null;
+    list.push({ id, title, section: 'view', needsVault: true, run: p(id), ...(n ? { vars: { n } } : {}) });
   }
   // Slice AND-5a (android-graph §11.2): the graph page's controls on `graph/<path>` (a route with a centre), each
   // running its control's tap through `actions.phone(id)`; the listing context's actions when a run gets none.
