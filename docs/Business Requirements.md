@@ -266,6 +266,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3369 | Empty states of the vault graph (AP-2714, owner, 2026-12-18) | No objects: `There are no objects in this vault yet.` with `Filters` disabled; every type hidden: `All {count} objects are hidden by the type filter.` with `Show all types` |
 | D-3370 | The vault graph's hint (AP-2715, owner, 2026-12-18) | The full view's hint by mode, unchanged; the phone has no hint line |
 | D-3371 | Edges of the vault graph (AP-2716, owner, 2026-12-18) | One tier: every edge at `stroke-opacity` 0.5, as the type-page display |
+| D-3372 | Two catalog checks follow the vault graph (owner, 2026-12-18: "yes, approve both") | `app/test/graph_catalog.ac.test.ts`: FR-GRP-01 AC-10 no longer asserts that the route list has no `graph` (it is the vault graph, D-3362) and NFR-OTH-02 AC-12 allows `cmd.graph.openVault` (graph-vault.md R275). The owner also approved the red check of slice VG's test commit with its two L6 tests |
 
 ---
 

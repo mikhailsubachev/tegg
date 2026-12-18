@@ -84,7 +84,9 @@ test('nfr_oth_02_ac12_graph_strings_in_the_catalog', async () => {
   }
   assert.deepEqual(bad, [], 'every R112 key with its English text (plural forms per D-133)');
   // D-1030…D-1043 (slice G2): the panel's R117 keys (`graph.panel.*`, `cmd.graph.showLocal`) come on top of R112.
-  const g2 = (k: string) => k.startsWith('graph.panel.') || k === 'cmd.graph.showLocal';
+  const g2 = (k: string) => k.startsWith('graph.panel.') || k === 'cmd.graph.showLocal'
+    // Slice VG (graph-vault.md R275, D-3372): the vault graph's command.
+    || k === 'cmd.graph.openVault';
   const extra = Object.keys(en).filter((k) => (k.startsWith('graph.') || k.startsWith('cmd.graph.')) && !ALL_KEYS.has(k) && !g2(k) && !R124_KEYS.has(k));
   assert.deepEqual(extra, [], 'G1 adds exactly the R112 keys (G2 adds R117\'s, G3 R124\'s, AP-944)');
 });
@@ -117,7 +119,8 @@ test('fr_grp_01_ac10_graph_route_title_and_nfc_registry', async () => {
   assert.ok(r, 'R1: the route graph/<path>');
   assert.equal(r.status.built, true, 'graph/<path> is built');
   assert.equal(r.design, 'Graph', 'board Graph');
-  assert.ok(!(reg.ROUTES as any[]).some((x) => x.id === 'graph'), 'the TBD row `graph` is replaced');
+  // Slice VG (D-3362, D-3372): `graph` is the graph of the vault now, not the old TBD row.
+  assert.equal((reg.ROUTES as any[]).find((x) => x.id === 'graph')?.reqs?.[0], 'FR-GRP-04', 'the route `graph` is the vault graph (FR-GRP-04)');
   const nfd = 'graph/Pages/Plán čtvrtletí.md'.normalize('NFD');
   assert.deepEqual(routes.parseRoute(nfd), { id: 'graph/<path>', param: 'Pages/Plán čtvrtletí.md' }, 'parseRoute normalizes the path to NFC');
   assert.equal(routes.routeString({ id: 'graph/<path>', param: 'Pages/Plán čtvrtletí.md'.normalize('NFD') }), 'graph/Pages/Plán čtvrtletí.md', 'routeString is NFC');
