@@ -10,6 +10,7 @@
 // tests/fixtures/queries-files/expected/views-display/. Written from the ACs and the contract only (D-61).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
@@ -345,7 +346,7 @@ test('fr_typ_09_ac39_all_plural_keeps_the_period', { timeout: 300_000 }, async (
     await sleep(300);
     await (await needInGroup(d, 'Finished by', 'Year', 3000)).click();
     const want = { view: 'table', groupBy: 'finished', groupPeriod: false, groupPer: 'year', lanes: 'columns' };
-    assert.ok(await waitFor(() => JSON.stringify(uiState(c)?.allView?.book) === JSON.stringify(want), 3000), `allView.book (${JSON.stringify(uiState(c)?.allView)})`);
+    assert.ok(await waitFor(() => isDeepStrictEqual(uiState(c)?.allView?.book, want), 3000), `allView.book (${JSON.stringify(uiState(c)?.allView)})`);
     d = await relaunch(c, 'type/book');
     await selectTab(d, 'All Books');
     // R241's year groups after a relaunch: the current year's header (badge first) and 2025's (FR-UX-08 AC-32 names).

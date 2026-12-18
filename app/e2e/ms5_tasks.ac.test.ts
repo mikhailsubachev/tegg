@@ -39,6 +39,8 @@ const APPIUM_HOME = process.env.APPIUM_HOME ?? resolve(import.meta.dirname, '.ap
 const FX = join(REPO, 'tests/fixtures/vaults');
 const MARK_TIMEOUT = 20_000;
 const TZ = 'Europe/Prague';
+/** The test clock (tasks.md, D-504): Wednesday 14 Oct 2026, 12:00 in Prague. */
+const NOW = '2026-10-14T12:00:00+02:00';
 
 const T03 = 'Tasks/Zalít květiny.md';
 const T04 = 'Tasks/Koupit dárek.md';
@@ -116,7 +118,7 @@ async function waitFile(path: string, ok: (t: string | null) => boolean, ms: num
 
 type Env = Record<string, string>;
 function testEnv(appSupport: string, perfLog: string, extra: Env = {}): Env {
-  return { TEGG_TEST: '1', TEGG_APP_SUPPORT: appSupport, TEGG_PERF_LOG: perfLog, TZ, ...extra };
+  return { TEGG_TEST: '1', TEGG_APP_SUPPORT: appSupport, TEGG_PERF_LOG: perfLog, TZ, TEGG_NOW: NOW, ...extra };
 }
 function spawnApp(env: Env): ChildProcess {
   const clean = { ...process.env };
@@ -274,13 +276,13 @@ function preflight(): Promise<string | null> {
     if (!existsSync(EXE)) return `app not built: ${EXE} (cd app && npm run app:build)`;
     const base = tmp('preflight');
     const log = join(base, 'perf.jsonl');
-    const mark = 'route-ready:tasks';
+    const mark = 'route-ready:type/task'; // `tasks` is an alias of type/task (v1-views §29.1)
     const child = spawnApp(testEnv(support(base), log, { TEGG_VAULT: tasksCopy(base), TEGG_ROUTE: 'tasks', TEGG_EXIT_AFTER: mark }));
     const ok = await waitMark(log, mark);
     quitApp(child);
     await waitExit(child);
     rmSync(base, { recursive: true, force: true });
-    return ok ? null : 'the app does not open the route tasks (route-ready:tasks missing)';
+    return ok ? null : 'the app does not open the route tasks (route-ready:type/task missing)';
   })();
   return pre;
 }

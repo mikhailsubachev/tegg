@@ -14,7 +14,7 @@ import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync,
 import { join, relative } from 'node:path';
 import {
   FX, MARK_TIMEOUT, appiumDown, changedPaths, clickable, end, firstShown, marks, need, osa, palette, paste, press, ready, session, shown, sleep,
-  testEnv, textContains, tmp, tree, waitMark, type Driver, type Env,
+  testEnv, textContains, tmp, tree, waitFor, waitMark, type Driver, type Env,
   addTaskViews,
 } from './helpers/capture.ts';
 
@@ -22,6 +22,14 @@ after(appiumDown);
 process.on('exit', appiumDown);
 
 const NOW_P = '2026-10-28T10:00:00+01:00';
+/** Whether a text of the open note is on screen. `route-ready:<route>` is written once per process (ms3-shell §1), so
+ *  coming back to a note is checked by text only that note has. */
+const textOn = async (d: Driver, t: string) => {
+  for (const e of await d.$$(`-ios predicate string:${textContains(t)}`).catch(() => [] as any[])) if (await e.isDisplayed().catch(() => false)) return true;
+  return false;
+};
+const ONLY_ODKAZY = 'Chybějící sekce';
+const ONLY_VLOZENI = 'Před vloženími.';
 const P = { odkazy: 'Pages/Odkazy.md', rozpocet: 'Pages/Rozpočet 2027.md', jana: 'Osoby/Jana Nováková.md', petr: 'Osoby/Petr Dvořák.md', vlozeni: 'Pages/Vložení.md' };
 const UI = { version: 1, theme: 'light', sidebarOpen: true, rightPanel: { open: false, tab: 'backlinks' } };
 
@@ -60,12 +68,6 @@ async function cleanup(c: Ctx) {
 }
 const uiText = (sup: string) => (existsSync(join(sup, 'ui-state.json')) ? readFileSync(join(sup, 'ui-state.json'), 'utf8') : null);
 const uiState = (sup: string): any => { try { return JSON.parse(uiText(sup) ?? ''); } catch { return null; } };
-const countMark = (log: string, m: string) => marks(log).filter((x) => x === m).length;
-async function waitMarkCount(log: string, m: string, n: number, ms = MARK_TIMEOUT): Promise<boolean> {
-  const endAt = Date.now() + ms;
-  while (Date.now() < endAt) { if (countMark(log, m) >= n) return true; await sleep(50); }
-  return false;
-}
 /** A preview dialog is shown (`Preview: <title>`; any title when null). */
 async function previewShown(d: Driver, title: string | null, ms = 3000): Promise<boolean> {
   if (title !== null) return shown(d, `Preview: ${title}`, ms);
@@ -179,24 +181,21 @@ test('fr_syn_06_ac42_the_tour_with_no_ui_state_json_writes_nothing', { timeout: 
     await (await need(d, 'Back to Rozpočet 2027')).click();
     assert.ok(await previewShown(d, 'Rozpočet 2027'), 'Back restores Rozpočet');
     // A click inside the preview's body opens Rozpočet (D-1165); Back.
-    const odkazyReady = countMark(c.log, `route-ready:note/${P.odkazy}`);
     const body = (await d.$$(`-ios predicate string:${textContains('Návrh rozpočtu na rok 2027 pro celý tým.')}`).catch(() => [] as any[]))[0];
     assert.ok(body, 'the body text inside the preview');
     await clickable(d, body).click();
     assert.ok(await waitMark(c.log, `route-ready:note/${P.rozpocet}`, 5000), 'a click inside the preview opens Rozpočet');
     press('lbracket', ['command']);
-    assert.ok(await waitMarkCount(c.log, `route-ready:note/${P.odkazy}`, odkazyReady + 1, 5000), 'Back to Odkazy');
+    assert.ok(await waitFor(() => textOn(d, ONLY_ODKAZY), 5000), 'Back to Odkazy');
     await sleep(500);
     // Embeds of Vložení: a click opens each (D-1166); Back.
     await openNote('Vložení');
     assert.ok(await waitMark(c.log, `route-ready:note/${P.vlozeni}`, 5000), 'Vložení shown');
     for (const [label, path] of [['Jana Nováková', P.jana], ['Petr Dvořák', P.petr], ['Rozpočet 2027', P.rozpocet]] as const) {
-      const n = countMark(c.log, `route-ready:note/${path}`);
-      const vReady = countMark(c.log, `route-ready:note/${P.vlozeni}`);
       await (await need(d, label, 5000)).click();
-      assert.ok(await waitMarkCount(c.log, `route-ready:note/${path}`, n + 1, 5000), `a click on the embed ${label} opens it`);
+      assert.ok((await waitMark(c.log, `route-ready:note/${path}`, 5000)) && (await waitFor(async () => !(await textOn(d, ONLY_VLOZENI)), 5000)), `a click on the embed ${label} opens it`);
       press('lbracket', ['command']);
-      assert.ok(await waitMarkCount(c.log, `route-ready:note/${P.vlozeni}`, vReady + 1, 5000), 'Back to Vložení');
+      assert.ok(await waitFor(() => textOn(d, ONLY_VLOZENI), 5000), 'Back to Vložení');
       await sleep(500);
     }
     // ⌥Space on the selected figure still previews (D-938), then Esc.

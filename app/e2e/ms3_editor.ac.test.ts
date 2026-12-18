@@ -682,7 +682,8 @@ test('nfr_rel_03_ac7_invalid_utf8_bytes_unchanged', { timeout: 240_000 }, async 
   try {
     d = await session(testEnv(join(base, 'support'), log, { TEGG_VAULT: vault, TEGG_ROUTE: `note/${rel}` }));
     assert.ok(await waitMark(log, 'note-ready'), 'opened');
-    assert.ok(await shown(d, "This file isn't valid UTF-8", 3000), 'alert');
+    // T12 (issue 132): since macOS 27 the heading and the sentence after it are one string in the tree.
+    assert.ok(await shown(d, "This file isn't valid UTF-8", 3000) || (await d.$$(`-ios predicate string:elementType == 48 AND value BEGINSWITH "This file isn't valid UTF-8 "`)).length > 0, 'alert');
     press('u', ['option', 'command']);
     await sleep(300);
     press('u', ['option', 'command']);
