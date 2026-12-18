@@ -1,6 +1,6 @@
 # Contract: page width (slice PW)
 
-Public interfaces of `docs/plans/page-width.md` (AP-753…AP-758), for the test author (D-61). ACs:
+Public interfaces of `docs/archive/plans/page-width.md` (AP-753…AP-758), for the test author (D-61). ACs:
 `docs/acceptance/page-width.md`. Boards: `design/edit-note-page/LayoutNormal.dc.html`, `LayoutNormalPanel.dc.html`,
 `LayoutWide.dc.html`, `LayoutWidePanel.dc.html`.
 

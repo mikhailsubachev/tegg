@@ -2,7 +2,7 @@
 
 - Branch `claude/graph-desktop-fixes`, head `fa6b8423` (tree `30046b19`). Verify at review time: pass on another tree (`ca1357d0`); `./verify merge` is run on the final head after the fixes below.
 - Reviewer: `qa-reviewer` agent, 2026-12-10 (read-only; saved by the lead).
-- Sources: `.verify/review/diff.patch` and `context.md`; plan `docs/plans/gp-graph-polish-plan.md`; ACs `docs/acceptance/graph.md` part five (R252…R256) with "Existing criteria GP retires or changes"; contract `docs/contracts/v1-graph.md` §20; BRD D-2911…D-2939 (v1.388…v1.394); the changed files in full.
+- Sources: `.verify/review/diff.patch` and `context.md`; plan `docs/archive/plans/gp-graph-polish-plan.md`; ACs `docs/acceptance/graph.md` part five (R252…R256) with "Existing criteria GP retires or changes"; contract `docs/contracts/v1-graph.md` §20; BRD D-2911…D-2939 (v1.388…v1.394); the changed files in full.
 - **Verdict: NOT READY** at review time (one blocker: the verify tree mismatch; no major; seven minor). **READY WITH NOTES** once a push gate passes on the head's tree.
 
 ## What holds

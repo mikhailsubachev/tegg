@@ -1,6 +1,6 @@
 # MS4 implementation plan: Links, tags, renames, daily notes
 
-- **Status:** accepted, 2026-10-15. AP-195…AP-203 (§6) were accepted by the owner as D-267…D-275 (BRD v1.44). **Changed 2026-10-16 (D-370…D-377, `docs/plans/mvp-daily-use-plan.md`):** 4E moved to v1.0 (D-372) and **returned to the MVP as the next slice on 2026-10-27 (D-803; it takes the MS7 row of BRD §11.2)**; 4D ships without colour (D-370); the order after 4B is 4C, 4F, then the MS5/MS6 daily-use slices, then 4D-lite (D-375). The MS4 gate runs after 4D-lite on the kept requirements.
+- **Status:** accepted, 2026-10-15. AP-195…AP-203 (§6) were accepted by the owner as D-267…D-275 (BRD v1.44). **Changed 2026-10-16 (D-370…D-377, `docs/archive/plans/mvp-daily-use-plan.md`):** 4E moved to v1.0 (D-372) and **returned to the MVP as the next slice on 2026-10-27 (D-803; it takes the MS7 row of BRD §11.2)**; 4D ships without colour (D-370); the order after 4B is 4C, 4F, then the MS5/MS6 daily-use slices, then 4D-lite (D-375). The MS4 gate runs after 4D-lite on the kept requirements.
 - **Scope:** BRD §11.2 MS4 (30 requirements), architecture §12 (`tegg-jobs`, backup zips, daily notes, embeds), `docs/requirements-coverage.md` § MS4, and every `[MS4]` criterion already written in earlier slices (§2.2).
 - **Start conditions:** MS3 done: 3D follow-up (D-253…D-265) merged, 3E built, `./verify milestone --milestone MS3` green.
 

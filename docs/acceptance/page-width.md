@@ -1,6 +1,6 @@
 # Acceptance Criteria: Page width, Normal / Wide (slice PW)
 
-Status: **proposed** (2026-10-27); the red-test points AP-761…AP-764 (plan §6) were approved by the owner on 2026-10-27 as proposed and AC-9 and FR-STO-07 AC-4 read accordingly. See [README](README.md) for conventions. Plan `docs/plans/page-width.md` (owner brief
+Status: **proposed** (2026-10-27); the red-test points AP-761…AP-764 (plan §6) were approved by the owner on 2026-10-27 as proposed and AC-9 and FR-STO-07 AC-4 read accordingly. See [README](README.md) for conventions. Plan `docs/archive/plans/page-width.md` (owner brief
 and points AP-753…AP-758; a criterion that cites an AP follows its *proposal* column), contract
 `docs/contracts/page-width.md` (names, DTOs, catalog keys), boards `design/edit-note-page/LayoutNormal.dc.html`,
 `LayoutNormalPanel.dc.html`, `LayoutWide.dc.html`, `LayoutWidePanel.dc.html`. Test layers L1, L4, L5, L6 as in the

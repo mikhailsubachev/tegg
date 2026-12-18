@@ -5,7 +5,7 @@ FR-QRY-07 AC-1…AC-18, FR-QRY-05 AC-10…AC-23, FR-QRY-01 AC-8…AC-13, FR-QRY-
 AC-23…AC-25, FR-TYP-09 AC-35, AR-07 AC-9, FR-LNK-03 AC-24, FR-SYN-02 AC-11, FR-SYN-03 AC-30, FR-SYN-06 AC-48, FR-FMT-07
 AC-32, AC-33, FR-FMT-12 AC-12, FR-STO-07 AC-10, NFR-POR-01 AC-6, NFR-PERF-07 AC-3, AC-4, FR-UX-03 AC-50, AC-51, FR-UX-08
 AC-24, FR-UX-05 AC-24, NFR-OTH-02 AC-21). Decisions: D-1762…D-1780 (plan, BRD v1.190) and AP-1497…AP-1518 = D-1781…D-1802
-(BRD v1.191). Plan: `docs/plans/q2-views-plan.md`. Boards: `design/edit-note-page/Views.dc.html` (A–G), `ViewsDark`,
+(BRD v1.191). Plan: `docs/archive/plans/q2-views-plan.md`. Boards: `design/edit-note-page/Views.dc.html` (A–G), `ViewsDark`,
 `ViewsApp`, `ViewsAppDark`. Fixtures: `tests/fixtures/vaults/views/` (README there) and `tests/fixtures/queries-files/`.
 
 **Status: approved, 2026-11-19.** Contract decisions CP-1…CP-9 accepted by the owner as D-1803…D-1811 (§9); the AC
@@ -1413,7 +1413,7 @@ Each point was decided as proposed; the alternatives are kept for the record.
 
 # Part three: slice Q2-T, Tasks on saved queries (D-1890…D-1913)
 
-Public interfaces of slice **Q2-T** (plan `docs/plans/q2-views-plan.md` §7; feedback `docs/feedback/q2-v041.md`; released
+Public interfaces of slice **Q2-T** (plan `docs/archive/plans/q2-views-plan.md` §7; feedback `docs/feedback/q2-v041.md`; released
 as 0.5.0), for the test author (D-61) and the build. ACs: `docs/acceptance/views.md` **part three** (R201…R208;
 FR-TSK-04 AC-22…AC-29, FR-TSK-05 AC-19…AC-22, FR-TSK-10 AC-13, FR-QRY-07 AC-27…AC-31, FR-TYP-01 AC-11, FR-QRY-01
 AC-17…AC-20, FR-QRY-02 AC-9, FR-QRY-05 AC-28, AC-29, FR-QRY-08 AC-3, FR-TYP-09 AC-36, FR-FMT-07 AC-35, FR-FMT-12 AC-14,
@@ -2268,7 +2268,7 @@ Each point was decided as recommended (option (a)); the alternatives are kept fo
 
 # Part four: slice Q3 (D-2172…D-2196)
 
-Public interfaces of slice **Q3**, display and grouping per usage (plan `docs/plans/q3-display-and-grouping-plan.md`;
+Public interfaces of slice **Q3**, display and grouping per usage (plan `docs/archive/plans/q3-display-and-grouping-plan.md`;
 planned as 0.7.0), for the test author (D-61) and the build. ACs: `docs/acceptance/views.md` **part five** (the ACs
 number their parts with slice OC's part four in between; this contract's part four is the ACs' part five): R220…R228;
 FR-QRY-05 AC-32…AC-47, FR-QRY-07 AC-32…AC-35, FR-QRY-01 AC-21, AC-22, FR-QRY-06 AC-26, FR-QRY-08 AC-4, FR-QRY-09 AC-9,

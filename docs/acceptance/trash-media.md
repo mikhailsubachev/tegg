@@ -1,6 +1,6 @@
 # Acceptance Criteria: Trash, images and PDFs (MS6 slice 6A)
 
-See [README](README.md) for conventions. Milestone MS6 (BRD §11.2), slice **6A "Trash and images"** (`docs/plans/mvp-daily-use-plan.md` §3 row 5; D-17, D-18, D-27, D-42, D-102, D-376). Objects can be moved to the trash from everywhere the boards show `Move to trash`, are listed in a Trash view, restored to where they were or deleted for good. Images and PDFs are added by paste, drop and a file picker, in notes and in the capture window; each becomes an Image or PDF object with its file in the attachments folder, and notes embed the file (`![[photo.png]]`). With the slice, **Home leaves the sidebar** (owner, 2026-10-22): Home is v1.0 (D-515).
+See [README](README.md) for conventions. Milestone MS6 (BRD §11.2), slice **6A "Trash and images"** (`docs/archive/plans/mvp-daily-use-plan.md` §3 row 5; D-17, D-18, D-27, D-42, D-102, D-376). Objects can be moved to the trash from everywhere the boards show `Move to trash`, are listed in a Trash view, restored to where they were or deleted for good. Images and PDFs are added by paste, drop and a file picker, in notes and in the capture window; each becomes an Image or PDF object with its file in the attachments folder, and notes embed the file (`![[photo.png]]`). With the slice, **Home leaves the sidebar** (owner, 2026-10-22): Home is v1.0 (D-515).
 
 **Status: approved, 2026-10-22.** Points AP-529…AP-543 (end of this file) are decided by the owner as D-613…D-627 (BRD v1.79), each as recommended; a criterion naming an AP follows that decision.
 

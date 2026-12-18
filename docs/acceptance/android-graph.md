@@ -1,6 +1,6 @@
 # Acceptance Criteria: The local graph on the phone (slice AND-5a)
 
-See [README](README.md) for conventions. Slice **AND-5a "The graph on the phone"** of the Android track (plan `docs/plans/and-5-android-graph-plan.md`; owner decisions D-3000…D-3014, BRD v1.380, and D-2830, D-2832, D-2833 of slice GR). AND-5a is the first part of D-3012:
+See [README](README.md) for conventions. Slice **AND-5a "The graph on the phone"** of the Android track (plan `docs/archive/plans/and-5-android-graph-plan.md`; owner decisions D-3000…D-3014, BRD v1.380, and D-2830, D-2832, D-2833 of slice GR). AND-5a is the first part of D-3012:
 - ~~the bottom bar's fifth item `Graph` (D-2833, D-3003), which opens the shown note's graph, else the last note's (D-2833), else an empty graph page (D-3002), and does nothing on the graph (D-3004);~~ *(ended by D-3041: the graph is reached from the note's Graph tab, [android-note-tabs.md](android-note-tabs.md))*
 - the route `graph/<path>` on the phone, full screen only (D-3000), drawn by slice GR's rules (tiles up to 14, dots above, labels by priority, quiet edges; D-2832);
 - the depth control and the `Depth and filters` sheet with presets to choose only (D-3008);

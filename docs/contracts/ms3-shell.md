@@ -2,7 +2,7 @@
 
 - **Status:** draft, 2026-10-12. AP-65…AP-82 accepted as D-121…D-138 (BRD v1.26). The app interfaces the slice 3A acceptance tests use (D-61: tests are written from the ACs and this contract only).
 - **ACs:** [docs/acceptance/app-shell.md](../acceptance/app-shell.md). Its reference tables R1 (routes), R2 (right-panel tabs), R3 (disabled controls) and R4 (shortcuts) are the expected registry contents and are not repeated here. Where this contract and the ACs disagree, the ACs win and this contract is corrected before the red tests.
-- **Scope:** slice 3A "Frame and page flow" (D-115, D-116, D-120; `docs/plans/ms3-implementation-plan.md` §3, §4). The contract follows D-121…D-138.
+- **Scope:** slice 3A "Frame and page flow" (D-115, D-116, D-120; `docs/archive/plans/ms3-implementation-plan.md` §3, §4). The contract follows D-121…D-138.
 - **Builds on** [ms2-shell.md](ms2-shell.md) (launching, test environment, marks, IPC, generated DTOs, automation labels) and [ms2-core.md](ms2-core.md). Everything there stays valid unless this contract changes it.
 - **Later slices** add their own sections here: 3B read view (§11), 3C `note_write` and the editor (§13), 3D types and attributes (§14).
 

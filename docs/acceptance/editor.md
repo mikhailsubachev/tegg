@@ -1,6 +1,6 @@
 # Acceptance Criteria: Editor and autosave (MS3 slice 3C)
 
-See [README](README.md) for conventions. Milestone MS3 (BRD §11.2), slice **3C "Editor and autosave"** (D-115; plan `docs/plans/ms3-implementation-plan.md` §3). The formatted note view becomes the block editor `@tegg/editor`, ported from spike S2 (D-83, ADR 0002), saving through the MS1 write path (atomic, base-version check, FR-SYN-02, FR-SYN-03 AC-7). The read view of slice 3B stays for files the editor can't open safely (NFR-REL-03, D-117). Exit goal: the owner writes real untyped (Page) notes every day (D-119).
+See [README](README.md) for conventions. Milestone MS3 (BRD §11.2), slice **3C "Editor and autosave"** (D-115; plan `docs/archive/plans/ms3-implementation-plan.md` §3). The formatted note view becomes the block editor `@tegg/editor`, ported from spike S2 (D-83, ADR 0002), saving through the MS1 write path (atomic, base-version check, FR-SYN-02, FR-SYN-03 AC-7). The read view of slice 3B stays for files the editor can't open safely (NFR-REL-03, D-117). Exit goal: the owner writes real untyped (Page) notes every day (D-119).
 
 **Status: accepted, 2026-10-13.** Writing these criteria raised AP-117…AP-137 (end of this file); the owner accepted all proposals as D-173…D-193 (BRD v1.32). A criterion that cites an AP follows its decision.
 

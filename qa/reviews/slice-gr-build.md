@@ -3,7 +3,7 @@
 - Branch `claude/graph-redesign-android-628b88`, head `dc48bb69` (tree `c44a95c6`). Verify: **pass** (`c44a95c6`, push
   gate 2026-12-09T11:54Z, matches HEAD).
 - Reviewer: `qa-reviewer` agent, 2026-12-09 (read-only; saved here by the lead). Sources: `.verify/review/diff.patch`,
-  plan `docs/plans/gr-graph-redesign-plan.md`, ACs `docs/acceptance/graph.md` part four (R242…R246) and
+  plan `docs/archive/plans/gr-graph-redesign-plan.md`, ACs `docs/acceptance/graph.md` part four (R242…R246) and
   `docs/acceptance/views.md` part seven (R247…R251), contracts `docs/contracts/v1-graph.md` §19 and
   `docs/contracts/v1-views.md` part six, BRD D-2830…D-2899 (v1.364…v1.370), and the changed files in full.
 - Verdict: **READY WITH NOTES**: no blocker, one major, six minor. The L6 Appium tests (`app/e2e/graph_gr`,
