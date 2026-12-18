@@ -2675,7 +2675,7 @@ Replaces the filter column of §4, §15 and §20.3.1 (`aside.graph-filters.side`
 
 ## 24. Slice VG: the graph of the vault (FR-GRP-04; D-3350…D-3353, D-3358…D-3362)
 
-Criteria: `docs/acceptance/graph-vault.md`. Plan: `docs/plans/vg-vault-graph-plan.md`. Mac and phone.
+Criteria: `docs/acceptance/graph-vault.md`. Plan: `docs/archive/plans/vg-vault-graph-plan.md`. Mac and phone.
 
 ### 24.1 The query (`crates/tegg-index/src/graph.rs`)
 
