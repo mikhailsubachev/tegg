@@ -4,7 +4,7 @@ See [README](README.md) for conventions. Slice **AND-2 "Phone layout and reading
 - one column, a drawer for the sidebar, an app bar (on notes with tabs, [android-note-tabs.md](android-note-tabs.md)) and a bottom bar (`Menu`, `Search`, `New`, `Today`; D-3041) *(changed by AND-5a and AND-6, D-3063)*;
 - safe areas (status bar, navigation bar, cutout) and the on-screen keyboard handled, so nothing is drawn under them or hidden by them (F8);
 - the system back gesture as Tegg's Back;
-- type and query pages with their List, Table and Board views, read-only (D-2006);
+- type and query pages with their List, Table and Board views, read-only (D-2006) *(changed by [android-views.md](android-views.md); D-3380, D-3385: Lists are link chips, and a type page's sort can change on this phone)*;
 - the read view of a note, with images, embeds, callouts, tables, query blocks and mindmaps (drawn read-only, with zoom and pan: owner, 2026-11-22);
 - search, the Inbox, today's daily note, tags and pinned items, read-only;
 - light and dark themes that follow the system.
@@ -34,7 +34,7 @@ Reference tables RA8…RA13 continue AND-1's RA1…RA7.
 **Risk tiers** (test-strategy §3).
 - **T1, data loss.** A write while reading on a partly synced vault: a tap on a checkbox, a fold, a view tab, the task-views migration (FR-SYN-06 AC-54, AC-55; FR-MMP-02 AC-36).
 - **T2, silently wrong data.**
-  - A view shown with a different sort, filter or grouping than the saved one, or a lane missing (FR-QRY-05 AC-48…AC-51, FR-TSK-04 AC-31).
+  - A view shown with a different sort, filter or grouping than the saved one, or a lane missing (FR-QRY-05 AC-48…AC-51, FR-TSK-04 AC-31). *(changed by [android-views.md](android-views.md); D-3381, D-3382: on a type page the phone's own sort, shown by the line, is not this error)*
   - Inbox groups or dates in the wrong zone or in relative words that hide the date (FR-INB-01 AC-14).
   - A link to a note that hasn't synced yet shown as resolved to something else, or a missing object shown as an empty page (FR-SYN-03 AC-39).
   - A list or count that doesn't follow the sync app's changes (FR-SYN-03 AC-38, FR-NAV-04 AC-15, FR-QRY-09 AC-10).
@@ -125,7 +125,7 @@ Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (tra
 | --- | --- |
 | Every page | the parts RA8 lists as absent |
 | Note | the editor (no `contenteditable`, no ProseMirror view), title and property editing, the review toggle, `Page width`, the object menu's items except `Properties` and `Show Markdown source` / `Show formatted note` (AP-2042), `Open in Preview`, `Reveal in Finder`, the Create offer |
-| Type page, `type/task` | `Type settings`, `New <Type>`, `Add view`, `View actions` and tab chevrons, `Filter <plural>…`, `Filter by tag`, the sort button (replaced by the view-only line), `Columns`, column resize separators, header sorting, `Lanes`, lane grips, `+` and `New <Type>` tiles, card `More actions`, card and lane drags, `Restore` / `Remove from <plural> page` in tab states. Task checkboxes are drawn `aria-disabled` with `phone.viewOnly` |
+| Type page, `type/task` | `Type settings`, `New <Type>`, `Add view`, `View actions` and tab chevrons, `Filter <plural>…`, `Filter by tag`, the sort button (replaced by the view-only line) *(changed by [android-views.md](android-views.md); D-3384: replaced by the sort line, a button that opens the sort sheet, RA39)*, `Columns`, column resize separators, header sorting, `Lanes`, lane grips, `+` and `New <Type>` tiles, card `More actions`, card and lane drags, `Restore` / `Remove from <plural> page` in tab states. Task checkboxes are drawn `aria-disabled` with `phone.viewOnly` |
 | Query page, Queries page | `New query`, `Find a query…` and its sort (AP-2060), `Edit query`, `Save as query…`, row menus, rename, trash, pin, the sort button |
 | Query block in a note | `Edit query`, `Columns`, the sort button, column resize, `Save as query…` |
 | Inbox | the type filter, `Mark all reviewed`, `Triage actions`, the `Reviewed` checkboxes, selection, the key hint, `Quick Capture` (AP-2039) |
@@ -156,7 +156,7 @@ Proposals for the contract:
 - `phone.drawer` `Navigation` · `phone.settings` `Settings`
 - `phone.newLater` `Creating objects comes with editing on the phone.`
 - `phone.viewOnly` `View only on the phone`
-- `phone.sortLine` `{column}: {order}` (the order label is R188's `sort.order.*`, `A → Z`, `Newest first`), followed by `+{count}` for more levels (as R188's `sort.more`), then ` · ` and `phone.viewOnly`
+- `phone.sortLine` `{column}: {order}` (the order label is R188's `sort.order.*`, `A → Z`, `Newest first`), followed by `+{count}` for more levels (as R188's `sort.more`), then ` · ` and `phone.viewOnly` *(changed by [android-views.md](android-views.md); D-3384: no ` · ` and `phone.viewOnly` on type pages, RA40)*
 - `phone.properties` `Properties` · ~~`phone.moreProperties` `+{count} properties` (plural forms)~~ (removed by D-3043) · `phone.close` `Close`
 - `phone.showSource` `Show Markdown source` · `phone.showFormatted` `Show formatted note`
 - `phone.noNote` `No note named “{name}” in this vault yet.`
@@ -196,7 +196,7 @@ Proposals for the contract:
   - **L5p.** With the focus in `Search query` and the viewport resized to 412 × 520 (the keyboard's emulation, `__TEGG_TEST__.keyboard(true)`), the same visibility rules hold and the bottom bar is hidden.
 
   *(LA; L5p)* Test: `fr_ux_04_ac4_keyboard_never_hides_the_field`
-- **AC-5** **Touch targets of 48 px (FR-UX-04; AP-2054).** On every route of RA9 at 360 × 800, with the drawer, a sheet and a menu open in turn, every element with the role button, link (outside running text), tab, menuitem, menuitemradio, checkbox, radio, switch or option has a hit area of at least 48 × 48 CSS px. The hit area is the element's box, or a larger box for which `document.elementFromPoint` at its four corners returns the element. List rows (Inbox, type-page List, Queries, All tags, search results) are at least 56 px high (board N1).
+- **AC-5** **Touch targets of 48 px (FR-UX-04; AP-2054).** On every route of RA9 at 360 × 800, with the drawer, a sheet and a menu open in turn, every element with the role button, link (outside running text), tab, menuitem, menuitemradio, checkbox, radio, switch or option has a hit area of at least 48 × 48 CSS px. The hit area is the element's box, or a larger box for which `document.elementFromPoint` at its four corners returns the element. List rows (Inbox, type-page List, Queries, All tags, search results) are at least 56 px high (board N1). *(changed by [android-views.md](android-views.md); D-3380, AP-2720: Lists drawn as link chips have rows of at least 48 px)*
   - **Exempt:** links and chips inside a note's running text, map nodes, and graph nodes and tag pills (they use the 24 px tap rule, android-graph.md FR-GRP-03 AC-12). Each exempt target's centre is at least 24 px from every other target's centre (WCAG 2.5.8), except graph nodes *(changed by AND-5a, D-3018, D-3029)*.
 
   *(L5p)* Test: `fr_ux_04_ac5_touch_targets`
@@ -340,7 +340,7 @@ Proposals for the contract:
 - **AC-38** **`All <plural>` read-only (D-2006; AP-2060).** On `views/`, `type/book`'s `All Books` shows:
   - the heading `Books` and `17 Books`;
   - the table with R193's 17 rows and headers, the Title column sticky: after the table container is scrolled 300 px sideways, Title's left edge stays at the container's left edge (± 1 px);
-  - the line `Modified: Newest first · View only on the phone` (RA13).
+  - the line `Modified: Newest first · View only on the phone` (RA13). *(changed by [android-views.md](android-views.md); D-3384: the line reads `Modified: Newest first` and is a button, FR-TYP-09 AC-43, AC-44)*
 
   RA11's type-page controls are hidden. A tap on a header changes nothing (no sort, no `ui-state` change); a tap on a row opens the book. Zero writes. *(L5p)* Test: `fr_typ_09_ac38_all_tab_read_only_on_the_phone`
 
@@ -355,7 +355,7 @@ Proposals for the contract:
 
 ### FR-QRY-05 List, Table and Board on the phone (adds to AC-1…AC-29)
 
-- **AC-50** **Table, as saved (T2).** `Přečtené 2026` shows R193's 8 rows in order, the headers `Title ↑³`, `Author`, `Rating ↑²`, `Finished ↓¹`, and the line `Finished: Newest first +2 · View only on the phone`.
+- **AC-50** **Table, as saved (T2).** `Přečtené 2026` shows R193's 8 rows in order, the headers `Title ↑³`, `Author`, `Rating ↑²`, `Finished ↓¹`, and the line `Finished: Newest first +2 · View only on the phone`. *(changed by [android-views.md](android-views.md); D-3384: the line reads `Finished: Newest first +2` and is a button, FR-TYP-09 AC-43)*
   - The table scrolls sideways inside its container with Title sticky (as FR-TYP-09 AC-38).
   - There are no resize separators; a tap or long press on a header changes nothing; a tap on a row opens it. *(changed by D-3331: links in cells are tappable, property-links.md FR-QRY-05 AC-58)*
   - (C) With `en-US`, Čarovná mapa comes before Cizí přístavy.
@@ -403,7 +403,7 @@ Proposals for the contract:
 
 ### FR-TAG-06 The tag page on the phone (adds to AC-1…AC-13)
 
-- **AC-14** **Read-only (AP-2059).** `tag/účty` shows `#účty` with its colour tile (not a button), R82's count line and its 6 objects in the desktop's default order (D-2451). There is no Type filter, `Tag colour` popover, rename, delete or merge. A tap on a row opens it; a tag chip in a row opens its tag page. Zero writes. *(L5p)* Test: `fr_tag_06_ac14_tag_page_on_the_phone`
+- **AC-14** **Read-only (AP-2059).** `tag/účty` shows `#účty` with its colour tile (not a button), R82's count line and its 6 objects in the desktop's default order (D-2451) *(changed by [android-views.md](android-views.md); D-3380: each row is the object's link chip, FR-TAG-06 AC-15)*. There is no Type filter, `Tag colour` popover, rename, delete or merge. A tap on a row opens it; a tag chip in a row opens its tag page. Zero writes. *(L5p)* Test: `fr_tag_06_ac14_tag_page_on_the_phone`
 
 ### FR-EDT-10 The read view on the phone (adds to AC-1…AC-9)
 
