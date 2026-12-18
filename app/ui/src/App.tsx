@@ -1911,7 +1911,7 @@ export function App() {
   } else if (route?.id === 'graph' && vault) {
     // Slice VG (v1-graph §24.3, §24.4): the graph of the vault.
     body = (
-      <GraphPage key={navKey} path={null} vaultName={vault.name} byHistory={byHistory.current} heading={heading} commandRef={graphCommand} statusRef={graphStatus}
+      <GraphPage key={navKey} path={null} vaultName={vault.name} vaultPath={vault.path} byHistory={byHistory.current} heading={heading} commandRef={graphCommand} statusRef={graphStatus}
         view={vaultGraphView} onView={setVaultGraphView} onTitle={() => {}}
         nav={{
           open: (n) => {
@@ -2013,7 +2013,7 @@ export function App() {
     // Slice VG (§24.6, D-3351): the vault graph's page.
     if (route?.id === 'graph') {
       body = (
-        <PhoneGraphPage key={navKey} path={null} vaultName={vault?.name} byHistory={byHistory.current} heading={heading}
+        <PhoneGraphPage key={navKey} path={null} vaultName={vault?.name} vaultPath={vault?.path} byHistory={byHistory.current} heading={heading}
           commandRef={phoneGraphCommand} statusRef={phoneGraphStatus}
           view={vaultGraphView} onView={setVaultGraphView} nav={phoneGraphNav(null)} />
       );

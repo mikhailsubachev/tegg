@@ -9,7 +9,7 @@ import { GraphCanvas, nodeBox, type View } from '../graph/GraphCanvas';
 import { GRAPH_DRAWN_MAX, buildModel, displayTitle, layoutMode, type ModelNode, type NodeKey } from '../graph/graphModel';
 import { drawnOf, layoutAttrs, fitBoxes, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from '../graph/layout';
 import type { GraphViewStateDto } from '../graph/types';
-import { keepVault, keptVault } from '../graph/vaultKept';
+import { keepVault, keptVault, vaultChanges } from '../graph/vaultKept';
 import { useGraphQuery, type AnyGraphRequest } from '../graph/useGraphQuery';
 import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, strings, typesAfterAll, unknownHidden, validDepth } from '../graph/viewState';
 import { Icon } from '../shell/Icon';
@@ -45,6 +45,8 @@ export type PhoneGraphPageProps = {
   path: string | null;
   /** Slice VG: the vault's name, which keys what Back shows again. */
   vaultName?: string;
+  /** Slice VG: the vault's path, which keys the kept record (§24.3). */
+  vaultPath?: string;
   /** Slice VG (FR-NAV-03 AC-24): reached by Back or Forward; the vault graph shows the answer and camera it was left with. */
   byHistory?: boolean;
   view: GraphViewStateDto | undefined;
@@ -74,7 +76,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const depth = vault ? 1 : validDepth(p.view?.depth);
   const hiddenTypes = strings(p.view?.hiddenTypes);
   const sizeByLinks = sizeOn(p.view);
-  const keepScope = `phone\n${p.vaultName ?? ''}`;
+  const keepScope = `phone\n${(p.vaultPath ?? '').normalize('NFC')}`;
   /** Slice VG (FR-NAV-03 AC-24): on Back or Forward, the vault graph as it was left. Read once, at mount. */
   const restore = useRef(vault ? keptVault(keepScope, !!p.byHistory, JSON.stringify([hiddenTypes, sizeByLinks, depth])) : null);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
@@ -178,12 +180,13 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, size?.width, size?.height]);
 
-  // Slice VG (FR-NAV-03 AC-24): what Back shows again.
+  // Slice VG (FR-NAV-03 AC-24): what Back shows again; `at` is the change count when this answer arrived (R273).
+  const resultAt = useMemo(() => vaultChanges(), [result]);
   useEffect(() => {
     if (!vault || !result || !size || !shown.current) return;
-    keepVault(keepScope, { result, view, filters: JSON.stringify([hiddenTypes, sizeByLinks, depth]), positions, sizeKey: `${size.width}x${size.height}` });
+    keepVault(keepScope, { result, view, filters: JSON.stringify([hiddenTypes, sizeByLinks, depth]), at: resultAt, positions, sizeKey: `${size.width}x${size.height}` });
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vault, result, view, positions, size?.width, size?.height, keepScope]);
+  }, [vault, result, view, positions, size?.width, size?.height, keepScope, resultAt]);
 
   // §14.1: the camera hooks.
   const firstCamera = (): View | null => (model && size && positions.size ? fitCamera(absolute(positions, size), boxesOf(model, size), size) : null);

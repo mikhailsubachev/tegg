@@ -30,7 +30,7 @@ import { GLIDE_MS, LARGE_FROM, LEAST_LARGE, RELAYOUT_DELAY, ROOM_MARGIN, glide }
 import { fitted, installCanvasInput, zoomCentre } from './canvasInput';
 import { ZOOM_STEP, fmt, nextGraphState, once, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
 import type { GraphViewStateDto, NodeIdDto } from './types';
-import { keepVault, keptVault } from './vaultKept';
+import { keepVault, keptVault, vaultChanges } from './vaultKept';
 import { useGraphQuery, type AnyGraphRequest } from './useGraphQuery';
 import { PageHeading } from '../phone/PageHeading';
 
@@ -61,6 +61,8 @@ export type GraphPageProps = {
   path: string | null;
   /** The vault's name in the vault graph's heading (R272). */
   vaultName?: string;
+  /** Slice VG: the vault's path, which keys the kept record (§24.3). */
+  vaultPath?: string;
   view: GraphViewStateDto | undefined;
   onView: (next: GraphViewStateDto) => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
@@ -87,7 +89,7 @@ export function GraphPage(p: GraphPageProps) {
   const depth = vault ? 1 : p.handover ? validDepth(p.handover.depth) : validDepth(p.view?.depth);
   const hiddenTypes = strings(p.view?.hiddenTypes);
   const sizeByLinks = sizeOn(p.view);
-  const keepScope = `mac\n${p.vaultName ?? ''}`;
+  const keepScope = `mac\n${(p.vaultPath ?? '').normalize('NFC')}`;
   /** Slice VG (FR-NAV-03 AC-24): on Back or Forward, the vault graph as it was left. Read once, at mount. */
   const restore = useRef(vault ? keptVault(keepScope, !!p.byHistory, JSON.stringify([hiddenTypes, sizeByLinks])) : null);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
@@ -167,7 +169,9 @@ export function GraphPage(p: GraphPageProps) {
   const filterKey = JSON.stringify([hiddenTypes, sizeByLinks]);
   const shownFilters = useRef<string | null>(null);
   // Slice VG (FR-NAV-03 AC-24): what Back shows again.
-  useEffect(() => { if (vault && result) keepVault(keepScope, { result, view, filters: filterKey }); }, [vault, result, view, filterKey, keepScope]);
+  // R273: `at` is the change count when this answer arrived, so a record kept after a later change still reads as old.
+  const resultAt = useMemo(() => vaultChanges(), [result]);
+  useEffect(() => { if (vault && result) keepVault(keepScope, { result, view, filters: filterKey, at: resultAt }); }, [vault, result, view, filterKey, keepScope, resultAt]);
   const sizeReady = !!size;
   const sizeNow0 = useRef(size);
   sizeNow0.current = size;
