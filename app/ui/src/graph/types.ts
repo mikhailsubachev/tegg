@@ -29,6 +29,9 @@ export type GraphViewStateDto = {
   sizeByLinks?: boolean;
 };
 
+/** Slice VG (v1-graph §24.2): `graph_vault`, the graph of the whole vault. */
+export type GraphVaultRequestDto = { hiddenTypes: string[] };
+
 /** Slice GR-2 (docs/contracts/v1-views.md §55.2; D-2845): `graph_among`, the graph of a type-page view's results. */
 export type GraphAmongRequestDto = { paths: string[]; cap: number };
 /** `index`: the 0-based place in the given paths after NFC and de-duplication (the view's order); `degree` vault-wide. */

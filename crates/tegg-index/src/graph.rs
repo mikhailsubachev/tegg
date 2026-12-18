@@ -629,6 +629,26 @@ impl GraphData {
     }
 }
 
+/// Slice VG (v1-graph §24.1; D-3352, D-3359): `graph_vault`, every node of the vault. Construct with
+/// `..Default::default()` so the test-hook field stays optional.
+#[derive(Debug, Clone, Default)]
+pub struct VaultRequest {
+    /// As `GraphRequest.hidden_types`: type keys, `tag` for tag nodes; unknown keys ignored (D-977).
+    pub hidden_types: Vec<String>,
+    /// As `GraphRequest.type_order` (D-994), filled by the core.
+    pub type_order: Vec<String>,
+    /// Called with 1 after the nodes are chosen, 2 after the edges (L4 cancellation).
+    #[cfg(any(test, feature = "test-hooks"))]
+    pub pause: Option<PauseHook>,
+}
+
+impl GraphData {
+    /// §24.1. Interface stub of slice VG: an empty answer until the build.
+    pub fn vault(&self, _req: &VaultRequest, _cancel: &CancelFlag) -> Result<GraphResult, GraphError> {
+        Ok(GraphResult { nodes: vec![], edges: vec![], total: 0, unfiltered: 0, hidden: 0, truncated: false, type_counts: vec![], depth_totals: vec![0] })
+    }
+}
+
 impl Index {
     /// The vault-wide graph, derived on first use after a change (module comment).
     pub fn graph_data(&self) -> Arc<GraphData> {
@@ -648,6 +668,11 @@ impl Index {
     /// v1-views part six §53: D-2845's `graph_among(paths, cap)`.
     pub fn graph_among(&self, req: &AmongRequest, cancel: &CancelFlag) -> Result<AmongResult, GraphError> {
         self.graph_data().among(req, cancel)
+    }
+
+    /// v1-graph §24.1 (slice VG): the graph of the vault.
+    pub fn graph_vault(&self, req: &VaultRequest, cancel: &CancelFlag) -> Result<GraphResult, GraphError> {
+        self.graph_data().vault(req, cancel)
     }
 
     /// Vault-wide degree of one object (D-975); the same number as `GraphNode.degree`.

@@ -2705,7 +2705,7 @@ impl Index { pub fn graph_vault(&self, req: &VaultRequest, cancel: &CancelFlag) 
    kind as `style` (D-902, §19.2); in §1.6's order.
 4. **Errors.** `NotReady` before the first index; `Cancelled` as §1.5 (checked every 256 nodes and every 256 rows of
    edges). No centre errors.
-5. **Core wrapper.** `crates/tegg-core/src/graphg1.rs`: `graph_vault(&self, window: &str, req: VaultRequest)`. It shares
+5. **Core wrapper.** `crates/tegg-core/src/graphg1.rs`: `graph_vault(&self, window: &str, req: VaultRequest)`, the request by value. It shares
    the window's cancel slot with `graph_neighbourhood`: a new request of either kind from the same window cancels the running one.
 
 ### 24.2 IPC

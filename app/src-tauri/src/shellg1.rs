@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 use tauri::State;
-use tegg_core::{AmongRequest, AmongResult, EdgeKind, GraphEdge, GraphError, GraphRequest, GraphResult, NodeId};
+use tegg_core::{AmongRequest, AmongResult, EdgeKind, GraphEdge, GraphError, GraphRequest, GraphResult, NodeId, VaultRequest};
 
 use crate::{core, err, AppState, IpcError};
 
@@ -185,6 +185,21 @@ pub async fn graph_neighbourhood(window: tauri::Window, state: State<'_, AppStat
         ..Default::default()
     };
     core.graph_neighbourhood(window.label(), &r).map(result_out).map_err(graph_err)
+}
+
+/// Slice VG (v1-graph §24.2): the request of `graph_vault`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GraphVaultRequestDto {
+    pub hidden_types: Vec<String>,
+}
+
+/// Slice VG (v1-graph §24.1, §24.2; D-3352, D-3359): every object of the vault and its links, Mac and Android.
+#[tauri::command]
+pub async fn graph_vault(window: tauri::Window, state: State<'_, AppState>, req: GraphVaultRequestDto) -> Result<GraphResultDto, IpcError> {
+    let core = core(&state)?;
+    let r = VaultRequest { hidden_types: req.hidden_types, ..Default::default() };
+    core.graph_vault(window.label(), r).map(result_out).map_err(graph_err)
 }
 
 /// Slice GR-2 (v1-views part six §53, §55.1): the edges among a view's results. Read-only, no recency; a new call from

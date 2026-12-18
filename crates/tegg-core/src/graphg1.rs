@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use tegg_format::nfc;
-use tegg_index::{AmongRequest, AmongResult, GraphError, GraphRequest, GraphResult, NodeId};
+use tegg_index::{AmongRequest, AmongResult, GraphError, GraphRequest, GraphResult, NodeId, VaultRequest};
 
 use crate::{lock, Core};
 
@@ -43,6 +43,12 @@ impl Core {
             Err(GraphError::CentreNotFound) => Err(self.trashed_centre(&req.centre).map_or(GraphError::CentreNotFound, |title| GraphError::CentreInTrash { title })),
             other => other,
         }
+    }
+
+    /// v1-graph §24.1 (slice VG): `graph_vault`. Interface stub: an empty answer until the build.
+    pub fn graph_vault(&self, _window: &str, req: VaultRequest) -> Result<GraphResult, GraphError> {
+        let data = lock(&self.shared.index).graph_data();
+        data.vault(&req, &tegg_index::CancelFlag::default())
     }
 
     /// v1-views part six §53.1, §53.4 (slice GR-2): `graph_among`, read-only, no recency. One in-flight call per window
