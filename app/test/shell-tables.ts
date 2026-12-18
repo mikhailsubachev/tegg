@@ -48,6 +48,7 @@ export const R1: R1Row[] = [
   { id: 'new/<type>', page: 'New object', built: true, due: d('MS5'), reqs: 'FR-TYP-09, FR-EDT-01', design: 'Main', goto: null },
   // Slice G1 (graph.md, app-shell changes in the commit that builds G1; D-914): the full view is `graph/<path>`, built.
   { id: 'graph/<path>', page: 'Graph', built: true, due: d('v1.0'), reqs: 'FR-GRP-01…08', design: 'Graph', goto: null },
+  { id: 'graph', page: 'Graph of the vault', built: true, due: d('v1.0'), reqs: 'FR-GRP-04', design: 'GraphVault', goto: null }, // slice VG (D-3362)
   { id: 'trash', page: 'Trash', built: true, due: d('MS6'), reqs: 'FR-HIS-01, FR-HIS-02', design: null, goto: 'Go to Trash' }, // built in 6A (R75)
   // Slice I2 (import-capacities.md R154, D-1531, D-1571): the `import` route and `Go to Import` are removed; the import is
   // a window opened by `import.open` (`Import…`, STATIC_COMMANDS).
