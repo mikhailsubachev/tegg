@@ -26,7 +26,7 @@ L5 Playwright on WebKit with the fake core, L5p the phone frame.
 | --- | --- |
 | Footprint in dot mode | Above 14 drawn nodes (dot mode, D-2832) a node other than the centre has a footprint for spacing of its **mark box alone**: the layout's room clamp, the hub ring's caps (R258), the fill step and the first camera's fit (`fitBoxes`) use it. In tile mode, and for the centre in either mode, the footprint is mark box joined with label box (R254, unchanged). `room.footprint(n)` still returns the label's room (FR-GRP-01 AC-85 (1)); the layout drops it (`lw` = `lbelow` = 0), as it already does for a `marksOnly` graph |
 | Fill (D-3378 reversed) | R254's and R257's Fill rows count every `[data-node-mark]` box and every **shown** `[data-graph-label]` box; a hidden label's box does not count (WebKit `fillOnScreen` has no `laid` mode) |
-| Tall canvases (D-3403) | R257's capped room binds as approved: a dot graph that fits it is not stretched past it (no fallback when no label loses its room) |
+| Tall canvases (D-3403) | R257's capped room binds as approved: a dot graph that fits it is not stretched past it. The fallback runs only when a label loses its room or a mark has no place in the capped room; a dot without label room never calls it (D-2949) |
 | Name inside the canvas (D-3404) | After R243's pass places a shown label, a box that would leave the canvas is moved: sideways so that it lies at least 4 px inside the canvas's left and right edges (a label wider than the canvas less 8 px is centred on it), and, when its bottom would pass the canvas's bottom less 4 px, drawn above its mark instead (its box's bottom 4 px above the mark's top, `LABEL.gap`). R243's overlap check uses the moved boxes. A label inside the canvas is not moved (± 0.5 px). The move is on screen at the current zoom and pan; it changes no position, camera or stored state |
 
 ## Criteria
@@ -38,9 +38,11 @@ L5 Playwright on WebKit with the fake core, L5p the phone frame.
      in the full view (900 × 640), the panel (canvases 212 × 600, 260 × 600 and 452 × 600, the panel's forces) and the
      phone (360 × 800 and 412 × 915): every node other than the centre lies with its **mark box** inside the room
      (± 0.5 px; below a 260 px canvas only top and bottom), and the centre's mark and label box inside the room.
-  2. L1, same graphs and canvases from 260 px wide: the union of the mark boxes and the centre's label box covers at least
-     80 % of the capped room's width and of its height and lies inside it (± 0.5 px) (R257 Fill without the fallback);
-     at 212 px only the height binds.
+  2. L1, same graphs and canvases, R257's Fill row on the union of the mark boxes and the centre's label box: without
+     the fallback it covers at least 80 % of the capped room's width and of its height and lies inside it (± 0.5 px);
+     with the fallback (the capped room can't take every mark: Rozcestník at depth 2, and Plán at depths 2 and 3 on the
+     phone) part five's measure, at least 80 % of the canvas's width and height, inside the room. At 212 px only the
+     height binds.
   3. L1: in every case of (1) the union's width is at least the width the same graph has when every footprint carries
      its label (the rule before GS): the spread never narrows the drawing.
   4. L2: for random results of 15…60 nodes with titles of 1…40 characters on canvases 260…900 × 600…915, (1) and (2) hold.
@@ -55,9 +57,11 @@ L5 Playwright on WebKit with the fake core, L5p the phone frame.
      sideways shift and whether the label goes above the mark: inside → no shift, not above; 30 px past the left edge →
      shift +34; 30 px past the right → −34; wider than the canvas less 8 px → centred; bottom past the canvas's bottom
      less 4 px → above, its bottom 4 px above the mark's top.
-  2. L5, the side panel at 288 px, Rozcestník at depth 1 (41 dots), click mode: hovering, in turn, the dot whose mark is
-     leftmost, the rightmost and the lowest: the hovered dot's `[data-graph-label]` is shown and its text box lies at
-     least 4 px inside the canvas on the left, right and bottom (± 0.5 px); the lowest one's label lies above its mark.
+  2. L5, the side panel at 288 px, click mode: hovering, in turn, the leftmost and the rightmost dot of Rozcestník at
+     depth 1 (41 dots), and the lowest dot of Rozcestník at depth 2 (its drawing reaches the canvas's bottom; at depth 1
+     it sits in the capped room, mid-height, D-3403): the hovered dot's `[data-graph-label]` is shown and its text box
+     lies at least 4 px inside the canvas on the left, right and bottom (± 0.5 px); the lowest one's label lies above its
+     mark.
      After the pointer leaves, the label is hidden and nothing else moved (mark positions ± 0.5 px).
   3. L5, the full view at 1,440 × 980, Plán at depth 1 (tiles): every label's box equals its box before GS (no shown
      label is moved when it fits; ± 0.5 px).

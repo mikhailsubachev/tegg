@@ -152,18 +152,21 @@ function roomProblems(what: string, p: Placed, v: { size: Size; margin: number }
 }
 /** The union of every mark box and the centre's label box. */
 const unionOf = (p: Placed): R => union([...p.marks.values(), ...(p.centreLabel ? [p.centreLabel] : [])]);
-/** AC-90 (2): the union covers ≥ 80 % of the capped room's width and height and lies inside it (± 0.5); below 260 px the
- *  height only (inside it vertically). Without the fallback: `info.fill` is 'capped'. */
+/** AC-90 (2), R257's Fill row: without the fallback (`info.fill` 'capped') the union covers ≥ 80 % of the capped room's
+ *  width and height and lies inside it (± 0.5); with it ('room', when the capped room can't take every mark) part five's
+ *  measure: ≥ 80 % of the canvas's width and height, inside the room (± 0.5). Below 260 px the height only. */
 function fillProblems(what: string, p: Placed, v: { size: Size; margin: number }): string[] {
-  const cap = cappedR(v);
+  const back = p.info.fill === 'room';
+  const m = v.margin, room: R = { l: m, t: m, r: v.size.width - m, b: v.size.height - m };
+  const cap = back ? room : cappedR(v);
   const u = unionOf(p);
-  const w = (u.r - u.l) / (cap.r - cap.l), h = (u.b - u.t) / (cap.b - cap.t);
+  const w = (u.r - u.l) / (back ? v.size.width : cap.r - cap.l), h = (u.b - u.t) / (back ? v.size.height : cap.b - cap.t);
   const bad: string[] = [];
-  if (p.info.fill !== 'capped') bad.push(`${what}: no fallback, info.fill 'capped' (got ${JSON.stringify(p.info.fill)})`);
+  if (p.info.fill !== 'capped' && !back) bad.push(`${what}: the fill step ran, info.fill 'capped' or 'room' (got ${JSON.stringify(p.info.fill)})`);
   if (v.size.width < 260) {
-    if (!(h >= 0.8 && u.t >= cap.t - 0.5 && u.b <= cap.b + 0.5)) bad.push(`${what}: ≥ 80 % of the capped room's height and inside it vertically (${h.toFixed(3)}, union ${fmt(u)}, capped ${fmt(cap)})`);
+    if (!(h >= 0.8 && u.t >= cap.t - 0.5 && u.b <= cap.b + 0.5)) bad.push(`${what}: ≥ 80 % of the ${back ? 'canvas' : 'capped room'}'s height and inside ${back ? 'the room' : 'it'} vertically (${h.toFixed(3)}, union ${fmt(u)}, capped ${fmt(cap)})`);
   } else if (!(w >= 0.8 && h >= 0.8 && u.l >= cap.l - 0.5 && u.t >= cap.t - 0.5 && u.r <= cap.r + 0.5 && u.b <= cap.b + 0.5)) {
-    bad.push(`${what}: ≥ 80 % of the capped room both ways and inside it (${w.toFixed(3)} × ${h.toFixed(3)}, union ${fmt(u)}, capped ${fmt(cap)})`);
+    bad.push(`${what}: ≥ 80 % of the ${back ? 'canvas' : 'capped room'} both ways and inside ${back ? 'the room' : 'it'} (${w.toFixed(3)} × ${h.toFixed(3)}, union ${fmt(u)}, capped ${fmt(cap)})`);
   }
   return bad;
 }
