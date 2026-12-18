@@ -1,6 +1,6 @@
 # Slice GS: graph dots take room for their mark only
 
-Status: **draft, waiting for the owner** on AP-2717…AP-2719. Decisions after approval: D-3401…D-3409.
+Status: **approved by the owner** (2026-12-18: "accept all recommendations"), AP-2717…AP-2719 → D-3401…D-3404 (BRD v1.499); test corrections D-3405. ACs `docs/acceptance/graph-spread.md`, contract `docs/contracts/v1-graph.md` §26. Built; ships with VG in the next MINOR after AND-7.
 Follows D-3378 (open-items.md item 12). Mac and phone (one shared layout, `app/ui/src/graph/layout.ts`).
 
 **Why.** Since slice VG a dot shows no name at rest, except the centre's (D-3354, D-3355). The layout still keeps
