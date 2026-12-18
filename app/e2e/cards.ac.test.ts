@@ -209,7 +209,8 @@ test('fr_ux_08_ac26_cards_and_picker_for_voiceover', { timeout: 300_000 }, async
   try {
     let d = await launch(c, 'query/Výlety podle stavu');
     assert.ok(await shown(d, 'Výlet: Sněžka z Pece', 8000), 'the card in the accessibility tree by name');
-    assert.ok(await shown(d, 'Stav: Hotový', 3000) || await shown(d, 'Vybavení: Mapa', 3000), 'its pills by their accessible names');
+    // T9 (issue 132): the lanes are Stav, so the card leaves Stav out (QueryBoard `hideKey`), and Vybavení is under `+N more`.
+    assert.ok(await shown(d, 'Náročnost: Střední', 3000), 'its pills by their accessible names');
     d = await relaunch(c, 'type-settings/výlet');
     assert.ok(await shown(d, 'Card properties', 8000), 'the list Card properties');
     assert.ok(await shown(d, 'Drag to reorder Kraj', 3000), 'a handle by name');

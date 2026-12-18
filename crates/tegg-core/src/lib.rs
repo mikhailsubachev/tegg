@@ -187,6 +187,8 @@ struct Shared {
     /// Slice Q (v1-queries §1.7): the matched type key of every indexed object as last reported, for `query:stale`'s
     /// "before" (filled after each catch-up, kept up to date by every `VaultChanged`).
     seen_types: Mutex<HashMap<String, String>>,
+    /// D-504 (issue 130): the clock jobs stamp `modified` with; the shell's (its test clock too), else the machine's.
+    clock: Mutex<Option<fn() -> String>>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -391,6 +393,7 @@ impl Core {
             graph_ready,
             graph_flags: Mutex::new(HashMap::new()),
             seen_types: Mutex::new(HashMap::new()),
+            clock: Mutex::new(None),
             jobs: Mutex::new(tx),
         });
         shared.load_default_type();
@@ -447,6 +450,11 @@ impl Core {
 
     pub fn vault(&self) -> &Vault {
         &self.shared.vault
+    }
+
+    /// D-504 (issue 130): jobs take `modified` from this clock (ISO 8601 with offset) instead of the machine's.
+    pub fn set_clock(&self, now: fn() -> String) {
+        *lock(&self.shared.clock) = Some(now);
     }
 
     /// ms4-jobs §4: the job engine (note rename in 4C).

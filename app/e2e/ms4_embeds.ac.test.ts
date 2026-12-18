@@ -807,8 +807,12 @@ test('fr_syn_06_ac10_keyboard_tour_writes_nothing_then_one_write_per_action', { 
       const b = (await allShown(s.d, 'label == "Display as" OR title == "Display as"'))[1];
       assert.ok(b, "Display as on Jana's card");
       await b.click();
-      assert.ok(await clickLabel(s.d, 'Full'), 'Full');
-    }, async () => read(s.vault, 'Pages/Režimy.md').includes('![[Jana Nováková|full]]'));
+      // T14 (issue 132): the menu's `Full`; the page-width button of that name is first in the tree since slice Q2. The
+      // note has one `|full` embed of Jana from the start, so the change makes it two.
+      const full = (await allShown(s.d, 'elementType == 54 AND (label == "Full" OR title == "Full")'))[0];
+      assert.ok(full, 'Full in the menu');
+      await full.click();
+    }, async () => read(s.vault, 'Pages/Režimy.md').split('![[Jana Nováková|full]]').length === 3);
     await openBySwitcher(s.d, 'Úpravy');
     await action('one embed edit', UT, async () => {
       await caretAtEnd(s.d, P1);

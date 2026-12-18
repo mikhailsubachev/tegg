@@ -1552,7 +1552,8 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
         const tf = `.tegg/types/${o.folder.key}.yml`;
         const pre = files[tf];
         await viaNode('type_patch')({ key: o.folder.key, base: state.ver(tf), ops: o.folder.ops });
-        if (pre !== undefined && files[tf] !== undefined && files[tf] !== pre) undo.push({ before: tf, after: tf, pre, post: files[tf] });
+        // Bug 131: the engine's report lists the type file it wrote (movejobs.rs `write_moves`).
+        if (pre !== undefined && files[tf] !== undefined && files[tf] !== pre) { undo.push({ before: tf, after: tf, pre, post: files[tf] }); report.written.push(tf); }
       }
       const done: any = { renames: [], creates: [], trashes: [], written: [] };
       const finalTo: Record<string, string | null> = {};

@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import {
   FX, MARK_TIMEOUT, NetMonitor, appiumDown, changedPaths, clickable, end, firstShown, marks, need, osa, palette, paste, press, read, ready,
-  session, shown, sleep, support, testEnv, textContains, tmp, tree, waitFile, waitMark, type Driver, type Env,
+  session, shown, sleep, support, testEnv, textContains, tmp, tree, waitFile, waitFor, waitMark, type Driver, type Env,
   addTaskViews,
 } from './helpers/capture.ts';
 
@@ -73,12 +73,13 @@ async function resizeBy(d: Driver, dx: number, dy: number) {
   await sleep(300);
 }
 const uiStateOf = (sup: string): any => { try { return JSON.parse(readFileSync(join(sup, 'ui-state.json'), 'utf8')); } catch { return null; } };
-const countMark = (log: string, m: string) => marks(log).filter((x) => x === m).length;
-async function waitMarkCount(log: string, m: string, n: number, ms = MARK_TIMEOUT): Promise<boolean> {
-  const endAt = Date.now() + ms;
-  while (Date.now() < endAt) { if (countMark(log, m) >= n) return true; await sleep(50); }
+/** Whether a text of the open note is on screen. `route-ready:<route>` is written once per process (ms3-shell §1), so
+ *  coming back to a note is checked by text only that note has. */
+const textOn = async (d: Driver, t: string) => {
+  for (const e of await d.$$(`-ios predicate string:${textContains(t)}`).catch(() => [] as any[])) if (await e.isDisplayed().catch(() => false)) return true;
   return false;
-}
+};
+const ONLY_ODKAZY = 'Chybějící sekce';
 const tempFiles = (root: string) => Object.keys(tree(root)).filter((p) => p.includes('.tegg-tmp'));
 const inode = (vault: string, rel: string) => lstatSync(join(vault, rel)).ino;
 const noModified = (t: string | null) => (t ?? '').replace(/^modified: .*$/m, 'modified: <x>');
@@ -206,12 +207,11 @@ test('fr_nav_08_ac2_previews_in_the_built_app_write_nothing_and_open_no_socket',
     press('escape');
     assert.ok(await noPreview(d), 'closed');
     // A double-click on Jana Nováková opens Jana's page; Back returns to Odkazy.
-    const odkazyReady = countMark(c.log, `route-ready:note/${P.odkazy}`);
     await (await need(d, 'Jana Nováková')).doubleClick();
     assert.ok(await waitMark(c.log, `route-ready:note/${P.jana}`, 5000), 'a double-click on Jana Nováková opens Jana\'s page');
     assert.ok(await noPreview(d, 1000), 'no popover left after the double-click');
     press('lbracket', ['command']);
-    assert.ok(await waitMarkCount(c.log, `route-ready:note/${P.odkazy}`, odkazyReady + 1, 5000), 'Back returns to Odkazy');
+    assert.ok(await waitFor(() => textOn(d, ONLY_ODKAZY), 5000), 'Back returns to Odkazy');
     await sleep(500);
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'every vault file keeps its bytes, mtime and inode; no file created');
     const r = net.stop();

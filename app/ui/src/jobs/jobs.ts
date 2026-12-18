@@ -286,7 +286,8 @@ function moveFinished(jobId: number, t: Tracked, r: JobReportDto | null) {
       if (g) g.n++; else groups.push({ type: ty, n: 1 });
     }
     const [a, b] = groups;
-    const changed = r.written.filter((w) => !moved.some((m) => m.to.normalize('NFC') === w.normalize('NFC'))).length;
+    // Notes only: the report also lists the type, query and pins files it wrote under `.tegg/` (issue 131).
+    const changed = r.written.filter((w) => !w.startsWith('.tegg/') && !moved.some((m) => m.to.normalize('NFC') === w.normalize('NFC'))).length;
     if (r.skipped.length) { text = t_('job.folderMove.skipped', { n: a.n, plural: typeWord(a.type, a.n), k: r.skipped.length }); show = true; }
     else if (t.folderType) text = t_('job.folderMove.done', { n: a.n, plural: typeWord(a.type, a.n) }) + (changed ? ` · ${t_('job.folderMove.links', { count: changed })}` : '');
     else if (b) text = t_('job.folderMove.tidy', { n: a.n, plural: typeWord(a.type, a.n), k: b.n, plural2: typeWord(b.type, b.n) });

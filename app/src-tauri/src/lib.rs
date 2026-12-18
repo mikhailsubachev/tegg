@@ -429,6 +429,7 @@ pub(crate) fn open_vault_with(
         None => {
             // D-2025: no tidy job and no bulk job on the phone (`open_vault`'s extras).
             let core = Arc::new(open(&path, &state.dirs).map_err(core_err)?);
+            core.set_clock(now_iso); // D-504 (issue 130)
             forward_events(app.clone(), &core);
             // v1-views §25.2 (R202, CP-27, D-1919): the default task views, once per newly opened core, before
             // `VaultInfo` is returned (`vault_create` comes through here too). Never alerts; the outcome is only logged.
@@ -1986,7 +1987,8 @@ pub(crate) fn init_script(dirs: &AppDirs) -> String {
     format!(
         "window.__TEGG_UI_STATE__ = {}; window.__TEGG_REGION__ = {}; window.__TEGG_ROUTE__ = {}; window.__TEGG_TEST_MODE__ = {}; window.__TEGG_TZ__ = {}; window.__TEGG_PLATFORM__ = {};{clock}{android}",
         serde_json::to_string(&ui).unwrap_or_else(|_| "null".into()),
-        serde_json::to_string(&region_locale()).unwrap_or_else(|_| "null".into()),
+        // With TEGG_TEST=1, `TEGG_TEST_REGION=<tag>` gives the region, so L6 tests of day names don't depend on the Mac.
+        serde_json::to_string(&test_var("TEGG_TEST_REGION").or_else(region_locale)).unwrap_or_else(|_| "null".into()),
         serde_json::to_string(&route).unwrap_or_else(|_| "null".into()),
         crate::test_mode(),
         // L6 time-zone runs: WebKit's content process doesn't inherit TZ, so the UI gets the zone here (D-382 run).

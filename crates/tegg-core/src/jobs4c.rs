@@ -242,6 +242,10 @@ impl Host for CoreHost {
     }
 
     fn now(&self) -> String {
+        let clock = *crate::lock(&self.shared.clock);
+        if let Some(now) = clock {
+            return now();
+        }
         chrono::Local::now()
             .format("%Y-%m-%dT%H:%M:%S%:z")
             .to_string()

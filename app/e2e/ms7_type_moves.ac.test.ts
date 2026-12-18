@@ -166,8 +166,10 @@ test('fr_sto_01_ac13_progress_and_restore_on_500_objects_in_the_real_app', { tim
       if (moved < OBJECTS) await sleep(500);
     }
     assert.equal(moved, OBJECTS, 'all 500 moved');
-    const movedAt = Date.now();
     await watch;
+    // T16 (issue 132): "within 10 s of the last file landing": the job also rewrites the 500 linking notes after the
+    // moves, so the last file is the newest note it wrote.
+    const movedAt = Math.max(...Object.values(tree(c.vault)).map((v) => (v === 'dir' ? 0 : v.mtimeMs)));
     assert.ok(doneAt > 0, 'status `Moved 500 knihy` (FR-STO-01 AC-8 text, FR-UX-07 AC-8)');
     assert.ok(doneAt - movedAt < 10_000, `status within 10 s of the last move (${doneAt - movedAt} ms)`);
     palette('Go to Settings: Backups');
