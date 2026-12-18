@@ -27,8 +27,17 @@ after(() => {
 
 const P26 = 'Přečtené 2026';
 const KEY = 'tab:book/přečtené 2026';
-const P26_ROWS = ['Mapa bez severu', 'Sto zimních dní', 'Cizí přístavy', 'Čarovná mapa', 'Šest cest k moři', 'Kniha o čaji', 'Tiché město', 'Zahrada v dešti'];
-const TITLE_DESC = ['Zahrada v dešti', 'Tiché město', 'Šest cest k moři', 'Sto zimních dní', 'Mapa bez severu', 'Kniha o čaji', 'Čarovná mapa', 'Cizí přístavy'];
+// Titles sort with the device's region (D-122): the order of `Cizí`/`Čarovná` and `Sto`/`Šest` depends on it (Czech puts
+// Č after C, the en-US test emulator does not), so the lists are built with the page's own collation (D-3410).
+let P26_ROWS: string[] = [];
+let TITLE_DESC: string[] = [];
+/** `titles` in the order of the page's name collation (`collator()`: the region, else the UI language; D-122). */
+const collated = (v: WebView, titles: string[]) => v.eval<string[]>(`(() => { const c = new Intl.Collator(window.__TEGG_REGION__ || navigator.language, { sensitivity: 'base', numeric: true }); return ${JSON.stringify(titles)}.sort(c.compare); })()`);
+async function deviceLists(v: WebView): Promise<void> {
+  // R193: Cizí přístavy and Čarovná mapa tie on the view's sort and fall back to the title
+  P26_ROWS = ['Mapa bez severu', 'Sto zimních dní', ...(await collated(v, ['Cizí přístavy', 'Čarovná mapa'])), 'Šest cest k moři', 'Kniha o čaji', 'Tiché město', 'Zahrada v dešti'];
+  TITLE_DESC = (await collated(v, ['Zahrada v dešti', 'Tiché město', 'Šest cest k moři', 'Sto zimních dní', 'Mapa bez severu', 'Kniha o čaji', 'Čarovná mapa', 'Cizí přístavy'])).reverse();
+}
 const TAB = `main [role="tab"][data-view-tab="${P26}"]`;
 const LINE = 'main button.phone-sort-line';
 const SHEET = '[role="dialog"][aria-label="Sort"], [role="dialog"][aria-label="⟦Sort⟧"]';
@@ -86,6 +95,7 @@ test('fr_sto_07_ac27_phone_sort_on_the_device', async () => {
   const { v } = await launchPhone(vault, { TEGG_ROUTE: 'type/book' }, views);
   assert.ok(await v.waitFor(TAB, 10_000), 'the view tab Přečtené 2026');
   await v.click(TAB);
+  await deviceLists(v);
   assert.deepEqual(await eventually(() => rows(v), (r) => r.length === 8, 5000), P26_ROWS, 'setup: R193\'s order');
   // a tap on the line, Order: Z → A on the Title level, Remove sort level 1 twice → title desc
   await openSheet(v);
