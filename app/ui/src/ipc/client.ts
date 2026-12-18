@@ -187,7 +187,8 @@ export const ipc = {
   indexPathById: (id: string) => invoke<string | null>('index_path_by_id', { id }),
   /** Slice G1 (v1-graph §2): the neighbourhood of an object; read-only, no recency. A newer call cancels this one. */
   graphNeighbourhood: (req: GraphRequestDto) => invoke<GraphResultDto>('graph_neighbourhood', { req }),
-  /** Slice VG (v1-graph §24.2): every object of the vault and its links; Mac and Android. */
+  /** Slice VG (v1-graph §24.2): every object of the vault and its links; read-only, no recency; Mac and Android. Shares
+   *  the window's slot with `graphNeighbourhood`: a newer call of either cancels this one. */
   graphVault: (req: GraphVaultRequestDto) => invoke<GraphResultDto>('graph_vault', { req }),
   /** Slice GR-2 (v1-views §55.1, D-2845): the graph among a view's results; read-only, no recency. A newer call from
    *  the window cancels this one (§53.4); errors `Cancelled`, `NotReady`. */

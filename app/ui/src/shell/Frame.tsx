@@ -196,6 +196,21 @@ function SidebarQueries({ route, onGo }: { route: Route; onGo: (r: Route) => voi
   );
 }
 
+/** Slice VG (v1-graph §24.5; graph-vault.md R273; D-3351): `Graph` after `Queries`, the Lucide `network` icon, no count;
+ *  current while the vault graph shows. On the Mac and on the phone's Menu page. */
+function SidebarGraph({ route, onGo }: { route: Route; onGo: (r: Route) => void }) {
+  const current = route.id === 'graph';
+  return (
+    <div className="sidebar-group">
+      <a tabIndex={0} href="#" className={`entry ${current ? 'current' : ''}`} aria-current={current ? 'page' : undefined} data-command="graph.vault"
+        onClick={(ev) => { ev.preventDefault(); onGo({ id: 'graph' }); }}>
+        <Icon name="network" dataIcon="graph" />
+        <span className="entry-label">{t('nav.graph')}</span>
+      </a>
+    </div>
+  );
+}
+
 /** Today's local date, re-read every 30 s so the sidebar follows midnight within 60 s (D-327). */
 function useToday(): string {
   const [d, setD] = useState(() => localDate(Date.now()));
@@ -381,6 +396,7 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
         )}
         <SidebarTags route={route} onGo={onGo} />
         <SidebarQueries route={route} onGo={onGo} />
+        <SidebarGraph route={route} onGo={onGo} />
         {page ? (
           <div className="sidebar-group">
             <a tabIndex={0} href="#" className={`entry ${route.id === 'settings' || route.id.startsWith('settings/') ? 'current' : ''}`}

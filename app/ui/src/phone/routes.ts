@@ -13,9 +13,9 @@ export const PHONE_ROUTES: RouteDef[] = [
   { id: 'sync/setup', name: 'sync.setup', purpose: 'purpose.phone.syncSetup', status: { built: true }, reqs: ['FR-VLT-01', 'FR-SYN-20'], design: 'Mobile Y1' },
 ];
 
-// Slice AND-5a (android-graph §3): `graph/<path>` is offered; slice AND-6 (android-note-tabs §7, D-3061): `graph` isn't.
+// Slice AND-5a (android-graph §3): `graph/<path>` is offered; slice VG (§24.6, D-3351): `graph` is the vault graph.
 export const PHONE_NOT_OFFERED: readonly string[] = [
-  'graph', 'home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts',
+  'home', 'trash', 'type-settings/<type>', 'help/shortcuts', 'settings/shortcuts',
   'settings/menu-bar', 'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles',
 ];
 

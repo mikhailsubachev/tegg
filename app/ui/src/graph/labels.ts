@@ -1,6 +1,7 @@
 // Slice GR-1 (docs/contracts/v1-graph.md §19.4.2; graph.md R243; D-2832, D-2836, D-2848, D-2849, D-2883, D-2885): label
 // text, ranks and the overlap plan, pure (L1 and L2 test them without the DOM).
-import { displayTitle, sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
+import { displayTitle, sortKey } from './keys';
+import type { GraphModel, ModelNode, NodeKey } from './graphModel';
 import type { GraphNodeDto } from './types';
 
 export type Rect = { left: number; top: number; right: number; bottom: number };
@@ -78,6 +79,29 @@ export function labelRanks(input: RankInput): Map<NodeKey, number> {
   take(model.nodes.filter((n) => n.node.depth === 1));
   take(model.nodes);
   return ranks;
+}
+
+/** Slice VG (v1-graph §25; R270; D-3354…D-3357): the labels that may show. `null` in tile mode: every label (R243).
+ *  In dot mode only the centre (D-3355), the selected node and its neighbours, and the pointed (hovered or keyboard-
+ *  focused) node and its neighbours: at rest a dot shows no title, at any zoom (D-3356). */
+export function labelCandidates(model: GraphModel, at: { centre: NodeKey | null; selected: NodeKey | null; pointed: NodeKey | null }): Set<NodeKey> | null {
+  if ((model.nodes[0]?.mode ?? 'tile') !== 'dot') return null;
+  const out = new Set<NodeKey>();
+  if (at.centre !== null) out.add(at.centre);
+  const keys = [at.selected, at.pointed].filter((k): k is NodeKey => k !== null && model.nodes.some((n) => n.key === k));
+  if (!keys.length) return out;
+  const bySort = new Map(model.nodes.map((n) => [n.sortKey, n.key]));
+  const sortOf = new Map(model.nodes.map((n) => [n.key, n.sortKey]));
+  for (const k of keys) {
+    out.add(k);
+    const me = sortOf.get(k);
+    for (const e of model.edges) {
+      const a = sortKey(e.a), b = sortKey(e.b);
+      if (a === me) { const o = bySort.get(b); if (o !== undefined) out.add(o); }
+      if (b === me) { const o = bySort.get(a); if (o !== undefined) out.add(o); }
+    }
+  }
+  return out;
 }
 
 const hit = (a: Rect, b: Rect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;

@@ -9,13 +9,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { events, ipc } from '../ipc/client';
 import { displayTitle } from './graphModel';
 import { DEBOUNCE, LOADING_AFTER, graphRelevant, stemOf } from './viewState';
-import type { GraphRequestDto, GraphResultDto } from './types';
+import type { GraphRequestDto, GraphResultDto, GraphVaultRequestDto } from './types';
+
+/** Slice VG (v1-graph §24.4): the local graph's request, or the vault graph's (no centre). */
+export type AnyGraphRequest = GraphRequestDto | GraphVaultRequestDto;
+export const isVaultRequest = (r: AnyGraphRequest): r is GraphVaultRequestDto => !('centre' in r);
 
 export type GraphFailure = { kind: 'trash' | 'gone'; title: string };
 
 export type GraphQueryOptions = {
   /** The request; a new value (by identity) asks again. */
-  req: GraphRequestDto;
+  req: AnyGraphRequest;
   /** The centre's title once an answer names it. */
   onTitle?: (title: string) => void;
   /** An external rename of the centre: replaces the history entry (D-914). */
@@ -50,12 +54,12 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
   const reqRef = useRef(o.req);
   reqRef.current = o.req;
 
-  const ask = useCallback(async (r: GraphRequestDto, live: boolean) => {
+  const ask = useCallback(async (r: AnyGraphRequest, live: boolean) => {
     const my = ++seq.current;
     const timer = window.setTimeout(() => { if (seq.current === my) setLoading(true); }, LOADING_AFTER);
     try {
       void ipc.perfMark('graph-request').catch(() => {}); // NFR-PERF-11 (D-986): the benchmark's start
-      const res = await ipc.graphNeighbourhood(r);
+      const res = isVaultRequest(r) ? await ipc.graphVault(r) : await ipc.graphNeighbourhood(r);
       if (seq.current !== my) return;
       window.clearTimeout(timer);
       setLoading(false);
@@ -73,18 +77,20 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
       if (err?.kind === 'Cancelled') return;
       if (err?.kind === 'NotReady') return; // the loading state stays until the index is ready (D-990)
       window.clearTimeout(timer);
-      if (err?.kind === 'CentreNotFound' || err?.kind === 'CentreInTrash') {
+      // A local graph's request (every local request is also a vault one structurally, so the predicate can't narrow it).
+      const local = isVaultRequest(r) ? null : (r as GraphRequestDto);
+      if (local && (err?.kind === 'CentreNotFound' || err?.kind === 'CentreInTrash')) {
         // An external rename is followed, never shown as deleted (D-981).
         if (err.kind === 'CentreNotFound' && objectId.current) {
           const moved = await ipc.indexPathById(objectId.current).catch(() => null);
           if (seq.current !== my) return;
-          if (moved && moved.normalize('NFC') !== r.centre) { opts.current.onReplace(moved.normalize('NFC')); return; }
+          if (moved && moved.normalize('NFC') !== local.centre) { opts.current.onReplace(moved.normalize('NFC')); return; }
         }
         setLoading(false);
         setResult(null);
         shown.current = null;
         opts.current.onFailure?.();
-        const title = err.kind === 'CentreInTrash' ? (err.title ?? err.name ?? stemOf(r.centre)) : (result?.nodes.find((n) => n.depth === 0)?.title ?? stemOf(r.centre));
+        const title = err.kind === 'CentreInTrash' ? (err.title ?? err.name ?? stemOf(local.centre)) : (result?.nodes.find((n) => n.depth === 0)?.title ?? stemOf(local.centre));
         setFailure({ kind: err.kind === 'CentreInTrash' ? 'trash' : 'gone', title });
         return;
       }
@@ -97,7 +103,7 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
 
   // One request per request object: React's StrictMode (the dev server, D-1882) runs this effect twice on mount, which
   // sent two identical `graph_neighbourhood` calls (phone FR-GRP-01 AC-57: exactly one). A ref survives that re-run.
-  const askedFor = useRef<GraphRequestDto | null>(null);
+  const askedFor = useRef<AnyGraphRequest | null>(null);
   useEffect(() => {
     if (askedFor.current === o.req) return;
     askedFor.current = o.req;

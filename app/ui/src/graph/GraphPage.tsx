@@ -6,7 +6,9 @@
 // `List` switch and no connection kinds (R246, D-2831); `Size nodes by links` on unless stored `false` (D-2832); every
 // write through `nextGraphState` (D-2855); a fresh layout when the mark mode changes (CP-3, D-2882). Slice GP (§20.3,
 // §20.4, §20.7; R253…R255): no preview column, the popover beside the node's mark following the camera, no presets
-// (D-2913), the room layout, the first-paint camera as `Fit` (D-2934) and the relayout after a resize (D-2924).
+// (D-2913), the room layout, the first-paint camera as `Fit` (D-2934) and the relayout after a resize (D-2924). Slice VG
+// (§24.4; graph-vault.md R272): with `path: null` the page is the graph of the vault: `graph_vault`, no centre, no depth,
+// no Recenter, `Local graph` in the preview, a fresh layout on every filter change (D-3366).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
@@ -27,8 +29,8 @@ import { hiddenTypeCount, panelFit } from './panelModel';
 import { GLIDE_MS, LARGE_FROM, LEAST_LARGE, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
 import { fitted, installCanvasInput, zoomCentre } from './canvasInput';
 import { ZOOM_STEP, fmt, nextGraphState, once, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
-import type { GraphRequestDto, GraphViewStateDto, NodeIdDto } from './types';
-import { useGraphQuery } from './useGraphQuery';
+import type { GraphViewStateDto, NodeIdDto } from './types';
+import { useGraphQuery, type AnyGraphRequest } from './useGraphQuery';
 import { PageHeading } from '../phone/PageHeading';
 
 /** D-3155: the filters popover's width (as the panel's) and its gap to the button and the window's edges. */
@@ -54,7 +56,10 @@ export type GraphNav = {
 };
 
 export type GraphPageProps = {
-  path: string;
+  /** `null`: the graph of the vault (slice VG, §24.4). */
+  path: string | null;
+  /** The vault's name in the vault graph's heading (R272). */
+  vaultName?: string;
   view: GraphViewStateDto | undefined;
   onView: (next: GraphViewStateDto) => void;
   heading: React.RefObject<HTMLHeadingElement | null>;
@@ -72,8 +77,11 @@ export type GraphPageProps = {
 
 
 export function GraphPage(p: GraphPageProps) {
-  const centrePath = p.path.normalize('NFC');
-  const depth = p.handover ? validDepth(p.handover.depth) : validDepth(p.view?.depth);
+  const vault = p.path === null;
+  const centrePath = p.path?.normalize('NFC') ?? '';
+  /** The key of this page's pictures in `placed` (a path can't start with NUL). */
+  const placeKey = vault ? '\u0000vault' : centrePath;
+  const depth = vault ? 1 : p.handover ? validDepth(p.handover.depth) : validDepth(p.view?.depth);
   const hiddenTypes = strings(p.view?.hiddenTypes);
   const sizeByLinks = sizeOn(p.view);
   const [positions, setPositions] = useState<Map<NodeKey, Point>>(new Map());
@@ -115,13 +123,13 @@ export function GraphPage(p: GraphPageProps) {
   const markRoute = () => {
     if (routeMarked.current) return;
     routeMarked.current = true;
-    void ipc.perfMark(`route-ready:graph/${centrePath}`).catch(() => {});
+    void ipc.perfMark(vault ? 'route-ready:graph' : `route-ready:graph/${centrePath}`).catch(() => {});
   };
 
   // FR-GRP-01 AC-55 (D-2845): the walk follows every kind; the request holds no kinds.
-  const req: GraphRequestDto = useMemo(() => ({ centre: centrePath, depth, hiddenTypes, cap: GRAPH_DRAWN_MAX, showAll: false }),
+  const req: AnyGraphRequest = useMemo(() => (vault ? { hiddenTypes } : { centre: centrePath, depth, hiddenTypes, cap: GRAPH_DRAWN_MAX, showAll: false }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [centrePath, depth, JSON.stringify(hiddenTypes)]);
+    [vault, centrePath, depth, JSON.stringify(hiddenTypes)]);
 
   // ------------------------------------------------------------------ requests (§6): useGraphQuery (android-graph §1)
   const q = useGraphQuery({ req, onTitle: p.onTitle, onReplace: (path) => p.nav.replace(path), onFailure: () => setSelected(null) });
@@ -169,12 +177,14 @@ export function GraphPage(p: GraphPageProps) {
     const json = JSON.stringify(result);
     const markMode = layoutMode(model);
     const sizeKey = `${size.width}x${size.height}`;
-    const key = `${centrePath}\n${depth}\n${markMode}\n${sizeKey}`;
+    const key = `${placeKey}\n${depth}\n${markMode}\n${sizeKey}`;
     const prev = shown.current;
     // Same centre, depth and mark mode: the nodes that stay keep their place (a filter change or a live update, D-913);
     // a new depth or a first paint: the session's last picture of it, else a fresh layout. CP-3 (D-2882): crossing the
     // 14-node limit lays out fresh, the picture a new open gives.
-    const keep = keptDrawing(prev && prev.depth === depth && prev.mode === markMode ? drawn.current : placed.get(key), model, filterKey);
+    // Slice VG (D-3366): in the vault graph a filter change, either way, lays out fresh at any size.
+    const kept = keptDrawing(prev && prev.depth === depth && prev.mode === markMode ? drawn.current : placed.get(key), model, filterKey);
+    const keep = vault && kept && kept.filters !== filterKey ? null : kept;
     const rel = new Map<NodeKey, Point>();
     if (keep) for (const [k, v] of keep.positions) rel.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
     const { positions: abs, info } = layoutOnArea(model, size, keep ? rel : undefined, { sameDrawing: sameDrawing(keep, model, size, filterKey) });
@@ -223,7 +233,7 @@ export function GraphPage(p: GraphPageProps) {
       for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
       const sizeKey = `${s.width}x${s.height}`;
       drawn.current = drawnOf(m, to, s, shownFilters.current ?? filterKey);
-      placed.set(`${centrePath}\n${shown.current.depth}\n${shown.current.mode}\n${sizeKey}`, drawn.current);
+      placed.set(`${placeKey}\n${shown.current.depth}\n${shown.current.mode}\n${sizeKey}`, drawn.current);
       shown.current = { ...shown.current, sizeKey };
       void ipc.perfMark('graph-relayout').catch(() => {});
       laidRef.current = { width: s.width, height: s.height };
@@ -262,7 +272,10 @@ export function GraphPage(p: GraphPageProps) {
     if (!mark) return;
     showInStore(targetOf(n.node), { el: mark }, origin, { placement: 'popover' }, lines(n),
       { returnFocus: () => elementOf(n.key)?.focus({ preventScroll: true }), relocate: () => markOf(n.key) },
-      { label: t('graph.centerHere'), disabled: !centreable(n), run: () => { if (centreable(n)) p.nav.centre(n.node.path!); } });
+      vault
+        // R272: `Local graph` opens `graph/<path>`; a virtual tag (no path) has none.
+        ? (n.node.path ? { label: t('graphVault.localGraph'), disabled: false, run: () => p.nav.centre(n.node.path!) } : undefined)
+        : { label: t('graph.centerHere'), disabled: !centreable(n), run: () => { if (centreable(n)) p.nav.centre(n.node.path!); } });
   };
   const select = (n: ModelNode, el: Element | null, origin: 'click' | 'key' = 'click') => {
     setSelected(n.key);
@@ -468,7 +481,7 @@ export function GraphPage(p: GraphPageProps) {
       case 'preview': select(n, el, 'key'); return;
       case 'open': p.nav.open(n); return;
       case 'centre':
-        if (centreable(n)) { focusCentreNext = true; p.nav.centre(n.node.path!); }
+        if (!vault && centreable(n)) { focusCentreNext = true; p.nav.centre(n.node.path!); }
         return;
       case 'zoomIn': zoomBy(ZOOM_STEP); return;
       case 'zoomOut': zoomBy(1 / ZOOM_STEP); return;
@@ -485,7 +498,7 @@ export function GraphPage(p: GraphPageProps) {
     if (!model || !focusKey || model.nodes.some((n) => n.key === focusKey)) return;
     setFocusKey(null);
     const lost = !document.activeElement || document.activeElement === document.body;
-    if (hadFocus.current && lost) setTimeout(() => focusNode(model.centre), 0);
+    if (hadFocus.current && lost) setTimeout(() => focusNode(vault ? model.nodes[0]?.key ?? null : model.centre), 0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model]);
   // After `C` the focus lands on the new centre (R120).
@@ -498,7 +511,9 @@ export function GraphPage(p: GraphPageProps) {
   });
   const positionIndex = useMemo(() => new Map((result ? positionOrder(result) : []).map((k, i) => [k, i + 1])), [result]);
   const types = useMemo(() => relationNames(chipTypes()), [result]);
-  const describe = useMemo(() => once((n: ModelNode) => (result ? nodeDescription(n.node, result, types, positionIndex.get(n.key) ?? null) : '')), [result, types, positionIndex]);
+  const describe = useMemo(() => once((n: ModelNode) => (!result ? '' : vault
+    ? t('graphVault.a11y.node', { connections: t('graph.connectionsCount', { count: n.node.degree }), position: t('graph.a11y.position', { index: positionIndex.get(n.key) ?? 0, total: result.nodes.length }, fmt) })
+    : nodeDescription(n.node, result, types, positionIndex.get(n.key) ?? null))), [result, types, positionIndex, vault]);
 
   // ------------------------------------------------------------------ view state (D-993)
   // D-2855, D-2930: the stored entry without `view`, `hiddenKinds` and `preset`, then the patch; unknown keys stay.
@@ -516,7 +531,7 @@ export function GraphPage(p: GraphPageProps) {
     const k = pressedSel.current !== undefined ? pressedSel.current : selected;
     pressedSel.current = undefined;
     const n = model?.nodes.find((x) => x.key === k);
-    if (n && centreable(n)) p.nav.centre(n.node.path!);
+    if (!vault && n && centreable(n)) p.nav.centre(n.node.path!);
   };
   p.statusRef.current = () => ({});
   p.commandRef.current = (id) => {
@@ -525,7 +540,7 @@ export function GraphPage(p: GraphPageProps) {
       paletteSel.current = null;
       recenter();
     }
-    else setDepth(Number(id.slice(5)) as 1 | 2 | 3);
+    else if (!vault) setDepth(Number(id.slice(5)) as 1 | 2 | 3);
   };
 
   // ------------------------------------------------------------------ zoom and pan (D-985)
@@ -592,8 +607,9 @@ export function GraphPage(p: GraphPageProps) {
   // ------------------------------------------------------------------ what to show
   const centre = result?.nodes.find((n) => n.depth === 0) ?? null;
   const title = centre ? displayTitle(centre) : stemOf(centrePath);
-  const noLinks = !!result && result.unfiltered <= 1;
-  const allHidden = !!result && !noLinks && result.total <= 1;
+  // Slice VG (D-3369): the vault graph is empty with no object, all hidden with no drawn node.
+  const noLinks = !!result && (vault ? result.unfiltered === 0 : result.unfiltered <= 1);
+  const allHidden = !!result && !noLinks && (vault ? result.total === 0 : result.total <= 1);
   const deleted = !!failure;
   const controlsOff = deleted || noLinks;
   // The button turning aria-disabled closes the popover; a focus inside goes to the button (as the panel's, AP-968 (b)).
@@ -603,7 +619,7 @@ export function GraphPage(p: GraphPageProps) {
     setFiltersOpen(false);
     if (inside) filtersBtn.current?.focus();
   }, [controlsOff, filtersOpen]);
-  const canvasName = noLinks ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
+  const canvasName = vault ? t('graphVault.canvas', { count: result?.nodes.length ?? 0 }, fmt) : noLinks ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
   const selNode = model?.nodes.find((n) => n.key === selected) ?? null;
   const filterProps = {
     typeCounts: result?.typeCounts ?? lastCounts, hiddenTypes, sizeByLinks, disabled: controlsOff,
@@ -628,13 +644,18 @@ export function GraphPage(p: GraphPageProps) {
   })();
 
   return (
-    <div ref={root} className="graph-page">
+    <div ref={root} className="graph-page" data-graph-page="" data-graph-scope={vault ? 'vault' : 'local'}>
       {deleted ? (
         <div role="status" className="graph-deleted">
           <PageHeading ref={p.heading} tabIndex={-1}>{t('graph.deleted')}</PageHeading>
           <p>{t(failure.kind === 'trash' ? 'graph.deleted.trash' : 'graph.deleted.gone', { title: failure.title })}</p>
           <button type="button" data-command="nav.back" className="button" onClick={p.nav.back}>{t('graph.back')}</button>
         </div>
+      ) : vault ? (
+        <PageHeading ref={p.heading} tabIndex={-1} className="graph-heading">
+          {t('graphVault.title')}
+          {result && <span className="graph-vault-count"> · <span data-user-content>{p.vaultName ?? ''}</span> · {t('graphVault.count', { count: result.unfiltered }, fmt)}</span>}
+        </PageHeading>
       ) : (
         <PageHeading ref={p.heading} tabIndex={-1} className="graph-heading">
           {t('graph.heading')}{' '}
@@ -646,15 +667,15 @@ export function GraphPage(p: GraphPageProps) {
         </PageHeading>
       )}
       <div className="graph-toolbar">
-        <div role="group" aria-label={t('graph.depth')} className="graph-depth">
+        {!vault && <div role="group" aria-label={t('graph.depth')} className="graph-depth">
           {([1, 2, 3] as const).map((d) => (
             <button key={d} type="button" data-command={`graph.depth${d}`} aria-pressed={depth === d} aria-disabled={controlsOff ? 'true' : undefined}
               onClick={() => { if (!controlsOff) setDepth(d); }}>{d}</button>
           ))}
-        </div>
+        </div>}
         <FilterButton btnRef={filtersBtn} open={filtersOpen} hidden={hiddenTypeCount(filterProps.typeCounts, hiddenTypes)} off={controlsOff} onToggle={() => setFiltersOpen((o) => !o)} />
         {result && !deleted && hiddenText(result) && <span role="status" className="graph-hidden">{hiddenText(result)}</span>}
-        <button type="button" data-command="graph.recenter" className="button" aria-disabled={!selNode || selNode.centre || !selNode.node.path ? 'true' : undefined} onClick={recenter}>{t('graph.recenter')}</button>
+        {!vault && <button type="button" data-command="graph.recenter" className="button" aria-disabled={!selNode || selNode.centre || !selNode.node.path ? 'true' : undefined} onClick={recenter}>{t('graph.recenter')}</button>}
       </div>
       {filtersOpen && (
         <div ref={popover} role="dialog" aria-modal="false" aria-label={t('graph.filtersButton')} className="graph-filters graph-panel-popover" data-graph-filters-popover=""
@@ -671,7 +692,7 @@ export function GraphPage(p: GraphPageProps) {
               <GraphCanvas model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} layoutSize={laidSize ?? undefined} view={view} onView={setView}
                 svgAttrs={layoutAttrs(deleted || !model ? null : laidInfo)}
                 selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName} help={t('graph.canvas.help')}
-                describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
+                describe={describe} focusKey={focusKey ?? (vault ? model?.nodes[0]?.key ?? null : null)} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
                 onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}
                 onNodeClick={onNodeClick} onOpen={(n) => { hover.cancel(); p.nav.open(n); }} onEmpty={() => { setFiltersOpen(false); hover.cancel(); clearSelection(); }} />
             )}
@@ -681,10 +702,10 @@ export function GraphPage(p: GraphPageProps) {
                 <div role="status">{t('graph.loading')}</div>
               </div>
             )}
-            {noLinks && <p className="graph-state">{t('graph.noLinks')}</p>}
+            {noLinks && <p role={vault ? 'status' : undefined} className="graph-state">{t(vault ? 'graphVault.empty' : 'graph.noLinks')}</p>}
             {allHidden && (
               <div className="graph-state">
-                <p>{t('graph.allHidden.types', { count: result!.hidden }, fmt)}</p>
+                <p>{vault ? t('graphVault.allHidden', { count: result!.unfiltered }, fmt) : t('graph.allHidden.types', { count: result!.hidden }, fmt)}</p>
                 <button type="button" data-command="graph.showAllTypes" className="button" onClick={() => write({ hiddenTypes: unknown })}>
                   {t('graph.showAllTypes')}
                 </button>

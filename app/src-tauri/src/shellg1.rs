@@ -194,7 +194,8 @@ pub struct GraphVaultRequestDto {
     pub hidden_types: Vec<String>,
 }
 
-/// Slice VG (v1-graph §24.1, §24.2; D-3352, D-3359): every object of the vault and its links, Mac and Android.
+/// Slice VG (v1-graph §24.1, §24.2; D-3352, D-3359): every object of the vault and its links, read-only, no recency;
+/// Mac and Android. It shares the window's slot with `graph_neighbourhood`.
 #[tauri::command]
 pub async fn graph_vault(window: tauri::Window, state: State<'_, AppState>, req: GraphVaultRequestDto) -> Result<GraphResultDto, IpcError> {
     let core = core(&state)?;

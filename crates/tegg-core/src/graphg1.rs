@@ -45,10 +45,27 @@ impl Core {
         }
     }
 
-    /// v1-graph §24.1 (slice VG): `graph_vault`. Interface stub: an empty answer until the build.
-    pub fn graph_vault(&self, _window: &str, req: VaultRequest) -> Result<GraphResult, GraphError> {
+    /// v1-graph §24.1 (slice VG): `graph_vault`, read-only, no recency. It shares the window's slot with
+    /// `graph_neighbourhood`: a new request of either kind from the same window cancels the running one.
+    pub fn graph_vault(&self, window: &str, req: VaultRequest) -> Result<GraphResult, GraphError> {
+        if !self.shared.graph_ready.load(Ordering::SeqCst) {
+            return Err(GraphError::NotReady);
+        }
+        let flag: tegg_index::CancelFlag = Arc::new(AtomicBool::new(false));
+        if let Some(old) = lock(&self.shared.graph_flags).insert(window.to_string(), flag.clone()) {
+            old.store(true, Ordering::SeqCst);
+        }
         let data = lock(&self.shared.index).graph_data();
-        data.vault(&req, &tegg_index::CancelFlag::default())
+        let mut req = req;
+        if req.type_order.is_empty() {
+            req.type_order = self.graph_type_order(&data);
+        }
+        let result = data.vault(&req, &flag);
+        let mut flags = lock(&self.shared.graph_flags);
+        if flags.get(window).is_some_and(|f| Arc::ptr_eq(f, &flag)) {
+            flags.remove(window);
+        }
+        result
     }
 
     /// v1-views part six §53.1, §53.4 (slice GR-2): `graph_among`, read-only, no recency. One in-flight call per window

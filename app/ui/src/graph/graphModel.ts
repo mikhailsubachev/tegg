@@ -38,10 +38,8 @@ const STRENGTH: Record<EdgeKindDto, number> = { embed: 0, relation: 1, link: 2, 
 /** D-971: reserved keys named by the catalog. */
 const RESERVED_NAMES: Record<string, string> = { source: 'graph.relKey.source', description: 'graph.relKey.description' };
 
-/** §1.6: the path for objects, `tag:<key>` for tag nodes. */
-export function sortKey(id: NodeIdDto): string {
-  return 'path' in id ? id.path : `tag:${id.tag}`;
-}
+import { displayTitle, sortKey } from './keys';
+export { displayTitle, sortKey };
 export function nodeKey(node: GraphNodeDto): NodeKey {
   return node.objectId ?? sortKey(node.id);
 }
@@ -67,10 +65,6 @@ export function typeColour(typeKey: string, types: { key: string; color?: string
   return c && COLOURS.has(c) ? c : 'gray';
 }
 
-/** The name a node has in a phrase and on its label: its title, `#<name>` for a tag. */
-export function displayTitle(node: GraphNodeDto): string {
-  return node.typeKey === 'tag' ? `#${node.title}` : node.title;
-}
 
 function relationName(way: GraphWayDto, result: GraphResultDto, types: RelationNames): string {
   const key = way.key ?? '';

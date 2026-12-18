@@ -204,7 +204,7 @@ type UiState = UiStateDto & { otherPropertiesOpen?: boolean; noteWidth?: Record<
   /** Slice OL (v1-outline §5, D-1601): `Show outline rail`; missing reads as true. */
   outlineRail?: boolean;
   /** Slice G1 (v1-graph §5, D-993): per-vault state, keyed by the vault's absolute path (NFC); G2 adds `graph.panel`. */
-  vaults?: Record<string, { graph?: { full?: GraphViewStateDto; panel?: GraphViewStateDto } & Record<string, unknown> } & Record<string, unknown>> };
+  vaults?: Record<string, { graph?: { full?: GraphViewStateDto; panel?: GraphViewStateDto; vault?: GraphViewStateDto } & Record<string, unknown> } & Record<string, unknown>> };
 const DEFAULT_UI: UiState = { version: 1, theme: 'system', sidebarOpen: true, rightPanel: { open: false, tab: 'backlinks' }, propertiesOpen: true, typeSort: {}, otherPropertiesOpen: false };
 
 function initialUi(): UiState {
@@ -1565,6 +1565,8 @@ export function App() {
       // Slice Q (R143): the query page is named by its title.
       : route?.id === 'query/<name>' ? queryTitleOf(route.param ?? '')
       // Slice G1 (D-914): `Graph · <title>`.
+      // Slice VG (D-3362): `Graph of the vault`.
+      : route?.id === 'graph' ? t('graphVault.title')
       : route?.id === 'graph/<path>' ? t('graph.tabTitle', { title: graphTitle?.route === routeKey ? graphTitle.title : (route.param ?? '').split('/').pop()!.replace(/\.md$/, '') })
         // FR-VLT-05 AC-4: an unwritten draft's tab names its type (`New Nápad`).
         : route?.id === 'new/<type>' && route.param ? t('cmd.newOfType', { name: types.find((x) => x.key === route.param?.normalize('NFC'))?.name ?? route.param })
@@ -1662,7 +1664,7 @@ export function App() {
       }
       // The Tasks page marks itself once its cards have painted (FR-TSK-04 AC-14).
       // The Tasks page and the graph (v1-graph §3: after its first graph or state) mark themselves.
-      if (route.id === 'graph/<path>') return;
+      if (route.id === 'graph/<path>' || route.id === 'graph') return;
       // A page that doesn't wait for a note is shown once per arrival: the note left behind clearing its `meta` reruns
       // this effect and must not mark the route a second time (D-1511: a step is one route shown, FR-NAV-03 AC-12).
       if (!isNote && route.id !== DAILY) {
@@ -1721,6 +1723,9 @@ export function App() {
   // the graph page and a note's Graph tab.
   const phoneVp = vault?.path.normalize('NFC') ?? '';
   const phoneGraphView = vault ? ui.vaults?.[phoneVp]?.graph?.full : undefined;
+  // Slice VG (§24.4, D-3360): the vault graph's own state, apart from `full` and `panel`.
+  const vaultGraphView = vault ? ui.vaults?.[phoneVp]?.graph?.vault : undefined;
+  const setVaultGraphView = (next: GraphViewStateDto) => updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [phoneVp]: { ...(u.vaults?.[phoneVp] ?? {}), graph: { ...(u.vaults?.[phoneVp]?.graph ?? {}), vault: next } } } }));
   const setPhoneGraphView = (next: GraphViewStateDto) => updateUi((u) => ({ ...u, vaults: { ...(u.vaults ?? {}), [phoneVp]: { ...(u.vaults?.[phoneVp] ?? {}), graph: { ...(u.vaults?.[phoneVp]?.graph ?? {}), full: next } } } }));
   const phoneGraphNav = (graphKey: string | null): PhoneGraphNav => ({
     open: (n) => {
@@ -1899,6 +1904,22 @@ export function App() {
           back: () => { void step('back'); },
         }} />
     );
+  } else if (route?.id === 'graph' && vault) {
+    // Slice VG (v1-graph §24.3, §24.4): the graph of the vault.
+    body = (
+      <GraphPage key={navKey} path={null} vaultName={vault.name} heading={heading} commandRef={graphCommand} statusRef={graphStatus}
+        view={vaultGraphView} onView={setVaultGraphView} onTitle={() => {}}
+        nav={{
+          open: (n) => {
+            if (n.node.typeKey === 'tag') { void go({ id: 'tag/<key>', param: tagKey(n.node.tagKey ?? n.node.title) }); return; }
+            if (n.node.typeKey === 'daily-note' && /^\d{4}-\d{2}-\d{2}$/.test(n.node.title)) { openDay(n.node.title); return; }
+            if (n.node.path) openNote(n.node.path);
+          },
+          centre: (path) => { void go({ id: 'graph/<path>', param: path.normalize('NFC') }); },
+          replace: () => {},
+          back: () => { void step('back'); },
+        }} />
+    );
   } else if (route?.id === 'type-settings/<type>' && route.param) {
     const key = route.param;
     body = (
@@ -1983,6 +2004,14 @@ export function App() {
         <PhoneGraphPage key={navKey} path={route.param} heading={heading}
           commandRef={phoneGraphCommand} statusRef={phoneGraphStatus}
           view={phoneGraphView} onView={setPhoneGraphView} nav={phoneGraphNav(routeKey)} />
+      );
+    }
+    // Slice VG (§24.6, D-3351): the vault graph's page.
+    if (route?.id === 'graph') {
+      body = (
+        <PhoneGraphPage key={navKey} path={null} heading={heading}
+          commandRef={phoneGraphCommand} statusRef={phoneGraphStatus}
+          view={vaultGraphView} onView={setVaultGraphView} nav={phoneGraphNav(null)} />
       );
     }
     const today = localDate(Date.now());
