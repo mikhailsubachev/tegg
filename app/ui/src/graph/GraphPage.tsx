@@ -24,9 +24,10 @@ import { GRAPH_DRAWN_MAX, buildModel, connectionPhrase, displayTitle, headingCou
 import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
-import { drawnOf, layoutAttrs, fitBoxes, keptDrawing, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
+import { drawnOf, layoutAttrs, fitBoxes, layoutWithInfo, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
 import { hiddenTypeCount, panelFit } from './panelModel';
-import { GLIDE_MS, LARGE_FROM, LEAST_LARGE, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
+import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
+import { clusterCamera, clustered, useClusterDrawing } from './useClusterDrawing';
 import { fitted, installCanvasInput, zoomCentre } from './canvasInput';
 import { ZOOM_STEP, fmt, nextGraphState, once, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
 import type { GraphViewStateDto, NodeIdDto } from './types';
@@ -162,10 +163,16 @@ export function GraphPage(p: GraphPageProps) {
   // ------------------------------------------------------------------ model and layout
   const model = useMemo(() => (result ? buildModel(result, { sizeByLinks }) : null), [result, sizeByLinks]);
   /** §20.4.5: the first-paint camera, the centre at the canvas's centre (R254's 24 px margin; zoom 1 for a fresh layout). */
-  const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
-    const large = m.nodes.length > LARGE_FROM;
-    return fitted({ zoom: panelFit(abs, fitBoxes(m, s, (n) => nodeBox(n)), s, ROOM_MARGIN.full, false, large ? LEAST_LARGE : undefined), panX: 0, panY: 0 });
-  };
+  const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View =>
+    fitted({ zoom: panelFit(abs, fitBoxes(m, s, (n) => nodeBox(n)), s, ROOM_MARGIN.full), panX: 0, panY: 0 });
+  const viewNow = useRef(view);
+  viewNow.current = view;
+  /** Slice GC (§27.5): the drawing of more than 14 nodes; `placed` keeps its picture as the others'. */
+  const pictureKey = useRef('');
+  const clusters = useClusterDrawing({
+    setPositions, setView, view: () => viewNow.current, selected: () => selectedRef.current, onReady: markRoute,
+    onPicture: (d) => { drawn.current = d; placed.set(pictureKey.current, d); },
+  });
   const filterKey = JSON.stringify([hiddenTypes, sizeByLinks]);
   const shownFilters = useRef<string | null>(null);
   // Slice VG (FR-NAV-03 AC-24): what Back shows again.
@@ -191,15 +198,37 @@ export function GraphPage(p: GraphPageProps) {
     const sizeKey = `${size.width}x${size.height}`;
     const key = `${placeKey}\n${depth}\n${markMode}\n${sizeKey}`;
     const prev = shown.current;
+    if (clustered(model)) {
+      // §27.6: a vault change keeps the places, as does a picture of this session (Back, a depth shown before); a filter,
+      // depth or size change and a first paint lay out fresh.
+      const live = !!prev && prev.depth === depth && prev.mode === markMode && shownFilters.current === filterKey;
+      const last = live ? drawn.current : placed.get(key);
+      const kept = last && last.filters === filterKey ? last : null;
+      const back = !prev ? restore.current : null;
+      restore.current = null;
+      const laid = { width: size.width, height: size.height };
+      if (!kept) drawn.current = null;
+      pictureKey.current = key;
+      shown.current = { json, depth, sizeKey, mode: markMode };
+      shownFilters.current = filterKey;
+      laidRef.current = laid;
+      if (selectedRef.current && !model.nodes.some((n) => n.key === selectedRef.current)) clearSelection();
+      clusters.draw(model, size, { filters: filterKey, kept, camera: live ? undefined : back?.view ?? 'fit', onDrawn: () => {
+        setEntering(new Set(kept && live && !reduceMotion() ? model.nodes.map((n) => n.key).filter((k) => !kept.positions.has(k)) : []));
+        setLaidInfo(null);
+        setLaidSize(laid);
+      } });
+      return;
+    }
     // Same centre, depth and mark mode: the nodes that stay keep their place (a filter change or a live update, D-913);
     // a new depth or a first paint: the session's last picture of it, else a fresh layout. CP-3 (D-2882): crossing the
     // 14-node limit lays out fresh, the picture a new open gives.
     // Slice VG (D-3366): in the vault graph a filter change, either way, lays out fresh at any size.
-    const kept = keptDrawing(prev && prev.depth === depth && prev.mode === markMode ? drawn.current : placed.get(key), model, filterKey);
+    const kept = (prev && prev.depth === depth && prev.mode === markMode ? drawn.current : placed.get(key)) ?? null;
     const keep = vault && kept && kept.filters !== filterKey ? null : kept;
     const rel = new Map<NodeKey, Point>();
     if (keep) for (const [k, v] of keep.positions) rel.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
-    const { positions: abs, info } = layoutOnArea(model, size, keep ? rel : undefined, { sameDrawing: sameDrawing(keep, model, size, filterKey) });
+    const { positions: abs, info } = layoutWithInfo(model, size, keep ? rel : undefined, { sameDrawing: sameDrawing(keep, model, size, filterKey) });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && prev.depth === depth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
@@ -218,7 +247,7 @@ export function GraphPage(p: GraphPageProps) {
     if (refit) setView(!prev && restore.current ? restore.current.view : firstCamera(abs, model, size));
     restore.current = null;
     if (selected && !model.nodes.some((n) => n.key === selected)) clearSelection();
-    requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); markRoute(); }));
+    clusters.plain(model);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, sizeReady]);
 
@@ -240,8 +269,18 @@ export function GraphPage(p: GraphPageProps) {
       const m = modelNow.current, s = sizeNow.current, laid = laidRef.current;
       if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
       stopGlide();
+      if (clustered(m)) {
+        const laid = { width: s.width, height: s.height };
+        const sizeKey = `${s.width}x${s.height}`;
+        pictureKey.current = `${placeKey}\n${shown.current.depth}\n${shown.current.mode}\n${sizeKey}`;
+        shown.current = { ...shown.current, sizeKey };
+        laidRef.current = laid;
+        drawn.current = null;
+        clusters.draw(m, s, { filters: shownFilters.current ?? filterKey, relayout: true, onDrawn: () => setLaidSize(laid) });
+        return;
+      }
       const cx = s.width / 2, cy = s.height / 2;
-      const { positions: abs, info } = layoutOnArea(m, s, undefined, {});
+      const { positions: abs, info } = layoutWithInfo(m, s, undefined, {});
       setLaidInfo(info);
       const to = new Map<NodeKey, Point>();
       for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
@@ -254,7 +293,7 @@ export function GraphPage(p: GraphPageProps) {
       setLaidSize(laidRef.current);
       setView(firstCamera(abs, m, s));
       const from = new Map(posRef.current);
-      if (reduceMotion() || to.size > LARGE_FROM) { setPositions(to); return; }
+      if (reduceMotion()) { setPositions(to); return; }
       const t0 = performance.now();
       const frame = () => {
         const ms = performance.now() - t0;
@@ -462,6 +501,8 @@ export function GraphPage(p: GraphPageProps) {
   };
 
   // ------------------------------------------------------------------ keyboard (R120; §16.5)
+  /** Slice GC: the model on screen; above 14 nodes it follows a new answer once that has its places. */
+  const onScreen = model ? clusters.modelFor(model) : null;
   const focusNode = (k: NodeKey | null) => {
     if (!k) return;
     elementOf(k)?.focus({ preventScroll: true });
@@ -469,7 +510,7 @@ export function GraphPage(p: GraphPageProps) {
   /** Pans the node into view with a 24 px margin, zoom unchanged (instant: within D-913's 150 ms, and so under
    *  Reduce motion too). */
   const panInto = (k: NodeKey) => {
-    const n = model?.nodes.find((x) => x.key === k);
+    const n = onScreen?.nodes.find((x) => x.key === k);
     const pos = positions.get(k);
     if (!n || !pos || !size) return;
     const half = shapeHalf(n);
@@ -492,8 +533,8 @@ export function GraphPage(p: GraphPageProps) {
     e.stopPropagation();
     switch (action) {
       case 'focusDir': {
-        if (!model) return;
-        const sortKeys = new Map(model.nodes.map((x) => [x.key, x.sortKey]));
+        if (!onScreen) return;
+        const sortKeys = new Map(onScreen.nodes.map((x) => [x.key, x.sortKey]));
         const next = nearestInDirection(positions, n.key, ARROWS[e.key], sortKeys);
         if (next) { focusNode(next); panInto(next); }
         return;
@@ -515,12 +556,12 @@ export function GraphPage(p: GraphPageProps) {
   const onFocusKey = (k: NodeKey | null) => { hadFocus.current = k !== null; setFocusKey(k); };
   // The focused node disappeared in a redraw: the tab stop, and the focus if it had it, go to the centre (AC-22).
   useEffect(() => {
-    if (!model || !focusKey || model.nodes.some((n) => n.key === focusKey)) return;
+    if (!onScreen || !focusKey || onScreen.nodes.some((n) => n.key === focusKey)) return;
     setFocusKey(null);
     const lost = !document.activeElement || document.activeElement === document.body;
-    if (hadFocus.current && lost) setTimeout(() => focusNode(vault ? model.nodes[0]?.key ?? null : model.centre), 0);
+    if (hadFocus.current && lost) setTimeout(() => focusNode(vault ? onScreen.nodes[0]?.key ?? null : onScreen.centre), 0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model]);
+  }, [onScreen]);
   // After `C` the focus lands on the new centre (R120).
   useEffect(() => {
     if (!focusCentre.current || !model?.centre || !positions.size) return;
@@ -572,6 +613,7 @@ export function GraphPage(p: GraphPageProps) {
   // D-2934 (§20.4.5): `Fit to screen` and `0` return to the first-paint camera.
   const fit = () => {
     if (!model || !size) return;
+    if (clustered(model)) { if (drawn.current) setView(clusterCamera(model, drawn.current.positions, size)); return; }
     const abs = new Map<NodeKey, Point>();
     for (const [k, v] of positions) abs.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
     setView(firstCamera(abs, model, size));
@@ -712,8 +754,8 @@ export function GraphPage(p: GraphPageProps) {
           <div ref={canvasBox} className="graph-canvas" data-graph-canvas="" data-preview-side="beside">
             {broken && !deleted && <p role="alert" className="graph-state">{t('graph.error')}</p>}
             {size && !(broken && !deleted) && (
-              <GraphCanvas markUnlinked={!vault} model={deleted || !model ? { centre: null, nodes: [], edges: [] } : model} positions={positions} size={size} layoutSize={laidSize ?? undefined} view={view} onView={setView}
-                svgAttrs={layoutAttrs(deleted || !model ? null : laidInfo)}
+              <GraphCanvas markUnlinked={!vault} model={deleted || !model ? { centre: null, nodes: [], edges: [] } : onScreen!} positions={positions} size={size} layoutSize={laidSize ?? undefined} view={view} onView={setView}
+                clustered={!!onScreen && clustered(onScreen)} svgAttrs={deleted || !model ? undefined : { ...layoutAttrs(laidInfo), ...clusters.attrs }}
                 selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName} help={t('graph.canvas.help')}
                 describe={describe} focusKey={focusKey ?? (vault ? model?.nodes[0]?.key ?? null : null)} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
                 onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}

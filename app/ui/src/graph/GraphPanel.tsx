@@ -27,9 +27,10 @@ import { GRAPH_DRAWN_MAX, buildModel, connectionPhrase, displayTitle, layoutMode
 import { graphHover } from './hover';
 import { cancelHoverGrace } from '../preview/hover';
 import { ARROWS, graphKeyAction, nearestInDirection } from './keyboard';
-import { drawnOf, layoutAttrs, fitBoxes, keptDrawing, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
+import { drawnOf, layoutAttrs, fitBoxes, layoutWithInfo, sameDrawing, type Drawn, type LayoutInfo, type Point } from './layout';
 import { PANEL_NARROW_CANVAS, footerText, hiddenTypeCount, panelFit, panelState, stepDepth, type PanelState } from './panelModel';
-import { GLIDE_MS, LARGE_FROM, LEAST_LARGE, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
+import { GLIDE_MS, RELAYOUT_DELAY, ROOM_MARGIN, glide } from './room';
+import { clusterCamera, clustered, useClusterDrawing } from './useClusterDrawing';
 import type { GraphNodeDto, GraphRequestDto, GraphResultDto, GraphViewStateDto, NodeIdDto } from './types';
 import { fitted, installCanvasInput, zoomCentre } from './canvasInput';
 import { DEBOUNCE, LOADING_AFTER, ZOOM_STEP, fmt, graphRelevant, nextGraphState, once, reduceMotion, sizeOn, relationNames, stemOf, strings, targetOf, typesAfterAll, unknownHidden, validDepth } from './viewState';
@@ -338,9 +339,14 @@ export function GraphPanel(p: GraphPanelProps) {
   const gliding = useRef(0);
   const stopGlide = () => { if (gliding.current) cancelAnimationFrame(gliding.current); gliding.current = 0; };
   const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
-    const large = m.nodes.length > LARGE_FROM;
-    return fitted({ zoom: panelFit(abs, fitBoxes(m, s, (n) => nodeBox(n, 'panel')), s, ROOM_MARGIN.panel, !large && s.width < PANEL_NARROW_CANVAS, large ? LEAST_LARGE : undefined), panX: 0, panY: 0 });
+    return fitted({ zoom: panelFit(abs, fitBoxes(m, s, (n) => nodeBox(n, 'panel')), s, ROOM_MARGIN.panel, s.width < PANEL_NARROW_CANVAS), panX: 0, panY: 0 });
   };
+  const viewNow = useRef(view);
+  viewNow.current = view;
+  /** Slice GC (§27.5): the drawing of more than 14 nodes. */
+  const clusters = useClusterDrawing({
+    setPositions, setView, view: () => viewNow.current, selected: () => selRef.current, onReady: () => {}, onPicture: (d) => { drawn.current = d; },
+  });
   useEffect(() => {
     if (!result || !res || !model || !sizeReady) return;
     stopGlide();
@@ -357,14 +363,30 @@ export function GraphPanel(p: GraphPanelProps) {
     // CP-3 (D-2882): crossing the 14-node limit lays out fresh.
     const sameDepth = sameCentre && prev!.depth === r.depth && prev!.mode === markMode;
     const refit = !sameDepth || prev!.filters !== filterKey;
+    if (clustered(model)) {
+      const last = drawn.current;
+      const kept = !refit && last?.filters === filterKey && last.size.width === size.width && last.size.height === size.height ? last : null;
+      if (!kept) drawn.current = null;
+      // Never the previous centre's picture, also while the new one is laid out (R115).
+      if (!sameCentre) setPositions(new Map());
+      shown.current = { centre: r.centre, objectId: centreNode?.objectId ?? null, depth: r.depth, filters: filterKey, json, mode: markMode };
+      laidRef.current = size;
+      if (!sameCentre || (selRef.current && !model.nodes.some((n) => n.key === selRef.current))) clearSelection(); // D-915
+      clusters.draw(model, size, { filters: filterKey, kept, onDrawn: () => {
+        setEntering(new Set(kept && !reduceMotion() ? model.nodes.map((n) => n.key).filter((k) => !kept.positions.has(k)) : []));
+        setLaidInfo(null);
+        setLaidSize(size);
+      } });
+      return;
+    }
     const cx = size.width / 2, cy = size.height / 2;
     let keep: Map<NodeKey, Point> | undefined;
-    const kept = sameDepth ? keptDrawing(drawn.current, model, filterKey) : null;
+    const kept = sameDepth ? drawn.current : null;
     if (kept) {
       keep = new Map();
       for (const [k, v] of kept.positions) keep.set(k, { x: v.x + cx, y: v.y + cy });
     }
-    const { positions: abs, info } = layoutOnArea(model, size, keep, { ...PANEL_FORCES, scale: 'panel', sameDrawing: sameDrawing(drawn.current, model, size, filterKey) });
+    const { positions: abs, info } = layoutWithInfo(model, size, keep, { ...PANEL_FORCES, scale: 'panel', sameDrawing: sameDrawing(drawn.current, model, size, filterKey) });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - cx, y: v.y - cy });
     const fresh = new Set<NodeKey>(sameDepth && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
@@ -379,7 +401,7 @@ export function GraphPanel(p: GraphPanelProps) {
     if (refit) setView(firstCamera(abs, model, size));
     if (!sameCentre) clearSelection();
     else if (selRef.current && !model.nodes.some((n) => n.key === selRef.current)) clearSelection(); // D-915
-    requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); }));
+    clusters.plain(model);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, sizeReady]);
   // §20.4.7 (D-2924): while the canvas's size changes the drawing stays; 150 ms after the last change a fresh layout for
@@ -392,6 +414,8 @@ export function GraphPanel(p: GraphPanelProps) {
   const sizeNow = useRef(size);
   sizeNow.current = size;
   const relayoutTimer = useRef(0);
+  const graphShown = useRef(false);
+  graphShown.current = state === 'graph';
   useEffect(() => {
     if (!size || !laidRef.current) return;
     if (size.width === laidRef.current.width && size.height === laidRef.current.height) { window.clearTimeout(relayoutTimer.current); return; }
@@ -399,11 +423,19 @@ export function GraphPanel(p: GraphPanelProps) {
     // §20.4.7 (FR-GRP-01 AC-72 (2)): while the panel's edge is still dragged the offsets stay; the relayout comes
     // RELAYOUT_DELAY after the drag ends.
     const run = () => {
+      // Loading hides the footer, so the canvas is taller for a moment: no new size of the drawing (D-980).
+      if (!graphShown.current) return;
       const m = modelNow.current, s = sizeNow.current, laid = laidRef.current;
       if (!m || !s || !shown.current || (laid && laid.width === s.width && laid.height === s.height)) return;
       stopGlide();
+      if (clustered(m)) {
+        laidRef.current = { width: s.width, height: s.height };
+        drawn.current = null;
+        clusters.draw(m, s, { filters: shown.current.filters, relayout: true, onDrawn: () => setLaidSize({ width: s.width, height: s.height }) });
+        return;
+      }
       const cx = s.width / 2, cy = s.height / 2;
-      const { positions: abs, info } = layoutOnArea(m, s, undefined, { ...PANEL_FORCES, scale: 'panel' });
+      const { positions: abs, info } = layoutWithInfo(m, s, undefined, { ...PANEL_FORCES, scale: 'panel' });
       setLaidInfo(info);
       const to = new Map<NodeKey, Point>();
       for (const [k, v] of abs) to.set(k, { x: v.x - cx, y: v.y - cy });
@@ -413,7 +445,7 @@ export function GraphPanel(p: GraphPanelProps) {
       setLaidSize(laidRef.current);
       setView(firstCamera(abs, m, s));
       const from = new Map(posRef.current);
-      if (reduceMotion() || to.size > LARGE_FROM) { setPositions(to); return; }
+      if (reduceMotion()) { setPositions(to); return; }
       const t0 = performance.now();
       const frame = () => {
         const ms = performance.now() - t0;
@@ -585,10 +617,12 @@ export function GraphPanel(p: GraphPanelProps) {
   };
 
   // ------------------------------------------------------------------ keyboard (R126; §17.4)
+  /** Slice GC: the model on screen; above 14 nodes it follows a new answer once that has its places. */
+  const onScreen = model ? clusters.modelFor(model) : null;
   const focusNode = (k: NodeKey | null) => { if (k) elementOf(k)?.focus({ preventScroll: true }); };
   /** Pans the node into view with a 24 px margin, zoom unchanged (instant, also under Reduce motion). */
   const panInto = (k: NodeKey) => {
-    const n = model?.nodes.find((x) => x.key === k);
+    const n = onScreen?.nodes.find((x) => x.key === k);
     const pos = positions.get(k);
     if (!n || !pos || !size) return;
     const half = shapeHalf(n, 'panel');
@@ -605,6 +639,7 @@ export function GraphPanel(p: GraphPanelProps) {
   /** AP-963 (D-1133): `0` returns to the first-paint camera, the centre pinned (§20.4.5). */
   const refit = () => {
     if (!model || !size) return;
+    if (clustered(model)) { if (drawn.current) setView(clusterCamera(model, drawn.current.positions, size)); return; }
     const cx = size.width / 2, cy = size.height / 2;
     const abs = new Map<NodeKey, Point>();
     for (const [k, v] of positions) abs.set(k, { x: v.x + cx, y: v.y + cy });
@@ -621,8 +656,8 @@ export function GraphPanel(p: GraphPanelProps) {
     e.stopPropagation();
     switch (action) {
       case 'focusDir': {
-        if (!model) return;
-        const sortKeys = new Map(model.nodes.map((x) => [x.key, x.sortKey]));
+        if (!onScreen) return;
+        const sortKeys = new Map(onScreen.nodes.map((x) => [x.key, x.sortKey]));
         const next = nearestInDirection(positions, n.key, ARROWS[e.key], sortKeys);
         if (next) { focusNode(next); panInto(next); }
         return;
@@ -660,12 +695,12 @@ export function GraphPanel(p: GraphPanelProps) {
   const onFocusKey = (k: NodeKey | null) => { hadFocus.current = k !== null; setFocusKey(k); };
   // The focused node (or row) disappeared in a redraw: the tab stop, and the focus if it had it, go to the centre.
   useEffect(() => {
-    if (!model || !focusKey || model.nodes.some((n) => n.key === focusKey)) return;
+    if (!onScreen || !focusKey || onScreen.nodes.some((n) => n.key === focusKey)) return;
     setFocusKey(null);
     const lost = !document.activeElement || document.activeElement === document.body;
-    if (hadFocus.current && lost) setTimeout(() => focusNode(model.centre), 0);
+    if (hadFocus.current && lost) setTimeout(() => focusNode(onScreen.centre), 0);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model]);
+  }, [onScreen]);
   const positionIndex = useMemo(() => new Map((res ? positionOrder(res) : []).map((k, i) => [k, i + 1])), [res]);
   const relTypes = useMemo(() => relationNames(types), [types]);
   const describe = useMemo(() => once((n: ModelNode) => (res ? nodeDescription(n.node, res, relTypes, positionIndex.get(n.key) ?? null) : '')), [res, relTypes, positionIndex]);
@@ -826,8 +861,8 @@ export function GraphPanel(p: GraphPanelProps) {
       {/* §21.6: the canvas box is the laid-out width (the panel's width less 28 px), so its centre is the layout's. */}
       <div ref={canvasBox} className="graph-panel-canvas" data-graph-canvas="" style={canvasW > 0 ? { width: canvasW, alignSelf: 'flex-start' } : undefined}>
         {showCanvas && (
-          <GraphCanvas model={model!} positions={positions} size={size!} layoutSize={laidSize ?? undefined} view={view} onView={setView} scale="panel"
-            svgAttrs={layoutAttrs(laidInfo)}
+          <GraphCanvas model={onScreen!} clustered={clustered(onScreen!)} positions={positions} size={size!} layoutSize={laidSize ?? undefined} view={view} onView={setView} scale="panel"
+            svgAttrs={{ ...layoutAttrs(laidInfo), ...clusters.attrs }}
             selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName}
             help={t('graph.canvas.help')} describe={describe} focusKey={focusKey} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
             onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}

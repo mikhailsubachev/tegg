@@ -152,7 +152,12 @@ export async function subtitleIs(page: Page, want: string, ms = 3000): Promise<b
 }
 /** Waits for the phone's graph page with `n` drawn nodes; returns the keys. */
 export async function waitNodes(page: Page, n: number, ms = 5000): Promise<string[]> {
-  return eventually(() => nodeKeys(page), (k) => k.length === n, ms);
+  const keys = await eventually(() => nodeKeys(page), (k) => k.length === n, ms);
+  // Slice GC (D-3425, D-3437): the final picture, whose nodes rest, unless the test holds it back.
+  if (keys.length === n && !(await page.evaluate(() => '__TEGG_TEST_HOLD_FINAL__' in window))) {
+    await eventually(() => canvasBox(page).locator('[data-graph-state="settled"]').count(), (c) => c > 0, 20_000);
+  }
+  return keys;
 }
 export async function nodeKeys(page: Page): Promise<string[]> {
   return canvasBox(page).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as Element[])

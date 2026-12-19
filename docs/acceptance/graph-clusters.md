@@ -248,6 +248,8 @@ The owner approves this table before any AC test changes. Verdicts come from the
 | FR-GRP-03 AC-10 | Wording unchanged; the test holds the old link opacities | D-3428 | `fr_grp_03_ac10_highlight_in_the_accent_rest_at_a_quarter` (`webkit/graph_gr`); its L1, `…_hover` and panel tests re-run |
 | FR-GRP-04 AC-3 (3) | Dots of 14 and 10 px become smooth sizes | D-3428 | `fr_grp_04_ac3_vault_graph_page_on_the_mac` (`webkit/graph_vault`) |
 | FR-GRP-04 AC-4 | The drawing area and one-step drawing; the inside-the-canvas rule stays. R272's Edges row: 0.5 to 0.2 | D-3425, D-3426, D-3428 | `fr_grp_04_ac4_…` (`test/graph_vault_layout`, `webkit/graph_vault`) |
+| FR-GRP-04 AC-8, AC-11 (phone) | The rules stay; the expected positions come from the new layout (D-3441) | D-3430 | `fr_grp_04_ac8_filters_types_and_size` (`webkit/graph_vault`), `fr_grp_04_ac11_vault_graph_on_the_phone` (`webkit/phone_graph_vault`) |
+| FR-GRP-07 AC-4 | The rule stays; dot sizes (D-3441) | D-3428 | `fr_grp_07_ac4_panel_size_by_links` (`webkit/graph_panel`) |
 | FR-GRP-05 AC-7 (4) | Dot sizes | D-3428 | `fr_grp_05_ac7_…_depth_two_dots` (`webkit/graph_gr`); the tile tests unchanged |
 | FR-GRP-05 AC-12 (phone) | Dot sizes, link opacities | D-3428 | `fr_grp_05_ac12_marks_and_labels_on_the_phone` |
 | FR-GRP-05 AC-13, AC-14 | Above 14 the first zoom need not be exactly 100 % | D-3426 | `fr_grp_05_ac13_…` (two tests), `fr_grp_05_ac14_…` (`webkit/graph_gp_layout`) |
@@ -269,9 +271,9 @@ Criterion and test keep their text. Tests that read positions must wait for the 
 | FR-GRP-01 AC-13, AC-20's ring part, AC-54, AC-70, AC-74, AC-81…AC-84, AC-86…AC-88 | AC-81 compares with the shared layout |
 | FR-GRP-01 AC-28…AC-42, AC-44 (panel) | Sizes in graph-panel.md were already changed by earlier slices |
 | FR-GRP-03 AC-12 and the phone's touch criteria | Re-run on the new positions |
-| FR-GRP-04 AC-1, AC-2, AC-6…AC-12 | AC-8 already lays out fresh after a filter change (D-3366) |
+| FR-GRP-04 AC-1, AC-2, AC-6, AC-7, AC-9, AC-10, AC-12 | AC-8 already lays out fresh after a filter change (D-3366) |
 | FR-GRP-05 AC-8…AC-10, AC-16, AC-18…AC-20 | AC-9 and AC-10 step the zoom from the first camera: re-run |
-| FR-GRP-07 AC-3, AC-4, AC-6, AC-7 | Tiles, or the switch off |
+| FR-GRP-07 AC-3, AC-6, AC-7 | Tiles, or the switch off |
 | FR-QRY-07 AC-37…AC-49, NFR-PERF-11 AC-4 | Type pages (D-3429) |
 | NFR-PERF-11 AC-5, FR-NAV-03 AC-24, FR-UX-08 AC-4, AC-14, AC-45 | |
 

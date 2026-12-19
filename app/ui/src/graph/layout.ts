@@ -4,25 +4,20 @@
 // to 14 drawn nodes the depth-1 nodes sit on a ring; no two marks closer than MARK_GAP. Slice GP (§20.4; R254; D-2912,
 // D-2922, D-2923): one room rule in every view: every footprint (mark and label) inside the canvas less the margin, the
 // ring an ellipse, the fill step and a separation of the footprints, so the first paint is at 100 %.
+import { seeded, type Point } from './geometry';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
 import { sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
 import { collideRadius, markMode, MARK_GAP } from './marks';
 import { AREA_PER_NODE, boxGap as rectGap, cappedRoom, drawingArea, FILL_FROM, footprint, footRect, LABEL_CLEAR, LARGE_FROM, markRect, NARROW_WIDTH, ringMin, ringRadii, RING_SHARE, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
 
-export type Point = { x: number; y: number };
+export type { Point };
 
 /** `anchor`: the centre and the ring's nodes, which never move (§19.4.3); a node kept from `previous` is pinned during
  *  the simulation (D-913) but may still be pushed apart by the separation pass. */
 export type SimNode = SimulationNodeDatum & { key: NodeKey; r: number; w: number; h: number; anchor: boolean; kept?: boolean };
 
 /** A small deterministic generator (LCG), so the same graph at the same size gives the same picture (D-913). */
-export function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
+export { seeded };
 
 const TICKS = 300;
 /** NFR-PERF-11: up to TICKS_UP_TO drawn nodes the simulation runs TICKS ticks; above, fewer to the same rest (alpha 1 to
@@ -54,7 +49,9 @@ export type LayoutOpts = {
 
 /** §21.12.8 (D-2992): the picture a view last laid out: its positions around the centre, its nodes' depths, the canvas
  *  size and the view's filters. */
-export type Drawn = { positions: Map<NodeKey, Point>; depths: Map<NodeKey, number>; size: { width: number; height: number }; filters: string };
+export type Drawn = { positions: Map<NodeKey, Point>; depths: Map<NodeKey, number>; size: { width: number; height: number }; filters: string;
+  /** Slice GC: false for a quick picture whose final one hasn't come yet. */
+  settled?: boolean };
 export function drawnOf(model: GraphModel, positions: Map<NodeKey, Point>, size: { width: number; height: number }, filters: string): Drawn {
   return { positions, depths: new Map(model.nodes.map((n) => [n.key, n.node.depth])), size: { width: size.width, height: size.height }, filters };
 }

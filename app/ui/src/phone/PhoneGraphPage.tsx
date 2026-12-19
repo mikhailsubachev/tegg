@@ -7,14 +7,14 @@ import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import { GraphCanvas, nodeBox, type View } from '../graph/GraphCanvas';
 import { GRAPH_DRAWN_MAX, buildModel, displayTitle, layoutMode, type ModelNode, type NodeKey } from '../graph/graphModel';
-import { drawnOf, layoutAttrs, fitBoxes, layoutOnArea, sameDrawing, type Drawn, type LayoutInfo, type Point } from '../graph/layout';
+import { drawnOf, layoutAttrs, fitBoxes, layoutWithInfo, sameDrawing, type Drawn, type LayoutInfo, type Point } from '../graph/layout';
 import type { GraphViewStateDto } from '../graph/types';
 import { keepVault, keptVault, vaultChanges } from '../graph/vaultKept';
 import { useGraphQuery, type AnyGraphRequest } from '../graph/useGraphQuery';
 import { ZOOM_STEP, fmt, nextGraphState, reduceMotion, sizeOn, strings, typesAfterAll, unknownHidden, validDepth } from '../graph/viewState';
 import { Icon } from '../shell/Icon';
 import { GraphFiltersSheet, DepthGroup } from './GraphFiltersSheet';
-import { LARGE_FROM } from '../graph/room';
+import { clusterCamera, clustered, useClusterDrawing } from '../graph/useClusterDrawing';
 import { GraphSheet } from './GraphSheet';
 import { phoneNodeName } from './graphNames';
 import { fitCamera, installGraphTouch, liftAboveSheet, zoomStep, type HitMark } from './graphTouch';
@@ -130,6 +130,12 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const [laidInfo, setLaidInfo] = useState<LayoutInfo | null>(null);
   /** §21.12.8 (D-2992): the picture last laid out. */
   const drawn = useRef<Drawn | null>(null);
+  const selectedNow = useRef(selected);
+  selectedNow.current = selected;
+  /** Slice GC (§27.5): the drawing of more than 14 nodes. */
+  const clusters = useClusterDrawing({
+    setPositions, setView, view: () => viewRef.current, selected: () => selectedNow.current, onReady: markRoute, onPicture: (d) => { drawn.current = d; },
+  });
   const boxesOf = (m: NonNullable<typeof model>, s: { width: number; height: number }) => fitBoxes(m, s, (n) => nodeBox(n));
   const absolute = (pos: Map<NodeKey, Point>, s: { width: number; height: number }) => {
     const out = new Map<NodeKey, Point>();
@@ -152,17 +158,30 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
     // The first paint of this entry: a fresh layout, no `previous` (D-913, D-2835). A live update, a depth or filter
     // change, a rotation: the nodes that stay keep their place relative to the centre.
     const filters = JSON.stringify([hiddenTypes, sizeByLinks, depth]);
-    // Slice GT (R263): above LARGE_FROM nodes a new depth or filter lays out fresh and fits the camera, as the drawing's
-    // area depends on their number; so does coming back from one.
-    const large = model.nodes.length > LARGE_FROM;
-    const changed = !!prev && (prev.mode !== markMode || drawn.current?.filters !== filters);
-    const refit = !prev || prev.sizeKey !== sizeKey || (changed && (large || prev.mode.endsWith('large')));
+    if (clustered(model)) {
+      // §27.6: a vault change keeps the places, as does Back to the vault graph at the same canvas size; anything else
+      // lays out fresh and fits the camera.
+      const was = !prev && restore.current?.positions && restore.current.sizeKey === sizeKey ? restore.current : null;
+      const live = !!prev && prev.mode === markMode && prev.sizeKey === sizeKey && drawn.current?.filters === filters;
+      const kept = live ? drawn.current : was ? { ...drawnOf(model, was.positions!, size, filters), settled: was.settled } : null;
+      restore.current = null;
+      if (!kept) drawn.current = null;
+      shown.current = { json, depth, sizeKey, mode: markMode };
+      if (selected && !model.nodes.some((n) => n.key === selected)) setSelected(null);
+      clusters.draw(model, size, { filters, kept, camera: was?.view, onDrawn: () => {
+        setEntering(new Set(live && kept && !reduceMotion() ? model.nodes.map((n) => n.key).filter((k) => !kept.positions.has(k)) : []));
+        setLaidInfo(null);
+      } });
+      return;
+    }
+    // Coming back from a drawing in dots fits the camera again.
+    const refit = !prev || prev.sizeKey !== sizeKey || prev.mode !== markMode;
     // Slice VG (D-3366): the vault graph lays out fresh and fits again on every filter change.
     const vaultFilter = vault && !!prev && drawn.current?.filters !== filters;
-    const keep = prev && prev.mode === markMode && !(changed && large) && !vaultFilter ? positions : undefined;
+    const keep = prev && prev.mode === markMode && !vaultFilter ? positions : undefined;
     // Slice VG (FR-NAV-03 AC-24): Back to the vault graph at the same canvas size keeps its drawing and camera.
     const back = !prev && restore.current?.positions && restore.current.sizeKey === sizeKey ? restore.current : null;
-    const { positions: abs, info } = layoutOnArea(model, size, back ? absolute(back.positions!, size) : keep ? absolute(keep, size) : undefined, { sameDrawing: back ? true : sameDrawing(drawn.current, model, size, filters) });
+    const { positions: abs, info } = layoutWithInfo(model, size, back ? absolute(back.positions!, size) : keep ? absolute(keep, size) : undefined, { sameDrawing: back ? true : sameDrawing(drawn.current, model, size, filters) });
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of abs) out.set(k, { x: v.x - size.width / 2, y: v.y - size.height / 2 });
     const fresh = new Set<NodeKey>(prev && !reduceMotion() ? [...out.keys()].filter((k) => !positions.has(k)) : []);
@@ -171,12 +190,12 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
     drawn.current = drawnOf(model, out, size, filters);
     setPositions(out);
     setLaidInfo(info);
-    // First paint and a rotation fit the camera (D-3014, D-3026); a depth or filter change keeps it up to LARGE_FROM nodes.
+    // First paint and a rotation fit the camera (D-3014, D-3026); a depth or filter change keeps it.
     if (back) setView(back.view);
     else if (refit || vaultFilter) setView(fitCamera(abs, boxesOf(model, size), size));
     restore.current = null;
     if (selected && !model.nodes.some((n) => n.key === selected)) setSelected(null);
-    requestAnimationFrame(() => requestAnimationFrame(() => { void ipc.perfMark('graph-ready').catch(() => {}); markRoute(); }));
+    clusters.plain(model);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [result, model, size?.width, size?.height]);
 
@@ -184,12 +203,12 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const resultAt = useMemo(() => vaultChanges(), [result]);
   useEffect(() => {
     if (!vault || !result || !size || !shown.current) return;
-    keepVault(keepScope, { result, view, filters: JSON.stringify([hiddenTypes, sizeByLinks, depth]), at: resultAt, positions, sizeKey: `${size.width}x${size.height}` });
+    keepVault(keepScope, { result, view, filters: JSON.stringify([hiddenTypes, sizeByLinks, depth]), at: resultAt, positions: drawn.current?.positions ?? positions, settled: drawn.current?.settled, sizeKey: `${size.width}x${size.height}` });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vault, result, view, positions, size?.width, size?.height, keepScope, resultAt]);
 
   // §14.1: the camera hooks.
-  const firstCamera = (): View | null => (model && size && positions.size ? fitCamera(absolute(positions, size), boxesOf(model, size), size) : null);
+  const firstCamera = (): View | null => (model && size && clustered(model) ? (drawn.current ? clusterCamera(model, drawn.current.positions, size) : null) : model && size && positions.size ? fitCamera(absolute(positions, size), boxesOf(model, size), size) : null);
   graphHooks.camera = () => (size ? { ...viewRef.current, width: size.width, height: size.height } : null);
   graphHooks.first = firstCamera;
   useEffect(() => () => { graphHooks.camera = null; graphHooks.first = null; }, []);
@@ -348,8 +367,8 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
           </div>
         )}
         {size && !deleted && !broken && model && (
-          <GraphCanvas markUnlinked={!vault} model={model} positions={positions} size={size} view={view} onView={setView} input="touch"
-            svgAttrs={layoutAttrs(laidInfo)}
+          <GraphCanvas markUnlinked={!vault} model={clusters.modelFor(model)} clustered={clustered(clusters.modelFor(model))} positions={positions} size={size} view={view} onView={setView} input="touch"
+            svgAttrs={{ ...layoutAttrs(laidInfo), ...clusters.attrs }}
             nodeName={(n) => phoneNodeName(n.node, vault)} nodeRole="button"
             selected={selected} hovered={null} onHover={() => {}} entering={entering} contentRef={content} name={canvasName}
             onNodeClick={(n) => select(n.key, true)} onOpen={() => {}} onEmpty={() => {}} />

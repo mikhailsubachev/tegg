@@ -237,7 +237,15 @@ export async function drawnKeys(page: Page, at?: Scope): Promise<string[]> {
 }
 /** Waits until `n` nodes are drawn; returns the keys. */
 export async function waitDrawn(page: Page, n: number, ms = 3000, at?: Scope): Promise<string[]> {
-  return eventually(() => drawnKeys(page, at), (k) => k.length === n, ms);
+  const keys = await eventually(() => drawnKeys(page, at), (k) => k.length === n, ms);
+  if (keys.length === n) await waitFinal(page, at);
+  return keys;
+}
+/** Slice GC (D-3425, D-3437; contract §27.5): the final picture, whose nodes rest; at once where the graph has no quick
+ *  picture, or where the test holds the final one back. */
+export async function waitFinal(page: Page, at?: Scope, ms = 15_000): Promise<void> {
+  if (await page.evaluate(() => '__TEGG_TEST_HOLD_FINAL__' in window)) return;
+  await eventually(() => within(page, at).locator('[data-graph-state="quick"]').count(), (c) => c === 0, ms);
 }
 export type DrawnEdge = { pair: string; a: string; b: string; kinds: string[]; style: string | null };
 /** Every drawn edge, its ends as written in `data-a` / `data-b` (sorted into a pair key `a|b`). */
@@ -255,6 +263,7 @@ export function pairOf(edgesNow: DrawnEdge[], x: string, y: string): DrawnEdge |
 }
 /** Centres of the drawn nodes' marks (the tile or the dot), in page pixels. */
 export async function positions(page: Page, at?: Scope): Promise<Record<string, { x: number; y: number }>> {
+  await waitFinal(page, at);
   return within(page, at).evaluate((m) => {
     const out: Record<string, { x: number; y: number }> = {};
     for (const e of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {
@@ -276,6 +285,7 @@ export function samePlaces(a: Record<string, { x: number; y: number }>, b: Recor
 }
 /** Clicks (or double-clicks) a node at its shape's centre. */
 export async function clickNode(page: Page, k: string, how: { double?: boolean; meta?: boolean } = {}, at?: Scope) {
+  await waitFinal(page, at);
   const el = await must(nodeOf(page, k, at), `node ${k}`);
   const shape = el.locator('circle, rect, ellipse').first();
   const box = await ((await shape.count()) ? shape : el).boundingBox();
@@ -526,6 +536,7 @@ export async function closeCovering(page: Page, k: string, at?: Scope): Promise<
   return true;
 }
 export async function pointAt(page: Page, k: string) {
+  await waitFinal(page);
   const el = await must(nodeOf(page, k), `node ${k}`);
   const shape = el.locator('circle, rect, ellipse').first();
   const box = await ((await shape.count()) ? shape : el).boundingBox();
@@ -572,6 +583,7 @@ export async function paletteEntry(page: Page, title: string): Promise<{ listed:
 export type MarkBox = { k: string; shape: string | null; step: string | null; mode: string | null; w: number; h: number; cx: number; cy: number; scale: number; icon: boolean; centreRing: boolean };
 /** Every drawn node's `[data-node-mark]`: its shape, size step, layout-unit size (`getBBox()`), centre (layout units) and icon. */
 export async function markBoxes(page: Page, at?: Scope): Promise<MarkBox[]> {
+  await waitFinal(page, at);
   return within(page, at).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).map((g) => {
     const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
     const mark = g.querySelector('[data-node-mark]') as SVGGraphicsElement | null;
@@ -692,6 +704,7 @@ export const canvasBox = (page: Page, at?: Scope) => within(page, at).locator('[
 export const canvasSvg = (page: Page, at?: Scope) => within(page, at).locator('svg[role="group"]');
 /** The camera's zoom (`svg[data-zoom]`), or NaN when the attribute is missing. */
 export async function zoomOf(page: Page, at?: Scope): Promise<number> {
+  await waitFinal(page, at);
   if (!(await seen(canvasSvg(page, at), 1500))) return NaN;
   const z = await canvasSvg(page, at).first().getAttribute('data-zoom').catch(() => null);
   return z === null ? NaN : Number(z);
@@ -735,6 +748,7 @@ export async function fillOnScreen(page: Page, margin: number, at?: Scope): Prom
 }
 /** Layout units of every drawn node: its `g[data-graph-node]`'s `translate(x y)` (centre at (0, 0), §20.9). */
 export async function layoutPoints(page: Page, at?: Scope): Promise<Record<string, { x: number; y: number }>> {
+  await waitFinal(page, at);
   return within(page, at).evaluate((m) => {
     const out: Record<string, { x: number; y: number }> = {};
     for (const g of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {

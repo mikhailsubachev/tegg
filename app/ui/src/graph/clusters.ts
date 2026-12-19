@@ -1,7 +1,11 @@
 // Slice GC (docs/contracts/v1-graph.md §27; D-3423…D-3440; R277…R281): the one layout of every graph above 14 drawn
-// nodes, pure and without the DOM. Stubs: the interface only, until the build.
+// nodes, pure and without the DOM, so it runs in a worker. Clusters from the links (Louvain), forces that keep a cluster
+// together, then a final pass that moves notes to undo crossings and open the fans. Nodes are indices in here, sorted by
+// key, so the order of the input never shows (D-913).
+import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
 import type { GraphModel, NodeKey } from './graphModel';
-import type { Point } from './layout';
+import { seeded, ZOOM_MIN, type Point } from './geometry';
+import { sortKey } from './keys';
 
 /** The whole input (D-3430): no view name, distance or charge. `size` is the dot's diameter in px at 100 %. */
 export type ClusterInput = {
@@ -24,23 +28,547 @@ export const LINK_MAX = 120;
 /** `GraphCanvas`'s `View`, written out so this module stays free of React. */
 export type DrawingView = { zoom: number; panX: number; panY: number; min?: number };
 
-const todo = (): never => { throw new Error('slice GC: not built yet'); };
+const SEED = 0x7e99;
+const TICKS = 400;
+const COLLIDE_FROM = 280;
+/** The length of a link inside a cluster. */
+const LINK = 46;
+const TURN = 2 * Math.PI;
 
-export function clusterInput(_model: GraphModel, _canvas: { width: number; height: number }): ClusterInput { return todo(); }
+type Box = { width: number; height: number };
+type Pair = [number, number];
+/** A graph by index: radii, links, the links at each node and the pinned node (-1: none). */
+type Net = { r: number[]; edges: Pair[]; at: number[][]; pin: number };
+
+const net = (r: number[], edges: Pair[], pin: number): Net => {
+  const at: number[][] = r.map(() => []);
+  edges.forEach(([a, b], e) => { at[a].push(e); at[b].push(e); });
+  return { r, edges, at, pin };
+};
+const other = (e: Pair, v: number) => (e[0] === v ? e[1] : e[0]);
+
+// ------------------------------------------------------------------------------------------------ the input
+
+export function clusterInput(model: GraphModel, canvas: Box): ClusterInput {
+  const bySort = new Map(model.nodes.map((n) => [n.sortKey, n.key]));
+  const seen = new Set<string>();
+  const edges: [NodeKey, NodeKey][] = [];
+  for (const e of model.edges) {
+    const a = bySort.get(sortKey(e.a)), b = bySort.get(sortKey(e.b));
+    if (a === undefined || b === undefined || a === b) continue;
+    const id = a < b ? `${a}\n${b}` : `${b}\n${a}`;
+    if (!seen.has(id)) { seen.add(id); edges.push([a, b]); }
+  }
+  return { nodes: model.nodes.map((n) => ({ key: n.key, size: n.size })), edges, canvas: { width: canvas.width, height: canvas.height }, centre: model.centre };
+}
+
+function indexed(input: ClusterInput): { keys: NodeKey[]; net: Net } {
+  const size = new Map(input.nodes.map((n) => [n.key, n.size]));
+  const keys = [...size.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  const ix = new Map(keys.map((k, i) => [k, i]));
+  const n = keys.length;
+  const pairs = new Set<number>();
+  for (const [a, b] of input.edges) {
+    const x = ix.get(a), y = ix.get(b);
+    if (x !== undefined && y !== undefined && x !== y) pairs.add(Math.min(x, y) * n + Math.max(x, y));
+  }
+  const edges = [...pairs].sort((a, b) => a - b).map((p): Pair => [Math.floor(p / n), p % n]);
+  return { keys, net: net(keys.map((k) => size.get(k)! / 2), edges, input.centre === null ? -1 : ix.get(input.centre) ?? -1) };
+}
+
+// ------------------------------------------------------------------------------------------------ groups and clusters
+
+/** The connected groups, the largest first (then by their first node). */
+function groupsOf(g: Net): number[][] {
+  const seen = new Uint8Array(g.r.length);
+  const out: number[][] = [];
+  for (let i = 0; i < g.r.length; i++) {
+    if (seen[i]) continue;
+    seen[i] = 1;
+    const ids = [i];
+    for (let q = 0; q < ids.length; q++) for (const e of g.at[ids[q]]) {
+      const o = other(g.edges[e], ids[q]);
+      if (!seen[o]) { seen[o] = 1; ids.push(o); }
+    }
+    out.push(ids.sort((a, b) => a - b));
+  }
+  return out.sort((a, b) => b.length - a.length || a[0] - b[0]);
+}
+function part(g: Net, ids: number[]): Net {
+  const ix = new Map(ids.map((k, i) => [k, i]));
+  const edges = g.edges.filter(([a]) => ix.has(a)).map(([a, b]): Pair => [ix.get(a)!, ix.get(b)!]);
+  return net(ids.map((i) => g.r[i]), edges, ix.get(g.pin) ?? -1);
+}
+
+/** Louvain (modularity, local moves then merging) without the pinned node; its own number is -1. */
+function louvain(g: Net): number[] {
+  const of = g.r.map((_, i) => i);
+  let links: Map<number, number>[] = g.r.map(() => new Map());
+  for (const [a, b] of g.edges) if (a !== g.pin && b !== g.pin) { links[a].set(b, 1); links[b].set(a, 1); }
+  for (let level = 0; level < 10; level++) {
+    const weight = links.map((m) => { let s = 0; for (const v of m.values()) s += v; return s; });
+    const all = weight.reduce((a, b) => a + b, 0) || 1;
+    const home = links.map((_, i) => i), total = [...weight];
+    let merged = false;
+    for (let round = 0; round < 30; round++) {
+      let moved = false;
+      for (let i = 0; i < links.length; i++) {
+        const to = new Map<number, number>();
+        for (const [j, v] of links[i]) if (j !== i) to.set(home[j], (to.get(home[j]) ?? 0) + v);
+        total[home[i]] -= weight[i];
+        let best = home[i], gain = (to.get(best) ?? 0) - (total[best] * weight[i]) / all;
+        for (const [c, v] of to) { const x = v - (total[c] * weight[i]) / all; if (x > gain + 1e-9) { gain = x; best = c; } }
+        total[best] += weight[i];
+        if (best !== home[i]) { home[i] = best; moved = merged = true; }
+      }
+      if (!moved) break;
+    }
+    if (!merged) break;
+    const name = new Map<number, number>();
+    for (const c of home) if (!name.has(c)) name.set(c, name.size);
+    for (let i = 0; i < of.length; i++) of[i] = name.get(home[of[i]])!;
+    const next: Map<number, number>[] = Array.from({ length: name.size }, () => new Map());
+    links.forEach((m, i) => { const a = name.get(home[i])!; for (const [j, v] of m) { const b = name.get(home[j])!; next[a].set(b, (next[a].get(b) ?? 0) + v); } });
+    links = next;
+  }
+  if (g.pin >= 0) of[g.pin] = -1;
+  return of;
+}
 /** Cluster number per node, from the links alone; the centre is left out (not in the map). */
-export function clustersOf(_input: ClusterInput): Map<NodeKey, number> { return todo(); }
+export function clustersOf(input: ClusterInput): Map<NodeKey, number> {
+  const { keys, net: g } = indexed(input);
+  const of = louvain(g);
+  return new Map(keys.flatMap((k, i) => (i === g.pin ? [] : [[k, of[i]] as const])));
+}
+
+// ------------------------------------------------------------------------------------------------ the forces
+
+/** How far from a note with `n` links its links have spread enough that a dot between two of them touches neither. */
+const reach = (n: number) => (n * 7.5) / TURN;
+/** The wanted distance of a one-link note from its hub with `n` links. */
+const leafLength = (n: number) => Math.max(LINK * 0.55 + Math.sqrt(n) * 5, reach(n));
+
+type Body = SimulationNodeDatum & { i: number };
+type Spring = SimulationLinkDatum<Body> & { length: number; strength: number };
+
+type Disc = { x: number; y: number; r: number };
+/** Where the clusters start: each a disc as large as its notes need, laid out by the links between clusters, several
+ *  times from different places; the arrangement whose links cross least is kept. */
+function* clusterPlaces(g: Net, cluster: number[], rand: () => number): Generator<void, Map<number, Disc>, void> {
+  const size = new Map<number, number>();
+  for (const c of cluster) if (c >= 0) size.set(c, (size.get(c) ?? 0) + 1);
+  const ids = [...size.keys()], ix = new Map(ids.map((c, i) => [c, i]));
+  const hub = new Map<number, number>();
+  cluster.forEach((c, i) => { if (c >= 0) hub.set(c, Math.max(hub.get(c) ?? 0, reach(g.at[i].length))); });
+  const r = ids.map((c) => Math.max(LINK * 0.6 * Math.sqrt(size.get(c)!), hub.get(c)!));
+  if (ids.length === 1) return new Map([[ids[0], { x: 0, y: 0, r: r[0] }]]);
+  const weight = new Map<string, number>();
+  for (const [a, b] of g.edges) {
+    const x = ix.get(cluster[a]), y = ix.get(cluster[b]);
+    if (x !== undefined && y !== undefined && x !== y) { const k = `${Math.min(x, y)} ${Math.max(x, y)}`; weight.set(k, (weight.get(k) ?? 0) + 1); }
+  }
+  const pairs = [...weight].map(([k, w]) => { const [a, b] = k.split(' ').map(Number); return { a, b, w }; });
+  const wide = Math.sqrt(r.reduce((s, x) => s + x * x, 0));
+  let best: Point[] = [], least = Infinity;
+  for (let t = 0; t < STARTS && least > 0; t++) {
+    const bodies: Body[] = ids.map((_, i) => { const a = rand() * TURN, d = wide * Math.sqrt(rand()); return { i, x: Math.cos(a) * d, y: Math.sin(a) * d }; });
+    const springs = pairs.map(({ a, b, w }): Spring => ({ source: a, target: b, length: r[a] + r[b] + LINK, strength: Math.min(1, 0.3 + w * 0.1) }));
+    const sim = forceSimulation(bodies).randomSource(rand)
+      .force('link', forceLink<Body, Spring>(springs).distance((l) => l.length).strength((l) => l.strength))
+      .force('charge', forceManyBody<Body>().strength((b) => -6 * r[b.i]))
+      .force('x', forceX<Body>(0).strength(0.02)).force('y', forceY<Body>(0).strength(0.02)).stop();
+    sim.alphaDecay(1 - Math.pow(0.001, 1 / 300));
+    for (let k = 0; k < 300; k++) { if (k === 200) sim.force('collide', forceCollide<Body>((b) => r[b.i] + 6)); sim.tick(); if (k % 10 === 0) yield; }
+    const p = bodies.map((b) => ({ x: b.x!, y: b.y! }));
+    let c = 0;
+    for (let i = 0; i < pairs.length; i++) {
+      const { a, b } = pairs[i];
+      for (let j = i + 1; j < pairs.length; j++) { const { a: u, b: v } = pairs[j]; if (u !== a && u !== b && v !== a && v !== b && cross(p[a], p[b], p[u], p[v])) c += Math.min(pairs[i].w, 5) * Math.min(pairs[j].w, 5); }
+      for (let k = 0; k < p.length; k++) if (k !== a && k !== b) { const d = toSegment(p[k], p[a], p[b]); if (d < r[k]) c += 4 * (1 - d / r[k]); }
+      if (i % 20 === 0) yield;
+    }
+    if (c < least) { least = c; best = p; }
+  }
+  return new Map(ids.map((c, i) => [c, { ...best[i], r: r[i] * 0.8 }]));
+}
+const STARTS = 10;
+
+/** One connected group: its nodes about (0, 0), the pinned one at it. Yields after each tick. */
+function* forces(g: Net, aspect: number): Generator<void, Point[], void> {
+  const n = g.r.length;
+  if (n === 1) return [{ x: 0, y: 0 }];
+  const degree = g.at.map((l) => l.length);
+  const cluster = louvain(g);
+  const rand = seeded(SEED);
+  const start = yield* clusterPlaces(g, cluster, rand);
+  const bodies: Body[] = g.r.map((_, i) => {
+    if (i === g.pin) return { i, x: 0, y: 0, fx: 0, fy: 0 };
+    const c = start.get(cluster[i])!, a = rand() * TURN, d = c.r * Math.sqrt(rand());
+    return { i, x: c.x + Math.cos(a) * d, y: c.y + Math.sin(a) * d };
+  });
+  const springs = g.edges.map(([a, b]): Spring => {
+    const few = Math.min(degree[a], degree[b]), many = Math.max(degree[a], degree[b]);
+    if (few === 1) return { source: a, target: b, length: leafLength(many), strength: 1 };
+    const same = a === g.pin || b === g.pin || cluster[a] === cluster[b];
+    return { source: a, target: b, length: Math.max(LINK * (same ? 1 : 2.2) + Math.sqrt(few) * 4, reach(many) * 1.1), strength: (same ? 1 : 0.35) / few };
+  });
+  const sim = forceSimulation(bodies).randomSource(rand)
+    .force('link', forceLink<Body, Spring>(springs).distance((l) => l.length).strength((l) => l.strength))
+    .force('charge', forceManyBody<Body>().strength((b) => -90 * (1 + Math.min(4, Math.sqrt(degree[b.i]) / 2))).theta(0.7))
+    .force('x', forceX<Body>(0).strength(0.035 / aspect)).force('y', forceY<Body>(0).strength(0.035 * aspect))
+    .stop();
+  sim.alphaDecay(1 - Math.pow(0.001, 1 / TICKS));
+  for (let t = 0; t < TICKS; t++) {
+    if (t === COLLIDE_FROM) sim.force('collide', forceCollide<Body>((b) => g.r[b.i] + 4).iterations(2));
+    sim.tick();
+    yield;
+  }
+  return bodies.map((b) => ({ x: b.x!, y: b.y! }));
+}
+
+// ------------------------------------------------------------------------------------------------ the final pass
+
+/** Indices by square cell, so a cost looks only at what is near. */
+class Cells {
+  private cells = new Map<number, number[]>();
+  constructor(private side: number) {}
+  box(x0: number, y0: number, x1: number, y1: number, out: number[] = []): number[] {
+    const s = this.side;
+    for (let x = Math.floor(x0 / s); x <= Math.floor(x1 / s); x++) for (let y = Math.floor(y0 / s); y <= Math.floor(y1 / s); y++) out.push((x + 50000) * 100000 + y + 50000);
+    return out;
+  }
+  /** The cells along a segment (some twice, where two pieces meet). */
+  along(a: Point, b: Point): number[] {
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) / this.side)), out: number[] = [];
+    for (let i = 0; i < n; i++) {
+      const x0 = a.x + ((b.x - a.x) * i) / n, y0 = a.y + ((b.y - a.y) * i) / n, x1 = a.x + ((b.x - a.x) * (i + 1)) / n, y1 = a.y + ((b.y - a.y) * (i + 1)) / n;
+      this.box(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), out);
+    }
+    return out;
+  }
+  in(cell: number): number[] | undefined { return this.cells.get(cell); }
+  add(i: number, cells: number[]) { for (const c of cells) { const l = this.cells.get(c); if (l) l.push(i); else this.cells.set(c, [i]); } }
+  remove(i: number, cells: number[]) { for (const c of cells) { const l = this.cells.get(c)!; l[l.indexOf(i)] = l[l.length - 1]; l.pop(); } }
+}
+const turns = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+const cross = (a: Point, b: Point, c: Point, d: Point) => turns(a, b, c) * turns(a, b, d) < 0 && turns(c, d, a) * turns(c, d, b) < 0;
+function toSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+}
+/** The largest radius a dot has (R279), and how near a line may pass a dot without a cost. */
+const MOST_R = 10;
+const CLEAR = 5;
+
+/** The last rounds, which clear the dots still on other notes' lines. */
+const LATE = 10;
+
+/** One connected group: 40 rounds that move a note, with its one-link notes, where the cost of D-3431 is lower. */
+function* tune(g: Net, from: Point[]): Generator<void, Point[], void> {
+  const { r, edges, at } = g, n = r.length, W = SPACING;
+  const p = from.map((q) => ({ x: q.x, y: q.y }));
+  if (n < 3) return p;
+  const rand = seeded(SEED);
+  const lines = new Cells(60), dots = new Cells(40);
+  const lineAt = edges.map(([a, b]) => lines.along(p[a], p[b]));
+  lineAt.forEach((c, e) => lines.add(e, c));
+  const dotAt = p.map((q) => dots.box(q.x, q.y, q.x, q.y));
+  dotAt.forEach((c, i) => dots.add(i, c));
+  const seenLine = new Int32Array(edges.length), seenDot = new Int32Array(n);
+  const moving = new Uint8Array(n), movingLine = new Uint8Array(edges.length);
+  let stamp = 0;
+  /** What a dot touching another note's line costs on top, more in the last rounds, when the picture has settled. */
+  let touch = 1.5;
+  const near = (s: number) => (s < CLEAR ? W.line * (1 - Math.max(s, -CLEAR) / CLEAR) + (s < 1 ? touch : 0) : 0);
+  const gapCost = (angle: number, ideal: number) => { if (angle >= ideal) return 0; const t = 1 - angle / ideal; return W.angle * t * t; };
+  const idealAngle = (k: number) => Math.min(0.6, (TURN / k) * 0.8);
+  const angles = (i: number, skipMoving: boolean) => {
+    const out: number[] = [];
+    for (const e of at[i]) { const o = other(edges[e], i); if (!skipMoving || !moving[o]) out.push(Math.atan2(p[o].y - p[i].y, p[o].x - p[i].x)); }
+    return out.sort((a, b) => a - b);
+  };
+  const around = (a: number[], ideal: number) => {
+    if (a.length < 2) return 0;
+    let c = gapCost(a[0] + TURN - a[a.length - 1], ideal);
+    for (let k = 1; k < a.length; k++) c += gapCost(a[k] - a[k - 1], ideal);
+    return c;
+  };
+  /** Whether the dot touches a line that doesn't end at it, or one of its lines another dot. */
+  const touches = (v: number): boolean => {
+    const by = r[v] + 1;
+    for (const cell of lines.box(p[v].x - by, p[v].y - by, p[v].x + by, p[v].y + by)) for (const e of lines.in(cell) ?? []) {
+      const [a, b] = edges[e];
+      if (a !== v && b !== v && toSegment(p[v], p[a], p[b]) < by) return true;
+    }
+    return at[v].some((e) => { const [a, b] = edges[e]; return p.some((q, i) => i !== a && i !== b && toSegment(q, p[a], p[b]) < r[i] + 1); });
+  };
+  /** The spokes of a hub that stays, sorted: adding one only changes the gap it falls into. */
+  type Fan = { hub: number; spoke: number; rest: number[]; base: number; ideal: number };
+
+  const cost = (group: number[], own: number[], fans: Fan[], turning: number[], limit: number): number => {
+    let c = 0;
+    for (const e of own) { const [a, b] = edges[e]; c += (W.length * Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y)) / LINK; }
+    for (const i of group) {
+      const q = p[i], far = W.want + r[i] + MOST_R;
+      for (const cell of dots.box(q.x - far, q.y - far, q.x + far, q.y + far)) {
+        const l = dots.in(cell);
+        if (l) for (const j of l) if (!moving[j]) {
+          const s = Math.hypot(q.x - p[j].x, q.y - p[j].y) - r[i] - r[j];
+          if (s < W.want) { const z = 1 - s / W.want; c += W.gap * z * z; if (s < W.least + 0.5) c += 1 + W.least - s; }
+        }
+      }
+      stamp++;
+      const by = r[i] + CLEAR;
+      for (const cell of lines.box(q.x - by, q.y - by, q.x + by, q.y + by)) {
+        const l = lines.in(cell);
+        if (l) for (const e of l) if (!movingLine[e] && seenLine[e] !== stamp) {
+          seenLine[e] = stamp;
+          const [a, b] = edges[e];
+          if (a !== i && b !== i) c += near(toSegment(q, p[a], p[b]) - r[i]);
+        }
+      }
+    }
+    if (c > limit) return c;
+    for (const f of fans) {
+      if (!f.rest.length) continue;
+      const a = Math.atan2(p[f.spoke].y - p[f.hub].y, p[f.spoke].x - p[f.hub].x);
+      let lo = 0, hi = f.rest.length;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (f.rest[m] < a) lo = m + 1; else hi = m; }
+      const before = lo ? f.rest[lo - 1] : f.rest[f.rest.length - 1] - TURN, after = lo < f.rest.length ? f.rest[lo] : f.rest[0] + TURN;
+      c += f.base + gapCost(a - before, f.ideal) + gapCost(after - a, f.ideal) - (f.rest.length > 1 ? gapCost(after - before, f.ideal) : 0);
+    }
+    for (const i of turning) c += around(angles(i, false), idealAngle(at[i].length));
+    if (c > limit) return c;
+    for (let x = 0; x < own.length; x++) {
+      const [a, b] = edges[own[x]], A = p[a], B = p[b];
+      const mark = ++stamp;
+      for (const cell of lines.along(A, B)) {
+        const l = lines.in(cell);
+        if (l) for (const f of l) {
+          if (movingLine[f] || seenLine[f] === mark) continue;
+          seenLine[f] = mark;
+          const [u, v] = edges[f];
+          if (u !== a && u !== b && v !== a && v !== b && cross(A, B, p[u], p[v])) c += W.crossing;
+        }
+      }
+      const by = MOST_R + CLEAR, vx = Math.abs(A.x - B.x) >= Math.abs(A.y - B.y) ? 0 : by, vy = by - vx;
+      // the dots beside the line: its cells, and those of the same line moved by `by` to either side
+      for (const s of [-1, 0, 1]) for (const cell of dots.along({ x: A.x + s * vx, y: A.y + s * vy }, { x: B.x + s * vx, y: B.y + s * vy })) {
+        const l = dots.in(cell);
+        if (l) for (const j of l) {
+          if (moving[j] || j === a || j === b || seenDot[j] === mark) continue;
+          seenDot[j] = mark;
+          c += near(toSegment(p[j], A, B) - r[j]);
+        }
+      }
+      for (let y = x + 1; y < own.length; y++) { const [u, v] = edges[own[y]]; if (u !== a && u !== b && v !== a && v !== b && cross(A, B, p[u], p[v])) c += W.crossing; }
+      if (c > limit) return c;
+    }
+    return c;
+  };
+
+  for (let round = 0; round < ROUNDS; round++) {
+    const heat = 1 - round / ROUNDS;
+    const late = round >= ROUNDS - LATE;
+    if (late) touch = 8;
+    let moved = false;
+    for (let v = 0; v < n; v++) {
+      const links = at[v].length;
+      if (v === g.pin || !links) continue;
+      yield;
+      const group = [v];
+      // every third round a note goes alone, else with its one-link notes
+      if (links > 1 && round % 3 !== 2) for (const e of at[v]) { const o = other(edges[e], v); if (at[o].length === 1 && o !== g.pin) group.push(o); }
+      for (const i of group) moving[i] = 1;
+      const own = group.length === 1 ? at[v] : [...new Set(group.flatMap((i) => at[i]))];
+      for (const e of own) movingLine[e] = 1;
+      const fixed = at[v].map((e) => other(edges[e], v)).filter((o) => !moving[o]);
+      const fans = fixed.map((hub): Fan => { const rest = angles(hub, true), ideal = idealAngle(at[hub].length); return { hub, spoke: v, rest, base: around(rest, ideal), ideal }; });
+      const turning = links > 1 ? [v] : [];
+      const was = group.map((i) => ({ x: p[i].x, y: p[i].y }));
+      const { x, y } = was[0];
+      const ring = (cx: number, cy: number, least: number, wide: number) => { const a = rand() * TURN, d = least + rand() * wide; return { x: cx + Math.cos(a) * d - x, y: cy + Math.sin(a) * d - y }; };
+      const tries: Point[] = [];
+      if (fixed.length) {
+        if (links > 1) {
+          const mx = fixed.reduce((s, o) => s + p[o].x, 0) / fixed.length, my = fixed.reduce((s, o) => s + p[o].y, 0) / fixed.length;
+          for (let k = 0; k < 6; k++) tries.push(ring(mx, my, 15, 90));
+        }
+        const hub = fixed[Math.floor(rand() * fixed.length)];
+        const least = Math.max(r[hub] + 18 + Math.sqrt(at[hub].length) * 4, reach(at[hub].length));
+        for (let k = 0; k < (links > 1 ? 4 : 10); k++) tries.push(ring(p[hub].x, p[hub].y, least, 28 + reach(at[hub].length) * 0.5));
+      }
+      for (let k = 0; k < 6; k++) tries.push(ring(x, y, 3, 50 * (0.2 + heat)));
+      if (late && links < 20 && touches(v)) for (let k = 0; k < 40; k++) tries.push(ring(x, y, 3, 120));
+      let best = cost(group, own, fans, turning, Infinity), to: Point | null = null;
+      for (const d of tries) {
+        group.forEach((i, k) => { p[i].x = was[k].x + d.x; p[i].y = was[k].y + d.y; });
+        const c = cost(group, own, fans, turning, best);
+        if (c < best - 1e-6) { best = c; to = d; }
+      }
+      group.forEach((i, k) => { p[i].x = was[k].x + (to?.x ?? 0); p[i].y = was[k].y + (to?.y ?? 0); });
+      for (const i of group) moving[i] = 0;
+      for (const e of own) movingLine[e] = 0;
+      if (!to) continue;
+      moved = true;
+      for (const i of group) { dots.remove(i, dotAt[i]); dotAt[i] = dots.box(p[i].x, p[i].y, p[i].x, p[i].y); dots.add(i, dotAt[i]); }
+      for (const e of own) { lines.remove(e, lineAt[e]); lineAt[e] = lines.along(p[edges[e][0]], p[edges[e][1]]); lines.add(e, lineAt[e]); }
+    }
+    if (!moved) break;
+  }
+  return p;
+}
+
+// ------------------------------------------------------------------------------------------------ putting groups together
+
+const aspectOf = (c: Box) => Math.min(1.8, Math.max(1 / 1.8, c.width / c.height || 1));
+const middle = (p: Point[]): Point => ({ x: p.reduce((s, q) => s + q.x, 0) / p.length, y: p.reduce((s, q) => s + q.y, 0) / p.length });
+const moved = (p: Point[], dx: number, dy: number) => p.map((q) => ({ x: q.x + dx, y: q.y + dy }));
+
+/** D-3427: the largest group in the middle, the smaller ones and the unlinked notes on an ellipse outside all of it. */
+function together(g: Net, groups: number[][], drawn: Point[][], aspect: number): Point[] {
+  const out: Point[] = new Array(g.r.length);
+  const put = (ids: number[], p: Point[]) => ids.forEach((i, k) => { out[i] = p[k]; });
+  const home = middle(drawn[0]), main = groups[0].includes(g.pin) ? drawn[0] : moved(drawn[0], -home.x, -home.y);
+  put(groups[0], main);
+  if (groups.length > 1) {
+    const high = Math.max(40, ...main.map((q) => Math.hypot(q.x / aspect, q.y))), wide = high * aspect;
+    const taken: { x: number; y: number; r: number }[] = [];
+    for (let k = 1; k < groups.length; k++) {
+      const m = middle(drawn[k]), p = moved(drawn[k], -m.x, -m.y);
+      const r = Math.max(...p.map((q, i) => Math.hypot(q.x, q.y) + g.r[groups[k][i]])) + 6;
+      let best: Point = { x: 0, y: 0 }, least = Infinity;
+      for (let deg = 0; deg < 360; deg += 2) {
+        const ux = Math.cos((deg * Math.PI) / 180), uy = Math.sin((deg * Math.PI) / 180), edge = 1 / Math.hypot(ux / wide, uy / high);
+        for (let d = edge + r + 20; d / edge < least - 1e-9; d += 6) {
+          const x = ux * d, y = uy * d;
+          if (taken.every((t) => Math.hypot(t.x - x, t.y - y) >= t.r + r + 8)) { least = d / edge; best = { x, y }; break; }
+        }
+      }
+      put(groups[k], moved(p, best.x, best.y));
+      taken.push({ ...best, r });
+    }
+  }
+  // the centre is at (0, 0) whichever group holds it
+  if (g.pin >= 0 && !groups[0].includes(g.pin)) { const c = out[g.pin]; return moved(out, -c.x, -c.y); }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------ scaling and the camera
+
+type Extent = { l: number; t: number; r: number; b: number };
+function extent(positions: Positions, size: (key: NodeKey) => number, factor = 1): Extent {
+  const e = { l: Infinity, t: Infinity, r: -Infinity, b: -Infinity };
+  for (const [k, p] of positions) {
+    const r = size(k) / 2, x = p.x * factor, y = p.y * factor;
+    if (x - r < e.l) e.l = x - r;
+    if (x + r > e.r) e.r = x + r;
+    if (y - r < e.t) e.t = y - r;
+    if (y + r > e.b) e.b = y + r;
+  }
+  return e;
+}
+/** Summed in the order of the sorted links, so the rounding is the same whatever the order of the input. */
+function meanLink(input: ClusterInput, positions: Positions): number {
+  const { keys, net: g } = indexed(input);
+  let sum = 0, n = 0;
+  for (const [a, b] of g.edges) { const p = positions.get(keys[a]), q = positions.get(keys[b]); if (p && q) { sum += Math.hypot(p.x - q.x, p.y - q.y); n++; } }
+  return n ? sum / n : 0;
+}
 /** R278: the factor (≥ 1, the same for both axes) that `scaleUp` multiplies every position with. */
-export function scaleFactor(_input: ClusterInput, _positions: Positions): number { return todo(); }
+export function scaleFactor(input: ClusterInput, positions: Positions): number {
+  const link = meanLink(input, positions);
+  if (positions.size < 2 || !link) return 1;
+  const size = new Map(input.nodes.map((n) => [n.key, n.size]));
+  const w = input.canvas.width - 2 * FIT_MARGIN, h = input.canvas.height - 2 * FIT_MARGIN;
+  const fits = (f: number) => { const e = extent(positions, (k) => size.get(k) ?? 0, f); return e.r - e.l <= w && e.b - e.t <= h; };
+  let lo = 1, hi = LINK_MAX / link;
+  if (hi <= 1 || !fits(1)) return 1;
+  if (fits(hi)) return hi;
+  for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (fits(m)) lo = m; else hi = m; }
+  return lo;
+}
 /** R278: `positions` about (0, 0) times `scaleFactor`. The layouts below return positions already scaled; scaling those again
  *  gives the factor 1 (± 0.1 %). */
-export function scaleUp(_input: ClusterInput, _positions: Positions): Positions { return todo(); }
-/** The forces' picture, outer ring included. */
-export function quickLayout(_input: ClusterInput): Positions { return todo(); }
-/** The final pass in slices; the return value is the result. */
-// eslint-disable-next-line require-yield
-export function* finalSteps(_input: ClusterInput, _quick: Positions): Generator<void, Positions, void> { return todo(); }
-export function finalLayout(_input: ClusterInput, _quick: Positions): Positions { return todo(); }
-/** Live update (D-980): kept nodes stay; each new node gets a free place near its first kept neighbour. */
-export function placeNew(_input: ClusterInput, _kept: Positions): Positions { return todo(); }
+export function scaleUp(input: ClusterInput, positions: Positions): Positions {
+  const f = scaleFactor(input, positions);
+  return new Map([...positions].map(([k, p]) => [k, { x: p.x * f, y: p.y * f }]));
+}
 /** The box round all marks centred on the canvas (D-3432), zoom at most 1. */
-export function fitDrawing(_positions: Positions, _sizes: Map<NodeKey, number>, _canvas: { width: number; height: number }): DrawingView { return todo(); }
+export function fitDrawing(positions: Positions, sizes: Map<NodeKey, number>, canvas: Box): DrawingView {
+  if (!positions.size || !(canvas.width > 0) || !(canvas.height > 0)) return { zoom: 1, panX: 0, panY: 0 };
+  const e = extent(positions, (k) => sizes.get(k) ?? 0);
+  const room = (side: number) => Math.max(1, side - 2 * FIT_MARGIN);
+  const zoom = Math.min(1, room(canvas.width) / (e.r - e.l || 1), room(canvas.height) / (e.b - e.t || 1));
+  return { zoom, panX: -zoom * ((e.l + e.r) / 2), panY: -zoom * ((e.t + e.b) / 2), ...(zoom < ZOOM_MIN ? { min: zoom } : {}) };
+}
+
+// ------------------------------------------------------------------------------------------------ the layouts
+
+const toMap = (keys: NodeKey[], p: Point[]): Positions => new Map(keys.map((k, i) => [k, p[i]]));
+function run<T>(steps: Generator<void, T, void>): T { for (;;) { const s = steps.next(); if (s.done) return s.value; } }
+
+/** `quickLayout` in slices, for the UI thread (§27.2). */
+export function* quickSteps(input: ClusterInput): Generator<void, Positions, void> {
+  const { keys, net: g } = indexed(input);
+  if (!keys.length) return new Map();
+  const groups = groupsOf(g), aspect = aspectOf(input.canvas), drawn: Point[][] = [];
+  for (const ids of groups) drawn.push(yield* forces(part(g, ids), aspect));
+  return scaleUp(input, toMap(keys, together(g, groups, drawn, aspect)));
+}
+/** The forces' picture, outer ring included. */
+export function quickLayout(input: ClusterInput): Positions { return run(quickSteps(input)); }
+
+/** The final pass in slices; the return value is the result. */
+export function* finalSteps(input: ClusterInput, quick: Positions): Generator<void, Positions, void> {
+  const { keys, net: g } = indexed(input);
+  if (!keys.length) return new Map();
+  const groups = groupsOf(g), aspect = aspectOf(input.canvas), drawn: Point[][] = [];
+  for (const ids of groups) {
+    const sub = part(g, ids), p = ids.map((i) => quick.get(keys[i]) ?? { x: 0, y: 0 });
+    const c = sub.pin >= 0 ? p[sub.pin] : middle(p);
+    const k = natural(sub, p);
+    drawn.push(yield* tune(sub, p.map((q) => ({ x: (q.x - c.x) * k, y: (q.y - c.y) * k }))));
+  }
+  return scaleUp(input, toMap(keys, together(g, groups, drawn, aspect)));
+}
+/** The spacing's lengths are px before R278's scaling up: a scaled drawing goes back to about its links' wanted length. */
+function natural(g: Net, p: Point[]): number {
+  let want = 0, have = 0;
+  for (const [a, b] of g.edges) { const few = Math.min(g.at[a].length, g.at[b].length), many = Math.max(g.at[a].length, g.at[b].length); want += few === 1 ? leafLength(many) : Math.max(LINK * 1.3 + Math.sqrt(few) * 4, reach(many) * 1.1); have += Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y); }
+  return have > 0 ? Math.min(1, (want * STRETCH) / have) : 1;
+}
+/** How much longer than wanted the forces leave links. */
+const STRETCH = 1.35;
+export function finalLayout(input: ClusterInput, quick: Positions): Positions { return run(finalSteps(input, quick)); }
+
+/** Live update (D-980): kept nodes stay; each new node gets a free place near its first kept neighbour. */
+export function placeNew(input: ClusterInput, kept: Positions): Positions {
+  const { keys, net: g } = indexed(input);
+  const place: (Point | undefined)[] = keys.map((k) => { const p = kept.get(k); return p && { x: p.x, y: p.y }; });
+  const free = (q: Point, i: number, gap: number) => place.every((p, j) => !p || Math.hypot(p.x - q.x, p.y - q.y) >= g.r[i] + g.r[j] + gap);
+  const settle = (i: number, at: Point, from: number) => {
+    for (let d = from; ; d += 12) for (let k = 0; k < 24; k++) {
+      const a = -Math.PI / 2 + (k * TURN) / 24, q = { x: at.x + Math.cos(a) * d, y: at.y + Math.sin(a) * d };
+      if (free(q, i, SPACING.least)) { place[i] = q; return; }
+    }
+  };
+  // first those beside a placed neighbour, then theirs; what is linked to nothing placed goes outside the drawing
+  for (let again = true; again;) {
+    again = false;
+    for (let i = 0; i < keys.length; i++) {
+      if (place[i]) continue;
+      const hub = g.at[i].map((e) => other(g.edges[e], i)).find((o) => place[o]);
+      if (hub !== undefined) { settle(i, place[hub]!, LINK); again = true; }
+    }
+    if (again) continue;
+    const i = place.findIndex((p) => !p);
+    if (i < 0) break;
+    const drawn = place.filter((p): p is Point => !!p);
+    const c = drawn.length ? middle(drawn) : { x: 0, y: 0 };
+    settle(i, c, drawn.length ? Math.max(...drawn.map((p) => Math.hypot(p.x - c.x, p.y - c.y))) + LINK : 0);
+    again = true;
+  }
+  return toMap(keys, place as Point[]);
+}

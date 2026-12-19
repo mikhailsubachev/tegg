@@ -2876,6 +2876,10 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
    within 1 s, the same functions run on this thread, `finalSteps` in slices of at most 12 ms with a task break between
    them; the result is identical. Module workers are not verified in the packaged app (`jobs/bridge.ts`), so the build
    checks that first; if they don't run there, the slices are the product path and NFR-PERF-11 AC-12 holds for them.
+   Build notes: the worker posts `{what: 'started'}` as its first answer; `quickSteps(input)` (a generator, beside
+   `quickLayout`) is what the slices run; `geometry.ts` holds `Point`, `seeded` and the zoom limits, so that the worker
+   imports no DOM code. `quickLayout` first places the clusters as discs (10 seeded tries, the one with the fewest crossing
+   links is kept); the final pass adds penalties for a dot touching another note's line and for gaps under 8 px.
 3. **Camera.** `fitDrawing(positions: Positions, sizes: Map<NodeKey, number>, canvas): DrawingView` (`GraphCanvas`'s `View`) in `clusters.ts`: the box round
    all marks centred on the canvas (D-3432), zoom at most 1, margin `FIT_MARGIN` = 24 in every view (D-3435), `min` set when the
    zoom is below `ZOOM_MIN` as §22.5. *Fit to screen* uses it too. Scaling up (`quickLayout`, `finalLayout`) is one factor ≥ 1 for
@@ -2897,6 +2901,8 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
    `final`; then the running job is cancelled and a new one starts. A new job always cancels the old one.
 7. **Removed** above 14 nodes: the hub ring, `fill`, `spread`, `settle`, `drawingArea`, `marksOnly`, `keptDrawing`'s size rule and
    the panel's `distance`/`charge`. The code that only they used goes with them.
+   Build note: the three views share `useClusterDrawing.ts` (positions, camera, marks and the `svg`'s attributes). Until the
+   quick picture is there the previous picture stays on screen, unless the centre changed.
 8. **Tests.** `webkit/serve-built.ts` `EXPOSED` gains `src/graph/clusters.ts` and `src/graph/layoutJob.ts`. R281's generators
    live in `app/test/graph-clusters-data.ts`. Position-reading helpers wait for `[data-graph-state="settled"]`. To hold the final
    result back (FR-GRP-01 AC-102), the page reads `window.__TEGG_TEST_HOLD_FINAL__` (a promise) before it applies `final`, in test

@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.501, for review                                            |
+| **Document status** | Draft v1.502, for review                                            |
 | **Date**            | 2026-12-18                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -44,6 +44,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.499  | 2026-12-18 | Owner answers on slice GS (graph dots take room for their mark only; plan `docs/plans/gs-graph-spread-dots-plan.md`) → D-3401…D-3406 (AP-2717…AP-2719, test corrections); D-3378 reversed |
 | v1.500  | 2026-12-18 | Owner design change on the Android board: Lists as link chips, a sort sheet on type pages → D-3380…D-3385; owner answers AP-2720…AP-2732 → D-3386…D-3398; test changes D-3399 (slice AND-7); the real-Android test follows the device's name order → D-3410 |
 | v1.501  | 2026-12-19 | Owner request: graphs show clusters, few crossing links and umbrellas (slice GC, plan `docs/plans/gc-graph-clusters-plan.md`) → D-3423…D-3440 (AP-2740…AP-2753); D-3367 reversed; NFR-PERF-11 targets for graphs above 14 nodes |
+| v1.502  | 2026-12-19 | Slice GC: three more test changes approved → D-3441 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -326,6 +327,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3438 | A vault graph of 14 nodes or fewer keeps link opacity 0.5 (AP-2752 (a), as D-3432) | D-3428's 0.2 applies above 14 drawn nodes, as everything else in slice GC |
 | D-3439 | The UI-block limit comes from the first measurement (AP-2753 (a), as D-3432) | NFR-PERF-11 AC-12's figure is measured on K56 and approved with D-3433's |
 | D-3440 | Slice GC's test changes (as D-3432) | The criteria and tests listed as replaced (8) and amended (34) in graph-clusters.md, "Existing criteria and tests affected", and five tests of `bug_gt_fr_grp_01_large_graphs`, change with the trailer `AC-Test-Change: slice GC lays graphs out by clusters (D-3423…D-3440); approved-by: owner`; any other change goes back to the owner |
+| D-3441 | Three more test changes in slice GC (owner, 2026-12-19: "Approve the changes") | `fr_grp_04_ac8_filters_types_and_size`, `fr_grp_04_ac11_vault_graph_on_the_phone` and `fr_grp_07_ac4_panel_size_by_links` keep their rules; only the positions and dot sizes they expect follow D-3430 and D-3434. Adds to D-3440's list, with the same trailer |
 
 ---
 
