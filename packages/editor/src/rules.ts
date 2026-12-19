@@ -238,6 +238,19 @@ export const TeggRules = Extension.create<{ ui: () => EditorUi | undefined }>({
         editor.view.dispatch(editor.state.tr.setSelection(Selection.findFrom(doc.resolve(0), 1, true) ?? Selection.atStart(doc)).scrollIntoView())
         return true
       },
+      // ⌘↓ goes to its end the same way (#107): the last text that is shown, so never into a folded callout.
+      'Mod-ArrowDown': ({ editor }) => {
+        const { state, view } = editor
+        const last = Selection.findFrom(state.doc.resolve(state.doc.content.size), -1, true) ?? Selection.atEnd(state.doc)
+        const shown = (s: Selection) => {
+          const { node } = view.domAtPos(s.head)
+          return (node.nodeType === 1 ? (node as Element) : node.parentElement)?.getClientRects().length !== 0
+        }
+        let to: Selection | null = last
+        while (to && !shown(to)) to = to.$head.depth ? Selection.findFrom(state.doc.resolve(to.$head.before()), -1, true) : null
+        view.dispatch(state.tr.setSelection(to ?? last).scrollIntoView())
+        return true
+      },
       Backspace: ({ editor }) => undoInputRule(editor.state, editor.view.dispatch),
     }
   },
