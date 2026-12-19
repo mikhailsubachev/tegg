@@ -2878,8 +2878,8 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
 4. **Marks.** `dotSize(degree: number): number` in `marks.ts` = 10 + 8 · √(min(degree, 20) / 20), with the vault-wide degree
    (D-3434). In dot mode `buildModel` gives a non-centre node this size with *Size nodes by links* on, else 10; the centre 16.
    `data-size-step` stays for tiles and the centre; dots carry `data-node-size="<px>"`. `GraphCanvas` draws a dot
-   max(size · zoom, `DOT_MIN_SCREEN` = 4) px wide on screen. Link opacities above 14 nodes: `EDGE.clusterSpoke` 0.3,
-   `EDGE.clusterRest` 0.2; without a centre every link 0.2. Type pages' display keeps its sizes and opacities.
+   max(size · zoom, `DOT_MIN_SCREEN` = 4) px wide on screen. Link opacities above 14 nodes: `CLUSTER_EDGE.spoke` 0.3,
+   `CLUSTER_EDGE.rest` 0.2; without a centre every link 0.2. Type pages' display keeps its sizes and opacities.
 5. **Two steps in a view.** A fresh layout: `runLayout`; on `quick` the nodes are drawn with `fitDrawing`'s camera, the
    canvas `svg` gets `data-graph-state="quick"` and `graph-ready` is marked after two frames as now. On `final` the nodes
    glide from the quick to the final positions in `GLIDE_MS` (240 ms), the camera with them, unless the user panned,

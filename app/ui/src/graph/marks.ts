@@ -120,3 +120,12 @@ export function markPaint(node: GraphNodeDto, typeColourKey: string): MarkPaint 
     label: tag ? ink : node.depth <= 1 ? 'var(--text)' : 'var(--muted)',
   };
 }
+
+// ------------------------------------------------------------------------------------------------ slice GC
+// docs/contracts/v1-graph.md §27.4 (D-3428, D-3434). `dotSize` is a stub until the build.
+/** No dot is drawn narrower than this on screen (px). */
+export const DOT_MIN_SCREEN = 4;
+/** Link opacities above 14 drawn nodes: to the centre, and every other. */
+export const CLUSTER_EDGE = { spoke: 0.3, rest: 0.2 } as const;
+/** A dot's diameter at 100 % by its vault-wide number of links. */
+export function dotSize(_degree: number): number { throw new Error('slice GC: not built yet'); }

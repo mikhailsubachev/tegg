@@ -21,6 +21,9 @@ const REPO = path.resolve(APP, '..');
 /** App modules the tests import in the page. A test that needs another one adds it here. */
 export const EXPOSED = [
   // Slice GL (docs/contracts/v1-graph.md §21.6): L5 and L5p call `buildModel` and `layoutWithInfo` in the page.
+  // Slice GC (§27.8): L5 and L5p call the layout in the page.
+  'src/graph/clusters.ts',
+  'src/graph/layoutJob.ts',
   'src/graph/graphModel.ts',
   // Slice GL tags as nodes (§21.12.10): L5 and L5p call `labelText`, `markPaint`, `tagColour` in the page.
   'src/graph/labels.ts',
