@@ -1,6 +1,6 @@
 # Acceptance Criteria: graph dots take room for their mark only (slice GS)
 
-See [README](README.md) for conventions. Slice **GS** (plan `docs/plans/gs-graph-spread-dots-plan.md`). Since slice VG a
+See [README](README.md) for conventions. Slice **GS** (plan `docs/archive/plans/gs-graph-spread-dots-plan.md`). Since slice VG a
 dot shows no name at rest except the centre's (D-3354, D-3355); this slice stops the layout keeping room for those hidden
 names, so narrow canvases fill again, and keeps a name that does show inside the canvas.
 
