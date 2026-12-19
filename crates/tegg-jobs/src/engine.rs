@@ -101,6 +101,8 @@ struct JobState {
     undone: bool,
     /// The user confirmed the plan (kinds with `needs_confirm`, ms4-tags §4.4).
     confirmed: bool,
+    /// The state a `review-switch` sets, for the retry of an object it could not read (it has no planned op).
+    review_on: Option<bool>,
     progress: JobProgress,
 }
 
@@ -356,7 +358,7 @@ impl Jobs {
             let id = s.next;
             s.next += 1;
             let progress = JobProgress { job: id, kind: JobKind::Import, phase: Phase::Queued, done: 0, total: 0, counts: None };
-            s.jobs.insert(id, JobState { kind: JobKind::Import, phase: Phase::Queued, plan: None, report: None, cancel: false, undo: None, undone: false, confirmed: false, progress: progress.clone() });
+            s.jobs.insert(id, JobState { kind: JobKind::Import, phase: Phase::Queued, plan: None, report: None, cancel: false, undo: None, undone: false, confirmed: false, review_on: None, progress: progress.clone() });
             (id, progress)
         };
         host.progress(queued);
@@ -427,11 +429,10 @@ impl Jobs {
             }
             if convert {
                 Vec::new() // found below, for the note as it is now
-            } else { plan.files
-                .iter()
-                .find(|f| nfc(&f.path) == path)
-                .map(|f| f.ops.clone())
-                .ok_or(JobError::NotFound)? }
+            } else {
+                let planned = plan.files.iter().find(|f| nfc(&f.path) == path).map(|f| f.ops.clone());
+                planned.or_else(|| j.review_on.map(|on| vec![review_op(on)])).ok_or(JobError::NotFound)?
+            }
         };
         let ops = if convert {
             match self.inner.convert_ops(&path) {
@@ -610,7 +611,7 @@ fn push_job(inner: &Arc<Inner>, kind: JobKind, work: Work) -> Result<JobId, JobE
     let id = s.next;
     s.next += 1;
     let progress = JobProgress { job: id, kind, phase: Phase::Queued, done: 0, total: 0, counts: None };
-    s.jobs.insert(id, JobState { kind, phase: Phase::Queued, plan: None, report: None, cancel: false, undo: None, undone: false, confirmed: false, progress });
+    s.jobs.insert(id, JobState { kind, phase: Phase::Queued, plan: None, report: None, cancel: false, undo: None, undone: false, confirmed: false, review_on: None, progress });
     queue_locked(inner, &mut s, id, work)?;
     Ok(id)
 }
@@ -697,6 +698,15 @@ impl JobsRef {
             let s = lock(&i.state);
             !s.queue.is_empty() || s.jobs.values().any(|j| !j.phase.is_final())
         })
+    }
+}
+
+/// The one change a `review-switch` makes to an object (FR-TYP-12 AC-5, AC-6).
+fn review_op(on: bool) -> TextOp {
+    if on {
+        TextOp::PutReview { value: "reviewed".into() }
+    } else {
+        TextOp::RemoveKey { key: "review".into() }
     }
 }
 
@@ -1141,9 +1151,12 @@ impl Inner {
         };
         let mut plan = plan;
         // A folder move counts the notes it moves (`Moving <plural> · <done> of <n>`, R99); its linking notes follow.
-        let total = if matches!(op, JobOp::FolderMove { .. }) { plan.renames.len() } else { plan.files.len() };
+        let mut total = if matches!(op, JobOp::FolderMove { .. }) { plan.renames.len() } else { plan.files.len() };
         if let Some(j) = lock(&self.state).jobs.get_mut(&id) {
             j.plan = Some(plan.clone());
+            if let JobOp::ReviewSwitch { on, .. } = op {
+                j.review_on = Some(*on);
+            }
             j.progress.total = total;
         }
         self.point(id, JobPoint::AfterPlanning);
@@ -1169,6 +1182,14 @@ impl Inner {
                     return Ok(Phase::Cancelled);
                 }
                 let _ = self.changed.wait_timeout(s, Duration::from_millis(100));
+            }
+        }
+        if let JobOp::ReviewSwitch { r#type, on } = op {
+            self.replan_review_switch(run, &mut plan, r#type, *on);
+            total = plan.files.len();
+            if let Some(j) = lock(&self.state).jobs.get_mut(&id) {
+                j.plan = Some(plan.clone());
+                j.progress.total = total;
             }
         }
         // D-561: of the Inbox actions only a bulk convert makes a backup zip first.

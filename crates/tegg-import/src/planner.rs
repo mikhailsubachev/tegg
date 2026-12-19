@@ -500,7 +500,9 @@ fn plan_attrs(source_type: &str, target: Option<&str>, given: Option<&TypeMappin
         let g = given_attrs.get(key);
         let values = values_of(key);
         let bad = |reason| Err(invalid(source_type, Some(key), reason));
-        let pick = if let Some(written) = consumed_key(source_type, target, key) {
+        // D-3341's rule for an import: a type without the review workflow has no review state, so `reviewed` is dropped.
+        let no_review = key == "reviewed" && def.review == tegg_schema::Review::Off;
+        let pick = if let Some(written) = consumed_key(source_type, target, key).filter(|_| !no_review) {
             match g.and_then(|g| g.to.as_ref()) {
                 None => {}
                 Some(AttrTarget::Existing { key: k }) if k == written => {}
@@ -549,7 +551,7 @@ fn plan_attrs(source_type: &str, target: Option<&str>, given: Option<&TypeMappin
                         Pick::New { name: name.trim().to_string(), kind, given: true, reserved: false }
                     }
                 }
-                None if mapping::dropped_by_default(source_type, key) => Pick::Drop,
+                None if no_review || mapping::dropped_by_default(source_type, key) => Pick::Drop,
                 None if tegg_format::is_reserved_key(key) => {
                     let name = format!("{key}-text");
                     match def.attributes.iter().find(|a| a.key == name) {
@@ -1503,7 +1505,8 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
                 }
                 (_, Some(Rule::Own)) | (_, Some(Rule::Drop)) | (_, None) => {}
                 (_, Some(Rule::Review)) => {
-                    if let Val::Bool(b) = v {
+                    // A Daily Note without a day is written as a Page (D-1561), whose type decides.
+                    if let (Val::Bool(b), true) = (v, defs[d].file.review != tegg_schema::Review::Off) {
                         push(&mut fm, "review", FmValue::Text(if *b { "reviewed" } else { "unreviewed" }.to_string()));
                     }
                 }
