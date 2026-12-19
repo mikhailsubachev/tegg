@@ -412,6 +412,18 @@ function confirmedFinished(jobId: number, t: Tracked, r: JobReportDto | null) {
   t.done?.(r);
 }
 
+/** Confirms a job, again while it isn't waiting yet (its plan is readable a moment before that, `Busy`). */
+async function confirmJob(jobId: number): Promise<void> {
+  const end = Date.now() + 30_000;
+  for (;;) {
+    const ok = await ipc.jobConfirm(jobId).then(() => true, () => false);
+    if (ok || !tracked.has(jobId) || Date.now() > end) break;
+    const rep = await ipc.jobReport(jobId).catch(() => null);
+    if (rep) break;
+    await new Promise((r) => setTimeout(r, 30));
+  }
+}
+
 /** Starts a job that waits in `confirm` and confirms it at once: the dialog's button was the confirmation (tag rename,
  *  tag delete, merge). Resolves with the job id (null when nothing starts) once the job is confirmed; `done` gets the
  *  report when it has finished. Start errors are thrown to the dialog. */
@@ -425,14 +437,7 @@ export async function runConfirmed(start: () => Promise<{ jobId: number | null }
   // Until it writes, the job can be cancelled from its status (ms4-jobs §1: planning, confirm, backup).
   if (o.running) set({ status: { phase: 'running', count: o.count ?? 0, jobId, text: o.running(o.count ?? 0, 0), cancel: true } });
   if (o.confirm !== false) {
-    const end = Date.now() + 30_000;
-    for (;;) {
-      const ok = await ipc.jobConfirm(jobId).then(() => true, () => false);
-      if (ok || !tracked.has(jobId) || Date.now() > end) break;
-      const rep = await ipc.jobReport(jobId).catch(() => null);
-      if (rep) break;
-      await new Promise((r) => setTimeout(r, 30));
-    }
+    await confirmJob(jobId);
   }
   const early = seen.get(jobId);
   if (early && tracked.has(jobId)) void onProgress(early);
@@ -466,7 +471,7 @@ export async function planDelete(start: () => Promise<{ jobId: number | null }>)
 export async function confirmDelete(jobId: number, kind: 'value-remove' | 'type-delete' | 'review-switch', o: { name: string; count: number; running: (n: number, done: number) => string; done: (r: JobReportDto) => string | null; finished?: (r: JobReportDto | null) => void }): Promise<void> {
   const t: Tracked = { kind: 'confirmed', path: '', moveKind: kind, typeName: o.name, undoable: true, count: o.count, running: o.running, doneText: o.done, done: o.finished };
   tracked.set(jobId, t);
-  await ipc.jobConfirm(jobId).catch(() => {});
+  await confirmJob(jobId);
   const early = seen.get(jobId);
   if (early && tracked.has(jobId)) void onProgress(early);
   const rep = await ipc.jobReport(jobId).catch(() => null);

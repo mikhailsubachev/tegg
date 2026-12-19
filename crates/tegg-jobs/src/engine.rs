@@ -442,7 +442,9 @@ impl Jobs {
         } else {
             ops
         };
-        if host.is_placeholder(&path) {
+        // A stub `.<name>.icloud` stands for a path that doesn't exist yet.
+        let stub = || review.as_ref().is_some_and(|(key, _)| host.version(&path).is_none() && host.online_only_of(key).contains(&path));
+        if host.is_placeholder(&path) || stub() {
             return Ok(RetryOutcome::Skipped(SkipReason::Placeholder));
         }
         let (bytes, v) = match host.read(&path) {

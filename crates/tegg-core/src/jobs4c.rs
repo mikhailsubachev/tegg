@@ -364,12 +364,12 @@ impl Host for CoreHost {
 
     fn online_only_of(&self, r#type: &str) -> Vec<String> {
         let Some(folder) = self.type_folder(r#type).filter(|f| !f.is_empty()) else { return Vec::new() };
-        let under = format!("{folder}/");
+        let under = format!("{folder}/").to_lowercase();
         let known: std::collections::BTreeSet<String> = lock(&self.shared.index).objects().into_iter().map(|o| nfc(&o.path)).collect();
         let files = self.shared.vault.list_files().unwrap_or_default();
         files
             .iter()
-            .filter(|p| nfc(p).starts_with(&under) && self.shared.vault.is_placeholder(p))
+            .filter(|p| nfc(p).to_lowercase().starts_with(&under) && self.shared.vault.is_placeholder(p))
             .filter_map(|p| tegg_vault::placeholder_note(p).map(|n| nfc(&n)))
             .filter(|p| !known.contains(p))
             .collect()
