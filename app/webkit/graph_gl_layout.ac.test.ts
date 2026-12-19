@@ -23,6 +23,7 @@ import {
 } from './graph-helpers';
 import { graphPanel, noteRoute, openPanel, panelUi } from './graph-panel-helpers';
 import { offPlaces, sharedLayout, waitState } from './graph-clusters-helpers';
+import { drawnRing } from '../test/graph-ring-order';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: { width: 1440, height: 980 } });
 
@@ -261,18 +262,21 @@ test('fr_grp_01_ac74_small_graphs_keep_a_natural_size', async ({ browser }) => {
     bad.push(...(await ringProblems(`Tři sousedé d1 (${view})`, x, GL.tri)));
     await x.page.close();
   }
-  // (5) Plán at depth 1 in the full view: a circle of the natural radius, Rozpočet at the top, R121's order clockwise, r
-  // below capY, the scale exactly 1.
+  // (5) Plán at depth 1 in the full view: a circle of the natural radius, R121's order clockwise (Rozpočet first)
+  // or one with fewer crossings (D-3445; AC-Test-Change approved by the owner), r below capY, the scale exactly 1.
   {
     const x = await open(browser, 'full', P.plan, 1, 10);
     const lay = await fresh(x);
     const ring = lay.info?.ring;
     if (!ring) bad.push(`(5) Plán d1: info.ring (${lay.error})`);
     else {
-      const fit = ringFit(await layoutPoints(x.page), P.plan, ring.slots);
+      const pts = await layoutPoints(x.page);
+      const fit = ringFit(pts, P.plan, ring.slots);
       if (Math.abs(fit.rx - fit.ry) > 1 || Math.abs(fit.rx - ring.r) > 1 || fit.worst > 1) bad.push(`(5) Plán d1: a circle of the natural radius ${ring.r.toFixed(1)} (fit ${JSON.stringify(fit)})`);
       const order = [P.rozpocet, P.zapis, P.shrnuti, 'tag:účty', P.den, 'tag:nápad', P.graf, P.recept, P.ukol].map(nfc);
-      if (JSON.stringify(ring.slots) !== JSON.stringify(order)) bad.push(`(5) Plán d1: Rozpočet at the top and R121's order clockwise (got ${JSON.stringify(ring.slots)})`);
+      const drawn = drawnRing('(5) Plán d1', await lastGraphResult(x.core), pts, order);
+      bad.push(...drawn.problems);
+      if (JSON.stringify(ring.slots) !== JSON.stringify(drawn.order)) bad.push(`(5) Plán d1: info.ring.slots is the drawn order (${JSON.stringify(ring.slots)} vs ${JSON.stringify(drawn.order)})`);
       if (!(ring.r < ring.capY)) bad.push(`(5) Plán d1: r ${ring.r.toFixed(1)} below capY ${ring.capY.toFixed(1)}`);
     }
     if (Math.abs((await zoomOf(x.page)) - 1) > 0.0005) bad.push('(5) Plán d1: the first-paint scale is exactly 1');
@@ -341,10 +345,13 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async ({ browser }) => {
   test.setTimeout(300_000);
   const bad: string[] = [];
   const bo = (n: number) => `Pages/Přístav/Bóje ${n}.md`;
-  // Přístav at depth 1 (12, tiles): Kotva in slot 0, Maják in slot 5, Bóje 1…4 in slots 1…4, Bóje 5…9 in 6…10.
-  const order = [GL.kotva, bo(1), bo(2), bo(3), bo(4), GL.majak, bo(5), bo(6), bo(7), bo(8), bo(9)];
+  // Přístav at depth 1 (12, tiles): Kotva in slot 0, Maják in slot 5, Bóje 1…4 in slots 1…4, Bóje 5…9 in 6…10, or an
+  // order with fewer crossings (D-3445; AC-Test-Change approved by the owner); each node sits in its slot of the drawn order.
+  const old = [GL.kotva, bo(1), bo(2), bo(3), bo(4), GL.majak, bo(5), bo(6), bo(7), bo(8), bo(9)];
   for (const view of ['full', 'p288'] as const) {
     const x = await open(browser, view, GL.pristav, 1, 12);
+    const { order, problems } = drawnRing(`Přístav (${view})`, await lastGraphResult(x.core), await layoutPoints(x.page, x.at), old);
+    bad.push(...problems);
     const { angles, fit } = await slotAngles(x, GL.pristav, order);
     angles.forEach((a, k) => { const want = deg(theta(k, 11)); if (Math.abs(((a - want + 540) % 360) - 180) > 1) bad.push(`Přístav (${view}): ${order[k]} in slot ${k} at ${want.toFixed(1)}° (got ${a.toFixed(1)}°)`); });
     if (fit.worst > 1) bad.push(`Přístav (${view}): on one ellipse (± 1; ${JSON.stringify(fit)})`);
@@ -363,13 +370,18 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async ({ browser }) => {
 
 // ================================================================================================ FR-GRP-01 AC-79
 
-/** The drawn ring equals a fresh layout of the drawn result (slots, radii and pins, ± 1 px; the centre ± 0.5). */
-async function freshRing(name: string, x: Opened, centre: string, wantSlots?: string[]): Promise<string[]> {
+/** The drawn ring equals a fresh layout of the drawn result (slots, radii and pins, ± 1 px; the centre ± 0.5). With
+ *  `oldSlots`, the drawn order is that one, or one with fewer crossings (D-3445; AC-Test-Change approved by the owner). */
+async function freshRing(name: string, x: Opened, centre: string, oldSlots?: string[]): Promise<string[]> {
   const bad: string[] = [];
   const lay = await fresh(x);
   if (!lay.info?.ring) return [`${name}: the fresh layout's info.ring (${lay.error})`];
-  if (wantSlots && JSON.stringify(lay.info.ring.slots) !== JSON.stringify(wantSlots.map(nfc))) bad.push(`${name}: slots ${JSON.stringify(lay.info.ring.slots)}, want ${JSON.stringify(wantSlots.map(nfc))}`);
   const pts = await layoutPoints(x.page, x.at);
+  if (oldSlots) {
+    const { order, problems } = drawnRing(name, await lastGraphResult(x.core), pts, oldSlots);
+    bad.push(...problems);
+    if (JSON.stringify(lay.info.ring.slots) !== JSON.stringify(order)) bad.push(`${name}: the drawn order ${JSON.stringify(order)} is the fresh layout's slots ${JSON.stringify(lay.info.ring.slots)}`);
+  }
   for (const k of [centreKey(centre), ...lay.info.ring.slots]) if (!near(pts[k], lay.positions[k], 1)) bad.push(`${name}: ${k} at the fresh layout's place (± 1): ${JSON.stringify(pts[k])} vs ${JSON.stringify(lay.positions[k])}`);
   if (!near(pts[centreKey(centre)], { x: 0, y: 0 }, 0.5)) bad.push(`${name}: the centre stays at the canvas's centre`);
   return bad;

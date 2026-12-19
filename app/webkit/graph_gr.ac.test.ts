@@ -19,6 +19,7 @@ import {
 import { nextFrame, r270Check } from './graph-labels-helpers';
 import { dotOf } from './graph-clusters-helpers';
 import { CENTRE_DOT } from '../test/graph-clusters-data';
+import { drawnRing } from '../test/graph-ring-order';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
 import { hubFiles } from '../../tests/fixtures/vaults/graph/make-hub.mjs';
@@ -327,12 +328,16 @@ test('fr_grp_01_ac51_quiet_edges_in_two_tiers', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-52
 
 const RING = [P.rozpocet, P.zapis, P.shrnuti, 'tag:účty', P.den, 'tag:nápad', P.graf, P.recept, P.ukol];
-async function ringOk(page: Page, order: string[], what: string) {
+/** D-3445; AC-Test-Change approved by the owner: `old` is R121's order; the ring has it, or one with fewer crossings, and the ellipse is
+ *  checked in the order drawn. */
+async function ringOk(page: Page, core: Awaited<ReturnType<typeof openGraph>>, old: string[], what: string) {
   const b = await markBoxes(page);
   const c = await ringCentre(page);
   assert.ok(c, `${what}: the centre's mark`);
+  assert.ok(old.every((k) => sizeOf(b, k)), `${what}: every ring node drawn`);
+  const { order, problems } = drawnRing(what, await lastGraphResult(core), Object.fromEntries(b.map((m) => [m.k, { x: m.cx, y: m.cy }])), old);
+  assert.deepEqual(problems, [], `${what}: the order of the ring (D-3444)`);
   const pts = order.map((k) => sizeOf(b, k));
-  assert.ok(pts.every(Boolean), `${what}: every ring node drawn`);
   // D-2937 BP-4: the ring is R254's ellipse (FR-GRP-01 AC-70): one rx and one ry (a least-squares fit, ± 1 px), mark k
   // at (cx + rx·cos θk, cy + ry·sin θk) with θk = −90° + k·360°/n.
   const th = order.map((_, i) => ((-90 + (i * 360) / order.length) * Math.PI) / 180);
@@ -362,12 +367,12 @@ async function ringIsR257(page: Page, core: Awaited<ReturnType<typeof openGraph>
 test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser }) => {
   const core = await openGraph(page, P.plan, FX);
   await marksDrawn(page, 10);
-  const first = await ringOk(page, RING, '(1) Plán d1');
+  const first = await ringOk(page, core, RING, '(1) Plán d1');
   await ringIsR257(page, core, first, '(1) Plán d1');
   await click(typeBox(page, 'Tags'), 'the Tags type');
   await depth(page, 2, 14);
   await sleep(200);
-  const two = await ringOk(page, [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol], '(2) scenario b');
+  const two = await ringOk(page, core, [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol], '(2) scenario b');
   await ringIsR257(page, core, two, '(2) scenario b');
   for (const k of D2_DEPTH2) {
     const p = sizeOf(two.b, k);
@@ -376,7 +381,7 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser
   const p2 = await browser.newPage();
   const core2 = await openGraph(p2, P.den, FX);
   await eventually(() => markBoxes(p2), (x) => x.length === 3 && x.every((y) => y.w > 0), 4000);
-  const den = await ringOk(p2, [P.plan, P.nakup], '(3) Den d1');
+  const den = await ringOk(p2, core2, [P.plan, P.nakup], '(3) Den d1');
   await ringIsR257(p2, core2, { rx: 0, ry: den.ry }, '(3) Den d1');
   // (5) A second page load gives the same positions.
   const p3 = await browser.newPage();

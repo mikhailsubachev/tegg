@@ -2,7 +2,7 @@
 // checked the same way by every ring test. The old order (R121's, with heavy nodes in slots ⌊j·n/h⌋) stays when no link
 // crosses in it; otherwise the drawn order has strictly fewer crossings, or is the old one when none better was found.
 // Crossings are counted here by plain geometry, independently of the app's code.
-import type { GraphEdgeDto } from '../ui/src/graph/types';
+import type { GraphEdgeDto, GraphResultDto } from '../ui/src/graph/types';
 
 const nodeIdKey = (id: { path: string } | { tag: string }) => ('path' in id ? id.path.normalize('NFC') : `tag:${id.tag.normalize('NFC')}`);
 
@@ -64,4 +64,14 @@ export function orderProblems(name: string, vm: any, actual: string[], old: stri
   if (was === 0) return [`${name}: no link crosses in the old order, so it stays (got ${list(actual)}, want ${list(old)})`];
   if (is >= was) return [`${name}: another order than the old one has strictly fewer crossings (got ${is} in ${list(actual)}, the old order ${list(old)} has ${was})`];
   return [];
+}
+
+/** For the browser tests, which see the page and the core's answer: the checks above on page keys (an NFC path, or
+ *  `tag:<key>`). `pos` is where the page drew the nodes; returns the drawn order and what is wrong with it. */
+export function drawnRing(name: string, result: unknown, pos: Record<string, Pt>, old: readonly string[]): { order: string[]; problems: string[] } {
+  const r = result as GraphResultDto;
+  const nodes = r.nodes.map((node) => ({ key: node.tagKey ? `tag:${node.tagKey.normalize('NFC')}` : (node.path ?? nodeIdKey(node.id)).normalize('NFC'), node }));
+  const vm = { centre: nodes.find((n) => n.node.depth === 0)?.key, nodes, edges: r.edges };
+  const order = drawnOrder(vm, new Map(Object.entries(pos)));
+  return { order, problems: orderProblems(name, vm, order, old.map((k) => k.normalize('NFC'))) };
 }

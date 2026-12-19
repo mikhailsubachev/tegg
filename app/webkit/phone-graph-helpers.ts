@@ -11,7 +11,7 @@
 import type { Locator, Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { loadFixtureVault, type FakeVault, type UiStateDto } from '../ui/test/fake-core';
-import { graphVault, nodeOf, P, presetsText, type GraphState } from './graph-helpers';
+import { graphVault, lastGraphResult, layoutInPage, nodeOf, P, presetsText, type GraphState } from './graph-helpers';
 import {
   bottomBar, eventually, flat, isChromium, main, must, nfc, rx, seen, sheet, sleep, startPhone, type PhoneHandle, type PhoneOptions,
 } from './phone-helpers';
@@ -308,6 +308,21 @@ async function needGraphHook(page: Page, name: string) {
 export async function camera(page: Page): Promise<Camera | null> {
   await needGraphHook(page, 'graphCamera');
   return page.evaluate(() => (window as any).__TEGG_TEST__.graphCamera());
+}
+/** FR-GRP-01 AC-64, AC-81: up to 14 nodes the page draws the app's layout of the core's last answer at the canvas's size.
+ *  The layout runs in the page (D-3445), so both measure names with the real letters and every node, at any depth,
+ *  matches within 0.01 px. */
+export const LAYOUT_TOL = 0.01;
+export async function compareLayout(page: Page, core: PhoneHandle, what: string) {
+  const cam = await camera(page);
+  assert.ok(cam && cam.width && cam.height, `${what}: graphCamera() gives the canvas size`);
+  const lay = await layoutInPage(page, await lastGraphResult(core as never), { width: cam!.width!, height: cam!.height! }, 'full');
+  assert.equal(lay.error, null, `${what}: layoutWithInfo runs in the page`);
+  const got = await layoutPositions(page);
+  assert.ok(Object.keys(got).length > 1, `${what}: nodes are drawn`);
+  assert.deepEqual(Object.keys(got).sort(), Object.keys(lay.positions).sort(), `${what}: every node is drawn`);
+  const off = Object.entries(lay.positions).filter(([k, p]) => !(Math.abs(got[k].x - p.x) <= LAYOUT_TOL && Math.abs(got[k].y - p.y) <= LAYOUT_TOL)).map(([k, p]) => `${k}: ${JSON.stringify(got[k])} vs ${JSON.stringify(p)}`);
+  assert.deepEqual(off.slice(0, 5), [], `${what}: the node positions equal layout(buildModel(result), size) (± ${LAYOUT_TOL} px)`);
 }
 /** `__TEGG_TEST__.graphFirstCamera()` (§14.1). */
 export async function firstCamera(page: Page): Promise<Camera | null> {

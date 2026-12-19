@@ -281,6 +281,9 @@ The owner approves this table before any AC test changes. Verdicts come from the
   `…_ac71_…`, `…_ac74_…`, `…_ac75_…`, `…_ac79_…` and `…_ac85_…` in `test/graph_gr_model`, `graph_gp_model`, `graph_gl_model` and
   `graph_gl_tags`.
 
+- D-3445, the same rule in WebKit: `fr_grp_01_ac52_…`, `…_ac70_…`, `…_ac74_…`, `…_ac76_…` (5) and `…_ac79_…`; the phone's
+  `fr_grp_01_ac64_…` and `…_ac81_graph_tab_…` compare at the page's real letter widths.
+
 ### Unchanged
 
 Criterion and test keep their text. Tests that read positions must wait for the final picture: a change to the shared helpers

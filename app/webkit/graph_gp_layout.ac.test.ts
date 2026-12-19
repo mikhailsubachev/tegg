@@ -17,6 +17,7 @@ import {
 import { graphPanel, openPanel, startPanel } from './graph-panel-helpers';
 import { r270Check } from './graph-labels-helpers';
 import { canvasSize, offCentre, outsideCanvas, sharedLayout, waitState } from './graph-clusters-helpers';
+import { drawnRing } from '../test/graph-ring-order';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: { width: 1440, height: 980 } });
 
@@ -106,22 +107,29 @@ async function freshRing(p: Page, core: FakeCoreHandle, view: 'full' | 'panel', 
 // Slice GL (D-2959; AC-Test-Change approved by the owner): (1), (3), (4) keep their angles and order, the radii by R257
 // (a circle where no cap binds); (2) ("ry > rx in the panel, rx > ry in the full view") is retired; (5) re-spaces on the
 // radii a fresh layout gives for 10 (D-2958).
+// D-3445; AC-Test-Change approved by the owner: (1) and (3) take R121's order, or one with fewer crossings, and check the ellipse in the
+// order drawn.
 test('fr_grp_01_ac70_ring_on_an_ellipse', async ({ page, browser }) => {
   test.setTimeout(600_000);
   const r257 = (what: string, fit: { rx: number; ry: number }, ring: { r: number; rx: number; ry: number; capX: number; capY: number }) => {
     assert.ok(Math.abs(fit.rx - ring.rx) <= 1 && Math.abs(fit.ry - ring.ry) <= 1, `${what}: the radii are R257's ${ring.rx.toFixed(1)}, ${ring.ry.toFixed(1)} (± 1; fit ${fit.rx.toFixed(1)}, ${fit.ry.toFixed(1)})`);
     if (ring.r <= ring.capX + 0.01 && ring.r <= ring.capY + 0.01) assert.ok(Math.abs(fit.rx - fit.ry) <= 1, `${what}: no cap binds, a circle (${fit.rx.toFixed(1)}, ${fit.ry.toFixed(1)})`);
   };
-  // (1) full view and the panel at 288 px: one ellipse in R121's order, R257's radii
+  const inOrder = async (what: string, core: FakeCoreHandle, at: Record<string, { x: number; y: number }>, old: string[]) => {
+    const { order, problems } = drawnRing(what, await lastGraphResult(core), at, old);
+    assert.deepEqual(problems, [], `${what}: the order of the ring (D-3444)`);
+    return order;
+  };
+  // (1) full view and the panel at 288 px: one ellipse in the drawn order, R257's radii
   const core1 = await full(page, { centre: P.plan, depth: 1, n: 10 });
   const r = await rel(page, P.plan);
-  const fit = ellipseFit(RING_PLAN.map((k) => r[k] ?? { x: NaN, y: NaN }));
-  assert.ok(fit.worst <= 1, `(1) the 9 depth-1 centres on one ellipse in R121's order (± 1 px): ${JSON.stringify(fit)}`);
+  const fit = ellipseFit((await inOrder('(1) full', core1, r, RING_PLAN)).map((k) => r[k] ?? { x: NaN, y: NaN }));
+  assert.ok(fit.worst <= 1, `(1) the 9 depth-1 centres on one ellipse in the drawn order (± 1 px): ${JSON.stringify(fit)}`);
   r257('(1) full', fit, await freshRing(page, core1, 'full'));
   const p2 = await browser.newPage({ viewport: { width: 1440, height: 980 } });
   const core2 = await panel(p2, { centre: P.plan, depth: 1, n: 10 });
   const r2 = await rel(p2, P.plan, graphPanel(p2));
-  const f2 = ellipseFit(RING_PLAN.map((k) => r2[k] ?? { x: NaN, y: NaN }));
+  const f2 = ellipseFit((await inOrder('(1) panel', core2, r2, RING_PLAN)).map((k) => r2[k] ?? { x: NaN, y: NaN }));
   assert.ok(f2.worst <= 1, `(1) in the panel the ring holds: ${JSON.stringify(f2)}`);
   r257('(1) panel', f2, await freshRing(p2, core2, 'panel', graphPanel(p2)));
   await p2.close();
@@ -131,7 +139,7 @@ test('fr_grp_01_ac70_ring_on_an_ellipse', async ({ page, browser }) => {
   await waitDrawn(p3, 14, 6000);
   const r3 = await rel(p3, P.plan);
   const d1 = [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol].map(nfc);
-  const f3 = ellipseFit(d1.map((k) => r3[k] ?? { x: NaN, y: NaN }));
+  const f3 = ellipseFit((await inOrder('(3)', core3, r3, d1)).map((k) => r3[k] ?? { x: NaN, y: NaN }));
   assert.ok(f3.worst <= 1, `(3) the 7 depth-1 nodes on an ellipse (θk = −90° + k·360°/7): ${JSON.stringify(f3)}`);
   r257('(3)', f3, await freshRing(p3, core3, 'full'));
   for (const k of [P.jana, P.vydaje, P.petr, P.smlouva, P.bez, P.chybna].map(nfc)) {
