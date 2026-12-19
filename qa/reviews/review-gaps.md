@@ -1,0 +1,11 @@
+# QA review: review state in imports, gaps of the review switch (D-3450…D-3452)
+
+Branch `claude/review-gaps`, 2026-12-19, two rounds by the `qa-reviewer` agent.
+
+**Round 1 (5f487d33): not ready.** M1 a switch with only unreadable notes never ran its job, so the app showed nothing; M2 notes online-only since before the vault opened were left out; M3 Retry gave no undo row. Minor: m1 an `io` error fails the backup; m2 status text; m3 progress above its total; m4 no report row for a Daily Note written as a Page; m5 `reviewed` counted as a technical attribute; m6 retargeting a type in the import window can drop the choice for `reviewed`; m7 a note renamed while the dialog is open is listed twice over; m8 notes that arrive during the backup are missed.
+
+**Round 2 (a2cf1ca3): ready with notes.** M1…M3 and m2…m5 fixed, m1 documented (ms4-jobs §15.3). New: N1 the confirm without a dialog could come too early and hold the job queue; N2 Retry overlapping Undo can leave one note's state; N3 Retry behind an old-style `.icloud` stub; N4 limits of deciding by folder.
+
+**After round 2 (82a03b02, not reviewed again):** N1, N3 and the letter case of N4 fixed. N1 has no test of its own.
+
+**Open, accepted as limits:** m6, m7, m8, N2, and from N4: a note outside its type's folder that was online-only before the vault opened isn't listed.
