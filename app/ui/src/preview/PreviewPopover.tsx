@@ -154,42 +154,44 @@ export function PreviewPopover({ cur }: { cur: Current }) {
     }, () => {});
     return ctl;
   }, []);
+  // The newest read of the shown target: a newer one aborts it, so a late answer never replaces newer content.
+  const reading = useRef<AbortController | null>(null);
   useEffect(() => {
-    const ctl = load(top.target, false);
+    reading.current = load(top.target, false);
     restore.current = top.scrollTop || null;
-    return () => ctl.abort();
+    return () => reading.current?.abort();
   }, [top]);
 
   // Live updates (D-935, NFR-PERF-08): the previewed file, its type file or its media file changed.
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
-    let ctl: AbortController | null = null;
-    const onChange = (c: ChangedDto) => {
+    // A rename keeps the `id`: the preview follows the file (D-935). Asked only when a read finds no file, so an edit
+    // takes one read; every live read asks, as a type file's change can come right after the rename.
+    const path = top.target.kind === 'note' ? nfc(top.target.path) : null;
+    let id: string | null = null;
+    const reload = () => {
       const m = modelRef.current;
+      if (m?.state === 'ok' && m.id && nfc(m.path) === path) id = m.id;
+      reading.current?.abort();
+      reading.current = load(top.target, true, path === null ? undefined : async () => {
+        const next = id === null ? null : await ipc.indexPathById(id).catch(() => null);
+        return next && nfc(next) !== path ? { ...top.target, path: nfc(next) } : null;
+      });
+    };
+    const onChange = (c: ChangedDto) => {
       const paths = c.paths.map(nfc);
-      const mine = top.target.kind === 'note' ? nfc(top.target.path) : null;
-      const hit = top.target.kind === 'tag' || paths.some((p) => p === mine || p.startsWith('.tegg/types/') || p.startsWith('_attachments/'));
+      const hit = top.target.kind === 'tag' || paths.some((p) => p === path || p.startsWith('.tegg/types/') || p.startsWith('_attachments/'));
       if (!hit) return;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        ctl?.abort();
-        const id = mine !== null && paths.includes(mine) && m?.state === 'ok' ? m.id : null;
-        // A rename keeps the `id`: the preview follows the file (D-935). Asked only when the read finds no file, so an
-        // edit takes one read.
-        ctl = load(top.target, true, id === null ? undefined : async () => {
-          const next = await ipc.indexPathById(id).catch(() => null);
-          return next && nfc(next) !== mine ? { ...top.target, path: nfc(next) } : null;
-        });
-      }, 150);
+      timer = setTimeout(reload, 150);
     };
     changeSubs.add(onChange);
     // A type file's change reaches the strip once the app has read the types again (they come after the file event).
     const offTypes = onChipTypes(() => {
       if (top.target.kind !== 'note') return;
-      ctl?.abort();
-      ctl = load(top.target, true);
+      reload();
     });
-    return () => { changeSubs.delete(onChange); offTypes(); if (timer) clearTimeout(timer); ctl?.abort(); };
+    return () => { changeSubs.delete(onChange); offTypes(); if (timer) clearTimeout(timer); };
   }, [top]);
   const modelRef = useRef(model);
   modelRef.current = model;
