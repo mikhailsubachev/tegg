@@ -280,6 +280,8 @@ pub struct PlanCounts {
     pub empty: usize,
     /// ms4-jobs §14.9.3 (4E-2): the type's template files a `type-delete` trashes (`the <k> <Name> templates`).
     pub templates: usize,
+    /// ms4-jobs §15.3 (D-3451): the objects a `review-switch` can't read; with no file to change the job still runs.
+    pub skipped: usize,
 }
 
 /// standard-markdown-writing §1: what a written link leads to. `kind`: `note`, `day` or `file`.

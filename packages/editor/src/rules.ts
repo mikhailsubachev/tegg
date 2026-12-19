@@ -238,6 +238,23 @@ export const TeggRules = Extension.create<{ ui: () => EditorUi | undefined }>({
         editor.view.dispatch(editor.state.tr.setSelection(Selection.findFrom(doc.resolve(0), 1, true) ?? Selection.atStart(doc)).scrollIntoView())
         return true
       },
+      // ⌘↓ goes to its end the same way (#107): the last text that is shown, so never into a folded callout.
+      'Mod-ArrowDown': ({ editor }) => {
+        const { state, view } = editor
+        // In an embedded note it goes to the end of the note that holds the embed: WebKit does that (FR-LNK-03 AC-18's test).
+        if (view.dom.parentElement?.closest('.ProseMirror')) return false
+        const last = Selection.findFrom(state.doc.resolve(state.doc.content.size), -1, true) ?? Selection.atEnd(state.doc)
+        const shown = (s: Selection) => {
+          const { node } = view.domAtPos(s.head)
+          return (node.nodeType === 1 ? (node as Element) : node.parentElement)?.getClientRects().length !== 0
+        }
+        let to: Selection | null = last
+        while (to && !shown(to)) to = to.$head.depth ? Selection.findFrom(state.doc.resolve(to.$head.before()), -1, true) : null
+        // No text is shown (a lone mindmap in Map view): the caret stays. Blocks without text after it: the page still goes to the end.
+        if (to) view.dispatch(state.tr.setSelection(to).scrollIntoView())
+        if (!to || to.$head.after(1) < state.doc.content.size) view.dom.lastElementChild?.scrollIntoView({ block: 'end' })
+        return true
+      },
       Backspace: ({ editor }) => undoInputRule(editor.state, editor.view.dispatch),
     }
   },

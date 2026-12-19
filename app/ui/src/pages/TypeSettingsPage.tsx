@@ -1142,12 +1142,12 @@ function ReviewSwitchDialog({ type, on, onClose, onEmpty }: { type: TypeDto; on:
   const n = plan?.plan.files ?? 0;
   useEffect(() => {
     if (plan === undefined || msg) return;
+    if (n === 0 && plan && plan.plan.skipped > 0) return run(); // nothing to ask, but the notes it can't read are listed (D-3451)
     if (n > 0) return void cancelBtn.current?.focus(); // the default, as in the delete dialogs (R99)
     cancel();
     onClose();
     if (plan) onEmpty();
   }, [plan, msg]);
-  if (!msg && n === 0) return null;
   const close = () => { cancel(); onClose(); };
   const run = () => {
     if (!plan) return;
@@ -1159,14 +1159,17 @@ function ReviewSwitchDialog({ type, on, onClose, onEmpty }: { type: TypeDto; on:
       running: (total, done) => t(on ? 'job.reviewSwitch.runningOn' : 'job.reviewSwitch.runningOff', { plural, done, n: total }),
       done: (r) => {
         const kept = r.skipped.filter((s) => s.reason === 'readOnly').length;
-        const changed = r.skipped.length - kept;
+        const away = r.skipped.filter((s) => s.reason === 'placeholder').length;
+        const changed = r.skipped.length - kept - away;
         return [
           t(on ? 'job.reviewSwitch.doneOn' : 'job.reviewSwitch.doneOff', { count: r.written.filter((p) => !p.startsWith('.tegg/')).length }),
+          away ? t('job.reviewSwitch.notDownloaded', { count: away }) : null,
           changed ? t('job.valueRemove.skipped', { count: changed }) : null, kept ? t('job.valueRemove.leftAsWritten', { count: kept }) : null,
         ].filter(Boolean).join(' ');
       },
     });
   };
+  if (!msg && n === 0) return null;
   const title = on ? 'reviewSwitch.onTitle' : 'reviewSwitch.offTitle';
   return (
     <Dialog label={t(title, { plural: type.plural })} onCancel={close} restore={restore}>
