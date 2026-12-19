@@ -169,12 +169,3 @@ Maják in slot 1.
   appended to `graph/`'s `Pages/Osamělá.md` (AC-79 (3)).
 - Hand-built L1 models (FR-GRP-01 AC-74 (4), AC-76 (2), (6)): a centre `Střed` with depth-1 nodes `Bod číslo NN`
   (12 characters each), and the quota and tie tables; never files.
-
-## Committed expected file
-
-- `expected/layout-0131.json` (FR-GRP-01 AC-78 (2); D-2965; contract `docs/contracts/v1-graph.md` §21.8): the
-  positions 0.13.1's `layout()` gives (commit 700f9ec9, before slice GL) for Rozcestník at depths 1 and 2, Široký at
-  depth 1, Uzel 01-a at depths 1 and 2 and Třicítka at depth 1, on 820 × 640 with the full view's options (cap 150)
-  and on 300 × 340 with the panel's (cap 60; Rozcestník at depth 2 and Široký at depth 1 are listed under `skipped`:
-  the panel shows Too many). Written by `cd app && node scripts/gen-layout-0131.mjs`, which always runs commit
-  700f9ec9's code; `--check` compares. Changing it needs a `Fixture-Change:` trailer.

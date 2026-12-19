@@ -136,7 +136,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const clusters = useClusterDrawing({
     setPositions, setView, view: () => viewRef.current, selected: () => selectedNow.current, onReady: markRoute, onPicture: (d) => { drawn.current = d; },
   });
-  const boxesOf = (m: NonNullable<typeof model>, s: { width: number; height: number }) => fitBoxes(m, s, (n) => nodeBox(n));
+  const boxesOf = (m: NonNullable<typeof model>, s: { width: number; height: number }) => fitBoxes(m, (n) => nodeBox(n));
   const absolute = (pos: Map<NodeKey, Point>, s: { width: number; height: number }) => {
     const out = new Map<NodeKey, Point>();
     for (const [k, v] of pos) out.set(k, { x: v.x + s.width / 2, y: v.y + s.height / 2 });

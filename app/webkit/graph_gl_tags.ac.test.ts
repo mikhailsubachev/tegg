@@ -24,6 +24,7 @@ import {
 } from './graph-helpers';
 import { graphPanel, openPanel } from './graph-panel-helpers';
 import { r270Check } from './graph-labels-helpers';
+import { dotOf } from './graph-clusters-helpers';
 import { axeContrast, colourLeaks } from './read-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: { width: 1440, height: 980 } });
@@ -140,7 +141,8 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot', async ({ page, browser }) => {
 test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot_dots_and_zoom', async ({ page, browser }) => {
   test.setTimeout(120_000);
   const bad: string[] = [];
-  // (2), (6) Plán at depths 2 (21 drawn: 16 objects and 5 tags, dots) and 3 (23): every tag node a 10 px dot, no icon.
+  // (2), (6) Plán at depths 2 (21 drawn: 16 objects and 5 tags, dots) and 3 (23): every tag node a dot, no icon. Slice GC
+  // (D-3434, R279; AC-Test-Change approved by the owner): its size follows its links, never under 4 px on screen.
   for (const [depth, n, keys] of [[2, 21, ['účty', 'nápad', 'finance', 'cestování', 'archiv']], [3, 23, TAGS6]] as const) {
     const p = depth === 2 ? page : await browser.newPage();
     await openAt(p, 'full', P.plan, depth, n);
@@ -148,14 +150,14 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot_dots_and_zoom', async ({ page, b
     const zs = await atZooms(p, async (z) => {
       for (const k of keys) {
         const m = await tagMark(p, k);
-        if (!m || m.shape !== 'dot' || m.element !== 'circle' || !near(m.w, 10, 0.5) || m.icons.length !== 0 || m.type !== 'tag' || m.path !== null) bad.push(`(2) Plán d${depth} at ${(z * 100).toFixed(0)} %: #${k} a 10 px dot without [data-icon] (got ${JSON.stringify(m && { shape: m.shape, el: m.element, w: m.w, icons: m.icons.length, path: m.path })})`);
+        if (!m || m.shape !== 'dot' || m.element !== 'circle' || !near(m.w, Math.max(dotOf(`tag:${k}`), 4 / z), 0.1) || m.icons.length !== 0 || m.type !== 'tag' || m.path !== null) bad.push(`(2) Plán d${depth} at ${(z * 100).toFixed(0)} %: #${k} a ${Math.max(dotOf(`tag:${k}`), 4 / z).toFixed(1)} px dot without [data-icon] (got ${JSON.stringify(m && { shape: m.shape, el: m.element, w: m.w, icons: m.icons.length, path: m.path })})`);
       }
       if ((await pillsIn(p)) !== 0) bad.push(`(7) Plán d${depth}: no pill`);
     });
     if (!(Math.min(...zs) <= 0.26 && Math.max(...zs) >= 3.9)) bad.push(`(2) checked at 25 % and 400 % (zooms ${zs.map((z) => z.toFixed(2)).join(', ')})`);
     if (p !== page) await p.close();
   }
-  assert.deepEqual(bad, [] as string[], 'FR-GRP-08 AC-8 (2), (6), (7): tag nodes are 10 px dots above 14 drawn nodes at every zoom');
+  assert.deepEqual(bad, [] as string[], 'FR-GRP-08 AC-8 (2), (6), (7): tag nodes are dots of their links\' size above 14 drawn nodes at every zoom');
 });
 
 test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot_size_off_and_icon', async ({ page, browser }) => {
@@ -198,7 +200,7 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot_panel', async ({ page, browser }
   const o2 = await openAt(p2, 'panel', P.plan, 2, 21);
   for (const k of ['účty', 'nápad', 'finance', 'cestování', 'archiv']) {
     const m = await tagMark(p2, k, o2.at);
-    if (m?.shape !== 'dot' || !near(m.w, 10, 0.5) || m.icons.length !== 0) bad.push(`(8) panel d2: #${k} a 10 px dot (${JSON.stringify(m && { shape: m.shape, w: m.w, icons: m.icons.length })})`);
+    if (m?.shape !== 'dot' || !near(m.w, dotOf(`tag:${k}`), 0.1) || m.icons.length !== 0) bad.push(`(8) panel d2: #${k} a ${dotOf(`tag:${k}`).toFixed(1)} px dot (${JSON.stringify(m && { shape: m.shape, w: m.w, icons: m.icons.length })})`);
   }
   await p2.close();
   assert.deepEqual(bad, [] as string[], 'FR-GRP-08 AC-8 (8): the panel draws the same tiles and dots (D-2851)');
@@ -632,14 +634,15 @@ test('fr_lnk_12_ac26_rings_on_tag_nodes', async ({ page, browser }) => {
   if (g.tag !== 'rect' || !near(g.w, 38, 0.5) || !near(g.h, 38, 0.5) || g.stroke !== hl || g.sw !== 2.5) bad.push(`hover d1: a rounded square 5 px outside the 28 px tile, --hl 2.5 px (${JSON.stringify(g)})`);
   const anims = await ringAnimations(page);
   if (JSON.stringify(anims) !== '[1000]') bad.push(`hover d1: one running 1,000 ms animation (${JSON.stringify(anims)})`);
-  // Depth 2: a circle 5 px outside the 10 px dot (20 px).
+  // Depth 2: a circle 5 px outside #účty's dot, whose size follows its links (slice GC, D-3434; AC-Test-Change approved by
+  // the owner).
   const p2 = await browser.newPage();
   await openAt(p2, 'full', P.plan, 2, 21, { previewMode: 'hover', install: true });
   await pauseClock(p2);
   await pointAt(p2, 'tag:účty');
   await p2.clock.runFor(50);
   const d = await (await must(hoverRing(p2), 'the hover ring at depth 2')).evaluate((r) => { const e = (r.matches('rect, circle') ? r : r.querySelector('rect, circle') ?? r) as SVGGraphicsElement; const b = e.getBBox(); return { tag: e.tagName.toLowerCase(), w: b.width }; });
-  if (d.tag !== 'circle' || !near(d.w, 20, 0.5)) bad.push(`hover d2: a circle 5 px outside the 10 px dot (${JSON.stringify(d)})`);
+  if (d.tag !== 'circle' || !near(d.w, dotOf('tag:účty') + 10, 0.1)) bad.push(`hover d2: a circle 5 px outside the ${dotOf('tag:účty').toFixed(1)} px dot (${JSON.stringify(d)})`);
   await p2.close();
   // Under Reduce motion the hover ring is drawn full at once.
   const p3 = await browser.newPage();

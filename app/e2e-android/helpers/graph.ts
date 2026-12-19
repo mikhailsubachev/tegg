@@ -8,7 +8,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { adb, perfMarks, pushVault, quote, REPO, runAs, sh, TEST_ID, writeShared, type Mark, type WebView } from './device.ts';
+import { adb, eventually, perfMarks, pushVault, quote, REPO, runAs, sh, TEST_ID, writeShared, type Mark, type WebView } from './device.ts';
 import { cssRect, swipe, tap, tapEl, toDevice } from './phone.ts';
 
 export const P = {
@@ -84,6 +84,12 @@ export const clickDepth = async (v: WebView, d: 1 | 2 | 3) => {
   await v.waitFor(sel, 10_000);
   await v.click(sel);
 };
+/** Slice GC (D-3425, v1-graph §27.5): waits for the final picture (`data-graph-state="settled"`), after which no node or
+ *  camera moves. Up to 14 nodes it comes with the first one. */
+export async function graphSettled(v: WebView, ms = 60_000): Promise<void> {
+  const state = () => v.eval<string | null>(`(document.querySelector('[data-graph-canvas] svg[data-graph-state]')?.getAttribute('data-graph-state') ?? null)`);
+  assert.equal(await eventually(state, (s) => s === 'settled', ms), 'settled', 'the graph reaches its final picture (data-graph-state)');
+}
 export const centreOf = (r: { left: number; top: number; right: number; bottom: number }) => ({ x: (r.left + r.right) / 2, y: (r.top + r.bottom) / 2 });
 export { cssRect };
 

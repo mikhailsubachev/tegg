@@ -19,6 +19,7 @@ import fc from 'fast-check';
 import type { GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto } from '../ui/src/graph/types';
 import { BIN, PLAN, graphFiles, scenario } from './graph-data';
 import { hubFiles } from '../../tests/fixtures/vaults/graph/make-hub.mjs';
+import { closePairs, drawnMarks, inputOf, lay as clusterLay } from './graph-clusters-run';
 
 type Mod = Record<string, any>;
 type Pt = { x: number; y: number };
@@ -59,7 +60,6 @@ console.log(`graph GP property: ${SEEDS.map((s) => `seed = ${s}`).join(', ')}`);
 
 const FULL: Size = { width: 900, height: 640 };
 const PANEL: Size = { width: 260, height: 600 };
-const PANEL_240: Size = { width: 212, height: 600 };
 const PANEL_480: Size = { width: 452, height: 600 };
 const MARGIN = { full: 24, panel: 12 } as const;
 const PANEL_OPTS = { distance: 72, charge: -150, scale: 'panel' as const };
@@ -133,6 +133,62 @@ async function shownBoxes(p: Placed, view: 'full' | 'panel'): Promise<{ marks: M
   return { marks, labels, shown };
 }
 
+// AC-71's random results (L2): `min`…`max` drawn nodes, titles of 1…40 characters.
+const TITLE_CHARS = 'aábcčdďeéěfghiíjklmnňoópqrřsštťuúůvwxyýzž ';
+const titleArb = fc.array(fc.constantFrom(...TITLE_CHARS), { minLength: 1, maxLength: 40 }).map((a) => a.join('').trim() || 'x');
+const caseArb = (min: number, max: number) => fc.record({ n: fc.integer({ min, max }), titles: fc.array(titleArb, { minLength: 30, maxLength: 30 }), deep: fc.array(fc.nat(), { minLength: 30, maxLength: 30 }) });
+function randomResult(c: { n: number; titles: string[]; deep: number[] }): GraphResultDto {
+  const mk = (i: number, depth: number): GraphNodeDto => ({
+    id: { path: `Pages/N${i}.md` }, objectId: `01JBGP0000000000000000${String(i).padStart(4, '0')}`, path: `Pages/N${i}.md`, title: c.titles[i] ?? `N${i}`,
+    typeKey: 'page', depth, degree: 1 + (c.deep[i] % 5), tagKey: null, color: null,
+  } as GraphNodeDto);
+  const nodes: GraphNodeDto[] = [mk(0, 0)];
+  const edges: GraphEdgeDto[] = [];
+  for (let i = 1; i < c.n; i++) {
+    const parent = i <= 3 || c.deep[i] % 3 === 0 ? 0 : 1 + (c.deep[i] % Math.max(1, Math.min(i - 1, 3)));
+    const node = mk(i, parent === 0 ? 1 : 2);
+    nodes.push(node);
+    edges.push({ a: nodes[parent].id, b: node.id, style: 'link', ways: [{ kind: 'link', from: nodes[parent].id, key: null }] } as GraphEdgeDto);
+  }
+  return { nodes, edges, total: c.n, unfiltered: c.n, hidden: 0, truncated: false, typeCounts: [['page', c.n]] } as GraphResultDto;
+}
+/** Plán at depth 1 with the long title Dvě otázky. */
+const walkDve = () => walk(P.plan, 1, { files: { ...vault(), 'Pages/Dvě otázky před rozhodnutím o rozpočtu.md': '---\ntype: page\ntitle: Dvě otázky před rozhodnutím o rozpočtu\n---\nSouvisí s [[Plán čtvrtletí]].\n' } });
+/** R254's two target lists. */
+const targetGraphs = (): [string, 'full' | 'panel', Size, () => Promise<GraphResultDto>][] => [
+  ['Plán d1', 'full', FULL, () => walk(P.plan, 1)], ['Plán d2', 'full', FULL, () => walk(P.plan, 2)], ['Plán d3', 'full', FULL, () => walk(P.plan, 3)],
+  ['Plán d1 with Dvě otázky', 'full', FULL, () => walkDve()], ['#účty d1', 'full', FULL, () => walk(P.ucty, 1)], ['#účty d2', 'full', FULL, () => walk(P.ucty, 2)],
+  ['Den d1', 'full', FULL, () => walk(P.den, 1)], ['Den d2', 'full', FULL, () => walk(P.den, 2)], ['Rozpočet d1', 'full', FULL, () => walk(P.rozpocet, 1)],
+  ['Paprsek 01 d1', 'full', FULL, () => walk(P.paprsek01, 1)], ['Uzel 01-a d1', 'full', FULL, () => walk(P.uzel01a, 1)], ['Uzel 01-a d2', 'full', FULL, () => walk(P.uzel01a, 2)],
+  ['Třicítka d1', 'full', FULL, () => walk(P.tricitka, 1)],
+  // D-2938 BP-21: "panel Plán d1" is left out here: under the 0.55 em fallback measure Recept's label can't clear the
+  // centre's mark in a 260 px canvas; the WebKit check with real fonts keeps it.
+  ['panel Plán d2', 'panel', PANEL, () => walk(P.plan, 2, { cap: 60 })],
+  ['panel Plán d3', 'panel', PANEL, () => walk(P.plan, 3, { cap: 60 })], ['panel Rozpočet d1', 'panel', PANEL, () => walk(P.rozpocet, 1, { cap: 60 })],
+  ['panel #účty d2', 'panel', PANEL, () => walk(P.ucty, 2, { cap: 60 })], ['panel Den d2', 'panel', PANEL, () => walk(P.den, 2, { cap: 60 })],
+  ['panel Paprsek 01 d1', 'panel', PANEL, () => walk(P.paprsek01, 1, { cap: 60 })], ['panel Uzel 01-a d1', 'panel', PANEL, () => walk(P.uzel01a, 1, { cap: 60 })],
+  ['panel Uzel 01-a d2', 'panel', PANEL, () => walk(P.uzel01a, 2, { cap: 60 })],
+];
+/** Slice GC (D-3426, D-3428, D-3432): AC-71 above 14 drawn nodes, on the shared layout's final picture at its first
+ *  camera. At rest the names shown are `labelCandidates`' (in dot mode the centre's alone), drawn at their own size under
+ *  the mark; every mark lies inside the canvas less the fit margin and no two are closer than 2 px (layout units). */
+async function clusterProblems(name: string, r: GraphResultDto, view: 'full' | 'panel', size: Size): Promise<{ marks: string[]; label: string[] }> {
+  const bad: string[] = [], over: string[] = [];
+  const gm = await gmodel(), lb = await glabels(), rm = await room(['footprint', 'labelRect']);
+  const vm = call('buildModel', () => gm.buildModel(r, { sizeByLinks: true, scale: view }));
+  const { final, sizes } = await clusterLay(name, await inputOf(r, size, view));
+  const { camera, marks } = await drawnMarks(final, sizes, size);
+  const cand = call('labelCandidates', () => lb.labelCandidates(vm, { centre: vm.centre, selected: null, pointed: null }) as Set<string> | null);
+  if (JSON.stringify([...(cand ?? [])]) !== JSON.stringify([vm.centre])) bad.push(`${name}: at rest the centre's name alone is shown (got ${JSON.stringify(cand && [...cand])})`);
+  const m = marks.get(vm.centre)!, f = call('footprint', () => rm.footprint(vm.nodes.find((n: any) => n.key === vm.centre), view));
+  const l0 = call('labelRect', () => rm.labelRect({ x: (m.l + m.r) / 2, y: 0 }, f) as R), down = (m.t + m.b) / 2 - (f.bottom * (1 - camera.zoom));
+  const label: R = { l: l0.l, r: l0.r, t: l0.t + down, b: l0.b + down };
+  for (const [k, b] of marks) if (k !== vm.centre && hit(label, b)) over.push(`${name}: the centre's label meets ${k}'s mark`);
+  for (const [k, b] of marks) if (b.l < 24 - 0.5 || b.t < 24 - 0.5 || b.r > size.width - 24 + 0.5 || b.b > size.height - 24 + 0.5) bad.push(`${name}: ${k}'s mark leaves the canvas less 24 px`);
+  for (const p of closePairs(final, sizes, 2)) bad.push(`${name}: marks ${p} apart (< 2)`);
+  return { marks: bad, label: over };
+}
+
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-67 (L1)
 
 test('fr_grp_01_ac67_panel_depth_stepper', async () => {
@@ -193,8 +249,7 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
   }
   // A longer title gives a wider label: Dvě otázky's cut label (22 characters) is wider than Den's.
   const gm = await gmodel();
-  const files = { ...vault(), 'Pages/Dvě otázky před rozhodnutím o rozpočtu.md': '---\ntype: page\ntitle: Dvě otázky před rozhodnutím o rozpočtu\n---\nSouvisí s [[Plán čtvrtletí]].\n' };
-  const withDve = await walk(P.plan, 1, { files });
+  const withDve = await walkDve();
   const vmDve = call('buildModel', () => gm.buildModel(withDve, { sizeByLinks: true, scale: 'full' }));
   const fDve = call('footprint', () => rm.footprint(vmDve.nodes.find((n: any) => nodeIdKey(n.node.id) === 'Pages/Dvě otázky před rozhodnutím o rozpočtu.md'.normalize('NFC')), 'full'));
   const fDen = call('footprint', () => rm.footprint(vmDve.nodes.find((n: any) => nodeIdKey(n.node.id) === P.den), 'full'));
@@ -202,23 +257,11 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
 
   // The target lists (R254): no shown label meets another node's mark; no two shown labels meet; marks ≥ 2 px apart;
   // the centre at the canvas's centre; every footprint inside the room.
-  const targets: [string, 'full' | 'panel', Size, () => Promise<GraphResultDto>][] = [
-    ['Plán d1', 'full', FULL, () => walk(P.plan, 1)], ['Plán d2', 'full', FULL, () => walk(P.plan, 2)], ['Plán d3', 'full', FULL, () => walk(P.plan, 3)],
-    ['Plán d1 with Dvě otázky', 'full', FULL, () => Promise.resolve(withDve)], ['#účty d1', 'full', FULL, () => walk(P.ucty, 1)], ['#účty d2', 'full', FULL, () => walk(P.ucty, 2)],
-    ['Den d1', 'full', FULL, () => walk(P.den, 1)], ['Den d2', 'full', FULL, () => walk(P.den, 2)], ['Rozpočet d1', 'full', FULL, () => walk(P.rozpocet, 1)],
-    ['Paprsek 01 d1', 'full', FULL, () => walk(P.paprsek01, 1)], ['Uzel 01-a d1', 'full', FULL, () => walk(P.uzel01a, 1)], ['Uzel 01-a d2', 'full', FULL, () => walk(P.uzel01a, 2)],
-    ['Třicítka d1', 'full', FULL, () => walk(P.tricitka, 1)],
-    // D-2938 BP-21: "panel Plán d1" is left out here: under the 0.55 em fallback measure Recept's label can't clear the
-    // centre's mark in a 260 px canvas; the WebKit check with real fonts keeps it.
-    ['panel Plán d2', 'panel', PANEL, () => walk(P.plan, 2, { cap: 60 })],
-    ['panel Plán d3', 'panel', PANEL, () => walk(P.plan, 3, { cap: 60 })], ['panel Rozpočet d1', 'panel', PANEL, () => walk(P.rozpocet, 1, { cap: 60 })],
-    ['panel #účty d2', 'panel', PANEL, () => walk(P.ucty, 2, { cap: 60 })], ['panel Den d2', 'panel', PANEL, () => walk(P.den, 2, { cap: 60 })],
-    ['panel Paprsek 01 d1', 'panel', PANEL, () => walk(P.paprsek01, 1, { cap: 60 })], ['panel Uzel 01-a d1', 'panel', PANEL, () => walk(P.uzel01a, 1, { cap: 60 })],
-    ['panel Uzel 01-a d2', 'panel', PANEL, () => walk(P.uzel01a, 2, { cap: 60 })],
-  ];
   const problems: string[] = [];
-  for (const [name, view, size, get] of targets) {
-    const p = await place(await get(), view, size);
+  for (const [name, view, size, get] of targetGraphs()) {
+    const r = await get();
+    if (r.nodes.length > 14) { problems.push(...(await clusterProblems(name, r, view, size)).marks); continue; }
+    const p = await place(r, view, size);
     const c = p.pos.get(p.vm.centre);
     if (!c || Math.abs(c.x - size.width / 2) > 0.5 || Math.abs(c.y - size.height / 2) > 0.5) problems.push(`${name}: the centre at (${size.width / 2}, ${size.height / 2}) ± 0.5 (got ${JSON.stringify(c)})`);
     const { marks, labels, shown } = await shownBoxes(p, view);
@@ -254,29 +297,12 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
   }
   assert.deepEqual(problems, [], 'R254 label room on both target lists');
 
-  // L2 (§20.4.3 rule 9): 5…30 drawn nodes, titles of 1…40 characters, 900 × 640: no label meets another node's mark.
-  const TITLE_CHARS = 'aábcčdďeéěfghiíjklmnňoópqrřsštťuúůvwxyýzž ';
-  const titleArb = fc.array(fc.constantFrom(...TITLE_CHARS), { minLength: 1, maxLength: 40 }).map((a) => a.join('').trim() || 'x');
-  const caseArb = fc.record({ n: fc.integer({ min: 5, max: 30 }), titles: fc.array(titleArb, { minLength: 30, maxLength: 30 }), deep: fc.array(fc.nat(), { minLength: 30, maxLength: 30 }) });
+  // L2 (§20.4.3 rule 9): 5…14 drawn nodes, titles of 1…40 characters, 900 × 640: no label meets another node's mark.
   const lay = await glayout();
   for (const seed of SEEDS) {
-    holds(seed, () => fc.assert(fc.property(caseArb, (c) => {
-      const mk = (i: number, depth: number): GraphNodeDto => ({
-        id: { path: `Pages/N${i}.md` }, objectId: `01JBGP0000000000000000${String(i).padStart(4, '0')}`, path: `Pages/N${i}.md`, title: c.titles[i] ?? `N${i}`,
-        typeKey: 'page', depth, degree: 1 + (c.deep[i] % 5), tagKey: null, color: null,
-      } as GraphNodeDto);
-      const nodes: GraphNodeDto[] = [mk(0, 0)];
-      const edges: GraphEdgeDto[] = [];
-      for (let i = 1; i < c.n; i++) {
-        const parent = i <= 3 || c.deep[i] % 3 === 0 ? 0 : 1 + (c.deep[i] % Math.max(1, Math.min(i - 1, 3)));
-        const node = mk(i, parent === 0 ? 1 : 2);
-        nodes.push(node);
-        edges.push({ a: nodes[parent].id, b: node.id, style: 'link', ways: [{ kind: 'link', from: nodes[parent].id, key: null }] } as GraphEdgeDto);
-      }
-      const r: GraphResultDto = { nodes, edges, total: c.n, unfiltered: c.n, hidden: 0, truncated: false, typeCounts: [['page', c.n]] } as GraphResultDto;
-      const vm = gm.buildModel(r, { sizeByLinks: true, scale: 'full' });
+    holds(seed, () => fc.assert(fc.property(caseArb(5, 14), (c) => {
+      const vm = gm.buildModel(randomResult(c), { sizeByLinks: true, scale: 'full' });
       const pos = lay.layout(vm, FULL) as Map<string, Pt>;
-      // Slice GS (R276; AC-Test-Change approved by the owner): above 14 a dot other than the centre has no label room.
       const rects = vm.nodes.map((n: any) => { const f = layoutFoot(rm, n, 'full'); const at = pos.get(n.key)!; return { k: n.key as string, m: rm.markRect(at, f) as R, l: rm.labelRect(at, f) as R }; });
       for (const a of rects) {
         if (empty(a.l)) continue;
@@ -287,79 +313,23 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async () => {
   }
 }, 60_000); // D-2939 BP-28: the real layout over many graphs takes longer than vitest's 5 s default
 
-// ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-69 (L1: the fill on the real layout)
-
-// Slice GL (D-2959; graph.md part six "Existing criteria GL retires or changes"): no fill is measured up to 14 drawn
-// nodes; above 14 R257's Fill row: inside the capped room, ≥ 80 % of it both ways, or part five's measure after the
-// fallback (`info.fill` 'room', AP-2332); below 288 px of panel width the height of the capped room only (AP-2331). The
-// 75 % rule and the "4 or fewer" sentence are gone.
-/** R257's capped room (canvas coordinates): the room centred, its longer side cut to 1.4 × the shorter; below a 260 px
- *  canvas the room's height tall and that ÷ 1.4 wide. */
-function cappedRoom(size: Size, margin: number): R {
-  const W = size.width - 2 * margin, H = size.height - 2 * margin, cx = size.width / 2, cy = size.height / 2;
-  let w = W, h = H;
-  if (size.width < 260) { w = H / 1.4; } else if (W > 1.4 * H) w = 1.4 * H; else if (H > 1.4 * W) h = 1.4 * W;
-  return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
-}
-async function placeInfo(r: GraphResultDto, view: 'full' | 'panel', size: Size): Promise<Placed & { info: any }> {
-  const gm = await gmodel();
-  const vm = call('buildModel', () => gm.buildModel(r, { sizeByLinks: true, scale: view }));
-  const lay = await glayout();
-  const out = call(`layoutWithInfo (${view} ${size.width}×${size.height})`, () => lay.layoutWithInfo(vm, size, undefined, view === 'panel' ? PANEL_OPTS : {}));
-  assert.ok(out && out.positions instanceof Map && out.info, 'layoutWithInfo returns { positions, info } (v1-graph §21.4.1)');
-  return { pos: out.positions, vm, r, info: out.info };
-}
-
-test('fr_grp_01_ac69_drawing_fills_the_canvas', async () => {
-  const rm = await room(['fillOf', 'FILL_MIN', 'roomOf', 'footprint']);
-  // Slice GS (R276, D-3401, D-3378 reversed; AC-Test-Change approved by the owner): the fill counts every mark and the
-  // labels shown at rest (R270's candidates: in dot mode the centre's alone, `shownBoxes`).
-  assert.equal(rm.FILL_MIN, 0.8, 'FILL_MIN is 0.8 (D-2912)');
-  // fillOf by hand.
-  const canvas = { l: 0, t: 0, r: 900, b: 640 };
-  const f1 = call('fillOf', () => rm.fillOf([{ l: 24, t: 24, r: 100, b: 100 }, { l: 800, t: 500, r: 876, b: 616 }], canvas, 24));
-  assert.ok(Math.abs(f1.width - 852 / 900) <= 1e-6 && Math.abs(f1.height - 592 / 640) <= 1e-6 && f1.inside === true, `fillOf: the union's share of each side, inside the margin (${JSON.stringify(f1)})`);
-  const f2 = call('fillOf', () => rm.fillOf([{ l: 10, t: 300, r: 40, b: 320 }], canvas, 24));
-  assert.equal(f2.inside, false, 'fillOf: a box in the margin is not inside');
-  const f3 = call('fillOf', () => rm.fillOf([{ l: 23.6, t: 24, r: 876.4, b: 616 }], canvas, 24));
-  assert.equal(f3.inside, true, 'fillOf: ± 0.5 px tolerance');
-
-  // Above 14 drawn nodes only (Plán at depths 2 and 3, Uzel 01-a at depths 1 and 2, Třicítka, Rozcestník at depths 1
-  // and 2); the ring graphs (Plán and Rozpočet at depth 1, #účty and Den at depth 2, Paprsek 01 at depth 1) left the list.
-  const cases: [string, 'full' | 'panel', Size, () => Promise<GraphResultDto>][] = [];
-  for (const [n, get] of [
-    ['Plán d2', () => walk(P.plan, 2)], ['Plán d3', () => walk(P.plan, 3)], ['Uzel 01-a d1', () => walk(P.uzel01a, 1)], ['Uzel 01-a d2', () => walk(P.uzel01a, 2)],
-    ['Třicítka d1', () => walk(P.tricitka, 1)], ['Rozcestník d1', () => walk(P.rozcestnik, 1)], ['Rozcestník d2', () => walk(P.rozcestnik, 2)],
-  ] as const) cases.push([n, 'full', FULL, get]);
-  for (const size of [PANEL_240, PANEL, PANEL_480]) for (const [n, get] of [
-    ['Plán d2', () => walk(P.plan, 2, { cap: 60 })], ['Plán d3', () => walk(P.plan, 3, { cap: 60 })],
-    ['Uzel 01-a d1', () => walk(P.uzel01a, 1, { cap: 60 })], ['Uzel 01-a d2', () => walk(P.uzel01a, 2, { cap: 60 })], ['Rozcestník d1', () => walk(P.rozcestnik, 1, { cap: 60 })],
-  ] as const) cases.push([`panel ${size.width} ${n}`, 'panel', size, get]);
-  const bad: string[] = [];
-  for (const [name, view, size, get] of cases) {
+test('fr_grp_01_ac71_spacing_leaves_room_for_labels_above_fourteen', async () => {
+  // AC-71's rule on the target lists' graphs above 14 nodes and on random results of 15…30 (L2): the centre's name, the
+  // only one shown at rest, covers no other node's mark.
+  const problems: string[] = [];
+  for (const [name, view, size, get] of targetGraphs()) {
     const r = await get();
-    const p = await placeInfo(r, view, size);
-    if (p.vm.nodes.length <= 14) { bad.push(`${name}: setup: ${p.vm.nodes.length} drawn nodes (≤ 14)`); continue; }
-    const { marks, labels, shown } = await shownBoxes(p, view);
-    const boxes = [...marks.values(), ...[...shown].map((k) => labels.get(k)!).filter((x) => x && !empty(x))];
-    const u = { l: Math.min(...boxes.map((b) => b.l)), t: Math.min(...boxes.map((b) => b.t)), r: Math.max(...boxes.map((b) => b.r)), b: Math.max(...boxes.map((b) => b.b)) };
-    const cap = cappedRoom(size, MARGIN[view]);
-    const inCap = u.l >= cap.l - 0.5 && u.t >= cap.t - 0.5 && u.r <= cap.r + 0.5 && u.b <= cap.b + 0.5;
-    if (size.width < 260) {
-      // AP-2331: the height of the capped room only, inside it vertically.
-      const h = (u.b - u.t) / (cap.b - cap.t);
-      if (!(p.info.fill === 'capped' && h >= 0.8 && u.t >= cap.t - 0.5 && u.b <= cap.b + 0.5)) bad.push(`${name}: below 260 px the height of the capped room (${h.toFixed(3)}, fill ${p.info.fill})`);
-      continue;
-    }
-    if (p.info.fill === 'capped') {
-      const w = (u.r - u.l) / (cap.r - cap.l), h = (u.b - u.t) / (cap.b - cap.t);
-      if (!(w >= 0.8 && h >= 0.8 && inCap)) bad.push(`${name}: in the capped room, ${w.toFixed(3)} × ${h.toFixed(3)} of it, inside ${inCap}`);
-    } else if (p.info.fill === 'room') {
-      const f = call(`fillOf ${name}`, () => rm.fillOf(boxes, { l: 0, t: 0, r: size.width, b: size.height }, MARGIN[view]));
-      if (!(f.width >= 0.8 && f.height >= 0.8 && f.inside)) bad.push(`${name}: after the fallback ${f.width.toFixed(3)} × ${f.height.toFixed(3)}, inside ${f.inside}`);
-    } else bad.push(`${name}: info.fill 'capped' or 'room' above 14 (got ${JSON.stringify(p.info.fill)})`);
+    if (r.nodes.length > 14) problems.push(...(await clusterProblems(name, r, view, size)).label);
   }
-  assert.deepEqual(bad, [], 'R257 Fill above 14: the capped room ≥ 80 % both ways, or part five\'s measure after the fallback; below 260 px the height only');
+  assert.deepEqual(problems, [], 'no shown label meets another node\'s mark above 14 nodes, on both target lists');
+  for (const seed of SEEDS) {
+    try {
+      await fc.assert(fc.asyncProperty(caseArb(15, 30), async (c) => {
+        const bad = (await clusterProblems(`n = ${c.n}`, randomResult(c), 'full', FULL)).label;
+        if (bad.length) throw new Error(bad[0]);
+      }), { seed, numRuns: RUNS, endOnFailure: true });
+    } catch (e) { assert.fail(`seed = ${seed}: ${(e as Error).message}`); }
+  }
 }, 120_000);
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-70 (L1, real d3-force)
@@ -431,7 +401,7 @@ test('fr_grp_01_ac70_ring_on_an_ellipse', async () => {
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-72 (L1: seeded per size; the glide)
 
 test('fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize', async () => {
-  const rm = await room(['glide', 'RELAYOUT_DELAY', 'GLIDE_MS', 'fillOf']);
+  const rm = await room(['glide', 'RELAYOUT_DELAY', 'GLIDE_MS']);
   assert.equal(rm.RELAYOUT_DELAY, 150, 'the relayout runs 150 ms after the last size change (D-2924)');
   assert.ok(rm.GLIDE_MS > 0 && rm.GLIDE_MS <= 300, `the glide lasts at most 300 ms (${rm.GLIDE_MS})`);
   const from = { x: 10, y: 20 }, to = { x: 110, y: -80 };
@@ -443,25 +413,24 @@ test('fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize', async () => {
   let last = -Infinity;
   for (let ms = 0; ms <= rm.GLIDE_MS; ms += 10) { const g = rm.glide(from, to, ms); assert.ok(g.x >= last - 1e-9, `glide moves one way (${ms} ms)`); last = g.x; }
 
-  // (1) Two layouts at the same size: the same positions (± 0.01), in the full view and in the panel.
+  // (1) Two layouts at the same size: the same positions (± 0.01), in the full view and in the panel. Slice GC (D-3425,
+  // D-3426): Plán at depth 2 has 21 nodes, so the shared layout, compared at its quick and its final picture.
   for (const [view, size] of [['full', FULL], ['panel', PANEL]] as const) {
     const r = await walk(P.plan, 2, { cap: view === 'panel' ? 60 : 150 });
-    const a = await place(r, view, size), b = await place(r, view, size);
-    for (const [k, p] of a.pos) {
-      const q = b.pos.get(k);
-      assert.ok(q && Math.abs(p.x - q.x) <= 0.01 && Math.abs(p.y - q.y) <= 0.01, `${view}: ${k} the same on a second layout`);
+    const a = await clusterLay(`Plán d2, ${view}`, await inputOf(r, size, view)), b = await clusterLay(`Plán d2, ${view}, again`, await inputOf(r, size, view));
+    for (const step of ['quick', 'final'] as const) for (const [k, p] of a[step]) {
+      const q = b[step].get(k);
+      assert.ok(q && Math.abs(p.x - q.x) <= 0.01 && Math.abs(p.y - q.y) <= 0.01, `${view}, ${step}: ${k} the same on a second layout`);
     }
   }
-  // (2) A new size gives the layout of that size, which fills it (AC-69 at 480 px). Slice GS (R276; AC-Test-Change approved
-  // by the owner): with R276's footprints, the marks and the labels shown at rest (`shownBoxes`).
+  // (2) A new size gives the final picture of that size, all of it inside that canvas (AC-69's fill went with slice GC).
   const r = await walk(P.plan, 2, { cap: 60 });
-  const at480 = await place(r, 'panel', PANEL_480);
-  const { marks, labels, shown } = await shownBoxes(at480, 'panel');
-  const boxes = [...marks.values(), ...[...shown].map((k) => labels.get(k)!).filter((x) => x && !empty(x))];
-  const f = call('fillOf', () => rm.fillOf(boxes, { l: 0, t: 0, r: PANEL_480.width, b: PANEL_480.height }, 12));
-  assert.ok(f.width >= 0.8 && f.height >= 0.8 && f.inside, `the 480 px panel's fresh layout fills it (${f.width.toFixed(3)} × ${f.height.toFixed(3)})`);
-  const at288 = await place(r, 'panel', PANEL);
-  assert.ok([...at288.pos].some(([k, p]) => { const q = at480.pos.get(k)!; return Math.abs(p.x - q.x) > 1 || Math.abs(p.y - q.y) > 1; }), 'the 480 px layout differs from the 288 px one');
+  const at480 = await clusterLay('Plán d2 at 480 px', await inputOf(r, PANEL_480, 'panel')), at288 = await clusterLay('Plán d2 at 288 px', await inputOf(r, PANEL, 'panel'));
+  for (const [what, l, size] of [['480', at480, PANEL_480], ['288', at288, PANEL]] as const) {
+    const { marks } = await drawnMarks(l.final, l.sizes, size);
+    assert.deepEqual([...marks].filter(([, m]) => m.l < -0.5 || m.t < -0.5 || m.r > size.width + 0.5 || m.b > size.height + 0.5).map(([k]) => k), [], `the ${what} px panel's final picture lies inside its canvas`);
+  }
+  assert.ok([...at288.final].some(([k, p]) => { const q = at480.final.get(k)!; return Math.abs(p.x - q.x) > 1 || Math.abs(p.y - q.y) > 1; }), 'the 480 px layout differs from the 288 px one');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-02 AC-48 (L1: nextGraphState drops preset)

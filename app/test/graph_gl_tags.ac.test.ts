@@ -21,6 +21,7 @@ import assert from 'node:assert/strict';
 import fc from 'fast-check';
 import type { GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto } from '../ui/src/graph/types';
 import { BIN, DLOUHY_STITEK, LONG_TAG, PLAN, dlouhyStitekFiles, graphFiles, setTagType } from './graph-data';
+import { wantedDot } from './graph-clusters-data';
 
 type Mod = Record<string, any>;
 type Pt = { x: number; y: number };
@@ -136,7 +137,8 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot', async () => {
       }
     }
   }
-  // (2) Plán at depths 2 (21 drawn) and 3 (23): every tag node a 10 px dot.
+  // (2) Plán at depths 2 (21 drawn) and 3 (23): every tag node a dot of an object's size for its vault-wide degree (slice
+  // GC, R279, D-3434).
   for (const [depth, count, keys] of [[2, 21, ['účty', 'nápad', 'finance', 'cestování', 'archiv']], [3, 23, TAGS6]] as const) {
     for (const sc of ['full', 'panel'] as const) {
       const vm = await model(await walk(P.plan, depth), true, sc);
@@ -144,8 +146,9 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot', async () => {
       const got = tagsOf(vm).map((n: any) => n.node.tagKey).sort();
       if (JSON.stringify(got) !== JSON.stringify([...keys].sort())) bad.push(`(2) Plán d${depth}: the tag nodes ${keys.join(', ')} (got ${got.join(', ')})`);
       for (const n of tagsOf(vm)) {
-        const b = box(n, sc);
-        if (n.shape !== 'dot' || n.mode !== 'dot' || n.size !== 10 || b.w !== 10 || b.h !== 10) bad.push(`(2) Plán d${depth} (${sc}): #${n.node.tagKey} a 10 px dot (shape ${n.shape}, size ${n.size}, box ${b.w} × ${b.h})`);
+        const b = box(n, sc), want = wantedDot(n.node.degree);
+        const off = (x: number) => !(Math.abs(x - want) <= 1e-6);
+        if (n.shape !== 'dot' || n.mode !== 'dot' || off(n.size) || off(b.w) || off(b.h)) bad.push(`(2) Plán d${depth} (${sc}): #${n.node.tagKey} a ${want.toFixed(3)} px dot for ${n.node.degree} links (shape ${n.shape}, size ${n.size}, box ${b.w} × ${b.h})`);
       }
     }
   }
@@ -171,7 +174,7 @@ test('fr_grp_08_ac8_tag_mark_is_a_tile_or_a_dot', async () => {
     const rest = [t20, o20, t5, o5, ...extra];
     const vm = await model(result([c, ...rest], rest.map((x) => link(c, x))));
     const mode = fillers ? 'dot' : 'tile';
-    const want = { medium: fillers ? 14 : 32, large: fillers ? 18 : 36 };
+    const want = { medium: fillers ? wantedDot(5) : 32, large: fillers ? wantedDot(20) : 36 };
     for (const [t, o, step] of [[t5, o5, 'medium'], [t20, o20, 'large']] as const) {
       const tn = byId(vm, nodeIdKey(t.id)), on = byId(vm, nodeIdKey(o.id));
       const got = { step: tn?.step, size: tn?.size, shape: tn?.shape };
@@ -401,18 +404,9 @@ async function place(r: GraphResultDto, view: View, previous?: Map<string, Pt>):
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const ringMinOf = (s: Size) => clamp(0.25 * Math.min(s.width, s.height), 90, 140);
 const roomR = (v: View): R => ({ l: v.margin, t: v.margin, r: v.size.width - v.margin, b: v.size.height - v.margin });
-function cappedR(v: View): R {
-  const rr = roomR(v);
-  const W = rr.r - rr.l, H = rr.b - rr.t, cx = (rr.l + rr.r) / 2, cy = (rr.t + rr.b) / 2;
-  let w = W, h = H;
-  if (v.size.width < 260) { h = H; w = H / 1.4; } else if (W > 1.4 * H) w = 1.4 * H; else if (H > 1.4 * W) h = 1.4 * W;
-  return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
-}
 const gapOf = (a: R, b: R) => Math.max(b.l - a.r, a.l - b.r, b.t - a.b, a.t - b.b);
-const hitR = (a: R, b: R) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
 const emptyR = (x: R) => x.r - x.l <= 0 || x.b - x.t <= 0;
 const inside = (x: R, c: R, tol = 0.5) => x.l >= c.l - tol && x.t >= c.t - tol && x.r <= c.r + tol && x.b <= c.b + tol;
-const union = (bs: R[]): R => ({ l: Math.min(...bs.map((b) => b.l)), t: Math.min(...bs.map((b) => b.t)), r: Math.max(...bs.map((b) => b.r)), b: Math.max(...bs.map((b) => b.b)) });
 const theta = (k: number, n: number) => ((-90 + (k * 360) / n) * Math.PI) / 180;
 const near = (a: Pt | undefined, b: Pt | undefined, tol: number) => !!a && !!b && Math.abs(a.x - b.x) <= tol && Math.abs(a.y - b.y) <= tol;
 
@@ -474,26 +468,6 @@ async function ringGaps(ring: F[], centre: F, rx: number, ry: number): Promise<{
   }
   return { adjacent, centre: toCentre };
 }
-/** Slice GS (R276, D-3401; AC-Test-Change approved by the owner): `foot` is the layout's footprint (`lf`), and only
- *  R270's candidates at rest (`labelCandidates`: in dot mode the centre alone) go to `labelPlan` (v1-graph.md §25.2). */
-async function shownBoxes(p: Placed): Promise<{ marks: Map<string, R>; labels: Map<string, R>; shown: Set<string>; foot: Map<string, R> }> {
-  const rm = await room(['markRect', 'labelRect', 'footRect']);
-  const lb = await glabels(['labelRanks', 'labelPlan', 'tieOrder', 'labelCandidates']);
-  const marks = new Map<string, R>(), labels = new Map<string, R>(), foot = new Map<string, R>();
-  for (const n of p.vm.nodes) {
-    const at = p.pos.get(n.key);
-    assert.ok(at, `${p.view.name}: ${n.key} has a position`);
-    const f = p.fp(n.key);
-    marks.set(n.key, rm.markRect(at, f) as R);
-    labels.set(n.key, rm.labelRect(at, f) as R);
-    foot.set(n.key, rm.footRect(at, p.lf(n.key)) as R);
-  }
-  const ranks = call('labelRanks', () => lb.labelRanks({ model: p.vm, centre: p.vm.centre, selected: null, hovered: null, order: lb.tieOrder }) as Map<string, number>);
-  const cand = call('labelCandidates', () => lb.labelCandidates(p.vm, { centre: p.vm.centre, selected: null, pointed: null }) as Set<string> | null);
-  const items = [...ranks.entries()].filter(([k]) => !emptyR(labels.get(k)!) && (cand === null || cand.has(k))).map(([key, rank]) => ({ key, rank, box: { left: labels.get(key)!.l, top: labels.get(key)!.t, right: labels.get(key)!.r, bottom: labels.get(key)!.b } }));
-  const shown = call('labelPlan', () => lb.labelPlan(items, p.vm.centre ? [p.vm.centre] : []) as Set<string>);
-  return { marks, labels, shown, foot };
-}
 const centreOf = (p: Placed): Pt => p.pos.get(p.vm.centre) ?? { x: NaN, y: NaN };
 const canvasCentre = (v: View): Pt => ({ x: v.size.width / 2, y: v.size.height / 2 });
 
@@ -547,26 +521,10 @@ async function ringProblems(name: string, p: Placed): Promise<string[]> {
   return bad;
 }
 async function footprintsInRoom(name: string, p: Placed): Promise<string[]> {
-  const { foot } = await shownBoxes(p);
+  const rm = await room(['footRect']);
   const rr = roomR(p.view);
-  return [...foot].filter(([, f]) => !inside(f, rr)).map(([k]) => `${name}: ${p.path(k)}'s layout footprint (R276) leaves the room`);
+  return p.vm.nodes.filter((n: any) => !inside(rm.footRect(p.pos.get(n.key), p.lf(n.key)) as R, rr)).map((n: any) => `${name}: ${p.path(n.key)}'s layout footprint (R276) leaves the room`);
 }
-/** R257 Fill on a force layout (AP-2331, AP-2332); returns problems. */
-async function fillProblems(name: string, p: Placed): Promise<string[]> {
-  const v = p.view;
-  const { marks, labels, shown } = await shownBoxes(p);
-  const u = union([...marks.values(), ...[...shown].map((k) => labels.get(k)!).filter((x) => x && !emptyR(x))]);
-  const cap = cappedR(v);
-  if (p.info.fill === 'capped') {
-    const w = (u.r - u.l) / (cap.r - cap.l), h = (u.b - u.t) / (cap.b - cap.t);
-    if (!(w >= 0.8 && h >= 0.8 && inside(u, cap))) return [`${name}: inside the capped room, ≥ 80 % both ways (${w.toFixed(3)} × ${h.toFixed(3)})`];
-  } else if (p.info.fill === 'room') {
-    const w = (u.r - u.l) / v.size.width, h = (u.b - u.t) / v.size.height;
-    if (!(w >= 0.8 && h >= 0.8 && inside(u, roomR(v)))) return [`${name}: after the fallback ≥ 80 % of the canvas inside the margin (${w.toFixed(3)} × ${h.toFixed(3)})`];
-  } else return [`${name}: info.fill 'capped' or 'room' (got ${p.info.fill})`];
-  return [];
-}
-
 test('fr_grp_01_ac85_layout_counts_the_tag_label', async () => {
   const rm = await room(['footprint', 'markRect', 'labelRect', 'footRect', 'textWidth', 'LABEL_BELOW']);
   const lb = await glabels(['labelText', 'LABEL']);
@@ -598,9 +556,8 @@ test('fr_grp_01_ac85_layout_counts_the_tag_label', async () => {
   }
   assert.deepEqual(bad, [] as string[], 'FR-GRP-01 AC-85 (1): tag footprints carry their label (R257, R260; D-2982)');
 
-  // (2) R257 with those footprints: the ring graphs with a tag node at every view; the force layouts Plán d2, d3. Slice GS
-  // (R276, D-3401; AC-Test-Change approved by the owner): in the force layouts (dot mode) a tag dot other than the centre
-  // carries no label in its layout footprint (`lf`), and the fill counts the labels shown at rest.
+  // (2) R257 with those footprints: the ring graphs with a tag node at every view. Slice GC (D-3423, D-3426): Plán at depths
+  // 2 and 3 have no fill any more.
   const withLong = files({ dlouhy: true });
   const rings: [string, (v: View) => Promise<GraphResultDto>][] = [
     ['Plán d1', (v) => walk(P.plan, 1, { cap: v.cap })], ['Rozpočet d1', (v) => walk(P.rozpocet, 1, { cap: v.cap })], ['Zápis d1', (v) => walk(P.zapis, 1, { cap: v.cap })],
@@ -615,13 +572,7 @@ test('fr_grp_01_ac85_layout_counts_the_tag_label', async () => {
     bad.push(...(await ringProblems(`(2) ${name} (${view.name})`, p)));
     if (view !== V.p240) bad.push(...(await footprintsInRoom(`(2) ${name} (${view.name})`, p)));
   }
-  for (const view of [V.full, V.tall, V.p288, V.p480, V.ph412]) for (const depth of [2, 3] as const) {
-    const r = await walk(P.plan, depth, { cap: view.cap });
-    const p = await place(r, view);
-    bad.push(...(await fillProblems(`(2) Plán d${depth} (${view.name})`, p)));
-    bad.push(...(await footprintsInRoom(`(2) Plán d${depth} (${view.name})`, p)));
-  }
-  assert.deepEqual(bad, [] as string[], 'FR-GRP-01 AC-85 (2): R257 holds with tag labels in the footprints (AC-74 (3), AC-75 (1), (6), the Fill row)');
+  assert.deepEqual(bad, [] as string[], 'FR-GRP-01 AC-85 (2): R257 holds with tag labels in the footprints (AC-74 (3), AC-75 (1), (6))');
 
   // (5) L1 part (CP-5): `#Účty` renamed to `ÚČTY` (the same tag key, D-2999) keeps every position of Plán d1 (± 0.01).
   const renamed = files({ edit: (f) => { const k = nfc(P.ucty); assert.ok(f[k]?.includes('title: Účty\n'), 'setup: Tags/Účty.md has title: Účty'); f[k] = f[k].replace('title: Účty\n', 'title: ÚČTY\n'); } });

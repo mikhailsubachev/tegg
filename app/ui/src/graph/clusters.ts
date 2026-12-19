@@ -15,6 +15,7 @@ export type ClusterInput = {
   canvas: { width: number; height: number };
   centre: NodeKey | null;
 };
+
 /** Node centres in drawing units (px at 100 %); the centre, when there is one, is at (0, 0). Already scaled up (R278). */
 export type Positions = Map<NodeKey, Point>;
 
@@ -59,7 +60,9 @@ export function clusterInput(model: GraphModel, canvas: Box): ClusterInput {
     const id = a < b ? `${a}\n${b}` : `${b}\n${a}`;
     if (!seen.has(id)) { seen.add(id); edges.push([a, b]); }
   }
-  return { nodes: model.nodes.map((n) => ({ key: n.key, size: n.size })), edges, canvas: { width: canvas.width, height: canvas.height }, centre: model.centre };
+  return {
+    nodes: model.nodes.map((n) => ({ key: n.key, size: n.size })), edges, canvas: { width: canvas.width, height: canvas.height }, centre: model.centre,
+  };
 }
 
 function indexed(input: ClusterInput): { keys: NodeKey[]; net: Net } {
@@ -263,9 +266,14 @@ const CLEAR = 5;
 
 /** The last rounds, which clear the dots still on other notes' lines. */
 const LATE = 10;
+/** About 10 s on the reference Mac; a graph of 1,000 notes in clusters needs a third of it (D-3425). */
+const MOST_WORK = 3e8;
 
+/** The room under the centre's mark for its name, the only one shown at rest (FR-GRP-01 AC-71), px on screen: a name of
+ *  ordinary length, as names are cut at 22 characters. `top`: the ring round the mark. */
+const NAME = { half: 62, height: 21, top: 5 };
 /** One connected group: 40 rounds that move a note, with its one-link notes, where the cost of D-3431 is lower. */
-function* tune(g: Net, from: Point[]): Generator<void, Point[], void> {
+function* tune(g: Net, from: Point[], perPx: number): Generator<void, Point[], void> {
   const { r, edges, at } = g, n = r.length, W = SPACING;
   const p = from.map((q) => ({ x: q.x, y: q.y }));
   if (n < 3) return p;
@@ -278,11 +286,19 @@ function* tune(g: Net, from: Point[]): Generator<void, Point[], void> {
   const seenLine = new Int32Array(edges.length), seenDot = new Int32Array(n);
   const moving = new Uint8Array(n), movingLine = new Uint8Array(edges.length);
   let stamp = 0;
+  /** Dots and lines looked at so far: a tangle without clusters stops early, at the same step every time. */
+  let work = 0;
   /** What a dot touching another note's line costs on top, more in the last rounds, when the picture has settled. */
   let touch = 1.5;
   const near = (s: number) => (s < CLEAR ? W.line * (1 - Math.max(s, -CLEAR) / CLEAR) + (s < 1 ? touch : 0) : 0);
   const gapCost = (angle: number, ideal: number) => { if (angle >= ideal) return 0; const t = 1 - angle / ideal; return W.angle * t * t; };
   const idealAngle = (k: number) => Math.min(0.6, (TURN / k) * 0.8);
+  // the centre's name (NAME), a little larger than `perPx` gives, as the drawing's final size isn't known yet
+  const pin = g.pin, nameHalf = NAME.half * perPx * 1.5 + CLEAR, nameEnd = NAME.height * perPx * 1.5 + CLEAR;
+  const underName = (i: number) => {
+    const x = Math.abs(p[i].x - p[pin].x) - r[i], y = p[i].y - p[pin].y - r[pin] - NAME.top;
+    return x < nameHalf && y > -r[i] - CLEAR && y < nameEnd + r[i];
+  };
   const angles = (i: number, skipMoving: boolean) => {
     const out: number[] = [];
     for (const e of at[i]) { const o = other(edges[e], i); if (!skipMoving || !moving[o]) out.push(Math.atan2(p[o].y - p[i].y, p[o].x - p[i].x)); }
@@ -311,8 +327,10 @@ function* tune(g: Net, from: Point[]): Generator<void, Point[], void> {
     for (const e of own) { const [a, b] = edges[e]; c += (W.length * Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y)) / LINK; }
     for (const i of group) {
       const q = p[i], far = W.want + r[i] + MOST_R;
+      if (pin >= 0 && underName(i)) c += 8;
       for (const cell of dots.box(q.x - far, q.y - far, q.x + far, q.y + far)) {
         const l = dots.in(cell);
+        if (l) work += l.length;
         if (l) for (const j of l) if (!moving[j]) {
           const s = Math.hypot(q.x - p[j].x, q.y - p[j].y) - r[i] - r[j];
           if (s < W.want) { const z = 1 - s / W.want; c += W.gap * z * z; if (s < W.least + 0.5) c += 1 + W.least - s; }
@@ -322,6 +340,7 @@ function* tune(g: Net, from: Point[]): Generator<void, Point[], void> {
       const by = r[i] + CLEAR;
       for (const cell of lines.box(q.x - by, q.y - by, q.x + by, q.y + by)) {
         const l = lines.in(cell);
+        if (l) work += l.length;
         if (l) for (const e of l) if (!movingLine[e] && seenLine[e] !== stamp) {
           seenLine[e] = stamp;
           const [a, b] = edges[e];
@@ -345,6 +364,7 @@ function* tune(g: Net, from: Point[]): Generator<void, Point[], void> {
       const mark = ++stamp;
       for (const cell of lines.along(A, B)) {
         const l = lines.in(cell);
+        if (l) work += l.length;
         if (l) for (const f of l) {
           if (movingLine[f] || seenLine[f] === mark) continue;
           seenLine[f] = mark;
@@ -368,14 +388,14 @@ function* tune(g: Net, from: Point[]): Generator<void, Point[], void> {
     return c;
   };
 
-  for (let round = 0; round < ROUNDS; round++) {
+  for (let round = 0; round < ROUNDS && work < MOST_WORK; round++) {
     const heat = 1 - round / ROUNDS;
     const late = round >= ROUNDS - LATE;
-    if (late) touch = 8;
+    if (late) touch = round >= ROUNDS - 4 ? 30 : 8;
     let moved = false;
     for (let v = 0; v < n; v++) {
       const links = at[v].length;
-      if (v === g.pin || !links) continue;
+      if (v === g.pin || !links || work >= MOST_WORK) continue;
       yield;
       const group = [v];
       // every third round a note goes alone, else with its one-link notes
@@ -529,9 +549,92 @@ export function* finalSteps(input: ClusterInput, quick: Positions): Generator<vo
     const sub = part(g, ids), p = ids.map((i) => quick.get(keys[i]) ?? { x: 0, y: 0 });
     const c = sub.pin >= 0 ? p[sub.pin] : middle(p);
     const k = natural(sub, p);
-    drawn.push(yield* tune(sub, p.map((q) => ({ x: (q.x - c.x) * k, y: (q.y - c.y) * k }))));
+    // px of the drawing per px on screen, about as the final picture will be shown
+    const wide = new Map(p.map((q, i) => [String(i), q])), shown = fitDrawing(wide, new Map(sub.r.map((x, i) => [String(i), 2 * x])), input.canvas).zoom;
+    drawn.push(yield* tune(sub, p.map((q) => ({ x: (q.x - c.x) * k, y: (q.y - c.y) * k })), k / shown));
   }
-  return scaleUp(input, toMap(keys, together(g, groups, drawn, aspect)));
+  let out = scaleUp(input, toMap(keys, together(g, groups, drawn, aspect)));
+  yield;
+  for (let again = 0; again < 10; again++) {
+    const p = keys.map((k) => out.get(k)!);
+    if (!(yield* clearMarks(input, g, p))) break;
+    out = scaleUp(input, toMap(keys, p));
+  }
+  return out;
+}
+/** The least gap the last step leaves between two dots, as between the squares round them (FR-GRP-04 AC-4), and between
+ *  a dot and the centre's name. */
+const TIGHT = 2.5;
+const FEW = 40;
+/** `marks.ts`'s DOT_MIN_SCREEN, which the worker can't import. */
+const LEAST_DOT = 4;
+/** Below this zoom the room for the centre's name stops growing: there it would push the drawing ever wider. */
+const NAME_FROM = 0.4;
+/** Moves each dot that nearly touches another, lies under the centre's name or (when only a FEW are left) on a line, to a free place close by, the one with the
+ *  fewest crossing links. Changes `p`; whether any moved. */
+function* clearMarks(input: ClusterInput, g: Net, p: Point[]): Generator<void, boolean, void> {
+  const { at, edges, pin } = g, n = p.length;
+  const zoom = fitDrawing(new Map(p.map((q, i) => [String(i), q])), new Map(g.r.map((x, i) => [String(i), 2 * x])), input.canvas).zoom;
+  // a dot is never drawn under LEAST_DOT px wide on screen, so far out it is larger than its size (D-3434)
+  const r = g.r.map((x) => Math.max(x, (1.05 * LEAST_DOT) / 2 / zoom)), far = Math.max(zoom, NAME_FROM);
+  const name = pin >= 0 ? NAME : null;
+  const onName = (q: Point, i: number) => {
+    if (!name) return false;
+    const x = Math.abs(q.x - p[pin].x), y = q.y - p[pin].y, m = r[i] + TIGHT;
+    return x < name.half / far + m && y > r[pin] + name.top - m && y < r[pin] + name.top + name.height / far + m;
+  };
+  const clear = (q: Point, i: number, o: Point, j: number) => Math.max(Math.abs(o.x - q.x), Math.abs(o.y - q.y)) >= r[i] + r[j] + TIGHT;
+  const apart = (q: Point, i: number) => p.every((o, j) => j === i || clear(q, i, o, j));
+  const most = 2 * Math.max(...r) + SPACING.least;
+  const order = p.map((_, i) => i).sort((a, b) => p[a].x - p[b].x || a - b);
+  const bad = new Set<number>(), few = new Set<number>();
+  for (let k = 0; k < n; k++) {
+    const i = order[k];
+    if (i !== pin && onName(p[i], i)) bad.add(i);
+    for (let l = k + 1; l < n && p[order[l]].x - p[i].x < most; l++) {
+      const j = order[l];
+      const near = Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y) < r[i] + r[j] + SPACING.least;
+      if (clear(p[i], i, p[j], j)) { if (near) for (const k of [i, j]) if (k !== pin) few.add(k); continue; }
+      bad.add(j === pin || (i !== pin && at[i].length <= at[j].length) ? i : j);
+    }
+  }
+  yield;
+  // gaps under SPACING.least and dots on other notes' lines, when few are left: the dot, or an end of the line
+  for (let i = 0; i < n && few.size <= FEW; i++) for (const [a, b] of edges) {
+    if (a === i || b === i || toSegment(p[i], p[a], p[b]) >= r[i] + 1) continue;
+    for (const k of [i, a, b]) if (k !== pin && at[k].length <= 4) few.add(k);
+  }
+  if (few.size <= FEW) for (const i of few) bad.add(i);
+  yield;
+  /** What a place costs besides its distance: crossing links, dots on lines (its own dot and those its links would meet) and
+   *  gaps under SPACING.least. */
+  const harm = (i: number, q: Point) => {
+    let c = 0;
+    for (const [a, b] of edges) if (a !== i && b !== i && toSegment(q, p[a], p[b]) < r[i] + 1) c += 400;
+    for (const e of at[i]) {
+      const o = other(edges[e], i);
+      for (const [a, b] of edges) if (a !== i && b !== i && a !== o && b !== o && cross(q, p[o], p[a], p[b])) c += 20;
+      for (let j = 0; j < n; j++) if (j !== i && j !== o && toSegment(p[j], q, p[o]) < r[j] + 1) c += 400;
+    }
+    for (let j = 0; j < n; j++) if (j !== i && Math.hypot(p[j].x - q.x, p[j].y - q.y) < r[i] + r[j] + SPACING.least) c += 400;
+    return c;
+  };
+  let moved = false;
+  for (const i of [...bad].sort((a, b) => a - b)) {
+    const fine = !onName(p[i], i) && apart(p[i], i);
+    let best: Point | null = null, least = fine ? harm(i, p[i]) : Infinity, found = Infinity;
+    if (fine && least < 200) continue;
+    for (let d = 4; d <= 600 && d < least && d <= found + 200; d += 4) { yield; for (let k = 0; k < 24; k++) {
+      const a = ((k + d * 0.1) * TURN) / 24, q = { x: p[i].x + Math.cos(a) * d, y: p[i].y + Math.sin(a) * d };
+      if (onName(q, i) || !apart(q, i)) continue;
+      found = Math.min(found, d);
+      const cost = d + harm(i, q);
+      if (cost < least) { least = cost; best = q; }
+    } }
+    if (best) { p[i] = best; moved = true; }
+    yield;
+  }
+  return moved;
 }
 /** The spacing's lengths are px before R278's scaling up: a scaled drawing goes back to about its links' wanted length. */
 function natural(g: Net, p: Point[]): number {

@@ -7,6 +7,7 @@ import { afterEach, test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { GraphNodeDto, GraphResultDto } from '../ui/src/graph/types';
 import { PLAN, RELATION_NAMES, node, scenario } from './graph-data';
+import { CENTRE_DOT, wantedDot } from './graph-clusters-data';
 
 type Mod = Record<string, any>;
 async function load(path: string): Promise<Mod | null> {
@@ -53,14 +54,21 @@ test('fr_grp_07_ac2_three_steps_by_vault_degree_steps', async () => {
     ['small', 'small', 'small', 'medium', 'medium', 'medium', 'medium', 'large', 'large', 'large'], 'small 0–4, medium 5–19, large ≥ 20 (D-975)');
   const r = scenario('plan-d2');
   const mod = m.buildModel(r, { sizeByLinks: true });
-  const steps = Object.fromEntries((mod.nodes as any[]).map((n) => [n.sortKey, [n.step, n.size]]));
+  const steps = Object.fromEntries((mod.nodes as any[]).map((n) => [n.sortKey, [n.step, n.size, n.node.degree]]));
   assert.equal(Object.keys(steps).length, 21, 'every node');
   for (const [k, v] of Object.entries(steps)) {
-    // Slice GR-1 (R242, D-2851): sizes from marks.ts; 21 drawn nodes are dots (16 / 14 / 10; a pill's box is its own).
-    const want = k === PLAN.normalize('NFC') ? ['centre', 16]
-      : ['Projekty/Rozpočet 2027.md', 'Schůzky/Zápis z porady.md'].includes(k) ? ['medium', 14] : ['small', 10];
-    assert.deepEqual(v, want, `${k}`);
+    // Slice GC (R279, D-3434): the steps stay; 21 drawn nodes are dots, sized 10 + 8 · √(min(degree, 20) / 20) by the
+    // vault-wide degree, the centre 16 px.
+    const [step, size, degree] = v as [string, number, number];
+    const want = k === PLAN.normalize('NFC') ? 'centre' : ['Projekty/Rozpočet 2027.md', 'Schůzky/Zápis z porady.md'].includes(k) ? 'medium' : 'small';
+    const px = want === 'centre' ? CENTRE_DOT : wantedDot(degree);
+    assert.equal(step, want, `${k}: step ${want}`);
+    assert.ok(Math.abs(size - px) <= 1e-6, `${k}: a ${px.toFixed(3)} px dot for ${degree} links (got ${size})`);
   }
+  // Three steps stay for tiles (Plán at depth 1): 38, 28 and 32 px.
+  const tiles = m.buildModel(scenario('plan-d1'), { sizeByLinks: true }).nodes as any[];
+  assert.deepEqual(tiles.map((n) => [n.sortKey, n.mode, n.step, n.size]),
+    tiles.map((n) => [n.sortKey, 'tile', ...(n.sortKey === PLAN.normalize('NFC') ? ['centre', 38] : n.node.degree >= 20 ? ['large', 36] : n.node.degree >= 5 ? ['medium', 32] : ['small', 28])]), 'tiles keep the three steps');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-18

@@ -1,18 +1,16 @@
-// Slice GS, L5 (WebKit + fake core): dots take room for their mark only and a shown name stays inside the canvas
-// (docs/acceptance/graph-spread.md R276; FR-GRP-01 AC-90 (5) in the side panel at 288 px, FR-GRP-05 AC-21 (2) and (3));
-// docs/contracts/v1-graph.md §26.2 (`fillOnScreen` counts the marks and the shown labels only), §26.4 (each label's
-// contents in an inner `<g data-label-shift="">`, `data-label-above="true"` on a label drawn above its mark). The phone's
-// parts (AC-90 (5) at 360 × 800, AC-21 (4)) are in phone_graph_gs.ac.test.ts (the L5p projects). D-1164's rule:
+// Slice GS, L5 (WebKit + fake core): a shown name stays inside the canvas (docs/acceptance/graph-spread.md R276;
+// FR-GRP-05 AC-21 (2) and (3)); docs/contracts/v1-graph.md §26.4 (each label's contents in an inner
+// `<g data-label-shift="">`, `data-label-above="true"` on a label drawn above its mark). The phone's part (AC-21 (4)) is
+// in phone_graph_gs.ac.test.ts (the L5p projects). FR-GRP-01 AC-90's test went with slice GC (D-3440). D-1164's rule:
 // `preview.mode = click` stored. Written from the criteria and the contract only (D-61); every lookup goes through
 // `must`/`seen`/`eventually` and node:assert (TS-I1).
 //
-// Readings: "the canvas" is the canvas `svg[role="group"]`'s box on screen (§26.4); the capped room on screen is R257's,
-// from the `[data-graph-canvas]` box less the panel's 12 px margin (as graph_gp_layout's AC-69 check); a label's box is its
-// text's box (`graphLabels`).
+// Readings: "the canvas" is the canvas `svg[role="group"]`'s box on screen (§26.4); a label's box is its text's box
+// (`graphLabels`).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  P, canvasSvg, eventually, fillOnScreen, graphLabels, graphVault, labelOf, layoutPoints, must, nfc, nodeOf, openGraph, screenBoxes, sleep, waitDrawn,
+  P, canvasSvg, eventually, graphLabels, graphVault, labelOf, layoutPoints, must, nfc, nodeOf, openGraph, screenBoxes, sleep, waitDrawn,
   type ScreenBox, type Scope,
 } from './graph-helpers';
 import { graphPanel, openPanel } from './graph-panel-helpers';
@@ -21,17 +19,8 @@ import { nextFrame } from './graph-labels-helpers';
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: { width: 1440, height: 980 } });
 
 const FX = { previewMode: 'click' as const };
-const UZEL = 'Pages/Hub/Uzel 01-a.md';
 const EDGE = 4; // LABEL_EDGE (D-3404)
 
-/** R257's capped room on screen: the canvas less `m`, centred, the longer side cut to 1.4 × the shorter; below a 260 px
- *  canvas the room's height tall and that ÷ 1.4 wide. */
-function cappedOnScreen(c: ScreenBox, m: number): ScreenBox {
-  const W = c.r - c.l - 2 * m, H = c.b - c.t - 2 * m, cx = (c.l + c.r) / 2, cy = (c.t + c.b) / 2;
-  let w = W, h = H;
-  if (c.r - c.l < 260) w = H / 1.4; else if (W > 1.4 * H) w = 1.4 * H; else if (H > 1.4 * W) h = 1.4 * W;
-  return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
-}
 /** The canvas `svg`'s box on screen. */
 async function svgBox(page: Page, at?: Scope): Promise<ScreenBox> {
   const b = await (await must(canvasSvg(page, at), 'the canvas svg')).first().boundingBox();
@@ -40,35 +29,13 @@ async function svgBox(page: Page, at?: Scope): Promise<ScreenBox> {
 }
 const fmt = (x: ScreenBox | null | undefined) => (x ? `{l ${x.l.toFixed(1)}, t ${x.t.toFixed(1)}, r ${x.r.toFixed(1)}, b ${x.b.toFixed(1)}}` : 'null');
 
-// ================================================================================================ FR-GRP-01 AC-90 (5)
-
-test('fr_grp_01_ac90_dots_take_room_for_their_mark_only', async ({ browser }) => {
-  test.setTimeout(120_000);
-  const bad: string[] = [];
-  // The side panel at 288 px: Uzel 01-a at depth 1 (17 dots) and Rozcestník at depth 1 (41), at the first paint.
-  for (const [centre, n] of [[UZEL, 17], [P.rozcestnik, 41]] as const) {
-    const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-    await openPanel(p, centre, { ...FX, vault: graphVault({ hub: true }), panel: { depth: 1 }, width: 288 });
-    const at = graphPanel(p);
-    await waitDrawn(p, n, 8000, at);
-    await sleep(300);
-    const f = await fillOnScreen(p, 12, at);
-    if (!f.canvas || !f.union) { bad.push(`${centre}: the canvas and the drawing`); await p.close(); continue; }
-    const cap = cappedOnScreen(f.canvas, 12), u = f.union;
-    const w = (u.r - u.l) / (cap.r - cap.l), h = (u.b - u.t) / (cap.b - cap.t);
-    if (!(w >= 0.8 && h >= 0.8)) bad.push(`panel 288, ${centre} d1: the marks and shown labels cover ≥ 80 % of the capped room both ways (${w.toFixed(3)} × ${h.toFixed(3)}, union ${fmt(u)}, capped ${fmt(cap)}, canvas ${fmt(f.canvas)})`);
-    await p.close();
-  }
-  assert.deepEqual(bad, [], 'R276 Fill in the side panel at 288 px (FR-GRP-01 AC-90 (5))');
-});
-
 // ================================================================================================ FR-GRP-05 AC-21 (2), (3)
 
 test('fr_grp_05_ac21_shown_names_stay_inside_the_canvas', async ({ page }) => {
   test.setTimeout(120_000);
   // (2) The side panel at 288 px, Rozcestník at depth 1 (41 dots), click mode: the leftmost and the rightmost dot as
-  // laid out; then the lowest dot after a pan of the empty canvas puts its mark 12 px above the canvas's bottom (the
-  // drawing sits mid-height in R257's capped room, D-3403, so as laid out no name meets the bottom).
+  // laid out; then the lowest dot after a pan of the empty canvas puts its mark 12 px above the canvas's bottom
+  // (as laid out no name meets the bottom).
   await openPanel(page, P.rozcestnik, { ...FX, vault: graphVault({ hub: true }), panel: { depth: 1 }, width: 288 });
   const at = graphPanel(page);
   await waitDrawn(page, 41, 8000, at);

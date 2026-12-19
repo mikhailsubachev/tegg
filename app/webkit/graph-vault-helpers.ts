@@ -1,7 +1,7 @@
 // Slice VG (docs/acceptance/graph-vault.md R271…R275; docs/contracts/v1-graph.md §24): probes of the vault graph on the
 // Mac (route `graph`) for the L5 tests. Built on graph-helpers.ts; the vault graph's own locators (its canvas is the
 // `group` `Graph of the vault: …`, its page `[data-graph-page][data-graph-scope="vault"]`), the fake core's
-// `graph_vault` calls and answers, and the app's own `buildModel` + `layoutOnArea` run in the page (EXPOSED modules).
+// `graph_vault` calls and answers. The app's own layout in the page is `sharedLayout` (graph-clusters-helpers.ts).
 // No AC assertions here except `must`-based lookups (TS-I1).
 import type { Locator, Page } from '@playwright/test';
 import assert from 'node:assert/strict';
@@ -69,26 +69,6 @@ export async function lastVaultResult(core: FakeCoreHandle): Promise<unknown> {
   const c = [...(await callsOf(core, 'graph_vault'))].reverse().find((x) => x.ok);
   assert.ok(c && (c.result as any)?.nodes, 'the fake core answered graph_vault');
   return c!.result;
-}
-/** The app's `layoutOnArea(buildModel(result, { sizeByLinks, scale: 'full' }), size, undefined, { scale: 'full' })` in
- *  the page (§24.4), mapped to page keys, the canvas's centre at (0, 0) as `layoutPoints`. */
-export async function vaultLayoutInPage(page: Page, result: unknown, size: { width: number; height: number }, sizeByLinks = true): Promise<{ positions: Record<string, { x: number; y: number }>; error: string | null }> {
-  return page.evaluate(async ({ result, size, sizeByLinks }) => {
-    try {
-      const gm = await import('/src/graph/graphModel.ts' as string);
-      const lay = await import('/src/graph/layout.ts' as string);
-      const vm = gm.buildModel(result, { sizeByLinks, scale: 'full' });
-      const out = lay.layoutOnArea(vm, size, undefined, { scale: 'full' });
-      const positions: Record<string, { x: number; y: number }> = {};
-      for (const n of vm.nodes as any[]) {
-        const p = (out.positions as Map<string, { x: number; y: number }>).get(n.key);
-        if (p) positions[(n.node.tagKey ? `tag:${n.node.tagKey}` : n.node.path).normalize('NFC')] = { x: p.x - size.width / 2, y: p.y - size.height / 2 };
-      }
-      return { positions, error: null };
-    } catch (e) {
-      return { positions: {}, error: String((e as Error)?.message ?? e) };
-    }
-  }, { result, size, sizeByLinks });
 }
 /** The stored `graph.<which>` of the graph vault in the fake's ui-state. */
 export async function storedGraph(core: FakeCoreHandle, which: 'vault' | 'full' | 'panel'): Promise<unknown> {

@@ -164,7 +164,7 @@ export function GraphPage(p: GraphPageProps) {
   const model = useMemo(() => (result ? buildModel(result, { sizeByLinks }) : null), [result, sizeByLinks]);
   /** §20.4.5: the first-paint camera, the centre at the canvas's centre (R254's 24 px margin; zoom 1 for a fresh layout). */
   const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View =>
-    fitted({ zoom: panelFit(abs, fitBoxes(m, s, (n) => nodeBox(n)), s, ROOM_MARGIN.full), panX: 0, panY: 0 });
+    fitted({ zoom: panelFit(abs, fitBoxes(m, (n) => nodeBox(n)), s, ROOM_MARGIN.full), panX: 0, panY: 0 });
   const viewNow = useRef(view);
   viewNow.current = view;
   /** Slice GC (§27.5): the drawing of more than 14 nodes; `placed` keeps its picture as the others'. */

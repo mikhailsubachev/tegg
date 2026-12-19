@@ -16,7 +16,8 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { assertZeroWrites, controls, fileStateOf, isChromium, FRAME, SMALL, systemBack, type PhoneHandle } from './phone-helpers';
-import { closestGap, markBoxes } from './graph-helpers';
+import { closestGap, lastGraphResult, markBoxes } from './graph-helpers';
+import { movedNodes, sharedLayout } from './graph-clusters-helpers';
 import {
   banner, callCount, callIndex, camera, canvasBox, centreOf, doubleTap, drag, emptyPage, emptyPoint, eventually, filtersButton, filtersSheet,
   layoutPositions, markRect, markRects, must, nfc, nodeKeys, openPhoneGraph, P, HUB, pinchAt, pressAt, presetButton, previewSheet, routeIs,
@@ -210,12 +211,20 @@ async function compareLayout(page: Page, core: PhoneHandle, what: string) {
 
 test('fr_grp_01_ac64_mac_layout_at_phone_size', async ({ browser }) => {
   test.setTimeout(120_000);
+  // Slice GC (D-3430; AC-Test-Change approved by the owner): above 14 nodes the positions are the one shared layout's.
   for (const [path, depth, n, hub] of [[P.plan, 1, 10, false], [P.plan, 2, 21, false], [HUB.rozcestnik, 2, 161, true]] as const) {
     const page = await browser.newPage();
     const core = await openPhoneGraph(page, path, { hub, graph: depth === 2 ? { depth: 2 } : undefined });
     await waitNodes(page, n, 8000);
     await sleep(300);
-    await compareLayout(page, core, `${path} d${depth}`);
+    if (n <= 14) await compareLayout(page, core, `${path} d${depth}`);
+    else {
+      const size = (await camera(page))!;
+      assert.ok(size.width && size.height, 'graphCamera() gives the canvas size');
+      const want = await sharedLayout(page, await lastGraphResult(core as never), { width: size.width!, height: size.height! });
+      assert.deepEqual([want.error, Object.keys(want.final).length], [null, n], `${path} d${depth}: the shared layout runs in the page`);
+      assert.deepEqual(movedNodes(want.final, await layoutPositions(page), 0.01), [], `${path} d${depth}: every node where the shared layout puts it (± 0.01 px)`);
+    }
     // the first paint: every mark inside the canvas with 24 px, at most 100 %
     const cam = (await camera(page))!;
     assert.ok(cam.zoom <= 1 + 1e-9, `${path} d${depth}: the first paint is at most 100 % (${cam.zoom})`);

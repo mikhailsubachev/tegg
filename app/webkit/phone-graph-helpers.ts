@@ -344,6 +344,8 @@ export async function sheetShows(page: Page, title: string, ms = 3000): Promise<
 }
 /** Taps the centre of node `k`'s mark (or `offset` from it). */
 export async function tapNode(page: Page, k: string, offset: Pt = { x: 0, y: 0 }) {
+  // slice GC: the graph's final picture first, as its dots glide there
+  await eventually(() => canvasBox(page).locator('[data-graph-state="settled"]').count(), (c) => c > 0, 20_000);
   const c = centreOf(await markRect(page, k));
   await tapAt(page, c.x + offset.x, c.y + offset.y);
 }

@@ -1,5 +1,5 @@
-// Slice G1, L1: the layout (app/ui/src/graph/layout.ts with the real d3-force; docs/contracts/v1-graph.md §4; ADR 0004,
-// D-913): FR-GRP-01 AC-19 (seeded, the centre pinned at the canvas centre, at rest, the same positions on every run),
+// Slice G1, L1: the layout (app/ui/src/graph/layout.ts with the real d3-force up to 14 drawn nodes, since slice GC
+// app/ui/src/graph/clusters.ts above; docs/contracts/v1-graph.md §4, §27; ADR 0004, D-913): FR-GRP-01 AC-19 (seeded, the centre pinned at the canvas centre, at rest, the same positions on every run),
 // AC-20 (with `previous`, surviving nodes keep their positions and a new node starts next to its kept neighbour; slice
 // GR-1: above 14 nodes, the ring up to 14),
 // AC-13 (a renamed node keeps its place: keys are objectIds), and NFR-PERF-11 AC-2 (the layout time alone for a
@@ -9,6 +9,8 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import type { GraphResultDto } from '../ui/src/graph/types';
 import { PLAN, hubLike, node, scenario } from './graph-data';
+import { dist } from './graph-clusters-data';
+import { call, closePairs, inputOf, lay as clusterLay, load as loadGc, positionsOf, samePositions } from './graph-clusters-run';
 
 type Mod = Record<string, any>;
 type Pt = { x: number; y: number };
@@ -39,10 +41,11 @@ async function place(r: GraphResultDto, previous?: Map<string, Pt>): Promise<{ p
 const close = (a: Pt | undefined, b: Pt | undefined, tol: number) => !!a && !!b && Math.abs(a.x - b.x) <= tol && Math.abs(a.y - b.y) <= tol;
 
 test('fr_grp_01_ac19_seeded_layout_centre_pinned_at_rest_positions', async () => {
-  const r = scenario('plan-d2');
+  // Up to 14 drawn nodes (Plán at depth 1): the centre at the canvas's centre.
+  const r = scenario('plan-d1');
   const { pos: a, model } = await place(r);
-  const { pos: b } = await place(scenario('plan-d2'));
-  assert.equal(a.size, 21, 'a position for every node');
+  const { pos: b } = await place(scenario('plan-d1'));
+  assert.equal(a.size, 10, 'a position for every node');
   const c = a.get(keyOf(model, r, PLAN));
   assert.ok(close(c, { x: 410, y: 320 }, 0.5), `the centre at the canvas centre (410, 320): ${JSON.stringify(c)}`);
   for (const [k, p] of a) {
@@ -55,6 +58,20 @@ test('fr_grp_01_ac19_seeded_layout_centre_pinned_at_rest_positions', async () =>
   }
   const { pos: again } = await place(r, a);
   for (const [k, p] of a) assert.ok(close(p, again.get(k), 0.01), `${k}: at rest (laid out again from its own positions, nothing moves)`);
+
+  // Slice GC (D-3425, D-3432): above 14 (Plán at depth 2) the shared layout's final picture. The centre is pinned at the
+  // drawing's origin; on the canvas the whole drawing is centred, not the centre note (FR-GRP-01 AC-98).
+  const input = await inputOf(scenario('plan-d2'), SIZE, 'full', false);
+  const one = await clusterLay('Plán d2', input), two = await clusterLay('Plán d2 again', await inputOf(scenario('plan-d2'), SIZE, 'full', false));
+  assert.equal(one.final.size, 21, 'a position for every node (depth 2)');
+  for (const [what, pos, other] of [['quick', one.quick, two.quick], ['final', one.final, two.final]] as const) {
+    assert.ok(close(pos.get(input.centre!), { x: 0, y: 0 }, 0.5), `${what}: the centre at the drawing's origin: ${JSON.stringify(pos.get(input.centre!))}`);
+    for (const [k, p] of pos) assert.ok(close(p, other.get(k), 0.01), `${what}: ${k}: the same position on a second run (${JSON.stringify(p)} / ${JSON.stringify(other.get(k))})`);
+    const at = [...pos.values()];
+    for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) assert.ok(dist(at[i], at[j]) > 1, `${what}: no two nodes at the same place`);
+  }
+  const c27 = await loadGc('clusters', ['placeNew']);
+  samePositions('at rest (placed again from its own final positions, nothing moves)', call('placeNew', () => c27.placeNew(input, one.final)), one.final);
 });
 
 test('fr_grp_01_ac20_live_updates_within_two_seconds_layout_keeps_positions', async () => {
@@ -83,15 +100,22 @@ test('fr_grp_01_ac20_live_updates_within_two_seconds_layout_keeps_positions', as
   assert.ok(fr.slots.includes(model.nodeKey(osamela)), 'Osamělá has a ring slot');
   assert.ok(close(c, { x: SIZE.width / 2, y: SIZE.height / 2 }, 0.5), `the centre stays at the canvas's centre (${JSON.stringify(c)})`);
   for (const k of [...ring, model.nodeKey(osamela) as string]) assert.ok(close(after.get(k), fresh.positions.get(k), 1), `${k} on the ring of 10 at a fresh layout's place (± 1 px): ${JSON.stringify(after.get(k))} vs ${JSON.stringify(fresh.positions.get(k))}`);
+  // Slice GC (D-3423, §27.6): above 14 the new node is placed on the final picture by `placeNew`.
   const d2 = scenario('plan-d2');
-  const { pos: before2 } = await place(d2);
+  const c27 = await loadGc('clusters', ['placeNew', 'LINK_MAX']);
+  const { final: before2 } = await clusterLay('Plán d2', await inputOf(d2, SIZE, 'full', false));
   assert.equal(before2.size, 21, 'positions for depth 2 (above 14)');
-  const { pos: after2 } = await place(grow(d2), before2);
+  const grown = await inputOf(grow(d2), SIZE, 'full', false);
+  const after2 = call('placeNew', () => c27.placeNew(grown, before2) as Map<string, Pt>);
+  positionsOf('placeNew', grown, after2);
   for (const [k, p] of before2) assert.ok(close(p, after2.get(k), 0.5), `${k} keeps its position (± 0.5 px) above 14 nodes`);
   const o = after2.get(model.nodeKey(osamela)), c2 = after2.get(model.nodeKey(plan));
-  // GR-1 build point BP-3: G1's 100 px is below §19.4.3's link distance (140) above 14 nodes; the new node settles by
-  // its neighbour within 1.5 link distances (owner to confirm).
-  assert.ok(o && c2 && Math.hypot(o.x - c2.x, o.y - c2.y) <= 210, `Osamělá settles within 210 px of Plán: ${JSON.stringify(o)} / ${JSON.stringify(c2)}`);
+  // GR-1 build point BP-3 (the new node settles by its neighbour within 1.5 link distances; 210 px with the old 140 px
+  // link): the link length is now at most LINK_MAX on average (D-3435).
+  const near = 1.5 * c27.LINK_MAX;
+  assert.ok(near <= 210, `setup: 1.5 × LINK_MAX is no looser than the old 210 px (${near})`);
+  assert.ok(o && c2 && dist(o, c2) <= near, `Osamělá settles within ${near} px of Plán: ${JSON.stringify(o)} / ${JSON.stringify(c2)}`);
+  assert.deepEqual(closePairs(after2, new Map(grown.nodes.map((n) => [n.key, n.size])), 2), [], 'no two marks closer than 2 px after the update');
 });
 
 test('fr_grp_01_ac13_route_and_labels_follow_renames_layout_keeps_the_place', async () => {
@@ -112,16 +136,19 @@ test('fr_grp_01_ac13_route_and_labels_follow_renames_layout_keeps_the_place', as
 });
 
 test('nfr_perf_11_ac2_query_and_layout_reported', async () => {
-  const r = hubLike();
-  const times: number[] = [];
+  // Slice GC (D-3425): the quick part and the final pass of the shared layout, reported apart.
+  const input = await inputOf(hubLike(), SIZE, 'full', false);
+  const c27 = await loadGc('clusters', ['quickLayout', 'finalLayout']);
+  const quick: number[] = [], pass: number[] = [];
   let size = 0;
   for (let i = 0; i < 20; i++) {
     const t0 = performance.now();
-    const { pos } = await place(r);
-    times.push(performance.now() - t0);
-    size = pos.size;
+    const q = call('quickLayout', () => c27.quickLayout(input) as Map<string, Pt>);
+    const t1 = performance.now();
+    size = call('finalLayout', () => c27.finalLayout(input, q) as Map<string, Pt>).size;
+    quick.push(t1 - t0); pass.push(performance.now() - t1);
   }
-  times.sort((a, b) => a - b);
-  console.log(`NFR-PERF-11 AC-2: layout alone, 150 nodes / 149 edges (the hub's Rozcestník at depth 2), p95 ${times[Math.ceil(0.95 * times.length) - 1].toFixed(1)} ms of 20 runs (reported)`);
+  const p95 = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.ceil(0.95 * xs.length) - 1].toFixed(1);
+  console.log(`NFR-PERF-11 AC-2: layout alone, 150 nodes / 149 edges (the hub's Rozcestník at depth 2), quick part p95 ${p95(quick)} ms, final pass p95 ${p95(pass)} ms of 20 runs (reported)`);
   assert.equal(size, 150, 'the layout placed all 150 nodes');
-});
+}, 120_000);

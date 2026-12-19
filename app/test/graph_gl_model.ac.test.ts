@@ -1,29 +1,29 @@
 // Slice GL, L1 / L2: the graph's layout (docs/acceptance/graph.md part six, R257…R259; docs/contracts/v1-graph.md §21.2…
-// §21.8): `graph/room.ts` (ringMin, the box gap, the capped room, the natural radius, the caps and the aspect limit) and
+// §21.8): `graph/room.ts` (ringMin, the box gap, the natural radius, the caps and the aspect limit) and
 // `graph/layout.ts` (the heavy rule, the force configuration, `layoutWithInfo` with the real d3-force) on the graph
 // fixture, the hub and Třicítka (make-hub.mjs, part five), the overlay tests/fixtures/vaults/graph-hubs and its runtime
-// sets Souhvězdí and Přístav, hand-built models (`Střed`, `Bod číslo NN`, the quota and tie tables), and the 0.13.1
-// golden file tests/fixtures/vaults/graph-hubs/expected/layout-0131.json. Written from the ACs and the contract only
-// (D-61). Modules load inside the tests and a thrown error is an assertion failure (TS-I1).
+// sets Souhvězdí and Přístav, and hand-built models (`Střed`, `Bod číslo NN`, the quota and tie tables). Since slice GC
+// (D-3423, D-3440) this is the layout up to 14 drawn nodes; above, the cases here use `graph/clusters.ts` (§27). Written
+// from the ACs and the contract only (D-61). Modules load inside the tests and a thrown error is an assertion failure
+// (TS-I1).
 //
 // Canvas sizes (L1, R259): the full view 900 × 640 (W × 640), the tall panel 372 × 1,250, the panel at 240, 288 and
 // 480 px 212 × 600, 260 × 600 and 452 × 600, the phone 412 × 915, 360 × 800 and 915 × 412 (the phone passes the full
 // view's options, D-2947). Labels are measured at 0.55 em per UTF-16 unit (no DOM, D-2938 BP-21): every rule is
 // evaluated with that measure, and no radius is compared with another layer's.
 //
-// Positions are canvas coordinates, the centre at (W/2, H/2) (§21.4.5). The oracles here (ringMin, the room, the capped
-// room, the caps, the box gap, the heavy rule, the slot order) are written from R257…R259, not taken from the module.
+// Positions are canvas coordinates, the centre at (W/2, H/2) (§21.4.5). The oracles here (ringMin, the room, the caps, the
+// box gap, the heavy rule, the slot order) are written from R257…R259, not taken from the module.
 //
 // Seeds (TS-L2): a fixed seed plus one random seed per run (`QA_SEED` when set, else the clock), printed as `seed = N`;
 // `QA_PROPERTY_SCALE` ≥ 100 runs 1,000 cases per property.
 import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import fc from 'fast-check';
 import type { GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto } from '../ui/src/graph/types';
-import { BIN, PLAN, REPO, graphFiles, hubsFiles, pristavFiles, souhvezdiFiles } from './graph-data';
+import { BIN, PLAN, graphFiles, hubsFiles, pristavFiles, souhvezdiFiles } from './graph-data';
 import { hubFiles } from '../../tests/fixtures/vaults/graph/make-hub.mjs';
+import { closePairs, drawnMarks, inputOf, lay as clusterLay, samePositions } from './graph-clusters-run';
 
 type Mod = Record<string, any>;
 type Pt = { x: number; y: number };
@@ -51,8 +51,6 @@ function holds(seed: number, run: () => void) {
 const room = async (n: string[] = []) => has(await load('../ui/src/graph/room.ts', 'ui/src/graph/room.ts'), n, 'graph/room.ts');
 const glayout = async (n: string[] = []) => has(await load('../ui/src/graph/layout.ts', 'ui/src/graph/layout.ts'), n, 'graph/layout.ts');
 const gmodel = async () => load('../ui/src/graph/graphModel.ts', 'ui/src/graph/graphModel.ts');
-const glabels = async () => load('../ui/src/graph/labels.ts', 'ui/src/graph/labels.ts');
-const gmarks = async () => load('../ui/src/graph/marks.ts', 'ui/src/graph/marks.ts');
 const fakeGraph = async () => load('../ui/test/fake-graph.ts', 'ui/test/fake-graph.ts');
 
 const FIXED_SEED = 20261211;
@@ -92,19 +90,17 @@ const P = {
   souhvezdi: 'Pages/Souhvězdí/Souhvězdí.md', pristav: 'Pages/Přístav/Přístav.md', kotva: 'Pages/Přístav/Kotva.md', majak: 'Pages/Přístav/Maják.md',
 };
 const D = (name: string) => `Pages/Domácnost/${name}.md`;
-const HUBS = ['Zahrada', 'Dílna', 'Knihovna', 'Kuchyně', 'Garáž'];
-const LEAVES: Record<string, number> = { Zahrada: 8, Dílna: 7, Knihovna: 9, Kuchyně: 6, Garáž: 6 };
 const nfc = (s: string) => s.normalize('NFC');
 const nodeIdKey = (id: { path: string } | { tag: string }) => ('path' in id ? id.path.normalize('NFC') : `tag:${id.tag.normalize('NFC')}`);
 
-/** Třicítka (graph.md part five "Fixtures"), as part five's L1 tests and the golden generator write it. */
+/** Třicítka (graph.md part five "Fixtures"), as part five's L1 tests write it. */
 function tricitka(files: Record<string, string>) {
   const title = (n: number) => `Body porady o plánu ${String(n).padStart(2, '0')}`;
   files[nfc('Pages/Třicítka/Třicítka.md')] = `---\ntype: page\ntitle: Třicítka\n---\nBody porady: ${Array.from({ length: 29 }, (_, i) => `[[${title(i + 1)}]]`).join(' ')}\n`;
   for (let n = 1; n <= 29; n++) files[nfc(`Pages/Třicítka/${title(n)}.md`)] = `---\ntype: page\ntitle: ${title(n)}\n---\nBod ${n}.\n`;
 }
 let BASE: Record<string, string> | null = null;
-/** The golden generator's vault (§21.8): graph/ with the hub and Třicítka. */
+/** graph/ with the hub and Třicítka. */
 function base(): Record<string, string> {
   if (!BASE) { BASE = { ...graphFiles(), ...hubFiles() }; tricitka(BASE); }
   return BASE;
@@ -165,19 +161,8 @@ async function place(r: GraphResultDto, view: View, previous?: Map<string, Pt>, 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const ringMinOf = (s: Size) => clamp(0.25 * Math.min(s.width, s.height), 90, 140);
 const roomR = (v: View): R => ({ l: v.margin, t: v.margin, r: v.size.width - v.margin, b: v.size.height - v.margin });
-/** R257's capped room (canvas coordinates); below a 260 px canvas the room's height tall, that ÷ 1.4 wide (AP-2331). */
-function cappedR(v: View): R {
-  const rr = roomR(v);
-  const W = rr.r - rr.l, H = rr.b - rr.t, cx = (rr.l + rr.r) / 2, cy = (rr.t + rr.b) / 2;
-  let w = W, h = H;
-  if (v.size.width < 260) { h = H; w = H / 1.4; } else if (W > 1.4 * H) w = 1.4 * H; else if (H > 1.4 * W) h = 1.4 * W;
-  return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
-}
 const gapOf = (a: R, b: R) => Math.max(b.l - a.r, a.l - b.r, b.t - a.b, a.t - b.b);
-const hit = (a: R, b: R) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b;
-const empty = (x: R) => x.r - x.l <= 0 || x.b - x.t <= 0;
 const inside = (x: R, c: R, tol = 0.5) => x.l >= c.l - tol && x.t >= c.t - tol && x.r <= c.r + tol && x.b <= c.b + tol;
-const union = (bs: R[]): R => ({ l: Math.min(...bs.map((b) => b.l)), t: Math.min(...bs.map((b) => b.t)), r: Math.max(...bs.map((b) => b.r)), b: Math.max(...bs.map((b) => b.b)) });
 const theta = (k: number, n: number) => ((-90 + (k * 360) / n) * Math.PI) / 180;
 const deg = (rad: number) => (rad * 180) / Math.PI;
 const near = (a: Pt | undefined, b: Pt | undefined, tol: number) => !!a && !!b && Math.abs(a.x - b.x) <= tol && Math.abs(a.y - b.y) <= tol;
@@ -241,27 +226,17 @@ async function ringGaps(ring: F[], centre: F, rx: number, ry: number): Promise<{
   }
   return { adjacent, centre: toCentre };
 }
-/** The boxes R257's Fill row measures: every mark and every shown label (ranks from `labelRanks`, the centre always).
- *  Slice GS (R276, D-3401, D-3378 reversed; AC-Test-Change approved by the owner): only R270's candidates at rest
- *  (`labelCandidates`, nothing selected or pointed: in dot mode the centre alone) go to `labelPlan`, as `GraphCanvas`
- *  does (v1-graph.md §25.2); `foot` is the layout's footprint (`lf`). */
-async function shownBoxes(p: Placed): Promise<{ marks: Map<string, R>; labels: Map<string, R>; shown: Set<string>; foot: Map<string, R> }> {
-  const rm = await room(['markRect', 'labelRect', 'footRect']);
-  const lb = await glabels();
-  const marks = new Map<string, R>(), labels = new Map<string, R>(), foot = new Map<string, R>();
+/** Every mark's box, and every layout footprint (`lf`: R276). */
+async function boxesOf(p: Placed): Promise<{ marks: Map<string, R>; foot: Map<string, R> }> {
+  const rm = await room(['markRect', 'footRect']);
+  const marks = new Map<string, R>(), foot = new Map<string, R>();
   for (const n of p.vm.nodes) {
     const at = p.pos.get(n.key);
     assert.ok(at, `${p.view.name}: ${n.key} has a position`);
-    const f = p.fp(n.key);
-    marks.set(n.key, rm.markRect(at, f) as R);
-    labels.set(n.key, rm.labelRect(at, f) as R);
+    marks.set(n.key, rm.markRect(at, p.fp(n.key)) as R);
     foot.set(n.key, rm.footRect(at, p.lf(n.key)) as R);
   }
-  const ranks = call('labelRanks', () => lb.labelRanks({ model: p.vm, centre: p.vm.centre, selected: null, hovered: null, order: lb.tieOrder }) as Map<string, number>);
-  const cand = call('labelCandidates', () => lb.labelCandidates(p.vm, { centre: p.vm.centre, selected: null, pointed: null }) as Set<string> | null);
-  const items = [...ranks.entries()].filter(([k]) => !empty(labels.get(k)!) && (cand === null || cand.has(k))).map(([key, rank]) => ({ key, rank, box: { left: labels.get(key)!.l, top: labels.get(key)!.t, right: labels.get(key)!.r, bottom: labels.get(key)!.b } }));
-  const shown = call('labelPlan', () => lb.labelPlan(items, p.vm.centre ? [p.vm.centre] : []) as Set<string>);
-  return { marks, labels, shown, foot };
+  return { marks, foot };
 }
 /** Least-squares rx, ry for the slots around the centre (AC-70's fit, D-2936 RT-9) and the worst distance. */
 function ringFit(pos: Map<string, Pt>, c: Pt, slots: string[]) {
@@ -335,7 +310,7 @@ async function ringProblems(name: string, p: Placed): Promise<string[]> {
 }
 /** Every footprint inside the room (± 0.5; AC-75 (6)). */
 async function footprintsInRoom(name: string, p: Placed): Promise<string[]> {
-  const { foot } = await shownBoxes(p);
+  const { foot } = await boxesOf(p);
   const rr = roomR(p.view);
   return [...foot].filter(([, f]) => !inside(f, rr)).map(([k]) => `${name}: ${p.path(k)}'s footprint leaves the room`);
 }
@@ -431,57 +406,12 @@ function ringCases(): [string, (v: View) => Promise<GraphResultDto>, View][] {
 
 // ================================================================================================ FR-GRP-01 AC-75
 
-/** AC-75 (3)'s force graphs; the panel's Too many (total > 60) isn't drawn there. */
-const FORCE: [string, (cap: number) => Promise<GraphResultDto>][] = [
-  ['Rozcestník d1', (cap) => walk(P.rozcestnik, 1, { cap })], ['Rozcestník d2', (cap) => walk(P.rozcestnik, 2, { cap })],
-  ['Uzel 01-a d1', (cap) => walk(P.uzel01a, 1, { cap })], ['Uzel 01-a d2', (cap) => walk(P.uzel01a, 2, { cap })], ['Třicítka d1', (cap) => walk(P.tricitka, 1, { cap })],
-  ['Plán d2', (cap) => walk(P.plan, 2, { cap })], ['Plán d3', (cap) => walk(P.plan, 3, { cap })], ['Domácnost d2', (cap) => walk(P.domacnost, 2, { cap })],
-  ['Souhvězdí d2', (cap) => walk(P.souhvezdi, 2, { cap })],
-];
-const drawnIn = (v: View, r: GraphResultDto) => !(v.scale === 'panel' && r.total > 60);
-
-/** R257 Fill on a placed force layout; returns problems. */
-async function fillProblems(name: string, p: Placed): Promise<string[]> {
-  const bad: string[] = [];
-  const v = p.view;
-  const { marks, labels, shown } = await shownBoxes(p);
-  const boxes = [...marks.values(), ...[...shown].map((k) => labels.get(k)!).filter((x) => x && !empty(x))];
-  const u = union(boxes);
-  const cap = cappedR(v);
-  if (v.size.width < 260) {
-    if (p.info.fill !== 'capped') bad.push(`${name}: below 260 px the fill is 'capped' (got ${p.info.fill})`);
-    const h = (u.b - u.t) / (cap.b - cap.t);
-    if (!(h >= 0.8 && u.t >= cap.t - 0.5 && u.b <= cap.b + 0.5)) bad.push(`${name}: height only, ≥ 80 % of the capped room's height and inside it vertically (${h.toFixed(3)}, ${u.t.toFixed(1)}…${u.b.toFixed(1)} in ${cap.t.toFixed(1)}…${cap.b.toFixed(1)})`);
-    return bad;
-  }
-  if (p.info.fill === 'capped') {
-    const w = (u.r - u.l) / (cap.r - cap.l), h = (u.b - u.t) / (cap.b - cap.t);
-    if (!(w >= 0.8 && h >= 0.8 && inside(u, cap))) bad.push(`${name}: without the fallback the drawing lies inside the capped room and covers ≥ 80 % both ways (${w.toFixed(3)} × ${h.toFixed(3)}, union ${JSON.stringify(u)}, capped ${JSON.stringify(cap)})`);
-  } else if (p.info.fill === 'room') {
-    const cv: R = { l: 0, t: 0, r: v.size.width, b: v.size.height };
-    const w = (u.r - u.l) / v.size.width, h = (u.b - u.t) / v.size.height;
-    const m: R = { l: cv.l + v.margin, t: cv.t + v.margin, r: cv.r - v.margin, b: cv.b - v.margin };
-    if (!(w >= 0.8 && h >= 0.8 && inside(u, m))) bad.push(`${name}: after the fallback part five's measure (${w.toFixed(3)} × ${h.toFixed(3)} of the canvas, inside the margin ${inside(u, m)})`);
-  } else bad.push(`${name}: a fresh force layout reports whether the fallback ran: info.fill 'capped' or 'room' (got ${JSON.stringify(p.info.fill)})`);
-  return bad;
-}
-
 test('fr_grp_01_ac75_aspect_limit_for_rings_and_force_layouts', async () => {
-  const rm = await room(['ASPECT_MAX', 'NARROW_WIDTH', 'cappedRoom', 'roomOf', 'RING_SHARE']);
+  // Slice GC (D-3423, D-3426): (3)…(5) and the force cases of (6), above 14 drawn nodes, are gone with the fill.
+  const rm = await room(['ASPECT_MAX', 'NARROW_WIDTH', 'RING_SHARE']);
   assert.deepEqual([rm.ASPECT_MAX, rm.NARROW_WIDTH, rm.RING_SHARE], [1.4, 260, 0.75], 'R259: ASPECT_MAX 1.4, NARROW_WIDTH 260, RING_SHARE 0.75 (a cap share)');
-  // R259's capped rooms (canvas coordinates), and the room itself within 1.4 : 1 (§21.2).
-  for (const v of [V.full, V.p288, V.tall, V.ph412, V.p240, full(820, 640)]) {
-    const got = call(`cappedRoom(${v.name})`, () => rm.cappedRoom(rm.roomOf(v.size, v.margin), v.size) as R);
-    const want = cappedR(v);
-    assert.ok((['l', 't', 'r', 'b'] as const).every((s) => Math.abs(got[s] - want[s]) <= 0.01), `cappedRoom (${v.name}) = ${JSON.stringify(want)} (got ${JSON.stringify(got)})`);
-  }
-  const w288 = cappedR(V.p288), wt = cappedR(V.tall), w412 = cappedR(V.ph412);
-  assert.ok(Math.abs(w288.r - w288.l - 236) < 0.5 && Math.abs(w288.b - w288.t - 330.4) < 0.5, 'oracle: 236 × 330 at 288 px (R259)');
-  assert.ok(Math.abs(wt.r - wt.l - 348) < 0.5 && Math.abs(wt.b - wt.t - 487.2) < 0.5, 'oracle: 348 × 487 in the tall panel (R259)');
-  assert.ok(Math.abs(w412.r - w412.l - 364) < 0.5 && Math.abs(w412.b - w412.t - 509.6) < 0.5, 'oracle: 364 × 509 at 412 px (R259)');
-
   const bad: string[] = [];
-  // (1), (5) for rings and (6): every ring graph at every size, incl. 212 px without the width cap.
+  // (1) and (6): every ring graph at every size, incl. 212 px without the width cap.
   for (const [name, get, view] of ringCases()) {
     const p = await place(await get(view), view);
     bad.push(...(await ringProblems(`(1) ${name} (${view.name})`, p)));
@@ -495,56 +425,7 @@ test('fr_grp_01_ac75_aspect_limit_for_rings_and_force_layouts', async () => {
     if (Math.abs(ring.rx - ring.capX) > 1) bad.push(`(2) ${c} at 288 px: capped across (rx ${ring.rx.toFixed(1)}, capX ${ring.capX.toFixed(1)})`);
     if (!(ring.ry > 1.4 * ring.rx)) bad.push(`(2) ${c} at 288 px: taller than 1.4 × rx (rx ${ring.rx.toFixed(1)}, ry ${ring.ry.toFixed(1)})`);
   }
-  // (3) Force layouts in the full view, the tall panel, the panel at 288 and 480 px and on the phone at 412 × 915.
-  let forced = 0;
-  for (const view of [V.full, V.tall, V.p288, V.p480, V.ph412]) {
-    for (const [name, get] of FORCE) {
-      const r = await get(view.cap);
-      if (!drawnIn(view, r)) continue;
-      const what = `(3) ${name} (${view.name})`;
-      const p = await place(r, view);
-      bad.push(...(await fillProblems(what, p)));
-      bad.push(...(await footprintsInRoom(`(6) ${name} (${view.name})`, p)));
-      const c = centreOf(p);
-      if (!near(c, canvasCentre(view), 0.5)) bad.push(`${what}: the centre pinned at the canvas's centre (${JSON.stringify(c)})`);
-      const never = await place(r, view, undefined, { fallback: 'never' });
-      const always = await place(r, view, undefined, { fallback: 'always' });
-      if (never.info.fill !== 'capped') bad.push(`${what}: fallback 'never' reports 'capped' (got ${never.info.fill})`);
-      if (always.info.fill !== 'room') bad.push(`${what}: fallback 'always' reports 'room' (got ${always.info.fill})`);
-      if (p.info.fill === 'room') {
-        // The fallback runs only when it must: kept in the capped room, a label meets a mark or leaves it. Slice GS (R276;
-        // AC-Test-Change approved by the owner): only a label the layout gives room (`lf`) can lose it.
-        forced++;
-        const { marks, labels, foot } = await shownBoxes(never);
-        const cap = cappedR(view);
-        const keys = [...marks.keys()];
-        const lost = keys.some((a) => !empty(labels.get(a)!) && never.lf(a).lw > 0 && keys.some((b) => a !== b && hit(labels.get(a)!, marks.get(b)!))) || keys.some((k) => !inside(foot.get(k)!, cap));
-        if (!lost) bad.push(`${what}: the fallback ran, but 'never' gives no label meeting a mark and no footprint leaving the capped room`);
-      }
-    }
-  }
-  console.log(`FR-GRP-01 AC-75 (3): ${forced} force layouts fell back to the room`);
-  // (4) The tall panel, Rozcestník at depth 1 (41): unless the fallback ran, at most 487 px tall and centred vertically.
-  {
-    const p = await place(await walk(P.rozcestnik, 1, { cap: 60 }), V.tall);
-    if (p.info.fill === 'capped') {
-      const { marks, labels, shown } = await shownBoxes(p);
-      const u = union([...marks.values(), ...[...shown].map((k) => labels.get(k)!).filter((x) => x && !empty(x))]);
-      if (u.b - u.t > 487.2 + 1) bad.push(`(4) tall Rozcestník d1: at most 487 px tall (got ${(u.b - u.t).toFixed(1)})`);
-      // RT-1: "centred vertically on the canvas's centre (± 0.5 px)" read as the capped room it lies in being centred.
-      const cap = cappedR(V.tall);
-      if (Math.abs((cap.t + cap.b) / 2 - 625) > 0.5 || !inside(u, cap)) bad.push(`(4) tall Rozcestník d1: inside the capped room centred on y = 625 (union ${JSON.stringify(u)})`);
-    } else if (p.info.fill !== 'room') bad.push(`(4) tall Rozcestník d1: info.fill 'capped' or 'room' (got ${p.info.fill})`);
-  }
-  // (5) Below a 260 px canvas (the panel at 240 px): force layouts measured on the height of the capped room.
-  for (const [name, get] of FORCE) {
-    const r = await get(60);
-    if (!drawnIn(V.p240, r)) continue;
-    const p = await place(r, V.p240);
-    // fillProblems also requires info.fill 'capped' here: below 260 px the fallback never runs (CP-2).
-    bad.push(...(await fillProblems(`(5) ${name} (${V.p240.name})`, p)));
-  }
-  assert.deepEqual(bad, [], 'R257 Aspect, Above 14, Fill, Room and camera (AC-75 (1)…(6))');
+  assert.deepEqual(bad, [], 'R257 Aspect and Room for rings (AC-75 (1), (2), (6))');
 }, 600_000);
 
 // ================================================================================================ FR-GRP-01 AC-76
@@ -561,7 +442,7 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async () => {
     assert.deepEqual([...want].filter(([k, d]) => deg.get(k) !== d).map(([k, d]) => `${byKey.get(k)}: ${deg.get(k)} (want ${d})`), [], 'drawnDegrees: the drawn model\'s edges, one per pair, at both ends');
     return { vm, heavy: (call('heavyNodes', () => lay.heavyNodes(vm)) as string[]).map((k) => byKey.get(k)), cfg: call('forceConfig', () => lay.forceConfig(vm, v.opts)) };
   };
-  // (1) and (3): the fixture's drawn models.
+  // (1), and (3) for the graphs the forces still draw (slice GC, D-3423: up to 14 nodes): the fixture's drawn models.
   const table: [string, () => Promise<GraphResultDto>, string[]][] = [
     ['Domácnost d1', () => walk(P.domacnost, 1), []],
     ['Domácnost d2', () => walk(P.domacnost, 2), ['Zahrada', 'Dílna', 'Knihovna', 'Garáž', 'Kuchyně'].map(D)],
@@ -586,6 +467,7 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async () => {
     assert.deepEqual([...heavy].sort(), want.map(nfc).sort(), `(1) ${name}: heavy = ${JSON.stringify(want)}`);
     const byKey = new Map<string, string>(vm.nodes.map((n: any) => [n.key, nodeIdKey(n.node.id)]));
     assert.deepEqual(heavy, heavyOracle(vm).map((k) => byKey.get(k)), `(1) ${name}: in the order drawn degree descending, ties by R121's order`);
+    if (r.nodes.length > 14) continue;
     assert.equal(cfg.hubMode, want.length > 0, `(3) ${name}: hub mode ${want.length > 0 ? 'on' : 'off'} (D-2954)`);
     assert.deepEqual((cfg.heavy as string[]).map((k) => byKey.get(k)), heavy, `(3) ${name}: forceConfig.heavy = heavyNodes`);
   }
@@ -641,35 +523,6 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async () => {
     const { heavy } = await heavyPaths(result(r121(c, [...core, ...rest]), edges));
     assert.deepEqual(heavy, [1, 2, 3].map((i) => HB(`Jádro ${i}`)), '(2) a centre with drawn degree 30 is never heavy and takes no place in q');
   }
-  // (4) The forces in hub mode: Domácnost at depth 2 with the full view's options and with the panel's.
-  for (const v of [V.full, V.p288]) {
-    const { vm, cfg } = await heavyPaths(await walk(P.domacnost, 2, { cap: v.cap }), v);
-    const byKey = new Map<string, string>(vm.nodes.map((n: any) => [n.key, nodeIdKey(n.node.id)]));
-    const keyOf = new Map<string, string>([...byKey].map(([k, p]) => [p, k]));
-    assert.equal(cfg.distance, v.distance, `(4) ${v.name}: distance ${v.distance}`);
-    assert.equal(cfg.charge, v.charge, `(4) ${v.name}: charge ${v.charge}`);
-    const strength = (name: string, f: number) => {
-      const got = cfg.strength.get(keyOf.get(nfc(D(name))));
-      assert.ok(typeof got === 'number' && Math.abs(got - v.charge * f) <= 1e-6 * Math.abs(v.charge * f), `(4) ${v.name}: ${name}'s strength charge × ${f.toFixed(3)} (got ${got})`);
-    };
-    for (const h of ['Zahrada', 'Dílna', 'Knihovna']) strength(h, Math.sqrt(11));
-    strength('Garáž', Math.sqrt(10)); strength('Kuchyně', 3); strength('Domácnost', Math.sqrt(7)); strength('Katalog', Math.sqrt(3));
-    strength('Bylinky', Math.sqrt(2)); strength('Nářadí', Math.sqrt(2)); strength('Adresa', 1); strength('Zahrada 01', 1);
-    const linkOf = (x: string, y: string) => (cfg.links as { a: string; b: string; distance: number; strength: number }[]).find((l) => {
-      const a = byKey.get(l.a), b = byKey.get(l.b);
-      return (a === nfc(D(x)) && b === nfc(D(y))) || (a === nfc(D(y)) && b === nfc(D(x)));
-    });
-    const expectLink = (x: string, y: string, dist: number, s: number) => {
-      const l = linkOf(x, y);
-      assert.ok(l && Math.abs(l.distance - dist) <= 1e-6 && Math.abs(l.strength - s) <= 1e-9, `(4) ${v.name}: ${x}–${y} at ${dist} px, strength ${s} (got ${JSON.stringify(l)})`);
-    };
-    for (const h of HUBS) expectLink('Domácnost', h, 2.5 * v.distance, 0.6);
-    expectLink('Zahrada', 'Kuchyně', 2.5 * v.distance, 0.6); expectLink('Dílna', 'Garáž', 2.5 * v.distance, 0.6);
-    for (const h of HUBS) for (let i = 1; i <= LEAVES[h]; i++) expectLink(h, `${h} ${String(i).padStart(2, '0')}`, 0.6 * v.distance, 0.9);
-    expectLink('Domácnost', 'Adresa', 0.6 * v.distance, 0.9); expectLink('Domácnost', 'Klíče', 0.6 * v.distance, 0.9);
-    for (const [x, y] of [['Bylinky', 'Zahrada'], ['Bylinky', 'Kuchyně'], ['Nářadí', 'Dílna'], ['Nářadí', 'Garáž'], ['Katalog', 'Knihovna'], ['Katalog', 'Dílna'], ['Katalog', 'Garáž']]) expectLink(x, y, v.distance, 0.6);
-    assert.equal(cfg.links.length, 52, `(4) ${v.name}: one link per drawn edge (52)`);
-  }
   // (6) Hub room (hand-built): two heavy depth-1 nodes with 1-character titles on 360 × 540 with the full view's options.
   {
     const c = hbNode('S', 0, 5);
@@ -720,52 +573,8 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async () => {
   }
 }, 120_000);
 
-// ================================================================================================ FR-GRP-01 AC-77
-
-/** AC-77 (a)…(c) and (4) on Domácnost at depth 2; returns problems. */
-function hubProblems(name: string, p: Placed, o: { apart: boolean; distance: number; panel?: boolean }): string[] {
-  const bad: string[] = [];
-  const at = (n: string) => p.pos.get(p.key(D(n)))!;
-  const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-  if (o.apart) {
-    for (let i = 0; i < HUBS.length; i++) for (let j = i + 1; j < HUBS.length; j++) {
-      const d = dist(at(HUBS[i]), at(HUBS[j]));
-      if (d < 1.5 * o.distance) bad.push(`${name} (a): ${HUBS[i]}–${HUBS[j]} ${d.toFixed(1)} px apart (< ${1.5 * o.distance})`);
-    }
-  }
-  for (const h of HUBS) for (let i = 1; i <= LEAVES[h]; i++) {
-    const leaf = `${h} ${String(i).padStart(2, '0')}`;
-    const own = dist(at(leaf), at(h));
-    const other = HUBS.filter((x) => x !== h).find((x) => dist(at(leaf), at(x)) <= own);
-    if (other) bad.push(`${name} (b): ${leaf} is nearer ${other} than its own hub ${h}`);
-  }
-  const zk = dist(at('Zahrada'), at('Kuchyně'));
-  if (!(dist(at('Bylinky'), at('Zahrada')) < zk && dist(at('Bylinky'), at('Kuchyně')) < zk)) bad.push(`${name} (c): Bylinky nearer Zahrada and Kuchyně than they are to each other`);
-  const dg = dist(at('Dílna'), at('Garáž'));
-  if (!(dist(at('Nářadí'), at('Dílna')) < dg && dist(at('Nářadí'), at('Garáž')) < dg)) bad.push(`${name} (c): Nářadí nearer Dílna and Garáž than they are to each other`);
-  const three = ['Knihovna', 'Dílna', 'Garáž'];
-  const closest = Math.min(dist(at(three[0]), at(three[1])), dist(at(three[0]), at(three[2])), dist(at(three[1]), at(three[2])));
-  // D-2975 (BP-2): in the panels the fallback's stretch can make Katalog's three-hub rule unreachable: printed, not required.
-  if (o.panel) { for (const h of three) if (!(dist(at('Katalog'), at(h)) < closest)) console.log(`FR-GRP-01 AC-77 (c), printed: ${name}: Katalog ${dist(at('Katalog'), at(h)).toFixed(1)} from ${h}, closest two ${closest.toFixed(1)}`); }
-  else for (const h of three) if (!(dist(at('Katalog'), at(h)) < closest)) bad.push(`${name} (c): Katalog nearer ${h} (${dist(at('Katalog'), at(h)).toFixed(1)}) than the closest two of the three (${closest.toFixed(1)})`);
-  // (4) the hub ring: Dílna directly above, then Knihovna, Zahrada, Garáž, Kuchyně clockwise.
-  bad.push(...clockwise(name, p, ['Dílna', 'Knihovna', 'Zahrada', 'Garáž', 'Kuchyně'].map(D)));
-  return bad;
-}
-/** The first is directly above the centre and the angles run clockwise in the given order (R258 Hub ring). */
-function clockwise(name: string, p: Placed, paths: string[]): string[] {
-  const bad: string[] = [];
-  const c = centreOf(p);
-  if (!near(c, canvasCentre(p.view), 0.5)) bad.push(`${name} (4): the centre at the canvas's centre (${JSON.stringify(c)})`);
-  const pts = paths.map((x) => p.pos.get(p.key(x))!);
-  if (!(Math.abs(pts[0].x - c.x) <= 1 && pts[0].y < c.y)) bad.push(`${name} (4): ${paths[0]} directly above the centre (|x − cx| ≤ 1, y < cy): ${JSON.stringify(pts[0])} vs ${JSON.stringify(c)}`);
-  const a0 = deg(Math.atan2(pts[0].y - c.y, pts[0].x - c.x));
-  const rel = pts.map((q) => (deg(Math.atan2(q.y - c.y, q.x - c.x)) - a0 + 360) % 360);
-  for (let i = 1; i < rel.length; i++) if (!(rel[i] > rel[i - 1])) bad.push(`${name} (4): ${paths[i]} follows ${paths[i - 1]} clockwise (${rel.map((x) => x.toFixed(1)).join(', ')})`);
-  return bad;
-}
 async function marksApart(name: string, p: Placed): Promise<string[]> {
-  const { marks } = await shownBoxes(p);
+  const { marks } = await boxesOf(p);
   const ks = [...marks.keys()];
   const bad: string[] = [];
   for (let i = 0; i < ks.length; i++) for (let j = i + 1; j < ks.length; j++) {
@@ -774,118 +583,6 @@ async function marksApart(name: string, p: Placed): Promise<string[]> {
   }
   return bad;
 }
-
-test('fr_grp_01_ac77_hubs_keep_apart', async () => {
-  const bad: string[] = [];
-  for (const [view, apart] of [[V.full, true], [V.tall, true], [V.p288, false], [V.ph412, false], [V.ph360, false]] as const) {
-    const r = await walk(P.domacnost, 2, { cap: view.cap });
-    assert.equal(r.nodes.length, 47, `setup: Domácnost d2 has 47 drawn nodes (${view.name})`);
-    const p = await place(r, view);
-    if (!p.info.hubMode) bad.push(`${view.name}: hub mode on`);
-    const hr = p.info.hubRing;
-    const order = ['Dílna', 'Knihovna', 'Zahrada', 'Garáž', 'Kuchyně'].map((x) => p.key(D(x)));
-    if (!hr) bad.push(`${view.name}: info.hubRing is reported (h = 5)`);
-    else {
-      if (JSON.stringify(hr.slots) !== JSON.stringify(order)) bad.push(`${view.name}: the hub ring's slots Dílna, Knihovna, Zahrada, Garáž, Kuchyně (got ${JSON.stringify(hr.slots.map(p.path))})`);
-      // R = min(R_h, capX', capY') (CP-3): the caps on the capped room for the hubs' footprints, × 0.75. Slice GS (R276,
-      // D-3401; AC-Test-Change approved by the owner): the hubs are dots (47 drawn), so their mark boxes alone (`lf`).
-      const cap = cappedR(view);
-      const fps = order.map((k) => p.lf(k));
-      const capX = ((cap.r - cap.l) / 2 - Math.max(...fps.map((f) => Math.max(f.w, f.lw))) / 2) * 0.75;
-      const capY = ((cap.b - cap.t) / 2 - Math.max(...fps.map((f) => Math.max(f.top, f.bottom + f.lbelow)))) * 0.75;
-      const Rh = Math.max(ringMinOf(view.size), (5 * 2.2 * view.distance) / (2 * Math.PI));
-      const want = Math.min(Rh, Math.max(0, capX), Math.max(0, capY));
-      if (Math.abs(hr.radius - want) > 0.5) bad.push(`${view.name}: the hub ring's radius min(R_h ${Rh.toFixed(1)}, capX' ${capX.toFixed(1)}, capY' ${capY.toFixed(1)}) = ${want.toFixed(1)} (got ${hr.radius})`);
-    }
-    bad.push(...hubProblems(view.name, p, { apart, distance: view.distance, panel: view === V.tall || view === V.p288 }));
-    bad.push(...(await marksApart(`${view.name} (4)`, p)));
-    // (6) two layouts at one size: the same positions (± 0.01).
-    const again = await place(r, view);
-    const moved = [...p.pos].filter(([k, q]) => !near(q, again.pos.get(k), 0.01)).map(([k]) => p.path(k));
-    if (moved.length) bad.push(`${view.name} (6): ${moved.length} nodes differ on a second layout (${moved.slice(0, 3).join(', ')})`);
-  }
-  // (5) Souhvězdí at depth 2 in the full view: Hvězda 02 directly above, the ten hubs clockwise in R121's order.
-  {
-    const r = await walk(P.souhvezdi, 2);
-    assert.equal(r.nodes.length, 150, 'setup: Souhvězdí d2 has 150 drawn nodes');
-    const p = await place(r, V.full);
-    const hv = (n: number) => `Pages/Souhvězdí/Hvězda ${String(n).padStart(2, '0')}.md`;
-    const order = [2, 3, 4, 5, 6, 7, 8, 9, 1, 10].map(hv);
-    bad.push(...clockwise('Souhvězdí d2', p, order));
-    bad.push(...(await marksApart('Souhvězdí d2', p)));
-    if (!p.info.hubRing || JSON.stringify(p.info.hubRing.slots.map(p.path)) !== JSON.stringify(order.map(nfc))) bad.push(`Souhvězdí d2: the hub ring's slots in R121's order (got ${JSON.stringify(p.info.hubRing?.slots.map(p.path))})`);
-    const at = (x: string) => p.pos.get(p.key(x))!;
-    const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-    let minHub = Infinity, wrong = 0;
-    for (let i = 1; i <= 10; i++) for (let j = i + 1; j <= 10; j++) minHub = Math.min(minHub, d(at(hv(i)), at(hv(j))));
-    for (let nn = 1; nn <= 10; nn++) for (let mm = 1; mm <= 13; mm++) {
-      const leaf = at(`Pages/Souhvězdí/Hvězda ${String(nn).padStart(2, '0')}-${String(mm).padStart(2, '0')}.md`);
-      const own = d(leaf, at(hv(nn)));
-      if ([...Array(10).keys()].some((i) => i + 1 !== nn && d(leaf, at(hv(i + 1))) <= own)) wrong++;
-    }
-    console.log(`FR-GRP-01 AC-77 (5), printed: Souhvězdí d2 closest hubs ${minHub.toFixed(1)} px (1.5 × distance = 210), ${wrong} of 130 leaves nearer another hub`);
-  }
-  assert.deepEqual(bad, [], 'AC-77 (a) in the full view and the tall panel, (b), (c), (4), (5), (6) at every view\'s size');
-}, 300_000);
-
-// ================================================================================================ FR-GRP-01 AC-78
-
-type Golden = { source: string; cases: { graph: string; centre: string; depth: 1 | 2 | 3; view: 'full' | 'panel'; size: Size; cap: number; opts: Record<string, unknown>; nodes: number; edges: number; positions: Record<string, [number, number]> }[]; skipped: unknown[] };
-
-test('fr_grp_01_ac78_no_heavy_node_keeps_the_old_forces', async () => {
-  const lay = await glayout(['forceConfig']);
-  const mk = await gmarks();
-  // (1) The force configuration of every no-heavy graph above 14 is 0.13.1's.
-  for (const v of [V.full, V.p288]) {
-    for (const [name, centre, depth] of [['Rozcestník d1', P.rozcestnik, 1], ['Rozcestník d2', P.rozcestnik, 2], ['Široký d1', P.siroky, 1], ['Uzel 01-a d1', P.uzel01a, 1], ['Uzel 01-a d2', P.uzel01a, 2], ['Třicítka d1', P.tricitka, 1]] as const) {
-      const vm = await model(await walk(centre, depth, { cap: 150 }), v);
-      const cfg = call(`forceConfig(${name})`, () => lay.forceConfig(vm, v.opts));
-      const what = `(1) ${name} (${v.name})`;
-      assert.equal(cfg.hubMode, false, `${what}: hub mode off`);
-      assert.deepEqual(cfg.heavy, [], `${what}: no heavy node`);
-      assert.equal(cfg.links.length, vm.edges.length, `${what}: one link per drawn edge, in the model's edge order`);
-      const offLinks = (cfg.links as any[]).filter((l) => l.distance !== v.distance || l.strength !== 0.6);
-      assert.deepEqual(offLinks.slice(0, 3), [], `${what}: every link at distance ${v.distance} and strength 0.6`);
-      const offNodes = vm.nodes.filter((n: any) => cfg.strength.get(n.key) !== v.charge).map((n: any) => n.key);
-      assert.deepEqual(offNodes.slice(0, 3), [], `${what}: every node's strength is charge ${v.charge}`);
-      const offCollide = vm.nodes.filter((n: any) => Math.abs(cfg.collide.get(n.key) - mk.collideRadius(n, v.scale)) > 1e-9).map((n: any) => n.key);
-      assert.deepEqual(offCollide.slice(0, 3), [], `${what}: collide radii collideRadius(n, scale), unchanged`);
-      assert.ok(Number.isInteger(cfg.ticks) && cfg.ticks > 0, `${what}: a tick count (${cfg.ticks})`);
-    }
-  }
-  // (2) The 0.13.1 golden positions on canvases whose capped room equals the room (AP-2330, D-2965; §21.8).
-  const g = JSON.parse(readFileSync(join(REPO, 'tests/fixtures/vaults/graph-hubs/expected/layout-0131.json'), 'utf8')) as Golden;
-  assert.equal(g.source, '700f9ec9', 'setup: the golden file is 700f9ec9\'s');
-  assert.equal(g.cases.length, 10, 'setup: 10 golden cases');
-  const gm = await gmodel();
-  const fg = await fakeGraph();
-  for (const c of g.cases) {
-    const what = `(2) ${c.graph} d${c.depth} ${c.view} ${c.size.width}×${c.size.height}`;
-    const r = call('graphNeighbourhood', () => fg.graphNeighbourhood(base(), { centre: nfc(c.centre), depth: c.depth, hiddenTypes: [], cap: c.cap, showAll: false }, BIN) as GraphResultDto);
-    const vm = call('buildModel', () => gm.buildModel(r, { sizeByLinks: true, scale: c.view }));
-    assert.equal(vm.nodes.length, c.nodes, `${what}: ${c.nodes} nodes`);
-    const out = call(`layoutWithInfo ${what}`, () => lay.layoutWithInfo(vm, c.size, undefined, c.opts));
-    assert.ok(out && out.positions instanceof Map, `${what}: layoutWithInfo returns positions`);
-    const off: string[] = [];
-    for (const n of vm.nodes) {
-      const want = c.positions[nodeIdKey(n.node.id)];
-      const got = out.positions.get(n.key);
-      if (!want || !got || Math.abs(got.x - want[0]) > 0.01 || Math.abs(got.y - want[1]) > 0.01) off.push(`${nodeIdKey(n.node.id)}: ${JSON.stringify(got)} vs ${JSON.stringify(want)}`);
-    }
-    assert.deepEqual(off.slice(0, 5), [], `${what}: every position equals 0.13.1's (± 0.01 px)`);
-    assert.equal(out.info.hubMode, false, `${what}: info.hubMode false`);
-    assert.equal(out.info.fill, 'capped', `${what}: info.fill 'capped' (the capped room is the room)`);
-  }
-  // (3) In hub mode only R258's rules change the forces: Plán–Shrnutí on Plán at depth 2 stays at distance and 0.6.
-  {
-    const vm = await model(await walk(P.plan, 2), V.full);
-    const cfg = call('forceConfig(Plán d2)', () => lay.forceConfig(vm, {}));
-    assert.equal(cfg.hubMode, true, '(3) Plán d2: hub mode on');
-    const byKey = new Map<string, string>(vm.nodes.map((n: any) => [n.key, nodeIdKey(n.node.id)]));
-    const l = (cfg.links as any[]).find((x) => new Set([byKey.get(x.a), byKey.get(x.b)]).has(nfc(P.plan)) && new Set([byKey.get(x.a), byKey.get(x.b)]).has(nfc(P.shrnuti)));
-    assert.ok(l && l.distance === 140 && l.strength === 0.6, `(3) Plán–Shrnutí at 140 px, strength 0.6 (got ${JSON.stringify(l)})`);
-  }
-}, 300_000);
 
 // ================================================================================================ FR-GRP-01 AC-79
 
@@ -949,15 +646,12 @@ test('fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout', async () => {
       bad.push(...(await marksApart('(3) Den d2 + Osamělá', live)));
     }
   }
-  // (5) Size changes: Tři sousedé in the panel at 480 px (452 × 600) lays out fresh at ringMin 113; Domácnost at
-  // depth 2 in a smaller full view (760 × 560 here, for the 1,200 × 900 window) lays out fresh and keeps (b), (c), (4).
+  // (5) Size changes: Tři sousedé in the panel at 480 px (452 × 600) lays out fresh at ringMin 113
+  // (Domácnost at depth 2, above 14 nodes, went with slice GC's layout, D-3423).
   {
     const p = await place(await walk(P.tri, 1, { cap: 60 }), V.p480);
     const fit = ringFit(p.pos, centreOf(p), p.info.ring?.slots ?? []);
     if (!p.info.ring || Math.abs(p.info.ring.r - 113) > 1 || Math.abs(fit.rx - 113) > 1 || Math.abs(fit.ry - 113) > 1) bad.push(`(5) Tři sousedé at 452 px: radius ringMin 113 (± 1): ${JSON.stringify(p.info.ring)} ${JSON.stringify(fit)}`);
-    const small = full(760, 560);
-    const d2 = await place(await walk(P.domacnost, 2), small);
-    bad.push(...hubProblems(`(5) ${small.name}`, d2, { apart: false, distance: 140 }));
   }
   assert.deepEqual(bad, [], 'R257 Live updates: a fresh layout\'s ring; kept deeper nodes (AP-2327); fresh after a size change');
 }, 300_000);
@@ -968,14 +662,14 @@ test('fr_grp_01_ac80_phone_draws_the_new_layout', async () => {
   const lay = await glayout(['layout', 'layoutWithInfo']);
   const bad: string[] = [];
   for (const v of [V.ph412, V.ph360, V.phL]) {
-    for (const [name, centre, depth] of [['Tři sousedé d1', P.tri, 1], ['Domácnost d1', P.domacnost, 1], ['Domácnost d2', P.domacnost, 2], ['Plán d1', P.plan, 1], ['Plán d2', P.plan, 2], ['Přístav d1', P.pristav, 1]] as const) {
+    for (const [name, centre, depth] of [['Tři sousedé d1', P.tri, 1], ['Domácnost d1', P.domacnost, 1], ['Plán d1', P.plan, 1], ['Přístav d1', P.pristav, 1]] as const) {
       const r = await walk(centre, depth, { cap: 60 });
       const vm = await model(r, v);
       const plain = call('layout', () => lay.layout(vm, v.size) as Map<string, Pt>);
       const p = await place(r, v);
       const diff = [...plain].filter(([k, q]) => !near(q, p.pos.get(k), 0.01)).map(([k]) => p.path(k));
       if (diff.length) bad.push(`${name} (${v.name}): layout() equals layoutWithInfo().positions with no phone option (${diff.slice(0, 3).join(', ')})`);
-      const { marks } = await shownBoxes(p);
+      const { marks } = await boxesOf(p);
       const m: R = { l: 24, t: 24, r: v.size.width - 24, b: v.size.height - 24 };
       const out = [...marks].filter(([, b]) => !inside(b, m)).map(([k]) => p.path(k));
       if (out.length) bad.push(`${name} (${v.name}): every mark inside the canvas with a 24 px margin (${out.slice(0, 3).join(', ')})`);
@@ -984,8 +678,27 @@ test('fr_grp_01_ac80_phone_draws_the_new_layout', async () => {
         const fit = ringFit(p.pos, centreOf(p), slotsOracle(p.vm));
         if (Math.abs(fit.rx - want) > 1 || Math.abs(fit.ry - want) > 1 || fit.worst > 1) bad.push(`Tři sousedé (${v.name}): a circle of radius ringMin ${want} (± 1): ${JSON.stringify(fit)}`);
       }
-      if (name === 'Domácnost d2' && v !== V.phL) bad.push(...hubProblems(`Domácnost d2 (${v.name})`, p, { apart: false, distance: 140 }));
+    }
+    // Slice GC (D-3430): above 14 the phone's input is the Mac's for the phone's canvas, the full view's model or the
+    // panel's, so the positions are the one shared layout's; the first camera shows every mark inside the 24 px margin.
+    for (const [name, centre, n] of [['Domácnost d2', P.domacnost, 47], ['Plán d2', P.plan, 21]] as const) {
+      const what = `${name} (${v.name})`;
+      const r = await walk(centre, 2, { cap: 60 });
+      assert.equal(r.nodes.length, n, `setup: ${name} has ${n} drawn nodes`);
+      const input = await inputOf(r, v.size);
+      assert.deepEqual(await inputOf(r, v.size, 'panel'), input, `${what}: one input for every view, no phone option`);
+      const a = await clusterLay(what, input), b = await clusterLay(`${what} again`, await inputOf(r, v.size));
+      samePositions(`${what}, quick`, a.quick, b.quick);
+      samePositions(`${what}, final`, a.final, b.final);
+      for (const [step, pos] of [['quick', a.quick], ['final', a.final]] as const) {
+        const { camera, marks } = await drawnMarks(pos, a.sizes, v.size);
+        if (!(camera.zoom > 0 && camera.zoom <= 1)) bad.push(`${what}, ${step}: the first zoom at most 100 % (${camera.zoom})`);
+        const out = [...marks].filter(([, m]) => !inside(m, { l: 24, t: 24, r: v.size.width - 24, b: v.size.height - 24 })).map(([k]) => k);
+        if (out.length) bad.push(`${what}, ${step}: every mark inside the canvas with a 24 px margin (${out.slice(0, 3).join(', ')})`);
+      }
+      const close = closePairs(a.final, a.sizes, 2);
+      if (close.length) bad.push(`${what}: marks closer than 2 px (${close.slice(0, 3).join(', ')})`);
     }
   }
-  assert.deepEqual(bad, [], 'the phone\'s sizes with the full view\'s options: R257, R258 hold (AC-80)');
+  assert.deepEqual(bad, [], 'the phone\'s sizes with the Mac\'s layouts: R257 up to 14 nodes, the shared layout above (AC-80)');
 }, 300_000);

@@ -4,7 +4,9 @@
 // the camera read from the screen. Built on graph-helpers.ts. No AC assertions here except lookups (TS-I1).
 import type { Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { toFiles, type Synth } from '../test/graph-clusters-data';
+import { degrees, toFiles, wantedDot, type Pair, type Synth } from '../test/graph-clusters-data';
+import { golden } from '../test/graph-data';
+import { hubFiles } from '../../tests/fixtures/vaults/graph/make-hub.mjs';
 import {
   canvasRect, eventually, fitBtn, graphVault, layoutPoints, layoutSizeOf, main, nfc, positions, screenBoxes, seen, withHubs, writeSouhvezdi, writeTricitka, zoomOf,
   type FakeVault, type Scope, type ScreenBox,
@@ -109,6 +111,22 @@ export async function canvasSize(page: Page, at?: Scope): Promise<{ width: numbe
   assert.ok(r, 'the canvas has a box');
   return { width: r!.r - r!.l, height: r!.b - r!.t };
 }
+
+/** The drawn nodes whose place is not the one `want` gives (± `tol` px, drawing units), and the keys only one side has. */
+export async function offPlaces(page: Page, want: Pts, tol = 0.01, at?: Scope): Promise<string[]> {
+  return movedNodes(want, await layoutPoints(page, at), tol);
+}
+
+// ------------------------------------------------------------------------------------------------ dot sizes
+
+const fileLinks = (files: Record<string, string>): Pair[] => Object.entries(files).flatMap(([k, text]) => [...text.matchAll(/\[\[([^\]]+)\]\]/g)].map((m) => [nfc(k), nfc(`Pages/Hub/${m[1]}.md`)] as Pair));
+/** Vault-wide links per node of the graph fixture (its 27 pairs, graph-golden) and of the generated hub (its links). */
+const LINKS = new Map([
+  ...degrees(Object.values(golden().edges).map((e) => [e.a, e.b].map((x) => nfc('tag' in x ? `tag:${x.tag}` : x.path)) as Pair)),
+  ...degrees(fileLinks(hubFiles())),
+]);
+/** The wanted width (px at 100 %) of a dot that is not the centre: D-3434's formula on the fixture's own link count. */
+export const dotOf = (k: string): number => wantedDot(LINKS.get(nfc(k)) ?? 0);
 
 // ------------------------------------------------------------------------------------------------ camera and marks
 

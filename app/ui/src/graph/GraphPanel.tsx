@@ -339,7 +339,7 @@ export function GraphPanel(p: GraphPanelProps) {
   const gliding = useRef(0);
   const stopGlide = () => { if (gliding.current) cancelAnimationFrame(gliding.current); gliding.current = 0; };
   const firstCamera = (abs: Map<NodeKey, Point>, m: NonNullable<typeof model>, s: { width: number; height: number }): View => {
-    return fitted({ zoom: panelFit(abs, fitBoxes(m, s, (n) => nodeBox(n, 'panel')), s, ROOM_MARGIN.panel, s.width < PANEL_NARROW_CANVAS), panX: 0, panY: 0 });
+    return fitted({ zoom: panelFit(abs, fitBoxes(m, (n) => nodeBox(n, 'panel')), s, ROOM_MARGIN.panel, s.width < PANEL_NARROW_CANVAS), panX: 0, panY: 0 });
   };
   const viewNow = useRef(view);
   viewNow.current = view;

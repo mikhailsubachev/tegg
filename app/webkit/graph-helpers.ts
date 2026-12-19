@@ -695,7 +695,7 @@ export function writeCutNotes(files: Record<string, string>, o: { nfd?: boolean 
 
 // ------------------------------------------------------------------------------------------------ slice GP
 // Slice GP (docs/acceptance/graph.md part five R252…R256; docs/contracts/v1-graph.md §20.9): the canvas box, the camera
-// (`svg[data-zoom]`), the laid-out size (`svg[data-layout-size]`), the fill on screen, the layout positions and the
+// (`svg[data-zoom]`), the laid-out size (`svg[data-layout-size]`), the layout positions and the
 // runtime set Třicítka. No AC assertions here except `must`-based lookups (TS-I1).
 
 /** The canvas's box `[data-graph-canvas]` (full view `.graph-canvas`, panel `.graph-panel-canvas`). */
@@ -722,29 +722,6 @@ export async function canvasRect(page: Page, at?: Scope): Promise<ScreenBox | nu
   if (!(await seen(canvasBox(page, at), 1500))) return null;
   const b = await canvasBox(page, at).first().boundingBox();
   return b ? { l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height } : null;
-}
-export type Fill = { width: number; height: number; inside: boolean; canvas: ScreenBox | null; union: ScreenBox | null; outside: string[] };
-/** R254's measure on screen: the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box, as
- *  fractions of the canvas's width and height, and whether it lies inside the canvas less `margin` (± 0.5 px). A hidden
- *  label's box does not count; there is no `laid` mode (slice GS: R276, D-3401; v1-graph.md §26.2; D-3378 reversed). */
-export async function fillOnScreen(page: Page, margin: number, at?: Scope): Promise<Fill> {
-  const canvasR = await canvasRect(page, at);
-  const boxes = await within(page, at).evaluate((m) => {
-    const out: { k: string; l: number; t: number; r: number; b: number }[] = [];
-    for (const g of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {
-      const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
-      const mark = g.querySelector('[data-node-mark]');
-      if (mark) { const r = mark.getBoundingClientRect(); out.push({ k, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
-      const lab = g.querySelector('[data-graph-label][data-label-shown="true"]');
-      if (lab) { const t = (lab.querySelector('text') ?? lab) as Element; const r = t.getBoundingClientRect(); if (r.width > 0) out.push({ k: `${k} (label)`, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
-    }
-    return out;
-  }).catch(() => []);
-  if (!canvasR || !boxes.length) return { width: 0, height: 0, inside: false, canvas: canvasR, union: null, outside: [] };
-  const u = { l: Math.min(...boxes.map((b) => b.l)), t: Math.min(...boxes.map((b) => b.t)), r: Math.max(...boxes.map((b) => b.r)), b: Math.max(...boxes.map((b) => b.b)) };
-  const W = canvasR.r - canvasR.l, H = canvasR.b - canvasR.t;
-  const outside = boxes.filter((b) => b.l < canvasR.l + margin - 0.5 || b.t < canvasR.t + margin - 0.5 || b.r > canvasR.r - margin + 0.5 || b.b > canvasR.b - margin + 0.5).map((b) => b.k);
-  return { width: (u.r - u.l) / W, height: (u.b - u.t) / H, inside: outside.length === 0, canvas: canvasR, union: u, outside };
 }
 /** Layout units of every drawn node: its `g[data-graph-node]`'s `translate(x y)` (centre at (0, 0), §20.9). */
 export async function layoutPoints(page: Page, at?: Scope): Promise<Record<string, { x: number; y: number }>> {

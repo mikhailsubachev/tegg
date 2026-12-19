@@ -61,6 +61,26 @@ export function laid(name: GraphName, canvas: CanvasName): Promise<Laid> {
   }
   return p;
 }
+/** The marks as drawn (R278, R279): `fitDrawing`'s camera, a dot max(size · zoom, 4) px wide, in canvas coordinates. */
+export async function drawnMarks(pos: Pos, sizes: Sizes, canvas: { width: number; height: number }) {
+  const c = await load('clusters', ['fitDrawing']);
+  const camera = call('fitDrawing', () => c.fitDrawing(pos, sizes, { ...canvas }) as { zoom: number; panX: number; panY: number; min?: number });
+  const marks = new Map([...pos].map(([k, p]) => {
+    const x = canvas.width / 2 + camera.panX + p.x * camera.zoom, y = canvas.height / 2 + camera.panY + p.y * camera.zoom, h = Math.max(sizes.get(k)! * camera.zoom, 4) / 2;
+    return [k, { l: x - h, t: y - h, r: x + h, b: y + h }] as const;
+  }));
+  return { camera, marks };
+}
+/** Pairs of mark boxes (layout units at 100 %, as FR-GRP-01 AC-54 measures them) closer than `least` px. */
+export function closePairs(pos: Pos, sizes: Sizes, least: number): string[] {
+  const at = [...pos].map(([k, p]) => ({ k, ...p, h: sizes.get(k)! / 2 }));
+  const out: string[] = [];
+  for (let i = 0; i < at.length; i++) for (let j = i + 1; j < at.length; j++) {
+    const a = at[i], b = at[j], gap = Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) - a.h - b.h;
+    if (gap < least - 1e-6) out.push(`${a.k} / ${b.k} ${gap.toFixed(2)} px`);
+  }
+  return out;
+}
 export const samePositions = (what: string, a: Pos, b: Pos) => {
   const list = (p: Pos) => [...p].map(([k, q]) => [k, q.x, q.y] as const).sort((x, y) => (x[0] < y[0] ? -1 : 1));
   assert.deepEqual(list(a), list(b), `${what}: identical positions`);

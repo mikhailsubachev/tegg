@@ -40,7 +40,7 @@ export function footerText(count: number, mode: 'click' | 'hover' | 'off' = 'cli
  *  camera fits the height and lets the drawing run past the canvas's sides (pan to see them). */
 export const PANEL_NARROW_CANVAS = 260;
 
-/** D-1031, D-1047: the largest scale in [`least`, 1] (`least` 0.25; LEAST_LARGE for a local graph above LARGE_FROM nodes, R263) at which every node's box (at 100 %), scaled about the canvas centre
+/** D-1031, D-1047: the largest scale in [`least`, 1] (`least` 0.25) at which every node's box (at 100 %), scaled about the canvas centre
  *  (where the centre is pinned), lies inside `size` with `margin`; with `heightOnly` (BP-3) only the vertical extent
  *  counts. */
 export function panelFit(positions: Map<NodeKey, Point>, nodeBoxes: Map<NodeKey, { w: number; top: number; bottom: number; lw?: number; lbelow?: number }>, size: { width: number; height: number }, margin = 12, heightOnly = false, least = 0.25): number {

@@ -17,6 +17,8 @@ import { description } from './capture-helpers';
 import { anyPreviewDialog, mustPreview, previewDialog, pseudoLocale } from './helpers';
 import { colourTile, swatch } from './tags-helpers';
 import { r270Check } from './graph-labels-helpers';
+import { dotOf } from './graph-clusters-helpers';
+import { CENTRE_DOT } from '../test/graph-clusters-data';
 import {
   NFD, READMEROWS, VAULT_PATH, callsOf, checked, click, clickEmpty, clickNode, depthBtn, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, flat,
   fullState, graphHeading, graphVault, headingIs, headingText, isDisabled, mainName, marks, must, nfc, nodeAt, nodeOf, nodePaint, opacity, pairOf,
@@ -584,13 +586,11 @@ test('fr_grp_01_ac43_panel_canvas_size_scale_and_labels_deeper_and_narrow', asyn
   const vault = graphVault({ edit: (f) => { f['Pages/Dlouhý.md'] = `---\nid: 01JBGR0000000000000000R033\ntype: page\ntitle: ${title}\n---\nViz [[Plán čtvrtletí]].\n`; } });
   await openPanel(page, P.plan, { vault, panel: { depth: 2 } });
   await waitIn(page, 23);
-  // Slice GR-1 (D-2832; graph.md R242, FR-GRP-01 AC-56 (2)): 22 drawn nodes are dots, sized by links (on by default):
-  // small 10, medium 14, large 18 (layout units).
-  const DOT: Record<string, number> = { small: 10, medium: 14, large: 18 };
+  // Slice GC (D-3434; AC-Test-Change approved by the owner): 23 drawn nodes are dots whose size grows with their links.
   const depthOf = new Map((await drawn(page, GP(page))).map((n) => [n.key, n.depth]));
   for (const b of await markBoxes(page, GP(page))) {
     if (depthOf.get(b.k) !== 2) continue;
-    assert.ok(b.shape === 'dot' && Math.abs(b.w - (DOT[b.step ?? ''] ?? -1)) <= 0.5, `${b.k}: a ${b.step} dot of ${DOT[b.step ?? '']} px at depth 2 (got ${b.shape} ${b.w})`);
+    assert.ok(b.shape === 'dot' && Math.abs(b.w - dotOf(b.k)) <= 0.1, `${b.k}: a dot of ${dotOf(b.k).toFixed(1)} px at depth 2 (got ${b.shape} ${b.w})`);
   }
   // R243 (D-2832, AP-2262): no cut by width; at depth 1 a title longer than 22 characters is its first 21 and `…`.
   const t = await labelOf(page, 'Pages/Dlouhý.md', GP(page));
@@ -1059,16 +1059,17 @@ test('fr_grp_06_ac8_panel_preview_closes_and_clears_the_selection', async ({ pag
 
 test('fr_grp_07_ac4_panel_size_by_links', async ({ page, browser }) => {
   // Slice GR-1 (D-2832; graph.md R242, FR-GRP-07 AC-5, AC-6): size by links is on by default; at depth 2 (21 nodes) the
-  // marks are dots: the centre 16, Rozpočet and Zápis 14 (`medium`), the rest 10 (`small`); unticking makes every
+  // marks are dots: the centre 16, every other by its links (slice GC, D-3434, D-3441; AC-Test-Change approved by the
+  // owner), Rozpočet and Zápis still step `medium`, the rest `small`; unticking makes every
   // non-centre node `default` (10 px dots) and writes only graph.panel.
   const core = await openPanel(page, P.plan, { panel: { depth: 2 } });
   await waitIn(page, 21);
   await openPopover(page);
   assert.equal(await checked(pSizeBox(page)), true, 'ticked with no stored state (D-2832)');
   for (const b of await markBoxes(page, GP(page))) {
-    const want = b.k === nfc(P.plan) ? ['centre', 16] : [P.rozpocet, P.zapis].map(nfc).includes(b.k) ? ['medium', 14] : ['small', 10];
+    const want = b.k === nfc(P.plan) ? ['centre', CENTRE_DOT] : [P.rozpocet, P.zapis].map(nfc).includes(b.k) ? ['medium', dotOf(b.k)] : ['small', dotOf(b.k)];
     assert.equal(b.step, want[0], `${b.k}: ${want[0]}`);
-    assert.ok(b.shape === 'dot' && Math.abs(b.w - (want[1] as number)) <= 0.5, `${b.k}: a ${want[1]} px dot (got ${b.shape} ${b.w})`);
+    assert.ok(b.shape === 'dot' && Math.abs(b.w - (want[1] as number)) <= 0.1, `${b.k}: a ${(want[1] as number).toFixed(1)} px dot (got ${b.shape} ${b.w})`);
   }
   const n0 = await uiSetCount(core);
   await click(pSizeBox(page), 'Size nodes by links');

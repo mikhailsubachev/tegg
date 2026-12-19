@@ -205,9 +205,7 @@ export function ringRadii(room: Rect, ring: Footprint[], deeper: boolean,
 }
 
 /** Slice GT (R263, D-3143; contract v1-graph §22.4): above LARGE_FROM drawn nodes the drawing gets AREA_PER_NODE px² each. */
-/** R263: the first camera of a graph above LARGE_FROM nodes may go this low to show all of it. */
-export const LEAST_LARGE = 0.01;
-export const LARGE_FROM = 150, AREA_PER_NODE = 1500;
+const LARGE_FROM = 150, AREA_PER_NODE = 1500;
 
 /** The area the graph of `n` nodes is laid out on, about the canvas's centre: both sides × k above LARGE_FROM. */
 export function drawingArea(n: number, size: { width: number; height: number }): { width: number; height: number } {

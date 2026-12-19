@@ -2274,38 +2274,10 @@ contract's (tunable without an owner decision as long as §21.4.5 holds): `RING_
   the quota and tie tables), through `buildModel(result, { sizeByLinks: true, scale })`.
 - **Forced fallback**: `layoutWithInfo(model, size, undefined, { ...viewOpts, fallback: 'never' | 'always' })` (L1 only).
 
-### 21.8 The golden file `tests/fixtures/vaults/graph-hubs/expected/layout-0131.json` (D-2965; FR-GRP-01 AC-78 (2))
+### 21.8 The golden file of 0.13.1's positions (D-2965; FR-GRP-01 AC-78 (2)): removed
 
-The positions 0.13.1's `layout()` gives, recorded from commit **700f9ec9** (main with 0.13.1's `graph/layout.ts` and
-`graph/room.ts`, before GL changes them). Committed with this contract; any later change needs a `Fixture-Change:`
-trailer.
-
-- **Generator**: `app/scripts/gen-layout-0131.mjs`. It extracts `app/ui`, `tests/fixtures/vaults/graph` and
-  `tests/fixtures/vaults/new-empty` from 700f9ec9 with `git archive` into a temporary folder inside `app/` (so
-  `d3-force` and `@tegg/doc` resolve from `app/node_modules`), bundles an entry with esbuild, runs it with Node (no DOM:
-  labels at 0.55 em per UTF-16 unit, as in L1), writes the file and removes the folder. It runs 700f9ec9's code
-  whatever the working tree holds, so it can be re-run after GL's build.
-
-  ```sh
-  cd app && node scripts/gen-layout-0131.mjs            # writes the file
-  cd app && node scripts/gen-layout-0131.mjs --check    # exits 1 if the committed file differs
-  ```
-- **Inputs**: the graph fixture as `app/test/graph-data.ts`'s `graphFiles()` reads it, plus `make-hub.mjs`'s hub and
-  Třicítka (§20.9); results from `app/ui/test/fake-graph.ts`'s `graphNeighbourhood(files, { centre, depth,
-  hiddenTypes: [], cap, showAll: false }, BIN)`; models from `buildModel(result, { sizeByLinks: true, scale: view })`.
-- **Cases**: Rozcestník (`Pages/Hub/Rozcestník.md`) at depths 1 and 2, Široký (`Pages/Hub/Široký rozcestník.md`) at
-  depth 1, Uzel 01-a (`Pages/Hub/Uzel 01-a.md`) at depths 1 and 2, Třicítka (`Pages/Třicítka/Třicítka.md`) at depth 1;
-  `full`: 820 × 640, cap 150, no options (room 772 × 592); `panel`: 300 × 340, cap 60 (`PANEL_CAP`), `{ distance: 72,
-  charge: -150, scale: 'panel' }` (room 276 × 316). The panel's Rozcestník at depth 2 and Široký at depth 1 are listed
-  in `skipped` (total 161 > 60: the panel shows Too many). 10 cases (full: 41, 150, 161, 17, 21, 30 nodes; panel: 41,
-  17, 21, 30).
-- **Format**: `{ about, source: "700f9ec9", cases: [{ graph, centre, depth, view, size, cap, opts, nodes, edges,
-  positions }], skipped: [{ graph, depth, view, reason }] }`; `positions` maps each node's key (its path in NFC, or
-  `tag:<name>`) to `[x, y]` in canvas coordinates, rounded to 1e-4 px, keys sorted by code unit. JSON with one-space
-  indent, LF, one final newline.
-- **The test** (`graph_gl_model.ac.test.ts`, FR-GRP-01 AC-78 (2)) rebuilds each case's result and model the same way,
-  calls GL's `layout()` with the case's size and options, and compares every position (± 0.01 px); it also asserts
-  `info.hubMode === false` and `info.fill === 'capped'` (capped room = room).
+Slice GC removed `expected/layout-0131.json` and its generator `gen-layout-0131.mjs` with the layout they described: graphs above
+14 nodes are laid out by §27 (D-3423, D-3440).
 
 ### 21.9 Test layout (graph.md part six)
 
@@ -2884,6 +2856,10 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
    all marks centred on the canvas (D-3432), zoom at most 1, margin `FIT_MARGIN` = 24 in every view (D-3435), `min` set when the
    zoom is below `ZOOM_MIN` as §22.5. *Fit to screen* uses it too. Scaling up (`quickLayout`, `finalLayout`) is one factor ≥ 1 for
    both axes, limited by the canvas less the margin and by `LINK_MAX`, the mean link length (its value from pictures, D-3435).
+   The final pass ends with up to 10 rounds of `clearMarks` and the scaling: it moves dots that nearly touch, that lie under the
+   centre's name (a fixed room `NAME`, 124 × 21 px on screen under the centre's mark, so that `ClusterInput` stays the same for every
+   view) and, where at most `FEW` = 40 are left, dots on other notes' lines or under 8 px apart. `MOST_WORK` ends the pass early in a
+   graph that is one tangle (about 10 s on the reference Mac); graphs in clusters stay well under it.
 4. **Marks.** `dotSize(degree: number): number` in `marks.ts` = 10 + 8 · √(min(degree, 20) / 20), with the vault-wide degree
    (D-3434). In dot mode `buildModel` gives a non-centre node this size with *Size nodes by links* on, else 10; the centre 16.
    `data-size-step` keeps its value on every node (the D-975 step names; a dot's drawn size no longer follows it); dots also carry
@@ -2899,8 +2875,9 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
 6. **When it is fresh.** A first paint, a depth change, a filter change (D-3436), a canvas size change (D-2924's delay) and
    crossing 14 nodes. A vault change uses `placeNew` on the final positions, or on the quick ones when it arrives before
    `final`; then the running job is cancelled and a new one starts. A new job always cancels the old one.
-7. **Removed** above 14 nodes: the hub ring, `fill`, `spread`, `settle`, `drawingArea`, `marksOnly`, `keptDrawing`'s size rule and
-   the panel's `distance`/`charge`. The code that only they used goes with them.
+7. **Not used** above 14 nodes any more: the hub ring, `fill`, `spread`, `settle`, `drawingArea`, `marksOnly`, `keptDrawing`'s size
+   rule and the panel's `distance`/`charge`. `spread`, `marksOnly`, `keptDrawing` and `LEAST_LARGE` are removed. `layout()` itself
+   still answers above 14 nodes, and `layoutOnArea` and `drawingArea` are still exported, as older tests call or load them.
    Build note: the three views share `useClusterDrawing.ts` (positions, camera, marks and the `svg`'s attributes). Until the
    quick picture is there the previous picture stays on screen, unless the centre changed.
 8. **Tests.** `webkit/serve-built.ts` `EXPOSED` gains `src/graph/clusters.ts` and `src/graph/layoutJob.ts`. R281's generators
