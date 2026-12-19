@@ -1,7 +1,7 @@
 # Slice GS: graph dots take room for their mark only
 
-Status: **approved by the owner** (2026-12-18: "accept all recommendations"), AP-2717…AP-2719 → D-3401…D-3404 (BRD v1.499); test corrections D-3405. ACs `docs/acceptance/graph-spread.md`, contract `docs/contracts/v1-graph.md` §26. Built; ships with VG in the next MINOR after AND-7.
-Follows D-3378 (open-items.md item 12). Mac and phone (one shared layout, `app/ui/src/graph/layout.ts`).
+Status: **approved by the owner** (2026-12-18: "accept all recommendations"), AP-2717…AP-2719 → D-3401…D-3404 (BRD v1.499); test corrections D-3405. ACs `docs/acceptance/graph-spread.md`, contract `docs/contracts/v1-graph.md` §26. Built; released in 0.20.0 with VG and AND-7.
+Follows D-3378 (`docs/plans/open-items.md` item 12). Mac and phone (one shared layout, `app/ui/src/graph/layout.ts`).
 
 **Why.** Since slice VG a dot shows no name at rest, except the centre's (D-3354, D-3355). The layout still keeps
 every name's room (R254's footprint: mark box joined with label box), so the dots sit far from the sides: in the
