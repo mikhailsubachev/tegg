@@ -9,3 +9,5 @@ Branch `claude/review-gaps`, 2026-12-19, two rounds by the `qa-reviewer` agent.
 **After round 2 (82a03b02, not reviewed again):** N1, N3 and the letter case of N4 fixed. N1 has no test of its own.
 
 **Open, accepted as limits:** m6, m7, m8, N2, and from N4: a note outside its type's folder that was online-only before the vault opened isn't listed.
+
+**Also on this branch:** ⌘↓ right after a focus (issue #107), found as the cause of the flake of `fr_lnk_01_ac10`; that test then passed 100 of 100 runs (4 of 150 failed before), so its flaky records were cleared with `./verify flaky --clear`.
