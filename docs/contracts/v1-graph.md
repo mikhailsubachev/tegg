@@ -2144,8 +2144,9 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
    Slice GC (D-3444): when links cross in that order, `uncrossed` swaps and moves single nodes while each step leaves fewer
    crossings (a link between two ring nodes also crosses the centre's links on its shorter side; one between opposite slots runs
    through the centre and counts as crossing them); the result is the slot order. Of its turns and mirror images, which cross as
-   little, the first one is taken in which no two footprints (the centre's included) are nearer than `LABEL_CLEAR`, else the one
-   with the fewest such pairs.
+   little, the one is taken in which the most names show (R243's plan at scale 1, D-3404's shift) and none covers a mark, then
+   one clearly smaller; else R121's first node stays at the top, clockwise. While a name would stay hidden, two nodes also change
+   places or one moves, where that crosses no more links. Without crossing links R121's order stays as it is.
 2. **Radii**: `ringRadii(room, slot footprints, deeper, { centre: footprint(centre), lower, size })` with
    `lower = max(ringMin(size), h ≥ 2 ? h × HUB_ARC_SHARE × distance / 2π : 0)` (R258 Ring).
 3. Depth-1 node k pinned at `(rx·cos θk, ry·sin θk)`; deeper nodes simulated with `forceConfig`'s forces (hub mode when

@@ -7,8 +7,9 @@
 import { seeded, type Point } from './geometry';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
 import { sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
+import { labelPlan, labelRanks, labelShift, tieOrder } from './labels';
 import { collideRadius, markMode, MARK_GAP } from './marks';
-import { boxGap as rectGap, cappedRoom, drawingArea, FILL_FROM, footprint, footRect, LABEL_CLEAR, markRect, NARROW_WIDTH, ringMin, ringRadii, RING_SHARE, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
+import { boxGap as rectGap, cappedRoom, drawingArea, FILL_FROM, footprint, footRect, LABEL_CLEAR, labelRect, markRect, NARROW_WIDTH, ringMin, ringRadii, RING_SHARE, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
 
 export type { Point };
 
@@ -143,25 +144,55 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
     const lower = Math.max(ringMin(size), heavyOnes.length >= 2 ? (heavyOnes.length * hubArc) / (2 * Math.PI) : 0);
     const radii = (order: ModelNode[]) => ringRadii(room, order.map((n) => foot.get(n.key)!), deeper, { centre: centreFoot, lower, size });
     const usual = slots;
-    slots = uncrossed(usual, neighbours, !!model.centre);
+    const crossing = ringCrossings(usual, neighbours, !!model.centre);
+    slots = uncrossed(usual, crossing);
     ring = radii(slots);
     if (slots !== usual) {
-      // Turned or mirrored, the ring crosses as little: the first one in which no footprint meets another or the centre's.
-      const meets = (order: ModelNode[], q: RingRadii) => {
-        const feet = order.map((n, k) => {
+      // Turned or mirrored, the ring crosses as little: the one in which the most names show and none covers a mark,
+      // then one clearly smaller or roomier; else R121's first node stays at the top, clockwise.
+      const tags = new Set(model.nodes.filter((n) => n.node.tagKey).map((n) => n.key));
+      const ranks = labelRanks({ model, centre: model.centre, selected: null, hovered: null, order: tieOrder });
+      const score = (order: ModelNode[], q: RingRadii) => {
+        const all = order.map((n, k) => {
           const a = (-90 + (k * 360) / order.length) * (Math.PI / 180);
-          return footRect({ x: cx + q.rx * Math.cos(a), y: cy + q.ry * Math.sin(a) }, foot.get(n.key)!);
+          return { p: { x: cx + q.rx * Math.cos(a), y: cy + q.ry * Math.sin(a) }, f: foot.get(n.key)! };
         });
-        if (model.centre) feet.push(footRect({ x: cx, y: cy }, centreFoot));
-        let sum = 0;
-        for (let i = 0; i < feet.length; i++) for (let j = 0; j < i; j++) if (rectGap(feet[i], feet[j]) < LABEL_CLEAR) sum++;
-        return sum;
+        if (model.centre) all.push({ p: { x: cx, y: cy }, f: centreFoot });
+        // names as the canvas shows them (R243, D-3404): moved inside it, a lower ranked one hidden where two meet
+        const names = all.map(({ p, f }, i) => {
+          const m = markRect(p, f), l = labelRect(p, f), box = { left: l.l, top: l.t, right: l.r, bottom: l.b };
+          const by = labelShift(box, { left: m.l, top: m.t, right: m.r, bottom: m.b }, { left: cx - size.width / 2, top: cy - size.height / 2, right: cx + size.width / 2, bottom: cy + size.height / 2 });
+          const key = order[i]?.key ?? model.centre!;
+          return { key, rank: ranks.get(key)!, box: { left: box.left + by.dx, top: box.top + by.dy, right: box.right + by.dx, bottom: box.bottom + by.dy } };
+        });
+        const shown = labelPlan(names, model.centre ? [model.centre] : []);
+        let cost = Math.max(q.rx, q.ry) / 40;
+        for (const n of names) if (!shown.has(n.key)) cost += (tags.has(n.key) ? 260 : 300) - 8 * n.rank; // the least important one, a tag's before a note's
+        for (let i = 0; i < all.length; i++) for (let j = 0; j < all.length; j++) {
+          if (i === j) continue;
+          const m = markRect(all[j].p, all[j].f), b = names[i].box;
+          if (b.left < m.r && m.l < b.right && b.top < m.b && m.t < b.bottom) cost += 100;
+          if (j < i && rectGap(footRect(all[i].p, all[i].f), footRect(all[j].p, all[j].f)) < LABEL_CLEAR - 0.01) cost += 0.5;
+        }
+        return cost;
       };
-      const best = slots, flipped = [...slots].reverse();
-      let least = meets(slots, ring);
-      for (const base of [best, flipped]) for (let k = 0; k < best.length && least > 0; k++) {
-        const order = [...base.slice(k), ...base.slice(0, k)], q = radii(order), m = meets(order, q);
-        if (m < least) { least = m; slots = order; ring = q; }
+      const top = slots.indexOf(usual[0]), turns = [...slots.slice(top), ...slots.slice(0, top)];
+      const mirrored = [turns[0], ...turns.slice(1).reverse()];
+      let least = Infinity;
+      for (let k = 0; k < turns.length; k++) for (const base of [turns, mirrored]) {
+        const order = [...base.slice(k), ...base.slice(0, k)], q = radii(order), m = score(order, q);
+        if (m < least - 1) { least = m; slots = order; ring = q; }
+      }
+      // A name still hidden or covering a mark: two notes change places or one moves, turned each way, while that crosses no
+      // more links (at most some 2,000 orders, about 20 ms).
+      const most = crossing(slots);
+      if (least >= 100) search: for (const base of reordered(slots)) {
+        if (crossing(base) > most) continue;
+        for (let k = 0; k < base.length; k++) {
+          const order = [...base.slice(k), ...base.slice(0, k)], q = radii(order), m = score(order, q);
+          if (m < least - 1) { least = m; slots = order; ring = q; }
+          if (least < 100) break search;
+        }
       }
     }
   }
@@ -346,21 +377,20 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
   };
 }
 
-/** FR-GRP-01 AC-104 (D-3443): the ring's order with the fewest crossing links. From R121's order, swaps and moves of one
- *  node as long as each leaves fewer crossings, so a ring without crossings keeps its order. */
-function uncrossed(slots: ModelNode[], neighbours: Map<NodeKey, NodeKey[]>, centre: boolean): ModelNode[] {
-  const n = slots.length, index = new Map(slots.map((x, i) => [x.key, i]));
-  const chords = slots.flatMap((x, i) => [...new Set(neighbours.get(x.key) ?? [])].map((k) => index.get(k)).filter((j): j is number => j !== undefined && j > i).map((j) => [i, j]));
-  if (n < 4 || !chords.length) return slots;
-  const spoke = slots.map((x) => centre && (neighbours.get(x.key) ?? []).some((k) => !index.has(k)));
-  /** `order[slot]` is a node; a chord crosses the spokes on its shorter side and every chord it separates. */
-  const count = (order: number[]) => {
-    const at: number[] = []; order.forEach((x, k) => { at[x] = k; });
-    const c = chords.map(([a, b]) => [Math.min(at[a], at[b]), Math.max(at[a], at[b])]);
+/** How many links cross in a ring order (D-3443): a link between two ring nodes crosses the centre's links on its shorter
+ *  side and every other such link it separates. */
+function ringCrossings(slots: ModelNode[], neighbours: Map<NodeKey, NodeKey[]>, centre: boolean): (order: ModelNode[]) => number {
+  const n = slots.length, ring = new Set(slots.map((x) => x.key));
+  const chords = slots.flatMap((x) => [...new Set(neighbours.get(x.key) ?? [])].filter((k) => ring.has(k) && x.key < k).map((k) => [x.key, k]));
+  const spoke = new Set(centre ? slots.filter((x) => (neighbours.get(x.key) ?? []).some((k) => !ring.has(k))).map((x) => x.key) : []);
+  return (order) => {
+    if (n < 4 || !chords.length) return 0;
+    const at = new Map(order.map((x, k) => [x.key, k]));
+    const c = chords.map(([a, b]) => [Math.min(at.get(a)!, at.get(b)!), Math.max(at.get(a)!, at.get(b)!)]);
     let sum = 0;
     c.forEach(([a, b], i) => {
       const inside = 2 * (b - a) <= n;
-      for (let k = 0; k < n; k++) if (k !== a && k !== b && spoke[order[k]] && (k > a && k < b) === inside) sum++;
+      for (let k = 0; k < n; k++) if (k !== a && k !== b && spoke.has(order[k].key) && (k > a && k < b) === inside) sum++;
       for (let j = i + 1; j < c.length; j++) {
         const [x, y] = c[j];
         if ((a < x && x < b && b < y) || (x < a && a < y && y < b)) sum++;
@@ -368,19 +398,27 @@ function uncrossed(slots: ModelNode[], neighbours: Map<NodeKey, NodeKey[]>, cent
     });
     return sum;
   };
-  let order = slots.map((_, i) => i), least = count(order);
+}
+/** Every order with two nodes swapped or one moved. */
+function* reordered(order: ModelNode[]): Generator<ModelNode[]> {
+  for (let i = 0; i < order.length; i++) for (let j = 0; j < order.length; j++) {
+    if (i === j) continue;
+    if (i < j) { const swapped = [...order]; [swapped[i], swapped[j]] = [order[j], order[i]]; yield swapped; }
+    const moved = order.filter((_, k) => k !== i); moved.splice(j, 0, order[i]);
+    yield moved;
+  }
+}
+/** Slice GC (FR-GRP-01 AC-104, D-3443, D-3444): R121's order, unless links cross in it: then swaps and moves of one node
+ *  while each leaves fewer crossings. */
+function uncrossed(slots: ModelNode[], crossing: (order: ModelNode[]) => number): ModelNode[] {
+  let order = slots, least = crossing(slots);
   for (let better = true; better && least > 0;) {
     better = false;
     let next = order;
-    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-      if (i === j) continue;
-      const moved = order.filter((_, k) => k !== i); moved.splice(j, 0, order[i]);
-      const swapped = [...order]; [swapped[i], swapped[j]] = [order[j], order[i]];
-      for (const o of [swapped, moved]) { const f = count(o); if (f < least) { least = f; next = o; better = true; } }
-    }
+    for (const o of reordered(order)) { const f = crossing(o); if (f < least) { least = f; next = o; better = true; } }
     order = next;
   }
-  return order.every((x, k) => x === k) ? slots : order.map((i) => slots[i]);
+  return order;
 }
 
 /** §21.12.8: the report of a ring whose positions `at` (around the centre) were kept: its slots as they are drawn,

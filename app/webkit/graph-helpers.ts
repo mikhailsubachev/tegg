@@ -555,6 +555,8 @@ export async function ringAnimations(page: Page): Promise<number[]> {
 }
 /** Pauses an installed clock 1 s ahead (as slice P's hover tests), so `runFor` alone advances it. */
 export async function pauseClock(page: Page) {
+  // slice GC: a stopped clock would hold the final picture back
+  await eventually(() => within(page).locator('[data-graph-state="settled"]').count(), (c) => c > 0, 8000);
   const t = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(new Date(t + 1000));
 }
