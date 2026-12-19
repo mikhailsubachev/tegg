@@ -17,6 +17,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { assertZeroWrites, controls, fileStateOf, isChromium, FRAME, SMALL, systemBack, type PhoneHandle } from './phone-helpers';
 import { closestGap, lastGraphResult, markBoxes } from './graph-helpers';
+import { drawnRing } from '../test/graph-ring-order';
 import { movedNodes, sharedLayout } from './graph-clusters-helpers';
 import {
   banner, callCount, callIndex, camera, canvasBox, centreOf, compareLayout, doubleTap, drag, emptyPage, emptyPoint, eventually, filtersButton, filtersSheet,
@@ -196,15 +197,12 @@ test('fr_grp_01_ac64_mac_layout_at_phone_size', async ({ browser }) => {
     const gap = closestGap(await markBoxes(page, canvasBox(page)));
     assert.ok(gap.gap >= 2 - 0.01, `${path} d${depth}: no two marks closer than 2 px (${gap.gap} ${gap.pair})`);
     if (path === P.plan && depth === 1) {
-      // R245: the 9 neighbours on the ring in R121's order, Rozpočet at the top, clockwise
+      // R245: the 9 neighbours on the ring
       const pos = await layoutPositions(page);
       const order = (await nodeKeys(page)).filter((k) => k !== nfc(P.plan));
       assert.equal(order[0], nfc(P.rozpocet), 'Rozpočet is first in R121 order');
-      const c = pos[nfc(P.plan)];
-      const ang = order.map((k) => (Math.atan2(pos[k].y - c.y, pos[k].x - c.x) * 180) / Math.PI);
-      assert.ok(Math.abs(ang[0] + 90) <= 1, `Rozpočet sits at the top (${ang[0].toFixed(1)}°)`);
-      const steps = ang.map((a, i) => (i === 0 ? 0 : ((a - ang[i - 1]) % 360 + 360) % 360));
-      assert.ok(steps.slice(1).every((s) => s > 0 && s < 90), `the ring runs clockwise in R121's order: ${steps.map((s) => s.toFixed(0)).join(', ')}`);
+      // D-3445 (AC-Test-Change approved by the owner): that order, or one with fewer crossings
+      assert.deepEqual(drawnRing('Plán d1', await lastGraphResult(core as never), pos, order).problems, [], 'the order of the ring (D-3444)');
       // two page loads give the same positions
       const again = await browser.newPage();
       await openPhoneGraph(again, P.plan);
