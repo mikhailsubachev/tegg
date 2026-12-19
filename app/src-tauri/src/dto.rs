@@ -1734,6 +1734,8 @@ pub struct JobPlanDto {
     pub templates: u32,
     /// ms4-jobs §14.9.2 (4E-2): objects of the type with the key but no value (FR-TYP-04 AC-6).
     pub empty: u32,
+    /// ms4-jobs §15.3 (D-3451): objects a `review-switch` can't read.
+    pub skipped: u32,
     pub renames: Vec<RenamePairDto>,
     pub trashes: Vec<String>,
     pub warnings: Vec<PlanWarningDto>,

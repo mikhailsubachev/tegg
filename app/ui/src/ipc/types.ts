@@ -713,7 +713,11 @@ export type JobPlanDto = { jobId: number, kind: string, files: number, templates
 /**
  * ms4-jobs §14.9.2 (4E-2): objects of the type with the key but no value (FR-TYP-04 AC-6).
  */
-empty: number, renames: Array<RenamePairDto>, trashes: Array<string>, warnings: Array<PlanWarningDto>, conflicts: Array<MergeConflictDto>, };
+empty: number, 
+/**
+ * ms4-jobs §15.3 (D-3451): objects a `review-switch` can't read.
+ */
+skipped: number, renames: Array<RenamePairDto>, trashes: Array<string>, warnings: Array<PlanWarningDto>, conflicts: Array<MergeConflictDto>, };
 export type RelatedEntryDto = { path: string, title: string, type: string, review: string | null, status: string | null, due: string | null, completed: string | null, linked: boolean, excerpt: string | null, score: number, shared: number, };
 export type RelatedDto = { entries: Array<RelatedEntryDto>, reason: 'short' | null, };
 export type ResolvedIconDto = { name: string, node: [string, Record<string, string>][], };

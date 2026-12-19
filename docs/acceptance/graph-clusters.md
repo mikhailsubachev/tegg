@@ -5,7 +5,7 @@ every graph is laid out by the clusters its links form, with few crossings, one-
 layout for every view. Up to 14 drawn nodes only the order round the ring changes, and only where links would cross (D-3444).
 
 **Status: approved by the owner** (2026-12-19: "Accept all"): AP-2746…AP-2753 → D-3432…D-3439, the table of changed criteria →
-D-3440 (BRD v1.501). Every proposal below is accepted as asked; the figures were fixed from the first build (D-3433, D-3439, D-3442).
+D-3440 (BRD v1.502). Every proposal below is accepted as asked; the figures were fixed from the first build (D-3433, D-3439, D-3442).
 
 **Scope.** FR-GRP-01, FR-GRP-04, FR-GRP-05, FR-GRP-07, NFR-PERF-11 and FR-UX-08, in the full local view, the side panel,
 the vault graph and the phone's graphs. **Out of scope:** up to 14 drawn nodes (tiles and their ring, R257) but for the ring's order (AC-104), and the Graph

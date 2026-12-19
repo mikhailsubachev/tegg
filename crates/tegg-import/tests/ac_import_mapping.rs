@@ -438,7 +438,7 @@ fn fr_imp_08_ac17_a_daily_note_without_a_day_becomes_a_page() {
     assert_eq!(o.import_id, "capacities:PKM/DailyNotes/Poznámky bez data.md", "with its import-id");
     assert!(!o.frontmatter.iter().any(|(k, _)| k == "date"), "no `date` key is planned");
     let written = some!(read_text(&run.root, "Pages/Poznámky bez data.md"), "Pages/Poznámky bez data.md");
-    assert_eq!(kv(&written), pairs(&[("type", "page"), ("title", "Poznámky bez data"), ("review", "unreviewed"), ("tags", "[]")]), "written as a Page, without a `date` key");
+    assert_eq!(kv(&written), pairs(&[("type", "page"), ("title", "Poznámky bez data"), ("tags", "[]")]), "written as a Page, without a `date` key");
     assert_eq!(fm_get(&written, "import-id").as_deref(), Some("capacities:PKM/DailyNotes/Poznámky bez data.md"), "its import-id");
     assert_eq!(body(&written), "\n7:05\n\nRun.\n", "its body, unchanged");
     assert!(!files(&run.root).iter().any(|p| p.starts_with("Daily/") && p.contains("Poznámky")), "nothing for it in Daily/");

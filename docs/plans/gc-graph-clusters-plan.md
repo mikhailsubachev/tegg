@@ -1,7 +1,7 @@
 # Slice GC: graphs show clusters
 
 Status: **approved by the owner** (2026-12-19: "Accept the plan"): GC-Q1…GC-Q6 → AP-2740…AP-2745 → D-3424…D-3429, the slice itself
-D-3423, one layout for every graph D-3430 (BRD v1.501). Spacing B: D-3431. ACs: `docs/acceptance/graph-clusters.md`.
+D-3423, one layout for every graph D-3430 (BRD v1.502). Spacing B: D-3431. ACs: `docs/acceptance/graph-clusters.md`.
 Requested by the owner 2026-12-19: obvious clusters, few crossing links, "umbrellas" around well-linked notes; slower drawing
 is acceptable; the vault graph and the local graphs (full view, side panel, phone).
 Requirements: FR-GRP-01, FR-GRP-04, FR-GRP-05, FR-GRP-07, NFR-PERF-11. Code: `app/ui/src/graph/layout.ts`.

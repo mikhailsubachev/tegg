@@ -5,8 +5,8 @@
 use serde_json::{json, Value};
 use tegg_format::{extract, nfc};
 
-use super::{stem_of, write_reason, Inner, Run, Written};
-use crate::host::{Host, WriteError};
+use super::{read_reason, review_op, stem_of, write_reason, Inner, Run, Written};
+use crate::host::{Host, ReadError, WriteError};
 use crate::{JobError, JobId, JobKind, JobOp, JobPlan, PlanCounts, PlannedFile, SkipReason, TextOp};
 
 /// `.tegg/types/<key>.yml` (NFC).
@@ -176,20 +176,46 @@ impl Inner {
                 if p.starts_with("_templates/") || p.starts_with(".trash/") {
                     continue;
                 }
-                let Ok((bytes, version)) = host.read(&p) else { continue };
+                let (bytes, version) = match host.read(&p) {
+                    Ok(x) => x,
+                    Err(ReadError::Missing) => continue,
+                    // Its state stays unknown, so it is listed: an online-only file above all (NFR-REL-02).
+                    Err(e) => {
+                        run.skip(&p, read_reason(&e));
+                        continue;
+                    }
+                };
                 let Some(Value::Object(attrs)) = extract(&bytes, &stem_of(&p)).attributes else { continue };
                 let op = match (on, attrs.get("review")) {
-                    (true, v) if review_state(v) != Some("reviewed") => TextOp::PutReview { value: "reviewed".into() },
-                    (false, Some(_)) => TextOp::RemoveKey { key: "review".into() },
+                    (true, v) if review_state(v) != Some("reviewed") => review_op(true),
+                    (false, Some(_)) => review_op(false),
                     _ => continue,
                 };
                 files.push(PlannedFile { path: p, version, ops: vec![op] });
+            }
+            for p in host.online_only_of(r#type) {
+                run.skip(&p, SkipReason::Placeholder);
             }
         }
         let tp = type_path(r#type);
         run.type_base = host.read(&tp).ok().map(|(_, v)| (tp, v));
         let n = files.len();
-        JobPlan { job: id, kind: JobKind::ReviewSwitch, files, renames: Vec::new(), creates: Vec::new(), trashes: Vec::new(), counts: PlanCounts { files: n, links: 0, ..Default::default() }, warnings: Vec::new() }
+        JobPlan { job: id, kind: JobKind::ReviewSwitch, files, renames: Vec::new(), creates: Vec::new(), trashes: Vec::new(), counts: PlanCounts { files: n, links: 0, skipped: run.skipped.len(), ..Default::default() }, warnings: Vec::new() }
+    }
+
+    /// The objects that came or became readable while the dialog was open follow the switch too. A planned object keeps the
+    /// version it was planned at, so a change since is still found (AC-9), and so does the type file.
+    pub(super) fn replan_review_switch(&self, run: &mut Run, plan: &mut JobPlan, r#type: &str, on: bool) {
+        let base = run.type_base.take();
+        run.skipped.clear();
+        let now = self.plan_review_switch(run.id, run, r#type, on);
+        run.type_base = base;
+        let planned: std::collections::BTreeSet<String> = plan.files.iter().map(|f| f.path.clone()).collect();
+        run.skipped.retain(|k| !planned.contains(&k.path));
+        plan.files.extend(now.files.into_iter().filter(|f| !planned.contains(&f.path)));
+        plan.files.sort_by(|a, b| a.path.cmp(&b.path));
+        plan.counts.files = plan.files.len();
+        plan.counts.skipped = run.skipped.len();
     }
 
     pub(super) fn write_review_switch(&self, run: &mut Run, plan: &JobPlan, r#type: &str, on: bool) -> Result<bool, String> {
