@@ -2,7 +2,6 @@
 // nodes, pure and without the DOM. Stubs: the interface only, until the build.
 import type { GraphModel, NodeKey } from './graphModel';
 import type { Point } from './layout';
-import type { View } from './GraphCanvas';
 
 /** The whole input (D-3430): no view name, distance or charge. `size` is the dot's diameter in px at 100 %. */
 export type ClusterInput = {
@@ -20,12 +19,21 @@ export const SPACING = { crossing: 1, length: 0.25, gap: 2, want: 30, least: 8, 
 export const ROUNDS = 40;
 /** D-3435: the camera's margin in every view. */
 export const FIT_MARGIN = 24;
+/** D-3435: the mean link length (px at 100 %) at which scaling up stops. A first value: the owner sets it from pictures. */
+export const LINK_MAX = 120;
+/** `GraphCanvas`'s `View`, written out so this module stays free of React. */
+export type DrawingView = { zoom: number; panX: number; panY: number; min?: number };
 
 const todo = (): never => { throw new Error('slice GC: not built yet'); };
 
 export function clusterInput(_model: GraphModel, _canvas: { width: number; height: number }): ClusterInput { return todo(); }
 /** Cluster number per node, from the links alone; the centre is left out (not in the map). */
 export function clustersOf(_input: ClusterInput): Map<NodeKey, number> { return todo(); }
+/** R278: the factor (≥ 1, the same for both axes) that `scaleUp` multiplies every position with. */
+export function scaleFactor(_input: ClusterInput, _positions: Positions): number { return todo(); }
+/** R278: `positions` about (0, 0) times `scaleFactor`. The layouts below return positions already scaled; scaling those again
+ *  gives the factor 1 (± 0.1 %). */
+export function scaleUp(_input: ClusterInput, _positions: Positions): Positions { return todo(); }
 /** The forces' picture, outer ring included. */
 export function quickLayout(_input: ClusterInput): Positions { return todo(); }
 /** The final pass in slices; the return value is the result. */
@@ -35,4 +43,4 @@ export function finalLayout(_input: ClusterInput, _quick: Positions): Positions 
 /** Live update (D-980): kept nodes stay; each new node gets a free place near its first kept neighbour. */
 export function placeNew(_input: ClusterInput, _kept: Positions): Positions { return todo(); }
 /** The box round all marks centred on the canvas (D-3432), zoom at most 1. */
-export function fitDrawing(_positions: Positions, _sizes: Map<NodeKey, number>, _canvas: { width: number; height: number }): View { return todo(); }
+export function fitDrawing(_positions: Positions, _sizes: Map<NodeKey, number>, _canvas: { width: number; height: number }): DrawingView { return todo(); }

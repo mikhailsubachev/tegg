@@ -6,7 +6,8 @@ import { resolve } from 'node:path';
 // `check-red`'s runner, pass the file).
 // Slice GT (NFR-PERF-11 AC-8 (1), D-3144): `graph_gt_perf` (1,000 nodes) runs in `app-ui-perf`; AC-6's `graph_gl_perf` moved to
 // the nightly step `app-ui-perf-nightly` (D-3151).
-const PERF = ['test/graph_gl_perf.ac.test.ts', 'test/graph_gt_perf.ac.test.ts'];
+// Slice GC: `graph_gc_perf` (NFR-PERF-11 AC-10, AC-11, the layout alone) runs in `app-ui-perf` too.
+const PERF = ['test/graph_gl_perf.ac.test.ts', 'test/graph_gt_perf.ac.test.ts', 'test/graph_gc_perf.ac.test.ts'];
 const perfNamed = PERF.filter((f) => process.argv.some((a) => a.includes(f.slice('test/'.length).replace('.ac.test.ts', ''))));
 
 // L0 static rules and L1 unit tests of the UI modules (docs/contracts/ms3-shell.md §3). The node --test files in

@@ -2850,6 +2850,11 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
    export function clusterInput(model: GraphModel, canvas: { width: number; height: number }): ClusterInput;
    /** Cluster number per node, from the links alone; the centre is left out (not in the map). */
    export function clustersOf(input: ClusterInput): Map<NodeKey, number>;
+   /** R278: the factor (≥ 1, both axes) of `scaleUp`, which multiplies every position about (0, 0) with it. The layouts
+    *  return scaled positions; scaling those again gives 1 (± 0.1 %). */
+   export function scaleFactor(input: ClusterInput, positions: Positions): number;
+   export function scaleUp(input: ClusterInput, positions: Positions): Positions;
+   export const LINK_MAX: number;             // the mean link length that stops the scaling; the owner sets it (D-3435)
    /** The forces' picture, outer ring included. */
    export function quickLayout(input: ClusterInput): Positions;
    /** The final pass in slices: each `next()` does a bounded piece of work and the return value is the result. */
@@ -2871,20 +2876,21 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
    within 1 s, the same functions run on this thread, `finalSteps` in slices of at most 12 ms with a task break between
    them; the result is identical. Module workers are not verified in the packaged app (`jobs/bridge.ts`), so the build
    checks that first; if they don't run there, the slices are the product path and NFR-PERF-11 AC-12 holds for them.
-3. **Camera.** `fitDrawing(positions: Positions, sizes: Map<NodeKey, number>, canvas): View` in `clusters.ts`: the box round
+3. **Camera.** `fitDrawing(positions: Positions, sizes: Map<NodeKey, number>, canvas): DrawingView` (`GraphCanvas`'s `View`) in `clusters.ts`: the box round
    all marks centred on the canvas (D-3432), zoom at most 1, margin `FIT_MARGIN` = 24 in every view (D-3435), `min` set when the
    zoom is below `ZOOM_MIN` as §22.5. *Fit to screen* uses it too. Scaling up (`quickLayout`, `finalLayout`) is one factor ≥ 1 for
    both axes, limited by the canvas less the margin and by `LINK_MAX`, the mean link length (its value from pictures, D-3435).
 4. **Marks.** `dotSize(degree: number): number` in `marks.ts` = 10 + 8 · √(min(degree, 20) / 20), with the vault-wide degree
    (D-3434). In dot mode `buildModel` gives a non-centre node this size with *Size nodes by links* on, else 10; the centre 16.
-   `data-size-step` stays for tiles and the centre; dots carry `data-node-size="<px>"`. `GraphCanvas` draws a dot
+   `data-size-step` keeps its value on every node (the D-975 step names; a dot's drawn size no longer follows it); dots also carry
+   `data-node-size="<px>"`. `GraphCanvas` draws a dot
    max(size · zoom, `DOT_MIN_SCREEN` = 4) px wide on screen. Link opacities above 14 nodes: `CLUSTER_EDGE.spoke` 0.3,
    `CLUSTER_EDGE.rest` 0.2; without a centre every link 0.2. Type pages' display keeps its sizes and opacities.
 5. **Two steps in a view.** A fresh layout: `runLayout`; on `quick` the nodes are drawn with `fitDrawing`'s camera, the
    canvas `svg` gets `data-graph-state="quick"` and `graph-ready` is marked after two frames as now. On `final` the nodes
    glide from the quick to the final positions in `GLIDE_MS` (240 ms), the camera with them, unless the user panned,
    zoomed or selected since `quick`: then the camera stays. At the end `data-graph-state="settled"` and the new mark
-   `graph-settled` (after two frames). Under Reduce motion both are set at once. Up to 14 nodes, and after `placeNew`, both
+   `graph-settled` (after two frames); the `svg` then has `data-graph-pass="run"`, or `"skipped"` for a graph too large for it. Under Reduce motion both are set at once. Up to 14 nodes, and after `placeNew`, both
    marks come together, with `data-graph-state="settled"`.
 6. **When it is fresh.** A first paint, a depth change, a filter change (D-3436), a canvas size change (D-2924's delay) and
    crossing 14 nodes. A vault change uses `placeNew` on the final positions, or on the quick ones when it arrives before
