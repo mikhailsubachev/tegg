@@ -245,7 +245,7 @@ export async function waitDrawn(page: Page, n: number, ms = 3000, at?: Scope): P
  *  picture, or where the test holds the final one back. */
 export async function waitFinal(page: Page, at?: Scope, ms = 15_000): Promise<void> {
   if (await page.evaluate(() => '__TEGG_TEST_HOLD_FINAL__' in window)) return;
-  await eventually(() => within(page, at).locator('[data-graph-state="quick"]').count(), (c) => c === 0, ms);
+  assert.equal(await eventually(() => within(page, at).locator('[data-graph-state="quick"]').count(), (c) => c === 0, ms), 0, `the final picture comes within ${ms} ms`);
 }
 export type DrawnEdge = { pair: string; a: string; b: string; kinds: string[]; style: string | null };
 /** Every drawn edge, its ends as written in `data-a` / `data-b` (sorted into a pair key `a|b`). */

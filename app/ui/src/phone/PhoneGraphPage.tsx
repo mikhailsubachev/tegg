@@ -169,6 +169,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
       shown.current = { json, depth, sizeKey, mode: markMode };
       if (selected && !model.nodes.some((n) => n.key === selected)) setSelected(null);
       clusters.draw(model, size, { filters, kept, camera: was?.view, onDrawn: () => {
+        if (selectedNow.current && !model.nodes.some((n) => n.key === selectedNow.current)) setSelected(null);
         setEntering(new Set(live && kept && !reduceMotion() ? model.nodes.map((n) => n.key).filter((k) => !kept.positions.has(k)) : []));
         setLaidInfo(null);
       } });
@@ -203,7 +204,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const resultAt = useMemo(() => vaultChanges(), [result]);
   useEffect(() => {
     if (!vault || !result || !size || !shown.current) return;
-    keepVault(keepScope, { result, view, filters: JSON.stringify([hiddenTypes, sizeByLinks, depth]), at: resultAt, positions: drawn.current?.positions ?? positions, settled: drawn.current?.settled, sizeKey: `${size.width}x${size.height}` });
+    keepVault(keepScope, { result, view: clusters.resting(view), filters: JSON.stringify([hiddenTypes, sizeByLinks, depth]), at: resultAt, positions: drawn.current?.positions ?? positions, settled: drawn.current?.settled, sizeKey: `${size.width}x${size.height}` });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vault, result, view, positions, size?.width, size?.height, keepScope, resultAt]);
 
@@ -281,7 +282,7 @@ export function PhoneGraphView(p: Omit<PhoneGraphPageProps, 'heading'> & { headi
   const canvasName = vault ? t('graphVault.canvas', { count: result?.nodes.length ?? 0 }, fmt) : noLinks ? t('graph.noLinks.canvas', { title }) : t('graph.canvas', { title, count: depth });
   const selNode = model?.nodes.find((n) => n.key === selected) ?? null;
   const zoomBy = (f: number) => setView((v) => (size ? zoomStep(v, f, size) : v));
-  const fit = () => { const v = firstCamera(); if (v) setView(v); };
+  const fit = () => { const v = firstCamera(); if (v) setView(clusters.own(v)); };
   const open = () => { if (selNode) p.nav.open(selNode); };
   const recentre = () => { if (selNode && !selNode.centre && selNode.node.path) {
     if (vault) { p.nav.centre(selNode.node.path); return; } focusCentreNext = true; p.nav.centre(selNode.node.path); } };

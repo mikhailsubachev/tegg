@@ -10,8 +10,8 @@ type On = { quick(p: Positions): void; final(p: Positions): void };
 const START_WITHIN = 1000;
 /** The longest piece of work on this thread. */
 const SLICE = 12;
-/** Set when a worker didn't start: later jobs don't wait for one again. */
-let noWorker = typeof Worker === 'undefined';
+/** Set when workers don't start here: later jobs don't wait for one again. One late start (a busy computer) isn't that. */
+let noWorker = typeof Worker === 'undefined', late = 0;
 
 /** A task break that isn't slowed down to 4 ms as nested timers are. */
 function nextTask(f: () => void) {
@@ -44,19 +44,20 @@ export function runLayout(input: ClusterInput, on: On): LayoutJob {
   const end = () => { clearTimeout(timer); worker?.terminate(); worker = null; };
   const here = () => { end(); if (alive) inSlices(input, on, () => alive, quick); };
   const broken = () => { if (worker) { noWorker = true; here(); } };
+  const tooLate = () => { if (worker) { noWorker = ++late >= 2; here(); } };
   if (!noWorker) {
     try {
       worker = new Worker(new URL('./layoutWorker.ts', import.meta.url), { type: 'module' });
       worker.onmessage = (e: MessageEvent<LayoutAnswer>) => {
         if (!alive) return;
         const a = e.data;
-        if (a.what === 'started') clearTimeout(timer);
+        if (a.what === 'started') { late = 0; clearTimeout(timer); }
         else if (a.what === 'quick') { quick = a.positions; on.quick(a.positions); }
         else { end(); on.final(a.positions); }
       };
       worker.onerror = broken;
       worker.onmessageerror = broken;
-      timer = setTimeout(broken, START_WITHIN);
+      timer = setTimeout(tooLate, START_WITHIN);
       worker.postMessage(input);
     } catch { noWorker = true; end(); }
   }

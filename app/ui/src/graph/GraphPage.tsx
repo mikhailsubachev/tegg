@@ -178,7 +178,7 @@ export function GraphPage(p: GraphPageProps) {
   // Slice VG (FR-NAV-03 AC-24): what Back shows again.
   // R273: `at` is the change count when this answer arrived, so a record kept after a later change still reads as old.
   const resultAt = useMemo(() => vaultChanges(), [result]);
-  useEffect(() => { if (vault && result) keepVault(keepScope, { result, view, filters: filterKey, at: resultAt }); }, [vault, result, view, filterKey, keepScope, resultAt]);
+  useEffect(() => { if (vault && result) keepVault(keepScope, { result, view: clusters.resting(view), filters: filterKey, at: resultAt }); }, [vault, result, view, filterKey, keepScope, resultAt]);
   const sizeReady = !!size;
   const sizeNow0 = useRef(size);
   sizeNow0.current = size;
@@ -202,7 +202,7 @@ export function GraphPage(p: GraphPageProps) {
       // §27.6: a vault change keeps the places, as does a picture of this session (Back, a depth shown before); a filter,
       // depth or size change and a first paint lay out fresh.
       const live = !!prev && prev.depth === depth && prev.mode === markMode && shownFilters.current === filterKey;
-      const last = live ? drawn.current : placed.get(key);
+      const last = live ? (drawn.current?.size.width === size.width && drawn.current.size.height === size.height ? drawn.current : null) : placed.get(key);
       const kept = last && last.filters === filterKey ? last : null;
       const back = !prev ? restore.current : null;
       restore.current = null;
@@ -214,6 +214,8 @@ export function GraphPage(p: GraphPageProps) {
       laidRef.current = laid;
       if (selectedRef.current && !model.nodes.some((n) => n.key === selectedRef.current)) clearSelection();
       clusters.draw(model, size, { filters: filterKey, kept, camera: live ? undefined : back?.view ?? 'fit', onDrawn: () => {
+        // selected on the old picture while the new one was laid out
+        if (selectedRef.current && !model.nodes.some((n) => n.key === selectedRef.current)) clearSelection();
         setEntering(new Set(kept && live && !reduceMotion() ? model.nodes.map((n) => n.key).filter((k) => !kept.positions.has(k)) : []));
         setLaidInfo(null);
         setLaidSize(laid);
@@ -349,7 +351,7 @@ export function GraphPage(p: GraphPageProps) {
     const n = model.nodes.find((x) => x.sortKey === sortKey(want));
     if (!n) return;
     const el = elementOf(n.key);
-    if (el) select(n, el, 'key');
+    if (el) { clusters.adopt(n.key); select(n, el, 'key'); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [model, positions]);
   // The preview closed by itself (its close button): the selection goes too.
@@ -419,7 +421,7 @@ export function GraphPage(p: GraphPageProps) {
     reopen.current = null;
     const n = model.nodes.find((x) => x.key === k);
     const el = n && elementOf(n.key);
-    if (n && el) select(n, el);
+    if (n && el) { clusters.adopt(n.key); select(n, el); }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [positions]);
   // A centre change in the same page (a rename followed, D-914) closes the popover and clears the selection.
@@ -613,7 +615,7 @@ export function GraphPage(p: GraphPageProps) {
   // D-2934 (§20.4.5): `Fit to screen` and `0` return to the first-paint camera.
   const fit = () => {
     if (!model || !size) return;
-    if (clustered(model)) { if (drawn.current) setView(clusterCamera(model, drawn.current.positions, size)); return; }
+    if (clustered(model)) { if (drawn.current) setView(clusters.own(clusterCamera(model, drawn.current.positions, size))); return; }
     const abs = new Map<NodeKey, Point>();
     for (const [k, v] of positions) abs.set(k, { x: v.x + size.width / 2, y: v.y + size.height / 2 });
     setView(firstCamera(abs, model, size));
@@ -757,7 +759,7 @@ export function GraphPage(p: GraphPageProps) {
               <GraphCanvas markUnlinked={!vault} model={deleted || !model ? { centre: null, nodes: [], edges: [] } : onScreen!} positions={positions} size={size} layoutSize={laidSize ?? undefined} view={view} onView={setView}
                 clustered={!!onScreen && clustered(onScreen)} svgAttrs={deleted || !model ? undefined : { ...layoutAttrs(laidInfo), ...clusters.attrs }}
                 selected={selected} hovered={hovered} onHover={setHovered} entering={entering} contentRef={content} name={canvasName} help={t('graph.canvas.help')}
-                describe={describe} focusKey={focusKey ?? (vault ? model?.nodes[0]?.key ?? null : null)} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
+                describe={describe} focusKey={focusKey ?? (vault ? onScreen?.nodes[0]?.key ?? null : null)} onFocusKey={onFocusKey} ring={mode === 'hover' ? ring : null}
                 onKey={(e, n, el) => onKey(e, n, el)} onNodePointer={(n, over) => onNodePointer(n, over)} onPan={() => hover.cancel()}
                 onNodeClick={onNodeClick} onOpen={(n) => { hover.cancel(); p.nav.open(n); }} onEmpty={() => { setFiltersOpen(false); hover.cancel(); clearSelection(); }} />
             )}

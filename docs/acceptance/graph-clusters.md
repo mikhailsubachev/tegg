@@ -2,13 +2,13 @@
 
 See [README](README.md) for conventions. Slice **GC** (plan `docs/plans/gc-graph-clusters-plan.md`). Above 14 drawn nodes
 every graph is laid out by the clusters its links form, with few crossings, one-link notes fanned round their hub, and one
-layout for every view. Up to 14 drawn nodes nothing changes.
+layout for every view. Up to 14 drawn nodes only the order round the ring changes, and only where links would cross (D-3444).
 
 **Status: approved by the owner** (2026-12-19: "Accept all"): AP-2746…AP-2753 → D-3432…D-3439, the table of changed criteria →
 D-3440 (BRD v1.501). Every proposal below is accepted as asked; the figures were fixed from the first build (D-3433, D-3439, D-3442).
 
 **Scope.** FR-GRP-01, FR-GRP-04, FR-GRP-05, FR-GRP-07, NFR-PERF-11 and FR-UX-08, in the full local view, the side panel,
-the vault graph and the phone's graphs. **Out of scope:** up to 14 drawn nodes (tiles and their ring, R257), and the Graph
+the vault graph and the phone's graphs. **Out of scope:** up to 14 drawn nodes (tiles and their ring, R257) but for the ring's order (AC-104), and the Graph
 display of type pages (`layoutAmong.ts`, D-3429).
 
 **Risk tier.** T3 (what is shown, where). No file is read or written differently.
@@ -33,7 +33,7 @@ Figures in brackets after a limit are the prototype's, on other graphs; they are
 | Stable | The same input gives the same positions (D-913) |
 | Centre | Pinned while the layout runs. Where it ends on screen: AP-2746 |
 | Outer ring | With more than one connected group, the largest is in the middle; the smaller groups and the unlinked notes lie on a ring outside it. It follows from the links, never from the view |
-| Up to 14 | R257's ring, tiles, sizes and link opacities as they are |
+| Up to 14 | R257's ring, tiles, sizes and link opacities as they are; the ring's order avoids crossing links (D-3444) |
 
 ### R278. Camera (FR-GRP-01, FR-GRP-04; D-3426)
 
@@ -214,7 +214,7 @@ Canvases: **full** 900 × 640, **panel** 288 × 640, **phone** 412 × 760 and 36
 
 ### Owner's check
 
-- **FR-GRP-01 AC-104** [manual] **It reads well.** The owner compares the built vault graph, a local graph in the full view
+- **FR-GRP-01/AC-105** [manual] **It reads well.** The owner compares the built vault graph, a local graph in the full view
   and the panel, and the phone's graph, in light and dark: clusters, fans and few crossings are easy to see. *(manual)*
 
 ## Existing criteria and tests affected
@@ -272,6 +272,14 @@ The owner approves this table before any AC test changes. Verdicts come from the
 | FR-LNK-12 AC-22, AC-26 | Hover ring sizes at depth 2 follow the dot; the distance stays | D-3428 | `fr_lnk_12_ac22_…`, `fr_lnk_12_ac26_…` (cases with dots) |
 | NFR-PERF-11 AC-2 | Reports the quick part and the pass apart | D-3425 | `nfr_perf_11_ac2_query_and_layout_reported` (`test/graph_layout`) |
 | NFR-PERF-11 AC-8, AC-9 | The Mac limits (1,000 and 1,500 ms) and R263's area go to AC-11; the phone's reported time stays | D-3425, D-3426 | `nfr_perf_11_ac8_…` (`test/graph_gt_perf`, `e2e/nfr_perf_11_graph_gt`), `nfr_perf_11_ac9_…` (L1, `e2e/nfr_perf_11_vault_graph`) |
+
+### Added later (approved by the owner)
+
+- D-3442: `fr_grp_01_ac103_…` waits for the renamed node, `fr_grp_01_ac52_…`'s centre size ± 0.1, the second test of
+  `webkit/bug_112g_…`.
+- D-3444, the order round the ring (the old one, or one with fewer crossings): `fr_grp_01_ac52_…`, `…_ac70_…`,
+  `…_ac71_…`, `…_ac74_…`, `…_ac75_…`, `…_ac79_…` and `…_ac85_…` in `test/graph_gr_model`, `graph_gp_model`, `graph_gl_model` and
+  `graph_gl_tags`.
 
 ### Unchanged
 

@@ -35,7 +35,7 @@ export async function waitState(page: Page, want: 'quick' | 'settled', at?: Scop
   const s = first === want ? first : await eventually(() => stateOf(page, at), (x) => x === want, ms);
   assert.equal(s, want, `the canvas reaches data-graph-state="${want}"`);
 }
-/** `svg[data-graph-pass]` once settled: `run`, or `skipped` for a graph too large for the final pass (§27.5). */
+/** `svg[data-graph-pass]` once settled: `run` (§27.5). */
 export async function passOf(page: Page, at?: Scope): Promise<string | null> {
   return scope(page, at).evaluate((m) => m.querySelector('svg[data-graph-state="settled"]')?.getAttribute('data-graph-pass') ?? null).catch(() => null);
 }

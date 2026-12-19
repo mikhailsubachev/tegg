@@ -2142,7 +2142,10 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
    in R121's order) they take slots ⌊j·n/h⌋, j = 0…h−1, and the others fill the free slots in R121's order; with h ≤ 1
    R121's order. Slot k is at θk = −90° + k·360°/n.
    Slice GC (D-3444): when links cross in that order, `uncrossed` swaps and moves single nodes while each step leaves fewer
-   crossings (a link between two ring nodes also crosses the centre's links on its shorter side); the result is the slot order.
+   crossings (a link between two ring nodes also crosses the centre's links on its shorter side; one between opposite slots runs
+   through the centre and counts as crossing them); the result is the slot order. Of its turns and mirror images, which cross as
+   little, the first one is taken in which no two footprints (the centre's included) are nearer than `LABEL_CLEAR`, else the one
+   with the fewest such pairs.
 2. **Radii**: `ringRadii(room, slot footprints, deeper, { centre: footprint(centre), lower, size })` with
    `lower = max(ringMin(size), h ≥ 2 ? h × HUB_ARC_SHARE × distance / 2π : 0)` (R258 Ring).
 3. Depth-1 node k pinned at `(rx·cos θk, ry·sin θk)`; deeper nodes simulated with `forceConfig`'s forces (hub mode when
@@ -2150,6 +2153,8 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
    against the room with the ellipse rule. No fill step (D-2950): `info.fill = 'none'`.
 
 #### 21.4.3 Above 14 drawn nodes (forces; R257, R258)
+
+_No view uses §21.4.3 and §21.4.4 above 14 nodes any more: §27 (slice GC)._
 
 1. The centre pinned at (0, 0); the simulation from `forceConfig(model, opts)`; seeded LCG 0x7e99, `ticksFor(N)` ticks,
    new nodes started as in 0.13.1 (next to their first placed neighbour, else on a ring by depth).
@@ -2806,7 +2811,7 @@ vault graph) and in `views/ViewGraph.tsx`.
 
 Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `layoutOnArea` (`GraphPage`, `GraphPanel`,
 `PhoneGraphPage`, the phone's Graph tab) uses this section instead of §20.4, §21.4, §22.4 and §26.1–2. Up to 14 nodes
-`layoutWithInfo` stays as it is, and so does `layoutAmong.ts`.
+`layoutWithInfo` stays but for the ring's order (§21.4.2, D-3444), and so does `layoutAmong.ts`.
 
 1. **`app/ui/src/graph/clusters.ts`** (new, pure, no DOM; runs in a worker). Exports:
    ```ts
@@ -2847,7 +2852,7 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
    export function runLayout(input: ClusterInput, on: { quick(p: Positions): void; final(p: Positions): void }): LayoutJob;
    ```
    It runs `clusters.ts` in a module worker (`layoutWorker.ts`). If the worker can't start, fails, or gives no first answer
-   within 1 s, the same functions run on this thread, `finalSteps` in slices of at most 12 ms with a task break between
+   within 1 s, the same functions run on this thread (later jobs too after a failure or two late starts in a row), `finalSteps` in slices of at most 12 ms with a task break between
    them; the result is identical. Module workers are not verified in the packaged app (`jobs/bridge.ts`), so the build
    checks that first; if they don't run there, the slices are the product path and NFR-PERF-11 AC-12 holds for them.
    Build notes: the worker posts `{what: 'started'}` as its first answer; `quickSteps(input)` (a generator, beside
@@ -2871,12 +2876,15 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
 5. **Two steps in a view.** A fresh layout: `runLayout`; on `quick` the nodes are drawn with `fitDrawing`'s camera, the
    canvas `svg` gets `data-graph-state="quick"` and `graph-ready` is marked after two frames as now. On `final` the nodes
    glide from the quick to the final positions in `GLIDE_MS` (240 ms), the camera with them, unless the user panned,
-   zoomed or selected since `quick`: then the camera stays. At the end `data-graph-state="settled"` and the new mark
-   `graph-settled` (after two frames); the `svg` then has `data-graph-pass="run"`, or `"skipped"` for a graph too large for it. Under Reduce motion both are set at once. Up to 14 nodes, and after `placeNew`, both
+   zoomed or selected since `quick`: then the camera stays, also after a vault change in between. *Fit to screen* and a selection the
+   app makes itself aren't the user's in this sense. A vault change during the glide puts nodes and camera at its end at once. At the end `data-graph-state="settled"` and the new mark
+   `graph-settled` (after two frames); the `svg` then has `data-graph-pass="run"` (the pass always runs; `MOST_WORK` and `MOST_CLEARING` may end it early). Under Reduce motion both are set at once. Up to 14 nodes, and after `placeNew`, both
    marks come together, with `data-graph-state="settled"`.
 6. **When it is fresh.** A first paint, a depth change, a filter change (D-3436), a canvas size change (D-2924's delay) and
    crossing 14 nodes. A vault change uses `placeNew` on the final positions, or on the quick ones when it arrives before
    `final`; then the running job is cancelled and a new one starts. A new job always cancels the old one.
+   A new node linked to nothing drawn goes into a free corner of the box round the drawing, which the camera shows, else outside it.
+   A filter or depth whose picture is kept from this session, at the same size, shows that picture again (Back, a depth shown before).
 7. **Not used** above 14 nodes any more: the hub ring, `fill`, `spread`, `settle`, `drawingArea`, `marksOnly`, `keptDrawing`'s size
    rule and the panel's `distance`/`charge`. `spread`, `marksOnly`, `keptDrawing` and `LEAST_LARGE` are removed. `layout()` itself
    still answers above 14 nodes, and `layoutOnArea` and `drawingArea` are still exported, as older tests call or load them.
@@ -2884,5 +2892,4 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
    quick picture is there the previous picture stays on screen, unless the centre changed.
 8. **Tests.** `webkit/serve-built.ts` `EXPOSED` gains `src/graph/clusters.ts` and `src/graph/layoutJob.ts`. R281's generators
    live in `app/test/graph-clusters-data.ts`. Position-reading helpers wait for `[data-graph-state="settled"]`. To hold the final
-   result back (FR-GRP-01 AC-102), the page reads `window.__TEGG_TEST_HOLD_FINAL__` (a promise) before it applies `final`, in test
-   builds only.
+   result back (FR-GRP-01 AC-102), the page reads `window.__TEGG_TEST_HOLD_FINAL__` (a promise) before it applies `final`.

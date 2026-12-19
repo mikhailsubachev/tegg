@@ -373,6 +373,7 @@ export function GraphPanel(p: GraphPanelProps) {
       laidRef.current = size;
       if (!sameCentre || (selRef.current && !model.nodes.some((n) => n.key === selRef.current))) clearSelection(); // D-915
       clusters.draw(model, size, { filters: filterKey, kept, onDrawn: () => {
+        if (selRef.current && !model.nodes.some((n) => n.key === selRef.current)) clearSelection();
         setEntering(new Set(kept && !reduceMotion() ? model.nodes.map((n) => n.key).filter((k) => !kept.positions.has(k)) : []));
         setLaidInfo(null);
         setLaidSize(size);
@@ -639,7 +640,7 @@ export function GraphPanel(p: GraphPanelProps) {
   /** AP-963 (D-1133): `0` returns to the first-paint camera, the centre pinned (§20.4.5). */
   const refit = () => {
     if (!model || !size) return;
-    if (clustered(model)) { if (drawn.current) setView(clusterCamera(model, drawn.current.positions, size)); return; }
+    if (clustered(model)) { if (drawn.current) setView(clusters.own(clusterCamera(model, drawn.current.positions, size))); return; }
     const cx = size.width / 2, cy = size.height / 2;
     const abs = new Map<NodeKey, Point>();
     for (const [k, v] of positions) abs.set(k, { x: v.x + cx, y: v.y + cy });

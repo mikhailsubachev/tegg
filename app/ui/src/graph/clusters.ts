@@ -268,6 +268,8 @@ const CLEAR = 5;
 const LATE = 10;
 /** About 10 s on the reference Mac; a graph of 1,000 notes in clusters needs a third of it (D-3425). */
 const MOST_WORK = 3e8;
+/** The same for clearing the marks at the end, in places looked at times notes and links: some seconds. */
+const MOST_CLEARING = 1e9;
 
 /** The room under the centre's mark for its name, the only one shown at rest (FR-GRP-01 AC-71), px on screen: a name of
  *  ordinary length, as names are cut at 22 characters. `top`: the ring round the mark. */
@@ -447,27 +449,44 @@ const middle = (p: Point[]): Point => ({ x: p.reduce((s, q) => s + q.x, 0) / p.l
 const moved = (p: Point[], dx: number, dy: number) => p.map((q) => ({ x: q.x + dx, y: q.y + dy }));
 
 /** D-3427: the largest group in the middle, the smaller ones and the unlinked notes on an ellipse outside all of it. */
-function together(g: Net, groups: number[][], drawn: Point[][], aspect: number): Point[] {
+function* together(g: Net, groups: number[][], drawn: Point[][], aspect: number): Generator<void, Point[], void> {
   const out: Point[] = new Array(g.r.length);
   const put = (ids: number[], p: Point[]) => ids.forEach((i, k) => { out[i] = p[k]; });
   const home = middle(drawn[0]), main = groups[0].includes(g.pin) ? drawn[0] : moved(drawn[0], -home.x, -home.y);
   put(groups[0], main);
   if (groups.length > 1) {
     const high = Math.max(40, ...main.map((q) => Math.hypot(q.x / aspect, q.y))), wide = high * aspect;
-    const taken: { x: number; y: number; r: number }[] = [];
-    for (let k = 1; k < groups.length; k++) {
-      const m = middle(drawn[k]), p = moved(drawn[k], -m.x, -m.y);
-      const r = Math.max(...p.map((q, i) => Math.hypot(q.x, q.y) + g.r[groups[k][i]])) + 6;
+    const small = groups.slice(1).map((ids, i) => {
+      const m = middle(drawn[i + 1]), p = moved(drawn[i + 1], -m.x, -m.y);
+      return { ids, p, r: Math.max(...p.map((q, j) => Math.hypot(q.x, q.y) + g.r[ids[j]])) + 6 };
+    });
+    // each taken circle in every cell where the middle of another one could meet it
+    const CELL = 64, reachOf = Math.max(...small.map((s) => s.r)) + 8, taken = new Map<string, { x: number; y: number; r: number }[]>();
+    const cell = (v: number) => Math.floor(v / CELL);
+    const take = (t: { x: number; y: number; r: number }) => {
+      for (let x = cell(t.x - t.r - reachOf); x <= cell(t.x + t.r + reachOf); x++) for (let y = cell(t.y - t.r - reachOf); y <= cell(t.y + t.r + reachOf); y++) {
+        const key = `${x},${y}`, list = taken.get(key);
+        if (list) list.push(t); else taken.set(key, [t]);
+      }
+    };
+    /** Per radius, how far out each direction is full already (many unlinked notes have the same one). */
+    const full = new Map<number, number[]>();
+    for (const { ids, p, r } of small) {
+      yield;
+      const from = full.get(r) ?? [];
+      full.set(r, from);
       let best: Point = { x: 0, y: 0 }, least = Infinity;
       for (let deg = 0; deg < 360; deg += 2) {
         const ux = Math.cos((deg * Math.PI) / 180), uy = Math.sin((deg * Math.PI) / 180), edge = 1 / Math.hypot(ux / wide, uy / high);
-        for (let d = edge + r + 20; d / edge < least - 1e-9; d += 6) {
+        let d = from[deg] ?? edge + r + 20;
+        for (; d / edge < least - 1e-9; d += 6) {
           const x = ux * d, y = uy * d;
-          if (taken.every((t) => Math.hypot(t.x - x, t.y - y) >= t.r + r + 8)) { least = d / edge; best = { x, y }; break; }
+          if ((taken.get(`${cell(x)},${cell(y)}`) ?? []).every((t) => Math.hypot(t.x - x, t.y - y) >= t.r + r + 8)) { least = d / edge; best = { x, y }; break; }
         }
+        from[deg] = d;
       }
-      put(groups[k], moved(p, best.x, best.y));
-      taken.push({ ...best, r });
+      put(ids, moved(p, best.x, best.y));
+      take({ ...best, r });
     }
   }
   // the centre is at (0, 0) whichever group holds it
@@ -535,7 +554,7 @@ export function* quickSteps(input: ClusterInput): Generator<void, Positions, voi
   if (!keys.length) return new Map();
   const groups = groupsOf(g), aspect = aspectOf(input.canvas), drawn: Point[][] = [];
   for (const ids of groups) drawn.push(yield* forces(part(g, ids), aspect));
-  return scaleUp(input, toMap(keys, together(g, groups, drawn, aspect)));
+  return scaleUp(input, toMap(keys, yield* together(g, groups, drawn, aspect)));
 }
 /** The forces' picture, outer ring included. */
 export function quickLayout(input: ClusterInput): Positions { return run(quickSteps(input)); }
@@ -553,11 +572,12 @@ export function* finalSteps(input: ClusterInput, quick: Positions): Generator<vo
     const wide = new Map(p.map((q, i) => [String(i), q])), shown = fitDrawing(wide, new Map(sub.r.map((x, i) => [String(i), 2 * x])), input.canvas).zoom;
     drawn.push(yield* tune(sub, p.map((q) => ({ x: (q.x - c.x) * k, y: (q.y - c.y) * k })), k / shown));
   }
-  let out = scaleUp(input, toMap(keys, together(g, groups, drawn, aspect)));
+  let out = scaleUp(input, toMap(keys, yield* together(g, groups, drawn, aspect)));
   yield;
-  for (let again = 0; again < 10; again++) {
+  const left = { work: MOST_CLEARING };
+  for (let again = 0; again < 10 && left.work > 0; again++) {
     const p = keys.map((k) => out.get(k)!);
-    if (!(yield* clearMarks(input, g, p))) break;
+    if (!(yield* clearMarks(input, g, p, left))) break;
     out = scaleUp(input, toMap(keys, p));
   }
   return out;
@@ -572,7 +592,7 @@ const LEAST_DOT = 4;
 const NAME_FROM = 0.4;
 /** Moves each dot that nearly touches another, lies under the centre's name or (when only a FEW are left) on a line, to a free place close by, the one with the
  *  fewest crossing links. Changes `p`; whether any moved. */
-function* clearMarks(input: ClusterInput, g: Net, p: Point[]): Generator<void, boolean, void> {
+function* clearMarks(input: ClusterInput, g: Net, p: Point[], left: { work: number }): Generator<void, boolean, void> {
   const { at, edges, pin } = g, n = p.length;
   const zoom = fitDrawing(new Map(p.map((q, i) => [String(i), q])), new Map(g.r.map((x, i) => [String(i), 2 * x])), input.canvas).zoom;
   // a dot is never drawn under LEAST_DOT px wide on screen, so far out it is larger than its size (D-3434)
@@ -600,10 +620,10 @@ function* clearMarks(input: ClusterInput, g: Net, p: Point[]): Generator<void, b
   }
   yield;
   // gaps under SPACING.least and dots on other notes' lines, when few are left: the dot, or an end of the line
-  for (let i = 0; i < n && few.size <= FEW; i++) for (const [a, b] of edges) {
+  for (let i = 0; i < n && few.size <= FEW; i++) { if (i % 100 === 0) yield; for (const [a, b] of edges) {
     if (a === i || b === i || toSegment(p[i], p[a], p[b]) >= r[i] + 1) continue;
     for (const k of [i, a, b]) if (k !== pin && at[k].length <= 4) few.add(k);
-  }
+  } }
   if (few.size <= FEW) for (const i of few) bad.add(i);
   yield;
   /** What a place costs besides its distance: crossing links, dots on lines (its own dot and those its links would meet) and
@@ -621,12 +641,15 @@ function* clearMarks(input: ClusterInput, g: Net, p: Point[]): Generator<void, b
   };
   let moved = false;
   for (const i of [...bad].sort((a, b) => a - b)) {
+    if (left.work <= 0) break;
     const fine = !onName(p[i], i) && apart(p[i], i);
     let best: Point | null = null, least = fine ? harm(i, p[i]) : Infinity, found = Infinity;
     if (fine && least < 200) continue;
-    for (let d = 4; d <= 600 && d < least && d <= found + 200; d += 4) { yield; for (let k = 0; k < 24; k++) {
+    for (let d = 4; d <= 600 && d < least && d <= found + 200 && left.work > 0; d += 4) { yield; for (let k = 0; k < 24; k++) {
       const a = ((k + d * 0.1) * TURN) / 24, q = { x: p[i].x + Math.cos(a) * d, y: p[i].y + Math.sin(a) * d };
+      left.work -= n;
       if (onName(q, i) || !apart(q, i)) continue;
+      left.work -= (1 + at[i].length) * (n + edges.length);
       found = Math.min(found, d);
       const cost = d + harm(i, q);
       if (cost < least) { least = cost; best = q; }
@@ -650,14 +673,50 @@ export function finalLayout(input: ClusterInput, quick: Positions): Positions { 
 export function placeNew(input: ClusterInput, kept: Positions): Positions {
   const { keys, net: g } = indexed(input);
   const place: (Point | undefined)[] = keys.map((k) => { const p = kept.get(k); return p && { x: p.x, y: p.y }; });
-  const free = (q: Point, i: number, gap: number) => place.every((p, j) => !p || Math.hypot(p.x - q.x, p.y - q.y) >= g.r[i] + g.r[j] + gap);
+  // the placed notes by cells, so that many new ones at once stay quick
+  const widest = 2 * Math.max(0, ...g.r) + SPACING.want, cells = new Map<string, number[]>();
+  const cell = (v: number) => Math.floor(v / widest);
+  const put = (i: number, q: Point) => {
+    place[i] = q;
+    const key = `${cell(q.x)},${cell(q.y)}`, list = cells.get(key);
+    if (list) list.push(i); else cells.set(key, [i]);
+  };
+  place.forEach((p, i) => { if (p) put(i, p); });
+  /** `gap` at most SPACING.want. */
+  const free = (q: Point, i: number, gap: number) => {
+    for (let x = cell(q.x) - 1; x <= cell(q.x) + 1; x++) for (let y = cell(q.y) - 1; y <= cell(q.y) + 1; y++) {
+      for (const j of cells.get(`${x},${y}`) ?? []) if (Math.hypot(place[j]!.x - q.x, place[j]!.y - q.y) < g.r[i] + g.r[j] + gap) return false;
+    }
+    return true;
+  };
   const settle = (i: number, at: Point, from: number) => {
     for (let d = from; ; d += 12) for (let k = 0; k < 24; k++) {
       const a = -Math.PI / 2 + (k * TURN) / 24, q = { x: at.x + Math.cos(a) * d, y: at.y + Math.sin(a) * d };
-      if (free(q, i, SPACING.least)) { place[i] = q; return; }
+      if (free(q, i, SPACING.least)) { put(i, q); return; }
     }
   };
-  // first those beside a placed neighbour, then theirs; what is linked to nothing placed goes outside the drawing
+  /** Places inside the box round the drawing, which the camera shows, the ones nearest its corners first. */
+  let spots: Point[] | null = null;
+  const corners = () => {
+    const at = place.filter((p): p is Point => !!p);
+    if (at.length < 2) return [];
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const p of at) { l = Math.min(l, p.x); r = Math.max(r, p.x); t = Math.min(t, p.y); b = Math.max(b, p.y); }
+    const w = r - l, h = b - t, step = Math.max(SPACING.want, Math.sqrt((w * h) / 3000)), out: Point[] = [];
+    for (let x = l; x <= r; x += step) for (let y = t; y <= b; y += step) out.push({ x, y });
+    const far = (p: Point) => ((2 * p.x - l - r) / (w || 1)) ** 2 + ((2 * p.y - t - b) / (h || 1)) ** 2;
+    return out.filter((p) => far(p) >= 1).sort((p, q) => far(p) - far(q));
+  };
+  const inCorner = (i: number): boolean => {
+    spots ??= corners();
+    for (let q = spots.pop(); q; q = spots.pop()) {
+      const p = q;
+      if (free(p, i, SPACING.want) && g.edges.every(([a, b]) => !place[a] || !place[b] || toSegment(p, place[a]!, place[b]!) >= g.r[i] + SPACING.least)) { put(i, p); return true; }
+    }
+    return false;
+  };
+  // first those beside a placed neighbour, then theirs; what is linked to nothing placed goes into a corner of the
+  // drawing, or outside it when the corners are full
   for (let again = true; again;) {
     again = false;
     for (let i = 0; i < keys.length; i++) {
@@ -668,10 +727,11 @@ export function placeNew(input: ClusterInput, kept: Positions): Positions {
     if (again) continue;
     const i = place.findIndex((p) => !p);
     if (i < 0) break;
+    again = true;
+    if (inCorner(i)) continue;
     const drawn = place.filter((p): p is Point => !!p);
     const c = drawn.length ? middle(drawn) : { x: 0, y: 0 };
     settle(i, c, drawn.length ? Math.max(...drawn.map((p) => Math.hypot(p.x - c.x, p.y - c.y))) + LINK : 0);
-    again = true;
   }
   return toMap(keys, place as Point[]);
 }

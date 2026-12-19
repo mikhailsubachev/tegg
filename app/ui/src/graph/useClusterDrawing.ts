@@ -50,6 +50,13 @@ export function useClusterDrawing(o: {
   const frame = useRef(0);
   /** A `graph-ready` not marked yet, when a resize replaces the first layout. */
   const owed = useRef(false);
+  /** The camera the drawing set last; any other one is the user's. It outlives a job, so that a vault change before the
+   *  final picture doesn't take the user's camera for its own. */
+  const ours = useRef<View | null>(null);
+  /** The selection the quick picture came with; another one later is the user's (R278). */
+  const base = useRef<NodeKey | null>(null);
+  /** Where a running glide takes the camera. */
+  const goal = useRef<View | null>(null);
 
   const stop = () => {
     run.current++;
@@ -66,6 +73,8 @@ export function useClusterDrawing(o: {
   /** A drawing of up to 14 nodes: shown at once, both marks together. */
   const plain = (m: GraphModel) => {
     stop();
+    goal.current = null;
+    ours.current = null;
     owed.current = false;
     setModel(m);
     setState({ state: 'settled', pass: false });
@@ -74,18 +83,16 @@ export function useClusterDrawing(o: {
 
   const draw = (m: GraphModel, size: Size, opt: DrawOptions) => {
     stop();
+    const glideTo = goal.current;
+    goal.current = null;
     const my = run.current, alive = () => run.current === my;
     const input = clusterInput(m, size);
     let shown: Positions | null = null;
-    /** The camera this drawing set last; any other one is the user's. */
-    let camera: View | null = null;
-    let selected: NodeKey | null = null;
     let painted: Promise<void> = Promise.resolve();
-    const aim = (next: View) => { const was = camera; camera = next; host.current.setView((v) => (was === null || v === was ? next : v)); };
+    const aim = (next: View, always = false) => { const was = ours.current; ours.current = next; host.current.setView((v) => (always || v === was ? next : v)); };
     const picture = (p: Positions, settled: boolean) => { shown = p; host.current.onPicture({ ...drawnOf(m, p, size, opt.filters), settled }); };
     const show = (p: Positions, settled: boolean) => {
       picture(p, settled);
-      selected = host.current.selected();
       host.current.setPositions(p);
       setModel(m);
       setState({ state: settled ? 'settled' : 'quick', pass: settled });
@@ -102,9 +109,9 @@ export function useClusterDrawing(o: {
       await painted;
       await (window as { __TEGG_TEST_HOLD_FINAL__?: Promise<void> }).__TEGG_TEST_HOLD_FINAL__;
       if (!alive() || !shown) return;
-      const from = shown, start = camera;
+      const from = shown, start = ours.current;
       const now = host.current.selected();
-      const fit = start && (now === null || now === selected) ? clusterCamera(m, to, size) : null;
+      const fit = start && (now === null || now === base.current) ? clusterCamera(m, to, size) : null;
       picture(to, true);
       if (reduceMotion()) {
         host.current.setPositions(to);
@@ -112,17 +119,18 @@ export function useClusterDrawing(o: {
         settle();
         return;
       }
+      goal.current = fit;
       const t0 = performance.now();
       const step = () => {
         const ms = performance.now() - t0, end = ms >= GLIDE_MS;
         const next = new Map<NodeKey, Point>();
         for (const [k, p] of to) next.set(k, end ? p : glide(from.get(k) ?? p, p, ms));
         host.current.setPositions(next);
-        if (fit && start) {
+        if (fit && start && goal.current === fit) {
           const at = (a: number, b: number) => glide({ x: a, y: 0 }, { x: b, y: 0 }, ms).x;
           aim(end ? fit : { ...fit, zoom: at(start.zoom, fit.zoom), panX: at(start.panX, fit.panX), panY: at(start.panY, fit.panY) });
         }
-        if (end) settle(); else frame.current = requestAnimationFrame(step);
+        if (end) { goal.current = null; settle(); } else frame.current = requestAnimationFrame(step);
       };
       frame.current = requestAnimationFrame(step);
     };
@@ -130,11 +138,12 @@ export function useClusterDrawing(o: {
     if (opt.kept) {
       const p = placeNew(input, opt.kept.positions);
       if (opt.camera) {
-        const c = opt.camera === 'fit' ? clusterCamera(m, p, size) : opt.camera;
-        host.current.setView(() => c);
-        // A camera brought back is the user's: the final picture doesn't move it.
-        if (opt.camera === 'fit') camera = c;
-      } else if (!opt.kept.settled) camera = host.current.view();
+        const fit = clusterCamera(m, p, size), c = opt.camera === 'fit' ? fit : opt.camera;
+        base.current = host.current.selected();
+        aim(c, true);
+        // Any other camera brought back is the user's: the final picture doesn't move it.
+        if (c.zoom !== fit.zoom || c.panX !== fit.panX || c.panY !== fit.panY) ours.current = null;
+      } else if (glideTo) aim(glideTo); // a glide cut short: the camera goes where the nodes go
       show(p, !!opt.kept.settled);
       if (!opt.kept.settled) job.current = runLayout(input, { quick: () => {}, final: (f) => { void final(f); } });
       return;
@@ -142,7 +151,7 @@ export function useClusterDrawing(o: {
     if (!opt.relayout) owed.current = true;
     setState({ state: null, pass: false });
     job.current = runLayout(input, {
-      quick: (p) => { show(p, false); camera = null; aim(clusterCamera(m, p, size)); },
+      quick: (p) => { base.current = host.current.selected(); show(p, false); aim(clusterCamera(m, p, size), true); },
       final: (p) => { void final(p); },
     });
   };
@@ -150,5 +159,10 @@ export function useClusterDrawing(o: {
   const attrs = { 'data-graph-state': state.state ?? undefined, 'data-graph-pass': state.state === 'settled' && state.pass ? 'run' : undefined };
   /** The model to draw: the last picture's, unless it has another centre than `now`. */
   const modelFor = (now: GraphModel): GraphModel => (model && model.centre === now.centre ? model : now);
-  return { draw, plain, stop, modelFor, attrs };
+  /** A camera or a selection the app set (Fit to screen, a hand-over), not the user: the final picture still fits. */
+  const own = (v: View): View => { ours.current = v; goal.current = null; return v; };
+  const adopt = (k: NodeKey | null) => { base.current = k; };
+  /** The camera to keep for Back: during a glide the one it goes to. */
+  const resting = (v: View): View => (goal.current && v === ours.current ? goal.current : v);
+  return { draw, plain, stop, modelFor, attrs, own, adopt, resting };
 }
