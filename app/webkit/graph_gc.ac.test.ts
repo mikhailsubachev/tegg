@@ -10,7 +10,7 @@
 // (4)'s type pages keep their own tests (views_graph*.ac.test.ts, unchanged). The panel's *Fit to screen* is the key `0`.
 import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { convexHull, groupsOf, hubKey, k56, k8, k8g, outsideHull, TBF, judge, wantedDot, type Pair } from '../test/graph-clusters-data';
+import { convexHull, groupsOf, hubKey, k56, k8, k8g, outsideHull, LIMITS, judge, wantedDot, type Pair } from '../test/graph-clusters-data';
 import {
   GL, P, TRICITKA, callsOf, canvasBox, canvasRect, clickNode, drawn, drawnEdges, drawnKeys, edgeInfos, edges, eventually, filtersBtn, focused, lastGraphResult, layoutPoints, marks,
   markBoxes, must, nfc, nodeOf, openGraph, positions, previewOf, samePlaces, seen, sleep, waitDrawn, zoomOf, type FakeCoreHandle, type FakeVault, type Scope,
@@ -274,7 +274,7 @@ for (const [name, view, g, near, renamed] of [
     // (3) a rename
     const to = renamed.replace(/[^/]+\.md$/, 'Přejmenovaná.md');
     await renameWithLinks(x.core, renamed, to);
-    const keys = await eventually(() => drawnKeys(x.page, x.at), (k) => k.includes(nfc(to)), 2500);
+    const keys = await eventually(() => drawnKeys(x.page, x.at), (k) => k.includes(nfc(to)) && k.length === x.n, 2500);
     assert.ok(keys.includes(nfc(to)) && keys.length === x.n, '(3) the renamed note is drawn');
     await sleep(500);
     const after = await positions(x.page, x.at);
@@ -461,6 +461,6 @@ test('nfr_perf_11_ac12_no_long_block_of_the_ui', async ({ browser }) => {
   const { gap, workers } = await page.evaluate(() => ({ gap: (window as any).__gcGap as number, workers: (window as any).__gcWorkers as { url: string; answers: number }[] }));
   assert.ok(workers.some((y) => y.answers >= 1), `the layout ran in a web worker that answered (${JSON.stringify(workers)})`);
   assert.equal((await callsOf(core, 'graph_vault')).length, 1, 'one graph_vault');
-  assert.equal(judge('NFR-PERF-11 AC-12 K56: the longest time the UI thread answers no timer, ms', Math.round(gap), TBF.perf_ac12_ui_block_max_ms, 'max'), null, 'no long block of the UI');
+  assert.equal(judge('NFR-PERF-11 AC-12 K56: the longest time the UI thread answers no timer, ms', Math.round(gap), LIMITS.perf_ac12_ui_block_max_ms, 'max'), null, 'no long block of the UI');
   await page.close();
 });

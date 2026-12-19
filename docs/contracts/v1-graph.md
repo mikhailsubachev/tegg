@@ -2141,6 +2141,8 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
 1. **Slots** (R257 Order): the depth-1 nodes in R121's order; with `h` ≥ 2 heavy depth-1 nodes (`heavyNodes` ∩ depth 1,
    in R121's order) they take slots ⌊j·n/h⌋, j = 0…h−1, and the others fill the free slots in R121's order; with h ≤ 1
    R121's order. Slot k is at θk = −90° + k·360°/n.
+   Slice GC (D-3444): when links cross in that order, `uncrossed` swaps and moves single nodes while each step leaves fewer
+   crossings (a link between two ring nodes also crosses the centre's links on its shorter side); the result is the slot order.
 2. **Radii**: `ringRadii(room, slot footprints, deeper, { centre: footprint(centre), lower, size })` with
    `lower = max(ringMin(size), h ≥ 2 ? h × HUB_ARC_SHARE × distance / 2π : 0)` (R258 Ring).
 3. Depth-1 node k pinned at `(rx·cos θk, ry·sin θk)`; deeper nodes simulated with `forceConfig`'s forces (hub mode when

@@ -5,7 +5,7 @@ every graph is laid out by the clusters its links form, with few crossings, one-
 layout for every view. Up to 14 drawn nodes nothing changes.
 
 **Status: approved by the owner** (2026-12-19: "Accept all"): AP-2746…AP-2753 → D-3432…D-3439, the table of changed criteria →
-D-3440 (BRD v1.501). Every proposal below is accepted as asked; a **TBF** figure comes back to the owner (D-3433, D-3439).
+D-3440 (BRD v1.501). Every proposal below is accepted as asked; the figures were fixed from the first build (D-3433, D-3439, D-3442).
 
 **Scope.** FR-GRP-01, FR-GRP-04, FR-GRP-05, FR-GRP-07, NFR-PERF-11 and FR-UX-08, in the full local view, the side panel,
 the vault graph and the phone's graphs. **Out of scope:** up to 14 drawn nodes (tiles and their ring, R257), and the Graph
@@ -16,8 +16,8 @@ display of type pages (`layoutAmong.ts`, D-3429).
 **Test layers** as in [graph.md](graph.md): L1 Vitest with the real d3-force, L2 property tests, L5 Playwright on WebKit
 with the fake core, L5p the phone frame, L6 the built app and LA the emulator (both only with the owner's OK).
 
-**Numbers.** A figure marked **TBF** is *to be fixed from the build's first measurement* and approved by the owner (AP-2747).
-Figures in brackets after a TBF are the prototype's, on other graphs; they are no limits.
+**Numbers.** The limits were fixed from the build's first measurement and approved by the owner (AP-2747, D-3442).
+Figures in brackets after a limit are the prototype's, on other graphs; they are no limits.
 
 ## Reference
 
@@ -91,32 +91,33 @@ Canvases: **full** 900 × 640, **panel** 288 × 640, **phone** 412 × 760 and 36
   a place; changing the order of the nodes and links in the answer changes nothing. A canvas of another size may give
   another picture. *(L2; L1)* Test: `fr_grp_01_ac92_same_input_same_picture`
 - **AC-93** **Known clusters end up apart (R277; D-3423).** On K8 and K56, on the full, panel and phone canvases:
-  (1) the share of notes whose nearest cluster middle (mean position of its notes) is their own is at least **TBF**;
+  (1) the share of notes whose nearest cluster middle (mean position of its notes) is their own is at least **90 %**;
   (2) the mean length of links inside clusters is less than the mean length of links between clusters;
   (3) in K8 no two hubs are closer than the middle distance between a hub and its own leaves.
   *(L1)* Test: `fr_grp_01_ac93_known_clusters_end_up_apart`
 - **AC-94** **One-link notes form a fan round their hub (R277; D-3423, D-3431).**
-  (1) On K8, Domácnost d2 and Souhvězdí d2 the share of one-link notes whose nearest hub is their own is at least **TBF**
+  (1) On K8, Domácnost d2 and Souhvězdí d2 the share of one-link notes whose nearest hub is their own is at least **88 %**
   (prototype's quick layout: 100 %).
   (2) Openness of a node with five or more links: sort the angles between neighbouring links as seen from it, take the mean
   of the smaller half, and divide it by 360° ÷ its links, the angle of an even spread. The mean over K8's hubs is at least
-  **TBF** (prototype on K8: 79 %; the plan's 66 % is the same measure on another graph).
+  **0.7** (prototype on K8: 79 %; the plan's 66 % is the same measure on another graph).
   *(L1)* Test: `fr_grp_01_ac94_one_link_notes_fan_round_their_hub`
 - **AC-95** **An index page, the known weak spot (R277; D-3431).** On K8i, where one page links to 80 % of the notes:
-  (1) the share of one-link notes whose nearest hub is their own is at least **TBF**. Some do end up nearer another hub: the
+  (1) the share of one-link notes whose nearest hub is their own is at least **66 %**. Some do end up nearer another hub: the
   prototype kept 62 to 64 % here, and the build is to improve it, so this limit is lower than AC-94's and the test prints the
-  figure. (2) Crossings are at most **TBF** (prototype: 254 to 337). (3) K8's own clusters stay apart: AC-93 (1) holds for them.
+  figure. (2) Crossings are at most **161** (prototype: 254 to 337). (3) K8's own clusters stay apart: AC-93 (1) holds for them.
   *(L1)* Test: `fr_grp_01_ac95_index_page_keeps_most_fans`
 - **AC-96** **Few crossings (R277; D-3424).** Two links cross when they share no end and their segments meet. For K8, K8i,
   K8g, Plán d3, Domácnost d2, Souhvězdí d2 and Rozcestník d2, on the full, panel and phone canvases:
-  (1) the count is at most the fixed limit for that graph and canvas (**TBF**, one table in the test);
+  (1) the count is at most the fixed limit for that graph and canvas (D-3442: the first build's count + 10 %, at least + 2; the table is `LIMITS` in
+  `app/test/graph-clusters-data.ts`);
   (2) the total is lower than the total of the layout before GC on the same graphs, recorded once as numbers in a synthetic
   fixture before the code changes; (3) the final picture has no more crossings in total than the quick one.
   *(L1)* Test: `fr_grp_01_ac96_crossings_within_fixed_limits`
 - **AC-97** **Dots keep apart and off other lines (R277; D-3431).** On K8, K8g and Rozcestník d2, which can all be drawn
   without a crossing: (1) the gap between any two dots is at least 8 px in drawing units; (2) no dot touches a link that
-  doesn't end at it; (3) the middle of the nearest-neighbour gaps is at least **TBF** (wanted 30 px; prototype 29 px).
-  On K8i and K56 the same three figures are printed, with limits **TBF**. No two marks overlap on any graph of R281.
+  doesn't end at it; (3) the middle of the nearest-neighbour gaps is at least **21 px** (wanted 30 px; prototype 29 px).
+  On K8i and K56: least gap at least 7.7 and 15 px, at most 3 and 2 dots on other notes' lines, middle gap at least 21 px. No two marks overlap on any graph of R281.
   *(L1)* Test: `fr_grp_01_ac97_dots_apart_and_off_other_lines`
 - **AC-98** **The centre of a local graph (R277, R278; D-3430).** With a hub as its centre, K8's layout keeps the centre at
   the same drawing position in the quick and the final result (± 0.01 px). The clusters found with and without the centre's
@@ -148,6 +149,17 @@ Canvases: **full** 900 × 640, **panel** 288 × 640, **phone** 412 × 760 and 36
   with an equal result starts no layout. (5) An update that arrives before the final picture ends with exactly the new
   result's nodes and links drawn; the older result is never drawn after it.
   *(L1; L5; L6 once)* Test: `fr_grp_01_ac103_live_updates_keep_places`
+- **AC-104** **The owner's maximums for two notes (D-3443).** In the sample vault (`tests/fixtures/vaults/graph`), with every type
+  shown, on the full, panel and phone canvases, the final picture of the local graph has at most this many crossings:
+
+  | Note | Depth 1 | Depth 2 | Depth 3 |
+  | --- | --- | --- | --- |
+  | Plán čtvrtletí | 0 | 3 | 4 |
+  | Rozpočet 2027 | 0 | 0 | 3 |
+
+  So up to 14 drawn nodes the ring's order is R121's when no link crosses, else the order found with the fewest crossings, in
+  local graphs and in the vault graph (D-3444).
+  *(L1)* Test: `fr_grp_01_ac104_crossings_of_the_owners_two_notes`
 
 ### FR-GRP-04 The vault graph (adds to AC-1…AC-12)
 
@@ -196,7 +208,7 @@ Canvases: **full** 900 × 640, **panel** 288 × 640, **phone** 412 × 760 and 36
   no target, with a line saying whether the pass ran. *(L6 benchmark; L1 benchmark)*
   Test: `nfr_perf_11_ac11_a_thousand_objects_first_3_s_final_15_s`
 - **AC-12** **The app stays usable meanwhile (R280; D-3425).** While K56 is laid out, from request to final picture, the
-  longest time in which the UI thread answers no timer is at most **TBF** ms (AP-2753), a click on *Filters* opens it before
+  longest time in which the UI thread answers no timer is at most **200** ms (AP-2753, D-3442), a click on *Filters* opens it before
   the final picture, and the layout function is not called on the UI thread above 14 drawn nodes.
   *(L5; L6 once)* Test: `nfr_perf_11_ac12_no_long_block_of_the_ui`
 

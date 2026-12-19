@@ -24,6 +24,7 @@ import type { GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto } from
 import { BIN, PLAN, graphFiles, hubsFiles, pristavFiles, souhvezdiFiles } from './graph-data';
 import { hubFiles } from '../../tests/fixtures/vaults/graph/make-hub.mjs';
 import { closePairs, drawnMarks, inputOf, lay as clusterLay, samePositions } from './graph-clusters-run';
+import { orderProblems } from './graph-ring-order';
 
 type Mod = Record<string, any>;
 type Pt = { x: number; y: number };
@@ -192,7 +193,8 @@ function heavyOracle(vm: any): string[] {
   const q = Math.max(1, Math.ceil(0.1 * (N - 1)));
   return order.slice(0, q).filter((x) => d.get(x.k)! >= 6).map((x) => x.k);
 }
-/** R257 Order: the depth-1 nodes in R121's order, heavy ones (h ≥ 2) in slots ⌊j·n/h⌋. */
+/** R257 Order: the depth-1 nodes in R121's order, heavy ones (h ≥ 2) in slots ⌊j·n/h⌋; since D-3444 the order the ring
+ *  keeps when no link crosses in it. */
 function slotsOracle(vm: any): string[] {
   const ones = (vm.nodes as any[]).filter((n) => n.node.depth === 1).map((n) => n.key as string);
   const heavy = new Set(heavyOracle(vm));
@@ -260,9 +262,11 @@ async function ringProblems(name: string, p: Placed): Promise<string[]> {
   if (!near(c, cc, 0.5)) bad.push(`${name}: the centre at the canvas's centre (${JSON.stringify(c)})`);
   const ring = p.info.ring;
   if (!ring) return [...bad, `${name}: info.ring is reported for a ring graph (§21.4.1; got ${JSON.stringify(p.info.ring)})`];
-  const want = slotsOracle(p.vm);
-  if (JSON.stringify(ring.slots) !== JSON.stringify(want)) bad.push(`${name}: slots ${JSON.stringify(ring.slots.map(p.path))}, want R257's order ${JSON.stringify(want.map(p.path))}`);
-  const slots = want;
+  // Slice GC (D-3443, D-3444, FR-GRP-01 AC-104; AC-Test-Change approved by the owner): R257's order, or one with fewer crossings
+  // where links cross in it; everything below reads the neighbours in the order drawn.
+  const slots = ring.slots;
+  const order = orderProblems(name, p.vm, slots, slotsOracle(p.vm));
+  if (order.length) return [...bad, ...order];
   const n = slots.length;
   for (const [k, key] of slots.entries()) {
     const q = p.pos.get(key);
@@ -378,14 +382,16 @@ test('fr_grp_01_ac74_small_graphs_keep_a_natural_size', async () => {
     if (view === V.full) assert.ok(rs[12] > 140, `900 × 640: r(13) is above 140, the ring grows with the count (got ${rs[12]})`);
   }
 
-  // (5) Plán at depth 1 in the full view: a circle of the natural radius, Rozpočet at the top, R121's order clockwise,
+  // (5) Plán at depth 1 in the full view: a circle of the natural radius, the ring's order (D-3444),
   // and r below capY.
   const plan = await place(await walk(P.plan, 1), V.full);
   assert.ok(plan.info.ring, 'Plán d1: info.ring');
   const pr = plan.info.ring!;
   assert.ok(Math.abs(pr.rx - pr.ry) <= 1 && Math.abs(pr.rx - pr.r) <= 1, `Plán d1: a circle of the natural radius (rx ${pr.rx}, ry ${pr.ry}, r ${pr.r})`);
-  assert.equal(plan.path(pr.slots[0]), nfc(P.rozpocet), 'Plán d1: Rozpočet at the top');
-  assert.deepEqual(pr.slots, plan.r.nodes.filter((n) => n.depth === 1).map((n) => plan.key(nodeIdKey(n.id))), 'Plán d1: R121\'s order clockwise');
+  // D-3444 (AC-Test-Change approved by the owner): R121's order, Rozpočet first, stays only when no link crosses in it.
+  const planOld = plan.r.nodes.filter((n) => n.depth === 1).map((n) => plan.key(nodeIdKey(n.id)));
+  assert.equal(plan.path(planOld[0]), nfc(P.rozpocet), 'Plán d1: Rozpočet first in R121\'s order');
+  assert.deepEqual(orderProblems('Plán d1', plan.vm, pr.slots, planOld), [], 'Plán d1: R121\'s order clockwise, or one with fewer crossings');
   assert.ok(pr.r < pr.capY, `Plán d1: r ${pr.r.toFixed(1)} below capY ${pr.capY.toFixed(1)} (the ring no longer reaches the top and bottom)`);
   assert.deepEqual(await ringProblems('Plán d1 (full)', plan), [], 'Plán d1: R257 holds');
 }, 120_000);
@@ -606,7 +612,8 @@ test('fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout', async () => {
     const fresh = await place(r8, v);
     sameRing(`(1) ${v.name} + Sklep`, live, fresh);
     const want = ['Dílna', 'Knihovna', 'Zahrada', 'Garáž', 'Kuchyně'].map(D).concat([P.sklep, D('Adresa'), D('Klíče')]).map(nfc);
-    if (JSON.stringify(fresh.info.ring?.slots.map(fresh.path)) !== JSON.stringify(want)) bad.push(`(1) ${v.name}: 8 at 45° in the order ${want.join(', ')} (got ${JSON.stringify(fresh.info.ring?.slots.map(fresh.path))})`);
+    // D-3444 (AC-Test-Change approved by the owner): that order, or one with fewer crossings where links cross in it.
+    bad.push(...orderProblems(`(1) ${v.name}: 8 at 45°`, fresh.vm, fresh.info.ring?.slots ?? [], want.map(fresh.key)));
     const back = await place(await walk(P.domacnost, 1, { cap: v.cap }), v, live.pos);
     sameRing(`(1) ${v.name} − Sklep`, back, await place(await walk(P.domacnost, 1, { cap: v.cap }), v));
   }

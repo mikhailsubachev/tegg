@@ -20,6 +20,7 @@ import type { GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto } from
 import { BIN, PLAN, graphFiles, scenario } from './graph-data';
 import { hubFiles } from '../../tests/fixtures/vaults/graph/make-hub.mjs';
 import { closePairs, drawnMarks, inputOf, lay as clusterLay } from './graph-clusters-run';
+import { orderProblems } from './graph-ring-order';
 
 type Mod = Record<string, any>;
 type Pt = { x: number; y: number };
@@ -351,7 +352,12 @@ test('fr_grp_01_ac70_ring_on_an_ellipse', async () => {
     assert.ok(ri, `${name}: info.ring is reported for a ring graph`);
     const c = p.pos.get(p.vm.centre)!;
     assert.ok(c && Math.abs(c.x - size.width / 2) <= 0.5 && Math.abs(c.y - size.height / 2) <= 0.5, `${name}: the centre at the canvas's centre`);
-    const ones = r.nodes.filter((n) => n.depth === 1);
+    // Slice GC (D-3443, D-3444, FR-GRP-01 AC-104; AC-Test-Change approved by the owner): the old order is R121's (no
+    // graph here has two heavy depth-1 nodes); the drawn one may differ only to cross less.
+    const old = r.nodes.filter((n) => n.depth === 1);
+    const slots = ri.slots as string[];
+    assert.deepEqual(orderProblems(name, p.vm, slots, old.map((n) => gm.nodeKey(n) as string)), [], `${name}: the order of the ring (D-3444)`);
+    const ones = slots.map((k) => old.find((n) => gm.nodeKey(n) === k)!);
     for (const [k, n] of ones.entries()) {
       const th = ((-90 + (k * 360) / ones.length) * Math.PI) / 180;
       const q = p.pos.get(gm.nodeKey(n))!;

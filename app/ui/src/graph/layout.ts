@@ -141,7 +141,29 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
   let ring: RingRadii | null = null;
   if (slots.length) {
     const lower = Math.max(ringMin(size), heavyOnes.length >= 2 ? (heavyOnes.length * hubArc) / (2 * Math.PI) : 0);
-    ring = ringRadii(room, slots.map((n) => foot.get(n.key)!), deeper, { centre: centreFoot, lower, size });
+    const radii = (order: ModelNode[]) => ringRadii(room, order.map((n) => foot.get(n.key)!), deeper, { centre: centreFoot, lower, size });
+    const usual = slots;
+    slots = uncrossed(usual, neighbours, !!model.centre);
+    ring = radii(slots);
+    if (slots !== usual) {
+      // Turned or mirrored, the ring crosses as little: the first one in which no footprint meets another or the centre's.
+      const meets = (order: ModelNode[], q: RingRadii) => {
+        const feet = order.map((n, k) => {
+          const a = (-90 + (k * 360) / order.length) * (Math.PI / 180);
+          return footRect({ x: cx + q.rx * Math.cos(a), y: cy + q.ry * Math.sin(a) }, foot.get(n.key)!);
+        });
+        if (model.centre) feet.push(footRect({ x: cx, y: cy }, centreFoot));
+        let sum = 0;
+        for (let i = 0; i < feet.length; i++) for (let j = 0; j < i; j++) if (rectGap(feet[i], feet[j]) < LABEL_CLEAR) sum++;
+        return sum;
+      };
+      const best = slots, flipped = [...slots].reverse();
+      let least = meets(slots, ring);
+      for (const base of [best, flipped]) for (let k = 0; k < best.length && least > 0; k++) {
+        const order = [...base.slice(k), ...base.slice(0, k)], q = radii(order), m = meets(order, q);
+        if (m < least) { least = m; slots = order; ring = q; }
+      }
+    }
   }
   const rx = ring?.rx ?? 0, ry = ring?.ry ?? 0;
   const ringAt = new Map<NodeKey, Point>(slots.map((n, k) => {
@@ -322,6 +344,43 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
       hubRing,
     },
   };
+}
+
+/** FR-GRP-01 AC-104 (D-3443): the ring's order with the fewest crossing links. From R121's order, swaps and moves of one
+ *  node as long as each leaves fewer crossings, so a ring without crossings keeps its order. */
+function uncrossed(slots: ModelNode[], neighbours: Map<NodeKey, NodeKey[]>, centre: boolean): ModelNode[] {
+  const n = slots.length, index = new Map(slots.map((x, i) => [x.key, i]));
+  const chords = slots.flatMap((x, i) => [...new Set(neighbours.get(x.key) ?? [])].map((k) => index.get(k)).filter((j): j is number => j !== undefined && j > i).map((j) => [i, j]));
+  if (n < 4 || !chords.length) return slots;
+  const spoke = slots.map((x) => centre && (neighbours.get(x.key) ?? []).some((k) => !index.has(k)));
+  /** `order[slot]` is a node; a chord crosses the spokes on its shorter side and every chord it separates. */
+  const count = (order: number[]) => {
+    const at: number[] = []; order.forEach((x, k) => { at[x] = k; });
+    const c = chords.map(([a, b]) => [Math.min(at[a], at[b]), Math.max(at[a], at[b])]);
+    let sum = 0;
+    c.forEach(([a, b], i) => {
+      const inside = 2 * (b - a) <= n;
+      for (let k = 0; k < n; k++) if (k !== a && k !== b && spoke[order[k]] && (k > a && k < b) === inside) sum++;
+      for (let j = i + 1; j < c.length; j++) {
+        const [x, y] = c[j];
+        if ((a < x && x < b && b < y) || (x < a && a < y && y < b)) sum++;
+      }
+    });
+    return sum;
+  };
+  let order = slots.map((_, i) => i), least = count(order);
+  for (let better = true; better && least > 0;) {
+    better = false;
+    let next = order;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      if (i === j) continue;
+      const moved = order.filter((_, k) => k !== i); moved.splice(j, 0, order[i]);
+      const swapped = [...order]; [swapped[i], swapped[j]] = [order[j], order[i]];
+      for (const o of [swapped, moved]) { const f = count(o); if (f < least) { least = f; next = o; better = true; } }
+    }
+    order = next;
+  }
+  return order.every((x, k) => x === k) ? slots : order.map((i) => slots[i]);
 }
 
 /** §21.12.8: the report of a ring whose positions `at` (around the centre) were kept: its slots as they are drawn,

@@ -22,6 +22,7 @@ import fc from 'fast-check';
 import type { GraphEdgeDto, GraphNodeDto, GraphRequestDto, GraphResultDto } from '../ui/src/graph/types';
 import { BIN, DLOUHY_STITEK, LONG_TAG, PLAN, dlouhyStitekFiles, graphFiles, setTagType } from './graph-data';
 import { wantedDot } from './graph-clusters-data';
+import { orderProblems } from './graph-ring-order';
 
 type Mod = Record<string, any>;
 type Pt = { x: number; y: number };
@@ -435,7 +436,8 @@ function heavyOracle(vm: any): string[] {
   const q = Math.max(1, Math.ceil(0.1 * (N - 1)));
   return order.slice(0, q).filter((x) => d.get(x.k)! >= 6).map((x) => x.k);
 }
-/** R257 Order: R121's order, heavy ones (h ≥ 2) in slots ⌊j·n/h⌋. */
+/** R257 Order: R121's order, heavy ones (h ≥ 2) in slots ⌊j·n/h⌋; since D-3444 the order the ring keeps when no link
+ *  crosses in it. */
 function slotsOracle(vm: any): string[] {
   const ones = (vm.nodes as any[]).filter((n) => n.node.depth === 1).map((n) => n.key as string);
   const heavy = new Set(heavyOracle(vm));
@@ -479,8 +481,11 @@ async function ringProblems(name: string, p: Placed): Promise<string[]> {
   if (!near(c, canvasCentre(v), 0.5)) bad.push(`${name}: the centre at the canvas's centre (${JSON.stringify(c)})`);
   const ring = p.info.ring;
   if (!ring) return [...bad, `${name}: info.ring is reported for a ring graph`];
-  const slots = slotsOracle(p.vm);
-  if (JSON.stringify(ring.slots) !== JSON.stringify(slots)) bad.push(`${name}: slots in R257's order (${JSON.stringify(ring.slots.map(p.path))} vs ${JSON.stringify(slots.map(p.path))})`);
+  // Slice GC (D-3443, D-3444, FR-GRP-01 AC-104; AC-Test-Change approved by the owner): R257's order, or one with fewer crossings
+  // where links cross in it; everything below reads the neighbours in the order drawn.
+  const slots = ring.slots;
+  const order = orderProblems(name, p.vm, slots, slotsOracle(p.vm));
+  if (order.length) return [...bad, ...order];
   const n = slots.length;
   for (const [k, key] of slots.entries()) {
     const e = { x: c.x + ring.rx * Math.cos(theta(k, n)), y: c.y + ring.ry * Math.sin(theta(k, n)) };

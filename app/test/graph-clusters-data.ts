@@ -1,5 +1,5 @@
 // Slice GC (docs/acceptance/graph-clusters.md R281; docs/contracts/v1-graph.md §27.8): the seeded synthetic graphs K8,
-// K8i, K8g and K56 as ClusterInput builders, as graph answers and as vault files, the limits still to be fixed (TBF),
+// K8i, K8g and K56 as ClusterInput builders, as graph answers and as vault files, the approved limits,
 // and measures of a drawing written from the criteria alone. No app module is imported at run time, so L1, L5 and L6
 // tests share it. Names are made up (R281). "Hub" is a note with at least three one-link notes (R281).
 import assert from 'node:assert/strict';
@@ -22,44 +22,41 @@ export const CANVAS = {
 export type CanvasName = keyof typeof CANVAS;
 export const CANVASES = Object.keys(CANVAS) as CanvasName[];
 
-// ------------------------------------------------------------------------------------------------ limits to be fixed
+// ------------------------------------------------------------------------------------------------ limits
 
-/** TBF (D-3433, D-3439): `null` until the first working build is measured on R281's graphs and the owner approves the
- *  figures. With `null` a test prints its figure and asserts only the exact parts of its criterion. Do not fill in a
- *  number without the owner's approval. Shares are 0…1, lengths drawing units (px at 100 %). */
-export const TBF: {
-  ac93_nearest_cluster_min: number | null;
-  ac94_one_link_nearest_hub_min: number | null;
-  ac94_openness_min: number | null;
-  ac95_one_link_nearest_hub_min: number | null;
-  ac95_crossings_max: number | null;
+/** The limits the owner approved (D-3442): each 10 % looser than the first working build, measured on R281's graphs
+ *  (AP-2747; a crossing limit at least 2 above the count). Change one only with the owner's approval. Shares are 0…1,
+ *  lengths drawing units (px at 100 %). */
+export const LIMITS = {
+  ac93_nearest_cluster_min: 0.9,
+  ac94_one_link_nearest_hub_min: 0.88,
+  ac94_openness_min: 0.7,
+  ac95_one_link_nearest_hub_min: 0.66,
+  ac95_crossings_max: 161,
   /** AC-96 (1): `<graph> <canvas>` → the most crossings. */
-  ac96_crossings_max: Record<string, number | null>;
-  ac97_median_gap_min: number | null;
+  ac96_crossings_max: {
+    'K8 full': 17, 'K8 panel': 8, 'K8 phone412': 8, 'K8 phone360': 8,
+    'K8i full': 161, 'K8i panel': 228, 'K8i phone412': 221, 'K8i phone360': 207,
+    'K8g full': 17, 'K8g panel': 8, 'K8g phone412': 8, 'K8g phone360': 8,
+    'Plán d3 full': 2, 'Plán d3 panel': 2, 'Plán d3 phone412': 2, 'Plán d3 phone360': 2,
+    'Domácnost d2 full': 3, 'Domácnost d2 panel': 3, 'Domácnost d2 phone412': 3, 'Domácnost d2 phone360': 3,
+    'Souhvězdí d2 full': 16, 'Souhvězdí d2 panel': 12, 'Souhvězdí d2 phone412': 12, 'Souhvězdí d2 phone360': 13,
+    'Rozcestník d2 full': 30, 'Rozcestník d2 panel': 33, 'Rozcestník d2 phone412': 39, 'Rozcestník d2 phone360': 41,
+  } as Record<string, number>,
+  ac97_median_gap_min: 21,
   /** AC-97 on K8i and K56: the same three figures. */
-  ac97_large: Record<'K8i' | 'K56', { least_gap_min: number | null; dots_on_lines_max: number | null; median_gap_min: number | null }>;
-  /** NFR-PERF-11 AC-12 (D-3439): the longest time the UI thread answers no timer, ms. */
-  perf_ac12_ui_block_max_ms: number | null;
-} = {
-  ac93_nearest_cluster_min: null,
-  ac94_one_link_nearest_hub_min: null,
-  ac94_openness_min: null,
-  ac95_one_link_nearest_hub_min: null,
-  ac95_crossings_max: null,
-  ac96_crossings_max: Object.fromEntries(['K8', 'K8i', 'K8g', 'Plán d3', 'Domácnost d2', 'Souhvězdí d2', 'Rozcestník d2'].flatMap((g) => CANVASES.map((c) => [`${g} ${c}`, null]))),
-  ac97_median_gap_min: null,
   ac97_large: {
-    K8i: { least_gap_min: null, dots_on_lines_max: null, median_gap_min: null },
-    K56: { least_gap_min: null, dots_on_lines_max: null, median_gap_min: null },
+    K8i: { least_gap_min: 7.7, dots_on_lines_max: 3, median_gap_min: 21 },
+    K56: { least_gap_min: 15, dots_on_lines_max: 2, median_gap_min: 21 },
   },
-  perf_ac12_ui_block_max_ms: null,
+  /** NFR-PERF-11 AC-12 (D-3439): the longest time the UI thread answers no timer, ms. */
+  perf_ac12_ui_block_max_ms: 200,
 };
-/** Prints a measured figure; a problem text when it breaks a fixed limit, null when it keeps it or the limit is TBF. */
-export function judge(what: string, figure: number, limit: number | null, side: 'min' | 'max'): string | null {
-  const text = `${what}: ${Number.isInteger(figure) ? figure : figure.toFixed(3)} (${limit === null ? 'limit TBF' : `${side} ${limit}`})`;
+/** Prints a measured figure; a problem text when it breaks its limit, else null. */
+export function judge(what: string, figure: number, limit: number, side: 'min' | 'max'): string | null {
+  const text = `${what}: ${Number.isInteger(figure) ? figure : figure.toFixed(3)} (${side} ${limit})`;
   console.log(`[GC figure] ${text}`);
   if (!Number.isFinite(figure)) return `${what}: a finite figure (${figure})`;
-  if (limit === null) return null;
   return (side === 'min' ? figure >= limit : figure <= limit) ? null : text;
 }
 

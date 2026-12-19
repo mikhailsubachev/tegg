@@ -70,7 +70,8 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes', async ({ page }) => {
   await core.setFile(P.osamela, '---\nid: 01JBGR0000000000000000R018\ntype: page\ntitle: Osamělá\ncreated: 2026-10-11T09:00:00+02:00\nmodified: 2026-10-11T09:00:00+02:00\n---\nJen [[Osamělá]], [[Nikde]] a [[2026-10-30]].\nViz [[Plán čtvrtletí]].\n');
   const b4 = await eventually(() => markBoxes(page), (b) => b.length === 15 && b.every((x) => x.shape === 'dot'), 2000);
   assert.deepEqual(b4.filter((b) => b.shape !== 'dot').map((b) => `${b.k}: ${b.shape}`), [], '(4) 15 drawn: every node a dot');
-  assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.jana].map((k) => Math.round(sizeOf(b4, k)?.w ?? -1)), [16, 14, 14, 10], '(4) 16 / 14 / 10');
+  // Slice GC (D-3434, D-3442): 16 px for the centre, every other dot by its number of links.
+  assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.jana].filter((k) => !near(sizeOf(b4, k)?.w ?? -1, k === P.plan ? CENTRE_DOT : dotOf(k), 0.1)), [], '(4) the centre 16 px, the others by their links');
 });
 
 test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes_depth_two_dots', async ({ page }) => {
