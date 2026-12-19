@@ -147,6 +147,20 @@ fn bug_v0200_fr_typ_12_ac9_a_note_online_only_since_before_the_vault_opened_is_l
 }
 
 #[test]
+fn bug_v0200_fr_typ_12_ac9_a_note_behind_an_icloud_stub_waits_for_its_download() {
+    let sb = sandbox();
+    let root = types_vault(&sb);
+    let stub = root.join("Schůzky/.2026-10-07 Porada.md.icloud");
+    std::fs::rename(root.join(PORADA_T), &stub).expect("setup: the stub");
+    let core = ok!(open_core(&root, &sb.dirs, false), "open");
+    let (job, report) = ok!(run_confirmed(&core, switch("schůzka", true)), "switch");
+    assert_eq!(report.skipped.iter().map(|s| (nfc(&s.path), s.reason.clone())).collect::<Vec<_>>(), [(PORADA_T.to_string(), SkipReason::Placeholder)]);
+    assert_eq!(ok!(core.jobs().retry(job, PORADA_T), "Retry too early"), RetryOutcome::Skipped(SkipReason::Placeholder));
+    std::fs::rename(&stub, root.join(PORADA_T)).expect("setup: downloaded");
+    assert_eq!(ok!(core.jobs().retry(job, PORADA_T), "Retry"), RetryOutcome::Written);
+}
+
+#[test]
 fn bug_v0200_fr_typ_12_ac5_ac6_notes_that_came_while_the_dialog_was_open_follow_the_switch() {
     for (key, on, dir, yml) in [("schůzka", true, "Schůzky", SCHUZKA_YML), ("nápad", false, "Nápady", NAPAD_YML)] {
         let sb = sandbox();
