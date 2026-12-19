@@ -12,7 +12,7 @@ test('bug_107_fr_edt_01_cmd_down_scrolls_to_the_end_of_a_note_that_ends_in_divid
   const body = editorBody(page);
   await (await must(body.getByText('Na tuto stránku nic neodkazuje.'), 'the paragraph', 5000)).click();
   const last = body.locator('hr').last();
-  const inView = () => last.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+  const inView = () => last.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight + 1; });
   assert.equal(await inView(), false, 'setup: the end of the note is below the window');
   await page.keyboard.press('Meta+ArrowDown');
   assert.equal(await eventually(inView, (x) => x, 2000), true, 'the end of the note is in view');

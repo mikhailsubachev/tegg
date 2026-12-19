@@ -248,7 +248,9 @@ export const TeggRules = Extension.create<{ ui: () => EditorUi | undefined }>({
         }
         let to: Selection | null = last
         while (to && !shown(to)) to = to.$head.depth ? Selection.findFrom(state.doc.resolve(to.$head.before()), -1, true) : null
-        view.dispatch(state.tr.setSelection(to ?? last).scrollIntoView())
+        // No text is shown (a lone mindmap in Map view): the caret stays. Blocks without text after it: the page still goes to the end.
+        if (to) view.dispatch(state.tr.setSelection(to).scrollIntoView())
+        if (!to || to.$head.after(1) < state.doc.content.size) view.dom.lastElementChild?.scrollIntoView({ block: 'end' })
         return true
       },
       Backspace: ({ editor }) => undoInputRule(editor.state, editor.view.dispatch),
