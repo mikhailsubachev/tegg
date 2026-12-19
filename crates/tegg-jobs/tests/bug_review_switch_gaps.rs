@@ -116,7 +116,34 @@ fn bug_v0200_fr_typ_12_ac9_an_online_only_object_is_listed_and_can_be_retried() 
         assert_eq!(ok!(core.jobs().retry(job, path), "Retry once downloaded"), RetryOutcome::Written, "{key}");
         let t = some!(read_text(&root, path), "the note");
         assert_eq!((t.contains("\nreview: reviewed\n"), t.contains("\nreview: ")), (on, on), "{key}: its state follows the switch:\n{t}");
+        let (_, u) = ok!(run_job(&core, JobOp::Undo { job }), "Undo");
+        assert_eq!(u.phase, Phase::Done, "{u:?}");
+        assert_eq!(read_text(&root, path), before, "{key}: Undo takes the retried note back too");
     }
+}
+
+#[test]
+fn bug_v0200_fr_typ_12_ac9_a_note_online_only_since_before_the_vault_opened_is_listed() {
+    let sb = sandbox();
+    let root = types_vault(&sb);
+    // Its type can't be read, so the type's folder decides; a note of another type there is left alone by Retry.
+    let page = "Schůzky/Stránka.md";
+    write_raw(&root, page, object(94, "page", "Stránka", "").as_bytes());
+    let fs = CloudFs::new(&root);
+    fs.evict(PORADA_T);
+    fs.evict(page);
+    let core = ok!(open_core_with(fs.clone(), &sb.dirs), "open");
+    let (job, report) = ok!(run_confirmed(&core, switch("schůzka", true)), "switch");
+    let mut skipped: Vec<_> = report.skipped.iter().map(|s| (nfc(&s.path), s.reason.clone())).collect();
+    skipped.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(skipped, [PORADA_T, page].map(|p| (p.to_string(), SkipReason::Placeholder)), "{report:?}");
+    fs.download(PORADA_T);
+    fs.download(page);
+    assert_eq!(ok!(core.jobs().retry(job, PORADA_T), "Retry"), RetryOutcome::Written);
+    assert!(some!(read_text(&root, PORADA_T), "the note").contains("\nreview: reviewed\n"));
+    let before = read_text(&root, page);
+    assert_eq!(ok!(core.jobs().retry(job, page), "Retry of the Page"), RetryOutcome::Unchanged);
+    assert_eq!(read_text(&root, page), before, "a Page has no review state");
 }
 
 #[test]

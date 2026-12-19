@@ -1686,6 +1686,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
         report.written = [];
       };
       const trashOne = (p: string) => { const pre = files[p]; const to = freeTrash(p); moveRaw(p, to, pre, 'trash'); rows.push({ before: p, after: to, trashed: to, pre, post: '' }); report.written.push(p); };
+      report.skipped.push(...(plan.skips ?? []));
       let n = 0;
       for (const f of plan.files) {
         if (j.cancelled) { reverse(); return finish('cancelled', total, zip); }
@@ -2293,7 +2294,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       if (!j || j.phase === 'planning' || j.phase === 'queued') return null;
       const pl = j.plan;
       return pl ? {
-        jobId: a.jobId, kind: pl.kind, files: pl.files.filter((f: any) => !f.template).length, templates: pl.templates ?? 0, empty: pl.empty ?? 0,
+        jobId: a.jobId, kind: pl.kind, files: pl.files.filter((f: any) => !f.template).length, templates: pl.templates ?? 0, empty: pl.empty ?? 0, skipped: pl.skips?.length ?? 0,
         renames: pl.renames ?? [], trashes: pl.trashes ?? [], warnings: pl.warnings ?? [], conflicts: pl.conflicts ?? [],
       } : null;
     },
@@ -2576,7 +2577,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     convert_dismiss: () => { state.convert.ask = false; return null; },
     vault_convert: () => startConvert(),
     value_remove_start: (a) => startDeleteJob('plan_value_remove', { type: a.type, key: a.key }),
-    review_switch_start: (a) => startDeleteJob('plan_review_switch', { type: a.type, on: a.on }),
+    review_switch_start: (a) => startDeleteJob('plan_review_switch', { type: a.type, on: a.on, onlineOnly: Object.keys(state.jobSkips).filter((p) => state.jobSkips[p] === 'placeholder') }),
     type_delete_start: (a) => startDeleteJob('plan_type_delete', { type: a.type }),
     // ms4-tags §5.2: newest first; the label and file count of each zip (zips without a manifest: `backups.label.unknown`).
     backups_list: () => [...state.backups].sort((p, q) => (p.name < q.name ? 1 : p.name > q.name ? -1 : 0)).map((b) => ({

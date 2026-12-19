@@ -137,13 +137,16 @@ export async function handle(cmd: string, a: any, files: Files): Promise<any> {
     if (!def) return { error: { kind: 'UnknownType', message: 'fake: no such type' } };
     if (def.review === 'locked') return { error: { kind: 'ReviewLocked', message: 'fake: review is always on' } };
     const out: any[] = [];
+    const skips: any[] = [];
+    const cloud: string[] = a.onlineOnly ?? [];
     if ((def.review !== 'off') !== a.on) for (const p of objectsOf(k)) {
       const attrs = d.extract(files[p] ?? '', stemOf(p)).attributes as Record<string, unknown> | null;
       if (!attrs) continue;
+      if (cloud.includes(nfc(p))) { skips.push({ path: p, reason: 'placeholder' }); continue; } // D-3451
       if (a.on && reviewState(attrs.review) !== 'reviewed') out.push({ path: p, ops: [{ op: 'put-review', value: 'reviewed' }] });
       if (!a.on && Object.hasOwn(attrs, 'review')) out.push({ path: p, ops: [{ op: 'remove-key', key: 'review' }] });
     }
-    return { kind: 'review-switch', type: k, on: a.on, files: out, typePath: `.tegg/types/${k}.yml`, trashes: [], renames: [], label: { key: a.on ? 'backups.label.reviewOn' : 'backups.label.reviewOff', args: { plural: def.plural } } };
+    return { kind: 'review-switch', type: k, on: a.on, files: out, skips, typePath: `.tegg/types/${k}.yml`, trashes: [], renames: [], label: { key: a.on ? 'backups.label.reviewOn' : 'backups.label.reviewOff', args: { plural: def.plural } } };
   }
   if (cmd === 'plan_type_delete') {
     const k = typeKey(a.type);
