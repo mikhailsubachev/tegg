@@ -138,6 +138,11 @@ pub trait Host: Send + Sync {
         let _ = r#type;
         Vec::new()
     }
+    /// The notes of the type's folder that are online-only and not in the index, so their type isn't known (D-3451).
+    fn online_only_of(&self, r#type: &str) -> Vec<String> {
+        let _ = r#type;
+        Vec::new()
+    }
     /// Key, name, value type and relation targets of each schema property, in schema order.
     fn schema(&self, r#type: &str) -> Vec<HostProperty> {
         let _ = r#type;

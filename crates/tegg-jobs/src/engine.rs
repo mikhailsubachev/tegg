@@ -102,7 +102,7 @@ struct JobState {
     /// The user confirmed the plan (kinds with `needs_confirm`, ms4-tags §4.4).
     confirmed: bool,
     /// The state a `review-switch` sets, for the retry of an object it could not read (it has no planned op).
-    review_on: Option<bool>,
+    review_on: Option<(String, bool)>,
     progress: JobProgress,
 }
 
@@ -403,7 +403,7 @@ impl Jobs {
         let host = self.inner.host.clone().ok_or(JobError::NotImplemented)?;
         let path = nfc(path);
         let convert;
-        let review;
+        let review: Option<(String, bool)>;
         let ops = {
             let s = lock(&self.inner.state);
             let j = s.jobs.get(&job).ok_or(JobError::NotFound)?;
@@ -422,7 +422,7 @@ impl Jobs {
                 return Ok(RetryOutcome::Skipped(SkipReason::Changed));
             }
             convert = j.kind == JobKind::VaultConvert;
-            review = j.kind == JobKind::ReviewSwitch;
+            review = j.review_on.clone();
             // Not in the conversion's backup: a new conversion, with its own, takes it.
             if convert && j.report.as_ref().is_some_and(|r| r.skipped.iter().any(|k| nfc(&k.path) == path && k.reason == SkipReason::Placeholder)) {
                 return Ok(RetryOutcome::Skipped(SkipReason::Placeholder));
@@ -431,7 +431,7 @@ impl Jobs {
                 Vec::new() // found below, for the note as it is now
             } else {
                 let planned = plan.files.iter().find(|f| nfc(&f.path) == path).map(|f| f.ops.clone());
-                planned.or_else(|| j.review_on.map(|on| vec![review_op(on)])).ok_or(JobError::NotFound)?
+                planned.or_else(|| review.as_ref().map(|(_, on)| vec![review_op(*on)])).ok_or(JobError::NotFound)?
             }
         };
         let ops = if convert {
@@ -453,11 +453,13 @@ impl Jobs {
             return Ok(RetryOutcome::Skipped(SkipReason::ReadOnly));
         }
         // The note's type may have been switched back, or changed, since the job: its state then follows the type.
-        if review {
-            let on = ops.iter().any(|o| matches!(o, TextOp::PutReview { .. }));
+        if let Some((key, on)) = &review {
             let attrs = tegg_format::extract(&bytes, "x").attributes;
             let r#type = attrs.as_ref().and_then(|a| a.get("type")).and_then(|t| t.as_str()).unwrap_or_default();
-            if host.reviews(r#type) != on {
+            if tegg_format::type_key(r#type) != *key {
+                return Ok(RetryOutcome::Unchanged); // an online-only note of another type, in this type's folder
+            }
+            if host.reviews(r#type) != *on {
                 return Ok(RetryOutcome::Skipped(SkipReason::Changed));
             }
         }
@@ -466,13 +468,21 @@ impl Jobs {
             Ok(Transformed::Unchanged) => return Ok(RetryOutcome::Unchanged),
             Err(_) => return Ok(RetryOutcome::Skipped(SkipReason::Io)),
         };
+        let mut written = None;
         let r = match host.write(&path, &out, &v) {
-            Ok(Wrote::Written(_)) => RetryOutcome::Written,
+            Ok(Wrote::Written(post_v)) => {
+                written = Some(post_v);
+                RetryOutcome::Written
+            }
             Ok(Wrote::Unchanged) => RetryOutcome::Unchanged,
             Err(e) => RetryOutcome::Skipped(write_reason(&e)),
         };
-        if r == RetryOutcome::Written {
+        if let Some(post_v) = written {
             let mut s = lock(&self.inner.state);
+            // D-3451: the note joins the switch's Undo; an online-only one isn't in its backup.
+            if let (true, Some(u)) = (review.is_some(), s.jobs.get_mut(&job).and_then(|j| j.undo.as_mut())) {
+                u.files.push(Written { before: path.clone(), after: path.clone(), pre: bytes, pre_v: v, post: out, post_v, via_op: false, direct: true, trashed: None });
+            }
             if let Some(rep) = s.jobs.get_mut(&job).and_then(|j| j.report.as_mut()) {
                 rep.skipped.retain(|k| nfc(&k.path) != path);
                 rep.written.push(path);
@@ -1154,8 +1164,8 @@ impl Inner {
         let mut total = if matches!(op, JobOp::FolderMove { .. }) { plan.renames.len() } else { plan.files.len() };
         if let Some(j) = lock(&self.state).jobs.get_mut(&id) {
             j.plan = Some(plan.clone());
-            if let JobOp::ReviewSwitch { on, .. } = op {
-                j.review_on = Some(*on);
+            if let JobOp::ReviewSwitch { r#type, on } = op {
+                j.review_on = Some((tegg_format::type_key(r#type), *on));
             }
             j.progress.total = total;
         }

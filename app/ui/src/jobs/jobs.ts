@@ -375,7 +375,7 @@ export function resetJobs(): void {
 // ---------------------------------------------------------------- 4D-lite (ms4-tags §4.4): jobs a dialog confirmed
 
 async function confirmedProgress(p: JobProgressDto, t: Tracked) {
-  const n = t.count ?? p.total;
+  const n = t.moveKind === 'review-switch' ? Math.max(t.count ?? 0, p.total) : t.count ?? p.total; // a review switch may have taken in notes since its dialog (D-3452)
   if (p.phase === 'writing' && t.running) set({ status: { phase: 'running', count: n, jobId: p.jobId, text: t.running(n, p.done), cancel: t.undoable || t.cancellable } });
   if (p.phase !== 'done' && p.phase !== 'cancelled' && p.phase !== 'failed') return;
   tracked.delete(p.jobId);

@@ -304,6 +304,7 @@ export function preview(plan: Plan, given: Mapping): PreviewModel {
   const technical: string[] = [];
   for (const ty of plan.types) {
     for (const a of ty.attributes) {
+      if (a.sourceKey === 'reviewed') continue; // no technical key: its type has no review workflow (D-3450)
       if (a.action !== 'drop' || technical.includes(a.sourceKey)) continue;
       if (given.types?.[ty.sourceType]?.attributes?.[a.sourceKey]?.to) continue; // the user's own `Don't import` (D-1578)
       technical.push(a.sourceKey);

@@ -1354,6 +1354,7 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
     let import_id = |source: &str| format!("capacities:{space}/{source}");
     let mut objects: Vec<PlannedObject> = Vec::new();
     let mut no_created = 0usize;
+    let mut no_review: BTreeMap<(String, String), usize> = BTreeMap::new();
     for (source_path, slot) in &slots {
         let i = match slot {
             Slot::Note(i) => *i,
@@ -1506,7 +1507,9 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
                 (_, Some(Rule::Own)) | (_, Some(Rule::Drop)) | (_, None) => {}
                 (_, Some(Rule::Review)) => {
                     // A Daily Note without a day is written as a Page (D-1561), whose type decides.
-                    if let (Val::Bool(b), true) = (v, defs[d].file.review != tegg_schema::Review::Off) {
+                    if defs[d].file.review == tegg_schema::Review::Off {
+                        *no_review.entry((n.ctype.clone().unwrap_or_default(), k.clone())).or_default() += usize::from(!v.is_null());
+                    } else if let Val::Bool(b) = v {
                         push(&mut fm, "review", FmValue::Text(if *b { "reviewed" } else { "unreviewed" }.to_string()));
                     }
                 }
@@ -1717,6 +1720,7 @@ pub(crate) fn plan(scan: &Scan, space: &str, target: &Target<'_>, given: &Mappin
         };
         (t, a, c)
     };
+    rows.attributes.extend(no_review.into_iter().filter(|(_, n)| *n > 0).map(|((source_type, source_key), values)| AttributeRow { source_type, source_key, change: AttrChange::Dropped { values } }));
     rows.attributes.sort_by_key(attr_order);
     report.attributes = rows.attributes;
     report.merged = rows.merged;

@@ -919,6 +919,7 @@ export const en: Catalog = {
   'job.reviewSwitch.runningOn': 'Marking {plural} as Reviewed · {done} of {n}',
   'job.reviewSwitch.runningOff': 'Removing the review state from {plural} · {done} of {n}',
   'job.reviewSwitch.doneOn': { one: 'Review turned on · {count} note marked Reviewed', other: 'Review turned on · {count} notes marked Reviewed' },
+  'job.reviewSwitch.notDownloaded': { one: '· {count} not changed (not downloaded)', other: '· {count} not changed (not downloaded)' }, // D-3451
   'job.reviewSwitch.doneOff': { one: 'Review turned off · removed from {count} note', other: 'Review turned off · removed from {count} notes' },
   'job.typeDelete.running': 'Deleting {name} · {done} of {n}',
   'job.typeDelete.done': 'Deleted {name} · {n} {plural} in the trash',

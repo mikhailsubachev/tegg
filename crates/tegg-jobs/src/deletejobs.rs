@@ -193,11 +193,14 @@ impl Inner {
                 };
                 files.push(PlannedFile { path: p, version, ops: vec![op] });
             }
+            for p in host.online_only_of(r#type) {
+                run.skip(&p, SkipReason::Placeholder);
+            }
         }
         let tp = type_path(r#type);
         run.type_base = host.read(&tp).ok().map(|(_, v)| (tp, v));
         let n = files.len();
-        JobPlan { job: id, kind: JobKind::ReviewSwitch, files, renames: Vec::new(), creates: Vec::new(), trashes: Vec::new(), counts: PlanCounts { files: n, links: 0, ..Default::default() }, warnings: Vec::new() }
+        JobPlan { job: id, kind: JobKind::ReviewSwitch, files, renames: Vec::new(), creates: Vec::new(), trashes: Vec::new(), counts: PlanCounts { files: n, links: 0, skipped: run.skipped.len(), ..Default::default() }, warnings: Vec::new() }
     }
 
     /// The objects that came or became readable while the dialog was open follow the switch too. A planned object keeps the
@@ -212,6 +215,7 @@ impl Inner {
         plan.files.extend(now.files.into_iter().filter(|f| !planned.contains(&f.path)));
         plan.files.sort_by(|a, b| a.path.cmp(&b.path));
         plan.counts.files = plan.files.len();
+        plan.counts.skipped = run.skipped.len();
     }
 
     pub(super) fn write_review_switch(&self, run: &mut Run, plan: &JobPlan, r#type: &str, on: bool) -> Result<bool, String> {
