@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n/catalog';
-import { events, ipc } from '../ipc/client';
+import { ipc } from '../ipc/client';
+import type { ChangedDto } from '../ipc/types';
 import { onChipTypes } from '../links/icons';
 import { forgetPreviewCaches, loadPreview, type PreviewModel } from './load';
 import { PreviewContent, plainTitle, previewTitle } from './PreviewContent';
@@ -54,14 +55,24 @@ function nextAfter(el: HTMLElement): HTMLElement | null {
 }
 
 /** The read `show` started for the target it shows (store.setPrefetch); the popover takes it instead of reading again. */
-let early: { key: string; read: Promise<PreviewModel> } | null = null;
+let early: { key: string; seq: number; read: Promise<PreviewModel> } | null = null;
 export function startPreviewRead(target: PreviewTarget): void {
-  early = { key: JSON.stringify(target), read: loadPreview(target, new AbortController().signal, (k) => t(k)) };
+  early = { key: JSON.stringify(target), seq: changeSeq, read: loadPreview(target, new AbortController().signal, (k) => t(k)) };
 }
 function takeEarly(key: string): Promise<PreviewModel> | null {
   const e = early;
   early = null;
-  return e && e.key === key ? e.read : null;
+  return e && e.key === key && e.seq === changeSeq ? e.read : null; // read before a change: read again
+}
+
+/** The provider's one `vault:changed` listener hands changes on here. Registering a listener is a call to the core, so one
+ *  registered per popover missed a change that came right after it opened (FR-LNK-11 AC-11). */
+let changeSeq = 0;
+const changeSubs = new Set<(c: ChangedDto) => void>();
+export function previewVaultChanged(c: ChangedDto): void {
+  changeSeq++;
+  forgetPreviewCaches();
+  for (const f of [...changeSubs]) f(c);
 }
 
 export function PreviewPopover({ cur }: { cur: Current }) {
@@ -102,7 +113,7 @@ export function PreviewPopover({ cur }: { cur: Current }) {
   // One read per shown target: React's development double effects reuse it (FR-LNK-10 AC-4: at most two embed_load
   // calls per preview); a live update reads again.
   const reads = useRef(new Map<string, Promise<PreviewModel>>());
-  const load = useCallback((target: PreviewTarget, keepScroll: boolean) => {
+  const load = useCallback((target: PreviewTarget, keepScroll: boolean, whenGone?: () => Promise<PreviewTarget | null>) => {
     const key = JSON.stringify(target);
     if (keepScroll) reads.current.delete(key);
     let p = reads.current.get(key);
@@ -111,8 +122,13 @@ export function PreviewPopover({ cur }: { cur: Current }) {
       reads.current.set(key, p);
     }
     const ctl = new AbortController();
-    void p.then((m) => {
+    void p.then(async (m) => {
       if (ctl.signal.aborted) return;
+      if (m.state === 'gone' && whenGone) {
+        const next = await whenGone();
+        if (ctl.signal.aborted) return;
+        if (next) { retarget(next); return; }
+      }
       // A live update keeps the first visible block where it was (D-935: ± one line).
       const anchor = keepScroll && body.current ? firstVisible(body.current) : null;
       setModel(m);
@@ -148,37 +164,32 @@ export function PreviewPopover({ cur }: { cur: Current }) {
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
     let ctl: AbortController | null = null;
-    const off = events.changed((c) => {
-      forgetPreviewCaches();
+    const onChange = (c: ChangedDto) => {
       const m = modelRef.current;
       const paths = c.paths.map(nfc);
       const mine = top.target.kind === 'note' ? nfc(top.target.path) : null;
       const hit = top.target.kind === 'tag' || paths.some((p) => p === mine || p.startsWith('.tegg/types/') || p.startsWith('_attachments/'));
       if (!hit) return;
       if (timer) clearTimeout(timer);
-      timer = setTimeout(async () => {
+      timer = setTimeout(() => {
         ctl?.abort();
-        const gone = mine !== null && paths.includes(mine) && m?.state === 'ok';
-        if (gone && m?.state === 'ok' && m.id) {
-          // A rename keeps the `id`: the preview follows the file (D-935).
-          const probe = await ipc.embedLoad([mine!]).catch(() => []);
-          if (!probe[0] || probe[0].state === 'missing') {
-            const next = await ipc.indexPathById(m.id).catch(() => null);
-            if (next) { retarget({ ...top.target, path: nfc(next) }); return; }
-            setModel({ state: 'gone' });
-            return;
-          }
-        }
-        ctl = load(top.target, true);
+        const id = mine !== null && paths.includes(mine) && m?.state === 'ok' ? m.id : null;
+        // A rename keeps the `id`: the preview follows the file (D-935). Asked only when the read finds no file, so an
+        // edit takes one read.
+        ctl = load(top.target, true, id === null ? undefined : async () => {
+          const next = await ipc.indexPathById(id).catch(() => null);
+          return next && nfc(next) !== mine ? { ...top.target, path: nfc(next) } : null;
+        });
       }, 150);
-    });
+    };
+    changeSubs.add(onChange);
     // A type file's change reaches the strip once the app has read the types again (they come after the file event).
     const offTypes = onChipTypes(() => {
       if (top.target.kind !== 'note') return;
       ctl?.abort();
       ctl = load(top.target, true);
     });
-    return () => { void off.then((f) => f()).catch(() => {}); offTypes(); if (timer) clearTimeout(timer); ctl?.abort(); };
+    return () => { changeSubs.delete(onChange); offTypes(); if (timer) clearTimeout(timer); ctl?.abort(); };
   }, [top]);
   const modelRef = useRef(model);
   modelRef.current = model;

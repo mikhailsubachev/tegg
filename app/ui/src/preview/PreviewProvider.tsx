@@ -3,8 +3,7 @@
 // extraAction)`; one string still reads as one line).
 import { useEffect, useSyncExternalStore } from 'react';
 import { events, ipc } from '../ipc/client';
-import { forgetPreviewCaches } from './load';
-import { PreviewPopover, startPreviewRead } from './PreviewPopover';
+import { PreviewPopover, previewVaultChanged, startPreviewRead } from './PreviewPopover';
 import { LinkUiHost } from './linkUi';
 import { close, getCurrent, setPrefetch, getPrefs, prefsLoaded, previewHost, providerMounted, reset, setStoredPrefs, show, subscribe } from './store';
 import type { PreviewUiDto } from './types';
@@ -24,7 +23,7 @@ export function PreviewProvider(props: { children?: React.ReactNode }) {
   }, []);
   // Derived data (the D-289 details) follows the vault whether or not a preview is open.
   useEffect(() => {
-    const off = events.changed(() => forgetPreviewCaches());
+    const off = events.changed(previewVaultChanged);
     return () => { void off.then((f) => f()).catch(() => {}); };
   }, []);
   return (
