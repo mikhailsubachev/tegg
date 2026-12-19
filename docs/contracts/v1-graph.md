@@ -2827,3 +2827,71 @@ vault graph) and in `views/ViewGraph.tsx`.
    `above`; `labelPlan` gets the moved boxes. It runs on the same dependencies as R243's pass; a pan keeps the plan as now
    (§22.4), so a label moved at the edge may leave the canvas during a drag until the next pass.
 
+
+## 27. Slice GC: graphs show clusters (D-3423…D-3440; `docs/acceptance/graph-clusters.md` R277…R281)
+
+Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `layoutOnArea` (`GraphPage`, `GraphPanel`,
+`PhoneGraphPage`, the phone's Graph tab) uses this section instead of §20.4, §21.4, §22.4 and §26.1–2. Up to 14 nodes
+`layoutWithInfo` stays as it is, and so does `layoutAmong.ts`.
+
+1. **`app/ui/src/graph/clusters.ts`** (new, pure, no DOM; runs in a worker). Exports:
+   ```ts
+   /** The whole input (D-3430): no view name, distance or charge. `size` is the dot's diameter in px at 100 %. */
+   export type ClusterInput = {
+     nodes: { key: NodeKey; size: number }[];
+     edges: [NodeKey, NodeKey][];               // one per linked pair, both ends in `nodes`
+     canvas: { width: number; height: number };
+     centre: NodeKey | null;
+   };
+   /** Node centres in drawing units (px at 100 %); the centre, when there is one, is at (0, 0). Already scaled up (R278). */
+   export type Positions = Map<NodeKey, Point>;
+   export const SPACING = { crossing: 1, length: 0.25, gap: 2, want: 30, least: 8, angle: 3, line: 1 } as const; // D-3431
+   export const ROUNDS = 40;
+   export function clusterInput(model: GraphModel, canvas: { width: number; height: number }): ClusterInput;
+   /** Cluster number per node, from the links alone; the centre is left out (not in the map). */
+   export function clustersOf(input: ClusterInput): Map<NodeKey, number>;
+   /** The forces' picture, outer ring included. */
+   export function quickLayout(input: ClusterInput): Positions;
+   /** The final pass in slices: each `next()` does a bounded piece of work and the return value is the result. */
+   export function finalSteps(input: ClusterInput, quick: Positions): Generator<void, Positions, void>;
+   /** `finalSteps` run to its end. */
+   export function finalLayout(input: ClusterInput, quick: Positions): Positions;
+   /** Live update (D-980): nodes of `kept` stay where they are; each new node gets a free place near its first kept neighbour. */
+   export function placeNew(input: ClusterInput, kept: Positions): Positions;
+   ```
+   Equal input gives identical positions, whatever the order of `nodes` and `edges` (they are sorted by key inside). A
+   link from a node to itself, a repeated pair or an end missing from `nodes` is ignored. An empty graph gives an empty map.
+2. **`app/ui/src/graph/layoutJob.ts`** (new):
+   ```ts
+   export type LayoutJob = { cancel(): void };
+   /** `quick` then `final`, each once, both asynchronous; nothing after `cancel()`. */
+   export function runLayout(input: ClusterInput, on: { quick(p: Positions): void; final(p: Positions): void }): LayoutJob;
+   ```
+   It runs `clusters.ts` in a module worker (`layoutWorker.ts`). If the worker can't start, fails, or gives no first answer
+   within 1 s, the same functions run on this thread, `finalSteps` in slices of at most 12 ms with a task break between
+   them; the result is identical. Module workers are not verified in the packaged app (`jobs/bridge.ts`), so the build
+   checks that first; if they don't run there, the slices are the product path and NFR-PERF-11 AC-12 holds for them.
+3. **Camera.** `fitDrawing(positions: Positions, sizes: Map<NodeKey, number>, canvas): View` in `clusters.ts`: the box round
+   all marks centred on the canvas (D-3432), zoom at most 1, margin `FIT_MARGIN` = 24 in every view (D-3435), `min` set when the
+   zoom is below `ZOOM_MIN` as §22.5. *Fit to screen* uses it too. Scaling up (`quickLayout`, `finalLayout`) is one factor ≥ 1 for
+   both axes, limited by the canvas less the margin and by `LINK_MAX`, the mean link length (its value from pictures, D-3435).
+4. **Marks.** `dotSize(degree: number): number` in `marks.ts` = 10 + 8 · √(min(degree, 20) / 20), with the vault-wide degree
+   (D-3434). In dot mode `buildModel` gives a non-centre node this size with *Size nodes by links* on, else 10; the centre 16.
+   `data-size-step` stays for tiles and the centre; dots carry `data-node-size="<px>"`. `GraphCanvas` draws a dot
+   max(size · zoom, `DOT_MIN_SCREEN` = 4) px wide on screen. Link opacities above 14 nodes: `EDGE.clusterSpoke` 0.3,
+   `EDGE.clusterRest` 0.2; without a centre every link 0.2. Type pages' display keeps its sizes and opacities.
+5. **Two steps in a view.** A fresh layout: `runLayout`; on `quick` the nodes are drawn with `fitDrawing`'s camera, the
+   canvas `svg` gets `data-graph-state="quick"` and `graph-ready` is marked after two frames as now. On `final` the nodes
+   glide from the quick to the final positions in `GLIDE_MS` (240 ms), the camera with them, unless the user panned,
+   zoomed or selected since `quick`: then the camera stays. At the end `data-graph-state="settled"` and the new mark
+   `graph-settled` (after two frames). Under Reduce motion both are set at once. Up to 14 nodes, and after `placeNew`, both
+   marks come together, with `data-graph-state="settled"`.
+6. **When it is fresh.** A first paint, a depth change, a filter change (D-3436), a canvas size change (D-2924's delay) and
+   crossing 14 nodes. A vault change uses `placeNew` on the final positions, or on the quick ones when it arrives before
+   `final`; then the running job is cancelled and a new one starts. A new job always cancels the old one.
+7. **Removed** above 14 nodes: the hub ring, `fill`, `spread`, `settle`, `drawingArea`, `marksOnly`, `keptDrawing`'s size rule and
+   the panel's `distance`/`charge`. The code that only they used goes with them.
+8. **Tests.** `webkit/serve-built.ts` `EXPOSED` gains `src/graph/clusters.ts` and `src/graph/layoutJob.ts`. R281's generators
+   live in `app/test/graph-clusters-data.ts`. Position-reading helpers wait for `[data-graph-state="settled"]`. To hold the final
+   result back (FR-GRP-01 AC-102), the page reads `window.__TEGG_TEST_HOLD_FINAL__` (a promise) before it applies `final`, in test
+   builds only.
