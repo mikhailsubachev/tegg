@@ -64,7 +64,7 @@ The **accounting check** recomputes the three totals from the raw entries with i
 | `title`, `description`, `aliases`, `tags` | the same reserved keys | FR-IMP-11, -15, -21 |
 | `source` | `source`, after `tags`, never a type attribute | D-2811 (supersedes D-75) |
 | `createdAt`, `lastUpdated` | `created`, `modified` | FR-IMP-15 AC-1 |
-| `reviewed` | `review` | AC-2 |
+| `reviewed` | `review`, dropped for a type without the review workflow | AC-2, AC-9 |
 | `icon`, `coverImage` | `icon`, `cover` | AC-4, D-217 |
 | Task `status`, `priority`, `deadline` / `date`, `completed` | `status`, `priority`, `due`, `completed` | FR-IMP-08 AC-4, FR-IMP-15 AC-3 |
 | a key that is reserved in Tegg with another meaning (`file`, `cover`, …): any reserved key of FR-TYP-15 that the rows above don't map on purpose (D-1550) | `<key>-text` | FR-TYP-15, D-75; AP-1331; FR-TYP-15 AC-3 |
@@ -331,13 +331,14 @@ Numbers are formatted with the system region (`1 240` under `cs`, `1,240` under 
 ### FR-IMP-15 Metadata
 
 - **AC-1** `createdAt` → `created`, `lastUpdated` → `modified` (original values, not import time). *(I1; L4; `c15`; an object without them: AP-1331 point 4)*
-- **AC-2** `reviewed: true` → `review: reviewed`; `reviewed: false` → `review: unreviewed`. *(I1; L4; `c13`)*
+- **AC-2** In a type with the review workflow (AC-9), `reviewed: true` → `review: reviewed`; `reviewed: false` → `review: unreviewed`. *(I1; L4; `c13`)*
 - **AC-3** Task `completed` → completed date; `deadline` → `due`, falling back to `date` when `deadline` is empty (FR-TSK-13). *(I1; L4; `c12`. Changed by D-1563 (CP-9): a Task's `date` beside a `deadline` with a value is not dropped: it is kept as text under `date-text`. The text above is unchanged.)*
 - **AC-4** `icon` → `icon`, `coverImage` → `cover` (as an Image object link), `aliases` and `description` kept. *(I1; L4; `c15`)*
 - **AC-5** Every imported object gets a new `id` and `import-id: capacities:<space>/<source path>` (FR-IMP-20). *(I1; L4)*
 - **AC-6** **Frontmatter shape (R149).** `c15-common-attributes`, `c12-task-dates`: keys are written in R149's order; `type` is the type key (`page`, `task`); a multi-line `description` and one with `: ` or `#` round-trip to the same string; `tags: []` in the source is written as `tags: []`; no key is written twice. *(I1; L4, against `capacities-expected/`)* Test: `fr_imp_15_ac6_frontmatter_shape`
 - **AC-7** **`import-id` (T2).** For every fixture: each imported object has exactly one `import-id`, equal to `capacities:<space>/<path inside the space as in the export, with "/", NFC, not URL-encoded>` (`capacities:PKM/Meetings/Tomáš  Eva (1).md`), unique in the run, quoted as YAML needs; Image and PDF objects made for unreferenced media use the media file's path; the report Page and type files have none. The same export imported twice gives the same `import-id`s and different `id`s. *(I1; L4)* Test: `fr_imp_15_ac7_import_id`
 - **AC-8** **Content that stays as it is.** `c18-checklists`: every checklist line (`- [ ]`, `- [x]`, nested, `*` marker) is byte-identical and no Task object is created (FR-IMP-18 is not built). `c19-ai-chat`: the object is a Page with its body unchanged. `c17-invisible-chars` aside, Capacities scaffolding lines are unchanged (FR-IMP-17 AC-3). *(I1; L4)* Test: `fr_imp_15_ac8_content_kept`
+- **AC-9** **The review state follows the type (D-3450).** `c12-task-dates` with `reviewed: true` or `false` added to a Task: the Task has no `review` and no `reviewed` key, the mapping step shows the attribute as dropped, and the report's Attributes section lists `Task · reviewed · dropped`. A Book imported into a vault whose Book type has the workflow on gets `review: reviewed` or `unreviewed` (AC-2). A Daily Note without a day, written as a Page (FR-IMP-08 AC-17), has no `review`. *(I1; L4)*
 
 ### FR-IMP-16 Query stubs
 

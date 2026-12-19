@@ -43,6 +43,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.498  | 2026-12-18 | Owner answers on slice VG's criteria → D-3365…D-3371 (AP-2710…AP-2716): hidden types go and the vault graph redraws, no circle for unlinked objects |
 | v1.499  | 2026-12-18 | Owner answers on slice GS (graph dots take room for their mark only; plan `docs/archive/plans/gs-graph-spread-dots-plan.md`) → D-3401…D-3406 (AP-2717…AP-2719, test corrections); D-3378 reversed |
 | v1.500  | 2026-12-18 | Owner design change on the Android board: Lists as link chips, a sort sheet on type pages → D-3380…D-3385; owner answers AP-2720…AP-2732 → D-3386…D-3398; test changes D-3399 (slice AND-7); the real-Android test follows the device's name order → D-3410 |
+| v1.501  | 2026-12-19 | The review state in imports, and two gaps of the review switch → D-3450…D-3452 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -307,6 +308,9 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3420 | The review switch test waits for its switch (owner, 2026-12-18: "fix the flaky tests"; issue #241) | `webkit/review_switch.ac.test.ts` FR-TYP-12 AC-8 waits up to 3 s for the review switch to be on after the type file is written: the switch follows the file's change event, which under a gate can arrive after the check. Recorded flaky twice on 2026-12-18; 40 runs under load pass with the wait. The assertions are unchanged |
 | D-3421 | The phone round-trip tour waits for each chip's note (owner, 2026-12-18: "fix the flaky tests"; issue #240) | `webkit/phone_edit_save.ac.test.ts` FR-FMT-07 AC-38: after tapping a link chip it waits up to 3 s for the chip's note and taps once more if it didn't open, then asserts it did. Under load the chip could still be moving when its box was read, so the tap missed and the later Back left Rozcestník for the Menu (2 of 12 runs under load failed; 36 of 36 pass with the wait). The zero-writes assertion is unchanged |
 | D-3422 | The link preview's resize test is quarantined (owner, 2026-12-18: "yes, fix or quarantine the preview resize test"; issue #242) | `webkit/previews_behaviour.ac.test.ts` FR-LNK-11 AC-4 is tagged `@flaky` (test-strategy §8.4): flaky in push gates on 2026-11-24 and 2026-12-18, while 12 runs under load passed, so no cause could be fixed. It runs in the flaky lane until issue #242 is fixed |
+| D-3450 | An import follows the review workflow (owner, 2026-12-19: "import rule approved") | A Capacities `reviewed` value becomes `review` only in a type whose review workflow is on (Quick Note and Daily Note always); for any other type it is dropped and listed in the report. Extends D-3341 to imports; amends FR-IMP-15 (AC-2, new AC-9) |
+| D-3451 | The review switch lists what it could not read (owner, 2026-12-19, proposal accepted) | An object that is online-only in iCloud or can't be read is skipped and listed with its reason and `Retry`, not left out without a word (FR-TYP-12 AC-9) |
+| D-3452 | Notes that come while the review dialog is open follow the switch (owner, 2026-12-19, proposal accepted) | Confirming looks at the type's objects once more; one added since the dialog opened is changed with the others, in the same backup and Undo. The dialog's count is not updated (FR-TYP-12 AC-5, AC-6) |
 
 ---
 
