@@ -241,6 +241,8 @@ export const TeggRules = Extension.create<{ ui: () => EditorUi | undefined }>({
       // ⌘↓ goes to its end the same way (#107): the last text that is shown, so never into a folded callout.
       'Mod-ArrowDown': ({ editor }) => {
         const { state, view } = editor
+        // In an embedded note it goes to the end of the note that holds the embed: WebKit does that (FR-LNK-03 AC-18's test).
+        if (view.dom.parentElement?.closest('.ProseMirror')) return false
         const last = Selection.findFrom(state.doc.resolve(state.doc.content.size), -1, true) ?? Selection.atEnd(state.doc)
         const shown = (s: Selection) => {
           const { node } = view.domAtPos(s.head)

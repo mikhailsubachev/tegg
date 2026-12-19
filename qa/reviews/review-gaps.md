@@ -11,3 +11,5 @@ Branch `claude/review-gaps`, 2026-12-19, two rounds by the `qa-reviewer` agent.
 **Open, accepted as limits:** m6, m7, m8, N2, and from N4: a note outside its type's folder that was online-only before the vault opened isn't listed.
 
 **Also on this branch:** ⌘↓ right after a focus (issue #107), found as the cause of the flake of `fr_lnk_01_ac10`; that test then passed 100 of 100 runs (4 of 150 failed before), so its flaky records were cleared with `./verify flaky --clear`. QA read it and 82a03b02 ("ready with notes"): P1 (a note ending in blocks without text didn't scroll to its end) is fixed with a test; P2 (a lone mindmap in Map view) couldn't be reproduced, the code now leaves the caret there and a test guards it. N2 (a Retry that overlaps an Undo) is left on purpose: narrow timing, and the note can be set back by hand.
+
+The push gate then found that ⌘↓ stayed inside an embedded note (`fr_lnk_03_ac18_open_linking_note_rewritten_through_its_editor_on_undo`; the review had read that as correct). In an embed the key is left to WebKit again, which goes to the end of the outer note; there the race of #107 is still possible.
