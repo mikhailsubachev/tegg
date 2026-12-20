@@ -19,7 +19,7 @@ import {
 } from './helpers/device.ts';
 import { cssRect, edgeBack, FRAME, ipcLog, ipcLogPath, ipcWrites, launchPhone, systemFrames, tapEl, title, titleIs, toDevice, webViewRect } from './helpers/phone.ts';
 import {
-  centreOf, clickDepth, graphCamera, graphFirstCamera, HUB, markRects, openFullScreen, nodeKeys, P, pinch, pressedDepth, pushGraphVault, pushSecond, subtitle,
+  centreOf, clickDepth, graphCamera, graphFirstCamera, HUB, markRects, openFullScreen, graphSettled, nodeKeys, P, pinch, pressedDepth, pushGraphVault, pushSecond, subtitle,
   swipeOn, tapNode, uiState, uiStateGraph,
 } from './helpers/graph.ts';
 
@@ -131,6 +131,7 @@ test('fr_grp_01_ac63_pan_and_zoom_by_touch', async () => {
   await eventually(() => nodeKeys(v), (k) => k.length === 10, 8000);
   await clickDepth(v, 2);
   await eventually(() => nodeKeys(v), (k) => k.length === 21, 5000);
+  await graphSettled(v); // slice GC (D-3426): the first zoom is the fit's, so only its changes are checked
   await sleep(500);
   const canvas = await cssRect(v, '[data-graph-canvas]');
   assert.ok(canvas, 'the canvas');

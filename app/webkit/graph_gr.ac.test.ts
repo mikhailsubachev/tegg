@@ -17,6 +17,9 @@ import {
   uiWrites, waitDrawn, writeCutNotes, zoomIn, zoomOut, graphYml, graphWrites, edgeTier, lastGraphResult, layoutInPage, layoutSizeOf, type MarkBox,
 } from './graph-helpers';
 import { nextFrame, r270Check } from './graph-labels-helpers';
+import { dotOf } from './graph-clusters-helpers';
+import { CENTRE_DOT } from '../test/graph-clusters-data';
+import { drawnRing } from '../test/graph-ring-order';
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
 import { hubFiles } from '../../tests/fixtures/vaults/graph/make-hub.mjs';
@@ -68,7 +71,8 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes', async ({ page }) => {
   await core.setFile(P.osamela, '---\nid: 01JBGR0000000000000000R018\ntype: page\ntitle: Osamělá\ncreated: 2026-10-11T09:00:00+02:00\nmodified: 2026-10-11T09:00:00+02:00\n---\nJen [[Osamělá]], [[Nikde]] a [[2026-10-30]].\nViz [[Plán čtvrtletí]].\n');
   const b4 = await eventually(() => markBoxes(page), (b) => b.length === 15 && b.every((x) => x.shape === 'dot'), 2000);
   assert.deepEqual(b4.filter((b) => b.shape !== 'dot').map((b) => `${b.k}: ${b.shape}`), [], '(4) 15 drawn: every node a dot');
-  assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.jana].map((k) => Math.round(sizeOf(b4, k)?.w ?? -1)), [16, 14, 14, 10], '(4) 16 / 14 / 10');
+  // Slice GC (D-3434, D-3442): 16 px for the centre, every other dot by its number of links.
+  assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.jana].filter((k) => !near(sizeOf(b4, k)?.w ?? -1, k === P.plan ? CENTRE_DOT : dotOf(k), 0.1)), [], '(4) the centre 16 px, the others by their links');
 });
 
 test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes_depth_two_dots', async ({ page }) => {
@@ -77,6 +81,8 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes_depth_two_dots', async ({ page })
   assert.deepEqual(b.filter((x) => !x.k.startsWith('tag:') && x.shape !== 'dot').map((x) => x.k), [], '(5) 21 drawn: every object node a dot');
   // Slice GL (R260, D-2982; AC-Test-Change approved by the owner): 14 object nodes and 5 tag dots.
   assert.equal(b.filter((x) => x.k.startsWith('tag:') && x.shape === 'dot').length, 5, '(5) 5 tag dots');
+  // Slice GC (D-3434; AC-Test-Change approved by the owner): the dots' sizes follow their vault-wide links.
+  assert.deepEqual(b.filter((x) => !near(x.w, x.k === nfc(P.plan) ? CENTRE_DOT : dotOf(x.k), 0.1)).map((x) => `${x.k} ${x.w}`), [], '(5) the centre 16 px, every other dot the size of its links (± 0.1 px)');
   await depth(page, 1, 10);
   const t = await marksDrawn(page, 10);
   assert.deepEqual(t.filter((x) => !x.k.startsWith('tag:') && x.shape !== 'tile').map((x) => x.k), [], '(5) depth 1 again: tiles');
@@ -256,20 +262,21 @@ test('fr_grp_07_ac5_size_by_links_on_by_default', async ({ page, browser }) => {
   await hubAt(p3, P.rozcestnik, 1);
   const h = await marksDrawn(p3, 41, 6000);
   assert.deepEqual([sizeOf(h, P.rozcestnik)?.step, Math.round(sizeOf(h, P.rozcestnik)?.w ?? -1)], ['centre', 16], '(3) Rozcestník d1: a 16 px centre dot');
-  assert.deepEqual(h.filter((x) => x.k !== nfc(P.rozcestnik) && !(x.step === 'small' && near(x.w, 10, 0.5))).map((x) => x.k), [], '(3) every Paprsek a 10 px small dot');
+  assert.deepEqual(h.filter((x) => x.k !== nfc(P.rozcestnik) && !(x.step === 'small' && near(x.w, dotOf(x.k), 0.1))).map((x) => x.k), [], '(3) every Paprsek a small dot of its 4 links\' size (D-3434)');
   await click(depthBtn(p3, 2), 'Depth 2');
   const h2 = await marksDrawn(p3, 161, 8000);
-  assert.deepEqual(h2.filter((x) => /Uzel \d\d-[ab]\.md$/.test(x.k) && !(x.step === 'medium' && near(x.w, 14, 0.5))).map((x) => x.k), [], '(3) every Uzel a/b 14 px medium');
+  assert.deepEqual(h2.filter((x) => /Uzel \d\d-[ab]\.md$/.test(x.k) && !(x.step === 'medium' && near(x.w, dotOf(x.k), 0.1))).map((x) => x.k), [], '(3) every Uzel a/b medium, a dot of its 16 links\' size (D-3434)');
   await p3.close();
   const p4 = await browser.newPage();
   await hubAt(p4, 'Pages/Hub/List 01-a-01.md', 1);
   const l = await marksDrawn(p4, 3);
   assert.deepEqual([sizeOf(l, P.siroky)?.step, Math.round(sizeOf(l, P.siroky)?.w ?? -1)], ['large', 36], '(4) Široký large, a 36 px tile');
   await p4.close();
-  for (const [d, n, w] of [[1, 10, 32], [2, 21, 14], [3, 23, 14]] as const) {
+  // Slice GC (D-3434; AC-Test-Change approved by the owner): above 14 nodes Rozpočet's dot follows its 6 links.
+  for (const [d, n, w] of [[1, 10, 32], [2, 21, dotOf(P.rozpocet)], [3, 23, dotOf(P.rozpocet)]] as const) {
     await depth(page, d, n);
     const m = await marksDrawn(page, n);
-    assert.deepEqual([sizeOf(m, P.rozpocet)?.step, Math.round(sizeOf(m, P.rozpocet)?.w ?? -1)], ['medium', w], `(5) Rozpočet medium at d${d}`);
+    assert.deepEqual([sizeOf(m, P.rozpocet)?.step, near(sizeOf(m, P.rozpocet)?.w ?? -1, w, 0.1)], ['medium', true], `(5) Rozpočet medium, ${w.toFixed(1)} px at d${d} (got ${sizeOf(m, P.rozpocet)?.w})`);
   }
 });
 
@@ -309,10 +316,10 @@ test('fr_grp_01_ac51_quiet_edges_in_two_tiers', async ({ page }) => {
   const spoke = es.filter((e) => e.tier === 'spoke');
   assert.equal(spoke.length, 9, '(2) 9 spokes');
   for (const k of SPOKES) assert.equal(await edgeTier(page, P.plan, k), 'spoke', `(2) Plán–${k} is a spoke`);
-  assert.deepEqual(spoke.filter((e) => e.strokeOpacity !== 0.5).map((e) => e.pair), [], '(2) spokes at 0.5');
+  assert.deepEqual(spoke.filter((e) => e.strokeOpacity !== 0.3).map((e) => e.pair), [], '(2) spokes at 0.3 above 14 nodes (D-3428)');
   const rest = es.filter((e) => e.tier === 'rest');
   assert.equal(rest.length, 15, '(2) 15 rest edges');
-  assert.deepEqual(rest.filter((e) => e.strokeOpacity !== 0.22).map((e) => e.pair), [], '(2) rest at 0.22');
+  assert.deepEqual(rest.filter((e) => e.strokeOpacity !== 0.2).map((e) => e.pair), [], '(2) rest at 0.2 above 14 nodes (D-3428)');
   assert.equal(await edgeTier(page, P.zapis, P.rozpocet), 'rest', '(2) Zápis–Rozpočet (E16) is rest');
   const pr = (await drawnEdges(page)).find((e) => [e.a, e.b].includes(nfc(P.plan)) && [e.a, e.b].includes(nfc(P.rozpocet)));
   assert.deepEqual(pr?.kinds, ['link', 'relation'], '(4) data-kinds stays: Plán–Rozpočet link relation');
@@ -321,12 +328,16 @@ test('fr_grp_01_ac51_quiet_edges_in_two_tiers', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-52
 
 const RING = [P.rozpocet, P.zapis, P.shrnuti, 'tag:účty', P.den, 'tag:nápad', P.graf, P.recept, P.ukol];
-async function ringOk(page: Page, order: string[], what: string) {
+/** D-3445; AC-Test-Change approved by the owner: `old` is R121's order; the ring has it, or one with fewer crossings, and the ellipse is
+ *  checked in the order drawn. */
+async function ringOk(page: Page, core: Awaited<ReturnType<typeof openGraph>>, old: string[], what: string) {
   const b = await markBoxes(page);
   const c = await ringCentre(page);
   assert.ok(c, `${what}: the centre's mark`);
+  assert.ok(old.every((k) => sizeOf(b, k)), `${what}: every ring node drawn`);
+  const { order, problems } = drawnRing(what, await lastGraphResult(core), Object.fromEntries(b.map((m) => [m.k, { x: m.cx, y: m.cy }])), old);
+  assert.deepEqual(problems, [], `${what}: the order of the ring (D-3444)`);
   const pts = order.map((k) => sizeOf(b, k));
-  assert.ok(pts.every(Boolean), `${what}: every ring node drawn`);
   // D-2937 BP-4: the ring is R254's ellipse (FR-GRP-01 AC-70): one rx and one ry (a least-squares fit, ± 1 px), mark k
   // at (cx + rx·cos θk, cy + ry·sin θk) with θk = −90° + k·360°/n.
   const th = order.map((_, i) => ((-90 + (i * 360) / order.length) * Math.PI) / 180);
@@ -356,12 +367,12 @@ async function ringIsR257(page: Page, core: Awaited<ReturnType<typeof openGraph>
 test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser }) => {
   const core = await openGraph(page, P.plan, FX);
   await marksDrawn(page, 10);
-  const first = await ringOk(page, RING, '(1) Plán d1');
+  const first = await ringOk(page, core, RING, '(1) Plán d1');
   await ringIsR257(page, core, first, '(1) Plán d1');
   await click(typeBox(page, 'Tags'), 'the Tags type');
   await depth(page, 2, 14);
   await sleep(200);
-  const two = await ringOk(page, [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol], '(2) scenario b');
+  const two = await ringOk(page, core, [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol], '(2) scenario b');
   await ringIsR257(page, core, two, '(2) scenario b');
   for (const k of D2_DEPTH2) {
     const p = sizeOf(two.b, k);
@@ -370,7 +381,7 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async ({ page, browser
   const p2 = await browser.newPage();
   const core2 = await openGraph(p2, P.den, FX);
   await eventually(() => markBoxes(p2), (x) => x.length === 3 && x.every((y) => y.w > 0), 4000);
-  const den = await ringOk(p2, [P.plan, P.nakup], '(3) Den d1');
+  const den = await ringOk(p2, core2, [P.plan, P.nakup], '(3) Den d1');
   await ringIsR257(p2, core2, { rx: 0, ry: den.ry }, '(3) Den d1');
   // (5) A second page load gives the same positions.
   const p3 = await browser.newPage();
@@ -484,7 +495,7 @@ test('fr_grp_03_ac10_highlight_in_the_accent_rest_at_a_quarter', async ({ page }
   await clickEmpty(page);
   const c = await eventually(() => highlightState(page), (x) => x.edges.every((e) => e.highlighted === null && e.dimmed === null), 1500);
   assert.deepEqual([...c.nodes.filter((n) => n.dimmed !== null), ...c.edges.filter((e) => e.highlighted !== null || e.dimmed !== null)].length, 0, '(2) a click on empty canvas clears it');
-  assert.deepEqual(c.edges.filter((e) => e.strokeOpacity !== (e.tier === 'spoke' ? 0.5 : 0.22)).map(epk), [], '(2) tier opacities again');
+  assert.deepEqual(c.edges.filter((e) => e.strokeOpacity !== (e.tier === 'spoke' ? 0.3 : 0.2)).map(epk), [], '(2) tier opacities again (above 14 nodes 0.3 and 0.2, D-3428)');
   // (5) Focus Jana by the arrows (nothing selected).
   await nodeOf(page, P.jana).first().evaluate((e) => { const t = (e.getAttribute('tabindex') !== null ? e : e.querySelector('[tabindex]')) as SVGElement | null; (t ?? (e as SVGElement)).focus(); });
   const j = await eventually(() => highlightState(page), (x) => x.edges.some((e) => e.highlighted === 'true'), 1500);
@@ -562,7 +573,7 @@ test('fr_lnk_12_ac22_hover_ring_on_tiles_and_dots', async ({ page, browser }) =>
   await pointAt(p2, P.rozpocet);
   await p2.clock.runFor(50);
   const d = await (await must(hoverRing(p2), 'the ring at depth 2')).evaluate((r) => { const b = (r as SVGGraphicsElement).getBBox(); return { tag: r.tagName.toLowerCase(), w: b.width }; });
-  assert.deepEqual([d.tag, near(d.w, 24, 0.5)], ['circle', true], 'a circle 5 px outside the 14 px dot');
+  assert.deepEqual([d.tag, near(d.w, dotOf(P.rozpocet) + 10, 0.1)], ['circle', true], `a circle 5 px outside Rozpočet's ${dotOf(P.rozpocet).toFixed(1)} px dot (D-3434; got ${d.w})`);
   await p2.close();
 });
 

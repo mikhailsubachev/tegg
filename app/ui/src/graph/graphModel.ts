@@ -4,12 +4,11 @@
 // `marks.ts` (R242); the label rules are `labels.ts`'s (R243).
 import { t } from '../i18n/catalog';
 import { fmt } from './viewState';
-import { markMode, markSize, shapeOf, type MarkMode, type Shape } from './marks';
-import { LARGE_FROM } from './room';
+import { dotSize, markMode, markSize, shapeOf, type MarkMode, type Shape } from './marks';
 import type { EdgeKindDto, GraphEdgeDto, GraphNodeDto, GraphResultDto, GraphWayDto, NodeIdDto } from './types';
 
-/** Slice GT (R263): a drawing above LARGE_FROM nodes and one below never keep each other's places, as tiles and dots. */
-export const layoutMode = (m: GraphModel): string => `${m.nodes[0]?.mode ?? 'tile'}${m.nodes.length > LARGE_FROM ? ' large' : ''}`;
+/** CP-3 (D-2882): a drawing in tiles and one in dots never keep each other's places. */
+export const layoutMode = (m: GraphModel): string => m.nodes[0]?.mode ?? 'tile';
 
 /** Slice GT (R262, D-3141): every view asks `graph_neighbourhood` for at most this many objects. */
 export const GRAPH_DRAWN_MAX = 1000;
@@ -47,13 +46,15 @@ export function nodeKey(node: GraphNodeDto): NodeKey {
 export function sizeStep(degree: number): 'small' | 'medium' | 'large' {
   return degree >= 20 ? 'large' : degree >= 5 ? 'medium' : 'small';
 }
+/** R279 (D-3428, D-3434): above 14 nodes a dot grows smoothly with its vault-wide links; tiles keep the three steps. */
+const nodeSize = (step: SizeStep, mode: MarkMode, degree: number) => (mode === 'tile' || step === 'centre' ? markSize(step, mode) : step === 'default' ? dotSize(0) : dotSize(degree));
 /** R242 (D-2851): the same sizes in the full view and the panel; `scale` stays in the signature (§19.4.1). */
 export function buildModel(result: GraphResultDto, opts: { sizeByLinks: boolean; scale?: 'full' | 'panel' }): GraphModel {
   const mode = markMode(result.nodes.length);
   const nodes = result.nodes.map((node): ModelNode => {
     const centre = node.depth === 0;
     const step: SizeStep = centre ? 'centre' : opts.sizeByLinks ? sizeStep(node.degree) : 'default';
-    return { key: nodeKey(node), sortKey: sortKey(node.id), node, centre, step, size: markSize(step, mode), shape: shapeOf(node, mode), mode };
+    return { key: nodeKey(node), sortKey: sortKey(node.id), node, centre, step, size: nodeSize(step, mode, node.degree), shape: shapeOf(node, mode), mode };
   });
   return { centre: nodes.find((n) => n.centre)?.key ?? null, nodes, edges: result.edges };
 }

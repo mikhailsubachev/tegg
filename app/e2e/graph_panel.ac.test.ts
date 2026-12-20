@@ -136,7 +136,7 @@ test('fr_nav_05_ac3_graph_tab_remembered', { timeout: 300_000 }, async () => {
   try {
     const before = tree(c.vault);
     let d = await launchOn(c, noteRoute(PLAN));
-    await (await need(d, 'Graph', 5000)).click();
+    await (await needInGroup(d, 'Context panel', 'Graph', 5000)).click(); // D-3446: the panel's tab, not the sidebar's Graph
     assert.ok(await textShown(d, '10 objects · click a node to preview', 3000), 'the Graph tab shows Plán\'s graph');
     assert.ok(await waitFor(() => uiStateOf(c.sup)?.rightPanel?.tab === 'graph', 3000), 'rightPanel.tab: graph stored');
     await (await need(d, 'More depth', 5000)).click(); // D-2941: depth 2 by the toolbar's stepper

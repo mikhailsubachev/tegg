@@ -10,15 +10,17 @@
 // paint is at most 100 %, D-3027), so `Zoom in` / `Zoom out` are checked as × 1.25 / ÷ 1.25; the zoom levels of
 // FR-GRP-03 AC-12 (50 %, 100 %, 250 %) are three `Zoom out` taps, the first paint and four `Zoom in` taps; "20 px
 // straight below Graf's mark" takes the first of below, above, left, right where no other mark is within 24 px; the
-// layout comparison of AC-64 calls `layout` and `buildModel` of app/ui/src/graph/ in Node with the result the fake
-// core answered and the canvas size of `graphCamera()`.
+// layout comparison of AC-64 runs the app's `buildModel` and layout in the page (D-3445; AC-Test-Change approved by the
+// owner) with the result the fake core answered and the canvas size of `graphCamera()`.
 // Written from the ACs and the contract only (D-61).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { assertZeroWrites, controls, fileStateOf, isChromium, FRAME, SMALL, systemBack, type PhoneHandle } from './phone-helpers';
-import { closestGap, markBoxes } from './graph-helpers';
+import { closestGap, lastGraphResult, markBoxes } from './graph-helpers';
+import { drawnRing } from '../test/graph-ring-order';
+import { movedNodes, sharedLayout } from './graph-clusters-helpers';
 import {
-  banner, callCount, callIndex, camera, canvasBox, centreOf, doubleTap, drag, emptyPage, emptyPoint, eventually, filtersButton, filtersSheet,
+  banner, callCount, callIndex, camera, canvasBox, centreOf, compareLayout, doubleTap, drag, emptyPage, emptyPoint, eventually, filtersButton, filtersSheet,
   layoutPositions, markRect, markRects, must, nfc, nodeKeys, openPhoneGraph, P, HUB, pinchAt, pressAt, presetButton, previewSheet, routeIs,
   rx, selection, sheetShows, sleep, startPhoneGraph, tapAt, tapGraph, tapNode, twoFingerTap, uiStateWrites, waitNodes, zoomButton, zoomGroup, graphRoute,
   main, type ScreenRect,
@@ -170,52 +172,22 @@ test('fr_grp_01_ac63_pan_and_zoom_by_touch', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-64
 
-type Mod = Record<string, any>;
-async function loadNode(rel: string): Promise<Mod | null> {
-  const path = new URL(rel, import.meta.url).href;
-  try { return (await import(/* @vite-ignore */ path)) as Mod; } catch { return null; }
-}
-/** D-2937 BP-18: px of difference allowed between the page's layout and Node's (the label measure). */
-const LABEL_TOL = 12;
-async function compareLayout(page: Page, core: PhoneHandle, what: string) {
-  const res = [...(await core.calls())].reverse().find((c) => c.cmd === 'graph_neighbourhood' && c.ok)?.result as any;
-  assert.ok(res && Array.isArray(res.nodes), `${what}: the fake core's graph result`);
-  const cam = await camera(page);
-  assert.ok(cam && cam.width && cam.height, `${what}: graphCamera() gives the canvas size`);
-  const lay = await loadNode('../ui/src/graph/layout.ts');
-  const gm = await loadNode('../ui/src/graph/graphModel.ts');
-  assert.ok(lay && gm, 'app/ui/src/graph/layout.ts and graphModel.ts load in Node');
-  const size = { width: cam!.width!, height: cam!.height! };
-  // D-3036 BP-2 (AC-Test-Change, approved by the owner): layout()'s keys are the model's node keys; map them to the
-  // node keys the page reads (path, or tag:<key>).
-  const model = gm!.buildModel(res, { sizeByLinks: true, scale: 'full' });
-  const keyByModel = new Map<string, string>(model.nodes.map((n: any) => [n.key, n.node.tagKey ? `tag:${n.node.tagKey}` : n.node.path]));
-  const want = new Map([...(lay!.layout(model, size) as Map<string, Pt>)].map(([k, v]) => [keyByModel.get(k) ?? k, v]));
-  const got = await layoutPositions(page);
-  const keyOf = (k: string) => (k.startsWith('tag:') ? k : nfc(k));
-  // D-2938 BP-18: the layout's settle compounds the label-measure difference with depth, so the centre and depth 1
-  // are compared within LABEL_TOL px and depth 2 and deeper by structure only (drawn, the same keys).
-  const depthOf = new Map<string, number>(model.nodes.map((n: any) => [keyByModel.get(n.key) ?? n.key, n.node.depth ?? 0]));
-  const off: string[] = [];
-  for (const [k, p] of want) {
-    const g = got[keyOf(k)] ?? got[nfc(k)];
-    if ((depthOf.get(k) ?? 0) >= 2) { if (!g) off.push(`${k}: not drawn`); continue; }
-    // D-2937 BP-18: the page measures labels with the canvas's font and Node with 0.55 em (v1-graph §20.4.1), and GP's
-    // layout spaces nodes by their labels, so the two layouts differ by the label measure: a tolerance of LABEL_TOL px.
-    if (!g || Math.abs(g.x - (p.x - size.width / 2)) > LABEL_TOL || Math.abs(g.y - (p.y - size.height / 2)) > LABEL_TOL) off.push(`${k}: ${JSON.stringify(g)} vs ${JSON.stringify({ x: p.x - size.width / 2, y: p.y - size.height / 2 })}`);
-  }
-  assert.equal(Object.keys(got).length, want.size, `${what}: every node is drawn`);
-  assert.deepEqual(off.slice(0, 5), [], `${what}: the node positions equal layout(buildModel(result), size) (depth ≤ 1 ± ${LABEL_TOL} px, the label measure; deeper by structure)`);
-}
-
 test('fr_grp_01_ac64_mac_layout_at_phone_size', async ({ browser }) => {
   test.setTimeout(120_000);
+  // Slice GC (D-3430; AC-Test-Change approved by the owner): above 14 nodes the positions are the one shared layout's.
   for (const [path, depth, n, hub] of [[P.plan, 1, 10, false], [P.plan, 2, 21, false], [HUB.rozcestnik, 2, 161, true]] as const) {
     const page = await browser.newPage();
     const core = await openPhoneGraph(page, path, { hub, graph: depth === 2 ? { depth: 2 } : undefined });
     await waitNodes(page, n, 8000);
     await sleep(300);
-    await compareLayout(page, core, `${path} d${depth}`);
+    if (n <= 14) await compareLayout(page, core, `${path} d${depth}`);
+    else {
+      const size = (await camera(page))!;
+      assert.ok(size.width && size.height, 'graphCamera() gives the canvas size');
+      const want = await sharedLayout(page, await lastGraphResult(core as never), { width: size.width!, height: size.height! });
+      assert.deepEqual([want.error, Object.keys(want.final).length], [null, n], `${path} d${depth}: the shared layout runs in the page`);
+      assert.deepEqual(movedNodes(want.final, await layoutPositions(page), 0.01), [], `${path} d${depth}: every node where the shared layout puts it (± 0.01 px)`);
+    }
     // the first paint: every mark inside the canvas with 24 px, at most 100 %
     const cam = (await camera(page))!;
     assert.ok(cam.zoom <= 1 + 1e-9, `${path} d${depth}: the first paint is at most 100 % (${cam.zoom})`);
@@ -225,15 +197,12 @@ test('fr_grp_01_ac64_mac_layout_at_phone_size', async ({ browser }) => {
     const gap = closestGap(await markBoxes(page, canvasBox(page)));
     assert.ok(gap.gap >= 2 - 0.01, `${path} d${depth}: no two marks closer than 2 px (${gap.gap} ${gap.pair})`);
     if (path === P.plan && depth === 1) {
-      // R245: the 9 neighbours on the ring in R121's order, Rozpočet at the top, clockwise
+      // R245: the 9 neighbours on the ring
       const pos = await layoutPositions(page);
       const order = (await nodeKeys(page)).filter((k) => k !== nfc(P.plan));
       assert.equal(order[0], nfc(P.rozpocet), 'Rozpočet is first in R121 order');
-      const c = pos[nfc(P.plan)];
-      const ang = order.map((k) => (Math.atan2(pos[k].y - c.y, pos[k].x - c.x) * 180) / Math.PI);
-      assert.ok(Math.abs(ang[0] + 90) <= 1, `Rozpočet sits at the top (${ang[0].toFixed(1)}°)`);
-      const steps = ang.map((a, i) => (i === 0 ? 0 : ((a - ang[i - 1]) % 360 + 360) % 360));
-      assert.ok(steps.slice(1).every((s) => s > 0 && s < 90), `the ring runs clockwise in R121's order: ${steps.map((s) => s.toFixed(0)).join(', ')}`);
+      // D-3445 (AC-Test-Change approved by the owner): that order, or one with fewer crossings
+      assert.deepEqual(drawnRing('Plán d1', await lastGraphResult(core as never), pos, order).problems, [], 'the order of the ring (D-3444)');
       // two page loads give the same positions
       const again = await browser.newPage();
       await openPhoneGraph(again, P.plan);

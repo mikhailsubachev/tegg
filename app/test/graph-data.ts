@@ -84,10 +84,9 @@ export function hubLike(): GraphResultDto {
 
 // ------------------------------------------------------------------------------------------------ slice GL
 // Slice GL (docs/acceptance/graph.md part six; docs/contracts/v1-graph.md §21.7): the overlay
-// tests/fixtures/vaults/graph-hubs (without its README and its `expected/` folder, which holds the golden file, not a
-// vault file) and the README's runtime sets Souhvězdí and Přístav, byte for byte. Never committed as files.
+// tests/fixtures/vaults/graph-hubs (without its README) and the README's runtime sets Souhvězdí and Přístav, byte for byte. Never committed as files.
 
-/** The overlay `graph-hubs/` as NFC paths → text (the README and `expected/` left out). */
+/** The overlay `graph-hubs/` as NFC paths → text (the README left out). */
 export function hubsFiles(): Record<string, string> {
   const files: Record<string, string> = {};
   const root = join(FX, 'graph-hubs');
@@ -95,7 +94,7 @@ export function hubsFiles(): Record<string, string> {
     for (const name of readdirSync(d)) {
       const p = join(d, name);
       const rel = relative(root, p).normalize('NFC');
-      if (rel === 'README.md' || rel === 'expected' || rel.startsWith('expected/')) continue;
+      if (rel === 'README.md') continue;
       if (statSync(p).isDirectory()) { walk(p); continue; }
       files[rel] = readFileSync(p, 'utf8');
     }

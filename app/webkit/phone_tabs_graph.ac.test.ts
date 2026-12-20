@@ -4,15 +4,15 @@
 //   AC-84 (states and live updates);
 // - FR-GRP-03 AC-15 (a tap selects; only `Open` opens).
 // Contract docs/contracts/android-note-tabs.md §9 (the Graph tab), android-graph.md §8.3, §14.1 (camera hooks).
-// Red-test readings (reported): AC-81's layout comparison is android-graph.md FR-GRP-01 AC-64's (phone_graph_touch
-// `compareLayout`: `layout(buildModel(result), size)` of app/ui/src/graph/ in Node, the canvas size from `graphCamera()`,
-// the centre and depth 1 within LABEL_TOL px, deeper nodes by structure); no position or ring shape is fixed here.
+// Red-test readings (reported): AC-81's layout comparison is android-graph.md FR-GRP-01 AC-64's
+// (phone-graph-helpers `compareLayout`: the app's layout run in the page, the canvas size from `graphCamera()`, ± 0.01 px;
+// D-3445, AC-Test-Change approved by the owner); no position or ring shape is fixed here.
 // Written from the ACs and the contract only (D-61).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { assertZeroWrites, bottomBar, fileStateOf, isChromium, rect, FRAME, SMALL, type PhoneHandle } from './phone-helpers';
 import {
-  camera, centreOf, doubleTap, drag, emptyPoint, eventually, filtersButton, filtersSheet, firstCamera, graphReqs, layoutPositions, markRect, markRects, must, nfc,
+  camera, centreOf, compareLayout, doubleTap, drag, emptyPoint, eventually, filtersButton, filtersSheet, firstCamera, graphReqs, layoutPositions, markRect, markRects, must, nfc,
   nodeKeys, pinchAt, pressAt, previewSheet, rx, sameCamera, selection, sheetButton, sleep, storedFull, tapNode, twoFingerTap, typeBox, uiStateWrites, waitNodes,
   HUB, sheetDepth, depthIn,
 } from './phone-graph-helpers';
@@ -23,7 +23,6 @@ import {
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
-type Pt = { x: number; y: number };
 const VAULT = FIXTURES.graph.path;
 const subtitleText = (page: Page) => tabSubtitle(page).first().innerText().then((t) => t.replace(/\s+/g, ' ').trim()).catch(() => '');
 const pressed = (page: Page) => graphControls(page).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-pressed')));
@@ -38,38 +37,12 @@ async function showGraph(page: Page, n?: number) {
   if (n !== undefined) await waitNodes(page, n, 6000);
 }
 
-type Mod = Record<string, any>;
-async function loadNode(rel: string): Promise<Mod | null> {
-  const path = new URL(rel, import.meta.url).href;
-  try { return (await import(/* @vite-ignore */ path)) as Mod; } catch { return null; }
-}
-const LABEL_TOL = 12;
-/** android-graph.md FR-GRP-01 AC-64's comparison (phone_graph_touch `compareLayout`), at the tab canvas's size. */
-async function compareLayout(page: Page, core: PhoneHandle, what: string) {
-  const res = [...(await core.calls())].reverse().find((c) => c.cmd === 'graph_neighbourhood' && c.ok)?.result as any;
-  assert.ok(res && Array.isArray(res.nodes), `${what}: the fake core's graph result`);
+/** The layout comparison at the tab canvas's size. */
+async function compareTabLayout(page: Page, core: PhoneHandle, what: string) {
   const cam = await camera(page);
-  assert.ok(cam && cam.width && cam.height, `${what}: graphCamera() gives the canvas size`);
   const box = await rect(tabCanvas(page));
-  assert.ok(box && Math.abs(box.width - cam!.width!) <= 1 && Math.abs(box.height - cam!.height!) <= 1, `${what}: the camera's size is the tab canvas's`);
-  const lay = await loadNode('../ui/src/graph/layout.ts');
-  const gm = await loadNode('../ui/src/graph/graphModel.ts');
-  assert.ok(lay && gm, 'app/ui/src/graph/layout.ts and graphModel.ts load in Node');
-  const size = { width: cam!.width!, height: cam!.height! };
-  const model = gm!.buildModel(res, { sizeByLinks: true, scale: 'full' });
-  const keyByModel = new Map<string, string>(model.nodes.map((n: any) => [n.key, n.node.tagKey ? `tag:${n.node.tagKey}` : n.node.path]));
-  const want = new Map([...(lay!.layout(model, size) as Map<string, Pt>)].map(([k, v]) => [keyByModel.get(k) ?? k, v]));
-  const got = await layoutPositions(page);
-  const keyOf = (k: string) => (k.startsWith('tag:') ? k : nfc(k));
-  const depthOf = new Map<string, number>(model.nodes.map((n: any) => [keyByModel.get(n.key) ?? n.key, n.node.depth ?? 0]));
-  const off: string[] = [];
-  for (const [k, p] of want) {
-    const g = got[keyOf(k)] ?? got[nfc(k)];
-    if ((depthOf.get(k) ?? 0) >= 2) { if (!g) off.push(`${k}: not drawn`); continue; }
-    if (!g || Math.abs(g.x - (p.x - size.width / 2)) > LABEL_TOL || Math.abs(g.y - (p.y - size.height / 2)) > LABEL_TOL) off.push(`${k}: ${JSON.stringify(g)} vs ${JSON.stringify({ x: p.x - size.width / 2, y: p.y - size.height / 2 })}`);
-  }
-  assert.equal(Object.keys(got).length, want.size, `${what}: every node is drawn`);
-  assert.deepEqual(off.slice(0, 5), [], `${what}: the node positions equal layout(buildModel(result), tab canvas size)`);
+  assert.ok(box && cam?.width && cam.height && Math.abs(box.width - cam.width) <= 1 && Math.abs(box.height - cam.height) <= 1, `${what}: the camera's size is the tab canvas's`);
+  await compareLayout(page, core, what);
 }
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-81
@@ -98,7 +71,7 @@ test('fr_grp_01_ac81_graph_tab_fills_the_page', async ({ browser, browserName })
     assert.ok(Math.abs(cv!.width - size.width) <= 1, `${how}: its width the viewport's`);
     const sc = await panelOf(page, 'graph').first().evaluate((p) => p.scrollHeight - p.clientHeight);
     assert.ok(sc <= 1, `${how}: the page doesn't scroll`);
-    await compareLayout(page, core, how);
+    await compareTabLayout(page, core, how);
     for (const name of ['Zoom in', 'Zoom out', 'Fit to screen', 'Filters', 'Recenter']) assert.equal(await panelOf(page, 'graph').getByRole('button', { name: rx(name) }).count(), 0, `${how}: no ${name}`);
     assert.equal(await page.locator('[data-graph-banner]').count(), 0, `${how}: no banner`);
     assert.equal(await page.getByRole('dialog', { name: rx('Depth and filters') }).count() + await page.getByRole('button', { name: /^⟦?Preset/ }).count(), 0, `${how}: no Depth and filters sheet, no preset control`);

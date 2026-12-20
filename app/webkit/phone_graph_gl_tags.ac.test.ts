@@ -12,6 +12,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { colourLeaks } from './read-helpers';
 import { r270Check } from './graph-labels-helpers';
+import { dotOf, sharedLayout } from './graph-clusters-helpers';
 import { FRAME, SMALL } from './phone-helpers';
 import { graphLabels, lastGraphResult, layoutInPage, tagLabel, tagMark, tokenColour, type FakeCoreHandle } from './graph-helpers';
 import {
@@ -79,12 +80,13 @@ for (const size of [FRAME, SMALL]) {
     bad.push(...(await layoutProblems(page, core, `${tag} d1`)));
     await page.close();
 
-    // (1) Depth 2: 10 px dots in the colours of AC-9 (2), no icon.
+    // (1) Depth 2: dots in the colours of AC-9 (2), no icon; slice GC (D-3434; AC-Test-Change approved by the owner):
+    // their sizes follow their links.
     page = await browser.newPage();
     core = await openAt(page, size, 2, 21);
     for (const k of D2_TAGS) {
       const m = await tagMark(page, k, canvasBox(page)), w = await want(page, COLOUR[k]);
-      if (m?.element !== 'circle' || !near(m.w, 10, 0.5) || m.fill !== w.mark || m.icons.length !== 0) bad.push(`(1) d2 #${k}: a 10 px dot in ${COLOUR[k] ?? 'neutral'} without an icon (${JSON.stringify(m && { el: m.element, w: m.w, fill: m.fill, icons: m.icons.length })})`);
+      if (m?.element !== 'circle' || !near(m.w, dotOf(`tag:${k}`), 0.1) || m.fill !== w.mark || m.icons.length !== 0) bad.push(`(1) d2 #${k}: a ${dotOf(`tag:${k}`).toFixed(1)} px dot in ${COLOUR[k] ?? 'neutral'} without an icon (${JSON.stringify(m && { el: m.element, w: m.w, fill: m.fill, icons: m.icons.length })})`);
     }
     // (2) Ranks: Rozpočet selected at depth 2: Zápis 3, `#účty` 4, Jana 5, Výdaje 6, `#finance` 7; invariants hold.
     await tapNode(page, P.rozpocet);
@@ -102,16 +104,18 @@ for (const size of [FRAME, SMALL]) {
   });
 }
 
-/** (4) No `.graph-pill`; the drawn positions are `layoutWithInfo`'s for the canvas size (± 0.01). */
+/** (4) No `.graph-pill`; AC-80's positions (± 0.01): `layoutWithInfo`'s for the canvas size up to 14 nodes, the shared
+ *  layout's above (slice GC, D-3430, as AC-80; AC-Test-Change approved by the owner). */
 async function layoutProblems(page: Page, core: GraphPhoneHandle, what: string): Promise<string[]> {
   const bad: string[] = [];
   const pills = await canvasBox(page).locator('.graph-pill, .graph-pill-text, [data-shape="pill"]').count();
   if (pills) bad.push(`(4) ${what}: no canvas element has the class graph-pill (${pills})`);
   const cam = await camera(page);
   if (!cam?.width || !cam?.height) return [...bad, `(4) ${what}: graphCamera() gives the canvas size`];
-  const lay = await layoutInPage(page, await lastGraphResult(core as unknown as FakeCoreHandle), { width: cam.width, height: cam.height }, 'full');
-  if (lay.error) return [...bad, `(4) ${what}: layoutWithInfo in the page (${lay.error})`];
+  const result = await lastGraphResult(core as unknown as FakeCoreHandle), size = { width: cam.width, height: cam.height };
   const pos = await layoutPositions(page);
+  const lay = Object.keys(pos).length <= 14 ? await layoutInPage(page, result, size, 'full') : await sharedLayout(page, result, size).then((s) => ({ positions: s.final, error: s.error }));
+  if (lay.error || !Object.keys(lay.positions).length) return [...bad, `(4) ${what}: the layout in the page (${lay.error})`];
   const off = Object.keys(lay.positions).filter((k) => !pos[k] || Math.abs(pos[k].x - lay.positions[k].x) > 0.01 || Math.abs(pos[k].y - lay.positions[k].y) > 0.01);
   if (off.length) bad.push(`(4) ${what}: positions equal layout() (± 0.01; off ${off.slice(0, 3).join(', ')})`);
   return bad;

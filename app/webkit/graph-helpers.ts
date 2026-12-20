@@ -237,7 +237,15 @@ export async function drawnKeys(page: Page, at?: Scope): Promise<string[]> {
 }
 /** Waits until `n` nodes are drawn; returns the keys. */
 export async function waitDrawn(page: Page, n: number, ms = 3000, at?: Scope): Promise<string[]> {
-  return eventually(() => drawnKeys(page, at), (k) => k.length === n, ms);
+  const keys = await eventually(() => drawnKeys(page, at), (k) => k.length === n, ms);
+  if (keys.length === n) await waitFinal(page, at);
+  return keys;
+}
+/** Slice GC (D-3425, D-3437; contract §27.5): the final picture, whose nodes rest; at once where the graph has no quick
+ *  picture, or where the test holds the final one back. */
+export async function waitFinal(page: Page, at?: Scope, ms = 15_000): Promise<void> {
+  if (await page.evaluate(() => '__TEGG_TEST_HOLD_FINAL__' in window)) return;
+  assert.equal(await eventually(() => within(page, at).locator('[data-graph-state="quick"]').count(), (c) => c === 0, ms), 0, `the final picture comes within ${ms} ms`);
 }
 export type DrawnEdge = { pair: string; a: string; b: string; kinds: string[]; style: string | null };
 /** Every drawn edge, its ends as written in `data-a` / `data-b` (sorted into a pair key `a|b`). */
@@ -255,6 +263,7 @@ export function pairOf(edgesNow: DrawnEdge[], x: string, y: string): DrawnEdge |
 }
 /** Centres of the drawn nodes' marks (the tile or the dot), in page pixels. */
 export async function positions(page: Page, at?: Scope): Promise<Record<string, { x: number; y: number }>> {
+  await waitFinal(page, at);
   return within(page, at).evaluate((m) => {
     const out: Record<string, { x: number; y: number }> = {};
     for (const e of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {
@@ -276,6 +285,7 @@ export function samePlaces(a: Record<string, { x: number; y: number }>, b: Recor
 }
 /** Clicks (or double-clicks) a node at its shape's centre. */
 export async function clickNode(page: Page, k: string, how: { double?: boolean; meta?: boolean } = {}, at?: Scope) {
+  await waitFinal(page, at);
   const el = await must(nodeOf(page, k, at), `node ${k}`);
   const shape = el.locator('circle, rect, ellipse').first();
   const box = await ((await shape.count()) ? shape : el).boundingBox();
@@ -526,6 +536,7 @@ export async function closeCovering(page: Page, k: string, at?: Scope): Promise<
   return true;
 }
 export async function pointAt(page: Page, k: string) {
+  await waitFinal(page);
   const el = await must(nodeOf(page, k), `node ${k}`);
   const shape = el.locator('circle, rect, ellipse').first();
   const box = await ((await shape.count()) ? shape : el).boundingBox();
@@ -544,6 +555,8 @@ export async function ringAnimations(page: Page): Promise<number[]> {
 }
 /** Pauses an installed clock 1 s ahead (as slice P's hover tests), so `runFor` alone advances it. */
 export async function pauseClock(page: Page) {
+  // slice GC: a stopped clock would hold the final picture back
+  await eventually(() => within(page).locator('[data-graph-state="settled"]').count(), (c) => c > 0, 8000);
   const t = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(new Date(t + 1000));
 }
@@ -572,6 +585,7 @@ export async function paletteEntry(page: Page, title: string): Promise<{ listed:
 export type MarkBox = { k: string; shape: string | null; step: string | null; mode: string | null; w: number; h: number; cx: number; cy: number; scale: number; icon: boolean; centreRing: boolean };
 /** Every drawn node's `[data-node-mark]`: its shape, size step, layout-unit size (`getBBox()`), centre (layout units) and icon. */
 export async function markBoxes(page: Page, at?: Scope): Promise<MarkBox[]> {
+  await waitFinal(page, at);
   return within(page, at).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]).map((g) => {
     const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
     const mark = g.querySelector('[data-node-mark]') as SVGGraphicsElement | null;
@@ -683,7 +697,7 @@ export function writeCutNotes(files: Record<string, string>, o: { nfd?: boolean 
 
 // ------------------------------------------------------------------------------------------------ slice GP
 // Slice GP (docs/acceptance/graph.md part five R252…R256; docs/contracts/v1-graph.md §20.9): the canvas box, the camera
-// (`svg[data-zoom]`), the laid-out size (`svg[data-layout-size]`), the fill on screen, the layout positions and the
+// (`svg[data-zoom]`), the laid-out size (`svg[data-layout-size]`), the layout positions and the
 // runtime set Třicítka. No AC assertions here except `must`-based lookups (TS-I1).
 
 /** The canvas's box `[data-graph-canvas]` (full view `.graph-canvas`, panel `.graph-panel-canvas`). */
@@ -692,6 +706,7 @@ export const canvasBox = (page: Page, at?: Scope) => within(page, at).locator('[
 export const canvasSvg = (page: Page, at?: Scope) => within(page, at).locator('svg[role="group"]');
 /** The camera's zoom (`svg[data-zoom]`), or NaN when the attribute is missing. */
 export async function zoomOf(page: Page, at?: Scope): Promise<number> {
+  await waitFinal(page, at);
   if (!(await seen(canvasSvg(page, at), 1500))) return NaN;
   const z = await canvasSvg(page, at).first().getAttribute('data-zoom').catch(() => null);
   return z === null ? NaN : Number(z);
@@ -710,31 +725,9 @@ export async function canvasRect(page: Page, at?: Scope): Promise<ScreenBox | nu
   const b = await canvasBox(page, at).first().boundingBox();
   return b ? { l: b.x, t: b.y, r: b.x + b.width, b: b.y + b.height } : null;
 }
-export type Fill = { width: number; height: number; inside: boolean; canvas: ScreenBox | null; union: ScreenBox | null; outside: string[] };
-/** R254's measure on screen: the union of every `[data-node-mark]` box and every shown `[data-graph-label]` box, as
- *  fractions of the canvas's width and height, and whether it lies inside the canvas less `margin` (± 0.5 px). A hidden
- *  label's box does not count; there is no `laid` mode (slice GS: R276, D-3401; v1-graph.md §26.2; D-3378 reversed). */
-export async function fillOnScreen(page: Page, margin: number, at?: Scope): Promise<Fill> {
-  const canvasR = await canvasRect(page, at);
-  const boxes = await within(page, at).evaluate((m) => {
-    const out: { k: string; l: number; t: number; r: number; b: number }[] = [];
-    for (const g of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {
-      const k = (g.getAttribute('data-path') ?? `tag:${g.getAttribute('data-tag-key') ?? ''}`).normalize('NFC');
-      const mark = g.querySelector('[data-node-mark]');
-      if (mark) { const r = mark.getBoundingClientRect(); out.push({ k, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
-      const lab = g.querySelector('[data-graph-label][data-label-shown="true"]');
-      if (lab) { const t = (lab.querySelector('text') ?? lab) as Element; const r = t.getBoundingClientRect(); if (r.width > 0) out.push({ k: `${k} (label)`, l: r.left, t: r.top, r: r.right, b: r.bottom }); }
-    }
-    return out;
-  }).catch(() => []);
-  if (!canvasR || !boxes.length) return { width: 0, height: 0, inside: false, canvas: canvasR, union: null, outside: [] };
-  const u = { l: Math.min(...boxes.map((b) => b.l)), t: Math.min(...boxes.map((b) => b.t)), r: Math.max(...boxes.map((b) => b.r)), b: Math.max(...boxes.map((b) => b.b)) };
-  const W = canvasR.r - canvasR.l, H = canvasR.b - canvasR.t;
-  const outside = boxes.filter((b) => b.l < canvasR.l + margin - 0.5 || b.t < canvasR.t + margin - 0.5 || b.r > canvasR.r - margin + 0.5 || b.b > canvasR.b - margin + 0.5).map((b) => b.k);
-  return { width: (u.r - u.l) / W, height: (u.b - u.t) / H, inside: outside.length === 0, canvas: canvasR, union: u, outside };
-}
 /** Layout units of every drawn node: its `g[data-graph-node]`'s `translate(x y)` (centre at (0, 0), §20.9). */
 export async function layoutPoints(page: Page, at?: Scope): Promise<Record<string, { x: number; y: number }>> {
+  await waitFinal(page, at);
   return within(page, at).evaluate((m) => {
     const out: Record<string, { x: number; y: number }> = {};
     for (const g of [...m.querySelectorAll('[data-graph-node]')] as SVGGraphicsElement[]) {

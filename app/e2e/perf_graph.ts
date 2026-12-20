@@ -1,9 +1,7 @@
-// NFR-PERF-11 AC-1 benchmark (docs/acceptance/graph.md; D-912, D-986; docs/contracts/v1-graph.md §6 marks): on the
-// reference vault (tools/gen-vault --seed 1 --small-images), the full view around the object with the most links, and
-// for each run a depth click 1 → 2: the time from `graph-request` (the depth-2 request is sent) to `graph-ready` (nodes
-// and edges painted with the layout at rest). One launch of the release test build with TEGG_TEST=1, TEGG_PERF_LOG and a
-// temporary Application Support; the depth buttons are clicked through Appium. Synthetic data only (D-62). Used by
-// nfr_perf_11_graph.ac.test.ts; no assertions about the AC outcome here.
+// Helpers of the graph's real-app benchmarks (NFR-PERF-11; docs/contracts/v1-graph.md §6, §27.5 marks): the reference
+// vault (tools/gen-vault --seed 1 --small-images), the choice of a centre from its files, and the times from
+// `graph-request` (the request is sent) to `graph-ready` (the quick picture, or the only one up to 14 nodes) and to
+// `graph-settled` (the final one; slice GC, D-3437). Synthetic data only (D-62); no assertions about an AC outcome here.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { EXE, generateVault, p95, readMarks } from './perf_open_note.ts';
@@ -29,36 +27,22 @@ function notes(vault: string): { path: string; title: string; text: string }[] {
   return out;
 }
 
-/** The note with the most wikilink references to and from it (an estimate of the highest vault-wide degree, by text;
- *  red-test point AP-860: the test build could report the real one). */
-export function mostLinked(vault: string): string {
-  const all = notes(vault);
-  const byTitle = new Map(all.map((n) => [n.title, n.path]));
-  const deg = new Map<string, Set<string>>();
-  const add = (a: string, b: string) => { if (a !== b) { (deg.get(a) ?? deg.set(a, new Set()).get(a)!).add(b); (deg.get(b) ?? deg.set(b, new Set()).get(b)!).add(a); } };
-  for (const n of all) {
-    for (const m of n.text.matchAll(/!?\[\[([^\]|#^]+)/g)) {
-      const to = byTitle.get(m[1].trim().normalize('NFC'));
-      if (to) add(n.path, to);
-    }
-  }
-  return [...deg.entries()].sort((a, b) => b[1].size - a[1].size || (a[0] < b[0] ? -1 : 1))[0]?.[0] ?? all[0].path;
-}
-
-/** `graph-request` → `graph-ready` of the last request in a perf log, in ms (null until both are there). */
-export function lastRequestToReady(log: string, from = 0): number | null {
+/** `graph-request` → `mark` of the last request in a perf log, in ms (null until both are there). */
+function lastRequestTo(mark: 'graph-ready' | 'graph-settled', log: string, from: number): number | null {
   const m = readMarks(log).slice(from);
   const req = [...m].reverse().find((x) => x.mark === 'graph-request');
   if (!req) return null;
-  const ready = m.find((x) => x.mark === 'graph-ready' && x.ms >= req.ms);
-  return ready ? ready.ms - req.ms : null;
+  const end = m.find((x) => x.mark === mark && x.ms >= req.ms);
+  return end ? end.ms - req.ms : null;
 }
+export const lastRequestToReady = (log: string, from = 0) => lastRequestTo('graph-ready', log, from);
+export const lastRequestToSettled = (log: string, from = 0) => lastRequestTo('graph-settled', log, from);
 
-// ------------------------------------------------------------------------------------------------ slice G2 (NFR-PERF-11 AC-3)
+// ------------------------------------------------------------------------------------------------ the centre of a benchmark
 
 /** The vault's graph estimated from the files' text (wikilinks and embeds by title, `tags:` and inline `#tags` as tag
- *  nodes; graph-panel.md NFR-PERF-11 AC-3, D-1043): adjacency over node keys (paths, `tag:<key>`), and the leaves of
- *  the walk (Daily Notes, D-903; tags are walked since slice GT, D-3140). An estimate, as `mostLinked` (red-test point AP-860). */
+ *  nodes; D-1043): adjacency over node keys (paths, `tag:<key>`), and the leaves of
+ *  the walk (Daily Notes, D-903; tags are walked since slice GT, D-3140). An estimate by text (red-test point AP-860). */
 export function textGraph(vault: string): { adj: Map<string, Set<string>>; leaves: Set<string> } {
   const all = notes(vault);
   const byTitle = new Map(all.map((n) => [n.title, n.path]));
@@ -91,7 +75,7 @@ export function depthTwoTotal(g: ReturnType<typeof textGraph>, centre: string): 
   for (const n of d1) if (!g.leaves.has(n)) for (const m of g.adj.get(n) ?? []) seen.add(m);
   return seen.size;
 }
-/** NFR-PERF-11 AC-3: the object (a note path) with the highest vault-wide degree whose depth-2 total is at most `cap`. */
+/** The object (a note path) with the highest vault-wide degree whose depth-2 total is at most `cap`. */
 export function panelCentre(vault: string, cap = 60): { path: string; degree: number; total: number } | null {
   const g = textGraph(vault);
   const objects = [...g.adj.entries()].filter(([k]) => !k.startsWith('tag:')).sort((a, b) => b[1].size - a[1].size || (a[0] < b[0] ? -1 : 1));

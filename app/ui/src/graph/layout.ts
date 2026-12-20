@@ -4,25 +4,21 @@
 // to 14 drawn nodes the depth-1 nodes sit on a ring; no two marks closer than MARK_GAP. Slice GP (§20.4; R254; D-2912,
 // D-2922, D-2923): one room rule in every view: every footprint (mark and label) inside the canvas less the margin, the
 // ring an ellipse, the fill step and a separation of the footprints, so the first paint is at 100 %.
+import { seeded, type Point } from './geometry';
 import { forceCollide, forceLink, forceManyBody, forceSimulation, type SimulationLinkDatum, type SimulationNodeDatum } from 'd3-force';
 import { sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
+import { labelPlan, labelRanks, labelShift, tieOrder } from './labels';
 import { collideRadius, markMode, MARK_GAP } from './marks';
-import { AREA_PER_NODE, boxGap as rectGap, cappedRoom, drawingArea, FILL_FROM, footprint, footRect, LABEL_CLEAR, LARGE_FROM, markRect, NARROW_WIDTH, ringMin, ringRadii, RING_SHARE, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
+import { boxGap as rectGap, cappedRoom, drawingArea, FILL_FROM, footprint, footRect, LABEL_CLEAR, labelRect, markRect, NARROW_WIDTH, ringMin, ringRadii, RING_SHARE, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
 
-export type Point = { x: number; y: number };
+export type { Point };
 
 /** `anchor`: the centre and the ring's nodes, which never move (§19.4.3); a node kept from `previous` is pinned during
  *  the simulation (D-913) but may still be pushed apart by the separation pass. */
 export type SimNode = SimulationNodeDatum & { key: NodeKey; r: number; w: number; h: number; anchor: boolean; kept?: boolean };
 
 /** A small deterministic generator (LCG), so the same graph at the same size gives the same picture (D-913). */
-export function seeded(seed: number): () => number {
-  let s = seed >>> 0;
-  return () => {
-    s = (Math.imul(1664525, s) + 1013904223) >>> 0;
-    return s / 4294967296;
-  };
-}
+export { seeded };
 
 const TICKS = 300;
 /** NFR-PERF-11: up to TICKS_UP_TO drawn nodes the simulation runs TICKS ticks; above, fewer to the same rest (alpha 1 to
@@ -54,7 +50,9 @@ export type LayoutOpts = {
 
 /** §21.12.8 (D-2992): the picture a view last laid out: its positions around the centre, its nodes' depths, the canvas
  *  size and the view's filters. */
-export type Drawn = { positions: Map<NodeKey, Point>; depths: Map<NodeKey, number>; size: { width: number; height: number }; filters: string };
+export type Drawn = { positions: Map<NodeKey, Point>; depths: Map<NodeKey, number>; size: { width: number; height: number }; filters: string;
+  /** Slice GC: false for a quick picture whose final one hasn't come yet. */
+  settled?: boolean };
 export function drawnOf(model: GraphModel, positions: Map<NodeKey, Point>, size: { width: number; height: number }, filters: string): Drawn {
   return { positions, depths: new Map(model.nodes.map((n) => [n.key, n.node.depth])), size: { width: size.width, height: size.height }, filters };
 }
@@ -119,10 +117,8 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
     neighbours.set(b.key, [...(neighbours.get(b.key) ?? []), a.key]);
   }
   const rnd = seeded(0x7e99);
-  // Slice GT (§22.4): a large graph on a tight area gives room to the marks only; its labels are left to R243's plan.
-  // Slice GS (§26.1, D-3401): so does a dot other than the centre, whose name shows only when pointed or selected.
-  const large = marksOnly(model.nodes.length, size);
-  const foot = new Map(model.nodes.map((n) => [n.key, bareFoot(n, large) ? { ...footprint(n, scale), lw: 0, lbelow: 0 } : footprint(n, scale)]));
+  // Slice GS (§26.1, D-3401): a mark-only footprint for a dot other than the centre, whose name shows only when pointed or selected.
+  const foot = new Map(model.nodes.map((n) => [n.key, bareFoot(n) ? { ...footprint(n, scale), lw: 0, lbelow: 0 } : footprint(n, scale)]));
   const heavySet = new Set(cfg.heavy);
   const keepsNode = !!previous && model.nodes.some((n) => previous!.has(n.key));
   const fresh = !keepsNode;
@@ -146,7 +142,59 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
   let ring: RingRadii | null = null;
   if (slots.length) {
     const lower = Math.max(ringMin(size), heavyOnes.length >= 2 ? (heavyOnes.length * hubArc) / (2 * Math.PI) : 0);
-    ring = ringRadii(room, slots.map((n) => foot.get(n.key)!), deeper, { centre: centreFoot, lower, size });
+    const radii = (order: ModelNode[]) => ringRadii(room, order.map((n) => foot.get(n.key)!), deeper, { centre: centreFoot, lower, size });
+    const usual = slots;
+    const crossing = ringCrossings(usual, neighbours, !!model.centre);
+    slots = uncrossed(usual, crossing);
+    ring = radii(slots);
+    if (slots !== usual) {
+      // Turned or mirrored, the ring crosses as little: the one in which the most names show and none covers a mark,
+      // then one clearly smaller or roomier; else R121's first node stays at the top, clockwise.
+      const tags = new Set(model.nodes.filter((n) => n.node.tagKey).map((n) => n.key));
+      const ranks = labelRanks({ model, centre: model.centre, selected: null, hovered: null, order: tieOrder });
+      const score = (order: ModelNode[], q: RingRadii) => {
+        const all = order.map((n, k) => {
+          const a = (-90 + (k * 360) / order.length) * (Math.PI / 180);
+          return { p: { x: cx + q.rx * Math.cos(a), y: cy + q.ry * Math.sin(a) }, f: foot.get(n.key)! };
+        });
+        if (model.centre) all.push({ p: { x: cx, y: cy }, f: centreFoot });
+        // names as the canvas shows them (R243, D-3404): moved inside it, a lower ranked one hidden where two meet
+        const names = all.map(({ p, f }, i) => {
+          const m = markRect(p, f), l = labelRect(p, f), box = { left: l.l, top: l.t, right: l.r, bottom: l.b };
+          const by = labelShift(box, { left: m.l, top: m.t, right: m.r, bottom: m.b }, { left: cx - size.width / 2, top: cy - size.height / 2, right: cx + size.width / 2, bottom: cy + size.height / 2 });
+          const key = order[i]?.key ?? model.centre!;
+          return { key, rank: ranks.get(key)!, box: { left: box.left + by.dx, top: box.top + by.dy, right: box.right + by.dx, bottom: box.bottom + by.dy } };
+        });
+        const shown = labelPlan(names, model.centre ? [model.centre] : []);
+        let cost = Math.max(q.rx, q.ry) / 40;
+        for (const n of names) if (!shown.has(n.key)) cost += (tags.has(n.key) ? 260 : 300) - 8 * n.rank; // the least important one, a tag's before a note's
+        for (let i = 0; i < all.length; i++) for (let j = 0; j < all.length; j++) {
+          if (i === j) continue;
+          const m = markRect(all[j].p, all[j].f), b = names[i].box;
+          if (b.left < m.r && m.l < b.right && b.top < m.b && m.t < b.bottom) cost += 100;
+          if (j < i && rectGap(footRect(all[i].p, all[i].f), footRect(all[j].p, all[j].f)) < LABEL_CLEAR - 0.01) cost += 0.5;
+        }
+        return cost;
+      };
+      const top = slots.indexOf(usual[0]), turns = [...slots.slice(top), ...slots.slice(0, top)];
+      const mirrored = [turns[0], ...turns.slice(1).reverse()];
+      let least = Infinity;
+      for (let k = 0; k < turns.length; k++) for (const base of [turns, mirrored]) {
+        const order = [...base.slice(k), ...base.slice(0, k)], q = radii(order), m = score(order, q);
+        if (m < least - 1) { least = m; slots = order; ring = q; }
+      }
+      // A name still hidden or covering a mark: two notes change places or one moves, turned each way, while that crosses no
+      // more links (at most some 2,000 orders, about 20 ms).
+      const most = crossing(slots);
+      if (least >= 100) search: for (const base of reordered(slots)) {
+        if (crossing(base) > most) continue;
+        for (let k = 0; k < base.length; k++) {
+          const order = [...base.slice(k), ...base.slice(0, k)], q = radii(order), m = score(order, q);
+          if (m < least - 1) { least = m; slots = order; ring = q; }
+          if (least < 100) break search;
+        }
+      }
+    }
   }
   const rx = ring?.rx ?? 0, ry = ring?.ry ?? 0;
   const ringAt = new Map<NodeKey, Point>(slots.map((n, k) => {
@@ -295,14 +343,13 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
   let fillUsed: LayoutFill = 'none';
   if (!tiles && fresh && nodes.length >= FILL_FROM) {
     // §21.4.4: the fill step to the capped room; `settle` over the room; the fallback to the room when it must.
-    // A large graph's area is already the drawing's own (R263): no aspect cap, so no fallback.
-    const capped = large ? room : cappedRoom(room, size);
+    const capped = cappedRoom(room, size);
     const narrow = size.width < NARROW_WIDTH;
     const moving = nodes.filter((n) => !n.fixed || n.hub);
     const snap = moving.map((n) => ({ n, x: n.x!, y: n.y! }));
-    if (!large || !spread(nodes, capped, cx, cy)) fill(nodes, capped, cx, cy);
+    fill(nodes, capped, cx, cy);
     clamp(capped);
-    const lost = settle(nodes, narrow ? capped : room, cx, cy, ellipse, prefer, large);
+    const lost = settle(nodes, narrow ? capped : room, cx, cy, ellipse, prefer);
     let back = fallback === 'always';
     if (fallback === 'auto' && capped !== room && !narrow) {
       back = lost > 0 || nodes.some((n) => !n.fixed && !within(footRect({ x: n.x!, y: n.y! }, n.f), capped, 0.5));
@@ -311,13 +358,13 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
       for (const s of snap) { s.n.x = s.x; s.n.y = s.y; }
       fill(nodes, room, cx, cy);
       clamp(room);
-      settle(nodes, room, cx, cy, ellipse, prefer, large);
+      settle(nodes, room, cx, cy, ellipse, prefer);
       fillUsed = 'room';
     } else fillUsed = 'capped';
   } else {
     clamp(room);
     // Rule 8: room for every label where the room allows it, and marks MARK_GAP apart.
-    settle(nodes, room, cx, cy, ellipse, prefer, large);
+    settle(nodes, room, cx, cy, ellipse, prefer);
   }
   const positions = new Map(nodes.map((n) => [n.key, { x: n.x! + ox, y: n.y! + oy }]));
   return {
@@ -328,6 +375,50 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
       hubRing,
     },
   };
+}
+
+/** How many links cross in a ring order (D-3443): a link between two ring nodes crosses the centre's links on its shorter
+ *  side and every other such link it separates. */
+function ringCrossings(slots: ModelNode[], neighbours: Map<NodeKey, NodeKey[]>, centre: boolean): (order: ModelNode[]) => number {
+  const n = slots.length, ring = new Set(slots.map((x) => x.key));
+  const chords = slots.flatMap((x) => [...new Set(neighbours.get(x.key) ?? [])].filter((k) => ring.has(k) && x.key < k).map((k) => [x.key, k]));
+  const spoke = new Set(centre ? slots.filter((x) => (neighbours.get(x.key) ?? []).some((k) => !ring.has(k))).map((x) => x.key) : []);
+  return (order) => {
+    if (n < 4 || !chords.length) return 0;
+    const at = new Map(order.map((x, k) => [x.key, k]));
+    const c = chords.map(([a, b]) => [Math.min(at.get(a)!, at.get(b)!), Math.max(at.get(a)!, at.get(b)!)]);
+    let sum = 0;
+    c.forEach(([a, b], i) => {
+      const inside = 2 * (b - a) <= n;
+      for (let k = 0; k < n; k++) if (k !== a && k !== b && spoke.has(order[k].key) && (k > a && k < b) === inside) sum++;
+      for (let j = i + 1; j < c.length; j++) {
+        const [x, y] = c[j];
+        if ((a < x && x < b && b < y) || (x < a && a < y && y < b)) sum++;
+      }
+    });
+    return sum;
+  };
+}
+/** Every order with two nodes swapped or one moved. */
+function* reordered(order: ModelNode[]): Generator<ModelNode[]> {
+  for (let i = 0; i < order.length; i++) for (let j = 0; j < order.length; j++) {
+    if (i === j) continue;
+    if (i < j) { const swapped = [...order]; [swapped[i], swapped[j]] = [order[j], order[i]]; yield swapped; }
+    const moved = order.filter((_, k) => k !== i); moved.splice(j, 0, order[i]);
+    yield moved;
+  }
+}
+/** Slice GC (FR-GRP-01 AC-104, D-3443, D-3444): R121's order, unless links cross in it: then swaps and moves of one node
+ *  while each leaves fewer crossings. */
+function uncrossed(slots: ModelNode[], crossing: (order: ModelNode[]) => number): ModelNode[] {
+  let order = slots, least = crossing(slots);
+  for (let better = true; better && least > 0;) {
+    better = false;
+    let next = order;
+    for (const o of reordered(order)) { const f = crossing(o); if (f < least) { least = f; next = o; better = true; } }
+    order = next;
+  }
+  return order;
 }
 
 /** §21.12.8: the report of a ring whose positions `at` (around the centre) were kept: its slots as they are drawn,
@@ -345,23 +436,13 @@ function keptRing(ring: RingRadii, keys: NodeKey[], at: Map<NodeKey, Point>): Ri
   return { ...ring, rx, ry, slots };
 }
 
-/** Slice GT (§22.4): whether the names take no room: more than LARGE_FROM nodes with less than TIGHT × AREA_PER_NODE px²
- *  each, or more than NAMES_UP_TO on any canvas (the search for room for that many names is too slow). */
-const TIGHT = 2, NAMES_UP_TO = 300;
-export const marksOnly = (n: number, size: { width: number; height: number }) =>
-  n > NAMES_UP_TO || (n > LARGE_FROM && size.width * size.height < TIGHT * AREA_PER_NODE * n);
-/** The node boxes a first camera fits: without the names where the layout gave them no room. */
-export function fitBoxes<B extends { lw?: number; lbelow?: number }>(m: GraphModel, size: { width: number; height: number }, box: (n: ModelNode) => B): Map<NodeKey, B> {
-  const bare = marksOnly(m.nodes.length, size);
-  return new Map(m.nodes.map((n) => [n.key, bareFoot(n, bare) ? { ...box(n), lw: 0, lbelow: 0 } : box(n)]));
+/** The node boxes a first camera fits: without the names the layout gave no room. */
+export function fitBoxes<B extends { lw?: number; lbelow?: number }>(m: GraphModel, box: (n: ModelNode) => B): Map<NodeKey, B> {
+  return new Map(m.nodes.map((n) => [n.key, bareFoot(n) ? { ...box(n), lw: 0, lbelow: 0 } : box(n)]));
 }
-/** §26.1 (D-3401): whether a node takes room for its mark alone: every node of a `marksOnly` graph, and a dot other than
- *  the centre (its name is hidden at rest, D-3354; a shown one stays inside the canvas by `labelShift`, D-3404). */
-const bareFoot = (n: ModelNode, large: boolean) => large || (n.mode === 'dot' && !n.centre);
-/** D-3146: a drawing above LARGE_FROM nodes is laid out fresh after a filter change, as its area follows their number; a
- *  live update keeps the places. */
-export const keptDrawing = (drawn: Drawn | null | undefined, m: GraphModel, filters: string): Drawn | null =>
-  (drawn && !(m.nodes.length > LARGE_FROM && drawn.filters !== filters) ? drawn : null);
+/** §26.1 (D-3401): whether a node takes room for its mark alone: a dot other than the centre (its name is hidden at rest,
+ *  D-3354; a shown one stays inside the canvas by `labelShift`, D-3404). */
+const bareFoot = (n: ModelNode) => n.mode === 'dot' && !n.centre;
 
 /** Slice GT (R263, D-3143): `layoutWithInfo` on the drawing area of the model's nodes, the positions (and `previous`) in
  *  the canvas's coordinates, about the same centre. Up to LARGE_FROM nodes it is `layoutWithInfo` itself. */
@@ -407,23 +488,6 @@ function fill(nodes: RoomNode[], room: Rect, cx: number, cy: number) {
   side((n) => cy - n.y!, (n) => n.f.top, cy - room.t, (n, k) => { n.y = cy - (cy - n.y!) * k; });
 }
 
-/** Slice GT (§22.4): a large graph whose forces reach past the room is drawn into the room's ellipse, each free node in its
- *  own direction and in the order of its distance, with even density, so nothing piles up at the edges. Returns whether
- *  it did; the hub ring keeps its place. */
-function spread(nodes: RoomNode[], room: Rect, cx: number, cy: number): boolean {
-  const free = nodes.filter((n) => !n.fixed);
-  const within = (n: RoomNode) => n.x! - n.f.w / 2 >= room.l && n.x! + n.f.w / 2 <= room.r && n.y! - n.f.top >= room.t && n.y! + n.f.bottom <= room.b;
-  if (free.every(within)) return false;
-  const half = Math.max(...free.map((n) => n.f.w / 2)), up = Math.max(...free.map((n) => n.f.top)), down = Math.max(...free.map((n) => n.f.bottom));
-  const a = Math.max(1, Math.min(room.r - cx, cx - room.l) - half), b = Math.max(1, Math.min(room.b - cy - down, cy - room.t - up));
-  const at = free.map((n) => ({ n, d: Math.hypot(n.x! - cx, n.y! - cy) })).sort((p, q) => p.d - q.d || p.n.order - q.n.order);
-  at.forEach(({ n, d }, i) => {
-    const k = Math.sqrt((i + 1) / at.length) / (d || 1);
-    n.x = cx + (n.x! - cx) * k * a; n.y = cy + (n.y! - cy) * k * b;
-  });
-  return true;
-}
-
 const CELL = 64;
 /** The search step of `settle` (px) and its angular spacing along a search circle (px of arc). */
 const STEP = 4, ARC = 6;
@@ -432,8 +496,6 @@ const SEARCH = 200;
 /** Hub mode (slice GL): above TICKS_UP_TO drawn nodes `settle` looks this far, not SEARCH, for a place in the node's
  *  cluster with footprint room, as the ticks shrink there (NFR-PERF-11 AC-6). */
 const SEARCH_HUB = 120;
-/** Slice GT (§22.4, NFR-PERF-11 AC-8): the same for a large graph (`marksOnly`). */
-const SEARCH_LARGE = 48;
 
 /** A 64 px bucket grid of rectangles (NFR-PERF-11): numeric cell keys, no allocation per query. */
 class Buckets {
@@ -472,7 +534,7 @@ class Buckets {
  *  candidate tests work on numbers (no rectangle per candidate; NFR-PERF-11), with the same bounds as `footRect` and
  *  `markRect`. Returns how many free nodes with label room got none (they took the mark-only search, §21.4.4; §26.1). */
 function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: number, y: number) => boolean,
-  prefer?: (n: RoomNode) => ((x: number, y: number) => boolean) | null, large = false): number {
+  prefer?: (n: RoomNode) => ((x: number, y: number) => boolean) | null): number {
   let lost = 0;
   const feet = new Buckets(), marks = new Buckets();
   const gap = MARK_GAP + 0.01;
@@ -503,9 +565,8 @@ function settle(nodes: RoomNode[], room: Rect, cx: number, cy: number, ok: (x: n
           if (own(x, y)) return true;
         } else if (!markOwn && own(x, y) && markFree(x, y)) markOwn = { x, y };
         return false;
-      }, large ? SEARCH_LARGE : nodes.length <= TICKS_UP_TO ? SEARCH : SEARCH_HUB);
-      // Marks alone (§22.4): a place without room for the footprint has none for the mark either.
-      if (!best && !large) markOwn ??= search(n.x!, n.y!, cx, cy, (x, y) => own(x, y) && markFree(x, y), maxR);
+      }, nodes.length <= TICKS_UP_TO ? SEARCH : SEARCH_HUB);
+      if (!best) markOwn ??= search(n.x!, n.y!, cx, cy, (x, y) => own(x, y) && markFree(x, y), maxR);
       if (!best && markOwn) { best = markOwn; lost += named; }
       best ??= anyFoot;
       if (!best) { lost += named; best = search(n.x!, n.y!, cx, cy, markFree, maxR) ?? search(n.x!, n.y!, cx, cy, markOnly, maxR); }

@@ -11,6 +11,7 @@ import { pseudoLocale } from './helpers';
 import { colourLeaks } from './read-helpers';
 import { appBar, backButton, bottomBar, fileStateOf, hitArea, menuEntry, menuPage, openMenu, sheet, systemBack, unwrappedTexts, writesSeen, FRAME, LANDSCAPE, SMALL, type PhoneHandle } from './phone-helpers';
 import { graphLabels } from './graph-helpers';
+import { canvasSize, sharedLayout } from './graph-clusters-helpers';
 import {
   GRAPH_VAULT_PATH, P, callCount, callIndex, camera, canvasBox, centreOf, doubleTap, drag, edgeCount, emptyPoint, eventually, firstCamera, layoutPositions,
   main, markRect, markRects, must, nfc, nodeNames, pinchAt, pressAt, previewSheet, routeIs, rx, sameCamera, selection, sheetShows, sleep,
@@ -41,25 +42,13 @@ async function openVaultPhone(page: Page, o: Parameters<typeof startPhoneGraph>[
   await must(canvasBox(page).or(main(page).getByRole('status')), 'the phone\'s vault graph', 8000);
   return core;
 }
-/** The shared layout of the last `graph_vault` answer for the phone canvas's size (FR-GRP-01 AC-64's method). */
-async function sharedLayout(page: Page, core: PhoneHandle): Promise<{ positions: Record<string, { x: number; y: number }>; error: string | null }> {
+/** The shared layout of the last `graph_vault` answer for the phone canvas's size (FR-GRP-01 AC-64's method); slice GC
+ *  (D-3430, D-3441; AC-Test-Change approved by the owner): `clusters.ts`'s final positions. */
+async function vaultLayout(page: Page, core: PhoneHandle): Promise<{ positions: Record<string, { x: number; y: number }>; error: string | null }> {
   const c = [...(await core.calls())].reverse().find((x) => x.cmd === 'graph_vault' && x.ok);
   assert.ok(c, 'the fake core answered graph_vault');
-  const box = (await canvasBox(page).boundingBox())!;
-  const size = await canvasBox(page).locator('svg').first().getAttribute('data-layout-size').catch(() => null);
-  const m = size ? /^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)$/.exec(size) : null;
-  const s = m ? { width: Number(m[1]), height: Number(m[2]) } : { width: box.width, height: box.height };
-  return page.evaluate(async ({ result, size }) => {
-    try {
-      const gm = await import('/src/graph/graphModel.ts' as string);
-      const lay = await import('/src/graph/layout.ts' as string);
-      const vm = gm.buildModel(result, { sizeByLinks: true, scale: 'full' });
-      const out = lay.layoutOnArea(vm, size, undefined, { scale: 'full' });
-      const positions: Record<string, { x: number; y: number }> = {};
-      for (const n of vm.nodes as any[]) { const p = out.positions.get(n.key); if (p) positions[(n.node.tagKey ? `tag:${n.node.tagKey}` : n.node.path).normalize('NFC')] = { x: p.x - size.width / 2, y: p.y - size.height / 2 }; }
-      return { positions, error: null };
-    } catch (e) { return { positions: {}, error: String((e as Error)?.message ?? e) }; }
-  }, { result: c!.result, size: s });
+  const s = await sharedLayout(page, c!.result, await canvasSize(page, main(page)));
+  return { positions: s.final, error: s.error };
 }
 const off = (a: Record<string, { x: number; y: number }>, b: Record<string, { x: number; y: number }>, tol: number) =>
   Object.keys(a).filter((k) => !b[k] || Math.abs(a[k].x - b[k].x) > tol || Math.abs(a[k].y - b[k].y) > tol);
@@ -85,8 +74,8 @@ test('fr_grp_04_ac11_vault_graph_on_the_phone', async ({ browser }) => {
     const cb = (await canvasBox(page).boundingBox())!;
     const outside = (await markRects(page)).filter((m) => m.rect.left < cb.x - 0.5 || m.rect.top < cb.y - 0.5 || m.rect.right > cb.x + cb.width + 0.5 || m.rect.bottom > cb.y + cb.height + 0.5).map((m) => m.key);
     assert.deepEqual(outside, [], `${what} (1): every mark inside the canvas`);
-    const ref = await sharedLayout(page, core);
-    assert.equal(ref.error, null, `${what} (1): the shared layout runs`);
+    const ref = await vaultLayout(page, core);
+    assert.deepEqual([ref.error, Object.keys(ref.positions).length], [null, ALL25_N], `${what} (1): the shared layout runs`);
     assert.deepEqual(off(ref.positions, await layoutPositions(page), 0.01), [], `${what} (1): positions equal the shared layout (± 0.01)`);
     // (2) a tap on Rozpočet
     await tapNode(page, P.rozpocet);

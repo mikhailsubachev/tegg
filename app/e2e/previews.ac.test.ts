@@ -110,6 +110,23 @@ async function allShown(d: Driver, label: string): Promise<any[]> {
   }
   return out;
 }
+/** The entry named `label` in the Context panel (D-3448): the note itself can show a card of the same name. Found by its
+ *  place, also when the driver doesn't report it as displayed. */
+async function needInPanel(d: Driver, label: string, ms = 3000): Promise<any> {
+  const endAt = Date.now() + ms;
+  do {
+    const panel = (await d.$$('-ios predicate string:label == "Context panel"').catch(() => [] as any[]))[0];
+    const p = panel ? await d.getElementRect(panel.elementId).catch(() => null) : null;
+    if (p) for (const e of await d.$$(`-ios predicate string:(label == "${label}" OR title == "${label}")`).catch(() => [] as any[])) {
+      const r = await d.getElementRect(e.elementId).catch(() => null);
+      if (!r || r.width <= 0 || r.height <= 0) continue;
+      const x = r.x + r.width / 2, y = r.y + r.height / 2;
+      if (x > p.x && x < p.x + p.width && y > p.y && y < p.y + p.height) return clickable(d, e);
+    }
+    await sleep(100);
+  } while (Date.now() < endAt);
+  assert.fail(`"${label}" is shown in the Context panel`);
+}
 /** The shown elements labelled `label`, one per text line (a chip and the text inside it share a line), top to bottom. */
 async function shownLines(d: Driver, label: string): Promise<any[]> {
   const rows: { y: number; e: any }[] = [];
@@ -324,7 +341,8 @@ test('fr_syn_06_ac37_a_preview_tour_writes_nothing_then_remove_link_writes_odkaz
     for (const src of ['Odkazy', 'Projekt Alfa', '2026-10-07', 'Neplatná hlavička', 'Vložení', 'Mapa']) {
       const all = await allShown(d, src);
       assert.ok(all.length > 0, `backlink chip ${src}`);
-      await previewAndClose(d, all[all.length - 1], src, `backlink ${src}`);
+      // D-3448: Rozpočet's text embeds Projekt Alfa as a card, and a click on that opens it (D-1166).
+      await previewAndClose(d, src === 'Projekt Alfa' ? await needInPanel(d, src) : all[all.length - 1], src, `backlink ${src}`);
     }
     osa('tell application "System Events" to key code 42 using {command down}');
     await sleep(400);

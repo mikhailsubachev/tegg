@@ -1,11 +1,12 @@
 // Slice GL, the LA harness for FR-GRP-01 AC-80 (docs/acceptance/graph.md part six "Real-app tests"; contract
 // docs/contracts/v1-graph.md §21.7): `layout()` run in the test runner. Node can't import app/ui's modules directly
 // (extensionless imports), so a small entry is bundled with esbuild into a temporary folder one level under app/ (so
-// `d3-force` resolves from app/node_modules and app/test/graph-data.ts finds the repo), as scripts/gen-layout-0131.mjs
-// does. The entry walks the same files the device holds (the graph fixture + new-empty/.tegg, the overlay graph-hubs,
+// `d3-force` resolves from app/node_modules and app/test/graph-data.ts finds the repo).
+// The entry walks the same files the device holds (the graph fixture + new-empty/.tegg, the overlay graph-hubs,
 // Přístav) with the fake core's `graphNeighbourhood` (the contract-tested reference of `graph_neighbourhood`) and lays
 // the result out with `buildModel(result, { sizeByLinks: true, scale: 'full' })` and `layoutWithInfo(model, size)` and
-// no phone-only option (D-2947). Labels are measured at 0.55 em in Node (no DOM): D-2937 BP-18's tolerance applies.
+// no phone-only option (D-2947); above 14 nodes with slice GC's shared layout, `finalLayout(quickLayout(clusterInput(model,
+// size)))` (§27, D-3430). Labels are measured at 0.55 em in Node (no DOM): D-2937 BP-18's tolerance applies.
 // Synthetic data only (D-62). No assertions about AC outcomes here.
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -21,6 +22,8 @@ export type RunnerLayout = {
   /** Positions by page key (NFC path or `tag:<key>`), relative to the canvas's centre (the DOM's `translate(x y)`). */
   positions: Record<string, { x: number; y: number }>;
   depth: Record<string, number>;
+  /** Above 14 nodes: the shared layout's final picture (§27), which has no `info`. */
+  clusters: boolean;
   info: { fill: string; hubMode: boolean; ring: { r: number; rx: number; ry: number; slots: string[] } | null } | null;
 };
 type Lib = { overlay(): Record<string, string>; lay(centre: string, depth: number, size: { width: number; height: number }): RunnerLayout };
@@ -29,6 +32,7 @@ let LIB: Lib | null = null;
 const ENTRY = (app: string) => String.raw`
 import { buildModel } from ${JSON.stringify(join(app, 'ui/src/graph/graphModel.ts'))};
 import * as L from ${JSON.stringify(join(app, 'ui/src/graph/layout.ts'))};
+import * as C from ${JSON.stringify(join(app, 'ui/src/graph/clusters.ts'))};
 import { graphNeighbourhood } from ${JSON.stringify(join(app, 'ui/test/fake-graph.ts'))};
 import { BIN, graphFiles, hubsFiles, pristavFiles } from ${JSON.stringify(join(app, 'test/graph-data.ts'))};
 export function overlay() { return { ...hubsFiles(), ...pristavFiles() }; }
@@ -37,16 +41,21 @@ export function lay(centre, depth, size) {
     const files = { ...graphFiles(), ...overlay() };
     const result = graphNeighbourhood(files, { centre: centre.normalize('NFC'), depth, hiddenTypes: [], cap: 60, showAll: false }, BIN);
     const vm = buildModel(result, { sizeByLinks: true, scale: 'full' });
-    if (typeof L.layoutWithInfo !== 'function') return { error: 'layout.ts has no layoutWithInfo', positions: {}, depth: {}, info: null };
-    const out = L.layoutWithInfo(vm, size, undefined, {});
+    const clusters = vm.nodes.length > 14;
+    if (!clusters && typeof L.layoutWithInfo !== 'function') return { error: 'layout.ts has no layoutWithInfo', positions: {}, depth: {}, clusters, info: null };
+    let out;
+    if (clusters) {
+      const input = C.clusterInput(vm, size);
+      out = { positions: new Map([...C.finalLayout(input, C.quickLayout(input))].map(([k, p]) => [k, { x: p.x + size.width / 2, y: p.y + size.height / 2 }])), info: null };
+    } else out = L.layoutWithInfo(vm, size, undefined, {});
     const keyOf = new Map(vm.nodes.map((n) => [n.key, (n.node.tagKey ? 'tag:' + n.node.tagKey : n.node.path).normalize('NFC')]));
     const positions = {}, depthOf = {};
     for (const [k, p] of out.positions) positions[keyOf.get(k)] = { x: p.x - size.width / 2, y: p.y - size.height / 2 };
     for (const n of vm.nodes) depthOf[keyOf.get(n.key)] = n.node.depth ?? 0;
     const r = out.info && out.info.ring;
-    return { error: null, positions, depth: depthOf, info: out.info ? { fill: out.info.fill, hubMode: out.info.hubMode, ring: r ? { r: r.r, rx: r.rx, ry: r.ry, slots: r.slots.map((k) => keyOf.get(k)) } : null } : null };
+    return { error: null, positions, depth: depthOf, clusters, info: out.info ? { fill: out.info.fill, hubMode: out.info.hubMode, ring: r ? { r: r.r, rx: r.rx, ry: r.ry, slots: r.slots.map((k) => keyOf.get(k)) } : null } : null };
   } catch (e) {
-    return { error: String((e && e.message) || e), positions: {}, depth: {}, info: null };
+    return { error: String((e && e.message) || e), positions: {}, depth: {}, clusters: false, info: null };
   }
 }
 `;

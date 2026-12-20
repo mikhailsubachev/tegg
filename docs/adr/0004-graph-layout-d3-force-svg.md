@@ -48,3 +48,15 @@ the network (NFR-SEC-01). The graph is computed by the core (D-911); only layout
   and the previous picture, which belong to the UI; it would also tie the core to a drawing concern (AR-03 in spirit).
 - **Animated settling** (the usual force-graph look): pleasant, but untestable by position and against Reduce motion;
   rejected by D-913.
+
+## Amendment, 2026-12-19 (slice GC, D-3423…D-3440)
+
+Above 14 drawn nodes the layout changes; d3-force and SVG stay.
+
+- **Clusters.** d3-force runs with link lengths and strengths from clusters found in the links (Louvain, our own code), then
+  a deterministic pass of our own lowers the number of crossings and keeps dots and links apart. No new dependency.
+- **One function** for the vault graph and every local graph. The vault graph keeps the SVG renderer, so no ADR of its own.
+- **Two steps.** Decision 2's "to rest before the first paint" now holds for the quick picture; the final one follows with
+  one glide. Both stay seeded, without a time budget, so the same input gives the same picture.
+- **Off the UI thread**, in a web worker, or in short slices where the webview doesn't run one.
+- Cost: seconds of layout for about 1,000 nodes. The owner accepted that for readability (D-3425).

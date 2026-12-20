@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import {
-  FX, REPO, appiumDown, changedPaths, end, marks, need, press, ready, session, shown, sleep, support, testEnv, tmp, tree, waitFor, type Driver, type Env,
+  FX, REPO, appiumDown, changedPaths, end, marks, need, needInGroup, press, ready, session, shown, sleep, support, testEnv, tmp, tree, waitFor, type Driver, type Env,
 } from './helpers/capture.ts';
 import { makeSvazky } from '../../tests/fixtures/vaults/views-graph/make-svazky.mjs';
 
@@ -90,7 +90,7 @@ test('fr_qry_07_ac38_graph_on_a_tab_writes_its_item', { timeout: 300_000 }, asyn
     const before = tree(c.vault);
     const d = await launch(c, 'type/book');
     await selectTab(d, 'Přečtené 2026');
-    await (await need(d, 'Graph', 5000)).click();
+    await (await needInGroup(d, 'Display', 'Graph', 5000)).click(); // D-3446: the page's button, not the sidebar's Graph
     const want = expected('types/book-prectene-view-graph.yml');
     assert.equal(await waitText(c, BOOK, (t) => t === want, 5000), want, 'book.yml: the item with `    view: graph`');
     const after = tree(c.vault);
@@ -126,7 +126,7 @@ test('fr_typ_09_ac40_all_plural_graph_on_this_mac', { timeout: 300_000 }, async 
     const before = tree(c.vault);
     const d = await launch(c, 'type/book');
     await selectTab(d, 'All Books');
-    await (await need(d, 'Graph', 5000)).click();
+    await (await needInGroup(d, 'Display', 'Graph', 5000)).click(); // D-3446: the page's button, not the sidebar's Graph
     assert.ok(await graphReady(c), 'All Books draws a graph');
     assert.ok(await waitFor(() => uiState(c)?.allView?.book?.view === 'graph', 3000), 'ui-state.json allView.book.view: graph');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'no vault file written');
@@ -158,7 +158,7 @@ test('fr_fmt_06_ac9_blocks_draw_graph_as_a_table', { timeout: 300_000 }, async (
 
 async function tour(c: Ctx, d: Driver) {
   await selectTab(d, 'All Books');
-  await (await need(d, 'Graph', 5000)).click();
+  await (await needInGroup(d, 'Display', 'Graph', 5000)).click(); // D-3446: the page's button, not the sidebar's Graph
   assert.ok(await graphReady(c), 'All Books as Graph');
   await (await need(d, 'Atlas mlhy, Book', 5000)).click();
   await sleep(400);
@@ -180,7 +180,7 @@ test('fr_syn_06_ac63_graph_display_writes_only_display_choices', { timeout: 400_
     await tour(c, d);
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'the tour writes no vault file (All Books goes to ui-state.json)');
     await selectTab(d, 'Přečtené 2026');
-    await (await need(d, 'Graph', 5000)).click();
+    await (await needInGroup(d, 'Display', 'Graph', 5000)).click(); // D-3446: the page's button, not the sidebar's Graph
     assert.ok(await waitFor(() => read(c, BOOK) !== readFileSync(join(FX, 'views-graph', BOOK), 'utf8'), 3000), 'a tab display change writes book.yml');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [BOOK], 'only book.yml');
     const d2 = await relaunch(c, 'type/book');

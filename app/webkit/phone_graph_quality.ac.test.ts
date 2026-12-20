@@ -18,6 +18,7 @@ import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { pseudoLocale } from './helpers';
 import { colourLeaks } from './read-helpers';
+import { dotOf } from './graph-clusters-helpers';
 import { appBar, bottomBar, fileStateOf, isChromium, systemBack, unwrappedTexts, writesSeen, goNote, SMALL, FRAME, type PhoneHandle } from './phone-helpers';
 import { CUT, graphLabels, labelInvariants, markBoxes, edgeInfos, tokenColour, type GraphState } from './graph-helpers';
 
@@ -64,7 +65,6 @@ test('fr_grp_05_ac12_marks_and_labels_on_the_phone', async ({ browser }) => {
       const inv = labelInvariants(ls, [nfc(P.plan)]).filter((x) => !/always-shown/.test(x));
       assert.deepEqual(inv, [], `${how}, ${z}: no two shown labels intersect; every hidden label intersects a higher-ranked shown one`);
     }
-    // edges: spoke 0.5, rest 0.22, 1 px --muted, no arrowhead
     const muted = await tokenColour(page, 'muted');
     await page.close();
 
@@ -75,13 +75,14 @@ test('fr_grp_05_ac12_marks_and_labels_on_the_phone', async ({ browser }) => {
     const d2 = await markBoxes(page, canvasBox(page));
     const dots = Object.fromEntries(d2.map((b) => [b.k, b]));
     assert.ok(Math.abs(dots[nfc(P.plan)]?.w - 16) <= 0.5, `${how} d2: the centre is a 16 px dot`);
-    for (const k of [P.rozpocet, P.zapis]) assert.ok(Math.abs(dots[nfc(k)]?.w - 14) <= 0.5, `${how} d2: ${k} is a 14 px dot`);
-    for (const k of [P.jana, P.shrnuti, P.graf]) assert.ok(Math.abs(dots[nfc(k)]?.w - 10) <= 0.5, `${how} d2: ${k} is a 10 px dot`);
+    // Slice GC (D-3428, D-3434; AC-Test-Change approved by the owner): a dot's size follows its links, and above 14 nodes
+    // the edges are spoke 0.3 and rest 0.2, still 1 px --muted without an arrowhead.
+    for (const k of [P.rozpocet, P.zapis, P.jana, P.shrnuti, P.graf]) assert.ok(Math.abs(dots[nfc(k)]?.w - dotOf(k)) <= 0.1, `${how} d2: ${k} is a ${dotOf(k).toFixed(1)} px dot (${dots[nfc(k)]?.w})`);
     assert.equal(await canvasBox(page).locator('[data-graph-node] [data-icon]').count(), 0, `${how} d2: no [data-icon]`);
     const es = await edgeInfos(page, canvasBox(page));
     assert.ok(es.length === 24, `${how} d2: 24 edges`);
-    const badEdge = es.filter((e) => e.width !== 1 || e.stroke !== muted || e.markers > 0 || !((e.tier === 'spoke' && Math.abs(e.strokeOpacity * e.opacity - 0.5) <= 0.01) || (e.tier === 'rest' && Math.abs(e.strokeOpacity * e.opacity - 0.22) <= 0.01)));
-    assert.deepEqual(badEdge.map((e) => `${e.pair} ${e.tier} ${e.width} ${e.stroke} ${e.strokeOpacity}×${e.opacity}`).slice(0, 4), [], `${how} d2: spoke 0.5, rest 0.22, 1 px --muted, no arrowhead`);
+    const badEdge = es.filter((e) => e.width !== 1 || e.stroke !== muted || e.markers > 0 || !((e.tier === 'spoke' && Math.abs(e.strokeOpacity * e.opacity - 0.3) <= 0.01) || (e.tier === 'rest' && Math.abs(e.strokeOpacity * e.opacity - 0.2) <= 0.01)));
+    assert.deepEqual(badEdge.map((e) => `${e.pair} ${e.tier} ${e.width} ${e.stroke} ${e.strokeOpacity}×${e.opacity}`).slice(0, 4), [], `${how} d2: spoke 0.3, rest 0.2, 1 px --muted, no arrowhead`);
     // label ranks: the centre; the selected node and its neighbours; the other depth-1 nodes; the rest
     await tapNode(page, P.jana);
     await sleep(300);

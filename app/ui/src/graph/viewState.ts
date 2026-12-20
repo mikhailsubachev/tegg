@@ -10,8 +10,7 @@ import type { GraphNodeDto, GraphViewStateDto } from './types';
 export const LOADING_AFTER = 300;
 /** D-980: vault changes are re-asked after this quiet time. */
 export const DEBOUNCE = 300;
-/** D-985: ⌘-scroll / pinch zoom limits and step. */
-export const ZOOM_MIN = 0.25, ZOOM_MAX = 4, ZOOM_STEP = 1.25;
+export { ZOOM_MAX, ZOOM_MIN, ZOOM_STEP } from './geometry';
 
 export const validDepth = (d: unknown): 1 | 2 | 3 => (d === 1 || d === 2 || d === 3 ? d : 1);
 export const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);

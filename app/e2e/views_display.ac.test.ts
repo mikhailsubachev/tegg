@@ -86,8 +86,17 @@ const mid = (r: { x: number; y: number; width: number; height: number }) => ({ x
 async function dragFromTo(d: Driver, from: { x: number; y: number }, to: { x: number; y: number }) {
   await d.execute('macos: clickAndDrag', { startX: Math.round(from.x), startY: Math.round(from.y), endX: Math.round(to.x), endY: Math.round(to.y), duration: 0.6 });
 }
+/** Clicks the view tab itself (element type 80): the open tab's panel is a group of the same name, and a click in the
+ *  middle of it opens a row (D-3448). */
 async function selectTab(d: Driver, name: string) {
-  await (await need(d, name, 5000)).click();
+  let tab: any = null;
+  assert.ok(await waitFor(async () => {
+    for (const e of await d.$$(`-ios predicate string:elementType == 80 AND (title == "${name}" OR label == "${name}")`).catch(() => [] as any[])) {
+      if (await e.isDisplayed().catch(() => false)) { tab = e; return true; }
+    }
+    return false;
+  }, 5000), `the tab "${name}" is shown`);
+  await tab.click();
   await sleep(500);
 }
 async function choose(d: Driver, item: string) {

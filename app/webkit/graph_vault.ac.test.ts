@@ -1,5 +1,5 @@
 // Slice VG, L5 (WebKit + fake core): the graph of the vault on the Mac (docs/acceptance/graph-vault.md R271…R275):
-// FR-GRP-04 AC-3…AC-10, FR-NAV-04 AC-18 (Mac), FR-NAV-03 AC-24 (Mac), FR-STO-07 AC-23 (L5), FR-SYN-06 AC-70 (L5),
+// FR-GRP-04 AC-3, AC-4, AC-6…AC-10 (AC-5 went with slice GC, D-3440), FR-NAV-04 AC-18 (Mac), FR-NAV-03 AC-24 (Mac), FR-STO-07 AC-23 (L5), FR-SYN-06 AC-70 (L5),
 // FR-UX-03 AC-71, FR-UX-08 AC-45, FR-UX-05 AC-40 (Mac), NFR-OTH-02 AC-37 (L5). Contract docs/contracts/v1-graph.md §24
 // (route `graph`, `graph_vault`, the page, the sidebar entry, the command, strings) and §25 (labels). Fixture
 // tests/fixtures/vaults/graph (+ the hub of make-hub.mjs where said). The fake core answers `graph_vault` from its twin.
@@ -11,13 +11,14 @@ import { axeContrast, colourLeaks, contrastWhenSettled } from './read-helpers';
 import {
   P, axeKnown, click, clickNode, closestGap, drawn, drawnEdges, edgeInfos, eventually, filtersBtn, fitBtn, focused, graphLabels, graphVault, labelOf,
   layoutPoints, loadingStatus, main, markBoxes, must, nfc, nodeDescription, nodeOf, paletteEntry, pointAt, positions, previewDialogs, previewOf,
-  routeReady, runCommand, seen, sleep, tabStops, titleTab, tokenColour, typeBox, typeRows, zoomIn, zoomOf, zoomOut, canvasRect, layoutSizeOf,
+  routeReady, runCommand, seen, sleep, tabStops, titleTab, tokenColour, typeBox, typeRows, zoomIn, zoomOf, zoomOut, canvasRect,
   type FakeCoreHandle,
 } from './graph-helpers';
 import { nextFrame, r270Check, shownLabels } from './graph-labels-helpers';
+import { canvasSize, dotOf, passOf, sharedLayout } from './graph-clusters-helpers';
 import {
   ALL25, TYPE_KEYS, TYPE_ROWS, allHiddenState, callIndex, clickEmptyVault, docOrder, emptyState, errorAlert, graphEntry, lastVaultResult, localGraphBtn,
-  openVault, previewOpenBtn, showAllTypes, sidebarLabels, startVault, storedGraph, uiGraphWrites, vaultCanvas, vaultHeading, vaultHeadingText, vaultLayoutInPage,
+  openVault, previewOpenBtn, showAllTypes, sidebarLabels, startVault, storedGraph, uiGraphWrites, vaultCanvas, vaultHeading, vaultHeadingText,
   vaultPage, vaultReqs,
 } from './graph-vault-helpers';
 
@@ -64,9 +65,9 @@ test('fr_grp_04_ac3_vault_graph_page_on_the_mac', async ({ page }) => {
   assert.deepEqual(await waitN(page, 25), ALL25, '(3) 25 nodes with the 25 keys');
   assert.equal(await edgesN(page), 27, '(3) 27 edges');
   const boxes = await markBoxes(page);
-  const big = [P.plan, P.rozpocet, P.zapis].map(nfc);
-  const bad = boxes.filter((b) => b.mode !== 'dot' || Math.abs(b.w - (big.includes(b.k) ? 14 : 10)) > 0.5 || b.icon || b.centreRing || b.step === 'centre').map((b) => `${b.k} ${b.mode} ${b.w}`);
-  assert.deepEqual(bad, [], '(3) every node a dot of 14 px (Plán, Rozpočet, Zápis) or 10 px, no icon, no centre ring, no centre step');
+  // Slice GC (D-3434; AC-Test-Change approved by the owner): a dot's size follows its vault-wide links.
+  const bad = boxes.filter((b) => b.mode !== 'dot' || Math.abs(b.w - dotOf(b.k)) > 0.1 || b.icon || b.centreRing || b.step === 'centre').map((b) => `${b.k} ${b.mode} ${b.w}`);
+  assert.deepEqual(bad, [], '(3) every node a dot of its links\' size (± 0.1 px), no icon, no centre ring, no centre step');
   assert.ok((await drawn(page)).every((n) => n.depth === null), '(3) no data-depth');
   const paint = await nodeOf(page, P.rozpocet).locator('[data-node-mark]').first().evaluate((e) => getComputedStyle(e).fill);
   assert.notEqual(paint, await nodeOf(page, P.plan).locator('[data-node-mark]').first().evaluate((e) => getComputedStyle(e).fill), '(3) in the type colour (Projekt ≠ Page)');
@@ -111,47 +112,23 @@ test('fr_grp_04_ac4_first_paint_fits_the_vault', async ({ page }) => {
         assert.ok(Math.abs((await zoomOf(page)) - z0) <= 0.01, `${what}: the zoom-out limit is the first camera's zoom (D-3147)`);
       }
       const p1 = await layoutPoints(page);
-      const ls = await layoutSizeOf(page);
-      const ref = await vaultLayoutInPage(page, await lastVaultResult(core), ls ?? size, true);
-      assert.equal(ref.error, null, `${what}: layoutOnArea runs in the page`);
+      if (c.n === 25 || c.n === 19) {
+        // Slice GC (D-3425, D-3430; AC-Test-Change approved by the owner): no drawing area; the shared layout's places.
+        const ref = await sharedLayout(page, await lastVaultResult(core), await canvasSize(page));
+        assert.equal(ref.error, null, `${what}: the shared layout runs in the page`);
+        assert.deepEqual(withinTol(ref.final, p1, 0.01), [], `${what}: every node where the shared layout puts it (± 0.01 px)`);
+      }
       await page.reload();
       await waitN(page, c.n, 20_000);
       assert.deepEqual(withinTol(p1, await layoutPoints(page), 0.01), [], `${what}: two page loads give the same positions (± 0.01 px)`);
       if (c.n === 25) {
         const e = await edgeInfos(page);
         const muted = await tokenColour(page, 'muted');
-        assert.deepEqual(e.filter((x) => x.width !== 1 || x.stroke !== muted || x.markers > 0).map((x) => x.pair), [], `${what}: edges 1 px --muted, no marker`);
+        assert.deepEqual(e.filter((x) => x.width !== 1 || x.stroke !== muted || x.markers > 0 || x.strokeOpacity !== 0.2).map((x) => x.pair), [], `${what}: edges 1 px --muted at 0.2 (D-3428), no marker`);
         assert.equal(new Set(e.map((x) => x.pair)).size, e.length, `${what}: one edge per pair`);
       }
     }
   }
-});
-
-// ------------------------------------------------------------------------------------------------ FR-GRP-04 AC-5 (L5)
-
-test('fr_grp_04_ac5_unlinked_objects_get_no_special_treatment', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 980 });
-  const core = await openVault(page);
-  await waitN(page, 25);
-  const os = (await drawn(page)).find((n) => n.key === nfc(P.osamela));
-  const fa = (await drawn(page)).find((n) => n.key === nfc(P.faktury));
-  assert.ok(os && fa, 'Osamělá and Faktury are drawn');
-  const look = async (k: string) => nodeOf(page, k).first().evaluate((g) => ({
-    attrs: [...g.attributes].map((a) => a.name).filter((n) => !['data-path', 'transform', 'aria-label', 'aria-description', 'aria-describedby', 'tabindex', 'data-label-rank'].includes(n)).sort(),
-    children: g.querySelectorAll('*').length, fill: getComputedStyle(g.querySelector('[data-node-mark]') ?? g).fill,
-  }));
-  assert.deepEqual(await look(P.osamela), await look(P.vydaje), 'Osamělá is drawn like any 10 px Page (no other mark, badge, colour or group)');
-  // Tags hidden: the positions are the force layout's (no own rule, D-3367)
-  await click(typeBox(page, 'Tags'), 'Tags');
-  await waitN(page, 19);
-  await sleep(400);
-  const drawnPts = await layoutPoints(page);
-  const ref = await vaultLayoutInPage(page, await lastVaultResult(core), (await layoutSizeOf(page)) ?? { width: 1440, height: 900 });
-  assert.equal(ref.error, null, 'layoutOnArea runs');
-  assert.deepEqual(withinTol(ref.positions, drawnPts, 0.01), [], 'every node where the shared layout of the same answer puts it (± 0.01 px)');
-  const d = (k: string) => Math.hypot(drawnPts[nfc(k)].x, drawnPts[nfc(k)].y);
-  const linked = Object.keys(drawnPts).filter((k) => k !== nfc(P.osamela) && k !== nfc(P.faktury)).map((k) => Math.hypot(drawnPts[k].x, drawnPts[k].y));
-  assert.ok(!(Math.abs(d(P.osamela) - d(P.faktury)) <= 2 && Math.min(d(P.osamela), d(P.faktury)) > Math.max(...linked)), 'Osamělá and Faktury are not on a common outer circle');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-04 AC-6 (L5)
@@ -354,15 +331,18 @@ test('fr_grp_04_ac8_filters_types_and_size', async ({ page }) => {
   }), '1 type hidden', '(2) the description `1 type hidden`');
   await must(main(page).getByText('6 hidden', { exact: true }), '(2) `6 hidden` in the toolbar');
   await sleep(400);
-  const fresh = await vaultLayoutInPage(page, await lastVaultResult(core), (await layoutSizeOf(page)) ?? { width: 1440, height: 900 });
-  assert.deepEqual(withinTol(fresh.positions, await layoutPoints(page), 0.01), [], '(2) positions equal a fresh layout of the new answer (D-3366)');
+  // Slice GC (D-3441; AC-Test-Change approved by the owner): the fresh layout is the shared one of `clusters.ts`.
+  const fresh = await sharedLayout(page, await lastVaultResult(core), await canvasSize(page));
+  assert.deepEqual([fresh.error, Object.keys(fresh.final).length], [null, 19], '(2) the shared layout runs in the page');
+  assert.deepEqual(withinTol(fresh.final, await layoutPoints(page), 0.01), [], '(2) positions equal a fresh layout of the new answer (D-3366)');
   assert.equal(await page.locator('[data-graph-node][data-tag-key], [data-graph-node][data-type="tag"]').count(), 0, '(6) hidden nodes removed, not faded');
   assert.deepEqual((await drawn(page)).filter((n) => n.selected).map((n) => n.key), [nfc(P.rozpocet)], '(2) Rozpočet, still drawn, stays selected');
   await page.getByRole('dialog', { name: 'Filters' }).getByRole('checkbox', { name: /^Tags\b/ }).click();
   await waitN(page, 25);
   await sleep(400);
-  const fresh25 = await vaultLayoutInPage(page, await lastVaultResult(core), (await layoutSizeOf(page)) ?? { width: 1440, height: 900 });
-  assert.deepEqual(withinTol(fresh25.positions, await layoutPoints(page), 0.01), [], '(2) ticking Tags again redraws fresh with the 25');
+  const fresh25 = await sharedLayout(page, await lastVaultResult(core), await canvasSize(page));
+  assert.deepEqual([fresh25.error, Object.keys(fresh25.final).length], [null, 25], '(2) the shared layout of the 25');
+  assert.deepEqual(withinTol(fresh25.final, await layoutPoints(page), 0.01), [], '(2) ticking Tags again redraws fresh with the 25');
   // (3) None / All
   await page.getByRole('dialog', { name: 'Filters' }).getByRole('button', { name: 'None', exact: true }).click();
   await must(allHiddenState(page), '(3) None: the all-hidden state');
@@ -381,8 +361,13 @@ test('fr_grp_04_ac8_filters_types_and_size', async ({ page }) => {
   await click(typeBox(p2, 'Tags'), 'Tags');
   await waitN(p2, 1381, 20_000);
   await sleep(600);
-  const fh = await vaultLayoutInPage(p2, await lastVaultResult(c2), (await layoutSizeOf(p2)) ?? { width: 1440, height: 900 });
-  assert.deepEqual(withinTol(fh.positions, await layoutPoints(p2), 0.01).length, 0, '(5) the hub without Tags: a fresh layout (D-3149)');
+  const hubPts = await layoutPoints(p2);
+  const fh = await sharedLayout(p2, await lastVaultResult(c2), await canvasSize(p2));
+  assert.deepEqual([fh.error, Object.keys(fh.final).length], [null, 1381], '(5) the shared layout of the 1,381');
+  // §27.5: a graph too large for the final pass says `skipped` and keeps the quick picture.
+  const pass = await passOf(p2);
+  assert.ok(pass === 'run' || pass === 'skipped', `(5) the canvas says whether the final pass ran (got ${pass})`);
+  assert.equal(withinTol(pass === 'skipped' ? fh.quick : fh.final, hubPts, 0.01).length, 0, '(5) the hub without Tags: a fresh layout (D-3149)');
   await p2.close();
 });
 

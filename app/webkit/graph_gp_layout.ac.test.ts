@@ -1,5 +1,4 @@
-// Slice GP, L5 (WebKit + fake core): the layout's room (docs/acceptance/graph.md part five R254): FR-GRP-01 AC-69 (the
-// fill), AC-70 (the ring on an ellipse), AC-71 (room for the labels), AC-72 (seeded per size, relaid on resize); FR-GRP-05
+// Slice GP, L5 (WebKit + fake core): the layout's room (docs/acceptance/graph.md part five R254): FR-GRP-01 AC-70 (the ring on an ellipse), AC-71 (room for the labels), AC-72 (seeded per size, relaid on resize); FR-GRP-05
 // AC-13 (every label up to 30 nodes in the full view), AC-14 (every depth-1 label in the panel at 288 px). Interface
 // docs/contracts/v1-graph.md §20.6, §20.9 (`svg[data-zoom]`, `svg[data-layout-size]`, `g[data-graph-node]`'s
 // `translate(x y)` in layout units, the `graph-ready` and `graph-relayout` marks). Fixture tests/fixtures/vaults/graph,
@@ -12,11 +11,13 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  CUT, P, TRICITKA, boxesHit, canvasRect, click, clickNode, depthBtn, drawnKeys, eventually, fillOnScreen, fitBtn, graphLabels, graphVault, lastGraphResult,
-  layoutInPage, layoutPoints, layoutReport, layoutSizeOf, markCount, must, nfc, openGraph, previewOf, screenBoxes, seen, sleep, typeBox, waitDrawn, writeCutNotes, writeTricitka, zoomOf, type FakeCoreHandle,
+  CUT, P, TRICITKA, boxesHit, canvasRect, click, clickNode, depthBtn, drawnKeys, eventually, fitBtn, graphLabels, graphVault, lastGraphResult,
+  layoutInPage, layoutPoints, layoutSizeOf, markCount, must, nfc, openGraph, previewOf, screenBoxes, seen, sleep, typeBox, waitDrawn, writeCutNotes, writeTricitka, zoomOf, type FakeCoreHandle,
 } from './graph-helpers';
 import { graphPanel, openPanel, startPanel } from './graph-panel-helpers';
 import { r270Check } from './graph-labels-helpers';
+import { canvasSize, offCentre, outsideCanvas, sharedLayout, waitState } from './graph-clusters-helpers';
+import { drawnRing } from '../test/graph-ring-order';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: { width: 1440, height: 980 } });
 
@@ -44,15 +45,6 @@ async function rel(page: Page, centre: string, at?: ReturnType<typeof graphPanel
 }
 
 type Case = { centre: string; depth: 1 | 2 | 3; n?: number; edit?: 'dve' | 'kratke' };
-const FULL_FILL: Case[] = [
-  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 21 }, { centre: P.plan, depth: 3, n: 23 }, { centre: P.fUcty, depth: 2, n: 14 }, { centre: P.den, depth: 2, n: 11 },
-  { centre: P.rozpocet, depth: 1, n: 7 }, { centre: HUB.paprsek, depth: 1, n: 5 }, { centre: HUB.uzel, depth: 1, n: 17 }, { centre: HUB.uzel, depth: 2, n: 21 },
-  { centre: TRICITKA.centre, depth: 1, n: 30 }, { centre: P.rozcestnik, depth: 1, n: 41 }, { centre: P.rozcestnik, depth: 2 },
-];
-const PANEL_FILL: Case[] = [
-  { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 21 }, { centre: P.plan, depth: 3, n: 23 }, { centre: P.rozpocet, depth: 1, n: 7 },
-  { centre: HUB.uzel, depth: 1, n: 17 }, { centre: HUB.uzel, depth: 2, n: 21 }, { centre: P.rozcestnik, depth: 1, n: 41 },
-];
 const FULL_LABELS: Case[] = [
   { centre: P.plan, depth: 1, n: 10 }, { centre: P.plan, depth: 2, n: 21 }, { centre: P.plan, depth: 3, n: 23 }, { centre: P.plan, depth: 1, n: 11, edit: 'dve' },
   { centre: P.plan, depth: 2, n: 22, edit: 'kratke' }, { centre: P.fUcty, depth: 1 }, { centre: P.fUcty, depth: 2, n: 14 }, { centre: P.den, depth: 1, n: 3 },
@@ -102,62 +94,6 @@ function centreAtCanvasCentre(c: { l: number; t: number; r: number; b: number } 
   assert.ok(Math.abs(dx) <= 0.5 && Math.abs(dy) <= 0.5, `${what}: the centre's mark at the canvas's centre (± 0.5 px): ${dx.toFixed(2)}, ${dy.toFixed(2)}`);
 }
 
-// ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-69
-
-// Slice GL (D-2959; graph.md part six "Existing criteria GL retires or changes"; AC-Test-Change approved by the owner):
-// no fill is measured up to 14 drawn nodes (Plán and Rozpočet at depth 1, #účty and Den at depth 2, Paprsek 01 at depth 1
-// leave the lists); above 14 R257's Fill row: inside the capped room and ≥ 80 % of it both ways, or part five's measure
-// after the fallback (`svg[data-layout-fill]` "room", AP-2332); below 288 px the height of the capped room (AP-2331). The
-// 75 % rule and the "4 or fewer" test are gone.
-const FILL_ABOVE_14 = (c: Case) => c.n === undefined || c.n > 14;
-/** R257's capped room on screen (the canvas less the margin, centred, the longer side cut to 1.4 × the shorter; below a
- *  260 px canvas the room's height tall and that ÷ 1.4 wide). */
-function cappedOnScreen(c: { l: number; t: number; r: number; b: number }, m: number) {
-  const W = c.r - c.l - 2 * m, H = c.b - c.t - 2 * m, cx = (c.l + c.r) / 2, cy = (c.t + c.b) / 2;
-  let w = W, h = H;
-  if (c.r - c.l < 260) w = H / 1.4; else if (W > 1.4 * H) w = 1.4 * H; else if (H > 1.4 * W) h = 1.4 * W;
-  return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
-}
-async function fillProblem(p: Page, what: string, margin: number, at?: ReturnType<typeof graphPanel>): Promise<string | null> {
-  const f = await fillOnScreen(p, margin, at); // R276 (D-3401, D-3378 reversed): shown labels only
-  const fill = await layoutReport(p, at);
-  if (!f.canvas || !f.union) return `${what}: the canvas and the drawing`;
-  const cap = cappedOnScreen(f.canvas, margin), u = f.union;
-  const inCap = u.l >= cap.l - 0.5 && u.t >= cap.t - 0.5 && u.r <= cap.r + 0.5 && u.b <= cap.b + 0.5;
-  if (f.canvas.r - f.canvas.l < 260) {
-    const h = (u.b - u.t) / (cap.b - cap.t);
-    return fill.fill === 'capped' && h >= 0.8 && u.t >= cap.t - 0.5 && u.b <= cap.b + 0.5 ? null : `${what}: below 260 px the capped room's height (${h.toFixed(2)}, fill ${fill.fill})`;
-  }
-  if (fill.fill === 'capped') {
-    const w = (u.r - u.l) / (cap.r - cap.l), h = (u.b - u.t) / (cap.b - cap.t);
-    return w >= 0.8 && h >= 0.8 && inCap ? null : `${what}: ${w.toFixed(2)} × ${h.toFixed(2)} of the capped room, inside ${inCap}`;
-  }
-  if (fill.fill === 'room') return f.width >= 0.8 && f.height >= 0.8 && f.inside ? null : `${what}: after the fallback ${f.width.toFixed(2)} × ${f.height.toFixed(2)}, outside ${JSON.stringify(f.outside.slice(0, 3))}`;
-  return `${what}: svg[data-layout-fill] "capped" or "room" above 14 (got ${fill.fill})`;
-}
-
-test('fr_grp_01_ac69_drawing_fills_the_canvas', async ({ browser }) => {
-  test.setTimeout(600_000);
-  const bad: string[] = [];
-  for (const c of FULL_FILL.filter(FILL_ABOVE_14)) {
-    const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-    await full(p, c);
-    const e = await fillProblem(p, `full ${label(c)}`, 24);
-    if (e) bad.push(e);
-    await p.close();
-  }
-  for (const w of [240, 288, 480]) {
-    for (const c of PANEL_FILL.filter(FILL_ABOVE_14)) {
-      const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-      await panel(p, c, w);
-      const e = await fillProblem(p, `panel ${w} ${label(c)}`, 12, graphPanel(p));
-      if (e) bad.push(e);
-      await p.close();
-    }
-  }
-  assert.deepEqual(bad, [], 'R257 Fill above 14: the capped room ≥ 80 % both ways, or part five\'s measure after the fallback; below 288 px the height');
-});
-
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-70
 
 /** The fresh layout's ring for what the page drew (the app's `layoutWithInfo` in the page, v1-graph §21.7). */
@@ -171,22 +107,29 @@ async function freshRing(p: Page, core: FakeCoreHandle, view: 'full' | 'panel', 
 // Slice GL (D-2959; AC-Test-Change approved by the owner): (1), (3), (4) keep their angles and order, the radii by R257
 // (a circle where no cap binds); (2) ("ry > rx in the panel, rx > ry in the full view") is retired; (5) re-spaces on the
 // radii a fresh layout gives for 10 (D-2958).
+// D-3445; AC-Test-Change approved by the owner: (1) and (3) take R121's order, or one with fewer crossings, and check the ellipse in the
+// order drawn.
 test('fr_grp_01_ac70_ring_on_an_ellipse', async ({ page, browser }) => {
   test.setTimeout(600_000);
   const r257 = (what: string, fit: { rx: number; ry: number }, ring: { r: number; rx: number; ry: number; capX: number; capY: number }) => {
     assert.ok(Math.abs(fit.rx - ring.rx) <= 1 && Math.abs(fit.ry - ring.ry) <= 1, `${what}: the radii are R257's ${ring.rx.toFixed(1)}, ${ring.ry.toFixed(1)} (± 1; fit ${fit.rx.toFixed(1)}, ${fit.ry.toFixed(1)})`);
     if (ring.r <= ring.capX + 0.01 && ring.r <= ring.capY + 0.01) assert.ok(Math.abs(fit.rx - fit.ry) <= 1, `${what}: no cap binds, a circle (${fit.rx.toFixed(1)}, ${fit.ry.toFixed(1)})`);
   };
-  // (1) full view and the panel at 288 px: one ellipse in R121's order, R257's radii
+  const inOrder = async (what: string, core: FakeCoreHandle, at: Record<string, { x: number; y: number }>, old: string[]) => {
+    const { order, problems } = drawnRing(what, await lastGraphResult(core), at, old);
+    assert.deepEqual(problems, [], `${what}: the order of the ring (D-3444)`);
+    return order;
+  };
+  // (1) full view and the panel at 288 px: one ellipse in the drawn order, R257's radii
   const core1 = await full(page, { centre: P.plan, depth: 1, n: 10 });
   const r = await rel(page, P.plan);
-  const fit = ellipseFit(RING_PLAN.map((k) => r[k] ?? { x: NaN, y: NaN }));
-  assert.ok(fit.worst <= 1, `(1) the 9 depth-1 centres on one ellipse in R121's order (± 1 px): ${JSON.stringify(fit)}`);
+  const fit = ellipseFit((await inOrder('(1) full', core1, r, RING_PLAN)).map((k) => r[k] ?? { x: NaN, y: NaN }));
+  assert.ok(fit.worst <= 1, `(1) the 9 depth-1 centres on one ellipse in the drawn order (± 1 px): ${JSON.stringify(fit)}`);
   r257('(1) full', fit, await freshRing(page, core1, 'full'));
   const p2 = await browser.newPage({ viewport: { width: 1440, height: 980 } });
   const core2 = await panel(p2, { centre: P.plan, depth: 1, n: 10 });
   const r2 = await rel(p2, P.plan, graphPanel(p2));
-  const f2 = ellipseFit(RING_PLAN.map((k) => r2[k] ?? { x: NaN, y: NaN }));
+  const f2 = ellipseFit((await inOrder('(1) panel', core2, r2, RING_PLAN)).map((k) => r2[k] ?? { x: NaN, y: NaN }));
   assert.ok(f2.worst <= 1, `(1) in the panel the ring holds: ${JSON.stringify(f2)}`);
   r257('(1) panel', f2, await freshRing(p2, core2, 'panel', graphPanel(p2)));
   await p2.close();
@@ -196,7 +139,7 @@ test('fr_grp_01_ac70_ring_on_an_ellipse', async ({ page, browser }) => {
   await waitDrawn(p3, 14, 6000);
   const r3 = await rel(p3, P.plan);
   const d1 = [P.rozpocet, P.zapis, P.shrnuti, P.den, P.graf, P.recept, P.ukol].map(nfc);
-  const f3 = ellipseFit(d1.map((k) => r3[k] ?? { x: NaN, y: NaN }));
+  const f3 = ellipseFit((await inOrder('(3)', core3, r3, d1)).map((k) => r3[k] ?? { x: NaN, y: NaN }));
   assert.ok(f3.worst <= 1, `(3) the 7 depth-1 nodes on an ellipse (θk = −90° + k·360°/7): ${JSON.stringify(f3)}`);
   r257('(3)', f3, await freshRing(p3, core3, 'full'));
   for (const k of [P.jana, P.vydaje, P.petr, P.smlouva, P.bez, P.chybna].map(nfc)) {
@@ -255,7 +198,10 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async ({ browser }) => {
     // without a label goes).
     const centreKey = c.centre === P.fUcty ? nfc('tag:účty') : nfc(c.centre);
     const centre = (await screenBoxes(p)).find((b) => b.k === centreKey);
-    try { centreAtCanvasCentre(await canvasRect(p), centre?.mark, `full ${label(c)}`); } catch (e) { bad.push(String((e as Error).message)); }
+    // Slice GC (D-3432; AC-Test-Change approved by the owner): above 14 nodes the box round all marks is centred instead.
+    if ((c.n ?? 0) > 14) { const e = await offCentre(p); if (e) bad.push(`full ${label(c)}: ${e}`); } else {
+      try { centreAtCanvasCentre(await canvasRect(p), centre?.mark, `full ${label(c)}`); } catch (e) { bad.push(String((e as Error).message)); }
+    }
     await p.close();
   }
   for (const c of PANEL_LABELS) {
@@ -264,7 +210,7 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels', async ({ browser }) => {
     bad.push(...roomProblems(await screenBoxes(p, graphPanel(p)), `panel ${label(c)}`));
     await p.close();
   }
-  assert.deepEqual(bad, [], 'no shown label meets another mark, no two labels meet, marks ≥ 2 px apart, the centre at the canvas\'s centre');
+  assert.deepEqual(bad, [], 'no shown label meets another mark, no two labels meet, marks ≥ 2 px apart, the centre (above 14 nodes the drawing) at the canvas\'s centre');
 });
 
 test('fr_grp_01_ac71_spacing_leaves_room_for_labels_rozcestnik', async ({ page }) => {
@@ -273,7 +219,8 @@ test('fr_grp_01_ac71_spacing_leaves_room_for_labels_rozcestnik', async ({ page }
   // D-3363 (graph-vault.md R270; AC-Test-Change approved by the owner): R270's invariants, only the centre's label at rest.
   assert.deepEqual(await r270Check(page, { centre: P.rozcestnik }), [], 'R270\'s invariants hold at rest');
   assert.ok(ls.find((l) => l.k === nfc(P.rozcestnik))?.shown === 'true', 'the centre\'s label is shown');
-  centreAtCanvasCentre(await canvasRect(page), (await screenBoxes(page)).find((b) => b.k === nfc(P.rozcestnik))?.mark, 'Rozcestník d2');
+  // Slice GC (D-3432; AC-Test-Change approved by the owner): the drawing, not the centre note, is centred above 14 nodes.
+  assert.equal(await offCentre(page), null, 'Rozcestník d2: the box round all marks at the canvas\'s centre');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-72
@@ -304,6 +251,7 @@ test('fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize', async ({ browser }) 
   const p480 = await browser.newPage({ viewport: { width: 1440, height: 980 } });
   await panel(p480, { centre: P.plan, depth: 2, n: 21 }, 480);
   const fresh480 = await layoutPoints(p480, graphPanel(p480));
+  const zoom480 = await zoomOf(p480, graphPanel(p480));
   await p480.close();
   // (2) drag the panel's width from 288 to 480
   const page = await browser.newPage({ viewport: { width: 1440, height: 980 } });
@@ -333,10 +281,12 @@ test('fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize', async ({ browser }) 
   assert.equal(await markCount(core, 'graph-relayout'), r0, '(2) no relayout before 150 ms (± 50)');
   await eventually(() => markCount(core, 'graph-relayout'), (n) => n > r0, 1000);
   await sleep(400);
+  await waitState(page, 'settled', graphPanel(page)); // slice GC (D-3425): the final picture
   assert.deepEqual(await layoutSizeOf(page, graphPanel(page)).then((s) => s && Math.round(s.width)), 452, '(2) laid out for the 452 px canvas');
   assert.deepEqual(diff(await layoutPoints(page, graphPanel(page)), fresh480), [], '(2) the layout of a fresh render at 480 px (± 0.01)');
-  // AC-69 as R257's Fill row measures it (the capped room without the fallback; D-3403: a dot graph sits in it).
-  assert.equal(await fillProblem(page, '(2) AC-69 holds at 480 px', 12, graphPanel(page)), null);
+  // Slice GC (D-3426; AC-Test-Change approved by the owner): AC-69's fill goes; the first-paint fit of the fresh render.
+  assert.deepEqual(await outsideCanvas(page, 21, graphPanel(page)), [], '(2) every mark inside the canvas');
+  assert.ok(Math.abs((await zoomOf(page, graphPanel(page))) - zoom480) <= 0.001, `(2) the fresh render's zoom ${zoom480} at 480 px`);
   assert.equal((await core.graphCalls()).length, g0, '(2) no graph_neighbourhood');
   // (5) positions are stored nowhere
   const st = JSON.stringify(await core.uiState());
@@ -382,14 +332,23 @@ test('fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize_window', async ({ page
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-05 AC-13
 
+/** The first paint's zoom: exactly 1 up to 14 drawn nodes; above, slice GC's fit of the shared layout, at most 1 (D-3426;
+ *  AC-Test-Change approved by the owner). */
+async function firstZoom(p: Page, core: FakeCoreHandle, n: number | undefined, at?: ReturnType<typeof graphPanel>): Promise<number> {
+  if ((n ?? 0) <= 14) return 1;
+  const s = await sharedLayout(p, await lastGraphResult(core), await canvasSize(p, at));
+  assert.ok(s.error === null && s.camera.final.zoom > 0 && s.camera.final.zoom <= 1, `the shared layout's fit (${s.error}, zoom ${s.camera.final.zoom})`);
+  return s.camera.final.zoom;
+}
+
 test('fr_grp_05_ac13_every_label_up_to_thirty_nodes', async ({ browser }) => {
   test.setTimeout(600_000);
   const bad: string[] = [];
   for (const c of FULL_LABELS) {
     const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-    await full(p, c);
-    const z = await zoomOf(p);
-    if (Math.abs(z - 1) > 0.0005) bad.push(`${label(c)}: scale ${z}`);
+    const core = await full(p, c);
+    const z = await zoomOf(p), wantZ = await firstZoom(p, core, c.n);
+    if (Math.abs(z - wantZ) > 0.0005) bad.push(`${label(c)}: scale ${z}, want ${wantZ}`);
     // D-3363 (graph-vault.md R270, R254 row Full-view label target; AC-Test-Change approved by the owner): "every label"
     // only up to 14 drawn nodes; in dot mode only the centre's label at rest.
     const ls = await graphLabels(p);
@@ -412,11 +371,11 @@ test('fr_grp_05_ac13_every_label_up_to_thirty_nodes', async ({ browser }) => {
     }
     await p.close();
   }
-  assert.deepEqual(bad, [], 'scale exactly 1; every label shown up to 14 drawn nodes, only the centre\'s in dot mode (R254 full-view target list, R270)');
+  assert.deepEqual(bad, [], 'scale exactly 1 up to 14 drawn nodes, the fit\'s above; every label shown up to 14 drawn nodes, only the centre\'s in dot mode (R254 full-view target list, R270)');
 });
 
 test('fr_grp_05_ac13_every_label_after_fit_and_depth_change', async ({ page }) => {
-  await full(page, { centre: P.plan, depth: 1, n: 10 });
+  const core = await full(page, { centre: P.plan, depth: 1, n: 10 });
   await click(fitBtn(page), 'Fit to screen');
   await sleep(300);
   assert.equal(await zoomOf(page), 1, 'after Fit to screen: scale 1');
@@ -424,7 +383,8 @@ test('fr_grp_05_ac13_every_label_after_fit_and_depth_change', async ({ page }) =
   await click(depthBtn(page, 2), 'depth 2');
   await waitDrawn(page, 21, 4000);
   await sleep(300);
-  assert.equal(await zoomOf(page), 1, 'after a depth change to Plán d2: scale 1');
+  const z2 = await zoomOf(page), wantZ = await firstZoom(page, core, 21);
+  assert.ok(Math.abs(z2 - wantZ) <= 0.0005, `after a depth change to Plán d2: the fit's scale ${wantZ} (got ${z2})`);
   // D-3363 (R270; AC-Test-Change approved by the owner): Plán d2 has 21 dots, so only the centre's label at rest.
   assert.deepEqual((await graphLabels(page)).filter((l) => l.shown === 'true').map((l) => l.k), [nfc(P.plan)], 'only the centre\'s label shown after the depth change (R270)');
   void typeBox;
@@ -437,9 +397,9 @@ test('fr_grp_05_ac14_every_depth_one_label_in_the_panel', async ({ browser }) =>
   const bad: string[] = [];
   for (const c of PANEL_LABELS) {
     const p = await browser.newPage({ viewport: { width: 1440, height: 980 } });
-    await panel(p, c);
-    const z = await zoomOf(p, graphPanel(p));
-    if (Math.abs(z - 1) > 0.0005) bad.push(`${label(c)}: scale ${z}`);
+    const core = await panel(p, c);
+    const z = await zoomOf(p, graphPanel(p)), wantZ = await firstZoom(p, core, c.n, graphPanel(p));
+    if (Math.abs(z - wantZ) > 0.0005) bad.push(`${label(c)}: scale ${z}, want ${wantZ}`);
     const boxes = await screenBoxes(p, graphPanel(p));
     // Slice GL (R260, D-2984, D-2990 = AP-2339; AC-Test-Change approved by the owner): tag nodes have labels, so `tag:`
     // nodes count (D-2938 BP-22's exemption goes); a tag centre's key is `tag:<key>`.
@@ -457,6 +417,6 @@ test('fr_grp_05_ac14_every_depth_one_label_in_the_panel', async ({ browser }) =>
     }
     await p.close();
   }
-  assert.deepEqual(bad, [], 'at 288 px: scale exactly 1; up to 14 drawn nodes every depth-1 label and the centre\'s shown, in dot mode only the centre\'s (R254 panel target list, R270)');
+  assert.deepEqual(bad, [], 'at 288 px: scale exactly 1 up to 14 drawn nodes, the fit\'s above; up to 14 drawn nodes every depth-1 label and the centre\'s shown, in dot mode only the centre\'s (R254 panel target list, R270)');
   void vaultAll;
 });
