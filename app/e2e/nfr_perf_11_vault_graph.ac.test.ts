@@ -65,7 +65,8 @@ test('nfr_perf_11_ac9_vault_graph_of_a_thousand_objects', { timeout: 90 * 60_000
     const n = await objectCount(d);
     console.log(`NFR-PERF-11 AC-9 (1): the generated vault has ${n} objects in graph_vault`);
     assert.ok(n !== null && n >= 1000 && n <= 1050, `graph_vault returns between 1,000 and 1,050 nodes (${n}); tune --notes/--images/--tags`);
-    assert.ok(readMarks(c.log).some((m) => m.mark === 'graph-ready'), 'the first vault graph is drawn');
+    // D-3447: the log line may come a moment after the count; the limits below are measured on the marks' own times.
+    assert.ok(await waitFor(() => readMarks(c.log).some((m) => m.mark === 'graph-ready'), 10_000), 'the first vault graph is drawn');
     await quit(c);
     await measure(c, 3); // warm-up
     const times = await measure(c, 20);

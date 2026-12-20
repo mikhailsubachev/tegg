@@ -284,6 +284,8 @@ The owner approves this table before any AC test changes. Verdicts come from the
 - D-3445, the same rule in WebKit: `fr_grp_01_ac52_…`, `…_ac70_…`, `…_ac74_…`, `…_ac76_…` (5) and `…_ac79_…`; the phone's
   `fr_grp_01_ac64_…` and `…_ac81_graph_tab_…` compare at the page's real letter widths.
 - D-3446, the same rule in the real app: `fr_grp_01_ac79_…` (`e2e/graph_gl`).
+- D-3447, the timing of two real-app tests: `nfr_perf_11_ac9_…` (`e2e/nfr_perf_11_vault_graph`), `nfr_perf_11_ac12_…`
+  (`e2e/graph_gc`).
 
 ### Unchanged
 
