@@ -9,7 +9,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { EXE, lastRequestToReady, lastRequestToSettled, p95, readMarks } from './perf_graph.ts';
 import { REPO, appiumDown, support, tmp, waitFor, type Driver } from './helpers/capture.ts';
@@ -79,8 +79,12 @@ test('nfr_perf_11_ac9_vault_graph_of_a_thousand_objects', { timeout: 90 * 60_000
     // (3) the 5,000-note reference vault, reported
     const ref = join(base, 'Reference');
     if (gen(ref, [])) {
-      const r: GraphCtx = { base, vault: ref, sup: support(base, { name: 'sup-ref', ui: { rightPanel: { open: false, tab: 'backlinks' } } }), log: join(base, 'perf-ref-0.jsonl'), runs: 0 };
+      // D-3448: its own folder for the perf logs, which are named by run; the count is read once the graph is drawn.
+      const own = join(base, 'logs-ref');
+      mkdirSync(own, { recursive: true });
+      const r: GraphCtx = { base: own, vault: ref, sup: support(base, { name: 'sup-ref', ui: { rightPanel: { open: false, tab: 'backlinks' } } }), log: join(own, 'perf-0.jsonl'), runs: 0 };
       const dr = await launchOn(r, 'graph');
+      assert.ok(await waitFor(() => lastRequestToSettled(r.log, 0) !== null, 180_000), 'the reference vault is drawn');
       const rn = await objectCount(dr);
       await quit(r);
       const rt = await measure(r, 5);

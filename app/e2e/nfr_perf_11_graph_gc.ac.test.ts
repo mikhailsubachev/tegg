@@ -13,7 +13,7 @@
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { EXE, generateVault, p95, panelCentre, readMarks } from './perf_graph.ts';
 import { REPO, appiumDown, need, needInGroup, support, tmp, waitFor, type Driver } from './helpers/capture.ts';
@@ -24,13 +24,15 @@ process.on('exit', appiumDown);
 
 const enforce = process.env.TEGG_PERF_REF === '1';
 type Times = { first: number; final: number };
-/** `graph-request` → `graph-ready` and → `graph-settled` of the last request since mark `from` (null until all are there). */
+/** `graph-request` → `graph-ready` and → `graph-settled` of the last request since mark `from` that drew a picture (null
+ *  until all are there). A live refresh with an equal result marks its request and draws nothing (D-980, D-3448). */
 function twoSteps(log: string, from = 0): Times | null {
   const m = readMarks(log).slice(from);
-  const req = [...m].reverse().find((x) => x.mark === 'graph-request');
-  if (!req) return null;
-  const ready = m.find((x) => x.mark === 'graph-ready' && x.ms >= req.ms), settled = m.find((x) => x.mark === 'graph-settled' && x.ms >= req.ms);
-  return ready && settled ? { first: ready.ms - req.ms, final: settled.ms - req.ms } : null;
+  for (const req of m.filter((x) => x.mark === 'graph-request').reverse()) {
+    const ready = m.find((x) => x.mark === 'graph-ready' && x.ms >= req.ms), settled = m.find((x) => x.mark === 'graph-settled' && x.ms >= req.ms);
+    if (ready && settled) return { first: ready.ms - req.ms, final: settled.ms - req.ms };
+  }
+  return null;
 }
 async function timed(c: GraphCtx, from: number, what: string, ms = 60_000): Promise<Times> {
   await waitFor(() => twoSteps(c.log, from) !== null, ms);
@@ -64,7 +66,10 @@ async function depthRuns(c: GraphCtx, d: Driver, view: View, low: 1 | 2, high: 2
   return out;
 }
 function ctx(base: string, name: string, vault: string, view: View | 'vault'): GraphCtx {
-  return { base, vault, sup: support(base, { name: `sup-${name}`, ui: { rightPanel: { open: view === 'panel', tab: 'graph' } } }), log: join(base, `${name}-0.jsonl`), runs: 0 };
+  // Its own folder for the perf logs: they are named by run, so two vaults in one folder would share them (D-3448).
+  const own = join(base, `logs-${name}`);
+  mkdirSync(own, { recursive: true });
+  return { base: own, vault, sup: support(base, { name: `sup-${name}`, ui: { rightPanel: { open: view === 'panel', tab: 'graph' } } }), log: join(own, 'perf-0.jsonl'), runs: 0 };
 }
 
 test('nfr_perf_11_ac10_local_first_300_ms_final_1500_ms', { timeout: 60 * 60_000 }, async () => {
@@ -120,7 +125,9 @@ test('nfr_perf_11_ac11_a_thousand_objects_first_3_s_final_15_s_vault', { timeout
     report('NFR-PERF-11 AC-11, the vault graph of a generated vault of 1,000 objects', await runs(c, 20, 'the vault graph of 1,000 objects'), { first: 3000, final: 15_000 });
     const ref = join(base, 'Reference');
     gen(ref, []);
-    const ts = await runs(ctx(base, 'ref', ref, 'vault'), 3, 'the 5,000-note vault');
+    const big = ctx(base, 'ref', ref, 'vault');
+    await runs(big, 1, 'the 5,000-note vault, warm-up');
+    const ts = await runs(big, 3, 'the 5,000-note vault');
     report('NFR-PERF-11 AC-11, the 5,000-note vault', ts, null);
     console.log(`NFR-PERF-11 AC-11, the 5,000-note vault: laid out ${p95(ts.map((t) => t.final - t.first)) < 500 ? 'without' : 'with'} the final pass, judged by the time between the marks`);
   } finally { rmSync(base, { recursive: true, force: true }); }
