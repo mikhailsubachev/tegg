@@ -213,7 +213,12 @@ export function PreviewPopover({ cur }: { cur: Current }) {
     return () => { setInside(null); setInsideDepth(1); };
   }, [stack]);
   // Back forgets the link just followed: a later double-click doesn't open it (D-1190).
-  const back = () => { insideDoubleClick(); setStack((s) => (s.length > 1 ? s.slice(0, -1) : s)); };
+  // Its button goes away with the old content: the focus it had stays in the popover, so Esc still reaches it (AC-13).
+  const back = () => {
+    insideDoubleClick();
+    if (originRef.current !== 'hover') box.current?.focus({ preventScroll: true });
+    setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
+  };
 
   // ------------------------------------------------------------------ position (AC-5)
   const place = useCallback(() => {
