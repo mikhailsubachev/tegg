@@ -14,7 +14,7 @@ import { cpSync, existsSync, readFileSync, readdirSync, rmSync, writeFileSync } 
 import { join, relative } from 'node:path';
 import {
   FX, appiumDown, changedPaths, end, need, palette, paste, press, read, ready, session, shown, sleep, support, testEnv, textContains, tmp, tree,
-  waitFile, waitMark, type Driver, type Entry,
+  waitFile, waitFor, waitMark, type Driver, type Entry,
 } from './helpers/capture.ts';
 import { OBJECTS, book, bookText, copyVault, linker, linkerText, prepareTypeVault } from './perf_type_move.ts';
 
@@ -111,8 +111,9 @@ test('fr_sto_01_ac8_saving_a_new_folder_moves_the_objects_in_the_real_app', { ti
     paste('Četba');
     assert.ok(await shown(d, 'Saving moves 6 knihy from Knihy/ here (backup first; undo in the status strip).', 3000), 'the B1 help text');
     press('enter');
-    const done = await waitFile(join(c.vault, 'Četba/Kniha jinde.md'), (x) => x !== null, 10_000);
-    assert.ok(done !== null, 'the six are moved');
+    // D-3446: the files land one by one, so wait for all six before comparing.
+    const landed = () => SIX.every((n) => read(c.vault, `Četba/${n}`) !== null);
+    assert.ok(await waitFor(landed, 10_000), 'the six are moved');
     const bad = SIX.filter((n) => read(c.vault, `Četba/${n}`) !== pre[n]);
     assert.deepEqual(bad, [], 'each with its exact bytes (no modified: its type didn\'t change)');
     assert.ok(read(c.vault, '.tegg/types/kniha.yml')?.includes('\nfolder: Četba\n'), 'folder: Četba');

@@ -2,9 +2,12 @@
 // checked the same way by every ring test. The old order (R121's, with heavy nodes in slots ⌊j·n/h⌋) stays when no link
 // crosses in it; otherwise the drawn order has strictly fewer crossings, or is the old one when none better was found.
 // Crossings are counted here by plain geometry, independently of the app's code.
-import type { GraphEdgeDto, GraphResultDto } from '../ui/src/graph/types';
+// The core's answer, only as far as it is read here (no import from ui/: the real-app tests run this file with Node).
+type NodeId = { path: string } | { tag: string };
+type GraphEdgeDto = { a: NodeId; b: NodeId };
+type GraphResultDto = { nodes: { id: NodeId; path?: string | null; tagKey?: string | null; depth: number }[]; edges: GraphEdgeDto[] };
 
-const nodeIdKey = (id: { path: string } | { tag: string }) => ('path' in id ? id.path.normalize('NFC') : `tag:${id.tag.normalize('NFC')}`);
+const nodeIdKey = (id: NodeId) => ('path' in id ? id.path.normalize('NFC') : `tag:${id.tag.normalize('NFC')}`);
 
 type Pt = { x: number; y: number };
 /** Slot k of n on the unit circle. The ring's ellipse is this circle stretched on its axes, which keeps every crossing. */

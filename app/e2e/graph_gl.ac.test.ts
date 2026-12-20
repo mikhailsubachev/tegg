@@ -5,6 +5,8 @@
 // TEGG_TEST=1 with the graph test clock and a temporary Application Support (D-62). Keys go only to Tegg (D-799).
 // Written from the ACs and the contract only (D-61).
 //
+// AC-79's order round the ring: the old order, or one with fewer crossing links (D-3444, D-3446; test/graph-ring-order.ts).
+//
 // Readings (RT points): a node's position is its accessibility frame's centre. The frame holds the mark and the label
 // below it, so its centre sits a fixed distance below the mark's for marks of one size and one-line labels: Tři
 // sousedé's ring is checked as the circle through Balkon, Půda and Sklep (a common offset leaves the radius and the
@@ -15,6 +17,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { appiumDown, ready, shown, sleep, support, tmp, waitFor } from './helpers/capture.ts';
 import { cleanupGraph, externalWrite, graphCopy, graphRoute, launchOn, noteRoute, type GraphCtx } from './helpers/graph.ts';
+import { orderProblems } from '../test/graph-ring-order.ts';
 import { canvasFrame, circleThrough, copyHubs, nodeCentres, nodeFrame, screenSize, windowTo } from './helpers/graph_gl.ts';
 
 after(appiumDown);
@@ -40,6 +43,15 @@ function fresh(name: string, o: { full?: Record<string, unknown>; panel?: Record
     },
   });
   return { base, vault, sup, log: join(base, 'perf-0.jsonl'), runs: 0 };
+}
+/** The graph of Domácnost and its neighbours as `orderProblems` reads it, with the links the vault's files hold now. */
+function ringOf(vault: string, titles: string[]) {
+  const path = (t: string) => (t === 'Sklep' ? SKLEP : `Pages/Domácnost/${t}.md`);
+  const all = ['Domácnost', ...titles];
+  const edges = all.flatMap((a) => [...readFileSync(join(vault, path(a)), 'utf8').matchAll(/\[\[([^\]|#]+)/g)]
+    .map((m) => m[1].normalize('NFC')).filter((b) => b !== a && all.includes(b)).map((b) => ({ a: { path: path(a) }, b: { path: path(b) } })));
+  assert.ok(edges.length >= titles.length, `setup: Domácnost links its ${titles.length} neighbours (${edges.length} links read)`);
+  return { centre: 'Domácnost', nodes: all.map((t) => ({ key: t, node: { id: { path: path(t) }, depth: t === 'Domácnost' ? 0 : 1 } })), edges };
 }
 /** AC-74 (1) from the frames: the circle through the three neighbours, its radius and angles. */
 async function triRing(d: Awaited<ReturnType<typeof launchOn>>, where: string): Promise<string[]> {
@@ -105,11 +117,16 @@ test('fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout', { timeout: 600
     await sleep(1500);
     assert.ok(await shown(d, 'Klíče, Page', 5000), 'the full view draws Domácnost at depth 1');
     const text = readFileSync(join(c.vault, SKLEP), 'utf8');
-    const check = async (order: string[], what: string): Promise<string[]> => {
+    const check = async (old: string[], what: string): Promise<string[]> => {
       const bad: string[] = [];
-      const pts = await nodeCentres(d, ['Domácnost', ...order]);
+      const pts = await nodeCentres(d, ['Domácnost', ...old]);
       const cc = pts['Domácnost'];
-      if (!cc || order.some((t) => !pts[t])) return [`${what}: every node has a frame`];
+      if (!cc || old.some((t) => !pts[t])) return [`${what}: every node has a frame`];
+      // The drawn order, clockwise from the node nearest the top; D-3444 says which orders are right.
+      const fromTop = (t: string) => (angleOf(pts[t], cc) + 450) % 360;
+      const order = [...old].sort((a, b) => fromTop(a) - fromTop(b));
+      if (360 - fromTop(order[order.length - 1]) < fromTop(order[0])) order.unshift(order.pop()!);
+      bad.push(...orderProblems(what, ringOf(c.vault, old), order, old));
       // the ring's angles in the order, 360/n apart from the top (an ellipse keeps the order, not the angle: checked
       // as each next node clockwise from the previous one, the first directly above)
       if (Math.abs(pts[order[0]].x - cc.x) > 3 || !(pts[order[0]].y < cc.y)) bad.push(`${what}: ${order[0]} directly above the centre`);

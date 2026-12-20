@@ -252,7 +252,7 @@ The owner approves this table before any AC test changes. Verdicts come from the
 | FR-GRP-01 AC-72 | A resize still lays out again; compares final pictures; AC-69's fill goes | D-3425, D-3426 | `fr_grp_01_ac72_seeded_per_size_and_relaid_on_resize` (L1, WebKit); `…_window` unchanged |
 | FR-GRP-01 AC-75 | (1), (2) and the rings of (6) unchanged; (3)–(5) and the force cases of (6) go | D-3423, D-3426 | `fr_grp_01_ac75_…_forces_…` and the force cases in `test/graph_gl_model` and `webkit/phone_graph_gl`; `…_rings_…` unchanged |
 | FR-GRP-01 AC-76 | Hub mode's forces (3), (4) go; the tile points stay | D-3423 | `fr_grp_01_ac76_heavy_nodes_and_hub_mode` (`test/graph_gl_model`); WebKit unchanged |
-| FR-GRP-01 AC-79 | (4) and Domácnost d2 in (5) | D-3423 | `fr_grp_01_ac79_…` (`test/graph_gl_model`, `webkit/graph_gl_layout`); L6 unchanged |
+| FR-GRP-01 AC-79 | (4) and Domácnost d2 in (5) | D-3423 | `fr_grp_01_ac79_…` (`test/graph_gl_model`, `webkit/graph_gl_layout`); L6: the order only (D-3446) |
 | FR-GRP-01 AC-80 (phone) | Domácnost d2 and Plán d2 follow the new layout | D-3423, D-3430 | `fr_grp_01_ac80_phone_draws_the_new_layout…` (`test/graph_gl_model`, `webkit/phone_graph_gl`, `e2e-android/android_graph_gl`) |
 | FR-GRP-01 AC-85 (2), (4) | The fill at Plán d2 and d3; the golden file | D-3423, D-3426 | `fr_grp_01_ac85_layout_counts_the_tag_label` (`test/graph_gl_tags`); WebKit unchanged |
 | FR-GRP-01 AC-89 | The drawing area of R263 and the centre ± 2 px go; no overlap, all inside and *Fit* stay | D-3423, D-3426 | `fr_grp_01_ac89_large_graph_drawing_area…` (`test/graph_gt_model`, `webkit/graph_gt`, `webkit/phone_graph_gt`) |
@@ -283,6 +283,7 @@ The owner approves this table before any AC test changes. Verdicts come from the
 
 - D-3445, the same rule in WebKit: `fr_grp_01_ac52_…`, `…_ac70_…`, `…_ac74_…`, `…_ac76_…` (5) and `…_ac79_…`; the phone's
   `fr_grp_01_ac64_…` and `…_ac81_graph_tab_…` compare at the page's real letter widths.
+- D-3446, the same rule in the real app: `fr_grp_01_ac79_…` (`e2e/graph_gl`).
 
 ### Unchanged
 
