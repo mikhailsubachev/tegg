@@ -111,8 +111,10 @@ test('fr_sto_01_ac8_saving_a_new_folder_moves_the_objects_in_the_real_app', { ti
     paste('Četba');
     assert.ok(await shown(d, 'Saving moves 6 knihy from Knihy/ here (backup first; undo in the status strip).', 3000), 'the B1 help text');
     press('enter');
-    // D-3446: the files land one by one, so wait for all six before comparing.
-    const landed = () => SIX.every((n) => read(c.vault, `Četba/${n}`) !== null);
+    // D-3446: the notes move one by one, each new file before its old one goes (Vault::rename_with), so wait until all six
+    // have moved before comparing.
+    const old = (n: string) => (n === 'Starý zápis.md' ? 'Knihy/2025/Starý zápis.md' : `Knihy/${n}`);
+    const landed = () => SIX.every((n) => read(c.vault, `Četba/${n}`) !== null && !existsSync(join(c.vault, old(n))));
     assert.ok(await waitFor(landed, 10_000), 'the six are moved');
     const bad = SIX.filter((n) => read(c.vault, `Četba/${n}`) !== pre[n]);
     assert.deepEqual(bad, [], 'each with its exact bytes (no modified: its type didn\'t change)');
