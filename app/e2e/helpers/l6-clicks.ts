@@ -126,6 +126,9 @@ export async function remote(...args: Parameters<typeof wdio.remote>): ReturnTyp
     // Two given points: the button goes down clear of the edges and up inside the window. A popover's resize handle near
     // the bottom edge is such a drag, and no scrolling moves it.
     if (area.height === 0 && ok(s()) && area.y >= lo && area.y < win.y + win.height) return { s: s(), e: { x: Math.round(area.x), y: Math.round(area.y) } };
+    // Two given points inside the window and no element there: the window's own title bar (FR-UX-01 AC-2 drags the window).
+    const inside = (p: { x: number; y: number }) => p.x > win.x && p.x < win.x + win.width && p.y > win.y && p.y < win.y + win.height;
+    if (!ref && area.height === 0 && inside(start) && inside(area)) return { s: s(), e: { x: Math.round(area.x), y: Math.round(area.y) } };
     if (!ref) throw new Error(`a drag from ${start.x},${start.y} starts or ends outside the window, and no element there can be scrolled`);
     const y0 = (await rect(ref)).y;
     const mid = { x: Math.round(win.x + win.width / 2), y: Math.round(win.y + win.height / 2) };
