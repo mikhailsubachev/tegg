@@ -120,6 +120,11 @@ below ran on the real app for the first time. Logs stay local (not committed).
     the catalog tests that list the graph keys.
 - **Window title of the graph pages (FR-GRP-04 AC-3, FR-GRP-01 AC-10; 2026-12-20):** the criteria ask for the window title
   `Graph of the vault` and `Graph · <title>`, but the app never sets its window title. `fr_grp_04_ac3_…` (L6) fails for it.
+- **A hover preview over a click target (FR-QRY-05 AC-42, L6; 2026-12-20):** `fr_qry_05_ac42_…` fails: the page scrolls under
+  the resting pointer, the preview of the row there opens after a second and covers the group's button, and the click goes to the
+  preview. Next: the test keeps the pointer away from the rows (needs the owner's approval).
+- **The vault graph of a very large vault (NFR-PERF-11 AC-11; 2026-12-20):** 7,200 objects take 15 s to the first picture and 27 s
+  to the final one on the reference Mac. No target is set. Next: the owner decides whether one is needed.
 
 ## Running elsewhere
 

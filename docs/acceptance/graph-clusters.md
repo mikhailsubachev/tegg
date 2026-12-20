@@ -1,6 +1,6 @@
 # Acceptance Criteria: graphs show clusters (slice GC)
 
-See [README](README.md) for conventions. Slice **GC** (plan `docs/plans/gc-graph-clusters-plan.md`). Above 14 drawn nodes
+See [README](README.md) for conventions. Slice **GC** (plan `docs/archive/plans/gc-graph-clusters-plan.md`). Above 14 drawn nodes
 every graph is laid out by the clusters its links form, with few crossings, one-link notes fanned round their hub, and one
 layout for every view. Up to 14 drawn nodes only the order round the ring changes, and only where links would cross (D-3444).
 
