@@ -118,6 +118,8 @@ below ran on the real app for the first time. Logs stay local (not committed).
     the vault graph's header and the phone's vault subtitle put ` · ` and the order of their parts in code, so a locale
     can't reorder them (NFR-OTH-02; slice VG's second QA review, minor). Next: catalog templates for these lines, with
     the catalog tests that list the graph keys.
+- **Window title of the graph pages (FR-GRP-04 AC-3, FR-GRP-01 AC-10; 2026-12-20):** the criteria ask for the window title
+  `Graph of the vault` and `Graph · <title>`, but the app never sets its window title. `fr_grp_04_ac3_…` (L6) fails for it.
 
 ## Running elsewhere
 
