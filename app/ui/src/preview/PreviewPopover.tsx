@@ -213,10 +213,11 @@ export function PreviewPopover({ cur }: { cur: Current }) {
     return () => { setInside(null); setInsideDepth(1); };
   }, [stack]);
   // Back forgets the link just followed: a later double-click doesn't open it (D-1190).
-  // Its button goes away with the old content: the focus it had stays in the popover, so Esc still reaches it (AC-13).
+  // Back to the first object removes its button: the focus it had stays in the popover, so Esc still reaches it (AC-13).
+  // With deeper history the button stays and keeps the focus: ⏎ goes back again.
   const back = () => {
     insideDoubleClick();
-    if (originRef.current !== 'hover') box.current?.focus({ preventScroll: true });
+    if (stack.length <= 2 && originRef.current !== 'hover') box.current?.focus({ preventScroll: true });
     setStack((s) => (s.length > 1 ? s.slice(0, -1) : s));
   };
 
@@ -389,7 +390,7 @@ export function PreviewPopover({ cur }: { cur: Current }) {
     const el = e.target as HTMLElement;
     const inLink = !!el.closest('[data-preview-ref]') && el !== box.current;
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close('esc'); return; }
-    if (e.key === 'Enter' && !inLink && !el.closest('button, [role="button"]')) { e.preventDefault(); e.stopPropagation(); openIt(); return; }
+    if (e.key === 'Enter' && !inLink && !el.closest('button, [role="button"]')) { e.preventDefault(); e.stopPropagation(); if (!e.repeat) openIt(); return; } // a held ⏎ that pressed Back opens nothing
     if (e.key === 'Tab' && !column) {
       const list = [...box.current!.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.offsetParent !== null || x === document.activeElement);
       const last = list[list.length - 1];

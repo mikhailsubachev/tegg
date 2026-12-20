@@ -2,7 +2,7 @@
 // button, which had the focus. The focus went to the page body, so Esc no longer closed the preview.
 import { test } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { PV, ZONE, backBtn, chipNamed, content, focusInside, need, needClosed, needOdkazyLink, needPreview, resizeHandle, startPreviews } from './previews-helpers';
+import { PV, ZONE, backBtn, chipNamed, content, focusInside, main, need, needClosed, needOdkazyLink, needPreview, resizeHandle, startPreviews } from './previews-helpers';
 
 test.use({ timezoneId: ZONE });
 
@@ -29,3 +29,26 @@ for (const how of ['click', 'enter', 'click_then_resize'] as const) {
     await needClosed(page, 'Esc closes the preview after Back');
   });
 }
+
+// QA review: with deeper history the Back button stays, so ⏎ on it goes back again instead of opening the note; a held ⏎
+// that outlives the button opens nothing.
+test('bug_l6_fr_lnk_11_ac13_enter_on_back_twice_goes_back_twice', async ({ page }) => {
+  await startPreviews(page, { at: PV.odkazy, mode: 'click' });
+  await (await need(chipNamed(main(page), '2026-10-07'), 'the link 2026-10-07 in Odkazy')).click();
+  const a = await needPreview(page, '2026-10-07', 'a click previews the daily note');
+  await (await need(chipNamed(content(a, '2026-10-07'), 'Rozpočet 2027'), 'Rozpočet inside the daily note')).click();
+  const b = await needPreview(page, 'Rozpočet 2027', 'Rozpočet replaces the daily note');
+  await (await need(chipNamed(content(b, 'Rozpočet 2027'), 'Jana Nováková'), 'Jana inside Rozpočet')).click();
+  const c = await needPreview(page, 'Jana Nováková', 'Jana replaces Rozpočet');
+  await (await need(backBtn(c, 'Rozpočet 2027'), 'Back to Rozpočet')).focus();
+  await page.keyboard.press('Enter');
+  await needPreview(page, 'Rozpočet 2027', 'the first ⏎ goes back to Rozpočet');
+  await page.keyboard.down('Enter');
+  const last = await needPreview(page, '2026-10-07', 'the second ⏎ goes back to the daily note');
+  await page.keyboard.down('Enter'); // the key repeats
+  await page.keyboard.up('Enter');
+  await page.waitForTimeout(200);
+  assert.ok(await last.isVisible(), 'a held ⏎ does not open the note');
+  await page.keyboard.press('Escape');
+  await needClosed(page, 'Esc closes the preview');
+});
