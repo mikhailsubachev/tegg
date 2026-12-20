@@ -89,8 +89,8 @@ test('fr_imp_07_ac10_source_step_real_app', { timeout: 300_000 }, async () => {
     await (await need(d, 'Choose zip…')).click();
     assert.ok(await shown(d, 'Stop', 3000), '`Stop` while reading');
     const stop = await need(d, 'Stop');
-    const t0 = Date.now();
     await stop.click();
+    const t0 = Date.now(); // D-3446: the test driver's own click does not count
     assert.ok(await waitFor(async () => !(await shown(d, 'Reading the export', 100)), 1500), 'Stop ends reading');
     assert.ok(Date.now() - t0 <= 1500, `within 1 s (${Date.now() - t0} ms)`);
     assert.ok(!(await enabled(d, 'Continue', 300)), 'Continue is disabled again (the empty drop area)');

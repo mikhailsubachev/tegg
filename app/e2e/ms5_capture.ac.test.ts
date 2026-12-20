@@ -276,10 +276,11 @@ test('fr_cap_01_ac13_the_confirmation_panel_and_open', { timeout: 300_000 }, asy
     await pointerAwayFrom(d, await rectOf(d, 'Capture text'));
     const saved1 = Date.now();
     press('enter', ['command']);
-    assert.ok(await shown(d, 'Saved to Inbox', 2000), 'Saved to Inbox');
+    // D-3446: the line first, the panel is there for 1.5 s only.
+    assert.ok(await shown(d, 'Quick Note · Zalít květiny na balkoně', 2000), 'the line');
+    assert.ok(await shown(d, 'Saved to Inbox', 1000), 'Saved to Inbox');
     const panel = await rectOf(d, 'Saved to Inbox');
     assert.ok(panel, 'the panel is on screen');
-    assert.ok(await shown(d, 'Quick Note · Zalít květiny na balkoně', 1000), 'the line');
     assert.equal(frontmost(), 'Finder', 'the panel never takes the key focus');
     const gone1 = await goneAfter(d, saved1, 3500);
     assert.ok(gone1 !== null, 'gone within 3.5 s of the save (1.5 s, D-1358; was 4 s)');

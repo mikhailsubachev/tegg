@@ -182,6 +182,7 @@ test('fr_tag_06_ac6_tag_page_state_survives_relaunch', { timeout: 300_000 }, asy
     await (await need(d, 'Task 2')).click();
     await (await need(d, 'No grouping')).click();
     await (await needMenuItem(d, 'Type')).click(); // the menu and the Type column share the name (D-751)
+    assert.ok(await shown(d, 'Grouped by type', 3000), 'the grouping is applied before the app ends'); // D-3446
     await end(d);
     c.d = undefined;
     const st = uiState(c.sup);
