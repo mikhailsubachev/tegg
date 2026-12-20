@@ -604,8 +604,24 @@ function* clearMarks(input: ClusterInput, g: Net, p: Point[], left: { work: numb
     return x < name.half / far + m && y > r[pin] + name.top - m && y < r[pin] + name.top + name.height / far + m;
   };
   const clear = (q: Point, i: number, o: Point, j: number) => Math.max(Math.abs(o.x - q.x), Math.abs(o.y - q.y)) >= r[i] + r[j] + TIGHT;
-  const apart = (q: Point, i: number) => p.every((o, j) => j === i || clear(q, i, o, j));
   const most = 2 * Math.max(...r) + SPACING.least;
+  // the dots by cells of the widest reach two of them have, so that a place is compared with its neighbours only
+  const cells = new Map<number, Map<number, number[]>>(), cell = (v: number) => Math.floor(v / most);
+  const put = (i: number) => {
+    const x = cell(p[i].x), y = cell(p[i].y), column = cells.get(x) ?? new Map<number, number[]>(), list = column.get(y);
+    cells.set(x, column);
+    if (list) list.push(i); else column.set(y, [i]);
+  };
+  const take = (i: number) => { const list = cells.get(cell(p[i].x))!.get(cell(p[i].y))!; list.splice(list.indexOf(i), 1); };
+  p.forEach((_, i) => put(i));
+  const apart = (q: Point, i: number) => {
+    const cx = cell(q.x), cy = cell(q.y);
+    for (let x = cx - 1; x <= cx + 1; x++) {
+      const column = cells.get(x);
+      if (column) for (let y = cy - 1; y <= cy + 1; y++) for (const j of column.get(y) ?? []) if (j !== i && !clear(q, i, p[j], j)) return false;
+    }
+    return true;
+  };
   const order = p.map((_, i) => i).sort((a, b) => p[a].x - p[b].x || a - b);
   const bad = new Set<number>(), few = new Set<number>();
   for (let k = 0; k < n; k++) {
@@ -626,24 +642,49 @@ function* clearMarks(input: ClusterInput, g: Net, p: Point[], left: { work: numb
   } }
   if (few.size <= FEW) for (const i of few) bad.add(i);
   yield;
+  // the places and the box round each line as plain numbers, so that `harm` passes over the far ones quickly
+  const xs = Float64Array.from(p, (q) => q.x), ys = Float64Array.from(p, (q) => q.y);
+  const [west, east, north, south] = [0, 1, 2, 3].map(() => new Float64Array(edges.length));
+  const box = (l: number) => {
+    const A = p[edges[l][0]], B = p[edges[l][1]];
+    west[l] = Math.min(A.x, B.x); east[l] = Math.max(A.x, B.x); north[l] = Math.min(A.y, B.y); south[l] = Math.max(A.y, B.y);
+  };
+  edges.forEach((_, l) => box(l));
   /** What a place costs besides its distance: crossing links, dots on lines (its own dot and those its links would meet) and
-   *  gaps under SPACING.least. */
-  const harm = (i: number, q: Point) => {
+   *  gaps under SPACING.least. From `limit` on it stops counting: the place is out already. */
+  const harm = (i: number, q: Point, limit: number) => {
     let c = 0;
-    for (const [a, b] of edges) if (a !== i && b !== i && toSegment(q, p[a], p[b]) < r[i] + 1) c += 400;
-    for (const e of at[i]) {
-      const o = other(edges[e], i);
-      for (const [a, b] of edges) if (a !== i && b !== i && a !== o && b !== o && cross(q, p[o], p[a], p[b])) c += 20;
-      for (let j = 0; j < n; j++) if (j !== i && j !== o && toSegment(p[j], q, p[o]) < r[j] + 1) c += 400;
+    for (let j = 0; j < n; j++) {
+      const m = r[i] + r[j] + SPACING.least, x = xs[j] - q.x, y = ys[j] - q.y;
+      if (x < m && x > -m && y < m && y > -m && j !== i && Math.hypot(x, y) < m && (c += 400) >= limit) return c;
     }
-    for (let j = 0; j < n; j++) if (j !== i && Math.hypot(p[j].x - q.x, p[j].y - q.y) < r[i] + r[j] + SPACING.least) c += 400;
+    const m = r[i] + 1;
+    for (let l = 0; l < edges.length; l++) {
+      if (east[l] < q.x - m || west[l] > q.x + m || south[l] < q.y - m || north[l] > q.y + m) continue;
+      const [a, b] = edges[l];
+      if (a !== i && b !== i && toSegment(q, p[a], p[b]) < m && (c += 400) >= limit) return c;
+    }
+    for (const e of at[i]) {
+      const o = other(edges[e], i), O = p[o];
+      const x0 = Math.min(q.x, O.x), x1 = Math.max(q.x, O.x), y0 = Math.min(q.y, O.y), y1 = Math.max(q.y, O.y);
+      for (let l = 0; l < edges.length; l++) {
+        if (east[l] < x0 || west[l] > x1 || south[l] < y0 || north[l] > y1) continue;
+        const [a, b] = edges[l];
+        if (a !== i && b !== i && a !== o && b !== o && cross(q, O, p[a], p[b]) && (c += 20) >= limit) return c;
+      }
+      for (let j = 0; j < n; j++) {
+        const d = r[j] + 1;
+        if (xs[j] < x0 - d || xs[j] > x1 + d || ys[j] < y0 - d || ys[j] > y1 + d) continue;
+        if (j !== i && j !== o && toSegment(p[j], q, O) < d && (c += 400) >= limit) return c;
+      }
+    }
     return c;
   };
   let moved = false;
   for (const i of [...bad].sort((a, b) => a - b)) {
     if (left.work <= 0) break;
     const fine = !onName(p[i], i) && apart(p[i], i);
-    let best: Point | null = null, least = fine ? harm(i, p[i]) : Infinity, found = Infinity;
+    let best: Point | null = null, least = fine ? harm(i, p[i], Infinity) : Infinity, found = Infinity;
     if (fine && least < 200) continue;
     for (let d = 4; d <= 600 && d < least && d <= found + 200 && left.work > 0; d += 4) { yield; for (let k = 0; k < 24; k++) {
       const a = ((k + d * 0.1) * TURN) / 24, q = { x: p[i].x + Math.cos(a) * d, y: p[i].y + Math.sin(a) * d };
@@ -651,10 +692,10 @@ function* clearMarks(input: ClusterInput, g: Net, p: Point[], left: { work: numb
       if (onName(q, i) || !apart(q, i)) continue;
       left.work -= (1 + at[i].length) * (n + edges.length);
       found = Math.min(found, d);
-      const cost = d + harm(i, q);
+      const cost = d + harm(i, q, least - d);
       if (cost < least) { least = cost; best = q; }
     } }
-    if (best) { p[i] = best; moved = true; }
+    if (best) { take(i); p[i] = best; put(i); xs[i] = best.x; ys[i] = best.y; at[i].forEach(box); moved = true; }
     yield;
   }
   return moved;
