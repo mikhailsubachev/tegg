@@ -64,6 +64,7 @@ import { resetJobs, setMoveTypes, showList, startJobs, undoLast, undoLastMove } 
 import { startBridge } from './jobs/bridge';
 import { openVaultConvert } from './vaultConvert/state';
 import { VaultConvertHost } from './vaultConvert/VaultConvert';
+import { ReviewBackfillHost } from './reviewBackfill';
 import { NotUpdatedList } from './jobs/notUpdated';
 import { useTaskBadge } from './tasks/useTasks';
 import { InboxPage } from './inbox/InboxPage';
@@ -1336,7 +1337,7 @@ export function App() {
   panelPending.current = !!panelGraphProps?.pending;
   // D-562: a note route carries its object's type, so the review commands follow its Review row.
   setDateTimeSetting(ui.dateTime);
-  const ctxRoute = route?.id === DAILY ? { ...route, date: route.param, path: objectPathOf(route) } : route?.id === 'note/<path>' ? { ...route, path: route.param ?? null, type: meta?.type, review: meta?.review, hasFrontmatter: meta?.hasFrontmatter }
+  const ctxRoute = route?.id === DAILY ? { ...route, date: route.param, path: objectPathOf(route), review: meta?.review, hasFrontmatter: meta?.hasFrontmatter } : route?.id === 'note/<path>' ? { ...route, path: route.param ?? null, type: meta?.type, review: meta?.review, hasFrontmatter: meta?.hasFrontmatter }
     : route?.id === 'tag/<key>' ? { ...route, path: objectPathOf(route) } : route;
   // D-1675: a remembered `outline` tab (the removed Outline tab), or any unknown tab, shows Backlinks (FR-NAV-05 AC-7).
   const panelTab: PanelTab = ui.rightPanel.tab === 'graph' ? 'graph' : ui.rightPanel.tab === 'related' ? 'related' : 'backlinks';
@@ -2240,6 +2241,7 @@ export function App() {
       )}
       {dialog === 'starter' && <StarterTypesDialog onClose={closeDialog} onAdded={() => { closeDialog(); loadTypes(); }} />}
       {vault && !phone && <VaultConvertHost key={vault.path} vault={vault.path} />}
+      {vault && !phone && <ReviewBackfillHost key={`rb-${vault.path}`} vault={vault.path} openInbox={() => void go({ id: 'inbox' })} />}
       {/* Slice Q: the query editor, the name dialogs, the `Choose a query` picker, the live region and the alert. */}
       <QueryEditorHost types={types} />
       <QueryDialogs />

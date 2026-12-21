@@ -920,6 +920,9 @@ export const en: Catalog = {
   'job.reviewSwitch.runningOff': 'Removing the review state from {plural} · {done} of {n}',
   'job.reviewSwitch.doneOn': { one: 'Review turned on · {count} note marked Reviewed', other: 'Review turned on · {count} notes marked Reviewed' },
   'job.reviewSwitch.notDownloaded': { one: '· {count} not changed (not downloaded)', other: '· {count} not changed (not downloaded)' }, // D-3451
+  // ms4-jobs §16.4 (D-3477): the one-off backfill's status; no Undo.
+  'job.reviewBackfill.done': { one: 'Marked {count} note Unreviewed so it stays in the Inbox', other: 'Marked {count} notes Unreviewed so they stay in the Inbox' },
+  'job.reviewBackfill.skipped': { one: ' · {count} not changed', other: ' · {count} not changed' },
   'job.reviewSwitch.doneOff': { one: 'Review turned off · removed from {count} note', other: 'Review turned off · removed from {count} notes' },
   'job.typeDelete.running': 'Deleting {name} · {done} of {n}',
   'job.typeDelete.done': 'Deleted {name} · {n} {plural} in the trash',
@@ -1335,7 +1338,6 @@ export const en: Catalog = {
   'ts.builtInLocked': "Built-in properties can't be changed",
   'ts.unsupported': "{type} isn't supported yet; the property is kept",
   'ts.reviewHelp': 'New objects start as Unreviewed and show in the Inbox until reviewed.',
-  'ts.reviewLocked': 'Always on for Quick Notes and Daily Notes',
   'ts.defaultMark': 'Default',
   'ts.noTemplate': 'No default template',
   'ts.deleteType': 'Delete {name} type…',
@@ -1772,7 +1774,7 @@ export const en: Catalog = {
   'inbox.todaysNote': 'Today\'s note',
   'inbox.keys': '←↑↓→ move · R reviewed · C convert · A append · L link · # tags · ↩ open',
   'inbox.zero': 'Inbox zero',
-  'inbox.zeroText': 'Everything you captured has been reviewed. New Quick Notes and daily notes land here until you mark them reviewed.',
+  'inbox.zeroText': 'Everything you captured has been reviewed. New items land here until you mark them reviewed.', // D-3468, D-3493
   'inbox.zeroCapture': 'Quick Capture',
   'inbox.zeroToday': 'Open today\'s note',
   'inbox.filteredEmpty': 'No {plural} to review.',
@@ -1968,6 +1970,7 @@ export const en: Catalog = {
   'backups.label.valueRemove': 'Delete property {name}', // ms4-jobs §14.9.1
   'backups.label.reviewOn': 'Turn on review for {plural}', // ms4-jobs §15.1
   'backups.label.reviewOff': 'Turn off review for {plural}',
+  'backups.label.reviewBackfill': 'Give Quick Notes and Daily Notes a review state', // ms4-jobs §16.3, D-3477
   'backups.label.typeDelete': 'Delete type {name}',
   'backups.label.vaultConvert': 'Convert notes to standard Markdown',
   'backups.label.import': 'Import · {space}', // v1-import §9.3, D-1566 (5)

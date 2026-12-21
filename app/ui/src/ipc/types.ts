@@ -123,7 +123,7 @@ export type IpcError = {
 /**
  * `Conflict`, `Gone`, `NotFound`, `NameTaken`, `NotUtf8`, `Io`, `NoVault`, `NotEmpty`, `NotATeggVault`, `Unsupported`;
  * android-edit §2.3 (D-2512; Android only): `ReadOnlyName`, a write to a file stored under an NFD name;
- * 3D (ms3-shell §14.3): `Rule`, `NewerVersion`, `InvalidType`, `BuiltInChanged`, `ReviewLocked`, `SystemType`,
+ * 3D (ms3-shell §14.3): `Rule`, `NewerVersion`, `InvalidType`, `BuiltInChanged`, `SystemType`,
  * `HasObjects`, `UnknownType`.
  */
 kind: string, message: string, 
@@ -186,7 +186,7 @@ version: VersionDto | null,
  */
 state: string, error: TypeFileErrorDto | null, declaredVersion: bigint | null, description: string | null, 
 /**
- * `off`, `on` or `locked`.
+ * `off` or `on` (D-3462: `review: locked` reads as `on`).
  */
 review: string, preview: Array<string>, previewIgnored: Array<string>, 
 /**
@@ -629,7 +629,7 @@ export type PreviewUiDto = { mode?: string, hoverDelay?: number, width?: number,
 export type CaptureVaultDto = { id: string, name: string, color: string | null, };
 export type CaptureTypeDto = { key: string, name: string, icon: string, color: string, folder: string, 
 /**
- * `off`, `on` or `locked`.
+ * `off` or `on` (D-3462: `review: locked` reads as `on`).
  */
 review: string, attributes: Array<AttributeDto>, 
 /**

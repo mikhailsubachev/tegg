@@ -210,7 +210,7 @@ pub struct ConflictDto {
 pub struct IpcError {
     /// `Conflict`, `Gone`, `NotFound`, `NameTaken`, `NotUtf8`, `Io`, `NoVault`, `NotEmpty`, `NotATeggVault`, `Unsupported`;
     /// android-edit §2.3 (D-2512; Android only): `ReadOnlyName`, a write to a file stored under an NFD name;
-    /// 3D (ms3-shell §14.3): `Rule`, `NewerVersion`, `InvalidType`, `BuiltInChanged`, `ReviewLocked`, `SystemType`,
+    /// 3D (ms3-shell §14.3): `Rule`, `NewerVersion`, `InvalidType`, `BuiltInChanged`, `SystemType`,
     /// `HasObjects`, `UnknownType`.
     pub kind: String,
     pub message: String,
@@ -303,7 +303,7 @@ pub struct TypeDto {
     pub error: Option<TypeFileErrorDto>,
     pub declared_version: Option<i64>,
     pub description: Option<String>,
-    /// `off`, `on` or `locked`.
+    /// `off` or `on` (D-3462: `review: locked` reads as `on`).
     pub review: String,
     pub preview: Vec<String>,
     pub preview_ignored: Vec<String>,
@@ -1393,7 +1393,7 @@ pub struct CaptureTypeDto {
     pub icon: String,
     pub color: String,
     pub folder: String,
-    /// `off`, `on` or `locked`.
+    /// `off` or `on` (D-3462: `review: locked` reads as `on`).
     pub review: String,
     pub attributes: Vec<AttributeDto>,
     /// D-567: the default template's frontmatter block only, `---` lines included, no body.

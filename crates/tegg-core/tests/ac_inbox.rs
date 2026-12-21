@@ -61,7 +61,9 @@ const T1: &str = "Tasks/Zavolat instalatérovi.md";
 const S1: &str = "Schůzky/Porada týmu.md";
 const DQ: &str = "Quick Notes/Dvojník.md";
 const DP: &str = "Pages/Dvojník.md";
-const MEMBERS: [&str; 13] = [Q1, Q2, Q4, Q5, Q6, Q7, Q8, D1, D3, N1, P1, T1, S1];
+/// D-3463 (FR-INB-01 AC-17): `review` exactly `unreviewed` for every type; without the backfill (which the core doesn't run
+/// at open, ms4-jobs §16.4) Q4 (no value) and Q5 (`maybe`) aren't members: R61's 13 without them.
+const MEMBERS: [&str; 11] = [Q1, Q2, Q6, Q7, Q8, D1, D3, N1, P1, T1, S1];
 
 // ------------------------------------------------------------------------------------------------ setup (no AC assertions)
 
@@ -148,9 +150,9 @@ fn fr_inb_01_ac1_the_query_lists_exactly_the_13_members() {
     let root = inbox_vault(&sb);
     let core = open(&root, &sb);
     let rows = core.inbox_list();
-    assert_eq!(paths(&rows), sorted(&MEMBERS), "exactly R61's 13 items, in path order");
-    assert_eq!(core.inbox_count(), 13, "inbox_count");
-    for never in [Q3, D2, "Nápady/Starý nápad.md", P2, "Quick Notes/Holý text.md", DQ, DP, "_templates/Quick Note/Quick Note.md", "_templates/Nápad/Nápad.md", ".trash/Quick Notes/Smazaná.md"] {
+    assert_eq!(paths(&rows), sorted(&MEMBERS), "exactly the 11 members, in path order (D-3463)");
+    assert_eq!(core.inbox_count(), 11, "inbox_count");
+    for never in [Q4, Q5, Q3, D2, "Nápady/Starý nápad.md", P2, "Quick Notes/Holý text.md", DQ, DP, "_templates/Quick Note/Quick Note.md", "_templates/Nápad/Nápad.md", ".trash/Quick Notes/Smazaná.md"] {
         assert!(!listed(&core, never), "{never} is never listed");
     }
     let by: BTreeMap<String, InboxRow> = rows.into_iter().map(|r| (nfc(&r.path), r)).collect();
@@ -165,8 +167,6 @@ fn fr_inb_01_ac1_the_query_lists_exactly_the_13_members() {
         "Q1's row"
     );
     assert_eq!(by.get(N1).and_then(|r| r.review_raw.clone()).as_deref(), Some("unreviewed"), "N1: a quoted value");
-    assert_eq!(by.get(Q5).and_then(|r| r.review_raw.clone()).as_deref(), Some("maybe"), "Q5: raw");
-    assert_eq!(by.get(Q4).map(|r| r.review_raw.clone()), Some(None), "Q4: missing");
     assert_eq!(by.get(Q6).map(|r| r.title.clone()), Some(nfc("Žluťoučký kůň")), "Q6: title NFC");
     assert_eq!(by.get(D1).map(|r| (r.title.clone(), r.r#type.clone())), Some(("2026-10-13".to_string(), "daily-note".to_string())), "D1");
     assert_eq!(by.get(S1).map(|r| r.r#type.clone()).as_deref(), Some("schůzka"), "S1: matched key");
@@ -181,8 +181,8 @@ fn fr_inb_01_ac1_unreviewed_with_a_capital_u() {
     write_raw(&root, "Quick Notes/Velké U.md", b"---\nid: 01JB5B0000000000000000R102\ntype: quick-note\ntitle: Velk\xc3\xa9 U\nreview: Unreviewed\ncreated: 2026-10-14T11:00:00+02:00\nmodified: 2026-10-14T11:00:00+02:00\n---\n");
     let core = open(&root, &sb);
     assert!(!listed(&core, "Pages/Velké U.md"), "a Page with review: Unreviewed isn't listed");
-    assert!(listed(&core, "Quick Notes/Velké U.md"), "a Quick Note with an unknown value is (locked type)");
-    assert_eq!(core.inbox_count(), 14, "13 + 1");
+    assert!(!listed(&core, "Quick Notes/Velké U.md"), "nor a Quick Note with it (D-3463: one rule for every type)");
+    assert_eq!(core.inbox_count(), 11, "the 11 members");
 }
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-2
@@ -207,7 +207,7 @@ fn fr_inb_01_ac5_the_query_follows_external_changes() {
     let sb = sandbox();
     let root = inbox_vault(&sb);
     let core = open(&root, &sb);
-    assert_eq!(core.inbox_count(), 13, "start: 13");
+    assert_eq!(core.inbox_count(), 11, "start: 11");
     write_raw(&root, "Quick Notes/Odjinud.md", b"---\nid: 01JB5B0000000000000000R201\ntype: quick-note\ntitle: Odjinud\nreview: unreviewed\ncreated: 2026-10-14T11:30:00+02:00\nmodified: 2026-10-14T11:30:00+02:00\n---\n");
     core.notify_changed(&strs(&["Quick Notes/Odjinud.md"]));
     assert!(wait_until(Duration::from_secs(2), || listed(&core, "Quick Notes/Odjinud.md")).is_some(), "a new unreviewed Quick Note from another program is listed within 2 s");
@@ -219,14 +219,14 @@ fn fr_inb_01_ac5_the_query_follows_external_changes() {
     assert!(wait_until(Duration::from_secs(2), || !listed(&core, Q2)).is_some(), "Q2 moved into .trash/ leaves");
     std::fs::remove_file(root.join(Q4)).expect("setup: delete");
     core.notify_changed(&strs(&[Q4]));
-    assert!(wait_until(Duration::from_secs(2), || !listed(&core, Q4)).is_some(), "Q4 deleted leaves");
+    assert!(wait_until(Duration::from_secs(2), || !listed(&core, Q4)).is_some(), "Q4 deleted isn't listed (it wasn't a member, D-3463)");
     write_raw(&root, S1, swap(&fixture(S1), "type: schůzka", "type: page").as_bytes());
     core.notify_changed(&strs(&[S1]));
     assert!(
         wait_until(Duration::from_secs(2), || core.inbox_list().iter().any(|r| nfc(&r.path) == S1 && r.r#type == "page")).is_some(),
         "S1 changed to page stays (explicit unreviewed) with the type page"
     );
-    assert_eq!(core.inbox_count(), 13 + 1 - 3, "the count follows");
+    assert_eq!(core.inbox_count(), 11 + 1 - 2, "the count follows");
 }
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-8
@@ -236,7 +236,7 @@ fn fr_inb_01_ac8_the_query_is_identical_after_a_rebuild() {
     let sb = sandbox();
     let root = inbox_vault(&sb);
     let first = open(&root, &sb).inbox_list();
-    assert_eq!(first.len(), 13, "13 items");
+    assert_eq!(first.len(), 11, "11 items");
     let rebuilt = open_dirs(&root, &fresh_dirs(&sb, "Bez indexu")).inbox_list();
     assert_eq!(rebuilt, first, "identical rows from the files alone (AR-01, NFR-POR-03)");
 }
@@ -268,8 +268,11 @@ fn fr_inb_02_ac2_written_bytes_keep_the_envelope_and_leave_the_inbox() {
     let sb = sandbox();
     let root = inbox_vault(&sb);
     let core = open(&root, &sb);
-    for p in [Q5, Q6, N1, S1, Q4, Q8] {
+    for p in [Q6, N1, S1, Q8] {
         assert!(listed(&core, p), "{p} is listed before");
+    }
+    for p in [Q5, Q4] {
+        assert!(!listed(&core, p), "{p} (no valid value) isn't a member before the backfill (D-3463)");
     }
     let q5 = fixture(Q5);
     let cases = [
@@ -286,7 +289,7 @@ fn fr_inb_02_ac2_written_bytes_keep_the_envelope_and_leave_the_inbox() {
         assert_eq!(std::fs::read(root.join(p)).unwrap_or_default(), text.as_bytes(), "{p}: exactly these bytes on disk");
         assert!(!listed(&core, p), "{p}: reviewed, no longer listed");
     }
-    assert_eq!(core.inbox_count(), 7, "13 − 6");
+    assert_eq!(core.inbox_count(), 7, "11 − 4");
 }
 
 // ------------------------------------------------------------------------------------------------ FR-INB-02 AC-3
@@ -402,7 +405,7 @@ fn fr_inb_02_ac6_append_writes_the_target_then_the_item_and_links_keep_resolving
     let sb = sandbox();
     let root = inbox_vault(&sb);
     let core = open(&root, &sb);
-    assert!(listed(&core, Q4), "Q4 listed before");
+    assert!(!listed(&core, Q4), "Q4 (no review) isn't a member before the backfill (D-3463)");
     let links_before: Vec<_> = [(Q4, "Dvojník"), (Q4, "Plán webu"), (P2, "Nápad na článek"), (P2, "Dvojník")].iter().map(|(f, t)| resolves(&core, f, t)).collect();
     assert_eq!(links_before, vec![note(DQ), note(P2), note(Q2), note(DP)], "fixture resolution (D-291)");
     let before = snapshot(&root);
@@ -443,7 +446,7 @@ fn fr_inb_02_ac7_a_changed_target_writes_neither_file() {
     let sb = sandbox();
     let root = inbox_vault(&sb);
     let core = open(&root, &sb);
-    assert!(listed(&core, Q4), "Q4 listed");
+    assert!(!listed(&core, Q4), "Q4 (no review) isn't a member before the backfill (D-3463)");
     let b1 = version(&core, P2);
     let theirs = fixture(P2) + "\nDopsáno jinde.\n";
     write_raw(&root, P2, theirs.as_bytes());
@@ -452,7 +455,7 @@ fn fr_inb_02_ac7_a_changed_target_writes_neither_file() {
     let r = core.write_note(P2, target.as_bytes(), Some(&b1));
     assert!(matches!(r, Err(CoreError::Vault(VaultError::Conflict { .. }))), "the target write is refused: {r:?}");
     assert_eq!(changed(&before, &snapshot(&root)), Vec::<String>::new(), "nothing written to either file (the item waits for the target)");
-    assert!(listed(&core, Q4), "the item stays unreviewed");
+    assert!(!listed(&core, Q4), "the item stays as it was (no review value, D-3463)");
 }
 
 #[test]
@@ -460,14 +463,14 @@ fn fr_inb_02_ac7_a_failed_item_write_keeps_it_unreviewed_and_try_again_writes_on
     let sb = sandbox();
     let root = inbox_vault(&sb);
     let (core, fs) = open_failing(&root, &sb, Q4);
-    assert!(listed(&core, Q4), "Q4 listed");
+    assert!(!listed(&core, Q4), "Q4 (no review) isn't a member before the backfill (D-3463)");
     let target = swap(&fixture(P2), "modified: 2026-10-01T09:00:00+02:00", &format!("modified: {NOW}")) + "\n## Bez stavu\n\nViz [[Quick Notes/Dvojník|Dvojník]] a [[Plán webu]].\n";
     let b1 = version(&core, P2);
     ok!(core.write_note(P2, target.as_bytes(), Some(&b1)), "the target write");
     let item = swap(&fixture(Q4), "modified: 2026-10-10T10:00:00+02:00\n---\n", &format!("modified: {NOW}\nreview: reviewed\n---\n"));
     let b2 = version(&core, Q4);
     assert!(core.write_note(Q4, item.as_bytes(), Some(&b2)).is_err(), "the item write fails");
-    assert!(listed(&core, Q4), "the item stays unreviewed (its content is in both files: duplicated, nothing lost)");
+    assert!(!listed(&core, Q4), "the item stays as it was (its content is in both files: duplicated, nothing lost; D-3463)");
     fs.fail.store(false, Ordering::SeqCst);
     let after_target = read(&root, P2);
     let b2 = version(&core, Q4);
@@ -504,7 +507,7 @@ fn fr_inb_03_ac2_core_creates_of_quick_notes_are_members() {
     let captured = format!("---\nid: 01JB5B0000000000000000N302\ntype: quick-note\ntitle: Zachyceno\nreview: unreviewed\ncaptured: {NOW}\ncreated: {NOW}\nmodified: {NOW}\n---\n");
     let p2 = ok!(core.capture_create("quick-note", "Zachyceno", captured.as_bytes()), "capture_create");
     assert!(listed(&core, &p1) && listed(&core, &p2), "both new Quick Notes are in the Inbox at once");
-    assert_eq!(core.inbox_count(), 15, "13 + 2");
+    assert_eq!(core.inbox_count(), 13, "11 + 2");
 }
 
 // ------------------------------------------------------------------------------------------------ FR-INB-03 AC-3
@@ -569,7 +572,7 @@ fn fr_inb_04_ac2_the_same_after_a_rebuild() {
     assert!(o.as_ref().is_some_and(|o| o.r#type == "nápad" && o.id.as_deref() == Some("01JB5B0000000000000000F002")), "after a rebuild: {o:?}");
     assert_eq!(resolves(&core, P2, "Nápad na článek"), note(Q2), "links");
     assert!(core.backlinks(Q2).iter().any(|p| nfc(p) == P2), "backlinks");
-    assert_eq!(core.inbox_count(), 12, "the Inbox without Q2");
+    assert_eq!(core.inbox_count(), 10, "the Inbox without Q2 (11 − 1, D-3463)");
 }
 
 // ------------------------------------------------------------------------------------------------ FR-DLY-05 AC-5

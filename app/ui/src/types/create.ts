@@ -34,7 +34,7 @@ export async function prepareObject(typeKey: string): Promise<Prepared> {
   const key = typeKey.normalize('NFC');
   const type = await ipc.typeGet(key);
   const tpl = await ipc.typeTemplate(key).catch(() => null);
-  const review = (type?.review === 'on' || type?.review === 'locked' ? type.review : 'off') as 'off' | 'on' | 'locked';
+  const review = (type?.review === 'on' ? 'on' : 'off') as 'off' | 'on';
   const k = type?.key ?? key;
   const paths = templatePaths(tpl?.path, type?.folder);
   const template = tpl ? await standardBody(tpl.path, tpl.text, paths?.note, false) : null;
@@ -81,7 +81,7 @@ export async function createObjectForLink(
   const key = plan.type.normalize('NFC');
   const type = await ipc.typeGet(key);
   const tpl = await ipc.typeTemplate(key).catch(() => null);
-  const review = (type?.review === 'on' || type?.review === 'locked' ? type.review : 'off') as 'off' | 'on' | 'locked';
+  const review = (type?.review === 'on' ? 'on' : 'off') as 'off' | 'on';
   const text = newObject({
     type: { key: type?.key ?? key, attributes: schemaOf(type).map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined })), review },
     title: plan.title.normalize('NFC').trim(),

@@ -21,7 +21,7 @@ export function JobStatus() {
       <span className="job-status" role="status">
         {status.text}
         {status.cancel && <button type="button" tabIndex={0} className="link-button" onClick={cancelStatusJob}>{t('job.rename.cancel')}</button>}
-        {status.show && <button type="button" tabIndex={0} className="link-button" onClick={() => showList(true)}>{t('job.folderMove.show')}</button>}
+        {status.show && <button type="button" tabIndex={0} className="link-button" onClick={() => (status.open ? status.open() : showList(true))}>{t('job.folderMove.show')}</button>}
         {status.undo !== undefined && <button type="button" tabIndex={0} className="link-button" onClick={() => void undoMove(status.undo!)}>{t('job.undo')}</button>}
       </span>
     );

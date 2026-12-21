@@ -10,7 +10,7 @@ system: true
 folder: Daily
 icon: calendar
 color: purple
-review: locked
+review: true
 preview: [date]
 removed: [aliases, source]
 attributes:
@@ -92,7 +92,7 @@ system: true
 folder: Quick Notes
 icon: zap
 color: yellow
-review: locked
+review: true
 preview: []
 removed: [aliases, source]
 attributes: []

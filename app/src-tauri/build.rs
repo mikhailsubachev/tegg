@@ -136,6 +136,8 @@ const COMMANDS: &[&str] = &[
     "jobs_ready",
     "value_remove_start",
     "review_switch_start",
+    // ms4-jobs §16.4: the one-off review backfill (desktop and phone; the phone's core starts none).
+    "review_backfill_start",
     "type_delete_start",
     // Slice Q (v1-queries §2, D-1479).
     "queries_list",

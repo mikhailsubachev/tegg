@@ -1950,7 +1950,7 @@ fn ops_of(kind: Kind) -> &'static [Op] {
 /// type-columns.md §3: the effective type-page columns of one type.
 fn effective_columns(t: Option<&tegg_schema::TypeFile>) -> Vec<String> {
     let Some(t) = t else { return vec!["modified".into()] };
-    let review = matches!(t.review, tegg_schema::Review::On | tegg_schema::Review::Locked);
+    let review = t.review == tegg_schema::Review::On;
     let attrs: Vec<String> = tegg_schema::effective_attributes(t).iter().map(|a| nfc(&a.key)).collect();
     let mut out: Vec<String> = Vec::new();
     if let Some(cols) = &t.columns {

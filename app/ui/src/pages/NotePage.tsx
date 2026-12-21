@@ -1688,6 +1688,8 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
   // D-591, D-607: the review control at the right end of the type row (the daily header has its own, D-330).
   const reviewShown = !daily && !draft && editable && !showSource && !moving && reviewable({ path, type: chipKey, hasFrontmatter: !!fmDoc.frontmatter, review: (fmData as Record<string, unknown>).review, typeReview: (chipType as { review?: string } | undefined)?.review });
   const reviewed = reviewOf(fmData);
+  // ms4-daily §14 (D-3465, D-3486, D-3495): the daily header's control follows `reviewable` too.
+  const dailyReviewShown = !!daily && reviewable({ path, type: 'daily-note', hasFrontmatter: !!fmDoc.frontmatter, review: (fmData as Record<string, unknown>).review, typeReview: (chipType as { review?: string } | undefined)?.review });
   const reviewToggle = reviewShown && !isPhone() ? (
     <ReviewCheck reviewed={reviewed} onToggle={(r) => setReviewedRef.current(r)} commands={['note.markReviewed', 'note.markUnreviewed']} />
   ) : null;
@@ -1794,7 +1796,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
                 </div>
               )}
               {daily && (
-                <DailyHeader info={daily} review={reviewOf(fmData)} written={!daily.virtual && editable}
+                <DailyHeader info={daily} review={reviewOf(fmData)} written={!daily.virtual && editable && dailyReviewShown}
                   onReview={(r) => setReviewedRef.current(r)} />
               )}
               {tabsOn ? titleRow('note') : phoneDraft ? (
@@ -1966,7 +1968,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
           {reviewToggle}
         </div>}
         {daily && (
-          <DailyHeader info={daily} review={reviewOf(fmData)} written={!daily.virtual && editable}
+          <DailyHeader info={daily} review={reviewOf(fmData)} written={!daily.virtual && editable && dailyReviewShown}
             onReview={(r) => setReviewedRef.current(r)} />
         )}
         {phone ? (

@@ -79,6 +79,7 @@
     "allow-tag-usage",
     "allow-tag-new-path",
     "allow-jobs-ready",
+    "allow-review-backfill-start",
     "allow-job-plan",
     "allow-graph-neighbourhood",
     "allow-graph-vault",

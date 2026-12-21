@@ -110,6 +110,8 @@ export const ipc = {
   valueRemoveStart: (type: string, key: string) => invoke<JobStartDto>('value_remove_start', { type, key }),
   /** ms4-jobs §15.5: stops in `confirm`; `job_plan` has the count. */
   reviewSwitchStart: (type: string, on: boolean) => invoke<JobStartDto>('review_switch_start', { type, on }),
+  /** ms4-jobs §16.4: the one-off review backfill; `jobId` null when it doesn't run (done mark, the phone). */
+  reviewBackfillStart: () => invoke<{ jobId: number | null }>('review_backfill_start'),
   typeDeleteStart: (type: string) => invoke<JobStartDto>('type_delete_start', { type }),
   // Slice SM-3 (standard-markdown-writing §5).
   /** `atOpen`: the check the app makes on its own; a vault whose question was answered isn't counted. */

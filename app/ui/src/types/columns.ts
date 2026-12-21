@@ -13,9 +13,9 @@ const FALLBACK_UNIVERSAL = ['tags', 'created'];
 const nfc = (s: string) => s.normalize('NFC');
 
 /** R130 menu choices in order (Title excluded): the type's properties in order, then the universal keys; `review` only
- *  when the workflow is on or locked (D-1242). */
+ *  when the workflow is on (D-1242, D-3462). */
 export function columnChoices(type: TypeDto): string[] {
-  const review = type.review === 'on' || type.review === 'locked';
+  const review = type.review === 'on';
   return [...type.attributes.map((a) => nfc(a.key)), ...UNIVERSAL_COLUMNS.filter((k) => k !== 'review' || review)];
 }
 

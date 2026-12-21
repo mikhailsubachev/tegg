@@ -8,6 +8,7 @@ import { currentRegion } from '../tasks/useTasks';
 import { shortDate } from '../tasks/views';
 import { appZone } from '../zone';
 import { chipTypes } from './icons';
+import { inboxMember } from '../review';
 
 export type ChipTarget = { kind: string; type?: string | null; review?: string | null; status?: string | null; due?: string | null; completed?: string | null };
 export type TaskState = 'open' | 'in-progress' | 'done' | 'cancelled';
@@ -31,12 +32,10 @@ function statusOf(label: string, types: TypeDto[]): { state: TaskState; color: s
   return { state: (raw && STATES[raw]) || DEFAULT_STATE[label.trim().toLowerCase()] || 'open', color: opt?.color ?? null };
 }
 
-/** FR-INB-01 membership: `review: unreviewed`, or a Quick Note or Daily Note that isn't `reviewed`. */
+/** FR-INB-01 membership (ms5-capture §18.1, D-3463): `review` exactly `unreviewed`, whatever the type. */
 export function isUnreviewed(info: ChipTarget): boolean {
   if (info.kind !== 'note' && info.kind !== 'daily') return false;
-  const r = info.review?.trim().toLowerCase() ?? null;
-  if (r === 'unreviewed') return true;
-  return (info.type === 'quick-note' || info.type === 'daily-note') && r !== 'reviewed';
+  return inboxMember({ path: '', hasFrontmatter: true, review: info.review });
 }
 
 export function chipState(info: ChipTarget | undefined | null, types: TypeDto[] = chipTypes() as TypeDto[], now = Date.now()): ChipState {
