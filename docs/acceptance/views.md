@@ -2603,7 +2603,7 @@ New catalog keys (texts per the APs named):
 
 ---
 
-# Part eight: grouping by a linked type, and group headers that stand out (plan `docs/plans/inbox-query-grouping.md`)
+# Part eight: grouping by a linked type, and group headers that stand out (plan `docs/archive/plans/inbox-query-grouping.md`)
 
 **Status: draft, 2026-12-21.** Open points D-3467… are at the end of the plan (`## Open points from the ACs`). A criterion that depends on one names it.
 

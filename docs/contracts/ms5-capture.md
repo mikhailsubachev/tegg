@@ -374,7 +374,7 @@ Raised while writing the 5B red tests (D-61). Each test follows the recommendati
 - New command `capture_saved_hover(inside: bool)` (capability of the `capture-saved` window): `true` cancels the pending hide; `false` schedules a hide 1,500 ms later. A newer `capture_saved_show` supersedes both (the generation counter).
 - The panel (`capture.html#saved`) calls it on `pointerenter` (`true`) and `pointerleave` (`false`). The fake core records the calls in `captureLog().savedHover` (an array of booleans) and hides the panel by the same rule, so L5 can check the timing.
 
-## 18. Inbox membership for every type, captures while review is off (D-3462, D-3463, D-3465, D-3468; plan `docs/plans/inbox-query-grouping.md`)
+## 18. Inbox membership for every type, captures while review is off (D-3462, D-3463, D-3465, D-3468; plan `docs/archive/plans/inbox-query-grouping.md`)
 
 ACs: inbox.md FR-INB-01 AC-17, AC-18 (and the "Existing criteria these change" table); queries.md FR-QRY-02 AC-10; capture.md FR-CAP-04 AC-10, AC-11. The backfill job and the type switch: [ms4-jobs.md](ms4-jobs.md) §16; daily notes: [ms4-daily.md](ms4-daily.md) §14; Wall-card review and the `review` filter: [v1-views.md](v1-views.md) §62.5, §66.
 
