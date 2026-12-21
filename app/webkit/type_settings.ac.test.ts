@@ -6,7 +6,7 @@
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { axeContrast } from './read-helpers';
-import { focused, mainName, paletteOptions } from './helpers';
+import { focused, paletteOptions } from './helpers';
 import {
   P, callsOf, commit, description, dialog, eventually, fileText, fileWhen, fixture, gotoSettings, gotoTypePage, isDisabled,
   main, must, newTypeDialog, nonReadCalls, openNoteByTitle, openTypes, original, otherProps, props, property, runCommand,
@@ -692,16 +692,5 @@ test('fr_typ_12_ac1_review_switch_writes_only_review', async ({ page }) => {
   assert.deepEqual(await core.backups(), [], 'no backup');
 });
 
-test('fr_typ_12_ac2_locked_on_quick_and_daily_notes', async ({ page }) => {
-  const core = await openTypes(page);
-  for (const [plural, name] of [['Quick Notes', 'Quick Note'], ['Daily Notes', 'Daily Note']]) {
-    await gotoSettings(page, plural, name);
-    const sw = await must(section(page, 'Review workflow').getByRole('switch', { name: 'Review workflow' }), `${name} switch`);
-    assert.equal(await sw.isChecked(), true, `${name}: checked`);
-    assert.equal(await sw.getAttribute('aria-disabled'), 'true');
-    assert.equal(await description(sw), 'Always on for Quick Notes and Daily Notes');
-    await sw.click({ force: true });
-  }
-  assert.deepEqual((await core.calls()).filter((c) => c.cmd === 'type_patch'), [], 'nothing sent');
-  void mainName;
-});
+// FR-TYP-12 AC-2 (locked on Quick and Daily Notes) is superseded by D-3462 and replaced by AC-12
+// (review_switchable.ac.test.ts `fr_typ_12_ac12_quick_and_daily_notes_can_be_switched`); its test is retired.

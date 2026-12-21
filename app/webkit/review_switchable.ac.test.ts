@@ -15,6 +15,7 @@ import {
 } from './capture-helpers';
 import { dailyVault, gotoDaily, editorBody, reviewToggle, startDaily } from './daily-helpers';
 import { gotoSettings, section } from './review-switch-helpers';
+import { pressNewObject, titleState } from './helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
@@ -69,8 +70,10 @@ test('fr_inb_01_ac18_membership_live_and_marks', async ({ page }) => {
   await startMain(p2, { vault: inboxVault((f) => { f[nfc(LINKS)] = links; }), at: LINKS });
   const chip = (title: string) => main(p2).locator('a[data-path], [data-link-kind="note"]').filter({ hasText: title }).first();
   await must(chip('Bez stavu'), 'the chip to Q4', 5000);
-  const mark = (l: Locator) => l.evaluate((e) => ({ unreviewed: e.matches('[data-unreviewed], .unreviewed') || !!e.querySelector('[data-unreviewed], .unreviewed-dot'), desc: e.getAttribute('aria-description') ?? '' })).catch(() => null);
-  assert.deepEqual(await mark(chip('Bez stavu')), { unreviewed: false, desc: '' }, 'Q4\'s chip: no ring or dot, no Unreviewed description');
+  // The chip's mark is `data-review="unreviewed"` with the `.chip-unrev` dot; its description also holds the preview hint.
+  const mark = (l: Locator) => l.evaluate((e) => ({ unreviewed: e.matches('[data-unreviewed], [data-review="unreviewed"], .unreviewed') || !!e.querySelector('[data-unreviewed], .unreviewed-dot, .chip-unrev'), desc: e.getAttribute('aria-description') ?? '' })).catch(() => null);
+  const q4m = await mark(chip('Bez stavu'));
+  assert.deepEqual([q4m?.unreviewed, /Unreviewed/.test(q4m?.desc ?? '')], [false, false], 'Q4\'s chip: no ring or dot, no Unreviewed description');
   const q1 = await mark(chip('Koupit mléko'));
   assert.equal(q1?.unreviewed && /Unreviewed/.test(q1.desc), true, 'Q1\'s chip shows both');
 });
@@ -161,22 +164,21 @@ test('fr_typ_12_ac16_new_notes_follow_the_switch', async ({ page }) => {
     await saveWithKeys(p);
     const c = await creates(core);
     assert.equal(c.length, 1, `${v}: one capture_create`);
-    assert.equal(/^review: unreviewed$/m.test(c[0].text), v === 'true', `capture with review ${v}: ${v === 'true' ? 'review: unreviewed' : 'no review key'}`);
+    assert.equal(/^review: unreviewed {0,2}$/m.test(c[0].text), v === 'true', `capture with review ${v}: ${v === 'true' ? 'review: unreviewed' : 'no review key'}`);
     await p.close();
   }
   // The ⌘N draft's first write.
   for (const v of ['false', 'true'] as const) {
     const p = await page.context().newPage();
     const core = await startMain(p, { vault: inboxVault((f) => { f[QN_YML] = setReview(f[QN_YML], v); }) });
-    await p.keyboard.press('Meta+n');
-    await p.keyboard.insertText('Quick Note');
-    await p.keyboard.press('Enter');
+    await pressNewObject(p, '⌘N', 'Quick Note'); // waits for the type picker (D-1431) before choosing
+    await eventually(() => titleState(p), (x) => x.focused, 3000);
     await p.keyboard.insertText(`Rychlá ${v}`);
     await p.keyboard.press('Enter');
     await p.keyboard.insertText('text');
     const path = await eventually(async () => (await core.writesTo()).find((x) => x.startsWith('Quick Notes/')), (x) => !!x, 4000);
     assert.ok(path, `${v}: the ⌘N draft is written on its first edit`);
-    assert.equal(/^review: unreviewed$/m.test((await fileText(core, path!)) ?? ''), v === 'true', `⌘N with review ${v}`);
+    assert.equal(/^review: unreviewed {0,2}$/m.test((await fileText(core, path!)) ?? ''), v === 'true', `⌘N with review ${v}`);
     await p.close();
   }
 });
@@ -194,9 +196,9 @@ test('fr_dly_05_ac6_first_write_follows_the_switch', async ({ page }) => {
     texts[v] = (await eventually(() => fileText(core, 'Daily/2026-10-14.md'), (t) => !!t, 4000)) ?? '';
     await p.close();
   }
-  assert.match(texts.true, /^review: unreviewed$/m, 'on: review: unreviewed');
+  assert.match(texts.true, /^review: unreviewed {0,2}$/m, 'on: review: unreviewed'); // a new header's lines end with two spaces (standard-markdown-writing §2)
   assert.equal(masked(texts.locked), masked(texts.true), 'locked reads as on');
-  assert.equal(masked(texts.false), masked(texts.true).replace(/^review: unreviewed\n/m, ''), 'off: no review line, every other line the same');
+  assert.equal(masked(texts.false), masked(texts.true).replace(/^review: unreviewed {0,2}\n/m, ''), 'off: no review line, every other line the same');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-DLY-05 AC-7
@@ -244,5 +246,13 @@ test('fr_cap_04_ac10_quick_note_while_review_is_off', async ({ page }) => {
   const c = await creates(core);
   assert.equal(c.length, 1, 'one capture_create');
   assert.deepEqual(keysOf(c[0].text), ['id', 'type', 'title', 'tags', 'created', 'modified'], 'AC-1\'s file without the review line');
-  assert.ok(await seen(page.getByText('Saved to Quick Notes', { exact: true }), 2000), 'the Saved panel reads `Saved to Quick Notes`');
+  // The Saved panel is its own window (`#saved`, D-543): it gets what the capture sent (as capture_v052 AC-9).
+  const sent = await eventually(async () => (await core.captureLog()).saved, (x) => x.length === 1, 2000);
+  assert.equal(sent.length, 1, 'capture_saved_show once');
+  const panel = await page.context().newPage();
+  const pc = await startCapture(panel, { hash: '#saved', vault: inboxVault((f) => { f[QN_YML] = setReview(f[QN_YML], 'false'); }) });
+  await sleep(300);
+  await pc.showSaved(sent[0]);
+  assert.ok(await seen(panel.getByText('Saved to Quick Notes', { exact: true }), 2000), 'the Saved panel reads `Saved to Quick Notes`');
+  await panel.close();
 });

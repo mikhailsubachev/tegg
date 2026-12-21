@@ -242,7 +242,7 @@ test('fr_qry_05_ac68_linked_lanes_take_no_drops', async ({ page }) => {
   assert.deepEqual(await boardLanes(page), golden('podle-projektu'), 'and the card goes back');
   assert.equal(await b.locator('button[data-command="board.newIn"]').count(), 0, 'no `+` tile');
   assert.equal(await b.locator('[role="button"][data-command="board.laneDrag"]').count(), 0, 'no header grip');
-  assert.equal(await page.getByText(/^New .* in /).count(), 0, 'no `New <Type> in <lane>`');
+  assert.equal(await b.getByText(/^New .* in /).count(), 0, 'no `New <Type> in <lane>`'); // on the board (the page's text starts with the sidebar's `New object`)
   const head = await must(lane(b, lid(P.P3)).locator('header.board-lane-head'), 'Cesta\'s header');
   await head.focus();
   await page.keyboard.press('Alt+ArrowLeft');
