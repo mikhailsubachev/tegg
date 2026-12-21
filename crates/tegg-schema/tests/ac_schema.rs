@@ -177,6 +177,7 @@ fn type_from_json(v: &Value) -> TypeFile {
         color: "gray".into(),
         description: None,
         review: Review::Off,
+        review_word_locked: false,
         preview: vec![],
         hidden: vec![],
         removed: vec![],
@@ -778,12 +779,17 @@ fn fr_typ_12_ac1_review_switch_writes_only_its_line_and_is_off_for_new_and_start
     assert_eq!(do_patch("nápad", &n, vec![TypeOp::SetReview(false)]), Ok(Some(swap(&n, "review: true\n", "review: false\n"))));
 }
 
+/// AC-2 is superseded by D-3462 (FR-TYP-12 AC-12, AC-14): Quick Note and Daily Note can be switched; `review: locked`
+/// reads as on and is rewritten in place by the next write.
 #[test]
 fn fr_typ_12_ac2_locked_review_is_refused() {
     for key in ["quick-note", "daily-note"] {
         let text = sys(key);
-        assert_eq!(parse(key, &text).def.review, Review::Locked, "{key}: locked");
-        assert_eq!(do_patch(key, &text, vec![TypeOp::SetReview(false)]), Err(SchemaError::ReviewLocked), "{key}");
-        assert_eq!(do_patch(key, &text, vec![TypeOp::SetReview(true)]), Err(SchemaError::ReviewLocked), "{key}");
+        assert_eq!(parse(key, &text).def.review, Review::On, "{key}: on");
+        let locked = swap(&text, "review: true\n", "review: locked\n");
+        assert_eq!(parse(key, &locked).def.review, Review::On, "{key}: `locked` reads as on");
+        assert_eq!(do_patch(key, &locked, vec![TypeOp::SetReview(true)]), Ok(None), "{key}: nothing to change");
+        assert_eq!(do_patch(key, &locked, vec![TypeOp::SetReview(false)]), Ok(Some(swap(&text, "review: true\n", "review: false\n"))), "{key}");
+        assert_eq!(do_patch(key, &text, vec![TypeOp::SetReview(false)]), Ok(Some(swap(&text, "review: true\n", "review: false\n"))), "{key}");
     }
 }

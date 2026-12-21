@@ -71,7 +71,8 @@ function vault(r: R, doc: Mod, now: number, zone: string): Gen {
     lines.push('---');
     files[path] = lines.join('\n') + '\n';
     const raw = review === null ? null : review.startsWith('[') ? null : review.replace(/^["']|["']$/g, '').trim();
-    const member = !where.startsWith('_templates') && !where.startsWith('.trash') && (raw === 'unreviewed' || ((type === 'quick-note' || type === 'daily-note') && raw !== 'reviewed'));
+    // D-3463 (ms5-capture §18.1): `review` exactly `unreviewed`, the same for every type.
+    const member = !where.startsWith('_templates') && !where.startsWith('.trash') && raw === 'unreviewed';
     if (member) members.add(path);
   }
   return { files, members };
