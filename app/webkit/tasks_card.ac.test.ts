@@ -333,7 +333,7 @@ for (const theme of ['light', 'dark'] as const) {
     assert.deepEqual([s05.color, s05.bg, s05.weight], [s05.tok.muted, s05.tok.hover, '400'], 'others: muted on hover, 400');
     const h = await must(sectionOf(page, 'today').locator('h2').first(), '`Today & overdue` heading');
     const hs = await chipStyle(h);
-    assert.equal(hs.color, hs.tok.danger, 'the `Today & overdue` heading uses danger (R203)');
+    assert.equal(hs.color, hs.tok.link, 'the `Today & overdue` heading uses link (the current period, D-3476)');
   });
 
   test(`fr_tsk_09_ac3_not_by_colour_alone_${theme}`, async ({ page }) => {

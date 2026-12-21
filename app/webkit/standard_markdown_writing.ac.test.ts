@@ -236,7 +236,7 @@ test('fr_fmt_14_ac24_text_turned_into_an_object', async ({ page }) => {
 test('fr_fmt_14_ac24_notes_created_from_templates', async ({ page }) => {
   const core = await open(page, W.psani, { vault: oldVault((f) => {
     f['_templates/Quick Note/Quick Note.md'] = 'Z šablony: [Čajovna](../../Pages/Čajovna.md).\n';
-    f['.tegg/types/quick-note.yml'] = swap(f['.tegg/types/quick-note.yml'], 'review: locked\n', 'review: locked\ntemplate: _templates/Quick Note/Quick Note.md\n');
+    f['.tegg/types/quick-note.yml'] = swap(f['.tegg/types/quick-note.yml'], 'review: true\n', 'review: true\ntemplate: _templates/Quick Note/Quick Note.md\n');
     f['_templates/Daily Note/Daily Note.md'] = 'Dnes v [čajovně](../../Pages/Čajovna.md), včera [2026-12-12](../../Daily/2026-12-12.md).\n';
   }) });
   await pressNewObject(page, '⌘N', 'Quick Note');
@@ -259,7 +259,8 @@ test('fr_fmt_14_ac24_notes_created_from_templates', async ({ page }) => {
 test('fr_fmt_14_ac24_captures_and_appended_notes', async ({ page }) => {
   // Appended from Quick Notes/ to a note in Pages/.
   const { inboxVault } = await import('./capture-helpers');
-  const v = inboxVault((f) => { f[I.Q4] = swap(f[I.Q4], 'Viz [[Dvojník]] a [[Plán webu]].', 'Viz [dvojníka](./Dvojník.md) a [plán](../Pages/Plán%20webu.md).'); });
+  // D-3463: only `review: unreviewed` is in the Inbox, so Q4 (no value in the fixture) is given one.
+  const v = inboxVault((f) => { f[I.Q4] = swap(swap(f[I.Q4], 'Viz [[Dvojník]] a [[Plán webu]].', 'Viz [dvojníka](./Dvojník.md) a [plán](../Pages/Plán%20webu.md).'), 'title: Bez stavu\n', 'title: Bez stavu\nreview: unreviewed\n'); });
   const core = await startInbox(page, { vault: v });
   await openTriage(page, 'Bez stavu');
   await click(triageMenu(page).getByRole('menuitem', { name: 'Append to…', exact: true }), 'Append to…');

@@ -13,7 +13,7 @@
 // Written from the ACs and the contract only (D-61).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { I, inboxVault, reviewedText } from './capture-helpers';
+import { I, inboxVault, inboxVault13, reviewedText } from './capture-helpers';
 import { conflictsVault } from './editor-helpers';
 import { addHromada, pageVault } from './search-page-helpers';
 import { shellVault } from './helpers';
@@ -62,7 +62,7 @@ const RELATIVE = /\b(\d+\s?(h|min|m|d)|Yesterday|Today|Monday|Tuesday|Wednesday|
 
 test('fr_inb_01_ac14_inbox_read_only_on_the_phone', async ({ browser }) => {
   let page = await phonePage(browser);
-  const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: INBOX_NOW, uiState: ui({ extra: ISO }) });
+  const core = await startPhone(page, { vault: inboxVault13(), route: 'inbox', now: INBOX_NOW, uiState: ui({ extra: ISO }) });
   const before = await fileStateOf(core);
   assert.equal(await h1Is(page, 'Inbox'), 'Inbox', 'the heading Inbox');
   await must(main(page).getByText('13 to review', { exact: true }), 'the summary "13 to review"');
@@ -110,7 +110,7 @@ test('fr_inb_01_ac14_inbox_read_only_on_the_phone', async ({ browser }) => {
   // (TZ) Los Angeles
   const ctx = await browser.newContext({ timezoneId: 'America/Los_Angeles' });
   page = await ctx.newPage();
-  await startPhone(page, { vault: inboxVault(), route: 'inbox', now: '2026-10-14T03:00:00-07:00', uiState: ui({ extra: ISO }) });
+  await startPhone(page, { vault: inboxVault13(), route: 'inbox', now: '2026-10-14T03:00:00-07:00', uiState: ui({ extra: ISO }) });
   const la = await eventually(() => phoneInbox(page), (g) => g.length === 4, 3000);
   assert.deepEqual(la.map((g) => [g.group, g.rows.map((r) => r[0])]), LOS_ANGELES, 'R61\'s (TZ) row in Los Angeles');
   await ctx.close();

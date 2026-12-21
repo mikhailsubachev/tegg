@@ -14,7 +14,7 @@ import {
   writeCalls, WRITE_COMMANDS, goNote, tapToEdit, setCaret, keyboard, panel, propsSheet,
 } from './phone-helpers';
 import { ime } from './phone-ime';
-import { inboxVault, reviewedText } from './capture-helpers';
+import { inboxVault, inboxVault13, reviewedText } from './capture-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
@@ -116,7 +116,7 @@ const Q1 = 'Quick Notes/Koupit mléko.md';
 const Q5 = 'Quick Notes/Divná hodnota.md';
 
 test('fr_inb_02_ac18_reviewed_on_the_phone', async ({ page, browser }) => {
-  const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
+  const core = await startPhone(page, { vault: inboxVault13(), route: 'inbox', now: EDIT_NOW });
   const before = await fileStateOf(core);
   const boxes = main(page).getByRole('checkbox', { name: 'Reviewed', exact: true });
   assert.equal(await boxes.count(), 13, 'every Inbox row has a checkbox Reviewed');

@@ -45,6 +45,12 @@ export function inboxVault(edit?: (files: Record<string, string>) => void): Fake
   edit?.(v.files);
   return v;
 }
+/** D-3463: only `review: unreviewed` is a member; here Q4 (no value) and Q5 (`maybe`) are given it, so the Inbox has the
+ *  13 items of the phone's ACs (android-phone.md FR-INB-01 AC-14). */
+export const inboxVault13 = (): FakeVault => inboxVault((f) => {
+  f[nfc(I.Q4)] = swap(f[nfc(I.Q4)], 'title: Bez stavu\n', 'title: Bez stavu\nreview: unreviewed\n');
+  f[nfc(I.Q5)] = swap(f[nfc(I.Q5)], 'review: maybe', 'review: unreviewed');
+});
 export const original = (path: string) => inboxVault().files[nfc(path)];
 export function swap(text: string | undefined, from: string, to: string): string {
   assert.ok(text !== undefined && text.includes(from), `fixture text contains ${JSON.stringify(from)}`);

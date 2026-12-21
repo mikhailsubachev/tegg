@@ -7,7 +7,7 @@
 import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  M, MODIFIED, bodyOf, displayAsButton, displayAsMenu, editorBody, embedModeGroup, eventually, fileWhen, gotoSettings, headerText,
+  M, MODIFIED, bodyOf, displayAsButton, displayAsMenu, editorBody, embedModeGroup, embedsVault, eventually, fileWhen, gotoSettings, headerText,
   main, modeItem, must, mustBeSaved, needEmbeds, needFrame, nfc, openEmbeds, original, runCommand, seen, sleep, swap, topEmbeds, writes,
   type EmbedInfo, type FakeCoreHandle,
 } from './embeds-helpers';
@@ -144,11 +144,14 @@ async function unreviewedMark(f: Locator, title: string): Promise<{ text: boolea
   return { text: ti >= 0 && ui > ti, dot: ds.length >= 1 };
 }
 
+/** D-3463: only `review: unreviewed` is Unreviewed, so Dvojník (no value in the fixture) is given one. */
+const unreviewedVault = () => embedsVault((f) => { f[nfc(M.dvojnikQ)] = swap(f[nfc(M.dvojnikQ)], 'title: Rychlý dvojník\n', 'title: Rychlý dvojník\nreview: unreviewed\n'); });
+
 test('fr_emb_02_ac18_an_unreviewed_quick_note_frame_shows_the_dot_and_unreviewed', async ({ page }) => {
-  const core = await openEmbeds(page, M.vlozeniDvojnika);
+  const core = await openEmbeds(page, M.vlozeniDvojnika, { vault: unreviewedVault() });
   const f = await needFrame(main(page), 'Rychlý dvojník', 'the full frame of Quick Notes/Dvojník.md');
   assert.equal(await f.getAttribute('data-embed-mode'), 'full', 'setup: a full frame');
-  assert.deepEqual(await unreviewedMark(f, 'Rychlý dvojník'), { text: true, dot: true }, 'an amber dot and "Unreviewed" after the title (a Quick Note without review is an Inbox member, D-600)');
+  assert.deepEqual(await unreviewedMark(f, 'Rychlý dvojník'), { text: true, dot: true }, 'an amber dot and "Unreviewed" after the title (a Quick Note with review: unreviewed, D-600, D-3463)');
   await core.setFile(M.dvojnikQ, swap(original(M.dvojnikQ), 'title: Rychlý dvojník\n', 'title: Rychlý dvojník\nreview: reviewed\n'));
   const after = await eventually(async () => unreviewedMark(await needFrame(main(page), 'Rychlý dvojník'), 'Rychlý dvojník'), (m) => !m.text && !m.dot, 2000);
   assert.deepEqual(after, { text: false, dot: false }, 'after review: reviewed is written outside Tegg both are gone within 2 s');
@@ -156,7 +159,7 @@ test('fr_emb_02_ac18_an_unreviewed_quick_note_frame_shows_the_dot_and_unreviewed
 
 test('fr_emb_02_ac18_page_frames_without_review_show_neither', async ({ page }) => {
   // Red guard first: the Quick Note frame of AC-18 is marked (else "neither" below would pass without the feature).
-  await openEmbeds(page, M.vlozeniDvojnika);
+  await openEmbeds(page, M.vlozeniDvojnika, { vault: unreviewedVault() });
   assert.deepEqual(await unreviewedMark(await needFrame(main(page), 'Rychlý dvojník'), 'Rychlý dvojník'), { text: true, dot: true }, 'guard: the unreviewed Quick Note frame is marked');
   const p2 = await page.context().newPage();
   await openEmbeds(p2, M.rezimy);

@@ -274,7 +274,7 @@ test('fr_ux_03_ac34_panel_c_and_zoom_keys', async ({ page }) => {
   for (const k of ['c', 'Shift+C']) await page.keyboard.press(k);
   await sleep(500);
   assert.deepEqual([(await routeMarks(core)).length - r0, (await navs(core)) - n0], [0, 0], '`C` and ⇧C: no route change, no history entry, no nav_opened (AP-962)');
-  assert.deepEqual((await core.calls()).slice(c0).map((c) => c.cmd).filter((c) => !c.startsWith('plugin:') && c !== 'convert_check'), [], 'no request'); // slice SM-3's dry run after the vault opens aside
+  assert.deepEqual((await core.calls()).slice(c0).map((c) => c.cmd).filter((c) => !c.startsWith('plugin:') && c !== 'convert_check' && c !== 'review_backfill_start'), [], 'no request'); // the review backfill's start (ms4-jobs §16.4) and slice SM-3's dry run after the vault opens aside
   assert.equal((await pFocused(page)).key, nfc(P.rozpocet), 'the focus stays');
   const g0 = (await requests(core)).length;
   const ratio = async (key: string) => { const a = await pScale(page, P.plan); await page.keyboard.press(key); await sleep(150); return (await pScale(page, P.plan)) / a; };
