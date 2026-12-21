@@ -1,7 +1,8 @@
 # Grouping by linked object, review in query views, Inbox membership in queries
 
-Status: accepted by the owner, 2026-12-21: AP-A0…AP-A6 → D-3453…D-3458, AP-B1…AP-B3 → D-3459, AP-C1 option (a) → D-3460.
-Requirements touched: FR-QRY-01, FR-QRY-02, FR-QRY-05, FR-INB-01, FR-INB-02.
+Status: accepted by the owner, 2026-12-21: AP-A0…AP-A6 → D-3453…D-3458, AP-B1…AP-B3 → D-3459, AP-C1 option (a) → D-3460; group headers → D-3461, D-3466; review on Quick and Daily Notes → D-3462…D-3465.
+Scope (owner, 2026-12-21): everything below except step 4 in one slice, the full process (ACs, contract, red tests, build, QA, PR).
+Requirements touched: FR-QRY-01, FR-QRY-02, FR-QRY-05, FR-INB-01, FR-INB-02, FR-TYP-12, FR-DLY-05, FR-CAP-04.
 
 ## Why
 
@@ -64,6 +65,25 @@ itself) is left for later.
   items, which is what D-330 already says a missing value means.
 - **AP-C1 Option (b).** Keep the filter as it is and add a filter `in inbox` (`inbox: true`), matching D-554 exactly.
   Clearer, but a second way to say almost the same thing.
+
+## Step 5: group headers (D-3461, D-3466)
+
+Every grouping in List, Table, Wall, Board and Schedule (date groups included) on the query page, the type page, query
+blocks and the phone: groups as bordered blocks, a tinted header strip with chevron, 18 px bold title, count chip
+(`N items`); a linked object's title is a link without fill with ↗ that opens it; no type icon; current period in the
+link colour, Overdue in the danger colour, `No <attribute>` muted. Board columns: the strip without a chevron. Replaces
+the current group's tint and bar (D-2183-style `group-current`). Design: board pages `Linked grouping & review`, `Views`,
+`Tasks · Schedule`, `Tasks · Kanban`.
+
+## Step 6: review on Quick and Daily Notes can be switched (D-3462…D-3465)
+
+- `Review::Locked` goes; `review: locked` is read as on; new vaults write `review: true` (`crates/tegg-vault/src/new_vault.rs`).
+- Inbox membership is `review: unreviewed` only, for every type (core `inbox5b.rs` `member`, UI `review.ts`); D-3460
+  then holds trivially.
+- New Quick Notes (capture included) and Daily Notes write `review: unreviewed` while the type's review is on.
+- One-off backfill job per vault (D-3464) with a restore point and a machine-local done mark.
+- Type settings: the review switch is enabled for both; switching uses the D-3338…D-3341 job.
+- While off: no `Mark reviewed` in the Daily header or palette for it, no Inbox hint in the capture window.
 
 ## Step 4 (later, not for now)
 
