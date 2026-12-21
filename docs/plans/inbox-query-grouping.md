@@ -34,7 +34,7 @@ itself) is left for later.
 - **AP-A3 No dragging, no `+`.** Lanes aren't drop targets and have no `+`: a drop wouldn't know which property or which
   place in the body to change. (Alternative to decide later: a drop adds a body link `[[lane]]` at the end, as Inbox
   `Link to…` does.)
-- **AP-A4 Menu.** The toolbar Group menu (D-2194) gets a **Linked** section after the properties, listing every type
+- **AP-A4 Menu.** The toolbar Group menu (D-2194) gets one **Linked object** item after the properties, opening a submenu of types with a filter field (D-3456), listing every type
   except Image and PDF; Daily Note is included. It is offered for every query, including multi-type ones, where the menu
   today has only None, Tags, Created and Modified (`app/ui/src/views/display.ts:119`).
 - **AP-A5 File format.** `group_by: { linked: <type key> }` in the query file and in a usage's settings. A mapping, so it
