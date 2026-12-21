@@ -49,7 +49,7 @@ itself) is left for later.
 
 ## Step 2: review from a query card
 
-- **AP-B1 The pill becomes a control.** On a query card (List, Table, Wall) and in a query block, the `Unreviewed` pill is
+- **AP-B1 The pill becomes a control.** On a Wall card (query page or query block; not List chips or Table rows, D-3459), the `Unreviewed` pill is
   a button: click or `R` on the focused card writes `review: reviewed` (one write, FR-SYN-06), as the Inbox checkbox does
   (FR-INB-02). Changes D-600 for query cards only; link chips stay static.
 - **AP-B2 The card stays.** If the query filters on `review`, the reviewed card stays in place dimmed, with a `Reviewed`
