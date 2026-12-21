@@ -56,6 +56,7 @@ Only gates that hold the gate lock (§3.5) and `verify flaky --clear` write thes
 | `acTestPatterns` | Regular expressions (JavaScript syntax) matched against **repository-relative paths** with `/` separators. A file matching any of them is an **AC test file**. Default when omitted: the two patterns above. |
 | `acRunners[]` | How to run AC test files for `check-red` (§5). `dir`: runner working directory, relative to the checkout root. `match`: regex on the repository-relative path selecting files this runner handles. `run`: command template; `{files}` is replaced by the file path(s) relative to `dir`, each single-quoted; `{junit}` by an absolute path where the runner must write a JUnit XML report. |
 | `realAppTests` | Repository-relative directory prefixes (ending in `/`) whose test sources are **real-app tests** for the `l6-coverage` check (§9.5), e.g. `["app/e2e/"]`. When omitted or empty, the check isn't run. |
+| `testLint` | Regular expressions on repository-relative paths: the test files the `test-lint` check (§5.3) reads. When omitted or empty, the check is not run. |
 | `budgets` | Time budget per gate in seconds (§3.4). Defaults: commit 60, push 600, nightly 5400; other gates have no budget. |
 
 Gate order: `commit` < `push` < `nightly` < `milestone` < `release`. A gate runs every step whose `level` is at or below it.
@@ -80,7 +81,8 @@ Git's hook variables (`GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_PREFIX`
 
 Runs in the **working directory as it is**. Order:
 1. **Privacy check** on **staged** files (§6).
-2. Steps with `level: commit`.
+2. **Test lint** on the staged lines (§5.3).
+3. Steps with `level: commit`.
 
 ### 3.2 `verify push [--commit <rev>] [--range <base>..<head>] [--lanes 1] [--all]` (G1)
 
@@ -95,8 +97,9 @@ Order:
 2. **Fixture trailer check** on every commit in the range (§7).
 3. **AC test protection** on every commit in the range (§5.1).
 4. **Red-first check** (§5.2): `check-red` for every commit in the range that **adds** an AC test file, unless its message has a trailer line `Red-First-Exempt: <reason>; approved-by: owner`.
-5. **L6 coverage check** on the tree of `<rev>` (§9.5).
-6. Steps with level `commit` and `push` (`changedOnly` is ignored), scheduled by lane (§3.2.2) and subject to the step memo (§3.2.3).
+5. **Test lint** on every commit in the range (§5.3).
+6. **L6 coverage check** on the tree of `<rev>` (§9.5).
+7. Steps with level `commit` and `push` (`changedOnly` is ignored), scheduled by lane (§3.2.2) and subject to the step memo (§3.2.3).
 
 On success, writes the **tree hash** of `<rev>` (`git rev-parse <rev>^{tree}`), followed by a newline, to `.verify/last-pass` and appends it to the shared `passed-trees` (§1.2; a hash already there moves to the end), but **only if the range was the default range or was set by the pre-push hook** (§4.2). With an explicit `--range`, a passing run is recorded in the summary but `.verify/last-pass` is left unchanged, so a narrowed range can't unlock `git push` (owner decision 2026-10-08); `passed-trees` is left unchanged too. On failure, both are left unchanged.
 
@@ -183,7 +186,8 @@ Every gate run writes a JSON summary to `.verify/runs/<timestamp>-<gate>.json` a
 
 - `result` is `pass` or `fail`; step `result` is `pass`, `fail` or `skipped`. For the commit gate, `commit` is the `HEAD` sha and `tree` is the tree of the staged index (`git write-tree`).
 - `steps[]` is in config order regardless of lanes (§3.2.2). In tree gates each entry also has `lane`; a step skipped by the step memo (§3.2.3) has `result: "skipped"`, `durationMs: 0` and `reuses` (the `startedAt` of the run whose pass it reuses).
-- Check `id`s: `privacy`, `fixtures`, `ac-test-protection`, `red-first`, `flaky`, `l6-coverage`, `milestone-acs`, `milestone-deferred`.
+- `checks[]` lists the checks in the order they ran (§3.1, §3.2).
+- Check `id`s: `privacy`, `fixtures`, `ac-test-protection`, `red-first`, `test-lint`, `flaky`, `l6-coverage`, `milestone-acs`, `milestone-deferred`.
 - Tree gates: a step stopped by its timeout has `timedOut: true` (§3.2.4); a partial run has `partial` (§3.2.5); the summary has `flaky`, the flaky tests of this run (§3.6), an empty array when there are none.
 - `seeds`: every integer found in the step's output after `seed` followed by `=`, `:` or spaces (case-insensitive), in order.
 - JUnit files written to `VERIFY_RESULTS` by the run are copied to `.verify/last-results/` (replacing its previous content).
@@ -290,6 +294,15 @@ A commit's content never changes, so the push gate's `red-first` check (§4 step
 - `verify check-red <commit>` (§5.2) never reads or writes the cache.
 - A missing, unreadable or malformed cache file is treated as empty and rewritten; it never fails the gate.
 
+### 5.3 Test lint (TS-LINT, D-3497)
+
+Check id `test-lint`. Not run, and not listed, when `testLint` (§2) is omitted or empty.
+
+- **Lines checked.** Push gate: for every commit in the range with one parent, the lines it adds to files matching `testLint`, by `git diff -U0 -M <parent> <commit>` (a root commit against the empty tree); merge commits are skipped. `verify commit`: the staged lines, by `git diff --cached -U0 -M`. A line whose first non-blank characters are `//`, `/*` or `*` is skipped. A renamed file counts only its changed lines.
+- **`fixed-wait`.** A checked line matching `\b(sleep|waitForTimeout)\s*\(`, or containing both `new Promise` and `setTimeout(`, fails unless the line itself or the line just above it, in the file as the commit (or the index) has it, matches `//\s*fixed-wait:\s*\S`. Message: `<where> <file>:<line>: fixed wait; wait for a state, or mark a wait before asserting that nothing happens with "// fixed-wait: <reason>" (test-strategy §8.4)`.
+- **`only-skip`.** A checked line matching `\.only\s*\(`, `\.skip\s*\(\s*['"`]` or `\.skip\s*\(\s*\)` (a bare `test.skip()` skips unconditionally) fails; no marker exempts it. Message: `<where> <file>:<line>: .only or an unconditional .skip (TS-I5)`.
+- `<where>` is the commit's short sha (`shortSha`, 10 characters) in the push gate and `staged` in `verify commit`. `<line>` is the line number in the new file. `<file>` is the repository-relative path as written, not quoted or escaped by git (diacritics stay as they are). Each message holds one finding.
+
 ## 6. Privacy check (TS-P AC-1)
 
 Applied to staged files (commit gate: added, copied, modified or renamed, using the staged content) or to every file in the tree (push gate). A file fails if:
@@ -380,10 +393,11 @@ The report (exit 0 always) contains, in this order:
 
 ## 10. Agent definitions (TS-I AC-3)
 
-`.claude/agents/ac-author.md`, `test-author.md`, `qa-reviewer.md`, `explorer.md`, each with YAML frontmatter containing `name:` (the file name without `.md`) and `description:`.
+`.claude/agents/ac-author.md`, `test-author.md`, `test-reviewer.md`, `qa-reviewer.md`, `explorer.md`, each with YAML frontmatter containing `name:` (the file name without `.md`) and `description:`.
 - `qa-reviewer.md`: `tools: Read, Grep, Glob` (read-only).
 - `test-author.md`: its body forbids reading the implementation of the feature under test.
 - `explorer.md`: its body forbids opening `test exports/`.
+- `test-reviewer.md` (TS-I AC-7, D-3497): `tools: Read, Grep, Glob` (read-only); its body forbids reading the implementation of the feature under test.
 
 ## 11. Other commands
 
@@ -398,6 +412,7 @@ Found by the QA review of the first version and deliberately not addressed now. 
 - **Claude hook matching:** `git -C <dir> push`, `git -c … push` and other global options aren't detected; `--no-verify` or a `core.hooksPath` override placed after other arguments isn't caught by the deny rules; `git push` inside quoted text (a commit message, a `grep`) is blocked when last-pass is stale.
 - **Faked pre-push input:** running `./verify hook pre-push` by hand with a made-up stdin line (`<ref> <head> <ref> <head~1>`) checks a narrowed range and still records last-pass, a smaller version of the `--range` route closed in §3.2.
 - **Test helpers aren't protected:** shared helpers such as `tools/qa/test/helpers.ts` can be changed without an `AC-Test-Change:` trailer. The QA reviewer checks such changes (TS-I3).
+- **Test lint (§5.3, D-3497):** a block moved inside a file counts as added, so its old waits need fixing or a marker; merge commits and Rust tests aren't linted; the marker's reason is the author's claim, which the QA reviewer judges.
 - **Merges and the BRD rule (§4.3, D-3496):** a merge commit that adds a new decision to the BRD by hand also passes under `behaviour-unchanged`. The QA reviewer checks merges listed in `context.md` for that.
 - **Step timeouts are opt-in (§3.2.4):** a hanging step without `timeout` hangs its gate, including the nightly run.
 - **Partial runs (§3.2.5):** nothing checks that a step's test files are independent; a helper or fixture that matches `testFiles` by mistake would be treated as a test file. After a partial run the step's JUnit report holds only the files that ran, so `verify coverage` shows the other ACs of that step as not run until the next full run (nightly or `push --all`).
