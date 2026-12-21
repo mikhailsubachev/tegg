@@ -21,6 +21,7 @@ import { queryNav } from '../nav';
 import { GRID, gridNeighbour, gridOf, windowRows } from './grid';
 import { registerBoardSnapshot } from './QueryBoard';
 import { taskStatusChange, writeCardChange } from './write';
+import type { WallReview } from './wallReview';
 
 const nfc = (s: string) => s.normalize('NFC');
 const MAX_CARDS = 150;
@@ -38,7 +39,7 @@ function verticalScroller(el: HTMLElement | null): HTMLElement | null {
   return null;
 }
 
-export function WallGrid({ rows, title, name, types, readOnly, rerun, taskDefs, env: runEnv }: {
+export function WallGrid({ rows, title, name, types, readOnly, rerun, taskDefs, env: runEnv, review = null }: {
   /** The results in their order (narrowed by the toolbar's filters). */
   rows: QueryRowDto[];
   title: string;
@@ -49,6 +50,8 @@ export function WallGrid({ rows, title, name, types, readOnly, rerun, taskDefs, 
   rerun: () => void;
   taskDefs: TaskDefsDto | null;
   env?: QueryEnvDto | null;
+  /** v1-views §66: the review toggles of the cards (null: static pills). */
+  review?: WallReview | null;
 }) {
   const root = useRef<HTMLDivElement | null>(null);
   const [width, setWidth] = useState(0);
@@ -227,6 +230,7 @@ export function WallGrid({ rows, title, name, types, readOnly, rerun, taskDefs, 
               task={r.taskRow && taskDefs ? { ...r.taskRow, readOnly: r.readOnly || r.taskRow.readOnly || !!readOnly } : null}
               nav={taskNav} onToggle={(done) => toggle(r, done)}
               hideKey={null} readOnly={r.readOnly} slot={slot}
+              review={review?.opts(r)} reviewKept={review?.kept(r.path)}
               onOpen={(p) => open(p)}
               onMenu={(anchor) => openMenu(r, anchor)} />
           );

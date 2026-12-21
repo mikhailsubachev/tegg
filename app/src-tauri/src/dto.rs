@@ -361,7 +361,7 @@ pub struct ViewItemDto {
     pub view: Option<String>,
     pub view_broken: bool,
     /// Slice Q3: the item's own grouping (`group_by`); null when absent or broken.
-    #[ts(type = "{ none: true } | { none: false; key: string; period: boolean } | null")]
+    #[ts(type = "{ none: true } | { none: false; key: string; period: boolean; per?: \"day\" | \"week\" | \"month\" | \"year\" | null; linked?: boolean } | null")]
     pub group: Option<serde_json::Value>,
     pub group_broken: bool,
     /// Slice Q3: `vertical` / `horizontal` read as `columns` / `rows`.
@@ -530,7 +530,7 @@ pub enum TypeOpDto {
     /// Slice Q3: a tab's own grouping (`TypeOp::SetViewGroup`); null removes `group_by`, `lanes` and `lane_order`.
     ViewGroup {
         name: String,
-        #[ts(type = "{ none: true } | { none: false; key: string; period: boolean } | null")]
+        #[ts(type = "{ none: true } | { none: false; key: string; period: boolean; per?: \"day\" | \"week\" | \"month\" | \"year\" | null; linked?: boolean } | null")]
         group: Option<serde_json::Value>,
     },
     /// Slice Q3: a tab's own `lanes` (`TypeOp::SetViewLanes`); null removes it.

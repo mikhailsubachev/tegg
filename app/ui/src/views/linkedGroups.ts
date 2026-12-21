@@ -1,83 +1,62 @@
-// Part seven §62.4, §68 (docs/contracts/v1-views.md; ACs views.md part eight, R277; D-3453, D-3454, D-3472, D-3473): the
-// TS twin of the core's `group_linked` for the fake core, tied to it by the L3 corpus
-// tests/fixtures/queries-files/expected-linked-groups.json. One lane per object of the grouping's type that a row links to
-// (the `links_to` set: resolved link targets, never tags), each target once per row; no lane for the row itself, for an
-// object in `_templates/` or `.trash/`, or for a link that resolves to no object (a day without a Daily Note file
-// included). Lanes by the title's collation, ties by NFC path (code points = UTF-8 bytes); `none` last when it has cards.
-// No drops, no excluded lanes, `lane_order` not applied. Cards in the rows' order.
+// Part seven (docs/contracts/v1-views.md §62.4, §68; R277; D-3453, D-3454, D-3472, D-3473): the TS twin of the core's
+// `group_linked`, used by the fake core and tied to it by the L3 corpus tests/fixtures/queries-files/expected-linked-groups.json.
+// An item's lane objects are its resolved link targets (the `links_to` set), each once, kept when the target is an indexed
+// object outside `_templates/` and `.trash/`, isn't the item itself and is of the grouping's type. One lane per kept target,
+// ordered by title (the collator), ties by NFC path bytes; items with no kept target go to `none`, last, only with cards.
+// No drops (D-3455), no excluded lanes, no `lane_order` (D-3473). Pure (AR-03).
 import type { LaneDto } from '../ipc/queries';
 
-/** A run's row: its path, title, matched type key and the paths its links resolve to (in file order, repeats allowed). */
-export type LinkedRow = { path: string; title: string; type: string; links: string[] };
-/** An indexed object: path, title, matched type key; `trashed` / `template` when it is in `.trash/` / `_templates/`. */
+/** A row of the run, in the run's order; `links` are the resolved target paths (or `{ path }` link targets). */
+export type LinkedRow = { path: string; links: readonly (string | { path?: string | null } | null)[] };
+/** An object of the vault (the lane objects' titles and types). */
 export type LinkedObject = { path: string; title: string; type: string; trashed?: boolean; template?: boolean };
 
 const nfc = (s: string) => s.normalize('NFC');
+const bytes = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+const outside = (p: string) => p.startsWith('.trash/') || p.startsWith('_templates/');
 
-/** Code-point order (the core compares NFC paths by UTF-8 bytes, which is the same order). */
-function byCodePoints(a: string, b: string): number {
-  const x = [...a], y = [...b];
-  for (let i = 0; i < Math.min(x.length, y.length); i++) {
-    const d = x[i]!.codePointAt(0)! - y[i]!.codePointAt(0)!;
-    if (d) return d;
-  }
-  return x.length - y.length;
-}
-
-const stemOf = (p: string) => {
-  const n = p.slice(p.lastIndexOf('/') + 1);
-  return n.endsWith('.md') ? n.slice(0, -3) : n;
-};
-
-/** The core's `link_text`: the file stem, or the path without `.md` when another object has the same stem (case-folded). */
-function linkText(path: string, paths: string[]): string {
+/** D-184: the stem when it is unique among `paths` (case-insensitive), else the path without `.md`. */
+export function linkTextOf(path: string, paths: readonly string[]): string {
+  const stemOf = (x: string) => (x.split('/').pop() ?? x).replace(/\.md$/i, '');
   const stem = stemOf(path);
-  const same = paths.filter((p) => stemOf(p).toLowerCase() === stem.toLowerCase()).length;
-  return same <= 1 ? stem : path.endsWith('.md') ? path.slice(0, -3) : path;
+  const same = paths.filter((x) => stemOf(x).toLowerCase() === stem.toLowerCase());
+  return same.length <= 1 ? stem : path.replace(/\.md$/i, '');
 }
 
-const outside = (p: string) => p.startsWith('_templates/') || p.startsWith('.trash/');
-
-/** The lanes of a grouping by `Linked: <typeKey>` over `rows` (the run's order). */
-export function linkedLanes(rows: LinkedRow[], typeKey: string, objects: LinkedObject[], collator: Intl.Collator): LaneDto[] {
-  const key = nfc(typeKey.trim());
+/** §62.4: the lanes of a grouping by the linked type `typeKey` over `rows` (cards index `rows`). */
+export function linkedLanes(rows: readonly LinkedRow[], typeKey: string, objects: readonly LinkedObject[], collator: Intl.Collator): LaneDto[] {
+  const key = nfc(typeKey);
   const byPath = new Map<string, LinkedObject>();
   for (const o of objects) byPath.set(nfc(o.path), o);
-  const allPaths = objects.map((o) => nfc(o.path));
-  const lanes = new Map<string, { title: string; lane: LaneDto }>();
-  const none: LaneDto['cards'] = [];
+  const live = [...byPath.entries()].filter(([p, o]) => !o.trashed && !o.template && !outside(p)).map(([p]) => p);
+  const lanes = new Map<string, LaneDto>();
+  const none: LaneDto = { id: 'none', kind: 'none', value: null, label: '', color: null, target: null, excluded: false, dropTarget: false, cards: [], days: [], doneWithin: null, current: false };
   rows.forEach((r, row) => {
-    const me = nfc(r.path);
-    const seen = new Set<string>();
-    let kept = false;
-    for (const raw of r.links) {
+    const self = nfc(r.path);
+    const kept = new Set<string>();
+    for (const l of r.links ?? []) {
+      const raw = typeof l === 'string' ? l : l?.path ?? null;
+      if (!raw) continue;
       const p = nfc(raw);
-      if (p === me || outside(p) || seen.has(p)) continue;
-      seen.add(p);
-      const t = byPath.get(p);
-      if (!t || t.trashed || t.template || nfc(t.type) !== key) continue;
-      let l = lanes.get(p);
-      if (!l) {
-        const title = nfc(t.title);
-        l = {
-          title,
-          lane: {
-            id: `linked:${p}`, kind: 'linked', value: `[[${linkText(p, allPaths)}]]`, label: title, color: null, target: p,
-            excluded: false, dropTarget: false, cards: [], days: [], doneWithin: null, current: false,
-          },
-        };
-        lanes.set(p, l);
-      }
-      l.lane.cards.push({ row, raw: [] });
-      kept = true;
+      if (p === self || outside(p) || kept.has(p)) continue;
+      const o = byPath.get(p);
+      if (!o || o.trashed || o.template || nfc(o.type) !== key) continue;
+      kept.add(p);
     }
-    if (!kept) none.push({ row, raw: [] });
+    if (!kept.size) { none.cards.push({ row, raw: [] }); return; }
+    for (const p of kept) {
+      let lane = lanes.get(p);
+      if (!lane) {
+        lane = {
+          id: `linked:${p}`, kind: 'linked', value: `[[${linkTextOf(p, live)}]]`, label: nfc(byPath.get(p)!.title), color: null, target: p,
+          excluded: false, dropTarget: false, cards: [], days: [], doneWithin: null, current: false,
+        };
+        lanes.set(p, lane);
+      }
+      lane.cards.push({ row, raw: [] });
+    }
   });
-  const out = [...lanes.values()]
-    .sort((a, b) => collator.compare(a.title, b.title) || byCodePoints(a.lane.id, b.lane.id))
-    .map((x) => x.lane);
-  if (none.length) {
-    out.push({ id: 'none', kind: 'none', value: null, label: '', color: null, target: null, excluded: false, dropTarget: false, cards: none, days: [], doneWithin: null, current: false });
-  }
+  const out = [...lanes.values()].sort((a, b) => collator.compare(a.label, b.label) || bytes(a.target!, b.target!));
+  if (none.cards.length) out.push(none);
   return out;
 }

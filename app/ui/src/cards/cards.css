@@ -60,6 +60,15 @@
   color: var(--unrev); background: var(--unrev-bg); white-space: nowrap;
 }
 .card-unreviewed .chip-unrev { margin-left: 0; }
+/* v1-views §66 (D-3459): the Wall card's review toggle and the cards kept in place after Mark reviewed. */
+button.card-review { font: inherit; font-size: 12px; line-height: 18px; border: 0; margin: 0; cursor: pointer; }
+button.card-review:hover { box-shadow: inset 0 0 0 1px var(--unrev); }
+button.card-review[aria-pressed="true"] { color: var(--muted); background: var(--hover); }
+button.card-review[aria-pressed="true"]:hover { box-shadow: inset 0 0 0 1px var(--border); }
+button.card-review:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+button.card-review[aria-disabled="true"] { cursor: default; box-shadow: none; opacity: 0.6; }
+.object-card[data-review-kept] { opacity: 0.55; }
+.object-card[data-review-kept]:focus-visible, .object-card[data-review-kept]:focus-within { opacity: 0.8; }
 .card-local { font-size: 12px; line-height: 18px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .card-pills > a.chip { padding-left: 5px; padding-right: 5px; }
 .card-pills > a.chip, .card-footer a.chip { max-width: 100%; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

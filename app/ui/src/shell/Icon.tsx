@@ -230,7 +230,8 @@ function lucideName(name: string): { fallback: string; written: string } | null 
   return { fallback: rest.slice(0, i), written: rest.slice(i + 1) };
 }
 
-/** `dataIcon`: the `data-icon` value when it differs from the glyph (link chips name the type's icon, FR-LNK-07). */
+/** `dataIcon`: the `data-icon` value when it differs from the glyph (link chips name the type's icon, FR-LNK-07); `''`
+ *  leaves it out (a control's glyph, not an object's icon: group strips, v1-views §65). */
 export function Icon({ name, size = 16, dataIcon, typeColor }: { name: string; size?: number; dataIcon?: string; typeColor?: string }) {
   const l = lucideName(name);
   if (l) {
@@ -239,7 +240,7 @@ export function Icon({ name, size = 16, dataIcon, typeColor }: { name: string; s
     name = l.fallback;
   }
   return (
-    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={dataIcon ?? name} {...typeTint(typeColor)}>
+    <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" data-icon={dataIcon === '' ? undefined : dataIcon ?? name} {...typeTint(typeColor)}>
       <path d={PATHS[name] ?? PATHS.dot} />
     </svg>
   );

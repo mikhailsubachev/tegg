@@ -160,7 +160,7 @@ export function ResultsTable({ def: fileDef, rows, types, typeOf, typeName, titl
               const { className, ...rest } = grouped!.attrs(it.g);
               return (
                 <tr key={`group:${it.g.id}`} className={className} {...rest} data-index={i} tabIndex={-1}>
-                  <td colSpan={cols.length}><div className="group-header-cell">{grouped!.parts(it.g)}</div></td>
+                  <td colSpan={cols.length}><div className="group-header-cell group-strip">{grouped!.parts(it.g)}</div></td>
                 </tr>
               );
             }

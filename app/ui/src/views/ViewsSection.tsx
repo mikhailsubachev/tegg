@@ -12,7 +12,8 @@ import { openQueryEditor } from '../queries/editorHost';
 import { refreshQueries, useQueries } from '../queries/store';
 import { restoreDefaultViews, restoreState } from './defaultViews';
 import { nameKey, viewTabs, viewsAfterDrop, viewsAfterMove, viewsAfterRemove } from './model';
-import { checkedChoiceId, groupChoices, viewKindText } from './display';
+import { checkedChoiceId, groupChoices, linkedTypeChoices, linkedTypeName, viewKindText } from './display';
+import { chipTypes } from '../links/icons';
 import { sortKeyName } from '../queries/SortPopover';
 import './views.css';
 
@@ -57,13 +58,13 @@ export function ViewsSection({ type, send, reload, onAddView }: {
 
   // D-2194 (b), §41.11: `<Display> · by <attribute>` from each tab's effective display and grouping: the item's own
   // valid values over the query file's (one read per tab's query); an own grouping the type can't use reads the query's.
-  const [defs, setDefs] = useState<Record<string, { groupBy: string | null; groupPeriod: boolean } | null>>({});
+  const [defs, setDefs] = useState<Record<string, { groupBy: string | null; groupPeriod: boolean; groupLinked: boolean } | null>>({});
   const tabNames = tabs.filter((x) => x.summary).map((x) => x.summary!.name);
   const stamp = tabs.map((x) => `${x.summary?.name ?? ''}\u0000${x.summary?.modified ?? ''}`).join('\n');
   useEffect(() => {
     let alive = true;
     for (const n of tabNames) {
-      void ipc.queryGet(n).then((q) => { if (alive) setDefs((g) => ({ ...g, [n]: q.def ? { groupBy: q.def.groupBy ?? null, groupPeriod: !!q.def.groupPeriod } : null })); },
+      void ipc.queryGet(n).then((q) => { if (alive) setDefs((g) => ({ ...g, [n]: q.def ? { groupBy: q.def.groupBy ?? null, groupPeriod: !!q.def.groupPeriod, groupLinked: !!q.def.groupLinked } : null })); },
         () => { if (alive) setDefs((g) => ({ ...g, [n]: null })); });
     }
     return () => { alive = false; };
@@ -73,17 +74,23 @@ export function ViewsSection({ type, send, reload, onAddView }: {
   const kindRead = (tab: (typeof tabs)[number]) => !tab.summary || tab.summary.name in defs;
   const choices = groupChoices(type, [type.key]);
   // R239: a date key is one entry under `Dates` (Schedule and Day…Year alike); `checkedChoiceId` names it.
-  const valid = (g: { key: string; period: boolean }) => { const id = checkedChoiceId(g, choices); return choices.some((c) => c.id === id) && (!g.period || id.startsWith('date:')); };
+  const valid = (g: { key: string; period: boolean; linked?: boolean }) => {
+    // Part seven §62.2, §64: a linked grouping is valid when it names a defined type other than Image and PDF.
+    if (g.linked) return linkedTypeChoices(chipTypes() as TypeDto[]).some((x) => x.key.normalize('NFC') === nfc(g.key));
+    const id = checkedChoiceId(g, choices); return choices.some((c) => c.id === id) && (!g.period || id.startsWith('date:'));
+  };
   const kindText = (tab: (typeof tabs)[number]) => {
     if (!tab.kind) return null;
     const item = (type.viewItems ?? []).find((i) => nameKey(i.name) === tab.key);
     const fileDef = tab.summary ? defs[tab.summary.name] ?? null : null;
-    let grouping: { key: string; period: boolean } | null = fileDef?.groupBy ? { key: nfc(fileDef.groupBy), period: fileDef.groupPeriod } : null;
+    let grouping: { key: string; period: boolean; linked?: boolean } | null = fileDef?.groupBy ? { key: nfc(fileDef.groupBy), period: fileDef.groupPeriod, linked: fileDef.groupLinked } : null;
     const own = item?.group ?? null;
     if (own && own.none) grouping = null;
-    else if (own && !own.none && valid({ key: nfc(own.key), period: own.period })) grouping = { key: nfc(own.key), period: own.period };
+    else if (own && !own.none && valid({ key: nfc(own.key), period: own.period, linked: !!own.linked })) grouping = { key: nfc(own.key), period: own.period, linked: !!own.linked };
     if (grouping && !valid(grouping)) grouping = null;
-    return viewKindText(tab.kind, grouping ? sortKeyName(grouping.key, type).label : null);
+    // §64: `<Display> · by Linked: <Type>`.
+    const by = grouping ? (grouping.linked ? t('group.linkedName', { type: linkedTypeName(grouping.key, chipTypes() as TypeDto[]) }) : sortKeyName(grouping.key, type).label) : null;
+    return viewKindText(tab.kind, by);
   };
 
   const write = (next: string[] | null, announce?: string) => {
