@@ -368,7 +368,7 @@ impl Core {
     fn start(vault: Vault, opts: CoreOptions, extras: OpenExtras) -> Result<Core, CoreError> {
         let local = vault.local_dir();
         let index = Index::open(&local.join(INDEX_FILE))?;
-        if index.is_empty() {
+        if index.created() {
             review_backfill::clear(&local); // ms4-jobs §16.4: a new index.sqlite (none at open, or a reset)
         }
         let graph_ready = AtomicBool::new(!index.is_empty());
