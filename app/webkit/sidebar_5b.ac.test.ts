@@ -35,7 +35,7 @@ test('fr_nav_04_ac1_entries_and_order', async ({ page }) => {
     assert.ok(b!.y >= last, `${name} below the previous entry`);
     last = b!.y;
   }
-  assert.equal(await sidebarCount(page), '13', 'Inbox with its count');
+  assert.equal(await sidebarCount(page), '11', 'Inbox with its count (D-3463)');
   assert.equal(await sb.getByText('Home', { exact: true }).count(), 0, 'no Home entry (D-613)');
   // Slice PIN (D-1375): Pinned is built. Slice Q (D-1447): Queries is built too, no longer TBD v1.0.
   assert.doesNotMatch(await description(sb.getByRole('link', { name: 'Queries', exact: true })), /Coming in v1\.0/, 'Queries: not Coming in v1.0');
@@ -48,20 +48,20 @@ test('fr_nav_04_ac2_the_inbox_count_follows_the_query', async ({ browser }) => {
   const page = await ctx.newPage();
   const v = inboxVault();
   const core = await startMain(page, { vault: v });
-  assert.equal(await sidebarCount(page), '13', '13');
-  assert.equal(await description(inboxEntry(page)), '13 items to review', 'the description (plural forms)');
+  assert.equal(await sidebarCount(page), '11', '11 (D-3463)');
+  assert.equal(await description(inboxEntry(page)), '11 items to review', 'the description (plural forms)');
   await runCommand(page, 'Go to Inbox');
   await click(main(page).getByRole('button', { name: 'Quick Notes' }).first(), 'filter Quick Notes');
-  assert.equal(await sidebarCount(page), '13', 'not the page filter');
+  assert.equal(await sidebarCount(page), '11', 'not the page filter');
   await click(reviewedBox(await must(cardNamed(page, CARD.Q1), 'Q1')), 'Reviewed');
-  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '12', 1000), '12', 'within 1 s of an action in Tegg');
+  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '10', 1000), '10', 'within 1 s of an action in Tegg');
   await core.setFile('Quick Notes/Odjinud.md', '---\nid: 01JB5B0000000000000000R201\ntype: quick-note\ntitle: Odjinud\nreview: unreviewed\ncreated: 2026-10-14T11:30:00+02:00\nmodified: 2026-10-14T11:30:00+02:00\n---\n');
-  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '13', 2000), '13', 'within 2 s of an external change');
+  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '11', 2000), '11', 'within 2 s of an external change');
   const cap = await ctx.newPage();
   await startCapture(cap, { vault: v });
   await typeInCapture(cap, 'Zachyceno');
   await cap.keyboard.press('Meta+Enter');
-  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '14', 2000), '14', 'within 2 s of a capture');
+  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '12', 2000), '12', 'within 2 s of a capture');
   await ctx.close();
 });
 

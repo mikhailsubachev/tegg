@@ -368,6 +368,9 @@ impl Core {
     fn start(vault: Vault, opts: CoreOptions, extras: OpenExtras) -> Result<Core, CoreError> {
         let local = vault.local_dir();
         let index = Index::open(&local.join(INDEX_FILE))?;
+        if index.created() {
+            review_backfill::clear(&local); // ms4-jobs §16.4: a new index.sqlite (none at open, or a reset)
+        }
         let graph_ready = AtomicBool::new(!index.is_empty());
         let recency: HashMap<String, i64> = tegg_vault::read_local_file(&local.join(RECENT_FILE))
             .and_then(|b| serde_json::from_slice::<HashMap<String, i64>>(&b).ok())
@@ -1345,6 +1348,8 @@ pub mod queries_q;
 pub mod cards;
 mod convert;
 pub use convert::ConvertCheck;
+/// ms4-jobs §16.4: the one-off review backfill's start and done mark.
+mod review_backfill;
 /// v1-views §25 (Q2-T, R202): the default task views, their migration and `Restore default views`.
 pub mod taskviews;
 mod yaml_text;

@@ -13,6 +13,7 @@ import { tagKey } from '../tags/keys';
 import { cardParts, type CardItem } from '../cards/model';
 import { cardEnv } from '../cards/env';
 import type { PreviewTarget } from './types';
+import { inboxMember } from '../review';
 
 /** An item of the strip (slice OC, D-2068, D-2093): the card's pill-area items, then its footer link. */
 export type StripItem = CardItem;
@@ -141,8 +142,7 @@ async function modelOf(note: EmbedNoteDto, target: PreviewTarget, signal: AbortS
   const dups = duplicateDetails();
   const details = dupRead ? dupRead.get(nfc(note.path)) ?? null : null;
   const detailsLater = dupRead ? undefined : dups.then((m) => m.get(nfc(note.path)) ?? null);
-  const review = typeof data.review === 'string' ? data.review.trim().toLowerCase() : null;
-  const unreviewed = review === 'unreviewed' || ((typeKey === 'quick-note' || typeKey === 'daily-note') && review !== 'reviewed');
+  const unreviewed = inboxMember({ path: note.path, hasFrontmatter: true, review: data.review }); // ms5-capture §18.1
   const id = typeof data.id === 'string' ? nfc(data.id) : null;
   return {
     state: 'ok', path: nfc(note.path), id, title, type: typeKey, details, detailsLater, strip, body: kind, text, links: all, notice,

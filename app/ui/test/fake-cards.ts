@@ -36,12 +36,12 @@ const linkInner = (v: unknown): string | null => {
 };
 const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
 
-/** R61 (D-554, D-600): an Inbox member. */
-export function inboxMember(path: string, type: string, fm: Record<string, unknown>): boolean {
+/** R61 (D-554, D-600; D-3463: one rule for every type, ms5-capture §18.1): an Inbox member. */
+export function inboxMember(path: string, _type: string, fm: Record<string, unknown>): boolean {
   const p = nfc(path);
   if (p.startsWith('_templates/') || p.startsWith('.trash/')) return false;
   const review = typeof fm.review === 'string' ? nfc(fm.review.trim()) : null;
-  return review === 'unreviewed' || (['quick-note', 'daily-note'].includes(type) && review !== 'reviewed');
+  return review === 'unreviewed';
 }
 
 /** The tags as the index has them: frontmatter then inline, the spelling as written, one per key, NFC. */

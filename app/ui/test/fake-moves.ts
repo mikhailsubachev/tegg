@@ -135,7 +135,6 @@ export async function handle(cmd: string, a: any, files: Files): Promise<any> {
     const k = typeKey(a.type);
     const def = typeDef(k);
     if (!def) return { error: { kind: 'UnknownType', message: 'fake: no such type' } };
-    if (def.review === 'locked') return { error: { kind: 'ReviewLocked', message: 'fake: review is always on' } };
     const out: any[] = [];
     const skips: any[] = [];
     const cloud: string[] = a.onlineOnly ?? [];
@@ -147,6 +146,19 @@ export async function handle(cmd: string, a: any, files: Files): Promise<any> {
       if (!a.on && Object.hasOwn(attrs, 'review')) out.push({ path: p, ops: [{ op: 'remove-key', key: 'review' }] });
     }
     return { kind: 'review-switch', type: k, on: a.on, files: out, skips, typePath: `.tegg/types/${k}.yml`, trashes: [], renames: [], label: { key: a.on ? 'backups.label.reviewOn' : 'backups.label.reviewOff', args: { plural: def.plural } } };
+  }
+  // ms4-jobs §16.3: Quick Notes and Daily Notes, of a type whose review is on, without a valid review state.
+  if (cmd === 'plan_review_backfill') {
+    const out: any[] = [];
+    for (const k of ['quick-note', 'daily-note']) {
+      if (typeDef(k)?.review !== 'on') continue;
+      for (const p of objectsOf(k)) {
+        const attrs = d.extract(files[p] ?? '', stemOf(p)).attributes as Record<string, unknown> | null;
+        if (!attrs || reviewState(attrs.review)) continue;
+        out.push({ path: p, ops: [{ op: 'put-review', value: 'unreviewed' }] });
+      }
+    }
+    return { kind: 'review-backfill', files: out, skips: [], typePath: '', trashes: [], renames: [], label: { key: 'backups.label.reviewBackfill', args: {} } };
   }
   if (cmd === 'plan_type_delete') {
     const k = typeKey(a.type);

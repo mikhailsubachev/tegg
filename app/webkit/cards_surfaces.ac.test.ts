@@ -90,7 +90,8 @@ test('fr_typ_11_ac17_one_component_everywhere', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ FR-TYP-12 AC-4
 
 test('fr_typ_12_ac4_the_unreviewed_pill', async ({ page }) => {
-  const core = await startCards(page, { vault: cardsVault((f) => sevenTypes(f)), route: queryRoute(SEVEN) });
+  // D-3463: only `review: unreviewed` is Unreviewed, so Nápad (no value in the fixture) is given one.
+  const core = await startCards(page, { vault: cardsVault((f) => { sevenTypes(f); f[nfc(P.napad)] = swap(f[nfc(P.napad)], 'title: Nápad na výlet\n', 'title: Nápad na výlet\nreview: unreviewed\n'); }), route: queryRoute(SEVEN) });
   const b = await must(board(page), 'the seven-type board', 8000);
   const first = async (p: string) => (await cardInfo(objectCard(b, p)))?.items[0]?.kind ?? null;
   assert.deepEqual(await Promise.all([P.chaty, P.bez, P.napad].map(first)), ['unreviewed', 'unreviewed', 'unreviewed'], 'Chaty, Bez zdroje, Nápad: Unreviewed first');

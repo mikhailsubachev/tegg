@@ -50,8 +50,8 @@ test('fr_inb_02_ac1_mark_reviewed_and_back', async ({ page }) => {
   assert.equal(await fileText(core, I.Q1), reviewedText(I.Q1), 'only review and modified change');
   assert.equal(await reviewedBox(card).getAttribute('aria-checked') ?? String(await reviewedBox(card).isChecked()), 'true', 'checked');
   assert.equal(await card.getAttribute('data-review'), 'reviewed', 'dimmed in place (AP-484)');
-  assert.ok(await seen(main(page).getByText('12 to review', { exact: true }), 1000), 'the summary shows 12');
-  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '12', 1000), '12', 'the sidebar count shows 12');
+  assert.ok(await seen(main(page).getByText('10 to review', { exact: true }), 1000), 'the summary shows 10');
+  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '10', 1000), '10', 'the sidebar count shows 10');
   assert.ok(await liveSays(page, 'Marked "Koupit mléko" reviewed'), 'live region');
   await click(reviewedBox(card), 'Reviewed (uncheck)');
   assert.equal(await fileText(core, I.Q1), reviewedText(I.Q1).replace('review: reviewed', 'review: unreviewed'), 'unchecking writes review: unreviewed back');
@@ -121,9 +121,14 @@ test('fr_inb_02_ac5_convert_to', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ AC-6, AC-7
 
 const APPENDED = `\n## Bez stavu\n\nViz [Dvojník](../Quick%20Notes/Dvojník.md) a [Plán webu](./Plán%20webu.md).\n`;
+// D-3463: only `review: unreviewed` is in the Inbox, so Q4 (no value in the fixture) is given one for these steps.
+const Q4_MOD = 'modified: 2026-10-10T10:00:00+02:00\n';
+const q4Member = (f: Record<string, string>) => { f[nfc(I.Q4)] = swap(f[nfc(I.Q4)], Q4_MOD, `${Q4_MOD}review: unreviewed\n`); };
+const q4Vault = () => inboxVault(q4Member);
+const q4Original = () => q4Vault().files[nfc(I.Q4)];
 
 test('fr_inb_02_ac6_append_to_writes_the_target_then_the_item', async ({ page }) => {
-  const core = await startInbox(page);
+  const core = await startInbox(page, { vault: q4Vault() });
   await openTriage(page, 'Bez stavu');
   await click(triageMenu(page).getByRole('menuitem', { name: 'Append to…', exact: true }), 'Append to…');
   const d = await must(picker(page, 'Append', 'Bez stavu'), 'Append picker');
@@ -132,7 +137,7 @@ test('fr_inb_02_ac6_append_to_writes_the_target_then_the_item', async ({ page })
   await pick(page, 'Append', 'Bez stavu', 'Plán', /Plán webu/);
   const target = original(I.P2).replace(/^modified: .*$/m, `modified: ${NOW}`) + APPENDED;
   assert.equal(await eventually(() => fileText(core, I.P2), (t) => t === target, 2000), target, 'the target: its body, then the section with the re-targeted link');
-  assert.equal(await fileText(core, I.Q4), swap(original(I.Q4), 'modified: 2026-10-10T10:00:00+02:00\n---\n', `modified: ${NOW}\nreview: reviewed\n---\n`), 'then the item: review and modified only');
+  assert.equal(await fileText(core, I.Q4), swap(q4Original(), `${Q4_MOD}review: unreviewed\n`, `modified: ${NOW}\nreview: reviewed\n`), 'then the item: review and modified only');
   assert.deepEqual(await core.writesTo(), [nfc(I.P2), nfc(I.Q4)], 'two writes, target first');
   assert.ok(await liveSays(page, 'Appended "Bez stavu" to "Plán webu"'), 'live region');
 });
@@ -150,7 +155,7 @@ test('fr_inb_02_ac6_append_to_a_virtual_todays_note', async ({ page }) => {
 });
 
 test('fr_inb_02_ac7_a_changed_target_writes_neither_file', async ({ page }) => {
-  const core = await startInbox(page);
+  const core = await startInbox(page, { vault: q4Vault() });
   await core.setFile(I.P2, original(I.P2) + '\nDopsáno jinde.\n', { silent: true });
   await openTriage(page, 'Bez stavu');
   await click(triageMenu(page).getByRole('menuitem', { name: 'Append to…', exact: true }), 'Append to…');
@@ -160,17 +165,17 @@ test('fr_inb_02_ac7_a_changed_target_writes_neither_file', async ({ page }) => {
 });
 
 test('fr_inb_02_ac7_a_failed_item_write_is_retried_alone', async ({ page }) => {
-  const core = await startInbox(page);
+  const core = await startInbox(page, { vault: q4Vault() });
   await core.writeControl({ fail: 'Io', path: I.Q4 });
   await openTriage(page, 'Bez stavu');
   await click(triageMenu(page).getByRole('menuitem', { name: 'Append to…', exact: true }), 'Append to…');
   await pick(page, 'Append', 'Bez stavu', 'Plán', /Plán webu/);
   const alert = await must(page.getByRole('alert').filter({ hasText: 'Couldn’t save "Bez stavu". Try again.' }), 'the item alert', 2000);
   assert.ok((await fileText(core, I.P2))?.endsWith(APPENDED), 'the target was written');
-  assert.equal(await fileText(core, I.Q4), original(I.Q4), 'the item stays unreviewed');
+  assert.equal(await fileText(core, I.Q4), q4Original(), 'the item stays unreviewed');
   await core.writeControl({ fail: null, path: null });
   await click(alert.getByRole('button', { name: 'Try again', exact: true }), 'Try again');
-  await eventually(() => fileText(core, I.Q4), (t) => t !== original(I.Q4), 2000);
+  await eventually(() => fileText(core, I.Q4), (t) => t !== q4Original(), 2000);
   assert.equal((await fileText(core, I.P2))!.split('## Bez stavu').length, 2, 'no second append');
   assert.ok((await fileText(core, I.Q4))?.includes('review: reviewed'), 'Try again writes only the item');
 });
@@ -270,7 +275,7 @@ test('fr_inb_02_ac15_cmd_z_does_nothing', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ FR-SYN-06 AC-27 (L5)
 
 test('fr_syn_06_ac27_each_action_writes_only_its_files', async ({ page }) => {
-  const core = await startInbox(page, { vault: inboxVault() });
+  const core = await startInbox(page, { vault: q4Vault() });
   let n = 0;
   const since = async () => { const w = await core.writesTo(); const out = w.slice(n); n = w.length; return out; };
   await click(reviewedBox(await must(cardNamed(page, CARD.Q1), 'Q1')), 'mark reviewed');

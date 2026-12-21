@@ -55,7 +55,7 @@ New test files (proposal for the contract `docs/contracts/v1-cards.md`): L1 `app
 | Textový | `Články/Textový zdroj.md` | článek | `review: reviewed`, `source` plain text, a body: heading, a list item, a paragraph |
 | Odkaz | `Články/Odkaz na výlet.md` | článek | `review: reviewed`, `source: "[[Sněžka z Pece]]"` |
 | Kontrola | `Kontroly/Kontrola kola.md` | kontrola | `výsledek: true`, `tags: [kolo]`, a body |
-| Nápad | `Quick Notes/Nápad na výlet.md` | quick-note | no `review` key (an Inbox member) |
+| Nápad | `Quick Notes/Nápad na výlet.md` | quick-note | no `review` key (not Unreviewed, D-3463) |
 | Vyhlídka | `Images/Vyhlídka na Pálavě.md` | image | `file: "[[vyhlidka.png]]"`, `size: 1234`, `width: 64`, `height: 48` |
 | Pravidla | `PDFs/Pravidla tábora.md` | pdf | `file: "[[pravidla-tabora.pdf]]"`, `size: 844`, `pages: 2`, `tags: [tábor]`, a body |
 | Karty | `Pages/Karty.md` | page | five card embeds: Sněžka `\|card`, Účetní ze Žižkova (Book default `card`), Horské chaty (Článek default `card`), Vyhlídka `\|card`, Pravidla tábora (PDF default `card`) |
@@ -300,7 +300,7 @@ Proposals of the APs named in R210…R212 applied. "Pills" lists the pill area i
 
 ### FR-TYP-12 Review workflow on cards (adds to AC-1…AC-3 in types.md)
 
-- **AC-4** **The `Unreviewed` pill (R211; D-600; AP-1584).** Chaty, Bez zdroje and Nápad (an Inbox member without a `review` key) show the amber `Unreviewed` pill (the D-600 dot and text, `--warning` colour tokens) as the first item of the pill area, on boards, in card embeds (Karty's Chaty: the pill, not the header dot of FR-EMB-02 AC-18) and in the example card; Podklady, Textový and Odkaz (`review: reviewed`) and every Book (review off) show none. Another program writing `review: reviewed` into Chaty removes the pill within 2 s. `Review` can't be added to a card (FR-TYP-11 AC-22) and a hand-written `review` in `card:` draws nothing more than the fixed pill. *(L5)* Test: `fr_typ_12_ac4_the_unreviewed_pill`
+- **AC-4** **The `Unreviewed` pill (R211; D-600; AP-1584).** Chaty, Bez zdroje and Nápad (given `review: unreviewed` for this criterion; without a `review` key it shows none, D-3463) show the amber `Unreviewed` pill (the D-600 dot and text, `--warning` colour tokens) as the first item of the pill area, on boards, in card embeds (Karty's Chaty: the pill, not the header dot of FR-EMB-02 AC-18) and in the example card; Podklady, Textový and Odkaz (`review: reviewed`) and every Book (review off) show none. Another program writing `review: reviewed` into Chaty removes the pill within 2 s. `Review` can't be added to a card (FR-TYP-11 AC-22) and a hand-written `review` in `card:` draws nothing more than the fixed pill. *(L5)* Test: `fr_typ_12_ac4_the_unreviewed_pill`
 
 ### FR-LNK-14 The duplicate details line (adds to AC-1…AC-14; AP-1589)
 

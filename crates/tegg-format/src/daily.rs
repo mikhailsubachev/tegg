@@ -141,7 +141,8 @@ pub fn expand_template(template_text: &str, date: NaiveDate) -> ExpandedTemplate
 }
 
 /// §6.2 (D-324, D-347): the first-write bytes. `id` and `now` may be the draft placeholders `{{id}}`, `{{now}}`.
-pub fn new_daily_note(date: NaiveDate, keys: &[(String, String)], body: &str, id: &str, now: &str) -> String {
+/// `review`: Daily Note's review is on (ms4-daily §14, D-3463): `review: unreviewed` is written only then.
+pub fn new_daily_note(date: NaiveDate, keys: &[(String, String)], body: &str, id: &str, now: &str, review: bool) -> String {
     let d = date.format("%Y-%m-%d");
     let mut s = format!("---\nid: {id}\ntype: daily-note\ntitle: \"{d}\"\ndate: {d}\n");
     for (_, lines) in keys {
@@ -150,7 +151,10 @@ pub fn new_daily_note(date: NaiveDate, keys: &[(String, String)], body: &str, id
             s.push('\n');
         }
     }
-    s.push_str(&format!("review: unreviewed\ncreated: {now}\nmodified: {now}\n---\n"));
+    if review {
+        s.push_str("review: unreviewed\n");
+    }
+    s.push_str(&format!("created: {now}\nmodified: {now}\n---\n"));
     s.push_str(body);
     s
 }

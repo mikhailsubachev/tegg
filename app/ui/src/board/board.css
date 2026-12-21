@@ -13,6 +13,10 @@
 .board-horizontal .board-scroll { display: flex; flex-direction: column; gap: 12px; }
 
 .board-lane { box-sizing: border-box; padding: 8px; border-radius: 10px; background: var(--side); position: relative; }
+/* Part seven (R279; D-3461, D-3466): a lane is a bordered block with a tinted header strip. */
+.board-lane.group-block { padding: 0 0 8px; border: 1px solid var(--border-strong); }
+.board-lane.group-block > :not(.board-lane-head) { margin-left: 8px; margin-right: 8px; }
+.board-lane.group-block[data-folded] { padding-bottom: 0; }
 .board-vertical .board-lane { flex: none; width: 236px; }
 .board-lane.drop-over { outline: 2px dashed var(--focus); outline-offset: -2px; }
 .board-lane.lane-dragging { opacity: .6; }
@@ -23,11 +27,11 @@
 /* R187: an excluded lane is hatched with --hover stripes. */
 .board-lane.excluded { background-image: repeating-linear-gradient(135deg, var(--hover) 0 6px, transparent 6px 12px); }
 
-.board-lane-head { display: flex; align-items: center; gap: 6px; min-height: 24px; }
-.board-lane.group-current { background: var(--link-bg); box-shadow: inset 3px 0 0 var(--link); }
+.board-lane-head { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 12px 4px 8px; box-sizing: border-box; border-radius: 9px 9px 0 0; border-bottom: 1px solid var(--border-strong); }
+.board-lane[data-folded] > .board-lane-head { border-bottom: 0; border-radius: 9px; }
 .board-lane-head h2 .group-badge { margin-right: 4px; }
-.board-lane-head h2 { font-size: 13px; font-weight: 600; margin: 0; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-lane-head .count { font-size: 12px; color: var(--muted); }
+.board-lane-head h2 { margin: 0; }
+
 .lane-grip { display: inline-flex; color: var(--muted); cursor: grab; border-radius: 4px; padding: 2px; }
 .lane-grip:hover, .lane-grip:focus-visible { color: var(--text); background: var(--hover); }
 .lane-fold { color: var(--muted); }
@@ -59,8 +63,6 @@
 
 /* Slice Q2-T (v1-views §29.3, §30.1; R203): period boards' day groups, the done lane's hint, heading tones. The
    `Today & overdue` heading uses --danger, `Not scheduled` --muted (FR-UX-05: theme tokens only). */
-.board-lane-head h2[data-tone="danger"] { color: var(--danger); }
-.board-lane-head h2[data-tone="muted"] { color: var(--muted); font-weight: 500; }
 .lane-hint { margin: 2px 0 0; color: var(--muted); font-size: 12px; }
 .board-days { display: flex; flex-direction: column; gap: 10px; margin-top: 8px; }
 .board-horizontal .board-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }

@@ -43,10 +43,7 @@ pub(super) fn check_review_switch(host: &dyn Host, r#type: &str, on: bool) -> Re
     };
     if let Some(b) = bytes {
         let text = String::from_utf8(b).map_err(|_| JobError::Core("the type file isn't UTF-8".into()))?;
-        tegg_schema::patch(&nfc(r#type), &text, &[tegg_schema::TypeOp::SetReview(on)], &tegg_schema::PatchContext { others: &[] }).map_err(|e| match e {
-            tegg_schema::SchemaError::ReviewLocked => JobError::ReviewLocked, // FR-TYP-12 AC-2
-            _ => JobError::Core(format!("{}: it can't be edited", type_path(r#type))),
-        })?;
+        tegg_schema::patch(&nfc(r#type), &text, &[tegg_schema::TypeOp::SetReview(on)], &tegg_schema::PatchContext { others: &[] }).map_err(|_| JobError::Core(format!("{}: it can't be edited", type_path(r#type))))?;
     }
     Ok(JobKind::ReviewSwitch)
 }
@@ -223,6 +220,54 @@ impl Inner {
             return Ok(true); // FR-TYP-12 AC-11
         }
         self.write_then_type_file(run, plan, r#type, |host, base| host.set_review(r#type, on, base))
+    }
+
+    /// §16.3 (D-3464): every Quick Note and Daily Note, of a type whose review is on, with valid UTF-8 and frontmatter
+    /// and no valid `review` state gets `put-review { value: "unreviewed" }`. Other types are never planned.
+    pub(super) fn plan_review_backfill(&self, id: JobId, run: &mut Run) -> JobPlan {
+        let host = self.host();
+        let mut files = Vec::new();
+        for r#type in ["quick-note", "daily-note"] {
+            if !host.reviews(r#type) {
+                continue;
+            }
+            let mut objects = host.objects_of(r#type);
+            objects.sort();
+            for p in objects.into_iter().map(|p| nfc(&p)) {
+                if p.starts_with("_templates/") || p.starts_with(".trash/") {
+                    continue;
+                }
+                let (bytes, version) = match host.read(&p) {
+                    Ok(x) => x,
+                    Err(ReadError::Missing) => continue,
+                    Err(e) => {
+                        run.skip(&p, read_reason(&e));
+                        continue;
+                    }
+                };
+                if std::str::from_utf8(&bytes).is_err() {
+                    continue;
+                }
+                let Some(Value::Object(attrs)) = extract(&bytes, &stem_of(&p)).attributes else { continue };
+                if review_state(attrs.get("review")).is_some() {
+                    continue;
+                }
+                files.push(PlannedFile { path: p, version, ops: vec![TextOp::PutReview { value: "unreviewed".into() }] });
+            }
+            for p in host.online_only_of(r#type) {
+                run.skip(&p, SkipReason::Placeholder);
+            }
+        }
+        let n = files.len();
+        JobPlan { job: id, kind: JobKind::ReviewBackfill, files, renames: Vec::new(), creates: Vec::new(), trashes: Vec::new(), counts: PlanCounts { files: n, links: 0, skipped: run.skipped.len(), ..Default::default() }, warnings: Vec::new() }
+    }
+
+    /// §16.3: each file once (through its editor when open, D-386); no undo rows, no type file.
+    pub(super) fn write_review_backfill(&self, run: &mut Run, plan: &JobPlan) {
+        for (i, f) in plan.files.iter().enumerate() {
+            self.write_one(run, f);
+            self.step(run.id, i + 1);
+        }
     }
 
     pub(super) fn write_value_remove(&self, run: &mut Run, plan: &JobPlan, r#type: &str, key_: &str) -> Result<bool, String> {
@@ -483,6 +528,8 @@ impl Inner {
                 let name = host.type_names(r#type).map(|(n, _)| n).unwrap_or_else(|| r#type.clone());
                 json!({ "key": "backups.label.typeDelete", "args": { "name": name } })
             }
+            // §16.3 (D-3477): `Give Quick Notes and Daily Notes a review state`.
+            JobOp::ReviewBackfill => json!({ "key": "backups.label.reviewBackfill", "args": {} }),
             _ => Value::Null,
         }
     }

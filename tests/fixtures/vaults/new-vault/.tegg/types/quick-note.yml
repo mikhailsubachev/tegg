@@ -6,7 +6,7 @@ system: true
 folder: Quick Notes
 icon: zap
 color: yellow
-review: locked
+review: true
 preview: []
 removed: [aliases, source]
 attributes: []

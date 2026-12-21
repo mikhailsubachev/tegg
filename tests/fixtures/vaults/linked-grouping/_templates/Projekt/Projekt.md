@@ -1,0 +1,4 @@
+---
+type: projekt
+title: Projekt
+---

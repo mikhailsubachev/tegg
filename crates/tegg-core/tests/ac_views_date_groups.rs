@@ -122,6 +122,7 @@ fn kind_word(k: &GroupKind) -> String {
         GroupKind::MultiSelect => "multiSelect".into(),
         GroupKind::Tags => "tags".into(),
         GroupKind::Relation { multiple } => format!("relation:{multiple}"),
+        GroupKind::Linked => "linked".into(),
     }
 }
 /// The problems of a run against a corpus case: lane order and ids, values, `current`, kind, drop targets, the rows of

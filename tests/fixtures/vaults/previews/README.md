@@ -43,7 +43,7 @@ System types come from `new-empty` (Page: no preview attributes; Task: `[status,
 | Plán ×2 | `Pages/Plán.md` (P015), `Quick Notes/Plán.md` (P016) | page; quick-note (reviewed) | same title `Plán`, different bodies | FR-LNK-08 AC-10, FR-LNK-10 AC-15 |
 | Prázdná | `Pages/Prázdná.md` (P017) | page | no attributes besides `id`, `type`, `title`; empty body | FR-LNK-10 AC-6 |
 | Neplatná | `Pages/Neplatná hlavička.md` (P018) | invalid YAML (unclosed quote on line 3) | `Tělo s odkazem na [[Rozpočet 2027]].` | FR-LNK-10 AC-12 |
-| Nápad | `Quick Notes/Nápad na podcast.md` (P019) | quick-note without `review` (an Inbox member, D-600) | `Podcast o rozpočtech domácností.` | FR-LNK-10 AC-13, FR-LNK-08 AC-8 (Inbox card) |
+| Nápad | `Quick Notes/Nápad na podcast.md` (P019) | quick-note, `review: unreviewed` (an Inbox member, D-600, D-3463) | `Podcast o rozpočtech domácností.` | FR-LNK-10 AC-13, FR-LNK-08 AC-8 (Inbox card) |
 | Mapa | `Pages/Mapa.md` (P020) | page | a `> [!mindmap]` callout whose nodes link Rozpočet and Jana | FR-LNK-13 AC-9 |
 | Šablona | `_templates/Page/Šablona.md` | template | never a link target (FR-TPL-07) | FR-LNK-08 AC-9 |
 | Smazaná | `.trash/Pages/Smazaná.md` (P022) | trashed | never a link target (D-102) | FR-LNK-08 AC-9 |

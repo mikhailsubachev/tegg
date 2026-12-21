@@ -34,7 +34,7 @@ test('fr_qry_05_ac39_grouped_table', async ({ page }) => {
   const h = await must(groupHeader(tabRoot(page), LUCIE), 'the Lucie Horká header');
   assert.equal(await h.evaluate((e) => e.tagName), 'TR', 'a full-width header row');
   assert.equal(await h.locator('td, th').count(), 1, 'one cell spanning the columns');
-  assert.equal(await h.locator('a.chip').count(), 1, 'the author\'s chip');
+  assert.equal(await h.locator('a.group-link').count(), 1, 'the author\'s title link (D-3461)');
   assert.equal(flat(await groupChevron(tabRoot(page), LUCIE).getAttribute('aria-label')), 'Lucie Horká, 1 Book', 'the chevron button\'s name');
   assert.ok((await tabRoot(page).getByRole('columnheader', { name: /^⟦?Author/ }).count()) === 1, 'the Author column stays');
   // A click on Title sorts inside every group, one item write; the groups keep their order.
@@ -84,7 +84,7 @@ test('fr_qry_05_ac40_grouped_list', async ({ page }) => {
   const want = expectedDisplay('types/book-overlay-podle-zanru-wall.yml');
   assert.equal(await fileWhen(core, BOOK_YML, (t) => t === want), want, 'line 23 → view: wall; line 24 kept');
   assert.equal(await tabRoot(page).locator('div[data-board][data-wall][data-lanes="vertical"]').count(), 1, 'columns (lanes: vertical read as columns)');
-  // List on Výborné knihy: chip headers; a book with two authors under both.
+  // List on Výborné knihy: link headers (D-3461); a book with two authors under both.
   const extra = '---\nid: 01JB5V00000000000000000043\ntype: book\ntitle: Dvě ruce\nauthor: ["[[Eva Lindová]]", "[[Tomáš Rybář]]"]\nrating: Excellent\nstatus: Read\nmodified: 2026-11-18T09:00:00+01:00\n---\n';
   await page.goto('about:blank');
   await startViews(page, { route: typeRoute('book'), vault: displayVault((f) => { f['Books/Dvě ruce.md'] = extra; }) });
@@ -92,7 +92,7 @@ test('fr_qry_05_ac40_grouped_list', async ({ page }) => {
   await click(displayButton(tabRoot(page), 'list'), 'List');
   const l = await groupsAre(tabRoot(page), (x) => x.some((y) => y.rows.includes(paths(['Dvě ruce'])[0])));
   assert.deepEqual(l.filter((x) => x.rows.includes(paths(['Dvě ruce'])[0])).map((x) => x.id), [EVA, 'relation:Autoři/Tomáš Rybář.md'], 'Dvě ruce under both authors');
-  assert.ok((await groupHeader(tabRoot(page), EVA).locator('a.chip').count()) === 1, 'chip headers');
+  assert.ok((await groupHeader(tabRoot(page), EVA).locator('a.group-link').count()) === 1, 'link headers (D-3461)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-QRY-05 AC-41

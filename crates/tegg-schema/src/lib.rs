@@ -152,8 +152,8 @@ pub struct AttrDef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Review {
     Off,
+    /// `review: true`, or the older `review: locked` (D-3462: read as on; see `TypeFile.review_word_locked`).
     On,
-    Locked,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -171,6 +171,9 @@ pub struct TypeFile {
     pub color: String,
     pub description: Option<String>,
     pub review: Review,
+    /// The file says `review: locked` (D-3462, ms4-jobs §16.1): read as `On`; the next write of the file rewrites the
+    /// line in place to `review: true` (or `false`).
+    pub review_word_locked: bool,
     pub preview: Vec<String>,
     /// Properties not shown among the attribute panel's rows on this type's objects (FR-TYP-17, D-316).
     pub hidden: Vec<String>,
@@ -342,6 +345,7 @@ fn fallback_def(key: &str) -> TypeFile {
         color: "gray".into(),
         description: None,
         review: Review::Off,
+        review_word_locked: false,
         preview: Vec::new(),
         hidden: Vec::new(),
         removed: Vec::new(),
@@ -617,9 +621,10 @@ fn read_def(key: &str, text: &str) -> Result<ReadDef, (String, usize)> {
         description: text_of("description"),
         review: match top.get("review") {
             Some(Value::Bool(true)) => Review::On,
-            Some(Value::String(s)) if s == "locked" => Review::Locked,
+            Some(Value::String(s)) if s == "locked" => Review::On, // D-3462
             _ => Review::Off,
         },
+        review_word_locked: matches!(top.get("review"), Some(Value::String(s)) if s == "locked"),
         preview: match top.get("preview") {
             Some(Value::Array(a)) => a.iter().filter_map(scalar_text).collect(),
             _ => Vec::new(),
@@ -1065,7 +1070,6 @@ fn render_top(field: &str, def: &TypeFile) -> Option<Vec<String>> {
         "review" => one(match def.review {
             Review::Off => "false".into(),
             Review::On => "true".into(),
-            Review::Locked => "locked".into(),
         }),
         "preview" => one(flow_list(&def.preview)),
         "hidden" => one(flow_list(&def.hidden)), // FR-TYP-17, D-316
@@ -1164,6 +1168,7 @@ pub fn new_type_file_in(name: &str, plural: &str, folder: Option<&str>) -> Strin
         color: "gray".into(),
         description: None,
         review: Review::Off,
+        review_word_locked: false,
         preview: Vec::new(),
         hidden: Vec::new(),
         removed: OPTIONAL_KEYS.iter().map(|k| k.to_string()).collect(), // D-3306
@@ -1257,7 +1262,6 @@ pub enum SchemaError {
     NewerVersion,
     Invalid,
     BuiltInChanged,
-    ReviewLocked,
     SystemTypeName,
     Rule(RuleError),
 }
@@ -1313,6 +1317,11 @@ fn patch_inner(key: &str, text: &str, ops: &[TypeOp], ctx: &PatchContext, used: 
     }
     if lines == original {
         return Ok(None);
+    }
+    if def.review_word_locked {
+        // D-3462 (FR-TYP-12 AC-14): a write of the file rewrites `review: locked` in place.
+        def.review_word_locked = false;
+        set_top(&mut lines, "review", render_top("review", &def));
     }
     if top_span(&lines, "version").is_none() {
         // AR-07 AC-2: the first change writes `version: 1` as the first key after the leading comments.
@@ -1423,12 +1432,11 @@ fn apply(def: &mut TypeFile, lines: &mut Vec<String>, op: &TypeOp, system: bool,
             }
         }
         TypeOp::SetReview(on) => {
-            if def.review == Review::Locked {
-                return Err(SchemaError::ReviewLocked); // FR-TYP-12 AC-2
-            }
+            // D-3462: accepted for every type (Quick Note and Daily Note included).
             let r = if *on { Review::On } else { Review::Off };
             if def.review != r {
                 def.review = r;
+                def.review_word_locked = false;
                 set_top(lines, "review", render_top("review", def));
             }
         }

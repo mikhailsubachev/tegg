@@ -359,12 +359,19 @@ for (const theme of ['light', 'dark'] as const) {
     await openAll(page, { ui: { ...allUi('finished', 'month'), theme } });
     const h = await headersAre(tabRoot(page), (x) => x.some((y) => y.cls));
     assert.equal(h.find((y) => y.cls)?.id, 'month:2026-11', `${theme}: the current header`);
+    // D-3461 (part seven R279): the current period is its title in the link colour; the tint and the 3 px bar are gone.
     const style = await tabRoot(page).locator('.group-current').first().evaluate((e) => {
+      const title = e.querySelector('.group-title') as HTMLElement | null;
+      const probe = document.createElement('span');
+      probe.style.color = 'var(--link)';
+      document.body.appendChild(probe);
+      const link = getComputedStyle(probe).color;
+      probe.remove();
       const s = getComputedStyle(e);
-      return { bg: s.backgroundColor, shadow: s.boxShadow, border: s.borderLeftWidth };
+      return { title: title ? getComputedStyle(title).color : null, link, shadow: s.boxShadow, border: s.borderLeftWidth };
     }).catch(() => null);
-    assert.ok(style && style.bg !== 'rgba(0, 0, 0, 0)' && style.bg !== 'transparent', `${theme}: the accent tint (${JSON.stringify(style)})`);
-    assert.ok(style && ((style.shadow.includes('inset') && style.shadow.includes('3px')) || style.border === '3px'), `${theme}: the 3 px bar on the left (${JSON.stringify(style)})`);
+    assert.ok(style && style.title === style.link, `${theme}: the current title in the link colour (${JSON.stringify(style)})`);
+    assert.ok(style && !style.shadow.includes('3px') && style.border !== '3px', `${theme}: no 3 px bar (${JSON.stringify(style)})`);
     assert.deepEqual(await axeContrast(page), [], `${theme}: the Table header's tint and badge meet color-contrast`);
     await click(displayButton(tabRoot(page), 'wall'), 'Wall');
     await must(lane(board(page), 'month:2026-11'), 'the current lane', 5000);

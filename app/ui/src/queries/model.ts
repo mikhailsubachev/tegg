@@ -292,6 +292,8 @@ export function defEquals(a: QueryDefDto, b: QueryDefDto): boolean {
     // Q2-T (§24.1): the period grouping and the done lane.
     !!d.groupPeriod, d.doneLane ? [d.doneLane.withinDays, d.doneLane.folded] : null,
     // Part five §49 (D-2679): the period of a date grouping.
-    d.groupPer ?? null]);
+    d.groupPer ?? null,
+    // Part seven §63 (D-3457): a linked grouping.
+    !!d.groupLinked]);
   return norm(a) === norm(b);
 }

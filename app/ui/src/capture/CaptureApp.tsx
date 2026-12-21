@@ -304,7 +304,7 @@ export function CaptureApp() {
       const note = `${def.folder ? `${def.folder.replace(/\/+$/, '')}/` : ''}x.md`;
       const body = await standardizeWith(note, parts.body, (targets) => captureIpc.links(note, targets), false);
       const bytes = newObject({
-        type: { key: def.key, attributes: def.attributes.map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined, options: a.options })), review: def.review as 'off' | 'on' | 'locked' },
+        type: { key: def.key, attributes: def.attributes.map((a) => ({ key: a.key, type: a.type, default: a.default ?? undefined, options: a.options })), review: def.review === 'on' ? 'on' : 'off' },
         title,
         template: def.templateHead,
         now,

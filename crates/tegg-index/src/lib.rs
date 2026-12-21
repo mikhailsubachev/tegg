@@ -772,6 +772,8 @@ enum Resolved {
 
 pub struct Index {
     conn: Connection,
+    /// `open` made a new index (see `created`).
+    created: bool,
     metas: HashMap<i64, Meta>,
     by_path: HashMap<String, i64>,
     /// Caches derived from `metas`, dropped on every change.
@@ -795,17 +797,19 @@ CREATE VIRTUAL TABLE IF NOT EXISTS rel USING fts5(title, body, tokenize = 'unico
 CREATE VIRTUAL TABLE IF NOT EXISTS rel_vocab USING fts5vocab(rel, 'row');
 ";
 
-fn connect(db_path: &Path) -> Result<Connection, IndexError> {
+/// The connection, and whether its tables were just created (a new, empty or other-version file).
+fn connect(db_path: &Path) -> Result<(Connection, bool), IndexError> {
     let conn = Connection::open(db_path)?;
     conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
     let version: i64 = conn.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version != SCHEMA_VERSION {
+    let created = version != SCHEMA_VERSION;
+    if created {
         conn.execute_batch("DROP TABLE IF EXISTS rel_vocab; DROP TABLE IF EXISTS rel; DROP TABLE IF EXISTS fts_vocab; DROP TABLE IF EXISTS fts; DROP TABLE IF EXISTS notes;")?;
         conn.execute_batch(SCHEMA)?;
         conn.execute_batch(&format!("PRAGMA user_version = {SCHEMA_VERSION}"))?;
     }
     conn.query_row("SELECT count(*) FROM notes", [], |r| r.get::<_, i64>(0))?;
-    Ok(conn)
+    Ok((conn, created))
 }
 
 impl Index {
@@ -814,17 +818,18 @@ impl Index {
         if let Some(dir) = db_path.parent() {
             tegg_vault::create_local_dir(dir).map_err(|e| IndexError::Io(e.to_string()))?;
         }
-        let conn = match connect(db_path) {
+        let (conn, created) = match connect(db_path) {
             Ok(c) => c,
             Err(_) => {
                 for suffix in ["", "-wal", "-shm"] {
                     let p = format!("{}{suffix}", db_path.to_string_lossy());
                     tegg_vault::remove_local_path(Path::new(&p)).map_err(|e| IndexError::Io(e.to_string()))?;
                 }
-                connect(db_path)?
+                let (conn, _) = connect(db_path)?;
+                (conn, true)
             }
         };
-        let mut idx = Index { conn, metas: HashMap::new(), by_path: HashMap::new(), vocab: RefCell::new(None), links: RefCell::new(None), graph: RefCell::new(None), related_calls: Cell::new(0), rel_df: RefCell::new(None) };
+        let mut idx = Index { conn, created, metas: HashMap::new(), by_path: HashMap::new(), vocab: RefCell::new(None), links: RefCell::new(None), graph: RefCell::new(None), related_calls: Cell::new(0), rel_df: RefCell::new(None) };
         idx.load()?;
         Ok(idx)
     }
@@ -848,6 +853,7 @@ impl Index {
         drop(stmt);
         if bad {
             // Unreadable rows: start over; the caller re-indexes from the files (AR-01).
+            self.created = true;
             self.conn.execute_batch("DELETE FROM notes; DELETE FROM fts; DELETE FROM rel;")?;
             self.metas.clear();
             self.by_path.clear();
@@ -950,6 +956,12 @@ impl Index {
 
     pub fn is_empty(&self) -> bool {
         self.metas.is_empty()
+    }
+
+    /// True when `open` created a new index: no file, or one it replaced (corrupt, another schema version, unreadable
+    /// rows). An existing index of an empty vault is not new (ms4-jobs §16.4).
+    pub fn created(&self) -> bool {
+        self.created
     }
 
     fn meta(&self, path: &str) -> Option<&Meta> {

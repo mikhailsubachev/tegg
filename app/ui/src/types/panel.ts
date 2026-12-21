@@ -1,6 +1,6 @@
 // The attribute panel's row model (FR-EDT-07 AC-1, AC-2, D-229; ms3-shell §14.7.1). Rows: the type's attributes in
 // schema order (a date range once; Aliases and Source among them unless the type is without them, D-3312), then Review
-// (when the workflow is on or locked, or the note has `review`). Tags are the row under the title, Created and Modified lines of the `⋯` menu (slice NH, D-3303,
+// (when the workflow is on, or the note has `review`). Tags are the row under the title, Created and Modified lines of the `⋯` menu (slice NH, D-3303,
 // D-3304): no row, whatever `hidden:` says. Other properties are the remaining non-empty keys in file order. The type's hidden properties (FR-TYP-17, D-316) leave the rows for the Other properties group. Validity comes
 // from @tegg/schema (D-231); nothing here writes.
 import type { Doc } from '@tegg/doc';
@@ -83,7 +83,7 @@ export function panelRows(doc: Doc, type: TypeDto): {
       editable: writable && a.readOnlyReason === null && a.supported, required: a.required,
     });
   }
-  const showReview = type.review === 'on' || type.review === 'locked' || 'review' in data;
+  const showReview = type.review === 'on' || 'review' in data;
   for (const key of UNIVERSAL_KEYS) {
     if (claimed.has(key)) continue;
     claimed.add(key);

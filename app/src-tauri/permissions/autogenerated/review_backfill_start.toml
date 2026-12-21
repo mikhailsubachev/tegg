@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-review-backfill-start"
+description = "Enables the review_backfill_start command without any pre-configured scope."
+commands.allow = ["review_backfill_start"]
+
+[[permission]]
+identifier = "deny-review-backfill-start"
+description = "Denies the review_backfill_start command without any pre-configured scope."
+commands.deny = ["review_backfill_start"]

@@ -6,7 +6,7 @@ system: true
 folder: Daily
 icon: calendar
 color: purple
-review: locked
+review: true
 preview: [date]
 removed: [aliases, source]
 attributes:

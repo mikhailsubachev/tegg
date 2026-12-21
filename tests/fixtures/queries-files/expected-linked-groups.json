@@ -1,0 +1,454 @@
+{
+ "$comment": "Golden linked lanes (docs/acceptance/views.md part eight R277; contract v1-views part seven §62.4, §68). Vault tests/fixtures/vaults/linked-grouping/ with tests/fixtures/vaults/new-empty/.tegg/ copied in. Clock 2026-12-21T10:00:00+01:00, Europe/Prague. Each case is a run grouped by Linked: <typeKey>; `lanes` are in order (`none` last, present only with items); `paths` are the lane items in the run's order (sort Title ↑, D-122 collation of `locale`, then path). `objects` are the vault's notes with their `links`: the resolved targets the `links_to` filter counts (body links, embeds, relation values, links in property text; never tags), each once, before R277's exclusions (trash, templates, self links, other types); unresolved links are left out. Written by the test author with the red tests (D-61).",
+ "env": {
+  "now": "2026-12-21T10:00:00+01:00",
+  "today": "2026-12-21",
+  "zone": "Europe/Prague",
+  "locale": "cs"
+ },
+ "objects": [
+  {
+   "short": "P1",
+   "path": "Projekty/Čajovna.md",
+   "title": "Čajovna",
+   "type": "projekt",
+   "links": [
+    "Projekty/Apartmán.md",
+    "Projekty/Čajovna.md"
+   ]
+  },
+  {
+   "short": "P2",
+   "path": "Projekty/Apartmán.md",
+   "title": "Apartmán",
+   "type": "projekt",
+   "links": []
+  },
+  {
+   "short": "P3",
+   "path": "Projekty/Cesta.md",
+   "title": "Cesta",
+   "type": "projekt",
+   "links": []
+  },
+  {
+   "short": "P4",
+   "path": "Projekty/Zahrada.md",
+   "title": "Zahrada",
+   "type": "projekt",
+   "links": []
+  },
+  {
+   "short": "PX",
+   "path": ".trash/Projekty/Smazaný projekt.md",
+   "title": "Smazaný projekt",
+   "type": "projekt",
+   "links": [],
+   "trashed": true
+  },
+  {
+   "short": "PT",
+   "path": "_templates/Projekt/Projekt.md",
+   "title": "Projekt",
+   "type": "projekt",
+   "links": [],
+   "template": true
+  },
+  {
+   "short": "Z1",
+   "path": "Zprávy/Nabídka.md",
+   "title": "Nabídka",
+   "type": "zpráva",
+   "links": [
+    "Projekty/Čajovna.md"
+   ]
+  },
+  {
+   "short": "Z2",
+   "path": "Zprávy/Faktura.md",
+   "title": "Faktura",
+   "type": "zpráva",
+   "links": [
+    "Projekty/Čajovna.md",
+    "Projekty/Cesta.md"
+   ]
+  },
+  {
+   "short": "Z3",
+   "path": "Zprávy/Bez projektu.md",
+   "title": "Bez projektu",
+   "type": "zpráva",
+   "links": []
+  },
+  {
+   "short": "S1",
+   "path": "Schůzky/Porada.md",
+   "title": "Porada",
+   "type": "schůzka",
+   "links": [
+    "Projekty/Apartmán.md",
+    "Projekty/Cesta.md"
+   ]
+  },
+  {
+   "short": "S2",
+   "path": "Schůzky/Do koše.md",
+   "title": "Do koše",
+   "type": "schůzka",
+   "links": [
+    ".trash/Projekty/Smazaný projekt.md",
+    "_templates/Projekt/Projekt.md"
+   ]
+  },
+  {
+   "short": "T1",
+   "path": "Tasks/Objednat čaj.md",
+   "title": "Objednat čaj",
+   "type": "task",
+   "links": [
+    "Projekty/Čajovna.md"
+   ]
+  },
+  {
+   "short": "T2",
+   "path": "Tasks/Zaplatit zálohu.md",
+   "title": "Zaplatit zálohu",
+   "type": "task",
+   "links": [
+    "Projekty/Apartmán.md"
+   ]
+  },
+  {
+   "short": "Q1",
+   "path": "Quick Notes/Nápad na menu.md",
+   "title": "Nápad na menu",
+   "type": "quick-note",
+   "links": [
+    "Projekty/Čajovna.md",
+    "Projekty/Cesta.md"
+   ]
+  },
+  {
+   "short": "Q2",
+   "path": "Quick Notes/Jen štítek.md",
+   "title": "Jen štítek",
+   "type": "quick-note",
+   "links": []
+  },
+  {
+   "short": "D1",
+   "path": "Daily/2026-12-21.md",
+   "title": "2026-12-21",
+   "type": "daily-note",
+   "links": [
+    "Projekty/Apartmán.md"
+   ]
+  },
+  {
+   "short": "PG",
+   "path": "Pages/Přehled.md",
+   "title": "Přehled",
+   "type": "page",
+   "links": [
+    "Projekty/Čajovna.md",
+    "Zprávy/Nabídka.md",
+    "Daily/2026-12-21.md"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "name": "podle-projektu",
+   "source": "query/Podle projektu",
+   "types": [],
+   "typeKey": "projekt",
+   "typeName": "Projekt",
+   "locale": "cs",
+   "results": 15,
+   "lanes": [
+    {
+     "id": "linked:Projekty/Apartmán.md",
+     "kind": "linked",
+     "target": "Projekty/Apartmán.md",
+     "title": "Apartmán",
+     "paths": [
+      "Daily/2026-12-21.md",
+      "Projekty/Čajovna.md",
+      "Schůzky/Porada.md",
+      "Tasks/Zaplatit zálohu.md"
+     ]
+    },
+    {
+     "id": "linked:Projekty/Cesta.md",
+     "kind": "linked",
+     "target": "Projekty/Cesta.md",
+     "title": "Cesta",
+     "paths": [
+      "Zprávy/Faktura.md",
+      "Quick Notes/Nápad na menu.md",
+      "Schůzky/Porada.md"
+     ]
+    },
+    {
+     "id": "linked:Projekty/Čajovna.md",
+     "kind": "linked",
+     "target": "Projekty/Čajovna.md",
+     "title": "Čajovna",
+     "paths": [
+      "Zprávy/Faktura.md",
+      "Zprávy/Nabídka.md",
+      "Quick Notes/Nápad na menu.md",
+      "Tasks/Objednat čaj.md",
+      "Pages/Přehled.md"
+     ]
+    },
+    {
+     "id": "none",
+     "kind": "none",
+     "target": null,
+     "paths": [
+      "Projekty/Apartmán.md",
+      "Zprávy/Bez projektu.md",
+      "Projekty/Cesta.md",
+      "Schůzky/Do koše.md",
+      "Quick Notes/Jen štítek.md",
+      "Projekty/Zahrada.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "podle-projektu-en-us",
+   "source": "query/Podle projektu",
+   "types": [],
+   "typeKey": "projekt",
+   "typeName": "Projekt",
+   "locale": "en-US",
+   "results": 15,
+   "lanes": [
+    {
+     "id": "linked:Projekty/Apartmán.md",
+     "kind": "linked",
+     "target": "Projekty/Apartmán.md",
+     "title": "Apartmán",
+     "paths": [
+      "Daily/2026-12-21.md",
+      "Projekty/Čajovna.md",
+      "Schůzky/Porada.md",
+      "Tasks/Zaplatit zálohu.md"
+     ]
+    },
+    {
+     "id": "linked:Projekty/Čajovna.md",
+     "kind": "linked",
+     "target": "Projekty/Čajovna.md",
+     "title": "Čajovna",
+     "paths": [
+      "Zprávy/Faktura.md",
+      "Zprávy/Nabídka.md",
+      "Quick Notes/Nápad na menu.md",
+      "Tasks/Objednat čaj.md",
+      "Pages/Přehled.md"
+     ]
+    },
+    {
+     "id": "linked:Projekty/Cesta.md",
+     "kind": "linked",
+     "target": "Projekty/Cesta.md",
+     "title": "Cesta",
+     "paths": [
+      "Zprávy/Faktura.md",
+      "Quick Notes/Nápad na menu.md",
+      "Schůzky/Porada.md"
+     ]
+    },
+    {
+     "id": "none",
+     "kind": "none",
+     "target": null,
+     "paths": [
+      "Projekty/Apartmán.md",
+      "Zprávy/Bez projektu.md",
+      "Projekty/Cesta.md",
+      "Schůzky/Do koše.md",
+      "Quick Notes/Jen štítek.md",
+      "Projekty/Zahrada.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "zpravy-a-ukoly",
+   "source": "query/Zprávy a úkoly",
+   "types": [
+    "zpráva",
+    "task"
+   ],
+   "typeKey": "projekt",
+   "typeName": "Projekt",
+   "locale": "cs",
+   "results": 5,
+   "lanes": [
+    {
+     "id": "linked:Projekty/Apartmán.md",
+     "kind": "linked",
+     "target": "Projekty/Apartmán.md",
+     "title": "Apartmán",
+     "paths": [
+      "Tasks/Zaplatit zálohu.md"
+     ]
+    },
+    {
+     "id": "linked:Projekty/Cesta.md",
+     "kind": "linked",
+     "target": "Projekty/Cesta.md",
+     "title": "Cesta",
+     "paths": [
+      "Zprávy/Faktura.md"
+     ]
+    },
+    {
+     "id": "linked:Projekty/Čajovna.md",
+     "kind": "linked",
+     "target": "Projekty/Čajovna.md",
+     "title": "Čajovna",
+     "paths": [
+      "Zprávy/Faktura.md",
+      "Zprávy/Nabídka.md",
+      "Tasks/Objednat čaj.md"
+     ]
+    },
+    {
+     "id": "none",
+     "kind": "none",
+     "target": null,
+     "paths": [
+      "Zprávy/Bez projektu.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "zprava-tab",
+   "source": "type/zpráva › Podle projektu",
+   "types": [
+    "zpráva"
+   ],
+   "typeKey": "projekt",
+   "typeName": "Projekt",
+   "locale": "cs",
+   "results": 3,
+   "lanes": [
+    {
+     "id": "linked:Projekty/Cesta.md",
+     "kind": "linked",
+     "target": "Projekty/Cesta.md",
+     "title": "Cesta",
+     "paths": [
+      "Zprávy/Faktura.md"
+     ]
+    },
+    {
+     "id": "linked:Projekty/Čajovna.md",
+     "kind": "linked",
+     "target": "Projekty/Čajovna.md",
+     "title": "Čajovna",
+     "paths": [
+      "Zprávy/Faktura.md",
+      "Zprávy/Nabídka.md"
+     ]
+    },
+    {
+     "id": "none",
+     "kind": "none",
+     "target": null,
+     "paths": [
+      "Zprávy/Bez projektu.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "linked-zprava",
+   "source": "query/Podle projektu grouped by Linked: Zpráva",
+   "types": [],
+   "typeKey": "zpráva",
+   "typeName": "Zpráva",
+   "locale": "cs",
+   "results": 15,
+   "lanes": [
+    {
+     "id": "linked:Zprávy/Nabídka.md",
+     "kind": "linked",
+     "target": "Zprávy/Nabídka.md",
+     "title": "Nabídka",
+     "paths": [
+      "Pages/Přehled.md"
+     ]
+    },
+    {
+     "id": "none",
+     "kind": "none",
+     "target": null,
+     "paths": [
+      "Daily/2026-12-21.md",
+      "Projekty/Apartmán.md",
+      "Zprávy/Bez projektu.md",
+      "Projekty/Cesta.md",
+      "Projekty/Čajovna.md",
+      "Schůzky/Do koše.md",
+      "Zprávy/Faktura.md",
+      "Quick Notes/Jen štítek.md",
+      "Zprávy/Nabídka.md",
+      "Quick Notes/Nápad na menu.md",
+      "Tasks/Objednat čaj.md",
+      "Schůzky/Porada.md",
+      "Projekty/Zahrada.md",
+      "Tasks/Zaplatit zálohu.md"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "linked-daily-note",
+   "source": "query/Podle projektu grouped by Linked: Daily Note",
+   "types": [],
+   "typeKey": "daily-note",
+   "typeName": "Daily Note",
+   "locale": "cs",
+   "results": 15,
+   "lanes": [
+    {
+     "id": "linked:Daily/2026-12-21.md",
+     "kind": "linked",
+     "target": "Daily/2026-12-21.md",
+     "title": "2026-12-21",
+     "paths": [
+      "Pages/Přehled.md"
+     ]
+    },
+    {
+     "id": "none",
+     "kind": "none",
+     "target": null,
+     "paths": [
+      "Daily/2026-12-21.md",
+      "Projekty/Apartmán.md",
+      "Zprávy/Bez projektu.md",
+      "Projekty/Cesta.md",
+      "Projekty/Čajovna.md",
+      "Schůzky/Do koše.md",
+      "Zprávy/Faktura.md",
+      "Quick Notes/Jen štítek.md",
+      "Zprávy/Nabídka.md",
+      "Quick Notes/Nápad na menu.md",
+      "Tasks/Objednat čaj.md",
+      "Schůzky/Porada.md",
+      "Projekty/Zahrada.md",
+      "Tasks/Zaplatit zálohu.md"
+     ]
+    }
+   ]
+  }
+ ]
+}

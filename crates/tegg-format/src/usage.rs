@@ -57,6 +57,8 @@ pub enum UsageGroupBy {
     Period(String),
     /// Part five §49.1 (D-2679): `{ <key>: day | week | month | year }`.
     Per(String, GroupPer),
+    /// Part seven §62.1 (D-3457, D-3489): `{ linked: <type key> }`, the type key NFC and trimmed.
+    Linked(String),
 }
 /// Part five §49.1 (D-2678): the period of a date grouping other than Schedule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -125,6 +127,14 @@ pub fn group_by_value(v: &Value) -> UsageValue<UsageGroupBy> {
             let k = k.trim_matches(char::is_whitespace);
             if k.is_empty() {
                 return UsageValue::Broken;
+            }
+            // Part seven §62.2 (D-3457, D-3489): the key `linked` is always a linked grouping, `{ linked: month }` too;
+            // its value must be a non-blank string.
+            if k == "linked" {
+                return match x.as_str().map(|t| t.trim_matches(char::is_whitespace)) {
+                    Some(t) if !t.is_empty() => UsageValue::Set(UsageGroupBy::Linked(nfc(t))),
+                    _ => UsageValue::Broken,
+                };
             }
             // Part five §49.1 (D-2679): `{ <key>: period }` is Schedule; `day` / `week` / `month` / `year` a date period.
             match x.as_str() {

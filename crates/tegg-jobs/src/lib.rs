@@ -32,6 +32,8 @@ pub enum JobKind {
     ValueRemove,
     /// ms4-jobs §15 (D-3338…D-3340): a type's review workflow turned on or off, with its objects.
     ReviewSwitch,
+    /// ms4-jobs §16.3 (D-3464): the one-off backfill of Quick Notes and Daily Notes without a review state.
+    ReviewBackfill,
     TypeMove,
     FolderMove,
     TypeDelete,
@@ -60,6 +62,7 @@ impl JobKind {
             JobKind::KeyRename => "key-rename",
             JobKind::ValueRemove => "value-remove",
             JobKind::ReviewSwitch => "review-switch",
+            JobKind::ReviewBackfill => "review-backfill",
             JobKind::TypeMove => "type-move",
             JobKind::FolderMove => "folder-move",
             JobKind::TypeDelete => "type-delete",
@@ -76,6 +79,8 @@ impl JobKind {
     pub fn flags(self) -> KindFlags {
         match self {
             JobKind::NoteRename => KindFlags { needs_confirm: false, backup: false, undoable: true, cancellable: vec![Phase::Planning] },
+            // ms4-jobs §16.3: no confirm, a zip only when a file is written (D-3478), no undo (D-3477).
+            JobKind::ReviewBackfill => KindFlags { needs_confirm: false, backup: true, undoable: false, cancellable: vec![Phase::Planning, Phase::Backup] },
             JobKind::TestBackup => KindFlags { needs_confirm: false, backup: true, undoable: false, cancellable: vec![Phase::Planning, Phase::Backup] },
             // ms5-capture §7.3 (D-561): the page confirms `Mark all reviewed` itself; only `SetType` makes a backup.
             JobKind::Inbox => KindFlags { needs_confirm: false, backup: false, undoable: false, cancellable: vec![Phase::Planning, Phase::Backup] },
@@ -161,6 +166,9 @@ pub enum JobOp {
     /// ms4-jobs §15.1 (D-3338…D-3340): turns the review workflow of `r#type` on (every object gets `review: reviewed`) or
     /// off (every object's `review` entry goes), then writes the type file.
     ReviewSwitch { r#type: String, on: bool },
+    /// ms4-jobs §16.3 (D-3464): `review: unreviewed` for every Quick Note and Daily Note without a valid review state,
+    /// while its type's review is on.
+    ReviewBackfill,
     /// ms4-jobs §14.2 (4E-1): one or more notes to `to_type` (a type key). `mapping` applies to every note (D-813: one
     /// mapping per type pair); `review`: write `review: reviewed` too (an Inbox convert, D-557).
     TypeMove { paths: Vec<String>, to_type: String, mapping: Vec<PropertyMap>, review: bool, bulk: bool },
@@ -514,8 +522,6 @@ pub enum JobError {
     NoChange,
     /// ms4-jobs §14.9.1 (4E-2): a system type (FR-TYP-06 AC-1); nothing is planned.
     SystemType,
-    /// ms4-jobs §15.1: the type's review workflow is always on (FR-TYP-12 AC-2).
-    ReviewLocked,
     /// ms4-jobs §14.9.1 (4E-2): a built-in attribute (FR-TYP-06 AC-2); nothing is planned.
     BuiltIn,
     /// ms4-jobs §14.9.1 (4E-2): the type has no item with that key.

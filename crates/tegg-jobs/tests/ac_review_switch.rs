@@ -479,12 +479,7 @@ fn fr_typ_12_ac10_a_locked_unknown_or_unreadable_type_is_refused_before_any_writ
     write_raw(&root, "Budoucí/Zítřek.md", object(2, "budoucí", "Zítřek", "review: unreviewed\n").as_bytes());
     let core = ok!(open_core(&root, &sb.dirs, false), "open");
     let before = snapshot(&root);
-    for key in ["quick-note", "daily-note"] {
-        for on in [false, true] {
-            let r = core.jobs().start(switch(key, on));
-            assert!(matches!(r, Err(JobError::ReviewLocked)), "{key}, on: {on}: always on, ReviewLocked: {r:?}");
-        }
-    }
+    // Quick Note and Daily Note are no longer refused (D-3462; FR-TYP-12 AC-12, ac_review_switch_quick_daily.rs).
     for on in [false, true] {
         let r = core.jobs().start(switch("recept", on));
         assert!(matches!(r, Err(JobError::UnknownType)), "recept has no definition, on: {on}: UnknownType: {r:?}");

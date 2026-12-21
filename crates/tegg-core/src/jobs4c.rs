@@ -420,6 +420,10 @@ impl Host for CoreHost {
         crate::convert::set_answered(&self.shared);
     }
 
+    fn review_backfill_done(&self) {
+        crate::review_backfill::set_done(&self.shared);
+    }
+
     fn local_exempt(&self) -> Vec<String> {
         self.exempt_list("ids")
     }

@@ -11,6 +11,7 @@ import { t } from '../i18n/catalog';
 import type { GroupingDto, QueryDefDto, QueryResultDto, QueryRowDto } from '../ipc/queries';
 import type { TypeDto } from '../ipc/types';
 import { Icon } from '../shell/Icon';
+import { RefAnchor } from '../links/ChipParts';
 import { lastFocused } from '../views/actions';
 import { groupModel, laneOrderForGroupDrop, type GroupView } from '../views/display';
 import { laneMovable } from './board/model';
@@ -18,6 +19,7 @@ import { announceView, ensureViewsLive } from '../views/live';
 import { foldedOf, setFolded } from '../views/uiState';
 import { laneLabelKey } from './board/period';
 import { queryNav } from './nav';
+import { isPhone } from '../phone/layout';
 import { queryEnv } from './env';
 import { groupHeader, rowDateText } from '../views/dateGroups';
 import { ResultChip, phoneRowTap } from './QueryBlock';
@@ -113,7 +115,7 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
     const dh = dateHead(g);
     if (dh) return dh.text;
     if (g.kind === 'done') return t('board.done');
-    if (g.kind === 'none') return t('board.none', { attribute });
+    if (g.kind === 'none') return group?.kind === 'linked' ? t('group.linkedNone', { type: types.find((x) => nfc(x.key) === nfc(group.key))?.name ?? attribute }) : t('board.none', { attribute });
     return g.label;
   };
   const countText = (n: number) => (single ? t('board.laneCountOf', { count: n, name: single.name, plural: single.plural }) : t('board.laneCount', { count: n }));
@@ -241,7 +243,7 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
   const snap = useRef<() => unknown>(() => null);
   snap.current = () => ({
     usageKey: foldKey ?? '', display,
-    groups: groups.map((g) => ({ id: g.id, count: g.count, folded: folded.has(g.id), rows: g.rows.map((i) => nfc(rows[i]?.path ?? '')) })),
+    groups: groups.map((g) => ({ id: g.id, kind: g.kind, title: labelOf(g), target: g.target, count: g.count, folded: folded.has(g.id), rows: g.rows.map((i) => nfc(rows[i]?.path ?? '')) })),
     domRows: rootRef.current ? rootRef.current.querySelectorAll(display === 'table' ? 'tr[data-query-result]' : 'li.query-group-row').length : 0,
   });
   useEffect(() => {
@@ -258,21 +260,29 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
     if (!folded.has(g.id)) for (const i of g.rows) items.push({ kind: 'row', row: rows[i]!, g: g.id });
   }
 
+  // Part seven §65 (R279; D-3461, D-3476, D-3487): the title's tone; relation and linked titles are plain links with ↗.
+  // D-3476: the today lane (Schedule's `Today & overdue` too) is the current period, in the link colour; this slice
+  // has no Overdue heading, so no title is in the danger colour.
+  const toneOf = (g: GroupView): 'current' | 'danger' | 'muted' | null =>
+    g.current || (isPeriod && g.id === 'period:today') ? 'current' : g.kind === 'none' ? 'muted' : null;
   const value = (g: GroupView, label: string): ReactNode => {
-    if (g.kind === 'relation' && g.target) {
+    const tone = toneOf(g) ?? undefined;
+    if ((g.kind === 'relation' || g.kind === 'linked') && g.target) {
       const target = g.target;
       return (
-        <a href="#" tabIndex={0} className="chip link-chip kind-note group-value" data-link-kind="note" data-path={target} title={label}
-          onClick={(e) => { e.preventDefault(); queryNav()?.openNote(target); }}>
-          <Icon name="file" size={13} /><span className="chip-text"><span data-user-content>{label}</span></span>
-        </a>
+        <span className="group-value">
+          <RefAnchor href="#" tabIndex={0} className="group-link" data-link-kind="note" data-path={target} aria-label={label}
+            reference={{ target: { path: target, fragment: null, kind: 'note' }, kind: 'chip', open: () => queryNav()?.openNote(target) }}>
+            <span className="group-title" data-tone={tone} data-user-content>{label}</span><span className="group-link-arrow" aria-hidden="true">↗</span>
+          </RefAnchor>
+        </span>
       );
     }
-    if (g.kind === 'tag') return <span className="group-value group-tag" data-user-content>{`#${label.replace(/^#/, '')}`}</span>;
+    if (g.kind === 'tag') return <span className="group-value group-title group-tag" data-tone={tone} data-user-content>{`#${label.replace(/^#/, '')}`}</span>;
     const colored = (g.kind === 'option' || g.kind === 'done') && g.color;
     const user = !(g.kind === 'none' || g.kind === 'period' || g.kind === 'done' || g.kind === 'date');
     return (
-      <span className="group-value" data-color={colored ? g.color! : undefined} style={colored ? { color: `var(--type-${g.color})` } : undefined}>
+      <span className="group-value group-title" data-tone={tone} data-color={colored ? g.color! : undefined} style={colored && !tone ? { color: `var(--type-${g.color})` } : undefined}>
         <span data-user-content={user ? '' : undefined}>{label}</span>
       </span>
     );
@@ -286,11 +296,11 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
         <button type="button" tabIndex={0} className="icon-button small group-chevron" aria-expanded={!isFolded}
           aria-label={t('a11y.nameCount', { name: badge ? `${badge}, ${label}` : label, count: countText(g.count) })} data-command="group.toggle"
           onClick={(e) => onFold(g.id, e.altKey)}>
-          <Icon name={isFolded ? 'chevron-right' : 'chevron-down'} size={13} />
+          <Icon name={isFolded ? 'chevron-right' : 'chevron-down'} size={13} dataIcon="" />
         </button>
         {badge && <span className="group-badge">{badge}</span>}
         {value(g, label)}
-        <span className="count" aria-hidden="true">{g.count}</span>
+        <span className="count group-count" aria-hidden="true" data-count={g.count}>{t('group.items', { count: g.count })}</span>
         {grips && g.grip && (
           <span role="button" tabIndex={0} className="group-grip" data-command="group.drag" aria-label={t('group.drag')} title={t('group.drag')}
             aria-disabled={disabled ? 'true' : undefined} aria-description={disabled ?? undefined}
@@ -321,15 +331,16 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
 }
 
 /** A grouped List (§42.1): per group a `div[role=group]` labelled by its header, the rows as R141's chips. */
-export function GroupedList({ grouped, title }: { grouped: Grouped; title: string }) {
+export function GroupedList({ grouped, title, narrow = false }: { grouped: Grouped; title: string; narrow?: boolean }) {
+  // D-3475: smaller titles in a query block in a note's column and on the phone.
   return (
-    <div className="query-grouped-list" aria-label={title} ref={(el) => { grouped.rootRef.current = el; }}>
+    <div className="query-grouped-list" aria-label={title} data-narrow={narrow || isPhone() ? '' : undefined} ref={(el) => { grouped.rootRef.current = el; }}>
       {grouped.groups.map((g) => {
         const hid = `group-${g.id.replace(/[^\p{L}\p{N}_-]/gu, '_')}-${Math.abs(hash(g.id))}`;
         const { className, ...rest } = grouped.attrs(g);
         return (
-          <div key={g.id} role="group" data-group-id={g.id} aria-labelledby={hid} className="query-group">
-            <div id={hid} className={className} {...rest}>{grouped.parts(g)}</div>
+          <div key={g.id} role="group" data-group-id={g.id} aria-labelledby={hid} className="query-group group-block">
+            <div id={hid} className={`${className} group-strip`} {...rest}>{grouped.parts(g)}</div>
             {!grouped.folded.has(g.id) && (
               <ul className="query-list view-list">
                 {grouped.items.filter((x): x is Extract<GroupItem, { kind: 'row' }> => x.kind === 'row' && x.g === g.id).map((x) => (

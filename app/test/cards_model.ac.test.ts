@@ -86,7 +86,7 @@ const R218: [string, string, string[], number, string | null, unknown[][], strin
   [P.textovy, 'newspaper', [], 0, 'první bod seznamu Odstavec za seznamem.', [['pill', 'rubrika', 'Cestování'], ['pill', 'source', 'Kniha Krkonoše a Jizerky']], null, 'Created Nov 10, 2026'],
   [P.odkaz, 'newspaper', [], 0, 'Trasa je popsaná v samostatné poznámce.', [], 'Sněžka z Pece', 'Created Tue'],
   [P.kontrola, 'check-square', ['kolo'], 0, 'Brzdy seřízené, řetěz namazaný.', [], null, 'Edited Tue'],
-  [P.napad, 'zap', [], 0, 'Zkusit Jizerky na běžkách, až napadne sníh.', [['unreviewed']], null, 'Created today'],
+  [P.napad, 'zap', [], 0, 'Zkusit Jizerky na běžkách, až napadne sníh.', [], null, 'Created today'], // no `review` key: not Unreviewed (D-3463)
   [P.vyhlidka, 'image', [], 0, null, [['pill', 'width', '64'], ['pill', 'height', '48'], ['pill', 'size', '1.2 KB']], null, 'Added Mon'],
   [P.pravidla, 'file', ['tábor'], 0, null, [['pill', 'pages', '2'], ['pill', 'size', '844 bytes']], null, 'Added Nov 2, 2026'],
   [P.ucetni, 'book', [], 0, 'Kriminálka z kanceláře nad hospodou.', [['pill', 'status', 'Reading']], 'Jana Brázdová', 'Edited Mon'],

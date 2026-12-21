@@ -10,6 +10,7 @@ import { columnsRequest } from '../types/columns';
 import type { TypeDefDto, VaultInfo } from '../ipc/types';
 import { t } from '../i18n/catalog';
 import { reviewable } from '../review';
+import { focusedWallReview } from '../views/wallReviewFocus';
 import { DISABLED_CONTROLS, ROUTES, SHORTCUTS, type Due } from './registry';
 import type { Route } from './routes';
 import { typeEntries } from './types';
@@ -434,7 +435,15 @@ export function commands(ctx: ShellContext): Command[] {
       ] as const).map(([id, title]): Command => ({ id, title, section: 'edit', needsVault: true, run: ic(id) })),
     );
   }
-  if (ctx.route?.id === 'note/<path>') {
+  // v1-views §66 (FR-INB-02 AC-23, D-562): with the focus on a Wall card that shows a review pill, the review commands
+  // act on that card (also inside a note's query block).
+  const wallCard = isPhone() ? null : focusedWallReview();
+  if (wallCard) {
+    list.push(
+      { id: 'note.markReviewed', title: 'cmd.markReviewed', section: 'edit', needsVault: true, run: () => wallCard.act('reviewed') },
+      { id: 'note.markUnreviewed', title: 'cmd.markUnreviewed', section: 'edit', needsVault: true, run: () => wallCard.act('unreviewed') },
+    );
+  } else if (ctx.route?.id === 'note/<path>') {
     const key = (ctx.route.type ?? '').normalize('NFC');
     const typeReview = ctx.types.find((x) => x.key.normalize('NFC') === key)?.review;
     // D-591: the objects with the review toggle (before the note is read, the type decides).
@@ -487,9 +496,16 @@ export function commands(ctx: ShellContext): Command[] {
     list.push(
       { id: 'daily.previous', title: 'daily.previous', section: 'navigate', shortcut: shortcutOf('daily.previous'), needsVault: true, run: step(-1) },
       { id: 'daily.next', title: 'daily.next', section: 'navigate', shortcut: shortcutOf('daily.next'), needsVault: true, run: step(1) },
-      { id: 'daily.markReviewed', title: 'daily.markReviewed', section: 'edit', needsVault: true, run: (c) => a(c)?.setReviewed?.(true) },
-      { id: 'daily.markUnreviewed', title: 'daily.markUnreviewed', section: 'edit', needsVault: true, run: (c) => a(c)?.setReviewed?.(false) },
     );
+    // ms4-daily §14 (D-3465, D-3486, D-3495): the review commands follow `reviewable`; never on a virtual note.
+    const typeReview = ctx.types.find((x) => x.key.normalize('NFC') === 'daily-note')?.review;
+    const dailyPath = ctx.route?.path ?? null;
+    if (dailyPath && reviewable({ path: dailyPath, type: 'daily-note', hasFrontmatter: ctx.route?.hasFrontmatter ?? true, review: ctx.route?.review, typeReview })) {
+      list.push(
+        { id: 'daily.markReviewed', title: 'daily.markReviewed', section: 'edit', needsVault: true, run: (c) => a(c)?.setReviewed?.(true) },
+        { id: 'daily.markUnreviewed', title: 'daily.markUnreviewed', section: 'edit', needsVault: true, run: (c) => a(c)?.setReviewed?.(false) },
+      );
+    }
   }
   if (ctx.route?.id === 'note/<path>' || ctx.route?.id === 'new/<type>' || dailyDate) {
     list.push({ id: 'panel.backlinks', title: 'commands.showBacklinks', section: 'view', needsVault: true, run: (c) => a(c)?.showBacklinks?.() });

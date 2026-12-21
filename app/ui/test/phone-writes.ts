@@ -15,6 +15,8 @@ export const WRITE_COMMANDS: readonly string[] = [
   'job_undo', 'job_redo', 'job_confirm', 'job_retry', 'job_cancel', 'job_resolve_interrupted', 'job_transform_result', 'import_start',
   // Slice SM-3 (docs/contracts/standard-markdown-writing.md §5): the vault conversion.
   'vault_convert',
+  // ms4-jobs §16.4: the one-off review backfill (the phone's core starts none, D-3480).
+  'review_backfill_start',
   // Slice AND-4 (docs/contracts/android-sync.md §10.1): the sync commands that change the vault or its files (the
   // pairing's first run, an attachment's download, removing the vault, keeping a conflict row's file).
   'sync_pair', 'sync_fetch', 'sync_remove_vault', 'sync_conflict_keep',

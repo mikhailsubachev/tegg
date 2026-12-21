@@ -136,7 +136,7 @@ test('fr_lnk_15_ac23_excerpt_plain_clamped_not_clickable', async ({ page }) => {
     await sleep(1300);
     assert.equal(await mainName(page), before, `${mode}: no route change`);
     assert.equal(await anyPreviewDialog(page).count(), 0, `${mode}: no preview`);
-    assert.deepEqual((await since(core, from)).map((c) => c.cmd).filter((c) => c !== 'perf_mark' && c !== 'convert_check'), [], `${mode}: no command sent`); // slice SM-3's dry run after the vault opens aside, and test-build timing marks aside, as editor and embeds tests (D-1758)
+    assert.deepEqual((await since(core, from)).map((c) => c.cmd).filter((c) => c !== 'perf_mark' && c !== 'convert_check' && c !== 'review_backfill_start'), [], `${mode}: no command sent`); // the review backfill's start (ms4-jobs §16.4) and slice SM-3's dry run after the vault opens aside, and test-build timing marks aside, as editor and embeds tests (D-1758)
   }
 });
 

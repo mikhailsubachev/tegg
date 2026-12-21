@@ -37,7 +37,8 @@ test('fr_inb_02_ac10_backspace_on_a_focused_card', async ({ page }) => {
 
 test('fr_his_01_ac3_inbox_selection_toolbar_moves_three_and_undo_restores', async ({ page }) => {
   const core = await startInbox(page);
-  for (const k of ['Q1', 'Q2', 'Q4'] as const) {
+  // D-3463: Q4 (no `review` value) is no longer in the Inbox; Q6 is the third item.
+  for (const k of ['Q1', 'Q2', 'Q6'] as const) {
     await (await must(cardNamed(page, CARD[k]), k)).focus();
     await page.keyboard.press('Space');
   }
@@ -46,13 +47,13 @@ test('fr_his_01_ac3_inbox_selection_toolbar_moves_three_and_undo_restores', asyn
   assert.equal(await isDisabled(btn), false, 'enabled');
   await click(btn, 'Move to trash');
   const calls = await eventually(() => callsOf(core, 'object_trash'), (c) => c.length >= 3, 2000);
-  assert.deepEqual(calls.map((c) => nfc(String((c.args as any)?.path))).sort(), [I.Q1, I.Q2, I.Q4].map(nfc).sort(), 'one object_trash per item');
+  assert.deepEqual(calls.map((c) => nfc(String((c.args as any)?.path))).sort(), [I.Q1, I.Q2, I.Q6].map(nfc).sort(), 'one object_trash per item');
   assert.ok(await liveSays(page, 'Moved 3 items to the trash'), 'Moved 3 items to the trash');
   const toast = page.getByRole('status').filter({ hasText: 'Moved 3 items to the trash' });
   await click(toast.getByRole('button', { name: 'Undo', exact: true }), 'Undo');
   const restores = await eventually(() => callsOf(core, 'trash_restore'), (c) => c.length >= 3, 2000);
   assert.equal(restores.length, 3, 'Undo restores all three');
   const files = await core.files();
-  for (const k of ['Q1', 'Q2', 'Q4'] as const) assert.equal(files[nfc(I[k])], original(I[k]), `${k} is back, same bytes`);
+  for (const k of ['Q1', 'Q2', 'Q6'] as const) assert.equal(files[nfc(I[k])], original(I[k]), `${k} is back, same bytes`);
   await sleep(100);
 });

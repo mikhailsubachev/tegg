@@ -291,3 +291,11 @@ These override the sections above where they differ.
 - `daily_create` treats the exact bytes already at the planned path as its own landed write (an error reported after the rename), so a retry never writes a second file (FR-SYN-06).
 - A review-only save skips the title fix (D-366); the title fix leaves non-plain titles alone and keeps CRLF.
 
+
+## 14. Review follows Daily Note's switch (D-3462, D-3463, D-3465, D-3485, D-3486)
+
+ACs: daily-notes.md FR-DLY-05 AC-6…AC-8; types.md FR-TYP-12 AC-15, AC-16. Membership: [ms5-capture.md](ms5-capture.md) §18.1; the switch and the backfill: [ms4-jobs.md](ms4-jobs.md) §16.
+
+- **First write (changes §6.2).** `@tegg/doc` `newDailyNote({ …, review: boolean })` and the Rust twin `tegg_format::daily::new_daily_note(date, keys, body, id, now, review: bool)` write `review: unreviewed` only when `review` is true; otherwise no `review` line, every other line as before. `daily_draft` passes `review == On` of the `daily-note` type read now (`locked` counts as on); the template's `review:` key stays ignored either way (`IGNORED_TEMPLATE_KEYS`, D-3485). The shared corpus gains an off case. `daily_create` accepts both forms.
+- **`DailyView.review`** keeps `"unreviewed" | "reviewed" | None`; None (missing or unknown) no longer counts as unreviewed (doc change only).
+- **Header and palette (D-3465, D-3486).** The review control and `daily.markReviewed` / `daily.markUnreviewed` follow `reviewable` (ms5-capture §18.1): shown while the note's `review` is `unreviewed` or `reviewed`, or the type's review is on; hidden on a virtual note. So with the review off a note without a value shows no control, and one another program gave `review: unreviewed` shows it. (A note with `review: maybe` while off shows none: D-591's rule, as other types.)

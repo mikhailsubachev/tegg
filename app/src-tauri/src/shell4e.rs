@@ -96,6 +96,35 @@ pub async fn jobs_ready(state: State<'_, AppState>) -> Result<(), IpcError> {
     Ok(())
 }
 
+/// ms4-jobs §16.4 (D-3464): the one-off review backfill, called once per vault open by the main window; `jobId` null when
+/// the vault's mark is set or on the phone (D-3480). With `TEGG_TEST=1` only where a test sets `TEGG_TEST_BACKFILL=1`, so
+/// the real-app tests' older fixtures aren't written; without `TEGG_TEST=1` this is never read.
+#[tauri::command]
+pub async fn review_backfill_start(app: tauri::AppHandle, state: State<'_, AppState>) -> Result<ReviewBackfillStartDto, IpcError> {
+    use tauri::Manager;
+    let env = |name: &str| std::env::var(name).ok();
+    if env("TEGG_TEST").as_deref() == Some("1") && env("TEGG_TEST_BACKFILL").as_deref() != Some("1") {
+        return Ok(ReviewBackfillStartDto { job_id: None });
+    }
+    let core = core(&state)?;
+    tauri::async_runtime::spawn_blocking(move || {
+        let wanted = || app.state::<AppState>().core.lock().unwrap_or_else(|p| p.into_inner()).as_ref().is_some_and(|c| std::sync::Arc::ptr_eq(c, &core));
+        match core.review_backfill_start_while(&wanted) {
+            Ok(job_id) => Ok(ReviewBackfillStartDto { job_id }),
+            Err(tegg_core::CoreError::Cancelled) => Ok(ReviewBackfillStartDto { job_id: None }),
+            Err(e) => Err(crate::core_err(e)),
+        }
+    })
+    .await
+    .map_err(|_| crate::err("Io", "the backfill stopped"))?
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReviewBackfillStartDto {
+    pub job_id: Option<u64>,
+}
+
 // ---------------------------------------------------------------- slice 4E-2 (ms4-jobs §14.9.6)
 
 /// Starts a `value-remove` job (FR-TYP-04 AC-6…AC-9) that stops in `confirm`; the dialog reads `job_plan`. Refusals

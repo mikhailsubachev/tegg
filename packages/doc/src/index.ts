@@ -87,7 +87,7 @@ export { setValue, setRange, setFlowList, flowList } from './edit.js'
 
 /** D-232, FR-TYP-03 AC-12: the bytes of a new object. Order: `id`, `type`, `title`; each schema attribute (the
  *  template's entry verbatim, else its default, else omitted); the template's other entries verbatim (minus identity,
- *  `review`, `created`, `modified`); `review: unreviewed` when review is on or locked; `created`, `modified`; the
+ *  `review`, `created`, `modified`); `review: unreviewed` when review is on (D-3463; an older `locked` reads as on, D-3462); `created`, `modified`; the
  *  template's body verbatim. A template with invalid frontmatter contributes only its body (§14.10 item 9). */
 export function newObject(opts: {
   type: { key: string; attributes: { key: string; type: string; default?: unknown; options?: { label: string; color?: string | null; state?: string | null }[] }[]; review: 'off' | 'on' | 'locked' }

@@ -1,0 +1,12 @@
+# Tegg saved query (FR-QRY-06). Edit it in Tegg: Queries › Vše.
+version: 1
+title: Vše
+types: []
+match: all
+filters: []
+sort: { by: title, order: asc }
+limit: 50
+view: wall
+group_by: { linked: projekt }
+created: 2026-12-20T09:00:00+01:00
+modified: 2026-12-21T10:00:00+01:00

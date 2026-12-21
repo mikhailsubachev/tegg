@@ -17,7 +17,7 @@
 // Written from the ACs and the contract only (D-61).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { I, inboxVault, reviewedText } from './capture-helpers';
+import { I, inboxVault, inboxVault13, reviewedText } from './capture-helpers';
 import { conflictsVault } from './editor-helpers';
 import {
   byTheDrag, ui,
@@ -96,7 +96,7 @@ test('fr_nav_04_ac13_drawer_entries', async ({ page, browser }) => {
 
 test('fr_nav_04_ac15_drawer_counts_follow_files', async ({ browser }) => {
   const page = await phonePage(browser);
-  const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: '2026-10-14T12:00:00+02:00' });
+  const core = await startPhone(page, { vault: inboxVault13(), route: 'inbox', now: '2026-10-14T12:00:00+02:00' });
   await openMenu(page);
   assert.equal(countIn(await CMD(page, 'goto.inbox').innerText()), 13, 'Inbox 13');
   await core.setFile(I.Q1, reviewedText(I.Q1));

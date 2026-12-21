@@ -5,7 +5,8 @@
 // groups for every display (`QueryResultDto.group`), the UI only decides what to draw and what a change writes.
 import { t } from '../i18n/catalog';
 import type { AllViewDto, TypeDto, UiStateDto } from '../ipc/types';
-import type { GroupingDto, GroupPerDto, LaneDto, LaneKindDto, LanesDto, QueryDefDto, QueryResultDto, QueryViewKind, SortDto, UsageRunDto } from '../ipc/queries';
+import type { GroupingDto, GroupPerDto, LaneDto, LaneKindDto, LanesDto, QueryDefDto, QueryResultDto, QueryViewKind, SortDto, UsageGroupDto, UsageRunDto } from '../ipc/queries';
+import { collator } from '../i18n/collate';
 import { laneMovable, laneOrderAfterDrop } from '../queries/board/model';
 import { sortKeyName } from '../queries/SortPopover';
 import { clampWidth } from '../tables/widths';
@@ -13,10 +14,11 @@ import { effectiveColumns } from '../types/columns';
 import { groupByChoices, periodChoices } from './model';
 
 export type Display = QueryViewKind;
-/** Part five §50: `per` is the period of a date grouping (null: not a date, or Schedule with `period`). */
-export type Grouping = { key: string; period: boolean; per?: GroupPerDto | null } | null;
-/** Part five §50: `date` marks a date attribute listed under `Dates`. */
-export type GroupChoice = { id: string; key: string | null; period: boolean; per?: GroupPerDto | null; date?: boolean };
+/** Part five §50: `per` is the period of a date grouping (null: not a date, or Schedule with `period`). Part seven §64:
+ *  `linked` groups by the objects of the type `key` that the items link to. */
+export type Grouping = { key: string; period: boolean; per?: GroupPerDto | null; linked?: boolean } | null;
+/** Part five §50: `date` marks a date attribute listed under `Dates`; part seven §64: `linked` a linked type. */
+export type GroupChoice = { id: string; key: string | null; period: boolean; per?: GroupPerDto | null; date?: boolean; linked?: boolean };
 export type GroupView = {
   id: string; kind: LaneKindDto; label: string; value: string | null; color: string | null; target: string | null;
   count: number; rows: number[]; grip: boolean;
@@ -40,8 +42,9 @@ export function effectiveDisplay(r: RunLike): Display {
 /** R220: the effective grouping (null: not grouped). */
 export function effectiveGrouping(r: RunLike): Grouping {
   const u = r.usage;
-  const src = u ? { groupBy: u.groupBy, groupPeriod: u.groupPeriod, groupPer: u.groupPer } : r.def;
+  const src = u ? { groupBy: u.groupBy, groupPeriod: u.groupPeriod, groupPer: u.groupPer, groupLinked: u.groupLinked } : r.def;
   if (!src || !src.groupBy) return null;
+  if (src.groupLinked) return { key: nfc(src.groupBy), period: false, linked: true };
   const period = !!src.groupPeriod;
   // Part five §50 (D-2679): a plain date key reads as per month; the run's date grouping says so.
   const runPer = r.group && r.group.kind === 'date' ? (r.group.per ?? 'month') : null;
@@ -50,9 +53,10 @@ export function effectiveGrouping(r: RunLike): Grouping {
 }
 
 /** The grouping a query def sets (the query page, a live preview); `group` (the run's) gives a plain date key its month. */
-export function defGrouping(d: Pick<QueryDefDto, 'groupBy' | 'groupPeriod' | 'groupPer'> | null | undefined, group?: GroupingDto | null): Grouping {
+export function defGrouping(d: Pick<QueryDefDto, 'groupBy' | 'groupPeriod' | 'groupPer' | 'groupLinked'> | null | undefined, group?: GroupingDto | null): Grouping {
   if (!d || !d.groupBy) return null;
   const key = nfc(d.groupBy);
+  if (d.groupLinked) return { key, period: false, linked: true };
   const period = !!d.groupPeriod;
   const runPer = group && group.kind === 'date' && nfc(group.key) === key ? (group.per ?? 'month') : null;
   const per = period ? null : (d.groupPer ?? runPer ?? null);
@@ -62,6 +66,8 @@ export function defGrouping(d: Pick<QueryDefDto, 'groupBy' | 'groupPeriod' | 'gr
 /** Two groupings name the same grouping (key, Schedule, period). */
 export function sameGrouping(a: Grouping, b: Grouping): boolean {
   if (!a || !b) return a === b;
+  if (!!a.linked !== !!b.linked) return false;
+  if (a.linked) return nfc(a.key) === nfc(b.key);
   return nfc(a.key) === nfc(b.key) && a.period === b.period && (a.period || (a.per ?? null) === (b.per ?? null));
 }
 
@@ -69,13 +75,58 @@ export function sameGrouping(a: Grouping, b: Grouping): boolean {
 export function checkedChoiceId(g: Grouping, choices: readonly GroupChoice[]): string {
   if (!g) return 'none';
   const k = nfc(g.key);
+  if (g.linked) return linkedChoiceId(k);
   const date = choices.find((c) => c.date && c.key !== null && nfc(c.key) === k);
   return date ? date.id : k;
 }
 
 /** Part five §50: a date grouping (Day…Year) as opposed to Schedule or an attribute grouping. */
 export function isDateGrouping(g: Grouping): g is { key: string; period: boolean; per: GroupPerDto } {
-  return !!g && !g.period && !!g.per;
+  return !!g && !g.period && !g.linked && !!g.per;
+}
+
+/** Part seven §64: the checked choice id of a linked grouping (the submenu's radio of `key`). */
+export const linkedChoiceId = (key: string) => `linked:${nfc(key)}`;
+
+/** Part seven §64 (D-3470): the types a linked grouping can name: every type with a definition except Image and PDF, in
+ *  the sidebar order (Page, Task, Quick Note, Daily Note, Tag, then user types by D-122 collation of their names). */
+export function linkedTypeChoices(types: readonly TypeDto[]): TypeDto[] {
+  const head = ['page', 'task', 'quick-note', 'daily-note', 'tag'];
+  const byKey = new Map(types.filter((x) => x.exists !== false).map((x) => [nfc(x.key), x]));
+  const first = head.flatMap((k) => (byKey.has(k) ? [byKey.get(k)!] : []));
+  const c = collator();
+  const user = [...byKey.entries()].filter(([k]) => !head.includes(k) && k !== 'image' && k !== 'pdf').map(([, x]) => x)
+    .sort((a, b) => c.compare(nfc(a.name), nfc(b.name)) || (nfc(a.key) < nfc(b.key) ? -1 : 1));
+  return [...first, ...user];
+}
+
+/** Part seven §64: a linked type's singular name (user content), its key when it has no definition. */
+export function linkedTypeName(key: string, types: readonly TypeDto[] | null | undefined): string {
+  const k = nfc(key);
+  const ty = (types ?? []).find((x) => nfc(x.key) === k);
+  return ty ? nfc(ty.name || ty.key) : k;
+}
+
+/** A usage's own grouping as a `Grouping` (null: not grouped). */
+export function groupingOfUsage(g: UsageGroupDto): Grouping {
+  if (g.none) return null;
+  if (g.linked) return { key: nfc(g.key), period: false, linked: true };
+  return { key: nfc(g.key), period: g.period, per: g.period ? null : (g.per ?? null) };
+}
+
+/** The `UsageGroupDto` a choice writes (§63: a linked grouping is `{ key, period: false, linked: true }`). */
+export function usageGroupOf(c: { key: string | null; period: boolean; per?: GroupPerDto | null; linked?: boolean } | null): UsageGroupDto {
+  if (!c || c.key === null) return { none: true };
+  if (c.linked) return { none: false, key: nfc(c.key), period: false, linked: true };
+  return { none: false, key: nfc(c.key), period: c.period, per: c.period ? null : (c.per ?? null) };
+}
+
+/** The def fields a choice writes on `query/<name>` (`query_apply`) and `All <plural>`. */
+export function defGroupFields(c: { key: string | null; period: boolean; per?: GroupPerDto | null; linked?: boolean } | null):
+  Pick<QueryDefDto, 'groupBy' | 'groupPeriod' | 'groupPer' | 'groupNone' | 'groupLinked'> {
+  if (!c || c.key === null) return { groupBy: null, groupPeriod: false, groupPer: null, groupNone: true, groupLinked: false };
+  if (c.linked) return { groupBy: nfc(c.key), groupPeriod: false, groupPer: null, groupNone: false, groupLinked: true };
+  return { groupBy: nfc(c.key), groupPeriod: c.period, groupPer: c.period ? null : (c.per ?? null), groupNone: false, groupLinked: false };
 }
 
 /** Grouped: a valid effective grouping the core resolved (`group` is Some, §41.2). */
@@ -141,8 +192,10 @@ export function perChoiceGrouping(key: string, per: 'period' | GroupPerDto): { k
 }
 
 /** R239: the toolbar `Group` button's text and title for a Schedule or date grouping (null: not a date). */
-export function groupButtonWords(g: Grouping, type: TypeDto | null | undefined): { text: string; title: string } | null {
+export function groupButtonWords(g: Grouping, type: TypeDto | null | undefined, types?: readonly TypeDto[] | null): { text: string; title: string } | null {
   if (!g) return null;
+  // Part seven §64 (D-3471): `Linked: <Type>`, titled `Group by Linked: <Type>`.
+  if (g.linked) { const ty = linkedTypeName(g.key, types); return { text: t('group.linkedName', { type: ty }), title: t('group.linkedTitle', { type: ty }) }; }
   const name = sortKeyName(g.key, type).label;
   if (g.period) return { text: t('group.per.period'), title: t('group.scheduleTitle', { attribute: name }) };
   if (!g.per) return null;
@@ -151,8 +204,9 @@ export function groupButtonWords(g: Grouping, type: TypeDto | null | undefined):
 }
 
 /** A choice's (or grouping's) name: `None`, an attribute's Name, `Tags`, `<Name> · Schedule`, `<Name> · <Period>` (R239). */
-export function groupName(choice: { key: string | null; period: boolean; per?: GroupPerDto | null } | null, type: TypeDto | null | undefined): string {
+export function groupName(choice: { key: string | null; period: boolean; per?: GroupPerDto | null; linked?: boolean } | null, type: TypeDto | null | undefined, types?: readonly TypeDto[] | null): string {
   if (!choice || choice.key === null) return t('group.none');
+  if (choice.linked) return t('group.linkedName', { type: linkedTypeName(choice.key, types) });
   const name = sortKeyName(choice.key, type).label;
   if (choice.period) return t('group.nameSchedule', { attribute: name });
   return choice.per ? t('group.namePer', { attribute: name, period: t(`group.per.${choice.per}`) }) : name;
@@ -271,17 +325,19 @@ const asPer = (v: unknown): GroupPerDto | null => (v === 'day' || v === 'week' |
 export function allViewOf(ui: Pick<UiStateDto, 'allView'> | null | undefined, typeKey: string): AllViewDto {
   const v = ui?.allView?.[nfc(typeKey)];
   if (!v) return { ...ALL_DEFAULT };
-  const groupPeriod = !!v.groupBy && !!v.groupPeriod;
-  const per = v.groupBy && !groupPeriod ? asPer(v.groupPer) : null;
-  return { view: asDisplay(v.view), groupBy: v.groupBy ? nfc(v.groupBy) : null, groupPeriod, ...(per ? { groupPer: per } : {}), lanes: asLanes(v.lanes) };
+  const linked = !!v.groupBy && v.groupLinked === true;
+  const groupPeriod = !linked && !!v.groupBy && !!v.groupPeriod;
+  const per = v.groupBy && !groupPeriod && !linked ? asPer(v.groupPer) : null;
+  return { view: asDisplay(v.view), groupBy: v.groupBy ? nfc(v.groupBy) : null, groupPeriod, ...(per ? { groupPer: per } : {}), ...(linked ? { groupLinked: true } : {}), lanes: asLanes(v.lanes) };
 }
 
 /** CP-34, D-2199: the def `All <plural>` runs when it isn't an ungrouped Table. */
 export function allDef(type: TypeDto, allView: AllViewDto, typeSort: SortDto[]): QueryDefDto {
   return {
     title: type.plural || type.name, types: [nfc(type.key)], match: 'all', filters: [], sort: typeSort, limit: 50,
-    view: asDisplay(allView.view), groupBy: allView.groupBy, groupPeriod: !!allView.groupBy && allView.groupPeriod,
-    groupPer: allView.groupBy && !allView.groupPeriod ? asPer(allView.groupPer) : null, groupNone: false,
+    view: asDisplay(allView.view), groupBy: allView.groupBy, groupPeriod: !!allView.groupBy && allView.groupPeriod && !allView.groupLinked,
+    groupPer: allView.groupBy && !allView.groupPeriod && !allView.groupLinked ? asPer(allView.groupPer) : null, groupNone: false,
+    groupLinked: !!allView.groupBy && !!allView.groupLinked,
     lanes: asLanes(allView.lanes), laneOrder: null, columns: effectiveColumns(type), doneLane: null,
   };
 }

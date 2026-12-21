@@ -62,7 +62,7 @@ for (const tz of ['Europe/Prague', 'America/Los_Angeles'] as const) {
         `${dayHeading('2026-10-15', 'cs')}, 2 Tasks`, `${dayHeading('2026-10-16', 'cs')}, 1 Task`, `${dayHeading('2026-10-17', 'cs')}, 0 Tasks`, `${dayHeading('2026-10-18', 'cs')}, 1 Task`,
       ], 'day groups named `<weekday day>, <n> Tasks` (čtvrtek 15., …)');
       assert.equal(flat(await textOf(dayGroup(b, '2026-10-17').locator('h3.day-heading'))), dayHeading('2026-10-17', 'cs'), '`sobota 17.` shown with only its heading');
-      assert.equal(ls[0].tone, 'danger', '`Today & overdue` heading tone danger');
+      assert.equal(ls[0].tone, 'current', '`Today & overdue` heading tone current (the link colour, D-3476)');
       assert.equal(ls[3].tone, 'muted', '`Not scheduled` heading tone muted');
       for (const k of ['t16', 't17'] as const) {
         assert.equal(flat(await textOf(dueChip(taskCard(b, T[k])))), 'Invalid due date', `${titleOf(T[k])}: \`Invalid due date\``);
