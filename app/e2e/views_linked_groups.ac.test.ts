@@ -154,8 +154,12 @@ test('fr_qry_05_ac70_linked_grouping_on_the_type_page', { timeout: 300_000 }, as
     c.d = undefined;
     const stored = JSON.stringify(uiState(c)?.allView ?? null);
     d = await launch(c, 'type/zpráva');
-    await (await need(d, 'All Zprávy', 5000)).click();
-    await sleep(500);
+    // The type page reopens on its last tab (`typeViews.lastTab`, here `All Zprávy`); a second click on the selected
+    // tab's element landed on a row and opened a note, so the tab is chosen only when it isn't already showing.
+    if (!(await shown(d, groupLinked('Projekt'), 3000))) {
+      await (await need(d, 'All Zprávy', 5000)).click();
+      await sleep(500);
+    }
     const grouped = await shown(d, groupLinked('Projekt'), 5000);
     const plain = grouped ? false : await shown(d, GROUP, 1000);
     assert.ok(grouped, `after a relaunch All Zprávy is still grouped by Linked: Projekt (allView at quit ${stored}, now ${JSON.stringify(uiState(c)?.allView ?? null)}; a plain \`Group\` button shown: ${plain})`);
