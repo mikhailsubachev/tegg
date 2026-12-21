@@ -44,7 +44,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.499  | 2026-12-18 | Owner answers on slice GS (graph dots take room for their mark only; plan `docs/archive/plans/gs-graph-spread-dots-plan.md`) → D-3401…D-3406 (AP-2717…AP-2719, test corrections); D-3378 reversed |
 | v1.500  | 2026-12-18 | Owner design change on the Android board: Lists as link chips, a sort sheet on type pages → D-3380…D-3385; owner answers AP-2720…AP-2732 → D-3386…D-3398; test changes D-3399 (slice AND-7); the real-Android test follows the device's name order → D-3410 |
 | v1.501  | 2026-12-19 | The review state in imports, and two gaps of the review switch → D-3450…D-3452 |
-| v1.502  | 2026-12-21 | Grouping by a linked type, reviewing from query cards, `review is unreviewed` matches the Inbox (plan `docs/plans/inbox-query-grouping.md`) → D-3453…D-3461 (group headers); review on Quick and Daily Notes can be switched, one Inbox rule for every type → D-3462…D-3466; open points from the slice's ACs → D-3467…D-3487 |
+| v1.502  | 2026-12-21 | Grouping by a linked type, reviewing from query cards, `review is unreviewed` matches the Inbox (plan `docs/plans/inbox-query-grouping.md`) → D-3453…D-3461 (group headers); review on Quick and Daily Notes can be switched, one Inbox rule for every type → D-3462…D-3466; open points from the slice's ACs → D-3467…D-3487; open points from the contract → D-3488…D-3495 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -347,6 +347,14 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3485 | A template with a `review:` key while the type's review is off (AP-D19, owner, 2026-12-21: "accept all proposals"; `docs/plans/inbox-query-grouping.md`) | No `review` key is written (the system value wins, D-325; matches `capture_create`'s refusal, D-604). Affects FR-TYP-12 AC-16, FR-DLY-05 AC-6 |
 | D-3486 | A Daily Note with an explicit `review` while Daily Note's review is off (AP-D20, owner, 2026-12-21: "accept all proposals"; `docs/plans/inbox-query-grouping.md`) | Show the header control while the note has a `review` value, as other types; hide it only when there is none. Affects FR-DLY-05 AC-7 |
 | D-3487 | Previews on a header's link (AP-D21, owner, 2026-12-21: "accept all proposals"; `docs/plans/inbox-query-grouping.md`) | The new title link previews like any reference (FR-LNK-12), hover or click per Settings. Affects R279, FR-QRY-05 AC-79, AC-80 |
+| D-3488 | Every operator on `review` compares exactly (CP-L1) (owner, 2026-12-21: "accept all proposals"; contract v1-views.md §69) | `is`, `is not`, `is any of` and the rest on `review` compare the NFC, trimmed string exactly, without case or diacritic folding. Extends D-3467 |
+| D-3489 | `{ linked: … }` is always a linked grouping (CP-L2) (owner, 2026-12-21: "accept all proposals"; contract v1-views.md §69) | A `group_by` mapping keyed `linked` always groups by a linked type, also `{ linked: month }`; a date attribute keyed `linked` can be grouped only by the plain form (per month). Amends D-3457's "no clash" |
+| D-3490 | Token for the stronger border (CP-L3) (owner, 2026-12-21: "accept all proposals"; contract v1-views.md §69) | New token `border-strong`, with today's `embed-border` values (`#D2D2CC` / `#3C3C41`), used for D-3461's group blocks |
+| D-3491 | `Linked object`'s place in the menu (CP-L4) (owner, 2026-12-21: "accept all proposals"; contract v1-views.md §69) | D-3469's order holds; FR-QRY-05 AC-63 step 6 is corrected to it |
+| D-3492 | What the backfill's `Show` opens (CP-R1) (owner, 2026-12-21: "accept all proposals"; contract ms5-capture.md §18) | `Show` opens the Inbox; when files were skipped, it opens the skip list with `Retry` (as FR-TYP-12 AC-9). Extends D-3477, D-3479 |
+| D-3493 | Inbox empty text (CP-R2) (owner, 2026-12-21: "accept all proposals"; contract ms5-capture.md §18) | `Everything you captured has been reviewed. New items land here until you mark them reviewed.` Extends D-3468 |
+| D-3494 | A quoted empty `review` keeps its quotes (CP-R3) (owner, 2026-12-21: "accept all proposals"; contract ms5-capture.md §18) | The backfill writes `review: ""` as `review: "unreviewed"`, keeping the quote style (minimal write, ms4-jobs §15.2) |
+| D-3495 | Any `review` value keeps the Daily header control (owner, 2026-12-21: "accept all proposals"; contract ms4-daily.md §14) | With Daily Note's review off, a Daily Note with any `review` value, an unknown one such as `maybe` included, still shows the header control. Extends D-3486 |
 
 ---
 

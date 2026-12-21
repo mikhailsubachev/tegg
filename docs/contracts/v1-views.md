@@ -3814,7 +3814,7 @@ A linked lane: `id` `linked:<NFC path of the lane object>` (fold ids, R277 Folds
 
 ### 62.2 Read rules (adds to §34.2, §49.1)
 
-- `group_by_of` (query files and inline fences) and `tegg_format::usage::group_by_value` (fences and `views:` items): a mapping with exactly one entry whose key is exactly `linked` (after trimming) and whose value is a non-blank string → `(nfc(trim(value)), linked)`. Any other mapping with the key `linked` (a list or empty value, a second entry) → broken `group_by` (`Broken { BadValue, key: "group_by" }`), the file kept. How `{ linked: day | week | month | year | period }` reads: CP-L2.
+- `group_by_of` (query files and inline fences) and `tegg_format::usage::group_by_value` (fences and `views:` items): a mapping with exactly one entry whose key is exactly `linked` (after trimming) and whose value is a non-blank string → `(nfc(trim(value)), linked)`. Any other mapping with the key `linked` (a list or empty value, a second entry) → broken `group_by` (`Broken { BadValue, key: "group_by" }`), the file kept. How `{ linked: day | week | month | year | period }` reads: D-3489.
 - Run-time check (`group_ok`, `usage_run`): a linked grouping is valid when the type key names a type with a definition (NFC compare) other than `image` and `pdf` (D-3474), whatever the query's types (no D-1807 check, D-3453). Otherwise broken with part five's notice; nothing is written (FR-QRY-05 AC-72).
 - A type rename changes no key (D-221), so no file is patched (R278); `Grouping.name` follows the type's current name.
 
@@ -3836,7 +3836,7 @@ A linked lane: `id` `linked:<NFC path of the lane object>` (fold ids, R277 Folds
 
 ### 62.5 Review filters (D-3460, D-3467; FR-QRY-02 AC-10)
 
-`Kind::Review` filters stop folding case and diacritics: the value compares as the NFC, trimmed string, exactly, and a non-string `review` never matches `is` / `is any of`. Whether this applies to every operator on `review` or only to `is unreviewed`: CP-L1. No `in inbox` filter (R139 unchanged). Quick and Daily Notes get no special case (membership, ms5-capture §18.1).
+`Kind::Review` filters stop folding case and diacritics: the value compares as the NFC, trimmed string, exactly, and a non-string `review` never matches `is` / `is any of`. Whether this applies to every operator on `review` or only to `is unreviewed`: D-3488. No `in inbox` filter (R139 unchanged). Quick and Daily Notes get no special case (membership, ms5-capture §18.1).
 
 ## 63. IPC (adds to §39, §49.2)
 
@@ -3857,7 +3857,7 @@ The Wall-card review (§66) uses existing commands only: `note_read`, `note_writ
 
 ## 64. Group menu and toolbar (R277; D-3456, D-3469…D-3471)
 
-- `views/display.ts`: `Grouping` gains `linked?: boolean`; `GroupChoice` gains `linked?: boolean`. New `linkedTypeChoices(types: TypeDto[]): TypeDto[]`: every type with a definition except `image` and `pdf`, in the sidebar order (D-3470: `page`, `task`, `quick-note`, `daily-note`, `tag`, then user types by D-122 collation of their names). `groupChoices` is unchanged; the menu places `Linked object` right after the single type's properties and before `Tags`, or right after `None` on a multi-type query (D-3469; AC-63 step 6: CP-L4). `groupName` / `groupButtonWords` for a linked grouping: text `Linked: <Type>`, title and name `Group by Linked: <Type>` (singular name, user content).
+- `views/display.ts`: `Grouping` gains `linked?: boolean`; `GroupChoice` gains `linked?: boolean`. New `linkedTypeChoices(types: TypeDto[]): TypeDto[]`: every type with a definition except `image` and `pdf`, in the sidebar order (D-3470: `page`, `task`, `quick-note`, `daily-note`, `tag`, then user types by D-122 collation of their names). `groupChoices` is unchanged; the menu places `Linked object` right after the single type's properties and before `Tags`, or right after `None` on a multi-type query (D-3469; AC-63 step 6: D-3491). `groupName` / `groupButtonWords` for a linked grouping: text `Linked: <Type>`, title and name `Group by Linked: <Type>` (singular name, user content).
 - DOM (`queries/GroupMenu.tsx`): the item `div[role="menuitem"][data-group-linked][aria-haspopup="menu"][aria-expanded]` with `.menu-title` `Linked object` and, when the grouping is linked, `.menu-detail[data-user-content]` holding the type's name. → / click opens `div[role="menu"].popup-menu.group-linked-menu[data-popup="group-linked"][aria-label="Linked object"]` (placed inside the window, §20) with first `input[type="search"].menu-filter[placeholder="Filter types"][aria-label="Filter types"]` (focused), then one `div[role="menuitemradio"][data-group-linked-type="<key>"][aria-checked]` per type. Filtering: the start of any word of the name, case- and accent-folded, NFC (the D-1431 matcher, `shell/NewObjectPicker.tsx` `typeMatches`). ↓/↑ move between radios, ← and Esc close the submenu with the focus on the item; a second Esc closes the menu with the focus on `Group`. Choosing writes once (§63) and closes both; the checked radio writes nothing.
 - Type settings › Views (`viewKindText`, §41.11): `<Display> · by Linked: <Type>`.
 
@@ -3875,7 +3875,7 @@ One header model for `queries/Grouped.tsx` (List, Table) and `board/Board.tsx` (
 | Count | `span.count.group-count[aria-hidden="true"][data-count="<n>"]` right after the title: `group.items` (`1 item`, `{count} items`); in Board columns the bare number. |
 | Gone | The `.group-current` tint and 3 px bar (§50 CSS), the relation chip's `Icon file`, the muted 13 px header style. |
 
-Tokens (`theme/tokens.ts`, both themes, no literals in CSS): `group-strip` `#EFEFEA` / `#2E2E32`; the block border `var(--border-strong)` (CP-L3), radius 10 px, 12–16 px between blocks. Hierarchy: the view title 20 px (the page or block heading, D-3475), item title 13 px, details 12 px.
+Tokens (`theme/tokens.ts`, both themes, no literals in CSS): `group-strip` `#EFEFEA` / `#2E2E32`; the block border `var(--border-strong)` (D-3490), radius 10 px, 12–16 px between blocks. Hierarchy: the view title 20 px (the page or block heading, D-3475), item title 13 px, details 12 px.
 
 Linked lanes in boards and groups: `dropTarget: false`, no `grip`, no `newLabel` (no `+` tile, no `New <Type> in <lane>`), ⌥←/⌥→ on a header write nothing (D-3455, D-3473). The `__TEGG_TEST__.groups()` snapshot (§43.1) gains per group `kind`, `title` (the drawn label) and `target`.
 

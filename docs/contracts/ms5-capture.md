@@ -391,7 +391,7 @@ The L2 oracle (`app/test/inbox_members.prop.ac.test.ts`) drops the Quick/Daily r
 
 **18.2 Captures (changes §3.3 step 2, §16 item 2).** `capture_create` requires `review: unreviewed` exactly when the type's review is `On` (`review: true`, or `locked` read as on, ms4-jobs §16.1) and refuses any `review` key otherwise (`NotACapture`); Quick Note follows its switch like other types. `newObject({ capture: true })` writes the line when `type.review === 'on'`. The capture window shows `capture.hint` / `capture.saved` only for an `on` type, else `capture.hintSaves` / `capture.savedTo` (D-604); a pre-warmed window re-reads `CaptureTypeDto.review` on show. The other create paths (types.md FR-TYP-12 AC-16) go through `newObject` / `create_object` with the same rule.
 
-**18.3 Inbox page.** `inbox.zeroText` becomes `…New items land here until you mark them reviewed.` (D-3468; which sentence stays: CP-R2). The Inbox's own date groups are unchanged (plan step 4).
+**18.3 Inbox page.** `inbox.zeroText` becomes `…New items land here until you mark them reviewed.` (D-3468; which sentence stays: D-3493). The Inbox's own date groups are unchanged (plan step 4).
 
 **18.4 Contract points (open, for the owner).**
 
