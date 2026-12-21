@@ -261,8 +261,10 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
   }
 
   // Part seven §65 (R279; D-3461, D-3476, D-3487): the title's tone; relation and linked titles are plain links with ↗.
+  // D-3476: the today lane (Schedule's `Today & overdue` too) is the current period, in the link colour; this slice
+  // has no Overdue heading, so no title is in the danger colour.
   const toneOf = (g: GroupView): 'current' | 'danger' | 'muted' | null =>
-    g.current || (isPeriod && !isTaskDue && g.id === 'period:today') ? 'current' : isTaskDue && g.id === 'period:today' ? 'danger' : g.kind === 'none' ? 'muted' : null;
+    g.current || (isPeriod && g.id === 'period:today') ? 'current' : g.kind === 'none' ? 'muted' : null;
   const value = (g: GroupView, label: string): ReactNode => {
     const tone = toneOf(g) ?? undefined;
     if ((g.kind === 'relation' || g.kind === 'linked') && g.target) {

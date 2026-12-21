@@ -42,11 +42,12 @@ export function useWallReview({ result, rerun }: { result: QueryResultDto; rerun
   // The effective filters or match changed: nothing is kept any more (D-3459).
   const kept = state.scope === scope ? state.kept : new Set<string>();
   if (state.scope !== scope) setState({ scope, kept });
-  // Writes made here: the base version a later toggle of the same (still drawn) row uses, and the value shown until
-  // the next run answers.
-  const written = useRef(new Map<string, { from: VersionDto; version: VersionDto }>());
-  const [pending, setPending] = useState<{ result: QueryResultDto; map: Map<string, Value> }>({ result, map: new Map() });
-  const pendingMap = pending.result === result ? pending.map : new Map<string, Value>();
+  // Writes made here: every version a write here replaced (`from`, the drawn row's own included), so a later toggle of
+  // a row still drawn with one of them (a kept card, or a run that hasn't answered yet) uses the newest one written.
+  const written = useRef(new Map<string, { from: VersionDto[]; version: VersionDto }>());
+  // The value written here last per path: shown while the row is still drawn with a version that write replaced (a
+  // run that answered before the write, or a kept card), so a stale run can't flip the pill back.
+  const [pendingMap, setPending] = useState<Map<string, Value>>(() => new Map());
   const [live, setLive] = useState<{ text: string; n: number } | null>(null);
 
   const last = useRef<QueryResultDto | null>(null);
@@ -63,11 +64,15 @@ export function useWallReview({ result, rerun }: { result: QueryResultDto; rerun
   /** Drawn only because it is kept (the run no longer has it): left out of counts. */
   const extra = (path: string) => isKept(path) && !inRun.has(nfc(path));
   const pressed = (row: QueryRowDto) => {
-    const v = pendingMap.get(nfc(row.path));
-    return v ? v === 'reviewed' : extra(row.path);
+    const p = nfc(row.path);
+    const v = pendingMap.get(p);
+    const w = written.current.get(p);
+    const stale = !!w && (extra(row.path) || w.from.some((x) => sameVersion(x, row.version)));
+    return v && stale ? v === 'reviewed' : extra(row.path);
   };
 
   const write = async (row: QueryRowDto, value: Value, base: VersionDto | 'current') => {
+    const before = written.current.get(nfc(row.path))?.from ?? [];
     const p = nfc(row.path);
     // Loaded on use: `inbox/actions` pulls in the editor package, which the views' module graph doesn't otherwise need.
     const { changeItem } = await import('../../inbox/actions');
@@ -78,8 +83,8 @@ export function useWallReview({ result, rerun }: { result: QueryResultDto; rerun
       else queryAlert(t('inbox.saveFailed', { title: row.title }), { label: t('capture.tryAgain'), run: () => void write(row, value, 'current') });
       return;
     }
-    if ('version' in res) written.current.set(p, { from: base === 'current' ? row.version : base, version: res.version });
-    setPending((x) => ({ result: x.result === result ? x.result : result, map: new Map(x.result === result ? x.map : []).set(p, value) }));
+    if ('version' in res) written.current.set(p, { from: [...before, row.version, ...(base === 'current' ? [] : [base])].filter((v): v is VersionDto => !!v), version: res.version });
+    setPending((x) => new Map(x).set(p, value));
     // A card marked unreviewed again stays in the set: it is drawn by the run then (or kept until the run answers).
     if (filtering && value === 'reviewed') setState((s) => ({ scope: s.scope, kept: new Set(s.kept).add(p) }));
     const text = t(value === 'reviewed' ? 'inbox.done.reviewed' : 'inbox.done.unreviewed', { title: row.title });
@@ -91,7 +96,7 @@ export function useWallReview({ result, rerun }: { result: QueryResultDto; rerun
     if (row.readOnly) return;
     const value: Value = pressed(row) ? 'unreviewed' : 'reviewed';
     const w = written.current.get(nfc(row.path));
-    const base = w && sameVersion(w.from, row.version) ? w.version : row.version;
+    const base = w && w.from.some((v) => sameVersion(v, row.version)) ? w.version : row.version;
     void write(row, value, base);
   };
 

@@ -198,8 +198,8 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
       ? l.kind !== 'done' && (l.kind === 'period' || l.kind === 'none')
       : l.dropTarget && !l.excluded && l.value !== null && (l.kind === 'option' || l.kind === 'tag' || l.kind === 'relation'));
     const hint = l.doneWithin !== null ? t(l.kind === 'done' ? 'board.doneHint' : 'board.doneStatusHint', { count: l.doneWithin }) : undefined;
-    // D-3476: the today lane is the current period (the link colour); `Today & overdue` keeps danger (an Overdue heading).
-    const tone = isPeriod && l.id === 'period:today' ? (isTaskDue ? 'danger' as const : 'current' as const) : isPeriod && l.kind === 'none' ? 'muted' as const : null;
+    // D-3476: the today lane (Schedule's `Today & overdue` too) is the current period, in the link colour.
+    const tone = isPeriod && l.id === 'period:today' ? 'current' as const : isPeriod && l.kind === 'none' ? 'muted' as const : null;
     return {
       id: l.id, kind: l.kind, label: labelOf(l), userLabel: !(l.kind === 'none' || l.kind === 'period' || l.kind === 'done' || l.kind === 'date'), color: l.color, cards, excluded: l.excluded,
       current: !!l.current, badge: dateHead(l)?.badge ?? null,
