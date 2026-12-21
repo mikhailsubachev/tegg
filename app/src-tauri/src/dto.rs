@@ -784,6 +784,10 @@ pub struct AllViewDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "\"day\" | \"week\" | \"month\" | \"year\"")]
     pub group_per: Option<String>,
+    /// Part seven §62.3, §63 (D-3457): `groupBy` is a linked type key; an older `ui-state.json` reads as false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub group_linked: bool,
 }
 
 /// Slice Q2 (v1-views §4.7): `typeViews` of `ui-state.json`.

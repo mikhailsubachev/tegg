@@ -123,6 +123,7 @@ fn item_json(i: &ViewItem) -> Value {
         UsageGroupBy::Key(k) => json!({ "none": false, "key": k, "period": false }),
         UsageGroupBy::Period(k) => json!({ "none": false, "key": k, "period": true }),
         UsageGroupBy::Per(k, p) => json!({ "none": false, "key": k, "period": false, "per": p.word() }),
+        UsageGroupBy::Linked(k) => json!({ "none": false, "key": k, "period": false, "linked": true }),
     });
     let (lanes, lanes_b) = uv(&i.lanes, |l| json!(match l { UsageLanes::Columns => "columns", UsageLanes::Rows => "rows" }));
     let (lo, lo_b) = uv(&i.lane_order, |l| json!(l));

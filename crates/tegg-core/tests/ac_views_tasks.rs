@@ -123,6 +123,7 @@ fn kind_of(k: &GroupKind) -> (&'static str, bool) {
         GroupKind::MultiSelect => ("multiSelect", false),
         GroupKind::Tags => ("tags", false),
         GroupKind::Relation { .. } => ("relation", false),
+        GroupKind::Linked => ("linked", false),
     }
 }
 /// One corpus `groups` entry against a run: None when it matches, else what differs.

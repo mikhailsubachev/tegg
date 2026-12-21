@@ -452,7 +452,11 @@ view: "list" | "table" | "wall" | "graph", groupBy: string | null, groupPeriod: 
 /**
  * Part five §49.2 (D-2679): the period of a date grouping; an older `ui-state.json` reads as null.
  */
-groupPer?: "day" | "week" | "month" | "year", };
+groupPer?: "day" | "week" | "month" | "year", 
+/**
+ * Part seven §62.3, §63 (D-3457): `groupBy` is a linked type key; an older `ui-state.json` reads as false.
+ */
+groupLinked?: boolean, };
 export type LinkTargetDto = { target: string, 
 /**
  * `note`, `daily`, `date-missing` or `unresolved`.

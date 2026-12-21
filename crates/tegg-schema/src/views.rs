@@ -273,6 +273,8 @@ fn group_line(g: &UsageGroupBy) -> String {
         UsageGroupBy::Key(k) => format!("group_by: {}", scalar(k, false)),
         UsageGroupBy::Period(k) => format!("group_by: {{ {}: period }}", scalar(k, true)),
         UsageGroupBy::Per(k, p) => format!("group_by: {{ {}: {} }}", scalar(k, true), p.word()),
+        // Part seven §62.3 (D-3457): `group_by: { linked: <type key> }`.
+        UsageGroupBy::Linked(k) => format!("group_by: {{ linked: {} }}", scalar(k, true)),
     }
 }
 
@@ -286,6 +288,7 @@ fn nfc_group(g: &UsageGroupBy) -> UsageGroupBy {
         UsageGroupBy::Key(k) => UsageGroupBy::Key(nfc(k.trim_matches(char::is_whitespace))),
         UsageGroupBy::Period(k) => UsageGroupBy::Period(nfc(k.trim_matches(char::is_whitespace))),
         UsageGroupBy::Per(k, p) => UsageGroupBy::Per(nfc(k.trim_matches(char::is_whitespace)), *p),
+        UsageGroupBy::Linked(k) => UsageGroupBy::Linked(nfc(k.trim_matches(char::is_whitespace))),
     }
 }
 

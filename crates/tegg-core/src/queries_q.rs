@@ -233,6 +233,9 @@ pub struct QueryDef {
     /// Part five §49.1 (D-2679): `Some` only for `{ <key>: day | week | month | year }`; a plain date `group_by` is
     /// None and groups per month.
     pub group_per: Option<GroupPer>,
+    /// Part seven §62.1 (D-3457, D-3489): `group_by` was `{ linked: <type key> }`; then `group_by` holds the type key
+    /// (NFC, trimmed). Always false when `group_by` is None; `group_period` false and `group_per` None when true.
+    pub group_linked: bool,
 }
 
 /// v1-views §24.1 (Q2-T, R201): `within_days` 1…366; a missing `folded` reads as false.
@@ -379,6 +382,8 @@ pub struct UsageRun {
     pub widths: Vec<(String, u32)>,
     /// Part five §49.1: the effective `group_per` (the usage's own, else the def's).
     pub group_per: Option<GroupPer>,
+    /// Part seven §62.1: the effective linked grouping (the usage's own, else the def's).
+    pub group_linked: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -450,6 +455,8 @@ pub enum LaneKind {
     Done,
     /// Part five §49.1 (R240): a Day, Week, Month or Year group.
     Date,
+    /// Part seven §62.1 (R277): one lane per linked object of the grouping's type.
+    Linked,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaneCard {
@@ -491,6 +498,8 @@ pub enum GroupKind {
     Period { date_time: bool },
     /// Part five §49.1 (R240): a Day, Week, Month or Year grouping.
     Date { per: GroupPer, date_time: bool },
+    /// Part seven §62.1 (R277, D-3453): grouped by a linked type; `Grouping.key` is the type key, `.name` its singular name.
+    Linked,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grouping {
@@ -616,6 +625,7 @@ fn default_def(title: &str, columns: Vec<String>) -> QueryDef {
         lane_order: None,
         columns,
         group_period: false,
+        group_linked: false,
         done_lane: None,
         group_per: None,
         group_none: false,
@@ -1034,10 +1044,11 @@ fn read_text(text: &str) -> QueryFile {
         match v {
             Yaml::String(s) if s == "none" => def.group_none = true,
             _ => match group_by_of(v) {
-                Some((key, period, per)) => {
+                Some((key, period, per, linked)) => {
                     def.group_by = Some(key);
                     def.group_period = period;
                     def.group_per = per;
+                    def.group_linked = linked;
                 }
                 None => bad_key("group_by"),
             },
@@ -1095,12 +1106,18 @@ fn read_text(text: &str) -> QueryFile {
 /// v1-views §24.2 (R201): a non-blank string → (key, false); a mapping with exactly one entry `<non-blank key>: period`
 /// → (key, true); None for every other value.
 /// (key, Schedule, period): part five §49.1 (D-2679) adds `{ <key>: day | week | month | year }`.
-fn group_by_of(v: &Yaml) -> Option<(String, bool, Option<GroupPer>)> {
+/// Part seven §62.2 (D-3457, D-3489): `{ linked: <non-blank string> }` → (type key, false, None, true); any other
+/// mapping with the key `linked` (a second entry, a list or empty value) → None. The 4th item is `group_linked`.
+fn group_by_of(v: &Yaml) -> Option<(String, bool, Option<GroupPer>, bool)> {
     match v {
-        Yaml::String(s) if !trim_ws(s).is_empty() => Some((nfc(trim_ws(s)), false, None)),
+        Yaml::String(s) if !trim_ws(s).is_empty() => Some((nfc(trim_ws(s)), false, None, false)),
+        Yaml::Hash(h) if h.iter().any(|(k, _)| matches!(k, Yaml::String(k) if trim_ws(k) == "linked")) => match h.iter().next() {
+            Some((_, Yaml::String(t))) if h.len() == 1 && !trim_ws(t).is_empty() => Some((nfc(trim_ws(t)), false, None, true)),
+            _ => None,
+        },
         Yaml::Hash(h) if h.len() == 1 => match h.iter().next() {
-            Some((Yaml::String(k), Yaml::String(p))) if !trim_ws(k).is_empty() && p == "period" => Some((nfc(trim_ws(k)), true, None)),
-            Some((Yaml::String(k), Yaml::String(p))) if !trim_ws(k).is_empty() => GroupPer::from_word(p).map(|per| (nfc(trim_ws(k)), false, Some(per))),
+            Some((Yaml::String(k), Yaml::String(p))) if !trim_ws(k).is_empty() && p == "period" => Some((nfc(trim_ws(k)), true, None, false)),
+            Some((Yaml::String(k), Yaml::String(p))) if !trim_ws(k).is_empty() => GroupPer::from_word(p).map(|per| (nfc(trim_ws(k)), false, Some(per), false)),
             _ => None,
         },
         _ => None,
@@ -1238,6 +1255,8 @@ fn key_lines(k: &str, def: &QueryDef) -> Vec<String> {
             .group_by
             .iter()
             .map(|g| match (def.group_period, def.group_per) {
+                // Part seven §62.3 (D-3457): one flow line `group_by: { linked: <key> }`.
+                _ if def.group_linked => format!("group_by: {{ linked: {} }}", scalar_in(g, true)),
                 (true, _) => format!("group_by: {{ {}: period }}", scalar_in(g, true)),
                 (false, Some(per)) => format!("group_by: {{ {}: {} }}", scalar_in(g, true), per.word()),
                 (false, None) => format!("group_by: {}", scalar_in(g, false)),
@@ -1290,7 +1309,7 @@ fn effective(def: &QueryDef, k: &str, keep_raw: bool) -> Value {
         "view" => json!(def.view.as_str()),
         // v1-views §24.3: the effective value is `(group_by, group_period)`.
         // Part five §49.2: and the period; a plain date key and `month` stay distinct spellings (the file differs).
-        "group_by" => json!(def.group_by.as_ref().map(|g| (nfc(trim_ws(g)), def.group_period, def.group_per.map(GroupPer::word)))),
+        "group_by" => json!(def.group_by.as_ref().map(|g| (nfc(trim_ws(g)), def.group_period, def.group_per.map(GroupPer::word), def.group_linked))),
         "done_lane" => json!(def.done_lane.map(|d| (d.within_days, d.folded))),
         "lanes" => json!(def.lanes.as_str()),
         "lane_order" => json!(def.lane_order.as_ref().map(|o| o.iter().map(|x| nfc(x)).collect::<Vec<_>>())),
@@ -2295,7 +2314,23 @@ fn matches(key: &str, op: Op, v: &Value, c: &Check, o: &QueryObject, ctx: &Ctx) 
         other => other.to_string(),
     };
     match c.kind {
-        Kind::Text | Kind::Select | Kind::Review => {
+        // Part seven §62.5 (D-3467, D-3488; FR-QRY-02 AC-10): every operator on `review` compares the NFC, trimmed
+        // string exactly, as the Inbox does; a non-string `review` matches no value.
+        Kind::Review => {
+            let exact = |s: &str| nfc(trim_ws(s));
+            let vals: Vec<String> = match raw {
+                Some(Value::String(s)) => vec![exact(s)],
+                _ => Vec::new(),
+            };
+            let want = |w: &Value| w.as_str().map(exact);
+            match op {
+                Op::Is => want(v).is_some_and(|w| vals.contains(&w)),
+                Op::IsNot => !vals.is_empty() && !want(v).is_some_and(|w| vals.contains(&w)),
+                Op::IsAnyOf => v.as_array().is_some_and(|a| a.iter().any(|w| want(w).is_some_and(|w| vals.contains(&w)))),
+                _ => false,
+            }
+        }
+        Kind::Text | Kind::Select => {
             let vals: Vec<String> = strs(raw).iter().map(|s| fold(s)).collect();
             match op {
                 Op::Is => vals.contains(&fold(&text_of(v))),
@@ -2477,6 +2512,82 @@ fn period_id(start: NaiveDate, per: GroupPer) -> String {
     }
 }
 
+/// Part seven §62.2 (D-3453, D-3474): a linked grouping is valid when its type key names a type with a definition (NFC)
+/// other than `image` and `pdf`, whatever the query's types (no D-1807 check).
+fn linked_ok(key: &str, defs: &Defs) -> bool {
+    let k = nfc(trim_ws(key));
+    k != "image" && k != "pdf" && defs.contains_key(&k)
+}
+
+/// Part seven §62.4 (R277; D-3453, D-3454, D-3472, D-3473): one lane per object of the grouping's type that a result
+/// links to (the `links_to` set: body links, embeds, relation values, links in property text; never tags), each target
+/// once per item; no lane for the item itself, for objects in `_templates/` or `.trash/`, or for unresolved links (a
+/// day without a Daily Note file included). Lanes by the title's collation, ties by NFC path bytes; `none` last when it
+/// has cards. No drops, no excluded lanes, `lane_order` not applied. Cards in `rows` order.
+fn group_linked(hits: &[usize], def: &QueryDef, ctx: &Ctx) -> Option<Grouping> {
+    let key = nfc(trim_ws(def.group_by.as_deref()?));
+    if !linked_ok(&key, ctx.defs) {
+        return None;
+    }
+    let name = ctx.defs.get(&key).map(|t| nfc(&t.name)).unwrap_or_else(|| key.clone());
+    let coll = collator(&ctx.env.locale);
+    let all_paths: Vec<String> = ctx.objs.iter().map(|o| o.path.to_string()).collect();
+    let mut lanes: Vec<(String, Lane)> = Vec::new();
+    let mut index: HashMap<String, usize> = HashMap::new();
+    let mut none: Vec<LaneCard> = Vec::new();
+    for (row, &oi) in hits.iter().enumerate() {
+        let o = &ctx.objs[oi];
+        let me = nfc(o.path);
+        let mut seen: HashSet<String> = HashSet::new();
+        let mut kept = false;
+        for (_, p) in &o.links {
+            let p = nfc(p);
+            if p == me || p.starts_with("_templates/") || p.starts_with(".trash/") || !seen.insert(p.clone()) {
+                continue;
+            }
+            let Some(&ti) = ctx.by_path.get(p.as_str()) else { continue };
+            let t = &ctx.objs[ti];
+            if nfc(t.r#type) != key {
+                continue;
+            }
+            let at = match index.get(&p) {
+                Some(&at) => at,
+                None => {
+                    let title = nfc(t.title);
+                    let lane = Lane {
+                        id: format!("linked:{p}"),
+                        kind: LaneKind::Linked,
+                        value: Some(format!("[[{}]]", link_text(&p, &all_paths))),
+                        label: title.clone(),
+                        color: None,
+                        target: Some(p.clone()),
+                        excluded: false,
+                        drop_target: false,
+                        cards: Vec::new(),
+                        days: Vec::new(),
+                        done_within: None,
+                        current: false,
+                    };
+                    index.insert(p.clone(), lanes.len());
+                    lanes.push((title, lane));
+                    lanes.len() - 1
+                }
+            };
+            lanes[at].1.cards.push(LaneCard { row, raw: Vec::new() });
+            kept = true;
+        }
+        if !kept {
+            none.push(LaneCard { row, raw: Vec::new() });
+        }
+    }
+    lanes.sort_by(|a, b| coll.compare(&a.0, &b.0).then_with(|| a.1.id.as_bytes().cmp(b.1.id.as_bytes())));
+    let mut out: Vec<Lane> = lanes.into_iter().map(|(_, l)| l).collect();
+    if !none.is_empty() {
+        out.push(Lane { id: "none".into(), kind: LaneKind::None, value: None, label: String::new(), color: None, target: None, excluded: false, drop_target: false, cards: none, days: Vec::new(), done_within: None, current: false });
+    }
+    Some(Grouping { key, kind: GroupKind::Linked, name, lanes: out })
+}
+
 /// Part five §49.1 (R240; D-2678…D-2684): one lane per period that has rows, plus the current period (D-2682), newest
 /// first unless the sort's first level on the key is ascending (D-2684), then `none` when it has rows. Cards in `rows`
 /// order. No drops (D-2681); `lane_order` is not applied (D-2684).
@@ -2582,6 +2693,8 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
                 UsageGroupBy::Period(k) => group_ok(k, true, &chosen, defs),
                 // Part five §49.1: a period needs a date key.
                 UsageGroupBy::Per(k, _) => date_attr(k, chosen.as_slice(), defs).is_some(),
+                // Part seven §62.2 (D-3453, D-3474).
+                UsageGroupBy::Linked(k) => linked_ok(k, defs),
             };
             if ok {
                 Some(g.clone())
@@ -2604,7 +2717,12 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
         Some(UsageGroupBy::Key(k)) => (Some(k.clone()), false),
         Some(UsageGroupBy::Period(k)) => (Some(k.clone()), true),
         Some(UsageGroupBy::Per(k, _)) => (Some(k.clone()), false),
+        Some(UsageGroupBy::Linked(k)) => (Some(k.clone()), false),
         None => (def.group_by.clone(), def.group_period),
+    };
+    let group_linked = match &own_group {
+        Some(g) => matches!(g, UsageGroupBy::Linked(_)),
+        None => def.group_linked,
     };
     let group_per = match &own_group {
         Some(UsageGroupBy::Per(_, p)) => Some(*p),
@@ -2626,6 +2744,7 @@ fn usage_run(kind: UsageKind, raw: &tegg_format::usage::UsageRaw, def: &QueryDef
         lane_order: own_lane_order.clone().or_else(|| def.lane_order.clone()),
         widths: own_widths.clone().unwrap_or_default(),
         group_per,
+        group_linked,
         own: UsageSettings { sort: own_sort, columns: own_columns, view: own_view, group_by: own_group, lanes: own_lanes, lane_order: own_lane_order, widths: own_widths },
         broken,
     }
@@ -2951,7 +3070,8 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                 }
             }
             // Period groupings are `group_period`'s.
-            GroupKind::Period { .. } | GroupKind::Date { .. } => {}
+            // Part seven: linked groupings are `group_linked`'s.
+            GroupKind::Period { .. } | GroupKind::Date { .. } | GroupKind::Linked => {}
         }
         if placed.is_empty() {
             none.push(LaneCard { row, raw: Vec::new() });
@@ -2993,7 +3113,7 @@ fn group_rows(hits: &[usize], def: &QueryDef, chosen: &[String], ctx: &Ctx, acti
                     resolve(&t).map(|p| nfc(&p)) == l.target || l.value.as_deref() == Some(e.as_str())
                 }
                 LaneKind::Unresolved => l.value.as_deref() == Some(e.as_str()),
-                LaneKind::None | LaneKind::Period | LaneKind::Done | LaneKind::Date => false,
+                LaneKind::None | LaneKind::Period | LaneKind::Done | LaneKind::Date | LaneKind::Linked => false,
             });
             if let Some(i) = pos {
                 front.push(out.remove(i));
@@ -3325,7 +3445,10 @@ fn evaluate(objs: &[QueryObject], resolve: &dyn Fn(&str) -> Option<String>, defs
     // a broken part and the results are drawn ungrouped. Q2-T: a period grouping (§24.4). No grouping (absent or
     // `none`): ungrouped, no notice.
     let group = if def.group_by.is_some() {
-        let g = if def.group_period {
+        let g = if def.group_linked {
+            // Part seven §62.4: a linked grouping, in every display.
+            group_linked(&hits, def, &ctx)
+        } else if def.group_period {
             group_period(&hits, def, &chosen, &ctx, done, &done_rows)
         } else if date_attr(def.group_by.as_deref().unwrap_or(""), &chosen, ctx.defs).is_some() {
             // Part five §49.1 (D-2678, D-2679): a date key groups per day, week, month or year (plain: month).
@@ -3348,7 +3471,8 @@ fn evaluate(objs: &[QueryObject], resolve: &dyn Fn(&str) -> Option<String>, defs
         None
     };
     // D-1769 / D-1891: a grouped wall's rows also carry the grouping key and the Preview properties.
-    let gk = group.as_ref().filter(|_| def.view == View::Wall).map(|g| g.key.clone());
+    // Part seven §62.4: a linked grouping hides no key on cards.
+    let gk = group.as_ref().filter(|g| def.view == View::Wall && g.kind != GroupKind::Linked).map(|g| g.key.clone());
     let rows = hits.iter().map(|i| row_of(&objs[*i], def, &ctx, gk.as_deref())).collect();
     let mut targets: Vec<String> = targets.into_iter().collect();
     targets.sort_by(|a, b| nfc(a).as_bytes().cmp(nfc(b).as_bytes()));
@@ -3615,6 +3739,7 @@ impl QCore<'_> {
                     group_by: u.group_by.clone(),
                     group_period: u.group_period,
                     group_per: u.group_per,
+                    group_linked: u.group_linked,
                     lanes: u.lanes,
                     lane_order: u.lane_order.clone(),
                     ..def.clone()
