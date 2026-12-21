@@ -12,7 +12,7 @@ import {
   inboxHeading, inboxVault, ip, isDisabled, main, markAllBtn, must, mustBeOn, nfc, openTriage, reviewedBox, runCommand, seen,
   sidebarCount, sleep, startInbox, startMain, swap, vaultWrites, zero,
 } from './capture-helpers';
-import { goToQuery, pseudoLocale, escPreview, mustNoPreview, mustPreview, switchPreviewMode } from './helpers';
+import { goToQuery, openNote, pseudoLocale, escPreview, mustNoPreview, mustPreview, switchPreviewMode } from './helpers';
 import { pressNewObject } from './helpers'; // D-1431: ⌘N opens the type picker; ⏎ in it takes the default
 import { ui as captureUi } from './capture-helpers';
 import { setPreviewMode } from '../ui/test/fake-core';
@@ -21,7 +21,7 @@ import { editorBody } from './editor-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
-const PRAGUE_CS = { today: ip('Q6', 'N1', 'Q1', 'T1', 'Q7'), yesterday: ip('Q2', 'D1'), week: ip('S1'), older: ip('P1', 'Q4', 'Q5', 'D3', 'Q8') };
+const PRAGUE_CS = { today: ip('Q6', 'N1', 'Q1', 'T1', 'Q7'), yesterday: ip('Q2', 'D1'), week: ip('S1'), older: ip('P1', 'D3', 'Q8') }; // D-3463: Q4 (no value) and Q5 (`maybe`) aren't members
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-2
 
@@ -32,12 +32,12 @@ test('fr_inb_01_ac2_groups_and_order_prague_cs', async ({ page }) => {
     await must(main(page).getByRole('region', { name, exact: true }).and(page.locator(`[data-group="${id}"]`)), `region ${name}`);
   }
   assert.ok(await seen(main(page).getByText('Newest first', { exact: true }), 1000), 'Newest first (a label)');
-  assert.ok(await seen(main(page).getByText('13 to review', { exact: true }), 1000), 'the summary');
+  assert.ok(await seen(main(page).getByText('11 to review', { exact: true }), 1000), 'the summary');
 });
 
 test('fr_inb_01_ac2_week_from_sunday_in_en_us', async ({ page }) => {
   await startInbox(page, { region: 'en-US' });
-  const want = { today: ip('Q6', 'N1', 'Q1', 'T1', 'Q7'), yesterday: ip('Q2', 'D1'), week: ip('S1', 'P1'), older: ip('Q4', 'Q5', 'D3', 'Q8') };
+  const want = { today: ip('Q6', 'N1', 'Q1', 'T1', 'Q7'), yesterday: ip('Q2', 'D1'), week: ip('S1', 'P1'), older: ip('D3', 'Q8') };
   assert.deepEqual(await groupsWhen(page, want), want, '(W)');
 });
 
@@ -45,7 +45,7 @@ test.describe('Los Angeles', () => {
   test.use({ timezoneId: 'America/Los_Angeles' });
   test('fr_inb_01_ac2_groups_in_los_angeles', async ({ page }) => {
     await startInbox(page);
-    const want = { today: ip('Q7', 'Q6', 'N1'), yesterday: ip('Q1', 'T1', 'Q2'), week: ip('D1', 'S1'), older: ip('P1', 'Q4', 'Q5', 'D3', 'Q8') };
+    const want = { today: ip('Q7', 'Q6', 'N1'), yesterday: ip('Q1', 'T1', 'Q2'), week: ip('D1', 'S1'), older: ip('P1', 'D3', 'Q8') };
     assert.deepEqual(await groupsWhen(page, want), want, '(TZ)');
   });
 });
@@ -84,14 +84,14 @@ test('fr_inb_01_ac4_the_type_filter', async ({ page }) => {
   await must(filterGroup(page), 'group Filter by type');
   const labels = await filterGroup(page).getByRole('button').evaluateAll((bs) => bs.map((b) => [b.getAttribute('data-type'), (b.textContent ?? '').replace(/\s+/g, ' ').trim()]));
   assert.deepEqual(labels.map(([k]) => k), ['all', 'page', 'task', 'quick-note', 'daily-note', 'nápad', 'schůzka'], 'All, then the types with items (D-121 order, Task after Page)');
-  assert.deepEqual(labels.map(([, t]) => (t ?? '').replace(/\D+/g, ' ').trim()), ['13', '1', '1', '7', '2', '1', '1'], 'the counts');
+  assert.deepEqual(labels.map(([, t]) => (t ?? '').replace(/\D+/g, ' ').trim()), ['11', '1', '1', '5', '2', '1', '1'], 'the counts');
   await click(filterBtn(page, 'quick-note'), 'Quick Notes');
   assert.equal(await filterBtn(page, 'quick-note').getAttribute('aria-pressed'), 'true', 'pressed');
-  assert.deepEqual((await cardPaths(page)).sort(), ip('Q1', 'Q2', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8').sort(), 'only the 7 Quick Notes');
-  assert.ok(await seen(main(page).getByText('7 of 13 to review', { exact: true }), 1000), '7 of 13 to review');
+  assert.deepEqual((await cardPaths(page)).sort(), ip('Q1', 'Q2', 'Q6', 'Q7', 'Q8').sort(), 'only the 5 Quick Notes');
+  assert.ok(await seen(main(page).getByText('5 of 11 to review', { exact: true }), 1000), '5 of 11 to review');
   assert.equal((await core.uiState())?.inbox?.filter, 'quick-note', 'remembered per machine (ui-state)');
   await click(filterBtn(page, 'all'), 'All');
-  assert.equal((await cardPaths(page)).length, 13, 'All shows all');
+  assert.equal((await cardPaths(page)).length, 11, 'All shows all');
   assert.deepEqual(await vaultWrites(core), [], 'filtering writes nothing');
   // Restored after a relaunch.
   const p2 = await page.context().newPage();
@@ -122,11 +122,11 @@ test('fr_inb_01_ac5_the_page_follows_external_changes', async ({ page }) => {
   assert.ok(await eventually(async () => (await cardAt(page, I.Q1).count()) === 0, (x) => x, 2000), 'Q1 leaves');
   await core.renameFile(I.Q2, `.trash/${I.Q2}`);
   assert.ok(await eventually(async () => (await cardAt(page, I.Q2).count()) === 0, (x) => x, 2000), 'Q2 moved into .trash/ leaves');
-  await core.setFile(I.Q4, null);
-  assert.ok(await eventually(async () => (await cardAt(page, I.Q4).count()) === 0, (x) => x, 2000), 'Q4 deleted leaves');
+  await core.setFile(I.Q8, null); // D-3463: Q4 is no longer a member; Q8 is
+  assert.ok(await eventually(async () => (await cardAt(page, I.Q8).count()) === 0, (x) => x, 2000), 'Q8 deleted leaves');
   await core.setFile(I.S1, swap((await core.files())[nfc(I.S1)], 'type: schůzka', 'type: page'));
   assert.ok(await seen(cardNamed(page, 'Page: Porada týmu'), 2000), 'S1 stays with the type Page');
-  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '11', 2000), '11', 'the sidebar count follows (13 + 1 − 3)');
+  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '9', 2000), '9', 'the sidebar count follows (11 + 1 − 3)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-6
@@ -178,7 +178,7 @@ test('fr_inb_01_ac7_inbox_zero', async ({ page }) => {
   });
   const core = await startInbox(page, { vault: v });
   const z = await must(zero(page), 'region Inbox zero');
-  assert.ok(flat(await z.innerText()).includes('Everything you captured has been reviewed. New Quick Notes and daily notes land here until you mark them reviewed.'), 'the text');
+  assert.ok(flat(await z.innerText()).includes('Everything you captured has been reviewed. New items land here until you mark them reviewed.'), 'the text (D-3493)');
   assert.equal(await filterGroup(page).count() + await markAllBtn(page).count(), 0, 'no filter, no Mark all reviewed');
   await click(z.getByRole('button', { name: 'Quick Capture', exact: true }), 'Quick Capture');
   assert.deepEqual((await core.captureLog()).opens, ['default'], 'opens the capture window with the default type');
@@ -199,7 +199,7 @@ test('fr_inb_01_ac8_identical_after_reopening', async ({ page }) => {
   await gotoInbox(page);
   assert.deepEqual(await groupsWhen(page, first), first, 'same groups');
   assert.equal(await sidebarCount(page), count, 'same count');
-  assert.equal(count, '13', 'thirteen');
+  assert.equal(count, '11', 'eleven');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-9
@@ -227,7 +227,7 @@ test('fr_inb_01_ac11_pseudo_locale', async ({ page }) => {
   await must(main(page).getByRole('heading', { level: 1, name: '⟦Inbox⟧' }), 'heading ⟦Inbox⟧');
   await must(main(page).getByRole('group', { name: '⟦Filter by type⟧', exact: true }), 'group ⟦Filter by type⟧ (R60)');
   await must(main(page).locator('[data-path]').first(), 'the cards');
-  assert.ok(await seen(main(page).getByText('⟦13 to review⟧', { exact: true }), 1000), 'the summary through the catalog');
+  assert.ok(await seen(main(page).getByText('⟦11 to review⟧', { exact: true }), 1000), 'the summary through the catalog');
   const leaks = await main(page).evaluate((m) => {
     const out: string[] = [];
     const walk = document.createTreeWalker(m, NodeFilter.SHOW_TEXT);
@@ -259,10 +259,11 @@ for (const theme of ['light', 'dark'] as const) {
 test('fr_inb_03_ac1_the_review_row_matches_the_card', async ({ page }) => {
   // D-949: the titles are opened with a single click, so the steps run under preview.mode = off.
   await startInbox(page, setPreviewMode('off', { uiState: captureUi() }));
-  await click(main(page).getByRole('link', { name: 'Divná hodnota', exact: true }), 'Q5');
+  // D-3463: Q5 (`maybe`) is no longer in the Inbox; it is opened through the Search page.
+  await openNote(page, 'Divná hodnota');
   const row = await must(main(page).getByRole('region', { name: 'Properties' }).getByText(/Review/).first(), 'the Review row');
   assert.ok(flat(await row.evaluate((e) => e.closest('[role="row"], li, div')?.textContent ?? '')).includes('maybe'), 'Q5 shows the raw value as invalid');
-  await page.keyboard.press('Meta+BracketLeft'); // the app's Back (⌘[), not the browser's
+  await gotoInbox(page);
   await click(main(page).getByRole('link', { name: 'Koupit mléko', exact: true }), 'Q1');
   // D-3325: the state is the control at the top of the note, not a row.
   const control = await must(main(page).getByRole('checkbox', { name: 'Mark reviewed', exact: true }), 'Q1 review control');
@@ -305,11 +306,16 @@ test('fr_inb_03_ac4_reading_never_writes', async ({ page }) => {
   for (const key of ['page', 'quick-note', 'daily-note', 'all']) await click(filterBtn(page, key), `filter ${key}`);
   await openTriage(page, 'Koupit mléko');
   await page.keyboard.press('Escape');
-  for (const t of ['Bez stavu', 'Divná hodnota', 'Bez data']) {
+  for (const t of ['Bez data']) {
     await click(main(page).getByRole('link', { name: t, exact: true }), t);
     await sleep(300);
     await page.keyboard.press('Meta+BracketLeft'); // the app's Back (⌘[), not the browser's
     await must(inboxHeading(page), 'back');
+  }
+  // D-3463: Q4 and Q5 are no longer in the Inbox; they are opened through the Search page.
+  for (const t of ['Bez stavu', 'Divná hodnota']) {
+    await openNote(page, t);
+    await sleep(300);
   }
   assert.deepEqual(await vaultWrites(core), [], 'no write command (a missing or unknown value is never fixed by reading, D-330)');
   assert.deepEqual(await core.writesTo(), [], 'no file written');
@@ -339,12 +345,12 @@ test('fr_inb_03_ac6_one_state_everywhere', async ({ page }) => {
   await startInbox(page, setPreviewMode('off', { uiState: captureUi() }));
   const d1 = await must(cardAt(page, I.D1), 'D1');
   await click(reviewedBox(d1), 'D1 Reviewed');
-  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '12', 1000), '12', 'the count follows');
+  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '10', 1000), '10', 'the count follows');
   await (await must(main(page).getByRole('link', { name: '2026-10-13', exact: true }), 'D1 title')).click();
   const toggle = await must(main(page).getByRole('checkbox', { name: /^(Reviewed|Mark reviewed)$/ }), 'the daily header toggle (D-607: a checkbox)');
   assert.equal(await toggle.getAttribute('aria-checked'), 'true', 'Reviewed (checked) in daily/2026-10-13');
   await toggle.click();
-  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '13', 1000), '13', 'unreviewed from the header lists it again within 1 s');
+  assert.equal(await eventually(() => sidebarCount(page), (c) => c === '11', 1000), '11', 'unreviewed from the header lists it again within 1 s');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-INB-04 AC-1 (L5), FR-DLY-05 AC-5

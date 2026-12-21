@@ -104,8 +104,9 @@ test('fr_inb_01_ac13_the_card_text_is_simplified_markdown', async ({ page }) => 
   assert.equal(m.clamped, true, 'the long body is cut at the card height');
   assert.equal(m.ellipsis, true, 'with …');
   const h1 = (await cardAt(page, I.Q1).boundingBox())?.height ?? 0;
-  const h4 = (await cardAt(page, I.Q4).boundingBox())?.height ?? -1;
-  assert.ok(Math.abs(h1 - h4) <= 1, `the fixed card height (Q1 ${h1}, Q4 ${h4})`);
+  // D-3463: Q4 (no `review` value) is no longer in the Inbox; Q6's short body is the other card.
+  const h4 = (await cardAt(page, I.Q6).boundingBox())?.height ?? -1;
+  assert.ok(Math.abs(h1 - h4) <= 1, `the fixed card height (Q1 ${h1}, Q6 ${h4})`);
   // A body of one long paragraph wraps instead of running on one line.
   const wrap = await (await must(cardAt(page, I.Q2), 'Q2')).evaluate((c) => {
     const r = c.querySelector('.inbox-card-text') as HTMLElement | null;
@@ -182,7 +183,7 @@ async function activate(page: Page) {
 test('fr_inb_03_ac7_activating_the_toggle_writes_review', async ({ page }) => {
   const core: FakeCoreHandle = await startMain(page, { at: I.N2 });
   await must(page.locator('[aria-label="Title"]'), 'N2', 5000);
-  assert.equal(await inboxCountNow(page), '13', 'the Inbox count before');
+  assert.equal(await inboxCountNow(page), '11', 'the Inbox count before (D-3463)');
   await activate(page);
   const n2 = swap(original(I.N2), 'modified: 2026-09-30T09:00:00+02:00\n---\n', `modified: ${NOW}\nreview: reviewed\n---\n`);
   assert.equal(await fileWhen(core, I.N2, (t) => t !== original(I.N2)), n2, 'N2: review: reviewed appended after the last entry, modified updated (D-562)');
@@ -190,14 +191,14 @@ test('fr_inb_03_ac7_activating_the_toggle_writes_review', async ({ page }) => {
   const shown = await eventually(async () => [await toggle(page).first().getAttribute('aria-label') ?? (await toggle(page).first().innerText()).trim(), await toggle(page).first().getAttribute('aria-checked')], (x) => x[1] === 'true', 2000);
   assert.deepEqual(shown, ['Reviewed', 'true'], 'shows Reviewed (pressed)');
   await sleep(500);
-  assert.equal(await inboxCountNow(page), '13', 'the Inbox count is unchanged (N2 wasn\'t a member)');
-  // Q1: unreviewed → reviewed, the count drops to 12; again: back to unreviewed.
+  assert.equal(await inboxCountNow(page), '11', 'the Inbox count is unchanged (N2 wasn\'t a member)');
+  // Q1: unreviewed → reviewed, the count drops to 10; again: back to unreviewed.
   const p = await page.context().newPage();
   const core1 = await startMain(p, { at: I.Q1 });
   await must(p.locator('[aria-label="Title"]'), 'Q1', 5000);
   await activate(p);
   assert.equal(await fileWhen(core1, I.Q1, (t) => t !== original(I.Q1)), reviewedText(I.Q1), 'Q1: review: unreviewed → reviewed and modified');
-  assert.equal(await eventually(() => inboxCountNow(p), (c) => c === '12', 2000), '12', 'the Inbox count drops to 12 within 2 s');
+  assert.equal(await eventually(() => inboxCountNow(p), (c) => c === '10', 2000), '10', 'the Inbox count drops to 10 within 2 s');
   await activate(p);
   const back = swap(original(I.Q1), 'modified: 2026-10-14T08:15:00+02:00', `modified: ${NOW}`);
   assert.equal(await fileWhen(core1, I.Q1, (t) => !!t?.includes('review: unreviewed')), back, 'activating again writes review: unreviewed');

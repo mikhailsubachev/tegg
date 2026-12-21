@@ -33,7 +33,8 @@ export const CARD: Record<string, string> = {
   Q6: 'Quick Note: Žluťoučký kůň', Q7: 'Quick Note: Bez offsetu', Q8: 'Quick Note: Bez data', D1: 'Daily Note: 2026-10-13',
   D3: 'Daily Note: 2026-10-07', N1: 'Nápad: Aplikace na čaj', P1: 'Page: Zachycená stránka', T1: 'Task: Zavolat instalatérovi', S1: 'Schůzka: Porada týmu',
 };
-export const MEMBERS: IKey[] = ['Q1', 'Q2', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'D1', 'D3', 'N1', 'P1', 'T1', 'S1'];
+// D-3463: one Inbox rule, `review: unreviewed` only (Q4 without a value and Q5 `maybe` are no longer members).
+export const MEMBERS: IKey[] = ['Q1', 'Q2', 'Q6', 'Q7', 'Q8', 'D1', 'D3', 'N1', 'P1', 'T1', 'S1'];
 export const ip = (...k: IKey[]) => k.map((x) => nfc(I[x]));
 export const titleOf = (p: string) => nfc(p.split('/').pop()!.replace(/\.md$/, ''));
 
