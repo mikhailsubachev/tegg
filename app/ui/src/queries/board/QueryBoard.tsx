@@ -22,6 +22,7 @@ import { bounds as boundsOf, dayHeading, dropFor, laneLabelKey, neighbourTarget,
 import { Board, type BoardLaneView } from '../../board/Board';
 import { PopupMenu, type MenuEntry } from '../../shell/Menu';
 import { lastFocused } from '../../views/actions';
+import type { WallReview } from './wallReview';
 import { foldedOf, setFolded } from '../../views/uiState';
 import { queryAlert } from '../editorHost';
 import { announceView, ensureViewsLive } from '../../views/live';
@@ -70,7 +71,7 @@ export function registerBoardSnapshot(f: () => unknown): () => void {
 }
 
 /** Slice Q2's board, the grouped wall of slice Q3 (`QueryWall` draws it when the run has a grouping, v1-views §41.4). */
-export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types, filter, apply, rerun, controlRef, foldKey = null, env: runEnv }: {
+export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types, filter, apply, rerun, controlRef, foldKey = null, env: runEnv, review = null }: {
   result: QueryResultDto & { group: GroupingDto; def: QueryDefDto };
   /** The saved query's name (folds, the hook); null for an inline fence. */
   name: string | null;
@@ -89,6 +90,8 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
   columns?: string[];
   /** Q2-T (§29.3): the environment the shown result was run with (drops and tiles use its bounds). */
   env?: QueryEnvDto | null;
+  /** v1-views §66: the review toggles of the cards (null: static pills). */
+  review?: WallReview | null;
 }) {
   // Slice AND-2 (android-phone §9.5, D-2006): on the phone every board is view only (no drags, grips, `+`, tiles, menus).
   const readOnly = readOnlyProp ?? (isPhone() ? t('phone.viewOnly') : null);
@@ -166,6 +169,8 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
   const targetLabel = (id: string) => (id.startsWith('day:') ? dayHeading(id.slice(4), env.locale) : (() => { const l = laneById(id); return l ? labelOf(l) : id; })());
   const singleType = def.types.length === 1 ? pageType : undefined;
   // CP-28 (D-1920, D-1930): a single-type board counts in the type's words (`3 Books`, `1 Task`); `cards` with several types.
+  // v1-views §66 (D-3459): lane counts leave out the cards drawn only because they were marked reviewed here.
+  const counted = (cards: string[]) => (review ? cards.filter((k) => !review.extra(k)).length : cards.length);
   const countText = (n: number) => (singleType ? t('board.laneCountOf', { count: n, name: singleType.name, plural: singleType.plural }) : t('board.laneCount', { count: n }));
   const pathOf = (row: number) => nfc(result.rows[row]?.path ?? '');
   /** The optimistic moves applied to one list of cards (a lane, or a day group by `dayId`). */
@@ -181,7 +186,7 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
     const days = l.days.length ? l.days.map((d) => {
       const id = `day:${d.date}`;
       const cards = withMoves(d.cards.map((c) => pathOf(c.row)).filter((p) => p && keep(rowsByPath.get(p))), l.id, id);
-      return { id, date: d.date, label: dayHeading(d.date, env.locale), cards, dropTarget: l.dropTarget, countLabel: countText(cards.length) };
+      return { id, date: d.date, label: dayHeading(d.date, env.locale), cards, dropTarget: l.dropTarget, countLabel: countText(counted(cards)) };
     }) : undefined;
     const cards = days ? days.flatMap((d) => d.cards) : withMoves(l.cards.map((c) => pathOf(c.row)).filter((p) => p && keep(rowsByPath.get(p))), l.id, null);
     const writable = !readOnly;
@@ -196,7 +201,7 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
       excludedText: def.lanes === 'rows' ? t('board.excludedLong', { values: listFormat(excludedValues(group)) }) : t('board.excluded'),
       dropTarget: l.dropTarget, grip: laneMovable(l),
       newLabel: newOk ? t('board.newIn', { type: pageType!.name, lane: labelOf(l) }) : null,
-      days, hint, tone, countLabel: countText(cards.length),
+      days, hint, tone, countLabel: countText(counted(cards)),
     };
   });
 
@@ -535,6 +540,7 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
               task={r.taskRow && taskCtx ? { ...r.taskRow, readOnly: r.readOnly || r.taskRow.readOnly } : null}
               nav={taskCtx?.nav} onToggle={(done) => taskCtx?.onToggle(r, done)}
               hideKey={hideKey} groupValues={multiGroup ? r.values[gkeyCard] : undefined} readOnly={r.readOnly}
+              review={review?.opts(r)} reviewKept={review?.kept(r.path)}
               slot={{ ...slot, onKeyDown: (e) => { if (e.key === 'F10' && e.shiftKey && e.target === e.currentTarget) { e.preventDefault(); setSub(null); if (r.taskRow && taskCtx) setTaskMenu({ row: r, anchor: e.currentTarget, lane: laneId }); else setMenu({ row: r, anchor: e.currentTarget, lane: laneId }); return; } slot.onKeyDown(e); } }}
               onOpen={(p) => open(p, laneId)}
               onMenu={(anchor) => { setSub(null); if (r.taskRow && taskCtx) setTaskMenu({ row: r, anchor, lane: laneId }); else setMenu({ row: r, anchor, lane: laneId }); }} />

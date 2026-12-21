@@ -17,7 +17,7 @@ import { useTagLook } from '../tags/store';
 import { Icon } from '../shell/Icon';
 import { Checkbox, SourceChip, type TaskNav } from '../tasks/TaskCard';
 import { isPhone } from '../phone/layout';
-import { CardItems, CardLinkChip, type LinkOpts } from './CardPill';
+import { CardItems, CardLinkChip, type LinkOpts, type ReviewOpts } from './CardPill';
 import { cardParts, type CardParts } from './model';
 import { useTwoRows } from './overflow';
 import './cards.css';
@@ -53,6 +53,10 @@ export type ObjectCardProps = {
   className?: string;
   /** The example card of a type with no objects: `No <plural> yet` (R214, AP-1591). */
   note?: ReactNode;
+  /** v1-views §66 (D-3459): a query view's Wall card on the Mac: the pill is a toggle, R toggles. */
+  review?: ReviewOpts;
+  /** D-3459: marked reviewed here and kept in place (dimmed) though the view's filter no longer has it. */
+  reviewKept?: boolean;
 };
 
 function Strip({ parts, card, title, onOpen }: { parts: CardParts; card: CardDataDto; title: string; onOpen?: (p: string) => void }) {
@@ -98,12 +102,25 @@ export function ObjectCard(p: ObjectCardProps) {
   const example = p.surface === 'example';
   const board = !!p.slot;
   const onOpen = p.onOpen ?? (() => {});
-  const linkOpts: LinkOpts = { from: path, onOpen, tabIndex: (board && !task) || example ? -1 : 0, inert: example || p.inertLinks, plain: example };
+  const linkOpts: LinkOpts = { from: path, onOpen, tabIndex: (board && !task) || example ? -1 : 0, inert: example || p.inertLinks, plain: example, review: example ? undefined : p.review };
   const title = card.title;
   const done = task?.state === 'done';
   const today = new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: env.zone }).format(env.now);
   const overdue = !!task && task.state !== 'done' && task.state !== 'cancelled' && task.due !== null && task.due < today;
   const { dragging, ...slot } = p.slot ?? { dragging: false };
+  // FR-INB-02 AC-23 (D-3459): R on the focused card (not in a text field) toggles its review pill; no pill, no key (D-3481).
+  const review = p.review;
+  if (review && card.unreviewed && p.slot) {
+    const own = p.slot.onKeyDown;
+    (slot as CardSlotProps).onKeyDown = (e) => {
+      if (e.target === e.currentTarget && (e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        if (!review.disabled) review.onToggle();
+        return;
+      }
+      own(e);
+    };
+  }
   const typeName = p.typeName ?? type?.name ?? card.type;
   // On a board the card is the roving Tab stop; a Task card's own controls stay Tab stops (FR-UX-03 AC-53).
   const inner = board && !task ? -1 : 0;
@@ -149,6 +166,7 @@ export function ObjectCard(p: ObjectCardProps) {
       data-type={nfc(card.type)}
       data-surface={p.surface}
       {...(board ? { 'data-board-card': path, 'data-read-only': p.readOnly ? '' : undefined } : {})}
+      {...(p.reviewKept ? { 'data-review-kept': '' } : {})}
       {...(phoneBoard ? { 'data-command': `board.openCard:${path}` } : {})}
       {...(task ? { 'data-task-card': '', 'data-state': task.state, 'data-overdue': overdue ? 'true' : 'false' } : {})}
       {...(example ? { inert: true, 'data-example': '' } : {})}

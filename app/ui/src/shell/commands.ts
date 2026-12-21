@@ -10,6 +10,7 @@ import { columnsRequest } from '../types/columns';
 import type { TypeDefDto, VaultInfo } from '../ipc/types';
 import { t } from '../i18n/catalog';
 import { reviewable } from '../review';
+import { focusedWallReview } from '../views/wallReviewFocus';
 import { DISABLED_CONTROLS, ROUTES, SHORTCUTS, type Due } from './registry';
 import type { Route } from './routes';
 import { typeEntries } from './types';
@@ -434,7 +435,15 @@ export function commands(ctx: ShellContext): Command[] {
       ] as const).map(([id, title]): Command => ({ id, title, section: 'edit', needsVault: true, run: ic(id) })),
     );
   }
-  if (ctx.route?.id === 'note/<path>') {
+  // v1-views §66 (FR-INB-02 AC-23, D-562): with the focus on a Wall card that shows a review pill, the review commands
+  // act on that card (also inside a note's query block).
+  const wallCard = isPhone() ? null : focusedWallReview();
+  if (wallCard) {
+    list.push(
+      { id: 'note.markReviewed', title: 'cmd.markReviewed', section: 'edit', needsVault: true, run: () => wallCard.act('reviewed') },
+      { id: 'note.markUnreviewed', title: 'cmd.markUnreviewed', section: 'edit', needsVault: true, run: () => wallCard.act('unreviewed') },
+    );
+  } else if (ctx.route?.id === 'note/<path>') {
     const key = (ctx.route.type ?? '').normalize('NFC');
     const typeReview = ctx.types.find((x) => x.key.normalize('NFC') === key)?.review;
     // D-591: the objects with the review toggle (before the note is read, the type decides).

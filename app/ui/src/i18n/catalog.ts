@@ -1538,6 +1538,10 @@ export const en: Catalog = {
   'task.dueDate': 'Due date…',
   'task.due.today': 'Today',
   'link.unreviewed': 'Unreviewed',
+  // v1-views §66, §67 (FR-INB-02 AC-22; D-3459): the review pill of a Wall card.
+  'link.reviewed': 'Reviewed',
+  'card.markReviewed': 'Mark "{title}" reviewed',
+  'card.markUnreviewed': 'Mark "{title}" unreviewed',
   'task.completedLabel': 'Completed {date}',
   'menu.selection': 'Selection',
   'menu.cut': 'Cut',
