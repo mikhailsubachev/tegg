@@ -16,7 +16,7 @@ import {
   writtenPaths, type FakeCoreHandle,
 } from './views-display-helpers';
 import { startQueries } from './queries-helpers';
-import { axeContrast } from './read-helpers';
+import { axeContrastIn } from './previews-editor-helpers';
 import { KANBAN, SCHEDULE, TYPE_TASK, startTasksViews } from './views-tasks-helpers';
 import { selectTab } from './views-helpers';
 
@@ -349,9 +349,14 @@ test('fr_qry_05_ac82_group_headers_in_both_themes', async ({ page }) => {
     for (const [name, u] of shapes) {
       const p = await page.context().newPage();
       await openAll(p, { ui: u, theme });
-      await headsWhen(panelOf(p), (h) => h.length > 0 && h.every((x) => x.strip !== null));
-      const bad = (await axeContrast(p)).filter((s) => /group/.test(s));
-      assert.deepEqual(bad, [], `${theme} ${name}: color-contrast passes for every header text`);
+      const want = theme === 'light' ? STRIP_LIGHT : STRIP_DARK;
+      const hs = await headsWhen(panelOf(p), (h) => h.length > 0 && h.every((x) => x.strip === want));
+      assert.ok(hs.length > 0 && hs.every((x) => x.strip === want), `${theme} ${name}: every header is on its strip (${JSON.stringify(hs.map((x) => x.strip))})`);
+      // Every strip on its own: axe names an element by its shortest selector, which needn't say `group`.
+      const strips = panelOf(p).locator('.group-strip');
+      const n = await strips.count();
+      assert.ok(n >= hs.length, `${theme} ${name}: a strip per header`);
+      for (let i = 0; i < n; i++) assert.deepEqual(await axeContrastIn(p, strips.nth(i)), [], `${theme} ${name}: color-contrast passes for header ${i + 1}`);
       await p.close();
     }
   }
