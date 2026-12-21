@@ -1,0 +1,21 @@
+# Tegg type definition (FR-TYP-01, FR-STO-06, D-90). Edit it in Tegg's type settings.
+version: 1
+name: Zpráva
+plural: Zprávy
+system: false
+folder: Zprávy
+icon: mail
+color: teal
+review: true
+preview: [k-projektu]
+views:
+  - name: Podle projektu
+    view: list
+    group_by: { linked: daily-note }
+    sort: { by: title, order: asc }
+attributes:
+  - key: k-projektu
+    name: K projektu
+    type: relation
+    to: [projekt]
+    multiple: true
