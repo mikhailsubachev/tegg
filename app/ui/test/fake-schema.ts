@@ -146,7 +146,7 @@ export function readType(key: string, text: string, exists: boolean, version: Ve
     name: y.name ?? key, plural: y.plural ?? y.name ?? key, folder: y.folder ?? y.plural ?? y.name ?? key,
     icon: y.icon ?? 'file-text', color: y.color ?? 'gray', system: typeof y.system === 'boolean' ? y.system : system,
     state: declared !== null && declared > 1 ? 'newer' : 'ok', declaredVersion: declared, description: y.description ?? null,
-    review: y.review === 'locked' ? 'locked' : y.review === true ? 'on' : 'off', preview,
+    review: y.review === 'locked' || y.review === true ? 'on' : 'off', preview, // D-3462: `locked` reads as on
     previewIgnored: preview.filter((p) => !attributes.some((a: any) => a.key === p) && !UNIVERSAL_PREVIEW.includes(p)),
     hidden: Array.isArray(y.hidden) ? y.hidden.map((x: unknown) => String(x).normalize('NFC')) : [],
     // D-1240, D-1245 (type-columns §2): `columns` as written; a value that isn't a list of strings reads as absent.
@@ -665,7 +665,6 @@ async function patchText(key: string, text: string, ops: any[], t: TypeDto, all:
       if (op.field === 'icon' && v !== null && sameIcon(cur ?? 'file-text', v)) continue;
       setTop(es, op.field, v === null || v === '' ? null : `${op.field}: ${scalar(op.field === 'folder' ? v.replace(/\/+$/, '') : v)}\n`);
     } else if (op.op === 'review') {
-      if (t.review === 'locked') return { error: err('ReviewLocked', 'review is locked') };
       if ((t.review === 'on') === op.on) continue;
       setTop(es, 'review', `review: ${op.on}\n`);
     } else if (op.op === 'preview') {
@@ -831,6 +830,11 @@ async function patchText(key: string, text: string, ops: any[], t: TypeDto, all:
     if (before.includes('done') && !after.includes('done')) return rule({ reason: 'needDone', field: 'optionLabel' });
   }
   let out = join_(es);
+  // ms4-jobs §16.1 (D-3462): a write of the file rewrites `review: locked` in place.
+  if (out !== text && /^review:[ \t]*locked[ \t]*\r?$/m.test(out)) {
+    const ri = es.findIndex((e) => e.key === 'review');
+    if (ri >= 0) { setTop(es, 'review', `review: ${t.review === 'on'}\n`); out = join_(es); }
+  }
   if (out !== text && t.declaredVersion === null) {
     const lines = out.split(/(?<=\n)/);
     let i = 0;

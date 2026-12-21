@@ -936,7 +936,7 @@ function attrOf(t: TypeDto | undefined, key: string): AttrInfo | null {
 /** The effective type-page columns of one type (type-columns.md §3). */
 export function effectiveColumnsOf(t: TypeDto | undefined): string[] {
   if (!t) return ['modified'];
-  const review = t.review === 'on' || t.review === 'locked';
+  const review = t.review === 'on';
   const choices = new Set([...(t.attributes ?? []).map((a: any) => nfc(String(a.key))), 'tags', ...(review ? ['review'] : []), 'created', 'modified']);
   if (Array.isArray(t.columns)) {
     const out: string[] = [];

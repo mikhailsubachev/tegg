@@ -10,6 +10,7 @@ import { firstDay } from '../i18n/dates';
 import { collator, region as regionOf } from '../i18n/collate';
 import { moveToTrash } from '../trash/moveToTrash';
 import { t } from '../i18n/catalog';
+import { inboxMember } from '../review';
 import { events, ipc } from '../ipc/client';
 import type { DateTimeUiDto, InboxRowDto, TypeDefDto } from '../ipc/types';
 import { Icon, typeIconName } from '../shell/Icon';
@@ -214,7 +215,7 @@ export function InboxPage({ refresh, heading, types, filter, onFilter, dateTime,
     say(t(value === 'reviewed' ? 'inbox.done.reviewed' : 'inbox.done.unreviewed', { title: r.title }));
     void load();
   };
-  const isMember = (r: InboxRowDto) => r.reviewRaw === 'unreviewed' || ((r.type === 'quick-note' || r.type === 'daily-note') && r.reviewRaw !== 'reviewed');
+  const isMember = (r: InboxRowDto) => inboxMember({ path: r.path, hasFrontmatter: true, review: r.reviewRaw }); // ms5-capture §18.1
 
   // 4E-1 (D-803, D-804, D-813): a convert is a `type-move` job with `review: reviewed`; the mapping dialog first when a
   // property needs an answer; a bulk convert asks once for the type pair.

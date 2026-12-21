@@ -122,6 +122,7 @@
     "allow-jobs-ready",
     "allow-value-remove-start",
     "allow-review-switch-start",
+    "allow-review-backfill-start",
     "allow-type-delete-start",
     "allow-queries-list",
     "allow-query-get",

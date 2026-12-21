@@ -27,7 +27,7 @@ export type ResolvedIconDto = { name: string; node: [string, Record<string, stri
 export type TypeDto = {
   key: string; name: string; plural: string; folder: string; icon: string; color: string; system: boolean; invalid: boolean;
   exists: boolean; version: unknown | null; state: 'ok' | 'newer' | 'invalid'; error: { message: string; line: number } | null;
-  declaredVersion: number | null; description: string | null; review: 'off' | 'on' | 'locked'; preview: string[];
+  declaredVersion: number | null; description: string | null; review: 'off' | 'on'; preview: string[];
   previewIgnored: string[]; template: string | null;
   /** The type's properties, Aliases and Source among them unless the type is without them (D-3312). */
   attributes: AttributeDto[];

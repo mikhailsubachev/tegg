@@ -135,7 +135,9 @@ impl Core {
         let folder = self.daily_folder();
         let stem = self.free_stem(&folder, &stem);
         let path = if folder.is_empty() { format!("{stem}.md") } else { format!("{folder}/{stem}.md") };
-        let text = new_daily_note(date, &keys, &body, "{{id}}", "{{now}}");
+        // ms4-daily §14 (D-3463): the type's review read now (`locked` reads as on).
+        let review = self.type_get("daily-note").is_some_and(|t| t.def.review == tegg_schema::Review::On);
+        let text = new_daily_note(date, &keys, &body, "{{id}}", "{{now}}", review);
         Ok(DailyDraft { text, body, template_keys: keys, template_invalid, path, format_fallback })
     }
 

@@ -39,7 +39,7 @@
     }
   ],
   "backup": {
-    "bytes": 4758,
+    "bytes": 4754,
     "files": 15
   },
   "decisions": {
@@ -397,7 +397,7 @@
     },
     "version": 1
   },
-  "neededBytes": 5935,
+  "neededBytes": 5931,
   "objects": [
     {
       "frontmatter": [

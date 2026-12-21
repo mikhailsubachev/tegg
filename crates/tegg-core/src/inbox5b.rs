@@ -40,7 +40,7 @@ fn text(v: Option<&Value>) -> Option<String> {
     v.and_then(Value::as_str).map(|s| nfc(s.trim()))
 }
 
-/// R61 (D-554).
+/// R61, one rule for every type (D-3463, ms5-capture §18.1): `review` exactly `unreviewed`.
 fn member(o: &ObjectInfo) -> bool {
     let p = nfc(&o.path);
     if p.starts_with("_templates/") || p.starts_with(".trash/") {
@@ -48,7 +48,7 @@ fn member(o: &ObjectInfo) -> bool {
     }
     let Some(fm) = o.attributes.as_object() else { return false };
     let review = text(fm.get("review"));
-    review.as_deref() == Some("unreviewed") || (matches!(o.r#type.as_str(), "quick-note" | "daily-note") && review.as_deref() != Some("reviewed"))
+    review.as_deref() == Some("unreviewed")
 }
 
 impl Core {

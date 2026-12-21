@@ -15,12 +15,14 @@ export type Moved = { jobId: number; from: string; to: string };
 
 /** `text`: a 4D-lite job's own status line (no Undo, D-395). `undo`: a 4E-1 job the status can undo (D-812); `show`:
  *  the status opens the not-updated list. */
-type Status = { phase: 'running' | 'done'; count: number; jobId: number; text?: string; cancel?: boolean; alert?: boolean; undo?: number; show?: boolean; hideAfter?: number } | null;
+type Status = { phase: 'running' | 'done'; count: number; jobId: number; text?: string; cancel?: boolean; alert?: boolean; undo?: number; show?: boolean; hideAfter?: number; open?: () => void } | null;
 /** The undoable 4E jobs (D-812): ⌘Z after a type change, the status's `Undo`, the palette's `Undo <operation>`. */
 export type UndoKind = 'type-move' | 'folder-move' | 'value-remove' | 'type-delete' | 'review-switch';
 type Tracked = {
   kind: 'rename' | 'undo' | 'redo' | 'confirmed' | 'move'; of?: number; path: string; done?: (r: JobReportDto | null) => void;
   running?: (count: number, done: number) => string; doneText?: (r: JobReportDto) => string | null; count?: number;
+  /** ms4-jobs §16.4: what the done status's `Show` opens; none: no `Show`. */
+  show?: (r: JobReportDto) => (() => void) | null;
   /** 4E-1: the move's kind, and the target type's name for `Now a <Type>`; 4E-2: the delete job's kind. */
   moveKind?: UndoKind; typeName?: string; folderType?: string;
   /** 4E-2 (ms4-jobs §14.9.1): cancellable while writing too; the done status offers Undo (and Show with skips). */
@@ -403,7 +405,8 @@ function confirmedFinished(jobId: number, t: Tracked, r: JobReportDto | null) {
     patch.status = { phase: 'done', count: r.written.length, jobId, text, alert: failed || lateFail, undo: undoable ? jobId : undefined, show: r.skipped.length > 0, hideAfter: 5000 };
     if (doneTimer) clearTimeout(doneTimer);
   } else if (text) {
-    patch.status = { phase: 'done', count: r.written.length, jobId, text, alert: failed };
+    const open = r.phase === 'done' ? t.show?.(r) ?? null : null;
+    patch.status = { phase: 'done', count: r.written.length, jobId, text, alert: failed, ...(open ? { show: true, open } : {}) };
     if (doneTimer) clearTimeout(doneTimer);
     doneTimer = setTimeout(() => { if (state.status?.jobId === jobId) set({ status: null }); }, 5000);
   } else if (state.status?.jobId === jobId) patch.status = null;
@@ -427,12 +430,12 @@ async function confirmJob(jobId: number): Promise<void> {
 /** Starts a job that waits in `confirm` and confirms it at once: the dialog's button was the confirmation (tag rename,
  *  tag delete, merge). Resolves with the job id (null when nothing starts) once the job is confirmed; `done` gets the
  *  report when it has finished. Start errors are thrown to the dialog. */
-export async function runConfirmed(start: () => Promise<{ jobId: number | null }>, o: { count?: number; running?: (count: number, done: number) => string; done?: (r: JobReportDto) => string | null; finished?: (r: JobReportDto | null) => void; confirm?: boolean; cancellable?: boolean; started?: (jobId: number) => void }): Promise<number | null> {
+export async function runConfirmed(start: () => Promise<{ jobId: number | null }>, o: { count?: number; running?: (count: number, done: number) => string; done?: (r: JobReportDto) => string | null; finished?: (r: JobReportDto | null) => void; confirm?: boolean; cancellable?: boolean; started?: (jobId: number) => void; show?: (r: JobReportDto) => (() => void) | null }): Promise<number | null> {
   startJobs();
   const { jobId } = await start();
   if (jobId === null) { o.finished?.(null); return null; }
   o.started?.(jobId);
-  const t: Tracked = { kind: 'confirmed', path: '', running: o.running, doneText: o.done, done: o.finished, count: o.count, cancellable: o.cancellable };
+  const t: Tracked = { kind: 'confirmed', path: '', running: o.running, doneText: o.done, done: o.finished, count: o.count, cancellable: o.cancellable, show: o.show };
   tracked.set(jobId, t);
   // Until it writes, the job can be cancelled from its status (ms4-jobs §1: planning, confirm, backup).
   if (o.running) set({ status: { phase: 'running', count: o.count ?? 0, jobId, text: o.running(o.count ?? 0, 0), cancel: true } });

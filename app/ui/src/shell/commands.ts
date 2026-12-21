@@ -487,9 +487,16 @@ export function commands(ctx: ShellContext): Command[] {
     list.push(
       { id: 'daily.previous', title: 'daily.previous', section: 'navigate', shortcut: shortcutOf('daily.previous'), needsVault: true, run: step(-1) },
       { id: 'daily.next', title: 'daily.next', section: 'navigate', shortcut: shortcutOf('daily.next'), needsVault: true, run: step(1) },
-      { id: 'daily.markReviewed', title: 'daily.markReviewed', section: 'edit', needsVault: true, run: (c) => a(c)?.setReviewed?.(true) },
-      { id: 'daily.markUnreviewed', title: 'daily.markUnreviewed', section: 'edit', needsVault: true, run: (c) => a(c)?.setReviewed?.(false) },
     );
+    // ms4-daily §14 (D-3465, D-3486, D-3495): the review commands follow `reviewable`; never on a virtual note.
+    const typeReview = ctx.types.find((x) => x.key.normalize('NFC') === 'daily-note')?.review;
+    const dailyPath = ctx.route?.path ?? null;
+    if (dailyPath && reviewable({ path: dailyPath, type: 'daily-note', hasFrontmatter: ctx.route?.hasFrontmatter ?? true, review: ctx.route?.review, typeReview })) {
+      list.push(
+        { id: 'daily.markReviewed', title: 'daily.markReviewed', section: 'edit', needsVault: true, run: (c) => a(c)?.setReviewed?.(true) },
+        { id: 'daily.markUnreviewed', title: 'daily.markUnreviewed', section: 'edit', needsVault: true, run: (c) => a(c)?.setReviewed?.(false) },
+      );
+    }
   }
   if (ctx.route?.id === 'note/<path>' || ctx.route?.id === 'new/<type>' || dailyDate) {
     list.push({ id: 'panel.backlinks', title: 'commands.showBacklinks', section: 'view', needsVault: true, run: (c) => a(c)?.showBacklinks?.() });
