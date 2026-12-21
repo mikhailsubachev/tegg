@@ -79,6 +79,16 @@
 .group-menu .menu-item { display: flex; align-items: center; gap: 6px; }
 .group-menu .menu-check { display: inline-flex; width: 14px; flex: none; color: var(--text); }
 .group-menu .menu-group-head { padding: 6px 10px 2px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+/* Part seven §64: `Linked object` and its submenu of types. */
+.group-menu .menu-item-sub .menu-title { flex: 1; }
+.group-menu .menu-detail { color: var(--muted); font-size: 12px; max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.group-menu .menu-chevron { display: inline-flex; color: var(--muted); }
+.group-linked-menu { min-width: 200px; }
+.group-linked-menu .menu-item { display: flex; align-items: center; gap: 6px; }
+.group-linked-menu .menu-check { display: inline-flex; width: 14px; flex: none; color: var(--text); }
+.group-linked-menu .menu-filter { display: block; width: calc(100% - 8px); margin: 2px 4px 6px; height: 28px; padding: 0 8px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; outline: none; }
+.group-linked-menu .menu-filter:focus { border-color: var(--focus); }
+.group-linked-menu .menu-filter::-webkit-search-cancel-button { display: none; }
 /* The ungrouped wall (board W1, R224): rows of 220…300 px cards, windowed. */
 .wall-grid { width: 100%; }
 .wall-row { display: flex; align-items: flex-start; }

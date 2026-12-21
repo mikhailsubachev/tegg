@@ -117,8 +117,8 @@ export function setAllView(typeKey: string, v: AllViewDto): void {
   if (!impl) return;
   const k = nfc(typeKey);
   const cur = allViewOf(k);
-  if (cur.view === v.view && cur.groupBy === v.groupBy && cur.groupPeriod === v.groupPeriod && (cur.groupPer ?? null) === (v.groupPer ?? null) && cur.lanes === v.lanes && impl.get()?.allView?.[k]) return;
-  impl.update((u) => ({ ...u, allView: { ...(u.allView ?? {}), [k]: { view: v.view, groupBy: v.groupBy === null ? null : nfc(v.groupBy), groupPeriod: v.groupBy !== null && v.groupPeriod, ...(v.groupBy !== null && !v.groupPeriod && v.groupPer ? { groupPer: v.groupPer } : {}), lanes: v.lanes } } }));
+  if (cur.view === v.view && cur.groupBy === v.groupBy && cur.groupPeriod === v.groupPeriod && (cur.groupPer ?? null) === (v.groupPer ?? null) && !!cur.groupLinked === !!v.groupLinked && cur.lanes === v.lanes && impl.get()?.allView?.[k]) return;
+  impl.update((u) => ({ ...u, allView: { ...(u.allView ?? {}), [k]: { view: v.view, groupBy: v.groupBy === null ? null : nfc(v.groupBy), groupPeriod: v.groupBy !== null && v.groupPeriod && !v.groupLinked, ...(v.groupBy !== null && !v.groupPeriod && !v.groupLinked && v.groupPer ? { groupPer: v.groupPer } : {}), ...(v.groupBy !== null && v.groupLinked ? { groupLinked: true } : {}), lanes: v.lanes } } }));
 }
 
 // ---------------------------------------------------------------- slice GR-2 (v1-views §58.3; D-2844)

@@ -163,6 +163,8 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
     if (dh) return dh.text;
     if (isPeriod && (l.kind === 'period' || l.kind === 'none')) return t(laneLabelKey(l.id, isTaskDue), { attribute: attrName });
     if (l.kind === 'done') return t('board.done');
+    // Part seven §67: a linked grouping's `none` lane reads `No <Type>`.
+    if (l.kind === 'none' && group.kind === 'linked') return t('group.linkedNone', { type: typeOf(group.key)?.name ?? attrName });
     return l.kind === 'none' ? t('board.none', { attribute: attrName }) : l.label;
   };
   /** The shown name of a target: a lane's label or a day group's heading. */

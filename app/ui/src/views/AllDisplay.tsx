@@ -29,11 +29,13 @@ import { isPhone } from '../phone/layout';
 const nfc = (s: string) => s.normalize('NFC');
 
 /** FR-TYP-09 AC-39 (D-2679): the grouping, Schedule and period kept on this Mac. */
-function withGroup(av: AllViewDto, c: { key: string | null; period: boolean; per?: GroupPerDto | null }): AllViewDto {
-  const { groupPer: _old, ...rest } = av;
-  const groupPeriod = c.key !== null && c.period;
-  const per = c.key !== null && !groupPeriod ? (c.per ?? null) : null;
-  return { ...rest, groupBy: c.key, groupPeriod, ...(per ? { groupPer: per } : {}) };
+function withGroup(av: AllViewDto, c: { key: string | null; period: boolean; per?: GroupPerDto | null; linked?: boolean }): AllViewDto {
+  const { groupPer: _old, groupLinked: _oldLinked, ...rest } = av;
+  // Part seven §62.3: a linked grouping lives in `ui-state.json` only (`groupLinked`, D-2178).
+  const linked = c.key !== null && !!c.linked;
+  const groupPeriod = c.key !== null && c.period && !linked;
+  const per = c.key !== null && !groupPeriod && !linked ? (c.per ?? null) : null;
+  return { ...rest, groupBy: c.key === null ? null : nfc(c.key), groupPeriod, ...(per ? { groupPer: per } : {}), ...(linked ? { groupLinked: true } : {}) };
 }
 const fold = (s: string) => nfc(s).toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
 
@@ -77,7 +79,7 @@ export function useAllDisplay({ type, typeKey, plural, sort, filterText, tags, t
   const tick = useRef<{ r: unknown; n: number }>({ r: null, n: 0 });
   if (tick.current.r !== result) tick.current = { r: result, n: tick.current.n + 1 };
   const runTick = tick.current.n;
-  const grouping = defGrouping({ groupBy: av.groupBy, groupPeriod: av.groupPeriod, groupPer: av.groupPer ?? null }, result?.group);
+  const grouping = defGrouping({ groupBy: av.groupBy, groupPeriod: av.groupPeriod, groupPer: av.groupPer ?? null, groupLinked: !!av.groupLinked }, result?.group);
   const grouped = grouping !== null && !!result?.group;
   const controls = useRef<DisplayControlsApi | null>(null);
   const board = useRef<BoardControl | null>(null);

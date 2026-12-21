@@ -14,7 +14,7 @@ import { queryAlert } from '../queries/editorHost';
 import { effectiveColumns, effectiveSort, queryEffective, type Usage } from './usage';
 import { shownDisplay } from './viewGraphModel';
 import { isPhone } from '../phone/layout';
-import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, effectiveLaneOrder, effectiveLanes, effectiveWidths, type Display } from './display';
+import { defGroupFields, defGrouping, groupingOfUsage, sameGrouping, effectiveDisplay, effectiveGrouping, effectiveLaneOrder, effectiveLanes, effectiveWidths, usageGroupOf, type Display, type Grouping } from './display';
 
 export type UsageWriter = {
   /** null: `Use the query's sort` (tab, block only). Resolves true when written or nothing to write. */
@@ -34,7 +34,7 @@ export type UsageWriter = {
 };
 type Current = {
   sort: SortDto[]; columns: string[];
-  view: Display; group: { key: string; period: boolean; per?: GroupPerDto | null } | null; lanes: LanesDto; laneOrder: string[] | null; widths: [string, number][];
+  view: Display; group: Grouping; lanes: LanesDto; laneOrder: string[] | null; widths: [string, number][];
 };
 type Q3Key = 'view' | 'group' | 'lanes' | 'laneOrder' | 'widths';
 const BROKEN_KEY: Record<Q3Key, string> = { view: 'view', group: 'group_by', lanes: 'lanes', laneOrder: 'lane_order', widths: 'widths' };
@@ -106,7 +106,7 @@ export function useUsageWrite(usage: Usage | null, result: QueryResultDto | null
       sort: p.sort !== undefined ? (p.sort ?? q.sort) : r ? effectiveSort(r) : [],
       columns: p.columns !== undefined ? (p.columns ?? q.columns) : r ? effectiveColumns(r) : [],
       view: p.view !== undefined ? (p.view ?? viewOfDef) : r ? effectiveDisplay(r) : 'list',
-      group: p.group !== undefined ? (p.group === null ? queryGroup : p.group.none ? null : { key: p.group.key, period: p.group.period, per: p.group.period ? null : (p.group.per ?? null) }) : r ? effectiveGrouping(r) : null,
+      group: p.group !== undefined ? (p.group === null ? queryGroup : groupingOfUsage(p.group)) : r ? effectiveGrouping(r) : null,
       lanes: p.lanes !== undefined ? (p.lanes ?? lanesOfDef) : p.group === null ? lanesOfDef : r ? effectiveLanes(r) : 'columns',
       laneOrder: p.laneOrder !== undefined ? (p.laneOrder ?? qd?.laneOrder ?? null) : p.group === null ? (qd?.laneOrder ?? null) : r ? effectiveLaneOrder(r) : null,
       widths: p.widths !== undefined ? (p.widths ?? []) : r ? effectiveWidths(r) : [],
@@ -194,7 +194,7 @@ export function useUsageWrite(usage: Usage | null, result: QueryResultDto | null
     } else if (key === 'group') {
       const g = next as UsageGroupDto;
       const now = cur.group;
-      const same = g.none ? now === null : sameGrouping(now, { key: g.key, period: g.period, per: g.period ? null : (g.per ?? null) });
+      const same = g.none ? now === null : sameGrouping(now, groupingOfUsage(g));
       if (same && own !== 'broken') return true;
     } else if (key === 'lanes') {
       if (next === cur.lanes && own !== 'broken') return true;
@@ -205,7 +205,7 @@ export function useUsageWrite(usage: Usage | null, result: QueryResultDto | null
     }
     const nfcWidths = (w: [string, number][]) => w.map(([k, v]) => [k.normalize('NFC'), Math.round(v)] as [string, number]);
     const value: unknown = next === null ? null
-      : key === 'group' ? ((next as UsageGroupDto).none ? { none: true } : { none: false, key: (next as { key: string }).key.normalize('NFC'), period: (next as { period: boolean }).period, per: (next as { period: boolean }).period ? null : ((next as { per?: GroupPerDto | null }).per ?? null) })
+      : key === 'group' ? ((next as UsageGroupDto).none ? { none: true } : usageGroupOf(next as { key: string; period: boolean; per?: GroupPerDto | null; linked?: boolean }))
         : key === 'laneOrder' ? (next as string[]).map((x) => x.normalize('NFC'))
           : key === 'widths' ? nfcWidths(next as [string, number][])
             : next;
@@ -220,7 +220,7 @@ export function useUsageWrite(usage: Usage | null, result: QueryResultDto | null
       if (key === 'view') apply?.({ view: value as Display });
       else if (key === 'group') {
         const g = value as UsageGroupDto;
-        apply?.(g.none ? { groupBy: null, groupPeriod: false, groupPer: null, groupNone: true } : { groupBy: g.key, groupPeriod: g.period, groupPer: g.period ? null : (g.per ?? null), groupNone: false });
+        apply?.(defGroupFields(g.none ? null : g));
       } else if (key === 'lanes') apply?.({ lanes: value as LanesDto });
       else if (key === 'laneOrder') apply?.({ laneOrder: value as string[] | null });
       return true;

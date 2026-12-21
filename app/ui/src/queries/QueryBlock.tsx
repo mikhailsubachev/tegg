@@ -24,7 +24,7 @@ import { registerUsage } from '../views/usageHook';
 import { useUsageWrite } from '../views/useUsageWrite';
 import { QueryWall, type BoardControl } from './board/QueryWall';
 import { DisplayControls, type DisplayControlsApi } from './GroupMenu';
-import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, type Display } from '../views/display';
+import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, usageGroupOf, type Display } from '../views/display';
 import type { WidthScope } from '../tables/widths';
 import { isPhone } from '../phone/layout';
 import { shownDisplay } from '../views/viewGraphModel';
@@ -333,7 +333,7 @@ export function QueryBlock(p: QueryBlockProps) {
   const controls = useRef<DisplayControlsApi | null>(null);
   const displayDisabled = isBlockUsage ? uw.disabled : readOnly ? t('query.block.readOnly') : null;
   const resetLaneOrder = () => { if (isBlockUsage && run.result) void uw.laneOrder(resetLaneOrderChange(run.result)); else void uw.laneOrder(null); };
-  const groupWith = (c: { key: string | null; period: boolean; per?: GroupPerDto | null }) => { undo.current = null; void uw.group(c.key === null ? { none: true } : { none: false, key: c.key, period: c.period, per: c.period ? null : (c.per ?? null) }); };
+  const groupWith = (c: { key: string | null; period: boolean; per?: GroupPerDto | null; linked?: boolean }) => { undo.current = null; void uw.group(usageGroupOf(c)); };
   const usageInfo = useRef({ uKey, usage, ownSort, ownColumns, editable: !usageDisabled, display, grouped, own });
   usageInfo.current = { uKey, usage, ownSort, ownColumns, editable: !usageDisabled, display, grouped, own };
   useEffect(() => registerUsage(() => (usageInfo.current.uKey ? figure.current : null), () => {

@@ -113,7 +113,7 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
     const dh = dateHead(g);
     if (dh) return dh.text;
     if (g.kind === 'done') return t('board.done');
-    if (g.kind === 'none') return t('board.none', { attribute });
+    if (g.kind === 'none') return group?.kind === 'linked' ? t('group.linkedNone', { type: types.find((x) => nfc(x.key) === nfc(group.key))?.name ?? attribute }) : t('board.none', { attribute });
     return g.label;
   };
   const countText = (n: number) => (single ? t('board.laneCountOf', { count: n, name: single.name, plural: single.plural }) : t('board.laneCount', { count: n }));
