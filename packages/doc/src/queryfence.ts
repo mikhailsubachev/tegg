@@ -208,8 +208,8 @@ export type UsageView = 'list' | 'table' | 'wall' | 'graph'
 /** v1-views §37: a usage's own lanes; `vertical` / `horizontal` read as `columns` / `rows`. */
 export type UsageLanes = 'columns' | 'rows'
 /** v1-views §37: a usage's own grouping (`group_by`): the word `none`, an attribute key, `{ <key>: period }`, or (part
- *  five §49.1) `{ <key>: day | week | month | year }`. */
-export type UsageGroup = { none: true } | { none: false; key: string; period: boolean; per?: 'day' | 'week' | 'month' | 'year' | null }
+ *  five §49.1) `{ <key>: day | week | month | year }`, or (part seven §62.3, D-3457) `{ linked: <type key> }`. */
+export type UsageGroup = { none: true } | { none: false; key: string; period: boolean; per?: 'day' | 'week' | 'month' | 'year' | null; linked?: boolean }
 /** v1-views §37: ordered pairs, keys NFC. */
 export type UsageWidths = [string, number][]
 /** A reference body's own values (R195, R220 with the read rules of §35, NFC). `'broken'`: the key is present but its
@@ -266,6 +266,12 @@ function usageGroupOf(v: unknown): UsageGroup | 'broken' {
   if (typeof v === 'string') return trimWs(v) === '' ? 'broken' : { none: false, key: trimWs(v).normalize('NFC'), period: false }
   if (v && typeof v === 'object' && !Array.isArray(v)) {
     const e = Object.entries(v as Record<string, unknown>)
+    // Part seven §62.2 (D-3457, D-3489): the key `linked` always means a linked grouping; one entry with a non-blank
+    // string, else broken.
+    if (e.some(([k]) => trimWs(k) === 'linked')) {
+      const w = e[0]![1]
+      return e.length === 1 && typeof w === 'string' && trimWs(w) !== '' ? { none: false, key: trimWs(w).normalize('NFC'), period: false, linked: true } : 'broken'
+    }
     if (e.length === 1 && trimWs(e[0]![0]) !== '') {
       const key = trimWs(e[0]![0]).normalize('NFC')
       const w = e[0]![1]
@@ -333,6 +339,7 @@ function sortLines(sort: UsageSort[]): string[] {
 const columnsLines = (columns: string[]): string[] => [`columns: ${flowList(columns.map((c) => c.normalize('NFC')))}`]
 const groupLines = (g: UsageGroup): string[] =>
   g.none ? ['group_by: none']
+    : g.linked ? [`group_by: { linked: ${flowScalar(g.key.normalize('NFC'))} }`]
     : g.period ? [`group_by: { ${flowScalar(g.key)}: period }`]
       : g.per ? [`group_by: { ${flowScalar(g.key)}: ${g.per} }`]
         : [`group_by: ${formatScalar(g.key.normalize('NFC'))}`]
@@ -369,7 +376,9 @@ const sameWidths = (a: UsageWidths, b: UsageWidths) => {
   return s(a) === s(b)
 }
 const nfcGroup = (g: UsageGroup): UsageGroup =>
-  g.none ? { none: true } : { none: false, key: trimWs(g.key).normalize('NFC'), period: g.period, ...(g.per ? { per: g.per } : {}) }
+  g.none ? { none: true }
+    : g.linked ? { none: false, key: trimWs(g.key).normalize('NFC'), period: false, linked: true }
+    : { none: false, key: trimWs(g.key).normalize('NFC'), period: g.period, ...(g.per ? { per: g.per } : {}) }
 
 /** v1-views §13.1, §37: the fence's source with R195 / R221's rules applied; null when the source has no `saved:` line
  *  or the result equals the source. A key whose current value is valid and equals the change keeps its bytes (old

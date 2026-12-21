@@ -253,7 +253,7 @@ view: "list" | "table" | "wall" | "graph" | null, viewBroken: boolean,
 /**
  * Slice Q3: the item's own grouping (`group_by`); null when absent or broken.
  */
-group: { none: true } | { none: false; key: string; period: boolean } | null, groupBroken: boolean, 
+group: { none: true } | { none: false; key: string; period: boolean; per?: "day" | "week" | "month" | "year" | null; linked?: boolean } | null, groupBroken: boolean, 
 /**
  * Slice Q3: `vertical` / `horizontal` read as `columns` / `rows`.
  */
@@ -452,7 +452,11 @@ view: "list" | "table" | "wall" | "graph", groupBy: string | null, groupPeriod: 
 /**
  * Part five §49.2 (D-2679): the period of a date grouping; an older `ui-state.json` reads as null.
  */
-groupPer?: "day" | "week" | "month" | "year", };
+groupPer?: "day" | "week" | "month" | "year",
+/**
+ * Part seven §63 (D-3457): grouped by a linked type (`groupBy` the type key); missing reads as false.
+ */
+groupLinked?: boolean, };
 export type LinkTargetDto = { target: string, 
 /**
  * `note`, `daily`, `date-missing` or `unresolved`.

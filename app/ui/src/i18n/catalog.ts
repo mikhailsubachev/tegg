@@ -1139,6 +1139,13 @@ export const en: Catalog = {
   'display.useQuery': 'Use the query\'s display',
   'group.drag': 'Drag to move the group',
   'group.moved': 'Moved group {group}',
+  // Part seven §67 (FR-QRY-05 AC-84; D-3456, D-3469…D-3471): grouping by a linked type; type names are user content.
+  'group.linked': 'Linked object',
+  'group.linkedName': 'Linked: {type}',
+  'group.linkedTitle': 'Group by Linked: {type}',
+  'group.linkedNone': 'No {type}',
+  'group.linkedFilter': 'Filter types',
+  'group.items': { one: '{count} item', other: '{count} items' },
   'typeSettings.viewKindBy': '{display} · by {attribute}',
   'query.editor.limitHint': 'Applies to a List or Table without grouping',
   'cmd.displayList': 'Display as list',
