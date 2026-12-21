@@ -29,6 +29,7 @@ const nfc = (s: string) => s.normalize('NFC');
 const flat = (s: string | null | undefined) => nfc((s ?? '').replace(/\s+/g, ' ').trim());
 const Q = (name: string) => `.tegg/queries/${nfc(name)}.yml`;
 const PODLE = 'Podle projektu';
+const ZPP = 'Zprávy podle projektu'; // the saved query behind the type/zpráva tab
 const ZAU = 'Zprávy a úkoly';
 const ZPRAVA_YML = '.tegg/types/zpráva.yml';
 const PROJEKT_YML = '.tegg/types/projekt.yml';
@@ -163,7 +164,7 @@ test('fr_qry_05_ac63_group_menu_linked_object', async ({ page }) => {
   // 6. On the type tab: the single type's properties, then Linked object (D-3469, D-3491).
   const p2 = await page.context().newPage();
   const core2 = await startLinked(p2, { route: typeRoute('zpráva') });
-  await selectTab(p2, PODLE);
+  await selectTab(p2, ZPP);
   await openGroup(p2, panelOf(p2));
   assert.deepEqual(await eventually(() => menuEntries(p2), (e) => e.length >= 7), ['None', 'K projektu', 'Linked object', 'Tags', '# Dates', 'Created', 'Modified'], 'None, K projektu, Linked object, Tags, Dates, Created, Modified');
   assert.deepEqual(await writtenPaths(core2), [], 'nothing written');
@@ -283,7 +284,7 @@ test('fr_qry_05_ac69_query_page_writes_linked_group_by', async ({ page }) => {
 
 test('fr_qry_05_ac70_linked_grouping_on_the_type_page', async ({ page }) => {
   const core = await startLinked(page, { route: typeRoute('zpráva') });
-  await selectTab(page, PODLE);
+  await selectTab(page, ZPP);
   const panel = panelOf(page);
   assert.deepEqual(await groupsAre(panel, golden('zprava-tab'), 8000), golden('zprava-tab'), '1. Cesta (Faktura), Čajovna (Faktura, Nabídka), No Projekt (Bez projektu)');
   await chooseLinked(page, panel, 'daily-note');

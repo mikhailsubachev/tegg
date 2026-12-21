@@ -11,7 +11,7 @@ Clock `2026-12-21T10:00:00+01:00`. Input: `tests/fixtures/vaults/linked-grouping
 | `queries/podle-projektu-tags.yml` | `Podle projektu` › `Group` › `Tags` | AC-69 |
 | `queries/podle-projektu-zprava.yml` | `Podle projektu` › `Linked object` › `Zpráva` (from the fixture's file) | AC-69 |
 | `queries/podle-projektu-none.yml` | `Podle projektu` › `None`: the line removed | AC-69 |
-| `types/zprava-podle-projektu-daily-note.yml` | `type/zpráva` tab `Podle projektu` › `Linked object` › `Daily Note` (no `modified:` in a type file) | AC-70 step 2 |
+| `types/zprava-podle-projektu-daily-note.yml` | `type/zpráva` tab `Zprávy podle projektu` › `Linked object` › `Daily Note` (no `modified:` in a type file) | AC-70 step 2 |
 | `types/projekt-zakazka.yml` | Type settings of Projekt, name → `Zakázka` | AC-85 |
 | `notes/blok-projektu.md` | a runtime Page `Pages/Blok projektů.md` with a reference fence (own `view: list`, `group_by: tags`) | AC-71 |
 | `notes/blok-projektu-daily-note.md` | its block › `Group` › `Linked object` › `Daily Note`: the fence's line, `modified:` | AC-71 |

@@ -60,6 +60,8 @@ macro_rules! some {
 
 const NOW: &str = "2026-12-21T10:00:00+01:00";
 const PODLE: &str = "Podle projektu";
+/// The saved query behind the `type/zpráva` tab (a tab runs the saved query of its name, §14).
+const ZPP: &str = "Zprávy podle projektu";
 const ZAU: &str = "Zprávy a úkoly";
 const ZPRAVA_YML: &str = ".tegg/types/zpráva.yml";
 const PROJEKT_YML: &str = ".tegg/types/projekt.yml";
@@ -188,7 +190,7 @@ fn run_in(core: &Core, name: &str, locale: &str) -> QueryResult {
     core.query_run(QuerySource::Saved(name.into()), None, &env_in(locale))
 }
 fn tab(core: &Core) -> QueryResult {
-    core.query_run(QuerySource::View { type_key: "zpráva".into(), name: PODLE.into() }, None, &env())
+    core.query_run(QuerySource::View { type_key: "zpráva".into(), name: ZPP.into() }, None, &env())
 }
 /// A definition read from query text (so the build's new fields are set by its own reader).
 fn def_from(text: &str) -> queries_q::QueryDef {
@@ -400,7 +402,7 @@ fn fr_qry_05_ac70_linked_grouping_on_the_type_page() {
     let core = open(&root, &sb, false);
     // Step 1: the tab draws Cesta (Faktura), Čajovna (Faktura, Nabídka), No Projekt (Bez projektu).
     let r = tab(&core);
-    assert_eq!(lanes(&r), golden("zprava-tab"), "type/zpráva › Podle projektu");
+    assert_eq!(lanes(&r), golden("zprava-tab"), "type/zpráva › Zprávy podle projektu");
     let own_group = r.usage.as_ref().and_then(|u| u.own.group_by.as_ref()).map(|g| format!("{g:?}"));
     assert_eq!(own_group, Some("Linked(\"projekt\")".to_string()), "the tab's own `group_by` reads as UsageGroupBy::Linked");
     // Step 2: `Linked object` › `Daily Note` changes only that entry's line.
@@ -415,7 +417,7 @@ fn fr_qry_05_ac70_linked_grouping_on_the_type_page() {
     assert_eq!(format!("{g:?}"), "Linked(\"daily-note\")", "UsageGroupBy::Linked(type key)");
     let base = core.type_get("zpráva").and_then(|t| t.version);
     let before = snapshot(&root);
-    ok!(core.type_patch("zpráva", base.as_ref(), &[TypeOp::SetViewGroup { name: PODLE.into(), group_by: Some(g) }]), "type_patch viewGroup");
+    ok!(core.type_patch("zpráva", base.as_ref(), &[TypeOp::SetViewGroup { name: ZPP.into(), group_by: Some(g) }]), "type_patch viewGroup");
     assert_eq!(disk(&root, ZPRAVA_YML), Some(exp("types/zprava-podle-projektu-daily-note.yml")), "only the entry's `group_by` line changes");
     assert_eq!(changed(&before, &snapshot(&root)), vec![nfc(ZPRAVA_YML)], "only zpráva.yml is written");
     reread(&core, &[ZPRAVA_YML]);

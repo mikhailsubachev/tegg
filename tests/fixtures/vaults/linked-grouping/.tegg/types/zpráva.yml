@@ -9,7 +9,7 @@ color: teal
 review: true
 preview: [k-projektu]
 views:
-  - name: Podle projektu
+  - name: Zprávy podle projektu
     view: list
     group_by: { linked: projekt }
     sort: { by: title, order: asc }

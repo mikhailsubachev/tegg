@@ -24,6 +24,7 @@ Synthetic vault for `docs/acceptance/views.md` **part eight** (D-3453…D-3458):
 | --- | --- |
 | `Podle projektu.yml` | header comment, `version: 1`, `title: Podle projektu`, `types: []`, `match: all`, no filters, `sort: { by: title, order: asc }`, `limit: 50`, `view: wall`, `group_by: { linked: projekt }`, `created`/`modified` `2026-12-20T09:00:00+01:00` |
 | `Zprávy a úkoly.yml` | as above with `title: Zprávy a úkoly`, `types: [zpráva, task]`, `view: table`, `columns: [type, modified]`, `group_by: { linked: projekt }` |
+| `Zprávy podle projektu.yml` | as `Podle projektu.yml` with `title: Zprávy podle projektu`, `types: [zpráva]`, `view: list`; the saved query behind the `type/zpráva` tab |
 
 ## Notes
 
@@ -62,6 +63,6 @@ Region `en-US`: `Apartmán`, `Čajovna`, `Cesta`, `No Projekt` (same items). No 
 
 `query/Zprávy a úkoly` (Table): `Apartmán` (Zaplatit zálohu), `Cesta` (Faktura), `Čajovna` (Faktura, Nabídka, Objednat čaj), `No Projekt` (Bez projektu).
 
-`type/zpráva` tab `Podle projektu` (List): `Cesta` (Faktura), `Čajovna` (Faktura, Nabídka), `No Projekt` (Bez projektu).
+`type/zpráva` tab `Zprávy podle projektu` (List; a tab runs the saved query of its name, so that query has `types: [zpráva]`): `Cesta` (Faktura), `Čajovna` (Faktura, Nabídka), `No Projekt` (Bez projektu).
 
 Over all types grouped by `Linked: Zpráva`: `Nabídka` (Přehled), `No Zpráva` (the 14 others). By `Linked: Daily Note`: `2026-12-21` (Přehled), `No Daily Note` (the 14 others).
