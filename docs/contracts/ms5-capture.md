@@ -373,3 +373,30 @@ Raised while writing the 5B red tests (D-61). Each test follows the recommendati
 - The panel hides **1,500 ms** after `capture_saved_show` (was 4 s). Constant `SAVED_MS = 1500` in `app/src-tauri/src/shell5b.rs`.
 - New command `capture_saved_hover(inside: bool)` (capability of the `capture-saved` window): `true` cancels the pending hide; `false` schedules a hide 1,500 ms later. A newer `capture_saved_show` supersedes both (the generation counter).
 - The panel (`capture.html#saved`) calls it on `pointerenter` (`true`) and `pointerleave` (`false`). The fake core records the calls in `captureLog().savedHover` (an array of booleans) and hides the panel by the same rule, so L5 can check the timing.
+
+## 18. Inbox membership for every type, captures while review is off (D-3462, D-3463, D-3465, D-3468; plan `docs/plans/inbox-query-grouping.md`)
+
+ACs: inbox.md FR-INB-01 AC-17, AC-18 (and the "Existing criteria these change" table); queries.md FR-QRY-02 AC-10; capture.md FR-CAP-04 AC-10, AC-11. The backfill job and the type switch: [ms4-jobs.md](ms4-jobs.md) §16; daily notes: [ms4-daily.md](ms4-daily.md) §14; Wall-card review and the `review` filter: [v1-views.md](v1-views.md) §62.5, §66.
+
+**18.1 One membership rule (changes §7.1, D-554).** A member is an indexed object with frontmatter, outside `_templates/` and `.trash/`, whose `review` is the string `unreviewed` exactly (YAML-decoded, NFC, trimmed; `"unreviewed"` counts, `Unreviewed` doesn't), whatever its type. Virtual Daily Notes have no file and are never members. The Quick/Daily clause goes from every copy of the rule, which stay equal:
+
+| Where | Function |
+| --- | --- |
+| `crates/tegg-core/src/inbox5b.rs` | `member` (`inbox_list`, `inbox_count`, `inbox:count`) |
+| `crates/tegg-core/src/cards.rs` | `inbox_member` (the card's `unreviewed`, D-600) |
+| `app/ui/src/review.ts` | new `export function inboxMember(o: { path; hasFrontmatter; review: unknown }): boolean`, the UI's twin (L1, FR-INB-01 AC-17); `reviewable` drops its Quick/Daily clause and reads `typeReview === 'on'` only (D-591 for every type) |
+| `app/ui/src/inbox/InboxPage.tsx` `isMember`, `app/ui/src/links/chip.ts` `isUnreviewed`, `app/ui/src/preview/load.ts` | call `inboxMember` |
+
+The L2 oracle (`app/test/inbox_members.prop.ac.test.ts`) drops the Quick/Daily rule. `InboxRow`, the IPC and `inbox:count` are unchanged.
+
+**18.2 Captures (changes §3.3 step 2, §16 item 2).** `capture_create` requires `review: unreviewed` exactly when the type's review is `On` (`review: true`, or `locked` read as on, ms4-jobs §16.1) and refuses any `review` key otherwise (`NotACapture`); Quick Note follows its switch like other types. `newObject({ capture: true })` writes the line when `type.review === 'on'`. The capture window shows `capture.hint` / `capture.saved` only for an `on` type, else `capture.hintSaves` / `capture.savedTo` (D-604); a pre-warmed window re-reads `CaptureTypeDto.review` on show. The other create paths (types.md FR-TYP-12 AC-16) go through `newObject` / `create_object` with the same rule.
+
+**18.3 Inbox page.** `inbox.zeroText` becomes `…New items land here until you mark them reviewed.` (D-3468; which sentence stays: CP-R2). The Inbox's own date groups are unchanged (plan step 4).
+
+**18.4 Contract points (open, for the owner).**
+
+| # | Question | Proposal |
+| --- | --- | --- |
+| CP-R1 | D-3477's `Show` after the backfill: open the Inbox, or list the notes written? With skips, D-3479 also wants a list with `Retry`. | `Show` opens the Inbox; with skips the status's `Show` opens the skip list (FR-TYP-12 AC-9's). |
+| CP-R2 | D-3468 gives the second sentence only; today's text is `Everything you captured has been reviewed. New Quick Notes and daily notes land here until you mark them reviewed.` | Keep the first sentence: `Everything you captured has been reviewed. New items land here until you mark them reviewed.` |
+| CP-R3 | FR-INB-01 AC-20 says `review: ""` is "replaced in place by `unreviewed`", but `put-review` keeps quote style (ms4-jobs §15.2), giving `review: "unreviewed"`. | Keep the quotes (`"unreviewed"`, a member by §18.1); the AC reads the value, not the quotes. |

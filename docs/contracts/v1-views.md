@@ -3786,3 +3786,123 @@ it; the phone doesn't register `graph_among`.
 - `graph_among` is desktop-only, group O of the Android command tests (BP-11).
 - Golden `expected-views-graph.json`: `Books/Světla přístavu.md` has degree 2 (BP-12).
 - Test readings BP-13…BP-17 as D-2898; BP-18: the preview sits beside the node (CP-3, D-2888), `data-preview-side="beside"`; BP-19: a block drawing an effective `graph` as a Table takes the create default's columns.
+
+---
+
+# Part seven: grouping by a linked type, group headers that stand out, review from Wall cards (ACs `docs/acceptance/views.md` part eight, inbox.md FR-INB-02 AC-22…AC-27, queries.md FR-QRY-02 AC-10; D-3453…D-3461, D-3466…D-3476, D-3481…D-3484, D-3487; plan `docs/plans/inbox-query-grouping.md`)
+
+The review-switch side of the same slice (membership, backfill, Quick and Daily Notes) is in [ms5-capture.md](ms5-capture.md) §18, [ms4-jobs.md](ms4-jobs.md) §16 and [ms4-daily.md](ms4-daily.md) §14. Everything in parts one to six stays valid unless this part changes it. Open contract points are in §69; a rule that depends on one names it.
+
+## 62. Core model (`tegg-core::queries_q`, `tegg-format::usage`, `tegg-schema`; R277, R278; AR-03)
+
+### 62.1 Types
+
+```rust
+pub struct QueryDef {
+    // …parts one to five…
+    /// Part seven (D-3457): `group_by` was `{ linked: <type key> }`; then `group_by` holds the type key (NFC, trimmed).
+    /// Always false when `group_by` is None; `group_period` false and `group_per` None when true.
+    pub group_linked: bool,
+}
+pub enum UsageGroupBy { None, Key(String), Period(String), Per(String, GroupPer), /* part seven */ Linked(String) }
+pub struct UsageRun { /* … */ pub group_linked: bool }          // effective: the usage's own, else the def's
+pub enum GroupKind { /* … */ Linked }                            // Grouping.key = the type key, .name = its singular name
+pub enum LaneKind { /* … */ Linked }
+```
+
+A linked lane: `id` `linked:<NFC path of the lane object>` (fold ids, R277 Folds), `kind: Linked`, `value: Some("[[<link text>]]")` (the relation lane's form, `link_text`), `label` the object's title (NFC), `target: Some(<path>)`, `color: None`, `excluded: false`, `drop_target: false`, `days: []`, `done_within: None`, `current: false`. The `No <Type>` lane is part one's `none` lane (`id: "none"`, `kind: None`, `drop_target: false`).
+
+### 62.2 Read rules (adds to §34.2, §49.1)
+
+- `group_by_of` (query files and inline fences) and `tegg_format::usage::group_by_value` (fences and `views:` items): a mapping with exactly one entry whose key is exactly `linked` (after trimming) and whose value is a non-blank string → `(nfc(trim(value)), linked)`. Any other mapping with the key `linked` (a list or empty value, a second entry) → broken `group_by` (`Broken { BadValue, key: "group_by" }`), the file kept. How `{ linked: day | week | month | year | period }` reads: CP-L2.
+- Run-time check (`group_ok`, `usage_run`): a linked grouping is valid when the type key names a type with a definition (NFC compare) other than `image` and `pdf` (D-3474), whatever the query's types (no D-1807 check, D-3453). Otherwise broken with part five's notice; nothing is written (FR-QRY-05 AC-72).
+- A type rename changes no key (D-221), so no file is patched (R278); `Grouping.name` follows the type's current name.
+
+### 62.3 Write rules (adds to §34.3)
+
+- `key_lines("group_by")` for `group_linked` writes one flow line `group_by: { linked: <key> }` (`flow_scalar`, NFC); `create_text` likewise. A commit changes only that line (and `modified:` where the file has one). `group_linked` takes part in `effective()` and the read-back check (D-1458).
+- `@tegg/doc` `queryfence.ts`: `UsageGroup` gains `{ none: false; key; period: false; linked: true }`; `groupLines` writes `group_by: { linked: <key> }`; `fenceUsage` reads it (same rules as §62.2's shape part).
+- `tegg-schema` `views:` items: `UsageGroupBy::Linked(k)` renders the same line (`type_patch` op `viewGroup`).
+- `All <plural>`: `AllViewDto.groupLinked` in `ui-state.json` only (D-2178); no vault write.
+
+### 62.4 The run: `group_linked` (R277; D-3453, D-3454, D-3472, D-3473)
+
+`fn group_linked(hits, def, ctx, resolve) -> Option<Grouping>`, run instead of `group_rows` when the effective grouping is linked, in every display:
+
+- An item's lane objects are the targets in `QueryObject.links` (the set the `links_to` filter reads, `matches` §1.6; body links, embeds, relation values and links in property text, never tags), each counted once, kept when: the target is an indexed object outside `_templates/` and `.trash/`, it isn't the item itself, and its matched type key (D-239) is the grouping's key. Unresolved links (a day without a Daily Note file included, D-3472) make no lane.
+- One lane per kept target, ordered by the title with `collator(env.locale)` (D-122), ties by NFC path bytes (D-3473); items with no kept target go to `none`, last, present only when it has cards. `lane_order` is not applied and is kept in the file (D-3473). Cards in `rows` order (the effective sort, then title, then path).
+- No lane is hidden by filters (no `excluded`); the done lane rule is part four's "other groupings" one (D-2188); no grouping key is hidden on cards.
+- Live and rebuilt (FR-QRY-05 AC-74): no new event; part one's `query:stale` re-run applies to any `.md` change, because a lane depends on other objects' titles, types and paths.
+
+### 62.5 Review filters (D-3460, D-3467; FR-QRY-02 AC-10)
+
+`Kind::Review` filters stop folding case and diacritics: the value compares as the NFC, trimmed string, exactly, and a non-string `review` never matches `is` / `is any of`. Whether this applies to every operator on `review` or only to `is unreviewed`: CP-L1. No `in inbox` filter (R139 unchanged). Quick and Daily Notes get no special case (membership, ms5-capture §18.1).
+
+## 63. IPC (adds to §39, §49.2)
+
+No new command and no new event for grouping.
+
+```ts
+type QueryDefDto = { /* … */ groupLinked?: boolean };                     // missing reads as false
+type UsageGroupDto = { none: true } | { none: false; key: string; period: boolean; per?: GroupPerDto | null; linked?: boolean };
+type UsageRunDto = { /* … */ groupLinked?: boolean };                     // effective
+type AllViewDto = { /* … */ groupLinked?: boolean };                      // #[serde(default)]
+type LaneKindDto = /* … */ | 'linked';
+type GroupingDto = { kind: /* … */ | 'linked'; key: string /* type key */; name: string /* singular name */; /* … */ };
+```
+
+`app/src-tauri/src/shellq.rs`: `usage_group_json` / `usage_group_from` map `linked`; `lane_dto` maps `LaneKind::Linked` to `'linked'`; `QueryDefDto.group_linked` both ways (`#[serde(default)]`). Commits: `query_apply` with `groupBy: <key>, groupLinked: true`; `type_patch [{ op: 'viewGroup', name, group: { none: false, key, period: false, linked: true } }]`; a block through `withUsage(…, { group })`. Writing the effective value again writes nothing.
+
+The Wall-card review (§66) uses existing commands only: `note_read`, `note_write` (through `inbox/actions.ts` `changeItem`), and `inbox:count`.
+
+## 64. Group menu and toolbar (R277; D-3456, D-3469…D-3471)
+
+- `views/display.ts`: `Grouping` gains `linked?: boolean`; `GroupChoice` gains `linked?: boolean`. New `linkedTypeChoices(types: TypeDto[]): TypeDto[]`: every type with a definition except `image` and `pdf`, in the sidebar order (D-3470: `page`, `task`, `quick-note`, `daily-note`, `tag`, then user types by D-122 collation of their names). `groupChoices` is unchanged; the menu places `Linked object` right after the single type's properties and before `Tags`, or right after `None` on a multi-type query (D-3469; AC-63 step 6: CP-L4). `groupName` / `groupButtonWords` for a linked grouping: text `Linked: <Type>`, title and name `Group by Linked: <Type>` (singular name, user content).
+- DOM (`queries/GroupMenu.tsx`): the item `div[role="menuitem"][data-group-linked][aria-haspopup="menu"][aria-expanded]` with `.menu-title` `Linked object` and, when the grouping is linked, `.menu-detail[data-user-content]` holding the type's name. → / click opens `div[role="menu"].popup-menu.group-linked-menu[data-popup="group-linked"][aria-label="Linked object"]` (placed inside the window, §20) with first `input[type="search"].menu-filter[placeholder="Filter types"][aria-label="Filter types"]` (focused), then one `div[role="menuitemradio"][data-group-linked-type="<key>"][aria-checked]` per type. Filtering: the start of any word of the name, case- and accent-folded, NFC (the D-1431 matcher, `shell/NewObjectPicker.tsx` `typeMatches`). ↓/↑ move between radios, ← and Esc close the submenu with the focus on the item; a second Esc closes the menu with the focus on `Group`. Choosing writes once (§63) and closes both; the checked radio writes nothing.
+- Type settings › Views (`viewKindText`, §41.11): `<Display> · by Linked: <Type>`.
+
+## 65. Group headers (R279; D-3461, D-3466, D-3475, D-3476, D-3487)
+
+One header model for `queries/Grouped.tsx` (List, Table) and `board/Board.tsx` (Wall rows and columns, Tasks Kanban and Schedule); the lane's title comes from `GroupView` / `BoardLaneView` (which gains `target: string | null` and `tone: 'current' | 'danger' | 'muted' | null`).
+
+| Part | DOM (tests rely on these) |
+| --- | --- |
+| Block | List: `div.query-group.group-block[role="group"][data-group-id]`; Wall rows and Board columns: `section.board-lane.group-block[data-lane]`. A Table keeps one `table`; its header row stays `tr.group-header[data-group-id]` with one `td[colspan=<all columns>]`. |
+| Strip | `.group-strip` on the List's `div.group-header`, the Table's `div.group-header-cell` and the board's `header.board-lane-head`; background `var(--group-strip)`. |
+| Chevron | Unchanged elements: `button.group-chevron[data-command="group.toggle"][aria-expanded]` (List, Table) and `button.lane-fold[data-command="board.toggleLane"][aria-expanded]` (Wall rows), first in the strip, names unchanged (`<value>, <count>`). Board columns (`div.board.board-columns`, the Kanban, the Schedule) render no chevron and no element with `aria-expanded`; their stored folds are ignored and kept (AC-78 step 4). |
+| Title | `.group-title` on the value element (`.group-value` in List/Table, `h2` in boards): 18 px, weight 700; 15–16 px in Board columns and in narrow places (D-3475: a query block in a note's column, and the phone), set by the root's `data-narrow` (`.query-grouped-list[data-narrow]`, `div.board[data-narrow]`). Tones: `data-tone="current"` (`var(--link)`, with `group-current`, `data-current`, `aria-current="date"` and the badge kept), `data-tone="danger"` (`var(--danger)`, D-3476), `data-tone="muted"` (`var(--muted)`: `none` lanes, `Not scheduled`); a Select option keeps `data-color`. No type icon in the strip. |
+| Linked title | For relation and linked lanes: `a.group-link[data-path][data-link-kind="note"]` (a `RefAnchor`, so previews follow FR-LNK-12, D-3487) holding `span[data-user-content]` (title) and `span.group-link-arrow[aria-hidden="true"]` `↗`; no `chip` / `link-chip` class, transparent background, no border. A click opens the object (`queryNav().openNote`, one history entry) and stops propagation (no fold); ⏎ opens. Tab order: chevron, link, rows. |
+| Count | `span.count.group-count[aria-hidden="true"][data-count="<n>"]` right after the title: `group.items` (`1 item`, `{count} items`); in Board columns the bare number. |
+| Gone | The `.group-current` tint and 3 px bar (§50 CSS), the relation chip's `Icon file`, the muted 13 px header style. |
+
+Tokens (`theme/tokens.ts`, both themes, no literals in CSS): `group-strip` `#EFEFEA` / `#2E2E32`; the block border `var(--border-strong)` (CP-L3), radius 10 px, 12–16 px between blocks. Hierarchy: the view title 20 px (the page or block heading, D-3475), item title 13 px, details 12 px.
+
+Linked lanes in boards and groups: `dropTarget: false`, no `grip`, no `newLabel` (no `+` tile, no `New <Type> in <lane>`), ⌥←/⌥→ on a header write nothing (D-3455, D-3473). The `__TEGG_TEST__.groups()` snapshot (§43.1) gains per group `kind`, `title` (the drawn label) and `target`.
+
+## 66. Review from a Wall card (D-3459, D-3481…D-3484; FR-INB-02 AC-22…AC-27)
+
+- Where: Wall cards of `query/<name>`, query blocks, type-page tabs and `All <plural>` (D-3483), on the Mac only; card embeds, preview popovers, List chips, Table cells and the phone keep the static pill (D-3484, D-600, D-1242). `cards/CardPill.tsx` `CardItemView` gains `opts.review?: { pressed: boolean; disabled: string | null; onToggle: () => void; title: string }`.
+- DOM: `button.card-unreviewed.card-review[data-review="unreviewed"|"reviewed"][data-command="card.review"][aria-pressed]`, name `Mark "<title>" reviewed` / `Mark "<title>" unreviewed` (`card.markReviewed` / `card.markUnreviewed`), text `Unreviewed` / `Reviewed`; `aria-disabled="true"` with `aria-description` `embed.cantEdit` (`This note can't be edited here.`) when `row.readOnly`. A card with no pill has no button (D-3481).
+- Write: `changeItem(path, row.version, { op: 'set-review', value, now })` (ms5-capture §7.3; `modified` set, one atomic write). `Conflict` → re-run and the alert of FR-INB-02 AC-3; `Io` → the pill returns, alert with `Try again` (AC-4). A block's host note is not written.
+- Keys: `R` on a focused `article[data-board-card]` (not in a text field) toggles; the palette's `note.markReviewed` / `note.markUnreviewed` act on the focused Wall card when a view has the focus (D-562). No `Mark all reviewed` in views.
+- Kept cards (D-3459, D-3482): new pure module `views/reviewKeep.ts`: `filtersOnReview(def: QueryDefDto): boolean` (any filter item whose key is `review`, at any depth, any operator); `keepReviewed(prev: QueryResultDto, next: QueryResultDto, kept: Set<string>): QueryResultDto` (a kept path missing from `next` comes back at its old lane and index). The view holds `kept` while mounted; it is cleared when the view unmounts or its effective `filters` / `match` change. Kept cards get `data-review-kept` (dimmed) and a `Reviewed` pill; `<n> results` and lane counts leave them out; the sidebar follows `inbox:count`.
+
+## 67. Strings (NFR-OTH-02; FR-QRY-05 AC-84)
+
+`group.linked` `Linked object` · `group.linkedName` `Linked: {type}` · `group.linkedTitle` `Group by Linked: {type}` · `group.linkedNone` `No {type}` · `group.linkedFilter` `Filter types` · `group.items` `{count} item` / `{count} items` · `card.markReviewed` `Mark "{title}" reviewed` · `card.markUnreviewed` `Mark "{title}" unreviewed` (`link.unreviewed` and a new `link.reviewed` `Reviewed` are the visible texts). Type names and titles are user content.
+
+## 68. Fake core, hooks and tests
+
+- Fake core (`app/ui/test/fake-queries.ts`): linked grouping through a TS twin `views/linkedGroups.ts` `linkedLanes(rows, typeKey, objects, collator)` of §62.4, tied to the core by the L3 corpus `tests/fixtures/queries-files/expected-linked-groups.json` (R277's golden lanes of `tests/fixtures/vaults/linked-grouping/`, written by the test author); `review` filters per §62.5.
+- Expected bytes: `tests/fixtures/queries-files/expected/linked-grouping/` (the `group_by` line in a query file, a fence and a `views:` item).
+- Test files: as views.md part eight's list (`app/test/views_linked_groups_model.ac.test.ts`, `crates/tegg-core/tests/ac_views_linked_groups.rs`, `app/webkit/views_linked_groups.ac.test.ts`, `app/webkit/views_group_headers.ac.test.ts`, `app/webkit/phone_group_headers.ac.test.ts`, L6 steps in `app/e2e/views_display.ac.test.ts`); Wall-card review in `app/webkit/inbox_wall_review.ac.test.ts` and `app/test/review_keep.ac.test.ts`; FR-QRY-02 AC-10 in `crates/tegg-core/tests/ac_queries_review_filter.rs`.
+- Changed AC tests (with the `AC-Test-Change` trailer): part five's grouped List/Table tests that read `<value> <count>` as one text, part six's `group-current` tint/bar checks (FR-QRY-05 AC-53, AC-55, FR-UX-05 AC-35), the chip-with-icon relation header checks.
+
+## 69. Contract points (part seven; open, for the owner)
+
+| # | Question | Proposal |
+| --- | --- | --- |
+| CP-L1 | D-3467 names `review is unreviewed`. Do `is reviewed`, `is not`, `is any of` on `review` also compare exactly (no case/diacritic folding)? | Every operator on `review` compares the NFC-trimmed string exactly. |
+| CP-L2 | `{ linked: month }` already means "the attribute `linked`, per month" (part five's `{ <key>: <per> }`); D-3457 assumes no clash. | The key `linked` always means a linked grouping; a date attribute keyed `linked` can be grouped only by the plain form (per month). |
+| CP-L3 | R279's "stronger border colour" has no token. | New token `border-strong` = today's `embed-border` values (`#D2D2CC` / `#3C3C41`). |
+| CP-L4 | AC-63 step 6 lists `Linked object` last on the single-type tab, while D-3469 puts it before `Tags`. | Read step 6 as a set; the order is D-3469's. |

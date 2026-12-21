@@ -98,6 +98,10 @@ D-561 and the phone Inbox (D-2403, D-2515).
 - UI: `app/ui/src/views/display.ts`, `ViewPanel.tsx`, `QueryBlock.tsx`, `app/ui/src/cards/CardPill.tsx:114`.
 - ACs: new sections in `docs/acceptance/views.md` (FR-QRY-05) and `queries.md` (FR-QRY-02 for AP-C1), then a contract
   section, red tests, build (the usual slice order).
+- Contract: `docs/contracts/v1-views.md` part seven §62–§69 (linked grouping, IPC, Group menu, group headers, Wall-card
+  review, strings, tests, CP-L1…CP-L4); `ms4-jobs.md` §16 (`Review` without `Locked`, the switch on Quick/Daily Notes,
+  the `review-backfill` job, its mark and `review_backfill_start`); `ms5-capture.md` §18 (membership, captures, Inbox
+  text, CP-R1…CP-R3); `ms4-daily.md` §14 (first write and header follow the switch).
 
 ## Open points from the ACs
 
