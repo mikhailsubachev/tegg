@@ -3789,7 +3789,7 @@ it; the phone doesn't register `graph_among`.
 
 ---
 
-# Part seven: grouping by a linked type, group headers that stand out, review from Wall cards (ACs `docs/acceptance/views.md` part eight, inbox.md FR-INB-02 AC-22…AC-27, queries.md FR-QRY-02 AC-10; D-3453…D-3461, D-3466…D-3476, D-3481…D-3484, D-3487; plan `docs/plans/inbox-query-grouping.md`)
+# Part seven: grouping by a linked type, group headers that stand out, review from Wall cards (ACs `docs/acceptance/views.md` part eight, inbox.md FR-INB-02 AC-22…AC-27, queries.md FR-QRY-02 AC-10; D-3453…D-3461, D-3466…D-3476, D-3481…D-3484, D-3487; plan `docs/archive/plans/inbox-query-grouping.md`)
 
 The review-switch side of the same slice (membership, backfill, Quick and Daily Notes) is in [ms5-capture.md](ms5-capture.md) §18, [ms4-jobs.md](ms4-jobs.md) §16 and [ms4-daily.md](ms4-daily.md) §14. Everything in parts one to six stays valid unless this part changes it. Open contract points are in §69; a rule that depends on one names it.
 
