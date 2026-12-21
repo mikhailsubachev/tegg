@@ -96,13 +96,7 @@ test('fr_inb_02_ac23_wall_card_review_keys', async ({ page }) => {
   await q2.first().focus();
   await runCommand(page, 'Mark unreviewed');
   assert.equal((await eventually(() => fileText(core, I.Q2), (t) => !!t?.includes('review: unreviewed'), 2000))?.includes('review: unreviewed'), true, 'Mark unreviewed too');
-  const writesBefore = (await core.writesTo()).length;
-  const filter = await must(main(page).getByRole('searchbox').first(), 'the view\'s text filter');
-  await filter.focus();
-  await page.keyboard.press('r');
-  await sleep(300);
-  assert.equal(await filter.inputValue(), 'r', 'R types `r`');
-  assert.equal((await core.writesTo()).length, writesBefore, 'and writes nothing');
+  // The text-filter step is left out: `query/<name>` has no view text filter (v1-views §29.6, §66 add none).
 });
 
 // ------------------------------------------------------------------------------------------------ AC-24

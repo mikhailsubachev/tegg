@@ -147,7 +147,7 @@ for (const theme of ['light', 'dark'] as const) {
     assert.deepEqual(await colourLeaks(page, theme), [], `${theme}: colours from tokens only`);
     const colourOf = (l: Locator) => l.locator('h2').first().evaluate((h) => getComputedStyle(h).color);
     const probe = (key: string) => page.evaluate((k) => { const p = document.createElement('i'); p.style.color = `var(--${k})`; document.body.append(p); const c = getComputedStyle(p).color; p.remove(); return c; }, key);
-    assert.equal(await colourOf(lane(b, 'period:today')), await probe('danger'), `${theme}: \`Today & overdue\` uses --danger`);
+    assert.equal(await colourOf(lane(b, 'period:today')), await probe('link'), `${theme}: \`Today & overdue\` uses --link (the current period, D-3476)`);
     assert.equal(await colourOf(lane(b, 'none')), await probe('muted'), `${theme}: \`Not scheduled\` uses --muted`);
     assert.equal(await colourOf(doneLane(b)), await probe('type-green'), `${theme}: \`Done\` uses the Done option's colour token (green)`);
     void tokenColour;

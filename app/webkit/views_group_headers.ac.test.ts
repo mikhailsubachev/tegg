@@ -32,8 +32,8 @@ const allUi = (view: 'list' | 'table' | 'wall', key: string, o: { per?: string; 
   allView: { book: { view, groupBy: key, groupPeriod: false, groupPer: o.per ?? null, lanes: o.lanes ?? 'columns' } },
   ...(o.extra ?? {}),
 });
-async function openAll(page: Page, o: { ui?: Record<string, unknown>; theme?: 'light' | 'dark'; vault?: FakeVault } = {}): Promise<FakeCoreHandle> {
-  const core = await startViews(page, { route: typeRoute('book'), ui: { ...(o.ui ?? {}), ...(o.theme ? { theme: o.theme } : {}) }, ...(o.vault ? { vault: o.vault } : {}) });
+async function openAll(page: Page, o: { ui?: Record<string, unknown>; theme?: 'light' | 'dark'; vault?: FakeVault; now?: string; install?: boolean } = {}): Promise<FakeCoreHandle> {
+  const core = await startViews(page, { route: typeRoute('book'), ui: { ...(o.ui ?? {}), ...(o.theme ? { theme: o.theme } : {}) }, ...(o.vault ? { vault: o.vault } : {}), ...(o.now ? { now: o.now, install: !!o.install } : {}) });
   await must(allTab(page), 'All Books', 8000);
   await click(allTab(page), 'All Books');
   return core;
@@ -193,17 +193,21 @@ test('fr_qry_05_ac78_wall_rows_and_board_columns', async ({ page }) => {
   const cardsIn = await board(p2).locator('section.board-lane.group-block').filter({ has: p2.locator('.group-title', { hasText: 'Reading' }) }).locator('article[data-board-card]').count();
   assert.equal(cardsIn, 3, 'a stored fold draws the column unfolded');
   assert.deepEqual((await uiState(core2))?.usageFolded?.['all:book'] ?? folded.usageFolded['all:book'], folded.usageFolded['all:book'], 'the stored entry is kept');
-  // 3. Tasks Kanban and Schedule.
+  // 3. Tasks Kanban (columns, as 2) and Schedule (date groups in rows keep the chevron, D-3466).
   const p3 = await page.context().newPage();
   await startTasksViews(p3, { route: TYPE_TASK });
   for (const name of [KANBAN, SCHEDULE]) {
     await selectTab(p3, name);
     const hs = await headsWhen(board(p3), (h) => h.length > 0 && h.every((x) => x.strip !== null));
-    assert.ok(hs.length > 0, `${name}: columns drawn`);
+    assert.ok(hs.length > 0, `${name}: lanes drawn`);
     for (const h of hs) {
       assert.equal(h.strip, STRIP_LIGHT, `${name} ${h.title}: the strip`);
-      assert.ok(h.size >= 15 && h.size <= 16, `${name} ${h.title}: 15…16 px`);
-      assert.deepEqual([h.chevron, h.expanded, h.count], [0, 0, h.dataCount], `${name} ${h.title}: no chevron, no aria-expanded, the bare count`);
+      if (name === KANBAN) {
+        assert.ok(h.size >= 15 && h.size <= 16, `${name} ${h.title}: 15…16 px`);
+        assert.deepEqual([h.chevron, h.expanded, h.count], [0, 0, h.dataCount], `${name} ${h.title}: no chevron, no aria-expanded, the bare count`);
+      } else {
+        assert.deepEqual([h.size, h.chevron, h.count], [18, 1, itemsText(Number(h.dataCount))], `${name} ${h.title}: the chevron, the 18 px title, \`<n> items\` (D-3466: date groups keep it)`);
+      }
     }
   }
 });
@@ -291,8 +295,8 @@ test('fr_qry_05_ac80_header_keys_and_names', async ({ page }) => {
 // ------------------------------------------------------------------------------------------------ AC-81
 
 test('fr_qry_05_ac81_date_group_headers', async ({ page }) => {
-  await page.clock.install({ time: new Date('2026-11-30T23:59:00+01:00') });
-  await openAll(page, { ui: { ...allUi('list', 'finished', { per: 'month' }), typeSort: { book: [{ by: 'finished', order: 'desc' }] } } });
+  // An installed clock (not the helpers' fixed one), so the midnight step can advance it.
+  await openAll(page, { ui: { ...allUi('list', 'finished', { per: 'month' }), typeSort: { book: [{ by: 'finished', order: 'desc' }] } }, now: '2026-11-30T23:59:00+01:00', install: true });
   const panel = panelOf(page);
   const link = await cssColour(page, 'link');
   const text = await cssColour(page, 'text');
