@@ -246,7 +246,7 @@ Next: the fixture written byte-exact from `tests/fixtures/vaults/inbox/README.md
 
 ---
 
-## Review for every type and from Wall cards (slice of `docs/plans/inbox-query-grouping.md`; D-3459, D-3462…D-3466; draft, 2026-12-21)
+## Review for every type and from Wall cards (slice of `docs/archive/plans/inbox-query-grouping.md`; D-3459, D-3462…D-3466; draft, 2026-12-21)
 
 New criteria: FR-INB-01 AC-17…AC-22, FR-INB-02 AC-22…AC-27 above; types.md FR-TYP-12 AC-12…AC-18; daily-notes.md FR-DLY-05 AC-6…AC-8; capture.md FR-CAP-04 AC-10, AC-11; queries.md FR-QRY-02 AC-10. Open points: D-3467, D-3471, D-3477…D-3486 at the end of the plan.
 
