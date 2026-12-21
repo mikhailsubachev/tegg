@@ -12,6 +12,8 @@ import {
   privacyTree,
   provideNodeModules,
   redFirst,
+  testLint,
+  testLintStaged,
   type CheckResult,
 } from './checks.ts';
 import { duplicateAcIds, l6Problems, milestoneCheck, milestones } from './coverage.ts';
@@ -204,7 +206,7 @@ export function runCommitGate(root: string, cfg: Config): Summary {
   const { results, last } = resultsDirs(root, runId);
   log('verify commit (G0)');
 
-  const checks = [privacyStaged(root)];
+  const checks = [privacyStaged(root), ...(cfg.testLint.length > 0 ? [testLintStaged(root, cfg)] : [])];
   checks.forEach(printCheck);
 
   const staged = git(root, ['diff', '--cached', '--name-only', '-z']).split('\0').filter(Boolean);
@@ -258,7 +260,7 @@ export async function runTreeGate(root: string, cfg: Config, gate: Gate, opts: G
 
   const range = opts.range ? revList(root, opts.range) : defaultRange(root, sha);
   // `flaky` judges the earlier runs only: this run's flaky tests are recorded after its steps (CONTRACT §3.6).
-  const checks: CheckResult[] = [privacyTree(root, sha), fixtureTrailers(root, range), acTestProtection(root, cfg, range), redFirst(root, cfg, range), flakyCheck(root, sha)];
+  const checks: CheckResult[] = [privacyTree(root, sha), fixtureTrailers(root, range), acTestProtection(root, cfg, range), redFirst(root, cfg, range), ...(cfg.testLint.length > 0 ? [testLint(root, cfg, range)] : []), flakyCheck(root, sha)];
   checks.forEach(printCheck);
 
   const steps: StepResult[] = [];
