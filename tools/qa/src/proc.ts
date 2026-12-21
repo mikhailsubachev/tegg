@@ -205,5 +205,7 @@ export function hasTrailer(message: string, re: RegExp): boolean {
 }
 
 export const AC_TEST_CHANGE_TRAILER = /^AC-Test-Change: .+; approved-by: owner$/;
+/** The BRD and the designs stay as they are: no owner approval (D-3496). */
+export const AC_TEST_UNCHANGED_TRAILER = /^AC-Test-Change: (.+); behaviour-unchanged$/;
 export const RED_FIRST_EXEMPT_TRAILER = /^Red-First-Exempt: .+; approved-by: owner$/;
 export const FIXTURE_CHANGE_TRAILER = /^Fixture-Change: .+$/;

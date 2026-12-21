@@ -5,12 +5,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadConfig, type Config, type Gate } from './config.ts';
-import { checkRed, protectedChanges } from './checks.ts';
+import { AC_TEST_TRAILER_FORMS, acTestChangeProblem, checkRed, unapprovedTestChanges } from './checks.ts';
 import { acquireGateLock } from './gate-lock.ts';
 import { writeReport } from './coverage.ts';
 import { clearFlaky, flakyLines } from './flaky.ts';
 import { cargoCacheDir, nightlyWarning, runCommitGate, runTreeGate } from './gates.ts';
-import { AC_TEST_CHANGE_TRAILER, UsageError, git, gitTry, hasTrailer, parseNameStatusZ, repoRoot, treeOf } from './proc.ts';
+import { UsageError, git, gitTry, parseNameStatusZ, repoRoot, treeOf } from './proc.ts';
 import { hasPassed, lastPass } from './shared.ts';
 
 const USAGE = `Usage: ./verify <command> [options]
@@ -104,17 +104,18 @@ function hookCommitMsg(root: string, file: string | undefined): number {
   // A merge commit is judged by its own changes only (CONTRACT §5.0): the files whose staged result also differs
   // from the other parent. What one side brings in unchanged needs no trailer (bug_pr54).
   const mergeHead = path.resolve(root, git(root, ['rev-parse', '--git-path', 'MERGE_HEAD']).trim());
-  if (fs.existsSync(mergeHead)) {
+  const merge = fs.existsSync(mergeHead);
+  if (merge) {
     const other = new Set(parseNameStatusZ(git(root, ['diff', '--cached', '--name-status', '-M', '-z', 'MERGE_HEAD'])).map((x) => x.path));
     changes = changes.filter((x) => other.has(x.path));
   }
-  const files = protectedChanges(cfg, changes);
-  if (files.length === 0) return 0;
-  const msg = fs.readFileSync(path.resolve(file), 'utf8');
-  if (hasTrailer(msg, AC_TEST_CHANGE_TRAILER)) return 0;
+  const problem = acTestChangeProblem(cfg, changes, fs.readFileSync(path.resolve(file), 'utf8'), merge);
+  if (problem === undefined) return 0;
   process.stderr.write(
-    `verify: this commit modifies, deletes or renames existing AC test file(s):\n${files.map((f) => `    ${f}`).join('\n')}\n` +
-      `Changing AC tests needs owner approval: add the trailer "AC-Test-Change: <reason>; approved-by: owner" (TS-I3, D-61).\n`,
+    `verify: this commit modifies, deletes or renames existing AC test file(s):\n${problem.files.map((f) => `    ${f}`).join('\n')}\n` +
+      (problem.kind === 'brd'
+        ? `It also changes docs/Business Requirements.md, so "behaviour-unchanged" is not enough: commit the BRD separately if the test change doesn't depend on it; otherwise it needs "approved-by: owner" (TS-I AC-5, D-3496).\n`
+        : `Add the trailer ${AC_TEST_TRAILER_FORMS}. The owner approves only what changes the BRD or a design (docs/test-strategy.md §6.4, D-3496).\n`),
   );
   return 1;
 }
@@ -249,9 +250,11 @@ function reviewPrep(root: string, base: string): number {
     // no push run yet
   }
   const log = git(root, ['log', '--format=%h %s', `${mergeBase}..HEAD`]);
+  const range = git(root, ['rev-list', '--reverse', `${mergeBase}..HEAD`]).split('\n').filter(Boolean);
+  const testChanges = unapprovedTestChanges(root, loadConfig(root), range);
   fs.writeFileSync(
     path.join(dir, 'context.md'),
-    `# Review context\n\n- Branch: ${branch}\n- Base: ${base} (merge-base ${mergeBase})\n- Head: ${head}\n- Head tree: ${tree}\n- Last ./verify push: ${push}\n- Last-pass tree: ${lastPass(root) || 'none'}\n\n## Commits\n\n${log}`,
+    `# Review context\n\n- Branch: ${branch}\n- Base: ${base} (merge-base ${mergeBase})\n- Head: ${head}\n- Head tree: ${tree}\n- Last ./verify push: ${push}\n- Last-pass tree: ${lastPass(root) || 'none'}\n\n## Commits\n\n${log}\n## AC test changes without owner approval\n\n${testChanges.join('\n') || 'None.'}\n`,
   );
   console.log(`verify: wrote ${path.relative(root, dir)}/diff.patch and context.md`);
   return 0;
