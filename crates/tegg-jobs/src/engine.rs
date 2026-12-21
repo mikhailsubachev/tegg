@@ -403,6 +403,7 @@ impl Jobs {
         let host = self.inner.host.clone().ok_or(JobError::NotImplemented)?;
         let path = nfc(path);
         let convert;
+        let backfill;
         let review: Option<(String, bool)>;
         let ops = {
             let s = lock(&self.inner.state);
@@ -422,6 +423,7 @@ impl Jobs {
                 return Ok(RetryOutcome::Skipped(SkipReason::Changed));
             }
             convert = j.kind == JobKind::VaultConvert;
+            backfill = j.kind == JobKind::ReviewBackfill;
             review = j.review_on.clone();
             // Not in the conversion's backup: a new conversion, with its own, takes it.
             if convert && j.report.as_ref().is_some_and(|r| r.skipped.iter().any(|k| nfc(&k.path) == path && k.reason == SkipReason::Placeholder)) {
@@ -431,7 +433,9 @@ impl Jobs {
                 Vec::new() // found below, for the note as it is now
             } else {
                 let planned = plan.files.iter().find(|f| nfc(&f.path) == path).map(|f| f.ops.clone());
-                planned.or_else(|| review.as_ref().map(|(_, on)| vec![review_op(*on)])).ok_or(JobError::NotFound)?
+                // ms4-jobs §16.3 (D-3479): a file the backfill skipped at planning gets the planner's one op.
+                let backfill_op = || backfill.then(|| vec![TextOp::PutReview { value: "unreviewed".into() }]);
+                planned.or_else(|| review.as_ref().map(|(_, on)| vec![review_op(*on)])).or_else(backfill_op).ok_or(JobError::NotFound)?
             }
         };
         let ops = if convert {
@@ -443,7 +447,14 @@ impl Jobs {
             ops
         };
         // A stub `.<name>.icloud` stands for a path that doesn't exist yet.
-        let stub = || review.as_ref().is_some_and(|(key, _)| host.version(&path).is_none() && host.online_only_of(key).contains(&path));
+        let stub = || {
+            let keys: Vec<String> = match &review {
+                Some((key, _)) => vec![key.clone()],
+                None if backfill => BACKFILL_TYPES.iter().map(|t| t.to_string()).collect(),
+                None => Vec::new(),
+            };
+            host.version(&path).is_none() && keys.iter().any(|key| host.online_only_of(key).contains(&path))
+        };
         if host.is_placeholder(&path) || stub() {
             return Ok(RetryOutcome::Skipped(SkipReason::Placeholder));
         }
@@ -463,6 +474,18 @@ impl Jobs {
             }
             if host.reviews(r#type) != *on {
                 return Ok(RetryOutcome::Skipped(SkipReason::Changed));
+            }
+        }
+        // The backfill's planner again, for the note as it is now: a Quick Note or Daily Note of a type whose review is
+        // on, with valid frontmatter and no valid `review` state; anything else needs no write.
+        if backfill {
+            let attrs = match tegg_format::extract(&bytes, "x").attributes {
+                Some(serde_json::Value::Object(a)) => a,
+                _ => return Ok(RetryOutcome::Unchanged),
+            };
+            let key = tegg_format::type_key(attrs.get("type").and_then(|t| t.as_str()).unwrap_or_default());
+            if !BACKFILL_TYPES.contains(&key.as_str()) || !host.reviews(&key) || deletejobs::review_state(attrs.get("review")).is_some() {
+                return Ok(RetryOutcome::Unchanged);
             }
         }
         let out = match self.inner.transform(&path, &bytes, &ops) {
@@ -715,6 +738,9 @@ impl JobsRef {
 }
 
 /// The one change a `review-switch` makes to an object (FR-TYP-12 AC-5, AC-6).
+/// ms4-jobs §16.3: the types the review backfill covers.
+const BACKFILL_TYPES: [&str; 2] = ["quick-note", "daily-note"];
+
 fn review_op(on: bool) -> TextOp {
     if on {
         TextOp::PutReview { value: "reviewed".into() }
