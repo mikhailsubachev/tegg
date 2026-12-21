@@ -245,7 +245,7 @@ A failing AC test has one of three causes. Decide which from the AC, the BRD and
 | Cause | What to do | Owner |
 | --- | --- | --- |
 | **The app is wrong**: the test checks what the AC says | Fix the app, leave the test | Not asked |
-| **The test is wrong**: timing, a locator, a fixture, the harness, a stale name, or a check the AC doesn't make; or it still expects what an approved decision replaced | Fix the test under `behaviour-unchanged`, name the cause (and the D-xx it follows) in the reason. An AC whose wording contradicts the BRD is corrected in the same way. No D-xx row | Not asked |
+| **The test is wrong**: timing, a locator, a fixture, the harness, a stale name, or a check the AC doesn't make; or it still expects what an approved decision replaced | Fix the test under `behaviour-unchanged`, name the cause (and the D-xx it follows) in the reason. No D-xx row. The AC's own wording is not changed this way: an AC that contradicts the BRD goes to the owner as an AP-n point, as before | Not asked |
 | **The requirement would change**: the fix needs another limit, another behaviour or a dropped check that the BRD or an approved design asks for | Stop and ask. After the answer: the D-xx row, the AC, then the test under `approved-by: owner` | Approves the change of the BRD or design |
 
 - Unsure between the last two: it is a requirement change, ask.
