@@ -164,7 +164,7 @@ test('fr_typ_12_ac16_new_notes_follow_the_switch', async ({ page }) => {
     await saveWithKeys(p);
     const c = await creates(core);
     assert.equal(c.length, 1, `${v}: one capture_create`);
-    assert.equal(/^review: unreviewed {0,2}$/m.test(c[0].text), v === 'true', `capture with review ${v}: ${v === 'true' ? 'review: unreviewed' : 'no review key'}`);
+    assert.equal(/^review: unreviewed {2}$/m.test(c[0].text), v === 'true', `capture with review ${v}: ${v === 'true' ? 'review: unreviewed' : 'no review key'}`);
     await p.close();
   }
   // The ⌘N draft's first write.
@@ -178,7 +178,7 @@ test('fr_typ_12_ac16_new_notes_follow_the_switch', async ({ page }) => {
     await p.keyboard.insertText('text');
     const path = await eventually(async () => (await core.writesTo()).find((x) => x.startsWith('Quick Notes/')), (x) => !!x, 4000);
     assert.ok(path, `${v}: the ⌘N draft is written on its first edit`);
-    assert.equal(/^review: unreviewed {0,2}$/m.test((await fileText(core, path!)) ?? ''), v === 'true', `⌘N with review ${v}`);
+    assert.equal(/^review: unreviewed {2}$/m.test((await fileText(core, path!)) ?? ''), v === 'true', `⌘N with review ${v}`);
     await p.close();
   }
 });
@@ -196,9 +196,9 @@ test('fr_dly_05_ac6_first_write_follows_the_switch', async ({ page }) => {
     texts[v] = (await eventually(() => fileText(core, 'Daily/2026-10-14.md'), (t) => !!t, 4000)) ?? '';
     await p.close();
   }
-  assert.match(texts.true, /^review: unreviewed {0,2}$/m, 'on: review: unreviewed'); // a new header's lines end with two spaces (standard-markdown-writing §2)
+  assert.match(texts.true, /^review: unreviewed {2}$/m, 'on: review: unreviewed'); // a new header's lines end with two spaces (standard-markdown-writing §2)
   assert.equal(masked(texts.locked), masked(texts.true), 'locked reads as on');
-  assert.equal(masked(texts.false), masked(texts.true).replace(/^review: unreviewed {0,2}\n/m, ''), 'off: no review line, every other line the same');
+  assert.equal(masked(texts.false), masked(texts.true).replace(/^review: unreviewed {2}\n/m, ''), 'off: no review line, every other line the same');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-DLY-05 AC-7

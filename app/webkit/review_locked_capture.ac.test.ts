@@ -23,6 +23,6 @@ test('fr_cap_04_ac11_locked_counts_as_on', async ({ page }) => {
   await saveWithKeys(page);
   const c = await creates(core);
   assert.equal(c.length, 1, 'one capture_create');
-  assert.match(c[0].text, /^review: unreviewed {0,2}$/m, 'review: unreviewed (a new header\'s lines end with two spaces, standard-markdown-writing §2)');
+  assert.match(c[0].text, /^review: unreviewed {2}$/m, 'review: unreviewed (a new header\'s lines end with two spaces, standard-markdown-writing §2)');
   assert.ok(!(await core.writesTo()).includes(QN_YML), 'quick-note.yml is not written');
 });

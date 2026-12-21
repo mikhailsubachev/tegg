@@ -68,7 +68,7 @@ const groups = (g: Record<string, Row[]>) => ({ today: g.today.map((r) => r.path
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-1
 
-test('fr_inb_01_ac1_the_fake_core_twin_lists_the_13_members_with_their_instants', async () => {
+test('fr_inb_01_ac1_the_fake_core_twin_lists_the_11_members_with_their_instants', async () => {
   const b = await bucket();
   const got = await rows();
   assert.deepEqual(got.map((r) => r.path), [...ps(...MEMBERS)].sort((x, y) => Buffer.compare(Buffer.from(x), Buffer.from(y))), 'exactly the 11 members (R61 without Q4, Q5; D-3463), in path order');
@@ -94,7 +94,7 @@ test('fr_inb_01_ac1_the_fake_core_twin_lists_the_13_members_with_their_instants'
 });
 
 test('fr_inb_01_ac1_unreviewed_with_a_capital_u', async () => {
-  const b = await bucket();
+  await bucket();
   const got = await rows((f) => {
     f['Pages/Velké U.md'] = '---\nid: 01JB5B0000000000000000R101\ntype: page\ntitle: Velké U\nreview: Unreviewed\ncreated: 2026-10-14T11:00:00+02:00\nmodified: 2026-10-14T11:00:00+02:00\n---\n';
     f['Quick Notes/Velké U.md'] = '---\nid: 01JB5B0000000000000000R102\ntype: quick-note\ntitle: Velké U\nreview: Unreviewed\ncreated: 2026-10-14T11:00:00+02:00\nmodified: 2026-10-14T11:00:00+02:00\n---\n';
@@ -102,7 +102,6 @@ test('fr_inb_01_ac1_unreviewed_with_a_capital_u', async () => {
   const paths = got.map((r) => r.path);
   assert.ok(!paths.includes('Pages/Velké U.md'), 'a Page with review: Unreviewed is not listed');
   assert.ok(!paths.includes('Quick Notes/Velké U.md'), 'nor a Quick Note with it (D-3463: one rule for every type)');
-  void b;
 });
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-2

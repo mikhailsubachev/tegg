@@ -63,8 +63,7 @@ test('fr_inb_01_ac17_membership_is_the_same_for_every_type', async () => {
   }
   assert.equal(member({ path: 'Quick Notes/Holý.md', hasFrontmatter: false, review: 'unreviewed' }), false, 'a file without frontmatter is never a member');
   // `reviewable` drops its Quick/Daily clause (D-591 for every type).
-  if (typeof m.reviewable === 'function') {
-    assert.equal(call('reviewable', () => m.reviewable({ path: 'Quick Notes/Kopie.md', type: 'quick-note', hasFrontmatter: true, review: undefined, typeReview: 'off' })), false, 'a Quick Note without a value while its review is off: no control');
-    assert.equal(call('reviewable', () => m.reviewable({ path: 'Daily/2026-09-01.md', type: 'daily-note', hasFrontmatter: true, review: undefined, typeReview: 'off' })), false, 'a Daily Note likewise');
-  }
+  assert.equal(typeof m.reviewable, 'function', 'the module exports reviewable');
+  assert.equal(call('reviewable', () => m.reviewable({ path: 'Quick Notes/Kopie.md', type: 'quick-note', hasFrontmatter: true, review: undefined, typeReview: 'off' })), false, 'a Quick Note without a value while its review is off: no control');
+  assert.equal(call('reviewable', () => m.reviewable({ path: 'Daily/2026-09-01.md', type: 'daily-note', hasFrontmatter: true, review: undefined, typeReview: 'off' })), false, 'a Daily Note likewise');
 });

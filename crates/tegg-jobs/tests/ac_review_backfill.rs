@@ -1,6 +1,5 @@
-//! PENDING: needs the compile-only stubs of docs/contracts/ms4-jobs.md §16.3, §16.4 (`Core::review_backfill_start_while`,
-//! `Core::review_backfill_done`, `JobKind::ReviewBackfill`) before it can be renamed to `ac_review_backfill.rs` and
-//! committed red. Written by the test author from the ACs and the contract only (D-61).
+//! Written by the test author from the ACs and the contract only (D-61). The mark's phone, placeholder and retry cases
+//! are in crates/tegg-core/tests/ac_review_backfill_mark.rs.
 //!
 //! The one-off backfill of Quick Notes and Daily Notes (L4): docs/acceptance/inbox.md FR-INB-01 AC-19 (backup first,
 //! then only Q4 and Q5, each once, `modified` unchanged; no other file; the Inbox's 13 again), AC-20 (what is written
