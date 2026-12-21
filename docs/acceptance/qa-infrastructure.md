@@ -36,10 +36,12 @@ See [README](README.md) for conventions. The rules referenced here (`TS-xx`) are
 
 ### TS-I Independence controls (D-61)
 
-- **AC-1** A `commit-msg` hook rejects a commit that modifies or deletes an existing AC test file (`*.ac.test.ts`, `tests/ac_*.rs`) unless the message has an `AC-Test-Change: <reason>; approved-by: owner` trailer. Adding new AC test files needs no trailer.
+- **AC-1** A `commit-msg` hook rejects a commit that modifies or deletes an existing AC test file (`*.ac.test.ts`, `tests/ac_*.rs`) unless the message has one of two trailers (D-3496): `AC-Test-Change: <reason>; behaviour-unchanged`, when the BRD and the designs stay as they are, or `AC-Test-Change: <reason>; approved-by: owner`, when the change follows a change of the BRD or a design that the owner approved. The push gate checks the same for every commit in its range. Adding new AC test files needs no trailer.
 - **AC-2** `./verify check-red <commit>` checks out the given commit, runs the AC tests added in it and passes only if they fail with assertion failures (not compile errors or missing fixtures).
 - **AC-3** `.claude/agents/` defines the roles AC author, Test author, QA reviewer and Explorer (test-strategy §6.1); the Test author's and Explorer's instructions forbid reading the implementation under test and the real exports respectively; the QA reviewer has read-only tools.
 - **AC-4** The Rust AC runner (`tools/qa/src/cargo-junit.ts`, D-610) runs all given AC files of one package in a single `cargo test` invocation, attributes libtest's output to each file (falling back to one invocation per file when it cannot), and still writes one JUnit suite per file with the AssertionError rule of CONTRACT §5.2; `--threads N` sets the test threads (default 1) and `--serial <file>` runs that file alone with one thread.
+- **AC-5** A commit that changes an existing AC test file under `behaviour-unchanged` and also changes `docs/Business Requirements.md` is rejected by the `commit-msg` hook and by the push gate: a change of the BRD needs `approved-by: owner`. A merge commit is exempt: resolving clashes in both files, such as decision numbers, changes neither side's decisions (D-3496).
+- **AC-6** `./verify review-prep` lists in `.verify/review/context.md`, under `## AC test changes without owner approval`, every commit of the branch that changes an existing AC test file under `behaviour-unchanged`, with its reason and files, so the QA reviewer can check each one against its AC; `None.` when there are none (D-3496).
 
 ### TS-COV AC coverage report (test-strategy §7)
 

@@ -10,6 +10,7 @@ import { parseJunitDir, type TestCase } from './junit.ts';
 import { gatePortBase } from './port.ts';
 import {
   AC_TEST_CHANGE_TRAILER,
+  AC_TEST_UNCHANGED_TRAILER,
   FIXTURE_CHANGE_TRAILER,
   RED_FIRST_EXEMPT_TRAILER,
   commitChanges,
@@ -22,6 +23,7 @@ import {
   shortSha,
   sq,
   strippedEnv,
+  type Change,
 } from './proc.ts';
 
 export type CheckResult = { id: string; result: 'pass' | 'fail'; messages: string[] };
@@ -91,21 +93,51 @@ export function fixtureTrailers(root: string, range: string[]): CheckResult {
 // ---------------------------------------------------------------------------
 
 /** Existing AC test files that a change list modifies, deletes or renames. */
-export function protectedChanges(cfg: Config, changes: Array<{ status: string; path: string; oldPath?: string }>): string[] {
+export function protectedChanges(cfg: Config, changes: Change[]): string[] {
   return changes
     .filter((c) => c.status === 'M' || c.status === 'D' || c.status === 'R' || c.status === 'T')
     .map((c) => c.oldPath ?? c.path)
     .filter((p) => isAcTestFile(cfg, p));
 }
 
+const BRD_FILE = 'docs/Business Requirements.md';
+export const AC_TEST_TRAILER_FORMS = '"AC-Test-Change: <reason>; behaviour-unchanged" or "AC-Test-Change: <reason>; approved-by: owner"';
+
+/**
+ * What is wrong with a commit's AC test changes (CONTRACT §4.3): no trailer, or `behaviour-unchanged` on a commit that
+ * also changes the BRD. Merges are exempt from the BRD rule, as their clashes can't be split over two commits.
+ */
+export function acTestChangeProblem(cfg: Config, changes: Change[], message: string, merge: boolean): { kind: 'trailer' | 'brd'; files: string[] } | undefined {
+  const files = protectedChanges(cfg, changes);
+  if (files.length === 0 || hasTrailer(message, AC_TEST_CHANGE_TRAILER)) return undefined;
+  if (!hasTrailer(message, AC_TEST_UNCHANGED_TRAILER)) return { kind: 'trailer', files };
+  if (!merge && changes.some((c) => c.path === BRD_FILE || c.oldPath === BRD_FILE)) return { kind: 'brd', files };
+  return undefined;
+}
+
 export function acTestProtection(root: string, cfg: Config, range: string[]): CheckResult {
   const messages: string[] = [];
   for (const sha of range) {
-    const files = protectedChanges(cfg, commitChanges(root, sha, true));
-    if (files.length === 0 || hasTrailer(commitMessage(root, sha), AC_TEST_CHANGE_TRAILER)) continue;
-    for (const f of files) messages.push(`${shortSha(sha)} modifies AC test ${f} without "AC-Test-Change: <reason>; approved-by: owner"`);
+    const problem = acTestChangeProblem(cfg, commitChanges(root, sha, true), commitMessage(root, sha), parentsOf(root, sha).length > 1);
+    if (problem === undefined) continue;
+    if (problem.kind === 'brd') messages.push(`${shortSha(sha)} changes ${BRD_FILE} with an AC test under "behaviour-unchanged"; a change of the BRD needs "approved-by: owner" (D-3496)`);
+    else for (const f of problem.files) messages.push(`${shortSha(sha)} modifies AC test ${f} without ${AC_TEST_TRAILER_FORMS}`);
   }
   return check('ac-test-protection', messages);
+}
+
+/** The branch's AC test changes made without owner approval, one line per commit (TS-I AC-6, CONTRACT §11). */
+export function unapprovedTestChanges(root: string, cfg: Config, range: string[]): string[] {
+  const lines: string[] = [];
+  for (const sha of range) {
+    const message = commitMessage(root, sha);
+    if (hasTrailer(message, AC_TEST_CHANGE_TRAILER) || !hasTrailer(message, AC_TEST_UNCHANGED_TRAILER)) continue;
+    const files = protectedChanges(cfg, commitChanges(root, sha, true));
+    if (files.length === 0) continue;
+    const reasons = message.split('\n').flatMap((l) => AC_TEST_UNCHANGED_TRAILER.exec(l.trimEnd())?.[1] ?? []);
+    lines.push(`- ${shortSha(sha)} ${reasons.join('; ')}: ${files.join(', ')}`);
+  }
+  return lines;
 }
 
 // ---------------------------------------------------------------------------

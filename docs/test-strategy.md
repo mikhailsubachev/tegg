@@ -209,7 +209,7 @@ Defined as Claude Code subagents in `.claude/agents/`. Each runs in its **own co
 | --------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | --------------------------------------------------------- |
 | **AC author**   | BRD, existing ACs, §15 findings, fixtures                                                    | `docs/acceptance/*.md` drafts, fixture drafts, AP-n points for the owner | Decides gaps itself; any decision goes to the owner (CLAUDE.md) |
 | **Test author** | Approved ACs, public interfaces (type signatures, command contracts, ADRs), fixtures         | AC tests (`*.ac.test.ts`, `tests/ac_*.rs`), fixtures                   | Reads implementation code of the feature under test        |
-| **Implementer** (main session) | Everything                                                                   | Production code, unit tests                                            | Changes existing AC tests without owner approval (TS-I3)  |
+| **Implementer** (main session) | Everything                                                                   | Production code, unit tests                                            | Changes the BRD or a design without the owner; loosens a test to make it pass (TS-I3, §6.4) |
 | **QA reviewer** | Diff, BRD, ACs, this strategy, non-negotiable rules                                           | Review report (`qa/reviews/<branch>.md`), findings                     | Edits code; it is read-only                               |
 | **Explorer**    | Charters, generated vaults                                                                    | Session reports, bug issues                                            | Uses real exports or the owner's vault                    |
 
@@ -232,11 +232,25 @@ Defined as Claude Code subagents in `.claude/agents/`. Each runs in its **own co
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | TS-I1 | **Red first.** AC tests are committed before the implementation and must fail at that commit. `./verify check-red <commit>` checks it.                                                                         |
 | TS-I2 | **Separate context.** The Test author doesn't see the implementation, so tests describe required behaviour, not the code's behaviour.                                                                          |
-| TS-I3 | **Protected AC tests.** A commit that *modifies or deletes* an existing AC test file needs a commit trailer `AC-Test-Change: <reason>; approved-by: owner`. A `commit-msg` hook enforces it; the QA reviewer flags it. |
+| TS-I3 | **Protected AC tests.** A commit that *modifies or deletes* an existing AC test file needs a commit trailer (D-3496). `AC-Test-Change: <reason>; behaviour-unchanged` when the BRD and the designs stay as they are: no owner approval, no decision row. `AC-Test-Change: <reason>; approved-by: owner` when the test follows a change of the BRD or a design; the owner approves that change, not the test. A `commit-msg` hook and the push gate enforce it; the QA reviewer checks every `behaviour-unchanged` commit (§6.4). |
 | TS-I4 | **Mutation testing** (Stryker for TS, `cargo-mutants` for Rust) on T1/T2 modules catches tests that pass whatever the code does. Thresholds in §11 (D-61).                                         |
 | TS-I5 | **No weak assertions.** The reviewer flags snapshot-only tests for T1 logic, `expect(...).toBeTruthy()` on results, skipped/`only` tests, and broadened tolerances.                                               |
 | TS-I6 | **Coverage by AC, not by line.** Line coverage is reported but not a gate; the gate is "every AC of the milestone has a passing test" (§7).                                                                     |
 | TS-I7 | **Every slice ships its real-app tests** (D-382). The red AC tests of a slice include an `app/e2e/` (L6) test for every AC whose layer marker names L6; `./verify push` fails `l6-coverage` when such an AC is tested only at lower layers (TS-COV AC-6). |
+
+### 6.4 Changing an existing AC test (D-3496)
+
+A failing AC test has one of three causes. Decide which from the AC, the BRD and the design, not from what the app does:
+
+| Cause | What to do | Owner |
+| --- | --- | --- |
+| **The app is wrong**: the test checks what the AC says | Fix the app, leave the test | Not asked |
+| **The test is wrong**: timing, a locator, a fixture, the harness, a stale name, or a check the AC doesn't make; or it still expects what an approved decision replaced | Fix the test under `behaviour-unchanged`, name the cause (and the D-xx it follows) in the reason. No D-xx row. The AC's own wording is not changed this way: an AC that contradicts the BRD goes to the owner as an AP-n point, as before | Not asked |
+| **The requirement would change**: the fix needs another limit, another behaviour or a dropped check that the BRD or an approved design asks for | Stop and ask. After the answer: the D-xx row, the AC, then the test under `approved-by: owner` | Approves the change of the BRD or design |
+
+- Unsure between the last two: it is a requirement change, ask.
+- A fix must keep every check the AC names. A longer wait for a state is fine; a wider tolerance on a value or limit that the AC states is a requirement change.
+- Tell the owner about the fixes in the merge or release note, as a count and one line per cause, not as a question.
 
 ---
 

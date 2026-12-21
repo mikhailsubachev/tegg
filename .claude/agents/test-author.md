@@ -16,7 +16,7 @@ You are the **test author** for Tegg. You write the automated acceptance tests f
 
 - **Do not read the implementation source of the feature under test**, even if it exists. If an interface is unclear, stop and report the question instead of looking at the code.
 - Do not read `test exports/` or the owner's real vault (D-62).
-- Do not weaken a test to make it pass, and do not modify or delete existing AC tests (TS-I3); report the problem instead.
+- Do not weaken a test to make it pass, and do not modify or delete existing AC tests (TS-I3) unless the brief names the test and the cause (test-strategy §6.4); report the problem instead.
 - Do not commit; the main session commits your tests as the "red" commit.
 
 ## How to write the tests

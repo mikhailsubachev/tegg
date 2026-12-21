@@ -241,7 +241,12 @@ Exit 0 if every line was skipped or passed, else 1; a bad `VERIFY_LANES` exits 2
 
 ### 4.3 `verify hook commit-msg <message file>` (TS-I AC-1)
 
-Looks at the **staged** changes (`git diff --cached --name-status -M`); during a merge (`MERGE_HEAD` exists) only the files whose staged result also differs from `MERGE_HEAD` count, i.e. the merge's own changes (§5.0). If any **existing** AC test file (§2 `acTestPatterns`) is modified, deleted or renamed, the commit message must contain a line matching `^AC-Test-Change: .+; approved-by: owner$`; otherwise exit 1 with a message naming the file(s). Adding new AC test files needs no trailer. Exit 0 otherwise.
+Looks at the **staged** changes (`git diff --cached --name-status -M`); during a merge (`MERGE_HEAD` exists) only the files whose staged result also differs from `MERGE_HEAD` count, i.e. the merge's own changes (§5.0). If any **existing** AC test file (§2 `acTestPatterns`) is modified, deleted or renamed, the commit message must contain one of these lines, otherwise exit 1 with a message naming the file(s) and both forms (D-3496):
+
+- `^AC-Test-Change: .+; behaviour-unchanged$`: the BRD and the designs stay as they are. No owner approval. If the same changes also touch `docs/Business Requirements.md` (added, modified, deleted or renamed), exit 1 with a message naming that file: this form is then not enough (TS-I AC-5). This BRD rule doesn't apply to merge commits (`MERGE_HEAD` exists here, more than one parent in §5.1): resolving clashes in both files changes neither side's decisions.
+- `^AC-Test-Change: .+; approved-by: owner$`: the change follows a change of the BRD or a design that the owner approved. If a message has both lines, this one decides.
+
+Adding new AC test files needs no trailer. Exit 0 otherwise.
 
 ### 4.4 Claude Code hook: `verify hook claude-pre-tool` (TS-HOOKS AC-2)
 
@@ -262,7 +267,7 @@ For a commit with more than one parent, the per-commit checks (§5.1, §5.2, §7
 
 ### 5.1 AC test protection (push gate)
 
-For every commit in the range: if it modifies, deletes or renames an existing AC test file, its message must contain the `AC-Test-Change: …; approved-by: owner` line (§4.3). Otherwise the `ac-test-protection` check fails, naming the commit and file.
+For every commit in the range: if it modifies, deletes or renames an existing AC test file, its message must contain one of the two `AC-Test-Change:` lines, with the same rule for `docs/Business Requirements.md` (§4.3). Otherwise the `ac-test-protection` check fails, naming the commit and file (for the BRD rule, the commit and `docs/Business Requirements.md`).
 
 ### 5.2 `verify check-red <commit>` (TS-I AC-2)
 
@@ -382,7 +387,7 @@ The report (exit 0 always) contains, in this order:
 
 ## 11. Other commands
 
-- `verify review-prep [--base <rev>]`: writes `.verify/review/diff.patch` (diff of `HEAD` against the merge-base with `<rev>`, default `main`) and `.verify/review/context.md` (branch, base, head sha, head tree hash, last push result and whether its tree matches) for the QA reviewer.
+- `verify review-prep [--base <rev>]`: writes `.verify/review/diff.patch` (diff of `HEAD` against the merge-base with `<rev>`, default `main`) and `.verify/review/context.md` (branch, base, head sha, head tree hash, last push result and whether its tree matches) for the QA reviewer. `context.md` ends with a section `## AC test changes without owner approval` (TS-I AC-6): one line `- <short sha> <reason>: <file>, <file>` per commit in `<merge-base>..HEAD` whose own changes (§5.0) touch an existing AC test file under `behaviour-unchanged` (and not `approved-by: owner`), or the line `None.`; `<reason>` is the text between `AC-Test-Change: ` and `; behaviour-unchanged`. Commits are listed oldest first; a renamed file is shown by its old path.
 - `verify merge [--base <rev>] [--lanes 1] [--all]` (D-612): the pre-merge flow. `<rev>` defaults to `origin/main` if that ref exists, else `main`. If a remote `origin` exists, `git fetch origin` runs first (a failed fetch is a warning on stderr, not an error). If `<rev>` is not an ancestor of `HEAD`, it exits **1** without running a gate, with a message on stderr containing `merge <rev> first`. Otherwise it runs the push gate on `HEAD` exactly as `verify push` does (default range, lanes, memo, `.verify/last-pass` recorded on success), then `review-prep --base <rev>`, and prints a last line `verify merge: READY (tree <tree hash>)` when the gate passed or `verify merge: NOT READY` when it failed. Exit code: the gate's (0 or 1).
 - `verify help`: usage. Unknown commands exit 2.
 
@@ -393,6 +398,7 @@ Found by the QA review of the first version and deliberately not addressed now. 
 - **Claude hook matching:** `git -C <dir> push`, `git -c … push` and other global options aren't detected; `--no-verify` or a `core.hooksPath` override placed after other arguments isn't caught by the deny rules; `git push` inside quoted text (a commit message, a `grep`) is blocked when last-pass is stale.
 - **Faked pre-push input:** running `./verify hook pre-push` by hand with a made-up stdin line (`<ref> <head> <ref> <head~1>`) checks a narrowed range and still records last-pass, a smaller version of the `--range` route closed in §3.2.
 - **Test helpers aren't protected:** shared helpers such as `tools/qa/test/helpers.ts` can be changed without an `AC-Test-Change:` trailer. The QA reviewer checks such changes (TS-I3).
+- **Merges and the BRD rule (§4.3, D-3496):** a merge commit that adds a new decision to the BRD by hand also passes under `behaviour-unchanged`. The QA reviewer checks merges listed in `context.md` for that.
 - **Step timeouts are opt-in (§3.2.4):** a hanging step without `timeout` hangs its gate, including the nightly run.
 - **Partial runs (§3.2.5):** nothing checks that a step's test files are independent; a helper or fixture that matches `testFiles` by mistake would be treated as a test file. After a partial run the step's JUnit report holds only the files that ran, so `verify coverage` shows the other ACs of that step as not run until the next full run (nightly or `push --all`).
 - **Partial runs and unattributed failures (§3.2.5):** if a failed run names a failing file and also has a failure its report ties to no test file, only the named file is pending; the other failure is seen again at the next full run.
