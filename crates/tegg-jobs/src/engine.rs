@@ -403,6 +403,7 @@ impl Jobs {
         let host = self.inner.host.clone().ok_or(JobError::NotImplemented)?;
         let path = nfc(path);
         let convert;
+        let backfill;
         let review: Option<(String, bool)>;
         let ops = {
             let s = lock(&self.inner.state);
@@ -422,6 +423,7 @@ impl Jobs {
                 return Ok(RetryOutcome::Skipped(SkipReason::Changed));
             }
             convert = j.kind == JobKind::VaultConvert;
+            backfill = j.kind == JobKind::ReviewBackfill;
             review = j.review_on.clone();
             // Not in the conversion's backup: a new conversion, with its own, takes it.
             if convert && j.report.as_ref().is_some_and(|r| r.skipped.iter().any(|k| nfc(&k.path) == path && k.reason == SkipReason::Placeholder)) {
@@ -431,7 +433,9 @@ impl Jobs {
                 Vec::new() // found below, for the note as it is now
             } else {
                 let planned = plan.files.iter().find(|f| nfc(&f.path) == path).map(|f| f.ops.clone());
-                planned.or_else(|| review.as_ref().map(|(_, on)| vec![review_op(*on)])).ok_or(JobError::NotFound)?
+                // ms4-jobs §16.3 (D-3479): a file the backfill skipped at planning gets the planner's one op.
+                let backfill_op = || backfill.then(|| vec![TextOp::PutReview { value: "unreviewed".into() }]);
+                planned.or_else(|| review.as_ref().map(|(_, on)| vec![review_op(*on)])).or_else(backfill_op).ok_or(JobError::NotFound)?
             }
         };
         let ops = if convert {
@@ -443,7 +447,14 @@ impl Jobs {
             ops
         };
         // A stub `.<name>.icloud` stands for a path that doesn't exist yet.
-        let stub = || review.as_ref().is_some_and(|(key, _)| host.version(&path).is_none() && host.online_only_of(key).contains(&path));
+        let stub = || {
+            let keys: Vec<String> = match &review {
+                Some((key, _)) => vec![key.clone()],
+                None if backfill => BACKFILL_TYPES.iter().map(|t| t.to_string()).collect(),
+                None => Vec::new(),
+            };
+            host.version(&path).is_none() && keys.iter().any(|key| host.online_only_of(key).contains(&path))
+        };
         if host.is_placeholder(&path) || stub() {
             return Ok(RetryOutcome::Skipped(SkipReason::Placeholder));
         }
@@ -463,6 +474,18 @@ impl Jobs {
             }
             if host.reviews(r#type) != *on {
                 return Ok(RetryOutcome::Skipped(SkipReason::Changed));
+            }
+        }
+        // The backfill's planner again, for the note as it is now: a Quick Note or Daily Note of a type whose review is
+        // on, with valid frontmatter and no valid `review` state; anything else needs no write.
+        if backfill {
+            let attrs = match tegg_format::extract(&bytes, "x").attributes {
+                Some(serde_json::Value::Object(a)) => a,
+                _ => return Ok(RetryOutcome::Unchanged),
+            };
+            let key = tegg_format::type_key(attrs.get("type").and_then(|t| t.as_str()).unwrap_or_default());
+            if !BACKFILL_TYPES.contains(&key.as_str()) || !host.reviews(&key) || deletejobs::review_state(attrs.get("review")).is_some() {
+                return Ok(RetryOutcome::Unchanged);
             }
         }
         let out = match self.inner.transform(&path, &bytes, &ops) {
@@ -612,6 +635,7 @@ fn enqueue_in(inner: &Arc<Inner>, op: JobOp, from_title: Option<String>) -> Resu
                 JobKind::QueryRename
             }
             JobOp::Convert => JobKind::VaultConvert,
+            JobOp::ReviewBackfill => JobKind::ReviewBackfill,
             _ => return Err(JobError::NotImplemented),
         };
         push_job(inner, kind, Work::Op(op, from_title))
@@ -714,6 +738,9 @@ impl JobsRef {
 }
 
 /// The one change a `review-switch` makes to an object (FR-TYP-12 AC-5, AC-6).
+/// ms4-jobs §16.3: the types the review backfill covers.
+const BACKFILL_TYPES: [&str; 2] = ["quick-note", "daily-note"];
+
 fn review_op(on: bool) -> TextOp {
     if on {
         TextOp::PutReview { value: "reviewed".into() }
@@ -927,6 +954,10 @@ impl Inner {
         // standard-markdown-writing §5: a finished or cancelled conversion answers the question about this vault.
         if op == JobOp::Convert && matches!(phase, Phase::Done | Phase::Cancelled) {
             self.host().convert_answered();
+        }
+        // ms4-jobs §16.4 (D-3479): the backfill's done mark, only for a run with nothing skipped (set before the report).
+        if op == JobOp::ReviewBackfill && phase == Phase::Done && run.skipped.is_empty() {
+            self.host().review_backfill_done();
         }
         // D-812: notes a folder move put back stay where they are at later tidy runs (written before the report is out).
         if let (Phase::Done, JobOp::Undo { job }) = (phase, &op) {
@@ -1159,6 +1190,7 @@ impl Inner {
             JobOp::TypeDelete { r#type } => self.plan_type_delete(id, r#type),
             JobOp::QueryRename { name, title } => self.plan_query_rename(id, run, name, title)?,
             JobOp::Convert => self.plan_convert(id, run)?,
+            JobOp::ReviewBackfill => self.plan_review_backfill(id, run),
             _ => return Err("NotImplemented".into()),
         };
         let mut plan = plan;
@@ -1212,7 +1244,7 @@ impl Inner {
             JobOp::TypeMove { paths, bulk, .. } => paths.len() > 1 || *bulk,
             JobOp::FolderMove { .. } => !plan.renames.is_empty(),
             // §14.9.2: a property no object has a value of changes only the type file, without a zip.
-            JobOp::ValueRemove { .. } | JobOp::ReviewSwitch { .. } | JobOp::Convert => !plan.files.is_empty(),
+            JobOp::ValueRemove { .. } | JobOp::ReviewSwitch { .. } | JobOp::Convert | JobOp::ReviewBackfill => !plan.files.is_empty(),
             _ => true,
         };
         let bulk_move = matches!(op, JobOp::TypeMove { paths, bulk, .. } if paths.len() > 1 || *bulk);
@@ -1262,6 +1294,7 @@ impl Inner {
             JobOp::ReviewSwitch { r#type, on } if !self.write_review_switch(run, &plan, r#type, *on)? => return Ok(Phase::Cancelled),
             JobOp::TypeDelete { r#type } if !self.write_type_delete(run, &plan, r#type)? => return Ok(Phase::Cancelled),
             JobOp::Convert if !self.write_convert(run, &plan) => return Ok(Phase::Cancelled),
+            JobOp::ReviewBackfill => self.write_review_backfill(run, &plan),
             JobOp::QueryRename { .. } => self.write_query_rename(run, &plan)?,
             _ => {}
         }

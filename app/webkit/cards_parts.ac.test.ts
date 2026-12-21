@@ -41,7 +41,8 @@ async function openBoard(page: import('@playwright/test').Page, name: string, va
 // ------------------------------------------------------------------------------------------------ FR-TYP-11 AC-7
 
 test('fr_typ_11_ac7_the_parts_of_a_card', async ({ page }) => {
-  await startCards(page, { vault: cardsVault((f) => sevenTypes(f)), route: queryRoute(SEVEN) });
+  // D-3463: only `review: unreviewed` is Unreviewed, so Nápad (no value in the fixture) is given one.
+  await startCards(page, { vault: cardsVault((f) => { sevenTypes(f); f[nfc(P.napad)] = swap(f[nfc(P.napad)], 'title: Nápad na výlet\n', 'title: Nápad na výlet\nreview: unreviewed\n'); }), route: queryRoute(SEVEN) });
   const b = await must(board(page), 'the seven-type board', 8000);
   const bad: string[] = [];
   for (const r of R218) {

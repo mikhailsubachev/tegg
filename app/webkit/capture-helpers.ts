@@ -33,7 +33,8 @@ export const CARD: Record<string, string> = {
   Q6: 'Quick Note: Žluťoučký kůň', Q7: 'Quick Note: Bez offsetu', Q8: 'Quick Note: Bez data', D1: 'Daily Note: 2026-10-13',
   D3: 'Daily Note: 2026-10-07', N1: 'Nápad: Aplikace na čaj', P1: 'Page: Zachycená stránka', T1: 'Task: Zavolat instalatérovi', S1: 'Schůzka: Porada týmu',
 };
-export const MEMBERS: IKey[] = ['Q1', 'Q2', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'D1', 'D3', 'N1', 'P1', 'T1', 'S1'];
+// D-3463: one Inbox rule, `review: unreviewed` only (Q4 without a value and Q5 `maybe` are no longer members).
+export const MEMBERS: IKey[] = ['Q1', 'Q2', 'Q6', 'Q7', 'Q8', 'D1', 'D3', 'N1', 'P1', 'T1', 'S1'];
 export const ip = (...k: IKey[]) => k.map((x) => nfc(I[x]));
 export const titleOf = (p: string) => nfc(p.split('/').pop()!.replace(/\.md$/, ''));
 
@@ -44,6 +45,12 @@ export function inboxVault(edit?: (files: Record<string, string>) => void): Fake
   edit?.(v.files);
   return v;
 }
+/** D-3463: only `review: unreviewed` is a member; here Q4 (no value) and Q5 (`maybe`) are given it, so the Inbox has the
+ *  13 items of the phone's ACs (android-phone.md FR-INB-01 AC-14). */
+export const inboxVault13 = (): FakeVault => inboxVault((f) => {
+  f[nfc(I.Q4)] = swap(f[nfc(I.Q4)], 'title: Bez stavu\n', 'title: Bez stavu\nreview: unreviewed\n');
+  f[nfc(I.Q5)] = swap(f[nfc(I.Q5)], 'review: maybe', 'review: unreviewed');
+});
 export const original = (path: string) => inboxVault().files[nfc(path)];
 export function swap(text: string | undefined, from: string, to: string): string {
   assert.ok(text !== undefined && text.includes(from), `fixture text contains ${JSON.stringify(from)}`);

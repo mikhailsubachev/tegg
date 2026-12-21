@@ -374,7 +374,6 @@ pub(crate) async fn capture_context(state: State<'_, AppState>) -> Result<Captur
             let review = match t.def.review {
                 tegg_schema::Review::Off => "off",
                 tegg_schema::Review::On => "on",
-                tegg_schema::Review::Locked => "locked",
             };
             CaptureTypeDto {
                 key: t.key.clone(),

@@ -1,8 +1,8 @@
 // Fake core twin of the 5B Inbox query (docs/contracts/ms5-capture.md §7.1, §11.2; docs/acceptance/inbox.md R61,
 // D-554): `inbox_list` and `inbox_count` over the in-memory files, in Node with the real @tegg/doc. Test code, not
 // product code; used by the L5 fake core and the L1/L2 tests. Membership: an object outside `_templates/` and `.trash/`
-// with frontmatter whose `review` is exactly `unreviewed` (a string after NFC and trimming), whatever its type; or a
-// Quick Note / Daily Note (type matched by D-239) whose `review` is missing or anything but `reviewed`. Rows are in NFC
+// with frontmatter whose `review` is exactly `unreviewed` (a string after NFC and trimming), whatever its type
+// (ms5-capture §18.1, D-3463). Rows are in NFC
 // path order and carry raw values (the UI computes instants and groups, §7.2). `apply` runs `@tegg/doc`
 // `applyInboxChange` for the fake's `inbox_bulk` job.
 import { excerpt } from './fake-tasks';
@@ -38,7 +38,7 @@ export async function inboxList(files: Files, readOnly: string[] = [], vers: Rec
     const data = (parsed.frontmatter.data ?? {}) as Record<string, unknown>;
     const type = d.typeMatch('type' in data ? data.type : undefined).key as string;
     const review = typeof data.review === 'string' ? nfc(data.review).trim() : null;
-    const member = review === 'unreviewed' || ((type === 'quick-note' || type === 'daily-note') && review !== 'reviewed');
+    const member = review === 'unreviewed'; // ms5-capture §18.1 (D-3463): the same rule for every type
     if (!member) continue;
     const stem = path.split('/').pop()!.replace(/\.md$/, '');
     const seen = new Set<string>();

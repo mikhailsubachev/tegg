@@ -449,12 +449,12 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
             <h2 id="ts-review-h">{t('ts.review')}</h2>
             <div className="ts-field row">
               <button data-command="typeSettings.button4" type="button" role="switch" aria-label={t('ts.review')} aria-checked={type.review !== 'off'}
-                aria-disabled={ro || type.review === 'locked' || undefined} aria-description={type.review === 'locked' ? t('ts.reviewLocked') : undefined}
+                aria-disabled={ro || undefined}
                 className={`switch ${type.review !== 'off' ? 'on' : ''}`}
-                onClick={() => { if (!ro && type.review !== 'locked') setSwitching(type.review === 'off'); }}>
+                onClick={() => { if (!ro) setSwitching(type.review === 'off'); }}>
                 <span className="switch-knob" aria-hidden="true" />
               </button>
-              <span className="hint">{type.review === 'locked' ? t('ts.reviewLocked') : t('ts.reviewHelp')}</span>
+              <span className="hint">{t('ts.reviewHelp')}</span>
             </div>
             {switching !== null && <ReviewSwitchDialog type={type} on={switching} onClose={() => setSwitching(null)} onEmpty={() => void w.send([{ op: 'review', on: switching }], t('ts.review'), 'review')} />}
           </section>

@@ -67,6 +67,9 @@ pub struct QueryDefDto {
     /// as null.
     #[serde(default)]
     pub group_per: Option<String>,
+    /// Part seven §63 (D-3457): `groupBy` is the type key of `{ linked: <key> }`. Missing reads as false.
+    #[serde(default)]
+    pub group_linked: bool,
 }
 
 /// Slice Q2-T (v1-views §27.2, R201).
@@ -223,6 +226,8 @@ pub struct UsageRunDto {
     pub widths: Vec<(String, u32)>,
     /// Part five §49.2: the effective `group_per`.
     pub group_per: Option<String>,
+    /// Part seven §63: the effective grouping is linked (`groupBy` = the type key).
+    pub group_linked: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -373,6 +378,7 @@ pub(crate) fn def_dto(d: QueryDef) -> QueryDefDto {
         done_lane: d.done_lane.map(|x| DoneLaneDto { within_days: x.within_days, folded: x.folded }),
         group_none: d.group_none,
         group_per: d.group_per.map(|p| p.word().to_string()),
+        group_linked: d.group_linked,
     }
 }
 
@@ -405,6 +411,8 @@ pub(crate) fn def_from(d: QueryDefDto) -> Result<QueryDef, IpcError> {
             _ => View::List,
         },
         group_none: d.group_none && d.group_by.is_none(),
+        // Part seven §63: `groupLinked` with `groupBy`; never with a period.
+        group_linked: d.group_linked && !d.group_period && d.group_by.is_some(),
         group_by: d.group_by,
         lanes: if matches!(d.lanes.as_str(), "rows" | "horizontal") { Lanes::Rows } else { Lanes::Columns },
         lane_order: d.lane_order,
@@ -412,7 +420,7 @@ pub(crate) fn def_from(d: QueryDefDto) -> Result<QueryDef, IpcError> {
         // v1-views §24.3: `groupPeriod` with `groupBy`; a null `doneLane` removes the key when the file has one.
         group_period: d.group_period,
         done_lane: d.done_lane.map(|x| DoneLane { within_days: x.within_days, folded: x.folded }),
-        group_per: if d.group_period { None } else { d.group_per.as_deref().and_then(tegg_core::queries_q::GroupPer::from_word) },
+        group_per: if d.group_period || d.group_linked { None } else { d.group_per.as_deref().and_then(tegg_core::queries_q::GroupPer::from_word) },
     })
 }
 
@@ -453,6 +461,8 @@ pub(crate) fn usage_group_json(g: tegg_schema::UsageGroupBy) -> serde_json::Valu
         tegg_schema::UsageGroupBy::Key(k) => serde_json::json!({ "none": false, "key": k, "period": false }),
         tegg_schema::UsageGroupBy::Period(k) => serde_json::json!({ "none": false, "key": k, "period": true }),
         tegg_schema::UsageGroupBy::Per(k, p) => serde_json::json!({ "none": false, "key": k, "period": false, "per": p.word() }),
+        // Part seven §63 (D-3457).
+        tegg_schema::UsageGroupBy::Linked(k) => serde_json::json!({ "none": false, "key": k, "period": false, "linked": true }),
     }
 }
 pub(crate) fn usage_view_from(v: &str) -> Result<tegg_schema::UsageView, IpcError> {
@@ -476,6 +486,10 @@ pub(crate) fn usage_group_from(g: &serde_json::Value) -> Result<tegg_schema::Usa
         return Ok(tegg_schema::UsageGroupBy::None);
     }
     let Some(key) = g.get("key").and_then(serde_json::Value::as_str) else { return Err(err("Io", "a grouping without a key".to_string())) };
+    // Part seven §63: `linked: true` names a linked type.
+    if g.get("linked").and_then(serde_json::Value::as_bool) == Some(true) {
+        return Ok(tegg_schema::UsageGroupBy::Linked(key.into()));
+    }
     if g.get("period").and_then(serde_json::Value::as_bool) == Some(true) {
         return Ok(tegg_schema::UsageGroupBy::Period(key.into()));
     }
@@ -497,6 +511,7 @@ fn lane_dto(l: Lane) -> LaneDto {
         LaneKind::Period => "period",
         LaneKind::Done => "done",
         LaneKind::Date => "date",
+        LaneKind::Linked => "linked",
     };
     LaneDto {
         id: l.id,
@@ -526,6 +541,7 @@ fn grouping_dto(g: Grouping) -> GroupingDto {
         GroupKind::Relation { multiple } => ("relation", multiple, false, None),
         GroupKind::Period { date_time } => ("period", false, date_time, None),
         GroupKind::Date { per, date_time } => ("date", false, date_time, Some(per.word().to_string())),
+        GroupKind::Linked => ("linked", false, false, None),
     };
     GroupingDto { key: g.key, kind: kind.into(), multiple, name: g.name, lanes: g.lanes.into_iter().map(lane_dto).collect(), date_time, per }
 }
@@ -672,6 +688,7 @@ fn usage_run_dto(u: UsageRun) -> UsageRunDto {
         lane_order: u.lane_order,
         widths: u.widths,
         group_per: u.group_per.map(|p| p.word().to_string()),
+        group_linked: u.group_linked,
     }
 }
 

@@ -210,7 +210,7 @@ pub struct ConflictDto {
 pub struct IpcError {
     /// `Conflict`, `Gone`, `NotFound`, `NameTaken`, `NotUtf8`, `Io`, `NoVault`, `NotEmpty`, `NotATeggVault`, `Unsupported`;
     /// android-edit §2.3 (D-2512; Android only): `ReadOnlyName`, a write to a file stored under an NFD name;
-    /// 3D (ms3-shell §14.3): `Rule`, `NewerVersion`, `InvalidType`, `BuiltInChanged`, `ReviewLocked`, `SystemType`,
+    /// 3D (ms3-shell §14.3): `Rule`, `NewerVersion`, `InvalidType`, `BuiltInChanged`, `SystemType`,
     /// `HasObjects`, `UnknownType`.
     pub kind: String,
     pub message: String,
@@ -303,7 +303,7 @@ pub struct TypeDto {
     pub error: Option<TypeFileErrorDto>,
     pub declared_version: Option<i64>,
     pub description: Option<String>,
-    /// `off`, `on` or `locked`.
+    /// `off` or `on` (D-3462: `review: locked` reads as `on`).
     pub review: String,
     pub preview: Vec<String>,
     pub preview_ignored: Vec<String>,
@@ -361,7 +361,7 @@ pub struct ViewItemDto {
     pub view: Option<String>,
     pub view_broken: bool,
     /// Slice Q3: the item's own grouping (`group_by`); null when absent or broken.
-    #[ts(type = "{ none: true } | { none: false; key: string; period: boolean } | null")]
+    #[ts(type = "{ none: true } | { none: false; key: string; period: boolean; per?: \"day\" | \"week\" | \"month\" | \"year\" | null; linked?: boolean } | null")]
     pub group: Option<serde_json::Value>,
     pub group_broken: bool,
     /// Slice Q3: `vertical` / `horizontal` read as `columns` / `rows`.
@@ -530,7 +530,7 @@ pub enum TypeOpDto {
     /// Slice Q3: a tab's own grouping (`TypeOp::SetViewGroup`); null removes `group_by`, `lanes` and `lane_order`.
     ViewGroup {
         name: String,
-        #[ts(type = "{ none: true } | { none: false; key: string; period: boolean } | null")]
+        #[ts(type = "{ none: true } | { none: false; key: string; period: boolean; per?: \"day\" | \"week\" | \"month\" | \"year\" | null; linked?: boolean } | null")]
         group: Option<serde_json::Value>,
     },
     /// Slice Q3: a tab's own `lanes` (`TypeOp::SetViewLanes`); null removes it.
@@ -784,6 +784,10 @@ pub struct AllViewDto {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional, type = "\"day\" | \"week\" | \"month\" | \"year\"")]
     pub group_per: Option<String>,
+    /// Part seven §62.3, §63 (D-3457): `groupBy` is a linked type key; an older `ui-state.json` reads as false.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    #[ts(as = "Option<bool>", optional)]
+    pub group_linked: bool,
 }
 
 /// Slice Q2 (v1-views §4.7): `typeViews` of `ui-state.json`.
@@ -1389,7 +1393,7 @@ pub struct CaptureTypeDto {
     pub icon: String,
     pub color: String,
     pub folder: String,
-    /// `off`, `on` or `locked`.
+    /// `off` or `on` (D-3462: `review: locked` reads as `on`).
     pub review: String,
     pub attributes: Vec<AttributeDto>,
     /// D-567: the default template's frontmatter block only, `---` lines included, no body.

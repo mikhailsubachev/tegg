@@ -146,7 +146,7 @@ export function readType(key: string, text: string, exists: boolean, version: Ve
     name: y.name ?? key, plural: y.plural ?? y.name ?? key, folder: y.folder ?? y.plural ?? y.name ?? key,
     icon: y.icon ?? 'file-text', color: y.color ?? 'gray', system: typeof y.system === 'boolean' ? y.system : system,
     state: declared !== null && declared > 1 ? 'newer' : 'ok', declaredVersion: declared, description: y.description ?? null,
-    review: y.review === 'locked' ? 'locked' : y.review === true ? 'on' : 'off', preview,
+    review: y.review === 'locked' || y.review === true ? 'on' : 'off', preview, // D-3462: `locked` reads as on
     previewIgnored: preview.filter((p) => !attributes.some((a: any) => a.key === p) && !UNIVERSAL_PREVIEW.includes(p)),
     hidden: Array.isArray(y.hidden) ? y.hidden.map((x: unknown) => String(x).normalize('NFC')) : [],
     // D-1240, D-1245 (type-columns §2): `columns` as written; a value that isn't a list of strings reads as absent.
@@ -181,7 +181,7 @@ function viewsOf(text: string): { views: string[] | null; viewsUnreadable: boole
 
 /** v1-views §17.3 `ViewItemDto`. */
 export type UsageSort = { by: string; order: 'asc' | 'desc' };
-export type UsageGroup = { none: true } | { none: false; key: string; period: boolean; per?: 'day' | 'week' | 'month' | 'year' | null };
+export type UsageGroup = { none: true } | { none: false; key: string; period: boolean; per?: 'day' | 'week' | 'month' | 'year' | null; linked?: boolean };
 const GROUP_PERS = ['day', 'week', 'month', 'year'] as const;
 type GroupPer = (typeof GROUP_PERS)[number];
 export type ViewItemDto = {
@@ -204,6 +204,10 @@ function q3Of(x: Record<string, unknown>): Q3 {
     if (typeof v === 'string') return trimWs(v) === '' ? 'broken' : { none: false, key: nfc(trimWs(v)), period: false };
     if (v && typeof v === 'object' && !Array.isArray(v)) {
       const e = Object.entries(v as Record<string, unknown>);
+      // Part seven §62.2 (D-3457, D-3489): `{ linked: <type key> }`; any other mapping with the key `linked` is broken.
+      if (e.some(([k]) => trimWs(k) === 'linked')) {
+        return e.length === 1 && typeof e[0][1] === 'string' && trimWs(e[0][1]) !== '' ? { none: false, key: nfc(trimWs(e[0][1])), period: false, linked: true } : 'broken';
+      }
       if (e.length === 1 && trimWs(e[0][0]) !== '' && e[0][1] === 'period') return { none: false, key: nfc(trimWs(e[0][0])), period: true };
       // Part five §49.1 (D-2679): `{ <key>: day | week | month | year }`.
       if (e.length === 1 && trimWs(e[0][0]) !== '' && GROUP_PERS.includes(e[0][1] as GroupPer)) return { none: false, key: nfc(trimWs(e[0][0])), period: false, per: e[0][1] as GroupPer };
@@ -467,15 +471,17 @@ function q3Op(it: VItem, op: any, all: VItem[]): VItem | null {
     if (v === null ? !fs.some((f) => f.key === 'lanes') : q3.lanes === v) return it;
     fs = setVField(fs, 'lanes', v === null ? null : [`lanes: ${v}`]); q3.lanes = v;
   } else if (op.op === 'viewGroup') {
-    const per = op.group && !op.group.none && !op.group.period && GROUP_PERS.includes(op.group.per as GroupPer) ? op.group.per as GroupPer : null;
-    const g: UsageGroup | null = op.group ? (op.group.none ? { none: true } : { none: false, key: nfc(trimWs(op.group.key)), period: !!op.group.period, ...(per ? { per } : {}) }) : null;
+    const linked = !!op.group && !op.group.none && op.group.linked === true;
+    const per = op.group && !op.group.none && !op.group.period && !linked && GROUP_PERS.includes(op.group.per as GroupPer) ? op.group.per as GroupPer : null;
+    const g: UsageGroup | null = op.group ? (op.group.none ? { none: true } : linked ? { none: false, key: nfc(trimWs(op.group.key)), period: false, linked: true }
+      : { none: false, key: nfc(trimWs(op.group.key)), period: !!op.group.period, ...(per ? { per } : {}) }) : null;
     if (g === null) {
       if (!fs.some((f) => ['group_by', 'lanes', 'lane_order'].includes(f.key))) return it;
       for (const k of ['group_by', 'lanes', 'lane_order']) fs = setVField(fs, k, null);
       q3.group = null; q3.lanes = null; q3.laneOrder = null;
     } else {
       if (JSON.stringify(q3.group) === JSON.stringify(g)) return it;
-      fs = setVField(fs, 'group_by', [g.none ? 'group_by: none' : g.period ? `group_by: { ${flowItem(g.key)}: period }` : g.per ? `group_by: { ${flowItem(g.key)}: ${g.per} }` : `group_by: ${scalar(g.key)}`]); q3.group = g;
+      fs = setVField(fs, 'group_by', [g.none ? 'group_by: none' : g.linked ? `group_by: { linked: ${flowItem(g.key)} }` : g.period ? `group_by: { ${flowItem(g.key)}: period }` : g.per ? `group_by: { ${flowItem(g.key)}: ${g.per} }` : `group_by: ${scalar(g.key)}`]); q3.group = g;
     }
   } else if (op.op === 'viewLaneOrder') {
     const v: string[] | null = op.laneOrder === null || op.laneOrder === undefined ? null : (op.laneOrder as string[]).map(nfc);
@@ -665,7 +671,6 @@ async function patchText(key: string, text: string, ops: any[], t: TypeDto, all:
       if (op.field === 'icon' && v !== null && sameIcon(cur ?? 'file-text', v)) continue;
       setTop(es, op.field, v === null || v === '' ? null : `${op.field}: ${scalar(op.field === 'folder' ? v.replace(/\/+$/, '') : v)}\n`);
     } else if (op.op === 'review') {
-      if (t.review === 'locked') return { error: err('ReviewLocked', 'review is locked') };
       if ((t.review === 'on') === op.on) continue;
       setTop(es, 'review', `review: ${op.on}\n`);
     } else if (op.op === 'preview') {
@@ -831,6 +836,11 @@ async function patchText(key: string, text: string, ops: any[], t: TypeDto, all:
     if (before.includes('done') && !after.includes('done')) return rule({ reason: 'needDone', field: 'optionLabel' });
   }
   let out = join_(es);
+  // ms4-jobs §16.1 (D-3462): a write of the file rewrites `review: locked` in place.
+  if (out !== text && /^review:[ \t]*locked[ \t]*\r?$/m.test(out)) {
+    const ri = es.findIndex((e) => e.key === 'review');
+    if (ri >= 0) { setTop(es, 'review', `review: ${t.review === 'on'}\n`); out = join_(es); }
+  }
   if (out !== text && t.declaredVersion === null) {
     const lines = out.split(/(?<=\n)/);
     let i = 0;

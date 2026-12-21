@@ -282,6 +282,8 @@ pub trait Host: Send + Sync {
     }
     /// The question about converting this vault is answered on this Mac (machine-local, D-3198).
     fn convert_answered(&self) {}
+    /// ms4-jobs §16.4: the one-off review backfill ended `done` with nothing skipped (machine-local mark, FR-STO-07).
+    fn review_backfill_done(&self) {}
 
     // -------------------------------------------------------------------------------- slice I1 (v1-import §12.1)
     // Default bodies are stubs (TS-I1): every write is refused, nothing is found, nothing is removed.

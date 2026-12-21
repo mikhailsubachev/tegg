@@ -276,6 +276,12 @@ async function dailyStem(files: Files, date: string): Promise<[string, boolean]>
   const s = d.dailyFileStem(raw, date);
   return s === null ? [d.dailyFileStem('YYYY-MM-DD', date), true] : [s, false];
 }
+/** ms4-daily §14 (D-3463): a Daily Note's first write has `review: unreviewed` only while its type's review is on (the
+ *  core's `daily_draft`); a missing or invalid type file reads as on (D-3462). */
+function dailyReview(ctx: Ctx): boolean {
+  const t: any = ctx.types.find((x) => x.key === 'daily-note');
+  return !t || t.invalid || t.review !== 'off';
+}
 function dailyFolder(ctx: Ctx): string {
   const t = ctx.types.find((x) => x.key === 'daily-note');
   return t && !t.invalid ? String(t.folder).replace(/^\/+|\/+$/g, '') : 'Daily';
@@ -312,7 +318,7 @@ async function daily(cmd: string, a: any, files: Files, ctx: Ctx): Promise<Answe
       const [stem0, formatFallback] = await dailyStem(files, date);
       const folder = dailyFolder(ctx);
       const stem = freeStem(files, ctx, folder, stem0);
-      return { result: { text: d.newDailyNote({ date, keys: x.keys, body: x.body, id: '{{id}}', now: '{{now}}' }), body: x.body, templateInvalid: x.invalid ? TEMPLATE : null, path: folder ? `${folder}/${stem}.md` : `${stem}.md`, formatFallback } };
+      return { result: { text: d.newDailyNote({ date, keys: x.keys, body: x.body, id: '{{id}}', now: '{{now}}', review: dailyReview(ctx) }), body: x.body, templateInvalid: x.invalid ? TEMPLATE : null, path: folder ? `${folder}/${stem}.md` : `${stem}.md`, formatFallback } };
     }
     case 'daily_create': {
       const text = String(a.text ?? '');

@@ -81,15 +81,15 @@ impl CardDefs {
     }
 }
 
-/// R61 (D-554, D-600): an Inbox member, from the object's path, matched type and frontmatter.
-pub(crate) fn inbox_member(path: &str, r#type: &str, attributes: &Value) -> bool {
+/// R61 (D-600, D-3463): an Inbox member, from the object's path and frontmatter; the same rule for every type.
+pub(crate) fn inbox_member(path: &str, _type: &str, attributes: &Value) -> bool {
     let p = nfc(path);
     if p.starts_with("_templates/") || p.starts_with(".trash/") {
         return false;
     }
     let Some(fm) = attributes.as_object() else { return false };
     let review = fm.get("review").and_then(Value::as_str).map(|s| nfc(s.trim()));
-    review.as_deref() == Some("unreviewed") || (matches!(r#type, "quick-note" | "daily-note") && review.as_deref() != Some("reviewed"))
+    review.as_deref() == Some("unreviewed")
 }
 
 /// A frontmatter value by key: exact, else NFC-equal (FR-FMT-12 AC-15).

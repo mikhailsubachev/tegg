@@ -21,7 +21,12 @@ export type LinkOpts = {
   inert?: boolean;
   /** The example card of type settings: chips aren't links (no `href`, R214 "no link"). */
   plain?: boolean;
+  /** v1-views §66 (D-3459): a Wall card of a query view on the Mac; its `Unreviewed` pill is a toggle button. */
+  review?: ReviewOpts;
 };
+
+/** v1-views §66: the review button's state; `disabled` is the reason (`embed.cantEdit`) or null. */
+export type ReviewOpts = { pressed: boolean; disabled: string | null; onToggle: () => void; title: string };
 
 export function CardPillView({ item, valueIndex }: { item: PillItem; valueIndex?: number }) {
   const role = item.task?.role;
@@ -109,9 +114,27 @@ const listText = (xs: string[]) => {
   try { return new Intl.ListFormat(undefined, { type: 'unit', style: 'short' }).format(xs); } catch { return xs.join(', '); }
 };
 
+/** v1-views §66 (FR-INB-02 AC-22, AC-27): `Unreviewed` / `Reviewed` as a toggle; aria-disabled on a note that can't be
+ *  edited here (it never writes). */
+function ReviewButton({ review, tabIndex }: { review: ReviewOpts; tabIndex?: number }) {
+  const on = review.pressed;
+  return (
+    <button type="button" className="card-unreviewed card-review" data-review={on ? 'reviewed' : 'unreviewed'} data-command="card.review"
+      aria-pressed={on ? 'true' : 'false'} tabIndex={tabIndex ?? 0}
+      aria-label={t(on ? 'card.markUnreviewed' : 'card.markReviewed', { title: review.title })}
+      aria-disabled={review.disabled ? 'true' : undefined} aria-description={review.disabled ?? undefined}
+      onMouseDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (!review.disabled) review.onToggle(); }}>
+      {!on && <span className="chip-unrev" aria-hidden="true" />}{t(on ? 'link.reviewed' : 'link.unreviewed')}
+    </button>
+  );
+}
+
 /** One item of the pill area. `valueIndex`: its place among the values of a multi-value key. */
 export function CardItemView({ item, opts, valueIndex }: { item: CardItem; opts: LinkOpts; valueIndex?: number }) {
   if (item.kind === 'unreviewed') {
+    const r = opts.review;
+    if (r) return <ReviewButton review={r} tabIndex={opts.tabIndex} />;
     return <span className="card-unreviewed" data-review="unreviewed"><span className="chip-unrev" aria-hidden="true" />{t('link.unreviewed')}</span>;
   }
   if (item.kind === 'pill') return <CardPillView item={item} valueIndex={valueIndex} />;

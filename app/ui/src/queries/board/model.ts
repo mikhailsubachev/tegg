@@ -52,7 +52,8 @@ export function laneOrderAfterDrop(group: GroupingDto, laneId: string, beforeId:
  *  ones included) and period lanes; never `none`, `done`, an unknown-value or an unresolved relation lane. One rule for
  *  the wall's lanes and a grouped Table's or List's groups. */
 export function laneMovable(l: Pick<LaneDto, 'kind' | 'dropTarget'>): boolean {
-  return (l.dropTarget || l.kind === 'period') && l.kind !== 'none' && l.kind !== 'done';
+  // Part seven §65 (D-3455, D-3473): linked lanes take no drops and don't move.
+  return (l.dropTarget || l.kind === 'period') && l.kind !== 'none' && l.kind !== 'done' && l.kind !== 'linked';
 }
 
 /** The `beforeId` that puts a lane right after the last movable lane (D-2217, D-2218): the first unknown-value or

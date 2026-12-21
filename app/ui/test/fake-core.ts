@@ -248,6 +248,9 @@ export type FakeOptions = {
   tidy?: boolean;
   /** Slice SM-3: the vault's answers for the conversion to standard Markdown (`FakeConvert`). */
   vaultConvert?: Partial<FakeConvert>;
+  /** ms4-jobs §16.4: the one-off review backfill's done mark; set by default, so no test sees the job. Cleared also by
+   *  `window.__TEGG_TEST__.reviewBackfill = { done: false }` before the vault opens. */
+  reviewBackfill?: { done: boolean };
   /** Answer of `vault_pick_dir`; `null` = the user cancelled. */
   pickDir?: string | null;
   /** Folders `vault_open` can open: path → vault, or `null` for a folder without `.tegg/` (NotATeggVault). */
@@ -601,6 +604,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
   const w = window as any;
   const READS = new Set([
     'convert_check', 'convert_dismiss', // SM-3 (standard-markdown-writing §5): a dry run / machine-local
+    'review_backfill_start', // ms4-jobs §16.4: called at every open; it writes only through its job, with the mark cleared
     'embed_load', // ms4-embeds §4: read-only (G1 FR-SYN-06 AC-38 previews every kind of node)
     'vault_current', 'vault_last', 'vault_types', 'vault_pick_dir', 'index_type_counts', 'index_list', 'index_search',
     'index_switcher', 'note_read', 'ui_state_get', 'ui_state_set', 'nav_opened', 'perf_mark', 'vault_open',
@@ -664,6 +668,8 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     jobSkips: {} as Record<string, string>,
     convertRetry: {} as Record<number, Record<string, string | unknown[]>>,
     convert: { notes: 0, templates: 0, ask: false, files: {}, notConverted: [], ...(opts.vaultConvert ?? {}) } as FakeConvert, // SM-3
+    // ms4-jobs §16.4: the backfill's done mark (per vault) and the calls of `review_backfill_start`.
+    reviewBackfill: { done: (opts.reviewBackfill?.done ?? true) && w.__TEGG_TEST__?.reviewBackfill?.done !== false, calls: 0 },
     jobSeq: 0,
     editors: new Set<string>(),
     reports: {} as Record<number, any>,
@@ -1734,6 +1740,45 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
   };
   /** Slice SM-3: the job `vault-convert`: no confirm phase, a kept zip, then one file at a time; what was written before
    *  a Cancel stays (AC-35), and the question counts as answered after a Cancel or a finished run. */
+  /** ms4-jobs §16.3, §16.4: the backfill, planned in Node (fake-moves `plan_review_backfill`); no confirm, a zip only
+   *  when a file is written, no undo; the mark is set when it ends `done` with nothing skipped. */
+  const startReviewBackfill = async () => {
+    state.reviewBackfill.calls++;
+    if (state.reviewBackfill.done || !state.vault) return { jobId: null };
+    const plan = await viaMoves('plan_review_backfill', {});
+    const jobId = ++state.jobSeq;
+    const { report, progress, finish } = jobRun(jobId, 'review-backfill', plan);
+    state.plans[jobId] = { op: null, files: Object.fromEntries(plan.files.map((f: any) => [f.path, f.ops])) };
+    void (async () => {
+      const files = state.vault!.files;
+      const total = plan.files.length;
+      await progress('planning', 0, 0);
+      let zip: BackupRecord | null = null;
+      if (total > 0) {
+        await progress('backup', 0, total);
+        zip = makeZip('review-backfill', jobId, plan.label, { renames: [], creates: [], trashes: [] });
+        if (!zip) return finish('failed', total, null, 'BackupFailed: fake: Application Support is read-only');
+      }
+      await progress('writing', 0, total);
+      let n = 0;
+      for (const f of plan.files) {
+        const p = f.path;
+        const skip = state.jobSkips[p];
+        if (skip) { delete state.jobSkips[p]; report.skipped.push({ path: p, reason: skip }); }
+        else if (files[p] === undefined) report.skipped.push({ path: p, reason: 'missing' });
+        else if (state.editors.has(p)) { if ((await jobs.live(p, f.ops)) === 'written') report.written.push(p); else report.skipped.push({ path: p, reason: 'changed' }); }
+        else {
+          const out = await w.__teggJobs('transform', { source: p, text: files[p], ops: f.ops }, files);
+          if (out === null || out === files[p]) report.unchanged.push(p); else { jobs.write(p, out); report.written.push(p); }
+        }
+        await progress('writing', ++n, total);
+      }
+      report.skipped.push(...(plan.skips ?? []));
+      if (report.skipped.length === 0) state.reviewBackfill.done = true;
+      await finish('done', total, zip, undefined, { renames: [], creates: [], trashes: [], written: [] });
+    })();
+    return { jobId };
+  };
   const startConvert = () => {
     const c = state.convert;
     const plan = Object.entries(c.files).map(([p, next]) => [p.normalize('NFC'), next] as const);
@@ -2576,6 +2621,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     convert_check: async () => { if (state.convert.delayMs) await new Promise((r) => setTimeout(r, state.convert.delayMs)); const { notes, templates, ask } = state.convert; return { notes, templates, ask: ask && notes + templates > 0 }; },
     convert_dismiss: () => { state.convert.ask = false; return null; },
     vault_convert: () => startConvert(),
+    review_backfill_start: () => startReviewBackfill(),
     value_remove_start: (a) => startDeleteJob('plan_value_remove', { type: a.type, key: a.key }),
     review_switch_start: (a) => startDeleteJob('plan_review_switch', { type: a.type, on: a.on, onlineOnly: Object.keys(state.jobSkips).filter((p) => state.jobSkips[p] === 'placeholder') }),
     type_delete_start: (a) => startDeleteJob('plan_type_delete', { type: a.type }),

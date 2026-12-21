@@ -78,7 +78,7 @@ export function useEditorRequest(): { req: EditorRequest | null; seq: number } {
 
 // ------------------------------------------------------------------ the shared live region and alert (§4.3)
 
-type Notices = { live: { text: string; n: number } | null; alert: { text: string; n: number } | null };
+type Notices = { live: { text: string; n: number } | null; alert: { text: string; n: number; retry?: { label: string; run: () => void } } | null };
 let notices: Notices = { live: null, alert: null };
 let n = 0;
 const noticeSubs = new Set<(x: Notices) => void>();
@@ -87,10 +87,11 @@ function publishNotices(next: Partial<Notices>) { notices = { ...notices, ...nex
 /** One polite announcement (`query.editor.results` once per commit, FR-UX-08 AC-18). */
 export function announceQuery(text: string) { publishNotices({ live: { text, n: ++n } }); }
 /** `role="alert"` (§2.1: `query.editor.changedOutside`, `query.saveFailed`), cleared after 10 s. */
-export function queryAlert(text: string | null) {
+export function queryAlert(text: string | null, retry?: { label: string; run: () => void }) {
   if (alertTimer) clearTimeout(alertTimer);
   alertTimer = text ? setTimeout(() => { alertTimer = null; publishNotices({ alert: null }); }, 10_000) : null;
-  publishNotices({ alert: text ? { text, n: ++n } : null });
+  // v1-views §66 (FR-INB-02 AC-27, as AC-4): a failed write of a Wall card's review offers `Try again`.
+  publishNotices({ alert: text ? { text, n: ++n, ...(retry ? { retry } : {}) } : null });
 }
 export function useQueryNotices(): Notices {
   const [s, setS] = useState(notices);

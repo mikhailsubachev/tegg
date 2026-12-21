@@ -123,7 +123,7 @@ export type IpcError = {
 /**
  * `Conflict`, `Gone`, `NotFound`, `NameTaken`, `NotUtf8`, `Io`, `NoVault`, `NotEmpty`, `NotATeggVault`, `Unsupported`;
  * android-edit §2.3 (D-2512; Android only): `ReadOnlyName`, a write to a file stored under an NFD name;
- * 3D (ms3-shell §14.3): `Rule`, `NewerVersion`, `InvalidType`, `BuiltInChanged`, `ReviewLocked`, `SystemType`,
+ * 3D (ms3-shell §14.3): `Rule`, `NewerVersion`, `InvalidType`, `BuiltInChanged`, `SystemType`,
  * `HasObjects`, `UnknownType`.
  */
 kind: string, message: string, 
@@ -186,7 +186,7 @@ version: VersionDto | null,
  */
 state: string, error: TypeFileErrorDto | null, declaredVersion: bigint | null, description: string | null, 
 /**
- * `off`, `on` or `locked`.
+ * `off` or `on` (D-3462: `review: locked` reads as `on`).
  */
 review: string, preview: Array<string>, previewIgnored: Array<string>, 
 /**
@@ -253,7 +253,7 @@ view: "list" | "table" | "wall" | "graph" | null, viewBroken: boolean,
 /**
  * Slice Q3: the item's own grouping (`group_by`); null when absent or broken.
  */
-group: { none: true } | { none: false; key: string; period: boolean } | null, groupBroken: boolean, 
+group: { none: true } | { none: false; key: string; period: boolean; per?: "day" | "week" | "month" | "year" | null; linked?: boolean } | null, groupBroken: boolean, 
 /**
  * Slice Q3: `vertical` / `horizontal` read as `columns` / `rows`.
  */
@@ -292,7 +292,7 @@ icon: string | null,
 resolvedIcon: ResolvedIconDto | null, };
 export type AttributeInputDto = { key: string, name: string, type: string, default: unknown | null, required: boolean, options: Array<OptionDto>, to: Array<string> | null, multiple: boolean, description: string | null, };
 export type AttributeChangeDto = { name?: string, type?: string, default?: unknown | null, required?: boolean, options?: Array<OptionDto>, to?: string[] | null, multiple?: boolean, description?: string | null, };
-export type TypeOpDto = { "op": "set", field: string, value: string | null, } | { "op": "review", on: boolean, } | { "op": "preview", keys: Array<string>, } | { "op": "columns", keys: Array<string>, } | { "op": "hidden", keys: Array<string>, } | { "op": "embed", mode: string, } | { "op": "addAttribute", attribute: AttributeInputDto, } | { "op": "updateAttribute", key: string, change: AttributeChangeDto, } | { "op": "removeAttribute", key: string, } | { "op": "moveAttribute", key: string, to: number, } | { "op": "setOptionState", attr: string, label: string, state: string, } | { "op": "addOption", attr: string, option: OptionDto, } | { "op": "setOptionColor", attr: string, label: string, color: string, } | { "op": "moveOption", attr: string, label: string, to: number, } | { "op": "removeOption", attr: string, label: string, } | { "op": "renameOption", attr: string, from: string, to: string, } | { "op": "views", names: Array<string>, } | { "op": "viewSort", name: string, sort: Array<UsageSortDto> | null, } | { "op": "viewColumns", name: string, columns: Array<string> | null, } | { "op": "viewsSource", source: string, } | { "op": "viewDisplay", name: string, view: "list" | "table" | "wall" | "graph" | null, } | { "op": "viewGroup", name: string, group: { none: true } | { none: false; key: string; period: boolean } | null, } | { "op": "viewLanes", name: string, lanes: "columns" | "rows" | null, } | { "op": "viewLaneOrder", name: string, laneOrder: Array<string> | null, } | { "op": "viewWidths", name: string, widths: Array<[string, number]> | null, } | { "op": "viewCopy", from: string, to: string, } | { "op": "card", keys: Array<string> | null, } | { "op": "attributeIcon", key: string, icon: string | null, };
+export type TypeOpDto = { "op": "set", field: string, value: string | null, } | { "op": "review", on: boolean, } | { "op": "preview", keys: Array<string>, } | { "op": "columns", keys: Array<string>, } | { "op": "hidden", keys: Array<string>, } | { "op": "embed", mode: string, } | { "op": "addAttribute", attribute: AttributeInputDto, } | { "op": "updateAttribute", key: string, change: AttributeChangeDto, } | { "op": "removeAttribute", key: string, } | { "op": "moveAttribute", key: string, to: number, } | { "op": "setOptionState", attr: string, label: string, state: string, } | { "op": "addOption", attr: string, option: OptionDto, } | { "op": "setOptionColor", attr: string, label: string, color: string, } | { "op": "moveOption", attr: string, label: string, to: number, } | { "op": "removeOption", attr: string, label: string, } | { "op": "renameOption", attr: string, from: string, to: string, } | { "op": "views", names: Array<string>, } | { "op": "viewSort", name: string, sort: Array<UsageSortDto> | null, } | { "op": "viewColumns", name: string, columns: Array<string> | null, } | { "op": "viewsSource", source: string, } | { "op": "viewDisplay", name: string, view: "list" | "table" | "wall" | "graph" | null, } | { "op": "viewGroup", name: string, group: { none: true } | { none: false; key: string; period: boolean; per?: "day" | "week" | "month" | "year" | null; linked?: boolean } | null, } | { "op": "viewLanes", name: string, lanes: "columns" | "rows" | null, } | { "op": "viewLaneOrder", name: string, laneOrder: Array<string> | null, } | { "op": "viewWidths", name: string, widths: Array<[string, number]> | null, } | { "op": "viewCopy", from: string, to: string, } | { "op": "card", keys: Array<string> | null, } | { "op": "attributeIcon", key: string, icon: string | null, };
 export type TypeUsageDto = { objects: number, values: { [key in string]?: number }, options: { [key in string]?: { [key in string]?: number } }, };
 export type TypeRowDto = { path: string, id: string | null, title: string, created: string | null, modified: string | null, values: Record<string, unknown>, links: Array<LinkTargetDto>, typeSingle: boolean, 
 /**
@@ -452,7 +452,11 @@ view: "list" | "table" | "wall" | "graph", groupBy: string | null, groupPeriod: 
 /**
  * Part five §49.2 (D-2679): the period of a date grouping; an older `ui-state.json` reads as null.
  */
-groupPer?: "day" | "week" | "month" | "year", };
+groupPer?: "day" | "week" | "month" | "year", 
+/**
+ * Part seven §62.3, §63 (D-3457): `groupBy` is a linked type key; an older `ui-state.json` reads as false.
+ */
+groupLinked?: boolean, };
 export type LinkTargetDto = { target: string, 
 /**
  * `note`, `daily`, `date-missing` or `unresolved`.
@@ -625,7 +629,7 @@ export type PreviewUiDto = { mode?: string, hoverDelay?: number, width?: number,
 export type CaptureVaultDto = { id: string, name: string, color: string | null, };
 export type CaptureTypeDto = { key: string, name: string, icon: string, color: string, folder: string, 
 /**
- * `off`, `on` or `locked`.
+ * `off` or `on` (D-3462: `review: locked` reads as `on`).
  */
 review: string, attributes: Array<AttributeDto>, 
 /**

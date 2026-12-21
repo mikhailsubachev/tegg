@@ -2,7 +2,7 @@
   "alreadyImported": 1,
   "attachments": [],
   "backup": {
-    "bytes": 4758,
+    "bytes": 4754,
     "files": 15
   },
   "decisions": {
@@ -153,7 +153,7 @@
     },
     "version": 1
   },
-  "neededBytes": 5059,
+  "neededBytes": 5055,
   "objects": [
     {
       "frontmatter": [

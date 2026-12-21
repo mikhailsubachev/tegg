@@ -324,7 +324,6 @@ pub(crate) fn core_err(e: CoreError) -> IpcError {
         CoreError::Schema(SchemaError::NewerVersion) => err("NewerVersion", "made by a newer version of Tegg"),
         CoreError::Schema(SchemaError::Invalid) => err("InvalidType", "the type definition can't be read"),
         CoreError::Schema(SchemaError::BuiltInChanged) => err("BuiltInChanged", "built-in properties can't be changed"),
-        CoreError::Schema(SchemaError::ReviewLocked) => err("ReviewLocked", "review is always on for this type"),
         CoreError::Schema(SchemaError::SystemTypeName) | CoreError::SystemType => err("SystemType", "system types can't be renamed or deleted"),
         CoreError::HasObjects(n) => IpcError { count: Some(n as u32), ..err("HasObjects", format!("{n} objects have this type")) },
         CoreError::UnknownType => err("UnknownType", "no such type"),
@@ -1317,7 +1316,6 @@ pub(crate) fn job_err(e: JobError) -> IpcError {
         JobError::UnknownType => err("UnknownType", "no such type"),
         JobError::NoChange => err("NoChange", "the note already has this type"),
         // ms4-jobs §14.9.1 (4E-2).
-        JobError::ReviewLocked => err("ReviewLocked", "review is always on for this type"),
         JobError::SystemType => err("SystemType", "system types can't be changed this way"),
         JobError::BuiltIn => err("BuiltIn", "built-in properties can't be removed"),
         JobError::UnknownProperty => err("UnknownProperty", "no such property"),
@@ -1520,7 +1518,6 @@ pub(crate) fn type_dto(t: TypeInfo) -> TypeDto {
         review: match d.review {
             Review::Off => "off",
             Review::On => "on",
-            Review::Locked => "locked",
         }
         .into(),
         preview: d.preview,
@@ -2144,7 +2141,7 @@ fn desktop_run() {
             shell6a::capture_media_add,
             shell4d::tag_objects, shell4d::index_tagged_objects, shell4d::tag_usage, shell4d::tag_new_path, shell4d::tag_rename, shell4d::tag_delete, shell4d::convert_check, shell4d::convert_dismiss, shell4d::vault_convert,
             shell4e::type_move_plan, shell4e::type_move, shell4e::folder_move_preview, shell4e::tidy_now, shell4e::jobs_ready,
-            shell4e::value_remove_start, shell4e::review_switch_start, shell4e::type_delete_start,
+            shell4e::value_remove_start, shell4e::review_switch_start, shell4e::review_backfill_start, shell4e::type_delete_start,
             shell4d::merge_start, shell4d::job_plan, shell4d::backup_reveal,
             shellg1::graph_neighbourhood, shellg1::graph_vault, shellg1::graph_among,
             shellpin::pins_get, shellpin::pins_apply,
@@ -2208,7 +2205,7 @@ fn mobile_run() {
                 shell5b::vault_settings, shell5b::vault_settings_patch, shell5b::inbox_list, shell5b::inbox_count,
                 shell5b::index_versions, shell6a::trash_list, shell6a::object_trash, shell6a::trash_restore, shell6a::media_add,
                 shell6a::media_add_paths, shell4d::tag_objects, shell4d::index_tagged_objects, shell4d::tag_usage,
-                shell4d::tag_new_path, shell4e::jobs_ready, shell4d::job_plan, shellg1::graph_neighbourhood, shellg1::graph_vault,
+                shell4d::tag_new_path, shell4e::jobs_ready, shell4e::review_backfill_start, shell4d::job_plan, shellg1::graph_neighbourhood, shellg1::graph_vault,
                 shellpin::pins_get, shellpin::pins_apply, shellrel::index_related, shellcards::type_card_example, shellq::queries_list, shellq::query_get, shellq::query_run, shellq::query_usages,
                 shellq::query_view_usages, mobile::vault_start, mobile::vault_find, mobile::storage_access,
                 mobile::storage_access_settings, mobile::android_open_url, mobile::android_window, mobile::android_recovery_put,

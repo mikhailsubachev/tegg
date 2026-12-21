@@ -24,7 +24,7 @@ import { registerUsage } from '../views/usageHook';
 import { useUsageWrite } from '../views/useUsageWrite';
 import { QueryWall, type BoardControl } from './board/QueryWall';
 import { DisplayControls, type DisplayControlsApi } from './GroupMenu';
-import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, type Display } from '../views/display';
+import { defGrouping, sameGrouping, effectiveDisplay, effectiveGrouping, groupChoices, isGrouped, limitApplies, noticeKeys, ownKeys, resetLaneOrderChange, usageGroupOf, type Display } from '../views/display';
 import type { WidthScope } from '../tables/widths';
 import { isPhone } from '../phone/layout';
 import { shownDisplay } from '../views/viewGraphModel';
@@ -333,7 +333,7 @@ export function QueryBlock(p: QueryBlockProps) {
   const controls = useRef<DisplayControlsApi | null>(null);
   const displayDisabled = isBlockUsage ? uw.disabled : readOnly ? t('query.block.readOnly') : null;
   const resetLaneOrder = () => { if (isBlockUsage && run.result) void uw.laneOrder(resetLaneOrderChange(run.result)); else void uw.laneOrder(null); };
-  const groupWith = (c: { key: string | null; period: boolean; per?: GroupPerDto | null }) => { undo.current = null; void uw.group(c.key === null ? { none: true } : { none: false, key: c.key, period: c.period, per: c.period ? null : (c.per ?? null) }); };
+  const groupWith = (c: { key: string | null; period: boolean; per?: GroupPerDto | null; linked?: boolean }) => { undo.current = null; void uw.group(usageGroupOf(c)); };
   const usageInfo = useRef({ uKey, usage, ownSort, ownColumns, editable: !usageDisabled, display, grouped, own });
   usageInfo.current = { uKey, usage, ownSort, ownColumns, editable: !usageDisabled, display, grouped, own };
   useEffect(() => registerUsage(() => (usageInfo.current.uKey ? figure.current : null), () => {
@@ -566,7 +566,7 @@ export function QueryBlock(p: QueryBlockProps) {
       const wallDef = { ...def, view: 'wall' as const, lanes, laneOrder };
       return <QueryWall result={{ ...result, group: isBoard ? result.group : null, def: wallDef }} name={name} title={title}
         readOnly={readOnly ? t('query.block.readOnly') : inline ? null : displayDisabled} types={types}
-        apply={inline ? (patch) => apply(patch) : wallApply} rerun={() => run.rerun()} controlRef={board} foldKey={uKey} />;
+        apply={inline ? (patch) => apply(patch) : wallApply} rerun={() => run.rerun()} controlRef={board} foldKey={uKey} narrow={!isPage} />;
     }
     if (view === 'table' && def) {
       const widthScope: WidthScope | null = isBlockUsage && !live && uKey ? { kind: 'usage', key: uKey, own: run.result?.usage?.own.widths ?? null, ownBroken: !!run.result && ownKeys(run.result).widths === 'broken', order: effColumns, write: (next) => { undo.current = null; return uw.widths(next); }, disabled: uw.disabled }
@@ -580,7 +580,7 @@ export function QueryBlock(p: QueryBlockProps) {
         }}
         onColumns={(columns) => columnsTo(columns)} grouped={grouped ? groupedBody : null} />;
     }
-    if (grouped && def) return <GroupedList grouped={groupedBody} title={title} />;
+    if (grouped && def) return <GroupedList grouped={groupedBody} title={title} narrow={!isPage} />;
     return (
       <ul className="query-list" aria-label={title}>
         {rows.map((r) => <li key={r.path} {...phoneRowTap(r.path, openRow)}><ResultChip row={r} onOpen={openRow} /></li>)}
@@ -680,14 +680,16 @@ export function phoneRowTap(path: string, open: (path: string) => void): { onCli
 
 export function ResultChip({ row, onOpen }: { row: QueryRowDto; onOpen: (path: string) => void }) {
   return <ObjectChip path={row.path} title={row.title} type={row.type} review={(row.values.review as string | undefined) ?? null} status={row.task?.status ?? null}
-    due={row.task?.due ?? null} completed={(row.values.completed as string | undefined) ?? null} onOpen={onOpen} />;
+    due={row.task?.due ?? null} completed={(row.values.completed as string | undefined) ?? null} onOpen={onOpen} rowParts />;
 }
 
 /** An object's link chip as a List draws it (the type's icon, a Task's box, due date and status). Slice AND-7 (D-3387):
  *  also the phone tag page's rows. */
-export function ObjectChip({ path, title, type, review, status, due, completed, onOpen, rowPath = false }: {
+export function ObjectChip({ path, title, type, review, status, due, completed, onOpen, rowPath = false, rowParts = false }: {
   /** The row carries `data-path` itself (the tag page's rows), so the chip doesn't. */
   rowPath?: boolean;
+  /** A List row (part seven §65's hierarchy): the title (13 px) and the details (12 px) are marked. */
+  rowParts?: boolean;
   path: string; title: string; type: string; review: string | null; status: string | null; due: string | null; completed: string | null; onOpen: (path: string) => void;
 }) {
   const icon = chipIcon(type);
@@ -702,7 +704,8 @@ export function ObjectChip({ path, title, type, review, status, due, completed, 
         ? <span role="checkbox" aria-checked={parts.state.task.state === 'done'} aria-disabled="true" aria-label={title}
             aria-description={t('phone.viewOnly')} className="chip-task-box">{parts.icon}</span>
         : parts.icon ?? <Icon name={icon.glyph} dataIcon={icon.def} size={13} />}
-      <span className="chip-text"><span data-user-content>{title}</span>{parts.suffix}</span>
+      <span className="chip-text"><span data-user-content data-row-title={rowParts ? '' : undefined}>{title}</span>
+        {rowParts ? <span className="chip-details" data-row-details="">{parts.suffix}</span> : parts.suffix}</span>
     </RefElement>
   );
 }

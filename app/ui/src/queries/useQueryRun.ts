@@ -150,7 +150,9 @@ export function useQueryRun(source: QuerySourceDto | null, host: string | null):
       const d = `${localDate(Date.now())}\n${zoneNow()}`;
       if (d === day) return;
       day = d;
-      if (r()?.usesRelative) later(0);
+      // Part seven (FR-QRY-05 AC-81, R203): a date or period grouping's current group moves at midnight too.
+      const g = r()?.group;
+      if (r()?.usesRelative || (g && (g.kind === 'date' || g.kind === 'period'))) later(0);
     }, 30_000);
     // The first index build ending (the loading state, FR-QRY-06 AC-11).
     const unProgress = events.progress((p) => { if (p.state === 'done' && r() && !r()!.indexReady) later(0); });

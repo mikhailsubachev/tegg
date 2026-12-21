@@ -12,7 +12,7 @@
 // Written from the ACs and the contract only (D-61); every lookup goes through `must` or node:assert (TS-I1).
 import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { I, inboxVault, reviewedText } from './capture-helpers';
+import { I, inboxVault, inboxVault13, reviewedText } from './capture-helpers';
 import {
   B, EDIT_NOW, FRAME, LANDSCAPE, PE, PH, SMALL, TODAY, appBar, assertZeroWrites, backButton, barButton, bottomBar, desktopPage, editVault, eventually,
   fileStateOf, flat, h1Is, injectInsets, keyboard, loadVault, main, mainName, mainScroll, menuEntry, menuPage, mergeBanner, moreButton, must, needBody, nfc,
@@ -279,7 +279,7 @@ test('fr_nav_04_ac16_menu_is_a_page', async ({ browser }) => {
 test('fr_nav_04_ac17_menu_counts_follow_files', async ({ browser }) => {
   const SHORT = { width: 360, height: 480 };
   const page = await phonePage(browser);
-  const core = await startPhone(page, { vault: inboxVault(), route: 'menu', now: EDIT_NOW, viewport: SHORT });
+  const core = await startPhone(page, { vault: inboxVault13(), route: 'menu', now: EDIT_NOW, viewport: SHORT });
   await needMenu(page, 'the start route');
   assert.equal(await eventually(() => countOf(page, 'goto.inbox'), (n) => n === 13, 3000), 13, 'Inbox 13');
   const pos = await scrollPage(page, { to: 60 });

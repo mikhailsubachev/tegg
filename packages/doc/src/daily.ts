@@ -142,11 +142,12 @@ export function expandDailyTemplate(templateText: string, date: string, paths?: 
 }
 
 /** §6.2: the bytes of a Daily Note's first write (D-324, D-347). */
-export function newDailyNote(opts: { date: string; keys: [string, string][]; body: string; id: string; now: string }): string {
-  const { date, keys, body, id, now } = opts
+export function newDailyNote(opts: { date: string; keys: [string, string][]; body: string; id: string; now: string; review?: boolean }): string {
+  const { date, keys, body, id, now, review = true } = opts
   let s = `---\nid: ${id}\ntype: daily-note\ntitle: "${date}"\ndate: ${date}\n`
   for (const [, lines] of keys) s += lines.endsWith('\n') ? lines : `${lines}\n`
-  return standardHeader(`${s}review: unreviewed\ncreated: ${now}\nmodified: ${now}\n---\n`) + body
+  // ms4-daily §14 (D-3463): `review: unreviewed` only while Daily Note's review is on.
+  return standardHeader(`${s}${review ? 'review: unreviewed\n' : ''}created: ${now}\nmodified: ${now}\n---\n`) + body
 }
 
 /** §6.3: sets `title: "<date>"` when the title differs from `date` (D-334); changes only that line, in the file's line

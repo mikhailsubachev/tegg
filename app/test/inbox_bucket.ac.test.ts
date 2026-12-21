@@ -1,6 +1,6 @@
 // MS5 slice 5B, L1: the Inbox rows, order, groups and card parts (docs/acceptance/inbox.md R60, R61; docs/contracts/
-// ms5-capture.md §7.1, §7.2, §11.2). FR-INB-01 AC-1 (the fake core's TS twin of `inbox_list` lists exactly the 13
-// members; the Inbox instant of each), AC-2 (order and groups in Prague `cs`, `en-US` (W) and Los Angeles (TZ); a
+// ms5-capture.md §7.1, §7.2, §11.2). FR-INB-01 AC-1 (the fake core's TS twin of `inbox_list` lists exactly the 11
+// members, D-3463; the Inbox instant of each), AC-2 (order and groups in Prague `cs`, `en-US` (W) and Los Angeles (TZ); a
 // card's group follows the clock), AC-3 (card tags, footer and text). The twin (app/ui/test/fake-inbox.ts) is test code;
 // `inbox/bucket.ts` and `inbox/card.ts` are the UI modules under test. Written from the ACs and the contract only
 // (D-61). Modules load inside the tests (TS-I1).
@@ -53,7 +53,8 @@ const P = {
   T1: 'Tasks/Zavolat instalatérovi.md', S1: 'Schůzky/Porada týmu.md', DQ: 'Quick Notes/Dvojník.md', DP: 'Pages/Dvojník.md',
 } as const;
 type K = keyof typeof P;
-const MEMBERS: K[] = ['Q1', 'Q2', 'Q4', 'Q5', 'Q6', 'Q7', 'Q8', 'D1', 'D3', 'N1', 'P1', 'T1', 'S1'];
+// D-3463 (FR-INB-01 AC-17): one rule for every type; without the backfill Q4 (no value) and Q5 (`maybe`) aren't members.
+const MEMBERS: K[] = ['Q1', 'Q2', 'Q6', 'Q7', 'Q8', 'D1', 'D3', 'N1', 'P1', 'T1', 'S1'];
 const nfc = (s: string) => s.normalize('NFC');
 const ps = (...k: K[]) => k.map((x) => nfc(P[x]));
 
@@ -67,16 +68,15 @@ const groups = (g: Record<string, Row[]>) => ({ today: g.today.map((r) => r.path
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-1
 
-test('fr_inb_01_ac1_the_fake_core_twin_lists_the_13_members_with_their_instants', async () => {
+test('fr_inb_01_ac1_the_fake_core_twin_lists_the_11_members_with_their_instants', async () => {
   const b = await bucket();
   const got = await rows();
-  assert.deepEqual(got.map((r) => r.path), [...ps(...MEMBERS)].sort((x, y) => Buffer.compare(Buffer.from(x), Buffer.from(y))), 'exactly the 13 items of R61, in path order');
+  assert.deepEqual(got.map((r) => r.path), [...ps(...MEMBERS)].sort((x, y) => Buffer.compare(Buffer.from(x), Buffer.from(y))), 'exactly the 11 members (R61 without Q4, Q5; D-3463), in path order');
   const by = new Map(got.map((r) => [r.path, r]));
   const q1 = by.get(nfc(P.Q1))!;
   assert.deepEqual([q1.type, q1.reviewRaw, q1.captured, q1.tags, q1.excerpt], ['quick-note', 'unreviewed', '2026-10-14T08:15:00+02:00', ['nákup'], 'Polotučné, 2 litry.'], 'Q1 row');
   assert.equal(by.get(nfc(P.N1))!.reviewRaw, 'unreviewed', 'N1: the quoted value as a string');
-  assert.equal(by.get(nfc(P.Q5))!.reviewRaw, 'maybe', 'Q5: raw value');
-  assert.equal(by.get(nfc(P.Q4))!.reviewRaw, null, 'Q4: missing');
+  assert.ok(!by.has(nfc(P.Q5)) && !by.has(nfc(P.Q4)), 'Q4 (missing) and Q5 (`maybe`) are not listed (D-3463)');
   // The Inbox instant (R61) of each member, Prague.
   const want: Record<string, string | null> = {
     Q1: '2026-10-14T08:15:00+02:00', Q2: '2026-10-13T21:40:00+02:00', Q4: '2026-10-10T10:00:00+02:00', Q5: '2026-10-09T16:45:00+02:00',
@@ -94,16 +94,14 @@ test('fr_inb_01_ac1_the_fake_core_twin_lists_the_13_members_with_their_instants'
 });
 
 test('fr_inb_01_ac1_unreviewed_with_a_capital_u', async () => {
-  const b = await bucket();
+  await bucket();
   const got = await rows((f) => {
     f['Pages/Velké U.md'] = '---\nid: 01JB5B0000000000000000R101\ntype: page\ntitle: Velké U\nreview: Unreviewed\ncreated: 2026-10-14T11:00:00+02:00\nmodified: 2026-10-14T11:00:00+02:00\n---\n';
     f['Quick Notes/Velké U.md'] = '---\nid: 01JB5B0000000000000000R102\ntype: quick-note\ntitle: Velké U\nreview: Unreviewed\ncreated: 2026-10-14T11:00:00+02:00\nmodified: 2026-10-14T11:00:00+02:00\n---\n';
   });
   const paths = got.map((r) => r.path);
   assert.ok(!paths.includes('Pages/Velké U.md'), 'a Page with review: Unreviewed is not listed');
-  assert.ok(paths.includes('Quick Notes/Velké U.md'), 'a Quick Note with an unknown value is listed');
-  const qn = got.find((r) => r.path === 'Quick Notes/Velké U.md')!;
-  assert.equal(b.inboxInstant(qn, 'Europe/Prague'), Date.parse('2026-10-14T11:00:00+02:00'), 'its instant');
+  assert.ok(!paths.includes('Quick Notes/Velké U.md'), 'nor a Quick Note with it (D-3463: one rule for every type)');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-2
@@ -117,19 +115,19 @@ async function grouped(zone: string, region: string, today: string) {
 
 test('fr_inb_01_ac2_order_and_groups_prague_cs', async () => {
   assert.deepEqual(await grouped('Europe/Prague', 'cs', '2026-10-14'), {
-    today: ps('Q6', 'N1', 'Q1', 'T1', 'Q7'), yesterday: ps('Q2', 'D1'), week: ps('S1'), older: ps('P1', 'Q4', 'Q5', 'D3', 'Q8'),
+    today: ps('Q6', 'N1', 'Q1', 'T1', 'Q7'), yesterday: ps('Q2', 'D1'), week: ps('S1'), older: ps('P1', 'D3', 'Q8'),
   });
 });
 
 test('fr_inb_01_ac2_week_from_sunday_en_us', async () => {
   assert.deepEqual(await grouped('Europe/Prague', 'en-US', '2026-10-14'), {
-    today: ps('Q6', 'N1', 'Q1', 'T1', 'Q7'), yesterday: ps('Q2', 'D1'), week: ps('S1', 'P1'), older: ps('Q4', 'Q5', 'D3', 'Q8'),
+    today: ps('Q6', 'N1', 'Q1', 'T1', 'Q7'), yesterday: ps('Q2', 'D1'), week: ps('S1', 'P1'), older: ps('D3', 'Q8'),
   });
 });
 
 test('fr_inb_01_ac2_los_angeles', async () => {
   assert.deepEqual(await grouped('America/Los_Angeles', 'cs', '2026-10-14'), {
-    today: ps('Q7', 'Q6', 'N1'), yesterday: ps('Q1', 'T1', 'Q2'), week: ps('D1', 'S1'), older: ps('P1', 'Q4', 'Q5', 'D3', 'Q8'),
+    today: ps('Q7', 'Q6', 'N1'), yesterday: ps('Q1', 'T1', 'Q2'), week: ps('D1', 'S1'), older: ps('P1', 'D3', 'Q8'),
   });
 });
 
