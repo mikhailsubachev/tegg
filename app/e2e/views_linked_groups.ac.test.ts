@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import {
-  FX, REPO, appiumDown, changedPaths, end, marks, need, ready, session, shown, sleep, support, testEnv, tmp, tree, waitFor, type Driver, type Env,
+  FX, REPO, appiumDown, changedPaths, end, marks, need, needInGroup, ready, session, shown, sleep, support, testEnv, tmp, tree, waitFor, type Driver, type Env,
 } from './helpers/capture.ts';
 
 after(appiumDown);
@@ -54,19 +54,33 @@ async function waitText(c: Ctx, rel: string, ok: (t: string | null) => boolean, 
   await waitFor(() => ok(read(c, rel)), ms);
   return read(c, rel);
 }
-/** Group › Linked object › <type name> with real clicks. */
-async function chooseLinked(d: Driver, typeName: string) {
-  await (await need(d, 'Group', 5000)).click();
+// D-504: TEGG_NOW sets where the UI's clock starts; it runs on from there, and the UI passes that `now` to the query
+// write, so `modified:` is the test clock plus the seconds the test has run. The rest of the file is byte-exact.
+const MODIFIED = /^modified: (\S+)$/m;
+const modifiedOf = (t: string | null) => MODIFIED.exec(t ?? '')?.[1] ?? null;
+const withModified = (want: string, t: string | null) => want.replace(MODIFIED, `modified: ${modifiedOf(t)}`);
+const sameButModified = (t: string | null, want: string) => modifiedOf(t) !== null && t === withModified(want, t);
+function assertModified(t: string | null, what: string) {
+  const ms = Date.parse(modifiedOf(t) ?? '');
+  assert.ok(ms >= Date.parse(NOW_V) && ms < Date.parse(NOW_V) + 10 * 60_000, `${what}: modified on the test clock (${modifiedOf(t)})`);
+}
+/** The Group button's accessible name: `Group`, or `Group by Linked: <Type>` on a linked grouping (§64, D-3471). */
+const GROUP = 'Group';
+const groupLinked = (typeName: string) => `Group by Linked: ${typeName}`;
+/** Group › Linked object › <type name> with real clicks; `button` is the Group button's current name. */
+async function chooseLinked(d: Driver, typeName: string, button = GROUP) {
+  await (await need(d, button, 5000)).click();
   await sleep(300);
   await (await need(d, 'Linked object', 3000)).click();
   await sleep(300);
   await (await need(d, typeName, 3000)).click();
   await sleep(300);
 }
-async function choose(d: Driver, item: string) {
-  await (await need(d, 'Group', 5000)).click();
+/** Group › <item> (inside the `Group by` menu) with real clicks; `button` is the Group button's current name. */
+async function choose(d: Driver, item: string, button = GROUP) {
+  await (await need(d, button, 5000)).click();
   await sleep(300);
-  await (await need(d, item, 3000)).click();
+  await (await needInGroup(d, 'Group by', item, 3000)).click();
   await sleep(300);
 }
 
@@ -82,12 +96,14 @@ test('fr_qry_05_ac63_group_menu_linked_object', { timeout: 300_000 }, async () =
     const d = await launch(c, 'query/Vše');
     await chooseLinked(d, 'Projekt');
     const want = expected('queries/vse-linked-projekt.yml');
-    assert.equal(await waitText(c, Q('Vše'), (t) => t === want, 5000), want, 'Vše.yml gains `group_by: { linked: projekt }` and modified:');
+    const got = await waitText(c, Q('Vše'), (t) => sameButModified(t, want), 5000);
+    assert.equal(got, withModified(want, got), 'Vše.yml gains `group_by: { linked: projekt }` and modified:');
+    assertModified(got, 'Vše.yml');
     const afterT = tree(c.vault);
     assert.deepEqual(changedPaths(before, afterT), [Q('Vše')], 'only the query file; every other file byte-, mtime- and inode-identical');
     const b0 = before[Q('Vše')], b1 = afterT[Q('Vše')];
     assert.ok(b0 !== 'dir' && b1 !== 'dir' && b0.ino !== b1.ino, 'written atomically (a new inode)');
-    assert.ok(await shown(d, 'Linked: Projekt', 3000), 'the Group button reads `Linked: Projekt`');
+    assert.ok(await shown(d, groupLinked('Projekt'), 3000), 'the Group button reads `Linked: Projekt` (named `Group by Linked: Projekt`)');
   } finally { await cleanup(c); }
 });
 
@@ -100,14 +116,17 @@ test('fr_qry_05_ac69_query_page_writes_linked_group_by', { timeout: 300_000 }, a
     const before = tree(c.vault);
     const d = await launch(c, `query/${PODLE}`);
     for (const [act, file] of [
-      [() => choose(d, 'Tags'), 'queries/podle-projektu-tags.yml'],
+      // The query starts grouped by Linked: Projekt, so the button is named for it; on Tags it is `Group`.
+      [() => choose(d, 'Tags', groupLinked('Projekt')), 'queries/podle-projektu-tags.yml'],
       [() => chooseLinked(d, 'Zpráva'), 'queries/podle-projektu-zprava.yml'],
-      [() => choose(d, 'None'), 'queries/podle-projektu-none.yml'],
+      [() => choose(d, 'None', groupLinked('Zpráva')), 'queries/podle-projektu-none.yml'],
     ] as [() => Promise<void>, string][]) {
       const prev = tree(c.vault);
       await act();
       const want = expected(file);
-      assert.equal(await waitText(c, Q(PODLE), (t) => t === want, 5000), want, `${file}: only the group_by line and modified:`);
+      const got = await waitText(c, Q(PODLE), (t) => sameButModified(t, want), 5000);
+      assert.equal(got, withModified(want, got), `${file}: only the group_by line and modified:`);
+      assertModified(got, file);
       assert.deepEqual(changedPaths(prev, tree(c.vault)), [Q(PODLE)], `${file}: one file written`);
     }
     assert.deepEqual(changedPaths(before, tree(c.vault)), [Q(PODLE)], 'nothing else changed');
@@ -133,7 +152,7 @@ test('fr_qry_05_ac70_linked_grouping_on_the_type_page', { timeout: 300_000 }, as
     d = await launch(c, 'type/zpráva');
     await (await need(d, 'All Zprávy', 5000)).click();
     await sleep(500);
-    assert.ok(await shown(d, 'Linked: Projekt', 5000), 'after a relaunch All Zprávy is still grouped by Linked: Projekt');
+    assert.ok(await shown(d, groupLinked('Projekt'), 5000), 'after a relaunch All Zprávy is still grouped by Linked: Projekt');
     assert.ok(await shown(d, 'No Projekt', 5000), 'with the No Projekt group');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'still no vault write');
   } finally { await cleanup(c); }

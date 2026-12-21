@@ -10,10 +10,10 @@
 // v1-views.md part seven §66. Written from the ACs and the contracts only (D-61). Shared helpers: app/e2e/helpers/capture.ts.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
-  FX, NOW, activateFinder, appiumDown, captureOpen, changedPaths, end, fx, hotkey, inboxCopy, need, paste, press, ready, session, shown, sleep, support, testEnv, tmp, tree,
+  FX, NOW, activateFinder, appiumDown, captureOpen, changedPaths, clickable, end, fx, hotkey, inboxCopy, need, paste, press, ready, session, shown, sleep, support, testEnv, tmp, tree,
   typeAscii, waitFile, waitFor, waitMark, type Driver,
 } from './helpers/capture.ts';
 
@@ -51,6 +51,19 @@ const marks = (sup: string) => files(sup, (n) => n === 'review-backfill.json');
 const read = (c: Ctx, rel: string) => (existsSync(join(c.vault, rel)) ? readFileSync(join(c.vault, rel), 'utf8') : null);
 const setReview = (text: string, v: string) => text.replace(/^review: .*$/m, `review: ${v}`);
 const BACKFILL = { TEGG_TEST_BACKFILL: '1' };
+/** A switch (`role="switch"`, XCUIElementTypeSwitch 40) by its accessible name. */
+async function needSwitch(d: Driver, label: string, ms = 3000): Promise<any> {
+  const l = label.replace(/"/g, '\\"');
+  const endAt = Date.now() + ms;
+  while (true) {
+    for (const e of await d.$$(`-ios predicate string:elementType == 40 AND (label == "${l}" OR title == "${l}")`).catch(() => [] as any[])) {
+      if (await e.isDisplayed().catch(() => false)) return clickable(d, e);
+    }
+    if (Date.now() > endAt) break;
+    await sleep(100);
+  }
+  assert.fail(`the switch "${label}" is shown`);
+}
 
 // ------------------------------------------------------------------------------------------------ FR-INB-01 AC-19
 
@@ -104,8 +117,11 @@ test('fr_inb_02_ac22_wall_card_pill_is_a_button', { timeout: 300_000 }, async ()
   await ready();
   const c = fresh('inb02ac22');
   try {
+    // The inbox fixture and new-empty/.tegg have no queries folder. The sort level is the `{ by, order }` mapping that
+    // the core reads (v1-views §1.2; `- modified: desc` is not a sort level).
+    mkdirSync(join(c.vault, '.tegg/queries'), { recursive: true });
     writeFileSync(join(c.vault, '.tegg/queries/Ke kontrole.yml'),
-      '# Tegg saved query (FR-QRY-03). Edit it in Tegg or by hand.\nversion: 1\ntitle: Ke kontrole\ntypes: []\nmatch: all\nfilters:\n  - review: unreviewed\nsort:\n  - modified: desc\nlimit: 50\nview: wall\n');
+      '# Tegg saved query (FR-QRY-03). Edit it in Tegg or by hand.\nversion: 1\ntitle: Ke kontrole\ntypes: []\nmatch: all\nfilters:\n  - review: unreviewed\nsort: { by: modified, order: desc }\nlimit: 50\nview: wall\n');
     const before = tree(c.vault);
     const d = await launch(c, 'query/Ke kontrole');
     await (await need(d, 'Mark "Koupit mléko" reviewed', 5000)).click();
@@ -129,7 +145,8 @@ test('fr_typ_12_ac13_turning_quick_note_review_off', { timeout: 300_000 }, async
     const d = await launch(c, 'type/quick-note');
     await (await need(d, 'Type settings', 5000)).click();
     await sleep(500);
-    await (await need(d, 'Review workflow', 5000)).click();
+    // The section list's link carries the same name and comes first: click the switch itself (role="switch").
+    await (await needSwitch(d, 'Review workflow', 5000)).click();
     assert.ok(await shown(d, 'Turn off review for Quick Notes?', 3000), 'the dialog');
     assert.ok(await shown(d, 'Removes the review state from 8 quick notes.', 2000), 'with the count of 8');
     await (await need(d, 'Turn off', 2000)).click();
