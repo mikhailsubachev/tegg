@@ -49,6 +49,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.504  | 2026-12-19 | Slice GC: look, limits and test changes approved → D-3442; the owner's maximums of crossings for two notes → D-3443; the ring of small graphs avoids crossings → D-3444 |
 | v1.505  | 2026-12-19 | Slice GC: seven browser tests follow the ring without crossings → D-3445 |
 | v1.506  | 2026-12-20 | Six changes to ten real-app tests after the first run for 0.20.1 → D-3446; two speed tests' timing → D-3447; five more corrections and one known failure → D-3448 |
+| v1.508  | 2026-12-21 | The owner approves a change to an acceptance test only when it changes the BRD or a design → D-3496 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -342,6 +343,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3450 | An import follows the review workflow (owner, 2026-12-19: "import rule approved") | A Capacities `reviewed` value becomes `review` only in a type whose review workflow is on (Quick Note and Daily Note always); for any other type it is dropped and listed in the report. Extends D-3341 to imports; amends FR-IMP-15 (AC-2, new AC-9) |
 | D-3451 | The review switch lists what it could not read (owner, 2026-12-19, proposal accepted) | An object that is online-only in iCloud or can't be read is skipped and listed with its reason and `Retry`, not left out without a word, also when nothing else changes. A note online-only since before the vault opened has an unknown type: the type's folder decides, and Retry leaves a note of another type alone. A retried note joins the switch's Undo (FR-TYP-12 AC-9) |
 | D-3452 | Notes that come while the review dialog is open follow the switch (owner, 2026-12-19, proposal accepted) | Confirming looks at the type's objects once more; one added since the dialog opened is changed with the others, in the same backup and Undo. The dialog's count is not updated (FR-TYP-12 AC-5, AC-6) |
+| D-3496 | Who approves a change to an acceptance test (owner, 2026-12-21: "i do not need to approve the change until it actually changes my brd or designs") | The owner approves it only when it changes what the BRD (a requirement, a limit or a decision) or an approved design says. Every other change (timing, locators, fixtures, harness, renumbering, quarantine, following a decision already made) needs no approval and no decision row: its commit carries `AC-Test-Change: <reason>; behaviour-unchanged`, and the QA reviewer checks each one against its AC. If the test is right and the app is wrong, the app is fixed. Amends D-61 (TS-I3, TS-I AC-1, AC-5, AC-6) |
 
 ---
 
