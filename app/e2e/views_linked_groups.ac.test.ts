@@ -147,12 +147,18 @@ test('fr_qry_05_ac70_linked_grouping_on_the_type_page', { timeout: 300_000 }, as
     assert.ok(await waitFor(() => uiState(c)?.allView?.['zpráva']?.groupLinked === true, 5000), 'ui-state.json allView.zpráva.groupLinked');
     assert.equal(uiState(c)?.allView?.['zpráva']?.groupBy, 'projekt', 'and groupBy projekt');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'no vault file is written');
+    // Before the relaunch: the choice shows in this session (the button and the linked groups).
+    assert.ok(await shown(d, groupLinked('Projekt'), 5000), 'All Zprávy is grouped by Linked: Projekt before the relaunch');
+    assert.ok(await shown(d, 'No Projekt', 5000), 'with the No Projekt group before the relaunch');
     await end(c.d);
     c.d = undefined;
+    const stored = JSON.stringify(uiState(c)?.allView ?? null);
     d = await launch(c, 'type/zpráva');
     await (await need(d, 'All Zprávy', 5000)).click();
     await sleep(500);
-    assert.ok(await shown(d, groupLinked('Projekt'), 5000), 'after a relaunch All Zprávy is still grouped by Linked: Projekt');
+    const grouped = await shown(d, groupLinked('Projekt'), 5000);
+    const plain = grouped ? false : await shown(d, GROUP, 1000);
+    assert.ok(grouped, `after a relaunch All Zprávy is still grouped by Linked: Projekt (allView at quit ${stored}, now ${JSON.stringify(uiState(c)?.allView ?? null)}; a plain \`Group\` button shown: ${plain})`);
     assert.ok(await shown(d, 'No Projekt', 5000), 'with the No Projekt group');
     assert.deepEqual(changedPaths(before, tree(c.vault)), [], 'still no vault write');
   } finally { await cleanup(c); }
