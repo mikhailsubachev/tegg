@@ -12,7 +12,7 @@ import { useWallReview } from './wallReview';
 
 export type { BoardControl, BoardFilter };
 
-export function QueryWall({ result, rows, name, title, readOnly, types, filter, apply, rerun, controlRef, foldKey = null, env }: {
+export function QueryWall({ result, rows, name, title, readOnly, types, filter, apply, rerun, controlRef, foldKey = null, env, narrow = false }: {
   result: QueryResultDto & { def: QueryDefDto };
   /** The ungrouped wall's results (narrowed by the toolbar's filters); a grouped wall narrows its lanes itself. */
   rows?: QueryResultDto['rows'];
@@ -26,6 +26,8 @@ export function QueryWall({ result, rows, name, title, readOnly, types, filter, 
   controlRef?: MutableRefObject<BoardControl | null>;
   foldKey?: string | null;
   env?: QueryEnvDto | null;
+  /** D-3475: a query block in a note's column (smaller group titles). */
+  narrow?: boolean;
 }) {
   // v1-views §66 (D-3459): the review pill of every card is a toggle here (query pages, query blocks, type-page tabs,
   // All <plural>; not on the phone); the cards marked reviewed stay while the view filters on review.
@@ -35,7 +37,7 @@ export function QueryWall({ result, rows, name, title, readOnly, types, filter, 
   const live = review?.live ? <div className="sr-live sr-only" role="status" aria-live="polite"><span key={review.live.n}>{review.live.text}</span></div> : null;
   if (shown.group) {
     return <>{live}<QueryBoard result={{ ...shown, group: shown.group }} name={name} title={title} readOnly={readOnly} types={types} filter={filter}
-      apply={apply} rerun={rerun} controlRef={controlRef} foldKey={foldKey} env={env} review={review} /></>;
+      apply={apply} rerun={rerun} controlRef={controlRef} foldKey={foldKey} env={env} review={review} narrow={narrow} /></>;
   }
   if (controlRef) controlRef.current = null;
   return <>{live}<WallGrid rows={shown.rows} title={title} name={name} types={types} readOnly={readOnly} rerun={rerun} taskDefs={result.taskDefs} env={env} review={review} /></>;

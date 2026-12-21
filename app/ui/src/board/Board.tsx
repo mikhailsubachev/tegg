@@ -7,6 +7,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { t } from '../i18n/catalog';
 import { Icon } from '../shell/Icon';
 import { isPhone } from '../phone/layout';
+import { RefAnchor } from '../links/ChipParts';
+import { queryNav } from '../queries/nav';
 import './board.css';
 
 export type BoardLaneView = {
@@ -33,7 +35,9 @@ export type BoardLaneView = {
   /** Q2-T: the hint under the heading (`p.lane-hint`: the done lane's window). */
   hint?: string;
   /** Q2-T: the heading's tone (`data-tone`). */
-  tone?: 'danger' | 'muted' | null;
+  tone?: 'current' | 'danger' | 'muted' | null;
+  /** Part seven §65 (D-3487): a relation or linked lane's object; its title is a link (`a.group-link`). */
+  target?: string | null;
   /** Q2-T: the count part of the lane's accessible name (`board.laneCountOf`); `board.laneCount` by default. */
   countLabel?: string;
   /** Part five (R240, D-2682): the current period of a date grouping (highlighted, shown also when empty). */
@@ -82,7 +86,26 @@ export type BoardProps = {
   onCardFocus?: (key: string | null, laneId: string | null) => void;
   /** The card to focus once it is in the DOM (Back to the board, a moved card). */
   focusRequest?: { key: string; laneId: string | null; n: number; keepScroll?: boolean } | null;
+  /** Part seven (D-3475): smaller lane titles (a query block in a note's column; the phone is narrow anyway). */
+  narrow?: boolean;
 };
+
+/** Part seven §65 (D-3461, D-3476): the title's tone: the current period in the link colour, `No …` muted. */
+function toneOf(l: BoardLaneView): 'current' | 'danger' | 'muted' | null {
+  if (l.current) return 'current';
+  if (l.tone) return l.tone;
+  return l.kind === 'none' ? 'muted' : null;
+}
+
+/** A relation or linked lane's title: a plain link with ↗ that opens (and previews, FR-LNK-12) its object (D-3487). */
+function LaneLink({ path, label }: { path: string; label: string }) {
+  return (
+    <RefAnchor href="#" tabIndex={0} className="group-link" data-link-kind="note" data-path={path} aria-label={label}
+      reference={{ target: { path, fragment: null, kind: 'note' }, kind: 'chip', open: () => queryNav()?.openNote(path) }}>
+      <span className="group-title" data-user-content>{label}</span><span className="group-link-arrow" aria-hidden="true">↗</span>
+    </RefAnchor>
+  );
+}
 
 /** At most this many card elements in the DOM (NFR-PERF-07 AC-3). */
 const MAX_DOM_CARDS = 150;
@@ -118,10 +141,12 @@ export function Board(p: BoardProps) {
   const live = useRef(p);
   live.current = p;
   const vertical = p.lanes === 'vertical';
+  // Part seven §65 (D-3466): Board columns have column headers: no chevron, no folds (stored ones kept); rows keep them.
+  const columnHeads = vertical;
   const folded = new Set(p.folded);
 
   // ---- roving focus (D-1789): one card of the board is a Tab stop, the first card of the first lane with cards.
-  const firstCard = (() => { for (const l of p.data) if (l.cards.length && !(folded.has(l.id) && !vertical)) return { key: l.cards[0], lane: l.id }; return null; })();
+  const firstCard = (() => { for (const l of p.data) if (l.cards.length && !(folded.has(l.id) && !columnHeads)) return { key: l.cards[0], lane: l.id }; return null; })();
   const current = active && p.data.some((l) => l.id === active.lane && l.cards.includes(active.key)) ? active : firstCard;
   const cardEl = (key: string, lane: string) => root.current?.querySelector<HTMLElement>(`article[data-board-card="${CSS.escape(key)}"][data-lane="${CSS.escape(lane)}"]`) ?? null;
   const focusCard = (key: string, lane: string, keepScroll = false) => {
@@ -152,7 +177,7 @@ export function Board(p: BoardProps) {
   });
 
   const move = (key: string, lane: string, e: React.KeyboardEvent<HTMLElement>) => {
-    const lanes = p.data.filter((l) => !(folded.has(l.id) && !vertical));
+    const lanes = p.data.filter((l) => !(folded.has(l.id) && !columnHeads));
     const li = lanes.findIndex((l) => l.id === lane);
     if (li < 0) return;
     const ci = lanes[li].cards.indexOf(key);
@@ -330,7 +355,7 @@ export function Board(p: BoardProps) {
     window.addEventListener('resize', on);
     return () => { target.removeEventListener('scroll', on); window.removeEventListener('resize', on); if (raf) cancelAnimationFrame(raf); };
   }, []);
-  const total = p.data.reduce((n, l) => n + (folded.has(l.id) && !vertical ? 0 : l.cards.length), 0);
+  const total = p.data.reduce((n, l) => n + (folded.has(l.id) && !columnHeads ? 0 : l.cards.length), 0);
   const perLane = Math.max(10, Math.floor(MAX_DOM_CARDS / Math.max(1, p.data.length)));
   const windowOf = (laneId: string, count: number): { from: number; to: number; perRow: number } => {
     const perRow = vertical ? 1 : Math.max(1, Math.floor(((root.current?.clientWidth ?? 800) + CARD_GAP) / (210 + CARD_GAP)));
@@ -383,10 +408,11 @@ export function Board(p: BoardProps) {
   return (
     <div ref={root} role="group" aria-label={p.label} data-user-content="" data-board="" data-lanes={p.lanes} data-group-by={p.groupBy}
       data-board-name={p.name ?? undefined} data-wall={p.wall ? '' : undefined} data-grouped={p.wall ? 'true' : undefined}
-      className={`board board-${p.lanes}${drag ? ' dragging' : ''}`}>
+      data-narrow={p.narrow || isPhone() ? '' : undefined}
+      className={`board board-${p.lanes}${columnHeads ? ' board-columns' : ''}${drag ? ' dragging' : ''}`}>
       <div className="board-scroll">
         {p.data.map((l) => {
-          const isFolded = !vertical && folded.has(l.id);
+          const isFolded = !columnHeads && folded.has(l.id);
           const headingId = `lane-${cssId(p.name ?? 'inline')}-${cssId(l.id)}`;
           const overDay = drag && drag.over && drag.over !== drag.from && l.days?.some((d) => d.id === drag.over) ? drag.over : null;
           const over = drag && drag.over && drag.over !== drag.from && (drag.over === l.id || overDay) ? p.dropLabel(drag.key, drag.from, drag.over, drag.alt) : null;
@@ -401,13 +427,13 @@ export function Board(p: BoardProps) {
               aria-description={l.excluded ? t('board.excluded') : undefined}
               data-lane={l.id} data-lane-kind={l.kind} data-excluded={l.excluded ? '' : undefined} data-drop-target={l.dropTarget ? 'true' : 'false'}
               data-folded={isFolded ? '' : undefined} data-color={l.kind === 'done' && l.color ? l.color : undefined}
-              className={['board-lane', l.current ? 'group-current' : '', l.excluded ? 'excluded' : '', over !== null ? 'drop-over' : '', laneOver ? `lane-drop-${laneOver}` : '', laneDrag?.id === l.id ? 'lane-dragging' : ''].filter(Boolean).join(' ')}>
-              <header className="board-lane-head">
-                {!vertical && (
+              className={['board-lane', 'group-block', l.current ? 'group-current' : '', l.excluded ? 'excluded' : '', over !== null ? 'drop-over' : '', laneOver ? `lane-drop-${laneOver}` : '', laneDrag?.id === l.id ? 'lane-dragging' : ''].filter(Boolean).join(' ')}>
+              <header className="board-lane-head group-strip">
+                {!columnHeads && (
                   <button type="button" tabIndex={0} className="icon-button small lane-fold" aria-expanded={!isFolded} data-command="board.toggleLane"
                     aria-label={t(isFolded ? 'board.expand' : 'board.collapse', { lane: l.label })}
                     onClick={(e) => p.onFold(l.id, e.altKey)}>
-                    <Icon name={isFolded ? 'chevron-right' : 'chevron-down'} size={13} />
+                    <Icon name={isFolded ? 'chevron-right' : 'chevron-down'} size={13} dataIcon="" />
                   </button>
                 )}
                 {/* Slice AND-2 (android-phone §9.5, RA11): no lane grips on the phone. */}
@@ -418,12 +444,15 @@ export function Board(p: BoardProps) {
                     <Icon name="grip" size={13} />
                   </span>
                 )}
-                <h2 id={headingId} data-color={(l.kind === 'option' || l.kind === 'done') && l.color ? l.color : undefined} data-tone={l.tone ?? undefined}
-                  style={(l.kind === 'option' || l.kind === 'done') && l.color ? { color: `var(--type-${l.color})` } : undefined}>
+                <h2 id={headingId} className={l.target ? undefined : 'group-title'} data-color={(l.kind === 'option' || l.kind === 'done') && l.color ? l.color : undefined} data-tone={toneOf(l) ?? undefined}
+                  style={(l.kind === 'option' || l.kind === 'done') && l.color && !toneOf(l) ? { color: `var(--type-${l.color})` } : undefined}>
                   {l.badge && <span className="group-badge">{l.badge}</span>}
-                  <span data-user-content={l.userLabel ? '' : undefined}>{l.label}</span>
+                  {l.target
+                    ? <LaneLink path={l.target} label={l.label} />
+                    : <span data-user-content={l.userLabel ? '' : undefined}>{l.label}</span>}
                 </h2>
-                <span className="count" aria-hidden="true">{l.cards.length}</span>
+                {/* §65: `<n> items` in rows; the bare number in columns. */}
+                <span className="count group-count" aria-hidden="true" data-count={l.cards.length}>{columnHeads ? l.cards.length : t('group.items', { count: l.cards.length })}</span>
               </header>
               {l.hint && <p className="lane-hint">{l.hint}</p>}
               {l.excluded && <p className="lane-excluded">{l.excludedText}</p>}

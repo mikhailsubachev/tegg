@@ -101,23 +101,45 @@
 .view-toolbar .group-button { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
 .view-toolbar .group-button:hover, .view-toolbar .group-button[aria-expanded="true"] { color: var(--text); background: var(--hover); }
 
-/* Slice Q3 (R225; boards Views H1, H2): grouped Table and List headers. */
-.query-table tr.group-header > td { padding: 0; background: var(--panel); border-bottom: 1px solid var(--border); }
-.group-header-cell, div.group-header { display: flex; align-items: center; gap: 6px; min-height: 30px; padding: 3px 8px; }
-div.group-header { border-bottom: 1px solid var(--border); position: sticky; top: 0; background: var(--bg); z-index: 1; }
-.group-header .group-value { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.group-header .group-value.link-chip { font-weight: 500; }
-/* Part five (R240, D-2682): the current period: accent tint, a 3 px accent bar, the badge (FR-UX-05: tokens only). */
-.query-table tr.group-header.group-current, .query-table tr.group-header.group-current > td, div.group-header.group-current { background: var(--link-bg); }
-.query-table tr.group-header.group-current, div.group-header.group-current, .query-table tr.group-header.group-current > td:first-child { box-shadow: inset 3px 0 0 var(--link); }
-.group-header .group-badge, .board-lane .group-badge { color: var(--link); font-weight: 600; white-space: nowrap; }
+/* Slice Q3 (R225; boards Views H1, H2) and part seven (R279; D-3461, D-3475, D-3490): grouped Table and List headers.
+   A List group is a bordered block (`.group-block`) whose header is a tinted strip (`.group-strip`): chevron, the title
+   (18 px bold; 15 px where narrow), the `<n> items` chip. A Table keeps one table; its header rows carry the strip.
+   The current period is the link colour only (no tint, no bar). Colours only from the theme tokens (FR-UX-05). */
+.query-table tr.group-header > td { padding: 0; background: var(--group-strip); border-top: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); }
+.group-header-cell, div.group-header { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 12px 4px 8px; box-sizing: border-box; }
+div.group-strip, header.group-strip { background: var(--group-strip); }
+div.group-header { border-bottom: 1px solid var(--border-strong); position: sticky; top: 0; z-index: 1; border-radius: 9px 9px 0 0; }
+div.group-header[data-folded] { border-bottom: 0; border-radius: 9px; }
+.query-group.group-block { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); }
+.query-group.group-block > .query-list { padding: 4px 8px 8px; margin: 0; }
+.query-group + .query-group { margin-top: 14px; }
+.group-title, .board-lane-head h2, a.group-link { font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
+.group-title, .board-lane-head h2 { color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.board-lane-head h2 .group-title, a.group-link .group-title { font-size: inherit; }
+/* D-3475: narrow places (a query block in a note's column, the phone) and Board columns: 15 px titles. */
+.query-grouped-list[data-narrow] .group-title, .query-grouped-list[data-narrow] a.group-link,
+.board-columns .board-lane-head h2, .board[data-narrow] .board-lane-head h2 { font-size: 15px; }
+.group-title[data-tone="current"] { color: var(--link); }
+.group-title[data-tone="danger"] { color: var(--danger); }
+.group-title[data-tone="muted"] { color: var(--muted); }
+/* D-3487: a relation or linked object's title is a plain link (no chip, no icon), then ↗. */
+a.group-link { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; color: inherit; background: transparent; border: 0; border-radius: 6px; padding: 0 4px; margin-left: -4px; text-decoration: none; font: inherit; }
+a.group-link > span[data-user-content] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+a.group-link:hover { text-decoration: underline; }
+a.group-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.group-link-arrow { color: var(--link); font-size: 0.8em; font-weight: 600; }
+.group-header .group-badge, .board-lane .group-badge { color: var(--link); font-weight: 700; white-space: nowrap; }
 .group-header .group-badge::after, .board-lane .group-badge::after { content: ' ·'; color: var(--muted); font-weight: 400; }
 .query-table .cell-date-time { font-variant-numeric: tabular-nums; }
-.group-header .count { color: var(--muted); font-variant-numeric: tabular-nums; }
+/* The count chip (§65 `span.count.group-count`). */
+.count.group-count { flex: none; font-size: 12px; font-weight: 500; line-height: 18px; color: var(--muted); background: var(--bg); border: 1px solid var(--border-strong); border-radius: 9px; padding: 0 7px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .group-header .group-grip { margin-left: auto; color: var(--muted); cursor: grab; display: inline-flex; padding: 2px; border-radius: 4px; opacity: 0; }
 .group-header:hover .group-grip, .group-header .group-grip:focus-visible { opacity: 1; }
 .group-header .group-grip[aria-disabled="true"] { cursor: default; }
 .group-header.group-dragging { opacity: 0.55; }
 .group-header.group-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .group-header.group-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
-.query-group + .query-group { margin-top: 4px; }
+
+/* Part seven §65: a List row's title 13 px, its details 12 px. */
+.query-list .link-chip [data-row-title] { font-size: 13px; }
+.query-list .link-chip .chip-details { font-size: 12px; }

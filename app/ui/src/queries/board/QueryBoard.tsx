@@ -71,7 +71,7 @@ export function registerBoardSnapshot(f: () => unknown): () => void {
 }
 
 /** Slice Q2's board, the grouped wall of slice Q3 (`QueryWall` draws it when the run has a grouping, v1-views §41.4). */
-export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types, filter, apply, rerun, controlRef, foldKey = null, env: runEnv, review = null }: {
+export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types, filter, apply, rerun, controlRef, foldKey = null, env: runEnv, review = null, narrow = false }: {
   result: QueryResultDto & { group: GroupingDto; def: QueryDefDto };
   /** The saved query's name (folds, the hook); null for an inline fence. */
   name: string | null;
@@ -92,6 +92,8 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
   env?: QueryEnvDto | null;
   /** v1-views §66: the review toggles of the cards (null: static pills). */
   review?: WallReview | null;
+  /** D-3475: smaller group titles (a block in a note's column). */
+  narrow?: boolean;
 }) {
   // Slice AND-2 (android-phone §9.5, D-2006): on the phone every board is view only (no drags, grips, `+`, tiles, menus).
   const readOnly = readOnlyProp ?? (isPhone() ? t('phone.viewOnly') : null);
@@ -196,7 +198,8 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
       ? l.kind !== 'done' && (l.kind === 'period' || l.kind === 'none')
       : l.dropTarget && !l.excluded && l.value !== null && (l.kind === 'option' || l.kind === 'tag' || l.kind === 'relation'));
     const hint = l.doneWithin !== null ? t(l.kind === 'done' ? 'board.doneHint' : 'board.doneStatusHint', { count: l.doneWithin }) : undefined;
-    const tone = isPeriod && l.id === 'period:today' && isTaskDue ? 'danger' as const : isPeriod && l.kind === 'none' ? 'muted' as const : null;
+    // D-3476: the today lane is the current period (the link colour); `Today & overdue` keeps danger (an Overdue heading).
+    const tone = isPeriod && l.id === 'period:today' ? (isTaskDue ? 'danger' as const : 'current' as const) : isPeriod && l.kind === 'none' ? 'muted' as const : null;
     return {
       id: l.id, kind: l.kind, label: labelOf(l), userLabel: !(l.kind === 'none' || l.kind === 'period' || l.kind === 'done' || l.kind === 'date'), color: l.color, cards, excluded: l.excluded,
       current: !!l.current, badge: dateHead(l)?.badge ?? null,
@@ -204,6 +207,8 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
       dropTarget: l.dropTarget, grip: laneMovable(l),
       newLabel: newOk ? t('board.newIn', { type: pageType!.name, lane: labelOf(l) }) : null,
       days, hint, tone, countLabel: countText(counted(cards)),
+      // Part seven §65 (D-3487): a relation or linked lane's title opens its object.
+      target: (l.kind === 'relation' || l.kind === 'linked') && l.target ? nfc(l.target) : null,
     };
   });
 
@@ -511,7 +516,7 @@ export function QueryBoard({ result, name, title, readOnly: readOnlyProp, types,
   const row = (key: string) => rowsByPath.get(key);
   return (
     <div ref={root} className="query-board">
-      <Board wall label={title} name={name} groupBy={nfc(group.key)} lanes={lanesDir(def.lanes)} data={lanesShown} folded={folded} onFold={onFold}
+      <Board wall narrow={narrow} label={title} name={name} groupBy={nfc(group.key)} lanes={lanesDir(def.lanes)} data={lanesShown} folded={folded} onFold={onFold}
         readOnly={readOnly}
         canDragCard={(key) => !!row(key) && !row(key)!.readOnly}
         dropLabel={dropLabel}
