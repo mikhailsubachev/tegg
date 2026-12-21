@@ -17,6 +17,8 @@ import { join, resolve } from 'node:path';
 import fc from 'fast-check';
 import type { GraphEdgeDto, GraphNodeDto, GraphResultDto } from '../ui/src/graph/types';
 import { PLAN, golden, hubLike, node, scenario } from './graph-data';
+import { CENTRE_DOT, wantedDot } from './graph-clusters-data';
+import { drawnOrder, orderProblems } from './graph-ring-order';
 
 type Mod = Record<string, any>;
 type Pt = { x: number; y: number };
@@ -110,7 +112,11 @@ test('fr_grp_05_ac7_tiles_up_to_fourteen_nodes', async () => {
   const m2 = await withSize(d2, true);
   assert.equal(m2.nodes.filter((n: any) => n.node.typeKey === 'tag' && n.shape === 'dot').length, 5, 'plan d2: 5 tag dots');
   assert.ok(m2.nodes.every((n: any) => n.shape === 'dot' && n.mode === 'dot'), 'plan d2: every node a dot');
-  assert.deepEqual([P.plan, P.rozpocet, P.zapis, P.jana, P.shrnuti].map((k) => size(m2, k)?.size), [16, 14, 14, 10, 10], 'plan d2: 16 / 14 / 10');
+  // Slice GC (R279, D-3434): dots grow with the vault-wide degree, the centre 16 px.
+  for (const k of [P.plan, P.rozpocet, P.zapis, P.jana, P.shrnuti]) {
+    const n = size(m2, k), want = k === P.plan ? CENTRE_DOT : wantedDot(n?.node.degree);
+    assert.ok(n && Math.abs(n.size - want) <= 1e-6, `plan d2: ${k} a ${want.toFixed(3)} px dot for ${n?.node.degree} links (got ${n?.size})`);
+  }
   // Size nodes by links off: default 28 / 10, the centre 38 / 16.
   const off1 = await withSize(d1, false);
   const off2 = await withSize(d2, false);
@@ -282,7 +288,11 @@ test('fr_grp_01_ac52_depth_one_on_a_ring_up_to_fourteen', async () => {
     const ones = r.nodes.filter((n) => n.depth === 1); // R121: the result's order
     assert.equal(ones.length, wantN, `setup: ${name} has ${wantN} depth-1 nodes`);
     const gm = await gmodel();
-    const pts = ones.map((n) => ({ k: nodeIdKey(n.id), p: pos.get(gm.nodeKey(n)) as Pt }));
+    // Slice GC (D-3443, D-3444, FR-GRP-01 AC-104; AC-Test-Change approved by the owner): the order is read from the
+    // positions; it is R121's, or one with fewer crossings where links cross in R121's.
+    const order = drawnOrder(vm, pos);
+    assert.deepEqual(orderProblems(name, vm, order, ones.map((n) => gm.nodeKey(n) as string)), [], `${name}: the order of the ring (D-3444)`);
+    const pts = order.map((k) => ({ k: nodeIdKey(ones.find((n) => gm.nodeKey(n) === k)!.id), p: pos.get(k) as Pt }));
     // Slice GP (FR-GRP-01 AC-52 changed to AC-70's ellipse, R254; D-2912; AC-Test-Change approved by the owner): mark
     // centre k at (cx + rx·cos θk, cy + ry·sin θk), θk = −90° + k·360°/n, one rx and one ry (± 1 px).
     const th = pts.map((_, i) => ((-90 + (i * 360) / wantN) * Math.PI) / 180);

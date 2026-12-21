@@ -1,24 +1,24 @@
 // Slice GL real-app tests (L6, Appium mac2 on the built test app, D-382): docs/acceptance/graph.md part six "Real-app
 // tests": FR-GRP-01 AC-74 (1) in the panel (Tři sousedé in a window as tall as the screen allows, the size printed) and
-// in the full view, AC-77 in the full view (Domácnost at depth 2, positions from the nodes' accessibility frames), AC-79
-// (1) with the helper process; NFR-PERF-11 AC-6 (2)'s Souhvězdí report (graph-request → graph-ready, 20 runs, no
-// target). The overlay graph-hubs is copied over the temporary copy of the graph vault, Souhvězdí written at run time;
+// in the full view, AC-79 (1) with the helper process. (AC-77 and NFR-PERF-11 AC-6, above 14 nodes, were replaced with
+// slice GC, D-3440.) The overlay graph-hubs is copied over the temporary copy of the graph vault;
 // TEGG_TEST=1 with the graph test clock and a temporary Application Support (D-62). Keys go only to Tegg (D-799).
 // Written from the ACs and the contract only (D-61).
+//
+// AC-79's order round the ring: the old order, or one with fewer crossing links (D-3444, D-3446; test/graph-ring-order.ts).
 //
 // Readings (RT points): a node's position is its accessibility frame's centre. The frame holds the mark and the label
 // below it, so its centre sits a fixed distance below the mark's for marks of one size and one-line labels: Tři
 // sousedé's ring is checked as the circle through Balkon, Půda and Sklep (a common offset leaves the radius and the
-// angles unchanged), with the canvas's size from the `Local graph: …` group's frame. AC-77's comparisons are between
-// frame centres (± 3 px for the offset between mark sizes).
+// angles unchanged), with the canvas's size from the `Local graph: …` group's frame.
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
-import { appiumDown, needInGroup, ready, shown, sleep, support, tmp, waitFor } from './helpers/capture.ts';
+import { appiumDown, ready, shown, sleep, support, tmp, waitFor } from './helpers/capture.ts';
 import { cleanupGraph, externalWrite, graphCopy, graphRoute, launchOn, noteRoute, type GraphCtx } from './helpers/graph.ts';
-import { canvasFrame, circleThrough, copyHubs, nodeCentres, nodeFrame, screenSize, windowTo, writeSouhvezdi } from './helpers/graph_gl.ts';
-import { lastRequestToReady, p95, readMarks } from './perf_graph.ts';
+import { orderProblems } from '../test/graph-ring-order.ts';
+import { canvasFrame, circleThrough, copyHubs, nodeCentres, nodeFrame, screenSize, windowTo } from './helpers/graph_gl.ts';
 
 after(appiumDown);
 process.on('exit', appiumDown);
@@ -26,19 +26,15 @@ process.on('exit', appiumDown);
 const TRI = 'Pages/Tři sousedé/Tři sousedé.md';
 const DOM = 'Pages/Domácnost/Domácnost.md';
 const SKLEP = 'Pages/Tři sousedé/Sklep.md';
-const SOUHVEZDI = 'Pages/Souhvězdí/Souhvězdí.md';
-const HUBS = ['Zahrada', 'Dílna', 'Knihovna', 'Kuchyně', 'Garáž'];
-const LEAVES: Record<string, number> = { Zahrada: 8, Dílna: 7, Knihovna: 9, Kuchyně: 6, Garáž: 6 };
 const ringMinOf = (w: number, h: number) => Math.min(140, Math.max(90, 0.25 * Math.min(w, h)));
 type Pt = { x: number; y: number };
 const angleOf = (p: Pt, c: Pt) => (Math.atan2(p.y - c.y, p.x - c.x) * 180) / Math.PI;
 const angleOff = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
 
-function fresh(name: string, o: { full?: Record<string, unknown>; panel?: Record<string, unknown>; panelWidth?: number; souhvezdi?: boolean } = {}): GraphCtx {
+function fresh(name: string, o: { full?: Record<string, unknown>; panel?: Record<string, unknown>; panelWidth?: number } = {}): GraphCtx {
   const base = tmp(`gl-${name}`);
   const vault = graphCopy(base);
   copyHubs(vault);
-  if (o.souhvezdi) writeSouhvezdi(vault);
   const graph = { ...(o.full ? { full: o.full } : {}), ...(o.panel ? { panel: o.panel } : {}) };
   const sup = support(base, {
     ui: {
@@ -47,6 +43,15 @@ function fresh(name: string, o: { full?: Record<string, unknown>; panel?: Record
     },
   });
   return { base, vault, sup, log: join(base, 'perf-0.jsonl'), runs: 0 };
+}
+/** The graph of Domácnost and its neighbours as `orderProblems` reads it, with the links the vault's files hold now. */
+function ringOf(vault: string, titles: string[]) {
+  const path = (t: string) => (t === 'Sklep' ? SKLEP : `Pages/Domácnost/${t}.md`);
+  const all = ['Domácnost', ...titles];
+  const edges = all.flatMap((a) => [...readFileSync(join(vault, path(a)), 'utf8').matchAll(/\[\[([^\]|#]+)/g)]
+    .map((m) => m[1].normalize('NFC')).filter((b) => b !== a && all.includes(b)).map((b) => ({ a: { path: path(a) }, b: { path: path(b) } })));
+  assert.ok(edges.length >= titles.length, `setup: Domácnost links its ${titles.length} neighbours (${edges.length} links read)`);
+  return { centre: 'Domácnost', nodes: all.map((t) => ({ key: t, node: { id: { path: path(t) }, depth: t === 'Domácnost' ? 0 : 1 } })), edges };
 }
 /** AC-74 (1) from the frames: the circle through the three neighbours, its radius and angles. */
 async function triRing(d: Awaited<ReturnType<typeof launchOn>>, where: string): Promise<string[]> {
@@ -101,51 +106,6 @@ test('fr_grp_01_ac74_small_graphs_keep_a_natural_size', { timeout: 600_000 }, as
   assert.deepEqual(bad, [], 'AC-74 (1): Balkon, Půda, Sklep on a circle of radius ringMin at −90°, 30°, 150°');
 });
 
-// ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-77
-
-test('fr_grp_01_ac77_hubs_keep_apart', { timeout: 600_000 }, async () => {
-  await ready();
-  const c = fresh('ac77', { full: { depth: 2 } });
-  try {
-    const d = await launchOn(c, graphRoute(DOM));
-    windowTo(1440, 980);
-    await sleep(1500);
-    assert.ok(await shown(d, 'Zahrada 01, Page', 5000), 'the full view draws Domácnost at depth 2');
-    const titles = ['Domácnost', ...HUBS, 'Bylinky', 'Nářadí', 'Katalog', ...HUBS.flatMap((h) => Array.from({ length: LEAVES[h] }, (_, i) => `${h} ${String(i + 1).padStart(2, '0')}`))];
-    const pts = await nodeCentres(d, titles);
-    const missing = titles.filter((t) => !pts[t]);
-    assert.deepEqual(missing, [], 'every node of Domácnost at depth 2 has an accessibility frame');
-    const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-    const bad: string[] = [];
-    for (let i = 0; i < HUBS.length; i++) for (let j = i + 1; j < HUBS.length; j++) {
-      const g = dist(pts[HUBS[i]], pts[HUBS[j]]);
-      if (g < 210 - 3) bad.push(`(a) ${HUBS[i]}–${HUBS[j]} ${g.toFixed(1)} px apart (< 210)`);
-    }
-    for (const h of HUBS) for (let i = 1; i <= LEAVES[h]; i++) {
-      const leaf = `${h} ${String(i).padStart(2, '0')}`;
-      const other = HUBS.filter((x) => x !== h).find((x) => dist(pts[leaf], pts[x]) <= dist(pts[leaf], pts[h]));
-      if (other) bad.push(`(b) ${leaf} nearer ${other} than ${h}`);
-    }
-    const zk = dist(pts.Zahrada, pts['Kuchyně']), dg = dist(pts['Dílna'], pts['Garáž']);
-    if (!(dist(pts.Bylinky, pts.Zahrada) < zk && dist(pts.Bylinky, pts['Kuchyně']) < zk)) bad.push('(c) Bylinky between Zahrada and Kuchyně');
-    if (!(dist(pts['Nářadí'], pts['Dílna']) < dg && dist(pts['Nářadí'], pts['Garáž']) < dg)) bad.push('(c) Nářadí between Dílna and Garáž');
-    const t = ['Knihovna', 'Dílna', 'Garáž'];
-    const closest = Math.min(dist(pts[t[0]], pts[t[1]]), dist(pts[t[0]], pts[t[2]]), dist(pts[t[1]], pts[t[2]]));
-    for (const h of t) if (!(dist(pts.Katalog, pts[h]) < closest)) bad.push(`(c) Katalog nearer ${h} than the closest two of the three`);
-    const cc = pts['Domácnost'];
-    if (Math.abs(pts['Dílna'].x - cc.x) > 3 || !(pts['Dílna'].y < cc.y)) bad.push(`(4) Dílna directly above Domácnost (${JSON.stringify(pts['Dílna'])} vs ${JSON.stringify(cc)})`);
-    const order = ['Dílna', 'Knihovna', 'Zahrada', 'Garáž', 'Kuchyně'];
-    const a0 = angleOf(pts[order[0]], cc);
-    const rel = order.map((x) => (angleOf(pts[x], cc) - a0 + 360) % 360);
-    for (let i = 1; i < rel.length; i++) if (!(rel[i] > rel[i - 1])) bad.push(`(4) ${order[i]} after ${order[i - 1]} clockwise (${rel.map((v) => v.toFixed(1)).join(', ')})`);
-    const cv = await canvasFrame(d);
-    if (!cv || Math.abs(cv.x + cv.width / 2 - cc.x) > 3) bad.push(`(4) Domácnost at the canvas's centre across (± 3; ${JSON.stringify(cv)} vs ${JSON.stringify(cc)})`);
-    assert.deepEqual(bad, [], 'AC-77 (a), (b), (c), (4) in the built app\'s full view, from the accessibility frames');
-  } finally {
-    await cleanupGraph(c);
-  }
-});
-
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-79 (1)
 
 test('fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout', { timeout: 600_000 }, async () => {
@@ -157,11 +117,16 @@ test('fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout', { timeout: 600
     await sleep(1500);
     assert.ok(await shown(d, 'Klíče, Page', 5000), 'the full view draws Domácnost at depth 1');
     const text = readFileSync(join(c.vault, SKLEP), 'utf8');
-    const check = async (order: string[], what: string): Promise<string[]> => {
+    const check = async (old: string[], what: string): Promise<string[]> => {
       const bad: string[] = [];
-      const pts = await nodeCentres(d, ['Domácnost', ...order]);
+      const pts = await nodeCentres(d, ['Domácnost', ...old]);
       const cc = pts['Domácnost'];
-      if (!cc || order.some((t) => !pts[t])) return [`${what}: every node has a frame`];
+      if (!cc || old.some((t) => !pts[t])) return [`${what}: every node has a frame`];
+      // The drawn order, clockwise from the node nearest the top; D-3444 says which orders are right.
+      const fromTop = (t: string) => (angleOf(pts[t], cc) + 450) % 360;
+      const order = [...old].sort((a, b) => fromTop(a) - fromTop(b));
+      if (360 - fromTop(order[order.length - 1]) < fromTop(order[0])) order.unshift(order.pop()!);
+      bad.push(...orderProblems(what, ringOf(c.vault, old), order, old));
       // the ring's angles in the order, 360/n apart from the top (an ellipse keeps the order, not the angle: checked
       // as each next node clockwise from the previous one, the first directly above)
       if (Math.abs(pts[order[0]].x - cc.x) > 3 || !(pts[order[0]].y < cc.y)) bad.push(`${what}: ${order[0]} directly above the centre`);
@@ -187,34 +152,6 @@ test('fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout', { timeout: 600
     await sleep(800);
     bad.push(...(await check(['Dílna', 'Knihovna', 'Zahrada', 'Garáž', 'Kuchyně', 'Adresa', 'Klíče'], '− Sklep')));
     assert.deepEqual(bad, [], 'AC-79 (1): the ring re-spaces on a fresh layout with the helper process');
-  } finally {
-    await cleanupGraph(c);
-  }
-});
-
-// ------------------------------------------------------------------------------------------------ NFR-PERF-11 AC-6 (2)
-
-test('nfr_perf_11_ac6_layout_time_in_hub_mode', { timeout: 30 * 60_000 }, async () => {
-  await ready();
-  const c = fresh('perf', { full: { depth: 1 }, souhvezdi: true });
-  try {
-    const d = await launchOn(c, graphRoute(SOUHVEZDI));
-    windowTo(1440, 980);
-    await sleep(1000);
-    const times: number[] = [];
-    for (let i = 0; i < 20; i++) {
-      const from1 = readMarks(c.log).length;
-      await (await needInGroup(d, 'Depth', '1')).click();
-      if (i > 0) assert.ok(await waitFor(() => lastRequestToReady(c.log, from1) !== null, 10_000), `run ${i}: depth 1 painted`);
-      const from = readMarks(c.log).length;
-      await (await needInGroup(d, 'Depth', '2')).click();
-      assert.ok(await waitFor(() => lastRequestToReady(c.log, from) !== null, 10_000), `run ${i}: graph-request → graph-ready at depth 2`);
-      times.push(lastRequestToReady(c.log, from)!);
-    }
-    // The run must be on GL's layout: Souhvězdí at depth 2 is in hub mode, Hvězda 02 directly above the centre.
-    const pts = await nodeCentres(d, ['Souhvězdí', 'Hvězda 02']);
-    assert.ok(pts['Souhvězdí'] && pts['Hvězda 02'] && Math.abs(pts['Hvězda 02'].x - pts['Souhvězdí'].x) <= 3 && pts['Hvězda 02'].y < pts['Souhvězdí'].y, `Souhvězdí d2 drawn on the hub ring: Hvězda 02 directly above (${JSON.stringify(pts)})`);
-    console.log(`NFR-PERF-11 AC-6 (2): Souhvězdí d2 in the built app's full view, graph-request → graph-ready p95 ${p95(times).toFixed(1)} ms of 20 runs (${times.map((t) => t.toFixed(0)).join(', ')} ms), reported without a target`);
   } finally {
     await cleanupGraph(c);
   }

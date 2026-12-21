@@ -9,7 +9,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { SHARED, TEST_APK, adb, eventually, install, requireDevice, sleep, type WebView } from './helpers/device.ts';
 import { launchPhone } from './helpers/phone.ts';
-import { P, clickDepth, graphCamera, graphFirstCamera, pushGraphVault } from './helpers/graph.ts';
+import { P, clickDepth, graphCamera, graphFirstCamera, graphSettled, pushGraphVault } from './helpers/graph.ts';
 import { drawnPositions, layoutAttrs, pushHubs, runnerLib } from './helpers/graph_gl.ts';
 
 const views: WebView[] = [];
@@ -30,6 +30,8 @@ after(() => {
 // no phone-only option (D-2947). RT reading: Node measures labels at 0.55 em and the WebView with its font, so the
 // centre and depth 1 are compared within D-2937 BP-18's 12 px, deeper nodes by structure (drawn, the same keys); Tři
 // sousedé's radius is `ringMin` (its labels need less), compared ± 1 px; the svg reports the layout's fill and hub mode.
+// Slice GC (D-3423, D-3430): Domácnost and Plán at depth 2 (47 and 21 nodes) are the shared layout's final picture, which
+// measures no label, so every node is compared within FR-GRP-01 AC-91's 0.6 px.
 test('fr_grp_01_ac80_phone_draws_the_new_layout', async () => {
   ready();
   const lib = await runnerLib();
@@ -45,17 +47,19 @@ test('fr_grp_01_ac80_phone_draws_the_new_layout', async () => {
     const cam = await eventually(() => graphCamera(v), (c) => !!c && !!c.width && !!c.height, 10_000);
     if (!cam || !cam.width || !cam.height) { bad.push(`${what}: graphCamera() gives the canvas size`); continue; }
     const want = lib.lay(centre, depth, { width: cam.width, height: cam.height });
-    if (want.error || !want.info) { bad.push(`${what}: layoutWithInfo in the runner (${want.error})`); continue; }
+    if (want.error || (!want.clusters && !want.info)) { bad.push(`${what}: layoutWithInfo in the runner (${want.error})`); continue; }
     const n = Object.keys(want.positions).length;
     const got = await eventually(() => drawnPositions(v), (p) => Object.keys(p).length === n, 10_000);
+    await graphSettled(v);
     await sleep(500);
     const now = await drawnPositions(v);
     const keys = Object.keys(want.positions).sort();
     if (JSON.stringify(Object.keys(now).sort()) !== JSON.stringify(keys)) bad.push(`${what}: the drawn nodes are the layout's ${n} (got ${Object.keys(got).length})`);
-    const off = keys.filter((k) => (want.depth[k] ?? 0) <= 1 && !(now[k] && Math.abs(now[k].x - want.positions[k].x) <= TOL && Math.abs(now[k].y - want.positions[k].y) <= TOL));
-    if (off.length) bad.push(`${what}: the centre and depth 1 at the runner's layout (± ${TOL}): ${off.slice(0, 3).map((k) => `${k} ${JSON.stringify(now[k])} vs ${JSON.stringify(want.positions[k])}`).join('; ')}`);
+    const tol = want.clusters ? 0.6 : TOL;
+    const off = keys.filter((k) => (want.clusters || (want.depth[k] ?? 0) <= 1) && !(now[k] && Math.abs(now[k].x - want.positions[k].x) <= tol && Math.abs(now[k].y - want.positions[k].y) <= tol));
+    if (off.length) bad.push(`${what}: ${want.clusters ? 'every node' : 'the centre and depth 1'} at the runner's layout (± ${tol}): ${off.slice(0, 3).map((k) => `${k} ${JSON.stringify(now[k])} vs ${JSON.stringify(want.positions[k])}`).join('; ')}`);
     const attrs = await layoutAttrs(v);
-    if (attrs.fill !== want.info.fill || attrs.hubMode !== (want.info.hubMode ? 'on' : 'off')) bad.push(`${what}: svg reports fill "${want.info.fill}", hub mode "${want.info.hubMode ? 'on' : 'off'}" (got ${JSON.stringify(attrs)})`);
+    if (want.info && (attrs.fill !== want.info.fill || attrs.hubMode !== (want.info.hubMode ? 'on' : 'off'))) bad.push(`${what}: svg reports fill "${want.info.fill}", hub mode "${want.info.hubMode ? 'on' : 'off'}" (got ${JSON.stringify(attrs)})`);
     if (centre.endsWith('Tři sousedé.md')) {
       const ringMin = Math.min(140, Math.max(90, 0.25 * Math.min(cam.width, cam.height)));
       const c = now[centre.normalize('NFC')];

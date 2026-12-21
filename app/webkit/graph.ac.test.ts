@@ -12,12 +12,14 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { pseudoLocale } from './helpers';
 import { r270Check } from './graph-labels-helpers';
+import { canvasSize, dotOf, offCentre, offPlaces, sharedLayout } from './graph-clusters-helpers';
+import { CENTRE_DOT } from '../test/graph-clusters-data';
 import {
   NFD, P, TITLE, allBtn, atDepth, banner, callsOf, canvas, canvasCentre, centerHereBtn, checked, click, clickEmpty, clickNode, depthBtn,
   depthGroup, drawn, drawnEdges, drawnKeys, edgeStyle, eventually, closeFilters, filters, filtersBtn, openFilters, fitBtn, flat, fullState, graphHeading, graphRoute, graphVault,
   headingIs, headingText, hiddenStatus, isDisabled, loadingStatus, main, mainName, mainText, marks, must, nfc, nodeAt,
   nodeOf, nodePaint, noneBtn, opacity, openBtn, openGraph, pairOf, positions, pressed, previewCol, previewDialogs, previewOf, recenterBtn, routeReady, runCommand,
-  samePlaces, seen, sizeBox, sleep, startGraph, tagNode, textOf, titleTab, tokenColour, typeBox, typeRows, typesGroup, ui, uiWrites,
+  lastGraphResult, markBoxes, samePlaces, seen, sizeBox, sleep, startGraph, tagNode, textOf, titleTab, tokenColour, typeBox, typeRows, typesGroup, ui, uiWrites,
   closeCovering, waitDrawn, zoomIn, zoomOut, absent, READMEROWS, VAULT_PATH, markBox, tagSwatchProblems, tagLabel, tagMark,
 } from './graph-helpers';
 
@@ -235,14 +237,23 @@ test('fr_grp_01_ac19_seeded_layout_centre_pinned_at_rest', async ({ page, browse
   const net: string[] = [];
   page.on('request', (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith('http://localhost')) net.push(r.url()); });
   const core = await openGraph(page, P.plan);
-  await depth(page, 2, 21);
+  // Slice GC (D-3425, D-3432, D-3437; AC-Test-Change approved by the owner): up to 14 nodes the centre is at the canvas's
+  // centre, above 14 the box round all marks is; the nodes rest after the final picture's mark `graph-settled`.
+  await waitDrawn(page, 10);
   const c = await canvasCentre(page);
+  const pos1 = await positions(page);
+  assert.ok(c && pos1[nfc(P.plan)] && Math.abs(pos1[nfc(P.plan)].x - c.x) <= 0.5 && Math.abs(pos1[nfc(P.plan)].y - c.y) <= 0.5, `depth 1: the centre at the canvas centre: ${JSON.stringify(pos1[nfc(P.plan)])} / ${JSON.stringify(c)}`);
+  const settled = async () => (await marks(core)).filter((m) => m === 'graph-settled').length;
+  const n0 = await eventually(settled, (n) => n > 0, 3000);
+  assert.ok(n0 > 0, 'depth 1: the graph-settled mark');
+  await depth(page, 2, 21);
+  assert.ok((await eventually(settled, (n) => n > n0, 5000)) > n0, 'depth 2: the graph-settled mark');
+  assert.ok((await marks(core)).includes('graph-ready'), 'graph-ready mark');
+  assert.equal(await offCentre(page), null, 'depth 2: the box round all marks at the canvas centre (± 2 px)');
   const pos = await positions(page);
-  assert.ok(c && pos[nfc(P.plan)] && Math.abs(pos[nfc(P.plan)].x - c.x) <= 0.5 && Math.abs(pos[nfc(P.plan)].y - c.y) <= 0.5, `the centre at the canvas centre: ${JSON.stringify(pos[nfc(P.plan)])} / ${JSON.stringify(c)}`);
-  assert.ok(await eventually(async () => (await marks(core)).includes('graph-ready'), (x) => x, 3000), 'graph-ready mark');
   const samples: Record<string, { x: number; y: number }>[] = [];
   for (let i = 0; i < 30; i++) { samples.push(await positions(page)); await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(null)))); }
-  for (const s of samples) assert.deepEqual(samePlaces(samples[0], s, 0), [], 'no node moves after graph-ready');
+  for (const s of samples) assert.deepEqual(samePlaces(samples[0], s, 0), [], 'no node moves after graph-settled');
   const p2 = await browser.newPage();
   await openGraph(p2, P.plan, { graph: { depth: 2 } });
   await waitDrawn(p2, 21);
@@ -470,17 +481,18 @@ test('fr_grp_02_ac5_filters_remembered_per_view_and_vault', async ({ page, brows
 });
 
 test('fr_grp_02_ac6_filter_change_keeps_positions_and_selection', async ({ page }) => {
-  await openGraph(page, P.plan);
-  // GR-1 (D-2852, D-2882): positions are kept only above 14 drawn nodes (crossing 14 lays out fresh; up to 14 is the
-  // ring), so the filter change is made at depth 3, where the graph stays above 14 without Tags.
+  const core = await openGraph(page, P.plan);
+  // Slice GC (D-3436; AC-Test-Change approved by the owner): above 14 drawn nodes a filter change lays the graph out
+  // fresh; it is made at depth 3, where the graph stays above 14 without Tags.
   await depth(page, 3, 23);
-  const before = await positions(page);
   await clickNode(page, P.rozpocet);
   await click(typeBox(page, 'Tags'), 'untick Tags');
   const left = await eventually(() => drawnKeys(page), (k) => k.length > 0 && !k.some((x) => x.startsWith('tag:')), 4000);
   assert.ok(left.length > 14, `setup: above 14 nodes without Tags (got ${left.length})`);
-  const after = await positions(page);
-  assert.deepEqual(samePlaces(before, after, 0.5, Object.keys(after)), [], 'nodes present before and after keep their positions (± 0.5 px)');
+  const fresh = await sharedLayout(page, await lastGraphResult(core), await canvasSize(page));
+  assert.equal(fresh.error, null, 'the shared layout runs in the page');
+  assert.equal(Object.keys(fresh.final).length, left.length, 'setup: the layout of the new answer');
+  assert.deepEqual(await offPlaces(page, fresh.final), [], 'every node at the fresh layout\'s place of the new answer (± 0.01 px)');
   // D-2937 BP-14: the click on the filters closes the popover and clears the selection (FR-GRP-06 AC-18).
   assert.ok(!(await drawn(page)).find((n) => n.key === nfc(P.rozpocet))?.selected, 'a click on the filters clears the selection (FR-GRP-06 AC-18)');
   await click(typeBox(page, 'Projekty'), 'untick Projekty');
@@ -805,6 +817,9 @@ test('fr_grp_07_ac2_three_steps_by_vault_degree', async ({ page, browser }) => {
     const want = k === nfc(P.plan) ? 'centre' : [P.rozpocet, P.zapis].map(nfc).includes(k) ? 'medium' : 'small';
     assert.equal(s, want, `${k}: ${want}`);
   }
+  // Slice GC (D-3434; AC-Test-Change approved by the owner): the three steps size tiles; a dot's size grows smoothly.
+  const offSize = (await markBoxes(page)).filter((b) => Math.abs(b.w - (b.k === nfc(P.plan) ? CENTRE_DOT : dotOf(b.k))) > 0.1).map((b) => `${b.k} ${b.w}`);
+  assert.deepEqual(offSize, [], 'depth 2: every dot has the size of its vault-wide links (± 0.1 px), the centre 16 px');
   assert.equal((await fullState(core))?.sizeByLinks, undefined, 'the default isn\'t written (D-2832)');
   const vault = graphVault({ hub: true });
   const stored = (await core.uiState())!;

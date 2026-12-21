@@ -2141,6 +2141,12 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
 1. **Slots** (R257 Order): the depth-1 nodes in R121's order; with `h` ≥ 2 heavy depth-1 nodes (`heavyNodes` ∩ depth 1,
    in R121's order) they take slots ⌊j·n/h⌋, j = 0…h−1, and the others fill the free slots in R121's order; with h ≤ 1
    R121's order. Slot k is at θk = −90° + k·360°/n.
+   Slice GC (D-3444): when links cross in that order, `uncrossed` swaps and moves single nodes while each step leaves fewer
+   crossings (a link between two ring nodes also crosses the centre's links on its shorter side; one between opposite slots runs
+   through the centre and counts as crossing them); the result is the slot order. Of its turns and mirror images, which cross as
+   little, the one is taken in which the most names show (R243's plan at scale 1, D-3404's shift) and none covers a mark, then
+   one clearly smaller; else R121's first node stays at the top, clockwise. While a name would stay hidden, two nodes also change
+   places or one moves, where that crosses no more links. Without crossing links R121's order stays as it is.
 2. **Radii**: `ringRadii(room, slot footprints, deeper, { centre: footprint(centre), lower, size })` with
    `lower = max(ringMin(size), h ≥ 2 ? h × HUB_ARC_SHARE × distance / 2π : 0)` (R258 Ring).
 3. Depth-1 node k pinned at `(rx·cos θk, ry·sin θk)`; deeper nodes simulated with `forceConfig`'s forces (hub mode when
@@ -2148,6 +2154,8 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
    against the room with the ellipse rule. No fill step (D-2950): `info.fill = 'none'`.
 
 #### 21.4.3 Above 14 drawn nodes (forces; R257, R258)
+
+_No view uses §21.4.3 and §21.4.4 above 14 nodes any more: §27 (slice GC)._
 
 1. The centre pinned at (0, 0); the simulation from `forceConfig(model, opts)`; seeded LCG 0x7e99, `ticksFor(N)` ticks,
    new nodes started as in 0.13.1 (next to their first placed neighbour, else on a ring by depth).
@@ -2274,38 +2282,10 @@ contract's (tunable without an owner decision as long as §21.4.5 holds): `RING_
   the quota and tie tables), through `buildModel(result, { sizeByLinks: true, scale })`.
 - **Forced fallback**: `layoutWithInfo(model, size, undefined, { ...viewOpts, fallback: 'never' | 'always' })` (L1 only).
 
-### 21.8 The golden file `tests/fixtures/vaults/graph-hubs/expected/layout-0131.json` (D-2965; FR-GRP-01 AC-78 (2))
+### 21.8 The golden file of 0.13.1's positions (D-2965; FR-GRP-01 AC-78 (2)): removed
 
-The positions 0.13.1's `layout()` gives, recorded from commit **700f9ec9** (main with 0.13.1's `graph/layout.ts` and
-`graph/room.ts`, before GL changes them). Committed with this contract; any later change needs a `Fixture-Change:`
-trailer.
-
-- **Generator**: `app/scripts/gen-layout-0131.mjs`. It extracts `app/ui`, `tests/fixtures/vaults/graph` and
-  `tests/fixtures/vaults/new-empty` from 700f9ec9 with `git archive` into a temporary folder inside `app/` (so
-  `d3-force` and `@tegg/doc` resolve from `app/node_modules`), bundles an entry with esbuild, runs it with Node (no DOM:
-  labels at 0.55 em per UTF-16 unit, as in L1), writes the file and removes the folder. It runs 700f9ec9's code
-  whatever the working tree holds, so it can be re-run after GL's build.
-
-  ```sh
-  cd app && node scripts/gen-layout-0131.mjs            # writes the file
-  cd app && node scripts/gen-layout-0131.mjs --check    # exits 1 if the committed file differs
-  ```
-- **Inputs**: the graph fixture as `app/test/graph-data.ts`'s `graphFiles()` reads it, plus `make-hub.mjs`'s hub and
-  Třicítka (§20.9); results from `app/ui/test/fake-graph.ts`'s `graphNeighbourhood(files, { centre, depth,
-  hiddenTypes: [], cap, showAll: false }, BIN)`; models from `buildModel(result, { sizeByLinks: true, scale: view })`.
-- **Cases**: Rozcestník (`Pages/Hub/Rozcestník.md`) at depths 1 and 2, Široký (`Pages/Hub/Široký rozcestník.md`) at
-  depth 1, Uzel 01-a (`Pages/Hub/Uzel 01-a.md`) at depths 1 and 2, Třicítka (`Pages/Třicítka/Třicítka.md`) at depth 1;
-  `full`: 820 × 640, cap 150, no options (room 772 × 592); `panel`: 300 × 340, cap 60 (`PANEL_CAP`), `{ distance: 72,
-  charge: -150, scale: 'panel' }` (room 276 × 316). The panel's Rozcestník at depth 2 and Široký at depth 1 are listed
-  in `skipped` (total 161 > 60: the panel shows Too many). 10 cases (full: 41, 150, 161, 17, 21, 30 nodes; panel: 41,
-  17, 21, 30).
-- **Format**: `{ about, source: "700f9ec9", cases: [{ graph, centre, depth, view, size, cap, opts, nodes, edges,
-  positions }], skipped: [{ graph, depth, view, reason }] }`; `positions` maps each node's key (its path in NFC, or
-  `tag:<name>`) to `[x, y]` in canvas coordinates, rounded to 1e-4 px, keys sorted by code unit. JSON with one-space
-  indent, LF, one final newline.
-- **The test** (`graph_gl_model.ac.test.ts`, FR-GRP-01 AC-78 (2)) rebuilds each case's result and model the same way,
-  calls GL's `layout()` with the case's size and options, and compares every position (± 0.01 px); it also asserts
-  `info.hubMode === false` and `info.fill === 'capped'` (capped room = room).
+Slice GC removed `expected/layout-0131.json` and its generator `gen-layout-0131.mjs` with the layout they described: graphs above
+14 nodes are laid out by §27 (D-3423, D-3440).
 
 ### 21.9 Test layout (graph.md part six)
 
@@ -2827,3 +2807,90 @@ vault graph) and in `views/ViewGraph.tsx`.
    `above`; `labelPlan` gets the moved boxes. It runs on the same dependencies as R243's pass; a pan keeps the plan as now
    (§22.4), so a label moved at the edge may leave the canvas during a drag until the next pass.
 
+
+## 27. Slice GC: graphs show clusters (D-3423…D-3440; `docs/acceptance/graph-clusters.md` R277…R281)
+
+Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `layoutOnArea` (`GraphPage`, `GraphPanel`,
+`PhoneGraphPage`, the phone's Graph tab) uses this section instead of §20.4, §21.4, §22.4 and §26.1–2. Up to 14 nodes
+`layoutWithInfo` stays but for the ring's order (§21.4.2, D-3444), and so does `layoutAmong.ts`.
+
+1. **`app/ui/src/graph/clusters.ts`** (new, pure, no DOM; runs in a worker). Exports:
+   ```ts
+   /** The whole input (D-3430): no view name, distance or charge. `size` is the dot's diameter in px at 100 %. */
+   export type ClusterInput = {
+     nodes: { key: NodeKey; size: number }[];
+     edges: [NodeKey, NodeKey][];               // one per linked pair, both ends in `nodes`
+     canvas: { width: number; height: number };
+     centre: NodeKey | null;
+   };
+   /** Node centres in drawing units (px at 100 %); the centre, when there is one, is at (0, 0). Already scaled up (R278). */
+   export type Positions = Map<NodeKey, Point>;
+   export const SPACING = { crossing: 1, length: 0.25, gap: 2, want: 30, least: 8, angle: 3, line: 1 } as const; // D-3431
+   export const ROUNDS = 40;
+   export function clusterInput(model: GraphModel, canvas: { width: number; height: number }): ClusterInput;
+   /** Cluster number per node, from the links alone; the centre is left out (not in the map). */
+   export function clustersOf(input: ClusterInput): Map<NodeKey, number>;
+   /** R278: the factor (≥ 1, both axes) of `scaleUp`, which multiplies every position about (0, 0) with it. The layouts
+    *  return scaled positions; scaling those again gives 1 (± 0.1 %). */
+   export function scaleFactor(input: ClusterInput, positions: Positions): number;
+   export function scaleUp(input: ClusterInput, positions: Positions): Positions;
+   export const LINK_MAX: number;             // the mean link length that stops the scaling; the owner sets it (D-3435)
+   /** The forces' picture, outer ring included. */
+   export function quickLayout(input: ClusterInput): Positions;
+   /** The final pass in slices: each `next()` does a bounded piece of work and the return value is the result. */
+   export function finalSteps(input: ClusterInput, quick: Positions): Generator<void, Positions, void>;
+   /** `finalSteps` run to its end. */
+   export function finalLayout(input: ClusterInput, quick: Positions): Positions;
+   /** Live update (D-980): nodes of `kept` stay where they are; each new node gets a free place near its first kept neighbour. */
+   export function placeNew(input: ClusterInput, kept: Positions): Positions;
+   ```
+   Equal input gives identical positions, whatever the order of `nodes` and `edges` (they are sorted by key inside). A
+   link from a node to itself, a repeated pair or an end missing from `nodes` is ignored. An empty graph gives an empty map.
+2. **`app/ui/src/graph/layoutJob.ts`** (new):
+   ```ts
+   export type LayoutJob = { cancel(): void };
+   /** `quick` then `final`, each once, both asynchronous; nothing after `cancel()`. */
+   export function runLayout(input: ClusterInput, on: { quick(p: Positions): void; final(p: Positions): void }): LayoutJob;
+   ```
+   It runs `clusters.ts` in a module worker (`layoutWorker.ts`). If the worker can't start, fails, or gives no first answer
+   within 1 s, the same functions run on this thread (later jobs too after a failure or two late starts in a row), `finalSteps` in slices of at most 12 ms with a task break between
+   them; the result is identical. Module workers are not verified in the packaged app (`jobs/bridge.ts`), so the build
+   checks that first; if they don't run there, the slices are the product path and NFR-PERF-11 AC-12 holds for them.
+   Build notes: the worker posts `{what: 'started'}` as its first answer; `quickSteps(input)` (a generator, beside
+   `quickLayout`) is what the slices run; `geometry.ts` holds `Point`, `seeded` and the zoom limits, so that the worker
+   imports no DOM code. `quickLayout` first places the clusters as discs (10 seeded tries, the one with the fewest crossing
+   links is kept); the final pass adds penalties for a dot touching another note's line and for gaps under 8 px.
+3. **Camera.** `fitDrawing(positions: Positions, sizes: Map<NodeKey, number>, canvas): DrawingView` (`GraphCanvas`'s `View`) in `clusters.ts`: the box round
+   all marks centred on the canvas (D-3432), zoom at most 1, margin `FIT_MARGIN` = 24 in every view (D-3435), `min` set when the
+   zoom is below `ZOOM_MIN` as §22.5. *Fit to screen* uses it too. Scaling up (`quickLayout`, `finalLayout`) is one factor ≥ 1 for
+   both axes, limited by the canvas less the margin and by `LINK_MAX`, the mean link length (its value from pictures, D-3435).
+   The final pass ends with up to 10 rounds of `clearMarks` and the scaling: it moves dots that nearly touch, that lie under the
+   centre's name (a fixed room `NAME`, 124 × 21 px on screen under the centre's mark, so that `ClusterInput` stays the same for every
+   view) and, where at most `FEW` = 40 are left, dots on other notes' lines or under 8 px apart. `MOST_WORK` ends the pass early in a
+   graph that is one tangle (about 10 s on the reference Mac); graphs in clusters stay well under it.
+4. **Marks.** `dotSize(degree: number): number` in `marks.ts` = 10 + 8 · √(min(degree, 20) / 20), with the vault-wide degree
+   (D-3434). In dot mode `buildModel` gives a non-centre node this size with *Size nodes by links* on, else 10; the centre 16.
+   `data-size-step` keeps its value on every node (the D-975 step names; a dot's drawn size no longer follows it); dots also carry
+   `data-node-size="<px>"`. `GraphCanvas` draws a dot
+   max(size · zoom, `DOT_MIN_SCREEN` = 4) px wide on screen. Link opacities above 14 nodes: `CLUSTER_EDGE.spoke` 0.3,
+   `CLUSTER_EDGE.rest` 0.2; without a centre every link 0.2. Type pages' display keeps its sizes and opacities.
+5. **Two steps in a view.** A fresh layout: `runLayout`; on `quick` the nodes are drawn with `fitDrawing`'s camera, the
+   canvas `svg` gets `data-graph-state="quick"` and `graph-ready` is marked after two frames as now. On `final` the nodes
+   glide from the quick to the final positions in `GLIDE_MS` (240 ms), the camera with them, unless the user panned,
+   zoomed or selected since `quick`: then the camera stays, also after a vault change in between. *Fit to screen* and a selection the
+   app makes itself aren't the user's in this sense. A vault change during the glide puts nodes and camera at its end at once. At the end `data-graph-state="settled"` and the new mark
+   `graph-settled` (after two frames); the `svg` then has `data-graph-pass="run"` (the pass always runs; `MOST_WORK` and `MOST_CLEARING` may end it early). Under Reduce motion both are set at once. Up to 14 nodes, and after `placeNew`, both
+   marks come together, with `data-graph-state="settled"`.
+6. **When it is fresh.** A first paint, a depth change, a filter change (D-3436), a canvas size change (D-2924's delay) and
+   crossing 14 nodes. A vault change uses `placeNew` on the final positions, or on the quick ones when it arrives before
+   `final`; then the running job is cancelled and a new one starts. A new job always cancels the old one.
+   A new node linked to nothing drawn goes into a free corner of the box round the drawing, which the camera shows, else outside it.
+   A filter or depth whose picture is kept from this session, at the same size, shows that picture again (Back, a depth shown before).
+7. **Not used** above 14 nodes any more: the hub ring, `fill`, `spread`, `settle`, `drawingArea`, `marksOnly`, `keptDrawing`'s size
+   rule and the panel's `distance`/`charge`. `spread`, `marksOnly`, `keptDrawing` and `LEAST_LARGE` are removed. `layout()` itself
+   still answers above 14 nodes, and `layoutOnArea` and `drawingArea` are still exported, as older tests call or load them.
+   Build note: the three views share `useClusterDrawing.ts` (positions, camera, marks and the `svg`'s attributes). Until the
+   quick picture is there the previous picture stays on screen, unless the centre changed.
+8. **Tests.** `webkit/serve-built.ts` `EXPOSED` gains `src/graph/clusters.ts` and `src/graph/layoutJob.ts`. R281's generators
+   live in `app/test/graph-clusters-data.ts`. Position-reading helpers wait for `[data-graph-state="settled"]`. To hold the final
+   result back (FR-GRP-01 AC-102), the page reads `window.__TEGG_TEST_HOLD_FINAL__` (a promise) before it applies `final`.

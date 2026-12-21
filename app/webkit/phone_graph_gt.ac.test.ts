@@ -6,7 +6,8 @@
 // Kept sets are written out from D-978's rule. Written from the ACs and the contracts only (D-61).
 import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { KEPT_1000, lastGraphResult, layoutInPage } from './graph-helpers';
+import { KEPT_1000, lastGraphResult } from './graph-helpers';
+import { sharedLayout } from './graph-clusters-helpers';
 import {
   HUB, P, banner, camera, canvasBox, edgeCount, eventually, flat, graphReqs, layoutPositions, markRects, must, nfc, nodeKeys, openPhoneGraph, rx, sleep,
   subtitleIs, subtitleText, waitNodes, zoomButton,
@@ -90,17 +91,14 @@ for (const where of ['tab', 'page'] as const) {
       // The phone's fit centres the drawing, not its centre node (D-3014, android-graph §4.4); labels hang below the marks.
       const ext = { l: Math.min(...ms.map((m) => m.rect.left)), r: Math.max(...ms.map((m) => m.rect.right)), t: Math.min(...ms.map((m) => m.rect.top)), b: Math.max(...ms.map((m) => m.rect.bottom)) };
       if (Math.abs((ext.l + ext.r) / 2 - (c.x + c.width / 2)) > 24 || Math.abs((ext.t + ext.b) / 2 - (c.y + c.height / 2)) > 24) bad.push(`the drawing is centred in the canvas ± 24 px (${JSON.stringify(ext)} in ${JSON.stringify(c)})`);
-      // §22.4: the positions are layout()'s on the drawing area of the canvas's size, about its centre.
+      // Slice GC (D-3426, D-3430; AC-Test-Change approved by the owner): no drawing area; the shared layout's positions.
       const cam = await camera(page);
       assert.ok(cam?.width && cam?.height, 'graphCamera() gives the canvas size');
-      const k = Math.max(1, Math.sqrt((1500 * n) / (cam!.width! * cam!.height!)));
-      const size = { width: cam!.width!, height: cam!.height! };
-      const area = k > 1 ? { width: Math.round(size.width * k), height: Math.round(size.height * k) } : size;
-      const lay = await layoutInPage(page, await lastGraphResult(core as never), area, 'full');
-      assert.equal(lay.error, null, 'layoutWithInfo in the page');
+      const lay = await sharedLayout(page, await lastGraphResult(core as never), { width: cam!.width!, height: cam!.height! });
+      assert.deepEqual([lay.error, Object.keys(lay.final).length], [null, n], 'the shared layout runs in the page');
       const pos = await layoutPositions(page);
-      const off = Object.keys(lay.positions).filter((key) => !pos[key] || Math.abs(pos[key].x - lay.positions[key].x) > 0.6 || Math.abs(pos[key].y - lay.positions[key].y) > 0.6);
-      if (off.length) bad.push(`${off.length} positions aren't the layout's on the drawing area (${off.slice(0, 3).join(', ')})`);
+      const off = Object.keys(lay.final).filter((key) => !pos[key] || Math.abs(pos[key].x - lay.final[key].x) > 0.6 || Math.abs(pos[key].y - lay.final[key].y) > 0.6);
+      if (off.length) bad.push(`${off.length} positions aren't the shared layout's (${off.slice(0, 3).join(', ')})`);
       const z0 = cam!.zoom;
       const zoom = async () => (await camera(page))?.zoom ?? NaN;
       // The Graph tab has no zoom buttons (android-note-tabs): the zoom steps are the full-screen page's.

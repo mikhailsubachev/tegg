@@ -1,45 +1,15 @@
 // Slice GL real-app helpers (L6; docs/acceptance/graph.md part six "Real-app tests"): the overlay
-// tests/fixtures/vaults/graph-hubs copied over a temporary copy of the graph vault (without its README and `expected/`),
-// the runtime sets Souhvězdí and Přístav written as the overlay's README describes (never committed), and the nodes'
-// accessibility frames. Synthetic data only (D-62). No assertions about AC outcomes here.
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+// tests/fixtures/vaults/graph-hubs copied over a temporary copy of the graph vault (without its README),
+// and the nodes' accessibility frames. Synthetic data only (D-62). No assertions about AC outcomes here.
+import { cpSync } from 'node:fs';
+import { join, relative } from 'node:path';
 import { FX, osa, BUNDLE_ID, type Driver } from './capture.ts';
 
-/** Copies graph-hubs over `vault` (README.md and expected/ left out). */
+/** Copies graph-hubs over `vault` (README.md left out). */
 export function copyHubs(vault: string) {
   const src = join(FX, 'graph-hubs');
-  cpSync(src, vault, { recursive: true, filter: (s) => { const r = relative(src, s); return r !== 'README.md' && r !== 'expected' && !r.startsWith('expected/'); } });
+  cpSync(src, vault, { recursive: true, filter: (s) => relative(src, s) !== 'README.md' });
 }
-const glFile = (id: string, title: string, body: string) =>
-  `---\nid: 01JBGL0000000000000000${id}\ntype: page\ntitle: ${title}\ncreated: 2026-10-01T10:00:00+02:00\nmodified: 2026-10-01T10:00:00+02:00\n---\n${body}\n`;
-const two = (n: number) => String(n).padStart(2, '0');
-const three = (n: number) => String(n).padStart(3, '0');
-function put(vault: string, rel: string, text: string) {
-  const p = join(vault, rel.normalize('NFC'));
-  mkdirSync(dirname(p), { recursive: true });
-  writeFileSync(p, text);
-}
-/** Souhvězdí (graph-hubs README): a centre, 10 hubs `Hvězda 01`…`10` with 13 leaves each, 9 `Mlhovina NN`. */
-export function writeSouhvezdi(vault: string) {
-  const p = (name: string, id: number, body: string) => put(vault, `Pages/Souhvězdí/${name}.md`, glFile(`S${three(id)}`, name, body));
-  p('Souhvězdí', 0, Array.from({ length: 10 }, (_, i) => `[[Hvězda ${two(i + 1)}]]`).join(' '));
-  for (let nn = 1; nn <= 10; nn++) {
-    p(`Hvězda ${two(nn)}`, nn, Array.from({ length: 13 }, (_, i) => `[[Hvězda ${two(nn)}-${two(i + 1)}]]`).join(' '));
-    for (let mm = 1; mm <= 13; mm++) p(`Hvězda ${two(nn)}-${two(mm)}`, 10 + 13 * (nn - 1) + mm, 'Konec.');
-  }
-  for (let nn = 1; nn <= 9; nn++) p(`Mlhovina ${two(nn)}`, 140 + nn, `[[Hvězda ${two(nn)}]] [[Hvězda ${two(nn + 1)}]]`);
-}
-/** Přístav (graph-hubs README; D-2961): a ring of 11 depth-1 nodes, Kotva and Maják heavy. */
-export function writePristav(vault: string) {
-  const p = (name: string, id: number, body: string) => put(vault, `Pages/Přístav/${name}.md`, glFile(`P${three(id)}`, name, body));
-  const boje = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => `[[Bóje ${from + i}]]`).join(' ');
-  p('Přístav', 0, `[[Kotva]] [[Maják]] ${boje(1, 9)}`);
-  p('Kotva', 1, `${boje(1, 5)} [[Maják]]`);
-  p('Maják', 2, boje(6, 9));
-  for (let n = 1; n <= 9; n++) p(`Bóje ${n}`, 2 + n, 'Konec.');
-}
-
 export type Frame = { x: number; y: number; width: number; height: number };
 /** The accessibility frame of the graph node labelled `<title>, <Type>` (the shown element), or null. */
 export async function nodeFrame(d: Driver, label: string): Promise<Frame | null> {

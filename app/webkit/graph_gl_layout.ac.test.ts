@@ -1,11 +1,12 @@
 // Slice GL, L5 (WebKit + fake core): the graph's layout in the full view (1,440 × 980), the panel at 240, 288 and 480 px
 // and the tall panel (400 px wide, canvas 372 × 1,250) (docs/acceptance/graph.md part six, R257…R259): FR-GRP-01 AC-74
-// (1), (2), (5), AC-75 (1)…(6), AC-76 (5), AC-77 (1)…(6), AC-79 (1)…(5); FR-GRP-05 AC-16. Interface
+// (1), (2), (5), AC-75 (1), (2), (6) for rings, AC-76 (5), AC-79 (1)…(5); FR-GRP-05 AC-16 (AC-77 and AC-75's force
+// layouts went with slice GC, D-3440). Interface
 // docs/contracts/v1-graph.md §21.6, §21.7 (`svg[data-layout-fill]`, `svg[data-hub-mode]`, the app's `buildModel` and
 // `layoutWithInfo` run in the page through the built bundle's EXPOSED list, so labels are measured with the real font),
 // §20.9 (`svg[data-layout-size]`, `svg[data-zoom]`, `g[data-graph-node]`'s `translate(x y)` in layout units with the
-// canvas's centre at (0, 0)). Fixtures tests/fixtures/vaults/graph (the hub, Třicítka), the overlay graph-hubs and its
-// runtime sets Souhvězdí and Přístav. D-1164's rule: `preview.mode = click` stored. Written from the ACs and the contract
+// canvas's centre at (0, 0)). Fixtures tests/fixtures/vaults/graph (the hub), the overlay graph-hubs and its
+// runtime set Přístav. D-1164's rule: `preview.mode = click` stored. Written from the ACs and the contract
 // only (D-61); every lookup goes through `must`/`seen` and node:assert (TS-I1).
 //
 // Readings (reported as RT points): positions are the nodes' `translate(x y)` (layout units, the canvas's centre at
@@ -16,11 +17,13 @@
 import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
-  GL, P, TRICITKA, canvasRect, closestGap, drawnEdges, drawnKeys, eventually, fillOnScreen, graphLabels, graphVault, lastGraphResult, layoutInPage,
+  GL, P, canvasRect, closestGap, drawnEdges, drawnKeys, eventually, graphLabels, graphVault, lastGraphResult, layoutInPage,
   layoutPoints, layoutReport, layoutSizeOf, markBoxes, markCount, must, nfc, openGraph, original, ringFit, screenBoxes, sleep, startGraph, waitDrawn,
-  withHubs, writePristav, writeSouhvezdi, writeTricitka, zoomOf, type FakeCoreHandle, type LaidOut, type Scope,
+  withHubs, writePristav, zoomOf, type FakeCoreHandle, type LaidOut, type Scope,
 } from './graph-helpers';
 import { graphPanel, noteRoute, openPanel, panelUi } from './graph-panel-helpers';
+import { offPlaces, sharedLayout, waitState } from './graph-clusters-helpers';
+import { drawnRing } from '../test/graph-ring-order';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: { width: 1440, height: 980 } });
 
@@ -29,7 +32,7 @@ type Box = { l: number; t: number; r: number; b: number };
 type F = { w: number; top: number; bottom: number; lw: number; lbelow: number };
 type ViewName = 'full' | 'p240' | 'p288' | 'p480' | 'tall';
 const LIVE = 2000;
-const HUB = { paprsek: 'Pages/Hub/Paprsek 01.md', uzel: 'Pages/Hub/Uzel 01-a.md' } as const;
+const HUB = { paprsek: 'Pages/Hub/Paprsek 01.md' } as const;
 const D = GL.d;
 const PANEL_W: Record<ViewName, number> = { full: 0, p240: 240, p288: 288, p480: 480, tall: 400 };
 const MARGIN = (v: ViewName) => (v === 'full' ? 24 : 12);
@@ -37,20 +40,17 @@ const DISTANCE = (v: ViewName) => (v === 'full' ? 140 : 72);
 const scaleOf = (v: ViewName): 'full' | 'panel' => (v === 'full' ? 'full' : 'panel');
 const centreKey = (c: string) => (c === P.fUcty ? nfc('tag:účty') : nfc(c));
 
-/** The graph vault with the overlay; the hub, Třicítka, Souhvězdí and Přístav where a case needs them. */
-const vaultGL = (o: { hub?: boolean; tricitka?: boolean; souhvezdi?: boolean; pristav?: boolean; edit?: (f: Record<string, string>) => void } = {}) => graphVault({
+/** The graph vault with the overlay; the hub and Přístav where a case needs them. */
+const vaultGL = (o: { hub?: boolean; pristav?: boolean; edit?: (f: Record<string, string>) => void } = {}) => graphVault({
   hub: o.hub,
   edit: (f) => {
     withHubs(f);
-    if (o.tricitka) writeTricitka(f);
-    if (o.souhvezdi) writeSouhvezdi(f);
     if (o.pristav) writePristav(f);
     o.edit?.(f);
   },
 });
 const needsOf = (c: string) => ({
-  hub: [HUB.paprsek, HUB.uzel, P.rozcestnik, P.siroky].includes(c as never), tricitka: c === TRICITKA.centre,
-  souhvezdi: c === GL.souhvezdi, pristav: c === GL.pristav,
+  hub: [HUB.paprsek, P.rozcestnik].includes(c as never), pristav: c === GL.pristav,
 });
 
 // ------------------------------------------------------------------------------------------------ opening
@@ -107,6 +107,13 @@ async function fresh(x: Opened, size?: { width: number; height: number }): Promi
   const out = await layoutInPage(x.page, await lastGraphResult(x.core), size ?? (await sizeOf(x)), scaleOf(x.view));
   return out;
 }
+/** Slice GC (D-3430): above 14 nodes the drawn positions are the shared layout's (± 0.01) for the drawn size. */
+async function sharedProblems(name: string, x: Opened, n: number): Promise<string[]> {
+  const lay = await sharedLayout(x.page, await lastGraphResult(x.core), await sizeOf(x));
+  if (lay.error || Object.keys(lay.final).length !== n) return [`${name}: the shared layout of ${n} nodes in the page (${lay.error ?? Object.keys(lay.final).length})`];
+  const off = await offPlaces(x.page, lay.final, 0.01, x.at);
+  return off.length ? [`${name}: the positions are the shared layout's (± 0.01): ${off.length} off, ${off.slice(0, 3).join(', ')}`] : [];
+}
 const ringMinOf = (s: { width: number; height: number }) => Math.min(140, Math.max(90, 0.25 * Math.min(s.width, s.height)));
 const theta = (k: number, n: number) => ((-90 + (k * 360) / n) * Math.PI) / 180;
 const deg = (r: number) => (r * 180) / Math.PI;
@@ -114,16 +121,6 @@ const near = (a: Pt | undefined, b: Pt | undefined, tol: number) => !!a && !!b &
 const gapOf = (a: Box, b: Box) => Math.max(b.l - a.r, a.l - b.r, b.t - a.b, a.t - b.b);
 const union = (bs: Box[]): Box => ({ l: Math.min(...bs.map((b) => b.l)), t: Math.min(...bs.map((b) => b.t)), r: Math.max(...bs.map((b) => b.r)), b: Math.max(...bs.map((b) => b.b)) });
 const inside = (x: Box, c: Box, tol = 0.5) => x.l >= c.l - tol && x.t >= c.t - tol && x.r <= c.r + tol && x.b <= c.b + tol;
-/** R257's capped room on screen, from the canvas box and the view's margin (below 260 px: the room's height tall,
- *  that ÷ 1.4 wide, centred). */
-function cappedOnScreen(c: Box, margin: number): Box {
-  const rr = { l: c.l + margin, t: c.t + margin, r: c.r - margin, b: c.b - margin };
-  const W = rr.r - rr.l, H = rr.b - rr.t, cx = (rr.l + rr.r) / 2, cy = (rr.t + rr.b) / 2;
-  let w = W, h = H;
-  if (c.r - c.l < 260) { h = H; w = H / 1.4; } else if (W > 1.4 * H) w = 1.4 * H; else if (H > 1.4 * W) h = 1.4 * W;
-  return { l: cx - w / 2, t: cy - h / 2, r: cx + w / 2, b: cy + h / 2 };
-}
-
 /** The app's footprints in the page (`room.ts footprint`), and the ring's box gaps at each pair of radii. */
 async function ringGeometry(x: Opened, slots: string[], centre: string, radii: [number, number][]): Promise<{ fps: F[]; centreFp: F; gaps: { adjacent: number; centre: number }[]; error: string | null }> {
   const result = await lastGraphResult(x.core);
@@ -223,32 +220,6 @@ async function roomProblems(name: string, x: Opened): Promise<string[]> {
   }
   return bad;
 }
-/** R257 Fill on screen for a force layout. */
-async function fillProblems(name: string, x: Opened): Promise<string[]> {
-  const bad: string[] = [];
-  const rep = await layoutReport(x.page, x.at);
-  const lay = await fresh(x);
-  if (lay.info && rep.fill !== lay.info.fill) bad.push(`${name}: svg[data-layout-fill] "${rep.fill}" is the layout's report "${lay.info.fill}"`);
-  const c = await canvasRect(x.page, x.at);
-  const f = await fillOnScreen(x.page, MARGIN(x.view), x.at); // R276 (D-3401, D-3378 reversed): shown labels only
-  if (!c || !f.union) return [...bad, `${name}: the canvas and the drawing`];
-  const cap = cappedOnScreen(c, MARGIN(x.view));
-  const u = f.union;
-  if (c.r - c.l < 260) {
-    if (rep.fill !== 'capped') bad.push(`${name}: below 260 px svg[data-layout-fill] is "capped" (got ${rep.fill})`);
-    const h = (u.b - u.t) / (cap.b - cap.t);
-    if (!(h >= 0.8 && u.t >= cap.t - 0.5 && u.b <= cap.b + 0.5)) bad.push(`${name}: height only: ≥ 80 % of the capped room's height and inside it vertically (${h.toFixed(3)})`);
-    const z = await zoomOf(x.page, x.at);
-    if (Math.abs(z - 1) > 0.0005) bad.push(`${name}: the camera fits the height at 100 % (got ${z})`);
-  } else if (rep.fill === 'capped') {
-    const w = (u.r - u.l) / (cap.r - cap.l), h = (u.b - u.t) / (cap.b - cap.t);
-    if (!(w >= 0.8 && h >= 0.8 && inside(u, cap))) bad.push(`${name}: inside the capped room, ≥ 80 % both ways (${w.toFixed(3)} × ${h.toFixed(3)}, union ${JSON.stringify(u)}, capped ${JSON.stringify(cap)})`);
-  } else if (rep.fill === 'room') {
-    if (!(f.width >= 0.8 && f.height >= 0.8 && f.inside)) bad.push(`${name}: after the fallback part five's measure (${f.width.toFixed(3)} × ${f.height.toFixed(3)}, outside ${JSON.stringify(f.outside.slice(0, 3))})`);
-  } else bad.push(`${name}: svg[data-layout-fill] is "capped" or "room" for a fresh force layout (got ${rep.fill})`);
-  return bad;
-}
-
 // ================================================================================================ FR-GRP-01 AC-74
 
 test('fr_grp_01_ac74_small_graphs_keep_a_natural_size', async ({ browser }) => {
@@ -291,18 +262,21 @@ test('fr_grp_01_ac74_small_graphs_keep_a_natural_size', async ({ browser }) => {
     bad.push(...(await ringProblems(`Tři sousedé d1 (${view})`, x, GL.tri)));
     await x.page.close();
   }
-  // (5) Plán at depth 1 in the full view: a circle of the natural radius, Rozpočet at the top, R121's order clockwise, r
-  // below capY, the scale exactly 1.
+  // (5) Plán at depth 1 in the full view: a circle of the natural radius, R121's order clockwise (Rozpočet first)
+  // or one with fewer crossings (D-3445; AC-Test-Change approved by the owner), r below capY, the scale exactly 1.
   {
     const x = await open(browser, 'full', P.plan, 1, 10);
     const lay = await fresh(x);
     const ring = lay.info?.ring;
     if (!ring) bad.push(`(5) Plán d1: info.ring (${lay.error})`);
     else {
-      const fit = ringFit(await layoutPoints(x.page), P.plan, ring.slots);
+      const pts = await layoutPoints(x.page);
+      const fit = ringFit(pts, P.plan, ring.slots);
       if (Math.abs(fit.rx - fit.ry) > 1 || Math.abs(fit.rx - ring.r) > 1 || fit.worst > 1) bad.push(`(5) Plán d1: a circle of the natural radius ${ring.r.toFixed(1)} (fit ${JSON.stringify(fit)})`);
       const order = [P.rozpocet, P.zapis, P.shrnuti, 'tag:účty', P.den, 'tag:nápad', P.graf, P.recept, P.ukol].map(nfc);
-      if (JSON.stringify(ring.slots) !== JSON.stringify(order)) bad.push(`(5) Plán d1: Rozpočet at the top and R121's order clockwise (got ${JSON.stringify(ring.slots)})`);
+      const drawn = drawnRing('(5) Plán d1', await lastGraphResult(x.core), pts, order);
+      bad.push(...drawn.problems);
+      if (JSON.stringify(ring.slots) !== JSON.stringify(drawn.order)) bad.push(`(5) Plán d1: info.ring.slots is the drawn order (${JSON.stringify(ring.slots)} vs ${JSON.stringify(drawn.order)})`);
       if (!(ring.r < ring.capY)) bad.push(`(5) Plán d1: r ${ring.r.toFixed(1)} below capY ${ring.capY.toFixed(1)}`);
     }
     if (Math.abs((await zoomOf(x.page)) - 1) > 0.0005) bad.push('(5) Plán d1: the first-paint scale is exactly 1');
@@ -322,15 +296,6 @@ const RINGS: RingCase[] = [
   { name: 'Paprsek 01 d1', centre: HUB.paprsek, depth: 1, n: 5 }, { name: 'Domácnost d1', centre: GL.domacnost, depth: 1, n: 8 },
   { name: 'Tři sousedé d1', centre: GL.tri, depth: 1, n: 4 }, { name: 'Přístav d1', centre: GL.pristav, depth: 1, n: 12 },
 ];
-type ForceCase = { name: string; centre: string; depth: 1 | 2 | 3; panel: boolean };
-const FORCES: ForceCase[] = [
-  { name: 'Rozcestník d1', centre: P.rozcestnik, depth: 1, panel: true }, { name: 'Rozcestník d2', centre: P.rozcestnik, depth: 2, panel: false },
-  { name: 'Uzel 01-a d1', centre: HUB.uzel, depth: 1, panel: true }, { name: 'Uzel 01-a d2', centre: HUB.uzel, depth: 2, panel: true },
-  { name: 'Třicítka d1', centre: TRICITKA.centre, depth: 1, panel: true }, { name: 'Plán d2', centre: P.plan, depth: 2, panel: true },
-  { name: 'Plán d3', centre: P.plan, depth: 3, panel: true }, { name: 'Domácnost d2', centre: GL.domacnost, depth: 2, panel: true },
-  { name: 'Souhvězdí d2', centre: GL.souhvezdi, depth: 2, panel: false },
-];
-
 for (const view of ['tall', 'p288', 'p480', 'p240', 'full'] as const) {
   test(`fr_grp_01_ac75_aspect_limit_for_rings_and_force_layouts_rings_${view}`, async ({ browser }) => {
     test.setTimeout(600_000);
@@ -366,34 +331,6 @@ for (const view of ['tall', 'p288', 'p480', 'p240', 'full'] as const) {
   });
 }
 
-for (const view of ['full', 'tall', 'p288', 'p480', 'p240'] as const) {
-  test(`fr_grp_01_ac75_aspect_limit_for_rings_and_force_layouts_forces_${view}`, async ({ browser }) => {
-    test.setTimeout(600_000);
-    const bad: string[] = [];
-    for (const c of FORCES) {
-      if (view !== 'full' && !c.panel) continue; // the panel shows Too many above 60
-      const x = await open(browser, view, c.centre, c.depth);
-      const what = `${view === 'p240' ? '(5)' : '(3)'} ${c.name} (${view})`;
-      bad.push(...(await fillProblems(what, x)));
-      if (view !== 'p240') bad.push(...(await roomProblems(`(6) ${c.name} (${view})`, x)));
-      // (4) The tall panel, Rozcestník at depth 1: unless the fallback ran, at most 487 px tall, in the capped room
-      // centred on the canvas (RT-1).
-      if (view === 'tall' && c.centre === P.rozcestnik && c.depth === 1 && (await layoutReport(x.page, x.at)).fill === 'capped') {
-        const f = await fillOnScreen(x.page, 12, x.at);
-        const cr = await canvasRect(x.page, x.at);
-        if (!f.union || !cr) bad.push('(4) tall Rozcestník d1: the drawing');
-        else {
-          if (f.union.b - f.union.t > 487.2 + 1) bad.push(`(4) tall Rozcestník d1: at most 487 px tall (got ${(f.union.b - f.union.t).toFixed(1)})`);
-          const cap = cappedOnScreen(cr, 12);
-          if (Math.abs((cap.t + cap.b) / 2 - (cr.t + cr.b) / 2) > 0.5 || !inside(f.union, cap)) bad.push('(4) tall Rozcestník d1: centred vertically on the canvas\'s centre, inside the capped room');
-        }
-      }
-      await x.page.close();
-    }
-    assert.deepEqual(bad, [], `R257 Above 14 and Fill (${view}; AC-75 (3)…(6))`);
-  });
-}
-
 // ================================================================================================ FR-GRP-01 AC-76 (5)
 
 /** The parametric angles θ of the given nodes on the fitted ellipse around the centre, in degrees. */
@@ -408,10 +345,13 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async ({ browser }) => {
   test.setTimeout(300_000);
   const bad: string[] = [];
   const bo = (n: number) => `Pages/Přístav/Bóje ${n}.md`;
-  // Přístav at depth 1 (12, tiles): Kotva in slot 0, Maják in slot 5, Bóje 1…4 in slots 1…4, Bóje 5…9 in 6…10.
-  const order = [GL.kotva, bo(1), bo(2), bo(3), bo(4), GL.majak, bo(5), bo(6), bo(7), bo(8), bo(9)];
+  // Přístav at depth 1 (12, tiles): Kotva in slot 0, Maják in slot 5, Bóje 1…4 in slots 1…4, Bóje 5…9 in 6…10, or an
+  // order with fewer crossings (D-3445; AC-Test-Change approved by the owner); each node sits in its slot of the drawn order.
+  const old = [GL.kotva, bo(1), bo(2), bo(3), bo(4), GL.majak, bo(5), bo(6), bo(7), bo(8), bo(9)];
   for (const view of ['full', 'p288'] as const) {
     const x = await open(browser, view, GL.pristav, 1, 12);
+    const { order, problems } = drawnRing(`Přístav (${view})`, await lastGraphResult(x.core), await layoutPoints(x.page, x.at), old);
+    bad.push(...problems);
     const { angles, fit } = await slotAngles(x, GL.pristav, order);
     angles.forEach((a, k) => { const want = deg(theta(k, 11)); if (Math.abs(((a - want + 540) % 360) - 180) > 1) bad.push(`Přístav (${view}): ${order[k]} in slot ${k} at ${want.toFixed(1)}° (got ${a.toFixed(1)}°)`); });
     if (fit.worst > 1) bad.push(`Přístav (${view}): on one ellipse (± 1; ${JSON.stringify(fit)})`);
@@ -428,96 +368,20 @@ test('fr_grp_01_ac76_heavy_nodes_and_hub_mode', async ({ browser }) => {
   assert.deepEqual(bad, [], 'R257 Order: heavy depth-1 nodes in slots ⌊j·n/h⌋ (AC-76 (5))');
 });
 
-// ================================================================================================ FR-GRP-01 AC-77
-
-/** AC-77 (a)…(c) and (4) on Domácnost at depth 2, from layout units. */
-function hubProblems(name: string, pts: Record<string, Pt>, o: { apart: boolean; distance: number; panel?: boolean }): string[] {
-  const bad: string[] = [];
-  const at = (n: string) => pts[nfc(D(n))] ?? { x: NaN, y: NaN };
-  const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-  if (o.apart) for (let i = 0; i < GL.hubs.length; i++) for (let j = i + 1; j < GL.hubs.length; j++) {
-    const d = dist(at(GL.hubs[i]), at(GL.hubs[j]));
-    if (!(d >= 1.5 * o.distance)) bad.push(`${name} (a): ${GL.hubs[i]}–${GL.hubs[j]} ${d.toFixed(1)} px apart (< ${1.5 * o.distance})`);
-  }
-  for (const h of GL.hubs) for (let i = 1; i <= GL.leaves[h]; i++) {
-    const leaf = `${h} ${String(i).padStart(2, '0')}`;
-    const own = dist(at(leaf), at(h));
-    const other = GL.hubs.filter((x) => x !== h).find((x) => !(dist(at(leaf), at(x)) > own));
-    if (other) bad.push(`${name} (b): ${leaf} nearer ${other} than ${h}`);
-  }
-  const zk = dist(at('Zahrada'), at('Kuchyně')), dg = dist(at('Dílna'), at('Garáž'));
-  if (!(dist(at('Bylinky'), at('Zahrada')) < zk && dist(at('Bylinky'), at('Kuchyně')) < zk)) bad.push(`${name} (c): Bylinky between Zahrada and Kuchyně`);
-  if (!(dist(at('Nářadí'), at('Dílna')) < dg && dist(at('Nářadí'), at('Garáž')) < dg)) bad.push(`${name} (c): Nářadí between Dílna and Garáž`);
-  const t = ['Knihovna', 'Dílna', 'Garáž'];
-  const closest = Math.min(dist(at(t[0]), at(t[1])), dist(at(t[0]), at(t[2])), dist(at(t[1]), at(t[2])));
-  // D-2975 (BP-2): in the panels Katalog's three-hub rule is printed, not required.
-  for (const h of t) if (!(dist(at('Katalog'), at(h)) < closest)) {
-    if (o.panel) console.log(`FR-GRP-01 AC-77 (c), printed: ${name}: Katalog nearer ${h} than the closest two of the three`);
-    else bad.push(`${name} (c): Katalog nearer ${h} than the closest two of the three`);
-  }
-  bad.push(...clockwise(name, pts, D('Domácnost'), ['Dílna', 'Knihovna', 'Zahrada', 'Garáž', 'Kuchyně'].map(D)));
-  return bad;
-}
-function clockwise(name: string, pts: Record<string, Pt>, centre: string, order: string[]): string[] {
-  const bad: string[] = [];
-  const c = pts[nfc(centre)];
-  if (!near(c, { x: 0, y: 0 }, 0.5)) bad.push(`${name} (4): the centre at the canvas's centre (${JSON.stringify(c)})`);
-  const q = order.map((k) => pts[nfc(k)] ?? { x: NaN, y: NaN });
-  if (!(c && Math.abs(q[0].x - c.x) <= 1 && q[0].y < c.y)) bad.push(`${name} (4): ${order[0]} directly above the centre (${JSON.stringify(q[0])})`);
-  const a0 = deg(Math.atan2(q[0].y - (c?.y ?? 0), q[0].x - (c?.x ?? 0)));
-  const rel = q.map((p) => (deg(Math.atan2(p.y - (c?.y ?? 0), p.x - (c?.x ?? 0))) - a0 + 360) % 360);
-  for (let i = 1; i < rel.length; i++) if (!(rel[i] > rel[i - 1])) bad.push(`${name} (4): ${order[i]} after ${order[i - 1]} clockwise (${rel.map((v) => v.toFixed(1)).join(', ')})`);
-  return bad;
-}
-
-test('fr_grp_01_ac77_hubs_keep_apart', async ({ browser }) => {
-  test.setTimeout(600_000);
-  const bad: string[] = [];
-  for (const [view, apart] of [['full', true], ['tall', true], ['p288', false]] as const) {
-    const x = await open(browser, view, GL.domacnost, 2, 47);
-    const pts = await layoutPoints(x.page, x.at);
-    bad.push(...hubProblems(view, pts, { apart, distance: DISTANCE(view), panel: view !== 'full' }));
-    const gap = closestGap(await markBoxes(x.page, x.at));
-    if (gap.gap < 2 - 0.01) bad.push(`${view} (4): every pair of marks ≥ 2 px apart (${gap.gap.toFixed(2)} ${gap.pair})`);
-    if ((await layoutReport(x.page, x.at)).hubMode !== 'on') bad.push(`${view}: svg[data-hub-mode] "on"`);
-    // (6) a second page load gives the same positions (± 0.01).
-    const y = await open(browser, view, GL.domacnost, 2, 47);
-    const again = await layoutPoints(y.page, y.at);
-    const moved = Object.keys(pts).filter((k) => !near(pts[k], again[k], 0.01));
-    if (moved.length) bad.push(`${view} (6): ${moved.length} nodes differ after a second load (${moved.slice(0, 3).join(', ')})`);
-    await y.page.close();
-    await x.page.close();
-  }
-  // (5) Souhvězdí at depth 2 in the full view: Hvězda 02 directly above, the ten hubs clockwise; AC-54; (a)…(c) printed.
-  {
-    const x = await open(browser, 'full', GL.souhvezdi, 2, 150);
-    const pts = await layoutPoints(x.page);
-    const hv = (n: number) => `Pages/Souhvězdí/Hvězda ${String(n).padStart(2, '0')}.md`;
-    bad.push(...clockwise('Souhvězdí d2', pts, GL.souhvezdi, [2, 3, 4, 5, 6, 7, 8, 9, 1, 10].map(hv)));
-    const gap = closestGap(await markBoxes(x.page));
-    if (gap.gap < 2 - 0.01) bad.push(`Souhvězdí d2: AC-54 (${gap.gap.toFixed(2)} ${gap.pair})`);
-    const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-    let minHub = Infinity, wrong = 0;
-    for (let i = 1; i <= 10; i++) for (let j = i + 1; j <= 10; j++) minHub = Math.min(minHub, d(pts[nfc(hv(i))], pts[nfc(hv(j))]));
-    for (let nn = 1; nn <= 10; nn++) for (let mm = 1; mm <= 13; mm++) {
-      const leaf = pts[nfc(`Pages/Souhvězdí/Hvězda ${String(nn).padStart(2, '0')}-${String(mm).padStart(2, '0')}.md`)];
-      if (leaf && [...Array(10).keys()].some((i) => i + 1 !== nn && d(leaf, pts[nfc(hv(i + 1))]) <= d(leaf, pts[nfc(hv(nn))]))) wrong++;
-    }
-    console.log(`FR-GRP-01 AC-77 (5), printed: Souhvězdí d2 (WebKit) closest hubs ${minHub.toFixed(1)} px, ${wrong} of 130 leaves nearer another hub`);
-    await x.page.close();
-  }
-  assert.deepEqual(bad, [], 'AC-77 (a) in the full view and the tall panel, (b), (c), (4) also at 288 px, (5), (6)');
-});
-
 // ================================================================================================ FR-GRP-01 AC-79
 
-/** The drawn ring equals a fresh layout of the drawn result (slots, radii and pins, ± 1 px; the centre ± 0.5). */
-async function freshRing(name: string, x: Opened, centre: string, wantSlots?: string[]): Promise<string[]> {
+/** The drawn ring equals a fresh layout of the drawn result (slots, radii and pins, ± 1 px; the centre ± 0.5). With
+ *  `oldSlots`, the drawn order is that one, or one with fewer crossings (D-3445; AC-Test-Change approved by the owner). */
+async function freshRing(name: string, x: Opened, centre: string, oldSlots?: string[]): Promise<string[]> {
   const bad: string[] = [];
   const lay = await fresh(x);
   if (!lay.info?.ring) return [`${name}: the fresh layout's info.ring (${lay.error})`];
-  if (wantSlots && JSON.stringify(lay.info.ring.slots) !== JSON.stringify(wantSlots.map(nfc))) bad.push(`${name}: slots ${JSON.stringify(lay.info.ring.slots)}, want ${JSON.stringify(wantSlots.map(nfc))}`);
   const pts = await layoutPoints(x.page, x.at);
+  if (oldSlots) {
+    const { order, problems } = drawnRing(name, await lastGraphResult(x.core), pts, oldSlots);
+    bad.push(...problems);
+    if (JSON.stringify(lay.info.ring.slots) !== JSON.stringify(order)) bad.push(`${name}: the drawn order ${JSON.stringify(order)} is the fresh layout's slots ${JSON.stringify(lay.info.ring.slots)}`);
+  }
   for (const k of [centreKey(centre), ...lay.info.ring.slots]) if (!near(pts[k], lay.positions[k], 1)) bad.push(`${name}: ${k} at the fresh layout's place (± 1): ${JSON.stringify(pts[k])} vs ${JSON.stringify(lay.positions[k])}`);
   if (!near(pts[centreKey(centre)], { x: 0, y: 0 }, 0.5)) bad.push(`${name}: the centre stays at the canvas's centre`);
   return bad;
@@ -586,10 +450,10 @@ test('fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout', async ({ brows
     }
     await x.page.close();
   }
-  // (4) The hub mode switch keeps the picture above 14: Rozcestník at depth 1 (41), Paprsek 01 gains 5 links.
+  // (4) Above 14 an update with new links keeps the picture: Rozcestník at depth 1 (41), Paprsek 01 gains 5 links. Slice GC
+  // (D-3423, D-3430; AC-Test-Change approved by the owner): no hub mode; a reload draws the shared layout.
   {
     const x = await open(browser, 'full', P.rozcestnik, 1, 41, { realTime: true });
-    if ((await layoutReport(x.page)).hubMode !== 'off') bad.push('(4) Rozcestník d1: svg[data-hub-mode] "off" before');
     const e0 = (await drawnEdges(x.page)).length;
     const p0 = await layoutPoints(x.page);
     const add = ' [[Paprsek 02]] [[Paprsek 03]] [[Paprsek 04]] [[Paprsek 05]] [[Paprsek 06]]';
@@ -598,16 +462,13 @@ test('fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout', async ({ brows
     const e1 = await eventually(async () => (await drawnEdges(x.page)).length, (n) => n === e0 + 5, LIVE);
     if (e1 !== e0 + 5) bad.push(`(4) 5 edges added within 2 s (${e0} → ${e1})`);
     await sleep(400);
-    if ((await layoutReport(x.page)).hubMode !== 'on') bad.push('(4) hub mode turns on (svg[data-hub-mode] "on")');
     const p1 = await layoutPoints(x.page);
     const moved = Object.keys(p0).filter((k) => !near(p0[k], p1[k], 0.5));
     if (moved.length) bad.push(`(4) every node keeps its position (± 0.5): ${moved.slice(0, 3).join(', ')}`);
     await x.page.close();
     const y = await open(browser, 'full', P.rozcestnik, 1, 41, { edit: (f) => { f[nfc(HUB.paprsek)] = `${f[nfc(HUB.paprsek)].trimEnd()}${add}\n`; } });
-    const lay = await fresh(y);
     const p2 = await layoutPoints(y.page);
-    const off = Object.keys(lay.positions).filter((k) => !near(p2[k], lay.positions[k], 0.01));
-    if (lay.error || off.length) bad.push(`(4) a reload draws the fresh hub-mode layout (± 0.01): ${lay.error ?? off.slice(0, 3).join(', ')}`);
+    bad.push(...(await sharedProblems('(4) a reload', y, 41)));
     if (!Object.keys(p0).some((k) => !near(p0[k], p2[k], 0.5))) bad.push('(4) the reload\'s positions differ from those before the edit');
     await y.page.close();
   }
@@ -640,12 +501,11 @@ test('fr_grp_01_ac79_live_updates_and_resizes_on_the_new_layout', async ({ brows
     await y.page.setViewportSize({ width: 1200, height: 900 });
     await eventually(() => markCount(y.core, 'graph-relayout'), (n) => n > rr, 1500);
     await sleep(500);
-    const ns = await sizeOf(y);
-    const lay = await fresh(y, ns);
-    const pts = await layoutPoints(y.page);
-    const off = Object.keys(lay.positions).filter((k) => !near(pts[k], lay.positions[k], 0.01));
-    if (lay.error || off.length) bad.push(`(5) 1,200 × 900: a fresh layout for ${ns.width} × ${ns.height} (± 0.01): ${lay.error ?? off.slice(0, 3).join(', ')}`);
-    bad.push(...hubProblems('(5) 1,200 × 900', pts, { apart: false, distance: 140 }));
+    // Slice GC (D-3423, D-3430; AC-Test-Change approved by the owner): the shared layout for the new canvas.
+    await waitState(y.page, 'settled');
+    const ns = await canvasRect(y.page), ls = await sizeOf(y);
+    if (!ns || Math.abs(ls.width - (ns.r - ns.l)) > 2 || Math.abs(ls.height - (ns.b - ns.t)) > 2) bad.push(`(5) 1,200 × 900: laid out for the new canvas (${JSON.stringify(ls)} in ${JSON.stringify(ns)})`);
+    bad.push(...(await sharedProblems('(5) 1,200 × 900', y, 47)));
     await y.page.close();
   }
   assert.deepEqual(bad, [], 'R257 Live updates (D-2958, AP-2327) and size changes on the new layout (AC-79)');

@@ -21,6 +21,8 @@ import {
 import { axeContrast, colourLeaks } from './read-helpers';
 import { pseudoLocale } from './helpers';
 import { r270Check } from './graph-labels-helpers';
+import { dotOf } from './graph-clusters-helpers';
+import { CENTRE_DOT } from '../test/graph-clusters-data';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
@@ -43,7 +45,8 @@ test('fr_grp_01_ac56_panel_draws_the_same_marks_and_labels', async ({ page }) =>
   await chooseDepth(page, 2, 21);
   await closePopover(page);
   const b2 = await pMarks(page, 21);
-  assert.deepEqual([P.plan, P.rozpocet, P.jana].map((k) => [sizeOf(b2, k)?.shape, Math.round(sizeOf(b2, k)?.w ?? -1)]), [['dot', 16], ['dot', 14], ['dot', 10]], '(2) dots 16 / 14 / 10');
+  // Slice GC (D-3434; AC-Test-Change approved by the owner): the centre 16, the others by their links.
+  assert.deepEqual([P.plan, P.rozpocet, P.jana].map((k) => [sizeOf(b2, k)?.shape, near(sizeOf(b2, k)?.w ?? -1, k === P.plan ? CENTRE_DOT : dotOf(k), 0.1)]), [['dot', true], ['dot', true], ['dot', true]], `(2) dots of 16 px, Rozpočet's 6 links and Jana's 3 (± 0.1; got ${[P.plan, P.rozpocet, P.jana].map((k) => sizeOf(b2, k)?.w)})`);
   const n0 = (await core.graphCalls()).length;
   for (const w of [240, 288, 480]) {
     await ctxPanel(page).evaluate((e, px) => { (e as HTMLElement).style.width = `${px}px`; }, w).catch(() => {});

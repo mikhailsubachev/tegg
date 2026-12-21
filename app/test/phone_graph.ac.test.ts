@@ -1,7 +1,8 @@
 // Slice AND-5a, L1 and L0 (Vitest, Node): docs/acceptance/android-graph.md
 // - (FR-GRP-01 AC-58 retired by D-3041 with slice AND-6: no bottom-bar Graph, no last note; its test is deleted.)
 // - FR-GRP-01 AC-63 (L1): `panView`, `pinchView` (app/ui/src/phone/graphTouch.ts) and `zoomCentre`'s limits;
-// - FR-GRP-01 AC-64 (L1): the real d3-force `layout(buildModel(…))` at the phone's size, and `fitCamera`;
+// - FR-GRP-01 AC-64 (L1): the Mac's layout at the phone's size: `layout(buildModel(…))` and `fitCamera` up to 14 drawn
+//   nodes, the one shared layout (`graph/clusters.ts`) and `fitDrawing` above (slice GC, D-3430);
 // - FR-GRP-03 AC-12 (L1): `rectDistance`, `hitNode`, `classifyGesture` (§4.1, §4.2);
 // - FR-GRP-06 AC-13 (L1): `liftAboveSheet` (§4.4);
 // - FR-UX-03 AC-67 (L1): the phone's command list on the graph routes (§11);
@@ -22,6 +23,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import ts from 'typescript';
 import { graphFiles } from './graph-data';
+import { closePairs, drawnMarks, inputOf, lay as clusterLay, samePositions } from './graph-clusters-run';
 
 type Mod = Record<string, any>;
 type Pt = { x: number; y: number };
@@ -92,7 +94,7 @@ test('fr_grp_01_ac64_mac_layout_at_phone_size', async () => {
   assert.equal(gt.FIT_MARGIN, 24, 'FIT_MARGIN is 24');
   const files = graphFiles();
   const phone = { width: 412, height: 600 };
-  for (const [centre, depth] of [[PLAN, 1], [PLAN, 2]] as const) {
+  for (const [centre, depth] of [[PLAN, 1]] as const) {
     const how = `${centre} d${depth}`;
     const res = call(`graphNeighbourhood ${how}`, () => fg.graphNeighbourhood(files, REQ(centre, depth)));
     const vm = call('buildModel', () => gm.buildModel(res, { sizeByLinks: true, scale: 'full' }));
@@ -113,6 +115,25 @@ test('fr_grp_01_ac64_mac_layout_at_phone_size', async () => {
     assert.ok(small.zoom <= v.zoom + 1e-9, `${how}: a smaller canvas never gives a larger zoom`);
     const capped = call('fitCamera', () => gt.fitCamera(pos, boxes, { width: 4000, height: 4000 }, { max: 0.5 }));
     assert.ok(capped.zoom <= 0.5 + 1e-9, `${how}: max caps the zoom`);
+  }
+  // Plán at depth 2 (21 nodes): the phone's and the panel's models give the shared layout one input, with no scale in it.
+  const how = `${PLAN} d2`;
+  const res = call(`graphNeighbourhood ${how}`, () => fg.graphNeighbourhood(files, REQ(PLAN, 2)));
+  const input = await inputOf(res, phone);
+  assert.equal(input.nodes.length, 21, `setup: ${how} has 21 nodes`);
+  assert.deepEqual(await inputOf(res, phone, 'panel'), input, `${how}: one input, whatever the view`);
+  const a = await clusterLay(how, input), b = await clusterLay(`${how} again`, await inputOf(res, phone));
+  samePositions(`${how}, quick`, a.quick, b.quick);
+  samePositions(`${how}, final`, a.final, b.final);
+  assert.deepEqual(closePairs(a.final, a.sizes, 2), [], `${how}: no two marks closer than 2 px`);
+  for (const [step, pos] of [['quick', a.quick], ['final', a.final]] as const) {
+    const { camera, marks } = await drawnMarks(pos, a.sizes, phone);
+    assert.ok(camera.zoom <= 1 + 1e-9 && camera.zoom >= 0.25 - 1e-9, `${how}, ${step}: the first zoom is in [25 %, 100 %] (${camera.zoom})`);
+    const m = [...marks.values()], l = Math.min(...m.map((x) => x.l)), t = Math.min(...m.map((x) => x.t)), r = Math.max(...m.map((x) => x.r)), bt = Math.max(...m.map((x) => x.b));
+    assert.ok(l >= 24 - 0.5 && t >= 24 - 0.5 && r <= phone.width - 24 + 0.5 && bt <= phone.height - 24 + 0.5, `${how}, ${step}: every mark inside the canvas less 24 px a side (${JSON.stringify({ l, t, r, b: bt })})`);
+    if (camera.zoom < 1 - 1e-9) assert.ok(r - l >= phone.width - 48 - 1 || bt - t >= phone.height - 48 - 1, `${how}, ${step}: the largest zoom that fits (${(r - l).toFixed(1)} × ${(bt - t).toFixed(1)})`);
+    near((await drawnMarks(pos, a.sizes, { width: 4000, height: 4000 })).camera.zoom, 1, `${how}, ${step}: a graph smaller than the canvas is not enlarged (zoom 1)`);
+    assert.ok((await drawnMarks(pos, a.sizes, { width: 200, height: 260 })).camera.zoom <= camera.zoom + 1e-9, `${how}, ${step}: a smaller canvas never gives a larger zoom`);
   }
 });
 

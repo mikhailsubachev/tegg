@@ -15,7 +15,7 @@ import { displayTitle, typeColour, sortKey, type GraphModel, type ModelNode, typ
 import { labelCandidates, labelPlan, labelRanks, labelShift, labelText, tieOrder, LABEL, type Rect } from './labels';
 import type { Point } from './layout';
 import { footprint, textWidth } from './room';
-import { CENTRE_RING, DIM_OPACITY, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlightSets, hoverRing, markBox, markPaint } from './marks';
+import { CENTRE_RING, CLUSTER_EDGE, DIM_OPACITY, DOT_MIN_SCREEN, EDGE, TILE_RADIUS, edgeKey, edgeTier, highlightSets, hoverRing, markBox, markPaint } from './marks';
 
 /** `scale` only sets the panel's chrome: marks and labels are the same in every view (D-2851, D-2982). */
 export type CanvasScale = 'full' | 'panel';
@@ -135,6 +135,8 @@ export type CanvasProps = {
   nodeName?: (n: ModelNode) => string;
   /** Slice VG (D-3353): false in the vault graph, where an object with no link gets no mark of its own. */
   markUnlinked?: boolean;
+  /** Slice GC (§27.4): a graph view above 14 nodes: lighter links, the dots' least size on screen and `data-node-size`. */
+  clustered?: boolean;
   /** Each node's role (default `img`; the phone's `button`, D-3032). */
   nodeRole?: 'img' | 'button';
 };
@@ -297,6 +299,7 @@ export function GraphCanvas(p: CanvasProps) {
             const pa = a && positions.get(a.key), pb = b && positions.get(b.key);
             if (!a || !b || !pa || !pb) return null;
             const tier = centreless ? 'spoke' : edgeTier(e, depthOf);
+            const rest = p.clustered ? (centreless || tier === 'rest' ? CLUSTER_EDGE.rest : CLUSTER_EDGE.spoke) : tier === 'spoke' ? EDGE.spoke : EDGE.rest;
             const on = !!hl && hl.edges.has(edgeKey(e));
             const dim = !!hl && !on;
             const kinds = [...new Set(e.ways.map((w) => w.kind))].join(' ');
@@ -305,7 +308,7 @@ export function GraphCanvas(p: CanvasProps) {
                 data-edge-tier={tier} data-highlighted={on ? 'true' : undefined} data-dimmed={dim ? 'true' : undefined}
                 x1={pa.x} y1={pa.y} x2={pb.x} y2={pb.y} vectorEffect="non-scaling-stroke"
                 className={`graph-edge${on ? ' hl' : ''}`}
-                style={{ strokeWidth: on ? EDGE.hlWidth : EDGE.width, strokeOpacity: on ? EDGE.hlOpacity : tier === 'spoke' ? EDGE.spoke : EDGE.rest, strokeDasharray: 'none', opacity: dim ? DIM_OPACITY : undefined }} />
+                style={{ strokeWidth: on ? EDGE.hlWidth : EDGE.width, strokeOpacity: on ? EDGE.hlOpacity : rest, strokeDasharray: 'none', opacity: dim ? DIM_OPACITY : undefined }} />
             );
           })}
         </g>
@@ -318,12 +321,13 @@ export function GraphCanvas(p: CanvasProps) {
             const selected = p.selected === n.key;
             const ring = p.ring && p.ring.key === n.key ? p.ring : null;
             const typeName = typeNameOf(n.node.typeKey);
-            const box = markBox(n, scale);
+            const least = p.clustered && n.shape === 'dot' ? DOT_MIN_SCREEN / zoom : 0;
+            const own = markBox(n, scale), box = own.w < least ? { ...own, w: least, h: least } : own;
             const { w, h } = box;
             const focusRing = keys && (focusedNode === n.key || held === n.key);
             const hr = ring ? hoverRing(n.shape, box) : null;
             const common = {
-              'data-graph-node': '', 'data-type': n.node.typeKey, 'data-depth': centreless ? undefined : n.node.depth, 'data-size-step': n.step,
+              'data-graph-node': '', 'data-type': n.node.typeKey, 'data-depth': centreless ? undefined : n.node.depth, 'data-size-step': n.step, 'data-node-size': p.clustered && n.shape === 'dot' ? n.size : undefined,
               'data-unlinked': linked && !linked.has(n.sortKey) ? '' : undefined,
               'data-shape': n.shape, 'data-mode': n.mode, 'data-dimmed': dim ? 'true' : undefined,
               'data-selected': selected ? 'true' : undefined, 'data-node-key': n.key, tabIndex: n.key === stop ? 0 : -1, role: p.nodeRole ?? 'img',

@@ -205,6 +205,22 @@ async function allShown(d: Driver, predicate: string): Promise<any[]> {
   for (const e of await d.$$(`-ios predicate string:${predicate}`).catch(() => [] as any[])) if (await e.isDisplayed().catch(() => false)) out.push(e);
   return out;
 }
+/** The `Display as` button inside the first embed named `embed` in the note, found by their places (D-3448). */
+async function displayAsIn(d: Driver, embed: string, ms = 3000): Promise<any | null> {
+  const endAt = Date.now() + ms;
+  do {
+    const box = (await d.$$(`-ios predicate string:label == "${q(embed)}"`).catch(() => [] as any[]))[0];
+    const p = box ? await d.getElementRect(box.elementId).catch(() => null) : null;
+    if (p) for (const e of await d.$$('-ios predicate string:label == "Display as" OR title == "Display as"').catch(() => [] as any[])) {
+      const r = await d.getElementRect(e.elementId).catch(() => null);
+      if (!r || r.width <= 0 || r.height <= 0) continue;
+      const x = r.x + r.width / 2, y = r.y + r.height / 2;
+      if (x > p.x && x < p.x + p.width && y > p.y && y < p.y + p.height) return e;
+    }
+    await sleep(100);
+  } while (Date.now() < endAt);
+  return null;
+}
 async function firstShown(d: Driver, label: string): Promise<any | null> {
   const l = q(label);
   const pred = `(label == "${l}" OR title == "${l}" OR value == "${l}")`;
@@ -804,7 +820,7 @@ test('fr_syn_06_ac10_keyboard_tour_writes_nothing_then_one_write_per_action', { 
     }, async () => read(s.vault, VK).includes('![[Cíl]]'));
     await openBySwitcher(s.d, 'Režimy');
     await action('one Display as change', 'Pages/Režimy.md', async () => {
-      const b = (await allShown(s.d, 'label == "Display as" OR title == "Display as"'))[1];
+      const b = await displayAsIn(s.d, 'Embedded: Jana Nováková'); // D-3448: the second one shown was another embed's
       assert.ok(b, "Display as on Jana's card");
       await b.click();
       // T14 (issue 132): the menu's `Full`; the page-width button of that name is first in the tree since slice Q2. The

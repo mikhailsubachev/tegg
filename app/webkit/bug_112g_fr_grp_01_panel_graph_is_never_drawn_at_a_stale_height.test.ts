@@ -7,6 +7,7 @@ import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { commit, typeTitle } from './rename-helpers';
 import { eventually, must, nodeAt, waitDrawn } from './graph-helpers';
+import { offCentre } from './graph-clusters-helpers';
 import { GP, P, VIEWPORT, chooseDepth, openPanel } from './graph-panel-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: VIEWPORT });
@@ -53,7 +54,11 @@ test('bug_112g_fr_grp_01_the_graph_after_loading_is_drawn_at_the_canvas_centre',
   await page.keyboard.press('Escape');
   await must(loading(page), 'Loading (the answer takes 800 ms)', 1500);
   assert.equal((await waitDrawn(page, 21, 4000, GP(page))).length, 21, 'depth 2: 21 nodes');
-  await page.waitForTimeout(300);
+  // Slice GC (D-3432, D-3442): above 14 nodes the box round all marks is centred, not the centre note, and the final
+  // picture then stays where it is.
+  assert.equal(await offCentre(page, GP(page)), null, 'the whole drawing is at the canvas\'s centre');
+  await watchCentre(page);
+  await page.waitForTimeout(500);
   const ys = await centreYs(page);
-  assert.equal(ys.length, 1, `the centre node stays at the canvas's centre (its y over time: ${JSON.stringify(ys)})`);
+  assert.equal(ys.length, 1, `the settled drawing doesn't move (the centre note's y over time: ${JSON.stringify(ys)})`);
 });

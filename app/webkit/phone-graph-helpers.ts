@@ -11,7 +11,7 @@
 import type { Locator, Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { loadFixtureVault, type FakeVault, type UiStateDto } from '../ui/test/fake-core';
-import { graphVault, nodeOf, P, presetsText, type GraphState } from './graph-helpers';
+import { graphVault, lastGraphResult, layoutInPage, nodeOf, P, presetsText, type GraphState } from './graph-helpers';
 import {
   bottomBar, eventually, flat, isChromium, main, must, nfc, rx, seen, sheet, sleep, startPhone, type PhoneHandle, type PhoneOptions,
 } from './phone-helpers';
@@ -152,7 +152,12 @@ export async function subtitleIs(page: Page, want: string, ms = 3000): Promise<b
 }
 /** Waits for the phone's graph page with `n` drawn nodes; returns the keys. */
 export async function waitNodes(page: Page, n: number, ms = 5000): Promise<string[]> {
-  return eventually(() => nodeKeys(page), (k) => k.length === n, ms);
+  const keys = await eventually(() => nodeKeys(page), (k) => k.length === n, ms);
+  // Slice GC (D-3425, D-3437): the final picture, whose nodes rest, unless the test holds it back.
+  if (keys.length === n && !(await page.evaluate(() => '__TEGG_TEST_HOLD_FINAL__' in window))) {
+    assert.ok((await eventually(() => canvasBox(page).locator('[data-graph-state="settled"]').count(), (c) => c > 0, 20_000)) > 0, 'the final picture comes within 20 s');
+  }
+  return keys;
 }
 export async function nodeKeys(page: Page): Promise<string[]> {
   return canvasBox(page).evaluate((m) => ([...m.querySelectorAll('[data-graph-node]')] as Element[])
@@ -304,6 +309,21 @@ export async function camera(page: Page): Promise<Camera | null> {
   await needGraphHook(page, 'graphCamera');
   return page.evaluate(() => (window as any).__TEGG_TEST__.graphCamera());
 }
+/** FR-GRP-01 AC-64, AC-81: up to 14 nodes the page draws the app's layout of the core's last answer at the canvas's size.
+ *  The layout runs in the page (D-3445), so both measure names with the real letters and every node, at any depth,
+ *  matches within 0.01 px. */
+export const LAYOUT_TOL = 0.01;
+export async function compareLayout(page: Page, core: PhoneHandle, what: string) {
+  const cam = await camera(page);
+  assert.ok(cam && cam.width && cam.height, `${what}: graphCamera() gives the canvas size`);
+  const lay = await layoutInPage(page, await lastGraphResult(core as never), { width: cam!.width!, height: cam!.height! }, 'full');
+  assert.equal(lay.error, null, `${what}: layoutWithInfo runs in the page`);
+  const got = await layoutPositions(page);
+  assert.ok(Object.keys(got).length > 1, `${what}: nodes are drawn`);
+  assert.deepEqual(Object.keys(got).sort(), Object.keys(lay.positions).sort(), `${what}: every node is drawn`);
+  const off = Object.entries(lay.positions).filter(([k, p]) => !(Math.abs(got[k].x - p.x) <= LAYOUT_TOL && Math.abs(got[k].y - p.y) <= LAYOUT_TOL)).map(([k, p]) => `${k}: ${JSON.stringify(got[k])} vs ${JSON.stringify(p)}`);
+  assert.deepEqual(off.slice(0, 5), [], `${what}: the node positions equal layout(buildModel(result), size) (± ${LAYOUT_TOL} px)`);
+}
 /** `__TEGG_TEST__.graphFirstCamera()` (§14.1). */
 export async function firstCamera(page: Page): Promise<Camera | null> {
   await needGraphHook(page, 'graphFirstCamera');
@@ -339,6 +359,8 @@ export async function sheetShows(page: Page, title: string, ms = 3000): Promise<
 }
 /** Taps the centre of node `k`'s mark (or `offset` from it). */
 export async function tapNode(page: Page, k: string, offset: Pt = { x: 0, y: 0 }) {
+  // slice GC: the graph's final picture first, as its dots glide there
+  assert.ok((await eventually(() => canvasBox(page).locator('[data-graph-state="settled"]').count(), (c) => c > 0, 20_000)) > 0, 'the final picture comes within 20 s');
   const c = centreOf(await markRect(page, k));
   await tapAt(page, c.x + offset.x, c.y + offset.y);
 }

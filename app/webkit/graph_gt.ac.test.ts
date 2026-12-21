@@ -2,17 +2,18 @@
 // (docs/acceptance/graph.md part seven, R261…R263: FR-GRP-01 AC-86…AC-89, FR-GRP-02 AC-49). Interface
 // docs/contracts/v1-graph.md §22: requests with `cap: 1000, showAll: false`; the line is one `role="status"` element
 // `[data-graph-capped]` with the text `Showing <shown> of <count> · most connected first`, beside the buttons `Depth
-// <d − 1> · <n>` (both) and `Filter types…` (full view only); positions are `layout(model, drawingArea(n, size))` about
-// the canvas's centre. Kept sets are written out from D-978's rule (fixture README "The hub"). Positions are compared
+// <d − 1> · <n>` (both) and `Filter types…` (full view only); positions are the shared layout's (§27.1),
+// about the canvas's centre. Kept sets are written out from D-978's rule (fixture README "The hub"). Positions are compared
 // with the app's own modules run in the same page (as slice GL). Written from the ACs and the contract only (D-61).
 import { test, type Browser, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   KEPT_1000, P, atDepth, boxesHit, canvasRect, click, drawn, drawnEdges, drawnKeys, eventually, fitBtn, flat, graphVault, headingIs, headingText, lastGraphResult,
-  layoutInPage, layoutPoints, main, must, nfc, openGraph, pairOf, screenBoxes, seen, sleep, typeBox, waitDrawn, zoomIn, zoomOf,
+  layoutPoints, main, must, nfc, openGraph, pairOf, screenBoxes, seen, sleep, typeBox, waitDrawn, zoomIn, zoomOf,
   type FakeCoreHandle, type Scope,
 } from './graph-helpers';
 import { GP, chooseDepth, closePopover, openPanel, openPopover, pTypeBox } from './graph-panel-helpers';
+import { offCentre, sharedLayout } from './graph-clusters-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US', viewport: { width: 1440, height: 980 } });
 
@@ -114,12 +115,8 @@ for (const view of ['full', 'panel'] as const) {
 
 // ------------------------------------------------------------------------------------------------ FR-GRP-01 AC-89
 
-/** The app's `drawingArea(n, size)` (§22.4), run in the page. */
-const areaInPage = (page: Page, n: number, size: { width: number; height: number }) => page.evaluate(async ({ n, size }) => {
-  const r = await import('/src/graph/room.ts' as string);
-  return typeof r.drawingArea === 'function' ? r.drawingArea(n, size) : null;
-}, { n, size }).catch(() => null) as Promise<{ width: number; height: number } | null>;
-
+// Slice GC (D-3426, D-3430, D-3432; AC-Test-Change approved by the owner): R263's drawing area and the centre's place go;
+// the box round all marks is centred (± 2 px) and the positions are the shared layout's.
 for (const view of ['full', 'panel'] as const) for (const [depth, n] of [[2, 161], [3, 1000]] as const) {
   test(`fr_grp_01_ac89_large_graph_drawing_area_${view}_d${depth}`, async ({ browser }) => {
     test.setTimeout(180_000);
@@ -143,18 +140,13 @@ for (const view of ['full', 'panel'] as const) for (const [depth, n] of [[2, 161
     let hits = 0, first = '';
     for (let i = 0; i < ms.length; i++) for (let j = i + 1; j < ms.length; j++) if (boxesHit(t(ms[i].mark!), t(ms[j].mark!))) { hits++; first ||= `${ms[i].k} / ${ms[j].k}`; }
     if (hits) bad.push(`${hits} pairs of marks overlap (${first})`);
-    const m = ms.find((b) => b.k === nfc(P.rozcestnik))?.mark;
-    if (!m || Math.abs((m.l + m.r) / 2 - (c.l + c.r) / 2) > 2 || Math.abs((m.t + m.b) / 2 - (c.t + c.b) / 2) > 2) bad.push(`the centre at the canvas's centre ± 2 px (${JSON.stringify(m)} in ${JSON.stringify(c)})`);
-    // §22.4: the drawn positions are layout()'s on drawingArea(n, canvas), about the same centre.
-    const area = await areaInPage(x.page, n, size);
-    const k = Math.max(1, Math.sqrt((1500 * n) / (size.width * size.height)));
-    const want = k > 1 ? { width: Math.round(size.width * k), height: Math.round(size.height * k) } : size;
-    assert.deepEqual(area, want, `drawingArea(${n}, ${size.width} × ${size.height}) (R263)`);
-    const lay = await layoutInPage(x.page, await lastGraphResult(x.core), area!, view);
-    assert.equal(lay.error, null, 'layoutWithInfo in the page');
+    const centred = await offCentre(x.page, x.at);
+    if (centred) bad.push(centred);
+    const lay = await sharedLayout(x.page, await lastGraphResult(x.core), size);
+    assert.deepEqual([lay.error, Object.keys(lay.final).length], [null, n], 'the shared layout runs in the page');
     const pos = await layoutPoints(x.page, x.at);
-    const off = Object.keys(lay.positions).filter((key) => !pos[key] || Math.abs(pos[key].x - lay.positions[key].x) > 0.6 || Math.abs(pos[key].y - lay.positions[key].y) > 0.6);
-    if (off.length) bad.push(`${off.length} positions aren't the layout's on the drawing area (${off.slice(0, 3).join(', ')})`);
+    const off = Object.keys(lay.final).filter((key) => !pos[key] || Math.abs(pos[key].x - lay.final[key].x) > 0.6 || Math.abs(pos[key].y - lay.final[key].y) > 0.6);
+    if (off.length) bad.push(`${off.length} positions aren't the shared layout's (${off.slice(0, 3).join(', ')})`);
     // Fit after zooming in gives the first camera's zoom again.
     // The panel has no zoom buttons: `+` and `0` with the focus on the centre (D-1133).
     const press = async (key: string) => { await x.scope.locator('[data-graph-node][data-depth="0"]').first().focus(); await x.page.keyboard.press(key); };

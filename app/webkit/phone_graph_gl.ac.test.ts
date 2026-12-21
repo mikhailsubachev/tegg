@@ -1,20 +1,20 @@
 // Slice GL, L5p (projects `phone-webkit`, `phone-chromium`): the phone's graph page draws the new layout
-// (docs/acceptance/graph.md part six, R257…R259; FR-GRP-01 AC-74 (1), AC-75 at the phone's sizes, AC-77 (b), (c), (4),
-// AC-80). Interface docs/contracts/v1-graph.md §21.6, §21.7 and docs/contracts/android-graph.md §8.3 (a node's
+// (docs/acceptance/graph.md part six, R257…R259; FR-GRP-01 AC-74 (1), AC-75's rings at the phone's sizes, AC-80;
+// AC-77 went with slice GC, D-3440). Interface docs/contracts/v1-graph.md §21.6, §21.7 and docs/contracts/android-graph.md §8.3 (a node's
 // `translate(x y)` is its layout point minus half the canvas size), §14.1 (`graphCamera()` gives the canvas size).
 // The phone passes the full view's options with margin 24 (D-2947) and cap 1,000 (slice GT, D-3141). Positions are compared with the app's
-// own `buildModel` + `layoutWithInfo` run in the same page on the result the fake core answered (so labels are measured
+// own `buildModel` + `layoutWithInfo` (above 14 nodes the shared layout, `clusters.ts`) run in the same page on the result the fake core answered (so labels are measured
 // with the same font, ± 0.01), never with fixed positions. Sizes: 412 × 915 (the projects' phone), 360 × 800 and the
 // landscape 915 × 412. Written from the ACs and the contracts only (D-61); every lookup is asserted (TS-I1).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import { GL, closestGap, lastGraphResult, layoutInPage, markBoxes, ringFit, withHubs, writePristav, type LaidOut } from './graph-helpers';
-import { P, camera, canvasBox, graphSvg, layoutPositions, markRects, must, nfc, nodeKeys, eventually, openPhoneGraph, sleep, waitNodes, type GraphPhoneHandle } from './phone-graph-helpers';
+import { sharedLayout } from './graph-clusters-helpers';
+import { P, camera, canvasBox, graphSvg, layoutPositions, markRects, must, nodeKeys, eventually, openPhoneGraph, sleep, waitNodes, type GraphPhoneHandle } from './phone-graph-helpers';
 
 test.use({ timezoneId: 'Europe/Prague', locale: 'en-US' });
 
 type Pt = { x: number; y: number };
-const D = GL.d;
 const SIZES = [{ width: 412, height: 915 }, { width: 360, height: 800 }, { width: 915, height: 412 }] as const;
 const near = (a: Pt | undefined, b: Pt | undefined, tol: number) => !!a && !!b && Math.abs(a.x - b.x) <= tol && Math.abs(a.y - b.y) <= tol;
 const ringMinOf = (s: { width: number; height: number }) => Math.min(140, Math.max(90, 0.25 * Math.min(s.width, s.height)));
@@ -28,25 +28,33 @@ async function openAt(page: Page, vp: { width: number; height: number }, centre:
   return core;
 }
 /** The app's fresh layout of the drawn result at the canvas size `graphCamera()` reports. */
-async function freshOf(page: Page, core: GraphPhoneHandle): Promise<{ lay: LaidOut; size: { width: number; height: number } }> {
+async function freshOf(page: Page, core: GraphPhoneHandle, above: boolean): Promise<{ lay: LaidOut; size: { width: number; height: number } }> {
   const cam = await camera(page);
   assert.ok(cam && cam.width && cam.height, 'graphCamera() gives the canvas size');
   const size = { width: cam!.width!, height: cam!.height! };
-  return { lay: await layoutInPage(page, await lastGraphResult(core as never), size, 'full'), size };
+  const result = await lastGraphResult(core as never);
+  if (!above) return { lay: await layoutInPage(page, result, size, 'full'), size };
+  const s = await sharedLayout(page, result, size);
+  return { lay: { positions: s.final, info: null, error: s.error }, size };
 }
-/** The drawn positions equal the fresh layout's (± 0.01) and the svg reports its fill and hub mode (§21.6). */
+/** The drawn positions equal the fresh layout's (± 0.01); up to 14 nodes the svg reports its fill and hub mode (§21.6). */
 async function drawnIsFresh(name: string, page: Page, core: GraphPhoneHandle): Promise<{ bad: string[]; lay: LaidOut; size: { width: number; height: number } }> {
   const bad: string[] = [];
-  const { lay, size } = await freshOf(page, core);
-  if (lay.error || !lay.info) return { bad: [`${name}: layoutWithInfo in the page (${lay.error})`], lay, size };
   const got = await layoutPositions(page);
+  // Slice GC (D-3430; AC-Test-Change approved by the owner): above 14 nodes the shared layout, without fill or hub mode.
+  const above = Object.keys(got).length > 14;
+  const { lay, size } = await freshOf(page, core, above);
+  if (lay.error || !(above ? Object.keys(lay.positions).length : lay.info)) return { bad: [`${name}: the layout in the page (${lay.error})`], lay, size };
   const off = Object.keys(lay.positions).filter((k) => !near(got[k], lay.positions[k], 0.01));
   if (off.length) bad.push(`${name}: the drawn positions are the layout's (± 0.01): ${off.slice(0, 3).join(', ')}`);
-  const svg = graphSvg(page).first();
-  const fill = await svg.getAttribute('data-layout-fill').catch(() => null);
-  const hub = await svg.getAttribute('data-hub-mode').catch(() => null);
-  if (fill !== lay.info.fill) bad.push(`${name}: svg[data-layout-fill] "${lay.info.fill}" (got ${fill})`);
-  if (hub !== (lay.info.hubMode ? 'on' : 'off')) bad.push(`${name}: svg[data-hub-mode] "${lay.info.hubMode ? 'on' : 'off'}" (got ${hub})`);
+  if (!above) {
+    const info = lay.info!;
+    const svg = graphSvg(page).first();
+    const fill = await svg.getAttribute('data-layout-fill').catch(() => null);
+    const hub = await svg.getAttribute('data-hub-mode').catch(() => null);
+    if (fill !== info.fill) bad.push(`${name}: svg[data-layout-fill] "${info.fill}" (got ${fill})`);
+    if (hub !== (info.hubMode ? 'on' : 'off')) bad.push(`${name}: svg[data-hub-mode] "${info.hubMode ? 'on' : 'off'}" (got ${hub})`);
+  }
   // AC-80: every mark inside the canvas with a 24 px margin.
   const box = (await canvasBox(page).first().boundingBox())!;
   const out = (await markRects(page)).filter((m) => m.rect.left < box.x + 24 - 0.5 || m.rect.top < box.y + 24 - 0.5 || m.rect.right > box.x + box.width - 24 + 0.5 || m.rect.bottom > box.y + box.height - 24 + 0.5).map((m) => m.key);
@@ -59,7 +67,7 @@ async function drawnIsFresh(name: string, page: Page, core: GraphPhoneHandle): P
 for (const vp of SIZES) {
   const tag = `${vp.width}x${vp.height}`;
 
-  const portrait = vp.width < vp.height; // AC-74 (1), AC-75 and AC-77 name 412 × 915 and 360 × 800; AC-80 adds 915 × 412
+  const portrait = vp.width < vp.height; // AC-74 (1) and AC-75 name 412 × 915 and 360 × 800; AC-80 adds 915 × 412
 
   if (portrait) test(`fr_grp_01_ac74_small_graphs_keep_a_natural_size_phone_${tag}`, async ({ page }) => {
     test.setTimeout(120_000);
@@ -76,12 +84,12 @@ for (const vp of SIZES) {
   if (portrait) test(`fr_grp_01_ac75_aspect_limit_for_rings_and_force_layouts_phone_${tag}`, async ({ page }) => {
     test.setTimeout(240_000);
     const bad: string[] = [];
-    for (const [name, centre, depth, n] of [['Plán d1', P.plan, 1, 10], ['Den d2', P.den, 2, 11], ['Domácnost d1', GL.domacnost, 1, 8], ['Přístav d1', GL.pristav, 1, 12], ['Plán d2', P.plan, 2, 0]] as const) {
+    for (const [name, centre, depth, n] of [['Plán d1', P.plan, 1, 10], ['Den d2', P.den, 2, 11], ['Domácnost d1', GL.domacnost, 1, 8], ['Přístav d1', GL.pristav, 1, 12]] as const) {
       const core = await openAt(page, vp, centre, depth, n);
       const r = await drawnIsFresh(`${name} (${tag})`, page, core);
       bad.push(...r.bad);
       const info = r.lay.info;
-      if (n && info) {
+      if (info) {
         if (!info.ring) bad.push(`${name} (${tag}): info.ring for a ring graph`);
         else {
           const lo = Math.min(info.ring.rx, info.ring.ry), hi = Math.max(info.ring.rx, info.ring.ry);
@@ -91,39 +99,9 @@ for (const vp of SIZES) {
         }
         if (info.fill !== 'none') bad.push(`${name} (${tag}): fill 'none' for a ring (got ${info.fill})`);
       }
-      if (!n && info && !['capped', 'room'].includes(info.fill)) bad.push(`${name} (${tag}): a force layout's fill 'capped' or 'room' (got ${info.fill})`);
       await page.goto('about:blank');
     }
     assert.deepEqual(bad, [], `AC-75 at the phone's size ${tag}`);
-  });
-
-  if (portrait) test(`fr_grp_01_ac77_hubs_keep_apart_phone_${tag}`, async ({ page }) => {
-    test.setTimeout(120_000);
-    const core = await openAt(page, vp, GL.domacnost, 2, 47);
-    const { bad, lay } = await drawnIsFresh(`Domácnost d2 (${tag})`, page, core);
-    if (!lay.info?.hubMode) bad.push('hub mode on');
-    const pts = await layoutPositions(page);
-    const at = (n: string) => pts[nfc(D(n))] ?? { x: NaN, y: NaN };
-    const dist = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y);
-    for (const h of GL.hubs) for (let i = 1; i <= GL.leaves[h]; i++) {
-      const leaf = `${h} ${String(i).padStart(2, '0')}`;
-      const other = GL.hubs.filter((x) => x !== h).find((x) => !(dist(at(leaf), at(x)) > dist(at(leaf), at(h))));
-      if (other) bad.push(`(b) ${leaf} nearer ${other} than ${h}`);
-    }
-    const zk = dist(at('Zahrada'), at('Kuchyně')), dg = dist(at('Dílna'), at('Garáž'));
-    if (!(dist(at('Bylinky'), at('Zahrada')) < zk && dist(at('Bylinky'), at('Kuchyně')) < zk)) bad.push('(c) Bylinky between Zahrada and Kuchyně');
-    if (!(dist(at('Nářadí'), at('Dílna')) < dg && dist(at('Nářadí'), at('Garáž')) < dg)) bad.push('(c) Nářadí between Dílna and Garáž');
-    const t = ['Knihovna', 'Dílna', 'Garáž'];
-    const closest = Math.min(dist(at(t[0]), at(t[1])), dist(at(t[0]), at(t[2])), dist(at(t[1]), at(t[2])));
-    for (const h of t) if (!(dist(at('Katalog'), at(h)) < closest)) bad.push(`(c) Katalog nearer ${h} than the closest two of the three`);
-    const c = pts[nfc(GL.domacnost)];
-    const order = ['Dílna', 'Knihovna', 'Zahrada', 'Garáž', 'Kuchyně'].map((x) => at(x));
-    if (!near(c, { x: 0, y: 0 }, 0.5)) bad.push(`(4) the centre at the canvas's centre (${JSON.stringify(c)})`);
-    if (!(Math.abs(order[0].x - (c?.x ?? 0)) <= 1 && order[0].y < (c?.y ?? 0))) bad.push('(4) Dílna directly above the centre');
-    const a0 = Math.atan2(order[0].y - (c?.y ?? 0), order[0].x - (c?.x ?? 0));
-    const rel = order.map((p) => ((((Math.atan2(p.y - (c?.y ?? 0), p.x - (c?.x ?? 0)) - a0) * 180) / Math.PI) + 360) % 360);
-    for (let i = 1; i < rel.length; i++) if (!(rel[i] > rel[i - 1])) bad.push(`(4) the hub ring clockwise Dílna, Knihovna, Zahrada, Garáž, Kuchyně (${rel.map((v) => v.toFixed(1)).join(', ')})`);
-    assert.deepEqual(bad, [], `AC-77 (b), (c), (4) on the phone at ${tag}`);
   });
 
   test(`fr_grp_01_ac80_phone_draws_the_new_layout_${tag}`, async ({ page }) => {

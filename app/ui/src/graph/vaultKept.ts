@@ -11,7 +11,7 @@ import { graphRelevant } from './viewState';
 
 /** `positions` and `sizeKey`: the phone page's drawing (the Mac page keeps its own pictures per size). */
 /** `at`: `vaultChanges()` when `result` arrived. */
-export type VaultKept = { result: GraphResultDto; view: View; filters: string; at: number; positions?: Map<string, Point>; sizeKey?: string };
+export type VaultKept = { result: GraphResultDto; view: View; filters: string; at: number; positions?: Map<string, Point>; settled?: boolean; sizeKey?: string };
 
 const kept = new Map<string, VaultKept>();
 let changes = 0;

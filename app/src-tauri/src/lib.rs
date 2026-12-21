@@ -823,7 +823,7 @@ fn repeatable_ui_mark(name: &str) -> bool {
     name.starts_with("import-step:")
         || matches!(name, "import-done" | "related-request" | "board-request" | "board-ready" | "rows-request" | "rows-ready")
         // Bug perf11 (D-2905): every graph selection, as the view marks (NFR-PERF-11 AC-1, AC-3, AC-4).
-        || matches!(name, "graph-request" | "graph-ready")
+        || matches!(name, "graph-request" | "graph-ready" | "graph-settled")
 }
 
 /// Bug perf07 (NFR-PERF-07 AC-4, AC-5, AC-8; D-2226): `board-card-moved` came without a `frame`, so it was a plain mark
@@ -860,6 +860,12 @@ mod bug_perf11_nfr_perf_11_graph_marks_per_selection {
             assert!(repeatable_ui_mark(m), "{m} is written on every selection (NFR-PERF-11)");
         }
         assert!(!repeatable_ui_mark("route-ready:graph/a.md"), "a route's ready mark stays once per process");
+    }
+
+    /// Slice GC (D-3437): `graph-settled`, the final picture, was left out, so only a session's first one was logged.
+    #[test]
+    fn bug_gcl6_nfr_perf_11_the_final_picture_is_marked_on_every_selection() {
+        assert!(repeatable_ui_mark("graph-settled"), "graph-settled is written on every selection (NFR-PERF-11 AC-10, AC-11)");
     }
 }
 
