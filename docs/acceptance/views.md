@@ -2598,3 +2598,150 @@ New catalog keys (texts per the APs named):
 | AP-2290 | **Fourth or fifth display.** Board X1 says fifth, the plan and D-2838 fourth. | Fourth: `List · Table · Wall · Graph`. | — | R247 |
 | AP-2291 | **Part six's headings and IDs.** Part six writes `## FR-QRY-05` and `- **FR-SYN-06 AC-60**`, which `tools/qa/src/coverage.ts` doesn't parse (only `### ` headings set an ID), and its FR-SYN-06 AC-60, FR-UX-05 AC-32, FR-UX-08 AC-32 and NFR-OTH-02 AC-30 are also IDs in `android-sync.md`, which the push gate's `ac-ids` check would fail once parsed (D-2427). This part and graph.md part four start after both. | An AC fix: part six's headings become `### `, its four inline IDs move to the next free numbers, their tests renamed under `AC-Test-Change`. | Renumber android-sync.md's instead. | views.md part six |
 | AP-2292 | **AC-test changes for GR-2.** "Existing criteria this slice changes (part seven)" lists them. | Approve as one decision with the trailer named there. | Decide per test. | tests listed |
+
+---
+
+---
+
+# Part eight: grouping by a linked type, and group headers that stand out (plan `docs/plans/inbox-query-grouping.md`)
+
+**Status: draft, 2026-12-21.** Open points D-3467… are at the end of the plan (`## Open points from the ACs`). A criterion that depends on one names it.
+
+Decisions this part carries out:
+- **D-3453…D-3458**: a query, a type-page view, `All <plural>` and a query block can be grouped by `Linked: <Type>`: one lane per object of that type that a result links to (the `links_to` sense), for any set of types, with no drops, written `group_by: { linked: <type key> }`, in List, Table, Wall and on the phone.
+- **D-3461, D-3466**: every grouping (List, Table, Wall, Board, Schedule, date periods included; query page, type page, query blocks, phone) draws each group as a bordered block with a tinted header strip, an 18 px bold title and an `N items` chip. Board columns have no chevron and don't fold.
+
+Other parts of the same slice: review from Wall cards (D-3459) is inbox.md FR-INB-02 AC-22…AC-27; `review is unreviewed` (D-3460) is queries.md FR-QRY-02 AC-10; review on Quick Notes and Daily Notes (D-3462…D-3465) is types.md FR-TYP-12 AC-12…AC-18, inbox.md FR-INB-01 AC-17…AC-22, daily-notes.md FR-DLY-05 AC-6…AC-8 and capture.md FR-CAP-04 AC-10, AC-11.
+
+**Out of scope:** grouping by objects that link *to* the item (backlinks) or by any linked object (D-3453); drops, `+` and new objects in a linked lane (D-3455); nested grouping (D-2683); the Inbox page as a query (plan step 4).
+
+**Risk tiers.** **T1**: a Group menu choice that writes more than the item's `group_by` line; a `group_by: { linked: … }` line that a broken read, an older build or another edit rewrites or drops. **T2**: an item in the wrong lane or missing from one (links in relation values, in property text, embeds, multi-value relations, NFD links, aliases), a lane that shouldn't exist (unresolved, trashed, template, self links), a missing lane, the wrong lane order (collation).
+
+**Test layers, clock and fixtures.** Clock `2026-12-21T10:00:00+01:00` (a Monday), Europe/Prague, region `cs` unless stated. Linked grouping: the vault `tests/fixtures/vaults/linked-grouping/` (described in its README, R277's golden lanes) with `tests/fixtures/vaults/new-empty/.tegg/` copied in. Group headers: the base `tests/fixtures/vaults/views/` with the `views-display/` overlay (part five's clock `2026-11-19T10:00:00+01:00`) and `tests/fixtures/vaults/views-tasks/` (part three). New test files (proposal): L1 `app/test/views_linked_groups_model.ac.test.ts`, L4 `crates/tegg-core/tests/ac_views_linked_groups.rs`, L5 `app/webkit/views_linked_groups.ac.test.ts` and `app/webkit/views_group_headers.ac.test.ts`, L5p `app/webkit/phone_group_headers.ac.test.ts`, L6 steps in `app/e2e/views_display.ac.test.ts`.
+
+## Existing criteria this slice changes (part eight)
+
+| Criterion | Change |
+| --- | --- |
+| R223 Group menu, R239 Menu order, FR-QRY-05 AC-34 (part five), AC-52 (part six) | The menu gains `Linked object` with its submenu (R277), for single-type and multi-type queries. AC-52 step 1's and step 7's item lists gain it. |
+| R225 Group header (part five) | Replaced by R279: the value is no longer a chip with its type icon; the count is a chip `N items` after the title; the header is a tinted strip. Fold rules, ids and the grip are unchanged. |
+| R240 Current header (part six), FR-QRY-05 AC-53, AC-55 step 2 | The accent tint and the 3 px accent bar go (D-3461). The current period's title is in the link colour; the badge words and `aria-current="date"` stay. |
+| FR-UX-05 AC-35 (part six) | Checks R279's colours (strip, link-coloured current title, danger, muted) instead of the tint, bar and badge. |
+| R187 lane heading, R224 grouped Wall | Wall lanes and Board columns get R279's strip; Board columns lose any fold control (D-3466). |
+| Part five's grouped-List and grouped-Table tests that read the header's text as `<value> <count>` | The count is a separate chip `<n> items` (`1 item`); a Board column's count is the bare number. |
+
+## Reference tables (part eight)
+
+### R277. Grouping by a linked type (D-3453…D-3456)
+
+| Item | Rule |
+| --- | --- |
+| Which links | The links the `links_to` filter counts (R139, FR-LNK-01): body links, embeds, relation values and links inside property text, whatever property or text holds them; never tags. A link counts once per item however often it occurs. A link resolves by file or `id` (FR-LNK-14), compared in NFC (FR-FMT-12). |
+| Lanes | One lane per object of the picked type that at least one result item links to. Objects of the type that no result links to have no lane. |
+| No lane | A link that resolves to nothing; a link to an object in `.trash/` or `_templates/`; an item's link to itself; a link to an object of another type. A link to a day with no Daily Note file: D-3472. |
+| An item in lanes | In every lane it links to; with none, in `No <Type>` (the type's singular name, `No Projekt`). |
+| Lane order | By the lane object's title, D-122 collation; equal titles by NFC path (D-3473). `No <Type>` last, shown only when it has items. `lane_order` is ignored and kept in the file (D-3473). |
+| Inside a lane | The usage's effective sort, then title, then path (as R225). |
+| Drops (D-3455) | No lane is a drop target; no `+` tile, no `New <Type> in <lane>`, no header grip (D-3473); a card dragged to another lane writes nothing and goes back. |
+| Valid for | One type, several types, all types (`types: []`); no D-1807 same-key check. |
+| Group menu (D-3456) | One `menuitem` `Linked object` (position: D-3469) with `aria-haspopup="menu"`; it opens the submenu `Linked object`: a filter field, then one `menuitemradio` per type with a definition except Image and PDF, Daily Note and Tag included, whether or not the results link to it (order: D-3470). When the grouping is linked, the item shows the picked type's name and that type's radio is checked. → opens the submenu with the focus in the filter field, ← and Esc close it and return the focus to `Linked object`. |
+| Names (D-3471) | The `Group` button's text `Linked: <Type>`, its name and tooltip `Group by Linked: <Type>`; Type settings › Views `<Display> · by Linked: <Type>` (D-2194 (b)). |
+| Folds | As part five's: per usage on this Mac, the lane id built from the lane object's NFC path. |
+
+### R278. How it is written and read (D-3457)
+
+| Item | Rule |
+| --- | --- |
+| Written | `group_by: { linked: <type key> }`, one line in flow style, in the query file, in a query fence and in a type file's `views:` entry (R221's places); one write that changes only that line (and `modified:` where the file has one). `All <plural>` keeps it in `ui-state.json` only (D-2178). |
+| Read | A mapping with exactly one key `linked` whose value is the key of a type with a definition (NFC-compared) is a linked grouping. Any other mapping with the key `linked` (`{ linked: neexistuje }`, `{ linked: [projekt] }`, `{ linked: }`, `{ linked: projekt, per: month }`) is a broken `group_by`: part five's notice and fallback, the file is not rewritten. `{ linked: image }` and `{ linked: pdf }`: D-3474. |
+| Older builds | A build before this part reads the line as a broken `group_by` (ungrouped, with the D-1807 notice) and keeps it byte for byte (part five's rule for unknown values). |
+| Type renames | A type's key never changes (D-221), so renaming a type's name writes no query file, fence or `views:` entry; the names in R277 follow the new name. |
+
+### R279. Group headers (D-3461, D-3466; boards `LinkedGrouping`, `Views`, `TasksQSchedule`, `TasksQKanban`)
+
+| Item | Rule |
+| --- | --- |
+| Group block | List groups, Wall lanes as rows and Board columns: each group is one element with a 1 px border in the stronger border colour and a 10 px radius; neighbouring blocks are 12…16 px apart. A Table stays one `table`; each group is a full-width group row (one cell spanning every column). |
+| Header strip | Background `#EFEFEA` in light, `#2E2E32` in dark, across the block's (or row's) full width. |
+| Chevron | The fold `button` of part five (name `<value>, <count>`, `aria-expanded`), first in the strip, on List groups, Table group rows, Wall lanes as rows and date-period groups. **Not** on Board columns (a Wall with `Lanes: Columns`, the Tasks Kanban, the Schedule's columns): they don't fold (D-3466). |
+| Title | 18 px, font weight 700; in Board columns and narrow places 15…16 px (what counts as narrow: D-3475). No type icon in the strip. |
+| Count | A chip right after the title: `<n> items` with plural forms (`1 item`); in Board columns the bare number. |
+| Value styles | A Select option: its option colour. A linked object (relation lane, linked-type lane): its title as a link with no fill and no chip border, followed by `↗` (`aria-hidden`), opening its page (one history entry); a click on it doesn't fold. A tag: `#<tag>`. The current period (`Today`, `This week`, `This month`, `This year`, the Schedule's today lane): the title in the link colour, with its badge words and `aria-current="date"`. Overdue: the danger colour (where an Overdue group exists: D-3476). `No <attribute>` and `Not scheduled`: the muted text colour. |
+| Hierarchy | View title 20 px > group title 18 px > item title 13 px > details 12 px (which element is the view title: D-3475). |
+| Replaced | Part five's muted 13 px header with the chip value, and part six's current-period tint and 3 px bar. |
+
+## Criteria (part eight)
+
+### FR-QRY-05 Grouping by a linked type and group headers (part eight; D-3453…D-3458, D-3461, D-3466)
+
+- **AC-63** **The Group menu's `Linked object` (R277; D-3456; T1).** On a runtime query `Vše` (all types, ungrouped, Wall) in the linked-grouping vault:
+  1. `Group` opens the menu with `None` (checked), `Tags`, heading `Dates`, `Created`, `Modified`, and `Linked object` (position per D-3469).
+  2. → on `Linked object` (or a click) opens the submenu with the focus in its filter field; it lists one radio per type except Image and PDF: Page, Task, Quick Note, Daily Note, Tag, Projekt, Schůzka, Zpráva (order per D-3470), whether or not a result links to it.
+  3. Typing `zpr` leaves only `Zpráva`; `ZPR` and `zpr` typed in NFD leave it too. Clearing the field lists them all again.
+  4. Choosing `Projekt` writes `.tegg/queries/Vše.yml` once: only a `group_by: { linked: projekt }` line (and `modified:`) changes or is added; every other byte stays. The menu closes, the button reads `Linked: Projekt`, and `Linked object` now shows `Projekt` with that radio checked.
+  5. Choosing `Projekt` again writes nothing. Esc in the submenu returns the focus to `Linked object`; a second Esc closes the menu with the focus on `Group`; neither writes.
+  6. On the `type/zpráva` tab the menu lists `None`, `K projektu`, `Tags`, `Dates`, `Created`, `Modified` and `Linked object`.
+
+  *(L5; L4 for the bytes; L1 for the choices; L6 once for step 4)* Test: `fr_qry_05_ac63_group_menu_linked_object`
+- **AC-64** **Lanes and their order (R277; D-3453, D-3454; T2).** `query/Podle projektu` (all types, Wall, sort Title ↑) draws exactly the README's golden lanes: `Apartmán` 4 (2026-12-21, Čajovna, Porada, Zaplatit zálohu), `Cesta` 3 (Faktura, Nápad na menu, Porada), `Čajovna` 5 (Faktura, Nabídka, Nápad na menu, Objednat čaj, Přehled), `No Projekt` 6 (Apartmán, Bez projektu, Cesta, Do koše, Jen štítek, Zahrada). Porada, Faktura and Nápad na menu appear in two lanes each. With region `en-US` the order is `Apartmán`, `Čajovna`, `Cesta`, `No Projekt` **(C)**. No lane `Zahrada` (no result links to it). The core's grouping of the run returns the same lanes, items and counts. *(L4; L5)* Test: `fr_qry_05_ac64_linked_lanes_and_order`
+- **AC-65** **Which links make a lane (R277; D-3453, D-3454; T2).** In the same view:
+  1. Čajovna's link to itself puts it in no `Čajovna` lane; its link to Apartmán puts it in `Apartmán`.
+  2. Do koše's links to `Smazaný projekt` (in `.trash/`) and to the Projekt template, and Bez projektu's unresolved `[[Neexistující projekt]]`, make no lane; both are in `No Projekt`.
+  3. Porada is in `Apartmán` through its relation `projekt` and in `Cesta` through the link inside its Text property `poznámka`; Zaplatit zálohu is in `Apartmán` through an embed `![[Apartmán]]`; Faktura is in both its multi-value relation's lanes.
+  4. Jen štítek's tag `čajovna` puts it in no lane.
+  5. Runtime copies: a body link to Čajovna typed in NFD, as `[[Čajovna|čajovna]]` and as `[[Projekty/Čajovna]]` put Objednat čaj in `Čajovna` once; a `[[Cesta]]` inside a code span adds no lane; three links to Cesta in one body count once.
+
+  *(L4; L5 for 1–4; L2: for random vaults the lanes equal, per lane object, the `links_to` filter's results minus the excluded links)* Test: `fr_qry_05_ac65_which_links_make_a_lane`
+- **AC-66** **Several types without a shared key (D-3453).** `query/Zprávy a úkoly` (`types: [zpráva, task]`, Table) is grouped with no `group_by` notice, though Task has no `k-projektu`: group rows `Apartmán` (Zaplatit zálohu), `Cesta` (Faktura), `Čajovna` (Faktura, Nabídka, Objednat čaj), `No Projekt` (Bez projektu). Only groups with rows are drawn (D-2184). *(L4; L5)* Test: `fr_qry_05_ac66_linked_grouping_over_several_types`
+- **AC-67** **Every display (D-3458).** On `query/Podle projektu`, switching the display to List, Table, and Wall with `Lanes: Rows` and `Columns` keeps AC-64's groups, order and counts in each (List and Table: only groups with rows). A runtime query `types: [zpráva]`, filter `title is not Bez projektu`, grouped by Linked: Projekt, has no `No Projekt` group in any display. *(L5)* Test: `fr_qry_05_ac67_linked_grouping_in_every_display`
+- **AC-68** **No drops (D-3455; T1).** On `query/Podle projektu` as a Wall: dragging Nabídka from `Čajovna` to `Cesta` writes nothing and the card goes back; no lane shows a `+` tile, a `New <Type> in <lane>` entry or a header grip; ⌥← / ⌥→ on a lane header write nothing. As a List and a Table, no group header has a grip. *(L5; L4 for zero writes)* Test: `fr_qry_05_ac68_linked_lanes_take_no_drops`
+- **AC-69** **The query page's bytes (R278; D-3457; T1).** On `query/Podle projektu`, `Group` › `Tags` replaces only the line `group_by: { linked: projekt }` with `group_by: tags` and sets `modified:`; `Group` › `Linked object` › `Zpráva` then writes `group_by: { linked: zpráva }` (NFC) the same way; `None` removes the line. Each is one atomic write with the read version as base (FR-SYN-02, FR-SYN-03); an external change refuses it as part five's. Grouped by Zpráva the view draws `Nabídka` (Přehled) and `No Zpráva` with the 14 others. *(L4 for the bytes; L5; L6 once on the built app: bytes, mtime and inode of the file)* Test: `fr_qry_05_ac69_query_page_writes_linked_group_by`
+- **AC-70** **Type page, `All <plural>` and Type settings (R278; D-3457).**
+  1. The `type/zpráva` tab `Podle projektu` (`group_by: { linked: projekt }` in `zpráva.yml`'s `views:`) draws as a List `Cesta` (Faktura), `Čajovna` (Faktura, Nabídka), `No Projekt` (Bez projektu).
+  2. Choosing `Linked object` › `Daily Note` on that tab changes only that entry's `group_by` line in `zpráva.yml` to `group_by: { linked: daily-note }`; every other byte stays. All three Zprávy are then in `No Daily Note`.
+  3. On `All Zprávy`, `Group` › `Linked object` › `Projekt` writes no vault file, and `ui-state.json`'s `allView.zpráva` holds the grouping; after a relaunch the page is still grouped by Linked: Projekt.
+  4. Type settings › Views names the tab `List · by Linked: Projekt` (names per D-3471).
+
+  *(L5; L4 for 2; L6 for 3's relaunch)* Test: `fr_qry_05_ac70_linked_grouping_on_the_type_page`
+- **AC-71** **A query block (R278; FR-FMT-06).** In a runtime note holding a ```` ```query ```` fence that uses `Podle projektu` with its own `view: list`, the block's `Group` › `Linked object` › `Daily Note` makes one autosave that adds or changes only the fence's `group_by: { linked: daily-note }` line and the note's `modified:`; the block draws `2026-12-21` (Přehled) and `No Daily Note`. ⌘Z restores the fence's bytes. `Podle projektu.yml` is not written. *(L5; L1 for the fence bytes)* Test: `fr_qry_05_ac71_linked_grouping_in_a_block`
+- **AC-72** **Broken forms (R278; T1).** In the core, each of `{ linked: neexistuje }`, `{ linked: [projekt] }`, `{ linked: }` and `{ linked: projekt, per: month }` as a query file's `group_by` gives part five's broken `group_by` (the notice `The setting group_by can't be read, so its default is used.`, the ungrouped display) and the file's bytes, mtime and inode stay unchanged; `{ linked: projekt }` with the key typed in NFD and in NFC are both read as Linked: Projekt. Deleting `projekt.yml` makes `Podle projektu`'s grouping broken the same way, without a write. *(L4; L5 for the notice)* Test: `fr_qry_05_ac72_broken_linked_group_by`
+- **AC-73** [manual] **An older build keeps the line (R278; D-3457; T1).** With the newest release before this part (`git tag -l 'v*'`) on a copy of the linked-grouping vault: `query/Podle projektu` shows its 15 objects ungrouped with the `group_by` notice; switching its display to Table in that build writes the file with the `group_by: { linked: projekt }` line byte for byte unchanged. Recorded once before the release.
+- **AC-74** **Live and rebuilt (FR-QRY-09, AR-01; T2).** With `query/Podle projektu` open, within 2 s and without a write by Tegg: another program adding `[[Cesta]]` to Objednat čaj's body adds it to `Cesta`; removing Nabídka's `k-projektu` value moves it to `No Projekt`; moving Cesta to `.trash/` removes the `Cesta` lane and leaves Faktura, Nápad na menu and Porada in their other lanes only (none moves to `No Projekt`); restoring it brings the lane back. Renaming Cesta to `Cesta kolem světa` in Tegg renames the lane, still between `Apartmán` and `Čajovna`. After deleting the index and reopening, the lanes, items and counts equal AC-64's. *(L4; L5)* Test: `fr_qry_05_ac74_linked_lanes_live_and_rebuilt`
+- **AC-75** **On the phone (D-3458; android-phone.md FR-QRY-05 AC-48, AC-49).** At 412 px, `query/Podle projektu` as a Wall with `Lanes: Rows` shows AC-64's lanes stacked in AC-64's order, each with R279's header; as Columns, the lanes scroll sideways as AC-48 says. A tap on a lane title opens its Projekt; a card drag scrolls and writes nothing; there are no `+` tiles or grips. Reading writes nothing to the vault. *(L5p)* Test: `fr_qry_05_ac75_linked_grouping_on_the_phone`
+- **AC-76** **Group blocks in a List (R279; D-3461).** On the base `All Books` as a List grouped by Status, in light theme: each group is one element with a 1 px border in the stronger border colour, border radius 10 px, and 12…16 px between neighbouring groups; its header strip has the background `rgb(239, 239, 234)` and holds, in order, the chevron button, the title (`Reading`, computed font size 18 px, weight 700) and a chip whose text is the group's row count as `<n> items` (`1 item` for one row); the strip holds no type icon. A row title is 13 px and a row's details 12 px. In dark theme the strip is `rgb(46, 46, 50)`. *(L5)* Test: `fr_qry_05_ac76_group_blocks_in_a_list`
+- **AC-77** **Group rows in a Table (R279).** `All Books` as a Table grouped by Status is one `table`; each group header is a row whose single cell spans every column, with the strip background, the chevron, the 18 px bold title and the `<n> items` chip; the rows under it keep their columns (D-2194 (a)). Folding a group keeps its header row and chip. *(L5)* Test: `fr_qry_05_ac77_group_rows_in_a_table`
+- **AC-78** **Wall rows and Board columns (R279; D-3466).**
+  1. `All Books` as a Wall grouped by Status with `Lanes: Rows`: each lane is a block with the strip, the chevron, the 18 px title and the `<n> items` chip; the chevron folds it and the fold is kept after a relaunch (part five's ids).
+  2. With `Lanes: Columns`: each column has the strip and the title at 15…16 px with the bare count (`3`), and no chevron or other element with `aria-expanded`; a click on the strip doesn't fold it.
+  3. The Tasks page's Kanban tab and its Schedule tab (`views-tasks/`, columns) draw their columns the same way as 2.
+  4. A fold stored before this part for a column lane draws the column unfolded (the stored entry is kept).
+
+  *(L5)* Test: `fr_qry_05_ac78_wall_rows_and_board_columns`
+- **AC-79** **Value styles (R279; D-3461).**
+  1. Grouped by Status, each title is in its option's colour (as R187's lane heading).
+  2. Grouped by Author (a relation) and, in the linked-grouping vault, by Linked: Projekt, each title is a link whose computed background is transparent and that has no border, followed by `↗`; it has no type icon; clicking it opens the author's (the Projekt's) page with one history entry and doesn't fold the group.
+  3. Grouped by Tags, titles read `#<tag>`.
+  4. `No Status`, `No Author` and `No Projekt` titles are in the muted text colour.
+
+  *(L5)* Test: `fr_qry_05_ac79_header_value_styles`
+- **AC-80** **Header keys (R279; FR-UX-03).** In a grouped List, Tab moves from a group's chevron to its title link (when it has one), then into the group's rows; ⏎ or Space on the chevron folds and unfolds (part five's rules, ⌥-click folding all); ⏎ on the title link opens the object. The chevron's accessible name stays `<value>, <count>` with part five's forms (`Reading, 3 Books`); the link's name is the object's title; `↗` isn't read. *(L5)* Test: `fr_qry_05_ac80_header_keys_and_names`
+- **AC-81** **Date groups and the Schedule (R279; D-3461; T2).** On `All Books` grouped by Finished per month (part six, its clock): `This month · November 2026` shows the strip and chevron like the others, its title in the link colour with `aria-current="date"`, and no other background and no 3 px bar; the other month titles are in the normal text colour and `No Finished` in the muted colour. On the Tasks page's Schedule tab the today lane's title is in the link colour and `Not scheduled` in the muted colour (Overdue: D-3476). At midnight the link colour moves to the new current period within 60 s without a write (R203). *(L5)* Test: `fr_qry_05_ac81_date_group_headers`
+- **AC-82** **Both themes (R279; FR-UX-05).** In light and dark, axe's `color-contrast` rule passes for every header text on its strip (titles in option, link, danger and muted colours, the count chip) on a grouped List, Table, Wall in rows and columns, and a month grouping. *(L5)* Test: `fr_qry_05_ac82_group_headers_in_both_themes`
+- **AC-83** **Query blocks and the phone (R279; D-3461).** A grouped query block in a note and the phone's grouped List and Wall in rows (412 px) draw R279's strip, chevron, title and chip, with the title size D-3475 gives for narrow places; on the phone a tap on the chevron folds (kept per usage on this phone, android-phone.md FR-QRY-05 AC-49) and a tap on a linked title opens it. *(L5; L5p)* Test: `fr_qry_05_ac83_group_headers_in_blocks_and_on_the_phone`
+- **AC-84** **Strings (NFR-OTH-02).** `Linked object`, `Linked: {type}`, `Group by Linked: {type}`, `No {type}`, the submenu's filter placeholder and `{count} items` (plural forms) come from the catalog (pseudo-locale check); type names are user content. *(L1)* Test: `fr_qry_05_ac84_linked_grouping_strings`
+- **AC-85** **A type rename (R278; D-221, D-3457; T1).** Renaming Projekt's name to `Zakázka` in Type settings writes only `projekt.yml`; `Podle projektu.yml`, `Zprávy a úkoly.yml` and `zpráva.yml` keep their bytes, mtime and inode; the views' buttons read `Linked: Zakázka` and the last lane `No Zakázka`. *(L4 for the writes; L5)* Test: `fr_qry_05_ac85_type_rename_keeps_linked_group_by`
+
+### NFR-PERF-07 Grouped by a linked type (part eight)
+
+- **AC-10** **On the 5,000-note vault.** A query over all types grouped by Linked: Page, as a Table, opens and redraws after an external edit within NFR-PERF-07's grouped-table target (part five's AC-8 numbers). *(L6, nightly)* Test: `nfr_perf_07_ac10_linked_groups_on_5000_notes`
+
+## Real-app tests (part eight; D-382)
+
+`app/e2e/views_display.ac.test.ts` gains: FR-QRY-05 AC-63 step 4 and AC-69 on the built app (bytes, mtime, inode of the query file), FR-QRY-05 AC-70 step 3's relaunch, and NFR-PERF-07 AC-10 (nightly). AC-73 is a manual check on the previous release.
+
+## Trace (part eight): requirement → criteria
+
+| Requirement | Criteria | Decisions and open points |
+| --- | --- | --- |
+| FR-QRY-05 | AC-63…AC-85 (23, one manual) | D-3453…D-3458, D-3461, D-3466; D-3469…D-3476 |
+| NFR-PERF-07 | AC-10 (1) | D-3458 |
