@@ -211,6 +211,7 @@ Defined as Claude Code subagents in `.claude/agents/`. Each runs in its **own co
 | **Test author** | Approved ACs, public interfaces (type signatures, command contracts, ADRs), fixtures         | AC tests (`*.ac.test.ts`, `tests/ac_*.rs`), fixtures                   | Reads implementation code of the feature under test        |
 | **Implementer** (main session) | Everything                                                                   | Production code, unit tests                                            | Changes the BRD or a design without the owner; loosens a test to make it pass (TS-I3, §6.4) |
 | **QA reviewer** | Diff, BRD, ACs, this strategy, non-negotiable rules                                           | Review report (`qa/reviews/<branch>.md`), findings                     | Edits code; it is read-only                               |
+| **Test reviewer** | Approved ACs, contracts, fixtures, test helpers, the new AC tests | Review of the red tests (`qa/reviews/<slice>-red-tests.md`, saved by the main session) | Reads implementation code of the feature under test; edits files |
 | **Explorer**    | Charters, generated vaults                                                                    | Session reports, bug issues                                            | Uses real exports or the owner's vault                    |
 
 ### 6.2 Workflow per requirement or feature
@@ -218,6 +219,8 @@ Defined as Claude Code subagents in `.claude/agents/`. Each runs in its **own co
 ```
 1. AC author     drafts ACs  ──► owner approves (gaps → AP-n → BRD D-xx)
 2. Test author   writes AC tests from ACs + interfaces only
+   Test reviewer  reviews them against the ACs, contract and fixtures (TS-I8);
+                  the test author fixes its findings before the red commit
                  commit "test(FR-XXX-nn): acceptance tests (red)"
                  verify confirms they FAIL for the right reason (assertion, not compile/missing fixture)
 3. Implementer   makes them pass; adds unit/property tests for internals
@@ -237,6 +240,7 @@ Defined as Claude Code subagents in `.claude/agents/`. Each runs in its **own co
 | TS-I5 | **No weak assertions.** The reviewer flags snapshot-only tests for T1 logic, `expect(...).toBeTruthy()` on results, skipped/`only` tests, and broadened tolerances.                                               |
 | TS-I6 | **Coverage by AC, not by line.** Line coverage is reported but not a gate; the gate is "every AC of the milestone has a passing test" (§7).                                                                     |
 | TS-I7 | **Every slice ships its real-app tests** (D-382). The red AC tests of a slice include an `app/e2e/` (L6) test for every AC whose layer marker names L6; `./verify push` fails `l6-coverage` when such an AC is tested only at lower layers (TS-COV AC-6). |
+| TS-I8 | **Red tests are reviewed before the build** (D-3497). The `test-reviewer` agent, in its own context and without the implementation, checks a slice's new AC tests: checks the AC doesn't ask for and ones it asks for but the test lacks, wrong facts about fixtures, the fake core or the strings, fixed waits and single reads, a clock, locale or region taken from the machine, locators that match more than one element, and real-app steps outside the window. The test author fixes the findings before the red commit, so no trailer is needed. The QA reviewer flags a slice whose red tests have no review. |
 
 ### 6.4 Changing an existing AC test (D-3496)
 
@@ -309,7 +313,7 @@ Without hosted CI nothing independent enforces the gates, so:
 - **One retry in the gates (D-1833).** Under `./verify` a failed WebKit test is retried once. If it then passes, the gate passes, and the test is printed as flaky and recorded in the flaky list (`tools/qa/CONTRACT.md` §3.6). A test recorded twice with an unchanged test file fails the `flaky` check of the next gate until it is fixed or quarantined; `./verify flaky` shows the list. The retry keeps one timing slip among about 2,850 tests from costing a 27-minute rerun; it doesn't make a flaky test green for long.
 - T1 tests may not stay quarantined past the current milestone.
 - File-watcher and timing tests use explicit event waits with generous upper bounds, never fixed sleeps.
-- **UI tests wait for state, not for time (D-688).** A WebKit or L6 test waits for the state it acts on or reads before acting: a list showing the typed query (`settled`), a value the core sends (`eventually`), an element (`must`), the embeds of a page it went Back to. A fixed `sleep` is only allowed before asserting that *nothing* happened. Under the push gate's lanes a fixed sleep or a single read is a flaky test. The rule binds new and touched tests; the ~480 existing sleeps are fixed when their test flakes (open item 21).
+- **UI tests wait for state, not for time (D-688).** A WebKit or L6 test waits for the state it acts on or reads before acting: a list showing the typed query (`settled`), a value the core sends (`eventually`), an element (`must`), the embeds of a page it went Back to. A fixed `sleep` is only allowed before asserting that *nothing* happened. Under the push gate's lanes a fixed sleep or a single read is a flaky test. The `test-lint` check (D-3497, `tools/qa/CONTRACT.md` §5.3) fails a fixed wait that a commit adds to a test file, unless it is marked `// fixed-wait: <reason>`. The rule binds new and touched tests; the ~480 existing sleeps are fixed when their test flakes (open item 21).
 
 ---
 

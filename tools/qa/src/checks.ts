@@ -141,6 +141,88 @@ export function unapprovedTestChanges(root: string, cfg: Config, range: string[]
 }
 
 // ---------------------------------------------------------------------------
+// Test lint (TS-LINT, CONTRACT §5.3, D-3497)
+// ---------------------------------------------------------------------------
+
+const FIXED_WAIT = /\b(sleep|waitForTimeout)\s*\(/;
+const FIXED_WAIT_MARKER = /\/\/\s*fixed-wait:\s*\S/;
+const ONLY_SKIP = /\.only\s*\(|\.skip\s*\(\s*(['"`]|\))/;
+const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+
+/** Added lines per file of a `git diff -U0` output: new-file line numbers and their text. */
+export function addedLines(diff: string): Map<string, Array<{ line: number; text: string }>> {
+  const out = new Map<string, Array<{ line: number; text: string }>>();
+  let file: string | undefined;
+  let oldLeft = 0;
+  let newLeft = 0;
+  let next = 0;
+  for (const l of diff.split('\n')) {
+    if (oldLeft > 0 && l.startsWith('-')) { oldLeft--; continue; }
+    if (newLeft > 0 && l.startsWith('+')) {
+      newLeft--;
+      if (file !== undefined) out.get(file)!.push({ line: next, text: l.slice(1) });
+      next++;
+      continue;
+    }
+    if (l.startsWith('\\')) continue;
+    oldLeft = newLeft = 0;
+    if (l.startsWith('+++ ')) {
+      // git ends the line with a tab when the path has a space.
+      file = l === '+++ /dev/null' ? undefined : l.slice(6).replace(/\t$/, '');
+      if (file !== undefined && !out.has(file)) out.set(file, []);
+      continue;
+    }
+    const h = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(l);
+    if (h) {
+      oldLeft = h[1] === undefined ? 1 : Number(h[1]);
+      next = Number(h[2]);
+      newLeft = h[3] === undefined ? 1 : Number(h[3]);
+    }
+  }
+  return out;
+}
+
+/** Problems in the added lines of one diff; `content(file)` gives the file's new text, for the line above. */
+function lintDiff(cfg: Config, where: string, diff: string, content: (file: string) => string): string[] {
+  const messages: string[] = [];
+  for (const [file, lines] of addedLines(diff)) {
+    if (!cfg.testLint.some((re) => re.test(file)) || lines.length === 0) continue;
+    let text: string[] | undefined;
+    for (const { line, text: l } of lines) {
+      const t = l.trimStart();
+      if (t.startsWith('//') || t.startsWith('/*') || t.startsWith('*')) continue;
+      if (ONLY_SKIP.test(l)) messages.push(`${where} ${file}:${line}: .only or an unconditional .skip (TS-I5)`);
+      if (!FIXED_WAIT.test(l) && !(l.includes('new Promise') && l.includes('setTimeout('))) continue;
+      if (FIXED_WAIT_MARKER.test(l)) continue;
+      text ??= content(file).split('\n');
+      if (line >= 2 && FIXED_WAIT_MARKER.test(text[line - 2] ?? '')) continue;
+      messages.push(`${where} ${file}:${line}: fixed wait; wait for a state, or mark a wait before asserting that nothing happens with "// fixed-wait: <reason>" (test-strategy §8.4)`);
+    }
+  }
+  return messages;
+}
+
+const DIFF = ['-c', 'core.quotepath=false', 'diff', '-U0', '-M', '--no-color', '--no-ext-diff'];
+
+/** Push gate: the lines each non-merge commit of the range adds (CONTRACT §5.3). */
+export function testLint(root: string, cfg: Config, range: string[]): CheckResult {
+  const messages: string[] = [];
+  for (const sha of range) {
+    const parents = parentsOf(root, sha);
+    if (parents.length > 1) continue;
+    const diff = git(root, [...DIFF, parents[0] ?? EMPTY_TREE, sha, '--']);
+    messages.push(...lintDiff(cfg, shortSha(sha), diff, (f) => git(root, ['show', `${sha}:${f}`])));
+  }
+  return check('test-lint', messages);
+}
+
+/** Commit gate: the staged lines (CONTRACT §5.3). */
+export function testLintStaged(root: string, cfg: Config): CheckResult {
+  const diff = git(root, [...DIFF, '--cached', '--']);
+  return check('test-lint', lintDiff(cfg, 'staged', diff, (f) => git(root, ['show', `:${f}`])));
+}
+
+// ---------------------------------------------------------------------------
 // Worktrees (CONTRACT §3.2)
 // ---------------------------------------------------------------------------
 

@@ -21,6 +21,8 @@ export type Config = {
   budgets: Partial<Record<Gate, number>>;
   /** Directory prefixes of real-app (L6) test sources for the l6-coverage check (CONTRACT §9.5, D-382). */
   realAppTests: string[];
+  /** Test files whose added lines the test-lint check reads (CONTRACT §5.3, D-3497). Empty: not run. */
+  testLint: RegExp[];
 };
 
 export const DEFAULT_AC_TEST_PATTERNS = ['\\.ac\\.test\\.tsx?$', '(^|/)tests/ac_[^/]+\\.rs$'];
@@ -77,7 +79,9 @@ export function loadConfig(root: string): Config {
   });
   const realAppTests = raw.realAppTests ?? [];
   if (!Array.isArray(realAppTests) || realAppTests.some((p: unknown) => typeof p !== 'string')) throw new UsageError('qa.config.json: realAppTests must be an array of strings');
-  return { steps, acTestPatterns, acRunners, budgets: { ...DEFAULT_BUDGETS, ...(raw.budgets ?? {}) }, realAppTests };
+  if (raw.testLint !== undefined && !Array.isArray(raw.testLint)) throw new UsageError('qa.config.json: testLint must be an array of regular expressions');
+  const testLint = (raw.testLint ?? []).map((p: unknown, i: number) => regex(p, `testLint[${i}]`));
+  return { steps, acTestPatterns, acRunners, budgets: { ...DEFAULT_BUDGETS, ...(raw.budgets ?? {}) }, realAppTests, testLint };
 }
 
 export function isAcTestFile(cfg: Config, repoPath: string): boolean {

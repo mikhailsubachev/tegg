@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.508, for review                                            |
+| **Document status** | Draft v1.509, for review                                            |
 | **Date**            | 2026-12-21                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -51,6 +51,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.506  | 2026-12-20 | Six changes to ten real-app tests after the first run for 0.20.1 → D-3446; two speed tests' timing → D-3447; five more corrections and one known failure → D-3448 |
 | v1.507  | 2026-12-21 | Grouping by a linked type, reviewing from query cards, `review is unreviewed` matches the Inbox (plan `docs/archive/plans/inbox-query-grouping.md`) → D-3453…D-3461 (group headers); review on Quick and Daily Notes can be switched, one Inbox rule for every type → D-3462…D-3466; open points from the slice's ACs → D-3467…D-3487; open points from the contract → D-3488…D-3495 |
 | v1.508  | 2026-12-21 | The owner approves a change to an acceptance test only when it changes the BRD or a design → D-3496 |
+| v1.509  | 2026-12-21 | Two QA checks so fewer tests need fixing: a lint of added test lines and a review of red tests before the build → D-3497 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -388,6 +389,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3494 | A quoted empty `review` keeps its quotes (CP-R3) (owner, 2026-12-21: "accept all proposals"; contract ms5-capture.md §18) | The backfill writes `review: ""` as `review: "unreviewed"`, keeping the quote style (minimal write, ms4-jobs §15.2) |
 | D-3495 | Any `review` value keeps the Daily header control (owner, 2026-12-21: "accept all proposals"; contract ms4-daily.md §14) | With Daily Note's review off, a Daily Note with any `review` value, an unknown one such as `maybe` included, still shows the header control. Extends D-3486 |
 | D-3496 | Who approves a change to an acceptance test (owner, 2026-12-21: "i do not need to approve the change until it actually changes my brd or designs") | The owner approves it only when it changes what the BRD (a requirement, a limit or a decision) or an approved design says. Every other change (timing, locators, fixtures, harness, renumbering, quarantine, following a decision already made) needs no approval and no decision row: its commit carries `AC-Test-Change: <reason>; behaviour-unchanged`, and the QA reviewer checks each one against its AC. If the test is right and the app is wrong, the app is fixed. Amends D-61 (TS-I3, TS-I AC-1, AC-5, AC-6) |
+| D-3497 | A test lint and a review of red tests (owner, 2026-12-21: "build the test lint and test review checks") | (1) The commit and push gates fail an added line in a test file that waits a fixed time (`sleep`, `waitForTimeout`, a promise around `setTimeout`) unless it carries `// fixed-wait: <reason>` (a wait before asserting that nothing happens, test-strategy §8.4), or that adds `.only` or an unconditional `.skip` (TS-I5). Existing lines don't count, so the 2,900 existing waits stay until their test is touched. (2) A read-only `test-reviewer` agent reviews a slice's new AC tests against the ACs, the contract and the fixtures before the red commit; the test author fixes its findings before that commit, and the QA reviewer checks that the review exists (TS-I8). Builds on D-688, D-3496 (TS-LINT AC-1…AC-4, TS-I AC-7) |
 
 ---
 

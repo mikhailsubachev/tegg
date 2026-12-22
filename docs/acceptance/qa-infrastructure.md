@@ -51,6 +51,14 @@ See [README](README.md) for conventions. The rules referenced here (`TS-xx`) are
 - **AC-4** An AC marked with a milestone right after its label (`- **AC-2** [MS2] …`, also combined with `[manual]` in either order) is checked by `./verify milestone --milestone MS2`, even though its requirement belongs to another milestone. At its requirement's own milestone it doesn't fail the `milestone-acs` check; instead it is listed in a separate, always passing check `milestone-deferred` as `<AC-ID>: verified at MS2` (D-94). `./verify release` checks every AC regardless of markers. The coverage report shows the marker in its Kind column (`auto (MS2)`, `manual (MS2)`).
 - **AC-5** A requirement whose ACs are all deferred still counts as having acceptance criteria. A marker naming a milestone that isn't in the BRD §11.2 table fails the `milestone-acs` check of the requirement's milestone with `<AC-ID>: unknown milestone MSn`.
 - **AC-6** **Every real-app AC has a real-app test (D-382).** An AC whose layer marker (the italic parenthesis at the end of its line) names `L6`, alone or with other layers (`L6`, `L5; L6 once`, `L6 benchmark`, …), and that is referenced by any test source must also be referenced by a test source under a configured real-app test directory (`app/e2e/`). `./verify push` fails the `l6-coverage` check otherwise, listing `<AC-ID>: no real-app test in app/e2e/`; an L6 AC with no test anywhere yet (a deferred `[MS8]` benchmark) doesn't fail it. The coverage report lists these ACs under `## Real-app ACs without an L6 test`.
+- **AC-7** `.claude/agents/test-reviewer.md` defines the Test reviewer (test-strategy §6.1, TS-I8): frontmatter with `name: test-reviewer` and a `description:`, `tools: Read, Grep, Glob` (read-only), and a body that forbids reading the implementation of the feature under test (D-3497).
+
+### TS-LINT Test lint (D-3497)
+
+- **AC-1** The push gate's `test-lint` check fails for every line that a non-merge commit in its range adds to a file matching `testLint` (`qa.config.json`) and that waits a fixed time (`sleep(`, `waitForTimeout(`, or `new Promise` around `setTimeout(` on one line), naming the commit, file and line, unless that line or the line just above it in the file carries `// fixed-wait: <reason>` with a reason. Lines the commit doesn't add, comment lines, and renamed files without other changes don't count.
+- **AC-2** The same check fails for an added line with `.only(`, or with `.skip(` whose first argument is a string or that has no argument (a skipped test or suite); `test.skip(<condition>, <reason>)` passes. No marker exempts these.
+- **AC-3** `./verify commit` runs the same check on the staged lines and fails the commit gate with the file and line.
+- **AC-4** When `testLint` is omitted or empty, neither gate runs the check, and it is not listed in the summary.
 
 ### TS-D4 Fixture integrity
 

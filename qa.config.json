@@ -114,6 +114,7 @@
     { "dir": "app", "match": "^app/e2e-android/.*\\.ac\\.test\\.ts$",
       "run": "node --test --test-reporter=junit --test-reporter-destination={junit} {files}" }
   ],
+  "testLint": ["^app/(webkit|e2e|e2e-android|test|ui/test)/.*\\.test\\.tsx?$", "^packages/[^/]+/test/.*\\.test\\.tsx?$"],
   "realAppTests": ["app/e2e/", "app/e2e-android/"],
   "budgets": { "commit": 60, "push": 600, "nightly": 5400 }
 }
