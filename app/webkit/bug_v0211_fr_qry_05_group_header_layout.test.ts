@@ -45,3 +45,21 @@ for (const d of ['wall', 'list', 'table'] as const) {
     }
   });
 }
+
+// The Table's header row can't paint the drag's drop line itself (R225), so its strip does. The class is the one a grip
+// drag sets on the header.
+test('bug_v0211_fr_qry_05_ac77_table_group_header_shows_the_drop_line', async ({ page }) => {
+  await start(page);
+  await displayButton(main(page), 'table').click();
+  await eventually(() => heads(page), (x) => x.length > 1, 8000);
+  for (const side of ['before', 'after']) {
+    const shadow = await main(page).first().evaluate((root, cls) => {
+      const row = root.querySelector('tr.group-header')!;
+      row.classList.add(cls);
+      const out = getComputedStyle(row.querySelector('.group-strip')!).boxShadow;
+      row.classList.remove(cls);
+      return out;
+    }, `group-drop-${side}`);
+    assert.match(shadow, /inset/, `the drop line ${side} the group is drawn on the strip`);
+  }
+});
