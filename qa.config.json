@@ -59,6 +59,10 @@
       "timeout": 3600, "testFiles": "^app/webkit/[^/]+\\.test\\.ts$",
       "run": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$VERIFY_RESULTS/app-webkit.xml\" npx playwright test --reporter=list,junit,./webkit/flaky-reporter.ts {files}",
       "level": "push" },
+    { "id": "app-webkit-repeat", "lane": "browser", "inputs": ["app","packages","crates","tests/fixtures","tools/gen-vault","tools/qa/src/port.ts","tools/qa/src/gate-lock.ts"], "dir": "app",
+      "timeout": 3600, "testFiles": "^app/webkit/[^/]+\\.test\\.ts$", "changedTests": true,
+      "run": "PLAYWRIGHT_JUNIT_OUTPUT_NAME=\"$VERIFY_RESULTS/app-webkit-repeat.xml\" npx playwright test --repeat-each 3 --retries 0 --pass-with-no-tests --reporter=list,junit {files}",
+      "level": "push" },
     { "id": "core-perf-test", "lane": "browser", "inputs": ["crates","Cargo.toml","Cargo.lock","tests/fixtures","tools/gen-vault","packages/doc","tools/qa/src/cargo-junit.ts"], "dir": ".",
       "run": "npm run --silent --prefix packages/doc build && node tools/qa/src/cargo-junit.ts --junit \"$VERIFY_RESULTS/core-perf-ac.xml\" --threads 1 crates/tegg-core/tests/ac_perf.rs -- --skip nfr_perf_ --skip fr_nav_01_ac9_ --skip fr_src_01_ac11_ --skip fr_src_01_ac22_ --skip fr_src_04_ac11_",
       "level": "push" },
@@ -116,5 +120,15 @@
   ],
   "testLint": ["^app/(webkit|e2e|e2e-android|test|ui/test)/.*\\.test\\.tsx?$", "^packages/[^/]+/test/.*\\.test\\.tsx?$"],
   "realAppTests": ["app/e2e/", "app/e2e-android/"],
+  "l6Names": {
+    "files": ["^app/e2e/[^/]+\\.test\\.ts$", "^app/e2e-android/[^/]+\\.test\\.ts$"],
+    "calls": { "need": "whole", "shown": "whole", "firstShown": "part", "needMenuItem": "whole", "needInGroup": "whole",
+      "windowShown": "whole", "clickLabel": "whole", "byLabel": "whole", "clickMenu": "whole", "textContains": "part",
+      "palette": "part", "tapText": "whole" },
+    "texts": ["app/ui/src/i18n/catalog.ts", "app/src-tauri/src", "tests/fixtures"],
+    "system": ["About Tegg", "Services", "Hide Tegg", "Hide Others", "Show All", "Quit Tegg", "File", "Edit", "View", "Window", "Help",
+      "Undo", "Redo", "Cut", "Copy", "Paste", "Select All", "Minimize", "Zoom", "Close Window", "Bring All to Front",
+      "Enter Full Screen", "Open", "Cancel", "OK", "Save", "Choose", "New Folder", "Don't Save", "Delete"]
+  },
   "budgets": { "commit": 60, "push": 600, "nightly": 5400 }
 }

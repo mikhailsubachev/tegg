@@ -2,8 +2,8 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.509, for review                                            |
-| **Date**            | 2026-12-21                                                          |
+| **Document status** | Draft v1.510, for review                                            |
+| **Date**            | 2026-12-22                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
 
@@ -52,6 +52,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.507  | 2026-12-21 | Grouping by a linked type, reviewing from query cards, `review is unreviewed` matches the Inbox (plan `docs/archive/plans/inbox-query-grouping.md`) → D-3453…D-3461 (group headers); review on Quick and Daily Notes can be switched, one Inbox rule for every type → D-3462…D-3466; open points from the slice's ACs → D-3467…D-3487; open points from the contract → D-3488…D-3495 |
 | v1.508  | 2026-12-21 | The owner approves a change to an acceptance test only when it changes the BRD or a design → D-3496 |
 | v1.509  | 2026-12-21 | Two QA checks so fewer tests need fixing: a lint of added test lines and a review of red tests before the build → D-3497 |
+| v1.510  | 2026-12-22 | Two more QA checks: changed WebKit tests run three times in the push gate, and the names real-app tests look for must exist in the app → D-3498 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -390,6 +391,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3495 | Any `review` value keeps the Daily header control (owner, 2026-12-21: "accept all proposals"; contract ms4-daily.md §14) | With Daily Note's review off, a Daily Note with any `review` value, an unknown one such as `maybe` included, still shows the header control. Extends D-3486 |
 | D-3496 | Who approves a change to an acceptance test (owner, 2026-12-21: "i do not need to approve the change until it actually changes my brd or designs") | The owner approves it only when it changes what the BRD (a requirement, a limit or a decision) or an approved design says. Every other change (timing, locators, fixtures, harness, renumbering, quarantine, following a decision already made) needs no approval and no decision row: its commit carries `AC-Test-Change: <reason>; behaviour-unchanged`, and the QA reviewer checks each one against its AC. If the test is right and the app is wrong, the app is fixed. Amends D-61 (TS-I3, TS-I AC-1, AC-5, AC-6) |
 | D-3497 | A test lint and a review of red tests (owner, 2026-12-21: "build the test lint and test review checks") | (1) The commit and push gates fail an added line in a test file that waits a fixed time (`sleep`, `waitForTimeout`, a promise around `setTimeout`) unless it carries `// fixed-wait: <reason>` (a wait before asserting that nothing happens, test-strategy §8.4), or that adds `.only` or an unconditional `.skip` (TS-I5). Existing lines don't count, so the 2,900 existing waits stay until their test is touched. (2) A read-only `test-reviewer` agent reviews a slice's new AC tests against the ACs, the contract and the fixtures before the red commit; the test author fixes its findings before that commit, and the QA reviewer checks that the review exists (TS-I8). Builds on D-688, D-3496 (TS-LINT AC-1…AC-4, TS-I AC-7) |
+| D-3498 | Changed WebKit tests run again; real-app locator names are checked (owner, 2026-12-22: "build other 2") | (1) In the push gate, the WebKit test files a branch adds or changes run once more, three times in a row with no retry (`app-webkit-repeat`, a step with `changedTests`), so a test that passes only sometimes fails before it is merged; the step memo skips it when its inputs are unchanged, and the other gates don't run it. (2) The push gate's `l6-names` check fails a name that a line added to a real-app test looks for (a helper call such as `need`/`shown`, an XCTest predicate, an XPath or an `aria-label` selector) when it isn't in the UI catalog, the Rust strings, the fixture vaults, another string of the same test file or the macOS system names; `// l6-name: <reason>` marks a name the check can't see. Existing lines don't count. Builds on D-1833, D-1834, D-3497 (TS-REPEAT AC-1…AC-4, TS-L6N AC-1…AC-4) |
 
 ---
 
