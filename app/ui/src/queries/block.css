@@ -142,6 +142,9 @@ a.group-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1p
 .group-header.group-dragging { opacity: 0.55; }
 .group-header.group-drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 .group-header.group-drop-after { box-shadow: inset 0 -2px 0 var(--accent); }
+/* A Table's header row is covered by its strip, so the strip draws the line. */
+tr.group-header.group-drop-before .group-header-cell { box-shadow: inset 0 2px 0 var(--accent); }
+tr.group-header.group-drop-after .group-header-cell { box-shadow: inset 0 -2px 0 var(--accent); }
 
 /* Part seven §65: a List row's title 13 px, its details 12 px. */
 .query-list .link-chip [data-row-title] { font-size: 13px; }
