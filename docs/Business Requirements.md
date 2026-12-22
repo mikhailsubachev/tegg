@@ -3,7 +3,7 @@
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
 | **Document status** | Draft v1.510, for review                                            |
-| **Date**            | 2026-12-21                                                          |
+| **Date**            | 2026-12-22                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
 
