@@ -982,6 +982,9 @@ async function tourNote(page: Page, core: TabsHandle, title: string, o: { switch
       }
       if (k === 'graph' && round === 0 && o.depth) {
         await must(graphControls(page), `${title}: the Graph tab's Depth group`, 4000);
+        // The buttons turn disabled only once the graph's result is in: wait for it (another node, or No links yet).
+        const loaded = await eventually(async () => (await nodeKeys(page)).some((y) => y !== self) || (await panelOf(page, 'graph').getByText('No links yet', { exact: true }).count()) > 0, (x) => x, 4000);
+        assert.ok(loaded, `${title}: the graph's result is shown`);
         const lonely = (await depthButton(page, 2).getAttribute('aria-disabled')) === 'true';
         if (lonely) {
           // FR-GRP-01 AC-83: a note without links shows No links yet, the depth buttons disabled, no other node
