@@ -19,7 +19,8 @@ import {
 import { duplicateAcIds, l6Problems, milestoneCheck, milestones } from './coverage.ts';
 import { flakyCheck, readFlakyReports, recordFlaky, type FlakyTest } from './flaky.ts';
 import { loadStepMemo, reportNames, saveStepMemo, stepMemoKey } from './memo.ts';
-import { loadStepRuns, pendingAfter, planPartial, saveStepRuns, stepCommand, stepFingerprint, testFilesAt, type PartialPlan } from './partial.ts';
+import { changedTestFiles, loadStepRuns, pendingAfter, planPartial, saveStepRuns, stepCommand, stepFingerprint, testFilesAt, type PartialPlan } from './partial.ts';
+import { l6Names } from './l6-names.ts';
 import { recordPassedTree } from './shared.ts';
 import { exec, execAsync, git, gitTry, shortSha, strippedEnv } from './proc.ts';
 import { gatePortBase } from './port.ts';
@@ -37,6 +38,8 @@ export type StepResult = {
   reuses?: string;
   timedOut?: boolean;
   partial?: { files: string[]; since: string };
+  /** A step with `changedTests` that ran: the test files it was given (§3.2.6). */
+  changed?: { files: string[] };
 };
 
 export type Summary = {
@@ -194,6 +197,24 @@ function defaultRange(root: string, sha: string): string[] {
   return [];
 }
 
+/** Where the range starts (CONTRACT §3.2.6): the default range's merge-base, or with `A..B` the merge-base of A and
+ *  `sha`. Undefined for an empty default range or when there is no merge-base. */
+function rangeBase(root: string, sha: string, range: string | undefined): string | undefined {
+  if (range !== undefined) {
+    const from = /^(.*?)\.\.\.?/.exec(range)?.[1] || 'HEAD';
+    const b = gitTry(root, ['merge-base', from, sha]);
+    return b.status === 0 ? b.stdout.trim() : undefined;
+  }
+  for (const ref of ['@{upstream}', 'origin/main', 'main']) {
+    if (gitTry(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).status !== 0) continue;
+    const base = gitTry(root, ['merge-base', sha, ref]);
+    if (base.status !== 0) return undefined;
+    const b = base.stdout.trim();
+    return b === sha ? undefined : b;
+  }
+  return undefined;
+}
+
 function revList(root: string, range: string): string[] {
   return git(root, ['rev-list', '--reverse', range]).split('\n').filter(Boolean);
 }
@@ -274,6 +295,12 @@ export async function runTreeGate(root: string, cfg: Config, gate: Gate, opts: G
       checks.push(c);
       printCheck(c);
     }
+    // D-3498: names that added real-app test lines look for are texts the app has (CONTRACT §5.4).
+    if (cfg.l6Names) {
+      const c = l6Names(root, wt.dir, cfg, range);
+      checks.push(c);
+      printCheck(c);
+    }
     // D-2427: no criterion ID defined twice, on the committed tree.
     {
       const messages = duplicateAcIds(wt.dir);
@@ -297,12 +324,25 @@ export async function runTreeGate(root: string, cfg: Config, gate: Gate, opts: G
     const runs = loadStepRuns(root);
     const plans = new Map<string, PartialPlan>();
     const nothingToRun = new Map<string, StepResult>();
+    // Changed tests (CONTRACT §3.2.6, D-3498): only push runs them, on the test files the range changed.
+    const changed = new Map<string, string[]>();
+    const base = gateSteps.some((s) => s.changedTests) ? rangeBase(root, sha, opts.range) : undefined;
     const planned = gateSteps.filter((s) => {
+      if (s.changedTests) {
+        const files = gate === 'push' ? changedTestFiles(root, base, sha, s) : [];
+        if (files.length === 0) {
+          log(`- ${s.id}: skipped (${gate === 'push' ? 'no changed test file' : 'push gate only'})`);
+          nothingToRun.set(s.id, { id: s.id, result: 'skipped', durationMs: 0, seeds: [], lane: s.lane });
+          return false;
+        }
+        changed.set(s.id, files);
+      }
       const key = keyOf.get(s.id);
       const e = consult && key ? memo[key] : undefined;
       if (!e || e.failed) {
         const fp = stepFingerprint(s);
         const plan = consult && fp ? planPartial(root, sha, s, runs[fp]) : undefined;
+        if (changed.has(s.id)) log(`- ${s.id}: ${changed.get(s.id)!.length} changed test file(s)`);
         if (!plan) return true;
         plans.set(s.id, plan);
         log(`- ${s.id}: partial run of ${plan.files.length} test file(s) (other inputs unchanged since ${plan.since.gate} run ${plan.since.startedAt} at ${shortSha(plan.since.commit)})`);
@@ -323,7 +363,9 @@ export async function runTreeGate(root: string, cfg: Config, gate: Gate, opts: G
 
     const runOne = async (step: Step): Promise<StepResult> => {
       const plan = plans.get(step.id);
-      const r = await runStepAsync(step, wt.dir, step.cargoCache ? cached : env, stepCommand(step, plan?.files));
+      const files = changed.get(step.id);
+      const r = await runStepAsync(step, wt.dir, step.cargoCache ? cached : env, stepCommand(step, plan?.files ?? files));
+      if (files) return { ...r, changed: { files } };
       return plan ? { ...r, partial: { files: plan.files, since: plan.since.commit } } : r;
     };
     const ran = new Map((await runLanes(planned, runOne, opts.lanes ?? 'all')).map((r) => [r.id, r]));

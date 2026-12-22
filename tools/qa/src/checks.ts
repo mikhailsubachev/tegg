@@ -147,7 +147,7 @@ export function unapprovedTestChanges(root: string, cfg: Config, range: string[]
 const FIXED_WAIT = /\b(sleep|waitForTimeout)\s*\(/;
 const FIXED_WAIT_MARKER = /\/\/\s*fixed-wait:\s*\S/;
 const ONLY_SKIP = /\.only\s*\(|\.skip\s*\(\s*(['"`]|\))/;
-const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
+export const EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904';
 
 /** Added lines per file of a `git diff -U0` output: new-file line numbers and their text. */
 export function addedLines(diff: string): Map<string, Array<{ line: number; text: string }>> {
@@ -202,7 +202,7 @@ function lintDiff(cfg: Config, where: string, diff: string, content: (file: stri
   return messages;
 }
 
-const DIFF = ['-c', 'core.quotepath=false', 'diff', '-U0', '-M', '--no-color', '--no-ext-diff'];
+export const DIFF = ['-c', 'core.quotepath=false', 'diff', '-U0', '-M', '--no-color', '--no-ext-diff'];
 
 /** Push gate: the lines each non-merge commit of the range adds (CONTRACT §5.3). */
 export function testLint(root: string, cfg: Config, range: string[]): CheckResult {
