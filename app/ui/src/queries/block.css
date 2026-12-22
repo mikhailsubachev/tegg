@@ -115,15 +115,16 @@ div.group-header[data-folded] { border-bottom: 0; border-radius: 9px; }
 .query-group + .query-group { margin-top: 14px; }
 .group-title, .board-lane-head h2, a.group-link { font-size: 18px; font-weight: 700; line-height: 1.25; letter-spacing: -0.01em; }
 .group-title, .board-lane-head h2 { color: var(--text); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.board-lane-head h2 .group-title, a.group-link .group-title { font-size: inherit; }
+.board-lane-head h2 .group-title, a.group-link .group-title, .board-lane-head h2 a.group-link { font-size: inherit; }
 /* D-3475: narrow places (a query block in a note's column, the phone) and Board columns: 15 px titles. */
 .query-grouped-list[data-narrow] .group-title, .query-grouped-list[data-narrow] a.group-link,
 .board-columns .board-lane-head h2, .board[data-narrow] .board-lane-head h2 { font-size: 15px; }
 .group-title[data-tone="current"] { color: var(--link); }
 .group-title[data-tone="danger"] { color: var(--danger); }
 .group-title[data-tone="muted"] { color: var(--muted); }
-/* D-3487: a relation or linked object's title is a plain link (no chip, no icon), then ↗. */
-a.group-link { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; color: inherit; background: transparent; border: 0; border-radius: 6px; padding: 0 4px; margin-left: -4px; text-decoration: none; font: inherit; }
+/* D-3487: a relation or linked object's title is a plain link (no chip, no icon), then ↗. It takes the title's 18 px (D-3461), and its
+   max-width allows for the -4 px margin, or a title that fits loses 4 px to an ellipsis (0.21.0 report). */
+a.group-link { display: inline-flex; align-items: center; gap: 6px; max-width: calc(100% + 4px); box-sizing: border-box; color: inherit; background: transparent; border: 0; border-radius: 6px; padding: 0 4px; margin-left: -4px; text-decoration: none; font-family: inherit; }
 a.group-link > span[data-user-content] { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 a.group-link:hover { text-decoration: underline; }
 a.group-link:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
