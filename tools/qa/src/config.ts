@@ -77,6 +77,7 @@ export function loadConfig(root: string): Config {
     if (testFiles === undefined && s.run.includes('{files}')) throw new UsageError(`qa.config.json: steps[${i}].run contains {files} but the step has no testFiles`);
     if (s.changedTests !== undefined && typeof s.changedTests !== 'boolean') throw new UsageError(`qa.config.json: step "${s.id}": changedTests must be true or false`);
     if (s.changedTests === true && testFiles === undefined) throw new UsageError(`qa.config.json: step "${s.id}": changedTests needs testFiles`);
+    if (s.changedTests === true && s.level !== 'push') throw new UsageError(`qa.config.json: step "${s.id}": changedTests needs level "push"`);
     return { id: s.id, dir: s.dir ?? '.', run: s.run, level: s.level, changedOnly: s.changedOnly === true, cargoCache: s.cargoCache !== false, lane: s.lane ?? 'default', inputs, timeout: s.timeout, testFiles, changedTests: s.changedTests === true };
   });
   const acTestPatterns = (raw.acTestPatterns ?? DEFAULT_AC_TEST_PATTERNS).map((p: unknown, i: number) => regex(p, `acTestPatterns[${i}]`));
@@ -102,9 +103,14 @@ function parseL6Names(raw: any): L6Names {
   };
   const files = strings(raw.files, 'files', true).map((p, i) => regex(p, `l6Names.files[${i}]`));
   const texts = strings(raw.texts, 'texts', true).map((p) => p.replace(/\/+$/, ''));
+  const outside = texts.find((p) => p.startsWith('/') || p.split('/').includes('..'));
+  if (outside !== undefined) throw bad(`.texts: "${outside}" must be repository-relative without ".."`);
   const system = raw.system === undefined ? [] : strings(raw.system, 'system', false);
   if (typeof raw.calls !== 'object' || raw.calls === null || Array.isArray(raw.calls)) throw bad('.calls must be an object of "whole" or "part"');
-  for (const [k, v] of Object.entries(raw.calls)) if (v !== 'whole' && v !== 'part') throw bad(`.calls.${k} must be "whole" or "part"`);
+  for (const [k, v] of Object.entries(raw.calls)) {
+    if (!/^[A-Za-z_$][\w$]*$/.test(k)) throw bad(`.calls: "${k}" is not a function name`);
+    if (v !== 'whole' && v !== 'part') throw bad(`.calls.${k} must be "whole" or "part"`);
+  }
   return { files, calls: raw.calls, texts, system };
 }
 

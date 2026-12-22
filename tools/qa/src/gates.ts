@@ -215,6 +215,16 @@ function rangeBase(root: string, sha: string, range: string | undefined): string
   return undefined;
 }
 
+/** The merge-base of `sha` with the first of origin/main, main that exists (CONTRACT §3.2.6). */
+function mainBase(root: string, sha: string): string | undefined {
+  for (const ref of ['origin/main', 'main']) {
+    if (gitTry(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`]).status !== 0) continue;
+    const b = gitTry(root, ['merge-base', sha, ref]);
+    return b.status === 0 ? b.stdout.trim() : undefined;
+  }
+  return undefined;
+}
+
 function revList(root: string, range: string): string[] {
   return git(root, ['rev-list', '--reverse', range]).split('\n').filter(Boolean);
 }
@@ -326,10 +336,12 @@ export async function runTreeGate(root: string, cfg: Config, gate: Gate, opts: G
     const nothingToRun = new Map<string, StepResult>();
     // Changed tests (CONTRACT §3.2.6, D-3498): only push runs them, on the test files the range changed.
     const changed = new Map<string, string[]>();
-    const base = gateSteps.some((s) => s.changedTests) ? rangeBase(root, sha, opts.range) : undefined;
+    const repeats = gateSteps.some((s) => s.changedTests);
+    const base = repeats ? rangeBase(root, sha, opts.range) : undefined;
+    const onMain = repeats ? mainBase(root, sha) : undefined;
     const planned = gateSteps.filter((s) => {
       if (s.changedTests) {
-        const files = gate === 'push' ? changedTestFiles(root, base, sha, s) : [];
+        const files = gate === 'push' ? changedTestFiles(root, base, onMain, sha, s) : [];
         if (files.length === 0) {
           log(`- ${s.id}: skipped (${gate === 'push' ? 'no changed test file' : 'push gate only'})`);
           nothingToRun.set(s.id, { id: s.id, result: 'skipped', durationMs: 0, seeds: [], lane: s.lane });

@@ -99,16 +99,21 @@ export function pendingAfter(ranFiles: string[], reports: string[]): string[] | 
 }
 
 /**
- * The test files the range changed (CONTRACT §3.2.6, D-3498): added or modified between `base` and `sha`, matching
- * the step's `testFiles` and in `sha`'s tree, sorted. No base (an empty range): none.
+ * The test files the range changed (CONTRACT §3.2.6, D-3498): added or modified between `base` and `sha` and, when
+ * there is a `mainBase`, between it and `sha` too (so a merge of main into a pushed branch doesn't bring main's
+ * files), matching the step's `testFiles` and in `sha`'s tree, sorted. No base (an empty range): none.
  */
-export function changedTestFiles(root: string, base: string | undefined, sha: string, step: Step): string[] {
+export function changedTestFiles(root: string, base: string | undefined, mainBase: string | undefined, sha: string, step: Step): string[] {
   if (base === undefined || !step.testFiles) return [];
-  const r = gitTry(root, ['diff', '--name-status', '--no-renames', '-z', base, sha]);
-  if (r.status !== 0) return [];
+  const changed = (from: string): Set<string> | undefined => {
+    const r = gitTry(root, ['diff', '--name-status', '--no-renames', '-z', from, sha]);
+    if (r.status !== 0) return undefined;
+    return new Set(parseNameStatusZ(r.stdout).filter((c) => c.status === 'A' || c.status === 'M').map((c) => c.path));
+  };
+  const inRange = changed(base);
+  if (!inRange) return [];
+  const onBranch = mainBase === undefined ? inRange : changed(mainBase);
+  if (!onBranch) return [];
   const present = new Set(testFilesAt(root, sha, step));
-  return parseNameStatusZ(r.stdout)
-    .filter((c) => (c.status === 'A' || c.status === 'M') && present.has(c.path))
-    .map((c) => c.path)
-    .sort();
+  return [...inRange].filter((f) => onBranch.has(f) && present.has(f)).sort();
 }

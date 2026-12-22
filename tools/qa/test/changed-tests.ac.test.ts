@@ -169,6 +169,32 @@ test('ts_repeat_ac1_explicit_range_starts_at_the_merge_base_of_its_start_and_the
   assertRanWith(f, r, [B, TRIP], 1);
 });
 
+test('ts_repeat_ac1_main_merged_into_a_pushed_branch_does_not_count_as_changed', (t) => {
+  const f = fixture(t);
+  const remote = tmpDir(t, 'tegg-qa-remote-');
+  git(remote, ['init', '-q', '--bare']);
+  git(f.repo, ['remote', 'add', 'origin', remote]);
+  git(f.repo, ['push', '-q', 'origin', 'main']);
+  onFeature(f);
+  const pushed = change(f, [A], 'Change A on the branch');
+  // The branch is pushed: `@{upstream}` exists, so the default range starts at its last pushed commit (§3.2).
+  git(f.repo, ['push', '-q', '-u', 'origin', 'feature']);
+  git(f.repo, ['checkout', '-q', 'main']);
+  change(f, [B], 'Change B on main');
+  git(f.repo, ['push', '-q', 'origin', 'main']);
+  git(f.repo, ['checkout', '-q', 'feature']);
+  git(f.repo, ['merge', '-q', '--no-ff', '--no-edit', 'main']);
+  change(f, [C], 'Change C on the branch');
+  const sincePushed = git(f.repo, ['diff', '--name-only', pushed, 'HEAD']).split('\n').filter((l) => l.length > 0).sort();
+  assert.deepEqual(sincePushed, [B, C], 'test setup: main\'s B lies between the last pushed commit and HEAD');
+  // Only the branch's own change since the push; B came with main, A was in the pushed commit.
+  const r = gate(f, 0);
+  assertRanWith(f, r, [C], 1);
+  // The pre-push hook's range `<remote sha>..<local sha>` gives the same.
+  const r2 = gate(f, 0, ['push', '--range', `${pushed}..HEAD`]);
+  assertRanWith(f, r2, [C], 2);
+});
+
 // ---------------------------------------------------------------------------
 // AC-2: no changed test file; gates other than push
 // ---------------------------------------------------------------------------
@@ -279,6 +305,16 @@ test('ts_repeat_ac4_changed_tests_without_test_files_exits_2_naming_the_step', (
   // false is valid without testFiles.
   const ok = configRepo(t, { id: 'bez-souborů', run: 'true', level: 'push', changedTests: false });
   assertExit(verify(ok, ['push']), 0, 'verify push with changedTests false and no testFiles');
+});
+
+test('ts_repeat_ac4_changed_tests_below_or_above_the_push_level_exits_2_naming_the_step', (t) => {
+  for (const level of ['commit', 'nightly']) {
+    const id = `krok-${level}`;
+    const repo = configRepo(t, { id, run: 'true {files}', level, testFiles: TEST_FILES, changedTests: true });
+    const r = verify(repo, ['push']);
+    assertExit(r, 2, `verify push with changedTests true at level ${level}`);
+    assert.ok(`${r.stdout}\n${r.stderr}`.includes(id), `the error names the step\n${describe(r)}`);
+  }
 });
 
 test('ts_repeat_ac4_repository_config_repeats_changed_webkit_tests_three_times_without_retry', () => {

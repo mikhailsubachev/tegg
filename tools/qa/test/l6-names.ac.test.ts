@@ -258,6 +258,55 @@ test('ts_l6n_ac1_message_names_short_sha_file_line_and_name', (t) => {
   );
 });
 
+test('ts_l6n_ac1_message_order_follows_the_names_in_the_line', (t) => {
+  const repo = l6Repo(t);
+  const body = e2e(
+    "  const x = (await d.$('-ios predicate string:title == \"Neznámý A\"')), y = await need(d, 'Neznámý B');",
+  );
+  const sha = add(repo, { [TRIP]: body }, 'Add two unknown names on one line');
+  const check = assertNamesFail(repo, [finding(sha, TRIP, 4, 'Neznámý A'), finding(sha, TRIP, 4, 'Neznámý B')],
+    'verify push, a predicate before a call on one line');
+  assert.deepEqual(
+    (check.messages as string[]).filter((m) => FINDING_RE.test(m)),
+    [message(sha, TRIP, 4, 'Neznámý A'), message(sha, TRIP, 4, 'Neznámý B')],
+    `the names come in the order they stand in the line: ${JSON.stringify(check.messages)}`,
+  );
+});
+
+const WRONG = "  await need(d, 'Špatný nápis');";
+const OTHER_LINE = "  await need(d, 'Doručené');";
+
+/** Commit 1 adds an unknown name and a known one; returns the repo and commit 1's sha. */
+function wrongNameFirst(t: Cleanup): { repo: string; c1: string } {
+  const repo = l6Repo(t);
+  const c1 = add(repo, { [TRIP]: e2e(WRONG, OTHER_LINE) }, 'Add a wrong name');
+  return { repo, c1 };
+}
+
+test('ts_l6n_ac1_a_later_commit_that_fixes_removes_or_marks_the_line_clears_the_finding', (t) => {
+  {
+    const { repo } = wrongNameFirst(t);
+    add(repo, { [TRIP]: e2e("  await need(d, 'Vysypat koš');", OTHER_LINE) }, 'Fix the name');
+    assertNamesPass(repo, 'verify push, commit 2 fixes the name');
+  }
+  {
+    const { repo } = wrongNameFirst(t);
+    add(repo, { [TRIP]: e2e(OTHER_LINE) }, 'Remove the line');
+    assertNamesPass(repo, 'verify push, commit 2 removes the line');
+  }
+  {
+    const { repo } = wrongNameFirst(t);
+    add(repo, { [TRIP]: e2e('  // l6-name: native panel', WRONG, OTHER_LINE) }, 'Mark the line');
+    assertNamesPass(repo, 'verify push, commit 2 marks the line');
+  }
+  {
+    // Control: commit 2 changes another line only, so commit 1's finding stays.
+    const { repo, c1 } = wrongNameFirst(t);
+    add(repo, { [TRIP]: e2e(WRONG, "  await need(d, 'Graf odkazů');") }, 'Change another line');
+    assertNamesFail(repo, [finding(c1, TRIP, 4, 'Špatný nápis')], 'verify push, commit 2 changes an unrelated line');
+  }
+});
+
 test('ts_l6n_ac1_only_added_lines_of_matching_files_count_and_comments_are_skipped', (t) => {
   const existing = e2e("  await need(d, 'Stará neznámá věc');", "  await need(d, 'Doručené');");
   const repo = l6Repo(t, { files: { [OLD]: existing } });
@@ -447,6 +496,70 @@ test('ts_l6n_ac3_l6_name_marker_on_the_line_or_the_line_above_exempts_it', (t) =
   ], 'verify push, l6-name markers');
 });
 
+test('ts_l6n_ac3_a_template_filled_with_known_texts_or_numbers_makes_a_whole_name_known', (t) => {
+  const repo = l6Repo(t, {
+    files: {
+      'app/ui/src/components/titles.ts': lines(
+        'export const titles = {',
+        "  heading: '{type}: {title}',",
+        "  kind: 'Quick Note',",
+        "  reading: '{name}, {count} {plural}',",
+        "  plural: 'Knihy',",
+        '};',
+      ),
+      'tests/fixtures/vaults/demo/Quick Notes/Nákup.md': lines('---', 'type: Quick Note', '---', 'Koupit mléko'),
+      'tests/fixtures/vaults/demo/Pages/Čtení.md': lines('# Čtení', '', 'Seznam knih.'),
+    },
+  });
+  const body = e2e(
+    "  await need(d, 'Quick Note: Koupit mléko');",
+    "  await need(d, 'Čtení, 3 Knihy');",
+    "  await need(d, 'Quick Note: Neznámá věc');",
+  );
+  const sha = add(repo, { [TRIP]: body }, 'Add names that fill templates');
+  assertNamesFail(repo, [finding(sha, TRIP, lineNo(body, 'Neznámá věc'), 'Quick Note: Neznámá věc')],
+    'verify push, templates filled with known texts, numbers, and an unknown text');
+});
+
+test('ts_l6n_ac3_filling_needs_a_non_blank_character_outside_the_placeholders', (t) => {
+  const repo = l6Repo(t, {
+    files: {
+      'crates/core/src/spoj.rs': lines(
+        'pub fn pair(n: &str, name: &str) -> String {',
+        '    format!("{n} {name}")',
+        '}',
+        'pub fn glue(a: &str, b: &str) -> String {',
+        '    format!("{a}{b}")',
+        '}',
+      ),
+      'tests/fixtures/vaults/demo/Pages/Abeceda.md': lines('# Abeceda', '', 'Alfa je první.', '', 'Beta je druhá.'),
+    },
+  });
+  const body = e2e(
+    "  await need(d, 'Alfa');",
+    "  await need(d, 'Alfa Beta');",
+    "  await need(d, 'AlfaBeta');",
+  );
+  const sha = add(repo, { [TRIP]: body }, 'Add names whose pieces are known');
+  assertNamesFail(repo, [
+    finding(sha, TRIP, lineNo(body, "'Alfa Beta'"), 'Alfa Beta'),
+    finding(sha, TRIP, lineNo(body, "'AlfaBeta'"), 'AlfaBeta'),
+  ], 'verify push, templates with only white space or nothing outside their placeholders');
+});
+
+test('ts_l6n_ac3_a_part_holding_a_template_match_is_known', (t) => {
+  const repo = l6Repo(t, {
+    files: { 'app/ui/src/components/more.ts': "export const more = 'Show {count} more';\n" },
+  });
+  const body = e2e(
+    "  await needPart(d, 'Show 2 more');",
+    "  await needPart(d, 'Hide 2 more');",
+  );
+  const sha = add(repo, { [TRIP]: body }, 'Add parts against a template');
+  assertNamesFail(repo, [finding(sha, TRIP, lineNo(body, 'Hide 2 more'), 'Hide 2 more')],
+    'verify push, a part that holds a match of a template and one that does not');
+});
+
 // ---------------------------------------------------------------------------
 // AC-4: configuration
 // ---------------------------------------------------------------------------
@@ -490,6 +603,19 @@ test('ts_l6n_ac4_invalid_l6_names_exits_2', (t) => {
   const r = verify(ok, ['push']);
   assertExit(r, 0, 'verify push, a minimal valid l6Names');
   assert.equal(findCheck(lastSummary(ok, 'push'), 'l6-names').result, 'pass', `the check runs and passes\n${describe(r)}`);
+});
+
+test('ts_l6n_ac4_invalid_call_names_and_texts_paths_exit_2', (t) => {
+  const bad: Array<[string, unknown]> = [
+    ['an empty call name', { files: ['^app/e2e/'], calls: { '': 'whole' }, texts: ['README.md'] }],
+    ['a call name with a space', { files: ['^app/e2e/'], calls: { 'a b': 'part' }, texts: ['README.md'] }],
+    ['a texts path with ..', { files: ['^app/e2e/'], calls: {}, texts: ['../x'] }],
+    ['an absolute texts path', { files: ['^app/e2e/'], calls: {}, texts: ['/abs'] }],
+  ];
+  for (const [what, l6Names] of bad) {
+    const repo = makeRepo(t, { config: null, files: { 'qa.config.json': configText(l6Names) } });
+    assertExit(verify(repo, ['push']), 2, `verify push, l6Names with ${what}`);
+  }
 });
 
 test('ts_l6n_ac4_repository_config_lists_real_app_tests_catalog_rust_and_fixture_vaults', () => {

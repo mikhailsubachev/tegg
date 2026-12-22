@@ -116,7 +116,7 @@ export function norm(s: string): string {
   return s.normalize('NFC').toLowerCase().replace(/[⟦⟧]/g, '').replace(/\s+/g, ' ');
 }
 
-export type Name = { name: string; kind: 'whole' | 'part'; lit: Lit };
+export type Name = { name: string; kind: 'whole' | 'part'; lit: Lit; at?: number };
 
 const PREDICATE = /\b(label|title|value)\s*(==|BEGINSWITH|ENDSWITH|CONTAINS|LIKE)(\[[a-z]+\])?\s*\\?"([^"\\]*)\\?"/g;
 const XPATH = /@(label|title)\s*=\s*\\?["']([^"'\\]*)/g;
@@ -161,19 +161,20 @@ export function namesInLine(cfg: L6Names, text: string, lits: Lit[]): Name[] {
           if (text[j] === '(') d++;
           else if (text[j] === ')') d--;
         }
-        if (d === 0) out.push(...named(l.raw, kind, l));
+        if (d === 0) out.push(...named(l.raw, kind, l).map((n) => ({ ...n, at: l.col })));
       }
     }
   }
   for (const l of lits) {
     for (const m of l.raw.matchAll(PREDICATE)) {
       const v = m[2] === 'LIKE' ? m[4].split(/[*?]/)[0] : m[4];
-      out.push(...named(v, m[2] === '==' ? 'whole' : 'part', l));
+      out.push(...named(v, m[2] === '==' ? 'whole' : 'part', l).map((n) => ({ ...n, at: l.col + 1 + m.index! })));
     }
-    for (const m of l.raw.matchAll(XPATH)) out.push(...named(m[2], 'whole', l));
-    for (const m of l.raw.matchAll(CSS)) out.push(...named(m[2], m[1] === '=' ? 'whole' : 'part', l));
+    for (const m of l.raw.matchAll(XPATH)) out.push(...named(m[2], 'whole', l).map((n) => ({ ...n, at: l.col + 1 + m.index! })));
+    for (const m of l.raw.matchAll(CSS)) out.push(...named(m[2], m[1] === '=' ? 'whole' : 'part', l).map((n) => ({ ...n, at: l.col + 1 + m.index! })));
   }
-  return out;
+  // In the order the names stand in the line (CONTRACT §5.4); a sort keeps the parts of one name in order.
+  return out.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
 }
 
 /** Every name a whole file looks for, by line (for the same-file literals that hold none). */
@@ -196,7 +197,7 @@ const PLACEHOLDER = /\{[^{}]*\}/;
 /** `sources`: the source literals as written; `contents`: file contents and names. */
 /** A literal with placeholders: `whole` anchored, `groups` with each placeholder captured, `search` unanchored;
  *  `loose` when it has at least 3 characters outside its placeholders. */
-export type Template = { whole: RegExp; groups: RegExp; search: RegExp; loose: boolean };
+export type Template = { whole: RegExp; groups: RegExp; search: RegExp; loose: boolean; fill: boolean };
 export type Known = { plain: Set<string>; templates: Template[]; sources: string; contents: string };
 
 const SOURCE = /\.(ts|tsx|rs)$/;
@@ -213,7 +214,8 @@ function addLiteral(k: Acc, lit: Lit): void {
   const segs = lit.segs.flatMap((s) => s.split(PLACEHOLDER)).map(norm);
   k.sources.push(norm(lit.raw));
   if (segs.length === 1) { k.plain.add(segs[0].trim()); return; }
-  const loose = segs.join('').replace(/\s/g, '').length >= 3;
+  const literal = segs.join('').replace(/\s/g, '').length;
+  const loose = literal >= 3;
   const lead = segs[0].trimStart();
   const tail = segs[segs.length - 1].trimEnd();
   const parts = [lead, ...segs.slice(1, -1), tail].map(escapeRe);
@@ -222,6 +224,7 @@ function addLiteral(k: Acc, lit: Lit): void {
     groups: new RegExp(`^${parts.join('(.+?)')}$`, 's'),
     search: new RegExp(parts.join('.+'), 's'),
     loose,
+    fill: literal >= 1,
   });
 }
 
@@ -262,6 +265,7 @@ export function isKnown(known: Known, extra: string, n: Name): boolean {
   return known.templates.some((t) => {
     if (t.loose && t.whole.test(v)) return true;
     // A template filled with known texts ("Quick Note: <a fixture title>", "<type>, 3 <plural>").
+    if (!t.fill) return false;
     const m = t.groups.exec(v);
     return m !== null && m.slice(1).every((g) => plainKnown(known, extra, g.trim()));
   });
@@ -275,6 +279,7 @@ export function l6Names(root: string, dir: string, cfg: Config, range: string[])
   const messages: string[] = [];
   let known: Known | undefined;
   const sameFile = new Map<string, string>();
+  const revLines = new Map<string, string[]>();
   for (const sha of range) {
     const parents = parentsOf(root, sha);
     if (parents.length > 1) continue;
@@ -290,6 +295,14 @@ export function l6Names(root: string, dir: string, cfg: Config, range: string[])
         if (MARKER.test(text) || (line >= 2 && MARKER.test(lines[line - 2] ?? ''))) continue;
         const names = byLine.get(line) ?? [];
         if (names.length === 0) continue;
+        // Only what the checked tree still has: a later commit of the range may fix, remove or mark the line.
+        if (!revLines.has(file)) {
+          const at = path.join(dir, file);
+          revLines.set(file, fs.existsSync(at) ? fs.readFileSync(at, 'utf8').split('\n') : []);
+        }
+        const now = revLines.get(file)!;
+        const kept = now.flatMap((l, i) => (l === text ? [i] : []));
+        if (kept.length === 0 || kept.some((i) => MARKER.test(now[i]) || (i >= 1 && MARKER.test(now[i - 1])))) continue;
         known ??= knownTexts(dir, l6);
         if (!sameFile.has(file)) {
           // The test file's other literals, in the checked tree: the ones that hold no name.
