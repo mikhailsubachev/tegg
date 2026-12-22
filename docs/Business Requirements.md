@@ -52,7 +52,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.507  | 2026-12-21 | Grouping by a linked type, reviewing from query cards, `review is unreviewed` matches the Inbox (plan `docs/archive/plans/inbox-query-grouping.md`) → D-3453…D-3461 (group headers); review on Quick and Daily Notes can be switched, one Inbox rule for every type → D-3462…D-3466; open points from the slice's ACs → D-3467…D-3487; open points from the contract → D-3488…D-3495 |
 | v1.508  | 2026-12-21 | The owner approves a change to an acceptance test only when it changes the BRD or a design → D-3496 |
 | v1.509  | 2026-12-21 | Two QA checks so fewer tests need fixing: a lint of added test lines and a review of red tests before the build → D-3497 |
-| v1.511  | 2026-12-22 | Owner request: export a note to Markdown, plain text and PDF (slice EX-1, plan `docs/plans/ex-1-single-note-export-plan.md`, criteria `docs/acceptance/export.md`, boards `Export`, `MobileExport`). Plain text becomes a format of FR-EXP-02 → D-3510; AP-2754…AP-2764 accepted → D-3511…D-3521 (D-3512 amends FR-EXP-03 and FR-MMP-05) |
+| v1.511  | 2026-12-22 | Owner request: export a note to Markdown, plain text and PDF (slice EX-1, plan `docs/plans/ex-1-single-note-export-plan.md`, criteria `docs/acceptance/export.md`, boards `Export`, `MobileExport`). Plain text becomes a format of FR-EXP-02 → D-3510; AP-2754…AP-2764 accepted → D-3511…D-3521 (D-3512 amends FR-EXP-03 and FR-MMP-05); CP-1…CP-3 accepted → D-3522…D-3524 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -403,6 +403,9 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3519 | Saving a PDF directly (AP-2762; owner, 2026-12-22: "Accept all"; slice EX-1, `docs/acceptance/export.md`) | Tegg writes the PDF to the chosen file without the print dialog. If the prototype shows that this doesn't work, the macOS print dialog is used instead. |
 | D-3520 | Page break before each H1 (AP-2763; owner, 2026-12-22: "Accept all"; slice EX-1, `docs/acceptance/export.md`) | Later, with slice EX-2 (FR-EXP-05). |
 | D-3521 | Export on the phone (AP-2764; owner, 2026-12-22: "Accept all"; slice EX-1, `docs/acceptance/export.md`) | A slice of its own after EX-1, with its own criteria; board `MobileExport`. |
+| D-3522 | Exporting an Image or PDF object itself (CP-1; owner, 2026-12-22: "accept all three recommendations"; slice EX-1, `docs/contracts/v1-export.md`) | Its file comes first in the export, before the note's own text, as if the note showed it: in the zip for Markdown, `[Image: …]` or `[PDF: …]` in plain text, the picture or the PDF's file name in PDF. |
+| D-3523 | `Other properties` in an export (CP-2; owner, 2026-12-22: "accept all three recommendations"; slice EX-1, `docs/contracts/v1-export.md`) | Hidden properties and keys the type doesn't know are left out of plain text and PDF. Markdown with properties keeps the whole header. |
+| D-3524 | Tags in an export (CP-3; owner, 2026-12-22: "accept all three recommendations"; slice EX-1, `docs/contracts/v1-export.md`) | With `Include properties` on, plain text and PDF have a line `Tags: a, b` first. The note's own Created and Modified are left out. |
 
 ---
 

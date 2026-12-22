@@ -44,7 +44,7 @@ No new network access. The content security policy already blocks images from th
    - (e) the main window stays usable meanwhile.
 
    If (a), (b) or (e) fails, AP-2762 (b) applies. If (c) or (d) fails, the owner is asked before the build.
-2. Contract `docs/contracts/v1-export.md`: IPC commands, the export model, strings, test variables: **written**; its points CP-1 and CP-2 wait for the owner.
+2. Contract `docs/contracts/v1-export.md`: IPC commands, the export model, strings, test variables: **written**; CP-1…CP-3 → D-3522…D-3524.
 3. Fixture vault `tests/fixtures/vaults/export/` and red tests by `test-author`, checked by `test-reviewer`.
 4. Build: Markdown, then plain text, then the dialog and saving, then PDF.
 5. Real-app tests (with the owner's OK right before the run), QA review, release as a MINOR version.

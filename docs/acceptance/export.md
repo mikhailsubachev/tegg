@@ -2,11 +2,11 @@
 
 See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §6.20). Plan: `docs/plans/ex-1-single-note-export-plan.md`; decision D-3510 (plain text); boards `Export` and `ExportDark`, sections A–D. The PDF prototype is done (plan, "What the prototype showed"); contract: `docs/contracts/v1-export.md`.
 
-**Status: approved** (owner, 2026-12-22: "Accept all"): AP-2754…AP-2764 (in the plan) → D-3511…D-3521, in order.
+**Status: approved** (owner, 2026-12-22: "Accept all"): AP-2754…AP-2764 (in the plan) → D-3511…D-3521, in order; CP-1…CP-3 (contract §8) → D-3522…D-3524.
 
 **Out of scope.** Several notes, a query result, linked notes to depth N, the whole vault (FR-EXP-06), HTML, DOCX, export on the phone (AP-2764; board `MobileExport`), page breaks before H1 (AP-2763).
 
-**Risk tiers.** T1 (data loss): FR-EXP-01 AC-5, FR-EXP-02 AC-9, AC-10. T2 (silently wrong or missing content, or private text exported): FR-EXP-01 AC-3, FR-EXP-02 AC-2…AC-5, AC-8, FR-EXP-03 AC-1…AC-6, FR-EXP-04 AC-1, AC-2. The rest is T3.
+**Risk tiers.** T1 (data loss): FR-EXP-01 AC-5, FR-EXP-02 AC-9, AC-10. T2 (silently wrong or missing content, or private text exported): FR-EXP-01 AC-3, FR-EXP-02 AC-2…AC-5, AC-8, AC-13, FR-EXP-03 AC-1…AC-6, FR-EXP-04 AC-1, AC-2. The rest is T3.
 
 **Fixture.** `tests/fixtures/vaults/export/`, synthetic, written byte-exact by the test author: `Pages/Plán zahrady.md` (every block kind of EX1, two images, one PDF), `Pages/Jen text.md` (no files), `Pages/Vložení.md` (full, card, link, circular and depth-4 embeds), `Pages/Dotazy.md` (List, Table with 75 results, grouped, Wall and broken query blocks), `Pages/Široká mapa.md`, `Pages/Dlouhá.md` (over 10 pages), `Pages/Chybí obrázek.md`, `Pages/Rozbitá hlavička.md`.
 
@@ -56,7 +56,7 @@ See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §
 **Markdown**
 
 - **AC-1** **A note without files is one `.md`.** `Jen text` exports as `Jen text.md`: UTF-8, no BOM, the note's own line endings. *(L1, L4)*
-- **AC-2** **Unchanged where nothing had to change (T2).** With properties included, a note without files, links to notes, comments, embeds and queries exports byte for byte as its file. In `Plán zahrady`, only the blocks EX1 changes differ. *(L1; property test)*
+- **AC-2** **Unchanged where nothing had to change (T2).** With properties included, a note without files, links to notes, comments, embeds and queries exports byte for byte as its file (a BOM aside, AC-1). In `Plán zahrady`, only the blocks EX1 changes differ. *(L1; property test)*
 - **AC-3** **A note with files is a zip (T2).** `Plán zahrady.zip` holds `Plán zahrady.md` and `attachments/` with exactly the files the exported text shows, embedded notes' files included, each byte for byte the original. Unpacked, every `attachments/` link leads to a file. *(L1, L4)*
 - **AC-4** **File names in the zip (T2).** Names are NFC and marked as UTF-8, and `Řeka č. 2 (1)#.png` unpacks and links correctly. Two files with one name from different folders become `a.png` and `a (2).png`, each linked from its own place; a file shown twice is stored once. *(L1, L4)*
 
@@ -76,6 +76,7 @@ See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §
 - **AC-10** **Not into the vault (AP-2759; T1).** Choosing a folder in the vault, also through a symlink or with different letter case, writes nothing and shows `Choose a folder outside the vault.` with `Choose again…`, which opens the save dialog again. *(L4, L5)*
 - **AC-11** **Missing files.** `Chybí obrázek` exports in each format, with the image's name in its place, and the message adds `1 file wasn't found and is missing from the export.` *(L1, L5)*
 - **AC-12** **No network (NFR-SEC-01).** Exporting a note with an image from the web in each format opens no connection. *(L6)*
+- **AC-13** **An Image or PDF object (D-3522).** Exported itself, its file comes first, before the note's text: Markdown is a zip with it, plain text has `[Image: <file>]` or `[PDF: <file>]`, the PDF shows the picture or the PDF's file name. *(L1, L5)*
 
 ### FR-EXP-03 Embeds, mindmaps and queries
 
@@ -89,7 +90,7 @@ See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §
 ### FR-EXP-04 Include properties
 
 - **AC-1** **Markdown (AP-2757; T2).** `Include properties` is on at first. On, the note's header is exported byte for byte. Off, there is no header, and the text starts with `# <title>`, unless its first block already is that heading. *(L1, L5)*
-- **AC-2** **Plain text and PDF (AP-2757; T2).** Off at first. On, the properties shown in the note follow the title, one per line as `Name: value`, with dates as in the note and links as text; `id` and other keys the note doesn't show are left out. *(L1, L5)*
+- **AC-2** **Plain text and PDF (AP-2757; T2).** Off at first. On, the properties shown in the note follow the title, one per line as `Name: value`, with dates as in the note and links as text; `id` and other keys the note doesn't show are left out. `Tags: a, b` comes first (D-3524); `Other properties`, Created and Modified are left out (D-3523, D-3524). *(L1, L5)*
 - **AC-3** **Changing the format** sets the box to that format's default, unless the user has changed it in this dialog. *(L5)*
 - **AC-4** **A broken header (NFR-REL-03).** `Rozbitá hlavička` exports without a crash: Markdown with properties gives the file's text unchanged; plain text and PDF give the text the source view shows. *(L1, L5)*
 
