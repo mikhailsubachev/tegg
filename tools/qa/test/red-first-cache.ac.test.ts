@@ -63,16 +63,13 @@ test('ts_i_ac2_red_first_cache_changed_ac_runners_run_again', (t) => {
   assert.equal(countLines(counter), 2, 'the new fingerprint is cached again');
 });
 
-test('ts_i_ac2_red_first_cache_check_red_command_neither_reads_nor_writes_cache', (t) => {
+test('ts_i_ac2_red_first_cache_check_red_command_records_its_pass_and_never_reads_the_cache', (t) => {
   const { repo, counter, sha } = setup(t, RED_TEST);
-  // check-red first on a fresh repo: must not populate the cache.
   assertExit(verify(repo, ['check-red', sha]), 0, 'check-red for a red commit');
   assert.equal(countLines(counter), 1, 'check-red runs the runner');
   push(repo, 0, 'push after check-red', 'pass');
-  assert.equal(countLines(counter), 2, 'check-red did not record the commit: the push runs it');
-  push(repo, 0, 'second push', 'pass');
-  assert.equal(countLines(counter), 2, 'the push recorded the commit');
-  // Cached by the push, but check-red ignores the cache.
-  assertExit(verify(repo, ['check-red', sha]), 0, 'check-red for a cached commit');
-  assert.equal(countLines(counter), 3, 'check-red runs the runner even for a cached commit');
+  assert.equal(countLines(counter), 1, 'check-red recorded the commit (D-3586): the push does not run it again');
+  // Recorded, but check-red ignores the cache.
+  assertExit(verify(repo, ['check-red', sha]), 0, 'check-red for a recorded commit');
+  assert.equal(countLines(counter), 2, 'check-red runs the runner even for a recorded commit');
 });
