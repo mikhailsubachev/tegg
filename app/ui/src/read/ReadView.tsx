@@ -104,7 +104,7 @@ export function linkTargets(text: string): string[] {
       const p = noteUrl(n.url);
       if (p) add(p);
     }
-    if (n.type === 'image') add(localPath(String(n.url))?.path ?? '');
+    if (n.type === 'image' || n.type === 'definition') add(localPath(String(n.url))?.path ?? '');
     if (n.type === 'wikiLink' && !n.embed) add(splitWikilink(String(n.value)).target.trim()); // links of D-606 tables
   });
   return out;

@@ -54,7 +54,7 @@ test('fr_exp_02_ac2_property_a_note_with_nothing_to_change_is_its_file', async (
 // ------------------------------------------------------------------------------------------------ comments
 
 const PLAIN = ['záhon', 'Řeka', '5 * 3', 'snake_case', '**tučně**', '*šikmo*', '~~pryč~~', '==světlo==', '`kód`', '#štítek', '🌱', '[web](https://example.com/a)']
-const HIDDEN = ['TAJNÉ', '[[TAJNÉ]]', '![[TAJNÉ.png]]', '**TAJNÉ**', '# TAJNÉ', '`TAJNÉ`']
+const HIDDEN = ['TAJNÉ', '[[TAJNÉ]]', '![[TAJNÉ.png]]', '**TAJNÉ**', '# TAJNÉ', '`TAJNÉ`', '[[TAJNÉ|TAJNÉ x]]', '![[TAJNÉ.png|300]]']
 const HIDDEN_BLOCKS = ['TAJNÉ', '# TAJNÉ', '- TAJNÉ\n- TAJNÉ', '![[TAJNÉ.png]]', '![[TAJNÉ]]', '> [!note] TAJNÉ\n> TAJNÉ', '```query\nsaved: TAJNÉ\n```', '| TAJNÉ |\n| --- |\n| TAJNÉ |']
 /** A random note as [with comments, the same without them]. The last block is never a comment. */
 function commented(r: Rng): [string, string] {

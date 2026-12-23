@@ -33,7 +33,7 @@ See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §
 | Comment `%%…%%` (AP-2756) | Left out | Left out | Left out |
 | Embedded note, query block | FR-EXP-03 | FR-EXP-03 | FR-EXP-03 |
 
-"As written" means the same bytes as in the note.
+"As written" means the same bytes as in the note. Reference-style links and images (`![text][label]`) are exported like the inline ones; the definition of a vault file or note goes with them (QA review m3).
 
 ### EX2. Strings (English)
 

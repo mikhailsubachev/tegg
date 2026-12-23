@@ -75,6 +75,7 @@ export function exportFileName(path: string, ext: 'md' | 'zip' | 'txt' | 'pdf'):
 ```
 
 - Embeds come from `buildEmbedTree` with `readOnly: true`, so depth 3 and circular embeds are as on screen (D-3517).
+- While the index is still being built, a query with no rows or only some makes `buildExport` fail, so nothing is exported.
 - A query fence runs like its block: its own usage, filters and sort, `host` the note the fence is in. The run returns every
   result (D-1451); `buildExport` keeps the first `def.limit` where the note does, in an ungrouped List or Table (`limitApplies`, D-2189), and `more` is the number it left out,
   when above 0 (D-3515). Grouped blocks, Walls and Graphs have every result, as in the note. A group's name is its text without the badge (`2026`, not `This year`). Every group is there, folded or not, and an empty group too when the note shows it. A row in two groups is in both.
@@ -115,6 +116,9 @@ export function exportFileName(path: string, ext: 'md' | 'zip' | 'txt' | 'pdf'):
     starts with the level 1 heading that stands for the title (rule 2), the file comes after that heading, with properties on and off. Its `file:` line in the header stays as it is. Only for the exported note itself: an embedded one follows rule 9.
 13. **`broken`:** with `properties: true` the file's text unchanged, no files; with `false` rule 2's title, then the text. Nothing is converted, and comments stay: it is the text the source view
     shows (FR-EXP-04 AC-4).
+14. **Reference-style links and images** (`![text][label]`, `[text][label]`), in every format: as the inline form with the definition's address. A definition of a vault file or note goes, since what refers to
+    it is written out in its place; one of a web address stays as written, and so do its references in Markdown. In a mindmap's node they stay as the note shows them, except in Markdown. `embed_load` with `media: true` resolves their targets too.
+15. **Tables** are read as the note shows them (D-606): a bare `|` in `[[note|text]]` doesn't end a cell, in the header, around a comment or in one. In every format.
 
 ## 3. Plain text
 
@@ -152,6 +156,8 @@ pub fn write_text(vault: &Path, dest: &Path, text: &str) -> Result<(), ExportErr
 pub fn write_zip(vault: &Path, dest: &Path, note: &str, text: &str, files: &[ExportFile]) -> Result<(), ExportError>;
 /// Moves a finished file (the PDF) to `dest` by a rename; `made` is in `dest`'s folder.
 pub fn place(vault: &Path, made: &Path, dest: &Path) -> Result<(), ExportError>;
+/// `place` for the PDF: `Io`, and `made` is removed, unless it is whole.
+pub fn place_pdf(vault: &Path, made: &Path, dest: &Path) -> Result<(), ExportError>;
 ```
 
 - Each calls `check_place` first. A temporary file `.tegg-export-<random>.tmp` in `dest`'s folder is written, synced, then renamed (FR-SYN-02). On an error it is removed; after a kill
@@ -160,6 +166,7 @@ pub fn place(vault: &Path, made: &Path, dest: &Path) -> Result<(), ExportError>;
 - When `dest` itself is a symlink, the link is replaced by the file; what it led to, a vault note for instance, is untouched. The answer is `Ok`.
 - `ExportFile.name` is one file name: with `/` or `\`, or when it is `.` or `..`, it is `NotFound`. `NotFound` holds the vault path as given.
 - A folder of `dest` that is gone is `Io`. A missing `made` is `Io`; `made` is removed when `place` fails, but a `made` in the vault is `InVault` and is never moved or removed.
+- A PDF is whole when it starts with `%PDF-`, ends with `startxref`, an address and `%%EOF`, and its cross-reference table is at that address. On a full disk the print operation reports a cut file as done.
 - The exported file, the PDF too, gets the permissions of a normal new file (0666 less the umask), not a temp file's 0600; a replaced file's own permissions aren't kept.
 - `check_place` compares folders by device and inode up the tree, so `/System/Volumes/Data/…` doesn't hide the vault either.
 - Zip: deflate, names NFC, with the UTF-8 flag on every name that isn't ASCII, `note` first, no folder entries. Files are streamed.
@@ -179,8 +186,9 @@ Errors are `{ kind, message }`: `InVault`, `NotFound`, `Io`, `Timeout`. The UI n
 number of reveals, in this run of the app. The `export` window may call only its two commands (its own capability file, NFR-SEC-03).
 
 `export_pdf` opens a window labelled `export` with `export.html` (named literally in its one `WebviewWindowBuilder` statement, with `.visible(false)`), never shown, waits for `export_page_ready { ok: true }`, and saves with `WKWebView`'s print operation (no panels,
-margins 20 mm, paper 595.28 × 841.89 pt or 612 × 792 pt, the job title is the note's title) into a temporary file, then `place`. The window is closed in every case. `ok: false`, or
-no answer in 30 s: `Timeout`, nothing written. One PDF at a time.
+margins 20 mm, paper 595.28 × 841.89 pt or 612 × 792 pt, the job title is the note's title) into a temporary file, then `place_pdf`. The window is closed in every case. `ok: false`, or
+no answer in 30 s: `Timeout`, nothing written. A print operation that fails, or gives no answer in 60 s, is `Io`; its file is removed, also when it ends later. One PDF at a time.
+`tegg-media:` answers the `export` window from the vault of the exported note, whatever vault is opened meanwhile.
 
 ## 6. UI
 
@@ -197,15 +205,17 @@ no answer in 30 s: `Timeout`, nothing written. One PDF at a time.
   (FR-EXP-02 AC-7); the export has the text of the moment `Export…` was pressed. `Export…` is disabled while one runs, in the menus and greyed out in the palette. Cancelled: the dialog stays with its choices.
 - **Done:** `role="status"`: `Exported to {name}`, and the missing-files sentence, with the button `Show in Finder`. **`InVault`:** `role="alert"` in the dialog with `Choose
   again…`. **Any other error:** `role="alert"` `The note couldn't be exported.` in the window, after the dialog has closed, a chosen folder that is gone included.
+- `Exported to {name}` closes by itself after 20 s, but stays until it is dismissed when files are missing; the failure stays too. Both have the button `Dismiss`.
+- While the note has no file yet, `Export…` is disabled with the description `Nothing to export yet.`; while an export runs, with `Exporting…`.
 
 ### 6.2 Strings
 
 EX2 under `export.*` in `app/ui/src/i18n/catalog.ts`, and: `Opens in Obsidian and other editors`, `Text only, without formatting`, `For reading, sending and printing` (formats), `[Image: {name}]`,
-`[PDF: {name}]`, `Yes`, `No`.
+`[PDF: {name}]`, `Yes`, `No`, `Nothing to export yet.`, `Dismiss`.
 
 ### 6.3 The print page (`app/ui/export.html`, `app/ui/src/export/print.tsx`)
 
-- `main.export-page[data-page="a4|letter"]`, as wide as the text area (170 mm, 175.9 mm), always the light theme. It draws `doc` only; it loads nothing but `tegg-media:` images.
+- `main.export-page[data-page="a4|letter"]`, as wide as the text area (170 mm, 175.9 mm), always the light theme. It draws `doc` only; it loads nothing but `tegg-media:` images, with `decoding="sync"`, so that a print never comes before an image is decoded.
 - `h1.export-title`, with properties `dl.export-properties`, then an Image or PDF object's file (`.export-file`: the `img`, or a PDF's name; D-3522); embeds as `section.export-embed`; queries as `section.export-query` with a real `table` or `ul`, every row; a mindmap as one
   `figure.export-map > svg`, all nodes unfolded, scaled down to fit the text area; no `button`, `input`, `[contenteditable]`. Checklist boxes are drawn.
 - **It breaks its pages itself** (the plan's prototype): an element that starts a page has `data-page-start` and `break-before: page`. A heading stays with the first two lines after it.

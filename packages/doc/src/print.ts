@@ -2,7 +2,7 @@
 // a link, file, comment, embed or query becomes are export.ts's own; this only keeps the formatting that plain text drops.
 import type { Nodes } from 'mdast'
 import {
-  at, baseName, blockEmbed, collected, hidden, isQuery, isTitle, lineAt, nfc, rangeOf, reportMissing, takers, titleOf, urlRef, wikiRef,
+  at, baseName, blockEmbed, collected, definitionsOf, direct, hidden, isLocalDefinition, isQuery, isTitle, lineAt, nfc, rangeOf, reportMissing, tableTree, takers, titleOf, urlRef, wikiRef, withDefinitions,
   type Any, type Collected, type ExportBody, type ExportDoc, type ExportEmbed, type ExportProperty, type ExportQuery, type Ref,
 } from './export.js'
 import { embedParts } from './embed.js'
@@ -86,6 +86,8 @@ function bodyBlocks(b: ExportBody, c: Collected, skipTitle: string | null): Prin
   const src = b.text.slice(from, to)
   if (b.broken) return [{ k: 'code', text: src }]
   const take = takers(b)
+  const body = tableTree(src)
+  const defs = definitionsOf(body)
 
   /** `src`: the text the nodes' positions are in. `line`: the file's line of an offset, 0 when it isn't known. */
   type Ctx = { src: string; line: (i: number) => number }
@@ -104,7 +106,8 @@ function bodyBlocks(b: ExportBody, c: Collected, skipTitle: string | null): Prin
       }
     }
   }
-  const inline = (x: Ctx, n: Any): PrintInline[] => {
+  const inline = (x: Ctx, node: Any): PrintInline[] => {
+    const n = direct(defs, node)
     const mark = (k: PrintMark): PrintInline[] => [{ k, kids: inlines(x, n.children) }]
     switch (n.type as string) {
       case 'comment': return [GONE]
@@ -183,7 +186,7 @@ function bodyBlocks(b: ExportBody, c: Collected, skipTitle: string | null): Prin
     let [t, y] = [n, x]
     if (needsDisplayTable(raw)) {
       const shown = displayTable(raw)!
-      const again = markdownTree(shown).children[0] as Any | undefined
+      const again = markdownTree(withDefinitions(shown, src, defs)).children[0] as Any | undefined
       if (again?.type === 'table') [t, y] = [again, { src: shown, line: () => 0 }]
     }
     const [head, ...rows] = (t.children ?? []).map((r) => (r.children ?? []).map((cell) => settle(inlines(y, cell.children))))
@@ -229,7 +232,7 @@ function bodyBlocks(b: ExportBody, c: Collected, skipTitle: string | null): Prin
           return [callout(x, n) ?? { k: 'quote', blocks: blocks(x, n.children ?? [], false) }]
         }
         case 'table': return [table(x, n)]
-        case 'definition': return paragraph(text(x.src.slice(...at(n))))
+        case 'definition': return isLocalDefinition(b, n) ? [] : paragraph(text(x.src.slice(...at(n))))
         case 'footnoteDefinition': {
           const [first, ...rest] = blocks(x, n.children ?? [], false)
           const mark = text(`[${n.label ?? n.identifier}] `)
@@ -240,7 +243,7 @@ function bodyBlocks(b: ExportBody, c: Collected, skipTitle: string | null): Prin
       }
     })
 
-  let kids = markdownTree(src).children as Any[]
+  let kids = body.children as Any[]
   if (skipTitle !== null) {
     const first = kids.find((k) => !hidden(src, k))
     if (first && isTitle(first, skipTitle)) kids = kids.filter((k) => k !== first)

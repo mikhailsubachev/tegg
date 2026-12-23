@@ -153,8 +153,8 @@ function cellText(row: QueryRowDto, key: string, a: AttributeDto | undefined, ty
 async function queryOf(body: string, host: string, c: Ctx): Promise<ExportQuery> {
   const r = await c.deps.queryRun({ kind: 'fence', body }, host, c.env);
   const state = stateOf(r, false, false);
-  // The index is still being built: an export without the results would look complete, so there is none.
-  if (state === 'loading') throw new Error('the query has no results yet');
+  // The index is still being built: an export without the results, or with only some, would look complete, so there is none.
+  if (state === 'loading' || (state === 'ok' && !r.indexReady)) throw new Error('the query has no results yet');
   const { def } = r;
   const title = def?.title ?? r.name ?? '';
   const only = (message: string): ExportQuery => ({ title, display: 'list', columns: [], groups: [], more: null, message });

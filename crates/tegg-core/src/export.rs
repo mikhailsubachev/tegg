@@ -2,7 +2,7 @@
 //! moves or removes a file in the vault (FR-EXP-01 AC-5, FR-EXP-02 AC-10).
 use std::fs::{self, File, OpenOptions};
 use std::hash::{BuildHasher, Hasher};
-use std::io::{self, Write};
+use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -107,6 +107,45 @@ pub fn place(vault: &Path, made: &Path, dest: &Path) -> Result<(), ExportError> 
         let _ = fs::remove_file(&made);
     }
     moved
+}
+
+/// [`place`] for the PDF, once its end is there: on a full disk macOS reports a cut one as done.
+pub fn place_pdf(vault: &Path, made: &Path, dest: &Path) -> Result<(), ExportError> {
+    let made = check_place(vault, made)?;
+    match is_whole_pdf(&made) {
+        Ok(true) => place(vault, &made, dest),
+        r => {
+            let _ = fs::remove_file(&made);
+            Err(r.err().unwrap_or_else(|| io::Error::new(io::ErrorKind::UnexpectedEof, "the PDF isn't complete")).into())
+        }
+    }
+}
+
+/// It starts as a PDF and ends with `startxref`, the place of its cross-reference table and `%%EOF`, and the table is there.
+fn is_whole_pdf(path: &Path) -> io::Result<bool> {
+    let mut f = File::open(path)?;
+    let len = f.metadata()?.len();
+    let mut start = Vec::new();
+    (&f).take(5).read_to_end(&mut start)?;
+    let mut end = Vec::new();
+    f.seek(SeekFrom::Start(len.saturating_sub(1024)))?;
+    (&f).take(1024).read_to_end(&mut end)?;
+    let end = String::from_utf8_lossy(&end);
+    let Some(at) = end.trim_end().strip_suffix("%%EOF").and_then(|e| e.rsplit_once("startxref")).and_then(|(_, n)| n.trim().parse::<u64>().ok()) else { return Ok(false) };
+    if start != b"%PDF-" || at >= len {
+        return Ok(false);
+    }
+    let mut table = Vec::new();
+    f.seek(SeekFrom::Start(at))?;
+    f.take(32).read_to_end(&mut table)?;
+    // A table, or the object of a cross-reference stream (`12 0 obj`).
+    let table = String::from_utf8_lossy(&table).into_owned();
+    let mut words = table.split_whitespace();
+    Ok(match words.next() {
+        Some("xref") => true,
+        Some(n) => n.parse::<u32>().is_ok() && words.next().is_some_and(|g| g.parse::<u32>().is_ok()) && words.next().is_some_and(|o| o.starts_with("obj")),
+        None => false,
+    })
 }
 
 fn move_made(vault: &Path, made: &Path, dest: &Path) -> Result<(), ExportError> {

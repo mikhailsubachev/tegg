@@ -123,6 +123,59 @@ export function urlRef(b: ExportBody, url: string, image: boolean, raw: string, 
   return raw ? { is: 'raw', raw } : { is: 'text', text: withSection(titleOf(b, l.path), l.subpath) }
 }
 
+/** The tree of `src` with a bare `|` in `[[note|text]]` kept in its table cell, as the note shows it (D-606). GFM ends the cell
+ *  there: a comment around the link is cut in two, and a header with such a link makes no table. Positions are `src`'s. */
+export function tableTree(src: string): Any {
+  const tree = markdownTree(src) as Any
+  let code = 0xe000
+  while (src.includes(String.fromCharCode(code))) code++
+  const bar = String.fromCharCode(code)
+  let out = src
+  const cells = (n: Any): void => {
+    const [a, z] = at(n)
+    const raw = src.slice(a, z)
+    if (n.type === 'paragraph' && !/^[ \t>|:-]*-[ \t|:-]*\r?$/m.test(raw)) return
+    for (const m of raw.matchAll(/\[\[[^[\]\r\n]*[^\\[\]\r\n]\|[^[\]\r\n]*\]\]/g)) {
+      const i = a + m.index
+      const row = src.slice(src.lastIndexOf('\n', i - 1) + 1, i)
+      if ((row.match(/`/g) ?? []).length % 2 === 1) continue // in code
+      out = out.slice(0, i) + m[0].replace(/(?<!\\)\|/g, bar) + out.slice(i + m[0].length)
+    }
+  }
+  const find = (n: Any): void => { if (n.type === 'table' || n.type === 'paragraph') cells(n); else for (const k of n.children ?? []) find(k) }
+  find(tree)
+  if (out === src) return tree
+  const back = (n: Any): void => {
+    for (const k of ['value', 'url', 'alt'] as const) if (typeof n[k] === 'string') n[k] = n[k].replaceAll(bar, '|')
+    n.children?.forEach(back)
+  }
+  const again = markdownTree(out) as Any
+  back(again)
+  return again
+}
+
+/** The definitions of a body (`[a]: ./b.png`) by their label; the first of a label counts. */
+export type Definitions = Map<string, Any>
+export function definitionsOf(tree: Any): Definitions {
+  const out: Definitions = new Map()
+  const walk = (n: Any): void => {
+    if (n.type === 'definition' && n.identifier && !out.has(n.identifier)) out.set(n.identifier, n)
+    for (const k of n.children ?? []) walk(k)
+  }
+  walk(tree)
+  return out
+}
+/** `![text][label]` and `[text][label]` as the image or link they stand for. */
+export function direct(defs: Definitions, n: Any): Any {
+  if (n.type !== 'imageReference' && n.type !== 'linkReference') return n
+  const d = defs.get(n.identifier ?? '')
+  return d ? ({ ...n, type: n.type === 'imageReference' ? 'image' : 'link', url: d.url ?? '' } as unknown as Any) : n
+}
+/** `text`, a part of a body made anew, with the definitions its references need after it. */
+export const withDefinitions = (text: string, src: string, defs: Definitions) => (defs.size ? `${text}\n\n${[...defs.values()].map((d) => src.slice(...at(d))).join('\n')}` : text)
+/** A definition of a vault file or note: what refers to it is written out in its place, so it goes. */
+export const isLocalDefinition = (b: ExportBody, n: Any) => n.type === 'definition' && urlRef(b, n.url ?? '', true, 'x', null).is !== 'asWritten'
+
 /** The embeds and queries of one body, taken in file order. */
 export function takers(b: ExportBody) {
   const left = [...b.embeds]
@@ -239,6 +292,9 @@ function bodyMarkdown(b: ExportBody, c: Collected, root?: { title: string; lead:
     edits.push({ from: a, to: z, text: out })
   }
 
+  const tree = tableTree(src)
+  const defs = definitionsOf(tree)
+
   const ref = (n: Any, r: Ref, inTable: boolean): boolean => {
     const [a, z] = at(n)
     const inT = (s: string) => (inTable ? s.replace(/(?<!\\)\|/g, '\\|') : s)
@@ -252,14 +308,15 @@ function bodyMarkdown(b: ExportBody, c: Collected, root?: { title: string; lead:
     }
   }
 
-  const inline = (n: Any, inTable: boolean): void => {
-    if (!n.position) return
+  const inline = (node: Any, inTable: boolean): void => {
+    if (!node.position) return
+    const n = direct(defs, node)
     const [a, z] = at(n)
     switch (n.type as string) {
       case 'comment': edits.push({ from: a, to: z, text: '' }); return
       case 'wikiLink': ref(n, wikiRef(b, n.value ?? '', !!n.embed), inTable); return
       case 'image': {
-        const alt = rawAlt(src.slice(a, z)) ?? linkText(n.alt ?? '', inTable)
+        const alt = rawAlt(src.slice(a, z), node !== n) ?? linkText(n.alt ?? '', inTable)
         const { text, width } = imageText(alt.replace(/\\\|(?=\d+(?:x\d+)?$)/, '|'))
         ref(n, urlRef(b, n.url ?? '', true, text, width), inTable)
         return
@@ -288,25 +345,17 @@ function bodyMarkdown(b: ExportBody, c: Collected, root?: { title: string; lead:
   }
 
   const table = (n: Any) => {
-    // GFM ends a cell at a bare `|` in `[[note|text]]`; the note shows the link whole (D-606).
-    const [a, z] = at(n)
-    for (const m of src.slice(a, z).matchAll(/(!?)\[\[([^[\]\r\n]*[^\\[\]\r\n]\|[^[\]\r\n]*)\]\]/g)) {
-      const i = a + m.index
-      const row = src.slice(src.lastIndexOf('\n', i - 1) + 1, i)
-      if ((row.match(/`/g) ?? []).length % 2 === 1) continue
-      const node = { type: 'wikiLink', value: m[2], position: { start: { offset: i }, end: { offset: i + m[0].length } } } as unknown as Any
-      ref(node, wikiRef(b, m[2], m[1] === '!'), true)
-    }
     for (const row of n.children ?? []) for (const cell of row.children ?? []) for (const k of cell.children ?? []) inline(k, true)
   }
 
   const blocks = (kids: Any[], prefix: string, outer: Next, top: boolean): void => {
     const lineOf = (n: Any) => { const s = at(n)[0]; const bol = src.lastIndexOf('\n', s - 1) + 1; return top && src.slice(bol, s).trim() === '' ? bol : s }
-    const shown = kids.filter((k) => !hidden(src, k))
+    const gone = (k: Any) => hidden(src, k) || isLocalDefinition(b, k)
+    const shown = kids.filter((k) => !gone(k))
     for (let i = 0; i < kids.length; i++) {
-      if (!hidden(src, kids[i])) continue
+      if (!gone(kids[i])) continue
       const first = i
-      while (i + 1 < kids.length && hidden(src, kids[i + 1])) i++
+      while (i + 1 < kids.length && gone(kids[i + 1])) i++
       const [before, after] = [kids[first - 1], kids[i + 1]]
       edits.push(after ? { from: lineOf(kids[first]), to: lineOf(after), text: '' } : { from: before ? at(before)[1] : lineOf(kids[first]), to: at(kids[i])[1], text: '' })
     }
@@ -344,7 +393,7 @@ function bodyMarkdown(b: ExportBody, c: Collected, root?: { title: string; lead:
     })
   }
 
-  const kids = markdownTree(src).children as Any[]
+  const kids = tree.children as Any[]
   const first = kids.find((k) => !hidden(src, k))
   const titled = !!root && isTitle(first, root.title)
   const lead = root?.lead() ?? null
@@ -367,14 +416,14 @@ function bodyMarkdown(b: ExportBody, c: Collected, root?: { title: string; lead:
   return { text: out + src.slice(pos), titled }
 }
 
-/** The text of `![text](…)` as written, or null when it can't be told. */
-function rawAlt(raw: string): string | null {
+/** The text of `![text](…)`, or of `![text][…]` and `![text]` for a `reference`, as written; null when it can't be told. */
+function rawAlt(raw: string, reference = false): string | null {
   if (!raw.startsWith('![')) return null
   let depth = 0
   for (let i = 2; i < raw.length; i++) {
     if (raw[i] === '\\') i++
     else if (raw[i] === '[') depth++
-    else if (raw[i] === ']' && depth-- === 0) return raw[i + 1] === '(' ? raw.slice(2, i) : null
+    else if (raw[i] === ']' && depth-- === 0) return reference || raw[i + 1] === '(' ? raw.slice(2, i) : null
   }
   return null
 }
@@ -440,6 +489,8 @@ function bodyText(b: ExportBody, c: Collected, s: ExportStrings, skipTitle: stri
   const src = b.text.slice(from, to)
   if (b.broken) return [src]
   const take = takers(b)
+  const tree = tableTree(src)
+  const defs = definitionsOf(tree)
   const named = (form: string, name: string) => form.replace('{name}', () => name)
 
   /** `src`: the text the nodes' positions are in. `line`: the file's line of an offset, null when it isn't known. */
@@ -461,7 +512,8 @@ function bodyText(b: ExportBody, c: Collected, s: ExportStrings, skipTitle: stri
       case 'file': return fileText(r.path, r.shown, r.raw?.replace(/\\\|/g, '|') ?? null)
     }
   }
-  const inline = (x: Ctx, n: Any): string => {
+  const inline = (x: Ctx, node: Any): string => {
+    const n = direct(defs, node)
     switch (n.type as string) {
       case 'comment': return GONE
       case 'break': return '\n'
@@ -535,7 +587,7 @@ function bodyText(b: ExportBody, c: Collected, s: ExportStrings, skipTitle: stri
     let [rows, y] = [n.children ?? [], x]
     if (needsDisplayTable(raw)) {
       const shown = displayTable(raw)!
-      const again = markdownTree(shown).children[0] as Any | undefined
+      const again = markdownTree(withDefinitions(shown, src, defs)).children[0] as Any | undefined
       if (again?.type === 'table') [rows, y] = [again.children as Any[], { src: shown, line: () => 0 }]
     }
     return rows.map((r) => (r.children ?? []).map((cell) => settle(inlines(y, cell.children)).replace(/\n/g, ' ').trim()).join(' | ')).join('\n')
@@ -583,13 +635,13 @@ function bodyText(b: ExportBody, c: Collected, s: ExportStrings, skipTitle: stri
           return [callout(x, n) ?? indent(blocks(x, n.children ?? [], false).join('\n\n'))]
         }
         case 'table': return [table(x, n)]
-        case 'definition': return [x.src.slice(...at(n))]
+        case 'definition': return isLocalDefinition(b, n) ? [] : [x.src.slice(...at(n))]
         case 'footnoteDefinition': return [`[${n.label ?? n.identifier}] ${indent(blocks(x, n.children ?? [], false).join('\n\n')).slice(2)}`]
         default: return [n.value ?? ('children' in n ? inlines(x, (n as Parents).children as Any[]) : '')]
       }
     }).filter((t) => t.trim() !== '')
 
-  let kids = markdownTree(src).children as Any[]
+  let kids = tree.children as Any[]
   if (skipTitle !== null) {
     const first = kids.find((k) => !hidden(src, k))
     if (first && isTitle(first, skipTitle)) kids = kids.filter((k) => k !== first)

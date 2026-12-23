@@ -36,6 +36,8 @@ function inline(n: PrintInline): Node {
       if (h) img.style.height = `${h}px`;
       img.alt = n.text || n.name;
       img.dataset.name = n.name;
+      // Decoded when it is drawn: a print doesn't wait for WebKit's own decoding, and the image's place stayed empty.
+      img.decoding = 'sync';
       img.src = mediaUrl(n.path);
       return img;
     }
