@@ -3,14 +3,13 @@
 //! The store is a folder in app-private storage, never in the vault (FR-STO-07). Android's `ShareIntake` writes an entry
 //! (`share.json` and the copies `f<i>`) and publishes it by one rename; everything else here is written by the core:
 //! `draft.json` (the sheet's values), `files.json` (what each copy is, from its bytes) and `journal.json` (what a save
-//! planned and wrote, so a retry after a failure or a killed process makes no duplicate, D-3572).
+//! planned and wrote, so a retry after a failure or a killed process makes no duplicate, D-3572). Its files are read and
+//! written through tegg-vault's machine-local helpers, since only that crate touches files (AR-04 AC-1).
 //!
 //! Every vault write is create-only and atomic (`Vault::create_exact`, FR-SYN-02): no existing file is ever replaced.
 
 use std::collections::{HashMap, HashSet};
-use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, MutexGuard};
 use std::time::SystemTime;
 
@@ -18,7 +17,7 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tegg_format::{nfc, sanitize_file_stem, unique_file_name};
-use tegg_vault::{FileVersion, VaultError};
+use tegg_vault::{local_file_len, list_local_dir, read_local_file, remove_local_path, write_local_file, FileVersion, VaultError};
 
 use crate::media6a::{is_generic_name, media_info, media_names, media_object, split_ext, ulid, MediaObjectFields, NameRequest, MAX_MEDIA_BYTES};
 use crate::{Core, CoreError, CoreEvent};
@@ -176,31 +175,26 @@ fn not_found() -> std::io::Error {
     std::io::Error::new(std::io::ErrorKind::NotFound, "no such pending share")
 }
 
-fn ignore_missing(r: std::io::Result<()>) -> std::io::Result<()> {
-    match r {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        r => r,
-    }
-}
+/// Held while a file of an entry is written or an entry is removed: `write_local_file` uses one temporary name per file,
+/// and would create a removed entry's folder again.
+static WRITE: Mutex<()> = Mutex::new(());
 
-/// Temp file in the same folder, synced, then renamed.
-fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    static SEQ: AtomicU64 = AtomicU64::new(0);
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-    let tmp = path.with_file_name(format!(".{name}.{}-{}.tmp", std::process::id(), SEQ.fetch_add(1, Ordering::Relaxed)));
-    let written = std::fs::File::create(&tmp).and_then(|mut f| f.write_all(bytes).and_then(|_| f.sync_all())).and_then(|_| std::fs::rename(&tmp, path));
-    if written.is_err() {
-        let _ = std::fs::remove_file(&tmp);
-    }
-    written
+fn write_lock() -> MutexGuard<'static, ()> {
+    WRITE.lock().unwrap_or_else(|p| p.into_inner())
 }
 
 fn read_json<T: DeserializeOwned>(path: &Path) -> Option<T> {
-    serde_json::from_slice(&std::fs::read(path).ok()?).ok()
+    serde_json::from_slice(&read_local_file(path)?).ok()
 }
 
-fn write_json<T: Serialize>(path: &Path, value: &T) -> std::io::Result<()> {
-    write_atomic(path, &serde_json::to_vec(value).map_err(std::io::Error::other)?)
+/// Atomic (temp file, synced, then renamed), and only into an entry that is still published.
+fn write_json<T: Serialize>(entry: &Path, name: &str, value: &T) -> std::io::Result<()> {
+    let bytes = serde_json::to_vec(value).map_err(std::io::Error::other)?;
+    let _guard = write_lock();
+    if !entry.join(META).is_file() {
+        return Err(not_found());
+    }
+    write_local_file(&entry.join(name), &bytes)
 }
 
 fn hex(hash: &[u8; 32]) -> String {
@@ -218,11 +212,10 @@ impl ShareStore {
 
     /// Published entries, ascending. An entry whose `share.json` doesn't parse is removed (§4.2).
     pub fn ids(&self) -> Vec<String> {
-        let Ok(entries) = std::fs::read_dir(&self.dir) else { return Vec::new() };
-        let mut ids: Vec<String> = entries
-            .flatten()
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
-            .filter_map(|e| e.file_name().into_string().ok())
+        let mut ids: Vec<String> = list_local_dir(&self.dir)
+            .into_iter()
+            .filter(|p| p.is_dir())
+            .filter_map(|p| p.file_name()?.to_str().map(str::to_string))
             .filter(|n| is_id(n))
             .filter(|n| self.meta(n).is_some())
             .collect();
@@ -237,21 +230,18 @@ impl ShareStore {
     /// The entry's `share.json`; a broken or half-removed entry goes.
     fn meta(&self, id: &str) -> Option<Meta> {
         let dir = self.entry(id)?;
-        match std::fs::read(dir.join(META)) {
-            Ok(b) => match serde_json::from_slice(&b) {
-                Ok(m) => Some(m),
-                Err(_) => {
-                    let _ = self.remove(id);
-                    None
-                }
-            },
-            Err(e) => {
-                if e.kind() == std::io::ErrorKind::NotFound && dir.is_dir() {
-                    let _ = std::fs::remove_dir_all(dir);
-                }
-                None
+        let Some(bytes) = read_local_file(&dir.join(META)) else {
+            // Missing, not merely unreadable for now.
+            if matches!(dir.join(META).try_exists(), Ok(false)) && dir.is_dir() {
+                let _ = self.remove(id);
             }
+            return None;
+        };
+        let meta = serde_json::from_slice(&bytes).ok();
+        if meta.is_none() {
+            let _ = self.remove(id);
         }
+        meta
     }
 
     /// What each file is (§4.2). Decided once, from the bytes; a refused file's copy is deleted, the refusal stays.
@@ -277,11 +267,11 @@ impl ShareStore {
                     }
                     return if copy.is_file() { c.clone() } else { Class::refused(Refusal::Unreadable, size) };
                 }
-                let Ok(len) = std::fs::metadata(&copy).map(|m| m.len()) else { return Class::refused(Refusal::Unreadable, size) };
+                let Some(len) = local_file_len(&copy) else { return Class::refused(Refusal::Unreadable, size) };
                 let c = if len > MAX_MEDIA_BYTES as u64 {
                     Class::refused(Refusal::TooLarge, len)
                 } else {
-                    let Ok(bytes) = std::fs::read(&copy) else { return Class::refused(Refusal::Unreadable, size) };
+                    let Some(bytes) = read_local_file(&copy) else { return Class::refused(Refusal::Unreadable, size) };
                     match media_info(&bytes) {
                         None => Class::refused(Refusal::Unsupported, len),
                         Some(info) => Class {
@@ -302,10 +292,10 @@ impl ShareStore {
             })
             .collect();
         // The refusal is kept before its copy goes.
-        let kept = keep.len() == known.len() || write_json(&dir.join(FILES), &keep).is_ok();
+        let kept = keep.len() == known.len() || write_json(dir, FILES, &keep).is_ok();
         if kept {
             for p in drop {
-                let _ = std::fs::remove_file(p);
+                let _ = remove_local_path(&p);
             }
         }
         classes
@@ -349,7 +339,7 @@ impl ShareStore {
         if class.error.is_some() {
             return None;
         }
-        std::fs::read(dir.join(format!("f{index}"))).ok()
+        read_local_file(&dir.join(format!("f{index}")))
     }
 
     /// Whether `id` is a published entry.
@@ -361,14 +351,15 @@ impl ShareStore {
         if !self.contains(id) {
             return Err(not_found());
         }
-        write_json(&self.entry(id).ok_or_else(not_found)?.join(DRAFT), draft)
+        write_json(&self.entry(id).ok_or_else(not_found)?, DRAFT, draft)
     }
 
     /// The whole entry. `share.json` goes first, so a half-removed entry is never read again.
     pub fn remove(&self, id: &str) -> std::io::Result<()> {
         let dir = self.entry(id).ok_or_else(not_found)?;
-        ignore_missing(std::fs::remove_file(dir.join(META)))?;
-        ignore_missing(std::fs::remove_dir_all(&dir))
+        let _guard = write_lock();
+        remove_local_path(&dir.join(META))?;
+        remove_local_path(&dir)
     }
 
     fn journal(&self, id: &str) -> Option<Journal> {
@@ -377,7 +368,7 @@ impl ShareStore {
 
     fn set_journal(&self, id: &str, journal: &Journal) -> Result<(), CoreError> {
         let dir = self.entry(id).ok_or_else(not_found).map_err(io)?;
-        write_json(&dir.join(JOURNAL), journal).map_err(io)
+        write_json(&dir, JOURNAL, journal).map_err(io)
     }
 }
 
@@ -453,7 +444,7 @@ fn note_written(journal: &Journal, core: Option<&Core>) -> bool {
     }
     let at_path = match core {
         Some(c) if nfc(&c.vault().root().to_string_lossy()) == journal.vault => c.vault().read(&journal.note.path).ok().map(|(b, _)| b),
-        _ => std::fs::read(Path::new(&journal.vault).join(&journal.note.path)).ok(),
+        _ => read_local_file(&Path::new(&journal.vault).join(&journal.note.path)),
     };
     at_path.and_then(|b| id_of(&b)).is_some_and(|id| id == journal.note.id) || core.and_then(|c| c.path_by_id(&journal.note.id)).is_some()
 }
@@ -509,7 +500,7 @@ impl Core {
             }
         }
         let entry = store.entry(id).ok_or(CoreError::Vault(VaultError::NotFound))?;
-        let copy = |i: usize| std::fs::read(entry.join(format!("f{i}"))).map_err(io);
+        let copy = |i: usize| read_local_file(&entry.join(format!("f{i}"))).ok_or_else(|| io(std::io::Error::other("a shared file's copy can't be read")));
         let hashes: HashMap<usize, String> = read_json::<HashMap<usize, Class>>(&entry.join(FILES))
             .unwrap_or_default()
             .into_iter()

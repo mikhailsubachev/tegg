@@ -611,6 +611,11 @@ pub fn remove_local_path(path: &Path) -> io::Result<()> {
     }
 }
 
+/// The length of a machine-local file, without reading it (a pending share's copy, up to 200 MB); `None` when missing.
+pub fn local_file_len(path: &Path) -> Option<u64> {
+    fs::metadata(path).ok().filter(|m| m.is_file()).map(|m| m.len())
+}
+
 /// The entries of a machine-local folder (Application Support), sorted; empty when it doesn't exist.
 pub fn list_local_dir(path: &Path) -> Vec<std::path::PathBuf> {
     let mut v: Vec<std::path::PathBuf> = fs::read_dir(path).map(|rd| rd.flatten().map(|e| e.path()).collect()).unwrap_or_default();

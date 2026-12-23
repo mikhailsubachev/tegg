@@ -20,7 +20,7 @@ pub use external::{
     NewVaultProbe, ReadSeek,
 };
 pub use local::{
-    append_local_file, create_external_dir_new, create_local_dir, list_local_dir, read_local_file, remove_dir_tree, remove_local_path, rename_dir_no_replace, trash_import_leftover,
+    append_local_file, create_external_dir_new, create_local_dir, list_local_dir, local_file_len, read_local_file, remove_dir_tree, remove_local_path, rename_dir_no_replace, trash_import_leftover,
     write_local_file, LocalFs, BEFORE_RENAME,
 };
 pub use local::{fs_change_of, on_disk_name, on_disk_path, OnDiskName};
