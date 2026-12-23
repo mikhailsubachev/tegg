@@ -20,6 +20,8 @@ export const WRITE_COMMANDS: readonly string[] = [
   // Slice AND-4 (docs/contracts/android-sync.md §10.1): the sync commands that change the vault or its files (the
   // pairing's first run, an attachment's download, removing the vault, keeping a conflict row's file).
   'sync_pair', 'sync_fetch', 'sync_remove_vault', 'sync_conflict_keep',
+  // Slice SH (docs/contracts/android-share.md §5.2): Cancel may remove files a failed save wrote.
+  'share_discard',
 ];
 
 export const READ_COMMANDS: readonly string[] = [
@@ -48,6 +50,8 @@ export const READ_COMMANDS: readonly string[] = [
   // the machine-local switches, signing in and out; `Sync now` only asks for a run (D-2791: the page's request is not a
   // write by the page; the run's own writes are the shell's). `sync_held` likewise (contract §23.1, D-2792).
   'sync_now', 'sync_held', 'sync_state', 'sync_folders', 'sync_preview', 'sync_signal', 'sync_settings_set', 'sync_sign_in', 'sync_sign_out',
+  // Slice SH (android-share §5.2): reading and keeping the pending share, and leaving the app.
+  'share_current', 'share_draft_set', 'share_done',
 ];
 
 export const isWrite = (cmd: string) => WRITE_COMMANDS.includes(cmd);

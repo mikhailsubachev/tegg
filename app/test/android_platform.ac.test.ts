@@ -19,7 +19,9 @@ async function load(path: string): Promise<Mod | null> {
 
 /** RA2's groups, as the ACs list them. */
 const RA2: Record<string, string[]> = {
-  P1: ['capture_context', 'capture_create', 'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get', 'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_links', 'capture_open', 'capture_media_add'],
+  // Slice SH (D-3575, android-share §13): capture_context, capture_create and capture_links are the phone's now
+  // (AC-Test-Change, approved by the owner).
+  P1: ['capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get', 'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_open', 'capture_media_add'],
   P2: ['hotkeys', 'hotkeys_retry', 'shell_settings', 'shell_settings_set'],
   P3: ['import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_start', 'import_status', 'import_discard', 'import_transform_result'],
   P4: ['vault_pick_dir', 'media_pick'],

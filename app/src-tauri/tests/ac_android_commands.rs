@@ -21,11 +21,11 @@ use std::process::Command;
 use serde_json::Value;
 use tegg_app_lib::commands::{ANDROID, ANDROID_ONLY, DESKTOP};
 
+// Slice SH (D-3575, docs/contracts/android-share.md §5.1, §13): the phone takes `capture_context`, `capture_create` and
+// `capture_links` for sharing, so they leave P1 (AC-Test-Change, approved by the owner).
 const P1: &[&str] = &[
-    "capture_context", "capture_create", "capture_ready", "capture_hide", "capture_resize", "capture_open_main", "capture_draft_get",
+    "capture_ready", "capture_hide", "capture_resize", "capture_open_main", "capture_draft_get",
     "capture_draft_set", "capture_saved_show", "capture_saved_hover", "capture_suggest", "capture_open", "capture_media_add",
-    // Slice SM-2 (D-3216; AC-Test-Change, approved by the owner): the capture window's read of link targets.
-    "capture_links",
 ];
 const P2: &[&str] = &["hotkeys", "hotkeys_retry", "shell_settings", "shell_settings_set"];
 const P3: &[&str] = &[
@@ -67,6 +67,8 @@ const ONLY: &[&str] = &[
     "android_recovery_drop", "android_ime", "sync_state", "sync_now", "sync_signal", "sync_sign_in", "sync_folders", "sync_preview", "sync_pair",
     "sync_settings_set", "sync_sign_out", "sync_fetch", "sync_remove_vault", "sync_conflict_keep",
     "sync_held",
+    // Slice SH (contract android-share §5.1): the pending share's four commands, twenty-seven in all.
+    "share_current", "share_draft_set", "share_discard", "share_done",
 ];
 
 fn excluded() -> BTreeSet<&'static str> {
@@ -195,7 +197,7 @@ fn ar_03_ac9_command_sets_per_platform() {
     assert_eq!(old_desk.len(), 1, "setup: one desktop generate_handler! at {base}");
     let old_set: BTreeSet<String> = old_desk[0].1.iter().cloned().collect();
 
-    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's twenty-three Android-only commands in order (AND-1's four, android_open_url, android_window, AND-3's four, AND-4's twelve and sync_held; AND-6 removed AND-5a's two)");
+    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's twenty-seven Android-only commands in order (AND-1's four, android_open_url, android_window, AND-3's four, AND-4's twelve, sync_held and SH's four; AND-6 removed AND-5a's two)");
     assert!(!DESKTOP.is_empty(), "commands::DESKTOP lists the desktop commands");
 
     // (a) DESKTOP = the desktop generate_handler! (source order) = the desktop set on main at the merge-base (D-2053).
