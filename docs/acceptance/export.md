@@ -101,4 +101,4 @@ See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §
 - **AC-3** **Page breaks.** In `Dlouhá`, no table row, image or line of text is cut by a page edge, a heading is never the last line on a page, and a table running over pages repeats its header row. *(L6)*
 - **AC-4** **Wide content fits.** Images and tables are never wider than the text area, and long code lines wrap. *(L5, L6)*
 - **AC-5** **No controls.** No button, menu, drag handle, `Show more` or cursor is in the PDF. *(L5)*
-- **AC-6** [manual] **It looks right.** The owner reads the PDFs of `Plán zahrady` and `Dlouhá` in Preview and approves their look.
+- **AC-6** [manual] **It looks right.** The owner reads the PDFs of `Plán zahrady` and `Dlouhá` in Preview and approves their look. *(Approved 2026-12-23: "Looks good".)*

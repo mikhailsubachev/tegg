@@ -1,6 +1,6 @@
 # QA review: slice EX-1, export one note on the Mac
 Head: fdd19a7d  Base: 38e6f394  Date: 2026-12-23
-Verdict: not ready. The findings below were fixed afterwards; the gate (B1) and FR-EXP-05 AC-6 (the owner's look at two PDFs) are still open. The real-app export tests passed again after the fixes (15 of 15).
+Verdict: not ready. The findings below were fixed afterwards; the owner approved the look of the two PDFs (FR-EXP-05 AC-6) on 2026-12-23. The gate (B1) is `./verify merge` on the merged tree. The real-app export tests passed again after the fixes (15 of 15).
 
 By the `qa-reviewer` agent, by reading; the findings marked "run" were then tried out in the building session.
 
