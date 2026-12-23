@@ -308,6 +308,11 @@ only while it has the recorded hash, an object only while it has the recorded `i
 the `.tegg-tmp` files of the planned paths. Removal is `discard_checked` (not `.trash/`). Then the entry is removed. A
 removal that fails leaves the entry and returns `Io`.
 
+An attachment is removed only if this share wrote it, so the same bytes that came from outside (sync) stay: the journal
+marks it "being written" before the write and "written" after it, and clears the mark when the write returns an error.
+Removal needs one of the two marks and the recorded hash ("being written" is left by a process that died during the
+write); an identical file found already at the path is taken over unmarked.
+
 ### 7.5 Reconcile (AC-36)
 
 `share_current` looks at the first entry with a journal: if the file at the journal's note path (under the journal's

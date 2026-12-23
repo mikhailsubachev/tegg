@@ -150,6 +150,10 @@ struct Pair {
     /// The object's bytes as written, to write a missing half and to see whether it changed since.
     object_text: String,
     source: Option<String>,
+    /// Set before the attachment is written and cleared once it is, or its write failed: left set only by a process
+    /// that died during the write.
+    file_writing: bool,
+    /// This share wrote the attachment. A file found already there has neither mark.
     file_done: bool,
     object_done: bool,
 }
@@ -548,9 +552,10 @@ impl Core {
                 let bytes = copy(i)?;
                 let info = media_info(&bytes).ok_or(CoreError::Refused)?;
                 let mut name = share.files[i].name.clone();
-                // A file named like a note would be read as one.
-                if name.to_lowercase().ends_with(".md") {
-                    name = format!("{name}.{}", info.ext);
+                // A file named like a note would be read as one. Judged without the end the name cleaning trims off.
+                let bare = name.trim_end_matches(|c: char| c.is_whitespace() || c.is_control() || r#"./:\*?"<>|#^[]"#.contains(c));
+                if bare.to_lowercase().ends_with(".md") {
+                    name = format!("{bare}.{}", info.ext);
                 }
                 let exists = |p: &str| used.contains(&fold(p));
                 let names = media_names(&exists, &NameRequest {
@@ -615,6 +620,7 @@ impl Core {
                     object_id,
                     object_text,
                     source: source.clone(),
+                    file_writing: false,
                     file_done: false,
                     object_done: false,
                 });
@@ -637,7 +643,7 @@ impl Core {
             store.set_journal(id, &j)?;
 
             for n in 0..j.pairs.len() {
-                let pair = j.pairs[n].clone();
+                let mut pair = j.pairs[n].clone();
                 // A file that appeared under a planned name since the listing is someone else's (NFR-REL-02).
                 if self.vault().version(&pair.file)?.is_some_and(|v| hex(&v.hash) != pair.hash) {
                     taken.insert(fold(&pair.file));
@@ -655,7 +661,12 @@ impl Core {
                 let step = SaveStep::File(pair.index);
                 if self.vault().version(&pair.file)?.is_none() {
                     hook(step, Moment::Before).map_err(io)?;
-                    match self.vault().create_exact(&pair.file, &copy(pair.index)?) {
+                    let bytes = copy(pair.index)?;
+                    // Marked first (§7.4): a removal takes only an attachment this share wrote.
+                    j.pairs[n].file_writing = true;
+                    j.pairs[n].file_done = false;
+                    store.set_journal(id, &j)?;
+                    match self.vault().create_exact(&pair.file, &bytes) {
                         Ok(_) => {}
                         Err(VaultError::NameTaken) => {
                             // Not this capture's file: forgotten, never removed.
@@ -664,10 +675,17 @@ impl Core {
                             store.set_journal(id, &j)?;
                             continue 'plan;
                         }
-                        Err(e) => return Err(e.into()),
+                        Err(e) => {
+                            j.pairs[n].file_writing = false;
+                            let _ = store.set_journal(id, &j);
+                            return Err(e.into());
+                        }
                     }
                     self.share_wrote(&pair.file, None);
+                    j.pairs[n].file_writing = false;
                     j.pairs[n].file_done = true;
+                    // The object's failures below remove the pair as it is now.
+                    pair = j.pairs[n].clone();
                     store.set_journal(id, &j)?;
                     hook(step, Moment::After).map_err(io)?;
                 }
@@ -752,11 +770,15 @@ impl Core {
         Ok(id_of(&self.vault().read(&pair.object)?.0).is_some_and(|i| i == pair.object_id))
     }
 
-    /// §7.4: the object while it is unchanged since written, the attachment while it has the recorded hash. Removed for
-    /// good (`discard_checked`): they are copies this share made.
+    /// §7.4: the object while it is unchanged since written, the attachment while this share wrote it and it has the
+    /// recorded hash. Removed for good (`discard_checked`): they are copies this share made.
     fn remove_pair(&self, pair: &Pair) -> Result<(), CoreError> {
-        for (path, hash) in [(&pair.object, hash_of(pair.object_text.as_bytes())), (&pair.file, pair.hash.clone())] {
+        let wrote_file = pair.file_writing || pair.file_done;
+        for (path, hash, ours) in [(&pair.object, hash_of(pair.object_text.as_bytes()), true), (&pair.file, pair.hash.clone(), wrote_file)] {
             let _ = self.vault().remove_temp(path, None);
+            if !ours {
+                continue;
+            }
             let Some(v) = self.vault().version(path)?.filter(|v| hex(&v.hash) == hash) else { continue };
             match self.vault().discard_checked(path, &v) {
                 Ok(()) => {}
@@ -780,5 +802,52 @@ impl Core {
         }
         *crate::lock(&self.shared.files) = None;
         self.shared.emit(CoreEvent::VaultChanged { paths: vec![path.to_string()] });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Core, CoreOptions};
+    use std::time::Duration;
+    use tegg_vault::{write_local_file, AppDirs};
+
+    /// §7.4: a process killed between the attachment's write and its "written" mark leaves it "being written"; `Cancel`
+    /// removes it (D-3581).
+    #[test]
+    fn cancel_removes_an_attachment_written_by_a_save_killed_before_marking_it() {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let (root, entry) = (tmp.path().join("vault"), tmp.path().join("share").join("0000000001"));
+        write_local_file(&root.join(".tegg/vault.yml"), include_bytes!("../../../tests/fixtures/vaults/new-empty/.tegg/vault.yml")).expect("vault");
+        let jpg = include_bytes!("../../../tests/fixtures/media/plain.jpg");
+        write_local_file(&entry.join("f0"), jpg).expect("copy");
+        let meta = format!(r#"{{"v":1,"action":"android.intent.action.SEND","mimeType":"image/*","text":null,"subject":null,"title":null,"processText":null,"files":[{{"name":"a.jpg","size":{},"error":null}}]}}"#, jpg.len());
+        write_local_file(&entry.join(META), meta.as_bytes()).expect("share.json");
+        let core = Core::open(&root, &AppDirs { root: tmp.path().join("app") }, CoreOptions { watch: false, sync: None }).expect("open");
+        assert!(core.wait_idle(Duration::from_secs(60)));
+        let store = ShareStore::open(&tmp.path().join("share"));
+
+        let req = ShareSave {
+            type_key: "quick-note",
+            title: "",
+            bytes: b"---\nid: 01JSH000000000000000000001\ntype: quick-note\nreview: unreviewed\ncreated: 2026-12-23T10:15:00+01:00\n---\n",
+            files: &[0],
+            now: SystemTime::now(),
+            zone_date: "2026-12-23",
+        };
+        let stop_after_the_file = |step, moment| match (step, moment) {
+            (SaveStep::File(0), Moment::After) => Err(std::io::Error::other("stop")),
+            _ => Ok(()),
+        };
+        core.share_save(&store, "0000000001", req, &stop_after_the_file).expect_err("stopped");
+        let mut journal = store.journal("0000000001").expect("journal");
+        let file = journal.pairs[0].file.clone();
+        assert!(core.vault().version(&file).expect("stat").is_some());
+        journal.pairs[0].file_writing = true;
+        journal.pairs[0].file_done = false;
+        store.set_journal("0000000001", &journal).expect("journal");
+
+        core.share_discard(&store, "0000000001").expect("discard");
+        assert!(core.vault().version(&file).expect("stat").is_none());
     }
 }

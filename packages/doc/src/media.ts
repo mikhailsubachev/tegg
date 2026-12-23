@@ -201,6 +201,17 @@ function cutBytes(s: string, max: number): string {
   return out
 }
 
+/** The file stem of `${base} ${n}`. Where the 200-byte cut would take the number off (every `n` would then give the
+ * same name), the base is shortened instead. */
+function numberedStem(base: string, n: number): string {
+  const number = ` ${n}`
+  const whole = sanitizeStem(`${base}${number}`)
+  // A reserved name gets `_` after the number.
+  if (whole.replace(/_+$/, '').endsWith(number)) return whole
+  const short = cutBytes(sanitizeStem(base), 200 - number.length).replace(/[ .]+$/, '')
+  return sanitizeStem(`${short}${number}`)
+}
+
 const join = (dir: string, name: string) => (dir.replace(/^\/+|\/+$/g, '') === '' ? name : `${dir.replace(/^\/+|\/+$/g, '')}/${name}`)
 
 function unique(stem: string, ext: string, taken: (name: string) => boolean): string {
@@ -232,10 +243,10 @@ export function mediaNames(exists: (vaultPath: string) => boolean, req: NameRequ
   const file = join(req.attachments, unique(fstem, ext, (n) => exists(join(req.attachments, n))))
   if (isGenericName(stem)) {
     const base = req.ownerTitle?.normalize('NFC').trim() || `Capture ${req.date}`
+    const object = (n: number) => join(req.folder, `${numberedStem(base, n)}.md`)
     let n = 1
-    while (exists(join(req.folder, `${sanitizeStem(`${base} ${n}`)}.md`))) n++
-    const title = `${base} ${n}`
-    return { file, object: join(req.folder, `${sanitizeStem(title)}.md`), title }
+    while (exists(object(n))) n++
+    return { file, object: object(n), title: `${base} ${n}` }
   }
   const object = join(req.folder, unique(sanitizeStem(stem), 'md', (n) => exists(join(req.folder, n))))
   return { file, object, title: stem }
