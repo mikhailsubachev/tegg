@@ -501,6 +501,8 @@ pub(crate) fn media_scheme<R: tauri::Runtime>(ctx: tauri::UriSchemeContext<'_, R
     let label = ctx.webview_label().to_string();
     std::thread::spawn(move || {
         let root = app.state::<AppState>().core.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|c| c.vault().root().to_path_buf());
+        #[cfg(desktop)]
+        let root = crate::shellpdf::media_root(&label, root);
         let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
         let r = match root {
             Some(root) => media_scheme_probe(&root, request.method().as_str(), &request.uri().to_string(), &label, range.as_deref()),

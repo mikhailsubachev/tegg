@@ -1,6 +1,7 @@
 //! Tegg core: all vault I/O. Interface: docs/contracts/ms1-core.md §3.
 //! Vault logic works only through `VaultFs` (AR-04); `local.rs` holds the only file-writing code.
 
+pub mod export;
 mod external;
 mod local;
 mod mem;

@@ -132,6 +132,26 @@ impl SearchText {
     }
 }
 
+/// The local addresses of a body's reference-style links and images (`![text][label]`), each once, in order.
+pub fn reference_targets(body: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    if !body.contains("]:") {
+        return out;
+    }
+    for ev in Parser::new_ext(body, md_options()) {
+        if let Event::Start(
+            Tag::Link { link_type: LinkType::Reference | LinkType::Collapsed | LinkType::Shortcut, dest_url, .. }
+            | Tag::Image { link_type: LinkType::Reference | LinkType::Collapsed | LinkType::Shortcut, dest_url, .. },
+        ) = ev
+        {
+            if let Some((path, _)) = local_path(&dest_url).filter(|(p, _)| !p.is_empty() && !out.contains(p)) {
+                out.push(path);
+            }
+        }
+    }
+    out
+}
+
 /// `None` when the body has no local link: the search text is the body itself.
 pub fn search_text(body: &str) -> Option<SearchText> {
     if !body.contains("](") {

@@ -101,6 +101,12 @@ impl Core {
         }
         if media {
             targets.extend(files);
+            // `![text][label]`: an export writes its file out (v1-export §2 rule 14).
+            for t in tegg_format::standard::reference_targets(&text[tegg_format::body_start(&text)..]) {
+                if !targets.contains(&t) {
+                    targets.push(t);
+                }
+            }
         }
         let links = self.resolve_links(path, &targets);
         let nfd_name = self.shared.vault.nfd_name(path);

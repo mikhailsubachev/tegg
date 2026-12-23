@@ -623,6 +623,11 @@ pub fn create_local_dir(path: &Path) -> io::Result<()> {
     fs::create_dir_all(path)
 }
 
+/// A new file for the export, outside the vault (v1-export §4); an existing one is an error and is not touched.
+pub(crate) fn create_new(path: &Path) -> io::Result<fs::File> {
+    fs::OpenOptions::new().write(true).create_new(true).open(path)
+}
+
 // ---------------------------------------------------------------- the import's folders and log (v1-import §9.5, §9.6, §12.2)
 
 /// A synced append for a write-ahead log in Application Support (v1-import §9.6): opens `path` with append (creating

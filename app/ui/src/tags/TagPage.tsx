@@ -4,6 +4,7 @@
 import { RefElement } from '../preview/useReference';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { localDate } from '@tegg/doc';
+import { exportRequest, useExportRunning } from '../export/run';
 import { t } from '../i18n/catalog';
 import { collator } from '../i18n/collate';
 import { ipc } from '../ipc/client';
@@ -166,6 +167,7 @@ export function TagPage(p: TagPageProps) {
   // span, no Tag actions (rename, colour, delete), no Type filter, no drags.
   const phone = isPhone();
   const pinEntry = usePinMenuEntry();
+  const exporting = useExportRunning();
   const menuEntries = (): MenuEntry[] => {
     if (menu === 'actions') {
       // Slice PIN (R134): `Pin to sidebar` / `Unpin from sidebar` first.
@@ -174,6 +176,9 @@ export function TagPage(p: TagPageProps) {
         ...(pin ? [pin] : []),
         { kind: 'item', key: 'rename', label: t('tag.rename'), content: <><span>{t('tag.rename')}</span><span className="menu-desc">{t('tag.renameUpdates', { count: row?.count ?? 0 })}</span></>, description: t('tag.renameUpdates', { count: row?.count ?? 0 }), onChoose: () => { setMenu(null); setDialog('rename'); } },
         { kind: 'item', key: 'colour', label: t('tag.colourMenu'), content: t('tag.colourMenu'), onChoose: () => { setMenu(null); setDialog('colour'); } },
+        // Slice EX-1 (v1-export §6.1): the tag's own note, when it has one.
+        { kind: 'item', key: 'export', label: t('cmd.exportNote'), content: t('cmd.exportNote'), disabled: exporting || !row?.file,
+          description: exporting ? t('export.running') : row?.file ? undefined : t('export.unsaved'), onChoose: () => { setMenu(null); anchors.current.actions?.focus(); exportRequest.current?.(); } },
         { kind: 'separator' },
         { kind: 'item', key: 'delete', label: t('tag.delete'), content: t('tag.delete'), onChoose: () => { setMenu(null); setDialog('delete'); } },
       ];

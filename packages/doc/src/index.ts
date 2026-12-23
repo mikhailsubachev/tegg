@@ -29,7 +29,7 @@ export { extract, type Extracted } from './extract.js'
 export { undocs } from './undocs.js'
 export { standardize, standardLink, standardWikiLink, encodePath, linkTarget, moveText, type StandardTarget, type TargetLookup } from './standardize.js'
 export { standardHeader, isStandardHeader }
-export { CALLOUT_WORDS, calloutLabel, decodePath, embedValue, fileLink, imageText, isRelativeTarget, LABEL_WORDS, localPath, mapLabel, soleFile, standardFile } from './standard.js'
+export { CALLOUT_WORDS, calloutLabel, decodePath, embedValue, fileLink, imageText, isImage, isPdf, isRelativeTarget, LABEL_WORDS, localPath, mapLabel, soleFile, standardFile } from './standard.js'
 export { embedParts, withEmbedMode, embedSection, embedsIn, embedsInDoc, isAttachmentTarget, type EmbedMode, type Section } from './embed.js'
 export { excerptWindow, atOf, type At, type BlockText, type Excerpt, type ExcerptSeg, type Mark, type Segment, type LinkTarget } from './excerpt.js'
 
@@ -250,3 +250,8 @@ export { outlineHeadings, outlineHeadingsOf, outlineTree, foldKey, railDepth, ra
 
 export { applyBoardMove, applyPeriodMove, type BoardMove, type PeriodMove } from './board.js'
 export { localFilePath, urlKind, urlParts, type UrlPart } from './urls.js'
+
+// ---------------------------------------------------------------- slice EX-1 (v1-export §1)
+
+export { exportMarkdown, exportQueries, exportText, type ExportTarget, type ExportProperty, type ExportBody, type ExportEmbed, type ExportRow, type ExportQuery, type ExportDoc, type ExportStrings, type ExportOut } from './export.js'
+export { exportBlocks, type PrintAlign, type PrintBlock, type PrintDoc, type PrintInline, type PrintMark } from './print.js'

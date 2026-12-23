@@ -31,8 +31,9 @@ test('bug_v0122_fr_qry_06_every_registered_command_is_in_the_manifest_and_a_capa
   const man = manifest();
   const main = allowed('default.json');
   const capture = allowed('capture.json');
+  const page = allowed('export.json'); // slice EX-1: the PDF's hidden window
   assert.deepEqual(cmds.filter((c) => !man.has(c)), [], 'every registered command is in build.rs COMMANDS');
-  assert.deepEqual(cmds.filter((c) => !main.has(perm(c)) && !capture.has(perm(c))), [], 'every registered command is allowed in the main or the capture capability');
+  assert.deepEqual(cmds.filter((c) => !main.has(perm(c)) && !capture.has(perm(c)) && !page.has(perm(c))), [], 'every registered command is allowed in the main, the capture or the export capability');
   for (const c of ['queries_list', 'query_get', 'query_run', 'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'query_usages']) {
     assert.ok(main.has(perm(c)), `the main window may call ${c} (FR-QRY-06)`);
   }

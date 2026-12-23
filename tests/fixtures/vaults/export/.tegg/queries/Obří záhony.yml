@@ -1,0 +1,12 @@
+# Tegg saved query (FR-QRY-06). Edit it in Tegg: Queries › Obří záhony.
+version: 1
+title: Obří záhony
+types: [záhon]
+match: all
+filters:
+  - plocha: { gt: 1000 }
+sort: { by: title, order: asc }
+limit: 50
+view: list
+created: 2026-12-01T09:00:00+01:00
+modified: 2026-12-01T09:00:00+01:00

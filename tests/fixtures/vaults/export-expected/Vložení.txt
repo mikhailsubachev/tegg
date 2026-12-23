@@ -1,0 +1,70 @@
+Vložení
+
+Celá poznámka:
+
+Postup zalévání
+
+Zalévat podle počasí, viz Jen text.
+
+Ráno
+
+Konev naplnit večer předem.
+
+Večer
+
+Zalít záhony u plotu.
+
+[Image: Konev.png]
+
+Jen sekce:
+
+Zalít záhony u plotu.
+
+[Image: Konev.png]
+
+Jen blok:
+
+Konev naplnit večer předem.
+
+Karta:
+
+Jana Zahradníková
+
+Firma: Zahrady Kopretina
+Město: Říčany
+
+Jen odkaz:
+
+Nákup sazenic
+
+Kruh:
+
+Kruh
+
+Zpátky na začátek:
+
+Vložení
+
+Hloubka:
+
+Hloubka 1
+
+Text první.
+
+Hloubka 2
+
+Text druhý.
+
+Hloubka 3
+
+Text třetí.
+
+Hloubka 4
+
+Chybí:
+
+Neexistující poznámka
+
+V koši:
+
+Stará zahrada

@@ -1,0 +1,19 @@
+/* Slice EX-1: the dialog `Export note`. Theme tokens only (FR-UX-05). */
+.dialog-backdrop .dialog.export-dialog { width: min(440px, 92vw); }
+.export-dialog:focus { outline: none; }
+.dialog.export-dialog h2 { margin-bottom: 12px; font-size: 16px; }
+.dialog.export-dialog input { width: auto; height: auto; margin: 0; padding: 0; accent-color: var(--accent); }
+.dialog.export-dialog input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.export-formats { display: grid; gap: 10px; }
+.export-format { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
+.export-format label { font-size: 14px; }
+.export-hint { grid-column: 2; font-size: 12px; color: var(--muted); }
+.export-properties { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; }
+.export-page-size { display: flex; align-items: center; gap: 16px; margin-top: 12px; font-size: 14px; }
+.export-page-size label { display: flex; align-items: center; gap: 6px; }
+.export-saves-as { min-height: 18px; margin: 12px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+.export-refused { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+.export-refused button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
+.export-dialog .dialog-buttons { justify-content: flex-end; margin-top: 16px; }
+.export-dialog .dialog-buttons .primary:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.export-dialog button:disabled { color: var(--muted); }

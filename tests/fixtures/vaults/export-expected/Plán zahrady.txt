@@ -1,0 +1,77 @@
+Plán zahrady
+
+Úvodní odstavec o záhonech, trávníku, plotu, slunci a kódu.
+
+Jarní práce
+
+Přečíst Nákup sazenic, druhý odkaz, seznam nákupů a Štědrý den, štítek #zahrada.
+
+Web: Katalog semen a https://example.com/plot
+
+Úkoly
+
+- Vyčistit jezírko
+- Ostříhat keře
+  - šeřík
+  - růže
+    - popínavá
+
+1. Změřit záhon
+2. Koupit hlínu
+  - rašelina
+
+[ ] Objednat sazenice
+[x] Natřít plot
+
+Rostlina | Cena | Kde
+Šalvěj | 49 | slunce
+Růže | 189 | u plotu
+
+Tip: Zálivka
+  Zalévat ráno, viz Nákup sazenic.
+
+Note:
+  Hadice je ve sklepě.
+
+  Kdo sází stromy,
+  sází budoucnost.
+
+const počet = 5 * 3 // %%tohle zůstane%%
+
+Plocha je a \cdot b metrů.
+
+S = \pi r^2
+
+[Image: Záhon.png]
+
+[Image: Řeka u plotu]
+
+[PDF: Rozpočet.pdf]
+
+[Image: Mapa okolí]
+
+[Image: https://example.com/bez-popisu.png]
+
+- Zahrada
+  - Květiny
+    - Růže
+    - Nákup sazenic
+  - Zelenina
+
+Kompost je hotový.
+
+Cena je 5 * 3 = 15, proměnná snake_case a znak # zůstávají.
+
+První řádek
+druhý řádek
+třetí řádek
+
+----------
+
+Pozemek měří 400 metrů.[1]
+
+<div align="center">Střed zahrady</div>
+
+Důležitý odstavec.
+
+[1] Podle katastru.

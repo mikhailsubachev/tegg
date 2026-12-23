@@ -84,6 +84,9 @@ export type ShellActions = {
   setNoteReviewed?: (reviewed: boolean) => void;
   /** 6A (R75): move the open note, the focused card or row to the trash; why it can't, or null. */
   trashObject?: () => void;
+  /** Slice EX-1: the dialog `Export note`, and why it can't open now. */
+  exportNote?: () => void;
+  exportBlocked?: () => string | null;
   trashBlocked?: () => string | null;
   /** 6A (R75): the Trash page's Restore and Delete permanently… on the focused row. */
   trashCommand?: (id: 'restore' | 'delete') => void;
@@ -562,6 +565,10 @@ export function commands(ctx: ShellContext): Command[] {
       { id: 'note.changeType', title: 'cmd.changeType', section: 'edit', needsVault: true, run: (c) => a(c)?.changeType?.() },
       { id: 'note.editProperties', title: 'cmd.editProperties', section: 'edit', needsVault: true, run: (c) => a(c)?.editProperties?.() },
     );
+  }
+  // Slice EX-1 (v1-export §6.1; D-3521): a note, a day or a tag's own note, not one in the trash; on the Mac only.
+  if ((onNote || route?.id === 'tag/<key>') && !route?.param?.startsWith('.trash/') && !isPhone() && !isAndroid()) {
+    list.push({ id: 'note.export', title: 'cmd.exportNote', section: 'edit', needsVault: true, run: (c) => a(c)?.exportNote?.(), disabled: () => a(ctx)?.exportBlocked?.() ?? null });
   }
   const EDIT: [string, EditAction, string][] = [
     ['edit.undo', 'undo', 'cmd.edit.undo'], ['edit.redo', 'redo', 'cmd.edit.redo'], ['edit.bold', 'bold', 'cmd.edit.bold'],

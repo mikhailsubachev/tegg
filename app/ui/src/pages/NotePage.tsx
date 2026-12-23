@@ -179,6 +179,8 @@ export type NotePageApi = {
    *  through edits, clamped; the focus in the body) and then the scroll, now and on the next frame. Source view: the
    *  scroll only. */
   restorePlace: (scrollTop: number, caret: Caret | null) => void;
+  /** Slice EX-1 (FR-EXP-01 AC-3): saves first; the note's path, or null when it isn't saved (its own message shows). */
+  exportSource: () => Promise<string | null>;
   /** 6A (FR-HIS-01 AC-3): why there is nothing to trash, or null. */
   trashBlocked: () => string | null;
   /** 6A (FR-HIS-01 AC-2): re-reads the file after a refused trash. */
@@ -729,6 +731,12 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
       if (!base) return null;
       const stem = path.split('/').pop()!.replace(/\.md$/i, '');
       return { path, base, title: live.current.daily?.date ?? (titleRef.current.trim() || stem) };
+    },
+    exportSource: async () => {
+      if (live.current.daily?.virtual || live.current.draft) return null;
+      await flush();
+      const s = saver.current;
+      return s?.pending || s?.isBlocked() || live.current.merge || live.current.deleted || embeds.pending() ? null : live.current.path;
     },
     trashBlocked: () => (live.current.daily?.virtual || live.current.draft ? t('trash.nothing') : null),
     caret: () => {
@@ -1955,6 +1963,7 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
         {!isPhone() && <div className="note-type-row">
           <TypeChip dates={datesNow.current} apiRef={chipApi} type={chipType} typeKey={chipKey} types={types} readOnly={!editable || showSource || moving}
             pin={{ request: daily?.virtual || draft ? 'unsaved' : { kind: 'object', path: path.normalize('NFC') }, label: title || (daily?.date ?? path.split('/').pop()!.replace(/\.md$/, '')) }}
+            canExport={!phone && !path.startsWith('.trash/') && (daily?.virtual || draft ? 'unsaved' : true)}
             onChange={(key) => { void changeType(key); }} onOpenType={onType} />
           {moveError && <span className="warning-text" role="alert">{moveError}</span>}
           {mapping && (
