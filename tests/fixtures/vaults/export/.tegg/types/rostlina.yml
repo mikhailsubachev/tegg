@@ -1,0 +1,22 @@
+# Tegg type definition (FR-TYP-01, FR-STO-06, D-90). Edit it in Tegg's type settings.
+version: 1
+name: Rostlina
+plural: Rostliny
+system: false
+folder: Rostliny
+icon: leaf
+color: green
+review: false
+preview: [světlo]
+removed: [aliases, source]
+attributes:
+  - key: světlo
+    name: Světlo
+    type: select
+    options:
+      - { label: Slunce, color: yellow }
+      - { label: Polostín, color: orange }
+      - { label: Stín, color: blue }
+  - key: výška
+    name: Výška
+    type: number

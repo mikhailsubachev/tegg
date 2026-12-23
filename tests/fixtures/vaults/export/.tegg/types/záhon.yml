@@ -1,0 +1,22 @@
+# Tegg type definition (FR-TYP-01, FR-STO-06, D-90). Edit it in Tegg's type settings.
+version: 1
+name: Záhon
+plural: Záhony
+system: false
+folder: Záhony
+icon: square
+color: teal
+review: false
+preview: [světlo]
+removed: [aliases, source]
+attributes:
+  - key: světlo
+    name: Světlo
+    type: select
+    options:
+      - { label: Slunce, color: yellow }
+      - { label: Polostín, color: orange }
+      - { label: Stín, color: blue }
+  - key: plocha
+    name: Plocha
+    type: number

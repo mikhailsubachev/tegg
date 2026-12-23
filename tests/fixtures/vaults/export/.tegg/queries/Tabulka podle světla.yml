@@ -1,0 +1,13 @@
+# Tegg saved query (FR-QRY-06). Edit it in Tegg: Queries › Tabulka podle světla.
+version: 1
+title: Tabulka podle světla
+types: [záhon]
+match: all
+filters: []
+sort: { by: title, order: asc }
+limit: 50
+view: table
+group_by: světlo
+columns: [plocha]
+created: 2026-12-01T09:00:00+01:00
+modified: 2026-12-01T09:00:00+01:00

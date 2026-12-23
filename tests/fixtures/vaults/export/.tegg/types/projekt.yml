@@ -1,0 +1,43 @@
+# Tegg type definition (FR-TYP-01, FR-STO-06, D-90). Edit it in Tegg's type settings.
+version: 1
+name: Projekt
+plural: Projekty
+system: false
+folder: Projekty
+icon: folder
+color: orange
+review: false
+preview: [stav]
+removed: [aliases, source]
+attributes:
+  - key: stav
+    name: Stav
+    type: select
+    options:
+      - { label: Aktivní, color: green }
+      - { label: Hotovo, color: gray }
+  - key: začátek
+    name: Začátek
+    type: date
+  - key: povoleno
+    name: Stavební povolení
+    type: checkbox
+  - key: nájem
+    name: Pronájem strojů
+    type: checkbox
+  - key: vedoucí
+    name: Vedoucí
+    type: relation
+    to: [osoba]
+  - key: řemesla
+    name: Řemesla
+    type: multi-select
+    options:
+      - { label: Tesař, color: orange }
+      - { label: Natěrač, color: blue }
+  - key: dny
+    name: Počet dnů
+    type: number
+  - key: poznámka
+    name: Poznámka
+    type: text

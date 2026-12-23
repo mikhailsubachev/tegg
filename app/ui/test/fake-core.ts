@@ -22,6 +22,7 @@ import { handle as handleQueries } from './fake-queries';
 import { handle as handleTaskViews } from './fake-taskviews';
 import { handle as handleRelated, type RelatedDto } from './fake-related';
 import { fakeImportMain, handleImport, type FakeImportHandle, type FakeImportOptions } from './fake-import';
+import { fakeExportMain, type FakeExportOptions } from './fake-export';
 
 /** `bin` (6A, ms6-trash-media §9.2): binary vault files (images, PDFs), vault path → base64. */
 export type FakeVault = { name: string; files: Record<string, string>; bin?: Record<string, string> };
@@ -301,6 +302,9 @@ export type FakeOptions = {
   // ---------------------------------------------------------------- slice I2 (v1-import-window §7.2)
   /** The Import window's canned sources, plans and answers (fake-import.ts). */
   import?: FakeImportOptions;
+  // ---------------------------------------------------------------- slice EX-1 (v1-export §7)
+  /** The save dialog's answers, failures, and the print page's note (fake-export.ts). */
+  export?: FakeExportOptions;
   // ---------------------------------------------------------------- slice Q2-T (v1-views §31.1)
   /** D-1913: the core runs the default task views' migration (R202, §25.2) on the launch vault before the first command
    *  answers, and in `vault_open` / `vault_create`. Off by default, as in the app under `TEGG_TEST=1`. */
@@ -449,6 +453,8 @@ export async function installFakeCore(page: Page, vault: FakeVault | null, opts:
   await page.exposeFunction('__teggImport', (op: string, a: unknown) => handleImport(op, a)).catch(() => {});
   await page.addInitScript(fakeMain, { vault, opts: { ...opts, prelude: undefined, files: undefined, import: undefined }, outside, empty: newVaultFiles(), starter: STARTER });
   await page.addInitScript(fakeImportMain, { opts: opts.import ?? {}, empty: newVaultFiles() });
+  // Slice EX-1 (v1-export §7): the export commands (fake-export.ts).
+  await page.addInitScript(fakeExportMain, { opts: opts.export ?? {} });
   if (opts.prelude) {
     const prelude = opts.prelude;
     // The prelude is a module of its own, imported first by the page entry: pasted into the entry it would share a
