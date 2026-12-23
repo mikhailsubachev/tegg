@@ -53,7 +53,7 @@ test('fr_cap_08_ac44_no_new_permission', () => {
   assert.deepEqual(uses(`${MAIN}/AndroidManifest.xml`), ['INTERNET', 'MANAGE_EXTERNAL_STORAGE'], 'the app manifest asks for no new permission (INTERNET is its removal)');
   assert.deepEqual(uses('src-tauri/tegg-android/android/src/main/AndroidManifest.xml'), ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'POST_NOTIFICATIONS'], 'the plugin manifest too');
   const caps = readdirSync(resolve(APP, 'src-tauri/capabilities')).sort();
-  assert.deepEqual(caps, ['android.json', 'capture.json', 'default.json'], 'no new capability file');
+  assert.deepEqual(caps, ['android.json', 'capture.json', 'default.json', 'export.json'], 'no new capability file'); // export.json: slice EX-1, the Mac
   const perms = (JSON.parse(read('src-tauri/capabilities/android.json')) as { permissions: unknown[] }).permissions;
   assert.ok(perms.every((p) => typeof p === 'string' && (p === 'core:default' || /^allow-[a-z-]+$/.test(p))), 'no plugin permission: only app commands and core:default');
   const added = ['allow-capture-context', 'allow-capture-create', 'allow-capture-links', 'allow-share-current', 'allow-share-draft-set', 'allow-share-discard', 'allow-share-done'];
