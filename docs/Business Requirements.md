@@ -54,7 +54,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.509  | 2026-12-21 | Two QA checks so fewer tests need fixing: a lint of added test lines and a review of red tests before the build → D-3497 |
 | v1.510  | 2026-12-22 | Two more QA checks: changed WebKit tests run three times in the push gate, and the names real-app tests look for must exist in the app → D-3498 |
 | v1.511  | 2026-12-23 | The `l6-names` check reads a template filled with another template (one level) → D-3499 |
-| v1.512  | 2026-12-22 | Owner request: export a note to Markdown, plain text and PDF (slice EX-1, plan `docs/plans/ex-1-single-note-export-plan.md`, criteria `docs/acceptance/export.md`, boards `Export`, `MobileExport`). Plain text becomes a format of FR-EXP-02 → D-3510; AP-2754…AP-2764 accepted → D-3511…D-3521 (D-3512 amends FR-EXP-03 and FR-MMP-05); CP-1…CP-3 accepted → D-3522…D-3524 |
+| v1.512  | 2026-12-22 | Owner request: export a note to Markdown, plain text and PDF (slice EX-1, plan `docs/archive/plans/ex-1-single-note-export-plan.md`, criteria `docs/acceptance/export.md`, boards `Export`, `MobileExport`). Plain text becomes a format of FR-EXP-02 → D-3510; AP-2754…AP-2764 accepted → D-3511…D-3521 (D-3512 amends FR-EXP-03 and FR-MMP-05); CP-1…CP-3 accepted → D-3522…D-3524 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
