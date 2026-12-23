@@ -360,7 +360,6 @@ fn template_head(text: &str) -> Option<String> {
     None
 }
 
-#[cfg(desktop)]
 #[tauri::command]
 pub(crate) async fn capture_context(state: State<'_, AppState>) -> Result<CaptureContextDto, IpcError> {
     let vault = vault_token(&state);
@@ -394,9 +393,24 @@ pub(crate) async fn capture_context(state: State<'_, AppState>) -> Result<Captur
     Ok(CaptureContextDto { vault, types, default_type, tags })
 }
 
-#[cfg(desktop)]
+/// `share` (Android only, android-share §5.3): saves that pending share with these values; `media` is then ignored.
 #[tauri::command]
-pub(crate) async fn capture_create(state: State<'_, AppState>, vault: String, r#type: String, title: String, text: String, media: Option<Vec<String>>) -> Result<CapturedDto, IpcError> {
+#[allow(clippy::too_many_arguments)]
+pub(crate) async fn capture_create(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    vault: String,
+    r#type: String,
+    title: String,
+    text: String,
+    media: Option<Vec<String>>,
+    share: Option<ShareSaveDto>,
+) -> Result<CapturedDto, IpcError> {
+    #[cfg(desktop)]
+    if share.is_some() {
+        let _ = &app;
+        return Err(err("Unsupported", "sharing is on Android only"));
+    }
     let Some(current) = vault_token(&state) else { return Err(err("NoVault", "no vault is open")) };
     if current.id != vault {
         return Err(err("VaultChanged", "the vault isn't open any more"));
@@ -406,6 +420,10 @@ pub(crate) async fn capture_create(state: State<'_, AppState>, vault: String, r#
     static FAILED_ONCE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if test_var("TEGG_TEST_FAIL_CAPTURE").as_deref() == Some("io") && !FAILED_ONCE.swap(true, Ordering::SeqCst) {
         return Err(err("Io", "test: the capture write failed"));
+    }
+    #[cfg(mobile)]
+    if let Some(share) = share {
+        return crate::shellshare::save(app, core, r#type, title, text, share).await;
     }
     // ms6-trash-media §5 (D-624): the staged files first (pairs, create-exclusive), then the note embedding them. An
     // empty title is a capture without one: its media get `Capture <date> <n>` titles, the note `Untitled`.
@@ -962,7 +980,6 @@ mod macos {
 
 /// `capture_links` (slice SM-2, standard-markdown-writing §4): where the `[[links]]` of a capture being saved lead, so
 /// the capture window writes them in the standard form (D-82: the bytes come from `@tegg/doc`).
-#[cfg(desktop)]
 #[tauri::command]
 pub(crate) async fn capture_links(state: State<'_, AppState>, from: String, targets: Vec<String>) -> Result<Vec<CaptureLinkDto>, IpcError> {
     let core = core(&state)?;

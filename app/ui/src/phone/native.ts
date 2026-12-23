@@ -5,7 +5,7 @@ import type { InsetsDto } from '../ipc/types';
 
 export type NativeState = { insets: InsetsDto; keyboard: boolean; systemDark: boolean | null; fontScale: number };
 
-type Bridge = { state: NativeState; receive(kind: string, p: Partial<NativeState>): void; back(): boolean };
+type Bridge = { state: NativeState; receive(kind: string, p: Partial<NativeState>): void; back(): boolean; shares?: boolean };
 
 const DEFAULTS: NativeState = { insets: { top: 0, bottom: 0, left: 0, right: 0 }, keyboard: false, systemDark: null, fontScale: 1 };
 
@@ -29,7 +29,26 @@ function bridge(): Bridge | undefined {
       back: () => false,
     };
   }
-  return w.__TEGG_NATIVE__;
+  const b = w.__TEGG_NATIVE__;
+  // Slice SH (android-share §6): the push of a new share. The init script's bridge knows 'window' only.
+  if (!b.shares) {
+    const receive = b.receive;
+    b.receive = function (this: Bridge, kind, p) {
+      if (kind === 'share') window.dispatchEvent(new CustomEvent('tegg:share'));
+      else receive.call(this, kind, p);
+    };
+    b.shares = true;
+  }
+  return b;
+}
+
+/** Slice SH: a share may have arrived (the push carries nothing: ask `share_current`). */
+export function onShare(f: () => void): () => void {
+  const w = win();
+  if (!w) return () => undefined;
+  bridge();
+  w.addEventListener('tegg:share', f);
+  return () => w.removeEventListener('tegg:share', f);
 }
 
 export function nativeState(): NativeState {

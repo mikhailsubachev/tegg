@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-share-discard"
+description = "Enables the share_discard command without any pre-configured scope."
+commands.allow = ["share_discard"]
+
+[[permission]]
+identifier = "deny-share-discard"
+description = "Denies the share_discard command without any pre-configured scope."
+commands.deny = ["share_discard"]

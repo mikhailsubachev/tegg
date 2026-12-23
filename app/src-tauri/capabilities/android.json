@@ -64,6 +64,9 @@
     "allow-editor-close",
     "allow-task-list",
     "allow-daily-tasks",
+    "allow-capture-context",
+    "allow-capture-create",
+    "allow-capture-links",
     "allow-vault-settings",
     "allow-vault-settings-patch",
     "allow-inbox-list",
@@ -114,6 +117,10 @@
     "allow-sync-fetch",
     "allow-sync-remove-vault",
     "allow-sync-conflict-keep",
-    "allow-sync-held"
+    "allow-sync-held",
+    "allow-share-current",
+    "allow-share-draft-set",
+    "allow-share-discard",
+    "allow-share-done"
   ]
 }

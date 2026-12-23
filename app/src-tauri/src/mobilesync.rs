@@ -43,6 +43,7 @@ const FLUSH_WAIT: Duration = Duration::from_millis(1000);
 const WRITE_COMMANDS: &[&str] = &[
     "note_write", "note_create", "note_create_exact", "note_trash", "note_discard", "note_rename", "vault_create", "vault_settings_patch", "link_create",
     "daily_create", "object_trash", "trash_restore", "trash_delete", "trash_empty", "media_add", "media_add_paths", "capture_create",
+    "share_discard",
     "capture_media_add", "pins_apply", "query_apply", "query_revert", "query_create", "query_duplicate", "query_rename", "query_trash",
     "query_restore", "task_views_restore", "type_create", "type_patch", "type_delete", "starter_add", "tag_rename", "tag_delete", "merge_start",
     "type_move", "tidy_now", "value_remove_start", "review_switch_start", "type_delete_start", "inbox_bulk", "backup_restore", "job_undo", "job_redo", "job_confirm",
@@ -639,6 +640,15 @@ pub(crate) fn on_invoke(invoke: &tauri::ipc::Invoke<Wry>) {
         }
     }
     w.send(Msg::Trigger(Trigger::Wrote, "wrote"));
+}
+
+/// `Wrote` after a write has finished (android-share §5.3, CP-SH12): `on_invoke`'s trigger can run before the files of a
+/// shared capture exist.
+pub(crate) fn wrote(app: &AppHandle) {
+    let Some(sh) = app.try_state::<SyncShell>() else { return };
+    if let Some(w) = sh.worker() {
+        w.send(Msg::Trigger(Trigger::Wrote, "wrote"));
+    }
 }
 
 // ---------------------------------------------------------------- private vaults (§10.4)

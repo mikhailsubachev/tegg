@@ -242,7 +242,7 @@ pub fn is_generic_name(stem: &str) -> bool {
 }
 
 /// The name's extension when it has one (short, alphanumeric).
-fn split_ext(name: &str) -> (&str, Option<&str>) {
+pub(crate) fn split_ext(name: &str) -> (&str, Option<&str>) {
     match name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() && ext.len() <= 5 && ext.chars().all(|c| c.is_ascii_alphanumeric()) => (stem, Some(ext)),
         _ => (name, None),

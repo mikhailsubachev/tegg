@@ -183,7 +183,11 @@ All writes are temp file then rename. An entry whose `share.json` doesn't parse 
 
 `mobilesync.rs` adds `share_discard` to its list.
 
-### 5.3 Commands and DTOs (ts-rs, camelCase)
+### 5.3 Commands and DTOs (serde, camelCase)
+
+As built: the share DTOs are serde only, as the sync DTOs are, and `app/ui/src/ipc/share.ts` declares their TypeScript
+forms by hand; `ipc/types.ts` does not change. Beside each entry's `share.json` the core keeps `files.json`: what each
+copy is, decided from its bytes, and a refusal that outlives the deleted copy (`share.json` is never rewritten).
 
 ```ts
 type ShareRefusal = 'unsupported' | 'tooLarge' | 'unreadable';

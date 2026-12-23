@@ -116,7 +116,7 @@ fn current(app: &AppHandle) -> StartStateDto {
 }
 
 /// The app's private files folder (`Context.getFilesDir()`).
-pub(crate) fn files_dir(app: &AppHandle) -> PathBuf {
+pub(crate) fn files_dir<R: tauri::Runtime>(app: &AppHandle<R>) -> PathBuf {
     app.state::<Mobile>().files_dir.clone()
 }
 

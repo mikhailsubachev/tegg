@@ -7,7 +7,7 @@
 use serde_json::Value;
 use tegg_format::type_key;
 
-use crate::{Core, CoreError};
+use crate::{Core, CoreError, TypeInfo};
 
 /// System types a capture never creates (R55, D-541).
 pub const NOT_CAPTURABLE: [&str; 4] = ["daily-note", "tag", "image", "pdf"];
@@ -15,6 +15,12 @@ pub const NOT_CAPTURABLE: [&str; 4] = ["daily-note", "tag", "image", "pdf"];
 impl Core {
     /// Returns the vault path written (NFC).
     pub fn capture_create(&self, type_key_: &str, title: &str, bytes: &[u8]) -> Result<String, CoreError> {
+        let (key, _) = self.capture_check(type_key_, bytes)?;
+        self.create_object(&key, title, bytes)
+    }
+
+    /// `capture_create`'s checks, shared with `share_save` (android-share §7.2): the type's key and definition.
+    pub(crate) fn capture_check(&self, type_key_: &str, bytes: &[u8]) -> Result<(String, TypeInfo), CoreError> {
         let key = type_key(type_key_);
         // An invalid type file has no folder rule to trust (FR-TYP-14); the capture window never offers it.
         let ty = match self.type_get(&key) {
@@ -34,6 +40,6 @@ impl Core {
         if !(typed && review_ok && created) {
             return Err(CoreError::NotACapture);
         }
-        self.create_object(&key, title, bytes)
+        Ok((key, ty))
     }
 }
