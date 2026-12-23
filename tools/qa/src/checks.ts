@@ -436,7 +436,8 @@ function readRedCache(file: string): Record<string, unknown> {
 const checkoutRedCache = (root: string) => path.join(root, '.verify', 'red-first-cache.json');
 
 function redFingerprint(cfg: Config): string {
-  return createHash('sha256').update(JSON.stringify(cfg.acRunners.map((r) => ({ dir: r.dir, match: r.match.source, run: r.run, ...(r.batch ? { batch: true } : {}) })))).digest('hex');
+  const runners = cfg.acRunners.map((r) => ({ dir: r.dir, match: r.match.source, run: r.run, ...(r.batch ? { batch: true } : {}) }));
+  return createHash('sha256').update(JSON.stringify({ runners, patterns: cfg.acTestPatterns.map((p) => p.source) })).digest('hex');
 }
 
 /** Records a commit whose check-red passed, for every checkout of the repository (CONTRACT §5.2.1, D-3586). */
