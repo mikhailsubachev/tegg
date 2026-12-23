@@ -96,7 +96,9 @@ async function added(core: PhoneHandle, before: Awaited<ReturnType<typeof fileSt
 async function savedNote(page: Page, core: PhoneHandle, folder: string): Promise<{ path: string; text: string; added: string[] }> {
   const before = await fileStateOf(core);
   await tapSave(page);
-  const got = await eventually(() => added(core, before), (a) => a.some((p) => p.startsWith(`${folder}/`)), 5000);
+  await eventually(() => added(core, before), (a) => a.some((p) => p.startsWith(`${folder}/`)), 5000);
+  // The note is written last, so a look taken after it is complete; the one above can read the attachments before them.
+  const got = await added(core, before);
   const notes = got.filter((p) => p.startsWith(`${folder}/`));
   assert.equal(notes.length, 1, `one new note in ${folder}: ${got}`);
   const text = (await core.files())[notes[0]] ?? '';
