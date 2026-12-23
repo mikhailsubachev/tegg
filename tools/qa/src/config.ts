@@ -14,7 +14,8 @@ export type Gate = (typeof GATES)[number];
  *  `testFiles`: the step's independent test files, for partial runs (§3.2.5, D-1834).
  *  `changedTests`: the push gate gives the step the test files the range changed (§3.2.6, D-3498). */
 export type Step = { id: string; dir: string; run: string; level: Gate; changedOnly: boolean; cargoCache: boolean; lane: string; inputs?: string[]; timeout?: number; testFiles?: RegExp; changedTests: boolean };
-export type AcRunner = { dir: string; match: RegExp; run: string };
+/** `batch`: check-red gives the runner all its files in one run (CONTRACT §5.2, D-3586). */
+export type AcRunner = { dir: string; match: RegExp; run: string; batch: boolean };
 export type Config = {
   steps: Step[];
   acTestPatterns: RegExp[];
@@ -83,7 +84,8 @@ export function loadConfig(root: string): Config {
   const acTestPatterns = (raw.acTestPatterns ?? DEFAULT_AC_TEST_PATTERNS).map((p: unknown, i: number) => regex(p, `acTestPatterns[${i}]`));
   const acRunners: AcRunner[] = (raw.acRunners ?? []).map((r: any, i: number) => {
     if (typeof r?.run !== 'string') throw new UsageError(`qa.config.json: acRunners[${i}] needs "run"`);
-    return { dir: r.dir ?? '.', match: regex(r.match, `acRunners[${i}].match`), run: r.run };
+    if (r.batch !== undefined && typeof r.batch !== 'boolean') throw new UsageError(`qa.config.json: acRunners[${i}]: batch must be true or false`);
+    return { dir: r.dir ?? '.', match: regex(r.match, `acRunners[${i}].match`), run: r.run, batch: r.batch === true };
   });
   const realAppTests = raw.realAppTests ?? [];
   if (!Array.isArray(realAppTests) || realAppTests.some((p: unknown) => typeof p !== 'string')) throw new UsageError('qa.config.json: realAppTests must be an array of strings');

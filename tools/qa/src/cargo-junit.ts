@@ -128,9 +128,10 @@ export function planBatches(files: string[], serial: Set<string>, threads: numbe
 }
 
 /** Cargo runs the selected binaries one after another: the i-th `running <n> tests` block on stdout belongs to the
- *  i-th `Running tests/<stem>.rs` line on stderr. */
+ *  i-th `Running tests/<stem>.rs` line on stderr. Text a binary printed without a line break may stand before that
+ *  line's text (D-3586: the zip crate's "ZipWriter drop failed: …"), so the line's start isn't required, its end is. */
 export function splitLibtestOutput(stdout: string, stderr: string): Split {
-  const stems = [...stderr.matchAll(/^\s*Running tests\/([^/\s]+)\.rs \(/gm)].map((m) => m[1]);
+  const stems = [...stderr.matchAll(/\bRunning tests\/([^/\s]+)\.rs \(.+\)$/gm)].map((m) => m[1]);
   const blocks = stdout.split(/^(?=running \d+ tests?$)/m).filter((b) => /^running \d+ tests?$/m.test(b));
   return { stems, blocks };
 }

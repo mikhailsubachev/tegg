@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.512, for review                                            |
+| **Document status** | Draft v1.544, for review                                            |
 | **Date**            | 2026-12-23                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -55,6 +55,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.510  | 2026-12-22 | Two more QA checks: changed WebKit tests run three times in the push gate, and the names real-app tests look for must exist in the app → D-3498 |
 | v1.511  | 2026-12-23 | The `l6-names` check reads a template filled with another template (one level) → D-3499 |
 | v1.512  | 2026-12-22 | Owner request: export a note to Markdown, plain text and PDF (slice EX-1, plan `docs/archive/plans/ex-1-single-note-export-plan.md`, criteria `docs/acceptance/export.md`, boards `Export`, `MobileExport`). Plain text becomes a format of FR-EXP-02 → D-3510; AP-2754…AP-2764 accepted → D-3511…D-3521 (D-3512 amends FR-EXP-03 and FR-MMP-05); CP-1…CP-3 accepted → D-3522…D-3524 |
+| v1.544  | 2026-12-23 | Owner request: the check that new tests fail first is faster, and the Rust AC runner no longer runs `tegg-core` twice → D-3586 (v1.513…v1.543 and D-3540…D-3585 are used by a branch in progress) |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -410,6 +411,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3522 | Exporting an Image or PDF object itself (CP-1; owner, 2026-12-22: "accept all three recommendations"; slice EX-1, `docs/contracts/v1-export.md`) | Its file comes first in the export, before the note's own text, as if the note showed it: in the zip for Markdown, `[Image: …]` or `[PDF: …]` in plain text, the picture or the PDF's file name in PDF. |
 | D-3523 | `Other properties` in an export (CP-2; owner, 2026-12-22: "accept all three recommendations"; slice EX-1, `docs/contracts/v1-export.md`) | Hidden properties and keys the type doesn't know are left out of plain text and PDF. Markdown with properties keeps the whole header. |
 | D-3524 | Tags in an export (CP-3; owner, 2026-12-22: "accept all three recommendations"; slice EX-1, `docs/contracts/v1-export.md`) | With `Include properties` on, plain text and PDF have a line `Tags: a, b` first. The note's own Created and Modified are left out. |
+| D-3586 | A faster check that new tests fail first (owner, 2026-12-23: "Build 2–4, measure 1"; the lock rule D-1330 is "measured, not changed") | `check-red` took 8–13 minutes per slice and the merge gate repeated it. (1) A passing `./verify check-red` is recorded for all worktrees, so the gate doesn't run that commit's new tests again. (2) It runs without retries (every new test is meant to fail, and each ran twice), with the gates' Cargo cache and stable worktree path instead of a build from nothing, and with a runner's files in one run when the runner declares `batch` (WebKit: the app is built once, not once per file). Each file is still judged on its own. (3) `cargo-junit.ts` recognises cargo's `Running tests/…` line also after text without a line break; since slice EX-1 one such text made all `tegg-core` AC files run twice. No check is removed. Refines D-343, D-610 and TS-I1 (TS-I AC-2, AC-4, AC-8…AC-11; `tools/qa/CONTRACT.md` §3.2.1, §5.2) |
 
 ---
 
