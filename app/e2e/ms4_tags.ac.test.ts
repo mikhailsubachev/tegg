@@ -16,7 +16,7 @@ import { join, relative } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import {
   FX, appiumDown, changedPaths, end, hotkey, marks, need, needInGroup, needMenuItem, palette, paste, press, read, ready, session, shown, sleep, support, testEnv, tmp, tree, typeAscii,
-  waitFile, type Driver, type Env,
+  waitFile, waitFor, type Driver, type Env,
 } from './helpers/capture.ts';
 
 after(appiumDown);
@@ -230,13 +230,19 @@ test('fr_his_04_ac8_restore_from_settings_backups', { timeout: 300_000 }, async 
     palette('Go to Settings: Backups');
     await (await need(d, 'Restore "Rename #Účty to #Výdaje"…', 5000)).click();
     assert.ok(await shown(d, 'Restore this backup?', 2000), 'the dialog');
+    // The zips are in backups/<vault key>/ (tegg-jobs engine).
+    const zipCount = () => readdirSync(join(c.sup, 'backups'), { recursive: true }).filter((p) => String(p).endsWith('.zip')).length;
+    const zips = zipCount();
     await (await need(d, 'Restore')).click();
     assert.ok(await waitFile(join(c.vault, P.fUcty), (x) => x !== null, 10_000), 'Tags/Účty.md is back');
     await sleep(500);
     const after = tree(c.vault);
     assert.deepEqual(files(original, after).filter((p) => !(original as any)[p] || (after as any)[p] === undefined || (original as any)[p].sha !== (after as any)[p].sha), [], 'every file has its pre-job bytes (sha256)');
     assert.ok(!existsSync(join(c.vault, 'Tags/Výdaje.md')), 'no Tags/Výdaje.md');
-    assert.ok(await shown(d, 'Before restoring', 3000) || readdirSync(join(c.sup, 'backups')).length > 0, 'the pre-restore zip is listed');
+    assert.ok(zipCount() > zips, 'the restore wrote a zip of the current state first');
+    // AC-8: the new zip is listed as `Before restoring <date-time>` (backups.label.restore); the label goes on with the time.
+    const listed = '-ios predicate string:label BEGINSWITH "Before restoring " OR (elementType == 48 AND value BEGINSWITH "Before restoring ")';
+    assert.ok(await waitFor(async () => (await d.$$(listed).catch(() => [] as any[])).length > 0, 3000), 'the pre-restore zip is listed');
   } finally { await cleanup(c); }
 });
 

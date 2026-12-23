@@ -1,6 +1,6 @@
 # Slice EX-1: export one note on the Mac
 
-Status: **approved by the owner** (2026-12-22: "Accept all"): AP-2754…AP-2764 → D-3511…D-3521, in order; `.txt` is a format, D-3510 (BRD v1.511).
+Status: **approved by the owner** (2026-12-22: "Accept all"): AP-2754…AP-2764 → D-3511…D-3521, in order; `.txt` is a format, D-3510 (BRD v1.512).
 Requested by the owner 2026-12-22: "I want to be able to export notes to .md, .txt and pdf".
 Requirements: FR-EXP-01 (single note), FR-EXP-02 (Markdown, TXT, PDF), FR-EXP-03, FR-EXP-04, FR-EXP-05. ACs: `docs/acceptance/export.md`.
 Boards (2026-12-22, approved with the plan), page `Export`: `Export`, `ExportDark` (Mac), `MobileExport`, `MobileExportDark` (phone).

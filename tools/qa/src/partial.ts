@@ -38,7 +38,8 @@ export function saveStepRuns(root: string, runs: StepRuns): void {
 
 /** Undefined for a step that can't run partially (no `testFiles` or no `inputs`). */
 export function stepFingerprint(step: Step): string | undefined {
-  if (step.testFiles === undefined || step.inputs === undefined) return undefined;
+  // A step with `changedTests` gets no partial runs and no record (CONTRACT §3.2.6, D-3498).
+  if (step.testFiles === undefined || step.inputs === undefined || step.changedTests) return undefined;
   const material = { v: STEP_RUNS_VERSION, id: step.id, dir: step.dir, run: step.run, cargoCache: step.cargoCache, testFiles: step.testFiles.source, inputs: step.inputs };
   return createHash('sha256').update(JSON.stringify(material)).digest('hex');
 }
@@ -95,4 +96,24 @@ export function pendingAfter(ranFiles: string[], reports: string[]): string[] | 
     const own = [...state].filter(([cls]) => cls !== '' && (f === cls || f.endsWith(`/${cls}`)));
     return own.length === 0 || own.some(([, ok]) => !ok);
   });
+}
+
+/**
+ * The test files the range changed (CONTRACT §3.2.6, D-3498): added or modified between `base` and `sha` and, when
+ * there is a `mainBase`, between it and `sha` too (so a merge of main into a pushed branch doesn't bring main's
+ * files), matching the step's `testFiles` and in `sha`'s tree, sorted. No base (an empty range): none.
+ */
+export function changedTestFiles(root: string, base: string | undefined, mainBase: string | undefined, sha: string, step: Step): string[] {
+  if (base === undefined || !step.testFiles) return [];
+  const changed = (from: string): Set<string> | undefined => {
+    const r = gitTry(root, ['diff', '--name-status', '--no-renames', '-z', from, sha]);
+    if (r.status !== 0) return undefined;
+    return new Set(parseNameStatusZ(r.stdout).filter((c) => c.status === 'A' || c.status === 'M').map((c) => c.path));
+  };
+  const inRange = changed(base);
+  if (!inRange) return [];
+  const onBranch = mainBase === undefined ? inRange : changed(mainBase);
+  if (!onBranch) return [];
+  const present = new Set(testFilesAt(root, sha, step));
+  return [...inRange].filter((f) => onBranch.has(f) && present.has(f)).sort();
 }
