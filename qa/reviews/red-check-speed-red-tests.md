@@ -2,7 +2,7 @@
 
 D-3586, 2026-12-23. Reviewer: `test-reviewer` agent (read-only, without the implementation).
 Tests: `tools/qa/test/red-check-speed.ac.test.ts`, `tools/qa/test/red-check-guards.test.ts`, `tools/qa/test/red-check-helpers.ts`, `app/test/playwright_retries.ac.test.ts`, `app/test/regress/playwright_retries_guard.test.ts`, one changed test in `tools/qa/test/red-first-cache.ac.test.ts`
-Verdict: fix first (all findings were given to the test author before the red commit)
+Verdict: fix first. Outcome: all six [fix] findings were fixed before the red commit f2d97f00. Of the questions, the message text is no longer checked (exit code 2 only), and tests were added for the checkout's own record, a malformed shared file and a non-assertion error in a batch; the skipped testcase was added after the QA review.
 
 ## Findings
 - [fix] `ts_i_ac8_only_batch_true_changes_the_fingerprint`: with the node runner, whose reports name no file, a batch run is followed by a run per file, so the count is not fixed by the contract; use the fake runner (AC-8, facts).

@@ -1,12 +1,13 @@
 // TS-I AC-8, AC-9, AC-10 (D-3586): what must stay as it was when check-red got faster. These passed before the change,
-// so they can't be in red-check-speed.ac.test.ts (red-first needs every testcase red).
+// so they can't be in red-check-speed.ac.test.ts (red-first needs every testcase red). One exception, from the QA review:
+// ts_i_ac8_changed_ac_test_patterns_after_check_red_run_again was red before its fix.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { commitAll, configJson, countLines, readText, sharedDir, sq, tmpDir, writeFiles } from './helpers.ts';
 import {
-  GREEN_TEST, RED_TEST, checkRed, counterFile, countingRunner, fakeRunner, nodeRunnerAfter, push, redRepo, stableBase,
+  GREEN_TEST, RED_TEST, checkRed, counterFile, countingRunner, fakeRunner, nodeRunnerAfter, push, pushBlames, redRepo, stableBase,
 } from './red-check-helpers.ts';
 
 test('ts_i_ac8_failing_check_red_is_not_recorded', (t) => {
@@ -29,6 +30,27 @@ test('ts_i_ac8_changed_ac_runners_after_check_red_run_again', (t) => {
   assert.equal(countLines(counter), 2, 'a record made with another configuration does not count');
 });
 
+// Not a guard: red before its fix (QA review of D-3586), when the fingerprint covered only `acRunners`.
+test('ts_i_ac8_changed_ac_test_patterns_after_check_red_run_again', (t) => {
+  const { runner, calls } = fakeRunner(t, 'plain', { dir: 'pkg' });
+  const { repo, sha } = redRepo(t, [runner], {
+    'pkg/test/a.ac.test.ts': '// red fr_abc_01_AC1_název\n', 'pkg/test/b.ac.test.ts': '// red fr_abc_02_AC1_úkol\n',
+  });
+  const setPattern = (pattern: string) => {
+    writeFiles(repo, { 'qa.config.json': configJson({ steps: [], acTestPatterns: [pattern], acRunners: [runner] }) });
+    commitAll(repo, `acTestPatterns: ${pattern}`);
+  };
+  setPattern('^pkg/test/a\\.ac\\.test\\.ts$');
+  checkRed(repo, sha, 0, 'check-red while only a is an AC test file');
+  assert.deepEqual(calls(), [['test/a.ac.test.ts']], 'check-red runs a only');
+  setPattern('^pkg/test/.*\\.ac\\.test\\.ts$');
+  push(repo, 0, 'push after widening acTestPatterns', 'pass');
+  assert.deepEqual(
+    calls(), [['test/a.ac.test.ts'], ['test/a.ac.test.ts'], ['test/b.ac.test.ts']],
+    'the record says nothing about b: the push runs the commit again, both files',
+  );
+});
+
 test('ts_i_ac8_check_red_always_runs_the_tests', (t) => {
   const counter = counterFile(t);
   const { repo, sha } = redRepo(t, [countingRunner(counter)], { 't/new.ac.test.ts': RED_TEST });
@@ -47,6 +69,26 @@ test('ts_i_ac9_runner_without_batch_runs_once_per_file', (t) => {
     checkRed(repo, sha, 0, `check-red with batch ${batch}`);
     assert.deepEqual(calls(), [['test/a.ac.test.ts'], ['test/b.ac.test.ts']], `batch ${batch}: one run per file`);
   }
+});
+
+test('ts_i_ac9_skipped_testcase_in_a_batch_fails_by_name_unless_the_test_also_ran', (t) => {
+  // CONTRACT §5.2 step 4 (D-2471): a skip counts as red only with a red twin of equal name and classname.
+  const [a, b] = ['test/a.ac.test.ts', 'test/b.ac.test.ts'];
+  const red = '// red fr_abc_01_AC1_název\n';
+  const skipped = '// skipped fr_abc_01_AC1_název\n';
+  const batchRepo = (textOfB: string) => {
+    const { runner, calls } = fakeRunner(t, 'plain', { dir: 'pkg', batch: true });
+    return { calls, ...redRepo(t, [runner], { [`pkg/${a}`]: red, [`pkg/${b}`]: textOfB }) };
+  };
+
+  // The red test of the same name in a is no twin: its classname is another file.
+  const alone = batchRepo(`// red fr_abc_02_AC1_úkol\n${skipped}`);
+  pushBlames(alone.repo, [`pkg/${b}`], [a], 'push with a skipped testcase in b');
+  assert.deepEqual(alone.calls(), [[a, b]], 'a skip without a twin: one run');
+
+  const twin = batchRepo(`${skipped}${red}`);
+  push(twin.repo, 0, 'push with a skipped testcase that is red elsewhere in b', 'pass');
+  assert.deepEqual(twin.calls(), [[a, b]], 'a skip with a red twin: one run');
 });
 
 test('ts_i_ac8_malformed_shared_record_does_not_fail_the_gate', (t) => {

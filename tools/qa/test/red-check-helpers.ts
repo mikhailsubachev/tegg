@@ -80,8 +80,8 @@ export function pushBlames(repo: string, failing: string[], red: string[], what:
 
 /**
  * `node fake-runner.mjs <mode> <log> <junit> <file>…`: appends its files as one JSON line to `log` and writes a JUnit
- * report with one testcase per `// red <name>`, `// green <name>` or `// error <name>` (a failure that is no
- * AssertionError) line of each file, `classname` = the file path as given. A mode other than `plain` spoils only the report of a run with several files:
+ * report with one testcase per `// red <name>`, `// green <name>`, `// skipped <name>` or `// error <name>` (a
+ * failure that is no AssertionError) line of each file, `classname` = the file path as given. A mode other than `plain` spoils only the report of a run with several files:
  *   stray: one more testcase whose classname is no file's path; short: every classname is the bare file name, as Playwright writes it;
  *   drop:  no testcase for the last file.
  */
@@ -94,12 +94,13 @@ const BODY = {
   red: '><failure type="AssertionError" message="Úterý">AssertionError: Úterý</failure></testcase>',
   error: '><failure type="TypeError" message="chybí modul">TypeError: chybí modul</failure></testcase>',
   green: '/>',
+  skipped: '><skipped/></testcase>',
 };
 const add = (file, kind, name) => cases.push('<testcase name="' + name + '" classname="' + file + '"' + BODY[kind]);
 files.forEach((file, i) => {
   if (spoil === 'drop' && i === files.length - 1) return;
   const shown = spoil === 'short' ? file.split('/').pop() : file;
-  for (const m of fs.readFileSync(file, 'utf8').matchAll(/^\\/\\/ (red|green|error) (\\S+)$/gm)) add(shown, m[1], m[2]);
+  for (const m of fs.readFileSync(file, 'utf8').matchAll(/^\\/\\/ (red|green|error|skipped) (\\S+)$/gm)) add(shown, m[1], m[2]);
 });
 if (spoil === 'stray') add('elsewhere/other.ac.test.ts', 'red', 'stray');
 fs.writeFileSync(junit, '<?xml version="1.0" encoding="utf-8"?><testsuites><testsuite name="s">' + cases.join('') + '</testsuite></testsuites>');
