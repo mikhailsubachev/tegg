@@ -1,5 +1,5 @@
 # QA review: slice EX-1, export one note on the Mac
-Head: fdd19a7d  Base: 38e6f394  Date: 2026-12-23
+Head: fdd19a7d (now 5e9dc4d8)  Base: 38e6f394  Date: 2026-12-23
 Verdict: not ready. The findings below were fixed afterwards; the owner approved the look of the two PDFs (FR-EXP-05 AC-6) on 2026-12-23. The gate (B1) is `./verify merge` on the merged tree. The real-app export tests passed again after the fixes (15 of 15).
 
 By the `qa-reviewer` agent, by reading; the findings marked "run" were then tried out in the building session.
@@ -16,3 +16,4 @@ By the `qa-reviewer` agent, by reading; the findings marked "run" were then trie
 - **m4 [minor, run]** Tall images after a line of text or in a table cell: the printed pages were right, so nothing was changed.
 - **m5 [minor]** The PDF's images came from the vault that was open, not the note's. Fixed. `bug_ex1_fr_exp_02_the_pages_images_come_from_the_notes_vault`.
 - **m6 [minor]** `Nothing to export yet.`, `Dismiss` and the 20 s of the message weren't in the contract. Fixed (§6.1, §6.2).
+- **G1 [major; found by the push gate]** AR-04 AC-1: `tegg-core` touched files itself. Fixed: the export's code is in `tegg-vault`.

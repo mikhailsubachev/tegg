@@ -1,6 +1,6 @@
 # Red-test review: slice EX-1, export one note on the Mac (D-3510…D-3524)
 Tests: packages/doc/test/export*.ac.test.ts, app/test/export_model.ac.test.ts, crates/tegg-core/tests/ac_export.rs, app/src-tauri/tests/ac_export_acl.rs (part 1); app/webkit/export_*.ac.test.ts, phone_export.ac.test.ts, app/e2e/export.ac.test.ts with their helpers (part 2)
-Verdict: fix first, both parts. All fixes were made before the red commit 2f12abcc.
+Verdict: fix first, both parts. All fixes were made before the red commit 27ca16ce.
 
 Run on 2026-12-22 by two `test-reviewer` agents, by reading only. Filed on 2026-12-23 from the session's record, after the build review found it missing (TS-I8).
 
