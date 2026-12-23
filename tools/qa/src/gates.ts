@@ -12,6 +12,7 @@ import {
   privacyTree,
   provideNodeModules,
   redFirst,
+  cargoCacheDir,
   testLint,
   testLintStaged,
   type CheckResult,
@@ -73,11 +74,6 @@ function log(line: string): void {
 function printCheck(c: CheckResult): void {
   log(`${c.result === 'pass' ? '✓' : '✗'} check ${c.id}`);
   for (const m of c.messages) log(`    ${m}`);
-}
-
-/** The shared Cargo build cache of tree gates (CONTRACT §3.2.1, D-343): machine-local, under .verify/. */
-export function cargoCacheDir(root: string): string {
-  return path.join(root, '.verify', 'cargo-target');
 }
 
 // Probes a TCP port: exit 0 when a listener could bind it on every interface, 1 otherwise.

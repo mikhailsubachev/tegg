@@ -5,11 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { loadConfig, type Config, type Gate } from './config.ts';
-import { AC_TEST_TRAILER_FORMS, acTestChangeProblem, checkRed, unapprovedTestChanges } from './checks.ts';
+import { AC_TEST_TRAILER_FORMS, acTestChangeProblem, cargoCacheDir, checkRed, recordRed, unapprovedTestChanges } from './checks.ts';
 import { acquireGateLock } from './gate-lock.ts';
 import { writeReport } from './coverage.ts';
 import { clearFlaky, flakyLines } from './flaky.ts';
-import { cargoCacheDir, nightlyWarning, runCommitGate, runTreeGate } from './gates.ts';
+import { nightlyWarning, runCommitGate, runTreeGate } from './gates.ts';
 import { UsageError, git, gitTry, parseNameStatusZ, repoRoot, treeOf } from './proc.ts';
 import { hasPassed, lastPass } from './shared.ts';
 
@@ -360,7 +360,9 @@ async function main(argv: string[]): Promise<number> {
       return 0;
     }
     case 'check-red': {
-      const r = checkRed(root, cfg, git(root, ['rev-parse', '--verify', '--quiet', `${args[0]}^{commit}`]).trim());
+      const sha = git(root, ['rev-parse', '--verify', '--quiet', `${args[0]}^{commit}`]).trim();
+      const r = checkRed(root, cfg, sha);
+      if (r.ok) recordRed(root, cfg, sha); // the gate doesn't run them again (D-3586)
       for (const m of r.messages) console.log(`✗ ${m}`);
       console.log(`verify check-red: ${r.ok ? 'PASS (all added AC tests fail by assertion)' : 'FAIL'}`);
       return r.ok ? 0 : 1;
