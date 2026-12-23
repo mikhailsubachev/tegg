@@ -1,0 +1,181 @@
+{
+  "_doc": "Slice SH (docs/acceptance/android-share.md). Synthetic shares in the shapes of spikes/android-share/FINDINGS.md. `intent` is what Android delivers; `files[].from` is relative to tests/fixtures/media/, `name` is the provider's display name. `sheet` is what the sheet starts with. `expected` holds the whole note file: replace {ID} (a ULID) and {NOW} before comparing byte for byte.",
+  "cases": {
+    "text": {
+      "finding": "text share: no link, subject or title",
+      "intent": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "text": "Koupit hlínu a květináč #zahrada\n\nZastavit se v zahradnictví u nádraží.\nVzít s sebou tašku. "
+      },
+      "sheet": {
+        "title": "Koupit hlínu a květináč",
+        "text": "Zastavit se v zahradnictví u nádraží.\nVzít s sebou tašku. \n",
+        "tags": ["zahrada"],
+        "files": []
+      },
+      "expected": {
+        "saveAs": "Quick Note",
+        "path": "Quick Notes/Koupit hlínu a květináč.md",
+        "bytes": "---\nid: {ID}  \ntype: quick-note  \ntitle: Koupit hlínu a květináč  \ntags: [zahrada]  \nreview: unreviewed  \ncreated: {NOW}  \nmodified: {NOW}  \n\n---\nZastavit se v zahradnictví u nádraží.\nVzít s sebou tašku. \n"
+      }
+    },
+    "page": {
+      "finding": "Chrome whole page: the link alone, page title in SUBJECT and TITLE",
+      "intent": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "subject": "Bylinky na malém balkoně",
+        "title": "Bylinky na malém balkoně",
+        "text": "https://zahradnik.example/bylinky-na-balkone"
+      },
+      "sheet": {
+        "title": "Bylinky na malém balkoně",
+        "text": "https://zahradnik.example/bylinky-na-balkone",
+        "tags": [],
+        "files": []
+      },
+      "expected": {
+        "saveAs": "Odkaz",
+        "path": "Odkazy/Bylinky na malém balkoně.md",
+        "bytes": "---\nid: {ID}  \ntype: odkaz  \ntitle: Bylinky na malém balkoně  \nurl: https://zahradnik.example/bylinky-na-balkone  \ncreated: {NOW}  \nmodified: {NOW}  \n\n---\nhttps://zahradnik.example/bylinky-na-balkone\n"
+      }
+    },
+    "highlight": {
+      "finding": "Chrome highlight: quote, link with #:~:text= on its own line, a title holding a link (D-3550)",
+      "intent": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "subject": "Text ze stránky zahradnik.example",
+        "title": "Text ze stránky zahradnik.example",
+        "text": "„Máta přeroste všechno, co jí postavíte do cesty. Sázejte ji do květináče.“\nhttps://zahradnik.example/bylinky-na-balkone#:~:text=M%C3%A1ta%20p%C5%99eroste"
+      },
+      "sheet": {
+        "title": "Máta přeroste všechno, co jí postavíte do cesty. Sázejte ji do květináče.",
+        "text": "„Máta přeroste všechno, co jí postavíte do cesty. Sázejte ji do květináče.“\nhttps://zahradnik.example/bylinky-na-balkone#:~:text=M%C3%A1ta%20p%C5%99eroste",
+        "tags": [],
+        "files": []
+      },
+      "expected": {
+        "saveAs": "Odkaz",
+        "path": "Odkazy/Máta přeroste všechno, co jí postavíte do cesty. Sázejte ji do květináče.md",
+        "bytes": "---\nid: {ID}  \ntype: odkaz  \ntitle: Máta přeroste všechno, co jí postavíte do cesty. Sázejte ji do květináče.  \nurl: https://zahradnik.example/bylinky-na-balkone#:~:text=M%C3%A1ta%20p%C5%99eroste  \ncreated: {NOW}  \nmodified: {NOW}  \n\n---\n„Máta přeroste všechno, co jí postavíte do cesty. Sázejte ji do květináče.“\nhttps://zahradnik.example/bylinky-na-balkone#:~:text=M%C3%A1ta%20p%C5%99eroste\n"
+      }
+    },
+    "highlight-https-title": {
+      "finding": "a shared title holding a full link; straight quote marks",
+      "intent": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "subject": "Z https://zahradnik.example",
+        "text": "\"Máta přeroste všechno, co jí postavíte do cesty. Sázejte ji do květináče.\"\nhttps://zahradnik.example/bylinky-na-balkone#:~:text=M%C3%A1ta"
+      },
+      "sheet": {
+        "title": "Máta přeroste všechno, co jí postavíte do cesty. Sázejte ji do květináče.",
+        "text": "\"Máta přeroste všechno, co jí postavíte do cesty. Sázejte ji do květináče.\"\nhttps://zahradnik.example/bylinky-na-balkone#:~:text=M%C3%A1ta",
+        "tags": [],
+        "files": []
+      }
+    },
+    "page-node": {
+      "finding": "a title that looks like a host name but holds no link (AP-SH11)",
+      "intent": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "subject": "Node.js pro začátečníky",
+        "text": "https://programovani.example/uvod"
+      },
+      "sheet": { "title": "Node.js pro začátečníky", "text": "https://programovani.example/uvod", "tags": [], "files": [] }
+    },
+    "long-line": {
+      "finding": "D-3556, AP-SH12",
+      "intent": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "text": "Máta přeroste všechno, co jí postavíte do cesty, a proto ji sázejte raději do velkého květináče než do záhonu u plotu."
+      },
+      "sheet": {
+        "title": "Máta přeroste všechno, co jí postavíte do cesty, a proto ji sázejte raději do",
+        "text": "Máta přeroste všechno, co jí postavíte do cesty, a proto ji sázejte raději do velkého květináče než do záhonu u plotu.\n",
+        "tags": [],
+        "files": []
+      }
+    },
+    "selection": {
+      "finding": "Chrome selection menu: the words only",
+      "intent": {
+        "action": "android.intent.action.PROCESS_TEXT",
+        "type": "text/plain",
+        "processText": "Sázejte ji do květináče",
+        "readOnly": true
+      },
+      "sheet": { "title": "Sázejte ji do květináče", "text": "", "tags": [], "files": [] },
+      "expected": {
+        "saveAs": "Quick Note",
+        "path": "Quick Notes/Sázejte ji do květináče.md",
+        "bytes": "---\nid: {ID}  \ntype: quick-note  \ntitle: Sázejte ji do květináče  \nreview: unreviewed  \ncreated: {NOW}  \nmodified: {NOW}  \n\n---\n"
+      }
+    },
+    "bare-link": {
+      "finding": "a link with no title (AP-SH16)",
+      "intent": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "text": "https://zahradnik.example/bylinky-na-balkone"
+      },
+      "sheet": { "title": "zahradnik.example", "text": "https://zahradnik.example/bylinky-na-balkone\n", "tags": [], "files": [] }
+    },
+    "link-in-sentence": {
+      "finding": "a link inside a sentence (AP-SH15)",
+      "intent": {
+        "action": "android.intent.action.SEND",
+        "type": "text/plain",
+        "text": "Tip na víkend\nPodívej se na https://zahradnik.example/bylinky-na-balkone a napiš mi."
+      },
+      "sheet": { "title": "Tip na víkend", "text": "Podívej se na https://zahradnik.example/bylinky-na-balkone a napiš mi.\n", "tags": [], "files": [] }
+    },
+    "pictures": {
+      "finding": "Google Photos, several pictures: SEND_MULTIPLE, streams only",
+      "intent": { "action": "android.intent.action.SEND_MULTIPLE", "type": "image/*" },
+      "files": [
+        { "from": "plain.jpg", "name": "IMG_20261223_101500.jpg" },
+        { "from": "pixel.webp", "name": "image.webp" }
+      ],
+      "sheet": { "title": "", "text": "", "tags": [], "files": ["IMG_20261223_101500.jpg", "image.webp"] }
+    },
+    "pdf": {
+      "finding": "Files by Google, a PDF: the stream only, no title",
+      "intent": { "action": "android.intent.action.SEND", "type": "application/pdf" },
+      "files": [{ "from": "tri-strany.pdf", "name": "Rozpočet zahrady 2027.pdf" }],
+      "sheet": { "title": "Rozpočet zahrady 2027", "text": "", "tags": [], "files": ["Rozpočet zahrady 2027.pdf"] }
+    },
+    "heic": {
+      "finding": "not seen in the spike (camera HEIC); synthetic",
+      "intent": { "action": "android.intent.action.SEND", "type": "image/heic" },
+      "files": [{ "from": "header.heic", "name": "IMG_20261223_101600.heic" }],
+      "sheet": { "title": "", "text": "", "tags": [], "files": ["IMG_20261223_101600.heic"] }
+    },
+    "text-and-picture": {
+      "finding": "not tried in the spike (board E4); synthetic",
+      "intent": {
+        "action": "android.intent.action.SEND",
+        "type": "image/jpeg",
+        "text": "Truhlík je hotový\nPosílám fotku, zítra přivezu hlínu."
+      },
+      "files": [{ "from": "plain.jpg", "name": "Truhlík.jpg" }],
+      "sheet": { "title": "Truhlík je hotový", "text": "Posílám fotku, zítra přivezu hlínu.\n", "tags": [], "files": ["Truhlík.jpg"] }
+    },
+    "one-unsupported": {
+      "finding": "D-3551, board P3; the fifth file is Word bytes under a .tiff name",
+      "intent": { "action": "android.intent.action.SEND_MULTIPLE", "type": "image/*" },
+      "files": [
+        { "from": "plain.jpg", "name": "Záhon 1.jpg" },
+        { "from": "exif6.jpg", "name": "Záhon 2.jpg" },
+        { "from": "anim.gif", "name": "Záhon 3.gif" },
+        { "from": "pixel.webp", "name": "Záhon 4.webp" },
+        { "from": "zprava.docx", "name": "Skica zahrady.tiff" }
+      ],
+      "sheet": { "title": "", "text": "", "tags": [], "files": ["Záhon 1.jpg", "Záhon 2.jpg", "Záhon 3.gif", "Záhon 4.webp"], "refused": ["Skica zahrady.tiff"] }
+    }
+  }
+}
