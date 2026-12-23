@@ -40,6 +40,8 @@ mod shellg1;
 mod shellimport;
 #[cfg(desktop)]
 mod shellexport;
+#[cfg(desktop)]
+mod shellpdf;
 mod shellpin;
 mod shellq;
 // Slice AND-6 (android-note-tabs §9; D-3040): on the phone too, for the Links tab's Related.
@@ -2156,7 +2158,8 @@ fn desktop_run() {
             shellimport::import_pick_source, shellimport::import_scan, shellimport::import_cancel, shellimport::import_where,
             shellimport::import_check_target, shellimport::import_plan, shellimport::import_start, shellimport::import_status,
             shellimport::import_discard, shellimport::import_transform_result,
-            shellexport::export_pick, shellexport::export_write, shellexport::export_reveal
+            shellexport::export_pick, shellexport::export_write, shellpdf::export_pdf, shellexport::export_reveal,
+            shellpdf::export_page_get, shellpdf::export_page_ready
         ])
         .build(context())
         .expect("error while building Tegg")

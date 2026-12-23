@@ -91,6 +91,13 @@ pub fn write_zip(vault: &Path, dest: &Path, note: &str, text: &str, files: &[Exp
     tmp.finish(&dest)
 }
 
+/// A free name beside `dest` for a file that something else writes; [`place`] then moves it.
+pub fn beside(vault: &Path, dest: &Path) -> Result<PathBuf, ExportError> {
+    let dest = check_place(vault, dest)?;
+    // Made and removed at once: that the folder can be written to is known before the work starts.
+    Ok(Temp::new(&dest)?.path.clone())
+}
+
 /// Moves a finished file (the PDF) to `dest` by a rename; `made` is in `dest`'s folder. When it fails, `made` is removed;
 /// one inside the vault is `InVault` and never touched.
 pub fn place(vault: &Path, made: &Path, dest: &Path) -> Result<(), ExportError> {

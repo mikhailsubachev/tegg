@@ -33,6 +33,7 @@ pub(crate) enum Format {
     Md,
     Zip,
     Txt,
+    Pdf,
 }
 
 impl Format {
@@ -42,6 +43,7 @@ impl Format {
             Format::Md => ("Markdown", "md"),
             Format::Zip => ("Zip", "zip"),
             Format::Txt => ("Text", "txt"),
+            Format::Pdf => ("PDF", "pdf"),
         }
     }
 }
@@ -58,7 +60,7 @@ pub(crate) struct ExportFileArg {
     name: String,
 }
 
-fn failed(e: ExportError) -> IpcError {
+pub(crate) fn failed(e: ExportError) -> IpcError {
     match e {
         ExportError::InVault => err("InVault", "the place is in the vault"),
         ExportError::NotFound(path) => err("NotFound", format!("not in the vault: {path}")),
@@ -103,25 +105,33 @@ pub(crate) async fn export_pick(app: AppHandle, state: State<'_, AppState>, name
     Ok(Some(PickedDto { id: all.len(), name }))
 }
 
-fn write(vault: &Path, path: &Path, format: Format, note: &str, text: &str, files: &[ExportFile]) -> Result<(), ExportError> {
+/// Takes the place `id` for its one write: its vault, path and format.
+pub(crate) fn take(id: usize, pdf: bool) -> Result<(PathBuf, PathBuf, Format), IpcError> {
+    let mut all = places();
+    let place = id.checked_sub(1).and_then(|i| all.get_mut(i)).filter(|p| !p.used && (p.format == Format::Pdf) == pdf).ok_or_else(|| err("NotFound", "no such place"))?;
+    place.used = true;
+    Ok((place.vault.clone(), place.path.clone(), place.format))
+}
+
+/// `TEGG_TEST_EXPORT_HOLD_MS`: holds a write before it starts.
+pub(crate) fn hold() {
     if let Some(ms) = test_var("TEGG_TEST_EXPORT_HOLD_MS").and_then(|v| v.parse().ok()) {
         std::thread::sleep(std::time::Duration::from_millis(ms));
     }
+}
+
+fn write(vault: &Path, path: &Path, format: Format, note: &str, text: &str, files: &[ExportFile]) -> Result<(), ExportError> {
+    hold();
     match format {
         Format::Zip => export::write_zip(vault, path, note, text, files),
-        Format::Md | Format::Txt => export::write_text(vault, path, text),
+        Format::Md | Format::Txt | Format::Pdf => export::write_text(vault, path, text),
     }
 }
 
 /// Writes the export to the place `id`, once.
 #[tauri::command]
 pub(crate) async fn export_write(id: usize, note: String, text: String, files: Vec<ExportFileArg>) -> Result<(), IpcError> {
-    let (vault, path, format) = {
-        let mut all = places();
-        let place = id.checked_sub(1).and_then(|i| all.get_mut(i)).filter(|p| !p.used).ok_or_else(|| err("NotFound", "no such place"))?;
-        place.used = true;
-        (place.vault.clone(), place.path.clone(), place.format)
-    };
+    let (vault, path, format) = take(id, false)?;
     let files: Vec<ExportFile> = files.into_iter().map(|f| ExportFile { path: f.path, name: f.name }).collect();
     tauri::async_runtime::spawn_blocking(move || write(&vault, &path, format, &note, &text, &files))
         .await

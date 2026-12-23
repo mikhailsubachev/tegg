@@ -9,6 +9,8 @@
 .export-format label { font-size: 14px; }
 .export-hint { grid-column: 2; font-size: 12px; color: var(--muted); }
 .export-properties { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); font-size: 14px; }
+.export-page-size { display: flex; align-items: center; gap: 16px; margin-top: 12px; font-size: 14px; }
+.export-page-size label { display: flex; align-items: center; gap: 6px; }
 .export-saves-as { min-height: 18px; margin: 12px 0 0; font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
 .export-refused { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
 .export-refused button { padding: 4px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }

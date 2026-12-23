@@ -43,13 +43,13 @@ export type ExportDoc = ExportBody & { properties: ExportProperty[]; file: { nam
 export type ExportStrings = { image: string; pdf: string; callout: Record<string, string> }
 export type ExportOut = { text: string; files: { path: string; name: string }[]; missing: string[] }
 
-type Any = Nodes & { value?: string; children?: Any[]; url?: string; alt?: string | null; lang?: string | null; embed?: boolean; label?: string | null; identifier?: string }
+export type Any = Nodes & { value?: string; children?: Any[]; url?: string; alt?: string | null; lang?: string | null; embed?: boolean; label?: string | null; identifier?: string }
 
-const nfc = (s: string) => s.normalize('NFC')
-const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1)
+export const nfc = (s: string) => s.normalize('NFC')
+export const baseName = (p: string) => p.slice(p.lastIndexOf('/') + 1)
 const oneLine = (s: string) => s.replace(/\s*[\r\n]+\s*/g, ' ').trim()
-const own = <T>(o: Record<string, T>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined)
-const at = (n: Nodes): [number, number] => [n.position!.start.offset!, n.position!.end.offset!]
+export const own = <T>(o: Record<string, T>, k: string): T | undefined => (Object.hasOwn(o, k) ? o[k] : undefined)
+export const at = (n: Nodes): [number, number] => [n.position!.start.offset!, n.position!.end.offset!]
 const eolOf = (text: string) => ((text.match(/\r\n/g) ?? []).length > (text.match(/(?<!\r)\n/g) ?? []).length ? '\r\n' : '\n')
 const LEADING_BLANKS = /^(?:[ \t]*(?:\r\n|\r|\n))+/
 const TRAILING_BLANKS = /(?:[ \t]*(?:\r\n|\r|\n))+[ \t]*$/
@@ -57,12 +57,12 @@ const TRAILING_BLANKS = /(?:[ \t]*(?:\r\n|\r|\n))+[ \t]*$/
 // ---------------------------------------------------------------- what both writers share
 
 /** A comment paragraph (dialect §4), hidden as the read view hides it. */
-const hidden = (src: string, n: Nodes): boolean => n.type === 'paragraph' && /^%%[\s\S]*%%$/.test(src.slice(...at(n)).trim())
+export const hidden = (src: string, n: Nodes): boolean => n.type === 'paragraph' && /^%%[\s\S]*%%$/.test(src.slice(...at(n)).trim())
 
-type Collected = { files: { path: string; name: string }[]; missing: string[]; taken: Set<string>; named: Map<string, string> }
-const collected = (): Collected => ({ files: [], missing: [], taken: new Set(), named: new Map() })
+export type Collected = { files: { path: string; name: string }[]; missing: string[]; taken: Set<string>; named: Map<string, string> }
+export const collected = (): Collected => ({ files: [], missing: [], taken: new Set(), named: new Map() })
 
-function reportMissing(c: Collected, name: string): string {
+export function reportMissing(c: Collected, name: string): string {
   if (!c.missing.includes(name)) c.missing.push(name)
   return name
 }
@@ -84,7 +84,7 @@ function attach(c: Collected, path: string): string {
 }
 
 /** What a link, image or embed is in the export. `raw`: Markdown as written; `text`: characters. */
-type Ref =
+export type Ref =
   | { is: 'asWritten' }
   | { is: 'raw'; raw: string }
   | { is: 'text'; text: string }
@@ -93,11 +93,11 @@ type Ref =
   | { is: 'file'; path: string; shown: boolean; raw: string | null; width: string | null }
 
 const targetOf = (b: ExportBody, key: string): ExportTarget | undefined => own(b.links, key) ?? own(b.links, nfc(decodePath(key)))
-const titleOf = (b: ExportBody, key: string): string => own(b.linkTitles, key) || own(b.linkTitles, nfc(decodePath(key))) || key
+export const titleOf = (b: ExportBody, key: string): string => own(b.linkTitles, key) || own(b.linkTitles, nfc(decodePath(key))) || key
 /** The title, with the section a link leads to (D-156); a block ID isn't shown. */
 const withSection = (title: string, sub: string | null) => (sub && !sub.startsWith('^') ? `${title} › ${sub}` : title)
 
-function wikiRef(b: ExportBody, value: string, embed: boolean): Ref {
+export function wikiRef(b: ExportBody, value: string, embed: boolean): Ref {
   const { target, subpath, mode, rest } = embedParts(value)
   const key = nfc(target)
   if (key === '' && !embed) return rest !== null ? { is: 'raw', raw: rest } : { is: 'text', text: subpath && !subpath.startsWith('^') ? subpath : b.title }
@@ -113,7 +113,7 @@ function wikiRef(b: ExportBody, value: string, embed: boolean): Ref {
 }
 
 /** A standard link or image. `raw`: its text as written, without an image's width. */
-function urlRef(b: ExportBody, url: string, image: boolean, raw: string, width: string | null): Ref {
+export function urlRef(b: ExportBody, url: string, image: boolean, raw: string, width: string | null): Ref {
   const l = localPath(url)
   if (!l) return { is: 'asWritten' }
   const t = targetOf(b, l.path)
@@ -124,7 +124,7 @@ function urlRef(b: ExportBody, url: string, image: boolean, raw: string, width: 
 }
 
 /** The embeds and queries of one body, taken in file order. */
-function takers(b: ExportBody) {
+export function takers(b: ExportBody) {
   const left = [...b.embeds]
   let q = 0
   return {
@@ -140,12 +140,12 @@ function takers(b: ExportBody) {
 }
 
 /** The body's own range, without a BOM. */
-function rangeOf(b: ExportBody): [number, number] {
+export function rangeOf(b: ExportBody): [number, number] {
   return [b.from === 0 && b.text.startsWith('\uFEFF') ? 1 : b.from, Math.max(b.from, b.to)]
 }
-const lineAt = (text: string, i: number) => text.slice(0, i).split('\n').length
+export const lineAt = (text: string, i: number) => text.slice(0, i).split('\n').length
 
-const isQuery = (n: Any) => n.type === 'code' && n.lang === 'query'
+export const isQuery = (n: Any) => n.type === 'code' && n.lang === 'query'
 
 /** The bodies of the `query` blocks both writers meet in `[from, to)`, in the same order: at the top, in quotes, callouts,
  *  lists and footnotes, none of a comment. `ExportBody.queries` holds one result for each. */
@@ -164,12 +164,12 @@ export function exportQueries(text: string, from: number, to: number): string[] 
   return out
 }
 /** The inside of a block embed `![[…]]`, alone at the top level (D-419). */
-function blockEmbed(src: string, n: Nodes): string | null {
+export function blockEmbed(src: string, n: Nodes): string | null {
   if (n.type !== 'paragraph' || (n as Paragraph).children.length !== 1) return null
   const m = /^!\[\[([^\]\n]+)\]\]$/.exec(src.slice(...at(n)).trim())
   return m ? m[1] : null
 }
-const isTitle = (n: Nodes | undefined, title: string) => n?.type === 'heading' && n.depth === 1 && nfc(oneLine(chars(n as Any))) === nfc(oneLine(title))
+export const isTitle = (n: Nodes | undefined, title: string) => n?.type === 'heading' && n.depth === 1 && nfc(oneLine(chars(n as Any))) === nfc(oneLine(title))
 function chars(n: Any): string {
   if (n.type === ('comment' as string)) return ''
   if (n.type === ('wikiLink' as string)) return embedParts(n.value ?? '').rest ?? embedParts(n.value ?? '').target

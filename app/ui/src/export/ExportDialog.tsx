@@ -1,16 +1,18 @@
-// Slice EX-1 (docs/contracts/v1-export.md §6.1; board `Export`, sections A–C): the dialog `Export note`. PDF and its page
-// size join it when that part is built.
+// Slice EX-1 (docs/contracts/v1-export.md §6.1; board `Export`, sections A–C): the dialog `Export note`.
 import { isImage, isPdf } from '@tegg/doc';
 import { useEffect, useId, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
-import { exportFailed, kindOf, loadExport, prepareExport, writeExport, type ExportFormat, type Prepared } from './run';
+import { exportFailed, kindOf, loadExport, prepareExport, writeExport, type ExportFormat, type PageSize, type Prepared } from './run';
+import { exportFileName } from './model';
 import './export.css';
 
 const FORMATS: { key: ExportFormat; label: string; hint: string }[] = [
   { key: 'md', label: 'export.md', hint: 'export.mdHint' },
   { key: 'txt', label: 'export.txt', hint: 'export.txtHint' },
+  { key: 'pdf', label: 'export.pdf', hint: 'export.pdfHint' },
 ];
+const PAGES: PageSize[] = ['a4', 'letter'];
 
 /** `2 images and 1 PDF`: only the kinds there are. */
 function filesText(files: { path: string }[]): string {
@@ -27,6 +29,7 @@ export function ExportDialog({ path, save, onClose }: {
   onClose: () => void;
 }) {
   const [format, setFormat] = useState<ExportFormat>('md');
+  const [page, setPage] = useState<PageSize>('a4');
   /** The user's own choice; until then the box follows the format (FR-EXP-04 AC-3). */
   const [chosen, setChosen] = useState<boolean | null>(null);
   const properties = chosen ?? format === 'md';
@@ -47,6 +50,7 @@ export function ExportDialog({ path, save, onClose }: {
       setSaves({
         md: md.files.length ? t('export.savesAsWith', { name: md.name, files: filesText(md.files) }) : t('export.savesAs', { name: md.name }),
         txt: t('export.savesAs', { name: txt.name }),
+        pdf: t('export.savesAs', { name: exportFileName(path, 'pdf') }),
       });
     }, () => { /* the note can't be read now: the export says so */ });
     return () => { live = false; };
@@ -84,7 +88,7 @@ export function ExportDialog({ path, save, onClose }: {
     try {
       const saved = await save();
       if (saved === null) { onClose(); return; }
-      ready = prepareExport(await loadExport(saved), { format, properties });
+      ready = prepareExport(await loadExport(saved), { format, properties, page });
     } catch (e) {
       onClose();
       exportFailed(e);
@@ -124,6 +128,17 @@ export function ExportDialog({ path, save, onClose }: {
           <input type="checkbox" checked={properties} disabled={busy} onChange={(e) => { setChosen(e.target.checked); setRefused(null); }} />
           <span>{t('export.properties')}</span>
         </label>
+        {format === 'pdf' && (
+          <div role="radiogroup" aria-label={t('export.pageSize')} className="export-page-size">
+            <span aria-hidden="true">{t('export.pageSize')}</span>
+            {PAGES.map((p) => (
+              <label key={p}>
+                <input type="radio" name={`${id}-page`} checked={page === p} disabled={busy} onChange={() => { setPage(p); setRefused(null); }} />
+                <span>{t(`export.${p}`)}</span>
+              </label>
+            ))}
+          </div>
+        )}
         <p className="export-saves-as">{saves?.[format]}</p>
         {refused && (
           <div role="alert" className="export-refused">

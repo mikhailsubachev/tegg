@@ -32,8 +32,8 @@ const P3: &[&str] = &[
     "import_pick_source", "import_scan", "import_cancel", "import_where", "import_check_target", "import_plan", "import_start", "import_status",
     "import_discard", "import_transform_result",
 ];
-/// Slice EX-1 (D-3521): export is on the Mac only. `export_pdf` and the print page's two commands join with the PDF.
-const EXPORT: &[&str] = &["export_pick", "export_write", "export_reveal"];
+/// Slice EX-1 (D-3521): export is on the Mac only.
+const EXPORT: &[&str] = &["export_pick", "export_write", "export_pdf", "export_reveal", "export_page_get", "export_page_ready"];
 const P4: &[&str] = &["vault_pick_dir", "media_pick"];
 const P5: &[&str] = &["vault_reveal", "media_reveal", "backup_reveal", "media_open", "open_external", "app_about", "app_quit"];
 const J: &[&str] = &[

@@ -15,6 +15,6 @@ export default defineConfig({
   server: { port: 5176, strictPort: true, fs: { allow: [resolve(__dirname, '..')] } },
   // SVG assets stay files, byte for byte, instead of minified data: URLs.
   build: { target: 'safari16', outDir: resolve(__dirname, 'dist'), emptyOutDir: true,
-    // ms5-capture §4: the capture window is a second page.
-    rollupOptions: { input: { main: resolve(__dirname, 'ui/index.html'), capture: __dirname + '/ui/capture.html' } }, assetsInlineLimit: (file: string) => (file.endsWith('.svg') ? false : undefined) },
+    // ms5-capture §4: the capture window is a second page; v1-export §6.3: the PDF's page is a third.
+    rollupOptions: { input: { main: resolve(__dirname, 'ui/index.html'), capture: __dirname + '/ui/capture.html', export: __dirname + '/ui/export.html' } }, assetsInlineLimit: (file: string) => (file.endsWith('.svg') ? false : undefined) },
 });

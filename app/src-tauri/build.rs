@@ -169,7 +169,10 @@ const COMMANDS: &[&str] = &[
     // Slice EX-1 (v1-export §5).
     "export_pick",
     "export_write",
+    "export_pdf",
     "export_reveal",
+    "export_page_get",
+    "export_page_ready",
     // android-shell §2.1: the Android-only commands, after the desktop's.
     "vault_start",
     "vault_find",

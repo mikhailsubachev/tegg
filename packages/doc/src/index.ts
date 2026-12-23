@@ -254,3 +254,4 @@ export { localFilePath, urlKind, urlParts, type UrlPart } from './urls.js'
 // ---------------------------------------------------------------- slice EX-1 (v1-export §1)
 
 export { exportMarkdown, exportQueries, exportText, type ExportTarget, type ExportProperty, type ExportBody, type ExportEmbed, type ExportRow, type ExportQuery, type ExportDoc, type ExportStrings, type ExportOut } from './export.js'
+export { exportBlocks, type PrintAlign, type PrintBlock, type PrintDoc, type PrintInline, type PrintMark } from './print.js'

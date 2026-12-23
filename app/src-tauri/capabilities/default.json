@@ -154,6 +154,7 @@
     "allow-import-transform-result",
     "allow-export-pick",
     "allow-export-write",
+    "allow-export-pdf",
     "allow-export-reveal"
   ]
 }

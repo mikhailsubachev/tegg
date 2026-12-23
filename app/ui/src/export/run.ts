@@ -1,6 +1,6 @@
 // Slice EX-1 (docs/contracts/v1-export.md §6.1; FR-EXP-01, FR-EXP-02): one export from the saved note to the file, and its
 // message. The dialog is only the choices: once a place is chosen it is gone, and the note can be edited meanwhile.
-import { exportMarkdown, exportText, type ExportDoc, type ExportOut } from '@tegg/doc';
+import { exportBlocks, exportMarkdown, exportText, type ExportDoc, type ExportOut } from '@tegg/doc';
 import { useSyncExternalStore } from 'react';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
@@ -8,10 +8,13 @@ import { queryEnv } from '../queries/env';
 import { linkTargets } from '../read/ReadView';
 import { buildExport, exportFileName } from './model';
 
-export type ExportFormat = 'md' | 'txt';
-export type ExportChoice = { format: ExportFormat; properties: boolean };
-/** What goes to the shell: `format` is `zip` when files go with a Markdown note. */
-export type Prepared = ExportOut & { name: string; note: string; format: 'md' | 'zip' | 'txt' };
+export type ExportFormat = 'md' | 'txt' | 'pdf';
+export type PageSize = 'a4' | 'letter';
+export type ExportChoice = { format: ExportFormat; properties: boolean; page?: PageSize };
+/** What goes to the shell: `format` is `zip` when files go with a Markdown note. The PDF's page writes itself from `doc`. */
+export type Prepared = { name: string; missing: string[] } & (
+  | { format: 'md' | 'zip' | 'txt'; note: string; text: string; files: ExportOut['files'] }
+  | { format: 'pdf'; doc: ExportDoc; properties: boolean; page: PageSize; files: ExportOut['files'] });
 
 export type ExportMessage = { kind: 'running' } | { kind: 'failed' } | { kind: 'done'; id: number; name: string; missing: number };
 
@@ -51,6 +54,7 @@ export async function loadExport(path: string): Promise<ExportDoc> {
 export function prepareExport(doc: ExportDoc, choice: ExportChoice): Prepared {
   const { path } = doc;
   const note = exportFileName(path, 'md');
+  if (choice.format === 'pdf') return { doc, properties: choice.properties, page: choice.page ?? 'a4', files: [], missing: exportBlocks(doc).missing, name: exportFileName(path, 'pdf'), format: 'pdf' };
   if (choice.format === 'txt') {
     const callout = Object.fromEntries(CALLOUTS.map((k) => [k, t(`callout.${k}`)]));
     const out = exportText(doc, { properties: choice.properties, strings: { image: t('export.imageText'), pdf: t('export.pdfText'), callout } });
@@ -73,7 +77,8 @@ export async function writeExport(place: { id: number; name: string }, p: Prepar
   showExportMessage({ kind: 'running' });
   void ipc.perfMark('export-running');
   try {
-    await ipc.exportWrite(place.id, p.note, p.text, p.files);
+    if (p.format === 'pdf') await ipc.exportPdf(place.id, p.doc, p.properties, p.page);
+    else await ipc.exportWrite(place.id, p.note, p.text, p.files);
   } catch (e) {
     exportFailed(e);
     return;

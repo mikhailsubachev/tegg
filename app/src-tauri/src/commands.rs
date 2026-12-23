@@ -27,7 +27,7 @@ pub const DESKTOP: &[&str] = &[
     "query_create", "query_duplicate", "query_rename", "query_trash", "query_restore", "query_usages",
     "query_view_usages", "task_views_restore", "import_pick_source", "import_scan", "import_cancel", "import_where", "import_check_target",
     "import_plan", "import_start", "import_status", "import_discard", "import_transform_result",
-    "export_pick", "export_write", "export_reveal",
+    "export_pick", "export_write", "export_pdf", "export_reveal", "export_page_get", "export_page_ready",
 ];
 
 /// `DESKTOP` minus RA2's groups P1…P5 (capture, status item and hotkeys, import, dialogs, macOS system), J (bulk jobs and

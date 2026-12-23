@@ -14,7 +14,7 @@ export const ANDROID_EXCLUDED: readonly string[] = [
   'import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_start', 'import_status',
   'import_discard', 'import_transform_result',
   // Slice EX-1: export is on the Mac only (D-3521).
-  'export_pick', 'export_write', 'export_reveal',
+  'export_pick', 'export_write', 'export_pdf', 'export_reveal', 'export_page_get', 'export_page_ready',
   // P4 dialogs
   'vault_pick_dir', 'media_pick',
   // P5 macOS system
