@@ -146,6 +146,8 @@ Exactly one empty line follows a card's title. In Markdown everything added, emb
 
 ## 4. Files (Rust, `tegg_core::export`; AR-03)
 
+The code is in `tegg-vault`, the only crate that touches files (AR-04 AC-1); `tegg_core::export` re-exports it.
+
 ```rust
 pub enum ExportError { InVault, NotFound(String), Io(std::io::Error) }        // Debug
 pub struct ExportFile { pub path: String, pub name: String }

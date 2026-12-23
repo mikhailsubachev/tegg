@@ -18,8 +18,6 @@ yaml-rust2 = "0.13"
 # v1-queries §1.6 (D-1450): ICU4X collation (compiled data) for query sorting, the twin of the UI's `Intl.Collator`.
 icu_collator = "2.3"
 icu_locale_core = "2.3"
-# v1-export §4: the zip of an exported note; the same release and features as in tegg-import.
-zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [features]
 # ms4-daily §1: test-only helpers (`daily::window`).

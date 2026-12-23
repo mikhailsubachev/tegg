@@ -1,6 +1,7 @@
 //! Slice EX-1 (docs/contracts/v1-export.md §4): writes an exported note to a place outside the vault. Nothing here writes,
-//! moves or removes a file in the vault (FR-EXP-01 AC-5, FR-EXP-02 AC-10).
-use std::fs::{self, File, OpenOptions};
+//! moves or removes a file in the vault (FR-EXP-01 AC-5, FR-EXP-02 AC-10). It is here since only this crate touches files
+//! (AR-04 AC-1); the app uses it as `tegg_core::export`.
+use std::fs::{self, File};
 use std::hash::{BuildHasher, Hasher};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::MetadataExt;
@@ -223,7 +224,7 @@ impl Temp {
             h.write_u64(COUNT.fetch_add(1, Ordering::Relaxed));
             h.write_u32(std::process::id());
             let path = folder.join(format!(".tegg-export-{:016x}.tmp", h.finish()));
-            match OpenOptions::new().write(true).create_new(true).open(&path) {
+            match crate::local::create_new(&path) {
                 Ok(file) => return Ok(Temp { path, file }),
                 Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
                 Err(e) => return Err(e),

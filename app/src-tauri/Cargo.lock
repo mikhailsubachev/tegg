@@ -4017,7 +4017,6 @@ dependencies = [
  "tegg-schema",
  "tegg-vault",
  "yaml-rust2",
- "zip",
 ]
 
 [[package]]
@@ -4111,9 +4110,11 @@ name = "tegg-vault"
 version = "0.0.0"
 dependencies = [
  "blake3",
+ "chrono",
  "libc",
  "notify",
  "tegg-format",
+ "zip",
 ]
 
 [[package]]
