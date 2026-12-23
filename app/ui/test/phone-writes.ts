@@ -37,6 +37,8 @@ export const READ_COMMANDS: readonly string[] = [
   'pins_get', 'index_related', 'queries_list', 'query_get', 'query_run', 'query_usages', 'query_view_usages',
   'import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_status',
   'import_discard', 'import_transform_result',
+  // Slice EX-1 (docs/contracts/v1-export.md §5): writes outside the vault only.
+  'export_pick', 'export_write', 'export_reveal',
   // Slice SM-3 (docs/contracts/standard-markdown-writing.md §5): a dry run, and a machine-local answer.
   'convert_check', 'convert_dismiss',
   // commands::ANDROID_ONLY (AND-1 §2.1, AND-2 §2.1)

@@ -55,6 +55,19 @@ export type Grouped = {
   rowDate: { key: string; text: (row: QueryRowDto) => string | null } | null;
 };
 
+/** A group's (or lane's) name as its header says it, without the current period's badge. */
+export function groupLabel(g: Pick<GroupView, 'id' | 'kind' | 'value' | 'label' | 'current'>, group: GroupingDto, def: QueryDefDto | null, types: readonly TypeDto[], env: { today: string; weekStart: number }): string {
+  const attribute = group.name;
+  if (group.kind === 'period' && (g.kind === 'period' || g.kind === 'none')) {
+    const taskDue = !!def && nfc(group.key) === 'due' && def.types.length > 0 && def.types.every((x) => nfc(x) === 'task');
+    return t(laneLabelKey(g.id, taskDue), { attribute });
+  }
+  if (group.kind === 'date' && g.kind === 'date') return groupHeader({ id: g.id, value: g.value, current: g.current }, group.per ?? 'month', env).text;
+  if (g.kind === 'done') return t('board.done');
+  if (g.kind === 'none') return group.kind === 'linked' ? t('group.linkedNone', { type: types.find((x) => nfc(x.key) === nfc(group.key))?.name ?? attribute }) : t('board.none', { attribute });
+  return g.label;
+}
+
 export function useGrouped({ on, result, def, keep, foldKey, display, types, grips, disabled, onLaneOrder, controlRef }: {
   /** Draw groups (a grouped Table or List); off: nothing is computed or registered. */
   on: boolean;
@@ -107,17 +120,8 @@ export function useGrouped({ on, result, def, keep, foldKey, display, types, gri
   const per = group?.kind === 'date' ? (group.per ?? 'month') : null;
   const env = queryEnv();
   const dateHead = (g: GroupView) => (per && g.kind === 'date' ? groupHeader({ id: g.id, value: g.value, current: g.current }, per, env) : null);
-  const isTaskDue = isPeriod && !!def && nfc(group!.key) === 'due' && def.types.length > 0 && def.types.every((x) => nfc(x) === 'task');
   const single = def && def.types.length === 1 ? types.find((x) => nfc(x.key) === nfc(def.types[0]!)) : undefined;
-  const labelOf = (g: GroupView) => {
-    const attribute = group?.name ?? '';
-    if (isPeriod && (g.kind === 'period' || g.kind === 'none')) return t(laneLabelKey(g.id, isTaskDue), { attribute });
-    const dh = dateHead(g);
-    if (dh) return dh.text;
-    if (g.kind === 'done') return t('board.done');
-    if (g.kind === 'none') return group?.kind === 'linked' ? t('group.linkedNone', { type: types.find((x) => nfc(x.key) === nfc(group.key))?.name ?? attribute }) : t('board.none', { attribute });
-    return g.label;
-  };
+  const labelOf = (g: GroupView) => groupLabel(g, group!, def, types, env);
   const countText = (n: number) => (single ? t('board.laneCountOf', { count: n, name: single.name, plural: single.plural }) : t('board.laneCount', { count: n }));
 
   // ---- header drags (§41.5, D-2217): a drop on a header goes before that group, on a group's rows after it; a drop on

@@ -3992,6 +3992,7 @@ dependencies = [
  "tegg-schema",
  "tegg-vault",
  "yaml-rust2",
+ "zip",
 ]
 
 [[package]]

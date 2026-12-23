@@ -230,6 +230,10 @@ export const ipc = {
   queryViewUsages: (name: string) => invoke<ViewUsageDto[]>('query_view_usages', { name }),
   // Slice Q2-T (v1-views §25.3, §27.1): `Restore default views` (creates the missing default files, then `views:`).
   taskViewsRestore: (base: VersionDto | null, now: string) => invoke<TaskViewsRestoreDto>('task_views_restore', { base, now }),
+  // Slice EX-1 (v1-export §5): `id` is the place chosen in the save dialog.
+  exportPick: (name: string, format: 'md' | 'zip' | 'txt') => invoke<{ id: number; name: string } | null>('export_pick', { name, format }),
+  exportWrite: (id: number, note: string, text: string, files: { path: string; name: string }[]) => invoke<void>('export_write', { id, note, text, files }),
+  exportReveal: (id: number) => invoke<void>('export_reveal', { id }),
   // Slice I2 (v1-import-window §2.1): the Import window's session. Only `import_start` writes.
   importPickSource: (kind: 'zip' | 'folder') => invoke<string | null>('import_pick_source', { kind }),
   importScan: (path: string) => invoke<ScanInfo>('import_scan', { path }),

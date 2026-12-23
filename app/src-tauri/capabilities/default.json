@@ -151,6 +151,9 @@
     "allow-import-start",
     "allow-import-status",
     "allow-import-discard",
-    "allow-import-transform-result"
+    "allow-import-transform-result",
+    "allow-export-pick",
+    "allow-export-write",
+    "allow-export-reveal"
   ]
 }

@@ -23,6 +23,8 @@ const RA2: Record<string, string[]> = {
   P2: ['hotkeys', 'hotkeys_retry', 'shell_settings', 'shell_settings_set'],
   P3: ['import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_start', 'import_status', 'import_discard', 'import_transform_result'],
   P4: ['vault_pick_dir', 'media_pick'],
+  // Slice EX-1 (v1-export §5, D-3521): export is on the Mac only.
+  EXPORT: ['export_pick', 'export_write', 'export_reveal'],
   P5: ['vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit'],
   // ms4-jobs §15.5 (FR-TYP-12 AC-10, D-3340): `review_switch_start` joins group J.
   // Slice SM-3 (standard-markdown-writing §6): the vault conversion is the Mac's, so its three commands join group J.

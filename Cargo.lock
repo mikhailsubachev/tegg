@@ -1065,6 +1065,7 @@ dependencies = [
  "tegg-vault",
  "tempfile",
  "yaml-rust2",
+ "zip",
 ]
 
 [[package]]

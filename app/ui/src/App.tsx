@@ -70,6 +70,9 @@ import { useTaskBadge } from './tasks/useTasks';
 import { InboxPage } from './inbox/InboxPage';
 import { TrashPage } from './trash/TrashPage';
 import { TrashMessages } from './trash/toast';
+import { ExportDialog } from './export/ExportDialog';
+import { ExportMessages } from './export/ExportMessages';
+import { exportRequest, exportRunning } from './export/run';
 import { moveToTrash, trashRequest } from './trash/moveToTrash';
 import { TypeMenu } from './shell/TypeMenu';
 import { NewObjectPicker, pickerTypes } from './shell/NewObjectPicker';
@@ -197,7 +200,7 @@ const MIN_CENTRE = 400; // D-136
 /** `Filter tasks` (D-1284, §30.4): the current tab's `Filter Tasks…` on `type/task`. */
 const TASK_SEARCH = 'main div.view-toolbar input.type-filter';
 
-type Dialog = 'palette' | 'newType' | 'starter' | 'newObject' | null;
+type Dialog = 'palette' | 'newType' | 'starter' | 'newObject' | 'export' | null;
 type PanelTab = 'backlinks' | 'related' | 'graph';
 
 /** 3D (ms3-shell §14.7.1): `typeSort` and `otherPropertiesOpen`; missing fields read as defaults, `version` stays 1. */
@@ -1056,6 +1059,9 @@ export function App() {
     } catch { /* gone already */ }
   };
   trashRequest.current = () => { void trashHere(); };
+  /** Slice EX-1: the note to export, and why there is none now. */
+  const exportPath = objectPathOf(route);
+  const exportWhy = () => (exportRunning() ? t('export.running') : !exportPath || (route?.id !== 'tag/<key>' && noteApi.current?.trashBlocked()) ? t('export.unsaved') : null);
 
   const actions: ShellActions = useMemo(() => ({
     // Slice AND-2 (android-phone §10): the phone's own commands run what their control does.
@@ -1121,6 +1127,21 @@ export function App() {
       if (route?.id === 'new/<type>') { setTimeout(() => setDraftType({ at: { left: 240, top: 120 } }), 0); return; }
       if (isNoteRoute(route)) setTimeout(() => noteApi.current?.changeType(), 0);
     },
+    // Slice EX-1 (v1-export §6.1): from the palette the focus and the caret to give back are the ones it had.
+    exportNote: () => {
+      const open = live.current.dialog;
+      if ((open && open !== 'palette') || exportWhy()) return;
+      const sel = window.getSelection();
+      const r = sel?.rangeCount ? sel.getRangeAt(0) : null;
+      const from = open === 'palette' ? pendingReturn.current : document.activeElement as HTMLElement | null;
+      returnFocus.current = from;
+      returnRange.current = open === 'palette' ? pendingRange.current : r && from?.isContentEditable && from.contains(r.startContainer) ? r.cloneRange() : null;
+      pendingReturn.current = null;
+      pendingRange.current = null;
+      pendingFocus.current = false;
+      setDialog('export');
+    },
+    exportBlocked: exportWhy,
     editProperties: () => { if (isNoteRoute(route)) setTimeout(() => noteApi.current?.editProperties(), 0); },
     toggleSidebar: () => updateUi((u) => ({ ...u, sidebarOpen: !u.sidebarOpen })),
     toggleRightPanel: () => {
@@ -1303,6 +1324,7 @@ export function App() {
       return !!el?.closest?.('main [contenteditable="true"]');
     },
   }), [go, step, route?.id, route?.param, updateUi, noteDaily, tagList, dailyFile, meta?.title, types, pinsState, queryList]);
+  exportRequest.current = () => actions.exportNote?.();
 
   // Slice G2 (v1-graph §15.2): the right panel's Graph tab, around the page's object (D-1038: no file on new/<type>
   // and a virtual day).
@@ -2163,6 +2185,7 @@ export function App() {
         <div className="centre">
           <HotkeyNotice onSettings={() => { void go({ id: 'settings/shortcuts' }); }} />
           <TrashMessages />
+          <ExportMessages />
           {vault.placeholders > 0 && (
             <div className="banner" role="region" aria-label={t('banner.offline')}>
               {t('banner.placeholders', { count: vault.placeholders })}
@@ -2238,6 +2261,9 @@ export function App() {
       {dialog === 'newObject' && newPicker && (
         <NewObjectPicker types={newPicker.types.length ? newPicker.types : types} defaultKey={newPicker.defaultKey} at={newPicker.at} onClose={closeDialog}
           onChoose={(key) => { closeDialog(); newOf(key); }} />
+      )}
+      {dialog === 'export' && exportPath && (
+        <ExportDialog path={exportPath} save={async () => (route?.id === 'tag/<key>' ? exportPath : await noteApi.current?.exportSource() ?? null)} onClose={closeDialog} />
       )}
       {dialog === 'starter' && <StarterTypesDialog onClose={closeDialog} onAdded={() => { closeDialog(); loadTypes(); }} />}
       {vault && !phone && <VaultConvertHost key={vault.path} vault={vault.path} />}

@@ -1352,6 +1352,8 @@ pub mod pinned;
 pub mod queries_q;
 /// Slice OC (docs/contracts/v1-cards.md §3.2): card data.
 pub mod cards;
+// Slice EX-1 (docs/contracts/v1-export.md §4): writing an exported note outside the vault.
+pub mod export;
 mod convert;
 pub use convert::ConvertCheck;
 /// ms4-jobs §16.4: the one-off review backfill's start and done mark.

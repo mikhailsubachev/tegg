@@ -3,10 +3,7 @@
 //! leaves no damage, AC-10 not into the vault). Interface docs/contracts/v1-export.md §4 (`tegg_core::export`), §7 (the
 //! stand-in). Written from the ACs and the contract only (D-61).
 //!
-//! `tegg_core::export` doesn't exist in the red commit. [`fallback::export`] stands in for it: §4's signatures, writing
-//! nothing. Every call goes through a wrapper whose body starts with `use tegg_core::*;`, and that inner glob import wins
-//! over the file's `use fallback::export;` as soon as the real module exists. The wrappers return this file's own [`Out`],
-//! because the two modules' error types differ. The build deletes the stand-in.
+//! Every call goes through a wrapper that returns this file's own [`Out`].
 //!
 //! Synthetic data in temporary directories only. Zip files are read by [`zip_entries`] (the central directory, by hand:
 //! names, flags, methods, order) and unpacked by macOS's `ditto -x -k`; the kill test uses `/usr/bin/unzip` (ASCII entry
@@ -22,37 +19,8 @@ use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use common::{sandbox, write_raw, Sandbox};
-use fallback::export;
+use tegg_core::export;
 use tegg_format::nfc;
-
-#[allow(dead_code)]
-mod fallback {
-    pub mod export {
-        use std::path::{Path, PathBuf};
-        #[derive(Debug)]
-        pub enum ExportError {
-            InVault,
-            NotFound(String),
-            Io(std::io::Error),
-        }
-        pub struct ExportFile {
-            pub path: String,
-            pub name: String,
-        }
-        pub fn check_place(_vault: &Path, dest: &Path) -> Result<PathBuf, ExportError> {
-            Ok(dest.to_path_buf())
-        }
-        pub fn write_text(_vault: &Path, _dest: &Path, _text: &str) -> Result<(), ExportError> {
-            Ok(())
-        }
-        pub fn write_zip(_vault: &Path, _dest: &Path, _note: &str, _text: &str, _files: &[ExportFile]) -> Result<(), ExportError> {
-            Ok(())
-        }
-        pub fn place(_vault: &Path, _made: &Path, _dest: &Path) -> Result<(), ExportError> {
-            Ok(())
-        }
-    }
-}
 
 // ------------------------------------------------------------------------------------------------ the interface (§4)
 

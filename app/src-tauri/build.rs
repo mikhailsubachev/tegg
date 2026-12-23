@@ -166,6 +166,10 @@ const COMMANDS: &[&str] = &[
     "import_status",
     "import_discard",
     "import_transform_result",
+    // Slice EX-1 (v1-export §5).
+    "export_pick",
+    "export_write",
+    "export_reveal",
     // android-shell §2.1: the Android-only commands, after the desktop's.
     "vault_start",
     "vault_find",

@@ -4,6 +4,7 @@
 import { useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { t } from '../i18n/catalog';
 import { trashRequest } from '../trash/moveToTrash';
+import { exportRequest, useExportRunning } from '../export/run';
 import type { TypeDto } from '../ipc/types';
 import { PopupMenu } from '../shell/Menu';
 import { Icon, typeIconName } from '../shell/Icon';
@@ -19,7 +20,9 @@ export type TypeChipApi = { open: () => void };
 
 /** D-369: the chip is a link to `type/<key>` (FR-TYP-07 AC-11); `Change type…` lives in the `More` menu and the
  *  palette (AC-12), with AC-4's targets and disabled cases. */
-export function TypeChip({ apiRef, type, typeKey, types, readOnly, onChange, onOpenType, pin, dates }: {
+export function TypeChip({ apiRef, type, typeKey, types, readOnly, onChange, onOpenType, pin, dates, canExport = false }: {
+  /** Slice EX-1: `Export…` is offered (not on the phone, nor for a note in the trash); `unsaved`: the note has no file yet. */
+  canExport?: boolean | 'unsaved';
   /** Slice NH (FR-TYP-08 AC-19): Created and Modified, the menu's last lines; null without a file. */
   dates: NoteDates | null;
   /** Slice PIN (R134): the note's pin target; its entry is the More menu's first item. */
@@ -35,6 +38,7 @@ export function TypeChip({ apiRef, type, typeKey, types, readOnly, onChange, onO
 }) {
   const [more, setMore] = useState(false);
   const pinEntry = usePinMenuEntry();
+  const exporting = useExportRunning();
   const [open, setOpen] = useState(false);
   const moreBtn = useRef<HTMLButtonElement | null>(null);
   const opener = useRef<HTMLElement | null>(null);
@@ -66,7 +70,12 @@ export function TypeChip({ apiRef, type, typeKey, types, readOnly, onChange, onO
             kind: 'item' as const, key: 'changeType', label: t('note.more.changeType'), disabled: !!disabledWhy, description: disabledWhy ?? undefined,
             content: <span className="menu-title">{t('note.more.changeType')}</span>,
             onChoose: () => { setMore(false); show(moreBtn.current); },
-          }, { kind: 'separator' as const }, {
+          }, ...(canExport ? [{
+            kind: 'item' as const, key: 'export', label: t('cmd.exportNote'), disabled: exporting || canExport === 'unsaved',
+            description: exporting ? t('export.running') : canExport === 'unsaved' ? t('export.unsaved') : undefined,
+            content: <span className="menu-title">{t('cmd.exportNote')}</span>,
+            onChoose: () => { setMore(false); moreBtn.current?.focus(); exportRequest.current?.(); },
+          }] : []), { kind: 'separator' as const }, {
             // 6A (FR-HIS-01 AC-1, Main board's More menu): Move to trash, ⌘⌫.
             kind: 'item' as const, key: 'trash', label: t('cmd.trash'),
             content: <><span className="menu-title">{t('cmd.trash')}</span><span className="menu-kbd" aria-hidden="true">⌘⌫</span></>,
