@@ -14,6 +14,7 @@ choices (CP-SHn).
 | `app/src-tauri/gen/android/app/src/main/AndroidManifest.xml` | the intent filters (§2) |
 | `…/gen/android/app/src/main/java/app/tegg/desktop/MainActivity.kt` | hands intents to `ShareIntake` (§3.1) |
 | `…/gen/android/app/src/main/res/values/strings.xml` | `share_saved` = `Saved to Tegg` |
+| `app/src-tauri/tegg-android/android/src/main/res/values/strings.xml` | the plugin's own `share_saved`, the same text (the library module can't see the app's resources) |
 | `app/src-tauri/tegg-android/android/src/main/java/app/tegg/android/ShareIntake.kt` | new: reads and copies a share (§3) |
 | `…/TeggStoragePlugin.kt`, `tegg-android/src/lib.rs` | the plugin command `shareDone` and the push (§6) |
 | `crates/tegg-core/src/share.rs` | new: the pending-share store and the save (§4, §7) |
