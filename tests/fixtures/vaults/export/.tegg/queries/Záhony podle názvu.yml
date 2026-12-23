@@ -1,0 +1,11 @@
+# Tegg saved query (FR-QRY-06). Edit it in Tegg: Queries › Záhony podle názvu.
+version: 1
+title: Záhony podle názvu
+types: [záhon]
+match: all
+filters: []
+sort: { by: title, order: asc }
+limit: 50
+view: list
+created: 2026-12-01T09:00:00+01:00
+modified: 2026-12-01T09:00:00+01:00

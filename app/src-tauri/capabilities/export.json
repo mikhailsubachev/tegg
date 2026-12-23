@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "export",
+  "description": "The hidden window a PDF is printed from: only get the note and say it is drawn (NFR-SEC-03; v1-export §5)",
+  "platforms": [
+    "macOS"
+  ],
+  "windows": [
+    "export"
+  ],
+  "permissions": [
+    "allow-export-page-get",
+    "allow-export-page-ready"
+  ]
+}

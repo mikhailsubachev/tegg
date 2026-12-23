@@ -38,6 +38,10 @@ mod shell4e;
 // Slice AND-5a (android-graph §2.1): `graph_neighbourhood` on every target; `graph_among` stays desktop-only.
 mod shellg1;
 mod shellimport;
+#[cfg(desktop)]
+mod shellexport;
+#[cfg(desktop)]
+mod shellpdf;
 mod shellpin;
 mod shellq;
 // Slice AND-6 (android-note-tabs §9; D-3040): on the phone too, for the Links tab's Related.
@@ -821,6 +825,8 @@ fn timed_line(name: &str, frame: Option<u32>, ms: f64) -> serde_json::Value {
 /// page or `All` selection.
 fn repeatable_ui_mark(name: &str) -> bool {
     name.starts_with("import-step:")
+        // Slice EX-1 (v1-export §7): every step of every export.
+        || name.starts_with("export-")
         || matches!(name, "import-done" | "related-request" | "board-request" | "board-ready" | "rows-request" | "rows-ready")
         // Bug perf11 (D-2905): every graph selection, as the view marks (NFR-PERF-11 AC-1, AC-3, AC-4).
         || matches!(name, "graph-request" | "graph-ready" | "graph-settled")
@@ -2151,7 +2157,9 @@ fn desktop_run() {
             shellq::query_duplicate, shellq::query_rename, shellq::query_trash, shellq::query_restore, shellq::query_usages, shellq::query_view_usages, shellq::task_views_restore,
             shellimport::import_pick_source, shellimport::import_scan, shellimport::import_cancel, shellimport::import_where,
             shellimport::import_check_target, shellimport::import_plan, shellimport::import_start, shellimport::import_status,
-            shellimport::import_discard, shellimport::import_transform_result
+            shellimport::import_discard, shellimport::import_transform_result,
+            shellexport::export_pick, shellexport::export_write, shellpdf::export_pdf, shellexport::export_reveal,
+            shellpdf::export_page_get, shellpdf::export_page_ready
         ])
         .build(context())
         .expect("error while building Tegg")

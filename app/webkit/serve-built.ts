@@ -46,7 +46,7 @@ export const EXPOSED = [
 export const EXPOSED_FS = ['packages/doc/src/index.ts'];
 
 /** Entry chunk → the path it is served at: the page entries take the place of the scripts their HTML names. */
-const PAGE_ENTRIES: Record<string, string> = { 'index.html': 'src/main.tsx', 'capture.html': 'src/capture/main.tsx' };
+const PAGE_ENTRIES: Record<string, string> = { 'index.html': 'src/main.tsx', 'capture.html': 'src/capture/main.tsx', 'export.html': 'src/export/print.tsx' };
 
 function servedName(chunk: Rollup.PreRenderedChunk): string {
   const id = chunk.facadeModuleId ? path.relative(UI, chunk.facadeModuleId.split('?')[0]).split(path.sep).join('/') : '';
@@ -84,7 +84,7 @@ async function bundle(): Promise<Map<string, string | Uint8Array>> {
   for (const out of Array.isArray(result) ? result : [result as Rollup.RollupOutput]) {
     for (const f of out.output) files.set(`/${f.fileName}`, f.type === 'chunk' ? f.code : f.source);
   }
-  for (const need of ['/index.html', '/capture.html', ...Object.values(PAGE_ENTRIES).map((p) => `/${p}`), ...EXPOSED.map((m) => `/${m}`), ...EXPOSED_FS.map((m) => `/fs/${m}`)]) {
+  for (const need of ['/index.html', '/capture.html', '/export.html', ...Object.values(PAGE_ENTRIES).map((p) => `/${p}`), ...EXPOSED.map((m) => `/${m}`), ...EXPOSED_FS.map((m) => `/fs/${m}`)]) {
     if (!files.has(need)) throw new Error(`serve-built: the build has no ${need}`);
   }
   return files;

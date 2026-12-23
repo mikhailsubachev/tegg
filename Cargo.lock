@@ -1177,6 +1177,7 @@ dependencies = [
  "notify",
  "tegg-format",
  "tempfile",
+ "zip",
 ]
 
 [[package]]

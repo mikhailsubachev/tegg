@@ -257,6 +257,14 @@ function plainKnown(known: Known, extra: string, v: string): boolean {
   return v === '' || /^\d+$/.test(v) || known.plain.has(v) || known.contents.includes(v) || extra.includes(v);
 }
 
+/** One level deep (D-3499): a text that fills any template, with or without other characters, with known texts. */
+function filled(known: Known, extra: string, v: string): boolean {
+  return known.templates.some((t) => {
+    const m = t.groups.exec(v);
+    return m !== null && m.slice(1).every((g) => plainKnown(known, extra, g.trim()));
+  });
+}
+
 export function isKnown(known: Known, extra: string, n: Name): boolean {
   const v = norm(n.name).trim();
   if (v.length < 3) return true;
@@ -267,7 +275,7 @@ export function isKnown(known: Known, extra: string, n: Name): boolean {
     // A template filled with known texts ("Quick Note: <a fixture title>", "<type>, 3 <plural>").
     if (!t.fill) return false;
     const m = t.groups.exec(v);
-    return m !== null && m.slice(1).every((g) => plainKnown(known, extra, g.trim()));
+    return m !== null && m.slice(1).every((g) => plainKnown(known, extra, g.trim()) || filled(known, extra, g.trim()));
   });
 }
 

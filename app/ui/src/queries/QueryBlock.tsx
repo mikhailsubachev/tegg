@@ -97,8 +97,8 @@ function useTypes(): TypeDto[] {
   return types;
 }
 
-/** The state R141 draws for a result. */
-function stateOf(r: QueryResultDto | null, draft: boolean, loading: boolean): BlockState {
+/** The state R141 draws for a result (the export reads it too, v1-export §1). */
+export function stateOf(r: QueryResultDto | null, draft: boolean, loading: boolean): BlockState {
   if (draft) return 'draft';
   if (!r || (!r.indexReady && r.rows.length === 0 && r.form !== 'unreadable' && r.lookup !== 'missing' && r.lookup !== 'trashed' && r.lookup !== 'unreadable')) return 'loading';
   if (r.form === 'empty') return 'draft';

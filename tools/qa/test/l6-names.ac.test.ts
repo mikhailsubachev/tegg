@@ -560,6 +560,115 @@ test('ts_l6n_ac3_a_part_holding_a_template_match_is_known', (t) => {
     'verify push, a part that holds a match of a template and one that does not');
 });
 
+// D-3499: a placeholder of a template with a non-blank character outside its placeholders may itself be filled by a
+// template (any, even one with nothing outside its placeholders) whose fillers are known texts or numbers; one level only.
+
+const READING_FIXTURE: Files = { 'tests/fixtures/vaults/demo/Pages/Čtení.md': lines('# Čtení', '', 'Seznam knih.') };
+
+function readingTexts(withInner: boolean): Files {
+  return {
+    'app/ui/src/components/reading.ts': lines(
+      'export const reading = {',
+      "  outer: '{name}, {count}',",
+      ...(withInner ? ["  inner: '{count} {plural}',"] : []),
+      "  plural: 'Knihy',",
+      '};',
+    ),
+  };
+}
+
+test('ts_l6n_ac3_a_template_placeholder_filled_by_another_template_one_level_deep_is_known', (t) => {
+  // `{name}, {count}` has only `,` outside its placeholders (not loose); `{count}` takes `3 Knihy`, which is no known
+  // text but fills `{count} {plural}` with a number and the literal `Knihy`. `3 Neznámé` fills it with an unknown text.
+  const body = e2e("  await need(d, 'Čtení, 3 Knihy');", "  await need(d, 'Čtení, 3 Neznámé');");
+  const repo = l6Repo(t, { files: { ...readingTexts(true), ...READING_FIXTURE } });
+  const sha = add(repo, { [TRIP]: body }, 'Add names that fill a template through another one');
+  assertNamesFail(repo, [finding(sha, TRIP, lineNo(body, 'Neznámé'), 'Čtení, 3 Neznámé')],
+    'verify push, a placeholder filled by an inner template');
+  // Control: without the inner template neither name is known.
+  const control = l6Repo(t, { files: { ...readingTexts(false), ...READING_FIXTURE } });
+  const c = add(control, { [TRIP]: body }, 'Add names that fill a template through another one');
+  assertNamesFail(control, [
+    finding(c, TRIP, lineNo(body, 'Knihy'), 'Čtení, 3 Knihy'),
+    finding(c, TRIP, lineNo(body, 'Neznámé'), 'Čtení, 3 Neznámé'),
+  ], 'verify push, the same names without the inner template');
+});
+
+function budgetTexts(withInner: boolean): Files {
+  return {
+    'app/ui/src/components/budget.ts': lines(
+      'export const budget = {',
+      "  heading: '{a}: {b}',",
+      ...(withInner ? ["  rename: 'Rename #{from} to #{to}',"] : []),
+      '};',
+    ),
+    'tests/fixtures/vaults/demo/Pages/Rozpočet.md': lines('# Rozpočet', '', 'Účty', '', 'Výdaje'),
+  };
+}
+
+test('ts_l6n_ac3_an_inner_template_with_literal_text_fills_a_placeholder_of_a_tight_outer_one', (t) => {
+  // The name doesn't match `Rename #{from} to #{to}` as a whole (it starts with `Rozpočet: `), and `{b}` of `{a}: {b}`
+  // takes `Rename #Účty to #Výdaje`, which occurs in no text: only the inner template makes it known.
+  const body = e2e("  await need(d, 'Rozpočet: Rename #Účty to #Výdaje');", "  await need(d, 'Rozpočet: Rename #Účty to #Příjmy');");
+  const repo = l6Repo(t, { files: budgetTexts(true) });
+  const sha = add(repo, { [TRIP]: body }, 'Add names that fill a template through a rename text');
+  assertNamesFail(repo, [finding(sha, TRIP, lineNo(body, 'Příjmy'), 'Rozpočet: Rename #Účty to #Příjmy')],
+    'verify push, an inner template with literal text');
+  const control = l6Repo(t, { files: budgetTexts(false) });
+  const c = add(control, { [TRIP]: body }, 'Add names that fill a template through a rename text');
+  assertNamesFail(control, [
+    finding(c, TRIP, lineNo(body, 'Výdaje'), 'Rozpočet: Rename #Účty to #Výdaje'),
+    finding(c, TRIP, lineNo(body, 'Příjmy'), 'Rozpočet: Rename #Účty to #Příjmy'),
+  ], 'verify push, the same names without the inner template');
+});
+
+test('ts_l6n_ac3_filling_goes_only_one_level_deep', (t) => {
+  // Three tight templates: `[{a}]`, `{c}, {d}` and `{e}-{f}`, each with fewer than 3 non-blank characters outside.
+  // `[Alfa, Gama]` needs one level (`{a}` takes `Alfa, Gama`, which fills `{c}, {d}`); `Gama-Delta` none.
+  // `[Alfa, Gama-Delta]` needs two: `{a}` takes `Alfa, Gama-Delta`, whose `{d}` takes `Gama-Delta`, itself filled
+  // by `{e}-{f}`; no other template order fills it (`{c}, {d}` and `{e}-{f}` leave `[Alfa` or `Delta]` to fill).
+  const repo = l6Repo(t, {
+    files: {
+      'app/ui/src/components/levels.ts': lines(
+        'export const levels = {',
+        "  outer: '[{a}]',",
+        "  middle: '{c}, {d}',",
+        "  inner: '{e}-{f}',",
+        '};',
+      ),
+      'tests/fixtures/vaults/demo/Pages/Řecká písmena.md': lines('# Řecká písmena', '', 'Alfa', '', 'Gama', '', 'Delta'),
+    },
+  });
+  const body = e2e(
+    "  await need(d, 'Gama-Delta');",
+    "  await need(d, '[Alfa, Gama]');",
+    "  await need(d, '[Alfa, Gama-Delta]');",
+  );
+  const sha = add(repo, { [TRIP]: body }, 'Add names one and two levels deep');
+  assertNamesFail(repo, [finding(sha, TRIP, lineNo(body, '[Alfa, Gama-Delta]'), '[Alfa, Gama-Delta]')],
+    'verify push, a name that needs two levels of templates');
+});
+
+test('ts_l6n_ac3_the_outer_template_of_a_nested_fill_needs_a_non_blank_character', (t) => {
+  // `{x} {y}` has only white space outside its placeholders: it is no outer template, even with `{count} {plural}`.
+  const repo = l6Repo(t, {
+    files: {
+      'app/ui/src/components/blank.ts': lines(
+        'export const blank = {',
+        "  pair: '{x} {y}',",
+        "  inner: '{count} {plural}',",
+        "  plural: 'Knihy',",
+        '};',
+      ),
+      ...READING_FIXTURE,
+    },
+  });
+  const body = e2e("  await need(d, 'Čtení');", "  await need(d, 'Čtení 3 Knihy');");
+  const sha = add(repo, { [TRIP]: body }, 'Add a name of white-space templates');
+  assertNamesFail(repo, [finding(sha, TRIP, lineNo(body, 'Čtení 3 Knihy'), 'Čtení 3 Knihy')],
+    'verify push, an outer template with only white space outside its placeholders');
+});
+
 // ---------------------------------------------------------------------------
 // AC-4: configuration
 // ---------------------------------------------------------------------------

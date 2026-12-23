@@ -151,6 +151,7 @@ const RA2 = [
   // Slice SH (D-3575, android-share §13): capture_context, capture_create and capture_links are the phone's now
   // (AC-Test-Change, approved by the owner).
   'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get', 'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_open', 'capture_media_add',
+  'export_pick', 'export_write', 'export_pdf', 'export_reveal', 'export_page_get', 'export_page_ready', // slice EX-1 (D-3521): the Mac only
   'hotkeys', 'hotkeys_retry', 'shell_settings', 'shell_settings_set', 'import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_start', 'import_status', 'import_discard', 'import_transform_result',
   'vault_pick_dir', 'media_pick', 'vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit',
   'note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'review_switch_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete',

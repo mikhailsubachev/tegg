@@ -10,7 +10,9 @@ tegg-format = { path = "../tegg-format" }
 blake3 = "1"
 libc = "0.2"
 notify = "8"
+chrono.workspace = true
+# v1-export §4: the zip of an exported note; the same release and features as in tegg-import.
+zip = { version = "2", default-features = false, features = ["deflate"] }
 
 [dev-dependencies]
 tempfile.workspace = true
-chrono.workspace = true

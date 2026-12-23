@@ -1123,6 +1123,12 @@ impl Core {
         let mut files: Option<Arc<trash6a::FileCache>> = None;
         live.into_iter()
             .map(|t| {
+                if t.target.contains('#') && t.kind != LinkKind::Unresolved {
+                    let cache = files.get_or_insert_with(|| self.file_cache()).clone();
+                    if let Some(r) = trash6a::file_with_hash(&cache, &objs, &from, &t.target) {
+                        return r;
+                    }
+                }
                 if t.kind == LinkKind::Unresolved {
                     let cache = files.get_or_insert_with(|| self.file_cache()).clone();
                     if let Some(r) = trash6a::resolve_more(&cache, &objs, &self.shared, &from, &t.target) {
@@ -1346,6 +1352,8 @@ pub mod pinned;
 pub mod queries_q;
 /// Slice OC (docs/contracts/v1-cards.md §3.2): card data.
 pub mod cards;
+// Slice EX-1 (docs/contracts/v1-export.md §4): writing an exported note outside the vault.
+pub use tegg_vault::export;
 mod convert;
 pub use convert::ConvertCheck;
 /// ms4-jobs §16.4: the one-off review backfill's start and done mark.
