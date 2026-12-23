@@ -1123,6 +1123,12 @@ impl Core {
         let mut files: Option<Arc<trash6a::FileCache>> = None;
         live.into_iter()
             .map(|t| {
+                if t.target.contains('#') && t.kind != LinkKind::Unresolved {
+                    let cache = files.get_or_insert_with(|| self.file_cache()).clone();
+                    if let Some(r) = trash6a::file_with_hash(&cache, &objs, &from, &t.target) {
+                        return r;
+                    }
+                }
                 if t.kind == LinkKind::Unresolved {
                     let cache = files.get_or_insert_with(|| self.file_cache()).clone();
                     if let Some(r) = trash6a::resolve_more(&cache, &objs, &self.shared, &from, &t.target) {

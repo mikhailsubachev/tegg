@@ -2480,6 +2480,13 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       function resolveOne(given: string): { target: string; kind: string; path: string | null; title: string | null; type: string | null; object?: string | null } {
         let t = String(given).normalize('NFC').trim();
         const cut = t.search(/[#|]/);
+        // A file whose own name holds `#` (bug_ex1): the whole target names a file in the vault.
+        const whole = t.split('|')[0].trim();
+        if (whole.includes('#') && mediaTarget(whole)) {
+          const files = [...Object.keys(state.vault?.files ?? {}), ...Object.keys(x.bin)].map((q) => q.normalize('NFC'));
+          const file = files.find((q) => q.split('/').pop()!.toLowerCase() === whole.split('/').pop()!.toLowerCase() && !/^(_templates|\.trash|\.tegg)\//.test(q));
+          if (file) return { target: given, kind: 'media', path: file, title: file.split('/').pop()!, type: extType(file), object: null };
+        }
         if (cut >= 0) t = t.slice(0, cut).trim();
         // Slice SM-1 (standard-markdown §3): a path from the linking note's folder, else its date, else its file name.
         if (/^\.\.?\//.test(t)) {

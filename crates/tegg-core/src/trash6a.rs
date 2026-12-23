@@ -276,8 +276,26 @@ pub(crate) fn media_file(cache: &FileCache, from: &str, target: &str) -> Option<
     Some(LinkTarget { target: target.to_string(), kind: LinkKind::Media, path: Some(file.to_string()), title: Some(name(file).to_string()), r#type: type_of_ext(file) })
 }
 
+/// A file whose own name holds `#` (a link writes it as `%23`): the whole target names a file in the vault. Without one,
+/// `#` starts a heading as in every other link.
+pub(crate) fn file_with_hash(cache: &FileCache, objs: &[ObjectInfo], from: &str, target: &str) -> Option<(LinkTarget, LinkFields)> {
+    let t = nfc(target.split('|').next().unwrap_or("").trim());
+    if !t.contains('#') || !is_media_target(&t) {
+        return None;
+    }
+    let file = cache.live.resolve(parent(from), &t)?;
+    let object = object_of(cache, objs, file);
+    let title = object.map_or_else(|| name(file).to_string(), |o| o.title.clone());
+    let r#type = object.map_or_else(|| type_of_ext(file), |o| Some(o.r#type.clone()));
+    let found = LinkTarget { target: target.to_string(), kind: LinkKind::Media, path: Some(file.to_string()), title: Some(title), r#type };
+    Some((found, LinkFields { object: object.map(|o| o.path.clone()), ..Default::default() }))
+}
+
 /// §3.2 then §2 for a target the live objects don't resolve; `None` = still unresolved.
 pub(crate) fn resolve_more(cache: &FileCache, objs: &[ObjectInfo], shared: &Shared, from: &str, target: &str) -> Option<(LinkTarget, LinkFields)> {
+    if let Some(r) = file_with_hash(cache, objs, from, target) {
+        return Some(r);
+    }
     let mut t = nfc(target.trim());
     if let Some(i) = t.find('|') {
         t.truncate(i);
