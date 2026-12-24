@@ -59,12 +59,38 @@ function clean(n: number, seed: number): Synth {
   return { name: `clean(${n}, ${seed})`, nodes: Array.from({ length: n }, (_, i) => key(i)), edges, cluster: new Map(), hubs: [] };
 }
 test('bug_gx_fr_grp_01_generated_graphs_have_no_crossing_links', async () => {
-  const bad: string[] = [];
-  for (const n of [18, 30, 45, 70, 110]) for (const seed of [1, 2, 3, 4]) {
-    const g = clean(n, seed), { final } = await lay(g.name, toInput(g, CANVAS.full, seed % 2 ? null : g.nodes[0])), c = crossingPairs(final, g.edges).length;
-    if (c) bad.push(`${g.name}: ${c} crossings`);
+  const bad: string[] = [], narrow: string[] = [];
+  for (const canvas of SIDES) for (const n of [18, 30, 45, 70, 110]) for (const seed of [1, 2, 3, 4]) {
+    const g = clean(n, seed), { final } = await lay(`${g.name} ${canvas}`, toInput(g, CANVAS[canvas], seed % 2 ? null : g.nodes[0])), c = crossingPairs(final, g.edges).length;
+    if (c) (canvas === 'full' ? bad : narrow).push(`${g.name}, ${canvas}: ${c} crossings`);
   }
   assert.deepEqual(bad, []);
+  // on the narrow panel two of them would be shown at less than 0.6 of the size without their one crossing (D-3589)
+  assert.ok(narrow.length <= 2, `the panel: at most 2 of 20 (${narrow.join('; ')})`);
+}, LONG);
+
+/** A tree of `n` notes, a few of them with most of the links, and `more` links between any two. */
+function sparse(n: number, more: number, seed: number): Synth {
+  const rand = rng(seed), key = (i: number) => `Pages/Řídký/${String(i).padStart(3, '0')}.md`, edges = new Map<string, Pair>(), pick = () => Math.floor(rand() * n);
+  const add = (a: number, b: number) => { if (a !== b) edges.set(`${Math.min(a, b)} ${Math.max(a, b)}`, [key(a), key(b)]); };
+  for (let i = 1; i < n; i++) add(Math.floor(rand() ** (1 + (seed % 3)) * i), i);
+  for (let k = 0; k < more; k++) add(pick(), pick());
+  return { name: `sparse(${n}, ${more}, ${seed})`, nodes: Array.from({ length: n }, (_, i) => key(i)), edges: [...edges.values()], cluster: new Map(), hubs: [] };
+}
+test('bug_gx_fr_grp_01_a_narrow_panel_seldom_keeps_a_crossing', async () => {
+  // a drawing without crossings needs more width; it was given up before the last pass had drawn it together
+  const { isPlanar } = await load('planar', ['isPlanar']), left: string[] = [];
+  let graphs = 0;
+  for (const n of [40, 60, 90, 120]) for (let seed = 1; seed <= 10; seed++) {
+    const g = sparse(n, seed % 5, seed), ix = new Map(g.nodes.map((k, i) => [k, i]));
+    if (!isPlanar(n, g.edges.map(([a, b]) => [ix.get(a)!, ix.get(b)!]))) continue;
+    graphs++;
+    const { final } = await lay(g.name, toInput(g, CANVAS.panel)), c = crossings(final, g.edges);
+    if (c) left.push(`${g.name}: ${c}`);
+  }
+  assert.ok(graphs >= 25, `setup: graphs that can do without (${graphs})`);
+  // those would be shown at less than 0.6 of the size (D-3589); 13 before
+  assert.ok(left.length <= 3, `at most 3 of ${graphs} graphs keep a crossing (${left.length}: ${left.join('; ')})`);
 }, LONG);
 
 test('bug_gx_fr_grp_01_an_index_page_and_a_thousand_notes_cross_far_less', async () => {

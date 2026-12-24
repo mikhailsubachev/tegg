@@ -94,4 +94,27 @@ test('bug_gy_fr_grp_01_generated_rings_have_no_crossing_links', () => {
   }
   assert.ok(over >= 5, `setup: some rings need a note below a line (${over})`);
   assert.deepEqual(bad, []);
+}, 60_000);
+
+test('bug_gy_fr_grp_01_the_ui_never_waits_for_a_small_graph', () => {
+  // NFR-PERF-11: up to 14 notes are laid out on the UI thread. Where the crossings can't all go, the search had no end:
+  // 3.6 s for one ring note and twelve notes behind it, all linked to each other
+  const all = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => Array.from({ length: i }, (_, j): [number, number] => [from + j, from + i])).flat();
+  const behind = (ring: number, n: number): [number, number][] => [...Array.from({ length: ring }, (_, i): [number, number] => [0, i + 1]), ...Array.from({ length: n - ring - 1 }, (_, i): [number, number] => [1 + (i % ring), ring + 1 + i]), ...all(ring + 1, n - 1)];
+  const slow: string[] = [];
+  for (const [what, n, ls] of [['7 behind one', 9, behind(1, 9)], ['12 behind one', 14, behind(1, 14)], ['10 behind three', 14, behind(3, 14)], ['14 all linked', 14, all(0, 13)]] as [string, number, [number, number][]][]) for (const canvas of ['full', 'panel'] as const) {
+    const { r } = around(0, []), near = new Set(ls.flatMap(([a, b]) => (a === 0 ? [b] : [])));
+    const nodes = Array.from({ length: n }, (_, i) => ({ ...r.nodes[0], id: { path: path(i) }, path: path(i), title: WORDS[i], depth: i ? (near.has(i) ? 1 : 2) : 0, degree: ls.filter((l) => l.includes(i)).length }));
+    const model = buildModel({ ...r, nodes, edges: ls.map(([a, b]) => ({ a: { path: path(a) }, b: { path: path(b) }, style: 'link', ways: [] })), total: n, unfiltered: n } as unknown as GraphResultDto, { sizeByLinks: true, scale: canvas });
+    let least = Infinity;
+    for (let i = 0; i < 3; i++) { const t = performance.now(); layoutWithInfo(model, CANVAS[canvas], undefined, canvas === 'panel' ? { distance: 72, charge: -150, scale: canvas } : {}); least = Math.min(least, performance.now() - t); }
+    if (least > 250) slow.push(`${what}, ${canvas}: ${Math.round(least)} ms`);
+  }
+  assert.deepEqual(slow, []);
+}, 60_000);
+
+test('bug_gy_fr_grp_01_a_rename_moves_nothing', () => {
+  const { r } = around(9, [[1, 2], [2, 3], [1, 3]]), size = CANVAS.full, titled = (title: string) => buildModel({ ...r, nodes: r.nodes.map((n, i) => (i === 2 ? { ...n, title } : n)) }, { sizeByLinks: true, scale: 'full' });
+  const before = layoutWithInfo(titled('Jana Nováková'), size).positions, after = layoutWithInfo(titled('Jana'), size, before).positions;
+  assert.deepEqual([...after].sort(), [...before].sort(), 'the note below the line and every other one stay');
 });
