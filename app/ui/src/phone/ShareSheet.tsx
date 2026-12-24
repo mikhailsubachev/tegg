@@ -101,7 +101,9 @@ export function ShareMessage(props:
   );
 }
 
-const isPicture = (f: ShareFile) => !!f.mediaType?.startsWith('image/') && f.mediaType !== 'image/heic';
+/** D-3588: a larger picture loads no preview, its bytes would not fit in the WebView's Java heap; it is a file row. */
+const MAX_PREVIEW_BYTES = 20 * 1024 * 1024;
+const isPicture = (f: ShareFile) => !!f.mediaType?.startsWith('image/') && f.mediaType !== 'image/heic' && f.size <= MAX_PREVIEW_BYTES;
 
 export function ShareSheet({ shareId, vault, types, type, tags, values, files, refused, saving, failed, onChange, onSave, onCancel }: {
   shareId: string;
