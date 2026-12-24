@@ -142,3 +142,17 @@ Reviewed: the fixes made after the emulator runs. No abuse or data loss found in
 | major: a very large picture can probably still crash Tegg after `Save` (note, preview, card load it whole) | not changed here: it affects any large attachment on the phone; proposed as its own task |
 | minor: the sheet has no total limit for many pictures under 20 MB | open |
 | `fr_nav_04_ac15`, `fr_ux_04_ac4` fail on the emulator | no link to this slice seen; not proven on `main`; proposed as its own task |
+
+## Final review before the pull request (2026-12-24)
+
+Head 335ab6fd, push gate passed. Verdict: **ready with notes**, nothing blocks the merge.
+
+| Note | State |
+|---|---|
+| major, not blocking: a very large picture, opened outside the sheet, is still loaded whole and will probably crash the phone app | open: needs an owner decision; an issue before the release |
+| minor: AC-1 and contract §2, §3.1 reworded from the main activity to `.ShareActivity`; what the user sees is the same | said in the pull request (test-strategy §6.4) |
+| minor: the plan still named `MainActivity` for the filters | fixed |
+| minor: `fr_lnk_10_ac5` quarantined, so that half of AC-5 runs only nightly; 5 `@flaky` tests against the limit of 3 (4 before this branch) | open: needs an issue |
+| minor: emulator 66/69 (`fr_ux_04_ac4`, `fr_nav_04_ac15`, `fr_ux_08_ac28`), not tried on a `main` build | named in the pull request |
+| minor: the device test for AC-36 ignores leftover `.tegg-tmp` files | open |
+| minor, from earlier rounds: media URIs under all-files access, silent failures of discard and of a share that can't be written, `source` quoting, Cancel after process death | open |

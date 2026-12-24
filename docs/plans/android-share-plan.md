@@ -32,7 +32,7 @@ If no vault is set up, or "All files access" is off, the sheet says so and offer
 
 ### 3.1 Receiving (Kotlin, `tauri-plugin-tegg-android`)
 
-- `MainActivity` gets intent filters for `ACTION_SEND` and `ACTION_SEND_MULTIPLE` (`text/plain`, `image/*`, `application/pdf`), and `ACTION_PROCESS_TEXT` (D-3546).
+- `.ShareActivity`, which shows nothing, gets the intent filters for `ACTION_SEND` and `ACTION_SEND_MULTIPLE` (`text/plain`, `image/*`, `application/pdf`) and `ACTION_PROCESS_TEXT` (D-3546), and hands the share to `MainActivity` in Tegg's task, so Tegg never runs inside the sending app (android-share §2, §3.1).
 - The plugin reads the intent both at start (`load`) and when Tegg is already running (`onNewIntent`, which today handles only the Google sign-in redirect).
 - Shared files arrive as `content://` addresses that stop working later, so they are copied at once into app-private storage, with the text beside them. This is the **pending share**. It is machine-local and never in the vault (FR-STO-07).
 - An intent already handled must not be taken again (activity recreated, or Tegg reopened from Recents), or a share would be saved twice.
