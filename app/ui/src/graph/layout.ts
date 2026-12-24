@@ -535,7 +535,7 @@ const ROTATIONS = 4, RING_TRIES = 2, RING_GROWS = [1, 1.25, 1.5, 1.8] as const, 
  *  ring's sizes, are compared before. The RING_LARGER rings, at most LARGER.tall times as tall as wide, are tried where
  *  fewer than LARGER.from crossings are left: as many places for LARGER.tries of each size, LARGER.turns of one order at
  *  most, then the LARGER.again best of each with fewer than LARGER.near crossings get LARGER.more times as many,
- *  LARGER.share of them for the notes under the lines alone. Counted, not timed (D-913); together some 120 ms at most
+ *  LARGER.share of them for the notes under the lines alone. Counted, not timed (D-913); together some 0.1 s at most
  *  (NFR-PERF-11). */
 const RING_WORK = 12_000, RING_PLANS = 16, RING_AGAIN = 4, ORDER_WORK = 600_000, LARGER = { orders: 120_000, turns: 6, tries: 8, from: 8, near: 4, again: 4, more: 4, share: 0.6, tall: 5 } as const;
 function sinkable(usual: ModelNode[], fewest: ModelNode[], crossing: OrderCost, below: OrderCost, work: Work): ModelNode[][] {

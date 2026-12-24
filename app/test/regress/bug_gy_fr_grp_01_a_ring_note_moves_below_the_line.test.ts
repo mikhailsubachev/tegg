@@ -73,8 +73,10 @@ test('bug_gy_fr_grp_01_the_side_panel_finds_the_picture_without_crossings', () =
   const usual: Size[] = [[260, 640], [260, 800], [260, 950]], wider: Size[] = [[275, 800], [288, 640], [288, 800], [300, 800], [320, 800], [340, 800], [372, 910], [452, 900]];
   const cases: [string, string[], Size[]][] = [
     ['short names', ['Porada', 'Rozpočet', 'Jana', 'Výlet', 'Smlouva', 'Nákup', 'Beta', 'Kniha'], [[240, 800], [250, 800], ...usual, ...wider]],
-    // with long names some crossings stay in the narrowest panels (D-3591); at 260 px these had none before either
+    // with long names some crossings stay on a narrow panel, the usual one included (D-3591): these names have some at 240 and
+    // 250 px, and at 260 px they had none before either
     ['long names', WORDS, wider],
+    // names the larger rings help at 260 px; at 640 px of height only 7 of 64 sets come out clean (docs/plans/open-items.md)
     ['longer names', ['Výlet do hor', 'Porada', 'Auto', 'Čtenářský deník', 'Plán', 'Petr', 'Dům', 'Rezervace letenek'], usual],
     ['a long centre', ['Rozpočet 2027', 'Nákup', 'Smlouva', 'Porada', 'Dům', 'Rezervace letenek', 'Účty', 'Petr'], usual],
     ['four long names', ['Výlet do hor', 'Nákup', 'Rezervace letenek', 'Účty', 'Plán', 'Jana Nováková', 'Auto', 'Recept na koláč'], usual],
