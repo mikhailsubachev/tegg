@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.544, for review                                            |
+| **Document status** | Draft v1.545, for review                                            |
 | **Date**            | 2026-12-23                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -56,6 +56,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.511  | 2026-12-23 | The `l6-names` check reads a template filled with another template (one level) → D-3499 |
 | v1.512  | 2026-12-22 | Owner request: export a note to Markdown, plain text and PDF (slice EX-1, plan `docs/archive/plans/ex-1-single-note-export-plan.md`, criteria `docs/acceptance/export.md`, boards `Export`, `MobileExport`). Plain text becomes a format of FR-EXP-02 → D-3510; AP-2754…AP-2764 accepted → D-3511…D-3521 (D-3512 amends FR-EXP-03 and FR-MMP-05); CP-1…CP-3 accepted → D-3522…D-3524 |
 | v1.544  | 2026-12-23 | Owner request: the check that new tests fail first is faster, and the Rust AC runner no longer runs `tegg-core` twice → D-3586 (v1.513…v1.543 and D-3540…D-3585 are used by a branch in progress) |
+| v1.545  | 2026-12-24 | Owner decision: one small WebKit run may go beside a gate → D-3587 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -412,6 +413,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3523 | `Other properties` in an export (CP-2; owner, 2026-12-22: "accept all three recommendations"; slice EX-1, `docs/contracts/v1-export.md`) | Hidden properties and keys the type doesn't know are left out of plain text and PDF. Markdown with properties keeps the whole header. |
 | D-3524 | Tags in an export (CP-3; owner, 2026-12-22: "accept all three recommendations"; slice EX-1, `docs/contracts/v1-export.md`) | With `Include properties` on, plain text and PDF have a line `Tags: a, b` first. The note's own Created and Modified are left out. |
 | D-3586 | A faster check that new tests fail first (owner, 2026-12-23: "Build 2–4, measure 1"; the lock rule D-1330 is "measured, not changed") | `check-red` took 8–13 minutes per slice and the merge gate repeated it. (1) A passing `./verify check-red` is recorded for all worktrees, so the gate doesn't run that commit's new tests again. (2) It runs without retries (every new test is meant to fail, and each ran twice), with the gates' Cargo cache and stable worktree path instead of a build from nothing, and with a runner's files in one run when the runner declares `batch` (WebKit: the app is built once, not once per file). Each file is still judged on its own. (3) `cargo-junit.ts` recognises cargo's `Running tests/…` line also after text without a line break; since slice EX-1 one such text made all `tegg-core` AC files run twice. No check is removed. Refines D-343, D-610 and TS-I1 (TS-I AC-2, AC-4, AC-8…AC-11; `tools/qa/CONTRACT.md` §3.2.1, §5.2) |
+| D-3587 | One small WebKit run may go beside a gate (owner, 2026-12-24: "Allow small runs. One run at a time, up to 3 files and 2 workers; full gates still wait") | Waiting for the gate lock was the largest part of writing a slice's tests (about 1 h 45 min of 2 h 44 min). Measured on the reference Mac: 17 WebKit files that had been flaky, at gate settings with Rust tests beside them, three times alone and three times with small runs back to back: no failed or flaky test in 1,020 either way, and 17% more test time. A WebKit run outside `./verify` that names one to three test files and has at most 2 workers no longer takes the gate lock and doesn't wait for a `push`, `merge`, `check-red` or pre-push gate, nor they for it; a second small run waits for the first. It still waits for a `nightly`, `milestone` or `release` gate: they measure performance targets and weren't part of the measurement. Gates and larger runs wait for each other as before. If flaky tests increase, the rule is switched back. Refines D-1330 (TS-VERIFY AC-13; `tools/qa/CONTRACT.md` §3.5.1) |
 
 ---
 
