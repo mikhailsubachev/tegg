@@ -26,9 +26,10 @@ export const ROUNDS = 40;
 /** D-3589: where links still cross after that pass. `weight`: what a crossing costs in the pass's rounds from `from` on, run
  *  once more; `never`: the same on a drawing that has none; `clear`: the same when
  *  a mark looks for a free place (a dot on a line costs 400 there too); `rounds`, `gap`: how long and how far that drawing is opened;
- *  `crowded`: how many more of the dots may have less than half the wanted gap; `smaller`: the least zoom it may be shown at, against today's; `largest`: the most notes it is made for;
+ *  `crowded`: how many more of the dots may have less than half the wanted gap; `smaller`: the least zoom it may be shown at, against today's; `hopeless`: it is given up when it
+ *  would be shown at less than this before it is drawn together, `slow` for a group of more than `tangled` notes; `largest`: the most notes it is made for;
  *  `many`, `hard`: from this share of crossings to links on it comes first, or not at all in a group of more than `few` notes where some crossings have to stay. */
-export const UNCROSS = { weight: 8, from: 20, never: 1e5, clear: 400, rounds: 250, gap: 14, crowded: 0.1, smaller: 0.6, hopeless: 0.55, largest: 1500, tangled: 200, many: 0.25, hard: 0.33, few: 60 } as const;
+export const UNCROSS = { weight: 8, from: 20, never: 1e5, clear: 400, rounds: 250, gap: 14, crowded: 0.1, smaller: 0.6, hopeless: 0.4, slow: 0.55, largest: 1500, tangled: 200, many: 0.25, hard: 0.33, few: 60 } as const;
 /** D-3435: the camera's margin in every view. */
 export const FIT_MARGIN = 24;
 /** D-3435: the mean link length (px at 100 %) at which scaling up stops. A first value: the owner sets it from pictures. */
@@ -636,12 +637,12 @@ function* uncrossed(g: Net, now: Point[], perPx: number, canvas: Box): Generator
   const flat = straight(arrange(n, edges, now));
   const open = yield* spread(flat, g.r, edges, edges.map((e) => wanted(g, e, 1.2)), g.pin, UNCROSS.rounds, UNCROSS.gap);
   const fit = turned(open, canvas), sizes = new Map(g.r.map((x, i) => [String(i), 2 * x])), zoom = (p: Point[]) => fitDrawing(new Map(p.map((q, i) => [String(i), q])), sizes, canvas).zoom;
-  return zoom(fit) < zoom(now) * UNCROSS.hopeless ? null : yield* tune(g, fit, perPx, UNCROSS.never, 0, MOST_WORK / 2);
+  return zoom(fit) < zoom(now) * (n > UNCROSS.tangled ? UNCROSS.slow : UNCROSS.hopeless) ? null : yield* tune(g, fit, perPx, UNCROSS.never, 0, MOST_WORK / 2);
 }
 
 /** The final pass in slices; the return value is the result. Where no link crosses after D-3431's pass, that is the result.
  *  Else (D-3589) the same pass goes on with a higher cost for a crossing, then each group is drawn anew without crossings; the
- *  other way round for a large group or many crossings, where the graph can do without any, and never anew for a larger tangle. A later
+ *  other way round for a large group or many crossings, where the graph can do without any, and a larger tangle never anew. A later
  *  drawing is taken only when it has fewer faults, its dots keep their room and it isn't shown much smaller. */
 export function* finalSteps(input: ClusterInput, quick: Positions): Generator<void, Positions, void> {
   const { keys, net: g } = indexed(input);
@@ -667,20 +668,21 @@ export function* finalSteps(input: ClusterInput, quick: Positions): Generator<vo
   const room = crowded(g, points(best)) + UNCROSS.crowded, small = zoom(best) * UNCROSS.smaller;
   // drawn anew, a group that can do without crossings has none; the second pass seldom gets there in a large group or where
   // many links cross. Where many cross and some have to stay, drawing anew takes the longest and gains the least.
-  const crossing = subs.filter((sub, i) => crossings(sub, drawn[i], 0) > 0), clean = crossing.filter((sub) => sub.r.length <= UNCROSS.largest && isPlanar(sub.r.length, sub.edges));
-  const share = today / g.edges.length, all = clean.length === crossing.length;
-  const first = clean.some((sub) => sub.r.length > UNCROSS.tangled) || (all && share > UNCROSS.many);
-  const ways = first ? (['anew', 'again'] as const) : !all && share > UNCROSS.hard && crossing.some((sub) => sub.r.length > UNCROSS.few) ? (['again'] as const) : (['again', 'anew'] as const);
+  const crossing = subs.filter((sub, i) => crossings(sub, drawn[i], 0) > 0), clean = new Set(crossing.filter((sub) => sub.r.length <= UNCROSS.largest && isPlanar(sub.r.length, sub.edges)));
+  const share = today / g.edges.length, first = [...clean].some((sub) => sub.r.length > UNCROSS.tangled) || (clean.size === crossing.length && share > UNCROSS.many);
+  const hard = (sub: Net, p: Point[]) => !clean.has(sub) && sub.r.length > UNCROSS.few && crossings(sub, p, sub.edges.length) > UNCROSS.hard * sub.edges.length;
+  const ways = first ? (['anew', 'again'] as const) : (['again', 'anew'] as const);
   for (const way of ways) {
     const next = [...drawn];
     let other = false;
     for (const [i, sub] of subs.entries()) {
       yield;
-      if (!crossings(sub, drawn[i], 0)) continue;
+      if (!crossings(sub, drawn[i], 0) || (way === 'anew' && hard(sub, drawn[i]))) continue;
       const p = yield* way === 'again' ? tune(sub, drawn[i], px[i], UNCROSS.weight, UNCROSS.from, MOST_WORK / 3) : uncrossed(sub, drawn[i], px[i], input.canvas);
       if (p) { next[i] = p; other = true; }
     }
-    if (!other) continue;
+    // no group crosses its own links: they came with the clearing, which now keeps off them
+    if (!other && (crossing.length || way === 'anew')) continue;
     const q = yield* finished(input, keys, g, groups, next, aspect, UNCROSS.clear), c = faults(g, points(q));
     if (c < least && crowded(g, points(q)) <= room && zoom(q) >= small) { best = q; least = c; drawn = next; }
     if (!least) break;

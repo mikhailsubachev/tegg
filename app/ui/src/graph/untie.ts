@@ -1,7 +1,7 @@
 // Up to 14 drawn nodes (v1-graph §21.4.2): two steps against crossing links, both only where links still cross.
 // `belowLines` (D-3590): a ring note under a link between two others crosses it with its own link to the centre; it moves
 // towards the centre, below that line. `untie` (D-3589): the notes outside the ring were placed without looking at the
-// links; they look for places with fewer crossings. Notes that cause none, and the centre, never move. Deterministic (D-913).
+// links; where one crosses, they look for places with fewer. The centre never moves. Deterministic (D-913).
 import { seeded, type Point } from './geometry';
 import { MARK_GAP } from './marks';
 import { boxGap as rectGap, footRect, LABEL_CLEAR, labelRect, markRect, type Footprint, type Rect } from './room';
@@ -26,25 +26,25 @@ const apart = ([a, b]: TileLink, [u, v]: TileLink) => a !== u && a !== v && b !=
 const crossing = (l: TileLink, k: TileLink) => apart(l, k) && meet(l[0].x!, l[0].y!, l[1].x!, l[1].y!, k[0], k[1]);
 /** Whether the segment a–b comes within `by` px of the rectangle. */
 function runsOver(ax: number, ay: number, bx: number, by: number, r: Rect, near: number): boolean {
+  const l = r.l - near, t = r.t - near, R = r.r + near, b = r.b + near;
+  if ((ax < l && bx < l) || (ax > R && bx > R) || (ay < t && by < t) || (ay > b && by > b)) return false;
+  const dx = bx - ax, dy = by - ay;
   let lo = 0, hi = 1;
-  for (const [from, d, min, max] of [[ax, bx - ax, r.l - near, r.r + near], [ay, by - ay, r.t - near, r.b + near]]) {
-    if (Math.abs(d) < 1e-9) { if (from < min || from > max) return false; continue; }
-    const t = (min - from) / d, u = (max - from) / d;
-    lo = Math.max(lo, Math.min(t, u)); hi = Math.min(hi, Math.max(t, u));
-    if (lo > hi) return false;
-  }
-  return true;
+  if (Math.abs(dx) >= 1e-9) { const u = (l - ax) / dx, v = (R - ax) / dx; lo = Math.max(lo, Math.min(u, v)); hi = Math.min(hi, Math.max(u, v)); if (lo > hi) return false; }
+  if (Math.abs(dy) >= 1e-9) { const u = (t - ay) / dy, v = (b - ay) / dy; lo = Math.max(lo, Math.min(u, v)); hi = Math.min(hi, Math.max(u, v)); }
+  return lo <= hi;
 }
 /** What a place costs: a name under another note's mark (rule 8 comes first: never more of them than before), a
  *  crossing, a link over a mark, two names with no room for both, a link across a name, a link close by a mark; and 1
- *  for each UNTIE.px px from where the forces put the note and of its links. */
-const UNTIE = { under: 3000, crossing: 1000, over: 200, name: 80, across: 12, close: 6, px: 60, near: 2, clear: 8, apart: 16, places: 700, rounds: 8, again: 6 } as const;
+ *  for each UNTIE.px px from where the forces put the note and of its links. `work`: how many places `untie` looks at, shared
+ *  among the graph's links (a place costs more with more of them), so the UI never waits for it (NFR-PERF-11). */
+const UNTIE = { under: 3000, crossing: 1000, over: 200, name: 80, across: 12, close: 6, px: 60, near: 2, clear: 8, apart: 16, places: 700, rounds: 8, again: 6, work: 400_000 } as const;
 /** Moves the free tiles to places with fewer crossings and links over marks; `allowed` says where one may be, `spots` gives
  *  the places to try, `starts` pictures to try first where one is left, then `tries` random ones; `clear`: how far a
  *  link keeps from marks where it can, `prefer`: what a place costs on top; it stops
  *  when `work` is used up. Changes nothing where the fixed tiles alone account for all of them. */
 function improved(nodes: Tile[], links: TileLink[], room: Rect, allowed: (n: Tile, x: number, y: number) => boolean, spots: (n: Tile) => Point[],
-  { starts = [], tries = UNTIE.again, clear = UNTIE.clear, prefer = () => 0, work = { left: Infinity } }: { starts?: Map<Tile, Point>[]; tries?: number; clear?: number; prefer?: (x: number, y: number) => number; work?: Work } = {}): void {
+  { starts = [], tries = UNTIE.again, clear = UNTIE.clear, prefer = () => 0, work }: { starts?: Map<Tile, Point>[]; tries?: number; clear?: number; prefer?: (x: number, y: number) => number; work: Work }): void {
   const free = nodes.filter((n) => !n.fixed);
   if (!free.length) return;
   // the boxes of every note where it lies now
@@ -89,19 +89,19 @@ function improved(nodes: Tile[], links: TileLink[], room: Rect, allowed: (n: Til
     for (const l of links) {
       const [a, b] = l;
       if (a === n || b === n) continue;
-      if (runsOver(a.x!, a.y!, b.x!, b.y!, m, UNTIE.near)) c += UNTIE.over;
-      else if (runsOver(a.x!, a.y!, b.x!, b.y!, m, clear)) c += UNTIE.close;
+      if (runsOver(a.x!, a.y!, b.x!, b.y!, m, clear)) c += runsOver(a.x!, a.y!, b.x!, b.y!, m, UNTIE.near) ? UNTIE.over : UNTIE.close;
       if (t.r > t.l && runsOver(a.x!, a.y!, b.x!, b.y!, t, 0)) c += UNTIE.across;
+      if (c >= limit) return c;
     }
     for (const l of own.get(n)!) {
       const o = l[0] === n ? l[1] : l[0];
       c += Math.hypot(o.x! - x, o.y! - y) / UNTIE.px;
-      for (const k of links) if (apart(l, k) && meet(x, y, o.x!, o.y!, k[0], k[1])) c += UNTIE.crossing;
+      for (const k of links) if (apart(l, k) && meet(x, y, o.x!, o.y!, k[0], k[1]) && (c += UNTIE.crossing) >= limit) return c;
       if (c >= limit) return c;
       for (const q of nodes) {
         if (q === n || q === o) continue;
         const r = mark(q), u = name(q);
-        if (runsOver(x, y, o.x!, o.y!, r, UNTIE.near)) c += UNTIE.over; else if (runsOver(x, y, o.x!, o.y!, r, clear)) c += UNTIE.close;
+        if (runsOver(x, y, o.x!, o.y!, r, clear)) c += runsOver(x, y, o.x!, o.y!, r, UNTIE.near) ? UNTIE.over : UNTIE.close;
         if (u.r > u.l && runsOver(x, y, o.x!, o.y!, u, 0)) c += UNTIE.across;
       }
     }
@@ -113,6 +113,7 @@ function improved(nodes: Tile[], links: TileLink[], room: Rect, allowed: (n: Til
     for (let round = 0, moved = true; moved && round < UNTIE.rounds && work.left > 0; round++) {
       moved = false;
       for (const n of free) {
+        if (work.left <= 0) break;
         let least = cost(n, n.x!, n.y!, Infinity), to: Point | null = null;
         const see = (x: number, y: number) => { const c = cost(n, x, y, least); if (c < least - 1e-6) { least = c; to = { x, y }; } };
         see(home.get(n)!.x, home.get(n)!.y);
@@ -142,7 +143,7 @@ function improved(nodes: Tile[], links: TileLink[], room: Rect, allowed: (n: Til
 export function untie(nodes: Tile[], links: TileLink[], room: Rect, outside: (x: number, y: number) => boolean): void {
   const step = Math.max(12, Math.sqrt(((room.r - room.l) * (room.b - room.t)) / UNTIE.places)), places: Point[] = [];
   for (let y = room.t + step / 2; y < room.b; y += step) for (let x = room.l + step / 2; x < room.r; x += step) if (outside(x, y)) places.push({ x, y });
-  improved(nodes, links, room, (_, x, y) => outside(x, y), () => places);
+  improved(nodes, links, room, (_, x, y) => outside(x, y), () => places, { work: { left: Math.ceil(UNTIE.work / links.length) } });
 }
 
 /** Where a note may go inside the ring: `SECTOR` of the way to its neighbours' directions, so the ring's order stays. */
