@@ -809,7 +809,7 @@ fn fr_syn_02_ac11_view_writes_are_atomic() {
     std::fs::create_dir_all(work.join("app")).expect("setup: app dir");
     let kniha = b("Kniha o horách");
     let cases: Vec<(&str, String, Vec<String>)> = vec![
-        ("lanes", qpath(ROZ), vec![fixture(&qpath(ROZ)), expected("rozectene-lanes-horizontal.yml"), swapped(&fixture(&qpath(ROZ)), "modified: 2026-11-15T21:00:00+01:00", &format!("modified: {NOW}"))]),
+        ("lanes", qpath(ROZ), vec![fixture(&qpath(ROZ)), expected("rozectene-lanes-horizontal.yml"), swapped(&expected("rozectene-lanes-horizontal.yml"), "lanes: rows", "lanes: columns")]),
         ("views", BOOK.to_string(), vec![fixture(BOOK), expected("types/book-views-dragged.yml")]),
         ("card", kniha.clone(), vec![fixture("Books/Kniha o horách.md"), expected("books/kniha-o-horach-reading.md")]),
     ];

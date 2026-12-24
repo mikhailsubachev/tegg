@@ -5,9 +5,10 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { isAcTestFile, type Config } from './config.ts';
+import { isAcTestFile, type AcRunner, type Config } from './config.ts';
 import { parseJunitDir, type TestCase } from './junit.ts';
 import { gatePortBase } from './port.ts';
+import { readJson, sharedDir, writeJson } from './shared.ts';
 import {
   AC_TEST_CHANGE_TRAILER,
   AC_TEST_UNCHANGED_TRAILER,
@@ -264,6 +265,11 @@ export function createWorktree(root: string, sha: string, opts: { stable?: boole
   };
 }
 
+/** The shared Cargo build cache of tree gates and check-red (CONTRACT §3.2.1, D-343, D-3586): machine-local, under .verify/. */
+export function cargoCacheDir(root: string): string {
+  return path.join(root, '.verify', 'cargo-target');
+}
+
 /** The stable worktree's base directory for this repository: outside it, keyed by the checkout root. */
 export function stableWorktreeBase(root: string): string {
   const key = createHash('sha256').update(fs.realpathSync(root)).digest('hex').slice(0, 12);
@@ -362,33 +368,58 @@ export function redCaseProblems(file: string, cases: TestCase[]): string[] {
   return out;
 }
 
+/** A batch report split by test file, or undefined when a testcase belongs to no file or to several, or a file has no
+ *  testcase: then the report can't tell the files apart and each runs alone (CONTRACT §5.2). */
+export function casesByFile(files: string[], cases: TestCase[]): Map<string, TestCase[]> | undefined {
+  const by = new Map<string, TestCase[]>(files.map((f) => [f, []]));
+  for (const c of cases) {
+    const owners = c.classname === '' ? [] : files.filter((f) => f === c.classname || f.endsWith(`/${c.classname}`));
+    if (owners.length !== 1) return undefined;
+    by.get(owners[0])!.push(c);
+  }
+  return [...by.values()].some((l) => l.length === 0) ? undefined : by;
+}
+
+/**
+ * Runs the AC test files a commit adds, in the gates' stable worktree path and with their Cargo cache (D-3586): the
+ * worktree is made new from the commit, so its sources are the commit's, and Cargo rebuilds what they change.
+ */
 export function checkRed(root: string, cfg: Config, sha: string): RedResult {
   const files = addedAcTests(root, cfg, sha);
   if (files.length === 0) return { ok: false, messages: [`${shortSha(sha)}: no AC tests added`] };
-  const wt = createWorktree(root, sha);
+  const wt = createWorktree(root, sha, { stable: true });
   const messages: string[] = [];
   try {
     messages.push(...provideNodeModules(root, wt.dir, cfg.acRunners.map((r) => r.dir)));
     // D-343: runners under a gate need their own dev-server port, as gate steps do (CONTRACT §3.2.1).
-    const port = String(gatePortBase(wt.dir));
+    const env = strippedEnv({ VERIFY_GATE: 'check-red', VERIFY_PORT_BASE: String(gatePortBase(wt.dir)), CARGO_TARGET_DIR: cargoCacheDir(root) });
+    const run = (runner: AcRunner, chosen: string[]): TestCase[] => {
+      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tegg-red-'));
+      try {
+        const list = chosen.map((f) => sq(path.relative(runner.dir, f))).join(' ');
+        const cmd = runner.run.replaceAll('{files}', list).replaceAll('{junit}', sq(path.join(outDir, 'report.xml')));
+        exec('sh', ['-c', cmd], { cwd: path.join(wt.dir, runner.dir), env });
+        return parseJunitDir(outDir);
+      } finally {
+        fs.rmSync(outDir, { recursive: true, force: true });
+      }
+    };
+    const runnerOf = new Map(files.map((f) => [f, cfg.acRunners.find((r) => r.match.test(f))]));
+    const batched = new Map<string, TestCase[]>();
+    for (const runner of cfg.acRunners.filter((r) => r.batch)) {
+      const own = files.filter((f) => runnerOf.get(f) === runner).sort();
+      if (own.length < 2) continue;
+      for (const [f, cases] of casesByFile(own, run(runner, own)) ?? []) batched.set(f, cases);
+    }
     for (const file of files) {
-      const runner = cfg.acRunners.find((r) => r.match.test(file));
+      const runner = runnerOf.get(file);
       if (!runner) {
         messages.push(`${file}: no acRunners entry matches this file`);
         continue;
       }
-      const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tegg-red-'));
-      try {
-        const junit = path.join(outDir, 'report.xml');
-        const rel = path.relative(runner.dir, file);
-        const cmd = runner.run.replaceAll('{files}', sq(rel)).replaceAll('{junit}', sq(junit));
-        exec('sh', ['-c', cmd], { cwd: path.join(wt.dir, runner.dir), env: strippedEnv({ VERIFY_GATE: 'check-red', VERIFY_PORT_BASE: port }) });
-        const cases = parseJunitDir(outDir);
-        if (cases.length === 0) messages.push(`${file}: no testcases in the report (load or compile error?)`);
-        else messages.push(...redCaseProblems(file, cases));
-      } finally {
-        fs.rmSync(outDir, { recursive: true, force: true });
-      }
+      const cases = batched.get(file) ?? run(runner, [file]);
+      if (cases.length === 0) messages.push(`${file}: no testcases in the report (load or compile error?)`);
+      else messages.push(...redCaseProblems(file, cases));
     }
   } finally {
     wt.remove();
@@ -397,41 +428,44 @@ export function checkRed(root: string, cfg: Config, sha: string): RedResult {
 }
 
 /** Commits already found red, keyed by full SHA, valued by the acRunners fingerprint (CONTRACT §5.2.1). */
-function readRedCache(file: string): Record<string, string> {
-  try {
-    const v = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return v && typeof v === 'object' && !Array.isArray(v) ? v : {};
-  } catch {
-    return {};
+function readRedCache(file: string): Record<string, unknown> {
+  const v = readJson(file);
+  return v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+}
+
+const checkoutRedCache = (root: string) => path.join(root, '.verify', 'red-first-cache.json');
+
+function redFingerprint(cfg: Config): string {
+  const runners = cfg.acRunners.map((r) => ({ dir: r.dir, match: r.match.source, run: r.run, ...(r.batch ? { batch: true } : {}) }));
+  return createHash('sha256').update(JSON.stringify({ runners, patterns: cfg.acTestPatterns.map((p) => p.source) })).digest('hex');
+}
+
+/** Records a commit whose check-red passed, for every checkout of the repository (CONTRACT §5.2.1, D-3586). */
+export function recordRed(root: string, cfg: Config, sha: string): void {
+  const shared = sharedDir(root, true);
+  for (const file of [checkoutRedCache(root), ...(shared ? [path.join(shared, 'red-first.json')] : [])]) {
+    try {
+      writeJson(file, { ...readRedCache(file), [sha]: redFingerprint(cfg) });
+    } catch {
+      // A cache that can't be written only costs time on the next gate.
+    }
   }
 }
 
 export function redFirst(root: string, cfg: Config, range: string[]): CheckResult {
   const messages: string[] = [];
-  const cacheFile = path.join(root, '.verify', 'red-first-cache.json');
-  const fingerprint = createHash('sha256').update(JSON.stringify(cfg.acRunners.map((r) => ({ dir: r.dir, match: r.match.source, run: r.run })))).digest('hex');
-  const cache = readRedCache(cacheFile);
-  let added = false;
+  const shared = sharedDir(root);
+  const caches = [readRedCache(checkoutRedCache(root)), ...(shared ? [readRedCache(path.join(shared, 'red-first.json'))] : [])];
+  const fingerprint = redFingerprint(cfg);
   for (const sha of range) {
     if (parentsOf(root, sha).length > 1) continue; // merges are skipped (CONTRACT §5.0)
     if (addedAcTests(root, cfg, sha).length === 0) continue;
     if (hasTrailer(commitMessage(root, sha), RED_FIRST_EXEMPT_TRAILER)) continue;
     const full = git(root, ['rev-parse', sha]).trim();
-    if (cache[full] === fingerprint) continue;
+    if (caches.some((c) => c[full] === fingerprint)) continue;
     const r = checkRed(root, cfg, sha);
     if (!r.ok) messages.push(...r.messages.map((m) => `${shortSha(sha)} (red-first): ${m}`));
-    else {
-      cache[full] = fingerprint;
-      added = true;
-    }
-  }
-  if (added) {
-    try {
-      fs.mkdirSync(path.dirname(cacheFile), { recursive: true });
-      fs.writeFileSync(cacheFile, `${JSON.stringify(cache, null, 2)}\n`);
-    } catch {
-      // A cache that can't be written only costs time on the next gate.
-    }
+    else recordRed(root, cfg, full);
   }
   return check('red-first', messages);
 }

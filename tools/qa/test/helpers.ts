@@ -163,7 +163,8 @@ export type Step = {
 export type Config = {
   steps?: Step[];
   acTestPatterns?: string[];
-  acRunners?: Array<{ dir: string; match: string; run: string }>;
+  /** `batch` (CONTRACT §5.2 step 3, D-3586): check-red gives the runner all its files in one run. */
+  acRunners?: Array<{ dir: string; match: string; run: string; batch?: boolean }>;
   budgets?: Record<string, number>;
 };
 

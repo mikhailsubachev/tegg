@@ -1,6 +1,6 @@
 # Acceptance Criteria: Export (slice EX-1: one note on the Mac)
 
-See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §6.20). Plan: `docs/plans/ex-1-single-note-export-plan.md`; decision D-3510 (plain text); boards `Export` and `ExportDark`, sections A–D. The PDF prototype is done (plan, "What the prototype showed"); contract: `docs/contracts/v1-export.md`.
+See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §6.20). Plan: `docs/archive/plans/ex-1-single-note-export-plan.md`; decision D-3510 (plain text); boards `Export` and `ExportDark`, sections A–D. The PDF prototype is done (plan, "What the prototype showed"); contract: `docs/contracts/v1-export.md`.
 
 **Status: approved** (owner, 2026-12-22: "Accept all"): AP-2754…AP-2764 (in the plan) → D-3511…D-3521, in order; CP-1…CP-3 (contract §8) → D-3522…D-3524.
 
