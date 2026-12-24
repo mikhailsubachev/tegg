@@ -1467,6 +1467,47 @@ pub struct CapturedDto {
     pub type_name: String,
 }
 
+// ---------------------------------------------------------------- android-share §5.3 (slice SH)
+// The page's own types are in app/ui/src/ipc/share.ts (the contract's shapes); these are not exported to types.ts.
+// `ShareDraftDto` is `tegg_core::share::ShareDraft` itself.
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareFileDto {
+    pub index: u32,
+    pub name: String,
+    pub media_type: Option<String>,
+    pub size: u64,
+    pub pages: Option<u32>,
+    /// `unsupported` | `tooLarge` | `unreadable`.
+    pub error: Option<tegg_core::share::Refusal>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ShareDto {
+    pub id: String,
+    pub action: String,
+    pub mime_type: Option<String>,
+    pub text: Option<String>,
+    pub subject: Option<String>,
+    pub title: Option<String>,
+    pub process_text: Option<String>,
+    pub files: Vec<ShareFileDto>,
+    pub draft: Option<tegg_core::share::ShareDraft>,
+    /// Entries after this one.
+    pub waiting: u32,
+    /// A vault is open but its folder is gone.
+    pub vault_missing: bool,
+}
+
+/// `capture_create`'s `share`: the entry and the indices of its files to save, in share order.
+#[derive(Debug, Clone, Deserialize)]
+pub struct ShareSaveDto {
+    pub id: String,
+    pub files: Vec<usize>,
+}
+
 /// ms5-capture §2.2 (FR-CAP-01 AC-8): `capture-draft.json` in Application Support.
 #[derive(Debug, Clone, Serialize, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]

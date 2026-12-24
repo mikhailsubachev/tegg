@@ -6,4 +6,6 @@
         <item quantity="one">Syncing %d file…</item>
         <item quantity="other">Syncing %d files…</item>
     </plurals>
+    <!-- android-share §10.4 (slice SH): the toast after a shared capture; the app's own `share_saved` overrides it. -->
+    <string name="share_saved">"Saved to Tegg"</string>
 </resources>

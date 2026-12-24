@@ -83,6 +83,19 @@ export type ConflictRowDto = {
  *  counter at the start and when the answer settled (3C ordering checks, e.g. "the write resolved before the next read");
  *  `ok`: false when the command failed. */
 export type CallRecord = { cmd: string; args: unknown; at?: number; seq?: number; endSeq?: number; ok?: boolean; endAt?: number; result?: unknown };
+// Slice SH (docs/contracts/android-share.md §5.3, §11): a share waiting in the fake's queue, and what `share_current`
+// answers for it.
+export type FakeShare = {
+  intent: { action: string; type?: string; text?: string; subject?: string; title?: string; processText?: string };
+  files?: { name: string | null; b64?: string; mediaType?: string | null; size?: number; pages?: number | null; error?: 'unsupported' | 'tooLarge' | 'unreadable' | null }[];
+};
+export type ShareDraftDto = { type: string | null; title: string; text: string; tags: string[]; removed: number[]; noteId: string };
+export type ShareDto = {
+  id: string; action: string; mimeType: string | null; text: string | null; subject: string | null; title: string | null; processText: string | null;
+  files: { index: number; name: string; mediaType: string | null; size: number; pages: number | null; error: 'unsupported' | 'tooLarge' | 'unreadable' | null }[];
+  draft: ShareDraftDto | null; waiting: number; vaultMissing: boolean;
+};
+
 export type FakeCoreHandle = FakeImportHandle & {
   calls(): Promise<CallRecord[]>;
   writes(): Promise<number>;
@@ -235,6 +248,8 @@ export type JobReportDto = {
 /** ms3-shell §12.5 (D-219). */
 export type RecentVaultDto = { name: string; path: string; exists: boolean };
 export type FakeOptions = {
+  /** Slice SH (android-share §11): shares pending before the page loads (Android phone only). */
+  shares?: FakeShare[];
   uiState?: UiStateDto;
   /** D-1511 (FR-NAV-03 AC-14): the first answer of `nav_swipe_scroll` (default `true`, the setting on); AC-8's tests
    *  start with `false`. The handle's `swipeScroll(on)` changes it later. */
@@ -424,6 +439,7 @@ export async function installFakeCore(page: Page, vault: FakeVault | null, opts:
       const f = (window as any).__teggFake;
       if (!f) return null;
       if (p.startsWith('stage/')) return f.stagedBytes?.[p.slice('stage/'.length)] ?? null;
+      if (p.startsWith('.share/')) return (window as any).__teggShare?.preview(p.slice('.share/'.length)) ?? null; // SH §5.4
       if (p.startsWith('.tegg/')) return null;
       if (f.bin?.[p] !== undefined) return f.bin[p];
       // Bytes a test wrote with `setFile(path, Uint8Array)` that aren't UTF-8 (an image) are kept in `invalid`: the real
@@ -2782,6 +2798,84 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     },
   };
 
+
+  // Slice SH (docs/contracts/android-share.md §5.3, §11): the pending shares of the phone. The queue, the drafts and
+  // `share_done`'s calls are kept in sessionStorage, so a reload of the page stands for a restart.
+  type ShareEntry = { id: string; raw: FakeShare; draft: ShareDraftDto | null };
+  const SHARE_KEY = '__teggShare';
+  const stored = JSON.parse(sessionStorage.getItem(SHARE_KEY) ?? 'null') as { seq: number; queue: ShareEntry[]; done: { saved: boolean }[]; vaultMissing: boolean } | null;
+  const shares = stored ?? { seq: 0, queue: [] as ShareEntry[], done: [] as { saved: boolean }[], vaultMissing: false };
+  const keepShares = () => sessionStorage.setItem(SHARE_KEY, JSON.stringify(shares));
+  const addShare = (raw: FakeShare) => { shares.seq++; shares.queue.push({ id: String(shares.seq).padStart(10, '0'), raw, draft: null }); keepShares(); };
+  if (!stored) for (const sh of (opts.shares ?? [])) addShare(sh);
+  const shareType = (b64: string): string | null => {
+    const h = atob(b64.slice(0, 400));
+    const at = (i: number, t: string) => h.slice(i, i + t.length) === t;
+    if (at(0, '\x89PNG')) return 'image/png';
+    if (at(0, '\xff\xd8\xff')) return 'image/jpeg';
+    if (at(0, 'GIF8')) return 'image/gif';
+    if (at(0, 'RIFF') && at(8, 'WEBP')) return 'image/webp';
+    if (at(4, 'ftyphei') || at(4, 'ftypmif1')) return 'image/heic';
+    if (at(0, '%PDF-')) return 'application/pdf';
+    if (/^\s*(<\?xml[^>]*>\s*)?<svg/.test(h)) return 'image/svg+xml';
+    return null;
+  };
+  const shareFiles = (e: ShareEntry): ShareDto['files'] => (e.raw.files ?? []).map((f, index) => {
+    const size = f.size ?? (f.b64 ? atob(f.b64).length : 0);
+    const mediaType = f.mediaType !== undefined ? f.mediaType : (f.b64 ? shareType(f.b64) : null);
+    const error = f.error !== undefined ? f.error : size > 200 * 1024 * 1024 ? 'tooLarge' : mediaType ? null : 'unsupported';
+    const given = (f.name ?? '').trim() ? String(f.name).normalize('NFC') : null;
+    const ext: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'image/webp': 'webp', 'image/heic': 'heic', 'image/svg+xml': 'svg' };
+    const name = given ?? (error ? 'file' : mediaType === 'application/pdf' ? 'document.pdf' : `image.${ext[mediaType ?? ''] ?? 'jpg'}`);
+    return { index, name, mediaType: error ? null : mediaType, size, pages: f.pages ?? null, error };
+  });
+  const shareDto = (e: ShareEntry, waiting: number): ShareDto => ({
+    id: e.id, action: e.raw.intent.action, mimeType: e.raw.intent.type ?? null, text: e.raw.intent.text ?? null, subject: e.raw.intent.subject ?? null,
+    title: e.raw.intent.title ?? null, processText: e.raw.intent.processText ?? null, files: shareFiles(e), draft: e.draft, waiting, vaultMissing: shares.vaultMissing,
+  });
+  const entryOf = (id: unknown): ShareEntry => {
+    const e = shares.queue.find((x) => x.id === String(id));
+    if (!e) throw err('NotFound', `fake: no pending share ${String(id)}`);
+    return e;
+  };
+  const dropShare = (id: string) => { shares.queue = shares.queue.filter((x) => x.id !== id); keepShares(); };
+  /** `capture_create` with `share` (§7.2): the pairs of the listed files, then the note with one link paragraph each. */
+  async function saveShare(a: any) {
+    const e = entryOf(a.share.id);
+    const title = String(a.title ?? '').trim();
+    const planNote = async (files: Record<string, string>) => (await w.__teggSettings('capture_plan', { type: a.type, title: title || 'Untitled', text: a.text }, files, {})).result;
+    let plan = await planNote(state.vault!.files);
+    if (plan.error) throw plan.error;
+    const embeds: string[] = [];
+    const dtos = shareFiles(e);
+    // §7.2 step 1: every name is chosen before anything is written, and the note's free stem (D-291) also avoids the
+    // stems of the objects. The objects are planned first, without writing them.
+    const planned: Record<string, string> = { ...state.vault!.files };
+    const bins = Object.keys(x.bin);
+    for (const index of (a.share.files ?? []) as number[]) {
+      const q = { b64: e.raw.files![index].b64!, name: dtos[index].name, owner: plan.path, ownerTitle: title || null, date: isoLocal(Date.now()).slice(0, 10) };
+      const r = await w.__teggMedia('add', { ...q, now: isoLocal(Date.now()), id: '01JB6AFAKEPLAN000000000000' }, planned, bins);
+      if (r.error) throw r.error;
+      Object.assign(planned, r.writes.text);
+      bins.push(...Object.keys(r.writes.bin));
+    }
+    plan = await planNote(planned);
+    for (const index of (a.share.files ?? []) as number[]) {
+      const added: any = await addMedia({ b64: e.raw.files![index].b64!, name: dtos[index].name, owner: plan.path, ownerTitle: title || null, date: isoLocal(Date.now()).slice(0, 10) });
+      const depth = String(plan.path).split('/').length - 1;
+      const enc = String(added.file).replace(/[\x00-\x20()[\]<>%#?\\"]/g, (c: string) => `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, '0')}`);
+      const pdf = /\.pdf$/i.test(added.file);
+      embeds.push(`${pdf ? '' : '!'}[${pdf ? String(added.file).split('/').pop() : added.title}](${depth ? '../'.repeat(depth) : './'}${enc})`);
+    }
+    let text = String(a.text);
+    if (embeds.length) text += `\n${embeds.join('\n\n')}\n`;
+    state.vault!.files[plan.path] = text;
+    state.touch(plan.path);
+    state.writtenPaths.push(plan.path);
+    dropShare(e.id);
+    return { path: plan.path, title: (title || 'Untitled').normalize('NFC'), typeName: plan.typeName };
+  }
+
   // 5B (ms5-capture §2.2): the capture window's commands; every other command is refused as the ACL does (§2.1).
   const capture: Record<string, (a: any) => unknown> = {
     capture_context: async () => {
@@ -2796,6 +2890,7 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       if (state.control.hold) await new Promise<void>((r) => state.held.push(r));
       if (state.control.delayMs) await new Promise((r) => setTimeout(r, state.control.delayMs));
       if (state.control.fail === 'Io') throw err('Io', 'fake: write failed (Io)');
+      if (a.share) return saveShare(a);
       const r = await w.__teggSettings('capture_plan', { type: a.type, title: a.title, text: a.text }, state.vault.files, {});
       const plan = r.result;
       if (plan.error) throw plan.error;
@@ -2884,6 +2979,28 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     },
   };
 
+  // Slice SH (android-share §11): the share commands and the phone's capture commands, in the main window.
+  for (const c of ['capture_context', 'capture_create', 'capture_links']) (handlers as Record<string, (a: any) => unknown>)[c] = capture[c];
+  Object.assign(handlers, {
+    share_current: () => (shares.queue.length ? shareDto(shares.queue[0], shares.queue.length - 1) : null),
+    share_draft_set: (a: any) => { entryOf(a.id).draft = JSON.parse(JSON.stringify(a.draft)); keepShares(); return null; },
+    share_discard: (a: any) => { dropShare(entryOf(a.id).id); return null; },
+    share_done: (a: any) => { shares.done.push({ saved: !!a.saved }); keepShares(); return null; },
+  });
+  for (const c of ['share_current', 'share_draft_set', 'share_done']) READS.add(c);
+  w.__teggShare = {
+    arrive: (sh: FakeShare) => { addShare(sh); w.__TEGG_NATIVE__ && w.__TEGG_NATIVE__.receive('share', {}); },
+    pending: () => shares.queue.map((e, i) => shareDto(e, shares.queue.length - 1 - i)),
+    get done() { return shares.done; },
+    /** The remembered vault's folder is gone (`ShareDto.vaultMissing`). */
+    vaultMissing: (on: boolean) => { shares.vaultMissing = on; keepShares(); },
+    preview: (rest: string) => {
+      const [id, index] = rest.split('/');
+      const e = shares.queue.find((q) => q.id === id);
+      const f = e && shareFiles(e)[Number(index)];
+      return f && !f.error ? (e!.raw.files![Number(index)].b64 ?? null) : null;
+    },
+  };
   // Slice I2 (fake-import.ts): the import fake adds its commands to these.
   x.handlers = handlers;
   x.reads = READS;
@@ -2904,7 +3021,9 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
       try { out = Promise.resolve(c(args ?? {})); } catch (e) { out = Promise.reject(e); }
       return out.then((v) => { rec.ok = true; rec.result = v === undefined ? undefined : JSON.parse(JSON.stringify(v)); return v; }, (e) => { rec.ok = false; rec.result = JSON.parse(JSON.stringify(e ?? null)); throw e; });
     }
-    if (opts.window !== 'capture' && cmd in capture && cmd !== 'capture_open') { rec.ok = false; return Promise.reject(err('Forbidden', `fake ACL: ${cmd} is a capture-window command`)); }
+    // Slice SH (D-3575): the phone's main window takes capture_context, capture_create and capture_links.
+    const phoneCapture = w.__TEGG_PLATFORM__ === 'android' && ['capture_context', 'capture_create', 'capture_links'].includes(cmd);
+    if (opts.window !== 'capture' && cmd in capture && cmd !== 'capture_open' && !phoneCapture) { rec.ok = false; return Promise.reject(err('Forbidden', `fake ACL: ${cmd} is a capture-window command`)); }
     const h = handlers[cmd];
     // Slice GP (v1-graph §20.7, §20.9): an unknown command (the removed preset commands) is an error with no effect,
     // so it counts as no write.

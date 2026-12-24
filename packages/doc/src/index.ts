@@ -220,6 +220,8 @@ export { conversionUnit, objectFromUnit, replaceUnitWithEmbed, type ConvertUnit 
 // ---------------------------------------------------------------- slice 5B (ms5-capture §3.1, §7.3)
 
 export { captureParts, type CaptureParts } from './capture.js'
+// Slice SH (android-share §8): share to Tegg on Android.
+export { shareState, shareBody, shareUrl, shareCanSave, shareNote, type ShareFile, type ShareInput, type ShareState } from './share.js'
 export { applyInboxChange, appendSection, type InboxChange } from './inbox.js'
 export { tableCells, displayTable, displayTables, displayTablesAt, needsDisplayTable, splitRow, type TableAlign, type TableCells } from './table.js'
 export { cardBlocks, type CardBlock, type CardItem, type CardMark, type CardSpan } from './card.js'

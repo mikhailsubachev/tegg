@@ -5,9 +5,9 @@ import { invoke as tauriInvoke, type InvokeArgs, type InvokeOptions } from '@tau
 import { isAndroid } from '../platform';
 
 export const ANDROID_EXCLUDED: readonly string[] = [
-  // P1 capture
-  'capture_context', 'capture_create', 'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get',
-  'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_links', 'capture_open', 'capture_media_add',
+  // P1 capture. `capture_context`, `capture_create` and `capture_links` are the phone's since slice SH (D-3575).
+  'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get',
+  'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_open', 'capture_media_add',
   // P2 status item, hotkeys
   'hotkeys', 'hotkeys_retry', 'shell_settings', 'shell_settings_set',
   // P3 import window
@@ -34,7 +34,7 @@ export const ANDROID_EXCLUDED: readonly string[] = [
 
 const EXCLUDED = new Set(ANDROID_EXCLUDED);
 /** Reads the desktop UI makes on its own (no user action): refused without the alert. */
-const QUIET = new Set(['hotkeys', 'shell_settings', 'capture_context', 'capture_draft_get', 'import_status']);
+const QUIET = new Set(['hotkeys', 'shell_settings', 'capture_draft_get', 'import_status']);
 
 /** Palette commands whose only action is a refused command: not listed on Android (AR-03 AC-11). */
 export const ANDROID_HIDDEN_COMMANDS: ReadonlySet<string> = new Set([

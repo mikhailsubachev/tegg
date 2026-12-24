@@ -1,6 +1,20 @@
 // Small helpers of the capture window (it imports nothing from the main window's modules, ms5-capture §4).
+import { collator } from '../i18n/collate';
 import { t } from '../i18n/catalog';
 import { dateTimeSetting, formatDate } from '../i18n/dates';
+import type { CaptureTypeDto } from '../ipc/types';
+
+const FIRST = ['page', 'task', 'quick-note'];
+
+/** R55 order: Page, Task, Quick Note, then user types by D-122. The capture window and the phone's share sheet. */
+export function orderedTypes(types: CaptureTypeDto[]): CaptureTypeDto[] {
+  const first = FIRST.map((k) => types.find((x) => x.key === k)).filter((x): x is CaptureTypeDto => !!x);
+  const rest = types.filter((x) => !FIRST.includes(x.key)).sort((a, b) => collator().compare(a.name, b.name));
+  return [...first, ...rest];
+}
+
+/** D-604: the type's plural; without one (an older context), its folder's last part. */
+export const pluralOf = (d: CaptureTypeDto) => d.plural ?? (d.folder.split('/').filter(Boolean).pop() || d.name);
 
 const CROCKFORD = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 

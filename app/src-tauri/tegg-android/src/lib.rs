@@ -1,6 +1,6 @@
 //! docs/contracts/android-shell.md §6 (D-2018): the Kotlin side of the Android shell; android-sync.md §11 (AND-4): the
-//! Google sign-in in a Custom Tab and the token store. On other targets the plugin
-//! registers nothing and `TeggAndroid` is never managed.
+//! Google sign-in in a Custom Tab and the token store; android-share.md §6 (slice SH): the toast and the return after a
+//! shared capture. On other targets the plugin registers nothing and `TeggAndroid` is never managed.
 
 use tauri::plugin::{Builder, TauriPlugin};
 use tauri::Runtime;
@@ -111,6 +111,14 @@ mod android {
         /// not.
         pub fn ask_notifications(&self) -> Result<(), String> {
             self.0.run_mobile_plugin::<Empty>("askNotifications", ()).map(|_| ()).map_err(|e| e.to_string())
+        }
+        /// android-share §6 (D-3543, D-3582): `shareDone { toast, last }`. `toast`: a shared capture was saved; `last`:
+        /// no share is left pending, so the app it came from is brought back.
+        pub fn share_done(&self, toast: bool, last: bool) -> Result<(), String> {
+            self.0
+                .run_mobile_plugin::<Empty>("shareDone", serde_json::json!({ "toast": toast, "last": last }))
+                .map(|_| ())
+                .map_err(|e| e.to_string())
         }
     }
 

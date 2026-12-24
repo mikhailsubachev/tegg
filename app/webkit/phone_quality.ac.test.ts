@@ -30,7 +30,9 @@ test.use({ timezoneId: 'Europe/Prague' });
 
 /** RA2's groups P1…P5, J, V, O (docs/acceptance/android-shell.md; contract android-shell.md §2.1). */
 const RA2_EXCLUDED = [
-  'capture_context', 'capture_create', 'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get', 'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_open', 'capture_media_add',
+  // Slice SH (D-3575, android-share §13): capture_context and capture_create are the phone's now (AC-Test-Change,
+  // approved by the owner).
+  'capture_ready', 'capture_hide', 'capture_resize', 'capture_open_main', 'capture_draft_get', 'capture_draft_set', 'capture_saved_show', 'capture_saved_hover', 'capture_suggest', 'capture_open', 'capture_media_add',
   'hotkeys', 'hotkeys_retry', 'shell_settings', 'shell_settings_set',
   'import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_start', 'import_status', 'import_discard', 'import_transform_result',
   'vault_pick_dir', 'media_pick', 'vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit',

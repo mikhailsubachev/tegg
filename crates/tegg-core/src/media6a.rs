@@ -242,7 +242,7 @@ pub fn is_generic_name(stem: &str) -> bool {
 }
 
 /// The name's extension when it has one (short, alphanumeric).
-fn split_ext(name: &str) -> (&str, Option<&str>) {
+pub(crate) fn split_ext(name: &str) -> (&str, Option<&str>) {
     match name.rsplit_once('.') {
         Some((stem, ext)) if !stem.is_empty() && !ext.is_empty() && ext.len() <= 5 && ext.chars().all(|c| c.is_ascii_alphanumeric()) => (stem, Some(ext)),
         _ => (name, None),
@@ -251,8 +251,11 @@ fn split_ext(name: &str) -> (&str, Option<&str>) {
 
 /// D-51 sanitizing with the whole file name ≤ 200 UTF-8 bytes (§11, AP-555).
 fn file_stem(stem: &str, ext: &str) -> String {
-    let mut s = sanitize_file_stem(stem);
-    let max = 200usize.saturating_sub(ext.len() + 1);
+    cut(sanitize_file_stem(stem), 200usize.saturating_sub(ext.len() + 1))
+}
+
+/// `s` in at most `max` bytes, cut on a character boundary.
+fn cut(mut s: String, max: usize) -> String {
     if s.len() > max {
         let mut end = max;
         while !s.is_char_boundary(end) {
@@ -261,6 +264,19 @@ fn file_stem(stem: &str, ext: &str) -> String {
         s = s[..end].trim_end_matches([' ', '.']).to_string();
     }
     s
+}
+
+/// The file stem of `"{base} {n}"`. Where the 200-byte cut would take the number off (every `n` would then give the
+/// same name), the base is shortened instead.
+fn numbered_stem(base: &str, n: u32) -> String {
+    let number = format!(" {n}");
+    let whole = sanitize_file_stem(&format!("{base}{number}"));
+    // A reserved name gets `_` after the number.
+    if whole.trim_end_matches('_').ends_with(&number) {
+        return whole;
+    }
+    let short = cut(sanitize_file_stem(base), 200 - number.len());
+    sanitize_file_stem(&format!("{short}{number}"))
 }
 
 fn join(dir: &str, name: &str) -> String {
@@ -278,9 +294,9 @@ pub fn media_names(exists: &dyn Fn(&str) -> bool, req: &NameRequest) -> MediaNam
     let file = join(&req.attachments, &unique_file_name(&fstem, &ext, &|n: &str| exists(&join(&req.attachments, n))));
     let (object, title) = if is_generic_name(&stem) {
         let base = req.owner_title.as_deref().map(|t| nfc(t.trim())).filter(|t| !t.is_empty()).unwrap_or_else(|| format!("Capture {}", req.date));
-        let n = (1..).find(|n| !exists(&join(&req.folder, &format!("{}.md", sanitize_file_stem(&format!("{base} {n}")))))).unwrap_or(1);
-        let title = format!("{base} {n}");
-        (join(&req.folder, &format!("{}.md", sanitize_file_stem(&title))), title)
+        let object = |n: u32| join(&req.folder, &format!("{}.md", numbered_stem(&base, n)));
+        let n = (1u32..).find(|n| !exists(&object(*n))).unwrap_or(1);
+        (object(n), format!("{base} {n}"))
     } else {
         let ostem = sanitize_file_stem(&stem);
         (join(&req.folder, &unique_file_name(&ostem, "md", &|n: &str| exists(&join(&req.folder, n)))), stem)

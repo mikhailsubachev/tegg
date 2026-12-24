@@ -12,6 +12,8 @@ mod mobile;
 // docs/contracts/android-sync.md §1, §10 (slice AND-4): built-in Google Drive sync and its transport, Android only.
 #[cfg(mobile)]
 mod mobilesync;
+#[cfg(mobile)]
+mod shellshare;
 #[cfg(target_os = "android")]
 mod transport;
 // docs/contracts/android-shell.md §1: compiled on every target, host-tested.
@@ -2210,7 +2212,7 @@ fn mobile_run() {
                 link_create_plan, link_create, daily_view, daily_dates, daily_draft, daily_create, daily_context,
                 daily_backlinks, job_cancel, job_confirm, job_report, job_retry, job_transform_result, job_interrupted,
                 job_resolve_interrupted, backups_list, editor_open, editor_close, task_list, daily_tasks,
-                shell5b::vault_settings, shell5b::vault_settings_patch, shell5b::inbox_list, shell5b::inbox_count,
+                shell5b::capture_context, shell5b::capture_create, shell5b::capture_links, shell5b::vault_settings, shell5b::vault_settings_patch, shell5b::inbox_list, shell5b::inbox_count,
                 shell5b::index_versions, shell6a::trash_list, shell6a::object_trash, shell6a::trash_restore, shell6a::media_add,
                 shell6a::media_add_paths, shell4d::tag_objects, shell4d::index_tagged_objects, shell4d::tag_usage,
                 shell4d::tag_new_path, shell4e::jobs_ready, shell4e::review_backfill_start, shell4d::job_plan, shellg1::graph_neighbourhood, shellg1::graph_vault,
@@ -2220,7 +2222,8 @@ fn mobile_run() {
                 mobile::android_recovery_get, mobile::android_recovery_drop, mobile::android_ime, mobilesync::sync_state,
                 mobilesync::sync_now, mobilesync::sync_signal, mobilesync::sync_sign_in, mobilesync::sync_folders,
                 mobilesync::sync_preview, mobilesync::sync_pair, mobilesync::sync_settings_set, mobilesync::sync_sign_out,
-                mobilesync::sync_fetch, mobilesync::sync_remove_vault, mobilesync::sync_conflict_keep, mobilesync::sync_held
+                mobilesync::sync_fetch, mobilesync::sync_remove_vault, mobilesync::sync_conflict_keep, mobilesync::sync_held,
+                shellshare::share_current, shellshare::share_draft_set, shellshare::share_discard, shellshare::share_done
             ]);
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| -> bool {
                 mobile::ipc_log(invoke.message.command());

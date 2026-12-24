@@ -200,6 +200,11 @@ const COMMANDS: &[&str] = &[
     "sync_remove_vault",
     "sync_conflict_keep",
     "sync_held",
+    // android-share §5.1 (D-3575): the pending share's commands.
+    "share_current",
+    "share_draft_set",
+    "share_discard",
+    "share_done",
 ];
 
 fn main() {

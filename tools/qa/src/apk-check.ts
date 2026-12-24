@@ -37,7 +37,13 @@ export type ApkFacts = {
   libHasClientId?: boolean;
   /** Slice AND-4 (D-2768, AR-08 AC-9): the bytes `TEGG_TEST_REMOTE` are in lib/arm64-v8a/libtegg_app_lib.so. */
   libHasTestRemote?: boolean;
+  /** Slice SH (FR-CAP-08 AC-1; android-share §12.3): the intent filters of the manifest's `…MainActivity`. */
+  shareFilters?: IntentFilter[];
+  /** Slice SH: those of `…ShareActivity`, which other apps share to. */
+  shareActivityFilters?: IntentFilter[];
 };
+
+export type IntentFilter = { actions: string[]; categories: string[]; mimeTypes: string[] };
 
 export type ApkService = { name: string; actions: string[]; exported?: boolean | null; foregroundServiceType?: string | null };
 
@@ -54,6 +60,12 @@ const isBackground = (p: string) => BACKGROUND.includes(p) || p.startsWith('andr
 const SYNC_SERVICE = 'app.tegg.android.SyncService';
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
 const ID = { release: 'app.tegg.preview', test: 'app.tegg.desktop' } as const;
+/** android-share §2 (D-3544, D-3546): what Tegg offers to take, per action; nothing more. */
+const SHARE_TYPES: [string, string[]][] = [
+  ['SEND', ['text/plain', 'image/*', 'application/pdf']],
+  ['SEND_MULTIPLE', ['image/*', 'application/pdf']],
+  ['PROCESS_TEXT', ['text/plain']],
+];
 
 /** RA7: MAJOR·10⁶ + MINOR·10³ + PATCH. */
 export function versionCode(v: string): number {
@@ -143,6 +155,25 @@ export function checkApk(f: ApkFacts, e: ApkExpect): string[] {
   // AR-08 AC-5.
   if (e.kind === 'release' && f.libHasTestEnv) out.push('the release library contains test-env.json (test hooks, D-2032)');
   if (e.kind === 'test' && !f.libHasTestEnv) out.push('the test library lacks test-env.json (test hooks, D-2032)');
+  // FR-CAP-08 AC-1 (android-share §12.3): the share and selection-menu filters, and no test sender in a product APK.
+  if (f.shareFilters !== undefined || f.shareActivityFilters !== undefined) {
+    for (const [name, types] of SHARE_TYPES) {
+      const action = `android.intent.action.${name}`;
+      // An app that shares for a result keeps the started activity in its own task, so MainActivity takes none (AC-1).
+      if ((f.shareFilters ?? []).some((x) => x.actions.includes(action))) out.push(`MainActivity declares an intent filter for ${action}; it belongs to ShareActivity (FR-CAP-08 AC-1)`);
+      const hits = (f.shareActivityFilters ?? []).filter((x) => x.actions.includes(action));
+      if (hits.length !== 1) {
+        out.push(`ShareActivity declares ${hits.length} intent filters for ${action}, expected one (FR-CAP-08 AC-1)`);
+        continue;
+      }
+      const [hit] = hits;
+      if (!hit.categories.includes('android.intent.category.DEFAULT')) out.push(`the filter for ${action} lacks CATEGORY_DEFAULT (FR-CAP-08 AC-1)`);
+      const got = [...hit.mimeTypes].sort().join(', ');
+      const want = [...types].sort().join(', ');
+      if (got !== want) out.push(`the filter for ${action} takes ${got || 'no type'}, expected ${want} (FR-CAP-08 AC-1)`);
+    }
+  }
+  for (const c of f.dexClasses ?? []) if (c.startsWith('app/tegg/testshare/')) out.push(`the dex files hold the test sender class ${c} (testshare, FR-CAP-08 AC-1)`);
   // android-edit §16.3 (D-2519): the test input method never ships in a product APK, release or test.
   for (const c of f.dexClasses ?? []) if (c.startsWith('app/tegg/testime/')) out.push(`the dex files hold the test input method class ${c} (testime, D-2519)`);
   for (const s of f.services ?? []) {
@@ -216,6 +247,57 @@ export function fgsTypeNames(value: string): string {
   return names.join('|');
 }
 
+/** android-share §12.3: the intent filters of the `activity` whose `android:name` is `activity`, in manifest order (an
+ *  `activity-alias` is not an `activity`). */
+export function manifestIntentFilters(tree: string, activity: string): IntentFilter[] {
+  const lines = tree.split('\n');
+  const indent = (l: string) => l.length - l.trimStart().length;
+  const out: IntentFilter[] = [];
+  for (const block of activityBlocks(lines)) {
+    if (block.name !== activity) continue;
+    let filter: IntentFilter | null = null;
+    let base = 0;
+    let child = '';
+    for (const l of block.body) {
+      const element = /^\s*E: ([\w-]+)/.exec(l)?.[1];
+      if (element === 'intent-filter') {
+        filter = { actions: [], categories: [], mimeTypes: [] };
+        base = indent(l);
+        child = '';
+        out.push(filter);
+      } else if (!filter || (l.trim() !== '' && indent(l) <= base)) {
+        filter = null;
+      } else if (element !== undefined) {
+        child = element;
+      } else if (child === 'action' || child === 'category') {
+        const name = /:name\([^)]*\)="([^"]*)"/.exec(l)?.[1];
+        if (name !== undefined) (child === 'action' ? filter.actions : filter.categories).push(name);
+      } else if (child === 'data') {
+        const type = /:mimeType\([^)]*\)="([^"]*)"/.exec(l)?.[1];
+        if (type !== undefined) filter.mimeTypes.push(type);
+      }
+    }
+  }
+  return out;
+}
+
+/** The `activity` elements of an `aapt2 dump xmltree` manifest: the name and the lines inside. */
+function activityBlocks(lines: string[]): { name: string; body: string[] }[] {
+  const indent = (l: string) => l.length - l.trimStart().length;
+  const out: { name: string; body: string[] }[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    if (!/^\s*E: activity(?![\w-])/.test(lines[i])) continue;
+    const base = indent(lines[i]);
+    const block = { name: '', body: [] as string[] };
+    for (let j = i + 1; j < lines.length && (lines[j].trim() === '' || indent(lines[j]) > base); j++) {
+      block.body.push(lines[j]);
+      if (!block.name && indent(lines[j]) === base + 2) block.name = /^\s*A: .*:name\([^)]*\)="([^"]*)"/.exec(lines[j])?.[1] ?? '';
+    }
+    out.push(block);
+  }
+  return out;
+}
+
 /** android-sync §15.3: the `receiver` elements, with their intent-filter actions. */
 export function manifestReceivers(tree: string): { name: string; actions: string[] }[] {
   return manifestComponents(tree, 'receiver');
@@ -286,6 +368,12 @@ export function readApk(apk: string): ApkFacts {
   const libHasClientId = libBytes.includes(Buffer.from('.apps.googleusercontent.com'));
   const libHasTestRemote = libBytes.includes(Buffer.from('TEGG_TEST_REMOTE'));
   const dexClasses = entries.filter((x) => /^classes\d*\.dex$/.test(x)).flatMap((x) => dexClassNames(execFileSync('unzip', ['-p', apk, x], { maxBuffer: 512 * 1024 * 1024 })));
+  // The classes stay in app.tegg.desktop whatever the application id is (the release adds only an alias).
+  const activities = activityBlocks(manifest.split('\n')).map((a) => a.name);
+  const filtersOf = (cls: string) => {
+    const name = activities.find((a) => a.endsWith(`.${cls}`));
+    return name === undefined ? [] : manifestIntentFilters(manifest, name);
+  };
   return {
     package: pick(/package: name='([^']+)'/),
     versionName: pick(/versionName='([^']*)'/),
@@ -306,6 +394,8 @@ export function readApk(apk: string): ApkFacts {
     receivers: manifestReceivers(manifest),
     libHasClientId,
     libHasTestRemote,
+    shareFilters: filtersOf('MainActivity'),
+    shareActivityFilters: filtersOf('ShareActivity'),
   };
 }
 

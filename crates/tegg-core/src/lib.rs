@@ -1361,3 +1361,7 @@ mod review_backfill;
 /// v1-views §25 (Q2-T, R202): the default task views, their migration and `Restore default views`.
 pub mod taskviews;
 mod yaml_text;
+
+// ------------------------------------------------------------------------------------------------ slice SH
+// docs/contracts/android-share.md §4, §7: the pending-share store and the save (`share.rs`).
+pub mod share;
