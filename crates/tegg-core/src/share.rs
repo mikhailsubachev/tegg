@@ -821,7 +821,7 @@ mod tests {
         write_local_file(&root.join(".tegg/vault.yml"), include_bytes!("../../../tests/fixtures/vaults/new-empty/.tegg/vault.yml")).expect("vault");
         let jpg = include_bytes!("../../../tests/fixtures/media/plain.jpg");
         write_local_file(&entry.join("f0"), jpg).expect("copy");
-        let meta = format!(r#"{{"v":1,"action":"android.intent.action.SEND","mimeType":"image/*","text":null,"subject":null,"title":null,"processText":null,"files":[{{"name":"a.jpg","size":{},"error":null}}]}}"#, jpg.len());
+        let meta = format!(r#"{{"v":1,"action":"SEND","mimeType":"image/*","text":null,"subject":null,"title":null,"processText":null,"files":[{{"name":"a.jpg","size":{},"error":null}}]}}"#, jpg.len());
         write_local_file(&entry.join(META), meta.as_bytes()).expect("share.json");
         let core = Core::open(&root, &AppDirs { root: tmp.path().join("app") }, CoreOptions { watch: false, sync: None }).expect("open");
         assert!(core.wait_idle(Duration::from_secs(60)));
