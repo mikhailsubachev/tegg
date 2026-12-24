@@ -47,9 +47,9 @@ function improved(nodes: Tile[], links: TileLink[], room: Rect, allowed: (n: Til
   { starts = [], tries = UNTIE.again, clear = UNTIE.clear, prefer = () => 0, work }: { starts?: Map<Tile, Point>[]; tries?: number; clear?: number; prefer?: (x: number, y: number) => number; work: Work }): void {
   const free = nodes.filter((n) => !n.fixed);
   if (!free.length) return;
-  // the boxes of every note where it lies now
-  const box = new Map<Tile, { m: Rect; f: Rect; t: Rect }>(), mark = (n: Tile) => box.get(n)!.m, foot = (n: Tile) => box.get(n)!.f, name = (n: Tile) => box.get(n)!.t;
-  const put = (n: Tile, p: Point) => { n.x = p.x; n.y = p.y; box.set(n, { m: markRect(p, n.f), f: footRect(p, n.f), t: labelRect(p, n.f) }); };
+  // the boxes of every note where it lies now, by its place in `nodes`: they are read some 100,000 times
+  const index = new Map(nodes.map((n, i) => [n, i])), box: { m: Rect; f: Rect; t: Rect }[] = [], mark = (n: Tile) => box[index.get(n)!].m, foot = (n: Tile) => box[index.get(n)!].f, name = (n: Tile) => box[index.get(n)!].t;
+  const put = (n: Tile, p: Point) => { n.x = p.x; n.y = p.y; box[index.get(n)!] = { m: markRect(p, n.f), f: footRect(p, n.f), t: labelRect(p, n.f) }; };
   for (const n of nodes) put(n, { x: n.x!, y: n.y! });
   const hides = (label: Rect, m: Rect) => label.r > label.l && rectGap(label, m) < 0.01;
   /** The crossings and the links over marks among these notes and links. */
@@ -69,7 +69,9 @@ function improved(nodes: Tile[], links: TileLink[], room: Rect, allowed: (n: Til
   if (lines(nodes, links, 0) <= lines(still, held, 0)) return;
   const must = lines(still, held), hidden = under();
   let bad = lines(nodes, links);
-  const own = new Map(free.map((n) => [n, links.filter((l) => l.includes(n))])), home = new Map(free.map((n) => [n, { x: n.x!, y: n.y! }]));
+  // each free note's links, by their other end `o` and the links they may cross; and the links of the others
+  const own = new Map(free.map((n) => [n, links.filter((l) => l.includes(n)).map((l) => ({ o: l[0] === n ? l[1] : l[0], others: links.filter((k) => apart(l, k)) }))])), rest = new Map(free.map((n) => [n, links.filter((l) => !l.includes(n))]));
+  const home = new Map(free.map((n) => [n, { x: n.x!, y: n.y! }]));
   /** From `limit` on it stops counting: the place is out already. */
   const cost = (n: Tile, x: number, y: number, limit: number): number => {
     if (!allowed(n, x, y)) return Infinity;
@@ -78,29 +80,27 @@ function improved(nodes: Tile[], links: TileLink[], room: Rect, allowed: (n: Til
     if (f.l < room.l - 0.01 || f.r > room.r + 0.01 || f.t < room.t - 0.01 || f.b > room.b + 0.01) return Infinity;
     const m = markRect(p, n.f), t = labelRect(p, n.f);
     let c = Math.hypot(x - from.x, y - from.y) / UNTIE.px + prefer(x, y);
-    for (const o of nodes) {
+    for (let i = 0; i < nodes.length; i++) {
+      const o = nodes[i], b = box[i];
       if (o === n) continue;
-      if (rectGap(m, mark(o)) < MARK_GAP + 0.01) return Infinity;
-      if (hides(t, mark(o)) || hides(name(o), m)) c += UNTIE.under;
+      if (rectGap(m, b.m) < MARK_GAP + 0.01) return Infinity;
+      if (hides(t, b.m) || hides(b.t, m)) c += UNTIE.under;
       // LABEL_CLEAR from the ring, so that a live update keeps the place (§21.4.6)
-      if (rectGap(f, foot(o)) < (o.fixed ? LABEL_CLEAR : MARK_GAP) + 0.01) c += UNTIE.name;
+      if (rectGap(f, b.f) < (o.fixed ? LABEL_CLEAR : MARK_GAP) + 0.01) c += UNTIE.name;
     }
     if (c >= limit) return c;
-    for (const l of links) {
-      const [a, b] = l;
-      if (a === n || b === n) continue;
+    for (const [a, b] of rest.get(n)!) {
       if (runsOver(a.x!, a.y!, b.x!, b.y!, m, clear)) c += runsOver(a.x!, a.y!, b.x!, b.y!, m, UNTIE.near) ? UNTIE.over : UNTIE.close;
       if (t.r > t.l && runsOver(a.x!, a.y!, b.x!, b.y!, t, 0)) c += UNTIE.across;
       if (c >= limit) return c;
     }
-    for (const l of own.get(n)!) {
-      const o = l[0] === n ? l[1] : l[0];
+    for (const { o, others } of own.get(n)!) {
       c += Math.hypot(o.x! - x, o.y! - y) / UNTIE.px;
-      for (const k of links) if (apart(l, k) && meet(x, y, o.x!, o.y!, k[0], k[1]) && (c += UNTIE.crossing) >= limit) return c;
+      for (const k of others) if (meet(x, y, o.x!, o.y!, k[0], k[1]) && (c += UNTIE.crossing) >= limit) return c;
       if (c >= limit) return c;
-      for (const q of nodes) {
+      for (let i = 0; i < nodes.length; i++) {
+        const q = nodes[i], { m: r, t: u } = box[i];
         if (q === n || q === o) continue;
-        const r = mark(q), u = name(q);
         if (runsOver(x, y, o.x!, o.y!, r, clear)) c += runsOver(x, y, o.x!, o.y!, r, UNTIE.near) ? UNTIE.over : UNTIE.close;
         if (u.r > u.l && runsOver(x, y, o.x!, o.y!, u, 0)) c += UNTIE.across;
       }

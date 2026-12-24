@@ -6,6 +6,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { buildModel } from '../../ui/src/graph/graphModel';
 import { layoutWithInfo } from '../../ui/src/graph/layout';
+import { isPlanar } from '../../ui/src/graph/planar';
 import { footprint, labelRect, markRect } from '../../ui/src/graph/room';
 import type { GraphResultDto } from '../../ui/src/graph/types';
 import { CANVAS, crossingPairs, degrees, rng, type Pair } from '../graph-clusters-data';
@@ -27,8 +28,8 @@ const hits = (a: Pt, b: Pt, r: { l: number; t: number; r: number; b: number }) =
   return false;
 };
 type Canvas = 'full' | 'panel';
-function drawn(n: number, links: [number, number][], canvas: Canvas) {
-  const { r, edges } = around(n, links), size = CANVAS[canvas], model = buildModel(r, { sizeByLinks: true, scale: canvas });
+function drawn(n: number, links: [number, number][], canvas: Canvas, size: { width: number; height: number } = CANVAS[canvas], titles = WORDS) {
+  const { r, edges } = around(n, links), model = buildModel({ ...r, nodes: r.nodes.map((x, i) => ({ ...x, title: titles[i] })) }, { sizeByLinks: true, scale: canvas });
   const { positions: p, info } = layoutWithInfo(model, size, undefined, canvas === 'panel' ? { distance: 72, charge: -150, scale: canvas } : {});
   const c = p.get(path(0))!, ring = info.ring!;
   /** How far out a note is, 1 on the ring. */
@@ -37,7 +38,7 @@ function drawn(n: number, links: [number, number][], canvas: Canvas) {
   const covered = boxes.flatMap((a) => boxes.filter((b) => b !== a && a.name.l < b.mark.r && b.mark.l < a.name.r && a.name.t < b.mark.b && b.mark.t < a.name.b).map((b) => `${a.key} under ${b.key}`));
   // a line that runs over a third note reads as a crossing
   const over = edges.flatMap(([a, b]) => boxes.filter((x) => x.key !== a && x.key !== b && hits(p.get(a)!, p.get(b)!, x.mark)).map((x) => `${a} – ${b} over ${x.key}`));
-  return { p, c, out, covered, over, crossings: crossingPairs(p, edges).map((x) => x.map((e) => e.join(' – ')).join(' × ')), moved: Array.from({ length: n }, (_, i) => i + 1).filter((i) => out(i) < 0.99) };
+  return { p, c, ring, out, covered, over, crossings: crossingPairs(p, edges).map((x) => x.map((e) => e.join(' – ')).join(' × ')), moved: Array.from({ length: n }, (_, i) => i + 1).filter((i) => out(i) < 0.99) };
 }
 
 for (const canvas of ['full', 'panel'] as const) test(`bug_gy_fr_grp_01_three_linked_neighbours_${canvas}`, () => {
@@ -60,8 +61,7 @@ test('bug_gy_fr_grp_01_the_owners_pictures', () => {
   assert.equal(eleven.moved.length, 1, 'one note below the line is enough');
   for (const canvas of ['full', 'panel'] as const) {
     const seven = drawn(7, [[1, 4], [1, 6], [4, 6], [1, 2], [4, 2]], canvas);
-    // four linked notes don't fit below each other's lines with their names on the narrowest panel: fewer crossings, not none
-    assert.ok(seven.crossings.length <= (canvas === 'panel' ? 2 : 0), `Rozpočet 2027, Smlouva, Projekt Beta and Jana Nováková, ${canvas}: 3 before, now ${seven.crossings}`);
+    assert.deepEqual(seven.crossings, [], `Rozpočet 2027, Smlouva, Projekt Beta and Jana Nováková, ${canvas}: 3 before`);
     assert.deepEqual(seven.over, [], `${canvas}: no line over a note`);
   }
 });
@@ -69,11 +69,16 @@ test('bug_gy_fr_grp_01_the_owners_pictures', () => {
 test('bug_gy_fr_grp_01_the_side_panel_finds_the_picture_without_crossings', () => {
   // D-3591, the real app's picture of 2026-12-24: the panel kept one crossing the full view didn't have. The retry went to the
   // smallest rings, which have no room for it
-  const names = ['Porada', 'Rozpočet', 'Jana', 'Výlet', 'Smlouva', 'Nákup', 'Beta', 'Kniha'], { r, edges } = around(7, [[1, 4], [1, 6], [4, 6], [1, 2], [4, 2]]), bad: string[] = [];
-  const model = buildModel({ ...r, nodes: r.nodes.map((n, i) => ({ ...n, title: names[i] })) }, { sizeByLinks: true, scale: 'panel' });
-  for (const [width, height] of [[240, 800], [250, 800], [262, 800], [275, 800], [288, 640], [288, 800], [300, 800], [320, 800], [340, 800], [372, 910]]) {
-    const p = layoutWithInfo(model, { width, height }, undefined, { distance: 72, charge: -150, scale: 'panel' }).positions, c = crossingPairs(p, edges).length;
-    if (c) bad.push(`${width} × ${height}: ${c}`);
+  const short = ['Porada', 'Rozpočet', 'Jana', 'Výlet', 'Smlouva', 'Nákup', 'Beta', 'Kniha'], bad: string[] = [];
+  const sizes: [string[], [number, number][]][] = [[short, [[240, 800], [250, 800], [262, 800], [275, 800], [288, 640], [288, 800], [300, 800], [320, 800], [340, 800], [372, 910]]], [WORDS, [[288, 640], [320, 800], [340, 800], [372, 910]]]];
+  for (const [names, l] of sizes) for (const [width, height] of l) {
+    const d = drawn(7, [[1, 4], [1, 6], [4, 6], [1, 2], [4, 2]], 'panel', { width, height }, names), inside = [1, 2, 3, 4, 5, 6, 7].filter((i) => d.out(i) < 0.85).length;
+    if (d.crossings.length) bad.push(`${width} × ${height}: ${d.crossings.length} crossings`);
+    if (d.over.length) bad.push(`${width} × ${height}: ${d.over}`);
+    if (d.covered.length) bad.push(`${width} × ${height}: ${d.covered}`);
+    // the limits hold for the larger ring too: a third of the notes inside, 4 times as tall as wide
+    if (inside > 3) bad.push(`${width} × ${height}: ${inside} of 7 notes clearly inside the ring`);
+    if (d.ring.ry > 4 * d.ring.rx + 0.01) bad.push(`${width} × ${height}: a ring of ${Math.round(d.ring.rx)} × ${Math.round(d.ring.ry)}`);
   }
   assert.deepEqual(bad, []);
 });
@@ -114,13 +119,17 @@ test('bug_gy_fr_grp_01_the_ui_never_waits_for_a_small_graph', () => {
   const all = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => Array.from({ length: i }, (_, j): [number, number] => [from + j, from + i])).flat();
   const behind = (ring: number, n: number): [number, number][] => [...Array.from({ length: ring }, (_, i): [number, number] => [0, i + 1]), ...Array.from({ length: n - ring - 1 }, (_, i): [number, number] => [1 + (i % ring), ring + 1 + i]), ...all(ring + 1, n - 1)];
   const slow: string[] = [];
-  for (const [what, n, ls] of [['7 behind one', 9, behind(1, 9)], ['12 behind one', 14, behind(1, 14)], ['10 behind three', 14, behind(3, 14)], ['14 all linked', 14, all(0, 13)]] as [string, number, [number, number][]][]) for (const canvas of ['full', 'panel'] as const) {
+  // D-3591: one crossing stays in both canvases although the first could be drawn without, so every search runs to its end
+  const kept: [number, number][] = [[10, 8], [13, 1], [5, 13], [4, 5], [6, 7], [9, 1], [7, 13], [13, 9], [12, 10], [12, 8], [12, 3], [3, 11], [7, 4], [12, 11], [5, 2], [8, 6]];
+  assert.ok(isPlanar(14, [...behind(13, 14), ...kept]) && (['full', 'panel'] as const).every((canvas) => drawn(13, kept, canvas).crossings.length), 'setup: a crossing stays in a graph that can do without');
+  const outer: [number, number][] = [[6, 1], [1, 7], [3, 6], [5, 1], [7, 2], [5, 4], [6, 5], [7, 9], [8, 10], [4, 11], [6, 12], [5, 13], [4, 13], [12, 13]];
+  for (const [what, n, ls] of [['a crossing stays', 14, [...behind(13, 14), ...kept]], ['5 behind the ring', 14, [...behind(8, 9), ...outer]], ['7 behind one', 9, behind(1, 9)], ['12 behind one', 14, behind(1, 14)], ['10 behind three', 14, behind(3, 14)], ['14 all linked', 14, all(0, 13)]] as [string, number, [number, number][]][]) for (const canvas of ['full', 'panel'] as const) {
     const { r } = around(0, []), near = new Set(ls.flatMap(([a, b]) => (a === 0 ? [b] : [])));
     const nodes = Array.from({ length: n }, (_, i) => ({ ...r.nodes[0], id: { path: path(i) }, path: path(i), title: WORDS[i], depth: i ? (near.has(i) ? 1 : 2) : 0, degree: ls.filter((l) => l.includes(i)).length }));
     const model = buildModel({ ...r, nodes, edges: ls.map(([a, b]) => ({ a: { path: path(a) }, b: { path: path(b) }, style: 'link', ways: [] })), total: n, unfiltered: n } as unknown as GraphResultDto, { sizeByLinks: true, scale: canvas });
     let least = Infinity;
     for (let i = 0; i < 3; i++) { const t = performance.now(); layoutWithInfo(model, CANVAS[canvas], undefined, canvas === 'panel' ? { distance: 72, charge: -150, scale: canvas } : {}); least = Math.min(least, performance.now() - t); }
-    // 0.13 s at most on the reference machine; the gate runs this beside other tests
+    // 0.12 s at most on the reference machine; the gate runs this beside other tests
     if (least > 400) slow.push(`${what}, ${canvas}: ${Math.round(least)} ms`);
   }
   assert.deepEqual(slow, []);

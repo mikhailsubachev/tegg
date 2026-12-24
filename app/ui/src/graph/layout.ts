@@ -167,13 +167,13 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
     const lower = Math.max(ringMin(size), heavyOnes.length >= 2 ? (heavyOnes.length * hubArc) / (2 * Math.PI) : 0);
     const radii = (order: ModelNode[]) => ringRadii(room, order.map((n) => foot.get(n.key)!), deeper, { centre: centreFoot, lower, size });
     /** The ring `grow` times as large as far as the room (its caps, §21.2) and ASPECT_MAX let it; a narrow canvas
-     *  has room only above and below, so there it may be RING_TALL times as tall as it is wide. */
-    const grown = (order: ModelNode[], grow: number): RingRadii => {
+     *  has room only above and below, so there it may be `tall` times as tall as it is wide. */
+    const grown = (order: ModelNode[], grow: number, tall: number = RING_TALL): RingRadii => {
       const q = radii(order);
       if (grow === 1) return q;
       const half = Math.max(...order.map((n) => { const f = foot.get(n.key)!; return Math.max(f.lw, f.w) / 2; }));
       const rx = Math.max(q.rx, Math.min(q.rx * grow, q.capX, (room.r - room.l) / 2 - half)), ry = Math.max(q.ry, Math.min(q.ry * grow, q.capY));
-      return { ...q, rx: Math.max(q.rx, Math.min(rx, ASPECT_MAX * ry)), ry: Math.max(q.ry, Math.min(ry, RING_TALL * rx)) };
+      return { ...q, rx: Math.max(q.rx, Math.min(rx, ASPECT_MAX * ry)), ry: Math.max(q.ry, Math.min(ry, tall * rx)) };
     };
     const usual = slots;
     const crossing = ringCrossings(usual, neighbours, !!model.centre);
@@ -213,12 +213,14 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
     if (most) {
       // D-3590: links cross on the ring in every order found: the order and the turn in which the most of them can be drawn
       // below the lines; where some can't, on a larger ring.
-      const first = slots, at = new Map(ones.map((n, i) => [n.key, i]));
-      const flat = isPlanar(ones.length + 1, ringLinks.flatMap(([a, b]) => { const x = at.get(a) ?? (a === model.centre ? ones.length : -1), y = at.get(b) ?? (b === model.centre ? ones.length : -1); return x < 0 || y < 0 ? [] : [[x, y] as [number, number]]; }));
+      const first = slots, at = new Map(ones.map((n, i) => [n.key, i])), C = ones.length, OUT = C + 1;
+      // the links as numbers, each once: the ring's notes, the centre C, and OUT for all the notes further out
+      const place = (k: NodeKey) => at.get(k) ?? (k === model.centre ? C : OUT), outwards = new Set(ringLinks.flatMap(([a, b]) => [[a, b], [b, a]]).filter(([a, b]) => at.has(a) && place(b) === OUT).map(([a]) => at.get(a)!));
+      const near = ringLinks.map(([a, b]): [number, number] => [place(a), place(b)]).filter(([a, b]) => a !== OUT && b !== OUT), flat = isPlanar(OUT, near);
       // by what the search expects to be left, then the smaller ring
       const grows = flat ? RING_GROWS : ([1] as const), more = flat ? 6 : 3;
-      const planned = (grows: readonly number[], orders = ORDER_WORK) => grows.flatMap((grow) => {
-        const below = crossingsBelow(usual, neighbours, grown(first, grow), foot, centreFoot);
+      const planned = (grows: readonly number[], orders = ORDER_WORK, tall: number = RING_TALL) => grows.flatMap((grow) => {
+        const below = crossingsBelow(usual, neighbours, grown(first, grow, tall), foot, centreFoot);
         // the usual order as it is, before it is turned
         return sinkable(usual, first, crossing, below, { left: Math.ceil(orders / grows.length / ringLinks.length) }).flatMap((order) => (order === usual ? [[order], turnsOf(order)] : [turnsOf(order)])).map((orders) => {
           const ways = orders.map((o) => ({ o, c: below(o) })).sort((a, b) => a.c - b.c).slice(0, ROTATIONS);
@@ -242,17 +244,21 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
         for (const x of [...tried].sort((a, b) => a.m - b.m).slice(0, RING_AGAIN)) if (keep(take(x.o, x.q, more * little))) break;
       }
       let chosen = best(tried);
-      // D-3591: still a crossing in a graph that can do without: larger rings, the best of each size again with more work, some of it
-      // kept for the lines' ends. Only a picture without any crossing is worth it; else the one above stays.
-      if (flat && !chosen.clean && chosen.cost < LARGER.from * 1000) {
+      // D-3591: still a crossing in a graph that can do without, its links outwards included: larger rings, the best of each
+      // size again with more work, some of it kept for the lines' ends. Only a picture without any crossing is worth it; else
+      // the one above stays.
+      if (flat && !chosen.clean && chosen.cost < LARGER.from * 1000 && isPlanar(OUT + 1, [...near, ...[...outwards].map((k): [number, number] => [k, OUT])])) {
         const larger: (Try & { grow: number })[] = [];
         /** Draws them in turn until one is clean with every name; whether any is clean. */
         const some = (l: { o: ModelNode[]; grow: number }[], work: number) => {
-          for (const { o, grow } of l) { const x = take(o, grown(o, grow), work, LARGER.share); larger.push({ ...x, grow }); if (done(x)) break; }
+          for (const { o, grow } of l) { const x = take(o, grown(o, grow, LARGER.tall), work, LARGER.share); larger.push({ ...x, grow }); if (done(x)) break; }
           return larger.some((x) => x.clean);
         };
-        const ways = planned(RING_LARGER, LARGER.orders).flatMap(({ grow, ways }) => ways.map(({ o }) => ({ o, grow }))).slice(0, RING_PLANS);
-        if (some(ways, little) || some(RING_LARGER.flatMap((grow) => larger.filter((x) => x.grow === grow && x.cost < LARGER.near * 1000).sort((a, b) => a.cost - b.cost).slice(0, LARGER.again)), LARGER.more * little)) chosen = best(larger.filter((x) => x.clean));
+        const ways = planned(RING_LARGER, LARGER.orders, LARGER.tall).flatMap(({ grow, ways }) => ways.map(({ o }) => ({ o, grow }))), each: typeof ways = [], seen = new Set<string>();
+        // where the room ends, two sizes are the same ring: an order is drawn once on it
+        const anew = ({ o, grow }: (typeof ways)[number]) => { const q = grown(o, grow, LARGER.tall), id = [q.rx, q.ry, ...o.map((n) => n.key)].join('|'); return !seen.has(id) && !!seen.add(id); };
+        for (const grow of RING_LARGER) { let n = 0; for (const x of ways) if (x.grow === grow && n < LARGER.tries && anew(x)) { each.push(x); n++; } }
+        if (some(each, little) || some(RING_LARGER.flatMap((grow) => larger.filter((x) => x.grow === grow && x.cost < LARGER.near * 1000).sort((a, b) => a.cost - b.cost).slice(0, LARGER.again)), LARGER.more * little)) chosen = best(larger.filter((x) => x.clean));
       }
       if (chosen.m < 1e6) { slots = chosen.o; ring = chosen.q; sinks = chosen.work; share = chosen.share; }
     }
@@ -522,15 +528,16 @@ function crossingsBelow(slots: ModelNode[], neighbours: Map<NodeKey, NodeKey[]>,
 const SHUFFLED = 8, ORDERS = 3;
 /** Of such an order turned or mirrored, this many are drawn and compared; the chosen one starts again RING_TRIES times where a
  *  crossing is left; the ring grows to RING_GROWS times its radii, as far as the room allows; to
- *  RING_LARGER times where only that leaves no crossing. */
+ *  RING_LARGER times, and on a narrow canvas taller, where only that leaves no crossing. */
 const ROTATIONS = 4, RING_TRIES = 2, RING_GROWS = [1, 1.25, 1.5, 1.8] as const, RING_LARGER = [1.35, 1.8, 2.4] as const, RING_TALL = 2.4;
 /** RING_WORK places, shared among the graph's links, are looked at for each of the RING_PLANS first; the RING_AGAIN best get
  *  six times as many, three where the graph can't do without crossings. ORDER_WORK orders, shared among the links and the
  *  ring's sizes, are compared before. The RING_LARGER rings, tried where fewer than LARGER.from crossings are left:
- *  as many places first, then the LARGER.again best of each size with fewer than LARGER.near crossings get LARGER.more times
- *  as many, LARGER.share of them for the notes under the lines alone. Counted, not timed (D-913); together some 130 ms at
- *  most (NFR-PERF-11). */
-const RING_WORK = 12_000, RING_PLANS = 16, RING_AGAIN = 4, ORDER_WORK = 600_000, LARGER = { orders: 120_000, from: 8, near: 4, again: 2, more: 4, share: 0.6 } as const;
+ *  as many places for LARGER.tries of each size, then the LARGER.again best of each with fewer than LARGER.near crossings
+ *  get LARGER.more times as many, LARGER.share of them for the notes under the lines alone; at most LARGER.tall times as
+ *  tall as wide. Counted, not timed (D-913);
+ *  together some 120 ms at most (NFR-PERF-11). */
+const RING_WORK = 12_000, RING_PLANS = 16, RING_AGAIN = 4, ORDER_WORK = 600_000, LARGER = { orders: 120_000, tries: 5, from: 8, near: 4, again: 2, more: 4, share: 0.6, tall: 4 } as const;
 function sinkable(usual: ModelNode[], fewest: ModelNode[], crossing: OrderCost, below: OrderCost, work: Work): ModelNode[][] {
   const most = crossing(usual), rand = seeded(0x7e99), found = new Map<number, { o: ModelNode[]; c: number }>([[below(usual) + most / 1000, { o: usual, c: below(usual) }]]);
   for (let i = 0; i < 2 + SHUFFLED; i++) {
