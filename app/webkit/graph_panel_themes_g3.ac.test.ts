@@ -56,6 +56,7 @@ for (const theme of ['light', 'dark'] as const) {
     await openPopover(page);
     assert.equal(await popover(page).getByRole('button', { name: /^Preset: / }).count(), 0, 'no preset row and no unreadable state (GP)');
     await closePopover(page);
+    await must(page.locator('[data-graph-state="settled"]'), 'the final picture, so the node stays under the pointer', 8000);
     await pPointAt(page, P.rozpocet);
     const ring = await must(pHoverRing(page), 'the panel\'s hover ring', 1000);
     await sleep(400);
