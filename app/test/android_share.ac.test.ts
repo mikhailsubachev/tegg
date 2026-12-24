@@ -43,19 +43,20 @@ test('fr_cap_08_ac1_tegg_is_in_share_and_selection_menus', () => {
     return hits[0].types;
   };
 
+  const SHARE_ACTIONS = ['android.intent.action.SEND', 'android.intent.action.SEND_MULTIPLE', 'android.intent.action.PROCESS_TEXT'];
   const main = element('MainActivity');
-  assert.match(main, /android:label="@string\/main_activity_title"/, 'its label (Tegg) is what the share menu shows');
   assert.match(main, /android:launchMode="singleTask"/);
-  assert.deepEqual(found(filtersOf(main), 'android.intent.action.SEND', '.MainActivity'), ['application/pdf', 'image/*', 'text/plain']);
-  assert.deepEqual(found(filtersOf(main), 'android.intent.action.SEND_MULTIPLE', '.MainActivity'), ['application/pdf', 'image/*']);
-  assert.equal(filtersOf(main).filter((f) => f.actions.includes('android.intent.action.PROCESS_TEXT')).length, 0,
-    'no PROCESS_TEXT filter on .MainActivity: a singleTask activity can\'t answer the app the selection is in');
+  assert.deepEqual(filtersOf(main).flatMap((f) => f.actions).filter((x) => SHARE_ACTIONS.includes(x)), [],
+    'no share filter on .MainActivity: an app that shares for a result would get it into its own task');
 
-  const selection = element('SelectionActivity');
-  assert.match(selection, /android:label="@string\/main_activity_title"/, 'the selection menu entry is labelled Tegg too');
-  assert.match(selection, /android:exported="true"/, 'other apps can start it');
-  assert.deepEqual(found(filtersOf(selection), 'android.intent.action.PROCESS_TEXT', '.SelectionActivity'), ['text/plain']);
-  assert.equal([...xml.matchAll(/android\.intent\.action\.PROCESS_TEXT/g)].length, 1, 'and on no other activity');
+  const share = element('ShareActivity');
+  assert.match(share, /android:label="@string\/main_activity_title"/, 'its label (Tegg) is what the share and selection menus show');
+  assert.match(share, /android:exported="true"/, 'other apps can start it');
+  const filters = filtersOf(share);
+  assert.deepEqual(found(filters, 'android.intent.action.SEND', '.ShareActivity'), ['application/pdf', 'image/*', 'text/plain']);
+  assert.deepEqual(found(filters, 'android.intent.action.SEND_MULTIPLE', '.ShareActivity'), ['application/pdf', 'image/*']);
+  assert.deepEqual(found(filters, 'android.intent.action.PROCESS_TEXT', '.ShareActivity'), ['text/plain']);
+  for (const action of SHARE_ACTIONS) assert.equal([...xml.matchAll(new RegExp(`"${action.replace(/\./g, '\\.')}"`, 'g'))].length, 1, `${action}: on no other activity`);
 });
 
 // ------------------------------------------------------------------------------------------------ FR-CAP-08 AC-44

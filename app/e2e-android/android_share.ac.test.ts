@@ -15,7 +15,7 @@ import { amKill, caretIn, imeShown, logcatSince, rotate, systemFrames, tapEl, to
 import { driveInit, driveTree, pairVault, REMOTE_ABS, shaTree, syncedAbs, waitSynced, SYNCED } from './helpers/drive.ts';
 import { imeCompose, imeRestore, imeUse } from './helpers/ime.ts';
 import {
-  changed, dialogGone, dialogShown, dialogSel, dialogText, draftStored, logcatMark, media, openTegg, pendingIds, prepare, press, previewCount, processGone, PROCESS_TEXT, pushShareVault,
+  activities, changed, dialogGone, dialogShown, dialogSel, dialogText, draftStored, logcatMark, media, openTegg, pendingIds, prepare, press, previewCount, processGone, PROCESS_TEXT, pushShareVault,
   readVault, ready, send, SEND, SEND_MULTIPLE, SENDER, senderBigFile, senderFile, shareFiles, shareLog, sheetWith, stopSender, textSpec, tree, typeInto, values,
   seed, shareState, stackState, type Spec, uiNodes, withDiagnostics, wmEvents,
 } from './helpers/share.ts';
@@ -102,8 +102,10 @@ test('fr_cap_08_ac1_tegg_is_in_share_and_selection_menus', async () => {
   for (const [action, type] of [
     [SEND, 'text/plain'], [SEND, 'image/jpeg'], [SEND, 'application/pdf'], [SEND_MULTIPLE, 'image/*'], [SEND_MULTIPLE, 'application/pdf'], [PROCESS_TEXT, 'text/plain'],
   ]) assert.ok(offered(action, type), `Tegg is listed for ${action} ${type}`);
-  const selection = listed(PROCESS_TEXT, 'text/plain');
-  assert.ok(selection.length === 1 && selection[0].endsWith('.SelectionActivity'), `the selection menu starts .SelectionActivity, not .MainActivity: ${selection.join(', ')}`);
+  for (const [action, type] of [[SEND, 'text/plain'], [SEND_MULTIPLE, 'image/*'], [PROCESS_TEXT, 'text/plain']]) {
+    const got = listed(action, type);
+    assert.ok(got.length === 1 && got[0].endsWith('.ShareActivity'), `${action} starts .ShareActivity, not .MainActivity: ${got.join(', ')}`);
+  }
   for (const type of ['audio/mpeg', 'video/mp4', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']) assert.ok(!offered(SEND, type), `Tegg is not listed for ${type}`);
 });
 
@@ -619,6 +621,56 @@ for (const state of ['closed', 'running behind'] as const) {
       else back();
       await expectFront(SENDER, how);
       assert.deepEqual(shareLog(mark).filter((l) => l === 'share toast'), [], `${how}: no toast`);
+    }
+  });
+}
+
+/**
+ * No activity of Tegg's is in the sender's task (the one that handed the share over has finished). With `teggRuns` the
+ * check is not an empty one: Tegg has an activity to look at.
+ */
+async function inOwnTasks(what: string, teggRuns: boolean): Promise<void> {
+  const shared = () => {
+    const all = activities();
+    const senders = all.filter((x) => x.pkg === SENDER);
+    return { all, senders, tegg: all.filter((x) => x.pkg === TEST_ID), inSenders: all.filter((x) => x.pkg === TEST_ID && senders.some((y) => y.task === x.task)) };
+  };
+  const got = await eventually(shared, (g) => g.inSenders.length === 0, 5000, 250);
+  assert.ok(got.senders.length > 0, `${what}: the sender's activity is listed: ${JSON.stringify(got.all)}`);
+  if (teggRuns) assert.ok(got.tegg.length > 0, `${what}: Tegg's activity is listed: ${JSON.stringify(got.all)}`);
+  assert.deepEqual(got.inSenders, [], `${what}: Tegg's activity is not in the sender's task`);
+}
+
+for (const state of ['closed', 'running behind'] as const) {
+  test(`fr_cap_08_ac40_a_sender_that_asks_for_a_result_is_back_after_save (Tegg ${state})`, async () => {
+    ready();
+    const vault = await remembered();
+    if (state === 'running behind') { await openTegg(views); home(); }
+    for (const kind of ['SEND', 'SEND_MULTIPLE'] as const) {
+      if (state === 'closed') forceStop(TEST_ID);
+      const before = tree(vault);
+      let spec: Spec = textSpec(TEXT, { forResult: true });
+      let title = TEXT_TITLE;
+      if (kind === 'SEND_MULTIPLE') {
+        senderFile('a.jpg', media('plain.jpg'));
+        senderFile('b.webp', media('pixel.webp'));
+        spec = { action: SEND_MULTIPLE, type: 'image/*', forResult: true, files: [{ file: 'a.jpg', name: 'Záhon 1.jpg' }, { file: 'b.webp', name: 'Záhon 2.webp' }] };
+        title = '';
+      }
+      send(spec);
+      const v = await view();
+      const got = await sheetWith(v, title);
+      // The files came through the hand-over, with the permission to read them.
+      assert.deepEqual(got.files, kind === 'SEND_MULTIPLE' ? ['Záhon 1.jpg', 'Záhon 2.webp'] : [], `${kind}: the sheet holds the share`);
+      await inOwnTasks(`${kind}, the sheet open`, true);
+      await press(v, 'Save');
+      await expectFront(SENDER, `${kind}, after Save`);
+      await inOwnTasks(`${kind}, after Save`, false);
+      const shown = await eventually(() => uiDump(), (d) => d.includes('text="result:'), 5000);
+      assert.ok(shown.includes('text="result:'), `${kind}: the sender did start Tegg for a result`);
+      const written = await vaultFiles(vault, before, 'Quick Notes/');
+      assert.ok(written.some((p) => p.startsWith('Quick Notes/')), `${kind}: the capture is saved`);
+      if (kind === 'SEND_MULTIPLE') assert.equal(written.filter((p) => p.startsWith('_attachments/')).length, 2, 'both pictures');
     }
   });
 }

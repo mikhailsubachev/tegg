@@ -62,6 +62,8 @@ export function senderBigFile(name: string, head: Buffer, size: number): void {
 
 export type Spec = {
   action: string; type: string; text?: string; subject?: string; title?: string; processText?: string; editable?: boolean;
+  /** Start a `SEND` or `SEND_MULTIPLE` for a result (`PROCESS_TEXT` always is). */
+  forResult?: boolean;
   files?: { file: string; name: string | null }[];
 };
 export const SEND = 'android.intent.action.SEND';
@@ -117,6 +119,10 @@ export async function dialogGone(v: WebView, name = 'Save to Tegg', ms = 10_000)
   assert.equal(await eventually(() => dialogCount(v, name).catch(() => 1), (n) => n === 0, ms, 200), 0, `the dialog "${name}" is gone`);
 }
 export const dialogText = (v: WebView, name = 'Save to Tegg') => v.eval<string>(`((${find(name)})?.innerText ?? '').normalize('NFC')`);
+/** Every task's activities (`dumpsys activity activities`): package, activity and the task they are in. */
+export function activities(): { pkg: string; name: string; task: string }[] {
+  return [...sh('dumpsys activity activities', false).matchAll(/Hist +#\d+: ActivityRecord\{\w+ u\d+ ([\w.]+)\/([\w.$]+) t(\d+)/g)].map((m) => ({ pkg: m[1], name: m[2], task: m[3] }));
+}
 /** The `img` elements in the sheet (its picture previews); -1 without a sheet. */
 export const previewCount = (v: WebView) => v.eval<number>(`((${find('Save to Tegg')})?.querySelectorAll('img').length ?? -1)`);
 export type Values = { title: string | null; text: string | null; tags: string[]; files: string[] };

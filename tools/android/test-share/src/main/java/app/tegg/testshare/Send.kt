@@ -15,7 +15,9 @@ import org.json.JSONObject
  * Slice SH (docs/contracts/android-share.md §12.1): sends one share to `target` and stays in front.
  *
  * `am start -n app.tegg.testshare/.Send --es spec <base64 of UTF-8 JSON>`, the JSON being
- * `{ target, action, type, text?, subject?, title?, processText?, editable?, files?: [{ file, name }] }`.
+ * `{ target, action, type, text?, subject?, title?, processText?, editable?, forResult?, files?: [{ file, name }] }`.
+ * With `forResult` a `SEND` or `SEND_MULTIPLE` is started for a result, as some apps share (Android then puts the
+ * started activity into this app's task); a `PROCESS_TEXT` always is.
  */
 class Send : Activity() {
     private var spec: JSONObject? = null
@@ -76,6 +78,8 @@ class Send : Activity() {
         if (action == Intent.ACTION_PROCESS_TEXT) {
             out.putExtra(Intent.EXTRA_PROCESS_TEXT, s.getString("processText"))
             out.putExtra(Intent.EXTRA_PROCESS_TEXT_READONLY, !s.optBoolean("editable", false))
+            startActivityForResult(out, 1)
+        } else if (s.optBoolean("forResult", false)) {
             startActivityForResult(out, 1)
         } else {
             startActivity(out)
