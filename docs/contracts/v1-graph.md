@@ -2147,11 +2147,20 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
    little, the one is taken in which the most names show (R243's plan at scale 1, D-3404's shift) and none covers a mark, then
    one clearly smaller; else R121's first node stays at the top, clockwise. While a name would stay hidden, two nodes also change
    places or one moves, where that crosses no more links. Without crossing links R121's order stays as it is.
+   D-3590: when links still cross in that order, `belowLines` (`graph/untie.ts`) moves each ring note whose link to the centre is
+   crossed towards the centre, within 0.45 of a slot of its direction, below the line; then also the line's ends along the
+   ring. Tried for the usual order and up to three others with few crossings (`sinkable`), each turned and mirrored, on the ring
+   and on one 1.25, 1.5 and 1.8 times as large (within its caps and `ASPECT_MAX`; on a narrow canvas up to 2.4 times as tall
+   as wide): RING_PLANS of them with a little work, the RING_AGAIN best with more. The one with the fewest crossings and lines over marks, then
+   with the most names shown, is taken, if it has fewer than the ring (at most half where no drawing without crossings exists) and at most a third of
+   the notes lie clearly inside. The work is counted, not timed, so the result is the same on every machine. `info.ring` reports
+   the ellipse and the slots; a note below a line isn't on it.
 2. **Radii**: `ringRadii(room, slot footprints, deeper, { centre: footprint(centre), lower, size })` with
    `lower = max(ringMin(size), h ≥ 2 ? h × HUB_ARC_SHARE × distance / 2π : 0)` (R258 Ring).
 3. Depth-1 node k pinned at `(rx·cos θk, ry·sin θk)`; deeper nodes simulated with `forceConfig`'s forces (hub mode when
    a node is heavy), kept outside the ellipse grown by `RING_CLEAR` (24 px) as in 0.13.1, then `settle` (§20.4.3 rule 8)
-   against the room with the ellipse rule. No fill step (D-2950): `info.fill = 'none'`.
+   against the room with the ellipse rule. No fill step (D-2950): `info.fill = 'none'`. Where their links cross others or run over a
+   mark, `untie` then looks for better places for the deeper nodes, over the room outside the ellipse; no more names lie under marks than before (D-3589).
 
 #### 21.4.3 Above 14 drawn nodes (forces; R257, R258)
 
@@ -2894,3 +2903,13 @@ Above 14 drawn nodes (`model.nodes.length > MARK_MODE_LIMIT`) every caller of `l
 8. **Tests.** `webkit/serve-built.ts` `EXPOSED` gains `src/graph/clusters.ts` and `src/graph/layoutJob.ts`. R281's generators
    live in `app/test/graph-clusters-data.ts`. Position-reading helpers wait for `[data-graph-state="settled"]`. To hold the final
    result back (FR-GRP-01 AC-102), the page reads `window.__TEGG_TEST_HOLD_FINAL__` (a promise) before it applies `final`.
+9. **Links that needn't cross (D-3589).** `finalSteps` returns today's picture when no link crosses in it, or when more cross than
+   there are links. Else two more ways, each on the groups that still have crossings: *again*, `tune` from round 20 with 8 for a
+   crossing, and *anew*, `uncrossed`: `graph/planar.ts` finds an embedding (`embed`, `isPlanar`), draws it with straight lines
+   (`arrange`, `straight`), opens it (`spread`), turns it to fit the canvas, and `tune` runs with a crossing at 1e5. A group of up to 200 notes that has to
+   keep crossings is drawn without the links crossed most, which are put back; a larger one, or one of more than 1,500, isn't
+   drawn anew. *Again* comes first. *Anew* comes first for a group of more than 200 notes that can be drawn without crossings, and where every group
+   that crosses can be and more than a quarter as many crossings as links are left (`UNCROSS.many`); it is left out where some crossings
+   have to stay, there are more than a third as many as links (`UNCROSS.hard`) and a group has more than 60 notes (`UNCROSS.few`): it takes longest there and gains least. A picture is
+   taken when it has fewer faults (crossings, and dots on lines), at most 0.1 more of its dots have less than half the wanted gap, and its first camera
+   zooms to at least 0.6 of today's. The values are in `UNCROSS`.

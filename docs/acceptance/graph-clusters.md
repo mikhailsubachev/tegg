@@ -28,12 +28,12 @@ Figures in brackets after a limit are the prototype's, on other graphs; they are
 | Input | The drawn nodes with their dot sizes, the links, the canvas size and an optional centre. Nothing says which view asks: no panel distances or charges, no view name |
 | Clusters | Found from the links alone, the centre left out; own code, no new dependency. Types, tags and folders play no part |
 | Forces | Short, strong links inside a cluster; long, weak links between clusters; a one-link note close to its hub; repulsion grows with the number of drawn links. No hub ring, even spreading, fill step or room clamp |
-| Final pass | 40 rounds with a fixed seed. It moves notes, each with its one-link notes, to lower a cost: 1 per crossing; weights link length 0.25, gaps 2, hub angles 3, dots on other notes' lines 1 (spacing B). No time budget and no repeated tries |
+| Final pass | 40 rounds with a fixed seed. It moves notes, each with its one-link notes, to lower a cost: 1 per crossing; weights link length 0.25, gaps 2, hub angles 3, dots on other notes' lines 1 (spacing B). No time budget. Where links still cross after it (D-3589): the pass goes on with a dearer crossing, then each group that still has crossings is drawn anew without them (not in a tangle of more than 60 notes: some crossings have to stay and there are more than a third as many as links); such a picture counts only with fewer crossings and dots on lines, no less room for the dots and at least 0.6 of the size |
 | Gaps | Wanted 30 px between dots, at least 8 px where the graph allows it, in drawing units at 100 % |
 | Stable | The same input gives the same positions (D-913) |
 | Centre | Pinned while the layout runs. Where it ends on screen: AP-2746 |
 | Outer ring | With more than one connected group, the largest is in the middle; the smaller groups and the unlinked notes lie on a ring outside it. It follows from the links, never from the view |
-| Up to 14 | R257's ring, tiles, sizes and link opacities as they are; the ring's order avoids crossing links (D-3444) |
+| Up to 14 | R257's ring, tiles, sizes and link opacities as they are; the ring's order avoids crossing links (D-3444); a ring note that would still cross a link between two others lies below it, nearer the centre (D-3590), and the notes outside the ring avoid crossings (D-3589) |
 
 ### R278. Camera (FR-GRP-01, FR-GRP-04; D-3426)
 
@@ -158,8 +158,10 @@ Canvases: **full** 900 × 640, **panel** 288 × 640, **phone** 412 × 760 and 36
   | Rozpočet 2027 | 0 | 0 | 3 |
 
   So up to 14 drawn nodes the ring's order is R121's when no link crosses, else the order found with the fewest crossings, in
-  local graphs and in the vault graph (D-3444).
-  *(L1)* Test: `fr_grp_01_ac104_crossings_of_the_owners_two_notes`
+  local graphs and in the vault graph (D-3444). Where links still cross in that order, a ring note under a link between two
+  others lies inside the ring, below that link (D-3590); a ring without crossing links is R257's.
+  *(L1)* Test: `fr_grp_01_ac104_crossings_of_the_owners_two_notes`; regressions `bug_gx_fr_grp_01_…`
+  (D-3589) and `bug_gy_fr_grp_01_…` (D-3590)
 
 ### FR-GRP-04 The vault graph (adds to AC-1…AC-12)
 
