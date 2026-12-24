@@ -150,8 +150,9 @@ export function untie(nodes: Tile[], links: TileLink[], room: Rect, outside: (x:
 const SECTOR = 0.45;
 /** `ring`: the ring's notes in slot order, on the ellipse `rx`, `ry` about the centre; `out`: how many links each has to
  *  notes outside the ring. Moves the notes that cross a line of two others; returns how many crossings are left,
- *  a link that runs over a mark (it can't be seen there) counted as one. `tries`: how often it starts again where one is left. */
-export function belowLines(centre: Tile | null, ring: Tile[], links: TileLink[], out: Map<Tile, number>, room: Rect, { rx, ry }: { rx: number; ry: number }, tries: number, work: Work): number {
+ *  a link that runs over a mark (it can't be seen there) counted as one. `tries`: how often it starts again where one is left;
+ *  `share`: the part of the work for the notes under the lines alone, the rest stays for moving the lines' ends as well. */
+export function belowLines(centre: Tile | null, ring: Tile[], links: TileLink[], out: Map<Tile, number>, room: Rect, { rx, ry }: { rx: number; ry: number }, tries: number, work: Work, share = 1): number {
   // a link outwards ends at a mark-less stub far out, so that a note below a line pays for the crossing it gets there
   const none: Footprint = { w: 0, top: 0, bottom: 0, lw: 0, lbelow: 0 }, stubs: Tile[] = [], all = [...links];
   for (const [n, k] of out) for (let i = 0; i < k; i++) { const s: Tile = { x: 3 * n.x!, y: 3 * n.y!, f: none, fixed: true }; stubs.push(s); all.push([n, s]); }
@@ -193,7 +194,7 @@ export function belowLines(centre: Tile | null, ring: Tile[], links: TileLink[],
     return to;
   };
   const overs = () => { let c = 0; for (const [a, b] of links) for (const n of tiles) if (n !== a && n !== b && runsOver(a.x!, a.y!, b.x!, b.y!, markRect({ x: n.x!, y: n.y! }, n.f), 0)) c++; return c; };
-  const crossedAtFirst = pairs;
+  const crossedAtFirst = pairs, given = Math.ceil(work.left * share), first: Work = { left: given };
   // First only the notes whose own link to the centre is crossed; where that isn't enough, the ends of the lines too.
   for (const ends of [false, true]) {
     if (ends && !pairs.length && !overs()) break;
@@ -205,7 +206,8 @@ export function belowLines(centre: Tile | null, ring: Tile[], links: TileLink[],
     for (const n of ring) n.fixed = !free.has(n);
     // on the ring where it can be: 1 for each UNTIE.apart px inside it
     const prefer = (x: number, y: number) => ((1 - Math.hypot(x / rx, y / ry)) * Math.min(rx, ry)) / UNTIE.apart;
-    improved(tiles, all, room, inside, spots, { starts: centre ? (ends ? [below(0.2), below(0.4)] : [below(0)]) : [], tries, clear: UNTIE.apart, prefer: centre ? prefer : undefined, work });
+    improved(tiles, all, room, inside, spots, { starts: centre ? (ends ? [below(0.2), below(0.4)] : [below(0)]) : [], tries, clear: UNTIE.apart, prefer: centre ? prefer : undefined, work: ends ? work : first });
+    if (!ends) work.left -= given - first.left;
     pairs = crossed();
   }
   return pairs.length + overs();

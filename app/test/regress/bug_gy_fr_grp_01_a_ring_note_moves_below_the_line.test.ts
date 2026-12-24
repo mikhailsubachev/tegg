@@ -67,11 +67,11 @@ test('bug_gy_fr_grp_01_the_owners_pictures', () => {
 });
 
 test('bug_gy_fr_grp_01_the_side_panel_finds_the_picture_without_crossings', () => {
-  // the real app's picture of 2026-12-24: the panel kept one crossing the full view didn't have. The retry went to the
+  // D-3591, the real app's picture of 2026-12-24: the panel kept one crossing the full view didn't have. The retry went to the
   // smallest rings, which have no room for it
   const names = ['Porada', 'Rozpočet', 'Jana', 'Výlet', 'Smlouva', 'Nákup', 'Beta', 'Kniha'], { r, edges } = around(7, [[1, 4], [1, 6], [4, 6], [1, 2], [4, 2]]), bad: string[] = [];
   const model = buildModel({ ...r, nodes: r.nodes.map((n, i) => ({ ...n, title: names[i] })) }, { sizeByLinks: true, scale: 'panel' });
-  for (const [width, height] of [[262, 800], [275, 800], [288, 640], [288, 800], [300, 800], [320, 800], [340, 800], [372, 910]]) {
+  for (const [width, height] of [[240, 800], [250, 800], [262, 800], [275, 800], [288, 640], [288, 800], [300, 800], [320, 800], [340, 800], [372, 910]]) {
     const p = layoutWithInfo(model, { width, height }, undefined, { distance: 72, charge: -150, scale: 'panel' }).positions, c = crossingPairs(p, edges).length;
     if (c) bad.push(`${width} × ${height}: ${c}`);
   }
