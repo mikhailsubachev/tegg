@@ -7,7 +7,7 @@ import { CANVAS, k56, k8, k8g, k8i, sizesOf, toInput, type CanvasName, type Pair
 import { fixture, linksOf, type FixtureName } from './graph-clusters-fixtures';
 
 export type Mod = Record<string, any>;
-export async function load(file: 'clusters' | 'layoutJob' | 'marks' | 'graphModel' | 'room', names: string[] = []): Promise<Mod> {
+export async function load(file: 'clusters' | 'planar' | 'layoutJob' | 'marks' | 'graphModel' | 'room', names: string[] = []): Promise<Mod> {
   let m: Mod | null = null;
   try { m = (await import(/* @vite-ignore */ `../ui/src/graph/${file}.ts`)) as Mod; } catch { m = null; }
   assert.ok(m, `ui/src/graph/${file}.ts loads (v1-graph §27)`);
