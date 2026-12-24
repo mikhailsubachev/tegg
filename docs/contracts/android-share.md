@@ -477,10 +477,12 @@ In DOM order:
 | footer | text | `share.footerInbox` or `share.footerType` |
 | `Cancel`, `Save` | `button` | `share.cancel`, `share.save` |
 
-- **Files.** Pictures (accepted `image/*` except `image/heic`) form one row that scrolls sideways, each an `img` with
+- **Files.** Pictures (accepted `image/*` except `image/heic`, of up to 20 MB = 20 × 1024 × 1024 bytes) form one row that scrolls sideways, each an `img` with
   `alt` = name and a button `Remove {name}`; under it one line `{n} pictures · {size}` with `n` and the summed size of
-  the pictures listed (also for one: `1 picture · …`). PDFs and HEIC files are rows with name, meta and `Remove {name}`:
-  PDF `{pages} pages · {size}` (size alone when pages are unknown), HEIC the size. `{size}` is `sizeText`
+  the pictures listed in that row (also for one: `1 picture · …`). PDFs, HEIC files and pictures over 20 MB are rows with a
+  file icon, name, meta and `Remove {name}` (a large picture loads no preview, D-3588: its bytes would not fit in the
+  WebView's Java heap):
+  PDF `{pages} pages · {size}` (size alone when pages are unknown), a picture the size. `{size}` is `sizeText`
   (`media/format.ts`), pages `pdfMeta`.
 - **Refused** (with at least one acceptable thing): one line per refused file, then `share.restCanBeSaved` once.
 - **Footer.** Review type: `share.footerInbox`; else `share.footerType` with the type's plural (D-604).
