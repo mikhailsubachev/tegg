@@ -670,14 +670,14 @@ export function* finalSteps(input: ClusterInput, quick: Positions): Generator<vo
   // many links cross. Where many cross and some have to stay, drawing anew takes the longest and gains the least.
   const crossing = subs.filter((sub, i) => crossings(sub, drawn[i], 0) > 0), clean = new Set(crossing.filter((sub) => sub.r.length <= UNCROSS.largest && isPlanar(sub.r.length, sub.edges)));
   const share = today / g.edges.length, first = [...clean].some((sub) => sub.r.length > UNCROSS.tangled) || (clean.size === crossing.length && share > UNCROSS.many);
-  const hard = (sub: Net, p: Point[]) => !clean.has(sub) && sub.r.length > UNCROSS.few && crossings(sub, p, sub.edges.length) > UNCROSS.hard * sub.edges.length;
+  const hard = new Set(subs.filter((sub, i) => crossing.includes(sub) && !clean.has(sub) && sub.r.length > UNCROSS.few && crossings(sub, drawn[i], sub.edges.length) > UNCROSS.hard * sub.edges.length));
   const ways = first ? (['anew', 'again'] as const) : (['again', 'anew'] as const);
   for (const way of ways) {
     const next = [...drawn];
     let other = false;
     for (const [i, sub] of subs.entries()) {
       yield;
-      if (!crossings(sub, drawn[i], 0) || (way === 'anew' && hard(sub, drawn[i]))) continue;
+      if (!crossings(sub, drawn[i], 0) || (way === 'anew' && hard.has(sub))) continue;
       const p = yield* way === 'again' ? tune(sub, drawn[i], px[i], UNCROSS.weight, UNCROSS.from, MOST_WORK / 3) : uncrossed(sub, drawn[i], px[i], input.canvas);
       if (p) { next[i] = p; other = true; }
     }

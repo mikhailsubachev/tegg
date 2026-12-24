@@ -226,7 +226,7 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
         });
       }).sort((a, b) => a.c - b.c || a.grow - b.grow);
       // Each of them with a little work, until one is clean; then the best few again with more.
-      const tried: { o: ModelNode[]; q: RingRadii; m: number; work: number }[] = [], little = Math.ceil(RING_WORK / ringLinks.length), hidden = judged(first, radii(first)).covered;
+      const tried: { o: ModelNode[]; q: RingRadii; m: number; work: number }[] = [], little = Math.ceil(RING_WORK / ringLinks.length), hidden = Math.min(...turnsOf(first).map((o) => judged(o, radii(o)).covered));
       const take = (o: ModelNode[], q: RingRadii, work: number) => {
         const got = placedRing(o, q, work), fits = [...got.at].every(([k, p]) => within(footRect(p, foot.get(k)!), room, 0.5));
         // a gain, a clear one where the graph can't be drawn without crossings, and round a centre the ring stays one: at most a third of its notes are clearly inside it
