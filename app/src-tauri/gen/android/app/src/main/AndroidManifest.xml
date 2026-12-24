@@ -34,8 +34,18 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="${applicationId}" />
             </intent-filter>
-            <!-- Slice SH (FR-CAP-08 AC-1; D-3544): Tegg in the share menu. The text selection menu's entry is
-                 `.SelectionActivity` below. -->
+        </activity>
+
+        <!-- Slice SH (FR-CAP-08 AC-1, AC-7; D-3544, D-3546): Tegg in the share menu and in the text selection menu. A
+             separate activity, because an app that starts it for a result keeps it in its own task; it hands the share
+             to MainActivity in Tegg's task and finishes without a result. -->
+        <activity
+            android:name=".ShareActivity"
+            android:label="@string/main_activity_title"
+            android:theme="@android:style/Theme.NoDisplay"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -49,18 +59,6 @@
                 <data android:mimeType="image/*" />
                 <data android:mimeType="application/pdf" />
             </intent-filter>
-        </activity>
-
-        <!-- Slice SH (AC-1, AC-7; D-3546): the text selection menu's "Tegg". A separate activity, because the source
-             app starts it for a result and so keeps it in its own task; it hands the words to MainActivity in Tegg's
-             task and finishes without a result. -->
-        <activity
-            android:name=".SelectionActivity"
-            android:label="@string/main_activity_title"
-            android:theme="@android:style/Theme.NoDisplay"
-            android:excludeFromRecents="true"
-            android:taskAffinity=""
-            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.PROCESS_TEXT" />
                 <category android:name="android.intent.category.DEFAULT" />

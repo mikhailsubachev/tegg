@@ -39,8 +39,8 @@ export type ApkFacts = {
   libHasTestRemote?: boolean;
   /** Slice SH (FR-CAP-08 AC-1; android-share §12.3): the intent filters of the manifest's `…MainActivity`. */
   shareFilters?: IntentFilter[];
-  /** Slice SH: those of `…SelectionActivity`, the text selection menu's entry. */
-  selectionFilters?: IntentFilter[];
+  /** Slice SH: those of `…ShareActivity`, which other apps share to. */
+  shareActivityFilters?: IntentFilter[];
 };
 
 export type IntentFilter = { actions: string[]; categories: string[]; mimeTypes: string[] };
@@ -60,11 +60,11 @@ const isBackground = (p: string) => BACKGROUND.includes(p) || p.startsWith('andr
 const SYNC_SERVICE = 'app.tegg.android.SyncService';
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
 const ID = { release: 'app.tegg.preview', test: 'app.tegg.desktop' } as const;
-/** android-share §2 (D-3544, D-3546): what Tegg offers to take, per action, and on which activity; nothing more. */
-const SHARE_TYPES: [string, 'MainActivity' | 'SelectionActivity', string[]][] = [
-  ['SEND', 'MainActivity', ['text/plain', 'image/*', 'application/pdf']],
-  ['SEND_MULTIPLE', 'MainActivity', ['image/*', 'application/pdf']],
-  ['PROCESS_TEXT', 'SelectionActivity', ['text/plain']],
+/** android-share §2 (D-3544, D-3546): what Tegg offers to take, per action; nothing more. */
+const SHARE_TYPES: [string, string[]][] = [
+  ['SEND', ['text/plain', 'image/*', 'application/pdf']],
+  ['SEND_MULTIPLE', ['image/*', 'application/pdf']],
+  ['PROCESS_TEXT', ['text/plain']],
 ];
 
 /** RA7: MAJOR·10⁶ + MINOR·10³ + PATCH. */
@@ -156,16 +156,14 @@ export function checkApk(f: ApkFacts, e: ApkExpect): string[] {
   if (e.kind === 'release' && f.libHasTestEnv) out.push('the release library contains test-env.json (test hooks, D-2032)');
   if (e.kind === 'test' && !f.libHasTestEnv) out.push('the test library lacks test-env.json (test hooks, D-2032)');
   // FR-CAP-08 AC-1 (android-share §12.3): the share and selection-menu filters, and no test sender in a product APK.
-  if (f.shareFilters !== undefined) {
-    const filters = { MainActivity: f.shareFilters, SelectionActivity: f.selectionFilters ?? [] };
-    for (const [name, activity, types] of SHARE_TYPES) {
+  if (f.shareFilters !== undefined || f.shareActivityFilters !== undefined) {
+    for (const [name, types] of SHARE_TYPES) {
       const action = `android.intent.action.${name}`;
-      const other = activity === 'MainActivity' ? 'SelectionActivity' : 'MainActivity';
-      // A selection-menu start stays in the source app's task, so MainActivity must not be its entry (AC-7).
-      if (filters[other].some((x) => x.actions.includes(action))) out.push(`${other} declares an intent filter for ${action}; it belongs to ${activity} (FR-CAP-08 AC-1)`);
-      const hits = filters[activity].filter((x) => x.actions.includes(action));
+      // An app that shares for a result keeps the started activity in its own task, so MainActivity takes none (AC-1).
+      if ((f.shareFilters ?? []).some((x) => x.actions.includes(action))) out.push(`MainActivity declares an intent filter for ${action}; it belongs to ShareActivity (FR-CAP-08 AC-1)`);
+      const hits = (f.shareActivityFilters ?? []).filter((x) => x.actions.includes(action));
       if (hits.length !== 1) {
-        out.push(`${activity} declares ${hits.length} intent filters for ${action}, expected one (FR-CAP-08 AC-1)`);
+        out.push(`ShareActivity declares ${hits.length} intent filters for ${action}, expected one (FR-CAP-08 AC-1)`);
         continue;
       }
       const [hit] = hits;
@@ -397,7 +395,7 @@ export function readApk(apk: string): ApkFacts {
     libHasClientId,
     libHasTestRemote,
     shareFilters: filtersOf('MainActivity'),
-    selectionFilters: filtersOf('SelectionActivity'),
+    shareActivityFilters: filtersOf('ShareActivity'),
   };
 }
 

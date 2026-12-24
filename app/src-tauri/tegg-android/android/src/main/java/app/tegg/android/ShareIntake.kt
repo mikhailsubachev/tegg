@@ -1,18 +1,21 @@
 // Slice SH (FR-CAP-08; docs/contracts/android-share.md §3, §4.1, §6; D-3540…D-3585): what another app shares to Tegg.
-// `MainActivity` hands every intent here. A taken share is copied at once, while the activity holds the URI grant, into
+// `ShareActivity`, which other apps start, hands a share over to `MainActivity`; `MainActivity` hands every intent here. A taken share is copied at once, while the activity holds the URI grant, into
 // app-private storage (`<files_dir>/share`, never the vault), published by one rename, and the page is told. The Rust
 // core reads the entries (`tegg_core::share`) and does the saving. Nothing here reads who sent it (D-3545), and no log
 // line holds content, names or URIs.
 package app.tegg.android
 
 import android.app.Activity
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.Process
 import android.provider.OpenableColumns
 import android.util.Log
 import android.webkit.WebView
@@ -54,6 +57,27 @@ object ShareIntake {
         val processText: String?,
         val streams: List<Uri>,
     )
+
+    /**
+     * For `ShareActivity`, from its `onCreate`: starts `target` in Tegg's own task with the share that `from` was started
+     * with. Nothing is handed over for a recreated activity or a start from Recents (AC-35).
+     */
+    fun handOver(from: Activity, savedInstanceState: Bundle?, target: Class<out Activity>) {
+        val intent = from.intent ?: return
+        if (savedInstanceState != null || (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        if (intent.action !in ACTIONS) return
+        val share = read(intent) ?: return
+        try {
+            try {
+                from.startActivity(handedOver(from, target, share, grantable(from, share.streams)))
+            } catch (e: SecurityException) {
+                // A grant couldn't be passed on: the share still arrives, and what can't be read is named as such.
+                from.startActivity(handedOver(from, target, share, emptyList()))
+            }
+        } catch (e: RuntimeException) {
+            Log.w("tegg", "tegg: share not handed over (${e.javaClass.simpleName})")
+        }
+    }
 
     /**
      * From `onCreate`, after super. A recreated activity (`savedInstanceState` set) still holds the intent that was
@@ -120,16 +144,45 @@ object ShareIntake {
         }
     }
 
+    /**
+     * The files Tegg can pass its read grant on for: another app's `content:` URIs that it was given one for. Starting
+     * an activity with the grant flag for any other URI fails.
+     */
+    private fun grantable(context: Context, streams: List<Uri>): List<Uri> = streams.filter { uri ->
+        isAnotherAppsContent(context, uri) &&
+            context.checkUriPermission(uri, Process.myPid(), Process.myUid(), Intent.FLAG_GRANT_READ_URI_PERMISSION) ==
+            PackageManager.PERMISSION_GRANTED
+    }
+
+    /** The share as `read` expects it, with a read grant for `granted`, which the receiving activity then holds. */
+    private fun handedOver(context: Context, target: Class<out Activity>, share: Share, granted: List<Uri>): Intent {
+        val out = Intent(context, target).setAction(share.action).setType(share.mimeType).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        share.text?.let { out.putExtra(Intent.EXTRA_TEXT, it) }
+        share.subject?.let { out.putExtra(Intent.EXTRA_SUBJECT, it) }
+        share.title?.let { out.putExtra(Intent.EXTRA_TITLE, it) }
+        share.processText?.let { out.putExtra(Intent.EXTRA_PROCESS_TEXT, it) }
+        if (share.action == Intent.ACTION_SEND_MULTIPLE) {
+            out.putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(share.streams))
+        } else {
+            share.streams.firstOrNull()?.let { out.putExtra(Intent.EXTRA_STREAM, it) }
+        }
+        // Always a ClipData: without one, Android makes its own from EXTRA_STREAM, which asks for a grant on every URI
+        // there and can turn a `file:` URI, which Tegg refuses, into a `content:` one.
+        if (granted.isEmpty()) {
+            out.clipData = ClipData.newPlainText("", "")
+        } else {
+            val clip = ClipData.newRawUri("", granted.first())
+            granted.drop(1).forEach { clip.addItem(ClipData.Item(it)) }
+            out.clipData = clip
+            out.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        return out
+    }
+
     /** §3.2; null when the extras can't be read (another app built them). */
     private fun read(intent: Intent): Share? = try {
         val action = intent.action!!
         fun chars(key: String) = intent.getCharSequenceExtra(key)?.toString()
-        val streams: List<Uri> = when (action) {
-            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
-            Intent.ACTION_SEND_MULTIPLE ->
-                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty().filterIsInstance<Uri>()
-            else -> emptyList()
-        }
         Share(
             action,
             intent.type,
@@ -137,10 +190,22 @@ object ShareIntake {
             chars(Intent.EXTRA_SUBJECT),
             chars(Intent.EXTRA_TITLE),
             if (action == Intent.ACTION_PROCESS_TEXT) chars(Intent.EXTRA_PROCESS_TEXT) else null,
-            streams,
+            streams(intent),
         )
     } catch (e: RuntimeException) {
         null
+    }
+
+    /** `EXTRA_STREAM`; empty when it isn't what the action says, so that the rest of the share still arrives. */
+    private fun streams(intent: Intent): List<Uri> = try {
+        when (intent.action) {
+            Intent.ACTION_SEND -> listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java))
+            Intent.ACTION_SEND_MULTIPLE ->
+                IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).orEmpty().filterIsInstance<Uri>()
+            else -> emptyList()
+        }
+    } catch (e: RuntimeException) {
+        emptyList()
     }
 
     /** The push carries nothing and may be lost: the page asks `share_current` (§6). */

@@ -131,3 +131,14 @@ All 46 have a named test. `LA` marks a real-app test, none of which has run. Nam
 | minor: failed `share_discard` leaves the sheet without a message | open: wording needs the owner |
 | minor: `source` without display text for titles with quotes or brackets | open; the older escaping bug is proposed as its own task |
 | minor: Tegg moves to the back after a save opened from the icon | follows contract §6 (AP-SH33); mention to the owner |
+
+## Third review, after the emulator runs (2026-12-24)
+
+Reviewed: the fixes made after the emulator runs. No abuse or data loss found in the trampoline activity.
+
+| Finding | What was done |
+|---|---|
+| major: `SEND`/`SEND_MULTIPLE` still target `MainActivity`, so an app that shares for a result gets a second one in its task | fixed: all three share filters are on `.ShareActivity`, which hands over to `MainActivity` (AC-1, AC-7, AC-40); not yet run on the emulator |
+| major: a very large picture can probably still crash Tegg after `Save` (note, preview, card load it whole) | not changed here: it affects any large attachment on the phone; proposed as its own task |
+| minor: the sheet has no total limit for many pictures under 20 MB | open |
+| `fr_nav_04_ac15`, `fr_ux_04_ac4` fail on the emulator | no link to this slice seen; not proven on `main`; proposed as its own task |
