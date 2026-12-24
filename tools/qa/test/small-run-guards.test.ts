@@ -19,6 +19,8 @@ const FULL: Case[] = [
   // The arguments start after the first word `test`, not after a value that is `test`.
   { name: 'with_headed_before_the_value_test', args: () => ['--headed', '--grep', 'test', ...realTestFiles(1)] },
   { name: 'on_the_dev_server', args: smallArgs, env: { TEGG_WEBKIT_DEV: '1' } },
+  // The nightly dev-server step started by hand; found by the QA review, red before its fix (not a guard like the others).
+  { name: 'on_the_nightly_dev_server', args: smallArgs, env: { VERIFY_WEBKIT_DEV: '1' } },
 ];
 
 for (const c of FULL) {

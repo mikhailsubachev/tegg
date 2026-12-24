@@ -21,7 +21,7 @@ function isFile(f: string): boolean {
 
 /** `args`: the command line after `playwright test`; `workers`: the number Playwright resolved; `appDir`: the app's folder. */
 export function smallRun(args: string[], workers: number, appDir: string): boolean {
-  if (!(workers >= 1 && workers <= MAX_WORKERS) || process.env.TEGG_WEBKIT_DEV) return false;
+  if (!(workers >= 1 && workers <= MAX_WORKERS) || process.env.TEGG_WEBKIT_DEV || process.env.VERIFY_WEBKIT_DEV) return false;
   const files = new Set<string>();
   let projects = 0;
   for (let i = 0; i < args.length; i++) {

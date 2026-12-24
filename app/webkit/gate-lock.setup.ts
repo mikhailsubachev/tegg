@@ -16,5 +16,5 @@ export default async function globalSetup(config?: { workers: number }): Promise
     await acquireSmallRunLock('app webkit small', checkout);
     return;
   }
-  await acquireGateLock('app webkit', checkout, { signals: false, hint: 'a run of one to three test files with --workers 2 needs no waiting (D-3587)' });
+  await acquireGateLock('app webkit', checkout, { signals: false, hint: 'a run of one to three test files with --workers 2 goes beside a push gate (D-3587)' });
 }

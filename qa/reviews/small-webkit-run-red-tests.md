@@ -15,4 +15,4 @@ Verdict: fix first. Outcome: all [fix] findings were given to the test author an
 - [fix] `app/playwright.config.ts` wasn't an input of the `qa-tools-test` step, so its guard could be skipped; the WebKit steps also need `tools/qa/src/small-run.ts` (done with the build).
 - [question] `--project <name> <file>`: a full run; added to CONTRACT §3.5.1 and tested.
 - [question] A first small run killed while a second one waits: test added.
-- [question] `merge` and `hook pre-push` beside a small run: not tested, they take the same lock as `push`.
+- [question] `merge` and `hook pre-push` starting while a small run goes on: not tested (the other direction is), they take the same lock as `push`.
