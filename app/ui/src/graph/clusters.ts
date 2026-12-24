@@ -6,6 +6,7 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, forceX, forceY
 import type { GraphModel, NodeKey } from './graphModel';
 import { seeded, ZOOM_MIN, type Point } from './geometry';
 import { sortKey } from './keys';
+import { arrange, isPlanar, spread, straight } from './planar';
 
 /** The whole input (D-3430): no view name, distance or charge. `size` is the dot's diameter in px at 100 %. */
 export type ClusterInput = {
@@ -22,6 +23,12 @@ export type Positions = Map<NodeKey, Point>;
 /** D-3431: spacing B. */
 export const SPACING = { crossing: 1, length: 0.25, gap: 2, want: 30, least: 8, angle: 3, line: 1 } as const;
 export const ROUNDS = 40;
+/** D-3589: where links still cross after that pass. `weight`: what a crossing costs in the pass's rounds from `from` on, run
+ *  once more; `never`: the same on a drawing that has none; `clear`: the same when
+ *  a mark looks for a free place (a dot on a line costs 400 there too); `rounds`, `gap`: how long and how far that drawing is opened;
+ *  `crowded`: how many more of the dots may have less than half the wanted gap; `smaller`: the least zoom it may be shown at, against today's; `largest`: the most notes it is made for;
+ *  `many`, `hard`: from this share of crossings to links on it comes first, or not at all in a group of more than `few` notes where some crossings have to stay. */
+export const UNCROSS = { weight: 8, from: 20, never: 1e5, clear: 400, rounds: 250, gap: 14, crowded: 0.1, smaller: 0.6, hopeless: 0.55, largest: 1500, tangled: 200, many: 0.25, hard: 0.33, few: 60 } as const;
 /** D-3435: the camera's margin in every view. */
 export const FIT_MARGIN = 24;
 /** D-3435: the mean link length (px at 100 %) at which scaling up stops. A first value: the owner sets it from pictures. */
@@ -274,9 +281,10 @@ const MOST_CLEARING = 1e9;
 /** The room under the centre's mark for its name, the only one shown at rest (FR-GRP-01 AC-71), px on screen: a name of
  *  ordinary length, as names are cut at 22 characters. `top`: the ring round the mark. */
 const NAME = { half: 62, height: 21, top: 5 };
-/** One connected group: 40 rounds that move a note, with its one-link notes, where the cost of D-3431 is lower. */
-function* tune(g: Net, from: Point[], perPx: number): Generator<void, Point[], void> {
-  const { r, edges, at } = g, n = r.length, W = SPACING;
+/** One connected group: 40 rounds that move a note, with its one-link notes, where the cost of D-3431 is lower. A later run
+ *  gives a crossing another cost, starts at a later round and does at most `most` work. */
+function* tune(g: Net, from: Point[], perPx: number, crossing: number = SPACING.crossing, first = 0, most = MOST_WORK): Generator<void, Point[], void> {
+  const { r, edges, at } = g, n = r.length, W = { ...SPACING, crossing };
   const p = from.map((q) => ({ x: q.x, y: q.y }));
   if (n < 3) return p;
   const rand = seeded(SEED);
@@ -390,14 +398,14 @@ function* tune(g: Net, from: Point[], perPx: number): Generator<void, Point[], v
     return c;
   };
 
-  for (let round = 0; round < ROUNDS && work < MOST_WORK; round++) {
+  for (let round = first; round < ROUNDS && work < most; round++) {
     const heat = 1 - round / ROUNDS;
     const late = round >= ROUNDS - LATE;
     if (late) touch = round >= ROUNDS - 4 ? 30 : 8;
     let moved = false;
     for (let v = 0; v < n; v++) {
       const links = at[v].length;
-      if (v === g.pin || !links || work >= MOST_WORK) continue;
+      if (v === g.pin || !links || work >= most) continue;
       yield;
       const group = [v];
       // every third round a note goes alone, else with its one-link notes
@@ -559,25 +567,136 @@ export function* quickSteps(input: ClusterInput): Generator<void, Positions, voi
 /** The forces' picture, outer ring included. */
 export function quickLayout(input: ClusterInput): Positions { return run(quickSteps(input)); }
 
-/** The final pass in slices; the return value is the result. */
+/** How many links cross each link; the count ends soon after `most` crossings (thousands of links take seconds). */
+function crossed(g: Net, p: Point[], most = Infinity): number[] {
+  const out = g.edges.map(() => 0);
+  for (let i = 0, all = 0; i < g.edges.length && all <= most; i++) {
+    const [a, b] = g.edges[i], A = p[a], B = p[b], l = Math.min(A.x, B.x), r = Math.max(A.x, B.x), t = Math.min(A.y, B.y), d = Math.max(A.y, B.y);
+    for (let j = i + 1; j < g.edges.length; j++) {
+      const [u, v] = g.edges[j], U = p[u], V = p[v];
+      if ((U.x < l && V.x < l) || (U.x > r && V.x > r) || (U.y < t && V.y < t) || (U.y > d && V.y > d)) continue;
+      if (u !== a && u !== b && v !== a && v !== b && cross(A, B, U, V)) { out[i]++; out[j]++; all++; }
+    }
+  }
+  return out;
+}
+const crossings = (g: Net, p: Point[], most?: number) => crossed(g, p, most).reduce((a, b) => a + b, 0) / 2;
+/** Crossing links and dots that touch a line which doesn't end at them: one reads as badly as the other. */
+function faults(g: Net, p: Point[]): number {
+  let c = crossings(g, p);
+  for (const [a, b] of g.edges) {
+    const A = p[a], B = p[b], l = Math.min(A.x, B.x) - MOST_R, r = Math.max(A.x, B.x) + MOST_R, t = Math.min(A.y, B.y) - MOST_R, d = Math.max(A.y, B.y) + MOST_R;
+    for (let i = 0; i < p.length; i++) {
+      const q = p[i];
+      if (q.x >= l && q.x <= r && q.y >= t && q.y <= d && i !== a && i !== b && toSegment(q, A, B) <= g.r[i]) c++;
+    }
+  }
+  return c;
+}
+/** The share of the dots with less than half the wanted gap to another one. */
+function crowded(g: Net, p: Point[]): number {
+  const order = p.map((_, i) => i).sort((a, b) => p[a].x - p[b].x || a - b), tight = new Uint8Array(p.length), gap = SPACING.want / 2;
+  order.forEach((i, k) => {
+    for (let l = k + 1; l < order.length && p[order[l]].x - p[i].x < 2 * MOST_R + gap; l++) {
+      const j = order[l];
+      if (Math.hypot(p[i].x - p[j].x, p[i].y - p[j].y) < g.r[i] + g.r[j] + gap) tight[i] = tight[j] = 1;
+    }
+  });
+  return tight.reduce((a, b) => a + b, 0) / p.length;
+}
+/** The drawing turned about (0, 0) as it fits the canvas best. */
+function turned(p: Point[], canvas: Box): Point[] {
+  let best = p, least = Infinity;
+  for (let deg = 0; deg < 180; deg += 5) {
+    const c = Math.cos((deg * Math.PI) / 180), s = Math.sin((deg * Math.PI) / 180), q = p.map(({ x, y }) => ({ x: x * c - y * s, y: x * s + y * c }));
+    let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+    for (const { x, y } of q) { l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y); }
+    const size = Math.max((r - l) / (canvas.width || 1), (b - t) / (canvas.height || 1));
+    if (size < least - 1e-9) { least = size; best = q; }
+  }
+  return best;
+}
+/** D-3589: one connected group drawn anew without crossing links, or with only those of links that no such drawing has room
+ *  for (the ones crossed most today); then the pass again, which now never adds a crossing. `null` where the new drawing
+ *  would not be taken anyway: a large group that has to keep crossings, or one that needs far more space. */
+function* uncrossed(g: Net, now: Point[], perPx: number, canvas: Box): Generator<void, Point[] | null, void> {
+  const n = g.r.length;
+  if (n > UNCROSS.largest) return null;
+  let edges = g.edges;
+  if (!isPlanar(n, edges)) {
+    if (n > UNCROSS.tangled) return null;
+    const c = crossed(g, now);
+    edges = g.edges.filter((_, e) => !c[e]);
+    for (const e of g.edges.map((_, e) => e).filter((e) => c[e]).sort((a, b) => c[a] - c[b] || a - b)) {
+      yield;
+      if (isPlanar(n, [...edges, g.edges[e]])) edges.push(g.edges[e]);
+    }
+  }
+  yield;
+  const flat = straight(arrange(n, edges, now));
+  const open = yield* spread(flat, g.r, edges, edges.map((e) => wanted(g, e, 1.2)), g.pin, UNCROSS.rounds, UNCROSS.gap);
+  const fit = turned(open, canvas), sizes = new Map(g.r.map((x, i) => [String(i), 2 * x])), zoom = (p: Point[]) => fitDrawing(new Map(p.map((q, i) => [String(i), q])), sizes, canvas).zoom;
+  return zoom(fit) < zoom(now) * UNCROSS.hopeless ? null : yield* tune(g, fit, perPx, UNCROSS.never, 0, MOST_WORK / 2);
+}
+
+/** The final pass in slices; the return value is the result. Where no link crosses after D-3431's pass, that is the result.
+ *  Else (D-3589) the same pass goes on with a higher cost for a crossing, then each group is drawn anew without crossings; the
+ *  other way round for a large group or many crossings, where the graph can do without any, and never anew for a larger tangle. A later
+ *  drawing is taken only when it has fewer faults, its dots keep their room and it isn't shown much smaller. */
 export function* finalSteps(input: ClusterInput, quick: Positions): Generator<void, Positions, void> {
   const { keys, net: g } = indexed(input);
   if (!keys.length) return new Map();
-  const groups = groupsOf(g), aspect = aspectOf(input.canvas), drawn: Point[][] = [];
-  for (const ids of groups) {
-    const sub = part(g, ids), p = ids.map((i) => quick.get(keys[i]) ?? { x: 0, y: 0 });
+  const groups = groupsOf(g), aspect = aspectOf(input.canvas), subs = groups.map((ids) => part(g, ids)), px: number[] = [];
+  let drawn: Point[][] = [];
+  for (const [i, ids] of groups.entries()) {
+    const sub = subs[i], p = ids.map((i) => quick.get(keys[i]) ?? { x: 0, y: 0 });
     const c = sub.pin >= 0 ? p[sub.pin] : middle(p);
     const k = natural(sub, p);
     // px of the drawing per px on screen, about as the final picture will be shown
     const wide = new Map(p.map((q, i) => [String(i), q])), shown = fitDrawing(wide, new Map(sub.r.map((x, i) => [String(i), 2 * x])), input.canvas).zoom;
+    px.push(k / shown);
     drawn.push(yield* tune(sub, p.map((q) => ({ x: (q.x - c.x) * k, y: (q.y - c.y) * k })), k / shown));
   }
+  const points = (q: Positions) => keys.map((k) => q.get(k)!);
+  let best = yield* finished(input, keys, g, groups, drawn, aspect, CROSSED);
+  const today = crossings(g, points(best), g.edges.length);
+  // a tangle with more crossings than links stays one, however long it is worked on
+  if (!today || today > g.edges.length) return best;
+  let least = faults(g, points(best));
+  const sizes = new Map(input.nodes.map((n) => [n.key, n.size])), zoom = (q: Positions) => fitDrawing(q, sizes, input.canvas).zoom;
+  const room = crowded(g, points(best)) + UNCROSS.crowded, small = zoom(best) * UNCROSS.smaller;
+  // drawn anew, a group that can do without crossings has none; the second pass seldom gets there in a large group or where
+  // many links cross. Where many cross and some have to stay, drawing anew takes the longest and gains the least.
+  const crossing = subs.filter((sub, i) => crossings(sub, drawn[i], 0) > 0), clean = crossing.filter((sub) => sub.r.length <= UNCROSS.largest && isPlanar(sub.r.length, sub.edges));
+  const share = today / g.edges.length, all = clean.length === crossing.length;
+  const first = clean.some((sub) => sub.r.length > UNCROSS.tangled) || (all && share > UNCROSS.many);
+  const ways = first ? (['anew', 'again'] as const) : !all && share > UNCROSS.hard && crossing.some((sub) => sub.r.length > UNCROSS.few) ? (['again'] as const) : (['again', 'anew'] as const);
+  for (const way of ways) {
+    const next = [...drawn];
+    let other = false;
+    for (const [i, sub] of subs.entries()) {
+      yield;
+      if (!crossings(sub, drawn[i], 0)) continue;
+      const p = yield* way === 'again' ? tune(sub, drawn[i], px[i], UNCROSS.weight, UNCROSS.from, MOST_WORK / 3) : uncrossed(sub, drawn[i], px[i], input.canvas);
+      if (p) { next[i] = p; other = true; }
+    }
+    if (!other) continue;
+    const q = yield* finished(input, keys, g, groups, next, aspect, UNCROSS.clear), c = faults(g, points(q));
+    if (c < least && crowded(g, points(q)) <= room && zoom(q) >= small) { best = q; least = c; drawn = next; }
+    if (!least) break;
+  }
+  return best;
+}
+/** What a crossing costs when a mark looks for a free place, against 400 for a dot on a line and 1 for each px. */
+const CROSSED = 20;
+/** The groups put together, scaled up, and every mark cleared. */
+function* finished(input: ClusterInput, keys: NodeKey[], g: Net, groups: number[][], drawn: Point[][], aspect: number, crossing: number): Generator<void, Positions, void> {
   let out = scaleUp(input, toMap(keys, yield* together(g, groups, drawn, aspect)));
   yield;
   const left = { work: MOST_CLEARING };
   for (let again = 0; again < 10 && left.work > 0; again++) {
     const p = keys.map((k) => out.get(k)!);
-    if (!(yield* clearMarks(input, g, p, left))) break;
+    if (!(yield* clearMarks(input, g, p, left, crossing))) break;
     out = scaleUp(input, toMap(keys, p));
   }
   return out;
@@ -591,8 +710,8 @@ const LEAST_DOT = 4;
 /** Below this zoom the room for the centre's name stops growing: there it would push the drawing ever wider. */
 const NAME_FROM = 0.4;
 /** Moves each dot that nearly touches another, lies under the centre's name or (when only a FEW are left) on a line, to a free place close by, the one with the
- *  fewest crossing links. Changes `p`; whether any moved. */
-function* clearMarks(input: ClusterInput, g: Net, p: Point[], left: { work: number }): Generator<void, boolean, void> {
+ *  fewest crossing links, each at the cost `crossing`. Changes `p`; whether any moved. */
+function* clearMarks(input: ClusterInput, g: Net, p: Point[], left: { work: number }, crossing: number): Generator<void, boolean, void> {
   const { at, edges, pin } = g, n = p.length;
   const zoom = fitDrawing(new Map(p.map((q, i) => [String(i), q])), new Map(g.r.map((x, i) => [String(i), 2 * x])), input.canvas).zoom;
   // a dot is never drawn under LEAST_DOT px wide on screen, so far out it is larger than its size (D-3434)
@@ -670,7 +789,7 @@ function* clearMarks(input: ClusterInput, g: Net, p: Point[], left: { work: numb
       for (let l = 0; l < edges.length; l++) {
         if (east[l] < x0 || west[l] > x1 || south[l] < y0 || north[l] > y1) continue;
         const [a, b] = edges[l];
-        if (a !== i && b !== i && a !== o && b !== o && cross(q, O, p[a], p[b]) && (c += 20) >= limit) return c;
+        if (a !== i && b !== i && a !== o && b !== o && cross(q, O, p[a], p[b]) && (c += crossing) >= limit) return c;
       }
       for (let j = 0; j < n; j++) {
         const d = r[j] + 1;
@@ -700,10 +819,15 @@ function* clearMarks(input: ClusterInput, g: Net, p: Point[], left: { work: numb
   }
   return moved;
 }
+/** The wanted length of a link, one between notes with more links `by` times LINK and more. */
+function wanted(g: Net, [a, b]: Pair, by: number): number {
+  const few = Math.min(g.at[a].length, g.at[b].length), many = Math.max(g.at[a].length, g.at[b].length);
+  return few === 1 ? leafLength(many) : Math.max(LINK * by + Math.sqrt(few) * 4, reach(many) * 1.1);
+}
 /** The spacing's lengths are px before R278's scaling up: a scaled drawing goes back to about its links' wanted length. */
 function natural(g: Net, p: Point[]): number {
   let want = 0, have = 0;
-  for (const [a, b] of g.edges) { const few = Math.min(g.at[a].length, g.at[b].length), many = Math.max(g.at[a].length, g.at[b].length); want += few === 1 ? leafLength(many) : Math.max(LINK * 1.3 + Math.sqrt(few) * 4, reach(many) * 1.1); have += Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y); }
+  for (const e of g.edges) { const [a, b] = e; want += wanted(g, e, 1.3); have += Math.hypot(p[a].x - p[b].x, p[a].y - p[b].y); }
   return have > 0 ? Math.min(1, (want * STRETCH) / have) : 1;
 }
 /** How much longer than wanted the forces leave links. */
