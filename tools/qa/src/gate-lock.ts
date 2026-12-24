@@ -1,5 +1,6 @@
 // One gate at a time on this machine (D-1330, CONTRACT §3.5): parallel gates load the machine so much that
 // timing-sensitive WebKit tests fail falsely. Every heavy command takes a machine-wide lock first and waits for it.
+// One small WebKit run at a time goes beside it, under a lock of its own (D-3587, CONTRACT §3.5.1).
 
 import { spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -10,6 +11,9 @@ import { killSteps, stopSteps } from './proc.ts';
 
 /** Set while a gate holds the lock; a `verify` started by that gate's steps doesn't wait for its own parent. */
 const HELD = 'VERIFY_GATE_LOCK_HELD';
+
+/** Gates that measure performance targets: a small WebKit run waits for them too. */
+const LONG_GATES = new Set(['nightly', 'milestone', 'release']);
 
 type Owner = { pid: number; command: string; checkout: string; started: string; id: string; procStart?: string; boot?: number };
 
@@ -81,9 +85,9 @@ function oldFolder(f: string): boolean {
   }
 }
 
-/** Removes the folders that stale owners left next to the lock: drafts of killed waiters, locks moved aside. One
+/** Removes the folders that stale owners left next to the lock `name`: drafts of killed waiters, locks moved aside. One
  *  without an owner record is only removed after a minute: it may be another waiter's draft in the making. */
-function sweep(dir: string): void {
+function sweep(dir: string, name: string): void {
   let names: string[];
   try {
     names = fs.readdirSync(dir);
@@ -92,7 +96,7 @@ function sweep(dir: string): void {
   }
   for (const n of names) {
     const f = path.join(dir, n);
-    if (!n.startsWith('gate.lock.')) continue;
+    if (!n.startsWith(`${name}.`)) continue;
     const o = readOwner(f);
     if (o ? stale(o) : oldFolder(f)) fs.rmSync(f, { recursive: true, force: true });
   }
@@ -121,13 +125,49 @@ function breakStale(lock: string, judged: Owner | undefined): void {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+const pollMs = () => Number(process.env.VERIFY_GATE_LOCK_POLL_MS) || 2000;
+
+/** Prints whom the command waits for: at the first call and then every minute. */
+function waitingNote(rule: string): (o: Owner) => void {
+  const since = Date.now();
+  let last = 0;
+  return (o) => {
+    const now = Date.now();
+    if (now - last < 60_000) return;
+    const waited = Math.round((now - since) / 60_000);
+    console.log(`verify: waiting for ${o.command} in ${o.checkout} (pid ${o.pid}, since ${o.started}) to finish; ${rule}${waited ? `, waited ${waited} min` : ''}`);
+    last = now;
+  };
+}
+
+/** True inside a gate that holds the lock: nothing it starts waits for it. */
+export const insideGate = () => !!process.env[HELD];
+
 /** Waits until this process holds the gate lock. Returns at once inside a gate that already holds it. With
- *  `signals: false` the lock is only released on exit, for a host that handles its own signals (Playwright). */
-export async function acquireGateLock(command: string, checkout: string, opts: { signals?: boolean } = {}): Promise<void> {
-  if (process.env[HELD]) return;
+ *  `signals: false` the lock is only released on exit, for a host that handles its own signals (Playwright).
+ *  `hint` is added to the waiting line. */
+export async function acquireGateLock(command: string, checkout: string, opts: { signals?: boolean; hint?: string } = {}): Promise<void> {
+  if (insideGate()) return;
+  const rule = `only one gate runs at a time (D-1330)${opts.hint ? `; ${opts.hint}` : ''}`;
+  if (await takeLock('gate.lock', command, checkout, rule, opts.signals !== false)) process.env[HELD] = String(process.pid);
+}
+
+/** Waits until this process holds the lock of small WebKit runs and no long gate runs. It leaves the gate lock alone,
+ *  and signals to Playwright. */
+export async function acquireSmallRunLock(command: string, checkout: string): Promise<void> {
+  if (!(await takeLock('small.lock', command, checkout, 'only one small WebKit run goes at a time (D-3587)', false))) return;
+  const gate = path.join(gateLockDir(), 'gate.lock');
+  const note = waitingNote('a small WebKit run goes beside a push gate, not beside this one (D-3587)');
+  for (let o = readOwner(gate); o && LONG_GATES.has(o.command) && !stale(o); o = readOwner(gate)) {
+    note(o);
+    await sleep(pollMs());
+  }
+}
+
+/** Waits until this process holds the lock `name`; false if there can be no lock and the command runs without it. */
+async function takeLock(name: string, command: string, checkout: string, rule: string, handleSignals: boolean): Promise<boolean> {
   const dir = gateLockDir();
-  const lock = path.join(dir, 'gate.lock');
-  const poll = Number(process.env.VERIFY_GATE_LOCK_POLL_MS) || 2000;
+  const lock = path.join(dir, name);
   const owner: Owner = { pid: process.pid, command, checkout, started: new Date().toISOString(), id: crypto.randomUUID(), procStart: procStart(process.pid), boot: bootTime() };
   // The lock is made in a private folder with its owner record and renamed into place: one atomic step.
   const draft = `${lock}.${owner.id}`;
@@ -136,9 +176,9 @@ export async function acquireGateLock(command: string, checkout: string, opts: {
     fs.writeFileSync(path.join(draft, 'owner.json'), JSON.stringify(owner) + '\n');
   } catch (e) {
     process.stderr.write(`verify: warning: can't create the gate lock folder ${dir} (${(e as Error).message}); running without the one-gate-at-a-time lock\n`);
-    return;
+    return false;
   }
-  sweep(dir);
+  sweep(dir, name);
   // Until the lock is taken, an exit or a signal only removes the draft; afterwards it releases the lock, which is
   // moved aside first so it's never seen without its owner record.
   let held = false;
@@ -159,7 +199,7 @@ export async function acquireGateLock(command: string, checkout: string, opts: {
   process.on('exit', cleanup);
   // The steps run in their own process groups, so they only get a signal when it's passed on; the lock stays until
   // they've exited, or another gate would start next to them. A second signal kills them at once.
-  const signals = opts.signals === false ? [] : (['SIGINT', 'SIGTERM', 'SIGHUP'] as const);
+  const signals = handleSignals ? (['SIGINT', 'SIGTERM', 'SIGHUP'] as const) : [];
   for (const sig of signals) {
     let stopping = false;
     const exitBy = () => {
@@ -177,8 +217,7 @@ export async function acquireGateLock(command: string, checkout: string, opts: {
       void stopSteps(sig).then(exitBy);
     });
   }
-  let waitingSince = 0;
-  let lastNote = 0;
+  const note = waitingNote(rule);
   for (;;) {
     try {
       fs.renameSync(draft, lock);
@@ -188,7 +227,7 @@ export async function acquireGateLock(command: string, checkout: string, opts: {
       if (code !== 'EEXIST' && code !== 'ENOTEMPTY') {
         process.stderr.write(`verify: warning: can't take the gate lock ${lock} (${code}); running without it\n`);
         cleanup();
-        return;
+        return false;
       }
     }
     const o = readOwner(lock);
@@ -196,16 +235,9 @@ export async function acquireGateLock(command: string, checkout: string, opts: {
       breakStale(lock, o);
       continue;
     }
-    const now = Date.now();
-    if (!waitingSince) waitingSince = now;
-    if (now - lastNote >= 60_000) {
-      const who = `${o!.command} in ${o!.checkout} (pid ${o!.pid}, since ${o!.started})`;
-      const waited = Math.round((now - waitingSince) / 60_000);
-      console.log(`verify: waiting for ${who} to finish; only one gate runs at a time (D-1330)${waited ? `, waited ${waited} min` : ''}`);
-      lastNote = now;
-    }
-    await sleep(poll);
+    note(o!);
+    await sleep(pollMs());
   }
   held = true;
-  process.env[HELD] = String(process.pid);
+  return true;
 }

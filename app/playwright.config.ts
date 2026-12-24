@@ -25,7 +25,8 @@ const phone = { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2.625,
 export default defineConfig({
   testDir: 'webkit',
   testMatch: /\.ac\.test\.ts$|\/bug_[^/]+\.test\.ts$/, // AC tests and bug regressions (bug_<issue>_<req-id>_…)
-  // D-1330: a run outside ./verify waits for the machine-wide gate lock, so it never overlaps a gate.
+  // D-1330: a run outside ./verify waits for the machine-wide gate lock, so it never overlaps a gate; a small one
+  // (one to three test files, `--workers 2`) goes beside it, one at a time (D-3587).
   globalSetup: './webkit/gate-lock.setup.ts',
   timeout: 60_000,
   // Tests inside a file run on parallel workers too (D-343): every test starts its own page and fake core, so none
