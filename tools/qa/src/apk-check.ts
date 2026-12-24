@@ -39,6 +39,8 @@ export type ApkFacts = {
   libHasTestRemote?: boolean;
   /** Slice SH (FR-CAP-08 AC-1; android-share §12.3): the intent filters of the manifest's `…MainActivity`. */
   shareFilters?: IntentFilter[];
+  /** Slice SH: those of `…SelectionActivity`, the text selection menu's entry. */
+  selectionFilters?: IntentFilter[];
 };
 
 export type IntentFilter = { actions: string[]; categories: string[]; mimeTypes: string[] };
@@ -58,11 +60,11 @@ const isBackground = (p: string) => BACKGROUND.includes(p) || p.startsWith('andr
 const SYNC_SERVICE = 'app.tegg.android.SyncService';
 const DOMAINS = ['root', 'file', 'database', 'sharedpref', 'external'];
 const ID = { release: 'app.tegg.preview', test: 'app.tegg.desktop' } as const;
-/** android-share §2 (D-3544, D-3546): what Tegg offers to take, per action; nothing more. */
-const SHARE_TYPES: [string, string[]][] = [
-  ['SEND', ['text/plain', 'image/*', 'application/pdf']],
-  ['SEND_MULTIPLE', ['image/*', 'application/pdf']],
-  ['PROCESS_TEXT', ['text/plain']],
+/** android-share §2 (D-3544, D-3546): what Tegg offers to take, per action, and on which activity; nothing more. */
+const SHARE_TYPES: [string, 'MainActivity' | 'SelectionActivity', string[]][] = [
+  ['SEND', 'MainActivity', ['text/plain', 'image/*', 'application/pdf']],
+  ['SEND_MULTIPLE', 'MainActivity', ['image/*', 'application/pdf']],
+  ['PROCESS_TEXT', 'SelectionActivity', ['text/plain']],
 ];
 
 /** RA7: MAJOR·10⁶ + MINOR·10³ + PATCH. */
@@ -155,11 +157,15 @@ export function checkApk(f: ApkFacts, e: ApkExpect): string[] {
   if (e.kind === 'test' && !f.libHasTestEnv) out.push('the test library lacks test-env.json (test hooks, D-2032)');
   // FR-CAP-08 AC-1 (android-share §12.3): the share and selection-menu filters, and no test sender in a product APK.
   if (f.shareFilters !== undefined) {
-    for (const [name, types] of SHARE_TYPES) {
+    const filters = { MainActivity: f.shareFilters, SelectionActivity: f.selectionFilters ?? [] };
+    for (const [name, activity, types] of SHARE_TYPES) {
       const action = `android.intent.action.${name}`;
-      const hits = f.shareFilters.filter((x) => x.actions.includes(action));
+      const other = activity === 'MainActivity' ? 'SelectionActivity' : 'MainActivity';
+      // A selection-menu start stays in the source app's task, so MainActivity must not be its entry (AC-7).
+      if (filters[other].some((x) => x.actions.includes(action))) out.push(`${other} declares an intent filter for ${action}; it belongs to ${activity} (FR-CAP-08 AC-1)`);
+      const hits = filters[activity].filter((x) => x.actions.includes(action));
       if (hits.length !== 1) {
-        out.push(`MainActivity declares ${hits.length} intent filters for ${action}, expected one (FR-CAP-08 AC-1)`);
+        out.push(`${activity} declares ${hits.length} intent filters for ${action}, expected one (FR-CAP-08 AC-1)`);
         continue;
       }
       const [hit] = hits;
@@ -364,8 +370,12 @@ export function readApk(apk: string): ApkFacts {
   const libHasClientId = libBytes.includes(Buffer.from('.apps.googleusercontent.com'));
   const libHasTestRemote = libBytes.includes(Buffer.from('TEGG_TEST_REMOTE'));
   const dexClasses = entries.filter((x) => /^classes\d*\.dex$/.test(x)).flatMap((x) => dexClassNames(execFileSync('unzip', ['-p', apk, x], { maxBuffer: 512 * 1024 * 1024 })));
-  // The class stays in app.tegg.desktop whatever the application id is (the release adds only an alias).
-  const main = activityBlocks(manifest.split('\n')).find((a) => a.name.endsWith('.MainActivity'))?.name;
+  // The classes stay in app.tegg.desktop whatever the application id is (the release adds only an alias).
+  const activities = activityBlocks(manifest.split('\n')).map((a) => a.name);
+  const filtersOf = (cls: string) => {
+    const name = activities.find((a) => a.endsWith(`.${cls}`));
+    return name === undefined ? [] : manifestIntentFilters(manifest, name);
+  };
   return {
     package: pick(/package: name='([^']+)'/),
     versionName: pick(/versionName='([^']*)'/),
@@ -386,7 +396,8 @@ export function readApk(apk: string): ApkFacts {
     receivers: manifestReceivers(manifest),
     libHasClientId,
     libHasTestRemote,
-    shareFilters: main === undefined ? [] : manifestIntentFilters(manifest, main),
+    shareFilters: filtersOf('MainActivity'),
+    selectionFilters: filtersOf('SelectionActivity'),
   };
 }
 

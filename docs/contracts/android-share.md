@@ -13,6 +13,7 @@ choices (CP-SHn).
 | --- | --- |
 | `app/src-tauri/gen/android/app/src/main/AndroidManifest.xml` | the intent filters (§2) |
 | `…/gen/android/app/src/main/java/app/tegg/desktop/MainActivity.kt` | hands intents to `ShareIntake` (§3.1) |
+| `…/gen/android/app/src/main/java/app/tegg/desktop/SelectionActivity.kt` | new: the text selection menu's entry, hands the words to `MainActivity` (§3.1) |
 | `…/gen/android/app/src/main/res/values/strings.xml` | `share_saved` = `Saved to Tegg` |
 | `app/src-tauri/tegg-android/android/src/main/res/values/strings.xml` | the plugin's own `share_saved`, the same text (the library module can't see the app's resources) |
 | `app/src-tauri/tegg-android/android/src/main/java/app/tegg/android/ShareIntake.kt` | new: reads and copies a share (§3) |
@@ -27,15 +28,19 @@ choices (CP-SHn).
 
 ## 2. Intent filters (AC-1)
 
-Three filters on the `activity` `.MainActivity`, beside the launcher and sign-in filters. Its label stays
-`@string/main_activity_title` (`Tegg`), which is what the share and selection menus show. `launchMode="singleTask"`
-stays. No new `uses-permission`.
+Two filters on the `activity` `.MainActivity`, beside the launcher and sign-in filters, and one on the `activity`
+`.SelectionActivity`. Both activities are labelled `@string/main_activity_title` (`Tegg`), which is what the share and
+selection menus show. `.MainActivity` keeps `launchMode="singleTask"`. No new `uses-permission`.
 
-| Actions | Category | `data android:mimeType` |
-| --- | --- | --- |
-| `android.intent.action.SEND` | `DEFAULT` | `text/plain`, `image/*`, `application/pdf` |
-| `android.intent.action.SEND_MULTIPLE` | `DEFAULT` | `image/*`, `application/pdf` |
-| `android.intent.action.PROCESS_TEXT` | `DEFAULT` | `text/plain` |
+| Activity | Actions | Category | `data android:mimeType` |
+| --- | --- | --- | --- |
+| `.MainActivity` | `android.intent.action.SEND` | `DEFAULT` | `text/plain`, `image/*`, `application/pdf` |
+| `.MainActivity` | `android.intent.action.SEND_MULTIPLE` | `DEFAULT` | `image/*`, `application/pdf` |
+| `.SelectionActivity` | `android.intent.action.PROCESS_TEXT` | `DEFAULT` | `text/plain` |
+
+`.SelectionActivity` (exported, `Theme.NoDisplay`, `excludeFromRecents`, empty `taskAffinity`) exists because the source
+app starts the selection menu's entry for a result, and Android then puts it into the source app's task, `singleTask` or
+not. A `MainActivity` there would be a second one, and §6's `moveTaskToBack` would take the source app along.
 
 A mixed share arrives with type `*/*`, which Android matches against these filters; each file is judged by content (AP-SH26).
 
@@ -61,11 +66,17 @@ An intent is **taken** when all of these hold:
 2. its flags don't include `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`;
 3. it came through `onNewIntent`, or through `onCreate` with `savedInstanceState == null`.
 
+`SelectionActivity.onCreate` hands a `PROCESS_TEXT` start over to `MainActivity` with an explicit intent: the same
+action, type `text/plain`, `EXTRA_PROCESS_TEXT` as a plain string (left out when it is missing or isn't text) and
+`FLAG_ACTIVITY_NEW_TASK`; the three conditions above then apply to that intent. It hands nothing over when it is
+recreated or its own intent has `FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY`, never crashes on extras it can't read, and
+finishes at once without a result, so the source text is unchanged (AC-7).
+
 Any other intent is ignored by the intake; the sign-in redirect stays the plugin's `onNewIntent`. So a recreated
 activity (rotation, "Don't keep activities", a dead renderer, `am kill` then Recents) and a start from Recents after
 `am force-stop` take nothing, and a second share of the same content is a new intent and is taken.
 
-The activity never calls `setResult` (AC-7: nothing returns to the source field). The source app is not read or
+Neither activity calls `setResult` (AC-7: nothing returns to the source field). The source app is not read or
 recorded: no referrer, calling package or `ClipData` label (D-3545).
 
 With `FLAG_DEBUGGABLE` the intake logs, tag `tegg`, without content, names or URIs: `tegg: share taken`,
@@ -608,8 +619,10 @@ export function manifestIntentFilters(tree: string, activity: string):
   { actions: string[]; categories: string[]; mimeTypes: string[] }[];
 ```
 
-`ApkFacts` gains `shareFilters` (the filters of the activity `…MainActivity`). Both the test and the release APK must
-hold §2's three action/type sets with `DEFAULT` (AC-1), and no `app/tegg/testshare/` class. The permission lists are
+`ApkFacts` gains `shareFilters` (the filters of the activity `…MainActivity`) and `selectionFilters` (those of the
+activity `…SelectionActivity`). Both the test and the release APK must hold §2's three action/type sets with `DEFAULT`,
+each on its own activity and not on the other (AC-1), and no `app/tegg/testshare/` class. The filters are checked when
+`shareFilters` is present. The permission lists are
 unchanged (AC-44).
 
 ## 13. Existing tests that change (D-3575)
@@ -648,6 +661,7 @@ Checked and expected to stay as they are: `capture_static.ac.test.ts`, `android_
 | CP-SH11 | M1 comes before M2 and M3 | with nothing to save there is nothing to choose a vault for |
 | CP-SH12 | `Wrote` is sent again after the write | the invoke-time trigger can run before the files exist (AC-42) |
 | CP-SH13 | A file that keeps a wrong extension (a JPEG named `.tiff`) is stored under its name, as on the Mac | one naming rule (R72) |
+| CP-SH14 | The selection menu's entry is its own activity, `.SelectionActivity`, which hands over to `.MainActivity` (§2, §3.1) | a start for a result keeps `singleTask` `MainActivity` in the source app's task, so the return after Save took that app away too |
 
 ## 15. Points for the owner
 
