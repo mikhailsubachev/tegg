@@ -32,8 +32,8 @@ pub const DESKTOP: &[&str] = &[
 
 /// `DESKTOP` minus RA2's groups P1…P5 (capture, status item and hotkeys, import, dialogs, macOS system), J (bulk jobs and
 /// schema, D-2007), V (views and queries, D-2006) and O (not in this version; `trash_restore` left O in AND-3, D-2514,
-/// `index_related` in AND-6, D-3040), then
-/// `ANDROID_ONLY`.
+/// `index_related` in AND-6, D-3040), then `ANDROID_ONLY`. `capture_context`, `capture_create` and `capture_links` left P1
+/// in SH: the share sheet calls them (android-share §5.1).
 pub const ANDROID: &[&str] = &[
     "vault_current", "vault_open", "index_search", "index_switcher", "note_read", "note_create", "perf_mark",
     "vault_create", "vault_last", "vault_recent", "vault_types", "index_type_counts", "index_list", "nav_opened",
@@ -43,7 +43,8 @@ pub const ANDROID: &[&str] = &[
     "index_duplicate_titles", "link_create_plan", "link_create", "daily_view", "daily_dates", "daily_draft",
     "daily_create", "daily_context", "daily_backlinks", "job_cancel", "job_confirm", "job_report", "job_retry",
     "job_transform_result", "job_interrupted", "job_resolve_interrupted", "backups_list", "editor_open",
-    "editor_close", "task_list", "daily_tasks", "vault_settings", "vault_settings_patch", "inbox_list",
+    "editor_close", "task_list", "daily_tasks", "capture_context", "capture_create", "capture_links",
+    "vault_settings", "vault_settings_patch", "inbox_list",
     "inbox_count", "index_versions", "trash_list", "object_trash", "trash_restore", "media_add", "media_add_paths", "tag_objects",
     "index_tagged_objects", "tag_usage", "tag_new_path", "jobs_ready", "review_backfill_start", "job_plan", "graph_neighbourhood", "graph_vault", "pins_get", "pins_apply",
     "index_related", "type_card_example", "queries_list", "query_get", "query_run", "query_usages", "query_view_usages", "vault_start", "vault_find",
@@ -51,16 +52,17 @@ pub const ANDROID: &[&str] = &[
     "android_recovery_get", "android_recovery_drop", "android_ime",
     "sync_state", "sync_now", "sync_signal", "sync_sign_in", "sync_folders", "sync_preview",
     "sync_pair", "sync_settings_set", "sync_sign_out", "sync_fetch", "sync_remove_vault", "sync_conflict_keep",
-    "sync_held",
+    "sync_held", "share_current", "share_draft_set", "share_discard", "share_done",
 ];
 
 /// The Android-only commands: AND-1's four (android-shell §2.2), AND-2's two (android-phone §2.1; D-2420, D-2432) and
 /// AND-3's four (android-edit §2.2; D-2514, D-2530, D-2531), AND-4's thirteen sync commands (android-sync §10.1, RA26; §23.1)
-/// (AND-5a's two last-note commands left in AND-6, android-note-tabs §9; D-3061).
+/// (AND-5a's two last-note commands left in AND-6, android-note-tabs §9; D-3061), SH's four pending-share commands
+/// (android-share §5.1).
 pub const ANDROID_ONLY: &[&str] = &[
     "vault_start", "vault_find", "storage_access", "storage_access_settings", "android_open_url", "android_window",
     "android_recovery_put", "android_recovery_get", "android_recovery_drop", "android_ime",
     "sync_state", "sync_now", "sync_signal", "sync_sign_in", "sync_folders", "sync_preview",
     "sync_pair", "sync_settings_set", "sync_sign_out", "sync_fetch", "sync_remove_vault", "sync_conflict_keep",
-    "sync_held",
+    "sync_held", "share_current", "share_draft_set", "share_discard", "share_done",
 ];

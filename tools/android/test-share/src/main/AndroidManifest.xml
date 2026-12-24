@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Slice SH (docs/contracts/android-share.md §12.1): the test sender app, emulator only. No permissions. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:label="Tegg test share" android:allowBackup="false">
+        <activity android:name=".Send" android:exported="true" android:windowSoftInputMode="stateHidden" />
+        <provider
+            android:name=".FilesProvider"
+            android:authorities="app.tegg.testshare.files"
+            android:exported="false"
+            android:grantUriPermissions="true" />
+    </application>
+</manifest>

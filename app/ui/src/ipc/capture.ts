@@ -9,7 +9,10 @@ export type CaptureSaved = { typeName: string; title: string; path: string; head
 
 export const captureIpc = {
   context: () => invoke<CaptureContextDto>('capture_context'),
-  create: (vault: string, type: string, title: string, text: string, media: string[] = []) => invoke<CapturedDto>('capture_create', { vault, type, title, text, media }),
+  /** `share` (Android, android-share §5.3): the pending share's id and the indices of the files to save; `media` is then
+   *  ignored. */
+  create: (vault: string, type: string, title: string, text: string, media: string[] = [], share?: { id: string; files: number[] }) =>
+    invoke<CapturedDto>('capture_create', { vault, type, title, text, media, ...(share ? { share } : {}) }),
   /** 6A (ms6-trash-media §5, D-624): stages files in the shell (never the vault): pasted bytes, dropped paths, or the picker. */
   mediaBytes: (bytes: Uint8Array, name: string) => invoke<StagedMediaResultDto[]>('capture_media_add', bytes, { headers: { 'x-tegg-name': encodeURIComponent(name) } }),
   mediaPaths: (paths: string[]) => invoke<StagedMediaResultDto[]>('capture_media_add', { paths }),

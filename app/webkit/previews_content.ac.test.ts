@@ -117,7 +117,9 @@ test('fr_lnk_10_ac5_empty_body_shows_all_attributes_and_no_strip', async ({ page
   assert.deepEqual(ext, ['mailto:jana@example.com'], 'a mailto: link through open_external');
 });
 
-test('fr_lnk_10_ac5_adding_a_body_replaces_the_properties_with_the_strip_and_body', async ({ page }) => {
+// Quarantined (@flaky, test-strategy §8.4): flaky twice in push gates (2026-12-15, 2026-12-24) under load; 40 runs in a
+// row passed outside a gate.
+test('fr_lnk_10_ac5_adding_a_body_replaces_the_properties_with_the_strip_and_body', { tag: ['@flaky'] }, async ({ page }) => {
   const { core, dlg } = await previewOf(page, 'Osoby', 0, 'Jana Nováková');
   await need(dlg.getByRole('region', { name: 'Properties', exact: true }), 'Properties region first');
   await core.setFile(PV.jana, (await fileText(core, PV.jana))! + 'Poznámky.\n');

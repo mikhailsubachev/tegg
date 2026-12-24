@@ -495,20 +495,40 @@ pub fn media_scheme_probe(vault_root: &Path, method: &str, uri: &str, label: &st
     MediaResponse { status: 200, content_type: Some(info.media_type.into()), body: bytes }
 }
 
+/// android-share §5.4 (CP-SH10): a preview of a pending share's file, `.share/<id>/<index>`, from the app-private store;
+/// `None` for any other path. An unknown entry or index and a refused file are 404.
+#[cfg_attr(desktop, allow(dead_code))]
+fn share_preview(store: &tegg_core::share::ShareStore, method: &str, path: &str) -> Option<MediaResponse> {
+    let path = percent_decode(path.trim_start_matches('/'));
+    let rest = path.strip_prefix(".share/")?;
+    let found = (method == "GET").then(|| rest.split_once('/')).flatten().and_then(|(id, index)| store.file(id, index.parse().ok()?));
+    Some(match found.and_then(|bytes| media_info(&bytes).map(|info| (info, bytes))) {
+        Some((info, body)) => MediaResponse { status: 200, content_type: Some(info.media_type.into()), body },
+        None => not_found(),
+    })
+}
+
 /// The registered handler (§3.6): answers on a thread through `media_scheme_probe`.
 pub(crate) fn media_scheme<R: tauri::Runtime>(ctx: tauri::UriSchemeContext<'_, R>, request: tauri::http::Request<Vec<u8>>, responder: tauri::UriSchemeResponder) {
     let app = ctx.app_handle().clone();
     let label = ctx.webview_label().to_string();
     std::thread::spawn(move || {
-        let root = app.state::<AppState>().core.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|c| c.vault().root().to_path_buf());
+        // android-share §5.4: the share store answers before the vault is looked at.
+        #[cfg(mobile)]
+        let shared = share_preview(&crate::shellshare::store(&app), request.method().as_str(), request.uri().path());
         #[cfg(desktop)]
-        let root = crate::shellpdf::media_root(&label, root);
-        let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
-        let r = match root {
-            Some(root) => media_scheme_probe(&root, request.method().as_str(), &request.uri().to_string(), &label, range.as_deref()),
-            None if request.uri().path().starts_with("/stage/") => media_scheme_probe(Path::new("/nonexistent"), request.method().as_str(), &request.uri().to_string(), &label, range.as_deref()),
-            None => not_found(),
-        };
+        let shared: Option<MediaResponse> = None;
+        let r = shared.unwrap_or_else(|| {
+            let root = app.state::<AppState>().core.lock().unwrap_or_else(|p| p.into_inner()).as_ref().map(|c| c.vault().root().to_path_buf());
+            #[cfg(desktop)]
+            let root = crate::shellpdf::media_root(&label, root);
+            let range = request.headers().get("range").and_then(|v| v.to_str().ok()).map(str::to_string);
+            match root {
+                Some(root) => media_scheme_probe(&root, request.method().as_str(), &request.uri().to_string(), &label, range.as_deref()),
+                None if request.uri().path().starts_with("/stage/") => media_scheme_probe(Path::new("/nonexistent"), request.method().as_str(), &request.uri().to_string(), &label, range.as_deref()),
+                None => not_found(),
+            }
+        });
         let mut b = tauri::http::Response::builder().status(r.status).header("Cache-Control", "no-cache").header("Access-Control-Allow-Origin", "*");
         if let Some(ct) = r.content_type {
             b = b.header("Content-Type", ct);

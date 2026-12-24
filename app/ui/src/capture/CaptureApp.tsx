@@ -9,7 +9,7 @@ import { stagedUrl } from '../ipc/media';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { captureParts, newObject, tagKey, type Value } from '@tegg/doc';
 import { parseDate as parseRegionDate } from '@tegg/schema';
-import { collator, region } from '../i18n/collate';
+import { region } from '../i18n/collate';
 import { t } from '../i18n/catalog';
 import { standardizeWith } from './standardTarget';
 import { captureEvents, captureIpc, type CaptureOpen } from '../ipc/capture';
@@ -20,19 +20,10 @@ import { localDate, localIso } from '../zone';
 import { TagField } from './TagField';
 import { PickDate } from '../dates/PickDate';
 import { insertion, SuggestList, triggerAt, useSuggestions, type Row } from './suggest';
-import { dueLabelOf, ulid } from './util';
+import { dueLabelOf, orderedTypes, pluralOf, ulid } from './util';
 
 type Status = { kind: 'nothing' } | { kind: 'failed' } | { kind: 'vaultGone'; vault: string } | null;
 const EXT: Record<string, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/heic': 'heic', 'image/svg+xml': 'svg' };
-
-const FIRST = ['page', 'task', 'quick-note'];
-
-/** R55 order: Page, Task, Quick Note, then user types by D-122. */
-function ordered(types: CaptureTypeDto[]): CaptureTypeDto[] {
-  const first = FIRST.map((k) => types.find((x) => x.key === k)).filter((x): x is CaptureTypeDto => !!x);
-  const rest = types.filter((x) => !FIRST.includes(x.key)).sort((a, b) => collator().compare(a.name, b.name));
-  return [...first, ...rest];
-}
 
 const priorityOptions = (task: CaptureTypeDto | undefined): string[] =>
   ((task?.attributes ?? []).find((a) => a.key === 'priority')?.options ?? []).map((o) => o.label);
@@ -44,9 +35,6 @@ function mirror(text: string) {
   if (!m || !m[2].trim()) return <>{text}{' '}</>;
   return <>{m[1]}<span className="capture-mirror-title">{m[2]}</span>{m[3]}{' '}</>;
 }
-
-/** D-604: the type's plural; without one (an older context), its folder's last part. */
-const pluralOf = (d: CaptureTypeDto) => d.plural ?? (d.folder.split('/').filter(Boolean).pop() || d.name);
 
 export function CaptureApp() {
   const [, setUiTick] = useState(0);
@@ -76,7 +64,7 @@ export function CaptureApp() {
   const state = useRef({ text, type, chips, due, priority });
   state.current = { text, type, chips, due, priority };
 
-  const types = ordered(ctx?.types ?? []);
+  const types = orderedTypes(ctx?.types ?? []);
   const typeDef = types.find((x) => x.key === type);
   const isTask = type === 'task';
   const vault = ctx?.vault ?? null;

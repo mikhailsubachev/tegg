@@ -4010,6 +4010,7 @@ dependencies = [
  "chrono-tz",
  "icu_collator",
  "icu_locale_core",
+ "serde",
  "serde_json",
  "tegg-format",
  "tegg-index",

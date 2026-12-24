@@ -126,6 +126,7 @@ import { installMultiClickGuard, routeChanged } from './shell/multiClick';
 import { PageHeading } from './phone/PageHeading';
 import { isPhone } from './phone/layout';
 import { PhoneFrame, PhoneStartInsets } from './phone/PhoneFrame';
+import { ShareHost } from './phone/ShareHost';
 import { PinsAlert } from './phone/PinsAlert';
 import { PhoneSettingsList, PhoneStorageSettings, PhoneVaultSettings } from './phone/PhoneSettings';
 import { SyncSettings, SyncSkipped } from './phone/SyncSettings';
@@ -1706,6 +1707,17 @@ export function App() {
     else requestAnimationFrame(tick);
   }, [routeKey, meta, chooserShown]);
 
+  // Slice SH (android-share §9.1): on Android the share host follows every tree below, at the same place, so it shows
+  // over any of them and keeps its state when they change.
+  const withShare = (node: React.ReactNode) => (!isAndroid() ? node : (
+    <>
+      {node}
+      <ShareHost start={start} syncSetup={syncSetup} chooserOpen={chooser !== null}
+        onChooseVault={() => { setSyncSetup(false); if (vault) actions.openChooser(false); }}
+        onCloseChooser={() => setChooser(null)}
+        onCover={() => { const flushed = noteApi.current?.flushHidden?.(); if (flushed) void flushed.catch(() => {}); else void flushNote(); }} />
+    </>
+  ));
   if (isAndroid() && start && !(start.state === 'open' && vault)) {
     // android-shell §9.2: before a vault is open the phone shows the permission screen, the vault being opened or the
     // Android chooser, never the desktop chooser (F2, F5).
@@ -1716,22 +1728,22 @@ export function App() {
     const insets = isPhone() ? <PhoneStartInsets /> : null;
     // Slice AND-4 (android-sync §12.4): the setup of a synced vault needs no storage access and no open vault.
     if (syncSetup && start.state !== 'opening') {
-      return <>{insets}<SyncSetup startScreen onOpened={(v) => { setSyncSetup(false); openedHere(v); }} onLeave={() => setSyncSetup(false)} /></>;
+      return withShare(<>{insets}<SyncSetup startScreen onOpened={(v) => { setSyncSetup(false); openedHere(v); }} onLeave={() => setSyncSetup(false)} /></>);
     }
-    if (start.state === 'needsAccess') return <>{insets}<AccessScreen path={start.path} rechecks={rechecks} onSyncSetup={() => setSyncSetup(true)} /></>;
-    if (start.state === 'opening') return <>{insets}{<OpeningScreen name={start.name} />}{palette}</>;
-    if (start.state === 'open') return null;
-    return <>{insets}<AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} failed={start.state === 'failed' ? start : null} startWithForm={chooser?.form ?? false} onSyncSetup={() => setSyncSetup(true)} />{palette}</>;
+    if (start.state === 'needsAccess') return withShare(<>{insets}<AccessScreen path={start.path} rechecks={rechecks} onSyncSetup={() => setSyncSetup(true)} /></>);
+    if (start.state === 'opening') return withShare(<>{insets}{<OpeningScreen name={start.name} />}{palette}</>);
+    if (start.state === 'open') return withShare(null);
+    return withShare(<>{insets}<AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} failed={start.state === 'failed' ? start : null} startWithForm={chooser?.form ?? false} onSyncSetup={() => setSyncSetup(true)} />{palette}</>);
   }
-  if (vault === undefined) return withImport(null);
+  if (vault === undefined) return withShare(withImport(null));
 
   if (chooserShown && isAndroid()) {
-    if (syncSetup) return <SyncSetup startScreen onOpened={(v) => { setSyncSetup(false); openedHere(v); }} onLeave={() => setSyncSetup(false)} />;
-    return (
+    if (syncSetup) return withShare(<SyncSetup startScreen onOpened={(v) => { setSyncSetup(false); openedHere(v); }} onLeave={() => setSyncSetup(false)} />);
+    return withShare(
       <>
         <AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} startWithForm={chooser?.form ?? false} onSyncSetup={() => setSyncSetup(true)} />
         {dialog === 'palette' && <Palette list={available_commands} onRun={(c) => { closeDialog(); run(c); }} onClose={closeDialog} />}
-      </>
+      </>,
     );
   }
 
@@ -2074,7 +2086,7 @@ export function App() {
       );
     }
     const phoneDates = phoneMore ? noteDateEntries(noteApi.current?.dates?.() ?? null) : []; // FR-TYP-08 AC-19
-    return withImport(
+    return withShare(withImport(
       <div className="app phone">
         <PhoneFrame
           canBack={history.current.canBack() && route?.id !== 'search'}
@@ -2155,10 +2167,10 @@ export function App() {
           {body}
         </PhoneFrame>
       </div>,
-    );
+    ));
   }
 
-  return withImport(
+  return withShare(withImport(
     <PreviewProvider>
     <div className={`app ${focusMode ? 'focus-mode' : ''}`}>
       {!focusMode && <TitleBar switcher={{ vault, onOpenPath: openVaultPath, onOpenFolder: actions.openFolder, onCreate: () => actions.openChooser(true), onSettings: () => go({ id: 'settings/vault' }) }} name={named} icon={tabIcon} progress={progress} onToggleSidebar={actions.toggleSidebar} canBack={history.current.canBack()} canForward={history.current.canForward()} onBack={actions.back} onForward={actions.forward} />}
@@ -2275,5 +2287,5 @@ export function App() {
       <QueryNotices />
     </div>
     </PreviewProvider>,
-  );
+  ));
 }

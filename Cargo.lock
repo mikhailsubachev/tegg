@@ -1056,6 +1056,7 @@ dependencies = [
  "gen-vault",
  "icu_collator",
  "icu_locale_core",
+ "serde",
  "serde_json",
  "tegg-core",
  "tegg-format",

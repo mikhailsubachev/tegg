@@ -1944,3 +1944,90 @@ html[data-layout="phone"] .tag-list-row .tag-chip {
 }
 /* D-3388: a Task chip's box in a phone List (a view-only checkbox around the desktop's glyph). */
 html[data-layout="phone"] .chip-task-box { display: inline-flex; align-items: center; }
+
+/* ---------------------------------------------------------------- share to Tegg (slice SH, board MobileShare) */
+/* Not scoped to the phone layout: an Android tablet's desktop layout gets the same sheet. */
+.phone-sheet-layer.share-layer { position: fixed; inset: 0; z-index: 60; }
+.phone-sheet-layer.share-layer .phone-scrim { position: absolute; inset: var(--inset-top, 0px) 0 0 0; background: var(--side); opacity: 0.75; touch-action: none; }
+.phone-sheet-layer.share-layer .share-dialog {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: var(--inset-bottom, 0px);
+  box-sizing: border-box;
+  max-height: calc(100% - var(--inset-top, 0px) - var(--inset-bottom, 0px) - 16px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -4px 24px color-mix(in srgb, var(--text) 14%, transparent);
+  padding-left: var(--inset-left, 0px);
+  padding-right: var(--inset-right, 0px);
+  font-size: 15px;
+}
+.share-dialog:focus-visible { outline: none; }
+.share-grip { flex: none; width: 36px; height: 4px; margin: 8px auto 0; border-radius: 2px; background: var(--border); }
+.share-body { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding: 0 16px 8px; }
+.share-body h2 { margin: 10px 0 6px; font-size: 17px; }
+.share-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.share-type { position: relative; min-width: 0; }
+.share-type-button { display: inline-flex; align-items: center; gap: 8px; min-width: 44px; min-height: 44px; max-width: 100%; padding: 0 14px; border-radius: 12px; background: var(--hover); color: var(--text); font-weight: 600; }
+.share-type-icon { display: inline-flex; }
+.share-menu { position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; display: flex; flex-direction: column; min-width: 220px; padding: 6px; border: 1px solid var(--border); border-radius: 12px; background: var(--pop); box-shadow: 0 12px 32px color-mix(in srgb, var(--text) 18%, transparent); }
+.share-menu button { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 10px; border-radius: 8px; color: var(--text); text-align: left; }
+.share-menu button[aria-checked="true"] { background: var(--hover); font-weight: 600; }
+.share-vault { display: inline-flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; color: var(--muted); font-size: 13px; }
+.share-vault-dot { flex: none; width: 8px; height: 8px; border-radius: 4px; background: var(--link); }
+.share-title, .share-text { display: block; box-sizing: border-box; width: 100%; border: 0; background: transparent; color: var(--text); }
+.share-title { min-height: 48px; margin-top: 4px; padding: 0; border-bottom: 1px solid var(--border); border-radius: 0; font-size: 18px; font-weight: 600; }
+.share-text { min-height: 48px; max-height: max(48px, min(320px, calc(100vh - 420px))); margin: 8px 0; padding: 0; resize: none; font: inherit; font-size: 16px; line-height: 24px; overflow-wrap: break-word; }
+.share-title::placeholder, .share-text::placeholder { color: var(--muted); }
+.share-refused { display: flex; gap: 10px; margin: 8px 0; padding: 10px 14px; border-radius: 12px; background: var(--unrev-bg); color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+.share-refused .icon { margin-top: 3px; color: var(--unrev); }
+.share-refused p { margin: 0; min-width: 0; }
+.share-pictures, .share-rows { list-style: none; margin: 8px 0 0; padding: 0; }
+.share-pictures { display: flex; gap: 8px; overflow-x: auto; }
+.share-pictures li { position: relative; flex: none; width: 104px; height: 104px; }
+.share-pictures img { width: 100%; height: 100%; object-fit: cover; border-radius: 12px; background: var(--hover); }
+.share-remove { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; color: var(--muted); }
+.share-pictures .share-remove { position: absolute; top: 0; right: 0; }
+.share-pictures .share-remove span { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 13px; background: var(--btn); color: var(--btn-fg); }
+.share-count { margin: 6px 0 0; color: var(--muted); font-size: 13px; }
+.share-rows li { display: flex; align-items: center; gap: 12px; margin-top: 8px; padding: 6px 4px 6px 12px; border: 1px solid var(--border); border-radius: 12px; }
+.share-row-icon { display: inline-flex; color: var(--muted); }
+.share-row-text { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.share-row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.share-row-meta { color: var(--muted); font-size: 13px; }
+.share-tags { margin-top: 8px; }
+.share-tags .tag-field { gap: 8px; }
+.share-tags .tag-field-icon { display: inline-flex; color: var(--muted); }
+.share-tags .tag-field-chip { min-height: 44px; max-width: 100%; padding: 0 0 0 12px; border-radius: 22px; overflow-wrap: anywhere; }
+.share-tags .tag-field-remove { width: 44px; height: 44px; font-size: 18px; }
+.share-tags .tag-field input { min-height: 44px; font-size: 16px; }
+.share-tags .tag-field input::placeholder { color: var(--muted); }
+.share-tags .tag-field-list { top: auto; bottom: 100%; right: 0; max-height: min(230px, 30vh); overflow-y: auto; background: var(--pop); border-radius: 12px; }
+.share-tags .tag-field-list li { display: flex; align-items: center; min-height: 44px; padding: 0 10px; border-radius: 8px; }
+.share-foot { flex: none; border-top: 1px solid var(--border); padding: 6px 16px 8px; }
+.share-footer-line, .share-status { margin: 0 0 8px; color: var(--muted); font-size: 13px; }
+.share-status:empty { display: none; }
+.share-failed { display: flex; align-items: center; gap: 8px; margin: 2px 0 6px; color: var(--danger); font-weight: 600; font-size: 14px; }
+.share-buttons { display: flex; gap: 10px; }
+.share-buttons button { display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 4px 12px; border-radius: 24px; font-weight: 600; }
+.share-secondary { border: 1px solid var(--border); background: var(--bg); color: var(--text); }
+.share-buttons .share-primary { background: var(--btn); color: var(--btn-fg); }
+.share-buttons button[aria-disabled="true"] { opacity: 0.55; }
+.share-spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: share-spin 0.8s linear infinite; }
+@keyframes share-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .share-spinner { animation: none; } }
+.share-message h2 { margin: 12px 0 8px; font-size: 19px; }
+.share-message p { margin: 0 0 10px; color: var(--muted); overflow-wrap: anywhere; }
+.share-tile { display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px; margin-top: 12px; border-radius: 12px; background: var(--hover); color: var(--muted); }
+.share-message .share-path { padding: 10px 14px; border-radius: 12px; background: var(--hover); color: var(--text); font-size: 13px; }
+/* A landscape phone with the keyboard up leaves about 140 px: the fields and the buttons stay. */
+@media (max-height: 300px) {
+  .phone-sheet-layer.share-layer .share-dialog { max-height: calc(100% - var(--inset-top, 0px) - var(--inset-bottom, 0px)); }
+  .share-grip, .share-footer-line { display: none; }
+  .share-foot { padding-top: 4px; padding-bottom: 4px; }
+  .share-text { margin: 0; }
+}

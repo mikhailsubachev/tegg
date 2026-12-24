@@ -8,6 +8,8 @@
 // Google sign-in in a Custom Tab with the `<applicationId>:/oauth2redirect` redirect, and the token store.
 // 0.11.1 (docs/contracts/android-sync.md §24.1; D-2812): the sync service (`syncService`) and the notifications question
 // (`askNotifications`). Like every command here, the shell calls them from Rust; the page can't.
+// Slice SH (docs/contracts/android-share.md §6): after a shared capture is saved or discarded, the toast and the return
+// to the other app (`shareDone`). Receiving a share is `ShareIntake`, which `MainActivity` calls itself.
 package app.tegg.android
 
 import android.Manifest
@@ -34,6 +36,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.appcompat.app.AppCompatActivity
@@ -81,6 +84,12 @@ class TokenArgs {
 class SyncServiceArgs {
     var action: String = ""
     var count: Int = 0
+}
+
+@InvokeArg
+class ShareDoneArgs {
+    var toast: Boolean = false
+    var last: Boolean = false
 }
 
 /**
@@ -391,6 +400,23 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
     fun tokenDrop(invoke: Invoke) {
         tokens.drop()
         invoke.resolve(JSObject())
+    }
+
+    // ------------------------------------------------------------ android-share §6 after a save or a discard
+
+    /** `{ toast, last }`: the toast after a save; after the last pending share, back to the app it came from. */
+    @Command
+    fun shareDone(invoke: Invoke) {
+        val args = invoke.parseArgs(ShareDoneArgs::class.java)
+        main.post {
+            val ctx = activity.applicationContext
+            if (args.toast) {
+                Toast.makeText(ctx, R.string.share_saved, Toast.LENGTH_SHORT).show()
+                ShareIntake.log(ctx, "share toast")
+            }
+            if (args.last) ShareIntake.returnToSender()
+            invoke.resolve(JSObject())
+        }
     }
 
     // ------------------------------------------------------------ android-sync §24.1 the sync service (D-2812)
