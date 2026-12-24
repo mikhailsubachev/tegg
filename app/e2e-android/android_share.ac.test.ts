@@ -62,28 +62,26 @@ async function expectFront(id: string, what: string, ms = 10_000) {
 }
 const vaultFiles = async (vault: string, before: Record<string, string>, prefix: string, ms = 30_000) =>
   eventually(() => changed(before, tree(vault)), (c) => c.some((p) => p.startsWith(prefix)), ms, 250);
+/** The task cards on the Recents screen (Pixel launcher: `…:id/task`, without any text or description): their bounds. */
+const taskCards = () => [...uiDump().matchAll(/<node[^>]*resource-id="[^"]*:id\/task"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)].map((m) => m.slice(1).map(Number));
+/** Removes every other app's task from Recents, so that the one card left there is Tegg's. */
+function removeOtherTasks(): void {
+  const tasks = [...sh('dumpsys activity recents', false).matchAll(/Task\{\w+ #(\d+) type=standard(?: [AI]=(?:\d+:)?([\w.]+))?/g)];
+  assert.ok(tasks.some((m) => m[2] === TEST_ID), 'Tegg\'s task is in Recents');
+  for (const id of new Set(tasks.filter((m) => m[2] !== TEST_ID).map((m) => m[1]))) sh(`cmd activity remove-task ${id} || am stack remove ${id}`, false);
+}
 /** Reopens Tegg from Recents with its card. */
 async function fromRecents() {
   home();
+  removeOtherTasks();
   sh('input keyevent KEYCODE_APP_SWITCH');
-  const size = /(\d+)x(\d+)/.exec(sh('wm size', false));
-  const [w, h] = size ? [Number(size[1]), Number(size[2])] : [1080, 2400];
-  // Tegg's task card, never its app icon (which opens a menu): a node labelled Tegg that is at least a third of the
-  // screen wide and a quarter high.
-  const card = () => [...uiDump().matchAll(/<node[^>]*(?:text|content-desc)="Tegg"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/g)]
-    .map((m) => m.slice(1).map(Number)).find(([x1, y1, x2, y2]) => x2 - x1 >= w / 3 && y2 - y1 >= h / 4);
-  let found: number[] | undefined;
-  for (let i = 0; i < 5 && !found; i++) {
-    found = await eventually(card, (c) => !!c, 4000, 500);
-    // An older card is to the left of the newest one.
-    if (!found) sh(`input swipe ${Math.round(w * 0.25)} ${Math.round(h * 0.45)} ${Math.round(w * 0.85)} ${Math.round(h * 0.45)} 300`);
-  }
-  if (!found) {
+  const cards = await eventually(taskCards, (c) => c.length === 1, 10_000, 500);
+  if (cards.length !== 1) {
     sh('screencap -p /sdcard/tegg-recents.png', false);
     console.error(`--- diagnostics (Recents; screenshot at /sdcard/tegg-recents.png)\n${sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"', false)}\n${uiNodes()}\n${stackState()}`);
   }
-  assert.ok(found, 'Tegg\'s task card is in Recents');
-  const [x1, y1, x2, y2] = found!;
+  assert.equal(cards.length, 1, 'one card in Recents, Tegg\'s');
+  const [x1, y1, x2, y2] = cards[0];
   sh(`input tap ${Math.round((x1 + x2) / 2)} ${Math.round(y1 + (y2 - y1) * 0.6)}`);
   await expectFront(TEST_ID, 'from Recents');
 }
@@ -98,10 +96,14 @@ function fromIcon() {
 
 test('fr_cap_08_ac1_tegg_is_in_share_and_selection_menus', async () => {
   ready();
-  const offered = (action: string, type: string) => sh(`cmd package query-activities --brief -a ${action} -c android.intent.category.DEFAULT -t ${quote(type)}`).includes(`${TEST_ID}/`);
+  const listed = (action: string, type: string) => sh(`cmd package query-activities --brief -a ${action} -c android.intent.category.DEFAULT -t ${quote(type)}`)
+    .split('\n').map((l) => l.trim()).filter((l) => l.startsWith(`${TEST_ID}/`));
+  const offered = (action: string, type: string) => listed(action, type).length > 0;
   for (const [action, type] of [
     [SEND, 'text/plain'], [SEND, 'image/jpeg'], [SEND, 'application/pdf'], [SEND_MULTIPLE, 'image/*'], [SEND_MULTIPLE, 'application/pdf'], [PROCESS_TEXT, 'text/plain'],
   ]) assert.ok(offered(action, type), `Tegg is listed for ${action} ${type}`);
+  const selection = listed(PROCESS_TEXT, 'text/plain');
+  assert.ok(selection.length === 1 && selection[0].endsWith('.SelectionActivity'), `the selection menu starts .SelectionActivity, not .MainActivity: ${selection.join(', ')}`);
   for (const type of ['audio/mpeg', 'video/mp4', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document']) assert.ok(!offered(SEND, type), `Tegg is not listed for ${type}`);
 });
 
@@ -398,9 +400,12 @@ test('fr_cap_08_ac32_no_file_access_message', async () => {
     await press(v, 'Open settings', M3);
     assert.ok((await front('com.android.settings')).includes('settings'), 'the system screen opens');
     back();
+    await expectFront(TEST_ID, 'back from the system screen');
     await dialogShown(v, M3);
     assert.deepEqual(changed(before, tree(vault)), []);
     await press(v, 'Open settings', M3);
+    // Settings is up before access is switched on and Back closes it; else it would open on top afterwards.
+    await expectFront('com.android.settings', 'the system screen again');
     appops(TEST_ID, 'allow');
     back();
     resume(TEST_ID);

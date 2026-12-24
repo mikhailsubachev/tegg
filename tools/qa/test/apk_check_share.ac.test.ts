@@ -1,7 +1,9 @@
 // Slice SH, APK layer rules (unit-tested on given facts): docs/acceptance/android-share.md FR-CAP-08 AC-1's APK part
-// (both APKs declare the share and selection-menu filters on the main activity; no test sender class in them) and
+// (both APKs declare the share filters on the main activity and the selection-menu filter on `…SelectionActivity`, which
+// the main activity doesn't have; no test sender class in them) and
 // AC-44 (no new permission), through docs/contracts/android-share.md §12.3: `manifestIntentFilters(tree, activity)`
-// over `aapt2 dump xmltree`, `ApkFacts.shareFilters`, `checkApk(facts, expect)`.
+// over `aapt2 dump xmltree`, `ApkFacts.shareFilters` (the main activity's) and `ApkFacts.selectionFilters`
+// (`…SelectionActivity`'s), `checkApk(facts, expect)`.
 //
 // Red-test readings (reported): `manifestIntentFilters`' `activity` is the activity's full class name as the manifest
 // holds it. Written from the ACs and the contract only (D-61). The module loads inside the tests (TS-I1).
@@ -26,11 +28,13 @@ function filterTree(f: Filter): string[] {
   ];
 }
 const DEFAULT = 'android.intent.category.DEFAULT';
+/** On `…MainActivity`. */
 const SHARE: Filter[] = [
   { actions: ['android.intent.action.SEND'], categories: [DEFAULT], mimeTypes: ['text/plain', 'image/*', 'application/pdf'] },
   { actions: ['android.intent.action.SEND_MULTIPLE'], categories: [DEFAULT], mimeTypes: ['image/*', 'application/pdf'] },
-  { actions: ['android.intent.action.PROCESS_TEXT'], categories: [DEFAULT], mimeTypes: ['text/plain'] },
 ];
+/** On `…SelectionActivity`. */
+const SELECTION: Filter = { actions: ['android.intent.action.PROCESS_TEXT'], categories: [DEFAULT], mimeTypes: ['text/plain'] };
 const LAUNCHER: Filter = { actions: ['android.intent.action.MAIN'], categories: ['android.intent.category.LAUNCHER'], mimeTypes: [] };
 const OTHER: Filter = { actions: ['android.intent.action.VIEW'], categories: [DEFAULT], mimeTypes: [] };
 
@@ -42,8 +46,8 @@ test('fr_cap_08_ac1_manifest_intent_filters_are_read', async () => {
     '  E: manifest (line=2)',
     '      E: application (line=10)',
     '          E: activity (line=12)',
-    `            ${attr('name', 'app.tegg.desktop.Jina')}`,
-    ...filterTree(SHARE[2]),
+    `            ${attr('name', 'app.tegg.desktop.SelectionActivity')}`,
+    ...filterTree(SELECTION),
     '          E: activity (line=15)',
     `            ${attr('name', 'app.tegg.desktop.MainActivity')}`,
     ...filterTree(LAUNCHER),
@@ -52,6 +56,7 @@ test('fr_cap_08_ac1_manifest_intent_filters_are_read', async () => {
     `            ${attr('name', 'androidx.core.content.FileProvider')}`,
   ].join('\n');
   assert.deepEqual(m.manifestIntentFilters(tree, 'app.tegg.desktop.MainActivity'), [LAUNCHER, ...SHARE], 'that activity\'s filters only, in order');
+  assert.deepEqual(m.manifestIntentFilters(tree, 'app.tegg.desktop.SelectionActivity'), [SELECTION], 'the selection activity\'s filter');
 });
 
 const SERVICE_PERMS = ['FOREGROUND_SERVICE', 'FOREGROUND_SERVICE_DATA_SYNC', 'POST_NOTIFICATIONS'].map((p) => `android.permission.${p}`);
@@ -69,6 +74,7 @@ function facts(kind: 'release' | 'test'): Record<string, any> {
     libHasTestEnv: !rel, dexClasses: DEX.map((c) => (rel ? c : c.replace('app/tegg/preview/', 'app/tegg/desktop/'))),
     services: [{ name: 'app.tegg.android.SyncService', actions: [], exported: false, foregroundServiceType: 'dataSync' }], receivers: [],
     libHasClientId: rel, libHasTestRemote: !rel, shareFilters: [LAUNCHER, ...SHARE, OTHER].map((f) => structuredClone(f)),
+    selectionFilters: [structuredClone(SELECTION)],
   };
 }
 const EXPECT = { release: { kind: 'release', version: '0.6.0', signerSha256: 'a1'.repeat(32) }, test: { kind: 'test' } } as const;
@@ -86,14 +92,19 @@ async function failsWith(edit: (f: Record<string, any>) => void, re: RegExp, wha
 test('fr_cap_08_ac1_apk_without_a_share_filter_fails', async () => {
   const m = await mod();
   for (const kind of ['release', 'test'] as const) assert.deepEqual(m.checkApk(facts(kind), EXPECT[kind]), [], `${kind}: the three filters pass`);
-  for (const [i, action] of ['SEND', 'SEND_MULTIPLE', 'PROCESS_TEXT'].entries()) {
-    const full = `android.intent.action.${action}`;
-    await failsWith((f) => { f.shareFilters = f.shareFilters.filter((x: Filter) => x.actions[0] !== full); }, new RegExp(`${action}\\b`), `no ${action} filter`);
-    await failsWith((f) => { f.shareFilters.find((x: Filter) => x.actions[0] === full).categories = []; }, new RegExp(`${action}\\b`), `${action} without DEFAULT`);
-    for (const type of SHARE[i].mimeTypes) {
-      await failsWith((f) => { const x = f.shareFilters.find((y: Filter) => y.actions[0] === full); x.mimeTypes = x.mimeTypes.filter((t: string) => t !== type); }, new RegExp(`${action}\\b`), `${action} without ${type}`);
-    }
+  const cases = [...SHARE.map((want) => ({ want, list: 'shareFilters' })), { want: SELECTION, list: 'selectionFilters' }];
+  for (const { want, list } of cases) {
+    const full = want.actions[0];
+    const action = full.slice('android.intent.action.'.length);
+    const re = new RegExp(`${action}\\b`);
+    const its = (f: Record<string, any>) => f[list].find((x: Filter) => x.actions[0] === full) as Filter;
+    await failsWith((f) => { f[list] = f[list].filter((x: Filter) => x.actions[0] !== full); }, re, `no ${action} filter`);
+    await failsWith((f) => { its(f).categories = []; }, re, `${action} without DEFAULT`);
+    for (const type of want.mimeTypes) await failsWith((f) => { const x = its(f); x.mimeTypes = x.mimeTypes.filter((t) => t !== type); }, re, `${action} without ${type}`);
   }
+  await failsWith((f) => { delete f.selectionFilters; }, /PROCESS_TEXT\b/, 'no selection activity at all');
+  await failsWith((f) => { f.shareFilters.push(structuredClone(SELECTION)); }, /PROCESS_TEXT\b/, 'PROCESS_TEXT on the main activity too');
+  await failsWith((f) => { f.shareFilters.push(structuredClone(SELECTION)); f.selectionFilters = []; }, /PROCESS_TEXT\b/, 'PROCESS_TEXT on the main activity instead');
   await failsWith((f) => { f.shareFilters.find((x: Filter) => x.actions[0] === 'android.intent.action.SEND').mimeTypes.push('*/*'); }, /SEND\b/, 'SEND offered for anything');
 });
 

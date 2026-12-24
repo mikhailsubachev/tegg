@@ -27,23 +27,35 @@ afterEach(async () => {
 
 test('fr_cap_08_ac1_tegg_is_in_share_and_selection_menus', () => {
   const xml = noComments(read(`${MAIN}/AndroidManifest.xml`));
-  const activity = /<activity\b[^>]*android:name="\.MainActivity"[\s\S]*?<\/activity>/.exec(xml)?.[0];
-  assert.ok(activity, 'the manifest has the .MainActivity element');
-  assert.match(activity!, /android:label="@string\/main_activity_title"/, 'its label (Tegg) is what the menus show');
-  assert.match(activity!, /android:launchMode="singleTask"/);
-  const filters = [...activity!.matchAll(/<intent-filter\b[\s\S]*?<\/intent-filter>/g)].map((m) => {
+  const element = (name: string) => {
+    const found = new RegExp(`<activity\\b[^>]*android:name="\\.${name}"[^>]*(?<!/)>[\\s\\S]*?</activity>`).exec(xml)?.[0];
+    assert.ok(found, `the manifest has the .${name} element`);
+    return found!;
+  };
+  const filtersOf = (activity: string) => [...activity.matchAll(/<intent-filter\b[\s\S]*?<\/intent-filter>/g)].map((m) => {
     const all = (re: RegExp) => [...m[0].matchAll(re)].map((x) => x[1]).sort();
     return { actions: all(/<action\s+android:name="([^"]+)"/g), categories: all(/<category\s+android:name="([^"]+)"/g), types: all(/android:mimeType="([^"]+)"/g) };
   });
-  const found = (action: string) => {
+  const found = (filters: ReturnType<typeof filtersOf>, action: string, where: string) => {
     const hits = filters.filter((f) => f.actions.includes(action));
-    assert.equal(hits.length, 1, `one intent filter for ${action}`);
+    assert.equal(hits.length, 1, `one intent filter for ${action} on ${where}`);
     assert.deepEqual(hits[0].categories, ['android.intent.category.DEFAULT'], `${action}: CATEGORY_DEFAULT`);
     return hits[0].types;
   };
-  assert.deepEqual(found('android.intent.action.SEND'), ['application/pdf', 'image/*', 'text/plain']);
-  assert.deepEqual(found('android.intent.action.SEND_MULTIPLE'), ['application/pdf', 'image/*']);
-  assert.deepEqual(found('android.intent.action.PROCESS_TEXT'), ['text/plain']);
+
+  const main = element('MainActivity');
+  assert.match(main, /android:label="@string\/main_activity_title"/, 'its label (Tegg) is what the share menu shows');
+  assert.match(main, /android:launchMode="singleTask"/);
+  assert.deepEqual(found(filtersOf(main), 'android.intent.action.SEND', '.MainActivity'), ['application/pdf', 'image/*', 'text/plain']);
+  assert.deepEqual(found(filtersOf(main), 'android.intent.action.SEND_MULTIPLE', '.MainActivity'), ['application/pdf', 'image/*']);
+  assert.equal(filtersOf(main).filter((f) => f.actions.includes('android.intent.action.PROCESS_TEXT')).length, 0,
+    'no PROCESS_TEXT filter on .MainActivity: a singleTask activity can\'t answer the app the selection is in');
+
+  const selection = element('SelectionActivity');
+  assert.match(selection, /android:label="@string\/main_activity_title"/, 'the selection menu entry is labelled Tegg too');
+  assert.match(selection, /android:exported="true"/, 'other apps can start it');
+  assert.deepEqual(found(filtersOf(selection), 'android.intent.action.PROCESS_TEXT', '.SelectionActivity'), ['text/plain']);
+  assert.equal([...xml.matchAll(/android\.intent\.action\.PROCESS_TEXT/g)].length, 1, 'and on no other activity');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-CAP-08 AC-44
