@@ -109,6 +109,9 @@ test('fr_tsk_05_ac20_kanban_drags_and_lane_order', async ({ page }) => {
   assert.equal(await fileText(core, qfile(KANBAN)), overlayOriginal(qfile(KANBAN)), 'Kanban.yml byte-identical');
   await runCommand(page, 'Reset lane order');
   assert.equal(await fileWhen(core, TASK_YML, (x) => x === overlayOriginal(TASK_YML)), overlayOriginal(TASK_YML), '`Reset lane order` removes the item\'s own key (the query has none, AP-2054)');
+  // The board follows the file: until it is redrawn, `Waiting` is still the first lane and `Move lane left` does nothing.
+  const laneIds = kanbanLanes().map((l) => l.id);
+  assert.deepEqual(await eventually(async () => (await lanesOf(b)).map((l) => l.id), (ids) => ids.join() === laneIds.join()), laneIds, 'the board shows the default lane order again');
   // The palette: Move lane left / right; Move column left / right no longer exist.
   await laneGrip(b, 'option:Waiting').focus();
   await runCommand(page, 'Move lane left');
