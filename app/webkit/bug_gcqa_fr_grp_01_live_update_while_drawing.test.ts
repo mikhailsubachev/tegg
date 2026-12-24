@@ -69,7 +69,8 @@ test('bug_gcqa_fr_grp_01_live_update_during_the_glide_ends_at_the_fit', async ({
   await releaseFinal(page);
   assert.ok((await eventually(async () => movedNodes(before, await layoutPoints(page), 0.6).length, (n) => n > 0, 5000)) > 0, 'setup: the glide runs');
   await core.setFile(NOVA, text);
-  assert.equal((await waitDrawn(page, N + 1, 3000)).length, N + 1);
+  // A limit on a hang only: under a gate's load the new picture can take more than 3 s.
+  assert.equal((await waitDrawn(page, N + 1, 15_000)).length, N + 1);
   await waitState(page, 'settled');
   await sleep(300);
   assert.deepEqual(await outsideCanvas(page, N + 1), [], 'every mark is inside the canvas');
