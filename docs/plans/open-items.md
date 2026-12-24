@@ -131,9 +131,10 @@ below ran on the real app for the first time. Logs stay local (not committed).
   - without the worker, `straight` and `arrange` (`graph/planar.ts`) don't yield, so a large graph may hold the UI longer than AC-12 allows.
   - after a live update `info.ring` (read by tests only) can name wrong radii and slots for a ring with a note below a line.
   - crossings made only by the clearing of the marks are cleared again; no graph with that was found in 2,400, so no test shows it.
-  - with long names on a narrow side panel some crossings stay (D-3591): the owner's pattern of four linked notes keeps one in 15 of 16
-    sets of names at 240 px, 11 at 262 px, 7 at 288 px, 2 at 320 px and none at 372 px; with many times the work and no limit on
-    the ring's height the search still leaves 3 to 6 of the 16 at 288 px.
+  - with long names some crossings stay on a narrow side panel (D-3591). The owner's pattern of four linked notes with 64 sets of
+    names, in how many a link still crosses another or runs over a note, before → now, by the panel's width (its graph is 28 px
+    narrower): 240 px 64 → 64; 288 px, the usual one, 63 → 57, 62 → 48 and 63 → 32 on 640, 800 and 950 px of height; 316 px
+    54 → 20; 348 px 46 → 0; 400 px 44 → 0; 480 px 47 → 0. Ten times the work gains 1 in 20 more: the names have no room.
 
 ## Running elsewhere
 

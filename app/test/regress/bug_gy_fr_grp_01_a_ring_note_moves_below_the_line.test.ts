@@ -68,20 +68,27 @@ test('bug_gy_fr_grp_01_the_owners_pictures', () => {
 
 test('bug_gy_fr_grp_01_the_side_panel_finds_the_picture_without_crossings', () => {
   // D-3591, the real app's picture of 2026-12-24: the panel kept one crossing the full view didn't have. The retry went to the
-  // smallest rings, which have no room for it
-  const short = ['Porada', 'Rozpočet', 'Jana', 'Výlet', 'Smlouva', 'Nákup', 'Beta', 'Kniha'], bad: string[] = [];
-  const sizes = [[240, 800], [250, 800], [262, 800], [275, 800], [288, 640], [288, 800], [300, 800], [320, 800], [340, 800], [372, 910]] as const;
-  for (const names of [short, WORDS]) for (const [width, height] of sizes) {
-    // D-3591: with long names some crossings stay on a narrow panel, here at 240, 250 and 288 × 800. At 262 the usual ring has
-    // none, as before; it's 4.8 times as tall as wide
-    if (names === WORDS && (width < 275 || (width === 288 && height === 800))) continue;
-    const at = `${names === WORDS ? 'long names, ' : ''}${width} × ${height}`, d = drawn(7, [[1, 4], [1, 6], [4, 6], [1, 2], [4, 2]], 'panel', { width, height }, names), inside = [1, 2, 3, 4, 5, 6, 7].filter((i) => d.out(i) < 0.85).length;
+  // smallest rings, which have no room for it. The graph is 28 px narrower than the panel: 260 px in the usual one
+  type Size = [number, number];
+  const usual: Size[] = [[260, 640], [260, 800], [260, 950]], wider: Size[] = [[275, 800], [288, 640], [288, 800], [300, 800], [320, 800], [340, 800], [372, 910], [452, 900]];
+  const cases: [string, string[], Size[]][] = [
+    ['short names', ['Porada', 'Rozpočet', 'Jana', 'Výlet', 'Smlouva', 'Nákup', 'Beta', 'Kniha'], [[240, 800], [250, 800], ...usual, ...wider]],
+    // with long names some crossings stay in the narrowest panels (D-3591); at 260 px these had none before either
+    ['long names', WORDS, wider],
+    ['longer names', ['Výlet do hor', 'Porada', 'Auto', 'Čtenářský deník', 'Plán', 'Petr', 'Dům', 'Rezervace letenek'], usual],
+    ['a long centre', ['Rozpočet 2027', 'Nákup', 'Smlouva', 'Porada', 'Dům', 'Rezervace letenek', 'Účty', 'Petr'], usual],
+    ['four long names', ['Výlet do hor', 'Nákup', 'Rezervace letenek', 'Účty', 'Plán', 'Jana Nováková', 'Auto', 'Recept na koláč'], usual],
+  ];
+  const bad: string[] = [];
+  for (const [what, names, sizes] of cases) for (const [width, height] of sizes) {
+    const d = drawn(7, [[1, 4], [1, 6], [4, 6], [1, 2], [4, 2]], 'panel', { width, height }, names), at = `${what}, ${width} × ${height}`;
     if (d.crossings.length) bad.push(`${at}: ${d.crossings.length} crossings`);
     if (d.over.length) bad.push(`${at}: ${d.over}`);
     if (d.covered.length) bad.push(`${at}: ${d.covered}`);
-    // the limits hold for the larger ring too: a third of the notes inside, 4 times as tall as wide
+    // the limits hold for the larger ring too: a third of the notes inside, 5 times as tall as wide
+    const inside = [1, 2, 3, 4, 5, 6, 7].filter((i) => d.out(i) < 0.85).length;
     if (inside > 3) bad.push(`${at}: ${inside} of 7 notes clearly inside the ring`);
-    if (d.ring.ry > 4 * d.ring.rx + 0.01) bad.push(`${at}: a ring of ${Math.round(d.ring.rx)} × ${Math.round(d.ring.ry)}`);
+    if (d.ring.ry > 5 * d.ring.rx + 0.01) bad.push(`${at}: a ring of ${Math.round(d.ring.rx)} × ${Math.round(d.ring.ry)}`);
   }
   assert.deepEqual(bad, []);
 });
@@ -123,7 +130,7 @@ test('bug_gy_fr_grp_01_the_ui_never_waits_for_a_small_graph', () => {
   const behind = (ring: number, n: number): [number, number][] => [...Array.from({ length: ring }, (_, i): [number, number] => [0, i + 1]), ...Array.from({ length: n - ring - 1 }, (_, i): [number, number] => [1 + (i % ring), ring + 1 + i]), ...all(ring + 1, n - 1)];
   const slow: string[] = [];
   // D-3591: in these two a crossing stays in both canvases although they could be drawn without, so both searches run to their
-  // ends. The second is the slowest graph found in 2,800 random ones and 3,200 steps that made them slower
+  // ends. The second was found by making the slowest of 2,800 random graphs slower step by step
   const kept: [number, number][] = [[10, 8], [13, 1], [5, 13], [4, 5], [6, 7], [9, 1], [7, 13], [13, 9], [12, 10], [12, 8], [12, 3], [3, 11], [7, 4], [12, 11], [5, 2], [8, 6]];
   const outer: [number, number][] = [[7, 6], [4, 5], [9, 5], [2, 8], [6, 4], [4, 9], [9, 10], [2, 11], [9, 12], [5, 13], [1, 13], [3, 13], [3, 5]];
   /** Whether the graph can be drawn without crossings, the notes behind its ring as one place. */
@@ -139,7 +146,7 @@ test('bug_gy_fr_grp_01_the_ui_never_waits_for_a_small_graph', () => {
       least = Math.min(least, performance.now() - t); left = crossingPairs(positions, ls.map(([a, b]): Pair => [path(a), path(b)])).length;
     }
     if (both) assert.ok(left && planar(both, ls), `setup, ${what}, ${canvas}: a crossing stays in a graph that can do without`);
-    // 0.12 s at most on the reference machine; the gate runs this beside other tests
+    // 0.1 s at most on the reference machine; the gate runs this beside other tests
     if (least > 400) slow.push(`${what}, ${canvas}: ${Math.round(least)} ms`);
   }
   assert.deepEqual(slow, []);

@@ -2155,10 +2155,10 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
    with the most names shown, is taken, if it has fewer than the ring (at most half where no drawing without crossings exists) no more names under marks
    than the ring and, round a centre, at most a third of the notes (rounded up) clearly inside. D-3591: where that leaves fewer than `LARGER.from` crossings (but some) and a
    drawing without any exists, the links to the notes further out included, the rings of `RING_LARGER` (1.35, 1.8 and 2.4 times as
-   large, within the same limits but up to `LARGER.tall` = 4 times as tall as wide) are tried too, `LARGER.tries` orders on each, and the
-   best of each size again with more work; one is taken only when nothing crosses and no line runs over a mark in it. The work is counted, not timed, so the result
+   large, within the same limits but up to `LARGER.tall` = 5 times as tall as wide) are tried too, the best order turned `LARGER.turns` ways and the next ones,
+   `LARGER.tries` on each size, and the best of each size again with more work; one is taken only when nothing crosses and no line runs over a mark in it. The work is counted, not timed, so the result
    is the same on every machine: `RING_WORK`, `ORDER_WORK` and `LARGER` here, `UNTIE.work` in rule 3, each shared among the graph's links (NFR-PERF-11: the
-   UI thread waits about 0.12 s at most on the reference machine). `info.ring` reports
+   UI thread waits about 0.1 s at most on the reference machine). `info.ring` reports
    the ellipse and the slots; a note below a line isn't on it.
 2. **Radii**: `ringRadii(room, slot footprints, deeper, { centre: footprint(centre), lower, size })` with
    `lower = max(ringMin(size), h ≥ 2 ? h × HUB_ARC_SHARE × distance / 2π : 0)` (R258 Ring).

@@ -219,11 +219,11 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
       const near = ringLinks.map(([a, b]): [number, number] => [place(a), place(b)]).filter(([a, b]) => a !== OUT && b !== OUT), flat = isPlanar(OUT, near);
       // by what the search expects to be left, then the smaller ring
       const grows = flat ? RING_GROWS : ([1] as const), more = flat ? 6 : 3;
-      const planned = (grows: readonly number[], orders = ORDER_WORK, tall: number = RING_TALL) => grows.flatMap((grow) => {
+      const planned = (grows: readonly number[], orders = ORDER_WORK, tall: number = RING_TALL, turns: number = ROTATIONS) => grows.flatMap((grow) => {
         const below = crossingsBelow(usual, neighbours, grown(first, grow, tall), foot, centreFoot);
         // the usual order as it is, before it is turned
         return sinkable(usual, first, crossing, below, { left: Math.ceil(orders / grows.length / ringLinks.length) }).flatMap((order) => (order === usual ? [[order], turnsOf(order)] : [turnsOf(order)])).map((orders) => {
-          const ways = orders.map((o) => ({ o, c: below(o) })).sort((a, b) => a.c - b.c).slice(0, ROTATIONS);
+          const ways = orders.map((o) => ({ o, c: below(o) })).sort((a, b) => a.c - b.c).slice(0, turns);
           return { grow, ways, c: Math.floor(ways[0].c / 10) };
         });
       }).sort((a, b) => a.c - b.c || a.grow - b.grow);
@@ -254,7 +254,7 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
           for (const { o, grow } of l) { const x = take(o, grown(o, grow, LARGER.tall), work, LARGER.share); larger.push({ ...x, grow }); if (done(x)) break; }
           return larger.some((x) => x.clean);
         };
-        const ways = planned(RING_LARGER, LARGER.orders, LARGER.tall).flatMap(({ grow, ways }) => ways.map(({ o }) => ({ o, grow }))), each: typeof ways = [], seen = new Set<string>();
+        const ways = planned(RING_LARGER, LARGER.orders, LARGER.tall, LARGER.turns).flatMap(({ grow, ways }) => ways.map(({ o }) => ({ o, grow }))), each: typeof ways = [], seen = new Set<string>();
         // where the room ends, two sizes are the same ring: an order is drawn once on it
         const anew = ({ o, grow }: (typeof ways)[number]) => { const q = grown(o, grow, LARGER.tall), id = [q.rx, q.ry, ...o.map((n) => n.key)].join('|'); return !seen.has(id) && !!seen.add(id); };
         for (const grow of RING_LARGER) { let n = 0; for (const x of ways) if (x.grow === grow && n < LARGER.tries && anew(x)) { each.push(x); n++; } }
@@ -532,12 +532,12 @@ const SHUFFLED = 8, ORDERS = 3;
 const ROTATIONS = 4, RING_TRIES = 2, RING_GROWS = [1, 1.25, 1.5, 1.8] as const, RING_LARGER = [1.35, 1.8, 2.4] as const, RING_TALL = 2.4;
 /** RING_WORK places, shared among the graph's links, are looked at for each of the RING_PLANS first; the RING_AGAIN best get
  *  six times as many, three where the graph can't do without crossings. ORDER_WORK orders, shared among the links and the
- *  ring's sizes, are compared before. The RING_LARGER rings, tried where fewer than LARGER.from crossings are left:
- *  as many places for LARGER.tries of each size, then the LARGER.again best of each with fewer than LARGER.near crossings
- *  get LARGER.more times as many, LARGER.share of them for the notes under the lines alone; at most LARGER.tall times as
- *  tall as wide. Counted, not timed (D-913);
- *  together some 120 ms at most (NFR-PERF-11). */
-const RING_WORK = 12_000, RING_PLANS = 16, RING_AGAIN = 4, ORDER_WORK = 600_000, LARGER = { orders: 120_000, tries: 5, from: 8, near: 4, again: 2, more: 4, share: 0.6, tall: 4 } as const;
+ *  ring's sizes, are compared before. The RING_LARGER rings, at most LARGER.tall times as tall as wide, are tried where
+ *  fewer than LARGER.from crossings are left: as many places for LARGER.tries of each size, LARGER.turns of one order at
+ *  most, then the LARGER.again best of each with fewer than LARGER.near crossings get LARGER.more times as many,
+ *  LARGER.share of them for the notes under the lines alone. Counted, not timed (D-913); together some 120 ms at most
+ *  (NFR-PERF-11). */
+const RING_WORK = 12_000, RING_PLANS = 16, RING_AGAIN = 4, ORDER_WORK = 600_000, LARGER = { orders: 120_000, turns: 6, tries: 8, from: 8, near: 4, again: 4, more: 4, share: 0.6, tall: 5 } as const;
 function sinkable(usual: ModelNode[], fewest: ModelNode[], crossing: OrderCost, below: OrderCost, work: Work): ModelNode[][] {
   const most = crossing(usual), rand = seeded(0x7e99), found = new Map<number, { o: ModelNode[]; c: number }>([[below(usual) + most / 1000, { o: usual, c: below(usual) }]]);
   for (let i = 0; i < 2 + SHUFFLED; i++) {
