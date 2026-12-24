@@ -382,6 +382,47 @@ test('fr_cap_08_ac19_file_list_and_remove', async ({ page }) => {
   assert.deepEqual(got.added.filter((p) => p.startsWith('_attachments/')), [nfc('_attachments/Rozpočet.pdf'), nfc('_attachments/Záhon 1.jpg')].sort(), 'a removed file is not written');
 });
 
+test('fr_cap_08_ac19_a_picture_over_20_mb_shows_a_file_row', async ({ page }) => {
+  // D-3588. The fake serves the small fixture's bytes; only the declared size makes a picture large.
+  const limit = 20 * 1024 * 1024;
+  const pics = [
+    { name: 'Malý záhon.jpg', b64: media('plain.jpg') },
+    { name: 'Přesně 20 MB.jpg', b64: media('plain.jpg'), size: limit },
+    { name: 'Velká fotka.jpg', b64: media('plain.jpg'), size: limit + 1 },
+  ];
+  const requests: string[] = [];
+  page.on('request', (r) => requests.push(decodeURIComponent(r.url())));
+  const core = await start(page, { shares: [fake('pictures', { files: pics })] });
+  await sheetUp(page);
+  assert.deepEqual(await eventually(() => names(fileRemove(page), /^Remove /), (n) => n.length === 3), pics.map((p) => p.name), 'each file has Remove {name}, in share order');
+
+  const imgs = dialog(page).locator('img');
+  const alts = () => imgs.evaluateAll((e) => e.map((i) => (i as HTMLImageElement).alt.normalize('NFC')));
+  assert.deepEqual(await alts(), ['Malý záhon.jpg', 'Přesně 20 MB.jpg'], 'previews up to exactly 20 MB, none for the picture over it');
+  for (const i of [0, 1]) assert.ok((await eventually(() => imgs.nth(i).evaluate((e) => (e as HTMLImageElement).naturalWidth), (w) => w > 0, 5000)) > 0, `preview ${i} is loaded`);
+  assert.ok(requests.some((u) => u.includes('.share/0000000001/0')), 'the preview requests are seen');
+  assert.deepEqual(requests.filter((u) => u.includes('.share/0000000001/2')), [], 'the large picture is not loaded at all');
+
+  // Its row: a file icon, the name and the size.
+  const remove = await must(dialog(page).getByRole('button', { name: 'Remove Velká fotka.jpg', exact: true }), 'Remove Velká fotka.jpg');
+  const row = await remove.evaluate((button) => {
+    let e: Element | null = button.parentElement;
+    while (e && !(e as HTMLElement).innerText.normalize('NFC').includes('Velká fotka.jpg')) e = e.parentElement;
+    const inner = e as HTMLElement | null;
+    return inner && { text: inner.innerText.normalize('NFC'), icons: [...inner.querySelectorAll('svg')].filter((s) => !s.closest('button')).length, imgs: inner.querySelectorAll('img').length };
+  });
+  assert.ok(row, 'the row shows the name');
+  assert.ok(row!.text.includes('21.0 MB'), `and the size: ${row!.text}`);
+  assert.equal(row!.imgs, 0, 'no preview in the row');
+  assert.ok(row!.icons >= 1, 'a file icon');
+  await must(dialog(page).getByText('2 pictures · 21.0 MB', { exact: true }), 'the pictures line counts only the pictures shown as pictures');
+
+  // It is saved as any other.
+  const got = await savedNote(page, core, 'Quick Notes');
+  assert.deepEqual(got.added.filter((p) => p.startsWith('_attachments/')), pics.map((p) => nfc(`_attachments/${p.name}`)).sort(), 'all three are written');
+  assert.equal(got.text.match(/!\[[^\]]*\]\(\.\.\/_attachments\//g)?.length, 3, 'and embedded in the note');
+});
+
 // ------------------------------------------------------------------------------------------------ AC-20
 
 async function openPsani(page: Page) {

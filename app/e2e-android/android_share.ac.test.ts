@@ -15,7 +15,7 @@ import { amKill, caretIn, imeShown, logcatSince, rotate, systemFrames, tapEl, to
 import { driveInit, driveTree, pairVault, REMOTE_ABS, shaTree, syncedAbs, waitSynced, SYNCED } from './helpers/drive.ts';
 import { imeCompose, imeRestore, imeUse } from './helpers/ime.ts';
 import {
-  changed, dialogGone, dialogShown, dialogSel, dialogText, draftStored, logcatMark, media, openTegg, pendingIds, prepare, press, processGone, PROCESS_TEXT, pushShareVault,
+  changed, dialogGone, dialogShown, dialogSel, dialogText, draftStored, logcatMark, media, openTegg, pendingIds, prepare, press, previewCount, processGone, PROCESS_TEXT, pushShareVault,
   readVault, ready, send, SEND, SEND_MULTIPLE, SENDER, senderBigFile, senderFile, shareFiles, shareLog, sheetWith, stopSender, textSpec, tree, typeInto, values,
   seed, shareState, stackState, type Spec, uiNodes, withDiagnostics, wmEvents,
 } from './helpers/share.ts';
@@ -306,6 +306,7 @@ test('fr_cap_08_ac29_over_200_mb_has_its_own_message', async () => {
     return sheetWith(v2, '', 180_000);
   }, () => shareState(mark, v2));
   assert.deepEqual(got.files, ['Přesně.jpg'], 'listed in the sheet');
+  assert.equal(await previewCount(v2!), 0, 'over 20 MB: no preview, a file row (D-3588)');
   assert.ok(!(await dialogText(v2!)).includes('is larger than 200 MB'), 'not refused');
   const id = pendingIds()[0];
   assert.equal(Number(runAs(TEST_ID, `stat -c %s files/share/${id}/f0`).trim()), max, 'the private copy is whole');

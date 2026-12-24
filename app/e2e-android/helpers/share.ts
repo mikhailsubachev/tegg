@@ -117,6 +117,8 @@ export async function dialogGone(v: WebView, name = 'Save to Tegg', ms = 10_000)
   assert.equal(await eventually(() => dialogCount(v, name).catch(() => 1), (n) => n === 0, ms, 200), 0, `the dialog "${name}" is gone`);
 }
 export const dialogText = (v: WebView, name = 'Save to Tegg') => v.eval<string>(`((${find(name)})?.innerText ?? '').normalize('NFC')`);
+/** The `img` elements in the sheet (its picture previews); -1 without a sheet. */
+export const previewCount = (v: WebView) => v.eval<number>(`((${find('Save to Tegg')})?.querySelectorAll('img').length ?? -1)`);
 export type Values = { title: string | null; text: string | null; tags: string[]; files: string[] };
 export const values = (v: WebView) => v.eval<Values | null>(`(() => {
   const d = ${find('Save to Tegg')};
