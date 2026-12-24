@@ -6,10 +6,10 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
-  adb, appops, clearPrivate, eventually, fileState, forceStop, install, pidOf, pushVault, quote, REPO, requireDevice, runAs, sh, start, TEST_APK, TEST_ID,
-  webview, writeTestEnv, type WebView,
+  adb, appops, clearPrivate, eventually, fileState, forceStop, foregroundPackage, install, pidOf, pushVault, quote, REPO, requireDevice, runAs, sh, start, TEST_APK, TEST_ID,
+  uiDump, webview, writeShared, writeTestEnv, type WebView,
 } from './device.ts';
-import { FRAME, logcatMark, logcatSince } from './phone.ts';
+import { FRAME, logcatSince } from './phone.ts';
 
 export const SENDER = 'app.tegg.testshare';
 export const SENDER_APK = resolve(REPO, '.verify/android/test-share.apk');
@@ -87,7 +87,11 @@ export function pendingIds(): string[] {
 export function shareFiles(): string[] {
   return runAs(TEST_ID, 'cd files/share 2>/dev/null && find . -type f || true', false).split('\n').map((l) => l.trim()).filter((l) => l && l !== './seq');
 }
-export { logcatMark };
+/**
+ * A mark for `logcatSince`, to the millisecond. phone.ts's mark is cut to the whole second, so the lines of the step
+ * before (a toast a moment earlier) would be counted again.
+ */
+export const logcatMark = () => sh("date '+%m-%d %H:%M:%S.%3N'").trim();
 export const shareLog = (mark: string) => logcatSince(mark, /tegg: share /).map((l) => /tegg: (share [a-z]+)/.exec(l)?.[1] ?? l);
 
 /** The vault's files: NFC relative path → SHA-256. */
@@ -147,4 +151,56 @@ export async function draftStored(id: string, text: string): Promise<void> {
 /** Waits for the app's process to be gone. */
 export async function processGone(ms = 5000): Promise<void> {
   assert.equal(await eventually(() => pidOf(TEST_ID), (p) => p === null, ms), null, 'Tegg is not running');
+}
+
+// ------------------------------------------------------------------------------------------------ vault files
+
+/** Writes a text file into a pushed vault, making its folder first (a pushed fixture may not have it). */
+export function seed(path: string, text: string): void {
+  sh(`mkdir -p ${quote(path.slice(0, path.lastIndexOf('/')))}`);
+  writeShared(path, text);
+}
+
+// ------------------------------------------------------------------------------------------------ what a failure prints
+
+const quiet = (cmd: string) => { try { return sh(cmd, false); } catch (e) { return String(e); } };
+/** The activity manager's last task and activity events (the history of what moved where). */
+export function wmEvents(lines = 60): string {
+  return quiet('logcat -b events -d').split('\n').filter((l) => /(wm_(task|create|destroy|finish|focused|moved|new|relaunch|resume|restart|pause|stop))|am_(crash|anr|kill|proc_died)/.test(l)).slice(-lines).join('\n');
+}
+/** The task stack: what is resumed, what lies under it, and how it got there. */
+export function stackState(): string {
+  return [
+    `resumed: ${foregroundPackage()}`, '--- am stack list', quiet('am stack list'), '--- dumpsys activity activities',
+    quiet('dumpsys activity activities | grep -E "ResumedActivity|\\* Task|Hist |mLaunchedFromPackage|resultTo"'), '--- events', wmEvents(),
+  ].join('\n');
+}
+/** The nodes of `uiautomator dump` that have a text, a content description or a resource id. */
+export function uiNodes(): string {
+  const attr = (n: string, a: string) => new RegExp(` ${a}="([^"]*)"`).exec(n)?.[1] ?? '';
+  return [...uiDump().matchAll(/<node [^>]*>/g)].map(([n]) => [attr(n, 'text'), attr(n, 'content-desc'), attr(n, 'resource-id'), attr(n, 'class'), attr(n, 'bounds')])
+    .filter(([t, d, id]) => t || d || id).map(([t, d, id, c, b]) => `text="${t}" desc="${d}" id=${id} ${c} ${b}`).slice(0, 120).join('\n');
+}
+/** Why a share didn't reach the sheet: process, copies, disk, the page's dialogs and the log since `mark`. */
+export async function shareState(mark: string, v: WebView | null): Promise<string> {
+  let dialogs = 'no WebView';
+  if (v) {
+    try { dialogs = await v.eval<string>(`JSON.stringify([...document.querySelectorAll('[role="dialog"]')].map((d) => d.innerText.slice(0, 500)))`); }
+    catch (e) { dialogs = `the WebView doesn't answer: ${String(e)}`; }
+  }
+  return [
+    `tegg pid: ${pidOf(TEST_ID)}, resumed: ${foregroundPackage()}`, '--- files/share', runAs(TEST_ID, 'ls -lR files/share 2>&1', false),
+    '--- df', quiet('df -h /data'), '--- dialogs', dialogs,
+    '--- logcat', logcatSince(mark, /tegg|AndroidRuntime|FATAL|OutOfMemory|lmkd|lowmemorykiller|ANR in|ENOSPC|chromium|Console|SIGABRT|SIGSEGV/i).slice(-80).join('\n'),
+    '--- meminfo', quiet(`dumpsys meminfo ${TEST_ID}`), '--- events', wmEvents(30),
+  ].join('\n');
+}
+/** Runs `step`; when it fails, prints what `capture` reads from the device and fails as before. */
+export async function withDiagnostics<T>(step: () => Promise<T>, capture: () => string | Promise<string>): Promise<T> {
+  try {
+    return await step();
+  } catch (e) {
+    try { console.error(`--- diagnostics\n${await capture()}`); } catch (d) { console.error(`diagnostics failed: ${String(d)}`); }
+    throw e;
+  }
 }

@@ -9,7 +9,7 @@ import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   adb, appops, back, clearPrivate, eventually, forceStop, foregroundPackage, home, pidOf, quote, resume, runAs, sh, SHARED, sleep, socketsOf, TEST_ID, uiDump, uidOf,
-  webview, writeShared, writeTestEnv, type WebView,
+  webview, writeTestEnv, type WebView,
 } from './helpers/device.ts';
 import { amKill, caretIn, imeShown, logcatSince, rotate, systemFrames, tapEl, toDevice } from './helpers/phone.ts';
 import { driveInit, driveTree, pairVault, REMOTE_ABS, shaTree, syncedAbs, waitSynced, SYNCED } from './helpers/drive.ts';
@@ -17,14 +17,14 @@ import { imeCompose, imeRestore, imeUse } from './helpers/ime.ts';
 import {
   changed, dialogGone, dialogShown, dialogSel, dialogText, draftStored, logcatMark, media, openTegg, pendingIds, prepare, press, processGone, PROCESS_TEXT, pushShareVault,
   readVault, ready, send, SEND, SEND_MULTIPLE, SENDER, senderBigFile, senderFile, shareFiles, shareLog, sheetWith, stopSender, textSpec, tree, typeInto, values,
-  type Spec,
+  seed, shareState, stackState, type Spec, uiNodes, withDiagnostics, wmEvents,
 } from './helpers/share.ts';
 
 const views: WebView[] = [];
 after(() => {
   for (const v of views) v.close();
   imeRestore();
-  sh('settings put global always_finish_activities 0', false);
+  sh('settings put secure font_weight_adjustment 0', false);
   rotate(0);
   forceStop(SENDER);
   adb(['shell', `rm -rf ${SHARED}/Documents/tegg-la-*`]);
@@ -56,7 +56,9 @@ function pictureSpec(o: Partial<Spec> = {}, name = 'Truhlík.jpg'): Spec {
 }
 const front = (id: string, ms = 10_000) => eventually(() => foregroundPackage(), (p) => p === id, ms);
 async function expectFront(id: string, what: string, ms = 10_000) {
-  assert.equal(await front(id, ms), id, `${what}: ${id} is the resumed activity`);
+  const got = await front(id, ms);
+  if (got !== id) console.error(`--- diagnostics (${what})\n${stackState()}`);
+  assert.equal(got, id, `${what}: ${id} is the resumed activity`);
 }
 const vaultFiles = async (vault: string, before: Record<string, string>, prefix: string, ms = 30_000) =>
   eventually(() => changed(before, tree(vault)), (c) => c.some((p) => p.startsWith(prefix)), ms, 250);
@@ -76,6 +78,10 @@ async function fromRecents() {
     // An older card is to the left of the newest one.
     if (!found) sh(`input swipe ${Math.round(w * 0.25)} ${Math.round(h * 0.45)} ${Math.round(w * 0.85)} ${Math.round(h * 0.45)} 300`);
   }
+  if (!found) {
+    sh('screencap -p /sdcard/tegg-recents.png', false);
+    console.error(`--- diagnostics (Recents; screenshot at /sdcard/tegg-recents.png)\n${sh('dumpsys window | grep -E "mCurrentFocus|mFocusedApp"', false)}\n${uiNodes()}\n${stackState()}`);
+  }
   assert.ok(found, 'Tegg\'s task card is in Recents');
   const [x1, y1, x2, y2] = found!;
   sh(`input tap ${Math.round((x1 + x2) / 2)} ${Math.round(y1 + (y2 - y1) * 0.6)}`);
@@ -83,7 +89,9 @@ async function fromRecents() {
 }
 function fromIcon() {
   home();
-  sh(`monkey -p ${TEST_ID} -c android.intent.category.LAUNCHER 1`);
+  // The launcher's own intent (MAIN/LAUNCHER, a new task or the one there is). `monkey` needs keys this headless
+  // emulator doesn't have.
+  sh(`am start -a android.intent.action.MAIN -c android.intent.category.LAUNCHER -f 0x10200000 -n ${TEST_ID}/.MainActivity`);
 }
 
 // ------------------------------------------------------------------------------------------------ AC-1, AC-2
@@ -203,7 +211,7 @@ for (const how of ['Cancel', 'Save'] as const) {
   test(`fr_cap_08_ac20_open_note_keeps_unsaved_typing (${how})`, async () => {
     ready();
     const vault = pushShareVault();
-    writeShared(`${vault}/${PSANI}`, PSANI_TEXT);
+    seed(`${vault}/${PSANI}`, PSANI_TEXT);
     prepare(vault, { TEGG_ROUTE: `note/${PSANI}` });
     const v = await openTegg(views);
     assert.ok(await v.waitFor('[aria-label="Note body"]', 15_000), 'the note is open');
@@ -227,7 +235,7 @@ test('fr_cap_08_ac20_composing_word_is_kept', async () => {
   ready();
   imeUse();
   const vault = pushShareVault();
-  writeShared(`${vault}/${PSANI}`, PSANI_TEXT);
+  seed(`${vault}/${PSANI}`, PSANI_TEXT);
   prepare(vault, { TEGG_ROUTE: `note/${PSANI}` });
   const v = await openTegg(views);
   assert.ok(await v.waitFor('[aria-label="Note body"]', 15_000), 'the note is open');
@@ -288,14 +296,18 @@ test('fr_cap_08_ac29_over_200_mb_has_its_own_message', async () => {
   // A file of exactly 200 MB is accepted.
   const max = 200 * 1024 * 1024;
   senderBigFile('presne.jpg', media('plain.jpg'), max);
-  send({ action: SEND, type: 'image/jpeg', files: [{ file: 'presne.jpg', name: 'Přesně.jpg' }] });
-  const v2 = await view();
-  const got = await sheetWith(v2, '', 180_000);
+  const mark = logcatMark();
+  let v2: WebView | null = null;
+  const got = await withDiagnostics(async () => {
+    send({ action: SEND, type: 'image/jpeg', files: [{ file: 'presne.jpg', name: 'Přesně.jpg' }] });
+    v2 = await view();
+    return sheetWith(v2, '', 180_000);
+  }, () => shareState(mark, v2));
   assert.deepEqual(got.files, ['Přesně.jpg'], 'listed in the sheet');
-  assert.ok(!(await dialogText(v2)).includes('is larger than 200 MB'), 'not refused');
+  assert.ok(!(await dialogText(v2!)).includes('is larger than 200 MB'), 'not refused');
   const id = pendingIds()[0];
   assert.equal(Number(runAs(TEST_ID, `stat -c %s files/share/${id}/f0`).trim()), max, 'the private copy is whole');
-  await press(v2, 'Cancel');
+  await press(v2!, 'Cancel');
   runAs(SENDER, 'rm files/presne.jpg');
 });
 
@@ -431,6 +443,24 @@ for (const kill of ['am force-stop', 'am kill in the background'] as const) {
 
 // ------------------------------------------------------------------------------------------------ AC-34, AC-35, AC-36, AC-39
 
+/** Recreates the activity by changing the system font weight; returns the new page once the old one is gone. */
+async function recreate(old: WebView, weight: number): Promise<WebView> {
+  await old.eval(`(() => { window.__shBefore = true; return true; })()`);
+  sh(`settings put secure font_weight_adjustment ${weight}`);
+  let next = old;
+  const fresh = await eventually(async () => {
+    try {
+      next = await view();
+      return await next.eval<boolean>('window.__shBefore === undefined');
+    } catch {
+      return false;
+    }
+  }, (x) => x, 20_000, 500);
+  if (!fresh) console.error(`--- diagnostics (no recreation)\n${sh('dumpsys activity activities | grep -E "mConfigChanges|ResumedActivity|Hist "', false)}\n${wmEvents()}`);
+  assert.ok(fresh, 'the activity was recreated (a new page)');
+  return next;
+}
+
 test('fr_cap_08_ac34_one_save_per_share', async () => {
   ready();
   const vault = await remembered();
@@ -444,17 +474,17 @@ test('fr_cap_08_ac34_one_save_per_share', async () => {
     v = await view();
     await sheetWith(v, 'Po otočení');
     rotate(0);
-    sh('settings put global always_finish_activities 1');
-    v = await view();
-    await v.eval(`(() => { window.__shBefore = true; return true; })()`);
+    // Recreation, as with "Don't keep activities" (that setting is read at boot only): a configuration change the
+    // manifest's configChanges doesn't list destroys the activity and creates it again from its saved state.
+    v = await recreate(await view(), 300);
+    await sheetWith(v, 'Po otočení');
     home();
     resume(TEST_ID);
-    v = await view();
+    v = await recreate(await view(), 0);
     await sheetWith(v, 'Po otočení');
-    assert.equal(await v.eval<boolean>('window.__shBefore === undefined'), true, 'the activity was recreated (a new page)');
     assert.equal(pendingIds().length, 1, 'still one pending share');
   } finally {
-    sh('settings put global always_finish_activities 0');
+    sh('settings put secure font_weight_adjustment 0', false);
     rotate(0);
   }
   await v.eval(`(() => { const b = [...document.querySelectorAll('${dialogSel()} button')].find((x) => x.innerText.trim() === 'Save'); b.click(); setTimeout(() => b.click(), 50); return true; })()`);
@@ -612,7 +642,7 @@ test('fr_cap_08_ac40_returns_after_the_last_waiting_share', async () => {
 test('fr_cap_08_ac41_capture_is_in_the_inbox', async () => {
   ready();
   const vault = await remembered();
-  writeShared(`${vault}/Quick Notes/Starší zápis.md`, '---\nid: 01JSHOLDER000000000000001\ntype: quick-note\ntitle: Starší zápis\nreview: unreviewed\ncreated: 2026-12-01T10:00:00+01:00\nmodified: 2026-12-01T10:00:00+01:00\n---\nStarší.\n');
+  seed(`${vault}/Quick Notes/Starší zápis.md`, '---\nid: 01JSHOLDER000000000000001\ntype: quick-note\ntitle: Starší zápis\nreview: unreviewed\ncreated: 2026-12-01T10:00:00+01:00\nmodified: 2026-12-01T10:00:00+01:00\n---\nStarší.\n');
   let v = await openTegg(views);
   const count = async () => { const r = await v.invoke<{ ok: boolean; v: number }>('inbox_count'); assert.ok(r.ok, JSON.stringify(r)); return r.v; };
   const n = await count();
