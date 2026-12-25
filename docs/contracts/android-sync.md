@@ -966,9 +966,9 @@ icon in the app bar. It isn't rendered while files move (D-3593).
 
 `SyncMark` (`app/ui/src/phone/SyncMark.tsx`, D-3592): `span.sync-mark[role="status"][aria-live="polite"]
 [aria-label="Sync progress"][data-command="sync.open"][tabindex="0"]` with the `refresh` icon (16 px, `aria-hidden`) and
-the text `sync.short` (`Syncing`), in a note's title line (`[data-title-line]`, android-note-tabs RA32) beside
-`.save-state` on every tab; rendered only on Android while `filesMoving(state)`. In a `.phone-type-row-review` line it
-stands right after `.save-state`; in every other title line right before it, so `Save state` keeps its place at the end.
+the text `sync.short` (`Syncing`), in the Note tab's title line (`[data-title-line]`, android-note-tabs RA32) beside
+`.save-state`, on no other tab; rendered only on Android while `filesMoving(state)`. In a `.phone-type-row-review` line it
+stands right after `.save-state`; in a Note tab line without `Review` right before it, so `Save state` keeps its place at the end.
 The line's height doesn't change (hit area 48 × 48 px inside the 48 px line); the type chip gives way when the line is
 full. A tap, Enter or Space runs `sync.open`. The icon turns, and stands still under `prefers-reduced-motion: reduce`.
 

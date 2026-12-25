@@ -641,13 +641,13 @@ On 0.11.1 a synced vault showed `117 files are online-only and not indexed. Make
   - The line isn't modal: the drawer, rows and the editor work, and typing during a run keeps NFR-PERF-06 AC-8's bounds.
 
   *(L5p; LA once)* Test: `fr_ux_07_ac19_sync_status_line`
-- **AC-20** **`Syncing` beside `Save state` (D-3592).** On a note with tabs, while a run transfers files (`syncing` with files left):
-  - the `status` `Sync progress`, a small icon and the text `Syncing`, stands in the title line beside `Save state`, vertically centred on it; `Save state` keeps showing its own state (`Saved` with its checkmark). It shows on each tab's title line, as `Save state` does;
+- **AC-20** **`Syncing` beside `Save state` (D-3592).** On the Note tab of a note with tabs, while a run transfers files (`syncing` with files left):
+  - the `status` `Sync progress`, a small icon and the text `Syncing`, stands in the title line beside `Save state`, vertically centred on it; `Save state` keeps showing its own state (`Saved` with its checkmark). The other tabs, whose line holds the title, don't show it;
   - with the `Review` button in the line, it stands right after `Save state`; without it, where `Save state` ends the line, right before it;
-  - when it comes and when it goes, the title, the tags row, the first block of the body, `Save state` and the `Review` button keep their places (± 0.5 px), with the caret in the body and the keyboard shown too;
+  - when it comes and when it goes, the title, the tags row, the first block of the body, `Save state` and the `Review` button keep their places (± 0.5 px), with the caret in the body and the keyboard shown too (on a line with room for it; a full line is the 360 px case below);
   - it goes within 1 s of the run's end, and doesn't show for any other status;
   - a tap on it opens `settings/sync`; its hit area is at least 48 × 48 px;
-  - at 360 × 800 with a long type name and the `Review` button, nothing in the line overlaps or leaves the screen: the type chip gets narrower;
+  - at 360 × 800 with a long type name and the `Review` button, nothing in the line overlaps or leaves the screen: the type chip gets narrower, `Save state` moves with its end, and everything else keeps its place;
   - the icon turns; with `prefers-reduced-motion: reduce` it stands still.
 
   *(L5p; LA once with AC-19)* Test: `fr_ux_07_ac20_syncing_beside_save_state`
