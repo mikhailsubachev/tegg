@@ -156,6 +156,8 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
   // marker (D-67); 3. an `<!-- -->` line after a list that is newly followed by an indented block (D-67).
   // A block's indent stands before its range; it goes where the block goes, as its other lines have it too.
   const lead = (it: Item) => (it.src !== null ? indentAt(doc.text, doc.blocks[it.src].range[0]) : '')
+  /** Neighbours in the file too, also with a hidden separator between them. */
+  const consecutive = (a: Item, b: Item) => a.src !== null && b.src !== null && (b.src === a.src + 1 || (b.src === a.src + 2 && loaded.hidden.has(a.src + 1)))
   for (const attempt of ['gaps', 'map label', 'blank lines', 'no indents', 'list markers', 'end-list comment', 'divider style'] as const) {
     // A bold `Mindmap` that came to stand above a list (typed, or what was between them deleted) would read as a map.
     if (attempt === 'map label') {
@@ -163,7 +165,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       if (!like.length) continue
       for (const it of like) { it.base = it.text = it.text.replace(/\*\*/g, '__'); it.unchanged = false }
     }
-    if (attempt === 'list markers' && !separateLists(items, eol)) continue
+    if (attempt === 'list markers' && !separateLists(items, eol, lead, (a, b) => consecutive(a, b) && b.src !== a.src! + 1)) continue
     // A new `---` can pair with an opening `---` the file had into frontmatter; write new dividers as `***`.
     if (attempt === 'divider style') {
       const hrs = items.filter((it) => !it.unchanged && it.node.type.name === 'horizontalRule')
@@ -173,22 +175,25 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     if (attempt === 'no indents' && !items.some((it) => lead(it) !== '')) continue
     const flatten = !['gaps', 'map label', 'blank lines'].includes(attempt)
     const blankAroundChanged = attempt !== 'gaps' && attempt !== 'map label'
+    let whole = true
     let out = first && items.length ? prefix.slice(0, prefix.length - indentAt(prefix, prefix.length).length) : prefix
     if (items.length && out && out !== '\ufeff' && !out.endsWith('\n')) out += eol // e.g. frontmatter-only files
     if (items.length) out += lead(items[0])
     items.forEach((it, k) => {
       if (k > 0) {
         const prev = items[k - 1]
-        const consecutive = prev.src !== null && it.src !== null && (it.src === prev.src + 1 || (it.src === prev.src + 2 && loaded.hidden.has(prev.src + 1)))
-        const flat = flatten && lead(it) && !(consecutive && prev.unchanged && it.unchanged) ? (it.asIs ? outdent(it.base, lead(it)) : it.base) : null
+        const together = consecutive(prev, it)
+        const moves = flatten && lead(it) !== '' && !(together && prev.unchanged && it.unchanged)
+        const flat = moves ? (it.asIs ? flattened(it, lead(it), eol) : it.base) : null
+        if (moves && flat === null && attempt !== 'end-list comment') whole = false // it keeps its indent: only a comment parts it from a list
         const indent = flat === null ? lead(it) : ''
         if (it.asIs || flat !== null) it.text = flat ?? it.base
-        let gap = consecutive && flat === null ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
+        let gap = together && flat === null ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
         if (blankAroundChanged && (!it.unchanged || !prev.unchanged) && !/\n[ \t]*\r?\n/.test(gap)) gap = eol + eol + indent
         const sameLists = prev.node.type.name === it.node.type.name && /List$/.test(it.node.type.name) && listMarker(prev.text) === listMarker(it.text)
         // Two indented code blocks in a row would also merge into one.
         const indentedPair = /^( {4}|\t)/.test(prev.text) && /^[ \t]/.test(it.text)
-        if (attempt === 'end-list comment' && !consecutive && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists || indent !== '')) || indentedPair)) {
+        if (attempt === 'end-list comment' && !together && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists)) || (indent !== '' && (/List$/.test(prev.node.type.name) || listTree(prev.text) !== null)) || indentedPair)) {
           gap = eol + eol + END_LIST + eol + eol + indent
         }
         out += gap
@@ -197,7 +202,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       out += it.text
     })
     out += items.length ? (suffix || (doc.blocks.length ? '' : eol)) : suffix
-    if (!opts.forceVerifyFailure && verify(out, items)) return { text: out, changed: out !== doc.text, changedBlocks }
+    if (whole && !opts.forceVerifyFailure && verify(out, items)) return { text: out, changed: out !== doc.text, changedBlocks }
   }
   throw new VerifyError()
 }
@@ -360,6 +365,37 @@ function dedent(text: string, indent: string): string | null {
 function outdent(text: string, indent: string): string {
   const own = (l: string) => { let n = 0; while (n < indent.length && l[n] === indent[n]) n++; return n }
   return text.split('\n').map((l, k) => (k > 0 ? l.slice(own(l)) : l)).join('\n')
+}
+
+/** What one block reads as on its own, or null when `text` isn't one block. */
+function readBlock(text: string): { node: Doc['blocks'][number]['node']; content: string } | null {
+  const doc = parse(text)
+  if (doc.blocks.length !== 1) return null
+  const { node } = doc.blocks[0]
+  return { node, content: JSON.stringify(comparable(blockToPM(node, doc.text))) }
+}
+
+/** The Markdown tree of a text that is one block with a list in it, without positions; null for anything else. */
+function listTree(text: string): string | null {
+  const { blocks } = parse(text)
+  const tree = blocks.length === 1 ? JSON.stringify(blocks[0].node, (k, v) => (k === 'position' || k === 'spread' || k === 'data' ? undefined : v)) : ''
+  return tree.includes('"type":"list"') ? tree : null
+}
+
+/** An item's source bytes without the block's indent. A block whose lines have less indent than its first one (or a tab)
+ *  can read differently then, as a list item that moves to another level: it is rendered instead (bug_d67). Null when
+ *  that isn't possible (a read-only list). */
+function flattened(it: Item, indent: string, eol: string): string | null {
+  const flat = outdent(it.base, indent)
+  if (it.node.type.name === 'rawBlock') {
+    // Its Markdown tree is compared, where HTML and formulas are already without the indent of what holds them.
+    const tree = listTree(indent + it.base)
+    return tree === null || listTree(flat) === tree ? flat : null
+  }
+  const before = readBlock(indent + it.base)
+  if (!before || readBlock(flat)?.content === before.content) return flat
+  const written = fit(renderBlock(pmToBlock(it.node.toJSON()), it.base), eol)
+  return readBlock(written)?.content.normalize('NFC') === before.content.normalize('NFC') ? written : null // a rendered block is written in NFC
 }
 
 function indentContinuation(md: string, indent: string): string {
@@ -791,8 +827,35 @@ function labelSourcePatch(original: PMNode, node: PMNode, raw: string): string |
   return out + raw.slice(at)
 }
 
-/** Re-render lists that would merge with an adjacent same-marker list. Returns true if any changed. */
-function separateLists(items: Item[], eol: string): boolean {
+/**
+ * The list `text` with another `marker`, every other byte kept (D-67). Deeper lists that had the same marker take the new
+ * one too, unless two of them would then merge. `lead` is the indent before the first line when the other lines have it
+ * too. Null when the result would read differently.
+ */
+function remarked(text: string, lead: string, marker: string): string | null {
+  const before = readBlock(lead + text)
+  const old = listMarker(text)
+  if (before?.node.type !== 'list' || !old) return null
+  const list = before.node
+  for (const deep of [true, false]) {
+    let out = text
+    const mark = (list: List) => {
+      for (const item of list.children) {
+        const at = item.position!.start.offset! - lead.length
+        const sign = at + (/^\d+/.exec(text.slice(at))?.[0].length ?? 0)
+        if (text[sign] === old) out = out.slice(0, sign) + marker + out.slice(sign + 1) // one character: every offset stays
+        if (deep) for (const c of item.children) if (c.type === 'list') mark(c)
+      }
+    }
+    mark(list)
+    if (listMarker(out) === marker && readBlock(lead + out)?.content === before.content) return out
+  }
+  return null
+}
+
+/** Re-mark lists that would merge with an adjacent same-marker list. Returns true if any changed. `apart`: a hidden
+ *  separator already stands between the two (D-1020). */
+function separateLists(items: Item[], eol: string, lead: (it: Item) => string, apart: (a: Item, b: Item) => boolean): boolean {
   let changed = false
   const markerOf = (it: Item | undefined) => {
     if (!it || !['bulletList', 'orderedList'].includes(it.node.type.name)) return null
@@ -802,15 +865,16 @@ function separateLists(items: Item[], eol: string): boolean {
   for (let k = 1; k < items.length; k++) {
     const a = items[k - 1]
     const b = items[k]
-    if (a.node.type.name !== b.node.type.name || markerOf(a) === null || markerOf(a) !== markerOf(b)) continue
+    if (a.node.type.name !== b.node.type.name || markerOf(a) === null || markerOf(a) !== markerOf(b) || apart(a, b)) continue
     // Prefer re-marking a block the user changed; otherwise the one that lost its original neighbours (the moved
     // one), so blocks away from the edit keep their bytes.
+    // A list behind a hidden separator counts as staying there: another marker would make the separator show.
     const kept = (i: number) => {
-      const x = items[i].src
-      if (x === null) return 0
-      return (items[i - 1]?.src === x - 1 ? 1 : 0) + (items[i + 1]?.src === x + 1 ? 1 : 0)
+      const near = (a: Item | undefined, b: Item | undefined) => (!a || !b || a.src === null || b.src === null ? 0 : apart(a, b) ? 3 : b.src === a.src + 1 ? 1 : 0)
+      return near(items[i - 1], items[i]) + near(items[i], items[i + 1])
     }
-    let victimIndex = !b.unchanged ? k : !a.unchanged ? k - 1 : kept(k - 1) <= kept(k) ? k - 1 : k
+    const [heldA, heldB] = [kept(k - 1) >= 3, kept(k) >= 3]
+    let victimIndex = heldA !== heldB ? (heldA ? k : k - 1) : !b.unchanged ? k : !a.unchanged ? k - 1 : kept(k - 1) <= kept(k) ? k - 1 : k
     // FR-FMT-07 AC-15: a list holding an embed line keeps its marker (its embed line keeps its bytes); the other list
     // is re-marked, and when both hold one, the end-list comment separates them instead.
     const hasEmbed = (it: Item) => it.unchanged && /!\[\[/.test(it.text)
@@ -824,6 +888,13 @@ function separateLists(items: Item[], eol: string): boolean {
     const taken = new Set([markerOf(items[victimIndex - 1]), markerOf(items[victimIndex + 1])])
     const marker = (ordered ? ['.', ')'] : ['-', '*', '+']).find((m) => !taken.has(m))
     if (!marker) continue
+    // Only the marker changes (D-67): the list's other bytes, and those around it, stay as they are.
+    const patched = remarked(victim.base, victim.asIs ? lead(victim) : '', marker)
+    if (patched !== null) {
+      victim.base = victim.text = patched
+      changed = true
+      continue
+    }
     const hint = ordered ? `1${marker} x` : `${marker} x`
     victim.base = victim.text = fit(renderBlock(pmToBlock(victim.node.toJSON()), hint), eol)
     victim.hint = hint

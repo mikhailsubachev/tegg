@@ -2,9 +2,9 @@
 // the new file text; callers re-parse. Nothing outside the patched ranges changes.
 
 import { gfmToMarkdown } from 'mdast-util-gfm'
-import { toMarkdown, type Handle, type Join } from 'mdast-util-to-markdown'
+import { defaultHandlers, toMarkdown, type Handle, type Join } from 'mdast-util-to-markdown'
 import { isMap, isScalar, parseDocument, Scalar, stringify } from 'yaml'
-import type { Nodes, RootContent } from 'mdast'
+import type { ListItem, Nodes, RootContent } from 'mdast'
 import { wikilinks, nameKey } from './links.js'
 import { mathToMarkdown } from 'mdast-util-math'
 import { inlineToMarkdown } from './inline.js'
@@ -62,6 +62,17 @@ const strongUnderscore: Handle = (node, _parent, state, info) => {
   return value
 }
 
+/** A list item with its box. GFM's own handler leaves the box out after `1)` (bug_d67), so a numbered checklist with
+ *  brackets couldn't be written. */
+const listItem: Handle = (node: ListItem, parent, state, info) => {
+  const boxed = typeof node.checked === 'boolean' && node.children[0]?.type === 'paragraph'
+  const box = node.checked ? '[x] ' : '[ ] '
+  const tracker = state.createTracker(info)
+  if (boxed) tracker.move(box)
+  const value = defaultHandlers.listItem(node, parent, state, { ...info, ...tracker.current() })
+  return boxed ? value.replace(/^(?:[*+-]|\d+[.)])(?:[\r\n]| {1,3})/, (m) => m + box) : value
+}
+
 /** A line of text right under `node` would be read as part of it. */
 function takesNextLine(node: Nodes): boolean {
   if (node.type === 'blockquote' || node.type === 'list' || node.type === 'listItem') {
@@ -108,7 +119,7 @@ export function renderBlock(node: RootContent, originalRaw?: string): string {
       fence: '`',
       fences: true,
       listItemIndent: 'one',
-      handlers: { strongUnderscore } as Record<string, Handle>,
+      handlers: { strongUnderscore, listItem } as Record<string, Handle>,
       join: [inItem, underMindmapTitle],
       extensions: [GFM, mathToMarkdown(), wikiLinkToMarkdown, tagToMarkdown, inlineToMarkdown],
     },
