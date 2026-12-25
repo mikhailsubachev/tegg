@@ -64,6 +64,27 @@ test('bug_typing_fr_edt_01_a_replaced_first_word_of_an_empty_note_is_kept', asyn
   assert.equal(bodyOf(await savedText(core, PATH)), 'Běh\n', 'the replacement is saved');
 });
 
+// A reload (sync brought a newer version) makes the editor's plugins anew, after the phone's own input listeners, which
+// stop the events they handle: the hint must still wait then (QA review of 2026-12-25). The event is dispatched, as the
+// test IME sends a Backspace key in Chromium.
+test('bug_typing_fr_edt_01_the_hint_waits_after_a_reload', async ({ page }) => {
+  const core = await open(page, 'První\n\nDruhý\n');
+  await core.setFile(PATH, `${HEAD}Běh\n`);
+  assert.ok(await eventually(() => noteBody(page).innerText(), (t) => t.trim() === 'Běh', 5000), 'the note is reloaded');
+  await setCaret(page, 'Běh', 'end');
+  await keyboard(page, true);
+  const saw = await noteBody(page).evaluate((d) => {
+    getSelection()!.selectAllChildren(d.querySelector('p')!);
+    const kept = d.dispatchEvent(new InputEvent('beforeinput', { inputType: 'deleteContentBackward', bubbles: true, cancelable: true, composed: true }));
+    return { handled: !kept, text: d.querySelector('p')!.textContent, hints: d.querySelectorAll('.editor-hint').length };
+  });
+  assert.deepEqual(saw, { handled: true, text: '', hints: 0 }, 'the word is deleted, and no hint is drawn while the keyboard\'s event is handled');
+  assert.ok(await eventually(() => hint(page).count(), (n) => n === 1, 1000), 'the hint comes after it');
+  assert.ok(await selectionInBody(page), 'the page\'s selection stays in the body');
+  await ime(page, [{ text: 'Skok ' }]);
+  assert.equal(bodyOf(await savedText(core, PATH)), 'Skok\n', 'the replacement is saved');
+});
+
 test('bug_typing_fr_edt_01_a_tap_between_blocks_puts_the_caret_into_text', async ({ page }) => {
   const core = await open(page, 'První\n\nDruhý\n\nTřetí\n');
   const rects = await noteBody(page).locator('p').evaluateAll((ps) => ps.map((p) => { const r = p.getBoundingClientRect(); return { left: r.left, top: r.top, bottom: r.bottom }; }));
