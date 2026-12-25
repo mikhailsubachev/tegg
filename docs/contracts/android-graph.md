@@ -396,8 +396,9 @@ export function installGraphTouch(o: {
 
 ### 8.6 Requests, states, live updates
 
-`useGraphQuery` holds GraphPage's §6 behaviour unchanged (one request in flight, late answers dropped, `Cancelled`
-ignored, `NotReady` keeps the loading state until `index:progress` `done`, D-990, D-1005), with `cap: 60`,
+`useGraphQuery` holds GraphPage's §6 behaviour (one request in flight, late answers dropped, `Cancelled` ignored,
+`NotReady` keeps the loading state, or for a live update the graph on screen (D-3594), until `index:progress` `done`,
+D-990, D-1005), with `cap: 60`,
 `showAll: false`. States in the canvas box's place (R110, part four):
 
 | State | DOM |

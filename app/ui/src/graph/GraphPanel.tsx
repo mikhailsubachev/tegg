@@ -229,6 +229,7 @@ export function GraphPanel(p: GraphPanelProps) {
       }
       setWaiting(false);
       setError(null);
+      answered.current = null; // the error takes the picture's place
       setBroken(true); // D-2903
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps

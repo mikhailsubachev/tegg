@@ -252,7 +252,7 @@ user content. Counts use the region's grouping (`1,387` / `1 387`).
   Each update sends at most one `graph_vault` per change batch; nothing is written. *(L5; L6 once for 1)*
   Test: `fr_grp_04_ac9_live_updates_keep_places`
 - **AC-10** **Loading, error, empty and all hidden (R272; D-3358; AP-2714).**
-  1. With the fake core answering after 800 ms: nothing at 299 ms; from 300 ms the skeleton and `Building the graph…` in
+  1. On opening (live updates: FR-GRP-01 AC-106, D-3594), with the fake core answering after 800 ms: nothing at 299 ms; from 300 ms the skeleton and `Building the graph…` in
      a `status` region; `Filters` stays usable; the answer replaces it.
   2. An error other than `Cancelled` and `NotReady` shows `Couldn't draw the graph. Try again.` (`role="alert"`) in the
      canvas's place.

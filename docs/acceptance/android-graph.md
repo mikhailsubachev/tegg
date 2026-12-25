@@ -164,11 +164,11 @@ Reused unchanged: `phone.search`, `phone.close`, `graph.count`, `graph.countTrun
 - **AC-65** **States on the phone (R110, part four; D-991, D-981, D-990, D-2903).**
   - `graph/Pages/Osamělá.md`: Osamělá alone, `No links yet`, the canvas named `Local graph: Osamělá has no links`; the depth buttons and `Filters` are `aria-disabled`.
   - `None` in the sheet on Plán: the centre alone and `All 9 linked objects are hidden by the type filter.` with `Show all types`, which ticks every type again.
-  - With the fake core answering after 800 ms: `Building the graph…` from 300 ms; none with 250 ms.
+  - On opening (live updates: AC-106, D-3594), with the fake core answering after 800 ms: `Building the graph…` from 300 ms; none with 250 ms.
   - Plán moved to `.trash/` while shown: `This object was deleted`, `“Plán čtvrtletí” is in the trash, so there is no graph to show.` and `Back`, within 2 s; depth, `Filters` and the zoom buttons `aria-disabled`.
   - `graph/Pages/Neexistuje.md`: `“Neexistuje” no longer exists, so there is no graph to show.`.
   - An error other than `Cancelled` and `NotReady`: `Couldn't draw the graph. Try again.` as an `alert`.
-  - While the index builds (`NotReady`), the loading state, then the graph without a reload.
+  - Opened while the index builds (`NotReady`), the loading state, then the graph without a reload.
 
   *(L5p)* Test: `fr_grp_01_ac65_states_on_the_phone`
 - **AC-66** **Live updates and renames (D-915, D-914; T2).** With Plán's graph at depth 1 shown:

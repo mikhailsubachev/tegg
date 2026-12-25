@@ -1,7 +1,7 @@
 // Slice AND-5a (docs/contracts/android-graph.md §1, §8.6): GraphPage's request lifecycle (v1-graph §6), extracted
 // without behaviour change so the phone's page uses it too: one request in flight (a newer one wins, a late answer is
 // dropped), `Cancelled` ignored, `NotReady` keeps the loading state until `index:progress` `done` (D-990, D-1005), the
-// 300 ms loading rule (D-912), R110's deleted and error states, an external rename followed by `objectId` (D-981), live
+// 300 ms loading rule (D-912; an update of the graph on screen keeps the graph instead, D-3594), R110's deleted and error states, an external rename followed by `objectId` (D-981), live
 // updates debounced with an equal result not redrawn (D-980) and the `graph-request` mark (D-986). Slice GP (v1-graph
 // §20.7, D-2913): no presets; a change re-asks unless every path is portable config outside `.tegg/types/`
 // (`graphRelevant`). Every view asks with `cap: GRAPH_DRAWN_MAX` (D-3141).
@@ -106,6 +106,7 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
         return;
       }
       setLoading(false);
+      answered.current = null; // the error takes the picture's place
       setBroken(true); // D-2903
     }
   }, [result]);

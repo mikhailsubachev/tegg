@@ -162,7 +162,10 @@ Canvases: **full** 900 × 640, **panel** 288 × 640, **phone** 412 × 760 and 36
      does an update that arrives while the answer for another depth is still awaited: the loading state shows, or stays,
      until the answer to the last request arrives. The graph of that depth is then drawn.
 
-  *(L5)* Test: `fr_grp_01_ac106_graph_stays_while_it_updates`
+  A rename of the centre note counts as another centre, and AC-41 and D-1054 stay as they are. After an error (D-2903) no
+  graph is on screen, so the next request shows the loading state again.
+
+  *(L5, L5p)* Test: `fr_grp_01_ac106_graph_stays_while_it_updates`
 - **AC-104** **The owner's maximums for two notes (D-3443).** In the sample vault (`tests/fixtures/vaults/graph`), with every type
   shown, on the full, panel and phone canvases, the final picture of the local graph has at most this many crossings:
 
