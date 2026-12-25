@@ -1732,21 +1732,25 @@ export function hintPlugin(text: string, at: (state: EditorState) => number | nu
     held = false
     if (at(view.state) !== shown) view.updateState(view.state) // only the decorations are read again
   }
-  const hold = () => {
+  const hold = (e: Event) => {
+    if (!view?.dom.contains(e.target as Node | null)) return
     held = true
     clearTimeout(timer)
     timer = setTimeout(release, 0)
   }
-  // Captured here, before any other listener: the phone's input stops the events it handles itself (android-edit §9.1).
+  // Captured on the window, so before any listener of the editor's element: the phone's input stops the events it handles
+  // itself (android-edit §9.1), and this view is made anew by a reload, after that input's listeners.
   const EVENTS = ['beforeinput', 'compositionstart', 'compositionend'] as const
   return new Plugin({
     view: (v) => {
       view = v
-      for (const e of EVENTS) v.dom.addEventListener(e, hold, true)
+      const win = v.dom.ownerDocument.defaultView
+      for (const e of EVENTS) win?.addEventListener(e, hold, true)
       return {
         destroy: () => {
           clearTimeout(timer)
-          for (const e of EVENTS) v.dom.removeEventListener(e, hold, true)
+          for (const e of EVENTS) win?.removeEventListener(e, hold, true)
+          held = false
           view = null
         },
       }
