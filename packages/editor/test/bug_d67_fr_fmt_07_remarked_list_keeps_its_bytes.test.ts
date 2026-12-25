@@ -72,6 +72,7 @@ for (const [name, list] of UNEVEN) for (const above of ['', '# H\n\n']) {
     const shown = nesting(ed)
     const out = await ed.save()
     assert.deepEqual(nesting(await open(out!)), shown, JSON.stringify(await body(out!)))
+    if (name === 'an_even_list') assert.match(await body(out!), /[-*] a\n {2}[-*] n\n[-*] b\n/)
   })
 }
 test('bug_d67_fr_fmt_07_an_indented_list_with_a_toggled_box_saves', async () => {
@@ -99,9 +100,48 @@ test('bug_d67_fr_fmt_07_an_edited_list_keeps_its_other_items', async () => {
   assert.equal(saved, '* a\n    * __b__\n* c!\n\n- d\n')
 })
 test('bug_d67_fr_fmt_07_an_item_that_would_become_a_divider_saves', async () => {
-  await without('- * *\n\nX.\n\n- a\n', 1)
+  const ed = await open(`${FRONT}- * *\n\nX.\n\n- a\n`)
+  removeBlock(ed, 1)
+  const shown = nesting(ed)
+  const out = await ed.save()
+  assert.deepEqual(nesting(await open(out!)), shown, JSON.stringify(await body(out!)))
 })
 test('bug_d67_fr_fmt_07_lists_kept_apart_by_a_hidden_comment_stay', async () => {
   const saved = await without('- a\n\n<!-- -->\n\n- b\n\nX.\n\n- c\n', 2)
   assert.equal(saved, '- a\n\n<!-- -->\n\n- b\n\n* c\n')
+})
+
+// The other blocks that come under a list without their indent (second QA review, 2026-12-25).
+for (const [name, block] of [
+  ['code_that_starts_with_a_tab', '  ```\n\tx\n  ```'],
+  ['decomposed_letters', '  - c\u030ca\n- b\n  - c'],
+  ['a_mindmap_with_a_label', '  **Mindmap**\n\n  - a\n- b\n  - c'],
+  ['a_numbered_checklist', '  1. [ ] a\n2. b\n   1. c'],
+  ['a_numbered_checklist_with_brackets', '  1) [ ] a\n2) b\n   1) c'],
+]) {
+  test(`bug_d67_fr_fmt_07_an_indented_block_reads_the_same_${name}`, async () => {
+    const ed = await open(`${FRONT}# H\n\n- x\n\nSep.\n\n${block}\n`)
+    removeBlock(ed, 2)
+    const read = (e: any) => { const j = e.editor.state.doc.toJSON(); return JSON.stringify(j.content, (k, v) => (k === 'srcIndex' || k === 'spread' || k === 'source' ? undefined : v)) }
+    const shown = read(ed)
+    const out = await ed.save()
+    assert.equal(read(await open(out!)).normalize('NFC'), shown.normalize('NFC'), JSON.stringify(await body(out!)))
+  })
+}
+test('bug_d67_fr_fmt_07_a_list_whose_link_definition_goes_keeps_its_bytes', async () => {
+  const ed = await open(`${FRONT}- x\n\nSep.\n\n  - [*a*][r]\n  - b\n\n[r]: http://e\n`)
+  removeBlock(ed, 3)
+  removeBlock(ed, 1)
+  assert.match(await body((await ed.save())!), /[-*] \[\*a\*\]\[r\]\n[-*] b\n/)
+})
+test('bug_d67_fr_fmt_07_a_list_behind_a_hidden_comment_is_not_the_one_re_marked', async () => {
+  const saved = await without('- a\n\n<!-- -->\n\n- b\n\nX.\n\n- c\n\nKonec.\n', 2)
+  assert.equal(saved, '- a\n\n<!-- -->\n\n- b\n\n* c\n\nKonec.\n')
+})
+test('bug_d67_fr_fmt_07_a_numbered_checklist_with_brackets_can_be_edited', async () => {
+  const ed = await open(`${FRONT}1) [ ] a\n2) [x] b\n`)
+  let end = -1
+  ed.view.state.doc.descendants((n: any, q: number) => { if (n.type.name === 'rawBlock') assert.fail('read-only'); if (n.isText && n.text === 'b') end = q + 1 })
+  ed.view.dispatch(ed.view.state.tr.insertText('!', end))
+  assert.equal(await body((await ed.save())!), '1) [ ] a\n2) [x] b!\n')
 })

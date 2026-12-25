@@ -175,6 +175,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     if (attempt === 'no indents' && !items.some((it) => lead(it) !== '')) continue
     const flatten = !['gaps', 'map label', 'blank lines'].includes(attempt)
     const blankAroundChanged = attempt !== 'gaps' && attempt !== 'map label'
+    let whole = true
     let out = first && items.length ? prefix.slice(0, prefix.length - indentAt(prefix, prefix.length).length) : prefix
     if (items.length && out && out !== '\ufeff' && !out.endsWith('\n')) out += eol // e.g. frontmatter-only files
     if (items.length) out += lead(items[0])
@@ -182,7 +183,9 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       if (k > 0) {
         const prev = items[k - 1]
         const together = consecutive(prev, it)
-        const flat = flatten && lead(it) && !(together && prev.unchanged && it.unchanged) ? (it.asIs ? flattened(it, lead(it), eol) : it.base) : null
+        const moves = flatten && lead(it) !== '' && !(together && prev.unchanged && it.unchanged)
+        const flat = moves ? (it.asIs ? flattened(it, lead(it), eol) : it.base) : null
+        if (moves && flat === null && attempt !== 'end-list comment') whole = false // it keeps its indent: only a comment parts it from a list
         const indent = flat === null ? lead(it) : ''
         if (it.asIs || flat !== null) it.text = flat ?? it.base
         let gap = together && flat === null ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
@@ -199,7 +202,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       out += it.text
     })
     out += items.length ? (suffix || (doc.blocks.length ? '' : eol)) : suffix
-    if (!opts.forceVerifyFailure && verify(out, items)) return { text: out, changed: out !== doc.text, changedBlocks }
+    if (whole && !opts.forceVerifyFailure && verify(out, items)) return { text: out, changed: out !== doc.text, changedBlocks }
   }
   throw new VerifyError()
 }
@@ -364,20 +367,26 @@ function outdent(text: string, indent: string): string {
   return text.split('\n').map((l, k) => (k > 0 ? l.slice(own(l)) : l)).join('\n')
 }
 
-/** What a list reads as, or null when `text` isn't one list. */
-function readList(text: string): { list: List; content: string } | null {
+/** What one block reads as on its own, or null when `text` isn't one block. */
+function readBlock(text: string): { node: Doc['blocks'][number]['node']; content: string } | null {
   const doc = parse(text)
-  const list = doc.blocks.length === 1 ? doc.blocks[0].node : null
-  return list?.type === 'list' ? { list, content: JSON.stringify(comparable(blockToPM(list, doc.text))) } : null
+  if (doc.blocks.length !== 1) return null
+  const { node } = doc.blocks[0]
+  return { node, content: JSON.stringify(comparable(blockToPM(node, doc.text))) }
 }
 
-/** An item's source bytes without the block's indent. A list whose lines have less indent than its first one (or a tab)
- *  can lose or gain a level that way: it is rendered instead (bug_d67). */
-function flattened(it: Item, indent: string, eol: string): string {
+/** An item's source bytes without the block's indent. A block whose lines have less indent than its first one (or a tab)
+ *  can read differently then, as a list item that moves to another level: it is rendered instead (bug_d67). Null when
+ *  that isn't possible (a read-only list). */
+function flattened(it: Item, indent: string, eol: string): string | null {
   const flat = outdent(it.base, indent)
-  if (!/List$/.test(it.node.type.name)) return flat
-  const before = readList(indent + it.base)
-  return before && readList(flat)?.content === before.content ? flat : fit(renderBlock(pmToBlock(it.node.toJSON()), it.base), eol)
+  const raw = it.node.type.name === 'rawBlock'
+  if (raw && listMarker(it.base) === null) return flat
+  const before = readBlock(indent + it.base)
+  if (!before || readBlock(flat)?.content === before.content) return flat
+  if (raw) return null
+  const written = fit(renderBlock(pmToBlock(it.node.toJSON()), it.base), eol)
+  return readBlock(written)?.content.normalize('NFC') === before.content.normalize('NFC') ? written : null // a rendered block is written in NFC
 }
 
 function indentContinuation(md: string, indent: string): string {
@@ -815,9 +824,10 @@ function labelSourcePatch(original: PMNode, node: PMNode, raw: string): string |
  * too. Null when the result would read differently.
  */
 function remarked(text: string, lead: string, marker: string): string | null {
-  const before = readList(lead + text)
+  const before = readBlock(lead + text)
   const old = listMarker(text)
-  if (!before || !old) return null
+  if (before?.node.type !== 'list' || !old) return null
+  const list = before.node
   for (const deep of [true, false]) {
     let out = text
     const mark = (list: List) => {
@@ -828,8 +838,8 @@ function remarked(text: string, lead: string, marker: string): string | null {
         if (deep) for (const c of item.children) if (c.type === 'list') mark(c)
       }
     }
-    mark(before.list)
-    if (listMarker(out) === marker && readList(lead + out)?.content === before.content) return out
+    mark(list)
+    if (listMarker(out) === marker && readBlock(lead + out)?.content === before.content) return out
   }
   return null
 }
@@ -849,11 +859,10 @@ function separateLists(items: Item[], eol: string, lead: (it: Item) => string, a
     if (a.node.type.name !== b.node.type.name || markerOf(a) === null || markerOf(a) !== markerOf(b) || apart(a, b)) continue
     // Prefer re-marking a block the user changed; otherwise the one that lost its original neighbours (the moved
     // one), so blocks away from the edit keep their bytes.
+    // A list behind a hidden separator counts as staying there: another marker would make the separator show.
     const kept = (i: number) => {
-      const x = items[i].src
-      if (x === null) return 0
-      const [before, after] = [items[i - 1], items[i + 1]]
-      return (before && (before.src === x - 1 || apart(before, items[i])) ? 1 : 0) + (after && (after.src === x + 1 || apart(items[i], after)) ? 1 : 0)
+      const near = (a: Item | undefined, b: Item | undefined) => (!a || !b || a.src === null || b.src === null ? 0 : apart(a, b) ? 3 : b.src === a.src + 1 ? 1 : 0)
+      return near(items[i - 1], items[i]) + near(items[i], items[i + 1])
     }
     let victimIndex = !b.unchanged ? k : !a.unchanged ? k - 1 : kept(k - 1) <= kept(k) ? k - 1 : k
     // FR-FMT-07 AC-15: a list holding an embed line keeps its marker (its embed line keeps its bytes); the other list
@@ -896,7 +905,7 @@ function verify(out: string, items: Item[]): boolean {
   const blocks = withoutSeparators(after.blocks, items.map((i) => i.text))
   if (blocks.length !== items.length) return false
   return items.every((it, k) => {
-    if (it.unchanged && (blocks[k].raw !== it.text || it.text === it.srcRaw)) return blocks[k].raw === it.text
+    if (it.unchanged) return blocks[k].raw === it.text
     if (it.node.type.name === 'rawBlock') return true
     try {
       const reread = it.node.type.schema.nodeFromJSON(blockToPM(blocks[k].node, after.text))
