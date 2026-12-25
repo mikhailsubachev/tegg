@@ -279,8 +279,11 @@ export async function startSyncPhone(page: Page, o: PhoneOptions & { sync?: Sync
 
 // ------------------------------------------------------------------------------------------------ lookups
 
-/** §12.5: the status line. */
+/** §12.5: the status line (a `div`; a note's `Syncing` is a `span`, `syncMark`). */
 export const statusLine = (page: Page) => page.locator('div[role="status"][aria-live="polite"][aria-label="Sync progress"]');
+/** §12.5: a note's `Syncing` (`SyncMark`, D-3592) in the title line of `scope` (the page or one tab panel). Its name and
+ *  text aren't part of the lookup, so it also finds it under the pseudo-locale. */
+export const syncMark = (scope: Page | Locator) => scope.locator('[data-title-line] span.sync-mark[role="status"]');
 export const byCommand = (scope: Page | Locator, id: string) => scope.locator(`[data-command="${id}"]`);
 export async function needCommand(scope: Page | Locator, id: string, what = id): Promise<Locator> {
   return must(byCommand(scope, id).first(), `${what} (data-command="${id}")`);
@@ -292,7 +295,7 @@ export const T = {
   title: 'Sync', setup: 'Sync a vault from Google Drive', signIn: 'Sign in to Google', chooseFolder: "Choose the vault's folder on Google Drive", teggVault: 'Tegg vault',
   useFolder: 'Use this folder', vaultName: 'Vault name', start: 'Sync',
   firstRun: (n: number) => `${n} files will be downloaded. Attachments download when a note that shows them opens.`,
-  upToDate: 'Up to date', syncing: (n: number) => (n === 1 ? 'Syncing 1 file…' : `Syncing ${n} files…`), offline: 'Offline',
+  upToDate: 'Up to date', syncing: (n: number) => (n === 1 ? 'Syncing 1 file…' : `Syncing ${n} files…`), short: 'Syncing', offline: 'Offline',
   offlineText: 'Changes stay on this phone until Tegg can reach Google Drive.', retrying: 'Google Drive is busy. Tegg will try again.', paused: 'Automatic sync is off',
   signInAgain: 'Sign in to Google again', folderGone: "The vault's Drive folder can't be found", full: 'Google Drive is full',
   fullText: 'Changes stay on this phone until there is space on Google Drive.', signedOut: 'Signed out',

@@ -1,6 +1,6 @@
 // Slice AND-4, L5p (projects `phone-webkit`, `phone-chromium`): docs/acceptance/android-sync.md, on AND-4's surfaces
-// (`settings/sync` in the RA24 statuses, `settings/sync/skipped`, the `sync/setup` steps, the status line, the
-// attachment placeholder, `conflicts` with every RA25 kind):
+// (`settings/sync` in the RA24 statuses, `settings/sync/skipped`, the `sync/setup` steps, the status line, a note's
+// `Syncing` (D-3592), the attachment placeholder, `conflicts` with every RA25 kind):
 // - FR-UX-03 AC-63 (every control carries a registered RA26 `data-command`; running it by id has the tap's effect;
 //   folder rows are exempt);
 // - FR-UX-08 AC-32 (L5p: the polite status, the named switches with `aria-checked`, the placeholder figure, level-1
@@ -20,7 +20,7 @@ import {
   controls, menuEntry, eventually, flat, goNote, h1Is, main, mainName, must, needBody, phonePage, runById, seen, setCaret, sleep, ui, unwrappedTexts,
   type PhoneOptions,
 } from './phone-helpers';
-import { needCommand, P, startSyncPhone, statusLine, switchNamed, syncFake, syncVault, T, type SyncFake } from './phone-sync';
+import { needCommand, P, startSyncPhone, statusLine, switchNamed, syncMark, syncFake, syncVault, T, type SyncFake } from './phone-sync';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
@@ -38,6 +38,10 @@ const mediaVault = () => syncVault((files, bin) => {
   files[COPY] = files[P.vylet];
   files['.tegg/conflicts/2026-10-14 12-00/pinned.yml'] = files[P.pins];
 });
+
+/** §12.5's status line and a note's `Syncing`, without their (translated) names. */
+const LINE = 'div[role="status"][data-command="sync.open"]';
+const MARK = '[data-title-line] span.sync-mark[role="status"]';
 
 /** AND-4's surfaces, each in a fresh page. */
 async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Promise<void>, o: Opts = {}, more: { deletionsHeld?: boolean } = {}) {
@@ -73,8 +77,13 @@ async function eachSurface(browser: Browser, fn: (page: Page, how: string) => Pr
     await page.locator('[data-command="sync.useFolder"]').first().click().catch(() => undefined);
     await sleep(300);
   });
-  // D-2785: mapa.png's fetch is held from the first load, so the placeholder stays.
-  await open('the status line and the placeholder', { vault: mediaVault(), route: `note/${P.vylet}`, sync: syncFake({ status: 'syncing', remaining: 12, remoteOnly: [{ path: P.png, size: 41_000 }], holdFetch: [P.png] }) }, ['[data-command="sync.open"]', 'figure[aria-label*="mapa.png"]']); // D-2788: the label is translated under the pseudo-locale
+  // D-2785: mapa.png's fetch is held from the first load, so the placeholder stays. D-2788: the labels are translated under
+  // the pseudo-locale, so the lookups don't use them. D-3592, D-3593: the line shows for the lasting statuses, and a note's
+  // `Syncing` while files move.
+  const media = { vault: mediaVault(), route: `note/${P.vylet}` };
+  const held = { remoteOnly: [{ path: P.png, size: 41_000 }], holdFetch: [P.png] };
+  await open('the status line and the placeholder', { ...media, sync: syncFake({ status: 'needsSignIn', ...held }) }, [LINE, 'figure[aria-label*="mapa.png"]']);
+  await open("a note's Syncing and the placeholder", { ...media, sync: syncFake({ status: 'syncing', remaining: 12, ...held }) }, [MARK, 'figure[aria-label*="mapa.png"]']);
   await open('conflicts', { vault: mediaVault(), route: 'conflicts', sync: syncFake({ conflicts: CONFLICTS }) }, ['[data-command^="phone.conflict.keepFile:"]']);
 }
 
@@ -88,8 +97,11 @@ test('fr_ux_03_ac63_sync_controls_are_commands', async ({ browser }) => {
     const ctl = (await controls(page, main(page))).filter((c) => !c.inert && !c.text && !c.row && !((c.role === 'link' || c.role === 'checkbox') && c.exempt) && ['button', 'link', 'tab', 'menuitem', 'checkbox', 'radio', 'switch'].includes(c.role));
     const missing = ctl.filter((c) => !c.command || (!registered.has(c.command) && !registered.has(c.command.split(':')[0]))).map((c) => `${c.role} "${c.name.slice(0, 30)}" → ${c.command ?? '(none)'}`);
     assert.deepEqual(missing, [], `${how}: every control carries a registered data-command`);
-    const line = statusLine(page);
-    if (await seen(line, 200)) assert.equal(await line.first().getAttribute('data-command'), 'sync.open', `${how}: the status line is sync.open`);
+    for (const [what, loc] of [['the status line', statusLine(page)], ["the note's Syncing", syncMark(page)]] as const) {
+      if (!(await seen(loc, 200))) continue;
+      assert.equal(await loc.first().getAttribute('data-command'), 'sync.open', `${how}: ${what} is sync.open`);
+      assert.ok(registered.has('sync.open'), `${how}: sync.open is registered`);
+    }
   });
   // running by id has the tap's effect
   type Effect = { route: string | null; dialogs: string[]; ipc: string[] };
@@ -115,6 +127,21 @@ test('fr_ux_03_ac63_sync_controls_are_commands', async ({ browser }) => {
     await runPage.close();
     assert.deepEqual(byRun, byTap, `${id}: running it by id has the tap's effect`);
   }
+  // sync.open: from the status line and from a note's `Syncing`
+  for (const [what, sync, control] of [['the status line', { status: 'needsSignIn' }, LINE], ["the note's Syncing", { status: 'syncing', remaining: 12 }, MARK]] as const) {
+    const got: Effect[] = [];
+    for (const how of ['tap', 'run'] as const) {
+      const p = await phonePage(browser);
+      const c = await startSyncPhone(p, { route: `note/${P.vylet}`, sync: syncFake(sync) });
+      const el = await must(p.locator(control).first(), `${what} on Výlet`);
+      const n = (await c.calls()).length;
+      if (how === 'tap') await el.click(); else assert.equal(await runById(p, 'sync.open'), 'ok', `${what}: __TEGG_TEST__.run("sync.open") runs`);
+      assert.ok(await h1Is(p, T.title), `${what}, ${how}: settings/sync opens`);
+      got.push(await effect(p, c, n));
+      await p.close();
+    }
+    assert.deepEqual(got[1], got[0], `${what}: running sync.open has the tap's effect`);
+  }
 });
 
 // ------------------------------------------------------------------------------------------------ FR-UX-08 AC-32 (L5p)
@@ -126,14 +153,21 @@ test('fr_ux_08_ac32_talkback_and_sync', async ({ page, browser }) => {
     assert.equal(await s.getAttribute('aria-checked'), checked, `${name}: aria-checked ${checked}`);
   }
   await must(main(page).getByRole('button', { name: T.now }), `the button "${T.now}"`);
-  await core.set({ status: 'syncing', remaining: 5 });
-  const line = await must(page.getByRole('status', { name: 'Sync progress' }), 'the status "Sync progress"');
-  assert.equal(await line.getAttribute('aria-live'), 'polite', 'polite');
-  assert.equal(flat(await line.innerText()), T.syncing(5), 'the status carries its text');
+  await core.set({ status: 'driveFull' });
+  const line = await must(page.getByRole('status', { name: 'Sync progress' }), 'the status line, a status "Sync progress"');
+  assert.equal(await line.getAttribute('aria-live'), 'polite', 'the status line: polite');
+  assert.equal(flat(await line.innerText()), T.full, 'the status line carries its text');
   const media = await phonePage(browser);
   await startSyncPhone(media, { vault: syncVault((_f, bin) => { delete bin[P.png]; }), route: `note/${P.vylet}`, sync: syncFake({ remoteOnly: [{ path: P.png, size: 41_000 }], holdFetch: [P.png] }) });
   await must(media.getByRole('figure', { name: 'mapa.png, not downloaded' }), 'the figure "mapa.png, not downloaded"', 5000);
   await media.close();
+  const note = await phonePage(browser);
+  await startSyncPhone(note, { route: `note/${P.vylet}`, sync: syncFake({ status: 'syncing', remaining: 5 }) });
+  const mark = await must(note.getByRole('status', { name: 'Sync progress', exact: true }), 'the note\'s Syncing, a status "Sync progress"', 5000);
+  assert.equal(await mark.getAttribute('aria-live'), 'polite', "the note's Syncing: polite");
+  assert.equal(flat(await mark.innerText()), T.short, "the note's Syncing carries its text");
+  assert.equal(await note.getByRole('status', { name: 'Sync progress', exact: true }).count(), 1, 'one status "Sync progress" on the page');
+  await note.close();
   const setup = await phonePage(browser);
   await startSyncPhone(setup, { route: 'sync/setup', sync: syncFake({ account: null, status: 'signedOut', signedIn: false }) });
   await must(setup.getByRole('heading', { level: 1, name: T.signIn }), `the setup step's level-1 heading "${T.signIn}"`, 5000);
@@ -160,7 +194,7 @@ test('fr_ux_05_ac32_contrast_on_sync_surfaces', async ({ browser }) => {
 test('nfr_oth_02_ac30_strings_of_and4', async ({ browser }) => {
   test.setTimeout(600_000);
   await eachSurface(browser, async (page, how) => {
-    for (const [what, loc] of [['the app bar', page.getByRole('banner')], ['main', main(page)], ['the status line', statusLine(page)], ['a dialog', page.getByRole('dialog')]] as const) {
+    for (const [what, loc] of [['the app bar', page.getByRole('banner')], ['main', main(page)], ['the status line', page.locator(LINE)], ["the note's Syncing", page.locator(MARK)], ['a dialog', page.getByRole('dialog')]] as const) {
       if (!(await seen(loc, 100))) continue;
       assert.deepEqual(await unwrappedTexts(loc), [], `${how}, ${what}: every visible text is inside ⟦ ⟧ (user content aside)`);
     }

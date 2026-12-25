@@ -59,7 +59,7 @@ vault's own name rule (§5.9).
 | `app/ui/src/phone/sync.ts` | pure functions: `statusView`, `phoneConflictRows`, `attachmentLabel`, `formatSize` (§12.1) |
 | `app/ui/src/phone/SyncSettings.tsx` | `settings/sync`, `settings/sync/skipped` (§12.3) |
 | `app/ui/src/phone/SyncSetup.tsx` | `sync/setup` (§12.4) |
-| `app/ui/src/phone/SyncStatusLine.tsx` | the status line (§12.5) |
+| `app/ui/src/phone/SyncStatusLine.tsx`, `SyncMark.tsx` | the status line; a note's `Syncing` (§12.5) |
 | `app/ui/src/phone/AttachmentPlaceholder.tsx` | the not-downloaded figure (§12.6) |
 | `app/ui/src/phone/ConflictResolve.tsx`, `MergeBanner.tsx`, `PhoneSettings.tsx`, `Drawer.tsx`, `chooser.ts`, `routes.ts`, `commands.ts` | §12.2, §12.7, §12.8 |
 | `app/ui/src/i18n/catalog.ts` | RA27's keys and §12.9's |
@@ -920,7 +920,9 @@ plugin bridge doesn't log invoke payloads in a release build (NFR-SEC-01 AC-8).
 
 - `statusView(s: SyncStateDto): { title: string; text: string | null; line: string | null; action: 'signIn' | null }`:
   RA24's card title, its extra text (`sync.offlineText`, `sync.fullText`), the status line's text or `null` (only
-  `syncing` with `remaining > 0`, `needsSignIn`, `folderGone`, `driveFull`), and the card's button.
+  `needsSignIn`, `folderGone`, `driveFull`, `deletionsHeld`; D-3593), and the card's button.
+- `filesMoving(s: Pick<SyncStateDto, 'route' | 'status' | 'remaining'> | null): boolean` (D-3592): the built-in route,
+  `syncing` and `remaining > 0`; §12.5's `Syncing` shows exactly then.
 - `phoneConflictRows(index: Conflict[], sync: SyncConflictDto[]): ConflictRow[]` (a row is identified by its paths,
   which the tests compare; D-2762): the engine's rows first, in `foundAt`
   order; then the index's pairs, without any whose files are all in one engine row (a conflict copy keeps the `id`, so
@@ -956,11 +958,19 @@ disabled off a vault, with `chooser.android.notAVault`'s text there), `sync.vaul
 `Syncing {count} files…` until `sync_pair` returns. The chooser (AND-1 §9.3) and the permission screen gain `Sync a vault
 from Google Drive` (`sync.setup`).
 
-### 12.5 The status line (FR-UX-07 AC-19, board Y3, D-2725)
+### 12.5 The status line and a note's `Syncing` (FR-UX-07 AC-19, AC-20, board Y3, D-2725, D-3592, D-3593)
 
 `div[role="status"][aria-live="polite"][aria-label="Sync progress"]` directly below the app bar (below the indexing line
-when both show), with `statusView(s).line`; `data-command="sync.open"` opens `settings/sync`. It hides within 1 s of the
-run's end; it never blocks input. No icon in the app bar.
+when both show), with `statusView(s).line`; `data-command="sync.open"` opens `settings/sync`. It never blocks input. No
+icon in the app bar. It isn't rendered while files move (D-3593).
+
+`SyncMark` (`app/ui/src/phone/SyncMark.tsx`, D-3592): `span.sync-mark[role="status"][aria-live="polite"]
+[aria-label="Sync progress"][data-command="sync.open"][tabindex="0"]` with the `refresh` icon (16 px, `aria-hidden`) and
+the text `sync.short` (`Syncing`), in the Note tab's title line (`[data-title-line]`, android-note-tabs RA32) beside
+`.save-state`, on no other tab; rendered only on Android while `filesMoving(state)`. In a `.phone-type-row-review` line it
+stands right after `.save-state`; in a Note tab line without `Review` right before it, so `Save state` keeps its place at the end.
+The line's height doesn't change (hit area 48 × 48 px inside the 48 px line); the type chip gives way when the line is
+full. A tap, Enter or Space runs `sync.open`. The icon turns, and stands still under `prefers-reduced-motion: reduce`.
 
 ### 12.6 The attachment placeholder (FR-ATT-01 AC-18, FR-VLT-03 AC-7)
 

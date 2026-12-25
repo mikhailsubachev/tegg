@@ -5,7 +5,7 @@
 import { noteScroller } from '../phone/scroller';
 import { listen } from '@tauri-apps/api/event';
 import { MediaObjectView } from '../media/MediaObjectView';
-import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type Ref } from 'react';
+import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from 'react';
 import { EmbedStore, setScrollRestoring } from '../embeds/store';
 import { Embed } from '../embeds/Embed';
 import { restampDraft } from '../daily/stamp';
@@ -197,10 +197,12 @@ function stamp(): string {
   return `${t.slice(0, 10)} ${t.slice(11, 13)}-${t.slice(14, 16)}`;
 }
 
-export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onDraftType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
+export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr, selectEmbedOf, onOpenSource, restoreScroll, restoreCaret, types, heading, onType, onDraftType, onMeta, onOpen, onTag, onRenamed, toggleSource, focusMode, onTogglePanel, onFocus, onRestored, knownId, onId, created, otherOpen = false, onToggleOther, onTypeSaved, onWritten, daily, onDaily, draft, widths, defaultWidth = 'normal', onWidth, onRekeyWidth }: {
   /** Slice AND-6 (android-note-tabs §4, §5): the phone's note tabs (App's part); absent on the desktop. */
   phoneTabs?: PhoneTabsHost;
   apiRef?: Ref<NotePageApi>;
+  /** Android (D-3592): `Syncing`, drawn beside `Save state` in the Note tab's title line. */
+  syncMark?: ReactNode;
   path: string;
   fragment?: string;
   /** ms4-links §5.4: the caret at the link starting there (a backlinks excerpt, FR-LNK-01 AC-6). */
@@ -1796,7 +1798,10 @@ export function NotePage({ phoneTabs, apiRef, path, fragment, at, attr, selectEm
                     <Icon name={typeIconName(chipKey, chipType?.icon)} size={13} />
                     <span data-user-content>{typeName}</span>
                   </a>
+                  {/* D-3592: after Save state, or before it where it ends the line, so Save state keeps its place. */}
+                  {!onTop && syncMark}
                   {saveStatus}
+                  {onTop && syncMark}
                   {onTop && (
                     <ReviewCheck reviewed={reviewed} onToggle={(r) => setReviewedRef.current(r)}
                       commands={daily ? ['daily.markReviewed', 'daily.markUnreviewed'] : ['note.markReviewed', 'note.markUnreviewed']} />

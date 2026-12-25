@@ -1,6 +1,6 @@
 // Slice AND-4, L1 and L0 (Vitest, Node): docs/acceptance/android-sync.md, through docs/contracts/android-sync.md §12:
 // - RA24 / FR-UX-07 AC-19 (L1 part): `statusView` (§12.1) gives each status's card title, extra text, status line and
-//   button;
+//   button (no line while files move, D-3593); AC-20 (L1 part): `filesMoving` says when a note shows `Syncing` (D-3592);
 // - FR-SYN-04 AC-17 (L1 part): `phoneConflictRows` lists the engine's rows first in `foundAt` order, then the index's
 //   pairs without the ones an engine row already covers; the count is the list's;
 // - FR-ATT-01 AC-18, FR-VLT-03 AC-7 (L1 parts): `attachmentLabel` and `formatSize` (base 1,000);
@@ -38,8 +38,8 @@ test('fr_ux_07_ac19_status_view', async () => {
   assert.ok(m && typeof m.statusView === 'function', 'app/ui/src/phone/sync.ts exports statusView (contract §12.1)');
   const want: [string, number, { title: string; text: string | null; line: string | null; action: 'signIn' | null }][] = [
     ['upToDate', 0, { title: 'Up to date', text: null, line: null, action: null }],
-    ['syncing', 12, { title: 'Syncing 12 files…', text: null, line: 'Syncing 12 files…', action: null }],
-    ['syncing', 1, { title: 'Syncing 1 file…', text: null, line: 'Syncing 1 file…', action: null }],
+    ['syncing', 12, { title: 'Syncing 12 files…', text: null, line: null, action: null }],
+    ['syncing', 1, { title: 'Syncing 1 file…', text: null, line: null, action: null }],
     ['offline', 0, { title: 'Offline', text: 'Changes stay on this phone until Tegg can reach Google Drive.', line: null, action: null }],
     ['retrying', 0, { title: 'Google Drive is busy. Tegg will try again.', text: null, line: null, action: null }],
     ['paused', 0, { title: 'Automatic sync is off', text: null, line: null, action: null }],
@@ -50,6 +50,19 @@ test('fr_ux_07_ac19_status_view', async () => {
   ];
   for (const [status, remaining, v] of want) {
     assert.deepEqual(m!.statusView({ ...STATE, status, remaining }), v, `statusView(${status}, remaining ${remaining})`);
+  }
+});
+
+test('fr_ux_07_ac20_files_moving', async () => {
+  const m = await load('../ui/src/phone/sync.ts');
+  assert.equal(typeof m?.filesMoving, 'function', 'app/ui/src/phone/sync.ts exports filesMoving (contract §12.1)');
+  assert.equal(m!.filesMoving(null), false, 'no sync state yet');
+  assert.equal(m!.filesMoving({ route: 'builtIn', status: 'syncing', remaining: 12 }), true, 'syncing, 12 files left');
+  assert.equal(m!.filesMoving({ route: 'builtIn', status: 'syncing', remaining: 1 }), true, 'syncing, 1 file left');
+  assert.equal(m!.filesMoving({ route: 'builtIn', status: 'syncing', remaining: 0 }), false, 'a run that moves nothing');
+  assert.equal(m!.filesMoving({ route: 'shared', status: 'syncing', remaining: 12 }), false, 'a shared-storage vault');
+  for (const status of ['upToDate', 'offline', 'retrying', 'paused', 'needsSignIn', 'folderGone', 'driveFull', 'signedOut', 'deletionsHeld']) {
+    assert.equal(m!.filesMoving({ route: 'builtIn', status, remaining: 4 }), false, `${status} with files left`);
   }
 });
 
@@ -131,7 +144,7 @@ const RA27: Record<string, string> = {
   'sync.title': 'Sync', 'sync.setup': 'Sync a vault from Google Drive', 'sync.signIn': 'Sign in to Google', 'sync.chooseFolder': "Choose the vault's folder on Google Drive",
   'sync.teggVault': 'Tegg vault', 'sync.useFolder': 'Use this folder', 'sync.vaultName': 'Vault name', 'sync.start': 'Sync',
   'sync.firstRun': '5 files will be downloaded. Attachments download when a note that shows them opens.',
-  'sync.upToDate': 'Up to date', 'sync.syncing': 'Syncing 5 files…', 'sync.offline': 'Offline', 'sync.offlineText': 'Changes stay on this phone until Tegg can reach Google Drive.',
+  'sync.upToDate': 'Up to date', 'sync.syncing': 'Syncing 5 files…', 'sync.short': 'Syncing', 'sync.offline': 'Offline', 'sync.offlineText': 'Changes stay on this phone until Tegg can reach Google Drive.',
   'sync.retrying': 'Google Drive is busy. Tegg will try again.', 'sync.paused': 'Automatic sync is off', 'sync.signInAgain': 'Sign in to Google again',
   'sync.folderGone': "The vault's Drive folder can't be found", 'sync.full': 'Google Drive is full', 'sync.fullText': 'Changes stay on this phone until there is space on Google Drive.',
   'sync.signedOut': 'Signed out', 'sync.last': 'Last synced at 11:58', 'sync.files': '5 files', 'sync.notDownloaded': '5 attachments not downloaded',
@@ -190,7 +203,7 @@ test('nfr_oth_02_ac30_strings_of_and4', async () => {
   cat!.setCatalog(en, 'en');
   assert.deepEqual(forms, PLURALS.map((k) => [`${k} 1 jeden`, `${k} 3 několik`, `${k} 5 mnoho`]), 'the Czech test catalog picks three forms for 1, 3 and 5');
   // L0: no UI literal in AND-4's components (§1)
-  const comps = ['SyncSettings.tsx', 'SyncSetup.tsx', 'SyncStatusLine.tsx', 'AttachmentPlaceholder.tsx'].map((f) => join(SRC, 'phone', f));
+  const comps = ['SyncSettings.tsx', 'SyncSetup.tsx', 'SyncStatusLine.tsx', 'SyncMark.tsx', 'AttachmentPlaceholder.tsx'].map((f) => join(SRC, 'phone', f));
   assert.deepEqual(comps.filter((f) => !existsSync(f)).map((f) => f.slice(SRC.length + 1)), [], 'AND-4\'s components exist (contract §1)');
   const found = comps.flatMap((f) => literals(f.slice(SRC.length + 1), readFileSync(f, 'utf8')));
   assert.deepEqual(found, [], 'no UI string literal in AND-4\'s components (NFR-OTH-02 AC-1\'s rule)');

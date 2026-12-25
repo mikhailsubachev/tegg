@@ -1677,6 +1677,16 @@ html[data-layout="phone"] [data-title-line] .save-state { flex: none; margin-lef
 html[data-layout="phone"] .phone-type-row-review { justify-content: flex-start; }
 html[data-layout="phone"] .phone-type-row-review .type-chip { flex-shrink: 1; min-width: 48px; }
 html[data-layout="phone"] .phone-type-row-review .save-state { margin-left: 0; }
+/* D-3592 (FR-UX-07 AC-20): `Syncing` beside Save state while files move. It fits the 48 px line, so nothing moves. */
+html[data-layout="phone"] [data-title-line] .sync-mark {
+  flex: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 48px; height: 48px;
+  box-sizing: border-box; margin-left: auto; font-size: 13px; color: var(--muted); white-space: nowrap;
+}
+html[data-layout="phone"] [data-title-line] .sync-mark + .save-state,
+html[data-layout="phone"] .phone-type-row-review .sync-mark { margin-left: 0; }
+.sync-mark .icon { animation: sync-turn 1.6s linear infinite; }
+@keyframes sync-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .sync-mark .icon { animation: none; } }
 html[data-layout="phone"] .phone-type-row-review .review-check {
   position: relative; z-index: 0; flex: none; margin-left: auto; height: 48px; min-width: 48px; box-sizing: border-box;
   border-color: transparent; background: none; font-size: 13px; white-space: nowrap;
