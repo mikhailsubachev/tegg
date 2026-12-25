@@ -159,9 +159,11 @@ Canvases: **full** 900 × 640, **panel** 288 × 640, **phone** 412 × 760 and 36
 
   So up to 14 drawn nodes the ring's order is R121's when no link crosses, else the order found with the fewest crossings, in
   local graphs and in the vault graph (D-3444). Where links still cross in that order, a ring note under a link between two
-  others lies inside the ring, below that link (D-3590); a ring without crossing links is R257's.
+  others lies inside the ring, below that link (D-3590). Where a few crossings are left, in the side panel's widths too, a
+  larger and taller ring is taken if the search finds a picture without crossings on it (D-3591); on a narrow panel some
+  crossings stay with long names. A ring without crossing links is R257's.
   *(L1)* Test: `fr_grp_01_ac104_crossings_of_the_owners_two_notes`; regressions `bug_gx_fr_grp_01_…`
-  (D-3589) and `bug_gy_fr_grp_01_…` (D-3590)
+  (D-3589) and `bug_gy_fr_grp_01_…` (D-3590, D-3591)
 
 ### FR-GRP-04 The vault graph (adds to AC-1…AC-12)
 
