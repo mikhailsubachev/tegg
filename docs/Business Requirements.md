@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.550, for review                                            |
+| **Document status** | Draft v1.551, for review                                            |
 | **Date**            | 2026-12-25                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -66,6 +66,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.548  | 2026-12-24 | Owner request: the side panel finds the graph picture without crossings → D-3591 |
 | v1.549  | 2026-12-25 | Owner request: the places that still named an Obsidian form as the written one name the standard Markdown form, as D-3101…D-3108, D-3112 and D-3113 decided: FR-FMT-03…05, FR-MMP-01, NFR-POR-01, FR-TYP-08, FR-EDT-02, FR-DLY-08, FR-LNK-14, FR-ATT-07, FR-IMP-02, -10, -14, R-08, the glossary's *Link*, the example in §5.2 and the mindmap block in §11. No new decisions |
 | v1.550  | 2026-12-25 | Owner feedback on the phone (0.23.0): the sync state beside `Save state`, no line that moves the page while files move → D-3592, D-3593 |
+| v1.551  | 2026-12-25 | Owner request: a graph stays on screen while it updates → D-3594 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -475,6 +476,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3591 | In the side panel too, a ring of up to 14 notes is drawn without crossings where the search finds such a picture (owner, 2026-12-24, on the suggestion to let the ring get taller there: "yes, fix the side panel first"; on the two limits named here, 5 times as tall as wide and the crossings that stay, 2026-12-25: "yes merge") | Where D-3590's search leaves a few crossings (fewer than about 8) though the graph can be drawn without any, larger rings are tried as well: up to 2.4 times the ring's radii, and on a narrow canvas up to 5 times as tall as wide (the usual ring gets taller than that there). Such a ring is taken only when no link crosses and none runs over a note in it; else D-3590's picture stays. With long names some crossings stay on a narrow panel: the owner's pattern with 64 sets of names keeps one in 57, 48 and 32 of them in the usual 288 px panel (640, 800 and 950 px of height; 62 to 63 before) and in none from 348 px on. Amends D-3590 |
 | D-3592 | Syncing in a note's title line on the phone (owner, 2026-12-25: "note syncing text must be inline with a saved checkmark so it's not moving the note", "some smaller icon with a short text"; chosen from three mockups; replaces D-2725 for moving files) | While files move, a small turning icon and `Syncing` stand beside `Save state` in the title line of a note's Note tab (on the other tabs that line holds the title, which could wrap and move the page); the checkmark stays, as it says that the note is saved on the phone. Where `Save state` ends the line (no `Review` button), they stand before it, so it doesn't shift. Nothing in the note moves when they come or go; only where the line is full does the type's name get shorter, with `Save state` moving along. A tap opens Settings › Sync, where the file count is. |
 | D-3593 | Syncing on the phone's other pages (owner, 2026-12-25; replaces D-2725 for moving files) | Nothing shows there while files move; Settings › Sync has the progress. The line below the app bar stays, on every page, only for the states that need the owner (sign in, folder gone, Drive full, deletions held). Still no sync icon in the app bar. |
+| D-3594 | A graph stays on screen while it updates (owner, 2026-12-25: "yes, keep the old graph on screen during updates"; amends D-912 and D-990) | When Tegg asks again by itself after a change in the vault, the graph on screen stays, and can be used, until the new answer is drawn, however long that takes and also while the index isn't ready. The loading state after 300 ms shows only when the graph on screen isn't the one asked for: on opening, and after another centre, depth or type filter. Holds for the side panel, the full view, the vault graph and the phone's graph pages (FR-GRP-01 AC-106). |
 
 ---
 

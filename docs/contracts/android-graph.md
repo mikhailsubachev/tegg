@@ -404,7 +404,7 @@ ignored, `NotReady` keeps the loading state until `index:progress` `done`, D-990
 | --- | --- |
 | No links | the canvas with the centre alone and `p.graph-state` `No links yet` (`graph.noLinks`); controls `aria-disabled` |
 | All hidden | `div.graph-state`: `graph.allHidden.types` and `button` `Show all types` (`data-command="phone.graph.showAllTypes"`), which writes `hiddenTypes` = the unknown keys only (as the desktop) |
-| Loading | after 300 ms without an answer: `div[role="status"]` `Building the graph…` (`graph.loading`) |
+| Loading | after 300 ms without an answer, not for a live update of the graph on screen (D-3594): `div[role="status"]` `Building the graph…` (`graph.loading`) |
 | Deleted | `div[role="status"].graph-deleted`: `This object was deleted` as text (the `h1` stays `Graph`), `graph.deleted.trash` / `graph.deleted.gone`, `button` `Back` (`graph.back`, `data-command="nav.back"`); depth, `Filters` and zoom `aria-disabled` |
 | Error | `p[role="alert"]` `Couldn't draw the graph. Try again.` (`graph.error`, D-2903) |
 
