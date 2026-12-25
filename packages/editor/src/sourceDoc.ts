@@ -156,6 +156,8 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
   // marker (D-67); 3. an `<!-- -->` line after a list that is newly followed by an indented block (D-67).
   // A block's indent stands before its range; it goes where the block goes, as its other lines have it too.
   const lead = (it: Item) => (it.src !== null ? indentAt(doc.text, doc.blocks[it.src].range[0]) : '')
+  /** Neighbours in the file too, also with a hidden separator between them. */
+  const consecutive = (a: Item, b: Item) => a.src !== null && b.src !== null && (b.src === a.src + 1 || (b.src === a.src + 2 && loaded.hidden.has(a.src + 1)))
   for (const attempt of ['gaps', 'map label', 'blank lines', 'no indents', 'list markers', 'end-list comment', 'divider style'] as const) {
     // A bold `Mindmap` that came to stand above a list (typed, or what was between them deleted) would read as a map.
     if (attempt === 'map label') {
@@ -163,7 +165,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       if (!like.length) continue
       for (const it of like) { it.base = it.text = it.text.replace(/\*\*/g, '__'); it.unchanged = false }
     }
-    if (attempt === 'list markers' && !separateLists(items, eol, lead)) continue
+    if (attempt === 'list markers' && !separateLists(items, eol, lead, (a, b) => consecutive(a, b) && b.src !== a.src! + 1)) continue
     // A new `---` can pair with an opening `---` the file had into frontmatter; write new dividers as `***`.
     if (attempt === 'divider style') {
       const hrs = items.filter((it) => !it.unchanged && it.node.type.name === 'horizontalRule')
@@ -179,16 +181,16 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     items.forEach((it, k) => {
       if (k > 0) {
         const prev = items[k - 1]
-        const consecutive = prev.src !== null && it.src !== null && (it.src === prev.src + 1 || (it.src === prev.src + 2 && loaded.hidden.has(prev.src + 1)))
-        const flat = flatten && lead(it) && !(consecutive && prev.unchanged && it.unchanged) ? (it.asIs ? outdent(it.base, lead(it)) : it.base) : null
+        const together = consecutive(prev, it)
+        const flat = flatten && lead(it) && !(together && prev.unchanged && it.unchanged) ? (it.asIs ? flattened(it, lead(it), eol) : it.base) : null
         const indent = flat === null ? lead(it) : ''
         if (it.asIs || flat !== null) it.text = flat ?? it.base
-        let gap = consecutive && flat === null ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
+        let gap = together && flat === null ? doc.text.slice(doc.blocks[prev.src!].range[1], doc.blocks[it.src!].range[0]) : eol + eol + indent
         if (blankAroundChanged && (!it.unchanged || !prev.unchanged) && !/\n[ \t]*\r?\n/.test(gap)) gap = eol + eol + indent
         const sameLists = prev.node.type.name === it.node.type.name && /List$/.test(it.node.type.name) && listMarker(prev.text) === listMarker(it.text)
         // Two indented code blocks in a row would also merge into one.
         const indentedPair = /^( {4}|\t)/.test(prev.text) && /^[ \t]/.test(it.text)
-        if (attempt === 'end-list comment' && !consecutive && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists || indent !== '')) || indentedPair)) {
+        if (attempt === 'end-list comment' && !together && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists || indent !== '')) || indentedPair)) {
           gap = eol + eol + END_LIST + eol + eol + indent
         }
         out += gap
@@ -360,6 +362,22 @@ function dedent(text: string, indent: string): string | null {
 function outdent(text: string, indent: string): string {
   const own = (l: string) => { let n = 0; while (n < indent.length && l[n] === indent[n]) n++; return n }
   return text.split('\n').map((l, k) => (k > 0 ? l.slice(own(l)) : l)).join('\n')
+}
+
+/** What a list reads as, or null when `text` isn't one list. */
+function readList(text: string): { list: List; content: string } | null {
+  const doc = parse(text)
+  const list = doc.blocks.length === 1 ? doc.blocks[0].node : null
+  return list?.type === 'list' ? { list, content: JSON.stringify(comparable(blockToPM(list, doc.text))) } : null
+}
+
+/** An item's source bytes without the block's indent. A list whose lines have less indent than its first one (or a tab)
+ *  can lose or gain a level that way: it is rendered instead (bug_d67). */
+function flattened(it: Item, indent: string, eol: string): string {
+  const flat = outdent(it.base, indent)
+  if (!/List$/.test(it.node.type.name)) return flat
+  const before = readList(indent + it.base)
+  return before && readList(flat)?.content === before.content ? flat : fit(renderBlock(pmToBlock(it.node.toJSON()), it.base), eol)
 }
 
 function indentContinuation(md: string, indent: string): string {
@@ -797,12 +815,7 @@ function labelSourcePatch(original: PMNode, node: PMNode, raw: string): string |
  * too. Null when the result would read differently.
  */
 function remarked(text: string, lead: string, marker: string): string | null {
-  const read = (t: string) => {
-    const doc = parse(lead + t)
-    const list = doc.blocks.length === 1 ? doc.blocks[0].node : null
-    return list?.type === 'list' ? { list, content: JSON.stringify(comparable(blockToPM(list, doc.text))) } : null
-  }
-  const before = read(text)
+  const before = readList(lead + text)
   const old = listMarker(text)
   if (!before || !old) return null
   for (const deep of [true, false]) {
@@ -816,13 +829,14 @@ function remarked(text: string, lead: string, marker: string): string | null {
       }
     }
     mark(before.list)
-    if (listMarker(out) === marker && read(out)?.content === before.content) return out
+    if (listMarker(out) === marker && readList(lead + out)?.content === before.content) return out
   }
   return null
 }
 
-/** Re-mark lists that would merge with an adjacent same-marker list. Returns true if any changed. */
-function separateLists(items: Item[], eol: string, lead: (it: Item) => string): boolean {
+/** Re-mark lists that would merge with an adjacent same-marker list. Returns true if any changed. `apart`: a hidden
+ *  separator already stands between the two (D-1020). */
+function separateLists(items: Item[], eol: string, lead: (it: Item) => string, apart: (a: Item, b: Item) => boolean): boolean {
   let changed = false
   const markerOf = (it: Item | undefined) => {
     if (!it || !['bulletList', 'orderedList'].includes(it.node.type.name)) return null
@@ -832,13 +846,14 @@ function separateLists(items: Item[], eol: string, lead: (it: Item) => string): 
   for (let k = 1; k < items.length; k++) {
     const a = items[k - 1]
     const b = items[k]
-    if (a.node.type.name !== b.node.type.name || markerOf(a) === null || markerOf(a) !== markerOf(b)) continue
+    if (a.node.type.name !== b.node.type.name || markerOf(a) === null || markerOf(a) !== markerOf(b) || apart(a, b)) continue
     // Prefer re-marking a block the user changed; otherwise the one that lost its original neighbours (the moved
     // one), so blocks away from the edit keep their bytes.
     const kept = (i: number) => {
       const x = items[i].src
       if (x === null) return 0
-      return (items[i - 1]?.src === x - 1 ? 1 : 0) + (items[i + 1]?.src === x + 1 ? 1 : 0)
+      const [before, after] = [items[i - 1], items[i + 1]]
+      return (before && (before.src === x - 1 || apart(before, items[i])) ? 1 : 0) + (after && (after.src === x + 1 || apart(items[i], after)) ? 1 : 0)
     }
     let victimIndex = !b.unchanged ? k : !a.unchanged ? k - 1 : kept(k - 1) <= kept(k) ? k - 1 : k
     // FR-FMT-07 AC-15: a list holding an embed line keeps its marker (its embed line keeps its bytes); the other list
@@ -881,7 +896,7 @@ function verify(out: string, items: Item[]): boolean {
   const blocks = withoutSeparators(after.blocks, items.map((i) => i.text))
   if (blocks.length !== items.length) return false
   return items.every((it, k) => {
-    if (it.unchanged) return blocks[k].raw === it.text
+    if (it.unchanged && (blocks[k].raw !== it.text || it.text === it.srcRaw)) return blocks[k].raw === it.text
     if (it.node.type.name === 'rawBlock') return true
     try {
       const reread = it.node.type.schema.nodeFromJSON(blockToPM(blocks[k].node, after.text))

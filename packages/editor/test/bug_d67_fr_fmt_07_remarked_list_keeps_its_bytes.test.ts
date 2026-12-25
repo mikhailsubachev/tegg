@@ -46,11 +46,62 @@ for (const [name, list, remarked] of CASES) {
 }
 
 test('bug_d67_fr_fmt_07_a_heading_right_above_the_list_stays_there', async () => {
-  const saved = await without('# Nadpis\n- jedna\n- dva\n\nOddělovač.\n\n- tři\n', 2)
-  assert.ok(saved.includes('# Nadpis\n- jedna\n- dva\n\n* tři\n') || saved.includes('# Nadpis\n* jedna\n* dva\n\n- tři\n'), `no blank line is added: ${JSON.stringify(saved)}`)
+  const saved = await without('# Nadpis\n- jedna\n- dva\n\nOddělovač.\n\n- tři\n\nKonec.\n', 2)
+  assert.ok(saved.includes('# Nadpis\n* jedna\n* dva\n\n- tři\n\nKonec.\n'), `no blank line is added: ${JSON.stringify(saved)}`)
 })
 
 test('bug_d67_fr_fmt_07_windows_line_ends_stay', async () => {
   const saved = await without('- a\r\n    - b\r\n\r\nX.\r\n\r\n- a\r\n    - b\r\n', 1)
   assert.ok(saved.includes('* a\r\n    * b\r\n\r\n- a\r\n    - b\r\n') || saved.includes('- a\r\n    - b\r\n\r\n* a\r\n    * b\r\n'), JSON.stringify(saved))
+})
+
+// An indented list that comes under another list loses its indent (it would read as part of the last item). Lines with
+// less indent than the first can't lose as much, so the list must still read as it is shown (QA review, 2026-12-25).
+const UNEVEN: [name: string, list: string][] = [
+  ['a_deeper_item', '  - a\n- b\n  - c'],
+  ['a_second_paragraph', '  - a\n- b\n\n  text'],
+  ['code_after_tabs', '  - a\n\n\t\tfoo'],
+  ['an_even_list', '  - a\n    - n\n  - b'],
+]
+/** The top-level lists with their nesting: [depth, text] of every text block. */
+const nesting = (ed: any) => { const out: unknown[] = []; ed.editor.state.doc.descendants((n: any, _p: number, _q: any) => { if (n.isTextblock) { let d = 0; ed.editor.state.doc.nodesBetween(_p, _p + 1, (m: any) => { if (m.type.name === 'listItem') d++ }); out.push([n.type.name, d, n.textContent]) } }); return out }
+for (const [name, list] of UNEVEN) for (const above of ['', '# H\n\n']) {
+  test(`bug_d67_fr_fmt_07_an_indented_list_keeps_its_levels_${name}${above ? '_under_a_heading' : ''}`, async () => {
+    const ed = await open(`${FRONT}${above}- x\n\nSep.\n\n${list}\n`)
+    removeBlock(ed, above ? 2 : 1)
+    const shown = nesting(ed)
+    const out = await ed.save()
+    assert.deepEqual(nesting(await open(out!)), shown, JSON.stringify(await body(out!)))
+  })
+}
+test('bug_d67_fr_fmt_07_an_indented_list_with_a_toggled_box_saves', async () => {
+  const ed = await open(`${FRONT}# H\n\n- x\n\nSep.\n\n  - [ ] a\n- [ ] b\n  - [ ] c\n`)
+  let at = -1
+  ed.view.state.doc.descendants((n: any, q: number) => { if (n.attrs.checked === false && at < 0) at = q })
+  ed.view.dispatch(ed.view.state.tr.setNodeAttribute(at, 'checked', true))
+  removeBlock(ed, 2)
+  const shown = nesting(ed)
+  const out = await ed.save()
+  assert.deepEqual(nesting(await open(out!)), shown, JSON.stringify(await body(out!)))
+  assert.match(out!, /\[x\] a/)
+})
+test('bug_d67_fr_fmt_07_three_lists_change_one_marker', async () => {
+  const saved = await without('- a\n\n* b\n    * c\n\nX.\n\n* d\n', 2)
+  assert.ok(['- a\n\n* b\n    * c\n\n- d\n', '- a\n\n+ b\n    + c\n\n* d\n'].includes(saved), JSON.stringify(saved))
+})
+test('bug_d67_fr_fmt_07_an_edited_list_keeps_its_other_items', async () => {
+  const ed = await open(`${FRONT}- a\n    - __b__\n- c\n\nX.\n\n- d\n`)
+  let end = -1
+  ed.view.state.doc.descendants((n: any, q: number) => { if (n.isText && n.text === 'c') end = q + 1 })
+  ed.view.dispatch(ed.view.state.tr.insertText('!', end))
+  removeBlock(ed, 1)
+  const saved = await body((await ed.save())!)
+  assert.equal(saved, '* a\n    * __b__\n* c!\n\n- d\n')
+})
+test('bug_d67_fr_fmt_07_an_item_that_would_become_a_divider_saves', async () => {
+  await without('- * *\n\nX.\n\n- a\n', 1)
+})
+test('bug_d67_fr_fmt_07_lists_kept_apart_by_a_hidden_comment_stay', async () => {
+  const saved = await without('- a\n\n<!-- -->\n\n- b\n\nX.\n\n- c\n', 2)
+  assert.equal(saved, '- a\n\n<!-- -->\n\n- b\n\n* c\n')
 })
