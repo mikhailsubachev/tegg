@@ -744,7 +744,10 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       const sel = document.getSelection();
       if (!sel || !sel.isCollapsed || !sel.focusNode || !e2.view.dom.contains(sel.focusNode)) return;
       const at = e2.view.posAtCoords({ left: s0.x, top: s0.y });
-      if (!at || at.inside < -1) return;
+      if (!at) return;
+      // A tap in the gap between two blocks: the position there is outside any text, where no caret can be (Backspace then
+      // selected the whole block above). The engine has put the caret into the nearest text; it stays there.
+      if (!e2.view.state.doc.resolve(at.pos).parent.isTextblock) return;
       let now: number;
       try { now = e2.view.posAtDOM(sel.focusNode, sel.focusOffset); } catch { return; }
       if (at.pos !== now || at.pos !== e2.view.state.selection.head) e2.editor.commands.setTextSelection(at.pos);

@@ -7,7 +7,7 @@
 //   and the next Backspace selected the whole block above.
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { EDIT_NOW, bodyFocused, caretInfo, editVault, eventually, keyboard, needBody, noteBody, savedText, setCaret, sleep, startPhone, type PhoneHandle } from './phone-helpers';
+import { EDIT_NOW, bodyFocused, caretInfo, editVault, eventually, isChromium, keyboard, needBody, noteBody, savedText, setCaret, sleep, startPhone, type PhoneHandle } from './phone-helpers';
 import { ime, type ImeStep } from './phone-ime';
 
 test.use({ timezoneId: 'Europe/Prague' });
@@ -42,7 +42,8 @@ for (const [i, c] of REPLACED.entries()) {
     await ime(page, c.steps.slice(0, c.empty));
     assert.ok(await selectionInBody(page), `${c.what}: the emptied paragraph keeps the page's selection`);
     assert.ok(await bodyFocused(page), `${c.what}: the body keeps the focus`);
-    assert.ok(await eventually(() => hint(page).count(), (n) => n === 1, 1000), `${c.what}: the hint is back in the emptied paragraph`);
+    // Chrome ends a composition that is emptied; WebKit's emulated one stays open, and the hint waits for its end.
+    if (isChromium(page)) assert.ok(await eventually(() => hint(page).count(), (n) => n === 1, 1000), `${c.what}: the hint is back in the emptied paragraph`);
     assert.ok(await selectionInBody(page), `${c.what}: the hint's return keeps the selection`);
     await ime(page, c.steps.slice(c.empty));
     assert.equal(bodyOf(await savedText(core, PATH)), 'První\n\nDruhý\n\nBěh\n', `${c.what}: the replacement is saved where the word was`);

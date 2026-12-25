@@ -295,10 +295,6 @@ function decorations(doc: PMNode, ui: EditorUi): DecorationSet {
       return false
     })
   }
-  // The hint of an empty note: a widget, never part of the text or a copy (FR-EDT-01 AC-9).
-  if (doc.childCount === 1 && doc.firstChild!.type.name === 'paragraph' && doc.firstChild!.content.size === 0) {
-    decos.push(Decoration.widget(1, (view) => hintElement(view, ui.hint), { side: 1, ignoreSelection: true, key: 'hint' }))
-  }
   return DecorationSet.create(doc, decos)
 }
 
@@ -1528,6 +1524,12 @@ export function presentation(ui: EditorUi) {
       return [
         // Slice MM3 (mm-mindmap §7.3): the folds; a change draws the editor's maps again at once.
         foldPlugin((view) => { for (const v of liveMindmaps.get(view)?.values() ?? []) v.redrawNow() }),
+        // FR-EDT-01 AC-9 (and AC-14, D-1356): the hint of an empty note, and of an empty top-level paragraph holding the caret.
+        hintPlugin(ui.hint, (state) => {
+          if (emptyNote(state)) return 1
+          const { $from, empty } = state.selection
+          return empty && $from.depth === 1 && $from.parent.type.name === 'paragraph' && $from.parent.content.size === 0 ? $from.pos : null
+        }),
         new Plugin({
           key: uiRefresh,
           state: {
@@ -1535,15 +1537,7 @@ export function presentation(ui: EditorUi) {
             apply: (tr, old) => (tr.docChanged || tr.getMeta(uiRefresh) ? decorations(tr.doc, ui) : old.map(tr.mapping, tr.doc)),
           },
           props: {
-            decorations(state) {
-              const set = uiRefresh.getState(state) as DecorationSet
-              // FR-EDT-01 AC-9 (and AC-14, D-1356): the hint also shows in an empty top-level paragraph holding the caret.
-              const { $from, empty } = state.selection
-              const doc = state.doc
-              if (!empty || $from.depth !== 1 || $from.parent.type.name !== 'paragraph' || $from.parent.content.size > 0) return set
-              if (doc.childCount === 1) return set // the empty note's hint is already there
-              return set.add(doc, [Decoration.widget($from.pos, (view) => hintElement(view, ui.hint), { side: 1, ignoreSelection: true, key: 'hint-caret' })])
-            },
+            decorations: (state) => uiRefresh.getState(state) as DecorationSet,
             nodeViews: {
               // Slice AND-3 (android-edit §5.2): a protected mindmap block is drawn whole by the app, read-only.
               callout: (node, view, getPos) => (ui.mindmapProtected && protectKey.getState(view.state) && calloutKind(node) === 'mindmap'
@@ -1712,6 +1706,57 @@ export function presentation(ui: EditorUi) {
           },
         }),
       ]
+    },
+  })
+}
+
+/** The note is one empty paragraph. */
+export const emptyNote = ({ doc }: EditorState) => doc.childCount === 1 && doc.firstChild!.type.name === 'paragraph' && doc.firstChild!.content.size === 0
+
+/**
+ * Shows the hint `text` as a widget at the position `at` gives (null: no hint).
+ *
+ * A hint is never added while the keyboard is changing the text. An Android keyboard replaces a word by emptying it
+ * first; when that word was all its paragraph held, the hint's element was put into the paragraph while Chrome was still
+ * handling the input, and Chrome then dropped the page's selection: the replacement was lost and the keyboard closed
+ * (FR-EDT-01 AC-19, T1). So a new hint waits for the task after the input, and for the end of a composition.
+ */
+export function hintPlugin(text: string, at: (state: EditorState) => number | null): Plugin {
+  let view: EditorView | null = null
+  let held = false
+  let shown: number | null = null
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const release = () => {
+    // A composition still open: its `compositionend` comes here again.
+    if (!view || view.isDestroyed || view.composing) return
+    held = false
+    if (at(view.state) !== shown) view.updateState(view.state) // only the decorations are read again
+  }
+  const hold = () => {
+    held = true
+    clearTimeout(timer)
+    timer = setTimeout(release, 0)
+  }
+  // Captured here, before any other listener: the phone's input stops the events it handles itself (android-edit §9.1).
+  const EVENTS = ['beforeinput', 'compositionstart', 'compositionend'] as const
+  return new Plugin({
+    view: (v) => {
+      view = v
+      for (const e of EVENTS) v.dom.addEventListener(e, hold, true)
+      return {
+        destroy: () => {
+          clearTimeout(timer)
+          for (const e of EVENTS) v.dom.removeEventListener(e, hold, true)
+          view = null
+        },
+      }
+    },
+    props: {
+      decorations(state) {
+        const pos = at(state)
+        shown = pos !== null && (held || view?.composing) && pos !== shown ? null : pos
+        return shown === null ? null : DecorationSet.create(state.doc, [Decoration.widget(shown, (v) => hintElement(v, text), { side: 1, ignoreSelection: true, key: 'hint' })])
+      },
     },
   })
 }
