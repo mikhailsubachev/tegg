@@ -636,7 +636,7 @@ On 0.11.1 a synced vault showed `117 files are online-only and not indexed. Make
 ### FR-UX-07 The sync status line (adds to AC-1…AC-18)
 
 - **AC-19** **Below the app bar only for states that need the owner (RA24; board Y3; AP-2225, D-3593).** *(changed by D-3592, D-3593: moving files show in the note's title line, AC-20)*
-  - `Sign in to Google again`, `The vault's Drive folder can't be found` and `Google Drive is full` show as the `status` `Sync progress` directly below the app bar, under the indexing line when both show, and stay until resolved. A tap opens `settings/sync`.
+  - `Sign in to Google again`, `The vault's Drive folder can't be found`, `Google Drive is full` and held deletions (FR-SYN-20 AC-16) show as the `status` `Sync progress` directly below the app bar, under the indexing line when both show, and stay until resolved. A tap opens `settings/sync`.
   - No line shows while a run transfers files, nor for `Up to date`, `Offline`, `Retrying` or `Automatic sync is off`: on a list page, `main` keeps its place and height through a run. There is no sync icon in the app bar.
   - The line isn't modal: the drawer, rows and the editor work, and typing during a run keeps NFR-PERF-06 AC-8's bounds.
 
