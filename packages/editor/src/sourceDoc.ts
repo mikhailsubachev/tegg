@@ -163,7 +163,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
       if (!like.length) continue
       for (const it of like) { it.base = it.text = it.text.replace(/\*\*/g, '__'); it.unchanged = false }
     }
-    if (attempt === 'list markers' && !separateLists(items, eol)) continue
+    if (attempt === 'list markers' && !separateLists(items, eol, lead)) continue
     // A new `---` can pair with an opening `---` the file had into frontmatter; write new dividers as `***`.
     if (attempt === 'divider style') {
       const hrs = items.filter((it) => !it.unchanged && it.node.type.name === 'horizontalRule')
@@ -791,8 +791,38 @@ function labelSourcePatch(original: PMNode, node: PMNode, raw: string): string |
   return out + raw.slice(at)
 }
 
-/** Re-render lists that would merge with an adjacent same-marker list. Returns true if any changed. */
-function separateLists(items: Item[], eol: string): boolean {
+/**
+ * The list `text` with another `marker`, every other byte kept (D-67). Deeper lists that had the same marker take the new
+ * one too, unless two of them would then merge. `lead` is the indent before the first line when the other lines have it
+ * too. Null when the result would read differently.
+ */
+function remarked(text: string, lead: string, marker: string): string | null {
+  const read = (t: string) => {
+    const doc = parse(lead + t)
+    const list = doc.blocks.length === 1 ? doc.blocks[0].node : null
+    return list?.type === 'list' ? { list, content: JSON.stringify(comparable(blockToPM(list, doc.text))) } : null
+  }
+  const before = read(text)
+  const old = listMarker(text)
+  if (!before || !old) return null
+  for (const deep of [true, false]) {
+    let out = text
+    const mark = (list: List) => {
+      for (const item of list.children) {
+        const at = item.position!.start.offset! - lead.length
+        const sign = at + (/^\d+/.exec(text.slice(at))?.[0].length ?? 0)
+        if (text[sign] === old) out = out.slice(0, sign) + marker + out.slice(sign + 1) // one character: every offset stays
+        if (deep) for (const c of item.children) if (c.type === 'list') mark(c)
+      }
+    }
+    mark(before.list)
+    if (listMarker(out) === marker && read(out)?.content === before.content) return out
+  }
+  return null
+}
+
+/** Re-mark lists that would merge with an adjacent same-marker list. Returns true if any changed. */
+function separateLists(items: Item[], eol: string, lead: (it: Item) => string): boolean {
   let changed = false
   const markerOf = (it: Item | undefined) => {
     if (!it || !['bulletList', 'orderedList'].includes(it.node.type.name)) return null
@@ -824,6 +854,13 @@ function separateLists(items: Item[], eol: string): boolean {
     const taken = new Set([markerOf(items[victimIndex - 1]), markerOf(items[victimIndex + 1])])
     const marker = (ordered ? ['.', ')'] : ['-', '*', '+']).find((m) => !taken.has(m))
     if (!marker) continue
+    // Only the marker changes (D-67): the list's other bytes, and those around it, stay as they are.
+    const patched = remarked(victim.base, victim.asIs ? lead(victim) : '', marker)
+    if (patched !== null) {
+      victim.base = victim.text = patched
+      changed = true
+      continue
+    }
     const hint = ordered ? `1${marker} x` : `${marker} x`
     victim.base = victim.text = fit(renderBlock(pmToBlock(victim.node.toJSON()), hint), eol)
     victim.hint = hint
