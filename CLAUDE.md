@@ -56,7 +56,7 @@ The Mac app and the Android APK are built and released; the latest release is in
 4. **Minimal writes** (FR-SYN-06): don't touch files that didn't change, no timestamp churn. Every write is a sync upload and a possible conflict.
 5. **Never silently overwrite external changes** (NFR-REL-02). Detect them, reload or show a merge.
 6. **Restore point before every bulk or destructive operation** (FR-HIS-04): schema renames, tag renames, imports, mass type changes.
-7. **Obsidian compatibility** (D-05, NFR-POR-01): YAML frontmatter, standard links and images (D-3101; `[[wikilinks]]` stay readable and are kept), `![[embeds]]`, mindmaps as `> [!mindmap]` callouts holding a list (D-679), `.trash/`. A Tegg vault must open in Obsidian without data loss.
+7. **Obsidian compatibility** (D-05, NFR-POR-01): YAML frontmatter, standard links and images (D-3101; `[[wikilinks]]` stay readable and are kept), `![[embeds]]` of notes, callouts as quotes that start with `**Note: Title**` and mindmaps as a `**Mindmap**` line before a list (D-3102, D-3103; `> [!note]` and `> [!mindmap]` stay readable and are kept), `.trash/`. A Tegg vault must open in Obsidian without data loss.
 8. **Dates without time are `YYYY-MM-DD`**, no time or timezone (FR-FMT-11). Date-times are ISO 8601 with offset.
 9. **Unicode NFC** for file names and link targets, written and compared (FR-FMT-12). Content is often Czech; test with diacritics.
 10. **File names** are sanitized titles, valid on macOS/Windows/iOS/Android, ≤ 200 UTF-8 bytes, forbidden characters replaced by a space (FR-FMT-08, NFR-POR-02, D-51, D-52). Duplicates get ` (2)` suffixes; links resolve by file/`id`, never by title alone (FR-LNK-14).
@@ -78,7 +78,7 @@ The Mac app and the Android APK are built and released; the latest release is in
   .trash/                deleted objects
 ```
 
-System types (D-22, D-42): Page, Task, Quick Note, Daily Note, Tag, Image, PDF. Every image and PDF is an object: a small `.md` in `Images/` or `PDFs/` with `file: "[[photo.png]]"`, while notes embed the file itself (`![[photo.png]]`) so they still render in Obsidian (FR-ATT-07).
+System types (D-22, D-42): Page, Task, Quick Note, Daily Note, Tag, Image, PDF. Every image and PDF is an object: a small `.md` in `Images/` or `PDFs/` with `file: "[[photo.png]]"`, while notes embed the file itself (`![photo](../_attachments/photo.png)`) so they still render in Obsidian (FR-ATT-07).
 
 Reserved frontmatter keys (FR-TYP-15): `id, type, title, description, aliases, tags, created, modified, source, review, icon, cover, previous, file, import-id, captured`. `icon`/`cover` are preserved but not used: objects show their type's icon (D-217).
 
