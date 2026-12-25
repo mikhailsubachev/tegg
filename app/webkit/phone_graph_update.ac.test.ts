@@ -6,10 +6,10 @@
 // Points (1), (2) and (3) on both pages, (4) on the local page.
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { P, atDepth } from './graph-helpers';
+import { P, atDepth, nfc } from './graph-helpers';
 import { ALL25 } from './graph-vault-helpers';
-import { ZONE, canvasBox, controlDepth, depthIn, must, openPhoneGraph, startPhoneGraph, waitNodes } from './phone-graph-helpers';
-import { newNoteStays, notReadyStays, onlyAt, type Other, type UpdateView } from './graph-update-helpers';
+import { ZONE, canvasBox, centreOf, controlDepth, depthIn, markRect, must, openPhoneGraph, sheetShows, startPhoneGraph, tapAt, waitNodes } from './phone-graph-helpers';
+import { newNoteStays, notReadyStays, onlyAt, otherWhileUpdating, pressSelects, updateBeforeLoading, updateWhileLoading, type Other, type UpdateView } from './graph-update-helpers';
 
 test.use({ timezoneId: ZONE, locale: 'en-US' });
 test.describe.configure({ timeout: 120_000 });
@@ -34,5 +34,17 @@ for (const [name, open] of Object.entries({ local_small: (p: Page) => local(p, 1
   });
   test(`fr_grp_01_ac106_graph_stays_while_it_updates_phone_${name}_not_ready`, async ({ page }) => {
     await notReadyStays(await open(page));
+  });
+  test(`fr_grp_01_ac106_graph_stays_while_it_updates_phone_${name}_tap`, async ({ page }) => {
+    const v = await open(page), k = nfc(P.rozpocet), c = centreOf(await markRect(page, k));
+    await pressSelects(v, k, () => tapAt(page, c.x, c.y), async () => { assert.ok(await sheetShows(page, 'Rozpočet 2027'), '(2) and its preview sheet opens, as at rest'); });
+  });
+}
+
+// (4) These passed before D-3594 was built: they keep the loading state of a graph that isn't the one asked for.
+for (const [name, run] of [['depth_during_update', otherWhileUpdating], ['update_before_loading', updateBeforeLoading], ['update_during_loading', updateWhileLoading]] as const) {
+  test(`fr_grp_01_ac106_graph_stays_while_it_updates_phone_local_${name}`, async ({ page }) => {
+    const v = await local(page, 1);
+    await run(v, v.other);
   });
 }

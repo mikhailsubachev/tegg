@@ -7,11 +7,11 @@
 // The vault graph has no depth: its point (4) hides the type Tags, as AC-24 names depth and filter alike.
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { P, atDepth, depthBtn, must, nfc, openGraph, positions, previewOf, typeBox, waitDrawn, type Scope } from './graph-helpers';
+import { P, atDepth, depthBtn, must, nfc, openFilters, openGraph, positions, previewOf, typeBox, waitDrawn, type Scope } from './graph-helpers';
 import { graphPanel, moreBtn, openPanel } from './graph-panel-helpers';
 import { ALL25, openVault } from './graph-vault-helpers';
 import {
-  newNoteStays, notReadyStays, onlyAt, pressSelects,
+  newNoteStays, notReadyStays, onlyAt, otherWhileUpdating, pressSelects, read, updateBeforeLoading, updateWhileLoading,
   type Other, type Shot, type UpdateView,
 } from './graph-update-helpers';
 
@@ -60,5 +60,30 @@ for (const [name, open] of Object.entries(VIEWS)) {
 
   test(`fr_grp_01_ac106_graph_stays_while_it_updates_${name}_not_ready`, async ({ page }) => {
     await notReadyStays(await open(page));
+  });
+}
+
+// (4) in each view once: a small graph in the full view, a large one in the panel. These tests passed before D-3594 was built:
+// they keep the loading state of a graph that isn't the one asked for.
+for (const name of ['full_small', 'panel_large', 'vault'] as const) {
+  const openFor = async (page: Page) => {
+    const v = await VIEWS[name](page);
+    // The type's checkbox is behind `Filters`: open them first, so that the choice is one click.
+    if (name === 'vault') await openFilters(page);
+    return v;
+  };
+  test(`fr_grp_01_ac106_graph_stays_while_it_updates_${name}_other_request_during_update`, async ({ page }) => {
+    const v = await openFor(page);
+    await otherWhileUpdating(v, v.other);
+    // The recorder knows both parts of the Mac's loading state (AC-24, AC-38), so (1) and (3) can't miss one.
+    assert.deepEqual([...new Set((await read(page)).loads.map((l) => l.kind))].sort(), ['skeleton', 'status'], '(4) skeleton nodes and the status');
+  });
+  test(`fr_grp_01_ac106_graph_stays_while_it_updates_${name}_update_before_loading`, async ({ page }) => {
+    const v = await openFor(page);
+    await updateBeforeLoading(v, v.other);
+  });
+  test(`fr_grp_01_ac106_graph_stays_while_it_updates_${name}_update_during_loading`, async ({ page }) => {
+    const v = await openFor(page);
+    await updateWhileLoading(v, v.other);
   });
 }
