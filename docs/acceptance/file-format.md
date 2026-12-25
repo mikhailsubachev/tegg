@@ -35,16 +35,16 @@ See [README](README.md) for conventions. Fixtures live in `tests/fixtures/format
 
 ### FR-FMT-03 / FR-FMT-04 Links and embeds syntax
 
-- **AC-1** The parser recognizes and the serializer writes: `[[Note]]`, `[[Note|alias]]`, `[[Note#Heading]]`, `[[Note#^blockid]]`, `![[Note]]`, `![[Note#^blockid]]`, `![[image.png|400]]`, `![[file.pdf#page=3]]`.
+- **AC-1** The parser recognizes `[[Note]]`, `[[Note|alias]]`, `[[Note#Heading]]`, `[[Note#^blockid]]`, `![[Note]]`, `![[Note#^blockid]]`, `![[image.png|400]]` and `![[file.pdf#page=3]]`, and the serializer writes them back unchanged in existing text (D-3205). New links, images and PDFs are written in the standard forms (standard-markdown-writing.md SM3, D-3101); new note embeds still as `![[Note]]` (D-3104).
 - **AC-2** Relation attributes are stored as quoted strings: single `"[[Note]]"`, multiple as a YAML list of quoted strings.
 - **AC-3** A `|` inside a link in a Markdown table is written as `\|` and parsed back correctly.
 - **AC-4** Links inside code spans and code blocks are **not** treated as links.
 
 ### FR-FMT-05 / FR-FMT-06 Mindmap and query blocks
 
-- **AC-1** A mindmap block is a callout `> [!mindmap]` (optional title, optional fold marker, the type in any case) whose body is one list (D-679, D-680; recognition in mindmap.md R90); a ` ```mermaid ` fence whose first line is `mindmap` is a preserved raw fence and other Mermaid fences stay code. (Until slice MM a mindmap was a ` ```mermaid ` `mindmap` fence; test `fr_fmt_05_ac1_mindmap_is_a_callout_holding_one_list`.)
+- **AC-1** A mindmap block is a paragraph `**Mindmap**` or `**Mindmap: spider**` followed by one list, the form Tegg writes (D-3103; recognition in standard-markdown.md SM1), or a callout `> [!mindmap]` (optional title, optional fold marker, the type in any case) whose body is one list, kept in existing text (D-679, D-680, D-3205; recognition in mindmap.md R90); a ` ```mermaid ` fence whose first line is `mindmap` is a preserved raw fence and other Mermaid fences stay code. (Until slice MM a mindmap was a ` ```mermaid ` `mindmap` fence; test `fr_fmt_05_ac1_mindmap_is_a_callout_holding_one_list`.)
 - **AC-2** A query block is stored as a ` ```query ` block containing YAML; the YAML parses without the app.
-- **AC-3** [manual] Both blocks appear in Obsidian, the mindmap as a callout titled `Mindmap` (or its title) holding the list and the query as a plain code block, with no content lost (D-686).
+- **AC-3** [manual] Both blocks appear in Obsidian: the mindmap as the bold line `Mindmap` above its list (an older one as a callout titled `Mindmap`, or its title, holding the list) and the query as a plain code block, with no content lost (D-686, D-3103).
 
 ### FR-FMT-09 Daily note file names
 

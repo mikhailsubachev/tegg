@@ -151,10 +151,11 @@ title: <spelling>
 color: <token>        (only when a colour is chosen, D-707)
 created: <now, ISO 8601 with offset>
 modified: <same instant>
+
 ---
 ```
 
-LF line endings, the file ends with `---\n` (no body, no `description`, no template body even when `_templates/Tag/` exists). `title` is written with `formatScalar` (double-quoted when YAML would misread it: `title: "true"`, `title: "2026"` is never reached because an all-digit name isn't a tag). Path `Tags/<free stem>.md`: stem `sanitize(spelling)` (D-51, D-52, D-68, D-80), free vault-wide (D-291, FR-LNK-14 AC-10: ` (2)`, ` (3)`…), written once, atomically and create-exclusive (FR-SYN-02).
+Each `key: value` line ends with two spaces (standard-markdown-writing.md SM4). LF line endings, the file ends with `---\n` (no body, no `description`, no template body even when `_templates/Tag/` exists). `title` is written with `formatScalar` (double-quoted when YAML would misread it: `title: "true"`, `title: "2026"` is never reached because an all-digit name isn't a tag). Path `Tags/<free stem>.md`: stem `sanitize(spelling)` (D-51, D-52, D-68, D-80), free vault-wide (D-291, FR-LNK-14 AC-10: ` (2)`, ` (3)`…), written once, atomically and create-exclusive (FR-SYN-02).
 
 ### R87. Registry, shortcut and command changes of slice 4D-lite (app-shell R1, R3, R4)
 

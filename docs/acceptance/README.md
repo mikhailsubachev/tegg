@@ -68,6 +68,7 @@ ACs for the remaining MVP requirements are written **per milestone**, just befor
 - Test names contain the ID in lower snake case, e.g. `fr_fmt_11_ac2_timezone_does_not_shift_date`, so a script can report coverage per requirement.
 - **Fixtures** are named in `tests/fixtures/` (synthetic, committed, D-50). `[real-export]` marks criteria that are also checked by the local-only run against `test exports/` (counts and IDs only).
 - Times in examples use the Europe/Prague time zone unless stated otherwise.
+- **Text that Tegg adds** is shown as it is saved (D-3101…D-3113): links, images, callouts and mindmaps in the forms of [standard-markdown-writing.md](standard-markdown-writing.md) SM3, the header of a new file as in SM4. Old text and links in properties keep `[[…]]`. The app changes added text just before it saves, so a test below the app (L1, L4) can still show `[[…]]` where its criterion shows the saved link.
 - Gaps found while writing the criteria were decided as AP-1…AP-8 below and recorded in the BRD as D-51…D-58.
 
 ## Decided points (accepted 2026-10-08, BRD D-51…D-58)

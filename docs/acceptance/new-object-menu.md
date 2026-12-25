@@ -20,7 +20,7 @@ See [README](README.md) for conventions. Editor, FR-EDT-03 (the slash menu) with
 - **The menu** = the `listbox` `Insert block` of FR-EDT-03, opened by `/` or by `+`.
 - **Trigger and query** = the `/` or `+` the user typed and the text typed after it while the menu is open.
 - **Creatable types** = Page, Task, Quick Note, then the vault's user types in D-122 order (`Intl.Collator`, region locale); never Daily Note, Tag, Image, PDF, nor a type whose file doesn't parse (capture.md FR-VLT-05 AC-8; D-2609).
-- **D-184 link** = `[[<target>]]`, target = the new file's stem when it resolves from the note holding the link, else its vault path without `.md`; `|<title>` is added when the title differs from the target (D-184, ms3-shell §11.1), in NFC.
+- **The link to the new object** = `[<title>](<path>)`, the standard form (standard-markdown-writing.md SM3, D-3101; was the `[[…]]` link of D-184): the path leads from the folder of the note holding the link to the new file, in NFC.
 - **Untouched** = bytes, mtime and inode unchanged.
 
 ---
@@ -82,21 +82,21 @@ Host lines are Bloky's body lines (1 = `Úvodní odstavec.`). "New file" bytes a
 
 | # | In the host | Row, title | New file | Host after (other bytes unchanged; frontmatter only `modified`) |
 | --- | --- | --- | --- | --- |
-| N1 | Bloky, ` +pa` typed at the end of line 1 | New Page, `Nový plán` | `Pages/Nový plán.md` | line 1 `Úvodní odstavec. [[Nový plán]]` |
-| N2 | Bloky, `Add block below` on line 1, `/task` | New Task, `Zavolat Petrovi` | `Tasks/Zavolat Petrovi.md` | a paragraph `[[Zavolat Petrovi]]` between `Úvodní odstavec.` and `Zavolat do servisu kvůli kolu`, one blank line on each side |
-| N3 | Bloky, ` +pa` at the end of line 1 | New Page, `Koupit lepidlo` (Lepidlo has that stem) | `Pages/Koupit lepidlo (2).md` | `Úvodní odstavec. [[Koupit lepidlo (2)\|Koupit lepidlo]]` |
-| N4 | the same | New Page, `Q4: plán/rozpočet` | `Pages/Q4 plán rozpočet.md`, `title: "Q4: plán/rozpočet"` | `… [[Q4 plán rozpočet\|Q4: plán/rozpočet]]` |
-| N5 | the same | New Page, `C# poznámky` | `Pages/C poznámky.md` | `… [[C poznámky\|C# poznámky]]` |
-| N6 | the same | New Page, `Dvojník` (stem used twice) | `Pages/Dvojník (2).md` | `… [[Dvojník (2)\|Dvojník]]` |
-| N7 | the same | New Page, `Čtení knih` typed in **NFD** | `Pages/Čtení knih.md` (NFC name) | `… [[Čtení knih]]` (NFC bytes) |
-| N8 | Bloky, ` +pro` at the end of line 1 | New Projekt, `Spuštění webu` | `Projekty/Spuštění webu.md`, `type: projekt` | `… [[Spuštění webu]]` |
-| N9 | CRLF host, ` +pa` at the end of `Úkol s CRLF` | New Page, `Nový plán` | `Pages/Nový plán.md` (`\n` line endings) | `Úkol s CRLF [[Nový plán]]`; CRLF on every line, still no final newline |
-| N10 | Bez hlavičky host, ` +pa` at the end of `Úkol bez hlavičky` | New Page, `Nový plán` | `Pages/Nový plán.md` | the first-edit frontmatter of editor.md FR-FMT-02 AC-5 (`id`, `type: page`, `modified`) and `Úkol bez hlavičky [[Nový plán]]` |
-| N11 | virtual `daily/2026-10-14`, `/quick` in its empty body | New Quick Note, `Nápad na víkend` | `Quick Notes/Nápad na víkend.md` | the Daily Note's first write (FR-DLY-02 AC-2, `Daily/2026-10-14.md`, create-exclusive) with the body `[[Nápad na víkend]]` |
+| N1 | Bloky, ` +pa` typed at the end of line 1 | New Page, `Nový plán` | `Pages/Nový plán.md` | line 1 `Úvodní odstavec. [Nový plán](./Nový%20plán.md)` |
+| N2 | Bloky, `Add block below` on line 1, `/task` | New Task, `Zavolat Petrovi` | `Tasks/Zavolat Petrovi.md` | a paragraph `[Zavolat Petrovi](../Tasks/Zavolat%20Petrovi.md)` between `Úvodní odstavec.` and `Zavolat do servisu kvůli kolu`, one blank line on each side |
+| N3 | Bloky, ` +pa` at the end of line 1 | New Page, `Koupit lepidlo` (Lepidlo has that stem) | `Pages/Koupit lepidlo (2).md` | `Úvodní odstavec. [Koupit lepidlo](./Koupit%20lepidlo%20%282%29.md)` |
+| N4 | the same | New Page, `Q4: plán/rozpočet` | `Pages/Q4 plán rozpočet.md`, `title: "Q4: plán/rozpočet"` | `… [Q4: plán/rozpočet](./Q4%20plán%20rozpočet.md)` |
+| N5 | the same | New Page, `C# poznámky` | `Pages/C poznámky.md` | `… [C# poznámky](./C%20poznámky.md)` |
+| N6 | the same | New Page, `Dvojník` (stem used twice) | `Pages/Dvojník (2).md` | `… [Dvojník](./Dvojník%20%282%29.md)` |
+| N7 | the same | New Page, `Čtení knih` typed in **NFD** | `Pages/Čtení knih.md` (NFC name) | `… [Čtení knih](./Čtení%20knih.md)` (NFC bytes) |
+| N8 | Bloky, ` +pro` at the end of line 1 | New Projekt, `Spuštění webu` | `Projekty/Spuštění webu.md`, `type: projekt` | `… [Spuštění webu](../Projekty/Spuštění%20webu.md)` |
+| N9 | CRLF host, ` +pa` at the end of `Úkol s CRLF` | New Page, `Nový plán` | `Pages/Nový plán.md` (`\n` line endings) | `Úkol s CRLF [Nový plán](./Nový%20plán.md)`; CRLF on every line, still no final newline |
+| N10 | Bez hlavičky host, ` +pa` at the end of `Úkol bez hlavičky` | New Page, `Nový plán` | `Pages/Nový plán.md` | the first-edit frontmatter of editor.md FR-FMT-02 AC-5 (`id`, `type: page`, `modified`) and `Úkol bez hlavičky [Nový plán](./Nový%20plán.md)` |
+| N11 | virtual `daily/2026-10-14`, `/quick` in its empty body | New Quick Note, `Nápad na víkend` | `Quick Notes/Nápad na víkend.md` | the Daily Note's first write (FR-DLY-02 AC-2, `Daily/2026-10-14.md`, create-exclusive) with the body `[Nápad na víkend](../Quick%20Notes/Nápad%20na%20víkend.md)` |
 
 ### R238. The new file, strings and commands (FR-VLT-05, NFR-OTH-02, FR-UX-03)
 
-- **The new file** is exactly what the existing create path writes for that type and title: the bytes of `Create "<title>" as…` › `<type>` (capture.md FR-VLT-05 AC-3 (b); one creation path, types.md FR-TYP-03 AC-12), with no `source` key (AP-2128) and the type's default template's body. With the fixture: a Page `Nový plán` is `---\nid: <new ULID>\ntype: page\ntitle: Nový plán\ncreated: 2026-10-14T12:00:00+02:00\nmodified: 2026-10-14T12:00:00+02:00\n---\n`; a Task `Zavolat Petrovi` is the same with `type: task` and `status: To do` after `title` (AP-400's first open status, conversion.md FR-CNV-03 AC-1 without `source` and with an empty body); a Quick Note gets `review: unreviewed` (FR-TYP-03 AC-12).
+- **The new file** is exactly what the existing create path writes for that type and title: the bytes of `Create "<title>" as…` › `<type>` (capture.md FR-VLT-05 AC-3 (b); one creation path, types.md FR-TYP-03 AC-12), with no `source` key (AP-2128) and the type's default template's body. With the fixture: a Page `Nový plán` is `---\nid: <new ULID>  \ntype: page  \ntitle: Nový plán  \ncreated: 2026-10-14T12:00:00+02:00  \nmodified: 2026-10-14T12:00:00+02:00  \n\n---\n` (two spaces end each line: standard-markdown-writing.md SM4); a Task `Zavolat Petrovi` is the same with `type: task` and `status: To do` after `title` (AP-400's first open status, conversion.md FR-CNV-03 AC-1 without `source` and with an empty body); a Quick Note gets `review: unreviewed` (FR-TYP-03 AC-12).
 - **Catalog keys (English text):** `slash.group.newObject` `New object` · `slash.newObject` `New {type}` · `newObject.dialog` `New {type}` · `newObject.title` `Title` · `newObject.hint` `Creates {path} and links it here.` · `newObject.create` `Create` · `newObject.cancel` `Cancel` · `newObject.needTitle` `Add a title` · `newObject.failed` `Couldn’t create "{title}". Nothing was changed.` (AP-2131). Kept: `slash.label` `Insert block`, `slash.empty` `No matching blocks`, the group and row labels of R6. Removed: `slash.task`. Final key names are the contract's.
 - **Commands:** the dialog's `Create` and `Cancel` carry commands (`newObject.create`, `newObject.cancel`; app-shell FR-UX-03 AC-8, as R50's buttons do). No palette command creates and links an object (AP-2133).
 
@@ -116,7 +116,7 @@ Host lines are Bloky's body lines (1 = `Úvodní odstavec.`). "New file" bytes a
 - **AC-14** **`Create` inserts a link, not an embed (R237; D-2603).** Each of N1…N8 (from a fresh copy) creates exactly its "New file" and replaces the trigger and query by the link of its row; the link is a link chip (not an embed card, not `![[…]]`); the caret is right after the link and the next typed `X` lands after it; the route stays `note/Pages/Bloky.md` with no navigation and no history entry; `link_resolve` from Bloky returns the new file for the written target (FR-LNK-14). *(L5; L1 for the link text; L4 for the resolution)*
 - **AC-15** **One undo step; the object stays (board F; AP-2130).** After N1, ⌘Z removes the link in one step and leaves line 1 as `Úvodní odstavec.` as saved (the trigger and query don't come back; the trailing space isn't saved, D-2657); `Pages/Nový plán.md` stays (undo never deletes a file, editor.md FR-EDT-06 AC-6); ⇧⌘Z puts the same link back without a second `note_create`. While the menu or the dialog is open, autosave doesn't write the trigger and query (the host's only write after N1 contains the link). *(L5; L1 for the transaction)*
 - **AC-16** **Unusual hosts (R237).** N9 (CRLF host), N10 (Bez hlavičky host) and N11 (virtual Daily Note) save exactly their rows; N11 writes exactly two files, the Quick Note first, then the Daily Note's first write. In a Task card's body (Porada's `![[Zavolat Janě]]`, embeds.md FR-EMB-03) ` +pa` › `Nový plán` writes the link into `Tasks/Zavolat Janě.md` only; in `_templates/Page/Page.md` (Šablona stránky) the New rows work and its body gains the link (AP-2125). In the read view and in a note opened read-only (NFR-REL-03), `+` and `/` open nothing. *(L5; L4 for the daily create)*
-- **AC-17** **Failures and races (T1; AP-2131).** When `note_create` fails (`Io`, a read-only `Pages/` in the fake core), nothing is inserted and nothing is written, the dialog closes, the alert `Couldn’t create "Nový plán". Nothing was changed.` appears and ` +pa` stays as typed text. Pressing ⏎ twice within 50 ms in the dialog creates exactly one file and one link. When another program creates `Pages/Nový plán.md` after the dialog opened and before `Create`, the core picks the next free stem and the link names the file actually created (`[[Nový plán (2)|Nový plán]]`), never the planned one (conversion.md FR-CNV-03 AC-5's rule). *(L5; L4 for the stem)*
+- **AC-17** **Failures and races (T1; AP-2131).** When `note_create` fails (`Io`, a read-only `Pages/` in the fake core), nothing is inserted and nothing is written, the dialog closes, the alert `Couldn’t create "Nový plán". Nothing was changed.` appears and ` +pa` stays as typed text. Pressing ⏎ twice within 50 ms in the dialog creates exactly one file and one link. When another program creates `Pages/Nový plán.md` after the dialog opened and before `Create`, the core picks the next free stem and the link names the file actually created (`[Nový plán](./Nový%20plán%20%282%29.md)`), never the planned one (conversion.md FR-CNV-03 AC-5's rule). *(L5; L4 for the stem)*
 
 ### FR-VLT-05 New objects from the menu (adds to AC-1…AC-15)
 
@@ -124,7 +124,7 @@ Host lines are Bloky's body lines (1 = `Úvodní odstavec.`). "New file" bytes a
 
 ### FR-CNV-01 Conversion is still conversion (adds to AC-1…AC-8; changes AC-2)
 
-- **AC-9** **`/task` no longer converts; ⇧⌘T, ⇧⌘O and `Turn into object…` do (D-2609, D-2611).** In Bloky, ` /task` typed at the end of `Úvodní odstavec.` and ⏎ opens the `New Task` dialog (R236) with an empty title, never R50, and the paragraph's text is not taken as a title; `X` ⏎ gives `Úvodní odstavec. [[X]]`. With the caret in `Úvodní odstavec.`: ⇧⌘T ⏎ converts it into a Task and puts `![[Úvodní odstavec]]` in its place (FR-CNV-03 AC-1, AC-2 rules); ⇧⌘O and ` /turn` ⏎ open R50 as FR-CNV-01 AC-2 and AC-3 say. A `New <type>` row never converts the caret's block, whatever its content. *(L5)*
+- **AC-9** **`/task` no longer converts; ⇧⌘T, ⇧⌘O and `Turn into object…` do (D-2609, D-2611).** In Bloky, ` /task` typed at the end of `Úvodní odstavec.` and ⏎ opens the `New Task` dialog (R236) with an empty title, never R50, and the paragraph's text is not taken as a title; `X` ⏎ gives `Úvodní odstavec. [X](../Tasks/X.md)`. With the caret in `Úvodní odstavec.`: ⇧⌘T ⏎ converts it into a Task and puts `![[Úvodní odstavec]]` in its place (FR-CNV-03 AC-1, AC-2 rules); ⇧⌘O and ` /turn` ⏎ open R50 as FR-CNV-01 AC-2 and AC-3 say. A `New <type>` row never converts the caret's block, whatever its content. *(L5)*
 
 ### FR-FMT-07 Round-trip of the host (adds to AC-1…AC-37)
 
@@ -140,7 +140,7 @@ Host lines are Bloky's body lines (1 = `Úvodní odstavec.`). "New file" bytes a
 
 ### FR-UX-03 Keyboard (adds to AC-1…AC-59)
 
-- **AC-61** **Keyboard only (FR-UX-03).** With no pointer events: in Bloky, End on line 1, ` +pro`, ⏎ (dialog), `Spuštění webu`, ⏎ saves N8; ` /new`, ↓ ↓ (to `New Quick Note`), Tab (chooses, FR-EDT-03 AC-3), `Nápad`, Tab, Tab (to `Create`), Space creates `Quick Notes/Nápad.md` and inserts `[[Nápad]]`. app-shell FR-UX-03 AC-8 passes with the dialog open (`Create`, `Cancel` carry commands, R238). Esc in the dialog returns the caret to where the trigger was. *(L5)*
+- **AC-61** **Keyboard only (FR-UX-03).** With no pointer events: in Bloky, End on line 1, ` +pro`, ⏎ (dialog), `Spuštění webu`, ⏎ saves N8; ` /new`, ↓ ↓ (to `New Quick Note`), Tab (chooses, FR-EDT-03 AC-3), `Nápad`, Tab, Tab (to `Create`), Space creates `Quick Notes/Nápad.md` and inserts `[Nápad](../Quick%20Notes/Nápad.md)`. app-shell FR-UX-03 AC-8 passes with the dialog open (`Create`, `Cancel` carry commands, R238). Esc in the dialog returns the caret to where the trigger was. *(L5)*
 
 ### FR-UX-05 Themes (adds to AC-1…AC-28)
 

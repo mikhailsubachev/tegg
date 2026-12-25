@@ -99,17 +99,17 @@ See [README](README.md) for conventions. Milestone MS5 (BRD §11.2: FR-MMP-01, -
 
 Byte strings with `\n` for LF. "Block" is the top-level block's source range; every byte outside it, and the gaps between blocks, are unchanged; the frontmatter changes only in `modified` (D-55).
 
-**Since slices SM-2 and SM-3** a new or wrapped mindmap is written in the standard form (`docs/acceptance/standard-markdown-writing.md` SM3): the label `**Mindmap**`, an empty line and the list. W1 is then `**Mindmap**`, an empty line and `-` (D-3224). Old maps keep the forms below (D-3205).
+**Since slices SM-2 and SM-3** a new or wrapped mindmap is written in the standard form (`docs/acceptance/standard-markdown-writing.md` SM3): the label `**Mindmap**`, an empty line and the list (W1…W5; the empty item of W1: D-3224). The rows from W6 on start from old maps and callouts, which keep their form (D-3205, D-3210).
 
 | # | Action | Before (block) | After (block) |
 | --- | --- | --- | --- |
-| W1 | `/mindmap` in Prázdná's empty body (AP-726) | — (body empty) | `> [!mindmap]\n` |
-| W1a | then typing `Výlet do Brna` | `> [!mindmap]\n` | `> [!mindmap]\n> - Výlet do Brna\n` |
-| W1b | then ⏎, Tab, `Doprava` | | `> [!mindmap]\n> - Výlet do Brna\n>   - Doprava\n` |
-| W2 | `Turn into › Mindmap` on Převody block 2 (AP-728) | `* Kořen\n    * Větev s odsazením čtyř mezer\n* Druhý` | `> [!mindmap]\n> * Kořen\n>     * Větev s odsazením čtyř mezer\n> * Druhý` |
-| W3 | the same on block 3 | `1) První krok\n2) Druhý krok` | `> [!mindmap]\n> 1) První krok\n> 2) Druhý krok` |
-| W4 | the same on block 1 | `Úvodní odstavec.` | `> [!mindmap]\n> - Úvodní odstavec.` |
-| W5 | the same on the selection of blocks 4–6 (FR-EDT-13) | `## Nadpis jedna\n\nOdstavec dva.\n\nOdstavec tři.` | `> [!mindmap]\n> - Nadpis jedna\n> - Odstavec dva.\n> - Odstavec tři.` (one block) |
+| W1 | `/mindmap` in Prázdná's empty body (AP-726) | — (body empty) | `**Mindmap**\n\n-\n` |
+| W1a | then typing `Výlet do Brna` | `**Mindmap**\n\n-\n` | `**Mindmap**\n\n- Výlet do Brna\n` |
+| W1b | then ⏎, Tab, `Doprava` | | `**Mindmap**\n\n- Výlet do Brna\n  - Doprava\n` |
+| W2 | `Turn into › Mindmap` on Převody block 2 (AP-728) | `* Kořen\n    * Větev s odsazením čtyř mezer\n* Druhý` | `**Mindmap**\n\n* Kořen\n    * Větev s odsazením čtyř mezer\n* Druhý` |
+| W3 | the same on block 3 | `1) První krok\n2) Druhý krok` | `**Mindmap**\n\n1) První krok\n2) Druhý krok` |
+| W4 | the same on block 1 | `Úvodní odstavec.` | `**Mindmap**\n\n- Úvodní odstavec.` |
+| W5 | the same on the selection of blocks 4–6 (FR-EDT-13) | `## Nadpis jedna\n\nOdstavec dva.\n\nOdstavec tři.` | `**Mindmap**\n\n- Nadpis jedna\n- Odstavec dva.\n- Odstavec tři.` (one block) |
 | W6 | `Turn into › Bulleted list` on Rozbalení block 1 (AP-728) | `> [!mindmap] Titulek mapy\n> * Kořen\n>     * Větev` | `Titulek mapy\n\n* Kořen\n    * Větev` (two blocks) |
 | W7 | `Callout type › note` on Rozbalení block 1 | (as W6) | `> [!note] Titulek mapy\n> * Kořen\n>     * Větev` |
 | W8 | `Turn into › Numbered list` on Rozbalení block 2 | `> [!mindmap]\n> 1. Jedna\n> 2. Dvě` | `1. Jedna\n2. Dvě` |
@@ -124,7 +124,7 @@ Byte strings with `\n` for LF. "Block" is the top-level block's source range; ev
 
 ### R94. Registry, commands and strings (NFR-OTH-02, FR-UX-03)
 
-- **R6 (editor.md):** the row `Advanced › Mindmap` (in `Blocks` after `Checklist` since the reviewed slash menu, new-object-menu.md R234, D-2611) becomes **built** (no milestone), writes W1 (`> [!mindmap]`, AP-726), with the option description `Edit as a list, shown as a map` shown as its second line (board Main) and as `aria-description`. `Turn into` lists `Mindmap` after `Checklist` (D-685). The `Callout type` submenu has 14 entries, `mindmap` (label `Mindmap`) last (D-680).
+- **R6 (editor.md):** the row `Advanced › Mindmap` (in `Blocks` after `Checklist` since the reviewed slash menu, new-object-menu.md R234, D-2611) becomes **built** (no milestone), writes W1 (`**Mindmap**` and an empty item, AP-726, D-3224), with the option description `Edit as a list, shown as a map` shown as its second line (board Main) and as `aria-description`. `Turn into` lists `Mindmap` after `Checklist` (D-685). The `Callout type` submenu has 14 entries, `mindmap` (label `Mindmap`) last (D-680).
 - **R5 (read-view.md):** the `mindmap` row is removed; `IN_NOTE_PLACEHOLDERS` holds `query` only (ms3-shell §13). The catalog key `ph.mindmap` is removed.
 - **Commands (R4, section `edit`, `needsVault: true`, no shortcut; AP-731):** `Show mindmap as map`, `Show mindmap as list`. They act on the mindmap block that holds the caret or the focus; elsewhere they aren't run and show no error. Slice MM2 adds the layout commands (R97), slice MM3 `Fold or unfold mindmap node` and `Add child to mindmap node` (R233).
 - **Catalog keys (English text):** `slash.mindmap` `Mindmap` (exists) · `slash.mindmap.description` `Edit as a list, shown as a map` · `callout.mindmap` `Mindmap` · `mindmap.figure` `Mindmap: {title}` · `mindmap.untitled` `Mindmap` · `mindmap.view` `Mindmap view` · `mindmap.map` `Map` · `mindmap.list` `List` · `mindmap.tree` `Map of {title}` · `mindmap.empty` `Type the central topic` · `mindmap.notOneList` `A mindmap holds one list` · `mindmap.more` `More in the list` · `mindmap.checked` `Checked` · `mindmap.unchecked` `Not checked` · `cmd.mindmap.showMap` `Show mindmap as map` · `cmd.mindmap.showList` `Show mindmap as list`. Final key names are the contract's.
@@ -140,7 +140,7 @@ Byte strings with `\n` for LF. "Block" is the top-level block's source range; ev
 ### FR-MMP-01 Inserting and converting (D-685)
 
 - **AC-1** **`/mindmap` (R6, W1; AP-726).** In Prázdná, `/mind` lists `Mindmap` first with the description `Edit as a list, shown as a map`; ⏎ inserts a mindmap block in the **List** view (`List` pressed) with the caret in its single empty item, which shows `Type the central topic`. After `Saved`, the file is the original bytes followed by W1; typing `Výlet do Brna` saves W1a; ⏎, Tab, `Doprava` saves W1b; the map below the list shows `Výlet do Brna` › `Doprava` (AP-737). `Text /mindmap` in a paragraph with other text removes `/mindmap` and inserts the block after that paragraph (editor.md FR-EDT-03 AC-4). *(L5; L1 for the bytes)*
-- **AC-2** **Wrapping a list (W2, W3; AP-728; T1).** `Turn into › Mindmap` on Převody block 2 saves W2: the list's own bytes (the `*` markers and the 4-space indent) are kept, each line prefixed with `> `; the block shows the Map with the synthesized root `Převody` and the children `Kořen` (with `Větev s odsazením čtyř mezer`) and `Druhý`. On block 3 it saves W3 (root `Převody`, children `První krok`, `Druhý krok`). Every other byte of Převody except `modified` is unchanged. *(L1 for the transform; L5)*
+- **AC-2** **Wrapping a list (W2, W3; AP-728; T1).** `Turn into › Mindmap` on Převody block 2 saves W2: the list's own bytes (the `*` markers and the 4-space indent) are kept below the label and an empty line (D-3103); the block shows the Map with the synthesized root `Převody` and the children `Kořen` (with `Větev s odsazením čtyř mezer`) and `Druhý`. On block 3 it saves W3 (root `Převody`, children `První krok`, `Druhý krok`). Every other byte of Převody except `modified` is unchanged. *(L1 for the transform; L5)*
 - **AC-3** **Text blocks become one list (W4, W5).** `Turn into › Mindmap` on Převody block 1 saves W4 (root `Úvodní odstavec.`); on the block selection of blocks 4–6 it saves W5 as one block separated from blocks 3 and 7 by the original gaps (root `Převody`, three children). The heading's level is dropped as `Turn into › Bulleted list` drops it (editor.md FR-EDT-13 AC-4). *(L1; L5)*
 - **AC-4** **Unwrapping (W6…W8a; AP-728; T1).** On Rozbalení block 1, `Turn into › Bulleted list` saves W6: the title `Titulek mapy` becomes a paragraph above the list, and the list keeps its bytes; `Callout type › note` instead saves W7 (only `mindmap` → `note` changes; the block becomes an ordinary note callout holding the list). On block 2, `Turn into › Numbered list` saves W8 and `Turn into › Bulleted list` saves W8a. No text of the mindmap is lost in any of them (every item's text and the title are in the saved file). *(L1; L5)*
 - **AC-5** **`Callout type` has 14 entries (D-680, D-189).** The block menu's `Callout type` submenu lists the 13 types of read-view FR-EDT-02 AC-3 and then `Mindmap` (`mindmap`); on Výjezd's block `Mindmap` is the checked entry; choosing `Mindmap` on Deset bloků's `[!tip]+` callout saves W10 and shows a hint callout (its body is a paragraph). Choosing `Mindmap` on Výjezd writes nothing. *(L5)*
@@ -196,7 +196,7 @@ Byte strings with `\n` for LF. "Block" is the top-level block's source range; ev
 
 ### FR-UX-03 Mindmap commands (adds to app-shell.md and editor.md)
 
-- **AC-15** [MS5] **Reachable by keyboard and palette (R94; AP-731).** The palette lists `Show mindmap as map` and `Show mindmap as list` on a note route; with the caret in Výjezd's block they switch it and move the focus to the tree (Map) or put the caret at the end of the root item (List); with the caret outside any mindmap they aren't run and show no error. app-shell FR-UX-03 AC-8 passes on Výjezd in both views (the `Map` and `List` buttons carry those commands). A keyboard-only run (no pointer events) inserts a mindmap with `/mindmap` ⏎, types `Kořen`, ⏎, Tab, `Větev`, switches to Map with the palette, moves to `Větev` with → (slice MM3, D-2600) and returns to List with ⏎; the saved block is `> [!mindmap]\n> - Kořen\n>   - Větev`. *(L5)*
+- **AC-15** [MS5] **Reachable by keyboard and palette (R94; AP-731).** The palette lists `Show mindmap as map` and `Show mindmap as list` on a note route; with the caret in Výjezd's block they switch it and move the focus to the tree (Map) or put the caret at the end of the root item (List); with the caret outside any mindmap they aren't run and show no error. app-shell FR-UX-03 AC-8 passes on Výjezd in both views (the `Map` and `List` buttons carry those commands). A keyboard-only run (no pointer events) inserts a mindmap with `/mindmap` ⏎, types `Kořen`, ⏎, Tab, `Větev`, switches to Map with the palette, moves to `Větev` with → (slice MM3, D-2600) and returns to List with ⏎; the saved block is `**Mindmap**\n\n- Kořen\n  - Větev`. *(L5)*
 
 ### FR-UX-05 Themes for mindmaps (adds to app-shell.md)
 
@@ -385,7 +385,7 @@ As R93: block = the top-level block's source range; every byte outside it unchan
 
 ### FR-UX-03 Map editing by keyboard and palette (adds to AC-15)
 
-- **AC-16** [MM2] **Reachable by keyboard and palette (R97; D-787, D-792).** Tab reaches, in order, the layout switch (one stop), `Map`, `List` and the tree. The palette lists `Mindmap layout: right` and `Mindmap layout: spider` on a note route; with the caret in Výjezd's block or its tree focused they do W12 / W13; with the caret outside any mindmap they aren't run and show no error. app-shell FR-UX-03 AC-8 passes on Pavouk (the radios carry the commands). A keyboard-only run (no pointer events) opens Prázdná, inserts a mindmap with `/mindmap` ⏎, types `Kořen`, switches to Map with the palette, presses Tab, types `Větev`, ⏎, then ⏎, types `Druhá`, ⏎, then Tab to the layout switch and → ; the saved block is `> [!mindmap|spider]\n> - Kořen\n>   - Větev\n>   - Druhá`. *(L5)*
+- **AC-16** [MM2] **Reachable by keyboard and palette (R97; D-787, D-792).** Tab reaches, in order, the layout switch (one stop), `Map`, `List` and the tree. The palette lists `Mindmap layout: right` and `Mindmap layout: spider` on a note route; with the caret in Výjezd's block or its tree focused they do W12 / W13; with the caret outside any mindmap they aren't run and show no error. app-shell FR-UX-03 AC-8 passes on Pavouk (the radios carry the commands). A keyboard-only run (no pointer events) opens Prázdná, inserts a mindmap with `/mindmap` ⏎, types `Kořen`, switches to Map with the palette, presses Tab, types `Větev`, ⏎, then ⏎, types `Druhá`, ⏎, then Tab to the layout switch and → ; the saved block is `**Mindmap: spider**\n\n- Kořen\n  - Větev\n  - Druhá`. *(L5)*
 
 ### FR-UX-05 Themes (adds to AC-10)
 

@@ -11,7 +11,7 @@ Link resolution rule used throughout: a link target is resolved **by file name**
 - **AC-1** [MS4] Given note `A` is linked from 50 notes in all forms (`[[A]]`, `[[A|alias]]`, `[[A#Heading]]`, `[[A#^id]]`, `![[A]]`, relation `"[[A]]"`, lists of relations), when `A` is renamed to `B`, then all 50 notes link to `B` with alias, heading and block parts preserved, and the file is `B.md`.
 - **AC-2** [MS4] Only notes that contain a link to `A` are written (FR-SYN-06); each is written atomically.
 - **AC-3** Links in code blocks and code spans are **not** changed.
-- **AC-4** [MS4] A title with forbidden characters (`Q3: plan/budget`) produces file `Q3 plan budget.md` (AP-2) with `title: "Q3: plan/budget"`; the UI shows the full title everywhere; links are `[[Q3 plan budget|Q3: plan/budget]]`.
+- **AC-4** [MS4] A title with forbidden characters (`Q3: plan/budget`) produces file `Q3 plan budget.md` (AP-2) with `title: "Q3: plan/budget"`; the UI shows the full title everywhere; a new link to it is `[Q3: plan/budget](./Q3%20plan%20budget.md)` (D-3101), an old one stays `[[Q3 plan budget|Q3: plan/budget]]` (D-3205).
 - **AC-5** [MS4] Rename is undoable as one action (restores the file name and all link changes).
 - **AC-6** [MS4] Given another program edits a linking note during a rename, that note is not overwritten; it is listed as "link not updated" with a one-click retry (NFR-REL-02).
 
@@ -39,7 +39,7 @@ AC-1 and AC-2 are v1.0 with slice 4E (D-372, D-750): checked at the release gate
 
 ### FR-DLY-08 Date mentions
 
-- **AC-1** Typing `@today` and confirming inserts `[[2026-10-08]]` (today's date as `YYYY-MM-DD`, whatever the `daily-format`; D-333).
+- **AC-1** Typing `@today` and confirming inserts `[2026-10-08](../Daily/2026-10-08.md)` (D-3101): the text is today's date as `YYYY-MM-DD`, whatever the `daily-format` (D-333); the path is the one the day's note has or would get. Another `daily-format`: daily-notes.md FR-FMT-09 AC-4.
 - **AC-2** A link to a date whose Daily Note doesn't exist opens the virtual Daily Note for that date; no file is created until the user types in it (FR-DLY-02).
 - **AC-3** The Daily Note for that date shows the mentioning note in its backlinks, even while it's virtual.
 
@@ -53,7 +53,7 @@ The attribute-key rename (AC-1, AC-3's attribute part) is W: property keys are f
 
 ### FR-ATT-07 Image and PDF objects
 
-- **AC-1** Pasting an image into a note creates `_attachments/<name>.png`, an Image object `Images/<title>.md` with `file: "[[<name>.png]]"`, type, size and width/height, and inserts `![[<name>.png]]` in the note.
+- **AC-1** Pasting an image into a note creates `_attachments/<name>.png`, an Image object `Images/<title>.md` with `file: "[[<name>.png]]"`, type, size and width/height, and inserts `![<title>](../_attachments/<name>.png)` in the note (D-3101, D-3112).
 - **AC-2** The note's embed resolves to the Image object: its preview shows the object's title and description, and the object's backlinks list the note.
 - **AC-3** [manual] The note opens in Obsidian with the image rendered.
 - **AC-4** Deleting the Image object asks whether to keep or trash the file; notes embedding it show the "moved to trash" placeholder (D-27).
