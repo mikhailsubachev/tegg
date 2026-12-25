@@ -146,6 +146,11 @@ pub(crate) trait TargetSink: Send + Sync {
     fn existing_files(&self, _ctx: &ImportCtx<'_>) -> Vec<String> {
         Vec::new()
     }
+    /// The path of the day's note, or the one it would get; `None` when that path wouldn't name the day (D-3225). A new
+    /// vault has the default folder and file names.
+    fn day_path(&self, day: &str) -> Option<String> {
+        Some(format!("Daily/{day}.md"))
+    }
     /// §9.2 steps 2 to 4: type-file stamps, the planned paths again, the backup decision.
     fn recheck(&self, _job: &Job, _ctx: &ImportCtx<'_>) -> Result<(), ImportError> {
         Ok(())
@@ -326,7 +331,7 @@ impl Job {
                 let raw = self.source.read(entry).map_err(|e| read_error(e, &o.source))?;
                 let text = String::from_utf8(raw).map_err(|_| changed())?;
                 let scan = planner::import_scan(&self.env, &o.source, &text).map_err(|_| ImportError::Transform { note: Some(o.source.clone()), reason: TransformReason::Engine })?;
-                let spec = render::note_spec(plan, o, &scan, &id, &now, &paths, &self.env.strings).map_err(|_| changed())?;
+                let spec = render::note_spec(plan, o, &scan, &id, &now, &paths, &self.env.strings, &|day| self.target.day_path(day)).map_err(|_| changed())?;
                 self.transform(&path, &text, TextOp::ImportNote { spec: Arc::new(spec) }, &o.source)?
             };
             objects.push(Rendered { path, kind: FileKind::Object, bytes });

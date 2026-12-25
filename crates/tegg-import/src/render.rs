@@ -43,8 +43,20 @@ fn object_title(plan: &Plan, file: &str) -> Option<String> {
     object.frontmatter.iter().find_map(|(k, v)| if let ("title", FmValue::Text(t)) = (k.as_str(), v) { Some(t.clone()) } else { None })
 }
 
-/// `ImportNoteSpec` of one source note (§7.1, §8). `Err`: the note's links aren't the plan's any more.
-pub(crate) fn note_spec(plan: &Plan, o: &PlannedObject, scan: &ScanDto, id: &str, now: &str, paths: &Paths, strings: &ReportStrings) -> Result<Value, ()> {
+/// The day a date mention names: `Date/2026-02-01` or `2026-02-01`.
+pub(crate) fn mentioned_day(target: &str) -> &str {
+    let t = target.trim();
+    t.strip_prefix("Date/").unwrap_or(t)
+}
+
+/// The path of the imported Daily Note named by its day.
+fn imported_day(plan: &Plan, day: &str) -> Option<String> {
+    let name = format!("{day}.md");
+    plan.objects.iter().filter(|o| o.outcome == ObjectOutcome::Imported && o.r#type.as_deref() == Some("daily-note")).filter_map(|o| o.path.as_ref()).find(|p| base_name(p) == name).cloned()
+}
+
+/// `ImportNoteSpec` of one source note (§7.1, §8). `day_path`: `TargetSink::day_path`. `Err`: the note's links aren't the plan's any more.
+pub(crate) fn note_spec(plan: &Plan, o: &PlannedObject, scan: &ScanDto, id: &str, now: &str, paths: &Paths, strings: &ReportStrings, day_path: &dyn Fn(&str) -> Option<String>) -> Result<Value, ()> {
     let mut edits: Vec<Value> = Vec::new();
     let mut stems: Vec<&str> = Vec::new();
     let stub = o.kind == ObjectKind::QueryStub;
@@ -61,8 +73,9 @@ pub(crate) fn note_spec(plan: &Plan, o: &PlannedObject, scan: &ScanDto, id: &str
                 edits.push(json!({ "n": l.n, "do": "link", "toPath": to, "shown": fresh.text }));
             }
             (LinkOutcome::DateMention, _) => {
-                let t = l.target.trim();
-                edits.push(json!({ "n": l.n, "do": "date", "date": t.strip_prefix("Date/").unwrap_or(t) }));
+                let day = mentioned_day(&l.target);
+                // `null`: no path names the day, so it stays `[[2026-02-01]]` (D-3225).
+                edits.push(json!({ "n": l.n, "do": "date", "date": day, "path": day_path(day).or_else(|| imported_day(plan, day)) }));
             }
             (LinkOutcome::MissingFile, _) => edits.push(json!({ "n": l.n, "do": "drop" })),
             // D-2810: the second link of Capacities' pair goes; any other link to a not-imported Weblink takes its URL.
