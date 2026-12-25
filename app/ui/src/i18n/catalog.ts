@@ -640,6 +640,7 @@ export const en: Catalog = {
   'sync.firstRun': { one: '{count} file will be downloaded. Attachments download when a note that shows them opens.', other: '{count} files will be downloaded. Attachments download when a note that shows them opens.' },
   'sync.upToDate': 'Up to date',
   'sync.syncing': { one: 'Syncing {count} file…', other: 'Syncing {count} files…' },
+  'sync.short': 'Syncing',
   'sync.offline': 'Offline',
   'sync.offlineText': 'Changes stay on this phone until Tegg can reach Google Drive.',
   'sync.retrying': 'Google Drive is busy. Tegg will try again.',

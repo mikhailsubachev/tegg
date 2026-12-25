@@ -155,7 +155,7 @@ The switches are machine-local (the sync state, FR-STO-07 AC-18); nothing on thi
 | Status | Card title (Y1) | Status line below the app bar (Y3) |
 | --- | --- | --- |
 | Up to date | `Up to date` | none |
-| Syncing | `Syncing {count} files…` | `Syncing {count} files…` while files move; `{count}` counts down |
+| Syncing | `Syncing {count} files…`; `{count}` counts down | none; `Syncing` beside `Save state` in a note's title line while files move (D-3592, D-3593) |
 | Offline | `Offline` with `sync.offlineText` | none |
 | Retrying | `Google Drive is busy. Tegg will try again.` | none |
 | Automatic sync off | `Automatic sync is off` | none |
@@ -165,7 +165,7 @@ The switches are machine-local (the sync state, FR-STO-07 AC-18); nothing on thi
 | Signed out | `Signed out` with `Sign in` | none |
 | Deletions held (D-2792) | `{count} files would go to Drive's trash` with `Move to Drive's trash` and `Download them again` | the same, until resolved |
 
-A tap on the status line opens `settings/sync`. There is no sync icon in the app bar (AP-2225).
+A tap on the status line, or on a note's `Syncing`, opens `settings/sync`. There is no sync icon in the app bar (AP-2225).
 
 ### RA25. Conflicts after AND-4 (board Y2; FR-SYN-04 AC-17, AC-18; AP-2214…AP-2216, AP-2231)
 
@@ -190,7 +190,7 @@ No text names a device (D-2510). `{time}` is when the phone found the conflict. 
 
 Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}`, `{name}`, `{size}`, `{email}` and folder paths are user content or formatted values.
 - `sync.title` `Sync` · `sync.setup` `Sync a vault from Google Drive` · `sync.signIn` `Sign in to Google` · `sync.chooseFolder` `Choose the vault's folder on Google Drive` · `sync.teggVault` `Tegg vault` · `sync.useFolder` `Use this folder` · `sync.vaultName` `Vault name` · `sync.start` `Sync` · `sync.firstRun` `{count} files will be downloaded. Attachments download when a note that shows them opens.`
-- `sync.upToDate` `Up to date` · `sync.syncing` `Syncing {count} files…` · `sync.offline` `Offline` · `sync.offlineText` `Changes stay on this phone until Tegg can reach Google Drive.` · `sync.retrying` `Google Drive is busy. Tegg will try again.` · `sync.paused` `Automatic sync is off` · `sync.signInAgain` `Sign in to Google again` · `sync.folderGone` `The vault's Drive folder can't be found` · `sync.full` `Google Drive is full` · `sync.fullText` `Changes stay on this phone until there is space on Google Drive.` · `sync.signedOut` `Signed out`
+- `sync.upToDate` `Up to date` · `sync.syncing` `Syncing {count} files…` · `sync.short` `Syncing` · `sync.offline` `Offline` · `sync.offlineText` `Changes stay on this phone until Tegg can reach Google Drive.` · `sync.retrying` `Google Drive is busy. Tegg will try again.` · `sync.paused` `Automatic sync is off` · `sync.signInAgain` `Sign in to Google again` · `sync.folderGone` `The vault's Drive folder can't be found` · `sync.full` `Google Drive is full` · `sync.fullText` `Changes stay on this phone until there is space on Google Drive.` · `sync.signedOut` `Signed out`
 - `sync.last` `Last synced at {time}` · `sync.files` `{count} files` · `sync.notDownloaded` `{count} attachments not downloaded` · `sync.skippedCount` `{count} items Tegg doesn't sync` · `sync.pending` `{count} changes aren't on Google Drive yet`
 - `sync.now` `Sync now` · `sync.account` `Google Drive` · `sync.folder` `Drive folder` · `sync.auto` `Sync on start and after saving` · `sync.allAttachments` `Download all attachments` · `sync.explain` `Attachments download when a note that shows them opens. Sync runs only while Tegg is open. Tegg talks only to Google Drive.`
 - `sync.signOut` `Sign out of Google` · `sync.signOutConfirm` `Sign out of Google? This phone keeps the vault. Sync stops until you sign in again.` · `sync.remove` `Remove from this phone` · `sync.removeConfirm` `Remove “{name}” from this phone? The vault stays on Google Drive.` · `sync.removeRefused` `{count} changes aren't on Google Drive yet. Sync first.`
@@ -635,23 +635,31 @@ On 0.11.1 a synced vault showed `117 files are online-only and not indexed. Make
 
 ### FR-UX-07 The sync status line (adds to AC-1…AC-18)
 
-- **AC-19** **Below the app bar while files move (RA24; board Y3; AP-2225).**
-  - While a run transfers files, the `status` `Sync progress` sits directly below the app bar, under the indexing line when both show. It reads `Syncing 12 files…` and counts down.
-  - It goes within 1 s of the run's end.
-  - It isn't modal: the drawer, rows and the editor work, and typing during a run keeps NFR-PERF-06 AC-8's bounds.
-  - `Sign in to Google again`, `The vault's Drive folder can't be found` and `Google Drive is full` stay until resolved. A tap opens `settings/sync`.
-  - No line shows for `Up to date`, `Offline`, `Retrying` or `Automatic sync is off`. There is no sync icon in the app bar.
+- **AC-19** **Below the app bar only for states that need the owner (RA24; board Y3; AP-2225, D-3593).** *(changed by D-3592, D-3593: moving files show in the note's title line, AC-20)*
+  - `Sign in to Google again`, `The vault's Drive folder can't be found`, `Google Drive is full` and held deletions (FR-SYN-20 AC-16) show as the `status` `Sync progress` directly below the app bar, under the indexing line when both show, and stay until resolved. A tap opens `settings/sync`.
+  - No line shows while a run transfers files, nor for `Up to date`, `Offline`, `Retrying` or `Automatic sync is off`: on a list page, `main` keeps its place and height through a run. There is no sync icon in the app bar.
+  - The line isn't modal: the drawer, rows and the editor work, and typing during a run keeps NFR-PERF-06 AC-8's bounds.
 
   *(L5p; LA once)* Test: `fr_ux_07_ac19_sync_status_line`
+- **AC-20** **`Syncing` beside `Save state` (D-3592).** On the Note tab of a note with tabs, while a run transfers files (`syncing` with files left):
+  - the `status` `Sync progress`, a small icon and the text `Syncing`, stands in the title line beside `Save state`, vertically centred on it; `Save state` keeps showing its own state (`Saved` with its checkmark). The other tabs, whose line holds the title, don't show it;
+  - with the `Review` button in the line, it stands right after `Save state`; without it, where `Save state` ends the line, right before it;
+  - when it comes and when it goes, the title, the tags row, the first block of the body, `Save state` and the `Review` button keep their places (± 0.5 px), with the caret in the body and the keyboard shown too (on a line with room for it; a full line is the 360 px case below);
+  - it goes within 1 s of the run's end, and doesn't show for any other status;
+  - a tap on it opens `settings/sync`; its hit area is at least 48 × 48 px;
+  - at 360 × 800 with a long type name and the `Review` button, nothing in the line overlaps or leaves the screen: the type chip gets narrower, `Save state` moves with its end, and everything else keeps its place;
+  - the icon turns; with `prefers-reduced-motion: reduce` it stands still.
+
+  *(L5p; LA once with AC-19)* Test: `fr_ux_07_ac20_syncing_beside_save_state`
 
 ### FR-UX-03 Sync controls are commands (adds to AC-1…AC-62)
 
-- **AC-63** **FR-UX-03 AC-58's rule on AND-4's surfaces (D-2405).** Every control of `settings/sync`, `settings/sync/skipped`, `sync/setup`, the status line, the attachment placeholder and the new Conflicts actions carries a registered `data-command` from RA26. Running each by id (`__TEGG_TEST__.run`) has the tap's effect. Rows of the Drive folder list are object-list rows and stay exempt. *(L5p; L1)* Test: `fr_ux_03_ac63_sync_controls_are_commands`
+- **AC-63** **FR-UX-03 AC-58's rule on AND-4's surfaces (D-2405).** Every control of `settings/sync`, `settings/sync/skipped`, `sync/setup`, the status line, a note's `Syncing`, the attachment placeholder and the new Conflicts actions carries a registered `data-command` from RA26. Running each by id (`__TEGG_TEST__.run`) has the tap's effect. Rows of the Drive folder list are object-list rows and stay exempt. *(L5p; L1)* Test: `fr_ux_03_ac63_sync_controls_are_commands`
 
 ### FR-UX-08 TalkBack and sync (adds to AC-1…AC-31)
 
 - **AC-32** **Named and stated.**
-  - At L5p: the status line is a polite `status` with its text; the switches are `switch`es with RA27's names and `aria-checked`; the placeholder is the `figure` `<name>, not downloaded`; the setup steps' headings are level 1.
+  - At L5p: the status line and a note's `Syncing` (AC-20 of FR-UX-07) are a polite `status` with their text; the switches are `switch`es with RA27's names and `aria-checked`; the placeholder is the `figure` `<name>, not downloaded`; the setup steps' headings are level 1.
   - On the device, `uiautomator dump` lists `Sync now` and both switches as checkable nodes with their names and states.
 
   *(L5p; LA)* Test: `fr_ux_08_ac32_talkback_and_sync`
@@ -724,7 +732,7 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 | NFR-SEC-01 | AC-6…AC-8 (3) | D-2002, D-2005, D-2046; D-2700, D-2702…D-2705, D-2723, D-2729 (AP-2200, AP-2202…AP-2205, AP-2223, AP-2229) |
 | AR-08 | AC-8, AC-9 (2) | D-2021, D-2032; D-2701, D-2706 (AP-2201, AP-2206) |
 | FR-SET-01 | AC-15, AC-16 (2) | D-2411; D-2723, D-2726, D-2728, D-2730 (AP-2223, AP-2226, AP-2228, AP-2230) |
-| FR-UX-07 | AC-19 (1) | D-2725 (AP-2225) |
+| FR-UX-07 | AC-19, AC-20 (2) | D-2725 (AP-2225), D-3592, D-3593 |
 | FR-UX-03, FR-UX-08, FR-UX-05, NFR-OTH-02 | AC-63; AC-32; AC-32; AC-30 (4) | D-2405 |
 | NFR-PERF-08 | AC-3 (1) | D-2010; D-2727 (AP-2227) |
 | FR-UX-01 | AC-11 [manual] (1) | D-2008 |

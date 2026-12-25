@@ -21,7 +21,7 @@ import { encodePath, moveText, standardize } from '@tegg/doc'
 import { addedEmbed, addedWikiLink, chosenLink, isPending, markPending, pendingKey, pendingLinks, settlePending, standardOf, uiOfView } from './added'
 import { htmlToMarkdown } from './html'
 import { noteHref, type LinkChoice } from './links'
-import { calloutFolds, chipAtCaret as chipAt, focusedMindmap, hintElement, isQueryCode, isQueryNode, linkTarget as linkParts, mindmapViews, PENDING_EMBED, presentation, QUERY_SOURCE_META, querySource, uiRefresh, type EditorUi } from './present'
+import { calloutFolds, chipAtCaret as chipAt, emptyNote, focusedMindmap, hintPlugin, isQueryCode, isQueryNode, linkTarget as linkParts, mindmapViews, PENDING_EMBED, presentation, QUERY_SOURCE_META, querySource, uiRefresh, type EditorUi } from './present'
 import { TeggRules } from './rules'
 import { teggExtensions, wikiLabel } from './schema'
 import { protectMindmaps } from './protect'
@@ -2399,15 +2399,7 @@ function emptyHint(text: string) {
   return Extension.create({
     name: 'teggEmptyHint',
     addProseMirrorPlugins() {
-      return [new Plugin({
-        props: {
-          decorations(state) {
-            const doc = state.doc
-            if (!(doc.childCount === 1 && doc.firstChild!.type.name === 'paragraph' && doc.firstChild!.content.size === 0)) return null
-            return DecorationSet.create(doc, [Decoration.widget(1, (view) => hintElement(view, text), { side: 1, ignoreSelection: true, key: 'hint' })])
-          },
-        },
-      })]
+      return [hintPlugin(text, (state) => (emptyNote(state) ? 1 : null))]
     },
   })
 }

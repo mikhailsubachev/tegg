@@ -131,6 +131,7 @@ import { PinsAlert } from './phone/PinsAlert';
 import { PhoneSettingsList, PhoneStorageSettings, PhoneVaultSettings } from './phone/PhoneSettings';
 import { SyncSettings, SyncSkipped } from './phone/SyncSettings';
 import { SyncSetup } from './phone/SyncSetup';
+import { SyncMark } from './phone/SyncMark';
 import { SyncStatusLine } from './phone/SyncStatusLine';
 import { builtIn, startSync, useSyncState } from './phone/syncStore';
 import { phoneConflictRows } from './phone/sync';
@@ -1792,6 +1793,7 @@ export function App() {
   };
   const notePage = (path: string, key: string | number, daily?: DailyInfo, draftInfo?: DraftInfo) => (
       <NotePage
+        syncMark={phone && isAndroid() ? <SyncMark onOpen={() => { void go({ id: 'settings/sync' }); }} /> : undefined}
         key={key}
         phoneTabs={phoneTabsOf()}
         apiRef={noteApi}

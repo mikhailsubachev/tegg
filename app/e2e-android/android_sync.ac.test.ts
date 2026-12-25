@@ -10,7 +10,7 @@
 // - FR-SYN-07 AC-4 (three offline sessions ended by kills, then every edit is uploaded; the pending count);
 // - FR-STO-07 AC-18 (the sync state in `files/sync/<key>/`, nothing in the vault or on Drive; deleting `state.json`
 //   resyncs with zero transfers; deleting the folder unpairs);
-// - FR-SET-01 AC-15, AC-16 (LA once), FR-UX-07 AC-19 (LA once), FR-UX-08 AC-32 (uiautomator), FR-SYN-20 AC-13 (no
+// - FR-SET-01 AC-15, AC-16 (LA once), FR-UX-07 AC-19 with AC-20 (LA once), FR-UX-08 AC-32 (uiautomator), FR-SYN-20 AC-13 (no
 //   request in 10 minutes after HOME), NFR-SEC-01 AC-7 (no socket of the app's uid), AC-8 (no token outside the store),
 //   AR-08 AC-9 (the release build ignores `TEGG_TEST_REMOTE`). FR-SYN-20 AC-13's 10 minutes run in
 //   nightly_android_sync.ac.test.ts (D-2778; AC-Test-Change D-2784, approved by the owner).
@@ -520,24 +520,31 @@ test('fr_set_01_ac16_sign_out_and_remove', async () => {
   assert.deepEqual(since(m), [], 'no request is sent');
 });
 
-// ------------------------------------------------------------------------------------------------ FR-UX-07 AC-19 (LA once)
+// ------------------------------------------------------------------------------------------------ FR-UX-07 AC-19, AC-20 (LA once)
 
 test('fr_ux_07_ac19_sync_status_line', async () => {
   ready();
   const { v } = await paired();
   await openNote(v, 'Výlet');
   for (let i = 1; i <= 12; i++) drivePut(ON_DRIVE(`Pages/Nová ${String(i).padStart(2, '0')}.md`), `Nová poznámka ${i}.\n${'ř'.repeat(200_000)}\n`);
-  await v.eval(`(() => { window.__teggLine = []; new MutationObserver(() => { const l = document.querySelector('[role="status"][aria-label="Sync progress"]'); window.__teggLine.push(l ? l.innerText.trim() : null); }).observe(document.body, { childList: true, subtree: true, characterData: true }); return true; })()`);
+  // D-3592, D-3593: `Syncing` beside `Save state` in the note's title line, and no line below the app bar
+  await v.eval(`(() => {
+    window.__teggSync19 = { marks: [], lines: 0 };
+    const look = () => {
+      const m = document.querySelector('section[data-note-panel="note"]:not([hidden]) [data-title-line] span[role="status"][aria-label="Sync progress"]');
+      window.__teggSync19.marks.push(m ? m.innerText.trim() : null);
+      if (document.querySelector('div[role="status"][aria-label="Sync progress"]')) window.__teggSync19.lines++;
+    };
+    new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
+    return true;
+  })()`);
   await v.invoke('sync_now');
   const s = await waitSynced(v);
-  const tEnd = Date.now();
-  const line = await v.eval<(string | null)[]>('window.__teggLine');
-  const texts = line.filter((x): x is string => !!x);
-  assert.ok(texts.some((t) => /^Syncing 12 files…$/.test(t)), `the line read "Syncing 12 files…" (${[...new Set(texts)].join(' | ')})`);
-  const counts = texts.map((t) => Number(/\d+/.exec(t)?.[0] ?? NaN)).filter((x) => !Number.isNaN(x));
-  assert.ok(counts.length > 1 && counts.at(-1)! < counts[0], 'it counts down');
+  const saw = await v.eval<{ marks: (string | null)[]; lines: number }>('window.__teggSync19');
+  assert.deepEqual([...new Set(saw.marks.filter((x) => x !== null))], ['Syncing'], 'the note\'s title line showed "Syncing" while the files moved');
+  assert.equal(saw.lines, 0, 'no line showed below the app bar');
   const gone = await eventually(() => v.eval<boolean>(`!document.querySelector('[role="status"][aria-label="Sync progress"]')`), (x) => x, 1500);
-  assert.ok(gone && Date.now() - tEnd <= 1500, 'it goes within 1 s of the run\'s end');
+  assert.ok(gone, 'it is gone after the run (the 1 s limit is measured at L5p)');
   assert.equal(s.status, 'upToDate', 'Up to date');
 });
 
@@ -705,7 +712,7 @@ test('fr_syn_20_ac17_run_keeps_going_in_the_background', { timeout: 600_000 }, a
   assert.deepEqual(SIXTY.filter((p) => downloadsOf(rs, p).length === 0), [], 'DirRemote\'s request log holds every download');
   resume(TEST_ID);
   const line = await eventually(() => v.eval<string | null>(`document.querySelector('[role="status"][aria-label="Sync progress"]')?.innerText.trim() ?? null`), (x) => x === null, 5000, 200);
-  assert.equal(line, null, 'back in the foreground, the status line shows nothing');
+  assert.equal(line, null, 'back in the foreground, no "Sync progress" shows');
 });
 
 test('fr_syn_20_ac17_an_error_stops_the_service', { timeout: 600_000 }, async () => {

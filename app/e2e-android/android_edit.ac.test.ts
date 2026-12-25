@@ -238,6 +238,34 @@ test('fr_edt_01_ac19_keyboard_input_matches_the_desktop', async () => {
   assert.ok(await v.waitFor('[role="listbox"][aria-label="Tag suggestions"]', 1500), '(g) #p inside a composition opens Tag suggestions');
 });
 
+// The owner's recording of 2026-12-25 (0.23.0; T1), the LA twin of
+// webkit/bug_typing_fr_edt_01_phone_typing_keeps_text_and_line_phone.test.ts: a keyboard that deletes the only word of a
+// paragraph before it puts in the replacement. Without the fix the caret and the keyboard go, and the text is lost.
+// (The twin's emptied composition isn't here: the test IME can't send an empty text.)
+test('bug_typing_fr_edt_01_a_replaced_first_word_is_kept', async () => {
+  ready();
+  const orig = fixture('phone-edit/Pages/Psaní.md');
+  const { v, vault } = await openEdit();
+  await tapWord(v, 'Konec');
+  assert.ok(await eventually(() => imeShown(), (s) => s, 1500), 'the keyboard');
+  await sleep(300); // fixed-wait: the tap's own caret lands with the keyboard (D-2557)
+  await caretIn(v, 'Konec.', 'end');
+  imeKey(KEYCODE_ENTER);
+  const lastBlock = () => v.eval<string>(`document.querySelector('${BODY}').lastElementChild.innerText.trim()`);
+  assert.equal(await eventually(lastBlock, (x) => x === 'Type here', 3000), 'Type here', 'the hint in the new paragraph');
+  for (const s of ['V', 'Ve', 'Veh']) imeCompose(s);
+  assert.equal(await eventually(lastBlock, (x) => x === 'Veh', 3000), 'Veh', 'the word shows');
+  imeFinish();
+  imeDelete(3, 0);
+  assert.notEqual(await eventually(lastBlock, (x) => x !== 'Veh', 3000), 'Veh', 'the word is deleted');
+  await sleep(500); // fixed-wait: the caret, the focus and the keyboard must still be there later
+  assert.ok(await v.eval<boolean>(`(() => { const s = getSelection(), b = document.querySelector('${BODY}'); return !!s && s.rangeCount > 0 && b.contains(s.focusNode) && b.contains(document.activeElement); })()`), 'the caret and the focus stay in the body');
+  assert.ok(imeShown(), 'the keyboard stays');
+  imeCommit('Běh ');
+  const t = await waitFile(`${vault}/${PSANI}`, (x) => x.includes('Běh'), 4000);
+  assert.equal(normModified(t).trimEnd(), withModified(orig.replace('\nKonec.', '\nKonec.\n\nBěh')).trimEnd(), 'the replacement is saved where the word was');
+});
+
 test('fr_edt_01_ac20_czech_from_the_keyboard_is_nfc', async () => {
   ready();
   const { v, vault } = await openEdit();

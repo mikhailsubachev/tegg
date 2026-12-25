@@ -12,8 +12,8 @@ export type StatusView = { title: string; text: string | null; line: string | nu
 export function statusView(s: Pick<SyncStateDto, 'status' | 'remaining'> & { held?: number }): StatusView {
   switch (s.status) {
     case 'syncing': {
-      const line = t('sync.syncing', { count: s.remaining });
-      return { title: line, text: null, line: s.remaining > 0 ? line : null, action: null };
+      // D-3593: no line, which would move the page; a note shows `Syncing` beside its Save state (`SyncMark`).
+      return { title: t('sync.syncing', { count: s.remaining }), text: null, line: null, action: null };
     }
     case 'offline': return { title: t('sync.offline'), text: t('sync.offlineText'), line: null, action: null };
     case 'retrying': return { title: t('sync.retrying'), text: null, line: null, action: null };
@@ -30,6 +30,10 @@ export function statusView(s: Pick<SyncStateDto, 'status' | 'remaining'> & { hel
     default: return { title: t('sync.upToDate'), text: null, line: null, action: null };
   }
 }
+
+/** D-3592: whether a run is transferring files, when a note shows `Syncing`. */
+export const filesMoving = (s: Pick<SyncStateDto, 'route' | 'status' | 'remaining'> | null): boolean =>
+  !!s && s.route === 'builtIn' && s.status === 'syncing' && s.remaining > 0;
 
 /** A row of the phone's `conflicts` list: an engine row (FR-SYN-20) or one pair of the index's (FR-SYN-04). The paths
  *  identify it (D-2762). */
