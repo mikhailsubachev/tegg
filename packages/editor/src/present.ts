@@ -1734,6 +1734,10 @@ export function hintPlugin(text: string, at: (state: EditorState) => number | nu
   }
   const hold = (e: Event) => {
     if (!view?.dom.contains(e.target as Node | null)) return
+    // Enter empties no word: the new paragraph's hint comes with it (drawn later, it left WebKit's caret outside the text
+    // typed next; FR-UX-04 AC-9).
+    const type = (e as InputEvent).inputType
+    if (type === 'insertParagraph' || type === 'insertLineBreak') return
     held = true
     clearTimeout(timer)
     timer = setTimeout(release, 0)
