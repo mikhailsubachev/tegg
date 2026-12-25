@@ -395,6 +395,7 @@ test('bug_v0191_fr_edt_08_an_unevenly_indented_block_under_a_map_or_a_read_only_
     ['**Mindmap**\n\n- a\n', '  b\nc\n', 'b\nc\n'],
     ['**Mindmap**\n\n- a\n', '  ```js\n  y\n  \n  z\n  ```\n', '```js\ny\n\nz\n```\n'],
     ['1) [ ] a\n', '   b\nc\n', 'b\nc\n'],
+    ['- a\n\n  <div>\n  z\n  </div>\n', '   b\nc\n', 'b\nc\n'], // read-only (`1) [ ]` can be edited since bug_d67)
     ['- a\n', '  b\nc\n', 'b\nc\n'],
   ]) {
     const ed = await open(FM + list + '\nx\n\n' + block)
