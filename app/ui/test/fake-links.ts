@@ -302,6 +302,13 @@ async function daily(cmd: string, a: any, files: Files, ctx: Ctx): Promise<Answe
   const groups = dailyGroups(ctx.objs);
   const of = (x: string) => groups.get(x) ?? [];
   switch (cmd) {
+    // `Core::day_path` (slice SM-2, D-3225): the path the day's note would get, or '' when its file name isn't the date.
+    case 'daily_paths': {
+      const folder = dailyFolder(ctx);
+      const out: Record<string, string> = {};
+      for (const day of a.dates as string[]) out[day] = (await dailyStem(files, day))[0] === day ? `${folder ? `${folder}/` : ''}${day}.md` : '';
+      return { result: out };
+    }
     case 'daily_winners': return { result: Object.fromEntries([...groups].map(([k, g]) => [k, g[0].path])) };
     case 'daily_view': {
       const g = of(date);

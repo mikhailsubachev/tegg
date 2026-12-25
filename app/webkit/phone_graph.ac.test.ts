@@ -378,7 +378,8 @@ test('fr_nav_03_ac20_back_through_the_graph', async ({ page }) => {
   assert.deepEqual((await selection(page)).selected, [], 'nothing selected');
   await (await must(backButton(page), 'the app bar\'s Back')).click();
   assert.ok(await routeIs(page, core, `note/${P.plan}`), '3. the app bar\'s Back returns to Plán\'s note');
-  assert.equal(await page.locator('[role="tab"][data-note-tab="graph"][aria-selected="true"]').count(), 1, '3. on its Graph tab (AND-6)');
+  // the route changes before the note is drawn, so wait for its tab instead of reading it once
+  assert.equal(await eventually(() => page.locator('[role="tab"][data-note-tab="graph"][aria-selected="true"]').count(), (c) => c === 1, 2000), 1, '3. on its Graph tab (AND-6)');
   // a horizontal drag over the canvas pans and never navigates
   await tapGraph(page);
   await waitNodes(page, 10);

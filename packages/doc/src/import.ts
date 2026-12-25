@@ -48,7 +48,8 @@ export type LinkEdit =
   | { n: number; do: 'link'; toPath: string; shown: string }
   /** `title`: the image's object's title (standard-markdown-writing §1). */
   | { n: number; do: 'embed'; file: string; title?: string }
-  | { n: number; do: 'date'; date: string }
+  /** `path`: the day's note, or where it would be; null: no path names the day, so `[[date]]` (D-3225). */
+  | { n: number; do: 'date'; date: string; path?: string | null }
   | { n: number; do: 'drop' }
   | { n: number; do: 'text'; value: string }
 
@@ -384,7 +385,8 @@ function linkPatch(hit: Hit, edit: LinkEdit, source: string, paths: string[]): P
   if (edit.do === 'embed') return whole(body && (isImage(edit.file) || isPdf(edit.file)) ? standardLink(source, attachment(edit.file, edit.title), { embed: true, inTable: l.inTable }) : `![[${nfc(edit.file)}]]`)
   if (edit.do === 'date') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(edit.date)) throw new Error(`import-note: link ${l.n}: not a date`)
-    return whole(body ? standardLink(source, linkTarget(`Daily/${edit.date}.md`, edit.date), { inTable: l.inTable }) : `[[${edit.date}]]`)
+    const path = edit.path === undefined ? `Daily/${edit.date}.md` : edit.path
+    return whole(body && path ? standardLink(source, linkTarget(path, edit.date), { inTable: l.inTable }) : `[[${edit.date}]]`)
   }
   if (edit.do !== 'link') throw new Error(`import-note: link ${l.n}: unknown edit`)
   const shown = strip(edit.shown ?? '').replace(/\s*\r?\n\s*/g, ' ')

@@ -72,7 +72,7 @@ export function addedWikiLink(ui: Ui, schema: Schema, value: string, embed: bool
 
 /** A link to a chosen object; `text` replaces its title. */
 export function chosenLink(ui: Ui, schema: Schema, c: LinkChoice, text?: string): PMNode[] {
-  const std = standardOf(ui)
+  const std = c.wikilink ? null : standardOf(ui)
   if (std) {
     const nodes = inlineNodes(standardLink(std.source, targetOf(c.path.normalize('NFC'), c.title), { text: text ?? c.viaAlias }), schema, [])
     if (nodes.length) return nodes

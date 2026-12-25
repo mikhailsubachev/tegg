@@ -239,6 +239,8 @@ struct ExistingVault {
     root: PathBuf,
     /// The type files' texts the re-check read (§9.2 step 2), by key: what an extended file is patched from.
     texts: Mutex<HashMap<String, String>>,
+    /// The vault's paths of the days the plan's date mentions name; a day without one isn't here (D-3225).
+    days: HashMap<String, String>,
 }
 
 /// One created file of the run in the vault: the core's staged create with the journal lines of §9.6.
@@ -372,6 +374,10 @@ impl TargetSink for ExistingVault {
         ctx.host.all_files().into_iter().filter(|p| !planner::outside_objects(p)).collect()
     }
 
+    fn day_path(&self, day: &str) -> Option<String> {
+        self.days.get(day).cloned()
+    }
+
     fn recheck(&self, job: &Job, ctx: &ImportCtx<'_>) -> Result<(), ImportError> {
         let host = ctx.host;
         // Step 2: the type files (D-1548).
@@ -482,7 +488,9 @@ pub(crate) fn start(plan: Plan, scan: &Scan, core: &tegg_core::Core, env: &Impor
         PlanTarget::Existing { name, .. } => name.clone(),
         PlanTarget::NewVault { name, .. } => name.clone(),
     };
-    let sink = ExistingVault { root, texts: Mutex::default() };
+    let named: HashSet<&str> = plan.links.iter().filter(|l| l.outcome == LinkOutcome::DateMention).map(|l| render::mentioned_day(&l.target)).collect();
+    let days = named.into_iter().filter_map(|day| Some((day.to_string(), tegg_format::parse_date(day).and_then(|d| core.daily_note(d)).or_else(|| core.day_path(day))?))).collect();
+    let sink = ExistingVault { root, texts: Mutex::default(), days };
     let shared = Arc::new(Shared::default());
     let job = Arc::new(Job { state: Mutex::new(State { vault_name, ..Default::default() }), planned: plan, checked: Default::default(), source: scan.source.clone(), env: env.clone(), now, shared: shared.clone(), target: Box::new(sink) });
     let jobs = core.jobs();

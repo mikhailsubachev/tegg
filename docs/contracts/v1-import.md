@@ -831,7 +831,7 @@ export type FmValue =
 export type LinkEdit =
   | { n: number; do: 'link'; toPath: string; shown: string }          // → `[[<D-184 target>|shown]]`, or a Markdown link (D-1552); `toPath` is an object's path, or an attachment's for a plain link to a media file (D-1560)
   | { n: number; do: 'embed'; file: string }                          // → `![[<file name>]]`: image syntax and embeds only (D-1560)
-  | { n: number; do: 'date'; date: string }                           // → `[[YYYY-MM-DD]]`
+  | { n: number; do: 'date'; date: string; path?: string | null }     // → a standard link to `path`, the day's note or where it would be (absent: `Daily/<date>.md`); `null`, or in a property: `[[YYYY-MM-DD]]` (D-3225)
   | { n: number; do: 'drop' }                                         // a reference to a missing file (FR-IMP-14 AC-4)
   | { n: number; do: 'text'; value: string }                          // FR-IMP-21: the link in a frontmatter value becomes plain text
 
@@ -907,7 +907,7 @@ The exact bytes are fixed by the expected outputs (`tests/fixtures/import/capaci
    - In both forms the link's outcome is `attachment` and the target carries no path: attachment names are unique in `_attachments/`, and in an existing vault free of every existing file's name (§5.2).
    - A wikilink to an Image or PDF **object** is an ordinary link to that object (FR-IMP-14 AC-8).
 5. **Relation values** in frontmatter: `{ link }` / `{ links }` written as `"[[<D-184 target>]]"` with no alias unless D-184 needs one.
-6. **Date links (D-1546).** Always `[[YYYY-MM-DD]]`, also when the imported day was written as `Daily/2026-02-02 (2).md`: a date link means the day, and the day's note is decided by the index (§12.3). The engine never writes a path form to an imported Daily Note for a date mention.
+6. **Date links (D-1546, D-3225).** In a body a standard link to the day's note in the target, or to the path it would get (`TargetSink::day_path`: its folder and file name); without such a path, to the imported note `<date>.md`, else `[[YYYY-MM-DD]]`. In a property always `[[YYYY-MM-DD]]`. Also when the imported day was written as `Daily/2026-02-02 (2).md`: a date link means the day, and the day's note is decided by the index (§12.3). The engine never writes a path form to an imported Daily Note for a date mention.
 7. **Text that can't be an alias (D-1552).** Tegg's wikilink syntax has no escape: inner text can't hold `[` or a single `]`, and `|` separates the alias (`packages/doc/src/wikilink.ts`). A Markdown link whose plain text holds `[`, `]` or `|` therefore **stays a Markdown link**: only its destination is rewritten, to the target's path relative to the linking note's folder, percent-encoded as Tegg writes it (spaces as `%20`, D-825): `[viz [poznámka] zde](C%C3%ADl.md)` keeps its text byte for byte and becomes `[viz [poznámka] zde](Cíl.md)`. It resolves in Tegg (D-155) and in Obsidian, and renames follow it (ms4-jobs §2.3). `PlannedLink.kept_as_markdown` is true; it is not a simplified link. FR-IMP-10 AC-9 expects this form (changed by D-1552).
 8. **In a table cell** the alias separator is written `\|` (dialect §5), so a rewritten link never splits a row.
 9. **Simplified links (D-1533).** Formatting in the text is dropped; an image inside a rewritten link is dropped with it and its own outcome stays `external` or `attachment` (FR-IMP-10 AC-12). Both are rows of the report's `Simplified links`.

@@ -1266,7 +1266,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   };
 
   const prepared = useRef<{ key: string; p: Prepared | null } | null>(null);
-  /** FR-DLY-08 AC-1…AC-3: a date row inserts `[[YYYY-MM-DD]]` at the `@` (D-333); `Pick a date…` opens the calendar. */
+  /** FR-DLY-08 AC-1…AC-3: a date row inserts the link to the day at the `@` (D-333); `Pick a date…` opens the calendar. */
   const [pick, setPick] = useState<{ at: { left: number; top: number } } | null>(null);
   const insertDate = async (date: string) => {
     const e = edRef.current;
@@ -1276,11 +1276,11 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     setPick(null);
     dismissed.current = `${s.at ? 'a' : 'l'}${s.from}`;
     const to = e.view.state.selection.from;
-    // The day's note, or the path it would get (standard-markdown-writing §1).
+    // The day's note, or the path it would get (standard-markdown-writing §1); `dayPath: ''`: no path names the day (D-3225).
     const info = (await ipc.linkResolve(pathRef.current, [date]).catch(() => []))[0] ?? { target: date, kind: 'date-missing', path: null, title: null, type: 'daily-note' };
     if (edRef.current !== e) return;
     rememberLink(links.current, pathRef.current, date, info as LinkInfo);
-    e.commands.replaceWithLink(s.from, to, { path: info.path ?? (info.dayPath || `Daily/${date}.md`), title: date, fromPath: pathRef.current, stemResolves: true });
+    e.commands.replaceWithLink(s.from, to, { path: info.path ?? (info.dayPath || `Daily/${date}.md`), title: date, fromPath: pathRef.current, stemResolves: true, wikilink: !info.path && info.dayPath === '' });
     focusEditor();
   };
   const chooseLink = async (row: Row, asType?: string) => {
