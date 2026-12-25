@@ -49,7 +49,7 @@ the dialog.
 - **AC-7** **Daily Notes calendar is the same picker.** The calendar of R18 (title-bar date and palette `Open calendar`) has R89's month, grid, keyboard and quick picks `Today`, `Tomorrow`, `This week` (v0.94, AP-1189; was `Today`, `Tomorrow`, `Next week`, `Fri`), and its `Date` field; it keeps the name `Calendar`, the `data-has-note` marks and descriptions, and has no `No date`. Choosing a day opens `daily/<date>` as before (FR-DLY-03 AC-3…AC-6); `This week` opens `daily/2026-10-16`. *(L5)*
 ### FR-DLY-08 Date mentions (D-763)
 
-- **AC-9** **`Pick a date…` in the `@` list.** In Zmínky, `@` › `Pick a date…` opens `Pick date` anchored at the caret (R89, without `No date`); choosing 20 inserts `[[2026-10-20]]` at the `@` position; typing `fri` in `Date` and ⏎ inserts `[[2026-10-16]]`; Esc returns to the list with the query intact (FR-DLY-08 AC-3). *(L5)*
+- **AC-9** **`Pick a date…` in the `@` list.** In Zmínky, `@` › `Pick a date…` opens `Pick date` anchored at the caret (R89, without `No date`); choosing 20 inserts `[2026-10-20](../Daily/2026-10-20.md)` at the `@` position; typing `fri` in `Date` and ⏎ inserts `[2026-10-16](../Daily/2026-10-16.md)`; Esc returns to the list with the query intact (FR-DLY-08 AC-3). *(L5)*
 
 ### FR-CAP-01 The capture (D-763)
 

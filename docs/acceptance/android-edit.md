@@ -272,7 +272,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
   Only block 5 and `modified` change. *(L5p)* Test: `fr_edt_05_ac8_bold_and_italic_from_the_bar`
 - **AC-9** **Link (D-145).** With `blok` selected, `Link` opens RA18's link panel with the field `Link` focused:
-  - choosing Cíl from its suggestions saves `[[Cíl|blok]]`;
+  - choosing Cíl from its suggestions saves `[blok](./Cíl.md)` (D-3101);
   - `https://example.com/a?b=c` and the keyboard's Done save `[blok](https://example.com/a?b=c)`;
   - `javascript:alert(1)` and `file:///etc/hosts` are refused with editor FR-EDT-05 AC-4's message, and nothing changes;
   - with the caret in a link, `Link` offers `Remove link` (AC-5).
@@ -284,7 +284,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 - **AC-12** **The panel (RA18; AP-2072).** `[[`, sent as RA16 sends it in Psaní, opens `Link suggestions` in the bar's place, its bottom edge at the keyboard's top (± 2 device px on the device). Each row (≥ 56 px) shows the type icon, the title and, for duplicate titles, backlinks.md FR-LNK-14 AC-6's details. The matching is editor FR-EDT-06 AC-1 and AC-2's: `[[cil`, `[[CÍL` and an NFD `[[cíl` list Cíl first; `[[Dvojník` lists both Dvojník objects; Šablona and Smazaná are never listed. *(L5p; LA once)* Test: `fr_edt_06_ac12_link_panel_on_the_phone`
 - **AC-13** **Choosing and creating (AP-2072; T2).**
   - A tap on a row saves editor FR-EDT-06 AC-3 (a)…(e)'s bytes, closes the panel, leaves the caret after the chip and keeps the keyboard.
-  - The last two rows are `Create "<q>"` (the default type) and `Create "<q>" as…` (the type sheet), not the board's `New Page “<q>”`. `Create "Nová stránka"` writes exactly `Quick Notes/Nová stránka.md` (`note_create`) and then the edited note with `[[Nová stránka]]`, and doesn't navigate; `as…` › `Page` creates `Pages/Nová stránka.md`.
+  - The last two rows are `Create "<q>"` (the default type) and `Create "<q>" as…` (the type sheet), not the board's `New Page “<q>”`. `Create "Nová stránka"` writes exactly `Quick Notes/Nová stránka.md` (`note_create`) and then the edited note with `[Nová stránka](../Quick%20Notes/Nová%20stránka.md)`, and doesn't navigate; `as…` › `Page` creates `Pages/Nová stránka.md`.
   - `@` opens the same panel with editor FR-EDT-06 AC-8…AC-10's rules.
   - A note created here has a fixed title (FR-EDT-01 AC-18).
 
