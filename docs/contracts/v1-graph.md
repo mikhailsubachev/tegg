@@ -216,7 +216,8 @@ type GraphViewStateDto = {
   `index:progress` `done` after `NotReady` → re-query (D-1005).
 - A selected node missing from the new result clears the selection and the column's preview (D-915).
 - `Show all` stays on across live updates while centre, depth and filters stay (D-979).
-- Loading state only when no answer arrived 300 ms after the request; controls stay enabled.
+- Loading state only when no answer arrived 300 ms after the request; controls stay enabled. A live re-query of the request
+  whose answer is on screen never shows it, nor when it ends in `NotReady`: the picture stays until the next answer (D-3594).
 - Marks: `perfMark('graph-request')` when the request is sent; `perfMark('graph-ready')` after the next animation frame
   once nodes and edges are painted at rest. NFR-PERF-11 (D-986) measures between them.
 
@@ -468,7 +469,8 @@ export type HistoryEntry = { route: Route; scrollTop: number; graph?: GraphHando
   kept neighbour, 150 ms fade-in, none under Reduce motion).
 - A centre change (navigation, rename) → a new request with no `previous` (a fresh seeded layout) and no selection; a
   rename keeps the layout when `objectId` is unchanged (node keys, §4).
-- Loading only when no answer arrived 300 ms after the request; the panel's loading has no animation at all.
+- Loading only when no answer arrived 300 ms after the request, and never for a live re-query of the request whose answer is
+  on screen (§6, D-3594); the panel's loading has no animation at all.
 - Marks: `perfMark('graph-request')` / `perfMark('graph-ready')` as §6, for NFR-PERF-11 AC-3, without a `detail`
   (the IPC `perf_mark` takes a name only): the panel and the full view are never shown together (D-988), so the marks
   of a run are the shown view's.

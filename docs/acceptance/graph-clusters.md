@@ -149,6 +149,23 @@ Canvases: **full** 900 × 640, **panel** 288 × 640, **phone** 412 × 760 and 36
   with an equal result starts no layout. (5) An update that arrives before the final picture ends with exactly the new
   result's nodes and links drawn; the older result is never drawn after it.
   *(L1; L5; L6 once)* Test: `fr_grp_01_ac103_live_updates_keep_places`
+- **AC-106** **The graph stays on screen while it updates (D-3594; amends D-912, D-990).** For graphs of any size, in the side
+  panel, the full view, the vault graph and the phone's two graph pages (the note's Graph tab holds the same view), with the fake core answering after 1,500 ms or more once the
+  graph is drawn:
+  1. A new note linked to a drawn one is written. From the write until the new note is drawn, every node drawn before is in
+     the DOM in every frame, and no loading element (skeleton nodes, `status` `Loading…` or `Building the graph…`) appears
+     at any time. The new graph then replaces the old one.
+  2. While the update runs, a click or a tap on a node still does what it does at rest (it selects and previews the node).
+  3. When the core reports `NotReady` for the update, the graph stays the same way, and the new note is drawn once
+     `index:progress` reports `done`, without a reload.
+  4. Another depth (in the vault graph another type filter) chosen while an update runs shows the loading state 300 ms after its request, as AC-24 and AC-38 say. So
+     does an update that arrives while the answer for another depth is still awaited: the loading state shows, or stays,
+     until the answer to the last request arrives. The graph of that depth is then drawn.
+
+  A rename of the centre note counts as another centre, and AC-41 and D-1054 stay as they are. After an error (D-2903) no
+  graph is on screen, so the next request shows the loading state again.
+
+  *(L5, L5p)* Test: `fr_grp_01_ac106_graph_stays_while_it_updates`
 - **AC-104** **The owner's maximums for two notes (D-3443).** In the sample vault (`tests/fixtures/vaults/graph`), with every type
   shown, on the full, panel and phone canvases, the final picture of the local graph has at most this many crossings:
 

@@ -1,7 +1,7 @@
 // Slice AND-5a (docs/contracts/android-graph.md §1, §8.6): GraphPage's request lifecycle (v1-graph §6), extracted
 // without behaviour change so the phone's page uses it too: one request in flight (a newer one wins, a late answer is
 // dropped), `Cancelled` ignored, `NotReady` keeps the loading state until `index:progress` `done` (D-990, D-1005), the
-// 300 ms loading rule (D-912), R110's deleted and error states, an external rename followed by `objectId` (D-981), live
+// 300 ms loading rule (D-912; an update of the graph on screen keeps the graph instead, D-3594), R110's deleted and error states, an external rename followed by `objectId` (D-981), live
 // updates debounced with an equal result not redrawn (D-980) and the `graph-request` mark (D-986). Slice GP (v1-graph
 // §20.7, D-2913): no presets; a change re-asks unless every path is portable config outside `.tegg/types/`
 // (`graphRelevant`). Every view asks with `cap: GRAPH_DRAWN_MAX` (D-3141).
@@ -51,6 +51,8 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
   const seq = useRef(0);
   const shown = useRef<{ json: string; depth: number; sizeKey: string; mode: string } | null>(null);
   const objectId = useRef<string | null>(null);
+  /** The request whose answer `result` holds. */
+  const answered = useRef<string | null>(o.initial ? JSON.stringify(o.req) : null);
   const opts = useRef(o);
   opts.current = o;
   const reqRef = useRef(o.req);
@@ -58,7 +60,9 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
 
   const ask = useCallback(async (r: AnyGraphRequest, live: boolean) => {
     const my = ++seq.current;
-    const timer = window.setTimeout(() => { if (seq.current === my) setLoading(true); }, LOADING_AFTER);
+    // D-3594: an update of the picture on screen keeps it, however long the answer takes.
+    const key = JSON.stringify(r), keep = live && answered.current === key;
+    const timer = keep ? 0 : window.setTimeout(() => { if (seq.current === my) setLoading(true); }, LOADING_AFTER);
     try {
       void ipc.perfMark('graph-request').catch(() => {}); // NFR-PERF-11 (D-986): the benchmark's start
       const res = isVaultRequest(r) ? await ipc.graphVault(r) : await ipc.graphNeighbourhood(r);
@@ -67,6 +71,7 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
       setLoading(false);
       setFailure(null);
       setBroken(false);
+      answered.current = key;
       const centre = res.nodes.find((n) => n.depth === 0);
       if (centre) { objectId.current = centre.objectId; opts.current.onTitle?.(displayTitle(centre)); }
       const json = JSON.stringify(res);
@@ -77,7 +82,10 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
       if (seq.current !== my) return;
       const err = e as { kind?: string; title?: string; name?: string };
       if (err?.kind === 'Cancelled') return;
-      if (err?.kind === 'NotReady') return; // the loading state stays until the index is ready (D-990)
+      if (err?.kind === 'NotReady') {
+        if (keep) setLoading(false);
+        return; // the loading state, or the picture (D-3594), stays until the index is ready (D-990)
+      }
       window.clearTimeout(timer);
       // A local graph's request (every local request is also a vault one structurally, so the predicate can't narrow it).
       const local = isVaultRequest(r) ? null : (r as GraphRequestDto);
@@ -90,6 +98,7 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
         }
         setLoading(false);
         setResult(null);
+        answered.current = null;
         shown.current = null;
         opts.current.onFailure?.();
         const title = err.kind === 'CentreInTrash' ? (err.title ?? err.name ?? stemOf(local.centre)) : (result?.nodes.find((n) => n.depth === 0)?.title ?? stemOf(local.centre));
@@ -97,6 +106,7 @@ export function useGraphQuery(o: GraphQueryOptions): GraphQuery {
         return;
       }
       setLoading(false);
+      answered.current = null; // the error takes the picture's place
       setBroken(true); // D-2903
     }
   }, [result]);

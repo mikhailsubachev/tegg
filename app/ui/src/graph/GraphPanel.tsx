@@ -174,9 +174,13 @@ export function GraphPanel(p: GraphPanelProps) {
   }, []);
 
   // ------------------------------------------------------------------ requests (§6, §15.1)
+  /** The request whose answer `result` holds. */
+  const answered = useRef<string | null>(null);
   const ask = useCallback(async (r: GraphRequestDto, live: boolean) => {
     const my = ++seq.current;
-    const timer = window.setTimeout(() => { if (seq.current === my) setWaiting(true); }, LOADING_AFTER);
+    // D-3594: an update of the picture on screen keeps it, however long the answer takes.
+    const key = JSON.stringify(r), keep = live && answered.current === key;
+    const timer = keep ? 0 : window.setTimeout(() => { if (seq.current === my) setWaiting(true); }, LOADING_AFTER);
     try {
       void ipc.perfMark('graph-request').catch(() => {}); // NFR-PERF-11 AC-3 (D-1043)
       const res = await ipc.graphNeighbourhood(r);
@@ -186,6 +190,7 @@ export function GraphPanel(p: GraphPanelProps) {
       setError(null);
       setFailure(null);
       setBroken(false);
+      answered.current = key;
       const centre = res.nodes.find((n) => n.depth === 0);
       if (centre) known.current = { centre: r.centre, objectId: centre.objectId ?? (known.current?.centre === r.centre ? known.current.objectId : null), title: displayTitle(centre) };
       setLastCounts(res.typeCounts);
@@ -197,7 +202,7 @@ export function GraphPanel(p: GraphPanelProps) {
       const err = e as { kind?: string; title?: string; name?: string };
       if (err?.kind === 'Cancelled') return; // a newer request runs
       window.clearTimeout(timer);
-      if (err?.kind === 'NotReady') { setWaiting(false); setError('NotReady'); return; } // D-990: Loading until done
+      if (err?.kind === 'NotReady') { setWaiting(false); setError(keep ? null : 'NotReady'); return; } // D-990: Loading until done; D-3594: or the picture
       if (err?.kind === 'CentreNotFound' || err?.kind === 'CentreInTrash') {
         // A rename is followed, never shown as deleted (D-914, D-1039).
         const mine = known.current?.centre === r.centre ? known.current : null;
@@ -214,6 +219,7 @@ export function GraphPanel(p: GraphPanelProps) {
         setError(null);
         setBroken(false);
         setResult(null);
+        answered.current = null;
         shown.current = null;
         dropSelection();
         const fallback = mine?.title ?? (centreTitle.current || stemOf(r.centre));
@@ -223,6 +229,7 @@ export function GraphPanel(p: GraphPanelProps) {
       }
       setWaiting(false);
       setError(null);
+      answered.current = null; // the error takes the picture's place
       setBroken(true); // D-2903
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -265,7 +272,7 @@ export function GraphPanel(p: GraphPanelProps) {
   // One request per change (StrictMode's second run of the effect sends none, FR-GRP-01 AC-40).
   const asked = useRef<string | null>(null);
   useEffect(() => {
-    if (!req) { asked.current = null; seq.current++; setWaiting(false); setError(null); setBroken(false); setFailure(null); setResult(null); shown.current = null; return; }
+    if (!req) { asked.current = null; seq.current++; setWaiting(false); setError(null); setBroken(false); setFailure(null); setResult(null); answered.current = null; shown.current = null; return; }
     const key = JSON.stringify(req);
     if (asked.current === key) return;
     const prevCentre = asked.current ? (JSON.parse(asked.current) as GraphRequestDto).centre : null;
