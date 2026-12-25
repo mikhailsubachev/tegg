@@ -530,7 +530,7 @@ export interface TeggEditor {
   };
   destroy(): void;
 }
-export type LinkChoice = { path: string; title: string; viaAlias?: string; fromPath: string; stemResolves: boolean };
+export type LinkChoice = { path: string; title: string; viaAlias?: string; fromPath: string; stemResolves: boolean; wikilink?: boolean /* keep `[[…]]`: no path names the target (D-3225) */ };
 export function createEditor(opts: EditorOptions): TeggEditor;
 /** D-184: the wikilink text to insert for a chosen object. */
 export function linkText(c: LinkChoice): string;   // 'Cíl', 'Cíl|Reading list', 'Quick Notes/Dvojník|Dvojník'

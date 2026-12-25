@@ -5,7 +5,9 @@
 
 import { decodePath, fileLink, isAttachmentTarget } from '@tegg/doc'
 
-export type LinkChoice = { path: string; title: string; viaAlias?: string; fromPath: string; stemResolves: boolean }
+/** `wikilink`: the link stays `[[…]]`, as no path names its target (D-3225: a day without a note in a vault with other
+ *  daily file names). */
+export type LinkChoice = { path: string; title: string; viaAlias?: string; fromPath: string; stemResolves: boolean; wikilink?: boolean }
 
 export function linkText(c: LinkChoice): string {
   const path = c.path.normalize('NFC').replace(/\.md$/i, '')

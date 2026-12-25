@@ -2492,7 +2492,12 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
         const v = (k: string) => (typeof f[k] === 'string' ? f[k].trim() : null);
         return { review: v('review'), status: v('status'), due: v('due'), completed: v('completed') };
       };
-      return (a.targets as string[]).map((given) => { const r = resolveOne(given); return { object: null, ...r, ...fields(r.kind === 'media' ? null : r.path) }; });
+      const found = (a.targets as string[]).map((given) => { const r = resolveOne(given); return { object: null, ...r, ...fields(r.kind === 'media' ? null : r.path) }; });
+      // `with_day` (slice SM-2): a day without a note has the path its note would get, asked for the target as given.
+      const isDay = (r: { target: string; kind: string }) => r.kind === 'date-missing' && isDate(r.target.normalize('NFC').trim());
+      const dates = found.filter(isDay).map((r) => r.target.normalize('NFC').trim());
+      const paths: Record<string, string> = dates.length ? (await w.__teggLinks('daily_paths', { dates }, state.vault!.files, {})).result : {};
+      return found.map((r) => (r.kind === 'date-missing' ? { ...r, dayPath: isDay(r) ? paths[r.target.normalize('NFC').trim()] : '' } : r));
       function resolveOne(given: string): { target: string; kind: string; path: string | null; title: string | null; type: string | null; object?: string | null } {
         let t = String(given).normalize('NFC').trim();
         const cut = t.search(/[#|]/);
