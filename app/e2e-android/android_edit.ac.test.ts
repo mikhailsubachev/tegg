@@ -374,8 +374,9 @@ test('fr_edt_06_ac13_choose_and_create_on_the_phone', async () => {
   await v.eval(`(() => { const o = [...document.querySelectorAll('[aria-label="Link suggestions"] [role="option"]')].find((x) => x.innerText.trim() === 'Create "Nová stránka"'); o.click(); return true; })()`);
   const made = await eventually(() => sh(`ls ${quote(`${vault}/Quick Notes`)}`, false), (l) => l.includes('Nová stránka.md'), 3000);
   assert.ok(made.includes('Nová stránka.md'), 'Quick Notes/Nová stránka.md on the device');
-  const t = await waitFile(`${vault}/${PSANI}`, (x) => x.includes('[[Nová stránka]]'), 3000);
-  assert.ok(t.includes('[[Nová stránka]]'), 'Psaní holds [[Nová stránka]]');
+  const link = '[Nová stránka](../Quick%20Notes/Nová%20stránka.md)'; // a standard link (D-3101), as the AC gives it
+  const t = await waitFile(`${vault}/${PSANI}`, (x) => x.includes(link), 3000);
+  assert.ok(t.includes(link), `Psaní holds ${link}: ${t}`);
   assert.deepEqual(ipcWrites().filter((c) => c === 'note_create' || c === 'note_write'), ['note_create', 'note_write'], 'note_create, then the edited note');
 });
 
@@ -385,13 +386,16 @@ test('fr_edt_08_ac15_composition_never_saved_half_done', async () => {
   ready();
   const { vault, v } = await openEdit();
   await tapWord(v, 'Konec');
+  // the tap's own caret lands with the keyboard: wait for it and ~300 ms before placing the caret (D-2557, D-2809)
+  assert.ok(await eventually(() => imeShown(), (s) => s, 1500), 'the keyboard');
+  await sleep(300); // fixed-wait: the tap's own caret lands with the keyboard (D-2557)
   await caretIn(v, 'Konec.', 'end');
   imeCompose('zářijo');
   home();
   await sleep(2000);
   sh(`am force-stop ${TEST_ID}`);
   const t = read(`${vault}/${PSANI}`);
-  assert.ok(t.includes('Konec.zářijo'), 'the file contains zářijo (the hidden flush, CP-6)');
+  assert.ok(t.includes('Konec.zářijo'), `the file contains zářijo (the hidden flush, CP-6): ${t}`);
   assert.deepEqual(tmpFiles(vault), [], 'no .tegg-tmp file is left');
 });
 
