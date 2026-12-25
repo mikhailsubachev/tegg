@@ -145,3 +145,32 @@ test('bug_d67_fr_fmt_07_a_numbered_checklist_with_brackets_can_be_edited', async
   ed.view.dispatch(ed.view.state.tr.insertText('!', end))
   assert.equal(await body((await ed.save())!), '1) [ ] a\n2) [x] b!\n')
 })
+
+// Read-only lists (HTML or a formula in an item): third QA review, 2026-12-25.
+const MATH = (m: string, i: string) => `${i}${m} a\n\n${i}  $$\n${i}  z\n${i}  $$`
+for (const [name, above, list, saved] of [
+  ['a_formula_under_a_formula', MATH('*', ''), MATH('-', '  '), `${MATH('*', '')}\n\n${MATH('-', '')}\n`],
+  ['html', '* x', '  - a\n\n    <div>\n    z\n    </div>', '* x\n\n- a\n\n  <div>\n  z\n  </div>\n'],
+] as const) {
+  test(`bug_d67_fr_fmt_07_an_indented_read_only_list_saves_${name}`, async () => {
+    const ed = await open(`${FRONT}${above}\n\nSep.\n\n${list}\n`)
+    removeBlock(ed, 1)
+    assert.equal(await body((await ed.save())!), saved)
+  })
+}
+test('bug_d67_fr_fmt_07_an_uneven_read_only_map_never_moves_an_item', async () => {
+  const ed = await open(`${FRONT}- x\n\nSep.\n\n  **Mindmap**\n\n  - a\n- b\n  - c\n\n    <div>\n    x\n    </div>\n`)
+  removeBlock(ed, 1)
+  const { parse } = await import('@tegg/doc')
+  const saved = await ed.save()
+  const depth = (n: any, d = 0): number => (n.type === 'html' ? d : Math.max(0, ...(n.children ?? []).map((c: any) => depth(c, d + (c.type === 'listItem' ? 1 : 0)))))
+  assert.equal(Math.max(...parse(saved!).blocks.map((b) => depth(b.node))), 2, JSON.stringify(await body(saved!)))
+})
+test('bug_d67_fr_fmt_07_an_edited_list_behind_a_hidden_comment_keeps_its_marker', async () => {
+  const ed = await open(`${FRONT}- a\n\n<!-- -->\n\n- b\n\nX.\n\n- c\n`)
+  let end = -1
+  ed.view.state.doc.descendants((n: any, q: number) => { if (n.isText && n.text === 'b') end = q + 1 })
+  ed.view.dispatch(ed.view.state.tr.insertText('!', end))
+  removeBlock(ed, 2)
+  assert.equal(await body((await ed.save())!), '- a\n\n<!-- -->\n\n- b!\n\n* c\n')
+})

@@ -193,7 +193,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
         const sameLists = prev.node.type.name === it.node.type.name && /List$/.test(it.node.type.name) && listMarker(prev.text) === listMarker(it.text)
         // Two indented code blocks in a row would also merge into one.
         const indentedPair = /^( {4}|\t)/.test(prev.text) && /^[ \t]/.test(it.text)
-        if (attempt === 'end-list comment' && !together && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists || indent !== '')) || indentedPair)) {
+        if (attempt === 'end-list comment' && !together && ((/List$/.test(prev.node.type.name) && (/^[ \t]/.test(it.text) || sameLists)) || (indent !== '' && (/List$/.test(prev.node.type.name) || listTree(prev.text) !== null)) || indentedPair)) {
           gap = eol + eol + END_LIST + eol + eol + indent
         }
         out += gap
@@ -375,16 +375,25 @@ function readBlock(text: string): { node: Doc['blocks'][number]['node']; content
   return { node, content: JSON.stringify(comparable(blockToPM(node, doc.text))) }
 }
 
+/** The Markdown tree of a text that is one block with a list in it, without positions; null for anything else. */
+function listTree(text: string): string | null {
+  const { blocks } = parse(text)
+  const tree = blocks.length === 1 ? JSON.stringify(blocks[0].node, (k, v) => (k === 'position' || k === 'spread' || k === 'data' ? undefined : v)) : ''
+  return tree.includes('"type":"list"') ? tree : null
+}
+
 /** An item's source bytes without the block's indent. A block whose lines have less indent than its first one (or a tab)
  *  can read differently then, as a list item that moves to another level: it is rendered instead (bug_d67). Null when
  *  that isn't possible (a read-only list). */
 function flattened(it: Item, indent: string, eol: string): string | null {
   const flat = outdent(it.base, indent)
-  const raw = it.node.type.name === 'rawBlock'
-  if (raw && listMarker(it.base) === null) return flat
+  if (it.node.type.name === 'rawBlock') {
+    // Its Markdown tree is compared, where HTML and formulas are already without the indent of what holds them.
+    const tree = listTree(indent + it.base)
+    return tree === null || listTree(flat) === tree ? flat : null
+  }
   const before = readBlock(indent + it.base)
   if (!before || readBlock(flat)?.content === before.content) return flat
-  if (raw) return null
   const written = fit(renderBlock(pmToBlock(it.node.toJSON()), it.base), eol)
   return readBlock(written)?.content.normalize('NFC') === before.content.normalize('NFC') ? written : null // a rendered block is written in NFC
 }
@@ -864,7 +873,8 @@ function separateLists(items: Item[], eol: string, lead: (it: Item) => string, a
       const near = (a: Item | undefined, b: Item | undefined) => (!a || !b || a.src === null || b.src === null ? 0 : apart(a, b) ? 3 : b.src === a.src + 1 ? 1 : 0)
       return near(items[i - 1], items[i]) + near(items[i], items[i + 1])
     }
-    let victimIndex = !b.unchanged ? k : !a.unchanged ? k - 1 : kept(k - 1) <= kept(k) ? k - 1 : k
+    const [heldA, heldB] = [kept(k - 1) >= 3, kept(k) >= 3]
+    let victimIndex = heldA !== heldB ? (heldA ? k : k - 1) : !b.unchanged ? k : !a.unchanged ? k - 1 : kept(k - 1) <= kept(k) ? k - 1 : k
     // FR-FMT-07 AC-15: a list holding an embed line keeps its marker (its embed line keeps its bytes); the other list
     // is re-marked, and when both hold one, the end-list comment separates them instead.
     const hasEmbed = (it: Item) => it.unchanged && /!\[\[/.test(it.text)
