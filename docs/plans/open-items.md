@@ -127,7 +127,8 @@ below ran on the real app for the first time. Logs stay local (not committed).
   to the final one on the reference Mac. No target is set. Next: the owner decides whether one is needed.
 - **Graph links that needn't cross, left from the QA review (D-3589, D-3590; 2026-12-24):**
   - the passes and the clearing of the marks have a work limit each, not one together; 1,000 notes take 12.4 s in hidden WebKit and
-    took up to 14.8 s in the real app (limit 15 s, NFR-PERF-11 AC-11). Next: one shared limit; repeat the real-app speed test before a release.
+    took up to 14.8 s in the real app (limit 15 s, NFR-PERF-11 AC-11). Next: one shared limit; repeat the real-app speed test
+    (0.23.0 went out without it).
   - without the worker, `straight` and `arrange` (`graph/planar.ts`) don't yield, so a large graph may hold the UI longer than AC-12 allows.
   - after a live update `info.ring` (read by tests only) can name wrong radii and slots for a ring with a note below a line.
   - crossings made only by the clearing of the marks are cleared again; no graph with that was found in 2,400, so no test shows it.
