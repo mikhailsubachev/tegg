@@ -1,7 +1,7 @@
 # Contract: Share to Tegg on Android (slice SH)
 
 Implements [android-share.md](../acceptance/android-share.md) (FR-CAP-08; D-3540…D-3557, D-3560, D-3561…D-3581; plan
-[android-share-plan.md](../plans/android-share-plan.md), §9 over §2 and §8). It amends
+[android-share-plan.md](../archive/plans/android-share-plan.md), §9 over §2 and §8). It amends
 [android-shell.md](android-shell.md) §2.1, §2.2, §6, §12, [android-phone.md](android-phone.md) §2.3,
 [android-sync.md](android-sync.md) (the `Wrote` trigger) and [ms5-capture.md](ms5-capture.md) §2.2, §3. The Mac app,
 the file format and the index don't change. Points still open are in §15 (AP-SH32…); §14 lists the contract's own

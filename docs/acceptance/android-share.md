@@ -1,6 +1,6 @@
 # Acceptance Criteria: Share to Tegg on Android (slice SH)
 
-See [README](README.md) for conventions. FR-CAP-08 (BRD v1.540, v1.541), D-3540…D-3557 and D-3560 (D-3560 replaces D-3558 and D-3559: no vault picker, although the board draws one). Plan [android-share-plan.md](../plans/android-share-plan.md) (§9 holds where it differs from §2 and §8), design board `MobileShare` (frames T1–T4, E1–E4, P1–P4, M1–M4, C1–C2), spike `spikes/android-share/FINDINGS.md`. Reused capture behaviour: capture.md R57 (D-539, D-595, D-604), D-624, trash-media.md R72, R73 (AP-533, D-625).
+See [README](README.md) for conventions. FR-CAP-08 (BRD v1.540, v1.541), D-3540…D-3557 and D-3560 (D-3560 replaces D-3558 and D-3559: no vault picker, although the board draws one). Plan [android-share-plan.md](../archive/plans/android-share-plan.md) (§9 holds where it differs from §2 and §8), design board `MobileShare` (frames T1–T4, E1–E4, P1–P4, M1–M4, C1–C2), spike `spikes/android-share/FINDINGS.md`. Reused capture behaviour: capture.md R57 (D-539, D-595, D-604), D-624, trash-media.md R72, R73 (AP-533, D-625).
 
 **Status: accepted by the owner on 2026-12-23 ("Accept all 21"): AP-SH11…AP-SH31 are D-3561…D-3581 in order. AP-SH33…AP-SH36, from the contract, are D-3582…D-3585; where they differ from a criterion, they hold.** Where a criterion says `(AP-SHn)`, the proposed answer is decided.
 
