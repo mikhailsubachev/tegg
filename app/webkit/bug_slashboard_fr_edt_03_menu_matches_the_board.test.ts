@@ -12,7 +12,7 @@ import { BLOKY, caretAfter, must, needMenu } from './new-object-helpers';
 test.use({ timezoneId: 'Europe/Prague' });
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`bug_slashboard_fr_edt_03_menu_matches_the_board_${theme}`, async ({ page }) => {
+  test(`bug_slashboard_fr_edt_03_ac20_menu_matches_the_board_${theme}`, async ({ page }) => {
     await openConvert(page, BLOKY, { theme });
     await caretAfter(page, 'Úvodní odstavec.');
     await (await must(addBelow(page), 'button "Add block below"')).click();
