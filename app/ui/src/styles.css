@@ -401,7 +401,9 @@ code, pre, .source-view { font-family: ui-monospace, 'SF Mono', Menlo, monospace
 .editor-host .ProseMirror [data-callout] [data-callout-title] { font-weight: 600; color: var(--text); }
 .editor-host .ProseMirror [data-callout] p { margin: 0.3em 0 0; color: var(--text); }
 .editor-host .ProseMirror [data-block-selected] { background: var(--sel); border-radius: 4px; }
-.editor-host .ProseMirror .editor-hint { color: var(--muted); pointer-events: none; user-select: none; }
+/* No room of its own in the line (FR-EDT-01 AC-9): WebKit draws the caret of an emptied paragraph at its line break, which the
+   hint would push to its end. It stays in the flow: beside a positioned hint, WebKit leaves the caret outside the typed text. */
+.editor-host .ProseMirror .editor-hint { display: inline-block; width: 1px; margin-right: -1px; white-space: nowrap; color: var(--muted); pointer-events: none; user-select: none; }
 .editor-host .ProseMirror .ProseMirror-selectednode { outline: 2px solid var(--focus); outline-offset: 1px; }
 .block-handles { position: absolute; left: 4px; display: flex; gap: 2px; z-index: 5; }
 .block-handles .icon-button { width: 22px; height: 22px; color: var(--muted); background: var(--bg); }
@@ -1159,17 +1161,26 @@ button.tag-tile { cursor: pointer; }
 .mindmap-hint > .mindmap-hint-icon { color: var(--mm-icon); margin-top: 3px; }
 .mindmap-hint > .mindmap-hint-text { grid-column: 2; }
 
-.slash-two-lines { display: flex; flex-direction: column; gap: 2px; }
+.slash-two-lines { display: flex; flex-direction: column; gap: 2px; padding: 4px 0; }
 .slash-desc { font-size: 12px; color: var(--muted); }
 /* new-object-menu.md R234 (D-2611, D-2627, D-2628): a fixed 420 px menu that scrolls inside, group headers while
    filtering, `H1`…`H3` and type icons, the shortcut at a row's end; R236: the `New <type>` dialog. Tokens only. */
-.slash-menu.popover { max-height: none; overflow: visible; padding: 0; }
-.slash-menu .slash-list { box-sizing: border-box; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; padding: 4px; }
-.slash-menu .slash-icon { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; color: var(--muted); }
+.slash-menu.popover { max-height: none; overflow: visible; padding: 0; border-radius: 12px; font-size: 14px; line-height: 1.3; }
+.slash-menu .slash-list { box-sizing: border-box; width: 312px; max-height: 420px; overflow-y: auto; overscroll-behavior: contain; padding: 6px; }
+html[data-layout="phone"] .slash-menu .slash-list { width: auto; }
+/* Board ObjectMenu A: plain headers, 34 px rows with the icon in a 24 px box, a disabled row dimmed as a whole. */
+.slash-menu .group-header { box-sizing: border-box; padding: 8px 8px 4px; letter-spacing: 0.06em; }
+.slash-menu .option { box-sizing: border-box; min-height: 34px; gap: 10px; padding: 0 8px; border-radius: 8px; }
+.slash-menu .option.disabled { height: auto; border: 0; background: none; color: var(--text); font-size: inherit; opacity: 0.5; }
+.slash-menu .option.selected, .slash-menu .option:not(.disabled):hover { background: var(--hover); }
+/* Dark: `hover` on `pop` is nearly the same grey, so the selected row keeps the app's selection colour. */
+[data-theme="dark"] .slash-menu .option.selected, [data-theme="dark"] .slash-menu .option:not(.disabled):hover { background: var(--sel); }
+.slash-menu .slash-label { min-width: 0; overflow-wrap: anywhere; }
+.slash-menu .slash-icon { box-sizing: border-box; flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--muted); }
 .slash-menu .slash-heading-icon { order: -1; font-size: 11px; font-weight: 700; letter-spacing: 0.02em; }
 .slash-menu .slash-kbd { margin-left: auto; color: var(--muted); font-size: 12px; }
 .slash-menu .due-wrap { margin-left: auto; }
-.slash-menu .option.selected .slash-icon, .slash-menu .option.selected .slash-kbd { color: var(--text); }
+.slash-menu .option.selected .slash-icon, .slash-menu .option.selected .slash-kbd, .slash-menu .option.selected .slash-desc { color: var(--text); }
 /* D-2677: the Mindmap row's icon in the mindmap's type colour (board ObjectMenu). */
 .slash-menu .slash-icon-mindmap { --slash-icon-fg: var(--type-teal); }
 .slash-menu .slash-icon.slash-icon-mindmap { color: var(--slash-icon-fg); }

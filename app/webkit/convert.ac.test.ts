@@ -1,7 +1,7 @@
 // MS5 slice 5A-2, L5 (WebKit + fake core): block → object conversion. docs/acceptance/conversion.md FR-CNV-01 AC-1…AC-8
 // (entry points, selections, where it isn't offered, types, keyboard, strings and themes), FR-CNV-02 AC-1…AC-6 (title
-// and body), FR-CNV-03 AC-1…AC-6, AC-9…AC-11 (own file, embed in place, two writes in order, unusual hosts, a virtual
-// Daily Note, resolution), FR-CNV-04 AC-2, AC-3 (the way back, backlinks) and tasks.md FR-TSK-11 AC-4 (D-514).
+// and body), AC-8 (`Turn into object` on a paragraph, D-3597), FR-CNV-03 AC-1…AC-6, AC-9…AC-11 (own file, embed in place, two writes in order, unusual hosts, a virtual
+// Daily Note, resolution), FR-CNV-04 AC-2…AC-4 (the way back, backlinks, no `source`, D-3598) and tasks.md FR-TSK-11 AC-4 (D-514).
 // Interface docs/contracts/ms5-tasks.md §11.2 (bytes, source and embed targets), §11.4 (R50 flow, commands ⇧⌘T / ⇧⌘O,
 // availability reasons, UiStateDto.convert), §11.5 (the Task card), §11.7 (fake core). Written from the ACs and the
 // contracts only (D-61). Test clock 2026-10-14T12:00:00+02:00, Europe/Prague, region cs (tasks.md).
@@ -81,7 +81,7 @@ test('fr_cnv_01_ac1_block_menu_turn_into_object_is_enabled_and_opens_r50', async
   assert.ok(!(await description(item)).includes('Coming in'), 'no "Coming in" description');
   await item.click();
   await needPopover(page, 'the block menu');
-  assert.equal((await titleState(page)).value, 'Úvodní odstavec.', 'R50 for that block: its first line is the title');
+  assert.equal((await titleState(page)).value, '', 'R50 for that paragraph: an empty title (D-3597)');
   assert.deepEqual(await writeLog(core), [], 'opening R50 writes nothing');
 });
 
@@ -95,7 +95,7 @@ test('fr_cnv_01_ac2_slash_turn_opens_r50_and_esc_removes_the_typed_text', async 
   await must(menu.getByRole('option', { name: 'Turn into object…', exact: true }), 'option "Turn into object…"');
   await page.keyboard.press('Enter');
   await needPopover(page, '/turn ⏎');
-  assert.equal((await titleState(page)).value, 'Úvodní odstavec.', 'R50 for that paragraph, without "/turn"');
+  assert.equal((await titleState(page)).value, '', 'R50 for that paragraph: an empty title (D-3597)');
   await page.keyboard.press('Escape');
   assert.ok(await absent(popover(page), 1000), 'Esc closes R50');
   const h = await hostText(page);
@@ -135,7 +135,7 @@ test('fr_cnv_01_ac3_shift_cmd_o_preselects_the_last_type_first_time_task', async
 
 test('fr_cnv_01_ac3_the_last_type_is_remembered_per_machine', async ({ page }) => {
   const core = await openConvert(page, C.bloky);
-  await convertAt(page, 'Úvodní odstavec.', { key: 'Meta+Shift+o', type: 'Quick Note' });
+  await convertAt(page, 'Úvodní odstavec.', { key: 'Meta+Shift+o', title: 'Poznámka', type: 'Quick Note' });
   const p = await onlyNew(core, 'Convert into Quick Note');
   assert.ok(p.startsWith('Quick Notes/'), `a Quick Note: ${p}`);
   const st = await eventually(() => core.uiState(), (s) => !!s?.convert, 2000);
@@ -467,14 +467,14 @@ test('fr_cnv_03_ac1_the_new_file_bytes', async ({ page }) => {
 
 test('fr_cnv_03_ac1_page_and_quick_note_rules', async ({ page }) => {
   const core = await openConvert(page, C.bloky);
-  await convertAt(page, 'Závěrečný odstavec.', { key: 'Meta+Shift+o', type: 'Quick Note' });
+  await convertAt(page, 'Závěrečný odstavec.', { type: 'Quick Note' });
   const q = await onlyNew(core, 'Quick Note');
   const qt = await fileText(core, q);
   assert.equal(fm(qt, 'type'), 'quick-note', 'type: quick-note');
   assert.equal(fm(qt, 'review'), 'unreviewed', 'review: unreviewed (FR-TYP-03 AC-12)');
   assert.equal(fm(qt, 'source'), '"[[Bloky]]"', 'the same source');
   assert.equal(fm(qt, 'status'), null, 'no task keys');
-  await convertAt(page, 'Úvodní odstavec.', { key: 'Meta+Shift+o', type: 'Page' });
+  await convertAt(page, 'Úvodní odstavec.', { type: 'Page' });
   const all = await eventually(() => newPaths(core), (p) => p.length >= 2, 3000);
   const pg = all.find((p) => p.startsWith('Pages/'));
   assert.ok(pg, `a Page in Pages/: ${JSON.stringify(all)}`);
@@ -606,6 +606,140 @@ test('fr_cnv_02_ac6_the_title_is_editable', async ({ page }) => {
   assert.equal(bodyOf(t), 'a domluvit termín.\n', 'the first line\'s text isn\'t in the body');
   const b = await saved(page, core, C.bloky, (x) => x !== B0);
   assert.equal(b, touched(swap(B0, ZAVOLAT_PARA, '![[Servis kola]]\n')), 'the embed names the stem Servis kola');
+});
+
+// ------------------------------------------------------------------------------------------------ FR-CNV-02 AC-8 (D-3597)
+
+/** An open R50 with an empty, focused title, `Convert` aria-disabled `Add a title`. */
+async function emptyTitle(page: Page, how: string) {
+  await needPopover(page, how);
+  const st = await eventually(() => titleState(page), (s) => s.focused && s.value === '', 2000);
+  assert.deepEqual(st, { value: '', allSelected: true, focused: true }, `${how}: an empty, focused title`);
+  await convertNeedsTitle(page, how);
+}
+async function convertNeedsTitle(page: Page, how: string) {
+  const conv = await must(convertButton(page), `${how}: Convert`);
+  assert.equal(await isDisabled(conv), true, `${how}: Convert aria-disabled`);
+  assert.equal(await description(conv), 'Add a title', `${how}: with Add a title`);
+}
+/** `taskBytes` of an object from `Turn into object`: no `source` line (D-3598). */
+const objectTaskBytes = (title: string, body: string) => taskBytes(title, { source: 'x', body }).replace(/^source: .*\n/m, '');
+
+test('fr_cnv_02_ac8_a_paragraph_starts_with_an_empty_title_and_stays_in_the_body', async ({ page }) => {
+  const core = await openConvert(page, C.bloky);
+  await popoverAt(page, ZAVOLAT, 'Meta+Shift+o');
+  await emptyTitle(page, '⇧⌘O');
+  await page.keyboard.press('Enter');
+  assert.equal(await seen(popover(page), 300), true, '⏎ does nothing while the title is empty');
+  for (const type of ['Page', 'Quick Note', 'Projekt', 'Task']) {
+    await click(typeRadio(page, type), `radio ${type}`);
+    assert.equal((await titleState(page)).value, '', `${type}: the title stays empty`);
+    await convertNeedsTitle(page, type);
+  }
+  assert.deepEqual(await writeLog(core), [], 'nothing written so far');
+  await confirm(page, { title: 'Servis kola' });
+  const t = await needFile(core, 'Tasks/Servis kola.md');
+  assert.equal(maskId(t), objectTaskBytes('Servis kola', ZAVOLAT_PARA), 'the typed title and the whole paragraph; no source');
+  const b = await saved(page, core, C.bloky, (x) => x !== B0);
+  assert.equal(b, touched(swap(B0, ZAVOLAT_PARA, '![[Servis kola]]\n')), 'the embed in the paragraph\'s place; every other byte identical');
+  assert.deepEqual(await newPaths(core), ['Tasks/Servis kola.md'], 'exactly one new file');
+});
+
+test('fr_cnv_02_ac8_the_title_is_empty_whatever_type_is_preselected', async ({ page }) => {
+  test.setTimeout(120_000);
+  for (const [lastType, name] of [['page', 'Page'], ['quick-note', 'Quick Note'], ['projekt', 'Projekt'], ['task', 'Task']] as const) {
+    const p = await page.context().newPage();
+    await openConvert(p, C.bloky, { convert: { lastType, skipRemoveConfirm: false } });
+    await popoverAt(p, ZAVOLAT, 'Meta+Shift+o');
+    assert.equal(await checkedType(p), name, `${name} preselected`);
+    await emptyTitle(p, `⇧⌘O with ${name} preselected`);
+    await p.close();
+  }
+});
+
+const ENTRIES: [string, string, string, (page: Page) => Promise<void>][] = [
+  ['block_menu', 'the block menu', ZAVOLAT_PARA, async (page) => {
+    await caretAfter(page, ZAVOLAT);
+    await page.keyboard.press('Meta+/');
+    await click(blockMenu(page).getByRole('menuitem', { name: 'Turn into object', exact: true }), 'Block actions › Turn into object');
+  }],
+  ['toolbar', 'the formatting toolbar', ZAVOLAT_PARA, async (page) => {
+    await selectText(page, 'servisu');
+    await click(toolbar(page).getByRole('button', { name: 'Turn into object', exact: true }), 'Formatting › Turn into object');
+  }],
+  ['slash_turn', '/turn', 'Odstavec pod nadpisem.\n', async (page) => {
+    // Typed after a space inside the paragraph, so that removing `/turn` leaves its exact bytes. A one-line paragraph:
+    // typing in one with a line break writes that break as `\` (markdown-dialect.md), whatever the conversion does.
+    await caretAfter(page, 'Odstavec pod ');
+    await page.keyboard.type('/turn');
+    await must(slashMenu(page).getByRole('option', { name: 'Turn into object…', exact: true }), 'option "Turn into object…"');
+    await page.keyboard.press('Enter');
+  }],
+  ['palette', 'the palette', ZAVOLAT_PARA, async (page) => {
+    await caretAfter(page, ZAVOLAT);
+    await runCommand(page, 'Turn into object…');
+  }],
+];
+for (const [id, how, para, open] of ENTRIES) {
+  test(`fr_cnv_02_ac8_${id}_opens_with_an_empty_title_and_keeps_the_paragraph`, async ({ page }) => {
+    const core = await openConvert(page, C.bloky);
+    await open(page);
+    await emptyTitle(page, how);
+    await confirm(page, { title: 'Servis kola' });
+    const t = await needFile(core, 'Tasks/Servis kola.md');
+    assert.equal(maskId(t), objectTaskBytes('Servis kola', para), `${how}: the whole paragraph is the body; no source (FR-CNV-04 AC-4)`);
+    const b = await saved(page, core, C.bloky, (x) => !!x?.includes('![[Servis kola]]'));
+    assert.equal(b, touched(swap(B0, para, '![[Servis kola]]\n')), `${how}: the embed in its place`);
+  });
+}
+
+test('fr_cnv_02_ac8_links_and_tags_stay_in_the_body', async ({ page }) => {
+  const para = 'Zeptat se v [[Zasedačka]] na **termín** a [C tips](./C%20tips.md) #práce #Doma\ndruhý řádek #později\n';
+  const vault = convertVault((f) => { f[C.bloky] = swap(f[C.bloky], 'Úvodní odstavec.\n', para); });
+  const b0 = vault.files[C.bloky];
+  const core = await openConvert(page, C.bloky, { vault });
+  await popoverAt(page, 'Zeptat se v', 'Meta+Shift+o');
+  await emptyTitle(page, '⇧⌘O');
+  await confirm(page, { title: 'Dotaz' });
+  const t = await needFile(core, 'Tasks/Dotaz.md');
+  assert.equal(maskId(t), objectTaskBytes('Dotaz',
+    'Zeptat se v [Zasedačka](../Pages/Zasedačka.md) na **termín** a [C tips](../Pages/C%20tips.md) #práce #Doma\ndruhý řádek #později\n'),
+  'links (their paths follow the text) and #tags stay in the text; no tags:, no source');
+  const b = await saved(page, core, C.bloky, (x) => x !== b0);
+  assert.equal(b, touched(swap(b0, para, '![[Dotaz]]\n')), 'the embed in the paragraph\'s place');
+});
+
+test('fr_cnv_02_ac8_more_selected_blocks_follow_the_paragraph', async ({ page }) => {
+  const core = await openConvert(page, C.bloky);
+  assert.deepEqual(await selectBlocks(page, 'Úvodní odstavec.', 2), [1, 2, 3], 'two paragraphs and a heading selected');
+  await page.keyboard.press('Meta+Shift+o');
+  await emptyTitle(page, '⇧⌘O on three blocks');
+  assert.equal(flat(await summary(page).innerText()), '3 blocks move into a new Task. An embed takes their place.', 'the summary');
+  await confirm(page, { title: 'Servis kola' });
+  const moved = `Úvodní odstavec.\n\n${ZAVOLAT_PARA}\n## Připravit podklady\n`;
+  assert.equal(maskId(await needFile(core, 'Tasks/Servis kola.md')), objectTaskBytes('Servis kola', moved), 'the paragraph, then the other blocks');
+  const b = await saved(page, core, C.bloky, (x) => x !== B0);
+  assert.equal(b, touched(swap(B0, moved, '![[Servis kola]]\n')), 'one embed in place of the three');
+});
+
+test('fr_cnv_02_ac8_other_first_blocks_and_shift_cmd_t_keep_the_first_line_as_title', async ({ page }) => {
+  const vault = convertVault((f) => { f[C.bloky] = swap(f[C.bloky], '> Citace k převedení.\n', '> Citace k převedení.\n\n> [!note]\n> První řádek výzvy\n> druhý řádek\n'); });
+  const core = await openConvert(page, C.bloky, { vault });
+  const titles: [string, string][] = [];
+  for (const [what, text, key] of [
+    ['paragraph ⇧⌘O', ZAVOLAT, 'Meta+Shift+o'], ['paragraph ⇧⌘T', ZAVOLAT, 'Meta+Shift+t'], ['heading', 'Připravit podklady', 'Meta+Shift+o'],
+    ['checklist item', 'Koupit lepidlo', 'Meta+Shift+o'], ['numbered item', 'Druhý bod', 'Meta+Shift+o'], ['quote', 'Citace k', 'Meta+Shift+o'], ['callout', 'První řádek', 'Meta+Shift+o'],
+  ] as const) {
+    await popoverAt(page, text, key);
+    titles.push([what, (await titleState(page)).value]);
+    await page.keyboard.press('Escape');
+    assert.ok(await absent(popover(page), 1000), `${what}: Esc closes R50`);
+  }
+  assert.deepEqual(titles, [
+    ['paragraph ⇧⌘O', ''], ['paragraph ⇧⌘T', ZAVOLAT], ['heading', 'Připravit podklady'], ['checklist item', 'Koupit lepidlo'], ['numbered item', 'Druhý bod'],
+    ['quote', 'Citace k převedení.'], ['callout', 'První řádek výzvy'],
+  ], 'only ⇧⌘O on a paragraph starts empty');
+  assert.deepEqual(await writeLog(core), [], 'nothing written');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-CNV-03 AC-3, AC-4
@@ -882,4 +1016,40 @@ test('fr_cnv_04_ac3_backlinks_both_ways', async ({ page }) => {
   const p2 = await must(page.getByRole('tabpanel', { name: 'Backlinks' }), 'Backlinks of the task', 5000);
   const n2 = await eventually(async () => (await p2.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label') ?? (a as HTMLElement).innerText ?? ''))).map(flat), (n) => n.includes('Bloky'), 3000);
   assert.ok(n2.includes('Bloky'), 'the task\'s backlinks list Bloky (the embed, D-368 chip)');
+});
+
+// ------------------------------------------------------------------------------------------------ FR-CNV-04 AC-4 (D-3598)
+
+test('fr_cnv_04_ac4_turn_into_object_writes_no_source_into_any_type', async ({ page }) => {
+  test.setTimeout(120_000);
+  const core = await openConvert(page, C.bloky);
+  const got: [string, string | null, string | null][] = [];
+  const want: [string, string | null, string | null][] = [];
+  for (const [text, title, type, folder, key] of [
+    ['Závěrečný odstavec.', 'Závěr', 'Page', 'Pages', 'page'], ['Úvodní odstavec.', 'Úvod', 'Quick Note', 'Quick Notes', 'quick-note'],
+    ['Q3: rozpočet', 'Rozpočet', 'Projekt', 'Projekty', 'projekt'], [ZAVOLAT, 'Servis kola', 'Task', 'Tasks', 'task'],
+    ['Připravit podklady', undefined, 'Projekt', 'Projekty', 'projekt'], ['Vrátit nářadí', undefined, 'Task', 'Tasks', 'task'], ['Druhý bod', undefined, 'Page', 'Pages', 'page'],
+  ] as const) {
+    await convertAt(page, text, { key: 'Meta+Shift+o', title, type });
+    const path = `${folder}/${title ?? text}.md`;
+    const t = await needFile(core, path);
+    await saved(page, core, C.bloky, (x) => !!x?.includes(`![[${title ?? text}]]`));
+    got.push([path, fm(t, 'type'), /^source:.*$/m.exec(t)?.[0] ?? null]);
+    want.push([path, key, null]);
+  }
+  assert.deepEqual(got, want, 'every type, from paragraphs, a heading and list items: no source line');
+  await convertAt(page, 'Rezervovat sál');
+  assert.equal(fm(await needFile(core, 'Tasks/Rezervovat sál.md'), 'source'), '"[[Bloky]]"', '⇧⌘T still writes source');
+});
+
+test('fr_cnv_04_ac4_the_embed_gives_the_backlink', async ({ page }) => {
+  const core = await openConvert(page, C.bloky, { panel: true });
+  await convertAt(page, ZAVOLAT, { key: 'Meta+Shift+o', title: 'Servis kola', type: 'Projekt' });
+  assert.equal(fm(await needFile(core, 'Projekty/Servis kola.md'), 'source'), null, 'no source');
+  await saved(page, core, C.bloky, (x) => !!x?.includes('![[Servis kola]]'));
+  await page.keyboard.press('Meta+Enter');
+  await mustBeOn(page, 'Servis kola', '⌘↩ on the selected new embed', 5000);
+  const panel = await must(page.getByRole('tabpanel', { name: 'Backlinks' }), 'Backlinks of the new object', 5000);
+  const names = await eventually(async () => (await panel.getByRole('link').evaluateAll((as) => as.map((a) => a.getAttribute('aria-label') ?? (a as HTMLElement).innerText ?? ''))).map(flat), (n) => n.includes('Bloky'), 3000);
+  assert.ok(names.includes('Bloky'), `its backlinks list Bloky (the embed): ${JSON.stringify(names)}`);
 });

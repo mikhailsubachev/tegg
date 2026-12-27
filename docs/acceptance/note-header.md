@@ -214,7 +214,7 @@ See [README](README.md) for conventions. Plan `docs/archive/plans/nh-note-header
   - the Card, columns and `Hidden properties` lists of Projekt don't offer them, and a `card:`, `columns:` or `hidden:` entry naming one is ignored and kept, as for any key the type doesn't have (AP-2629);
   - a query or view offers one only where it would offer a regular property: not for a type without it, and not over several types (AP-2629);
   - the switcher finds the note by `Alfa`;
-  - `Turn into object` into Projekt writes no `source`; the origin note's embed keeps it in the new object's backlinks; into a type with Source it writes it as before (D-3316).
+  - `Turn into task` (⇧⌘T) with the type changed to Projekt writes no `source`; the origin note's embed keeps it in the new object's backlinks; into a type with Source it writes it as before. `Turn into object` never writes it (D-3598).
 
   *(L1; L4 for the query; L5; L5p)* Test: `fr_typ_08_ac22_a_type_without_aliases_and_source`
 - **AC-23** **New types and new vaults (D-3306).** A type created in Type settings has `removed: [aliases, source]`. A new vault's files have it too, starter types included, except `task.yml`, which has `removed: [aliases]`. A type created by the Capacities import has neither key for a property its imported objects have a value for (AP-2630). *(L1 for the files' bytes; L4)* Test: `fr_typ_08_ac23_new_types_start_without_them`
@@ -261,4 +261,4 @@ See [README](README.md) for conventions. Plan `docs/archive/plans/nh-note-header
 | AP-2629 → D-3313 | Lists that offer properties | Owner: the same; queries across several types don't offer them |
 | AP-2630 → D-3314 | Types the Capacities import creates | Owner: as proposed: they keep Aliases or Source when the imported notes have a value for it |
 | AP-2631 → D-3315 | Can Source be removed from Task? | Owner: yes, like any other type |
-| AP-2632 → D-3316 | `Turn into object` writes `source` on every type it offers, not only on Task as D-3306 assumed. What happens on a type without Source? | Owner: `source` is written only when the type has Source. The origin note still embeds the new object, so it stays in its backlinks |
+| AP-2632 → D-3316 | `Turn into object` writes `source` on every type it offers, not only on Task as D-3306 assumed. What happens on a type without Source? | (Replaced for `Turn into object` by D-3598.) Owner: `source` is written only when the type has Source. The origin note still embeds the new object, so it stays in its backlinks |

@@ -58,9 +58,9 @@ import { keepCaretInView } from '../phone/caret';
 import { nativeState, onNative } from '../phone/native';
 import { installPhoneInput } from './phoneInput';
 import { pushAlert } from '../convert/alerts';
-import { objectFromUnit, parse, type ConvertUnit } from '@tegg/doc';
+import { parse, type ConvertUnit } from '@tegg/doc';
 import { ConvertPopover, RemoveEmbedDialog } from '../convert/ConvertPopover';
-import { conversionHooks, convert as runConvert, type ConvertHost } from '../convert/flow';
+import { conversionHooks, convert as runConvert, convertedText, type ConvertCommand, type ConvertHost } from '../convert/flow';
 import { convertPrefs, setConvertPrefs } from '../convert/prefs';
 import { tagChipStyle } from '../theme/tagChip';
 import { mindmapUi } from '../mindmap/mount';
@@ -1177,7 +1177,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       dismissed.current = `s${s.from}`;
       e.view.dispatch(e.view.state.tr.delete(s.from, e.view.state.selection.from).setMeta('addToHistory', false));
       focusArea.current = 'body';
-      openConvert('last');
+      openConvert('object');
       return;
     }
     const b = SLASH_BLOCK[item.id];
@@ -1393,23 +1393,23 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       flush: () => conv.current.flush?.() ?? Promise.resolve(),
     };
   }
-  type Conv = { unit: ConvertUnit | null; title: string; type: string; count: number; at: { left: number; top: number } };
+  type Conv = { command: ConvertCommand; unit: ConvertUnit | null; title: string; type: string; count: number; at: { left: number; top: number } };
   const [convertOpen, setConvertOpen] = useState<Conv | null>(null);
-  const openConvert = (preselect: 'task' | 'last') => {
+  const openConvert = (command: ConvertCommand) => {
     const e = edRef.current;
     if (!e || convertBlocked() || focusArea.current !== 'body') return;
     const unit = e.conversionUnit();
     const $f = e.view.state.selection.$from;
     // `/task` in an empty paragraph: a new empty object takes its place (FR-CNV-01 AC-2).
     if (!unit && !($f.depth === 1 && $f.parent.type.name === 'paragraph' && $f.parent.content.size === 0)) return;
-    const title = unit ? objectFromUnit(e.text(), unit, (tg) => links.current.get(tg.normalize('NFC'))?.title ?? null).title : '';
+    const title = unit ? convertedText(e.text(), unit, command, (tg) => links.current.get(tg.normalize('NFC'))?.title ?? null).title : '';
     const bs = e.blockSelection();
     const k = bs ? bs.from : e.caretBlock();
     const el = blockEl(k);
     const r = wrap.current?.getBoundingClientRect();
     const b = el?.getBoundingClientRect();
     const at = r && b ? { left: b.left - r.left, top: b.bottom - r.top + 4 } : { left: 0, top: 0 };
-    setConvertOpen({ unit, title, type: preselect === 'task' ? 'task' : convertPrefs().lastType ?? 'task', count: unit?.count ?? 1, at });
+    setConvertOpen({ command, unit, title, type: command === 'task' ? 'task' : convertPrefs().lastType ?? 'task', count: unit?.count ?? 1, at });
   };
   const [removeAsk, setRemoveAsk] = useState<{ items: { title: string; plural: string }[]; resolve: (ok: boolean) => void } | null>(null);
   /** D-496: only embeds of objects converted from this note ask before they are removed. */
@@ -1443,7 +1443,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       // Slice MM2 (R97): the layout switch's palette commands.
       case 'mindmapLayoutRight': c.mindmapLayout('right'); break;
       case 'mindmapLayoutSpider': c.mindmapLayout('spider'); break;
-      case 'turnIntoObject': openConvert('last'); break;
+      case 'turnIntoObject': openConvert('object'); break;
       case 'undo': c.undo(); break;
       case 'redo': c.redo(); break;
       case 'bold': case 'italic': case 'strike': case 'code': case 'highlight': c.toggleMark(a === 'strike' ? 'strike' : a); focusEditor(); break;
@@ -1880,7 +1880,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
             setConvertOpen(null);
             focusEditor();
             const h = convertHost();
-            if (h) void runConvert(h, c.unit, choice.title, choice.type);
+            if (h) void runConvert(h, c.unit, choice.title, choice.type, c.command);
           }} />
       )}
       {removeAsk && (
@@ -1902,7 +1902,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       )}
       {menu && e2 && !phone && (
         <BlockMenu menu={menu} ed={e2} wrapRect={wrapRect} convertWhy={convertBlocked(true)}
-          onConvert={() => { setMenu(null); focusEditor(); focusArea.current = 'body'; if (!e2.blockSelection()) e2.commands.selectBlockAt(menu.block); openConvert('last'); }}
+          onConvert={() => { setMenu(null); focusEditor(); focusArea.current = 'body'; if (!e2.blockSelection()) e2.commands.selectBlockAt(menu.block); openConvert('object'); }}
           onSub={(sub) => setMenu({ ...menu, sub })}
           onClose={() => { setMenu(null); focusEditor(); }} />
       )}

@@ -19,6 +19,8 @@ export type MenuRow = {
   type?: string;
   /** New rows: the type file's `icon`. */
   icon?: string;
+  /** New rows: the type file's `color`. */
+  color?: string;
   /** Static rows: the registry entry. */
   def?: SlashDef;
 };
@@ -39,7 +41,7 @@ export function creatableTypes(types: TypeDefDto[]): TypeDefDto[] {
 export function menuRows(o: { types: TypeDefDto[]; query: string; trigger: '/' | '+' }): MenuRow[] {
   const statics: MenuRow[] = SLASH_ITEMS.map((def) => ({ id: def.id, group: def.group, label: t(def.label), disabled: !def.status.built, def }));
   const news: MenuRow[] = creatableTypes(o.types).map((ty) => ({
-    id: `new:${ty.key}`, group: 'newObject', label: t('slash.newObject', { type: ty.name }), disabled: false, type: ty.key, icon: ty.icon,
+    id: `new:${ty.key}`, group: 'newObject', label: t('slash.newObject', { type: ty.name }), disabled: false, type: ty.key, icon: ty.icon, color: ty.color,
   }));
   const all = [...statics, ...news];
   const q = o.query.normalize('NFC').trim();

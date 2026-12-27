@@ -9,9 +9,9 @@ import { forceCollide, forceLink, forceManyBody, forceSimulation, type Simulatio
 import { sortKey, type GraphModel, type ModelNode, type NodeKey } from './graphModel';
 import { labelPlan, labelRanks, labelShift, tieOrder } from './labels';
 import { collideRadius, markMode, MARK_GAP } from './marks';
-import { ASPECT_MAX, boxGap as rectGap, cappedRoom, drawingArea, FILL_FROM, footprint, footRect, LABEL_CLEAR, labelRect, markRect, NARROW_WIDTH, ringMin, ringRadii, RING_SHARE, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
+import { ASPECT_MAX, boxGap as rectGap, cappedRoom, drawingArea, FILL_FROM, footprint, footRect, LABEL_CLEAR, labelRect, markRect, NARROW_WIDTH, pairRadii, ringMin, ringRadii, RING_SHARE, roomOf, ROOM_MARGIN, type Footprint, type Rect, type RingRadii } from './room';
 import { isPlanar } from './planar';
-import { belowLines, untie, type Tile, type TileLink, type Work } from './untie';
+import { belowLines, runsOver, untie, type Tile, type TileLink, type Work } from './untie';
 
 export type { Point };
 
@@ -144,10 +144,14 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
   /** The ring's places in this order, clockwise from the top; a note that has to cross a line of two others lies below it
    *  (D-3590), unless `most`, the places looked at for it, is 0. `left`: the crossings and the lines over a mark that stay. */
   const ringLinks = drawnEdges(model);
+  /** D-3600: a ring's only two notes, linked to each other round a centre, take two of three places: opposite each other their
+   *  link would run along their links to the centre and behind its mark. */
+  const paired = !!model.centre && ones.length === 2 && ringLinks.some((l) => l.includes(ones[0].key) && l.includes(ones[1].key));
+  const seats = paired ? 3 : ones.length;
   let sinks = 0, share = 1;
   const placedRing = (order: ModelNode[], q: RingRadii, most: number, share = 1): { at: Map<NodeKey, Point>; left: number } => {
     const tile = new Map<NodeKey, Tile>(order.map((n, k) => {
-      const a = (-90 + (k * 360) / order.length) * (Math.PI / 180);
+      const a = (-90 + (k * 360) / seats) * (Math.PI / 180);
       return [n.key, { x: cx + q.rx * Math.cos(a), y: cy + q.ry * Math.sin(a), f: foot.get(n.key)!, fixed: true }];
     }));
     const ringTiles = [...tile.values()], centre: Tile | null = model.centre ? { x: cx, y: cy, f: centreFoot, fixed: true } : null;
@@ -161,11 +165,16 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
     return { at: new Map(order.map((n) => { const t = tile.get(n.key)!; return [n.key, { x: t.x!, y: t.y! }]; })), left };
   };
   // §21.12.8 (D-2992): the same nodes (a rename, a colour, a degree) stay where they are, so no order is looked for
-  const kept = !!before && (opts.sameDrawing ?? true) && before.size === model.nodes.length && model.nodes.every((n) => before.has(n.key));
+  // (D-3600: unless the link between a ring's two notes has come since, and lies behind the centre)
+  const behind = () => {
+    const [a, b] = ones.map((n) => previous!.get(n.key)!), c = previous!.get(model.centre!)!;
+    return runsOver(a.x, a.y, b.x, b.y, markRect(c, centreFoot), 0);
+  };
+  const kept = !!before && (opts.sameDrawing ?? true) && before.size === model.nodes.length && model.nodes.every((n) => before.has(n.key)) && !(paired && behind());
   let ring: RingRadii | null = null;
   if (slots.length) {
     const lower = Math.max(ringMin(size), heavyOnes.length >= 2 ? (heavyOnes.length * hubArc) / (2 * Math.PI) : 0);
-    const radii = (order: ModelNode[]) => ringRadii(room, order.map((n) => foot.get(n.key)!), deeper, { centre: centreFoot, lower, size });
+    const radii = (order: ModelNode[]) => (paired ? pairRadii : ringRadii)(room, order.map((n) => foot.get(n.key)!), deeper, { centre: centreFoot, lower, size });
     /** The ring `grow` times as large as far as the room (its caps, §21.2) and ASPECT_MAX let it; a narrow canvas
      *  has room only above and below, so there it may be `tall` times as tall as it is wide. */
     const grown = (order: ModelNode[], grow: number, tall: number = RING_TALL): RingRadii => {
@@ -290,7 +299,7 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
   if (before && kept) {
     return {
       positions: new Map(model.nodes.map((n) => [n.key, { ...before.get(n.key)! }])),
-      info: { fill: 'none', hubMode: cfg.hubMode, heavy: cfg.heavy, ring: ring ? keptRing(ring, slots.map((n) => n.key), previous!) : null, hubRing: null },
+      info: { fill: 'none', hubMode: cfg.hubMode, heavy: cfg.heavy, ring: ring ? keptRing(ring, slots.map((n) => n.key), previous!, seats) : null, hubRing: null },
     };
   }
 
@@ -564,11 +573,11 @@ function uncrossed(slots: ModelNode[], crossing: OrderCost, work: Work = { left:
 
 /** §21.12.8: the report of a ring whose positions `at` (around the centre) were kept: its slots as they are drawn,
  *  clockwise from the top, and the radii they lie on (`ring`'s where no slot shows one). */
-function keptRing(ring: RingRadii, keys: NodeKey[], at: Map<NodeKey, Point>): RingRadii & { slots: NodeKey[] } {
+function keptRing(ring: RingRadii, keys: NodeKey[], at: Map<NodeKey, Point>, seats: number): RingRadii & { slots: NodeKey[] } {
   const turn = (k: NodeKey) => { const p = at.get(k)!; const a = Math.atan2(p.x, -p.y); return a < -1e-6 ? a + 2 * Math.PI : a; };
   const slots = [...keys].sort((a, b) => turn(a) - turn(b));
   let { rx, ry } = ring, cos = 1e-6, sin = 1e-6;
-  const angle = (k: number) => (-90 + (k * 360) / slots.length) * (Math.PI / 180);
+  const angle = (k: number) => (-90 + (k * 360) / seats) * (Math.PI / 180);
   // a note below a line lies inside the ring (D-3590): the radii come from the others
   const most = (of: (p: Point, a: number) => [number, number]) => Math.max(...slots.map((key, k) => { const [x, c] = of(at.get(key)!, angle(k)); return Math.abs(c) > 0.1 ? Math.abs(x / c) : 0; }));
   const wide = most((p, a) => [p.x, Math.cos(a)]), high = most((p, a) => [p.y, Math.sin(a)]);

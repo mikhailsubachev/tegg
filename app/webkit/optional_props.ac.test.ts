@@ -1,6 +1,6 @@
 // Slice NH, part three (NH-3), L5 (WebKit, 1440 × 900, the fake core): Aliases and Source are properties a type can be
 // without. docs/acceptance/note-header.md RA38: FR-TYP-08 AC-21 (an existing vault keeps both and nothing is written; T1),
-// AC-22 (a type without them: the notes, the lists, the Search page, `Turn into object`), AC-23 (a new type), FR-TYP-04
+// AC-22 (a type without them: the notes, the lists, the Search page, `Turn into task` with the type changed), AC-23 (a new type), FR-TYP-04
 // AC-11 (removing one with its values, Undo, Cancel, a skipped note; T1), AC-12 (built-in types), AC-13 (adding again),
 // AC-14 (like any other property), FR-TYP-06 AC-6 (Task). The phone is app/webkit/phone_optional_props.ac.test.ts.
 // Interface: docs/contracts/note-header.md §3.3…§3.6, docs/contracts/ms4-jobs.md §14.9.6, §14.9.8, ms3-shell.md §14.7.
@@ -248,7 +248,7 @@ test('fr_typ_08_ac22_a_saved_query_over_several_types_keeps_its_source_filter', 
   assert.equal(await Q.queryFileText(core, NAME), file, 'the file keeps its bytes');
 });
 
-test('fr_typ_08_ac22_turn_into_object_writes_source_only_where_the_type_has_it', async ({ page }) => {
+test('fr_typ_08_ac22_turn_into_task_writes_source_only_where_the_type_has_it', async ({ page }) => {
   const yml = typeFile('projekt');
   const at = `Projekty/${ZAVOLAT}.md`;
   const vault = (removed: boolean) => convertVault((f) => {
@@ -256,7 +256,8 @@ test('fr_typ_08_ac22_turn_into_object_writes_source_only_where_the_type_has_it',
   });
   const core = await openConvert(page, C.bloky, { vault: vault(true), panel: true });
   const b0 = vault(true).files[C.bloky];
-  await convertAt(page, ZAVOLAT, { key: 'Meta+Shift+o', type: 'Projekt' });
+  // ⇧⌘T with the type changed: `Turn into object` never writes `source` (D-3598, FR-CNV-04 AC-4).
+  await convertAt(page, ZAVOLAT, { type: 'Projekt' });
   const t = await needFile(core, at);
   assert.equal(fm(t, 'type'), 'projekt', 'a Projekt');
   assert.ok(!/^source:/m.test(t), `no source line: ${t}`);
@@ -271,7 +272,7 @@ test('fr_typ_08_ac22_turn_into_object_writes_source_only_where_the_type_has_it',
   // Into a type with Source: as before.
   const w = await another(page);
   const wc = await openConvert(w, C.bloky, { vault: vault(false) });
-  await convertAt(w, ZAVOLAT, { key: 'Meta+Shift+o', type: 'Projekt' });
+  await convertAt(w, ZAVOLAT, { type: 'Projekt' });
   assert.equal(fm(await needFile(wc, at), 'source'), '"[[Bloky]]"', 'Projekt with Source: the source line');
 });
 

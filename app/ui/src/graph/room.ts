@@ -204,6 +204,26 @@ export function ringRadii(room: Rect, ring: Footprint[], deeper: boolean,
   return { r, capX, capY, rx, ry };
 }
 
+/** D-3600: the least distance (px) of the link between a ring's only two notes from the centre's mark. */
+const PAIR_CLEAR = 2;
+
+/** D-3600: the radii for a ring's only two notes, linked to each other: the first at the top, the second a third of the way round.
+ *  On a narrow canvas the ring is as wide as the second note's name lets it be (the first lies above the centre), then as tall as
+ *  the names need; notes further out go above and below it. Only a very wide name leaves no room for the link beside the
+ *  centre's mark: the ring is then wider, and the first view may zoom out a little for it. */
+export function pairRadii(room: Rect, [first, second]: Footprint[], deeper: boolean,
+  o: { centre: Footprint; lower: number; size: { width: number; height: number } }): RingRadii {
+  const ring = [first, second, { w: 0, top: 0, bottom: 0, lw: 0, lbelow: 0 }], q = ringRadii(room, ring, deeper, o);
+  const wide = ((room.r - room.l) / 2 - Math.max(second.lw, second.w) / 2) / Math.cos(slotAngle(1, 3));
+  const asWide = Math.max(q.rx, Math.min(q.r, wide));
+  const ry = q.capY > q.ry ? smallest(q.ry, q.capY, (y) => ringClear(ring, asWide, y, o.centre)) ?? q.capY : q.ry;
+  // where the link passes the top of the centre's mark it is this share of the second note's x away from the middle
+  const share = (ry - o.centre.top) / (1.5 * ry);
+  const beside = share > 0 ? (o.centre.w / 2 + PAIR_CLEAR) / share / Math.cos(slotAngle(1, 3)) : 0;
+  const rx = Math.max(asWide, Math.min(q.r, beside));
+  return { ...q, rx, ry };
+}
+
 /** Slice GT (R263, D-3143; contract v1-graph §22.4): above LARGE_FROM drawn nodes the drawing gets AREA_PER_NODE px² each. */
 const LARGE_FROM = 150, AREA_PER_NODE = 1500;
 

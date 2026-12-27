@@ -44,7 +44,7 @@ Porada (tasks.md) holds T01's embed `![[Zavolat Janě]]`. Today's Daily Note `da
 | Element | Role | Accessible name / content |
 | --- | --- | --- |
 | Popover | `dialog` (non-modal to the window, modal to the editor), anchored below the first selected block | `Turn into object` |
-| Title | `textbox` `Title`, focused, its text selected | the first line's title (FR-CNV-02), editable; empty when the first block has no text |
+| Title | `textbox` `Title`, focused, its text selected | the first line's title (FR-CNV-02), editable; empty when the first block has no text, and when `Turn into object` opens R50 on a paragraph (D-3597) |
 | Type | `radiogroup` `Type` | radios for Page, Task, Quick Note, then the user types in D-122 order (D-224's targets; never Daily Note, Tag, Image, PDF, AP-423); each with its type icon; preselected per AP-423 |
 | Summary | text | `<n> blocks move into a new <type name>. An embed takes their place.` (plural forms) |
 | Buttons | `button` | `Convert` (default; aria-disabled with `Add a title` while the title is empty or spaces) and `Cancel` |
@@ -53,7 +53,8 @@ Porada (tasks.md) holds T01's embed `![[Zavolat Janě]]`. Today's Daily Note `da
 
 | First selected block | Title | Rest of that block | Note |
 | --- | --- | --- | --- |
-| Paragraph | its first line as plain text | its other lines, as a paragraph | |
+| Paragraph, `Turn into task` | its first line as plain text | its other lines, as a paragraph | |
+| Paragraph, `Turn into object` | empty (the user types one) | the whole paragraph, as written | its links and `#tags` stay in the text; nothing goes to `tags:` (D-3597, AC-8) |
 | Heading | its text | — | |
 | List or checklist item | its first line without the marker (`- `, `1. `, `- [ ] `, `- [x] `) | its other lines and its nested items, de-indented by the item's content offset | a checked item converted to a Task gets the first Done-state status and `completed` (AP-425) |
 | Quote, callout | the first line of its text (without `> `, without the `[!type]` line for a callout) | the rest of the quote or callout, as a quote / callout | a selection inside a quote or callout extends to the whole quote or callout (AP-420) |
@@ -111,6 +112,7 @@ The 4F frame (embeds.md R30, `data-embed-mode="card"`) with `data-task-card`, fo
 - **AC-5** **Blocks without text first.** Converting the ```` ```js ```` fence opens R50 with an empty title and `Convert` aria-disabled `Add a title`; after typing `Skript`, the new object's body is the fence byte for byte. The same for `![[Zasedačka]]` (the body is `![[Zasedačka]]\n`). *(L5; L1)*
 - **AC-6** **The title is editable.** Changing the title in R50 to `Servis kola` before ⏎ creates the object with `title: Servis kola` and the stem `Servis kola`; the first line's text then isn't in the body unless R51 keeps it (a link). A title of only spaces keeps `Convert` disabled. *(L5)*
 - **AC-7** **NFC (FR-FMT-12).** Converting NFD host's `Úkol v NFD` into a Task writes `title: Úkol v NFD`, the file `Tasks/Úkol v NFD.md` and the embed text in NFC; `Před.` and `Po.` keep their bytes. *(L1; L4 for the file name)*
+- **AC-8** **`Turn into object` on a paragraph (D-3597).** On `Zavolat do servisu kvůli kolu` / `a domluvit termín.`, ⇧⌘O (also the block menu, the formatting toolbar, `/turn` and the palette's `Turn into object…`) opens R50 with an empty, focused title and `Convert` aria-disabled `Add a title`, whatever type is preselected. After typing `Servis kola` and ⏎, the new object is titled `Servis kola` and its body is exactly `Zavolat do servisu kvůli kolu\na domluvit termín.\n`; Bloky holds `![[Servis kola]]` in the paragraph's place. (`/turn` edits the paragraph first, so its line breaks are then written as the dialect writes an edited paragraph's.) A paragraph's links and trailing `#tags` stay in the body and no `tags:` is written. With more blocks selected after the paragraph, they follow it in the body. A selection that starts with a heading, list item, quote or callout keeps its title from the first line, and ⇧⌘T on the same paragraph still gives AC-1. *(L1; L5)*
 
 ### FR-CNV-03 Own file, embed in place
 
@@ -128,7 +130,7 @@ The 4F frame (embeds.md R30, `data-embed-mode="card"`) with `data-task-card`, fo
   ---
   a domluvit termín.
   ```
-  Each `key: value` line ends with two spaces (standard-markdown-writing.md SM4). A Page or Quick Note gets its own schema and review rules (`review: unreviewed` for a Quick Note, FR-TYP-03 AC-12) and the same `source`. *(L1 for the bytes; L4 for the write; L5)*
+  Each `key: value` line ends with two spaces (standard-markdown-writing.md SM4). A Page or Quick Note (⇧⌘T with the type changed) gets its own schema and review rules (`review: unreviewed` for a Quick Note, FR-TYP-03 AC-12) and the same `source`. *(L1 for the bytes; L4 for the write; L5)*
 - **AC-2** **The source note.** After AC-1, Bloky's body equals the original with lines 3–4 replaced by `![[Zavolat do servisu kvůli kolu]]`, every other byte identical, and its frontmatter differs only in `modified` (D-55). Within 1 s the embed renders as the Task card (R52) in the editor. *(L1 for the text; L5)*
 - **AC-3** **Cut out of a list (R51, AP-420).** Converting `- [ ] Objednat **nový** projektor…` (with children) leaves Bloky's list as `- [ ] Koupit lepidlo` / `- [x] Vrátit nářadí` / blank / `![[Objednat nový projektor pro Zasedačka]]` / blank / `- [ ] Rezervovat sál`, those three item lines byte-identical. Converting `2. Druhý bod` into a Page leaves `1. První bod` / blank / `![[Druhý bod]]` / blank / `3. Třetí bod`, and Druhý bod renders as a full embed (Page default, R31) showing `Empty note`. Converting the first item `- [ ] Koupit lepidlo` puts the embed paragraph before the list and the list starts with `- [x] Vrátit nářadí`. *(L1 for the text; L5)*
 - **AC-4** **Nested item (AP-420).** Converting only `  - zjistit cenu` into a Task replaces that line by `  - ![[zjistit cenu]]`, shown as a link-mode embed (D-419); its parent item and siblings keep their bytes. *(L1; L5)*
@@ -142,9 +144,10 @@ The 4F frame (embeds.md R30, `data-embed-mode="card"`) with `data-task-card`, fo
 
 ### FR-CNV-04 `source` and the way back
 
-- **AC-1** **The value (D-184, D-257).** The new object's `source` is the double-quoted link to the source with its D-184 target from the new file's folder: `"[[Bloky]]"`; from C tips `"[[C tips|C# tips]]"`; from Dvojník (Pages) `"[[Dvojník]]"` (from `Tasks/` the stem resolves to the shorter path `Pages/Dvojník.md`, ms3-shell §11.1) and from Dvojník (Quick Notes) `"[[Quick Notes/Dvojník|Dvojník]]"` (the stem would resolve to the other file; the `|title` follows D-184 `linkText`, D-527); from a Daily Note `"[[2026-10-14]]"` (date first, D-162). `link_resolve` of every `source` value from the new file returns the source. *(L1 for the text; L4 for the resolution)*
+- **AC-1** **The value (D-184, D-257; `Turn into task` only, D-3598).** The new object's `source` is the double-quoted link to the source with its D-184 target from the new file's folder: `"[[Bloky]]"`; from C tips `"[[C tips|C# tips]]"`; from Dvojník (Pages) `"[[Dvojník]]"` (from `Tasks/` the stem resolves to the shorter path `Pages/Dvojník.md`, ms3-shell §11.1) and from Dvojník (Quick Notes) `"[[Quick Notes/Dvojník|Dvojník]]"` (the stem would resolve to the other file; the `|title` follows D-184 `linkText`, D-527); from a Daily Note `"[[2026-10-14]]"` (date first, D-162). `link_resolve` of every `source` value from the new file returns the source. *(L1 for the text; L4 for the resolution)*
 - **AC-2** **Back to the exact position (FR-TSK-08 AC-2 rule).** On the new task's page, the `Source` chip in the attribute panel, and the source chip on its Tasks-page card, open Bloky with the block `![[Zavolat do servisu kvůli kolu]]` at the top of the centre pane (± 8 px) and selected as a block. When Bloky no longer embeds it (the embed was removed), Bloky opens at the top. *(L5)*
-- **AC-3** **Backlinks both ways.** After the conversion the task's backlinks list Bloky (the embed, D-368 chip) and Bloky's backlinks list the task (its `source` relation, backlinks.md). *(L4; L5)*
+- **AC-3** **Backlinks both ways.** After `Turn into task` the task's backlinks list Bloky (the embed, D-368 chip) and Bloky's backlinks list the task (its `source` relation, backlinks.md). *(L4; L5)*
+- **AC-4** **`Turn into object` writes no `source` (D-3598).** Any block converted with `Turn into object` (every entry point of FR-CNV-02 AC-8), into a Page, a Quick Note, a Projekt whose type has Source, or a Task, gives a file without a `source` line; the new object's backlinks list Bloky (its embed). ⇧⌘T writes `source` as in AC-1. *(L5)*
 
 ### FR-CNV-05 Editable in place: the Task card (D-74)
 
@@ -174,7 +177,7 @@ The 4F frame (embeds.md R30, `data-embed-mode="card"`) with `data-task-card`, fo
 - **AC-2** **Don't ask again.** With `Don't ask again` checked, the next removal of a converted object's embed in any note, also after a relaunch, happens without the dialog. The choice is stored per machine in Application Support (ui-state, D-128), never in the vault. *(L5; L6 for the relaunch)*
 - **AC-3** **Several at once.** Deleting a block selection that contains two such embeds shows one dialog `Remove 2 embeds? The objects stay and keep their link to this note.` (plural forms). *(L5)*
 - **AC-4** **The object is untouched (FR-EMB-01 AC-13).** After `Remove embed`, the task file keeps its bytes, mtime and inode, including `source: "[[Bloky]]"`; its source chip now opens Bloky at the top (FR-CNV-04 AC-2). *(L5; L6 once)*
-- **AC-5** **Only converted objects ask (AP-426).** With `Don't ask again` never checked: removing `![[Zasedačka]]` from Bloky (Zasedačka has no `source`) happens without a dialog; removing `![[Zavolat Janě]]` from Porada (T01's `source` is Porada) asks. Moving an embed, undo, redo and the conversion's own undo never ask. *(L5)*
+- **AC-5** **Only objects whose `source` is this note ask (AP-426; an object from `Turn into object` has none and doesn't ask, D-3598).** With `Don't ask again` never checked: removing `![[Zasedačka]]` from Bloky (Zasedačka has no `source`) happens without a dialog; removing `![[Zavolat Janě]]` from Porada (T01's `source` is Porada) asks. Moving an embed, undo, redo and the conversion's own undo never ask. *(L5)*
 - **AC-6** [MS6] **A trashed object (D-27, AP-426).** When the converted task is moved to `.trash/`, its embed in Bloky shows `"<title>" was moved to the trash` with a `Restore` button, which moves it back to its original path (FR-HIS-01) and shows the card again; until slice 6A the 4F broken frame applies (embeds.md FR-LNK-07 AC-6). *(L5)*
 
 ### FR-FMT-07 Round-trip with conversion (5A checks; AC-1…AC-15 elsewhere)
