@@ -21,6 +21,8 @@ export type SyncStateDto = {
   held: number;
   /** §25.4 (D-2820): the notes that iCloud stubs on Drive stand for; 0 for a shared-storage vault. */
   icloudStubs: number;
+  /** §27.2 (D-3601): the open vault's notes can be renamed on the phone. */
+  canRename: boolean;
 };
 export type DriveFolderDto = { id: string; name: string; isVault: boolean };
 export type SyncFoldersDto = { path: string; parentId: string | null; folders: DriveFolderDto[]; computers: DriveFolderDto[] };

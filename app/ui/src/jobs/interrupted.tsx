@@ -1,0 +1,21 @@
+// Slice 4C (ms4-jobs §8, D-387): the banners of the jobs a crash interrupted, with `Finish` and `Undo`. On the desktop and
+// on the phone (docs/contracts/android-sync.md §27.3, D-3601).
+import type { InterruptedDto } from '../ipc/types';
+import { ipc } from '../ipc/client';
+import { t } from '../i18n/catalog';
+
+export function InterruptedJobs({ jobs, onDone }: { jobs: InterruptedDto[]; onDone: (jobId: number) => void }) {
+  const stem = (path: string) => path.split('/').pop()!.replace(/\.md$/i, '');
+  const resolve = (i: InterruptedDto, choice: 'finish' | 'undo') => { void ipc.jobResolveInterrupted(i.jobId, choice).finally(() => onDone(i.jobId)); };
+  return jobs.map((i) => (
+    <div key={i.jobId} className="banner" role="status">
+      <span>{i.kind === 'import'
+        ? t('job.interrupted.import', { space: i.title ?? '', done: i.done, total: i.total }) // slice I2 (§6.4): `Undo` only
+        : i.kind === 'type-move'
+        ? t('job.interrupted.typeMove', { title: i.title ?? stem(i.from), done: i.done, total: i.total })
+        : t('job.interrupted', { old: stem(i.from), done: i.done, total: i.total })}</span>
+      {i.kind !== 'import' && <button type="button" onClick={() => resolve(i, 'finish')}>{t('job.finish')}</button>}
+      <button type="button" onClick={() => resolve(i, 'undo')}>{t('job.undo')}</button>
+    </div>
+  ));
+}

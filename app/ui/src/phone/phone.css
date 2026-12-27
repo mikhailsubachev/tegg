@@ -2041,3 +2041,26 @@ html[data-layout="phone"] .chip-task-box { display: inline-flex; align-items: ce
   .share-foot { padding-top: 4px; padding-bottom: 4px; }
   .share-text { margin: 0; }
 }
+
+/* android-sync §27.3 (D-3601): a rename's status and the entry of the notes not updated, above the bottom bar. */
+html[data-layout="phone"] .phone-jobs {
+  flex: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
+  padding: 0 16px;
+  border-top: 1px solid var(--border);
+}
+html[data-layout="phone"] .phone-jobs:empty { display: none; }
+html[data-layout="phone"] .phone-jobs .job-status,
+html[data-layout="phone"] .phone-jobs .not-updated-entry { min-height: 44px; font-size: 14px; }
+html[data-layout="phone"] .phone-jobs .link-button { min-width: 44px; min-height: 44px; }
+html[data-layout="phone"] .not-updated.popover {
+  top: calc(var(--inset-top) + 56px);
+  left: 16px;
+  width: auto;
+  box-sizing: border-box;
+}
+html[data-layout="phone"] .not-updated li { grid-template-columns: minmax(0, 1fr) auto auto; }
+html[data-layout="phone"] .not-updated button { min-width: 44px; min-height: 44px; }

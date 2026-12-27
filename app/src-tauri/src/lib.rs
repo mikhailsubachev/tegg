@@ -522,6 +522,11 @@ fn forward_events(app: AppHandle, core: &Arc<Core>) {
                 // ms4-jobs §4 (4C); an import waiting in the queue also reaches `import:progress` (§2.4), gate or not.
                 CoreEvent::JobProgress(p) => {
                     shellimport::job_progress(&app, &p);
+                    // android-sync §27.2 (D-3601): a finished rename's last files are uploaded too.
+                    #[cfg(mobile)]
+                    if p.phase.is_final() {
+                        mobilesync::wrote(&app);
+                    }
                     if gate.is_open() {
                         let _ = app.emit_to("main", "job:progress", progress_dto(&p));
                     }
@@ -1362,9 +1367,13 @@ fn report_dto(r: &JobReport) -> JobReportDto {
 }
 
 /// `note_rename` (FR-FMT-08, FR-LNK-03, D-268): starts a `note-rename` job; `toPath` is the planned path.
-#[cfg(desktop)]
 #[tauri::command]
-async fn note_rename(state: State<'_, AppState>, path: String, title: String, from_title: String) -> Result<NoteRenameDto, IpcError> {
+async fn note_rename(#[cfg(mobile)] app: AppHandle, state: State<'_, AppState>, path: String, title: String, from_title: String) -> Result<NoteRenameDto, IpcError> {
+    // android-sync §27.2 (D-3601): on the phone only once every note is there; the core refuses it without built-in sync.
+    #[cfg(mobile)]
+    if !mobilesync::can_rename(&app) {
+        return Err(err("Unsupported", "notes can't be renamed in this vault on the phone"));
+    }
     let core = core(&state)?;
     let job = core.jobs().start_note_rename(&path, &title, &from_title).map_err(job_err)?;
     // The plan is made on the job thread at once (one job at a time, D-393); wait for it briefly for `toPath`.
@@ -1407,14 +1416,12 @@ async fn job_retry(state: State<'_, AppState>, job_id: u32, path: String) -> Res
     })
 }
 
-#[cfg(desktop)]
 #[tauri::command]
 async fn job_undo(state: State<'_, AppState>, job_id: u32) -> Result<JobIdDto, IpcError> {
     let id = core(&state)?.jobs().start(JobOp::Undo { job: job_id as u64 }).map_err(job_err)?;
     Ok(JobIdDto { job_id: id as u32 })
 }
 
-#[cfg(desktop)]
 #[tauri::command]
 async fn job_redo(state: State<'_, AppState>, job_id: u32) -> Result<JobIdDto, IpcError> {
     let id = core(&state)?.jobs().start(JobOp::Redo { job: job_id as u64 }).map_err(job_err)?;
@@ -2210,7 +2217,7 @@ fn mobile_run() {
                 note_trash, note_discard, index_tags, index_conflicts, type_get, type_template, type_usage,
                 index_type_rows, starter_plan, index_backlinks, index_broken_links, index_duplicate_titles,
                 link_create_plan, link_create, daily_view, daily_dates, daily_draft, daily_create, daily_context,
-                daily_backlinks, job_cancel, job_confirm, job_report, job_retry, job_transform_result, job_interrupted,
+                daily_backlinks, note_rename, job_cancel, job_confirm, job_report, job_retry, job_undo, job_redo, job_transform_result, job_interrupted,
                 job_resolve_interrupted, backups_list, editor_open, editor_close, task_list, daily_tasks,
                 shell5b::capture_context, shell5b::capture_create, shell5b::capture_links, shell5b::vault_settings, shell5b::vault_settings_patch, shell5b::inbox_list, shell5b::inbox_count,
                 shell5b::index_versions, shell6a::trash_list, shell6a::object_trash, shell6a::trash_restore, shell6a::media_add,

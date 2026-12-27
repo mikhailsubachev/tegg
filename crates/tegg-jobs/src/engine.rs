@@ -214,6 +214,8 @@ pub(crate) struct Inner {
     ui_ready: AtomicBool,
     /// docs/contracts/android-shell.md §3.3 (D-2025): false on the phone; every op but `TestBackup` is refused.
     bulk_off: AtomicBool,
+    /// docs/contracts/android-sync.md §27.1 (D-3601): with `bulk_off`, note renames run all the same.
+    renames_on: AtomicBool,
 }
 
 /// The job engine of one open vault. Owned by `tegg_core::Core` (`Core::jobs()`).
@@ -266,6 +268,7 @@ impl Jobs {
                 next_request: Mutex::new(1),
                 stop: AtomicBool::new(false),
                 bulk_off: AtomicBool::new(false),
+                renames_on: AtomicBool::new(false),
                 ui_ready: AtomicBool::new(false),
             }),
         }
@@ -306,10 +309,11 @@ impl Jobs {
         self.inner.bulk_off.store(true, Ordering::SeqCst);
     }
 
-    /// docs/contracts/android-sync.md §27.1 (D-3601): on an engine with bulk jobs off, note renames work again, with
-    /// their `Undo`, `Redo` and the resolving of an interrupted one; every other op stays `JobError::Unsupported`.
-    /// Without `disable_bulk` it has no effect.
-    pub fn allow_note_rename(&self) {}
+    /// docs/contracts/android-sync.md §27.1 (D-3601): on an engine with bulk jobs off, note renames, their Undo and Redo,
+    /// and finishing or undoing an interrupted one work as on the desktop. Every other op stays refused.
+    pub fn allow_note_rename(&self) {
+        self.inner.renames_on.store(true, Ordering::SeqCst);
+    }
 
     /// D-819: a handle for the core's tidy scheduler; it never keeps the engine alive.
     pub fn handle(&self) -> JobsRef {
@@ -560,7 +564,12 @@ impl Jobs {
         choice: ResolveChoice,
     ) -> Result<JobId, JobError> {
         if self.inner.bulk_off.load(Ordering::SeqCst) {
-            return Err(JobError::Unsupported); // D-2025: no bulk job with bulk jobs off
+            // D-2025: no bulk job with bulk jobs off; D-3601: but an interrupted note rename where those are allowed.
+            let rename = self.inner.renames_on.load(Ordering::SeqCst)
+                && self.interrupted().iter().any(|i| i.job == job && i.kind == "rename");
+            if !rename {
+                return Err(JobError::Unsupported);
+            }
         }
         let host = self.inner.host.clone().ok_or(JobError::NotImplemented)?;
         // v1-import §9.6: an import is never resumed. `Undo` is the roll-back from the log alone (no transformer, no
@@ -603,8 +612,18 @@ impl Jobs {
     }
 }
 
+/// D-3601: a note rename, or the Undo or Redo of one, where `allow_note_rename` was called.
+fn rename_allowed(inner: &Inner, op: &JobOp) -> bool {
+    inner.renames_on.load(Ordering::SeqCst)
+        && match op {
+            JobOp::NoteRename { .. } => true,
+            JobOp::Undo { job } | JobOp::Redo { job } => lock(&inner.state).jobs.get(job).is_some_and(|j| j.kind == JobKind::NoteRename),
+            _ => false,
+        }
+}
+
 fn enqueue_in(inner: &Arc<Inner>, op: JobOp, from_title: Option<String>) -> Result<JobId, JobError> {
-        if inner.bulk_off.load(Ordering::SeqCst) && !matches!(op, JobOp::TestBackup { .. }) {
+        if inner.bulk_off.load(Ordering::SeqCst) && !matches!(op, JobOp::TestBackup { .. }) && !rename_allowed(inner, &op) {
             return Err(JobError::Unsupported);
         }
         let host = inner.host.clone().ok_or(JobError::NotImplemented)?;

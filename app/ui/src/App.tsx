@@ -66,6 +66,7 @@ import { openVaultConvert } from './vaultConvert/state';
 import { VaultConvertHost } from './vaultConvert/VaultConvert';
 import { ReviewBackfillHost } from './reviewBackfill';
 import { NotUpdatedList } from './jobs/notUpdated';
+import { InterruptedJobs } from './jobs/interrupted';
 import { useTaskBadge } from './tasks/useTasks';
 import { InboxPage } from './inbox/InboxPage';
 import { TrashPage } from './trash/TrashPage';
@@ -2039,6 +2040,7 @@ export function App() {
   const tabIcon = route?.id === 'note/<path>' ? typeIconName(meta?.type ?? 'page', types.find((x) => x.key === meta?.type)?.icon) : route?.id === 'type/<type>' ? typeIconName(route.param ?? '', typeEntry?.icon) : routeIcon(route?.id ?? '');
   const named = userNamed ? <span data-user-content>{pageName}</span> : pageName;
 
+  const interruptedJobs = <InterruptedJobs jobs={interrupted} onDone={(id) => setInterrupted((l) => l.filter((x) => x.jobId !== id))} />;
   if (phone && vault) {
     // Slice AND-2 (android-phone §8): the phone frame instead of the title bar, sidebar, panel and palette.
     if (route && !phoneRouteOffered(route.id)) body = null;
@@ -2144,6 +2146,8 @@ export function App() {
               {/* Slice AND-3 (android-edit §2.4 row 4): a view's refused task write shows the query alert (FR-SYN-03 AC-42). */}
               <QueryNotices />
               <PinsAlert menuShown={onMenuPage} />
+              {/* android-sync §27.3 (D-3601): the notes a rename couldn't update. */}
+              <NotUpdatedList onOpen={(p) => openNote(p)} />
               {/* Slice AND-3 (android-edit §10.3): the type sheet; in chooser mode (`as…`) it returns the key. */}
               {((dialog === 'newObject' && newPicker) || typeChooser) && (
                 <Sheet title={t('newPicker.title')} onClose={() => { if (typeChooser) setTypeChooser(null); else closeDialog(); }}>
@@ -2160,6 +2164,7 @@ export function App() {
               )}
             </>
           )}>
+          {interruptedJobs}
           {/* Contract android-sync §25.4 (D-2818…D-2820): notes that are only iCloud placeholders, here or on Drive. */}
           {vault.placeholders + (sync?.icloudStubs ?? 0) > 0 && (
             <div className="banner" role="region" aria-label={t('banner.offline')}>
@@ -2205,17 +2210,7 @@ export function App() {
               {t('banner.placeholders', { count: vault.placeholders })}
             </div>
           )}
-          {interrupted.map((i) => (
-            <div key={i.jobId} className="banner" role="status">
-              <span>{i.kind === 'import'
-                ? t('job.interrupted.import', { space: i.title ?? '', done: i.done, total: i.total }) // slice I2 (§6.4): `Undo` only
-                : i.kind === 'type-move'
-                ? t('job.interrupted.typeMove', { title: i.title ?? i.from.split('/').pop()!.replace(/\.md$/i, ''), done: i.done, total: i.total })
-                : t('job.interrupted', { old: i.from.split('/').pop()!.replace(/\.md$/i, ''), done: i.done, total: i.total })}</span>
-              {i.kind !== 'import' && <button type="button" onClick={() => { void ipc.jobResolveInterrupted(i.jobId, 'finish').finally(() => setInterrupted((l) => l.filter((x) => x.jobId !== i.jobId))); }}>{t('job.finish')}</button>}
-              <button type="button" onClick={() => { void ipc.jobResolveInterrupted(i.jobId, 'undo').finally(() => setInterrupted((l) => l.filter((x) => x.jobId !== i.jobId))); }}>{t('job.undo')}</button>
-            </div>
-          ))}
+          {interruptedJobs}
           <NotUpdatedList onOpen={(p) => openNote(p)} />
           {message && (
             <div className="banner" role="status">

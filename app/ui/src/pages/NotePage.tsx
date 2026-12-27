@@ -66,6 +66,7 @@ import { rendered, syncTracker, trackCurrent, viewportTop } from '../outline/tra
 import { PageHeading } from '../phone/PageHeading';
 import { isPhone } from '../phone/layout';
 import { useStatusSlot } from '../phone/PageHeading';
+import { useSyncState } from '../phone/syncStore';
 import { dropRecovery, keepForRecovery, recoveryVault as vaultRoot, takeRecovery } from '../phone/recovery';
 import { MergeBanner } from '../phone/MergeBanner';
 import { hideKeyboard } from '../phone/native';
@@ -313,6 +314,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
   const placeFocus = useRef<() => void>(() => {});
   const createdAtOpen = useRef(!!created);
   const titleId = useId();
+  const sync = useSyncState();
   /** The editable title field (a draft's `Title` on the phone, the title on the desktop). */
   const titleEl = useRef<HTMLElement | null>(null);
   /** Slice AND-3 (CP-5): the draft's keyboard is asked for once per page. */
@@ -1716,7 +1718,10 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     // element either way, so the editor stays mounted when the first write brings the tabs.
     const tab = noteTabs.tab;
     const name = daily ? daily.date : (title.trim() || meta.title);
-    const fixedDesc = editable && !daily ? t('phone.title.fixed') : undefined;
+    // android-sync §27.3 (D-3601): in a vault whose notes can be renamed here, the Note tab's title is a field.
+    const canRename = sync?.route === 'builtIn' && sync.canRename;
+    const titleEditable = canRename && editable && !daily && !showSource && !merge && !deleted && !moving && !path.startsWith('_templates/');
+    const fixedDesc = editable && !daily && !canRename ? t('phone.title.fixed') : undefined;
     const panel = (k: NoteTab) => (tabsOn
       ? { role: 'tabpanel', id: `note-panel-${k}`, 'aria-labelledby': `note-tab-${k}`, hidden: tab !== k, inert: tab !== k ? true : undefined, 'data-note-panel': k }
       : { 'data-note-panel': k });
@@ -1724,7 +1729,17 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       <div className="phone-title-row" data-title-line={k === 'note' ? undefined : ''}>
         {k !== 'note' && <Icon name={typeIconName(chipKey, chipType?.icon)} size={18} typeColor={colorName(chipType?.color)} />}
         <h1 ref={k === tab ? heading : undefined} tabIndex={-1} className="note-title" id={k === 'note' && editable ? titleId : undefined} aria-description={fixedDesc}>
-          <span data-user-content>{name}</span>
+          {k === 'note' && titleEditable ? (
+            <TitleField
+              elRef={(el) => { titleEl.current = el; }}
+              value={title}
+              label={t('editor.title')}
+              enterHint
+              onChange={onTitle}
+              onLeave={onTitleBlur}
+              onDown={() => { onTitleBlur(); pane.current?.caretToStart(); }}
+            />
+          ) : <span data-user-content>{name}</span>}
         </h1>
         {k !== 'note' && saveStatus}
       </div>
