@@ -24,6 +24,7 @@ import { taskWrites } from '../embeds/TaskEmbed';
 import { EmbedPicker } from '../embeds/EmbedPicker';
 import { extract } from '@tegg/doc';
 import { requestOffer } from '../links/offer';
+import { linkSuggestions } from '../links/suggest';
 import { DuplicateDetails } from '../links/DuplicateDetails';
 import { chipIcon } from '../links/icons';
 import { t } from '../i18n/catalog';
@@ -836,7 +837,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
           const q = lm[1];
           const at = !lm0;
           setSuggest((s) => ({ kind: 'link', from, to: $f.pos, query: q, items: s?.kind === 'link' ? s.items : [], sel: 0, at }));
-          void ipc.switcher(q, 20).then((found) => {
+          void linkSuggestions(q, pathRef.current).then((found) => {
             // FR-VLT-05 AC-3 (D-550): `Create "<q>" as…` right after the create row.
             const withAs = found.flatMap((x) => (x.kind === 'create' ? [x, { ...x, kind: 'create-as' }] : [x]));
             const items: Row[] = at ? withDates(q, withAs) : withAs;
