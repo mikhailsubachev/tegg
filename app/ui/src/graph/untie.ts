@@ -25,7 +25,7 @@ function meet(ax: number, ay: number, bx: number, by: number, c: Tile, d: Tile):
 const apart = ([a, b]: TileLink, [u, v]: TileLink) => a !== u && a !== v && b !== u && b !== v;
 const crossing = (l: TileLink, k: TileLink) => apart(l, k) && meet(l[0].x!, l[0].y!, l[1].x!, l[1].y!, k[0], k[1]);
 /** Whether the segment a–b comes within `by` px of the rectangle. */
-function runsOver(ax: number, ay: number, bx: number, by: number, r: Rect, near: number): boolean {
+export function runsOver(ax: number, ay: number, bx: number, by: number, r: Rect, near: number): boolean {
   const l = r.l - near, t = r.t - near, R = r.r + near, b = r.b + near;
   if ((ax < l && bx < l) || (ax > R && bx > R) || (ay < t && by < t) || (ay > b && by > b)) return false;
   const dx = bx - ax, dy = by - ay;

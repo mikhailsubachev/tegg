@@ -2,7 +2,7 @@
 
 |                     |                                                                     |
 | ------------------- | ------------------------------------------------------------------- |
-| **Document status** | Draft v1.553, for review                                            |
+| **Document status** | Draft v1.555, for review                                            |
 | **Date**            | 2026-12-27                                                          |
 | **Source**          | `initial requirements.md` + clarification session (decisions in §3) |
 | **Working name**    | **Tegg**                                                            |
@@ -70,6 +70,7 @@ Versions before the ones below are in [`archive/brd-changelog.md`](archive/brd-c
 | v1.552  | 2026-12-27 | Owner request: `@` and `[[` don't offer the note itself → D-3595 |
 | v1.553  | 2026-12-27 | Owner feedback: `Turn into object` keeps a paragraph as content, starts with an empty title and writes no `source` → D-3597, D-3598 |
 | v1.554  | 2026-12-27 | Owner request: the `/` and `+` menu as on board `ObjectMenu` → D-3599 |
+| v1.555  | 2026-12-27 | Owner feedback: the graph hid the link between a note's only two neighbours → D-3600 |
 
 Slice OC decisions and versions were renumbered on merging main (PR #154 used the same numbers): D-1942…D-2053 → D-2054…D-2165, v1.220…v1.229 → v1.238…v1.247. Commit messages before this renumbering use the old numbers (D-2166).
 
@@ -484,6 +485,7 @@ Only the newest decisions are listed here. Older ones are in [`archive/decisions
 | D-3597 | `Turn into object` on a paragraph (owner, 2026-12-27: "must preserve the paragraph in content of the new object - let user to set the title (default is empty)"; amends D-491 and FR-CNV-02) | When the first selected block is a paragraph, the title starts empty and the whole paragraph, with its other lines, links and `#tags`, is the start of the new object's body. Headings, list items, quotes and callouts give their first line as the title as before. Confirmed by the owner, 2026-12-27: `Turn into task` (⇧⌘T) keeps the first line as the title, so ⇧⌘T ⏎ stays one action |
 | D-3598 | `Turn into object` and `source` (owner, 2026-12-27: don't fill the source, the backlink does the job; replaces D-3316, amends D-257 and D-3306) | `Turn into object` writes no `source`, whatever block and type; the origin note's embed gives the backlink. Confirmed by the owner, 2026-12-27: `Turn into task` still writes it where the type has Source, as the Tasks page shows the source chip (FR-TSK-08). `Remove the embed?` (D-496) asks only for objects whose `source` is this note, so not for these |
 | D-3599 | The `/` and `+` menu is drawn as on board `ObjectMenu` (owner, 2026-12-27: "fix the following menu" according to "the respective artboard"; adds to D-2611, D-2677). The two choices marked † differ from the board: owner, 2026-12-27, "Approve both" | Headers, rows, icon boxes, the types' colours, the light selection and the dimmed `Block embed` follow the board. † One row height, board A's 34 px with 24 px icon boxes, also for `+` and while filtering (boards B–D draw 38 px and 26 px). † In dark the selected row keeps `sel`, as the board's `hover` is nearly the menu's own grey. The descriptions, `⇧⌘O` and `Coming in v1.0` stay (D-2628, R234). FR-EDT-03 AC-20. |
+| D-3600 | The link between a note's only two neighbours is seen (owner's report, 2026-12-27: "Note1 -> Book; Note2->Book, Note1->Note2 when I display grpah from Note1 I do not see links between Note2 and Book"; the placement is proposed with the fix, for the owner's OK) | A ring of two notes that are linked to each other takes two of three places, the first at the top and the second a third of the way round, so the three notes form a triangle. Opposite each other, as before, their link ran along their links to the centre and behind its mark. Where the link is added while the graph is open and would lie behind the centre, the two notes are placed anew. In a narrow side panel the ring gets taller where the names need it. Two neighbours without a link between them stay opposite each other. Up to 14 notes, in the side panel, the full view and the phone's graph. Amends R257 and D-2992 |
 
 ---
 
