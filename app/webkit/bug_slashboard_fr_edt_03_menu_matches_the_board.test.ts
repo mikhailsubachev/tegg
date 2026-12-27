@@ -1,6 +1,6 @@
 // Bug (owner, 2026-12-27: "fix the following menu according to the respective artboard", with a picture of the `+`
 // menu): the query block's sticky, ruled group strip (`div.group-header`, queries/block.css) also styled the menu's
-// headers, so ADVANCED lay over the Query row, and `Block embed` was drawn as a boxed button. FR-EDT-03 (D-2611),
+// headers, so ADVANCED lay over the Query row, and `Block embed` was drawn as a boxed button. FR-EDT-03 AC-20 (D-2611, D-3599),
 // board `ObjectMenu`, sizes of A (the whole menu): plain headers that scroll with their rows, every row the same shape with its icon in a
 // 24 px box, New rows' icons in their type's colour, a disabled row only dimmed. The selected row is the board's `hover` in light; in dark that is
 // nearly the menu's own grey, so it keeps the app's selection colour.
