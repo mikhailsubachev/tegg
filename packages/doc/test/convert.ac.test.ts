@@ -1,7 +1,7 @@
 // MS5 slice 5A-2, L1: the conversion text helpers of @tegg/doc (docs/contracts/ms5-tasks.md §11.1, §11.2; D-490,
 // D-491, D-495) and the new object's bytes through `newObject` with `body` (D-232, AP-452). R51 (what becomes title,
 // tags and body; the embed in the source), FR-CNV-01 AC-4 (the unit of a selection, block range), FR-CNV-02 AC-1…AC-5,
-// AC-7, FR-CNV-03 AC-1 (bytes), AC-2…AC-4, AC-9 (text), AC-5 (names). Fixture bytes from tests/fixtures/vaults/tasks
+// AC-7, AC-8 (`keepParagraph`, D-3597), FR-CNV-03 AC-1 (bytes), AC-2…AC-4, AC-9 (text), AC-5 (names). Fixture bytes from tests/fixtures/vaults/tasks
 // (conversion.md fixture table). Written from docs/acceptance/conversion.md and the contract only (D-61). The module
 // loads inside each test (TS-I1); the stubs exist, so the tests fail on their assertions.
 //
@@ -229,6 +229,58 @@ test('fr_cnv_02_ac1_r51_quote_and_callout_titles', async () => {
   const co = await obj(t, c)
   assert.equal(co.title, 'První řádek výzvy', 'the first line of the text, without the [!type] line')
   assert.equal(co.body, '> [!note]\n> druhý řádek\n', 'the rest as a callout')
+})
+
+// ------------------------------------------------------------------------------------------------ FR-CNV-02 AC-8 (D-3597)
+
+type Paths = { source: string; note: string }
+/** `Turn into object`: `objectFromUnit` with `keepParagraph` (ms5-tasks §11.1). */
+async function kept(text: string, u: Unit, paths?: Paths) {
+  const m = await doc()
+  return m.objectFromUnit(text, u, linkTitle, paths, { keepParagraph: true }) as { title: string; tags: string[]; body: string; checked: boolean | null }
+}
+
+test('fr_cnv_02_ac8_a_paragraph_stays_whole_in_the_body', async () => {
+  const b = BLOKY()
+  const o = await kept(b, await need(b, at(b, 'servisu')))
+  assert.deepEqual(o, { title: '', tags: [], body: 'Zavolat do servisu kvůli kolu\na domluvit termín.\n', checked: null }, 'an empty title, both lines in the body')
+  assert.deepEqual(await kept(b, await need(b, at(b, 'Úvodní'))), { title: '', tags: [], body: 'Úvodní odstavec.\n', checked: null }, 'a one-line paragraph')
+  const c = b.replace(/\n/g, '\r\n')
+  assert.deepEqual(await kept(c, await need(c, at(c, 'servisu'))), o, 'from a CRLF note: the body uses \\n')
+})
+
+test('fr_cnv_02_ac8_links_and_tags_stay_in_the_paragraph', async () => {
+  const w = host('Zeptat se v [[Zasedačka|velký sál]] na **termín** #práce #Doma\ndruhý řádek #později\n\nKonec.\n')
+  assert.deepEqual(await kept(w, await need(w, at(w, 'Zeptat'))),
+    { title: '', tags: [], body: 'Zeptat se v [[Zasedačka|velký sál]] na **termín** #práce #Doma\ndruhý řádek #později\n', checked: null }, 'as written, no tags')
+  // With the paths (FR-FMT-14 AC-24): the targets of standard links follow the text into another folder.
+  const s = host('Zeptat se v [Zasedačka](./Zasedačka.md) a ![Záhon](../_attachments/záhon.png) #práce\n')
+  const u = await need(s, at(s, 'Zeptat'))
+  assert.deepEqual(await kept(s, u, { source: 'Pages/Hostitel.md', note: 'Tasks/Dotaz.md' }),
+    { title: '', tags: [], body: 'Zeptat se v [Zasedačka](../Pages/Zasedačka.md) a ![Záhon](../_attachments/záhon.png) #práce\n', checked: null }, 'the link leads to the same note from Tasks/')
+  assert.equal((await kept(s, u, { source: 'Pages/Hostitel.md', note: 'Pages/Dotaz.md' })).body, 'Zeptat se v [Zasedačka](./Zasedačka.md) a ![Záhon](../_attachments/záhon.png) #práce\n', 'inside one folder: as written')
+})
+
+test('fr_cnv_02_ac8_following_blocks_come_after_the_paragraph', async () => {
+  const b = BLOKY()
+  const o = await kept(b, await need(b, at(b, 'servisu'), at(b, 'Odstavec pod')))
+  assert.deepEqual(o, { title: '', tags: [], body: 'Zavolat do servisu kvůli kolu\na domluvit termín.\n\n## Připravit podklady\n\nOdstavec pod nadpisem.\n', checked: null })
+})
+
+test('fr_cnv_02_ac8_other_first_blocks_and_calls_without_the_option_are_unchanged', async () => {
+  const b = BLOKY()
+  const p = await need(b, at(b, 'servisu'))
+  assert.equal((await kept(b, p)).title, '', 'the option applies to a paragraph')
+  assert.deepEqual(await obj(b, p), { title: 'Zavolat do servisu kvůli kolu', tags: [], body: 'a domluvit termín.\n', checked: null }, 'without it (Turn into task): AC-1')
+  assert.deepEqual(await kept(b, await need(b, at(b, 'Připravit'), at(b, 'Odstavec pod'))), { title: 'Připravit podklady', tags: [], body: 'Odstavec pod nadpisem.\n', checked: null }, 'heading')
+  assert.deepEqual(await kept(b, await need(b, at(b, 'projektor'))), {
+    title: 'Objednat nový projektor pro Zasedačka', tags: ['práce'], checked: false,
+    body: 'Objednat **nový** projektor pro [[Zasedačka]]\n\n- zjistit cenu\n- porovnat nabídky\n',
+  }, 'list item: its trailing tag goes to tags as before')
+  assert.deepEqual(await kept(b, await need(b, at(b, 'Citace'))), { title: 'Citace k převedení.', tags: [], body: '', checked: null }, 'quote')
+  assert.deepEqual(await kept(b, await need(b, at(b, 'kód();'))), { title: '', tags: [], body: '```js\nkód();\n```\n', checked: null }, 'code fence')
+  const t = host('> [!note]\n> První řádek výzvy\n> druhý řádek\n')
+  assert.deepEqual(await kept(t, await need(t, at(t, 'druhý'))), { title: 'První řádek výzvy', tags: [], body: '> [!note]\n> druhý řádek\n', checked: null }, 'callout')
 })
 
 // ------------------------------------------------------------------------------------------------ FR-CNV-03 (bytes, text)

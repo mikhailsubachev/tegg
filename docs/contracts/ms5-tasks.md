@@ -288,6 +288,7 @@ export function objectFromUnit(text: string, unit: ConvertUnit, linkTitle: (targ
 export function replaceUnitWithEmbed(text: string, unit: ConvertUnit, target: string): { text: string; embedFrom: number; embedTo: number }
 ```
 
+- `Turn into object` (D-3597): `objectFromUnit(text, unit, linkTitle, paths?, { keepParagraph: true })` gives, for a unit whose `first` is `paragraph`, `title: ''`, `tags: []` and a body that starts with the whole paragraph as written; other units, and calls without the option (`Turn into task`), are unchanged. The app writes no `source` value for `Turn into object` (D-3598).
 - `objectFromUnit` doesn't know the title the user typed in R50: the app passes R50's title to `newObject`; the body is the same either way (FR-CNV-02 AC-6).
 - These three functions are the only place that decides R51; the editor (§11.3), the L1 tests and the L2 property use them.
 

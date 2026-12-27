@@ -12,7 +12,7 @@ import assert from 'node:assert/strict';
 import { copyOrCut, paste } from './editor-helpers';
 import { switchPreviewMode } from './helpers';
 import {
-  C, NOW, ZAVOLAT, ZAVOLAT_PARA, ZAVOLAT_TASK, absent, blockMenu, caretAfter, convertVault, eventually, fileText, hostText, must, mustBeOn, openConvert,
+  C, NOW, ZAVOLAT, ZAVOLAT_PARA, ZAVOLAT_TASK, absent, blockMenu, caretAfter, convertVault, eventually, fileText, hostText, convertAt, must, needFile, mustBeOn, openConvert,
   original, removeDialog, saved, seen, selectTop, selectedBlocks, sleep, swap, topIndexOf, touched, writeLog, writesOf, type FakeCoreHandle,
   switchTo,
 } from './convert-helpers';
@@ -227,4 +227,17 @@ test('fr_cnv_08_ac5_only_converted_objects_ask', async ({ page }) => {
   assert.equal(await seen(removeDialog(page), 500), false, 'Zasedačka has no source: no dialog');
   const b = await saved(page, core, C.bloky, (x) => x !== B0);
   assert.equal(b, touched(swap(B0, '![[Zasedačka]]\n\n', '')), 'removed at once');
+});
+
+test('fr_cnv_08_ac5_an_object_from_turn_into_object_doesnt_ask', async ({ page }) => {
+  const core = await openConvert(page, C.bloky);
+  await convertAt(page, ZAVOLAT, { key: 'Meta+Shift+o', title: 'Servis kola' });
+  await needFile(core, 'Tasks/Servis kola.md');
+  await saved(page, core, C.bloky, (x) => !!x?.includes('![[Servis kola]]'));
+  assert.deepEqual(await selectedBlocks(page), [2], 'the new embed is selected');
+  await page.keyboard.press('Backspace');
+  assert.equal(await seen(removeDialog(page), 500), false, 'it has no source (D-3598): no dialog');
+  const b = await saved(page, core, C.bloky, (x) => !!x && !x.includes('![[Servis kola]]'));
+  assert.equal(b, touched(swap(B0, `${ZAVOLAT_PARA}\n`, '')), 'removed at once');
+  assert.ok((await fileText(core, 'Tasks/Servis kola.md')) !== undefined, 'the object stays');
 });

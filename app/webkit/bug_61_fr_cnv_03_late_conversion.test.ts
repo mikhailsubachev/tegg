@@ -26,7 +26,7 @@ test('bug_61_fr_cnv_03_a_late_conversion_keeps_the_caret_and_the_scroll', async 
   const core = await openConvert(page, C.bloky);
   const hold = await holdEmbedTarget(page, 'Závěrečný odstavec');
   await popoverAt(page, 'Závěrečný odstavec.', 'Meta+Shift+o');
-  await confirm(page, { type: 'Quick Note' });
+  await confirm(page, { title: 'Závěrečný odstavec', type: 'Quick Note' });
   assert.equal((await eventually(() => newPaths(core), (p) => p.length === 1, 5000)).length, 1, 'the Quick Note is created');
   // The user moves on before the embed lands.
   await caretAfter(page, 'Úvodní odstavec.');
@@ -44,7 +44,7 @@ test('bug_61_fr_cnv_06_a_conversion_whose_blocks_changed_discards_its_file', asy
   const core = await openConvert(page, C.bloky);
   const hold = await holdEmbedTarget(page, 'Závěrečný odstavec');
   await popoverAt(page, 'Závěrečný odstavec.', 'Meta+Shift+o');
-  await confirm(page, { type: 'Quick Note' });
+  await confirm(page, { title: 'Závěrečný odstavec', type: 'Quick Note' });
   assert.equal((await eventually(() => newPaths(core), (p) => p.length === 1, 5000)).length, 1, 'the Quick Note is created');
   // The user edits the paragraph being converted before the embed lands: the conversion can't replace it any more.
   await caretAfter(page, 'Závěrečný odstavec.');
@@ -76,7 +76,7 @@ test('bug_61_fr_emb_02_keeping_the_scroll_while_an_embed_loads_yields_to_a_caret
     window.requestAnimationFrame = (cb: FrameRequestCallback) => (w.__slowRaf ? (setTimeout(() => raf(cb), 400) as unknown as number) : raf(cb));
   });
   await popoverAt(page, 'Závěrečný odstavec.', 'Meta+Shift+o');
-  await confirm(page, { type: 'Quick Note' });
+  await confirm(page, { title: 'Závěrečný odstavec', type: 'Quick Note' });
   await eventually(() => fileText(core, C.bloky), (t) => !!t?.includes('Závěrečný odstavec]]'), 5000);
   await page.evaluate(() => { const w = window as any; w.__slowRaf = true; w.__release(); });
   const atEmbed = await scrollTop(page);
@@ -95,7 +95,7 @@ test('bug_61_fr_cnv_06_a_refused_conversion_trashes_a_file_changed_since_it_was_
   const core = await openConvert(page, C.bloky);
   const hold = await holdEmbedTarget(page, 'Závěrečný odstavec');
   await popoverAt(page, 'Závěrečný odstavec.', 'Meta+Shift+o');
-  await confirm(page, { type: 'Quick Note' });
+  await confirm(page, { title: 'Závěrečný odstavec', type: 'Quick Note' });
   const [made] = await eventually(() => newPaths(core), (p) => p.length === 1, 5000);
   assert.ok(made, 'the Quick Note is created');
   await core.setFile(made, new TextEncoder().encode(`${(await fileText(core, made)) ?? ''}Doplněno jinde.\n`));
