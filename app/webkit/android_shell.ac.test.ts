@@ -88,7 +88,18 @@ test('ar_03_ac11_ui_skips_missing_commands_on_android', async ({ browser }) => {
     assert.ok(!(await paletteFor(page, t)).some((o) => o.startsWith(t) && !o.startsWith('Open graph of the vault')), `Android: the palette lists no ${t} (groups P5, J, V, O)`);
   }
 
-  // A user action that needs an excluded command: renaming by the title (note_rename, group J).
+  // The client refuses an RA2-excluded command (tag_rename, group J) without an invoke.
+  const refused = await page.evaluate(async () => {
+    const { ipc } = await import('/src/ipc/client.ts' as string);
+    return Promise.resolve(ipc.tagRename('práce', 'zaměstnání')).then(() => 'resolved', (e: any) => String(e?.kind ?? e));
+  });
+  assert.equal(refused, 'Unsupported', 'the client rejects tag_rename with kind Unsupported');
+  assert.deepEqual(await callsOf(core, 'tag_rename'), [], 'no invoke of tag_rename was sent (refused in the client)');
+
+  // A user action that ends in Unsupported: renaming by the title. D-3601 (android-sync §27.2): note_rename left RA2's
+  // group J, so the refusal is the core's here, as in every vault without built-in sync (AC-Test-Change, approved by the
+  // owner). Before D-3601 the client refused it.
+  await page.evaluate(() => { (window as any).__teggFake.handlers.note_rename = () => { throw { kind: 'Unsupported', message: '' }; }; });
   const title = await must(page.getByRole('textbox', { name: 'Title', exact: true }), 'textbox "Title"', 5000);
   await title.click();
   await page.keyboard.press('Meta+a');
@@ -97,7 +108,6 @@ test('ar_03_ac11_ui_skips_missing_commands_on_android', async ({ browser }) => {
   const alert = await must(page.getByRole('alert').filter({ hasText: S.unsupported }), `alert "${S.unsupported}"`, 3000);
   assert.equal(await alert.getAttribute('aria-modal'), null, 'the alert is non-modal');
   assert.equal(await page.locator('[role="dialog"][aria-modal="true"], [aria-modal="true"]').count(), 0, 'no modal');
-  assert.deepEqual(await callsOf(core, 'note_rename'), [], 'no invoke of note_rename was sent (refused in the client)');
   assert.ok(await seen(page.getByRole('textbox', { name: 'Title', exact: true }), 500), 'the page keeps its state (the note stays open)');
   assert.deepEqual(await core.writesTo(), [], 'nothing was written');
 

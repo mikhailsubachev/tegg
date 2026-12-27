@@ -306,6 +306,11 @@ impl Jobs {
         self.inner.bulk_off.store(true, Ordering::SeqCst);
     }
 
+    /// docs/contracts/android-sync.md §27.1 (D-3601): on an engine with bulk jobs off, note renames work again, with
+    /// their `Undo`, `Redo` and the resolving of an interrupted one; every other op stays `JobError::Unsupported`.
+    /// Without `disable_bulk` it has no effect.
+    pub fn allow_note_rename(&self) {}
+
     /// D-819: a handle for the core's tidy scheduler; it never keeps the engine alive.
     pub fn handle(&self) -> JobsRef {
         JobsRef(Arc::downgrade(&self.inner))

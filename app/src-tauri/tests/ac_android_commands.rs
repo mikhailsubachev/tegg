@@ -36,10 +36,12 @@ const P3: &[&str] = &[
 const EXPORT: &[&str] = &["export_pick", "export_write", "export_pdf", "export_reveal", "export_page_get", "export_page_ready"];
 const P4: &[&str] = &["vault_pick_dir", "media_pick"];
 const P5: &[&str] = &["vault_reveal", "media_reveal", "backup_reveal", "media_open", "open_external", "app_about", "app_quit"];
+// D-3601 (docs/contracts/android-sync.md §27.2): `note_rename`, `job_undo` and `job_redo` leave group J: the phone renames
+// notes in vaults with built-in sync, and the core refuses them elsewhere (AC-Test-Change, approved by the owner).
 const J: &[&str] = &[
-    "note_rename", "tag_rename", "tag_delete", "merge_start", "type_move_plan", "type_move", "folder_move_preview", "tidy_now", "value_remove_start",
+    "tag_rename", "tag_delete", "merge_start", "type_move_plan", "type_move", "folder_move_preview", "tidy_now", "value_remove_start",
     "review_switch_start", // ms4-jobs §15.5 (FR-TYP-12 AC-10, D-3340): a bulk job
-    "type_delete_start", "inbox_bulk", "starter_add", "backup_restore", "job_undo", "job_redo", "type_create", "type_patch", "type_delete",
+    "type_delete_start", "inbox_bulk", "starter_add", "backup_restore", "type_create", "type_patch", "type_delete",
     // Slice SM-3: the conversion runs on the Mac only (FR-FMT-14 AC-29, AC-30).
     "convert_check", "convert_dismiss", "vault_convert",
 ];

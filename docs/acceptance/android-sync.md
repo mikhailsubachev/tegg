@@ -727,7 +727,7 @@ In a vault with built-in sync the phone renames notes as the Mac does. The renam
   *(L4)* Test: `fr_lnk_03_ac27_only_note_renames_on_the_phone`
 - **AC-28** **The phone shows what a rename did (FR-UX-07 AC-9).** On the phone in a renamable vault:
   - a rename that rewrites other notes shows the `status` `Updating links in {n} notes`, then `Updated links in {n} notes` with `Undo` for 5 s, inside the screen, above the bottom bar, not over the title; `Undo` is at least 44 px high and restores the old name and links; a rename that rewrites no other note shows nothing;
-  - links that could not be updated show `{n} links not updated`, which opens the list with `Open`, `Retry` and `Retry all`; the list fits the screen at 360 × 800, Back closes it;
+  - links that could not be updated show `{n} notes not updated`, which opens the list with `Open`, `Retry` and `Retry all`; the list fits the screen at 360 × 800, Back closes it;
   - a rename that a crash interrupted shows `Renaming "{old}" was interrupted: {done} of {total} links updated` with `Finish` and `Undo` when the vault opens.
 
   *(L5p)* Test: `fr_lnk_03_ac28_the_phone_shows_what_a_rename_did`
