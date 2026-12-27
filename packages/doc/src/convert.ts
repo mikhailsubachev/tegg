@@ -218,6 +218,8 @@ export function objectFromUnit(
   linkTitle: (target: string) => string | null,
   /** standard-markdown-writing §3: the vault paths of the note and of the new object. */
   paths?: { source: string; note: string },
+  /** `Turn into object` (D-3597): a paragraph stays whole in the body and gives no title or tags. */
+  opts?: { keepParagraph?: boolean },
 ): { title: string; tags: string[]; body: string; checked: boolean | null } {
   const doc = parse(text)
   // The pieces of the unit, each as written: blocks, or (for items) one piece per top-level item.
@@ -238,6 +240,10 @@ export function objectFromUnit(
   let rest: string[] = []
   switch (unit.first) {
     case 'paragraph': {
+      if (opts?.keepParagraph) {
+        rest = [head]
+        break
+      }
       const ls = lines(head)
       firstLine = ls[0]
       if (ls.length > 1) rest = [ls.slice(1).join('\n')]

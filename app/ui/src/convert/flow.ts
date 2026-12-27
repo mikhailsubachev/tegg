@@ -77,8 +77,16 @@ async function dropNew(path: string, created: string, title: string): Promise<bo
   return false;
 }
 
-/** Converts `unit` (null: the caret's empty paragraph, `/task` there) into a new object of `type` titled `title`. */
-export async function convert(host: ConvertHost, unit: ConvertUnit | null, title: string, type: TypeDefDto): Promise<boolean> {
+/** Which command converts: `Turn into task` or `Turn into object` (D-3597, D-3598), whatever type is then chosen. */
+export type ConvertCommand = 'task' | 'object';
+
+/** The title, tags and body `unit` gives (R51): `Turn into object` keeps a paragraph whole in the body (D-3597). */
+export function convertedText(text: string, unit: ConvertUnit, command: ConvertCommand, linkTitle: ConvertHost['linkTitle'], paths?: { source: string; note: string }) {
+  return objectFromUnit(text, unit, linkTitle, paths, { keepParagraph: command === 'object' });
+}
+
+/** Converts `unit` (null: the caret's empty paragraph) into a new object of `type` titled `title`. */
+export async function convert(host: ConvertHost, unit: ConvertUnit | null, title: string, type: TypeDefDto, command: ConvertCommand): Promise<boolean> {
   const text = host.ed.text();
   // D-689: the selection at Convert; if it has changed when the embed lands, the user moved on. A transaction that only
   // maps the selection (one not made by the user) also counts as moved: the embed is then not selected, nothing else.
@@ -90,7 +98,7 @@ export async function convert(host: ConvertHost, unit: ConvertUnit | null, title
     key = prepared.key;
     // Slice SM-2 (D-3209, FR-FMT-14 AC-24): the text is added to the new object: its links lead on from there.
     const note = `${prepared.folder ? `${prepared.folder}/` : ''}x.md`;
-    const obj = unit ? objectFromUnit(text, unit, host.linkTitle, { source: host.source, note }) : { title: '', tags: [], body: '', checked: null };
+    const obj = unit ? convertedText(text, unit, command, host.linkTitle, { source: host.source, note }) : { title: '', tags: [], body: '', checked: null };
     const values: [string, Value][] = [];
     if (key === 'task' && obj.checked === true) {
       // D-495: a checked item becomes Done (the first Done-state status) with `completed` now.
@@ -99,8 +107,8 @@ export async function convert(host: ConvertHost, unit: ConvertUnit | null, title
       if (done) values.push(['status', done], ['completed', { datetime: localIso(new Date(Date.now())) }]);
     }
     if (obj.tags.length) values.push(['tags', obj.tags]);
-    // D-3316: `source` only where the new object's type has it; the origin's embed keeps it in the backlinks anyway.
-    if (optionalState(type, 'source') !== 'absent') values.push(['source', { link: await sourceLink(host, prepared.folder) }]);
+    // D-3598: only `Turn into task` writes `source`, where the type has it; the origin's embed gives the backlink anyway.
+    if (command === 'task' && optionalState(type, 'source') !== 'absent') values.push(['source', { link: await sourceLink(host, prepared.folder) }]);
     made = await prepared.createWithBody(title, values, await standardBody(note, obj.body, host.source, false));
   } catch {
     pushAlert(t('convert.failed', { title }));
