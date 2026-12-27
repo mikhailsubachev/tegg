@@ -22,6 +22,7 @@ export type MenuRow = {
   disabled: boolean                                // `Block embed` (Coming in v1.0)
   type?: string                                    // New rows: the type key
   icon?: string                                    // New rows: the type file's `icon`
+  color?: string                                   // New rows: the type file's `color`
 }
 export function creatableTypes(types: TypeDefDto[]): TypeDefDto[]
 export function menuRows(o: { types: TypeDefDto[]; query: string; trigger: '/' | '+' }): MenuRow[]

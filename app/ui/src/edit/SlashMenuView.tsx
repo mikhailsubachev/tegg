@@ -6,6 +6,7 @@ import { useLayoutEffect, useRef } from 'react';
 import { t } from '../i18n/catalog';
 import { Icon, typeIconName } from '../shell/Icon';
 import { SHORTCUTS, showDue, type SlashDef } from '../shell/registry';
+import { colorName } from '../types/util';
 import type { MenuRow } from './slashMenu';
 
 /** The open slash menu: `from` is the trigger's position, `trigger` the `/` or `+` typed (new-object-menu.md R235). */
@@ -93,14 +94,14 @@ export function SlashMenu({ slash, rows, pos, unavailable, onPick, onSel, fixed 
                   }}
                   onClick={() => !disabled && onPick(it)}>
                   {ROW_ICON[it.id] && it.group !== 'newObject' && (
-                    <span className={`slash-icon${it.id === 'mindmap' ? ' slash-icon-mindmap' : ''}`} data-icon={ROW_ICON[it.id]} aria-hidden="true"><Icon name={`slash-${ROW_ICON[it.id]}`} dataIcon={ROW_ICON[it.id]} size={16} /></span>
+                    <span className={`slash-icon${it.id === 'mindmap' ? ' slash-icon-mindmap' : ''}`} data-icon={ROW_ICON[it.id]} aria-hidden="true"><Icon name={`slash-${ROW_ICON[it.id]}`} dataIcon={ROW_ICON[it.id]} size={14} /></span>
                   )}
                   {it.group === 'newObject' && it.type && (
-                    <span className="slash-icon" data-icon={it.icon} aria-hidden="true"><Icon name={typeIconName(it.type, it.icon)} dataIcon={it.icon} size={16} /></span>
+                    <span className="slash-icon" data-icon={it.icon} aria-hidden="true"><Icon name={typeIconName(it.type, it.icon)} dataIcon={it.icon} size={14} typeColor={colorName(it.color)} /></span>
                   )}
                   {d ? (
                     <span className="slash-two-lines"><span>{it.label}</span><span className="slash-desc" aria-hidden="true">{d}</span></span>
-                  ) : <span data-user-content={it.group === 'newObject' || undefined}>{it.label}</span>}
+                  ) : <span className="slash-label" data-user-content={it.group === 'newObject' || undefined}>{it.label}</span>}
                   {/* After the label in the text, before it on screen: a row's text starts with its label. */}
                   {HEADING_ICON[it.id] && <span className="slash-icon slash-heading-icon" aria-hidden="true">{t(HEADING_ICON[it.id])}</span>}
                   {keys && !disabled && <kbd className="slash-kbd" aria-hidden="true">{t('shortcut.keys', { keys })}</kbd>}
