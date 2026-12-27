@@ -101,8 +101,8 @@ test.describe('@ in Czech and dates', () => {
     assert.equal(o[o.length - 1].startsWith('Create'), true, 'Create is last');
     assert.equal(o[o.length - 3], 'Pick a date…', 'Pick a date… before Create (then Create … as…)'); // 5B: `Create "…" as…` follows the create row (FR-VLT-05 AC-3)
     await page.keyboard.press('Escape');
-    const z = await mention(page, 'Zm');
-    const iz = z.findIndex((x) => x.startsWith('Zmínky')), ip = z.indexOf('Pick a date…'), ic = z.findIndex((x) => x.startsWith('Create'));
+    const z = await mention(page, 'Náp'); // another note: the open one isn't listed (D-3595)
+    const iz = z.findIndex((x) => x.startsWith('Nápad z rána')), ip = z.indexOf('Pick a date…'), ic = z.findIndex((x) => x.startsWith('Create'));
     assert.ok(iz >= 0 && iz < ip && ip < ic, `note rows, then Pick a date…, then Create: ${z.join(' | ')}`);
     await page.keyboard.press('Escape');
     for (const bad of ['2026-02-30', '2026-13-01']) {
