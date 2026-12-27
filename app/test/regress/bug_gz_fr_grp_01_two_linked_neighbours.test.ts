@@ -56,3 +56,14 @@ test('bug_gz_fr_grp_01_two_neighbours_without_a_link_stay_opposite', () => {
     assert.ok(Math.abs(a.x + b.x - 2 * c.x) < 0.01 && Math.abs(a.y + b.y - 2 * c.y) < 0.01, canvas);
   }
 });
+
+// Names as wide as a real font makes them (here through emoji, two code units each) leave less room beside the centre than the
+// second note's name wants: the name gives way (labelShift), not the link.
+test('bug_gz_fr_grp_01_ac6_the_link_is_seen_beside_very_wide_names', () => {
+  for (const width of [212, 260, 288, 300, 360]) for (const wide of [2, 4, 8, 22]) {
+    const title = '📚'.repeat(wide) + 'x'.repeat(22 - wide), m = model('panel', { titles: ['Note1', title, title] });
+    const p = layoutWithInfo(m, { width, height: 640 }, undefined, OPTS.panel).positions;
+    const c = markRect(p.get(NOTE1)!, footprint(m.nodes.find((n) => n.key === NOTE1)!, 'panel'));
+    assert.ok(!hits(p.get(NOTE2)!, p.get(BOOK)!, { l: c.l - 2, t: c.t - 2, r: c.r + 2, b: c.b + 2 }), `${width} px, ${wide} wide letters: the link passes beside the centre's mark`);
+  }
+});
