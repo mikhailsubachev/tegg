@@ -104,14 +104,15 @@
 /* Slice Q3 (R225; boards Views H1, H2) and part seven (R279; D-3461, D-3475, D-3490): grouped Table and List headers.
    A List group is a bordered block (`.group-block`) whose header is a tinted strip (`.group-strip`): chevron, the title
    (18 px bold; 15 px where narrow), the `<n> items` chip. A Table keeps one table; its header rows carry the strip.
-   The current period is the link colour only (no tint, no bar). Colours only from the theme tokens (FR-UX-05). */
+   The current period is the link colour only (no tint, no bar). Colours only from the theme tokens (FR-UX-05).
+   `[data-group-id]`: only a result group's header; menus and pickers name their plain headers `.group-header` too. */
 /* styles.css's `.group-header` is a flex row; on a `tr` it would shrink the one cell to its own text. */
 .query-table tr.group-header { display: table-row; width: auto; padding: 0; }
 .query-table tr.group-header > td { max-width: none; padding: 0; background: var(--group-strip); border-top: 1px solid var(--border-strong); border-bottom: 1px solid var(--border-strong); }
-.group-header-cell, div.group-header { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 12px 4px 8px; box-sizing: border-box; }
+.group-header-cell, div.group-header[data-group-id] { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 4px 12px 4px 8px; box-sizing: border-box; }
 div.group-strip, header.group-strip { background: var(--group-strip); }
-div.group-header { border-bottom: 1px solid var(--border-strong); position: sticky; top: 0; z-index: 1; border-radius: 9px 9px 0 0; }
-div.group-header[data-folded] { border-bottom: 0; border-radius: 9px; }
+div.group-header[data-group-id] { border-bottom: 1px solid var(--border-strong); position: sticky; top: 0; z-index: 1; border-radius: 9px 9px 0 0; }
+div.group-header[data-group-id][data-folded] { border-bottom: 0; border-radius: 9px; }
 .query-group.group-block { border: 1px solid var(--border-strong); border-radius: 10px; background: var(--bg); }
 .query-group.group-block > .query-list { padding: 4px 8px 8px; margin: 0; }
 .query-group + .query-group { margin-top: 14px; }
