@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { DuplicateDetails } from '../../links/DuplicateDetails';
 import { chipIcon, typeNameOf } from '../../links/icons';
+import { linkSuggestions } from '../../links/suggest';
 import { linkText } from '@tegg/editor';
 import { t } from '../../i18n/catalog';
 import { ipc } from '../../ipc/client';
@@ -52,7 +53,7 @@ export function useLinkSuggest({ path, value, setValue, field }: {
     }
     const q = tr.query;
     setOpen((o) => ({ from: tr.from, to: caret, query: q, items: o && o.from === tr.from ? o.items : [], sel: 0 }));
-    void ipc.switcher(q, 20).then((items) => {
+    void linkSuggestions(q, path).then((items) => {
       setOpen((o) => (o && o.from === tr.from && o.query === q ? { ...o, items } : o));
     }, () => {});
   };
