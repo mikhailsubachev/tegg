@@ -274,7 +274,8 @@ export function conversionUnit(text: string, selFrom: number, selTo: number): Co
 
 /** R51 and D-491: the new object's title, tags and body from the unit. `linkTitle(target)` gives the title of a
  *  wikilink target as resolved from the host (null: unresolved, then the target as written is used). */
-export function objectFromUnit(text: string, unit: ConvertUnit, linkTitle: (target: string) => string | null): {
+export function objectFromUnit(text: string, unit: ConvertUnit, linkTitle: (target: string) => string | null,
+  paths?: { source: string; note: string }, opts?: { keepParagraph?: boolean }): {
   title: string               // plain text of the first line, NFC, trimmed; '' when the first block has no text
   tags: string[]              // trailing `#tag` tokens of the first line, without `#`, NFC, in order, unique by tagKey
   body: string                // canonical: `\n` line ends, NFC, ends with one `\n` or is ''
@@ -295,7 +296,7 @@ export function replaceUnitWithEmbed(text: string, unit: ConvertUnit, target: st
 ### 11.2 New object bytes (D-232, D-495)
 
 - `newObject` gains `body?: string`: when given, it is the body after the frontmatter and the template's body is **not** used (the template's frontmatter entries still apply; D-524).
-- The app builds the conversion's values (`newObject` `values`, §5): `tags` (when `objectFromUnit` gave any) and `source: { link: <source link text> }`; for a Task from a checked item, `status` = the first Done-state option and `completed` = `localIso(now)` (D-495); for an unchecked item or no item, the D-503 default. Other types never get a check state.
+- The app builds the conversion's values (`newObject` `values`, §5): `tags` (when `objectFromUnit` gave any) and, for `Turn into task` only (D-3598), `source: { link: <source link text> }`; for a Task from a checked item, `status` = the first Done-state option and `completed` = `localIso(now)` (D-495); for an unchecked item or no item, the D-503 default. Other types never get a check state.
 - **Source link text** (FR-CNV-04 AC-1, D-527: with `|title` when the title differs from the written target, e.g. `"[[Quick Notes/Dvojník|Dvojník]]"`): `linkText({ path: source, title: sourceTitle, fromPath: <type folder>/<planned stem>.md, stemResolves })`, `stemResolves` from `link_resolve(<that from path>, [sourceStem])` returning the source. A Daily Note source is `[[YYYY-MM-DD]]` (D-162). The from path is a planned path (the type's folder from `type_get` and the sanitized title); `link_resolve` doesn't need it to exist.
 - **Embed target** (FR-CNV-03 AC-5, AC-11): after `note_create` returns the path actually written, `embedTarget({ path, title, fromPath: source, stemResolves })` with `stemResolves` from `link_resolve(source, [newStem])` returning that path. The planned stem is never used for the embed.
 

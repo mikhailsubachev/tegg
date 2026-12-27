@@ -261,4 +261,4 @@ See [README](README.md) for conventions. Plan `docs/archive/plans/nh-note-header
 | AP-2629 → D-3313 | Lists that offer properties | Owner: the same; queries across several types don't offer them |
 | AP-2630 → D-3314 | Types the Capacities import creates | Owner: as proposed: they keep Aliases or Source when the imported notes have a value for it |
 | AP-2631 → D-3315 | Can Source be removed from Task? | Owner: yes, like any other type |
-| AP-2632 → D-3316 | `Turn into object` writes `source` on every type it offers, not only on Task as D-3306 assumed. What happens on a type without Source? | Owner: `source` is written only when the type has Source. The origin note still embeds the new object, so it stays in its backlinks |
+| AP-2632 → D-3316 | `Turn into object` writes `source` on every type it offers, not only on Task as D-3306 assumed. What happens on a type without Source? | (Replaced for `Turn into object` by D-3598.) Owner: `source` is written only when the type has Source. The origin note still embeds the new object, so it stays in its backlinks |

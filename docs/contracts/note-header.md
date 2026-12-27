@@ -103,9 +103,9 @@ A `removed` value that isn't a list of strings is replaced by the list when a re
 
 `new-vault/` is `new-empty/` with `removed: [aliases, source]` after `preview` in each type file, in `task.yml` `removed: [aliases]`. `Vault::create` writes it, and so does an import into a new vault. `new-starter/.tegg/types/*.yml` get `removed: [aliases, source]` after `preview`; Idea's `preview` loses `source` (D-3306). The import's new types leave out of `removed` each `K` an imported object of the type has a non-empty value for; an import still maps no own attribute to a reserved key.
 
-### 3.6 `Turn into object` (D-3316)
+### 3.6 `Turn into task` and `Turn into object` (D-3316, D-3598)
 
-`source` is written only when the new object's type isn't `Absent` for it. Nothing else of the conversion changes.
+`Turn into object` never writes `source`. `Turn into task` writes it only when the new object's type isn't `Absent` for it. Nothing else of the conversion changes.
 
 ### 3.7 Jobs (D-3317, D-3318)
 
