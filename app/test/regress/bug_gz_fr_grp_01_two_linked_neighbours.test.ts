@@ -1,5 +1,5 @@
 // Owner, 2026-12-27: "Note1 -> Book; Note2 -> Book, Note1 -> Note2: when I display graph from Note1 I do not see links between
-// Note2 and Book" (FR-GRP-01 AC-6, D-974; D-3599; v1-graph §21.4.2). The two notes of a ring of two were opposite each other, so
+// Note2 and Book" (FR-GRP-01 AC-6, D-974; D-3600; v1-graph §21.4.2). The two notes of a ring of two were opposite each other, so
 // the link between them ran along their links to the centre and behind its mark.
 import { test } from 'vitest';
 import assert from 'node:assert/strict';

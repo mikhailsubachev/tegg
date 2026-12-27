@@ -2162,7 +2162,7 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
    is the same on every machine: `RING_WORK`, `ORDER_WORK` and `LARGER` here, `UNTIE.work` in rule 3, each shared among the graph's links (NFR-PERF-11: the
    UI thread waits about 0.1 s at most on the reference machine). `info.ring` reports
    the ellipse and the slots; a note below a line isn't on it.
-   D-3599: two depth-1 nodes linked to each other, round a centre, take slots 0 and 1 of three, with `pairRadii`'s radii: `ringRadii`'s,
+   D-3600: two depth-1 nodes linked to each other, round a centre, take slots 0 and 1 of three, with `pairRadii`'s radii: `ringRadii`'s,
    but as wide as the second note's name allows and, up to `capY`, as tall as the names need. The same nodes keep their places
    (§21.12.8) unless that link would then lie behind the centre's mark.
 2. **Radii**: `ringRadii(room, slot footprints, deeper, { centre: footprint(centre), lower, size })` with

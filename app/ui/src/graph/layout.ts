@@ -144,7 +144,7 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
   /** The ring's places in this order, clockwise from the top; a note that has to cross a line of two others lies below it
    *  (D-3590), unless `most`, the places looked at for it, is 0. `left`: the crossings and the lines over a mark that stay. */
   const ringLinks = drawnEdges(model);
-  /** D-3599: a ring's only two notes, linked to each other round a centre, take two of three places: opposite each other their
+  /** D-3600: a ring's only two notes, linked to each other round a centre, take two of three places: opposite each other their
    *  link would run along their links to the centre and behind its mark. */
   const paired = !!model.centre && ones.length === 2 && ringLinks.some((l) => l.includes(ones[0].key) && l.includes(ones[1].key));
   const seats = paired ? 3 : ones.length;
@@ -165,7 +165,7 @@ export function layoutWithInfo(model: GraphModel, size: { width: number; height:
     return { at: new Map(order.map((n) => { const t = tile.get(n.key)!; return [n.key, { x: t.x!, y: t.y! }]; })), left };
   };
   // §21.12.8 (D-2992): the same nodes (a rename, a colour, a degree) stay where they are, so no order is looked for
-  // (D-3599: unless the link between a ring's two notes has come since, and lies behind the centre)
+  // (D-3600: unless the link between a ring's two notes has come since, and lies behind the centre)
   const behind = () => {
     const [a, b] = ones.map((n) => previous!.get(n.key)!), c = previous!.get(model.centre!)!;
     return runsOver(a.x, a.y, b.x, b.y, markRect(c, centreFoot), 0);

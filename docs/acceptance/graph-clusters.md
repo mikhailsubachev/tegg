@@ -181,9 +181,9 @@ Canvases: **full** 900 × 640, **panel** 288 × 640, **phone** 412 × 760 and 36
   crossings stay with long names. A ring without crossing links is R257's.
   A ring of only two notes that are linked to each other takes two of three places (the first at the top, the second at 120°
   clockwise), so that their link doesn't run behind the centre's mark, also when it is added while the graph is open; without
-  that link the two stay opposite each other (D-3599).
+  that link the two stay opposite each other (D-3600).
   *(L1)* Test: `fr_grp_01_ac104_crossings_of_the_owners_two_notes`; regressions `bug_gx_fr_grp_01_…`
-  (D-3589), `bug_gy_fr_grp_01_…` (D-3590, D-3591) and `bug_gz_fr_grp_01_…` (D-3599)
+  (D-3589), `bug_gy_fr_grp_01_…` (D-3590, D-3591) and `bug_gz_fr_grp_01_…` (D-3600)
 
 ### FR-GRP-04 The vault graph (adds to AC-1…AC-12)
 

@@ -204,7 +204,7 @@ export function ringRadii(room: Rect, ring: Footprint[], deeper: boolean,
   return { r, capX, capY, rx, ry };
 }
 
-/** D-3599: the radii for a ring's only two notes, linked to each other: the first at the top, the second a third of the way round.
+/** D-3600: the radii for a ring's only two notes, linked to each other: the first at the top, the second a third of the way round.
  *  On a narrow canvas the ring is as wide as the second note's name lets it be (the first lies above the centre), then as tall as
  *  the names need; notes further out go above and below it. */
 export function pairRadii(room: Rect, [first, second]: Footprint[], deeper: boolean,
