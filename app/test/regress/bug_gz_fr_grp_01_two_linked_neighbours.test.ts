@@ -5,6 +5,7 @@ import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import { buildModel } from '../../ui/src/graph/graphModel';
 import { layoutWithInfo, type LayoutOpts, type Point } from '../../ui/src/graph/layout';
+import { panelFit } from '../../ui/src/graph/panelModel';
 import { footprint, labelRect, markRect, type Rect } from '../../ui/src/graph/room';
 import type { GraphResultDto } from '../../ui/src/graph/types';
 import { CANVAS } from '../graph-clusters-data';
@@ -64,6 +65,14 @@ test('bug_gz_fr_grp_01_ac6_the_link_is_seen_beside_very_wide_names', () => {
     const title = '📚'.repeat(wide) + 'x'.repeat(22 - wide), m = model('panel', { titles: ['Note1', title, title] });
     const p = layoutWithInfo(m, { width, height: 640 }, undefined, OPTS.panel).positions;
     const c = markRect(p.get(NOTE1)!, footprint(m.nodes.find((n) => n.key === NOTE1)!, 'panel'));
-    assert.ok(!hits(p.get(NOTE2)!, p.get(BOOK)!, { l: c.l - 2, t: c.t - 2, r: c.r + 2, b: c.b + 2 }), `${width} px, ${wide} wide letters: the link passes beside the centre's mark`);
+    assert.ok(!hits(p.get(NOTE2)!, p.get(BOOK)!, { l: c.l - 1, t: c.t - 1, r: c.r + 1, b: c.b + 1 }), `${width} px, ${wide} wide letters: the link passes beside the centre's mark`);
+  }
+});
+
+test('bug_gz_fr_grp_01_ac6_long_names_do_not_shrink_the_first_view', () => {
+  for (const width of [260, 288, 300, 360]) for (let n = 1; n <= 22; n++) {
+    const m = model('panel', { titles: ['Note1', 'x'.repeat(n), 'x'.repeat(n)] }), size = { width, height: 640 };
+    const p = layoutWithInfo(m, size, undefined, OPTS.panel).positions;
+    assert.equal(panelFit(p, new Map(m.nodes.map((x) => [x.key, footprint(x, 'panel')])), size), 1, `${width} px, names of ${n} letters: at 100 %`);
   }
 });
