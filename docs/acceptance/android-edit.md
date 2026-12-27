@@ -37,7 +37,7 @@ Found while writing these criteria. Each one blocks a later step, not the approv
 Reference tables RA14…RA19 continue AND-2's RA8…RA13.
 
 **Out of scope.**
-- **Still not on the phone (D-2007, D-2006, plan §8):** title rename, type change and `Convert to` (both move the file, D-834), tag rename, delete and merge, schema and type settings, the tidy job, editing views and queries, the Trash page (restore list, empty), version history, capture, import, mindmap editing, previews, the outline rail, the tablet layout. (The graph came with AND-5a; Related notes, Backlinks and the Outline as note tabs with AND-6, android-note-tabs.md, D-3040, D-3042.)
+- **Still not on the phone (D-2007, D-2006, plan §8):** title rename (except in a vault with built-in sync, D-3601), type change and `Convert to` (both move the file, D-834), tag rename, delete and merge, schema and type settings, the tidy job, editing views and queries, the Trash page (restore list, empty), version history, capture, import, mindmap editing, previews, the outline rail, the tablet layout. (The graph came with AND-5a; Related notes, Backlinks and the Outline as note tabs with AND-6, android-note-tabs.md, D-3040, D-3042.)
 - **Not in AND-3 (proposed):** block handles, drag and the block menu (AP-2070), block → object conversion (FR-CNV, AP-2069), adding images or PDFs (AP-2083), `Mark all reviewed` and every bulk action (`inbox_bulk` is in RA2's group J), recurrence (v1.0, D-381).
 - **AND-4:** built-in Drive sync.
 - **Phone performance targets** (D-2010): AND-3 reports numbers and bounds defects only (AP-2085).
@@ -76,7 +76,7 @@ These criteria are marked **(T1)** or **(T2)**. The rest is T3/T4.
 | Part | On the phone in AND-3 |
 | --- | --- |
 | Body | `@tegg/editor`: `textbox` `Note body` (`contenteditable="true"`, `aria-multiline="true"`), the desktop's blocks and inline types. Read-only inside the editor, as on the desktop: source blocks, R5 placeholders, query blocks (D-2006), lossy tables (FR-EDT-02 AC-22). Embeds: as AND-2 (D-2474: no `Display as`, task embeds show status, priority and due as text). Mindmap blocks: protected (FR-MMP-02 AC-37). Tables: cells editable, no row or column actions |
-| Title | The tab page's `h1` (android-note-tabs.md RA31, D-3050; the app bar's `h1` until AND-6), never editable after the file exists (D-2007). On an unwritten draft (`new/<type>`), `main` starts with the `textbox` `Title` (FR-EDT-01 AC-18) |
+| Title | The tab page's `h1` (android-note-tabs.md RA31, D-3050; the app bar's `h1` until AND-6), never editable after the file exists (D-2007), except in a vault with built-in sync (D-3601, FR-EDT-01 AC-21). On an unwritten draft (`new/<type>`), `main` starts with the `textbox` `Title` (FR-EDT-01 AC-18) |
 | Save state | `status` `Save state` (polite) after the `h1` on every tab page of a note (D-3051; in the app bar, left of `More actions`, until AND-6), with editor.md R9's texts: `Saved` and `Saving…` as an icon with the text visually hidden, `Not saved`, `Changed outside Tegg` and `Read-only` as visible text |
 | Properties | The Properties tab (android-note-tabs.md FR-EDT-07 AC-27…AC-29), with controls (FR-EDT-07 AC-24…AC-26); the strip and the sheet ended with D-3043 |
 | `More actions` | `Show Markdown source` / `Show formatted note`, `Pin` / `Unpin`, `Move to trash` (AP-2079) |
@@ -198,7 +198,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
   - a tap on the `[[Cíl]]` chip in Psaní opens Cíl (D-140), and a long press on it does nothing.
 
   *(L5p; LA for the system menu)* Test: `fr_edt_01_ac17_what_the_phone_editor_leaves_out`
-- **AC-18** **The title is fixed once the file exists (D-2007; AP-2068; T1).**
+- **AC-18** **The title is fixed once the file exists (D-2007; AP-2068; T1).** *(changed by D-3601: not in a vault with built-in sync, FR-EDT-01 AC-21; this criterion holds for every other vault)*
   - On Psaní the title is only the tab pages' `h1` (D-3050) *(changed by AND-6, D-3063)*, with the description `Rename this note on the Mac.` There is no `textbox` `Title`, and a tap on the `h1` shows no keyboard.
   - On the draft `new/page`, typing `Výlet` into `Title` writes nothing. Enter (`insertParagraph`, RA16) commits it: one `note_create` writes `Pages/Výlet.md` with `title: Výlet` (D-522); the route becomes `note/Pages/Výlet.md`; the caret moves to the start of the body; the title becomes the fixed `h1`.
   - A draft first written by a body change with an empty title is `Pages/Untitled.md` with `title: Untitled` (D-523), and its title is fixed too.
@@ -400,7 +400,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
   - a Czech title of 250 UTF-8 bytes gets a stem cut at a character boundary to ≤ 200 bytes, and the full title in `title:`;
   - a stem already used anywhere in the vault (NFC, case-insensitive) gets ` (2)` (backlinks.md FR-LNK-14 AC-10);
   - names are NFC;
-  - no later phone action changes the file name or `title:` (FR-EDT-01 AC-18).
+  - no later phone action changes the file name or `title:` (FR-EDT-01 AC-18), except a rename in a vault with built-in sync (AC-12, D-3601).
 
   *(L5p; L4 for the names)* Test: `fr_fmt_08_ac11_names_of_objects_made_on_the_phone`
 

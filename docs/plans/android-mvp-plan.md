@@ -124,7 +124,7 @@ Saving follows the desktop rules: only what changed is re-serialized (FR-FMT-07)
 
 ### 3.8 No bulk jobs on the phone
 
-Renaming a title (which rewrites links across the vault, FR-FMT-08), type moves, tag renames and schema changes are **not offered** on Android in this version (AP-2007). A bulk rewrite on a vault that is only partly synced is the largest data-loss risk in this plan, and restore points (FR-HIS-04) depend on version history that the phone does not have yet.
+Renaming a title (which rewrites links across the vault, FR-FMT-08), type moves, tag renames and schema changes are **not offered** on Android in this version (AP-2007). A bulk rewrite on a vault that is only partly synced is the largest data-loss risk in this plan, and restore points (FR-HIS-04) depend on version history that the phone does not have yet. *(Changed by D-3601: a note can be renamed in a vault that Tegg syncs with Google Drive.)*
 
 A new object still gets its file name from its title when it is created. Changing the title afterwards is done on the Mac.
 
