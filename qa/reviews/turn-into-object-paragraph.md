@@ -12,7 +12,7 @@ Branch: claude/project-thread-lixfgj. Date: 2026-12-27. The reviewers saw the de
 ## Build (`qa-reviewer`): not ready, no defect found in the product code
 
 - **[blocker, open]** No push gate on this tree. The work was done in a Linux container without WebKit; the gate has to run on the owner's Mac.
-- **[major, fixed]** D-3597 and D-3598 recorded the choices about `Turn into task` as the owner's: they are marked provisional.
+- **[major, fixed]** D-3597 and D-3598 recorded the choices about `Turn into task` as the owner's: they were marked provisional, and the owner confirmed them on 2026-12-27.
 - **[major, fixed]** No record of the red-test review: this file.
 - **[major, checked]** The red commit carries `AC-Test-Change: …; approved-by: owner`.
 - **[minor, fixed]** Stale text in `docs/contracts/note-header.md` §3.6, `docs/contracts/ms5-tasks.md` §11.1 and §11.2, conversion.md FR-CNV-03 AC-1, and the rows D-3306 and D-3316.
