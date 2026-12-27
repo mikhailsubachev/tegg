@@ -401,7 +401,9 @@ code, pre, .source-view { font-family: ui-monospace, 'SF Mono', Menlo, monospace
 .editor-host .ProseMirror [data-callout] [data-callout-title] { font-weight: 600; color: var(--text); }
 .editor-host .ProseMirror [data-callout] p { margin: 0.3em 0 0; color: var(--text); }
 .editor-host .ProseMirror [data-block-selected] { background: var(--sel); border-radius: 4px; }
-.editor-host .ProseMirror .editor-hint { color: var(--muted); pointer-events: none; user-select: none; }
+/* Out of the flow (FR-EDT-01 AC-9): WebKit draws the caret of an emptied paragraph at its line break, which a hint in the
+   line would push to the hint's end. */
+.editor-host .ProseMirror .editor-hint { position: absolute; color: var(--muted); pointer-events: none; user-select: none; }
 .editor-host .ProseMirror .ProseMirror-selectednode { outline: 2px solid var(--focus); outline-offset: 1px; }
 .block-handles { position: absolute; left: 4px; display: flex; gap: 2px; z-index: 5; }
 .block-handles .icon-button { width: 22px; height: 22px; color: var(--muted); background: var(--bg); }
