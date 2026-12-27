@@ -2164,7 +2164,7 @@ With N ≤ 14 (`markMode(N) === 'tile'`), in the centre's frame (D-2940):
    the ellipse and the slots; a note below a line isn't on it.
    D-3600: two depth-1 nodes linked to each other, round a centre, take slots 0 and 1 of three, with `pairRadii`'s radii: `ringRadii`'s,
    but as wide as the second note's name allows and, up to `capY`, as tall as the names need. The same nodes keep their places
-   (§21.12.8) unless that link would then lie behind the centre's mark. `rx` is never so small that their link passes less than 4 px beside the centre's mark (up to the natural radius): a name too wide for that is moved into the canvas (`labelShift`).
+   (§21.12.8) unless that link would then lie behind the centre's mark. Only where a very wide second name would leave their link less than 2 px beside the centre's mark is `rx` larger (up to the natural radius); the first view may then be a little under 100 %.
 2. **Radii**: `ringRadii(room, slot footprints, deeper, { centre: footprint(centre), lower, size })` with
    `lower = max(ringMin(size), h ≥ 2 ? h × HUB_ARC_SHARE × distance / 2π : 0)` (R258 Ring).
 3. Depth-1 node k pinned at `(rx·cos θk, ry·sin θk)`, or at its place below a line (rule 1); deeper nodes simulated with `forceConfig`'s forces (hub mode when
