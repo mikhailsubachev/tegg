@@ -1366,14 +1366,21 @@ fn report_dto(r: &JobReport) -> JobReportDto {
     }
 }
 
-/// `note_rename` (FR-FMT-08, FR-LNK-03, D-268): starts a `note-rename` job; `toPath` is the planned path.
-#[tauri::command]
-async fn note_rename(#[cfg(mobile)] app: AppHandle, state: State<'_, AppState>, path: String, title: String, from_title: String) -> Result<NoteRenameDto, IpcError> {
-    // android-sync §27.2 (D-3601): on the phone only once every note is there; the core refuses it without built-in sync.
+/// android-sync §27.2 (D-3601): on the phone a note is renamed only once every note is there (the core refuses it
+/// without built-in sync); on the desktop always.
+#[cfg_attr(not(mobile), allow(unused_variables))]
+fn renamable_here(app: &AppHandle) -> Result<(), IpcError> {
     #[cfg(mobile)]
-    if !mobilesync::can_rename(&app) {
+    if !mobilesync::can_rename(app) {
         return Err(err("Unsupported", "notes can't be renamed in this vault on the phone"));
     }
+    Ok(())
+}
+
+/// `note_rename` (FR-FMT-08, FR-LNK-03, D-268): starts a `note-rename` job; `toPath` is the planned path.
+#[tauri::command]
+async fn note_rename(app: AppHandle, state: State<'_, AppState>, path: String, title: String, from_title: String) -> Result<NoteRenameDto, IpcError> {
+    renamable_here(&app)?;
     let core = core(&state)?;
     let job = core.jobs().start_note_rename(&path, &title, &from_title).map_err(job_err)?;
     // The plan is made on the job thread at once (one job at a time, D-393); wait for it briefly for `toPath`.
@@ -1447,9 +1454,13 @@ async fn job_interrupted(state: State<'_, AppState>) -> Result<Vec<InterruptedDt
 }
 
 #[tauri::command]
-async fn job_resolve_interrupted(state: State<'_, AppState>, job_id: u32, choice: String) -> Result<JobIdDto, IpcError> {
+async fn job_resolve_interrupted(app: AppHandle, state: State<'_, AppState>, job_id: u32, choice: String) -> Result<JobIdDto, IpcError> {
+    renamable_here(&app)?;
     let c = if choice == "undo" { ResolveChoice::Undo } else { ResolveChoice::Finish };
     let id = core(&state)?.jobs().resolve_interrupted(job_id as u64, c).map_err(job_err)?;
+    // android-sync §27.2 (D-3601): it ends without a `job:progress`, so its files are announced to sync here.
+    #[cfg(mobile)]
+    mobilesync::wrote(&app);
     Ok(JobIdDto { job_id: id as u32 })
 }
 

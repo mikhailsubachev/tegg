@@ -713,7 +713,9 @@ In a vault with built-in sync the phone renames notes as the Mac does. The renam
   - typing in `Title` sends no `note_rename` and leaves the path as it is;
   - Enter (`insertParagraph`, RA16), a tap in the body, a tap on another tab or a bottom-bar button, and system Back each send exactly one `note_rename` with the path, the new title and the title before the edit; afterwards the file is at the new name with `title:` set, the old path is gone, and a page that still shows the note has the route `note/<new path>`; Enter puts the caret at the start of the body;
   - an unchanged title sends nothing; an emptied title comes back and sends nothing;
-  - text typed in the body right after the commit is saved at the new path, and no write names the old path after the rename.
+  - text typed in the body right after the commit is saved at the new path, and no write names the old path after the rename;
+  - with such text not saved yet, leaving the note waits until the rename has ended and the text is saved; with nothing but the title unsaved it doesn't wait. An app sent to the background keeps the text as a recovery copy, which follows the note to its new path (android-edit.md FR-EDT-08 AC-17);
+  - when the file on disk has an edit the page hasn't shown yet, the commit shows the merge banner and renames nothing (NFR-REL-02).
 
   *(L5p; LA on a synced vault)* Test: `fr_fmt_08_ac12_commit_renames_on_the_phone`
 
@@ -721,14 +723,14 @@ In a vault with built-in sync the phone renames notes as the Mac does. The renam
 
 - **AC-27** **Only a renamable vault's core renames (D-3601, D-2007; T1).** With the Android shell's core options (`bulk_jobs: false`):
   - without `allow_note_rename`, a note rename is refused with `Unsupported`, and nothing is written;
-  - with it, a note rename moves the file and rewrites every link to it as rename.md AC-7 and AC-13; `Undo` restores every file's bytes, `Redo` applies it again, and an interrupted rename can be finished or undone;
+  - with it, a note rename moves the file and rewrites every link to it as rename.md AC-7 and AC-13; `Undo` restores every file's bytes, `Redo` applies it again, and an interrupted rename, or an interrupted `Undo` or `Redo` of one, can be finished or undone; a vault closed while a rename still has notes to update leaves an interrupted rename;
   - every other job is still refused with `Unsupported` and writes nothing, and no tidy job starts.
 
   *(L4)* Test: `fr_lnk_03_ac27_only_note_renames_on_the_phone`
 - **AC-28** **The phone shows what a rename did (FR-UX-07 AC-9).** On the phone in a renamable vault:
   - a rename that rewrites other notes shows the `status` `Updating links in {n} notes`, then `Updated links in {n} notes` with `Undo` for 5 s, inside the screen, above the bottom bar, not over the title; `Undo` is at least 44 px high and restores the old name and links; a rename that rewrites no other note shows nothing;
   - links that could not be updated show `{n} notes not updated`, which opens the list with `Open`, `Retry` and `Retry all`; the list fits the screen at 360 × 800, Back closes it;
-  - a rename that a crash interrupted shows `Renaming "{old}" was interrupted: {done} of {total} links updated` with `Finish` and `Undo` when the vault opens.
+  - a rename that a crash interrupted shows `Renaming "{old}" was interrupted: {done} of {total} links updated` with `Finish` and `Undo` when the vault opens, but not before `canRename` is true; a choice that is refused keeps it.
 
   *(L5p)* Test: `fr_lnk_03_ac28_the_phone_shows_what_a_rename_did`
 - **AC-29** **A rename reaches Drive without loss (D-3601; T1).** With `DirRemote`, a vault in step, and a rename on the phone of a note that two others link to:

@@ -2164,7 +2164,7 @@ export function App() {
               )}
             </>
           )}>
-          {interruptedJobs}
+          {sync?.route === 'builtIn' && sync.canRename && interruptedJobs}{/* android-sync §27.3: not before every note is here (D-3601) */}
           {/* Contract android-sync §25.4 (D-2818…D-2820): notes that are only iCloud placeholders, here or on Drive. */}
           {vault.placeholders + (sync?.icloudStubs ?? 0) > 0 && (
             <div className="banner" role="region" aria-label={t('banner.offline')}>

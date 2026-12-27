@@ -1,12 +1,15 @@
 // Slice 4C (ms4-jobs §8, D-387): the banners of the jobs a crash interrupted, with `Finish` and `Undo`. On the desktop and
 // on the phone (docs/contracts/android-sync.md §27.3, D-3601).
 import type { InterruptedDto } from '../ipc/types';
-import { ipc } from '../ipc/client';
+import { errorKind, ipc } from '../ipc/client';
 import { t } from '../i18n/catalog';
 
 export function InterruptedJobs({ jobs, onDone }: { jobs: InterruptedDto[]; onDone: (jobId: number) => void }) {
   const stem = (path: string) => path.split('/').pop()!.replace(/\.md$/i, '');
-  const resolve = (i: InterruptedDto, choice: 'finish' | 'undo') => { void ipc.jobResolveInterrupted(i.jobId, choice).finally(() => onDone(i.jobId)); };
+  // A refused choice keeps the banner (D-3601): the journal is still there, and so are the links left behind.
+  const resolve = (i: InterruptedDto, choice: 'finish' | 'undo') => {
+    void ipc.jobResolveInterrupted(i.jobId, choice).then(() => onDone(i.jobId), (e) => { if (errorKind(e) === 'NotFound') onDone(i.jobId); });
+  };
   return jobs.map((i) => (
     <div key={i.jobId} className="banner" role="status">
       <span>{i.kind === 'import'

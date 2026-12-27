@@ -233,6 +233,7 @@ impl Drop for Jobs {
     fn drop(&mut self) {
         self.inner.stop.store(true, Ordering::SeqCst);
         self.inner.changed.notify_all();
+        self.inner.replied.notify_all(); // a job waiting for the UI's worker ends now ([`Inner::halted`])
     }
 }
 
@@ -564,9 +565,10 @@ impl Jobs {
         choice: ResolveChoice,
     ) -> Result<JobId, JobError> {
         if self.inner.bulk_off.load(Ordering::SeqCst) {
-            // D-2025: no bulk job with bulk jobs off; D-3601: but an interrupted note rename where those are allowed.
+            // D-2025: no bulk job with bulk jobs off; D-3601: but an interrupted note rename where those are allowed, and
+            // an interrupted undo or redo: with bulk jobs off only a note rename's can have started.
             let rename = self.inner.renames_on.load(Ordering::SeqCst)
-                && self.interrupted().iter().any(|i| i.job == job && i.kind == "rename");
+                && self.interrupted().iter().any(|i| i.job == job && matches!(i.kind.as_str(), "rename" | "undo" | "redo"));
             if !rename {
                 return Err(JobError::Unsupported);
             }
@@ -847,6 +849,9 @@ struct Run {
     /// v1-views §38 (D-2193): a note rename's type files whose `views:` lane orders name the note, at their planning
     /// versions (the write's base; a change stops the job before any write).
     types: Vec<(String, FileVersion)>,
+    /// D-3601: the vault closed while the job wrote, so files are left ([`Inner::halted`]): its journal stays, and the
+    /// next open offers Finish and Undo (D-387).
+    halted: bool,
 }
 
 impl Run {
@@ -878,6 +883,12 @@ impl Inner {
 
     fn ready(&self) -> bool {
         self.ui_ready.load(Ordering::SeqCst) || lock(&self.transformer).is_some()
+    }
+
+    /// The engine is closing (a vault switch) and only the page's worker could transform the files left: its answers no
+    /// longer come, and a file skipped for that would keep its old links without a word (NFR-REL-02).
+    fn halted(&self) -> bool {
+        self.stop.load(Ordering::SeqCst) && lock(&self.transformer).is_none()
     }
 
     fn point(&self, id: JobId, p: JobPoint) {
@@ -949,6 +960,7 @@ impl Inner {
             kept_type: false,
             query: None,
             types: Vec::new(),
+            halted: false,
         };
         let result = self.execute(&mut run, &op, from_title);
         if result.is_ok() {
@@ -959,6 +971,7 @@ impl Inner {
         let _ = beat.join();
         let (phase, error) = match result {
             Ok(Phase::Cancelled) => (Phase::Cancelled, None),
+            Ok(_) if run.halted => (Phase::Failed, Some("Closed".into())),
             Ok(_) => (Phase::Done, None),
             Err(e) => (Phase::Failed, Some(e)),
         };
@@ -1030,7 +1043,9 @@ impl Inner {
             };
             j.progress.clone()
         };
-        crate::journal::finish(self.host().as_ref(), id);
+        if !run.halted {
+            crate::journal::finish(self.host().as_ref(), id);
+        }
         self.host().progress(progress);
         self.changed.notify_all();
     }
@@ -1502,6 +1517,10 @@ impl Inner {
             let out = match self.transform(&note.path, &pre, &ops) {
                 Ok(Transformed::Bytes(b, _)) => b,
                 Ok(Transformed::Unchanged) => pre.clone(),
+                Err(_) if self.halted() => {
+                    run.halted = true;
+                    return Ok(());
+                }
                 Err(_) => break Err(SkipReason::Io),
             };
             let r = match &to {
@@ -1583,8 +1602,11 @@ impl Inner {
         }
         self.step(id, 1);
         for (i, f) in plan.files.iter().enumerate().skip(1) {
-            let n = run.undo.files.len();
+            let (n, skipped) = (run.undo.files.len(), run.skipped.len());
             self.write_one(run, f);
+            if self.left_open(run, n, skipped) {
+                break; // the query, type and pins files below need no transform: they are written and journaled
+            }
             match run.undo.files.get(n) {
                 Some(w) => crate::journal::progress(host.as_ref(), id, &w.before, &w.after, &w.post_v),
                 None => crate::journal::progress_none(host.as_ref(), id, &f.path),
@@ -1602,6 +1624,16 @@ impl Inner {
         let patches = self.moved_patches(run.renamed.iter().cloned());
         self.write_pins(run, &patches, true);
         Ok(())
+    }
+
+    /// Whether the file just tried was skipped because the engine closed: it gets no journal line, so it stays pending,
+    /// and the job ends as halted. `written` and `skipped`: the run's counts before the file.
+    fn left_open(&self, run: &mut Run, written: usize, skipped: usize) -> bool {
+        if self.halted() && run.undo.files.len() == written && run.skipped.len() > skipped {
+            run.skipped.truncate(skipped);
+            run.halted = true;
+        }
+        run.halted
     }
 
     // -------------------------------------------------------------------------------------------- query rename (slice Q)
@@ -2020,7 +2052,7 @@ impl Inner {
                 crate::journal::progress_none(host.as_ref(), run.id, at);
                 continue;
             }
-            let before = run.undo.files.len();
+            let (before, skipped) = (run.undo.files.len(), run.skipped.len());
             if !w.direct && (w.via_op || (at == to && lock(&self.editors).contains(&nfc(at)))) {
                 // Through the link op: the editor if the note is open, else the current text on disk.
                 match (op.as_ref(), host.read(at)) {
@@ -2058,6 +2090,9 @@ impl Inner {
                         note_stuck = at != to && rec.files.iter().filter(|x| x.before != x.after).count() == 1;
                     }
                 }
+            }
+            if self.left_open(run, before, skipped) {
+                return;
             }
             match run.undo.files.get(before) {
                 Some(x) => crate::journal::progress(host.as_ref(), run.id, at, &x.after, &x.post_v),
@@ -2122,9 +2157,12 @@ impl Inner {
             let left = end
                 .checked_duration_since(Instant::now())
                 .ok_or(TransformError::Timeout)?;
+            if self.stop.load(Ordering::SeqCst) {
+                return Err(TransformError::Timeout); // the vault closed: no answer comes any more
+            }
             r = self
                 .replied
-                .wait_timeout(r, left)
+                .wait_timeout(r, left.min(Duration::from_millis(250)))
                 .unwrap_or_else(|p| p.into_inner())
                 .0;
         }

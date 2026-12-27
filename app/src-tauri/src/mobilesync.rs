@@ -1140,6 +1140,10 @@ pub(crate) async fn sync_remove_vault(app: AppHandle) -> Result<(), IpcError> {
         tegg_vault::remove_private_vault(&root, &sh.synced_root).map_err(|e| err("Io", e))?;
         let _ = tegg_vault::remove_local_path(&index_dir);
         let _ = tegg_vault::remove_local_path(&state_dir);
+        // android-sync §27.2 (D-3601): an interrupted rename's journal goes with the vault it belongs to.
+        if let (Some(app_dir), Some(key)) = (index_dir.parent().and_then(|p| p.parent()), index_dir.file_name()) {
+            let _ = tegg_vault::remove_local_path(&app_dir.join("jobs").join(key));
+        }
         let _ = crate::phone::recovery::remove_vault(&recovery_dir, &vault_path);
         // BT-4: one implementation of D-219's recent list, in tegg-vault.
         let _ = tegg_vault::Vault::forget(&app.state::<AppState>().dirs, &root);

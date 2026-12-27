@@ -1498,25 +1498,35 @@ ACs: `docs/acceptance/android-sync.md` § "Renaming a note on the phone".
 
 - `Jobs::allow_note_rename(&self)`: on an engine with bulk jobs off (`disable_bulk`), `start_note_rename`, `start` with
   `JobOp::NoteRename`, `JobOp::Undo` / `JobOp::Redo` of a note rename, and `resolve_interrupted` of an interrupted note
-  rename work as on the desktop. Every other op, `start_import` and every other interrupted job stay `Unsupported`.
+  rename, undo or redo work as on the desktop. Every other op, `start_import` and every other interrupted job stay `Unsupported`.
   Without the call nothing changes. On an engine with bulk jobs on it has no effect.
+- An engine that is dropped while a note rename, its undo or its redo waits for the page's worker ends the job without
+  removing its journal, and the files left get no journal line: the next open lists it in `interrupted()` (both platforms).
 
 ### 27.2 The shell
 
 - `open_synced` calls `core.jobs().allow_note_rename()`. A vault in shared storage never gets it.
 - `note_rename`, `job_undo` and `job_redo` join `commands::ANDROID` (after `daily_backlinks`; after `job_retry`), the
   Android handler and `capabilities/android.json`; they leave RA2's group J and `ANDROID_EXCLUDED`.
-- `note_rename` is refused with `Unsupported` while the vault's first run is unfinished.
+- `note_rename` and `job_resolve_interrupted` are refused with `Unsupported` while the vault's first run is unfinished.
+- `android_recovery_get { path, id? }`: without a copy for `path`, the copy of the note with `id` whose own path has no
+  file any more is moved to `path` and returned.
+- `sync_remove_vault` also removes the vault's job journals (`jobs/<vault key>/`).
 - `SyncStateDto` gains `canRename: boolean`: true for the open vault with `route: builtIn` whose first run has finished.
-- A job that ends (`done`, `cancelled`, `failed`) is a `Wrote` trigger, so its last files are uploaded 5 s later.
+- A job that ends (`done`, `cancelled`, `failed`) is a `Wrote` trigger, so its last files are uploaded 5 s later; so
+  is a resolved interrupted job.
 
 ### 27.3 The page
 
 - `NotePage` shows `TitleField` inside the Note tab's `h1` when `syncState()` has `route: builtIn` and `canRename: true`
   and the note is editable as FR-EDT-01 AC-21 says. `enterkeyhint` is `next`, as on a draft (android-edit §7.2).
+- `Saver.holdForRename(title)` (both platforms) compares the file with the version the editor holds before `note_rename`.
+  When it differs, the note is saved instead, which shows the merge banner. It writes nothing, so `Undo` restores the
+  title from before the rename. `flush()` waits for the rename's end (at most 60 s) when edits other than the title are
+  unsaved, and then writes them; `flush({ composing: true })` never waits.
 - System Back commits a focused `Title` before it goes back, as it commits a property field.
 - `PhoneFrame` shows `JobStatus` and `NotUpdatedEntry` in one row above the bottom bar (`.phone-jobs`), and `App` shows
-  the interrupted-rename banners and `NotUpdatedList` on the phone with the desktop's texts. The list closes on Back.
+  the interrupted-rename banners (with `canRename`) and `NotUpdatedList` on the phone with the desktop's texts. The list closes on Back.
 - `Undo rename` stays out of the phone's commands: the status has `Undo`.
 
 ### 27.4 Fakes

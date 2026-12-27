@@ -501,7 +501,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       }
       // Slice AND-3 (§11.2): edits the phone kept when it went to the background come back as the recovered banner.
       if (isPhone() && !v && mode === 'edit') {
-        const copy = await takeRecovery(path);
+        const copy = await takeRecovery(path, parse(n.text).frontmatter?.data?.id);
         if (copy && copy.text !== n.text) recovered.current = { text: copy.text, title: copy.title };
         else if (copy) void dropRecovery(path);
       }
@@ -1212,8 +1212,13 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     const p = live.current.path;
     if (live.current.daily || live.current.loaded?.mode !== 'edit' || p.startsWith('_templates/') || p.startsWith('.trash/')) return;
     const sv = saver.current;
-    sv?.hold(); // ms4-jobs §9: no write to the old path while the job moves the note
-    void renameNote(p, next, from, (r) => { if (!r?.renamed) sv?.release(); }).catch(() => sv?.release());
+    if (!sv) return;
+    void (async () => {
+      // ms4-jobs §9: no write to the old path while the job moves the note; an edit made elsewhere shows its merge banner
+      // instead of a rename (D-3601).
+      if (!await sv.holdForRename(next)) return;
+      await renameNote(p, next, from, (r) => { if (!r?.renamed) sv.release(); }).catch(() => sv.release());
+    })();
   };
 
   // ------------------------------------------------------------------ rename (4C, ms4-jobs §9, §10)
@@ -1234,7 +1239,9 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     if (m.from !== here && m.to !== here) return;
     void (async () => {
       const n = await ipc.noteRead(m.to).catch(() => null);
-      if (!n) return;
+      if (!n) { saver.current?.release(); return; }
+      // Edits kept while the app was in the background during the rename follow the note (D-3601); its next write drops them.
+      if (isPhone()) await takeRecovery(m.to, parse(n.text).frontmatter?.data?.id);
       const ed = edRef.current;
       const s = saver.current;
       if (ed && s) {
