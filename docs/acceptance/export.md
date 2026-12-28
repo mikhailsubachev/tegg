@@ -111,7 +111,7 @@ Board `MobileExport` (and `MobileExportDark`), X1–X4; decisions D-3521, D-3602
 
 **Risk tiers.** T1: FR-EXP-01 AC-12, AC-13, FR-EXP-02 AC-15. T2: FR-EXP-01 AC-10, FR-EXP-02 AC-14, AC-16. The rest is T3.
 
-**Strings.** Part one's EX2, and `Share…` · `Save…` · `Open` · `No app on this phone opens this file.`
+**Strings.** Part one's EX2, and `Share…` · `Save…` · `Open` · `No app on this phone opens this file.` · `The file couldn't be opened.` · `The note couldn't be exported, and the file it was to replace couldn't be restored. Tegg kept a copy of that file.`
 
 ### FR-EXP-01 Export a single note, on the phone
 
@@ -128,6 +128,6 @@ Board `MobileExport` (and `MobileExportDark`), X1–X4; decisions D-3521, D-3602
 - **AC-14** **The same content (T2).** For each fixture note, Markdown, plain text and the document given to the PDF are the same as the Mac's, with the same choices. *(L5p)*
 - **AC-15** **Not into the vault (T1).** A place in the vault, also through another spelling of its path, is refused with `Choose a folder outside the vault.` and `Choose again…` in the sheet. The empty file Android made there is removed; a file that was there before keeps its bytes. *(L4 for the decision, L5p, LA)*
 - **AC-16** **Files only on Google Drive (T2).** In a synced vault, an image that isn't downloaded is written by its name, as a missing file is (AC-11), and the message counts it, after `Share…` too. The export doesn't fail and downloads nothing. *(L1, L5p)*
-- **AC-17** **A failed export (T1).** When the file can't be made or copied, `The note couldn't be exported.` shows, and stays until it is dismissed. A new file at the chosen place is removed, a replaced one has its old bytes. *(L5p; the copy: LA)*
+- **AC-17** **A failed export (T1).** When the file can't be made or copied, `The note couldn't be exported.` shows, and stays until it is dismissed. A new file at the chosen place is removed, a replaced one has its old bytes. If they can't be put back, Tegg keeps them, says so and offers them with `Share…` (D-3603 f). It shows also when the sheet was closed while the file was being copied. *(L5p; the copy: LA)*
 - **AC-18** **A PDF on the phone.** `Plán zahrady.pdf` opens, holds every visible text of the note in order, Czech letters included, and its two images; its pages are A4 or Letter within 1 pt with margins of 20 mm ± 0.5 mm, always light, and no page is empty. No print dialog appears, and the app can be used meanwhile. *(LA)*
 - **AC-19** **Made files don't pile up.** The files made for sharing are in the app's private cache; those older than a day are removed at the next export. *(L4)*
