@@ -79,7 +79,7 @@ These criteria are marked **(T1)** or **(T2)**. The rest is T3/T4.
 | Title | The tab page's `h1` (android-note-tabs.md RA31, D-3050; the app bar's `h1` until AND-6), never editable after the file exists (D-2007). On an unwritten draft (`new/<type>`), `main` starts with the `textbox` `Title` (FR-EDT-01 AC-18) |
 | Save state | `status` `Save state` (polite) after the `h1` on every tab page of a note (D-3051; in the app bar, left of `More actions`, until AND-6), with editor.md R9's texts: `Saved` and `Saving…` as an icon with the text visually hidden, `Not saved`, `Changed outside Tegg` and `Read-only` as visible text |
 | Properties | The Properties tab (android-note-tabs.md FR-EDT-07 AC-27…AC-29), with controls (FR-EDT-07 AC-24…AC-26); the strip and the sheet ended with D-3043 |
-| `More actions` | `Show Markdown source` / `Show formatted note`, `Pin` / `Unpin`, `Move to trash` (AP-2079) |
+| `More actions` | `Show Markdown source` / `Show formatted note`, `Pin` / `Unpin`, `Export…` (D-3602), `Move to trash` (AP-2079) |
 | Formatting bar | RA15, only while the body has the focus and the keyboard is shown |
 | Panels | RA18: `[[` and `@` (`Link suggestions`), `#` (`Tag suggestions`), `/` (`Insert block`) |
 | Read view instead of the editor | The files of editor.md NFR-REL-03 AC-6…AC-8 (invalid frontmatter, invalid UTF-8, the editor failing to load), a file whose on-disk name isn't its NFC form (AP-2077), a path under `.trash/`. `Save state` is `Read-only`; every write control there is `aria-disabled` with its reason |

@@ -434,7 +434,7 @@ test('fr_edt_10_ac12_read_view_only_where_the_phone_cant_write', async ({ page, 
   // FR-EDT-10 AC-12 as changed by AND-6 (D-3043): no Properties item, the Properties tab holds the rows (AC-Test-Change:
   // slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with
   // note tabs (D-3040…D-3048); approved-by: owner)
-  assert.deepEqual(items, ['Show Markdown source'], 'More actions lists Show Markdown source only (Pin aside for nfdName)');
+  assert.deepEqual(items, ['Show Markdown source', 'Export…'], 'More actions lists Show Markdown source and Export… (D-3602) only (Pin aside for nfdName)');
   await page.keyboard.press('Escape');
   await sleep(500);
   await assertZeroWrites(core, before, 'taps in the read view');

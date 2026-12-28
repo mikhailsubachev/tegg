@@ -318,7 +318,8 @@ export type FakeOptions = {
   /** The Import window's canned sources, plans and answers (fake-import.ts). */
   import?: FakeImportOptions;
   // ---------------------------------------------------------------- slice EX-1 (v1-export §7)
-  /** The save dialog's answers, failures, and the print page's note (fake-export.ts). */
+  /** The save dialog's answers, failures, and the print page's note (fake-export.ts); also for the phone's commands
+   *  (slice EX-P, android-export §5). */
   export?: FakeExportOptions;
   // ---------------------------------------------------------------- slice Q2-T (v1-views §31.1)
   /** D-1913: the core runs the default task views' migration (R202, §25.2) on the launch vault before the first command

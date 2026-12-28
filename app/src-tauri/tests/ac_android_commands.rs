@@ -32,7 +32,7 @@ const P3: &[&str] = &[
     "import_pick_source", "import_scan", "import_cancel", "import_where", "import_check_target", "import_plan", "import_start", "import_status",
     "import_discard", "import_transform_result",
 ];
-/// Slice EX-1 (D-3521): export is on the Mac only.
+/// Slice EX-1 (D-3521): the Mac's export commands stay the Mac's; the phone has its own (slice EX-P, `ONLY`).
 const EXPORT: &[&str] = &["export_pick", "export_write", "export_pdf", "export_reveal", "export_page_get", "export_page_ready"];
 const P4: &[&str] = &["vault_pick_dir", "media_pick"];
 const P5: &[&str] = &["vault_reveal", "media_reveal", "backup_reveal", "media_open", "open_external", "app_about", "app_quit"];
@@ -71,6 +71,8 @@ const ONLY: &[&str] = &[
     "sync_held",
     // Slice SH (contract android-share §5.1): the pending share's four commands, twenty-seven in all.
     "share_current", "share_draft_set", "share_discard", "share_done",
+    // Slice EX-P (contract android-export §1; D-3602): the phone's five export commands, thirty-two in all.
+    "phone_export_make", "phone_export_pdf", "phone_export_share", "phone_export_save", "phone_export_open",
 ];
 
 fn excluded() -> BTreeSet<&'static str> {
@@ -199,7 +201,7 @@ fn ar_03_ac9_command_sets_per_platform() {
     assert_eq!(old_desk.len(), 1, "setup: one desktop generate_handler! at {base}");
     let old_set: BTreeSet<String> = old_desk[0].1.iter().cloned().collect();
 
-    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's twenty-seven Android-only commands in order (AND-1's four, android_open_url, android_window, AND-3's four, AND-4's twelve, sync_held and SH's four; AND-6 removed AND-5a's two)");
+    assert_eq!(ANDROID_ONLY, ONLY, "ANDROID_ONLY lists RA2's thirty-two Android-only commands in order (AND-1's four, android_open_url, android_window, AND-3's four, AND-4's twelve, sync_held, SH's four and EX-P's five; AND-6 removed AND-5a's two)");
     assert!(!DESKTOP.is_empty(), "commands::DESKTOP lists the desktop commands");
 
     // (a) DESKTOP = the desktop generate_handler! (source order) = the desktop set on main at the merge-base (D-2053).
