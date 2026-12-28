@@ -53,10 +53,13 @@ export function ExportSheet({ opener, save, onClose }: {
         return;
       }
       if (open.current) onClose();
+      if ('kept' in saved) { showExportMessage({ kind: 'kept', id: saved.kept }); return; }
       showExportMessage({ kind: 'done', id: f.id, name: saved.name, missing: f.missing }, f.missing ? undefined : 20_000);
     } catch (e) {
-      if (kindOf(e) !== 'InVault') failed(e);
-      else if (open.current) { setRefused(f); setBusy(false); }
+      if (kindOf(e) === 'InVault' && open.current) { setRefused(f); setBusy(false); return; }
+      // The user has chosen a place, so they hear about it with the sheet closed too.
+      if (open.current) onClose();
+      exportFailed(e);
     }
   };
   const run = async (share: boolean) => {

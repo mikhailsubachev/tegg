@@ -105,6 +105,7 @@ class ExportArgs {
     var mime: String = ""
     var uri: String = ""
     var made: Boolean = false
+    var keep: String = ""
 }
 
 @InvokeArg
@@ -492,7 +493,7 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
     // ------------------------------------------------------------ android-export §3 (D-3602)
 
     private fun failed(invoke: Invoke, what: String, e: Exception) =
-        invoke.reject("$what: ${e.javaClass.simpleName}", if (e is ActivityNotFoundException) "NoHandler" else "Io")
+        invoke.reject("$what: ${e.javaClass.simpleName}", when (e) { is ActivityNotFoundException -> "NoHandler"; is Kept -> "Kept"; else -> "Io" })
 
     @Command
     fun exportShare(invoke: Invoke) {
@@ -550,7 +551,7 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
         val args = invoke.parseArgs(ExportArgs::class.java)
         thread {
             try {
-                NoteExport.copy(activity, File(args.path), Uri.parse(args.uri), args.made)
+                NoteExport.copy(activity, File(args.path), Uri.parse(args.uri), args.made, File(args.keep))
                 invoke.resolve(JSObject())
             } catch (e: Exception) {
                 failed(invoke, "copy", e)

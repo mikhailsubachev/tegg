@@ -239,7 +239,7 @@ export const ipc = {
   phoneExportMake: (name: string, format: 'md' | 'zip' | 'txt', note: string, text: string, files: { path: string; name: string }[]) => invoke<{ id: number }>('phone_export_make', { name, format, note, text, files }),
   phoneExportPdf: (name: string, doc: ExportDoc, properties: boolean, page: 'a4' | 'letter') => invoke<{ id: number }>('phone_export_pdf', { name, doc, properties, page }),
   phoneExportShare: (id: number) => invoke<void>('phone_export_share', { id }),
-  phoneExportSave: (id: number) => invoke<{ name: string } | null>('phone_export_save', { id }),
+  phoneExportSave: (id: number) => invoke<{ name: string } | { kept: number } | null>('phone_export_save', { id }),
   phoneExportOpen: (id: number) => invoke<void>('phone_export_open', { id }),
   // Slice I2 (v1-import-window §2.1): the Import window's session. Only `import_start` writes.
   importPickSource: (kind: 'zip' | 'folder') => invoke<string | null>('import_pick_source', { kind }),

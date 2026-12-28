@@ -37,6 +37,9 @@ import java.io.IOException
 /** What the file window gave. */
 class Picked(val uri: Uri, val name: String, val paths: List<String>, val made: Boolean)
 
+/** The replaced document couldn't get its old bytes back; the kept copy has them. */
+class Kept(cause: Exception) : IOException(cause)
+
 object NoteExport {
     /** A chooser for the file, with read access to it alone; Tegg's own share target is left out. */
     fun shareIntent(context: Context, path: String, mime: String): Intent {
@@ -84,40 +87,80 @@ object NoteExport {
         } catch (e: Exception) {
             Log.i("tegg", "tegg: export place not readable (${e.javaClass.simpleName})")
         }
-        // The phone's own storage says the path in the document's id (`primary:Documents/x.md`).
-        if (uri.authority == "com.android.externalstorage.documents") {
-            val id = DocumentsContract.getDocumentId(uri)
-            if (id.startsWith("primary:")) paths.add(File(Environment.getExternalStorageDirectory(), id.substring(8)).absolutePath)
+        idPath(uri)?.let { paths.add(it) }
+        // File systems keep whole seconds at worst, two on FAT. Some apps give no time; an empty file has nothing to lose.
+        val made = length == 0L && (modified < 0 || modified >= since - 2000)
+        if (paths.isEmpty() && uri.authority in ON_THE_PHONE) {
+            // It may be in the vault (FR-EXP-02 AC-15).
+            if (made) drop(context, uri)
+            throw IOException("the place isn't known")
         }
-        // File systems keep whole seconds at worst, two on FAT.
-        return Picked(uri, name, paths, length == 0L && modified >= since - 2000)
+        return Picked(uri, name, paths, made)
+    }
+
+    /** The providers of the phone's own storage, where the vault is. */
+    private val ON_THE_PHONE = setOf("com.android.externalstorage.documents", "com.android.providers.downloads.documents", "com.android.providers.media.documents")
+
+    /** The path in the document's id: `primary:Documents/x.md`, `home:x.md`, `1A2B-3C4D:x.md` (a card), `raw:/storage/…`. */
+    private fun idPath(uri: Uri): String? {
+        if (uri.authority !in ON_THE_PHONE) return null
+        val id = DocumentsContract.getDocumentId(uri)
+        val root = id.substringBefore(':', "")
+        val rest = id.substringAfter(':')
+        if (root == "raw") return rest
+        if (uri.authority != "com.android.externalstorage.documents" || root.isEmpty()) return null
+        val base = when (root) {
+            "primary" -> Environment.getExternalStorageDirectory()
+            "home" -> File(Environment.getExternalStorageDirectory(), "Documents")
+            else -> File("/storage", root)
+        }
+        return File(base, rest).absolutePath
     }
 
     fun drop(context: Context, uri: Uri) {
         DocumentsContract.deleteDocument(context.contentResolver, uri)
     }
 
-    /** Puts the bytes of `from` into the document; on a failure a new one is deleted, another gets its old bytes back. */
-    fun copy(context: Context, from: File, uri: Uri, made: Boolean) {
-        val resolver = context.contentResolver
-        val old = if (made) null else File(from.parentFile, ".before")
-        try {
-            if (old != null) {
-                val input = resolver.openInputStream(uri) ?: throw IOException("the document can't be read")
-                input.use { i -> FileOutputStream(old).use { i.copyTo(it) } }
-            }
+    /**
+     * Puts the bytes of `from` into the document; on a failure a new one is deleted, another gets its old bytes back from
+     * `keep`. When that fails too, `keep` stays and `Kept` is thrown: it's the only copy then (D-3603 f).
+     */
+    fun copy(context: Context, from: File, uri: Uri, made: Boolean, keep: File) {
+        if (made) replace(from, null, {}, { fill(context, it, uri) }, { drop(context, uri) })
+        else replace(from, keep, { save(context, uri, it) }, { fill(context, it, uri) }, {})
+    }
+
+    internal fun replace(from: File, keep: File?, save: (File) -> Unit, fill: (File) -> Unit, drop: () -> Unit) {
+        if (keep != null) {
             try {
-                fill(context, from, uri)
+                save(keep)
             } catch (e: Exception) {
-                try {
-                    if (old == null) drop(context, uri) else fill(context, old, uri)
-                } catch (e2: Exception) {
-                    Log.e("tegg", "tegg: export undo failed (${e2.javaClass.simpleName})")
-                }
+                keep.delete()
                 throw e
             }
-        } finally {
-            old?.delete()
+        }
+        try {
+            fill(from)
+        } catch (e: Exception) {
+            try {
+                if (keep == null) drop() else fill(keep)
+            } catch (e2: Exception) {
+                Log.e("tegg", "tegg: export undo failed (${e2.javaClass.simpleName})")
+                if (keep != null) throw Kept(e)
+            }
+            keep?.delete()
+            throw e
+        }
+        keep?.delete()
+    }
+
+    private fun save(context: Context, uri: Uri, to: File) {
+        val input = context.contentResolver.openInputStream(uri) ?: throw IOException("the document can't be read")
+        input.use { i ->
+            FileOutputStream(to).use { o ->
+                i.copyTo(o)
+                o.fd.sync()
+            }
         }
     }
 
@@ -132,6 +175,8 @@ object NoteExport {
                 // A document that isn't a plain file (a pipe of a cloud app) can't be synced.
                 if (to.statSize >= 0) throw e
             }
+            // What the cloud app itself has reported by now.
+            if (to.canDetectErrors()) to.checkError()
         }
     }
 }
@@ -156,6 +201,8 @@ class PdfPage(
     private var view: WebView? = null
     private var file: ParcelFileDescriptor? = null
     private var printing = false
+    /** The page with its scripts, and the vault's images; none of the app's commands. */
+    private val hosts = setOf(Uri.parse(url).host, "tegg-media.localhost")
 
     private inner class Bridge {
         @JavascriptInterface
@@ -179,7 +226,7 @@ class PdfPage(
         w.webViewClient = object : WebViewClient() {
             // Whatever the app doesn't serve gets an empty answer, never the network.
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse =
-                serve(request) ?: WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+                (if (request.url.host in hosts) serve(request) else null) ?: WebResourceResponse("text/plain", "utf-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean = true
 
@@ -210,7 +257,8 @@ class PdfPage(
                 .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                 .build()
             PdfFile.write(w.createPrintDocumentAdapter(title), attributes, out, cancel) { end(it) }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // An `Error` too: `PdfFile` leans on constructors Android doesn't promise.
             end(e.toString())
         }
     }

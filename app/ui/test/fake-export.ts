@@ -20,8 +20,12 @@ export type FakeExportOptions = {
   holdMs?: number;
   /** The phone: `phone_export_save` fails with `Io` once a place is chosen. */
   failCopy?: boolean;
-  /** The phone: `phone_export_open` fails with `NoHandler`. */
-  noViewer?: boolean;
+  /** The phone: `phone_export_save` can't put the replaced file back either, and answers `{ kept }`. */
+  keepOld?: boolean;
+  /** The phone: `phone_export_save` answers after this time. */
+  holdSaveMs?: number;
+  /** The phone: `phone_export_open` fails with `NoHandler`; `Io`: with that. */
+  noViewer?: boolean | 'Io';
   /** What `export_page_get` answers; its presence makes the page the `export` window. */
   page?: FakeExportPage;
 };
@@ -97,18 +101,23 @@ export function fakeExportMain(init: { opts: FakeExportOptions }) {
     return make(a);
   };
   h.phone_export_share = (a) => { file(a); return null; };
-  h.phone_export_save = (a) => {
+  h.phone_export_save = async (a) => {
     const m = file(a);
+    if (o.holdSaveMs) await new Promise((r) => setTimeout(r, o.holdSaveMs));
     const answer = picks.length ? picks.shift()! : m.name;
     if (answer === null) return null;
     if (answer === 'InVault') throw err('InVault');
     if (o.failCopy) throw err('Io');
+    if (o.keepOld) {
+      made.set(made.size + 1, { name: answer, saved: false });
+      return { kept: made.size };
+    }
     m.saved = true;
     return { name: answer };
   };
   h.phone_export_open = (a) => {
     if (!file(a).saved) throw err('NotFound', `fake export: ${a?.id} was never saved`);
-    if (o.noViewer) throw err('NoHandler');
+    if (o.noViewer) throw err(o.noViewer === true ? 'NoHandler' : o.noViewer);
     return null;
   };
   const only = (cmds: string[], android: boolean) => {

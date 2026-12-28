@@ -108,3 +108,26 @@ fn fr_exp_02_ac15_no_known_place_is_not_refused() {
     assert!(!refused(&s.vault, &[]), "Android gave no place (a cloud app's document)");
     assert!(!refused(&s.vault, &[s.base.join("není/Plán zahrady.zip")]), "a place that doesn't exist");
 }
+
+// Found by the QA review.
+#[test]
+fn fr_exp_02_ac15_a_place_on_the_phone_that_cannot_be_checked_is_refused() {
+    let s = setup();
+    // A name no disk takes: an error everywhere, and not "no such file".
+    for root in ["/storage", "/mnt"] {
+        assert!(refused(&s.vault, &[PathBuf::from(format!("{root}/za\0hrada/x.zip"))]), "{root}: it may be the vault");
+    }
+    assert!(!refused(&s.vault, &[PathBuf::from("/data/user/0/za\0hrada/x.zip")]), "another app's private folder can't be the vault");
+}
+
+#[test]
+fn fr_exp_02_ac15_the_storage_services_own_paths() {
+    use tegg_app_lib::phone::storage_path;
+    for (from, to) in [
+        ("/data/media/0/Documents/Můj trezor/x.md", "/storage/emulated/0/Documents/Můj trezor/x.md"), ("/mnt/pass_through/0/emulated/0/Download/x.md", "/storage/emulated/0/Download/x.md"),
+        ("/mnt/user/0/emulated/0/Download/x.md", "/storage/emulated/0/Download/x.md"), ("/mnt/runtime/full/emulated/0/x.md", "/storage/emulated/0/x.md"),
+        ("/mnt/media_rw/1A2B-3C4D/x.md", "/storage/1A2B-3C4D/x.md"), ("/storage/emulated/0/x.md", "/storage/emulated/0/x.md"), ("/data/user/0/jina.app/x.md", "/data/user/0/jina.app/x.md"),
+    ] {
+        assert_eq!(storage_path(Path::new(from)), PathBuf::from(to), "{from}");
+    }
+}

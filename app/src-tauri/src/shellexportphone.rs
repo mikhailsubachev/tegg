@@ -67,8 +67,11 @@ pub(crate) struct MadeDto {
 }
 
 #[derive(Serialize)]
-pub(crate) struct SavedDto {
-    name: String,
+#[serde(rename_all = "lowercase")]
+pub(crate) enum SavedDto {
+    Name(String),
+    /// Not saved, and the replaced file couldn't get its old bytes back: the id of the file that has them.
+    Kept(usize),
 }
 
 fn failed(e: ExportError) -> IpcError {
@@ -87,6 +90,10 @@ fn plugin(app: &AppHandle) -> State<'_, TeggAndroid<Wry>> {
     app.state::<TeggAndroid<Wry>>()
 }
 
+fn stamp() -> String {
+    SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_nanos().to_string()
+}
+
 /// Makes `name` with `write` in a folder of its own.
 fn make(app: &AppHandle, vault: PathBuf, name: String, mime: &'static str, write: impl FnOnce(&Path) -> Result<(), IpcError>) -> Result<MadeDto, IpcError> {
     if name.is_empty() || name == "." || name == ".." || name.contains(['/', '\\', '\0']) {
@@ -94,17 +101,20 @@ fn make(app: &AppHandle, vault: PathBuf, name: String, mime: &'static str, write
     }
     let root = app.path().app_cache_dir().map_err(|e| err("Io", e))?.join("export");
     let _ = export::sweep(&root, KEEP, SystemTime::now());
-    let stamp = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).unwrap_or_default().as_nanos();
-    let folder = root.join(stamp.to_string());
+    let folder = root.join(stamp());
     std::fs::create_dir_all(&folder).map_err(|e| err("Io", e))?;
     let path = folder.join(nfc(&name).to_string());
     if let Err(e) = write(&path) {
         let _ = std::fs::remove_dir_all(&folder);
         return Err(e);
     }
+    Ok(MadeDto { id: add(Made { vault, path, name, mime, saved: None }) })
+}
+
+fn add(m: Made) -> usize {
     let mut all = made();
-    all.push(Made { vault, path, name, mime, saved: None });
-    Ok(MadeDto { id: all.len() })
+    all.push(m);
+    all.len()
 }
 
 #[tauri::command]
@@ -168,11 +178,22 @@ pub(crate) async fn phone_export_save(app: AppHandle, id: usize) -> Result<Optio
             }
             return Err(failed(ExportError::InVault));
         }
-        plugin.export_copy(&m.path.to_string_lossy(), &uri, new).map_err(|e| err("Io", e))?;
+        // Not in the cache, which Android may empty (D-3603 f). FileProvider shares from here (`file_paths.xml`).
+        let keep = app.path().app_data_dir().map_err(|e| err("Io", e))?.join("files/kept-exports").join(stamp());
+        std::fs::create_dir_all(&keep).map_err(|e| err("Io", e))?;
+        let old = keep.join(&m.name);
+        if let Err(e) = plugin.export_copy(&m.path.to_string_lossy(), &uri, new, &old.to_string_lossy()) {
+            if e == "Kept" {
+                return Ok(Some(SavedDto::Kept(add(Made { path: old, saved: None, ..m }))));
+            }
+            let _ = std::fs::remove_dir(&keep);
+            return Err(err("Io", e));
+        }
+        let _ = std::fs::remove_dir(&keep);
         if let Some(x) = made().get_mut(id - 1) {
             x.saved = Some(uri);
         }
-        Ok(Some(SavedDto { name: nfc(&name).to_string() }))
+        Ok(Some(SavedDto::Name(nfc(&name).to_string())))
     })
     .await
 }

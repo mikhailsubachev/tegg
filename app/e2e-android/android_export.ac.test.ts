@@ -277,6 +277,27 @@ for (const kind of ['a new file is removed', 'a replaced file has its old bytes'
   });
 }
 
+// Found by the QA review: a longer file is replaced whole, with none of its old end left.
+test('fr_exp_02_ac17_a_longer_file_is_replaced_whole', async () => {
+  ready();
+  const vault = pushExport();
+  const out = outside();
+  const v = await openNote(vault, PLAN, views);
+  const name = 'Plán zahrady.txt';
+  writeShared(`${out}/${name}`, Buffer.from('Starý export.\n'.repeat(20_000), 'utf8'));
+  await openSheet(v, 'txt');
+  await save(v);
+  await pickerName();
+  await goTo(out);
+  await saveHere({ replace: name });
+  await teggComes();
+  await says(v, 'Exported to');
+  const text = pull(`${out}/${name}`).toString('utf8');
+  assert.ok(text.includes('Plán zahrady'), 'the note is in it');
+  assert.ok(!text.includes('Starý export.'), 'nothing of the old file is left');
+  assert.deepEqual(listed(out), [name], 'and nothing else is there');
+});
+
 // ------------------------------------------------------------------------------------------------ FR-EXP-02 AC-18
 
 /** The visible text of `Plán zahrady`, in order. */

@@ -131,12 +131,13 @@ mod android {
                 .map(|r| r.uri.map(|uri| ExportPicked { uri, name: r.name, paths: r.paths, made: r.made }))
                 .map_err(|e| e.to_string())
         }
-        /// Copies the file `path` into the document; a failure leaves what was there before.
-        pub fn export_copy(&self, path: &str, uri: &str, made: bool) -> Result<(), String> {
+        /// Copies the file `path` into the document; a failure leaves what was there before. `Err("Kept")`: it couldn't, and
+        /// the file `keep` has the old bytes.
+        pub fn export_copy(&self, path: &str, uri: &str, made: bool, keep: &str) -> Result<(), String> {
             self.0
-                .run_mobile_plugin::<Empty>("exportCopy", serde_json::json!({ "path": path, "uri": uri, "made": made }))
+                .run_mobile_plugin::<Empty>("exportCopy", serde_json::json!({ "path": path, "uri": uri, "made": made, "keep": keep }))
                 .map(|_| ())
-                .map_err(|e| e.to_string())
+                .map_err(|e| if e.to_string().contains("Kept") { "Kept".into() } else { e.to_string() })
         }
         /// Deletes a document `export_pick` has just made.
         pub fn export_drop(&self, uri: &str) -> Result<(), String> {

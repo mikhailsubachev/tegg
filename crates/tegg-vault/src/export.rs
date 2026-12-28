@@ -171,17 +171,25 @@ pub fn sweep(folder: &Path, older_than: Duration, now: SystemTime) -> io::Result
         Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
         r => r?,
     };
-    let mut gone = 0;
-    for entry in entries {
+    let remove = |entry: io::Result<fs::DirEntry>| -> io::Result<usize> {
         let entry = entry?;
         // Of the entry itself: a link isn't followed.
         let meta = entry.metadata()?;
         if meta.is_dir() && now.duration_since(meta.modified()?).is_ok_and(|age| age > older_than) {
             fs::remove_dir_all(entry.path())?;
-            gone += 1;
+            return Ok(1);
+        }
+        Ok(0)
+    };
+    // One that can't be removed doesn't keep the others.
+    let (mut gone, mut failed) = (0, None);
+    for entry in entries {
+        match remove(entry) {
+            Ok(n) => gone += n,
+            Err(e) => failed = failed.or(Some(e)),
         }
     }
-    Ok(gone)
+    failed.map_or(Ok(gone), Err)
 }
 
 /// One file name, so that nothing unpacks outside its folder.

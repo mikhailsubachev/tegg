@@ -3,14 +3,20 @@
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
 import { Icon } from '../shell/Icon';
-import { showExportMessage, useExportMessage, type ExportMessage } from './run';
+import { kindOf, showExportMessage, useExportMessage, type ExportMessage } from './run';
 
 /** Slice EX-P (docs/contracts/android-export.md §4): the phone's, above the bottom bar. */
 function PhoneMessage({ m }: { m: ExportMessage }) {
   if (m.kind === 'running') return null; // the sheet says it
   const dismiss = <button type="button" data-command="phone.export.dismiss" onClick={() => showExportMessage(null)}>{t('export.dismiss')}</button>;
-  if (m.kind === 'failed' || m.kind === 'noViewer') {
-    return <div className="phone-notice phone-export-message" role="alert"><span>{t(m.kind === 'failed' ? 'export.failed' : 'export.noViewer')}</span>{dismiss}</div>;
+  if (m.kind === 'failed' || m.kind === 'noViewer' || m.kind === 'openFailed' || m.kind === 'kept') {
+    return (
+      <div className="phone-notice phone-export-message" role="alert">
+        <span>{t(`export.${m.kind}`)}</span>
+        {m.kind === 'kept' && <button type="button" data-command="phone.export.kept" onClick={() => { void ipc.phoneExportShare(m.id).catch(() => {}); }}>{t('export.share')}</button>}
+        {dismiss}
+      </div>
+    );
   }
   return (
     <div className="phone-notice phone-export-message" role="status" aria-live="polite">
@@ -21,7 +27,7 @@ function PhoneMessage({ m }: { m: ExportMessage }) {
       </span>
       {m.kind === 'done' && (
         <button type="button" data-command="phone.export.open"
-          onClick={() => { void ipc.phoneExportOpen(m.id).catch(() => showExportMessage({ kind: 'noViewer' })); }}>{t('export.open')}</button>
+          onClick={() => { void ipc.phoneExportOpen(m.id).catch((e) => showExportMessage({ kind: kindOf(e) === 'NoHandler' ? 'noViewer' : 'openFailed' })); }}>{t('export.open')}</button>
       )}
       {dismiss}
     </div>
@@ -32,7 +38,7 @@ export function ExportMessages({ phone = false }: { phone?: boolean } = {}) {
   const m = useExportMessage();
   if (!m) return null;
   if (phone) return <PhoneMessage m={m} />;
-  if (m.kind === 'missing' || m.kind === 'noViewer') return null;
+  if (m.kind === 'missing' || m.kind === 'noViewer' || m.kind === 'openFailed' || m.kind === 'kept') return null;
   const dismiss = (
     <button type="button" tabIndex={0} className="icon-button small" aria-label={t('export.dismiss')} onClick={() => showExportMessage(null)}><Icon name="x" size={12} /></button>
   );
