@@ -173,6 +173,12 @@ const COMMANDS: &[&str] = &[
     "export_reveal",
     "export_page_get",
     "export_page_ready",
+    // Slice EX-P (android-export §1), Android only.
+    "phone_export_make",
+    "phone_export_pdf",
+    "phone_export_share",
+    "phone_export_save",
+    "phone_export_open",
     // android-shell §2.1: the Android-only commands, after the desktop's.
     "vault_start",
     "vault_find",

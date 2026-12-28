@@ -53,16 +53,18 @@ pub const ANDROID: &[&str] = &[
     "sync_state", "sync_now", "sync_signal", "sync_sign_in", "sync_folders", "sync_preview",
     "sync_pair", "sync_settings_set", "sync_sign_out", "sync_fetch", "sync_remove_vault", "sync_conflict_keep",
     "sync_held", "share_current", "share_draft_set", "share_discard", "share_done",
+    "phone_export_make", "phone_export_pdf", "phone_export_share", "phone_export_save", "phone_export_open",
 ];
 
 /// The Android-only commands: AND-1's four (android-shell §2.2), AND-2's two (android-phone §2.1; D-2420, D-2432) and
 /// AND-3's four (android-edit §2.2; D-2514, D-2530, D-2531), AND-4's thirteen sync commands (android-sync §10.1, RA26; §23.1)
 /// (AND-5a's two last-note commands left in AND-6, android-note-tabs §9; D-3061), SH's four pending-share commands
-/// (android-share §5.1).
+/// (android-share §5.1), EX-P's five export commands (android-export §1).
 pub const ANDROID_ONLY: &[&str] = &[
     "vault_start", "vault_find", "storage_access", "storage_access_settings", "android_open_url", "android_window",
     "android_recovery_put", "android_recovery_get", "android_recovery_drop", "android_ime",
     "sync_state", "sync_now", "sync_signal", "sync_sign_in", "sync_folders", "sync_preview",
     "sync_pair", "sync_settings_set", "sync_sign_out", "sync_fetch", "sync_remove_vault", "sync_conflict_keep",
     "sync_held", "share_current", "share_draft_set", "share_discard", "share_done",
+    "phone_export_make", "phone_export_pdf", "phone_export_share", "phone_export_save", "phone_export_open",
 ];

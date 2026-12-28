@@ -589,7 +589,7 @@ for (const way of WAYS) {
     assert.equal(asked, 1, 'setup: the note asked for its image');
     const md = await exportBy(page, core, way, 'Markdown');
     assert.deepEqual([md.name, md.files], ['Plán zahrady.zip', [file('Řeka č. 2 (1)#.png'), file('Rozpočet.pdf')]], 'the zip gets the files that are on the phone');
-    const image = '![Záhon.png](attachments/Záhon.png)';
+    const image = '![Záhon.png|300](attachments/Záhon.png)';
     assert.ok(expectedFile('Plán zahrady.md').includes(`\n${image}\n`), 'setup: the image in the whole export');
     assert.equal(md.text, expectedFile('Plán zahrady.md').replace(image, 'Záhon.png'), 'the image is written by its name, the rest is as ever');
     const message = way === 'Save…' ? done(page) : notice(page);

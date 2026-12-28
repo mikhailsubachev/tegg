@@ -22,6 +22,13 @@ pub fn open_url_allowed(url: &str) -> bool {
     }
 }
 
+/// Slice EX-P (docs/contracts/android-export.md §2; FR-EXP-02 AC-15): whether one of the real places Android gave for a
+/// chosen document is in `vault`. A place that doesn't exist can't be the vault's.
+pub fn export_refused(vault: &std::path::Path, paths: &[std::path::PathBuf]) -> bool {
+    use tegg_core::export::{check_place, ExportError};
+    paths.iter().any(|p| matches!(check_place(vault, p), Err(ExportError::InVault)))
+}
+
 /// Slice AND-3 (docs/contracts/android-edit.md §4.5, D-2511): the recovery copy's file key, lower-case hex SHA-256 of
 /// `vault + "\u{0}" + NFC(path)`. The UI's `recoveryKey` (app/ui/src/phone/recovery.ts) gives the same key.
 pub fn recovery_key(vault: &str, path: &str) -> String {

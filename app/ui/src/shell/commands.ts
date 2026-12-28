@@ -566,7 +566,8 @@ export function commands(ctx: ShellContext): Command[] {
       { id: 'note.editProperties', title: 'cmd.editProperties', section: 'edit', needsVault: true, run: (c) => a(c)?.editProperties?.() },
     );
   }
-  // Slice EX-1 (v1-export §6.1; D-3521): a note, a day or a tag's own note, not one in the trash; on the Mac only.
+  // Slice EX-1 (v1-export §6.1; D-3521): a note, a day or a tag's own note, not one in the trash. The phone's is in its
+  // `More actions` (phone/commands.ts, D-3602).
   if ((onNote || route?.id === 'tag/<key>') && !route?.param?.startsWith('.trash/') && !isPhone() && !isAndroid()) {
     list.push({ id: 'note.export', title: 'cmd.exportNote', section: 'edit', needsVault: true, run: (c) => a(c)?.exportNote?.(), disabled: () => a(ctx)?.exportBlocked?.() ?? null });
   }

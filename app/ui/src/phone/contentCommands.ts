@@ -29,6 +29,8 @@ const PHONE_OWN: readonly string[] = [
   'sync.confirm', 'sync.cancel',
   // Slice AND-7 (android-views §5): the sort sheet's controls (the sheet is outside `main`).
   'phone.sort.',
+  // Slice EX-P (android-export §4): the export sheet's controls and its message's.
+  'phone.export.',
 ];
 
 function set(el: Element, id: string) {

@@ -14,6 +14,9 @@ mod mobile;
 mod mobilesync;
 #[cfg(mobile)]
 mod shellshare;
+// docs/contracts/android-export.md §1 (slice EX-P).
+#[cfg(mobile)]
+mod shellexportphone;
 #[cfg(target_os = "android")]
 mod transport;
 // docs/contracts/android-shell.md §1: compiled on every target, host-tested.
@@ -2223,7 +2226,8 @@ fn mobile_run() {
                 mobilesync::sync_now, mobilesync::sync_signal, mobilesync::sync_sign_in, mobilesync::sync_folders,
                 mobilesync::sync_preview, mobilesync::sync_pair, mobilesync::sync_settings_set, mobilesync::sync_sign_out,
                 mobilesync::sync_fetch, mobilesync::sync_remove_vault, mobilesync::sync_conflict_keep, mobilesync::sync_held,
-                shellshare::share_current, shellshare::share_draft_set, shellshare::share_discard, shellshare::share_done
+                shellshare::share_current, shellshare::share_draft_set, shellshare::share_discard, shellshare::share_done,
+                shellexportphone::phone_export_make, shellexportphone::phone_export_pdf, shellexportphone::phone_export_share, shellexportphone::phone_export_save, shellexportphone::phone_export_open
             ]);
             move |invoke: tauri::ipc::Invoke<tauri::Wry>| -> bool {
                 mobile::ipc_log(invoke.message.command());

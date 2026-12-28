@@ -10,6 +10,7 @@
 // (`askNotifications`). Like every command here, the shell calls them from Rust; the page can't.
 // Slice SH (docs/contracts/android-share.md §6): after a shared capture is saved or discarded, the toast and the return
 // to the other app (`shareDone`). Receiving a share is `ShareIntake`, which `MainActivity` calls itself.
+// Slice EX-P (docs/contracts/android-export.md §3): the export commands, on top of `NoteExport`.
 package app.tegg.android
 
 import android.Manifest
@@ -38,20 +39,25 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.ActivityResult
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsAnimationCompat
 import androidx.core.view.WindowInsetsCompat
+import app.tauri.annotation.ActivityCallback
 import app.tauri.annotation.Command
 import app.tauri.annotation.InvokeArg
 import app.tauri.annotation.Permission
 import app.tauri.annotation.PermissionCallback
 import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.Invoke
+import app.tauri.plugin.JSArray
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
+import java.io.File
+import kotlin.concurrent.thread
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -92,6 +98,23 @@ class ShareDoneArgs {
     var last: Boolean = false
 }
 
+@InvokeArg
+class ExportArgs {
+    var path: String = ""
+    var name: String = ""
+    var mime: String = ""
+    var uri: String = ""
+    var made: Boolean = false
+}
+
+@InvokeArg
+class ExportPdfArgs {
+    var input: String = ""
+    var title: String = ""
+    var letter: Boolean = false
+    var to: String = ""
+}
+
 /**
  * android-edit §6.2 (FR-EDT-08 AC-18; CP-3 → D-2529): wry's client with the renderer's death handled. The methods wry's
  * `RustWebViewClient` overrides go to it unchanged; `onRenderProcessGone` drops the dead WebView and recreates the
@@ -123,6 +146,10 @@ class TeggWebViewClient(private val inner: WebViewClient, private val activity: 
 @TauriPlugin(permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notifications")])
 class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
     private var webView: WebView? = null
+    /** wry's own client: it serves the app's pages and the vault's media. */
+    private var pages: WebViewClient? = null
+    /** When the file window was opened (android-export §3). */
+    private var pickedSince = 0L
     private var insets = Insets(0, 0, 0, 0)
     private var keyboard = false
 
@@ -145,7 +172,9 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
         // §6.2: wry's client, wrapped (API 26+; minSdk is 30).
-        webView.webViewClient = TeggWebViewClient(webView.webViewClient, activity)
+        val own = webView.webViewClient
+        pages = own
+        webView.webViewClient = TeggWebViewClient(own, activity)
         watchInsets()
         watchBack()
         watchConfiguration()
@@ -458,5 +487,121 @@ class TeggStoragePlugin(private val activity: Activity) : Plugin(activity) {
     @PermissionCallback
     fun notificationsAnswered(invoke: Invoke) {
         invoke.resolve(JSObject())
+    }
+
+    // ------------------------------------------------------------ android-export §3 (D-3602)
+
+    private fun failed(invoke: Invoke, what: String, e: Exception) =
+        invoke.reject("$what: ${e.javaClass.simpleName}", if (e is ActivityNotFoundException) "NoHandler" else "Io")
+
+    @Command
+    fun exportShare(invoke: Invoke) {
+        val args = invoke.parseArgs(ExportArgs::class.java)
+        activity.runOnUiThread {
+            try {
+                activity.startActivity(NoteExport.shareIntent(activity, args.path, args.mime))
+                invoke.resolve(JSObject())
+            } catch (e: Exception) {
+                failed(invoke, "share", e)
+            }
+        }
+    }
+
+    /** Android's file window; answered by `exportPicked`. */
+    @Command
+    fun exportPick(invoke: Invoke) {
+        val args = invoke.parseArgs(ExportArgs::class.java)
+        activity.runOnUiThread {
+            try {
+                pickedSince = System.currentTimeMillis()
+                startActivityForResult(invoke, NoteExport.pickIntent(args.name, args.mime), "exportPicked")
+            } catch (e: Exception) {
+                failed(invoke, "file window", e)
+            }
+        }
+    }
+
+    @ActivityCallback
+    fun exportPicked(invoke: Invoke, result: ActivityResult) {
+        val uri = result.data?.data
+        if (result.resultCode != Activity.RESULT_OK || uri == null) {
+            invoke.resolve(JSObject().apply { put("cancelled", true) })
+            return
+        }
+        val name = invoke.parseArgs(ExportArgs::class.java).name
+        // A cloud app may take its time to answer.
+        thread {
+            try {
+                val p = NoteExport.picked(activity, uri, name, pickedSince)
+                val ret = JSObject()
+                ret.put("uri", p.uri.toString())
+                ret.put("name", p.name)
+                ret.put("paths", JSArray(p.paths))
+                ret.put("made", p.made)
+                invoke.resolve(ret)
+            } catch (e: Exception) {
+                failed(invoke, "chosen place", e)
+            }
+        }
+    }
+
+    @Command
+    fun exportCopy(invoke: Invoke) {
+        val args = invoke.parseArgs(ExportArgs::class.java)
+        thread {
+            try {
+                NoteExport.copy(activity, File(args.path), Uri.parse(args.uri), args.made)
+                invoke.resolve(JSObject())
+            } catch (e: Exception) {
+                failed(invoke, "copy", e)
+            }
+        }
+    }
+
+    @Command
+    fun exportDrop(invoke: Invoke) {
+        val args = invoke.parseArgs(ExportArgs::class.java)
+        thread {
+            try {
+                NoteExport.drop(activity, Uri.parse(args.uri))
+                invoke.resolve(JSObject())
+            } catch (e: Exception) {
+                failed(invoke, "drop", e)
+            }
+        }
+    }
+
+    @Command
+    fun exportOpen(invoke: Invoke) {
+        val args = invoke.parseArgs(ExportArgs::class.java)
+        activity.runOnUiThread {
+            try {
+                activity.startActivity(NoteExport.openIntent(args.uri, args.mime))
+                invoke.resolve(JSObject())
+            } catch (e: Exception) {
+                failed(invoke, "open", e)
+            }
+        }
+    }
+
+    @Command
+    fun exportPdf(invoke: Invoke) {
+        val args = invoke.parseArgs(ExportPdfArgs::class.java)
+        activity.runOnUiThread {
+            val w = webView
+            val client = pages
+            val at = w?.url?.let { Uri.parse(it) }
+            if (w == null || client == null || at == null) {
+                invoke.reject("no WebView", "Io")
+                return@runOnUiThread
+            }
+            try {
+                PdfPage(activity, "${at.scheme}://${at.authority}/export.html", { client.shouldInterceptRequest(w, it) }, args.input, args.title, args.letter, File(args.to)) { error ->
+                    if (error == null) invoke.resolve(JSObject()) else invoke.reject(error, if (error == "Timeout") "Timeout" else "Io")
+                }.start()
+            } catch (e: Exception) {
+                failed(invoke, "pdf", e)
+            }
+        }
     }
 }
