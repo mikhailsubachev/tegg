@@ -114,6 +114,8 @@ export async function pickerName(): Promise<string> {
 const deviceNames = () => ['Internal storage', sh('settings get global device_name', false).trim(), sh('getprop ro.product.model', false).trim()];
 /** Goes to a folder in the file window: `Documents/…` through the phone's storage, `Download/…` through the root Downloads. */
 export async function goTo(folder: string): Promise<void> {
+  // The root Downloads hides a file `adb shell` wrote until Android has indexed it, as it does an app's file by itself.
+  sh(`content call --uri content://media --method scan_file --arg ${quote(folder)}`);
   const rel = folder.replace(/^\/storage\/emulated\/0\//, '').normalize('NFC').split('/');
   await tapNode('the file window\'s button for its drawer', (n) => n.desc === 'Show roots');
   const roots = rel[0] === 'Download' ? ['Downloads'] : deviceNames();

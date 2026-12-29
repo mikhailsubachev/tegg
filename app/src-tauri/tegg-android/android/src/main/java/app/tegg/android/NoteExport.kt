@@ -252,7 +252,7 @@ class PdfPage(
             file = out
             val attributes = PrintAttributes.Builder()
                 .setMediaSize(if (letter) PrintAttributes.MediaSize.NA_LETTER else PrintAttributes.MediaSize.ISO_A4)
-                .setResolution(PrintAttributes.Resolution("tegg", "tegg", 300, 300))
+                .setResolution(PrintAttributes.Resolution("tegg", "tegg", DPI, DPI))
                 .setMinMargins(PrintAttributes.Margins(MARGIN, MARGIN, MARGIN, MARGIN))
                 .setColorMode(PrintAttributes.COLOR_MODE_COLOR)
                 .build()
@@ -281,6 +281,10 @@ class PdfPage(
     private companion object {
         const val READY_MS = 30_000L
         const val PRINT_MS = 60_000L
+
+        /** A PDF's own unit. The WebView turns the margins into dots of this resolution and then reads them as points, so
+         *  at 300 they were four times too wide (FR-EXP-02 AC-18). Text and images don't depend on it. */
+        const val DPI = 72
 
         /** 20 mm is 787 mils; a little less, as the page breaks count on the whole text area (v1-export §6.3) and the
          *  WebView rounds the paper to whole dots. */
