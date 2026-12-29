@@ -2735,10 +2735,10 @@ Other parts of the same slice: review from Wall cards (D-3459) is inbox.md FR-IN
   1. An image embedded in Apartmán (`![dům](../_attachments/dům.png)`, twice) is once in `Apartmán`; so are an image embedded as `![[mapa.png]]` and a PDF embedded there. An image that Cesta links to by its object (`[[Images/mapa]]`) is in `Cesta` too.
   2. An image whose own body links to Cesta is in `Cesta`; one that also is embedded in Cesta is there once.
   3. An image used only by a Task, by a template or by nothing is in `No Projekt`.
-  4. Removing the embed from Apartmán and adding it to Zahrada moves the image to a new lane `Zahrada`.
+  4. Removing the embed from Apartmán and adding it to Zahrada moves the image to a new lane `Zahrada`, in an open view too (within 2 s).
   5. Items of other types are grouped by their own links only: grouped by Linked: Zpráva, a Projekt that a Zpráva links to is in `No Zpráva`.
 
-  *(L4; L1 for the twin, steps 1–3)* Tests: `bug_v0233_fr_qry_05_ac86_images_and_pdfs_by_the_notes_that_use_them`, `bug_v0233_fr_qry_05_ac86_other_types_group_by_their_own_links_only`
+  *(L4; L5 for steps 1, 3 and 4; L1 for the twin's lanes)* Tests: `bug_v0233_fr_qry_05_ac86_images_and_pdfs_by_the_notes_that_use_them`, `bug_v0233_fr_qry_05_ac86_images_by_the_notes_that_use_them_live`, `bug_v0233_fr_qry_05_ac86_other_types_group_by_their_own_links_only`
 
 ### NFR-PERF-07 Grouped by a linked type (part eight)
 

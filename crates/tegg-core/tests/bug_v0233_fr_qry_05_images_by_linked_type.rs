@@ -56,6 +56,7 @@ fn vault(sb: &Sandbox) -> PathBuf {
     append(&root, "_templates/Projekt/Projekt.md", "![[šablonová.png]]");
     write(&root, ".tegg/queries/Média.yml", "title: Média\ntypes: [image, pdf]\nsort: [{ by: title, order: asc }]\ngroup_by: { linked: projekt }\nview: list\n");
     write(&root, ".tegg/queries/Projekty.yml", "title: Projekty\ntypes: [projekt]\nsort: [{ by: title, order: asc }]\ngroup_by: { linked: zpráva }\nview: list\n");
+    write(&root, ".tegg/queries/Vše.yml", "title: Vše\nsort: [{ by: title, order: asc }]\ngroup_by: { linked: projekt }\nview: list\n");
     root
 }
 fn open(root: &Path, sb: &Sandbox) -> Core {
@@ -88,6 +89,13 @@ fn bug_v0233_fr_qry_05_ac86_images_and_pdfs_by_the_notes_that_use_them() {
         ]),
         "each image and PDF is once in the lane of every project that uses it or that it links to; one used only by a task or a template is in No Projekt"
     );
+
+    // All types: images by the notes that use them, the others by their own links only.
+    let all = lanes(&core, "Vše");
+    let lane = |id: &str| all.iter().find(|(l, _)| l == id).map(|(_, t)| t.clone()).unwrap_or_default();
+    let apartman = lane("linked:Projekty/Apartmán.md");
+    assert!(["dům", "smlouva", "Porada", "Čajovna"].iter().all(|t| apartman.contains(&t.to_string())), "Apartmán: media and notes: {apartman:?}");
+    assert!(lane("none").contains(&"Apartmán".to_string()), "Apartmán, which Čajovna links to, is in No Projekt");
 
     // Live: the embed is removed from Apartmán, and added to Zahrada, which had no lane.
     let a = std::fs::read_to_string(root.join("Projekty/Apartmán.md")).expect("read");

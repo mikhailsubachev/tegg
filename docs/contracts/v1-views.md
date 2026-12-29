@@ -3827,13 +3827,13 @@ A linked lane: `id` `linked:<NFC path of the lane object>` (fold ids, R277 Folds
 
 ### 62.4 The run: `group_linked` (R277; D-3453, D-3454, D-3472, D-3473)
 
-`fn group_linked(hits, def, ctx, resolve) -> Option<Grouping>`, run instead of `group_rows` when the effective grouping is linked, in every display:
+`fn group_linked(hits, def, ctx, files) -> Option<Grouping>`, run instead of `group_rows` when the effective grouping is linked, in every display:
 
 - An item's lane objects are the targets in `QueryObject.links` (the set the `links_to` filter reads, `matches` §1.6; body links, embeds, relation values and links in property text, never tags), each counted once, kept when: the target is an indexed object outside `_templates/` and `.trash/`, it isn't the item itself, and its matched type key (D-239) is the grouping's key. Unresolved links (a day without a Daily Note file included, D-3472) make no lane.
 - An item of type `image` or `pdf` also takes, by the same rules, every object of the grouping's type whose `QueryObject.links` holds the item, or whose `QueryObject.other_links` (the links that resolve to no note, as written) name the item's `file:` by the file rules of ms6-trash-media §3.2, so the lanes match the item's backlinks (D-3604, proposed; FR-QRY-05 AC-86). The vault's file list is read only for a linked grouping whose types can hold images or PDFs. The twin reads those from `LinkedObject.links`.
 - One lane per kept target, ordered by the title with `collator(env.locale)` (D-122), ties by NFC path bytes (D-3473); items with no kept target go to `none`, last, present only when it has cards. `lane_order` is not applied and is kept in the file (D-3473). Cards in `rows` order (the effective sort, then title, then path).
 - No lane is hidden by filters (no `excluded`); the done lane rule is part four's "other groupings" one (D-2188); no grouping key is hidden on cards.
-- Live and rebuilt (FR-QRY-05 AC-74): no new event; part one's `query:stale` re-run applies to any `.md` change, because a lane depends on other objects' titles, types and paths.
+- Live and rebuilt (FR-QRY-05 AC-74): no new event; part one's `query:stale` re-run applies also to a change of an object of the grouping's type (v1-queries §2.3 (b)), because a lane depends on other objects' titles, types, paths and, for images and PDFs, links.
 
 ### 62.5 Review filters (D-3460, D-3467; FR-QRY-02 AC-10)
 
