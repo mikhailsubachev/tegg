@@ -3382,6 +3382,7 @@ fn row_of(o: &QueryObject, def: &QueryDef, ctx: &Ctx, group_key: Option<&str>) -
 
 /// `group_broken`: the effective `group_by` was present but couldn't be read (a broken key in the file the usage didn't
 /// replace): the usage still counts as grouped for the done lane.
+#[allow(clippy::too_many_arguments)]
 fn evaluate(objs: &[QueryObject], resolve: &dyn Fn(&str) -> Option<String>, defs: &Defs, def: &QueryDef, host: Option<&str>, env: &QueryEnv, group_broken: bool, files: Option<&FileCache>) -> Evaluated {
     let mut broken: Vec<Broken> = Vec::new();
     let chosen: Vec<String> = def.types.iter().map(|t| nfc(t)).collect();
