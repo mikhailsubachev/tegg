@@ -93,6 +93,8 @@ pub struct QueryObject<'a> {
     /// Slice Q2 (v1-views §1.6): each frontmatter link (attribute key, target as written, the note it resolves to), in
     /// file order, unresolved ones included.
     pub attr_links: Vec<(&'a str, &'a str, Option<&'a str>)>,
+    /// D-3604: the links that resolve to no note, as written: links and embeds of files (`photo.png`) are among them.
+    pub other_links: Vec<&'a str>,
 }
 
 /// Slice PIN (v1-pinned §1.3): `Index::pin_lookup`'s answer.
@@ -1762,6 +1764,7 @@ impl Index {
                             Some((attr, t.as_str(), to))
                         })
                         .collect();
+                    let other_links = m.s.links.iter().enumerate().filter(|(i, _)| matches!(res.and_then(|r| r.get(*i)), Some(Resolved::Unresolved))).map(|(_, t)| t.as_str()).collect();
                     QueryObject {
                         path: &m.path,
                         id: m.s.id.as_deref(),
@@ -1773,6 +1776,7 @@ impl Index {
                         links,
                         tag_spellings: &m.s.tag_spellings,
                         attr_links,
+                        other_links,
                     }
                 })
                 .collect();

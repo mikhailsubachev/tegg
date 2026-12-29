@@ -4,7 +4,7 @@ See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §
 
 **Status: approved** (owner, 2026-12-22: "Accept all"): AP-2754…AP-2764 (in the plan) → D-3511…D-3521, in order; CP-1…CP-3 (contract §8) → D-3522…D-3524.
 
-**Out of scope.** Several notes, a query result, linked notes to depth N, the whole vault (FR-EXP-06), HTML, DOCX, export on the phone (AP-2764; board `MobileExport`), page breaks before H1 (AP-2763).
+**Out of scope.** Several notes, a query result, linked notes to depth N, the whole vault (FR-EXP-06), HTML, DOCX, page breaks before H1 (AP-2763).
 
 **Risk tiers.** T1 (data loss): FR-EXP-01 AC-5, FR-EXP-02 AC-9, AC-10. T2 (silently wrong or missing content, or private text exported): FR-EXP-01 AC-3, FR-EXP-02 AC-2…AC-5, AC-8, AC-13, FR-EXP-03 AC-1…AC-6, FR-EXP-04 AC-1, AC-2. The rest is T3.
 
@@ -48,7 +48,7 @@ See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §
 - **AC-3** **The newest text (T2).** Text typed less than 100 ms before `Export…` is saved first and is in the export. If that save fails or meets an external change, nothing is exported and the note's own message shows. *(L5, L6)*
 - **AC-4** **Saving.** The save dialog suggests the note's file name with `.md`, `.zip`, `.txt` or `.pdf`, diacritics kept. Cancelling it writes nothing and returns to the dialog with its choices. After a save, `Exported to {name}` shows with `Show in Finder`, which selects that file. *(L5, L6)*
 - **AC-5** **The vault doesn't change (T1).** After exporting each fixture note in each format, every vault file has the same bytes and modification time, and no file was added, with success, cancel and failure alike. *(L4, L6)*
-- **AC-6** **Not on the phone.** The phone layout shows no `Export…`. *(L5p)*
+- **AC-6** ~~**Not on the phone.** The phone layout shows no `Export…`.~~ Replaced by part two (D-3602). The Mac's own export commands stay the Mac's. *(L4)*
 - **AC-7** **Strings and themes.** Every text of EX2 comes from the catalog, and the dialog is legible in light and dark. *(L5)*
 
 ### FR-EXP-02 Formats: Markdown, plain text, PDF
@@ -102,3 +102,32 @@ See [README](README.md) for conventions. Requirements **FR-EXP-01…05** (BRD §
 - **AC-4** **Wide content fits.** Images and tables are never wider than the text area, and long code lines wrap. *(L5, L6)*
 - **AC-5** **No controls.** No button, menu, drag handle, `Show more` or cursor is in the PDF. *(L5)*
 - **AC-6** [manual] **It looks right.** The owner reads the PDFs of `Plán zahrady` and `Dlouhá` in Preview and approves their look. *(Approved 2026-12-23: "Looks good".)*
+
+---
+
+# Part two: export on the phone (slice EX-P)
+
+Board `MobileExport` (and `MobileExportDark`), X1–X4; decisions D-3521, D-3602, D-3603; contract `docs/contracts/android-export.md`. **Status:** from the owner's request of 2026-12-28 and the board approved with D-3521; the choices of D-3603 are for the owner's OK. What a file holds is part one's FR-EXP-02…FR-EXP-05, for both.
+
+**Risk tiers.** T1: FR-EXP-01 AC-12, AC-13, FR-EXP-02 AC-15. T2: FR-EXP-01 AC-10, FR-EXP-02 AC-14, AC-16. The rest is T3.
+
+**Strings.** Part one's EX2, and `Share…` · `Save…` · `Open` · `No app on this phone opens this file.` · `The file couldn't be opened.` · `The note couldn't be exported, and the file it was to replace couldn't be restored. Tegg kept a copy of that file.`
+
+### FR-EXP-01 Export a single note, on the phone
+
+- **AC-8** **Where it is.** On `note/Pages/Plán zahrady.md`, `More actions` has `Export…` directly before `Move to trash`. It is also there for an Image and a PDF object, for a day that has a file, and for a read-only note. On a draft and a day without a file it is disabled, with `Nothing to export yet.` *(L5p)*
+- **AC-9** **The sheet.** `Export…` opens the sheet `Export note` with the formats `Markdown`, `Plain text`, `PDF` and their descriptions, Markdown chosen, `Include properties` on, and the buttons `Share…` and `Save…`. `Page size` (`A4` chosen, `Letter`) shows only for PDF. Choosing plain text or PDF turns `Include properties` off, unless the user has changed it in this sheet. `Close`, a tap outside and Back close it, export nothing and give the focus back to `More actions`. Every control is at least 48 px high, and the sheet fits 360 × 800 and 915 × 412. *(L5p)*
+- **AC-10** **The newest text (T2).** Text typed less than 100 ms before is saved first and is in the export. If that save fails or meets an external change, nothing is exported, the sheet closes and the note's own message shows. *(L5p)*
+- **AC-11** **Share.** `Share…` makes the file and opens Android's share sheet with it: its name (`Plán zahrady.zip`, `Plán zahrady.txt`, `Plán zahrady.pdf`, `Jen text.md`), its media type, and read access to that one file. Tegg isn't among the targets. The sheet closes; no `Exported to…` shows. *(L5p, LA)*
+- **AC-12** **Save (T1).** `Save…` opens Android's file window with the same name filled in. After a save, `Exported to {name}` shows above the bottom bar, with the name the file got, and `Open`, which shows it in the phone's own viewer; without such an app, `No app on this phone opens this file.` Cancelling writes nothing and returns to the sheet with its choices. *(L5p, LA)*
+- **AC-13** **The vault doesn't change (T1).** After exporting `Plán zahrady` in each format, by both buttons, with success, cancel and failure, every vault file has the same bytes and none was added. *(L5p, LA)*
+- **AC-14** **Strings and themes.** Every text comes from the catalog, and the sheet and its messages are legible in light and dark. *(L5p)*
+
+### FR-EXP-02 Formats, on the phone
+
+- **AC-14** **The same content (T2).** For each fixture note, Markdown, plain text and the document given to the PDF are the same as the Mac's, with the same choices. *(L5p)*
+- **AC-15** **Not into the vault (T1).** A place in the vault, also through another spelling of its path, is refused with `Choose a folder outside the vault.` and `Choose again…` in the sheet. The empty file Android made there is removed; a file that was there before keeps its bytes. *(L4 for the decision, L5p, LA)*
+- **AC-16** **Files only on Google Drive (T2).** In a synced vault, an image that isn't downloaded is written by its name, as a missing file is (AC-11), and the message counts it, after `Share…` too. The export doesn't fail and downloads nothing. *(L1, L5p)*
+- **AC-17** **A failed export (T1).** When the file can't be made or copied, `The note couldn't be exported.` shows, and stays until it is dismissed. A new file at the chosen place is removed, a replaced one has its old bytes. If they can't be put back, Tegg keeps them, says so and offers them with `Share…` (D-3603 f). It shows also when the sheet was closed while the file was being copied. *(L5p; the copy: LA)*
+- **AC-18** **A PDF on the phone.** `Plán zahrady.pdf` opens, holds every visible text of the note in order, Czech letters included, and its two images; its pages are A4 or Letter within 1 pt with margins of 20 mm ± 0.5 mm, always light, and no page is empty. No print dialog appears, and the app can be used meanwhile. *(LA)*
+- **AC-19** **Made files don't pile up.** The files made for sharing are in the app's private cache; those older than a day are removed at the next export. *(L4)*

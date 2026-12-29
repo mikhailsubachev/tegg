@@ -54,7 +54,7 @@ test('fr_edt_10_ac10_note_is_the_read_view_on_the_phone', async ({ page, browser
   assert.deepEqual(await blocks(art), want, 'Bloky\'s body has the desktop read view\'s text and block structure');
   const menu = await openMore(page);
   // Slice AND-6 (FR-EDT-10 AC-10 as changed, D-3043): no Properties item (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner).
-  assert.deepEqual((await menu.getByRole('menuitem').allInnerTexts()).map(flat).filter((t) => t !== 'Pin' && t !== 'Unpin'), ['Show Markdown source'], 'More actions lists exactly Show Markdown source (and Pin)');
+  assert.deepEqual((await menu.getByRole('menuitem').allInnerTexts()).map(flat).filter((t) => t !== 'Pin' && t !== 'Unpin'), ['Show Markdown source', 'Export…'], 'More actions lists exactly Show Markdown source and Export… (D-3602; and Pin)');
   await menu.getByRole('menuitem', { name: 'Show Markdown source' }).click();
   const src = await must(page.getByRole('region', { name: 'Markdown source' }), 'the source view');
   assert.equal((await src.innerText()).replace(/\s+$/, ''), before.files['Pages/Bloky.md'].replace(/\s+$/, ''), 'the source view shows the file\'s bytes');

@@ -494,7 +494,7 @@ automatic retry.
 A shown result list (block, query page, open editor) calls `query_run` again, debounced 300 ms and coalesced, when:
 (a) `vault:changed` has its query file's path (by `name_key` of the stem), any `.tegg/queries/` path while it is
 `missing` / `trashed` / `unreadable`, any `.trash/.tegg/queries/` path while `trashed` or `missing`, or a
-`.tegg/types/` path; (b) `query:stale` has a type of the query's `types`, or the query has no types, or a path in
+`.tegg/types/` path; (b) `query:stale` has a type of the query's `types` or the type of its linked grouping (v1-views §62.4), or the query has no types, or a path in
 `targets`, in its rows or equal to the host; (c) the local date changes (checked every 30 s, D-327) and `usesRelative`.
 A block on a note being typed in waits for that note's autosave (never re-runs while typing; FR-QRY-09 AC-5). An answer
 equal to the drawn one redraws nothing.

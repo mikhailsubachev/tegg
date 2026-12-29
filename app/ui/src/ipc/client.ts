@@ -235,6 +235,12 @@ export const ipc = {
   exportWrite: (id: number, note: string, text: string, files: { path: string; name: string }[]) => invoke<void>('export_write', { id, note, text, files }),
   exportPdf: (id: number, doc: ExportDoc, properties: boolean, page: 'a4' | 'letter') => invoke<void>('export_pdf', { id, doc, properties, page }),
   exportReveal: (id: number) => invoke<void>('export_reveal', { id }),
+  // Slice EX-P (android-export §1), the phone only: `id` is the file made for this export.
+  phoneExportMake: (name: string, format: 'md' | 'zip' | 'txt', note: string, text: string, files: { path: string; name: string }[]) => invoke<{ id: number }>('phone_export_make', { name, format, note, text, files }),
+  phoneExportPdf: (name: string, doc: ExportDoc, properties: boolean, page: 'a4' | 'letter') => invoke<{ id: number }>('phone_export_pdf', { name, doc, properties, page }),
+  phoneExportShare: (id: number) => invoke<void>('phone_export_share', { id }),
+  phoneExportSave: (id: number) => invoke<{ name: string } | { kept: number } | null>('phone_export_save', { id }),
+  phoneExportOpen: (id: number) => invoke<void>('phone_export_open', { id }),
   // Slice I2 (v1-import-window §2.1): the Import window's session. Only `import_start` writes.
   importPickSource: (kind: 'zip' | 'folder') => invoke<string | null>('import_pick_source', { kind }),
   importScan: (path: string) => invoke<ScanInfo>('import_scan', { path }),

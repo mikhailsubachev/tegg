@@ -72,6 +72,7 @@ import { TrashPage } from './trash/TrashPage';
 import { TrashMessages } from './trash/toast';
 import { ExportDialog } from './export/ExportDialog';
 import { ExportMessages } from './export/ExportMessages';
+import { ExportSheet } from './phone/ExportSheet';
 import { exportRequest, exportRunning } from './export/run';
 import { moveToTrash, trashRequest } from './trash/moveToTrash';
 import { TypeMenu } from './shell/TypeMenu';
@@ -324,6 +325,8 @@ export function App() {
   const sync = useSyncState();
   // Slice AND-2 (android-phone §8): the phone's `More actions` menu and the notice.
   const [phoneMore, setPhoneMore] = useState<HTMLElement | null>(null);
+  /** Slice EX-P: the export sheet is open; the control that gets the focus back. */
+  const [phoneExport, setPhoneExport] = useState<HTMLElement | null>(null);
   const [phoneNotice, setPhoneNotice] = useState<string | null>(null);
   const mapFull = useSyncExternalStore(subscribeMapFullScreen, mapFullScreen);
   const phone = isPhone();
@@ -1133,6 +1136,7 @@ export function App() {
     exportNote: () => {
       const open = live.current.dialog;
       if ((open && open !== 'palette') || exportWhy()) return;
+      if (isPhone()) { setPhoneExport(document.querySelector<HTMLElement>('.phone-more') ?? document.body); return; }
       const sel = window.getSelection();
       const r = sel?.rangeCount ? sel.getRangeAt(0) : null;
       const from = open === 'palette' ? pendingReturn.current : document.activeElement as HTMLElement | null;
@@ -2129,6 +2133,10 @@ export function App() {
                         ? { kind: 'item', key: 'unpin', command: 'sidebar.unpin', content: <span className="menu-title">{t('pinned.unpin')}</span>, disabled: !!ps.disabled, description: ps.disabled ?? undefined, onChoose: () => { setPhoneMore(null); actions.unpinCurrent?.(); } }
                         : { kind: 'item', key: 'pin', command: 'sidebar.pin', content: <span className="menu-title">{t('phone.pin')}</span>, disabled: !!ps.disabled, description: ps.disabled ?? undefined, onChoose: () => { setPhoneMore(null); actions.pinCurrent?.(); } });
                     }
+                    // Slice EX-P (D-3602): also for a note that can't be edited.
+                    const noExport = exportWhy();
+                    out.push({ kind: 'item', key: 'export', command: 'note.export', content: <span className="menu-title">{t('cmd.exportNote')}</span>, disabled: !!noExport, description: noExport ?? undefined,
+                      onChoose: () => { setPhoneMore(null); actions.exportNote?.(); } });
                     if (!ro) {
                       const why = noteApi.current?.trashBlocked() ?? null;
                       out.push({ kind: 'item', key: 'trash', command: 'object.trash', content: <span className="menu-title">{t('cmd.trash')}</span>, disabled: !!why, description: why ?? undefined, onChoose: () => { setPhoneMore(null); void trashHere(); } });
@@ -2141,6 +2149,8 @@ export function App() {
               {calendar && <Calendar selected={calendar.selected} anchor={calendar.anchor} onChoose={calendar.onChoose}
                 onClose={() => { const a = calendar.anchor; setCalendar(null); if (a?.isConnected) a.focus(); }} />}
               <TrashMessages phone />
+              <ExportMessages phone />
+              {phoneExport && <ExportSheet opener={phoneExport} save={async () => await noteApi.current?.exportSource() ?? null} onClose={() => setPhoneExport(null)} />}
               {/* Slice AND-3 (android-edit §2.4 row 4): a view's refused task write shows the query alert (FR-SYN-03 AC-42). */}
               <QueryNotices />
               <PinsAlert menuShown={onMenuPage} />

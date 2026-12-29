@@ -121,6 +121,11 @@
     "allow-share-current",
     "allow-share-draft-set",
     "allow-share-discard",
-    "allow-share-done"
+    "allow-share-done",
+    "allow-phone-export-make",
+    "allow-phone-export-pdf",
+    "allow-phone-export-share",
+    "allow-phone-export-save",
+    "allow-phone-export-open"
   ]
 }

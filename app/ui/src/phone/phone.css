@@ -2041,3 +2041,50 @@ html[data-layout="phone"] .chip-task-box { display: inline-flex; align-items: ce
   .share-foot { padding-top: 4px; padding-bottom: 4px; }
   .share-text { margin: 0; }
 }
+
+/* ---------------------------------------------------------------- the export sheet (android-export §4, board MobileExport) */
+html[data-layout="phone"] .phone-export-format {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  height: auto;
+  min-height: 60px;
+  padding: 6px 36px 6px 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+html[data-layout="phone"] .phone-export-name { font-size: 16px; }
+html[data-layout="phone"] .phone-export-format[aria-checked="true"] .phone-export-name { font-weight: 600; }
+html[data-layout="phone"] .phone-export-hint { font-size: 13px; color: var(--muted); }
+html[data-layout="phone"] .phone-export-format svg { position: absolute; right: 0; top: 50%; margin-top: -10px; color: var(--link); }
+html[data-layout="phone"] .phone-export-properties { margin-top: 8px; height: auto; padding: 0; border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; font: inherit; font-size: 16px; }
+html[data-layout="phone"] .phone-export-page { display: flex; align-items: center; justify-content: space-between; min-height: 56px; font-size: 16px; }
+html[data-layout="phone"] .phone-export-sizes { display: inline-flex; border-radius: 12px; background: var(--hover); }
+html[data-layout="phone"] .phone-export-sizes button {
+  min-width: 56px;
+  height: 48px;
+  padding: 4px 12px;
+  border: 4px solid transparent;
+  border-radius: 12px;
+  background: transparent;
+  background-clip: padding-box;
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+html[data-layout="phone"] .phone-export-sizes button[aria-checked="true"] { background-color: var(--bg); font-weight: 600; }
+html[data-layout="phone"] .phone-export-running { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+html[data-layout="phone"] .phone-export-refused { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 14px; }
+html[data-layout="phone"] .phone-export-buttons { display: flex; gap: 8px; margin-top: 12px; }
+html[data-layout="phone"] .phone-export-buttons button { flex: 1; min-height: 48px; border-radius: 24px; font-size: 16px; font-weight: 600; }
+html[data-layout="phone"] .phone-export-buttons .primary:not(:disabled) { background: var(--text); border-color: var(--text); color: var(--bg); }
+html[data-layout="phone"] .phone-export-message { display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 16px; }
+html[data-layout="phone"] .phone-export-message > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+html[data-layout="phone"] .phone-export-message button { flex: none; min-height: 48px; padding: 0 8px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; }

@@ -1391,7 +1391,7 @@ function linkedGrouping(def: QueryDefDto, rows: Obj[], ctx: Ctx, broken: BrokenD
   if (!linkedTypeOk(key, ctx.types)) { broken.push({ reason: 'badValue', at: null, key: 'group_by', type: null }); return null; }
   const ty = ctx.types.find((x) => nfc(x.key) === key)!;
   const coll = new Intl.Collator(ctx.env.locale, { sensitivity: 'base', numeric: true });
-  const objects = ctx.objs.map((o) => ({ path: o.path, title: o.title, type: o.type }));
+  const objects = ctx.objs.map((o) => ({ path: o.path, title: o.title, type: o.type, links: ctx.outLinks.get(o.path) ?? [] }));
   const lanes = linkedLanes(rows.map((o) => ({ path: o.path, links: ctx.outLinks.get(o.path) ?? [] })), key, objects, coll) as LaneDto[];
   return { key, kind: 'linked', multiple: true, name: nfc(String(ty.name || key)), dateTime: false, lanes };
 }
