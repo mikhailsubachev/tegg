@@ -2613,7 +2613,7 @@ Decisions this part carries out:
 
 Other parts of the same slice: review from Wall cards (D-3459) is inbox.md FR-INB-02 AC-22…AC-27; `review is unreviewed` (D-3460) is queries.md FR-QRY-02 AC-10; review on Quick Notes and Daily Notes (D-3462…D-3465) is types.md FR-TYP-12 AC-12…AC-18, inbox.md FR-INB-01 AC-17…AC-22, daily-notes.md FR-DLY-05 AC-6…AC-8 and capture.md FR-CAP-04 AC-10, AC-11.
 
-**Out of scope:** grouping by objects that link *to* the item (backlinks) or by any linked object (D-3453); drops, `+` and new objects in a linked lane (D-3455); nested grouping (D-2683); the Inbox page as a query (plan step 4).
+**Out of scope:** grouping by objects that link *to* the item (backlinks; except for Image and PDF items, D-3604) or by any linked object (D-3453); drops, `+` and new objects in a linked lane (D-3455); nested grouping (D-2683); the Inbox page as a query (plan step 4).
 
 **Risk tiers.** **T1**: a Group menu choice that writes more than the item's `group_by` line; a `group_by: { linked: … }` line that a broken read, an older build or another edit rewrites or drops. **T2**: an item in the wrong lane or missing from one (links in relation values, in property text, embeds, multi-value relations, NFD links, aliases), a lane that shouldn't exist (unresolved, trashed, template, self links), a missing lane, the wrong lane order (collation).
 
@@ -2638,6 +2638,7 @@ Other parts of the same slice: review from Wall cards (D-3459) is inbox.md FR-IN
 | --- | --- |
 | Which links | The links the `links_to` filter counts (R139, FR-LNK-01): body links, embeds, relation values and links inside property text, whatever property or text holds them; never tags. A link counts once per item however often it occurs. A link resolves by file or `id` (FR-LNK-14), compared in NFC (FR-FMT-12). |
 | Lanes | One lane per object of the picked type that at least one result item links to. Objects of the type that no result links to have no lane. |
+| Images and PDFs (D-3604, proposed) | An Image or PDF item is also in the lane of each object of the picked type that embeds it or links to it, once per lane; the `No lane` rules below apply to those objects too. |
 | No lane | A link that resolves to nothing; a link to an object in `.trash/` or `_templates/`; an item's link to itself; a link to an object of another type. A link to a day with no Daily Note file: D-3472. |
 | An item in lanes | In every lane it links to; with none, in `No <Type>` (the type's singular name, `No Projekt`). |
 | Lane order | By the lane object's title, D-122 collation; equal titles by NFC path (D-3473). `No <Type>` last, shown only when it has items. `lane_order` is ignored and kept in the file (D-3473). |
@@ -2730,6 +2731,14 @@ Other parts of the same slice: review from Wall cards (D-3459) is inbox.md FR-IN
 - **AC-83** **Query blocks and the phone (R279; D-3461).** A grouped query block in a note and the phone's grouped List and Wall in rows (412 px) draw R279's strip, chevron, title and chip, with the title size D-3475 gives for narrow places; on the phone a tap on the chevron folds (kept per usage on this phone, android-phone.md FR-QRY-05 AC-49) and a tap on a linked title opens it. *(L5; L5p)* Test: `fr_qry_05_ac83_group_headers_in_blocks_and_on_the_phone`
 - **AC-84** **Strings (NFR-OTH-02).** `Linked object`, `Linked: {type}`, `Group by Linked: {type}`, `No {type}`, the submenu's filter placeholder and `{count} items` (plural forms) come from the catalog (pseudo-locale check); type names are user content. *(L1)* Test: `fr_qry_05_ac84_linked_grouping_strings`
 - **AC-85** **A type rename (R278; D-221, D-3457; T1).** Renaming Projekt's name to `Zakázka` in Type settings writes only `projekt.yml`; `Podle projektu.yml`, `Zprávy a úkoly.yml` and `zpráva.yml` keep their bytes, mtime and inode; the views' buttons read `Linked: Zakázka` and the last lane `No Zakázka`. *(L4 for the writes; L5)* Test: `fr_qry_05_ac85_type_rename_keeps_linked_group_by`
+- **AC-86** **Images and PDFs by the notes that use them (R277; D-3604, proposed).** A query of `types: [image, pdf]` grouped by Linked: Projekt:
+  1. An image embedded in Apartmán (`![dům](../_attachments/dům.png)`, twice) is once in `Apartmán`; so are an image embedded as `![[mapa.png]]` and a PDF embedded there. An image that Cesta links to by its object (`[[Images/mapa]]`) is in `Cesta` too.
+  2. An image whose own body links to Cesta is in `Cesta`; one that also is embedded in Cesta is there once.
+  3. An image used only by a Task, by a template or by nothing is in `No Projekt`.
+  4. Removing the embed from Apartmán and adding it to Zahrada moves the image to a new lane `Zahrada`.
+  5. Items of other types are grouped by their own links only: grouped by Linked: Zpráva, a Projekt that a Zpráva links to is in `No Zpráva`.
+
+  *(L4; L1 for the twin, steps 1–3)* Tests: `bug_v0233_fr_qry_05_ac86_images_and_pdfs_by_the_notes_that_use_them`, `bug_v0233_fr_qry_05_ac86_other_types_group_by_their_own_links_only`
 
 ### NFR-PERF-07 Grouped by a linked type (part eight)
 
@@ -2743,5 +2752,5 @@ Other parts of the same slice: review from Wall cards (D-3459) is inbox.md FR-IN
 
 | Requirement | Criteria | Decisions and open points |
 | --- | --- | --- |
-| FR-QRY-05 | AC-63…AC-85 (23, one manual) | D-3453…D-3458, D-3461, D-3466; D-3469…D-3476 |
+| FR-QRY-05 | AC-63…AC-86 (24, one manual) | D-3453…D-3458, D-3461, D-3466; D-3469…D-3476; D-3604 |
 | NFR-PERF-07 | AC-10 (1) | D-3458 |
