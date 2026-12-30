@@ -76,7 +76,7 @@ These criteria are marked **(T1)** or **(T2)**. The rest is T3/T4.
 | Part | On the phone in AND-3 |
 | --- | --- |
 | Body | `@tegg/editor`: `textbox` `Note body` (`contenteditable="true"`, `aria-multiline="true"`), the desktop's blocks and inline types. Read-only inside the editor, as on the desktop: source blocks, R5 placeholders, query blocks (D-2006), lossy tables (FR-EDT-02 AC-22). Embeds: as AND-2 (D-2474: no `Display as`, task embeds show status, priority and due as text). Mindmap blocks: protected (FR-MMP-02 AC-37). Tables: cells editable, no row or column actions |
-| Title | The tab page's `h1` (android-note-tabs.md RA31, D-3050; the app bar's `h1` until AND-6), never editable after the file exists (D-2007). On an unwritten draft (`new/<type>`), `main` starts with the type button (FR-VLT-05 AC-18) and the `textbox` `Title` (FR-EDT-01 AC-18) |
+| Title | The tab page's `h1` (android-note-tabs.md RA31, D-3050; the app bar's `h1` until AND-6), never editable after the file exists (D-2007). On an unwritten draft (`new/<type>`), `main` starts with the type button (FR-VLT-05 AC-19) and the `textbox` `Title` (FR-EDT-01 AC-18) |
 | Save state | `status` `Save state` (polite) after the `h1` on every tab page of a note (D-3051; in the app bar, left of `More actions`, until AND-6), with editor.md R9's texts: `Saved` and `Saving…` as an icon with the text visually hidden, `Not saved`, `Changed outside Tegg` and `Read-only` as visible text |
 | Properties | The Properties tab (android-note-tabs.md FR-EDT-07 AC-27…AC-29), with controls (FR-EDT-07 AC-24…AC-26); the strip and the sheet ended with D-3043 |
 | `More actions` | `Show Markdown source` / `Show formatted note`, `Pin` / `Unpin`, `Export…` (D-3602), `Move to trash` (AP-2079) |
@@ -151,7 +151,7 @@ Every row checks its base (the version the view was loaded with) or creates excl
 | --- | --- | --- |
 | Suggestion panel | `listbox` `Link suggestions`, `Tag suggestions` or `Insert block` | Docked directly above the keyboard in the formatting bar's place; at most 4 rows in view, each ≥ 56 px, the rest by scrolling inside the panel; the caret's line stays visible above it; a tap on a row keeps the focus in the body and the keyboard shown; it closes as Esc does (the typed trigger stays as text) when the keyboard hides or the caret leaves the trigger |
 | Link panel with a field | `dialog` `Link` (non-modal), the field `Link` (`enterkeyhint="done"`) above `Link suggestions` | Opened by the bar's `Link` with a selection; the field has the focus |
-| Type sheet | `dialog` `New object` (bottom sheet, `aria-modal`) | The combobox `Choose a type` (not focused at opening, so the keyboard stays hidden until it's tapped) and the `listbox` `Types` of FR-VLT-05 AC-8. Opened by a draft's type button (FR-VLT-05 AC-18, D-3605), and used by `as…` and the Create offer's `Type` |
+| Type sheet | `dialog` `New object` (bottom sheet, `aria-modal`) | The combobox `Choose a type` (not focused at opening, so the keyboard stays hidden until it's tapped) and the `listbox` `Types` of FR-VLT-05 AC-8. Opened by a draft's type button (FR-VLT-05 AC-19, D-3605), and used by `as…` and the Create offer's `Type` |
 | Create offer | `dialog` `Create note` (bottom sheet) | backlinks.md FR-LNK-04 AC-4's content |
 | ~~Properties sheet~~ | ~~`dialog` `Properties` (AND-2)~~ | *Removed by D-3043: the Properties tab (android-note-tabs.md FR-EDT-07 AC-27) holds the rows; a date still opens the one date picker (D-763) as a `dialog` within the viewport* |
 | Merge banner | `alert` `Changed outside Tegg`, directly below the app bar | FR-SYN-03 AC-41 |
@@ -497,16 +497,19 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
   - `Task`, chosen with the type button, is `new/task`; its first write holds `status: To do` (D-470).
 
   *(L5p; LA once for the first write)* Test: `fr_vlt_05_ac17_choice_opens_an_unsaved_draft`
-- **AC-18** **The type button (D-3605, D-550, AC-4; T1).** On an unsaved draft, `new/quick-note` on `inbox/`:
+- **AC-19** **The type button (D-3605, D-550, AC-4; T1).** On an unsaved draft, `new/quick-note` on `inbox/`:
   - the `button` `Type: Quick Note` (the type's icon and name, `aria-haspopup="dialog"`, command `phone.draft.type`, hit area ≥ 48 × 48 px) stands above `Title`;
   - it opens RA18's `New object` sheet: `Choose a type` isn't focused; `Types` lists `Page`, `Task`, `Quick Note`, `Nápad`, `Schůzka` (AC-8's order) with the draft's type selected; the vault's default is marked `Default`, also when another type is selected; after a tap on the field, typing filters as AC-11;
   - with `Plán výletu` typed into `Title` and not committed, `Nápad` turns the draft into `new/nápad`: `Title` still holds `Plán výletu` and has the caret, with the keyboard; the `h1` is `New Nápad` and the button `Type: Nápad`. Opening the sheet and choosing write nothing. Enter then creates `Nápady/Plán výletu.md`, the only file written;
   - the scrim, `Close`, system Back and choosing the type it already has close the sheet, write nothing and keep the draft, its type and its typed title; the caret is in `Title` again;
   - after a change of type, one Back leaves the draft for the route `New` was tapped on;
   - when the app goes to the background with the sheet open and a title typed, the title is saved once, with the type the draft had (FR-EDT-08 AC-16); the sheet is closed, and no type can be chosen in it any more;
+  - leaving a draft whose title was carried over a change of type saves it, once, in the new type's folder (D-522);
+  - a sync run saves no draft whose title is still being typed, with or without the sheet open (it has no file to sync yet);
+  - while the first write is on its way no type can be chosen: the sheet closes or doesn't open, and one file is written;
   - after the first write there is no type button: the saved note has its type chip, which opens the type's page.
 
-  *(L5p; LA once for the change and its first write)* Test: `fr_vlt_05_ac18_type_button_changes_the_draft`
+  *(L5p; LA once for the change and its first write)* Test: `fr_vlt_05_ac19_type_button_changes_the_draft`
 
 ### FR-NAV-01 Creating from Search on the phone (adds to AC-1…AC-24)
 
@@ -674,7 +677,7 @@ These need the owner's phone, Google account or sync app. They are recorded in `
 ## Real-app tests (D-382)
 
 `app/e2e-android/` (test APK on the emulator, a fresh vault copy in shared storage per test, the test IME of AP-2084):
-- `android_edit.ac.test.ts`: FR-EDT-01 AC-16, AC-17, AC-19, AC-20; FR-UX-04 AC-8…AC-10; FR-EDT-06 AC-12, AC-13; FR-EDT-08 AC-15…AC-18; FR-FMT-07 AC-38, AC-39; FR-FMT-12 AC-18; FR-VLT-05 AC-16…AC-18; FR-DLY-02 AC-11; FR-TSK-02 AC-14; FR-INB-02 AC-18; FR-HIS-01 AC-16; FR-UX-08 AC-30; NFR-SEC-01 AC-5.
+- `android_edit.ac.test.ts`: FR-EDT-01 AC-16, AC-17, AC-19, AC-20; FR-UX-04 AC-8…AC-10; FR-EDT-06 AC-12, AC-13; FR-EDT-08 AC-15…AC-18; FR-FMT-07 AC-38, AC-39; FR-FMT-12 AC-18; FR-VLT-05 AC-16, AC-17, AC-19; FR-DLY-02 AC-11; FR-TSK-02 AC-14; FR-INB-02 AC-18; FR-HIS-01 AC-16; FR-UX-08 AC-30; NFR-SEC-01 AC-5.
 - `android_edit_sync.ac.test.ts`: FR-SYN-03 AC-40, AC-41, AC-43, AC-44; FR-SYN-04 AC-14, AC-16; FR-SYN-06 AC-56, AC-57; FR-SYN-02 AC-17.
 - `nightly_android_edit.ac.test.ts`: FR-SYN-02 AC-16; NFR-PERF-06 AC-8; NFR-PERF-05 AC-7.
 
@@ -702,7 +705,7 @@ The L5p tests are `app/webkit/phone_edit_*.ac.test.ts`, run on WebKit and on Chr
 | FR-SYN-03 / NFR-REL-02 | AC-40…AC-44 (5) | D-176, D-326; AP-2075, AP-2088 |
 | FR-SYN-04 | AC-14…AC-16 (3) | D-2410, D-177; AP-2066, AP-2089 |
 | FR-SYN-06 | AC-56, AC-57 (2) | D-2007, D-2025, D-2414; AP-2082 |
-| FR-VLT-05 | AC-16, AC-17 (2) | D-1431, D-1432, D-520…D-523; AP-2073 |
+| FR-VLT-05 | AC-16, AC-17, AC-19 (3) | D-1431, D-1432, D-520…D-523, D-3605; AP-2073 |
 | FR-NAV-01 | AC-25 (1) | D-1343, D-2412 |
 | FR-LNK-04 | AC-14 (1) | AP-2090 |
 | FR-DLY-02 | AC-11 (1) | D-323, D-326 |
