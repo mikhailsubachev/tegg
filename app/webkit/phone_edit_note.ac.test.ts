@@ -18,7 +18,7 @@ import assert from 'node:assert/strict';
 import {
   EDIT_NOW, PE, appBar, assertZeroWrites, barButton, desktopEditorResult, bodyBlocks, bodyFocused, caretInfo, desktopPage, editVault, editorText, eventually, fileStateOf, flat, formatBar,
   goNote, h1Is, h1Text, keyboard, longPressOn, main, moreButton, moreMenu, must, needBody, nfc, noteBody, panel, phonePage, rect, runById, saveState, savedText,
-  searchField, seen, setCaret, settledWriteCalls, sleep, startDesktop, startPhone, systemBack, tapText, tapToEdit, textRect, titleField, typeSheet, writeCalls, writesSeen,
+  searchField, seen, setCaret, settledWriteCalls, sleep, startDesktop, startPhone, systemBack, tapText, tapToEdit, textRect, titleField, writeCalls, writesSeen,
   type PhoneHandle,
 } from './phone-helpers';
 import { ime, type ImeStep } from './phone-ime';
@@ -142,11 +142,10 @@ test('fr_edt_01_ac16_open_without_keyboard_tap_to_edit', async ({ page }) => {
   }
   // a draft from New: the caret in Title and the keyboard asked for
   const calls = (await core.imeCalls()).length;
-  assert.equal(await runById(page, 'object.new'), 'ok', 'object.new opens the type sheet');
-  const sheet = await must(typeSheet(page), 'the type sheet "New object"');
-  await (await must(sheet.getByRole('option', { name: /^Page\b/ }), 'Page')).click();
+  assert.equal(await runById(page, 'object.new'), 'ok', 'object.new opens the draft at once (D-3605: no type sheet first)');
   const title = await must(titleField(page), 'the draft\'s Title');
   assert.ok(await eventually(() => title.evaluate((e) => e === document.activeElement || e.contains(document.activeElement)), (v) => v, 1500), 'the caret is in Title');
+  await eventually(() => core.imeCalls(), (c) => c.length > calls, 1500);
   assert.deepEqual((await core.imeCalls()).slice(calls), [true], 'android_ime(true) after focusing Title (CP-5)');
   const writes = await writeCalls(core);
   assert.deepEqual(writes.map((w) => w.cmd), ['note_write'], 'placing the caret and showing the keyboard write nothing (only the X)');

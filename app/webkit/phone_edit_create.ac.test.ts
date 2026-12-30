@@ -1,87 +1,92 @@
 // Slice AND-3, L5p (projects `phone-webkit`, `phone-chromium`): docs/acceptance/android-edit.md, creating on the phone:
-// - FR-VLT-05 AC-16 (`New` opens the type sheet), AC-17 (a choice opens an unsaved draft);
+// - FR-VLT-05 AC-16 (`New` opens the default type), AC-17 (an unsaved draft), AC-18 (the type button; D-3605);
 // - FR-NAV-01 AC-25 (D-1343's create buttons on Search), FR-LNK-04 AC-14 (the Create offer as a sheet), FR-DLY-02
 //   AC-11 (Today is virtual until a keystroke).
 // Contract docs/contracts/android-edit.md §7.2, §7.5 (focus and `android_ime`), §10.3 (the type sheet), §10.4 (the offer),
 // §10.7 (Search, Today), §2.4 rows 6, 7, 9, 10, §11.1 (the `hidden` flush). Fixtures: inbox/, search/ + search-page/,
 // backlinks/, daily/ (each with new-empty/.tegg/), at 2026-10-14 12:00 Prague.
-// Red-test readings (reported): `default-type: Daily Note` is the vault setting's key `daily-note` in `.tegg/vault.yml`;
+// Red-test readings (reported):
 // the Create offer's rewrite case is one `link_create` that also rewrites the source (contract §2.4 row 9; the AC's "one
 // more note_write" is that rewrite of the source file); a draft's "drops its history entry" is that a second Back
 // doesn't return to it.
 // Written from the ACs and the contract only (D-61).
-import { test, type Page } from '@playwright/test';
+import { test, type Locator, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
 import {
   EDIT_NOW, assertWritesExactly, assertZeroWrites, barButton, bodyFocused, eventually, fileStateOf, flat, h1Is, h1Text, keyboard, loadVault, main, mainName,
-  must, needBody, nfc, noteBody, notice, panel, phonePage, runById, saveState, searchField, seen, settledWriteCalls, sleep, startPhone, systemBack, tap, titleField, typeSheet,
-  visibility, writeCalls, writesSeen,
+  must, needBody, nfc, noteBody, notice, panel, phonePage, runById, saveState, searchField, hitArea, rect, draftTypeButton, openTypeSheet, seen, settledWriteCalls, sleep, startPhone, systemBack, tap, titleField, typeSheet,
+  visibility, writeCalls, writesSeen, type FileState, type PhoneHandle,
 } from './phone-helpers';
 import { inboxVault } from './capture-helpers';
 import { ime } from './phone-ime';
+import { typeChipOf } from './phone-tabs-helpers';
 
 test.use({ timezoneId: 'Europe/Prague' });
 
 const NOT_SAVED = 'Not saved yet. Start typing to create this note.';
-const withDefault = (key: string) => inboxVault((f) => { f['.tegg/vault.yml'] = `${(f['.tegg/vault.yml'] ?? 'version: 1\n').replace(/\n?$/, '\n')}default-type: ${key}\n`; });
+const withDefault = (value: string) => inboxVault((f) => { f['.tegg/vault.yml'] = f['.tegg/vault.yml']!.replace(/^default-type: .*$/m, `default-type: ${value}`); });
+const gone = (loc: Locator, ms = 2000) => eventually(() => loc.count(), (n) => n === 0, ms).then((n) => n === 0);
 // Slice AND-6 (RA31, AP-2440): on a note with tabs the h1 is the tab page's title (AC-Test-Change, D-3063).
 const activeIsH1 = (page: Page) => page.evaluate(() => { const a = document.activeElement; return !!a && a.tagName === 'H1' && (!!a.closest('header, [role="banner"]') || (a.classList.contains('note-title') && !!a.closest('section[role="tabpanel"][data-note-panel]'))); });
 const optionNames = (page: Page) => typeSheet(page).getByRole('listbox', { name: 'Types' }).getByRole('option').evaluateAll((os) => os.map((o) => ((o as HTMLElement).innerText ?? '').split('\n')[0].trim().normalize('NFC')));
 
 // ------------------------------------------------------------------------------------------------ FR-VLT-05 AC-16
 
-test('fr_vlt_05_ac16_new_opens_the_type_sheet', async ({ page, browser }) => {
+const isActive = (loc: Locator) => loc.evaluate((e) => e === document.activeElement || e.contains(document.activeElement));
+const titleText = async (page: Page) => nfc(await titleField(page).evaluate((e) => ('value' in e ? String((e as HTMLInputElement).value) : (e as HTMLElement).innerText)));
+const option = (page: Page, name: RegExp) => typeSheet(page).getByRole('option', { name });
+/** An unsaved draft is shown: its h1, `Title` in edit mode, `Not saved yet…`, and no type sheet. */
+async function draftIs(page: Page, h1: string, what: string) {
+  const title = await must(titleField(page), `${what}: Title`);
+  assert.ok(await h1Is(page, h1), `${what}: the h1 ${h1} (shown: ${await h1Text(page)})`);
+  assert.ok(await eventually(() => isActive(title), (v) => v, 1500), `${what}: the caret is in Title`);
+  assert.equal(await typeSheet(page).count(), 0, `${what}: no New object sheet`);
+  await must(main(page).getByText(NOT_SAVED, { exact: true }), `${what}: Not saved yet…`);
+}
+/** `android_ime` was last asked to show the keyboard, by a call after the first `from` ones. */
+async function keyboardAskedFor(core: PhoneHandle, from: number, what: string) {
+  const calls = await eventually(() => core.imeCalls(), (c) => c.length > from && c.at(-1) === true, 1500);
+  assert.ok(calls.length > from && calls.at(-1) === true, `${what}: android_ime(true) (${JSON.stringify(calls.slice(from))})`);
+}
+
+test('fr_vlt_05_ac16_new_opens_the_default_type', async ({ page }) => {
   const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
   const before = await fileStateOf(core);
   const nw = await must(barButton(page, 'New'), 'the bottom bar\'s New');
   assert.equal(await nw.getAttribute('aria-disabled'), null, 'New is enabled (no aria-disabled)');
   assert.equal(await nw.getAttribute('aria-description'), null, 'no phone.newLater');
-  for (const how of ['scrim', 'Close', 'Back', 'command'] as const) {
-    if (how === 'command') assert.equal(await runById(page, 'object.new'), 'ok', 'object.new opens it too'); else await tap(page, nw, 'New');
-    const sheet = await must(typeSheet(page), `${how}: the sheet "New object"`);
-    assert.equal(await sheet.getAttribute('aria-modal'), 'true', 'a modal bottom sheet');
-    const field = sheet.getByRole('combobox', { name: 'Choose a type' });
-    await must(field, 'the combobox Choose a type');
-    assert.equal(await field.evaluate((e) => e === document.activeElement), false, 'Choose a type isn\'t focused at opening (the keyboard stays hidden)');
-    assert.deepEqual(await core.imeCalls(), [], 'no android_ime');
-    assert.deepEqual(await optionNames(page), ['Page', 'Task', 'Quick Note', 'Nápad', 'Schůzka'], 'Types in FR-VLT-05 AC-8\'s order');
-    const sel = sheet.getByRole('option', { selected: true });
-    assert.match(flat(await sel.innerText()), /^Quick Note\b.*Default/, 'Quick Note is selected and marked Default');
-    if (how === 'scrim') await page.touchscreen.tap(206, 60);
-    else if (how === 'Close') await sheet.getByRole('button', { name: 'Close' }).click();
-    else await systemBack(page);
-    assert.ok(!(await seen(typeSheet(page), 500)), `${how} closes it`);
-    assert.equal(await h1Text(page), 'Inbox', `${how}: the route stays`);
+  for (const how of ['tap', 'command'] as const) {
+    const n = (await core.imeCalls()).length;
+    if (how === 'command') assert.equal(await runById(page, 'object.new'), 'ok', 'object.new'); else await tap(page, nw, 'New');
+    await draftIs(page, 'New Quick Note', how);
+    await keyboardAskedFor(core, n, how);
+    assert.deepEqual((await core.imeCalls()).slice(n), [true], `${how}: with the keyboard (android_ime(true) once)`);
+    assert.equal(await systemBack(page), 'handled', `${how}: Back`);
+    assert.ok(await h1Is(page, 'Inbox'), `${how}: Back returns to the route New was tapped on`);
   }
-  // after a tap on the field, typing filters (AC-11)
-  await tap(page, nw, 'New');
-  const field = typeSheet(page).getByRole('combobox', { name: 'Choose a type' });
-  await field.tap();
-  await field.pressSequentially('sch');
-  assert.deepEqual(await eventually(() => optionNames(page), (n) => n.length === 1, 1500), ['Schůzka'], 'typing filters');
-  await systemBack(page);
-  await assertZeroWrites(core, before, 'the type sheet');
-  // with default-type: nápad, Nápad is the default
-  const p2 = await phonePage(browser);
-  await startPhone(p2, { vault: withDefault('nápad'), route: 'inbox', now: EDIT_NOW });
-  await tap(p2, barButton(p2, 'New'), 'New');
-  assert.match(flat(await typeSheet(p2).getByRole('option', { selected: true }).innerText()), /^Nápad\b.*Default/, 'with default-type: nápad, Nápad is selected and marked Default');
-  await p2.close();
+  await assertZeroWrites(core, before, 'New and Back');
+});
+
+test('fr_vlt_05_ac16_new_follows_the_vault_default', async ({ browser }) => {
+  for (const [value, h1] of [['nápad', 'New Nápad'], ['Daily Note', 'New Quick Note'], ['Neexistuje', 'New Quick Note']] as const) {
+    const p = await phonePage(browser);
+    const core = await startPhone(p, { vault: withDefault(value), route: 'inbox', now: EDIT_NOW });
+    const before = await fileStateOf(core);
+    await tap(p, barButton(p, 'New'), 'New');
+    await draftIs(p, h1, `default-type: ${value}`);
+    await assertZeroWrites(core, before, `default-type: ${value}`);
+    await p.close();
+  }
 });
 
 // ------------------------------------------------------------------------------------------------ FR-VLT-05 AC-17
 
 test('fr_vlt_05_ac17_choice_opens_an_unsaved_draft', async ({ page, browser }) => {
+  // the draft left untouched (Back) writes nothing and drops its history entry
   const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
   const before = await fileStateOf(core);
-  // Nápad: the draft, then Back untouched writes nothing and drops its history entry
   await tap(page, barButton(page, 'New'), 'New');
-  await tap(page, typeSheet(page).getByRole('option', { name: /^Nápad\b/ }), 'Nápad');
-  const title = await must(titleField(page), 'Title');
-  assert.ok(await eventually(() => title.evaluate((e) => e === document.activeElement || e.contains(document.activeElement)), (v) => v, 1500), 'Title in edit mode');
-  assert.deepEqual(await core.imeCalls(), [true], 'with the keyboard (android_ime(true))');
-  assert.equal(await h1Text(page), 'New Nápad', 'the h1 New Nápad');
-  await must(main(page).getByText(NOT_SAVED, { exact: true }), 'Not saved yet…');
+  await draftIs(page, 'New Quick Note', 'New');
   await systemBack(page);
   assert.ok(await h1Is(page, 'Inbox'), 'Back leaves the draft');
   assert.equal(await systemBack(page), 'handled', 'Back from the Inbox');
@@ -89,33 +94,172 @@ test('fr_vlt_05_ac17_choice_opens_an_unsaved_draft', async ({ page, browser }) =
   assert.equal(await systemBack(page), 'handled', 'and Back on the Menu page stays in the app (D-3154)');
   assert.equal(await mainName(page), 'Menu', 'still the Menu page');
   await assertZeroWrites(core, before, 'an untouched draft');
-  // the first write creates Nápady/<title>.md with the template's values
-  await tap(page, barButton(page, 'New'), 'New');
-  await tap(page, typeSheet(page).getByRole('option', { name: /^Nápad\b/ }), 'Nápad');
-  await must(titleField(page), 'Title');
-  await ime(page, [{ text: 'Čajovna' }, { enter: true }]);
-  const w = await settledWriteCalls(core, 1, 3000);
-  assert.deepEqual(w, [{ cmd: 'note_create', path: 'Nápady/Čajovna.md' }], 'D-522\'s first write: Nápady/Čajovna.md');
-  const t = (await core.files())['Nápady/Čajovna.md'] ?? '';
-  for (const re of [/^type: nápad {2}$/m, /^hodnocení: 3 {2}$/m, /^oblast: osobní {2}$/m, /^review: unreviewed {2}$/m]) assert.match(t, re, `the first write holds ${re.source}`);
+  // the first write creates Nápady/<title>.md with the template's values: Nápad as the default, and chosen
+  for (const how of ['default', 'chosen'] as const) {
+    const p = await phonePage(browser);
+    const c = await startPhone(p, { vault: how === 'default' ? withDefault('nápad') : inboxVault(), route: 'inbox', now: EDIT_NOW });
+    const b = await fileStateOf(c);
+    if (how === 'default') await tap(p, barButton(p, 'New'), 'New');
+    else { await openTypeSheet(p, 'tap'); await tap(p, option(p, /^Nápad\b/), 'Nápad'); }
+    await draftIs(p, 'New Nápad', how);
+    await ime(p, [{ text: 'Čajovna' }, { enter: true }]);
+    await settledWriteCalls(c, 1, 3000);
+    await assertWritesExactly(c, b, [{ cmd: 'note_create', path: 'Nápady/Čajovna.md' }], `${how}: D-522's first write`);
+    const t = (await c.files())['Nápady/Čajovna.md'] ?? '';
+    for (const re of [/^type: nápad {2}$/m, /^hodnocení: 3 {2}$/m, /^oblast: osobní {2}$/m, /^review: unreviewed {2}$/m]) assert.match(t, re, `${how}: the first write holds ${re.source}`);
+    await p.close();
+  }
   // Task: new/task; its first write holds status: To do
   const p2 = await phonePage(browser);
   const c2 = await startPhone(p2, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
-  await tap(p2, barButton(p2, 'New'), 'New');
-  await tap(p2, typeSheet(p2).getByRole('option', { name: /^Task\b/ }), 'Task');
-  await must(titleField(p2), 'the new/task draft\'s Title');
-  assert.equal(await h1Text(p2), 'New Task', 'new/task');
+  await openTypeSheet(p2, 'tap');
+  await tap(p2, option(p2, /^Task\b/), 'Task');
+  await draftIs(p2, 'New Task', 'new/task');
   await ime(p2, [{ text: 'Zalít kytky' }, { enter: true }]);
   await settledWriteCalls(c2, 1, 3000);
   assert.match((await c2.files())['Tasks/Zalít kytky.md'] ?? '', /^status: To do {2}$/m, 'status: To do (D-470)');
   await p2.close();
-  // default-type: Daily Note: the default row opens today's Daily Note
-  const p3 = await phonePage(browser);
-  await startPhone(p3, { vault: withDefault('daily-note'), route: 'inbox', now: EDIT_NOW });
-  await tap(p3, barButton(p3, 'New'), 'New');
-  await tap(p3, typeSheet(p3).getByRole('option', { selected: true }), 'the default row');
-  assert.ok(await h1Is(p3, '2026-10-14') || await h1Is(p3, 'Wednesday 14 October 2026'), 'the default row opens today\'s Daily Note (D-353)');
-  await p3.close();
+});
+
+// ------------------------------------------------------------------------------------------------ FR-VLT-05 AC-18
+
+const TITLE = 'Plán výletu';
+/** `New` on the Inbox, with `Plán výletu` typed into `Title` and not committed. */
+async function typedDraft(page: Page): Promise<{ core: PhoneHandle; before: FileState }> {
+  const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
+  const before = await fileStateOf(core);
+  await tap(page, barButton(page, 'New'), 'New');
+  await draftIs(page, 'New Quick Note', 'New');
+  await ime(page, [{ text: TITLE }]);
+  assert.equal(await titleText(page), TITLE, 'Title holds the typed text');
+  return { core, before };
+}
+async function openFromButton(page: Page) {
+  await tap(page, draftTypeButton(page), 'the type button');
+  return must(typeSheet(page), 'the sheet "New object"');
+}
+
+test('fr_vlt_05_ac18_type_button_opens_the_sheet', async ({ page }) => {
+  const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
+  const before = await fileStateOf(core);
+  await tap(page, barButton(page, 'New'), 'New');
+  await draftIs(page, 'New Quick Note', 'New');
+  const b = await must(main(page).getByRole('button', { name: 'Type: Quick Note', exact: true }), 'the button Type: Quick Note');
+  assert.equal(await b.getAttribute('aria-haspopup'), 'dialog', 'aria-haspopup="dialog"');
+  assert.equal(await b.getAttribute('data-command'), 'phone.draft.type', 'its command');
+  assert.match(flat(await b.innerText()), /Quick Note$/, 'it shows the type\'s name');
+  assert.equal(await b.locator('svg').count() >= 1, true, 'and the type\'s icon');
+  const hit = await hitArea(b);
+  assert.ok(hit.width >= 48 && hit.height >= 48, `its hit area is at least 48 × 48 px: ${JSON.stringify(hit)}`);
+  const [rb, rt] = [await rect(b), await rect(titleField(page))];
+  assert.ok(rb!.bottom <= rt!.top + 0.5, `it stands above Title (${rb!.bottom}, ${rt!.top})`);
+  // a tap and the command open the same sheet
+  for (const how of ['tap', 'command'] as const) {
+    if (how === 'command') assert.equal(await runById(page, 'phone.draft.type'), 'ok', 'phone.draft.type'); else await tap(page, b, 'the type button');
+    const s = await must(typeSheet(page), `${how}: the sheet "New object"`);
+    assert.equal(await s.getAttribute('aria-modal'), 'true', `${how}: a modal bottom sheet`);
+    const field = await must(s.getByRole('combobox', { name: 'Choose a type' }), 'the combobox Choose a type');
+    await sleep(400); // fixed-wait: a late focus must not come
+    assert.equal(await isActive(field), false, `${how}: Choose a type isn't focused at opening`);
+    assert.deepEqual(await optionNames(page), ['Page', 'Task', 'Quick Note', 'Nápad', 'Schůzka'], `${how}: Types in FR-VLT-05 AC-8's order`);
+    const sel = s.getByRole('option', { selected: true });
+    assert.equal(await sel.count(), 1, `${how}: one type is selected`);
+    assert.match(flat(await sel.innerText()), /^Quick Note\b.*Default/, `${how}: the draft's type is selected, and the default is marked`);
+    if (how === 'tap') { await systemBack(page); assert.ok(await gone(typeSheet(page)), 'Back closes it'); }
+  }
+  // after a tap on the field, typing filters (AC-11)
+  const field = typeSheet(page).getByRole('combobox', { name: 'Choose a type' });
+  await field.tap();
+  await field.pressSequentially('sch');
+  assert.deepEqual(await eventually(() => optionNames(page), (n) => n.length === 1, 1500), ['Schůzka'], 'typing filters');
+  await assertZeroWrites(core, before, 'the type sheet');
+});
+
+test('fr_vlt_05_ac18_type_button_changes_the_draft', async ({ page }) => {
+  const { core, before } = await typedDraft(page);
+  await openFromButton(page);
+  await sleep(1200); // fixed-wait: the sheet taking the focus must not commit the title
+  await assertZeroWrites(core, before, 'opening the sheet with a typed title');
+  const n = (await core.imeCalls()).length;
+  await tap(page, option(page, /^Nápad\b/), 'Nápad');
+  await draftIs(page, 'New Nápad', 'Nápad chosen');
+  assert.equal(await titleText(page), TITLE, 'Title still holds the typed text');
+  await keyboardAskedFor(core, n, 'Nápad chosen');
+  await must(main(page).getByRole('button', { name: 'Type: Nápad', exact: true }), 'the button Type: Nápad');
+  // the draft's type is selected now; Default stays with the vault's default
+  await openFromButton(page);
+  const sel = typeSheet(page).getByRole('option', { selected: true });
+  assert.deepEqual((await sel.allInnerTexts()).map((t) => flat(t).split(' ')[0]), ['Nápad'], 'Nápad is selected');
+  assert.doesNotMatch(flat(await sel.innerText()), /Default/, 'Nápad isn\'t marked Default');
+  assert.match(flat(await option(page, /^Quick Note\b/).innerText()), /Default/, 'Quick Note still is');
+  await systemBack(page);
+  await draftIs(page, 'New Nápad', 'the sheet closed');
+  await sleep(1200); // fixed-wait: the change of type must not write later
+  await assertZeroWrites(core, before, 'choosing a type');
+  // Enter creates the one file
+  await ime(page, [{ enter: true }]);
+  await settledWriteCalls(core, 1, 3000);
+  await sleep(1200); // fixed-wait: no second write may follow
+  await assertWritesExactly(core, before, [{ cmd: 'note_create', path: 'Nápady/Plán výletu.md' }], 'Enter');
+  assert.match((await core.files())['Nápady/Plán výletu.md'] ?? '', /^type: nápad {2}$/m, 'it is a Nápad');
+  // after the first write: no type button; the type chip opens the type's page
+  assert.ok(await h1Is(page, TITLE), 'the saved note');
+  assert.ok(await gone(draftTypeButton(page)), 'no type button after the first write');
+  await tap(page, typeChipOf(page), 'the type chip');
+  assert.ok(await h1Is(page, 'Nápady'), 'the chip opens the type\'s page');
+});
+
+test('fr_vlt_05_ac18_closing_the_sheet_keeps_the_draft', async ({ page }) => {
+  const { core, before } = await typedDraft(page);
+  for (const how of ['scrim', 'Close', 'Back', 'its own type'] as const) {
+    const s = await openFromButton(page);
+    const n = (await core.imeCalls()).length;
+    if (how === 'scrim') await page.touchscreen.tap(206, 60);
+    else if (how === 'Close') await tap(page, s.getByRole('button', { name: 'Close' }), 'Close');
+    else if (how === 'Back') assert.equal(await systemBack(page), 'handled', 'Back with the sheet open');
+    else await tap(page, option(page, /^Quick Note\b/), 'Quick Note');
+    assert.ok(await gone(typeSheet(page)), `${how} closes the sheet`);
+    await draftIs(page, 'New Quick Note', how);
+    assert.equal(await titleText(page), TITLE, `${how}: the typed title is kept`);
+    await must(main(page).getByRole('button', { name: 'Type: Quick Note', exact: true }), `${how}: the type is kept`);
+    await keyboardAskedFor(core, n, how);
+  }
+  await sleep(1200); // fixed-wait: closing the sheet must not write later
+  await assertZeroWrites(core, before, 'closing the sheet');
+});
+
+test('fr_vlt_05_ac18_one_back_after_a_change_of_type', async ({ page }) => {
+  const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
+  const before = await fileStateOf(core);
+  await openTypeSheet(page, 'tap');
+  await tap(page, option(page, /^Nápad\b/), 'Nápad');
+  await draftIs(page, 'New Nápad', 'Nápad chosen');
+  assert.equal(await systemBack(page), 'handled', 'one Back');
+  assert.ok(await h1Is(page, 'Inbox'), 'one Back leaves the draft for the Inbox');
+  await systemBack(page);
+  assert.equal(await eventually(() => mainName(page), (n) => n === 'Menu', 3000), 'Menu', 'neither draft is left in the history');
+  await assertZeroWrites(core, before, 'a changed, untitled draft');
+});
+
+test('fr_vlt_05_ac18_background_with_the_sheet_open', async ({ page }) => {
+  const { core, before } = await typedDraft(page);
+  await openFromButton(page);
+  const row = await (await must(option(page, /^Nápad\b/), 'Nápad')).elementHandle();
+  assert.ok(row, 'the row Nápad');
+  // the background, then a choice in the same task: the row may still be drawn, but it can't choose any more
+  await row!.evaluate((e) => {
+    const t = (window as unknown as { __TEGG_TEST__: { visibility(s: string): void } }).__TEGG_TEST__;
+    t.visibility('hidden');
+    (e as HTMLElement).click();
+  });
+  await settledWriteCalls(core, 1, 3000);
+  assert.ok(await gone(typeSheet(page)), 'the sheet is closed');
+  await visibility(page, 'visible');
+  await sleep(1200); // fixed-wait: no second write may follow
+  await assertWritesExactly(core, before, [{ cmd: 'note_create', path: 'Quick Notes/Plán výletu.md' }], 'the background');
+  assert.match((await core.files())['Quick Notes/Plán výletu.md'] ?? '', /^type: quick-note {2}$/m, 'with the type the draft had');
+  assert.equal(await typeSheet(page).count(), 0, 'the sheet stays closed');
+  assert.equal(await draftTypeButton(page).count(), 0, 'the note is saved: no type button');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-01 AC-25

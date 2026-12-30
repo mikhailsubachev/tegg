@@ -18,7 +18,7 @@ import {
   FRAME, INSETS, KEYBOARD, LANDSCAPE, NOW, PH, RA9_ROUTES, RA9_GRAPH_ROUTES, SMALL, TODAY, appBar, assertZeroWrites, barButton, bottomBar, controls, eventually,
   fileStateOf, firstVisibleBlock, flat, hitArea, keyboard, loadVault, mainName, moreButton, moreMenu, menuPage, must, nfc, openMenu, pageHeading, phonePage,
   rect, scrollBlockToTop, scrollPage, pageScrollerName, seen, sheet, sidewaysOverflow, sleep, startPhone, systemBack, verticalScrollers, type PhoneOptions, type Size,
-  phoneVault, tap, runById,
+  phoneVault, tap, runById, openTypeSheet,
 } from './phone-helpers';
 import { startPhoneGraph } from './phone-graph-helpers';
 
@@ -134,12 +134,13 @@ test('fr_ux_04_ac2_phone_frame', async ({ browser }) => {
   await must(page.getByRole('main', { name: 'Inbox' }), 'the cold start on inbox');
   const before = await fileStateOf(core);
   assert.equal(await page.getByRole('banner').getByRole('button', { name: 'Back' }).count(), 1, 'after a cold start on inbox: Back (to the Menu page)');
-  // Slice AND-3 (contract §10.3, §20): a tap on New opens the type sheet; closing it keeps the route and writes nothing
+  // Slice AND-3 (contract §10.3, §20): a tap on New, then on the draft's type button (D-3605), opens the type sheet; closing it and leaving the draft return to the route and write nothing
   // (AC-Test-Change, approved by the owner with the contract, D-2541)
-  await tap(page, barButton(page, 'New'), 'New');
-  await must(page.getByRole('dialog', { name: 'New object' }), 'a tap on New opens the type sheet "New object"');
+  await openTypeSheet(page, 'tap'); // D-3605
   assert.equal(await systemBack(page), 'handled', 'Back closes the sheet');
-  assert.equal(await mainName(page), 'Inbox', 'the route stays');
+  assert.equal(await page.getByRole('dialog', { name: 'New object' }).count(), 0, 'the sheet is closed');
+  assert.equal(await systemBack(page), 'handled', 'a second Back leaves the draft (D-3605)');
+  assert.equal(await eventually(() => mainName(page), (n) => n === 'Inbox', 3000), 'Inbox', 'back on the route');
   await assertZeroWrites(core, before, 'the type sheet');
   await (await must(page.getByRole('main').getByText('Nápad z vlaku', { exact: true }), 'the Inbox row Nápad z vlaku')).click();
   assert.equal(await eventually(() => mainName(page), (x) => x === 'Nápad z vlaku', 3000), 'Nápad z vlaku', 'the row opens the note');
@@ -199,8 +200,7 @@ test('fr_ux_04_ac3_safe_areas', async ({ browser }) => {
   // a sheet: the Properties sheet ended with D-3043, so the type sheet `New object` (android-edit.md RA18; AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
   const page = await phonePage(browser);
   await startPhone(page, { route: `note/${PH.mapa}` });
-  await tap(page, barButton(page, 'New'), 'New');
-  const s = await rect(await must(sheet(page, 'New object'), 'the sheet New object'));
+  const s = await rect(await openTypeSheet(page, 'tap')); // D-3605
   assert.ok(s && s.bottom <= FRAME.height - INSETS.bottom + 0.5, `the sheet New object ends above the navigation bar (${s?.bottom})`);
   assert.deepEqual(await underBars(page), [], 'sheet open: nothing under the system bars');
   await page.close();
@@ -277,8 +277,8 @@ test('fr_ux_04_ac5_touch_targets', async ({ browser }) => {
       assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab');
     }
     if (route === 'inbox') {
-      await tap(page, barButton(page, 'New'), 'New');
-      await targetsOk(page, `${route}, the sheet New object open`, await must(sheet(page, 'New object'), 'sheet "New object"'));
+      const s = await openTypeSheet(page, 'tap'); // D-3605
+      await targetsOk(page, `${route}, the sheet New object open`, s);
     }
   });
   // List rows are at least 56 px high (board N1).
@@ -405,8 +405,7 @@ test('fr_ux_08_ac28_talkback_reads_the_frame', async ({ page }) => {
   });
   assert.deepEqual(outside, { main: false, nav: false, modals: 0 }, 'on the Menu page nothing is inert (main and the bottom bar) and nothing is modal');
   // the sheet: the Properties sheet ended with D-3043, the type sheet `New object` is the phone's sheet (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet and the app bar's title on notes with note tabs (D-3040…D-3048); approved-by: owner)
-  await tap(page, barButton(page, 'New'), 'New');
-  const s = await must(sheet(page, 'New object'), 'sheet "New object"');
+  const s = await openTypeSheet(page, 'tap'); // D-3605
   assert.equal(await s.getAttribute('aria-modal'), 'true', 'the sheet is aria-modal');
   assert.equal(await page.evaluate(() => !!document.querySelector('main')?.closest('[inert]')), true, 'behind the sheet the page is inert');
   assert.equal(await pageHeading(page).count() >= 1, true, 'the page heading stays in the tree');

@@ -23,7 +23,7 @@ import {
   byTheDrag, ui,
   B, FRAME, PH, appBar, assertZeroWrites, backButton, barButton, bottomBar, desktopPage, eventually, fileStateOf,
   firstVisibleBlock, flat, isChromium, longPress, loadVault, main, mainName, mainScroll, menuEntry, menuPage, must, nfc, openMenu, phonePage, phoneVault, rect, scrollBlockToTop,
-  seen, sheet, sleep, startDesktop, startPhone, systemBack, touchDrag, moreButton, moreMenu, runById, type PhoneHandle,
+  seen, sheet, sleep, startDesktop, startPhone, systemBack, touchDrag, moreButton, moreMenu, runById, type PhoneHandle, openTypeSheet, draftTypeButton,
 } from './phone-helpers';
 
 const CMD = (page: Page, cmd: string) => menuPage(page).locator(`[data-command="${cmd}"]`);
@@ -152,11 +152,12 @@ test('fr_nav_03_ac17_system_back_is_tegg_back', async ({ page }) => {
   assert.equal(await systemBack(page), 'handled', 'Back with a menu open: handled');
   assert.equal(await moreMenu(page).count(), 0, 'closes the menu');
   // a sheet: the Properties sheet ended with D-3043; the type sheet `New object` is the phone's sheet
-  await (await must(barButton(page, 'New'), 'New')).click();
-  await must(sheet(page, 'New object'), 'the sheet New object');
+  await openTypeSheet(page, 'tap'); // D-3605: New, then the draft's type button
   assert.equal(await systemBack(page), 'handled', 'Back with the sheet open: handled');
   assert.equal(await sheet(page, 'New object').count(), 0, 'closes the sheet');
-  assert.equal(await mainName(page), 'Eva Lindová', 'the route stays');
+  await must(draftTypeButton(page), 'the route stays: the draft (D-3605)');
+  assert.equal(await systemBack(page), 'handled', 'Back on the draft: handled (D-3605)');
+  assert.equal(await eventually(() => mainName(page), (n) => n === 'Eva Lindová', 3000), 'Eva Lindová', 'one Back leaves the draft');
 
   // the history; a note's tab goes to its Note tab first (FR-NAV-03 AC-23, AC-22)
   const tabOf = () => page.locator('[role="tab"][data-note-tab][aria-selected="true"]').getAttribute('data-note-tab');

@@ -663,6 +663,16 @@ export const blockTypeGroup = (page: Page) => page.getByRole('radiogroup', { nam
 export const panel = (page: Page, name: 'Link suggestions' | 'Tag suggestions' | 'Insert block') => page.getByRole('listbox', { name: rx(name) });
 export const mergeBanner = (page: Page) => page.getByRole('alert').filter({ hasText: /Changed outside Tegg/ });
 export const typeSheet = (page: Page) => page.getByRole('dialog', { name: rx('New object') });
+/** D-3605: the type button of an unsaved draft (android-edit.md FR-VLT-05 AC-18, contract §10.3), named `Type: <Name>`
+ *  (by its command too: Search has a `Type: …` chip of its own). */
+export const draftTypeButton = (page: Page) => main(page).getByRole('button', { name: /^⟦?Type: / }).and(page.locator('[data-command="phone.draft.type"]'));
+/** D-3605: the way to the type sheet: `New` opens the draft, the draft's type button opens the sheet. */
+export async function openTypeSheet(page: Page, how: 'tap' | 'command' = 'command'): Promise<Locator> {
+  if (how === 'tap') await tap(page, barButton(page, 'New'), 'New');
+  else assert.equal(await runById(page, 'object.new'), 'ok', 'object.new opens the draft');
+  await tap(page, draftTypeButton(page), 'the draft\'s type button');
+  return must(typeSheet(page), 'the type sheet "New object"');
+}
 /** Slice AND-6 (D-3043): the Properties sheet became the Properties tab; this is its page (AC-Test-Change: slice AND-6 replaces the bottom bar's Graph item, the properties strip and sheet (D-3041, D-3043, D-3061); approved-by: owner). */
 export const propsSheet = (page: Page) => page.locator('section[role="tabpanel"][data-note-panel="properties"]:not([hidden])');
 

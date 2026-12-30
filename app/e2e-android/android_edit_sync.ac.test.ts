@@ -175,9 +175,19 @@ test('fr_syn_06_ac56_editing_tour_on_the_phone', async () => {
   await sleep(300);
   // android-menu.md FR-NAV-03 AC-23 (D-3153): Back on Properties shows Note again.
   sh('input keyevent KEYCODE_BACK');
+  // D-3605: New opens the draft, its type button the sheet; Back closes the sheet, hides the keyboard, leaves the draft
   await v.click('[data-command="object.new"]');
-  await sleep(300);
+  assert.ok(await v.waitFor('[data-command="phone.draft.type"]', 3000), 'the draft\'s type button');
+  assert.ok(await eventually(() => imeShown(), (s) => s, 3000, 100), 'the keyboard New asked for');
+  await v.click('[data-command="phone.draft.type"]');
+  assert.ok(await v.waitFor('[role="dialog"][aria-label="New object"]', 3000), 'the type sheet');
+  assert.equal(await eventually(() => imeShown(), (s) => !s, 3000, 100), false, 'the sheet hides the keyboard');
   sh('input keyevent KEYCODE_BACK');
+  assert.equal(await eventually(() => v.eval<boolean>(`!!document.querySelector('[role="dialog"][aria-label="New object"]')`), (s) => !s, 3000), false, 'Back closes the sheet');
+  await eventually(() => imeShown(), (s) => s, 1500, 100);
+  if (imeShown()) { sh('input keyevent KEYCODE_BACK'); await eventually(() => imeShown(), (s) => !s, 2000, 100); }
+  sh('input keyevent KEYCODE_BACK');
+  assert.equal(await titleIs(v, 'Psaní', 5000), 'Psaní', 'back on Psaní');
   rotate(1);
   await sleep(800);
   rotate(0);
