@@ -504,14 +504,22 @@ desktop's `Create “<q>”` and `Create “<q>” as…` (the latter opens the 
 `linkField.refused`, nothing changes). With the caret in a link, `button` `Remove link` (`linkField.remove`,
 `data-command="phone.link.remove"`) runs `removeLink`. Closing returns the focus to the body with the selection.
 
-### 10.3 The type sheet (FR-VLT-05 AC-16, AC-17; D-1431, D-1432, D-2508)
+### 10.3 `New`, the type button and the type sheet (FR-VLT-05 AC-16…AC-18; D-3605, D-2508)
 
-`object.new` on the phone opens AND-2's `Sheet` with title `New object` (`newObject.title`): the existing
-`NewObjectPicker` content (`combobox` `Choose a type` with `newPicker.placeholder`, `listbox` `Types` in `pickerTypes`
-order, the default `aria-selected` and marked `Default`), the field not focused at opening. A row tap calls App's
-`newOf(key)`: `new/<type>` for every type, `Task` included, and today's Daily Note for `daily-note` (D-353). The scrim,
-`Close` (`phone.sheet.close`) and system Back close it; nothing is written. `as…` (Search, `[[`) and the Create offer's
-`Type` open the same sheet in a chooser mode that returns the key instead of navigating.
+`object.new` on the phone goes to `new/<type>` for the vault's default type (the create type `switcher` answers with;
+`quick-note` when it is `daily-note` or unknown). It opens no sheet and writes nothing.
+
+On an unsaved draft `main` starts with `button[data-command="phone.draft.type"]`, `aria-label` `Type: <Name>`
+(`capture.type`), `aria-haspopup="dialog"`, above `Title`. It is there while the draft has no file. A tap opens AND-2's
+`Sheet` with title `New object` (`newPicker.title`): the `NewObjectPicker` content (`combobox` `Choose a type` with
+`newPicker.placeholder`, `listbox` `Types` in `captureTargets` order; the draft's type `aria-selected`, the vault's
+default marked `Default`), the field not focused at opening. A row tap replaces the draft with one of that type and keeps
+the title (desktop `draftAs`, FR-VLT-05 AC-4); the draft's own type only closes the sheet. The scrim, `Close`
+(`phone.sheet.close`) and system Back close it. In each case the caret is in `Title` afterwards and `android_ime(true)` is
+sent. The title isn't committed by the sheet taking the focus. The `hidden` flush (§11.1) writes the draft as it is and
+closes the sheet.
+
+`as…` (Search, `[[`) and the Create offer's `Type` open the same sheet (the default selected) and get the key back.
 
 ### 10.4 The Create offer (FR-LNK-04 AC-14; D-2525)
 
@@ -681,6 +689,7 @@ Registered by `own(ctx)` (they don't exist on the desktop, so the desktop palett
 | `phone.merge.compare`, `…keepMine`, `…keepTheirs`, `…keepBoth` | `merge.*` | the banner shown | §10.6 |
 | `phone.deleted.restore`, `phone.deleted.discard` | `deleted.*` | the deleted alert shown | §10.6 |
 | `phone.offer.create` | `createLink.create` | the offer shown | §10.4 |
+| `phone.draft.type` | `createLink.typeLabel` | an unsaved draft shown | §10.3 |
 | `phone.conflict.keep:1`, `…keep:2`, `phone.conflict.merge`, `…newId`, `…confirm`, `…cancel`, `phone.conflictMerge.done`, `…cancel` | `conflicts.*`, `phone.keepThis` | `conflicts` | §10.8 |
 | `phone.prop:<key>`, `phone.prop.show:<key>` | `cmd.phone.editProperty` | the sheet / the strip | focus or open that control; open the sheet at the row |
 | `phone.notice.undo` | `save.undo` | the trash notice shown | §12.6 |

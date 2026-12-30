@@ -178,7 +178,7 @@ Proposals for the contract:
   *(L1; L5p; L5)* Test: `fr_ux_04_ac1_phone_layout_on_android`
 - **AC-2** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The frame (RA8; AP-2037, AP-2038).** On every route of RA9 at 412 × 915 and 360 × 800:
   - the app bar is at the top and the bottom bar at the bottom, with `Menu`, `Search`, `New`, `Today` in that order;
-  - `New` is enabled and opens the type sheet (android-edit.md FR-VLT-05 AC-16) *(changed by AND-3, AND-5a and AND-6, D-3003, D-3029, D-3041, D-3063)*;
+  - `New` is enabled and opens an unsaved note of the default type (android-edit.md FR-VLT-05 AC-16, D-3605) *(changed by AND-3, AND-5a and AND-6, D-3003, D-3029, D-3041, D-3063)*;
   - scrolling `main` by 2,000 px leaves the app bar's and the bottom bar's rectangles unchanged (± 1 px), and nothing else scrolls vertically;
   - on a note, the text column is the viewport width minus 32 px (± 1 px);
   - the app bar has `Back` exactly when the history has an earlier entry (after a cold start on `inbox`: none; after opening a note from it: one).

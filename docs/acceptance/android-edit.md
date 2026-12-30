@@ -6,7 +6,7 @@ See [README](README.md) for conventions. Slice **AND-3 "Editing and creating"** 
 - `[[`, `@`, `#` and `/` panels sized for touch;
 - saving under the desktop's rules (round trip, atomic and minimal writes, base checks) and a flush whenever Android may stop the app;
 - external changes and the merge of the open note; resolving conflict copies (D-2410);
-- creating: `New` with the type picker (D-1431), the Search create buttons (D-2412), `[[` create, the Create offer of a broken link, today's Daily Note;
+- creating: `New` with the default type and its type button (D-3605), the Search create buttons (D-2412), `[[` create, the Create offer of a broken link, today's Daily Note;
 - task and checklist checkboxes (D-2407), `Reviewed` (D-2403), property values in the Properties tab (D-2413; the sheet until AND-6, D-3043);
 - pinning and moving one note to the trash (D-2406, AP-2079);
 - the first released APK (D-2042, D-2043).
@@ -76,7 +76,7 @@ These criteria are marked **(T1)** or **(T2)**. The rest is T3/T4.
 | Part | On the phone in AND-3 |
 | --- | --- |
 | Body | `@tegg/editor`: `textbox` `Note body` (`contenteditable="true"`, `aria-multiline="true"`), the desktop's blocks and inline types. Read-only inside the editor, as on the desktop: source blocks, R5 placeholders, query blocks (D-2006), lossy tables (FR-EDT-02 AC-22). Embeds: as AND-2 (D-2474: no `Display as`, task embeds show status, priority and due as text). Mindmap blocks: protected (FR-MMP-02 AC-37). Tables: cells editable, no row or column actions |
-| Title | The tab page's `h1` (android-note-tabs.md RA31, D-3050; the app bar's `h1` until AND-6), never editable after the file exists (D-2007). On an unwritten draft (`new/<type>`), `main` starts with the `textbox` `Title` (FR-EDT-01 AC-18) |
+| Title | The tab page's `h1` (android-note-tabs.md RA31, D-3050; the app bar's `h1` until AND-6), never editable after the file exists (D-2007). On an unwritten draft (`new/<type>`), `main` starts with the type button (FR-VLT-05 AC-18) and the `textbox` `Title` (FR-EDT-01 AC-18) |
 | Save state | `status` `Save state` (polite) after the `h1` on every tab page of a note (D-3051; in the app bar, left of `More actions`, until AND-6), with editor.md R9's texts: `Saved` and `Saving…` as an icon with the text visually hidden, `Not saved`, `Changed outside Tegg` and `Read-only` as visible text |
 | Properties | The Properties tab (android-note-tabs.md FR-EDT-07 AC-27…AC-29), with controls (FR-EDT-07 AC-24…AC-26); the strip and the sheet ended with D-3043 |
 | `More actions` | `Show Markdown source` / `Show formatted note`, `Pin` / `Unpin`, `Export…` (D-3602), `Move to trash` (AP-2079) |
@@ -132,7 +132,7 @@ Every row checks its base (the version the view was loaded with) or creates excl
 | 3 | A checklist item | editor | `note_write` | the note | FR-TSK-11 AC-5 |
 | 4 | A task checkbox | task rows, cards, `Tasks due`, task embeds | `note_write` | the task | FR-TSK-02 AC-14 |
 | 5 | `Reviewed` | Inbox row, the Properties tab's `Review` row | `note_write` | the item | FR-INB-02 AC-18 |
-| 6 | A draft's first write | `New` › type picker › draft | `note_create` | one new file | FR-VLT-05 AC-17, FR-EDT-01 AC-18 |
+| 6 | A draft's first write | `New` › draft (type button: D-3605) | `note_create` | one new file | FR-VLT-05 AC-17, FR-EDT-01 AC-18 |
 | 7 | `Create “<q>”` | Search | `note_create` | one new file | FR-NAV-01 AC-25 |
 | 8 | Create from `[[`, `@` or a relation picker | panels, Properties tab | `note_create`, then the edited note's `note_write` | one new file and the note | FR-EDT-06 AC-13 |
 | 9 | The Create offer | a broken link | `link_create` (and the note's `note_write` when the link is rewritten) | one new file (and the note) | FR-LNK-04 AC-14 |
@@ -151,7 +151,7 @@ Every row checks its base (the version the view was loaded with) or creates excl
 | --- | --- | --- |
 | Suggestion panel | `listbox` `Link suggestions`, `Tag suggestions` or `Insert block` | Docked directly above the keyboard in the formatting bar's place; at most 4 rows in view, each ≥ 56 px, the rest by scrolling inside the panel; the caret's line stays visible above it; a tap on a row keeps the focus in the body and the keyboard shown; it closes as Esc does (the typed trigger stays as text) when the keyboard hides or the caret leaves the trigger |
 | Link panel with a field | `dialog` `Link` (non-modal), the field `Link` (`enterkeyhint="done"`) above `Link suggestions` | Opened by the bar's `Link` with a selection; the field has the focus |
-| Type sheet | `dialog` `New object` (bottom sheet, `aria-modal`) | The combobox `Choose a type` (not focused at opening, so the keyboard stays hidden until it's tapped) and the `listbox` `Types` of FR-VLT-05 AC-8; also used by `as…` and the Create offer's `Type` |
+| Type sheet | `dialog` `New object` (bottom sheet, `aria-modal`) | The combobox `Choose a type` (not focused at opening, so the keyboard stays hidden until it's tapped) and the `listbox` `Types` of FR-VLT-05 AC-8. Opened by a draft's type button (FR-VLT-05 AC-18, D-3605), and used by `as…` and the Create offer's `Type` |
 | Create offer | `dialog` `Create note` (bottom sheet) | backlinks.md FR-LNK-04 AC-4's content |
 | ~~Properties sheet~~ | ~~`dialog` `Properties` (AND-2)~~ | *Removed by D-3043: the Properties tab (android-note-tabs.md FR-EDT-07 AC-27) holds the rows; a date still opens the one date picker (D-763) as a `dialog` within the viewport* |
 | Merge banner | `alert` `Changed outside Tegg`, directly below the app bar | FR-SYN-03 AC-41 |
@@ -188,7 +188,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
   - Opening Psaní from a list row, a link, a pin, Back or a cold start puts no caret in it: the focus is on the app bar's `h1` (D-130), and on the device `mInputShown=false` 1 s after `note-ready`.
   - A tap on the word `chléb` puts the caret inside that word and shows the keyboard within 500 ms (`mInputShown=true`) with RA15's bar. Typing `X` saves `X` at the caret, and nothing else changes but `modified`.
   - `Today`, a virtual day and a day with a file alike, opens without a caret or keyboard; a tap in its body places the caret (FR-DLY-02 AC-11).
-  - A draft from `New` opens with the caret in `Title` and the keyboard shown (FR-VLT-05 AC-17).
+  - A draft from `New` opens with the caret in `Title` and the keyboard shown (FR-VLT-05 AC-16).
   - Placing the caret and showing the keyboard write nothing.
 
   *(L5p; LA for the keyboard)* Test: `fr_edt_01_ac16_open_without_keyboard_tap_to_edit`
@@ -484,20 +484,29 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 ### FR-VLT-05 New object on the phone (adds to AC-1…AC-15)
 
-- **AC-16** **`New` opens the type sheet (D-1431, D-1432; AP-2073).** On `inbox/`:
+- **AC-16** **`New` opens the default type at once (D-3605; replaces D-1431's question and AP-2073 on the phone).** On `inbox/`:
   - the bottom bar's `New` is enabled (no `aria-disabled`, no `phone.newLater`);
-  - it opens RA18's `New object` sheet: `Choose a type` isn't focused and the keyboard stays hidden, and `Types` lists `Page`, `Task`, `Quick Note`, `Nápad`, `Schůzka` (FR-VLT-05 AC-8's order) with `Quick Note` selected and marked `Default`; with `default-type: nápad`, `Nápad` is;
-  - after a tap on the field, typing filters as AC-11;
-  - the scrim, `Close` and system Back close it, write nothing and keep the route; the command `object.new` opens it too.
+  - a tap opens `new/quick-note`, with no `New object` sheet before it: `Title` in edit mode with the keyboard, the app bar's `h1` `New Quick Note`, and `Not saved yet…`; with `default-type: nápad`, `new/nápad`;
+  - with `default-type: Daily Note` it opens `new/quick-note`, as Quick Capture does (D-541), and with a default that names no type too (AC-1);
+  - Back leaves the draft, writes nothing and returns to the route `New` was tapped on; the command `object.new` does the same as the tap.
 
-  *(L5p)* Test: `fr_vlt_05_ac16_new_opens_the_type_sheet`
-- **AC-17** **A choice opens an unsaved draft (D-520…D-523, D-2007; AP-2073; T1).**
-  - A tap on `Nápad` opens `new/nápad`: `Title` in edit mode with the keyboard, the app bar's `h1` `New Nápad`, and `Not saved yet…`. Nothing is written until D-522's first write, which creates `Nápady/<title>.md` with `hodnocení: 3`, `oblast: osobní` and `review: unreviewed` (AC-2).
+  *(L5p; LA once)* Test: `fr_vlt_05_ac16_new_opens_the_default_type`
+- **AC-17** **An unsaved draft (D-520…D-523, D-2007; T1).**
   - Leaving the draft untouched (Back) writes nothing and drops its history entry (D-521).
-  - `Task` opens `new/task`, as on the desktop since D-1906; its first write holds `status: To do` (D-470).
-  - With `default-type: Daily Note`, the default row opens today's Daily Note (D-353).
+  - D-522's first write of a `new/nápad` draft creates `Nápady/<title>.md` with `hodnocení: 3`, `oblast: osobní` and `review: unreviewed` (AC-2), whether `Nápad` is the default or was chosen with the type button.
+  - `Task`, chosen with the type button, is `new/task`; its first write holds `status: To do` (D-470).
 
   *(L5p; LA once for the first write)* Test: `fr_vlt_05_ac17_choice_opens_an_unsaved_draft`
+- **AC-18** **The type button (D-3605, D-550, AC-4; T1).** On an unsaved draft, `new/quick-note` on `inbox/`:
+  - the `button` `Type: Quick Note` (the type's icon and name, `aria-haspopup="dialog"`, command `phone.draft.type`, hit area ≥ 48 × 48 px) stands above `Title`;
+  - it opens RA18's `New object` sheet: `Choose a type` isn't focused; `Types` lists `Page`, `Task`, `Quick Note`, `Nápad`, `Schůzka` (AC-8's order) with the draft's type selected; the vault's default is marked `Default`, also when another type is selected; after a tap on the field, typing filters as AC-11;
+  - with `Plán výletu` typed into `Title` and not committed, `Nápad` turns the draft into `new/nápad`: `Title` still holds `Plán výletu` and has the caret, with the keyboard; the `h1` is `New Nápad` and the button `Type: Nápad`. Opening the sheet and choosing write nothing. Enter then creates `Nápady/Plán výletu.md`, the only file written;
+  - the scrim, `Close`, system Back and choosing the type it already has close the sheet, write nothing and keep the draft, its type and its typed title; the caret is in `Title` again;
+  - after a change of type, one Back leaves the draft for the route `New` was tapped on;
+  - when the app goes to the background with the sheet open and a title typed, the title is saved once, with the type the draft had (FR-EDT-08 AC-16); the sheet is closed, and no type can be chosen in it any more;
+  - after the first write there is no type button: the saved note has its type chip, which opens the type's page.
+
+  *(L5p; LA once for the change and its first write)* Test: `fr_vlt_05_ac18_type_button_changes_the_draft`
 
 ### FR-NAV-01 Creating from Search on the phone (adds to AC-1…AC-24)
 
@@ -735,7 +744,7 @@ Raised while writing these criteria. Each criterion that depends on one names it
 | AP-2070 | **Editor parts that need hover, a pointer or ⌘ keys.** Block handles appear on hover, drag needs a pointer, the block menu has ⌘/, block selection needs ⇧, the floating toolbar sits where Android's selection menu goes. Also open: where `Save state` goes and which slash items fit a phone. | Not on the phone in AND-3: block handles, drag, the block menu, block selection, the floating toolbar, the `Selection` menu, table row and column actions. Kept: the slash menu as a panel with RA18's text and list items only (no table, mindmap, query, embeds, media or conversion), Markdown shortcuts, typing in table cells. `Save state` sits in the app bar. | A block menu on a long press at a block's start (move up or down, duplicate, delete, turn into) | RA14, FR-EDT-01 AC-17, FR-EDT-03 AC-6 |
 | AP-2071 | **Long press and taps in the editor.** AND-2 prevents the WebView's `contextmenu` everywhere, and a long press does nothing (D-2404, contract §8.5). Editing needs text selection and paste. A tap on a link chip could either open it or place the caret. | In the body's text, a long press selects with the system's handles and shows the system menu (Cut, Copy, Paste, Select all); the prevention stays on links, chips, rows, cards and the frame. A tap on a link chip opens it (D-140, as AND-2 and the desktop); the caret goes beside a chip by a tap next to it. | A tap on a chip places the caret, and the chip opens on a second tap | RA14, FR-EDT-01 AC-17, contract §8.5 |
 | AP-2072 | **Link and tag panels (board E2).** Where they sit, and the create row: E2 shows `New Page “lis”`, while the desktop offers `Create "<q>"` with the default type (Quick Note) and `Create "<q>" as…` (D-106, FR-VLT-05 AC-3). | RA18: docked above the keyboard in the bar's place, up to 4 rows of 56 px, the caret's line kept visible. The create rows as on the desktop, so the phone and the Mac create the same way (the reasoning of D-2412). | E2's fixed `New Page “<q>”` row | RA18, FR-EDT-06 AC-12…AC-14, FR-EDT-15 AC-7 |
-| AP-2073 | **The type sheet (board E3).** E3 lists Quick Note first with "Default · goes to the Inbox", then Page, Task and user types; the desktop picker (D-1431, D-550) lists Page, Task, Quick Note, then user types A–Z, the default preselected and marked `Default`. On the desktop, Task opens the Tasks page's quick-add row (D-520), which the phone doesn't have. Focusing the filter at opening would raise the keyboard over the list. | The desktop's order and marking (one picker), as a bottom sheet whose filter isn't focused until tapped. `Task` opens a `new/task` draft like any other type. No extra description line. | The default type first, with E3's description line | FR-VLT-05 AC-16, AC-17, RA18 |
+| AP-2073 | **The type sheet (board E3).** *(Opening it from `New` is replaced by D-3605.)* E3 lists Quick Note first with "Default · goes to the Inbox", then Page, Task and user types; the desktop picker (D-1431, D-550) lists Page, Task, Quick Note, then user types A–Z, the default preselected and marked `Default`. On the desktop, Task opens the Tasks page's quick-add row (D-520), which the phone doesn't have. Focusing the filter at opening would raise the keyboard over the list. | The desktop's order and marking (one picker), as a bottom sheet whose filter isn't focused until tapped. `Task` opens a `new/task` draft like any other type. No extra description line. | The default type first, with E3's description line | FR-VLT-05 AC-16, AC-17, RA18 |
 | AP-2074 | **What the Properties sheet edits (D-2413 made values editable).** Open: the Type row (a type change moves the file, D-834), the Title (D-2007), the relation picker's `Create` (a new file), the strip. | Editable: every schema attribute with the desktop's controls adapted to touch, Tags, Aliases, Description, Source; the review checkbox sits in the strip (AP-2080). Read-only: Type, Title, Created, Modified. The relation picker's `Create` works as `[[`'s. The strip shows values only; a tap opens the sheet at that row. Each commit is one write. | Values editable in the strip too; or no relation `Create` on the phone | FR-EDT-07 AC-24…AC-26 |
 | AP-2075 | **The merge of the open note (board E4, its "to decide").** E4 shows a banner with both versions inline per block, and only `Compare` and `Keep mine`; it names "the Mac" and "2 min ago", which Tegg can't know. The desktop has a modal dialog with four choices (D-176). | A banner (`alert` `Changed outside Tegg`) below the app bar; the body takes no input and Back doesn't leave the note until a choice; the desktop's four choices; `Compare` as a full-screen sheet with the versions stacked; neutral wording, no device name or time. | E4 as drawn (two buttons, versions inline per changed block); or send the user to the Conflicts page | FR-SYN-03 AC-41, RA18, RA19 |
 | AP-2076 | **Edits Android may throw away.** Android stops a background app without asking. When the open note's edits can't be written (a merge pending, or `Not saved` after a failure), backgrounding loses them. The desktop's quit rule writes `Keep both` (editor FR-SYN-03 AC-19), but backgrounding happens all the time on a phone. | On `hidden` with such edits, keep the editor's content in the app's private storage (`recovery/`, machine-local, FR-STO-07), never in the vault; on the next start or return, the note offers it through the merge banner, and the copy is deleted once the user chooses. | Write `Keep both` into the vault on `hidden`, as the desktop's quit does (a conflict copy that syncs) | FR-EDT-08 AC-17 |
