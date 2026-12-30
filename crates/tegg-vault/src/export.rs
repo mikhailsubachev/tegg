@@ -7,6 +7,7 @@ use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
 use chrono::{Datelike, Timelike};
 use tegg_format::nfc;
@@ -161,6 +162,34 @@ fn move_made(vault: &Path, made: &Path, dest: &Path) -> Result<(), ExportError> 
     sync(&File::open(made)?)?;
     fs::rename(made, &dest)?;
     Ok(())
+}
+
+/// Slice EX-P (docs/contracts/android-export.md §2; FR-EXP-02 AC-19): removes the folders directly in `folder` that are
+/// older than `older_than`, and says how many. Links and plain files stay.
+pub fn sweep(folder: &Path, older_than: Duration, now: SystemTime) -> io::Result<usize> {
+    let entries = match fs::read_dir(folder) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(0),
+        r => r?,
+    };
+    let remove = |entry: io::Result<fs::DirEntry>| -> io::Result<usize> {
+        let entry = entry?;
+        // Of the entry itself: a link isn't followed.
+        let meta = entry.metadata()?;
+        if meta.is_dir() && now.duration_since(meta.modified()?).is_ok_and(|age| age > older_than) {
+            fs::remove_dir_all(entry.path())?;
+            return Ok(1);
+        }
+        Ok(0)
+    };
+    // One that can't be removed doesn't keep the others.
+    let (mut gone, mut failed) = (0, None);
+    for entry in entries {
+        match remove(entry) {
+            Ok(n) => gone += n,
+            Err(e) => failed = failed.or(Some(e)),
+        }
+    }
+    failed.map_or(Ok(gone), Err)
 }
 
 /// One file name, so that nothing unpacks outside its folder.

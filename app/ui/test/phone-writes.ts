@@ -54,6 +54,8 @@ export const READ_COMMANDS: readonly string[] = [
   'sync_now', 'sync_held', 'sync_state', 'sync_folders', 'sync_preview', 'sync_signal', 'sync_settings_set', 'sync_sign_in', 'sync_sign_out',
   // Slice SH (android-share §5.2): reading and keeping the pending share, and leaving the app.
   'share_current', 'share_draft_set', 'share_done',
+  // Slice EX-P (docs/contracts/android-export.md §1): writes in the private cache and at a place outside the vault only.
+  'phone_export_make', 'phone_export_pdf', 'phone_export_share', 'phone_export_save', 'phone_export_open',
 ];
 
 export const isWrite = (cmd: string) => WRITE_COMMANDS.includes(cmd);

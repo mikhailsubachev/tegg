@@ -3,6 +3,17 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:label="Tegg test share" android:allowBackup="false">
         <activity android:name=".Send" android:exported="true" android:windowSoftInputMode="stateHidden" />
+        <!-- Slice EX-P (docs/contracts/android-export.md §5): takes what Tegg shares. -->
+        <activity android:name=".Receive" android:exported="true" android:label="Tegg test receiver">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/markdown" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="text/plain" />
+                <data android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity>
         <provider
             android:name=".FilesProvider"
             android:authorities="app.tegg.testshare.files"

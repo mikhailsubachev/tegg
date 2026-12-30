@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-phone-export-save"
+description = "Enables the phone_export_save command without any pre-configured scope."
+commands.allow = ["phone_export_save"]
+
+[[permission]]
+identifier = "deny-phone-export-save"
+description = "Denies the phone_export_save command without any pre-configured scope."
+commands.deny = ["phone_export_save"]

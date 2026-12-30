@@ -157,7 +157,10 @@ function own(ctx: ShellContext): Command[] {
     'phone.links.group:': 'cmd.phone.foldGroup',
     // Slice AND-7 (android-views §5): the sort sheet's controls while it is open.
     'phone.sort.property:': 'sort.by', 'phone.sort.order:': 'sort.orderLabel', 'phone.sort.remove:': 'phone.sortRemove', 'phone.sort.moveUp:': 'phone.sortMoveUp',
-    'phone.sort.moveDown:': 'phone.sortMoveDown', 'phone.sort.add': 'sort.add', 'phone.sort.clear': 'sort.clear' };
+    'phone.sort.moveDown:': 'phone.sortMoveDown', 'phone.sort.add': 'sort.add', 'phone.sort.clear': 'sort.clear',
+    // Slice EX-P (android-export §4): the export sheet and its message while they show.
+    'phone.export.format:': 'export.format', 'phone.export.properties': 'export.properties', 'phone.export.page:': 'export.pageSize', 'phone.export.share': 'export.share',
+    'phone.export.save': 'export.save', 'phone.export.again': 'export.chooseAgain', 'phone.export.open': 'export.open', 'phone.export.dismiss': 'export.dismiss' };
   // Slice AND-7 (android-views §5, D-3392): the sort sheet's move commands while it is open with two or more levels.
   for (let n = 1; n <= sortSheetMoves.count && sortSheetMoves.count > 1; n++) {
     if (n >= 2) list.push({ id: `phone.sort.moveUp:${n}`, title: 'phone.sortMoveUp', section: 'view', needsVault: true, run: () => sortSheetMoves.run?.(n - 1, n - 2) });
@@ -187,6 +190,8 @@ function own(ctx: ShellContext): Command[] {
   if (tabs.length && relatedSwitchShown()) {
     list.push({ id: 'related.toggleLinked', title: ctx.related?.showLinked ? 'cmd.related.hideLinked' : 'cmd.related.showLinked', section: 'view', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.('related.toggleLinked'); } });
   }
+  // Slice EX-P (D-3602): the note's export, as in `More actions`.
+  if (tabs.length) list.push({ id: 'note.export', title: 'cmd.exportNote', section: 'edit', needsVault: true, run: (c) => (a(c) ?? a(ctx))?.exportNote?.(), disabled: () => a(ctx)?.exportBlocked?.() ?? null });
   // `phone.properties` (AND-2's frame command) now selects the Properties tab.
   if (tabs.length) list.push({ id: 'phone.properties', title: 'cmd.phone.properties', section: 'view', needsVault: true, run: (c) => { (a(c) ?? a(ctx))?.phone?.('phone.tab.properties'); } });
   // §5.3: the Note tab's type chip opens `type/<key>` (its tap).

@@ -22,6 +22,36 @@ pub fn open_url_allowed(url: &str) -> bool {
     }
 }
 
+/// Slice EX-P (docs/contracts/android-export.md §2; FR-EXP-02 AC-15): whether one of the real places Android gave for a
+/// chosen document is in `vault`. A place that doesn't exist can't be the vault's; one on the phone's shared storage that
+/// can't be checked may be. Another app's private folder can't be read, and can't be the vault either.
+pub fn export_refused(vault: &std::path::Path, paths: &[std::path::PathBuf]) -> bool {
+    use tegg_core::export::{check_place, ExportError};
+    paths.iter().any(|p| {
+        let p = storage_path(p);
+        match check_place(vault, &p) {
+            Ok(_) => false,
+            Err(ExportError::InVault) => true,
+            Err(ExportError::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => false,
+            Err(_) => p.starts_with("/storage") || p.starts_with("/mnt"),
+        }
+    })
+}
+
+/// The path apps can read for one that Android's own storage services use: `/data/media/0/x` is `/storage/emulated/0/x`.
+pub fn storage_path(path: &std::path::Path) -> std::path::PathBuf {
+    let Some(s) = path.to_str() else { return path.to_path_buf() };
+    let parts: Vec<&str> = s.split('/').collect();
+    let (root, rest) = match parts[..] {
+        ["", "data", "media", ref rest @ ..] => ("/storage/emulated", rest),
+        ["", "mnt", "media_rw", ref rest @ ..] => ("/storage", rest),
+        ["", "mnt", "user" | "pass_through" | "installer" | "androidwritable", _, ref rest @ ..] => ("/storage", rest),
+        ["", "mnt", "runtime", _, ref rest @ ..] => ("/storage", rest),
+        _ => return path.to_path_buf(),
+    };
+    rest.iter().fold(root.into(), |p: std::path::PathBuf, part| p.join(part))
+}
+
 /// Slice AND-3 (docs/contracts/android-edit.md §4.5, D-2511): the recovery copy's file key, lower-case hex SHA-256 of
 /// `vault + "\u{0}" + NFC(path)`. The UI's `recoveryKey` (app/ui/src/phone/recovery.ts) gives the same key.
 pub fn recovery_key(vault: &str, path: &str) -> String {

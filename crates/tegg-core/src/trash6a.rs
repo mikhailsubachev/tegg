@@ -68,7 +68,7 @@ fn fold(s: &str) -> String {
     nfc(s).to_lowercase()
 }
 
-fn parent(p: &str) -> &str {
+pub(crate) fn parent(p: &str) -> &str {
     p.rsplit_once('/').map(|(d, _)| d).unwrap_or("")
 }
 
@@ -197,7 +197,12 @@ pub(crate) fn info_of(path: &str, bytes: &[u8]) -> ObjectInfo {
 
 /// The link text of a `file:` value (`"[[záhon.png]]"`, `[[x|alias]]`, or a plain name).
 fn file_target(o: &ObjectInfo) -> Option<String> {
-    let v = o.attributes.get("file")?.as_str()?.trim().to_string();
+    file_target_in(&o.attributes)
+}
+
+/// `file_target` from an object's frontmatter.
+pub(crate) fn file_target_in(attributes: &Value) -> Option<String> {
+    let v = attributes.get("file")?.as_str()?.trim().to_string();
     let inner = v.strip_prefix("![[").or_else(|| v.strip_prefix("[[")).and_then(|r| r.strip_suffix("]]")).unwrap_or(&v);
     let inner = inner.split('|').next().unwrap_or(inner).split('#').next().unwrap_or(inner).trim();
     (!inner.is_empty()).then(|| nfc(inner))

@@ -2,4 +2,6 @@
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
   <external-path name="my_images" path="." />
   <cache-path name="my_cache_images" path="." />
+  <!-- Slice EX-P (D-3603 f): the old bytes of a file an export couldn't put back. -->
+  <files-path name="kept_exports" path="kept-exports/" />
 </paths>

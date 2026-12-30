@@ -23,6 +23,7 @@ use tegg_jobs::host::QueryPatch;
 use tegg_vault::{VaultError, WriteOutcome};
 use yaml_rust2::{Yaml, YamlLoader};
 
+use crate::trash6a::{file_target_in, parent, FileCache};
 use crate::yaml_lines::{blank, comment, content, indent, join, key_at, open_flow_line, split, Line};
 use crate::yaml_text::top;
 use crate::{lock, Core, CoreError, CoreEvent, FileVersion, LinkTarget, TaskDefs, TaskRow, TaskState};
@@ -2522,9 +2523,11 @@ fn linked_ok(key: &str, defs: &Defs) -> bool {
 /// Part seven §62.4 (R277; D-3453, D-3454, D-3472, D-3473): one lane per object of the grouping's type that a result
 /// links to (the `links_to` set: body links, embeds, relation values, links in property text; never tags), each target
 /// once per item; no lane for the item itself, for objects in `_templates/` or `.trash/`, or for unresolved links (a
-/// day without a Daily Note file included). Lanes by the title's collation, ties by NFC path bytes; `none` last when it
-/// has cards. No drops, no excluded lanes, `lane_order` not applied. Cards in `rows` order.
-fn group_linked(hits: &[usize], def: &QueryDef, ctx: &Ctx) -> Option<Grouping> {
+/// day without a Daily Note file included). D-3604: an Image or PDF result is also in the lane of each object of the type
+/// that embeds it, links to it or links its file (its backlinks, FR-ATT-07; `files`: the vault's files), as notes point at
+/// media and not the other way round. Lanes by the title's collation, ties by NFC path bytes; `none` last when it has
+/// cards. No drops, no excluded lanes, `lane_order` not applied. Cards in `rows` order.
+fn group_linked(hits: &[usize], def: &QueryDef, ctx: &Ctx, files: Option<&FileCache>) -> Option<Grouping> {
     let key = nfc(trim_ws(def.group_by.as_deref()?));
     if !linked_ok(&key, ctx.defs) {
         return None;
@@ -2535,13 +2538,37 @@ fn group_linked(hits: &[usize], def: &QueryDef, ctx: &Ctx) -> Option<Grouping> {
     let mut lanes: Vec<(String, Lane)> = Vec::new();
     let mut index: HashMap<String, usize> = HashMap::new();
     let mut none: Vec<LaneCard> = Vec::new();
+    let is_media = |o: &QueryObject| matches!(nfc(o.r#type).as_str(), "image" | "pdf");
+    // D-3604: the objects of the lanes' type that use each media object, read once and only when a result is one.
+    let mut users: HashMap<String, Vec<String>> = HashMap::new();
+    let media: Vec<&QueryObject> = hits.iter().map(|&oi| &ctx.objs[oi]).filter(|o| is_media(o)).collect();
+    if !media.is_empty() {
+        let mut by_file: HashMap<&str, Vec<String>> = HashMap::new();
+        for o in &media {
+            if let Some(f) = files.and_then(|c| c.live.resolve(parent(o.path), &file_target_in(o.attributes)?)) {
+                by_file.entry(f).or_default().push(nfc(o.path));
+            }
+        }
+        for o in ctx.objs.iter().filter(|o| nfc(o.r#type) == key) {
+            for (_, p) in &o.links {
+                users.entry(nfc(p)).or_default().push(nfc(o.path));
+            }
+            for t in &o.other_links {
+                let t = t.split(['|', '#']).next().unwrap_or(t).trim();
+                let used = files.and_then(|c| c.live.resolve(parent(o.path), t)).and_then(|f| by_file.get(f));
+                for m in used.into_iter().flatten() {
+                    users.entry(m.clone()).or_default().push(nfc(o.path));
+                }
+            }
+        }
+    }
     for (row, &oi) in hits.iter().enumerate() {
         let o = &ctx.objs[oi];
         let me = nfc(o.path);
+        let used_by: &[String] = if is_media(o) { users.get(&me).map(Vec::as_slice).unwrap_or_default() } else { &[] };
         let mut seen: HashSet<String> = HashSet::new();
         let mut kept = false;
-        for (_, p) in &o.links {
-            let p = nfc(p);
+        for p in o.links.iter().map(|(_, p)| nfc(p)).chain(used_by.iter().cloned()) {
             if p == me || p.starts_with("_templates/") || p.starts_with(".trash/") || !seen.insert(p.clone()) {
                 continue;
             }
@@ -3355,7 +3382,8 @@ fn row_of(o: &QueryObject, def: &QueryDef, ctx: &Ctx, group_key: Option<&str>) -
 
 /// `group_broken`: the effective `group_by` was present but couldn't be read (a broken key in the file the usage didn't
 /// replace): the usage still counts as grouped for the done lane.
-fn evaluate(objs: &[QueryObject], resolve: &dyn Fn(&str) -> Option<String>, defs: &Defs, def: &QueryDef, host: Option<&str>, env: &QueryEnv, group_broken: bool) -> Evaluated {
+#[allow(clippy::too_many_arguments)]
+fn evaluate(objs: &[QueryObject], resolve: &dyn Fn(&str) -> Option<String>, defs: &Defs, def: &QueryDef, host: Option<&str>, env: &QueryEnv, group_broken: bool, files: Option<&FileCache>) -> Evaluated {
     let mut broken: Vec<Broken> = Vec::new();
     let chosen: Vec<String> = def.types.iter().map(|t| nfc(t)).collect();
     let missing: Vec<&String> = chosen.iter().filter(|t| !defs.contains_key(*t) && !objs.iter().any(|o| o.r#type == t.as_str())).collect();
@@ -3447,7 +3475,7 @@ fn evaluate(objs: &[QueryObject], resolve: &dyn Fn(&str) -> Option<String>, defs
     let group = if def.group_by.is_some() {
         let g = if def.group_linked {
             // Part seven §62.4: a linked grouping, in every display.
-            group_linked(&hits, def, &ctx)
+            group_linked(&hits, def, &ctx, files)
         } else if def.group_period {
             group_period(&hits, def, &chosen, &ctx, done, &done_rows)
         } else if date_attr(def.group_by.as_deref().unwrap_or(""), &chosen, ctx.defs).is_some() {
@@ -3764,11 +3792,14 @@ impl QCore<'_> {
                 None => syntactic,
             };
             let group_broken = eval_def.group_by.is_none() && syntactic.iter().any(|b| b.at.is_none() && b.key == "group_by");
+            // D-3604: the vault's files, read before the index lock and only where images or PDFs can be grouped by a
+            // linked type.
+            let files = (eval_def.group_linked && (eval_def.types.is_empty() || eval_def.types.iter().any(|t| matches!(nfc(trim_ws(t)).as_str(), "image" | "pdf")))).then(|| self.shared.file_cache());
             // One index lock for the evaluation, the grouping and the rows' versions and excerpts (§1.6).
             let (e, task_defs) = {
                 let idx = lock(&self.shared.index);
                 idx.with_query_objects(|objs, resolve| {
-                    let mut e = evaluate(objs, resolve, &defs, &eval_def, host, env, group_broken);
+                    let mut e = evaluate(objs, resolve, &defs, &eval_def, host, env, group_broken, files.as_deref());
                     // Versions, excerpts and read-only flags serve the board's cards and moves (a List or Table run reads
                     // no note text for them; QA review of Q2; NFR-PERF-07, NFR-PERF-08), and Q2-T's task rows (CP-24,
                     // D-1916), all under this one lock.
