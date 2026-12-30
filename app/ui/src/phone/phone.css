@@ -887,8 +887,8 @@ html[data-layout="phone"] .phone-status .save-state.conflict,
 html[data-layout="phone"] .phone-status .save-state.failed { color: var(--danger); }
 html[data-layout="phone"] .phone-status .save-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 
-/* §7.2: a draft's Title field heads `main`. */
-html[data-layout="phone"] .phone-draft-title { padding: 12px 16px 0; }
+/* §7.2, §10.3 (D-3605): a draft starts with its type button and the Title field, on the text's left edge. */
+html[data-layout="phone"] .phone-draft-title { padding: 4px 0 0; }
 html[data-layout="phone"] .phone-draft-title .title-field { display: block; min-height: 32px; font-size: 24px; font-weight: 600; }
 
 /* §8: the formatting bar, its bottom on the keyboard's top. */
