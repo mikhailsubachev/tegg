@@ -3,7 +3,7 @@
 // - FR-EDT-01 AC-16 (the keyboard), AC-17 (the system menu), AC-19, AC-20 (keyboard input through the test IME);
 // - FR-UX-04 AC-8 (the bar on the IME frame), AC-9 (the tap case once), AC-10 (the keyboard stays);
 // - FR-EDT-06 AC-12, AC-13 (once); FR-EDT-08 AC-15…AC-18 (composition, kills, recovery, the renderer);
-// - FR-FMT-07 AC-38, AC-39; FR-FMT-12 AC-18; FR-VLT-05 AC-16…AC-18 (once each); FR-DLY-02 AC-11 (once); FR-TSK-02 AC-14 (once);
+// - FR-FMT-07 AC-38, AC-39; FR-FMT-12 AC-18; FR-VLT-05 AC-16, AC-17, AC-19 (once each); FR-DLY-02 AC-11 (once); FR-TSK-02 AC-14 (once);
 //   FR-INB-02 AC-18 (once); FR-HIS-01 AC-16 (once); FR-UX-08 AC-30; NFR-SEC-01 AC-5.
 // Every test starts with `ready()` (requireDevice, the test APK, the test IME): without an emulator it fails, never
 // skips. A fresh vault copy in shared storage per test (`pushEdit`); "untouched" is AND-1's `fileState`; "zero writes"
@@ -596,7 +596,7 @@ test('fr_vlt_05_ac16_new_opens_the_default_type', async () => {
   assert.deepEqual(fileState(vault), before, 'the vault is untouched');
 });
 
-test('fr_vlt_05_ac18_type_button_changes_the_draft', async () => {
+test('fr_vlt_05_ac19_type_button_changes_the_draft', async () => {
   ready();
   const vault = pushVault(['tests/fixtures/vaults/inbox', 'tests/fixtures/vaults/new-empty/.tegg'], 'Doručené');
   const before = fileState(vault);

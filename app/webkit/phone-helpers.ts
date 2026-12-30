@@ -663,7 +663,7 @@ export const blockTypeGroup = (page: Page) => page.getByRole('radiogroup', { nam
 export const panel = (page: Page, name: 'Link suggestions' | 'Tag suggestions' | 'Insert block') => page.getByRole('listbox', { name: rx(name) });
 export const mergeBanner = (page: Page) => page.getByRole('alert').filter({ hasText: /Changed outside Tegg/ });
 export const typeSheet = (page: Page) => page.getByRole('dialog', { name: rx('New object') });
-/** D-3605: the type button of an unsaved draft (android-edit.md FR-VLT-05 AC-18, contract §10.3), named `Type: <Name>`
+/** D-3605: the type button of an unsaved draft (android-edit.md FR-VLT-05 AC-19, contract §10.3), named `Type: <Name>`
  *  (by its command too: Search has a `Type: …` chip of its own). */
 export const draftTypeButton = (page: Page) => main(page).getByRole('button', { name: /^⟦?Type: / }).and(page.locator('[data-command="phone.draft.type"]'));
 /** D-3605: the way to the type sheet: `New` opens the draft, the draft's type button opens the sheet. */

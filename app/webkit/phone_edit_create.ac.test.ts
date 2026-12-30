@@ -1,5 +1,5 @@
 // Slice AND-3, L5p (projects `phone-webkit`, `phone-chromium`): docs/acceptance/android-edit.md, creating on the phone:
-// - FR-VLT-05 AC-16 (`New` opens the default type), AC-17 (an unsaved draft), AC-18 (the type button; D-3605);
+// - FR-VLT-05 AC-16 (`New` opens the default type), AC-17 (an unsaved draft), AC-19 (the type button; D-3605);
 // - FR-NAV-01 AC-25 (D-1343's create buttons on Search), FR-LNK-04 AC-14 (the Create offer as a sheet), FR-DLY-02
 //   AC-11 (Today is virtual until a keystroke).
 // Contract docs/contracts/android-edit.md §7.2, §7.5 (focus and `android_ime`), §10.3 (the type sheet), §10.4 (the offer),
@@ -121,7 +121,7 @@ test('fr_vlt_05_ac17_choice_opens_an_unsaved_draft', async ({ page, browser }) =
   await p2.close();
 });
 
-// ------------------------------------------------------------------------------------------------ FR-VLT-05 AC-18
+// ------------------------------------------------------------------------------------------------ FR-VLT-05 AC-19
 
 const TITLE = 'Plán výletu';
 /** `New` on the Inbox, with `Plán výletu` typed into `Title` and not committed. */
@@ -139,7 +139,7 @@ async function openFromButton(page: Page) {
   return must(typeSheet(page), 'the sheet "New object"');
 }
 
-test('fr_vlt_05_ac18_type_button_opens_the_sheet', async ({ page }) => {
+test('fr_vlt_05_ac19_type_button_opens_the_sheet', async ({ page }) => {
   const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
   const before = await fileStateOf(core);
   await tap(page, barButton(page, 'New'), 'New');
@@ -175,7 +175,7 @@ test('fr_vlt_05_ac18_type_button_opens_the_sheet', async ({ page }) => {
   await assertZeroWrites(core, before, 'the type sheet');
 });
 
-test('fr_vlt_05_ac18_type_button_changes_the_draft', async ({ page }) => {
+test('fr_vlt_05_ac19_type_button_changes_the_draft', async ({ page }) => {
   const { core, before } = await typedDraft(page);
   await openFromButton(page);
   await sleep(1200); // fixed-wait: the sheet taking the focus must not commit the title
@@ -209,7 +209,7 @@ test('fr_vlt_05_ac18_type_button_changes_the_draft', async ({ page }) => {
   assert.ok(await h1Is(page, 'Nápady'), 'the chip opens the type\'s page');
 });
 
-test('fr_vlt_05_ac18_closing_the_sheet_keeps_the_draft', async ({ page }) => {
+test('fr_vlt_05_ac19_closing_the_sheet_keeps_the_draft', async ({ page }) => {
   const { core, before } = await typedDraft(page);
   for (const how of ['scrim', 'Close', 'Back', 'its own type'] as const) {
     const s = await openFromButton(page);
@@ -228,7 +228,7 @@ test('fr_vlt_05_ac18_closing_the_sheet_keeps_the_draft', async ({ page }) => {
   await assertZeroWrites(core, before, 'closing the sheet');
 });
 
-test('fr_vlt_05_ac18_one_back_after_a_change_of_type', async ({ page }) => {
+test('fr_vlt_05_ac19_one_back_after_a_change_of_type', async ({ page }) => {
   const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
   const before = await fileStateOf(core);
   await openTypeSheet(page, 'tap');
@@ -241,7 +241,7 @@ test('fr_vlt_05_ac18_one_back_after_a_change_of_type', async ({ page }) => {
   await assertZeroWrites(core, before, 'a changed, untitled draft');
 });
 
-test('fr_vlt_05_ac18_background_with_the_sheet_open', async ({ page }) => {
+test('fr_vlt_05_ac19_background_with_the_sheet_open', async ({ page }) => {
   const { core, before } = await typedDraft(page);
   await openFromButton(page);
   const row = await (await must(option(page, /^Nápad\b/), 'Nápad')).elementHandle();
@@ -260,6 +260,48 @@ test('fr_vlt_05_ac18_background_with_the_sheet_open', async ({ page }) => {
   assert.match((await core.files())['Quick Notes/Plán výletu.md'] ?? '', /^type: quick-note {2}$/m, 'with the type the draft had');
   assert.equal(await typeSheet(page).count(), 0, 'the sheet stays closed');
   assert.equal(await draftTypeButton(page).count(), 0, 'the note is saved: no type button');
+});
+
+// QA review of D-3605: leaving, a sync run and a slow or retried first write.
+
+test('fr_vlt_05_ac19_leaving_after_a_change_of_type_saves_the_title', async ({ page }) => {
+  const { core, before } = await typedDraft(page);
+  await openFromButton(page);
+  await tap(page, option(page, /^Nápad\b/), 'Nápad');
+  await draftIs(page, 'New Nápad', 'Nápad chosen');
+  assert.equal(await systemBack(page), 'handled', 'Back');
+  assert.ok(await h1Is(page, 'Inbox'), 'Back leaves the draft');
+  await settledWriteCalls(core, 1, 3000);
+  await assertWritesExactly(core, before, [{ cmd: 'note_create', path: 'Nápady/Plán výletu.md' }], 'leaving the draft');
+});
+
+test('fr_vlt_05_ac19_a_sync_run_leaves_a_typed_title_alone', async ({ page }) => {
+  const { core, before } = await typedDraft(page);
+  const syncFlush = () => page.evaluate(() => (window as unknown as { __teggFake: { emit(e: string, p: unknown): void } }).__teggFake.emit('sync:flush', { runId: 1 }));
+  await syncFlush();
+  await sleep(800); // fixed-wait: the sync run must not write the draft
+  await assertZeroWrites(core, before, 'a sync run while the title is typed');
+  await openFromButton(page);
+  await syncFlush();
+  await sleep(800); // fixed-wait: the sync run must not write the draft
+  assert.equal(await typeSheet(page).count(), 1, 'the sheet stays open');
+  await tap(page, option(page, /^Nápad\b/), 'Nápad');
+  await draftIs(page, 'New Nápad', 'Nápad chosen');
+  await assertZeroWrites(core, before, 'and nothing is written');
+});
+
+test('fr_vlt_05_ac19_no_choice_while_the_first_write_is_on_its_way', async ({ page }) => {
+  const { core, before } = await typedDraft(page);
+  await core.delayCommand('note_create', 1500);
+  await ime(page, [{ enter: true }]);
+  await eventually(() => writeCalls(core), (w) => w.length === 1, 1000);
+  const b = draftTypeButton(page);
+  if (await b.count()) await b.evaluate((e) => (e as HTMLElement).click());
+  await sleep(300); // fixed-wait: the sheet must not open
+  assert.equal(await typeSheet(page).count(), 0, 'the sheet doesn\'t open during the first write');
+  assert.ok(await h1Is(page, TITLE), 'the saved note');
+  await sleep(1200); // fixed-wait: no second write may follow
+  await assertWritesExactly(core, before, [{ cmd: 'note_create', path: 'Quick Notes/Plán výletu.md' }], 'one file');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-NAV-01 AC-25
