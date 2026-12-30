@@ -363,7 +363,8 @@ and `editor_close` are sent as on the desktop.
   `TitleField` (`role="textbox"` `Title`, `contenteditable`, `enterkeyhint="next"`), then `p[role="status"]`
   `newObject.notSaved`, then the strip and the body. Typing writes nothing (D-522). Enter (`beforeinput`
   `insertParagraph`, or `keydown` Enter) or `Saver.flush` commits: `forceFirst`, one `note_create`; the route becomes
-  `note/<path>` without remounting (App's `history.replace`); the caret moves to the start of the body (§7.5); the
+  `note/<path>` without remounting (App's `history.replace`); the caret moves to the start of the body at the commit,
+  before the file exists (§7.5; FR-VLT-05 AC-17); the
   `TitleField` is replaced by the fixed `h1`. An empty title writes `Untitled` (D-523).
 - No phone surface calls `note_rename` or writes `title:` to an existing file: on the phone `NotePage`'s title commit
   path (`onTitleBlur` → rename) exists only for drafts.
@@ -390,8 +391,9 @@ The menu `More actions` (AND-2 §9.1), in this order:
 
 `NotePageApi.placeFocus` on the phone: the app bar's `h1` (D-130) for every open (list row, link, pin, Back, cold start,
 `Today`, Search's and the offer's creates); for a draft from `New`, `Title` followed by `ipc.androidIme(true)` (CP-5). No
-caret is placed and `android_ime` is not called otherwise. After a draft's title commit the caret goes to the start of
-the body (`caretToStart()`) and the keyboard stays. `note-ready` is marked once the editor is mounted and editable
+caret is placed and `android_ime` is not called otherwise. At a draft's title commit the caret goes to the start of
+the body (`caretToStart()`) and the keyboard stays; the first write's result moves it only when the commit could not
+(the editor not ready, an empty title). `note-ready` is marked once the editor is mounted and editable
 (§15.2).
 
 ### 7.6 The body (FR-UX-08 AC-30)

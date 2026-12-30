@@ -494,6 +494,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 - **AC-17** **A choice opens an unsaved draft (D-520…D-523, D-2007; AP-2073; T1).**
   - A tap on `Nápad` opens `new/nápad`: `Title` in edit mode with the keyboard, the app bar's `h1` `New Nápad`, and `Not saved yet…`. Nothing is written until D-522's first write, which creates `Nápady/<title>.md` with `hodnocení: 3`, `oblast: osobní` and `review: unreviewed` (AC-2).
   - Leaving the draft untouched (Back) writes nothing and drops its history entry (D-521).
+  - `Next` on a typed `Title` puts the caret into the body at once, also while the file is still being created: what is typed from then on goes into the body, nothing typed is lost, and the caret stays where the user types once the note exists *(added 2026-12-30, owner's report on 0.24.0; regression `bug_nexttitle_fr_vlt_05_text_typed_after_next_is_kept_<n>`)*.
   - `Task` opens `new/task`, as on the desktop since D-1906; its first write holds `status: To do` (D-470).
   - With `default-type: Daily Note`, the default row opens today's Daily Note (D-353).
 

@@ -32,7 +32,7 @@ for (const [i, c] of TYPED.entries()) {
     assert.equal((await core.files())['Pages/Čajovna.md'], undefined, `${c.what}: typed while the note is still being created`);
     assert.equal(await noteBody(page).innerText(), 'První slovo ', `${c.what}: the text is in the body, its last space too`);
     assert.ok(await eventually(async () => bodyOf((await core.files())['Pages/Čajovna.md']), (t) => t === 'První slovo\n', 6000), `${c.what}: the note is created with its title, and the text is saved`);
-    assert.ok(await eventually(() => titleField(page).count(), (n) => n === 0, 2000), 'the title is fixed (D-2503)');
+    assert.equal(await eventually(() => titleField(page).count(), (n) => n === 0, 2000), 0, 'the title is fixed (D-2503)');
     assert.equal(await noteBody(page).innerText(), 'První slovo ', `${c.what}: nothing disappears once the note exists`);
     // The caret stays where the user types: the next word goes on after the last one.
     assert.deepEqual([(await caretInfo(page)).inBody, await bodyFocused(page)], [true, true], `${c.what}: the caret stays in the body`);
