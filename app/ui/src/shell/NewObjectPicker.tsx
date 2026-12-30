@@ -31,7 +31,7 @@ export function pickerTypes(types: TypeDefDto[], defaultKey: string | null): Typ
   return list;
 }
 
-export function NewObjectPicker({ types, defaultKey, at, onChoose, onClose, sheet = false }: {
+export function NewObjectPicker({ types, defaultKey, at, onChoose, onClose, sheet = false, current: currentKey }: {
   types: TypeDefDto[];
   /** `undefined` while it is being read: ⏎ then waits for it. */
   defaultKey: string | null | undefined;
@@ -42,11 +42,13 @@ export function NewObjectPicker({ types, defaultKey, at, onChoose, onClose, shee
   /** Slice AND-3 (android-edit §10.3): the content of the phone's `New object` sheet: the field and the list only, the
    *  field not focused at opening (the keyboard stays hidden). */
   sheet?: boolean;
+  /** D-3605: the type selected at opening instead of the default (a draft's type button). */
+  current?: string;
 }) {
   const all = useMemo(() => pickerTypes(types, defaultKey ?? null), [types, defaultKey]);
   const [q, setQ] = useState('');
   const shown = useMemo(() => all.filter((x) => typeMatches(x.name, q)), [all, q]);
-  const startAt = () => { const i = shown.findIndex((x) => x.key === defaultKey); return q.trim() || i < 0 ? 0 : i; };
+  const startAt = () => { const i = shown.findIndex((x) => x.key === (currentKey ?? defaultKey)); return q.trim() || i < 0 ? 0 : i; };
   const [sel, setSel] = useState(startAt);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => { if (!sheet) input.current?.focus(); }, []); // eslint-disable-line react-hooks/exhaustive-deps

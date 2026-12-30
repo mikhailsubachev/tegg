@@ -68,7 +68,7 @@ export function PhoneFrame(props: {
   onMenu: () => void;
   onSearch: () => void;
   onToday: () => void;
-  /** Slice AND-3 (android-edit §10.3): `New` opens the type sheet. */
+  /** D-3605 (android-edit §10.3): `New` opens an unsaved note of the default type. */
   onNew: () => void;
   current: BarTab;
   /** A full-screen map hides the bottom bar too (§8.2). */
