@@ -674,7 +674,7 @@ These need the owner's phone, Google account or sync app. They are recorded in `
 ## Real-app tests (D-382)
 
 `app/e2e-android/` (test APK on the emulator, a fresh vault copy in shared storage per test, the test IME of AP-2084):
-- `android_edit.ac.test.ts`: FR-EDT-01 AC-16, AC-17, AC-19, AC-20; FR-UX-04 AC-8…AC-10; FR-EDT-06 AC-12, AC-13; FR-EDT-08 AC-15…AC-18; FR-FMT-07 AC-38, AC-39; FR-FMT-12 AC-18; FR-VLT-05 AC-17; FR-DLY-02 AC-11; FR-TSK-02 AC-14; FR-INB-02 AC-18; FR-HIS-01 AC-16; FR-UX-08 AC-30; NFR-SEC-01 AC-5.
+- `android_edit.ac.test.ts`: FR-EDT-01 AC-16, AC-17, AC-19, AC-20; FR-UX-04 AC-8…AC-10; FR-EDT-06 AC-12, AC-13; FR-EDT-08 AC-15…AC-18; FR-FMT-07 AC-38, AC-39; FR-FMT-12 AC-18; FR-VLT-05 AC-16…AC-18; FR-DLY-02 AC-11; FR-TSK-02 AC-14; FR-INB-02 AC-18; FR-HIS-01 AC-16; FR-UX-08 AC-30; NFR-SEC-01 AC-5.
 - `android_edit_sync.ac.test.ts`: FR-SYN-03 AC-40, AC-41, AC-43, AC-44; FR-SYN-04 AC-14, AC-16; FR-SYN-06 AC-56, AC-57; FR-SYN-02 AC-17.
 - `nightly_android_edit.ac.test.ts`: FR-SYN-02 AC-16; NFR-PERF-06 AC-8; NFR-PERF-05 AC-7.
 

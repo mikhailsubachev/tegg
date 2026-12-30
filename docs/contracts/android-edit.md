@@ -510,7 +510,7 @@ desktop's `Create “<q>”` and `Create “<q>” as…` (the latter opens the 
 `quick-note` when it is `daily-note` or unknown). It opens no sheet and writes nothing.
 
 On an unsaved draft `main` starts with `button[data-command="phone.draft.type"]`, `aria-label` `Type: <Name>`
-(`capture.type`), `aria-haspopup="dialog"`, above `Title`. It is there while the draft has no file. A tap opens AND-2's
+(`capture.type`) (its command is listed as `Type`), `aria-haspopup="dialog"`, above `Title`. It is there while the draft has no file. A tap opens AND-2's
 `Sheet` with title `New object` (`newPicker.title`): the `NewObjectPicker` content (`combobox` `Choose a type` with
 `newPicker.placeholder`, `listbox` `Types` in `captureTargets` order; the draft's type `aria-selected`, the vault's
 default marked `Default`), the field not focused at opening. A row tap replaces the draft with one of that type and keeps
