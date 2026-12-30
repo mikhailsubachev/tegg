@@ -370,7 +370,7 @@ export function App() {
   useEffect(() => {
     if (!isAndroid() || !vault) return;
     const stop = startSync();
-    const un = syncEvents.flush((p) => { void flushNote().then(() => syncIpc.signal('flushed', p.runId)).catch(() => {}); });
+    const un = syncEvents.flush((p) => { void (noteApi.current?.flushForSync?.().catch(() => {}) ?? flushNote()).then(() => syncIpc.signal('flushed', p.runId)).catch(() => {}); });
     return () => { stop(); void un.then((f) => f()); };
   }, [vault?.path, flushNote]); // eslint-disable-line react-hooks/exhaustive-deps
   // Slice AND-2 (android-phone §8.2): on the phone the refusal is the notice, not AND-1's alert.
@@ -469,7 +469,7 @@ export function App() {
   const openingNew = useRef(false);
   const loadTypes = useCallback((): Promise<unknown> => {
     ipc.conflicts().then((c) => { setConflicts(c.length); setIndexConflicts(c); }, () => { setConflicts(0); setIndexConflicts([]); });
-    preparedAhead.current.clear();
+    preparedAhead.current = new Map(); // a read still on its way fills the old map, never this one
     if (isPhone()) {
       void ipc.switcher('?', 0).then((items) => items.find((i) => i.kind === 'create')?.type ?? null, () => undefined)
         .then((key) => { defaultTypeKey.current = key; });
@@ -875,7 +875,13 @@ export function App() {
   // D-520: a draft's bytes come from the creation path (D-232) with an empty title; its first write creates the file
   // and the route becomes the note's without remounting the page (as a rename, FR-FMT-08 AC-5).
   /** FR-VLT-05 AC-4: the unwritten draft becomes one of another type and keeps its title; nothing is written. */
-  const draftAs = (key: string) => {
+  const draftAs = async (key: string) => {
+    // D-3605: on the phone the new type is read first, so a type that can't be read keeps the draft and its title.
+    if (isPhone() && !preparedAhead.current.has(key.normalize('NFC'))) {
+      const p = await prepareObject(key).catch(() => null);
+      if (!p) { setMessage(t('error.io')); return; }
+      preparedAhead.current.set(key.normalize('NFC'), p);
+    }
     carryTitle.current = noteApi.current?.title() ?? null;
     noteApi.current?.discardDraft();
     void go({ id: 'new/<type>', param: key });
@@ -922,17 +928,18 @@ export function App() {
     // keyboard's first letters reach `Title`.
     const ready = preparedAhead.current.get(key);
     if (ready) run(ready);
-    else void prepareObject(key).then(run, () => setMessage(t('error.io')));
+    else void prepareObject(key).then(run, () => { carryTitle.current = null; setMessage(t('error.io')); });
     return () => { live = false; };
   }, [routeKey, navKey]);
   // Slice AND-3 (§10.3): while the phone's type sheet is open, its types are read ahead (reads only).
   const sheetOpen = isPhone() && !!typeChooser?.current;
   useEffect(() => {
     if (!sheetOpen) return;
+    const ahead = preparedAhead.current;
     for (const ty of pickerTypes(typesRef.current, null)) {
       const k = ty.key.normalize('NFC');
-      if (preparedAhead.current.has(k)) continue;
-      prepareObject(k).then((p) => { preparedAhead.current.set(k, p); }, () => {});
+      if (ahead.has(k)) continue;
+      prepareObject(k).then((p) => { ahead.set(k, p); }, () => {});
     }
   }, [sheetOpen]);
   // D-1674: the second click of a double-click that opened this page acts on nothing here.
@@ -1103,8 +1110,9 @@ export function App() {
       if (isPhone()) {
         if (openingNew.current) return;
         openingNew.current = true;
+        const since = navSeq.current;
         void ipc.switcher('?', 0).then((items) => items.find((i) => i.kind === 'create')?.type ?? null, () => defaultTypeKey.current ?? null)
-          .then((key) => { defaultTypeKey.current = key; newOf(key && key !== 'daily-note' ? key : 'quick-note'); })
+          .then((key) => { defaultTypeKey.current = key; if (navSeq.current === since) newOf(key && key !== 'daily-note' ? key : 'quick-note'); })
           .finally(() => { openingNew.current = false; });
         return;
       }

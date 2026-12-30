@@ -141,6 +141,9 @@ export type NotePageApi = {
   /** Slice AND-3 (android-edit §11.1, §11.2): the phone went to the background: a typed draft title is committed, the
    *  note saved as shown (a composing word included); edits that can't be written are kept as a recovery copy. */
   flushHidden?: () => Promise<void>;
+  /** D-3605 (FR-VLT-05 AC-19): before a sync run: as `flush`, but an unsaved draft whose title is still being typed stays
+   *  unsaved (it has no file to sync, and saving it would fix its title and type). */
+  flushForSync?: () => Promise<void>;
   /** Slice AND-3 (§7.1): why the note is read-only on the phone (null when editable), and whether by its NFD name. */
   readOnly?: () => { reason: string; nfd: boolean } | null;
   /** Slice NH (FR-TYP-08 AC-19): Created and Modified as the note has them now; null without a file. */
@@ -676,6 +679,9 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
 
   const flush = useCallback(async () => {
     const s = saver.current;
+    // D-522 (FR-VLT-05 AC-19): a title carried over a change of type is in the draft as it opened, so only this makes
+    // leaving it a write.
+    if (s && isDraft() && titleRef.current.trim() !== '') s.forceFirst = true;
     // D-421: leaving the page saves every file it edits (FR-EMB-03 AC-7).
     await Promise.all([s ? s.flush() : Promise.resolve(), embeds.flush()]);
   }, []);
@@ -687,6 +693,11 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     flush,
     dates: () => datesNow.current,
     readOnly: () => (readOnlyNow.current ? { reason: readOnlyNow.current, nfd: !!live.current.loaded?.nfd } : null),
+    flushForSync: async () => {
+      const s = saver.current;
+      if (s && isDraft() && s.state === 'saved' && !s.busy) return;
+      await flush();
+    },
     flushHidden: async () => {
       const s = saver.current, ed = edRef.current;
       if (!s || !ed) return;
@@ -709,7 +720,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       if (a && a.matches('input, textarea, [contenteditable="true"]') && a.closest('[data-attribute-panel]')) flushSync(() => a.blur());
       // A draft with a typed title: its commit is the first write (D-522).
       if (isDraft() && titleRef.current.trim() !== '') {
-        // FR-VLT-05 AC-18: written with the type it has now, so its type sheet closes and chooses nothing any more.
+        // FR-VLT-05 AC-19: written with the type it has now, so its type sheet closes and chooses nothing any more.
         if (choosingType.current) { choosingType.current = false; closeTypeChooser(); }
         s.forceFirst = true;
         s.changed();
@@ -1675,13 +1686,13 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     else void startMove(key, toName, []);
   };
   changeTypeRef.current = changeType;
-  /** D-3605 (FR-VLT-05 AC-18): the unsaved draft's type button on the phone. Nothing is written by opening the sheet or by
+  /** D-3605 (FR-VLT-05 AC-19): the unsaved draft's type button on the phone. Nothing is written by opening the sheet or by
    *  a choice; closed without one, the caret is in `Title` again. */
   const chooseDraftType = () => {
     const s = saver.current;
     if (!s || !isDraft()) return;
     // Text typed a moment ago is on its way to its first write, which fixes the type (D-2007): save it, don't offer.
-    if (s.state === 'saving') { void flush(); return; }
+    if (s.state === 'saving' || s.busy) { void flush(); return; }
     const toTitle = (tries = 0) => {
       const tf = titleEl.current;
       if (!isDraft() || !tf?.isConnected) return;
@@ -1692,9 +1703,13 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     const done = () => { choosingType.current = false; setTimeout(() => toTitle(), 0); };
     choosingType.current = chooseType((key) => {
       if (!choosingType.current) return;
+      // The first write is on its way (a retry of a failed one): the type is fixed with it.
+      if (saver.current?.busy) { choosingType.current = false; return; }
       if (key === chipKey) { done(); return; }
       choosingType.current = false;
+      const kept = s.state === 'failed'; // a draft whose first save failed can change its type in place, on this page
       void changeType(key);
+      if (kept) setTimeout(() => toTitle(), 0);
     }, { current: chipKey, onClose: () => { if (choosingType.current) done(); } });
   };
   const startMove = async (key: string, toName: string, map: { from: string; to: string }[]) => {
