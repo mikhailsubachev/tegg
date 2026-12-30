@@ -416,7 +416,7 @@ test('fr_ux_04_ac20_more_actions_on_a_note', async ({ browser }) => {
     const names = (await m.getByRole('menuitem').allInnerTexts()).map(flat);
     return names;
   };
-  assert.deepEqual(await items(), ['Show Markdown source', 'Pin', 'Move to trash'], 'Cíl: More actions lists exactly Show Markdown source, Pin, Move to trash');
+  assert.deepEqual(await items(), ['Show Markdown source', 'Pin', 'Export…', 'Move to trash'], 'Cíl: More actions lists exactly Show Markdown source, Pin, Export…, Move to trash');
   await page.keyboard.press('Escape');
   assert.equal(await appBar(page).getByRole('button', { name: /Find in note/ }).count(), 0, 'no Find in note button in the app bar');
   // Show Markdown source from another tab selects Note and shows the source view
@@ -437,7 +437,7 @@ test('fr_ux_04_ac20_more_actions_on_a_note', async ({ browser }) => {
   await needTabs(ro, 'Neplatná hlavička');
   await (await must(moreButton(ro), 'More actions')).click();
   const names = (await (await must(moreMenu(ro), 'menu More actions')).getByRole('menuitem').allInnerTexts()).map(flat);
-  assert.deepEqual(names, ['Show formatted note'], 'invalid frontmatter (source view, read-only): exactly Show formatted note');
+  assert.deepEqual(names, ['Show formatted note', 'Export…'], 'invalid frontmatter (source view, read-only): exactly Show formatted note and Export…');
   assert.ok(!names.some((n) => /Find in note|Properties/.test(n)), 'no Find in note or Properties item');
   await ro.close();
 });

@@ -127,6 +127,10 @@ export function useQueryRun(source: QuerySourceDto | null, host: string | null):
       if (paths.some((p) => near.has(p))) { later(); return; }
       const types = res.def?.types ?? [];
       if (types.length) {
+        // Linked lanes depend on the lane objects' titles, paths and, for images and PDFs, embeds (D-3604), and those
+        // objects needn't be results.
+        const by = res.usage ?? res.def;
+        if (by?.groupLinked && by.groupBy && s.types.some((t) => nfc(t) === nfc(by.groupBy!))) { later(); return; }
         if (s.types.some((t) => types.some((x) => nfc(x) === nfc(t)))) later();
         return;
       }

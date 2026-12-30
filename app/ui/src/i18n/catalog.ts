@@ -2328,6 +2328,13 @@ export const en: Catalog = {
   'export.running': 'Exporting…',
   'export.done': 'Exported to {name}',
   'export.reveal': 'Show in Finder',
+  // Slice EX-P (android-export §4): the phone's.
+  'export.share': 'Share…',
+  'export.save': 'Save…',
+  'export.open': 'Open',
+  'export.noViewer': 'No app on this phone opens this file.',
+  'export.openFailed': 'The file couldn\'t be opened.',
+  'export.kept': 'The note couldn\'t be exported, and the file it was to replace couldn\'t be restored. Tegg kept a copy of that file.',
   'export.inVault': 'Choose a folder outside the vault.',
   'export.chooseAgain': 'Choose again…',
   'export.failed': 'The note couldn\'t be exported.',

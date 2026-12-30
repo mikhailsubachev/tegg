@@ -120,6 +120,66 @@ mod android {
                 .map(|_| ())
                 .map_err(|e| e.to_string())
         }
+        /// android-export §3 (D-3602): Android's share sheet with the file `path`.
+        pub fn export_share(&self, path: &str, mime: &str) -> Result<(), String> {
+            self.0.run_mobile_plugin::<Empty>("exportShare", serde_json::json!({ "path": path, "mime": mime })).map(|_| ()).map_err(|e| e.to_string())
+        }
+        /// Android's file window; `Ok(None)`: cancelled.
+        pub fn export_pick(&self, name: &str, mime: &str) -> Result<Option<ExportPicked>, String> {
+            self.0
+                .run_mobile_plugin::<PickedResp>("exportPick", serde_json::json!({ "name": name, "mime": mime }))
+                .map(|r| r.uri.map(|uri| ExportPicked { uri, name: r.name, paths: r.paths, made: r.made }))
+                .map_err(|e| e.to_string())
+        }
+        /// Copies the file `path` into the document; a failure leaves what was there before. `Err("Kept")`: it couldn't, and
+        /// the file `keep` has the old bytes.
+        pub fn export_copy(&self, path: &str, uri: &str, made: bool, keep: &str) -> Result<(), String> {
+            self.0
+                .run_mobile_plugin::<Empty>("exportCopy", serde_json::json!({ "path": path, "uri": uri, "made": made, "keep": keep }))
+                .map(|_| ())
+                .map_err(|e| if e.to_string().contains("Kept") { "Kept".into() } else { e.to_string() })
+        }
+        /// Deletes a document `export_pick` has just made.
+        pub fn export_drop(&self, uri: &str) -> Result<(), String> {
+            self.0.run_mobile_plugin::<Empty>("exportDrop", serde_json::json!({ "uri": uri })).map(|_| ()).map_err(|e| e.to_string())
+        }
+        /// `Err("NoHandler")` when no app shows it.
+        pub fn export_open(&self, uri: &str, mime: &str) -> Result<(), String> {
+            self.0
+                .run_mobile_plugin::<Empty>("exportOpen", serde_json::json!({ "uri": uri, "mime": mime }))
+                .map(|_| ())
+                .map_err(|e| if e.to_string().contains("NoHandler") { "NoHandler".into() } else { e.to_string() })
+        }
+        /// Prints the export page for `input` into the file `to`. `Err("Timeout")` when the page wasn't ready.
+        pub fn export_pdf(&self, input: &str, title: &str, letter: bool, to: &str) -> Result<(), String> {
+            self.0
+                .run_mobile_plugin::<Empty>("exportPdf", serde_json::json!({ "input": input, "title": title, "letter": letter, "to": to }))
+                .map(|_| ())
+                .map_err(|e| if e.to_string().contains("Timeout") { "Timeout".into() } else { e.to_string() })
+        }
+    }
+
+    /// android-export §3: the document chosen in Android's file window.
+    pub struct ExportPicked {
+        pub uri: String,
+        /// The name it got.
+        pub name: String,
+        /// Its real places, as far as Android tells them.
+        pub paths: Vec<String>,
+        /// Android made it just now: it is empty.
+        pub made: bool,
+    }
+
+    #[derive(Deserialize)]
+    struct PickedResp {
+        #[serde(default)]
+        uri: Option<String>,
+        #[serde(default)]
+        name: String,
+        #[serde(default)]
+        paths: Vec<String>,
+        #[serde(default)]
+        made: bool,
     }
 
     #[derive(Deserialize)]
@@ -154,7 +214,7 @@ mod android {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{Access, Insets, TeggAndroid, WindowState};
+pub use android::{Access, ExportPicked, Insets, TeggAndroid, WindowState};
 
 /// The plugin; on Android its setup manages `TeggAndroid`.
 pub fn init<R: Runtime>() -> TauriPlugin<R> {

@@ -16,7 +16,11 @@ export type Prepared = { name: string; missing: string[] } & (
   | { format: 'md' | 'zip' | 'txt'; note: string; text: string; files: ExportOut['files'] }
   | { format: 'pdf'; doc: ExportDoc; properties: boolean; page: PageSize; files: ExportOut['files'] });
 
-export type ExportMessage = { kind: 'running' } | { kind: 'failed' } | { kind: 'done'; id: number; name: string; missing: number };
+export type ExportMessage = { kind: 'running' } | { kind: 'failed' } | { kind: 'done'; id: number; name: string; missing: number }
+  // Slice EX-P (android-export §4): after `Share…` with files missing, and `Open` without an app for the file.
+  | { kind: 'missing'; missing: number } | { kind: 'noViewer' } | { kind: 'openFailed' }
+  // A failed save that couldn't put the replaced file back: `id` is its kept copy.
+  | { kind: 'kept'; id: number };
 
 /** Opens the dialog for the note that is shown; set by the app window. */
 export const exportRequest: { current: (() => void) | null } = { current: null };
