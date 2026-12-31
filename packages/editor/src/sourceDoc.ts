@@ -127,7 +127,8 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     const patched = bodiesOnly ? queryBodyPatch(original!, node, srcRaw!) : null
     if (bodiesOnly && patched === null) throw new VerifyError(QUERY_PATCH_FAILED)
     const boxed = !isRaw && patched === null && srcRaw !== undefined ? checkboxPatch(original!, node, doc.blocks[src!]) : null
-    const sourcePatch = boxed !== null ? boxed : !isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null
+    const tabled = boxed === null && !isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null
+    const sourcePatch = boxed ?? tabled
     // Bug AND-3: a changed list keeps its unchanged items' bytes (and with them its spacing). Issue #173: so does each
     // half of a split list, the second half too, though the first half already took its `srcIndex`.
     const origin = src !== null && src < originals.length ? originals[src] : null
@@ -141,7 +142,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     // A raw block holds bytes the file already had (a copy, a moved or mode-changed embed): never re-normalized, so
     // an NFD embed line stays NFD when duplicated (AP-336, FR-FMT-07 AC-15). A query-fence patch keeps the container's
     // bytes too (its new lines come from `withUsage` in NFC, D-1885). Rendered blocks are written in NFC.
-    const written = isRaw || patched !== null ? fitEol(md, eol) : kept !== null ? fitEol(kept, eol) : fit(md, eol)
+    const written = isRaw || patched !== null || tabled !== null ? fitEol(md, eol) : kept !== null ? fitEol(kept, eol) : fit(md, eol)
     items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw, asIs: isRaw || boxed !== null || (ind !== '' && flat === null && (patched !== null || !!sourcePatch || kept !== null)) })
   })
 
@@ -449,10 +450,6 @@ function checkboxPatch(original: PMNode, node: PMNode, block: Doc['blocks'][numb
 }
 
 /**
- * A table whose shape and alignment are unchanged is written by replacing only the rows that changed, each as
- * `| cell | cell |`, so editing one cell never re-pads the whole table (FR-EDT-02 AC-20). Pipes in cells are escaped.
- */
-/**
  * FR-FMT-07 AC-41, FR-FMT-12 AC-19 (new-object-menu.md R237): an edited paragraph whose source is written as Tegg
  * would render it (up to Unicode normalization and line endings) keeps its bytes outside the changed range: only the
  * span between the first and last rendered difference is replaced, so NFD text around an inserted link stays NFD and
@@ -593,6 +590,11 @@ function listItemPatch(original: PMNode, node: PMNode, raw: string): { text: str
   }
 }
 
+/**
+ * A table with the columns it had is written by replacing only the rows that changed, each as `| cell | cell |`, and
+ * the changed alignments of the delimiter row; a row that only moved keeps its line (FR-EDT-02 AC-20, AC-29, AC-33).
+ * Pipes in cells are escaped; only the new text is put in NFC, so the other lines keep their bytes.
+ */
 function tablePatch(original: PMNode, node: PMNode, raw: string): string | null {
   if (node.type.name !== 'table' || original.type.name !== 'table') return null
   const lines = raw.replace(/\r\n/g, '\n').split('\n')
@@ -617,7 +619,7 @@ function tablePatch(original: PMNode, node: PMNode, raw: string): string | null 
       const md = renderBlock(pmToBlock({ type: 'paragraph', content: cellContent(cell.firstChild?.toJSON().content ?? []) }))
       cells.push(md.replace(/\n/g, ' ').replace(/(^|[^\\])\|/g, '$1\\|').replace(/(^|[^\\])\|/g, '$1\\|'))
     })
-    out.push(`| ${cells.join(' | ')} |`)
+    out.push(`| ${cells.join(' | ')} |`.normalize('NFC'))
   }
   out.splice(1, 0, delimiter)
   return out.join('\n')
@@ -973,7 +975,8 @@ export function comparable(json: JSONContent): JSONContent {
   if (Object.keys(attrs).length) out.attrs = attrs
   // An e-mail address in text always reads back as a GFM autolink literal (`mailto:` link with the address as its
   // text), even when written `\@`; it is the same content as the typed text (bug_3d_fr_edt_08_email_in_body_saves).
-  const marks = json.marks?.filter((m) => !(m.type === 'link' && json.text !== undefined && m.attrs?.href === `mailto:${json.text}`))
+  // `code` on a chip, a tag or a line break has no written form: the text around it carries it (D-3607, FR-EDT-08).
+  const marks = json.marks?.filter((m) => !(m.type === 'code' && json.type !== 'text') && !(m.type === 'link' && json.text !== undefined && m.attrs?.href === `mailto:${json.text}`))
   if (marks?.length) out.marks = marks
   if (json.text !== undefined) out.text = json.text.replace(/\r\n/g, '\n').normalize('NFC')
   if (json.content) {

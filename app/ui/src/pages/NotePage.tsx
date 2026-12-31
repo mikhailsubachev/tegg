@@ -796,7 +796,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     },
     reload: () => { void externalRef.current(); },
     discardDraft: () => { if (isDraft()) saver.current?.discard(); },
-    inTable: () => !!pane.current?.ed?.editor.isEditable && live.current.loaded?.mode === 'edit' && pane.current.ed.tableInfo() !== null,
+    inTable: () => live.current.loaded?.mode === 'edit' && !!pane.current?.inTable(),
     // D-494: only the note's own editor converts; the read view, the source view and read-only files don't.
     convertBlocked: () => (pane.current && live.current.loaded?.mode === 'edit' ? pane.current.convertBlocked() : t('convert.readOnly')),
   }), [flush]);

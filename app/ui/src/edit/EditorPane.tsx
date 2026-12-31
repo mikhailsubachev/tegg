@@ -96,6 +96,8 @@ export type EditorPaneApi = {
   selectBlockAtTop: (index: number) => boolean;
   /** 5A-2 (FR-CNV-01 AC-5, D-494): why `Turn into object` can't run now (a nested editor, a template, read-only), or null. */
   convertBlocked: () => string | null;
+  /** D-3607: the caret is in an editable table of this note (not of an embedded one). */
+  inTable: () => boolean;
   /** Slice OL (v1-outline §3.4): the jump to a heading of `outline()` at `version`. 'stale' changes nothing. */
   /** Slice AND-6 (android-note-tabs §5.3, D-3056): `caret: false` places no caret and focuses nothing (no keyboard). */
   jumpToHeading: (version: number, pos: number, o?: { caret?: boolean }) => 'ok' | 'stale';
@@ -1440,6 +1442,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     const e = edRef.current;
     if (!e) return;
     const c = e.commands;
+    if (a.startsWith('table.') && focusArea.current === 'embed') return; // never the host's table from an embedded note
     if (a.startsWith('table.')) { c.tableAction(a.slice(6) as TableAction); focusEditor(); return; } // D-3607
     switch (a) {
       case 'turnIntoTask': openConvert('task'); break;
@@ -1550,7 +1553,8 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     }));
     return true;
   };
-  useImperativeHandle(apiRef, () => ({ ed: edRef.current, run, focus: focusEditor, slashOpen: () => !!live.current.slash || live.current.suggest?.kind === 'link' || !!pickerOpen.current || newObjOpen.current, caretToStart, caretAtLink, caretToEnd, embedBlocks, selectBlockAtTop, convertBlocked, jumpToHeading, refocus }), [run, edRef.current]);
+  const inTable = () => focusArea.current !== 'embed' && !!edRef.current?.editor.isEditable && edRef.current.tableInfo() !== null;
+  useImperativeHandle(apiRef, () => ({ ed: edRef.current, run, inTable, focus: focusEditor, slashOpen: () => !!live.current.slash || live.current.suggest?.kind === 'link' || !!pickerOpen.current || newObjOpen.current, caretToStart, caretAtLink, caretToEnd, embedBlocks, selectBlockAtTop, convertBlocked, jumpToHeading, refocus }), [run, edRef.current]);
 
   // ------------------------------------------------------------------ keyboard in the editor (capture: before ProseMirror)
   const onKeyDownCapture = (e: React.KeyboardEvent) => {
@@ -2074,8 +2078,8 @@ function BlockMenu({ menu, ed, wrapRect, convertWhy, onConvert, onSub, onClose }
             {item(t('blockMenu.delete'), act(() => ed.commands.deleteBlocks()))}
             {inTable && item(t('blockMenu.addRowBelow'), act(() => ed.commands.tableAction('addRowBelow')))}
             {inTable && item(t('blockMenu.addColumnRight'), act(() => ed.commands.tableAction('addColumnRight')))}
-            {inTable && item(t('blockMenu.deleteRow'), act(() => ed.commands.tableAction('deleteRow')))}
-            {inTable && item(t('blockMenu.deleteColumn'), act(() => ed.commands.tableAction('deleteColumn')))}
+            {inTable && item(t('blockMenu.deleteRow'), act(() => ed.commands.tableAction('deleteRow')), { disabled: !ed.commands.canTableAction('deleteRow') })}
+            {inTable && item(t('blockMenu.deleteColumn'), act(() => ed.commands.tableAction('deleteColumn')), { disabled: !ed.commands.canTableAction('deleteColumn') })}
             {inTable && item(t('table.row'), () => onSub('row'))}
             {inTable && item(t('table.column'), () => onSub('column'))}
             {item(t('ctl.copyBlockLink'), null, { disabled: true, description: t('due.coming', { milestone: 'v1.0' }) })}

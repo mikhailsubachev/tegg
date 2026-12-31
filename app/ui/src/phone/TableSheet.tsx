@@ -1,7 +1,7 @@
 // The phone's table actions (docs/contracts/tables.md §3; D-3607, FR-EDT-02 AC-40): a sheet over the note with the row
 // and the column of the cell the caret was in. That row or column is highlighted meanwhile; the caret comes back first,
 // so an action applies to its cell and leaves the caret where it does on the Mac.
-import { useLayoutEffect, useReducer, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import type { TableAction, TableInfo, TeggEditor } from '@tegg/editor';
 import { t } from '../i18n/catalog';
 import { alignedAs, isAlign, TABLE_MENU, type TableItem, type TablePart } from '../edit/tableMenu';
@@ -32,6 +32,12 @@ export function TableSheet({ ed, at, onClose }: { ed: TeggEditor; at: TableSheet
     if (part === 'row') ed.commands.selectTableRow(at.info.pos, at.info.row); else ed.commands.selectTableColumn(at.info.pos, at.info.column);
     tick(); // what is available follows the highlighted row or column
   }, [part]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The note changed underneath (a sync, a reload): the row and the column here may be others now, so nothing is offered.
+  useEffect(() => ed.onVersion(() => {
+    if (done.current) return;
+    done.current = true;
+    onClose();
+  }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { caretBack(); onClose(); };
   const run = (a: TableAction) => { caretBack(); ed.commands.tableAction(a); onClose(); };
   const show = (p: TablePart) => { last = p; setPart(p); };

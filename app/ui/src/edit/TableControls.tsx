@@ -64,10 +64,17 @@ export function TableControls({ ed, wrap, menu, onMenu, onDone }: {
     };
   }, [ed, wrap]);
 
-  if (!hover || !ed.editor.isEditable) return null;
-  const table = tableEl(ed, hover.pos);
-  const node = ed.view.state.doc.nodeAt(hover.pos);
-  if (!table || !node) return null;
+  // The document changed while a menu was open or a handle was dragged (a sync, a reload): the row or column there may be
+  // another one now, so both end without an action.
+  const cancel = useRef<(() => void) | null>(null);
+  useEffect(() => ed.onVersion(() => {
+    cancel.current?.();
+    if (live.current.menu) onMenu(null);
+  }), [ed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const table = hover && ed.editor.isEditable ? tableEl(ed, hover.pos) : null;
+  const gone = !table;
+  useEffect(() => { if (gone && menu) onMenu(null); }, [gone, menu]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!hover || !table) return null;
   const row = Math.min(hover.row, table.rows.length - 1);
   const column = Math.min(hover.column, table.rows[0].cells.length - 1);
   const o = wrap.getBoundingClientRect();
@@ -103,6 +110,7 @@ export function TableControls({ ed, wrap, menu, onMenu, onDone }: {
     };
     const end = () => {
       live.current.busy = false;
+      cancel.current = null;
       window.removeEventListener('mousemove', move, true);
       window.removeEventListener('mouseup', up, true);
       window.removeEventListener('keydown', key, true);
@@ -122,6 +130,7 @@ export function TableControls({ ed, wrap, menu, onMenu, onDone }: {
       setHover({ ...hover, [part]: to });
       onDone();
     };
+    cancel.current = end;
     window.addEventListener('mousemove', move, true);
     window.addEventListener('mouseup', up, true);
     window.addEventListener('keydown', key, true);
