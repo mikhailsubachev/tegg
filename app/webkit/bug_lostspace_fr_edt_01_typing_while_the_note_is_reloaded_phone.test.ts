@@ -92,3 +92,21 @@ test('bug_lostspace_fr_vlt_05_a_new_object_keeps_the_last_space', async ({ page 
   await ime(page, [{ text: 'slovo' }]);
   assert.ok((await fileEventually(core, at, (t) => (t ?? '').endsWith('První slovo\n'), 4000) ?? '').endsWith('První slovo\n'), 'typing goes on after it');
 });
+
+// QA review of PR 286: the rename of a note that links to itself waits for the word being composed; leaving the note then
+// waited for it too, and after a minute the text typed during the rename was lost (FR-EDT-08 AC-7, D-3601).
+test('bug_286qa_fr_edt_08_leaving_while_a_word_is_composed_saves_it', async ({ page, browserName }) => {
+  test.skip(browserName === 'webkit', 'the scripted composition of WebKit does not end when the body loses the focus (D-2471)');
+  const core = await open(page, 'První [[Výlet]].\n\nDruhý\n');
+  const release = await core.holdJob('writing');
+  await rename(page, core, 'Cesta na Říp');
+  await setCaret(page, 'Druhý', 'end');
+  await keyboard(page, true);
+  await ime(page, [{ text: ' ' }, { compose: 'den' }]);
+  await release();
+  assert.notEqual(await fileEventually(core, RIP, (t) => t !== undefined, 5000), undefined, 'renamed');
+  await sleep(500); // fixed-wait: the page has read the renamed note and waits for the word
+  await page.getByRole('link', { name: /Type: Page/ }).evaluate((b) => (b as HTMLElement).click()); // leaves without taking the focus from the body
+  const text = await fileEventually(core, RIP, (t) => (t ?? '').includes('den'), 6000);
+  assert.equal((text ?? '').split('---\n').slice(2).join('---\n'), 'První [[Cesta na Říp]].\n\nDruhý den\n', 'the word is saved once, at the new path');
+});
