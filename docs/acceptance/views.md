@@ -2638,7 +2638,7 @@ Other parts of the same slice: review from Wall cards (D-3459) is inbox.md FR-IN
 | --- | --- |
 | Which links | The links the `links_to` filter counts (R139, FR-LNK-01): body links, embeds, relation values and links inside property text, whatever property or text holds them; never tags. A link counts once per item however often it occurs. A link resolves by file or `id` (FR-LNK-14), compared in NFC (FR-FMT-12). |
 | Lanes | One lane per object of the picked type that at least one result item links to. Objects of the type that no result links to have no lane. |
-| Images and PDFs (D-3604, proposed) | An Image or PDF item is also in the lane of each object of the picked type that embeds it or links to it, once per lane; the `No lane` rules below apply to those objects too. |
+| Images and PDFs (D-3604) | An Image or PDF item is also in the lane of each object of the picked type that embeds it or links to it, once per lane; the `No lane` rules below apply to those objects too. |
 | No lane | A link that resolves to nothing; a link to an object in `.trash/` or `_templates/`; an item's link to itself; a link to an object of another type. A link to a day with no Daily Note file: D-3472. |
 | An item in lanes | In every lane it links to; with none, in `No <Type>` (the type's singular name, `No Projekt`). |
 | Lane order | By the lane object's title, D-122 collation; equal titles by NFC path (D-3473). `No <Type>` last, shown only when it has items. `lane_order` is ignored and kept in the file (D-3473). |
@@ -2731,7 +2731,7 @@ Other parts of the same slice: review from Wall cards (D-3459) is inbox.md FR-IN
 - **AC-83** **Query blocks and the phone (R279; D-3461).** A grouped query block in a note and the phone's grouped List and Wall in rows (412 px) draw R279's strip, chevron, title and chip, with the title size D-3475 gives for narrow places; on the phone a tap on the chevron folds (kept per usage on this phone, android-phone.md FR-QRY-05 AC-49) and a tap on a linked title opens it. *(L5; L5p)* Test: `fr_qry_05_ac83_group_headers_in_blocks_and_on_the_phone`
 - **AC-84** **Strings (NFR-OTH-02).** `Linked object`, `Linked: {type}`, `Group by Linked: {type}`, `No {type}`, the submenu's filter placeholder and `{count} items` (plural forms) come from the catalog (pseudo-locale check); type names are user content. *(L1)* Test: `fr_qry_05_ac84_linked_grouping_strings`
 - **AC-85** **A type rename (R278; D-221, D-3457; T1).** Renaming Projekt's name to `Zakázka` in Type settings writes only `projekt.yml`; `Podle projektu.yml`, `Zprávy a úkoly.yml` and `zpráva.yml` keep their bytes, mtime and inode; the views' buttons read `Linked: Zakázka` and the last lane `No Zakázka`. *(L4 for the writes; L5)* Test: `fr_qry_05_ac85_type_rename_keeps_linked_group_by`
-- **AC-86** **Images and PDFs by the notes that use them (R277; D-3604, proposed).** A query of `types: [image, pdf]` grouped by Linked: Projekt:
+- **AC-86** **Images and PDFs by the notes that use them (R277; D-3604).** A query of `types: [image, pdf]` grouped by Linked: Projekt:
   1. An image embedded in Apartmán (`![dům](../_attachments/dům.png)`, twice) is once in `Apartmán`; so are an image embedded as `![[mapa.png]]` and a PDF embedded there. An image that Cesta links to by its object (`[[Images/mapa]]`) is in `Cesta` too.
   2. An image whose own body links to Cesta is in `Cesta`; one that also is embedded in Cesta is there once.
   3. An image used only by a Task, by a template or by nothing is in `No Projekt`.
