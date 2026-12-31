@@ -2,7 +2,7 @@
 // dragged (FR-EDT-02 AC-37), and the palette's table commands while the focus is in an embedded note (AC-38).
 import { test, type Page } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { blockMenu, caretIn, editorBody, editorVault, eventually, fileText, must, openEditor, type FakeCoreHandle } from './editor-helpers';
+import { blockMenu, caretIn, editorBody, editorVault, eventually, fileText, must, openEditor, seen, writes, type FakeCoreHandle } from './editor-helpers';
 import { absent, paletteDialog } from './helpers';
 import { embedBody, embedTextbox, embedsVault, mustCaret, needTop, main, openEmbeds } from './embeds-helpers';
 
@@ -38,6 +38,7 @@ test('bug_d3607qa_fr_edt_02_ac37_a_reload_closes_an_open_row_menu', async ({ pag
   await core.setFile(PATH, THEIRS);
   await reloaded(page, 'Nová');
   assert.ok(await absent(menu(page), 2000), 'the menu closes');
+  assert.equal(await page.locator('.selectedCell').count(), 0, 'no row stays selected: ⌫ would empty it');
   await hover(page, 1);
   await handle(page).click();
   await must(menu(page), 'the menu opens again');
@@ -103,4 +104,46 @@ test('bug_d3607qa_fr_edt_02_ac38_the_block_menu_offers_no_delete_of_the_header',
   const off = (name: string) => m.getByRole('menuitem', { name, exact: true }).getAttribute('aria-disabled');
   assert.equal(await off('Delete row'), 'true', 'the header row is not deleted');
   assert.notEqual(await off('Delete column'), 'true', 'a column can be');
+});
+
+/** The note with another key in its header: the text is the same. */
+const headerOnly = (text: string) => text.replace('title: Tabulka\n', 'title: Tabulka\nzdroj: jinde\n');
+/** Waits until the pending save has landed. */
+async function ownSave(core: FakeCoreHandle) {
+  assert.equal((await eventually(() => writes(core, PATH), (w) => w.length >= 1, 4000)).length, 1, 'the save lands');
+  await new Promise((r) => setTimeout(r, 300)); // fixed-wait: a wrong close comes with the save's answer
+}
+
+test('bug_d3607qa_fr_edt_02_ac37_an_own_save_and_a_header_change_keep_the_menu', async ({ page }) => {
+  const core = await open(page);
+  await caretIn(page, 2, 'Žižkov');
+  await page.keyboard.type('X');
+  await hover(page, 2);
+  await handle(page).click();
+  await must(menu(page), 'the row menu');
+  await ownSave(core);
+  assert.ok(await seen(menu(page), 500), 'the menu is still open after our own save');
+  await core.setFile(PATH, headerOnly((await fileText(core, PATH))!));
+  await new Promise((r) => setTimeout(r, 1500)); // fixed-wait: the change is taken in within 1 s
+  assert.ok(await seen(menu(page), 500), 'and after a change of the header only');
+  await menu(page).getByRole('menuitem', { name: 'Move up', exact: true }).click();
+  const t = await eventually(() => fileText(core, PATH), (x) => /ŽižkovX \| 120 \|\n\| Casa/.test(x ?? ''), 4000);
+  assert.match(t!, /ŽižkovX \| 120 \|\n\| Casa/, 'its action moves that row');
+  assert.ok(t!.includes('zdroj: jinde'), 'the header from disk is kept');
+});
+
+test('bug_d3607qa_fr_edt_02_ac37_an_own_save_does_not_end_a_drag', async ({ page }) => {
+  const core = await open(page);
+  await caretIn(page, 2, 'Žižkov');
+  await page.keyboard.type('X');
+  const h = await hover(page, 3);
+  const to = (await cell(page, 1, 1).boundingBox())!;
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + 4, to.y + 3, { steps: 10 });
+  await ownSave(core);
+  await must(page.locator('.table-drop-line'), 'the drop line after our own save');
+  await page.mouse.up();
+  const t = await eventually(() => fileText(core, PATH), (x) => /\| Hala \| 80 \|\n\| Casa/.test(x ?? ''), 4000);
+  assert.match(t!, /\| Hala \| 80 \|\n\| Casa/, 'the row is moved');
 });

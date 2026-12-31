@@ -38,3 +38,22 @@ test('bug_d3607qa_fr_edt_02_ac32_a_table_in_a_quote_shows_its_alignment', async 
   const ed: any = await open('> | A | B |\n> | --- | ---: |\n> | x | 30 |\n')
   assert.deepEqual([...ed.view.dom.querySelectorAll('tr')].map((r: any) => [...r.children].map((c: any) => c.style.textAlign)), [['', 'right'], ['', 'right']])
 })
+
+// Second QA pass, guards: a tag after code text becomes code text itself, so the note saves (dialect §5).
+for (const [what, text, want] of [
+  ['a tag after text', 'see #offsite x', '`see #offsite x`'], ['a tag in brackets', 'x (#offsite)', '`x (#offsite)`'],
+  ['a url', 'see https://example.com/a x', null], ['an address', 'see jan@example.com x', null],
+] as const) {
+  test(`bug_d3607qa_fr_edt_08_code_on_${what.replaceAll(' ', '_')}_saves`, async () => {
+    for (const where of ['cell', 'paragraph']) {
+      const ed: any = await open(where === 'cell' ? `| A | B |\n| --- | --- |\n| ${text} | 30 |\n` : `${text}\n`)
+      if (where === 'cell') select(ed, 2, 3); else ed.editor.commands.selectAll()
+      assert.equal(ed.commands.toggleMark('code'), true)
+      let out: string | null = null
+      try { out = await ed.save() } catch (e) { assert.fail(`${where}: the save is refused: ${e}`) }
+      const line = (await body(out!)).split('\n')[where === 'cell' ? 2 : 0]
+      if (want) assert.equal(line, where === 'cell' ? `| ${want} | \`30\` |` : want, where)
+      else assert.match(line, /`see/, where)
+    }
+  })
+}
