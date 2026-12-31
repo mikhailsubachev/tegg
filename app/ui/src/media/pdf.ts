@@ -19,9 +19,11 @@ export async function openPdf(path: string, signal: AbortSignal): Promise<PDFDoc
     const at = (dir: string) => new URL(`/pdfjs/${dir}/`, location.href).href;
     // No WebAssembly: the CSP doesn't allow it (`script-src`), so the decoders are the JavaScript ones.
     const task = getDocument({ data, worker, useWasm: false, cMapUrl: at('cmaps'), cMapPacked: true, standardFontDataUrl: at('standard_fonts'), wasmUrl: at('wasm') });
+    // pdf.js doesn't notice when a worker it was given can't start (an old web view): it would wait for ever.
+    const broken = new Promise<never>((_, no) => { port.addEventListener('error', () => no(new Error("pdf.js's worker can't run")), { once: true }); });
     end = () => { void task.destroy().catch(() => {}).finally(() => { worker.destroy(); port.terminate(); }); };
     signal.addEventListener('abort', end, { once: true });
-    return await task.promise;
+    return await Promise.race([task.promise, broken]);
   } catch (e) {
     end();
     throw (e as Error)?.name === 'PasswordException' ? 'locked' : 'failed';

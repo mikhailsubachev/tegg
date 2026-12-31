@@ -1,6 +1,6 @@
 // D-3606 (docs/contracts/ms6-trash-media.md §13; FR-ATT-02 AC-1…AC-6): the pages of a vault PDF, on its object page. A
 // chunk of its own (`MediaObjectView` loads it with the first PDF page).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type UIEvent } from 'react';
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs';
 import { t } from '../i18n/catalog';
 import { ipc } from '../ipc/client';
@@ -20,9 +20,15 @@ function PdfPage({ doc, page, count, top, width, height, drawn, onDrawn }: {
 }) {
   const host = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    if (drawn) return;
-    host.current?.replaceChildren();
-  }, [drawn]);
+    if (!drawn) return;
+    const el = host.current;
+    // Let go: the drawing, and what pdf.js keeps of the page (its pictures), or a long PDF fills a phone's memory.
+    return () => {
+      for (const c of el?.querySelectorAll('canvas') ?? []) { c.width = 0; c.height = 0; }
+      el?.replaceChildren();
+      void doc.getPage(page).then((p) => { p.cleanup(); }).catch(() => {});
+    };
+  }, [doc, page, drawn]);
   useEffect(() => {
     if (!drawn || width <= 0) return;
     let live = true;
@@ -57,8 +63,8 @@ export default function PdfPages({ path, title }: { path: string; title: string 
     void (async () => {
       try {
         const doc = await openPdf(path, ctl.signal);
-        const pages = await Promise.all(Array.from({ length: doc.numPages }, (_, i) => doc.getPage(i + 1)));
-        const ratios = pages.map((p) => { const v = p.getViewport({ scale: 1 }); return v.height / v.width; });
+        // A page that can't be read stays empty, in A4's proportions.
+        const ratios = await Promise.all(Array.from({ length: doc.numPages }, (_, i) => doc.getPage(i + 1).then((p) => { const v = p.getViewport({ scale: 1 }); return v.height / v.width; }).catch(() => Math.SQRT2)));
         if (!ctl.signal.aborted) setShown({ doc, ratios });
       } catch (e) {
         if (!ctl.signal.aborted) setFailure(e === 'locked' ? 'locked' : 'failed');
@@ -104,11 +110,21 @@ function PdfScroller({ path, title, doc, ratios }: Shown & { path: string; title
     setTop(el.scrollTop);
   }, [boxes, width]);
 
-  const zoom = (by: 1 | -1) => {
-    const el = scroller.current;
-    if (!el) return;
+  const remember = (el: HTMLElement) => {
     middle.current = { ...pageAt(boxes, el.scrollTop + el.clientHeight / 2), x: (el.scrollLeft + el.clientWidth / 2) / width };
+  };
+  const zoom = (by: 1 | -1) => {
+    if (scroller.current) remember(scroller.current);
     setStep((s) => Math.min(ZOOMS.length - 1, Math.max(0, s + by)));
+  };
+
+  const onScroll = (e: UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget;
+    setTop(el.scrollTop);
+    // While the box has a new width and the pages don't yet, the browser may have moved them: that isn't the user's place.
+    if (el.clientWidth !== view.width || width <= 0) return;
+    if (el.scrollTop <= 0) middle.current = { page: 0, part: 0, x: 0.5 };
+    else remember(el);
   };
 
   const marked = useRef(false);
@@ -125,7 +141,7 @@ function PdfScroller({ path, title, doc, ratios }: Shown & { path: string; title
         <button type="button" className="icon-button" aria-label={t('media.pdf.zoomOut')} title={t('media.pdf.zoomOut')} data-command="media.pdf.zoomOut" disabled={step === 0} onClick={() => zoom(-1)}><Icon name="minus" /></button>
         <button type="button" className="icon-button" aria-label={t('media.pdf.zoomIn')} title={t('media.pdf.zoomIn')} data-command="media.pdf.zoomIn" disabled={step === ZOOMS.length - 1} onClick={() => zoom(1)}><Icon name="plus" /></button>
       </div>
-      <div ref={scroller} className="pdf-scroll" tabIndex={0} onScroll={(e) => setTop(e.currentTarget.scrollTop)}>
+      <div ref={scroller} className="pdf-scroll" tabIndex={0} onScroll={onScroll}>
         <div className="pdf-sheet" style={{ width, height: last ? last.top + last.height : 0 }}>
           {width > 0 && boxes.map((b, i) => (
             <PdfPage key={i} doc={doc} page={i + 1} count={boxes.length} top={b.top} width={width} height={b.height} drawn={i >= from && i <= to} onDrawn={onDrawn} />
