@@ -189,7 +189,11 @@ test('fr_grp_06_ac17_full_view_popover_beside_the_node', async ({ page }) => {
   assert.ok(await headingIs(page, 'Local graph of Rozpočet 2027 · 7 objects', 4000), '(5) centres as FR-GRP-01 AC-12');
   assert.deepEqual([await selectedKeys(page), await previewDialogs(page).count()], [[], 0], 'nothing selected, no popover');
   await clickNode(page, P.plan);
-  await (await must(previewOf(page, P.plan), 'Plán\'s popover')).first().focus();
+  const plan = (await must(previewOf(page, P.plan), 'Plán\'s popover')).first();
+  // As in (1) and (4), the content first: until it has come from `embed_load` the popover has nothing to open.
+  const body = await eventually(async () => flat(await plan.innerText().catch(() => '')), (x) => x.includes('Cíle na čtvrtletí'), 3000);
+  assert.ok(body.includes('Cíle na čtvrtletí'), `(5) Plán's content is shown: ${body}`);
+  await plan.focus();
   await page.keyboard.press('Enter');
   assert.ok(await routeReady(core, `note/${P.plan}`, 4000), '(5) ⏎ in the popover opens it');
 });
