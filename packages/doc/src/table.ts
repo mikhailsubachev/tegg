@@ -6,6 +6,16 @@
 export type TableAlign = 'left' | 'center' | 'right' | null
 export type TableCells = { align: TableAlign[]; rows: string[][] }
 
+/** A cell's inline children with each `<br>` tag as a `break` node (D-3607, FR-EDT-02 AC-36): a GFM cell is one line of
+ *  source, so its line breaks are tags. `html` keeps the tag as it was written. */
+export function cellBreaks<T extends { type: string }>(children: readonly T[]): T[] {
+  return children.map((n) => {
+    const x = n as unknown as { type: string; value?: string; children?: T[]; position?: unknown }
+    if (x.type === 'html' && /^<br\s*\/?\s*>$/i.test(x.value ?? '')) return { type: 'break', html: x.value, ...(x.position ? { position: x.position } : {}) } as unknown as T
+    return x.children ? { ...n, children: cellBreaks(x.children) } : n
+  })
+}
+
 const DELIM = /^\s*:?-+:?\s*$/
 
 /** The cells of one table line, trimmed; leading and trailing pipes are optional. */

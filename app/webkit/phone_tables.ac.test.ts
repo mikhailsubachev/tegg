@@ -129,7 +129,10 @@ test('fr_edt_02_ac40_tables_from_the_bar_closing_changes_nothing', async ({ page
   for (const how of ['Close', 'the scrim', 'Esc', 'Back'] as const) {
     await openSheet(page, '120');
     if (how === 'Close') await tap(page, tableSheet(page).getByRole('button', { name: rx('Close') }), 'Close');
-    else if (how === 'the scrim') await page.touchscreen.tap(206, 20);
+    else if (how === 'the scrim') {
+      const s = await page.locator('.phone-scrim').boundingBox(); // it starts below the status bar (D-2467)
+      await page.touchscreen.tap(206, s!.y + 10);
+    }
     else if (how === 'Esc') await page.keyboard.press('Escape');
     else await systemBack(page);
     await sheetClosed(page, how);

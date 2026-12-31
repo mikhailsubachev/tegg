@@ -7,7 +7,7 @@ import type {
   BlockContent, Blockquote, Code, Heading, Link, List, ListItem, Nodes, Paragraph, PhrasingContent,
   RootContent, Table, TableCell, TableRow,
 } from 'mdast'
-import { calloutBody, calloutHead, calloutLabel, isMindmapBlock, LABEL_WORDS, markdownTree } from '@tegg/doc'
+import { calloutBody, calloutHead, calloutLabel, cellBreaks, isMindmapBlock, LABEL_WORDS, markdownTree } from '@tegg/doc'
 import { noteHref } from './links'
 
 type Mark = { type: string; attrs?: Record<string, unknown> }
@@ -73,7 +73,7 @@ export function blockToPM(node: RootContent, source: string): JSONContent {
           type: 'tableRow',
           content: row.children.map((cell: TableCell) => ({
             type: r === 0 ? 'tableHeader' : 'tableCell',
-            content: [{ type: 'paragraph', content: inlines(cell.children, [], source) }],
+            content: [{ type: 'paragraph', content: inlines(cellBreaks(cell.children), [], source) }],
           })),
         })),
       }
@@ -82,6 +82,10 @@ export function blockToPM(node: RootContent, source: string): JSONContent {
       return raw(node)
   }
 }
+
+/** A cell's inline content as it is written: a line break is a `<br>` tag, since a cell is one line (D-3607). */
+export const cellContent = (content: JSONContent[]): JSONContent[] =>
+  content.map((n) => (n.type === 'hardBreak' ? { type: 'rawInline', attrs: { source: String(n.attrs?.html ?? '<br>') }, ...(n.marks ? { marks: n.marks } : {}) } : n))
 
 /** D-765 (mm-mindmap §3.1): a mindmap's body is read on its own, so an empty first item or a list starting at 2
  *  right after the title is still its list; an empty mindmap gets one empty item to hold the caret. */
@@ -192,7 +196,7 @@ function inlines(children: PhrasingContent[], marks: Mark[], source: string): JS
         break
       }
       case 'inlineCode': if (c.value) out.push(text(c.value, [...marks, { type: 'code' }])); break
-      case 'break': out.push({ type: 'hardBreak', ...(marks.length ? { marks } : {}) }); break
+      case 'break': out.push({ type: 'hardBreak', ...(((c as { html?: string }).html ?? '<br>') !== '<br>' ? { attrs: { html: (c as { html?: string }).html } } : {}), ...(marks.length ? { marks } : {}) }); break
       default: {
         const t = (c as { type: string }).type
         const any = c as unknown as { value: string; embed: boolean; children: PhrasingContent[] }
@@ -314,7 +318,7 @@ export function pmToBlock(json: JSONContent): RootContent {
             // A cell holds one paragraph in the editor; extra paragraphs are joined with a space.
             children: (cell.content ?? []).flatMap((p, i) => [
               ...(i ? [{ type: 'text', value: ' ' } as PhrasingContent] : []),
-              ...trimEdges(phrasing(p.content ?? [])),
+              ...trimEdges(phrasing(cellContent(p.content ?? []))),
             ]),
           })),
         })),

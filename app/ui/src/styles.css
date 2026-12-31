@@ -384,6 +384,8 @@ code, pre, .source-view { font-family: ui-monospace, 'SF Mono', Menlo, monospace
    from the delimiter row (TableAlign decorations), headers default to the start. */
 .editor-host .ProseMirror th, .editor-host .ProseMirror td { border: 1px solid var(--border); padding: 4px 10px; min-width: 3em; vertical-align: top; overflow-wrap: normal; word-break: normal; text-align: start; }
 .editor-host .ProseMirror th { background: var(--row); }
+.editor-host .ProseMirror .selectedCell { background: var(--sel); }
+.editor-host .ProseMirror .selectedCell ::selection, .editor-host .ProseMirror .selectedCell::selection { background: transparent; }
 .editor-host .ProseMirror th p, .editor-host .ProseMirror td p { margin: 0; }
 .editor-host .ProseMirror a { color: var(--link); text-decoration: underline; }
 .editor-host .ProseMirror .wikilink { color: var(--link); cursor: pointer; border-bottom: 1px solid var(--link); }
@@ -420,6 +422,31 @@ code, pre, .source-view { font-family: ui-monospace, 'SF Mono', Menlo, monospace
 .link-field input { width: 100%; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg); color: var(--text); }
 .link-field button { margin-top: 6px; }
 .field-error { margin-top: 6px; color: var(--danger); font-size: 13px; }
+/* D-3607 (board Tables): the table's handles, + bars, drop line and menus. */
+.table-controls .table-handle { position: absolute; z-index: 6; display: grid; place-items: center; padding: 0; border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--muted); cursor: grab; transform: translate(-50%, -50%); }
+.table-controls .table-handle.column { width: 26px; height: 14px; }
+.table-controls .table-handle.row { width: 14px; height: 26px; }
+.table-controls .table-handle .icon { width: 14px; height: 14px; flex: none; }
+.table-controls .table-handle.column .icon { transform: rotate(90deg); }
+.table-controls .table-handle:hover { color: var(--text); }
+.table-controls .table-handle.on { background: var(--accent); border-color: var(--accent); color: var(--bg); }
+.table-controls .table-add { position: absolute; z-index: 5; display: grid; place-items: center; padding: 0; border: 0; border-radius: 4px; background: var(--hover); color: var(--muted); cursor: pointer; }
+.table-controls .table-add:hover { background: var(--sel); color: var(--text); }
+.table-controls .table-add.row { height: 9px; } /* in the gap below the table, off the next line's text */
+.table-controls .table-add.column { width: 14px; }
+.table-controls .table-add .icon { width: 12px; height: 12px; }
+.table-controls .table-add.row .icon { width: 9px; height: 9px; }
+.table-drop-line { position: absolute; z-index: 7; background: var(--accent); pointer-events: none; }
+.table-drop-line.row { height: 2px; }
+.table-drop-line.column { width: 2px; }
+.table-menu.popover { max-height: none; min-width: 210px; }
+.table-menu-group + .table-menu-group { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--border); }
+.table-menu-group .option.danger { color: var(--danger); }
+.table-menu-group .option.disabled { color: var(--muted); }
+.table-menu-group .menu-kbd { margin-left: auto; color: var(--muted); font-size: 12px; }
+.table-menu-align { display: flex; align-items: center; gap: 2px; }
+.table-menu-align > span { flex: 1; padding: 0 8px; }
+.table-menu-align .option[aria-checked='true'] { background: var(--hover); color: var(--accent); }
 .format-toolbar { position: absolute; z-index: 30; display: flex; gap: 2px; padding: 3px; background: var(--pop); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 6px 18px color-mix(in srgb, var(--text) 16%, transparent); }
 .format-toolbar button { width: 28px; height: 28px; display: grid; place-items: center; border: 0; border-radius: 6px; background: none; color: var(--text); }
 .format-toolbar button[aria-pressed='true'] { background: var(--sel); }

@@ -6,7 +6,7 @@ import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as PMNode, Schema } from '@tiptap/pm/model'
 import { mapLabel, markdownTree, parse, queryFences, renderBlock, setMindmapLayout, type Doc } from '@tegg/doc'
 import type { List, ListItem } from 'mdast'
-import { blockToPM, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
+import { blockToPM, cellContent, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
 
 export interface Loaded {
   doc: Doc
@@ -595,23 +595,48 @@ function listItemPatch(original: PMNode, node: PMNode, raw: string): { text: str
 
 function tablePatch(original: PMNode, node: PMNode, raw: string): string | null {
   if (node.type.name !== 'table' || original.type.name !== 'table') return null
-  if (JSON.stringify(node.attrs.align) !== JSON.stringify(original.attrs.align) || node.childCount !== original.childCount) return null
   const lines = raw.replace(/\r\n/g, '\n').split('\n')
-  if (lines.length !== node.childCount + 1) return null // header, delimiter, one line per body row
-  const out = [...lines]
+  if (lines.length !== original.childCount + 1) return null // header, delimiter, one line per body row
+  const columns = original.child(0).childCount
+  for (let r = 0; r < node.childCount; r++) if (node.child(r).childCount !== columns) return null
+  const delimiter = alignLine(original, node, lines[1])
+  if (delimiter === null) return null
+  // D-3607 (FR-EDT-02 AC-29, AC-33): a row that only moved keeps its line; one still in its place comes first.
+  const line = (r: number) => lines[r === 0 ? 0 : r + 1]
+  const free = new Map<string, number[]>()
+  const key = (row: PMNode) => JSON.stringify(row.toJSON())
+  const stays = (r: number) => r < original.childCount && node.child(r).eq(original.child(r))
+  for (let r = 1; r < original.childCount; r++) if (!(r < node.childCount && stays(r))) free.set(key(original.child(r)), [...(free.get(key(original.child(r))) ?? []), r])
+  const out: string[] = []
   for (let r = 0; r < node.childCount; r++) {
     const row = node.child(r)
-    const was = original.child(r)
-    if (row.childCount !== was.childCount) return null
-    if (row.eq(was)) continue
+    const from = stays(r) ? r : r > 0 ? free.get(key(row))?.shift() : undefined
+    if (from !== undefined) { out.push(line(from)); continue }
     const cells: string[] = []
     row.forEach((cell) => {
-      const md = renderBlock(pmToBlock({ type: 'paragraph', content: cell.firstChild?.toJSON().content ?? [] }))
+      const md = renderBlock(pmToBlock({ type: 'paragraph', content: cellContent(cell.firstChild?.toJSON().content ?? []) }))
       cells.push(md.replace(/\n/g, ' ').replace(/(^|[^\\])\|/g, '$1\\|').replace(/(^|[^\\])\|/g, '$1\\|'))
     })
-    out[r === 0 ? 0 : r + 1] = `| ${cells.join(' | ')} |`
+    out.push(`| ${cells.join(' | ')} |`)
   }
+  out.splice(1, 0, delimiter)
   return out.join('\n')
+}
+
+/** The delimiter row with only the changed columns' alignments rewritten; null when it can't be patched. */
+function alignLine(original: PMNode, node: PMNode, line: string): string | null {
+  const was = (original.attrs.align ?? []) as (string | null)[]
+  const now = (node.attrs.align ?? []) as (string | null)[]
+  const parts = line.split('|')
+  const first = parts[0].trim() === '' ? 1 : 0
+  for (let c = 0; c < original.child(0).childCount; c++) {
+    if ((was[c] ?? null) === (now[c] ?? null)) continue
+    const part = parts[first + c]
+    if (part === undefined || !/^\s*:?-+:?\s*$/.test(part)) return null
+    const a = now[c] ?? null
+    parts[first + c] = part.replace(/:?(-+):?/, (_, dashes: string) => `${a === 'left' || a === 'center' ? ':' : ''}${dashes}${a === 'right' || a === 'center' ? ':' : ''}`)
+  }
+  return parts.join('|')
 }
 
 const isNestedQuery = (j: JSONContent) => j.type === 'codeBlock' && String(j.attrs?.language ?? '') === 'query'
@@ -941,6 +966,7 @@ export function comparable(json: JSONContent): JSONContent {
   // A rendered block's link target is written in NFC (FR-FMT-12; issue #179): an NFD target is the same link.
   if (json.type === 'wikiLink' && typeof attrs.value === 'string') attrs.value = (attrs.href ? attrs.value : attrs.value.replace(/\\\|/g, '|')).normalize('NFC')
   if (json.type === 'wikiLink' && typeof attrs.href === 'string') attrs.href = attrs.href.normalize('NFC')
+  if (json.type === 'hardBreak' && attrs.html == null) delete attrs.html // a table cell's `<br>` (D-3607)
   // A table without alignment reads back as one `null` per column.
   if (json.type === 'table' && Array.isArray(attrs.align) && attrs.align.every((a: unknown) => a === null)) attrs.align = null
   const out: JSONContent = { type: json.type }

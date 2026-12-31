@@ -392,9 +392,12 @@ const COLUMN_CASES: [string, TableAction, number, number[], number | null][] = [
   // name, action, caret column, the columns after it (-1: a new empty one), the caret's column after it
   ['insert_column_left', 'addColumnLeft', 1, [0, -1, 1, 2, 3], 1],
   ['insert_column_left_of_the_first', 'addColumnLeft', 0, [-1, 0, 1, 2, 3], 0],
+  ['insert_column_right', 'addColumnRight', 1, [0, 1, -1, 2, 3], 2],
+  ['insert_column_right_of_the_last', 'addColumnRight', 3, [0, 1, 2, 3, -1], 4],
   ['move_left', 'moveColumnLeft', 1, [1, 0, 2, 3], 0],
   ['move_right', 'moveColumnRight', 1, [0, 2, 1, 3], 2],
   ['duplicate_column', 'duplicateColumn', 1, [0, 1, 1, 2, 3], null],
+  ['delete_column', 'deleteColumn', 1, [0, 2, 3], 1],
   ['delete_the_last_column', 'deleteColumn', 3, [0, 1, 2], 2],
   ['append_column', 'appendColumn', 1, [0, 1, 2, 3, -1], null],
 ];
@@ -638,6 +641,24 @@ test('fr_edt_02_ac33_compare_cells_puts_numbers_before_dates_before_text', async
 
 // ------------------------------------------------------------------------------------------------ AC-34, several cells
 
+for (const [mark, wrap] of [['bold', '**'], ['italic', '*'], ['strike', '~~'], ['code', '`'], ['highlight', '==']] as const) {
+  test(`fr_edt_02_ac34_${mark}_acts_on_all_selected_cells`, async () => {
+    const ed = await openTable();
+    select(ed, 3, 0, 4, 1);
+    assert.equal(ed.commands.toggleMark(mark), true, `toggleMark(${mark}) applies`);
+    const w = (s: string) => `${wrap}${s}${wrap}`;
+    await hasLines(await saved(ed, mark), [H, D, CASA, ZIZKOV, [w('Čáslav'), w('9'), '€980', ''], [w('Hala'), w('80'), '€2,100', '2027-01-05']], mark);
+    await undone(ed, mark);
+  });
+}
+
+test('fr_edt_02_ac34_a_mark_on_some_of_the_cells_is_set_on_all', async () => {
+  const ed = await openTable(['| Č | D |', '|---|---|', '| **ž** | š |']);
+  select(ed, 1, 0, 1, 1);
+  assert.equal(ed.commands.toggleMark('bold'), true, 'toggleMark applies');
+  await hasLines(await saved(ed, 'bold'), ['| Č | D |', '|---|---|', ['**ž**', '**š**']], 'bold on a mixed selection');
+});
+
 test('fr_edt_02_ac34_shift_arrow_past_the_cells_edge_selects_cells', async () => {
   const ed = await openTable();
   put(ed, 2, 0, 'end');
@@ -647,6 +668,13 @@ test('fr_edt_02_ac34_shift_arrow_past_the_cells_edge_selects_cells', async () =>
 });
 
 for (const key of ['Backspace', 'Delete']) {
+  test(`fr_edt_02_ac34_${key.toLowerCase()}_empties_the_selected_cells`, async () => {
+    const ed = await openTable();
+    select(ed, 3, 0, 4, 1);
+    press(ed, key);
+    await hasLines(await saved(ed, key), [H, D, CASA, ZIZKOV, ['', '', '€980', ''], ['', '', '€2,100', '2027-01-05']], key);
+    await undone(ed, key);
+  });
   test(`fr_edt_02_ac34_${key.toLowerCase()}_empties_the_whole_table_and_keeps_it`, async () => {
     const ed = await openTable();
     select(ed, 0, 0, 4, 3);
@@ -684,6 +712,22 @@ test('fr_edt_02_ac34_mod_backspace_deletes_whole_columns', async () => {
   await undone(ed, '⌘⌫');
 });
 
+test('fr_edt_02_ac34_mod_backspace_deletes_the_table_when_every_cell_is_selected', async () => {
+  const ed = await openTable();
+  select(ed, 0, 0, 4, 3);
+  pressMod(ed, 'Backspace');
+  assert.equal(await saved(ed, '⌘⌫'), 'Úvod.\n\nKonec.\n', 'only the other blocks are left');
+  await undone(ed, '⌘⌫');
+});
+
+test('fr_edt_02_ac34_mod_backspace_empties_other_selections', async () => {
+  const ed = await openTable();
+  select(ed, 3, 0, 4, 1);
+  pressMod(ed, 'Backspace');
+  await hasLines(await saved(ed, '⌘⌫'), [H, D, CASA, ZIZKOV, ['', '', '€980', ''], ['', '', '€2,100', '2027-01-05']], '⌘⌫ on some cells');
+  await undone(ed, '⌘⌫');
+});
+
 // ------------------------------------------------------------------------------------------------ AC-35, keys in a cell
 
 test('fr_edt_02_ac35_enter_goes_to_the_end_of_the_cell_below', async () => {
@@ -699,6 +743,16 @@ test('fr_edt_02_ac35_enter_goes_to_the_end_of_the_cell_below', async () => {
   put(ed, 4, 0, 2);
   press(ed, 'Enter');
   caretIn(ed, 4, 0, '⏎ in the last row stays', 2);
+  assert.equal(await ed.save(), null, 'nothing written');
+});
+
+test('fr_edt_02_ac35_tab_and_shift_tab_go_to_the_next_and_previous_cell', async () => {
+  const ed = await openTable();
+  put(ed, 1, 2);
+  for (const [shift, to] of [[false, [1, 3]], [false, [2, 0]], [true, [1, 3]], [true, [1, 2]]] as const) {
+    press(ed, 'Tab', { shift });
+    assert.deepEqual(where(ed), [...to], `${shift ? '⇧Tab' : 'Tab'} goes to ${to.join(', ')}`);
+  }
   assert.equal(await ed.save(), null, 'nothing written');
 });
 
@@ -774,6 +828,16 @@ test('fr_edt_02_ac36_br_at_the_edge_of_a_cell_writes_nothing', async () => {
   ed.view.state.doc.child(1).descendants((n: any) => { if (n.type.name === 'hardBreak') breaks++; });
   assert.equal(breaks, 4, 'four line breaks');
   assert.equal(await ed.save(), null, 'opening and closing writes nothing');
+});
+
+test('fr_edt_02_ac36_br_outside_a_table_stays_source', async () => {
+  const text = `${HEAD}á<br>b\n`;
+  const ed = await open(text);
+  let breaks = 0;
+  ed.view.state.doc.descendants((n: any) => { if (n.type.name === 'hardBreak') breaks++; });
+  assert.equal(breaks, 0, 'no line break in a paragraph');
+  assert.equal(ed.view.dom.textContent, 'á<br>b', 'shown as source');
+  assert.equal(await ed.save(), null, 'nothing written');
 });
 
 test('fr_edt_02_ac29_31_33_every_block_reads_back_the_same', async () => {

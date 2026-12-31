@@ -296,7 +296,8 @@ export function teggExtensions(extra: AnyExtension[] = []): AnyExtension[] {
       hardBreak: false,
     }),
     CodeBlockExit,
-    HardBreak.extend({ addKeyboardShortcuts: () => ({ 'Shift-Enter': ({ editor }) => editor.commands.setHardBreak() }) }),
+    // `html`: the tag of a line break in a table cell, as it was written (D-3607).
+    HardBreak.extend({ addAttributes: () => ({ html: { default: null, rendered: false } }), addKeyboardShortcuts: () => ({ 'Shift-Enter': ({ editor }) => editor.commands.setHardBreak() }) }),
     Bold.extend(noRules),
     Italic.extend(noRules),
     Strike.extend(noRules),

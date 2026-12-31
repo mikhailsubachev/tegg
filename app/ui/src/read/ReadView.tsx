@@ -9,7 +9,7 @@ import { chipParts, chipPreviewTarget, joinDescriptions } from '../links/ChipPar
 import { linkHint } from '../links/external';
 import { requestOffer } from '../links/offer';
 import { isAndroid } from '../platform';
-import { calloutBody, calloutLabel, decodePath, displayTables, displayTablesAt, isMindmapBlock, isMindmapHint, fileLink, imageText, localFilePath, localPath, markdownTree, mindmapTree, parse, soleFile, savedName, urlParts, wikilinks } from '@tegg/doc';
+import { calloutBody, calloutLabel, cellBreaks, decodePath, displayTables, displayTablesAt, isMindmapBlock, isMindmapHint, fileLink, imageText, localFilePath, localPath, markdownTree, mindmapTree, parse, soleFile, savedName, urlParts, wikilinks } from '@tegg/doc';
 import { MindmapMap } from '../mindmap/MindmapMap';
 import type { MindmapEdit, MindmapFolds } from '@tegg/editor';
 import { t } from '../i18n/catalog';
@@ -653,7 +653,7 @@ function block(c: Ctx, n: Any, key: number): ReactNode {
               <tr>
                 {head.children.map((cell: Any, i: number) => (
                   <th key={i} style={{ textAlign: align(i) }}>
-                    {inlines(c, cell.children)}
+                    {inlines(c, cellBreaks(cell.children))}
                   </th>
                 ))}
               </tr>
@@ -663,7 +663,7 @@ function block(c: Ctx, n: Any, key: number): ReactNode {
                 <tr key={j}>
                   {r.children.map((cell: Any, i: number) => (
                     <td key={i} style={{ textAlign: align(i) }}>
-                      {inlines(c, cell.children)}
+                      {inlines(c, cellBreaks(cell.children))}
                     </td>
                   ))}
                 </tr>

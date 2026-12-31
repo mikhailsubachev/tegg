@@ -55,6 +55,8 @@ export function phoneHidden(id: string): boolean {
   if (id === 'graph.vault') return false;
   // Slice AND-6 (android-note-tabs §8.2): the Links tab's Related shows `Show linked notes`.
   if (id === 'related.toggleLinked') return false;
+  // D-3607: the table actions are listed while the sheet shows them (`pageCommandIds`), not from the desktop's list.
+  if (id.startsWith('table.')) return true;
   if (PHONE_EDIT.some((e) => id === e || id.startsWith(`${e}:`))) return false;
   if (PHONE_VIEW_HIDDEN.some((h) => id.startsWith(h))) return true;
   return PHONE_HIDDEN_COMMANDS.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
@@ -144,6 +146,8 @@ function own(ctx: ShellContext): Command[] {
     'task.complete:': 'cmd.task.complete', 'note.markReviewed': 'cmd.markReviewed', 'note.markUnreviewed': 'cmd.markUnreviewed',
     'daily.markReviewed': 'cmd.markReviewed', 'daily.markUnreviewed': 'cmd.markUnreviewed', 'phone.prop': 'cmd.phone.editProperty',
     'edit.blockType': 'cmd.edit.blockType', 'edit.tag': 'cmd.edit.tag', 'edit.bulletList': 'cmd.edit.bulletList', 'edit.checklist': 'cmd.edit.checklist',
+    'edit.table': 'slash.table', 'table.tab:row': 'table.row', 'table.tab:column': 'table.column',
+    ...Object.fromEntries(['addRowAbove', 'addRowBelow', 'moveRowUp', 'moveRowDown', 'duplicateRow', 'clearRow', 'deleteRow', 'sortAscending', 'sortDescending', 'addColumnLeft', 'addColumnRight', 'moveColumnLeft', 'moveColumnRight', 'alignLeft', 'alignCenter', 'alignRight', 'duplicateColumn', 'clearColumn', 'deleteColumn'].map((x) => [`table.${x}`, `cmd.table.${x}`])),
     'edit.indent': 'cmd.edit.indent', 'edit.outdent': 'cmd.edit.outdent', 'edit.bold': 'toolbar.bold', 'edit.italic': 'toolbar.italic', 'edit.link': 'toolbar.link',
     'edit.undo': 'phone.edit.undo', 'edit.redo': 'phone.edit.redo', 'phone.link.remove': 'linkField.remove', 'phone.merge.compare': 'merge.compare',
     'phone.merge.close': 'phone.close', 'phone.merge.keepMine': 'merge.keepMine', 'phone.merge.keepTheirs': 'merge.keepTheirs', 'phone.merge.keepBoth': 'merge.keepBoth',

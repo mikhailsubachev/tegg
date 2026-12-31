@@ -10,7 +10,7 @@ import { chipPinRequest } from '../pinned/editorDrag';
 import { startPinDrag } from '../pinned/drag';
 import { TypeMenu } from '../shell/TypeMenu';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { createEditor, createProbeTrigger, embedTarget, leaveCodeBlock, linkTarget, noteHref, type ChipExtra, type EditorUi, type LinkInfo, type TeggEditor } from '@tegg/editor';
+import { createEditor, createProbeTrigger, embedTarget, leaveCodeBlock, linkTarget, noteHref, type ChipExtra, type EditorUi, type LinkInfo, type TableAction, type TeggEditor } from '@tegg/editor';
 import { chipAttrs, chipState, chipSuffix, taskGlyph, taskIconDef, trashedText, unreviewedText } from '../links/chip';
 import { SelectionMenu, type SelectionAction } from './SelectionMenu';
 import { mountReadOnlyTable } from './readOnlyTable';
@@ -54,6 +54,7 @@ import { isPhone } from '../phone/layout';
 import { phoneSlashItems } from '../phone/commands';
 import { chooseType } from '../phone/chooser';
 import { FormatBar } from '../phone/FormatBar';
+import { TableSheet, tableSheetAt, type TableSheetAt } from '../phone/TableSheet';
 import { keepCaretInView } from '../phone/caret';
 import { nativeState, onNative } from '../phone/native';
 import { installPhoneInput } from './phoneInput';
@@ -69,12 +70,14 @@ import { openQueryPicker } from '../queries/QueryPicker';
 import { noteTitle } from '../read/ReadView';
 import { editLinkAtCaret, editorChips, type EditorChipsHost } from '../preview/editorChips';
 import { editorLinkAction } from '../preview/editorLink';
+import { TableControls } from './TableControls';
+import { TableMenuItems, type TablePart } from './tableMenu';
 import { getCurrent as currentPreview, show as showPreview } from '../preview/store';
 
 export type EditAction =
   | 'undo' | 'redo' | 'bold' | 'italic' | 'strike' | 'code' | 'highlight' | 'link' | 'moveBlockUp' | 'moveBlockDown'
   | 'blockMenu' | 'selectBlock' | 'openOrToggle' | 'pastePlain' | 'saveNow' | 'embedObject' | 'openEmbed' | 'displayEmbedAs'
-  | 'turnIntoTask' | 'turnIntoObject' | 'addMedia' | 'mindmapMap' | 'mindmapList' | 'mindmapLayoutRight' | 'mindmapLayoutSpider' | 'insertQuery';
+  | 'turnIntoTask' | 'turnIntoObject' | 'addMedia' | 'mindmapMap' | 'mindmapList' | 'mindmapLayoutRight' | 'mindmapLayoutSpider' | 'insertQuery' | `table.${TableAction}`;
 
 export type EditorPaneApi = {
   ed: TeggEditor | null; run: (a: EditAction) => void; focus: () => void;
@@ -145,7 +148,7 @@ type NewObj = { type: TypeDefDto; from: number; to: number; text: string };
 type Row = SwitcherItemDto | { kind: 'date'; title: string; date: string; path: null; type: 'daily-note'; matched_alias: null; duplicate: null } | { kind: 'pickDate'; title: string; path: null; type: ''; matched_alias: null; duplicate: null };
 type Suggest = { kind: 'link'; from: number; to: number; query: string; items: Row[]; sel: number; at?: boolean }
   | { kind: 'tag'; from: number; to: number; query: string; items: TagRowDto[]; sel: number };
-type Menu = { block: number; sub: null | 'turnInto' | 'calloutType'; x: number; y: number } | null;
+type Menu = { block: number; sub: null | 'turnInto' | 'calloutType' | TablePart; x: number; y: number } | null;
 type LinkField = { query: string; items: SwitcherItemDto[]; sel: number; error: boolean; onLink: boolean } | null;
 
 
@@ -1431,10 +1434,13 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     return new Promise((resolve) => setRemoveAsk({ items, resolve }));
   }
 
+  const [tableMenu, setTableMenu] = useState<TablePart | null>(null);
+  const [tableSheet, setTableSheet] = useState<TableSheetAt | null>(null);
   const run = useCallback((a: EditAction) => {
     const e = edRef.current;
     if (!e) return;
     const c = e.commands;
+    if (a.startsWith('table.')) { c.tableAction(a.slice(6) as TableAction); focusEditor(); return; } // D-3607
     switch (a) {
       case 'turnIntoTask': openConvert('task'); break;
       // Slice MM (R94): the palette's `Show mindmap as map / list`.
@@ -1753,10 +1759,11 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   const sel = state?.selection;
   const selKey = sel ? `${sel.from}-${sel.to}` : '';
   const showToolbar = !!(e2 && sel && !sel.empty && !(sel as { node?: unknown }).node && !sel.$from.parent.type.spec.code && focused
-    && !e2.blockSelection() && toolbarHidden !== selKey && !linkField && !menu && !phone);
+    && !e2.blockSelection() && toolbarHidden !== selKey && !linkField && !menu && !tableMenu && !phone);
   let toolbarPos: { left: number; top: number } | null = null;
   if (showToolbar && e2 && wrapRect) {
-    const c = e2.view.coordsAtPos(sel!.from);
+    // Selected table cells (D-3607): above the first of them, whichever end the selection started from.
+    const c = e2.view.dom.querySelector('.selectedCell')?.getBoundingClientRect() ?? e2.view.coordsAtPos(sel!.from);
     toolbarPos = { left: Math.max(0, c.left - wrapRect.left), top: c.top - wrapRect.top - 44 };
   }
   const caretPos = (pos: number) => {
@@ -1826,6 +1833,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
         </div>
       )}
       <div ref={host} className="editor-host" data-user-content />
+      {!phone && e2 && wrap.current && <TableControls ed={e2} wrap={wrap.current} menu={tableMenu} onMenu={setTableMenu} onDone={focusEditor} />}
       {showToolbar && toolbarPos && e2 && (
         <div role="toolbar" aria-label={t('toolbar.label')} className="format-toolbar" style={toolbarPos}>
           {MARKS.map(([m, label]) => (
@@ -1846,8 +1854,9 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
         </div>
       )}
       {phone && barOn && e2 && !slash && !suggest && !linkField && !newObj && (
-        <FormatBar ed={e2} onLink={() => openLinkField()} onChanged={() => {}} />
+        <FormatBar ed={e2} onLink={() => openLinkField()} onChanged={() => {}} onTable={() => setTableSheet(tableSheetAt(e2))} />
       )}
+      {tableSheet && e2 && <TableSheet ed={e2} at={tableSheet} onClose={() => setTableSheet(null)} />}
       {slash && e2 && !phone && (
         <SlashMenu slash={slash} rows={slashRows(slash.trigger, slash.query)} pos={caretPos(slash.from)} unavailable={(r) => (r.id === 'turnIntoObject' ? convertBlocked() : null)} onPick={chooseSlash} onSel={(i) => setSlash({ ...slash, sel: i })} />
       )}
@@ -2018,7 +2027,7 @@ function BlockMenu({ menu, ed, wrapRect, convertWhy, onConvert, onSub, onClose }
   const left = (menu.x - (wrapRect?.left ?? 0));
   const top = (menu.y - (wrapRect?.top ?? 0));
   useEffect(() => {
-    const first = ref.current?.querySelector<HTMLElement>('[role="menuitem"]:not([aria-disabled="true"])');
+    const first = ref.current?.querySelector<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])');
     first?.focus();
   }, [menu.sub]);
   // A click anywhere else closes the menu (bug_3c, FR-EDT-01 AC-6).
@@ -2029,7 +2038,7 @@ function BlockMenu({ menu, ed, wrapRect, convertWhy, onConvert, onSub, onClose }
   }, []);
   const act = (f: () => void) => () => { f(); onClose(); };
   const onKey = (e: React.KeyboardEvent) => {
-    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+    const items = [...(ref.current?.querySelectorAll<HTMLElement>('[role^="menuitem"]') ?? [])];
     const i = items.indexOf(document.activeElement as HTMLElement);
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       e.preventDefault();
@@ -2067,10 +2076,13 @@ function BlockMenu({ menu, ed, wrapRect, convertWhy, onConvert, onSub, onClose }
             {inTable && item(t('blockMenu.addColumnRight'), act(() => ed.commands.tableAction('addColumnRight')))}
             {inTable && item(t('blockMenu.deleteRow'), act(() => ed.commands.tableAction('deleteRow')))}
             {inTable && item(t('blockMenu.deleteColumn'), act(() => ed.commands.tableAction('deleteColumn')))}
+            {inTable && item(t('table.row'), () => onSub('row'))}
+            {inTable && item(t('table.column'), () => onSub('column'))}
             {item(t('ctl.copyBlockLink'), null, { disabled: true, description: t('due.coming', { milestone: 'v1.0' }) })}
             {item(t('ctl.turnIntoObject'), onConvert, { disabled: !!convertWhy, description: convertWhy ?? undefined })}
           </>
         )}
+        {(menu.sub === 'row' || menu.sub === 'column') && <TableMenuItems ed={ed} part={menu.sub} onRun={(a) => act(() => ed.commands.tableAction(a))()} />}
         {menu.sub === 'turnInto' && (
           <>
             {TURN_INTO.map((x) => {

@@ -71,3 +71,8 @@ test('fr_edt_02_ac36_plain_text_has_a_space', async () => {
   }
 })
 
+test('fr_edt_02_ac36_br_outside_a_table_and_in_code_stays', async () => {
+  const breaks = JSON.stringify(await printed('á<br>b\n\n| Č |\n|---|\n| `<br>` |\n'))
+  assert.equal(breaks.includes('"break"'), false, `no line break: ${breaks}`)
+  assert.equal(breaks.split('<br>').length - 1, 2, `both shown as source: ${breaks}`)
+})

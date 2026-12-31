@@ -5,6 +5,7 @@
 import type { Nodes, Parents } from 'mdast'
 import type { Doc, Range } from './parse.js'
 import { calloutLabel, fileLink, imageText, isPdf, localPath, soleFile } from './standard.js'
+import { cellBreaks } from './table.js'
 
 export type Mark = 'strong' | 'em' | 'code' | 'strike' | 'highlight'
 export type BlockTextKind = 'paragraph' | 'heading' | 'listItem' | 'tableRow' | 'quote' | 'callout'
@@ -108,7 +109,7 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
         return
       case 'heading': leaf('heading', (n as Parents).children as Nodes[]); return
       case 'table':
-        for (const row of (n as Parents).children as Parents[]) leaf('tableRow', row.children as Nodes[])
+        for (const row of (n as Parents).children as Parents[]) leaf('tableRow', cellBreaks(row.children as Nodes[]))
         return
       case 'listItem': (n as Parents).children.forEach((c) => walk(c as Nodes, 'item')); return
       case 'blockquote': {

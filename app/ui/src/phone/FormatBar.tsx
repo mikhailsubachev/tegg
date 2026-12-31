@@ -19,7 +19,7 @@ const keep = (e: React.SyntheticEvent) => { if (e.type === 'pointerdown') downAt
 const longPress = () => { const held = downAt > 0 && performance.now() - downAt >= 500; downAt = 0; return held; };
 
 /** The `Block type` choices run when the row is open; `edit.blockType` toggles it. */
-export function FormatBar({ ed, onLink, onChanged }: { ed: TeggEditor; onLink: () => void; onChanged: () => void }) {
+export function FormatBar({ ed, onLink, onChanged, onTable }: { ed: TeggEditor; onLink: () => void; onChanged: () => void; onTable: () => void }) {
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const [row, setRow] = useState(false);
   useEffect(() => {
@@ -69,6 +69,7 @@ export function FormatBar({ ed, onLink, onChanged }: { ed: TeggEditor; onLink: (
   const inLink = ed.editor.isActive('link') || $c.nodeBefore?.type.name === 'wikiLink' || $c.nodeAfter?.type.name === 'wikiLink';
   return (
     <div role="toolbar" aria-label={t('toolbar.label')} className="phone-format-bar">
+      {ed.editor.isEditable && ed.tableInfo() && button({ name: t('slash.table'), icon: 'table', command: 'edit.table', run: onTable })}
       {button({ name: t('phone.edit.heading'), icon: 'heading', command: 'edit.blockType', pressed: s?.block === 'heading', run: () => setRow(true) })}
       {button({ name: t('toolbar.bold'), icon: 'mark-bold', command: 'edit.bold', pressed: !!s?.bold, run: () => act(() => ed.commands.toggleMark('bold')) })}
       {button({ name: t('toolbar.italic'), icon: 'mark-italic', command: 'edit.italic', pressed: !!s?.italic, run: () => act(() => ed.commands.toggleMark('italic')) })}

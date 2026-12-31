@@ -195,6 +195,38 @@ test('fr_edt_02_ac32_align_shows_checks_and_removes', async ({ page }) => {
 
 // ------------------------------------------------------------------------------------------------ AC-34
 
+test('fr_edt_02_ac34_dragged_cells_are_formatted_and_emptied', async ({ page }) => {
+  const core = await open(page);
+  await selectCells(page, [1, 0], [2, 1], 4);
+  const bar = await must(toolbar(page), 'the toolbar Formatting on selected cells');
+  await (await must(bar.getByRole('button', { name: 'Bold', exact: true }), 'Bold')).click();
+  let l = await savedTable(core, (x) => /\*\*Casa\*\*/.test(x[2] ?? ''), 'Bold on four cells');
+  assert.deepEqual(l.map(cells).slice(2), [['**Casa**', '**40**', '€1,250', '2026-11-03'], ['**Žižkov**', '**120**', '', '2026-10-28'], cells(CASLAV), cells(HALA)], 'all four cells are bold, no other');
+  assert.deepEqual([l[0], l[1], l[4], l[5]], [HEAD, RULE, CASLAV, HALA], 'the other lines are byte-identical');
+  await selectCells(page, [3, 0], [4, 1], 4);
+  await (await must((await must(toolbar(page), 'the toolbar')).getByRole('button', { name: 'Highlight', exact: true }), 'Highlight')).click();
+  l = await savedTable(core, (x) => /==Čáslav==/.test(x[4] ?? ''), 'Highlight on four cells');
+  assert.deepEqual(l.slice(4).map(cells), [['==Čáslav==', '==9==', '€980', ''], ['==Hala==', '==80==', '€2,100', '2027-01-05']], 'all four cells are highlighted, no other');
+  await selectCells(page, [3, 0], [4, 1], 4);
+  await page.keyboard.press('Backspace');
+  l = await savedTable(core, (x) => cells(x[4] ?? '')[0] === '', '⌫ on four cells');
+  assert.deepEqual(l.slice(4).map(cells), [['', '', '€980', ''], ['', '', '€2,100', '2027-01-05']], '⌫ empties the selected cells');
+});
+
+test('fr_edt_02_ac34_shift_arrow_past_the_edge_selects_cells_for_the_shortcut', async ({ page }) => {
+  const core = await open(page);
+  await caretIn(page, 2, 'Casa');
+  await page.keyboard.press('Shift+ArrowRight');
+  // the first press may select only the caret's own cell
+  if (await eventually(() => selectedCells(page).count(), (n) => n === 2, 500) < 2) await page.keyboard.press('Shift+ArrowRight');
+  assert.equal(await eventually(() => selectedCells(page).count(), (n) => n === 2, 1000), 2, '⇧→ at the cell\'s end selects two cells');
+  await must(toolbar(page), 'the toolbar Formatting on selected cells');
+  await page.keyboard.press('Meta+b');
+  const l = await savedTable(core, (x) => /\*\*Casa\*\*/.test(x[2] ?? ''), '⌘B on two cells');
+  assert.deepEqual(cells(l[2]), ['**Casa**', '**40**', '€1,250', '2026-11-03'], 'both cells are bold');
+  assert.deepEqual([l[0], l[1], ...l.slice(3)], [HEAD, RULE, ZIZKOV, CASLAV, HALA], 'the other lines are byte-identical');
+});
+
 // ------------------------------------------------------------------------------------------------ AC-35
 
 test('fr_edt_02_ac35_shift_enter_enter_and_tab', async ({ page }) => {
