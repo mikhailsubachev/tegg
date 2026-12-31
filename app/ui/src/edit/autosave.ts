@@ -239,7 +239,7 @@ export class Saver {
   }
 
   /** Holds the note for a rename, once its file is still the one the editor holds. False, and nothing is held, when an
-   *  edit made elsewhere is on disk already: it is saved first, which shows the merge banner, as the rename would carry the
+   *  edit made elsewhere is on disk already: the merge banner shows instead, as the rename would carry the
    *  other edit into the new file and the next save would take it away (NFR-REL-02, D-3601). The check writes nothing, so
    *  Undo of the rename still restores the title from before it (FR-LNK-03 AC-14). */
   async holdForRename(title: string): Promise<boolean> {
@@ -248,6 +248,13 @@ export class Saver {
     const disk = await ipc.noteRead(this.path).catch(() => null);
     if (disk && this.base && disk.version.hash !== this.base.hash && disk.text !== this.writing) {
       await this.flushNow();
+      // With nothing unsaved (the title was autosaved), or when that save couldn't be written, no write found the other
+      // edit: the file is looked at again, and what differs from the editor's version is a conflict.
+      const now = this.blocked ? null : await ipc.noteRead(this.path).catch(() => null);
+      if (now && !this.blocked && this.base && now.version.hash !== this.base.hash && now.text !== this.writing) {
+        this.block();
+        this.on.conflict({ mine: this.ed.text(), theirs: now.text, theirsVersion: now.version });
+      }
     }
     if (this.blocked) { this.end(); return false; }
     this.hold();

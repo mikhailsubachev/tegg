@@ -366,8 +366,9 @@ and `editor_close` are sent as on the desktop.
   `note/<path>` without remounting (App's `history.replace`); the caret moves to the start of the body at the commit,
   before the file exists (§7.5; FR-VLT-05 AC-17); the
   `TitleField` is replaced by the fixed `h1`. An empty title writes `Untitled` (D-523).
-- No phone surface calls `note_rename` or writes `title:` to an existing file: on the phone `NotePage`'s title commit
-  path (`onTitleBlur` → rename) exists only for drafts.
+- Outside a vault with built-in sync no phone surface calls `note_rename` or writes `title:` to an existing file:
+  `NotePage`'s title commit path (`onTitleBlur` → rename) exists there only for drafts. In such a vault the Note tab's
+  title is a field that renames (D-3601, android-sync.md §27.3).
 
 ### 7.3 Save state
 

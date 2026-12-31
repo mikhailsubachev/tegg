@@ -593,13 +593,15 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
         if (fromDraft) onMeta(noteMeta(s.path, text)); // D-520: the page now shows this note (its name, its type)
         if (fromDraft) setDraftDone(true);
         if (choosingType.current) { choosingType.current = false; closeTypeChooser(); } // a retried first write landed: the type is fixed (D-2007)
-        // Slice AND-3 (§7.2, §15.2): a draft's title commit on the phone: the caret to the start of the body (unless the commit put it there), and the
-        // time from the commit to the created file.
+        // Slice AND-3 (§7.2, §15.2): a draft's title commit on the phone: the caret to the start of the body (unless the
+        // commit put it there), and the time from the commit to the created file.
         const committed = titleCommitted.current;
         if (committed !== null && isPhone()) {
           titleCommitted.current = null;
           void ipc.perfTimed('first-write', performance.now() - committed).catch(() => {});
-          if (!caretMoved.current) requestAnimationFrame(() => pane.current?.caretToStart());
+          // Back in `Title` meanwhile: the field goes away now, so the caret goes to the body all the same.
+          const inTitle = !!titleEl.current?.contains(document.activeElement);
+          if (!caretMoved.current || inTitle) requestAnimationFrame(() => pane.current?.caretToStart());
         }
         if (isPhone()) void dropRecovery(s.path);
         void ipc.perfMark('note-saved').catch(() => {});
