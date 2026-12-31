@@ -263,6 +263,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
   - An action applies to the cell the caret was in, closes the sheet and gives the focus back to the body, the caret where editor AC-29…AC-33 put it.
   - `Close`, the scrim, Esc and Back close it and change nothing; opening and closing write nothing. When the note's text changes on disk while the sheet is open, it closes, nothing is done and no cell stays selected; the app's own save and a change of only the frontmatter don't close it.
   - Touch targets are at least 48 × 48 px (FR-UX-04 AC-5), and the sheet passes FR-UX-05 AC-4 in light and dark.
+- **AC-47** **Lists and headings in a cell from the bar (D-3608; board `MobileTables`, P5).** With the caret in a cell, `Heading`'s choices and `Bulleted list` act on the caret's line of the cell as in editor FR-EDT-02 AC-45, are pressed in a heading or a bulleted list, and a second tap on `Bulleted list` turns the item back into text. `Checklist` is `aria-disabled` there and does nothing. `Indent` and `Outdent` nest and un-nest an item in the cell. The Android keyboard's Enter in an item makes the next item. `/` opens the panel with only AC-45's six rows. *(L5p)*
   - A table wider than the page scrolls sideways in itself; the page doesn't.
   - Every action is a `:`-form or `table.` command that the phone's registry lists while its control is shown (FR-UX-03 AC-59).
 

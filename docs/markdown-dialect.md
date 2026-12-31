@@ -102,7 +102,7 @@ A **block** is a top-level CommonMark/GFM construct. Text between blocks (blank 
 | Callout | a quote whose first line is `**Note: Title**` or `**Note**`; old: `> [!type] Title`, with an optional `+`/`-` fold marker and optional metadata `[!type\|metadata]`, preserved as written | `> **Note: Title**` and two spaces, then the text |
 | Code block | fenced ```` ``` ```` / `~~~` | fenced ```` ``` ```` |
 | Divider | `---`, `***`, `___` | `---`; `***` where `---` would start a header |
-| Table | GFM; `\|` escapes a pipe inside cells (also inside links); `<br>` in a cell is a line break (D-3607) | GFM, a new line in a cell as `<br>` |
+| Table | GFM; `\|` escapes a pipe inside cells (also inside links); `<br>` in a cell is a line break (D-3607); bare `<h1>`…`<h6>`, `<ul>`, `<ol>` (also with `start`) and `<li>` tags in a cell are headings and lists (D-3608) | GFM, a new line in a cell as `<br>`, headings and lists in a cell as those tags |
 | Mindmap (FR-FMT-05) | a paragraph that is only `**Mindmap**`, `**Mindmap: right**` or `**Mindmap: spider**`, then a list; old: a callout of type `mindmap` (case-insensitive) whose body is exactly one list (any other body is an ordinary callout, D-680), with the layout as metadata (`[!mindmap\|spider]`, D-791) | `**Mindmap**` or `**Mindmap: spider**`, an empty line, the list; `right` is the default and isn't added |
 | Query (FR-FMT-06) | fenced `query` containing YAML | same; links in it stay `"[[Note]]"` (D-3108) |
 | Embedded note | a paragraph containing only `![[Note]]` | same; it has no standard form (D-3104) |

@@ -1,6 +1,6 @@
 # Table editing: Interface Contract
 
-- **Status:** 2026-12-31, D-3607. ACs: `docs/acceptance/editor.md` FR-EDT-02 AC-29…AC-39, `docs/acceptance/android-edit.md` FR-EDT-02 AC-40. Boards: `design/edit-note-page/{Tables,TablesDark,MobileTables,MobileTablesDark}.dc.html`.
+- **Status:** 2026-12-31, D-3607, D-3608. ACs: `docs/acceptance/editor.md` FR-EDT-02 AC-29…AC-39, AC-41…AC-46, AC-48, AC-49, `docs/acceptance/android-edit.md` FR-EDT-02 AC-40, AC-47. Boards: `design/edit-note-page/{Tables,TablesDark,MobileTables,MobileTablesDark}.dc.html`.
 - **Builds on** [ms3-shell.md](ms3-shell.md) §13 (the editor, `tableAction`), [android-edit.md](android-edit.md) §8 (the bar), §13.3 (page-local commands), [android-phone.md](android-phone.md) §8.4 (`Sheet`).
 - **Writes.** Only through the editor's ordinary save. No IPC, no file format key, no setting.
 
@@ -56,3 +56,28 @@ export function compareCells(a: string, b: string): number
 - The bar's `Table` button: `edit.table`, first. The sheet: `dialog` `Table`; `tablist` `Table` with `tab` `Row`, `Column` (`table.tab:row`, `table.tab:column`); each action a `button` with the menu's name and `data-command="table.<action>"`; alignments `aria-pressed`.
 - However the sheet closes, the focus goes back to the body.
 - The sheet belongs to the editor pane, not the bar: the bar goes away with the keyboard.
+
+## 4. Lists and headings in a cell (D-3608)
+
+`@tegg/doc`:
+
+```ts
+/** A cell's mdast children as blocks: `paragraph`, `heading` (`depth`) and `list` (`ordered`, `start`, `listItem` children
+ *  whose children are paragraphs and lists), from its bare tags; `<br>` tags are `break` nodes. One `paragraph` with all
+ *  of it (tags as `html` nodes) when the tags don't match (AC-41); [] for an empty cell. */
+export function cellBlocks(children: PhrasingContent[]): (Paragraph | Heading | List)[]
+/** The same as inline content with `break` nodes between lines, for places that draw a cell as text: a heading is
+ *  `strong`, an item starts with `• ` or `<n>. `, a nested one with two no-break spaces more per level. */
+export function cellLines(children: PhrasingContent[]): PhrasingContent[]
+```
+
+`@tegg/editor`:
+
+- A `tableCell` or `tableHeader` holds `paragraph`, `heading`, `bulletList` and `orderedList` nodes, in that schema's ordinary shape (a `listItem` starts with a `paragraph`; `checked` is `null`). Two paragraphs next to each other become one with a `hardBreak`, and other blocks become paragraphs, in the transaction that made them.
+- With the caret in a cell, existing commands act on the cell's line: `slashInsert(from, to, kind, { level })` for `paragraph`, `heading`, `bulletList`, `orderedList` (false for other kinds, and nothing changes), `setBlock`, `toggleBulletList`, `indent`, `outdent`; `toggleChecklistBlock` returns false. `turnInto` and `insertBlock` still act on the whole table's block.
+- `formatState(state)`: `block` is `paragraph`, `heading`, `bulletList` or `orderedList` in a cell (was `other`), and the new `inCell: boolean` is true there.
+- Keys (AC-44) are the editor's own key bindings: `Enter`, `Shift-Enter`, `Tab`, `Shift-Tab`, `Backspace`, `Delete`.
+
+The `/` menu (`app/ui/src/edit/slashMenu.ts`): `menuRows({ …, inCell: true })` gives only the rows `text`, `heading1`, `heading2`, `heading3`, `bulletList`, `orderedList` that match the query, and none for the trigger `+`.
+
+The core (`tegg-format`): in a table row, a `<br>`, heading or list tag separates words in block texts, excerpts and `plain_blocks` with one space.
