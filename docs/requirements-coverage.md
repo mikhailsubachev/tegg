@@ -227,7 +227,7 @@ Delivered in slices 3A–3E (D-115); the requirement for each slice is in `docs/
 | Requirement | Summary | ACs / evidence |
 | --- | --- | --- |
 | FR-ATT-01 | Add images via paste, drag & drop, file picker, capture/share sheet. Formats: PNG, JPG, GIF, WebP, HEIC (conve… | no ACs yet |
-| FR-ATT-02 | Add PDFs the same way; display as an inline viewer or a link card. | no ACs yet |
+| FR-ATT-02 | Add PDFs the same way; display as an inline viewer or a link card. | ACs: trash-media.md |
 | FR-ATT-07 | Images and PDFs are objects (D-42). Adding an image or PDF (paste, drag & drop, picker, capture, share sheet, … | 4 ACs |
 | FR-ATT-08 | The Image/PDF object's title defaults to the file name (or the owning note's title + number for generic names … | no ACs yet |
 | FR-HIS-01 | Deleting an object moves it to `.trash/` (with its original path remembered). The Trash view allows restore (b… | no ACs yet |

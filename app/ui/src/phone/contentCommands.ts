@@ -31,6 +31,8 @@ const PHONE_OWN: readonly string[] = [
   'phone.sort.',
   // Slice EX-P (android-export §4): the export sheet's controls and its message's.
   'phone.export.',
+  // D-3606 (ms6-trash-media, the pages of a PDF): the zoom buttons.
+  'media.pdf.',
 ];
 
 function set(el: Element, id: string) {

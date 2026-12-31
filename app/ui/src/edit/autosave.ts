@@ -264,6 +264,9 @@ export class Saver {
     return true;
   }
 
+  /** A rename of this note runs, or its new text isn't in the editor yet. */
+  get renaming(): boolean { return this.rename !== null; }
+
   private begin() {
     if (this.rename) return;
     let end = () => {};

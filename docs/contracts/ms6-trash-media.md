@@ -261,3 +261,19 @@ The test-author's points AP-544…AP-560. AP-544, AP-546, AP-547 and AP-559 were
 8. **The Trash page** reaches `trash.restore` / `trash.delete` through the palette on the focused row; `⌘⌫` on the Trash page asks to delete the focused row.
 9. **A click on the sidebar entry of the page shown** moves the focus to its heading (FR-UX-03 AC-11), now that the launch lands on the Inbox (D-614).
 10. **An untitled capture with files** sends an empty title; the shell gives the files `Capture <date> <n>` titles and the note `Untitled`.
+
+## 13. The pages of a PDF (FR-ATT-02, D-3606; 2026-12-31)
+
+`app/ui/src/media/PdfPages.tsx`, shown by `MediaObjectView` below the PDF card (Mac and phone), only for a file that is on the device. It is a chunk of its own, loaded on the first PDF page opened.
+
+| Element | Contract |
+| --- | --- |
+| Region | `section.pdf-pages[aria-label="Pages of <title>"]`, `data-pdf-state` = `loading` \| `ready` \| `failed` \| `locked`; `[role="status"]` with the message in every state but `ready` |
+| Scroller | `div.pdf-scroll[tabindex="0"]` inside the region: scrolls both ways; the region with it is at most 80 % of the window high |
+| Page | `div.pdf-page[role="img"][aria-label="Page <n> of <count>"][data-page="<n>"]`, always present; a `canvas` inside only while the page is drawn |
+| Zoom | `button[aria-label="Zoom out"][data-command="media.pdf.zoomOut"]`, `button[aria-label="Zoom in"][data-command="media.pdf.zoomIn"]` in the region, `disabled` at the ends; page-local commands on the phone (android-phone §10) |
+| Mark | `perf_mark` `pdf-ready:<vault path of the file, NFC>` when the first page is drawn |
+
+- **Renderer:** `pdfjs-dist` (Mozilla, Apache-2.0), exact version, in a web worker, all of it in the app's bundle. Its data files (character maps, stand-in fonts, picture decoders as JavaScript, not WebAssembly) are at `/pdfjs/` in the bundle.
+- **Bytes:** one `fetch` of `mediaUrl(path)`; no new command.
+- **CSP:** `connect-src 'self' ipc: http://ipc.localhost tegg-media: http://tegg-media.localhost`. `'self'` is the app's own bundle.

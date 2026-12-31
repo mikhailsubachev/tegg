@@ -998,6 +998,63 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     view.dispatch(editor.state.tr.setDocAttribute('frontmatter', h).setMeta('addToHistory', false).setMeta('teggLoad', true))
   }
 
+  /** A reload that changes no block (a rename, a newer header): only the frontmatter is taken, and the document stays as it
+   *  is, with what the file can't hold: a space typed at a paragraph's end, a word still being composed, the caret
+   *  (FR-EDT-01 AC-19, T1). The history starts empty as after any reload (D-178). */
+  function reloadHead(text: string): boolean {
+    const next = parse(text)
+    if (!next.frontmatter && (loaded.doc.frontmatter || parse(head()).frontmatter)) return false
+    let cur: string
+    try { cur = candidate() } catch { return false }
+    if (cur.slice(parse(cur).bodyStart) !== text.slice(next.bodyStart)) return false
+    lastSaved = text
+    pendingTitle = null
+    computed = null
+    conversions = []
+    const { doc: d, selection, plugins, storedMarks } = editor.state
+    const doc = d.type.create({ ...d.attrs, frontmatter: headOf(text) }, d.content, d.marks)
+    view.updateState(EditorState.create({ doc, plugins, storedMarks, selection: Selection.fromJSON(doc, selection.toJSON()) }))
+    dirty = false
+    return true
+  }
+
+  /** The caret's text block, counted within top-level block `k`, and the offset in it: a list's nesting doesn't move it. */
+  function textBlockAt(state: EditorState, k: number): { index: number; offset: number } | null {
+    const { $from } = state.selection
+    if (!$from.parent.isTextblock) return null
+    if ($from.depth === 1) return { index: 0, offset: $from.parentOffset }
+    const at = $from.before() - blockPos(state.doc, k) - 1
+    let index = 0
+    state.doc.child(k).descendants((n, pos) => { if (n.isTextblock && pos < at) index++; return !n.isTextblock })
+    return { index, offset: $from.parentOffset }
+  }
+  /** Where text block `index` of top-level block `k` starts and ends; null when there is none. */
+  function textBlockRange(doc: PMNode, k: number, index: number): { from: number; to: number } | null {
+    const node = doc.child(k), base = blockPos(doc, k)
+    if (node.isTextblock) return index === 0 ? { from: base + 1, to: base + 1 + node.content.size } : null
+    let i = 0
+    let out: { from: number; to: number } | null = null
+    node.descendants((n, pos) => {
+      if (n.isTextblock && i++ === index) out = { from: base + pos + 2, to: base + pos + 2 + n.content.size }
+      return !n.isTextblock
+    })
+    return out
+  }
+
+  /** The spaces typed at the end of the caret's text block, where Markdown keeps none; null when there are none. */
+  function spaceAtCaret(state: EditorState): { from: number; text: string } | null {
+    const { empty, $from } = state.selection
+    if (!empty || !$from.parent.isTextblock || $from.parent.type.spec.code || $from.parentOffset !== $from.parent.content.size) return null
+    const text = /[ \t\u00a0]+$/.exec($from.parent.textBetween(0, $from.parentOffset, undefined, '\ufffc'))?.[0]
+    return text ? { from: $from.pos - text.length, text } : null
+  }
+
+  /** A block's text with its text blocks on lines of their own, without the range `cut` (positions inside the block). */
+  function blockText(node: PMNode, cut?: { from: number; length: number } | null): string {
+    const part = (a: number, b: number) => node.textBetween(a, b, '\n', '\ufffc')
+    return cut ? part(0, cut.from) + part(cut.from + cut.length, node.content.size) : part(0, node.content.size)
+  }
+
   const dispatch = (tr: Transaction) => view.dispatch(tr)
 
   /** Source of the block selection: unchanged blocks as written in the file, others rendered (FR-EDT-13 AC-5). */
@@ -1974,8 +2031,11 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       opts.onChange?.(false)
     },
     reload(text) {
+      if (reloadHead(text)) return
       const state = editor.state
       const k = topIndex(state)
+      const unsaved = spaceAtCaret(state)
+      const at = textBlockAt(state, k)
       const node = state.doc.child(k)
       const src = node.attrs.srcIndex as number | null
       const oldRaw = (i: number): string | null => {
@@ -1994,8 +2054,20 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       let target: number | null = null
       const mine = oldRaw(k)
       const idx = mine !== null ? blocks.indexOf(mine) : -1
+      // The caret's block as it is now, less a last space no file holds: the nearest block with that text is the same one.
+      const wanted = blockText(node, unsaved && { from: unsaved.from - blockPos(state.doc, k) - 1, length: unsaved.text.length })
+      let same = -1
+      if (mine === null && wanted !== '') doc.forEach((n, _o, i) => { if (n.type === node.type && blockText(n) === wanted && (same < 0 || Math.abs(i - k) < Math.abs(same - k))) same = i })
+      let space = ''
       if (idx >= 0 && idx < doc.childCount) target = Math.min(startOf(doc, idx) + offset, endOf(doc, idx))
-      else {
+      else if (same >= 0) {
+        // By text block, not by position: an item indented or outdented elsewhere has the same text at another place.
+        const range = at && textBlockRange(doc, same, at.index)
+        if (range) {
+          target = Math.min(range.from + at.offset - (unsaved?.text.length ?? 0), range.to)
+          if (unsaved && target === range.to) space = unsaved.text
+        } else target = endOf(doc, same)
+      } else {
         for (let i = k - 1; i >= 0 && target === null; i--) {
           const r = oldRaw(i)
           const j = r !== null ? blocks.indexOf(r) : -1
@@ -2004,6 +2076,14 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         if (target === null && mine === null && k < doc.childCount) target = Math.min(startOf(doc, k) + offset, endOf(doc, k))
       }
       if (target !== null) view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(target))).setMeta('addToHistory', false).setMeta('teggLoad', true))
+      if (space) {
+        const plain = editor.state
+        view.dispatch(plain.tr.insertText(space).setMeta('addToHistory', false).setMeta('teggLoad', true))
+        // Only a space the file can't hold is kept: where it would make the next save write something, it goes again.
+        let same = false
+        try { same = candidate() === text } catch { /* not kept */ }
+        if (!same) view.updateState(plain)
+      }
       // The selection change above isn't an undo step; start the history empty again (D-178).
       view.updateState(EditorState.create({ doc: editor.state.doc, plugins: editor.state.plugins, selection: editor.state.selection }))
       dirty = false

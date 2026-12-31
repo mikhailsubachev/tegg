@@ -30,6 +30,7 @@ Tegg keeps everything in a folder you choose (a *vault*), as standard Markdown f
 - **A block editor on Markdown:** headings, lists, checklists, quotes, code blocks, tables, callouts and embeds, with a block menu and ⇧⌘↑ / ⇧⌘↓ to move blocks. `Toggle Markdown source` shows the raw file.
 - **Links and backlinks.** Type `[[` to link to any object. The **Backlinks** tab shows who links here. Web addresses in properties and tables are links too, and a `file:///` link shows the file in Finder.
 - **Embeds** of other notes, images and PDFs. Images and PDFs are objects too.
+- **PDFs open inside Tegg.** A PDF's own page shows its pages, with zoom, on the Mac and on the phone.
 - **Object previews.** Hover a link to see the object without leaving the page.
 - **Outline.** A rail of short lines on the note's edge shows its headings; hover it or press ⌘J to jump.
 - **Mindmaps.** A list under a line with `**Mindmap**` is drawn as a map, in `right` or `spider` layout. Edit it from the keyboard, fold branches, add children with `+` and drag branches around. In other editors it's still a plain list.

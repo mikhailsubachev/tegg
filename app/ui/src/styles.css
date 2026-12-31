@@ -1032,6 +1032,14 @@ html:has(body.capture-body), body.capture-body { background: transparent; }
 .media-file-card { display: inline-flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--embed-border); border-radius: 8px; }
 .media-missing { color: var(--muted); border: 1px dashed var(--border); border-radius: 8px; padding: 8px 12px; margin: 4px 0; }
 .media-object { margin: 8px 0 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.media-object .pdf-pages { align-self: stretch; min-width: 0; box-sizing: border-box; max-height: 80vh; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--hover); }
+.pdf-pages > [role="status"] { margin: 0; padding: 12px; }
+.pdf-zoom { flex: none; display: flex; justify-content: flex-end; gap: 4px; padding: 4px; border-bottom: 1px solid var(--border); }
+.pdf-zoom .icon-button:disabled { opacity: .4; }
+.pdf-scroll { flex: 0 1 auto; min-height: 0; overflow: auto; scrollbar-gutter: stable; }
+.pdf-sheet { position: relative; }
+.pdf-page { position: absolute; left: 0; }
+.pdf-page canvas { display: block; width: 100%; height: 100%; }
 .media-object-actions { display: flex; gap: 8px; }
 .media-inline { display: inline-block; vertical-align: middle; }
 
