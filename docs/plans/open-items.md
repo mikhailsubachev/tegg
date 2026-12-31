@@ -139,6 +139,14 @@ below ran on the real app for the first time. Logs stay local (not committed).
   - the tests' `panel` canvas (288 × 640) is the graph of a 316 px panel, not of the usual 288 px one (260 px). AC-104's maximums hold
     there too (no crossing at 212 to 452 px, checked 2026-12-24), but no test shows it.
 
+## Left from the QA review of PR 286 (2026-12-31, read from the code, not reproduced)
+
+23. **A property changed during a rename may be dropped (T1, FR-LNK-03, D-3601; older than PR 286).** In `NotePage.tsx`'s
+    `onMoved`, `ed.reload(moved())` takes the pending property edit, and `ed.markSaved(n.text)` right after it puts the
+    disk's frontmatter back. Next: a red `bug_` test that changes a property while a rename is held.
+24. **A space typed after the save makes the next header-only version from Drive open the merge banner (FR-EDT-01 AC-19).** The
+    save finds nothing to write, but `ed.dirty()` stays true. Nothing is lost.
+
 ## Running elsewhere
 
 12. **5A-2 conversion** is being built in the `ms5/5a2-conversion` worktree; it starts after PR #47 lands (D-500).
