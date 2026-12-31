@@ -18,7 +18,7 @@ This document says which part owns what, how data moves between them, and how th
 | Never silently overwrite external changes (NFR-REL-02) | Every write carries the **version it was based on**; the writer refuses when the disk differs (§5.3). |
 | Restore point before bulk operations (FR-HIS-04, D-57) | Bulk operations exist only as orchestrated jobs in the core (§5.6); the job runner takes the backup and refuses to start if it fails. |
 | Core is platform-neutral (AR-03) | Core crates and TS packages have no Tauri, AppKit or menu-bar dependency (L0 dependency check). The desktop shell is a thin adapter. |
-| No network (NFR-SEC-01) | No HTTP crates/packages; Tauri without the `http` plugin; CSP `connect-src` = IPC only; empty entitlements (S3). |
+| No network (NFR-SEC-01) | No HTTP crates/packages; Tauri without the `http` plugin; CSP `connect-src` = IPC, the app's own files and `tegg-media` (D-3606); empty entitlements (S3). |
 | Performance on 5,000 notes (NFR-PERF, D-59) | Index and queries in Rust (S4: 10–1000× headroom); editor work off the typing path (§8). |
 
 ---
@@ -265,7 +265,7 @@ The index holds a second FTS5 table `rel(title, body)` with its vocab: each obje
 
 ## 9. Security and privacy
 
-No HTTP crates or packages outside an allow-list; no Tauri `http` plugin; CSP `connect-src` IPC only; empty entitlements; the L6 `lsof` monitor fails on any non-IPC socket (NFR-SEC-01). The capture window can only create (NFR-SEC-03). Nothing machine-local is written into the vault (FR-STO-07). Files are unencrypted by design (NFR-SEC-02).
+No HTTP crates or packages outside an allow-list; no Tauri `http` plugin; CSP `connect-src` IPC, the app's own files and `tegg-media` only (D-3606); empty entitlements; the L6 `lsof` monitor fails on any non-IPC socket (NFR-SEC-01). The capture window can only create (NFR-SEC-03). Nothing machine-local is written into the vault (FR-STO-07). Files are unencrypted by design (NFR-SEC-02).
 
 ---
 
