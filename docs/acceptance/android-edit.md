@@ -92,6 +92,7 @@ These criteria are marked **(T1)** or **(T2)**. The rest is T3/T4.
 
 | # | Button (name) | Does | Command (proposal) | State |
 | --- | --- | --- | --- | --- |
+| 0 | `Table` | Only with the caret in a table (D-3607, FR-EDT-02 AC-40): opens the sheet `Table` | `edit.table` | |
 | 1 | `Heading` | Replaces the bar's row with a `radiogroup` `Block type`: `Text`, `Heading 1`, `Heading 2`, `Heading 3`, and `Close`. A choice turns the caret's block into it (R6's written form) and brings the row back | `edit.blockType` | `aria-pressed="true"` in a heading |
 | 2 | `Bold` | The mark `**` on the selection, or on what is typed next at a collapsed caret | `edit.bold` | `aria-pressed` |
 | 3 | `Italic` | The mark `*` | `edit.italic` | `aria-pressed` |
@@ -257,6 +258,15 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
   - `Indent` is `aria-disabled` in a paragraph and on a list's first item; `Outdent` is `aria-disabled` in a paragraph.
 
   Each step is one undo step (editor FR-EDT-09 AC-2), and every other block keeps its bytes. *(L5p; L1 for the commands)* Test: `fr_edt_02_ac27_block_buttons_on_the_bar`
+
+- **AC-40** **Tables from the bar (D-3607; boards `MobileTables`, `MobileTablesDark`).** With the caret in an editable table, the bar's first button is `Table` (`edit.table`), before `Heading`; elsewhere it isn't there. A tap opens a sheet `Table` with a `tablist` of `Row` and `Column` (`Column` first shown, then the tab used last in this session), whose rows are the items of editor FR-EDT-02 AC-37's menus for the caret's row or column, with the same disabled ones; `Align` is one row with three buttons. The row or column is highlighted in the note while the sheet is open.
+  - An action applies to the cell the caret was in, closes the sheet and gives the focus back to the body, the caret where editor AC-29…AC-33 put it.
+  - `Close`, the scrim, Esc and Back close it and change nothing; opening and closing write nothing.
+  - Touch targets are at least 48 × 48 px (FR-UX-04 AC-5), and the sheet passes FR-UX-05 AC-4 in light and dark.
+  - A table wider than the page scrolls sideways in itself; the page doesn't.
+  - Every action is a `:`-form or `table.` command that the phone's registry lists while its control is shown (FR-UX-03 AC-59).
+
+  *(L5p)* Test: `fr_edt_02_ac40_tables_from_the_bar`
 
 ### FR-EDT-03 The slash panel on the phone (adds to AC-1…AC-5)
 
