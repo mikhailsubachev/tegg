@@ -146,6 +146,9 @@ below ran on the real app for the first time. Logs stay local (not committed).
     disk's frontmatter back. Next: a red `bug_` test that changes a property while a rename is held.
 24. **A space typed after the save makes the next header-only version from Drive open the merge banner (FR-EDT-01 AC-19).** The
     save finds nothing to write, but `ed.dirty()` stays true. Nothing is lost.
+25. **⏎ in a preview is ignored until its content has come (FR-LNK-11, FR-GRP-06 AC-17; found by the gate of PR 289).** `openIt`
+    in `PreviewPopover.tsx` returns while the model is not loaded, so a ⏎ pressed at once after the click does nothing. Whether it
+    should open the object as soon as it can is undecided.
 
 ## Running elsewhere
 

@@ -464,6 +464,10 @@ module adds:
   atom node (chip, tag) is prevented and runs the `Backspace` keymap (join, lift, or the whole node, editor FR-EDT-05
   AC-5). A non-collapsed one (`deleteSurroundingText`'s one-character selection) is left to ProseMirror unless it
   starts at a block start, where it runs the keymap too.
+- **Text right after a deletion:** every read of the DOM here also ends ProseMirror's 20 ms wait after an Android
+  `deleteContentBackward` (`domObserver.forceFlush()`), and a `compositionstart` reads it too. The deletion is so read
+  before the text that follows, and ProseMirror's delayed Backspace (50 ms after a deletion without effect) doesn't
+  remove that text's last character (FR-EDT-01 AC-19 (i)).
 - **NFC:** text inserted by `insertText`, `insertReplacementText`, a committed composition or a paste is normalised to
   NFC in an `appendTransaction` that replaces only the inserted range and keeps the caret after it (FR-EDT-01 AC-20).
   Text not touched keeps its bytes (FR-FMT-12 AC-5). Search folds as today (`zlutoucky` finds `Žluťoučký`).
