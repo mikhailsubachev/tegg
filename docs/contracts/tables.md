@@ -24,6 +24,8 @@ TeggEditor.commands.selectTableColumn(pos: number, column: number): boolean
 /** Moves one row or column so that it comes to stand at index `to`; row 0 neither moves nor is a target. */
 TeggEditor.commands.moveTableRow(pos: number, from: number, to: number): boolean
 TeggEditor.commands.moveTableColumn(pos: number, from: number, to: number): boolean
+TeggEditor.commands.caretInCell(): boolean                    // selected cells give way to a caret in one of them
+TeggEditor.onBlocks(f: () => void): () => void                // after a change of the blocks; not for a save or a header-only reload
 
 /** AC-33: compares two cells' shown texts, ascending; empty texts are the caller's. */
 export function compareCells(a: string, b: string): number

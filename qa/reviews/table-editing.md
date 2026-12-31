@@ -20,5 +20,13 @@ Each fixed defect has a test named `bug_d3607qa_…`, seen to fail without its f
 - **[major, fixed]** The palette's table commands acted on the host note while the focus was in an embedded one: they are disabled there.
 - **[major, fixed]** No record of the red-test review: this file.
 - **[minor, fixed]** The block menu's `Delete row` and `Delete column` are disabled where they do nothing; a table in a quote, a list or a callout shows its alignment; AC-29 and D-3607 say that such a table is written with its block.
+
+## Second pass (`qa-reviewer` for the shared merge gate, on 03b96158, read only)
+
+- **[blocker, fixed]** The app's own save ended the Mac's menu and drag and closed the phone's sheet, which left the row or column selected, so that ⌫ emptied it. Only a change of the note's blocks ends them now, and no cell stays selected. Tests: `…_ac37_an_own_save_…`, `…_ac40_an_own_save_…`.
+- **[major, not a defect]** `Inline code` on a cell with text before a tag was thought to be unsaveable. It saves: the editor turns such a tag into code text (`` `see #offsite x` ``). `bug_d3607qa_fr_edt_08_code_on_a_tag_after_text_saves` and `…_a_tag_in_brackets_saves` pin it.
+
+## Still open
+
 - **[blocker, open]** No push gate on this tree: the work was done in a Linux container, and the gate has to run on the owner's Mac.
 - **[major, open]** The real-app test `app/e2e/tables.ac.test.ts` has never been run: it needs the Mac.

@@ -220,6 +220,12 @@ export function tableAction(state: EditorState, a: TableAction): Transaction | n
   }
 }
 
+/** The caret at the start of the last selected cell in place of selected cells; null when none are selected. */
+export function caretInCell(state: EditorState): Transaction | null {
+  const s = state.selection
+  return s instanceof CellSelection ? state.tr.setSelection(TextSelection.near(state.doc.resolve(s.$headCell.pos + 1))) : null
+}
+
 export function selectTableRow(state: EditorState, pos: number, row: number): Transaction | null {
   const table = state.doc.nodeAt(pos)
   if (table?.type.name !== 'table' || row < 0 || row >= table.childCount) return null

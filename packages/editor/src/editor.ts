@@ -23,7 +23,7 @@ import { htmlToMarkdown } from './html'
 import { noteHref, type LinkChoice } from './links'
 import { calloutFolds, chipAtCaret as chipAt, emptyNote, focusedMindmap, hintPlugin, isQueryCode, isQueryNode, linkTarget as linkParts, mindmapViews, PENDING_EMBED, presentation, QUERY_SOURCE_META, querySource, uiRefresh, type EditorUi } from './present'
 import { TeggRules } from './rules'
-import { canTableAction, moveTableColumn, moveTableRow, selectTableColumn, selectTableRow, tableAction, TableKeys, tableInfo, type TableAction, type TableInfo } from './tables'
+import { canTableAction, caretInCell, moveTableColumn, moveTableRow, selectTableColumn, selectTableRow, tableAction, TableKeys, tableInfo, type TableAction, type TableInfo } from './tables'
 import { teggExtensions, wikiLabel } from './schema'
 import { protectMindmaps } from './protect'
 import { attach, END_LIST, isUnwritten, loadDoc, queryWritesFit, reconcile, VerifyError, writtenItem, type Loaded } from './sourceDoc'
@@ -146,6 +146,9 @@ export interface TeggEditor {
   /** Slice OL (§3.3): `f` runs after each change of the document version (a doc-changing transaction, appended ones
    *  too, or a load); it must not dispatch. Returns the unsubscribe. */
   onVersion(f: () => void): () => void
+  /** As `onVersion`, for changes of the blocks only, called after the change is in the state: a save or a reload that
+   *  changes just the header doesn't count (D-3607). */
+  onBlocks(f: () => void): () => void
   /** The table at the selection (tables.md §1); null outside a table. */
   tableInfo(): TableInfo | null
   commands: {
@@ -188,6 +191,8 @@ export interface TeggEditor {
     tableAction(a: TableAction): boolean
     canTableAction(a: TableAction): boolean
     selectTableRow(pos: number, row: number): boolean
+    /** Selected cells give way to a caret in one of them (a row or column menu that ended without an action). */
+    caretInCell(): boolean
     selectTableColumn(pos: number, column: number): boolean
     /** Moves one row or column to stand at index `to`; the header row neither moves nor is a target. */
     moveTableRow(pos: number, from: number, to: number): boolean
@@ -1505,6 +1510,9 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     canTableAction(a) {
       return editor.isEditable && canTableAction(editor.state, a)
     },
+    caretInCell() {
+      return ranTable(caretInCell(editor.state))
+    },
     selectTableRow(pos, row) {
       return ranTable(selectTableRow(editor.state, pos, row))
     },
@@ -2211,6 +2219,16 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         }
         return { anchor: one(sel.anchor), head: one(sel.head) }
       }
+    },
+    onBlocks(f) {
+      let blocks = editor.state.doc.content
+      const changed = () => queueMicrotask(() => {
+        if (destroyed || !versionListeners.has(changed) || blocks.eq(editor.state.doc.content)) return
+        blocks = editor.state.doc.content
+        f()
+      })
+      versionListeners.add(changed)
+      return () => { versionListeners.delete(changed) }
     },
     onVersion(f) {
       versionListeners.add(f)

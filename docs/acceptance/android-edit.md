@@ -261,7 +261,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
 
 - **AC-40** **Tables from the bar (D-3607; boards `MobileTables`, `MobileTablesDark`).** With the caret in an editable table, the bar's first button is `Table` (`edit.table`), before `Heading`; elsewhere it isn't there. A tap opens a sheet `Table` with a `tablist` of `Row` and `Column` (`Column` first shown, then the tab used last in this session), whose rows are the items of editor FR-EDT-02 AC-37's menus for the caret's row or column, with the same disabled ones; `Align` is one row with three buttons. The row or column is highlighted in the note while the sheet is open.
   - An action applies to the cell the caret was in, closes the sheet and gives the focus back to the body, the caret where editor AC-29…AC-33 put it.
-  - `Close`, the scrim, Esc and Back close it and change nothing; opening and closing write nothing. When the note changes on disk while the sheet is open, it closes and nothing is done.
+  - `Close`, the scrim, Esc and Back close it and change nothing; opening and closing write nothing. When the note's text changes on disk while the sheet is open, it closes, nothing is done and no cell stays selected; the app's own save and a change of only the frontmatter don't close it.
   - Touch targets are at least 48 × 48 px (FR-UX-04 AC-5), and the sheet passes FR-UX-05 AC-4 in light and dark.
   - A table wider than the page scrolls sideways in itself; the page doesn't.
   - Every action is a `:`-form or `table.` command that the phone's registry lists while its control is shown (FR-UX-03 AC-59).

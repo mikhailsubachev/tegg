@@ -64,12 +64,16 @@ export function TableControls({ ed, wrap, menu, onMenu, onDone }: {
     };
   }, [ed, wrap]);
 
-  // The document changed while a menu was open or a handle was dragged (a sync, a reload): the row or column there may be
-  // another one now, so both end without an action.
+  // The text changed while a menu was open or a handle was dragged (a sync, a reload): the row or column there may be
+  // another one now, so both end without an action and no row or column stays selected. Our own save only touches the
+  // header.
   const cancel = useRef<(() => void) | null>(null);
-  useEffect(() => ed.onVersion(() => {
+  useEffect(() => ed.onBlocks(() => {
     cancel.current?.();
-    if (live.current.menu) onMenu(null);
+    if (!live.current.menu) return;
+    onMenu(null);
+    ed.commands.caretInCell();
+    setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) onDone(); }, 0);
   }), [ed]); // eslint-disable-line react-hooks/exhaustive-deps
   const table = hover && ed.editor.isEditable ? tableEl(ed, hover.pos) : null;
   const gone = !table;
@@ -166,6 +170,7 @@ export function TableControls({ ed, wrap, menu, onMenu, onDone }: {
       {menu && (
         <TableMenu ed={ed} part={menu} left={menu === 'row' ? left - o.left + 10 : colX - o.left - 60} top={(menu === 'row' ? line.top + line.height / 2 : box.top) - o.top + 14}
           onClose={(away) => {
+            live.current.menu = null; // the menu's own action is no change from elsewhere
             onMenu(null);
             // The press elsewhere moves the focus first; it comes back unless another field took it.
             if (away) setTimeout(() => { if (!document.activeElement || document.activeElement === document.body) onDone(); }, 0); else onDone();

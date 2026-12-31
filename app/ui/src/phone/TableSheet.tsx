@@ -32,10 +32,12 @@ export function TableSheet({ ed, at, onClose }: { ed: TeggEditor; at: TableSheet
     if (part === 'row') ed.commands.selectTableRow(at.info.pos, at.info.row); else ed.commands.selectTableColumn(at.info.pos, at.info.column);
     tick(); // what is available follows the highlighted row or column
   }, [part]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The note changed underneath (a sync, a reload): the row and the column here may be others now, so nothing is offered.
-  useEffect(() => ed.onVersion(() => {
+  // The text changed underneath (a sync, a reload): the row and the column here may be others now, so nothing is offered,
+  // and no row or column stays selected for the next ⌫. Our own save only touches the header.
+  useEffect(() => ed.onBlocks(() => {
     if (done.current) return;
     done.current = true;
+    ed.commands.caretInCell();
     onClose();
   }), []); // eslint-disable-line react-hooks/exhaustive-deps
   const close = () => { caretBack(); onClose(); };
