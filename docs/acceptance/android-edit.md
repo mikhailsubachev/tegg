@@ -493,6 +493,7 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
   *(L5p; LA once)* Test: `fr_vlt_05_ac16_new_opens_the_default_type`
 - **AC-17** **An unsaved draft (D-520…D-523, D-2007; T1).**
   - Leaving the draft untouched (Back) writes nothing and drops its history entry (D-521).
+  - `Next` on a typed `Title` puts the caret into the body at once, also while the file is still being created: what is typed from then on goes into the body, nothing typed is lost, and the caret stays where the user types once the note exists *(added 2026-12-30, owner's report on 0.24.0; regression `bug_nexttitle_fr_vlt_05_text_typed_after_next_is_kept_<n>`)*.
   - D-522's first write of a `new/nápad` draft creates `Nápady/<title>.md` with `hodnocení: 3`, `oblast: osobní` and `review: unreviewed` (AC-2), whether `Nápad` is the default or was chosen with the type button.
   - `Task`, chosen with the type button, is `new/task`; its first write holds `status: To do` (D-470).
 

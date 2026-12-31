@@ -327,6 +327,8 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
   const choosingType = useRef(false);
   /** Slice AND-3 (§7.2): a draft's title commit moves the caret to the body once the file exists. */
   const titleCommitted = useRef<number | null>(null);
+  /** That commit put the caret into the body already: the first write's result must not move it again. */
+  const caretMoved = useRef(false);
   const pane = useRef<EditorPaneApi | null>(null);
   const edRef = useRef<TeggEditor | null>(null);
   /** The `__TEGG_TEST__.editor` hook this page installed (§13.6). */
@@ -591,13 +593,13 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
         if (fromDraft) onMeta(noteMeta(s.path, text)); // D-520: the page now shows this note (its name, its type)
         if (fromDraft) setDraftDone(true);
         if (choosingType.current) { choosingType.current = false; closeTypeChooser(); } // a retried first write landed: the type is fixed (D-2007)
-        // Slice AND-3 (§7.2, §15.2): a draft's title commit on the phone: the caret to the start of the body, and the
+        // Slice AND-3 (§7.2, §15.2): a draft's title commit on the phone: the caret to the start of the body (unless the commit put it there), and the
         // time from the commit to the created file.
         const committed = titleCommitted.current;
         if (committed !== null && isPhone()) {
           titleCommitted.current = null;
           void ipc.perfTimed('first-write', performance.now() - committed).catch(() => {});
-          requestAnimationFrame(() => pane.current?.caretToStart());
+          if (!caretMoved.current) requestAnimationFrame(() => pane.current?.caretToStart());
         }
         if (isPhone()) void dropRecovery(s.path);
         void ipc.perfMark('note-saved').catch(() => {});
@@ -1240,6 +1242,15 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       if (!await sv.holdForRename(next)) return;
       await renameNote(p, next, from, (r) => { if (!r?.renamed) sv.release(); }).catch(() => sv.release());
     })();
+  };
+
+  /** The phone's draft title: `Next` (or Enter) commits it (android-edit §7.2). The caret goes to the body at once, not once
+   *  the file exists: creating it takes a moment on a phone, and what was typed in that moment went into the committed
+   *  title and disappeared with its field (FR-VLT-05 AC-17, T1). Leaving the field commits it (`onTitleBlur`). */
+  const commitDraftTitle = () => {
+    titleCommitted.current = performance.now();
+    caretMoved.current = title.trim() !== '' && !!pane.current?.caretToStart();
+    if (!caretMoved.current) onTitleBlur();
   };
 
   // ------------------------------------------------------------------ rename (4C, ms4-jobs §9, §10)
@@ -1912,7 +1923,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
                     enterHint
                     onChange={onTitle}
                     onLeave={onTitleBlur}
-                    onDown={() => { titleCommitted.current = performance.now(); onTitleBlur(); }}
+                    onDown={commitDraftTitle}
                   />
                 </div>
               )}
@@ -2090,7 +2101,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
                   enterHint
                   onChange={onTitle}
                   onLeave={onTitleBlur}
-                  onDown={() => { titleCommitted.current = performance.now(); onTitleBlur(); }}
+                  onDown={commitDraftTitle}
                 />
               </div>
             )}
