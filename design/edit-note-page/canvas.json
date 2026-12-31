@@ -782,7 +782,7 @@
       "x": 0,
       "y": 0,
       "w": 1680,
-      "h": 2800,
+      "h": 3300,
       "page": "page-tables",
       "title": "Tables · editing in a note on the Mac (proposal)",
       "is_interactive": true
@@ -791,23 +791,23 @@
       "x": 1760,
       "y": 0,
       "w": 1680,
-      "h": 2800,
+      "h": 3300,
       "page": "page-tables",
       "title": "Tables · editing in a note on the Mac (dark)",
       "is_interactive": true
     },
     "MobileTables.dc.html": {
       "x": 0,
-      "y": 2920,
-      "w": 2000,
+      "y": 3420,
+      "w": 2480,
       "h": 1260,
       "page": "page-tables",
       "title": "Android · editing tables (proposal)"
     },
     "MobileTablesDark.dc.html": {
-      "x": 2080,
-      "y": 2920,
-      "w": 2000,
+      "x": 2560,
+      "y": 3420,
+      "w": 2480,
       "h": 1260,
       "page": "page-tables",
       "title": "Android · editing tables (dark)"
