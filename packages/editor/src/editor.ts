@@ -1018,6 +1018,29 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     return true
   }
 
+  /** The caret's text block, counted within top-level block `k`, and the offset in it: a list's nesting doesn't move it. */
+  function textBlockAt(state: EditorState, k: number): { index: number; offset: number } | null {
+    const { $from } = state.selection
+    if (!$from.parent.isTextblock) return null
+    if ($from.depth === 1) return { index: 0, offset: $from.parentOffset }
+    const at = $from.before() - blockPos(state.doc, k) - 1
+    let index = 0
+    state.doc.child(k).descendants((n, pos) => { if (n.isTextblock && pos < at) index++; return !n.isTextblock })
+    return { index, offset: $from.parentOffset }
+  }
+  /** Where text block `index` of top-level block `k` starts and ends; null when there is none. */
+  function textBlockRange(doc: PMNode, k: number, index: number): { from: number; to: number } | null {
+    const node = doc.child(k), base = blockPos(doc, k)
+    if (node.isTextblock) return index === 0 ? { from: base + 1, to: base + 1 + node.content.size } : null
+    let i = 0
+    let out: { from: number; to: number } | null = null
+    node.descendants((n, pos) => {
+      if (n.isTextblock && i++ === index) out = { from: base + pos + 2, to: base + pos + 2 + n.content.size }
+      return !n.isTextblock
+    })
+    return out
+  }
+
   /** The spaces typed at the end of the caret's text block, where Markdown keeps none; null when there are none. */
   function spaceAtCaret(state: EditorState): { from: number; text: string } | null {
     const { empty, $from } = state.selection
@@ -2012,6 +2035,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       const state = editor.state
       const k = topIndex(state)
       const unsaved = spaceAtCaret(state)
+      const at = textBlockAt(state, k)
       const node = state.doc.child(k)
       const src = node.attrs.srcIndex as number | null
       const oldRaw = (i: number): string | null => {
@@ -2037,8 +2061,12 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       let space = ''
       if (idx >= 0 && idx < doc.childCount) target = Math.min(startOf(doc, idx) + offset, endOf(doc, idx))
       else if (same >= 0) {
-        target = Math.min(startOf(doc, same) + offset - (unsaved?.text.length ?? 0), endOf(doc, same))
-        if (unsaved) space = unsaved.text
+        // By text block, not by position: an item indented or outdented elsewhere has the same text at another place.
+        const range = at && textBlockRange(doc, same, at.index)
+        if (range) {
+          target = Math.min(range.from + at.offset - (unsaved?.text.length ?? 0), range.to)
+          if (unsaved && target === range.to) space = unsaved.text
+        } else target = endOf(doc, same)
       } else {
         for (let i = k - 1; i >= 0 && target === null; i--) {
           const r = oldRaw(i)
@@ -2048,7 +2076,14 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         if (target === null && mine === null && k < doc.childCount) target = Math.min(startOf(doc, k) + offset, endOf(doc, k))
       }
       if (target !== null) view.dispatch(editor.state.tr.setSelection(TextSelection.near(editor.state.doc.resolve(target))).setMeta('addToHistory', false).setMeta('teggLoad', true))
-      if (space) view.dispatch(editor.state.tr.insertText(space).setMeta('addToHistory', false).setMeta('teggLoad', true))
+      if (space) {
+        const plain = editor.state
+        view.dispatch(plain.tr.insertText(space).setMeta('addToHistory', false).setMeta('teggLoad', true))
+        // Only a space the file can't hold is kept: where it would make the next save write something, it goes again.
+        let same = false
+        try { same = candidate() === text } catch { /* not kept */ }
+        if (!same) view.updateState(plain)
+      }
       // The selection change above isn't an undo step; start the history empty again (D-178).
       view.updateState(EditorState.create({ doc: editor.state.doc, plugins: editor.state.plugins, selection: editor.state.selection }))
       dirty = false

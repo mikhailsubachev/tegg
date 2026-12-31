@@ -683,11 +683,15 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     if (only && saver.current) saver.current.skipTransform = true;
   };
 
-  const flush = useCallback(async () => {
+  const flush = useCallback(async (o?: { typing?: boolean }) => {
     const s = saver.current;
     // D-522 (FR-VLT-05 AC-19): a title carried over a change of type is in the draft as it opened, so only this makes
     // leaving it a write.
     if (s && isDraft() && titleRef.current.trim() !== '') s.forceFirst = true;
+    // A rename may wait for the word being composed (below, `onMoved`), and this flush waits for the rename: the word ends
+    // here, so that the page isn't left without it (FR-EDT-08 AC-7, D-3601). A sync run's flush lets the user type on.
+    const v = edRef.current?.view;
+    if (!o?.typing && s?.renaming && v?.composing) v.dom.blur();
     // D-421: leaving the page saves every file it edits (FR-EMB-03 AC-7).
     await Promise.all([s ? s.flush() : Promise.resolve(), embeds.flush()]);
   }, []);
@@ -696,13 +700,13 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
 
   const readOnlyNow = useRef<string | null>(null);
   useImperativeHandle(apiRef, () => ({
-    flush,
+    flush: () => flush(),
     dates: () => datesNow.current,
     readOnly: () => (readOnlyNow.current ? { reason: readOnlyNow.current, nfd: !!live.current.loaded?.nfd } : null),
     flushForSync: async () => {
       const s = saver.current;
       if (s && isDraft() && s.state === 'saved' && !s.busy) return;
-      await flush();
+      await flush({ typing: true });
     },
     flushHidden: async () => {
       const s = saver.current, ed = edRef.current;
@@ -1267,10 +1271,12 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
   };
   // A job moved this note (rename, undo, redo): the page stays, its editor saves at the new path; unsaved text gets
   // the same title and self-link change (FR-FMT-08 AC-5, FR-LNK-03 AC-18).
+  const moves = useRef(0);
   useEffect(() => onMoved((m) => {
     const here = live.current.path.normalize('NFC');
     // The page may have followed the file by its id already (FR-SYN-03 AC-18 path); the editor still needs the move.
     if (m.from !== here && m.to !== here) return;
+    const nth = ++moves.current;
     void (async () => {
       const n = await ipc.noteRead(m.to).catch(() => null);
       if (!n) { saver.current?.release(); return; }
@@ -1293,6 +1299,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
           // keyboard would commit a second time (FR-EDT-01 AC-19). No write runs meanwhile either (the rename's hold).
           while (ed.view.composing && !ed.view.isDestroyed && body(moved()) !== body(ed.text())) await new Promise((r) => setTimeout(r, 50));
           if (ed.view.isDestroyed) { s.moved(m.to, n.version); return; }
+          if (nth !== moves.current) return; // moved again meanwhile (an undo): that move takes the text
           s.moved(m.to, n.version);
           ed.reload(moved());
           ed.markSaved(n.text);
