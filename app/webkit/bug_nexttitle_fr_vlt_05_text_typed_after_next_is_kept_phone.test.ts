@@ -4,7 +4,7 @@
 // was committed, and disappeared with the title field.
 import { test } from '@playwright/test';
 import assert from 'node:assert/strict';
-import { EDIT_NOW, barButton, bodyFocused, caretInfo, eventually, keyboard, must, noteBody, startPhone, tap, titleField, typeSheet } from './phone-helpers';
+import { EDIT_NOW, bodyFocused, caretInfo, eventually, keyboard, must, noteBody, openTypeSheet, startPhone, tap, titleField } from './phone-helpers';
 import { inboxVault } from './capture-helpers';
 import { ime, type ImeStep } from './phone-ime';
 
@@ -22,8 +22,7 @@ for (const [i, c] of TYPED.entries()) {
   test(`bug_nexttitle_fr_vlt_05_text_typed_after_next_is_kept_${i + 1}`, async ({ page }) => {
     const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
     await core.delayCommand('note_create', CREATE_MS);
-    await tap(page, barButton(page, 'New'), 'New');
-    await tap(page, typeSheet(page).getByRole('option', { name: /^Page\b/ }), 'Page');
+    await tap(page, (await openTypeSheet(page, 'tap')).getByRole('option', { name: /^Page\b/ }), 'Page');
     await must(titleField(page), 'Title');
     await keyboard(page, true);
     await ime(page, [{ compose: 'Čaj' }, { commit: 'Čajovna ' }, { enter: true }]);
@@ -41,3 +40,22 @@ for (const [i, c] of TYPED.entries()) {
     assert.deepEqual(Object.keys(await core.files()).filter((f) => /^Pages\/(Čajovna|Untitled)/.test(f.normalize('NFC'))), ['Pages/Čajovna.md'], `${c.what}: one note`);
   });
 }
+
+// QA review of the 0.25.0 release set (M2): the user went back to `Title` while the note was being created. The field goes
+// away with the first write, so the caret must go to the body, or the next words are lost.
+test('bug_nexttitle_fr_vlt_05_caret_back_in_the_title_goes_to_the_body_once_the_note_exists', async ({ page }) => {
+  const core = await startPhone(page, { vault: inboxVault(), route: 'inbox', now: EDIT_NOW });
+  await core.delayCommand('note_create', CREATE_MS);
+  await tap(page, (await openTypeSheet(page, 'tap')).getByRole('option', { name: /^Page\b/ }), 'Page');
+  await must(titleField(page), 'Title');
+  await keyboard(page, true);
+  await ime(page, [{ compose: 'Čaj' }, { commit: 'Čajovna ' }, { enter: true }]);
+  assert.ok(await bodyFocused(page), 'Next puts the caret into the body at once');
+  await tap(page, titleField(page), 'Title');
+  assert.equal(await bodyFocused(page), false, 'the caret is in Title again');
+  assert.equal((await core.files())['Pages/Čajovna.md'], undefined, 'the note is still being created');
+  assert.equal(await eventually(() => titleField(page).count(), (n) => n === 0, 6000), 0, 'the title is fixed once the note exists');
+  assert.equal(await eventually(() => bodyFocused(page), (b) => b, 2000), true, 'the caret is in the body');
+  await ime(page, [{ compose: 'slovo' }, { commit: 'slovo ' }]);
+  assert.equal(await noteBody(page).innerText(), 'slovo ', 'what is typed next is in the body');
+});

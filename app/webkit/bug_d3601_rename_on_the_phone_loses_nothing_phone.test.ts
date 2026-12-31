@@ -80,6 +80,25 @@ test('bug_d3601_nfr_rel_02_an_edit_from_drive_before_the_commit_is_not_overwritt
   assert.equal((await core.files())[P.vylet], drive, 'the edit from Drive is on disk, untouched');
 });
 
+// QA review of the 0.25.0 release set (B2): the same with the title autosaved already, so the commit has nothing to save
+// that would find the other edit.
+test('bug_d3601_nfr_rel_02_an_edit_from_drive_after_the_title_was_saved_is_not_overwritten', async ({ page }) => {
+  const core = await open(page);
+  await needBody(page);
+  await typeTitle(page, 'Cesta na Říp');
+  const saved = await fileEventually(core, P.vylet, (t) => /^title: Cesta na Říp\s*$/m.test(t ?? ''), 3000);
+  assert.match(saved ?? '', /^title: Cesta na Říp\s*$/m, 'the typed title is saved before the commit');
+  await must(page.getByRole('status', { name: 'Save state' }).filter({ hasText: 'Saved' }).first(), 'Saved', 3000);
+  const drive = saved!.replace('Plán cesty.', 'Plán cesty. Z Macu.');
+  assert.notEqual(drive, saved, 'the edit from Drive changes the body');
+  await core.setFile(P.vylet, drive, { silent: true }); // the watcher hasn't told the page yet
+  await enter(page);
+  await must(mergeBanner(page), 'the merge banner', 5000);
+  await sleep(600); // fixed-wait: no rename and no write may follow under the banner
+  assert.deepEqual(await callsOf(core, 'note_rename'), [], 'nothing is renamed under the merge banner');
+  assert.equal((await core.files())[P.vylet], drive, 'the edit from Drive is on disk, untouched');
+});
+
 test('bug_d3601_fr_edt_08_edits_kept_in_the_background_follow_the_rename', async ({ page }) => {
   const core = await open(page);
   await needBody(page);
