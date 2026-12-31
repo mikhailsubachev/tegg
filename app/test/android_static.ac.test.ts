@@ -220,7 +220,11 @@ test('ar_03_ac12_desktop_build_unchanged', () => {
     for (const k of Object.keys(mac)) if (!baseMac || !(k in baseMac)) delete mac[k];
     if (!baseMac && Object.keys(mac).length === 0) delete conf.bundle.macOS;
   }
-  assert.deepEqual(conf, baseConf, '(b) tauri.conf.json equals main at the merge-base apart from bundle.android and bundle.macOS entries the branch adds (D-2169)');
+  // D-3606 (amends D-2169): the PDF viewer's one change to the CSP: `connect-src` also allows the app's own files and
+  // `tegg-media`. Exactly that change passes; any other difference in the CSP still fails.
+  const csp = conf.app?.security?.csp, baseCsp = baseConf.app?.security?.csp;
+  if (typeof baseCsp === 'string' && csp === baseCsp.replace("connect-src ipc: http://ipc.localhost;", "connect-src 'self' ipc: http://ipc.localhost tegg-media: http://tegg-media.localhost;")) baseConf.app.security.csp = csp;
+  assert.deepEqual(conf, baseConf, '(b) tauri.conf.json equals main at the merge-base apart from bundle.android and bundle.macOS entries the branch adds (D-2169) and the CSP change of D-3606');
   assert.deepEqual(now('app/src-tauri/tauri.preview.conf.json'), atBase('app/src-tauri/tauri.preview.conf.json'), '(b) tauri.preview.conf.json equals main at the merge-base');
 
   // (a) no existing AC test changed or deleted by the AND-1 commits, except by a commit carrying an AC-Test-Change
