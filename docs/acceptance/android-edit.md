@@ -213,7 +213,8 @@ Removed (used nowhere after AND-3): `phone.newLater`, `phone.noNote`, `phone.sea
   - (e) Enter at the end of `Zavolat`: a new `- [ ] ` item;
   - (f) Backspace at the start of `Konec.`, of `chléb`, of `Nákup` and of `první`, and right after the `[[Cíl]]` chip; the same through `deleteSurroundingText`;
   - (g) `[[`, `@`, `#p` and `/` sent by `insertText` and inside a composition open their panels (RA18) as typed keys do;
-  - (h) the open note taking its text from disk while the user types (a rename that ends, a newer version from Drive with no change in that paragraph) keeps the space typed after the last word, the word still being composed and the caret; a new object too *(added 2026-12-31, owner's report on 0.24.0; regression `bug_lostspace_fr_edt_01_…`, `bug_lostspace_fr_vlt_05_…`)*.
+  - (h) the open note taking its text from disk while the user types (a rename that ends, a newer version from Drive with no change in that paragraph) keeps the space typed after the last word, the word still being composed and the caret; a new object too *(added 2026-12-31, owner's report on 0.24.0; regression `bug_lostspace_fr_edt_01_…`, `bug_lostspace_fr_vlt_05_…`)*;
+  - (i) a suggestion that replaces the typed letters, sent as a deletion of those letters and the word with its space right after it (`tf` → `to `, `ea` → `way `), keeps the word and the space; the same when the word is composed before its space *(added 2026-12-31, owner's video on 0.26.0; regression `bug_pickspace_fr_edt_01_…`, run with Android's user agent)*.
 
   In each case the saved file differs from the original only inside the edited blocks and `modified` (FR-FMT-07 AC-9's rule). *(L5p; LA)* Test: `fr_edt_01_ac19_keyboard_input_matches_the_desktop`
 - **AC-20** **Czech from the keyboard is saved in NFC (FR-FMT-12; T2).** Through RA16's paths into Psaní:

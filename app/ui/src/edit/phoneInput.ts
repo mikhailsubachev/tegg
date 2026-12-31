@@ -14,10 +14,18 @@ const KEY = 'teggPhoneNfc';
 /** How long after an input event a transaction counts as typed (ms). */
 const INPUT_WINDOW = 400;
 
-type Observer = { flush?: () => void };
+type Observer = { flush?: () => void; forceFlush?: () => void };
 
+/**
+ * ProseMirror reads the DOM's changes now. After a `deleteContentBackward` on Android it puts the reading off by 20 ms, and
+ * `flush` does nothing until then: `forceFlush` ends that wait. Text inserted before the deletion was read hid it, and
+ * ProseMirror's fallback for a Backspace without effect (50 ms later) then deleted the last character: the space of a
+ * picked suggestion (FR-EDT-01 AC-19 (i)).
+ */
 function flushDom(view: EditorView) {
-  (view as unknown as { domObserver?: Observer }).domObserver?.flush?.();
+  const o = (view as unknown as { domObserver?: Observer }).domObserver;
+  o?.forceFlush?.();
+  o?.flush?.();
 }
 
 /** The non-NFC text inside `from…to` of `tr.doc`, replaced by its NFC form; the caret stays after the inserted text. */
@@ -224,13 +232,17 @@ export function installPhoneInput(ed: TeggEditor, o: { onImagePaste?: () => void
     if (e.key === 'Enter' || e.key === 'Backspace' || e.keyCode === 229) flushDom(view);
     if (e.key === 'Backspace' && !e.shiftKey && !e.metaKey && !e.altKey && !e.ctrlKey) collapseBoundary();
   };
+  // A composition right after a deletion (a suggestion replacing the typed letters): the deletion is read on its own first.
+  const compositionStart = () => flushDom(view);
   dom.addEventListener('keydown', keydown, true);
+  dom.addEventListener('compositionstart', compositionStart, true);
   dom.addEventListener('beforeinput', beforeinput, true);
   window.addEventListener('keydown', keydownAfter);
   dom.addEventListener('compositionend', compositionEnd);
   dom.addEventListener('paste', paste, true);
   return () => {
     dom.removeEventListener('keydown', keydown, true);
+    dom.removeEventListener('compositionstart', compositionStart, true);
     dom.removeEventListener('beforeinput', beforeinput, true);
     window.removeEventListener('keydown', keydownAfter);
     dom.removeEventListener('compositionend', compositionEnd);
