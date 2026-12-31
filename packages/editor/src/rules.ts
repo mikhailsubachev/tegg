@@ -10,6 +10,7 @@ import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Tra
 import { findWrapping } from '@tiptap/pm/transform'
 import { addedWikiLink, pendingKey } from './added'
 import type { EditorUi } from './present'
+import { cellInputRules } from './cells'
 import { enterCell } from './tables'
 
 /** The caret at the start or end of the textblock holding it (Home / End). */
@@ -99,6 +100,7 @@ export function teggInputRules(schema: import('@tiptap/pm/model').Schema, ui: ()
       }),
       blockRule(/^\s*([-+*])\s$/, (tr, _s, _m, start) => wrapIn(tr, n.bulletList, null, start)),
       blockRule(/^(\d+)[.)]\s$/, (tr, _s, match, start) => wrapIn(tr, n.orderedList, { start: Number(match[1]) }, start)),
+      ...cellInputRules(schema), // in a table cell, where the ones above don't act (D-3608)
       blockRule(/^>\s$/, (tr, _s, _m, start) => wrapIn(tr, n.blockquote, null, start)),
       // Inline marks (R7).
       markRule(flank('**', W), () => m.bold),

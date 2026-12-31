@@ -4,9 +4,9 @@
 
 import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as PMNode, Schema } from '@tiptap/pm/model'
-import { mapLabel, markdownTree, parse, queryFences, renderBlock, setMindmapLayout, type Doc } from '@tegg/doc'
+import { splitRow, mapLabel, markdownTree, parse, queryFences, renderBlock, setMindmapLayout, type Doc } from '@tegg/doc'
 import type { List, ListItem } from 'mdast'
-import { blockToPM, cellContent, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
+import { blockToPM, cellInline, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
 
 export interface Loaded {
   doc: Doc
@@ -609,6 +609,12 @@ function tablePatch(original: PMNode, node: PMNode, raw: string): string | null 
   const key = (row: PMNode) => JSON.stringify(row.toJSON())
   const stays = (r: number) => r < original.childCount && node.child(r).eq(original.child(r))
   for (let r = 1; r < original.childCount; r++) if (!(r < node.childCount && stays(r))) free.set(key(original.child(r)), [...(free.get(key(original.child(r))) ?? []), r])
+  // D-3608 (AC-41): an unchanged cell with headings or lists keeps its source in a row that is written anew.
+  const kept = new Map<string, string>()
+  original.forEach((row, _, r) => {
+    const cells = splitRow(line(r))
+    if (cells.length === columns) row.forEach((cell, _o, c) => { if (/<(?:h[1-6]|ul|ol)\b/i.test(cells[c])) kept.set(JSON.stringify(cell.content.toJSON()), cells[c]) })
+  })
   const out: string[] = []
   for (let r = 0; r < node.childCount; r++) {
     const row = node.child(r)
@@ -616,8 +622,10 @@ function tablePatch(original: PMNode, node: PMNode, raw: string): string | null 
     if (from !== undefined) { out.push(line(from)); continue }
     const cells: string[] = []
     row.forEach((cell) => {
-      const md = renderBlock(pmToBlock({ type: 'paragraph', content: cellContent(cell.firstChild?.toJSON().content ?? []) }))
-      cells.push(md.replace(/\n/g, ' ').replace(/(^|[^\\])\|/g, '$1\\|').replace(/(^|[^\\])\|/g, '$1\\|'))
+      const as = kept.get(JSON.stringify(cell.content.toJSON()))
+      if (as !== undefined) { cells.push(as); return }
+      const md = renderBlock(pmToBlock({ type: 'paragraph', content: cellInline(cell.toJSON().content ?? []) }))
+      cells.push(md.replace(/\n/g, ' ').replace(/(\\*)\|/g, (m, b: string) => (b.length % 2 ? m : `${b}\\|`)))
     })
     out.push(`| ${cells.join(' | ')} |`.normalize('NFC'))
   }
@@ -971,6 +979,12 @@ export function comparable(json: JSONContent): JSONContent {
   if (json.type === 'hardBreak' && attrs.html == null) delete attrs.html // a table cell's `<br>` (D-3607)
   // A table without alignment reads back as one `null` per column.
   if (json.type === 'table' && Array.isArray(attrs.align) && attrs.align.every((a: unknown) => a === null)) attrs.align = null
+  // A cell is compared as the line it is written on (D-3608): a list, and its tags shown as source, are the same content.
+  if (json.type === 'tableCell' || json.type === 'tableHeader') {
+    const line = comparable({ type: 'paragraph', content: cellInline(json.content ?? []) })
+    for (const n of line.content ?? []) if (n.text) n.text = n.text.replace(/\s*<\/?(?:h[1-6]|ul|ol|li)\b[^<>]*>\s*/gi, (t) => t.trim().toLowerCase())
+    return { type: json.type, content: [line] }
+  }
   const out: JSONContent = { type: json.type }
   if (Object.keys(attrs).length) out.attrs = attrs
   // An e-mail address in text always reads back as a GFM autolink literal (`mailto:` link with the address as its

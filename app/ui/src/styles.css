@@ -387,6 +387,15 @@ code, pre, .source-view { font-family: ui-monospace, 'SF Mono', Menlo, monospace
 .editor-host .ProseMirror .selectedCell { background: var(--sel); }
 .editor-host .ProseMirror .selectedCell ::selection, .editor-host .ProseMirror .selectedCell::selection { background: transparent; }
 .editor-host .ProseMirror th p, .editor-host .ProseMirror td p { margin: 0; }
+/* D-3608: headings and lists in a cell, as compact as its text, the same in the editor and the read view. */
+.editor-host .ProseMirror :is(th, td) :is(h1, h2, h3, h4, h5, h6), .table-wrap :is(th, td) :is(h2, h3, h4, h5, h6) { font-size: 15px; line-height: 1.4; font-weight: 600; margin: 6px 0 2px; }
+.editor-host .ProseMirror :is(th, td) h1, .table-wrap :is(th, td) .cell-h1 { font-size: 18px; }
+.editor-host .ProseMirror :is(th, td) h2, .table-wrap :is(th, td) .cell-h2 { font-size: 16.5px; }
+.editor-host .ProseMirror :is(th, td) :is(ul, ol), .table-wrap :is(th, td) :is(ul, ol) { margin: 2px 0; padding-left: 1.4em; text-align: start; }
+.editor-host .ProseMirror :is(th, td) > :first-child, .table-wrap :is(th, td) > :first-child { margin-top: 0; }
+.editor-host .ProseMirror :is(th, td) > :last-child, .table-wrap :is(th, td) > :last-child { margin-bottom: 0; }
+.table-wrap :is(th, td) { vertical-align: top; }
+.table-wrap :is(th, td) p { margin: 0; }
 .editor-host .ProseMirror a { color: var(--link); text-decoration: underline; }
 .editor-host .ProseMirror .wikilink { color: var(--link); cursor: pointer; border-bottom: 1px solid var(--link); }
 .editor-host .ProseMirror .wikilink.broken { color: var(--muted); border-bottom-style: dashed; border-bottom-color: var(--muted); }

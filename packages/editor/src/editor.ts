@@ -23,6 +23,7 @@ import { htmlToMarkdown } from './html'
 import { noteHref, type LinkChoice } from './links'
 import { calloutFolds, chipAtCaret as chipAt, emptyNote, focusedMindmap, hintPlugin, isQueryCode, isQueryNode, linkTarget as linkParts, mindmapViews, PENDING_EMBED, presentation, QUERY_SOURCE_META, querySource, uiRefresh, type EditorUi } from './present'
 import { TeggRules } from './rules'
+import { cellContentOf, CellKeys, inCell, isCellKind, setCellBlock } from './cells'
 import { canTableAction, caretInCell, moveTableColumn, moveTableRow, selectTableColumn, selectTableRow, tableAction, TableKeys, tableInfo, type TableAction, type TableInfo } from './tables'
 import { teggExtensions, wikiLabel } from './schema'
 import { protectMindmaps } from './protect'
@@ -513,7 +514,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
   let scrolledFor: object = NO_SCROLL_ASK
   const editor = new Editor({
     element: opts.element ?? document.createElement('div'),
-    extensions: teggExtensions([embedKeys(() => api), QueryGuard, ScrollAsk, MindmapKeys, TableKeys, TeggRules.configure({ ui: () => ui }), BlockSelection, ...(ui ? [presentation(ui)] : []), ...(opts.emptyHint !== undefined && !ui ? [emptyHint(opts.emptyHint)] : []), ...(opts.protectMindmaps ? [protectMindmaps(() => loading)] : []), ...(opts.extensions ?? [])]),
+    extensions: teggExtensions([embedKeys(() => api), QueryGuard, ScrollAsk, MindmapKeys, CellKeys, TableKeys, TeggRules.configure({ ui: () => ui }), BlockSelection, ...(ui ? [presentation(ui)] : []), ...(opts.emptyHint !== undefined && !ui ? [emptyHint(opts.emptyHint)] : []), ...(opts.protectMindmaps ? [protectMindmaps(() => loading)] : []), ...(opts.extensions ?? [])]),
     content: { type: 'doc', content: [{ type: 'paragraph' }] },
     editable: opts.editable ?? true,
     enableInputRules: false,
@@ -1457,6 +1458,14 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         dispatch(state.tr.replaceSelection(new Slice(content, 0, 0)).scrollIntoView())
         return true
       }
+      // D-3608 (AC-48): in a table cell, text, headings and lists; other blocks as their text.
+      if (inCell(state)) {
+        const blocks = cellContentOf(nodes, state.schema)
+        if (!blocks.length) return true
+        const open = (n: PMNode) => (n.type.name === 'paragraph' ? 1 : 0)
+        dispatch(state.tr.replaceSelection(new Slice(Fragment.from(blocks), open(blocks[0]), open(blocks[blocks.length - 1]))).scrollIntoView())
+        return true
+      }
       // Slice MM (D-773): in a mindmap's List, lists, paragraphs and headings become items after the caret's item; in
       // Map nothing is pasted.
       const mm = mindmapItem(state)
@@ -1736,6 +1745,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       return true
     },
     slashInsert(from, to, kind, o = {}) {
+      if (inCell(editor.state)) return isCellKind(kind) && setCellBlock(editor, kind, { level: o.level, from, to })
       dispatch(editor.state.tr.delete(from, to))
       return commands.insertBlock(kind, o)
     },
@@ -1766,6 +1776,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     setBlock(kind, level = 1) {
       // The caret's own top-level text block only (R6's forms); the caret stays where it is.
       const st = editor.state
+      if (inCell(st)) return oneStep(() => setCellBlock(editor, kind, { level }))
       const { $from } = st.selection
       const p = $from.parent
       if (!editor.isEditable || $from.depth !== 1 || (p.type.name !== 'paragraph' && p.type.name !== 'heading')) return false
@@ -1780,6 +1791,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     toggleBulletList() {
       const item = caretItem()
       if (!editor.isEditable) return false
+      if (inCell(editor.state)) return oneStep(() => setCellBlock(editor, item && !item.ordered ? 'paragraph' : 'bulletList'))
       if (!item) return topParagraph() && oneStep(() => wrapInList(false))
       if (item.ordered) return false
       if (item.checked) return oneStep(() => setChecked(item.pos, null))
@@ -1787,7 +1799,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     },
     toggleChecklistBlock() {
       const item = caretItem()
-      if (!editor.isEditable) return false
+      if (!editor.isEditable || inCell(editor.state)) return false
       if (!item) return topParagraph() && oneStep(() => wrapInList(true))
       if (item.ordered) return false
       if (item.checked) return oneStep(() => liftOut(item.depth))

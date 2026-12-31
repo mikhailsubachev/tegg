@@ -10,7 +10,7 @@ import { chipPinRequest } from '../pinned/editorDrag';
 import { startPinDrag } from '../pinned/drag';
 import { TypeMenu } from '../shell/TypeMenu';
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
-import { createEditor, createProbeTrigger, embedTarget, leaveCodeBlock, linkTarget, noteHref, type ChipExtra, type EditorUi, type LinkInfo, type TableAction, type TeggEditor } from '@tegg/editor';
+import { createEditor, createProbeTrigger, embedTarget, formatState, leaveCodeBlock, linkTarget, noteHref, type ChipExtra, type EditorUi, type LinkInfo, type TableAction, type TeggEditor } from '@tegg/editor';
 import { chipAttrs, chipState, chipSuffix, taskGlyph, taskIconDef, trashedText, unreviewedText } from '../links/chip';
 import { SelectionMenu, type SelectionAction } from './SelectionMenu';
 import { mountReadOnlyTable } from './readOnlyTable';
@@ -796,13 +796,15 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
     void resolveLinks();
     const $f = sel.$from;
     const inCode = !!$f.parent.type.spec.code;
-    const before = sel.empty && $f.parent.isTextblock ? $f.parent.textBetween(0, $f.parentOffset, undefined, '￼') : '';
+    const cell = inCell();
+    // In a table cell a line break starts a line, as a block does elsewhere (D-3608, FR-EDT-02 AC-45).
+    const before = sel.empty && $f.parent.isTextblock ? $f.parent.textBetween(0, $f.parentOffset, undefined, (n) => (cell && n.type.name === 'hardBreak' ? '\n' : '￼')) : '';
     const key = `${$f.pos}`;
     // Slash menu: `/` at a block start or after a space (FR-EDT-03 AC-1); `+` at a block start or after whitespace,
     // never in code, inline code or a link's text (new-object-menu.md R235; D-2610, D-2625, D-2626).
     const sm = !inCode && sel.empty ? /(^|[\s.,;:!?)])\/([^\s/￼]*)$/.exec(before) : null;
     // Bug 177 (D-2570 (2)): on the phone `+` opens nothing (New object rows wait for a later Android slice).
-    const pm0 = !sm && !phone && !inCode && sel.empty ? /(^|\s)\+([^\s+￼]*)$/.exec(before) : null;
+    const pm0 = !sm && !phone && !cell && !inCode && sel.empty ? /(^|\s)\+([^\s+￼]*)$/.exec(before) : null;
     const pm = pm0 && !state.doc.resolve($f.pos - pm0[2].length).marks().some((m) => m.type.name === 'code' || m.type.name === 'link') ? pm0 : null;
     const trig = sm ? { ch: '/' as const, q: sm[2] } : pm ? { ch: '+' as const, q: pm[2] } : null;
     if (trig && $f.parent.type.name !== 'calloutTitle' && !newObjOpen.current) {
@@ -1133,8 +1135,9 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
   /** The menu's rows for a trigger and query: R234's static rows, then the vault's New rows (new-object-menu.md). */
   // Bug 177 (android-edit §4.4, D-2570 (2)): on the phone one list, §4.4's rows, serves the panel, ↑/↓, `slash.sel`
   // and Enter, so the highlighted row is the one Enter runs and no row the phone drops can run.
+  const inCell = () => !!edRef.current && formatState(edRef.current.view.state).inCell;
   const slashRows = (trigger: '/' | '+', query: string): MenuRow[] => {
-    const rows = menuRows({ types: conv.current.types, query, trigger });
+    const rows = menuRows({ types: conv.current.types, query, trigger, inCell: inCell() });
     return phone ? phoneSlashItems(rows) : rows;
   };
   const chooseSlash = (row: MenuRow) => {

@@ -715,6 +715,15 @@ fn markdown_links(text: &str, body_start: usize, code: &[Range<usize>]) -> Vec<(
     out
 }
 
+static CELL_BREAK: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?i)^<(?:br\s*/?|/?(?:h[1-6]|ul|ol|li)(?:\s[^<>]*)?)\s*>$").unwrap());
+
+/// A tag that separates words in a table cell: a line break, a heading or a list (D-3607, D-3608); the twin of
+/// `isCellBreak` in `@tegg/doc`.
+pub(crate) fn is_cell_break(html: &str) -> bool {
+    CELL_BREAK.is_match(html)
+}
+
 struct Atom {
     range: Range<usize>,
     text: String,
@@ -760,6 +769,8 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
     let mut label: Option<usize> = None; // the word's length, until the labelled quote's first paragraph
     let mut label_marks: Option<usize> = None; // the label's own `**` is open: the marks outside it
     let mut cell_in_row = 0usize;
+    let mut cell_from = 0usize; // the row's atoms before the cell
+    let mut apart: Option<usize> = None; // where a tag that separates words stands before the next text of the cell
     let mut skip_until = 0;
     let mut image_end = 0;
 
@@ -786,7 +797,16 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
         if r.start < skip_until && !ends_container(&ev) {
             continue;
         }
+        if matches!(&ev, Event::Text(t) | Event::Code(t) if !t.trim().is_empty()) {
+            if let (Some(at), Some(l)) = (apart.take(), leaf.as_mut()) {
+                let open = matches!(&ev, Event::Text(t) if t.starts_with(char::is_whitespace));
+                if l.atoms.len() > cell_from && !open && !l.atoms.last().is_some_and(|a| a.text.ends_with(char::is_whitespace)) {
+                    l.atoms.push(Atom { range: at..at, text: " ".into(), marks: vec![], code: false, md: None });
+                }
+            }
+        }
         match ev {
+            Event::InlineHtml(ref t) if is_cell_break(t) && leaf.as_ref().is_some_and(|l| l.kind == BlockKind::TableRow) => apart = Some(r.start),
             Event::Start(Tag::CodeBlock(_)) | Event::Start(Tag::HtmlBlock) => {
                 finish(&mut leaf, &mut blocks, links);
                 skip_until = r.end;
@@ -818,6 +838,8 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
                     }
                 }
                 cell_in_row += 1;
+                cell_from = leaf.as_ref().map_or(0, |l| l.atoms.len());
+                apart = None;
             }
             Event::Start(Tag::Item) => {
                 finish(&mut leaf, &mut blocks, links);

@@ -76,7 +76,7 @@ export function FormatBar({ ed, onLink, onChanged, onTable }: { ed: TeggEditor; 
       {button({ name: t('toolbar.link'), icon: 'link', command: 'edit.link', run: () => { if (hasSel || inLink) onLink(); else act(() => ed.commands.insertTrigger('[[')); } })}
       {button({ name: t('phone.edit.tag'), icon: 'tag', command: 'edit.tag', run: () => act(() => ed.commands.insertTrigger('#')) })}
       {button({ name: t('slash.bulletList'), icon: 'list', command: 'edit.bulletList', pressed: s?.block === 'bulletList', run: () => act(() => ed.commands.toggleBulletList()) })}
-      {button({ name: t('slash.checklist'), icon: 'checklist', command: 'edit.checklist', pressed: s?.block === 'checklist', run: () => act(() => ed.commands.toggleChecklistBlock()) })}
+      {button({ name: t('slash.checklist'), icon: 'checklist', command: 'edit.checklist', pressed: s?.block === 'checklist', disabled: s?.inCell, run: () => act(() => ed.commands.toggleChecklistBlock()) })}
       {button({ name: t('phone.edit.indent'), icon: 'indent', command: 'edit.indent', disabled: !s?.canIndent, run: () => act(() => ed.commands.indent()) })}
       {button({ name: t('phone.edit.outdent'), icon: 'outdent', command: 'edit.outdent', disabled: !s?.canOutdent, run: () => act(() => ed.commands.outdent()) })}
       {button({ name: t('phone.edit.undo'), icon: 'undo', command: 'edit.undo', disabled: !s?.canUndo, run: () => act(() => ed.commands.undo()) })}

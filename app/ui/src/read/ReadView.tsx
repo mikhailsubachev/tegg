@@ -9,7 +9,7 @@ import { chipParts, chipPreviewTarget, joinDescriptions } from '../links/ChipPar
 import { linkHint } from '../links/external';
 import { requestOffer } from '../links/offer';
 import { isAndroid } from '../platform';
-import { calloutBody, calloutLabel, cellBreaks, decodePath, displayTables, displayTablesAt, isMindmapBlock, isMindmapHint, fileLink, imageText, localFilePath, localPath, markdownTree, mindmapTree, parse, soleFile, savedName, urlParts, wikilinks } from '@tegg/doc';
+import { calloutBody, calloutLabel, cellBlocks, decodePath, displayTables, displayTablesAt, isMindmapBlock, isMindmapHint, fileLink, imageText, localFilePath, localPath, markdownTree, mindmapTree, parse, soleFile, savedName, urlParts, wikilinks } from '@tegg/doc';
 import { MindmapMap } from '../mindmap/MindmapMap';
 import type { MindmapEdit, MindmapFolds } from '@tegg/editor';
 import { t } from '../i18n/catalog';
@@ -555,6 +555,31 @@ function soleEmbed(n: Any): Any | null {
   return (k.type === 'wikiLink' && k.embed) || k.type === 'image' ? k : null;
 }
 
+/** A table cell: its text, or its headings and lists (D-3608, FR-EDT-02 AC-41). A cell's heading is no link target. */
+function cellView(c: Ctx, children: Any[]): ReactNode {
+  const only = cellBlocks(children as never) as Any[];
+  if (only.length === 1 && only[0].type === 'paragraph') return inlines(c, only[0].children);
+  const draw = (n: Any, i: number): ReactNode => {
+    if (n.type === 'paragraph') return <p key={i}>{inlines(c, n.children)}</p>;
+    if (n.type === 'heading') {
+      const Tag = `h${Math.min(6, n.depth + 1)}` as 'h2';
+      return <Tag key={i} className={`cell-h${n.depth}`}>{inlines(c, n.children)}</Tag>;
+    }
+    const items = (n.children as Any[]).map((li, k) => {
+      const [first, ...rest] = li.children as Any[];
+      const text = first?.type === 'paragraph';
+      return (
+        <li key={k}>
+          {text ? inlines(c, first.children) : null}
+          {(text ? rest : (li.children as Any[])).map(draw)}
+        </li>
+      );
+    });
+    return n.ordered ? <ol key={i} start={n.start ?? 1}>{items}</ol> : <ul key={i}>{items}</ul>;
+  };
+  return only.map(draw);
+}
+
 function block(c: Ctx, n: Any, key: number): ReactNode {
   switch (n.type) {
     case 'heading': {
@@ -653,7 +678,7 @@ function block(c: Ctx, n: Any, key: number): ReactNode {
               <tr>
                 {head.children.map((cell: Any, i: number) => (
                   <th key={i} style={{ textAlign: align(i) }}>
-                    {inlines(c, cellBreaks(cell.children))}
+                    {cellView(c, cell.children)}
                   </th>
                 ))}
               </tr>
@@ -663,7 +688,7 @@ function block(c: Ctx, n: Any, key: number): ReactNode {
                 <tr key={j}>
                   {r.children.map((cell: Any, i: number) => (
                     <td key={i} style={{ textAlign: align(i) }}>
-                      {inlines(c, cellBreaks(cell.children))}
+                      {cellView(c, cell.children)}
                     </td>
                   ))}
                 </tr>

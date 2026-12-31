@@ -8,7 +8,7 @@ use pulldown_cmark::{Event, Parser, Tag, TagEnd};
 use regex::Regex;
 
 use crate::standard::{callout_label, mindmaps};
-use crate::extract::{math_blocks, md_options, COMMENT, WIKILINK};
+use crate::extract::{is_cell_break, math_blocks, md_options, COMMENT, WIKILINK};
 
 static BLOCK_ID_END: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\s+\^[A-Za-z0-9-]+\s*$").expect("regex"));
 static CALLOUT_MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*\[![^\]\n]*\][+-]?\s*").expect("regex"));
@@ -69,7 +69,10 @@ pub fn plain_blocks(body: &str) -> Vec<String> {
             | Event::End(TagEnd::Item)
             | Event::End(TagEnd::BlockQuote(_))
             | Event::End(TagEnd::TableHead)
-            | Event::End(TagEnd::TableRow) => finish(&mut buf, &mut out),
+            | Event::End(TagEnd::TableRow) => {
+                finish(&mut buf, &mut out);
+                cell = 0;
+            }
             Event::Start(Tag::TableHead) | Event::Start(Tag::TableRow) => {
                 finish(&mut buf, &mut out);
                 cell = 0;
@@ -86,6 +89,8 @@ pub fn plain_blocks(body: &str) -> Vec<String> {
                 push_outside(&mut buf, body, &((r.start + cut).min(r.end)..r.end), t.get(cut..).unwrap_or(""), &excluded);
             }
             Event::SoftBreak | Event::HardBreak => buf.push(' '),
+            // D-3608: the lines, items and headings of a table cell are words apart.
+            Event::InlineHtml(t) if cell > 0 && is_cell_break(&t) => buf.push(' '),
             _ => {}
         }
     }
