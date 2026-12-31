@@ -7,7 +7,7 @@ import { closeHistory } from '@tiptap/pm/history'
 import { InputRule, undoInputRule } from '@tiptap/pm/inputrules'
 import { Fragment, type Node as PMNode, type ResolvedPos, type Schema } from '@tiptap/pm/model'
 import { liftListItem, splitListItem } from '@tiptap/pm/schema-list'
-import { NodeSelection, Plugin, TextSelection, type EditorState, type Transaction } from '@tiptap/pm/state'
+import { EditorState, NodeSelection, Plugin, TextSelection, type Transaction } from '@tiptap/pm/state'
 import { canJoin, findWrapping } from '@tiptap/pm/transform'
 
 export type CellBlockKind = 'paragraph' | 'heading' | 'bulletList' | 'orderedList'
@@ -34,21 +34,34 @@ function itemDepth($p: ResolvedPos): number {
 
 // ------------------------------------------------------------------ what a cell may hold
 
+/** Inline content with each line break of its source (`a\nb`) as a `hardBreak`: a cell is one line of the file. */
+export function cellLinesOf(content: Fragment, schema: Schema): Fragment {
+  const out: PMNode[] = []
+  content.forEach((n) => {
+    if (!n.isText || !n.text!.includes('\n')) { out.push(n); return }
+    n.text!.split('\n').forEach((l, i) => {
+      if (i) out.push(schema.nodes.hardBreak.create(null, null, n.marks.filter((m) => m.type.name !== 'code')))
+      if (l) out.push(schema.text(l, n.marks))
+    })
+  })
+  return Fragment.from(out)
+}
+
 /** `nodes` as blocks a cell (or an item in it) may hold: other blocks become text, neighbouring text one paragraph. */
 export function cellContentOf(nodes: readonly PMNode[], schema: Schema, item = false): PMNode[] {
   const s = schema.nodes
   const lines = (text: string) => s.paragraph.create(null, text.split('\n').flatMap((l, i) => [...(i ? [s.hardBreak.create()] : []), ...(l ? [schema.text(l)] : [])]))
   const kids = (n: PMNode) => { const out: PMNode[] = []; n.forEach((c) => { out.push(c) }); return out }
   const flat = (n: PMNode): PMNode[] => {
-    if (n.type === s.paragraph) return [n]
-    if (n.type === s.heading) return [item ? s.paragraph.create(null, n.content) : n]
+    if (n.type === s.paragraph) return [n.copy(cellLinesOf(n.content, schema))]
+    if (n.type === s.heading) return [(item ? s.paragraph.create(null, n.content) : n).copy(cellLinesOf(n.content, schema))]
     if (isList(n)) return [n.type.create(n.attrs, kids(n).map((li) => {
       const inside = cellContentOf(kids(li), schema, true)
       return li.type.create({ ...li.attrs, checked: null }, inside[0]?.type === s.paragraph ? inside : [s.paragraph.create(), ...inside])
     }))]
     if (n.type.spec.code) return [lines(n.textContent)]
     if (n.type === s.rawBlock) return [lines(String(n.attrs.source))]
-    if (n.isTextblock) return [s.paragraph.create(null, n.content)]
+    if (n.isTextblock) return [s.paragraph.create(null, cellLinesOf(n.content, schema))]
     return kids(n).flatMap(flat)
   }
   const out: PMNode[] = []
@@ -167,27 +180,29 @@ function turnLine(tr: Transaction, schema: Schema, kind: CellBlockKind, attrs: {
  *  already or the caret isn't in a cell. `from…to` (the typed `/query`) is deleted in the same undo step. */
 export function setCellBlock(editor: Editor, kind: CellBlockKind, o: { level?: number; from?: number; to?: number } = {}): boolean {
   if (!editor.isEditable || !inCell(editor.state)) return false
-  return editor.chain().command(({ tr, state, dispatch }) => {
-    closeHistory(tr)
-    const typed = o.from !== undefined && o.to !== undefined
-    if (typed) tr.delete(o.from!, o.to!).setSelection(TextSelection.create(tr.doc, o.from!))
-    else if (!tr.selection.empty) tr.setSelection(TextSelection.create(tr.doc, tr.selection.head)) // the caret's line alone
-    const $f = tr.selection.$from
-    const item = itemDepth($f)
-    if (item && (kind === 'bulletList' || kind === 'orderedList')) {
-      const list = $f.node(item - 1)
-      if (list.type.name === kind) return typed
-      tr.setNodeMarkup($f.before(item - 1), state.schema.nodes[kind], kind === 'orderedList' ? { start: 1 } : null)
-      return true
-    }
-    let lifted = false
+  const { schema } = editor
+  const tr = closeHistory(editor.state.tr)
+  const typed = o.from !== undefined && o.to !== undefined
+  if (typed) tr.delete(o.from!, o.to!).setSelection(TextSelection.create(tr.doc, o.from!))
+  else if (!tr.selection.empty) tr.setSelection(TextSelection.create(tr.doc, tr.selection.head)) // the caret's line alone
+  const $f = tr.selection.$from
+  const item = itemDepth($f)
+  if (item && (kind === 'bulletList' || kind === 'orderedList')) {
+    if ($f.node(item - 1).type.name !== kind) tr.setNodeMarkup($f.before(item - 1), schema.nodes[kind], kind === 'orderedList' ? { start: 1 } : null)
+  } else {
     while (itemDepth(tr.selection.$from)) {
-      void state.tr // the chain's state shows the transaction's selection only after its `tr` is read
-      if (!liftListItem(state.schema.nodes.listItem)(state, dispatch)) return lifted
-      lifted = true
+      // Each lift runs on a state of its own: the command reads positions of a document without steps before it.
+      const lifted = liftListItem(schema.nodes.listItem)(EditorState.create({ doc: tr.doc, selection: tr.selection }), (t) => {
+        for (const step of t.steps) tr.step(step)
+        tr.setSelection(TextSelection.create(tr.doc, t.selection.head))
+      })
+      if (!lifted) break
     }
-    return turnLine(tr, state.schema, kind, { level: o.level ?? 1 }) || lifted || typed
-  }).run()
+    turnLine(tr, schema, kind, { level: o.level ?? 1 })
+  }
+  if (!tr.docChanged) return false
+  editor.view.dispatch(tr.scrollIntoView())
+  return true
 }
 
 // ------------------------------------------------------------------ shortcuts (AC-43)

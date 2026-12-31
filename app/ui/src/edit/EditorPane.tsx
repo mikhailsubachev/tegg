@@ -1667,6 +1667,7 @@ export function EditorPane({ apiRef, text, path, types, labelBody, onChange, onR
       // D-772: ⇧Tab on a mindmap's top-level item does nothing (the mindmap keeps one list).
       const $f = ed.view.state.selection.$from;
       if (e.shiftKey && $f.depth === 4 && $f.node(1).type.name === 'callout' && String($f.node(1).attrs.calloutType).toLowerCase() === 'mindmap' && $f.node(3).type.name === 'listItem') { stop(); return; }
+      if (inCell()) return; // to the next or previous cell, also from a list in it (D-3608, FR-EDT-02 AC-44)
       // Lists nest and un-nest; elsewhere Tab stays in the editor.
       const c = ed.editor.can();
       if (e.shiftKey ? c.liftListItem('listItem') : c.sinkListItem('listItem')) {

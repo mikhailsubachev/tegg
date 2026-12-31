@@ -114,9 +114,10 @@ function rebuild(state: EditorState, pos: number, grid: Grid, align: Align[], pl
     const at = ($p: typeof sel.$from) => {
       const from = placeOf($p)!
       const cell = cellPos(now, pos, place(from))
-      return Math.min(cell + ($p.pos - cellPos(table, pos, from)), cell + now.resolve(cell - pos - 1).nodeAfter!.nodeSize - 1)
+      const [to, end] = [cell + ($p.pos - cellPos(table, pos, from)), cell + now.resolve(cell - pos - 1).nodeAfter!.nodeSize - 1]
+      return tr.doc.resolve(to < end ? to : TextSelection.near(tr.doc.resolve(end), -1).head) // never into the next cell
     }
-    tr.setSelection(TextSelection.between(tr.doc.resolve(at(sel.$anchor)), tr.doc.resolve(at(sel.$head))))
+    tr.setSelection(TextSelection.between(at(sel.$anchor), at(sel.$head)))
   }
   return tr.scrollIntoView()
 }

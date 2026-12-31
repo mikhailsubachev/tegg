@@ -31,20 +31,18 @@ export const isCellBreak = (html: string): boolean => /^<(?:br\s*\/?|\/?(?:h[1-6
 
 export type CellBlock = Paragraph | Heading | List
 
-/** Inline content without the spaces at its edges and without a `<br>` next to a heading or a list; null for none. */
+/** Inline content without the spaces at its edges and without `<br>` tags on a side that meets a tag; null for none. */
 function cellRun(run: PhrasingContent[], after: boolean, before: boolean): PhrasingContent[] | null {
   const kids = [...run]
-  const blank = (n: PhrasingContent | undefined) => n?.type === 'text' && n.value.trim() === ''
-  const trim = () => {
-    while (blank(kids[0])) kids.shift()
-    while (blank(kids[kids.length - 1])) kids.pop()
-    const [a, z] = [kids[0], kids[kids.length - 1]]
-    if (a?.type === 'text') kids[0] = { ...a, value: a.value.trimStart() }
-    if (z?.type === 'text') kids[kids.length - 1] = { ...z, value: (kids[kids.length - 1] as { value: string }).value.trimEnd() }
-  }
-  trim()
-  if (after && kids[0]?.type === 'break') { kids.shift(); trim() }
-  if (before && kids[kids.length - 1]?.type === 'break') { kids.pop(); trim() }
+  // Only what Markdown itself drops at a line's edge: a no-break space is text.
+  const blank = (n: PhrasingContent | undefined) => n?.type === 'text' && /^[ \t\r\n]*$/.test(n.value)
+  const goes = (n: PhrasingContent | undefined, tag: boolean) => blank(n) || (tag && n?.type === 'break')
+  while (goes(kids[0], after)) kids.shift()
+  while (goes(kids[kids.length - 1], before)) kids.pop()
+  const z = kids.length - 1
+  const [first, last] = [kids[0], kids[z]]
+  if (first?.type === 'text') kids[0] = { ...first, value: first.value.replace(/^[ \t\r\n]+/, '') }
+  if (last?.type === 'text') kids[z] = { ...last, value: (kids[z] as { value: string }).value.replace(/[ \t\r\n]+$/, '') }
   return kids.length ? kids : null
 }
 
@@ -59,7 +57,7 @@ export function cellBlocks(children: PhrasingContent[]): CellBlock[] {
     const out: CellBlock[] = []
     let run: PhrasingContent[] = []
     const flush = (before: boolean) => {
-      const c = cellRun(run, out.length > 0, before)
+      const c = cellRun(run, inside !== null || out.length > 0, before)
       run = []
       if (c) out.push({ type: 'paragraph', children: c })
     }
@@ -68,7 +66,7 @@ export function cellBlocks(children: PhrasingContent[]): CellBlock[] {
       if (!tag) { run.push(kids[i]); continue }
       if (tag.close) {
         if (tag.name !== inside) return null
-        flush(false)
+        flush(true)
         return out
       }
       if (tag.name === 'li' || (inside && tag.name[0] === 'h')) return null
@@ -87,7 +85,7 @@ export function cellBlocks(children: PhrasingContent[]): CellBlock[] {
     while (i < kids.length && !cellTag(kids[i])) i++
     const end = i < kids.length ? cellTag(kids[i])! : null
     if (!end?.close || end.name !== open.name) return null
-    return { type: 'heading', depth: Number(open.name[1]) as Heading['depth'], children: cellRun(kids.slice(from, i), false, false) ?? [] }
+    return { type: 'heading', depth: Number(open.name[1]) as Heading['depth'], children: cellRun(kids.slice(from, i), true, true) ?? [] }
   }
   const list = (open: Tag): List | null => {
     const items: ListItem[] = []
@@ -164,7 +162,7 @@ export function splitRow(line: string): string[] {
   const t = line.trim()
   if (t.startsWith('|')) cells.shift()
   if (t.endsWith('|') && !t.endsWith('\\|') && cells.length > 0) cells.pop()
-  return cells.map((x) => x.trim())
+  return cells.map((x) => x.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '')) // a no-break space is text
 }
 
 /** The table of `raw` (a block's source), or null when it isn't one (no delimiter row in line 2). */

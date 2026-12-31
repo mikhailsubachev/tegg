@@ -23,7 +23,7 @@ import { htmlToMarkdown } from './html'
 import { noteHref, type LinkChoice } from './links'
 import { calloutFolds, chipAtCaret as chipAt, emptyNote, focusedMindmap, hintPlugin, isQueryCode, isQueryNode, linkTarget as linkParts, mindmapViews, PENDING_EMBED, presentation, QUERY_SOURCE_META, querySource, uiRefresh, type EditorUi } from './present'
 import { TeggRules } from './rules'
-import { cellContentOf, CellKeys, inCell, isCellKind, setCellBlock } from './cells'
+import { cellContentOf, CellKeys, cellLinesOf, inCell, isCellKind, setCellBlock } from './cells'
 import { canTableAction, caretInCell, moveTableColumn, moveTableRow, selectTableColumn, selectTableRow, tableAction, TableKeys, tableInfo, type TableAction, type TableInfo } from './tables'
 import { teggExtensions, wikiLabel } from './schema'
 import { protectMindmaps } from './protect'
@@ -1454,6 +1454,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
           inline.forEach((c) => { list.push(c.type.name === 'rawInline' && String(c.attrs.source).startsWith('![') ? c.type.create({ source: String(c.attrs.source).replace(/(?<!\\)\|/g, '\\|') }, null, c.marks) : c) })
           inline = Fragment.from(list)
         }
+        if (inCell(state)) inline = cellLinesOf(inline, state.schema)
         const content = lead ? Fragment.from(state.schema.text(lead)).append(inline) : inline
         dispatch(state.tr.replaceSelection(new Slice(content, 0, 0)).scrollIntoView())
         return true

@@ -611,9 +611,10 @@ function tablePatch(original: PMNode, node: PMNode, raw: string): string | null 
   for (let r = 1; r < original.childCount; r++) if (!(r < node.childCount && stays(r))) free.set(key(original.child(r)), [...(free.get(key(original.child(r))) ?? []), r])
   // D-3608 (AC-41): an unchanged cell with headings or lists keeps its source in a row that is written anew.
   const kept = new Map<string, string>()
+  const own = (r: number, c: number) => `${r} ${c}`
   original.forEach((row, _, r) => {
     const cells = splitRow(line(r))
-    if (cells.length === columns) row.forEach((cell, _o, c) => { if (/<(?:h[1-6]|ul|ol)\b/i.test(cells[c])) kept.set(JSON.stringify(cell.content.toJSON()), cells[c]) })
+    if (cells.length === columns) row.forEach((cell, _o, c) => { if (/<(?:h[1-6]|ul|ol)\b/i.test(cells[c])) kept.set(own(r, c), cells[c]).set(JSON.stringify(cell.content.toJSON()), cells[c]) })
   })
   const out: string[] = []
   for (let r = 0; r < node.childCount; r++) {
@@ -621,8 +622,8 @@ function tablePatch(original: PMNode, node: PMNode, raw: string): string | null 
     const from = stays(r) ? r : r > 0 ? free.get(key(row))?.shift() : undefined
     if (from !== undefined) { out.push(line(from)); continue }
     const cells: string[] = []
-    row.forEach((cell) => {
-      const as = kept.get(JSON.stringify(cell.content.toJSON()))
+    row.forEach((cell, _, c) => {
+      const as = (r < original.childCount && cell.content.eq(original.child(r).child(c).content) ? kept.get(own(r, c)) : undefined) ?? kept.get(JSON.stringify(cell.content.toJSON()))
       if (as !== undefined) { cells.push(as); return }
       const md = renderBlock(pmToBlock({ type: 'paragraph', content: cellInline(cell.toJSON().content ?? []) }))
       cells.push(md.replace(/\n/g, ' ').replace(/(\\*)\|/g, (m, b: string) => (b.length % 2 ? m : `${b}\\|`)))
@@ -982,7 +983,7 @@ export function comparable(json: JSONContent): JSONContent {
   // A cell is compared as the line it is written on (D-3608): a list, and its tags shown as source, are the same content.
   if (json.type === 'tableCell' || json.type === 'tableHeader') {
     const line = comparable({ type: 'paragraph', content: cellInline(json.content ?? []) })
-    for (const n of line.content ?? []) if (n.text) n.text = n.text.replace(/\s*<\/?(?:h[1-6]|ul|ol|li)\b[^<>]*>\s*/gi, (t) => t.trim().toLowerCase())
+    for (const n of line.content ?? []) if (n.text) n.text = n.text.replace(/[ \t\n]*<\/?(?:h[1-6]|ul|ol|li)\b[^<>]*>[ \t\n]*/gi, (t) => t.trim().toLowerCase())
     return { type: json.type, content: [line] }
   }
   const out: JSONContent = { type: json.type }

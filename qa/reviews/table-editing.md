@@ -30,3 +30,21 @@ Each fixed defect has a test named `bug_d3607qa_…`, seen to fail without its f
 
 - **[blocker, open]** No push gate on this tree: the work was done in a Linux container, and the gate has to run on the owner's Mac.
 - **[major, open]** The real-app test `app/e2e/tables.ac.test.ts` has never been run: it needs the Mac.
+
+## Lists and headings in a cell (D-3608), 2026-12-31
+
+Reviewed by the `qa-reviewer` agent on the code (commit "feat: lists and headings inside a table cell"), and with random edits in cells (4 × 600 sequences of keys, shortcuts, commands and pastes, each saved and read back).
+
+| # | Severity | Finding | State |
+| --- | --- | --- | --- |
+| 1 | major | Tab and ⇧Tab in a cell's list nested or lifted the item: the app's own Tab handling ran before the editor's | fixed, `bug_d3608qa_fr_edt_02_ac44_tab_leaves_the_cell_and_not_the_list` |
+| 2 | major | A no-break space at a cell's edge refused the save, or was lost when another cell was edited | fixed, `…_a_no_break_space_at_a_cells_edge_is_kept` |
+| 3 | major | `<br>` at the end of an item or heading, or two next to one, made the table read-only | fixed, `…_a_break_at_the_edge_of_an_item_or_heading_keeps_the_table_editable` |
+| 4 | major | Pasted text with a line break inside a paragraph refused the save | fixed, `…_a_pasted_soft_line_break_is_a_line_of_the_cell` |
+| 5 | minor | Excerpts: the core put more than one space between words, or put it after an image | fixed, `…_ac41_one_space_between_words` (both engines) |
+| 6 | minor | Two cells with the same list in different spelling: the first took the second's source | fixed, `…_each_unedited_cell_keeps_its_own_source` |
+| 7 | minor, older | After `Clear row` the caret went to the next cell | fixed, `…_the_caret_stays_in_a_cleared_cell` |
+| 8 | minor, older | A typed `\|` with a backslash before it refused the save | fixed, `…_a_backslash_before_a_pipe_saves` |
+
+Found on the way, on `main` too and in any text, not fixed here: a note with a typed (not pasted) bare `https://` address, or a tag typed in bold, isn't saved.
+Not run here: the push gate, `app/e2e/table_cells.ac.test.ts` (needs the Mac), a real phone.

@@ -797,7 +797,12 @@ fn build_blocks(text: &str, body_start: usize, ranges: &[Range<usize>], fm_count
         if r.start < skip_until && !ends_container(&ev) {
             continue;
         }
-        if matches!(&ev, Event::Text(t) | Event::Code(t) if !t.trim().is_empty()) {
+        // Spaces between two tags are none of the cell's words.
+        if apart.is_some() && matches!(&ev, Event::Text(t) if t.trim().is_empty()) {
+            continue;
+        }
+        let word = matches!(&ev, Event::Text(_) | Event::Code(_)) || matches!(&ev, Event::Start(Tag::Image { .. }) if md_at.contains_key(&r.start));
+        if word {
             if let (Some(at), Some(l)) = (apart.take(), leaf.as_mut()) {
                 let open = matches!(&ev, Event::Text(t) if t.starts_with(char::is_whitespace));
                 if l.atoms.len() > cell_from && !open && !l.atoms.last().is_some_and(|a| a.text.ends_with(char::is_whitespace)) {

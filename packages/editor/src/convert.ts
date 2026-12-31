@@ -144,7 +144,7 @@ export function cellInline(content: JSONContent[]): JSONContent[] {
 /** Inline content without the spaces at its edges and, on a side that meets a tag, without line breaks there. */
 function cellEdges(content: JSONContent[], left: boolean, right: boolean): JSONContent[] {
   const kids = [...content]
-  const goes = (n: JSONContent | undefined, side: boolean) => !!n && ((n.type === 'text' && !n.text!.trim()) || (side && n.type === 'hardBreak'))
+  const goes = (n: JSONContent | undefined, side: boolean) => !!n && ((n.type === 'text' && !n.marks?.some((m) => m.type === 'code') && /^[ \t\r\n]*$/.test(n.text!)) || (side && n.type === 'hardBreak'))
   while (goes(kids[0], left)) kids.shift()
   while (goes(kids[kids.length - 1], right)) kids.pop()
   const z = kids.length - 1
