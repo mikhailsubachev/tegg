@@ -7,7 +7,7 @@ Public interfaces of slice AND-3, for the test author (D-61) and the build. ACs:
 (approved; RA14…RA19; FR-EDT-01 AC-15…AC-20, FR-UX-04 AC-8…AC-11, FR-EDT-02 AC-27, FR-EDT-03 AC-6, FR-EDT-04 AC-5, FR-EDT-05
 AC-8, AC-9, FR-EDT-06 AC-12…AC-14, FR-EDT-15 AC-7, FR-EDT-09 AC-7, FR-EDT-14 AC-8, FR-EDT-08 AC-15…AC-18, FR-EDT-07
 AC-24…AC-26, FR-EDT-10 AC-12, FR-FMT-07 AC-38, AC-39, FR-FMT-12 AC-18, FR-FMT-08 AC-11, FR-SYN-02 AC-16, AC-17, FR-SYN-03
-AC-40…AC-44, FR-SYN-04 AC-14…AC-16, FR-SYN-06 AC-56, AC-57, FR-VLT-05 AC-16, AC-17, FR-NAV-01 AC-25, FR-LNK-04 AC-14,
+AC-40…AC-44, FR-SYN-04 AC-14…AC-16, FR-SYN-06 AC-56, AC-57, FR-VLT-05 AC-16, AC-17, AC-19, FR-NAV-01 AC-25, FR-LNK-04 AC-14,
 FR-DLY-02 AC-11, FR-TSK-02 AC-14, FR-TSK-11 AC-5, FR-INB-02 AC-18, FR-HOM-02 AC-33, FR-HIS-01 AC-16, FR-MMP-02 AC-37, FR-UX-03
 AC-60, AR-03 AC-15, FR-UX-08 AC-30, FR-UX-05 AC-29, NFR-OTH-02 AC-27, AR-08 AC-7, NFR-PERF-06 AC-8, NFR-PERF-05 AC-7, NFR-SEC-01
 AC-5, FR-UX-01 AC-10). Decisions: D-2000…D-2012 (plan `docs/plans/android-mvp-plan.md`), D-2500…D-2525 (the ACs'
@@ -504,14 +504,22 @@ desktop's `Create “<q>”` and `Create “<q>” as…` (the latter opens the 
 `linkField.refused`, nothing changes). With the caret in a link, `button` `Remove link` (`linkField.remove`,
 `data-command="phone.link.remove"`) runs `removeLink`. Closing returns the focus to the body with the selection.
 
-### 10.3 The type sheet (FR-VLT-05 AC-16, AC-17; D-1431, D-1432, D-2508)
+### 10.3 `New`, the type button and the type sheet (FR-VLT-05 AC-16, AC-17, AC-19; D-3605, D-2508)
 
-`object.new` on the phone opens AND-2's `Sheet` with title `New object` (`newObject.title`): the existing
-`NewObjectPicker` content (`combobox` `Choose a type` with `newPicker.placeholder`, `listbox` `Types` in `pickerTypes`
-order, the default `aria-selected` and marked `Default`), the field not focused at opening. A row tap calls App's
-`newOf(key)`: `new/<type>` for every type, `Task` included, and today's Daily Note for `daily-note` (D-353). The scrim,
-`Close` (`phone.sheet.close`) and system Back close it; nothing is written. `as…` (Search, `[[`) and the Create offer's
-`Type` open the same sheet in a chooser mode that returns the key instead of navigating.
+`object.new` on the phone goes to `new/<type>` for the vault's default type (the create type `switcher` answers with;
+`quick-note` when it is `daily-note` or unknown). It opens no sheet and writes nothing.
+
+On an unsaved draft `main` starts with `button[data-command="phone.draft.type"]`, `aria-label` `Type: <Name>`
+(`capture.type`) (its command is listed as `Type`), `aria-haspopup="dialog"`, above `Title`. It is there while the draft has no file. A tap opens AND-2's
+`Sheet` with title `New object` (`newPicker.title`): the `NewObjectPicker` content (`combobox` `Choose a type` with
+`newPicker.placeholder`, `listbox` `Types` in `captureTargets` order; the draft's type `aria-selected`, the vault's
+default marked `Default`), the field not focused at opening. A row tap replaces the draft with one of that type and keeps
+the title (desktop `draftAs`, FR-VLT-05 AC-4); the draft's own type only closes the sheet. The scrim, `Close`
+(`phone.sheet.close`) and system Back close it. In each case the caret is in `Title` afterwards and `android_ime(true)` is
+sent. The title isn't committed by the sheet taking the focus. The `hidden` flush (§11.1) writes the draft as it is and
+closes the sheet. `sync:flush` leaves a draft whose title isn't committed alone.
+
+`as…` (Search, `[[`) and the Create offer's `Type` open the same sheet (the default selected) and get the key back.
 
 ### 10.4 The Create offer (FR-LNK-04 AC-14; D-2525)
 
@@ -681,6 +689,7 @@ Registered by `own(ctx)` (they don't exist on the desktop, so the desktop palett
 | `phone.merge.compare`, `…keepMine`, `…keepTheirs`, `…keepBoth` | `merge.*` | the banner shown | §10.6 |
 | `phone.deleted.restore`, `phone.deleted.discard` | `deleted.*` | the deleted alert shown | §10.6 |
 | `phone.offer.create` | `createLink.create` | the offer shown | §10.4 |
+| `phone.draft.type` | `createLink.typeLabel` | an unsaved draft shown | §10.3 |
 | `phone.conflict.keep:1`, `…keep:2`, `phone.conflict.merge`, `…newId`, `…confirm`, `…cancel`, `phone.conflictMerge.done`, `…cancel` | `conflicts.*`, `phone.keepThis` | `conflicts` | §10.8 |
 | `phone.prop:<key>`, `phone.prop.show:<key>` | `cmd.phone.editProperty` | the sheet / the strip | focus or open that control; open the sheet at the row |
 | `phone.notice.undo` | `save.undo` | the trash notice shown | §12.6 |
@@ -863,7 +872,7 @@ Every other fixture is the ACs' list, unchanged.
   AC-7, FR-EDT-04 AC-5), `phone_edit_panels.ac.test.ts` (FR-EDT-03 AC-6, FR-EDT-06 AC-12…AC-14, FR-EDT-15 AC-7, FR-EDT-14
   AC-8), `phone_edit_save.ac.test.ts` (FR-EDT-08 AC-15…AC-17, FR-EDT-07 AC-24…AC-26, FR-FMT-07 AC-38, AC-39, FR-FMT-08
   AC-11), `phone_edit_sync.ac.test.ts` (FR-SYN-03 AC-40…AC-44, FR-SYN-04 AC-14, AC-15, FR-SYN-06 AC-56, AC-57),
-  `phone_edit_create.ac.test.ts` (FR-VLT-05 AC-16, AC-17, FR-NAV-01 AC-25, FR-LNK-04 AC-14, FR-DLY-02 AC-11),
+  `phone_edit_create.ac.test.ts` (FR-VLT-05 AC-16, AC-17, AC-19, FR-NAV-01 AC-25, FR-LNK-04 AC-14, FR-DLY-02 AC-11),
   `phone_edit_writes.ac.test.ts` (FR-TSK-02 AC-14, FR-TSK-11 AC-5, FR-INB-02 AC-18, FR-HOM-02 AC-33, FR-HIS-01 AC-16,
   FR-FMT-12 AC-18), `phone_edit_quality.ac.test.ts` (FR-UX-03 AC-60, AR-03 AC-15, FR-UX-08 AC-30, FR-UX-05 AC-29,
   NFR-OTH-02 AC-27).

@@ -84,6 +84,11 @@ export class Saver {
     this.schedule();
   }
 
+  /** A write is on its way (also a retry, whose state is still `failed`). */
+  get busy(): boolean {
+    return this.running !== null;
+  }
+
   get pending(): boolean {
     return this.timer !== null || this.running !== null || this.retry !== null || this.state === 'saving' || this.state === 'failed';
   }
