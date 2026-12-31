@@ -92,6 +92,23 @@ pub mod recovery {
         (copy.vault == vault && tegg_format::nfc(&copy.path) == tegg_format::nfc(path)).then_some(copy)
     }
 
+    /// android-sync §27.2 (D-3601): the copy for `path`, or the one kept for the note with `id` at a path where no file is
+    /// any more: a rename moved the note after its edits were kept. That copy moves to `path`, where `remove` finds it.
+    pub fn get_moved(dir: &Path, vault: &str, path: &str, id: Option<&str>) -> Option<RecoveryDto> {
+        if let Some(copy) = get(dir, vault, path) {
+            return Some(copy);
+        }
+        let id = id.filter(|i| !i.is_empty())?;
+        let old = std::fs::read_dir(dir).ok()?.flatten().find_map(|e| {
+            let c: RecoveryDto = serde_json::from_slice(&tegg_vault::read_local_file(&e.path())?).ok()?;
+            (c.vault == vault && c.id.as_deref() == Some(id) && !Path::new(vault).join(&c.path).exists()).then_some(c)
+        })?;
+        let from = old.path.clone();
+        put(dir, vault, RecoveryDto { path: path.to_string(), ..old }).ok()?;
+        let _ = remove(dir, vault, &from);
+        get(dir, vault, path)
+    }
+
     /// Removes the copy; a missing one is fine.
     pub fn remove(dir: &Path, vault: &str, path: &str) -> std::io::Result<()> {
         tegg_vault::remove_local_path(&file(dir, vault, path))
@@ -160,6 +177,28 @@ pub mod recovery {
             remove(&dir, vault, "Pages/Psani\u{301}.md").expect("drop");
             assert!(get(&dir, vault, "Pages/Psaní.md").is_none(), "dropped");
             remove(&dir, vault, "Pages/Psaní.md").expect("a missing copy is fine");
+            let _ = std::fs::remove_dir_all(&t);
+        }
+
+        /// D-3601 (QA review M4): edits kept while a rename ran are found by the note's `id` at its new path, once no
+        /// file is at the old one; another note's copy and a copy whose file is still there stay.
+        #[test]
+        fn bug_d3601_fr_edt_08_a_recovery_copy_follows_a_renamed_note() {
+            let t = std::env::temp_dir().join(format!("tegg-recovery-moved-{}", std::process::id()));
+            let (dir, root) = (t.join("recovery"), t.join("Trezor"));
+            std::fs::create_dir_all(root.join("Pages")).expect("setup");
+            std::fs::write(root.join("Pages/Psaní.md"), "x").expect("setup");
+            let vault = root.to_string_lossy().into_owned();
+            let id = Some("01JBAN3000000000000000R001");
+            put(&dir, &vault, copy("Pages/Psaní.md", "úpravy")).expect("put");
+            assert!(get_moved(&dir, &vault, "Pages/Říp.md", id).is_none(), "the note is still at its old path");
+            std::fs::rename(root.join("Pages/Psaní.md"), root.join("Pages/Říp.md")).expect("setup");
+            assert!(get_moved(&dir, &vault, "Pages/Říp.md", Some("01JBAN3000000000000000R002")).is_none(), "another note");
+            assert!(get_moved(&dir, &vault, "Pages/Říp.md", None).is_none(), "a note without an id");
+            let got = get_moved(&dir, &vault, "Pages/Říp.md", id).expect("the copy follows the note");
+            assert_eq!((got.path.as_str(), got.text.as_str()), ("Pages/Říp.md", "úpravy"));
+            remove(&dir, &vault, "Pages/Říp.md").expect("drop");
+            assert_eq!(count_vault(&dir, &vault), 0, "nothing is left at the old path");
             let _ = std::fs::remove_dir_all(&t);
         }
     }

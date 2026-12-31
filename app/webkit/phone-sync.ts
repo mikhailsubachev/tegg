@@ -26,6 +26,8 @@ export type SyncStateDto = {
   held: number;
   /** §25.4 (D-2820): the notes that iCloud stubs on Drive stand for. */
   icloudStubs: number;
+  /** §27.2 (D-3601): notes can be renamed: `route: builtIn` and the vault's first run has finished. */
+  canRename: boolean;
 };
 export type DriveFolderDto = { id: string; name: string; isVault: boolean };
 /** My Drive as `sync_folders` lists it: parent id (`root` for My Drive) → its folders, with each folder's path. */
@@ -82,8 +84,9 @@ export function syncFake(o: SyncFakeOptions = {}): SyncFake {
     auto: o.auto ?? true, allAttachments: o.allAttachments ?? false, conflicts: o.conflicts ?? [], skippedItems, remoteOnly,
     held: o.held ?? 0,
     icloudStubs: o.icloudStubs ?? 0,
+    canRename: o.canRename ?? true, // §27.4 (D-3601)
   };
-  if (init.route === 'shared') Object.assign(init, { status: 'signedOut', account: null, folderPath: null, files: 0, lastSynced: null });
+  if (init.route === 'shared') Object.assign(init, { canRename: false, status: 'signedOut', account: null, folderPath: null, files: 0, lastSynced: null });
   return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, computers: o.computers ?? [], preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300, holdFetch: o.holdFetch ?? [], cantCheck: o.cantCheck ?? false };
 }
 

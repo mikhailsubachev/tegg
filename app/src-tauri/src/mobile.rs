@@ -309,11 +309,12 @@ pub(crate) async fn android_recovery_put(app: AppHandle, copy: RecoveryDto) -> R
     crate::phone::recovery::put(&dir, &vault, copy).map_err(|e| err("Io", e))
 }
 
-/// The copy for the open vault and that NFC path, or null.
+/// The copy for the open vault and that NFC path, or null; with `id`, also the one kept before the note was renamed
+/// (android-sync §27.2, D-3601).
 #[tauri::command]
-pub(crate) async fn android_recovery_get(app: AppHandle, path: String) -> Result<Option<RecoveryDto>, IpcError> {
+pub(crate) async fn android_recovery_get(app: AppHandle, path: String, id: Option<String>) -> Result<Option<RecoveryDto>, IpcError> {
     let (vault, dir) = recovery_place(&app)?;
-    Ok(crate::phone::recovery::get(&dir, &vault, &path))
+    Ok(crate::phone::recovery::get_moved(&dir, &vault, &path, id.as_deref()))
 }
 
 /// Removes that copy; a missing one is fine.

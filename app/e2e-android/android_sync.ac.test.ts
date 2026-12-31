@@ -7,6 +7,7 @@
 // - FR-VLT-03 AC-7 (opening Výlet fetches `mapa.png` through a temp file; `Download all attachments`; 120 MB only from
 //   a tap; offline `Available when online`);
 // - FR-SYN-06 AC-61 (the sync tour: only the two edited notes and Drive's change; two updates, no other write);
+// - FR-FMT-08 AC-12 (LA: a note renamed in the synced vault, its links and Drive follow; D-3601, contract §27.2);
 // - FR-SYN-07 AC-4 (three offline sessions ended by kills, then every edit is uploaded; the pending count);
 // - FR-STO-07 AC-18 (the sync state in `files/sync/<key>/`, nothing in the vault or on Drive; deleting `state.json`
 //   resyncs with zero transfers; deleting the folder unpairs);
@@ -36,9 +37,9 @@ import {
   adb, adbRoot, appops, back, clearPrivate, eventually, fileState, forceStop, foregroundPackage, home, install, pushShell, quote, RELEASE_ID, releaseApk,
   requireDevice, resume, runAs, sh, SHARED, sleep, socketsOf, start, TEST_APK, TEST_ID, uiDump, uidOf, webview, writeTestEnv, type WebView,
 } from './helpers/device.ts';
-import { amKill, caretIn, FRAME, ipcLogPath, ipcWrites, logcatMark, logcatSince, menuGo, openMenu, SWITCHER, titleIs } from './helpers/phone.ts';
+import { amKill, caretIn, FRAME, ipcLogPath, ipcWrites, logcatMark, logcatSince, menuGo, openMenu, SWITCHER, tapEl, titleIs } from './helpers/phone.ts';
 import {
-  ACCOUNT, appNotifications, driveCtl, driveInit, driveMove, drivePut, driveRequests, driveTree, notificationPermission, pairVault,
+  ACCOUNT, appNotifications, driveCtl, driveInit, driveMove, drivePut, driveRequests, driveTrashed, driveTree, notificationPermission, pairVault,
   permissionDialogWithin, privateState, readPrivate, REMOTE, REMOTE_ABS, shaTree, SYNC_FIXTURE, syncedAbs, syncService, syncState,
   syncStateDir, TOKENS, waitSynced, writeRequests, type DriveRequest,
 } from './helpers/drive.ts';
@@ -378,6 +379,59 @@ test('fr_syn_06_ac61_sync_tour_on_the_device', async () => {
   assert.deepEqual(writes.map((r) => `${r.op.toLowerCase()} ${(r.path ?? '').normalize('NFC').replace(/^.*?Pages\//, 'Pages/')}`).sort(), [`update ${ROZPOCET}`, `update ${VYLET}`].sort(), 'Drive\'s log: exactly two updates and no other write');
   const sharedNew = sh(`find ${SHARED} -type f -newer /data/local/tmp/tegg-la-tour-mark 2>/dev/null | grep -v '/tegg-ui.xml$' || true`, false).trim();
   assert.equal(sharedNew, '', 'no file in shared storage was created or changed');
+});
+
+// ------------------------------------------------------------------------------------------------ FR-FMT-08 AC-12 (LA)
+// D-3601 (contract §27.2): renaming a note in a synced vault, through the real core and shell; the new names and the
+// rewritten link reach Drive without a tap on `Sync now` (a job that ends is a `Wrote` trigger).
+
+const TITLE = 'section[role="tabpanel"][data-note-panel="note"]:not([hidden]) h1 [role="textbox"][aria-label="Title"]';
+async function typeTitle(v: WebView, title: string) {
+  assert.ok(await v.waitFor(TITLE, 5000), 'the Title field on the Note tab');
+  await tapEl(v, TITLE);
+  assert.ok(await eventually(() => v.eval<boolean>(`document.activeElement === document.querySelector('${TITLE}')`), (x) => x, 3000, 100), 'a tap focuses the Title');
+  await v.eval(`(() => { const e = document.querySelector('${TITLE}'); if (typeof e.select === 'function') e.select(); else getSelection().selectAllChildren(e); return true; })()`);
+  await v.type(title);
+}
+
+test('fr_fmt_08_ac12_commit_renames_on_the_phone', async () => {
+  ready();
+  const { v } = await paired();
+  assert.equal((await syncState(v)).canRename, true, 'sync_state: canRename once the first run has finished');
+  const RIP = 'Pages/Cesta na Říp.md';
+  const NAKLADY = 'Pages/Náklady výletu.md';
+  const old = localVsDrive().drive;
+  const renames = () => ipcWrites().filter((c) => c === 'note_rename').length;
+
+  // Enter commits; typing doesn't
+  await openNote(v, 'Výlet');
+  await typeTitle(v, 'Cesta na Říp');
+  await sleep(1500); // fixed-wait: typing alone must not rename
+  assert.equal(renames(), 0, 'typing sends no note_rename');
+  assert.ok(fileExists(`${SYNCED}/${VYLET}`) && !fileExists(`${SYNCED}/${RIP}`), 'and leaves the path as it is');
+  await v.key('Enter');
+  assert.ok(await eventually(async () => fileExists(`${SYNCED}/${RIP}`) && !fileExists(`${SYNCED}/${VYLET}`), (x) => x, 10_000, 250), 'Enter renames the file');
+  assert.match(readPrivate(`${SYNCED}/${RIP}`), /^title: Cesta na Říp\s*$/m, 'with its title');
+  assert.equal(renames(), 1, 'one note_rename');
+
+  // a tap on another tab commits; the link in the first note follows
+  await openNote(v, 'Rozpočet výletu');
+  await typeTitle(v, 'Náklady výletu');
+  await tapEl(v, '[role="tab"][data-note-tab="properties"]');
+  assert.ok(await eventually(async () => fileExists(`${SYNCED}/${NAKLADY}`) && !fileExists(`${SYNCED}/${ROZPOCET}`), (x) => x, 10_000, 250), 'the tab switch renames the file');
+  assert.ok(await eventually(async () => readPrivate(`${SYNCED}/${RIP}`).includes('[[Náklady výletu]]'), (x) => x, 10_000, 250), 'the link to it follows');
+  assert.equal((await titleIs(v, 'Náklady výletu')).normalize('NFC'), 'Náklady výletu', 'the Properties tab shows the new title');
+  assert.equal(renames(), 2, 'one more note_rename');
+
+  // Drive, without Sync now
+  const uploaded = () => { const { local, drive } = localVsDrive(); return JSON.stringify(Object.entries(local).filter(([p]) => p !== PNG).sort()) === JSON.stringify(Object.entries(drive).sort()); };
+  assert.ok(await eventually(async () => uploaded(), (x) => x, 60_000, 1000), 'Drive holds exactly the phone\'s files within 60 s');
+  await waitSynced(v);
+  const { local, drive } = localVsDrive();
+  assert.ok(drive[RIP] && drive[NAKLADY] && !drive[VYLET] && !drive[ROZPOCET], 'Drive has the new names and not the old ones');
+  assert.equal(drive[RIP], local[RIP], 'with the phone\'s bytes');
+  assert.ok(driveTrashed().includes(old[ROZPOCET]), 'the old file is in Drive\'s trash');
+  assert.deepEqual(Object.keys(drive).filter((p) => p.includes('(conflict ')), [], 'no conflict copy');
 });
 
 // ------------------------------------------------------------------------------------------------ FR-SYN-07 AC-4 (LA)

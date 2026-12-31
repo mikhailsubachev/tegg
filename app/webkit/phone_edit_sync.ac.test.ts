@@ -17,7 +17,7 @@ import {
   EDIT_NOW, PE, appBar, assertZeroWrites, backButton, bodyFocused, caretInfo, desktopPage, editVault, editorText, eventually, fileStateOf, flat,
   formatBar, formatButton, goNote, h1Text, keyboard, loadVault, mainScroll, mergeBanner, must, needBody, nfc, noteBody, openMenu, panel, phonePage, runById,
   savedText, seen, setCaret, sleep, startDesktop, startPhone, systemBack, tap, tapToEdit, titleField, typeSheet, writeCalls, writesPerPath, main,
-  type PhoneHandle,
+  type PhoneHandle, openTypeSheet, h1Is,
 } from './phone-helpers';
 import { ime } from './phone-ime';
 
@@ -475,9 +475,10 @@ test('fr_syn_06_ac56_editing_tour_on_the_phone', async ({ page }) => {
   // note tabs (D-3040…D-3048); approved-by: owner)
   assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'the Properties tab');
   assert.equal(await runById(page, 'phone.tab.note'), 'ok', 'the Note tab again');
-  assert.equal(await runById(page, 'object.new'), 'ok', 'the type sheet');
-  await must(typeSheet(page), 'the type sheet');
+  await openTypeSheet(page); // D-3605: New, then the draft's type button
   await systemBack(page);
+  await systemBack(page); // D-3605: the first Back closes the sheet, the second leaves the draft
+  assert.ok(await h1Is(page, 'Psaní'), 'back on Psaní');
   assert.equal(await runById(page, 'note.toggleSource'), 'ok', 'Show Markdown source');
   assert.equal(await runById(page, 'note.toggleSource'), 'ok', 'and back');
   await tapToEdit(page, 'Konec');
@@ -519,7 +520,7 @@ test('fr_syn_06_ac56_editing_tour_on_the_phone', async ({ page }) => {
   assert.equal(per['Quick Notes/Nový cíl.md'], 1, '(b) a [[ create writes the new file once');
   assert.equal(per[PSANI], n + 1, '(b) and Psaní once');
   await keyboard(page, false);
-  assert.equal(await runById(page, 'object.new'), 'ok', 'object.new');
+  await openTypeSheet(page); // D-3605
   await tap(page, typeSheet(page).getByRole('option', { name: /^Page\b/ }).first(), 'Page');
   const title = await must(titleField(page), 'the draft\'s Title');
   assert.ok(await eventually(() => title.evaluate((e) => e === document.activeElement || e.contains(document.activeElement)), (v) => v, 1500), 'the draft\'s Title has focus');

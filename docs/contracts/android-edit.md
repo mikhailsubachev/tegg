@@ -7,7 +7,7 @@ Public interfaces of slice AND-3, for the test author (D-61) and the build. ACs:
 (approved; RA14…RA19; FR-EDT-01 AC-15…AC-20, FR-UX-04 AC-8…AC-11, FR-EDT-02 AC-27, FR-EDT-03 AC-6, FR-EDT-04 AC-5, FR-EDT-05
 AC-8, AC-9, FR-EDT-06 AC-12…AC-14, FR-EDT-15 AC-7, FR-EDT-09 AC-7, FR-EDT-14 AC-8, FR-EDT-08 AC-15…AC-18, FR-EDT-07
 AC-24…AC-26, FR-EDT-10 AC-12, FR-FMT-07 AC-38, AC-39, FR-FMT-12 AC-18, FR-FMT-08 AC-11, FR-SYN-02 AC-16, AC-17, FR-SYN-03
-AC-40…AC-44, FR-SYN-04 AC-14…AC-16, FR-SYN-06 AC-56, AC-57, FR-VLT-05 AC-16, AC-17, FR-NAV-01 AC-25, FR-LNK-04 AC-14,
+AC-40…AC-44, FR-SYN-04 AC-14…AC-16, FR-SYN-06 AC-56, AC-57, FR-VLT-05 AC-16, AC-17, AC-19, FR-NAV-01 AC-25, FR-LNK-04 AC-14,
 FR-DLY-02 AC-11, FR-TSK-02 AC-14, FR-TSK-11 AC-5, FR-INB-02 AC-18, FR-HOM-02 AC-33, FR-HIS-01 AC-16, FR-MMP-02 AC-37, FR-UX-03
 AC-60, AR-03 AC-15, FR-UX-08 AC-30, FR-UX-05 AC-29, NFR-OTH-02 AC-27, AR-08 AC-7, NFR-PERF-06 AC-8, NFR-PERF-05 AC-7, NFR-SEC-01
 AC-5, FR-UX-01 AC-10). Decisions: D-2000…D-2012 (plan `docs/plans/android-mvp-plan.md`), D-2500…D-2525 (the ACs'
@@ -87,7 +87,7 @@ AR-03 AC-9's two tests (`app/src-tauri/tests/ac_android_commands.rs`, `app/test/
 | Command | Arguments | Returns |
 | --- | --- | --- |
 | `android_recovery_put` | `{ copy: RecoveryDto }` | `()`. Writes `<files_dir>/recovery/<key>.json` (§11.2) with `write_local_file` (temp file and rename in that folder). Never touches the vault. Refuses with kind `NoVault` when no vault is open |
-| `android_recovery_get` | `{ path: string }` | `RecoveryDto \| null`: the copy for the open vault and that NFC path |
+| `android_recovery_get` | `{ path: string, id?: string }` | `RecoveryDto \| null`: the copy for the open vault and that NFC path; with `id`, also the copy of a note renamed since (android-sync §27.2, D-3601) |
 | `android_recovery_drop` | `{ path: string }` | `()`: removes that copy; a missing one is fine |
 | `android_ime` | `{ show: boolean }` | `()`. The plugin's `ime(show)` (§6.1): `InputMethodManager.showSoftInput(webView, 0)` / `hideSoftInputFromWindow` on the UI thread (CP-5) |
 
@@ -363,10 +363,12 @@ and `editor_close` are sent as on the desktop.
   `TitleField` (`role="textbox"` `Title`, `contenteditable`, `enterkeyhint="next"`), then `p[role="status"]`
   `newObject.notSaved`, then the strip and the body. Typing writes nothing (D-522). Enter (`beforeinput`
   `insertParagraph`, or `keydown` Enter) or `Saver.flush` commits: `forceFirst`, one `note_create`; the route becomes
-  `note/<path>` without remounting (App's `history.replace`); the caret moves to the start of the body (§7.5); the
+  `note/<path>` without remounting (App's `history.replace`); the caret moves to the start of the body at the commit,
+  before the file exists (§7.5; FR-VLT-05 AC-17); the
   `TitleField` is replaced by the fixed `h1`. An empty title writes `Untitled` (D-523).
-- No phone surface calls `note_rename` or writes `title:` to an existing file: on the phone `NotePage`'s title commit
-  path (`onTitleBlur` → rename) exists only for drafts.
+- Outside a vault with built-in sync no phone surface calls `note_rename` or writes `title:` to an existing file:
+  `NotePage`'s title commit path (`onTitleBlur` → rename) exists there only for drafts. In such a vault the Note tab's
+  title is a field that renames (D-3601, android-sync.md §27.3).
 
 ### 7.3 Save state
 
@@ -390,8 +392,9 @@ The menu `More actions` (AND-2 §9.1), in this order:
 
 `NotePageApi.placeFocus` on the phone: the app bar's `h1` (D-130) for every open (list row, link, pin, Back, cold start,
 `Today`, Search's and the offer's creates); for a draft from `New`, `Title` followed by `ipc.androidIme(true)` (CP-5). No
-caret is placed and `android_ime` is not called otherwise. After a draft's title commit the caret goes to the start of
-the body (`caretToStart()`) and the keyboard stays. `note-ready` is marked once the editor is mounted and editable
+caret is placed and `android_ime` is not called otherwise. At a draft's title commit the caret goes to the start of
+the body (`caretToStart()`) and the keyboard stays; the first write's result moves it only when the commit could not
+(the editor not ready, an empty title). `note-ready` is marked once the editor is mounted and editable
 (§15.2).
 
 ### 7.6 The body (FR-UX-08 AC-30)
@@ -504,14 +507,22 @@ desktop's `Create “<q>”` and `Create “<q>” as…` (the latter opens the 
 `linkField.refused`, nothing changes). With the caret in a link, `button` `Remove link` (`linkField.remove`,
 `data-command="phone.link.remove"`) runs `removeLink`. Closing returns the focus to the body with the selection.
 
-### 10.3 The type sheet (FR-VLT-05 AC-16, AC-17; D-1431, D-1432, D-2508)
+### 10.3 `New`, the type button and the type sheet (FR-VLT-05 AC-16, AC-17, AC-19; D-3605, D-2508)
 
-`object.new` on the phone opens AND-2's `Sheet` with title `New object` (`newObject.title`): the existing
-`NewObjectPicker` content (`combobox` `Choose a type` with `newPicker.placeholder`, `listbox` `Types` in `pickerTypes`
-order, the default `aria-selected` and marked `Default`), the field not focused at opening. A row tap calls App's
-`newOf(key)`: `new/<type>` for every type, `Task` included, and today's Daily Note for `daily-note` (D-353). The scrim,
-`Close` (`phone.sheet.close`) and system Back close it; nothing is written. `as…` (Search, `[[`) and the Create offer's
-`Type` open the same sheet in a chooser mode that returns the key instead of navigating.
+`object.new` on the phone goes to `new/<type>` for the vault's default type (the create type `switcher` answers with;
+`quick-note` when it is `daily-note` or unknown). It opens no sheet and writes nothing.
+
+On an unsaved draft `main` starts with `button[data-command="phone.draft.type"]`, `aria-label` `Type: <Name>`
+(`capture.type`) (its command is listed as `Type`), `aria-haspopup="dialog"`, above `Title`. It is there while the draft has no file. A tap opens AND-2's
+`Sheet` with title `New object` (`newPicker.title`): the `NewObjectPicker` content (`combobox` `Choose a type` with
+`newPicker.placeholder`, `listbox` `Types` in `captureTargets` order; the draft's type `aria-selected`, the vault's
+default marked `Default`), the field not focused at opening. A row tap replaces the draft with one of that type and keeps
+the title (desktop `draftAs`, FR-VLT-05 AC-4); the draft's own type only closes the sheet. The scrim, `Close`
+(`phone.sheet.close`) and system Back close it. In each case the caret is in `Title` afterwards and `android_ime(true)` is
+sent. The title isn't committed by the sheet taking the focus. The `hidden` flush (§11.1) writes the draft as it is and
+closes the sheet. `sync:flush` leaves a draft whose title isn't committed alone.
+
+`as…` (Search, `[[`) and the Create offer's `Type` open the same sheet (the default selected) and get the key back.
 
 ### 10.4 The Create offer (FR-LNK-04 AC-14; D-2525)
 
@@ -681,6 +692,7 @@ Registered by `own(ctx)` (they don't exist on the desktop, so the desktop palett
 | `phone.merge.compare`, `…keepMine`, `…keepTheirs`, `…keepBoth` | `merge.*` | the banner shown | §10.6 |
 | `phone.deleted.restore`, `phone.deleted.discard` | `deleted.*` | the deleted alert shown | §10.6 |
 | `phone.offer.create` | `createLink.create` | the offer shown | §10.4 |
+| `phone.draft.type` | `createLink.typeLabel` | an unsaved draft shown | §10.3 |
 | `phone.conflict.keep:1`, `…keep:2`, `phone.conflict.merge`, `…newId`, `…confirm`, `…cancel`, `phone.conflictMerge.done`, `…cancel` | `conflicts.*`, `phone.keepThis` | `conflicts` | §10.8 |
 | `phone.prop:<key>`, `phone.prop.show:<key>` | `cmd.phone.editProperty` | the sheet / the strip | focus or open that control; open the sheet at the row |
 | `phone.notice.undo` | `save.undo` | the trash notice shown | §12.6 |
@@ -863,7 +875,7 @@ Every other fixture is the ACs' list, unchanged.
   AC-7, FR-EDT-04 AC-5), `phone_edit_panels.ac.test.ts` (FR-EDT-03 AC-6, FR-EDT-06 AC-12…AC-14, FR-EDT-15 AC-7, FR-EDT-14
   AC-8), `phone_edit_save.ac.test.ts` (FR-EDT-08 AC-15…AC-17, FR-EDT-07 AC-24…AC-26, FR-FMT-07 AC-38, AC-39, FR-FMT-08
   AC-11), `phone_edit_sync.ac.test.ts` (FR-SYN-03 AC-40…AC-44, FR-SYN-04 AC-14, AC-15, FR-SYN-06 AC-56, AC-57),
-  `phone_edit_create.ac.test.ts` (FR-VLT-05 AC-16, AC-17, FR-NAV-01 AC-25, FR-LNK-04 AC-14, FR-DLY-02 AC-11),
+  `phone_edit_create.ac.test.ts` (FR-VLT-05 AC-16, AC-17, AC-19, FR-NAV-01 AC-25, FR-LNK-04 AC-14, FR-DLY-02 AC-11),
   `phone_edit_writes.ac.test.ts` (FR-TSK-02 AC-14, FR-TSK-11 AC-5, FR-INB-02 AC-18, FR-HOM-02 AC-33, FR-HIS-01 AC-16,
   FR-FMT-12 AC-18), `phone_edit_quality.ac.test.ts` (FR-UX-03 AC-60, AR-03 AC-15, FR-UX-08 AC-30, FR-UX-05 AC-29,
   NFR-OTH-02 AC-27).

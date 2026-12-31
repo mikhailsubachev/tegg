@@ -33,7 +33,8 @@ pub const DESKTOP: &[&str] = &[
 /// `DESKTOP` minus RA2's groups P1…P5 (capture, status item and hotkeys, import, dialogs, macOS system), J (bulk jobs and
 /// schema, D-2007), V (views and queries, D-2006) and O (not in this version; `trash_restore` left O in AND-3, D-2514,
 /// `index_related` in AND-6, D-3040), then `ANDROID_ONLY`. `capture_context`, `capture_create` and `capture_links` left P1
-/// in SH: the share sheet calls them (android-share §5.1).
+/// in SH: the share sheet calls them (android-share §5.1). `note_rename`, `job_undo` and `job_redo` left J with D-3601: the
+/// core refuses them in a vault without built-in sync (android-sync §27).
 pub const ANDROID: &[&str] = &[
     "vault_current", "vault_open", "index_search", "index_switcher", "note_read", "note_create", "perf_mark",
     "vault_create", "vault_last", "vault_recent", "vault_types", "index_type_counts", "index_list", "nav_opened",
@@ -41,8 +42,8 @@ pub const ANDROID: &[&str] = &[
     "note_write", "note_create_exact", "note_trash", "note_discard", "index_tags", "index_conflicts", "type_get",
     "type_template", "type_usage", "index_type_rows", "starter_plan", "index_backlinks", "index_broken_links",
     "index_duplicate_titles", "link_create_plan", "link_create", "daily_view", "daily_dates", "daily_draft",
-    "daily_create", "daily_context", "daily_backlinks", "job_cancel", "job_confirm", "job_report", "job_retry",
-    "job_transform_result", "job_interrupted", "job_resolve_interrupted", "backups_list", "editor_open",
+    "daily_create", "daily_context", "daily_backlinks", "note_rename", "job_cancel", "job_confirm", "job_report", "job_retry",
+    "job_undo", "job_redo", "job_transform_result", "job_interrupted", "job_resolve_interrupted", "backups_list", "editor_open",
     "editor_close", "task_list", "daily_tasks", "capture_context", "capture_create", "capture_links",
     "vault_settings", "vault_settings_patch", "inbox_list",
     "inbox_count", "index_versions", "trash_list", "object_trash", "trash_restore", "media_add", "media_add_paths", "tag_objects",

@@ -24,9 +24,10 @@ export function keepForRecovery(o: { vault: string; path: string; id: string | n
   return ipc.androidRecoveryPut(copy).catch(() => {});
 }
 
-/** The copy kept for `path` in the open vault, or null. */
-export function takeRecovery(path: string): Promise<RecoveryDto | null> {
-  return ipc.androidRecoveryGet(path.normalize('NFC')).catch(() => null);
+/** The copy kept for `path` in the open vault, or null. With the note's `id`, also the copy kept before a rename moved the
+ *  note to `path`: it moves along (android-sync §27.2, D-3601). */
+export function takeRecovery(path: string, id?: unknown): Promise<RecoveryDto | null> {
+  return ipc.androidRecoveryGet(path.normalize('NFC'), typeof id === 'string' ? id : null).catch(() => null);
 }
 
 /** Drops the copy for `path` (after a banner choice, a successful write or `Discard`). */

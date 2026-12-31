@@ -14,7 +14,7 @@ import assert from 'node:assert/strict';
 import {
   EDIT_NOW, LANDSCAPE, PE, SMALL, appBar, barButton, bottomBar, goNote, blockTypeGroup, bodyFocused, caretInfo, controls, editVault, editorText, eventually, fileStateOf, flat, formatBar,
   formatButton, injectInsets, keyboard, main, must, needBody, nfc, noteBody, panel, propsSheet, rect, runById, savedText, searchField, seen, setCaret, sleep,
-  startPhone, systemBack, tap, tapText, tapToEdit, textRect, titleField, typeSheet, writeCalls, writesSeen, type PhoneHandle, assertZeroWrites, phoneVault, PH,
+  startPhone, systemBack, tap, tapText, tapToEdit, textRect, typeSheet, titleField, writeCalls, writesSeen, type PhoneHandle, assertZeroWrites, phoneVault, PH, openTypeSheet,
 } from './phone-helpers';
 import { ime } from './phone-ime';
 import { absent } from './helpers';
@@ -87,8 +87,7 @@ test('fr_ux_04_ac8_formatting_bar_on_the_keyboard', async ({ page }) => {
   await systemBack(page);
   await barButton(page, 'Search').click().catch(() => undefined);
   if (await seen(searchField(page), 1000)) { await searchField(page).tap(); assert.equal(await formatBar(page).count(), 0, 'no bar for Search query'); }
-  assert.equal(await runById(page, 'object.new'), 'ok', 'object.new');
-  const ts = await must(typeSheet(page), 'the type sheet');
+  const ts = await openTypeSheet(page); // D-3605: New, then the draft's type button
   await ts.getByRole('combobox').first().tap();
   assert.equal(await formatBar(page).count(), 0, 'no bar for the type picker\'s field');
   await ts.getByRole('option', { name: /^Page\b/ }).click();
@@ -218,9 +217,11 @@ test('fr_ux_04_ac11_touch_targets_while_editing', async ({ page }) => {
     await page.keyboard.press('Escape');
   }
   await keyboard(page, false, SMALL);
-  assert.equal(await runById(page, 'object.new'), 'ok', 'object.new');
-  await small('the type sheet', await must(typeSheet(page), 'the type sheet'));
+  await small('the type sheet', await openTypeSheet(page)); // D-3605: New, then the draft's type button
+  await systemBack(page); // D-3605: the first Back closes the sheet, the second leaves the draft
+  assert.ok(await eventually(() => typeSheet(page).count(), (n) => n === 0, 1500) === 0, 'Back closes the sheet');
   await systemBack(page);
+  assert.ok(await eventually(() => titleField(page).count(), (n) => n === 0, 3000) === 0, 'Back leaves the draft');
   assert.equal(await runById(page, 'phone.tab.properties'), 'ok', 'phone.properties');
   await small('the Properties sheet', await must(propsSheet(page), 'the Properties sheet'));
   void core;

@@ -4,6 +4,8 @@
 import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { t } from '../i18n/catalog';
+import { isPhone } from '../phone/layout';
+import { pushLayer } from '../phone/back';
 import { leftOut, retry, retryAll, showList, useJobs, type SkipRow } from './jobs';
 
 export function NotUpdatedEntry() {
@@ -31,7 +33,9 @@ export function NotUpdatedList({ onOpen }: { onOpen: (path: string) => void }) {
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   }, [listOpen]);
-  if (!listOpen || rows.length === 0) return null;
+  const shown = listOpen && rows.length > 0;
+  useEffect(() => (shown && isPhone() ? pushLayer(() => showList(false)) : undefined), [shown]); // system Back closes it
+  if (!shown) return null;
   // `Not converted` (slice SM-3) is a list of its own: those notes are fixed by hand.
   const groups: [string, SkipRow[]][] = [[t('job.notUpdated.title'), rows.filter((r) => !leftOut(r))], [t('job.notConverted.title'), rows.filter(leftOut)]];
   const close = <button type="button" className="icon-button" aria-label={t('job.close')} onClick={() => showList(false)}>×</button>;

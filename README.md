@@ -36,7 +36,7 @@ Tegg keeps everything in a folder you choose (a *vault*), as standard Markdown f
 - **A `/` menu** for blocks, objects and media, and `+` to create a new object of any type and link it in place.
 - **Daily notes** with `Go to Today` and a date picker.
 - **Turn into task / Turn into object** for a selected line or block.
-- **Export a note** as Markdown (with its images and PDFs), plain text or PDF. Embedded notes and query results are written out, and the vault stays as it is.
+- **Export a note** as Markdown (with its images and PDFs), plain text or PDF, on the Mac and on the phone. Embedded notes and query results are written out, and the vault stays as it is.
 
 ### Tasks
 - **Tasks are objects** with a status, a due date and tags.
@@ -71,7 +71,7 @@ Tegg keeps everything in a folder you choose (a *vault*), as standard Markdown f
 - **Sync with what you already use.** Tegg has no sync of its own on the Mac: keep the vault in a folder that iCloud Drive, Google Drive or Dropbox syncs.
 
 ### Android
-- **The same vault on the phone.** An Android app built from the same code reads and edits the same Markdown files: notes, tasks, daily notes, backlinks, search and the graph, in a phone layout with a bottom bar. Views can be sorted there; their columns, grouping and filters are set on the Mac.
+- **The same vault on the phone.** An Android app built from the same code reads and edits the same Markdown files: notes, tasks, daily notes, backlinks, search and the graph, in a phone layout with a bottom bar. Views can be sorted there; their columns, grouping and filters are set on the Mac. In a vault with the built-in Google Drive sync, notes can be renamed there too, and links follow.
 - **Share to Tegg.** Share a picture, a PDF, a link or text from another app, or choose Tegg in the menu for selected text. A sheet opens, and `Save` adds it to your vault.
 - **Built-in Google Drive sync.** Pick a vault folder in My Drive or under Drive's `Computers`, and Tegg keeps a copy in the app's own storage in sync, also in the background. It talks only to Google's API, nothing else. Or open a folder that another sync app keeps up to date.
 
@@ -81,7 +81,7 @@ Tegg keeps everything in a folder you choose (a *vault*), as standard Markdown f
 ### Not built yet
 - **Opening an existing Obsidian vault or Markdown folder.** For now, create a new vault and copy the notes into its folder. Notes without a type count as Pages.
 - **Import from Notion and Anytype.**
-- **Exporting several notes at once,** and export on the phone.
+- **Exporting several notes at once.**
 
 ### Performance
 Automated benchmarks check these targets on generated vaults of up to 20,000 notes, on an M2 Pro.

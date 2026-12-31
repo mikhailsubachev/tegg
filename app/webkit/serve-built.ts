@@ -32,6 +32,8 @@ export const EXPOSED = [
   'src/graph/room.ts',
   'src/i18n/catalog.ts',
   'src/i18n/collate.ts',
+  // D-3601: AR-03 AC-11 calls a refused command through the app's own IPC client.
+  'src/ipc/client.ts',
   'src/mindmap/layout.ts',
   'src/phone/commands.ts',
   'src/shell/commands.ts',

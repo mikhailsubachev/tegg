@@ -179,8 +179,11 @@ test('nightly_nfr_perf_05_ac7_opening_for_editing_on_the_emulator', async () => 
   const writes: number[] = [];
   for (let i = 0; i < 10; i++) {
     const from = perfMarks(TEST_ID).length;
+    // D-3605: New opens the draft, its type button the sheet
     await v.click('[data-command="object.new"]');
-    await sleep(400);
+    assert.ok(await v.waitFor('[data-command="phone.draft.type"]', 3000), 'the draft\'s type button');
+    await v.click('[data-command="phone.draft.type"]');
+    assert.ok(await v.waitFor('[role="dialog"][aria-label="New object"] [role="option"]', 3000), 'the type sheet');
     await v.eval(`(() => { const o = [...document.querySelectorAll('[role="dialog"][aria-label="New object"] [role="option"]')].find((x) => /^Page/.test(x.innerText)); o.click(); return true; })()`);
     await sleep(400);
     imeCommit(`Koncept ${i + 1}`);

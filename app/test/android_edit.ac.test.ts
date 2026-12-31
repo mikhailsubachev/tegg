@@ -102,7 +102,8 @@ test('ar_03_ac15_platform_layer_after_and3', async () => {
   assert.ok(a, 'app/ui/src/ipc/android.ts loads');
   const excluded = (a!.ANDROID_EXCLUDED ?? []) as string[];
   assert.ok(!excluded.includes('trash_restore'), 'ANDROID_EXCLUDED loses trash_restore (RA2 group O, AP-2079)');
-  for (const c of ['trash_delete', 'trash_empty', 'note_rename', 'type_patch', 'tag_rename', 'inbox_bulk']) assert.ok(excluded.includes(c), `${c} stays excluded`);
+  // D-3601 (android-sync §27.2): note_rename is the phone's now, in vaults with built-in sync (AC-Test-Change, approved by the owner).
+  for (const c of ['trash_delete', 'trash_empty', 'type_patch', 'tag_rename', 'inbox_bulk']) assert.ok(excluded.includes(c), `${c} stays excluded`);
   for (const c of ONLY) assert.ok(!excluded.includes(c), `${c} is not refused on Android`);
   assert.ok(existsSync(COMMANDS_JSON), `${COMMANDS_JSON} exists (the Rust AR-03 AC-9 test writes it)`);
   const lists = JSON.parse(readFileSync(COMMANDS_JSON, 'utf8')) as { DESKTOP: string[]; ANDROID: string[]; ANDROID_ONLY: string[] };

@@ -5,6 +5,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { t } from '../i18n/catalog';
 import type { ProgressDto } from '../ipc/types';
 import { Icon } from '../shell/Icon';
+import { JobStatus } from '../jobs/status';
+import { NotUpdatedEntry } from '../jobs/notUpdated';
 import { setHistoryBack, systemBack } from './back';
 import { nativeState, onNative, setBackHandler, type NativeState } from './native';
 import { setHeadingSlot, setStatusSlot } from './PageHeading';
@@ -68,7 +70,7 @@ export function PhoneFrame(props: {
   onMenu: () => void;
   onSearch: () => void;
   onToday: () => void;
-  /** Slice AND-3 (android-edit §10.3): `New` opens the type sheet. */
+  /** D-3605 (android-edit §10.3): `New` opens an unsaved note of the default type. */
   onNew: () => void;
   current: BarTab;
   /** A full-screen map hides the bottom bar too (§8.2). */
@@ -249,6 +251,8 @@ export function PhoneFrame(props: {
       <main aria-label={props.mainName} className={`phone-main ${props.mainClass}`} inert={props.fullScreen || undefined}>
         {props.children}
       </main>
+      {/* android-sync §27.3 (D-3601): a rename's progress with Undo, and the notes it couldn't update. */}
+      <div className="phone-jobs"><JobStatus /><NotUpdatedEntry /></div>
       {showBar && (
         <nav aria-label={t('phone.bottomBar')} className="phone-bottombar">
           {tab('Menu', 'phone.menu', 'menu', 'phone.menu', props.current === 'menu' ? { 'aria-current': 'page' } : {}, () => props.onMenu())}

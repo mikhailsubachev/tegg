@@ -66,6 +66,7 @@ import { openVaultConvert } from './vaultConvert/state';
 import { VaultConvertHost } from './vaultConvert/VaultConvert';
 import { ReviewBackfillHost } from './reviewBackfill';
 import { NotUpdatedList } from './jobs/notUpdated';
+import { InterruptedJobs } from './jobs/interrupted';
 import { useTaskBadge } from './tasks/useTasks';
 import { InboxPage } from './inbox/InboxPage';
 import { TrashPage } from './trash/TrashPage';
@@ -78,7 +79,7 @@ import { moveToTrash, trashRequest } from './trash/moveToTrash';
 import { TypeMenu } from './shell/TypeMenu';
 import { NewObjectPicker, pickerTypes } from './shell/NewObjectPicker';
 import { Sheet } from './phone/Sheet';
-import { setTypeChooserHandler } from './phone/chooser';
+import { setTypeChooserHandler, type ChooserOptions } from './phone/chooser';
 import { setRecoveryVault } from './phone/recovery';
 import { setDateTimeSetting } from './i18n/dates';
 import { HotkeyNotice } from './pages/HotkeyNotice';
@@ -271,8 +272,8 @@ export function App() {
   const [interrupted, setInterrupted] = useState<InterruptedDto[]>([]);
   // 4A: the Create offer of a broken link (FR-LNK-04 AC-4) and `Show backlinks` (R16).
   const [offer, setOffer] = useState<OfferRequest | null>(null);
-  // Slice AND-3 (android-edit §10.3): the phone's type sheet in chooser mode (`as…`, the offer's `Type`).
-  const [typeChooser, setTypeChooser] = useState<{ defaultKey: string | null | undefined; onPick: (key: string) => void } | null>(null);
+  // Slice AND-3 (android-edit §10.3): the phone's type sheet in chooser mode (a draft's type button, `as…`, the offer's `Type`).
+  const [typeChooser, setTypeChooser] = useState<({ defaultKey: string | null | undefined; onPick: (key: string) => void } & ChooserOptions) | null>(null);
   const [focusBacklinks, setFocusBacklinks] = useState(0);
   /** Slice G2 (FR-NAV-05 AC-2): `Show local graph` puts the focus on `Depth and filters`. */
   const [focusGraph, setFocusGraph] = useState(0);
@@ -288,11 +289,11 @@ export function App() {
   // Slice AND-2 (android-phone §9.3, FR-EDT-10 AC-11): on the phone a broken link only says there is no such note.
   useEffect(() => { setOfferHandler((r) => setOffer(r)); return () => setOfferHandler(null); }, []);
   useEffect(() => {
-    setTypeChooserHandler((onPick) => {
-      setTypeChooser({ defaultKey: defaultTypeKey.current, onPick });
+    setTypeChooserHandler((onPick, o) => {
+      setTypeChooser({ ...o, defaultKey: defaultTypeKey.current, onPick });
       void ipc.switcher('?', 0).then((items) => items.find((i) => i.kind === 'create')?.type ?? null, () => null)
         .then((key) => setTypeChooser((c) => (c ? { ...c, defaultKey: key } : c)));
-    });
+    }, () => setTypeChooser(null));
     return () => setTypeChooserHandler(null);
   }, []);
   useEffect(() => { setChipTypes(types); }, [types]);
@@ -370,7 +371,7 @@ export function App() {
   useEffect(() => {
     if (!isAndroid() || !vault) return;
     const stop = startSync();
-    const un = syncEvents.flush((p) => { void flushNote().then(() => syncIpc.signal('flushed', p.runId)).catch(() => {}); });
+    const un = syncEvents.flush((p) => { void (noteApi.current?.flushForSync?.().catch(() => {}) ?? flushNote()).then(() => syncIpc.signal('flushed', p.runId)).catch(() => {}); });
     return () => { stop(); void un.then((f) => f()); };
   }, [vault?.path, flushNote]); // eslint-disable-line react-hooks/exhaustive-deps
   // Slice AND-2 (android-phone §8.2): on the phone the refusal is the notice, not AND-1's alert.
@@ -465,9 +466,11 @@ export function App() {
   const defaultTypeKey = useRef<string | null | undefined>(undefined);
   /** The types the phone's type sheet read ahead (type_get, type_template), by key; cleared when the types reload. */
   const preparedAhead = useRef(new Map<string, Prepared>());
+  /** D-3605: a tap on `New` is on its way to its draft; a second tap meanwhile does nothing. */
+  const openingNew = useRef(false);
   const loadTypes = useCallback((): Promise<unknown> => {
     ipc.conflicts().then((c) => { setConflicts(c.length); setIndexConflicts(c); }, () => { setConflicts(0); setIndexConflicts([]); });
-    preparedAhead.current.clear();
+    preparedAhead.current = new Map(); // a read still on its way fills the old map, never this one
     if (isPhone()) {
       void ipc.switcher('?', 0).then((items) => items.find((i) => i.kind === 'create')?.type ?? null, () => undefined)
         .then((key) => { defaultTypeKey.current = key; });
@@ -873,7 +876,13 @@ export function App() {
   // D-520: a draft's bytes come from the creation path (D-232) with an empty title; its first write creates the file
   // and the route becomes the note's without remounting the page (as a rename, FR-FMT-08 AC-5).
   /** FR-VLT-05 AC-4: the unwritten draft becomes one of another type and keeps its title; nothing is written. */
-  const draftAs = (key: string) => {
+  const draftAs = async (key: string) => {
+    // D-3605: on the phone the new type is read first, so a type that can't be read keeps the draft and its title.
+    if (isPhone() && !preparedAhead.current.has(key.normalize('NFC'))) {
+      const p = await prepareObject(key).catch(() => null);
+      if (!p) { setMessage(t('error.io')); return; }
+      preparedAhead.current.set(key.normalize('NFC'), p);
+    }
     carryTitle.current = noteApi.current?.title() ?? null;
     noteApi.current?.discardDraft();
     void go({ id: 'new/<type>', param: key });
@@ -920,17 +929,18 @@ export function App() {
     // keyboard's first letters reach `Title`.
     const ready = preparedAhead.current.get(key);
     if (ready) run(ready);
-    else void prepareObject(key).then(run, () => setMessage(t('error.io')));
+    else void prepareObject(key).then(run, () => { carryTitle.current = null; setMessage(t('error.io')); });
     return () => { live = false; };
   }, [routeKey, navKey]);
   // Slice AND-3 (§10.3): while the phone's type sheet is open, its types are read ahead (reads only).
-  const sheetOpen = isPhone() && dialog === 'newObject' && !!newPicker;
+  const sheetOpen = isPhone() && !!typeChooser?.current;
   useEffect(() => {
     if (!sheetOpen) return;
+    const ahead = preparedAhead.current;
     for (const ty of pickerTypes(typesRef.current, null)) {
       const k = ty.key.normalize('NFC');
-      if (preparedAhead.current.has(k)) continue;
-      prepareObject(k).then((p) => { preparedAhead.current.set(k, p); }, () => {});
+      if (ahead.has(k)) continue;
+      prepareObject(k).then((p) => { ahead.set(k, p); }, () => {});
     }
   }, [sheetOpen]);
   // D-1674: the second click of a double-click that opened this page acts on nothing here.
@@ -1096,6 +1106,17 @@ export function App() {
     // D-1431, D-1432: New object asks for a type first, the vault's default preselected; the choice then opens an
     // unsaved object of that type (D-520); a Daily Note opens today's (D-353), a Task the quick-add row.
     newObject: (anchor?: HTMLElement | null) => {
+      // D-3605 (FR-VLT-05 AC-16): on the phone `New` opens the default type's draft at once; its type button changes the
+      // type. A Daily Note default gives Quick Note, as in Quick Capture (D-541).
+      if (isPhone()) {
+        if (openingNew.current) return;
+        openingNew.current = true;
+        const since = navSeq.current;
+        void ipc.switcher('?', 0).then((items) => items.find((i) => i.kind === 'create')?.type ?? null, () => defaultTypeKey.current ?? null)
+          .then((key) => { defaultTypeKey.current = key; if (navSeq.current === since) newOf(key && key !== 'daily-note' ? key : 'quick-note'); })
+          .finally(() => { openingNew.current = false; });
+        return;
+      }
       const open = live.current.dialog;
       if (open && open !== 'palette') return; // one picker at a time (AC-12)
       // From the palette (D-139): the focus to give back is the one the palette would have given back.
@@ -1113,10 +1134,10 @@ export function App() {
       // type follows (`undefined` until known: ⏎ waits for it).
       const box = anchor?.getBoundingClientRect();
       const at = box ? { left: box.left, top: box.bottom + 4 } : null;
-      setNewPicker({ types: typesRef.current, defaultKey: isPhone() ? defaultTypeKey.current : undefined, at });
+      setNewPicker({ types: typesRef.current, defaultKey: undefined, at });
       setDialog('newObject');
       void ipc.switcher('?', 0).then((items) => items.find((i) => i.kind === 'create')?.type ?? null, () => null)
-        .then((key) => { if (isPhone()) defaultTypeKey.current = key; setNewPicker((p) => (p ? { ...p, defaultKey: key } : p)); });
+        .then((key) => { setNewPicker((p) => (p ? { ...p, defaultKey: key } : p)); });
     },
     newType: () => { returnFocus.current = document.activeElement as HTMLElement | null; pendingFocus.current = false; setDefineValue(null); setDialog('newType'); },
     convertVault: openVaultConvert,
@@ -2043,6 +2064,7 @@ export function App() {
   const tabIcon = route?.id === 'note/<path>' ? typeIconName(meta?.type ?? 'page', types.find((x) => x.key === meta?.type)?.icon) : route?.id === 'type/<type>' ? typeIconName(route.param ?? '', typeEntry?.icon) : routeIcon(route?.id ?? '');
   const named = userNamed ? <span data-user-content>{pageName}</span> : pageName;
 
+  const interruptedJobs = <InterruptedJobs jobs={interrupted} onDone={(id) => setInterrupted((l) => l.filter((x) => x.jobId !== id))} />;
   if (phone && vault) {
     // Slice AND-2 (android-phone §8): the phone frame instead of the title bar, sidebar, panel and palette.
     if (route && !phoneRouteOffered(route.id)) body = null;
@@ -2154,13 +2176,17 @@ export function App() {
               {/* Slice AND-3 (android-edit §2.4 row 4): a view's refused task write shows the query alert (FR-SYN-03 AC-42). */}
               <QueryNotices />
               <PinsAlert menuShown={onMenuPage} />
-              {/* Slice AND-3 (android-edit §10.3): the type sheet; in chooser mode (`as…`) it returns the key. */}
-              {((dialog === 'newObject' && newPicker) || typeChooser) && (
-                <Sheet title={t('newPicker.title')} onClose={() => { if (typeChooser) setTypeChooser(null); else closeDialog(); }}>
-                  {/* The types as loaded now: a sheet opened before the vault's types arrived fills in when they do. */}
-                  <NewObjectPicker sheet types={newPicker?.types.length ? newPicker.types : types} defaultKey={newPicker?.defaultKey ?? typeChooser?.defaultKey}
-                    onClose={() => { if (typeChooser) setTypeChooser(null); else closeDialog(); }}
-                    onChoose={(key) => { const c = typeChooser; if (c) { setTypeChooser(null); c.onPick(key); return; } setDialog(null); setNewPicker(null); newOf(key); }} />
+              {/* android-sync §27.3 (D-3601): the notes a rename couldn't update. */}
+              <NotUpdatedList onOpen={(p) => openNote(p)} />
+              {/* Slice AND-3 (android-edit §10.3): the type sheet of a draft's type button (D-3605), `as…` and the Create offer. */}
+              {typeChooser && (
+                <Sheet title={t('newPicker.title')} onClose={() => { setTypeChooser(null); typeChooser.onClose?.(); }}>
+                  {/* The types as loaded now: a sheet opened before the vault's types arrived fills in when they do. A
+                      draft can't become a Daily Note (D-541). */}
+                  <NewObjectPicker sheet types={types} current={typeChooser.current}
+                    defaultKey={typeChooser.current && typeChooser.defaultKey === 'daily-note' ? null : typeChooser.defaultKey}
+                    onClose={() => { setTypeChooser(null); typeChooser.onClose?.(); }}
+                    onChoose={(key) => { setTypeChooser(null); typeChooser.onPick(key); }} />
                 </Sheet>
               )}
               {offer && (
@@ -2170,6 +2196,7 @@ export function App() {
               )}
             </>
           )}>
+          {sync?.route === 'builtIn' && sync.canRename && interruptedJobs}{/* android-sync §27.3: not before every note is here (D-3601) */}
           {/* Contract android-sync §25.4 (D-2818…D-2820): notes that are only iCloud placeholders, here or on Drive. */}
           {vault.placeholders + (sync?.icloudStubs ?? 0) > 0 && (
             <div className="banner" role="region" aria-label={t('banner.offline')}>
@@ -2215,17 +2242,7 @@ export function App() {
               {t('banner.placeholders', { count: vault.placeholders })}
             </div>
           )}
-          {interrupted.map((i) => (
-            <div key={i.jobId} className="banner" role="status">
-              <span>{i.kind === 'import'
-                ? t('job.interrupted.import', { space: i.title ?? '', done: i.done, total: i.total }) // slice I2 (§6.4): `Undo` only
-                : i.kind === 'type-move'
-                ? t('job.interrupted.typeMove', { title: i.title ?? i.from.split('/').pop()!.replace(/\.md$/i, ''), done: i.done, total: i.total })
-                : t('job.interrupted', { old: i.from.split('/').pop()!.replace(/\.md$/i, ''), done: i.done, total: i.total })}</span>
-              {i.kind !== 'import' && <button type="button" onClick={() => { void ipc.jobResolveInterrupted(i.jobId, 'finish').finally(() => setInterrupted((l) => l.filter((x) => x.jobId !== i.jobId))); }}>{t('job.finish')}</button>}
-              <button type="button" onClick={() => { void ipc.jobResolveInterrupted(i.jobId, 'undo').finally(() => setInterrupted((l) => l.filter((x) => x.jobId !== i.jobId))); }}>{t('job.undo')}</button>
-            </div>
-          ))}
+          {interruptedJobs}
           <NotUpdatedList onOpen={(p) => openNote(p)} />
           {message && (
             <div className="banner" role="status">

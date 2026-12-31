@@ -2073,6 +2073,8 @@ pub struct SyncStateDto {
     pub held: u32,
     /// §25.4 (D-2820): the notes that iCloud stubs on Drive stand for; 0 for a shared-storage vault.
     pub icloud_stubs: u32,
+    /// §27.2 (D-3601): the vault's notes can be renamed on the phone.
+    pub can_rename: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]

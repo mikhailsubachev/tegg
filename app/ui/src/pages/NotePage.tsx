@@ -66,9 +66,11 @@ import { rendered, syncTracker, trackCurrent, viewportTop } from '../outline/tra
 import { PageHeading } from '../phone/PageHeading';
 import { isPhone } from '../phone/layout';
 import { useStatusSlot } from '../phone/PageHeading';
+import { useSyncState } from '../phone/syncStore';
 import { dropRecovery, keepForRecovery, recoveryVault as vaultRoot, takeRecovery } from '../phone/recovery';
 import { MergeBanner } from '../phone/MergeBanner';
 import { hideKeyboard } from '../phone/native';
+import { chooseType, closeTypeChooser } from '../phone/chooser';
 import { createPortal, flushSync } from 'react-dom';
 import { formatStateOf } from '../phone/format';
 
@@ -140,6 +142,9 @@ export type NotePageApi = {
   /** Slice AND-3 (android-edit §11.1, §11.2): the phone went to the background: a typed draft title is committed, the
    *  note saved as shown (a composing word included); edits that can't be written are kept as a recovery copy. */
   flushHidden?: () => Promise<void>;
+  /** D-3605 (FR-VLT-05 AC-19): before a sync run: as `flush`, but an unsaved draft whose title is still being typed stays
+   *  unsaved (it has no file to sync, and saving it would fix its title and type). */
+  flushForSync?: () => Promise<void>;
   /** Slice AND-3 (§7.1): why the note is read-only on the phone (null when editable), and whether by its NFD name. */
   readOnly?: () => { reason: string; nfd: boolean } | null;
   /** Slice NH (FR-TYP-08 AC-19): Created and Modified as the note has them now; null without a file. */
@@ -313,12 +318,17 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
   const placeFocus = useRef<() => void>(() => {});
   const createdAtOpen = useRef(!!created);
   const titleId = useId();
+  const sync = useSyncState();
   /** The editable title field (a draft's `Title` on the phone, the title on the desktop). */
   const titleEl = useRef<HTMLElement | null>(null);
   /** Slice AND-3 (CP-5): the draft's keyboard is asked for once per page. */
   const imeAsked = useRef(false);
+  /** D-3605: the type sheet of this draft's type button is open; its choice counts only while this is set. */
+  const choosingType = useRef(false);
   /** Slice AND-3 (§7.2): a draft's title commit moves the caret to the body once the file exists. */
   const titleCommitted = useRef<number | null>(null);
+  /** That commit put the caret into the body already: the first write's result must not move it again. */
+  const caretMoved = useRef(false);
   const pane = useRef<EditorPaneApi | null>(null);
   const edRef = useRef<TeggEditor | null>(null);
   /** The `__TEGG_TEST__.editor` hook this page installed (§13.6). */
@@ -499,7 +509,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       }
       // Slice AND-3 (§11.2): edits the phone kept when it went to the background come back as the recovered banner.
       if (isPhone() && !v && mode === 'edit') {
-        const copy = await takeRecovery(path);
+        const copy = await takeRecovery(path, parse(n.text).frontmatter?.data?.id);
         if (copy && copy.text !== n.text) recovered.current = { text: copy.text, title: copy.title };
         else if (copy) void dropRecovery(path);
       }
@@ -582,13 +592,16 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
         setTitle((cur) => (cur.trim() === '' ? written : cur)); // D-523: an empty title was written as `Untitled`
         if (fromDraft) onMeta(noteMeta(s.path, text)); // D-520: the page now shows this note (its name, its type)
         if (fromDraft) setDraftDone(true);
-        // Slice AND-3 (§7.2, §15.2): a draft's title commit on the phone: the caret to the start of the body, and the
-        // time from the commit to the created file.
+        if (choosingType.current) { choosingType.current = false; closeTypeChooser(); } // a retried first write landed: the type is fixed (D-2007)
+        // Slice AND-3 (§7.2, §15.2): a draft's title commit on the phone: the caret to the start of the body (unless the
+        // commit put it there), and the time from the commit to the created file.
         const committed = titleCommitted.current;
         if (committed !== null && isPhone()) {
           titleCommitted.current = null;
           void ipc.perfTimed('first-write', performance.now() - committed).catch(() => {});
-          requestAnimationFrame(() => pane.current?.caretToStart());
+          // Back in `Title` meanwhile: the field goes away now, so the caret goes to the body all the same.
+          const inTitle = !!titleEl.current?.contains(document.activeElement);
+          if (!caretMoved.current || inTitle) requestAnimationFrame(() => pane.current?.caretToStart());
         }
         if (isPhone()) void dropRecovery(s.path);
         void ipc.perfMark('note-saved').catch(() => {});
@@ -672,6 +685,9 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
 
   const flush = useCallback(async () => {
     const s = saver.current;
+    // D-522 (FR-VLT-05 AC-19): a title carried over a change of type is in the draft as it opened, so only this makes
+    // leaving it a write.
+    if (s && isDraft() && titleRef.current.trim() !== '') s.forceFirst = true;
     // D-421: leaving the page saves every file it edits (FR-EMB-03 AC-7).
     await Promise.all([s ? s.flush() : Promise.resolve(), embeds.flush()]);
   }, []);
@@ -683,6 +699,11 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     flush,
     dates: () => datesNow.current,
     readOnly: () => (readOnlyNow.current ? { reason: readOnlyNow.current, nfd: !!live.current.loaded?.nfd } : null),
+    flushForSync: async () => {
+      const s = saver.current;
+      if (s && isDraft() && s.state === 'saved' && !s.busy) return;
+      await flush();
+    },
     flushHidden: async () => {
       const s = saver.current, ed = edRef.current;
       if (!s || !ed) return;
@@ -704,7 +725,12 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       const a = document.activeElement as HTMLElement | null;
       if (a && a.matches('input, textarea, [contenteditable="true"]') && a.closest('[data-attribute-panel]')) flushSync(() => a.blur());
       // A draft with a typed title: its commit is the first write (D-522).
-      if (isDraft() && titleRef.current.trim() !== '') { s.forceFirst = true; s.changed(); }
+      if (isDraft() && titleRef.current.trim() !== '') {
+        // FR-VLT-05 AC-19: written with the type it has now, so its type sheet closes and chooses nothing any more.
+        if (choosingType.current) { choosingType.current = false; closeTypeChooser(); }
+        s.forceFirst = true;
+        s.changed();
+      }
       await Promise.all([s.flush({ composing: true }), embeds.flush()]);
       // Bug 178 (§11.2, D-2570 (3)): edits still unsaved after the flush (the `/` panel open pauses the Saver, a rename
       // holds it, a write failed or was refused) are kept as a recovery copy.
@@ -1193,7 +1219,8 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
   const onTitleBlur = (to?: HTMLElement | null) => {
     // FR-VLT-05 AC-4 (D-550): a draft's title isn't committed by the palette or a menu taking the focus for a moment
     // (`Change type…` writes nothing); leaving the draft still flushes it (D-522).
-    if (isDraft() && to?.closest('.palette, [role="menu"], .type-menu')) return;
+    // D-3605: nor by the phone's type button and its sheet.
+    if (isDraft() && (choosingType.current || to?.closest('.palette, [role="menu"], .type-menu, .phone-draft-type'))) return;
     const from = titleFrom.current;
     titleFrom.current = null;
     if (title.trim() === '') {
@@ -1210,8 +1237,22 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     const p = live.current.path;
     if (live.current.daily || live.current.loaded?.mode !== 'edit' || p.startsWith('_templates/') || p.startsWith('.trash/')) return;
     const sv = saver.current;
-    sv?.hold(); // ms4-jobs §9: no write to the old path while the job moves the note
-    void renameNote(p, next, from, (r) => { if (!r?.renamed) sv?.release(); }).catch(() => sv?.release());
+    if (!sv) return;
+    void (async () => {
+      // ms4-jobs §9: no write to the old path while the job moves the note; an edit made elsewhere shows its merge banner
+      // instead of a rename (D-3601).
+      if (!await sv.holdForRename(next)) return;
+      await renameNote(p, next, from, (r) => { if (!r?.renamed) sv.release(); }).catch(() => sv.release());
+    })();
+  };
+
+  /** The phone's draft title: `Next` (or Enter) commits it (android-edit §7.2). The caret goes to the body at once, not once
+   *  the file exists: creating it takes a moment on a phone, and what was typed in that moment went into the committed
+   *  title and disappeared with its field (FR-VLT-05 AC-17, T1). Leaving the field commits it (`onTitleBlur`). */
+  const commitDraftTitle = () => {
+    titleCommitted.current = performance.now();
+    caretMoved.current = title.trim() !== '' && !!pane.current?.caretToStart();
+    if (!caretMoved.current) onTitleBlur();
   };
 
   // ------------------------------------------------------------------ rename (4C, ms4-jobs §9, §10)
@@ -1232,7 +1273,9 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     if (m.from !== here && m.to !== here) return;
     void (async () => {
       const n = await ipc.noteRead(m.to).catch(() => null);
-      if (!n) return;
+      if (!n) { saver.current?.release(); return; }
+      // Edits kept while the app was in the background during the rename follow the note (D-3601); its next write drops them.
+      if (isPhone()) await takeRecovery(m.to, parse(n.text).frontmatter?.data?.id);
       const ed = edRef.current;
       const s = saver.current;
       if (ed && s) {
@@ -1330,6 +1373,16 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     main.scrollTop = top;
     requestAnimationFrame(() => { if (!readerActed.current) main.scrollTop = top; });
   };
+  const caretToTitleEnd = (tf: HTMLElement) => {
+    tf.focus({ preventScroll: true });
+    const r = document.createRange();
+    r.selectNodeContents(tf);
+    r.collapse(false);
+    const s = window.getSelection();
+    s?.removeAllRanges();
+    s?.addRange(r);
+    setFocusTarget('title');
+  };
   placeFocus.current = () => {
     if (!wantFocus.current || !loaded) return;
     if (document.querySelector('[role="dialog"]')) { wantFocus.current = false; return; }
@@ -1346,14 +1399,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     if (isPhone()) {
       const tf = titleEl.current;
       if (edit && (isDraft() || early) && tf?.isConnected) {
-        tf.focus({ preventScroll: true });
-        const r = document.createRange();
-        r.selectNodeContents(tf);
-        r.collapse(false);
-        const s = window.getSelection();
-        s?.removeAllRanges();
-        s?.addRange(r);
-        setFocusTarget('title');
+        caretToTitleEnd(tf);
         if (!imeAsked.current) { imeAsked.current = true; void ipc.androidIme(true).catch(() => {}); }
         return;
       }
@@ -1662,6 +1708,32 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     else void startMove(key, toName, []);
   };
   changeTypeRef.current = changeType;
+  /** D-3605 (FR-VLT-05 AC-19): the unsaved draft's type button on the phone. Nothing is written by opening the sheet or by
+   *  a choice; closed without one, the caret is in `Title` again. */
+  const chooseDraftType = () => {
+    const s = saver.current;
+    if (!s || !isDraft()) return;
+    // Text typed a moment ago is on its way to its first write, which fixes the type (D-2007): save it, don't offer.
+    if (s.state === 'saving' || s.busy) { void flush(); return; }
+    const toTitle = (tries = 0) => {
+      const tf = titleEl.current;
+      if (!isDraft() || !tf?.isConnected) return;
+      if (tf.closest('[inert]')) { if (tries < 30) requestAnimationFrame(() => toTitle(tries + 1)); return; } // the sheet is still closing
+      caretToTitleEnd(tf);
+      void ipc.androidIme(true).catch(() => {});
+    };
+    const done = () => { choosingType.current = false; setTimeout(() => toTitle(), 0); };
+    choosingType.current = chooseType((key) => {
+      if (!choosingType.current) return;
+      // The first write is on its way (a retry of a failed one): the type is fixed with it.
+      if (saver.current?.busy) { choosingType.current = false; return; }
+      if (key === chipKey) { done(); return; }
+      choosingType.current = false;
+      const kept = s.state === 'failed'; // a draft whose first save failed can change its type in place, on this page
+      void changeType(key);
+      if (kept) setTimeout(() => toTitle(), 0);
+    }, { current: chipKey, onClose: () => { if (choosingType.current) done(); } });
+  };
   const startMove = async (key: string, toName: string, map: { from: string; to: string }[]) => {
     const p = live.current.path;
     const sv = saver.current;
@@ -1716,7 +1788,10 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     // element either way, so the editor stays mounted when the first write brings the tabs.
     const tab = noteTabs.tab;
     const name = daily ? daily.date : (title.trim() || meta.title);
-    const fixedDesc = editable && !daily ? t('phone.title.fixed') : undefined;
+    // android-sync §27.3 (D-3601): in a vault whose notes can be renamed here, the Note tab's title is a field.
+    const canRename = sync?.route === 'builtIn' && sync.canRename;
+    const titleEditable = canRename && editable && !daily && !showSource && !merge && !deleted && !moving && !path.startsWith('_templates/');
+    const fixedDesc = editable && !daily && !canRename ? t('phone.title.fixed') : undefined;
     const panel = (k: NoteTab) => (tabsOn
       ? { role: 'tabpanel', id: `note-panel-${k}`, 'aria-labelledby': `note-tab-${k}`, hidden: tab !== k, inert: tab !== k ? true : undefined, 'data-note-panel': k }
       : { 'data-note-panel': k });
@@ -1724,7 +1799,17 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       <div className="phone-title-row" data-title-line={k === 'note' ? undefined : ''}>
         {k !== 'note' && <Icon name={typeIconName(chipKey, chipType?.icon)} size={18} typeColor={colorName(chipType?.color)} />}
         <h1 ref={k === tab ? heading : undefined} tabIndex={-1} className="note-title" id={k === 'note' && editable ? titleId : undefined} aria-description={fixedDesc}>
-          <span data-user-content>{name}</span>
+          {k === 'note' && titleEditable ? (
+            <TitleField
+              elRef={(el) => { titleEl.current = el; }}
+              value={title}
+              label={t('editor.title')}
+              enterHint
+              onChange={onTitle}
+              onLeave={onTitleBlur}
+              onDown={() => { onTitleBlur(); pane.current?.caretToStart(); }}
+            />
+          ) : <span data-user-content>{name}</span>}
         </h1>
         {k !== 'note' && saveStatus}
       </div>
@@ -1820,6 +1905,17 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
                 </PageHeading>
               )}
               {phoneDraft && (
+                <div className="phone-type-row phone-draft-type-row">
+                  <button type="button" className="type-chip phone-draft-type" aria-haspopup="dialog" aria-label={t('capture.type', { name: typeName })}
+                    data-command="phone.draft.type" style={{ ['--type' as string]: `var(--type-${colorName(chipType?.color)})` }}
+                    onMouseDown={(e) => e.preventDefault()} onClick={chooseDraftType}>
+                    <Icon name={typeIconName(chipKey, chipType?.icon)} size={13} />
+                    <span data-user-content>{typeName}</span>
+                    <Icon name="chevron-down" size={13} />
+                  </button>
+                </div>
+              )}
+              {phoneDraft && (
                 <div className="note-title-row phone-draft-title">
                   <TitleField
                     id={titleId}
@@ -1829,7 +1925,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
                     enterHint
                     onChange={onTitle}
                     onLeave={onTitleBlur}
-                    onDown={() => { titleCommitted.current = performance.now(); onTitleBlur(); }}
+                    onDown={commitDraftTitle}
                   />
                 </div>
               )}
@@ -2007,7 +2103,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
                   enterHint
                   onChange={onTitle}
                   onLeave={onTitleBlur}
-                  onDown={() => { titleCommitted.current = performance.now(); onTitleBlur(); }}
+                  onDown={commitDraftTitle}
                 />
               </div>
             )}
