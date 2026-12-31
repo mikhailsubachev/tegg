@@ -36,7 +36,7 @@ Tegg keeps everything in a folder you choose (a *vault*), as standard Markdown f
 - **A `/` menu** for blocks, objects and media, and `+` to create a new object of any type and link it in place.
 - **Daily notes** with `Go to Today` and a date picker.
 - **Turn into task / Turn into object** for a selected line or block.
-- **Export a note** as Markdown (with its images and PDFs), plain text or PDF. Embedded notes and query results are written out, and the vault stays as it is.
+- **Export a note** as Markdown (with its images and PDFs), plain text or PDF, on the Mac and on the phone. Embedded notes and query results are written out, and the vault stays as it is.
 
 ### Tasks
 - **Tasks are objects** with a status, a due date and tags.
@@ -81,7 +81,7 @@ Tegg keeps everything in a folder you choose (a *vault*), as standard Markdown f
 ### Not built yet
 - **Opening an existing Obsidian vault or Markdown folder.** For now, create a new vault and copy the notes into its folder. Notes without a type count as Pages.
 - **Import from Notion and Anytype.**
-- **Exporting several notes at once,** and export on the phone.
+- **Exporting several notes at once.**
 
 ### Performance
 Automated benchmarks check these targets on generated vaults of up to 20,000 notes, on an M2 Pro.

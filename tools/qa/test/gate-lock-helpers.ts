@@ -82,7 +82,14 @@ export function holdLock(
     if (released) return;
     released = true;
     child.kill('SIGKILL');
-    fs.rmSync(lock, { recursive: true, force: true });
+    // Moved aside first, as the real lock code does: a waiting run may take the lock while its folder is being emptied.
+    const aside = `${dir}-released-${pid}`;
+    try {
+      fs.renameSync(lock, aside);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e;
+    }
+    fs.rmSync(aside, { recursive: true, force: true });
   };
   t.after(release);
   return { pid, release };
