@@ -777,6 +777,40 @@
       "w": 1680,
       "x": 1760,
       "y": 0
+    },
+    "Tables.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1680,
+      "h": 2800,
+      "page": "page-tables",
+      "title": "Tables · editing in a note on the Mac (proposal)",
+      "is_interactive": true
+    },
+    "TablesDark.dc.html": {
+      "x": 1760,
+      "y": 0,
+      "w": 1680,
+      "h": 2800,
+      "page": "page-tables",
+      "title": "Tables · editing in a note on the Mac (dark)",
+      "is_interactive": true
+    },
+    "MobileTables.dc.html": {
+      "x": 0,
+      "y": 2920,
+      "w": 2000,
+      "h": 1260,
+      "page": "page-tables",
+      "title": "Android · editing tables (proposal)"
+    },
+    "MobileTablesDark.dc.html": {
+      "x": 2080,
+      "y": 2920,
+      "w": 2000,
+      "h": 1260,
+      "page": "page-tables",
+      "title": "Android · editing tables (dark)"
     }
   },
   "createdOnFiles": {
@@ -878,7 +912,11 @@
     "MobileSyncDark.dc.html",
     "ObjectMenu.dc.html",
     "MobileGraph.dc.html",
-    "MobileGraphDark.dc.html"
+    "MobileGraphDark.dc.html",
+    "Tables.dc.html",
+    "TablesDark.dc.html",
+    "MobileTables.dc.html",
+    "MobileTablesDark.dc.html"
   ],
   "pages": [
     {
@@ -964,6 +1002,10 @@
     {
       "id": "page-outline-archive",
       "name": "_Archive"
+    },
+    {
+      "id": "page-tables",
+      "name": "Tables"
     }
   ],
   "title": "Tegg – Edit note page"
