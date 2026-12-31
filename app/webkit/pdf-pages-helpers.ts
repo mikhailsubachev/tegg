@@ -277,9 +277,11 @@ export async function checkZoom(page: Page, press: (dir: 'in' | 'out') => Promis
     assert.equal(s.content > s.client + 1, want > 1, `${at}: a wider page scrolls sideways in the region (${JSON.stringify(s)})`);
     assert.deepEqual(await sideways(page), [], `${at}: nothing around the region scrolls sideways`);
     const sharp = (d: Drawing | null) => isDrawn(d) && Math.abs(d!.cssWidth / w - 1) <= 0.01 && d!.width >= w - 1;
-    const d = await eventually(() => drawingOf(page, 2), sharp, 10_000);
+    // At 200 % the drawing of 150 % is sharp enough too: the new one is waited for, and only it passes.
+    const finer = (d: Awaited<ReturnType<typeof drawingOf>>) => want !== 2 || (!!d && d.width >= first.width * 1.6);
+    const d = await eventually(() => drawingOf(page, 2), (x) => sharp(x) && finer(x), 10_000);
     assert.ok(sharp(d), `${at}: drawn again, at least one pixel per CSS px (${JSON.stringify(d)}, ${w} wide)`);
-    if (want === 2) assert.ok(d!.width >= first.width * 1.5, `${at}: a finer drawing than at 100 % (${d!.width}, ${first.width})`);
+    if (want === 2) assert.ok(finer(d), `${at}: a finer drawing than at 100 % (${d?.width}, ${first.width})`);
   };
   await step('in', 1.5, 0.5);
   await step('in', 2, 0.4);
