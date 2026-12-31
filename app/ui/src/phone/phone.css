@@ -1183,6 +1183,8 @@ html[data-layout="phone"] .attr-type-link { display: inline-flex; align-items: c
   color: var(--muted);
   background: var(--bg);
 }
+/* D-3606: the zoom buttons of a PDF's pages. */
+html[data-layout="phone"] .pdf-zoom .icon-button { min-width: 48px; min-height: 48px; }
 .phone-attachment figcaption { flex: 1 1 160px; min-width: 0; color: var(--text); overflow-wrap: anywhere; }
 .phone-attachment .phone-button { min-height: 48px; padding: 0 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); }
 /* §12.7: the sync conflict rows, the app bar's count, the footer. */

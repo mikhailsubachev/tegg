@@ -63,7 +63,7 @@ export function buildPdf(count: number, o: PdfOptions = {}): Buffer {
     obj(Buffer.concat([Buffer.from(`<< /Length ${text.length} >>\nstream\n`, 'latin1'), text, Buffer.from('\nendstream', 'latin1')]));
   }
   if (encrypt) obj(encrypt);
-  const parts: Buffer[] = [Buffer.from('%PDF-1.4\n', 'latin1')];
+  const parts: Buffer[] = [Buffer.from('%PDF-1.4\n%âãÏÓ\n', 'latin1')]; // the comment marks a binary file, as in real PDFs
   let at = parts[0].length;
   const offsets: number[] = [];
   objects.forEach((body, i) => {

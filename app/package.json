@@ -23,6 +23,7 @@
     "@tauri-apps/api": "2.12.2",
     "@tauri-apps/plugin-dialog": "^2.4.0",
     "d3-force": "3.0.0",
+    "pdfjs-dist": "6.5.438",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },

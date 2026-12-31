@@ -54,7 +54,12 @@ function servedName(chunk: Rollup.PreRenderedChunk): string {
   const id = chunk.facadeModuleId ? path.relative(UI, chunk.facadeModuleId.split('?')[0]).split(path.sep).join('/') : '';
   const outside = chunk.facadeModuleId ? path.relative(REPO, chunk.facadeModuleId.split('?')[0]).split(path.sep).join('/') : '';
   if (EXPOSED_FS.includes(outside)) return `fs/${outside}`;
-  return PAGE_ENTRIES[id] ?? (EXPOSED.includes(id) ? id : 'assets/[name]-[hash].js');
+  // When a lazy chunk shares a page's code (D-3606), that code is a chunk without a facade and the page's entry is empty
+  // (Vite drops it): the chunk that holds the page's script takes its place.
+  const page = Object.entries(PAGE_ENTRIES).find(([, script]) => chunk.moduleIds.some((m) => m.split('?')[0] === path.join(UI, script)));
+  if (page) return page[1];
+  if (PAGE_ENTRIES[id]) return chunk.moduleIds.length ? PAGE_ENTRIES[id] : 'assets/[name]-[hash].js';
+  return EXPOSED.includes(id) ? id : 'assets/[name]-[hash].js';
 }
 
 const TYPES: Record<string, string> = {
@@ -78,7 +83,7 @@ async function bundle(): Promise<Map<string, string | Uint8Array>> {
       rollupOptions: {
         input: Object.fromEntries([...EXPOSED.map((m) => [m.replace(/[/.]/g, '_'), path.join(UI, m)]), ...EXPOSED_FS.map((m) => [m.replace(/[/.]/g, '_'), path.join(REPO, m)])]),
         preserveEntrySignatures: 'strict',
-        output: { entryFileNames: servedName },
+        output: { entryFileNames: servedName, chunkFileNames: servedName },
       },
     },
   });

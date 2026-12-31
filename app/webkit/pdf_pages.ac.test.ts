@@ -83,7 +83,8 @@ test('fr_att_02_ac5_nothing_written_no_request_no_script', async ({ page }) => {
   await mustBeDrawn(page, 12, 'zoomed out');
   await sleep(1500); // fixed-wait: a write, a request or a script would come late; nothing may happen
   assert.equal(fetched().length, loads, 'scrolling and zooming load the file no second time');
-  assert.deepEqual(requests.filter((u) => !u.startsWith(`${origin}/`) && !/^(data|blob):/.test(u)), [], 'no request outside the app');
+  // The nightly run on Vite's dev server has its own socket to that server (D-1882).
+  assert.deepEqual(requests.filter((u) => !u.startsWith(`${origin}/`) && !u.startsWith(`${origin.replace(/^http/, 'ws')}/`) && !/^(data|blob):/.test(u)), [], 'no request outside the app');
   assert.deepEqual(dialogs, [], "the PDF's script shows no alert");
   assert.equal(await page.evaluate(() => (globalThis as any).__pdfScript ?? null), null, "the PDF's script didn't run");
   assert.equal(await regionOf(page).count(), 1, 'the page is still there');
