@@ -700,9 +700,15 @@ pub(crate) fn open_synced(app: &AppHandle, root: &Path, engine: Option<SyncEngin
         Core::open_on(path, fs.clone(), dirs, CoreOptions { watch: true, sync: Some(adapter.clone()) }, tegg_core::OpenExtras { bulk_jobs: false })
     })?;
     let core = crate::core(&app.state::<AppState>())?;
+    core.jobs().allow_note_rename(); // §27.2 (D-3601)
     let w = start_worker(app, root, se, &core, uploads);
     *shell(app).worker.lock().unwrap_or_else(|p| p.into_inner()) = Some(w);
     Ok(info)
+}
+
+/// §27.2 (D-3601): whether the open vault's notes can be renamed here: built-in sync, and its first run has finished.
+pub(crate) fn can_rename(app: &AppHandle) -> bool {
+    open_worker(app).map(|w| !first_run_pending(app, &w.root)).unwrap_or(false)
 }
 
 /// The open synced vault's worker, or `NotPaired` when the open vault isn't synced.
@@ -786,6 +792,7 @@ pub(crate) async fn sync_state(app: AppHandle) -> Result<SyncStateDto, IpcError>
             remote_only: Vec::new(),
             held: 0,
             icloud_stubs: 0,
+            can_rename: false,
         };
         let Some(w) = w else {
             let (status, _) = shown_status(&sh, None);
@@ -827,6 +834,7 @@ pub(crate) async fn sync_state(app: AppHandle) -> Result<SyncStateDto, IpcError>
             remote_only,
             held: e.held().len() as u32,
             icloud_stubs: e.icloud_stubs().len() as u32,
+            can_rename: !first_run_pending(&app, &w.root),
         })
     })
     .await?
@@ -1132,6 +1140,10 @@ pub(crate) async fn sync_remove_vault(app: AppHandle) -> Result<(), IpcError> {
         tegg_vault::remove_private_vault(&root, &sh.synced_root).map_err(|e| err("Io", e))?;
         let _ = tegg_vault::remove_local_path(&index_dir);
         let _ = tegg_vault::remove_local_path(&state_dir);
+        // android-sync §27.2 (D-3601): an interrupted rename's journal goes with the vault it belongs to.
+        if let (Some(app_dir), Some(key)) = (index_dir.parent().and_then(|p| p.parent()), index_dir.file_name()) {
+            let _ = tegg_vault::remove_local_path(&app_dir.join("jobs").join(key));
+        }
         let _ = crate::phone::recovery::remove_vault(&recovery_dir, &vault_path);
         // BT-4: one implementation of D-219's recent list, in tegg-vault.
         let _ = tegg_vault::Vault::forget(&app.state::<AppState>().dirs, &root);

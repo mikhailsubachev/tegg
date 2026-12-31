@@ -43,7 +43,7 @@ export const ipc = {
   androidWindow: (dark: boolean) => invoke<WindowStateDto>('android_window', { dark }),
   // Slice AND-3 (android-edit §2.2; FR-EDT-08 AC-17, CP-4, CP-5): private recovery copies and the keyboard.
   androidRecoveryPut: (copy: RecoveryDto) => invoke<void>('android_recovery_put', { copy }),
-  androidRecoveryGet: (path: string) => invoke<RecoveryDto | null>('android_recovery_get', { path }),
+  androidRecoveryGet: (path: string, id?: string | null) => invoke<RecoveryDto | null>('android_recovery_get', id ? { path, id } : { path }),
   androidRecoveryDrop: (path: string) => invoke<void>('android_recovery_drop', { path }),
   androidIme: (show: boolean) => invoke<void>('android_ime', { show }),
   // Slice AND-5a (android-graph §2.2, D-3030): the phone's last note, machine-local.

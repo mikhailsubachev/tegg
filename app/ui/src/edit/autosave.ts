@@ -2,6 +2,7 @@
 // `note_write` in flight per note with the last known version as base (FR-EDT-08 AC-4…AC-6), paused while a
 // composition is open (AC-12), a retry every 5 s after an Io failure (AC-11), and a flush that the page awaits before
 // leaving (AC-7). A Conflict or Gone result stops saving until the user chooses (FR-SYN-03 AC-13, AC-17).
+import { parse, setAttribute } from '@tegg/doc';
 import { VerifyError, type TeggEditor } from '@tegg/editor';
 import { ipc } from '../ipc/client';
 import type { VersionDto } from '../ipc/types';
@@ -13,6 +14,8 @@ export type ConflictInfo = { mine: string; theirs: string; theirsVersion: Versio
 const IDLE_MS = 300;
 const MAX_WAIT_MS = 1000;
 const RETRY_MS = 5000;
+/** A rename whose end never came (a lost event) doesn't keep the user on the page for ever. */
+const RENAME_WAIT_MS = 60_000;
 
 export class Saver {
   private changes = 0;
@@ -26,6 +29,10 @@ export class Saver {
   private generation = 0;
   /** A rename of this note is running: writes wait for it (its `moved`, or `release` when it renamed nothing). */
   private holding = false;
+  /** `changes` when the hold began, if only the title was unsaved then: the job writes that. */
+  private heldAt: number | null = null;
+  /** Set from the start of a rename to its end (`moved`, `release`): what a flush with unsaved edits waits for. */
+  private rename: { ended: Promise<void>; end: () => void } | null = null;
   state: SaveState = 'saved';
   /** FR-SYN-03 AC-21 (v0.52 H9): the text of the write on its way, and of the last one that landed. The watcher reports
    *  these writes too; a disk text equal to either is this note's own save, not an external change. */
@@ -93,8 +100,24 @@ export class Saver {
     }, wait);
   }
 
-  /** Saves now and waits for every write (⌘S, leaving the note, the source toggle). */
+  /** Saves now and waits for every write (⌘S, leaving the note, the source toggle). While a rename of this note runs, its
+   *  unsaved edits wait for the rename and are then written at the new path (D-3601): the page must not go before that. An
+   *  app going to the background (`composing`) can't wait; its page keeps a recovery copy. */
   async flush(o?: { composing?: boolean }): Promise<void> {
+    await this.flushNow(o);
+    const r = this.rename;
+    if (!r || o?.composing || this.blocked || !this.unsaved || this.changes === this.heldAt) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([r.ended, new Promise<void>((ok) => { timer = setTimeout(ok, RENAME_WAIT_MS); })]);
+    clearTimeout(timer);
+    await this.flushNow();
+  }
+
+  private get unsaved(): boolean {
+    return this.state === 'saving' || this.state === 'failed';
+  }
+
+  private async flushNow(o?: { composing?: boolean }): Promise<void> {
     if (this.timer) { clearTimeout(this.timer); this.timer = null; }
     if (this.retry) { clearTimeout(this.retry); this.retry = null; }
     if (this.blocked) return;
@@ -210,14 +233,48 @@ export class Saver {
     this.release();
   }
 
+  /** Holds the note for a rename, once its file is still the one the editor holds. False, and nothing is held, when an
+   *  edit made elsewhere is on disk already: it is saved first, which shows the merge banner, as the rename would carry the
+   *  other edit into the new file and the next save would take it away (NFR-REL-02, D-3601). The check writes nothing, so
+   *  Undo of the rename still restores the title from before it (FR-LNK-03 AC-14). */
+  async holdForRename(title: string): Promise<boolean> {
+    if (this.blocked) return false;
+    this.begin();
+    const disk = await ipc.noteRead(this.path).catch(() => null);
+    if (disk && this.base && disk.version.hash !== this.base.hash && disk.text !== this.writing) {
+      await this.flushNow();
+    }
+    if (this.blocked) { this.end(); return false; }
+    this.hold();
+    // The job writes `title` and `modified`: with no other edit unsaved, leaving the note needn't wait for it.
+    const titled = (x: string) => setAttribute(parse(setAttribute(parse(x), 'title', title)), 'modified', '');
+    this.heldAt = disk && titled(disk.text) === titled(this.ed.text()) ? this.changes : null;
+    return true;
+  }
+
+  private begin() {
+    if (this.rename) return;
+    let end = () => {};
+    const ended = new Promise<void>((ok) => { end = ok; });
+    this.rename = { ended, end };
+  }
+
+  private end() {
+    this.heldAt = null;
+    this.rename?.end();
+    this.rename = null;
+  }
+
   /** A rename of this note starts: a write already on its way is stale, the next ones wait (ms4-jobs §9). */
   hold() {
+    this.begin();
     this.holding = true;
     this.generation++;
   }
 
   /** The rename finished: saving goes on. */
   release() {
+    this.end();
     if (!this.holding) return;
     this.holding = false;
     if (this.state === 'saving' || this.state === 'failed') this.schedule();
@@ -257,6 +314,7 @@ export class Saver {
 
   dispose() {
     this.disposed = true;
+    this.end();
     if (this.timer) clearTimeout(this.timer);
     if (this.retry) clearTimeout(this.retry);
   }

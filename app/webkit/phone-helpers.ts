@@ -597,7 +597,16 @@ function editFake(cfg: { nfd: string[]; recoveries: RecoveryDto[] }) {
     e.recovery[key(c.vault, c.path)] = JSON.parse(JSON.stringify(c));
     return null;
   };
-  h.android_recovery_get = (a: any) => Object.values(e.recovery).find((r: any) => String(r.path).normalize('NFC') === String(a?.path ?? '').normalize('NFC')) ?? null;
+  h.android_recovery_get = (a: any) => {
+    const path = String(a?.path ?? '').normalize('NFC');
+    const at = Object.values(e.recovery).find((r: any) => String(r.path).normalize('NFC') === path);
+    if (at) return at;
+    // android-sync §27.2 (D-3601): the copy of the note with `id`, kept before a rename took its file away, moves along.
+    const old: any = a?.id && Object.values(e.recovery).find((r: any) => r.id === a.id && x.vault?.files?.[r.path] === undefined);
+    if (!old) return null;
+    delete e.recovery[key(old.vault, old.path)];
+    return (e.recovery[key(old.vault, path)] = { ...old, path });
+  };
   h.android_recovery_drop = (a: any) => {
     for (const k of Object.keys(e.recovery)) if (String(e.recovery[k].path).normalize('NFC') === String(a?.path ?? '').normalize('NFC')) delete e.recovery[k];
     return null;

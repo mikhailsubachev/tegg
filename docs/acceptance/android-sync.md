@@ -36,7 +36,7 @@ Reference tables RA20…RA27 continue AND-3's RA14…RA19.
 **Out of scope.**
 - **Not in this version (plan §8):** sync while Tegg is closed (no scheduled work; the service of D-2812 lives only while a run that started in the app is going), built-in sync on the Mac (FR-SYN-21: the Mac keeps the Drive desktop client), Dropbox and iCloud API sync (FR-SYN-20, FR-SYN-22), peer-to-peer sync (a second adapter later), shared drives and "Shared with me" folders (AP-2209).
 - **Not in AND-4 (proposed):** pairing an existing local vault with Drive by uploading it (AP-2209), a Wi-Fi-only switch (AP-2229), opening Google Docs or other Drive-only items (AP-2210), selective sync of notes.
-- **Still not on the phone (D-2007, D-2006):** bulk jobs. A rename on the Mac reaches the phone as Drive's files; the phone rewrites no links.
+- **Still not on the phone (D-2007, D-2006):** bulk jobs, except renaming a note in a vault with built-in sync (D-3601, § "Renaming a note on the phone"). A rename on the Mac reaches the phone as Drive's files.
 - **Phone performance targets** (D-2010): AND-4 reports numbers and bounds defects only (AP-2227).
 
 **Risk tiers** (test-strategy §3).
@@ -511,7 +511,7 @@ On 0.11.1 a synced vault showed `117 files are online-only and not indexed. Make
   - **`touch` of 10 files** (mtime only): zero uploads; only those 10 are read, to hash them.
   - **Metadata-only changes on Drive** (`modifiedTime`, a description, `starred`, a new revision with the same `md5Checksum`) on 10 files: zero downloads.
   - **No echo:** files the run downloaded are never uploaded back after the watcher reports them, and files it uploaded are never downloaded back after the change list reports them.
-  - **No rewriting:** every local write of the engine is Drive's bytes (a download or a conflict copy) or a delete. The engine never changes a note's text, frontmatter, links or `modified`, and starts no job (D-2007).
+  - **No rewriting:** every local write of the engine is Drive's bytes (a download or a conflict copy) or a delete. The engine never changes a note's text, frontmatter, links or `modified`, and starts no job (D-2007). (A rename the owner makes on the phone is the app's job, not the engine's, D-3601.)
 
   *(L4s)* Test: `fr_syn_06_ac60_unchanged_files_never_uploaded_or_rewritten`
 - **AC-61** **A sync tour on the device (T1).** On the test APK with `DirRemote` and the `sync/` vault paired: open five notes, type in two, background and return, `Sync now`, turn the switches on and off, open Settings › Sync, cold start.
@@ -694,6 +694,52 @@ On 0.11.1 a synced vault showed `117 files are online-only and not indexed. Make
 
 ---
 
+## Renaming a note on the phone (D-3601, 2026-12-27)
+
+In a vault with built-in sync the phone renames notes as the Mac does. The rename engine is rename.md's (FR-FMT-08 AC-5…AC-10, FR-LNK-03 AC-7…AC-18); these criteria say where the phone offers it and what sync does with it. **Renamable vault** below: `sync_state` answers `route: builtIn` and `canRename: true`. Contract: `docs/contracts/android-sync.md` §27.
+
+### FR-EDT-01 The title on the phone (adds to android-edit.md AC-18)
+
+- **AC-21** **The title is a field in a renamable vault (D-3601).** On Výlet in a renamable vault:
+  - the Note tab's `h1` holds the `textbox` `Title` with the note's title and no description; there is exactly one `h1` in the accessibility tree; the field looks like the fixed title (same font size, weight and place, ± 1 px) and wraps;
+  - the other tabs show the title as the fixed `h1` text, without `Rename this note on the Mac.`; after a rename they show the new title;
+  - the title is fixed as in AC-18, with its description, when `route` is `shared`, when `canRename` is false, and before `sync_state` has answered; it is fixed without a field on a read-only note, a daily note, a note in `.trash/`, in the source view, and while the merge banner or the deleted alert shows.
+
+  *(L5p)* Test: `fr_edt_01_ac21_title_field_in_a_renamable_vault`
+
+### FR-FMT-08 Renaming on the phone (adds to android-edit.md AC-11)
+
+- **AC-12** **Commit renames, typing doesn't (D-3601, D-268; T1).** On Výlet in a renamable vault:
+  - typing in `Title` sends no `note_rename` and leaves the path as it is;
+  - Enter (`insertParagraph`, RA16), a tap in the body, a tap on another tab or a bottom-bar button, and system Back each send exactly one `note_rename` with the path, the new title and the title before the edit; afterwards the file is at the new name with `title:` set, the old path is gone, and a page that still shows the note has the route `note/<new path>`; Enter puts the caret at the start of the body;
+  - an unchanged title sends nothing; an emptied title comes back and sends nothing;
+  - text typed in the body right after the commit is saved at the new path, and no write names the old path after the rename;
+  - with such text not saved yet, leaving the note waits until the rename has ended and the text is saved; with nothing but the title unsaved it doesn't wait. An app sent to the background keeps the text as a recovery copy, which follows the note to its new path (android-edit.md FR-EDT-08 AC-17);
+  - when the file on disk has an edit the page hasn't shown yet, the commit shows the merge banner and renames nothing (NFR-REL-02).
+
+  *(L5p; LA on a synced vault)* Test: `fr_fmt_08_ac12_commit_renames_on_the_phone`
+
+### FR-LNK-03 Links follow a rename on the phone (adds to rename.md AC-7…AC-20)
+
+- **AC-27** **Only a renamable vault's core renames (D-3601, D-2007; T1).** With the Android shell's core options (`bulk_jobs: false`):
+  - without `allow_note_rename`, a note rename is refused with `Unsupported`, and nothing is written;
+  - with it, a note rename moves the file and rewrites every link to it as rename.md AC-7 and AC-13; `Undo` restores every file's bytes, `Redo` applies it again, and an interrupted rename, or an interrupted `Undo` or `Redo` of one, can be finished or undone; a vault closed while a rename still has notes to update leaves an interrupted rename;
+  - every other job is still refused with `Unsupported` and writes nothing, and no tidy job starts.
+
+  *(L4)* Test: `fr_lnk_03_ac27_only_note_renames_on_the_phone`
+- **AC-28** **The phone shows what a rename did (FR-UX-07 AC-9).** On the phone in a renamable vault:
+  - a rename that rewrites other notes shows the `status` `Updating links in {n} notes`, then `Updated links in {n} notes` with `Undo` for 5 s, inside the screen, above the bottom bar, not over the title; `Undo` is at least 44 px high and restores the old name and links; a rename that rewrites no other note shows nothing;
+  - links that could not be updated show `{n} notes not updated`, which opens the list with `Open`, `Retry` and `Retry all`; the list fits the screen at 360 × 800, Back closes it;
+  - a rename that a crash interrupted shows `Renaming "{old}" was interrupted: {done} of {total} links updated` with `Finish` and `Undo` when the vault opens, but not before `canRename` is true; a choice that is refused keeps it.
+
+  *(L5p)* Test: `fr_lnk_03_ac28_the_phone_shows_what_a_rename_did`
+- **AC-29** **A rename reaches Drive without loss (D-3601; T1).** With `DirRemote`, a vault in step, and a rename on the phone of a note that two others link to:
+  - after the next run Drive holds the note at its new name and both rewritten notes with the phone's bytes, and the old name is in Drive's trash; there is no conflict copy, and a second run transfers nothing;
+  - when Drive has another edit of a linking note before that run, the phone's version and Drive's are both kept, one as a conflict copy (RA25);
+  - when Drive has another edit of the renamed note itself, the renamed file keeps the phone's bytes and Drive's edit is kept too, at the old name.
+
+  *(L4s)* Test: `fr_lnk_03_ac29_a_rename_reaches_drive_without_loss`
+
 ## Owner checks (manual)
 
 These need the owner's phone, Mac, Google account and Cloud project. They are recorded in `qa/manual/and-4.md` and are not criteria (except FR-UX-01 AC-11). OC-4 (AND-1) comes first (AP-2200); the others run on the first APK release that holds AND-4. All use a test Drive folder with a copy of a generated vault, never the real vault (D-62).
@@ -733,12 +779,13 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 | AR-08 | AC-8, AC-9 (2) | D-2021, D-2032; D-2701, D-2706 (AP-2201, AP-2206) |
 | FR-SET-01 | AC-15, AC-16 (2) | D-2411; D-2723, D-2726, D-2728, D-2730 (AP-2223, AP-2226, AP-2228, AP-2230) |
 | FR-UX-07 | AC-19, AC-20 (2) | D-2725 (AP-2225), D-3592, D-3593 |
+| FR-EDT-01, FR-FMT-08, FR-LNK-03 | AC-21; AC-12; AC-27…AC-29 (5) | D-3601 (renaming a note on the phone) |
 | FR-UX-03, FR-UX-08, FR-UX-05, NFR-OTH-02 | AC-63; AC-32; AC-32; AC-30 (4) | D-2405 |
 | NFR-PERF-08 | AC-3 (1) | D-2010; D-2727 (AP-2227) |
 | FR-UX-01 | AC-11 [manual] (1) | D-2008 |
 | RA20…RA25 | (reference tables) | D-2711 (RA20), D-2724, D-2732 (RA21), D-2716…D-2718 (RA22), D-2726 (RA23), D-2725, D-2726 (RA24), D-2731 (RA25) |
 
-**54 new criteria, 53 automated, 1 [manual].** Four owner checks (manual) are not criteria.
+**54 new criteria, 53 automated, 1 [manual]; five more with D-3601.** Four owner checks (manual) are not criteria.
 
 **Changes that follow the approval:**
 - **README:** done; this file's row in `docs/acceptance/README.md`.

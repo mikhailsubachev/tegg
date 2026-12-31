@@ -87,7 +87,7 @@ AR-03 AC-9's two tests (`app/src-tauri/tests/ac_android_commands.rs`, `app/test/
 | Command | Arguments | Returns |
 | --- | --- | --- |
 | `android_recovery_put` | `{ copy: RecoveryDto }` | `()`. Writes `<files_dir>/recovery/<key>.json` (§11.2) with `write_local_file` (temp file and rename in that folder). Never touches the vault. Refuses with kind `NoVault` when no vault is open |
-| `android_recovery_get` | `{ path: string }` | `RecoveryDto \| null`: the copy for the open vault and that NFC path |
+| `android_recovery_get` | `{ path: string, id?: string }` | `RecoveryDto \| null`: the copy for the open vault and that NFC path; with `id`, also the copy of a note renamed since (android-sync §27.2, D-3601) |
 | `android_recovery_drop` | `{ path: string }` | `()`: removes that copy; a missing one is fine |
 | `android_ime` | `{ show: boolean }` | `()`. The plugin's `ime(show)` (§6.1): `InputMethodManager.showSoftInput(webView, 0)` / `hideSoftInputFromWindow` on the UI thread (CP-5) |
 

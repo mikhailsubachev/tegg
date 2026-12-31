@@ -41,6 +41,7 @@ export function systemBack(): boolean {
   // does so itself; this holds when the gesture still reaches the page).
   if (nativeState().keyboard && propertyField()) { hideKeyboard(); return true; }
   commitFocusedProperty();
+  commitFocusedTitle();
   return backFn ? backFn() : false;
 }
 
@@ -49,6 +50,12 @@ export function systemBack(): boolean {
 export function commitFocusedProperty(): void {
   const a = propertyField();
   if (a) flushSync(() => a.blur());
+}
+
+/** android-sync §27.3 (D-3601): the note's title commits on blur too, so Back renames the note before it leaves it. */
+function commitFocusedTitle(): void {
+  const a = typeof document === 'undefined' ? null : (document.activeElement as HTMLElement | null);
+  if (a?.matches('.phone-title-row .title-field')) flushSync(() => a.blur());
 }
 
 /** The focused property field, if any. */

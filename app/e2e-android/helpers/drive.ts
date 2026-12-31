@@ -137,6 +137,8 @@ export type SyncState = {
   files: number; notDownloaded: number; skipped: number; pending: number;
   account: string | null; folderPath: string | null; auto: boolean; allAttachments: boolean;
   conflicts: unknown[]; skippedItems: unknown[]; remoteOnly: { path: string; size: number }[];
+  /** §27.2 (D-3601). */
+  canRename: boolean;
 };
 /** `sync_state` through CDP; asserts the call succeeds. */
 export async function syncState(v: WebView): Promise<SyncState> {

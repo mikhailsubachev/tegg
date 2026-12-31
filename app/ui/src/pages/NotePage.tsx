@@ -66,6 +66,7 @@ import { rendered, syncTracker, trackCurrent, viewportTop } from '../outline/tra
 import { PageHeading } from '../phone/PageHeading';
 import { isPhone } from '../phone/layout';
 import { useStatusSlot } from '../phone/PageHeading';
+import { useSyncState } from '../phone/syncStore';
 import { dropRecovery, keepForRecovery, recoveryVault as vaultRoot, takeRecovery } from '../phone/recovery';
 import { MergeBanner } from '../phone/MergeBanner';
 import { hideKeyboard } from '../phone/native';
@@ -313,6 +314,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
   const placeFocus = useRef<() => void>(() => {});
   const createdAtOpen = useRef(!!created);
   const titleId = useId();
+  const sync = useSyncState();
   /** The editable title field (a draft's `Title` on the phone, the title on the desktop). */
   const titleEl = useRef<HTMLElement | null>(null);
   /** Slice AND-3 (CP-5): the draft's keyboard is asked for once per page. */
@@ -499,7 +501,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       }
       // Slice AND-3 (§11.2): edits the phone kept when it went to the background come back as the recovered banner.
       if (isPhone() && !v && mode === 'edit') {
-        const copy = await takeRecovery(path);
+        const copy = await takeRecovery(path, parse(n.text).frontmatter?.data?.id);
         if (copy && copy.text !== n.text) recovered.current = { text: copy.text, title: copy.title };
         else if (copy) void dropRecovery(path);
       }
@@ -1210,8 +1212,13 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     const p = live.current.path;
     if (live.current.daily || live.current.loaded?.mode !== 'edit' || p.startsWith('_templates/') || p.startsWith('.trash/')) return;
     const sv = saver.current;
-    sv?.hold(); // ms4-jobs §9: no write to the old path while the job moves the note
-    void renameNote(p, next, from, (r) => { if (!r?.renamed) sv?.release(); }).catch(() => sv?.release());
+    if (!sv) return;
+    void (async () => {
+      // ms4-jobs §9: no write to the old path while the job moves the note; an edit made elsewhere shows its merge banner
+      // instead of a rename (D-3601).
+      if (!await sv.holdForRename(next)) return;
+      await renameNote(p, next, from, (r) => { if (!r?.renamed) sv.release(); }).catch(() => sv.release());
+    })();
   };
 
   // ------------------------------------------------------------------ rename (4C, ms4-jobs §9, §10)
@@ -1232,7 +1239,9 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     if (m.from !== here && m.to !== here) return;
     void (async () => {
       const n = await ipc.noteRead(m.to).catch(() => null);
-      if (!n) return;
+      if (!n) { saver.current?.release(); return; }
+      // Edits kept while the app was in the background during the rename follow the note (D-3601); its next write drops them.
+      if (isPhone()) await takeRecovery(m.to, parse(n.text).frontmatter?.data?.id);
       const ed = edRef.current;
       const s = saver.current;
       if (ed && s) {
@@ -1716,7 +1725,10 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     // element either way, so the editor stays mounted when the first write brings the tabs.
     const tab = noteTabs.tab;
     const name = daily ? daily.date : (title.trim() || meta.title);
-    const fixedDesc = editable && !daily ? t('phone.title.fixed') : undefined;
+    // android-sync §27.3 (D-3601): in a vault whose notes can be renamed here, the Note tab's title is a field.
+    const canRename = sync?.route === 'builtIn' && sync.canRename;
+    const titleEditable = canRename && editable && !daily && !showSource && !merge && !deleted && !moving && !path.startsWith('_templates/');
+    const fixedDesc = editable && !daily && !canRename ? t('phone.title.fixed') : undefined;
     const panel = (k: NoteTab) => (tabsOn
       ? { role: 'tabpanel', id: `note-panel-${k}`, 'aria-labelledby': `note-tab-${k}`, hidden: tab !== k, inert: tab !== k ? true : undefined, 'data-note-panel': k }
       : { 'data-note-panel': k });
@@ -1724,7 +1736,17 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       <div className="phone-title-row" data-title-line={k === 'note' ? undefined : ''}>
         {k !== 'note' && <Icon name={typeIconName(chipKey, chipType?.icon)} size={18} typeColor={colorName(chipType?.color)} />}
         <h1 ref={k === tab ? heading : undefined} tabIndex={-1} className="note-title" id={k === 'note' && editable ? titleId : undefined} aria-description={fixedDesc}>
-          <span data-user-content>{name}</span>
+          {k === 'note' && titleEditable ? (
+            <TitleField
+              elRef={(el) => { titleEl.current = el; }}
+              value={title}
+              label={t('editor.title')}
+              enterHint
+              onChange={onTitle}
+              onLeave={onTitleBlur}
+              onDown={() => { onTitleBlur(); pane.current?.caretToStart(); }}
+            />
+          ) : <span data-user-content>{name}</span>}
         </h1>
         {k !== 'note' && saveStatus}
       </div>
