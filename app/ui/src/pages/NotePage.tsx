@@ -1280,7 +1280,6 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       const s = saver.current;
       if (ed && s) {
         const dirty = ed.dirty() || s.pending;
-        s.moved(m.to, n.version);
         if (dirty) {
           const toTitle = noteMeta(m.to, n.text).title;
           const stemOf = (x: string) => x.split('/').pop()!.replace(/\.md$/i, '');
@@ -1288,11 +1287,18 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
             { op: 'set-title', title: toTitle, now: localIso(Date.now()) },
             { op: 'retarget-links', fromPath: m.from, fromStem: stemOf(m.from), fromTitle: savedTitle.current, toPath: m.to, toStem: stemOf(m.to), toTitle, paths: [m.from] },
           ];
-          const r = transform(m.to, ed.text(), ops);
-          ed.reload(r.kind === 'bytes' ? r.text : ed.text());
+          const moved = () => { const r = transform(m.to, ed.text(), ops); return r.kind === 'bytes' ? r.text : ed.text(); };
+          const body = (x: string) => x.slice(headOf(x).length);
+          // A changed body (the note links to itself) replaces the text: not under a word still being composed, which the
+          // keyboard would commit a second time (FR-EDT-01 AC-19). No write runs meanwhile either (the rename's hold).
+          while (ed.view.composing && !ed.view.isDestroyed && body(moved()) !== body(ed.text())) await new Promise((r) => setTimeout(r, 50));
+          if (ed.view.isDestroyed) { s.moved(m.to, n.version); return; }
+          s.moved(m.to, n.version);
+          ed.reload(moved());
           ed.markSaved(n.text);
           s.changed();
         } else {
+          s.moved(m.to, n.version);
           ed.reload(n.text);
         }
         syncHead(); // a type move changed the frontmatter the panel and the chip read (4E-1)
