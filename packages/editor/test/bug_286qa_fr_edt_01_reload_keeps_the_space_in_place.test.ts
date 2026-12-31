@@ -33,8 +33,8 @@ for (const [i, c] of LISTS.entries()) {
     const saved = await ed.save();
     if (saved) ed.markSaved(saved);
     ed.reload(HEAD + c.to);
-    assert.deepEqual(lines(ed).map((x) => x.trimEnd()), ['jedna', 'dva', 'volat mámě', 'čtyři'], `${c.what}: no word is changed`);
-    assert.equal(before(ed).trimEnd(), 'volat mámě', `${c.what}: the caret stays after its word`);
+    assert.deepEqual(lines(ed), ['jedna', 'dva', 'volat mámě ', 'čtyři'], `${c.what}: no word is changed`);
+    assert.equal(before(ed), 'volat mámě ', `${c.what}: the caret stays after its word and space`);
     assert.equal(await ed.save(), null, `${c.what}: nothing to save without an edit`);
   });
 }

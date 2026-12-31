@@ -689,7 +689,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     // leaving it a write.
     if (s && isDraft() && titleRef.current.trim() !== '') s.forceFirst = true;
     // A rename may wait for the word being composed (below, `onMoved`), and this flush waits for the rename: the word ends
-    // here, so that the page isn't left without it (FR-EDT-08 AC-7, D-3601). A sync run's flush lets the user type on.
+    // here, so that the page isn't left without it (FR-EDT-08 AC-7, D-3601). `Save now` and a sync run's flush let the user type on.
     const v = edRef.current?.view;
     if (!o?.typing && s?.renaming && v?.composing) v.dom.blur();
     // D-421: leaving the page saves every file it edits (FR-EMB-03 AC-7).
@@ -741,7 +741,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
       if ((s.state as string) === 'failed' || s.isBlocked() || s.pending) keep();
     },
     edit: (a) => {
-      if (a === 'saveNow') { void flush(); return; }
+      if (a === 'saveNow') { void flush({ typing: true }); return; }
       pane.current?.run(a);
     },
     pending: () => !!saver.current?.pending || !!live.current.merge || live.current.deleted || embeds.pending(),
@@ -1998,7 +1998,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
                     types={types}
                     labelBody={t('editor.body')}
                     onReady={onEditor}
-                    onSaveNow={() => void flush()}
+                    onSaveNow={() => void flush({ typing: true })}
                     flush={flush}
                     daily={daily?.date ?? null}
                     describedBy={titleId}
@@ -2223,7 +2223,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
               types={types}
               labelBody={t('editor.body')}
               onReady={onEditor}
-              onSaveNow={() => void flush()}
+              onSaveNow={() => void flush({ typing: true })}
               flush={flush}
               daily={daily?.date ?? null}
               describedBy={titleId}
