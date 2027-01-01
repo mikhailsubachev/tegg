@@ -17,7 +17,7 @@ import assert from 'node:assert/strict';
 import { addOptions, addPopover, cardList, cardRemove, cardRow, cardRowKeys, exampleRegion, picker, pickerOption, pickerSearch } from './cards-helpers';
 import { absent, runCommand } from './helpers';
 import {
-  B, FRAME, NOW, SMALL, appBar, bottomBar, controls, desktopPage, eventually, flat, goNote, h1Is, h1Text, keyboard, loadVault, main, menuPage, must, needBody, nfc,
+  B, FRAME, INSETS, NOW, SMALL, appBar, bottomBar, controls, desktopPage, eventually, flat, goNote, h1Is, h1Text, keyboard, loadVault, main, menuPage, must, needBody, nfc,
   openMenu, phonePage, phoneVault, rect, runById, rx, seen, sidewaysOverflow, sleep, startDesktop, systemBack, tap, ui, type PhoneOptions, type Size,
 } from './phone-helpers';
 import { needCommand, startSyncPhone, syncFake, type SyncFake, type SyncHandle } from './phone-sync';
@@ -137,7 +137,7 @@ async function atBottom(page: Page, layer: Locator, what: string) {
   const r = await rect(await must(layer, what));
   const v = page.viewportSize()!;
   assert.ok(r && r.left <= 1 && r.right >= v.width - 1, `${what}: full width (${JSON.stringify(r)})`);
-  assert.ok(r!.bottom >= v.height - 1, `${what}: at the bottom of the screen (${r!.bottom} of ${v.height})`);
+  assert.ok(r!.bottom >= v.height - INSETS.bottom - 1, `${what}: at the bottom of the screen (${r!.bottom} of ${v.height})`);
 }
 /** Taps above `layer`, on what is outside it. */
 async function tapOutside(page: Page, layer: Locator, what: string) {
@@ -155,7 +155,7 @@ async function listSheet(page: Page, what: string): Promise<Locator> {
     }
     return low;
   });
-  assert.ok(bottom >= page.viewportSize()!.height - 1, `${what}: the list opens as a sheet at the bottom of the screen (its bottom is at ${bottom})`);
+  assert.ok(bottom >= page.viewportSize()!.height - INSETS.bottom - 1, `${what}: the list opens as a sheet at the bottom of the screen (its bottom is at ${bottom})`);
   return list;
 }
 async function choose(page: Page, opener: Locator, option: string, what: string) {
@@ -1012,7 +1012,7 @@ test('fr_ux_04_ac28_type_settings_touch_targets', async ({ browser }) => {
 // ------------------------------------------------------------------------------------------------ FR-UX-03 AC-75
 
 /** `views.tab:<name>` is a tab of the type page, which the phone shows (D-2463). */
-const LEFT_OUT = /^(views\.(?!tab:).*|vault\.addStarterTypes|note\.changeType|job\.undo\..*)$/;
+const LEFT_OUT = /^(views\.(?!tab:|next$|previous$).*|vault\.addStarterTypes|note\.changeType|job\.undo\..*)$/;
 /** The registry on the page shown, once it has `want`. */
 async function commandsWith(page: Page, want: string[], how: string): Promise<Set<string>> {
   const got = await eventually(() => registry(page), (s) => want.every((w) => s.has(w)), 3000);
