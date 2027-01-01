@@ -92,7 +92,8 @@ export const RA9_GRAPH_ROUTES = ['graph/Pages/Plán čtvrtletí.md'];
 /** RA9's "Not offered" routes (and CP-9's two). Slice AND-5a (android-graph §18): `graph` and `graph/<path>` are offered. Slice AND-3 (docs/contracts/android-edit.md §13.1, §20): `new/<type>` is
  *  offered now (AC-Test-Change, approved by the owner with the contract, D-2541). */
 export const NOT_OFFERED = [
-  'home', 'trash', 'type-settings/book', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar',
+  // AC-Test-Change: D-3615: `type-settings/<type>` is offered (android-types.md FR-TYP-01 AC-51).
+  'home', 'trash', 'help/shortcuts', 'settings/shortcuts', 'settings/menu-bar',
   'settings/trash-history', 'settings/previews', 'settings/backups', 'broken-links', 'duplicate-titles',
   // Slice AND-6 (§7) had `graph` (no path) here; slice VG offers it, the vault graph (D-3351, D-3379).
 ];

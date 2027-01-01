@@ -429,7 +429,8 @@ test('fr_qry_07_ac57_only_the_sort_changes_on_the_phone', async ({ page, browser
       else await tap(p, main(p).locator('[role="tab"][data-view-tab=""]'), 'All Books');
       assert.equal(await lineIs(p, line), line, `${how}: the sort line (the one control that replaces the sort button) shows the phone sort`);
       const gone: [string, Locator][] = [
-        ['Type settings', main(p).getByRole('button', { name: 'Type settings' })], ['New Book', main(p).getByRole('button', { name: /^New Book/ })],
+        // AC-Test-Change: D-3615: `Type settings` is shown.
+        ['New Book', main(p).getByRole('button', { name: /^New Book/ })],
         ['Add view', main(p).locator('button[data-command="views.new"]')], ['View actions', p.getByRole('button', { name: 'View actions' }).or(main(p).locator('[data-command="views.menu"]'))],
         ['Filter Books…', main(p).getByRole('searchbox', { name: 'Filter Books…' })], ['Filter by tag', main(p).getByRole('button', { name: 'Filter by tag' })],
         ['the desktop sort button', main(p).locator('button[data-command="sort.open"]')], ['Columns', main(p).locator('[data-command="view.columns"]')],

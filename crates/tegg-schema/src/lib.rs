@@ -1241,6 +1241,13 @@ pub enum TypeOp {
     SetAttributeIcon { key: String, icon: Option<String> },
 }
 
+impl TypeOp {
+    /// android-types §2 (D-3615): whether the change can touch notes, so that it needs a vault whose notes are all here.
+    pub fn needs_every_note(&self) -> bool {
+        false
+    }
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct AttrChange {
     pub name: Option<String>,

@@ -36,7 +36,8 @@ const RA2_EXCLUDED = [
   'hotkeys', 'hotkeys_retry', 'shell_settings', 'shell_settings_set',
   'import_pick_source', 'import_scan', 'import_cancel', 'import_where', 'import_check_target', 'import_plan', 'import_start', 'import_status', 'import_discard', 'import_transform_result',
   'vault_pick_dir', 'media_pick', 'vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit',
-  'note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'review_switch_start', 'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo', 'type_create', 'type_patch', 'type_delete',
+  // AC-Test-Change: D-3615: the seven type commands are the phone's now (android-types.md AR-03 AC-22).
+  'note_rename', 'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'tidy_now', 'inbox_bulk', 'starter_add', 'backup_restore', 'job_undo', 'job_redo',
   'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore',
   // Slice AND-5a (docs/contracts/android-graph.md §18; AC-Test-Change, approved by the owner): 
   // graph_neighbourhood and graph_presets_get are Android's now.
@@ -49,13 +50,12 @@ const HIDDEN = [
   'editor.insertQuery', 'mindmap.layoutRight', 'mindmap.layoutSpider', 'preview.*', 'link.edit', 'link.remove', 'outline.*', 'panel.*', 'related.toggleLinked', 'graph.*',
   'sidebar.pinned.moveUp', 'sidebar.pinned.moveDown', 'tags.new', 'tag.*', 'queries.new', 'query.edit', 'query.rename', 'query.trash',
   'query.saveAs', 'query.columns', 'views.new', 'views.menu', 'views.remove', 'views.edit', 'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*',
-  'typePage.*', 'type.*', 'task.*', 'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews',
+  // AC-Test-Change: D-3615: `type.*`, `typeSettings.*` and `card.edit` leave the list (docs/contracts/android-types.md §3).
+  'typePage.*', 'task.*', 'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews',
   'note.changeType', 'note.editProperties', 'media.add', 'trash.*', 'goto.trash', 'goto.brokenLinks',
   'goto.duplicateTitles', 'goto.settings/shortcuts', 'goto.settings/menu-bar', 'goto.settings/trash-history', 'goto.settings/previews', 'settings.backups', 'job.*',
-  'capture.*', 'import.open', 'inbox.*', 'duplicates.merge', 'vault.open', 'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink', 'typeSettings.*',
+  'capture.*', 'import.open', 'inbox.*', 'duplicates.merge', 'vault.open', 'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink',
   'panel.editRecurrence', 'settings.font', 'settings.fontSize', 'settings.accentColor', 'settings.changeShortcut',
-  // D-2480: slice OC's card.edit (AC-Test-Change, approved by the owner).
-  'card.edit',
 ];
 // Slice AND-3 (docs/contracts/android-edit.md §13.2, §20): the seven ids AND-3 shows leave the list, and these are the
 // exceptions inside hidden prefixes, with their `:` forms (AC-Test-Change, approved by the owner with the contract, D-2541).
@@ -214,8 +214,9 @@ test('ar_03_ac13_phone_offers_no_excluded_action', async ({ browser }) => {
     const cmds = [...new Set((await controls(page)).filter((c) => !c.inert && c.command).map((c) => c.command!))];
     assert.deepEqual(cmds.filter(hiddenCommand), [], `${how}: no control carries a PHONE_HIDDEN_COMMANDS command`);
     assert.deepEqual(cmds.filter((c) => NOT_OFFERED_COMMANDS.includes(c)), [], `${how}: no control leads to a not-offered route`);
+    // AC-Test-Change: D-3615: links to type-settings/ may exist.
     const hrefs = await page.locator('a[href]').evaluateAll((as) => as.map((a) => a.getAttribute('href') ?? ''));
-    assert.deepEqual(hrefs.filter((h) => /#\/?(trash|home|graph|help\/shortcuts|settings\/(shortcuts|menu-bar|trash-history|previews|backups)|new\/|type-settings\/)/.test(h)), [], `${how}: no link to a not-offered route`);
+    assert.deepEqual(hrefs.filter((h) => /#\/?(trash|home|graph|help\/shortcuts|settings\/(shortcuts|menu-bar|trash-history|previews|backups)|new\/)/.test(h)), [], `${how}: no link to a not-offered route`);
     assert.equal(await page.getByText('This isn’t available yet.').count(), 0, `${how}: error.unsupported is never shown`);
   });
   // a not-offered route lands as an unknown route does

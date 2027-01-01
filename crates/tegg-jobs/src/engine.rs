@@ -316,6 +316,11 @@ impl Jobs {
         self.inner.renames_on.store(true, Ordering::SeqCst);
     }
 
+    /// docs/contracts/android-types.md §1 (D-3615): on an engine with bulk jobs off, the type jobs (value removal, review
+    /// switch, type delete, folder save of one type), their Undo and Redo work as on the desktop. Every other op stays
+    /// refused. Stub for the red tests: it allows nothing yet.
+    pub fn allow_type_jobs(&self) {}
+
     /// D-819: a handle for the core's tidy scheduler; it never keeps the engine alive.
     pub fn handle(&self) -> JobsRef {
         JobsRef(Arc::downgrade(&self.inner))

@@ -60,8 +60,9 @@ test('fr_nav_04_ac13_drawer_entries', async ({ page, browser }) => {
   assert.equal(countIn(await CMD(page, 'queries.go').innerText()), 9, 'Queries shows 9');
   const pinned = (await d.locator('.sidebar-pinned [data-pinned-row]').allInnerTexts()).map(flat);
   assert.deepEqual(pinned, ['Mapa výletu', 'Rozečtené'], 'Pinned: Mapa výletu, Rozečtené');
-  for (const cmd of ['goto.conflicts', 'object.new', 'goto.search', 'goto.trash', 'type.new']) assert.equal(await CMD(page, cmd).count(), 0, `no ${cmd} on the Menu page`);
-  for (const name of ['New object', 'Search', 'Trash', 'New type']) assert.equal(await d.getByRole('button', { name, exact: true }).or(d.getByRole('link', { name, exact: true })).count(), 0, `no "${name}"`);
+  for (const cmd of ['goto.conflicts', 'object.new', 'goto.search', 'goto.trash']) assert.equal(await CMD(page, cmd).count(), 0, `no ${cmd} on the Menu page`);
+  assert.equal(await CMD(page, 'type.new').count(), 1, 'New type is on the Menu page'); // AC-Test-Change: D-3615
+  for (const name of ['New object', 'Search', 'Trash']) assert.equal(await d.getByRole('button', { name, exact: true }).or(d.getByRole('link', { name, exact: true })).count(), 0, `no "${name}"`);
   assert.equal(await barButton(page, 'Menu').getAttribute('aria-current'), 'page', 'the current route\'s entry is the bottom bar\'s Menu: aria-current="page"');
   assert.equal(order[order.length - 1], 'app.logoMenu', 'the version button is at the bottom, the last row');
 

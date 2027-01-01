@@ -38,11 +38,12 @@ const HIDDEN_AFTER = [
   'editor.insertQuery', 'mindmap.layoutRight', 'mindmap.layoutSpider', 'preview.*', 'link.edit', 'link.remove', 'outline.*', 'panel.*', 'related.toggleLinked', 'graph.*',
   'sidebar.pinned.moveUp', 'sidebar.pinned.moveDown', 'tags.new', 'tag.*', 'queries.new', 'query.edit', 'query.rename', 'query.trash',
   'query.saveAs', 'query.columns', 'views.new', 'views.menu', 'views.remove', 'views.edit', 'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*',
-  'typePage.*', 'type.*', 'task.*', 'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews',
+  // AC-Test-Change: D-3615: `type.*`, `typeSettings.*` and `card.edit` leave the list (docs/contracts/android-types.md §3).
+  'typePage.*', 'task.*', 'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews',
   'note.changeType', 'note.editProperties', 'media.add', 'trash.*', 'goto.trash', 'goto.brokenLinks',
   'goto.duplicateTitles', 'goto.settings/shortcuts', 'goto.settings/menu-bar', 'goto.settings/trash-history', 'goto.settings/previews', 'settings.backups', 'job.*',
-  'capture.*', 'import.open', 'inbox.*', 'duplicates.merge', 'vault.open', 'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink', 'typeSettings.*',
-  'panel.editRecurrence', 'settings.font', 'settings.fontSize', 'settings.accentColor', 'settings.changeShortcut', 'card.edit', 'mindmap.toggleFold', 'mindmap.addChild',
+  'capture.*', 'import.open', 'inbox.*', 'duplicates.merge', 'vault.open', 'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink',
+  'panel.editRecurrence', 'settings.font', 'settings.fontSize', 'settings.accentColor', 'settings.changeShortcut', 'mindmap.toggleFold', 'mindmap.addChild',
 ];
 const UNHIDDEN = ['note.markReviewed', 'note.markUnreviewed', 'daily.markReviewed', 'daily.markUnreviewed', 'object.trash', 'sidebar.pin', 'sidebar.unpin'];
 /** §13.2's exceptions inside hidden prefixes: kept by `phoneCommands`. */
@@ -103,7 +104,8 @@ test('ar_03_ac15_platform_layer_after_and3', async () => {
   const excluded = (a!.ANDROID_EXCLUDED ?? []) as string[];
   assert.ok(!excluded.includes('trash_restore'), 'ANDROID_EXCLUDED loses trash_restore (RA2 group O, AP-2079)');
   // D-3601 (android-sync §27.2): note_rename is the phone's now, in vaults with built-in sync (AC-Test-Change, approved by the owner).
-  for (const c of ['trash_delete', 'trash_empty', 'type_patch', 'tag_rename', 'inbox_bulk']) assert.ok(excluded.includes(c), `${c} stays excluded`);
+  // AC-Test-Change: D-3615: type_patch is the phone's now.
+  for (const c of ['trash_delete', 'trash_empty', 'tag_rename', 'inbox_bulk']) assert.ok(excluded.includes(c), `${c} stays excluded`);
   for (const c of ONLY) assert.ok(!excluded.includes(c), `${c} is not refused on Android`);
   assert.ok(existsSync(COMMANDS_JSON), `${COMMANDS_JSON} exists (the Rust AR-03 AC-9 test writes it)`);
   const lists = JSON.parse(readFileSync(COMMANDS_JSON, 'utf8')) as { DESKTOP: string[]; ANDROID: string[]; ANDROID_ONLY: string[] };
