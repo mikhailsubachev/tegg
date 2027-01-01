@@ -5,6 +5,7 @@
 
 mod adapter;
 mod clock;
+mod closed;
 mod engine;
 mod overlay;
 mod remote;
@@ -14,6 +15,7 @@ mod state;
 mod transport;
 
 pub use adapter::DriveSync;
+pub use closed::closed_vault_pending;
 pub use clock::{Clock, SystemClock};
 pub use engine::{
     ConflictKind, Crash, Engine, EngineOptions, FetchError, HeldChoice, HookPoint, Hooks, Keep, Progress, RemoteOnly, RunMode, RunOutcome, RunReport, SkippedItem,

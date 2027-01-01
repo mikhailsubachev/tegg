@@ -504,6 +504,13 @@ pub struct RecentVault {
     pub exists: bool,
 }
 
+/// D-3609: a path taken off the recent-vaults list, as spelled there, and its place before the removal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedAt {
+    pub path: PathBuf,
+    pub index: usize,
+}
+
 impl Vault {
     /// FR-VLT-01 AC-2, FR-VLT-02 AC-1: `<parent>/<sanitized name>/` with `.tegg/vault.yml` and one type
     /// definition per system type (D-89, D-90). A starter vault adds the given files (FR-VLT-02 AC-7, D-238;
@@ -616,6 +623,16 @@ impl Vault {
             }
         }
         Ok(())
+    }
+
+    /// D-3609 (ms3-shell §12.6): takes `paths` off the recent-vaults list.
+    pub fn unlist(_dirs: &AppDirs, _paths: &[PathBuf]) -> io::Result<Vec<ListedAt>> {
+        Err(io::Error::other("not implemented"))
+    }
+
+    /// D-3609 (ms3-shell §12.6): puts unlisted paths back at their places.
+    pub fn relist(_dirs: &AppDirs, _entries: &[ListedAt]) -> io::Result<()> {
+        Err(io::Error::other("not implemented"))
     }
 
     pub fn read(&self, path: &str) -> Result<(Vec<u8>, FileVersion), VaultError> {
