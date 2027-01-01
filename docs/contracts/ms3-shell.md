@@ -449,6 +449,25 @@ export function createHistory(): {
 - Vault colour: `vaultColor(path)` in `shell/vaultColor.ts` = `VAULT_COLORS[fnv1a32(nfc(path)) % VAULT_COLORS.length]`, with `VAULT_COLORS` the type colour names of `theme/tokens.ts` (`blue`, `green`, …); the dot uses `var(--type-<name>)`, so it follows the theme.
 - Both menus: Arrow keys move, Enter/Space choose, Esc or a click outside closes and returns focus to the opener.
 
+### 12.6 Removing vaults from the list (D-3609; FR-VLT-01 AC-36…AC-42)
+
+```rust
+// tegg-vault
+pub struct ListedAt { pub path: PathBuf, pub index: usize }              // as spelled in the list, its place before the removal
+impl Vault {
+    /// Takes `paths` (compared after NFC) off the recent-vaults list, and the last opened vault when it names one of them.
+    pub fn unlist(dirs: &AppDirs, paths: &[PathBuf]) -> io::Result<Vec<ListedAt>>;   // what was listed, by index
+    /// Puts them back at their places; one that is listed meanwhile is left where it is.
+    pub fn relist(dirs: &AppDirs, entries: &[ListedAt]) -> io::Result<()>;
+}
+```
+
+- IPC on both platforms: `vault_recent_remove { paths: string[] } -> RecentPlaceDto[]` with `RecentPlaceDto = { path: string, index: number }`, and `vault_recent_restore { entries: RecentPlaceDto[] } -> null`. `vault_recent_remove` refuses the whole call with `Open` when a path is the open vault, and with `Synced` when it is a vault in Tegg's own storage (android-sync §28). Neither touches a vault folder.
+- The × is a `button` `Remove <name> from the list` beside its `menuitemradio`, both in a `role="none"` row (a control can't be nested in a menu item); it isn't in the arrow keys' order, and ⌫/⌦ on the radio does the same. The row's `Undo` line is a `role="status"` after the last vault, before the separator.
+- `data-command`: `vault.remove` (×), `vault.undoRemove` (`Undo`), `vault.removeMissing` (the item, and the palette's `Remove vaults not found`, `needsVault: true`).
+- Catalog: `vault.remove` = `Remove {name} from the list`; `vault.removed` = `Removed “{name}” from the list`; `vault.removedCount` = `Removed {count} vault(s) from the list`; `vault.undoRemove` = `Undo`; `vault.removeMissing` = `Remove {count} vaults not found`; `cmd.removeMissingVaults` = `Remove vaults not found`. The ×'s tooltip is `vault.removeTip` = `Remove from list`.
+- Fake core (L5): `vault_recent_remove` and `vault_recent_restore` change `recent` with these rules; neither counts as a vault write.
+
 ### 12.4 Tests
 
 - L1: `app/test/history.ac.test.ts` (history semantics), `app/test/logo.ac.test.ts` (assets).

@@ -392,6 +392,13 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - shows `Knihovna` with its path and no mark.
 
   *(L5p)* Test: `fr_vlt_01_ac35_synced_vault_in_the_switcher`
+- **AC-43** **Removing a synced vault that isn't open (D-3609, D-2728; T1).** With `Knihovna` open and the synced vault `sync` in the list, its × in the menu `Vaults` (and on the chooser) asks `Remove “sync” from this phone? The vault stays on Google Drive.`; nothing is removed before `Remove`, and `Cancel` changes nothing.
+  - `Remove` sends one `sync_remove_vault` with its path and no `vault_recent_remove`; the row goes, `Knihovna` stays open, and no `Undo` shows, also none of an earlier removal.
+  - With changes that aren't on Google Drive it is refused with `<n> changes aren't on Google Drive yet. Sync first.`, and when they can't be counted with `Tegg can't check this vault's changes. Nothing was removed.`; the row stays.
+  - `Remove <n> vaults not found` never contains a synced vault, and `vault_recent_remove` refuses one.
+
+  *(L5p)* Test: `fr_vlt_01_ac43_remove_a_synced_vault_that_is_not_open`
+- **AC-44** **What the removal deletes (D-3609, D-2794, D-2796; T1).** `closed_vault_pending` counts, for a synced vault nobody has open, its changed, new and deleted files and its conflicts, as `Engine::pending` and `Engine::conflicts` do for the open one, and returns an error when the files can't be listed; counting changes no file, doesn't put the vault on the recent list or make it the last opened, and sends Drive nothing. A first run that hasn't finished is an error too. *(L4s)* Test: `fr_vlt_01_ac44_pending_of_a_closed_vault`
 
 ### FR-VLT-03 Attachments on demand (adds to AC-1…AC-5)
 
@@ -765,7 +772,7 @@ These need the owner's phone, Mac, Google account and Cloud project. They are re
 | --- | --- | --- |
 | FR-SYN-20 | AC-1…AC-18 (18) | D-2001, D-2005, plan §3.4, §5; D-2700, D-2705, D-2706, D-2710, D-2711, D-2714, D-2716…D-2724, D-2730 (AP-2200, AP-2205, AP-2206, AP-2210, AP-2211, AP-2214, AP-2216…AP-2224, AP-2230) |
 | FR-SYN-21 | AC-1, AC-2 (2) | D-2003, D-2004; D-2708 (AP-2208) |
-| FR-VLT-01 | AC-30…AC-35 (6) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209); D-2821, D-2824; D-2910 |
+| FR-VLT-01 | AC-30…AC-35, AC-43, AC-44 (8) | D-2015, D-2016, D-2035; D-2708, D-2709 (AP-2208, AP-2209); D-2821, D-2824; D-2910; D-3609 |
 | FR-VLT-03, FR-ATT-01 | AC-6, AC-7; AC-18 (3) | plan §3.4; D-2711…D-2713 (AP-2211…AP-2213) |
 | FR-VLT-03 | AC-8…AC-10 (3) | D-2818…D-2820 (0.11.1 feedback) |
 | FR-SYN-02 | AC-18, AC-19 (2) | plan §5 |

@@ -811,6 +811,38 @@
       "h": 1260,
       "page": "page-tables",
       "title": "Android · editing tables (dark)"
+    },
+    "VaultRemove.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 1680,
+      "h": 1150,
+      "page": "page-vault-list",
+      "title": "Remove vaults from the list · Mac (proposal)"
+    },
+    "VaultRemoveDark.dc.html": {
+      "x": 2000,
+      "y": 0,
+      "w": 1680,
+      "h": 1150,
+      "page": "page-vault-list",
+      "title": "Remove vaults from the list · Mac (dark)"
+    },
+    "MobileVaultRemove.dc.html": {
+      "x": 0,
+      "y": 1270,
+      "w": 1920,
+      "h": 1310,
+      "page": "page-vault-list",
+      "title": "Remove vaults from the list · Android (proposal)"
+    },
+    "MobileVaultRemoveDark.dc.html": {
+      "x": 2000,
+      "y": 1270,
+      "w": 1920,
+      "h": 1310,
+      "page": "page-vault-list",
+      "title": "Remove vaults from the list · Android (dark)"
     }
   },
   "createdOnFiles": {
@@ -916,7 +948,11 @@
     "Tables.dc.html",
     "TablesDark.dc.html",
     "MobileTables.dc.html",
-    "MobileTablesDark.dc.html"
+    "MobileTablesDark.dc.html",
+    "VaultRemove.dc.html",
+    "VaultRemoveDark.dc.html",
+    "MobileVaultRemove.dc.html",
+    "MobileVaultRemoveDark.dc.html"
   ],
   "pages": [
     {
@@ -1006,6 +1042,10 @@
     {
       "id": "page-tables",
       "name": "Tables"
+    },
+    {
+      "id": "page-vault-list",
+      "name": "Vault list"
     }
   ],
   "title": "Tegg – Edit note page"
