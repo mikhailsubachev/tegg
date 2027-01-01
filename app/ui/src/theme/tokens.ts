@@ -24,6 +24,26 @@ const TYPE_DARK: Record<string, [string, string]> = {
   teal: ['#4CC9B0', '#17332E'],
   yellow: ['#E8C45A', '#352B10'],
 };
+const TYPE_CREAM: Record<string, [string, string]> = {
+  gray: ['#58534B', '#EBE4D5'],
+  blue: ['#1B54BC', '#E3E8EE'],
+  green: ['#1D6434', '#DFEBD6'],
+  orange: ['#8C3F04', '#F9E3C8'],
+  purple: ['#6238AC', '#EAE0EE'],
+  red: ['#A8231B', '#F8E2D8'],
+  teal: ['#0A6455', '#DDEBDD'],
+  yellow: ['#6C4F00', '#F7E8B8'],
+};
+const TYPE_ANTHRACITE: Record<string, [string, string]> = {
+  gray: ['#C0C2C8', '#3D4045'],
+  blue: ['#9DBDFF', '#303D57'],
+  green: ['#8EDBA7', '#2A4332'],
+  orange: ['#F6B273', '#4B3724'],
+  purple: ['#CBB0FA', '#3F3454'],
+  red: ['#FFA29D', '#4A2F30'],
+  teal: ['#5FD3BB', '#274540'],
+  yellow: ['#EBCB6C', '#463D21'],
+};
 
 function typeTokens(t: Record<string, [string, string]>): Tokens {
   const out: Tokens = {};
@@ -118,5 +138,87 @@ export const dark: Tokens = {
   ...typeTokens(TYPE_DARK),
 };
 
-export const themes = { light, dark } as const;
+/** D-3611 (board `Themes`): a light theme on warm paper. */
+export const cream: Tokens = {
+  bg: '#FBF6EA',
+  side: '#F3ECDB',
+  panel: '#F8F2E4',
+  pop: '#FFFBF2',
+  row: '#F5EEDF',
+  hover: '#EBE2CE',
+  border: '#E0D6C0',
+  text: '#2A2520',
+  muted: '#61584B',
+  faint: '#A3977F',
+  link: '#1B54BC',
+  accent: '#0A6455',
+  danger: '#A8231B',
+  focus: '#7A7469',
+  'accent-bg': '#DDEBDD',
+  sel: '#CFDDF2',
+  'embed-border': '#D3C7AD',
+  'border-strong': '#D3C7AD',
+  'group-strip': '#EEE5D2',
+  'embed-bg': '#F8F1E1',
+  'danger-bg': '#F8E2D8',
+  'link-bg': '#E3E8EE',
+  'link-bg-h': '#D2DDEB',
+  'chip-div': '#B9C7DC',
+  unrev: '#865200',
+  'unrev-ring': '#E5B65A',
+  'unrev-bg': '#FBEBCB',
+  btn: '#2A2520',
+  'btn-fg': '#FFFBF2',
+  canvas: '#F9F4E7',
+  dot: '#DED4BF',
+  hl: '#1B54BC',
+  'sel-hl': '#FFE08F',
+  ...typeTokens(TYPE_CREAM),
+};
+
+/** D-3611 (board `Themes`): a dark theme on soft grey. */
+export const anthracite: Tokens = {
+  bg: '#2C2E32',
+  side: '#26282B',
+  panel: '#292B2F',
+  pop: '#36393E',
+  row: '#33363A',
+  hover: '#3B3E43',
+  border: '#43464C',
+  text: '#ECEDEF',
+  muted: '#B6B9BF',
+  faint: '#7E8188',
+  link: '#9DBDFF',
+  accent: '#5FD3BB',
+  danger: '#FFA29D',
+  focus: '#9A9DA3',
+  'accent-bg': '#274540',
+  sel: '#3A5688',
+  'embed-border': '#50545B',
+  'border-strong': '#50545B',
+  'group-strip': '#3A3D42',
+  'embed-bg': '#303236',
+  'danger-bg': '#4A2F30',
+  'link-bg': '#303D57',
+  'link-bg-h': '#3B4B6A',
+  'chip-div': '#4C5F83',
+  unrev: '#F3BC5E',
+  'unrev-ring': '#8A6A2C',
+  'unrev-bg': '#443821',
+  btn: '#ECEDEF',
+  'btn-fg': '#26282B',
+  canvas: '#282A2D',
+  dot: '#3A3D42',
+  hl: '#9DBDFF',
+  'sel-hl': '#66532A',
+  ...typeTokens(TYPE_ANTHRACITE),
+};
+
+export const themes = { light, cream, anthracite, dark } as const;
 export type ThemeName = keyof typeof themes;
+
+/** D-3611: the dots of the theme lists, stronger than the themes' own backgrounds so that they tell apart at 16 px. */
+export const SWATCHES: Record<ThemeName, string> = { light: '#FFFFFF', cream: '#F0DDB0', anthracite: '#50545C', dark: '#111113' };
+
+/** D-3611: what the system (scroll bars, native controls, Android's bar icons) takes a theme for. */
+export const schemeOf = (name: ThemeName): 'light' | 'dark' => (name === 'dark' || name === 'anthracite' ? 'dark' : 'light');

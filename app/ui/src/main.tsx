@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
-import { applyTheme, type ThemeChoice } from './theme/apply';
+import { applyTheme, readTheme } from './theme/apply';
 import './styles.css';
 import './phone/phone.css';
 import { currentLayout } from './phone/layout';
@@ -11,8 +11,8 @@ document.documentElement.setAttribute('data-layout', currentLayout());
 
 // No flash of the wrong theme (FR-UX-05 AC-6): the stored theme, set by the shell before the page runs, is applied
 // before the first render.
-const stored = (window as { __TEGG_UI_STATE__?: { theme?: string } | null }).__TEGG_UI_STATE__?.theme;
-applyTheme((stored === 'light' || stored === 'dark' ? stored : 'system') as ThemeChoice);
+const stored = readTheme((window as { __TEGG_UI_STATE__?: { theme?: string; themeLight?: string; themeDark?: string } | null }).__TEGG_UI_STATE__);
+applyTheme(stored.choice, stored.pair);
 
 // Shortcuts pressed before the app's key handler is registered (right after a load) are kept and replayed by it, so a
 // quick ⌘K isn't lost (FR-UX-03).

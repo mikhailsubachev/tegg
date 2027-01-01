@@ -5,7 +5,7 @@ import { t } from '../i18n/catalog';
 import { DELAY_MAX, DELAY_MIN, DELAY_STEP } from '../preview/state';
 import { getPrefs, subscribe, updatePrefs } from '../preview/store';
 import type { PreviewMode } from '../preview/types';
-import type { ThemeChoice } from '../shell/commands';
+import { DARK_THEMES, LIGHT_THEMES, THEME_CHOICES, type ThemeChoice, type ThemePair } from '../theme/apply';
 import { Disabled } from '../shell/Disabled';
 import { Placeholder } from '../shell/Placeholder';
 import { ROUTES, routeDef } from '../shell/registry';
@@ -26,13 +26,42 @@ const SECTIONS: [string, string][] = [
   ['settings/trash-history', 'settings.trashHistory'],
   ['settings/previews', 'settings.previews'],
 ];
-const CHOICES: [ThemeChoice, string][] = [['system', 'settings.theme.system'], ['light', 'settings.theme.light'], ['dark', 'settings.theme.dark']];
 
-export function SettingsPage({ id, theme, heading, onSection, onTheme, vault, types, refresh, dateTime, onDateTime, onStarter, onOpenFolder, commandTitle, outlineRail = true, onOutlineRail, phone = false }: {
-  /** Slice AND-2 (android-phone §9.10, D-2411): no section list; Appearance has Theme only. */
+/** A choice of themes as a segmented control; `command` is the prefix of its commands. */
+function ThemeRadios<T extends ThemeChoice>({ id, label, choices, value, command, describedBy, onChoose }: {
+  id: string; label: string; choices: readonly T[]; value: T; command: string; describedBy?: string; onChoose: (c: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-labelledby={id} aria-label={label} aria-describedby={describedBy} className="segmented">
+      {choices.map((c) => (
+        <button tabIndex={0}
+          key={c}
+          type="button"
+          role="radio"
+          aria-checked={value === c}
+          aria-label={t(`settings.theme.${c}`)}
+          data-command={`${command}.${c}`}
+          className={value === c ? 'on' : ''}
+          onClick={(e) => { e.currentTarget.focus(); onChoose(c); }}
+          onKeyDown={(e) => {
+            if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onChoose(c); }
+          }}
+        >
+          {t(`settings.theme.${c}`)}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+export function SettingsPage({ id, theme, pair, onPair, heading, onSection, onTheme, vault, types, refresh, dateTime, onDateTime, onStarter, onOpenFolder, commandTitle, outlineRail = true, onOutlineRail, phone = false }: {
+  /** Slice AND-2 (android-phone §9.10, D-2411): no section list; Appearance has the theme choices only. */
   phone?: boolean;
   id: string;
   theme: ThemeChoice;
+  /** D-3611: the themes System switches between. */
+  pair: ThemePair;
+  onPair: (p: Partial<ThemePair>) => void;
   /** Slice OL (FR-SET-02 AC-10, D-1601): `Show outline rail` (machine-local). */
   outlineRail?: boolean;
   onOutlineRail?: (on: boolean) => void;
@@ -71,25 +100,13 @@ export function SettingsPage({ id, theme, heading, onSection, onTheme, vault, ty
         {id === 'settings/appearance' ? (
           <div className="settings-body">
             <SettingsRow label={t('settings.theme')} labelId="theme-label">
-              <div role="radiogroup" aria-labelledby="theme-label" aria-label={t('settings.theme')} className="segmented">
-                {CHOICES.map(([c, key]) => (
-                  <button tabIndex={0}
-                    key={c}
-                    type="button"
-                    role="radio"
-                    aria-checked={theme === c}
-                    aria-label={t(key)}
-                    data-command={`theme.${c}`}
-                    className={theme === c ? 'on' : ''}
-                    onClick={(e) => { e.currentTarget.focus(); onTheme(c); }}
-                    onKeyDown={(e) => {
-                      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); onTheme(c); }
-                    }}
-                  >
-                    {t(key)}
-                  </button>
-                ))}
-              </div>
+              <ThemeRadios id="theme-label" label={t('settings.theme')} choices={THEME_CHOICES} value={theme} command="theme" onChoose={onTheme} />
+            </SettingsRow>
+            <SettingsRow label={t('settings.theme.whenLight')} labelId="theme-light-label">
+              <ThemeRadios id="theme-light-label" label={t('settings.theme.whenLight')} choices={LIGHT_THEMES} value={pair.light} command="theme.whenLight" describedBy="theme-pair-note" onChoose={(light) => onPair({ light })} />
+            </SettingsRow>
+            <SettingsRow label={t('settings.theme.whenDark')} labelId="theme-dark-label" note={t('settings.theme.pairNote')} noteId="theme-pair-note">
+              <ThemeRadios id="theme-dark-label" label={t('settings.theme.whenDark')} choices={DARK_THEMES} value={pair.dark} command="theme.whenDark" describedBy="theme-pair-note" onChoose={(dark) => onPair({ dark })} />
             </SettingsRow>
             {!phone && <SettingsRow label={t('settings.appearance.outlineRail')} labelId="outline-rail-label" note={t('settings.appearance.outlineRailNote')}>
               <button type="button" tabIndex={0} role="switch" aria-checked={outlineRail} aria-label={t('settings.appearance.outlineRail')} aria-labelledby="outline-rail-label"

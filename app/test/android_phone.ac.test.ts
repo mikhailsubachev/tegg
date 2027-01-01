@@ -135,6 +135,7 @@ const FRAME_TABLE = [
   'goto.settings', 'goto.settings/appearance', 'goto.settings/date-time', 'goto.settings/vault', 'goto.settings/storage', 'daily.today', 'daily.previous', 'daily.next',
   'daily.pickDate', 'tasks.go', 'tags.go', 'queries.go', 'goto.type:<key>', 'vault.switch', 'vault.recent.1', 'vault.recent.2', 'vault.recent.3', 'vault.recent.4',
   'vault.recent.5', 'vault.recent.6', 'vault.recent.7', 'vault.recent.8', 'vault.recent.9', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system',
+  'app.themeMenu', 'theme.cream', 'theme.anthracite', 'theme.whenLight.light', 'theme.whenLight.cream', 'theme.whenDark.anthracite', 'theme.whenDark.dark', // D-3611
   'theme.light', 'theme.dark', 'mindmap.showMap', 'mindmap.showList', 'mindmap.zoomIn', 'mindmap.zoomOut', 'mindmap.fit', 'mindmap.fullScreen',
   'mindmap.closeFullScreen', 'android.openSettings',
   // Slice AND-5a (docs/contracts/android-graph.md §11.2, §18) added the bottom bar's Graph; slice AND-6 removes it

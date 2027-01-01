@@ -11,6 +11,7 @@ import {
 import { axeContrast, colourLeaks } from './read-helpers';
 import { E as ED, caretIn, openEditor, slashMenu } from './editor-helpers';
 import { inboxVault, startCapture, startMain } from './capture-helpers';
+import { startSettings } from './settings-helpers';
 
 type Shown = 'light' | 'cream' | 'anthracite' | 'dark';
 type Pair = Pick<UiStateDto, 'themeLight' | 'themeDark'>;
@@ -499,4 +500,16 @@ test('fr_ux_01_ac15_footer_works_with_the_keyboard_and_the_version_keeps_its_men
   await page.keyboard.press('Tab');
   await page.keyboard.press('Enter');
   await mustBeOn(page, 'Settings: Vault', '⏎ on Vault settings');
+});
+
+// FR-UX-02 AC-22 with the five themes: the control wraps in its column instead of running past it.
+test('fr_ux_02_ac22_the_five_themes_fit_their_column', async ({ page }) => {
+  for (const width of [1440, 1024, 910, 800]) {
+    const p = await page.context().newPage();
+    await startSettings(p, 'settings/appearance', { width, height: 700 });
+    await p.getByRole('radiogroup', { name: 'Theme' }).waitFor();
+    const out = await p.evaluate(() => [...document.querySelectorAll('main [role="radiogroup"] [role="radio"]')].filter((r) => r.getBoundingClientRect().right > r.closest('.settings-control')!.getBoundingClientRect().right + 0.5).map((r) => r.textContent));
+    assert.deepEqual(out, [], `${width} px: every theme lies inside the control column`);
+    await p.close();
+  }
 });

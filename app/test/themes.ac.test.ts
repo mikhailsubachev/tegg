@@ -109,3 +109,9 @@ test('fr_ux_05_ac47_scheme_of_each_theme', async () => {
   assert.equal(typeof schemeOf, 'function', 'theme/tokens.ts exports schemeOf');
   assert.deepEqual(['light', 'cream', 'anthracite', 'dark'].map((n) => schemeOf(n)), ['light', 'light', 'dark', 'dark']);
 });
+
+// A guard for "every value of Light and of Dark is the same as before".
+test('fr_ux_05_ac44_light_and_dark_keep_every_value', async () => {
+  assert.deepEqual({ ...(await tokensOf('light')) }, LIGHT_BEFORE, 'Light');
+  assert.deepEqual({ ...(await tokensOf('dark')) }, DARK_BEFORE, 'Dark');
+});

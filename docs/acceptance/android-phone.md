@@ -113,7 +113,7 @@ Top to bottom:
 3. **`Pinned` section** (D-1429, D-1430), read-only (FR-HOM-02 AC-32).
 4. **`Types` section:** the desktop's Types list (FR-UX-02 AC-4 as changed by D-516), with counts and the same collation; no `New type`.
 5. **Entries:** `Tags`, `Queries` (count), `Settings`.
-6. **Bottom, always in view:** the version button `Tegg: About and Settings` (FR-UX-01 AC-8).
+6. **Bottom, always in view:** the version button `Tegg: About and Settings` (FR-UX-01 AC-8), and on its line `Theme` and `Vault settings` (D-3611, FR-UX-01 AC-16).
 
 Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (trash management is out, plan §8), pin, unpin, reorder and drag targets. Width: min(320, viewport width − 56) px, plus the left inset in front of it (a side cutout or bar in landscape, D-2468), from the left edge, over a scrim.
 
@@ -216,7 +216,7 @@ Proposals for the contract:
   - `Pinned` with `Mapa výletu`, `Rozečtené`;
   - `Types`, exactly the list the desktop sidebar shows for the same vault and locale (`cs` and `en`), compared in the same test;
   - `Tags`, `Queries` with `9`, `Settings`;
-  - the version button at the bottom.
+  - the version button at the bottom, with `Theme` and `Vault settings` on its line (D-3611).
 
   There is no `Conflicts` entry (no conflicts), no `New object`, `Search`, `Trash` or `New type`. With the `conflicts/` fixture, `Conflicts` shows after `Tasks` with its count. The entry of the current route has `aria-current="page"`. *(L5p)* Test: `fr_nav_04_ac13_drawer_entries`
 - **AC-14** *(retired by [android-menu.md](android-menu.md) FR-NAV-04 AC-16; D-3120…D-3131)* **How the drawer opens and closes.** `Menu` opens it from the left, width min(320, viewport − 56) px, over a scrim, and moves the focus to its first entry. While it is open, the rest of the page is `inert` and Tab cycles inside it.

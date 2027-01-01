@@ -1970,8 +1970,8 @@ fn ui_state_set(app: AppHandle, app_state: State<AppState>, state: UiStateDto) -
     let bytes = serde_json::to_vec_pretty(&state).map_err(|e| err("Io", e))?;
     tegg_vault::write_local_file(&app_state.dirs.root.join(UI_STATE_FILE), &bytes).map_err(|e| err("Io", e))?;
     // ms5-capture §4 (FR-CAP-01 AC-14): the pre-warmed capture windows re-apply the theme and the date format; they get
-    // these two choices only, never the rest of the state.
-    let ui = serde_json::json!({ "theme": state.theme, "dateTime": state.date_time });
+    // these choices only, never the rest of the state.
+    let ui = serde_json::json!({ "theme": state.theme, "themeLight": state.theme_light, "themeDark": state.theme_dark, "dateTime": state.date_time });
     for w in [shell5b::CAPTURE, shell5b::SAVED] {
         let _ = app.emit_to(w, "ui:state", ui.clone());
     }
@@ -1994,7 +1994,7 @@ fn region_locale() -> Option<String> {
 /// test environment the start route and the time zone (`TZ`).
 pub(crate) fn init_script(dirs: &AppDirs) -> String {
     let mut ui = load_ui_state(dirs);
-    if let Some(theme) = test_var("TEGG_THEME").filter(|t| ["system", "light", "dark"].contains(&t.as_str())) {
+    if let Some(theme) = test_var("TEGG_THEME").filter(|t| ["system", "light", "cream", "anthracite", "dark"].contains(&t.as_str())) {
         ui.theme = theme;
     }
     let route = test_var("TEGG_ROUTE");

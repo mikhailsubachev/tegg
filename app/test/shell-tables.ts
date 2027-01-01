@@ -208,7 +208,8 @@ export const RESERVED = ['⌘Q', '⌘H', '⌥⌘H', '⌘M', '⌘Tab', '⌘Space'
 /** FR-UX-03 AC-3: the non-navigation commands every vault has. */
 export const STATIC_COMMANDS = [
   'Open vault…', 'Create new vault…', 'Open folder as vault…', 'About Tegg', 'Open recent vault 1', 'Open recent vault 2', 'Open recent vault 3', 'Open recent vault 4', 'Open recent vault 5', 'Open recent vault 6', 'Open recent vault 7', 'Open recent vault 8', 'Open recent vault 9', 'New object…' /* D-1431 */, 'Toggle sidebar', 'Toggle right panel',
-  'Toggle focus mode', 'Theme: System', 'Theme: Light', 'Theme: Dark', 'Import…' /* slice I2: import.open (R154, D-1531) */,
+  'Toggle focus mode', 'Theme: System', 'Theme: Light', 'Theme: Dark', 'Theme: Cream', 'Theme: Anthracite',
+  'System theme when light: Light', 'System theme when light: Cream', 'System theme when dark: Anthracite', 'System theme when dark: Dark' /* D-3611 */, 'Import…' /* slice I2: import.open (R154, D-1531) */,
 ];
 /** Slice I2 (import-capacities.md R154; v1-import-window §4.2): the command `import.open`, section `file`, no shortcut, also
  *  listed with no vault open (D-137 gains it, D-1531). */

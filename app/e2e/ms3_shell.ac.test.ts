@@ -393,6 +393,7 @@ test('fr_set_02_ac4_theme_stored_per_machine', { timeout: 180_000 }, async () =>
     d = await session(testEnv(support, log, { TEGG_VAULT: vault, TEGG_ROUTE: 'settings/appearance' }));
     assert.ok(await shown(d, 'Dark', MARK_TIMEOUT), 'settings after relaunch');
     assert.equal(String(await (await byLabel(d, 'Dark')).getAttribute('value')), '1', 'Dark selected after relaunch');
+    assert.equal(String(await (await byLabel(d, 'System')).getAttribute('value')), '0', 'and System, in the same group, is not (D-3611: `When dark` has a Dark too)');
   } finally {
     await end(d);
   }

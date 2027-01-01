@@ -45,7 +45,8 @@ import { ROUTES, SHORTCUTS, routeDef } from './shell/registry';
 import { parseRoute, routeString, type Route, sameRoute } from './shell/routes';
 import { createdMarker, settleCreated } from './shell/created';
 import { typeEntries } from './shell/types';
-import { applyTheme } from './theme/apply';
+import { applyTheme, readTheme } from './theme/apply';
+import { schemeOf } from './theme/tokens';
 import { BrokenLinksPage } from './links/BrokenLinksPage';
 import { CreateLinkOffer } from './links/CreateLinkOffer';
 import { openUrl } from './links/external';
@@ -407,7 +408,8 @@ export function App() {
 
   // ------------------------------------------------------------------ theme and machine-local UI state (D-128)
   uiRef.current = ui;
-  useLayoutEffect(() => applyTheme(ui.theme as ThemeChoice), [ui.theme]);
+  const theme = readTheme(ui);
+  useLayoutEffect(() => applyTheme(theme.choice, theme.pair), [theme.choice, theme.pair.light, theme.pair.dark]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if ((window as { __TEGG_UI_STATE__?: unknown }).__TEGG_UI_STATE__) {
       uiLoaded.current = true;
@@ -1271,6 +1273,7 @@ export function App() {
     openFolder: () => { if (isAndroid()) { setDialog(null); void flushNote().then(() => setChooser({ form: false })); return; } void ipc.vaultPickDir().then((p) => { if (p) openVaultPath(p); }, () => {}); },
     about: () => { void ipc.appAbout().catch(() => {}); },
     setTheme: (c: ThemeChoice) => updateUi((u) => ({ ...u, theme: c })),
+    setThemePair: (p) => updateUi((u) => ({ ...u, ...(p.light ? { themeLight: p.light } : {}), ...(p.dark ? { themeDark: p.dark } : {}) })),
     // Slice P (R106): each does nothing without a reference or a chip at the caret (FR-UX-03 AC-19).
     showPreview: () => { setTimeout(() => showPreviewAction()?.(), 0); }, // after the palette gave the focus back (D-139)
     setPreviewMode: (m) => { if (getPreviewPrefs().mode !== m) updatePrefs((d) => ({ ...d, mode: m })); },
@@ -1432,8 +1435,8 @@ export function App() {
     if (!phone) return;
     setSystemDark(nativeState().systemDark);
     const offNative = onNative((n) => setSystemDark(n.systemDark));
-    const offTheme = onResolved((name) => { void syncWindow(name === 'dark'); });
-    void syncWindow(resolveTheme(ui.theme as ThemeChoice) === 'dark');
+    const offTheme = onResolved((name) => { void syncWindow(schemeOf(name) === 'dark'); });
+    void syncWindow(schemeOf(resolveTheme(theme.choice, theme.pair)) === 'dark');
     return () => { offNative(); offTheme(); };
   }, [phone]); // eslint-disable-line react-hooks/exhaustive-deps
   const listRef = useRef(list);
@@ -2048,7 +2051,7 @@ export function App() {
     body = <PhoneVaultSettings heading={heading} vault={vault} types={types}
       switcher={<VaultSwitcher label={t('phone.settings.switchVault')} vault={vault} onOpenPath={openVaultPath} onOpenFolder={actions.openFolder} onCreate={() => actions.openChooser(true)} onSettings={() => { void go({ id: 'settings/vault' }); }} />} />;
   } else if (route?.id.startsWith('settings/') && def) {
-    body = <SettingsPage id={route.id} theme={ui.theme as ThemeChoice} heading={heading} onSection={(id) => go({ id })} onTheme={actions.setTheme}
+    body = <SettingsPage id={route.id} theme={theme.choice} pair={theme.pair} onPair={actions.setThemePair} heading={heading} onSection={(id) => go({ id })} onTheme={actions.setTheme}
       outlineRail={ui.outlineRail !== false} onOutlineRail={(on) => updateUi((u) => ({ ...u, outlineRail: on }))}
       vault={vault} types={types} refresh={refresh} dateTime={ui.dateTime} onDateTime={(dt) => updateUi((u) => ({ ...u, dateTime: dt }))}
       onStarter={() => actions.addStarterTypes?.()} onOpenFolder={actions.openFolder} phone={phone}
@@ -2096,6 +2099,8 @@ export function App() {
           <h1 ref={heading} tabIndex={-1} className="sr-only">{t('phone.menu')}</h1>
           <Sidebar
             variant="page"
+            theme={theme}
+            onTheme={actions.setTheme}
             route={route}
             types={typeEntries(types, counts).filter((e) => e.key !== 'task')}
             onGo={(r) => { void go(r); }}
@@ -2217,6 +2222,8 @@ export function App() {
       <div className="frame">
         {showSidebar && (
           <Sidebar
+            theme={theme}
+            onTheme={actions.setTheme}
             route={route ?? { id: 'inbox' }}
             types={typeEntries(types, counts).filter((e) => e.key !== 'task') /* D-516: the Tasks entry covers it */}
             // A click on the entry of the page shown moves the focus to its heading, as a navigation would (FR-UX-03 AC-11).

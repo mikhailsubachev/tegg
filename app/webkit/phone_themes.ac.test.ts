@@ -143,6 +143,14 @@ test('fr_set_02_ac14_phone_system_follows_androids_night_mode_with_the_pair', as
   }
 });
 
+// A guard for a UI state of an older version on the phone.
+test('fr_set_02_ac14_phone_a_ui_state_without_the_pair_gives_light_and_dark', async ({ page }) => {
+  await startPhone(page, { route: 'menu', uiState: state('system'), colorScheme: 'light' });
+  await themeIs(page, 'light', 'by day');
+  await systemDark(page, true);
+  await themeIs(page, 'dark', 'at night');
+});
+
 // ------------------------------------------------------------------------------------------------ FR-UX-01 AC-16
 
 async function startMenu(page: Page, uiState: UiStateDto): Promise<PhoneHandle> {

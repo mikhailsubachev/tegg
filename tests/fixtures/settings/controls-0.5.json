@@ -1,5 +1,5 @@
 {
- "$comment": "app-shell.md FR-UX-02 AC-24: every control of every settings/* route in DOM order, recorded from the 0.5.x UI (before slice OC) by app/webkit/settings-helpers.ts settingsControls on the inbox vault at its clock, region cs, 1,440 x 900. Section links (navigation) excluded. Slice SM-3 (standard-markdown-writing §6) adds settings/vault's `Convert…`.",
+ "$comment": "app-shell.md FR-UX-02 AC-24: every control of every settings/* route in DOM order, recorded from the 0.5.x UI (before slice OC) by app/webkit/settings-helpers.ts settingsControls on the inbox vault at its clock, region cs, 1,440 x 900. Section links (navigation) excluded. Slice SM-3 (standard-markdown-writing §6) adds settings/vault's `Convert…`. D-3611 adds settings/appearance's Cream and Anthracite and the radios of `When light` and `When dark`.",
  "routes": {
   "settings/appearance": [
    {
@@ -18,9 +18,51 @@
    },
    {
     "role": "radio",
+    "name": "Cream",
+    "description": "",
+    "value": "false",
+    "disabled": false
+   },
+   {
+    "role": "radio",
+    "name": "Anthracite",
+    "description": "",
+    "value": "false",
+    "disabled": false
+   },
+   {
+    "role": "radio",
     "name": "Dark",
     "description": "",
     "value": "false",
+    "disabled": false
+   },
+   {
+    "role": "radio",
+    "name": "Light",
+    "description": "",
+    "value": "true",
+    "disabled": false
+   },
+   {
+    "role": "radio",
+    "name": "Cream",
+    "description": "",
+    "value": "false",
+    "disabled": false
+   },
+   {
+    "role": "radio",
+    "name": "Anthracite",
+    "description": "",
+    "value": "false",
+    "disabled": false
+   },
+   {
+    "role": "radio",
+    "name": "Dark",
+    "description": "",
+    "value": "true",
     "disabled": false
    },
    {

@@ -249,7 +249,7 @@ test('fr_nav_04_ac16_menu_is_a_page', async ({ browser }) => {
   await scrollPage(p, { to: 100_000 });
   await sleep(150);
   const last = await menuPage(p).evaluate((n) => { const es = [...n.querySelectorAll('button, a, [role="button"], [role="link"]')].filter((e) => e.getClientRects().length > 0); const e = es[es.length - 1]; return { what: e.getAttribute('data-command') ?? e.closest('[data-command]')?.getAttribute('data-command') ?? null, bottom: e.getBoundingClientRect().bottom }; });
-  assert.equal(last.what, 'app.logoMenu', 'the version button is the last row');
+  assert.equal(last.what, 'goto.settings/vault', 'the version\'s row is the last one, `Vault settings` at its end (D-3611)');
   const nav = await rect(bottomBar(p));
   assert.ok(nav && last.bottom <= nav.top + 0.5, `the last row is fully above the bottom bar (${last.bottom}, ${nav?.top})`);
   const entries: [string, Locator, string][] = [

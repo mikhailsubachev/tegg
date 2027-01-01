@@ -68,7 +68,7 @@ test('fr_set_02_ac15_anthracite_from_the_footer_survives_a_relaunch', { timeout:
     assert.ok(await waitMark(log, 'route-ready:inbox'), 'the Inbox is shown');
     assert.equal(isSide(await sidebarColour(d)), false, 'setup: the window opens in Light');
     await (await need(d, 'Theme', 5000)).click();
-    await (await needMenuItem(d, 'Anthracite', 5000)).click(); // l6-name: the theme D-3611 adds
+    await (await needMenuItem(d, 'Anthracite', 5000)).click();
     const stored = await waitFile(state, (t) => !!t && JSON.parse(t).theme === 'anthracite', 3000);
     assert.equal(JSON.parse(stored ?? '{}').theme, 'anthracite', 'stored under the Application Support root');
     const now = await sidebarColour(d);
