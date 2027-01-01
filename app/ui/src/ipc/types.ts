@@ -333,9 +333,14 @@ dir: string, };
 export type QueriesUiDto = { sort?: string, };
 export type UiStateDto = { version: number, 
 /**
- * `system`, `light` or `dark`.
+ * `system`, `light`, `cream`, `anthracite` or `dark` (D-3611).
  */
-theme: string, sidebarOpen: boolean, rightPanel: RightPanelDto, 
+theme: string, 
+/**
+ * D-3611: the themes `system` switches between, `light` | `cream` and `dark` | `anthracite`; missing reads as
+ * `light` and `dark`.
+ */
+themeLight?: string, themeDark?: string, sidebarOpen: boolean, rightPanel: RightPanelDto, 
 /**
  * Attribute strip expanded (FR-TYP-08 AC-5, D-147); a missing field reads as `true`.
  */

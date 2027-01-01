@@ -113,7 +113,7 @@ Top to bottom:
 3. **`Pinned` section** (D-1429, D-1430), read-only (FR-HOM-02 AC-32).
 4. **`Types` section:** the desktop's Types list (FR-UX-02 AC-4 as changed by D-516), with counts and the same collation; no `New type`.
 5. **Entries:** `Tags`, `Queries` (count), `Settings`.
-6. **Bottom, always in view:** the version button `Tegg: About and Settings` (FR-UX-01 AC-8).
+6. **Bottom, always in view:** the version button `Tegg: About and Settings` (FR-UX-01 AC-8), and on its line `Theme` and `Vault settings` (D-3611, FR-UX-01 AC-16).
 
 Not in the drawer: `New object`, `Search` (both in the bottom bar), `Trash` (trash management is out, plan §8), pin, unpin, reorder and drag targets. Width: min(320, viewport width − 56) px, plus the left inset in front of it (a side cutout or bar in landscape, D-2468), from the left edge, over a scrim.
 
@@ -216,7 +216,7 @@ Proposals for the contract:
   - `Pinned` with `Mapa výletu`, `Rozečtené`;
   - `Types`, exactly the list the desktop sidebar shows for the same vault and locale (`cs` and `en`), compared in the same test;
   - `Tags`, `Queries` with `9`, `Settings`;
-  - the version button at the bottom.
+  - the version button at the bottom, with `Theme` and `Vault settings` on its line (D-3611).
 
   There is no `Conflicts` entry (no conflicts), no `New object`, `Search`, `Trash` or `New type`. With the `conflicts/` fixture, `Conflicts` shows after `Tasks` with its count. The entry of the current route has `aria-current="page"`. *(L5p)* Test: `fr_nav_04_ac13_drawer_entries`
 - **AC-14** *(retired by [android-menu.md](android-menu.md) FR-NAV-04 AC-16; D-3120…D-3131)* **How the drawer opens and closes.** `Menu` opens it from the left, width min(320, viewport − 56) px, over a scrim, and moves the focus to its first entry. While it is open, the rest of the page is `inert` and Tab cycles inside it.
@@ -276,7 +276,7 @@ Proposals for the contract:
 
 ### FR-UX-01 The phone's look (adds to AC-1…AC-7)
 
-- **AC-8** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The version label in the drawer (FR-UX-01 AC-7 keeps holding).** The drawer's bottom row is the button `Tegg: About and Settings` with the build's label (`dev` on the test APK) as its only visible text. Activating it opens the menu with `Settings…` only (no `About Tegg`, AR-03 AC-11), which opens `settings`. *(L5p; LA through FR-UX-01 AC-7)* Test: `fr_ux_01_ac8_version_label_in_the_drawer`
+- **AC-8** *(changed by [android-menu.md](android-menu.md); D-3120…D-3131)* **The version label in the drawer (FR-UX-01 AC-7 keeps holding).** The drawer's bottom row starts with the button `Tegg: About and Settings` with the build's label (`dev` on the test APK) as its only visible text *(D-3611: `Theme` and `Vault settings` follow it on the same row, [themes.md](themes.md) FR-UX-01 AC-16)*. Activating it opens the menu with `Settings…` only (no `About Tegg`, AR-03 AC-11), which opens `settings`. *(L5p; LA through FR-UX-01 AC-7)* Test: `fr_ux_01_ac8_version_label_in_the_drawer`
 - **AC-9** [manual] **Design review on the owner's phone.** The owner compares every route of RA9, the drawer, the properties sheet and a full-screen map with the boards `Mobile` (N1…N9) and the `Mobile2` screens the owner accepts, in light and dark, with gesture and three-button navigation. Each deviation is recorded in `qa/manual/and-2.md` as an issue or as accepted. *(manual)*
 
 ### FR-VLT-01 The vault switcher on the phone (adds to AC-18…AC-28)
@@ -531,7 +531,7 @@ Proposals for the contract:
 ### FR-SET-02 The theme on the phone (adds to AC-1…AC-10)
 
 - **AC-11** **Follows the system by default (plan §3.5).**
-  - Settings › Appearance has `Theme` with System, Light and Dark; System is selected on a fresh install.
+  - Settings › Appearance has `Theme` with System, Light, Cream, Anthracite and Dark *(changed by [themes.md](themes.md), D-3611)*; System is selected on a fresh install.
   - On the device, `cmd uimode night yes` turns the page dark within 1 s: the computed `--bg` equals the dark token's value. `night no` turns it light.
   - With Light chosen, `night yes` leaves it light, and the choice survives a cold start (stored in private storage).
 

@@ -149,6 +149,8 @@ export function rank(query: string, list: Command[]): Command[];   // folded (ca
 
 ### 3.5 Themes (FR-UX-05, FR-SET-02)
 
+*(D-3611: two more themes, `cream` and `anthracite`, and the pair that `system` uses: [themes.md](themes.md).)*
+
 - `theme/tokens.ts` is the only module with colour literals (plus the logo asset, FR-UX-05 AC-2). It exports `light` and `dark` with the same keys: `bg`, `side`, `panel`, `pop`, `row`, `hover`, `border`, `text`, `muted`, `faint`, `link`, `accent`, `danger`, `focus`, and per type colour `type-<color>` and `type-<color>-bg`. They are applied as CSS custom properties `--<key>` on `:root`.
 - The resolved theme is `document.documentElement.dataset.theme` (`light` | `dark`). With `system`, it follows `prefers-color-scheme` live.
 - **No flash** (FR-UX-05 AC-6): the shell injects the stored theme into the page before the first paint (an initialization script set from `ui_state` by the Rust side), so the UI doesn't wait for an IPC round trip.

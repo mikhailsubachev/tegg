@@ -15,6 +15,7 @@ export const PHONE_FRAME_COMMANDS: readonly string[] = [
   'tasks.go', 'tags.go', 'queries.go', 'goto.type:<key>', 'vault.switch', 'vault.recent.1', 'vault.recent.2',
   'vault.recent.3', 'vault.recent.4', 'vault.recent.5', 'vault.recent.6', 'vault.recent.7', 'vault.recent.8',
   'vault.recent.9', 'vault.openFolder', 'vault.create', 'app.logoMenu', 'theme.system', 'theme.light', 'theme.dark',
+  'app.themeMenu', 'theme.cream', 'theme.anthracite', 'theme.whenLight.light', 'theme.whenLight.cream', 'theme.whenDark.anthracite', 'theme.whenDark.dark',
   'mindmap.showMap', 'mindmap.showList', 'mindmap.zoomIn', 'mindmap.zoomOut', 'mindmap.fit', 'mindmap.fullScreen',
   'mindmap.closeFullScreen', 'android.openSettings',
 ];
@@ -118,6 +119,7 @@ function own(ctx: ShellContext): Command[] {
     ] : []),
     { id: 'vault.switch', title: 'cmd.switchVault', section: 'vault', needsVault: true, run: p('vault.switch') },
     { id: 'app.logoMenu', title: 'cmd.logoMenu', section: 'app', needsVault: false, run: p('app.logoMenu') },
+    { id: 'app.themeMenu', title: 'theme.button', section: 'app', needsVault: false, run: p('app.themeMenu') },
     { id: 'android.openSettings', title: 'cmd.android.openSettings', section: 'app', needsVault: false, run: p('android.openSettings') },
     // The read view's Map / List switch: the desktop's commands act on the editor (PHONE_REPLACES).
     { id: 'mindmap.showMap', title: 'cmd.mindmap.showMap', section: 'view', needsVault: true, run: p('mindmap.showMap') },

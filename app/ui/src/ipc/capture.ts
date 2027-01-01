@@ -33,7 +33,7 @@ export const captureIpc = {
   savedHover: (inside: boolean) => invoke<void>('capture_saved_hover', { inside }),
 };
 
-export type CaptureUiState = { theme?: string; dateTime?: DateTimeUiDto | null };
+export type CaptureUiState = { theme?: string; themeLight?: string | null; themeDark?: string | null; dateTime?: DateTimeUiDto | null };
 
 export const captureEvents = {
   open: (f: (o: CaptureOpen) => void): Promise<UnlistenFn> => listen<CaptureOpen>('capture:open', (e) => f(e.payload)),

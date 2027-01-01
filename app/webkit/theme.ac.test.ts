@@ -124,14 +124,14 @@ test('fr_ux_05_ac6_first_paint_uses_the_stored_dark_theme', async ({ page }) => 
   assert.equal(first.bg, darkBg, 'first frame background is the dark bg token');
 });
 
-test('fr_set_02_ac1_theme_control_has_three_choices_system_default', async ({ page }) => {
+test('fr_set_02_ac1_theme_control_has_five_choices_system_default', async ({ page }) => {
   await start(page);
   await page.keyboard.press('Meta+Comma');
   await mustBeOn(page, 'Settings: Appearance', '⌘,');
   const group = await must(themeGroup(page), 'radiogroup "Theme"');
   const radios = group.getByRole('radio');
   const names = await radios.evaluateAll((rs) => rs.map((r) => (r.getAttribute('aria-label') ?? r.textContent ?? (r as HTMLInputElement).labels?.[0]?.textContent ?? '').trim()));
-  assert.deepEqual(names, ['System', 'Light', 'Dark']);
+  assert.deepEqual(names, ['System', 'Light', 'Cream', 'Anthracite', 'Dark']); // D-3611
   assert.equal(await group.getByRole('radio', { name: 'System' }).isChecked(), true, 'System selected with empty Application Support');
 });
 

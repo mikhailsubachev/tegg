@@ -1,5 +1,7 @@
 // The frame (FR-UX-02, docs/contracts/ms3-shell.md §3.7): title bar with one tab, sidebar, context panel.
 import { isAndroid } from '../platform';
+import type { ThemeChoice, ThemeSetting } from '../theme/apply';
+import { FootButtons } from './ThemeMenu';
 import { PopupMenu, type MenuEntry } from './Menu';
 import { RemovedLine, RemoveVaultButton, useRecentVaults, vaultMenuCommand } from './recentVaults';
 import { vaultColor } from './vaultColor';
@@ -278,8 +280,8 @@ function useToday(): string {
   return d;
 }
 
-/** D-220, D-597: the version at the bottom left opens About and Settings (FR-UX-01 AC-5); no logo in the app. */
-function LogoMenu({ onAbout, onSettings, phone = false }: { onAbout: () => void; onSettings: () => void; phone?: boolean }) {
+/** D-3611: the version's line also has `Theme` and `Vault settings`. D-220, D-597: the version at the bottom left opens About and Settings (FR-UX-01 AC-5); no logo in the app. */
+function LogoMenu({ onAbout, onSettings, children }: { onAbout: () => void; onSettings: () => void; children: React.ReactNode }) {
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   return (
@@ -295,14 +297,18 @@ function LogoMenu({ onAbout, onSettings, phone = false }: { onAbout: () => void;
           { kind: 'item', key: 'settings', content: <span className="menu-title">{t('logo.settings')}</span>, onChoose: () => { setOpen(false); onSettings(); } },
         ]} />
       )}
+      {children}
     </div>
   );
 }
 
-export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, onAbout, conflicts = 0, taskCount = 0, inboxCount = 0, onTasks, pinnedCollapsed = false, onPinnedCollapse, onOpenPinned, variant }: {
+export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, onAbout, conflicts = 0, taskCount = 0, inboxCount = 0, onTasks, pinnedCollapsed = false, onPinnedCollapse, onOpenPinned, theme, onTheme, variant }: {
   /** The phone's Menu page (android-menu §3, RA35; AND-2's drawer before): no New object, Search, New type, Trash, type
    *  menus or drags; Pinned is read-only; Settings after Queries. */
   variant?: 'page';
+  /** D-3611: the stored theme and the footer's choice. */
+  theme: ThemeSetting;
+  onTheme: (c: ThemeChoice) => void;
   /** Slice PIN (FR-HOM-02 AC-3): opening a pinned row focuses the page heading (D-130). */
   onOpenPinned?: (r: Route) => void;
   /** Slice PIN (R132, D-1383): the Pinned section's collapsed state, stored per vault by the caller. */
@@ -465,7 +471,9 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
           </div>
         ) : <div className="sidebar-group">{BOTTOM.map(link)}</div>}
       </div>
-      <LogoMenu onAbout={onAbout} onSettings={() => onGo({ id: page ? 'settings' : 'settings/appearance' })} phone={page} />
+      <LogoMenu onAbout={onAbout} onSettings={() => onGo({ id: page ? 'settings' : 'settings/appearance' })}>
+        <FootButtons theme={theme} onTheme={onTheme} onVaultSettings={() => onGo({ id: 'settings/vault' })} phone={page} />
+      </LogoMenu>
     </nav>
   );
 }

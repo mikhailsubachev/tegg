@@ -63,7 +63,7 @@ test('fr_nav_04_ac13_drawer_entries', async ({ page, browser }) => {
   for (const cmd of ['goto.conflicts', 'object.new', 'goto.search', 'goto.trash', 'type.new']) assert.equal(await CMD(page, cmd).count(), 0, `no ${cmd} on the Menu page`);
   for (const name of ['New object', 'Search', 'Trash', 'New type']) assert.equal(await d.getByRole('button', { name, exact: true }).or(d.getByRole('link', { name, exact: true })).count(), 0, `no "${name}"`);
   assert.equal(await barButton(page, 'Menu').getAttribute('aria-current'), 'page', 'the current route\'s entry is the bottom bar\'s Menu: aria-current="page"');
-  assert.equal(order[order.length - 1], 'app.logoMenu', 'the version button is at the bottom, the last row');
+  assert.deepEqual(order.slice(-3), ['app.logoMenu', 'app.themeMenu', 'goto.settings/vault'], 'the version, Theme and Vault settings are at the bottom, the last row (D-3611)');
 
   // Types: exactly the desktop sidebar's list, cs and en.
   for (const region of ['cs', 'en']) {
@@ -372,8 +372,8 @@ test('fr_ux_01_ac8_version_label_in_the_drawer', async ({ page }) => {
   const d = await openMenu(page);
   const btn = await must(d.getByRole('button', { name: 'Tegg: About and Settings', exact: true }), 'the version button');
   assert.equal(flat(await btn.innerText()), 'dev', 'its only visible text is the build\'s label (dev)');
-  const last = await d.evaluate((e) => [...e.querySelectorAll('button, a, [role="button"], [role="link"]')].filter((x) => (x as HTMLElement).getClientRects().length > 0).pop()?.getAttribute('aria-label'));
-  assert.equal(last, 'Tegg: About and Settings', 'it is the Menu page\'s bottom row');
+  const last = await d.evaluate((e) => [...e.querySelectorAll('button, a, [role="button"], [role="link"]')].filter((x) => (x as HTMLElement).getClientRects().length > 0).slice(-3).map((x) => x.getAttribute('aria-label')));
+  assert.deepEqual(last, ['Tegg: About and Settings', 'Theme', 'Vault settings'], 'it starts the Menu page\'s bottom row (D-3611)');
   await btn.click();
   const menu = await must(page.getByRole('menu', { name: 'About and Settings' }), 'menu "About and Settings"');
   assert.deepEqual((await menu.getByRole('menuitem').allInnerTexts()).map(flat), ['Settings…'], 'Settings… only (no About Tegg)');

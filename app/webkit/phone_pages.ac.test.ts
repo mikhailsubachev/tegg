@@ -439,9 +439,9 @@ test('fr_set_01_ac14_settings_on_the_phone', async ({ page }) => {
 test('fr_set_02_ac11_theme_follows_android', async ({ page }) => {
   const core = await startPhone(page, { route: 'settings/appearance', uiState: undefined });
   const group = await must(main(page).getByRole('radiogroup', { name: 'Theme' }), 'radiogroup "Theme"');
-  assert.deepEqual((await group.getByRole('radio').allInnerTexts()).map(flat), ['System', 'Light', 'Dark'], 'System, Light, Dark');
+  assert.deepEqual((await group.getByRole('radio').allInnerTexts()).map(flat), ['System', 'Light', 'Cream', 'Anthracite', 'Dark'], 'the five themes (D-3611)');
   assert.equal(await group.getByRole('radio', { name: 'System' }).isChecked(), true, 'System is selected on a fresh install');
-  assert.equal(await main(page).getByRole('radiogroup').count(), 1, 'Theme only on the phone\'s Appearance');
+  assert.deepEqual(await main(page).getByRole('radiogroup').evaluateAll((gs) => gs.map((g) => g.getAttribute('aria-label'))), ['Theme', 'When light', 'When dark'], 'only the theme choices on the phone\'s Appearance (D-3611)');
   const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--bg').trim());
   const light = await bg();
   await page.evaluate(() => (window as any).__TEGG_TEST__?.systemDark?.(true));

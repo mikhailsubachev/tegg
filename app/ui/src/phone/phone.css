@@ -241,6 +241,23 @@ html[data-layout="phone"] .phone-menu .entry .count { color: var(--muted); font-
 html[data-layout="phone"] .phone-menu .section-head { padding: 8px 12px 0; font-size: 13px; }
 html[data-layout="phone"] .phone-menu button { min-height: 48px; min-width: 48px; }
 html[data-layout="phone"] .phone-menu .sidebar-foot { padding: 8px 12px; }
+/* D-3611 (board MobileThemes P1, P2): the footer's buttons and the sheet `Theme`. */
+html[data-layout="phone"] .phone-menu .sidebar-foot .icon-button { color: var(--text); border-radius: 24px; }
+html[data-layout="phone"] .phone-themes { display: flex; flex-direction: column; }
+html[data-layout="phone"] .phone-themes [role="radio"] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 6px 12px;
+  border-radius: 14px;
+  color: var(--text);
+  font-size: 16px;
+  text-align: left;
+}
+html[data-layout="phone"] .phone-themes [role="radio"][aria-checked="true"] { background: var(--row); }
+html[data-layout="phone"] .phone-themes .theme-dot { width: 24px; height: 24px; }
+html[data-layout="phone"] .phone-themes .menu-sub { font-size: 13px; white-space: normal; }
 
 /* ---------------------------------------------------------------- sheets */
 html[data-layout="phone"] .phone-sheet-layer {
@@ -298,6 +315,8 @@ html[data-layout="phone"] .vault-removed { padding: 0 4px 0 12px; }
 html[data-layout="phone"] .vault-removed button { min-width: 48px; min-height: 48px; padding: 0 12px; }
 
 /* ---------------------------------------------------------------- settings and lists */
+/* The phone has no section list, so the settings take the whole width, not the list's column (D-3611: five themes). */
+html[data-layout="phone"] .settings-layout { grid-template-columns: minmax(0, 1fr); }
 html[data-layout="phone"] .phone-list {
   list-style: none;
   margin: 0;

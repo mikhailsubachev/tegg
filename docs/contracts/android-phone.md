@@ -325,7 +325,8 @@ the dialog) with `Inbox` (`goto.inbox`, count), `Today` (`daily.today`), `Tasks`
 (`goto.conflicts`, count, only while conflicts exist), `PinnedSection` with `readOnly` (§9.8), the `Types` list exactly as
 the desktop (`goto.type:<key>`), `Tags` (`tags.go`), `Queries` (`queries.go`, count), `Settings` (`goto.settings`); then,
 fixed at the bottom, the version button `Tegg: About and Settings` (`app.logoMenu`), whose menu `About and Settings`
-holds `Settings…` only, opening `settings`. The `drawer` variant renders no `New object`, `Search`, `New type`, `Trash`,
+holds `Settings…` only, opening `settings`; on the same line, at the right, `Theme` (`app.themeMenu`, a sheet) and
+`Vault settings` (`goto.settings/vault`) (D-3611, [themes.md](themes.md)). The `drawer` variant renders no `New object`, `Search`, `New type`, `Trash`,
 type context menus, drag sources or drop targets. Every entry is ≥ 48 px high.
 
 Opening: `Menu` (command `phone.menu`); focus moves to the `Inbox` entry. Closing: an entry (navigates; focus on the new
@@ -366,7 +367,7 @@ block: 'nearest' })` after each viewport resize). The chooser's and the New vaul
 `theme/apply.ts` gains `setSystemDark(dark: boolean | null)`. On Android the frame feeds it `nativeState().systemDark`;
 with choice `system` the theme is dark exactly when it is `true` (with `null`, the media query as today). After every
 resolved change the frame calls `syncWindow(dark)`. The choice is stored in `ui-state.json` as today. Settings ›
-Appearance on the phone has `Theme` only (System, Light, Dark).
+Appearance on the phone has the theme choices only: `Theme` (System, Light, Cream, Anthracite, Dark), `When light`, `When dark` (D-3611).
 
 ## 9. Pages (RA11: hidden means not in the DOM)
 
@@ -471,7 +472,7 @@ The desktop's texts; a create or write button is never rendered on the phone (`N
 - `settings`: `h1 Settings`, a list of links `Appearance` (`goto.settings/appearance`), `Date & time`
   (`goto.settings/date-time`), `Vault` (`goto.settings/vault`), `Storage access` (`goto.settings/storage`), and the
   footer `phone.settings.version` (`{version}` = the version button's label: `dev`, `v0.5.0`; CP-11).
-- `settings/appearance`: `Theme` only. `settings/date-time`: the desktop's Date & time section (per machine, D-566).
+- `settings/appearance`: `Theme`, `When light` and `When dark` only (D-3611). `settings/date-time`: the desktop's Date & time section (per machine, D-566).
 - `settings/vault`: the vault's name and path (`data-user-content`), `Default type for new notes` as text (from
   `vault_settings`), and `button "Switch vault…"` (`vault.switch`, opens `Vaults`).
 - `settings/storage`: `Storage access` with `phone.settings.storageOn` / `storageOff` (from `storage_access`, read on
@@ -491,7 +492,8 @@ inputs and rows of object lists; running the command does what the tap does.
 `goto.inbox`, `goto.search`, `goto.conflicts`, `goto.settings`, `goto.settings/appearance`, `goto.settings/date-time`,
 `goto.settings/vault`, `goto.settings/storage`, `daily.today`, `daily.previous`, `daily.next`, `daily.pickDate`,
 `tasks.go`, `tags.go`, `queries.go`, `goto.type:<key>` (each type entry), `vault.switch`, `vault.recent.1`…`9`,
-`vault.openFolder`, `vault.create`, `app.logoMenu`, `theme.system`, `theme.light`, `theme.dark`, `mindmap.showMap`,
+`vault.openFolder`, `vault.create`, `app.logoMenu`, `app.themeMenu`, `theme.cream`, `theme.anthracite`, `theme.whenLight.light`, `theme.whenLight.cream`,
+`theme.whenDark.anthracite`, `theme.whenDark.dark` (the last seven D-3611, [themes.md](themes.md)), `theme.system`, `theme.light`, `theme.dark`, `mindmap.showMap`,
 `mindmap.showList`, `mindmap.zoomIn`, `mindmap.zoomOut`, `mindmap.fit`, `mindmap.fullScreen`,
 `mindmap.closeFullScreen`, `android.openSettings`. Page controls keep their existing ids (view tabs: `views.tab:<name>`, D-2463;
 `query.showMore`, `search.*` except `search.create*`, `daily.showMore`, `daily.openRow`, `sidebar.pinned.open`,
