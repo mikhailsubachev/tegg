@@ -10,6 +10,8 @@ import { Plugin, PluginKey, Selection, TextSelection, type EditorState, type Tra
 import { findWrapping } from '@tiptap/pm/transform'
 import { addedWikiLink, pendingKey } from './added'
 import type { EditorUi } from './present'
+import { cellInputRules } from './cells'
+import { enterCell } from './tables'
 
 /** The caret at the start or end of the textblock holding it (Home / End). */
 function caretTo(state: EditorState, dispatch: (tr: Transaction) => void, where: 'start' | 'end'): boolean {
@@ -98,6 +100,7 @@ export function teggInputRules(schema: import('@tiptap/pm/model').Schema, ui: ()
       }),
       blockRule(/^\s*([-+*])\s$/, (tr, _s, _m, start) => wrapIn(tr, n.bulletList, null, start)),
       blockRule(/^(\d+)[.)]\s$/, (tr, _s, match, start) => wrapIn(tr, n.orderedList, { start: Number(match[1]) }, start)),
+      ...cellInputRules(schema), // in a table cell, where the ones above don't act (D-3608)
       blockRule(/^>\s$/, (tr, _s, _m, start) => wrapIn(tr, n.blockquote, null, start)),
       // Inline marks (R7).
       markRule(flank('**', W), () => m.bold),
@@ -215,8 +218,8 @@ export const TeggRules = Extension.create<{ ui: () => EditorUi | undefined }>({
       Enter: ({ editor }) => {
         if (enterConversion(editor.state, editor.view.dispatch)) return true
         const { $from } = editor.state.selection
-        // A Markdown table cell holds one line: Enter stays in the cell (FR-EDT-02 AC-20).
-        for (let d = $from.depth; d > 0; d--) if (['tableCell', 'tableHeader'].includes($from.node(d).type.name)) return true
+        // ⏎ in a table cell goes to the cell below, never out of the table (FR-EDT-02 AC-20, AC-35).
+        if (enterCell(editor.state, editor.view.dispatch)) return true
         if ($from.depth >= 2 && $from.node(-1).type.name === 'listItem' && isEmptyItem($from.node(-1))) return editor.commands.liftListItem('listItem')
         // ⏎ in a checklist item makes another (unchecked) checklist item (bug_3c, FR-EDT-02 AC-17).
         if ($from.depth >= 2 && $from.node(-1).type.name === 'listItem' && $from.node(-1).attrs.checked !== null) {

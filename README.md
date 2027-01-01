@@ -28,6 +28,7 @@ Tegg keeps everything in a folder you choose (a *vault*), as standard Markdown f
 
 ### Writing
 - **A block editor on Markdown:** headings, lists, checklists, quotes, code blocks, tables, callouts and embeds, with a block menu and ⇧⌘↑ / ⇧⌘↓ to move blocks. `Toggle Markdown source` shows the raw file.
+- **Tables edited in place,** on the Mac and the phone: insert, move, sort and align rows and columns. Cells can hold formatting, links, lists and headings.
 - **Links and backlinks.** Type `[[` to link to any object. The **Backlinks** tab shows who links here. Web addresses in properties and tables are links too, and a `file:///` link shows the file in Finder.
 - **Embeds** of other notes, images and PDFs. Images and PDFs are objects too.
 - **PDFs open inside Tegg.** A PDF's own page shows its pages, with zoom, on the Mac and on the phone.

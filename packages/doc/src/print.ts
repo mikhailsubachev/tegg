@@ -9,7 +9,8 @@ import { embedParts } from './embed.js'
 import { calloutBody, calloutHead, isMindmapBlock, mindmapTree, type MindInline, type MindItem, type MindmapTree } from './mindmap.js'
 import { markdownTree } from './parse.js'
 import { CALLOUT_WORDS, calloutLabel, imageText, isImage, isPdf, soleFile } from './standard.js'
-import { displayTable, needsDisplayTable } from './table.js'
+import type { PhrasingContent } from 'mdast'
+import { cellLines, displayTable, needsDisplayTable } from './table.js'
 
 export type PrintMark = 'strong' | 'em' | 'del' | 'mark'
 export type PrintInline =
@@ -189,7 +190,7 @@ function bodyBlocks(b: ExportBody, c: Collected, skipTitle: string | null): Prin
       const again = markdownTree(withDefinitions(shown, src, defs)).children[0] as Any | undefined
       if (again?.type === 'table') [t, y] = [again, { src: shown, line: () => 0 }]
     }
-    const [head, ...rows] = (t.children ?? []).map((r) => (r.children ?? []).map((cell) => settle(inlines(y, cell.children))))
+    const [head, ...rows] = (t.children ?? []).map((r) => (r.children ?? []).map((cell) => settle(inlines(y, cellLines((cell.children ?? []) as PhrasingContent[]) as Any[]))))
     return { k: 'table', align: ((t as { align?: PrintAlign[] }).align ?? []).map((a) => a ?? null), head: head ?? [], rows }
   }
 

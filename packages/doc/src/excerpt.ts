@@ -5,6 +5,7 @@
 import type { Nodes, Parents } from 'mdast'
 import type { Doc, Range } from './parse.js'
 import { calloutLabel, fileLink, imageText, isPdf, localPath, soleFile } from './standard.js'
+import { isCellBreak } from './table.js'
 
 export type Mark = 'strong' | 'em' | 'code' | 'strike' | 'highlight'
 export type BlockTextKind = 'paragraph' | 'heading' | 'listItem' | 'tableRow' | 'quote' | 'callout'
@@ -42,8 +43,17 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
   const leaf = (kind: BlockTextKind, nodes: Nodes[], label: string | null = null): void => {
     const segs: Segment[] = []
     const used: number[] = []
-    const text = (t: string, marks: Mark[]) => { if (t) segs.push({ text: t, marks }) }
-    const link = (i: number, marks: Mark[]) => { if (!used.includes(i)) { used.push(i); segs.push({ link: i, marks }) } }
+    // A tag of a table cell that starts a line, an item or a heading separates words: one space, none at a cell's edges
+    // or next to another (D-3607, D-3608).
+    let [apart, filled] = [false, false]
+    const space = (t: string) => {
+      const last = segs[segs.length - 1]
+      if (apart && filled && !/^\s/.test(t) && !(last && 'text' in last && /\s$/.test(last.text))) segs.push({ text: ' ', marks: [] })
+      apart = false
+      filled = true
+    }
+    const text = (t: string, marks: Mark[]) => { if (t) { if (apart && !t.trim()) return; space(t); segs.push({ text: t, marks }) } }
+    const link = (i: number, marks: Mark[]) => { if (!used.includes(i)) { space(''); used.push(i); segs.push({ link: i, marks }) } }
     const inline = (n: Nodes, marks: Mark[]): void => {
       const p = n.position
       switch (n.type as string) {
@@ -59,7 +69,8 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
           if (i !== undefined) link(i, marks)
           return
         }
-        case 'comment': case 'html': case 'imageReference': case 'footnoteReference': return
+        case 'html': if (kind === 'tableRow' && isCellBreak((n as any).value)) apart = true; return
+        case 'comment': case 'imageReference': case 'footnoteReference': return
         case 'tag': case 'inlineMath': if (p) text(doc.text.slice(p.start.offset!, p.end.offset!), marks); return
         case 'wikiLink': {
           const s = p && wiki.find((w) => w.range[0] < p.end.offset! && w.range[1] > p.start.offset!)
@@ -77,7 +88,8 @@ export function blockTexts(doc: Doc, spans: LinkSpan[]): { blocks: BlockText[]; 
       }
     }
     nodes.forEach((n, i) => {
-      if (kind === 'tableRow' && i > 0) text(' · ', [])
+      if (kind === 'tableRow' && i > 0) { apart = false; text(' · ', []) }
+      filled = false
       if (label !== null && i === 0 && n.type === 'strong') {
         n.children.forEach((c, k) => (k === 0 && c.type === 'text' ? text(c.value.slice(label.length).replace(/^: /, ''), []) : inline(c as Nodes, [])))
       } else if (label !== null && i === 1 && n.type === 'break') text('\n', [])

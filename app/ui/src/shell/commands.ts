@@ -1,5 +1,6 @@
 // The command registry (FR-UX-03, docs/contracts/ms3-shell.md §3.3, §10). Every action of the frame is a command;
 // controls reference theirs with `data-command`, and one key handler runs them by shortcut.
+import type { TableAction } from '@tegg/editor';
 import { runMapCommand } from '../mindmap/active';
 import { ANDROID_HIDDEN_COMMANDS } from '../ipc/android';
 import { newObjectDialog } from '../edit/newObjectCommands';
@@ -44,6 +45,8 @@ export type ShellActions = {
   /** 5A-2 (FR-CNV-01 AC-5): why `Turn into object` can't run on the note now (read view, read-only, a nested editor,
    *  a template), or null. */
   convertBlocked?: () => string | null;
+  /** D-3607 (tables.md §2): why the table commands can't run now (the caret isn't in a table), or null. */
+  tableBlocked?: () => string | null;
   // 3D (R13, ms3-shell §14.7.2).
   newType?: () => void;
   openTypeSettings?: () => void;
@@ -167,10 +170,17 @@ export type GraphStatus = {
   state?: 'noFile' | 'deleted' | 'pending' | 'noLinks' | 'ready' | null;
 };
 
+/** D-3607: every table action, in the palette's order. */
+const TABLE_ACTIONS: readonly TableAction[] = [
+  'addRowAbove', 'addRowBelow', 'moveRowUp', 'moveRowDown', 'duplicateRow', 'clearRow', 'deleteRow',
+  'sortAscending', 'sortDescending', 'addColumnLeft', 'addColumnRight', 'moveColumnLeft', 'moveColumnRight', 'alignLeft', 'alignCenter', 'alignRight',
+  'duplicateColumn', 'clearColumn', 'deleteColumn', 'appendRow', 'appendColumn',
+];
+
 export type EditAction =
   | 'undo' | 'redo' | 'bold' | 'italic' | 'strike' | 'code' | 'highlight' | 'link' | 'moveBlockUp' | 'moveBlockDown'
   | 'blockMenu' | 'selectBlock' | 'openOrToggle' | 'pastePlain' | 'saveNow' | 'embedObject' | 'openEmbed' | 'displayEmbedAs'
-  | 'turnIntoTask' | 'turnIntoObject' | 'addMedia' | 'mindmapMap' | 'mindmapList' | 'mindmapLayoutRight' | 'mindmapLayoutSpider' | 'insertQuery';
+  | 'turnIntoTask' | 'turnIntoObject' | 'addMedia' | 'mindmapMap' | 'mindmapList' | 'mindmapLayoutRight' | 'mindmapLayoutSpider' | 'insertQuery' | `table.${TableAction}`;
 
 export type ShellContext = {
   vault: VaultInfo | null;
@@ -593,6 +603,10 @@ export function commands(ctx: ShellContext): Command[] {
     const convert = action === 'turnIntoTask' || action === 'turnIntoObject';
     list.push({ id, title, section: 'edit', shortcut: shortcutOf(id), needsVault: true, run: (c) => a(c)?.edit?.(action),
       ...(convert && onNote ? { disabled: () => a(ctx)?.convertBlocked?.() ?? null } : {}) });
+  }
+  // D-3607 (tables.md §2): the row and column actions at the caret.
+  for (const action of TABLE_ACTIONS) {
+    list.push({ id: `table.${action}`, title: `cmd.table.${action}`, section: 'edit', needsVault: true, run: (c) => a(c)?.edit?.(`table.${action}`), disabled: () => a(ctx)?.tableBlocked?.() ?? null });
   }
   // Slice MM3 (R233, D-2623): the map's fold control and `+` as commands, on the focused node of the focused map.
   list.push(

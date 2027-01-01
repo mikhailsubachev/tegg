@@ -171,6 +171,8 @@ export type NotePageApi = {
   setReviewed: (reviewed: boolean) => void;
   /** 5A-2 (FR-CNV-01 AC-5): why `Turn into object` can't run now, or null. */
   convertBlocked: () => string | null;
+  /** D-3607: the caret is in an editable table (tables.md §2). */
+  inTable: () => boolean;
   /** 5B (FR-VLT-05 AC-4): the title as typed (an unwritten draft keeps it when its type changes). */
   title: () => string;
   /** 5B (FR-VLT-05 AC-4): drop an unwritten draft without writing it (its type changes). */
@@ -794,6 +796,7 @@ export function NotePage({ phoneTabs, syncMark, apiRef, path, fragment, at, attr
     },
     reload: () => { void externalRef.current(); },
     discardDraft: () => { if (isDraft()) saver.current?.discard(); },
+    inTable: () => live.current.loaded?.mode === 'edit' && !!pane.current?.inTable(),
     // D-494: only the note's own editor converts; the read view, the source view and read-only files don't.
     convertBlocked: () => (pane.current && live.current.loaded?.mode === 'edit' ? pane.current.convertBlocked() : t('convert.readOnly')),
   }), [flush]);

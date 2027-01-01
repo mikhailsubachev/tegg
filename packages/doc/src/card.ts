@@ -7,6 +7,7 @@ import type { Nodes, RootContent } from 'mdast'
 import { isAttachmentTarget } from './embed.js'
 import { parse } from './parse.js'
 import { calloutLabel, fileLink, mapLabel, soleFile } from './standard.js'
+import { cellLines } from './table.js'
 
 export type CardMark = 'strong' | 'em' | 'strike' | 'code'
 export type CardSpan =
@@ -137,7 +138,7 @@ export function cardBlocks(text: string, maxBlocks = 12, maxChars = 600): CardBl
         const row = n.children[0]
         if (row) {
           const spans: CardSpan[] = []
-          row.children.forEach((cell, i) => { if (i > 0) spans.push({ kind: 'text', text: ' · ', marks: [] }); inline(cell.children, [], spans) })
+          row.children.forEach((cell, i) => { if (i > 0) spans.push({ kind: 'text', text: ' · ', marks: [] }); inline(cellLines(cell.children), [], spans) })
           push({ kind: 'paragraph', spans: merged(spans) })
         }
         break

@@ -1301,6 +1301,7 @@ export function App() {
     editLink: () => { setTimeout(() => editorLinkAction('edit'), 0); },
     removeLink: () => { setTimeout(() => editorLinkAction('remove'), 0); },
     edit: (a) => { if (isNoteRoute(route)) noteApi.current?.edit(a); },
+    tableBlocked: () => (isNoteRoute(route) && noteApi.current?.inTable() ? null : t('table.blocked')),
     convertBlocked: () => (!isNoteRoute(route) ? null : noteApi.current ? noteApi.current.convertBlocked() : t('convert.readOnly')),
     // Slice PIN (R136, v1-pinned §3.4): what the route pins, and the focused pinned row's moves.
     pinStatus: () => {

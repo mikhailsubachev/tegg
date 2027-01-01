@@ -25,6 +25,9 @@ export type MenuRow = {
   def?: SlashDef;
 };
 
+/** D-3608 (FR-EDT-02 AC-45): what the `/` menu offers in a table cell. */
+const CELL_ROWS = ['text', 'heading1', 'heading2', 'heading3', 'bulletList', 'orderedList'];
+
 const FIRST = ['page', 'task', 'quick-note'];
 
 /** Page, Task, Quick Note, then the user types by name in the region's order (D-122); never Daily Note, Tag, Image,
@@ -37,10 +40,12 @@ export function creatableTypes(types: TypeDefDto[]): TypeDefDto[] {
 }
 
 /** The rows the menu shows for `query`, in display order. With `/` the ranking of FR-EDT-03 AC-2 over every group;
+ *  in a table cell (`inCell`) only text, headings and lists;
  *  with `+` the matching New rows first, then the other matches in `/`'s order (D-2627). */
-export function menuRows(o: { types: TypeDefDto[]; query: string; trigger: '/' | '+' }): MenuRow[] {
-  const statics: MenuRow[] = SLASH_ITEMS.map((def) => ({ id: def.id, group: def.group, label: t(def.label), disabled: !def.status.built, def }));
-  const news: MenuRow[] = creatableTypes(o.types).map((ty) => ({
+export function menuRows(o: { types: TypeDefDto[]; query: string; trigger: '/' | '+'; inCell?: boolean }): MenuRow[] {
+  if (o.inCell && o.trigger === '+') return [];
+  const statics: MenuRow[] = SLASH_ITEMS.filter((d) => !o.inCell || CELL_ROWS.includes(d.id)).map((def) => ({ id: def.id, group: def.group, label: t(def.label), disabled: !def.status.built, def }));
+  const news: MenuRow[] = o.inCell ? [] : creatableTypes(o.types).map((ty) => ({
     id: `new:${ty.key}`, group: 'newObject', label: t('slash.newObject', { type: ty.name }), disabled: false, type: ty.key, icon: ty.icon, color: ty.color,
   }));
   const all = [...statics, ...news];

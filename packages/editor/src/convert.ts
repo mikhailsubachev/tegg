@@ -7,7 +7,7 @@ import type {
   BlockContent, Blockquote, Code, Heading, Link, List, ListItem, Nodes, Paragraph, PhrasingContent,
   RootContent, Table, TableCell, TableRow,
 } from 'mdast'
-import { calloutBody, calloutHead, calloutLabel, isMindmapBlock, LABEL_WORDS, markdownTree } from '@tegg/doc'
+import { calloutBody, calloutHead, calloutLabel, cellBlocks, isMindmapBlock, LABEL_WORDS, markdownTree, type CellBlock } from '@tegg/doc'
 import { noteHref } from './links'
 
 type Mark = { type: string; attrs?: Record<string, unknown> }
@@ -73,7 +73,7 @@ export function blockToPM(node: RootContent, source: string): JSONContent {
           type: 'tableRow',
           content: row.children.map((cell: TableCell) => ({
             type: r === 0 ? 'tableHeader' : 'tableCell',
-            content: [{ type: 'paragraph', content: inlines(cell.children, [], source) }],
+            content: cellToPM(cell.children, source),
           })),
         })),
       }
@@ -81,6 +81,78 @@ export function blockToPM(node: RootContent, source: string): JSONContent {
     default:
       return raw(node)
   }
+}
+
+/** A cell's blocks: text, headings and lists from its tags (D-3608); an empty cell is one empty paragraph. */
+function cellToPM(children: PhrasingContent[], source: string): JSONContent[] {
+  const block = (b: CellBlock): JSONContent => {
+    if (b.type !== 'list') return { type: b.type, ...(b.type === 'heading' ? { attrs: { level: b.depth } } : {}), content: inlines(b.children, [], source) }
+    return {
+      type: b.ordered ? 'orderedList' : 'bulletList',
+      attrs: { spread: false, ...(b.ordered ? { start: b.start ?? 1 } : {}) },
+      content: b.children.map((item) => {
+        const kids = (item.children as CellBlock[]).map(block)
+        return { type: 'listItem', attrs: { checked: null, spread: false }, content: kids[0]?.type === 'paragraph' ? kids : [{ type: 'paragraph' }, ...kids] }
+      }),
+    }
+  }
+  const out = cellBlocks(children).map(block)
+  return out.length ? out : [{ type: 'paragraph', content: [] }]
+}
+
+const cellTag = (source: string): JSONContent => ({ type: 'rawInline', attrs: { source } })
+/** A cell's blocks as the inline content that is written, on one line: headings and lists as bare tags, a line break as
+ *  `<br>` (D-3607, D-3608, FR-EDT-02 AC-42). */
+export function cellInline(content: JSONContent[]): JSONContent[] {
+  const out: JSONContent[] = []
+  const line = (kids: JSONContent[]) => {
+    for (const n of kids) {
+      const prev = out[out.length - 1]
+      // A tag starts only after a space.
+      if (n.type === 'tag' && prev?.type === 'rawInline' && /^<.*>$/.test(String(prev.attrs?.source))) out.push({ type: 'text', text: ' ' })
+      out.push(n.type === 'hardBreak' ? { ...cellTag(String(n.attrs?.html ?? '<br>')), ...(n.marks ? { marks: n.marks } : {}) } : n)
+    }
+  }
+  const walk = (blocks: JSONContent[], inside: boolean) => {
+    let text = false // the block before was text
+    blocks.forEach((b, i) => {
+      if (b.type === 'paragraph') {
+        const kids = cellEdges(b.content ?? [], inside || i > 0, inside || i < blocks.length - 1)
+        if (!kids.length) return
+        if (text) out.push(cellTag('<br>'))
+        line(kids)
+        text = true
+        return
+      }
+      text = false
+      const name = b.type === 'heading' ? `h${b.attrs?.level ?? 1}` : b.type === 'orderedList' ? 'ol' : 'ul'
+      const start = Number(b.attrs?.start ?? 1)
+      out.push(cellTag(name === 'ol' && start !== 1 ? `<ol start="${start}">` : `<${name}>`))
+      if (b.type === 'heading') line(cellEdges(b.content ?? [], true, true))
+      else for (const item of b.content ?? []) {
+        out.push(cellTag('<li>'))
+        walk(item.content ?? [], true)
+        out.push(cellTag('</li>'))
+      }
+      out.push(cellTag(`</${name}>`))
+    })
+  }
+  walk(content, false)
+  return out
+}
+
+/** Inline content without the spaces at its edges and, on a side that meets a tag, without line breaks there.
+ *  Spaces of inline code are content: they stay. */
+function cellEdges(content: JSONContent[], left: boolean, right: boolean): JSONContent[] {
+  const kids = [...content]
+  const plain = (n: JSONContent | undefined) => n?.type === 'text' && !n.marks?.some((m) => m.type === 'code')
+  const goes = (n: JSONContent | undefined, side: boolean) => !!n && ((plain(n) && /^[ \t\r\n]*$/.test(n.text!)) || (side && n.type === 'hardBreak'))
+  while (goes(kids[0], left)) kids.shift()
+  while (goes(kids[kids.length - 1], right)) kids.pop()
+  const z = kids.length - 1
+  if (plain(kids[0])) kids[0] = { ...kids[0], text: kids[0].text!.replace(/^[ \t\n]+/, '') }
+  if (plain(kids[z])) kids[z] = { ...kids[z], text: kids[z].text!.replace(/[ \t\n]+$/, '') }
+  return kids
 }
 
 /** D-765 (mm-mindmap §3.1): a mindmap's body is read on its own, so an empty first item or a list starting at 2
@@ -192,7 +264,7 @@ function inlines(children: PhrasingContent[], marks: Mark[], source: string): JS
         break
       }
       case 'inlineCode': if (c.value) out.push(text(c.value, [...marks, { type: 'code' }])); break
-      case 'break': out.push({ type: 'hardBreak', ...(marks.length ? { marks } : {}) }); break
+      case 'break': out.push({ type: 'hardBreak', ...(((c as { html?: string }).html ?? '<br>') !== '<br>' ? { attrs: { html: (c as { html?: string }).html } } : {}), ...(marks.length ? { marks } : {}) }); break
       default: {
         const t = (c as { type: string }).type
         const any = c as unknown as { value: string; embed: boolean; children: PhrasingContent[] }
@@ -311,11 +383,7 @@ export function pmToBlock(json: JSONContent): RootContent {
           type: 'tableRow',
           children: (row.content ?? []).map((cell) => ({
             type: 'tableCell',
-            // A cell holds one paragraph in the editor; extra paragraphs are joined with a space.
-            children: (cell.content ?? []).flatMap((p, i) => [
-              ...(i ? [{ type: 'text', value: ' ' } as PhrasingContent] : []),
-              ...trimEdges(phrasing(p.content ?? [])),
-            ]),
+            children: trimEdges(phrasing(cellInline(cell.content ?? []))),
           })),
         })),
       }

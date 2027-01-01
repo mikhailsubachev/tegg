@@ -4,9 +4,9 @@
 
 import type { Editor, JSONContent } from '@tiptap/core'
 import type { Node as PMNode, Schema } from '@tiptap/pm/model'
-import { mapLabel, markdownTree, parse, queryFences, renderBlock, setMindmapLayout, type Doc } from '@tegg/doc'
+import { splitRow, mapLabel, markdownTree, parse, queryFences, renderBlock, setMindmapLayout, type Doc } from '@tegg/doc'
 import type { List, ListItem } from 'mdast'
-import { blockToPM, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
+import { blockToPM, cellInline, edgeSpacesOutside, labelLine, labelWord, pmToBlock } from './convert'
 
 export interface Loaded {
   doc: Doc
@@ -127,7 +127,8 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     const patched = bodiesOnly ? queryBodyPatch(original!, node, srcRaw!) : null
     if (bodiesOnly && patched === null) throw new VerifyError(QUERY_PATCH_FAILED)
     const boxed = !isRaw && patched === null && srcRaw !== undefined ? checkboxPatch(original!, node, doc.blocks[src!]) : null
-    const sourcePatch = boxed !== null ? boxed : !isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null
+    const tabled = boxed === null && !isRaw && patched === null && srcRaw !== undefined ? tablePatch(original!, node, srcRaw) : null
+    const sourcePatch = boxed ?? tabled
     // Bug AND-3: a changed list keeps its unchanged items' bytes (and with them its spacing). Issue #173: so does each
     // half of a split list, the second half too, though the first half already took its `srcIndex`.
     const origin = src !== null && src < originals.length ? originals[src] : null
@@ -141,7 +142,7 @@ export function reconcile(loaded: Loaded, pmDoc: PMNode, opts: { forceVerifyFail
     // A raw block holds bytes the file already had (a copy, a moved or mode-changed embed): never re-normalized, so
     // an NFD embed line stays NFD when duplicated (AP-336, FR-FMT-07 AC-15). A query-fence patch keeps the container's
     // bytes too (its new lines come from `withUsage` in NFC, D-1885). Rendered blocks are written in NFC.
-    const written = isRaw || patched !== null ? fitEol(md, eol) : kept !== null ? fitEol(kept, eol) : fit(md, eol)
+    const written = isRaw || patched !== null || tabled !== null ? fitEol(md, eol) : kept !== null ? fitEol(kept, eol) : fit(md, eol)
     items.push({ base: written, text: written, src: original ? src : null, unchanged: false, node, srcRaw, hint: srcRaw, asIs: isRaw || boxed !== null || (ind !== '' && flat === null && (patched !== null || !!sourcePatch || kept !== null)) })
   })
 
@@ -449,10 +450,6 @@ function checkboxPatch(original: PMNode, node: PMNode, block: Doc['blocks'][numb
 }
 
 /**
- * A table whose shape and alignment are unchanged is written by replacing only the rows that changed, each as
- * `| cell | cell |`, so editing one cell never re-pads the whole table (FR-EDT-02 AC-20). Pipes in cells are escaped.
- */
-/**
  * FR-FMT-07 AC-41, FR-FMT-12 AC-19 (new-object-menu.md R237): an edited paragraph whose source is written as Tegg
  * would render it (up to Unicode normalization and line endings) keeps its bytes outside the changed range: only the
  * span between the first and last rendered difference is replaced, so NFD text around an inserted link stays NFD and
@@ -593,25 +590,64 @@ function listItemPatch(original: PMNode, node: PMNode, raw: string): { text: str
   }
 }
 
+/**
+ * A table with the columns it had is written by replacing only the rows that changed, each as `| cell | cell |`, and
+ * the changed alignments of the delimiter row; a row that only moved keeps its line (FR-EDT-02 AC-20, AC-29, AC-33).
+ * Pipes in cells are escaped; only the new text is put in NFC, so the other lines keep their bytes.
+ */
 function tablePatch(original: PMNode, node: PMNode, raw: string): string | null {
   if (node.type.name !== 'table' || original.type.name !== 'table') return null
-  if (JSON.stringify(node.attrs.align) !== JSON.stringify(original.attrs.align) || node.childCount !== original.childCount) return null
   const lines = raw.replace(/\r\n/g, '\n').split('\n')
-  if (lines.length !== node.childCount + 1) return null // header, delimiter, one line per body row
-  const out = [...lines]
+  if (lines.length !== original.childCount + 1) return null // header, delimiter, one line per body row
+  const columns = original.child(0).childCount
+  for (let r = 0; r < node.childCount; r++) if (node.child(r).childCount !== columns) return null
+  const delimiter = alignLine(original, node, lines[1])
+  if (delimiter === null) return null
+  // D-3607 (FR-EDT-02 AC-29, AC-33): a row that only moved keeps its line; one still in its place comes first.
+  const line = (r: number) => lines[r === 0 ? 0 : r + 1]
+  const free = new Map<string, number[]>()
+  const key = (row: PMNode) => JSON.stringify(row.toJSON())
+  const stays = (r: number) => r < original.childCount && node.child(r).eq(original.child(r))
+  for (let r = 1; r < original.childCount; r++) if (!(r < node.childCount && stays(r))) free.set(key(original.child(r)), [...(free.get(key(original.child(r))) ?? []), r])
+  // D-3608 (AC-41): an unchanged cell with headings or lists keeps its source in a row that is written anew.
+  const kept = new Map<string, string>()
+  const own = (r: number, c: number) => `${r} ${c}`
+  original.forEach((row, _, r) => {
+    const cells = splitRow(line(r))
+    if (cells.length === columns) row.forEach((cell, _o, c) => { if (/<(?:h[1-6]|ul|ol)\b/i.test(cells[c])) kept.set(own(r, c), cells[c]).set(JSON.stringify(cell.content.toJSON()), cells[c]) })
+  })
+  const out: string[] = []
   for (let r = 0; r < node.childCount; r++) {
     const row = node.child(r)
-    const was = original.child(r)
-    if (row.childCount !== was.childCount) return null
-    if (row.eq(was)) continue
+    const from = stays(r) ? r : r > 0 ? free.get(key(row))?.shift() : undefined
+    if (from !== undefined) { out.push(line(from)); continue }
     const cells: string[] = []
-    row.forEach((cell) => {
-      const md = renderBlock(pmToBlock({ type: 'paragraph', content: cell.firstChild?.toJSON().content ?? [] }))
-      cells.push(md.replace(/\n/g, ' ').replace(/(^|[^\\])\|/g, '$1\\|').replace(/(^|[^\\])\|/g, '$1\\|'))
+    row.forEach((cell, _, c) => {
+      const as = (r < original.childCount && cell.content.eq(original.child(r).child(c).content) ? kept.get(own(r, c)) : undefined) ?? kept.get(JSON.stringify(cell.content.toJSON()))
+      if (as !== undefined) { cells.push(as); return }
+      const md = renderBlock(pmToBlock({ type: 'paragraph', content: cellInline(cell.toJSON().content ?? []) }))
+      cells.push(md.replace(/\n/g, ' ').replace(/(\\*)\|/g, (m, b: string) => (b.length % 2 ? m : `${b}\\|`)))
     })
-    out[r === 0 ? 0 : r + 1] = `| ${cells.join(' | ')} |`
+    out.push(`| ${cells.join(' | ')} |`.normalize('NFC'))
   }
+  out.splice(1, 0, delimiter)
   return out.join('\n')
+}
+
+/** The delimiter row with only the changed columns' alignments rewritten; null when it can't be patched. */
+function alignLine(original: PMNode, node: PMNode, line: string): string | null {
+  const was = (original.attrs.align ?? []) as (string | null)[]
+  const now = (node.attrs.align ?? []) as (string | null)[]
+  const parts = line.split('|')
+  const first = parts[0].trim() === '' ? 1 : 0
+  for (let c = 0; c < original.child(0).childCount; c++) {
+    if ((was[c] ?? null) === (now[c] ?? null)) continue
+    const part = parts[first + c]
+    if (part === undefined || !/^\s*:?-+:?\s*$/.test(part)) return null
+    const a = now[c] ?? null
+    parts[first + c] = part.replace(/:?(-+):?/, (_, dashes: string) => `${a === 'left' || a === 'center' ? ':' : ''}${dashes}${a === 'right' || a === 'center' ? ':' : ''}`)
+  }
+  return parts.join('|')
 }
 
 const isNestedQuery = (j: JSONContent) => j.type === 'codeBlock' && String(j.attrs?.language ?? '') === 'query'
@@ -941,13 +977,21 @@ export function comparable(json: JSONContent): JSONContent {
   // A rendered block's link target is written in NFC (FR-FMT-12; issue #179): an NFD target is the same link.
   if (json.type === 'wikiLink' && typeof attrs.value === 'string') attrs.value = (attrs.href ? attrs.value : attrs.value.replace(/\\\|/g, '|')).normalize('NFC')
   if (json.type === 'wikiLink' && typeof attrs.href === 'string') attrs.href = attrs.href.normalize('NFC')
+  if (json.type === 'hardBreak' && attrs.html == null) delete attrs.html // a table cell's `<br>` (D-3607)
   // A table without alignment reads back as one `null` per column.
   if (json.type === 'table' && Array.isArray(attrs.align) && attrs.align.every((a: unknown) => a === null)) attrs.align = null
+  // A cell is compared as the line it is written on (D-3608): a list, and its tags shown as source, are the same content.
+  if (json.type === 'tableCell' || json.type === 'tableHeader') {
+    const line = comparable({ type: 'paragraph', content: cellInline(json.content ?? []) })
+    for (const n of line.content ?? []) if (n.text) n.text = n.text.replace(/[ \t\n]*<\/?(?:h[1-6]|ul|ol|li)\b[^<>]*>[ \t\n]*/gi, (t) => t.trim().toLowerCase())
+    return { type: json.type, content: [line] }
+  }
   const out: JSONContent = { type: json.type }
   if (Object.keys(attrs).length) out.attrs = attrs
   // An e-mail address in text always reads back as a GFM autolink literal (`mailto:` link with the address as its
   // text), even when written `\@`; it is the same content as the typed text (bug_3d_fr_edt_08_email_in_body_saves).
-  const marks = json.marks?.filter((m) => !(m.type === 'link' && json.text !== undefined && m.attrs?.href === `mailto:${json.text}`))
+  // `code` on a chip, a tag or a line break has no written form: the text around it carries it (D-3607, FR-EDT-08).
+  const marks = json.marks?.filter((m) => !(m.type === 'code' && json.type !== 'text') && !(m.type === 'link' && json.text !== undefined && m.attrs?.href === `mailto:${json.text}`))
   if (marks?.length) out.marks = marks
   if (json.text !== undefined) out.text = json.text.replace(/\r\n/g, '\n').normalize('NFC')
   if (json.content) {

@@ -23,6 +23,8 @@ import { htmlToMarkdown } from './html'
 import { noteHref, type LinkChoice } from './links'
 import { calloutFolds, chipAtCaret as chipAt, emptyNote, focusedMindmap, hintPlugin, isQueryCode, isQueryNode, linkTarget as linkParts, mindmapViews, PENDING_EMBED, presentation, QUERY_SOURCE_META, querySource, uiRefresh, type EditorUi } from './present'
 import { TeggRules } from './rules'
+import { cellContentOf, CellKeys, cellLinesOf, inCell, isCellKind, setCellBlock } from './cells'
+import { canTableAction, caretInCell, moveTableColumn, moveTableRow, selectTableColumn, selectTableRow, tableAction, TableKeys, tableInfo, type TableAction, type TableInfo } from './tables'
 import { teggExtensions, wikiLabel } from './schema'
 import { protectMindmaps } from './protect'
 import { attach, END_LIST, isUnwritten, loadDoc, queryWritesFit, reconcile, VerifyError, writtenItem, type Loaded } from './sourceDoc'
@@ -145,6 +147,11 @@ export interface TeggEditor {
   /** Slice OL (§3.3): `f` runs after each change of the document version (a doc-changing transaction, appended ones
    *  too, or a load); it must not dispatch. Returns the unsubscribe. */
   onVersion(f: () => void): () => void
+  /** As `onVersion`, for changes of the blocks only, called after the change is in the state: a save or a reload that
+   *  changes just the header doesn't count (D-3607). */
+  onBlocks(f: () => void): () => void
+  /** The table at the selection (tables.md §1); null outside a table. */
+  tableInfo(): TableInfo | null
   commands: {
     turnInto(kind: string, opts?: { level?: number; calloutType?: string }): boolean
     /** Slice MM (mm-mindmap §3.2): switch the mindmap block holding the caret; false elsewhere. */
@@ -181,7 +188,16 @@ export interface TeggEditor {
     /** `from`: the note the text was copied from; its relative paths then lead to the same files (slice SM-2). */
     pasteText(text: string, plain?: boolean, from?: string): boolean
     pasteHtml(html: string): boolean
-    tableAction(a: 'addRowBelow' | 'addColumnRight' | 'deleteRow' | 'deleteColumn'): boolean
+    /** Table editing (tables.md §1, D-3607): one undo step; false when the action isn't available or changes nothing. */
+    tableAction(a: TableAction): boolean
+    canTableAction(a: TableAction): boolean
+    selectTableRow(pos: number, row: number): boolean
+    /** Selected cells give way to a caret in one of them (a row or column menu that ended without an action). */
+    caretInCell(): boolean
+    selectTableColumn(pos: number, column: number): boolean
+    /** Moves one row or column to stand at index `to`; the header row neither moves nor is a target. */
+    moveTableRow(pos: number, from: number, to: number): boolean
+    moveTableColumn(pos: number, from: number, to: number): boolean
     insertBlock(kind: string, opts?: { level?: number }): boolean
     /** Replaces `from…to` (the typed `[[query` or `#tag`) with a link or tag, as its own undo step (FR-EDT-06 AC-6). */
     replaceWithLink(from: number, to: number, target: LinkChoice): boolean
@@ -498,7 +514,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
   let scrolledFor: object = NO_SCROLL_ASK
   const editor = new Editor({
     element: opts.element ?? document.createElement('div'),
-    extensions: teggExtensions([embedKeys(() => api), QueryGuard, ScrollAsk, MindmapKeys, TeggRules.configure({ ui: () => ui }), BlockSelection, ...(ui ? [presentation(ui)] : []), ...(opts.emptyHint !== undefined && !ui ? [emptyHint(opts.emptyHint)] : []), ...(opts.protectMindmaps ? [protectMindmaps(() => loading)] : []), ...(opts.extensions ?? [])]),
+    extensions: teggExtensions([embedKeys(() => api), QueryGuard, ScrollAsk, MindmapKeys, CellKeys, TableKeys, TeggRules.configure({ ui: () => ui }), BlockSelection, ...(ui ? [presentation(ui)] : []), ...(opts.emptyHint !== undefined && !ui ? [emptyHint(opts.emptyHint)] : []), ...(opts.protectMindmaps ? [protectMindmaps(() => loading)] : []), ...(opts.extensions ?? [])]),
     content: { type: 'doc', content: [{ type: 'paragraph' }] },
     editable: opts.editable ?? true,
     enableInputRules: false,
@@ -1056,6 +1072,11 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
   }
 
   const dispatch = (tr: Transaction) => view.dispatch(tr)
+  const ranTable = (tr: Transaction | null): boolean => {
+    if (!tr || !editor.isEditable) return false
+    dispatch(tr)
+    return true
+  }
 
   /** Source of the block selection: unchanged blocks as written in the file, others rendered (FR-EDT-13 AC-5). */
   function selectedSource(): string | null {
@@ -1433,8 +1454,17 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
           inline.forEach((c) => { list.push(c.type.name === 'rawInline' && String(c.attrs.source).startsWith('![') ? c.type.create({ source: String(c.attrs.source).replace(/(?<!\\)\|/g, '\\|') }, null, c.marks) : c) })
           inline = Fragment.from(list)
         }
+        if (inCell(state)) inline = cellLinesOf(inline, state.schema)
         const content = lead ? Fragment.from(state.schema.text(lead)).append(inline) : inline
         dispatch(state.tr.replaceSelection(new Slice(content, 0, 0)).scrollIntoView())
+        return true
+      }
+      // D-3608 (AC-48): in a table cell, text, headings and lists; other blocks as their text.
+      if (inCell(state)) {
+        const blocks = cellContentOf(nodes, state.schema)
+        if (!blocks.length) return true
+        const open = (n: PMNode) => (n.type.name === 'paragraph' ? 1 : 0)
+        dispatch(state.tr.replaceSelection(new Slice(Fragment.from(blocks), open(blocks[0]), open(blocks[blocks.length - 1]))).scrollIntoView())
         return true
       }
       // Slice MM (D-773): in a mindmap's List, lists, paragraphs and headings become items after the caret's item; in
@@ -1485,39 +1515,25 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       return commands.pasteText(md)
     },
     tableAction(a) {
-      if (a === 'addRowBelow') return editor.commands.addRowAfter()
-      if (a === 'deleteRow') return editor.commands.deleteRow()
-      // Columns: keep the table's alignment list in step (a Markdown table has one alignment per column).
-      const $f = editor.state.selection.$from
-      let col = -1
-      for (let d = $f.depth; d > 0; d--) if ($f.node(d).type.name === 'tableRow') { col = $f.index(d); break }
-      const ok = a === 'addColumnRight' ? editor.commands.addColumnAfter() : editor.commands.deleteColumn()
-      if (!ok || col < 0) return ok
-      const st = editor.state
-      const k = topIndex(st)
-      const table = st.doc.child(k)
-      if (table.type.name !== 'table') return ok
-      const align = Array.isArray(table.attrs.align) ? [...(table.attrs.align as (string | null)[])] : null
-      if (!align) return ok
-      if (a === 'addColumnRight') align.splice(col + 1, 0, null)
-      else align.splice(col, 1)
-      const tr = st.tr.setNodeMarkup(blockPos(st.doc, k), undefined, { ...table.attrs, align }).setMeta('appendedTransaction', st.tr)
-      if (a === 'addColumnRight') {
-        // The caret moves into the new column, like other table editors.
-        const $c = tr.doc.resolve(tr.mapping.map(st.selection.from))
-        for (let d = $c.depth; d > 0; d--) {
-          if ($c.node(d).type.name !== 'tableRow') continue
-          const row = $c.node(d)
-          if (col + 1 < row.childCount) {
-            let pos = $c.start(d)
-            for (let i = 0; i <= col; i++) pos += row.child(i).nodeSize
-            tr.setSelection(TextSelection.near(tr.doc.resolve(pos + 2)))
-          }
-          break
-        }
-      }
-      dispatch(tr)
-      return ok
+      return ranTable(tableAction(editor.state, a))
+    },
+    canTableAction(a) {
+      return editor.isEditable && canTableAction(editor.state, a)
+    },
+    caretInCell() {
+      return ranTable(caretInCell(editor.state))
+    },
+    selectTableRow(pos, row) {
+      return ranTable(selectTableRow(editor.state, pos, row))
+    },
+    selectTableColumn(pos, column) {
+      return ranTable(selectTableColumn(editor.state, pos, column))
+    },
+    moveTableRow(pos, from, to) {
+      return ranTable(moveTableRow(editor.state, pos, from, to))
+    },
+    moveTableColumn(pos, from, to) {
+      return ranTable(moveTableColumn(editor.state, pos, from, to))
     },
     insertBlock(kind, o = {}) {
       const s = editor.schema
@@ -1730,6 +1746,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       return true
     },
     slashInsert(from, to, kind, o = {}) {
+      if (inCell(editor.state)) return isCellKind(kind) && setCellBlock(editor, kind, { level: o.level, from, to })
       dispatch(editor.state.tr.delete(from, to))
       return commands.insertBlock(kind, o)
     },
@@ -1760,6 +1777,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     setBlock(kind, level = 1) {
       // The caret's own top-level text block only (R6's forms); the caret stays where it is.
       const st = editor.state
+      if (inCell(st)) return oneStep(() => setCellBlock(editor, kind, { level }))
       const { $from } = st.selection
       const p = $from.parent
       if (!editor.isEditable || $from.depth !== 1 || (p.type.name !== 'paragraph' && p.type.name !== 'heading')) return false
@@ -1774,6 +1792,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     toggleBulletList() {
       const item = caretItem()
       if (!editor.isEditable) return false
+      if (inCell(editor.state)) return oneStep(() => setCellBlock(editor, item && !item.ordered ? 'paragraph' : 'bulletList'))
       if (!item) return topParagraph() && oneStep(() => wrapInList(false))
       if (item.ordered) return false
       if (item.checked) return oneStep(() => setChecked(item.pos, null))
@@ -1781,7 +1800,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
     },
     toggleChecklistBlock() {
       const item = caretItem()
-      if (!editor.isEditable) return false
+      if (!editor.isEditable || inCell(editor.state)) return false
       if (!item) return topParagraph() && oneStep(() => wrapInList(true))
       if (item.ordered) return false
       if (item.checked) return oneStep(() => liftOut(item.depth))
@@ -2131,6 +2150,7 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
       if (blockSel()) dispatch(editor.state.tr.setMeta(blockSelKey, null))
     },
     caretBlock: () => topIndex(editor.state),
+    tableInfo: () => tableInfo(editor.state),
     pastePlainNext() {
       plainNext = true
     },
@@ -2212,6 +2232,16 @@ function createNoteEditor(opts: EditorOptions): TeggEditor {
         }
         return { anchor: one(sel.anchor), head: one(sel.head) }
       }
+    },
+    onBlocks(f) {
+      let blocks = editor.state.doc.content
+      const changed = () => queueMicrotask(() => {
+        if (destroyed || !versionListeners.has(changed) || blocks.eq(editor.state.doc.content)) return
+        blocks = editor.state.doc.content
+        f()
+      })
+      versionListeners.add(changed)
+      return () => { versionListeners.delete(changed) }
     },
     onVersion(f) {
       versionListeners.add(f)

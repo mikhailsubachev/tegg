@@ -19,7 +19,7 @@ const keep = (e: React.SyntheticEvent) => { if (e.type === 'pointerdown') downAt
 const longPress = () => { const held = downAt > 0 && performance.now() - downAt >= 500; downAt = 0; return held; };
 
 /** The `Block type` choices run when the row is open; `edit.blockType` toggles it. */
-export function FormatBar({ ed, onLink, onChanged }: { ed: TeggEditor; onLink: () => void; onChanged: () => void }) {
+export function FormatBar({ ed, onLink, onChanged, onTable }: { ed: TeggEditor; onLink: () => void; onChanged: () => void; onTable: () => void }) {
   const [, tick] = useReducer((n: number) => n + 1, 0);
   const [row, setRow] = useState(false);
   useEffect(() => {
@@ -69,13 +69,14 @@ export function FormatBar({ ed, onLink, onChanged }: { ed: TeggEditor; onLink: (
   const inLink = ed.editor.isActive('link') || $c.nodeBefore?.type.name === 'wikiLink' || $c.nodeAfter?.type.name === 'wikiLink';
   return (
     <div role="toolbar" aria-label={t('toolbar.label')} className="phone-format-bar">
+      {ed.editor.isEditable && ed.tableInfo() && button({ name: t('slash.table'), icon: 'table', command: 'edit.table', run: onTable })}
       {button({ name: t('phone.edit.heading'), icon: 'heading', command: 'edit.blockType', pressed: s?.block === 'heading', run: () => setRow(true) })}
       {button({ name: t('toolbar.bold'), icon: 'mark-bold', command: 'edit.bold', pressed: !!s?.bold, run: () => act(() => ed.commands.toggleMark('bold')) })}
       {button({ name: t('toolbar.italic'), icon: 'mark-italic', command: 'edit.italic', pressed: !!s?.italic, run: () => act(() => ed.commands.toggleMark('italic')) })}
       {button({ name: t('toolbar.link'), icon: 'link', command: 'edit.link', run: () => { if (hasSel || inLink) onLink(); else act(() => ed.commands.insertTrigger('[[')); } })}
       {button({ name: t('phone.edit.tag'), icon: 'tag', command: 'edit.tag', run: () => act(() => ed.commands.insertTrigger('#')) })}
       {button({ name: t('slash.bulletList'), icon: 'list', command: 'edit.bulletList', pressed: s?.block === 'bulletList', run: () => act(() => ed.commands.toggleBulletList()) })}
-      {button({ name: t('slash.checklist'), icon: 'checklist', command: 'edit.checklist', pressed: s?.block === 'checklist', run: () => act(() => ed.commands.toggleChecklistBlock()) })}
+      {button({ name: t('slash.checklist'), icon: 'checklist', command: 'edit.checklist', pressed: s?.block === 'checklist', disabled: s?.inCell, run: () => act(() => ed.commands.toggleChecklistBlock()) })}
       {button({ name: t('phone.edit.indent'), icon: 'indent', command: 'edit.indent', disabled: !s?.canIndent, run: () => act(() => ed.commands.indent()) })}
       {button({ name: t('phone.edit.outdent'), icon: 'outdent', command: 'edit.outdent', disabled: !s?.canOutdent, run: () => act(() => ed.commands.outdent()) })}
       {button({ name: t('phone.edit.undo'), icon: 'undo', command: 'edit.undo', disabled: !s?.canUndo, run: () => act(() => ed.commands.undo()) })}

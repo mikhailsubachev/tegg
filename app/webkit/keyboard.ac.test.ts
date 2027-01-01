@@ -160,7 +160,8 @@ for (let shard = 0; shard < AC2_SHARDS; shard++) test(`fr_ux_03_ac2_every_comman
     await sleep(60);
     const first = ((await paletteOptions(page))[0] ?? '').split('\n')[0].trim();
     if (first !== title) { failures.push(`"${title}" ranks "${first}" first`); continue; }
-    const disabled = /Coming in/.test((await paletteOptions(page))[0]);
+    // The table commands need the caret in a table (FR-EDT-02 AC-38; tables.ac.test.ts runs them).
+    const disabled = /Coming in|Put the cursor in a table first/.test((await paletteOptions(page))[0]);
     // 6A (trash-media.md R75): `Move to trash` would move Porada itself (FR-HIS-01 AC-3 runs it, trash.ac.test.ts).
     if (title === 'Move to trash') { await page.keyboard.press('Escape'); continue; }
     await page.keyboard.press('Enter');

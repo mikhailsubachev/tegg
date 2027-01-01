@@ -911,6 +911,22 @@ html[data-layout="phone"][data-format-bar] main.phone-main { padding-bottom: 48p
 /* FR-UX-04 AC-9: a docked panel is taller than the bar; room below the text so the caret's line can sit above it. */
 html[data-layout="phone"] main.phone-main:has(.phone-panel, .phone-link-panel) { padding-bottom: 50vh; }
 
+/* D-3607 (board MobileTables): the table sheet. */
+/* The highlighted row or column stays in view above it. */
+html[data-layout="phone"] .phone-sheet:has(.table-actions) { max-height: 62vh; }
+html[data-layout="phone"] .table-tabs { display: flex; padding: 3px; border-radius: 12px; background: var(--hover); margin-bottom: 8px; }
+html[data-layout="phone"] .table-tabs [role="tab"] { flex: 1; min-height: 48px; border: 0; border-radius: 10px; background: transparent; color: var(--text); font-size: 15px; }
+html[data-layout="phone"] .table-tabs [role="tab"][aria-selected="true"] { background: var(--bg); font-weight: 600; }
+html[data-layout="phone"] .table-actions > div + div { border-top: 1px solid var(--border); }
+html[data-layout="phone"] .table-actions button { display: flex; align-items: center; gap: 16px; min-height: 48px; min-width: 48px; border: 0; background: transparent; color: var(--text); font-size: 16px; padding: 0 4px; text-align: start; }
+html[data-layout="phone"] .table-group button { width: 100%; }
+html[data-layout="phone"] .table-actions button.danger { color: var(--danger); }
+html[data-layout="phone"] .table-actions button[aria-disabled="true"] { color: var(--muted); }
+html[data-layout="phone"] .table-align { display: flex; align-items: center; font-size: 16px; }
+html[data-layout="phone"] .table-align > span { flex: 1; padding: 0 4px; }
+html[data-layout="phone"] .table-align button { justify-content: center; border-radius: 10px; padding: 0; }
+html[data-layout="phone"] .table-align button[aria-pressed="true"] { background: var(--hover); color: var(--accent); }
+
 /* §10.1, §10.2: the suggestion panels and the link panel, docked in the bar's place. */
 html[data-layout="phone"] .phone-panel,
 html[data-layout="phone"] .phone-link-panel {

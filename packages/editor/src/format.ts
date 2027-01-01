@@ -2,6 +2,7 @@
 // phone's formatting bar renders from `formatState` on every transaction. A pure function of the editor state.
 
 import { NodeSelection, type EditorState } from '@tiptap/pm/state'
+import { inCell } from './cells'
 import { liftListItem, sinkListItem } from '@tiptap/pm/schema-list'
 import { redoDepth, undoDepth } from '@tiptap/pm/history'
 import { chipAtCaret } from './present'
@@ -18,6 +19,8 @@ export type FormatState = {
   canUndo: boolean
   canRedo: boolean
   editable: boolean
+  /** The caret is in a table cell (tables.md §4). */
+  inCell: boolean
 }
 
 const OTHER = new Set(['blockquote', 'callout', 'codeBlock', 'table'])
@@ -41,6 +44,8 @@ export function formatState(state: EditorState): FormatState {
         block = list === 'orderedList' ? 'orderedList' : n.attrs.checked !== null ? 'checklist' : 'bulletList'
         inItem = true
         decided = true
+      } else if (n.type.name === 'tableCell' || n.type.name === 'tableHeader') {
+        break // a cell's own text, heading or list (D-3608)
       } else if (OTHER.has(n.type.name)) {
         decided = true
       }
@@ -86,5 +91,6 @@ export function formatState(state: EditorState): FormatState {
     canUndo: undoDepth(state) > 0,
     canRedo: redoDepth(state) > 0,
     editable,
+    inCell: inCell(state) > 0,
   }
 }

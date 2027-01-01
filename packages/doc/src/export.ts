@@ -6,7 +6,8 @@ import { calloutBody, calloutHead, isMindmapBlock } from './mindmap.js'
 import { markdownTree } from './parse.js'
 import { CALLOUT_WORDS, calloutLabel, decodePath, imageText, isImage, isPdf, localPath, soleFile } from './standard.js'
 import { encodePath, linkText } from './standardize.js'
-import { displayTable, needsDisplayTable } from './table.js'
+import type { PhrasingContent } from 'mdast'
+import { cellLines, displayTable, needsDisplayTable } from './table.js'
 
 export type ExportTarget =
   | { kind: 'note' } // a note, day or tag: only the link's text stays (D-3511)
@@ -590,7 +591,7 @@ function bodyText(b: ExportBody, c: Collected, s: ExportStrings, skipTitle: stri
       const again = markdownTree(withDefinitions(shown, src, defs)).children[0] as Any | undefined
       if (again?.type === 'table') [rows, y] = [again.children as Any[], { src: shown, line: () => 0 }]
     }
-    return rows.map((r) => (r.children ?? []).map((cell) => settle(inlines(y, cell.children)).replace(/\n/g, ' ').trim()).join(' | ')).join('\n')
+    return rows.map((r) => (r.children ?? []).map((cell) => settle(inlines(y, cellLines((cell.children ?? []) as PhrasingContent[]) as Any[])).replace(/\n/g, ' ').trim()).join(' | ')).join('\n')
   }
 
   const query = (q: ExportQuery): string[] => {

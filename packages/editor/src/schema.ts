@@ -24,8 +24,9 @@ const TableAlign = Extension.create({
       props: {
         decorations(state) {
           const decos: Decoration[] = []
-          state.doc.forEach((table, pos) => {
-            if (table.type.name !== 'table' || !Array.isArray(table.attrs.align)) return
+          state.doc.descendants((table, pos) => {
+            if (table.type.name !== 'table') return !table.isTextblock // a table in a quote, a list or a callout too (D-3607)
+            if (!Array.isArray(table.attrs.align)) return false
             const align = table.attrs.align as (string | null)[]
             table.forEach((row, rowOff) => {
               row.forEach((cell, cellOff, i) => {
@@ -36,6 +37,7 @@ const TableAlign = Extension.create({
                 }
               })
             })
+            return false
           })
           return decos.length ? DecorationSet.create(state.doc, decos) : null
         },
@@ -296,7 +298,8 @@ export function teggExtensions(extra: AnyExtension[] = []): AnyExtension[] {
       hardBreak: false,
     }),
     CodeBlockExit,
-    HardBreak.extend({ addKeyboardShortcuts: () => ({ 'Shift-Enter': ({ editor }) => editor.commands.setHardBreak() }) }),
+    // `html`: the tag of a line break in a table cell, as it was written (D-3607).
+    HardBreak.extend({ addAttributes: () => ({ html: { default: null, rendered: false } }), addKeyboardShortcuts: () => ({ 'Shift-Enter': ({ editor }) => editor.commands.setHardBreak() }) }),
     Bold.extend(noRules),
     Italic.extend(noRules),
     Strike.extend(noRules),
