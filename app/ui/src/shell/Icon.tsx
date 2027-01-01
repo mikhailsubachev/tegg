@@ -164,6 +164,7 @@ const PATHS: Record<string, string> = {
   dot: 'M12 9a3 3 0 1 1 0 6 3 3 0 0 1 0-6z',
   link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
   external: 'M14 4h6v6M20 4l-9 9M18 14v5H5V6h5',
+  'chevron-up': 'M6 15l6-6 6 6',
   'chevron-down': 'M6 9l6 6 6-6',
   'chevron-right': 'M9 6l6 6-6 6',
   'chevron-left': 'M15 6l-6 6 6 6',

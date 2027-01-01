@@ -35,6 +35,8 @@ const PHONE_OWN: readonly string[] = [
   'edit.table', 'table.',
   // D-3606 (ms6-trash-media, the pages of a PDF): the zoom buttons.
   'media.pdf.',
+  // D-3615 (android-types §3): the type settings page, its sheets and questions, New type and a job's Close.
+  'typeSettings.', 'property.icon', 'card.', 'iconPicker.', 'newType.', 'typePage.createType', 'job.status.close',
 ];
 
 function set(el: Element, id: string) {

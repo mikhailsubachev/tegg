@@ -349,10 +349,10 @@ export function Sidebar({ route, types, onGo, onSearch, onNewObject, onNewType, 
         <PinnedSection route={route} types={types} onGo={onOpenPinned ?? onGo} collapsed={pinnedCollapsed} onCollapse={(c) => onPinnedCollapse?.(c)} readOnly={page} />
         <div className="section-head">
           <span>{t('frame.types')}</span>
-          {!page && <button tabIndex={0} type="button" className="icon-button small" aria-label={t('frame.newType')} title={t('frame.newType')} data-command="type.new"
+          <button tabIndex={0} type="button" className="icon-button small" aria-label={t('frame.newType')} title={t('frame.newType')} data-command="type.new"
             onClick={(e) => { e.currentTarget.focus(); onNewType(); }}>
             <Icon name="plus" size={14} />
-          </button>}
+          </button>
         </div>
         <ul className="types" aria-label={t('frame.types')} role={page ? 'list' : undefined}>
           {types.map((e) => {

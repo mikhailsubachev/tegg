@@ -383,17 +383,17 @@ export function TypePage({ typeKey, type, types, plural, refresh, heading, sort,
           {type?.description && <p className="type-description" data-user-content>{type.description}</p>}
           {rows && typeKey.normalize('NFC') === 'task' && type ? <TasksSummary refresh={refresh} /> : rows && <p className="type-count">{t('typePage.countPlural', { count: rows.length, plural: '\u0000' }).split('\u0000')[0]}<span data-user-content>{pluralName}</span>{t('typePage.countPlural', { count: rows.length, plural: '\u0000' }).split('\u0000')[1]}</p>}
         </div>
-        {type && !phone && (
+        {type && (
           <div className="page-actions">
             <TypeSettingsButton onClick={onSettings} />
-            <button tabIndex={0} type="button" className="text-button primary" data-command="type.newObject" onClick={onNew}>
+            {!phone && <button tabIndex={0} type="button" className="text-button primary" data-command="type.newObject" onClick={onNew}>
               {t('cmd.newOfType', { name: '\u0000' }).split('\u0000')[0]}<span data-user-content>{name}</span>{t('cmd.newOfType', { name: '\u0000' }).split('\u0000')[1]}
-            </button>
+            </button>}
           </div>
         )}
       </header>}
       {!type && <p role="note" className="type-note">{t('typePage.noDefinition', { value: plural })}</p>}
-      {!type && onDefine && !phone && (() => {
+      {!type && onDefine && (() => {
         // The value as written, once a row is read; until then its key (the route has only the key).
         const v = value ?? typeKey;
         const ok = canDefine(v).ok;
@@ -403,7 +403,7 @@ export function TypePage({ typeKey, type, types, plural, refresh, heading, sort,
             <button type="button" className="text-button" data-command="typePage.createType" aria-disabled={ok ? undefined : 'true'}
               aria-description={ok ? undefined : t('typePage.cannotDefine')} title={ok ? undefined : t('typePage.cannotDefine')}
               onClick={() => { if (ok) onDefine(v); }}>
-              {before}<span data-user-content>{v}</span>{after}
+              <span>{before}<span data-user-content>{v}</span>{after}</span>
             </button>
           </p>
         );

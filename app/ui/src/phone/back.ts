@@ -58,11 +58,11 @@ function commitFocusedTitle(): void {
   if (a?.matches('.phone-title-row .title-field')) flushSync(() => a.blur());
 }
 
-/** The focused property field, if any. */
+/** The focused property field, if any; also a field of a type's settings (D-3615, android-types §3). */
 function propertyField(): HTMLElement | null {
   if (typeof document === 'undefined') return null;
   const a = document.activeElement as HTMLElement | null;
-  return a && a.matches('input, textarea, [contenteditable="true"]') && a.closest('[data-attribute-panel]') ? a : null;
+  return a && a.matches('input, textarea, [contenteditable="true"]') && a.closest('[data-attribute-panel], .type-settings') ? a : null;
 }
 
 /** Focuses the merge banner or the deleted alert when one is shown; true when it did. */

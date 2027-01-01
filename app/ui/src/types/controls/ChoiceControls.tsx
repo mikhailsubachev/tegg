@@ -65,8 +65,11 @@ export function OptionsPopup({ label, anchor, choices, current, onChoose, onClos
 }
 
 /** Slice NH (note-header §1.4, FR-EDT-07 AC-32; D-3302): the same options as a bottom sheet named after the property. */
-function OptionsSheet({ title, label, anchor, choices, current, onChoose, onClose }: {
+function OptionsSheet({ title, label, anchor, choices, current, plain, footer, onChoose, onClose }: {
   title: string;
+  /** D-3615: the app's own list (a property's type, an option's state): no colour dots, and the title is the app's. */
+  plain?: boolean;
+  footer?: string;
   label: string;
   anchor: HTMLElement | null;
   choices: (Choice & { clear?: boolean })[];
@@ -87,23 +90,29 @@ function OptionsSheet({ title, label, anchor, choices, current, onChoose, onClos
     return from < 0 ? (d === 1 ? 0 : choices.length - 1) : (from + d + choices.length) % Math.max(1, choices.length);
   });
   return (
-    <Sheet title={title} userTitle opener={anchor} onClose={onClose}>
+    <Sheet title={title} userTitle={!plain} opener={anchor} onClose={onClose}>
       {choices.length === 0 && <p className="options-none">{t('panel.allChosen')}</p>}
-      <div ref={ref} role="listbox" aria-label={label} tabIndex={-1} className="options-sheet" aria-activedescendant={sel >= 0 ? `${base}-${sel}` : undefined}
+      <div ref={ref} role="listbox" aria-label={label} tabIndex={-1} className="options-sheet" aria-activedescendant={sel >= 0 ? `${base}-${sel}` : undefined} aria-describedby={footer ? `${base}-footer` : undefined}
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); step(e.key === 'ArrowDown' ? 1 : -1); }
           else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); const c = choices[sel >= 0 ? sel : choices.findIndex(is)]; if (c) onChoose(c); }
         }}>
         {choices.map((c, i) => (
           <div key={c.clear ? 'clear' : c.value} id={`${base}-${i}`} role="option" aria-selected={is(c)} className={`option${i === sel ? ' selected' : ''}${c.clear ? ' clear-option' : ''}`} onClick={() => onChoose(c)}>
-            {!c.clear && <span className="option-dot" aria-hidden="true" style={{ background: c.color ? `var(--type-${c.color})` : 'var(--muted)' }} />}
+            {!c.clear && !plain && <span className="option-dot" aria-hidden="true" style={{ background: c.color ? `var(--type-${c.color})` : 'var(--muted)' }} />}
             <span className="option-text" data-user-content={c.clear ? undefined : ''}>{c.label}</span>
             {is(c) && <Icon name="check" size={18} />}
           </div>
         ))}
       </div>
+      {footer && <p id={`${base}-footer`} className="hint">{footer}</p>}
     </Sheet>
   );
+}
+
+/** D-3615 (docs/contracts/android-types.md §3): the type settings' lists, a bottom sheet on the phone. */
+export function SettingsOptions(p: Parameters<typeof OptionsPopup>[0]) {
+  return isPhone() ? <OptionsSheet {...p} title={p.label} plain onClose={() => p.onClose(true)} /> : <OptionsPopup {...p} />;
 }
 
 export function CheckboxControl({ name, desc, raw, invalid, disabled, onValue, inputRef }: {

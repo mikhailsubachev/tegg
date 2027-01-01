@@ -701,6 +701,7 @@ pub(crate) fn open_synced(app: &AppHandle, root: &Path, engine: Option<SyncEngin
     })?;
     let core = crate::core(&app.state::<AppState>())?;
     core.jobs().allow_note_rename(); // §27.2 (D-3601)
+    core.jobs().allow_type_jobs(); // android-types §2 (D-3615)
     let w = start_worker(app, root, se, &core, uploads);
     *shell(app).worker.lock().unwrap_or_else(|p| p.into_inner()) = Some(w);
     Ok(info)

@@ -6,8 +6,10 @@ import { t } from '../i18n/catalog';
 import { Icon } from '../shell/Icon';
 import { pushLayer } from './back';
 
-export function Sheet({ title, userTitle, description, opener: from, onClose, children }: {
+export function Sheet({ title, userTitle, description, opener: from, attrs, onClose, children }: {
   title: string;
+  /** D-3615: `data-*` attributes of the dialog, for a picker that has them on the desktop too. */
+  attrs?: Record<`data-${string}`, string>;
   /** Slice AND-7 (android-views §4): the sheet's `aria-description` (the sort sheet's scope line). */
   description?: string;
   /** The title is the user's text (a property's name), not the app's. */
@@ -52,7 +54,7 @@ export function Sheet({ title, userTitle, description, opener: from, onClose, ch
   return createPortal(
     <div className="phone-sheet-layer">
       <div className="phone-scrim" onClick={closeNow} />
-      <div ref={box} role="dialog" aria-modal="true" aria-label={title} aria-description={description} className="phone-sheet"
+      <div {...attrs} ref={box} role="dialog" aria-modal="true" aria-label={title} aria-description={description} className="phone-sheet"
         onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeNow(); } }}>
         <div className="phone-sheet-head">
           <h2 data-user-content={userTitle ? '' : undefined}>{title}</h2>

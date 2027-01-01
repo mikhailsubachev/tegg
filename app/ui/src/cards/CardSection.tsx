@@ -5,6 +5,9 @@
 import { cardKeys, defaultCard } from '@tegg/schema';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { t } from '../i18n/catalog';
+import { isPhone } from '../phone/layout';
+import { MoveButtons } from '../phone/MoveButtons';
+import { Sheet } from '../phone/Sheet';
 import { typeCardExample } from '../ipc/cards';
 import type { CardDataDto, CardExampleDto, TypeDto, TypeOpDto } from '../ipc/types';
 import { LucideIcon } from '../icons/LucideIcon';
@@ -88,7 +91,7 @@ export function CardSection({ type: given, ro, send, apiRef }: {
   const move = (key: string, delta: -1 | 1) => {
     const next = cardMove(type, key, delta);
     if (!next || off) return;
-    focusKey.current = key;
+    if (!isPhone()) focusKey.current = key;
     write(next);
     const pos = cardKeys(type, next).indexOf(nfc(key)) + 1;
     setLive((l) => ({ text: t('typeSettings.cardMoved', { name: nameOf(key), position: pos }), seq: (l?.seq ?? 0) + 1 }));
@@ -165,17 +168,17 @@ export function CardSection({ type: given, ro, send, apiRef }: {
           </div>
           <ul ref={listRef} role="list" aria-label={t('typeSettings.cardList')} className="card-list">
             <li data-card-key="title" className="card-row fixed">
-              <span className="card-row-handle placeholder" aria-hidden="true" />
+              {!isPhone() && <span className="card-row-handle placeholder" aria-hidden="true" />}
               <span className="card-row-title">{t('typeSettings.cardTitle')}</span>
               <span className="card-kind">{t('typeSettings.cardAlways')}</span>
             </li>
-            {rows.map((k) => {
+            {rows.map((k, at) => {
               const a = attrs.find((x) => nfc(x.key) === k);
               const kind = kindOf(k);
               const dropBefore = drag && drag.before === k && drag.key !== k;
               return (
                 <li key={k} data-card-key={k} className={`card-row${drag?.key === k ? ' dragging' : ''}${dropBefore ? ' drop-before' : ''}`}>
-                  <span role="button" tabIndex={0} className="card-row-handle" data-card-handle={k} data-command="card.move" aria-label={t('typeSettings.cardDrag', { name: nameOf(k) })}
+                  {!isPhone() && <span role="button" tabIndex={0} className="card-row-handle" data-card-handle={k} data-command="card.move" aria-label={t('typeSettings.cardDrag', { name: nameOf(k) })}
                     aria-disabled={off || undefined} aria-description={reason ?? undefined}
                     onMouseDown={startDrag(k)}
                     onKeyDown={(e) => {
@@ -185,10 +188,11 @@ export function CardSection({ type: given, ro, send, apiRef }: {
                       move(k, e.key === 'ArrowUp' ? -1 : 1);
                     }}>
                     <Glyph d={GRIP} />
-                  </span>
+                  </span>}
                   <span className="card-row-icon">{a?.resolvedIcon ? <LucideIcon icon={a.resolvedIcon} dataIcon={a.icon ?? a.resolvedIcon.name} size={14} /> : null}</span>
                   <span className="card-name" data-user-content={a ? '' : undefined}>{nameOf(k)}</span>
                   <span className="card-kind">{t(`typeSettings.cardKind.${kind}`)}</span>
+                  {isPhone() && <MoveButtons name={nameOf(k)} index={at} count={rows.length} command="card.move" disabled={off} reason={reason} onMove={(d) => move(k, d)} />}
                   <button type="button" tabIndex={0} className="icon-button small card-row-remove" data-command="card.remove" aria-label={t('typeSettings.cardRemove', { name: nameOf(k) })}
                     aria-disabled={off || undefined} aria-description={reason ?? undefined}
                     onClick={() => { if (!off) write(cardRemove(type, k)); }}>
@@ -249,8 +253,10 @@ function AddPopover({ type, choices, nameOf, anchor, onChoose, onClose }: {
   const [sel, setSel] = useState(0);
   const ref = useRef<HTMLDivElement | null>(null);
   const input = useRef<HTMLInputElement | null>(null);
-  useEffect(() => { input.current?.focus(); }, []);
+  const phone = isPhone();
+  useEffect(() => { if (!phone) input.current?.focus(); }, []);
   useEffect(() => {
+    if (phone) return; // the sheet has its own scrim
     const outside = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node) && !anchor.current?.contains(e.target as Node)) onClose(false); };
     document.addEventListener('mousedown', outside, true);
     return () => document.removeEventListener('mousedown', outside, true);
@@ -264,9 +270,8 @@ function AddPopover({ type, choices, nameOf, anchor, onChoose, onClose }: {
   const flat = groups.flatMap((g) => g.keys);
   const cur = Math.min(sel, Math.max(0, flat.length - 1));
   const id = (k: string) => `card-add-${[...k].map((c) => c.codePointAt(0)!.toString(36)).join('-')}`;
-  return (
-    <div ref={ref} role="dialog" aria-label={t('typeSettings.cardAdd')} className="popover card-add-popover"
-      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(true); } }}>
+  const body = (
+    <>
       <input ref={input} type="text" role="combobox" aria-label={t('typeSettings.cardFind')} placeholder={t('typeSettings.cardFind')} aria-expanded="true"
         aria-controls="card-add-list" aria-autocomplete="list" aria-activedescendant={flat[cur] ? id(flat[cur]) : undefined} value={q} spellCheck={false} autoComplete="off"
         className="card-add-find"
@@ -299,6 +304,14 @@ function AddPopover({ type, choices, nameOf, anchor, onChoose, onClose }: {
       ) : (
         <p role="status" className="empty">{t('typeSettings.cardNoMatch', { query: q.trim() })}</p>
       )}
+    </>
+  );
+  // D-3615 (android-types §3): a bottom sheet on the phone, its search field not focused.
+  if (phone) return <Sheet title={t('typeSettings.cardAdd')} opener={anchor.current} onClose={() => onClose(false)}><div className="card-add-sheet">{body}</div></Sheet>;
+  return (
+    <div ref={ref} role="dialog" aria-label={t('typeSettings.cardAdd')} className="popover card-add-popover"
+      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(true); } }}>
+      {body}
     </div>
   );
 }

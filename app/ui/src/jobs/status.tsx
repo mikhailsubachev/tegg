@@ -3,11 +3,16 @@
 // Nothing is shown when no other file is rewritten.
 import { t } from '../i18n/catalog';
 import { useEffect } from 'react';
+import { isPhone } from '../phone/layout';
+import { Icon } from '../shell/Icon';
 import { cancelStatusJob, clearStatus, showList, undoLast, undoMove, useJobs } from './jobs';
 
 export function JobStatus() {
   const { status } = useJobs();
-  const hide = status?.hideAfter;
+  // D-3615 (android-types §3): the phone has no `Undo …` command and no Backups page, so an undoable result stays until
+  // it is closed.
+  const stays = isPhone() && status?.phase === 'done' && status.undo !== undefined;
+  const hide = stays ? undefined : status?.hideAfter;
   const id = status?.jobId;
   useEffect(() => {
     if (!hide || id === undefined) return;
@@ -23,6 +28,11 @@ export function JobStatus() {
         {status.cancel && <button type="button" tabIndex={0} className="link-button" onClick={cancelStatusJob}>{t('job.rename.cancel')}</button>}
         {status.show && <button type="button" tabIndex={0} className="link-button" onClick={() => (status.open ? status.open() : showList(true))}>{t('job.folderMove.show')}</button>}
         {status.undo !== undefined && <button type="button" tabIndex={0} className="link-button" onClick={() => void undoMove(status.undo!)}>{t('job.undo')}</button>}
+        {stays && (
+          <button type="button" tabIndex={0} className="icon-button" data-command="job.status.close" aria-label={t('job.status.close')} onClick={() => clearStatus(status.jobId)}>
+            <Icon name="x" size={18} />
+          </button>
+        )}
       </span>
     );
   }

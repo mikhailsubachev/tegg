@@ -19,13 +19,16 @@ import { openIconPicker } from '../icons/IconPicker';
 import { SettingsLayout, SettingsRow } from '../settings/SettingsLayout';
 import { ViewsSection } from '../views/ViewsSection';
 import { PopupMenu } from '../shell/Menu';
-import { CheckboxControl, OptionsPopup, SelectControl } from '../types/controls/ChoiceControls';
+import { CheckboxControl, SettingsOptions, SelectControl } from '../types/controls/ChoiceControls';
 import { FieldError, useErrorId, type Value } from '../types/controls/common';
 import { DateControl } from '../types/controls/DateControls';
 import { TextControl, type TextKind } from '../types/controls/TextControl';
 import { isPlainOptional } from '../types/optional';
 import { attrTypeLabel, colorName, nfc, typeErrorMessage } from '../types/util';
 import { PageHeading } from '../phone/PageHeading';
+import { pushLayer } from '../phone/back';
+import { isPhone } from '../phone/layout';
+import { MoveButtons } from '../phone/MoveButtons';
 
 type Save = 'saved' | 'saving' | 'failed';
 const BUILT_IN_ROWS = ['title', 'description', 'tags', 'review', 'created', 'modified'];
@@ -37,6 +40,8 @@ const SECTION_LABEL: Record<SectionId, string> = {
   views: 'ts.section.views', delete: 'ts.delete',
 };
 const TAG_SECTIONS = new Set<SectionId>(['card', 'hidden', 'views']);
+/** D-3615: views are edited on the Mac (D-2006), and nothing in Templates can be used yet. */
+const NOT_ON_PHONE = new Set<SectionId>(['templates', 'views']);
 const NO_OPTIONS = new Set(['text', 'long-text', 'number', 'checkbox', 'date', 'date-time', 'date-range', 'url', 'email', 'relation']);
 
 /** Splits a catalog message around one user-content variable, so the variable can be marked `data-user-content`. */
@@ -44,6 +49,9 @@ function withUser(key: string, name: string, value: string, vars: Record<string,
   const [a, b] = t(key, { ...vars, [name]: '\u0000' }).split('\u0000');
   return <>{a}<span data-user-content>{value}</span>{b}</>;
 }
+
+/** The phone's line below a control that needs every note of the vault (D-3615, FR-TYP-04 AC-18). */
+const OnMac = () => <p className="hint on-mac" data-on-mac="">{t('ts.onMac')}</p>;
 
 /** A dialog shell: `aria-modal`, Esc = Cancel, the focus returns to the opener (§14.7.3). */
 export function Dialog({ label, onCancel, children, className, restore, role = 'dialog' }: {
@@ -53,6 +61,10 @@ export function Dialog({ label, onCancel, children, className, restore, role = '
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const opener = useRef<HTMLElement | null>(typeof document !== 'undefined' ? (document.activeElement as HTMLElement | null) : null);
+  // android-types §3: on the phone system Back cancels the dialog.
+  const cancelRef = useRef(onCancel);
+  cancelRef.current = onCancel;
+  useEffect(() => (isPhone() ? pushLayer(() => cancelRef.current()) : undefined), []);
   useEffect(() => {
     const el = ref.current;
     return () => {
@@ -83,7 +95,7 @@ export function Dialog({ label, onCancel, children, className, restore, role = '
 }
 
 /** A text setting committed with ⏎ or on leaving it; `check` returns a message to refuse it locally. */
-function TextSetting({ label, value, disabled, desc, descAsText, multiline, check, onCommit, error, inputRef, onDraft, row }: {
+function TextSetting({ label, value, disabled, desc, descAsText, multiline, check, onCommit, error, inputRef, onDraft, row, below }: {
   label: string;
   /** Slice OC (R219): one `SettingsRow` (General); otherwise the label above the field (a property's body). */
   row?: boolean;
@@ -99,6 +111,8 @@ function TextSetting({ label, value, disabled, desc, descAsText, multiline, chec
   onDraft?: (v: string) => void;
   /** D-1515: `desc` also as hidden text next to the field (the folder field only). */
   descAsText?: boolean;
+  /** A line shown below the field. */
+  below?: React.ReactNode;
 }) {
   const [v, setV] = useState(value);
   const [local, setLocal] = useState<string | null>(null);
@@ -130,6 +144,7 @@ function TextSetting({ label, value, disabled, desc, descAsText, multiline, chec
       {/* D-1515: the description also as hidden text, for the macOS tree (D-1424's way). */}
       {desc && descAsText && <span className="sr-only" data-description-text="">{desc}</span>}
       <FieldError id={errId} text={shown} />
+      {below}
     </>
   );
   if (row) return <SettingsRow label={label} labelFor={inputId}>{field}</SettingsRow>;
@@ -188,8 +203,10 @@ function useTypeWriter(key: string, setType: (t: TypeDto) => void, latest: React
   return { send, save, setSave, conflict, setConflict, errors, setErrors, pending, sent };
 }
 
-export function TypeSettingsPage({ typeKey, types, refresh, heading, onDeleted, onOpenTrash, request, onAddView }: {
+export function TypeSettingsPage({ typeKey, types, refresh, heading, onDeleted, onOpenTrash, request, onAddView, complete = true }: {
   typeKey: string;
+  /** D-3615 (android-types §3): every note of the vault is here, so changes of several notes are offered. Always on the Mac. */
+  complete?: boolean;
   /** Slice OC (v1-cards §11, `card.edit`): scroll this section's `h2` to the top, then focus the control whose
    *  `data-command` is `focus`; `nonce` changes with each navigation. */
   request?: { section?: string; focus?: string; nonce: number };
@@ -239,14 +256,14 @@ export function TypeSettingsPage({ typeKey, types, refresh, heading, onDeleted, 
             <p>{t('deletedType.body', { name: del.name, count: del.count })}</p>
             <div className="form-actions">
               <button data-command="typeSettings.undoDelete" type="button" tabIndex={0} onClick={() => void undoMove(del.jobId, true)}>{t('deletedType.undo')}</button>
-              <button data-command="typeSettings.openTrash" type="button" tabIndex={0} onClick={() => onOpenTrash?.()}>{t('deletedType.openTrash')}</button>
+              {onOpenTrash && <button data-command="typeSettings.openTrash" type="button" tabIndex={0} onClick={onOpenTrash}>{t('deletedType.openTrash')}</button>}
             </div>
           </>
         )}
       </div>
     );
   }
-  return <Settings type={type} types={types} usage={usage} heading={heading} w={w} setType={setType} onDeleted={onDeleted} reload={reload} request={request} onAddView={onAddView} />;
+  return <Settings type={type} types={types} usage={usage} heading={heading} w={w} setType={setType} onDeleted={onDeleted} reload={reload} request={request} onAddView={onAddView} complete={complete} />;
 }
 
 /** The nearest scrolling ancestor of `el` (the pane that holds the sections). */
@@ -269,7 +286,8 @@ function NoIconGlyph() {
 /** Why a type file can't be changed here (AR-07 AC-3, AC-4), or null. */
 const readOnlyReason = (type: TypeDto) => (type.state === 'newer' ? t('ts.newer') : type.state !== 'ok' ? t('typePage.columnsInvalid') : null);
 
-function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, request, onAddView }: {
+function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, request, onAddView, complete }: {
+  complete: boolean;
   request?: { section?: string; focus?: string; nonce: number };
   onAddView?: () => void;
   reload?: () => void;
@@ -282,10 +300,11 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
   onDeleted: () => void;
 }) {
   const ro = type.state !== 'ok';
+  const phone = isPhone();
   const others = types.filter((x) => nfc(x.key) !== nfc(type.key));
   const iconBtn = useRef<HTMLButtonElement | null>(null);
   const cardApi = useRef<CardSectionApi | null>(null);
-  const sections = SECTIONS.filter((x) => !(nfc(type.key) === 'tag' && TAG_SECTIONS.has(x)));
+  const sections = SECTIONS.filter((x) => !(nfc(type.key) === 'tag' && TAG_SECTIONS.has(x)) && !(phone && NOT_ON_PHONE.has(x)));
   const roReason = readOnlyReason(type);
   /** R215: the picker for the type icon (no `None`); the current icon writes nothing (D-2101). */
   const openTypeIcon = (anchor?: HTMLElement | null) => {
@@ -349,7 +368,7 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
     void ipc.folderMovePreview(type.key, v).then((r) => { if (previewSeq.current === n) setMoving(r.count); }, () => {});
   };
   const folderHelp = moving
-    ? t('ts.folderMoveHelp', { n: moving, plural: (moving === 1 ? type.name : type.plural).toLocaleLowerCase(), old: type.folder })
+    ? t(phone ? 'ts.folderMoveHelpPhone' : 'ts.folderMoveHelp', { n: moving, plural: (moving === 1 ? type.name : type.plural).toLocaleLowerCase(), old: type.folder })
     : t('ts.folderHelp4e');
   const set = (field: 'name' | 'plural' | 'folder' | 'icon' | 'color' | 'description', value: string | null, label: string) =>
     void w.send([{ op: 'set', field, value }], label, field);
@@ -383,7 +402,7 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
         </div>
       )}
       <div ref={layoutRef}>
-      <SettingsLayout className="type-settings-layout" nav={sections.map((x) => (
+      <SettingsLayout className="type-settings-layout" nav={phone ? null : sections.map((x) => (
         <a data-command="typeSettings.section" key={x} tabIndex={0} href={`#ts-${x}`} aria-current={current === x ? 'location' : undefined}
           onClick={(e) => { e.preventDefault(); goSection(x); }}>{t(SECTION_LABEL[x])}</a>
       ))}>
@@ -417,7 +436,8 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
                 ))}
               </div>
             </SettingsRow>
-            <TextSetting row label={t('ts.folder')} value={type.folder} disabled={ro} desc={folderHelp} descAsText error={w.errors.folder}
+            <TextSetting row label={t('ts.folder')} value={type.folder} disabled={ro || !complete} desc={complete ? folderHelp : t('ts.onMac')} descAsText={!phone}
+              below={!complete ? <OnMac /> : phone && moving ? <p className="hint">{folderHelp}</p> : null} error={w.errors.folder}
               check={(v) => { const r = checkFolder(v, types as never, type.key); return r ? t(`typeRule.${r.reason}`) : null; }}
               onDraft={previewFolder}
               onCommit={(v) => { setMoving(null); expectFolderMove(type.key); set('folder', v, t('ts.folder')); }} />
@@ -431,7 +451,7 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
               <h2>{t('ts.properties')}</h2>
               <p className="hint">{t('ts.tagNoProperties')}</p>
             </section>
-          ) : <PropertiesSection type={type} types={types} usage={usage} ro={ro} w={w} setType={setType} />}
+          ) : <PropertiesSection type={type} types={types} usage={usage} ro={ro} w={w} setType={setType} complete={complete} />}
 
           <section id="ts-builtIn" aria-labelledby="ts-builtIn-h" className="ts-section">
             <h2 id="ts-builtIn-h">{t('ts.builtIn')}</h2>
@@ -449,17 +469,18 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
             <h2 id="ts-review-h">{t('ts.review')}</h2>
             <div className="ts-field row">
               <button data-command="typeSettings.button4" type="button" role="switch" aria-label={t('ts.review')} aria-checked={type.review !== 'off'}
-                aria-disabled={ro || undefined}
+                aria-disabled={ro || !complete || undefined} aria-description={complete ? undefined : t('ts.onMac')}
                 className={`switch ${type.review !== 'off' ? 'on' : ''}`}
-                onClick={() => { if (!ro) setSwitching(type.review === 'off'); }}>
+                onClick={() => { if (!ro && complete) setSwitching(type.review === 'off'); }}>
                 <span className="switch-knob" aria-hidden="true" />
               </button>
               <span className="hint">{t('ts.reviewHelp')}</span>
             </div>
+            {!complete && <OnMac />}
             {switching !== null && <ReviewSwitchDialog type={type} on={switching} onClose={() => setSwitching(null)} onEmpty={() => void w.send([{ op: 'review', on: switching }], t('ts.review'), 'review')} />}
           </section>
 
-          <section id="ts-templates" aria-labelledby="ts-templates-h" className="ts-section">
+          {!phone && <section id="ts-templates" aria-labelledby="ts-templates-h" className="ts-section">
             <h2 id="ts-templates-h">{t('ts.templates')}</h2>
             <div className="ts-row">
               {type.template ? <><code data-user-content>{type.template}</code><span className="badge">{t('ts.defaultMark')}</span></> : <span className="hint">{t('ts.noTemplate')}</span>}
@@ -467,16 +488,18 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
               <Disabled control="ctl.newTemplate" />
               <Disabled control="ctl.editTemplate" />
             </div>
-          </section>
+          </section>}
 
-          {nfc(type.key) !== 'tag' && <ViewsSection type={type} send={w.send} reload={() => reload?.()} onAddView={() => onAddView?.()} />}
+          {!phone && nfc(type.key) !== 'tag' && <ViewsSection type={type} send={w.send} reload={() => reload?.()} onAddView={() => onAddView?.()} />}
 
           <section id="ts-delete" aria-labelledby="ts-delete-h" className="ts-section">
             <h2 id="ts-delete-h">{t('ts.delete')}</h2>
             {type.system ? <p className="hint">{t('ts.systemNoDelete')}</p> : (
               <>
-                {objects > 0 && <p className="hint">{t('deleteType.section', { name: type.name, n: objects, plural: typeWord(type, objects) })}</p>}
-                <button data-command="typeSettings.button5" type="button" className="text-button danger" disabled={ro} onClick={() => setDeleting(true)}>{withUser('ts.deleteType', 'name', type.name)}</button>
+                {objects > 0 && <p className="hint">{t(phone ? 'deleteType.sectionPhone' : 'deleteType.section', { name: type.name, n: objects, plural: typeWord(type, objects) })}</p>}
+                <button data-command="typeSettings.button5" type="button" className="text-button danger" disabled={ro} aria-disabled={complete ? undefined : true} aria-description={complete ? undefined : t('ts.onMac')}
+                  onClick={() => { if (complete) setDeleting(true); }}><span>{withUser('ts.deleteType', 'name', type.name)}</span></button>
+                {!complete && <OnMac />}
               </>
             )}
           </section>
@@ -493,7 +516,8 @@ function attrInput(a: AttributeDto, change: Partial<AttributeInputDto> = {}): At
   return { key: a.key, name: a.name, type: a.type, default: a.default ?? null, required: a.required, options: a.options, to: a.to, multiple: a.multiple, description: a.description, ...change };
 }
 
-function PropertiesSection({ type, types, usage, ro, w, setType }: {
+function PropertiesSection({ type, types, usage, ro, w, setType, complete }: {
+  complete: boolean;
   type: TypeDto; types: TypeDto[]; usage: TypeUsageDto | null; ro: boolean; w: ReturnType<typeof useTypeWriter>; setType: (t: TypeDto) => void;
 }) {
   // Slice OC (types.md FR-TYP-01 AC-24): one property open at a time.
@@ -515,7 +539,7 @@ function PropertiesSection({ type, types, usage, ro, w, setType }: {
     if (from < 0 || to < 0 || to >= attrs.length || to === from) return;
     const [a] = attrs.splice(from, 1);
     attrs.splice(to, 0, a);
-    focusHandle.current = key;
+    if (!isPhone()) focusHandle.current = key; // the phone's buttons keep the focus themselves
     setType({ ...type, attributes: attrs });
     void w.send([{ op: 'moveAttribute', key, to }], a.name, `attr:${key}`);
   };
@@ -524,7 +548,7 @@ function PropertiesSection({ type, types, usage, ro, w, setType }: {
       <h2 id="ts-properties-h">{t('ts.properties')}</h2>
       <div className="prop-list">
         {type.attributes.map((a, i) => (
-          <PropertyGroup key={a.key} attr={a as AttributeDto} index={i} type={type} types={types} usage={usage} ro={ro} w={w} setType={setType} onDeleting={() => addBtn.current?.focus()}
+          <PropertyGroup key={a.key} attr={a as AttributeDto} index={i} type={type} types={types} usage={usage} ro={ro} w={w} setType={setType} complete={complete} onDeleting={() => addBtn.current?.focus()}
             expanded={open === a.key} onToggle={() => setOpen((o) => (o === a.key ? null : a.key))}
             onMove={(to) => move(a.key, to)}
             onDragStart={() => { dragKey.current = a.key; }}
@@ -594,7 +618,7 @@ function NewPropertyForm({ type, onAdd, onCancel, error }: {
           <span>{attrTypeLabel(names ? 'text' : kind)}</span><Icon name="chevron-down" size={12} />
         </button>
         {typeOpen && (
-          <OptionsPopup label={t('ts.type')} anchor={typeBtn.current} current={kind} choices={ATTR_TYPES.map((x) => ({ value: x.type, label: t(x.label) }))}
+          <SettingsOptions label={t('ts.type')} anchor={typeBtn.current} current={kind} choices={ATTR_TYPES.map((x) => ({ value: x.type, label: t(x.label) }))}
             onClose={(r) => { setTypeOpen(false); if (r) typeBtn.current?.focus(); }}
             onChoose={(c) => { setTypeOpen(false); typeBtn.current?.focus(); setKind(c.value); }} />
         )}
@@ -641,7 +665,8 @@ export function NewPropertyDialog({ type, types, fresh, onClose, onDone, attribu
   );
 }
 
-function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, expanded, onToggle, onMove, onDragStart, onDrop, onDeleting }: {
+function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, expanded, onToggle, onMove, onDragStart, onDrop, onDeleting, complete }: {
+  complete: boolean;
   attr: AttributeDto; index: number; type: TypeDto; types: TypeDto[]; usage: TypeUsageDto | null; ro: boolean; w: ReturnType<typeof useTypeWriter>;
   setType: (t: TypeDto) => void; expanded: boolean; onToggle: () => void; onMove: (to: number) => void; onDragStart: () => void; onDrop: () => void;
   /** The delete job is confirmed: the focus leaves the group that will go. */
@@ -649,6 +674,9 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
 }) {
   const fieldId = `attr:${a.key}`;
   const locked = a.builtIn;
+  const phone = isPhone();
+  // D-3615: where a note may be missing, only a property without values can go (its values are counted first).
+  const needsMac = !complete && !locked && (!usage || (usage.values?.[a.key] ?? 0) > 0);
   const unsupported = !a.supported;
   const off = ro || locked;
   const lockedDesc = locked ? t('ts.builtInLocked') : undefined;
@@ -709,7 +737,7 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
           aria-disabled={ro || undefined} aria-description={a.resolvedIcon ? undefined : t('typeSettings.noIcon')} onClick={pickIcon}>
           {a.resolvedIcon ? <LucideIcon icon={a.resolvedIcon} dataIcon={a.icon ?? a.resolvedIcon.name} size={14} /> : <NoIconGlyph />}
         </button>
-        <button data-command="typeSettings.button10" type="button" className="icon-button small handle" aria-label={t('ts.drag', { name: a.name })} data-handle={a.key} disabled={ro}
+        {!phone && <button data-command="typeSettings.button10" type="button" className="icon-button small handle" aria-label={t('ts.drag', { name: a.name })} data-handle={a.key} disabled={ro}
           draggable={!ro} onDragStart={(e) => { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', a.key); onDragStart(); }}
           onKeyDown={(e) => {
             if (!e.altKey || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
@@ -718,18 +746,19 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
             onMove(index + (e.key === 'ArrowUp' ? -1 : 1));
           }}>
           <Icon name="grip" size={14} />
-        </button>
+        </button>}
         <span className="prop-name" data-user-content>{a.name}</span>
         <span className="prop-type">{attrTypeLabel(a.type)}</span>
         {locked && <span className="badge">{t('ts.builtInBadge')}</span>}
         <span className="spacer" />
-        <button ref={editBtn} data-command="typeSettings.button11" type="button" tabIndex={0} className="text-button small" aria-expanded={expanded} disabled={ro}
+        <button ref={editBtn} data-command="typeSettings.button11" type="button" tabIndex={0} className="text-button small prop-edit" aria-expanded={expanded} disabled={ro}
           aria-label={t('ts.edit', { name: a.name })} onClick={(e) => { e.currentTarget.focus(); onToggle(); }}>
           <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={12} />
         </button>
       </div>
       {expanded && (
         <div className="prop-body">
+          {phone && <div className="prop-order"><span className="ts-label">{t('ts.order')}</span><MoveButtons name={a.name} index={index} count={type.attributes.length} command="typeSettings.move" disabled={ro} onMove={(d) => onMove(index + d)} /></div>}
           {unsupported && a.readOnlyReason === 'unsupported' && <p className="warning-text">{t('ts.unsupported', { type: attrTypeLabel(a.type) })}</p>}
           <TextSetting label={t('ts.name')} value={a.name} disabled={off || unsupported} desc={lockedDesc} error={w.errors[fieldId]}
             check={(v) => (v.trim() === '' ? t('typeRule.empty') : null)} onCommit={(v) => void update({ name: v.trim() }, t('ts.name'))} />
@@ -740,7 +769,7 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
               <span>{attrTypeLabel(a.type)}</span><Icon name="chevron-down" size={12} />
             </button>
             {typeOpen && (
-              <OptionsPopup label={t('ts.type')} anchor={typeBtn.current} current={a.type} choices={typeChoices} footer={t('ts.widenFooter')}
+              <SettingsOptions label={t('ts.type')} anchor={typeBtn.current} current={a.type} choices={typeChoices} footer={t('ts.widenFooter')}
                 onClose={(r) => { setTypeOpen(false); if (r) typeBtn.current?.focus(); }}
                 onChoose={(c) => { setTypeOpen(false); typeBtn.current?.focus(); chooseType(c.value); }} />
             )}
@@ -751,7 +780,7 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
           )}
           {defaultControl() && <div className="ts-field"><span className="ts-label">{t('ts.default')}</span>{defaultControl()}</div>}
           <label className="ts-field row">
-            <input type="checkbox" aria-label={t('ts.required')} aria-description={lockedDesc} checked={a.required} disabled={off || unsupported}
+            <input type="checkbox" data-command="typeSettings.required" aria-label={t('ts.required')} aria-description={lockedDesc} checked={a.required} disabled={off || unsupported}
               onChange={(e) => void update({ required: e.target.checked }, t('ts.required'))} />
             <span>{t('ts.required')}</span>
           </label>
@@ -763,7 +792,7 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
                   const on = (a.to ?? []).map(nfc).includes(nfc(x.key));
                   return (
                     <label key={x.key} className="row">
-                      <input type="checkbox" aria-label={x.name} checked={on} disabled={off}
+                      <input type="checkbox" data-command="typeSettings.allowedType" aria-label={x.name} checked={on} disabled={off}
                         onChange={() => {
                           const cur = a.to ?? [];
                           const next = on ? cur.filter((k) => nfc(k) !== nfc(x.key)) : [...cur, x.key];
@@ -775,7 +804,7 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
                 })}
               </div>
               <label className="ts-field row">
-                <input type="checkbox" aria-label={t('ts.multiple')} checked={a.multiple} disabled={off} onChange={(e) => void update({ multiple: e.target.checked }, t('ts.multiple'))} />
+                <input type="checkbox" data-command="typeSettings.multiple" aria-label={t('ts.multiple')} checked={a.multiple} disabled={off} onChange={(e) => void update({ multiple: e.target.checked }, t('ts.multiple'))} />
                 <span>{t('ts.multiple')}</span>
               </label>
             </>
@@ -783,10 +812,12 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
           <TextSetting label={t('ts.description')} value={a.description ?? ''} disabled={off || unsupported} desc={lockedDesc}
             onCommit={(v) => void update({ description: v.trim() === '' ? null : v }, t('ts.description'))} />
           <div className="form-actions">
-            <button data-command="typeSettings.button13" type="button" className="text-button danger" disabled={ro || locked} aria-description={lockedDesc} onClick={() => setDeleting(true)}>{t('ts.deleteProperty')}</button>
+            <button data-command="typeSettings.button13" type="button" className="text-button danger" disabled={ro || locked} aria-disabled={needsMac || undefined} aria-description={needsMac ? t('ts.onMac') : lockedDesc}
+              onClick={() => { if (!needsMac) setDeleting(true); }}>{t('ts.deleteProperty')}</button>
             <span className="spacer" />
             <button data-command="typeSettings.collapseProperty" type="button" tabIndex={0} className="text-button" onClick={collapse}>{t('ts.collapse', { name: a.name })}</button>
           </div>
+          {needsMac && <OnMac />}
         </div>
       )}
       {deleting && (
@@ -872,7 +903,7 @@ function OptionsEditor({ attr: a, type, usage, off: offAttr, locked, w, update, 
     const i = opts.findIndex((o) => o.label === label);
     const j = i + d;
     if (i < 0 || j < 0 || j >= opts.length) return;
-    focusLabel.current = label;
+    if (!isPhone()) focusLabel.current = label;
     [opts[i], opts[j]] = [opts[j], opts[i]];
     // D-3072: drawn at once (as an attribute's move is), so the next press starts from this place, not the file's.
     if (taskOpts) { showOptions(opts); void send({ op: 'moveOption', attr: a.key, label, to: j }); return; }
@@ -895,7 +926,7 @@ function OptionsEditor({ attr: a, type, usage, off: offAttr, locked, w, update, 
   };
   const stateOf = (o: OptionDto) => (STATES as readonly string[]).includes(o.state ?? '') ? (o.state as string) : 'open';
   const stateButton = (label: string | null, value: string) => (
-    <button type="button" role="combobox" tabIndex={0} className="option-state" aria-haspopup="listbox" aria-expanded={!!stateFor && stateFor.label === label}
+    <button type="button" role="combobox" tabIndex={0} data-command="typeSettings.optionState" className="option-state" aria-haspopup="listbox" aria-expanded={!!stateFor && stateFor.label === label}
       aria-label={`${t('typeSettings.state')} ${t(STATE_LABEL[value])}`} disabled={off}
       onClick={(e) => setStateFor({ label, anchor: e.currentTarget })}>
       {t(STATE_LABEL[value])}
@@ -910,21 +941,22 @@ function OptionsEditor({ attr: a, type, usage, off: offAttr, locked, w, update, 
     <div className="ts-field options-editor">
       <span className="ts-label">{t('ts.options')}</span>
       <ul aria-label={t('ts.options')} className="option-list">
-        {a.options.map((o) => {
+        {a.options.map((o, at) => {
           const n = used(o.label);
           const unknown = isStatus && !(STATES as readonly string[]).includes(o.state ?? '') ;
           return (
             <li key={o.label} className="option-row">
-              <button data-command="typeSettings.button18" type="button" tabIndex={0} className="icon-button small handle" aria-label={t('ts.dragOption', { label: o.label })} data-option-handle={`${a.key}:${o.label}`} disabled={off}
+              {!isPhone() && <button data-command="typeSettings.button18" type="button" tabIndex={0} className="icon-button small handle" aria-label={t('ts.dragOption', { label: o.label })} data-option-handle={`${a.key}:${o.label}`} disabled={off}
                 onKeyDown={(e) => { if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); e.stopPropagation(); moveOpt(o.label, e.key === 'ArrowUp' ? -1 : 1); } }}>
                 <Icon name="grip" size={12} />
                 <span className="sr-only" data-user-content>{o.label}</span>
-              </button>
+              </button>}
               {colorButton(o.label, o.color, o.label)}
               <OptionLabel label={o.label} disabled={off || n > 0} desc={lockDesc ?? (n > 0 ? renameUsed : undefined)} onCommit={(v) => commitLabel(o.label, v)} />
               {isStatus && stateButton(o.label, stateOf(o))}
               {unknown && o.state && <span role="status" className="hint warn">{t('typeSettings.unknownState', { value: o.state })}</span>}
-              <span className="hint">{t('ts.usedBy', { count: n })}</span>
+              <span className="hint option-used">{t('ts.usedBy', { count: n })}</span>
+              {isPhone() && <MoveButtons name={o.label} index={at} count={a.options.length} command="typeSettings.move" disabled={off} onMove={(d) => moveOpt(o.label, d)} />}
               <button data-command="typeSettings.button20" type="button" tabIndex={0} className="icon-button small" aria-label={t('ts.removeOption', { label: o.label })} disabled={off}
                 onClick={() => {
                   if (n > 0) { setRemoving({ label: o.label, count: n }); return; }
@@ -963,7 +995,7 @@ function OptionsEditor({ attr: a, type, usage, off: offAttr, locked, w, update, 
         popupLayer(),
       )}
       {stateFor && (
-        <OptionsPopup label={t('typeSettings.state')} anchor={stateFor.anchor}
+        <SettingsOptions label={t('typeSettings.state')} anchor={stateFor.anchor}
           choices={STATES.map((s) => ({ value: s, label: t(STATE_LABEL[s]) }))}
           current={stateFor.label === null ? draft?.state : stateOf(a.options.find((o) => o.label === stateFor.label) ?? { label: '', color: null, state: null })}
           onClose={(r) => { if (r) stateFor.anchor.focus(); setStateFor(null); }}
@@ -1177,7 +1209,7 @@ function ReviewSwitchDialog({ type, on, onClose, onEmpty }: { type: TypeDto; on:
       {msg ? <p role="alert" className="field-error">{msg}</p> : (
         <>
           <p>{t(on ? 'reviewSwitch.on' : 'reviewSwitch.off', { n, plural: typeWord(type, n) })}</p>
-          <p>{t('reviewSwitch.backup')}</p>
+          <p>{t(isPhone() ? 'reviewSwitch.undoPhone' : 'reviewSwitch.backup')}</p>
         </>
       )}
       <div className="dialog-buttons">
@@ -1223,7 +1255,7 @@ function DeletePropertyDialog({ attr, type, values, onClose, onRemoveDefinition,
       {msg ? null : plan && n > 0 ? (
         <>
           <p>{m > 0 ? t('delProp.removesEmpty', { key: attr.key, n, plural: typeWord(type, n), m }) : t('delProp.removes', { key: attr.key, n, plural: typeWord(type, n) })}</p>
-          <p>{t('delProp.backup')}</p>
+          <p>{t(isPhone() ? 'delProp.undoPhone' : 'delProp.backup')}</p>
         </>
       ) : <p>{t('delProp.none', { singular: type.name.toLocaleLowerCase() })}</p>}
       {msg && <p role="alert" className="field-error">{msg}</p>}
@@ -1299,7 +1331,7 @@ function DeleteTypeWithObjects({ type, onClose }: { type: TypeDto; onClose: () =
     <Dialog label={t('deleteType.title', { name: type.name })} onCancel={cancel}>
       <h2>{withUser('deleteType.title', 'name', type.name)}</h2>
       {plan && <p>{k > 0 ? t('deleteType.bodyTemplates', { n, plural, name: type.name, count: k }) : t('deleteType.body', { n, plural })}</p>}
-      {plan && <p>{t('deleteType.backup', { plural: typeWord(type, 2) })}</p>}
+      {plan && <p>{t(isPhone() ? 'deleteType.undoPhone' : 'deleteType.backup', { plural: typeWord(type, 2) })}</p>}
       {msg && <p role="alert" className="field-error">{msg}</p>}
       <div className="dialog-buttons">
         <button data-command="typeSettings.button27" ref={cancelBtn} type="button" onClick={cancel}>{t('deleteType.cancel')}</button>

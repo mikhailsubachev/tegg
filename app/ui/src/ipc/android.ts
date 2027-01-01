@@ -19,9 +19,10 @@ export const ANDROID_EXCLUDED: readonly string[] = [
   'vault_pick_dir', 'media_pick',
   // P5 macOS system
   'vault_reveal', 'media_reveal', 'backup_reveal', 'media_open', 'open_external', 'app_about', 'app_quit',
-  // J bulk jobs, schema (D-2007). `note_rename`, `job_undo` and `job_redo` left J with D-3601 (android-sync §27).
-  'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'folder_move_preview', 'tidy_now', 'value_remove_start', 'review_switch_start',
-  'type_delete_start', 'inbox_bulk', 'starter_add', 'backup_restore', 'convert_check', 'convert_dismiss', 'vault_convert', 'type_create', 'type_patch', 'type_delete',
+  // J bulk jobs, schema (D-2007). `note_rename`, `job_undo` and `job_redo` left J with D-3601 (android-sync §27), the type
+  // commands with D-3615 (android-types §2).
+  'tag_rename', 'tag_delete', 'merge_start', 'type_move_plan', 'type_move', 'tidy_now', 'inbox_bulk', 'starter_add', 'backup_restore',
+  'convert_check', 'convert_dismiss', 'vault_convert',
   // V views, queries (D-2006)
   'query_apply', 'query_revert', 'query_create', 'query_duplicate', 'query_rename', 'query_trash', 'query_restore', 'task_views_restore',
   // O not in this version (`trash_restore` left O in AND-3: the phone's Undo of Move to trash, android-edit §2.1, D-2514;
@@ -39,7 +40,7 @@ const QUIET = new Set(['hotkeys', 'shell_settings', 'capture_draft_get', 'import
 /** Palette commands whose only action is a refused command: not listed on Android (AR-03 AC-11). */
 export const ANDROID_HIDDEN_COMMANDS: ReadonlySet<string> = new Set([
   'import.open', 'capture.quick', 'capture.task', 'app.about',
-  'type.new', 'vault.addStarterTypes', 'vault.convertMarkdown', 'tag.rename', 'tag.delete', 'duplicates.merge', 'note.changeType',
+  'vault.addStarterTypes', 'vault.convertMarkdown', 'tag.rename', 'tag.delete', 'duplicates.merge', 'note.changeType',
   'job.undoRename', 'job.undo.typeChange', 'job.undo.move', 'job.undo.valueRemove', 'job.undo.typeDelete', 'job.undo.reviewSwitch', 'settings.backups',
   'queries.new', 'views.new', 'query.edit', 'query.rename', 'query.trash',
   // Views and sort controls that write the type or query file (D-2006).

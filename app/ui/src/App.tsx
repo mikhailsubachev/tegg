@@ -1473,8 +1473,8 @@ export function App() {
     const w = window as { __TEGG_TEST__?: Record<string, unknown> };
     // On the phone the registry follows the shown page's controls (page-local commands, D-2463, D-2474), so it is read
     // live rather than from the memoized list.
-    w.__TEGG_TEST__ = { ...(w.__TEGG_TEST__ ?? {}), commands: () => (isPhone() ? commands(ctxRef.current) : list).map((c) => c.id), routes: () => ROUTES.map((r) => r.id) };
-  }, [list]);
+    w.__TEGG_TEST__ = { ...(w.__TEGG_TEST__ ?? {}), commands: () => (isPhone() ? commands(ctxRef.current).filter((c) => !chooserShown || !c.needsVault) : list).map((c) => c.id), routes: () => ROUTES.map((r) => r.id) };
+  }, [list, chooserShown]);
 
   // Focus returns to where it was as soon as the dialog is gone, before the next key (D-139).
   const closeDialog = useCallback(() => {
@@ -2000,7 +2000,8 @@ export function App() {
         refresh={refresh}
         heading={heading}
         onDeleted={() => { loadTypes(); void go({ id: 'type/<type>', param: 'page' }); }}
-        onOpenTrash={() => { void go({ id: 'trash' }); }}
+        onOpenTrash={phone ? undefined : () => { void go({ id: 'trash' }); }}
+        complete={!phone || (sync?.route === 'builtIn' && sync.canRename)}
         request={{ section: route.section, focus: route.focus, nonce: navKey }}
         onAddView={() => { void go({ id: 'type/<type>', param: key, focus: 'views.new' }); }}
       />
@@ -2065,6 +2066,11 @@ export function App() {
   const tabIcon = route?.id === 'note/<path>' ? typeIconName(meta?.type ?? 'page', types.find((x) => x.key === meta?.type)?.icon) : route?.id === 'type/<type>' ? typeIconName(route.param ?? '', typeEntry?.icon) : routeIcon(route?.id ?? '');
   const named = userNamed ? <span data-user-content>{pageName}</span> : pageName;
 
+  // On the phone a sheet (D-3615, android-types §3).
+  const newTypeDialog = dialog === 'newType' && (
+    <NewTypeDialog key={defineValue ?? ''} sheet={phone} opener={returnFocus.current} fromValue={defineValue ?? undefined} types={types} undefinedKeys={Object.keys(counts).filter((k) => !types.some((x) => x.key === k))} onClose={closeDialog}
+      onCreated={(created) => { setDialog(null); loadTypes(); void go({ id: 'type-settings/<type>', param: created.key.normalize('NFC') }); }} />
+  );
   const interruptedJobs = <InterruptedJobs jobs={interrupted} onDone={(id) => setInterrupted((l) => l.filter((x) => x.jobId !== id))} />;
   if (phone && vault) {
     // Slice AND-2 (android-phone §8): the phone frame instead of the title bar, sidebar, panel and palette.
@@ -2101,7 +2107,7 @@ export function App() {
             onGo={(r) => { void go(r); }}
             onSearch={actions.openSearch}
             onNewObject={() => {}}
-            onNewType={() => {}}
+            onNewType={() => actions.newType?.()}
             onAbout={() => {}}
             conflicts={phoneConflicts}
             taskCount={taskBadge}
@@ -2190,6 +2196,7 @@ export function App() {
                     onChoose={(key) => { setTypeChooser(null); typeChooser.onPick(key); }} />
                 </Sheet>
               )}
+              {newTypeDialog}
               {offer && (
                 <CreateLinkOffer req={offer} types={types} onClose={() => setOffer(null)} sheet
                   onCreated={(p) => { if (offer.stay) return; justCreated.current = p.normalize('NFC'); openNote(p); }}
@@ -2291,10 +2298,7 @@ export function App() {
           </div>
         </div>
       )}
-      {dialog === 'newType' && (
-        <NewTypeDialog key={defineValue ?? ''} fromValue={defineValue ?? undefined} types={types} undefinedKeys={Object.keys(counts).filter((k) => !types.some((x) => x.key === k))} onClose={closeDialog}
-          onCreated={(created) => { setDialog(null); loadTypes(); void go({ id: 'type-settings/<type>', param: created.key.normalize('NFC') }); }} />
-      )}
+      {newTypeDialog}
       {draftType && (
         <TypeMenu at={draftType.at} current={route?.id === 'new/<type>' ? route.param : undefined}
           onClose={() => { setDraftType(null); noteApi.current?.placeFocus(); }}

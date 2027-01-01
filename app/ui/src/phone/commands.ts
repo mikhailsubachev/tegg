@@ -26,15 +26,13 @@ export const PHONE_HIDDEN_COMMANDS: readonly string[] = [
   'preview.*', 'link.edit', 'link.remove', 'outline.*', 'panel.*', 'related.toggleLinked', 'graph.*',
   'sidebar.pinned.moveUp', 'sidebar.pinned.moveDown', 'tags.new', 'tag.*', 'queries.new', 'query.edit',
   'query.rename', 'query.trash', 'query.saveAs', 'query.columns', 'views.new', 'views.menu', 'views.remove', 'views.edit',
-  'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*', 'typePage.*', 'type.*', 'task.*',
+  'views.moveLeft', 'views.moveRight', 'board.*', 'sort.*', 'columns.*', 'typePage.*', 'task.*',
   'tasks.schedule', 'tasks.kanban', 'tasks.search', 'types.restoreDefaultViews', 'note.changeType', 'note.editProperties',
   'media.add', 'trash.*', 'goto.trash', 'goto.brokenLinks', 'goto.duplicateTitles',
   'goto.settings/shortcuts', 'goto.settings/menu-bar', 'goto.settings/trash-history', 'goto.settings/previews',
   'settings.backups', 'job.*', 'capture.*', 'import.open', 'inbox.*', 'duplicates.merge', 'vault.open',
-  'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink', 'typeSettings.*', 'panel.editRecurrence',
+  'vault.addStarterTypes', 'vault.convertMarkdown', 'app.about', 'nav.newTab', 'edit.copyBlockLink', 'panel.editRecurrence',
   'settings.font', 'settings.fontSize', 'settings.accentColor', 'settings.changeShortcut',
-  // Slice OC's card command that opens type settings, a route the phone doesn't offer (D-2480).
-  'card.edit',
   // Slice MM3: no folds on the phone (D-2622, D-2655).
   'mindmap.toggleFold', 'mindmap.addChild',
 ];
@@ -57,6 +55,8 @@ export function phoneHidden(id: string): boolean {
   if (id === 'related.toggleLinked') return false;
   // D-3607: the table actions are listed while the sheet shows them (`pageCommandIds`), not from the desktop's list.
   if (id.startsWith('table.')) return true;
+  // D-3615 (android-types §3): a type page has no `New <Type>` button on the phone; the bar's New has the type button.
+  if (id === 'type.newObject') return true;
   if (PHONE_EDIT.some((e) => id === e || id.startsWith(`${e}:`))) return false;
   if (PHONE_VIEW_HIDDEN.some((h) => id.startsWith(h))) return true;
   return PHONE_HIDDEN_COMMANDS.some((h) => (h.endsWith('*') ? id.startsWith(h.slice(0, -1)) : id === h));
