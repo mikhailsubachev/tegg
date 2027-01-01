@@ -89,13 +89,15 @@ Every test runs on synthetic vaults (D-62). Levels are test-strategy.md's; L5p r
   *(L4)* Test: `ar_03_ac21_only_type_jobs_on_the_phone`
 - **AC-22** **The shell's commands (D-3615).** `type_create`, `type_patch`, `type_delete`, `folder_move_preview`, `value_remove_start`, `review_switch_start` and `type_delete_start` are registered on Android, have their capabilities and aren't refused by the client. `starter_add`, `type_move`, `type_move_plan`, `tidy_now` and the rest of RA2's groups J and V stay excluded. *(L2, L4)* Test: `ar_03_ac22_type_commands_on_android`
 
+- **AC-23** **The shell checks too (D-3615; T1).** Where not every note is there, the shell refuses `type_delete`, `value_remove_start`, `review_switch_start`, `type_delete_start` and a `type_patch` that sets the folder or the review workflow with `Unsupported`, before any write; a `type_patch` with other changes is accepted. `TypeOp::needs_every_note` tells them apart. *(L4)* Test: `ar_03_ac23_which_type_changes_need_every_note`
+
 ### FR-SYN-06 Type changes and Drive (adds to AC-1…AC-73)
 
 - **AC-74** **Type changes reach Drive without loss (D-3615; T1).** With `DirRemote` and a vault in step:
   - a type created and a property added on the phone are on Drive after the next run, with the phone's bytes; a second run transfers nothing;
   - a property with values deleted on the phone: Drive holds every changed note and the type file with the phone's bytes, and no conflict copy;
   - when Drive has another edit of one of those notes before that run, both versions are kept, one as a conflict copy (RA25);
-  - a type with objects deleted on the phone: the objects and the type file are in Drive's trash.
+  - a type with objects deleted on the phone: the objects are in the vault's `.trash/` on Drive (D-2745), and the type file is in Drive's own trash, as other files than notes.
 
   *(L4s)* Test: `fr_syn_06_ac74_type_changes_reach_drive`
 
@@ -105,7 +107,7 @@ Every test runs on synthetic vaults (D-62). Levels are test-strategy.md's; L5p r
 
 ### FR-UX-03 Type controls are commands (adds to AC-1…AC-74)
 
-- **AC-75** `type.new` is in the phone's commands with an open vault, `type.openSettings` on a defined type's page, and `type.changeIcon`, `card.add` and `card.reset` on the settings page. Every control of the page runs a registered command. The commands of what the phone leaves out (`views.*`, `vault.addStarterTypes`, `note.changeType`, `job.undo.*`) stay hidden. *(L5p)* Test: `fr_ux_03_ac75_type_commands_on_the_phone`
+- **AC-75** `type.new` is in the phone's commands with an open vault, `type.openSettings` on a defined type's page, and `type.changeIcon`, `card.add` and `card.reset` on the settings page. Every control of the page runs a registered command. The commands of what the phone leaves out (`views.*` except the tabs' `views.tab:<name>`, `vault.addStarterTypes`, `note.changeType`, `job.undo.*`) stay hidden. *(L5p)* Test: `fr_ux_03_ac75_type_commands_on_the_phone`
 
 ### FR-UX-05 Type settings in both themes (adds to AC-1…AC-43)
 
@@ -117,4 +119,9 @@ On the owner's phone, with a test Drive folder and never the real vault (D-62): 
 
 ## Changed criteria
 
-These said that the phone can't do it; they now hold for the rest of what they list: android-shell.md RA2 group J and AR-03 AC-11; android-phone.md RA9 `Not offered`, RA10 item 4, RA11's `Type page` row and the command list; android-edit.md "Still not on the phone"; android-menu.md RA35 (`New type`); types.md FR-TYP-12 AC-10 (the phone's job).
+These said that the phone can't do it; they now hold for the rest of what they list: android-shell.md RA2 group J and AR-03 AC-11; android-phone.md RA9 `Not offered`, RA10 item 4, RA11's `Type page` row and the command list; android-edit.md "Still not on the phone"; android-menu.md RA35 (`New type`); types.md FR-TYP-12 AC-10 and AC-12 (the phone's job).
+
+## Known limits
+
+- A job that Android ends halfway has no banner, as on the Mac (ms4-jobs §14.6): the property or the type is still there, and the same action again finishes the rest.
+- After a type with objects is deleted on the phone, restoring one of them on the Mac doesn't bring the type back: the type file is in Drive's own trash. `Undo` on the phone does.

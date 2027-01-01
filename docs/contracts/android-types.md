@@ -4,14 +4,14 @@ ACs: `docs/acceptance/android-types.md`. The Mac's interfaces are unchanged: typ
 
 ## 1. The core (`tegg-jobs`)
 
-- `Jobs::allow_type_jobs(&self)`: on an engine with bulk jobs off (`disable_bulk`), `start` with `JobOp::ValueRemove`, `ReviewSwitch`, `TypeDelete` and `FolderMove { type: Some(_), .. }`, and `Undo` / `Redo` of a job of those kinds, work as on the desktop, and so does `resolve_interrupted` of an interrupted undo or redo. `FolderMove { type: None, .. }` and every other op stay `Unsupported`. It is independent of `allow_note_rename` (android-sync §27.1). On an engine with bulk jobs on it has no effect.
+- `Jobs::allow_type_jobs(&self)`: on an engine with bulk jobs off (`disable_bulk`), `start` with `JobOp::ValueRemove`, `ReviewSwitch`, `TypeDelete` and `FolderMove { type: Some(_), .. }`, and `Undo` / `Redo` of a job of those kinds, work as on the desktop, and so does `resolve_interrupted` of an interrupted undo or redo. `FolderMove { type: None, .. }` and every other op stay `Unsupported`. Neither switch allows the other's jobs; an interrupted undo or redo can be resolved with either, as the journal doesn't say of which job it is. On an engine with bulk jobs on it has no effect.
 - An undone `FolderMove` needs no type: its job's op decides.
 
 ## 2. The shell
 
 - `open_synced` calls `allow_type_jobs()` after `allow_note_rename()`. A vault in shared storage never gets it.
 - `type_create`, `type_patch`, `type_delete`, `folder_move_preview`, `value_remove_start`, `review_switch_start` and `type_delete_start` join `commands::ANDROID`, the Android handler and `capabilities/android.json`. They leave RA2's group J and `ANDROID_EXCLUDED`.
-- In a vault that isn't complete (`can_rename` is false), `type_delete`, `value_remove_start`, `review_switch_start`, `type_delete_start` and a `type_patch` with a `set folder` or `review` op are refused with `Unsupported` before any write.
+- In a vault that isn't complete (`can_rename` is false), `type_delete`, `value_remove_start`, `review_switch_start`, `type_delete_start` and a `type_patch` with a `set folder` or `review` op are refused with `Unsupported` before any write. `TypeOp::needs_every_note(&self) -> bool` is true for the folder and the review op.
 
 ## 3. The page
 
@@ -23,7 +23,7 @@ ACs: `docs/acceptance/android-types.md`. The Mac's interfaces are unchanged: typ
 - `Dialog`, the icon picker and the card's add list register a Back layer (android-phone §8.5) on the phone. The icon picker and the add list are fixed to the bottom of the screen there, over a scrim `.phone-scrim`, and don't focus their search field.
 - `commitFocusedProperty()` also blurs a field inside `.type-settings`, so `go`, `step`, pausing and system Back commit it.
 - `JobStatus` on the phone: a done status with `undo` of a job followed by `confirmDelete` or a folder move has no `hideAfter` and has the `button` `Close` (`data-command="job.status.close"`).
-- `PHONE_HIDDEN_COMMANDS` loses `type.*`, `card.edit` and `typeSettings.*` for the commands of FR-UX-03 AC-75; `ANDROID_HIDDEN_COMMANDS` loses `type.new`.
+- `PHONE_HIDDEN_COMMANDS` loses `type.*`, `card.edit` and `typeSettings.*` for the commands of FR-UX-03 AC-75; the page's controls, the sheets' and `job.status.close` are listed while they show (`PHONE_OWN`, android-edit §13.3), also where a hidden prefix covers them; `ANDROID_HIDDEN_COMMANDS` loses `type.new`.
 
 ## 4. Strings
 
