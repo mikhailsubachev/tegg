@@ -474,7 +474,7 @@ export function writtenMarks(nodes: JSONContent[]): JSONContent[] {
 function isOwnUrl(text: string | undefined, link: Mark): boolean {
   const href = String(link.attrs?.href ?? '').normalize('NFC')
   const t = (text ?? '').normalize('NFC')
-  return !link.attrs?.title && (href === `mailto:${t}` || /^(?:https?:\/\/|www\.)/i.test(t) && (href === t || href === `http://${t}`))
+  return !link.attrs?.title && (href === `mailto:${t}` || (/^https?:\/\//i.test(t) && href === t) || (/^www\./i.test(t) && href === `http://${t}`))
 }
 
 /**
@@ -494,20 +494,29 @@ export function plainAddresses(content: JSONContent[], linked: (text: string) =>
   return out
 }
 
-/** The length of the web address a text starts with, as the parser reads it (GFM autolink literal), 0 for none; and
- *  whether what follows it reads back as it stands. */
-function urlAt(text: string): { length: number; asIs: boolean } {
-  const para = markdownTree(text).children[0]
-  const [first, next, ...more] = para?.type === 'paragraph' ? para.children : []
-  if (first?.type !== 'link' || first.position!.start.offset !== 0) return { length: 0, asIs: false }
-  const length = first.position!.end.offset!
-  return { length, asIs: length === text.length || (next?.type === 'text' && !more.length && next.value === text.slice(length)) }
+/** The length of the address a text starts with, as the parser reads it after the sign `before` (GFM autolink literal),
+ *  0 for none; and whether what follows it reads back as it stands. */
+function urlAt(text: string, before = ''): { length: number; asIs: boolean } {
+  const lead = before ? `x${before}` : ''
+  const para = markdownTree(lead + text).children[0]
+  const kids = para?.type === 'paragraph' ? [...para.children] : []
+  const head = lead ? kids.shift() : undefined
+  const [first, next, ...more] = kids
+  const label = first?.type === 'link' && first.children[0]?.type === 'text' ? first.children[0].value : ''
+  // By its text, not its position: some links (`https://_a.cz`) have none.
+  if (!label || !text.startsWith(label) || (lead && !(head?.type === 'text' && head.value === lead))) return { length: 0, asIs: false }
+  return { length: label.length, asIs: label.length === text.length || (next?.type === 'text' && !more.length && next.value === text.slice(label.length)) }
 }
 
+/** Whether a node has no marks but these. */
+const within = (n: JSONContent, marks: Mark[]) => ((n.marks ?? []) as Mark[]).every((m) => marks.some((x) => sameMark(x, m)))
+
 /** What may stand right after a bare address without being read as part of it. Not a line break: it is written `\\`. */
-const endsUrl = (next: JSONContent | undefined, last: boolean): boolean =>
+const endsUrl = (next: JSONContent | undefined, last: boolean, marks: Mark[]): boolean =>
   !next || (next.type === 'rawInline' && /^</.test(String(next.attrs?.source)))
-  || (next.type === 'text' && (/^[.,;:!?)'"]*\s/.test(next.text ?? '') || (last && /^[.,;:!?)'"]*$/.test(next.text ?? ''))))
+  || (next.type === 'text' && (/^\s/.test(next.text ?? '')
+    // Signs in bold of their own (`**.**`) can't touch a letter.
+    || (within(next, marks) && (/^[.,;:!?)'"]*\s/.test(next.text ?? '') || (last && /^[.,;:!?)'"]*$/.test(next.text ?? ''))))))
 
 /**
  * Web and e-mail addresses in text are written as they were typed: an escape in one doesn't stop it from being a link, it only
@@ -533,17 +542,21 @@ function writtenUrls(nodes: JSONContent[], cell: boolean): JSONContent[] {
       if (m.index < at) continue
       const before = m.index > 0 ? text[m.index - 1] : nodes[k - 1]?.type === 'text' ? nodes[k - 1].text!.slice(-1) : ''
       const http = m[0].endsWith('/')
-      if (http ? /[a-z]/i.test(before) : m[0].endsWith('@') ? /[\w.+/-]/.test(before) : !/^[\s(*_~[\]]?$/.test(before)) continue
+      if (http ? /[a-z]/i.test(before) : m[0].endsWith('@') ? /[\w.+/-]/.test(before) : /[\p{L}\p{M}\p{N}\\]/u.test(before)) continue
       const run = /^\S+/.exec(text.slice(m.index))![0]
-      const { length, asIs } = urlAt(run)
+      const { length, asIs } = urlAt(run, !http && !/^[\s(*_~[\]]?$/.test(before) ? before : '')
       const url = run.slice(0, length)
       if (!length || (cell && url.includes('|')) || (url.includes('==') && marks.some((x) => x.type === 'highlight'))) continue
       const rest = run.slice(length)
+      const prev = nodes[k - 1]
+      const ends = (m.index + run.length < text.length || endsUrl(nodes[k + 1], k + 2 >= nodes.length, marks))
+        // `==` right after a `=` would end the highlight early; bold that ends in a sign can't touch a letter.
+        && !(url.endsWith('=') && marks.some((x) => x.type === 'highlight'))
+        && !(m.index === 0 && prev?.type === 'text' && !within(prev, marks) && /[^\p{L}\p{M}\p{N}\s]$/u.test(prev.text ?? ''))
       // The rest (`.`, `)`, `_`) may get escapes, which could become part of the address: then it is written as it is.
-      const bareRest = rest !== '' && asIs && !marks.length && (m.index + run.length < text.length || endsUrl(nodes[k + 1], k + 2 >= nodes.length))
-      const apart = rest
-        ? bareRest || urlAt(renderBlock({ type: 'paragraph', children: [{ type: 'verbatim', value: url } as unknown as PhrasingContent, { type: 'text', value: rest }] })).length === length
-        : m.index + length < text.length || endsUrl(nodes[k + 1], k + 2 >= nodes.length)
+      const bareRest = ends && rest !== '' && asIs && !marks.length
+      const apart = ends && (!rest || bareRest
+        || urlAt(renderBlock({ type: 'paragraph', children: [{ type: 'verbatim', value: url } as unknown as PhrasingContent, { type: 'text', value: rest }] })).length === length)
       if (!apart && (!http || /[<>]/.test(url))) continue
       if (m.index > at) out.push({ ...n, text: text.slice(at, m.index) })
       out.push(raw(bareRest ? run : apart ? url : `<${url}>`, marks))
