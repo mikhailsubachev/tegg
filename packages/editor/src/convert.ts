@@ -141,15 +141,17 @@ export function cellInline(content: JSONContent[]): JSONContent[] {
   return out
 }
 
-/** Inline content without the spaces at its edges and, on a side that meets a tag, without line breaks there. */
+/** Inline content without the spaces at its edges and, on a side that meets a tag, without line breaks there.
+ *  Spaces of inline code are content: they stay. */
 function cellEdges(content: JSONContent[], left: boolean, right: boolean): JSONContent[] {
   const kids = [...content]
-  const goes = (n: JSONContent | undefined, side: boolean) => !!n && ((n.type === 'text' && !n.marks?.some((m) => m.type === 'code') && /^[ \t\r\n]*$/.test(n.text!)) || (side && n.type === 'hardBreak'))
+  const plain = (n: JSONContent | undefined) => n?.type === 'text' && !n.marks?.some((m) => m.type === 'code')
+  const goes = (n: JSONContent | undefined, side: boolean) => !!n && ((plain(n) && /^[ \t\r\n]*$/.test(n.text!)) || (side && n.type === 'hardBreak'))
   while (goes(kids[0], left)) kids.shift()
   while (goes(kids[kids.length - 1], right)) kids.pop()
   const z = kids.length - 1
-  if (kids[0]?.type === 'text') kids[0] = { ...kids[0], text: kids[0].text!.replace(/^[ \t\n]+/, '') }
-  if (kids[z]?.type === 'text') kids[z] = { ...kids[z], text: kids[z].text!.replace(/[ \t\n]+$/, '') }
+  if (plain(kids[0])) kids[0] = { ...kids[0], text: kids[0].text!.replace(/^[ \t\n]+/, '') }
+  if (plain(kids[z])) kids[z] = { ...kids[z], text: kids[z].text!.replace(/[ \t\n]+$/, '') }
   return kids
 }
 

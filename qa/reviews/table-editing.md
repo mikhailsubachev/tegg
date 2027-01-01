@@ -48,3 +48,9 @@ Reviewed by the `qa-reviewer` agent on the code (commit "feat: lists and heading
 
 Found on the way, on `main` too and in any text, not fixed here: a note with a typed (not pasted) bare `https://` address, or a tag typed in bold, isn't saved.
 Not run here: the push gate, `app/e2e/table_cells.ac.test.ts` (needs the Mac), a real phone.
+
+### Second pass on the fixes (`qa-reviewer` for the shared merge gate, on 947bf386, read only), 2027-01-01
+
+- **[major, fixed]** A space typed as inline code at a cell's end refused the save while the caret stood there, and code's own edge spaces were dropped from the file: code keeps its spaces (`…_a_space_typed_as_code_at_a_cells_end_saves`).
+- **[minor, open]** A cell with inline code or a link that starts or ends with a space opens its table read-only. In a plain cell this is so on `main` too (the editor drops such spaces in any text); in a cell with a list or heading it is new, as such cells were shown as source before. Nothing is lost.
+- **[minor, open, not tried]** Inline code with `\|` typed in a cell, and text with a soft line break dragged into a cell, may refuse the save.
