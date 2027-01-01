@@ -5,6 +5,7 @@ import { useSyncExternalStore } from 'react';
 import { errorKind, events, ipc } from '../ipc/client';
 import type { JobPlanDto, JobProgressDto, JobReportDto, NoteRenameDto } from '../ipc/types';
 import { t as t_ } from '../i18n/catalog';
+import { isPhone } from '../phone/layout';
 
 /** `retry: false`: a row Retry can't redo (a type delete's skipped object, FR-TYP-05 AC-9 asks only for Show). */
 export type SkipRow = { jobId: number; path: string; title: string; reason: string; retry?: false };
@@ -15,7 +16,9 @@ export type Moved = { jobId: number; from: string; to: string };
 
 /** `text`: a 4D-lite job's own status line (no Undo, D-395). `undo`: a 4E-1 job the status can undo (D-812); `show`:
  *  the status opens the not-updated list. */
-type Status = { phase: 'running' | 'done'; count: number; jobId: number; text?: string; cancel?: boolean; alert?: boolean; undo?: number; show?: boolean; hideAfter?: number; open?: () => void } | null;
+type Status = { phase: 'running' | 'done'; count: number; jobId: number; text?: string; cancel?: boolean; alert?: boolean; undo?: number; show?: boolean; hideAfter?: number; open?: () => void;
+  /** D-3615: the phone keeps it until it is closed though it has no Undo (an Undo that left notes out). */
+  keep?: boolean } | null;
 /** The undoable 4E jobs (D-812): ⌘Z after a type change, the status's `Undo`, the palette's `Undo <operation>`. */
 export type UndoKind = 'type-move' | 'folder-move' | 'value-remove' | 'type-delete' | 'review-switch';
 type Tracked = {
@@ -60,7 +63,17 @@ const seen = new Map<number, JobProgressDto>();
 let started = false;
 let doneTimer: ReturnType<typeof setTimeout> | null = null;
 
+/** D-3615 (FR-TYP-04 AC-16): on the phone a result with `Undo` has no other way back, so one that a later job's status
+ *  covers waits here and shows again when that status goes. Newest last. */
+let held: NonNullable<Status>[] = [];
+export const staysOnPhone = (s: Status): boolean => !!s && isPhone() && s.phase === 'done' && (s.undo !== undefined || !!s.keep);
+
 const set = (s: Partial<State>) => {
+  if ('status' in s) {
+    const was = state.status;
+    if (s.status && was && staysOnPhone(was) && was.jobId !== s.status.jobId) held.push(was);
+    if (!s.status && held.length) s = { ...s, status: held.pop()! };
+  }
   state = { ...state, ...s };
   for (const l of listeners) l();
 };
@@ -324,6 +337,19 @@ export async function moveNotes(paths: string[], toType: string, toName: string,
   return jobId;
 }
 
+/** D-3615 (FR-TYP-04 AC-16, NFR-REL-02): an Undo that failed, or left out notes that had changed since, says so on the
+ *  phone. The Mac has the backup in Settings › Backups for them. */
+function undoOutcome(undoId: number, of: number, rep: JobReportDto | null): void {
+  if (!rep || rep.phase !== 'done') {
+    set({ status: { phase: 'done', count: 0, jobId: undoId, text: t_('job.undo.failed'), undo: of } });
+    return;
+  }
+  if (!rep.skipped.length) return;
+  const rows = state.rows.filter((x) => !rep.skipped.some((s) => s.path.normalize('NFC') === x.path.normalize('NFC')));
+  for (const s of rep.skipped) rows.push({ jobId: undoId, path: s.path.normalize('NFC'), title: stem(s.path), reason: s.reason, retry: false });
+  set({ rows, status: { phase: 'done', count: rep.skipped.length, jobId: undoId, text: t_('job.undo.skipped', { count: rep.skipped.length }), show: true, keep: true } });
+}
+
 /** Undoes (or redoes) a 4E-1 job; the status's `Undo`, ⌘Z / ⇧⌘Z in the moved note, the palette commands. */
 export async function undoMove(jobId: number, back = true): Promise<number | null> {
   startJobs();
@@ -335,6 +361,7 @@ export async function undoMove(jobId: number, back = true): Promise<number | nul
     if (rep && rep.phase === 'done' && state.lastMove?.jobId === jobId) set({ lastMove: { ...state.lastMove, undone: back, path: rep.renamed?.to?.normalize('NFC') ?? state.lastMove.path } });
     if (rep?.renamed) for (const f of movedListeners) f({ jobId: r.jobId, from: rep.renamed.from.normalize('NFC'), to: rep.renamed.to.normalize('NFC') });
     if (rep) rewritten(rep);
+    if (isPhone()) undoOutcome(r.jobId, jobId, rep);
   } };
   if (state.status?.undo === jobId) set({ status: null });
   seenMove.add(r.jobId);
@@ -371,6 +398,7 @@ export function useJobs(): State {
 /** A vault switch forgets the list and the undo entry (D-385, D-398). */
 export function resetJobs(): void {
   tracked.clear();
+  held = [];
   set({ status: null, rows: [], listOpen: false, last: null, lastMove: null });
 }
 

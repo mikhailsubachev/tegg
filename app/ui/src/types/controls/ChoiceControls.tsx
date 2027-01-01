@@ -112,7 +112,7 @@ function OptionsSheet({ title, label, anchor, choices, current, plain, footer, o
 
 /** D-3615 (docs/contracts/android-types.md §3): the type settings' lists, a bottom sheet on the phone. */
 export function SettingsOptions(p: Parameters<typeof OptionsPopup>[0]) {
-  return isPhone() ? <OptionsSheet {...p} title={p.label} plain onClose={() => p.onClose(true)} /> : <OptionsPopup {...p} />;
+  return isPhone() ? <OptionsSheet {...p} title={p.label} plain={!p.choices.some((c) => c.color)} onClose={() => p.onClose(true)} /> : <OptionsPopup {...p} />;
 }
 
 export function CheckboxControl({ name, desc, raw, invalid, disabled, onValue, inputRef }: {

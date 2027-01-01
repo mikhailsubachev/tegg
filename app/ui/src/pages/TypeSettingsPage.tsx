@@ -95,7 +95,7 @@ export function Dialog({ label, onCancel, children, className, restore, role = '
 }
 
 /** A text setting committed with ⏎ or on leaving it; `check` returns a message to refuse it locally. */
-function TextSetting({ label, value, disabled, desc, descAsText, multiline, check, onCommit, error, inputRef, onDraft, row, below }: {
+function TextSetting({ label, value, disabled, desc, descAsText, multiline, check, onCommit, error, inputRef, onDraft, row, below, keepDraft }: {
   label: string;
   /** Slice OC (R219): one `SettingsRow` (General); otherwise the label above the field (a property's body). */
   row?: boolean;
@@ -113,6 +113,8 @@ function TextSetting({ label, value, disabled, desc, descAsText, multiline, chec
   descAsText?: boolean;
   /** A line shown below the field. */
   below?: React.ReactNode;
+  /** D-3615: not committed when Android hides the app (`commitHiddenTypeField`). */
+  keepDraft?: boolean;
 }) {
   const [v, setV] = useState(value);
   const [local, setLocal] = useState<string | null>(null);
@@ -133,7 +135,7 @@ function TextSetting({ label, value, disabled, desc, descAsText, multiline, chec
   };
   const field = (
     <>
-      <input ref={inputRef} id={row ? inputId : undefined} type="text" aria-label={label} aria-description={desc} aria-describedby={shown ? errId : undefined} aria-invalid={shown ? true : undefined}
+      <input ref={inputRef} id={row ? inputId : undefined} data-keep-draft={keepDraft ? '' : undefined} type="text" aria-label={label} aria-description={desc} aria-describedby={shown ? errId : undefined} aria-invalid={shown ? true : undefined}
         disabled={disabled} value={v} spellCheck={false} autoComplete="off" className={multiline ? 'wide' : ''}
         onChange={(e) => { editing.current = true; setV(e.target.value); onDraft?.(e.target.value.normalize('NFC')); }}
         onBlur={commit}
@@ -157,6 +159,10 @@ function TextSetting({ label, value, disabled, desc, descAsText, multiline, chec
 }
 
 /** Serialized writes to one type file with the version of the last read (§14.7.4). */
+/** The last type write, for the upload that follows the app's hiding (D-3615). */
+let lastWrite: Promise<unknown> = Promise.resolve();
+export const typeWrites = (): Promise<unknown> => lastWrite;
+
 function useTypeWriter(key: string, setType: (t: TypeDto) => void, latest: React.MutableRefObject<TypeDto | null>) {
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const pending = useRef(0);
@@ -198,6 +204,7 @@ function useTypeWriter(key: string, setType: (t: TypeDto) => void, latest: React
       }
     });
     queue.current = run.catch(() => false);
+    lastWrite = queue.current;
     return run;
   }, [key]);
   return { send, save, setSave, conflict, setConflict, errors, setErrors, pending, sent };
@@ -439,7 +446,7 @@ function Settings({ type, types, usage, heading, w, setType, onDeleted, reload, 
             <TextSetting row label={t('ts.folder')} value={type.folder} disabled={ro || !complete} desc={complete ? folderHelp : t('ts.onMac')} descAsText={!phone}
               below={!complete ? <OnMac /> : phone && moving ? <p className="hint">{folderHelp}</p> : null} error={w.errors.folder}
               check={(v) => { const r = checkFolder(v, types as never, type.key); return r ? t(`typeRule.${r.reason}`) : null; }}
-              onDraft={previewFolder}
+              onDraft={previewFolder} keepDraft
               onCommit={(v) => { setMoving(null); expectFolderMove(type.key); set('folder', v, t('ts.folder')); }} />
             <TextSetting row label={t('ts.description')} value={type.description ?? ''} disabled={ro} multiline error={w.errors.description}
               onCommit={(v) => set('description', v.trim() === '' ? null : v, t('ts.description'))} />
@@ -821,7 +828,7 @@ function PropertyGroup({ attr: a, index, type, types, usage, ro, w, setType, exp
         </div>
       )}
       {deleting && (
-        <DeletePropertyDialog attr={a} type={type} values={usage?.values?.[a.key] ?? 0} onClose={() => setDeleting(false)} onConfirmed={onDeleting}
+        <DeletePropertyDialog complete={complete} attr={a} type={type} values={usage?.values?.[a.key] ?? 0} onClose={() => setDeleting(false)} onConfirmed={onDeleting}
           onRemoveDefinition={() => {
             setType({ ...type, attributes: type.attributes.filter((x) => x.key !== a.key), preview: type.preview.filter((k) => nfc(k) !== nfc(a.key)) });
             void w.send([{ op: 'removeAttribute', key: a.key }], a.name, fieldId);
@@ -932,6 +939,15 @@ function OptionsEditor({ attr: a, type, usage, off: offAttr, locked, w, update, 
       {t(STATE_LABEL[value])}
     </button>
   );
+  const phone = isPhone();
+  const pickColor = (c: string) => {
+    if (!colorFor) return;
+    const l = colorFor.label;
+    colorFor.anchor.focus();
+    setColorFor(null);
+    if (l === null) setDraft((d) => (d ? { ...d, color: c } : d));
+    else setColor(l, c);
+  };
   const colorButton = (label: string | null, color: string | null, name: string) => (
     <button data-command="typeSettings.button19" type="button" tabIndex={0} className="option-color" aria-label={t('ts.optionColor', { label: name })} disabled={off}
       style={{ ['--type' as string]: `var(--type-${colorName(color)})` }}
@@ -977,19 +993,19 @@ function OptionsEditor({ attr: a, type, usage, off: offAttr, locked, w, update, 
       </ul>
       <FieldError id={errId} text={error} />
       <button data-command="typeSettings.button21" type="button" className="text-button small" disabled={off} onClick={() => setDraft({ state: 'open', color: null })}><Icon name="plus" size={12} />{t('ts.addOption')}</button>
-      {colorFor && createPortal(
+      {colorFor && phone && (
+        <SettingsOptions label={t('ts.optionColors', { label: colorFor.label ?? '' })} anchor={colorFor.anchor}
+          choices={COLORS.map((c) => ({ value: c, label: t(`color.${c}`), color: c }))}
+          current={colorName(colorFor.label === null ? draft?.color : a.options.find((o) => o.label === colorFor.label)?.color)}
+          onClose={() => setColorFor(null)} onChoose={(c) => pickColor(c.value)} />
+      )}
+      {colorFor && !phone && createPortal(
         <PopupMenu label={t('ts.optionColors', { label: colorFor.label ?? '' })} anchor={colorFor.anchor}
           placement={colorFor.anchor.getBoundingClientRect().top > window.innerHeight / 2 ? 'above' : 'below'}
           entries={COLORS.map((c) => ({
             kind: 'radio' as const, key: c, label: t(`color.${c}`), checked: colorName(colorFor.label === null ? draft?.color : a.options.find((o) => o.label === colorFor.label)?.color) === c,
             content: <><span className="option-dot" aria-hidden="true" style={{ background: `var(--type-${c})` }} />{t(`color.${c}`)}</>,
-            onChoose: () => {
-              const l = colorFor.label;
-              colorFor.anchor.focus();
-              setColorFor(null);
-              if (l === null) setDraft((d) => (d ? { ...d, color: c } : d));
-              else setColor(l, c);
-            },
+            onChoose: () => pickColor(c),
           }))}
           onClose={() => setColorFor(null)} />,
         popupLayer(),
@@ -1222,7 +1238,7 @@ function ReviewSwitchDialog({ type, on, onClose, onEmpty }: { type: TypeDto; on:
 
 /** R99 D (D-807, FR-TYP-04 AC-6…AC-9): with values the core's `value-remove` plan gives the counts and the button runs
  *  the job; without values the definition alone changes (no job, no zip). */
-function DeletePropertyDialog({ attr, type, values, onClose, onRemoveDefinition, onConfirmed }: { attr: AttributeDto; type: TypeDto; values: number; onClose: () => void; onRemoveDefinition: () => void; onConfirmed?: () => void }) {
+function DeletePropertyDialog({ attr, type, values, complete, onClose, onRemoveDefinition, onConfirmed }: { attr: AttributeDto; type: TypeDto; values: number; complete: boolean; onClose: () => void; onRemoveDefinition: () => void; onConfirmed?: () => void }) {
   const restore = useRef(true);
   const { plan, msg, cancel: cancelJob, confirmed } = useWaitingJob(values > 0 ? () => ipc.valueRemoveStart(type.key, attr.key) : null);
   // Cancel is the default (R99); focused after the dialog's own mount effects (it restores its opener on cleanup).
@@ -1257,7 +1273,7 @@ function DeletePropertyDialog({ attr, type, values, onClose, onRemoveDefinition,
           <p>{m > 0 ? t('delProp.removesEmpty', { key: attr.key, n, plural: typeWord(type, n), m }) : t('delProp.removes', { key: attr.key, n, plural: typeWord(type, n) })}</p>
           <p>{t(isPhone() ? 'delProp.undoPhone' : 'delProp.backup')}</p>
         </>
-      ) : <p>{t('delProp.none', { singular: type.name.toLocaleLowerCase() })}</p>}
+      ) : <p>{t(complete ? 'delProp.none' : 'delProp.noneHere', { singular: type.name.toLocaleLowerCase() })}</p>}
       {msg && <p role="alert" className="field-error">{msg}</p>}
       <div className="dialog-buttons">
         <button data-command="typeSettings.button17" ref={cancelBtn} type="button" onClick={cancel}>{t('delProp.cancel')}</button>

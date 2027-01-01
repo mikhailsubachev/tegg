@@ -28,7 +28,7 @@ import { SearchPage } from './pages/SearchPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { TypePage } from './pages/TypePage';
 import type { SortDto } from './ipc/queries';
-import { TypeSettingsPage } from './pages/TypeSettingsPage';
+import { TypeSettingsPage, typeWrites } from './pages/TypeSettingsPage';
 import { createObject, prepareObject, type Prepared } from './types/create';
 import { NewTypeDialog } from './types/NewTypeDialog';
 import { StarterTypesDialog } from './types/StarterTypesDialog';
@@ -143,7 +143,7 @@ import { phoneRouteOffered } from './phone/routes';
 import { PhoneGraphPage, graphHooks, type PhoneGraphNav } from './phone/PhoneGraphPage';
 import { NOTE_DATES_ID, noteDateEntries } from './types/NoteDatesLines';
 import { noteTabHooks, type PhoneTabsHost } from './phone/NoteTabs.tsx';
-import { commitFocusedProperty, focusBlockingAlert, setHistoryBack } from './phone/back';
+import { commitFocusedProperty, commitHiddenTypeField, focusBlockingAlert, setHistoryBack } from './phone/back';
 import { NOTE_TAB_COMMANDS } from './phone/noteTabs';
 import { PHONE_GRAPH } from './phone/commands';
 import { onResolved, setSystemDark, resolve as resolveTheme } from './theme/apply';
@@ -353,8 +353,9 @@ export function App() {
       const now = performance.now();
       if (now - at < 50) return; // `pagehide` right after `visibilitychange` runs the same flush once
       at = now;
+      commitHiddenTypeField();
       const api = noteApi.current;
-      const flushed = api?.flushHidden ? api.flushHidden().catch(() => {}) : flushNote();
+      const flushed = (api?.flushHidden ? api.flushHidden().catch(() => {}) : flushNote()).then(() => typeWrites());
       // Slice AND-4 (android-sync §10.5): the upload-only run of `hidden` starts after the flush.
       if (builtIn()) void flushed.then(() => syncIpc.signal('hidden')).catch(() => {});
     };

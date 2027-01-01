@@ -3,15 +3,14 @@
 // Nothing is shown when no other file is rewritten.
 import { t } from '../i18n/catalog';
 import { useEffect } from 'react';
-import { isPhone } from '../phone/layout';
 import { Icon } from '../shell/Icon';
-import { cancelStatusJob, clearStatus, showList, undoLast, undoMove, useJobs } from './jobs';
+import { cancelStatusJob, clearStatus, showList, staysOnPhone, undoLast, undoMove, useJobs } from './jobs';
 
 export function JobStatus() {
   const { status } = useJobs();
   // D-3615 (android-types §3): the phone has no `Undo …` command and no Backups page, so an undoable result stays until
   // it is closed.
-  const stays = isPhone() && status?.phase === 'done' && status.undo !== undefined;
+  const stays = staysOnPhone(status);
   const hide = stays ? undefined : status?.hideAfter;
   const id = status?.jobId;
   useEffect(() => {

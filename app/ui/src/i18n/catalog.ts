@@ -913,6 +913,9 @@ export const en: Catalog = {
   'job.rename.cancel': 'Cancel',
   'job.status.close': 'Close',
   'job.undo': 'Undo',
+  'job.undo.failed': 'The undo didn\'t finish. Try again.', // D-3615, the phone
+  'job.undo.skipped': { one: '{count} note changed since and wasn\'t undone', other: '{count} notes changed since and weren\'t undone' },
+  'job.interrupted.typeUndo': 'Undoing or redoing a change to a type was interrupted: {done} of {total} notes updated',
   'job.finish': 'Finish',
   'job.interrupted': 'Renaming "{old}" was interrupted: {done} of {total} links updated',
   'job.notUpdated.count': { one: '{count} note not updated', other: '{count} notes not updated' }, // D-731
@@ -1431,6 +1434,7 @@ export const en: Catalog = {
   'delProp.backup': 'A backup of the vault is made first (Settings › Backups). Undo restores the values and the property.',
   'delProp.undoPhone': 'Undo restores the values and the property, until you close the message or quit Tegg.',
   'delProp.none': 'No {singular} has a value. Only the type definition changes.',
+  'delProp.noneHere': 'No {singular} on this phone has a value. Only the type definition changes.', // D-3615
   'delProp.ok': 'Delete property',
   'delProp.okCount': { one: 'Delete from {count} note', other: 'Delete from {count} notes' },
   'delProp.cancel': 'Cancel',
