@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-vault-recent-restore"
+description = "Enables the vault_recent_restore command without any pre-configured scope."
+commands.allow = ["vault_recent_restore"]
+
+[[permission]]
+identifier = "deny-vault-recent-restore"
+description = "Denies the vault_recent_restore command without any pre-configured scope."
+commands.deny = ["vault_recent_restore"]

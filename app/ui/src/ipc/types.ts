@@ -314,6 +314,7 @@ export type RecentVaultDto = { name: string, path: string, exists: boolean,
  * mark); always false on the desktop.
  */
 synced: boolean, };
+export type RecentPlaceDto = { path: string, index: number, };
 export type RightPanelDto = { open: boolean, 
 /**
  * `backlinks`, `related` or `graph` (a stored `outline`, from before D-1675, shows Backlinks).

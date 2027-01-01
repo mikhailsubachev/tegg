@@ -20,6 +20,8 @@
     "allow-vault-create",
     "allow-vault-last",
     "allow-vault-recent",
+    "allow-vault-recent-remove",
+    "allow-vault-recent-restore",
     "allow-vault-types",
     "allow-index-type-counts",
     "allow-index-list",

@@ -698,9 +698,9 @@ fn no_marker(dir: &Path) -> io::Error {
     io::Error::new(io::ErrorKind::PermissionDenied, format!("{}: not an import's temporary folder (no {IMPORT_MARKER})", dir.display()))
 }
 
-/// android-sync §7.1 (D-2728): removes a synced vault's folder `root` with everything in it, only when it is a real
+/// android-sync §28 (D-3609): moves a synced vault's folder `root` to `aside` in one rename, only when it is a real
 /// folder directly under `private_root` holding `<root>/<vault_yml>` as a file.
-pub(crate) fn remove_private_vault(root: &Path, private_root: &Path, vault_yml: &str) -> io::Result<()> {
+pub(crate) fn set_aside_private_vault(root: &Path, private_root: &Path, vault_yml: &str, aside: &Path) -> io::Result<()> {
     let refuse = |why: &str| io::Error::new(io::ErrorKind::PermissionDenied, format!("{}: {why}", root.display()));
     let (Ok(r), Ok(p)) = (root.canonicalize(), private_root.canonicalize()) else { return Err(refuse("not found")) };
     if r.parent() != Some(p.as_path()) || !fs::symlink_metadata(root).is_ok_and(|m| m.is_dir()) {
@@ -709,7 +709,11 @@ pub(crate) fn remove_private_vault(root: &Path, private_root: &Path, vault_yml: 
     if !fs::symlink_metadata(r.join(vault_yml)).is_ok_and(|m| m.is_file()) {
         return Err(refuse("not a Tegg vault"));
     }
-    fs::remove_dir_all(&r)
+    if let Some(p) = aside.parent() {
+        fs::create_dir_all(p)?;
+    }
+    remove_local_path(aside)?; // what an interrupted removal left
+    fs::rename(&r, aside)
 }
 
 /// Removes the folder `path` with everything in it (v1-import §9.5 step 6: the run's own temporary folder after a

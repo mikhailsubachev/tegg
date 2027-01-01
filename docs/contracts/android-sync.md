@@ -1548,8 +1548,9 @@ pub fn closed_vault_pending(engine: &Engine, root: &Path, dirs: &AppDirs) -> io:
 
 - `sync_remove_vault { path?: string }`. Without `path`, or with the open vault's: §10.8 unchanged. With another path: it must be a vault in Tegg's own storage (`is_synced_root`), else `NotPaired`. Under the start gate, so that it can't be opened meanwhile:
   1. an engine of an earlier opening that may still be finishing a run is retired (§23.3), which waits for it;
-  2. the count is `closed_vault_pending` plus the vault's recovery copies; above 0 → `NotSynced`, an error → `CantCheck`, and nothing is removed;
-  3. the private folder, its index folder, its sync state, an interrupted rename's journal, its recovery copies and its place on the list go, as in §10.8.
+  2. a rename's journal (`jobs/<vault key>/<id>.json`, §27.2) → `CantCheck`; else the count is `closed_vault_pending` plus the vault's recovery copies; above 0 → `NotSynced`, an error → `CantCheck`, and nothing is removed;
+  3. the copy goes as below.
   The open vault, its worker and the start state are left alone.
+- **Order of the removal, with and without `path`** (`app/src-tauri/src/syncremove.rs`; replaces §10.8's): the private folder leaves `synced/` in one rename to `files/removing/<vault key>`, then the sync state, the index folder and the journals go, then the recovery copies and the place on the list, and the files last. A removal that is cut short can so never leave a vault with files missing beside a sync state that knows them, which the next run would send to Drive's trash. `setup` finishes what an earlier run of the app left, and keeps the state of a vault synced again under the same name.
 - The page shows the question and the refusals of Settings › Sync (`sync.remove…` keys). `Remove` is `data-command="sync.remove"`'s dialog, not a new command.
 - `app/webkit/phone-sync.ts`: `sync_remove_vault` with a `path` other than the open vault's checks `closedPending` (default 0) and `cantCheck`, drops the entry from `recent`, and doesn't change the start state.

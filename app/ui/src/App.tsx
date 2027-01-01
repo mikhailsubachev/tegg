@@ -148,6 +148,7 @@ import { NOTE_TAB_COMMANDS } from './phone/noteTabs';
 import { PHONE_GRAPH } from './phone/commands';
 import { onResolved, setSystemDark, resolve as resolveTheme } from './theme/apply';
 import { VaultSwitcher } from './shell/Frame';
+import { vaultMenuCommand } from './shell/recentVaults';
 import { PopupMenu, type MenuEntry } from './shell/Menu';
 
 const DAILY = 'daily/YYYY-MM-DD';
@@ -1267,6 +1268,8 @@ export function App() {
         openVaultPath(r.path);
       }, () => {});
     },
+    // D-3609: after the palette gave the focus back (D-139); focus mode has no title bar, so it ends.
+    removeMissingVaults: () => { setFocusMode(false); setTimeout(() => vaultMenuCommand.removeMissing?.(), 0); },
     // AND-1 (RA4): the phone has no folder dialog; `Open folder as vault…` shows the Android chooser.
     openFolder: () => { if (isAndroid()) { setDialog(null); void flushNote().then(() => setChooser({ form: false })); return; } void ipc.vaultPickDir().then((p) => { if (p) openVaultPath(p); }, () => {}); },
     about: () => { void ipc.appAbout().catch(() => {}); },
@@ -1768,7 +1771,7 @@ export function App() {
     if (syncSetup) return withShare(<SyncSetup startScreen onOpened={(v) => { setSyncSetup(false); openedHere(v); }} onLeave={() => setSyncSetup(false)} />);
     return withShare(
       <>
-        <AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} startWithForm={chooser?.form ?? false} onSyncSetup={() => setSyncSetup(true)} />
+        <AndroidChooser key={chooser ? `c${chooser.form}` : 'none'} onOpened={openedHere} openPath={vault?.path ?? null} startWithForm={chooser?.form ?? false} onSyncSetup={() => setSyncSetup(true)} />
         {dialog === 'palette' && <Palette list={available_commands} onRun={(c) => { closeDialog(); run(c); }} onClose={closeDialog} />}
       </>,
     );

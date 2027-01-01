@@ -35,6 +35,8 @@ export type ShellActions = {
   openChooser: (form: boolean) => void;
   /** D-219: open the n-th recent vault (1-based); nothing for the open, a missing or an absent entry. */
   openRecent: (n: number) => void;
+  /** D-3609: the vault menu opens with the vaults not found removed. */
+  removeMissingVaults: () => void;
   /** D-219: the folder picker, then open that folder as the vault. */
   openFolder: () => void;
   /** D-220: the standard About panel. */
@@ -257,6 +259,7 @@ export function commands(ctx: ShellContext): Command[] {
     { id: 'vault.create', title: 'cmd.createVault', section: 'vault', needsVault: false, run: (c) => a(c)?.openChooser(true) },
     { id: 'vault.openFolder', title: 'cmd.openFolderAsVault', section: 'vault', needsVault: true, run: (c) => a(c)?.openFolder() },
     ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n): Command => ({ id: `vault.recent.${n}`, title: `cmd.openRecentVault${n}`, section: 'vault', shortcut: shortcutOf(`vault.recent.${n}`), needsVault: true, run: (c) => a(c)?.openRecent(n) })),
+    { id: 'vault.removeMissing', title: 'cmd.removeMissingVaults', section: 'vault', needsVault: true, run: (c) => a(c)?.removeMissingVaults() },
     { id: 'app.about', title: 'cmd.about', section: 'app', needsVault: false, run: (c) => a(c)?.about() },
     // Slice I2 (R154, D-1531, D-137): `File › Import…`, also with no vault open.
     { id: 'import.open', title: 'cmd.import', section: 'file', needsVault: false, run: (c) => a(c)?.openImport?.() },

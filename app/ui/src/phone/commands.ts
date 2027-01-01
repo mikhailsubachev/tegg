@@ -156,6 +156,7 @@ function own(ctx: ShellContext): Command[] {
     'phone.conflict.confirm': 'conflicts.move', 'phone.conflict.cancel': 'conflicts.cancel', 'phone.conflictMerge.done': 'conflicts.done',
     'phone.conflictMerge.cancel': 'conflicts.cancel', 'phone.notice.undo': 'save.undo',
     'attachment.download:': 'cmd.attachment.download', 'phone.conflict.keepFile:': 'cmd.conflict.keepFile', 'phone.conflict.trashFile:': 'cmd.conflict.trashFile',
+    'vault.remove': 'vault.removeTip', 'vault.undoRemove': 'vault.undoRemove', // D-3609
     'sync.confirm': 'cmd.sync.confirm', 'sync.cancel': 'cmd.sync.cancel',
     'read.fold:': 'cmd.phone.fold', 'read.openEmbed:': 'cmd.phone.openEmbed', 'board.openCard:': 'cmd.phone.openCard', 'board.openSource:': 'cmd.phone.openSource', 'views.tab:': 'cmd.phone.viewTab', 'board.toggleLane': 'cmd.phone.foldLane',
     'phone.links.group:': 'cmd.phone.foldGroup',

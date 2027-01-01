@@ -397,7 +397,9 @@ Proposals for the contract. `{count}` messages use plural forms (D-133); `{time}
   - With changes that aren't on Google Drive it is refused with `<n> changes aren't on Google Drive yet. Sync first.`, and when they can't be counted with `Tegg can't check this vault's changes. Nothing was removed.`; the row stays.
   - `Remove <n> vaults not found` never contains a synced vault, and `vault_recent_remove` refuses one.
 
-  *(L5p)* Test: `fr_vlt_01_ac43_remove_a_synced_vault_that_is_not_open`
+  - A removal that is cut short (the app is ended, or a file can't be deleted) never leaves a vault with files missing that a later sync would trash on Google Drive: the vault is gone from the list and its sync state goes, and the next start removes the rest. This holds for the open vault too.
+
+  *(L5p; L1 for the last two)* Test: `fr_vlt_01_ac43_remove_a_synced_vault_that_is_not_open`, `fr_vlt_01_ac43_…` in `app/src-tauri/src/recent.rs` and `syncremove.rs`, `bug_3609_fr_vlt_01_an_interrupted_removal_leaves_no_half_vault`
 - **AC-44** **What the removal deletes (D-3609, D-2794, D-2796; T1).** `closed_vault_pending` counts, for a synced vault nobody has open, its changed, new and deleted files and its conflicts, as `Engine::pending` and `Engine::conflicts` do for the open one, and returns an error when the files can't be listed; counting changes no file, doesn't put the vault on the recent list or make it the last opened, and sends Drive nothing. A first run that hasn't finished is an error too. *(L4s)* Test: `fr_vlt_01_ac44_pending_of_a_closed_vault`
 
 ### FR-VLT-03 Attachments on demand (adds to AC-1…AC-5)

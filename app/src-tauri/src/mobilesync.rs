@@ -67,6 +67,8 @@ pub(crate) struct SyncShell {
     tokens: Arc<PluginTokens>,
     remote: Mutex<Option<Arc<dyn Remote>>>,
     worker: Mutex<Option<Arc<Worker>>>,
+    /// §28 (D-3609): engines of closed vaults that may still be finishing a run, by root.
+    detached: Mutex<Vec<(PathBuf, Weak<Engine>)>>,
     clock: Arc<dyn Clock>,
 }
 
@@ -176,8 +178,13 @@ pub(crate) fn setup(app: &AppHandle, files_dir: &Path) {
         tokens,
         remote: Mutex::new(None),
         worker: Mutex::new(None),
+        detached: Mutex::new(Vec::new()),
         clock,
     });
+    // §28: a removal the app didn't finish. Its folder is off the list already; the files can go in the background.
+    let places = places(app);
+    crate::syncremove::sweep_states(&places);
+    std::thread::spawn(move || crate::syncremove::sweep_files(&places));
 }
 
 impl SyncShell {
@@ -618,9 +625,30 @@ fn run_with(app: &AppHandle, core: &Weak<Core>, w: &Arc<Worker>, mode: RunMode, 
 
 /// Stops the open vault's worker (another vault opens, the vault is removed). A run in progress finishes its step.
 pub(crate) fn detach(app: &AppHandle) {
-    if let Some(w) = shell(app).worker.lock().unwrap_or_else(|p| p.into_inner()).take() {
+    let sh = shell(app);
+    let taken = sh.worker.lock().unwrap_or_else(|p| p.into_inner()).take();
+    if let Some(w) = taken {
         w.send(Msg::Stop);
+        let mut old = sh.detached.lock().unwrap_or_else(|p| p.into_inner());
+        old.retain(|(_, e)| e.strong_count() > 0);
+        old.push((w.root.clone(), Arc::downgrade(&w.engine)));
     }
+}
+
+/// §28 (D-3609): retires every engine of an earlier opening of `root`, waiting for a run in progress.
+fn retire_detached(sh: &SyncShell, root: &Path) {
+    let old: Vec<Arc<Engine>> = {
+        let list = sh.detached.lock().unwrap_or_else(|p| p.into_inner());
+        list.iter().filter(|(r, _)| nfc_path(r) == nfc_path(root)).filter_map(|(_, e)| e.upgrade()).collect()
+    };
+    for e in old {
+        e.retire();
+    }
+}
+
+/// Where Tegg keeps its synced vaults (§7.1).
+pub(crate) fn synced_root(app: &AppHandle) -> PathBuf {
+    shell(app).synced_root.clone()
 }
 
 /// The `Wrote` trigger of the IPC handler (android-phone §2.3's writes) and `sync-uploaded`'s start.
@@ -1112,11 +1140,18 @@ pub(crate) async fn sync_fetch(app: AppHandle, path: String, tap: bool) -> Resul
 
 /// §10.8 (D-2728, CP-22): removes the synced vault from this phone when everything is on Drive; no request.
 #[tauri::command]
-pub(crate) async fn sync_remove_vault(app: AppHandle) -> Result<(), IpcError> {
+pub(crate) async fn sync_remove_vault(app: AppHandle, path: Option<String>) -> Result<(), IpcError> {
     blocking(move || {
+        let asked = path.map(PathBuf::from);
+        if let Some(root) = asked.as_ref().filter(|p| !is_open(&app, p)) {
+            return remove_closed(&app, root);
+        }
         let w = open_worker(&app)?;
+        // §28: another vault was opened since `path` was the open one.
+        if asked.is_some_and(|p| nfc_path(&p) != nfc_path(&w.root)) {
+            return Err(err("CantCheck", "another vault was opened"));
+        }
         let core = crate::core(&app.state::<AppState>())?;
-        let sh = shell(&app);
         let vault_path = core.vault().root().to_string_lossy().into_owned();
         let recovery_dir = crate::mobile::files_dir(&app).join("recovery");
         // §23.3 (D-2794, D-2796): a listing or stat that fails refuses; recovery copies count as unsynced changes.
@@ -1126,8 +1161,6 @@ pub(crate) async fn sync_remove_vault(app: AppHandle) -> Result<(), IpcError> {
             return Err(IpcError { count: Some(count as u32), ..err("NotSynced", count) });
         }
         let root = w.root.clone();
-        let index_dir = core.vault().local_dir();
-        let state_dir = sh.state_dir(&root);
         let engine = w.engine.clone();
         drop(core);
         drop(w);
@@ -1137,20 +1170,68 @@ pub(crate) async fn sync_remove_vault(app: AppHandle) -> Result<(), IpcError> {
         let m = app.state::<crate::mobile::Mobile>();
         let _gate = m.gate.lock().unwrap_or_else(|p| p.into_inner());
         crate::mobile::close_vault(&app);
-        tegg_vault::remove_private_vault(&root, &sh.synced_root).map_err(|e| err("Io", e))?;
-        let _ = tegg_vault::remove_local_path(&index_dir);
-        let _ = tegg_vault::remove_local_path(&state_dir);
-        // android-sync §27.2 (D-3601): an interrupted rename's journal goes with the vault it belongs to.
-        if let (Some(app_dir), Some(key)) = (index_dir.parent().and_then(|p| p.parent()), index_dir.file_name()) {
-            let _ = tegg_vault::remove_local_path(&app_dir.join("jobs").join(key));
-        }
-        let _ = crate::phone::recovery::remove_vault(&recovery_dir, &vault_path);
-        // BT-4: one implementation of D-219's recent list, in tegg-vault.
-        let _ = tegg_vault::Vault::forget(&app.state::<AppState>().dirs, &root);
+        remove_copy(&app, &root, &vault_path)?;
         crate::mobile::set_state(&app, StartStateDto::None);
         Ok(())
     })
     .await?
+}
+
+fn is_open(app: &AppHandle, root: &Path) -> bool {
+    let open = app.state::<AppState>().vault.lock().unwrap_or_else(|p| p.into_inner()).clone();
+    open.is_some_and(|v| nfc_path(Path::new(&v.path)) == nfc_path(root))
+}
+
+/// §28 (FR-VLT-01 AC-43, D-3609): removes a synced vault that isn't open when everything is on Drive; no request. The open
+/// vault, its worker and the start state are left alone.
+fn remove_closed(app: &AppHandle, asked: &Path) -> Result<(), IpcError> {
+    let dirs = app.state::<AppState>().dirs.clone();
+    // The list's own spelling (`Vault::open`'s): the vault key and the recovery copies go by it.
+    let listed = tegg_vault::Vault::recent(&dirs).into_iter().map(|r| r.path).find(|p| nfc_path(p) == nfc_path(asked));
+    let Some(root) = listed.filter(|p| is_synced_root(app, p)) else {
+        return Err(err("NotPaired", "the vault isn't synced"));
+    };
+    let root = root.as_path();
+    let sh = shell(app);
+    // Waits for a run that is still finishing before it takes the gate, so opening another vault isn't held up by it.
+    retire_detached(&sh, root);
+    let m = app.state::<crate::mobile::Mobile>();
+    let _gate = m.gate.lock().unwrap_or_else(|p| p.into_inner());
+    // Opened (and perhaps closed again) meanwhile.
+    if is_open(app, root) {
+        return Err(err("CantCheck", "the vault was opened"));
+    }
+    retire_detached(&sh, root);
+    if crate::syncremove::has_journal(&places(app), root) {
+        return Err(err("CantCheck", "a rename hasn't finished"));
+    }
+    let recovery_dir = crate::mobile::files_dir(app).join("recovery");
+    let vault_path = root.to_string_lossy().into_owned();
+    let engine = engine_for(app, root, Arc::default()).map_err(|e| err("CantCheck", e.message))?.engine;
+    let count = tegg_sync::closed_vault_pending(&engine, root, &dirs).map_err(|e| err("CantCheck", e))?
+        + crate::phone::recovery::count_vault(&recovery_dir, &vault_path);
+    if count > 0 {
+        return Err(IpcError { count: Some(count as u32), ..err("NotSynced", count) });
+    }
+    engine.retire();
+    remove_copy(app, root, &vault_path)
+}
+
+fn places(app: &AppHandle) -> crate::syncremove::Places {
+    let sh = shell(app);
+    crate::syncremove::Places { synced: sh.synced_root.clone(), sync: sh.sync_root.clone(), app: app.state::<AppState>().dirs.root.clone() }
+}
+
+/// §10.8, §28: the vault's folder, sync state, index, journals, recovery copies and its place on the list go; the files
+/// last. The caller checked that everything is on Drive and holds the gate.
+fn remove_copy(app: &AppHandle, root: &Path, vault_path: &str) -> Result<(), IpcError> {
+    let places = places(app);
+    crate::syncremove::take_out(&places, root).map_err(|e| err("Io", e))?;
+    let _ = crate::phone::recovery::remove_vault(&crate::mobile::files_dir(app).join("recovery"), vault_path);
+    // BT-4: one implementation of D-219's recent list, in tegg-vault.
+    let _ = tegg_vault::Vault::forget(&app.state::<AppState>().dirs, root);
+    crate::syncremove::sweep(&places);
+    Ok(())
 }
 
 /// §23.1 (FR-SYN-20 AC-16, D-2792): the owner's answer to deletions the brake holds.
