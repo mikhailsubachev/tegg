@@ -20,14 +20,14 @@ ACs: `docs/acceptance/android-types.md`. The Mac's interfaces are unchanged: typ
 - On the phone `SettingsLayout` gets `nav={null}`; `Views` and `Templates` aren't rendered.
 - Move buttons, on the phone instead of the handles: `button`s `Move {name} up` / `Move {name} down` with `data-command` `typeSettings.moveUp` / `typeSettings.moveDown` (a property; an option) and `card.moveUp` / `card.moveDown` (a card row). At the ends they have `aria-disabled="true"` and stay focusable.
 - `NewTypeDialog` has `sheet?: boolean`: its content in a phone `Sheet`.
-- `Dialog`, the icon picker and the card's add list register a Back layer (android-phone §8.5) on the phone. The icon picker and the add list are fixed to the bottom of the screen there, over a scrim `.phone-scrim`, and don't focus their search field.
+- `Dialog`, the icon picker and the card's add list register a Back layer (android-phone §8.5) on the phone. The icon picker and the add list are fixed to the bottom of the screen there, over a scrim `.phone-scrim`, and don't focus their search field. The lists of a property's `Type` and a status option's state (`SettingsOptions`) open as the phone's options sheet, above the navigation bar like every sheet.
 - `commitFocusedProperty()` also blurs a field inside `.type-settings`, so `go`, `step`, pausing and system Back commit it.
 - `JobStatus` on the phone: a done status with `undo` of a job followed by `confirmDelete` or a folder move has no `hideAfter` and has the `button` `Close` (`data-command="job.status.close"`).
 - `PHONE_HIDDEN_COMMANDS` loses `type.*`, `card.edit` and `typeSettings.*` for the commands of FR-UX-03 AC-75; the page's controls, the sheets' and `job.status.close` are listed while they show (`PHONE_OWN`, android-edit §13.3), also where a hidden prefix covers them; `ANDROID_HIDDEN_COMMANDS` loses `type.new`.
 
 ## 4. Strings
 
-`ts.onMac` `Do this on the Mac. This phone may not have every note.` · `ts.moveUp` `Move {name} up` · `ts.moveDown` `Move {name} down` · `delProp.undoPhone` `Undo restores the values and the property, until you close the message or quit Tegg.` · `deleteType.undoPhone` `Undo brings the {plural} and the type back, until you close the message or quit Tegg.` · `reviewSwitch.undoPhone` `You can undo this until you close the message or quit Tegg.` · `job.status.close` `Close`.
+`ts.onMac` `Do this on the Mac. This phone may not have every note.` · `ts.moveUp` `Move {name} up` · `ts.moveDown` `Move {name} down` · `ts.order` `Order` (the label of an open property's move buttons) · `delProp.undoPhone` `Undo restores the values and the property, until you close the message or quit Tegg.` · `deleteType.undoPhone` `Undo brings the {plural} and the type back, until you close the message or quit Tegg.` · `reviewSwitch.undoPhone` `You can undo this until you close the message or quit Tegg.` · `job.status.close` `Close`.
 
 ## 5. Tests
 

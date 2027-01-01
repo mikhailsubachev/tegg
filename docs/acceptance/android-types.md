@@ -107,7 +107,7 @@ Every test runs on synthetic vaults (D-62). Levels are test-strategy.md's; L5p r
 
 ### FR-UX-03 Type controls are commands (adds to AC-1…AC-74)
 
-- **AC-75** `type.new` is in the phone's commands with an open vault, `type.openSettings` on a defined type's page, and `type.changeIcon`, `card.add` and `card.reset` on the settings page. Every control of the page runs a registered command. The commands of what the phone leaves out (`views.*` except the tabs' `views.tab:<name>`, `vault.addStarterTypes`, `note.changeType`, `job.undo.*`) stay hidden. *(L5p)* Test: `fr_ux_03_ac75_type_commands_on_the_phone`
+- **AC-75** `type.new` is in the phone's commands with an open vault, `type.openSettings` on a defined type's page, and `type.changeIcon`, `card.add` and `card.reset` on the settings page. Every control of the page runs a registered command. The commands of what the phone leaves out (`views.*` except the tabs' `views.tab:<name>`, `views.next` and `views.previous`, `vault.addStarterTypes`, `note.changeType`, `job.undo.*`) stay hidden. *(L5p)* Test: `fr_ux_03_ac75_type_commands_on_the_phone`
 
 ### FR-UX-05 Type settings in both themes (adds to AC-1…AC-43)
 
