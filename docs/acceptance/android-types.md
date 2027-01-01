@@ -30,7 +30,7 @@ Every test runs on synthetic vaults (D-62). Levels are test-strategy.md's; L5p r
 
   *(L5p)* Test: `fr_typ_01_ac51_type_settings_on_the_phone`
 - **AC-52** **General settings commit as on the Mac (D-235, D-3615; T1).** In `book`'s settings:
-  - `Name`, `Plural name` and `Description` each send one `type_patch` with the version last read on Enter, on leaving the field, and when system Back leaves the page with the field focused; an unchanged field sends nothing; a refused name shows its message and sends nothing;
+  - `Name`, `Plural name` and `Description` each send one `type_patch` with the version last read on Enter, on leaving the field, and when system Back leaves the page with the field focused; an unchanged field sends nothing; hiding the app commits the focused field too, except `Folder in the vault`, where a half-typed name would move every note; a refused name shows its message and sends nothing;
   - a colour and an icon send one `type_patch` each. The icon picker is a panel at the bottom of the screen, full width, whose search field isn't focused, so the keyboard stays closed; system Back closes it without a write;
   - a `Conflict` shows the message that names the field and keeps the version on disk (NFR-REL-02);
   - a system type's `Name` and `Plural name` are disabled; a type file of a newer version or an unreadable one is read-only, as on the Mac (AR-07);
@@ -56,8 +56,8 @@ Every test runs on synthetic vaults (D-62). Levels are test-strategy.md's; L5p r
 ### FR-TYP-04 Deleting a property on the phone (adds to AC-1…AC-14)
 
 - **AC-15** **With values, in a complete vault (D-807, D-3615; T1).** `Delete property` shows the Mac's question with the counts of notes. Instead of naming Settings › Backups, it says `Undo restores the values and the property, until you close the message or quit Tegg.` Cancel, the area outside and system Back cancel the job and write nothing. The button removes the key from every note of the type, then the property from the type file. *(L5p)* Test: `fr_typ_04_ac15_delete_a_property_with_values_on_the_phone`
-- **AC-16** **The result stays until it is closed (D-3615).** After a property, a type, a review switch or a folder change that wrote notes, the status above the bottom bar has `Undo` and `Close` and doesn't disappear by itself, as the phone has no `Undo …` command and no Backups page. `Undo` restores every file; `Close` removes the status. Both are at least 48 × 48 px. On the Mac the status still goes after 5 s. *(L5p)* Test: `fr_typ_04_ac16_the_status_stays_on_the_phone`
-- **AC-17** **Without values (D-3615).** A property that no note has a value for can be deleted in every vault: the question says so, and only the type file is written. *(L5p)* Test: `fr_typ_04_ac17_delete_an_empty_property_on_the_phone`
+- **AC-16** **The result stays until it is closed (D-3615).** After a property, a type, a review switch or a folder change that wrote notes, the status above the bottom bar has `Undo` and `Close` and doesn't disappear by itself, as the phone has no `Undo …` command and no Backups page. `Undo` restores every file; `Close` removes the status. Both are at least 48 × 48 px. A later job's status covers it, and it shows again when that one goes. An `Undo` that leaves out notes changed since says how many and shows them, until it is closed; one that fails says so and can be tried again. On the Mac the status still goes after 5 s. *(L5p)* Test: `fr_typ_04_ac16_the_status_stays_on_the_phone`, `fr_typ_04_ac16_a_later_result_does_not_take_an_undo_away`, `fr_typ_04_ac16_an_undo_says_which_notes_it_left`
+- **AC-17** **Without values (D-3615).** A property that no note has a value for can be deleted in every vault: the question says so (`No <type> on this phone has a value` where not every note is there), and only the type file is written. *(L5p)* Test: `fr_typ_04_ac17_delete_an_empty_property_on_the_phone`
 - **AC-18** **Multi-note changes only in a complete vault (D-2007, D-3615; T1).** In any other vault:
   - `Folder in the vault`, the `Review workflow` switch, `Delete property` of a property with values and `Delete type` are disabled, each with the Mac line visible below it and as its description; taps send nothing;
   - everything else on the page works (AC-52 of FR-TYP-01, AC-15 and AC-16 of FR-TYP-03, AC-30 of FR-TYP-11);
@@ -89,7 +89,7 @@ Every test runs on synthetic vaults (D-62). Levels are test-strategy.md's; L5p r
   *(L4)* Test: `ar_03_ac21_only_type_jobs_on_the_phone`
 - **AC-22** **The shell's commands (D-3615).** `type_create`, `type_patch`, `type_delete`, `folder_move_preview`, `value_remove_start`, `review_switch_start` and `type_delete_start` are registered on Android, have their capabilities and aren't refused by the client. `starter_add`, `type_move`, `type_move_plan`, `tidy_now` and the rest of RA2's groups J and V stay excluded. *(L2, L4)* Test: `ar_03_ac22_type_commands_on_android`
 
-- **AC-23** **The shell checks too (D-3615; T1).** Where not every note is there, the shell refuses `type_delete`, `value_remove_start`, `review_switch_start`, `type_delete_start` and a `type_patch` that sets the folder or the review workflow with `Unsupported`, before any write; a `type_patch` with other changes is accepted. `TypeOp::needs_every_note` tells them apart. *(L4)* Test: `ar_03_ac23_which_type_changes_need_every_note`
+- **AC-23** **The shell checks too (D-3615; T1).** Where not every note is there, the shell refuses `type_delete`, `value_remove_start`, `review_switch_start`, `type_delete_start` and a `type_patch` that sets the folder or the review workflow with `Unsupported`, before any write; a `type_patch` with other changes is accepted. `TypeOp::needs_every_note` tells them apart. *(L4, L1)* Test: `ar_03_ac23_which_type_changes_need_every_note`, `ar_03_ac23_the_shell_checks_first`
 
 ### FR-SYN-06 Type changes and Drive (adds to AC-1…AC-73)
 
@@ -123,5 +123,5 @@ These said that the phone can't do it; they now hold for the rest of what they l
 
 ## Known limits
 
-- A job that Android ends halfway has no banner, as on the Mac (ms4-jobs §14.6): the property or the type is still there, and the same action again finishes the rest.
+- A job that Android ends halfway has no banner, as on the Mac (ms4-jobs §14.6): the property or the type is still there, and the same action again finishes the rest. An `Undo` of a deleted type that Android ends halfway has no banner either; what is still in `.trash/` can be restored on the Mac.
 - After a type with objects is deleted on the phone, restoring one of them on the Mac doesn't bring the type back: the type file is in Drive's own trash. `Undo` on the phone does.
