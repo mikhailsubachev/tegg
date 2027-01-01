@@ -112,7 +112,7 @@ function parseMarkdown(text: string): Root {
     extensions: [gfm(), math({ singleDollarTextMath: false }), mathSyntax, wikiLinkSyntax, tagSyntax, inlineSyntax],
     mdastExtensions: [gfmFromMarkdown(), mathFromMarkdown(), mathFromMarkdownObsidian, wikiLinkFromMarkdown, tagFromMarkdown, inlineFromMarkdown],
   })
-  expandHighlights(tree)
+  expandHighlights(tree, text)
   mergeCommentRegions(tree, text)
   joinMapLabels(tree, text)
   return tree
@@ -158,19 +158,19 @@ function joinMapLabels(tree: Root, text: string): void {
 }
 
 // The highlight construct captures its inner text as one text node; parse that text as
-// inline Markdown so `==a *b*==` keeps its emphasis (else re-rendering escapes the `*`).
-function expandHighlights(tree: Nodes): void {
-  if (tree.type === 'highlight' && tree.children.length === 1 && tree.children[0].type === 'text') {
-    const inner = tree.children[0]
-    const start = inner.position!.start.offset!
-    const para = parseMarkdown(inner.value).children[0]
+// inline Markdown so `==a *b*==` keeps its emphasis (else re-rendering escapes the `*`). It is read from the source: a
+// web or e-mail address in it has already split the node (D-3609).
+function expandHighlights(tree: Nodes, text: string): void {
+  if (tree.type === 'highlight') {
+    const start = tree.position!.start.offset! + 2
+    const para = parseMarkdown(text.slice(start, tree.position!.end.offset! - 2)).children[0]
     if (para?.type === 'paragraph') {
       shiftPositions(para, start)
       tree.children = para.children
     }
     return
   }
-  if ('children' in tree) for (const c of tree.children) expandHighlights(c as Nodes)
+  if ('children' in tree) for (const c of tree.children) expandHighlights(c as Nodes, text)
 }
 
 // ---------------------------------------------------------------- frontmatter

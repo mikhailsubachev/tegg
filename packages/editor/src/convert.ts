@@ -7,7 +7,7 @@ import type {
   BlockContent, Blockquote, Code, Heading, Link, List, ListItem, Nodes, Paragraph, PhrasingContent,
   RootContent, Table, TableCell, TableRow,
 } from 'mdast'
-import { calloutBody, calloutHead, calloutLabel, cellBlocks, isMindmapBlock, LABEL_WORDS, markdownTree, type CellBlock } from '@tegg/doc'
+import { calloutBody, calloutHead, calloutLabel, cellBlocks, isMindmapBlock, LABEL_WORDS, markdownTree, renderBlock, type CellBlock } from '@tegg/doc'
 import { noteHref } from './links'
 
 type Mark = { type: string; attrs?: Record<string, unknown> }
@@ -312,7 +312,7 @@ export function pmToBlock(json: JSONContent): RootContent {
   const attrs = json.attrs ?? {}
   switch (json.type) {
     case 'paragraph':
-      return { type: 'paragraph', children: trimEdges(phrasing(content)) }
+      return { type: 'paragraph', children: trimEdges(phrasing(content, !!attrs.cell)) } // `cell`: a table row's cell on its own
     case 'heading':
       return { type: 'heading', depth: attrs.level as Heading['depth'], children: trimEdges(phrasing(content)) }
     case 'blockquote':
@@ -383,7 +383,7 @@ export function pmToBlock(json: JSONContent): RootContent {
           type: 'tableRow',
           children: (row.content ?? []).map((cell) => ({
             type: 'tableCell',
-            children: trimEdges(phrasing(cellInline(cell.content ?? []))),
+            children: trimEdges(phrasing(cellInline(cell.content ?? []), true)),
           })),
         })),
       }
@@ -402,47 +402,178 @@ const TAG_LIKE = /(^|[\s(])#(?=[\p{L}\p{M}\p{N}_\-/]*[\p{L}\p{M}_\-/])/u
 /** Splits before each `#` that would start a tag; the `#` itself is dropped and written as `\#`. */
 const TAG_SPLIT = /(?<=^|[\s(])#(?=[\p{L}\p{M}\p{N}_\-/]*[\p{L}\p{M}_\-/])/u
 
-/** Emphasis can't start or end with whitespace in Markdown (it would need `&#x20;`): edge spaces of a bold, italic,
- *  strike or highlight run are written outside it. */
-export function edgeSpacesOutside(nodes: JSONContent[]): JSONContent[] {
-  const ATTN = new Set(['bold', 'italic', 'strike', 'highlight'])
+const ATTN = new Set(['bold', 'italic', 'strike', 'highlight'])
+const sameMark = (a: Mark, b: Mark) => a.type === b.type && JSON.stringify(a.attrs ?? {}) === JSON.stringify(b.attrs ?? {})
+/** The first of the open marks that `marks` goes on with: the others are closed, so Markdown opens them anew. */
+function goesOn(open: Mark[], marks: Mark[]): Mark[] {
+  let k = 0
+  while (k < open.length && marks.some((m) => sameMark(m, open[k]))) k++
+  return open.slice(0, k)
+}
+
+/**
+ * Inline content with its marks where Markdown can hold them. A save compares this form, so it never depends on them.
+ * - Emphasis can't start or end with whitespace (it would need `&#x20;`): edge spaces of a bold, italic, strike or
+ *   highlight run are written outside it. A space between its text and a tag in it is no edge.
+ * - A tag can't follow `**`, `*` or `~~` directly (dialect §5: only a line start, whitespace or `(`), so a tag that
+ *   would start such a run is written before it, with the signs that touch it (D-3609).
+ */
+export function writtenMarks(nodes: JSONContent[]): JSONContent[] {
   const out: JSONContent[] = []
-  for (const n of nodes) {
-    const marks = n.marks ?? []
-    if (n.type !== 'text' || !marks.some((m) => ATTN.has(m.type)) || marks.some((m) => m.type === 'code')) { out.push(n); continue }
+  let open: Mark[] = []
+  let dropped: Mark[] = [] // what the tag just before was written without
+  const put = (n: JSONContent, without: (m: Mark) => boolean) => {
+    const { marks: had, ...rest } = n
+    const marks = ((had ?? []) as Mark[]).filter((m) => !without(m))
+    out.push({ ...rest, ...(marks.length ? { marks } : {}) })
+    const wraps = marks.filter((m) => m.type !== 'code')
+    open = goesOn(open, wraps)
+    open = [...open, ...wraps.filter((m) => !open.some((o) => sameMark(o, m)))]
+  }
+  const among = (list: Mark[]) => (m: Mark) => list.some((d) => sameMark(d, m))
+  nodes.forEach((node, i) => {
+    let n = node
+    const marks = (n.marks ?? []) as Mark[]
+    const has = (type: string) => marks.some((m) => m.type === type)
+    if (n.type === 'tag') {
+      const on = goesOn(open, marks)
+      const fresh = marks.filter((m) => m.type !== 'code' && !among(on)(m))
+      // The text of a highlight is read on its own, so a tag can start it.
+      dropped = fresh.slice(fresh.map((m) => m.type).lastIndexOf('highlight') + 1).filter((m) => ATTN.has(m.type))
+      put(n, among(dropped))
+      return
+    }
+    if (dropped.length && n.type !== 'hardBreak') {
+      if (n.type !== 'text' || has('code') || has('link')) { put(n, among(dropped)); return }
+      const signs = /^[^\p{L}\p{M}\p{N}\s]+/u.exec(n.text ?? '')?.[0] ?? ''
+      if (signs) put({ ...n, text: signs }, among(dropped))
+      n = { ...n, text: (n.text ?? '').slice(signs.length) }
+      if (!n.text) return
+    }
+    dropped = []
+    if (n.type !== 'text' || !marks.some((m) => ATTN.has(m.type)) || has('code')) { put(n, () => false); return }
     const t = n.text ?? ''
     const lead = /^[ \t]+/.exec(t)?.[0] ?? ''
     const trail = t.length > lead.length ? (/[ \t]+$/.exec(t)?.[0] ?? '') : ''
     const mid = t.slice(lead.length, t.length - trail.length)
-    const plain = marks.filter((m) => !ATTN.has(m.type))
-    const piece = (text: string, ms: typeof marks): JSONContent => ({ type: 'text', text, ...(ms.length ? { marks: ms } : {}) })
-    if (lead) out.push(piece(lead, plain))
-    if (mid) out.push(piece(mid, marks))
-    if (trail) out.push(piece(trail, plain))
+    const after = nodes[i + 1]
+    // A space alone between a tag and text that goes on with its marks is no edge either.
+    const next = after?.type === 'tag' || (!mid && after?.type !== 'hardBreak' && !/^[ \t]/.test(after?.text ?? '')) ? ((after?.marks ?? []) as Mark[]) : []
+    const edge = (text: string, keep: Mark[]) => put({ ...n, text }, (m) => ATTN.has(m.type) && !among(keep)(m))
+    if (lead) {
+      const keep = out[out.length - 1]?.type === 'tag' ? goesOn(open, marks) : []
+      edge(lead, mid ? keep : goesOn(keep, next))
+    }
+    if (mid) put({ ...n, text: mid }, () => false)
+    if (trail) edge(trail, goesOn(open, next))
+  })
+  return out
+}
+
+/** A link that is its own text, as the parser reads a bare web address (`www.a.cz` too) or e-mail address. */
+function isOwnUrl(text: string | undefined, link: Mark): boolean {
+  const href = String(link.attrs?.href ?? '').normalize('NFC')
+  const t = (text ?? '').normalize('NFC')
+  return !link.attrs?.title && (href === `mailto:${t}` || /^(?:https?:\/\/|www\.)/i.test(t) && (href === t || href === `http://${t}`))
+}
+
+/**
+ * Addresses in text always read back as links, also when they are escaped (`eva\@example.com`), so a link that is its
+ * own text and the same text without a link are the same content (bug_3d_fr_edt_08_email_in_body_saves, D-3609): here it
+ * is text, in one run with the text around it. `linked` says which links that holds for.
+ */
+export function plainAddresses(content: JSONContent[], linked: (text: string) => boolean = () => true): JSONContent[] {
+  const out: JSONContent[] = []
+  for (const n of content) {
+    const { marks: had, ...rest } = n
+    const marks = n.type === 'text' && !had?.some((m) => m.type === 'code') ? had?.filter((m) => !(m.type === 'link' && isOwnUrl(n.text, m) && linked(n.text!))) : had
+    const prev = out[out.length - 1]
+    if (n.type === 'text' && prev?.type === 'text' && JSON.stringify(prev.marks ?? []) === JSON.stringify(marks ?? [])) prev.text += n.text!
+    else out.push({ ...rest, ...(marks?.length ? { marks } : {}) })
   }
   return out
 }
 
-function phrasing(input: JSONContent[]): PhrasingContent[] {
-  const nodes = edgeSpacesOutside(input)
+/** The length of the web address a text starts with, as the parser reads it (GFM autolink literal), 0 for none; and
+ *  whether what follows it reads back as it stands. */
+function urlAt(text: string): { length: number; asIs: boolean } {
+  const para = markdownTree(text).children[0]
+  const [first, next, ...more] = para?.type === 'paragraph' ? para.children : []
+  if (first?.type !== 'link' || first.position!.start.offset !== 0) return { length: 0, asIs: false }
+  const length = first.position!.end.offset!
+  return { length, asIs: length === text.length || (next?.type === 'text' && !more.length && next.value === text.slice(length)) }
+}
+
+/** What may stand right after a bare address without being read as part of it. Not a line break: it is written `\\`. */
+const endsUrl = (next: JSONContent | undefined, last: boolean): boolean =>
+  !next || (next.type === 'rawInline' && /^</.test(String(next.attrs?.source)))
+  || (next.type === 'text' && (/^[.,;:!?)'"]*\s/.test(next.text ?? '') || (last && /^[.,;:!?)'"]*$/.test(next.text ?? ''))))
+
+/**
+ * Web and e-mail addresses in text are written as they were typed: an escape in one doesn't stop it from being a link, it only
+ * changes its address (FR-EDT-08, D-3609). One with text right after it that would be read as part of it is written
+ * `<https://…>`. What neither form can hold (`www.…`, a `|` in a table cell) is left to the writer's escapes, which read
+ * back as the same link too.
+ */
+function writtenUrls(nodes: JSONContent[], cell: boolean): JSONContent[] {
+  const raw = (source: string, marks: Mark[]): JSONContent => ({ type: 'rawInline', attrs: { source }, ...(marks.length ? { marks } : {}) })
+  return nodes.flatMap((n, k) => {
+    const marks = (n.marks ?? []) as Mark[]
+    const text = n.text ?? ''
+    if (n.type !== 'text' || marks.some((m) => m.type === 'code')) return [n]
+    const link = marks.find((m) => m.type === 'link')
+    if (link) {
+      // Its text is its address, but bare it wouldn't be a link (`http://[::1]/`).
+      const own = isOwnUrl(text, link) && /^https?:\/\/[^\s<>]+$/i.test(text) && !(cell && text.includes('|'))
+      return [own ? raw(`<${text}>`, marks.filter((m) => m !== link)) : n]
+    }
+    const out: JSONContent[] = []
+    let at = 0
+    for (const m of text.matchAll(/https?:\/\/|www\.|[\w.+-]+@/gi)) {
+      if (m.index < at) continue
+      const before = m.index > 0 ? text[m.index - 1] : nodes[k - 1]?.type === 'text' ? nodes[k - 1].text!.slice(-1) : ''
+      const http = m[0].endsWith('/')
+      if (http ? /[a-z]/i.test(before) : m[0].endsWith('@') ? /[\w.+/-]/.test(before) : !/^[\s(*_~[\]]?$/.test(before)) continue
+      const run = /^\S+/.exec(text.slice(m.index))![0]
+      const { length, asIs } = urlAt(run)
+      const url = run.slice(0, length)
+      if (!length || (cell && url.includes('|')) || (url.includes('==') && marks.some((x) => x.type === 'highlight'))) continue
+      const rest = run.slice(length)
+      // The rest (`.`, `)`, `_`) may get escapes, which could become part of the address: then it is written as it is.
+      const bareRest = rest !== '' && asIs && !marks.length && (m.index + run.length < text.length || endsUrl(nodes[k + 1], k + 2 >= nodes.length))
+      const apart = rest
+        ? bareRest || urlAt(renderBlock({ type: 'paragraph', children: [{ type: 'verbatim', value: url } as unknown as PhrasingContent, { type: 'text', value: rest }] })).length === length
+        : m.index + length < text.length || endsUrl(nodes[k + 1], k + 2 >= nodes.length)
+      if (!apart && (!http || /[<>]/.test(url))) continue
+      if (m.index > at) out.push({ ...n, text: text.slice(at, m.index) })
+      out.push(raw(bareRest ? run : apart ? url : `<${url}>`, marks))
+      at = m.index + (bareRest ? run.length : length)
+    }
+    if (at < text.length) out.push({ ...n, text: text.slice(at) })
+    return out
+  })
+}
+
+function phrasing(input: JSONContent[], cell = false): PhrasingContent[] {
+  const nodes = writtenUrls(writtenMarks(plainAddresses(input, (t) => urlAt(t).length === t.length)), cell)
   const root: PhrasingContent[] = []
   const stack: { mark: Mark; children: PhrasingContent[] }[] = []
   const top = () => (stack.length ? stack[stack.length - 1].children : root)
-  const same = (a: Mark, b: Mark) => a.type === b.type && JSON.stringify(a.attrs ?? {}) === JSON.stringify(b.attrs ?? {})
 
   for (let idx = 0; idx < nodes.length; idx++) {
     const raw = nodes[idx]
-    // A link whose text is its URL is written bare, as a GFM autolink literal (FR-EDT-14 AC-4).
     const link = raw.type === 'text' && raw.marks?.find((m) => m.type === 'link')
     // A `mailto:` link whose text is its URL (`<mailto:…>` in the source) has no bare form (GFM reads `mailto:a@b`
     // as text and an address link), so it is written as the autolink it was (D-2558, FR-FMT-07).
     const angled = !!link && raw.text === link.attrs?.href && /^mailto:[^\s<>]+$/i.test(raw.text ?? '')
-    const bare = !!link && !angled && ((raw.text === link.attrs?.href && /^https?:\/\//i.test(raw.text ?? '')) || link.attrs?.href === `mailto:${raw.text}`)
+    const bare = !!link && !angled && link.attrs?.href === `mailto:${raw.text}`
     const n: JSONContent = bare || angled ? { type: 'rawInline', attrs: { source: angled ? `<${raw.text}>` : raw.text }, marks: raw.marks!.filter((m) => m.type !== 'link') } : raw
     // Text that would read back as a tag (`#word` after a space) is literal text here: write `\#` (FR-EDT-14 AC-2).
     // A `#` at the start of this text counts only where the text before it allows a tag (block start, space, `(`).
     const prev = idx > 0 ? nodes[idx - 1] : null
-    const lead = prev === null ? '' : prev.type === 'text' ? (prev.text ?? '').slice(-1) : 'x'
+    // The text of a highlight is read on its own.
+    const marked = (x: JSONContent | null) => !!x?.marks?.some((m) => m.type === 'highlight')
+    const lead = prev === null || (marked(n) && !marked(prev)) ? '' : prev.type === 'text' ? (prev.text ?? '').slice(-1) : 'x'
     const probe = lead + (n.text ?? '')
     if (n.type === 'text' && !n.marks?.some((m) => m.type === 'code' || m.type === 'link') && TAG_LIKE.test(probe)) {
       const parts = probe.split(TAG_SPLIT)
@@ -462,10 +593,10 @@ function phrasing(input: JSONContent[]): PhrasingContent[] {
   function emit(n: JSONContent) {
     const marks = (n.marks ?? []).filter((m) => m.type !== 'code') as Mark[]
     let keep = 0
-    while (keep < stack.length && marks.some((m) => same(m, stack[keep].mark))) keep++
+    while (keep < stack.length && marks.some((m) => sameMark(m, stack[keep].mark))) keep++
     stack.length = keep
     for (const m of marks) {
-      if (stack.some((s) => same(s.mark, m))) continue
+      if (stack.some((s) => sameMark(s.mark, m))) continue
       const node = wrap(m)
       top().push(node as PhrasingContent)
       stack.push({ mark: m, children: (node as { children: PhrasingContent[] }).children })
@@ -516,7 +647,11 @@ function leaf(n: JSONContent): PhrasingContent {
       if (n.attrs?.href) return { type: 'link', url: String(n.attrs.href), title: null, children: [{ type: 'text', value: String(n.attrs.value).slice(String(n.attrs.value).indexOf('|') + 1) }] }
       return { type: 'wikiLink', value: String(n.attrs?.value), embed: !!n.attrs?.embed } as unknown as PhrasingContent
     case 'tag': return { type: 'tag', value: String(n.attrs?.value) } as unknown as PhrasingContent
-    case 'rawInline': return { type: 'html', value: String(n.attrs?.source) } // written verbatim
+    case 'rawInline': {
+      // Written verbatim. Only real HTML is an `html` node: the writer turns a line break before one into a space.
+      const value = String(n.attrs?.source)
+      return (/^<(?!https?:|mailto:)/i.test(value) ? { type: 'html', value } : { type: 'verbatim', value }) as PhrasingContent
+    }
     default: throw new Error(`No Markdown mapping for inline node ${n.type}`)
   }
 }
