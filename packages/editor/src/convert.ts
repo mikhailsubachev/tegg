@@ -416,7 +416,7 @@ function goesOn(open: Mark[], marks: Mark[]): Mark[] {
  * - Emphasis can't start or end with whitespace (it would need `&#x20;`): edge spaces of a bold, italic, strike or
  *   highlight run are written outside it. A space between its text and a tag in it is no edge.
  * - A tag can't follow `**`, `*` or `~~` directly (dialect §5: only a line start, whitespace or `(`), so a tag that
- *   would start such a run is written before it, with the signs that touch it (D-3609).
+ *   would start such a run is written before it, with the signs that touch it (D-3610).
  */
 export function writtenMarks(nodes: JSONContent[]): JSONContent[] {
   const out: JSONContent[] = []
@@ -479,7 +479,7 @@ function isOwnUrl(text: string | undefined, link: Mark): boolean {
 
 /**
  * Addresses in text always read back as links, also when they are escaped (`eva\@example.com`), so a link that is its
- * own text and the same text without a link are the same content (bug_3d_fr_edt_08_email_in_body_saves, D-3609): here it
+ * own text and the same text without a link are the same content (bug_3d_fr_edt_08_email_in_body_saves, D-3610): here it
  * is text, in one run with the text around it. `linked` says which links that holds for.
  */
 export function plainAddresses(content: JSONContent[], linked: (text: string) => boolean = () => true): JSONContent[] {
@@ -520,7 +520,7 @@ const endsUrl = (next: JSONContent | undefined, last: boolean, marks: Mark[]): b
 
 /**
  * Web and e-mail addresses in text are written as they were typed: an escape in one doesn't stop it from being a link, it only
- * changes its address (FR-EDT-08, D-3609). One with text right after it that would be read as part of it is written
+ * changes its address (FR-EDT-08, D-3610). One with text right after it that would be read as part of it is written
  * `<https://…>`. What neither form can hold (`www.…`, a `|` in a table cell) is left to the writer's escapes, which read
  * back as the same link too.
  */

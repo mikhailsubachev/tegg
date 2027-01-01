@@ -1,6 +1,6 @@
 // A bare web address typed into a note, or a tag typed in bold, left the note unsaved (VerifyError): the address reads
 // back as a GFM autolink, and `**#tag**` isn't a tag by the dialect (§5). Data loss (T1, D-62). FR-EDT-08, FR-FMT-07,
-// FR-FMT-10, D-3609.
+// FR-FMT-10, D-3610.
 import { describe, test } from 'vitest'
 import assert from 'node:assert/strict'
 import { body, editorNote, open, press, type, type TeggEditor } from './helpers'
@@ -42,7 +42,7 @@ async function saves(ed: TeggEditor, expected: string) {
   assert.deepEqual(tagsOf(again), tagsOf(ed), 'the same tags')
 }
 
-describe('bug_d3609_fr_edt_08_ac19_typed_web_address_saves', () => {
+describe('bug_d3610_fr_edt_08_ac19_typed_web_address_saves', () => {
   for (const s of [
     'https://example.com', 'http://example.com', 'www.example.com', 'HTTPS://EXAMPLE.com', '(https://example.com)',
     'https://example.com.', 'Viz https://example.com/a_b_c?x=1&y=2 a dál', 'https://example.com/a*b*c',
@@ -61,7 +61,7 @@ describe('bug_d3609_fr_edt_08_ac19_typed_web_address_saves', () => {
     await saves(await write([['bold', 'na eva@example.com a dál']]), '**na eva@example.com a dál**')
   })
   test('before and after a line break', async () => saves(await write(['https://a.cz/x_y', { key: 'Enter', shift: true }, 'https://b.cz/x_y']), '<https://a.cz/x_y>\\\nhttps://b.cz/x_y'))
-  // QA review of D-3609.
+  // QA review of D-3610.
   const br = { key: 'Enter', shift: true }
   for (const [steps, expected] of [
     [['Viz https://a.cz.', br, 'dál'], 'Viz <https://a.cz>.\\\ndál'],
@@ -102,7 +102,7 @@ describe('bug_d3609_fr_edt_08_ac19_typed_web_address_saves', () => {
   test('text typed at the end of an address the note has', async () => saves(await write(['/další_x'], 'Viz https://a.cz\n'), 'Viz https://a.cz/další_x'))
 })
 
-describe('bug_d3609_fr_edt_08_ac19_tag_typed_in_bold_saves', () => {
+describe('bug_d3610_fr_edt_08_ac19_tag_typed_in_bold_saves', () => {
   for (const [m, s] of [['bold', '**'], ['italic', '*'], ['strike', '~~']] as const) {
     test(`${m}: a tag that starts the run is written before it`, async () => {
       await saves(await write([[m, '#štítek']]), '#štítek')

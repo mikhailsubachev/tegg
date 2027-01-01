@@ -159,7 +159,7 @@ function joinMapLabels(tree: Root, text: string): void {
 
 // The highlight construct captures its inner text as one text node; parse that text as
 // inline Markdown so `==a *b*==` keeps its emphasis (else re-rendering escapes the `*`). It is read from the source: a
-// web or e-mail address in it has already split the node (D-3609).
+// web or e-mail address in it has already split the node (D-3610).
 function expandHighlights(tree: Nodes, text: string): void {
   if (tree.type === 'highlight') {
     const start = tree.position!.start.offset! + 2

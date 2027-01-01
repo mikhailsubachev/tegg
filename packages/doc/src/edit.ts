@@ -62,7 +62,7 @@ const strongUnderscore: Handle = (node, _parent, state, info) => {
   return value
 }
 
-/** Inline source written as it is. Not `html`: a line break before one of those becomes a space (D-3609). */
+/** Inline source written as it is. Not `html`: a line break before one of those becomes a space (D-3610). */
 const verbatim: Handle = (node: { value: string }) => node.value
 
 /** A list item with its box. GFM's own handler leaves the box out after `1)` (bug_d67), so a numbered checklist with
