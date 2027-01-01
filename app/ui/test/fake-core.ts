@@ -28,7 +28,10 @@ import { fakeExportMain, type FakeExportOptions } from './fake-export';
 export type FakeVault = { name: string; files: Record<string, string>; bin?: Record<string, string> };
 export type UiStateDto = {
   version: 1;
-  theme: 'system' | 'light' | 'dark';
+  /** D-3611 (docs/contracts/themes.md §1): Cream and Anthracite, and the pair `System` switches between. */
+  theme: 'system' | 'light' | 'cream' | 'anthracite' | 'dark';
+  themeLight?: 'light' | 'cream';
+  themeDark?: 'dark' | 'anthracite';
   sidebarOpen: boolean;
   /** `outline` only to seed a tab stored before D-1675 (it shows Backlinks). */
   rightPanel: { open: boolean; tab: 'backlinks' | 'outline' | 'graph' | 'related'; width?: number };
@@ -2421,8 +2424,8 @@ function fakeMain(init: { vault: FakeVault | null; opts: FakeOptions; outside: R
     ui_state_get: () => state.uiState ?? { version: 1, theme: 'system', sidebarOpen: true, rightPanel: { open: false, tab: 'backlinks' }, propertiesOpen: true },
     ui_state_set: (a) => {
       state.uiState = a.state;
-      // ms5-capture §4 (as the shell): the capture windows get the theme and the Date & time choice as `ui:state`.
-      state.sync({ kind: 'ui-state', payload: { theme: a.state?.theme, dateTime: a.state?.dateTime ?? null } });
+      // ms5-capture §4 (as the shell): the capture windows get the theme, its pair (D-3611) and the Date & time choice as `ui:state`.
+      state.sync({ kind: 'ui-state', payload: { theme: a.state?.theme, themeLight: a.state?.themeLight, themeDark: a.state?.themeDark, dateTime: a.state?.dateTime ?? null } });
       return null;
     },
     nav_opened: (a) => {
