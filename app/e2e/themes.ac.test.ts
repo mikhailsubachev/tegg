@@ -5,6 +5,7 @@
 // Written from the AC and the contract only (D-61).
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { inflateSync } from 'node:zlib';
@@ -14,8 +15,7 @@ after(appiumDown);
 process.on('exit', appiumDown);
 
 /** The most frequent colour of a PNG screenshot (8-bit RGB/RGBA, non-interlaced), as [r, g, b]. */
-function mainColour(b64: string): number[] {
-  const b = Buffer.from(b64, 'base64');
+function mainColour(b: Buffer): number[] {
   const w = b.readUInt32BE(16), h = b.readUInt32BE(20), depth = b[24], bpp = b[25] === 6 ? 4 : 3;
   assert.equal(depth, 8, 'setup: 8-bit PNG');
   const idat: Buffer[] = [];
@@ -44,11 +44,15 @@ function mainColour(b64: string): number[] {
 }
 /** Anthracite's `side` (AC-45: #26282B); the tolerance is for the display's colour profile. Dark's #161618 is 16 or more away. */
 const isSide = (c: number[]) => [0x26, 0x28, 0x2b].every((v, i) => Math.abs(c[i] - v) <= 7);
-async function sidebarColour(d: Driver): Promise<number[]> {
-  const bar = await need(d, 'Sidebar', 5000);
+/** The sidebar's colour, read with macOS `screencapture` (as ms5_capture_look.ac.test.ts; needs Screen Recording): XCTest's
+ *  own element screenshot asserts in SkyLight and kills WebDriverAgent, as its element click does (D-1355). */
+async function sidebarColour(d: Driver, base: string): Promise<number[]> {
+  const f = await d.getElementRect((await need(d, 'Sidebar', 5000)).elementId);
+  const shot = join(base, 'sidebar.png');
   let c: number[] = [];
   for (const until = Date.now() + 3000; ;) {
-    c = mainColour(await d.takeElementScreenshot(bar.elementId));
+    execFileSync('screencapture', ['-x', '-R', [f.x, f.y, f.width, f.height].map(Math.round).join(','), shot]);
+    c = mainColour(readFileSync(shot));
     if (isSide(c) || Date.now() > until) return c;
     await sleep(200); // fixed-wait: between two screenshots while the theme is being drawn
   }
@@ -66,12 +70,12 @@ test('fr_set_02_ac15_anthracite_from_the_footer_survives_a_relaunch', { timeout:
     const log = join(base, 'perf.jsonl');
     d = await session(testEnv(sup, log, { TEGG_VAULT: vault, TEGG_ROUTE: 'inbox' }));
     assert.ok(await waitMark(log, 'route-ready:inbox'), 'the Inbox is shown');
-    assert.equal(isSide(await sidebarColour(d)), false, 'setup: the window opens in Light');
+    assert.equal(isSide(await sidebarColour(d, base)), false, 'setup: the window opens in Light');
     await (await need(d, 'Theme', 5000)).click();
     await (await needMenuItem(d, 'Anthracite', 5000)).click();
     const stored = await waitFile(state, (t) => !!t && JSON.parse(t).theme === 'anthracite', 3000);
     assert.equal(JSON.parse(stored ?? '{}').theme, 'anthracite', 'stored under the Application Support root');
-    const now = await sidebarColour(d);
+    const now = await sidebarColour(d, base);
     assert.ok(isSide(now), `the window turns Anthracite (the sidebar is rgb(${now}))`);
     await end(d);
     d = undefined;
@@ -80,7 +84,7 @@ test('fr_set_02_ac15_anthracite_from_the_footer_survives_a_relaunch', { timeout:
     const log2 = join(base, 'perf2.jsonl');
     d = await session(testEnv(sup, log2, { TEGG_VAULT: vault, TEGG_ROUTE: 'inbox' }));
     assert.ok(await waitMark(log2, 'route-ready:inbox'), 'the Inbox is shown after the relaunch');
-    const again = await sidebarColour(d);
+    const again = await sidebarColour(d, base);
     assert.ok(isSide(again), `the relaunched window opens in Anthracite (the sidebar is rgb(${again}))`);
     assert.deepEqual(tree(vault), before, 'the vault\'s files are byte-identical');
   } finally {

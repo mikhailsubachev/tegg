@@ -150,6 +150,10 @@ below ran on the real app for the first time. Logs stay local (not committed).
     in `PreviewPopover.tsx` returns while the model is not loaded, so a ⏎ pressed at once after the click does nothing. Whether it
     should open the object as soon as it can is undecided.
 
+## Left from the real-app run before 0.28.0 (2027-01-01)
+
+- **A click while macOS shows its suggestion bubble leaves the caret where it was (FR-EDT-01; in 0.27.0 too by the code, no data lost).** Type `patro` at the start of a paragraph or of a line in a table cell, with the Mac's automatic capitals on, and click another paragraph or cell while the bubble `Patro` shows: the suggestion is taken, the caret stays after it, and what is typed next goes there. Seen in the real app in a paragraph and in a cell. Whether WebKit or the editor keeps the caret wasn't looked into.
+
 ## Running elsewhere
 
 12. **5A-2 conversion** is being built in the `ms5/5a2-conversion` worktree; it starts after PR #47 lands (D-500).

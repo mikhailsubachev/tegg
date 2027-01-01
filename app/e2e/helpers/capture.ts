@@ -238,14 +238,15 @@ export function appiumDown() {
 }
 
 export type Driver = Awaited<ReturnType<typeof import('webdriverio').remote>>;
-export async function session(env: Env, o: { noReset?: boolean } = {}): Promise<Driver> {
+/** `args` are the app's launch arguments: `-NSAutomaticCapitalizationEnabled NO` turns off a macOS setting for this run only. */
+export async function session(env: Env, o: { noReset?: boolean; args?: string[] } = {}): Promise<Driver> {
   await appiumUp();
   const { remote } = await import('webdriverio');
   return remote({
     hostname: '127.0.0.1', port: PORT, logLevel: 'error',
     capabilities: {
       platformName: 'mac', 'appium:automationName': 'Mac2', 'appium:bundleId': BUNDLE_ID, 'appium:appPath': APP,
-      'appium:environment': env, 'appium:newCommandTimeout': 300, ...(o.noReset ? { 'appium:noReset': true } : {}),
+      'appium:environment': env, 'appium:newCommandTimeout': 300, ...(o.noReset ? { 'appium:noReset': true } : {}), ...(o.args ? { 'appium:arguments': o.args } : {}),
     } as any,
   });
 }
