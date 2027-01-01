@@ -474,12 +474,19 @@ const RECENT_MAX: usize = 9;
 /// FR-VLT-01 AC-7, D-98: remember the vault in Application Support, never in the vault. D-219, FR-VLT-01 AC-17: most
 /// recent first, NFC paths, no duplicates, at most 9; a failure only loses the list.
 fn remember(dirs: &AppDirs, root: &Path) -> io::Result<()> {
+    let _list = recent_lock();
     local::write_local_file(&dirs.last_vault_file(), root.to_string_lossy().as_bytes())?;
     let me = root.to_string_lossy().into_owned();
     let mut list: Vec<String> = vec![me.clone()];
     list.extend(recent_paths(dirs).into_iter().filter(|p| nfc(p) != nfc(&me)).take(RECENT_MAX - 1));
     let _ = local::write_local_file(&dirs.recent_vaults_file(), list.join("\n").as_bytes());
     Ok(())
+}
+
+/// One read-modify-write of the recent-vaults file at a time: the shell's commands run side by side.
+fn recent_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LIST: Mutex<()> = Mutex::new(());
+    LIST.lock().unwrap_or_else(|p| p.into_inner())
 }
 
 /// The recent-vaults file: one path per line as spelled on disk (D-2029), most recent first, compared after NFC
@@ -502,6 +509,13 @@ pub struct RecentVault {
     pub name: String,
     pub path: PathBuf,
     pub exists: bool,
+}
+
+/// D-3609: a path taken off the recent-vaults list, as spelled there, and its place before the removal.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ListedAt {
+    pub path: PathBuf,
+    pub index: usize,
 }
 
 impl Vault {
@@ -602,18 +616,47 @@ impl Vault {
     /// android-sync (BT-4, D-219): forgets a vault: drops `root` from the recent-vaults list (compared after NFC) and
     /// the last opened vault when it names it. Machine-local files only; each is written only when it changes.
     pub fn forget(dirs: &AppDirs, root: &Path) -> io::Result<()> {
-        let me = nfc(&root.to_string_lossy());
-        if let Some(bytes) = local::read_local_file(&dirs.recent_vaults_file()) {
-            let text = String::from_utf8_lossy(&bytes).into_owned();
-            let kept: Vec<&str> = text.lines().filter(|l| nfc(l.trim_end()) != me).collect();
-            if kept.len() != text.lines().count() {
-                local::write_local_file(&dirs.recent_vaults_file(), kept.join("\n").as_bytes())?;
-            }
+        Vault::unlist(dirs, &[root.to_path_buf()]).map(|_| ())
+    }
+
+    /// D-3609 (ms3-shell §12.6, FR-VLT-01 AC-40): takes `paths` (compared after NFC) off the recent-vaults list, and the
+    /// last opened vault when it names one of them. Returns what was listed, by its place before. Machine-local files
+    /// only; each is written only when it changes.
+    pub fn unlist(dirs: &AppDirs, paths: &[PathBuf]) -> io::Result<Vec<ListedAt>> {
+        let _list = recent_lock();
+        let gone: Vec<String> = paths.iter().map(|p| nfc(&p.to_string_lossy())).collect();
+        let list = recent_paths(dirs);
+        let out: Vec<ListedAt> =
+            list.iter().enumerate().filter(|(_, p)| gone.contains(&nfc(p))).map(|(index, p)| ListedAt { path: PathBuf::from(p), index }).collect();
+        if !out.is_empty() {
+            let kept: Vec<String> = list.into_iter().filter(|p| !gone.contains(&nfc(p))).collect();
+            local::write_local_file(&dirs.recent_vaults_file(), kept.join("\n").as_bytes())?;
         }
         if let Some(bytes) = local::read_local_file(&dirs.last_vault_file()) {
-            if nfc(String::from_utf8_lossy(&bytes).trim_end_matches('\n')) == me {
+            if gone.contains(&nfc(String::from_utf8_lossy(&bytes).trim_end_matches('\n'))) {
                 local::remove_local_path(&dirs.last_vault_file())?;
             }
+        }
+        Ok(out)
+    }
+
+    /// D-3609 (ms3-shell §12.6): puts unlisted paths back at their places; one that is listed meanwhile is left where it
+    /// is. The last opened vault isn't set again: only an opening sets it.
+    pub fn relist(dirs: &AppDirs, entries: &[ListedAt]) -> io::Result<()> {
+        let _list = recent_lock();
+        let mut list = recent_paths(dirs);
+        let before = list.clone();
+        let mut entries: Vec<&ListedAt> = entries.iter().collect();
+        entries.sort_by_key(|e| e.index);
+        for e in entries {
+            let p = e.path.to_string_lossy().into_owned();
+            if !list.iter().any(|l| nfc(l) == nfc(&p)) {
+                list.insert(e.index.min(list.len()), p);
+            }
+        }
+        list.truncate(RECENT_MAX);
+        if list != before {
+            local::write_local_file(&dirs.recent_vaults_file(), list.join("\n").as_bytes())?;
         }
         Ok(())
     }
@@ -1220,8 +1263,18 @@ pub fn vault_key(root: &Path) -> String {
     key_of(&spelled.to_string_lossy())
 }
 
+/// android-sync §28 (D-3609): takes a synced vault's folder out of `private_root` in one rename, to `aside` on the same
+/// disk, for the caller to delete. A folder deleted file by file and interrupted would open again with files missing,
+/// which a sync run reads as deletions. Refuses like `remove_private_vault`.
+pub fn set_aside_private_vault(root: &Path, private_root: &Path, aside: &Path) -> io::Result<()> {
+    local::set_aside_private_vault(root, private_root, VAULT_YML, aside)
+}
+
 /// android-sync §7.1 (AP-2228, D-2728): removes a synced vault's folder with everything in it. Refuses a path that
 /// isn't a folder directly under `private_root` or holds no `.tegg/vault.yml` (nothing is removed then).
 pub fn remove_private_vault(root: &Path, private_root: &Path) -> io::Result<()> {
-    local::remove_private_vault(root, private_root, VAULT_YML)
+    let name = format!("{}.removing-{}", private_root.file_name().unwrap_or_default().to_string_lossy(), vault_key(root));
+    let aside = private_root.with_file_name(name);
+    set_aside_private_vault(root, private_root, &aside)?;
+    remove_local_path(&aside)
 }

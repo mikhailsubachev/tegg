@@ -2,14 +2,16 @@
 // Enter/Space choose, Esc or a click outside closes it and returns focus to the opener.
 import { isPhone } from '../phone/layout';
 import { pushLayer } from '../phone/back';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePopupPlacement, type PopupOpener } from './usePopupPlacement';
 
 export type MenuEntry =
   | { kind: 'separator' }
   | { kind: 'note'; key: string; content: React.ReactNode }
-  | { kind: 'item' | 'radio' | 'checkbox'; key: string; content: React.ReactNode; label?: string; checked?: boolean; disabled?: boolean; description?: string; onChoose: () => void; /** The item's registered command (FR-UX-03 AC-8). */ command?: string };
+  /** Drawn as given, outside the arrow keys' order (the vault menu's `Undo` line, D-3609). */
+  | { kind: 'line'; key: string; content: React.ReactNode }
+  | { kind: 'item' | 'radio' | 'checkbox'; key: string; content: React.ReactNode; label?: string; checked?: boolean; disabled?: boolean; description?: string; onChoose: () => void; /** The item's registered command (FR-UX-03 AC-8). */ command?: string; /** A control beside the item, in one row with it (a vault's ×, D-3609). */ beside?: React.ReactNode; shortcuts?: string };
 
 export function PopupMenu({ label, anchor, entries, onClose, placement = 'below', restoreFocus = true, disabledFocusable = false, scrollable = false, fit = false, popupId, openerKind = 'menu', at, head, onItemHover, keepOpenOn, onKeyDownExtra, describedBy }: {
   label: string;
@@ -109,10 +111,13 @@ export function PopupMenu({ label, anchor, entries, onClose, placement = 'below'
       {entries.map((m, i) => {
         if (m.kind === 'separator') return <div key={`sep${i}`} role="separator" className="menu-sep" />;
         if (m.kind === 'note') return <div key={m.key} className="menu-note" onMouseDown={(e) => e.preventDefault() /* the focus stays on its item */}>{m.content}</div>;
+        if (m.kind === 'line') return <Fragment key={m.key}>{m.content}</Fragment>;
         const choose = () => { if (!m.disabled) m.onChoose(); };
-        return (
+        const item = (
           <div
             key={m.key}
+            data-key={m.key}
+            aria-keyshortcuts={m.shortcuts}
             role={m.kind === 'radio' ? 'menuitemradio' : m.kind === 'checkbox' ? 'menuitemcheckbox' : 'menuitem'}
             aria-checked={m.kind === 'radio' || m.kind === 'checkbox' ? !!m.checked : undefined}
             aria-disabled={m.disabled || undefined}
@@ -128,6 +133,7 @@ export function PopupMenu({ label, anchor, entries, onClose, placement = 'below'
             {m.content}
           </div>
         );
+        return m.beside ? <div key={m.key} role="none" className="menu-row">{item}{m.beside}</div> : item;
       })}
     </div>
   );

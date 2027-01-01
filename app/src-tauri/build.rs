@@ -12,6 +12,8 @@ const COMMANDS: &[&str] = &[
     "vault_pick_dir",
     "vault_last",
     "vault_recent",
+    "vault_recent_remove",
+    "vault_recent_restore",
     "app_about",
     "vault_types",
     "index_type_counts",

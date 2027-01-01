@@ -504,6 +504,20 @@ code, pre, .source-view { font-family: ui-monospace, 'SF Mono', Menlo, monospace
 .menu-sub { color: var(--muted); font-size: 12px; font-weight: 400; }
 .menu-note { color: var(--muted); font-size: 12px; }
 .menu-sep { height: 1px; margin: 4px 6px; background: var(--border); }
+/* D-3609 (boards VaultRemove, MobileVaultRemove): a vault's ×, in place of its shortcut, and the line with Undo. */
+.menu-row { position: relative; }
+.menu-row .menu-note { flex: none; margin-left: auto; padding: 0; white-space: nowrap; }
+.menu-row .menu-note + kbd { margin-left: 0; }
+.menu-item > .vault-mark { flex: none; margin-left: auto; }
+.menu-item > .vault-mark + kbd, .menu-item > .vault-mark + .menu-note { margin-left: 0; }
+.vault-remove { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; padding: 0; border: 0; border-radius: 6px; background: var(--border); color: var(--text); cursor: default; }
+.menu-row .vault-remove { position: absolute; right: 8px; top: calc(50% - 13px); visibility: hidden; }
+.menu-row:is(:hover, :focus-within) .vault-remove { visibility: visible; }
+.menu-row:is(:hover, :focus-within) kbd { visibility: hidden; }
+.menu-row:hover .menu-item { background: var(--row); }
+.vault-removed { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 32px; margin-top: 4px; padding: 0 8px; border-radius: 6px; background: var(--hover); }
+.vault-removed > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vault-removed button { flex: none; min-height: 26px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--accent); font: inherit; font-weight: 600; cursor: default; }
 
 /* ------------------------------------------------------------ 3D: types and attributes (ms3-shell §14.7) */
 .options-popup { position: fixed; z-index: 60; }

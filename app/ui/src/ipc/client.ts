@@ -11,7 +11,7 @@ import type { RecoveryDto } from './types';
 import type { ImportProgressDto, ImportResultDto, ImportStatusDto, ImportTransformEvent, Mapping, NewVaultDto, PlanResultDto, ScanInfo, TargetArg, WhereDto } from './import';
 import type { QueryDefDto, QueryDto, QueryEnvDto, QueryResultDto, QuerySourceDto, QueryStaleDto, QuerySummaryDto, QueryUsageDto, TaskViewsRestoreDto, ViewUsageDto } from './queries';
 import type {
-  ChangedDto, ConflictDto, ConflictRowDto, LastOpenedDto, LinkTargetDto, NoteDto, ObjectRowDto, ProgressDto, RecentVaultDto, SearchPageDto,
+  ChangedDto, ConflictDto, ConflictRowDto, LastOpenedDto, LinkTargetDto, NoteDto, ObjectRowDto, ProgressDto, RecentPlaceDto, RecentVaultDto, SearchPageDto,
   SearchQueryDto, StarterPlanDto, SwitcherItemDto, ConvertCheckDto, TagRowDto, TagObjectRowDto, TagUsageDto, TagNewPathDto, JobStartDto, JobPlanDto, BackupDto, TypeDefDto, TypeDto, TypeOpDto, TypeRowDto, TypeTemplateDto, TypeUsageDto,
   AttributeInputDto, UiStateDto, VaultInfo, VersionDto, WriteResultDto, BacklinksPanelDto, BrokenLinksDto, DuplicateGroupDto,
   LinkCreatePlanDto, LinkCreatedDto, DailyViewDto, DailyDraftDto, DailyCreatedDto, DailyContextDto, EmbedNoteDto,
@@ -51,6 +51,9 @@ export const ipc = {
   vaultCreate: (parent: string, name: string, kind: 'empty' | 'starter') => invoke<VaultInfo>('vault_create', { parent, name, kind }),
   vaultPickDir: () => invoke<string | null>('vault_pick_dir'),
   vaultRecent: () => invoke<RecentVaultDto[]>('vault_recent'),
+  /** D-3609 (ms3-shell §12.6): off the recent-vaults list, and back at their places. */
+  vaultRecentRemove: (paths: string[]) => invoke<RecentPlaceDto[]>('vault_recent_remove', { paths }),
+  vaultRecentRestore: (entries: RecentPlaceDto[]) => invoke<void>('vault_recent_restore', { entries }),
   appAbout: () => invoke<void>('app_about'),
   vaultLast: () => invoke<LastOpenedDto | null>('vault_last'),
   vaultTypes: () => invoke<TypeDefDto[]>('vault_types'),

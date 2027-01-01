@@ -632,6 +632,13 @@ pub struct RecentVaultDto {
     pub synced: bool,
 }
 
+/// D-3609 (ms3-shell §12.6): a vault taken off the list, and its place before.
+#[derive(Debug, Clone, Serialize, Deserialize, TS)]
+pub struct RecentPlaceDto {
+    pub path: String,
+    pub index: u32,
+}
+
 #[derive(Debug, Clone, Serialize, TS)]
 pub struct LastOpenedDto {
     pub path: String,
@@ -1896,6 +1903,7 @@ pub fn typescript() -> String {
         ObjectRowDto::decl(),
         LastOpenedDto::decl(),
         RecentVaultDto::decl(),
+        RecentPlaceDto::decl(),
         RightPanelDto::decl(),
         TypeSortValue::decl(),
         TypeSortDto::decl(),

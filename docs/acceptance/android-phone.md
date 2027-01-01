@@ -288,6 +288,14 @@ Proposals for the contract:
   - `Vault settings…`, which opens `settings/vault`.
 
   Choosing another vault closes the drawer and opens it as AC-15 does. The menu's items are at least 48 px high (FR-UX-04 AC-5). *(L5p)* Test: `fr_vlt_01_ac29_vault_switcher_in_the_drawer`
+- **AC-41** **Removing a vault from the list on the phone (D-3609).** Recent vaults: `Knihovna` (open), `Čtení`, `Smazaný` and `Starý` (both not found), all in phone folders. In the menu `Vaults`, from the Menu page and from `Switch vault…` on `settings/vault`:
+  - each vault but the open one always shows the button `Remove <name> from the list`, at least 48 × 48 px, that doesn't overlap the row's text; no shortcut is drawn over it;
+  - a tap on it behaves as app-shell.md AC-36 and AC-37: the vault goes without a question and isn't opened, the menu stays open, and the line with `Undo` (at least 48 px high) takes back the latest removal;
+  - `Remove 2 vaults not found` behaves as app-shell.md AC-38;
+  - a tap on the rest of a row still opens the vault, and a long press does nothing.
+
+  *(L5p)* Test: `fr_vlt_01_ac41_remove_from_the_list_on_the_phone`
+- **AC-42** **Removing on the chooser (D-3609).** On `Choose a vault`, each vault of `Recent vaults` but an open one has the same button; the rest of the row opens it. Removing `Čtení` takes its row away and shows the line with `Undo` in `Recent vaults`; when it was the only recent vault, the section stays with the line. `Undo` puts it back. `Čtení` stays listed under `Vaults on this phone`. *(L5p)* Test: `fr_vlt_01_ac42_remove_on_the_chooser`
 
 ### FR-HOM-04 The launch landing on the phone
 
@@ -666,7 +674,7 @@ The L5p tests are `app/webkit/phone_*.ac.test.ts`, run on WebKit and on Chromium
 | FR-UX-03 | AC-58, AC-59 (2) | AP-2041 |
 | AR-03 | AC-13, AC-14 (2) | D-2026; AP-2050 |
 | FR-UX-01 | AC-8, AC-9 [manual] (2) | D-1512 |
-| FR-VLT-01 | AC-29 (1) | D-219 |
+| FR-VLT-01 | AC-29, AC-41, AC-42 (3) | D-219; D-3609 |
 | FR-HOM-04 | AC-1 (1) | D-132, D-614; AP-2057 |
 | FR-HOM-02 | AC-32 (1) | D-2006; AP-2050 |
 | FR-INB-01 | AC-14…AC-16 (3) | D-781, D-834, D-2007; AP-2039 |

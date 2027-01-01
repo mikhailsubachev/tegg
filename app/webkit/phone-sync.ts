@@ -48,8 +48,10 @@ export type SyncFakeOptions = Partial<Omit<SyncStateDto, 'conflicts' | 'skippedI
   holdFetch?: string[];
   /** §23.3 (D-2796): `sync_remove_vault` can't read the pending count and refuses with `CantCheck`. */
   cantCheck?: boolean;
+  /** §28 (D-3609): what isn't on Google Drive of a synced vault that isn't open, for `sync_remove_vault { path }`. */
+  closedPending?: number;
 };
-export type SyncFake = { init: SyncStateDto; signedIn: boolean; drive: DriveTree; computers: DriveFolderDto[]; preview: Record<string, { name: string; files: number }>; pairMs: number; holdFetch: string[]; cantCheck: boolean };
+export type SyncFake = { init: SyncStateDto; signedIn: boolean; drive: DriveTree; computers: DriveFolderDto[]; preview: Record<string, { name: string; files: number }>; pairMs: number; holdFetch: string[]; cantCheck: boolean; closedPending: number };
 
 export const ACCOUNT = 'test@example.invalid';
 export const FOLDER = 'My Drive/Tegg/sync';
@@ -87,7 +89,7 @@ export function syncFake(o: SyncFakeOptions = {}): SyncFake {
     canRename: o.canRename ?? true, // §27.4 (D-3601)
   };
   if (init.route === 'shared') Object.assign(init, { canRename: false, status: 'signedOut', account: null, folderPath: null, files: 0, lastSynced: null });
-  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, computers: o.computers ?? [], preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300, holdFetch: o.holdFetch ?? [], cantCheck: o.cantCheck ?? false };
+  return { init, signedIn: o.signedIn ?? !!init.account, drive: o.drive ?? DRIVE, computers: o.computers ?? [], preview: o.preview ?? { 'TEST-vault': { name: 'sync', files: 26 }, 'TEST-cesta': { name: 'Čeština', files: 4 } }, pairMs: o.pairMs ?? 300, holdFetch: o.holdFetch ?? [], cantCheck: o.cantCheck ?? false, closedPending: o.closedPending ?? 0 };
 }
 
 /** In-page (serialized): the sync commands of §10.1 on the fake core. */
@@ -203,7 +205,17 @@ function installSync(cfg: SyncFake) {
     emitStatus();
     return null;
   };
-  h.sync_remove_vault = () => {
+  h.sync_remove_vault = (a: any) => {
+    // §28 (D-3609): another path than the open vault's: a vault in Tegg's own storage that isn't open. Its own pending
+    // count, its entry of the recent list; the open vault and the start state stay.
+    const nfc = (p: unknown) => String(p).normalize('NFC');
+    if (a?.path != null && !(x.vault && nfc(a.path) === nfc(x.path))) {
+      if (!nfc(a.path).startsWith('/data/user/0/app.tegg.desktop/files/synced/')) refuse('NotPaired');
+      if (cfg.cantCheck) refuse('CantCheck');
+      if (cfg.closedPending > 0) refuse('NotSynced', String(cfg.closedPending));
+      x.recent = x.recent.filter((r: any) => nfc(r.path) !== nfc(a.path));
+      return null;
+    }
     if (cfg.cantCheck) refuse('CantCheck');
     const count = (s.state.pending ?? 0) + (s.state.conflicts?.length ?? 0);
     if (count > 0) refuse('NotSynced', String(count));

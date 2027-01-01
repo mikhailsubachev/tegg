@@ -210,6 +210,39 @@ FR-VLT-01 AC-1, AC-5, AC-7 and AC-8 in [data-safety.md](data-safety.md) are alre
 - **AC-16** [MS3] **Vault switcher (D-219).** With a vault open, the title bar shows, before Back and Forward, the button `Vault: <name>. Switch vault` (`aria-haspopup="menu"`) with a colour dot and the vault's name as visible text; the dot's colour is the same for the same folder path in every session and comes from the fixed palette of ms3-shell §12.5. It is hidden with the tab strip in focus mode (FR-UX-02 AC-9). Activating it opens the menu `Vaults`: first one `menuitemradio` per recent vault (IPC `vault_recent`, at most 9, most recent first) showing its name, folder path and `⌃⌘<n>`, the open vault `aria-checked="true"`; a vault whose folder is missing is `aria-disabled` and shows `Not found`. Then, after a separator, the `menuitem`s `Open folder as vault…` (the folder picker of the chooser's Open; Cancel changes nothing), `Create new vault…` (the chooser's New vault form, as AC-15) and `Vault settings…` (→ `settings/vault`). Choosing another vault opens it as AC-15 does; choosing the open one only closes the menu. Esc or a click outside closes the menu and returns focus to the button. *(L5)*
 - **AC-17** [MS3] **Recent vaults (D-219).** Every successfully opened or created vault is recorded first in a machine-local list in Application Support (never in a vault, FR-STO-07), without duplicates (folder paths compared after NFC normalization, FR-FMT-12), keeping the 9 most recent. `vault_recent` returns them with `exists` set by checking the folder at call time. `⌃⌘1…9` open the n-th entry of the list from any route with a vault open; on a missing or the open vault they do nothing. The commands are in the palette as `Open recent vault <n>` with their shortcuts (FR-UX-03). *(L4 for the list; L5 for the menu and shortcuts)*
 
+### FR-VLT-01 Removing vaults from the list (D-3609; adds to AC-1…AC-35)
+
+Recent vaults for L5, in this order: `Trezor` (open), `Knihovna`, `Archiv starých poznámek` (not found), `Čtení`, `Zkouška importu` (not found). Interface: `docs/contracts/ms3-shell.md` §12.6.
+
+- **AC-36** **× takes one vault off the list.** In the menu `Vaults`, each vault but the open one has a button `Remove <name> from the list`.
+  - On the Mac it shows while the pointer is on the row or the row has the focus, in place of the row's `⌃⌘<n>`; otherwise the shortcut shows and the × doesn't. The open vault has no such button.
+  - Activating it on `Čtení`, and on `Archiv starých poznámek`, which is not found, sends one `vault_recent_remove` with that path alone. The row goes, the menu stays open, no vault is opened, the other rows keep their order and the shortcuts are numbered anew.
+  - Reopening the menu, `⌃⌘<n>` and the palette's `Open recent vault <n>` use the shortened list.
+  - When the core refuses, the row stays and no line is shown.
+  - In the built app, a removed vault isn't in the menu after a relaunch, and its folder is as it was.
+
+  *(L5; L6 once)* Test: `fr_vlt_01_ac36_remove_one_vault`
+- **AC-37** **Undo takes back only the latest removal.** After a removal the menu shows, under the vaults, a line with `role="status"`, `Removed “<name>” from the list` and the button `Undo`.
+  - `Undo` after removing `Čtení` sends one `vault_recent_restore`; the vault is back between its old neighbours and the line goes.
+  - After removing `Čtení` and then `Knihovna`, one line shows, naming `Knihovna`; `Undo` brings back `Knihovna` only and then there is no `Undo`.
+  - Closing the menu drops the line: reopened, it shows none.
+
+  *(L5)* Test: `fr_vlt_01_ac37_undo_the_latest_removal`
+- **AC-38** **All vaults not found at once.** With two vaults not found, the actions start with the item `Remove 2 vaults not found`; with one or none there is no such item.
+  - Choosing it sends one `vault_recent_remove` with exactly those two paths; the menu stays open with `Removed 2 vaults from the list`, and `Undo` brings both back in their places.
+  - The palette's `Remove vaults not found` opens the menu with them removed and the same line; with none not found it opens the menu and removes nothing.
+
+  *(L5)* Test: `fr_vlt_01_ac38_remove_all_vaults_not_found`
+- **AC-39** **From the keyboard (FR-UX-03).** In the menu, ↑ and ↓ also stop on a vault that is not found; ⏎ there does nothing. ⌫ or ⌦ on a vault does what its × does, and the focus goes to the vault that takes its place, or to the one before when it was the last. On the open vault and on the actions they do nothing. From a vault row, ⇥ goes to `Undo` while it is shown; after `Undo` the focus is on the vault that came back (the first of them). *(L5)* Test: `fr_vlt_01_ac39_remove_from_the_keyboard`
+- **AC-40** **Only the list changes (FR-STO-07; T1).** In a temporary Application Support with three vaults opened in turn, one of them in a folder with a Czech name given in NFD, and one folder deleted since:
+  - `Vault::unlist` with the NFC path of one and the path of the missing one removes both and returns each with its place; `Vault::recent` lists the rest in order;
+  - every file of every vault folder, and every index folder, keeps its bytes, mtime and inode, and nothing is created in them;
+  - `Vault::relist` with what was returned gives the list as it was, in the spelling it had; a path that is listed again in between isn't doubled and keeps its newer place; the list never passes 9;
+  - a path that isn't listed changes nothing, and the list file isn't rewritten;
+  - when the last opened vault is removed, it isn't reopened at the next start.
+
+  *(L4)* Test: `fr_vlt_01_ac40_only_the_list_changes`
+
 ### FR-VLT-03 Placeholder warning in the frame (slice 3A)
 
 FR-VLT-03 AC-1 in [data-safety.md](data-safety.md) is already marked `[MS3]`; these criteria verify it in the new frame.

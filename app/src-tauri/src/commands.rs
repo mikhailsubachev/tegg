@@ -5,7 +5,7 @@
 /// Every command the desktop registers (AND-1 changes none; D-2053; later slices add some, D-2168). Each is in `ANDROID` or excluded on Android.
 pub const DESKTOP: &[&str] = &[
     "vault_current", "vault_open", "index_search", "index_switcher", "note_read", "note_create", "perf_mark",
-    "vault_create", "vault_pick_dir", "vault_last", "vault_recent", "app_about", "vault_types", "index_type_counts",
+    "vault_create", "vault_pick_dir", "vault_last", "vault_recent", "vault_recent_remove", "vault_recent_restore", "app_about", "vault_types", "index_type_counts",
     "index_list", "nav_opened", "nav_swipe_scroll", "ui_state_get", "ui_state_set", "link_resolve", "embed_load",
     "index_path_by_id", "open_external", "note_write", "note_create_exact", "note_trash", "note_discard",
     "index_tags", "index_conflicts", "app_quit", "type_get", "type_create", "type_patch", "type_delete",
@@ -37,7 +37,7 @@ pub const DESKTOP: &[&str] = &[
 /// core refuses them in a vault without built-in sync (android-sync §27).
 pub const ANDROID: &[&str] = &[
     "vault_current", "vault_open", "index_search", "index_switcher", "note_read", "note_create", "perf_mark",
-    "vault_create", "vault_last", "vault_recent", "vault_types", "index_type_counts", "index_list", "nav_opened",
+    "vault_create", "vault_last", "vault_recent", "vault_recent_remove", "vault_recent_restore", "vault_types", "index_type_counts", "index_list", "nav_opened",
     "nav_swipe_scroll", "ui_state_get", "ui_state_set", "link_resolve", "embed_load", "index_path_by_id",
     "note_write", "note_create_exact", "note_trash", "note_discard", "index_tags", "index_conflicts", "type_get",
     "type_template", "type_usage", "index_type_rows", "starter_plan", "index_backlinks", "index_broken_links",
