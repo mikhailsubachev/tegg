@@ -61,6 +61,31 @@ describe('bug_d3609_fr_edt_08_ac19_typed_web_address_saves', () => {
     await saves(await write([['bold', 'na eva@example.com a dál']]), '**na eva@example.com a dál**')
   })
   test('before and after a line break', async () => saves(await write(['https://a.cz/x_y', { key: 'Enter', shift: true }, 'https://b.cz/x_y']), '<https://a.cz/x_y>\\\nhttps://b.cz/x_y'))
+  // QA review of D-3609.
+  const br = { key: 'Enter', shift: true }
+  for (const [steps, expected] of [
+    [['Viz https://a.cz.', br, 'dál'], 'Viz <https://a.cz>.\\\ndál'],
+    [['(https://a.cz)', br, 'x'], '(<https://a.cz>)\\\nx'],
+    [['https://a.cz.', ['italic', 'x']], '<https://a.cz>.*x*'],
+    [['https://a.cz', ['bold', '. dál']], '<https://a.cz>**. dál**'],
+    [[['bold', 'Pozor.'], 'https://a.cz/a*b*c'], '**Pozor.**<https://a.cz/a*b*c>'],
+    [[['highlight', 'https://a.cz/?q=']], '==<https://a.cz/?q=>=='],
+    [['https://_dmarc.example.com a http://-a.cz/x'], 'https://_dmarc.example.com a http://-a.cz/x'],
+    [['"www.a.cz" a „www.b.cz“, Web:www.c.cz/x_y'], '"www.a.cz" a „www.b.cz“, Web:www.c.cz/x_y'],
+  ] as [Step[], string][]) test(`next to signs and breaks: ${expected}`, async () => saves(await write(steps), expected))
+  test('www. with a sign and a break after it', async () => {
+    const out = await (await write(['www.a.cz.', br, 'x'])).save()
+    assert.equal((await open(out!)).view.state.doc.textContent, 'www.a.cz.x')
+  })
+  test('notes with unusual addresses stay editable', async () => {
+    for (const t of ['Viz https://_dmarc.example.com dál\n', 'Viz [www.a.cz](www.a.cz) dál\n', 'Viz <http://localhost:3000> dál\n']) {
+      const ed = await open(t)
+      assert.deepEqual(ed.readonlyBlocks(), [], t)
+      ;(ed as any).editor.commands.focus('end')
+      type(ed, '!')
+      assert.equal(await body((await ed.save())!), t.replace('\n', '!\n'))
+    }
+  })
   test('in a list, a heading and a checklist', async () => {
     await saves(await write(['- https://a.cz/x_y']), '- https://a.cz/x_y')
     await saves(await write(['## https://a.cz/x_y']), '## https://a.cz/x_y')
@@ -71,6 +96,7 @@ describe('bug_d3609_fr_edt_08_ac19_typed_web_address_saves', () => {
     ;(ed as any).editor.commands.focus('end')
     type(ed, ' https://a.cz/x|y')
     const out = await ed.save()
+    assert.ok(out!.includes('| b https\\://a.cz/x\\|y |'), out!)
     assert.equal((await open(out!)).view.state.doc.textContent, 'ab https://a.cz/x|y')
   })
   test('text typed at the end of an address the note has', async () => saves(await write(['/další_x'], 'Viz https://a.cz\n'), 'Viz https://a.cz/další_x'))
