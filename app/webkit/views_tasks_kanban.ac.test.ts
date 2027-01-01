@@ -112,7 +112,8 @@ test('fr_tsk_05_ac20_kanban_drags_and_lane_order', async ({ page }) => {
   // The board follows the file: until it is redrawn, `Waiting` is still the first lane and `Move lane left` does nothing.
   const laneIds = kanbanLanes().map((l) => l.id);
   assert.deepEqual(await eventually(async () => (await lanesOf(b)).map((l) => l.id), (ids) => ids.join() === laneIds.join()), laneIds, 'the board shows the default lane order again');
-  // The palette: Move lane left / right; Move column left / right no longer exist.
+  // The palette: Move lane left / right; Move column left / right no longer exist (`Table: Move column left` is a
+  // table's own command, FR-EDT-02 AC-38).
   await laneGrip(b, 'option:Waiting').focus();
   await runCommand(page, 'Move lane left');
   assert.ok((await fileWhen(core, TASK_YML, (x) => !!x?.includes('    lane_order: [To do, Waiting, In progress, Done, Rozpracováno]\n')))?.includes('lane_order:'), '`Move lane left` writes the item\'s lane_order');
@@ -121,7 +122,7 @@ test('fr_tsk_05_ac20_kanban_drags_and_lane_order', async ({ page }) => {
   await must(paletteDialog(page), 'the palette');
   await page.getByRole('combobox', { name: 'Command query' }).fill('Move column');
   await sleep(300);
-  assert.ok(!(await paletteOptions(page)).some((o) => /Move column (left|right)/.test(o)), '`Move column left` / `right` no longer exist');
+  assert.ok(!(await paletteOptions(page)).some((o) => /^\s*Move column (left|right)/.test(o)), '`Move column left` / `right` no longer exist');
   await page.keyboard.press('Escape');
 });
 
