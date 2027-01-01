@@ -67,3 +67,13 @@ test('bug_d3608qa_fr_edt_02_a_backslash_before_a_pipe_saves', async () => {
   keys(ed, '\\|x');
   await savedCell(ed, 'a backslash and a pipe');
 });
+
+test('bug_d3608qa_fr_edt_08_a_space_typed_as_code_at_a_cells_end_saves', async () => {
+  for (const [open, close] of [['', ''], ['<h2>', '</h2>'], ['<ul><li>', '</li></ul>']]) for (const text of [' ', '- ', ' a']) {
+    const ed = await openCell(`${open}Hala${close}`);
+    put(ed, 'Hala');
+    const { state } = ed.view;
+    ed.view.dispatch(state.tr.insert(state.selection.from, state.schema.text(text, [state.schema.marks.code.create()])));
+    assert.equal((await savedLines(ed, `${open} and code ${JSON.stringify(text)}`))[2], `| ${open}Hala\`${text}\`${close} | ž |`);
+  }
+});
